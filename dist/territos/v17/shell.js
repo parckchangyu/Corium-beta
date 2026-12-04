@@ -203,12 +203,14 @@ function renderMenu(keepDeckPosition=false){
   const screen=menuScreens[menu];if(screen)screen();
   else if(menu==='result'){
     const win=state.winner===0,tie=state.winner===2;
+    pane.dataset.outcome=tie?'draw':win?'win':'loss';
     const reason=state.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':state.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):state.endReason?.startsWith('round-score')?CFG.roundLimit+'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
     pane.innerHTML=`<div class="sectionCode">OPERATION ${padded(stage)} / ${missionName(stage)}</div><h2>${tie?'무승부':win?'작전 성공':'작전 종료'}</h2><p>${reason}</p><p>아군 ◆${state.corium[0]} · 적군 ◆${state.corium[1]}${win?'　/　보급 크레딧 +150':''}</p><button class="primary" id="backLobby">작전 선택</button>`;$('backLobby').onclick=()=>showMenu('stages');
   }
   if(factsOpen)pane.querySelector('.formationFacts').open=true;
   pane.scrollTop=scroll;
   if(changing)Feedback.enter(pane,menu==='result'?360:215);
+  if(changing&&menu==='result')Feedback.play($('main'),[{opacity:.08},{opacity:1}],state.carrierHP.some(hp=>hp<=0)?850:440);
 }
 
 const menuScreens={home:homeScreen,stages:stageScreen,elites:Expedition.elites,deck:deckScreen,shop:shopScreen,archive:Expedition.archive,settings:settingsScreen};

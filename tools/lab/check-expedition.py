@@ -45,6 +45,7 @@ def test_transfer_and_recruit(page,ctx,base):
     assert page.evaluate('profileData.credits===774')
     assert '중복 확보' in page.locator('.found').inner_text()
     page.locator('#inspectClose').tap()
+    page.locator('#inspectClose').wait_for(state='detached')
     before=page.evaluate('JSON.stringify([profileData.credits,profileData.owned])')
     page.evaluate("""() => {
       const put=Storage.prototype.setItem;

@@ -241,20 +241,25 @@ function attackCells(origin,range){
 }
 function targetAlive(u){return u.id?u.live:u.hp>0}
 // Integer midpoint crossings keep sight symmetric, including exact corner ties.
-function lineOfSight(a,b,rockEndpoint=false){
-  if(!valid(b.x,b.y)&&!(rockEndpoint&&RegionEnvironment.rockAt(b)))return false;
+function lineOfSight(a,b,rockEndpoint=false,contact=null){
+  const endpointValid=valid(b.x,b.y)||rockEndpoint&&RegionEnvironment.rockAt(b);
+  if(!endpointValid&&!contact)return false;
   const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
   const sx=Math.sign(b.x-a.x),sy=Math.sign(b.y-a.y);
   let x=a.x,y=a.y,ix=0,iy=0;
   while(ix<dx||iy<dy){
     const cross=(2*ix+1)*dy-(2*iy+1)*dx;
     if(!cross){
-      if(blocked(x+sx,y)&&blocked(x,y+sy))return false;
+      if(blocked(x+sx,y)&&blocked(x,y+sy)){
+        if(contact)Object.assign(contact,{x:x+sx*.5,y:y+sy*.5});return false;
+      }
       x+=sx;y+=sy;ix++;iy++;
     }else if(cross<0){x+=sx;ix++}else{y+=sy;iy++}
-    if(blocked(x,y)&&!(rockEndpoint&&x===b.x&&y===b.y))return false;
+    if(blocked(x,y)&&!(rockEndpoint&&x===b.x&&y===b.y)){
+      if(contact)Object.assign(contact,{x,y});return false;
+    }
   }
-  return true;
+  return !!endpointValid;
 }
 function tilePosition(u){return {x:u.x,y:u.y}}
 function foeAt(cp,to){
@@ -416,7 +421,7 @@ function shuffleFieldHand(){
   const n=state.hand.length;state.corium[0]-=CFG.tokenSwapCost;
   state.library.push(...state.hand);state.hand=[];shuffle(state.library);
   for(let i=0;i<n;i++)draw(0);
-  uiSound('confirm');updateHUD();return true;
+  uiSound(FactionRegistry.get(state.teams[0]).audio.flip);updateHUD();return true;
 }
 function troopUpgradePrice(side,index){
   const level=state.upgrades[side][index];
@@ -982,7 +987,7 @@ function effectRandom(){
 }
 const particlePalette={
   predicted:['#fff3ad','#ffca55','#ff922e'],graze:['#b2dbdc','#e9f7f4'],miss:['#b1c9cf','#7da2ac'],
-  hit:['#fff4c7','#ffc16a','#ed7844'],death:['#62544c','#96867a','#c0ac8c'],
+  blocked:['#d6b998','#95847c'],shield:['#bef4ff','#77abc5'],hit:['#fff4c7','#ffc16a','#ed7844'],death:['#62544c','#96867a','#c0ac8c'],
   mine:['#fbd6ff','#d797fa','#bc69cf'],cash:['#e9b5ff','#fff1cf'],withdraw:['#cce5e8','#8fafc3']
 };
 function vfx(type,x,y,side=0,lane){
@@ -1030,6 +1035,10 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
 function tacticalFeedback(cp,result,to){
   if(cp.order.result!==result){
     cp.feedback={at:state.elapsed,text:result==='predicted'&&state.economy.tactics.predicted>1?'예측 치명타':tacticalLabel[result],color:result==='predicted'?'#ffd151':result==='intercept'?'#9cf0ba':result==='evade'?'#9fe7ff':'#ffe3a2'};
+    if(result==='blocked'){
+      const contact={};lineOfSight(cp,to,false,contact);
+      if(Number.isFinite(contact.x))vfx('blocked',contact.x,contact.y,cp.side);
+    }
     if(result==='predicted')audio('predicted',to);
     if(result==='predicted'||result==='miss'||result==='graze')vfx(result,to.x,to.y,cp.side);
   }

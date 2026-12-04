@@ -324,3 +324,5 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .heldToken.overBerth .tokenFront{scale:1.09;filter:drop-shadow(0 0 2px #a5ead7)}
 #recruitOverlay .artifactArt.turning{animation:tokenSettle .15s ease-out}
 @keyframes tokenSettle{from{transform:perspective(700px) rotateY(-86deg)}to{transform:none}}
+#main[data-screen=result] .menuRight[data-outcome=win] h2{color:var(--lime)}
+#main[data-screen=result] .menuRight[data-outcome=loss] h2{color:#e2bab1}

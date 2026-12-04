@@ -4,10 +4,9 @@ function closeToken(){
   if(!overlay.classList.contains('open')||overlay.dataset.life==='closing')return;
   uiSound('close');fieldInspection=false;
   const restore=returnFocus;
-  Feedback.leave(overlay,()=>{
-    overlay.classList.remove('open');overlay.replaceChildren();$('app').inert=false;
-    if(restore?.isConnected)restore.focus({preventScroll:true});
-  });
+  $('app').inert=false;
+  if(restore?.isConnected)restore.focus({preventScroll:true});
+  Feedback.leave(overlay,()=>{overlay.classList.remove('open');overlay.replaceChildren()});
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
 function tokenFront(u){
@@ -36,7 +35,7 @@ function inspectToken(id,acquisition=null){
   const faction=FactionRegistry.get(u.faction);
   const materialCue=faction.audio.flip;
   uiSound(acquisition?(acquisition.items[acquisition.index].duplicate?'refund':'found'): 'open');
-  if(!overlay.classList.contains('open'))returnFocus=document.activeElement;
+  if(!overlay.classList.contains('open')||overlay.dataset.life==='closing')returnFocus=document.activeElement;
   fieldInspection=$('main').classList.contains('hide');
   const opening=!overlay.classList.contains('open')||overlay.dataset.life==='closing';
   overlay.classList.add('open');$('app').inert=true;
@@ -248,7 +247,10 @@ function updateHUD(){
   }
   $('timerText').textContent='00:'+padded(remaining);
   $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
-  $('hud').dataset.step=action?['','move','attack','recap'][section]:'command';
+  const phaseStep=action?['','move','attack','recap'][section]:'command';
+  if($('hud').dataset.step!==phaseStep){
+    $('hud').dataset.step=phaseStep;Feedback.enter($('phaseLabel'),145);
+  }
 
   const r=state.report;
   $('readyBtn').textContent=action?(section===3&&r?`이동 ${r.moved} · 차단 ${r.blocked} · 격파 ${r.kills} · 손실 ${r.losses} · ◆+${r.loot}`:'전투 중'):state.ready[0]?'준비 취소':'준비 완료';
@@ -366,7 +368,7 @@ function openEliteInfo(kind,anchor,input=null){
   eliteInfo=kind;eliteAnchor=anchor;eliteInput=input;anchor.setAttribute('aria-expanded','true');
   const box=document.createElement('section');box.id='elitePopover';box.setAttribute('aria-label',anchor.getAttribute('aria-label'));
   if(!kind.startsWith('active/')){box.setAttribute('role','tooltip');anchor.setAttribute('aria-describedby',box.id)}
-  $('app').append(box);syncCaptain();Feedback.enter(box,120);uiSound('open');
+  $('app').append(box);syncCaptain();Feedback.play(box,[{opacity:.08},{opacity:1}],120);uiSound('open');
 }
 document.addEventListener('pointerdown',e=>{
   if(eliteInfo&&!e.target.closest('#elitePopover,[data-info-elite],[data-skills]'))closeEliteInfo();
@@ -423,7 +425,10 @@ function syncCaptain(){
   for(const btn of m.querySelectorAll('[data-skills]')){
     const s=FieldAbilities.status(cp,btn.dataset.skills);
     if(btn.dataset.status==='COOLDOWN'&&s.name==='READY'){Feedback.confirm(btn);audio('recharge')}
-    if(btn.dataset.status!==s.name)btn.dataset.status=s.name;
+    if(btn.dataset.status!==s.name){
+      btn.dataset.status=s.name;
+      if(s.name==='CASTING')Feedback.confirm(btn);
+    }
     if(s.name==='COOLDOWN')btn.style.setProperty('--charge',s.progress*360+'deg');
     const badge=btn.querySelector('em'),remaining=String(s.remaining??'');
     if(badge.textContent!==remaining)badge.textContent=remaining;

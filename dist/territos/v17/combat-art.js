@@ -210,9 +210,9 @@ const CombatArt = (() => {
   function drawParticles(g,e,list,subtick=0){
     const s=e.scale;
     g.save();
+    const angle=(e.rotation||0)*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
     for(const v of list){
       const t=clamp(1-(v.life-subtick)/v.max), p=foot(e,v.x,v.y,v.lane),z=v.lift*t-20*t*t;
-      const angle=(e.rotation||0)*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
       const vx=v.vx*cs+v.vy*sn*42/23,vy=v.vy*cs-v.vx*sn*23/42;
       const x=p.x+vx*t*s, y=p.y+(vy*t-z-v.height)*s;
       g.globalAlpha=Math.min(1,(1-t)*2);

@@ -192,7 +192,7 @@ def play(page, width, height, capture=None):
     before=page.locator('[data-mode=move]').bounding_box()
     portrait=page.get_by_role('button',name=page.evaluate("selection.name+' 토큰 살펴보기'"))
     portrait.tap()
-    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);const p=neighbors(selection.x,selection.y).find(p=>valid(p.x,p.y)&&!isBaseCell(1,p));window.practiceTarget=makeCaptain('B07',1,p.x,p.y);state.captains.push(practiceTarget);planAttack(selection,practiceTarget,practiceTarget);phaseAction()")
+    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);const p=neighbors(selection.x,selection.y).find(p=>valid(p.x,p.y)&&!isBaseCell(1,p));window.practiceTarget=makeCaptain('B07',1,p.x,p.y);state.captains.push(practiceTarget);planAttack(practiceTarget,selection,selection);phaseAction()")
     assert page.get_by_role('dialog').is_visible()
     page.locator('#inspectClose').tap()
     assert portrait.evaluate('el=>el===document.activeElement')

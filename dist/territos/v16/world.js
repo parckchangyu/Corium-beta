@@ -541,7 +541,7 @@ const TerritosWorld = (() => {
         for(const [x,y] of [...current.mines,...current.obstacles]){
           if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
-      }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')){
+      }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')&&!inHomeBerth(selection,selection.route.at(-1)||selection)){
         const origin=selection.route.at(-1)||selection;
         const range=FieldAbilities.stat(selection,'rng');
         for(const rock of current.environment.rocks)if(attackDistance(origin,rock)<=range&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
