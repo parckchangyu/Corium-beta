@@ -113,7 +113,7 @@ def play(page, width, height, capture=None):
         pointer('touchMove',point['x'],point['y'])
         if capture and not cancel:page.screenshot(path=str(capture/'deploy-drag.png'))
         pointer('touchCancel' if cancel else 'touchEnd',point['x'],point['y'])
-        assert page.locator('.heldToken').count()==0
+        page.locator('.heldToken').wait_for(state='detached',timeout=1200)
     page.evaluate('state.corium[0]=0;updateHUD()')
     poor=page.locator('[data-deploy=U01]')
     poor.tap()

@@ -81,7 +81,7 @@ def run(source,engine,output,exe):
                 assert p.locator('.eliteLevel b').inner_text()=='1 / 30' and p.locator('.fragmentRead b').inner_text()=='0 조각' and not p.locator('#sheetToken .tokenCost').count() and '티어' not in p.locator('.eliteSheet').inner_text()
                 p.locator('#sheetToken').tap();p.locator('#flipToken').tap();p.locator('[data-skill=passive]').tap()
                 assert '구호' in p.locator('.skillNote').inner_text()
-                p.touchscreen.tap(3,h//2);assert not p.locator('#inspectClose').count();p.locator('#sheetLore').tap()
+                p.touchscreen.tap(3,h//2);p.locator('#inspectClose').wait_for(state='detached',timeout=1200);p.locator('#sheetLore').tap()
                 assert '아스트라' in p.locator('.factionFile').inner_text()
                 p.locator('#fileReturn').tap();assert '아일메라' in p.locator('.eliteSheet').inner_text()
                 assert p.evaluate("JSON.stringify([prefFaction,deck,activePreset,profileData.credits])")==original

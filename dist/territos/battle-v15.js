@@ -17,7 +17,15 @@ function toast(message,kind='notice'){
   el.classList.add('show');
   toastTimer=setTimeout(()=>{if(revision===toastRevision){el.classList.remove('show');toastTimer=null}},kind==='error'?1850:1400);
 }
-function audio(kind,pan=0){if(!mute)FieldSound.play(kind,pan)}
+function audio(kind,position=0){
+  if(mute)return;
+  let pan=position;
+  if(typeof position==='object'){
+    if(typeof TerritosWorld==='undefined'||!W)pan=0;
+    else pan=viewEnv().point(position.x,position.y).x*2/W-1;
+  }
+  FieldSound.play(kind,pan);
+}
 function rejectAction(message){uiSound('error');toast(message,'error')}
 function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
@@ -176,7 +184,7 @@ function deployElite(side,id,t){
   state.corium[side]-=cost;hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
-  audio('deploy',(cp.x-3.5)/6);queueMotionCue(.45,'landing',cp,side,'deploy');
+  audio('deploy',cp);queueMotionCue(.45,'landing',cp,side,'deploy');
   if(side===0){hidePanels();toast(cp.name+' 출격');updateHUD()}
   return true;
 }
@@ -305,7 +313,7 @@ function withdrawElite(side,cp){
   cp.removedAt=cp.boardAt=state.elapsed;
   state.formationDirty=true;state.boarders.push(cp);state.hatchAt[side]=state.elapsed;
   state.castQueue=state.castQueue.filter(r=>r.unit!==cp&&r.target!==cp);
-  audio('withdraw');queueMotionCue(.64,'boarding',cp,side);
+  audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);
   return true;
 }
 function orderEliteAI(cp,interdict=false){
@@ -560,7 +568,7 @@ function phaseAction(){
     const from=state.site[e.side],delta=(e.site-from+6)%4-2;
     state.site[e.side]=e.site;
     state.voyages[e.side]={from,delta,at:state.elapsed};
-    audio('departure',e.side?.35:-.35);
+    audio('departure',border(state.site[e.side])[1]);
     queueMotionCue(.45,'thrust',null,e.side);
     queueMotionCue(1.1,'docking',null,e.side);
   }
@@ -760,7 +768,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
     distributeTroopers(t.side);
     if(t.mine==null)return;
   }
-  const mine=state.mines[t.mine],pan=(t.x-3.5)/6;
+  const mine=state.mines[t.mine],pan=t;
   if(t.mode==='mining'){
     const attacker=!t.foreman&&state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&attackDistance(e,t)===1&&lineOfSight(e,t));
     if(attacker){troopAttack(t,attacker,hits);return}
@@ -1022,7 +1030,7 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
 function tacticalFeedback(cp,result,to){
   if(cp.order.result!==result){
     cp.feedback={at:state.elapsed,text:result==='predicted'&&state.economy.tactics.predicted>1?'예측 치명타':tacticalLabel[result],color:result==='predicted'?'#ffd151':result==='intercept'?'#9cf0ba':result==='evade'?'#9fe7ff':'#ffe3a2'};
-    if(result==='predicted')audio('predicted',(to.x-3.5)/6);
+    if(result==='predicted')audio('predicted',to);
     if(result==='predicted'||result==='miss'||result==='graze')vfx(result,to.x,to.y,cp.side);
   }
   cp.order.result=result;
@@ -1169,7 +1177,7 @@ function engagement(hits){
     if(order.structure){
       if(outcome.result!=='structure'){cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};
-      animateStrike(cp,target,false,aim);audio(cp.attack_type==='근접'?'slash':'shot',(aim.x-3.5)/6);
+      animateStrike(cp,target,false,aim);audio(cp.attack_type==='근접'?'slash':'shot',aim);
       if(outcome.rock)RegionEnvironment.hitRock(outcome.rock,power);
       else {
         const side=outcome.hull;state.carrierHP[side]=Math.max(0,state.carrierHP[side]-power);
@@ -1225,7 +1233,7 @@ function advanceMotionCues(){
     if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
     if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
     if(e.kind==='step'&&(u.id?!u.live:u.hp<=0))continue;
-    audio(e.kind,u?(u.x-3.5)/6:e.side?.35:-.35);
+    audio(e.kind,u||border(state.site[e.side??0])[1]);
     if(e.effect)vfx(e.effect,u.x,u.y,e.side);
   }
   if(state.boarders.length)state.boarders=state.boarders.filter(u=>state.elapsed-u.boardAt<1.04);
