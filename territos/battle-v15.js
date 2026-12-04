@@ -27,10 +27,10 @@ function audio(kind,position=0){
   FieldSound.play(kind,pan);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}
-function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);
+function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.106',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.116',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode==='duel'?'duel':'campaign';
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -1439,7 +1439,7 @@ function setZoom(value) {
   cam.zoom=zoom<=floor+1e-6?null:zoom;
   clampPan();
 }
-function viewEnv(){return TerritosWorld.envFor(W,H,state,stage,false,cam,cam.paintedAt??state.elapsed)}
+function viewEnv(){return TerritosWorld.tacticalView(TerritosWorld.envFor(W,H,state,stage,false,cam,cam.paintedAt??state.elapsed))}
 function worldPoint(x,y){return viewEnv().point(x,y)}
 function localPoint(x,y){
   const env=viewEnv();
@@ -1499,7 +1499,7 @@ function handleTap(x,y) {
     const tile=localPoint(x,y),s=FieldAbilities.skillFor(selection,selection.targetSkillId);
     const target=SeasonActives.targetAt(selection,s,tile,body);
     const unit=selection;
-    if(!FieldAbilities.orderSkill(0,unit,target,unit.targetSkillId))rejectAction('유효한 스킬 대상을 선택하세요');else finishTargeting(unit);
+    if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction('유효한 스킬 대상을 선택하세요');else finishTargeting(unit);
     return;
   }
   if (!selection?.mode && !body && onCarrierHull(x,y)) { showCarrier(); return; }
@@ -1544,6 +1544,8 @@ function handleTap(x,y) {
   if (cp) {showCaptain(cp);return}
   hidePanels();
 }
+function showMenu(which){menu=which;$('main').classList.remove('hide');renderMenu()}
+if(!globalThis.CORIUM_SKILL_PREVIEW){
 let down=null;
 c.addEventListener('pointerdown',e=>{
   c.setPointerCapture(e.pointerId);
@@ -1578,9 +1580,9 @@ c.addEventListener('touchmove',e=>{
   }
 });
 for(const event of ['touchend','touchcancel'])c.addEventListener(event,()=>{pinch=null});
-$('homeCam').onclick=()=>{cam=defaultBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;if(state.pause){state.pause=false;$('pauseBtn').textContent='Ⅱ'}else{state.pause=true;$('pauseBtn').textContent='▶'}updateHUD()};$('readyBtn').onclick=()=>{if(state.phase!=='command')return;state.ready[0]=!state.ready[0];phasePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
+if($('homeCam'))$('homeCam').onclick=()=>{cam=defaultBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;state.pause=!state.pause;updateHUD()};$('readyBtn').onclick=()=>{if(state.phase!=='command')return;state.ready[0]=!state.ready[0];phasePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
 
-function showMenu(which){menu=which;$('main').classList.remove('hide');renderMenu()}$('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');
+$('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');
 
 
 $('lobbyBtn').onclick = () => {
@@ -1593,3 +1595,5 @@ $('lobbyBtn').onclick = () => {
     showMenu('home');
   }
 };
+
+}

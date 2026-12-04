@@ -1,0 +1,82 @@
+// Discovery is a projection of registered rules and published assignments. No combat coefficients live here.
+const SkillCatalog=(()=>{
+  const alphabet=new Intl.Collator('ko-KR');
+  const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
+  const categories={active:['공통','세력 전용','고유'],passive:['세력','병과','개인']};
+  const tags={damage:'공격',burst:'공격',dash:'이동',push:'이동 제어',pull:'이동 제어',bind:'제어',heal:'회복',
+    shield:'방어',boost:'강화',mark:'공격 제어',cover:'방어',bomb:'공격 설치',grove:'회복 설치',wall:'방어 설치 제어',
+    orbital:'공격',evac:'이동 방어',overdrive:'강화 공격',trap:'공격 설치',drain:'공격 회복',swap:'이동'};
+  const traits={
+    sacrifice:['Sacrifice','방어','보호할 아군과 수호병 모두 적의 사거리 안에 두세요'],
+    pursuit:['Pursuit','공격','첫 표적 뒤에 잔여 타격이 닿을 적을 남겨 두세요'],
+    splash:['Splash','공격','적 두 기가 붙어 있을 때 사용하세요'],
+    suppression:['Suppression','제어','다음 액션에 거리를 좁히려는 적을 노리세요'],
+    aid:['Relief','회복','부상당한 아군 곁에서 액션을 마치세요'],
+    cooperation:['Cooperation','강화 방어','아군 엘리트와 인접하게 전선을 세우세요'],
+    plunder:['Plunder','공격','광산에서 캐리어로 복귀하는 운반병을 노리세요'],
+    resonance:['Resonance','회복','액션 종료까지 생존해 다음 교전에 대비하세요'],
+    screen:['Cover Screen','방어','아군 호송대를 한 칸 안에서 엄호하세요'],
+    brace:['Impact Dispersion','방어','근접 공격을 받는 전열에 배치하세요'],
+    shell:['Ranged Armor','방어','멀리서 들어오는 사격을 받아낼 자리에 세우세요'],
+    linked:['Cross Sights','공격','아군과 인접한 채 같은 전선을 공격하세요'],
+    drill:['Armor Break','공격','방어력이 높은 적을 우선 표적으로 삼으세요'],
+    charge:['Entry Shock','공격 이동','먼저 이동하고 공격을 예약하세요'],
+    sight:['Range Calibration','공격','긴 사선을 확보한 뒤 공격하세요'],
+    cargo:['Cargo Hunter','공격','적재한 트루퍼의 귀환로를 노리세요'],
+    finish:['Exploit Opening','공격','체력이 낮은 적부터 마무리하세요'],
+    lone:['Lone Raid','공격','아군과 떨어진 측면에서 교전하세요'],
+    mine:['Vein Attunement','공격','광산에 인접한 사격 위치를 확보하세요'],
+    rage:['Backflow','공격','부상 상태에서 반격할 사거리를 유지하세요'],
+    medic:['Field Medic','회복','부상자가 여러 명이면 가장 위급한 아군 옆에 서세요'],
+    workshop:['Field Repair','회복','부상당한 트루퍼가 있는 수송로를 따라가세요'],
+    root:['Vein Rooting','회복','광산 곁에서 액션을 끝내세요']
+  };
+  const targetNames={enemy:'적 유닛',ally:'아군 유닛',self:'자신',tile:'지정 칸',area:'지정 구역'};
+  const conditions={dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
+    push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
+    swap:'다른 아군 엘리트를 선택합니다',heal:'체력을 잃은 자신이나 아군을 선택합니다',boost:'아군 엘리트를 선택합니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
+  function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}
+  function entries(){
+    const seasons=new Set(Expedition.available().map(s=>s.id));
+    const factions=FactionRegistry.active(),units=factions.flatMap(f=>FactionRegistry.roster(f.id)).filter(u=>visible(u,seasons));
+    const shipped=globalThis.CORIUM_RELEASE?.economy||{},roles={...defaultTrooperEconomy().rolePassives,...shipped.rolePassives};
+    const result=[];
+    for(const kind of Object.keys(categories)){
+      const owners=new Map();
+      for(const u of units)for(const s of (kind==='active'?FieldAbilities.activeList:FieldAbilities.list)(u)){
+        if(!owners.has(s.id))owners.set(s.id,[]);owners.get(s.id).push(u);
+      }
+      for(const rule of FieldAbilities.definitions(kind)){
+        const s=kind==='active'?SeasonActives.configured(rule,shipped.skills||{}):rule;
+        const factionId=s.faction||FactionRegistry.all().find(f=>f.passives.includes(s.id))?.id;
+        if(!visible(s,seasons)||factionId&&!factions.some(f=>f.id===factionId)||s.owner&&!units.some(u=>u.id===s.owner))continue;
+        const holders=(owners.get(s.id)||[]).sort(compare),f=FactionRegistry.get(factionId||holders[0]?.faction);
+        const info=traits[s.id]||[],meta=s.catalog||{},template=meta.previewTemplate||s.effect||s.id;
+        const description=kind==='active'?s.description:s.describe?.(shipped.factions?.[f?.id]||f?.balance||{},holders[0],roles);
+        result.push({...s,kind,factionId,holders,description:description||'',english:s.english||info[0]||'',template,
+          category:s.category||({role:'병과',personal:'개인',faction:'세력'}[s.scope])||'공통',
+          tags:meta.tags||(tags[s.effect]||info[1]||'').split(' ').filter(Boolean),tactic:meta.tactic||s.policy||info[2]||'',
+          history:(meta.history||[]).filter(h=>visible(h,seasons)),revision:meta.revision||'',season:s.season||'s1'});
+      }
+    }
+    return result.sort(compare);
+  }
+  function filter(rows,{kind,category='',faction='',role='',effect='',query=''}){
+    const q=query.trim().toLocaleLowerCase();
+    return rows.filter(s=>s.kind===kind&&(!category||s.category===category)&&(!effect||s.tags.includes(effect))&&
+      (!faction||s.factionId===faction||s.holders.some(u=>u.faction===faction))&&(!role||s.role===role||s.holders.some(u=>u.role===role))&&
+      (!q||[s.name,s.english,s.description,...s.tags,...s.holders.map(u=>u.name)].some(v=>v?.toLocaleLowerCase().includes(q)))).sort(compare);
+  }
+  function facts(s){
+    if(s.kind==='passive')return [];
+    const list=[['대상',targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
+    if(s.radius)list.push(['효과 반경',s.radius+'칸']);
+    const powerLabel={heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
+    if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
+    if(s.duration)list.push([['orbital','bomb'].includes(s.effect)?'발동 지연':'지속',s.duration+'초']);
+    if(s.castTime)list.push(['예약 시전',s.castTime+'초']);
+    if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
+    return list;
+  }
+  return {categories,entries,filter,facts,conditions};
+})();

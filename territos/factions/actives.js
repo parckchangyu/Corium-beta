@@ -30,7 +30,7 @@ const SeasonActives=(()=>{
   define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,3,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
   define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,3,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
-  function configured(rule){return {...rule,...(state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills)?.[rule.id]}}
+  function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){return {...rule,...table?.[rule.id]}}
   const living=()=>[...state.captains.filter(u=>u.live),...state.troops.filter(u=>u.hp>0)];
   const hp=u=>u.id?u.curhp:u.hp,maxHP=u=>u.id?u.hp:u.maxhp;
   function vacancy(p,ignore){return valid(p.x,p.y)&&!living().some(v=>v!==ignore&&v.x===p.x&&v.y===p.y)}
