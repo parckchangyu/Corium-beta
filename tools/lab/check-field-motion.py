@@ -297,7 +297,7 @@ def play(page, width, height, capture=None):
 
 
 def check_combined_orders(page,capture):
-    # Use the player's command buttons and touch hitboxes for both ways to issue a combined order.
+    # Exercise the automatic move → attack transition and the separate tap hitboxes.
     page.evaluate("""hidePanels();commandStart();state.captains=[];state.troops=[];state.passiveCues=[];
       cam=defaultBattleCamera();state.site=[0,2];state.voyages=[null,null];
       window.lead=makeCaptain('U01',0,2,4);lead.mov=3;lead.rng=1;
@@ -311,13 +311,22 @@ def check_combined_orders(page,capture):
         page.touchscreen.tap(pos['x'],pos['y'])
     move()
     assert page.evaluate("lead.teamBonus===.05&&state.passiveCues.some(q=>q.type==='cooperation'&&q.unit===lead)")
-    if capture:page.screenshot(path=str(capture/'move-and-attack.png'))
+    def range_paint():
+        return page.evaluate("""() => {
+          const paint=ctx.stroke,colors=new Set();ctx.stroke=function(...args){colors.add(this.strokeStyle);return paint.apply(this,args)};
+          try{TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed,false)}finally{ctx.stroke=paint}
+          return [...colors]
+        }""")
+    colors=' '.join(range_paint())
+    assert '108, 194, 255' in colors and '255, 173, 105' not in colors,colors
+    if capture:page.screenshot(path=str(capture/'choose-move.png'))
     tile(4,4)
-    assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3")
-    page.evaluate("lead.route=[];lead.order=null;hidePanels();updateHUD()")
-    move()
+    assert page.evaluate("lead.mode==='move'&&!lead.order&&!lead.route.length")
     tile(3,4)
     assert page.evaluate("lead.mode==='followup'&&lead.route.length===1&&popup===''")
+    colors=' '.join(range_paint())
+    assert '255, 173, 105' in colors and '108, 194, 255' not in colors,colors
+    if capture:page.screenshot(path=str(capture/'choose-attack.png'))
     tile(4,4)
     assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3&&lead.route[0].y===4")
     # Count the marker and bar paints in a real frame for both fleets.
@@ -333,6 +342,29 @@ def check_combined_orders(page,capture):
       const e=viewEnv(),scale=e.scale*CombatArt.troopSize,expected=state.troops.map(t=>CombatArt.foot(e,t.x,t.y,t.lane).x);
       return bar.length===2&&badge.length===2&&[0,2].every(i=>badge.some(x=>Math.abs(x+2.6*scale-expected[i])<.1))
         &&[1,3].every(i=>bar.some(x=>Math.abs(x-expected[i])<.1));
+    }""")
+
+    point=page.evaluate("""() => {const e=viewEnv(),h=TerritosWorld.pose(e,0);return [h.x,h.y-12*e.scale]}""")
+    page.touchscreen.tap(*point)
+    page.locator('[data-carrier-page=up]').tap()
+    capacity=page.locator('[data-up="2"]')
+    assert capacity.locator('small').inner_text()=='5 → 7기'
+    before=page.evaluate('[state.corium[0],activeTroops(0).length]')
+    capacity.tap()
+    assert capacity.locator('small').inner_text()=='7 → 9기'
+    assert page.evaluate('[state.corium[0],activeTroops(0).length,troopCapacity(0)]')==[before[0]-150,before[1],7]
+
+    # The render pass paints the real hauler's deposited value, then removes it.
+    assert page.evaluate("""() => {
+      const miner=state.troops.find(t=>!t.side);Object.assign(miner,{...border(0)[0],carry:10,mode:'back'});
+      const funds=state.corium[0];troopStep(miner,.72,new Map());
+      const original=ctx.fillText;
+      function labels(age){
+        const values=[];ctx.fillText=function(value,...args){values.push(value);return original.call(this,value,...args)};
+        try{TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+age,false)}finally{ctx.fillText=original}
+        return values;
+      }
+      return state.corium[0]===funds+10&&labels(.15).includes('+10')&&!labels(1).includes('+10');
     }""")
 
 def check_registry_menu(page):
@@ -379,7 +411,7 @@ def main():
             check_registry_menu(page)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, early action completion, combined move/attack taps, diagonal cooperation, centered foreman markers and normal trooper bars passed')
+                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, early action completion, sequential move/attack taps and colors, +2 carrier capacity, diagonal cooperation, centered foreman markers and normal trooper bars passed')
             browser.close()
     finally:
         if server:server.shutdown()

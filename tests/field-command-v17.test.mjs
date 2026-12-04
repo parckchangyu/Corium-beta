@@ -239,7 +239,7 @@ test('actual lethal exchanges leave one visual body per trooper or elite, includ
 
 test('trooper combat, guard and direct elite attack leave bodies; a successful withdrawal does not', () => {
   const run=engine();
-  run(`start();let [one,two]=[state.troops[0],state.troops[5]];
+  run(`start();const one=state.troops.find(t=>!t.side&&!t.foreman),two=state.troops[5];
     two.hp=1;troopAttack(one,two);
     const shooter=makeCaptain('U01',0,4,2),target=makeCaptain('A01',1,4,3);
     state.captains=[shooter,target];target.curhp=.01;shooter.cool=1;
@@ -255,7 +255,7 @@ test('trooper combat, guard and direct elite attack leave bodies; a successful w
 
 test('impact and death share the interpolated world position of a moving target', () => {
   const run=engine();
-  run(`start();const u=state.troops[1],foe=state.troops[3];Object.assign(u,{x:3,y:4,ix:2,iy:4,stepAt:0,hp:1});
+  run(`start();const u=state.troops[1],foe=state.troops.find(t=>t.side&&!t.foreman);Object.assign(u,{x:3,y:4,ix:2,iy:4,stepAt:0,hp:1});
     state.elapsed=.235;troopAttack(foe,u);`);
   assert.equal(run('state.fallen[0].x'),2.5);
   assert.equal(run('shots.at(-1).tx'),2.5);
@@ -355,7 +355,7 @@ test('both sides buy live crew at their current berth and expand without receivi
       const before=run('state.corium[side]');
       assert.ok(run('applyTrooperUpgrade(side,2)'));
       assert.equal(run('state.corium[side]'),before-price);
-      assert.equal(run('troopCapacity(side)'),5+3*lv);
+      assert.equal(run('troopCapacity(side)'),5+2*lv);
       assert.equal(run('activeTroops(side).length'),5);
     }
     assert.ok(run('!applyTrooperUpgrade(side,2)'));
@@ -385,21 +385,21 @@ test('delivery heals upgraded HP once and loaded miners return even with all rou
   run("Object.assign(t,{hp:0,carry:10,mode:'back'});troopStep(t,.72,new Map())");
   assert.ok(run('t.hp===0&&state.corium[0]===cash+10'));
 });
-test('32 miners pass in opposite directions through the same two tiles without losing distinct visual positions',()=>{
-  const run=engine();run(`start();state.troops=[];state.upgrades[0][2]=9;
+test('a custom LAB capacity of 32 lets miners pass in opposite directions through the same two tiles without losing distinct visual positions',()=>{
+  const run=engine();run(`start();state.troops=[];state.upgrades[0][2]=9;state.economy.capacity[9]=32;
     state.mines=[[2,2],[5,3],[3,5]];state.obstacles=[];state.site[0]=0;
     for(let i=0;i<32;i++){spawnTrooper(0);Object.assign(state.troops.at(-1),
       {x:2,y:i<16?5:6,mode:i<16?'back':'to',mine:0,carry:i<16?10:0})}
     for(const t of state.troops)troopStep(t,.72,new Map());`);
   assert.ok(run('state.troops.every((t,i)=>t.x===2&&t.y===(i<16?6:5))'));
   assert.equal(run("new Set(state.troops.map(t=>JSON.stringify(CombatArt.foot({point:()=>({x:0,y:0}),scale:1},2,6,t.lane)))).size"),32);
-  run('state.troops.forEach(t=>{t.mode="to";t.x=2;t.y=3;t.mine=0});for(let i=0;i<1400;i++){state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05,new Map());admitMiners()}');
+  run('state.troops.forEach(t=>{t.mode="to";t.x=2;t.y=3;t.mine=0});for(let i=0;i<1400;i++){state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05,new Map())}');
   assert.ok(run('state.troops.every(t=>t.unloadedAt!=null)'));
 });
 test('the campaign commander pays for crew and uses the same expansion price as the player',()=>{
   const run=engine();
   run("startBase({openingFunds:[5000,5000]});state.enemyHand=[];state.upgrades[1]=[0,0,0];spawnTrooper(1);spawnTrooper(1);AIplan(1)");
-  assert.ok(run('activeTroops(1).length===6 && troopCapacity(1)===8 && state.corium[1]===4800'));
+  assert.ok(run('activeTroops(1).length===6 && troopCapacity(1)===7 && state.corium[1]===4800'));
   run("state.ready[1]=false;state.troops=[];state.corium[1]=49;AIplan(1)");
   assert.ok(run('activeTroops(1).length===0 && state.corium[1]===49'));
 });
@@ -417,6 +417,29 @@ test('the first starting miner on each side survives troop, guard, and counter h
     assert.ok(run(`produceTrooper(${side}) && !state.troops.at(-1).foreman && state.corium[${side}]===250`));
   }
   run('start()');assert.equal(run('state.troops.filter(t=>t.foreman).length'),2);
+});
+test('foremen on both sides work alongside enemies without attacking or triggering elite counterfire',()=>{
+  for(const side of [0,1]){
+    const r=engine();
+    r(`start();const chief=state.troops.find(t=>t.foreman&&t.side===${side}),foe=state.troops.find(t=>!t.foreman&&t.side!==${side});
+      const guard=makeCaptain('A01',1-chief.side,3,3);state.captains=[guard];state.troops=[chief,foe];
+      Object.assign(chief,{mode:'mining',mine:0,x:2,y:3,progress:4.98});Object.assign(foe,{x:1,y:3});
+      const enemyHP=foe.hp,hp=chief.hp;troopStep(chief,.05,new Map());troopAttack(chief,foe);
+      resolveTrooperHits(new Map([[guard,[chief]]]));`);
+    assert.ok(r("chief.mode==='back'&&chief.carry===10&&foe.hp===enemyHP&&guard.curhp===guard.hp&&chief.hp===hp&&!chief.strike&&!guard.counterReady.has(chief)"));
+    r("troopAttack(foe,chief)");assert.ok(r('chief.hp<hp&&foe.hp===enemyHP'));
+  }
+});
+test('an unarmed foreman detours around enemies and deposits ore without phasing through them',()=>{
+  const r=engine();
+  r(`start();state.mines=[[2,2],[5,3],[3,5]];state.obstacles=[];
+    const chief=state.troops.find(t=>t.foreman&&!t.side),foe=state.troops.find(t=>!t.foreman&&t.side);
+    Object.assign(chief,{x:2,y:5,mode:'back',carry:10});Object.assign(foe,{x:3,y:5});
+    const guard=makeCaptain('B01',1,2,6);state.captains=[guard];state.troops=[chief,foe];
+    const hits=[],eliteHits=new Map(),visited=[];
+    for(let i=0;i<20&&chief.carry;i++){troopStep(chief,.72,eliteHits,hits);visited.push(cellKey(chief))}
+  `);
+  assert.ok(r("state.deposits[0]===10&&!chief.carry&&visited.every(k=>k!==cellKey(guard)&&k!==cellKey(foe))&&!hits.length&&!eliteHits.size"));
 });
 test('one-HP foremen cross, finish mining and recover fully on unloading',()=>{
   const run=engine();
@@ -463,28 +486,34 @@ test('a convoy follows vacated cells, allied exchanges pass separately, and a sh
   r('commandStart();a.x=2;b.x=4;planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();for(let i=0;i<61;i++)tick(.05)');
   assert.ok(r("a.x!==b.x&&[a,b].filter(c=>c.x===3).length===1&&state.phase==='command'"));
 });
-test('shared mine capacity is 15 for both fleets together; vacancies go to the oldest surviving eligible miner',()=>{
+test('twenty miners from both sides can work one mine; crowding is local, symmetric and releases immediately',()=>{
   const r=engine();
   r(`start();state.troops=[];state.upgrades[0][2]=9;state.upgrades[1][2]=9;
     for(let n=0;n<10;n++)for(const side of [0,1]){
-      spawnTrooper(side);Object.assign(state.troops.at(-1),{mine:0,mode:'waiting',waitAt:4})
+      spawnTrooper(side);Object.assign(state.troops.at(-1),{mine:0,mode:'to',move:.71,x:2,y:3})
     }
-    const miners=()=>state.troops.filter(t=>t.mode==='mining');
-    admitMiners();const queued=state.troops.filter(t=>t.mode==='waiting');
-    const other=queued.at(-1);other.mine=1;admitMiners()`);
-  assert.ok(r("miners().filter(t=>t.mine===0).length===15&&miners().filter(t=>t.mine===1).length===1&&Math.abs(miners().filter(t=>!t.mine&&!t.side).length-7.5)===.5"));
-  r("const lateMiner=queued[0];lateMiner.waitAt=20;const oldest=queued[1];oldest.waitAt=1;miners()[0].hp=0;admitMiners()");
-  assert.ok(r("oldest.mode==='mining'&&lateMiner.mode==='waiting'"));
-  r("state.mineSelection[0].fill(false);for(const t of state.troops.filter(t=>!t.side&&t.hp>0))troopStep(t,.05,new Map());admitMiners()");
-  assert.ok(r("!state.troops.some(t=>!t.side&&t.hp>0&&['waiting','mining'].includes(t.mode))"));
+    phaseAction();tick(.05);tick(.05)`);
+  assert.ok(r("state.troops.every(t=>t.mode==='mining'&&Math.abs(t.workRate-1/2.9)<1e-8&&t.progress>0)"));
+  r("state.troops.slice(1).forEach(t=>{t.hp=0});spawnTrooper(1);Object.assign(state.troops.at(-1),{x:5,y:2,mine:1,mode:'mining'});tick(.05)");
+  assert.ok(r("state.troops.every(t=>t.workRate===1)"));
+  r("state.upgrades[0][1]=1;tick(.05)");assert.ok(r("Math.abs(state.troops[0].workRate-1.12)<1e-8"));
 });
-test('move targeting keeps a chosen route, picks the shortest firing route, and tracks the selected opposing trooper',()=>{
+test('delivery receipts contain exactly the ore deposited once and expire on the match clock',()=>{
+  const r=engine();r(`start();const t=state.troops[0];Object.assign(t,{x:2,y:7,mode:'back',carry:15});
+    const before=state.corium[0];troopStep(t,.72,new Map());const cue=state.deliveryCues[0];
+    t.mode='back';troopStep(t,.72,new Map());state.pause=true;tick(.05)`);
+  assert.ok(r("cue.amount===15&&cue.x===2&&cue.y===7&&cue.lane===t.lane&&state.corium[0]===before+15&&state.deliveryCues.length===1"));
+  r('state.pause=false;for(let i=0;i<19;i++)tick(.05)');assert.equal(r('state.deliveryCues.length'),0);
+});
+test('follow-up attacks use the chosen destination and can target an opposing trooper or suppress a tile',()=>{
   const r=setupOrders();
   r(`state.obstacles=[];state.mines=[];a.x=0;a.y=3;b.x=3;b.y=3;a.mov=2;a.rng=1;
     const ore={hp:999,side:1,x:0,y:2,lane:0,serial:1,carry:0};state.troops=[ore];`);
-  assert.ok(r('planMoveAttack(a,b,false)&&a.route.length===2&&a.order.target===b'));
-  r("const original=a.route;b.x=7");assert.ok(r("!planMoveAttack(a,b,true)&&a.route===original"));
-  assert.ok(r('planMoveAttack(a,ore,false)&&!a.route.length&&a.order.target===ore'));
+  assert.ok(r("!planAttack(a,b,b,true)&&!a.order&&!a.route.length"));
+  assert.ok(r("planMove(a,{x:2,y:3})&&planAttack(a,b,b,true)&&a.route.length===2&&a.order.target===b"));
+  r("const original=a.route;b.x=7");assert.ok(r("!planAttack(a,b,b,true)&&a.route===original"));
+  assert.ok(r("planMove(a,a)&&planAttack(a,ore,null,true)&&a.order.kind==='suppress'"));
+  assert.ok(r('planAttack(a,ore,ore,true)&&!a.route.length&&a.order.target===ore'));
   r('phaseAction();advance(200)');assert.ok(r('ore.hp<999'));
 });
 test('cooperation covers eight neighbors and emits an activation only on gaining a level',()=>{

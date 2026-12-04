@@ -1,19 +1,19 @@
 {
-  "version": "536b35b72f6e682ee38964d34197962a2ae9c45f00f0d492280feb9dfbce01f0",
+  "version": "b875c67f95a2ca529a29240058618ee1b114d80fb1c979f3d4e27571c9810f16",
   "economy": {
     "recruitCost": 50,
-    "mineCapacity": 15,
+    "mineCrowdingPercent": 10,
     "capacity": [
       5,
-      8,
+      7,
+      9,
       11,
-      14,
+      13,
+      15,
       17,
-      20,
-      23,
-      26,
-      29,
-      32
+      19,
+      21,
+      23
     ],
     "expansionCost": [
       150,
