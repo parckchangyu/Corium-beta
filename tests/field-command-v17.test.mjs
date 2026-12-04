@@ -44,7 +44,7 @@ test('the last mission starts with both squads aboard and charges the regular de
   assert.equal(r('state.captains.length'),0);
   assert.equal(r('state.enemyHand.concat(state.enemyLibrary).length'),6);
   assert.ok(r("state.enemyHand.includes('A01')&&deployElite(1,'A01',border(state.site[1])[0])"));
-  assert.equal(r('state.captains[0].hp'),960);
+  assert.equal(r('state.captains[0].hp'),480);
   assert.equal(r("state.corium[1]"),r("300-unitById('A01').cost"));
 });
 test('a resonant grove mine accelerates mining for either team only in its active round',()=>{
@@ -1510,12 +1510,12 @@ test('both seats use normal Arbanok stats, scaled healing, full health cap, and 
       const a=makeCaptain('A01',${side},4,4),b=makeCaptain('U05',1-a.side,4,5);
       state.captains=[a,b];const injure=n=>settleHits([{source:b,target:a,damage:n,cue:'shot'}]);
       injure(90);injure(10);FieldAbilities.emit('actionEnd',a);`);
-    assert.equal(r('a.hp'),960);assert.equal(r('FieldAbilities.stat(a,"atk")'),95*.7);
+    assert.equal(r('a.hp'),480);assert.equal(r('FieldAbilities.stat(a,"atk")'),95*.7);
     assert.equal(r('state.damageCues.get(a).amount'),100);
-    assert.ok(Math.abs(r('state.passiveMetrics.resonance.total')-960*.04*.8)<1e-8);
+    assert.ok(Math.abs(r('state.passiveMetrics.resonance.total')-480*.04*.8)<1e-8);
     assert.equal(r('state.passiveMetrics.root.total'),24);
     assert.equal(r('FieldAbilities.recoveryAmount(a,20)'),16);
-    assert.equal(r('a.curhp=959;FieldAbilities.recoveryAmount(a,20)'),1);
+    assert.equal(r('a.curhp=a.hp-1;FieldAbilities.recoveryAmount(a,20)'),1);
     r('injure(9999)');assert.ok(r('!a.live&&a.curhp===0'));
   }
 });
