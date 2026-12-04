@@ -156,7 +156,10 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 
 #modal.open.actionDock{backdrop-filter:none}
 #modal.open.eliteDock{overflow:visible;gap:5px;max-width:calc(100% - 118px);padding:4px 7px;border-bottom-color:#749b94}
-.eliteDock .commandPortrait{width:37px;height:43px;object-fit:cover;object-position:top;border-radius:3px}
+.eliteDock .commandPortrait{display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:0;padding:0;border:0;border-radius:3px;background:transparent;cursor:pointer;touch-action:manipulation}
+.eliteDock .commandPortrait img{width:37px;height:43px;object-fit:cover;object-position:top;border-radius:3px}
+.eliteDock .commandPortrait:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.eliteDock .commandPortrait:active img{filter:brightness(1.2)}
 .eliteDock .commandName{max-width:100px;margin-right:5px}.eliteDock .commandName strong{overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .eliteDock .commandActions button{min-width:35px;min-height:39px;position:relative}
 .eliteDock [data-info-elite]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -171,4 +174,4 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 #elitePopover p,.passiveRow p{margin:3px 0;color:#c1d3ca;line-height:1.45}#elitePopover small{color:#d4b989}
 .statLine{display:flex;justify-content:space-between;gap:20px}.statLine em{font-style:normal}.buff{color:#95e4ae}.debuff{color:#ff9c91}
 .passiveRow{display:flex;align-items:flex-start;gap:8px}.passiveRow+.passiveRow{margin-top:6px}.passiveRow svg{width:20px;height:20px;flex-shrink:0;color:#bdddab}
-@media(max-width:650px){#modal.open.eliteDock{max-width:94%;gap:2px}.eliteDock .commandPortrait{width:29px;height:35px}.eliteDock .commandActions{gap:1px}}
+@media(max-width:650px){#modal.open.eliteDock{max-width:94%;gap:2px}.eliteDock .commandPortrait img{width:29px;height:35px}.eliteDock .commandActions{gap:1px}}
