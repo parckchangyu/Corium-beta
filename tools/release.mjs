@@ -63,7 +63,8 @@ async function gameFiles(dir){
     ...Array.from({length:20},(_,i)=>'territos/v17/terrain/regions/ground-'+String(i+1).padStart(2,'0')+'.webp'),
     ...['quay','quarry','grove','core'].flatMap(id=>['edge','objects'].map(kind=>'territos/v17/terrain/regions/'+id+'-'+kind+'.webp'))
   ]:[];
-  return [...sourceFiles,...districts,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const feedback=html.includes('v17/feedback.js')?['territos/v17/feedback.js']:[];
+  return [...sourceFiles,...feedback,...districts,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {
