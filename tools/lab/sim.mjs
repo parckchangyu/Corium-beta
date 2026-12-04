@@ -22,9 +22,9 @@ export function readFactions(dir=shippedDist){
       .flatMap(u=>[...FieldAbilities.list(u),...FieldAbilities.activeList(u)].map(p=>[p.id,p.name])))
   })))`,{UNITS:roster}));
 }
-const oldEngineFiles=['territos/v17/season.js','territos/v17/combat-art.js','territos/battle-v15.js'];
+const oldEngineFiles=['territos/v17/season.js','territos/v17/environment.js','territos/v17/combat-art.js','territos/battle-v15.js'];
 export const engineFiles=[...registryFiles,...oldEngineFiles];
-const filesFor=dir=>[...installedRegistry(dir),...oldEngineFiles];
+const filesFor=dir=>[...installedRegistry(dir),...oldEngineFiles.filter(f=>!f.endsWith('/environment.js')||existsSync(path.join(dir,f)))];
 export function hashValue(value){return createHash('sha256').update(JSON.stringify(value)).digest('hex')}
 export function readRoster(dir=shippedDist){
   return JSON.parse(vm.runInNewContext(readFileSync(path.join(dir,'territos/captains.js'),'utf8')+';JSON.stringify(UNITS)'));
@@ -69,7 +69,8 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   const ids=spec.factionIds||[...new Set(spec.units.map(u=>u.faction))];
   const rows=matchupsFor(ids,spec.mirrors===true);
   const matchup=rows[pair%rows.length];
-  const stage=spec.stage??(1+Math.floor(random()*10));
+  const stageCount=spec.stageCount??(Number(spec.engineVersion)<1.43?10:20);
+  const stage=spec.stage??(1+Math.floor(random()*stageCount));
   const site=Math.floor(random()*4);
   const firstSide=Math.floor(random()*2);
   const teams=leg?[...matchup].reverse():matchup.slice();
@@ -80,10 +81,10 @@ export function scenarioFor(spec,pair,leg,partition='train'){
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(choose()*(i+1));[pool[j],pool[i]]=[pool[i],pool[j]]}
     return pool.slice(0,8);
   });
-  return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
+  return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.33',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.43',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -97,7 +98,7 @@ export function driveMatch(options) {
     mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice();stage=options.stage;
     study=options.eliteStudy&&typeof settleHits==='function'&&typeof FieldAbilities!=='undefined'?installEliteObserver():null;
     const launch=typeof startBase==='function'?startBase:start;
-    launch({skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
+    launch({environmentSeed:options.seed,skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
     if(options.studyOpening){
       // Controlled three-unit lineup. Keep the normal hand/library partition and pay live costs.
       for(const side of [0,1]){
@@ -120,6 +121,7 @@ export function driveMatch(options) {
         state.upgrades,state.hand,state.enemyHand,state.library,state.enemyLibrary,state.ready,
         state.captains.map(u=>[u.id,u.side,u.x,u.y,u.curhp,u.live,u.order?.kind,u.order?.target?.id,u.order?.to,u.guard,...(u.route?[u.route,u.walkIndex,u.shotsFired]:[])]),
         state.troops.map(t=>[t.side,t.x,t.y,t.hp,t.carry,t.mine,t.progress,t.move,t.mode]),state.events];
+      if(state.environment)summary.push(state.environment.seed,state.environment.current,state.environment.warning,state.environment.rocks.map(r=>[r.x,r.y,r.hp]),state.carrierHP);
       if(state.mineNextSide)summary.push(state.mineNextSide,state.troops.filter(t=>t.mode==='waiting').map(t=>[t.side,t.serial,t.waitAt]),
         state.captains.map(c=>[c.walkSlots,c.order?.target?.serial]));
       if(state.mineWorkers)summary.push(state.captains.map(c=>[c.walkSlots,c.order?.target?.serial]));
@@ -212,12 +214,13 @@ export function driveMatch(options) {
     checkpoint(ticks);
     const reached=state.corium.map(n=>n>=CFG.goal);
     const timeout=state.winner===null||(!state.endReason&&!reached[0]&&!reached[1]);
-    const draw=state.winner===2||(!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1]);
+    const draw=state.winner===2||(!state.endReason&&!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1]);
     const outcome=timeout?'timeout':draw?'draw':state.winner===0?'win':'loss';
     return {outcome,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
       reason:state.endReason||(state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal'),
       ...(options.commanders?{investment:state.upgrades.map(a=>a.slice()),crewBought:state.spawns.map(n=>n-3),
         eliteCounts:[0,1].map(side=>state.captains.filter(c=>c.side===side&&!c.boss).length)}:{}),
+      ...(state.carrierHP?{carrierHP:state.carrierHP.slice()}:{}),
       ...(state.skillMetrics?{skills:state.skillMetrics}:{}),
       ...(study?{study:study.result()}:{}),
       snapshots,round:state.round,seconds:ticks*BATTLE_STEP,corium:state.corium.slice(),deployed:state.captains.map(c=>c.id),
@@ -252,7 +255,7 @@ export function simulate({units,scenario,engineDir=shippedDist}){
   const run=simulator(engineDir);
   const data=run({units:JSON.stringify(units),release:{engineVersion:scenario.engineVersion,balanceVersion:scenario.balanceVersion},
     scenario:JSON.parse(JSON.stringify(scenario))});
-  return {key:scenario.key,pair:scenario.pair,leg:scenario.leg,partition:scenario.partition,seed:scenario.seed,stage:scenario.stage,
+  return {key:scenario.key,pair:scenario.pair,leg:scenario.leg,partition:scenario.partition,seed:scenario.seed,stage:scenario.stage,stageCount:scenario.stageCount,
     teams:scenario.teams,matchup:scenario.matchup,sites:scenario.sites,firstSide:scenario.firstSide,policy:scenario.policy,
     ...JSON.parse(JSON.stringify(data))};
 }
@@ -288,7 +291,7 @@ export function matchTally(){
     const key=r.matchup.join('/'),back=reverseOutcome[r.outcome];
     const mirror=r.matchup[0]===r.matchup[1];
     const result=(mirror?r.leg===0:r.teams[0]===r.matchup[0])?r.outcome:back;
-    const bossStage=r.stage===10;
+    const bossStage=r.stage===(r.stageCount??(r.carrierHP?20:10));
     for(const u of r.study?.units||[]){
       if(u.boss)continue;
       const v=fieldUnits[u.id]??={n:0,seconds:0,dealt:0,taken:0,crew:0,elites:0,cargo:0,healing:0,protection:0,stolen:0};

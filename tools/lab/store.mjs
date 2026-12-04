@@ -134,6 +134,13 @@ export class LabStore {
         check(integer(mineCrowdingPercent,0,100),'채굴 소요 시간 증가율은 0~100%입니다.');
         const deliveryHealPercent=e.deliveryHealPercent??this.economy(s.lab)?.deliveryHealPercent??this.defaultEconomy.deliveryHealPercent;
         check(integer(deliveryHealPercent,0,100),'납품 회복률은 0~100%입니다.');
+        const old=this.economy(s.lab),environment=e.environment??old?.environment??this.defaultEconomy.environment;
+        const carrierHP=e.carrierHP??old?.carrierHP??this.defaultEconomy.carrierHP;
+        if(this.defaultEconomy.environment){
+          const {rockfall:r,vein:v,pulse:p}=environment||{};
+          check(r&&v&&p&&[r,v,p].every(rule=>integer(rule.period,1,30))&&integer(r.count,1,7)&&integer(r.max,1,7)&&integer(r.hp,1,5000)&&
+            Number.isFinite(v.multiplier)&&v.multiplier>=1&&v.multiplier<=5&&integer(p.size,1,4)&&integer(p.damage,1,500)&&integer(carrierHP,100,20000),'환경 및 캐리어 설정 범위를 확인하세요');
+        }
         const previousCombat=this.economy(s.lab)?.trooperCombat??this.defaultEconomy.trooperCombat;
         const trooperCombat={attackPercent:previousCombat.attackPercent??100,...(e.trooperCombat??previousCombat)};
         check(trooperCombat&&Object.keys(trooperCombat).length===4&&integer(trooperCombat.attackPercent,1,200)&&integer(trooperCombat.hpPerLevel,0,50)&&
@@ -163,7 +170,7 @@ export class LabStore {
           check(factions?.[id]&&Object.keys(factions[id]).length===Object.keys(base).length&&Object.keys(base).every(k=>Number.isFinite(factions[id][k])&&factions[id][k]>=0&&factions[id][k]<=1),'세력 패시브 비율은 0~100%입니다.');
         }
         check(Object.keys(factions||{}).length===Object.keys(this.defaultEconomy.factions||{}).length,'세력 설정 오류');
-        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,mineCrowdingPercent,deliveryHealPercent,trooperCombat,...(skills?{skills}:{}),...(tactics?{tactics}:{}),...(rolePassives?{rolePassives}:{}),capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
+        s.lab=this.snap(this.units(s.lab),{...(environment?{environment,carrierHP}:{}),recruitCost:e.recruitCost,mineCrowdingPercent,deliveryHealPercent,trooperCombat,...(skills?{skills}:{}),...(tactics?{tactics}:{}),...(rolePassives?{rolePassives}:{}),capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
       }
       else if(kind==='rule'){check(s.rules[p.id]&&stats.includes(p.stat),'규칙 대상 오류');s.rules[p.id][p.stat]=sanitiseRule(p.stat,p.rule);s.epoch++}
       else if(kind==='lock-unit'){check(s.rules[p.id]&&typeof p.locked==='boolean','유닛 잠금 대상 오류');for(const k of stats)s.rules[p.id][k].locked=p.locked;s.epoch++}

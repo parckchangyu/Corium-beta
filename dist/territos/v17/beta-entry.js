@@ -9,7 +9,7 @@
  const safeIds=(v,f,max=UNITS.length)=>Array.isArray(v)?[...new Set(v)].filter(id=>UNITS.some(u=>u.id===id&&u.faction===f)).slice(0,max):[];
  function progress(data){
    const f=FactionRegistry.active().map(p=>p.id);const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number.isFinite(v)?Math.floor(v):min));const next=SESSION_DEFAULT();
-   next.faction=f.includes(data.faction)?data.faction:f[0];next.unlocked=clamp(data.unlocked,1,10);next.stage=clamp(data.stage,1,next.unlocked);next.credits=clamp(data.credits,0,100000000);next.activePreset=clamp(data.activePreset,1,3);next.sound=data.sound!==false;
+   next.faction=f.includes(data.faction)?data.faction:f[0];next.credits=clamp(data.credits,0,100000000);next.activePreset=clamp(data.activePreset,1,3);next.sound=data.sound!==false;
    for(const faction of f){next.owned[faction]=safeIds(data.owned?.[faction]||next.owned[faction],faction);for(const slot of [1,2,3]){const key=faction+'|'+slot;if(Array.isArray(data.presets?.[key]))next.presets[key]=safeIds(data.presets[key],faction,8).filter(id=>next.owned[faction].includes(id))}}
    Object.assign(next,cleanExpedition(data));next.deck=safeIds(data.deck,next.faction,8).filter(id=>next.owned[next.faction].includes(id));return Object.fromEntries(fields.map(k=>[k,next[k]]));
  }

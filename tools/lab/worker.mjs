@@ -15,7 +15,7 @@ export function validateSpec(spec){
   if(!['simulate','optimize'].includes(spec.mode))throw Error('mode must be simulate or optimize');
   if(!Number.isInteger(spec.pairs)||spec.pairs<1||spec.pairs>50000)throw Error('pairs outside 1–50,000');
   if(!Number.isSafeInteger(spec.seed))throw Error('seed must be an integer');
-  if(spec.stage!=null&&(!Number.isInteger(spec.stage)||spec.stage<1||spec.stage>10))throw Error('stage outside season');
+  if(spec.stage!=null&&(!Number.isInteger(spec.stage)||spec.stage<1||spec.stage>(Number(spec.engineVersion)<1.43?10:20)))throw Error('stage outside season');
   if(spec.policy!=null&&!['campaign-ai','interdiction'].includes(spec.policy))throw Error('unknown controller');
   if(spec.maxSeconds!=null&&(!Number.isFinite(spec.maxSeconds)||spec.maxSeconds<=0||spec.maxSeconds>4550))throw Error('invalid match duration');
   if(!Array.isArray(spec.units)||!spec.units.length||new Set(spec.units.map(u=>u.id)).size!==spec.units.length)throw Error('expected unique elite IDs');
@@ -119,6 +119,8 @@ export function runJob(dir){
       if(!/^[a-f0-9]{64}$/.test(spec.buildVersion))throw Error('invalid pinned build ID');
       engineDir=path.resolve(dir,'..','..','builds',spec.buildVersion);
     }
+    const stageCount=existsSync(path.join(engineDir,'territos/v17/environment.js'))?20:10;
+    if(spec.stage>stageCount)throw Error('stage outside pinned season');
     const digest=engineSignature(engineDir);
     if(spec.buildVersion!=null&&spec.engineVersion!==digest)throw Error('pinned engine signature mismatch');
     const key=hashValue([signature,digest,readFileSync(new URL('./sim.mjs',import.meta.url),'utf8'),readFileSync(new URL('./worker.mjs',import.meta.url),'utf8'),readFileSync(new URL('./elite-observer.mjs',import.meta.url),'utf8')]);
@@ -138,7 +140,7 @@ export function runJob(dir){
         if(existsSync(matchFile))r=read(matchFile);
         else{
           if(existsSync(path.join(dir,'pause')))throw new Pause('operator-paused');
-          const scenario=scenarioFor({...spec,units},pair,leg,partition);
+          const scenario=scenarioFor({...spec,units,stageCount},pair,leg,partition);
           scenario.eliteStudy=units.some(u=>Array.isArray(u.personalPassives));
           try{r=simulate({scenario,units,engineDir})}
           catch(e){r={...scenario,outcome:'error',winner:null,reason:String(e.message).slice(0,400)}}

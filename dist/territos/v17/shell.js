@@ -89,7 +89,7 @@ document.addEventListener('keydown', event => {
 function homeScreen(){
   const zone=sectorFor(stage);
   pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스<br>보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
-    <button class="orbitalPin" id="planetMission" aria-label="${missionName(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(Math.floor((stage-1)/3)+1)}</small><b>${zone.name}</b></span></button>`;
+    <button class="orbitalPin" id="planetMission" aria-label="${missionName(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(SECTORS.indexOf(zone)+1)}</small><b>${zone.name}</b></span></button>`;
   $('homeStart').onclick=$('planetMission').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
 }
@@ -111,7 +111,7 @@ function stageScreen(){
   const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
   const zone=district.zone;
   pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><h2>${missionName(stage)}</h2>
-  <p class="storySmall">${zone.rule}</p><div class="missionGoal">${icon('mine')} 코리움 <b>${CFG.goal.toLocaleString('ko-KR')}</b> 선취</div>
+  <p class="storySmall">${zone.rule}</p><small class="terrainBrief">초기 장애물 ${seasonMap(stage).obstacles.length} · ${({none:'표준 전장',rockfall:'낙석',vein:'살아있는 광맥',pulse:'코리움 맥동'})[zone.mechanic]}</small>
   <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'disabled':''}>${padded(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   ${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요</small>'}`;
   stageControls(true);
@@ -140,7 +140,7 @@ function settingsScreen(){
   const hasOld=Object.entries(profileDb).some(([key,a])=>key!==LOCAL_COMMAND&&a?.hash);
   pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>효과음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
   ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}
-  <!-- beta-access --><form class="practiceMode" id="practiceForm"><label for="practiceCode">마스터 모드</label><span>스테이지 10개 · 엘리트 60명 · 보급 크레딧 ∞</span>
+  <!-- beta-access --><form class="practiceMode" id="practiceForm"><label for="practiceCode">마스터 모드</label>
   ${profileData.master?'':'<input id="practiceCode" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="마스터 코드" placeholder="코드 4자리">'}<button id="masterBtn" type="submit">${profileData.master?'해제':'권한 부여'}</button><small role="status" id="practiceNote"></small></form><!-- /beta-access -->`;
   bindSettings();
   $('toggleSound').onclick=toggleAudio;
@@ -193,7 +193,7 @@ function renderMenu(){
   const screen=menuScreens[menu];if(screen)screen();
   else if(menu==='result'){
     const win=state.winner===0,tie=state.winner===2;
-    const reason=state.endReason?.startsWith('round-score')?CFG.roundLimit+'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
+    const reason=state.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':state.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):state.endReason?.startsWith('round-score')?CFG.roundLimit+'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
     pane.innerHTML=`<div class="sectionCode">OPERATION ${padded(stage)} / ${missionName(stage)}</div><h2>${tie?'무승부':win?'작전 성공':'작전 종료'}</h2><p>${reason}</p><p>아군 ◆${state.corium[0]} · 적군 ◆${state.corium[1]}${win?'　/　보급 크레딧 +150':''}</p><button class="primary" id="backLobby">작전 선택</button>`;$('backLobby').onclick=()=>showMenu('stages');
   }
 }

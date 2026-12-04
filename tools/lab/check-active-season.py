@@ -24,7 +24,7 @@ def check(page, base, dest):
     page.locator('#masterBtn').tap()
     assert page.locator('#creditReadout').inner_text() == '∞'
     page.reload()
-    assert page.evaluate("stageLimit()===10&&FactionRegistry.active().every(f=>usableRoster(f.id).length===20)")
+    assert page.evaluate("stageLimit()===20&&FactionRegistry.active().every(f=>usableRoster(f.id).length===20)")
     page.locator('.homeLinks [data-page=elites]').tap()
     page.locator('[data-elite=U05]').tap()
     assert not page.locator('#sheetToken .tokenCost').count()
@@ -32,7 +32,7 @@ def check(page, base, dest):
     assert page.locator('#sheetToken').bounding_box()['width'] > 155
     if dest: page.screenshot(path=dest/'elite.png')
     page.locator('#menuStages').tap()
-    assert page.locator('[data-stage]:enabled').count()==10
+    assert page.locator('[data-stage]:enabled').count()==20
     box=page.locator('#go').bounding_box()
     page.locator('#menuPanel').evaluate('el=>el.scrollTop=el.scrollHeight')
     assert page.locator('#go').bounding_box()==box and box['y']+box['height'] <= page.viewport_size['height']

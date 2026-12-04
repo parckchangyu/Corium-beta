@@ -19,7 +19,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
   return expr=>vm.runInContext(expr,ctx);
 }
@@ -30,35 +30,35 @@ test('each v0.17 elite has a stable material token, new portrait and matching fi
   for(const f of ['union','black_comet','astra'])webp('territos/v17/tokens/'+f+'-back.webp');
   for(const prefix of ['U','B','A'])webp('territos/v17/figures/'+prefix+'.webp');
 });
-test('all ten missions leave every mine reachable from each carrier dock',()=>{
+test('all twenty missions leave every mine reachable from each carrier dock',()=>{
   const run=engine();
-  assert.equal(run('SECTORS.map(s=>s.stages.length).join("/")'),'3/3/3/1');
-  for(let n=1;n<=10;n++){
+  assert.equal(run('SECTORS.map(s=>s.stages.length).join("/")'),'5/5/5/5');
+  for(let n=1;n<=20;n++){
     run('stage='+n+';start()');
     assert.ok(run('state.mines.every(([mx,my])=>[0,1,2,3].every(s=>border(s).every(p=>neighbors(mx,my).some(g=>valid(g.x,g.y)&&(dist(p,g)===0||shortest(p,g))))))'),'mission '+n);
     assert.equal(run('state.corium[1]'),run('state.corium[0]'));
   }
 });
 test('the final guardian enters once, in a legal cell, outside its reinforcement pool',()=>{
-  const run=engine();run('stage=10;start()');
+  const run=engine();run('stage=20;start()');
   assert.equal(run('state.captains.filter(u=>u.boss).length'),1);
   assert.ok(run('state.captains.some(u=>u.boss&&u.hp>unitById(u.id).hp&&valid(u.x,u.y)&&![...state.enemyHand,...state.enemyLibrary].includes(u.id))'));
 });
 test('a resonant grove mine accelerates mining for either team only in its active round',()=>{
-  const run=engine();run('stage=7;start()');
+  const run=engine();run('stage=11;start()');
   for(const side of [0,1]){
-    run('state.round=2;state.troops=[]');
-    const delta=run('(()=>{const t={side:'+side+',hp:100,x:2,y:3,mine:1,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()');
-    assert.equal(delta,1.4);
+    run('state.round=2;state.troops=[];state.mineSelection=[[true,true,true],[true,true,true]]');
+    const delta=run('(()=>{const t={side:'+side+',hp:100,x:2,y:3,mine:state.environment.current,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()');
+    assert.equal(delta,2);
   }
-  run('stage=6;state.troops=[]');
+  run('stage=6;start();state.troops=[];state.mineSelection[0].fill(true)');
   assert.equal(run('(()=>{const t={side:0,hp:100,x:1,y:2,mine:1,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()'),1);
 });
 test('pre-v17 session preserves a partial preset, currency and stage without requiring game login',()=>{
   const old={scheme:'pbkdf2',data:{faction:'astra',deck:['A12'],owned:{astra:['A12']},presets:{'astra|2':['A12']},stage:7,unlocked:8,activePreset:2,credits:0,sound:false}};
   const db=storage({corium_profiles_v15:JSON.stringify({pilot:old})});
   const run=engine(db,storage({corium_session_v15:'pilot'}));
-  assert.equal(run('[activeProfile,stage,unlocked,deck.join(),activePreset,profileData.credits,sound].join("/")'),'pilot/7/8/A12/2/0/false');
+  assert.equal(run('[activeProfile,stage,unlocked,deck.join(),activePreset,profileData.credits,sound].join("/")'),'pilot/11/13/A12/2/0/false');
   run('save()');assert.deepEqual(JSON.parse(db.getItem('corium_profiles_v15')).pilot.data.presets,old.data.presets);
 });
 test('opening a local command without a session leaves stored named profiles intact',()=>{
@@ -75,10 +75,10 @@ test('duplicate deployment input cannot double-charge the same hand token',()=>{
   assert.equal(run('state.corium[0]'),1000-run("unitById('U05').cost"));
 });
 
-test('quarry hauls are larger and take longer to return than coastal loads',()=>{
+test('regional mechanics share the same haul value and return speed',()=>{
   const run=engine();
-  for(const [n,load] of [[1,10],[4,15],[6,15],[7,10]]){
-    run('stage='+n+';start();state.troops=[];globalThis.hauler={side:0,hp:100,x:4,y:4,mine:0,mode:"mining",progress:4.99,move:0,variant:0}');
+  for(const [n,load] of [[1,10],[6,10],[11,10],[16,10]]){
+    run('stage='+n+';start();state.troops=[];state.mineSelection[0].fill(true);globalThis.hauler={side:0,hp:100,x:4,y:4,mine:0,mode:"mining",progress:4.99,move:0,variant:0}');
     run('troopStep(hauler,.02)');assert.equal(run('hauler.carry'),load);
     run('troopStep(hauler,.75)');assert.equal(run('hauler.move===.75'),load===15);
   }
@@ -366,15 +366,19 @@ test('both sides buy live crew at their current berth and expand without receivi
     const run=engine();run('startBase({openingFunds:[30000,30000]});const side='+side);
     assert.equal(run('activeTroops(side).length'),3);
     run('state.site[side]=3;phaseAction();const funds=state.corium[side]');
-    assert.ok(run('produceTrooper(side)&&produceTrooper(side)&&!produceTrooper(side)'));
-    assert.ok(run('state.corium[side]===funds-100 && state.troops.at(-1).x===0 && troopCapacity(side)===5'));
+    assert.ok(run('troopCapacity(side)===3&&!produceTrooper(side)&&state.corium[side]===funds'));
     for(let lv=1;lv<10;lv++){
       const price=Math.round(150*1.35**(lv-1)/10)*10;
       assert.equal(run('troopUpgradePrice(side,2)'),price);
       const before=run('state.corium[side]');
       assert.ok(run('applyTrooperUpgrade(side,2)'));
       assert.equal(run('state.corium[side]'),before-price);
-      assert.equal(run('troopCapacity(side)'),5+2*lv);
+      assert.equal(run('troopCapacity(side)'),3+2*lv);
+      if(lv===1){
+        assert.equal(run('activeTroops(side).length'),3);
+        assert.ok(run('produceTrooper(side)&&produceTrooper(side)&&!produceTrooper(side)'));
+        assert.ok(run('state.corium[side]===funds-250&&state.troops.at(-1).x===0'));
+      }
       assert.equal(run('activeTroops(side).length'),5);
     }
     assert.ok(run('!applyTrooperUpgrade(side,2)'));
@@ -389,7 +393,7 @@ test('BETA and custom LAB upgrade health use the pinned combat profile for veter
     const r=engine();
     r(`const economy=defaultTrooperEconomy();economy.trooperCombat={hpPerLevel:${hpPerLevel},contactDamage:11,eliteDamageTakenPercent:125};
       startBase({economy,openingFunds:[5000,5000]});const miner=activeTroops(0)[1];
-      miner.hp=30;applyTrooperUpgrade(0,0);applyTrooperUpgrade(0,0);produceTrooper(0);
+      applyTrooperUpgrade(0,2);miner.hp=30;applyTrooperUpgrade(0,0);applyTrooperUpgrade(0,0);produceTrooper(0);
       Object.assign(miner,{x:3,y:4});const foe=makeCaptain('B01',1,miner.x,miner.y);state.captains=[foe];
       const impacts=[];resolveTrooperHits(new Map([[foe,[miner]]]),impacts)`);
     assert.ok(r(`miner.maxhp===110+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
@@ -441,7 +445,7 @@ test('enabled mines divide each side independently, within one worker, after tog
     function balanced(side){const a=loads(side).filter((_,i)=>state.mineSelection[side][i]);
       return Math.max(...a)-Math.min(...a)<=1&&a.reduce((n,x)=>n+x,0)===activeTroops(side).length}
     const miner=activeTroops(0)[0];Object.assign(miner,{mode:'mining',progress:3});
-    const old=miner.mine;state.upgrades[0][2]=4;
+    const old=miner.mine;state.upgrades[0][2]=5;
     for(let i=0;i<9;i++)spawnTrooper(0)`);
   assert.ok(r("loads(0).join()==='4,4,4'&&loads(1).join()==='1,1,1'&&miner.mine===old&&miner.progress===3"));
   r('setMineRoute(0,2,false)');assert.ok(r("loads(0).join()==='6,6,0'&&loads(1).join()==='1,1,1'"));
@@ -492,8 +496,8 @@ test('a custom LAB capacity of 32 lets miners pass in opposite directions throug
 });
 test('the campaign commander pays for crew and uses the same expansion price as the player',()=>{
   const run=engine();
-  run("startBase({openingFunds:[5000,5000]});state.enemyHand=[];state.round=2;state.corium[1]=800;state.upgrades[1]=[0,0,0];spawnTrooper(1);spawnTrooper(1);AIplan(1)");
-  assert.ok(run('activeTroops(1).length===6 && troopCapacity(1)===7 && state.corium[1]===600'));
+  run("startBase({openingFunds:[5000,5000]});state.enemyHand=[];state.round=2;state.corium[1]=800;state.upgrades[1]=[0,0,0];AIplan(1)");
+  assert.ok(run('activeTroops(1).length===4 && troopCapacity(1)===5 && state.corium[1]===600'));
   run("state.ready[1]=false;state.troops=[];state.corium[1]=49;AIplan(1)");
   assert.ok(run('activeTroops(1).length===0 && state.corium[1]===49'));
 });
@@ -508,6 +512,7 @@ test('the first starting miner on each side survives troop, guard, and counter h
       troopAttack(attacker,chief);guardEntries();resolveTrooperHits(new Map([[elite,[chief]]]));
     })()`);
     assert.ok(run(`activeTroops(${side})[0].hp===1 && activeTroops(${side})[0].carry===10 && !state.fallen.length`));
+    run(`state.troops.find(t=>t.side===${side}&&!t.foreman).hp=0`);
     assert.ok(run(`produceTrooper(${side}) && !state.troops.at(-1).foreman && state.corium[${side}]===250`));
   }
   run('start()');assert.equal(run('state.troops.filter(t=>t.foreman).length'),2);
@@ -924,7 +929,7 @@ test('registry validates two additional packages and keeps unreleased factions o
   assert.equal(run("SESSION_DEFAULT().owned.delta.length===8&&!SESSION_DEFAULT().owned.eclipse"),true);
   for(const expr of ["fourth","{...fifth,id:'BAD ID'}","{...fifth,id:'invalid',n:''}","{...fifth,id:'collision'}"])
     assert.throws(()=>run('FactionRegistry.register('+expr+')'));
-  assert.deepEqual([...run("Array.from({length:10},(_,i)=>campaignFaction(i+1))")],['astra','union','black_comet','astra','union','black_comet','astra','union','black_comet','astra']);
+  assert.deepEqual([...run("legacyMissions.map(campaignFaction)")],['astra','union','black_comet','astra','union','black_comet','astra','union','black_comet','astra']);
   run("start({enemyDeck:FactionRegistry.get('union').elites.slice(0,8)})");
   assert.equal(run("state.teams.join('/')"),'union/union');
 });
@@ -1150,22 +1155,32 @@ test('two corner blockers deny contact, counter, boss strike, and offensive abil
   assert.ok(r("!h.length&&!orderOK&&outcome.result==='miss'&&!FieldAbilities.request(a.side,a,t,'probe')"));
 });
 
-test('own live berth absorbs all incoming damage and passives in either seat; relocating the carrier removes that protection',()=>{
+test('home berths halve elite attack damage in both seats and stop protecting an elite after relocation',()=>{
   for(const side of [0,1]){
     const r=tacticalBoard();r(`a.side=${side};b.side=1-a.side;Object.assign(b,border(state.site[b.side])[0]);
-      a.x=b.x;a.y=b.y+(b.y===7?-1:1);b.personalPassives=['brace'];const unitHp=b.curhp;
-      const t={side:b.side,...tilePosition(b),hp:110,carry:20,serial:3};state.troops=[t];aim();const verdict=fire();
-      queueHit(null,a,b,9999,'slash');strikeTrooper(a,t,9999,true);settleHits([{source:a,target:b,damage:9999,cue:'shot'}]);`);
-    assert.ok(r("verdict==='protected'&&b.curhp===unitHp&&t.hp===110&&t.carry===20&&!b.impact&&!state.damageCues.size&&!state.passiveMetrics.brace"));
-    r("state.site[b.side]=1;queueHit(null,a,b,10,'shot')");assert.ok(r('b.curhp<unitHp'));
+      a.x=b.x;a.y=b.y+(b.y===7?-1:1);a.personalPassives=[];b.personalPassives=[];
+      const t={side:b.side,...tilePosition(b),hp:110,carry:20,serial:3};state.troops=[t];
+      aim();const verdict=fire();const before=b.curhp;
+      settleHits([{source:a,target:b,damage:100,cue:'shot'}]);strikeTrooper(a,t,9999,true)`);
+    assert.ok(r("verdict==='hit'&&before-b.curhp===50&&t.hp===110&&t.carry===20&&state.damageCues.get(b).amount===50"));
+    r("state.site[b.side]=1;settleHits([{source:a,target:b,damage:100,cue:'shot'}])");
+    assert.equal(r('before-b.curhp'),150);
   }
 });
+test('an offensive active can target a docked elite and its drain and damage use the halved loss',()=>{
+  const r=engine();r(`startBase();state.phase='action';state.obstacles=[];state.mines=[];state.troops=[];
+    const skill=[...SeasonActives.entries.values()].find(e=>e.rule.effect==='drain').rule;
+    const u=makeCaptain(skill.owner,0,3,1),t=makeCaptain('U01',1,3,0);state.captains=[u,t];u.curhp=u.hp*.3;
+    if(!FieldAbilities.request(0,u,t,skill.id))throw Error('dock cast denied');
+    state.elapsed+=1;const hits=[];FieldAbilities.flush(hits);const raw=hits[0].damage,hp=t.curhp,own=u.curhp;settleHits(hits)`);
+  assert.ok(r('Math.abs(hp-t.curhp-raw*.5)<1e-7&&Math.abs(u.curhp-own-raw*.25)<1e-7'));
+});
 test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore and healing use their own rules',()=>{
-  for(const stage of [1,4,7,10]){
+  for(const stage of [1,6,11,20]){
     const r=engine();r(`stage=${stage};start();const chief=state.troops[0],crew=state.troops[1];
       state.troops=[chief,crew];state.captains=[];for(const t of state.troops){Object.assign(t,{mode:'mining',progress:4.99});troopStep(t,.05)}
       Object.assign(chief,border(0)[0],{hp:1});troopStep(chief,1);const cue=state.deliveryCues.at(-1)`);
-    assert.ok(r(`crew.carry===${stage===4?15:10}&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===34`));
+    assert.ok(r(`crew.carry===10&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===34`));
   }
 });
 test('30th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
@@ -1187,7 +1202,7 @@ test('every season-one ID has three original field-story lines distinct from its
 });
 test('each stage opens exactly its nearest reachable mine per starting carrier, with stable mine-number ties',()=>{
  const r=engine();
- for(let stage=1;stage<=10;stage++)for(let dock=0;dock<4;dock++){
+ for(let stage=1;stage<=20;stage++)for(let dock=0;dock<4;dock++){
   r(`stage=${stage};start({sites:[${dock},${(dock+2)%4}]})`);
   for(const side of [0,1]){
    assert.ok(r(`(()=>{
@@ -1259,8 +1274,8 @@ test('legacy commander migrates without awarding unverified clears or altering f
   const run=engine();
   const old=run(`JSON.stringify({faction:'astra',deck:SESSION_DEFAULT().owned.astra,stage:9,unlocked:10,activePreset:3,credits:917,sound:false,presets:{'astra|3':SESSION_DEFAULT().owned.astra},owned:SESSION_DEFAULT().owned})`);
   run(`profileDb.legacy={data:JSON.parse(${JSON.stringify(old)})};loadProfile('legacy')`);
-  assert.equal(run('profileData.progressVersion'),2);
-  assert.equal(run("JSON.stringify([prefFaction,stage,unlocked,activePreset,profileData.credits,sound])"),'["astra",9,10,3,917,false]');
+  assert.equal(run('profileData.progressVersion'),3);
+  assert.equal(run("JSON.stringify([prefFaction,stage,unlocked,activePreset,profileData.credits,sound])"),'["astra",15,20,3,917,false]');
   assert.equal(run("JSON.stringify(deck)===JSON.stringify(profileData.presets['astra|3'])"),true);
   assert.equal(run('missionLog().completed.length+Object.keys(profileData.growth).length'),0);
   assert.equal(run('recordMission(0)||!recordMission(10)||recordMission(10)'),false);
@@ -1297,7 +1312,8 @@ test('every shipped active validates a legal action, winds up and settles on its
        const hits=[];FieldAbilities.flush(hits);if(!state.castQueue.length)throw Error('missing windup');
        state.elapsed+=1;FieldAbilities.flush(hits);settleHits(hits);
        if(FieldAbilities.status(u,def.id).name!=='COOLDOWN'||state.skillMetrics[def.id]?.casts!==1)throw Error(def.id+' resolution');
-       if(def.effect==='evac'&&!baseProtected(ally)||def.effect==='swap'&&(u.y!==4||ally.y!==3)||def.effect==='wall'&&!blocked(t.x,t.y))throw Error(def.id+' placement');
+       if(state.skillCues.filter(c=>c.label===def.name&&c.caster===u.deployment).length!==1)throw Error('release label '+def.id);
+       if(def.effect==='evac'&&!inHomeBerth(ally)||def.effect==='swap'&&(u.y!==4||ally.y!==3)||def.effect==='wall'&&!blocked(t.x,t.y))throw Error(def.id+' placement');
        for(let i=0;i<180;i++){state.elapsed+=.05;const h=[];SeasonActives.tickZones(h);settleHits(h)}
        if(state.zones.length||state.wallCells.size)throw Error(def.id+' expiration');
       }`);
@@ -1311,4 +1327,88 @@ test('invalidated casts refund the cooldown and shield and cover record only the
   assert.ok(r("hp===u.curhp&&state.skillMetrics.FU02.prevented===11&&state.skillMetrics.C07.absorbed===39"));
   r(`const p=makeCaptain('U07',0,2,4);state.captains.push(p);FieldAbilities.request(0,p,v,'C01');v.x=7;state.elapsed++;FieldAbilities.flush([])`);
   assert.ok(r("!FieldAbilities.status(p,'C01').remaining&&state.skillMetrics.C01.failed===1"));
+});
+
+test('authored terrain counts, disjoint coordinates, docks and connected round trips in all twenty missions',()=>{
+  const r=engine(),counts=[2,5,3,7,4,0,0,0,0,0,3,5,6,2,7,4,6,5,7,2];
+  for(let n=1;n<=20;n++){
+    r('stage='+n+';startBase({environmentSeed:1443})');
+    assert.equal(r('state.obstacles.length'),counts[n-1]);
+    assert.ok(r(`state.mines.length===3&&RegionEnvironment.connected(state.mines,state.obstacles)&&
+      new Set([...state.mines,...state.obstacles].map(p=>p.join())).size===3+state.obstacles.length&&
+      [...state.mines,...state.obstacles].every(([x,y])=>x>=0&&x<8&&y>=0&&y<8&&![0,1,2,3].flatMap(border).some(p=>p.x===x&&p.y===y))`));
+  }
+});
+test('rockfall is capped, excludes occupied berths, reopens sight and invalidates cached ore routes on destruction',()=>{
+  const r=engine();
+  r(`stage=6;startBase({environmentSeed:143});const env=state.environment;
+    const before=oreDistance('dock0',border(0));commandStart();commandStart();
+    const first=env.rocks[0],after=oreDistance('dock0',border(0));
+    const source=neighbors(first.x,first.y).find(p=>valid(p.x,p.y));const elite=makeCaptain('U01',0,source.x,source.y);state.captains=[elite];`);
+  assert.ok(r(`first.hp===100&&env.rocks.length===1&&before!==after&&after[cellKey(first)]===-1&&
+    !state.troops.some(t=>!dist(t,first))&&!lineOfSight(elite,first)&&planAttack(elite,first)&&elite.order.structure==='rock'`));
+  r(`elite.atk=3000;elite.spd=10;phaseAction();state.time=8;engagement([]);`);
+  assert.ok(r(`valid(first.x,first.y)&&env.rocks.length===0&&oreDistance('dock0',border(0))[cellKey(first)]>=0&&lineOfSight(elite,first)`));
+  r(`for(let i=4;i<=30;i++){commandStart();RegionEnvironment.begin();if(env.rocks.length>7||!RegionEnvironment.connected(state.mines,state.obstacles))throw Error('blocked')}`);
+  assert.equal(r('env.rocks.length'),7);
+  r("RegionEnvironment.hitRock(env.rocks[0],1000);RegionEnvironment.begin();commandStart();commandStart()");
+  assert.equal(r('env.rocks.length'),6);r('commandStart()');assert.equal(r('env.rocks.length'),7);
+});
+test('same environment seed reproduces terrain for both seats; the next announced vein stays active for three rounds',()=>{
+  const r=engine();
+  r(`function trace(n,sites){stage=n;startBase({environmentSeed:391,sites});const rows=[];
+    for(let i=0;i<12;i++){const e=state.environment;rows.push([e.current,e.next,e.warning,e.rocks.map(v=>[v.x,v.y])]);RegionEnvironment.finish();commandStart()}return rows}`);
+  for(const n of [6,11,16])assert.ok(r(`JSON.stringify(trace(${n},[0,2]))===JSON.stringify(trace(${n},[0,2]))`));
+  r('const cycles=trace(11,[2,0])');
+  assert.ok(r('cycles.every(([at,next],i)=>at!==next&&(!i||i%3?(!i||cycles[i-1][0]===at):cycles[i-1][1]===at))&&new Set(cycles.slice(0,9).map(c=>c[0])).size===3'));
+});
+test('pulse announces before orders, resolves exactly once at early action end, honors escape and foreman survival',()=>{
+  const r=engine();r(`stage=16;startBase({environmentSeed:2026});commandStart();commandStart();const env=state.environment,area=env.warning;
+    const unit=makeCaptain('U01',0,area.x,area.y),away=makeCaptain('A01',1,(area.x+3)%8,area.y);
+    const crew=state.troops.find(t=>!t.foreman),chief=state.troops.find(t=>t.foreman);
+    state.captains=[unit,away];state.troops=[crew,chief];Object.assign(crew,area,{hp:20});Object.assign(chief,area,{hp:4});
+    state.mineSelection=[[false,false,false],[false,false,false]];phaseAction();tick(.05);RegionEnvironment.finish()`);
+  assert.ok(r("area.size===2&&env.warning===null&&env.resolved===3&&state.round===4&&unit.hp-unit.curhp===30&&away.curhp===away.hp&&chief.hp===1&&crew.fell&&state.damageCues.has(unit)&&state.carrierHP.every(v=>v===1600)"));
+});
+test('carrier volleys respect berth sight, relocation, and simultaneous destruction on the fixed combat tick',()=>{
+  const r=engine();r(`startBase({skillSides:[]});state.mines=[];state.obstacles=[];state.troops=[];
+    const a=makeCaptain('U01',0,3,2),b=makeCaptain('A01',1,3,5);state.captains=[a,b];
+    a.rng=b.rng=2;a.spd=b.spd=10;state.obstacles=[[2,1],[3,1],[4,1]];`);
+  assert.equal(r('planHullAttack(a)'),false);
+  r('state.obstacles=[];planHullAttack(a);state.site[1]=1');
+  assert.equal(r('resolveTile(a).result'),'miss');
+  r('state.site[1]=2;planHullAttack(a);planHullAttack(b);state.carrierHP=[1,1];phaseAction();state.time=7.98;tick(.05)');
+  assert.ok(r("state.endReason==='both-carriers-lost'&&state.winner===2&&a.curhp===a.hp&&b.curhp===b.hp"));
+  for(const side of [0,1]){
+    r('startBase();state.carrierHP['+side+']=0;tick(.05)');
+    assert.ok(r("state.winner==="+(1-side)+"&&state.endReason==='carrier-destroyed'"));
+  }
+});
+test('2999 ore plays on, 3000 ore wins in either seat, and the stage menu omits the old objective line',()=>{
+  const r=engine();
+  for(const side of [0,1]){
+    r('startBase();state.corium=['+[2999,2999]+'];tick(.05)');assert.equal(r('state.winner'),null);
+    r('state.corium['+side+']=3000;tick(.05)');assert.equal(r('state.winner'),side);assert.equal(r('state.endReason'),'ore-goal');
+  }
+  assert.doesNotMatch(source('v17/shell.js'),/class="missionGoal"/);
+});
+test('v2 journal and archive references follow mission identity once, including the original final guardian',()=>{
+  const r=engine();r(`const legacy={stage:7,unlocked:10,progressVersion:2,journal:{s1:{completed:[4,7,10],read:['mission-4','mission-10'],unlocked:['chapter-2','mission-7']}}};
+    const converted=cleanExpedition(legacy)`);
+  assert.equal(r('JSON.stringify(converted.journal.s1.completed)'),'[6,11,20]');
+  assert.ok(r("converted.stage===11&&converted.unlocked===20&&converted.journal.s1.read.includes('mission-20')&&converted.journal.s1.unlocked.includes('mission-11')&&JSON.stringify(cleanExpedition(converted))===JSON.stringify(converted)"));
+});
+test('the full commander values the announced vein, avoids a lethal pulse and can deliberately clear rock',()=>{
+  const r=engine();
+  r(`stage=11;startBase({campaignDifficulty:false,environmentSeed:8});commandStart();commandStart();commandStart();
+    const boosted=state.environment.current;state.mineSelection[1].fill(false);AIplan(1)`);
+  assert.equal(r('state.mineSelection[1][boosted]'),true);
+  r(`stage=16;startBase({campaignDifficulty:false});state.troops=[];state.obstacles=[];
+    const u=makeCaptain('U01',1,3,3);u.curhp=5;state.captains=[u];state.environment.warning={x:3,y:3,size:2};
+    orderEliteAI(u)`);
+  assert.ok(r('u.route.length>0&&!RegionEnvironment.inside(u.route.at(-1))'));
+  r(`stage=6;startBase({campaignDifficulty:false});state.troops=[];state.obstacles=[[3,4]];
+    const q=makeCaptain('U01',1,3,3);q.mov=0;q.rng=1;state.captains=[q];state.mines=[[3,5],[3,6],[4,6]];
+    state.environment.rocks=[{x:3,y:4,hp:100,maxHP:100}];orderEliteAI(q)`);
+  assert.equal(r('q.order.structure'),'rock');
 });

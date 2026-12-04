@@ -18,7 +18,7 @@ def test_transfer_and_recruit(page,ctx,base):
       localStorage.setItem(PROFILE_DB,JSON.stringify(db));
     }""")
     page.goto(base)
-    assert page.evaluate("stage===4&&unlocked===6&&activePreset===2&&profileData.credits===814&&missionLog().completed.length===0")
+    assert page.evaluate("stage===6&&unlocked===9&&activePreset===2&&profileData.credits===814&&missionLog().completed.length===0")
     page.evaluate("""() => {
       profileData.menuPrefs.musicVolume=37;FieldMusic.setEnabled(false);
       profileData.growth.U01={tier:2,level:12};recordMission(3);missionLog().read.push('intro');save();
@@ -38,7 +38,7 @@ def test_transfer_and_recruit(page,ctx,base):
         page.locator('#load').set_input_files(target)
         page.wait_for_function("typeof menu!=='undefined'&&menu==='stages'")
     assert page.evaluate("JSON.stringify([profileData.owned,deck,profileData.presets,profileData.credits,profileData.growth])")==expected
-    assert page.evaluate("!profileData.master&&!FieldMusic.enabled&&profileData.menuPrefs.musicVolume===37&&missionLog().read.includes('intro')&&stage===4&&unlocked===6&&activePreset===2")
+    assert page.evaluate("!profileData.master&&!FieldMusic.enabled&&profileData.menuPrefs.musicVolume===37&&missionLog().read.includes('intro')&&stage===6&&unlocked===9&&activePreset===2")
     page.locator('#menuShop').tap()
     # Force a duplicate draw, then send a second order while the reveal is open.
     page.evaluate("Math.random=()=>0;packOffer('mixed',1);packOffer('mixed',1)")
@@ -95,19 +95,19 @@ def run(source,engine,output,exe):
                 assert p.locator('#backSingle').get_attribute('aria-pressed')=='true' and picker.get_attribute('open') is None
                 p.locator('#friends').tap();assert p.locator('#friends').get_attribute('aria-pressed')=='true'
                 assert '준비 중' in p.locator('#menuPanel').inner_text()
-                p.locator('#backSingle').tap();assert p.locator('[data-stage]').count()==10
+                p.locator('#backSingle').tap();assert p.locator('[data-stage]').count()==20
                 p.locator('#menuSettings').tap();vol=p.locator('[data-volume=musicVolume]');vol.fill('63');vol.dispatch_event('change')
                 p.locator('#menuArchive').tap();p.locator('[data-archive=chronicles]').tap()
                 assert p.locator('[data-record=epilogue]').is_disabled()
                 p.locator('[data-record=intro]').tap()
                 if output and w==844:p.screenshot(path=output/'archive.png')
-                p.evaluate("unlocked=10;save()");p.reload();p.locator('.homeLinks [data-page=archive]').tap()
+                p.evaluate("unlocked=20;save()");p.reload();p.locator('.homeLinks [data-page=archive]').tap()
                 assert p.locator('[data-record=epilogue]').is_disabled()
                 assert p.evaluate("profileData.menuPrefs.musicVolume===63&&missionLog().read.includes('intro')&&missionLog().completed.length===0")
-                p.locator('#menuStages').tap();p.locator('[data-stage="10"]').tap();p.locator('#go').tap()
+                p.locator('#menuStages').tap();p.locator('[data-stage="20"]').tap();p.locator('#go').tap()
                 p.evaluate('state.corium[0]=CFG.goal;end()')
                 p.locator('#menuArchive').tap();p.locator('[data-archive=chronicles]').tap();p.locator('[data-record=epilogue]').tap()
-                assert p.evaluate('missionLog().completed.includes(10)&&missionLog().read.includes("epilogue")')
+                assert p.evaluate('missionLog().completed.includes(20)&&missionLog().read.includes("epilogue")')
                 for _ in range(3):
                     for key in ('menuElites','menuArchive','menuDeck','menuShop','menuStages','menuSettings'):p.locator('#'+key).tap()
                 assert p.locator('.menuLeft button:visible').count()==6

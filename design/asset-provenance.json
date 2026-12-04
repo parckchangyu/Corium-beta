@@ -3,6 +3,11 @@
   "scope": "실행 이미지·글꼴·음원, 인수 레퍼런스, 플레이 테스트 매체. 파일 단위 경로·해시는 python3 tools/art/audit-assets.py --json으로 출력한다.",
   "proceduralArt": [
     {
+      "id": "v143-ferric-rocks", "files": ["dist/territos/v17/terrain/ferric-rocks.png"],
+      "source": "tools/art/build-outcrops.py의 ferric_boulders 함수로 적철 암석 3종을 투영",
+      "rights": "CORIUM 자체 제작", "prompt": null, "use": "채석장의 낙석·피격·파괴 연출"
+    },
+    {
       "source": "dist/territos/v16/figures.js의 miningRig, haulRig, oreChunk",
       "rights": "CORIUM 프로젝트 자체 제작 지오메트리와 모션",
       "use": "세력별 채굴 도구와 광석 운반구. 채굴 16포즈, 화물 들어 올리기 4단계, 보행 8포즈를 기존 픽셀 렌더러에서 생성해 캐시한다.",

@@ -20,17 +20,18 @@ for(const part of candidate.parts)for(const [id,patch] of Object.entries(config.
 }
 economy.factions.astra.healRate=candidate.heal;
 for(const [id,patch] of Object.entries(candidate.factions||{}))Object.assign(economy.factions[id],patch);
+const finalStage=fs.existsSync(path.join(dist,'territos/v17/environment.js'))?20:10;
 const signature=engineSignature(dist),balance=fingerprint({units,economy});
 const seed=(config.seeds||{train:841923,holdout:5931042,control:371024})[partition];
 const rows=[],sides=['union','black_comet','astra'];
 for(let pair=worker;pair<pairCount;pair+=workerCount){
-  const group=Math.floor(pair/3),stage=1+group%9,repeat=Math.floor(group/9);
+  const group=Math.floor(pair/3),stage=1+group%(finalStage-1),repeat=Math.floor(group/(finalStage-1));
   const control=partition==='control';
   const mode=control?(group%2?'boss':'mirror'):['natural','lineup','natural','curated'][repeat%4];
   for(const leg of [0,1]){
     // The registry enumerates the three cross-faction draws before its three mirrors.
     const scenarioPair=mode==='mirror'?6*group+3+(pair%3):pair;
-    const scenario=scenarioFor({units,economy,seed,stage:mode==='boss'?10:stage,
+    const scenario=scenarioFor({units,economy,seed,stageCount:finalStage,stage:mode==='boss'?finalStage:stage,
       mirrors:mode==='mirror',factionIds:sides,balanceVersion:balance,engineVersion:signature},
       scenarioPair,leg,partition==='train'?'train':'holdout');
     scenario.tacticalStudy=true;

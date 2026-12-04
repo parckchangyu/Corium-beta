@@ -1,6 +1,6 @@
 // CORIUM v0.15 extension: browser-local profiles, recruiting, bottom command dock.
 const PROFILE_DB='corium_profiles_v15', SESSION_KEY='corium_session_v15';
-const progressVersion=2;
+const progressVersion=3;
 const menuDefaults=()=>({musicVolume:100,sfxVolume:100,fps:60,quality:'auto',particles:true,reduceMotion:false,vibration:false});
 function cleanExpedition(data={}){
   const prefs=data.menuPrefs||{},defaults=menuDefaults(),menuPrefs={...defaults};
@@ -18,7 +18,18 @@ function cleanExpedition(data={}){
   }
   const growth={};
   for(const [id,v] of Object.entries(data.growth||{}))if(UNITS.some(u=>u.id===id)&&v&&Number.isInteger(v.level)&&v.level>=1&&v.level<=30&&Number.isInteger(v.tier)&&v.tier>=1&&v.tier<=5)growth[id]={tier:v.tier,level:v.level};
-  return {progressVersion,menuPrefs,journal,growth};
+  const old=(data.progressVersion||1)<3;
+  const mapped=n=>legacyMissions[n-1];
+  const bound=(n,max)=>Number.isInteger(n)?Math.max(1,Math.min(max,n)):1;
+  const unlocked=old?mapped(bound(data.unlocked,10)):bound(data.unlocked,SEASON_COUNT);
+  const stage=Math.min(unlocked,old?mapped(bound(data.stage,10)):bound(data.stage,SEASON_COUNT));
+  if(old&&journal.s1){
+    const log=journal.s1;
+    log.completed=log.completed.map(mapped).filter(Boolean);
+    const translate=key=>key.startsWith('mission-')?(mapped(Number(key.slice(8)))?'mission-'+mapped(Number(key.slice(8))):null):key;
+    for(const list of ['unlocked','read'])log[list]=log[list].map(translate).filter(Boolean);
+  }
+  return {progressVersion,stage,unlocked,menuPrefs,journal,growth};
 }
 function missionLog(id='s1'){return profileData.journal[id]??={completed:[],unlocked:[],read:[]}}
 function recordMission(stage,season='s1'){

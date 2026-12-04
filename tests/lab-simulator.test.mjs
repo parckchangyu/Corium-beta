@@ -29,7 +29,7 @@ test('real complete battle freezes versions, resolves a legal victory and reprod
   const scenario=scenarioFor({...spec,stage:1,engineVersion:'frozen-source',balanceVersion:'frozen-stats'},0,0);
   const first=simulate({scenario,units}),second=simulate({scenario,units});
   assert.deepEqual(first,second);assert.ok(['ore-goal','round-score','round-score-tie','simultaneous-equal-goal'].includes(first.reason));assert.equal(first.engineVersion,'frozen-source');
-  assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=5000);
+  assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=3000);
   if(first.reason==='round-score')assert.ok(first.round===30&&first.corium[first.winner]>first.corium[1-first.winner]);
   assert.deepEqual(first.snapshots.slice(0,3).map(s=>s[0]),[0,120,600]);assert.ok(first.deployed.length>=2);
   assert.equal(simulate({scenario:{...scenario,maxSeconds:.05},units}).outcome,'timeout');
@@ -41,7 +41,7 @@ test('matchup estimates count pairs once, preserve abnormal outcomes and separat
     {...scenarioFor({...spec,stage:1},0,1),outcome:'loss'},
     {...scenarioFor({...spec,stage:1},3,0),outcome:'timeout'},
     {...scenarioFor({...spec,stage:1},3,1),outcome:'error'},
-    {...scenarioFor({...spec,stage:10},6,0),outcome:'draw'},
+    {...scenarioFor({...spec,stage:20},6,0),outcome:'draw'},
   ];
   const result=summarize(records),g=result.matchups['union/black_comet'];
   assert.deepEqual(result.counts,{win:1,loss:1,draw:1,timeout:1,error:1});

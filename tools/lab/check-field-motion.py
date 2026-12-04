@@ -436,11 +436,11 @@ def check_combined_orders(page,capture):
         assert b.locator('span').inner_text()=='Lv.'+str(before[0]+2)
         assert page.evaluate('state.corium[0]')==before[1]+1000-before[2]
     capacity=page.locator('[data-up="2"]')
-    assert capacity.locator('small').inner_text()=='5 → 7기'
+    assert capacity.locator('small').inner_text()=='3 → 5기'
     before=page.evaluate('[state.corium[0],activeTroops(0).length]')
     capacity.tap()
-    assert capacity.locator('small').inner_text()=='7 → 9기'
-    assert page.evaluate('[state.corium[0],activeTroops(0).length,troopCapacity(0)]')==[before[0]-150,before[1],7]
+    assert capacity.locator('small').inner_text()=='5 → 7기'
+    assert page.evaluate('[state.corium[0],activeTroops(0).length,troopCapacity(0)]')==[before[0]-150,before[1],5]
 
     # The render pass paints the real hauler's deposited value, then removes it.
     assert page.evaluate("""() => {

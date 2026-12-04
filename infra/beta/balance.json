@@ -1,5 +1,5 @@
 {
-  "version": "833e547dc49c75040ffed8b9be60303bf1b4c7caa8836744e3c0d46c3d773180",
+  "version": "c421c0ceadcf3e6046f3974f51f5e9f17deda153944ca0bcd4818bdff975e6c6",
   "economy": {
     "skills": {
       "C01": {
@@ -188,6 +188,7 @@
       "guardUses": 1
     },
     "capacity": [
+      3,
       5,
       7,
       9,
@@ -196,8 +197,7 @@
       15,
       17,
       19,
-      21,
-      23
+      21
     ],
     "expansionCost": [
       150,
@@ -232,6 +232,24 @@
       "astra": {
         "survival": 2
       }
-    }
+    },
+    "environment": {
+      "rockfall": {
+        "period": 3,
+        "count": 1,
+        "hp": 100,
+        "max": 7
+      },
+      "vein": {
+        "period": 3,
+        "multiplier": 2
+      },
+      "pulse": {
+        "period": 3,
+        "size": 2,
+        "damage": 30
+      }
+    },
+    "carrierHP": 1600
   }
 }

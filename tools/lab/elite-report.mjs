@@ -41,7 +41,7 @@ for(const label of ['v090-train','draft-train','reserve-old-train','v090-holdout
     group(cohorts,r.cohort,r.winner,0);
     for(let side=0;side<2;side++){
       const units=r.study.units.filter(u=>!u.boss&&u.side===side);
-      if(r.stage!==10&&r.teams[0]!==r.teams[1])group(duels,r.teams[side],r.winner,side);
+      if(r.stage!==(r.stageCount??(r.carrierHP?20:10))&&r.teams[0]!==r.teams[1])group(duels,r.teams[side],r.winner,side);
       if(r.commanders)group(economy,r.commanders[side],r.winner,side);
       for(const [ids,rounds] of Object.entries(r.study.lineups[side])){
         if(ids.split('+').length!==3)continue;

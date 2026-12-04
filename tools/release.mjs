@@ -20,8 +20,8 @@ const sourceFiles = [
   ...['manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(f=>'assets/identity/public/'+f),
   ...['battle.css','command.css','captains.js','legacy.js','commander.js','battle-v15.js'].map(f=>'territos/'+f),
   ...['interface.css','landscape.css','landscape.js','portraits.js','terrain.js','ships.js','figures.js','world.js','outcrops.png'].map(f=>'territos/v16/'+f),
-  ...['command.css','territos-orbit.webp','season.js','shell.js','tactics.js','combat-art.js','coastal-island.js','sound.js'].map(f=>'territos/v17/'+f),
-  ...['current.webp','minerals.png','island-ground.webp','quarry-deck.webp','quarry-surround.webp','core-deck.webp','core-surround.webp','grove-deck.webp','grove-surround.webp'].map(f=>'territos/v17/terrain/'+f),
+  ...['command.css','territos-orbit.webp','season.js','environment.js','shell.js','tactics.js','combat-art.js','coastal-island.js','sound.js'].map(f=>'territos/v17/'+f),
+  ...['current.webp','minerals.png','ferric-rocks.png','island-ground.webp','quarry-deck.webp','quarry-surround.webp','core-deck.webp','core-surround.webp','grove-deck.webp','grove-surround.webp'].map(f=>'territos/v17/terrain/'+f),
 ].sort();
 const oldScores=['territos-exploration','tidemark-shift'];
 const sectorScores=['first-light','oxide-freight','sapwood-echo','core-watcher'];

@@ -116,6 +116,7 @@ function showManifest(){
 function slotConditions(u){
   const effects=[];
   if(u.teamBonus>0)effects.push({name:'협동',icon:'link'});
+  if(inHomeBerth(u))effects.push({name:'기지 보호 · 받는 공격 피해 50% 감소',icon:'guard'});
   if(u.suppressedRound===state.round||u.suppressedRound===state.round+1||u.suppressionActive===state.round)
     effects.push({name:'제압',icon:'lock',debuff:true});
   for(const kind of Object.keys(u.activeEffects||{})){
@@ -145,10 +146,11 @@ function updateHUD(){
   if(popup==='carrier')syncCarrier();
   if(popup==='captain')syncCaptain();
   const section=action?(state.time<3?1:state.time<13?2:3):0;
-  const key=[section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
+  const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
   if(key===lastHud)return;lastHud=key;
-  const rival=state.teams[1];
-  for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i>`;
+  const rival=state.teams[1],region=$('regionStatus');
+  region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
+  for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i><span class="hullRead" title="캐리어 내구도">캐리어 ${Math.ceil(state.carrierHP[side]).toLocaleString()}<i style="--hp:${state.carrierHP[side]/state.carrierMaxHP*100}%"></i></span>`;
   for(const side of [0,1]){
     const el=$('score'+side),at=state.lastPlunder[side];
     if(at!=null&&el.dataset.plunder!==String(at)&&state.elapsed-at<.25){
@@ -387,7 +389,7 @@ function renderCaptain(){
       if(ordered){if(move){cp.route=[];cp.holdOrdered=false;if(cp.order?.to)cp.order.expected=tilePosition(cp)}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();uiSound('confirm');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
-      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'공격할 칸 선택　×';
+      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
     };
   }
   syncCaptain();

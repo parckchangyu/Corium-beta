@@ -203,7 +203,21 @@ def ruin(index):
     return tile.image
 
 
+def ferric_boulders():
+    atlas = Image.new("RGBA", (CELL[0] * 3, CELL[1]))
+    colors = [(155, 89, 61), (128, 73, 57), (177, 110, 72), (100, 88, 77)]
+    for variant in range(3):
+        rng = Random(11430 + variant)
+        tile = Tile()
+        stone_bed(tile, rng, colors)
+        for x, y, radius, height in [(-4, -4, 17, 25), (9, 4, 10, 12), (-10, 7, 8, 9)]:
+            rock(tile, rng, x, y, radius, height + variant * 2, rng.choice(colors))
+        atlas.paste(tile.image, (variant * CELL[0], 0))
+    return atlas
+
+
 if __name__ == "__main__":
+    ferric_boulders().save(ROOT / "dist/territos/v17/terrain/ferric-rocks.png", optimize=True)
     outcrops = Image.new("RGBA", (CELL[0] * 4, CELL[1] * 2))
     active = Image.new("RGBA", (CELL[0] * 3, CELL[1]))
     sprites = [ore(i, False) for i in range(3)] + [grove(i) for i in range(3)] + [ruin(i) for i in range(2)]

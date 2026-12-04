@@ -1,7 +1,10 @@
 // Paired economic trials. Mirror the faction, deck, draw seed and map, then swap commanders.
+import {existsSync} from 'node:fs';
+import path from 'node:path';
 import {readRoster,readEconomy,scenarioFor,simulate,shippedDist} from './sim.mjs';
 const [variant='baseline',partition='train',requested='6',investment='combat',opponent='combined',eliteDamagePercent,trialSeed='89090']=process.argv.slice(2);
 const engineDir=process.env.CORIUM_TRIAL_ENGINE||shippedDist;
+const regularStages=existsSync(path.join(engineDir,'territos/v17/environment.js'))?19:9;
 const candidates={
   ...Object.fromEntries([100,75,60].map(attackPercent=>['attack'+attackPercent,{...readEconomy(engineDir).trooperCombat,attackPercent}])),
   baseline:{hpPerLevel:12,contactDamage:16,eliteDamageTakenPercent:100},
@@ -23,7 +26,7 @@ if(!Number.isSafeInteger(seed)||seed<0)throw Error('Expected a nonnegative seed'
 const pairs=Number(requested),factions=['union','black_comet','astra'];
 if(!Number.isInteger(pairs)||pairs<1)throw Error('Expected a positive pair count');
 for(let i=0;i<pairs;i++){
-  const faction=factions[i%3],stage=1+(i*5+Math.floor(i/3)*2)%9;
+  const faction=factions[i%3],stage=1+(i*5+Math.floor(i/3)*2)%regularStages;
   const common=scenarioFor({units,factionIds:[faction],mirrors:true,stage,seed,economy},i,0,partition);
   for(const pure of [0,1]){
     const scenario={...common,decks:[common.decks[0],common.decks[0]],deckSeeds:[common.deckSeeds[0],common.deckSeeds[0]],

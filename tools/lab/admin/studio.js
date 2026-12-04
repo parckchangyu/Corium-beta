@@ -52,6 +52,27 @@ $('tacticsForm').onsubmit=event=>{
   run(()=>act('economy',{economy},currentEditRev));
 };
 const roleLabels={sacrifice:'희생 · 이전 비율 (%)',splash:'확산 · 추가 피해 (%)',suppression:'제압 · 이동 감소 (칸)',aid:'구호 · 최대 체력 (%)'};
+const regionFields=[
+  ['carrierHP','캐리어 내구도',100,20000],['rockfall.period','낙석 주기',1,30],['rockfall.count','주기당 낙석',1,7],['rockfall.hp','암석 체력',1,5000],['rockfall.max','최대 암석',1,7],
+  ['vein.period','광맥 주기',1,30],['vein.multiplier','채굴 배율',1,5],['pulse.period','맥동 주기',1,30],['pulse.size','맥동 한 변',1,4],['pulse.damage','맥동 피해',1,500]
+];
+function renderRegion(){
+  const e=state.labEconomy;
+  $('regionInputs').replaceChildren(...regionFields.map(([path,title,min,max])=>{
+    const [group,key]=path.split('.'),label=elm('label',title),input=elm('input');
+    Object.assign(input,{name:path,type:'number',min,max,step:key==='multiplier'?.1:1,value:key?e.environment?.[group]?.[key]??'':e.carrierHP??'',required:true});
+    label.append(input);return label;
+  }));
+}
+$('regionForm').onsubmit=event=>{
+  event.preventDefault();const economy=structuredClone(state.labEconomy);
+  economy.environment??={};
+  for(const input of $('regionInputs').querySelectorAll('input')){
+    const [group,key]=input.name.split('.');
+    if(key)(economy.environment[group]??={})[key]=input.valueAsNumber;else economy.carrierHP=input.valueAsNumber;
+  }
+  run(()=>act('economy',{economy},currentEditRev));
+};
 function renderRoles(){
   const labels=Object.entries(state.labEconomy.rolePassives||{}).map(([k,v])=>{
     const step=k==='suppression',input=elm('input'),label=elm('label',roleLabels[k]);
@@ -81,7 +102,7 @@ $('skillEdit').onsubmit=e=>{
 };
 function renderState(){
  chosen('skillPick',Object.keys(state.labEconomy.skills||{}).map(k=>option(k+' '+(state.factions.flatMap(f=>Object.entries(f.abilityNames||{})).find(([id])=>id===k)?.[1]||''),k)));renderSkillEditor();
- renderRoles();
+ renderRegion();renderRoles();
  renderTactics();
  const inputs=[];
  for(const f of state.factions){
@@ -133,7 +154,7 @@ async function showJob(id){selectedJob=id;const data=await api('job?id='+id),r=d
  if(r?.candidate)box.append(btn('검증된 후보를 LAB에 채택',()=>act('result',{id})));box.scrollIntoView({block:'nearest'})}
 async function refresh(full=false){const next=await api('state'),changed=state&&state.rev!==next.rev;if(!full&&changed){message('다른 작업에서 데이터가 변경됐습니다. 탭을 다시 선택해 최신 데이터를 확인하세요.',true);state.jobs=next.jobs;renderJobs();return}state=next;if(full)renderState();renderJobs()}
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>run(async()=>{await refresh(true);document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==b.dataset.tab);document.querySelectorAll('[data-tab]').forEach(e=>e.removeAttribute('aria-current'));b.setAttribute('aria-current','page');message('')});
-$('stage').append(option('전체 스테이지',''),...Array.from({length:10},(_,i)=>option('스테이지 '+(i+1),i+1)));$('stage').value='1';
+$('stage').append(option('전체 스테이지',''),...Array.from({length:20},(_,i)=>option('스테이지 '+(i+1),i+1)));$('stage').value='1';
 $('stat').append(...['hp','atk','defense','spd','rng','mov','cost'].map(k=>option(tr(k),k)));$('unit').onchange=$('stat').onchange=showEditor;
 function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));run(()=>fn(d))}}
 form('newRun',async d=>{await act('job',{mode:d.mode,pairs:+d.pairs,seed:+d.seed,stage:d.stage?+d.stage:null});message('워커에 실험을 등록했습니다.')});

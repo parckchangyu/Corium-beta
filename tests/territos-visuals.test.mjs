@@ -107,7 +107,7 @@ test('the login scene and every faction preview can draw before and after accoun
     FigureArt:{draw:(_ctx,actor)=>figures.push(actor.faction)},
     ctx:{}, prefFaction:'union'
   });
-  vm.runInContext(code('v17/combat-art.js')+';'+['v17/season.js','captains.js', 'factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js', 'factions/union.js', 'factions/black_comet.js', 'factions/astra.js'].map(code).join('\n')+';const unitById=id=>UNITS.find(u=>u.id===id);'+code('v16/world.js'),context);
+  vm.runInContext(code('v17/combat-art.js')+';'+['v17/season.js','v17/environment.js','captains.js', 'factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js', 'factions/union.js', 'factions/black_comet.js', 'factions/astra.js'].map(code).join('\n')+';const unitById=id=>UNITS.find(u=>u.id===id);'+code('v16/world.js'),context);
   function render(stage) {
     hulls.length=0;figures.length=0;
     vm.runInContext('TerritosWorld.render(ctx,844,390,null,'+stage+',{zoom:1,dx:0,dy:0},1,true)',context);

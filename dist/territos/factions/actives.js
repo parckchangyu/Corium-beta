@@ -47,14 +47,14 @@ const SeasonActives=(()=>{
   }
   function legal(u,t,s){
     if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
-    if(!lineOfSight(u,t)||s.target==='enemy'&&baseProtected(t))return false;
+    if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     switch(s.effect){
       case 'dash':return dashPath(u,t);
       case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
       case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
       case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
       case 'swap':return t!==u&&!!t.id&&vacancy(t,t)&&vacancy(u,u);
-      case 'evac':return !!t.id&&!baseProtected(t)&&!!dock(t);
+      case 'evac':return !!t.id&&!inHomeBerth(t)&&!!dock(t);
       case 'heal':return hp(t)<maxHP(t);
       case 'boost':return !!t.id;
       case 'overdrive':return u.curhp>u.hp*.12;
@@ -64,7 +64,7 @@ const SeasonActives=(()=>{
   function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
   function feedback(u,t,s,phase){
     const cues=state.skillCues;if(cues.length>=30)cues.shift();
-    cues.push({id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius});
+    cues.push({...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius});
     audio(phase==='cast'?'skill':s.sfx,(t.x-3.5)/6);
   }
   function heal(u,t,amount,s){if(!targetAlive(t))return;const n=Math.max(0,Math.min(amount,maxHP(t)-hp(t)));if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
@@ -81,7 +81,7 @@ const SeasonActives=(()=>{
   }
   function current(t,kind){const e=t.activeEffects?.[kind];return e&&e.until>state.elapsed?e:null}
   function deal(u,t,s,hits,origin=u){
-    if(t.foreman||baseProtected(t)||!lineOfSight(origin,t))return;
+    if(t.foreman||baseImmune(t)||!lineOfSight(origin,t))return;
     const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
     const power=raw*(1-armor)*(t.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
     hits.push({source:u,target:t,damage:FieldAbilities.impact(u,t,power),cue:s.sfx,skill:s.id});
@@ -119,7 +119,7 @@ const SeasonActives=(()=>{
     state.zones=state.zones.filter(z=>{
       const expired=state.elapsed+1e-8>=z.until;
       if(z.effect==='grove'&&state.elapsed+1e-8>=z.next){pulse(z,hits);z.next++}
-      if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseProtected(t))){pulse(z,hits);return false}
+      if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseImmune(t))){pulse(z,hits);return false}
       if(expired){
         if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
         if(z.effect==='wall'){state.wallCells.delete(cellKey(z));orePaths.delete(state)}
@@ -136,7 +136,7 @@ const SeasonActives=(()=>{
   function confirmed(hit,actual){if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
     if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s);
   }
-  function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseProtected(v)))}
+  function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}
   function score(u,s,t,enemies){
     const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
     const risk=p=>enemies.filter(v=>attackDistance(v,p)<=(v.rng||1)&&lineOfSight(v,p)).length;

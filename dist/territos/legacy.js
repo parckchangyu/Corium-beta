@@ -52,5 +52,6 @@ function inheritProgress(target, previous) {
   target.deck = mappedDeck(old.deck).filter(id => unitById(id).faction === target.faction).slice(0, 8);
   target.deck.forEach(remember);
   target.presets[target.faction + '|' + (target.activePreset || 1)] = target.deck.slice();
+  target.progressVersion=1;
   return target;
 }
