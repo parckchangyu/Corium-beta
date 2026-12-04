@@ -482,8 +482,16 @@ const TerritosWorld = (() => {
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam,time), s=e.scale;
-    TerrainArt.ocean(g,w,h,time,number);TerrainArt.base(g,e);
-    if(sectorFor(number).terrain==='quay')CoastalIsland.surf(g,e,time);
+    TerrainArt.ocean(g,w,h,time,number,e);
+    if(sectorFor(number).terrain==='quay'){Landform.shallows(g,e);Landform.foam(g,e,time)}
+    const ships=[0,1].map(side=>{
+      const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
+      const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
+      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
+        overSea:sectorFor(number).terrain==='quay'})};
+    });
+    for(const ship of ships)if(ship.rear)ship.draw();
+    TerrainArt.base(g,e);
     TerrainArt.ambient(g,e,time);
     if(!showcase){
       if(selectedTag)for(const v of border(current.site[0])){
@@ -597,10 +605,7 @@ const TerritosWorld = (() => {
         g.restore();
       }});
     }
-    for(let side=0;side<2;side++){
-      const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
-      objects.push({depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch})});
-    }
+    for(const ship of ships)if(!ship.rear)objects.push(ship);
     if(!showcase&&!e.reduced)for(const cp of current.boarders||[]){
       const age=time-cp.boardAt;if(age<0||age>.68)continue;
       const q=passagePoint(e,cp,time,false,age),h=pose(e,cp.side);

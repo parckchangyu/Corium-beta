@@ -8,11 +8,11 @@ const DistrictArt=(()=>{
     grove:{ambient:'spores',light:'#9fe3ba',edgeDepth:23},
     core:{ambient:'shards',light:'#caa6d7',edgeDepth:25}
   };
-  function load(file){const image=new Image();image.src=root+file+'.webp';return image}
+  function load(file){const image=new Image();image.src=root+file+'.webp?land=2';return image}
   const loaded=i=>i.complete&&i.naturalWidth>0;
   function kit(stage){
     const id=sectorFor(stage).terrain;
-    if(!regions.has(id))regions.set(id,{...profiles[id],id,edge:load(id+'-edge'),objects:load(id+'-objects')});
+    if(!regions.has(id))regions.set(id,{...profiles[id],id,edge:load(id+'-edge'),floor:load(id+'-horizon'),objects:load(id+'-objects')});
     return regions.get(id);
   }
   function ground(stage){
@@ -22,37 +22,15 @@ const DistrictArt=(()=>{
     }
     return grounds.get(stage);
   }
-  function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(k.edge)&&loaded(k.objects)}
+  function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
   function stamp(stage){return Number(loaded(ground(stage)))+2*Number(loaded(kit(stage).edge))}
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
-    const a=pt(-.5,-.5),b=pt(7.5,-.5),c=pt(-.5,7.5);
+    const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);
     g.save();g.transform((b.x-a.x)/640,(b.y-a.y)/640,(c.x-a.x)/640,(c.y-a.y)/640,a.x,a.y);
     g.drawImage(im,0,0,640,640);g.restore();
   }
   function edgePoint(side,t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side]}
-  function swatch(g,im,frame,a,b,c){
-    g.save();g.transform((b.x-a.x)/96,(b.y-a.y)/96,(c.x-a.x)/96,(c.y-a.y)/96,a.x,a.y);
-    g.drawImage(im,frame*96,0,96,96,0,0,96.15,96);g.restore();
-  }
-  function borders(g,pt,stage,pass){
-    const k=kit(stage);if(!loaded(k.edge))return;
-    for(let side=0;side<4;side++){
-      const p=(t,d,z)=>pt(...edgePoint(side,t,d),z);
-      if(pass!=='deck'&&k.id!=='quay'){
-        for(let i=0;i<8;i++){
-          const a=p(i-.5,0,-1),b=p(i+.5,0,-1);
-          if(a.x>=b.x)continue;
-          swatch(g,k.edge,(i+side+stage)%4,a,b,p(i-.5,0,-k.edgeDepth));
-        }
-      }
-      if(pass==='foundation')continue;
-      for(let berth=0;berth<4;berth++){
-        const start=1.5+berth;
-        swatch(g,k.edge,4,p(start,-.11,2),p(start+.99,-.11,2),p(start,.49,2));
-      }
-    }
-  }
   function prop(g,e,x,y,kind,time,resonant,rock){
     const k=kit(e.stage);
     if(!loaded(k.objects))return false;
@@ -131,5 +109,5 @@ const DistrictArt=(()=>{
     }
     g.restore();
   }
-  return {ground,ready,stamp,surface,borders,prop,crown,ambient};
+  return {kit,ground,ready,stamp,surface,prop,crown,ambient};
 })();

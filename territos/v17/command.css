@@ -38,20 +38,9 @@ details{margin:14px 0;color:#b9cfc9;font-size:13px}summary{cursor:pointer;paddin
 #app:has(#main:not(.hide)) :is(#fieldLocation,#readyBtn,#aimCancel){visibility:hidden}
 #fieldLocation{position:absolute;left:max(16px,env(safe-area-inset-left),2.6vw);top:max(12px,env(safe-area-inset-top),3vh);color:#eff6ed;pointer-events:none;text-shadow:0 2px 5px #041723}#fieldName{display:block;font-size:clamp(16px,1.8vw,28px);margin-top:5px}.overline{font-size:10px}
 #hud{width:min(37vw,520px);top:max(8px,env(safe-area-inset-top),1.8vh);padding:0;background:none;border:none;box-shadow:none;border-radius:0;text-shadow:0 2px 5px #001720;gap:12px}#hud .center{position:relative;flex:0 1 114px}#hud .score{white-space:nowrap;flex:1;text-align:center;color:#f3f7ef}#hud .score small{display:block;font-size:clamp(10px,1vw,15px);color:#e1eedf;margin-bottom:2px}.ally,.foe{display:inline-block;margin-right:4px}.ally{width:7px;height:7px;border-block:2px solid #8aebea}.foe{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #ff9983}.score b{font:750 clamp(18px,2vw,32px)/1 var(--mono)}.resourceGem{display:inline-block;width:7px;height:9px;transform:rotate(25deg);background:#e0a1ff;clip-path:polygon(50% 0,100% 30%,70% 100%,10% 70%);margin-left:5px}#timerText{font:700 clamp(21px,2.2vw,37px)/1 var(--mono);letter-spacing:-.075em}#phaseLabel{font-size:clamp(10px,.8vw,13px);font-weight:700;letter-spacing:.04em;color:var(--lime);white-space:nowrap}#timebar{height:2px;margin-top:4px;background:#acc5bf59}#timefill{background:var(--lime)}
-.coriumGoal {
-  position:absolute;
-  top:100%;
-  left:50%;
-  transform:translateX(-50%);
-  margin-top:3px;
-  white-space:nowrap;
-  font-size:clamp(11px,.95vw,14px);
-  line-height:1.25;
-  font-weight:650;
-  color:#f0e7f5;
-  text-shadow:0 1px 3px #081421,0 0 5px #081421;
-}
-.coriumGoal strong {color:#f0c2ff;font-variant-numeric:tabular-nums}
+.oreRead{display:inline-flex;gap:2px;align-items:baseline;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #0b1824}
+.oreRead .resourceGem{align-self:center}
+.score .oreRead b{color:#f2eff2;color:color-mix(in srgb,#f2eff2, #ffcf65 var(--ore-progress))}
 #toolbar{top:max(10px,env(safe-area-inset-top),2vh);right:max(12px,env(safe-area-inset-right),2vw);bottom:auto;background:none;border:0;padding:0;z-index:18;gap:7px}#toolbar>button{display:grid;place-items:center;border-radius:50%;border:1px solid #aaccc966;background:#0c212cb0;width:36px;height:36px;min-width:0;padding:0;font-size:16px}#battleTools{position:absolute;right:0;top:calc(100% + 5px);display:grid;grid-template-columns:repeat(2,1fr);width:170px;background:#0b202bf5;padding:6px;border:1px solid var(--hair)}#battleTools button{min-height:34px}
 #readyBtn{position:absolute;z-index:8;right:max(14px,env(safe-area-inset-right),2.2vw);bottom:max(12px,env(safe-area-inset-bottom),3vh);background:var(--lime);color:#15271f;clip-path:polygon(10px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 10px);border:0;border-radius:0;font-weight:850;font-size:clamp(14px,1.3vw,20px);padding:11px clamp(13px,2vw,27px)}#readyBtn:disabled{opacity:.84;background:#16353cd9;color:#dfece3}
 #left{top:53%;left:max(9px,env(safe-area-inset-left),2vw);width:48px;display:flex;align-items:center;gap:6px}#left>small{font:650 11px Pretendard;color:#d4e3dd;text-shadow:0 2px 4px #123}#left button{display:grid;place-items:center;position:relative;width:43px;height:43px;min-height:0;padding:0;border:1px dashed #c6ddc778;background:#10252c91;border-radius:13px;box-shadow:none;color:#ebf6dd}#left button.filled{border:1px solid #9cbbad}#left b{font-size:23px;font-weight:400}#left img{width:100%;height:100%;object-fit:cover}#left span{position:absolute;inset:auto 0 0;background:#071922ce;color:white;font:700 10px var(--mono);text-align:center}
@@ -134,7 +123,6 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 @media (max-height:500px) and (min-aspect-ratio:2/1) {
   #hud {top:max(2px,env(safe-area-inset-top))}
   #timebar {margin-top:1px}
-  .coriumGoal {margin-top:0}
 }
 
 #left .orderMark{position:absolute;left:1px;top:0;color:#f1e3a3;background:#17302e;font:700 11px/1.3 system-ui;border-radius:3px}
@@ -222,7 +210,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteSheet article>p{font-size:clamp(12px,1.05vw,14px)}
 /* Switch play mode and season on a single line before the selected operation. */
 #main[data-screen=stages] .menuRight{container-type:inline-size}
-.operationBar{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 9px;border-bottom:1px solid var(--hair)}
+.operationBar{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 14px;border-bottom:1px solid var(--hair)}
 .operationModes{display:flex;align-items:stretch;gap:clamp(8px,1.1vw,16px)}
 .operationModes button,.seasonPicker summary{display:inline-flex;align-items:center;min-height:36px;box-sizing:border-box;white-space:nowrap;cursor:pointer}
 .operationModes button{min-width:44px;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--fog);padding:0 1px;position:relative;gap:4px;line-height:1.2;font-family:inherit;font-size:clamp(12px,1.02vw,14px);font-weight:650}
@@ -291,7 +279,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 #main[data-screen=stages] .routeRow>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:60%}
 @media(orientation:landscape) and (max-height:540px){
   #main[data-screen=stages] .menuRight{width:clamp(255px,42vw,500px);padding-bottom:2px}
-  #main[data-screen=stages] .operationBar{margin-bottom:4px}
+  #main[data-screen=stages] .operationBar{margin-bottom:9px}
   #main[data-screen=stages] .menuRight h2{font-size:clamp(20px,5.5vh,28px);line-height:1.12;margin:3px 0 4px}
   #main[data-screen=stages] .storySmall{font-size:clamp(11px,3vh,13px);line-height:1.35;margin:3px 0}
   #main[data-screen=stages] .routeRow{padding:1px 0}
