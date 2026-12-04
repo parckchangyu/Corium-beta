@@ -33,6 +33,15 @@ export function readDeckSize(dir=shippedDist){
   const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
   return vm.runInNewContext(source+";typeof DECK_SIZE==='number'?DECK_SIZE:8");
 }
+const currentDeckSize=readDeckSize();
+export function scenarioDeckSize(spec){
+  if(spec.deckSize!=null)return spec.deckSize;
+  const version=/^1\.(\d{2,3})$/.exec(String(spec.engineVersion));
+  if(!version)return currentDeckSize;
+  const build=Number(version[1]);
+  if(build<44)return 8;
+  return build<126?6:5;
+}
 export function readEconomy(dir=shippedDist){
   const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
   const economy=JSON.parse(vm.runInNewContext(installedRegistry(dir).map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n')+'\n'+source+';JSON.stringify(defaultTrooperEconomy())',{UNITS:readRoster(dir)}));
@@ -83,12 +92,12 @@ export function scenarioFor(spec,pair,leg,partition='train'){
     const pool=spec.units.filter(u=>u.faction===team).map(u=>u.id);
     const choose=seeded(keyedSeed(seed,contestants[i],'deck'));
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(choose()*(i+1));[pool[j],pool[i]]=[pool[i],pool[j]]}
-    return pool.slice(0,spec.deckSize??(Number(spec.engineVersion)<1.44?8:6));
+    return pool.slice(0,scenarioDeckSize(spec));
   });
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.116',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.126',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.

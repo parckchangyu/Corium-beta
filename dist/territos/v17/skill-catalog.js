@@ -73,7 +73,7 @@ const SkillCatalog=(()=>{
     if(s.radius)list.push(['효과 반경',s.radius+'칸']);
     const powerLabel={heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
     if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
-    if(s.duration)list.push([['orbital','bomb'].includes(s.effect)?'발동 지연':'지속',s.duration+'초']);
+    if(s.duration)list.push([['orbital','bomb'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
     if(s.castTime)list.push(['예약 시전',s.castTime+'초']);
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
     return list;

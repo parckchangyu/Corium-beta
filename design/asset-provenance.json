@@ -10,6 +10,7 @@
     }
   ],
   "groups": [
+    {"id": "v1126-signature-materials", "files": ["design/masters/signature-materials.png", "dist/territos/v17/vfx/bloom.webp", "dist/territos/v17/vfx/eruption.webp", "dist/territos/v17/vfx/props.webp", "dist/territos/v17/vfx/roots.webp"], "source": "ImageGen 원본 4×4 아틀라스. tools/art/bake-signature-vfx.py로 소품과 프레임 시트 제작", "rights": "CORIUM 전용으로 생성·편집", "prompt": "docs/research/signature-v1126/art-direction.txt", "use": "스킬의 오브젝트, 충돌, 성장과 소멸", "sha256": {"design/masters/signature-materials.png": "323973907fc5a6c7f9b485e4a717b3846b1784a3ef48f21695a4f19f8000c453", "dist/territos/v17/vfx/bloom.webp": "8fccbd3eb728818b3926686c936f1c049690ca66c51e60119c860e1b06c363c3", "dist/territos/v17/vfx/eruption.webp": "cb7acebe254f6375b12a9a68d1a33903f9b10234ca79a8d0a1db353a2897517f", "dist/territos/v17/vfx/props.webp": "d9082cc7358eadd06dd972dcb532927cf04ec06823b6b1047404e81f3bdbfad1", "dist/territos/v17/vfx/roots.webp": "d3a69ef72163cb8c0b0b3be582f5b469e825c56600330a3ecf046a566028fd2a"}},
     {
       "id": "v143-ferric-rocks", "files": ["dist/territos/v17/terrain/ferric-rocks.png"],
       "source": "tools/art/build-outcrops.py의 ferric_boulders 함수로 적철 암석 3종을 투영",

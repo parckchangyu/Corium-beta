@@ -182,7 +182,7 @@ function slotConditions(u){
     const rule=SeasonActives.entries.get(active.id)?.rule;if(!rule)continue;
     const percent=Math.round(active.strength*100)+'%';
     const detail={shield:'남은 보호막 '+Math.ceil(active.strength),boost:'공격력 '+percent+' 증가',cover:'받는 피해 '+percent+' 감소',mark:'받는 피해 '+percent+' 증가',bind:'이동 불가'}[kind]||rule.description;
-    effects.push({id:active.id,name:rule.name,icon:rule.icon,detail:detail+' · '+Math.ceil(active.until-state.elapsed)+'초 남음',debuff:['mark','bind'].includes(kind)});
+    effects.push({id:active.id,name:rule.name,icon:rule.icon,detail:detail+' · '+(active.expiresRound!=null?(active.expiresRound===state.round+1?'이번 턴 종료까지':(active.expiresRound-state.round)+'턴 남음'):Math.ceil(active.until-state.elapsed)+'초 남음'),debuff:['mark','bind'].includes(kind)});
   }
   return effects;
 }
@@ -255,7 +255,8 @@ function updateHUD(){
   if(popup==='manifest')syncManifest();
   if(popup==='captain')syncCaptain();
   const section=action?(state.captains.some(u=>u.live&&currentCommand(u)==='move')?1:2):0;
-  const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
+  const readyEnabled=canToggleReady();
+  const key=[readyEnabled,stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
   $('timefill').style.width=100*Math.max(0,state.left)/(action?15:30)+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
@@ -298,7 +299,7 @@ function updateHUD(){
   }
 
   $('readyBtn').textContent=action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
-  $('readyBtn').disabled=action;const pause=$('pauseBtn'),pauseLabel=state.pause?'재개':'일시정지';
+  $('readyBtn').disabled=!readyEnabled;const pause=$('pauseBtn'),pauseLabel=state.pause?'재개':'일시정지';
   if(pause.textContent!==pauseLabel)pause.textContent=pauseLabel;
   pause.setAttribute('aria-pressed',String(!!state.pause));
 };
@@ -372,13 +373,20 @@ function syncCarrier(){
     button.querySelector('em').textContent=price==null?'':`◇${price}`+(money<price?' · 부족':'');
   }
 }
+function focusPendingElite(randomFirst=false){
+  const pending=state.captains.filter(u=>u.side===0&&u.live&&!u.commandComplete);
+  if(!pending.length){hidePanels();return}
+  // UI selection has its own entropy and never consumes the simulation RNG.
+  const index=randomFirst&&pending.length>1?Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pending.length):0;
+  showCaptain(pending[index]);
+}
 function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain();updateSlots()}
 let eliteInfo='',eliteInfoKey='',eliteAnchor,eliteInput=null;
 function activeDescription(u,id){
   const s=FieldAbilities.skillFor(u,id);
   if(!s)return '';
   const relative=['mark','cover','boost','overdrive'].includes(s.effect);
-  const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+'초':'',s.castTime?'시전 '+s.castTime+'초':''].filter(Boolean).join(' · ');
+  const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'시전 '+s.castTime+'초':''].filter(Boolean).join(' · ');
   return s?`<b>${s.name||s.id}</b><p>${s.description||''}</p>${detail?`<small>${detail}</small><br>`:''}<small>${s.category||'액티브'} · 사거리 ${s.range??0} · ${s.radius?'주변 '+s.radius+'칸':'단일'} · ${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
 function passiveRows(u){
@@ -531,8 +539,8 @@ function renderCaptain(){
     const done=modal.lastElementChild;
     done.disabled=state.ready[0]||state.pause;done.onclick=()=>{
       if(!toggleUnitComplete(cp))return;
-      if(cp.commandComplete)hidePanels();else renderCaptain();
-      updateSlots();uiSound('confirm');
+      if(cp.commandComplete)focusPendingElite();else renderCaptain();
+      updateHUD();uiSound('confirm');
     };
   }
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);

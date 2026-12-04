@@ -2,7 +2,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,openSync,fsyncSync,closeSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {engineSignature,readDeckSize,hashValue,scenarioFor,shippedDist,simulate,matchTally} from './sim.mjs';
+import {engineSignature,readDeckSize,scenarioDeckSize,hashValue,scenarioFor,shippedDist,simulate,matchTally} from './sim.mjs';
 
 const fields=new Set(['atk','hp','defense','rng','mov','spd','cost']);
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
@@ -20,7 +20,7 @@ export function validateSpec(spec){
   if(spec.maxSeconds!=null&&(!Number.isFinite(spec.maxSeconds)||spec.maxSeconds<=0||spec.maxSeconds>4550))throw Error('invalid match duration');
   if(!Array.isArray(spec.units)||!spec.units.length||new Set(spec.units.map(u=>u.id)).size!==spec.units.length)throw Error('expected unique elite IDs');
   const ids=spec.factionIds||[...new Set(spec.units.map(u=>u.faction))];
-  if(ids.length<2||ids.some(id=>spec.units.filter(u=>u.faction===id).length<(spec.deckSize??(Number(spec.engineVersion)<1.44?8:6))))throw Error('Each playable faction needs a full deck');
+  if(ids.length<2||ids.some(id=>spec.units.filter(u=>u.faction===id).length<scenarioDeckSize(spec)))throw Error('Each playable faction needs a full deck');
   for(const u of spec.units)for(const field of fields){
     if(!Number.isFinite(u[field])||u[field]<(field==='defense'||field==='cost'?0:1)||(field==='defense'&&u[field]>=1))throw Error('invalid elite stat: '+u.id+'/'+field);
   }
@@ -113,13 +113,14 @@ export function runJob(dir){
   let done=0,total=0,phase='initialize',lastSummary=null;
   const update=(status,extra={})=>atomic(progress,{status,phase,done,total,summary:lastSummary,updatedAt:new Date().toISOString(),...extra});
   try{
-    validateSpec(spec);
+
     let engineDir=oldLocation||shippedDist;
     if(spec.buildVersion!=null){
       if(!/^[a-f0-9]{64}$/.test(spec.buildVersion))throw Error('invalid pinned build ID');
       engineDir=path.resolve(dir,'..','..','builds',spec.buildVersion);
     }
     const deckSize=readDeckSize(engineDir);
+    validateSpec({...spec,deckSize});
     const stageCount=existsSync(path.join(engineDir,'territos/v17/environment.js'))?20:10;
     if(spec.stage>stageCount)throw Error('stage outside pinned season');
     const digest=engineSignature(engineDir);

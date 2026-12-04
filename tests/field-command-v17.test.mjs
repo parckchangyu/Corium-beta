@@ -42,7 +42,7 @@ test('all twenty missions leave every mine reachable from each carrier dock',()=
 test('the last mission starts with both squads aboard and charges the regular deployment cost',()=>{
   const r=engine();r(`stage=20;start({enemyDeck:['A01','A02','A03','A04','A05','A06'],deckRandom:[()=>.999,()=>.999]});`);
   assert.equal(r('state.captains.length'),0);
-  assert.equal(r('state.enemyHand.concat(state.enemyLibrary).length'),6);
+  assert.equal(r('state.enemyHand.concat(state.enemyLibrary).length'),5);
   assert.ok(r("state.enemyHand.includes('A01')&&deployElite(1,'A01',border(state.site[1])[0])"));
   assert.equal(r('state.captains[0].hp'),480);
   assert.equal(r("state.corium[1]"),r("300-unitById('A01').cost"));
@@ -93,7 +93,7 @@ test('the beachhead opening hand includes a deployable elite when the deck has o
     run('start()');
     assert.ok(run('state.hand.some(id=>unitById(id).cost<=state.corium[0])'));
     assert.ok(run('state.enemyHand.some(id=>unitById(id).cost<=state.corium[1])'));
-    assert.equal(run('new Set([...state.hand,...state.library]).size'),6);
+    assert.equal(run('new Set([...state.hand,...state.library]).size'),5);
   }
 });
 
@@ -124,9 +124,9 @@ test('preset switching restores the exact formation across factions, reload and 
   const run = engine(db, session);
   run(`deck.reverse(); profileData.presets['astra|2'] = profileData.owned.astra.slice().reverse();
     selectPreset(2,'astra');`);
-  const target = run('profileData.owned.astra.slice().reverse().slice(0,6).join()');
+  const target = run('profileData.owned.astra.slice().reverse().slice(0,5).join()');
   assert.equal(run('deck.join()'), target);
-  assert.equal(run('profileData.presets["union|1"].join()'), run('profileData.owned.union.slice(0,6).reverse().join()'));
+  assert.equal(run('profileData.presets["union|1"].join()'), run('profileData.owned.union.slice(0,5).reverse().join()'));
   const loaded = engine(db, session);
   assert.equal(loaded('[prefFaction,activePreset,deck.join()].join("/")'), 'astra/2/' + target);
   loaded('start()');
@@ -143,7 +143,7 @@ test('the preset chooser distinguishes unsaved slots, stored empty decks and par
   run("selectPreset(1,'union')");
   assert.equal(run('deck.join()'), 'U04,U02');
   assert.equal(run("presetDeck('black_comet',3).length"), 0);
-  assert.equal(run("presetDeck('astra',1).length"), 6);
+  assert.equal(run("presetDeck('astra',1).length"), 5);
 });
 
 function contestedRoute(run, attackingSide, phase, count = 1) {
@@ -348,10 +348,10 @@ test('deployment pays once and enters the board immediately for either side in e
   }
 });
 
-test('action hand shuffle excludes deployed elites and preserves the eight-card deck; upgrades affect standing troopers',()=>{
+test('action hand shuffle excludes deployed elites and preserves the five-card deck; upgrades affect standing troopers',()=>{
   const run=engine();
   run("startBase({openingFunds:[2000,300]});phaseAction();const id=state.hand[0];deployElite(0,id,border(0)[0]);let ore=state.corium[0];");
-  assert.ok(run('shuffleFieldHand() && state.corium[0]===ore-300 && !state.hand.includes(id) && new Set([...state.hand,...state.library,id]).size===6'));
+  assert.ok(run('shuffleFieldHand() && state.corium[0]===ore-300 && !state.hand.includes(id) && new Set([...state.hand,...state.library,id]).size===5'));
   run('let live=state.troops[0],foe=state.troops[3];live.hp-=10;const old=live.hp;');
   assert.ok(run('applyTrooperUpgrade(0,0,100) && live.hp===old+10 && live.maxhp===120 && foe.maxhp===110'));
   assert.ok(run("applyTrooperUpgrade(0,1,100)&&applyTrooperUpgrade(0,2,150)&&state.upgrades[0].join()==='1,1,1'"));
@@ -1490,19 +1490,19 @@ test('the full commander values the announced vein, avoids a lethal pulse and ca
   assert.equal(r('q.order.structure'),'rock');
 });
 
-test('all three presets shorten in order to six and ownership survives a save/reload',()=>{
+test('all three presets shorten in order to five and ownership survives a save/reload',()=>{
   const db=storage(),session=storage(),r=engine(db,session);
   r(`const before=SESSION_DEFAULT(),ids=before.owned.union;before.deck=ids.slice().reverse();
     before.presets={'union|1':ids,'union|2':ids.slice().reverse(),'union|3':[]};profileDb.old={data:before};
     localStorage.setItem(PROFILE_DB,JSON.stringify(profileDb));loadProfile('old');save()`);
   const restored=engine(db,session);
-  assert.ok(restored("deck.join()==='U08,U07,U06,U05,U04,U03'&&profileData.presets['union|1'].join()==='U01,U02,U03,U04,U05,U06'&&profileData.presets['union|2'].join()===deck.join()&&!profileData.presets['union|3'].length&&profileData.owned.union.length===8&&canLaunch()"));
+  assert.ok(restored("deck.join()==='U08,U07,U06,U05,U04'&&profileData.presets['union|1'].join()==='U01,U02,U03,U04,U05'&&profileData.presets['union|2'].join()===deck.join()&&!profileData.presets['union|3'].length&&profileData.owned.union.length===8&&canLaunch()"));
 });
 test('token swap costs 300 in either phase and insufficient ore leaves both piles and funds intact',()=>{
   for(const phase of ['command','action']){
     const r=engine();r("startBase();state.phase='"+phase+"';state.corium[0]=299;const hand=state.hand.join(),stock=state.library.join();function uiSound(){}");
     assert.ok(r("!shuffleFieldHand()&&state.corium[0]===299&&state.hand.join()===hand&&state.library.join()===stock"));
-    assert.ok(r("state.corium[0]=300;shuffleFieldHand()&&state.corium[0]===0&&new Set([...state.hand,...state.library]).size===6"));
+    assert.ok(r("state.corium[0]=300;shuffleFieldHand()&&state.corium[0]===0&&new Set([...state.hand,...state.library]).size===5"));
   }
 });
 
@@ -1544,7 +1544,7 @@ test('reset replaces just the current profile with fresh-game defaults and persi
   assert.equal(r('resetCurrentProfile()'),true);
   const data=JSON.parse(db.getItem('corium_profiles_v15'));
   assert.deepEqual(data.other,other);assert.equal(data.pilot.hash,'existing');
-  assert.ok(engine(db,session)('stage===1&&unlocked===1&&deck.length===6&&profileData.credits===350&&!profileData.master&&!profileData.owned.astra.includes("A20")&&profileData.menuPrefs.fps===60&&Object.keys(profileData.growth).length===0'));
+  assert.ok(engine(db,session)('stage===1&&unlocked===1&&deck.length===5&&profileData.credits===350&&!profileData.master&&!profileData.owned.astra.includes("A20")&&profileData.menuPrefs.fps===60&&Object.keys(profileData.growth).length===0'));
 });
 test('reset leaves current progress intact when storage rejects the replacement',()=>{
   const db=storage(),r=engine(db);r('profileData.credits=888;storeProfile()');
@@ -1663,7 +1663,7 @@ test('match statistics conserve HP and corium across simultaneous damage, full a
   assert.equal(run('b.damageTaken'),15);assert.equal(run('b.damageBlocked||0'),0);
   assert.equal(run('a.eliteKills'),1);assert.equal(run('sh.curhp'),run('prev'));
   assert.equal(run('sh.damageBlocked'),20);
-  assert.equal(run('state.squadIds[0].length'),6);assert.equal(run('state.squadIds[1][0]'),'A01');
+  assert.equal(run('state.squadIds[0].length'),5);assert.equal(run('state.squadIds[1][0]'),'A01');
 });
 
 test('a manual action-phase skill releases immediately during movement and consumes only its own reservation',()=>{
@@ -1728,4 +1728,46 @@ test('isolated five-cell previews match direct field damage, recovery and status
       FieldAbilities.playerSkill(0,hero,target,'${id}');`);
     assert.equal(field("JSON.stringify(state.captains.map(u=>[u.id,u.curhp,Object.values(u.activeEffects||{}).map(e=>[e.id,e.strength])]))"),first,id);
   }
+});
+
+test('Heavy Strike deals 120% before armor and can be used once per round',()=>{
+  const r=engine();r(`start();state.mines=[];state.obstacles=[];state.troops=[];state.phase='action';
+    const a=makeCaptain('U06',0,3,4),b=makeCaptain('A06',1,4,4);state.captains=[a,b];
+    a.activeSkills=['C01'];b.hp=b.curhp=10000;b.defense=0;a.passives=[];const before=b.curhp;
+    const expected=FieldAbilities.stat(a,'atk')*1.2*(1-FieldAbilities.stat(b,'defense'));
+    if(!FieldAbilities.playerSkill(0,a,b,'C01'))throw Error('first release');`);
+  assert.ok(r('Math.abs(before-b.curhp-expected)<.001'));
+  assert.equal(r("FieldAbilities.playerSkill(0,a,b,'C01')"),false);
+  r("commandStart()");assert.ok(r("FieldAbilities.orderSkill(0,a,b,'C01')"));
+  r('phaseAction()');assert.ok(r("FieldAbilities.playerSkill(0,a,b,'C01')"));
+});
+
+test('Combat Boost survives four seconds and pause, then expires at the next command phase',()=>{
+  const r=engine();r(`start();state.phase='action';const a=makeCaptain('U06',0,3,4);
+    state.captains=[a];a.activeSkills=['C08'];const before=FieldAbilities.stat(a,'atk');
+    if(!FieldAbilities.playerSkill(0,a,a,'C08'))throw Error('boost');state.elapsed+=6;state.pause=true;`);
+  assert.ok(r("Math.abs(FieldAbilities.stat(a,'atk')-before*1.25)<.001"));
+  r("state.pause=false;commandStart()");
+  assert.equal(r("SeasonActives.current(a,'boost')"),null);
+  assert.ok(r("Math.abs(FieldAbilities.stat(a,'atk')-before)<.001"));
+});
+
+test('ready requires every living deployed ally to finish, including a new deployment',()=>{
+  const r=engine();r("start();const a=makeCaptain('U01',0,2,4),b=makeCaptain('U02',0,3,4),foe=makeCaptain('B06',1,4,4);state.captains=[foe]");
+  assert.ok(r('canToggleReady()'));r('state.captains.push(a);toggleUnitComplete(a)');
+  assert.ok(r('canToggleReady()'));r('state.captains.push(b)');
+  assert.equal(r('canToggleReady()'),false);r('toggleUnitComplete(b)');assert.ok(r('canToggleReady()&&!state.ready[0]'));
+  r("toggleUnitComplete(a);a.live=false");assert.ok(r('canToggleReady()'));r("phaseAction()");assert.equal(r('canToggleReady()'),false);
+});
+
+test('direct hull fire spills only available stock, carries fractional losses and caps overkill',()=>{
+  const r=engine();r("start();const a=makeCaptain('U01',0,3,4);state.corium=[300,20]");
+  r("for(let i=0;i<7;i++)damageCarrier(a,1,1)");
+  assert.ok(r("state.corium[1]===19&&state.carrierHP[1]===1593&&state.hullOreLost[1]===1&&a.damageDealt===7"));
+  r("damageCarrier(a,1,1);damageCarrier(a,1,100)");
+  assert.ok(r("state.corium[1]===0&&state.hullOreLost[1]===20&&state.corium[0]===300"));
+  r("damageCarrier(a,1,3);state.corium[1]=10;damageCarrier(a,1,1)");
+  assert.equal(r('state.corium[1]'),10);
+  r("state.carrierHP[1]=2;damageCarrier(a,1,99999);const count=state.hullHits[1].serial;damageCarrier(a,1,20)");
+  assert.ok(r("state.hullHits[1].amount===2&&count===state.hullHits[1].serial&&state.carrierHP[1]===0"));
 });

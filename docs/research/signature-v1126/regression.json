@@ -1,0 +1,1960 @@
+{
+  "baseline": "1.116",
+  "current": "1.126",
+  "expectedChanges": {
+    "C01": [
+      "metric",
+      "cooldowns",
+      "units"
+    ],
+    "C08": [
+      "time"
+    ]
+  },
+  "prior": {
+    "C01": {
+      "metric": {
+        "C01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 149.072,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U07/C01": {
+          "round": 3,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "U07",
+          0,
+          2,
+          5,
+          370,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          90.928,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.25
+    },
+    "SB02": {
+      "metric": {
+        "SB02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 112.11200000000001,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B14/SB02": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "B14",
+          0,
+          2,
+          5,
+          235,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          127.88799999999999,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 8.85
+    },
+    "FB01": {
+      "metric": {
+        "FB01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B13/FB01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "B13",
+          0,
+          2,
+          5,
+          370,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.25
+    },
+    "FB02": {
+      "metric": {
+        "FB02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 298.65005,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B11/FB02": {
+          "round": 4,
+          "start": 75.55
+        }
+      },
+      "units": [
+        [
+          "B11",
+          0,
+          2,
+          5,
+          320,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          83.1274,
+          true
+        ],
+        [
+          "U07",
+          1,
+          4,
+          4,
+          228.22254999999998,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.2
+    },
+    "SA02": {
+      "metric": {
+        "SA02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 2,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A11/SA02": {
+          "round": 4,
+          "start": 75.55
+        }
+      },
+      "units": [
+        [
+          "A11",
+          0,
+          2,
+          4,
+          240,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          5,
+          84,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.2
+    },
+    "SU02": {
+      "metric": {
+        "SU02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U17/SU02": {
+          "round": 5,
+          "start": 75.65
+        }
+      },
+      "units": [
+        [
+          "U17",
+          0,
+          2,
+          5,
+          255,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          7,
+          84,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.3
+    },
+    "C04": {
+      "metric": {
+        "C04": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A07/C04": {
+          "round": 3,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "A07",
+          0,
+          2,
+          5,
+          380,
+          true
+        ],
+        [
+          "U06",
+          1,
+          4,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.15
+    },
+    "C03": {
+      "metric": {
+        "C03": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U06/C03": {
+          "round": 3,
+          "start": 75.45
+        }
+      },
+      "units": [
+        [
+          "U06",
+          0,
+          4,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.1
+    },
+    "C07": {
+      "metric": {
+        "C07": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 3.383077028571429,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A18/C07": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "A18",
+          0,
+          2,
+          5,
+          390,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          84,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "FA02": {
+      "metric": {
+        "FA02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A13/FA02": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "A13",
+          0,
+          2,
+          5,
+          285,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 3.35
+    },
+    "SA01": {
+      "metric": {
+        "SA01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 104.19200000000001,
+          "healing": 52.096000000000004,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A05/SA01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "A05",
+          0,
+          2,
+          5,
+          203.096,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          135.808,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.25
+    },
+    "FA01": {
+      "metric": {
+        "FA01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 123.12000000000003,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A17/FA01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "A17",
+          0,
+          2,
+          5,
+          195.56000000000003,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          145.56000000000003,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 3.85
+    },
+    "C05": {
+      "metric": {
+        "C05": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A13/C05": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "A13",
+          0,
+          2,
+          5,
+          285,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          4,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.8
+    },
+    "SB01": {
+      "metric": {
+        "SB01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B08/SB01": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "B08",
+          0,
+          2,
+          5,
+          308,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "SU01": {
+      "metric": {
+        "SU01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 232.87350000000004,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U13/SU01": {
+          "round": 5,
+          "start": 75.7
+        }
+      },
+      "units": [
+        [
+          "U13",
+          0,
+          2,
+          5,
+          270,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          117.678,
+          true
+        ],
+        [
+          "U07",
+          1,
+          4,
+          4,
+          259.44849999999997,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.35
+    },
+    "C06": {
+      "metric": {
+        "C06": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 76.22800000000001,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U17/C06": {
+          "round": 3,
+          "start": 75.55
+        }
+      },
+      "units": [
+        [
+          "U17",
+          0,
+          2,
+          5,
+          255,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          160.228,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.2
+    },
+    "FU02": {
+      "metric": {
+        "FU02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0.6364945714285715,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U04/FU02": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "U04",
+          0,
+          2,
+          5,
+          457.7433374285714,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          84,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "C08": {
+      "metric": {
+        "C08": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B03/C08": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "B03",
+          0,
+          2,
+          5,
+          440,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          84,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          234.1868142857143,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "FU01": {
+      "metric": {
+        "FU01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U20/FU01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "U20",
+          0,
+          2,
+          5,
+          295,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          234.3881142857143,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.85
+    },
+    "C02": {
+      "metric": {
+        "C02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 182.45843,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U11/C02": {
+          "round": 4,
+          "start": 75.7
+        }
+      },
+      "units": [
+        [
+          "U11",
+          0,
+          2,
+          5,
+          260,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          144.15964,
+          true
+        ],
+        [
+          "U07",
+          1,
+          4,
+          4,
+          283.38193,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.35
+    }
+  },
+  "currentResults": {
+    "C01": {
+      "metric": {
+        "C01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 162.624,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U07/C01": {
+          "round": 2,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "U07",
+          0,
+          2,
+          5,
+          370,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          77.376,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.25
+    },
+    "SB02": {
+      "metric": {
+        "SB02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 112.11200000000001,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B14/SB02": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "B14",
+          0,
+          2,
+          5,
+          235,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          127.88799999999999,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 8.85
+    },
+    "FB01": {
+      "metric": {
+        "FB01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B13/FB01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "B13",
+          0,
+          2,
+          5,
+          370,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.25
+    },
+    "FB02": {
+      "metric": {
+        "FB02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 298.65005,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B11/FB02": {
+          "round": 4,
+          "start": 75.55
+        }
+      },
+      "units": [
+        [
+          "B11",
+          0,
+          2,
+          5,
+          320,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          83.1274,
+          true
+        ],
+        [
+          "U07",
+          1,
+          4,
+          4,
+          228.22254999999998,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.2
+    },
+    "SA02": {
+      "metric": {
+        "SA02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 2,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A11/SA02": {
+          "round": 4,
+          "start": 75.55
+        }
+      },
+      "units": [
+        [
+          "A11",
+          0,
+          2,
+          4,
+          240,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          5,
+          84,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.2
+    },
+    "SU02": {
+      "metric": {
+        "SU02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U17/SU02": {
+          "round": 5,
+          "start": 75.65
+        }
+      },
+      "units": [
+        [
+          "U17",
+          0,
+          2,
+          5,
+          255,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          7,
+          84,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.3
+    },
+    "C04": {
+      "metric": {
+        "C04": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A07/C04": {
+          "round": 3,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "A07",
+          0,
+          2,
+          5,
+          380,
+          true
+        ],
+        [
+          "U06",
+          1,
+          4,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.15
+    },
+    "C03": {
+      "metric": {
+        "C03": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 1,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U06/C03": {
+          "round": 3,
+          "start": 75.45
+        }
+      },
+      "units": [
+        [
+          "U06",
+          0,
+          4,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.1
+    },
+    "C07": {
+      "metric": {
+        "C07": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 3.383077028571429,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A18/C07": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "A18",
+          0,
+          2,
+          5,
+          390,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          84,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "FA02": {
+      "metric": {
+        "FA02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A13/FA02": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "A13",
+          0,
+          2,
+          5,
+          285,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 3.35
+    },
+    "SA01": {
+      "metric": {
+        "SA01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 104.19200000000001,
+          "healing": 52.096000000000004,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A05/SA01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "A05",
+          0,
+          2,
+          5,
+          203.096,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          135.808,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.25
+    },
+    "FA01": {
+      "metric": {
+        "FA01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 123.12000000000003,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A17/FA01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "A17",
+          0,
+          2,
+          5,
+          195.56000000000003,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          145.56000000000003,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 3.85
+    },
+    "C05": {
+      "metric": {
+        "C05": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/A13/C05": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "A13",
+          0,
+          2,
+          5,
+          285,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          4,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.8
+    },
+    "SB01": {
+      "metric": {
+        "SB01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B08/SB01": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "B08",
+          0,
+          2,
+          5,
+          308,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "SU01": {
+      "metric": {
+        "SU01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 232.87350000000004,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U13/SU01": {
+          "round": 5,
+          "start": 75.7
+        }
+      },
+      "units": [
+        [
+          "U13",
+          0,
+          2,
+          5,
+          270,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          117.678,
+          true
+        ],
+        [
+          "U07",
+          1,
+          4,
+          4,
+          259.44849999999997,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.35
+    },
+    "C06": {
+      "metric": {
+        "C06": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 76.22800000000001,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U17/C06": {
+          "round": 3,
+          "start": 75.55
+        }
+      },
+      "units": [
+        [
+          "U17",
+          0,
+          2,
+          5,
+          255,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          160.228,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.2
+    },
+    "FU02": {
+      "metric": {
+        "FU02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0.6364945714285715,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U04/FU02": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "U04",
+          0,
+          2,
+          5,
+          457.7433374285714,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          84,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          240,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.75
+    },
+    "C08": {
+      "metric": {
+        "C08": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/B03/C08": {
+          "round": 4,
+          "start": 75.5
+        }
+      },
+      "units": [
+        [
+          "B03",
+          0,
+          2,
+          5,
+          440,
+          true
+        ],
+        [
+          "U06",
+          0,
+          2,
+          4,
+          84,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          234.1868142857143,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.15
+    },
+    "FU01": {
+      "metric": {
+        "FU01": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 0,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U20/FU01": {
+          "round": 4,
+          "start": 75.6
+        }
+      },
+      "units": [
+        [
+          "U20",
+          0,
+          2,
+          5,
+          295,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          234.3881142857143,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 4.85
+    },
+    "C02": {
+      "metric": {
+        "C02": {
+          "casts": 1,
+          "failed": 0,
+          "damage": 182.45843,
+          "healing": 0,
+          "absorbed": 0,
+          "prevented": 0,
+          "controlSeconds": 0,
+          "moves": 0,
+          "crewKills": 0,
+          "cargoLost": 0
+        }
+      },
+      "cooldowns": {
+        "0/U11/C02": {
+          "round": 4,
+          "start": 75.7
+        }
+      },
+      "units": [
+        [
+          "U11",
+          0,
+          2,
+          5,
+          260,
+          true
+        ],
+        [
+          "U06",
+          1,
+          3,
+          5,
+          144.15964,
+          true
+        ],
+        [
+          "U07",
+          1,
+          4,
+          4,
+          283.38193,
+          true
+        ]
+      ],
+      "corium": [
+        0,
+        0
+      ],
+      "remainingZones": [],
+      "round": 1,
+      "time": 2.35
+    }
+  },
+  "browserParity": {
+    "chromium": [
+      "chromium 156.0.8078.79, stage 1: round-score, ore [385, 193], snapshots [[0, '05ab3c01'], [120, '65727642'], [600, '9be9dede'], [3438, '6aac42ba']]",
+      "chromium 156.0.8078.79, stage 7: round-score, ore [155, 365], snapshots [[0, '5e73dc02'], [120, '622fd234'], [600, '71a84697'], [6647, 'b2b23fbd']]",
+      "chromium 156.0.8078.79, stage 13: carrier-destroyed, ore [115, 2108], snapshots [[0, '5191cf77'], [120, 'daf213e5'], [600, 'd8d9d05b'], [7033, '8e6e18fd']]",
+      "chromium 156.0.8078.79, stage 20: carrier-destroyed, ore [13, 210], snapshots [[0, '6ef2b345'], [120, 'ddadd0f4'], [600, 'abed866d'], [6891, '30f43c79']]"
+    ],
+    "webkit": [
+      "webkit 26.5, stage 1: round-score, ore [385, 193], snapshots [[0, '05ab3c01'], [120, '65727642'], [600, '9be9dede'], [3438, '6aac42ba']]",
+      "webkit 26.5, stage 7: round-score, ore [155, 365], snapshots [[0, '5e73dc02'], [120, '622fd234'], [600, '71a84697'], [6647, 'b2b23fbd']]",
+      "webkit 26.5, stage 13: carrier-destroyed, ore [115, 2108], snapshots [[0, '5191cf77'], [120, 'daf213e5'], [600, 'd8d9d05b'], [7033, '8e6e18fd']]",
+      "webkit 26.5, stage 20: carrier-destroyed, ore [13, 210], snapshots [[0, '6ef2b345'], [120, 'ddadd0f4'], [600, 'abed866d'], [6891, '30f43c79']]"
+    ]
+  }
+}

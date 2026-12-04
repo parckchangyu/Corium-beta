@@ -1,14 +1,14 @@
 {
-  "version": "a73deed9a43282ed79ea5c40d11e0fe545e019d6c61cda06413e8cf432c344cb",
+  "version": "ab23e360716143eb4cf6911b87fa83ff71f2ba4c7dd97aa2f64b54dde64b0b7f",
   "economy": {
     "skills": {
       "C01": {
         "range": 1,
         "radius": 0,
-        "power": 1.1,
+        "power": 1.2,
         "duration": 0,
         "castTime": 0.25,
-        "cooldownRounds": 2
+        "cooldownRounds": 1
       },
       "C02": {
         "range": 2,
@@ -62,7 +62,7 @@
         "range": 2,
         "radius": 0,
         "power": 0.25,
-        "duration": 4,
+        "duration": 1,
         "castTime": 0.15,
         "cooldownRounds": 3
       },

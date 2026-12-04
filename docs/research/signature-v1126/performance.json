@@ -1,0 +1,218 @@
+{
+  "chromium_1_116": {
+    "engine": "chromium",
+    "version": "156.0.8078.79",
+    "viewport": "844x390 DPR1",
+    "measuredFramesPerScene": 72,
+    "scenes": [
+      {
+        "stage": 1,
+        "orbit": false,
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "p95DrawMs": 11.6,
+        "over33ms": 0
+      },
+      {
+        "stage": 1,
+        "orbit": true,
+        "fps": 44.5,
+        "p95FrameMs": 33.4,
+        "p95DrawMs": 29.3,
+        "over33ms": 3
+      },
+      {
+        "stage": 7,
+        "orbit": false,
+        "fps": 60,
+        "p95FrameMs": 16.8,
+        "p95DrawMs": 6.4,
+        "over33ms": 0
+      },
+      {
+        "stage": 7,
+        "orbit": true,
+        "fps": 50.8,
+        "p95FrameMs": 33.4,
+        "p95DrawMs": 20.2,
+        "over33ms": 2
+      },
+      {
+        "stage": 13,
+        "orbit": false,
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "p95DrawMs": 1.2,
+        "over33ms": 0
+      },
+      {
+        "stage": 13,
+        "orbit": true,
+        "fps": 49.7,
+        "p95FrameMs": 33.4,
+        "p95DrawMs": 20.7,
+        "over33ms": 0
+      },
+      {
+        "stage": 20,
+        "orbit": false,
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "p95DrawMs": 7.7,
+        "over33ms": 0
+      },
+      {
+        "stage": 20,
+        "orbit": true,
+        "fps": 51.4,
+        "p95FrameMs": 33.4,
+        "p95DrawMs": 22.6,
+        "over33ms": 0
+      }
+    ]
+  },
+  "chromium_1_126": {
+    "engine": "chromium",
+    "version": "156.0.8078.79",
+    "viewport": "844x390 DPR1",
+    "measuredFramesPerScene": 72,
+    "scenes": [
+      {
+        "stage": 1,
+        "orbit": false,
+        "fps": 28.6,
+        "p95FrameMs": 83.3,
+        "p95DrawMs": 53,
+        "over33ms": 20
+      },
+      {
+        "stage": 1,
+        "orbit": true,
+        "fps": 25.1,
+        "p95FrameMs": 66.7,
+        "p95DrawMs": 61.3,
+        "over33ms": 26
+      },
+      {
+        "stage": 7,
+        "orbit": false,
+        "fps": 53.3,
+        "p95FrameMs": 33.3,
+        "p95DrawMs": 23.4,
+        "over33ms": 2
+      },
+      {
+        "stage": 7,
+        "orbit": true,
+        "fps": 32.2,
+        "p95FrameMs": 66.6,
+        "p95DrawMs": 53.1,
+        "over33ms": 7
+      },
+      {
+        "stage": 13,
+        "orbit": false,
+        "fps": 44.5,
+        "p95FrameMs": 50.1,
+        "p95DrawMs": 52.5,
+        "over33ms": 4
+      },
+      {
+        "stage": 13,
+        "orbit": true,
+        "fps": 36,
+        "p95FrameMs": 33.4,
+        "p95DrawMs": 27.7,
+        "over33ms": 2
+      },
+      {
+        "stage": 20,
+        "orbit": false,
+        "fps": 60,
+        "p95FrameMs": 16.7,
+        "p95DrawMs": 12,
+        "over33ms": 0
+      },
+      {
+        "stage": 20,
+        "orbit": true,
+        "fps": 33.2,
+        "p95FrameMs": 50,
+        "p95DrawMs": 47.4,
+        "over33ms": 4
+      }
+    ]
+  },
+  "webkit_1_126": {
+    "engine": "webkit",
+    "version": "26.5",
+    "viewport": "844x390 DPR1",
+    "measuredFramesPerScene": 72,
+    "scenes": [
+      {
+        "stage": 1,
+        "orbit": false,
+        "fps": 54.3,
+        "p95FrameMs": 19,
+        "p95DrawMs": 2,
+        "over33ms": 3
+      },
+      {
+        "stage": 1,
+        "orbit": true,
+        "fps": 32.7,
+        "p95FrameMs": 60,
+        "p95DrawMs": 11,
+        "over33ms": 8
+      },
+      {
+        "stage": 7,
+        "orbit": false,
+        "fps": 59.6,
+        "p95FrameMs": 20,
+        "p95DrawMs": 3,
+        "over33ms": 1
+      },
+      {
+        "stage": 7,
+        "orbit": true,
+        "fps": 32.5,
+        "p95FrameMs": 73,
+        "p95DrawMs": 11,
+        "over33ms": 9
+      },
+      {
+        "stage": 13,
+        "orbit": false,
+        "fps": 61,
+        "p95FrameMs": 19,
+        "p95DrawMs": 2,
+        "over33ms": 1
+      },
+      {
+        "stage": 13,
+        "orbit": true,
+        "fps": 38,
+        "p95FrameMs": 33,
+        "p95DrawMs": 7,
+        "over33ms": 3
+      },
+      {
+        "stage": 20,
+        "orbit": false,
+        "fps": 62,
+        "p95FrameMs": 17,
+        "p95DrawMs": 2,
+        "over33ms": 0
+      },
+      {
+        "stage": 20,
+        "orbit": true,
+        "fps": 37.4,
+        "p95FrameMs": 33,
+        "p95DrawMs": 8,
+        "over33ms": 3
+      }
+    ]
+  }
+}

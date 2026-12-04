@@ -162,6 +162,7 @@ export class LabStore {
           for(const [id,base] of Object.entries(skillDefaults)){
             const row=skills[id];check(row&&Object.keys(row).length===Object.keys(base).length&&Object.entries(bounds).every(([key,[min,max]])=>
               Number.isFinite(row[key])&&row[key]>=min&&row[key]<=max&&(!['range','radius','cooldownRounds'].includes(key)||Number.isInteger(row[key]))),'스킬 수치 범위를 확인하세요.');
+            if(id==='C08')check(Number.isInteger(row.duration)&&row.duration>=1,'전투 강화 지속 시간은 1턴 이상이어야 합니다.');
             if(['C08','FU01','FU02','SB01'].includes(id))check(row.power<=1,'보정 비율은 100% 이하입니다.');
           }
         }

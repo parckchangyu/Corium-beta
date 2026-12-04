@@ -5,18 +5,19 @@ const SeasonActives=(()=>{
     const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
     const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,owner,faction,
+      durationUnit:id==='C08'?'turn':'second',
       category:{C:'공통',F:'세력 전용',S:'고유'}[id[0]],
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
     entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
-  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.10,0,.25,2,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,1,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
   define('C02','충격파','Shockwave','burst','area',2,1,.55,0,.35,3,'지정 칸과 인접 8칸을 타격합니다','밀집한 적','pulse','impact');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
   define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
   define('C05','속박','Bind','bind','enemy',3,0,0,1.5,.15,3,'대상의 이동을 잠시 묶습니다','이동 중인 적과 운반병','lock','mineHit');
   define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
   define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,3,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
-  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,4,.15,3,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
+  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,3,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
   define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,3,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
   define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,3,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
   define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,3,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
@@ -62,17 +63,18 @@ const SeasonActives=(()=>{
     }
   }
   function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
-  function feedback(u,t,s,phase){
+  function feedback(u,t,s,phase,instant=false){
     const cues=state.skillCues;if(cues.length>=30)cues.shift();
     const cue={...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
     cues.push(cue);
+    if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;
     if(!(s.effect==='trap'&&u.side&&phase!=='impact')){
       const delayed=['burst','orbital','bomb','trap','grove'].includes(s.effect);
       if(phase!=='release'||!delayed||s.effect!=='burst')audio(phase==='cast'?'skill':delayed&&phase==='release'?'arming':s.sfx,t);
     }
     return cue;
   }
-  function heal(u,t,amount,s){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
+  function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n){t.healedAt=state.elapsed;if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
       t.sx=from.x;t.sy=from.y;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
@@ -82,10 +84,14 @@ const SeasonActives=(()=>{
   function status(t,s){
     const effects=t.activeEffects??={};const old=effects[s.effect];
     const strength=s.effect==='shield'?s.power*FieldAbilities.stat(s.source,'atk'):s.power;
-    if(old&&old.until>state.elapsed&&old.strength>strength)return;
-    effects[s.effect]={id:s.id,strength,until:state.elapsed+s.duration};
+    if(old&&active(old)&&old.strength>strength)return;
+    effects[s.effect]={id:s.id,strength,...(s.durationUnit==='turn'?{expiresRound:state.round+s.duration}:{until:state.elapsed+s.duration})};
+    if(typeof SignatureFX!=='undefined')SignatureFX.applied(effects[s.effect]);
   }
-  function current(t,kind){const e=t.activeEffects?.[kind];return e&&e.until>state.elapsed?e:null}
+  function active(effect,scene=state,time=scene.elapsed){
+    return effect.expiresRound!=null?scene.round<effect.expiresRound:effect.until>time;
+  }
+  function current(t,kind){const e=t.activeEffects?.[kind];return e&&active(e)?e:null}
   function deal(u,t,s,hits,origin=u){
     if(t.foreman||baseImmune(t)||!lineOfSight(origin,t))return;
     const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
@@ -97,7 +103,7 @@ const SeasonActives=(()=>{
     const {source:u,s}=z;
     feedback(u,z,s,'impact');
     for(const t of living().filter(t=>inArea(z,t,s.radius))){
-      if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s)}
+      if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s,z)}
       else if(t.side!==u.side)deal(u,t,s,hits,z);
     }
   }
@@ -122,12 +128,14 @@ const SeasonActives=(()=>{
     }
   }
   function tickZones(hits){
+    if(typeof SignatureFX!=='undefined')SignatureFX.clock(state);
     if(!state.zones.length)return;
     state.zones=state.zones.filter(z=>{
       const expired=state.elapsed+1e-8>=z.until;
       if(z.effect==='grove'&&state.elapsed+1e-8>=z.next){pulse(z,hits);z.next++}
       if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseImmune(t))){pulse(z,hits);return false}
       if(expired){
+        if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
         if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
         if(z.effect==='wall'){state.wallCells.delete(cellKey(z));orePaths.delete(state)}
       }
@@ -137,11 +145,13 @@ const SeasonActives=(()=>{
   function mitigation(hit){
     const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
     if(mark){hit.damage*=1+mark.strength;hit.potential*=1+mark.strength}
-    if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n}
-    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);audio('absorb',hit.target)}}
+    if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n;if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,cover.id,hit.target,hit.source,n)}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);audio('absorb',hit.target);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n)}}
   }
-  function confirmed(hit,actual){if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
-    if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s);
+  function confirmed(hit,actual){
+    const mark=current(hit.target,'mark');if(mark&&typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,mark.id,hit.target,hit.source,actual);
+    if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
+    if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s,hit.target);
   }
   function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}
   function score(u,s,t,enemies){
@@ -187,5 +197,5 @@ const SeasonActives=(()=>{
       }
     }
   }
-  return {entries,defaults,configured,feedback,row,current,mitigation,confirmed,tickZones,ai,targetAt};
+  return {entries,defaults,configured,feedback,row,active,current,mitigation,confirmed,tickZones,ai,targetAt};
 })();

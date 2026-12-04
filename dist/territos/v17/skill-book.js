@@ -13,7 +13,18 @@ const SkillBook=(()=>{
   function rows(){
     const pool=SkillCatalog.filter(data(),filters),read=readings();
     $('skillTotal').textContent=pool.length+'개';
-    $('skillRows').innerHTML=pool.map(s=>`<button class="skillCard" data-skill-key="${esc(key(s))}"><i>${icon(s.icon||'spark')}</i><span><small>${esc(origin(s))}</small><b>${esc(s.name)}${s.revision&&read[key(s)]!==s.revision?' <em>NEW</em>':''}</b><span>${esc(s.description)}</span><small>엘리트 ${s.holders.length}명${s.cooldownRounds?' · 재사용 '+s.cooldownRounds+'R':''}</small></span></button>`).join('')||'<p>검색 결과가 없습니다</p>';
+    const groups=new Map(SkillCatalog.categories[filters.kind].map(category=>[category,[]]));
+    for(const skill of pool){
+      if(!groups.has(skill.category))groups.set(skill.category,[]);
+      groups.get(skill.category).push(skill);
+    }
+    const card=s=>{
+      const unread=s.revision&&read[key(s)]!==s.revision;
+      return `<button class="skillCard" data-skill-key="${esc(key(s))}"${unread?' data-unread':''} aria-label="${esc(s.name+(unread?' · 새 변경사항':''))}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`;
+    };
+    $('skillRows').innerHTML=[...groups].filter(([,skills])=>skills.length).map(([category,skills])=>
+      `<section class="skillGroup" aria-label="${esc(category)}"><h3>${esc(category)}</h3><div class="skillGroupCards">${skills.map(card).join('')}</div></section>`
+    ).join('')||'<p>검색 결과가 없습니다</p>';
     $('skillRows').onclick=e=>{const b=e.target.closest('[data-skill-key]');if(!b)return;listScroll=pane.scrollTop;open(b.dataset.skillKey)};
   }
   function open(id,back=null){const s=get(id);if(!s)return;selected=id;returnTo=back;mark(s);uiSound('open');showMenu('skills')}
@@ -43,7 +54,7 @@ const SkillBook=(()=>{
   function mountDemo(s){
     const frame=$('skillFrame'),run=$('demoPlay'),reset=$('demoReset'),read=$('demoRead');
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
-    const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|combat-art|elite-motion|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
+    const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
     scripts.push(document.querySelector('script[src*="/skill-book.js"]').src.replace('skill-book.js','skill-demo.js'));
     frame.onload=()=>{
       if(!frame.isConnected)return;

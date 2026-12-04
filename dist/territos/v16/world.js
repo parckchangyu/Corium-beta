@@ -32,7 +32,8 @@ const TerritosWorld = (() => {
     let rotation=(4-scene.site[0])%4;
     const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
-    const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx),oy=fit.y+(showcase?0:cam.dy);
+    const impulse=(!showcase&&!reduced&&typeof SignatureFX!=='undefined')?SignatureFX.camera(scene,time):{x:0,y:0};
+    const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx)+impulse.x,oy=fit.y+(showcase?0:cam.dy)+impulse.y;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const relief=TerrainRelief.forStage(number);
     function plane(x,y){
@@ -215,17 +216,26 @@ const TerritosWorld = (() => {
       actorPose.reduced=e.reduced;
       if(trooper)actorPose.idleOffset=(u.serial||0)*.381966;
       if(e.reduced)actorPose.turn=0;else dir=actorPose.facing;
+      if(!showcase&&!trooper){
+        actorPose.guard=u.order?.kind==='guard'&&(e.state.phase==='command'||currentCommand(u)==='guard');
+        const skillPose=typeof SignatureFX!=='undefined'&&SignatureFX.pose(u,time,e);
+        if(skillPose){actorPose.signature=skillPose.angles;if(skillPose.face)dir=skillPose.face}
+      }
       if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
+      const opacity=!showcase&&typeof SignatureFX!=='undefined'?SignatureFX.opacity(u,time,e):1;
+      if(opacity<1){g.save();g.globalAlpha*=opacity}
       FigureArt.draw(g,{...p,pose:actorPose,scale,unit:trooper?null:u,faction,
         trooper,foreman:u.foreman,facing:dir,time:showcase?time:now,moving,firing:!!motion?.facing,variant:u.variant||0,side:u.side,hit:!showcase && now-u.impact?.at<.10,carrying:u.carry||0,
         mining,miningPhase:mining?CombatArt.miningCycles(u.progress+(now-e.state.elapsed)*(u.workRate||0),u.variant)%1:0,
         stridePhase:moving?actorPose.phase%1:0,
         loadPhase:u.loadedAt==null?1:Math.min(1,(now-u.loadedAt)/.38)});
+      if(opacity<1)g.restore();
       if(passage&&passage.t<.24)g.restore();
       if(mining&&now-u.chippedAt<.27)rockChips(g,p,FigureArt.miningContact(faction,dir,scale),scale,dir,now-u.chippedAt);
       if(trooper&&!showcase&&now-u.unloadedAt<.42)transferOre(g,e,p,u.side,now-u.unloadedAt);
       if(displaced)g.restore();
+      if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
       if(!showcase){
         const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
         if(note){
@@ -348,6 +358,7 @@ const TerritosWorld = (() => {
     g.restore();
   }
   function skillArt(g,e,current,time){
+    if(typeof SignatureFX!=='undefined'){SignatureFX.drawEvents(g,e,current,time);return}
     for(const z of current.zones||[]){
       if(z.effect==='trap'&&z.source.side!==0)continue;
       const friendly=z.source.side===0,ink=friendly?'#a9eaca':'#ff9e83';
@@ -508,6 +519,7 @@ const TerritosWorld = (() => {
       const impactAge=time-(current.hullHits?.[side]?.at??-10);
       const kick=!e.reduced&&impactAge>=0&&impactAge<.22?Math.sin(Math.PI*impactAge/.22)*(1-impactAge/.22)*3*s:0;
       return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
+        integrity:showcase?1:current.carrierHP[side]/current.carrierMaxHP,impacts:showcase?[]:current.hullImpacts?.[side],
         overSea:sectorFor(number).terrain==='quay'})};
     });
     for(const ship of ships)if(ship.rear)ship.draw();
@@ -619,6 +631,7 @@ const TerritosWorld = (() => {
       g.restore();
     }
     const objects=[];
+    if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.field(g,e,current,time,objects);
     const env=current.environment,resonantMine=env?.current!=null?current.mines[env.current]:null;
     for(const [kind,tiles] of [['mine',current.mines],['obstacle',current.obstacles]])for(const tile of tiles){
       const [x,y]=tile;

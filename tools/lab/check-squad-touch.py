@@ -28,7 +28,7 @@ def run(browser, url, size, out):
     assert page.evaluate("unlocked===19&&profileData.owned.union.includes('U20')&&!FieldMusic.enabled")
     page.once('dialog',lambda d:d.accept())
     with page.expect_navigation():page.locator('#resetProgress').tap()
-    assert page.evaluate("""stage===1&&unlocked===1&&profileData.credits===350&&deck.length===6&&
+    assert page.evaluate("""stage===1&&unlocked===1&&profileData.credits===350&&deck.length===5&&
       !profileData.owned.union.includes('U20')&&!profileData.master&&FieldMusic.enabled&&profileData.menuPrefs.musicVolume===100&&
       localStorage.getItem('qa-other-channel')==='preserve'""")
     page.locator('[data-page=elites]').tap()

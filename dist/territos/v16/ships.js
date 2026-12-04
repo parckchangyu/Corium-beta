@@ -455,7 +455,45 @@ const ShipArt = (() => {
     const phase=clock*2*Math.PI/periods[id]+side*1.87;
     return {bob:2.4*Math.sin(phase)+.32*Math.sin(2*phase+.4)-lift,lean:roll+.006*Math.sin(phase-.6)};
   }
-  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false,overSea=true}){
+  const scars=new WeakMap();
+  // Stable model-space damage anchors follow the ship through every heading and berth.
+  const breaks=[[34,12,12],[-26,-15,9],[9,20,6],[-43,10,11],[36,-16,8],[-15,19,3],[56,2,9],[1,-19,12],[-48,-9,8]];
+  function damagedHull(sprite,stage,frame,id,ox,oy){
+    let cached=scars.get(sprite);
+    if(cached?.stage===stage)return cached.image;
+    const image=document.createElement('canvas');image.width=sprite.width;image.height=sprite.height;
+    const g=image.getContext('2d');g.drawImage(sprite,0,0);
+    const yaw=frame*2*Math.PI/frames,a=Math.SQRT2*Math.cos(yaw),b=Math.SQRT2*Math.sin(yaw);
+    const patch=(points,color)=>{g.fillStyle=color;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+    for(let n=0;n<stage;n++){
+      const [u,v,z]=breaks[n],[x,y]=project(a,b,u,v,z);
+      g.save();g.translate(Math.round(x-ox),Math.round(y-oy));g.scale(1+(stage-n)*.065,1+(stage-n)*.055);
+      g.globalCompositeOperation='source-atop';
+      patch([[-6,-1],[-4,-4],[0,-2],[3,-5],[6,-1],[3,1],[4,4],[-2,2],[-5,3]],palette[id].deep);
+      patch([[-5,1],[-1,0],[3,2],[6,0],[3,4],[-1,1]],palette[id].edge);
+      g.globalCompositeOperation='destination-out';patch([[-4,-1],[-1,-3],[1,-1],[4,-2],[2,1],[-1,2]],'#000');
+      g.restore();
+    }
+    scars.set(sprite,{stage,image});return image;
+  }
+  function ejectFragments(ctx,at,hits,clock,reduced,id){
+    if(globalThis.CORIUM_VIEW?.particles===false)return;
+    for(const hit of hits){
+      const age=clock-hit.at;if(age<0||age>=.72)continue;
+      const t=age/.72,[u,v,z]=breaks[(hit.serial-1)%breaks.length],[cx,cy]=at(u,v,z);
+      const count=reduced?1:globalThis.CORIUM_VIEW?.quality==='low'?3:5;
+      ctx.save();ctx.globalAlpha=1-t*t;
+      for(let i=0;i<count;i++){
+        const crystal=hit.lost>0&&i%2===0,a=hit.serial*1.73+i*2.4;
+        const r=(reduced?6:24+i*4)*t,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r*.47+(reduced?4:32)*t*t-19*Math.sin(t*Math.PI);
+        ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a+t*(reduced?0:2));
+        ctx.fillStyle=crystal?'#b966eb':palette[id].deep;ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(3,0);ctx.lineTo(0,5);ctx.lineTo(-2,1);ctx.closePath();ctx.fill();
+        ctx.fillStyle=crystal?'#f9d0ff':palette[id].edge;ctx.fillRect(-1,-2,2,3);ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false,overSea=true,integrity=1,impacts=[]}){
     if(!(scale>0))return;
     const id=Object.hasOwn(palette,faction)?faction:'union',clock=Number.isFinite(time)?time:0;
     yaw??=Math.atan2(face*axis,face);
@@ -508,7 +546,11 @@ const ShipArt = (() => {
       path([[px-2.8,py],[px+2.8,py],[px+1.5,py+length],[px-1.4,py+length+1]],light,true);
       ctx.fillStyle='rgba('+plume+',.7)';ctx.fillRect(Math.round(px),Math.round(py+length+2),1,1.5);
     }
-    if(sprite)ctx.drawImage(sprite,ox-originX,oy-originY);
+    if(sprite){
+      const stage=Math.min(9,Math.ceil((1-integrity)*9));
+      if(stage>0)sprite=damagedHull(sprite,stage,full?frame:k,id,ox,oy);
+      ctx.drawImage(sprite,ox-originX,oy-originY);
+    }
     if(hatch>.01){
       const door=[[-14,-3],[4,-3],[4,3],[-14,3]].map(([u,v])=>at(u,v,21));
       path(door,'#17242b',true);const lamp=at(-5,2,22);
@@ -544,6 +586,7 @@ const ShipArt = (() => {
       path([[mx-3,my],[mx,my+4],[mx+3,my]],'#2f2829',false,3.7);
       path([[mx-3,my],[mx,my+4],[mx+3,my]],'#ffd3ac',false,1.6);
     }
+    ejectFragments(ctx,at,impacts,clock,reduced,id);
     ctx.restore();
   }
   return {draw,preload,bakeHeading,floating};
