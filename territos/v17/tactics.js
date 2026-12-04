@@ -10,14 +10,14 @@ function tokenFront(u){
   return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"><span class="tokenCost" aria-label="출격 비용 ${u.cost} 코리움"><i aria-hidden="true"></i>${u.cost}</span><strong>${u.name}</strong></span>`;
 }
 function tokenBack(u){
-  const value=k=>FieldAbilities.stat(u,k);
-  const stats=[['체력',u.curhp==null?u.hp:Math.ceil(u.curhp)+'/'+u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
+  const value=k=>u[k];
+  const stats=[['체력',u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
   const marks=FieldAbilities.activeList(u).map(s=>`<button data-skill="${s.id}" aria-label="${s.name||s.id}">${icon('spark')}</button>`).join('');
   return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}<button data-skill="passive" aria-label="보유 패시브">${icon(FieldAbilities.list(u)[0]?.icon||'guard')}</button></div></div></div>`;
 }
-function inspectToken(id,acquisition=null,fieldUnit=null){
+function inspectToken(id,acquisition=null){
   let back=false;
-  const u=fieldUnit||unitById(id);let skill=null;
+  const u=unitById(id);let skill=null;
   const faction=FactionRegistry.get(u.faction);
   const materialCue=faction.audio.flip;
   uiSound('open');
@@ -29,7 +29,7 @@ function inspectToken(id,acquisition=null,fieldUnit=null){
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
     <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u):tokenFront(u)}</div>
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
-    ${back?`<p class="combatType">${u.specialty||u.attack_type} · ${u.attack_type} · 출격 ◆${u.cost}</p>`:''}
+    ${back&&!skill&&EliteStories[u.id]?`<p class="eliteStory">${EliteStories[u.id].map(line=>`<span>${line}</span>`).join('')}</p>`:''}
     ${skill?`<div class="skillNote">${skill==='passive'?passiveRows(u):activeDescription(u,skill)}</div>`:''}
     ${seen?`<p class="found">${seen.duplicate?'중복 확보 · ◇40 환급':'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
@@ -112,7 +112,7 @@ function showManifest(){
 }
 function updateSlots(){
   const list=state.captains.filter(u=>u.side===0&&u.live);
-  const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?'◎':'');
+  const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?.kind==='guard'?'⛨':u.order?'◎':'');
   const key=list.map(u=>[u.id,marks(u),Math.ceil(u.curhp),selection===u].join('/')).join('|')+state.phase+state.ready[0];
   if(lastSlots===key)return;lastSlots=key;
   $('left').innerHTML=`<small>출격</small>${[0,1,2].map(i=>{const u=list[i];return `<button data-slot="${i}" aria-label="${u?u.name+' 선택'+(state.phase==='command'?(hasFieldOrder(u)?' · 명령 예약됨':' · 명령 미지정'):''):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span>${Math.ceil(u.curhp)}</span>`:'<b>＋</b>'}</button>`}).join('')}`;
@@ -140,7 +140,7 @@ function updateHUD(){
   }
   $('coriumGoal').textContent=CFG.goal.toLocaleString('ko-KR');
   $('timerText').textContent='00:'+padded(remaining);
-  $('phaseLabel').textContent=`R${padded(state.round)} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
+  $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
   $('hud').dataset.step=action?['','move','attack','recap'][section]:'command';
   $('timefill').style.width=100*state.left/(action?15:30)+'%';
   const r=state.report;
@@ -211,7 +211,7 @@ function syncCarrier(){
   for(const button of modal.querySelectorAll('[data-up]')){
     const i=Number(button.dataset.up),price=troopUpgradePrice(0,i);
     button.disabled=!canManageField()||price==null||money<price;
-    button.querySelector('span').textContent='Lv.'+(up[i]+(i===2?1:0));
+    button.querySelector('span').textContent='Lv.'+(up[i]+1);
     button.querySelector('small').textContent=price==null?'최대 레벨':i===2?`${cap} → ${state.economy.capacity[up[2]+1]}기`:i===1?'채굴 속도 +12%p':`HP +${state.economy.trooperCombat.hpPerLevel} · 공격 +2 · 방어 +2%p`;
     button.querySelector('em').textContent=price==null?'':`◇${price}`+(money<price?' · 부족':'');
   }
@@ -223,7 +223,7 @@ function activeDescription(u,id){
   return s?`<b>${s.name||s.id}</b><p>${s.description||''}</p><small>${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
 function passiveRows(u){
-  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b>${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
+  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b><small class="passiveLayer">${{faction:'세력',role:'병과',personal:'개인'}[p.scope]}</small> ${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
 }
 function closeEliteInfo(){
   $('elitePopover')?.remove();
@@ -316,7 +316,7 @@ function renderCaptain(){
   if(popup!=='captain'||!selection)return;
   closeEliteInfo();const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
-    ['move','attack'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(i?'strike':'move')}${i?'공격':'이동'}</button>`).join('')+
+    ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(['move','strike','guard'][i])}${['이동','공격','수호'][i]}</button>`).join('')+
     FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon('spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
     (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}철수</button>`:'');
   commandDock(cp.name,cp.side?'적군':'아군',actions);
@@ -328,7 +328,7 @@ function renderCaptain(){
   portrait.onclick=()=>{
     closeEliteInfo();
     portrait.focus({preventScroll:true});
-    inspectToken(cp.id,null,cp);
+    inspectToken(cp.id);
   };
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-health></small>');
   modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfoHold);
@@ -352,15 +352,17 @@ function renderCaptain(){
     }
   };
   for(const b of modal.querySelectorAll('[data-mode]')){
-    const move=b.dataset.mode==='move',ordered=move?(cp.route.length||cp.holdOrdered):cp.order;
+    const move=b.dataset.mode==='move',guard=b.dataset.mode==='guard';
+    const ordered=move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack');
     if(editable&&ordered){
-      b.textContent=move?'이동 취소':'공격 취소';b.dataset.clear=move?'move':'order';
+      b.textContent=move?'이동 취소':guard?'수호 취소':'공격 취소';b.dataset.clear=move?'move':'order';
     }
     b.onclick=()=>{
       if(!editable||!canPlan(cp))return;
-      if(ordered){if(move){cp.route=[];cp.holdOrdered=false}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
+      if(ordered){if(move){cp.route=[];cp.holdOrdered=false;if(cp.order?.to)cp.order.expected=tilePosition(cp)}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
+      if(guard){planGuard(cp);renderCaptain();updateSlots();uiSound('confirm');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
-      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 엘리트 또는 제압할 칸 선택　×';
+      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'공격할 칸 선택　×';
     };
   }
   syncCaptain();

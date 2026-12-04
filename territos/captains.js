@@ -1,4 +1,4 @@
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":10,"contactDamage":16,"eliteDamageTakenPercent":100},"capacity":[5,7,9,11,13,15,17,19,21,23],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.05,"maxBonus":0.1},"black_comet":{"cargoRate":1},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}}},"engineVersion":"a9a4067fc489ae8ce3341e9686bb4947a724f501d040efd879f64ce59f29c7aa","balanceVersion":"2dfde5e3f7a820085ade7919d6714968acccc2f70e97764e03311e77ecec052a"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":10,"contactDamage":16,"eliteDamageTakenPercent":100},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":1,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[5,7,9,11,13,15,17,19,21,23],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.18,"maxBonus":0.36},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}}},"engineVersion":"c482a669c81b7823ea43948707ab97d45f98f43fba4731dd96baa5f5c84f1124","balanceVersion":"8319dd318449d21e83eeb690e7339dd2f765c97e2b4f771761709772ed53b98d"});
 const UNITS = [
   {
     "id": "U01",
@@ -38,7 +38,7 @@ const UNITS = [
     "cost": 310,
     "art": "파란 군용 장갑과 정돈된 검정 내피를 착용한 33세의 탄탄한 여성 병사. 깊은 갈색 피부와 짧은 검은 곱슬머리, 짙은 갈색 눈이 개방형 헬멧 사이로 드러난다. 넓은 전완 방호 투사기를 아군 쪽으로 겨누고 장비는 기능에 따라 배치한 정식 보급품으로 표현한다.",
     "personalPassives": [
-      "screen"
+      "shell"
     ],
     "activeSkills": [],
     "growthModifiers": {},
@@ -376,7 +376,7 @@ const UNITS = [
     "cost": 235,
     "art": "작은 체형의 30세 여성 의무병이 파란 군용 장갑과 밝은 회색 의료 장비를 착용한다. 중간 정도의 짙은 갈색 피부와 촘촘한 검은 곱슬머리를 뒤로 묶은 모습, 갈색 눈을 맨얼굴로 보여준다. 의료 배낭과 전완 회복 도구를 크게 배치하고 무릎을 살짝 굽혀 아군에게 집중하는 자세를 취한다.",
     "personalPassives": [
-      "medic"
+      "workshop"
     ],
     "activeSkills": [],
     "growthModifiers": {},
@@ -446,8 +446,7 @@ const UNITS = [
     "cost": 285,
     "art": "곧은 자세의 54세 남성 장교가 파란 지휘 장갑 위에 짧고 각진 군용 코트를 입는다. 밝은 올리브빛 피부와 뒤로 정돈한 회갈색 머리, 회갈색 눈, 면도한 얼굴을 드러낸다. 한 손으로 지휘 단말을 확인하고 다른 손에 정밀 권총을 낮게 들며 독자적인 단순 군용 표식을 사용한다.",
     "personalPassives": [
-      "linked",
-      "medic"
+      "linked"
     ],
     "activeSkills": [],
     "growthModifiers": {},
@@ -493,7 +492,7 @@ const UNITS = [
     "cost": 255,
     "art": "큰 체격의 중년 여성 해적이 크기도 형태도 다른 연합국 폐장갑을 겹겹이 묶어 입었다. 빨간 천과 끊어진 안전벨트가 틈을 묶고, 한쪽 어깨 뒤로 낡은 견인 릴이 솟아 있다. 기계 손으로 케이블을 쥔 호위 자세.",
     "personalPassives": [
-      "screen"
+      "rage"
     ],
     "activeSkills": [],
     "growthModifiers": {},
@@ -859,7 +858,6 @@ const UNITS = [
     "cost": 245,
     "art": "키가 큰 성인 해적의 등에 폐의무 수액 거치대와 산업 펌프가 비뚤게 결합되어 있다. 붉은 관은 기계 팔의 주입 단자에 연결되고 병과 펌프는 헝겊과 철사로 고정되어 있다. 한 손으로 다트 장치를 들고 다른 기계 손으로 관의 밸브를 조절하는 자세.",
     "personalPassives": [
-      "medic",
       "rage"
     ],
     "activeSkills": [],
@@ -953,7 +951,7 @@ const UNITS = [
     "cost": 285,
     "art": "키가 작고 어깨와 팔이 단단한 여성 엘프형 외계인이다. 이마의 짧고 촘촘한 사슴가지형 뿔과 양팔의 넓은 반월형 목질 완갑을 강조하며, 밝은 수피가 여러 층으로 포개진 단면을 보여준다. 양손을 바깥으로 펴 녹색 장막을 펼치고 짙은 목질 섬유 하의를 입힌다.",
     "personalPassives": [
-      "screen"
+      "mine"
     ],
     "activeSkills": [],
     "growthModifiers": {},
@@ -1294,7 +1292,6 @@ const UNITS = [
     "cost": 260,
     "art": "둥글고 단단한 체형의 중년 여성 엘프형 외계인으로, 이마에서 균형 있게 갈라진 사슴가지형 뿔을 갖는다. 가슴 앞에서 씨방 모양 목질 껍질이 감싼 타원형 회복핵을 두 손으로 들고, 틈의 녹색 수액빛이 얼굴과 뿔에 은은하게 닿도록 한다. 짧은 목질 섬유 케이프와 실용적인 바지를 입힌다.",
     "personalPassives": [
-      "medic",
       "root"
     ],
     "activeSkills": [],
@@ -1365,8 +1362,7 @@ const UNITS = [
     "cost": 300,
     "art": "긴 팔다리의 장년 남성 엘프형 외계인으로, 이마에서 높고 넓게 갈라지는 사슴가지형 뿔을 갖는다. 길이가 다른 목재 조율봉을 양손에 들고 허리 뒤에 부채처럼 벌어진 가지 증폭판을 배치한다. 정돈된 목질 섬유 전투복과 수피 견갑의 결에 녹색 빛이 흐르며 한 팔을 높게 든 지휘 자세를 취한다.",
     "personalPassives": [
-      "linked",
-      "medic"
+      "linked"
     ],
     "activeSkills": [],
     "growthModifiers": {},

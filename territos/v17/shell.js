@@ -135,7 +135,8 @@ function renderMenu(){
   else if(menu==='shop')shopScreen();
   else if(menu==='settings')settingsScreen();
   else if(menu==='result'){
-    const win=state.winner===0;
-    pane.innerHTML=`<div class="sectionCode">OPERATION ${padded(stage)} / ${missionName(stage)}</div><h2>${win?'작전 성공':'작전 종료'}</h2><p>${win?'테리토스의 채굴권을 확보했습니다.':'상대 세력이 광산을 선점했습니다.'}</p><p>${Math.floor(state.corium[0])} · ${Math.floor(state.corium[1])}${win?'　/　보급 크레딧 +150':''}</p><button class="primary" id="backLobby">작전 선택</button>`;$('backLobby').onclick=()=>showMenu('stages');
+    const win=state.winner===0,tie=state.winner===2;
+    const reason=state.endReason?.startsWith('round-score')?CFG.roundLimit+'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
+    pane.innerHTML=`<div class="sectionCode">OPERATION ${padded(stage)} / ${missionName(stage)}</div><h2>${tie?'무승부':win?'작전 성공':'작전 종료'}</h2><p>${reason}</p><p>아군 ◆${state.corium[0]} · 적군 ◆${state.corium[1]}${win?'　/　보급 크레딧 +150':''}</p><button class="primary" id="backLobby">작전 선택</button>`;$('backLobby').onclick=()=>showMenu('stages');
   }
 }

@@ -37,7 +37,7 @@ const FieldSound = (() => {
   }
   const active=new Set(),last=new Map(),variation=new Map();
   // Short, gain-staged edits of the same licensed local recordings.
-  const movementMix={plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
+  const movementMix={predicted:['tag',1.33,.50],plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
     departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
   const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
@@ -144,9 +144,10 @@ const FieldSound = (() => {
     layer(src,filter,now+.004,soft?.13:heavy?.10:.035,soft?.18:heavy?.23:.07);
   }
   function routeMusic(element){
+    if(!ctx||ctx.state!=='running')return false;
     const source=ctx.createMediaElementSource(element);
     musicGain=ctx.createGain();musicGain.gain.value=.76;
-    source.connect(musicGain);musicGain.connect(bus);
+    source.connect(musicGain);musicGain.connect(bus);return true;
   }
   function fadeInMusic(){
     if(!musicGain)return;
@@ -159,27 +160,29 @@ const FieldSound = (() => {
 })();
 const FieldMusic=(()=>{
   const key='beta_corium_music_v17';
-  let enabled=true,activated=false,player,scene;
+  let enabled=true,player,scene,routed=false,blocked=false;
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   function update(gesture=false){
-    if(gesture)activated=true;
+    if(gesture)blocked=false;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     const portrait=window.matchMedia?.('(orientation: portrait)').matches;
-    if(!enabled||!activated||document.hidden||portrait||(inMatch&&state?.pause)){
+    if(!enabled||document.hidden||portrait||(inMatch&&state?.pause)){
       player?.pause();return;
     }
     if(!player){
-      player=new Audio();player.preload='none';player.loop=true;
-      try{FieldSound.routeMusic(player)}catch{player.volume=.55}
+      player=new Audio();player.preload='auto';player.loop=true;player.volume=.55;
     }
+    if(!routed&&gesture){try{routed=FieldSound.routeMusic(player);if(routed)player.volume=1}catch{}}
     const next=inMatch?sectorFor(stage).music:'first-light';
     if(scene!==next){
-      scene=next;
+      scene=next;blocked=false;
       const mix=scene==='violet-tide'?'':'?mix=lyria1';
       player.src='./assets/audio/'+scene+'.m4a'+mix;
       FieldSound.fadeInMusic();
     }
-    if(player.paused)player.play().catch(()=>{});
+    if(player.paused&&!blocked){
+      const source=player.src;player.play().catch(error=>{if(player.src===source&&error.name==='NotAllowedError')blocked=true});
+    }
   }
   function setEnabled(value,gesture=false){
     enabled=value;
@@ -188,6 +191,7 @@ const FieldMusic=(()=>{
   }
   return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend(){player?.pause()}};
 })();
+document.addEventListener('DOMContentLoaded',()=>FieldMusic.update(),{once:true});
 document.addEventListener('visibilitychange',()=>FieldMusic.update());
 window.addEventListener('pagehide',()=>FieldMusic.suspend());
 window.addEventListener('pageshow',()=>FieldMusic.update());
@@ -213,7 +217,7 @@ function syncSoundPreference(){
   else uiSound('select');
   FieldMusic.update(true);
 }
-for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>{if(!mute||FieldMusic.enabled)FieldSound.unlock();FieldMusic.update(true)},{capture:true,passive:true});
+for(const event of ['pointerdown','touchend','keydown','click'])window.addEventListener(event,()=>{if(!mute||FieldMusic.enabled)FieldSound.unlock();FieldMusic.update(true)},{capture:true,passive:true});
 document.addEventListener('click',event=>{
   const button=event.target.closest?.('button,summary');
   if(!button||button.disabled||button.matches('#mainAudio,#toggleSound,#toggleMusic,#musicBtn,#soundBtn,#go,[data-pack],[data-up],[data-deploy]'))return;

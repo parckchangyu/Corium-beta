@@ -158,6 +158,10 @@ const TerritosWorld = (() => {
         else {g.moveTo(p.x-6*scale,p.y+1.5*scale);g.lineTo(p.x,p.y+5*scale);g.lineTo(p.x+6*scale,p.y+1.5*scale)}
         g.stroke();g.restore();
       }
+      if(!trooper&&u.suppressedRound!=null&&u.suppressedRound>=state.round){
+        g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
+        g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
+      }
       if(u.boss){
         // A broken, slowly orbiting signal ring stays behind the silhouette.
         g.save();g.translate(p.x,p.y+2*scale);g.scale(scale,scale*.44);
@@ -169,7 +173,7 @@ const TerritosWorld = (() => {
         g.restore();
       }
       const countering = !showcase && !trooper && u.counterUntil > now;
-      const target=countering ? u.counterTarget : !moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.target : null;
+      const target=countering ? u.counterTarget : !moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.to : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
       if(working){
@@ -205,7 +209,7 @@ const TerritosWorld = (() => {
         const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
         if(note){
           g.save();g.textAlign='center';g.font='bold '+Math.max(10,11*scale)+'px system-ui';
-          g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle='#ffe3a2';
+          g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle=note.color||'#ffe3a2';
           const y=p.y-(trooper?37:64)*scale-(now-note.at)*12;
           g.strokeText(note.text,p.x,y);g.fillText(note.text,p.x,y);g.restore();
         }
@@ -311,7 +315,7 @@ const TerritosWorld = (() => {
       const age=time-cp.entryAt,pos=CombatArt.position(cp,time);
       const p=!e.reduced&&age>=0&&age<.58&&!cp.strike&&!cp.impact&&cp.stepAt==null
         ?passagePoint(e,cp,time,true,age):e.point(pos.x,pos.y);
-      const ordered=hasFieldOrder(cp),mark=ordered?'✓':'!',y=p.y-(cp.faction==='astra'?63:57)*s;
+      const ordered=hasFieldOrder(cp),mark=cp.order?.kind==='guard'?'⛨':ordered?'✓':'!',y=p.y-(cp.faction==='astra'?63:57)*s;
       g.strokeStyle='#15252b';g.fillStyle=ordered?'#9bf2cf':'#ffbd66';
       g.strokeText(mark,p.x,y);g.fillText(mark,p.x,y);
     }
@@ -337,6 +341,15 @@ const TerritosWorld = (() => {
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
       if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
       const loot=c.type==='plunder',s=e.scale;
+      const role=RolePassives.get(c.unit.role);
+      if(role&&role.id===c.type){
+        const pigment={sacrifice:'#a5dbff',pursuit:'#ffd397',splash:'#ffb088',suppression:'#f7b35e',aid:'#a4f2b5'}[c.type];
+        g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.strokeStyle=pigment;g.fillStyle=pigment;g.lineWidth=1.6*s;
+        g.beginPath();g.moveTo(q.x,q.y-15*s);g.lineTo(p.x,p.y-15*s);g.stroke();
+        g.beginPath();g.ellipse(p.x,p.y-10*s,(7+5*t)*s,(4+3*t)*s,0,0,Math.PI*2);g.stroke();
+        g.textAlign='center';g.font='bold '+Math.max(10,11*s)+'px system-ui';
+        g.fillText(c.type==='aid'?'+'+Math.round(c.amount):role.name,p.x,p.y-(42+6*t)*s);g.restore();continue;
+      }
       if(c.type==='cooperation'){
         g.save();g.globalAlpha=Math.min(1,(1-t)*4);
         const pulse=e.reduced?0:t*8;
@@ -422,13 +435,30 @@ const TerritosWorld = (() => {
           const p=e.point(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
           g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();
         }
-        const target=cp.order?.target||cp.order?.to;
-        if(!target||cp.order.target&&!targetAlive(target))continue;
+        if(cp.order?.kind==='guard'&&selection===cp){
+          for(const tile of attackCells(cp,current.economy.tactics.guardRange))if(dist(cp,tile))tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
+        }
+        const target=cp.order?.to;
+        if(!target)continue;
         const a=e.point(origin.x,origin.y),b=e.point(target.x,target.y);
         g.save();g.strokeStyle='#ff996f';g.setLineDash([4*s,4*s]);g.lineWidth=1.7*s;
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
         tileLine(g,e,target.x,target.y,'#ff996f','#d86e443d');
       }
+    }
+    if(!showcase){
+      g.save();g.lineWidth=Math.max(1.2,1.8*s);g.strokeStyle='#ffd09c';
+      for(const u of current.captains){
+        if(u.side||!u.live||u.order?.kind!=='attack'||!u.order.to||u.attackClosed&&current.phase==='action')continue;
+        const p=e.point(u.order.to.x,u.order.to.y),r=6*s;
+        g.beginPath();g.ellipse(p.x,p.y,r,r*.54,0,0,Math.PI*2);
+        for(const sign of [-1,1]){
+          g.moveTo(p.x+sign*r*.7,p.y);g.lineTo(p.x+sign*r*1.5,p.y);
+          g.moveTo(p.x,p.y+sign*r*.4);g.lineTo(p.x,p.y+sign*r*.9);
+        }
+        g.stroke();
+      }
+      g.restore();
     }
     const objects=[];
     const resonantMine=!showcase&&number>=7&&number<=9?current.mines[(current.round-1)%3]:null;
