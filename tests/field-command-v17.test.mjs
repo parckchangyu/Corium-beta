@@ -1754,12 +1754,15 @@ test('Combat Boost survives four seconds and pause, then expires at the next com
   assert.ok(r("Math.abs(FieldAbilities.stat(a,'atk')-before)<.001"));
 });
 
-test('ready requires every living deployed ally to finish, including a new deployment',()=>{
-  const r=engine();r("start();const a=makeCaptain('U01',0,2,4),b=makeCaptain('U02',0,3,4),foe=makeCaptain('B06',1,4,4);state.captains=[foe]");
-  assert.ok(r('canToggleReady()'));r('state.captains.push(a);toggleUnitComplete(a)');
-  assert.ok(r('canToggleReady()'));r('state.captains.push(b)');
-  assert.equal(r('canToggleReady()'),false);r('toggleUnitComplete(b)');assert.ok(r('canToggleReady()&&!state.ready[0]'));
-  r("toggleUnitComplete(a);a.live=false");assert.ok(r('canToggleReady()'));r("phaseAction()");assert.equal(r('canToggleReady()'),false);
+test('squad ready accepts zero or partial orders and keeps individual completion optional',()=>{
+  const r=engine();r("start();const a=makeCaptain('U01',0,2,4),b=makeCaptain('U02',0,3,4);state.captains=[a,b]");
+  assert.ok(r('canToggleReady()'));
+  r("planGuard(a);$('readyBtn').onclick()");
+  assert.ok(r("state.ready[0]&&!canPlan(b)&&!a.commandComplete&&!b.commandComplete&&a.order.kind==='guard'"));
+  r("$('readyBtn').onclick();toggleUnitComplete(b)");
+  assert.ok(r('!state.ready[0]&&canPlan(a)&&!canPlan(b)&&canToggleReady()'));
+  r("$('readyBtn').onclick();state.ready[1]=true;tick(.05)");
+  assert.ok(r("state.phase==='action'&&a.commands.includes('guard')&&!b.commands.length&&!canToggleReady()"));
 });
 
 test('direct hull fire spills only available stock, carries fractional losses and caps overkill',()=>{

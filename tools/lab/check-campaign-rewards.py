@@ -111,7 +111,12 @@ def run(browser, url, size, output):
         tab.evaluate("Math.random=()=>0")
     other.evaluate("void packOffer('union',1)")
     page.evaluate("void packOffer('union',1)")
-    page.wait_for_function("JSON.parse(localStorage.getItem(PROFILE_DB))[activeProfile].data.credits===240")
+    page.bring_to_front()
+    try:
+        page.wait_for_function("JSON.parse(localStorage.getItem(PROFILE_DB))[activeProfile].data.credits===240",polling=100)
+    except Exception as error:
+        read="()=>({stored:JSON.parse(localStorage.getItem(PROFILE_DB))[activeProfile].data.credits,local:profileData.credits,pending:supplyPending,notice:document.getElementById('toast').textContent})"
+        raise AssertionError((page.evaluate(read),other.evaluate(read),errors)) from error
     page.reload()
     assert page.evaluate("profileData.credits===240&&profileData.owned.union.includes('U02')&&missionLog().read.includes('join-2-u16')")
     if page.evaluate("document.documentElement.hasAttribute('data-beta-pages')"):
