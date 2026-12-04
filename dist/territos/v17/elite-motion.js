@@ -22,6 +22,7 @@ const EliteMotion=(()=>{
     if(!sheets.has(code)){const im=loadMotionSheet('./territos/v17/figures/'+code+'-rig.webp');sheets.set(code,im)}
     return sheets.get(code);
   }
+  const transforms=Array.from({length:4},()=>new Float64Array(17));
   function draw(g,u,height,now,dir,m={}){
     const fleet=FactionRegistry.get(u.faction),bones=EliteRigData[u.id],sheet=preload(fleet.visuals.rig);
     if(!bones||!sheet.complete||!sheet.naturalWidth)return false;
@@ -63,7 +64,7 @@ const EliteMotion=(()=>{
       angles[1]+=lean*weight;angles[2]-=lean*.35;angles[7]+=arm;angles[8]+=wrist;angles[4]+=brace;
       angles[10]+=bend*.42;angles[11]-=bend*.79;angles[13]+=bend*.36;angles[14]-=bend*.75;
     }
-    const c=[],s=[],xx=[],yy=[];
+    const [c,s,xx,yy]=transforms;
     const crouch=knee*8+(m.signature?.[4]||0)*6+fall*27+settle*2;
     for(let i=0;i<bones.length;i++){
       const [x,y]=bones[i],par=parents[i],a=angles[i];

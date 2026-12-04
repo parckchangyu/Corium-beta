@@ -1,0 +1,440 @@
+{
+  "engine": "chromium",
+  "version": "156.0.8078.79",
+  "viewport": "844x390 DPR1",
+  "measuredFramesPerScene": 72,
+  "scenes": [
+    {
+      "stage": 1,
+      "orbit": false,
+      "parts": {
+        "ships.draw": [
+          182,
+          52.999999955296516
+        ],
+        "coastal-island.faces": [
+          2,
+          52.80000001192093
+        ],
+        "terrain-relief.draw": [
+          2,
+          110.20000000298023
+        ],
+        "coastal-island.terraceFaces": [
+          2,
+          1.0999999940395355
+        ],
+        "world.render": [
+          91,
+          1354.5999999195337
+        ],
+        "signature-fx.field": [
+          88,
+          6.4000000059604645
+        ],
+        "signature-fx.statusArt": [
+          1056,
+          1.4999999701976776
+        ],
+        "elite-motion.draw": [
+          526,
+          26.90000021457672
+        ],
+        "combat-art.drawParticles": [
+          88,
+          0.7000000029802322
+        ],
+        "signature-fx.drawEvents": [
+          88,
+          20.40000006556511
+        ]
+      },
+      "heapBytes": 16237357,
+      "syntheticInputToDrawP95Ms": 11.8,
+      "p99FrameMs": 16.8,
+      "low1Fps": 59.5,
+      "fps": 60,
+      "p95FrameMs": 16.7,
+      "p95DrawMs": 12.7,
+      "over33ms": 0
+    },
+    {
+      "stage": 1,
+      "orbit": true,
+      "parts": {
+        "ships.draw": [
+          174,
+          124.39999997615814
+        ],
+        "signature-fx.field": [
+          87,
+          5.499999940395355
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          0.7999999970197678
+        ],
+        "elite-motion.draw": [
+          522,
+          922.1000000238419
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.29999999701976776
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          20.09999993443489
+        ],
+        "world.render": [
+          87,
+          1705.9000000208616
+        ],
+        "coastal-island.faces": [
+          65,
+          34.00000010430813
+        ],
+        "terrain-relief.draw": [
+          65,
+          232.29999993741512
+        ],
+        "coastal-island.terraceFaces": [
+          65,
+          18.899999991059303
+        ]
+      },
+      "heapBytes": 16223295,
+      "syntheticInputToDrawP95Ms": 93.9,
+      "p99FrameMs": 83.2,
+      "low1Fps": 12,
+      "fps": 40.4,
+      "p95FrameMs": 50.1,
+      "p95DrawMs": 43,
+      "over33ms": 5
+    },
+    {
+      "stage": 7,
+      "orbit": false,
+      "parts": {
+        "ships.draw": [
+          174,
+          15.69999971985817
+        ],
+        "coastal-island.faces": [
+          2,
+          26.100000008940697
+        ],
+        "terrain-relief.draw": [
+          2,
+          44
+        ],
+        "coastal-island.terraceFaces": [
+          2,
+          0.9000000059604645
+        ],
+        "signature-fx.field": [
+          87,
+          3.299999952316284
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          1.0000000298023224
+        ],
+        "elite-motion.draw": [
+          522,
+          14.799999997019768
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.30000001192092896
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          14.299999982118607
+        ],
+        "world.render": [
+          87,
+          740.8999999910593
+        ]
+      },
+      "heapBytes": 27153765,
+      "syntheticInputToDrawP95Ms": 6.9,
+      "p99FrameMs": 33.4,
+      "low1Fps": 29.9,
+      "fps": 59.2,
+      "p95FrameMs": 16.8,
+      "p95DrawMs": 12.3,
+      "over33ms": 0
+    },
+    {
+      "stage": 7,
+      "orbit": true,
+      "parts": {
+        "ships.draw": [
+          174,
+          57.19999994337559
+        ],
+        "signature-fx.field": [
+          87,
+          3.3999999910593033
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          0.3999999761581421
+        ],
+        "elite-motion.draw": [
+          522,
+          705.8000001758337
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.20000000298023224
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          14.099999979138374
+        ],
+        "world.render": [
+          87,
+          1292.1999999135733
+        ],
+        "coastal-island.faces": [
+          65,
+          26.799999922513962
+        ],
+        "terrain-relief.draw": [
+          65,
+          202.39999994635582
+        ],
+        "coastal-island.terraceFaces": [
+          65,
+          14.000000014901161
+        ]
+      },
+      "heapBytes": 20204321,
+      "syntheticInputToDrawP95Ms": 57.6,
+      "p99FrameMs": 49.9,
+      "low1Fps": 20,
+      "fps": 50.2,
+      "p95FrameMs": 33.4,
+      "p95DrawMs": 18.2,
+      "over33ms": 1
+    },
+    {
+      "stage": 13,
+      "orbit": false,
+      "parts": {
+        "ships.draw": [
+          174,
+          14.899999991059303
+        ],
+        "coastal-island.faces": [
+          2,
+          24.099999994039536
+        ],
+        "terrain-relief.draw": [
+          2,
+          29.799999997019768
+        ],
+        "coastal-island.terraceFaces": [
+          2,
+          0.5
+        ],
+        "signature-fx.field": [
+          87,
+          2.599999964237213
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          0.9000000059604645
+        ],
+        "elite-motion.draw": [
+          522,
+          19.700000002980232
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.4000000059604645
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          620.0000001043081
+        ],
+        "world.render": [
+          87,
+          826.5999999940395
+        ]
+      },
+      "heapBytes": 23609557,
+      "syntheticInputToDrawP95Ms": 7.7,
+      "p99FrameMs": 16.8,
+      "low1Fps": 59.5,
+      "fps": 60,
+      "p95FrameMs": 16.7,
+      "p95DrawMs": 7.9,
+      "over33ms": 0
+    },
+    {
+      "stage": 13,
+      "orbit": true,
+      "parts": {
+        "ships.draw": [
+          174,
+          18.600000023841858
+        ],
+        "signature-fx.field": [
+          87,
+          2.8000000566244125
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          0.5999999791383743
+        ],
+        "elite-motion.draw": [
+          522,
+          724.2000000327826
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.4000000059604645
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          159.69999995827675
+        ],
+        "world.render": [
+          87,
+          1454.9000000804663
+        ],
+        "coastal-island.faces": [
+          65,
+          27.799999997019768
+        ],
+        "terrain-relief.draw": [
+          65,
+          225.70000004768372
+        ],
+        "coastal-island.terraceFaces": [
+          65,
+          20.19999995827675
+        ]
+      },
+      "heapBytes": 22764973,
+      "syntheticInputToDrawP95Ms": 20.2,
+      "p99FrameMs": 66.7,
+      "low1Fps": 15,
+      "fps": 45.5,
+      "p95FrameMs": 33.3,
+      "p95DrawMs": 27.8,
+      "over33ms": 1
+    },
+    {
+      "stage": 20,
+      "orbit": false,
+      "parts": {
+        "ships.draw": [
+          174,
+          12.299999997019768
+        ],
+        "coastal-island.faces": [
+          2,
+          21.600000008940697
+        ],
+        "terrain-relief.draw": [
+          2,
+          30
+        ],
+        "coastal-island.terraceFaces": [
+          2,
+          0.3999999910593033
+        ],
+        "signature-fx.field": [
+          87,
+          2.2999999970197678
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          0.9000000059604645
+        ],
+        "elite-motion.draw": [
+          522,
+          13.099999889731407
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.4000000059604645
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          9.800000071525574
+        ],
+        "world.render": [
+          87,
+          709.899999961257
+        ]
+      },
+      "heapBytes": 23953548,
+      "syntheticInputToDrawP95Ms": 17.2,
+      "p99FrameMs": 33.4,
+      "low1Fps": 29.9,
+      "fps": 58.4,
+      "p95FrameMs": 16.8,
+      "p95DrawMs": 12.3,
+      "over33ms": 0
+    },
+    {
+      "stage": 20,
+      "orbit": true,
+      "parts": {
+        "ships.draw": [
+          174,
+          18.399999991059303
+        ],
+        "signature-fx.field": [
+          87,
+          4.099999949336052
+        ],
+        "signature-fx.statusArt": [
+          1044,
+          1.2000000029802322
+        ],
+        "elite-motion.draw": [
+          522,
+          771.400000050664
+        ],
+        "combat-art.drawParticles": [
+          87,
+          0.29999998211860657
+        ],
+        "signature-fx.drawEvents": [
+          87,
+          17.400000125169754
+        ],
+        "world.render": [
+          87,
+          1413.7999999672174
+        ],
+        "coastal-island.faces": [
+          65,
+          25.500000089406967
+        ],
+        "terrain-relief.draw": [
+          65,
+          211.20000000298023
+        ],
+        "coastal-island.terraceFaces": [
+          65,
+          15.200000062584877
+        ]
+      },
+      "heapBytes": 23308924,
+      "syntheticInputToDrawP95Ms": 20.1,
+      "p99FrameMs": 66.7,
+      "low1Fps": 15,
+      "fps": 46.5,
+      "p95FrameMs": 33.4,
+      "p95DrawMs": 24.1,
+      "over33ms": 3
+    }
+  ]
+}

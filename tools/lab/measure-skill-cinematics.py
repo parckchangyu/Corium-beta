@@ -36,17 +36,24 @@ with sync_playwright() as pw:
             }}; }""",stage)
         for orbit in (False,True):
             result=page.evaluate("""async orbit=>{
-              const dt=[],draw=[],base=state.elapsed;let last;
+              const dt=[],draw=[],input=[],base=state.elapsed;let last,pressed;
+              const mark=()=>{pressed=performance.now()};
+              canvasForInput().addEventListener('pointerdown',mark);
+              function canvasForInput(){return ctx.canvas}
               for(let i=0;i<87;i++){
                 const now=await new Promise(requestAnimationFrame);state.elapsed=base+i/60;state.time=1+i/60;
-                if(i%27===0)castSet();state.skillCues=state.skillCues.filter(c=>state.elapsed-c.at<1.5);
+                if(i%27===0)castSet();
+                if(i%12===3)canvasForInput().dispatchEvent(new Event('pointerdown'));state.skillCues=state.skillCues.filter(c=>state.elapsed-c.at<1.5);
                 if(typeof SignatureFX!=='undefined')SignatureFX.clock(state);
                 state.voyages[0]=orbit?{from:0,delta:1,at:base}:null;
                 const before=performance.now();TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed,false);
-                if(i>=15){dt.push(now-last);draw.push(performance.now()-before)}last=now;
+                if(i>=15){dt.push(now-last);draw.push(performance.now()-before)}if(pressed!=null){input.push(performance.now()-pressed);pressed=null}last=now;
               }
               const pct=(a,n)=>+a.slice().sort((a,b)=>a-b)[Math.ceil(n*a.length)-1].toFixed(2);
-              return {fps:+(1000*dt.length/dt.reduce((a,b)=>a+b,0)).toFixed(1),p95FrameMs:pct(dt,.95),p95DrawMs:pct(draw,.95),over33ms:dt.filter(x=>x>33.5).length};
+              canvasForInput().removeEventListener('pointerdown',mark);
+              const worst=dt.slice().sort((a,b)=>b-a).slice(0,Math.ceil(dt.length*.01));
+              return {heapBytes:performance.memory?.usedJSHeapSize??null,syntheticInputToDrawP95Ms:pct(input,.95),
+                p99FrameMs:pct(dt,.99),low1Fps:+(1000*worst.length/worst.reduce((a,b)=>a+b)).toFixed(1),fps:+(1000*dt.length/dt.reduce((a,b)=>a+b,0)).toFixed(1),p95FrameMs:pct(dt,.95),p95DrawMs:pct(draw,.95),over33ms:dt.filter(x=>x>33.5).length};
             }""",orbit)
             data.append(dict(stage=stage,orbit=orbit,**result))
     assert not errors,errors

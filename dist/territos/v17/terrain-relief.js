@@ -45,6 +45,58 @@ const TerrainRelief=(()=>{
       }
     }
   }
+  // Orbit uses the same vertices, diagonal splits and depth order as the CPU bake.
+  // Keep one small GPU surface across maps. A lost or unavailable context uses the rasterizer below.
+  let orbit;
+  function orbitSurface(){
+    if(orbit!==undefined)return orbit;
+    orbit=null;
+    const target=document.createElement('canvas');
+    target.width=864;target.height=540;
+    const gl=target.getContext('webgl',{alpha:true,antialias:false,depth:true,preserveDrawingBuffer:false});
+    if(!gl)return null;
+    function shader(type,source){
+      const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);return sh;
+    }
+    const program=gl.createProgram();
+    gl.attachShader(program,shader(gl.VERTEX_SHADER,
+      'attribute vec3 vertex; uniform vec2 origin,across,along,extent; varying vec2 uv; void main(){uv=vertex.xy; vec2 p=origin+across*uv.x+along*uv.y-vec2(0.,vertex.z); gl_Position=vec4(2.*p.x/extent.x-1.,1.-2.*p.y/extent.y,-vertex.z/256.,1.);}'));
+    gl.attachShader(program,shader(gl.FRAGMENT_SHADER,
+      'precision mediump float; varying vec2 uv; uniform sampler2D ground; void main(){gl_FragColor=texture2D(ground,uv);}'));
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+    gl.useProgram(program);
+    const index=[];
+    for(let y=0;y<stride-1;y++)for(let x=0;x<stride-1;x++){
+      const i=y*stride+x;index.push(i,i+1,i+stride,i+1,i+stride+1,i+stride);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(index),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    const vertex=gl.getAttribLocation(program,'vertex');
+    gl.enableVertexAttribArray(vertex);gl.vertexAttribPointer(vertex,3,gl.FLOAT,false,0,0);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    for(const flag of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,flag,gl.NEAREST);
+    for(const flag of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,flag,gl.CLAMP_TO_EDGE);
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+    const [origin,across,along,extent]=['origin','across','along','extent'].map(k=>gl.getUniformLocation(program,k));
+    gl.uniform2f(extent,target.width,target.height);
+    let material;
+    orbit=(g,a,b,c,left,top,image,field)=>{
+      if(gl.isContextLost())return false;
+      if(image!==material){
+        const verts=new Float32Array(stride*stride*3);
+        field.heights.forEach((z,i)=>{verts[i*3]=(i%stride)/(stride-1);verts[i*3+1]=Math.floor(i/stride)/(stride-1);verts[i*3+2]=z});
+        gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+        material=image;
+      }
+      gl.uniform2f(origin,a.x-left,a.y-top);gl.uniform2f(across,b.x-a.x,b.y-a.y);gl.uniform2f(along,c.x-a.x,c.y-a.y);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawElements(gl.TRIANGLES,index.length,gl.UNSIGNED_SHORT,0);
+      g.drawImage(target,left,top);return true;
+    };
+    return orbit;
+  }
   let buffer;
   function draw(g,pt,stage,image,density=1){
     if(!image?.naturalWidth)return;
@@ -52,6 +104,7 @@ const TerrainRelief=(()=>{
     for(const corner of [a,b,c,d]){corner.x*=density;corner.y*=density}
     const left=Math.floor(Math.min(a.x,b.x,c.x,d.x)),top=Math.floor(Math.min(a.y,b.y,c.y,d.y)-field.max*density-1);
     const w=Math.ceil(Math.max(a.x,b.x,c.x,d.x))-left+1,h=Math.ceil(Math.max(a.y,b.y,c.y,d.y))-top+1;
+    if(density===1&&w<=864&&h<=540&&orbitSurface()?.(g,a,b,c,left,top,image,field))return;
     if(!buffer){const canvas=document.createElement('canvas');buffer={canvas,ctx:canvas.getContext('2d')}}
     // Reuse a fixed capacity during orbit instead of reallocating for every small angle change.
     const buf=buffer;

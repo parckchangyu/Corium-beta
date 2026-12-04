@@ -88,7 +88,8 @@ const SignatureFX=(()=>{
   }
   function clock(scene){
     const d=scenes.get(scene);if(!d)return;
-    d.effects=d.effects.filter(c=>scene.elapsed-c.at<c.life+.08);
+    let count=0;for(const item of d.effects)if(scene.elapsed-item.at<item.life+.08)d.effects[count++]=item;
+    d.effects.length=count;
     for(const u of [...scene.captains,...scene.troops]){
       if(!alive(u)||!u.activeEffects)continue;
       for(const [kind,st] of Object.entries(u.activeEffects)){
@@ -133,10 +134,17 @@ const SignatureFX=(()=>{
   function ring(g,x,y,rx,ry,ink,width=1,start=0,finish=tau){
     g.beginPath();g.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,start,finish);g.strokeStyle=ink;g.lineWidth=width;g.stroke();
   }
+  const halos=new Map();
   function light(g,x,y,r,color,alpha){
-    g.save();g.globalAlpha*=clamp(alpha);g.scale(1,.49);
-    const glow=g.createRadialGradient(x,y/.49,0,x,y/.49,r);glow.addColorStop(0,color);glow.addColorStop(1,color+'00');
-    g.fillStyle=glow;g.fillRect(x-r,y/.49-r,2*r,2*r);g.restore();
+    if(alpha<=0||r<=0)return;
+    let tile=halos.get(color);
+    if(!tile){
+      tile=document.createElement('canvas');tile.width=tile.height=96;
+      const pen=tile.getContext('2d'),glow=pen.createRadialGradient(48,48,0,48,48,48);
+      glow.addColorStop(0,color);glow.addColorStop(.38,color+'a8');glow.addColorStop(1,color+'00');
+      pen.fillStyle=glow;pen.fillRect(0,0,96,96);halos.set(color,tile);
+    }
+    g.save();g.globalAlpha*=clamp(alpha);g.drawImage(tile,x-r,y-r*.49,r*2,r*.98);g.restore();
   }
   function debris(g,f,count,reach,ink,edge,up=25){
     if(globalThis.CORIUM_VIEW?.particles===false)return;
