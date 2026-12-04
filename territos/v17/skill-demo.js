@@ -163,6 +163,7 @@ globalThis.SkillDemo=(()=>{
     TerritosWorld.skillArt(ctx,e,state,time);
     for(const shot of shots)CombatArt.drawStrike(ctx,e,shot);
     CombatArt.drawParticles(ctx,e,particles);TerritosWorld.passiveArt(ctx,e,state.passiveCues.filter(v=>state.elapsed-v.at<1.1),state.elapsed);
+    for(const object of objects)object.drawOverlay?.();
     for(const [u,receipt] of state.damageCues){
       if(state.elapsed-receipt.at>.9)continue;
       const at=project(u.x,u.y),lost=receipt.sacrifice??receipt.amount;

@@ -176,6 +176,7 @@ const TerritosWorld = (() => {
       const door=hatchPoint(e,u.side),fraction=ease((e.sequence.age-.75-(u.variant||0)*.09)/.78);
       p={x:door.x+(base.x-door.x)*fraction,y:door.y+(base.y-door.y)*fraction};
     }
+    const countering = !showcase && !trooper && u.counterUntil > now;
     return {depth:passage?Math.max(TerritosWorld.pose(e,u.side).y+.1,p.y):p.y,draw(){
       if(!showcase && !trooper){
         const mine=u.side===0, active=u===selection;
@@ -201,7 +202,6 @@ const TerritosWorld = (() => {
         g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
         g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
       }
-      const countering = !showcase && !trooper && u.counterUntil > now;
       const target=countering ? u.counterTarget : !moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.to : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
@@ -245,6 +245,7 @@ const TerritosWorld = (() => {
       if(trooper&&!showcase&&now-u.unloadedAt<.42)transferOre(g,e,p,u.side,now-u.unloadedAt);
       if(displaced)g.restore();
       if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
+    },drawOverlay(){
       if(!showcase){
         const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
         if(note){
@@ -496,6 +497,8 @@ const TerritosWorld = (() => {
     const [mark,color,anchor]=art,k=e.reduced?.5:t,s=e.scale;
     const q=anchor==='target'?target:anchor==='return'?{x:target.x+(source.x-target.x)*k,y:target.y+(source.y-target.y)*k}:source;
     g.save();g.globalAlpha*=Math.min(1,(1-t)*3);g.translate(q.x,q.y);g.scale(s,s);
+    const gain=e.reduced?1:e.preview?1.45:1.8;
+    g.translate(0,-15);g.scale(gain,gain);g.translate(0,15);
     g.strokeStyle=color;g.fillStyle=color;g.lineWidth=1.65;g.lineJoin='round';
     const line=(...v)=>{g.beginPath();g.moveTo(v[0],v[1]);for(let i=2;i<v.length;i+=2)g.lineTo(v[i],v[i+1]);g.stroke()};
     const ring=(x,y,w,h)=>{g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.stroke()};
@@ -779,6 +782,7 @@ const TerritosWorld = (() => {
       skillArt(g,e,current,time);
       passiveArt(g,e,current.passiveCues,time);
       deliveryArt(g,e,current.deliveryCues,time);
+      for(const object of objects)object.drawOverlay?.();
       commandMarks(g,e,current,time);
       for(const [unit,hit] of current.damageCues||[]){
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
