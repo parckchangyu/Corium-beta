@@ -2,8 +2,9 @@ const TerrainArt = (() => {
   const root='./territos/v16/';
   const load=name=>{const image=new Image();image.src=root+name;return image};
   const currents=load('../v17/terrain/current.webp'), outcrops=load('outcrops.png');
+  const boulders=load('../v17/terrain/ferric-rocks.png');
   const litMinerals=load('../v17/terrain/minerals.png');
-  const region=stage=>stage<=3?'quay':stage<=6?'quarry':stage<=9?'grove':'core';
+  const region=stage=>sectorFor(stage).terrain;
   const themes={
     quay:{ground:'#114463',cliff:['#657772','#465c5b','#34494e'],rim:'#baaa88',lamp:'#92ece3'},
     quarry:{ground:'#493a31',cliff:['#a17659','#795545','#503b39'],rim:'#bc9373',lamp:'#fec791'},
@@ -305,7 +306,7 @@ const TerrainArt = (() => {
   // Crown pixels of the three 156×144 mineral atlas frames, relative to the tile anchor.
   const mineralTips=[[-8,-49],[8,-49],[-4,-58]];
   const mineralFrame=(x,y)=>(x*17+y*13)%3;
-  const mineralScale=env=>env.scale*(env.stage===10?1.35:1.13);
+  const mineralScale=env=>env.scale*(env.stage===SEASON_COUNT?1.35:1.13);
   function mineCrown(env,x,y) {
     const p=env.point(x,y),size=mineralScale(env),[dx,dy]=mineralTips[mineralFrame(x,y)];
     return {x:p.x+dx*size,y:p.y+dy*size};
@@ -315,6 +316,30 @@ const TerrainArt = (() => {
     const p=env.point(x,y),s=env.scale, seed=(x*17+y*13+env.stage*3);
     const mine=kind==='mine',id=region(env.stage);
     const index=mine?mineralFrame(x,y):id==='grove'?3+seed%3:id==='quarry'||id==='core'?6+seed%2:(seed%4<2?3+seed%3:6+seed%2);
+    if(!mine&&id==='quarry'&&ready(boulders)){
+      const size=s*.96;
+      g.save();g.imageSmoothingEnabled=false;
+      g.drawImage(boulders,seed%3*156,0,156,144,p.x-75*size,p.y-107*size,156*size,144*size);
+      g.restore();return;
+    }
+    if(!mine&&id==='quay'){
+      const h=(seed%3===0?22:15)*s;
+      const corners=[[-.38,-.28],[.38,-.28],[.38,.28],[-.38,.28]].map(([dx,dy])=>env.point(x+dx,y+dy));
+      const top=corners.map(q=>({x:q.x,y:q.y-h}));
+      g.save();
+      const colors=seed%2?['#42575a','#2c3e43','#778786']:['#8b6145','#674838','#b08661'];
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4,a=corners[i],b=corners[j];
+        if(b.x>=a.x)continue;
+        polygon(g,[a,b,top[j],top[i]],colors[i%2]);
+        g.strokeStyle='#202e3488';g.lineWidth=1.3*s;
+        for(let k=1;k<8;k++){const f=k/8,px=a.x+(b.x-a.x)*f,py=a.y+(b.y-a.y)*f;g.beginPath();g.moveTo(px,py-s);g.lineTo(px,py-h+s);g.stroke()}
+      }
+      polygon(g,top,colors[2]);
+      g.strokeStyle='#dfc1a199';g.lineWidth=s;
+      for(const i of [0,1,2,3]){const a=top[i],b=top[(i+1)%4];g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}
+      g.restore();return;
+    }
     if(mine){
       g.save();g.translate(p.x,p.y);g.scale(s,s*.50);
       const glow=g.createRadialGradient(0,0,1,0,0,45);
@@ -354,7 +379,10 @@ const TerrainArt = (() => {
       g.globalAlpha=1;g.textAlign='center';g.textBaseline='bottom';
       g.font='bold '+Math.max(10,11*s)+'px system-ui';g.lineJoin='round';
       g.strokeStyle='#153a35';g.lineWidth=Math.max(2,3*s);g.fillStyle='#c6ffde';
-      g.strokeText('+40%',p.x,p.y-53*s);g.fillText('+40%',p.x,p.y-53*s);
+      const label='×'+env.state.environment.rules.multiplier;
+      const stream=(time*.8)%1;
+      g.strokeStyle='#bcffdf';g.beginPath();g.moveTo(p.x-7*s,p.y-(8+stream*17)*s);g.lineTo(p.x-2*s,p.y-(14+stream*17)*s);g.stroke();
+      g.strokeStyle='#153a35';g.strokeText(label,p.x+18*s,p.y-42*s);g.fillText(label,p.x+18*s,p.y-42*s);
     }
     g.restore();
   }
