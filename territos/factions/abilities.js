@@ -142,7 +142,7 @@ const FieldAbilities = (() => {
     if(state.phase==='command')return orderSkill(side,u,target,id);
     if(state.phase!=='action'||!valid(side,u,target,id))return false;
     const s=skillFor(u,id),hits=[];
-    if(s.effect)SeasonActives.feedback(u,target,s,'cast');
+    if(s.effect)SeasonActives.feedback(u,target,s,'cast',true);
     release(side,u,target,s,hits);settleHits(hits);
     // Consume a later reservation for this same skill without interrupting the current move or volley.
     const command='skill/'+id,first=u.actionIndex||0,index=u.commands?.indexOf(command,first)??-1;

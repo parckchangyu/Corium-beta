@@ -64,6 +64,32 @@ const FieldSound = (() => {
     hit:[[136,53,.11]],shot:[[188,44,.15]],rifle:[[226,78,.08]],slash:[[640,112,.15]],fall:[[100,35,.19]],
     mineHit:[[370,124,.10]],pickup:[[695,890,.12]],haul:[[145,98,.16]],deposit:[[210,95,.13],[640,825,.18,.12]]
   };
+  // Wind-up, contact and decay use different sources. Pitch and spacing identify the material.
+  const cinematicLayers={
+    C01:['haul','slash','hit',.72,.042], C02:['mineHit','fall','haul',.74,.088],
+    C03:['withdraw','deploy','haul',1.39,.032], C04:['haul','hit','fall',.92,.06],
+    C05:['tag','haul','close',1.39,.09], C06:['open','leaf','confirm',1.3,.085],
+    C07:['confirm','tag','leaf',.88,.065], C08:['select','confirm','rifle',1.19,.08],
+    FU01:['select','open','tag',1.48,.065], FU02:['tag','deploy','close',.95,.07],
+    FB01:['haul','mineHit','tag',.83,.105], FB02:['haul','fall','mineHit',.64,.12],
+    FA01:['leaf','pickup','leaf',.87,.15], FA02:['haul','mineHit','fall',.66,.13],
+    SU01:['confirm','fall','deploy',.59,.135], SU02:['open','withdraw','confirm',.87,.12],
+    SB01:['haul','deploy','rifle',.65,.13], SB02:['mine','fall','hit',.82,.073],
+    SA01:['leaf','withdraw','leaf',.72,.13], SA02:['leaf','coin','confirm',.89,.16]
+  };
+  for(const [id,[wind,contact,decay,pitch,delay]] of Object.entries(cinematicLayers)){
+    const delayed=['SU01','FB02','SB02'].includes(id);
+    for(const [phase,clip,layer,speed,level] of [
+      ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:decay,pitch,delayed?.4:.72],
+      ['impact',contact,decay,pitch,.82],['end',decay,null,pitch*.88,.36]
+    ]){
+      const key='cin/'+id+'/'+phase;movementMix[key]=[clip,speed,level];
+      if(layer)tails[key]=[layer,pitch*1.17,.36,delay];
+      notes[key]=notes[clip].map(([a,b,len,offset=0])=>[a*speed,b*speed,len/speed,offset]);
+      if(layer)notes[key].push(...notes[layer].map(([a,b,len,offset=0])=>[a*pitch,b*pitch,len*.8,delay+offset]));
+      if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
+    }
+  }
   const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
   function unlock(){
     try{
@@ -106,7 +132,7 @@ const FieldSound = (() => {
       victim.stop();
     }
     last.set(kind,now);
-    if(musicGain && (kind==='deploy'||kind==='win'||kind==='deposit')){
+    if(musicGain && (kind==='deploy'||kind==='win'||kind==='deposit'||kind==='cin/SU01/impact')){
       const gain=musicGain.gain;
       gain.cancelScheduledValues(now);
       gain.setTargetAtTime(kind==='deposit'?.53:.36,now,.05);

@@ -32,12 +32,13 @@ const EliteMotion=(()=>{
     const shift=Math.sin(now*.91+seed),adjust=Math.max(0,Math.sin(now*.61+seed))**12;
     const phase=m.phase||0,amp=m.walk||0,step=Math.sin(phase*tau)*amp;
     const wind=m.wind||0,hit=m.hit||0,strike=m.strike||0,fall=m.fall||0;
-    const knee=m.knee||0,turn=m.turn||0,settle=m.settle||0;
+    const guard=m.guard&&!m.signature&&!fall,melee=u.attack_type==='근접';
+    const knee=(m.knee||0)+(guard?(melee?.56:.69):0),turn=m.turn||0,settle=m.settle||0;
     const resting=1-Math.min(1,Math.max(amp,wind,Math.abs(strike),hit,fall,settle,knee));
     const breath=m.reduced?0:Math.sin(now*tau/(4.2+(serial%6)*.16)+seed)*resting;
     const shield=u.id==='U01'||u.id==='A01';
     const reach=shield?.35:1;
-    const melee=u.attack_type==='근접',body=weight*(melee?strike*.26-wind*.23:-strike*.13+wind*.04);
+    const body=weight*(melee?strike*.26-wind*.23:-strike*.13+wind*.04);
     const angles=[
       step*.049+body*.32+hit*.06+fall*.56,
       breath*.018+adjust*.033-step*.065+body+hit*.19+fall*.64+knee*.16,
@@ -50,8 +51,20 @@ const EliteMotion=(()=>{
       -step*.11+knee*.41+fall*.27, -step*.30+knee*.48+fall*.60,step*.22-knee*.85-fall*1.14,
       step*.10+knee*.39+fall*.30, (organic?.038:.023)*shift+step*.07-wind*.07+strike*.15+fall*.47
     ];
+    if(guard){
+      // Plant both feet and keep the weapon presented between real intercepts.
+      angles[1]+=melee?.15:-.10;angles[2]-=.09;
+      angles[4]-=shield?.66:.32;angles[5]-=melee?.18:.48;
+      angles[7]-=melee?.55:.42;angles[8]+=melee?.11:.34;
+      angles[10]+=.14;angles[13]-=.16;
+    }
+    if(m.signature){
+      const [lean,arm,wrist,brace,bend]=m.signature;
+      angles[1]+=lean*weight;angles[2]-=lean*.35;angles[7]+=arm;angles[8]+=wrist;angles[4]+=brace;
+      angles[10]+=bend*.42;angles[11]-=bend*.79;angles[13]+=bend*.36;angles[14]-=bend*.75;
+    }
     const c=[],s=[],xx=[],yy=[];
-    const crouch=knee*8+fall*27+settle*2;
+    const crouch=knee*8+(m.signature?.[4]||0)*6+fall*27+settle*2;
     for(let i=0;i<bones.length;i++){
       const [x,y]=bones[i],par=parents[i],a=angles[i];
       const co=Math.cos(a),si=Math.sin(a);

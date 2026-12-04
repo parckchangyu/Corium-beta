@@ -405,11 +405,18 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 .bookTabs button[aria-pressed=true]{color:var(--lime);border-bottom:2px solid currentColor}
 .bookFilters input,.bookFilters select{min-width:0;color:#e5edeb;background:#132932;border:1px solid #45606a;border-radius:4px;padding:5px 8px;font:inherit;font-size:12px}
 .bookFilters input{flex:1 1 180px}.bookFilters{margin:6px 0 12px}
-#skillRows,.bookHolders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px}
+.bookHolders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px}
 .skillCard,.bookHolders button{display:flex;align-items:flex-start;text-align:left;gap:9px;padding:9px;color:#edf3ea;background:#142b35cf;border:1px solid #42606b70;border-radius:4px}
 .skillCard>i{padding:5px;background:#213b42;color:#ceedab;border-radius:3px}.skillCard svg,.bookDetail h2 svg,.skillLinks svg{width:18px;height:18px;vertical-align:middle}
-.skillCard>span,.bookHolders button span{display:grid;gap:3px}.skillCard span span,.bookDetail p{font-size:13px;line-height:1.45}.skillCard small,.bookDetail small,.bookHolders small{font-size:11px;color:#b1c6c6}
-.skillCard em{font:700 9px system-ui;color:var(--lime)}.skillCard:focus-visible,.bookHolders button:focus-visible,.skillLinks button:focus-visible{outline:2px solid var(--lime)}
+.bookHolders button span{display:grid;gap:3px}.bookDetail p{font-size:13px;line-height:1.45}.bookDetail small,.bookHolders small{font-size:11px;color:#b1c6c6}
+#skillRows{display:grid;gap:14px}
+.skillGroup h3{display:flex;align-items:center;gap:9px;margin:0 0 6px;color:#c5d7d5;font-size:12px;font-weight:650}
+.skillGroup h3::after{content:"";flex:1;height:1px;background:#839f9f38}
+.skillGroupCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:5px}
+.skillCard{position:relative;align-items:center;min-height:40px;padding:5px 8px;gap:8px;font-size:14px}
+.skillCard>i{display:grid;place-items:center;flex:none}
+.skillCard[data-unread]::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--lime);margin-left:auto}
+.skillCard:focus-visible,.bookHolders button:focus-visible,.skillLinks button:focus-visible{outline:2px solid var(--lime)}
 .bookTrail{margin:3px 0 9px;color:#a9c6c4;font:600 10px monospace;letter-spacing:.1em}
 .bookDetail{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,1.05fr);align-items:start;gap:clamp(12px,2vw,28px)}
 .bookDetail h2{display:flex;align-items:center;gap:8px;margin:2px 0}.bookDetail h2 svg{color:var(--lime)}

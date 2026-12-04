@@ -192,7 +192,7 @@ function battleSummary(match,viewSide=match.viewSide||0){
         cost:sum('deploymentCost'),dealt:sum('damageDealt'),taken:sum('damageTaken'),blocked:sum('damageBlocked'),kills:sum('eliteKills')};
     });
     return {side,roster,faction:FactionRegistry.get(match.teams[side]).n,ore:match.corium[side],
-      earned:match.deposits[side]+match.plundered[side],spent:match.coriumSpent[side],hull:match.carrierHP[side],
+      earned:match.deposits[side]+match.plundered[side],spent:match.coriumSpent[side],spilled:match.hullOreLost?.[side]||0,hull:match.carrierHP[side],
       deployed:roster.filter(r=>r.count).length,lost:roster.reduce((n,r)=>n+r.deaths,0)};
   });
   const win=match.winner===viewSide,tie=match.winner===2,duel=match.matchMode==='duel';
@@ -223,7 +223,7 @@ function showBattleReport(pane){
   const report=battleSummary(state),[home,away]=report.sides;
   const number=n=>Math.round(n).toLocaleString('ko-KR');
   const duration=Math.floor(state.elapsed);
-  const rows=[['확보한 코리움','earned'],['사용한 코리움','spent'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
+  const rows=[['확보한 코리움','earned'],['사용한 코리움','spent'],['캐리어 피격 유실','spilled'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
   pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':padded(stage)+' / '+missionName(stage)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><button class="primary" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></header>

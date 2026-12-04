@@ -5,7 +5,7 @@ const SECTORS = [
   {name:'수액림',terrain:'grove',mechanic:'vein',music:'sapwood-echo',latin:'SAPWOOD GROVE',stages:['수액림 입구','발광 군락지','뿌리 수로','고목의 공터','공명림 심층'],rule:'수액을 따라 공명이 세 광산을 순환합니다 다음 광맥으로 수송대를 보내세요'},
   {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['분지 진입부','결정 황야','침식 지대','맥동의 근원','핵 감시자'],rule:'분지 아래에서 낯선 맥동이 감지됩니다 액션이 끝나기 전에 위험 구역을 벗어나세요'}
 ];
-const DECK_SIZE=6;
+const DECK_SIZE=5;
 const SEASON_COUNT=SECTORS.reduce((sum,zone)=>sum+zone.stages.length,0);
 const sectorFor=n=>SECTORS[Math.floor((n-1)/5)];
 const missionName=n=>sectorFor(n).stages[(n-1)%5];

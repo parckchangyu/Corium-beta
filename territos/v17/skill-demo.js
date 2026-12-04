@@ -134,15 +134,18 @@ globalThis.SkillDemo=(()=>{
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#10232c';ctx.fillRect(0,0,width,height);
     const scale=Math.min(width/448,height/286);
     const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+18*scale+((x-3)+(y-5))*23*scale});
-    const e={point:project,gridPoint:project,scale,rotation:0,time:state.elapsed,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
+    const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
+    const e={preview:true,point:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
     for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
       const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&attackDistance(actor,p)<=skill.range;
       const area=skill&&skill.radius&&attackDistance(target,p)<=skill.radius;
       const dock=type()==='evac'&&inHomeBerth(actor,p),mine=state.mines.some(([mx,my])=>mx===x&&my===y);
       TerritosWorld.tileLine(ctx,e,x,y,aim?'#dfd598':'#39545d',aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
     }
-    TerritosWorld.skillArt(ctx,e,state,state.elapsed);
-    for(const obj of all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(ctx,e,u,state.elapsed,!u.id,false,...state.teams)).sort((a,b)=>a.depth-b.depth))obj.draw();
+    const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(ctx,e,u,time,!u.id,false,...state.teams));
+    if(typeof SignatureFX!=='undefined')SignatureFX.field(ctx,e,state,time,objects);
+    for(const obj of objects.sort((a,b)=>a.depth-b.depth))obj.draw();
+    TerritosWorld.skillArt(ctx,e,state,time);
     for(const shot of shots)CombatArt.drawStrike(ctx,e,shot);
     CombatArt.drawParticles(ctx,e,particles);TerritosWorld.passiveArt(ctx,e,state.passiveCues.filter(v=>state.elapsed-v.at<1.1),state.elapsed);
     for(const [u,receipt] of state.damageCues){
