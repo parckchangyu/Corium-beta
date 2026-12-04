@@ -386,7 +386,7 @@ const TerritosWorld = (() => {
     }
     for(const side of [0,1]){
       const p=pose(e,side),hit=current.hullHits[side],age=time-(hit?.at??-10);
-      const target=selection?.live&&!selection.side&&['followup','attack'].includes(selection.mode)&&side===1&&carrierAim(selection,1);
+      const target=selection?.live&&!selection.side&&selection.mode==='attack'&&side===1&&carrierAim(selection,1);
       const integrity=current.carrierHP[side]/current.carrierMaxHP;
       if(integrity<.3&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
         for(let i=0;i<3;i++){
@@ -475,7 +475,7 @@ const TerritosWorld = (() => {
   let moveOverlay;
   function moveHighlights(unit){
     const marks=state.captains.filter(cp=>cp.live).map(cp=>[cp.side,cp.id,cellKey(cp),cp.side===unit.side?cp.route.length:0].join('/'));
-    const key=[state.site[unit.side],state.environment.revision,FieldAbilities.stat(unit,'mov'),...marks].join('|');
+    const key=[state.site[unit.side],cellKey(plannedOrigin(unit,'move')),state.environment.revision,FieldAbilities.stat(unit,'mov'),...marks].join('|');
     if(moveOverlay?.unit!==unit||moveOverlay.key!==key){
       const routes=movementRoutes(unit);
       moveOverlay={unit,key,routes};
@@ -521,15 +521,15 @@ const TerritosWorld = (() => {
       }
       const planning=current.phase==='command'&&selection?.live&&!selection.side;
       let preview;
-      if(current.phase==='action'&&selection?.mode==='skill'){
+      if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
-        for(const p of attackCells(selection,skill.range)){
+        for(const p of attackCells(plannedOrigin(selection,'skill/'+skill.id),skill.range)){
           const target=SeasonActives.targetAt(selection,skill,p);
-          const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id);
+          const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id,true);
           tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
         }
         const aim=pointer.preview;
-        if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id)){
+        if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,true)){
           for(const p of attackCells(aim,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
         }
       }else if(planning&&selection.mode==='move'){
@@ -541,8 +541,8 @@ const TerritosWorld = (() => {
         for(const [x,y] of [...current.mines,...current.obstacles]){
           if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
-      }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')&&!inHomeBerth(selection,selection.route.at(-1)||selection)){
-        const origin=selection.route.at(-1)||selection;
+      }else if(planning&&selection.mode==='attack'&&!inHomeBerth(selection,plannedOrigin(selection,'attack'))){
+        const origin=plannedOrigin(selection,'attack');
         const range=FieldAbilities.stat(selection,'rng');
         for(const rock of current.environment.rocks)if(attackDistance(origin,rock)<=range&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
         for(const {x,y} of attackCells(origin,range)){

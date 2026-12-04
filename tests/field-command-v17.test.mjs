@@ -683,7 +683,7 @@ test('waits for the last actual tile crossing on either side and finishes blocke
 test('moving targets can enter range and the final volley settles before the next command',()=>{
   const r=setupOrders();
   r(`state.mines=[];state.obstacles=[];a.x=3;a.y=3;b.x=5;b.y=3;b.route=[{x:4,y:3}];a.spd=20;planAttack(a,{x:4,y:3});
-    phaseAction();for(let i=0;i<209;i++)tick(.05)`);
+    phaseAction();for(let i=0;i<100;i++)tick(.05)`);
   assert.ok(r("state.phase==='action'&&a.shotsFired===1&&b.curhp<b.hp"));
   r("tick(.05)");
   assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*33/35*1.5)<1e-7"));
@@ -714,7 +714,7 @@ test('detours use real movement points and combine with an independently editabl
   assert.equal(run('JSON.stringify(a.route.map(p=>[p.x,p.y]))'),'[[1,0],[2,0],[3,0],[3,1]]');
   run('phaseAction();advance(1)');
   assert.ok(run('a.x===1&&a.y===0&&b.curhp===b.hp'));
-  run('advance(59)');
+  run('advance(26)');
   assert.ok(run('a.x===3&&a.y===1&&b.curhp===b.hp'));
   run('advance(120)');assert.ok(run('b.curhp<b.hp'));
   run('commandStart()');assert.ok(run('!a.order&&!a.route.length'));
@@ -725,7 +725,7 @@ test('opposed claimants hold on the disputed tick, mirrored seats and roster ord
     const endings=[];
     for(const reverse of [false,true])for(const side of [0,1]){
       const r=setupOrders();
-      r(`a.side=${side};b.side=1-a.side;a.x=2;a.y=4;b.x=${swap?3:4};b.y=4;
+      r(`a.side=${side};b.side=1-a.side;a.spd=b.spd=100;a.x=2;a.y=4;b.x=${swap?3:4};b.y=4;
         a.route=[{x:3,y:4}];b.route=[{x:${swap?2:3},y:4}];
         if(${reverse})state.captains.reverse();phaseAction();advance(1)`);
       assert.ok(r(`a.x===2&&b.x===${swap?3:4}&&a.motion.contacts&&b.motion.contacts`));
@@ -828,7 +828,7 @@ test('lethal attacks on the same tick resolve together in either order',()=>{
   for(const reverse of [false,true]){
     const run=setupOrders();
     run(`a.x=3;a.y=1;for(const cp of [a,b]){cp.spd=100;cp.curhp=.01;cp.rng=1}
-      planAttack(a,b,b);planAttack(b,a,a);if(${reverse})state.captains.reverse();phaseAction();advance(69)`);
+      planAttack(a,b,b);planAttack(b,a,a);if(${reverse})state.captains.reverse();phaseAction()`);
     assert.ok(run('a.live&&b.live'));
     run('advance(1)');
     assert.ok(run('!a.live&&!b.live&&state.fallen.length===2'));
@@ -1532,5 +1532,54 @@ test('either home berth silences the occupant but permits a planned attack after
     assert.equal(r("a.hp-a.curhp"),50);
     r("a.x=4;a.y=y+dir;h=[];queueHit(h,a,b,30,'shot')");
     assert.equal(r("h.length"),1);
+  }
+});
+
+test('the first confirmed command fixes the origin of every volley, independently for each unit',()=>{
+  for(const attackFirst of [false,true]){
+    const r=tacticalBoard();
+    r(`a.rng=2;a.spd=30;b.x=2;b.y=3;b.curhp=b.hp=5000;
+      const move=()=>planMove(a,{x:1,y:4});
+      if(!(${attackFirst?'aim()&&move()':'move()&&aim()'}))throw Error('reservation');
+      const seq=a.commands.join();const positions=[],oldStrike=orderedStrike;
+      orderedStrike=(u,...args)=>{if(u===a)positions.push([u.x,u.y]);oldStrike(u,...args)};
+      phaseAction();for(let i=0;i<300&&state.phase==='action';i++)tick(.05)`);
+    assert.equal(r('seq'),attackFirst?'attack,move':'move,attack');
+    assert.ok(r(`a.y===4&&positions.length===3&&positions.every(([x,y])=>x===1&&y===${attackFirst?3:4})`));
+  }
+});
+test('a queued active resolves from its own slot, with separate targets and cooldowns for two skills',()=>{
+  for(const skillFirst of [true,false]){
+    const r=tacticalBoard();
+    r(`a.activeSkills=['probe1','probe2'];const seen=[];
+      for(const id of a.activeSkills)FieldAbilities.registerSkill({id,target:'self',range:0,castTime:.16,cooldownRounds:2,apply:u=>seen.push([id,u.y])});
+      const spell=id=>FieldAbilities.orderSkill(a.side,a,a,id);
+      if(!(${skillFirst?"spell('probe1')&&planMove(a,{x:1,y:4})":"planMove(a,{x:1,y:4})&&spell('probe1')"}&&spell('probe2')))throw Error('reserve');
+      if(!hasFieldOrder(a)||spell('probe1')||Object.keys(state.cooldowns).length)throw Error('queued state');
+      phaseAction();for(let i=0;i<300&&state.phase==='action';i++)tick(.05)`);
+    assert.equal(r('JSON.stringify(seen)'),JSON.stringify([['probe1',skillFirst?3:4],['probe2',4]]));
+    assert.equal(r('Object.keys(state.cooldowns).length'),2);
+  }
+});
+test('initiative resolves lethal attacks and contested moves by effective SPD regardless of seat or actor list order',()=>{
+  for(const reverse of [false,true])for(const fastSide of [0,1]){
+    const r=tacticalBoard();r(`b.x=2;b.y=3;a.side=${fastSide};b.side=1-a.side;a.atk=b.atk=9999;a.curhp=b.curhp=2;
+      a.spd=112;b.spd=108;if(${reverse})state.captains.reverse();
+      planAttack(a,b,b);planAttack(b,a,a);phaseAction();tick(.05)`);
+    assert.ok(r('a.live&&!b.live&&b.shotsFired===0'));
+    const m=tacticalBoard();m(`a.x=2;a.y=b.y=4;b.x=4;a.spd=112;b.spd=108;a.side=${fastSide};b.side=1-a.side;
+      if(${reverse})state.captains.reverse();planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();tick(.05)`);
+    assert.ok(m('a.x===3&&cellKey(a)!==cellKey(b)'));
+  }
+});
+test('a faster instant skill can prevent a slower attack; an invalidated queued skill consumes no cooldown and releases the next command',()=>{
+  for(const valid of [true,false]){
+    const r=tacticalBoard();r(`b.x=2;b.y=3;a.activeSkills=['first'];a.spd=120;b.spd=90;
+      FieldAbilities.registerSkill({id:'first',target:'enemy',range:1,castTime:0,cooldownRounds:3,apply:(u,t,h)=>queueHit(h,u,t,9999,'shot')});
+      FieldAbilities.orderSkill(0,a,b,'first');planMove(a,{x:1,y:4});planAttack(b,a,a);
+      if(!${valid})b.x=5;phaseAction();for(let i=0;i<300&&state.phase==='action';i++)tick(.05)`);
+    assert.ok(r('a.live&&a.y===4'));
+    assert.equal(r('b.live'),!valid);assert.equal(r('Object.keys(state.cooldowns).length'),valid?1:0);
+    if(valid)assert.equal(r('b.shotsFired'),0);
   }
 });

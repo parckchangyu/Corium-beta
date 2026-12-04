@@ -209,8 +209,8 @@ function updateHUD(){
   if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   if(popup==='carrier')syncCarrier();
   if(popup==='captain')syncCaptain();
-  const section=action?(state.time<3?1:state.time<13?2:3):0;
-  const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
+  const section=action?(state.captains.some(u=>u.live&&currentCommand(u)==='move')?1:2):0;
+  const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction].join('|');
   $('timefill').style.width=100*Math.max(0,state.left)/(action?15:30)+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
@@ -246,14 +246,13 @@ function updateHUD(){
     }
   }
   $('timerText').textContent='00:'+padded(remaining);
-  $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
-  const phaseStep=action?['','move','attack','recap'][section]:'command';
+  $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?'액션':'커맨드'}`;
+  const phaseStep=action?(section===1?'move':'attack'):'command';
   if($('hud').dataset.step!==phaseStep){
     $('hud').dataset.step=phaseStep;Feedback.enter($('phaseLabel'),145);
   }
 
-  const r=state.report;
-  $('readyBtn').textContent=action?(section===3&&r?`이동 ${r.moved} · 차단 ${r.blocked} · 격파 ${r.kills} · 손실 ${r.losses} · ◆+${r.loot}`:'전투 중'):state.ready[0]?'준비 취소':'준비 완료';
+  $('readyBtn').textContent=action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
   $('readyBtn').disabled=action;$('pauseBtn').setAttribute('aria-label',state.pause?'재개':'일시정지');
 };
 let carrierPage='ops',carrierReadout='';
@@ -414,16 +413,16 @@ function syncCaptain(){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
       if(!button)continue;
-      const locked=inHomeBerth(cp,mode==='attack'?(cp.route.at(-1)||cp):cp);
+      const locked=inHomeBerth(cp,mode==='attack'?plannedOrigin(cp,mode):cp);
       button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
-      button.title=locked?'베이스를 벗어나면 공격할 수 있습니다':'';
+      button.title=button.dataset.clear?'예약 취소':locked?'베이스를 벗어나면 공격할 수 있습니다':'';
     }
     const rounds=recallRemaining(cp);
     recall.querySelector('span').textContent=rounds?'철수 · '+rounds+'R':'철수';
     recall.title=rounds?'다시 철수까지 '+rounds+'라운드':'베이스에서 즉시 철수';
   }
   for(const btn of m.querySelectorAll('[data-skills]')){
-    const s=FieldAbilities.status(cp,btn.dataset.skills);
+    const s=FieldAbilities.status(cp,btn.dataset.skills,true);
     if(btn.dataset.status==='COOLDOWN'&&s.name==='READY'){Feedback.confirm(btn);audio('recharge')}
     if(btn.dataset.status!==s.name){
       btn.dataset.status=s.name;
@@ -465,15 +464,19 @@ function renderCaptain(){
   };
   for(const button of modal.querySelectorAll('[data-skills]'))button.onclick=()=>{
     const id=button.dataset.skills,s=FieldAbilities.skillFor(cp,id);
-    if(cp.side||!['READY','TARGETING'].includes(FieldAbilities.status(cp,id).name)){
+    if(!cp.side&&canPlan(cp)&&cp.commands?.includes('skill/'+id)){
+      cancelCommand(cp,'skill/'+id);finishTargeting(cp);return;
+    }
+    if(cp.side||!['READY','TARGETING'].includes(FieldAbilities.status(cp,id,true).name)){
       if(eliteInfo==='active/'+id)closeEliteInfo();else openEliteInfo('active/'+id,button);
       return;
     }
     closeEliteInfo();
-    if(s.target==='self')FieldAbilities.request(0,cp,cp,id);
+    if(s.target==='self'){if(FieldAbilities.orderSkill(0,cp,cp,id))finishTargeting(cp)}
     else{
       const aiming=cp.mode==='skill'&&cp.targetSkillId===id;
       cp.mode=aiming?null:'skill';cp.targetSkillId=aiming?null:id;
+      if(!aiming){modal.className='';popup=''}
       $('aimCancel').hidden=!cp.mode;$('aimCancel').textContent=(s.name||s.id)+' · 취소 ×';pointer.preview=null;if(cp.mode)uiSound('select');
     }
   };
@@ -481,20 +484,27 @@ function renderCaptain(){
     const move=b.dataset.mode==='move',guard=b.dataset.mode==='guard';
     const ordered=move?(cp.route.length||cp.holdOrdered):cp.order?.kind===(guard?'guard':'attack');
     if(editable&&ordered){
-      b.textContent=move?'이동 취소':guard?'수호 취소':'공격 취소';b.dataset.clear=move?'move':'order';
+      b.title='예약 취소';b.dataset.clear=b.dataset.mode;
     }
     b.onclick=()=>{
       if(!editable||!canPlan(cp))return;
-      if(ordered){if(move){cp.route=[];cp.holdOrdered=false;if(inHomeBerth(cp))cp.order=null;else if(cp.order?.to)cp.order.expected=tilePosition(cp)}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
+      if(ordered){cancelCommand(cp,b.dataset.mode);renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
       $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
     };
   }
+  for(const btn of modal.querySelectorAll('[data-mode],[data-skills]')){
+    const key=btn.dataset.mode||'skill/'+btn.dataset.skills;
+    const ix=cp.commands?.indexOf(key)??-1;
+    if(ix<0)continue;
+    btn.dataset.order=String(ix+1);
+    btn.setAttribute('aria-label',(ix+1)+'번째 '+(btn.getAttribute('aria-label')||btn.textContent));
+  }
   syncCaptain();
 }
 $('drawerClose').onclick=hidePanels;$('manifestBtn').onclick=showManifest;
-$('aimCancel').onclick=hidePanels;
+$('aimCancel').onclick=()=>{if(selection?.live&&selection.mode)finishTargeting(selection);else hidePanels()};
 function syncBattleAudioLabels(){
   for(const [id,label,on] of [['soundBtn','효과음',!mute],['musicBtn','배경음',FieldMusic.enabled]]){
     $(id).setAttribute('aria-pressed',String(on));$(id).textContent=label+(on?' 켜짐':' 꺼짐');

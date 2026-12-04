@@ -86,29 +86,34 @@ const FieldAbilities = (() => {
     return damage;
   }
   const phaseClock=()=>state.round*45+(state.phase==='action'?30+state.time:30-state.left);
-  function status(u,id){
+  function status(u,id,planning=false){
     const s=skillFor(u,id);if(!s)return {name:'COMING SOON'};
     if(!u.live||state.winner!==null)return {name:'DISABLED'};
     const cd=state.cooldowns[key(u)+'/'+s.id];
-    if(cd&&(state.round<cd.round||state.round===cd.round&&state.phase!=='action')){
+    if(cd&&(state.round<cd.round||state.round===cd.round&&state.phase!=='action'&&!planning)){
       const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(45*cd.round+30-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
-    if(inHomeBerth(u)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
-    if(state.phase!=='action'||state.pause||s.window&&!s.window(u))return {name:'PHASE LOCKED'};
+    const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
+    if(inHomeBerth(u,origin)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
+    if(state.pause||(planning?state.phase==='command'&&!canPlan(u):state.phase!=='action')||s.window&&!planning&&!s.window(u))return {name:'PHASE LOCKED'};
+    if(planning&&u.commands?.includes('skill/'+s.id))return {name:'QUEUED'};
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
     return {name:u.mode==='skill'&&u.targetSkillId===s.id?'TARGETING':'READY'};
   }
-  function valid(side,u,target,id){
+  function valid(side,u,target,id,planning=false){
     const s=skillFor(u,id);
-    if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u,id).name))return false;
-    if(s.target==='enemy'&&(target?.foreman||!target||!lineOfSight(u,target)))return false;
+    if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u,id,planning).name))return false;
+    const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
+    const caster=origin===u?u:{...u,x:origin.x,y:origin.y};
+    const at=target===u?caster:target;
+    if(s.target==='enemy'&&(target?.foreman||!target||!lineOfSight(caster,at)))return false;
     if(s.target==='self'&&target!==u)return false;
     if(s.target==='ally'||s.target==='enemy'){
       if(!target||!state.captains.includes(target)&&!state.troops.includes(target)||
         !(target.id?target.live:target.hp>0)||(target.side===side)!==(s.target==='ally'))return false;
     }else if(!target||!Number.isInteger(target.x)||!Number.isInteger(target.y)||target.x<0||target.y<0||target.x>7||target.y>7)return false;
-    return attackDistance(u,target)<=(s.range??Infinity)&&(!s.condition||s.condition(u,target));
+    return attackDistance(caster,at)<=(s.range??Infinity)&&(!s.condition||s.condition(caster,at));
   }
   function request(side,u,target,id){
     if(!valid(side,u,target,id))return false;
@@ -116,9 +121,15 @@ const FieldAbilities = (() => {
     if(s.effect)SeasonActives.feedback(u,target,s,'cast');
     state.castQueue.push({side,unit:u,target,id:s.id,round:state.round,at:state.elapsed+(s.castTime||0)});u.mode=null;u.targetSkillId=null;return true;
   }
-  function flush(hits){
+  function orderSkill(side,u,target,id){
+    if(!valid(side,u,target,id,true))return false;
+    const s=skillFor(u,id),cmd='skill/'+s.id;
+    (u.skillTargets??={})[cmd]=s.target==='area'||s.target==='tile'?tilePosition(target):target;
+    recordCommand(u,cmd);u.mode=null;u.targetSkillId=null;return true;
+  }
+  function flush(hits,units){
     if(!state.castQueue.length)return;
-    const due=r=>r.at<=state.elapsed+1e-8;
+    const due=r=>r.at<=state.elapsed+1e-8&&(!units||units.includes(r.unit));
     const work=state.castQueue.filter(due).sort((a,b)=>a.at-b.at||key(a.unit).localeCompare(key(b.unit)));
     state.castQueue=state.castQueue.filter(r=>!due(r));
     for(const {side,unit,target,round,id} of work){
@@ -130,7 +141,7 @@ const FieldAbilities = (() => {
       emit('skill',unit,{target});
     }
   }
-  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,request,flush};
+  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.
