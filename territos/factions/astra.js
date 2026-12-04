@@ -39,11 +39,11 @@ FactionRegistry.register({
 });
 FieldAbilities.registerPassive({
   id:'resonance',name:'공명',icon:'sprout',
-  describe:s=>'액션 페이즈가 끝날 때 최대 체력의 '+Number((s.healRate*100).toFixed(2))+'%를 회복합니다',
+  describe:(s,u)=>'액션 페이즈가 끝날 때 최대 체력의 '+Number((s.healRate*(u?.healingReceived??1)*100).toFixed(2))+'%를 회복합니다',
   events:{actionEnd(u){
     if(!u.live||u.curhp<=0||u.lastResonance===state.round)return;
     u.lastResonance=state.round;
-    const amount=Math.min(u.hp-u.curhp,u.hp*FieldAbilities.settings(u).healRate);
+    const amount=FieldAbilities.recoveryAmount(u,u.hp*FieldAbilities.settings(u).healRate);
     if(amount>0){u.curhp+=amount;FieldAbilities.cue('resonance',u,amount)}
   }}
 });

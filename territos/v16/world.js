@@ -34,16 +34,36 @@ const TerritosWorld = (() => {
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
     const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx),oy=fit.y+(showcase?0:cam.dy);
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
-    return {scale,rotation,time,reduced,stage:number,state:scene,point(x,y){
+    const relief=TerrainRelief.forStage(number);
+    function plane(x,y){
       const u=x-3.5,v=y-3.5;
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
-    }};
+    }
+    function point(x,y){const q=plane(x,y);q.y-=relief.height(x,y)*scale;return q}
+    function pick(x,y){
+      const vx=(x-ox)/(42*scale),vy=(y-oy)/(23*scale);
+      const groundX=3.5+((c+s)*vx+(c-s)*vy)/2;
+      const groundY=3.5+((s-c)*vx+(c+s)*vy)/2;
+      const dx=(c-s)/46,dy=(c+s)/46;
+      // Test the nearest raised surface along the view ray, including its exposed face.
+      let hit={x:Math.round(groundX),y:Math.round(groundY)},found=false,best=.105;
+      for(let z=relief.max+1;z>=0;z--){
+        const u=groundX+z*dx,v=groundY+z*dy;
+        const i=Math.round(u)||0,j=Math.round(v)||0;
+        // A tap on a tile centre is unambiguous even at a steep terrace lip.
+        const foot=point(i,j),d=Math.hypot((foot.x-x)/(42*scale),(foot.y-y)/(23*scale));
+        if(d<best){best=d;hit={x:i,y:j};found=true}
+        if(!found&&relief.height(u,v)>=z-.5){hit={x:i,y:j};found=true}
+      }
+      return hit;
+    }
+    return {scale,rotation,time,reduced,stage:number,state:scene,plane,point,pick};
   }
   function pose(env,side) {
     const travel=transit(env.state,side,env.time,env.reduced),a=travel.site*Math.PI/2;
     // A rounded-square flight path keeps the ship outside the shore even halfway around a corner.
     const sn=Math.sin(a),cs=Math.cos(a),radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
-    const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.point(wx,wy);
+    const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.plane(wx,wy);
     const yaw=Math.PI/4-(travel.site+env.rotation)*Math.PI/2;
     return {...at,y:at.y-16*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift,roll:travel.roll,thrust:travel.power,reduced:env.reduced};
@@ -91,7 +111,9 @@ const TerritosWorld = (() => {
   function tileLine(g,e,x,y,color,fill) {
     const r=.48;
     // Corners of a cell are half a step in both world directions.
-    const corners=[e.point(x-r,y-r),e.point(x+r,y-r),e.point(x+r,y+r),e.point(x-r,y+r)];
+    const corners=[];
+    for(const [dx,dy,ax,ay] of [[-r,-r,2*r,0],[r,-r,0,2*r],[r,r,-2*r,0],[-r,r,0,-2*r]])
+      for(let i=0;i<4;i++)corners.push(e.point(x+dx+ax*i/4,y+dy+ay*i/4));
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
@@ -162,16 +184,6 @@ const TerritosWorld = (() => {
         g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
         g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
       }
-      if(u.boss){
-        // A broken, slowly orbiting signal ring stays behind the silhouette.
-        g.save();g.translate(p.x,p.y+2*scale);g.scale(scale,scale*.44);
-        g.lineWidth=2;g.strokeStyle='#ffc471';
-        for(let i=0;i<3;i++){
-          const angle=time*.85+i*Math.PI*2/3;
-          g.beginPath();g.arc(0,0,21,angle,angle+1.14);g.stroke();
-        }
-        g.restore();
-      }
       const countering = !showcase && !trooper && u.counterUntil > now;
       const target=countering ? u.counterTarget : !moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.to : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
@@ -196,7 +208,7 @@ const TerritosWorld = (() => {
       if(e.reduced)actorPose.turn=0;else dir=actorPose.facing;
       if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
-      FigureArt.draw(g,{...p,pose:actorPose,scale:u.boss?scale*1.13:scale,unit:trooper?null:u,faction,
+      FigureArt.draw(g,{...p,pose:actorPose,scale,unit:trooper?null:u,faction,
         trooper,foreman:u.foreman,facing:dir,time:showcase?time:now,moving,firing:!!motion?.facing,variant:u.variant||0,side:u.side,hit:!showcase && now-u.impact?.at<.10,carrying:u.carry||0,
         mining,miningPhase:mining?CombatArt.miningCycles(u.progress+(now-e.state.elapsed)*(u.workRate||0),u.variant)%1:0,
         stridePhase:moving?actorPose.phase%1:0,
@@ -215,8 +227,8 @@ const TerritosWorld = (() => {
         }
       }
       if(!showcase && !trooper){
-        const width=(u.boss?32:25)*scale, height=Math.max(2,2.8*scale);
-        const ypos=p.y-(u.faction==='astra'?53:47)*scale*(u.boss?1.13:1);
+        const width=25*scale, height=Math.max(2,2.8*scale);
+        const ypos=p.y-(u.faction==='astra'?53:47)*scale;
         g.fillStyle='#1a292ee8';g.fillRect(p.x-width/2-1,ypos-1,width+2,height+2);
         g.fillStyle='#e2e9b7';g.fillRect(p.x-width/2,ypos,width*Math.max(0,(u.displayhp??u.curhp)/u.hp),height);
         g.fillStyle=teamColors[u.side];g.fillRect(p.x-width/2,ypos,width*Math.max(0,u.curhp/u.hp),height);
@@ -225,16 +237,6 @@ const TerritosWorld = (() => {
           g.font='bold '+Math.max(10,10*scale)+'px system-ui';g.lineWidth=Math.max(2,2.6*scale);
           g.strokeStyle='#14212c';g.fillStyle=teamColors[u.side];
           g.strokeText('반격',p.x,ypos-3*scale);g.fillText('반격',p.x,ypos-3*scale);g.restore();
-        }
-        if(u.boss){
-          for(let segment=1;segment<4;segment++){
-            g.fillStyle='#372d35';g.fillRect(p.x-width/2+segment*width/4,ypos,Math.max(1,scale),height);
-          }
-          // Crown badge is visible at the overview camera and shares the health bar's anchor.
-          g.save();g.translate(p.x-width*.5-6*scale,ypos+height*.4);const size=Math.max(.86,scale);g.scale(size,size);
-          g.lineJoin='round';g.lineWidth=2.8;g.strokeStyle='#30242d';g.fillStyle='#ffcf79';
-          g.beginPath();g.moveTo(-5,-3);g.lineTo(-2,-1);g.lineTo(0,-5.3);g.lineTo(2,-1);g.lineTo(5,-3);g.lineTo(3.6,3);g.lineTo(-3.6,3);g.closePath();
-          g.stroke();g.fill();g.restore();
         }
       }
       if(trooper&&!showcase){
@@ -502,6 +504,12 @@ const TerritosWorld = (() => {
     TerrainArt.base(g,e);
     TerrainArt.ambient(g,e,time);
     if(!showcase){
+      for(const side of [0,1]){
+        const at=dockedSite(current,side);
+        if(at==null)continue;
+        const edge=side?'#ff9e7ca1':'#78dfd3c9',wash=side?'#ec8a682d':'#50c4bb37';
+        for(const tile of border(at))tileLine(g,e,tile.x,tile.y,edge,wash);
+      }
       if(selectedTag)for(const v of border(current.site[0])){
         if(deploymentCell(0,v))tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
       }

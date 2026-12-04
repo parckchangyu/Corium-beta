@@ -22,7 +22,7 @@ const RolePassives=(()=>{
       .sort((a,b)=>Number(!!b.id)-Number(!!a.id)||(b.carry||0)-(a.carry||0)||attackDistance(origin,a)-attackDistance(origin,b)||compare(a,b))[0];
   }
   register('수호',{id:'sacrifice',name:'희생',icon:'guard',sfx:'landing',
-    describe:()=>'인접 8칸 아군 엘리트가 단일 기본공격을 받으면 피해의 '+pct(settings().sacrifice)+'를 자기 방어력으로 대신 받습니다'});
+    describe:()=>'인접한 아군 엘리트와 자신이 모두 공격자의 사거리와 시야 안에 있으면, 아군에게 향한 단일 기본공격 피해의 '+pct(settings().sacrifice)+'를 자기 방어력으로 대신 받습니다'});
   register('돌격',{id:'pursuit',name:'추격',icon:'move',sfx:'step',
     describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
@@ -37,14 +37,18 @@ const RolePassives=(()=>{
       const target=state.captains.filter(t=>t!==u&&t.side===u.side&&t.live&&t.curhp>0&&t.curhp<t.hp&&attackDistance(u,t)<=1)
         .sort((a,b)=>a.curhp/a.hp-b.curhp/b.hp||compare(a,b))[0];
       if(!target)return;
-      const raw=target.hp*settings().aid,actual=Math.min(raw,target.hp-target.curhp);
+      const raw=target.hp*settings().aid*(target.healingReceived??1),actual=Math.min(raw,target.hp-target.curhp);
       if(actual<=0)return;
       target.curhp+=actual;metric('aidOverheal',raw-actual);FieldAbilities.cue('aid',u,actual,target);
     }}});
   function protector(target,source){
     if(!target.id||settings().sacrifice<=0)return null;
+    const range=source.id?FieldAbilities.stat(source,'rng'):1;
+    const reachable=u=>attackDistance(source,u)<=range&&lineOfSight(source,u);
+    if(!reachable(target))return null;
     return state.captains.filter(u=>u!==target&&u.live&&u.side===target.side&&u.role==='수호'&&
-      !baseImmune(u)&&attackDistance(u,target)<=1&&lineOfSight(target,u)&&lineOfSight(source,u)).sort((a,b)=>b.curhp/b.hp-a.curhp/a.hp||compare(a,b))[0];
+      !baseImmune(u)&&attackDistance(u,target)<=1&&reachable(u))
+      .sort((a,b)=>b.curhp/b.hp-a.curhp/a.hp||compare(a,b))[0];
   }
   function pursuit(source){
     const old=source.pursuitMark;

@@ -8,7 +8,7 @@ const DistrictArt=(()=>{
     grove:{ambient:'spores',light:'#9fe3ba',edgeDepth:23},
     core:{ambient:'shards',light:'#caa6d7',edgeDepth:25}
   };
-  function load(file){const image=new Image();image.src=root+file+'.webp?land=3';return image}
+  function load(file){const image=new Image();image.src=root+file+'.webp?land=4';return image}
   const loaded=i=>i.complete&&i.naturalWidth>0;
   function kit(stage){
     const id=sectorFor(stage).terrain;
@@ -18,12 +18,14 @@ const DistrictArt=(()=>{
   function ground(stage){
     if(!grounds.has(stage)){
       if(grounds.size===3)grounds.delete(grounds.keys().next().value);
-      grounds.set(stage,load('ground-'+String(stage).padStart(2,'0')));
+      const key=String(stage).padStart(2,'0');
+      grounds.set(stage,{paint:load('ground-'+key),relief:load('relief-'+key)});
     }
-    return grounds.get(stage);
+    return grounds.get(stage).paint;
   }
-  function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
-  function stamp(stage){return Number(loaded(ground(stage)))+2*Number(loaded(kit(stage).edge))}
+  function relief(stage){ground(stage);return grounds.get(stage).relief}
+  function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
+  function stamp(stage){return Number(loaded(ground(stage)))+2*Number(loaded(kit(stage).edge))+4*Number(loaded(relief(stage)))}
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
     const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);
@@ -37,7 +39,7 @@ const DistrictArt=(()=>{
     const seed=(x*37+y*19+e.stage*7)>>>0;
     const mine=kind==='mine',frame=mine?4:(seed^(seed>>3))%4;
     const level=!rock?0:rock.hp<=rock.maxHP/3?2:rock.hp<=rock.maxHP*2/3?1:0;
-    const size=(mine?72:58)*e.scale,p=e.point(x,y),lift=size*.87;
+    const size=(mine?72:58)*e.scale,p=e.point(x,y),lift=size*125/128;
     g.save();
     g.fillStyle='rgba(8,11,16,.32)';g.beginPath();g.ellipse(p.x+2*e.scale,p.y+2*e.scale,size*.33,size*.116,0,0,Math.PI*2);g.fill();
     if(mine&&resonant){
@@ -69,7 +71,7 @@ const DistrictArt=(()=>{
   function crown(e,x,y){
     if(!loaded(kit(e.stage).objects))return null;
     const p=e.point(x,y);
-    return {x:p.x,y:p.y-59*e.scale};
+    return {x:p.x,y:p.y-68*e.scale};
   }
   const haze=new Map();
   function mist(ambient){
@@ -109,5 +111,5 @@ const DistrictArt=(()=>{
     }
     g.restore();
   }
-  return {kit,ground,ready,stamp,surface,prop,crown,ambient};
+  return {kit,ground,relief,ready,stamp,surface,prop,crown,ambient};
 })();
