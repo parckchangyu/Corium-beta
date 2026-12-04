@@ -90,7 +90,8 @@ const SeasonActives=(()=>{
     if(t.foreman||baseImmune(t)||!lineOfSight(origin,t))return;
     const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
     const power=raw*(1-armor)*(t.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
-    hits.push({source:u,target:t,damage:FieldAbilities.impact(u,t,power),cue:s.sfx,skill:s.id});
+    const hit={source:u,target:t,potential:raw,cue:s.sfx,skill:s.id};
+    hit.damage=FieldAbilities.impact(u,t,power,hit);hits.push(hit);
   }
   function pulse(z,hits){
     const {source:u,s}=z;
@@ -135,7 +136,7 @@ const SeasonActives=(()=>{
   }
   function mitigation(hit){
     const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
-    if(mark)hit.damage*=1+mark.strength;
+    if(mark){hit.damage*=1+mark.strength;hit.potential*=1+mark.strength}
     if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n}
     if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);audio('absorb',hit.target)}}
   }

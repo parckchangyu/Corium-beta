@@ -55,7 +55,7 @@ const TerritosWorld = (() => {
       const {x:groundX,y:groundY}=unproject(x,y);
       const dx=(c-s)/46,dy=(c+s)/46;
       // Test the nearest raised surface along the view ray, including its exposed face.
-      let hit={x:Math.round(groundX),y:Math.round(groundY)},found=false,best=.105;
+      let hit={x:Math.round(groundX),y:Math.round(groundY)},found=false,best=.39;
       for(let z=relief.max+1;z>=0;z--){
         const u=groundX+z*dx,v=groundY+z*dy;
         const i=Math.round(u)||0,j=Math.round(v)||0;

@@ -65,13 +65,15 @@ const FieldAbilities = (() => {
     const s=activeList(u).find(s=>!id||id===s.id);
     return s?.effect?SeasonActives.configured(s):s;
   }
-  function impact(source,target,base){
+  function impact(source,target,base,hit){
     if(!state?.captains)return base;
     let damage=base;
     const available=target.id?target.curhp:Math.max(0,target.hp-(target.foreman?1:0));
     function apply(owner,id,rule){
       if(!rule)return;
-      const next=damage*rule(owner,source,target);
+      const multiplier=rule(owner,source,target);
+      const next=damage*multiplier;
+      if(hit&&(owner===source||multiplier>1))hit.potential*=multiplier;
       if(next!==damage){
         const amount=Math.abs(Math.min(available,next)-Math.min(available,damage));
         if(amount>0)FieldAbilities.cue(id,owner,amount,target);

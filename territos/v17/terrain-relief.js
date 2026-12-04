@@ -1,7 +1,7 @@
 // The same triangulated 10 × 10 world-space patch provides terrain, foot heights and touch picking.
 const TerrainRelief=(()=>{
   const tables=new Map(),textures=new WeakMap();
-  const stride=41,step=.25,texSize=384;
+  const stride=41,step=.25,texSize=896;
   function forStage(stage){
     if(tables.has(stage))return tables.get(stage);
     const data=ReliefOperations[stage-1],heights=Uint8Array.from(atob(data.grid),c=>c.charCodeAt(0));
@@ -46,10 +46,11 @@ const TerrainRelief=(()=>{
     }
   }
   let buffer;
-  function draw(g,pt,stage,image){
+  function draw(g,pt,stage,image,density=1){
     if(!image?.naturalWidth)return;
     const field=forStage(stage),a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5),d=pt(8.5,8.5);
-    const left=Math.floor(Math.min(a.x,b.x,c.x,d.x)),top=Math.floor(Math.min(a.y,b.y,c.y,d.y)-field.max-1);
+    for(const corner of [a,b,c,d]){corner.x*=density;corner.y*=density}
+    const left=Math.floor(Math.min(a.x,b.x,c.x,d.x)),top=Math.floor(Math.min(a.y,b.y,c.y,d.y)-field.max*density-1);
     const w=Math.ceil(Math.max(a.x,b.x,c.x,d.x))-left+1,h=Math.ceil(Math.max(a.y,b.y,c.y,d.y))-top+1;
     if(!buffer){const canvas=document.createElement('canvas');buffer={canvas,ctx:canvas.getContext('2d')}}
     // Reuse a fixed capacity during orbit instead of reallocating for every small angle change.
@@ -63,7 +64,7 @@ const TerrainRelief=(()=>{
     const nodes=buf.nodes??=Array.from({length:stride*stride},()=>({}));
     for(let j=0;j<stride;j++)for(let i=0;i<stride;i++){
       const n=j*stride+i,v=nodes[n],fx=i/(stride-1),fy=j/(stride-1);
-      v.z=field.heights[n];v.x=a.x-left+fx*(b.x-a.x)+fy*(c.x-a.x);
+      v.z=field.heights[n]*density;v.x=a.x-left+fx*(b.x-a.x)+fy*(c.x-a.x);
       v.y=a.y-top+fx*(b.y-a.y)+fy*(c.y-a.y)-v.z;
       v.u=fx*(texSize-.001);v.v=fy*(texSize-.001);
     }
@@ -74,7 +75,7 @@ const TerrainRelief=(()=>{
       triangle(nodes[n+1],nodes[n+stride+1],nodes[n+stride],buf,painted);
     }
     buf.ctx.putImageData(buf.image,0,0,0,0,w,h);
-    g.save();g.imageSmoothingEnabled=false;g.drawImage(buf.canvas,0,0,w,h,left,top,w,h);g.restore();
+    g.save();g.imageSmoothingEnabled=false;g.drawImage(buf.canvas,0,0,w,h,left/density,top/density,w/density,h/density);g.restore();
   }
   return {forStage,draw};
 })();

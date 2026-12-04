@@ -2,7 +2,7 @@
 const Landform = (() => {
   const sides=4, divisions=16, count=sides*divisions;
   const styles={
-    quay:{depth:16,flare:.53,ground:'#a79970',rock:'#a19174',floor:'#22535a',mist:'#7ca99e'},
+    quay:{depth:30,flare:.53,ground:'#a79970',rock:'#a19174',floor:'#22535a',mist:'#7ca99e'},
     quarry:{depth:152,flare:1.36,ground:'#916347',rock:'#814c3c',floor:'#51403c',mist:'#947668'},
     grove:{depth:124,flare:1.10,ground:'#646a42',rock:'#655b46',floor:'#344c44',mist:'#587269'},
     core:{depth:170,flare:1.32,ground:'#514b58',rock:'#504453',floor:'#393448',mist:'#62566c'}
@@ -163,12 +163,45 @@ const Landform = (() => {
     }
     g.restore();
   }
-  function draw(g,pt,stage,kit){
+  // Expose short sections of the regional rock face only where neighboring caps differ in height.
+  function terraceFaces(g,pt,stage,material){
+    if(!material.naturalWidth)return;
+    const relief=TerrainRelief.forStage(stage),edges=[];
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||nx>7||ny<0||ny>7)continue;
+      const drop=relief.height(x,y)-relief.height(nx,ny);
+      if(drop<5||pt(nx,ny).y<=pt(x,y).y)continue;
+      const tx=dy*.49,ty=-dx*.49;
+      function point(t,r){
+        const u=x+dx*r+tx*t,v=y+dy*r+ty*t;
+        return pt(u,v,relief.height(u,v)+.25);
+      }
+      for(const span of [[-1,0],[0,1]]){
+        const a=point(span[0],.29),b=point(span[1],.29),c=point(span[1],.7),d=point(span[0],.7);
+        const uv=(value)=>(value+1.5)/10*material.naturalWidth;
+        const u=uv(x+dx*.5)-50+50*(span[0]+1),v=uv(y+dy*.5);
+        edges.push({a,b,c,d,depth:(b.y+d.y)/2,u,v,drop});
+      }
+    }
+    edges.sort((a,b)=>a.depth-b.depth);g.save();g.imageSmoothingEnabled=false;
+    for(const {a,b,c,d,u,v,drop} of edges){
+      g.save();path(g,[a,b,c,d]);g.clip();
+      g.transform((b.x-a.x)/48,(b.y-a.y)/48,(d.x-a.x)/16,(d.y-a.y)/16,a.x,a.y);
+      g.globalAlpha=.80;g.drawImage(material,u,v,50,Math.min(32,drop+6),0,0,48,16);
+      g.fillStyle='rgba(30,32,39,.38)';g.fillRect(0,0,48,16);g.restore();
+      stroke(g,a,b,'rgba(232,224,198,.55)',.85);
+      stroke(g,d,c,'rgba(34,34,37,.45)',1);
+    }
+    g.restore();
+  }
+  function draw(g,pt,stage,kit,density=1){
     const land=mesh(stage),wall=kit.edge.naturalWidth?kit.edge:null;
     const rim=faces(g,pt,land,wall);
     g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
     DistrictArt.surface(g,pt,stage);
-    TerrainRelief.draw(g,pt,stage,DistrictArt.relief(stage));
+    TerrainRelief.draw(g,pt,stage,DistrictArt.relief(stage),density);
+    terraceFaces(g,pt,stage,DistrictArt.ground(stage));
     g.restore();
     const heights=TerrainRelief.forStage(stage);
     const surface=(x,y)=>pt(x,y,heights.height(x,y));
