@@ -170,7 +170,12 @@ def play(page, width, height, capture=None):
     page.locator('[data-skills]').tap()
     assert '개발 예정' in page.locator('#elitePopover').inner_text()
     before=page.locator('[data-mode=move]').bounding_box()
+    portrait=page.get_by_role('button',name=page.evaluate("selection.name+' 토큰 살펴보기'"))
+    portrait.tap()
     page.evaluate("state.captains=state.captains.filter(c=>c!==ally);planAttack(selection,selection);phaseAction()")
+    assert page.get_by_role('dialog').is_visible()
+    page.locator('#inspectClose').tap()
+    assert portrait.evaluate('el=>el===document.activeElement')
     assert page.locator('[data-mode=move]').is_disabled()
     assert page.locator('[data-mode=attack]').is_disabled()
     assert page.evaluate("selection.id==='U01'&&popup==='captain'")
@@ -229,8 +234,21 @@ def play(page, width, height, capture=None):
     page.set_viewport_size({'width':width,'height':height})
     page.wait_for_function('!LandscapeGate.blocked()')
     page.wait_for_function('state.elapsed-state.voyages[0].at>1.25')
+    page.evaluate('tick=()=>{};void 0')
     touch_hull()
     assert page.locator('[data-recruit]').is_visible()
+    routes=page.locator('[data-mine]')
+    def assigned():
+        return [int(el.inner_text().replace('기','')) for el in routes.locator('[data-assigned]').all()]
+    assert assigned()==[1,1,1]
+    page.locator('[data-mine="2"]').tap()
+    loads=assigned()
+    assert loads[2]==0 and abs(loads[0]-loads[1])==1
+    page.locator('[data-mine="1"]').tap()
+    assert assigned()==[3,0,0]
+    page.locator('[data-mine="1"]').tap()
+    page.locator('[data-mine="2"]').tap()
+    assert assigned()==[1,1,1]
     assert page.evaluate("""async () => {
       for(const f of ['union','black_comet','astra']){
         await ShipArt.preload(f).decode();await FigureArt.preloadCrew(f,6).decode()
@@ -264,15 +282,16 @@ def play(page, width, height, capture=None):
         page.touchscreen.tap(pos['x'],pos['y'])
         assert page.evaluate("state.captains.some(c=>c.live&&!c.side&&c.id==='U01')")
     play_returned_token()
-    page.evaluate("phaseAction()")
+    page.evaluate("""window.returning=state.captains.find(c=>c.live&&!c.side&&c.id==='U01');
+      window.homeCell={x:returning.x,y:returning.y};
+      const entry=neighbors(returning.x,returning.y).find(p=>valid(p.x,p.y)&&!isBaseCell(0,p)&&!state.captains.some(u=>u.live&&cellKey(u)===cellKey(p)));
+      Object.assign(returning,entry);if(!entry||!planMove(returning,homeCell))throw Error('no route to berth');phaseAction()""")
     touch_hull()
     page.locator('[data-carrier-page=recall]').tap()
     recall=page.locator('[data-recall=U01]')
     # Keep the carrier tab open while the unit walks back onto its own base.
-    page.evaluate('''window.returning=state.captains.find(c=>c.live&&!c.side&&c.id==='U01');
-      window.homeCell={x:returning.x,y:returning.y}; returning.x--; updateHUD()''')
     assert recall.is_disabled()
-    page.evaluate("returning.route=[homeCell];returning.walkIndex=0;stepElites();updateHUD()")
+    page.evaluate("realTick(.05)")
     assert recall.is_enabled()
     recall.tap()
     assert page.evaluate("state.phase==='action'&&!returning.live&&canRedeploy(0,'U01')")
@@ -309,6 +328,14 @@ def check_combined_orders(page,capture):
     def tile(x,y):
         pos=page.evaluate('xy=>worldPoint(...xy)',[x,y])
         page.touchscreen.tap(pos['x'],pos['y'])
+    def command_marks():
+        return page.evaluate("""() => {
+          const drawn=[],paint=ctx.fillText;
+          ctx.fillText=function(t,...args){if(['#9bf2cf','#ffbd66'].includes(this.fillStyle))drawn.push(t);return paint.call(this,t,...args)};
+          try{TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed,false)}finally{ctx.fillText=paint}
+          return drawn.sort()
+        }""")
+    assert command_marks()==['!','!']
     move()
     assert page.evaluate("lead.teamBonus===.05&&state.passiveCues.some(q=>q.type==='cooperation'&&q.unit===lead)")
     def range_paint():
@@ -330,6 +357,32 @@ def check_combined_orders(page,capture):
     if capture:page.screenshot(path=str(capture/'choose-attack.png'))
     tile(4,5)
     assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3&&lead.route[0].y===4")
+    assert command_marks()==['!','✓']
+    if capture:page.screenshot(path=str(capture/'command-status.png'))
+    for uid,x,y in [('U01',2,4),('B01',4,5)]:
+        tile(x,y)
+        assert page.evaluate('selection.id')==uid
+        name=page.evaluate('selection.name')
+        portrait=page.get_by_role('button',name=name+' 토큰 살펴보기')
+        bounds=portrait.bounding_box()
+        assert min(bounds['width'],bounds['height'])>=44
+        portrait.tap()
+        dialog=page.get_by_role('dialog')
+        assert dialog.locator('.tokenFront strong').inner_text()==name
+        assert dialog.locator('.tokenFront img').get_attribute('src').endswith('/'+uid+'.webp')
+        assert page.evaluate("document.getElementById('app').inert")
+        dialog.locator('#flipToken').tap()
+        assert dialog.locator('.etchedID').inner_text()==uid
+        dialog.locator('[data-skill=passive]').tap()
+        assert dialog.locator('.passiveRow').count()>=1
+        dialog.locator('#inspectClose').tap()
+        assert portrait.evaluate('el=>el===document.activeElement')
+        portrait.press('Enter')
+        assert dialog.locator('.tokenFront').is_visible()
+        page.keyboard.press('Escape')
+        assert dialog.count()==0 and page.evaluate("popup==='captain'&&!$('app').inert&&selection.id")==uid
+        assert page.locator('[data-mode=move]').is_enabled()==(uid=='U01')
+        assert page.evaluate("lead.order.target===foe&&lead.route.length===1")
     # Count the marker and bar paints in a real frame for both fleets.
     assert page.evaluate("""() => {
       for(const side of [0,1])for(const chief of [true,false])spawnTrooper(side,chief);
@@ -367,6 +420,9 @@ def check_combined_orders(page,capture):
       }
       return state.corium[0]===funds+10&&labels(.15).includes('+10')&&!labels(1).includes('+10');
     }""")
+
+    page.evaluate('phaseAction()')
+    assert command_marks()==[]
 
 def check_registry_menu(page):
     # Inject only into this isolated browser page. Old profile data is read through the real loader.
@@ -412,7 +468,7 @@ def main():
             check_registry_menu(page)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, early action completion, sequential move/attack taps and colors, +2 carrier capacity, diagonal cooperation, centered foreman markers and normal trooper bars passed')
+                  'allied/enemy command portrait inspection, front/back, return focus across phases, drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, early action completion, sequential move/attack taps and colors, +2 carrier capacity, diagonal cooperation, centered foreman markers and normal trooper bars passed')
             browser.close()
     finally:
         if server:server.shutdown()

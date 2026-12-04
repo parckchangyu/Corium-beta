@@ -77,7 +77,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.79',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.89',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -99,6 +99,11 @@ export function driveMatch(options) {
       if(state.mineNextSide)summary.push(state.mineNextSide,state.troops.filter(t=>t.mode==='waiting').map(t=>[t.side,t.serial,t.waitAt]),
         state.captains.map(c=>[c.walkSlots,c.order?.target?.serial]));
       if(state.mineWorkers)summary.push(state.captains.map(c=>[c.walkSlots,c.order?.target?.serial]));
+      if(state.nextStep!=null&&state.captains.some(c=>c.motion))summary.push(state.nextStep,state.repairing,
+        state.captains.map(c=>{const m=c.motion;return m&&[m.start,m.goal,m.path,m.actual,m.remaining,m.status,m.arrived,
+          m.adjusted,m.failure,[...m.banned],m.replans,m.waits,c.waitLeft,c.waitSince,c.attackClosed]}));
+      if(state.captains.some(c=>c.counterAttackers))summary.push(state.captains.map(c=>[c.counterFocus?.serial,
+        [...(c.counterAttackers||[])].map(t=>t.serial).sort((a,b)=>a-b),c.lastCounterAt]));
       if(state.redeployRound?.some(locks=>Object.keys(locks).length))summary.push(state.redeployRound);
       if(state.cooldowns)summary.push(state.teams,state.cooldowns,state.passiveMetrics,state.captains.map(u=>[u.lastResonance,u.teamBonus]));
       const bytes=JSON.stringify(summary);let hash=2166136261;

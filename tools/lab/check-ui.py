@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile('w+') as log:
    assert get()['beta']==s['beta']
    page.get_by_text('트루퍼 생산 및 캐리어 수용량',exact=True).click()
    econ=page.locator('#economyForm')
-   econ.locator('[name=mineCrowdingPercent]').fill('12');econ.locator('[name=recruitCost]').fill('57');econ.locator('[name=capacity]').fill('6');econ.locator('[name=expansionCost]').fill('165')
+   econ.locator('[name=deliveryHealPercent]').fill('22');econ.locator('[name=mineCrowdingPercent]').fill('12');econ.locator('[name=recruitCost]').fill('57');econ.locator('[name=capacity]').fill('6');econ.locator('[name=expansionCost]').fill('165')
    econ.locator('button').click();page.wait_for_function("state.labEconomy.recruitCost===57")
    assert get()['beta']==s['beta']
    page.locator('[data-tab=release]').click();page.locator('#showDiff').click();expect(page.locator('#diff')).to_contain_text(str(hp+1))
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile('w+') as log:
    if a.screenshot:page.screenshot(path=a.screenshot)
    page.locator('.play').click();page.set_viewport_size({'width':844,'height':390});page.locator('#homeStart').click();page.locator('#go').click();page.wait_for_function('typeof state==="object" && state?.elapsed>.3')
    assert page.evaluate('state.balanceVersion')==get()['beta']
-   assert page.evaluate('state.factionBalance.union.perAlly===.06 && state.economy.mineCrowdingPercent===12 && state.economy.recruitCost===57 && troopCapacity(0)===6 && troopUpgradePrice(0,2)===165')
+   assert page.evaluate('state.factionBalance.union.perAlly===.06 && state.economy.mineCrowdingPercent===12 && state.economy.recruitCost===57 && state.economy.deliveryHealPercent===22 && troopCapacity(0)===6 && troopUpgradePrice(0,2)===165')
    page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(180);f=page.evaluate('state.elapsed');page.wait_for_timeout(550);assert page.evaluate('state.elapsed')==f
    page.set_viewport_size({'width':844,'height':390});page.wait_for_function('state.elapsed>'+str(f))
    assert errors==[],errors

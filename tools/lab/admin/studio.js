@@ -17,7 +17,7 @@ function strip(parent,items){$(parent).replaceChildren(...items.map(([name,value
 function showEditor(){const id=$('unit').value,k=$('stat').value;if(!id||!k)return;currentEditRev=state.rev;const rows=[state.baseRows,state.labRows,state.betaRows].map(a=>a.find(u=>u.id===id));strip('values',rows.map((u,i)=>[['실험 기준','LAB','BETA'][i],String(u[k])]));$('edit').elements.value.value=rows[1][k];const r=state.rules[id][k];for(const name of ['min','max','step','cap'])$('rule').elements[name].value=r[name];$('rule').elements.locked.checked=r.locked;$('edit').querySelector('button').disabled=r.locked}
 function showEconomy(){
   const level=Number($('carrierLevel').value),fields=$('economyForm').elements,e=state.labEconomy;
-  fields.mineCrowdingPercent.value=e.mineCrowdingPercent;fields.recruitCost.value=e.recruitCost;fields.capacity.value=e.capacity[level];
+  fields.deliveryHealPercent.value=e.deliveryHealPercent;fields.mineCrowdingPercent.value=e.mineCrowdingPercent;fields.recruitCost.value=e.recruitCost;fields.capacity.value=e.capacity[level];
   fields.expansionCost.disabled=level===9;fields.expansionCost.value=e.expansionCost[level]??'';
 }
 for(let i=0;i<10;i++)$('carrierLevel').add(option('Lv.'+(i+1),String(i)));
@@ -25,7 +25,7 @@ $('carrierLevel').onchange=showEconomy;
 $('economyForm').onsubmit=event=>{
   event.preventDefault();
   const level=Number($('carrierLevel').value),fields=event.target.elements,economy=structuredClone(state.labEconomy);
-  economy.mineCrowdingPercent=fields.mineCrowdingPercent.valueAsNumber;economy.recruitCost=fields.recruitCost.valueAsNumber;economy.capacity[level]=fields.capacity.valueAsNumber;
+  economy.deliveryHealPercent=fields.deliveryHealPercent.valueAsNumber;economy.mineCrowdingPercent=fields.mineCrowdingPercent.valueAsNumber;economy.recruitCost=fields.recruitCost.valueAsNumber;economy.capacity[level]=fields.capacity.valueAsNumber;
   if(level<9)economy.expansionCost[level]=fields.expansionCost.valueAsNumber;
   run(()=>act('economy',{economy},currentEditRev));
 };
