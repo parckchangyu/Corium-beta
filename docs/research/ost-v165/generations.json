@@ -1,0 +1,52 @@
+[
+  {
+    "modelId": 2282,
+    "prompt": "Beyond the Unknown. 100 BPM. Create a stylish, confident and futuristic alternative hip-hop anthem for a premium science-fiction strategy video game. Deep punchy 808 bass, sophisticated drum programming, syncopated rhythms, atmospheric synthesizers, experimental electronic textures, charismatic English rap verses and an addictive melodic vocal hook.\n\nThe song should feel effortlessly cool, ambitious, mysterious and modern. Build a strong musical identity with a memorable hook and polished contemporary production.\n\nLyrics should explore ambition, discovery, competition, unexplored planets and mysterious energy beneath the surface. Use subtle metaphors rather than literal video game terminology.\n\nAvoid cheesy gaming lyrics, heroic orchestral arrangements, generic motivational rap and commercial stock music aesthetics. Three-minute complete composition with a clear downbeat, a clean mix, and a loop-compatible final phrase. Original English lyrics and melodic hook.",
+    "settings": {
+      "duration": "180",
+      "song_type": "generated_lyrics",
+      "song_genre": "hip_hop"
+    },
+    "generationId": "01a241e5-51e3-7627-a8dd-f4bbdae13afe"
+  },
+  {
+    "modelId": 2285,
+    "prompt": "Violet Horizon. 105 BPM. Create an atmospheric electronic instrumental soundtrack for an extraterrestrial coastal outpost on an unexplored planet. Spacious shimmering synthesizers, deep but relaxed bass, sophisticated breakbeat percussion, subtle aquatic textures and warm futuristic chord progressions.\n\nCapture the feeling of freedom, discovery, oceanic horizons and the beginning of a new expedition. Maintain a stylish rhythmic groove suitable for extended strategic gameplay.\n\nAtmospheric, immersive, elegant and quietly adventurous. Avoid tropical house clichés, overly cheerful melodies and orchestral adventure music.\n\nStrictly instrumental. No vocals, rap, vocal chops, humming or choir. Three-minute complete composition with a clear downbeat, a clean mix, and a loop-compatible final phrase. Keep headroom for tactical sound effects.",
+    "settings": {
+      "duration": "180",
+      "song_type": "instrumental",
+      "song_genre": "electronic"
+    },
+    "generationId": "01a241e5-bf3d-7d6f-85a0-8585f2f2537f"
+  },
+  {
+    "modelId": 2285,
+    "prompt": "Red Machinery. 125 BPM. Create a sophisticated industrial electronic instrumental soundtrack for a massive extraterrestrial iron quarry surrounded by red dust, unstable cliffs and heavy mining machinery.\n\nUse metallic percussion, mechanical rhythmic patterns, distorted bass textures, powerful electronic drums and restrained industrial synthesizers.\n\nThe music should evoke heavy industry, relentless extraction, resource competition and geological instability. Aggressive but controlled, rhythmic rather than chaotic, dark but stylish.\n\nMaintain enough musical space for combat and mining sound effects. Avoid repetitive harsh noise, excessive distortion and generic cinematic action music.\n\nStrictly instrumental. No vocals, rap, vocal chops, humming or choir. Three-minute complete composition with a clear downbeat, a clean mix, and a loop-compatible final phrase. Keep headroom for tactical sound effects.",
+    "settings": {
+      "duration": "180",
+      "song_type": "instrumental",
+      "song_genre": "electronic"
+    },
+    "generationId": "01a241e7-8da3-7a3a-83e2-c2169ce2304b"
+  },
+  {
+    "modelId": 2285,
+    "prompt": "Living Resonance. 95 BPM. Create an immersive organic electronic instrumental soundtrack for a mysterious alien forest filled with bioluminescent vegetation, interconnected roots and pulsating energy flowing beneath the ground.\n\nCombine organic percussion, intricate rhythmic textures, evolving synthesizer arpeggios, deep resonant bass and delicate atmospheric melodies.\n\nThe environment should feel alive, intelligent, beautiful and unfamiliar. Balance hypnotic rhythmic momentum with a sense of biological mystery and subtle danger.\n\nSophisticated experimental electronic production with spacious arrangements. Avoid traditional fantasy music, ethnic music clichés and overly peaceful meditation music.\n\nStrictly instrumental. No vocals, rap, vocal chops, humming or choir. Three-minute complete composition with a clear downbeat, a clean mix, and a loop-compatible final phrase. Keep headroom for tactical sound effects.",
+    "settings": {
+      "duration": "180",
+      "song_type": "instrumental",
+      "song_genre": "electronic"
+    },
+    "generationId": "01a241e5-b6e4-77ff-a637-d4989d9bcf72"
+  },
+  {
+    "modelId": 2285,
+    "prompt": "Beneath the Core. 115 BPM. Create a dark and powerful experimental electronic instrumental soundtrack for a mysterious planetary core basin containing an incomprehensible source of extraterrestrial energy.\n\nUse immense sub-bass, ominous synthesizer textures, heartbeat-like percussion, controlled dissonance, futuristic rhythmic patterns and evolving low-frequency pulses.\n\nThe atmosphere should communicate overwhelming scale, psychological tension, unknown intelligence and the feeling of approaching something humanity does not understand.\n\nIntense and sophisticated, with controlled musical progression and a strong rhythmic identity. Avoid generic horror music, exaggerated trailer sound effects, orchestral boss battle clichés and excessive EDM drops.\n\nStrictly instrumental. No vocals, rap, vocal chops, humming or choir. Three-minute complete composition with a clear downbeat, a clean mix, and a loop-compatible final phrase. Keep headroom for tactical sound effects.",
+    "settings": {
+      "duration": "180",
+      "song_type": "instrumental",
+      "song_genre": "electronic"
+    },
+    "generationId": "01a241e6-26ca-7002-860b-af8630f52320"
+  }
+]

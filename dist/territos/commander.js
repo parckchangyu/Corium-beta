@@ -77,6 +77,18 @@ function storeProfile() {
   } catch { volatileStorage = true; toast('저장 공간에 접근할 수 없어 이번 세션에서만 진행됩니다'); return false; }
 }
 save = storeProfile;
+function resetCurrentProfile(){
+  if(!activeProfile)return false;
+  try{
+    const db=readProfiles();
+    if(!Object.hasOwn(db,activeProfile))return false;
+    // Replace only gameplay data. Preserve the selected legacy account and its verifier.
+    db[activeProfile].data=SESSION_DEFAULT();
+    localStorage.setItem(PROFILE_DB,JSON.stringify(db));
+    profileDb=db;volatileStorage=false;loadProfile(activeProfile);
+    return true;
+  }catch{return false}
+}
 function loadProfile(name) {
   const base = SESSION_DEFAULT();
   activeProfile = name;
@@ -154,7 +166,7 @@ function selectPreset(slot, faction = prefFaction) {
 }
 function changeFaction(faction) { selectPreset(1, faction); }
 function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();storeProfile()}
-function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);savePreset();renderMenu()}
+function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);savePreset();renderMenu(true)}
 // Only released factions enter recruitment. An optional recruitment flag excludes a released display-only package.
 const Supply={
   duplicateCredit:40,

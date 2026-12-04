@@ -1449,3 +1449,43 @@ test('token swap costs 300 in either phase and insufficient ore leaves both pile
     assert.ok(r("state.corium[0]=300;shuffleFieldHand()&&state.corium[0]===0&&new Set([...state.hand,...state.library]).size===6"));
   }
 });
+
+test('one move swaps a stationary ally along the legal return path, including slower allies',()=>{
+  for(const distance of [1,2,3]){
+    const r=setupOrders();
+    r(`state.troops=[];state.mines=[];state.obstacles=[];Object.assign(a,{x:1,y:4,mov:3});
+      Object.assign(b,{side:0,x:1+${distance},y:4,mov:1});planGuard(b);
+      if(!planMove(a,b))throw Error('move rejected');phaseAction();
+      const trace=[];for(let i=0;i<37;i++){tick(.05);trace.push([cellKey(a),cellKey(b)])}`);
+    assert.ok(r(`a.x===1+${distance}&&b.x===1&&a.y===4&&b.y===4&&trace.every(([x,y])=>x!==y)`));
+  }
+});
+test('replacing an exchange order keeps the stationary ally in place; enemy endpoints stay illegal',()=>{
+  const r=setupOrders();
+  r("state.mines=[];state.obstacles=[];a.x=1;a.y=b.y=4;b.x=2;const foe=b;const enemyLegal=planMove(a,b);b.side=0;planMove(a,b);planMove(a,{x:1,y:3});phaseAction();advance(36)");
+  assert.ok(r("!enemyLegal&&a.y===3&&b.x===2&&b.y===4"));
+});
+test('the crowned stage 20 guardian takes ordered damage, recovers on action end, and can die',()=>{
+  const r=engine();
+  r(`stage=20;start();const boss=state.captains.find(u=>u.boss);
+    const attacker=makeCaptain('U05',0,4,4);state.captains.push(attacker);
+    planAttack(attacker,boss,boss);phaseAction();const before=boss.curhp;
+    function shoot(){const hits=[];orderedStrike(attacker,resolveTile(attacker),boss,hits,100);settleHits(hits)}
+    shoot();const hitHP=boss.curhp;FieldAbilities.emit('actionEnd',boss);const healed=boss.curhp;
+    for(let i=0;i<100&&boss.live;i++)shoot();`);
+  assert.ok(r('boss.hp===Math.round(unitById("A01").hp*1.65)&&hitHP<before&&healed>hitHP&&!boss.live&&boss.curhp===0'));
+});
+test('reset replaces just the current profile with fresh-game defaults and persists after reload',()=>{
+  const other={data:{credits:777}};
+  const db=storage({corium_profiles_v15:JSON.stringify({other,pilot:{hash:'existing',salt:'abc',data:{faction:'astra',unlocked:20,credits:9999,master:true,owned:{astra:['A20']},menuPrefs:{fps:30},growth:{A20:{level:12,tier:2}}}}})});
+  const session=storage({corium_session_v15:'pilot'}),r=engine(db,session);
+  assert.equal(r('resetCurrentProfile()'),true);
+  const data=JSON.parse(db.getItem('corium_profiles_v15'));
+  assert.deepEqual(data.other,other);assert.equal(data.pilot.hash,'existing');
+  assert.ok(engine(db,session)('stage===1&&unlocked===1&&deck.length===6&&profileData.credits===350&&!profileData.master&&!profileData.owned.astra.includes("A20")&&profileData.menuPrefs.fps===60&&Object.keys(profileData.growth).length===0'));
+});
+test('reset leaves current progress intact when storage rejects the replacement',()=>{
+  const db=storage(),r=engine(db);r('profileData.credits=888;storeProfile()');
+  db.setItem=()=>{throw Error('unavailable')};
+  assert.ok(r('!resetCurrentProfile()&&profileData.credits===888'));
+});

@@ -1,0 +1,67 @@
+[
+  {
+    "title": "Beyond the Unknown",
+    "path": "assets/audio/beyond-the-unknown.m4a",
+    "seconds": 177.6,
+    "bytes": 2932984,
+    "lufs": -20.07,
+    "truePeakDbtp": -5.9,
+    "sourceSha256": "363ac9fb72bd5c5d551c277e092dba3c5d9528c730eb46913f6ab5deb0686cc9",
+    "sha256": "fcf56ac5b61080ff95a58a794b2ba27c4e823bd202fa17a6bd3f0b3116dda4c6",
+    "crossfadeSamples": 6615,
+    "trimStartSamples": 2425,
+    "trimEndSamples": 8528
+  },
+  {
+    "title": "Violet Horizon",
+    "path": "assets/audio/violet-horizon.m4a",
+    "seconds": 171.884,
+    "bytes": 2891782,
+    "lufs": -21.05,
+    "truePeakDbtp": -7.02,
+    "sourceSha256": "2d424f7b47cb25fd21466837a03b54bbeee79aedf13e526e830e501c963ffc75",
+    "sha256": "aec52aac67ebf2ab34796d9a42987b844a50d5928340f89b531b3418b3c2d930",
+    "crossfadeSamples": 12600,
+    "trimStartSamples": 30649,
+    "trimEndSamples": 45518
+  },
+  {
+    "title": "Red Machinery",
+    "path": "assets/audio/red-machinery.m4a",
+    "seconds": 173.725,
+    "bytes": 2892447,
+    "lufs": -21.03,
+    "truePeakDbtp": -5.19,
+    "sourceSha256": "62c6ede24ce6767a93b1efe5840d78461d451a7cdbb6ae30e009866747fa8037",
+    "sha256": "fbdf3d3dd4d45a9154b5df245b26452ed7f6007674f567ab9c2ab3cb35e0686a",
+    "crossfadeSamples": 10584,
+    "trimStartSamples": 0,
+    "trimEndSamples": 13136
+  },
+  {
+    "title": "Living Resonance",
+    "path": "assets/audio/living-resonance.m4a",
+    "seconds": 175.044,
+    "bytes": 2878517,
+    "lufs": -21.04,
+    "truePeakDbtp": -5.35,
+    "sourceSha256": "ac97aee92a32e2b631b353678433ec0e50fd333ac1c21976b5fb579d913f034f",
+    "sha256": "3da39fa43c6624bfde7d62a46f4db22910f525d4f2d9e635823dfde847e434b6",
+    "crossfadeSamples": 13926,
+    "trimStartSamples": 0,
+    "trimEndSamples": 0
+  },
+  {
+    "title": "Beneath the Core",
+    "path": "assets/audio/beneath-the-core.m4a",
+    "seconds": 175.304,
+    "bytes": 2934076,
+    "lufs": -21.05,
+    "truePeakDbtp": -6.86,
+    "sourceSha256": "7547e31fd7668882e8a6c2432d6471851da8aeeb4e3eb56367f1157f6104e3e2",
+    "sha256": "e0affc3c39076cc9a7c77ed123d500cd316f169a423874071348d63366d29012",
+    "crossfadeSamples": 11504,
+    "trimStartSamples": 0,
+    "trimEndSamples": 14000
+  }
+]

@@ -139,6 +139,7 @@
       "prompt": "docs/sound-violet-tide.md", "use": "해안 교두보 및 해안 광구 스테이지 1–3 배경음악",
       "sha256": {"dist/assets/audio/violet-tide.m4a":"a300f7400eacc50981cb7c873d4c777fea103f7a960a57a9be0e2683fa46a446"}
     },
+    {"id": "territos-season-one-ost", "files": ["dist/assets/audio/beyond-the-unknown.m4a", "dist/assets/audio/violet-horizon.m4a", "dist/assets/audio/red-machinery.m4a", "dist/assets/audio/living-resonance.m4a", "dist/assets/audio/beneath-the-core.m4a"], "source": "Artlist Lyria 3 Pro · CORIUM 시즌 1 직접 생성 · 원본·배포 해시는 docs/research/ost-v165/masters.json", "rights": "Artlist Max Business 직접 생성 AI Output", "prompt": "docs/research/ost-v165/generations.json", "use": "메인 테마 및 테리토스 4개 지역 BGM", "sha256": {"dist/assets/audio/beyond-the-unknown.m4a": "fcf56ac5b61080ff95a58a794b2ba27c4e823bd202fa17a6bd3f0b3116dda4c6", "dist/assets/audio/violet-horizon.m4a": "aec52aac67ebf2ab34796d9a42987b844a50d5928340f89b531b3418b3c2d930", "dist/assets/audio/red-machinery.m4a": "fbdf3d3dd4d45a9154b5df245b26452ed7f6007674f567ab9c2ab3cb35e0686a", "dist/assets/audio/living-resonance.m4a": "3da39fa43c6624bfde7d62a46f4db22910f525d4f2d9e635823dfde847e434b6", "dist/assets/audio/beneath-the-core.m4a": "e0affc3c39076cc9a7c77ed123d500cd316f169a423874071348d63366d29012"}},
     {
       "id": "test-evidence", "files": ["dist/playtest/*"],
       "source": "CORIUM 테스트 캡처 및 과거 전달용 압축물. 포함 자료의 권리는 각 원본과 동일", "rights": "개발 검증 자료 · 공개 빌드 제외",

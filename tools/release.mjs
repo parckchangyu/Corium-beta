@@ -27,7 +27,8 @@ const oldScores=['territos-exploration','tidemark-shift'];
 const sectorScores=['first-light','oxide-freight','sapwood-echo','core-watcher'];
 async function gameFiles(dir){
   const audio=(await regularFile(dir,'territos/v17/sound.js')).toString();
-  const scores=audio.includes("'first-light'")?sectorScores:oldScores;
+  const scores=audio.includes("'first-light'")?[...sectorScores]:[...oldScores];
+  if(audio.includes("'beyond-the-unknown'"))scores.push('beyond-the-unknown','violet-horizon','red-machinery','living-resonance','beneath-the-core');
   const html=(await regularFile(dir,'index.html')).toString();
   const roster=canonicalUnits((await regularFile(dir,'territos/captains.js')).toString());
   if(roster.some(u=>!(/^[A-Z][A-Z0-9_]*[0-9]$/.test(u.id)&&/^[a-z][a-z0-9_]*$/.test(u.faction))))throw Error('Invalid art identifier');
