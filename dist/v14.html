@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>CORIUM | TERRITOS SEASON 01 · v0.14</title>
+<link rel="stylesheet" href="./territos/battle.css">
+<link rel="stylesheet" href="./territos/v16/landscape.css">
+<script src="./territos/v16/landscape.js"></script>
+</head>
+<body>
+<aside id="orientationGate" hidden aria-live="polite"><div><div class="rotateMark" aria-hidden="true"></div><h1>가로로 돌려서 플레이해 줘</h1><p>가로 화면에서 작전이 이어져.</p></div></aside>
+<div id="app">
+<canvas id="stage">
+</canvas>
+<div id="hud">
+<div class="score" id="score0">◆ 300 <span class="tiny">연합국</span>
+</div>
+<div class="center">
+<div id="phaseLabel" class="tiny">ROUND 01 · COMMAND</div>
+<div id="timerText" class="title">00:30</div>
+<div id="timebar">
+<div id="timefill">
+</div>
+</div>
+</div>
+<div class="score" id="score1">◆ 300 <span class="tiny">ENEMY</span>
+</div>
+</div>
+<div id="left">
+</div>
+<div id="toolbar">
+<button id="pauseBtn" title="일시정지">Ⅱ</button>
+<button id="soundBtn" title="사운드">♪</button>
+<button id="zoomIn" title="확대">＋</button>
+<button id="zoomOut" title="축소">－</button>
+<button id="homeCam" title="전장 맞춤">⌖</button>
+<button id="readyBtn" class="ready">준비 완료</button>
+</div>
+<div id="drawer">
+<div id="drawerHead">
+<b id="drawerTitle">출격 대기 · 2 / 3</b>
+<button id="drawerClose">닫기 ×</button>
+</div>
+<div id="tags">
+</div>
+<div class="drawerActions">
+<button id="shuffleBtn">⟳ 손패 섞기 · ◆ 50</button>
+<button id="manifestBtn">탑승 명단 8기</button>
+</div>
+</div>
+<div id="modal">
+</div>
+<div id="notice">캐리어 출격·철수 구역: 해안 중앙 4칸 · 유닛을 터치하여 명령</div>
+<div id="stageLock">⌖ 전체 시점 고정 · 확대 시에만 드래그</div>
+<div id="toast">
+</div>
+<div id="main">
+<div class="menuWrap">
+<div class="menuLeft">
+<div class="tiny">TERRITOS · SEASON ONE · v0.14</div>
+<h1>CORIUM</h1>
+<div class="tiny" style="line-height:1.6">미지의 행성 테리토스.<br>코리움 자원을 둘러싼 세 세력의 첫 충돌.</div>
+<button id="menuPlay">▶ 작전 시작</button>
+<button id="menuDeck">◈ 덱 편성</button>
+<button id="menuStages">▤ 시즌 작전</button>
+<button id="menuSettings">⚙ 설정</button>
+</div>
+<div class="menuRight" id="menuPanel">
+</div>
+</div>
+</div>
+</div>
+<script src="./territos/captains.js">
+</script>
+<script src="./territos/battle-v14.js">
+</script>
+</body>
+</html>

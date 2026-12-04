@@ -1,0 +1,73 @@
+"""Compare a complete, seeded browser battle to the exact archived game's Node runner."""
+
+import argparse
+import functools
+import json
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import subprocess
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = """
+import {scenarioFor,simulate,driveMatch,seeded,readRoster} from './tools/lab/sim.mjs';
+const units=readRoster();
+const cases=[[1,0,0],[7,2,1],[10,1,0]].map(([stage,pair,leg])=>{
+  const scenario=scenarioFor({units,seed:17319,stage},pair,leg);
+  return {scenario,expected:simulate({units,scenario})};
+});
+const controller='(options) => {const seeded='+seeded.toString()+';return ('+driveMatch.toString()+')(options)}';
+process.stdout.write(JSON.stringify({cases,controller}));
+"""
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--executable", help="Use this installed browser binary.")
+    args = parser.parse_args()
+    fixture = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", FIXTURE], cwd=ROOT))
+    handler = functools.partial(QuietHandler, directory=str(ROOT / "dist"))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = getattr(playwright, args.engine).launch(executable_path=args.executable)
+        try:
+            for case in fixture["cases"]:
+                page = browser.new_page(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+                faults = []
+                page.on("pageerror", lambda error: faults.append(str(error)))
+                # Control the clock for both runtimes. Playwright actionability still needs native
+                # animation frames, so hold only the game's named frame callback.
+                page.add_init_script("""{
+                    const raf = window.requestAnimationFrame.bind(window);
+                    window.requestAnimationFrame = cb => cb.name === 'frame' ? 0 : raf(cb);
+                }""")
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.locator("#homeStart").click()
+                page.locator("#go").click()
+                assert page.evaluate("state.phase==='command' && $('main').classList.contains('hide')")
+                actual = page.evaluate(fixture["controller"], case["scenario"])
+                expected = case["expected"]
+                for key, value in actual.items():
+                    assert value == expected[key], (key, value, expected[key])
+                assert actual["snapshots"][0][0] == 0 and actual["snapshots"][-1][0] > 600
+                assert actual["engineWinner"] is not None, actual
+                assert not faults, faults
+                print(f"{args.engine} {browser.version}, stage {case['scenario']['stage']}: "
+                      f"{actual['reason']}, ore {actual['corium']}, snapshots {actual['snapshots']}")
+                page.close()
+        finally:
+            browser.close()
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

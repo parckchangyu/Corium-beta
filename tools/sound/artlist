@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# Explicit project-scoped config also works when a CLI session hasn't trusted the repository yet.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+server=$(python3 -c 'import json,sys,tomllib; print("mcp_servers.Artlist.url="+json.dumps(tomllib.load(open(sys.argv[1],"rb"))["mcp_servers"]["Artlist"]["url"]))' "$root/.codex/config.toml")
+case "${1:-status}" in
+  status) exec codex -c "$server" mcp get Artlist --json ;;
+  login) exec codex -c "$server" mcp login Artlist ;;
+  session) shift; cd "$root"; exec codex -c "$server" "$@" ;;
+  *) echo "Usage: tools/sound/artlist [status|login|session]" >&2; exit 2 ;;
+esac

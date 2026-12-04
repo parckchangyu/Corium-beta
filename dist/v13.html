@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1620">
+  <meta name="description" content="CORIUM: 캡틴을 지휘하고 채굴로를 장악하는 동시 턴제 전술 게임. AI와 플레이하는 검증 빌드.">
+  <title>CORIUM — Tactical Extraction</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230c1720'/%3E%3Cpath d='M20 5 32 16 25 34 12 29 8 15Z' fill='%23ad98e3'/%3E%3Cpath d='m20 5 1 20 4 9 7-18Z' fill='%236f60b6'/%3E%3C/svg%3E">
+  <link rel="preload" href="./assets/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./lobby-v13.css">
+  <link rel="stylesheet" href="./battle-v13.css">
+<link rel="stylesheet" href="./territos/v16/landscape.css">
+<script src="./territos/v16/landscape.js"></script>
+</head>
+<body>
+<aside id="orientationGate" hidden aria-live="polite"><div><div class="rotateMark" aria-hidden="true"></div><h1>가로로 돌려서 플레이해 줘</h1><p>가로 화면에서 작전이 이어져.</p></div></aside>
+ <div id="portrait-note">가로 화면으로 돌리면 전장과 명령을 더 크게 볼 수 있어요.</div>
+ <div id="game-shell" class="is-lobby">
+  <header class="hud">
+   <section class="resource own" aria-label="아군 코리움"><div class="resource-top"><span class="team-mark"></span>아군 코리움 <small id="own-carrier-site">SITE A</small></div><div class="resource-amount"><span class="corium-icon">◆</span><strong id="own-money">300</strong><span class="goal">/ <b class="goal-number">5,000</b></span></div><div class="resource-track"><i id="own-progress"></i></div><small class="resource-note" id="reserved-money">채굴한 자원은 캐리어에 반납해야 확보됩니다</small></section>
+   <section class="phase-panel" aria-label="페이즈 타이머"><div class="phase-top"><span id="turn-label">TURN 01</span><strong id="phase-name">작전 대기</strong><span id="clock-label">00:00</span></div><div class="phase-main"><span id="phase-caption">COMMAND PHASE</span><strong id="time-left">30<span>초</span></strong></div><div class="phase-track" role="progressbar" aria-label="명령 시간" aria-valuemin="0" aria-valuemax="30" aria-valuenow="30"><i id="time-bar"></i><div class="phase-ticks"></div></div></section>
+   <div class="ready-controls"><button id="ready-button" type="button" aria-pressed="false">준비 완료</button><span id="ready-status">상대 대기</span></div>
+   <section class="resource enemy" aria-label="상대 코리움"><div class="resource-top"><span class="team-mark"></span>상대 코리움 <small id="enemy-carrier-site">SITE C</small></div><div class="resource-amount"><span class="corium-icon">◆</span><strong id="enemy-money">300</strong><span class="goal">/ <b class="goal-number">5,000</b></span></div><div class="resource-track"><i id="enemy-progress"></i></div><small class="resource-note">상대의 명령은 실행 전까지 비공개</small></section>
+
+  </header>
+  <nav class="hud-actions" aria-label="게임 설정"><button id="home-button" class="icon-button" title="메인 메뉴" aria-label="메인 메뉴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button><button id="sound-button" class="icon-button active" aria-pressed="true" title="사운드 끄기" aria-label="사운드 끄기"></button><button id="settings-button" class="icon-button" aria-label="설정" title="설정" aria-expanded="false" aria-controls="settings-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></button><button id="pause-button" class="icon-button" title="일시정지" aria-label="일시정지"></button><div id="settings-menu" hidden><button id="help-button" class="icon-button" title="게임 방법" aria-label="게임 방법"></button><button id="fullscreen-button" class="icon-button" title="전체 화면" aria-label="전체 화면"></button></div></nav>
+  <main>
+   <aside class="roster-panel">
+    <div class="section-label"><span>CAPTAINS</span><b id="captain-count">0 / 3</b></div>
+    <div class="roster" id="roster"></div>
+    <div class="fleet-status"><div class="section-label"><span>TROOPERS</span><b id="trooper-count">3 / 6</b></div><div class="production-track"><i id="production-bar"></i></div><div class="production-details"><span id="production-text">생산 대기</span><b>+3</b></div><div class="upgrade-pips" id="upgrade-summary"></div></div>
+    <div class="field-manual"><span>FIELD MANUAL</span><p id="context-hint">독태그를 선택하고 출격을 예약하세요.</p></div>
+    <div class="build-stamp"><span>LOCAL AI</span><b>PLAYTEST 0.13</b></div>
+   </aside>
+   <section class="battlefield" aria-label="8×8 코리움 섬 전장">
+    <canvas id="battlefield" tabindex="0" aria-label="전장. 캡틴이나 캐리어를 선택하거나 빈 사이트를 눌러 이동을 예약하세요."></canvas>
+    <div class="camera-tools" aria-label="전장 보기">
+     <button id="zoom-out-button" aria-label="축소" title="축소">−</button>
+     <button id="zoom-reset-button" aria-label="전장 맞춤" title="전장 맞춤"><span id="zoom-label">100%</span></button>
+     <button id="zoom-in-button" aria-label="확대" title="확대">+</button>
+     <button id="routes-button" aria-label="채굴 경로 표시" title="채굴 경로 표시"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="4" cy="15" r="2"/><circle cx="16" cy="5" r="2"/><path d="M6 15h5a3 3 0 0 0 0-6H9a2 2 0 0 1 0-4h5"/></svg></button>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div class="field-bottom"><span id="field-status">A · C 대치 중</span><span id="event-line">채굴로를 확보하고 코리움을 모으세요.</span><span class="orientation-label">내 캐리어 · 7시</span></div>
+    <div id="phase-flash" class="phase-flash" aria-hidden="true"><span></span><strong></strong></div>
+   </section>
+  </main>
+  <section class="context-panel" role="dialog" aria-labelledby="panel-title" hidden>
+   <div class="context-heading"><div><span id="panel-kicker">CARRIER PERSONNEL</span><h2 id="panel-title">출격 대기실</h2></div><div id="panel-summary"></div><button id="deselect-button" class="subtle-button" aria-label="닫기">닫기</button></div>
+   <div id="context-content"></div>
+  </section>
+  <section id="hand-tray" class="hand-tray" aria-label="출격 독태그" hidden>
+   <div class="hand-display"><div id="hand-summary" class="hand-summary"></div><div id="hand-content"></div></div>
+   <div class="hand-tools"><button id="hand-close-button" type="button" aria-label="독태그 닫기" class="hand-close">닫기 <span aria-hidden="true">×</span></button><button id="shuffle-button" type="button" data-do="shuffle"><span>손패 섞기</span><small id="shuffle-price">◆ 50</small></button><button type="button" data-do="deck">탑승 명단 <small>8</small></button><span id="hand-budget"></span></div>
+  </section>
+  <section id="lobby-root" aria-label="메인 메뉴"></section>
+  <div id="drag-tag" aria-hidden="true" hidden></div>
+  <div class="modal-shade" id="modal-shade">
+   <section class="modal briefing" id="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section>
+  </div>
+ </div>
+ <noscript>이 게임은 JavaScript가 필요합니다. 브라우저에서 JavaScript를 허용해 주세요.</noscript>
+ <script type="module" src="./app.js"></script>
+</body>
+</html>

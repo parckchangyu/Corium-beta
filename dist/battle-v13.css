@@ -1,0 +1,89 @@
+/* Floating, frameless hand. Only tags and tools receive pointer events. */
+#game-shell{--dock-height:0px}
+.hand-tray[hidden],#game-shell.is-lobby .hand-tray{display:none!important}
+.hand-tray{position:absolute;z-index:8;left:clamp(76px,8cqw,144px);right:clamp(80px,7cqw,126px);bottom:0;display:flex;align-items:flex-end;gap:clamp(10px,2cqw,34px);padding:0 0 15px;pointer-events:none;isolation:isolate;animation:hand-rise .3s cubic-bezier(.18,.82,.23,1)}
+@keyframes hand-rise{from{opacity:0;transform:translateY(90px)}to{opacity:1;transform:translateY(0)}}
+.hand-display{min-width:0;flex:1;position:relative}
+.hand-summary{text-align:center;color:#dbd6bb;font-size:clamp(11px,.9cqw,15px);letter-spacing:.06em;text-shadow:0 1px 4px #00131e,0 0 8px #00131e;margin:0 0 13px;pointer-events:none}
+#hand-content{position:relative;min-width:0}
+.hand-fan{display:flex;align-items:flex-end;justify-content:center;gap:clamp(8px,1.2cqw,20px);min-height:125px;overflow:visible}
+.hand-tray .dogtag-wrap{position:relative;flex:0 0 auto;width:clamp(94px,10.4cqw,160px);height:clamp(150px,16.5cqw,254px);max-width:none;min-width:0;aspect-ratio:auto;transform:translateY(var(--lift)) rotate(var(--fan));transform-origin:50% 115%;pointer-events:auto;isolation:isolate;transition:transform .16s ease,filter .16s}
+.hand-tray .dogtag-wrap:has(.flipped){z-index:4;transform:translateY(-7px) rotate(0deg)}
+.hand-tray .dogtag-wrap:focus-within{z-index:5}
+.hand-tray .dogtag,.hand-tray .dogtag.flipped{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;justify-content:space-between;width:100%;height:100%;min-height:0;padding:22px 7px 10px;transform:none;translate:none;overflow:hidden;cursor:grab;border:1px solid #d4d6c8;border-bottom-color:#536963;border-radius:21% 21% 14% 14% / 12% 12% 9% 9%;background:repeating-linear-gradient(169deg,transparent 0 3px,#172b2410 4px,transparent 5px 9px),linear-gradient(124deg,#e6e6d7 0%,#8b9c96 17%,#cbd2c3 36%,#80948d 78%,#b8c5ba 100%);box-shadow:inset 2px 2px #fff8dfb5,inset -3px -3px #354f48,inset 0 0 0 4px #bac2ae,0 10px 17px #03161e8c;transition:box-shadow .14s,filter .14s}
+.hand-tray .dogtag:before{top:8px;left:calc(50% - 5px);width:10px;height:5px;aspect-ratio:auto;border-radius:9px;background:#172c2a;box-shadow:inset 0 2px 2px #000b,0 1px #f5f4dd}
+.hand-tray .dogtag:after{display:none}
+.hand-tray .dogtag-wrap:before{content:"";position:absolute;z-index:-1;left:calc(50% - 14px);top:-14px;width:28px;height:30px;border:2px dotted #d3d5bd;border-radius:50%;transform:rotate(-22deg);box-shadow:1px 1px 2px #061a21b3;pointer-events:none}
+.hand-tray .dogtag img{display:block;flex:1;min-height:0;width:100%;height:auto;max-height:72%;aspect-ratio:auto;object-fit:cover;object-position:50% 30%;border:1px solid #30453e;border-radius:7px 7px 2px 2px;box-shadow:inset 0 0 5px #0008;image-rendering:auto}
+.hand-tray .tag-info{display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;width:100%;margin-top:7px;container-type:normal}
+.hand-tray .tag-name{display:block;max-width:100%;font-size:clamp(10px,.95cqw,15px);font-weight:800;letter-spacing:-.04em;line-height:1.15;white-space:normal;overflow-wrap:anywhere;color:#1e3029;text-shadow:0 1px #edf0df}
+.hand-tray .tag-price{font-size:clamp(11px,1.08cqw,17px);font-weight:800;line-height:1.1;color:#263e33}
+.hand-tray .tag-price.expensive{color:#6e3933}
+.hand-tray .tag-role,.hand-tray .tag-number{display:none}
+.hand-tray .dogtag.selected{box-shadow:inset 2px 2px #fff2bb,inset -3px -3px #4c6045,inset 0 0 0 4px #c3c49d,0 0 0 2px #dfc27b,0 12px 20px #041b23cc}
+.hand-tray .tag-info-button{display:grid;place-items:center;position:absolute;top:4px;right:4px;width:25px;height:25px;min-height:0;border-radius:6px;border:1px solid #a8bbad;color:#f2ecd5;background:#213d39ed;box-shadow:0 2px 4px #0c211c55;z-index:3;cursor:pointer;padding:4px}
+.hand-tray .tag-info-button svg{width:16px;height:16px;pointer-events:none}
+.hand-tray .tag-info-button:before{display:none}
+.hand-tray .dogtag.flipped{justify-content:center;padding:25px 8px 11px;cursor:pointer}
+.hand-tray .dogtag.flipped .tag-back{width:100%;display:grid;gap:3px;align-content:center;padding:0;min-width:0}
+.hand-tray .dogtag.flipped .tag-back h3{font-size:clamp(11px,1cqw,16px);line-height:1.15;margin:0 0 4px;padding:0;overflow-wrap:anywhere;color:#22392f}
+.hand-tray .tag-back span,.hand-tray .tag-back span b{font-size:clamp(10px,.88cqw,14px);line-height:1.12;color:#283d31}
+.hand-tray .tag-back span{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #455d4f29;padding:1px 0;gap:5px}
+.hand-tray .hand-empty{width:100%;height:140px;display:grid;place-items:center;white-space:normal;color:#edf0df;font-size:14px;text-shadow:0 2px 5px #08131e;background:radial-gradient(ellipse,#06232e88,transparent 70%)}
+.hand-tools{flex:0 0 clamp(112px,11cqw,172px);display:flex;flex-direction:column;gap:7px;align-items:stretch;pointer-events:auto;padding-bottom:8px}
+.hand-tools button{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:38px;padding:9px 12px;border:1px solid #a5ab8d;border-radius:4px;color:#e7e0c4;background:linear-gradient(130deg,#344942ee,#132d32f0);box-shadow:0 3px 13px #07181c80,inset 0 1px #e5eac21a;font-size:clamp(12px,.93cqw,15px);font-weight:650}
+.hand-tools button:hover:not(:disabled){border-color:#e1cb8d;color:#fff0c0;background:#38554c}
+.hand-tools button small{white-space:nowrap;font-size:11px;font-weight:500;color:#dcc791}
+.hand-tools .hand-close{align-self:flex-end;min-height:28px;padding:5px 8px;width:auto;border:0;box-shadow:none;background:#09232ba8;font-size:12px;color:#c7d4ca}
+.hand-close span{font-size:20px;line-height:10px}
+#hand-budget{text-align:right;font-size:clamp(10px,.72cqw,12px);color:#c2cfc6;text-shadow:0 1px 3px #00131a}
+.tray-reservations{display:flex;justify-content:center;gap:7px;position:absolute;bottom:calc(100% + 38px);left:0;right:0;pointer-events:auto;flex-wrap:wrap}
+.tray-reservations button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 9px;color:#e9dbb1;background:#17343ce8;border:1px solid #beab75;border-radius:4px;min-height:35px;max-width:150px;font-size:12px;box-shadow:0 3px 8px #00151d70}
+.tray-reservations small{font-size:10px;color:#b8c7b6}
+.captain-slot.pending{border-color:#c5aa66;background:#2c3e36;box-shadow:0 0 0 1px #c5aa6633;opacity:1}
+.captain-slot.pending>img{opacity:.65;filter:saturate(.7)}
+.pending-badge{position:absolute;top:0;left:0;right:0;padding:2px 0;color:#fff0b4;background:#4d4932eb;text-align:center;font-size:clamp(9px,.7cqw,12px);line-height:1.1;font-weight:700;z-index:1}
+.pending-name{position:absolute;left:0;right:0;bottom:0;padding:10px 2px 2px;color:#eee8cf;background:linear-gradient(transparent,#15231eef);font-size:clamp(9px,.65cqw,12px);font-weight:650;line-height:1.1;text-align:center;overflow-wrap:anywhere}
+.empty-label{font-size:clamp(9px,.65cqw,12px)}
+.slot-info strong{white-space:normal;overflow-wrap:anywhere;line-height:1.12}
+.modal[data-mode=deck]{width:min(78%,820px);max-height:92%;padding:clamp(13px,2cqw,28px);background:linear-gradient(135deg,#213b3be8,#102830e8);backdrop-filter:blur(7px);border:1px solid #b4ba9b88;box-shadow:0 20px 80px #01121b99,inset 0 0 0 3px #364b4138;border-radius:6px}
+.modal[data-mode=deck] h2{font-size:clamp(22px,2.5cqw,36px)}
+.modal[data-mode=deck] .modal-eyebrow{font-size:11px;margin-bottom:6px}
+.modal[data-mode=deck]>p{font-size:clamp(11px,1cqw,15px);margin:6px 0 12px;line-height:1.3}
+.deck-inspection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,auto);gap:clamp(6px,1cqw,14px);margin-top:10px}
+.deck-member{min-width:0;padding:6px;background:#0c222b88;border:1px solid #6a857266;border-radius:3px}
+.deck-member img{height:clamp(48px,14cqh,118px);width:100%;aspect-ratio:auto;object-fit:cover;object-position:50% 28%;image-rendering:auto;border-radius:2px}
+.deck-member strong{font-size:clamp(10px,.9cqw,14px);line-height:1.15;white-space:normal;overflow-wrap:anywhere;margin:5px 0 3px}
+.deck-member span{display:block;font-size:clamp(9px,.78cqw,12px);line-height:1.15;color:#bdcdc3}
+.deck-member.pending{border-color:#d5bb7e}
+.modal[data-mode=deck] .modal-actions{margin-top:12px;justify-content:center}
+.modal[data-mode=deck] .modal-actions button{max-width:230px;min-height:32px;font-size:13px;padding:7px 18px}
+.next-stage-note{padding:8px 12px;border-left:2px solid #cab47d;background:#203f3b;color:#d1e9d8!important}
+@media(hover:hover){.hand-tray .dogtag-wrap:hover{transform:translateY(-12px) rotate(0deg);z-index:4}}
+@media(max-height:500px) and (orientation:landscape){
+ .hand-tray{left:72px;right:77px;gap:10px;padding-bottom:9px}
+ .hand-summary{font-size:11px;margin-bottom:10px}
+ .hand-tray .dogtag-wrap{width:94px;height:150px}
+ .hand-tray .dogtag,.hand-tray .dogtag.flipped{padding-top:19px;padding-bottom:7px}
+ .hand-tray .dogtag.flipped{padding:23px 7px 8px}
+ .hand-tray .tag-info{margin-top:5px;gap:2px}
+ .hand-tray .tag-back span,.hand-tray .tag-back span b{font-size:10px}
+ .hand-tray .dogtag.flipped .tag-back{gap:2px}
+ .hand-tray .dogtag.flipped .tag-back h3{margin-bottom:3px;font-size:10px}
+ .hand-tools{flex-basis:103px;gap:5px;padding-bottom:5px}
+ .hand-tools button{min-height:31px;padding:7px 8px;font-size:11px}
+ .hand-tools button small{font-size:10px}
+ .tray-reservations{bottom:calc(100% + 28px)}
+ .tray-reservations button{font-size:10px;min-height:27px;padding:4px 6px}
+ .modal[data-mode=deck]{width:77%;padding:12px;max-height:93%}
+ .deck-inspection{gap:5px;margin-top:7px}
+ .deck-member{padding:4px}
+ .deck-member img{height:51px}
+ .modal[data-mode=deck] .modal-actions{margin-top:8px}
+}
+@media(max-width:560px){.hand-tray{left:65px;right:10px;gap:5px}.hand-tray .dogtag-wrap{width:78px;height:142px}.hand-fan{gap:5px}.hand-tools{flex-basis:88px}.hand-tray .tag-name{font-size:9px}.hand-tools button{font-size:10px;padding:5px}.hand-tray .dogtag.flipped .tag-back span{font-size:9px}.hand-summary{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.hand-tray{animation:none}.hand-tray .dogtag-wrap{transition:none}}
+
+/* Result rewards remain readable at both landscape sizes. */
+.match-reward{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:16px 0}
+.match-reward>span{font-size:12px;color:#a8bdbb}

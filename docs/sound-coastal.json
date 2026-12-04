@@ -1,0 +1,180 @@
+{
+  "instrumentLibrary": {
+    "creator": "Versilian Studios, Sam Gossner and contributors",
+    "title": "VS Chamber Orchestra 2 Community Edition",
+    "page": "https://github.com/sgossner/VSCO-2-CE",
+    "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+    "license": "CC0-1.0",
+    "files": {
+      "license": {
+        "path": "LICENSE",
+        "sha256": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
+      },
+      "cello": {
+        "path": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+        "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8"
+      },
+      "viola": {
+        "path": "Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav",
+        "sha256": "61ab4cfc0ea90c683433a7c50b3bb4fa86a81c9d4854589562707d54ed028349"
+      },
+      "horn": {
+        "path": "Brass/F Horn/sus/MOHorn_sus_A2_v1_1.wav",
+        "sha256": "897ffa7cfdf4e0413e4c80e7fa935f28e0a0971691e112f1516c6102da61809f"
+      },
+      "harp": {
+        "path": "Strings/Harp/KSHarp_D4_mf.wav",
+        "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7"
+      },
+      "piano": {
+        "path": "Keys/Upright Nr1/UR1_C3_pp_RR1.wav",
+        "sha256": "2fbe80d44b96c24980762eb805594cff6b84a5b4ed06ddfed70a8f8c692b856f"
+      },
+      "marimba": {
+        "path": "Percussion/Marimba/Marimba_hit_Outrigger_C4_loud_01.wav",
+        "sha256": "4af539d47a452d7fad26e171b1c8adcca272cee97191f040d192680462c880b8"
+      },
+      "glock": {
+        "path": "Percussion/Glock/glock_medium_C5.wav",
+        "sha256": "635f898e0bcb6975b96b18efd9c896f6f1b97ff12174a339ada4814e49675660"
+      },
+      "drum": {
+        "path": "Percussion/BDrumNewhit_v2_rr1_Sum.wav",
+        "sha256": "56827fe9b55f282a0db851e242bc24660d339a0e358b182966aea047240c1136"
+      },
+      "anvil": {
+        "path": "Percussion/Anvil_Hit1_v1_Sum.wav",
+        "sha256": "0664753c4388899873f666afaf95cd34c8e2e4ad9c2013fccf6487ba9e146cbe"
+      },
+      "brake": {
+        "path": "Percussion/BrakeDrum1_Hammer_v1_Sum.wav",
+        "sha256": "57b9a40fd0cefdb37e8f3491a4f3d90c0c1c663c2fa318f8adaae170f00b9328"
+      },
+      "log": {
+        "path": "Percussion/LogDrumLo_MedM_v1_rr2_Sum.wav",
+        "sha256": "46e148ce5bf33d2d7c7eb55b85d0273735d54a181cdb1f521584a31f1d871968"
+      },
+      "shaker": {
+        "path": "Percussion/Tamb1-Shake_v1_rr1_Sum.wav",
+        "sha256": "b1d75eb17eef1ee45b5d31a8b185da34bfc682b83d2d283bd5ba94a0e1f0a670"
+      }
+    }
+  },
+  "rootMidiNotes": {
+    "cello": 50,
+    "viola": 62,
+    "horn": 57,
+    "harp": 62,
+    "piano": 48,
+    "glock": 84,
+    "marimba": 72
+  },
+  "score": {
+    "title": "Tidemark Shift",
+    "credit": "Original CORIUM arrangement and composition, 2026",
+    "tempo": 84,
+    "bars": 28,
+    "meter": "4/4",
+    "key": "D minor with Dorian colour",
+    "runtime": "assets/audio/tidemark-shift.m4a",
+    "scene": "The field. A low sustained cello answers the distant harbour horn. Mallets carry the crystal motif and anvil, log and bass drums mark the working shift.",
+    "sections": [
+      "Sounding the harbour (1–4)",
+      "Extraction (5–12)",
+      "Convoy (13–20)",
+      "Clear water (21–24)",
+      "Return signal (25–28)"
+    ],
+    "render": "Stereo acoustic instrument recordings, original written notes and dynamics, portamento-free sample transposition, parallel room reflections, circular tails, -23 LUFS target, 96 kb/s AAC-LC."
+  },
+  "sfxLayers": [
+    "instrument or pack:path",
+    "delayMs",
+    "durationMs",
+    "relativeGain",
+    "playbackRatio",
+    "cutoffHz"
+  ],
+  "workSounds": {
+    "mineHit": [
+      [
+        ["brake", 0, 230, 0.62, 0.77, 4800],
+        ["rpg:OGG/chop.ogg", 10, 145, 0.58, 0.79, 2800],
+        ["anvil", 28, 210, 0.22, 0.92, 6200],
+        ["glock", 45, 186, 0.08, 0.57, 4900]
+      ],
+      [
+        ["rpg:OGG/metalPot2.ogg", 0, 190, 0.49, 0.82, 5100],
+        ["log", 3, 193, 0.53, 1.18, 2600],
+        ["brake", 17, 240, 0.29, 1.02, 4900],
+        ["glock", 39, 144, 0.1, 0.65, 5100]
+      ],
+      [
+        ["anvil", 0, 149, 0.43, 0.68, 4500],
+        ["rpg:OGG/chop.ogg", 3, 170, 0.62, 0.88, 2600],
+        ["brake", 19, 255, 0.37, 0.88, 5300],
+        ["glock", 60, 160, 0.1, 0.72, 4600]
+      ]
+    ],
+    "pickup": [
+      [
+        ["rpg:OGG/handleSmallLeather.ogg", 0, 205, 0.39, 1.22, 3300],
+        ["interface:Audio/glass_002.ogg", 30, 145, 0.36, 0.91, 5600],
+        ["harp", 97, 330, 0.42, 1.5, 4800]
+      ],
+      [
+        ["rpg:OGG/handleSmallLeather2.ogg", 0, 160, 0.44, 1.27, 3600],
+        ["interface:Audio/glass_001.ogg", 24, 152, 0.34, 1.18, 4600],
+        ["harp", 77, 325, 0.39, 1.68, 5100]
+      ],
+      [
+        ["rpg:OGG/cloth2.ogg", 0, 175, 0.43, 1.37, 3700],
+        ["interface:Audio/glass_002.ogg", 36, 138, 0.31, 1.04, 5100],
+        ["harp", 105, 300, 0.46, 1.33, 5000]
+      ]
+    ],
+    "haul": [
+      [
+        ["scifi:Audio/engineCircular_000.ogg", 0, 465, 0.35, 0.8, 2100],
+        ["rpg:OGG/beltHandle1.ogg", 18, 230, 0.47, 0.88, 3900],
+        ["log", 230, 175, 0.31, 0.83, 1500]
+      ],
+      [
+        ["scifi:Audio/engineCircular_001.ogg", 0, 485, 0.32, 0.76, 2000],
+        ["rpg:OGG/beltHandle2.ogg", 32, 220, 0.45, 1.07, 4150],
+        ["log", 253, 156, 0.32, 0.92, 1800]
+      ],
+      [
+        ["scifi:Audio/engineCircular_000.ogg", 0, 450, 0.35, 0.88, 1900],
+        ["rpg:OGG/creak2.ogg", 22, 245, 0.39, 1.25, 3800],
+        ["log", 218, 165, 0.3, 0.88, 1600]
+      ]
+    ],
+    "deposit": [
+      [
+        ["rpg:OGG/bookPlace1.ogg", 0, 240, 0.64, 0.79, 2600],
+        ["rpg:OGG/metalLatch.ogg", 48, 205, 0.42, 0.82, 3900],
+        ["marimba", 127, 355, 0.4, 0.74, 4600],
+        ["harp", 227, 385, 0.31, 1.5, 4700]
+      ],
+      [
+        ["scifi:Audio/doorClose_000.ogg", 0, 235, 0.58, 0.81, 2300],
+        ["brake", 53, 195, 0.23, 0.71, 3900],
+        ["marimba", 100, 320, 0.42, 0.84, 4200],
+        ["harp", 214, 365, 0.31, 1.68, 4700]
+      ],
+      [
+        ["rpg:OGG/bookPlace1.ogg", 0, 215, 0.57, 0.94, 3200],
+        ["rpg:OGG/metalClick.ogg", 41, 160, 0.36, 0.84, 3900],
+        ["marimba", 121, 320, 0.45, 0.67, 4450],
+        ["harp", 245, 392, 0.34, 1.33, 4600]
+      ]
+    ]
+  },
+  "cueOutputPeak": {
+    "mineHit": 0.49,
+    "pickup": 0.38,
+    "haul": 0.29,
+    "deposit": 0.52
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "corium-tactics",
+  "version": "0.32.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "lab": "node --env-file-if-exists=.env tools/lab/server.mjs",
+    "lab:backup": "python3 tools/lab/backup.py",
+    "kit": "python3 tools/lab/kit.py",
+    "build:bump": "node tools/version.mjs",
+    "pretest": "node tools/version.mjs check"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

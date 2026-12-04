@@ -1,0 +1,33 @@
+{
+  "license": "CC0-1.0",
+  "sources": {
+    "interface": {"creator":"Kenney","title":"Interface Sounds 1.0","page":"https://opengameart.org/content/interface-sounds","url":"https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip","sha256":"f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232","licenseFile":"License.txt"},
+    "rpg": {"creator":"Kenney","title":"50 RPG sound effects","page":"https://opengameart.org/content/50-rpg-sound-effects","url":"https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip","sha256":"3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231","licenseFile":"license.txt"},
+    "scifi": {"creator":"Kenney","title":"Sci-Fi Sounds 1.0","page":"https://opengameart.org/content/sci-fi-sounds","url":"https://opengameart.org/sites/default/files/sci-fi_sounds.zip","sha256":"119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04","licenseFile":"License.txt"},
+    "exploration": {"creator":"Cleyton Kauffman","title":"Exploration Theme","page":"https://opengameart.org/content/exploration-theme","url":"https://opengameart.org/sites/default/files/exploration_theme.zip","sha256":"81601fb33319491973803edeebb5ab5d2d05d943c0accb48ea79e84a9680fa43","licenseFile":"Exploration Theme/readme.txt"}
+  },
+  "cueSchema":["source","originalFile","maxSeconds","gain"],
+  "cues":{
+    "select":["interface","Audio/click_001.ogg",0.16,0.35],
+    "open":["interface","Audio/open_001.ogg",0.28,0.44],
+    "close":["interface","Audio/close_001.ogg",0.24,0.38],
+    "confirm":["interface","Audio/confirmation_002.ogg",0.42,0.45],
+    "error":["interface","Audio/error_004.ogg",0.36,0.35],
+    "tag":["rpg","OGG/metalLatch.ogg",0.36,0.45],
+    "coin":["rpg","OGG/handleCoins2.ogg",0.46,0.44],
+    "leaf":["rpg","OGG/cloth1.ogg",0.35,0.50],
+    "skill":["interface","Audio/glass_002.ogg",0.32,0.35],
+    "deploy":["scifi","Audio/thrusterFire_000.ogg",0.62,0.56],
+    "withdraw":["scifi","Audio/doorOpen_001.ogg",0.51,0.46],
+    "mine":["interface","Audio/pluck_002.ogg",0.31,0.34],
+    "win":["interface","Audio/confirmation_004.ogg",0.75,0.59],
+    "hit":["scifi","Audio/impactMetal_000.ogg",0.25,0.46],
+    "shot":["scifi","Audio/laserLarge_002.ogg",0.35,0.55],
+    "rifle":["scifi","Audio/laserSmall_001.ogg",0.16,0.34],
+    "slash":["rpg","OGG/drawKnife1.ogg",0.30,0.50],
+    "fall":["rpg","OGG/dropLeather.ogg",0.34,0.55]
+  },
+  "coastalProduction":"sound-coastal.json",
+  "music":{"source":"exploration","originalFile":"Exploration Theme/Exploration Theme.flac","use":"시즌 1 로비 탐사 음악. 선택 재생.","runtime":"assets/audio/territos-exploration.m4a"},
+  "effects":{"runtime":"assets/audio/corium-cues.mp3","use":"탐색·패널·세력 토큰·광산·피격·근접 및 원거리 교전"}
+}
