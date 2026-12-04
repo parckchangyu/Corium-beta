@@ -8,7 +8,7 @@ function rejectAction(message){uiSound('error');toast(message)}
 function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterReady:new WeakMap(),live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==8||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast('동일 세력 8기를 편성해야 시작할 수 있습니다');return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.63',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWork:[],mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || FactionRegistry.roster(teams[1]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.64',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWork:[],mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || FactionRegistry.roster(teams[1]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
   if(stage===1){
     for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
       const affordable=id=>unitById(id).cost<=state.corium[side];
@@ -60,14 +60,18 @@ let lastSlots='';
 function canManageField(){
   return !!state && !state.pause && (state.phase==='command'||state.phase==='action');
 }
+function isBaseCell(side,t){
+  return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
+}
+function canRedeploy(side,id){return (state.redeployRound[side][id]||0)<=state.round}
 function deploymentCell(side,t){
-  return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0) &&
+  return isBaseCell(side,t) &&
     !state.captains.some(cp=>cp.live && dist(cp,t)===0);
 }
 function deployElite(side,id,t){
   if(!canManageField() || state.phase==='command' && state.ready[side])return false;
   const hand=side===0?state.hand:state.enemyHand, index=hand.indexOf(id);
-  if(index<0 || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
+  if(index<0 || !canRedeploy(side,id) || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
   const cp=makeCaptain(id,side,t.x,t.y);
   if(state.corium[side]<cp.cost)return false;
   state.corium[side]-=cp.cost;hand.splice(index,1);state.captains.push(cp);
@@ -101,21 +105,32 @@ function movementRoutes(cp){
   return routes;
 }
 function planMove(cp,tile){
-  if(!canPlan(cp)||!valid(tile.x,tile.y)||cp.order?.kind==='withdraw')return false;
+  if(!canPlan(cp)||!valid(tile.x,tile.y))return false;
   const route=movementRoutes(cp).get(cellKey(tile));
   if(!route)return false;
   cp.route=route;return true;
 }
 function planAttack(cp,tile,target=null){
-  if(!canPlan(cp)||cp.order?.kind==='withdraw'||(!target&&!valid(tile.x,tile.y)))return false;
+  if(!canPlan(cp)||(!target&&!valid(tile.x,tile.y)))return false;
   if(target&&(!target.live||target.side===cp.side))return false;
   cp.order=target?{kind:'attack',target}:{kind:'suppress',to:{x:tile.x,y:tile.y}};
   return true;
 }
 function canWithdraw(cp){
-  const hand=cp.side===0?state.hand:state.enemyHand;
-  const reserved=state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&u.order?.kind==='withdraw').length;
-  return canPlan(cp)&&hand.length+reserved<3&&border(state.site[cp.side]).some(p=>dist(cp,p)===0);
+  return canManageField() && cp?.live && state.captains.includes(cp) && isBaseCell(cp.side,cp);
+}
+function withdrawElite(side,cp){
+  if(cp?.side!==side||!canWithdraw(cp))return false;
+  const hand=side===0?state.hand:state.enemyHand,library=side===0?state.library:state.enemyLibrary;
+  if(hand.length>=3)library.unshift(hand.shift());
+  hand.push(cp.id);
+  if(state.phase==='command')state.redeployRound[side][cp.id]=state.round+1;
+  cp.live=false;cp.route=[];cp.order=null;cp.mode=null;cp.windup=null;
+  cp.removedAt=cp.boardAt=state.elapsed;
+  state.formationDirty=true;state.boarders.push(cp);state.hatchAt[side]=state.elapsed;
+  state.castQueue=state.castQueue.filter(r=>r.unit!==cp&&r.target!==cp);
+  audio('withdraw');queueMotionCue(.64,'boarding',cp,side);
+  return true;
 }
 function orderEliteAI(cp,interdict=false){
   const range=FieldAbilities.stat(cp,'rng');
@@ -188,7 +203,7 @@ function AIplan(side=1,interdict=false) {
   if(activeTroops(side).length<2)produceTrooper(side);
   const alive=()=>state.captains.filter(c=>c.live&&c.side===side);
   while(alive().length<Math.min(3,1+Math.floor(stage/3))){
-    const id=hand.find(key=>unitById(key).cost<=state.corium[side]);
+    const id=hand.find(key=>canRedeploy(side,key)&&unitById(key).cost<=state.corium[side]);
     const spot=border(state.site[side]).find(p=>deploymentCell(side,p));
     if(!id||!spot||!deployElite(side,id,spot))break;
   }
@@ -222,13 +237,6 @@ function phaseAction(){
   state.report={moved:0,blocked:0,kills:0,losses:0,loot:0};
   for(const cp of state.captains){
     if(!cp.live)continue;
-    if(cp.order?.kind==='withdraw'){
-      const hand=cp.side===0?state.hand:state.enemyHand;
-      if(hand.length<3){hand.push(cp.id);state.formationDirty=true;cp.live=false;cp.removedAt=state.elapsed;cp.boardAt=state.elapsed;
-        state.boarders.push(cp);state.hatchAt[cp.side]=state.elapsed;audio('withdraw');
-        queueMotionCue(.64,'boarding',cp,cp.side)}
-      cp.order=null;cp.route=[];continue;
-    }
     cp.walkIndex=0;cp.shotsFired=0;cp.windup=null;cp.missReason=null;
   }
   state.step=0;

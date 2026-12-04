@@ -1,4 +1,4 @@
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"recruitCost":50,"capacity":[5,8,11,14,17,20,23,26,29,32],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.05,"maxBonus":0.1},"black_comet":{"cargoRate":1},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}}},"engineVersion":"e88f2028586672c788f0646562045d53e72274cce8dbd9bb45e8730a97cb9228","balanceVersion":"40ad87d526eab600956cfd4c4f4524730f46aa5da3232d10c2b5ad9ec7e15082"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"recruitCost":50,"capacity":[5,8,11,14,17,20,23,26,29,32],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.05,"maxBonus":0.1},"black_comet":{"cargoRate":1},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}}},"engineVersion":"bfb5265c13522efce55213fce5a7b35e06ab639d4164653e05f947f57333f63d","balanceVersion":"40ad87d526eab600956cfd4c4f4524730f46aa5da3232d10c2b5ad9ec7e15082"});
 const UNITS = [
   {
     "id": "U01",

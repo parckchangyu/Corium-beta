@@ -159,6 +159,10 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteDock .commandPortrait{width:37px;height:43px;object-fit:cover;object-position:top;border-radius:3px}
 .eliteDock .commandName{max-width:100px;margin-right:5px}.eliteDock .commandName strong{overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .eliteDock .commandActions button{min-width:35px;min-height:39px;position:relative}
+.eliteDock [data-info-elite]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.eliteDock [data-info-elite][aria-expanded=true]{color:#dbf88d}
+.handToken:disabled .tokenFront{opacity:.54}
+.redeployWait{position:absolute;top:56%;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:3px;background:#10242cf5;color:#efefca;padding:2px 5px;font-size:11px}
 .eliteDock [data-mode=move]{border-left:1px solid #637f805e;padding-left:9px}
 .eliteDock button:disabled{opacity:.37}.eliteDock [data-skills] i{position:relative;display:grid;place-items:center}
 .eliteDock [data-status="COMING SOON"]{color:#a6b4ae}.eliteDock [data-status=COOLDOWN] i:before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(transparent var(--charge),#071118dd 0)}
