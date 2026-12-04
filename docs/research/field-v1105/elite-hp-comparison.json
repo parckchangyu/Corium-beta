@@ -1,0 +1,1586 @@
+{
+  "1.099": {
+    "mixedDeckGames": [
+      {
+        "stage": 1,
+        "seed": 537319290,
+        "teams": [
+          "union",
+          "black_comet"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "U08",
+            "U02",
+            "U19",
+            "U18",
+            "U06",
+            "U14"
+          ],
+          [
+            "B10",
+            "B20",
+            "B01",
+            "B03",
+            "B06",
+            "B15"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 188.4,
+        "winner": 1,
+        "corium": [
+          280,
+          359
+        ]
+      },
+      {
+        "stage": 1,
+        "seed": 537319290,
+        "teams": [
+          "black_comet",
+          "union"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "B10",
+            "B20",
+            "B01",
+            "B03",
+            "B06",
+            "B15"
+          ],
+          [
+            "U08",
+            "U02",
+            "U19",
+            "U18",
+            "U06",
+            "U14"
+          ]
+        ],
+        "kills": 2,
+        "seconds": 247.15,
+        "winner": 0,
+        "corium": [
+          593,
+          45
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 411014411,
+        "teams": [
+          "black_comet",
+          "astra"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "B12",
+            "B16",
+            "B03",
+            "B06",
+            "B08",
+            "B09"
+          ],
+          [
+            "A04",
+            "A02",
+            "A11",
+            "A12",
+            "A08",
+            "A13"
+          ]
+        ],
+        "kills": 2,
+        "seconds": 370.35,
+        "winner": 1,
+        "corium": [
+          273,
+          485
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 411014411,
+        "teams": [
+          "astra",
+          "black_comet"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "A04",
+            "A02",
+            "A11",
+            "A12",
+            "A08",
+            "A13"
+          ],
+          [
+            "B12",
+            "B16",
+            "B03",
+            "B06",
+            "B08",
+            "B09"
+          ]
+        ],
+        "kills": 1,
+        "seconds": 331.75,
+        "winner": 0,
+        "corium": [
+          555,
+          345
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3488259579,
+        "teams": [
+          "astra",
+          "union"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "A15",
+            "A17",
+            "A18",
+            "A16",
+            "A19",
+            "A07"
+          ],
+          [
+            "U06",
+            "U08",
+            "U13",
+            "U18",
+            "U16",
+            "U01"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 337.70000000000005,
+        "winner": 1,
+        "corium": [
+          325,
+          330
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3488259579,
+        "teams": [
+          "union",
+          "astra"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "U06",
+            "U08",
+            "U13",
+            "U18",
+            "U16",
+            "U01"
+          ],
+          [
+            "A15",
+            "A17",
+            "A18",
+            "A16",
+            "A19",
+            "A07"
+          ]
+        ],
+        "kills": 4,
+        "seconds": 358.25,
+        "winner": 0,
+        "corium": [
+          350,
+          285
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 3745508598,
+        "teams": [
+          "union",
+          "black_comet"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "U17",
+            "U14",
+            "U04",
+            "U11",
+            "U06",
+            "U12"
+          ],
+          [
+            "B02",
+            "B05",
+            "B15",
+            "B12",
+            "B19",
+            "B09"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 351.85,
+        "winner": 0,
+        "corium": [
+          400,
+          233
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 3745508598,
+        "teams": [
+          "black_comet",
+          "union"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "B02",
+            "B05",
+            "B15",
+            "B12",
+            "B19",
+            "B09"
+          ],
+          [
+            "U17",
+            "U14",
+            "U04",
+            "U11",
+            "U06",
+            "U12"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 376.05,
+        "winner": 1,
+        "corium": [
+          135,
+          490
+        ]
+      },
+      {
+        "stage": 1,
+        "seed": 3457008354,
+        "teams": [
+          "black_comet",
+          "astra"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "B05",
+            "B20",
+            "B14",
+            "B06",
+            "B15",
+            "B18"
+          ],
+          [
+            "A09",
+            "A13",
+            "A12",
+            "A15",
+            "A16",
+            "A11"
+          ]
+        ],
+        "kills": 1,
+        "seconds": 348.5,
+        "winner": 1,
+        "corium": [
+          75,
+          420
+        ]
+      },
+      {
+        "stage": 1,
+        "seed": 3457008354,
+        "teams": [
+          "astra",
+          "black_comet"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "A09",
+            "A13",
+            "A12",
+            "A15",
+            "A16",
+            "A11"
+          ],
+          [
+            "B05",
+            "B20",
+            "B14",
+            "B06",
+            "B15",
+            "B18"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 276.40000000000003,
+        "winner": 1,
+        "corium": [
+          225,
+          715
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 766397303,
+        "teams": [
+          "astra",
+          "union"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "A11",
+            "A19",
+            "A03",
+            "A01",
+            "A20",
+            "A06"
+          ],
+          [
+            "U04",
+            "U14",
+            "U01",
+            "U19",
+            "U20",
+            "U05"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 140.35,
+        "winner": null,
+        "corium": [
+          100,
+          100
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 766397303,
+        "teams": [
+          "union",
+          "astra"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "U04",
+            "U14",
+            "U01",
+            "U19",
+            "U20",
+            "U05"
+          ],
+          [
+            "A11",
+            "A19",
+            "A03",
+            "A01",
+            "A20",
+            "A06"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 206.05,
+        "winner": null,
+        "corium": [
+          320,
+          320
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3588215322,
+        "teams": [
+          "union",
+          "black_comet"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "U07",
+            "U06",
+            "U12",
+            "U05",
+            "U01",
+            "U08"
+          ],
+          [
+            "B09",
+            "B19",
+            "B03",
+            "B13",
+            "B20",
+            "B06"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 297.2,
+        "winner": 0,
+        "corium": [
+          695,
+          235
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3588215322,
+        "teams": [
+          "black_comet",
+          "union"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "B09",
+            "B19",
+            "B03",
+            "B13",
+            "B20",
+            "B06"
+          ],
+          [
+            "U07",
+            "U06",
+            "U12",
+            "U05",
+            "U01",
+            "U08"
+          ]
+        ],
+        "kills": 6,
+        "seconds": 306.75,
+        "winner": 1,
+        "corium": [
+          133,
+          320
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 425427053,
+        "teams": [
+          "black_comet",
+          "astra"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "B19",
+            "B02",
+            "B06",
+            "B16",
+            "B17",
+            "B12"
+          ],
+          [
+            "A05",
+            "A12",
+            "A18",
+            "A19",
+            "A09",
+            "A08"
+          ]
+        ],
+        "kills": 4,
+        "seconds": 378.40000000000003,
+        "winner": 0,
+        "corium": [
+          275,
+          270
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 425427053,
+        "teams": [
+          "astra",
+          "black_comet"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "A05",
+            "A12",
+            "A18",
+            "A19",
+            "A09",
+            "A08"
+          ],
+          [
+            "B19",
+            "B02",
+            "B06",
+            "B16",
+            "B17",
+            "B12"
+          ]
+        ],
+        "kills": 2,
+        "seconds": 381.05,
+        "winner": 0,
+        "corium": [
+          565,
+          488
+        ]
+      }
+    ],
+    "focusedDuels": [
+      {
+        "attacker": "U05",
+        "id": "A01",
+        "max": 960,
+        "killed": 14,
+        "rounds": [
+          {
+            "round": 1,
+            "start": 960,
+            "end": 892.4510399999992,
+            "shots": 23
+          },
+          {
+            "round": 2,
+            "start": 892.4510399999992,
+            "end": 824.9020799999985,
+            "shots": 23
+          },
+          {
+            "round": 3,
+            "start": 824.9020799999985,
+            "end": 757.3531199999977,
+            "shots": 23
+          },
+          {
+            "round": 4,
+            "start": 757.3531199999977,
+            "end": 689.804159999997,
+            "shots": 23
+          },
+          {
+            "round": 5,
+            "start": 689.804159999997,
+            "end": 622.2551999999962,
+            "shots": 23
+          },
+          {
+            "round": 6,
+            "start": 622.2551999999962,
+            "end": 554.7062399999955,
+            "shots": 23
+          },
+          {
+            "round": 7,
+            "start": 554.7062399999955,
+            "end": 487.1572799999956,
+            "shots": 23
+          },
+          {
+            "round": 8,
+            "start": 487.1572799999956,
+            "end": 419.60831999999607,
+            "shots": 23
+          },
+          {
+            "round": 9,
+            "start": 419.60831999999607,
+            "end": 352.05935999999656,
+            "shots": 23
+          },
+          {
+            "round": 10,
+            "start": 352.05935999999656,
+            "end": 284.51039999999693,
+            "shots": 23
+          },
+          {
+            "round": 11,
+            "start": 284.51039999999693,
+            "end": 216.96143999999694,
+            "shots": 23
+          },
+          {
+            "round": 12,
+            "start": 216.96143999999694,
+            "end": 149.4124799999968,
+            "shots": 23
+          },
+          {
+            "round": 13,
+            "start": 149.4124799999968,
+            "end": 81.86351999999673,
+            "shots": 23
+          },
+          {
+            "round": 14,
+            "start": 81.86351999999673,
+            "end": 0,
+            "shots": 16
+          }
+        ]
+      },
+      {
+        "attacker": "U05",
+        "id": "B08",
+        "max": 705,
+        "killed": 6,
+        "rounds": [
+          {
+            "round": 1,
+            "start": 705,
+            "end": 567.2674285714273,
+            "shots": 23
+          },
+          {
+            "round": 2,
+            "start": 567.2674285714273,
+            "end": 429.53485714285546,
+            "shots": 23
+          },
+          {
+            "round": 3,
+            "start": 429.53485714285546,
+            "end": 291.8022857142841,
+            "shots": 23
+          },
+          {
+            "round": 4,
+            "start": 291.8022857142841,
+            "end": 154.06971428571273,
+            "shots": 23
+          },
+          {
+            "round": 5,
+            "start": 154.06971428571273,
+            "end": 16.337142857141362,
+            "shots": 23
+          },
+          {
+            "round": 6,
+            "start": 16.337142857141362,
+            "end": 0,
+            "shots": 3
+          }
+        ]
+      },
+      {
+        "attacker": "U06",
+        "id": "A07",
+        "max": 765,
+        "killed": 12,
+        "rounds": [
+          {
+            "round": 1,
+            "start": 765,
+            "end": 700.2960000000004,
+            "shots": 28
+          },
+          {
+            "round": 2,
+            "start": 700.2960000000004,
+            "end": 635.5920000000008,
+            "shots": 28
+          },
+          {
+            "round": 3,
+            "start": 635.5920000000008,
+            "end": 570.8880000000012,
+            "shots": 28
+          },
+          {
+            "round": 4,
+            "start": 570.8880000000012,
+            "end": 506.18400000000156,
+            "shots": 28
+          },
+          {
+            "round": 5,
+            "start": 506.18400000000156,
+            "end": 441.48000000000195,
+            "shots": 28
+          },
+          {
+            "round": 6,
+            "start": 441.48000000000195,
+            "end": 376.77600000000234,
+            "shots": 28
+          },
+          {
+            "round": 7,
+            "start": 376.77600000000234,
+            "end": 312.07200000000273,
+            "shots": 28
+          },
+          {
+            "round": 8,
+            "start": 312.07200000000273,
+            "end": 247.3680000000031,
+            "shots": 28
+          },
+          {
+            "round": 9,
+            "start": 247.3680000000031,
+            "end": 182.66400000000345,
+            "shots": 28
+          },
+          {
+            "round": 10,
+            "start": 182.66400000000345,
+            "end": 117.96000000000365,
+            "shots": 28
+          },
+          {
+            "round": 11,
+            "start": 117.96000000000365,
+            "end": 53.25600000000362,
+            "shots": 28
+          },
+          {
+            "round": 12,
+            "start": 53.25600000000362,
+            "end": 0,
+            "shots": 16
+          }
+        ]
+      }
+    ]
+  },
+  "1.100": {
+    "mixedDeckGames": [
+      {
+        "stage": 1,
+        "seed": 537319290,
+        "teams": [
+          "union",
+          "black_comet"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "U08",
+            "U02",
+            "U19",
+            "U18",
+            "U06",
+            "U14"
+          ],
+          [
+            "B10",
+            "B20",
+            "B01",
+            "B03",
+            "B06",
+            "B15"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 188.4,
+        "winner": 1,
+        "corium": [
+          280,
+          359
+        ]
+      },
+      {
+        "stage": 1,
+        "seed": 537319290,
+        "teams": [
+          "black_comet",
+          "union"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "B10",
+            "B20",
+            "B01",
+            "B03",
+            "B06",
+            "B15"
+          ],
+          [
+            "U08",
+            "U02",
+            "U19",
+            "U18",
+            "U06",
+            "U14"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 287.7,
+        "winner": 0,
+        "corium": [
+          675,
+          210
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 411014411,
+        "teams": [
+          "black_comet",
+          "astra"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "B12",
+            "B16",
+            "B03",
+            "B06",
+            "B08",
+            "B09"
+          ],
+          [
+            "A04",
+            "A02",
+            "A11",
+            "A12",
+            "A08",
+            "A13"
+          ]
+        ],
+        "kills": 6,
+        "seconds": 295.6,
+        "winner": 0,
+        "corium": [
+          66,
+          60
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 411014411,
+        "teams": [
+          "astra",
+          "black_comet"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "A04",
+            "A02",
+            "A11",
+            "A12",
+            "A08",
+            "A13"
+          ],
+          [
+            "B12",
+            "B16",
+            "B03",
+            "B06",
+            "B08",
+            "B09"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 306.05,
+        "winner": 0,
+        "corium": [
+          665,
+          230
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3488259579,
+        "teams": [
+          "astra",
+          "union"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "A15",
+            "A17",
+            "A18",
+            "A16",
+            "A19",
+            "A07"
+          ],
+          [
+            "U06",
+            "U08",
+            "U13",
+            "U18",
+            "U16",
+            "U01"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 296.7,
+        "winner": 1,
+        "corium": [
+          195,
+          410
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3488259579,
+        "teams": [
+          "union",
+          "astra"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "U06",
+            "U08",
+            "U13",
+            "U18",
+            "U16",
+            "U01"
+          ],
+          [
+            "A15",
+            "A17",
+            "A18",
+            "A16",
+            "A19",
+            "A07"
+          ]
+        ],
+        "kills": 3,
+        "seconds": 311.75,
+        "winner": 0,
+        "corium": [
+          780,
+          165
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 3745508598,
+        "teams": [
+          "union",
+          "black_comet"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 0,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "U17",
+            "U14",
+            "U04",
+            "U11",
+            "U06",
+            "U12"
+          ],
+          [
+            "B02",
+            "B05",
+            "B15",
+            "B12",
+            "B19",
+            "B09"
+          ]
+        ],
+        "kills": 3,
+        "seconds": 339,
+        "winner": 0,
+        "corium": [
+          405,
+          50
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 3745508598,
+        "teams": [
+          "black_comet",
+          "union"
+        ],
+        "sites": [
+          0,
+          2
+        ],
+        "leg": 1,
+        "policy": "interdiction",
+        "decks": [
+          [
+            "B02",
+            "B05",
+            "B15",
+            "B12",
+            "B19",
+            "B09"
+          ],
+          [
+            "U17",
+            "U14",
+            "U04",
+            "U11",
+            "U06",
+            "U12"
+          ]
+        ],
+        "kills": 7,
+        "seconds": 303,
+        "winner": 1,
+        "corium": [
+          75,
+          130
+        ]
+      },
+      {
+        "stage": 1,
+        "seed": 3457008354,
+        "teams": [
+          "black_comet",
+          "astra"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "B05",
+            "B20",
+            "B14",
+            "B06",
+            "B15",
+            "B18"
+          ],
+          [
+            "A09",
+            "A13",
+            "A12",
+            "A15",
+            "A16",
+            "A11"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 276.5,
+        "winner": 1,
+        "corium": [
+          181,
+          505
+        ]
+      },
+      {
+        "stage": 1,
+        "seed": 3457008354,
+        "teams": [
+          "astra",
+          "black_comet"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "A09",
+            "A13",
+            "A12",
+            "A15",
+            "A16",
+            "A11"
+          ],
+          [
+            "B05",
+            "B20",
+            "B14",
+            "B06",
+            "B15",
+            "B18"
+          ]
+        ],
+        "kills": 1,
+        "seconds": 276.35,
+        "winner": 0,
+        "corium": [
+          400,
+          85
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 766397303,
+        "teams": [
+          "astra",
+          "union"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "A11",
+            "A19",
+            "A03",
+            "A01",
+            "A20",
+            "A06"
+          ],
+          [
+            "U04",
+            "U14",
+            "U01",
+            "U19",
+            "U20",
+            "U05"
+          ]
+        ],
+        "kills": 0,
+        "seconds": 140.35,
+        "winner": null,
+        "corium": [
+          100,
+          100
+        ]
+      },
+      {
+        "stage": 7,
+        "seed": 766397303,
+        "teams": [
+          "union",
+          "astra"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "U04",
+            "U14",
+            "U01",
+            "U19",
+            "U20",
+            "U05"
+          ],
+          [
+            "A11",
+            "A19",
+            "A03",
+            "A01",
+            "A20",
+            "A06"
+          ]
+        ],
+        "kills": 1,
+        "seconds": 202.85000000000002,
+        "winner": 0,
+        "corium": [
+          100,
+          50
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3588215322,
+        "teams": [
+          "union",
+          "black_comet"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "U07",
+            "U06",
+            "U12",
+            "U05",
+            "U01",
+            "U08"
+          ],
+          [
+            "B09",
+            "B19",
+            "B03",
+            "B13",
+            "B20",
+            "B06"
+          ]
+        ],
+        "kills": 9,
+        "seconds": 293.1,
+        "winner": 1,
+        "corium": [
+          110,
+          199
+        ]
+      },
+      {
+        "stage": 13,
+        "seed": 3588215322,
+        "teams": [
+          "black_comet",
+          "union"
+        ],
+        "sites": [
+          2,
+          0
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "B09",
+            "B19",
+            "B03",
+            "B13",
+            "B20",
+            "B06"
+          ],
+          [
+            "U07",
+            "U06",
+            "U12",
+            "U05",
+            "U01",
+            "U08"
+          ]
+        ],
+        "kills": 9,
+        "seconds": 285.90000000000003,
+        "winner": 1,
+        "corium": [
+          213,
+          250
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 425427053,
+        "teams": [
+          "black_comet",
+          "astra"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 0,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "B19",
+            "B02",
+            "B06",
+            "B16",
+            "B17",
+            "B12"
+          ],
+          [
+            "A05",
+            "A12",
+            "A18",
+            "A19",
+            "A09",
+            "A08"
+          ]
+        ],
+        "kills": 6,
+        "seconds": 355.70000000000005,
+        "winner": 1,
+        "corium": [
+          35,
+          530
+        ]
+      },
+      {
+        "stage": 20,
+        "seed": 425427053,
+        "teams": [
+          "astra",
+          "black_comet"
+        ],
+        "sites": [
+          3,
+          1
+        ],
+        "leg": 1,
+        "policy": "campaign-ai",
+        "decks": [
+          [
+            "A05",
+            "A12",
+            "A18",
+            "A19",
+            "A09",
+            "A08"
+          ],
+          [
+            "B19",
+            "B02",
+            "B06",
+            "B16",
+            "B17",
+            "B12"
+          ]
+        ],
+        "kills": 5,
+        "seconds": 333.1,
+        "winner": 0,
+        "corium": [
+          125,
+          63
+        ]
+      }
+    ],
+    "focusedDuels": [
+      {
+        "attacker": "U05",
+        "id": "A01",
+        "max": 480,
+        "killed": 6,
+        "rounds": [
+          {
+            "round": 1,
+            "start": 480,
+            "end": 397.09104000000053,
+            "shots": 23
+          },
+          {
+            "round": 2,
+            "start": 397.09104000000053,
+            "end": 314.18208000000106,
+            "shots": 23
+          },
+          {
+            "round": 3,
+            "start": 314.18208000000106,
+            "end": 231.2731200000012,
+            "shots": 23
+          },
+          {
+            "round": 4,
+            "start": 231.2731200000012,
+            "end": 148.36416000000105,
+            "shots": 23
+          },
+          {
+            "round": 5,
+            "start": 148.36416000000105,
+            "end": 65.45520000000097,
+            "shots": 23
+          },
+          {
+            "round": 6,
+            "start": 65.45520000000097,
+            "end": 0,
+            "shots": 13
+          }
+        ]
+      },
+      {
+        "attacker": "U05",
+        "id": "B08",
+        "max": 350,
+        "killed": 3,
+        "rounds": [
+          {
+            "round": 1,
+            "start": 350,
+            "end": 212.26742857142864,
+            "shots": 23
+          },
+          {
+            "round": 2,
+            "start": 212.26742857142864,
+            "end": 74.53485714285728,
+            "shots": 23
+          },
+          {
+            "round": 3,
+            "start": 74.53485714285728,
+            "end": 0,
+            "shots": 13
+          }
+        ]
+      },
+      {
+        "attacker": "U06",
+        "id": "A07",
+        "max": 380,
+        "killed": 5,
+        "rounds": [
+          {
+            "round": 1,
+            "start": 380,
+            "end": 299.89600000000036,
+            "shots": 28
+          },
+          {
+            "round": 2,
+            "start": 299.89600000000036,
+            "end": 219.7920000000007,
+            "shots": 28
+          },
+          {
+            "round": 3,
+            "start": 219.7920000000007,
+            "end": 139.68800000000104,
+            "shots": 28
+          },
+          {
+            "round": 4,
+            "start": 139.68800000000104,
+            "end": 59.584000000001055,
+            "shots": 28
+          },
+          {
+            "round": 5,
+            "start": 59.584000000001055,
+            "end": 0,
+            "shots": 18
+          }
+        ]
+      }
+    ]
+  }
+}

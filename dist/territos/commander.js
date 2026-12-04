@@ -219,6 +219,6 @@ function canLaunch(){return deck.length===DECK_SIZE&&new Set(deck).size===DECK_S
 const startBase=start;
 start=function(scenario){if(!canLaunch())return toast(`동일 세력 보유 엘리트 ${DECK_SIZE}명을 편성하세요`);storeProfile();startBase(scenario)};
 const endBase=end;
-end=function(){let prev=state?.winner;endBase();if(prev===null&&state?.winner===0&&state.matchMode!=='duel'&&activeProfile){const campaign=typeof Expedition==='undefined'?null:Expedition.season();const first=recordMission(stage,campaign?.id);if(campaign)Expedition.rememberRecords(campaign);profileData.credits=(profileData.credits||0)+150;const saved=storeProfile();renderMenu();if(first&&saved)toast('아카이브에 작전 기록이 추가됐습니다')}};
+end=function(){let prev=state?.winner;endBase();if(prev===null&&state?.winner===0&&state.matchMode!=='duel'&&activeProfile){const campaign=typeof Expedition==='undefined'?null:Expedition.season();const first=recordMission(stage,campaign?.id);if(campaign)Expedition.rememberRecords(campaign);profileData.credits=(profileData.credits||0)+150;const saved=storeProfile();if(menu==='result'){renderMenu();if(first&&saved)toast('아카이브에 작전 기록이 추가됐습니다')}else state.archiveRecorded=first&&saved}};
 
 openLocalCommand();
