@@ -1227,6 +1227,27 @@ test('sacrifice splits one basic hit before recipient armor and never transfers 
   r("state.economy.rolePassives.sacrifice=.5;const k=[];normalImpact(a,b,100,k,{});roleImpact(a,b,25,k,{spread:true});settleHits(k)");
   assert.ok(r("base-g.curhp===75&&b.hp-b.curhp===75&&k.length===3"));
 });
+test('sacrifice receipts follow the protector and keep other hits on either elite separate',()=>{
+  const r=tacticalBoard();
+  r(`b.role='지원';const g=makeCaptain('A02',1,4,4);g.personalPassives=[];g.defense=.5;
+    state.captains.push(g);const h=[];normalImpact(a,b,20,h,{});roleImpact(a,g,8,h,{});settleHits(h);
+    const receipt=u=>state.damageCues.get(u),guardCue=state.passiveCues.find(c=>c.type==='sacrifice')`);
+  assert.ok(r("guardCue.unit===g&&guardCue.x===g.x&&guardCue.y===g.y&&receipt(g).sacrifice===10&&receipt(g).amount===4"));
+  assert.ok(r("receipt(b).protected&&receipt(b).amount===0&&receipt(b).sacrifice==null&&b.curhp===b.hp"));
+  r("const splash=[];roleImpact(a,b,3,splash,{spread:true});settleHits(splash)");
+  assert.ok(r("receipt(b).protected&&receipt(b).amount===3"));
+  r("state.elapsed+=.05;state.economy.rolePassives.sacrifice=.5;const partial=[];normalImpact(a,b,20,partial,{});settleHits(partial)");
+  assert.ok(r("receipt(g).sacrifice===5&&receipt(g).amount===0&&!receipt(b).protected&&receipt(b).amount===10"));
+});
+test('sacrifice displays actual health lost after shields and overkill, including a fully absorbed hit',()=>{
+  const r=tacticalBoard();
+  r(`const g=makeCaptain('A02',1,4,4);g.personalPassives=[];g.defense=0;g.curhp=7;
+    g.activeEffects={shield:{id:'C07',until:state.elapsed+4,strength:20}};state.captains.push(g);
+    const strike=()=>{const h=[];normalImpact(a,b,20,h,{});settleHits(h)};strike()`);
+  assert.ok(r("state.damageCues.get(b).protected&&state.damageCues.get(g).sacrifice===0&&g.curhp===7"));
+  r("state.elapsed+=.05;strike()");
+  assert.ok(r("state.damageCues.get(g).sacrifice===7&&g.fell&&state.damageCues.get(b).protected&&b.hp===b.curhp"));
+});
 test('pursuit spends only remaining scheduled volleys after actual death and preserves the ordered tile',()=>{
   const r=tacticalBoard();r("a.role='돌격';b.role='화력';b.curhp=1;const t=makeCaptain('B11',1,3,4);t.personalPassives=[];state.captains.push(t);aim();phaseAction();state.time=4;const first=[];engagement(first);settleHits(first);state.time=6;const second=[];engagement(second);settleHits(second)");
   assert.ok(r("!b.live&&t.curhp<t.hp&&a.shotsFired===2&&a.order.remaining===4&&a.order.to.x===4&&a.pursuitAim.to.x===3"));

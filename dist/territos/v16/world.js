@@ -417,6 +417,10 @@ const TerritosWorld = (() => {
       if(role&&role.id===c.type){
         const pigment={sacrifice:'#a5dbff',pursuit:'#ffd397',splash:'#ffb088',suppression:'#f7b35e',aid:'#a4f2b5'}[c.type];
         g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.strokeStyle=pigment;g.fillStyle=pigment;g.lineWidth=1.6*s;
+        if(c.type==='sacrifice'){
+          g.beginPath();g.ellipse(q.x,q.y-10*s,(7+5*t)*s,(4+3*t)*s,0,0,Math.PI*2);g.stroke();
+          g.restore();continue;
+        }
         g.beginPath();g.moveTo(q.x,q.y-15*s);g.lineTo(p.x,p.y-15*s);g.stroke();
         g.beginPath();g.ellipse(p.x,p.y-10*s,(7+5*t)*s,(4+3*t)*s,0,0,Math.PI*2);g.stroke();
         g.textAlign='center';g.font='bold '+Math.max(10,11*s)+'px system-ui';
@@ -610,12 +614,20 @@ const TerritosWorld = (() => {
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
         const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;
         const p=CombatArt.foot(e,pos.x,pos.y,unit.id?null:unit.lane);
-        const y=p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s-(e.reduced?0:age*17);
+        let y=p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s-(e.reduced?0:age*17);
         const x=p.x+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
         g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
-        g.font='bold '+Math.max(11,(unit.id?14:11)*s)+'px system-ui';g.lineWidth=3;g.lineJoin='round';
-        const text='-'+hit.amount;g.strokeStyle='#310d17';g.fillStyle='#ff686d';
-        g.strokeText(text,x,y);g.fillText(text,x,y);g.restore();
+        const size=Math.max(11,(unit.id?14:11)*s);
+        g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
+        function drawLoss(amount,prefix=''){
+          const text=prefix+(amount>0?'-'+Math.max(1,Math.round(amount)):'0');
+          g.strokeStyle=amount>0?'#310d17':'#102637';g.fillStyle=amount>0?'#ff686d':'#d0ebf6';
+          g.strokeText(text,x,y);g.fillText(text,x,y);y-=size+2;
+        }
+        if(hit.sacrifice!=null)drawLoss(hit.sacrifice,'희생 ');
+        if(hit.amount>0)drawLoss(hit.amount);
+        if(hit.protected)drawLoss(0);
+        g.restore();
       }
       regionEffects(g,e,current,time);
       skillLabels(g,e,current,time,w,h);

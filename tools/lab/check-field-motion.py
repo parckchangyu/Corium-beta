@@ -138,7 +138,7 @@ def play(page, width, height, capture=None):
         assert info.is_visible() and button.get_attribute('aria-expanded')=='true'
         tip=info.bounding_box()
         gap=page.locator('#modal').bounding_box()['y']-tip['y']-tip['height']
-        assert gap>=23.5 and tip['y']>=0,(gap,tip)
+        assert abs(gap-max(8,min(32/3,height*.065/3)))<1 and tip['y']>=0,(gap,tip)
         return x,y
 
     def release_info(kind='touchEnd'):

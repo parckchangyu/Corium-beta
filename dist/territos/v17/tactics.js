@@ -272,9 +272,8 @@ function placeEliteInfo(){
   const el=$('elitePopover');if(!el||!eliteAnchor)return;
   const anchor=eliteAnchor.getBoundingClientRect(),box=el.getBoundingClientRect();
   el.style.left=Math.max(6,Math.min(innerWidth-box.width-6,anchor.left+anchor.width/2-box.width/2))+'px';
-  const ceiling=eliteAnchor.hasAttribute('data-info-elite')
-    ? $('modal').getBoundingClientRect().top-Math.max(24,Math.min(32,innerHeight*.065))
-    : anchor.top-6;
+  const gap=Math.max(8,Math.min(32/3,innerHeight*.065/3));
+  const ceiling=$('modal').getBoundingClientRect().top-gap;
   el.style.top=Math.max(5,ceiling-box.height)+'px';
 }
 function openEliteInfo(kind,anchor,input=null){
