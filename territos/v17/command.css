@@ -133,3 +133,15 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
   #timebar {margin-top:1px}
   .coriumGoal {margin-top:0}
 }
+
+#left .orderMark{position:absolute;left:1px;top:0;color:#f1e3a3;background:#17302e;font:700 11px/1.3 system-ui;border-radius:3px}
+#left .orderMark:empty{display:none}
+.eliteSkills{position:relative;display:flex;gap:clamp(12px,4vw,45px);align-items:center;max-width:min(86vw,760px);max-height:90dvh;overflow:auto;padding:16px 40px 16px 10px;color:#f2f5eb}
+.eliteSkills img{width:min(24vw,180px);height:auto;image-rendering:pixelated}
+.eliteSkills :is(h2,h3,p){margin:0 0 .35em}.eliteSkills section{margin:.7em 0}.eliteSkills p{font-size:clamp(12px,2.6vh,16px);line-height:1.45}.eliteSkills small{color:#c4e5aa}.eliteSkills small svg{width:16px;height:16px;vertical-align:middle}
+.eliteSkills button:disabled{color:#aebbb5;background:transparent;border:1px solid #65756d;border-radius:4px;padding:5px 10px}
+
+#hud[data-step="move"] #phaseLabel{color:#afe1dd;animation:fieldPhaseIn .36s ease-out}
+#hud[data-step="attack"] #phaseLabel{color:#ffd7a6}
+#hud[data-step="recap"] #phaseLabel{color:#deebad}
+@keyframes fieldPhaseIn{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}

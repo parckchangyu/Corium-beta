@@ -30,6 +30,12 @@ const CombatArt = (() => {
   function motion(unit,e,now) {
     const beat=unit.strike;
     let dx=0,dy=0,tilt=0,facing=0;
+    if(unit.windup){
+      const aim=unit.windup,a=e.point(unit.x,unit.y),b=e.point(aim.tx,aim.ty);
+      const vx=b.x-a.x,vy=b.y-a.y,len=Math.hypot(vx,vy)||1;
+      const pull=smooth(clamp((now-aim.at)/aim.duration))*(unit.attack_type==='근접'?4:2);
+      facing=Math.sign(vx)||1;dx-=vx/len*pull;dy-=vy/len*pull;tilt-=facing*pull*.018;
+    }
     if(beat){
       const t=clamp((now-beat.at)/beat.duration);
       if(t<1){
@@ -79,6 +85,7 @@ const CombatArt = (() => {
     a.y-=(sh.lane==null?26:17*troopSize)*s;b.y-=(sh.targetLane==null?25:16*troopSize)*s;
     const vx=b.x-a.x,vy=b.y-a.y,distance=Math.max(s,Math.hypot(vx,vy));
     const nx=vx/distance,ny=vy/distance, weight=sh.lane==null?1:.66;
+    const instant=!melee&&sh.lane==null;
     g.save();g.lineCap='round';
     if(melee){
       // A tapered blade ribbon sweeps across the space between the attacker and target.
@@ -89,7 +96,8 @@ const CombatArt = (() => {
       g.beginPath();g.arc(0,0,reach+4*s,-1.5,sweep);g.arc(0,0,Math.max(0,reach-s),sweep,-1.5,true);g.closePath();g.fill();
       g.strokeStyle=light;g.lineWidth=2.2*s;g.beginPath();g.arc(0,0,reach+4*s,Math.max(-1.5,sweep-.78),sweep);g.stroke();
     }else{
-      const travel=clamp(t/.63),tail=Math.max(0,travel-.33),sx=a.x+vx*tail,sy=a.y+vy*tail;
+      const travel=instant?1:clamp(t/.63),tail=instant?clamp(t*2):Math.max(0,travel-.33);
+      const sx=a.x+vx*tail,sy=a.y+vy*tail;
       const tx=a.x+vx*travel,ty=a.y+vy*travel;
       g.globalAlpha=clamp((1-t)*2.7);
       stroke(g,sx,sy,tx,ty,color,4.2*s*weight);stroke(g,sx,sy,tx,ty,light,1.5*s*weight);
@@ -101,8 +109,8 @@ const CombatArt = (() => {
       }
     }
     g.restore();
-    if(t>.40){
-      const f=(t-.40)/.60,r=(2+f*10)*s*weight;
+    if(instant||t>.40){
+      const f=instant?t:(t-.40)/.60,r=(2+f*10)*s*weight;
       g.save();g.globalAlpha=(1-f)*.9;g.strokeStyle=light;g.lineWidth=(2-f)*s;
       g.beginPath();g.arc(b.x,b.y,r,0,Math.PI*2);g.stroke();
       for(let i=0;i<4;i++){
