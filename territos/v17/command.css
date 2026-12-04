@@ -343,3 +343,12 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteDock .unitDone[aria-pressed=true]{color:#99b6af}
 .manifestList [data-fallen=true] img{filter:grayscale(1);opacity:.72}
 @media(max-width:700px){.eliteDock .unitDone{min-width:32px;padding-inline:3px}.eliteDock .cmdClose{min-width:24px}}
+
+.eliteDock .strikeCount{
+  position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);
+  padding:2px 5px;border:1px solid #617d80;border-radius:4px;
+  background:#14272d;color:#e3eeea;white-space:nowrap;pointer-events:none;
+  font:650 10px/12px system-ui;font-variant-numeric:tabular-nums
+}
+.eliteDock .commandActions [data-mode=attack]:disabled,
+.eliteDock .commandActions [data-order]:disabled{opacity:1;color:#778683}
