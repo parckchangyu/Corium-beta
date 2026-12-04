@@ -1,5 +1,8 @@
 # CORIUM v0.32 · 테리토스 원정
 
+개발 기준은 비공개 GitHub `parckchangyu/Corium-beta`의 `main`이다. BETA 자동 배포와 장비 이전은 [독립 BETA 운영](docs/BETA_HOSTING.md)을 따른다.
+
+
 관리자 BETA는 프로젝트에서 `npm run lab`으로 시작하고 `http://127.0.0.1:3100/lab/`을 연다. 운영 암호·모바일 접속·백업·공개 승인은 [운영 가이드](docs/OPERATIONS.md)를 따른다.
 
 정적 게임의 현재 실행 파일은 `dist/index.html`이다. 프로젝트 폴더에서 `npm test`로 회귀 테스트를 실행한다. 정적 서버로 `dist`를 열면 메인 화면이 바로 나타난다.

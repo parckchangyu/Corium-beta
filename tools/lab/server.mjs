@@ -11,17 +11,19 @@ import {stageRelease,publishRelease,runReleaseChecks} from '../release.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const home=path.resolve(process.env.CORIUM_LAB_DIR||path.join(root,'.corium-lab'));
 const dist=path.join(root,'dist'),assets=path.join(root,'tools/lab/admin');
-const site=process.env.CORIUM_OWNER_PORTAL||'';
-const hosted=Boolean(site),bind=process.env.CORIUM_BIND||'127.0.0.1',port=Number(process.env.PORT||3100);
-if(hosted && (!/^https:\/\/[a-z0-9-]+--preview\.chatgpt\.site$/.test(site)||process.env.SITES_MANAGED_LINUX_CONTAINER!=='1'))throw Error('관리자 전용 Cloud 포털 구성을 확인하세요.');
-if(!hosted&&!['127.0.0.1','::1','localhost'].includes(bind)&&!process.env.CORIUM_HTTPS_ORIGIN)throw Error('외부 접속은 인증된 HTTPS 역방향 프록시를 설정하세요.');
+const bind=process.env.CORIUM_BIND||'127.0.0.1',port=Number(process.env.PORT||3100);
+const origin=process.env.CORIUM_HTTPS_ORIGIN;
+if(origin && (new URL(origin).protocol!=='https:' || new URL(origin).origin!==origin))throw Error('CORIUM_HTTPS_ORIGIN에는 HTTPS 원점을 지정하세요.');
+if(!origin&&!['127.0.0.1','::1','localhost'].includes(bind))throw Error('외부 접속에는 HTTPS 역방향 프록시가 필요합니다.');
+const revisionFile=path.join(root,'infra-revision');
+const revision=existsSync(revisionFile)?readFileSync(revisionFile,'utf8').trim():'local';
 const external=json(path.join(root,'tools/lab/public-baseline.json'));
 const store=new LabStore(home,dist,external),sessions=new Map(),attempts=new Map();
 const jobDir=id=>path.join(home,'jobs',id);
 function atomic(file,data){const tmp=file+'.'+randomUUID();writeFileSync(tmp,JSON.stringify(data),{mode:0o600});renameSync(tmp,file)}
 const passwordFile=path.join(home,'admin-password');
-if(!hosted&&!existsSync(passwordFile))writeFileSync(passwordFile,randomBytes(24).toString('base64url')+'\n',{mode:0o600,flag:'wx'});
-const salt=randomBytes(16),passHash=hosted?null:scryptSync(readFileSync(passwordFile,'utf8').trim(),salt,32);
+if(!existsSync(passwordFile))writeFileSync(passwordFile,randomBytes(24).toString('base64url')+'\n',{mode:0o600,flag:'wx'});
+const salt=randomBytes(16),passHash=scryptSync(readFileSync(passwordFile,'utf8').trim(),salt,32);
 const pages={remote:process.env.CORIUM_PUBLIC_REMOTE||'',branch:process.env.CORIUM_PUBLIC_BRANCH||'',publicUrl:process.env.CORIUM_PUBLIC_URL||''};
 const pagesReady=Boolean(pages.remote&&pages.branch&&pages.publicUrl);
 const publicStore=path.join(home,'releases');
@@ -59,7 +61,6 @@ function serve(res,base,rel){
 }
 async function input(req){let size=0;const chunks=[];for await(const buf of req){size+=buf.length;check(size<256000,'요청 용량 초과',413);chunks.push(buf)}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{throw Object.assign(Error('잘못된 JSON'),{status:400})}}
 function logged(req){
-  if(hosted)return true; // The configured owner-only HTTP portal authenticates before forwarding.
   const token=(req.headers.cookie||'').match(/(?:^|; *)corium_admin=([\w-]+)/)?.[1];
   return token&&(sessions.get(token)||0)>Date.now();
 }
@@ -172,19 +173,24 @@ const server=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost'),route=decodeURIComponent(u.pathname);
   if(req.method==='POST'){
-    const origin=req.headers.origin,allowed=hosted?site:process.env.CORIUM_HTTPS_ORIGIN||'http://'+req.headers.host;
-    check(req.headers['x-corium-action']==='1'&&(!origin||origin===allowed),'다른 출처에서 변경할 수 없습니다.',403);
+    const requestOrigin=req.headers.origin,allowed=origin||'http://'+req.headers.host;
+    check(req.headers['x-corium-action']==='1'&&(!requestOrigin||requestOrigin===allowed),'다른 출처에서 변경할 수 없습니다.',403);
     check(/^application\/json(?:;|$)/.test(req.headers['content-type']||''),'JSON 요청만 허용',415);
   }
+  if(req.method==='GET'||req.method==='HEAD'){
+    if(route==='/healthz')return reply(res,200,{ok:true,revision});
+    if(route==='/sw.js')return serve(res,path.join(root,'infra/beta'),'sw.js');
+    if(/^\/identity\/(manifest\.webmanifest|icon-(180|192|512)\.png)$/.test(route))return serve(res,path.join(dist,'assets/identity/beta'),route.slice(10));
+  }
   if(route==='/login'&&req.method==='GET')return authForm(res);
-  if(route==='/login'&&req.method==='POST'&&!hosted){
+  if(route==='/login'&&req.method==='POST'){
     const key=req.socket.remoteAddress,t=Date.now(),a=attempts.get(key)||{n:0,until:t+60000};
     if(a.until<t){a.n=0;a.until=t+60000}check(a.n<10,'잠시 후 다시 시도하세요.',429);attempts.set(key,a);a.n++;
     const p=await input(req);check(typeof p.password==='string'&&p.password.length<=256&&timingSafeEqual(scryptSync(p.password,salt,32),passHash),'관리자 암호를 확인하세요.',401);
     const token=randomBytes(32).toString('base64url');sessions.set(token,t+12*3600000);attempts.delete(key);
     return reply(res,200,{ok:true},'application/json',{'Set-Cookie':'corium_admin='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200'+(process.env.CORIUM_HTTPS_ORIGIN?'; Secure':'')});
   }
-  if(!logged(req)){if(route.startsWith('/api/'))return reply(res,401,{error:'관리자 로그인 필요'});return reply(res,302,'','text/plain',{Location:'/login'})}
+  if(!logged(req)){if(route.startsWith('/api/'))return reply(res,401,{error:'관리자 로그인 필요'});return reply(res,302,'','text/plain',{Location:'/login?next='+(route.startsWith('/lab')?'lab':route==='/playtest/transfer.html'?'transfer':'game')})}
   if(route.startsWith('/api/')){
     const action=route.slice(5);
     if(req.method==='GET'){
@@ -209,7 +215,7 @@ const server=http.createServer(async(req,res)=>{
   if(route.startsWith('/playtest/'))return serve(res,path.join(dist,'playtest'),route.slice(10)||'index.html');
   const m=route.match(/^\/b\/([0-9a-f]{64})\/([0-9a-f]{64})\/(.*)$/);check(m,'경로 없음',404);
   const [,build,version,file]=m,base=path.join(home,'builds',build);check(existsSync(base),'빌드 없음',404);
-  if(!file||file==='index.html')return reply(res,200,readFileSync(path.join(base,'index.html'),'utf8'),'text/html; charset=utf-8');
+  if(!file||file==='index.html')return reply(res,200,readFileSync(path.join(base,'index.html'),'utf8').replaceAll('./assets/identity/beta/','/identity/'),'text/html; charset=utf-8');
   if(file==='territos/captains.js'){
     const data=store.units(version),source=catalog(readFileSync(path.join(base,file),'utf8')),engine=build===store.build.id?store.build.engine:json(path.join(home,'engines.json'),{})[build];
     return reply(res,200,'globalThis.CORIUM_RELEASE='+JSON.stringify({engineVersion:engine,balanceVersion:version,buildVersion:build,economy:store.economy(version)})+';\nconst UNITS='+JSON.stringify(data)+';'+source.suffix,'text/javascript; charset=utf-8');
@@ -218,5 +224,5 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){if(res.headersSent){res.destroy();return}const status=e.status||500;if(!e.status)console.error(e.message);reply(res,status,{error:status===500?'서버 작업이 실패했습니다. 운영 로그를 확인하세요.':e.message})}
 });
 atomic(path.join(home,'engines.json'),{...json(path.join(home,'engines.json'),{}),[store.build.id]:store.build.engine});
-server.listen(port,bind,()=>{console.log('CORIUM BETA /lab/ port '+server.address().port+' · '+(hosted?'owner portal':'관리자 암호 파일 '+passwordFile));schedule()});
+server.listen(port,bind,()=>{console.log('CORIUM BETA /lab/ port '+server.address().port+' · '+('관리자 암호 파일 '+passwordFile));schedule()});
 const timer=setInterval(()=>{try{schedule()}catch(e){console.error(e.message)}},2500);timer.unref();

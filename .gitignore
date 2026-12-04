@@ -5,3 +5,7 @@ __pycache__/
 .env
 .env.*
 *.private.env
+/infra-revision
+/admin-password
+/lab.sqlite*
+/server.env

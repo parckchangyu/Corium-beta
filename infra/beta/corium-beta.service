@@ -1,0 +1,21 @@
+[Unit]
+Description=CORIUM private BETA
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/corium-beta/current
+Environment=CORIUM_BIND=127.0.0.1
+Environment=PORT=3100
+Environment=CORIUM_LAB_DIR=%h/corium-beta/data
+EnvironmentFile=%h/.config/corium-beta/server.env
+ExecStart=/usr/bin/env node tools/lab/server.mjs
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+# Detached LAB workers can checkpoint/finish across a web service restart.
+KillMode=process
+
+[Install]
+WantedBy=default.target

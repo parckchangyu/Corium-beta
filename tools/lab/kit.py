@@ -5,7 +5,7 @@ parser=argparse.ArgumentParser()
 parser.add_argument('output',nargs='?',default=str(pathlib.Path(os.environ.get('CORIUM_LAB_DIR',root/'.corium-lab'))/'exports/CORIUM-v0.32-Studio.zip'))
 out=pathlib.Path(parser.parse_args().output).resolve()
 out.parent.mkdir(parents=True,exist_ok=True)
-names=['AGENTS.md','README.md','START_HERE.md','CORIUM_DESIGN_BRIEF.md','package.json','.gitignore','design','dist','docs','tools','tests','.agents/skills','.codex/config.toml']
+names=['AGENTS.md','README.md','START_HERE.md','CORIUM_DESIGN_BRIEF.md','package.json','.gitignore','design','dist','docs','tools','tests','infra','.agents/skills','.codex/config.toml']
 with zipfile.ZipFile(str(out)+'.tmp','w',zipfile.ZIP_DEFLATED,compresslevel=4) as z:
  for n in names:
   p=root/n

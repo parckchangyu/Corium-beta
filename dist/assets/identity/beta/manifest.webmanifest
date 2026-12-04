@@ -1,7 +1,7 @@
 {
   "id": "/?app=corium-beta",
   "scope": "/",
-  "start_url": "/",
+  "start_url": "/game",
   "name": "CORIUM BETA · 테리토스 원정",
   "short_name": "CORIUM BETA",
   "lang": "ko",

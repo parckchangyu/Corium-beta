@@ -1,0 +1,32 @@
+name: BETA build, test and deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corium-beta-main
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, corium-beta]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the exact revision
+        run: git archive --format=tar.gz -o "$RUNNER_TEMP/corium-$GITHUB_SHA.tgz" "$GITHUB_SHA"
+      - name: Test the packaged source
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d "$RUNNER_TEMP/corium-test-XXXXXX")
+          trap 'rm -rf "$stage"' EXIT
+          tar -xzf "$RUNNER_TEMP/corium-$GITHUB_SHA.tgz" -C "$stage"
+          cd "$stage"
+          npm test
+      - name: Activate on the private BETA host
+        run: bash infra/beta/deploy.sh "$GITHUB_SHA" "$RUNNER_TEMP/corium-$GITHUB_SHA.tgz"
