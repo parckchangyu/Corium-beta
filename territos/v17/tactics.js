@@ -151,6 +151,7 @@ function updateHUD(){
   const section=action?(state.time<3?1:state.time<13?2:3):0;
   const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
   if(key===lastHud)return;lastHud=key;
+  FieldMusic.update();
   const rival=state.teams[1],region=$('regionStatus');
   region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
   for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i><span class="hullRead" title="캐리어 내구도">캐리어 ${Math.ceil(state.carrierHP[side]).toLocaleString()}<i style="--hp:${state.carrierHP[side]/state.carrierMaxHP*100}%"></i></span>`;
@@ -348,7 +349,7 @@ function renderCaptain(){
     ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(['move','strike','guard'][i])}${['이동','공격','수호'][i]}</button>`).join('')+
     FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
     (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}<span>철수</span></button>`:'');
-  commandDock(cp.name,cp.side?'적군':'아군',actions);
+  commandDock(cp.name,cp.boss?'적군 · 보스':cp.side?'적군':'아군',actions);
   const modal=$('modal');modal.classList.add('eliteDock');
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);
   const portrait=modal.querySelector('.commandPortrait');

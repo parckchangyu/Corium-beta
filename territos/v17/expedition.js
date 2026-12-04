@@ -27,19 +27,22 @@ const Expedition=(()=>{
   function selectOptions(id,options,value,change){
     const el=$(id);el.replaceChildren(...options.map(([k,v])=>opt(k,v)));el.value=value;el.onchange=()=>change(el.value);
   }
+  function ownershipMark(u){
+    return owned(u)?'':`<i class="ownershipMark" aria-label="미보유" role="img">${icon('lock')}</i>`;
+  }
   function list(){
     const all=publicUnits(),pool=all.filter(u=>(!filters.faction||u.faction===filters.faction)&&(!filters.role||u.role===filters.role)&&
       (!filters.owned||owned(u))&&u.name.includes(filters.query.trim()));
     pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:0)||a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id));
     $('collectionCount').textContent=pool.length+'명';
-    $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · ◆${u.cost} · ${owned(u)?'보유':'미보유'}</small></span></button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다</p>';
+    $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}" aria-label="${u.name}, ${u.role}, 출격 비용 ${u.cost}, ${owned(u)?'보유':'미보유'}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · ◆${u.cost}</small></span>${ownershipMark(u)}</button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다</p>';
     $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;selected=button.dataset.elite;uiSound('select');elites();pane.scrollTop=0};
   }
   function elites(){
     const u=selected&&publicUnits().find(u=>u.id===selected);
     if(u){
       const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
-      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u,null)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role} · ${owned(u)?'보유':'미보유'}</p><div class="eliteProgress"><div class="eliteCost"><span>소환 비용</span><b><i aria-hidden="true">◆</i> ${u.cost}</b></div><div class="eliteLevel"><span>레벨</span><b>${g.level}<small> / ${g.maxLevel}</small></b></div><div class="fragmentRead"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div></div><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p>${passiveRows(u)}${FieldAbilities.activeList(u).map(s=>activeDescription(u,s.id)).join('')}</details>`;
+      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet ${owned(u)?'':'unowned'}"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u,null)}${ownershipMark(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role}</p><div class="eliteProgress"><div class="eliteCost"><span>소환 비용</span><b><i aria-hidden="true">◆</i> ${u.cost}</b></div><div class="eliteLevel"><span>레벨</span><b>${g.level}<small> / ${g.maxLevel}</small></b></div><div class="fragmentRead"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div></div><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p>${passiveRows(u)}${FieldAbilities.activeList(u).map(s=>activeDescription(u,s.id)).join('')}</details>`;
       $('sheetToken').onclick=()=>inspectToken(u.id);
       $('sheetBack').onclick=()=>{selected=null;elites();pane.scrollTop=collectionScroll};
       $('sheetLore').onclick=()=>{returnTo=u.id;archiveTab='factions';archiveRecord=f.id;showMenu('archive')};

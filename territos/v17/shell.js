@@ -139,10 +139,16 @@ function shopScreen(){
 function settingsScreen(){
   const hasOld=Object.entries(profileDb).some(([key,a])=>key!==LOCAL_COMMAND&&a?.hash);
   pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>효과음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
+  <div class="settingRow"><span>게임 초기화</span><button type="button" id="resetProgress">처음부터 시작</button></div>
   ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}
   <!-- beta-access --><form class="practiceMode" id="practiceForm"><label for="practiceCode">마스터 모드</label>
   ${profileData.master?'':'<input id="practiceCode" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="마스터 코드" placeholder="코드 4자리">'}<button id="masterBtn" type="submit">${profileData.master?'해제':'권한 부여'}</button><small role="status" id="practiceNote"></small></form><!-- /beta-access -->`;
   bindSettings();
+  $('resetProgress').onclick=()=>{
+    if(!window.confirm('현재 지휘관의 스테이지 진행도, 모집한 엘리트, 편성, 크레딧과 환경설정을 초기화할까요? 초기화하면 되돌릴 수 없습니다'))return;
+    if(!resetCurrentProfile()){rejectAction('저장에 실패해 초기화할 수 없습니다');return}
+    FieldMusic.setEnabled(true,true);window.location.reload();
+  };
   $('toggleSound').onclick=toggleAudio;
   $('toggleMusic').onclick=()=>{FieldMusic.toggle();renderMenu()};
   /* beta-access */
@@ -175,9 +181,12 @@ function updateCreditReadout(){
   }
   creditFrame=requestAnimationFrame(count);
 }
-function renderMenu(){
+function renderMenu(keepDeckPosition=false){
+  const sameDeck=keepDeckPosition===true&&menu==='deck';
+  const scroll=sameDeck?pane.scrollTop:0;
+  const factsOpen=sameDeck&&pane.querySelector('.formationFacts')?.open;
   const home=menu==='home';if(menu!=='stages')stageControls(false);
-  $('main').dataset.screen=menu;pane.scrollTop=0;
+  $('main').dataset.screen=menu;
   updateCreditReadout();
   const musicButton=$('mainAudio');
   musicButton.innerHTML=icon(FieldMusic.enabled?'music':'musicOff');
@@ -196,6 +205,8 @@ function renderMenu(){
     const reason=state.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':state.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):state.endReason?.startsWith('round-score')?CFG.roundLimit+'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
     pane.innerHTML=`<div class="sectionCode">OPERATION ${padded(stage)} / ${missionName(stage)}</div><h2>${tie?'무승부':win?'작전 성공':'작전 종료'}</h2><p>${reason}</p><p>아군 ◆${state.corium[0]} · 적군 ◆${state.corium[1]}${win?'　/　보급 크레딧 +150':''}</p><button class="primary" id="backLobby">작전 선택</button>`;$('backLobby').onclick=()=>showMenu('stages');
   }
+  if(factsOpen)pane.querySelector('.formationFacts').open=true;
+  pane.scrollTop=scroll;
 }
 
 const menuScreens={home:homeScreen,stages:stageScreen,elites:Expedition.elites,deck:deckScreen,shop:shopScreen,archive:Expedition.archive,settings:settingsScreen};
