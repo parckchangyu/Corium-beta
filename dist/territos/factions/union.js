@@ -37,19 +37,23 @@ FactionRegistry.register({
   },
   elites: UNITS.filter(u=>u.faction==='union').map(u=>u.id)
 });
+function formationNeighbors(a,b){return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))===1}
+function cooperationBonus(u){
+  const s=FieldAbilities.settings(u);
+  let allies=0;
+  for(const ally of state.captains)if(ally.live&&ally.side===u.side&&formationNeighbors(ally,u))allies++;
+  return Math.min(allies*s.perAlly,s.maxBonus);
+}
 FieldAbilities.registerPassive({
   id:'cooperation',name:'협동',icon:'link',
-  describe:s=>'인접한 아군 엘리트 1기당 공격력과 방어력이 '+Number((s.perAlly*100).toFixed(2))+'% 증가합니다. 최대 '+Number((s.maxBonus*100).toFixed(2))+'%까지 증가합니다.',
+  describe:s=>'주변 8칸의 아군 엘리트 1기당 공격력과 방어력이 '+Number((s.perAlly*100).toFixed(2))+'% 증가합니다. 최대 '+Number((s.maxBonus*100).toFixed(2))+'%까지 증가합니다.',
   modify(u,stat){
     if(!u.live||!state||(stat!=='atk'&&stat!=='defense'))return 0;
-    let adjacent=0;
-    for(const ally of state.captains)if(ally!==u&&ally.live&&ally.side===u.side&&dist(ally,u)===1)adjacent++;
-    const s=FieldAbilities.settings(u);
-    return u[stat]*Math.min(adjacent*s.perAlly,s.maxBonus);
+    return u[stat]*cooperationBonus(u);
   },
   events:{formation(u){
-    const bonus=FieldAbilities.stat(u,'atk')/u.atk-1;
-    if(bonus>0&&bonus!==u.teamBonus)FieldAbilities.metric('cooperation',u,bonus);
+    const bonus=cooperationBonus(u);
+    if(bonus>(u.teamBonus||0))FieldAbilities.cue('cooperation',u,bonus);
     u.teamBonus=bonus;
   }}
 });

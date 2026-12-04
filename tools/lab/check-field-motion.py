@@ -26,7 +26,7 @@ def play(page, width, height, capture=None):
 
     # Supply a known hand and ore. All player commands below use the normal controls.
     page.evaluate("""window.realTick=tick;tick=()=>{};state.left=29;state.corium[0]=2000;
-      state.hand=['U01','U09'];state.ready=[false,false];updateHUD()""")
+      state.hand=['U01','U09'];state.library=state.library.filter(id=>!state.hand.includes(id));state.ready=[false,false];updateHUD()""")
     floor=page.evaluate('currentZoom()')
     page.locator('#tacticsMenu').tap()
     assert page.locator('#zoomOut').is_disabled()
@@ -296,6 +296,45 @@ def play(page, width, height, capture=None):
     assert page.evaluate('state.round')==round_before+1
 
 
+def check_combined_orders(page,capture):
+    # Use the player's command buttons and touch hitboxes for both ways to issue a combined order.
+    page.evaluate("""hidePanels();commandStart();state.captains=[];state.troops=[];state.passiveCues=[];
+      cam=defaultBattleCamera();state.site=[0,2];state.voyages=[null,null];
+      window.lead=makeCaptain('U01',0,2,4);lead.mov=3;lead.rng=1;
+      window.wing=makeCaptain('U02',0,1,5);window.foe=makeCaptain('B01',1,4,4);
+      state.captains.push(lead,wing,foe);state.formationDirty=true;realTick(.05);updateHUD()""")
+    def move():
+        page.locator('[data-slot="0"]').tap()
+        page.locator('[data-mode=move]').tap()
+    def tile(x,y):
+        pos=page.evaluate('xy=>worldPoint(...xy)',[x,y])
+        page.touchscreen.tap(pos['x'],pos['y'])
+    move()
+    assert page.evaluate("lead.teamBonus===.05&&state.passiveCues.some(q=>q.type==='cooperation'&&q.unit===lead)")
+    if capture:page.screenshot(path=str(capture/'move-and-attack.png'))
+    tile(4,4)
+    assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3")
+    page.evaluate("lead.route=[];lead.order=null;hidePanels();updateHUD()")
+    move()
+    tile(3,4)
+    assert page.evaluate("lead.mode==='followup'&&lead.route.length===1&&popup===''")
+    tile(4,4)
+    assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3&&lead.route[0].y===4")
+    # Count the marker and bar paints in a real frame for both fleets.
+    assert page.evaluate("""() => {
+      for(const side of [0,1])for(const chief of [true,false])spawnTrooper(side,chief);
+      const bar=[],badge=[],origFill=ctx.fillRect,origStroke=ctx.stroke,origMove=ctx.moveTo;
+      let first;
+      ctx.fillRect=function(x,y,w,h){if(this.fillStyle==='#101b23')bar.push(x+w/2);return origFill.call(this,x,y,w,h)};
+      ctx.moveTo=function(x,y){first=x;return origMove.call(this,x,y)};
+      ctx.stroke=function(...args){if(this.strokeStyle==='#ffe1a0')badge.push(first);return origStroke.apply(this,args)};
+      try{TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed,false)}
+      finally{ctx.fillRect=origFill;ctx.stroke=origStroke;ctx.moveTo=origMove}
+      const e=viewEnv(),scale=e.scale*CombatArt.troopSize,expected=state.troops.map(t=>CombatArt.foot(e,t.x,t.y,t.lane).x);
+      return bar.length===2&&badge.length===2&&[0,2].every(i=>badge.some(x=>Math.abs(x+2.6*scale-expected[i])<.1))
+        &&[1,3].every(i=>bar.some(x=>Math.abs(x-expected[i])<.1));
+    }""")
+
 def check_registry_menu(page):
     # Inject only into this isolated browser page. Old profile data is read through the real loader.
     page.evaluate("""() => {
@@ -336,10 +375,11 @@ def main():
             play(page,width,height,args.capture)
             # Isolated mock packages reuse shipped images through the test browser's routing.
             page.route('**/tokens/D*.webp',lambda route:route.fulfill(body=(ROOT/'dist/territos/v17/tokens/U01.webp').read_bytes(),content_type='image/webp'))
+            check_combined_orders(page,args.capture)
             check_registry_menu(page)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, relocation, early action completion, zoom and rotation passed')
+                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, early action completion, combined move/attack taps, diagonal cooperation, centered foreman markers and normal trooper bars passed')
             browser.close()
     finally:
         if server:server.shutdown()

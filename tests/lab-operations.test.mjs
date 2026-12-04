@@ -40,7 +40,7 @@ test('carrier economy travels with LAB edits, promotion, restore and clone',t=>{
   const act=(kind,data={})=>store.action(kind,{rev:store.get().rev,...data});
   const old=store.get().beta,edited=structuredClone(store.defaultEconomy);
   edited.factions.union.perAlly=.065;edited.factions.astra.healRate=.05;
-  edited.recruitCost=55;edited.expansionCost[0]=170;edited.capacity[1]=9;
+  edited.mineCapacity=12;edited.recruitCost=55;edited.expansionCost[0]=170;edited.capacity[1]=9;
   act('economy',{economy:edited});
   const v=store.get().lab;
   assert.notEqual(v,old);assert.equal(store.get().beta,old);assert.deepEqual(store.economy(v),edited);

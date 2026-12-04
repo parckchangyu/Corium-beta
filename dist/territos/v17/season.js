@@ -27,6 +27,7 @@ function campaignFaction(stage){return ['astra','union','black_comet','astra','u
 function defaultTrooperEconomy() {
   return {
     recruitCost:50,
+    mineCapacity:15,
     capacity:Array.from({length:10},(_,level)=>5+3*level),
     expansionCost:Array.from({length:9},(_,level)=>Math.round(150*1.35**level/10)*10)
   };

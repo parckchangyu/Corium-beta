@@ -393,7 +393,7 @@ test('32 miners pass in opposite directions through the same two tiles without l
     for(const t of state.troops)troopStep(t,.72,new Map());`);
   assert.ok(run('state.troops.every((t,i)=>t.x===2&&t.y===(i<16?6:5))'));
   assert.equal(run("new Set(state.troops.map(t=>JSON.stringify(CombatArt.foot({point:()=>({x:0,y:0}),scale:1},2,6,t.lane)))).size"),32);
-  run('state.troops.forEach(t=>{t.mode="to";t.x=2;t.y=3;t.mine=0});for(let i=0;i<400;i++)for(const t of state.troops)troopStep(t,.05,new Map())');
+  run('state.troops.forEach(t=>{t.mode="to";t.x=2;t.y=3;t.mine=0});for(let i=0;i<1400;i++){state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05,new Map());admitMiners()}');
   assert.ok(run('state.troops.every(t=>t.unloadedAt!=null)'));
 });
 test('the campaign commander pays for crew and uses the same expansion price as the player',()=>{
@@ -441,6 +441,62 @@ function setupOrders() {
   return run;
 }
 
+test('allied paths cross in separate slots; the result and speed are independent of roster order',()=>{
+  for(const reverse of [false,true]){
+    const r=setupOrders();
+    r(`state.mines=[];state.obstacles=[];a.x=1;a.y=3;b.side=0;b.x=2;b.y=2;
+      a.route=[{x:2,y:3},{x:3,y:3}];b.route=[{x:2,y:3},{x:2,y:4}];
+      if(${reverse})state.captains.reverse();phaseAction();const trace=[];
+      for(let i=0;i<60;i++){tick(.05);trace.push([cellKey(a),cellKey(b)])}`);
+    assert.ok(r("trace.every(([x,y])=>x!==y)&&a.x===3&&b.y===4&&state.report.moved===2&&!state.report.blocked"));
+    assert.ok(r('a.walkSlots[0]!==b.walkSlots[0]'));
+  }
+});
+test('a convoy follows vacated cells, allied exchanges pass separately, and a shared destination stays single-occupancy',()=>{
+  const r=setupOrders();
+  r(`state.obstacles=[];state.mines=[];a.y=b.y=4;a.x=2;b.x=3;b.side=0;
+    planMove(a,{x:3,y:4});planMove(b,{x:4,y:4});phaseAction();tick(.05)`);
+  assert.ok(r('b.x===4&&a.x===2'));r('for(let i=0;i<40;i++)tick(.05)');
+  assert.ok(r('a.x===3&&b.x===4&&!state.report.blocked'));
+  r('planMove(a,b);planMove(b,a);phaseAction();tick(.05)');
+  assert.ok(r('a.x===4&&b.x===3&&a.passing&&b.passing&&CombatArt.position(a,a.stepAt+.5).y!==CombatArt.position(b,b.stepAt+.5).y'));
+  r('commandStart();a.x=2;b.x=4;planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();for(let i=0;i<61;i++)tick(.05)');
+  assert.ok(r("a.x!==b.x&&[a,b].filter(c=>c.x===3).length===1&&state.phase==='command'"));
+});
+test('shared mine capacity is 15 for both fleets together; vacancies go to the oldest surviving eligible miner',()=>{
+  const r=engine();
+  r(`start();state.troops=[];state.upgrades[0][2]=9;state.upgrades[1][2]=9;
+    for(let n=0;n<10;n++)for(const side of [0,1]){
+      spawnTrooper(side);Object.assign(state.troops.at(-1),{mine:0,mode:'waiting',waitAt:4})
+    }
+    const miners=()=>state.troops.filter(t=>t.mode==='mining');
+    admitMiners();const queued=state.troops.filter(t=>t.mode==='waiting');
+    const other=queued.at(-1);other.mine=1;admitMiners()`);
+  assert.ok(r("miners().filter(t=>t.mine===0).length===15&&miners().filter(t=>t.mine===1).length===1&&Math.abs(miners().filter(t=>!t.mine&&!t.side).length-7.5)===.5"));
+  r("const lateMiner=queued[0];lateMiner.waitAt=20;const oldest=queued[1];oldest.waitAt=1;miners()[0].hp=0;admitMiners()");
+  assert.ok(r("oldest.mode==='mining'&&lateMiner.mode==='waiting'"));
+  r("state.mineSelection[0].fill(false);for(const t of state.troops.filter(t=>!t.side&&t.hp>0))troopStep(t,.05,new Map());admitMiners()");
+  assert.ok(r("!state.troops.some(t=>!t.side&&t.hp>0&&['waiting','mining'].includes(t.mode))"));
+});
+test('move targeting keeps a chosen route, picks the shortest firing route, and tracks the selected opposing trooper',()=>{
+  const r=setupOrders();
+  r(`state.obstacles=[];state.mines=[];a.x=0;a.y=3;b.x=3;b.y=3;a.mov=2;a.rng=1;
+    const ore={hp:999,side:1,x:0,y:2,lane:0,serial:1,carry:0};state.troops=[ore];`);
+  assert.ok(r('planMoveAttack(a,b,false)&&a.route.length===2&&a.order.target===b'));
+  r("const original=a.route;b.x=7");assert.ok(r("!planMoveAttack(a,b,true)&&a.route===original"));
+  assert.ok(r('planMoveAttack(a,ore,false)&&!a.route.length&&a.order.target===ore'));
+  r('phaseAction();advance(200)');assert.ok(r('ore.hp<999'));
+});
+test('cooperation covers eight neighbors and emits an activation only on gaining a level',()=>{
+  const r=setupOrders();
+  r("a.x=3;a.y=3;b.side=0;const sample=()=>FieldAbilities.emit('formation',a)");
+  for(const x of [-1,0,1])for(const y of [-1,0,1]){
+    r(`b.x=3+${x};b.y=3+${y};sample()`);
+    assert.equal(r('a.teamBonus'),(x||y) ? .05 : 0);
+  }
+  r("b.x=6;sample();state.passiveCues=[];b.x=2;b.y=2;sample();sample();const third=makeCaptain('U03',0,4,4);state.captains.push(third);sample();third.live=false;sample()");
+  assert.equal(r("state.passiveCues.filter(c=>c.type==='cooperation').map(c=>c.amount).join()"),'0.05,0.1');
+});
 test('an empty action ends on its first tick while troopers continue and command recall unlocks',()=>{
   const r=engine();
   r(`start();const round=state.round,foreman=state.troops[0];state.redeployRound[0].U01=round+1;
@@ -642,7 +698,7 @@ test('registry validates two additional packages and keeps unreleased factions o
   run("start({enemyDeck:FactionRegistry.get('union').elites.slice(0,8)})");
   assert.equal(run("state.teams.join('/')"),'union/union');
 });
-test('Cooperation reads only current orthogonal living elites, preserves base stats and composes modifiers',()=>{
+test('Cooperation reads all eight adjacent living allied elites, preserves base stats and composes modifiers',()=>{
   const r=engine();
   r(`start();const a=makeCaptain('U01',0,2,1),b=makeCaptain('U02',0,2,2),c1=makeCaptain('U03',0,3,1);
     state.captains=[a];a.atk=100;a.defense=.4;const stat=k=>FieldAbilities.stat(a,k);
@@ -650,7 +706,9 @@ test('Cooperation reads only current orthogonal living elites, preserves base st
   assert.equal(r("stat('atk')"),100);
   r('state.captains.push(b)');assert.equal(r("stat('atk')"),105);assert.ok(Math.abs(r("stat('defense')")-.42)<1e-10);
   r('state.captains.push(c1)');assert.equal(r("stat('atk')"),110);assert.equal(r("stat('atk')"),110);
-  r("c1.x=3;c1.y=2;b.live=false");assert.equal(r("stat('atk')"),100);
+  r("c1.x=3;c1.y=2;b.live=false");assert.equal(r("stat('atk')"),105);
+  r("FieldAbilities.emit('formation',a);FieldAbilities.emit('formation',a)");assert.ok(r("state.passiveCues.filter(c=>c.unit===a&&c.type==='cooperation').length===1"));
+  r("c1.x=4");
   r("b.live=true;b.side=1");assert.equal(r("stat('atk')"),100);
   r("a.modifiers=[{stat:'atk',source:'fixture',flat:-5}];const src=[]");
   assert.equal(r("FieldAbilities.stat(a,'atk',src)"),95);assert.equal(r('src[0].source||src[0].id'),'fixture');assert.equal(r('a.atk'),100);

@@ -92,7 +92,7 @@ function activeFleets(){
 }
 function labEconomy(id){
   const current=store.economy(id)||store.defaultEconomy;
-  return {...current,factions:current.factions||store.defaultEconomy.factions};
+  return {...current,mineCapacity:current.mineCapacity??store.defaultEconomy.mineCapacity,factions:current.factions||store.defaultEconomy.factions};
 }
 function state(){
   const s=store.get(),history=store.db.prepare('SELECT * FROM history ORDER BY n DESC LIMIT 100').all();
@@ -164,6 +164,7 @@ function compare(from,to){
   const x=store.economy(from)||store.defaultEconomy,y=store.economy(to)||store.defaultEconomy;
   function row(name,stat,old,value){if(old!==value)changes.push({name,stat,from:old,to:value})}
   row('트루퍼','생산 비용',x.recruitCost,y.recruitCost);
+  row('광산','공동 채굴 정원',x.mineCapacity??store.defaultEconomy.mineCapacity,y.mineCapacity??store.defaultEconomy.mineCapacity);
   y.capacity.forEach((v,i)=>row('캐리어 Lv.'+(i+1),'수용량',x.capacity[i],v));
   y.expansionCost.forEach((v,i)=>row('캐리어 Lv.'+(i+1),'확장 비용',x.expansionCost[i],v));
   for(const [id,params] of Object.entries(y.factions||{}))for(const [k,v] of Object.entries(params))row(id,k,x.factions?.[id]?.[k],v);
@@ -251,7 +252,7 @@ const server=http.createServer(async(req,res)=>{
   }
   check(req.method==='GET'||req.method==='HEAD','허용되지 않는 요청',405);
   if(route==='/'||route==='/game')return reply(res,302,'','text/plain',{Location:playUrl(store.get())});
-  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v0.67-Studio.zip');
+  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v0.77-Studio.zip');
   if(route==='/lab'||route==='/lab/')return serve(res,assets,'index.html');
   if(route.startsWith('/ops/'))return serve(res,assets,route.slice(5));
   if(route.startsWith('/playtest/'))return serve(res,path.join(dist,'playtest'),route.slice(10)||'index.html');

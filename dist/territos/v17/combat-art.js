@@ -23,7 +23,9 @@ const CombatArt = (() => {
     // A short acceleration at each end keeps successive tiles at a walking pace.
     const ramp=.09;
     const f=t<ramp?t*t/(2*ramp*(1-ramp)):t>1-ramp?1-(1-t)**2/(2*ramp*(1-ramp)):(t-ramp/2)/(1-ramp);
-    return {x:x+(unit.x-x)*f,y:y+(unit.y-y)*f,moving:true,progress:t,travel:f};
+    const dx=unit.x-x,dy=unit.y-y;
+    const lane=!troop&&unit.passing ? .22*Math.sin(Math.PI*f):0;
+    return {x:x+dx*f-dy*lane,y:y+dy*f+dx*lane,moving:true,progress:t,travel:f};
   }
   function foot(e, x, y, lane) {
     const p=e.point(x,y);

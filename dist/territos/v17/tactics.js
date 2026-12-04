@@ -162,7 +162,7 @@ function renderCarrier(){
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
   const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="광산 ${i+1} 경로">${icon('mine')}${i+1}</button>`).join('');
-  const tools=ops?recruit+`<div class="actionSet"><small>채굴 경로</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
+  const tools=ops?recruit+`<div class="actionSet"><small>채굴 경로 · 광산당 ${state.economy.mineCapacity}기</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+(carrierPage==='recall'?'':tools)+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
@@ -345,7 +345,7 @@ function renderCaptain(){
       if(!editable||!canPlan(cp))return;
       if(ordered){if(move)cp.route=[];else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
-      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 엘리트 또는 제압할 칸 선택　×';
+      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 또는 적 선택　×':'적 엘리트 또는 제압할 칸 선택　×';
     };
   }
   syncCaptain();
