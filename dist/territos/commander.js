@@ -165,8 +165,13 @@ function selectPreset(slot, faction = prefFaction) {
   renderMenu();
 }
 function changeFaction(faction) { selectPreset(1, faction); }
-function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();storeProfile()}
-function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);savePreset();renderMenu(true)}
+function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();return storeProfile()}
+function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);const saved=savePreset();renderMenu(true);
+  if(!saved){rejectAction('편성을 이 기기에 저장할 수 없습니다');return}
+  const slot=pane.querySelector('[data-pick="'+id+'"]');
+  Feedback.enter(slot?.closest('.crewTile'));uiSound('formation');
+  slot?.focus({preventScroll:true});
+}
 // Only released factions enter recruitment. An optional recruitment flag excludes a released display-only package.
 const Supply={
   duplicateCredit:40,
@@ -179,8 +184,9 @@ const Supply={
     ].filter(pool=>pool.units.length);
   }
 };
+let supplyPending=false;
 function packOffer(faction,quantity=1){
-  if(!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
+  if(supplyPending||!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
   const pool=Supply.pools().find(p=>p.id===faction);
   if(!pool)return;
   const credits=profileData.credits||0,total=pool.unitCost*quantity;
@@ -191,16 +197,23 @@ function packOffer(faction,quantity=1){
   for(let i=0;i<quantity;i++){
     const u=pool.units[Math.floor(Math.random()*pool.units.length)],owned=profileData.owned[u.faction]??=[];
     const duplicate=usableRoster(u.faction).includes(u.id);
+    let refund=0;
     if(!duplicate)owned.push(u.id);
-    else if(!profileData.master)profileData.credits+=Supply.duplicateCredit;
-    results.push({id:u.id,duplicate});
+    else if(!profileData.master){refund=Supply.duplicateCredit;profileData.credits+=refund}
+    results.push({id:u.id,duplicate,refund});
   }
   if(!storeProfile()){
     profileData.credits=credits;profileData.owned=ownedBefore;
     return rejectAction('기록을 저장할 수 없어 모집을 취소했습니다');
   }
   if(typeof updateCreditReadout==='function')updateCreditReadout();
-  showReveal(results,0);uiSound('confirm');
+  const offer=document.querySelector(`[data-pack="${faction}"][data-count="${quantity}"]`);
+  supplyPending=true;uiSound('purchase');Feedback.confirm(offer);
+  if(!profileData.master)Feedback.delta($('creditReadout').parentElement,-total,'◇');
+  setTimeout(()=>{
+    supplyPending=false;
+    if(menu==='shop'&&offer?.isConnected)showReveal(results,0);
+  },Feedback.reduced()?0:175);
 }
 function canLaunch(){return deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
 const startBase=start;

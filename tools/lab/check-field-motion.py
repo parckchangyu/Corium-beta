@@ -29,14 +29,8 @@ def play(page, width, height, capture=None):
       state.hand=['U01','U09'];state.library=state.library.filter(id=>!state.hand.includes(id));state.ready=[false,false];updateHUD()""")
     floor=page.evaluate('currentZoom()')
     page.locator('#tacticsMenu').tap()
-    assert page.locator('#zoomOut').is_disabled()
-    page.locator('#zoomIn').tap()
-    page.locator('#zoomIn').tap()
-    enlarged=page.evaluate('currentZoom()')
-    page.locator('#zoomOut').tap()
-    assert floor<page.evaluate('currentZoom()')<enlarged
-    page.locator('#zoomOut').tap()
-    assert page.locator('#zoomOut').is_disabled()
+    assert page.locator('#zoomIn,#zoomOut').count()==0
+    assert page.locator('#homeCam').is_visible()
     page.locator('#tacticsMenu').tap()
     if page.context.browser.browser_type.name=='chromium':
         session=page.context.new_cdp_session(page)

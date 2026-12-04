@@ -130,7 +130,7 @@ function deckScreen(){
   pane.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickFighter(b.dataset.pick));
   pane.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
   $('formationCollection').onclick=()=>Expedition.collectionFor(prefFaction);
-  $('autoFill').onclick=()=>{deck=pool.filter(u=>owned.includes(u.id)).slice(0,DECK_SIZE).map(u=>u.id);savePreset();renderMenu()};
+  $('autoFill').onclick=()=>{deck=pool.filter(u=>owned.includes(u.id)).slice(0,DECK_SIZE).map(u=>u.id);const saved=savePreset();renderMenu(true);if(saved){Feedback.enter(pane.querySelector('.boardedGrid'));uiSound('formation')}else rejectAction('편성을 저장할 수 없습니다')};
 }
 function shopScreen(){
   pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다 선택한 보급의 모집 대상 수에 따라 확률이 정해지며 중복 모집 시 ${Supply.duplicateCredit} 크레딧을 돌려받습니다</p></details>`;
@@ -185,6 +185,7 @@ function renderMenu(keepDeckPosition=false){
   const sameDeck=keepDeckPosition===true&&menu==='deck';
   const scroll=sameDeck?pane.scrollTop:0;
   const factsOpen=sameDeck&&pane.querySelector('.formationFacts')?.open;
+  const changing=pane.dataset.page!==menu;pane.dataset.page=menu;
   const home=menu==='home';if(menu!=='stages')stageControls(false);
   $('main').dataset.screen=menu;
   updateCreditReadout();
@@ -207,6 +208,7 @@ function renderMenu(keepDeckPosition=false){
   }
   if(factsOpen)pane.querySelector('.formationFacts').open=true;
   pane.scrollTop=scroll;
+  if(changing)Feedback.enter(pane,menu==='result'?360:215);
 }
 
 const menuScreens={home:homeScreen,stages:stageScreen,elites:Expedition.elites,deck:deckScreen,shop:shopScreen,archive:Expedition.archive,settings:settingsScreen};

@@ -226,12 +226,12 @@ test('the mobile battle starts and recenters at reference framing and zooms both
     assert.ok(Math.abs(span()-.88)<.01);
     assert.equal(run("localPoint(worldPoint(2,7).x,worldPoint(2,7).y).y"),7);
     const original=span();run("setZoom(.8)");assert.equal(span(),original);
-    run("$('zoomIn').onclick()");const enlarged=span();assert.ok(enlarged>original);
-    run("setZoom(currentZoom()+.18);cam.dx=16;cam.dy=-8;$('zoomOut').onclick()");
+    run("setZoom(currentZoom()+.18)");const enlarged=span();assert.ok(enlarged>original);
+    run("setZoom(currentZoom()+.18);cam.dx=16;cam.dy=-8;setZoom(currentZoom()-.18)");
     assert.ok(Math.abs(span()-enlarged)<1e-9);
     assert.ok(run("cam.dx>0&&cam.dx<16"));
     run("setZoom(.25)");assert.equal(span(),original);
-    assert.ok(run("cam.zoom===null&&cam.dx===0&&cam.dy===0&&$('zoomOut').disabled"));
+    assert.ok(run("cam.zoom===null&&cam.dx===0&&cam.dy===0"));
     run("cam.dx=10;$('homeCam').onclick()");
     assert.ok(Math.abs(span()-.88)<.01);
     assert.equal(run('cam.dx'),0);

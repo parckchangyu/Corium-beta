@@ -1,9 +1,13 @@
 const overlay=$('recruitOverlay');
 let returnFocus, fieldInspection=false;
 function closeToken(){
-  if(overlay.classList.contains('open'))uiSound('close');
-  overlay.classList.remove('open');overlay.innerHTML='';fieldInspection=false;
-  $('app').inert=false;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+  if(!overlay.classList.contains('open')||overlay.dataset.life==='closing')return;
+  uiSound('close');fieldInspection=false;
+  const restore=returnFocus;
+  Feedback.leave(overlay,()=>{
+    overlay.classList.remove('open');overlay.replaceChildren();$('app').inert=false;
+    if(restore?.isConnected)restore.focus({preventScroll:true});
+  });
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
 function tokenFront(u){
@@ -31,10 +35,12 @@ function inspectToken(id,acquisition=null){
   const u=unitById(id);let skill=null;
   const faction=FactionRegistry.get(u.faction);
   const materialCue=faction.audio.flip;
-  uiSound('open');
+  uiSound(acquisition?(acquisition.items[acquisition.index].duplicate?'refund':'found'): 'open');
   if(!overlay.classList.contains('open'))returnFocus=document.activeElement;
   fieldInspection=$('main').classList.contains('hide');
+  const opening=!overlay.classList.contains('open')||overlay.dataset.life==='closing';
   overlay.classList.add('open');$('app').inert=true;
+  if(opening)Feedback.open(overlay);
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
@@ -42,27 +48,51 @@ function inspectToken(id,acquisition=null){
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
     ${back&&!skill&&EliteStories[u.id]?`<p class="eliteStory">${EliteStories[u.id].map(line=>`<span>${line}</span>`).join('')}</p>`:''}
     ${skill?`<div class="skillNote">${skill==='passive'?passiveRows(u):activeDescription(u,skill)}</div>`:''}
-    ${seen?`<p class="found">${seen.duplicate?(profileData.master?'중복 확보':'중복 확보 · ◇40 환급'):'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
+    ${seen?`<p class="found">${seen.duplicate?('중복 확보'+(seen.refund?' · ◇'+seen.refund+' 환급':'')):'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
     <button id="inspectClose" class="closeInspect" aria-label="${acquisition?'모집 결과 닫기':'상세 닫기'}">${icon('cancel')}</button></section>`;
-    $('flipToken').onclick=()=>{back=!back;skill=null;uiSound(materialCue);paint(true);$('flipToken').focus({preventScroll:true})};
+    $('flipToken').onclick=()=>{
+      const art=overlay.querySelector('.artifactArt');
+      uiSound(materialCue);
+      Feedback.play(art,[{transform:'perspective(700px) rotateY(0)'},{transform:'perspective(700px) rotateY(86deg)'}],92,()=>{
+        if(!art.isConnected||overlay.dataset.life==='closing')return;
+        back=!back;skill=null;paint(true);$('flipToken').focus({preventScroll:true});
+      });
+    };
     $('inspectClose').onclick=()=>{closeToken();if(acquisition)renderMenu()};
     if(acquisition)$('nextToken').onclick=()=>{if(more)showReveal(acquisition.items,acquisition.index+1);else{closeToken();renderMenu()}};
     overlay.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>{skill=skill===b.dataset.skill?null:b.dataset.skill;uiSound(skill?'skill':'close');paint();overlay.querySelector('[data-skill="'+b.dataset.skill+'"]').focus({preventScroll:true})});
   }
-  paint();$('flipToken').focus({preventScroll:true});
+  paint();
+  if(acquisition){
+    const art=overlay.querySelector('.artifactArt'),first=acquisition.index===0;
+    const tilt={union:-7,black_comet:14,astra:-13}[u.faction]||0;
+    Feedback.play(art,[{opacity:0,translate:'0 16px',scale:'.78',rotate:tilt+'deg'},
+      {opacity:1,scale:'1.035',offset:.73},{scale:'1',rotate:'0deg'}],first?460:215,undefined,first?85:0);
+    Feedback.play(overlay.querySelector('.artifactRead'),[{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],180,undefined,first?290:55);
+    if(acquisition.items.length>1){
+      $('inspectClose').setAttribute('aria-label','남은 모집 연출 건너뛰기');
+      $('inspectClose').title='건너뛰기';
+    }
+  }
+  $('flipToken').focus({preventScroll:true});
 }
 overlay.addEventListener('click',event=>{
   if(event.target===overlay&&overlay.classList.contains('open'))$('inspectClose').click();
 });
 function showReveal(items,index){inspectToken(items[index].id,{items,index})}
 let tokenGesture=null;
-function cancelTokenGesture(){
+function cancelTokenGesture(returnToHand=false){
   const held=tokenGesture;
   if(!held)return;
   tokenGesture=null;
   if(held.preview){
-    held.preview.remove();
+    const preview=held.preview;
+    if(returnToHand===true&&held.button.isConnected){
+      const rect=held.button.getBoundingClientRect();
+      Feedback.play(preview,[{transform:preview.style.transform,opacity:1},
+        {transform:'translate3d('+(rect.left+rect.width/2)+'px,'+rect.bottom+'px,0)',opacity:0}],155,()=>preview.remove());
+    }else preview.remove();
     $('app').classList.remove('draggingToken');
     selectedTag=null;
   }
@@ -110,24 +140,26 @@ function renderDrawer(){
         $('app').append(held.preview);$('app').classList.add('draggingToken');
       }
       held.preview.style.transform=`translate3d(${e.clientX}px,${e.clientY}px,0)`;
+      const at=pixel(e.clientX,e.clientY);
+      held.preview.classList.toggle('overBerth',!!deploymentCell(0,localPoint(at.x,at.y)));
     };
     b.onlostpointercapture=b.onpointercancel=e=>{
-      if(tokenGesture?.button===b&&tokenGesture.pointerId===e.pointerId)cancelTokenGesture();
+      if(tokenGesture?.button===b&&tokenGesture.pointerId===e.pointerId)cancelTokenGesture(true);
     };
     b.onpointerup=e=>{
       if(tokenGesture?.button!==b||tokenGesture.pointerId!==e.pointerId)return;
       const dropping=Boolean(tokenGesture.preview);
-      cancelTokenGesture();
-      if(!dropping||!drawer||!canManageField()||LandscapeGate.blocked())return;
-      const at=pixel(e.clientX,e.clientY);
-      if(at.x<0||at.y<0||at.x>=W||at.y>=H)return;
-      const target=localPoint(at.x,at.y);
+      const at=pixel(e.clientX,e.clientY),inside=at.x>=0&&at.y>=0&&at.x<W&&at.y<H;
+      const target=inside?localPoint(at.x,at.y):null;
+      const validDrop=dropping&&drawer&&canManageField()&&!LandscapeGate.blocked()&&target&&deploymentCell(0,target);
+      cancelTokenGesture(dropping&&!validDrop);
+      if(!dropping||!drawer||!canManageField()||LandscapeGate.blocked()||!inside)return;
       if(!deployElite(0,b.dataset.deploy,target))rejectAction('강조된 출격 칸에 놓으세요 출격 비용 ◆'+deployCost(0,b.dataset.deploy));
     };
   });
 }
 function showManifest(){
-  hidePanels();uiSound('open');popup='manifest';const m=$('modal');m.className='open manifest';
+  hidePanels();uiSound('open');popup='manifest';const m=$('modal');m.className='open manifest';Feedback.open(m);
   m.innerHTML=`<div class="manifestHeader"><h3>탑승 명단</h3><button data-close aria-label="명단 닫기">×</button></div><div class="manifestList">${deck.map(id=>`<button data-unit="${id}"><img src="${PortraitArt.url(id)}" alt=""><b>${unitById(id).name}</b></button>`).join('')}</div>`;
   m.querySelector('[data-close]').onclick=hidePanels;m.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
 }
@@ -144,20 +176,34 @@ function slotConditions(u){
   }
   return effects;
 }
+let slotState;
 function updateSlots(){
   const list=state.captains.filter(u=>u.side===0&&u.live);
   const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?.kind==='guard'?'⛨':u.order?'◎':'');
   const indicators=list.map(slotConditions);
   const health=u=>u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
   const key=list.map((u,i)=>[u.id,marks(u),Math.ceil(u.curhp),health(u),indicators[i].map(e=>e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
-  if(lastSlots===key)return;lastSlots=key;
-  $('left').innerHTML=`<small>출격</small>${[0,1,2].map(i=>{const u=list[i];return `<button data-slot="${i}" data-slot-health="${u?health(u):'empty'}" aria-label="${u?u.name+' 선택'+(health(u)==='critical'?' · 위급':health(u)==='warning'?' · 주의':'')+indicators[i].map(e=>' · '+e.name).join('')+(state.phase==='command'?(hasFieldOrder(u)?' · 명령 예약됨':' · 명령 미지정'):''):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span class="slotHP">${health(u)==='critical'?'‼ ':health(u)==='warning'?'! ':''}${Math.ceil(u.curhp)}</span><i class="slotEffects">${indicators[i].map(e=>'<i class="'+(e.debuff?'negative':'positive')+'" title="'+e.name+'">'+icon(e.icon)+'</i>').join('')}</i>`:'<b>＋</b>'}</button>`}).join('')}`;
-  $('left').querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{const u=list[+b.dataset.slot];if(u)showCaptain(u);else if(state.phase==='command'&&state.ready[0])rejectAction('준비를 취소한 뒤 출격하세요');else showDrawer()});
+  const fresh=slotState!==state;slotState=state;
+  if(!fresh&&lastSlots===key)return;lastSlots=key;
+  const left=$('left');
+  if(!left.querySelector('[data-slot]'))left.innerHTML='<small>출격</small><button data-slot="0"></button><button data-slot="1"></button><button data-slot="2"></button>';
+  for(const b of left.querySelectorAll('[data-slot]')){
+    const i=Number(b.dataset.slot),u=list[i],sig=u?[u.id,marks(u),Math.ceil(u.curhp),health(u),selection===u,...indicators[i].map(e=>e.name),state.phase,hasFieldOrder(u)].join('|'):'empty';
+    if(!fresh&&b.dataset.content===sig)continue;
+    b.dataset.content=sig;
+    const markup=`<button data-slot="${i}" data-slot-health="${u?health(u):'empty'}" aria-label="${u?u.name+' 선택'+(health(u)==='critical'?' · 위급':health(u)==='warning'?' · 주의':'')+indicators[i].map(e=>' · '+e.name).join('')+(state.phase==='command'?(hasFieldOrder(u)?' · 명령 예약됨':' · 명령 미지정'):''):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span class="slotHP">${health(u)==='critical'?'‼ ':health(u)==='warning'?'! ':''}${Math.ceil(u.curhp)}</span><i class="slotEffects">${indicators[i].map(e=>'<i class="'+(e.debuff?'negative':'positive')+'" title="'+e.name+'">'+icon(e.icon)+'</i>').join('')}</i>`:'<b>＋</b>'}</button>`;
+    const template=document.createElement('template');template.innerHTML=markup;
+    const next=template.content.firstElementChild;
+    b.className=next.className;b.setAttribute('aria-label',next.getAttribute('aria-label'));
+    b.dataset.slotHealth=next.dataset.slotHealth;b.replaceChildren(...Array.from(next.childNodes));
+    b.onclick=()=>{if(u)showCaptain(u);else if(state.phase==='command'&&state.ready[0])rejectAction('준비를 취소한 뒤 출격하세요');else showDrawer()};
+  }
 }
 const baseHidePanels=hidePanels;
-hidePanels=function(){closeEliteInfo();cancelTokenGesture();if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');baseHidePanels();$('modal').className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
+hidePanels=function(){closeEliteInfo();cancelTokenGesture();if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');const m=$('modal'),out=m.classList.contains('open')&&popup;const classes=m.className;baseHidePanels();if(out){m.className=classes;Feedback.leave(m,()=>{m.className='';m.replaceChildren()})}else if(m.dataset.life!=='closing')m.className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
 
 let lastHud='';
+const scoreMatch=[];
 function updateHUD(){
   if(!state)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const remaining=Math.ceil(Math.max(0,state.left)),action=state.phase==='action';
@@ -166,27 +212,44 @@ function updateHUD(){
   if(popup==='captain')syncCaptain();
   const section=action?(state.time<3?1:state.time<13?2:3):0;
   const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
-  if(key===lastHud)return;lastHud=key;
+  $('timefill').style.width=100*Math.max(0,state.left)/(action?15:30)+'%';
+  if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
   const rival=state.teams[1],region=$('regionStatus');
   region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
   for(const [side,f] of [[0,prefFaction],[1,rival]]){
     const ore=Math.floor(state.corium[side]),fraction=Math.max(0,Math.min(1,ore/CFG.goal));
     const amount=ore.toLocaleString('ko-KR'),goal=CFG.goal.toLocaleString('ko-KR');
-    $('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small>
-      <span class="oreRead" role="img" aria-label="코리움 ${amount}, 목표 ${goal}"><b style="--ore-progress:${Math.round(fraction*fraction*100)}%">${amount}</b><i class="resourceGem"></i></span>
-      <span class="hullRead" title="캐리어 내구도">캐리어 ${Math.ceil(state.carrierHP[side]).toLocaleString()}<i style="--hp:${state.carrierHP[side]/state.carrierMaxHP*100}%"></i></span>`;
+    const score=$('score'+side),fresh=scoreMatch[side]!==state;
+    if(fresh){
+      score.innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><span class="oreRead" role="img"><b></b><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
+      scoreMatch[side]=state;
+    }
+    const oreRead=score.querySelector('.oreRead'),num=oreRead.firstElementChild;
+    if(fresh||score.dataset.ore!==String(ore)){
+      const prev=Number(score.dataset.ore);score.dataset.ore=String(ore);
+      oreRead.setAttribute('aria-label',`코리움 ${amount}, 목표 ${goal}`);
+      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,fresh);
+      if(!fresh&&ore<prev)Feedback.delta(score,ore-prev);
+    }
+    const hp=Math.ceil(state.carrierHP[side]);
+    if(fresh||score.dataset.hp!==String(hp)){
+      const was=Number(score.dataset.hp);score.dataset.hp=String(hp);
+      const hull=score.querySelector('.hullRead');hull.firstElementChild.textContent='캐리어 '+hp.toLocaleString('ko-KR');
+      hull.lastElementChild.style.setProperty('--hp',hp/state.carrierMaxHP*100+'%');
+      if(!fresh&&hp<was)Feedback.play(hull,[{color:'#ffe3ae'},{color:'inherit'}],350);
+    }
   }
   for(const side of [0,1]){
     const el=$('score'+side),at=state.lastPlunder[side];
-    if(at!=null&&el.dataset.plunder!==String(at)&&state.elapsed-at<.25){
+    if(!Feedback.reduced()&&at!=null&&el.dataset.plunder!==String(at)&&state.elapsed-at<.25){
       el.dataset.plunder=String(at);el.animate?.([{color:'#e9b8ff',transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:280});
     }
   }
   $('timerText').textContent='00:'+padded(remaining);
   $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
   $('hud').dataset.step=action?['','move','attack','recap'][section]:'command';
-  $('timefill').style.width=100*state.left/(action?15:30)+'%';
+
   const r=state.report;
   $('readyBtn').textContent=action?(section===3&&r?`이동 ${r.moved} · 차단 ${r.blocked} · 격파 ${r.kills} · 손실 ${r.losses} · ◆+${r.loot}`:'전투 중'):state.ready[0]?'준비 취소':'준비 완료';
   $('readyBtn').disabled=action;$('pauseBtn').setAttribute('aria-label',state.pause?'재개':'일시정지');
@@ -197,7 +260,7 @@ function showCarrier(){
   hidePanels();uiSound('open');popup='carrier';carrierPage='ops';renderCarrier();
 }
 function commandDock(identity,summary,actions){
-  const m=$('modal');m.className='open actionDock';
+  const m=$('modal'),opening=!m.classList.contains('open')||m.dataset.life==='closing';m.className='open actionDock';if(opening)Feedback.open(m);
   m.innerHTML=`<div class="commandName"><small>${summary}</small><strong>${identity}</strong></div><div class="commandActions">${actions}</div><button class="cmdClose" aria-label="명령 닫기">×</button>`;
   m.querySelector('.cmdClose').onclick=hidePanels;
 }
@@ -221,15 +284,15 @@ function renderCarrier(){
     modal.querySelector('[data-hand]').onclick=showDrawer;
     modal.querySelector('[data-recruit]').onclick=()=>{
       if(!produceTrooper(0))return rejectAction('수용량과 보유 코리움을 확인하세요');
-      uiSound('confirm');audio('deploy');toast('트루퍼 1기 출격');updateHUD();
+      Feedback.confirm(modal.querySelector('[data-recruit]'));uiSound('produce');toast('트루퍼 1기 출격');updateHUD();
     };
     for(const button of modal.querySelectorAll('[data-mine]'))button.onclick=()=>{
-      const i=Number(button.dataset.mine);setMineRoute(0,i,!routes[i]);uiSound('confirm');button.setAttribute('aria-pressed',String(routes[i]));syncCarrier();
+      const i=Number(button.dataset.mine);setMineRoute(0,i,!routes[i]);Feedback.confirm(button);uiSound('route');button.setAttribute('aria-pressed',String(routes[i]));syncCarrier();
     };
   }else for(const button of modal.querySelectorAll('[data-up]'))button.onclick=()=>{
     const index=Number(button.dataset.up);
     if(!applyTrooperUpgrade(0,index))return rejectAction('강화 비용과 레벨을 확인하세요');
-    uiSound('confirm');toast(['전투 강화 완료','채굴 강화 완료','캐리어 수용량 확장'][index]);updateHUD();
+    Feedback.confirm(button);uiSound('upgrade');toast(['전투 강화 완료','채굴 강화 완료','캐리어 수용량 확장'][index]);updateHUD();
   };
   carrierReadout='';syncCarrier();
 }
@@ -303,7 +366,7 @@ function openEliteInfo(kind,anchor,input=null){
   eliteInfo=kind;eliteAnchor=anchor;eliteInput=input;anchor.setAttribute('aria-expanded','true');
   const box=document.createElement('section');box.id='elitePopover';box.setAttribute('aria-label',anchor.getAttribute('aria-label'));
   if(!kind.startsWith('active/')){box.setAttribute('role','tooltip');anchor.setAttribute('aria-describedby',box.id)}
-  $('app').append(box);syncCaptain();uiSound('open');
+  $('app').append(box);syncCaptain();Feedback.enter(box,120);uiSound('open');
 }
 document.addEventListener('pointerdown',e=>{
   if(eliteInfo&&!e.target.closest('#elitePopover,[data-info-elite],[data-skills]'))closeEliteInfo();
@@ -359,7 +422,7 @@ function syncCaptain(){
   }
   for(const btn of m.querySelectorAll('[data-skills]')){
     const s=FieldAbilities.status(cp,btn.dataset.skills);
-    if(btn.dataset.status==='COOLDOWN'&&s.name==='READY'){btn.animate?.([{filter:'brightness(1.8)'},{filter:'none'}],{duration:280});audio('recharge')}
+    if(btn.dataset.status==='COOLDOWN'&&s.name==='READY'){Feedback.confirm(btn);audio('recharge')}
     if(btn.dataset.status!==s.name)btn.dataset.status=s.name;
     if(s.name==='COOLDOWN')btn.style.setProperty('--charge',s.progress*360+'deg');
     const badge=btn.querySelector('em'),remaining=String(s.remaining??'');
@@ -418,7 +481,7 @@ function renderCaptain(){
     b.onclick=()=>{
       if(!editable||!canPlan(cp))return;
       if(ordered){if(move){cp.route=[];cp.holdOrdered=false;if(inHomeBerth(cp))cp.order=null;else if(cp.order?.to)cp.order.expected=tilePosition(cp)}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
-      if(guard){planGuard(cp);renderCaptain();updateSlots();uiSound('confirm');return}
+      if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
       $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
     };
@@ -435,7 +498,7 @@ function syncBattleAudioLabels(){
 $('soundBtn').onclick=()=>{mute=!mute;sound=!mute;save();syncSoundPreference();syncBattleAudioLabels()};
 $('musicBtn').onclick=()=>{FieldMusic.toggle();syncBattleAudioLabels()};
 $('tacticsMenu').innerHTML=icon('menu');
-$('tacticsMenu').onclick=()=>{syncZoomButtons();syncBattleAudioLabels();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
+$('tacticsMenu').onclick=()=>{syncBattleAudioLabels();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LandscapeGate.blocked()){if(tokenGesture){cancelTokenGesture();return}if(overlay.classList.contains('open')){$('inspectClose').click();return}if($('main').classList.contains('hide'))hidePanels();else if(menu!=='home'){showMenu('home');uiSound('close')}}});
 showMenu('home');
 requestAnimationFrame(frame);
