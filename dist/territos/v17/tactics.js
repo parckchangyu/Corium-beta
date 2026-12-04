@@ -4,7 +4,7 @@ function closeToken(){
   if(!overlay.classList.contains('open')||overlay.dataset.life==='closing')return;
   uiSound('close');fieldInspection=false;
   const restore=returnFocus;
-  $('app').inert=false;
+  overlay.setAttribute('aria-hidden','true');$('app').inert=false;
   if(restore?.isConnected)restore.focus({preventScroll:true});
   Feedback.leave(overlay,()=>{overlay.classList.remove('open');overlay.replaceChildren()});
 }
@@ -38,7 +38,7 @@ function inspectToken(id,acquisition=null){
   if(!overlay.classList.contains('open')||overlay.dataset.life==='closing')returnFocus=document.activeElement;
   fieldInspection=$('main').classList.contains('hide');
   const opening=!overlay.classList.contains('open')||overlay.dataset.life==='closing';
-  overlay.classList.add('open');$('app').inert=true;
+  overlay.removeAttribute('aria-hidden');overlay.classList.add('open');$('app').inert=true;
   if(opening)Feedback.open(overlay);
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
