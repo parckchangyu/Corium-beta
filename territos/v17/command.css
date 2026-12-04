@@ -63,15 +63,8 @@ details{margin:14px 0;color:#b9cfc9;font-size:13px}summary{cursor:pointer;paddin
 .heldToken{position:fixed;top:0;left:0;width:clamp(42px,10vh,64px);z-index:19;pointer-events:none}
 .heldToken .tokenFront{transform:translate(-50%,calc(-100% - 5px))}
 
-.heldToken .tokenCost{font-size:clamp(7px,16cqi,10px)}
-.inHand{width:clamp(88px,min(14vw,32vh),210px);position:relative;margin:0 -.15vw;animation:dealIn .18s ease-out}.handToken{display:block;width:100%;padding:0;background:none;border:none;touch-action:none;filter:drop-shadow(0 5px 6px #04121c);position:relative}.tokenFront,.tokenReverse{display:block;position:relative;width:100%;aspect-ratio:1}.tokenFront img,.tokenReverse img{display:block;width:100%;height:100%;object-fit:contain}
-.tokenFront{container-type:inline-size}
+.inHand{width:max-content;position:relative;margin:0 2px;animation:dealIn .18s ease-out}.handToken{display:block;width:100%;padding:0;background:none;border:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;filter:drop-shadow(0 5px 6px #04121c);position:relative}.tokenFront,.tokenReverse{display:block;position:relative;width:100%;aspect-ratio:1}.tokenFront img,.tokenReverse img{display:block;width:100%;height:100%;object-fit:contain}
 
-.tokenCost{position:absolute;left:6%;top:21%;display:inline-flex;align-items:center;justify-content:center;gap:.22em;min-width:2.85em;padding:.22em .36em;color:#fcf1d3;font:800 clamp(11px,9cqi,24px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.045em;white-space:nowrap;background:linear-gradient(155deg,#665046,#282222 54%,#4c3832);border:1px solid #c1966a;border-radius:40%;box-shadow:inset 0 1px #ebca9566,0 1px 2px #051113bf;pointer-events:none}
-.tokenCost i{display:block;width:.50em;height:.65em;clip-path:polygon(52% 0,100% 39%,48% 100%,0 61%);background:linear-gradient(70deg,#cd83ef 48%,#f4ceff 50%);flex-shrink:0}
-.tokenFront[data-material=union] .tokenCost{left:15%;top:25%;border-radius:.15em;border-color:#96acb2;background:linear-gradient(150deg,#51636d,#25323b 56%,#35464b)}
-.tokenFront[data-material=astra] .tokenCost{left:9%;top:26%;border-radius:70% 12% 67% 19%;background:linear-gradient(155deg,#596348,#263726 57%,#384a31);border-color:#9fbb79}
-.handFlip{position:absolute;right:4%;top:9%;width:32px;height:32px;display:grid;place-items:center;border:1px solid #c7dec58c;background:#132c32ed;border-radius:50%;padding:6px;color:#f0f8dd}.handFlip svg{width:18px;height:18px}
 .drawerActions{display:flex;justify-content:center;gap:12px;align-items:center;margin:-1px 0 0}.drawerActions button{background:#09212aba;border:none;border-radius:12px;color:#dfebe2;padding:5px 9px;min-height:28px;font-size:12px}#drawerClose{font-size:19px;line-height:1}
 #aimCancel{bottom:max(11px,env(safe-area-inset-bottom));padding:8px 14px;border:1px solid var(--hair);border-radius:18px;background:#0c252de6;color:var(--lime);font-size:13px}
 #modal.open.actionDock{display:flex;align-items:center;justify-content:center;flex-direction:row;gap:14px;position:absolute;left:50%;right:auto;top:auto;bottom:max(9px,env(safe-area-inset-bottom));width:max-content;max-width:78%;min-height:0;max-height:29vh;transform:translateX(-50%);padding:8px 10px;background:linear-gradient(0deg,#091f2aef,#081d29dc 80%,#122a35d9);border:0;border-bottom:2px solid #acc6bb7d;border-radius:3px;box-shadow:none;overflow:auto}
@@ -166,7 +159,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteDock .commandActions button{min-width:35px;min-height:39px;position:relative}
 .eliteDock [data-info-elite]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .eliteDock [data-info-elite][aria-expanded=true]{color:#dbf88d}
-.handToken:disabled .tokenFront{opacity:.54}
+.handToken[data-waiting=true] .tokenFront{opacity:.54}
 .redeployWait{position:absolute;top:56%;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:3px;background:#10242cf5;color:#efefca;padding:2px 5px;font-size:11px}
 .eliteDock [data-mode=move]{border-left:1px solid #637f805e;padding-left:9px}
 .eliteDock button:disabled{opacity:.37}.eliteDock [data-skills] i{position:relative;display:grid;place-items:center}
@@ -320,6 +313,9 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 
 #main[data-screen=deck] .menuRight{overflow-anchor:none}
 
-.inHand .tokenFront{transform:rotate(var(--angle));transform-origin:50% 93%}
-.handName{display:block;text-align:center;white-space:nowrap;line-height:1.15;font-size:clamp(10px,2.9dvh,15px);font-weight:750;color:#fff4dc;text-shadow:0 1px 4px #07131c,0 0 2px #07131c;pointer-events:none}
+.inHand .tokenFront{width:clamp(88px,min(14vw,32vh),210px);margin:auto;transform:rotate(var(--angle));transform-origin:50% 93%}
+.handCaption{display:flex;align-items:baseline;justify-content:center;gap:.4em;padding-top:clamp(8px,min(1.1vw,2.6dvh),16px);line-height:1.15;font-size:clamp(10px,2.85dvh,15px);font-weight:750;color:#fff4dc;text-shadow:0 1px 4px #07131c,0 0 2px #07131c;white-space:nowrap;pointer-events:none}
+.handCost{display:inline-flex;align-items:center;gap:.2em;font-size:.94em;color:#f2d0ff;font-variant-numeric:tabular-nums}
+.handCost i{display:inline-block;width:.58em;height:.8em;clip-path:polygon(55% 0,100% 42%,45% 100%,0 57%);background:linear-gradient(70deg,#b866de 48%,#f2c6ff 50%)}
+
 #drawer .drawerActions{margin-top:clamp(3px,1dvh,8px)}
