@@ -161,7 +161,7 @@ test('each attacking trooper gets an individual counter on contact in either pha
   for (const side of [0, 1]) for (const phase of ['command', 'action']) {
     const run = engine();
     contestedRoute(run, side, phase, 3);
-    run('blocker.order={kind:"move",to:{x:4,y:4}};const order=blocker.order;tick(.05)');
+    run("blocker.order={kind:'suppress',to:{x:blocker.x,y:blocker.y}};const order=blocker.order;tick(.05)");
     assert.ok(run('attackers.every(t=>Math.abs(t.maxhp-t.hp-blocker.atk*.30)<1e-8)'));
     assert.ok(run('Math.abs(blocker.hp-blocker.curhp-3*16*(1-blocker.defense))<1e-8'));
     assert.equal(run('shots.filter(s=>s.counter).length'), 3);
@@ -441,6 +441,58 @@ function setupOrders() {
   return run;
 }
 
+test('an empty action ends on its first tick while troopers continue and command recall unlocks',()=>{
+  const r=engine();
+  r(`start();const round=state.round,foreman=state.troops[0];state.redeployRound[0].U01=round+1;
+    phaseAction();tick(.05)`);
+  assert.ok(r("state.phase==='command'&&state.round===round+1&&state.left===CFG.command&&canRedeploy(0,'U01')"));
+  assert.ok(r("state.troops.includes(foreman)&&state.elapsed===.05"));
+});
+
+test('waits for the last actual tile crossing on either side and finishes blocked routes immediately',()=>{
+  for(const side of [0,1]){
+    const r=setupOrders();
+    r(`const walker=${side===0?'a':'b'};walker.route=[{x:walker.x,y:0}];phaseAction();tick(.05);
+      for(let i=1;i<19;i++)tick(.05)`);
+    assert.ok(r("walker.y===0&&state.phase==='action'"));
+    r("tick(.05)");
+    assert.ok(r("state.phase==='command'&&Math.abs(state.time-1)<1e-8"));
+  }
+  const r=setupOrders();
+  r("a.route=[{x:2,y:1}];phaseAction();tick(.05)");
+  assert.ok(r("state.phase==='command'&&a.x===1&&state.report.blocked===1"));
+});
+
+test('moving targets can enter range and the final volley settles before the next command',()=>{
+  const r=setupOrders();
+  r(`a.x=3;a.y=0;b.x=5;b.y=0;b.route=[{x:4,y:0}];a.spd=20;planAttack(a,b,b);
+    phaseAction();for(let i=0;i<209;i++)tick(.05)`);
+  assert.ok(r("state.phase==='action'&&a.shotsFired===1&&b.curhp<b.hp"));
+  r("tick(.05)");
+  assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*33/35)<1e-7"));
+});
+
+test('a lost focus target stops extending the action, while in-range empty suppression remains on watch',()=>{
+  const r=setupOrders();
+  r("planAttack(a,b,b);phaseAction();tick(.05)");
+  assert.ok(r("state.phase==='command'&&a.feedback.text==='사거리 이탈'"));
+  r("a.x=3;planAttack(a,b,b);phaseAction();b.live=false;tick(.05)");
+  assert.ok(r("state.phase==='command'&&a.feedback.text==='대상 전사'"));
+  r("a.spd=10;planAttack(a,{x:3,y:0});phaseAction();for(let i=0;i<159;i++)tick(.05)");
+  assert.equal(r('state.phase'),'action');
+  r("tick(.05)");
+  assert.ok(r("state.phase==='command'&&a.shotsFired===1"));
+});
+
+test('flushes a final skill, settles lethal damage and applies end passives only once on an early finish',()=>{
+  const r=setupOrders();
+  r(`const healer=makeCaptain('A01',0,0,0);healer.curhp=100;state.captains.push(healer);
+    FieldAbilities.registerSkill({id:'finish',target:'enemy',cooldownRounds:1,apply:(u,t,h)=>queueHit(h,u,t,9999,'slash')});
+    a.skillId='finish';phaseAction();FieldAbilities.request(0,a,b);tick(.05)`);
+  assert.ok(r("state.phase==='command'&&!b.live&&state.passiveMetrics.resonance.count===1&&state.castQueue.length===0"));
+  r("tick(.05)");assert.equal(r('state.passiveMetrics.resonance.count'),1);
+});
+
 test('detours use real movement points and combine with an independently editable attack',()=>{
   const run=setupOrders();
   assert.ok(run('!planMove(a,{x:2,y:1}) && !planMove(a,{x:2,y:2}) && !planMove(a,b)'));
@@ -632,7 +684,7 @@ test('Resonance runs once after final damage and never revives, overheals, or he
 test('real-time casts revalidate on tick, keep independent round cooldown across recall and stop with the clock',()=>{
   const r=engine();
   r(`start();state.troops=[];const a=makeCaptain('U01',0,1,1),target=makeCaptain('A03',1,2,1);
-    state.captains=[a,target];let applied=0;
+    state.captains=[a,target];planAttack(a,a);let applied=0;
     FieldAbilities.registerSkill({id:'qa',target:'enemy',range:2,cooldownRounds:3,apply:()=>applied++});a.skillId='qa';
     const cast=()=>FieldAbilities.request(0,a,target)`);
   assert.equal(r('cast()'),false);r('phaseAction()');

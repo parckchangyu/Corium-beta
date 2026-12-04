@@ -163,7 +163,7 @@ def play(page, width, height, capture=None):
     page.locator('[data-skills]').tap()
     assert '개발 예정' in page.locator('#elitePopover').inner_text()
     before=page.locator('[data-mode=move]').bounding_box()
-    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);phaseAction()")
+    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);planAttack(selection,selection);phaseAction()")
     assert page.locator('[data-mode=move]').is_disabled()
     assert page.locator('[data-mode=attack]').is_disabled()
     assert page.evaluate("selection.id==='U01'&&popup==='captain'")
@@ -200,9 +200,15 @@ def play(page, width, height, capture=None):
     assert page.evaluate("state.events.some(e=>e.type==='carrier'&&e.site===1)")
     page.evaluate('state.ready[1]=true')
     page.locator('#readyBtn').tap()
-    page.evaluate("for(let n=0;n<8;n++)realTick(.05)")
+    page.evaluate("realTick(.05)")
     assert page.evaluate("""state.boarders.length===1&&state.site[0]===1&&
       state.phase==='action'&&!canRedeploy(0,'U01')&&state.hand.includes('U01')&&!state.captains.find(c=>c.id==='U01').live""")
+    # With all elites recalled, the next tick ends the action even while the carrier is flying.
+    round_before=page.evaluate('state.round')
+    page.evaluate("realTick(.05)")
+    assert page.evaluate("state.phase==='command'&&state.left===30&&canRedeploy(0,'U01')")
+    assert page.evaluate('state.round')==round_before+1
+    assert '커맨드' in page.locator('#phaseLabel').inner_text()
     page.locator('#pauseBtn').tap()
     page.evaluate('tick=realTick')
     fixed=page.evaluate('state.left')
@@ -215,7 +221,7 @@ def play(page, width, height, capture=None):
     assert page.evaluate('state.left')==fixed
     page.set_viewport_size({'width':width,'height':height})
     page.wait_for_function('!LandscapeGate.blocked()')
-    page.wait_for_function('state.time>1.25')
+    page.wait_for_function('state.elapsed-state.voyages[0].at>1.25')
     touch_hull()
     assert page.locator('[data-recruit]').is_visible()
     assert page.evaluate("""async () => {
@@ -239,8 +245,8 @@ def play(page, width, height, capture=None):
     }""")
     page.emulate_media(reduced_motion='reduce')
     page.wait_for_function('viewEnv().reduced')
-    # Start the next command and deploy the unlocked token at the carrier's new berth.
-    page.evaluate("tick=()=>{};commandStart();state.corium[0]=2000;hidePanels()")
+    # Deploy the unlocked token in the new command at the carrier's new berth.
+    page.evaluate("tick=()=>{};state.corium[0]=2000;hidePanels()")
     def play_returned_token():
         page.locator('[data-slot="0"]').tap()
         assert token.is_enabled()
@@ -265,6 +271,22 @@ def play(page, width, height, capture=None):
     assert page.evaluate("state.phase==='action'&&!returning.live&&canRedeploy(0,'U01')")
     play_returned_token()
     assert page.evaluate("state.corium[0]===1300")
+    # Give a single move through the command UI. The round advances exactly on arrival.
+    page.evaluate("realTick(.05);state.ready[1]=true")
+    round_before=page.evaluate('state.round')
+    page.locator('[data-slot="0"]').tap()
+    page.locator('[data-mode=move]').tap()
+    point=page.evaluate("""() => [...movementRoutes(selection).values()].filter(r=>r.length===1)
+      .map(r=>worldPoint(r[0].x,r[0].y)).find(p=>document.elementFromPoint(p.x,p.y)===c)""")
+    assert point, 'no visible adjacent tile'
+    page.touchscreen.tap(point['x'],point['y'])
+    assert page.evaluate("state.captains.find(c=>c.live&&!c.side).route.length===1")
+    page.locator('#readyBtn').tap()
+    page.evaluate("realTick(.05);for(let i=0;i<19;i++)realTick(.05)")
+    assert page.evaluate("state.phase==='action'")
+    page.evaluate("realTick(.05)")
+    assert page.evaluate("state.phase==='command'&&state.report.moved===1&&state.left===30")
+    assert page.evaluate('state.round')==round_before+1
 
 
 def check_registry_menu(page):
@@ -310,7 +332,7 @@ def main():
             check_registry_menu(page)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, relocation, zoom and rotation passed')
+                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, relocation, early action completion, zoom and rotation passed')
             browser.close()
     finally:
         if server:server.shutdown()
