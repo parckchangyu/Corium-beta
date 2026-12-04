@@ -377,7 +377,7 @@ const TerritosWorld = (() => {
         }
       }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')){
         const origin=selection.route.at(-1)||selection;
-        for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(valid(x,y)&&dist(origin,{x,y})<=FieldAbilities.stat(selection,'rng')){
+        for(const {x,y} of attackCells(origin,FieldAbilities.stat(selection,'rng'))){
           tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
         }
       }

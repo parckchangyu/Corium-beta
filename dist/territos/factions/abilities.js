@@ -68,7 +68,7 @@ const FieldAbilities = (() => {
       if(!target||!state.captains.includes(target)&&!state.troops.includes(target)||
         !(target.id?target.live:target.hp>0)||(target.side===side)!==(s.target==='ally'))return false;
     }else if(!target||!Number.isInteger(target.x)||!Number.isInteger(target.y)||target.x<0||target.y<0||target.x>7||target.y>7)return false;
-    return dist(u,target)<=(s.range??Infinity)&&(!s.condition||s.condition(u,target));
+    return attackDistance(u,target)<=(s.range??Infinity)&&(!s.condition||s.condition(u,target));
   }
   function request(side,u,target){
     if(!valid(side,u,target))return false;

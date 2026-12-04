@@ -301,7 +301,7 @@ def check_combined_orders(page,capture):
     page.evaluate("""hidePanels();commandStart();state.captains=[];state.troops=[];state.passiveCues=[];
       cam=defaultBattleCamera();state.site=[0,2];state.voyages=[null,null];
       window.lead=makeCaptain('U01',0,2,4);lead.mov=3;lead.rng=1;
-      window.wing=makeCaptain('U02',0,1,5);window.foe=makeCaptain('B01',1,4,4);
+      window.wing=makeCaptain('U02',0,1,5);window.foe=makeCaptain('B01',1,4,5);
       state.captains.push(lead,wing,foe);state.formationDirty=true;realTick(.05);updateHUD()""")
     def move():
         page.locator('[data-slot="0"]').tap()
@@ -320,14 +320,15 @@ def check_combined_orders(page,capture):
     colors=' '.join(range_paint())
     assert '108, 194, 255' in colors and '255, 173, 105' not in colors,colors
     if capture:page.screenshot(path=str(capture/'choose-move.png'))
-    tile(4,4)
+    tile(4,5)
     assert page.evaluate("lead.mode==='move'&&!lead.order&&!lead.route.length")
     tile(3,4)
     assert page.evaluate("lead.mode==='followup'&&lead.route.length===1&&popup===''")
+    assert page.evaluate("attackDistance(lead.route[0],foe)===1&&dist(lead.route[0],foe)===2")
     colors=' '.join(range_paint())
     assert '255, 173, 105' in colors and '108, 194, 255' not in colors,colors
     if capture:page.screenshot(path=str(capture/'choose-attack.png'))
-    tile(4,4)
+    tile(4,5)
     assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3&&lead.route[0].y===4")
     # Count the marker and bar paints in a real frame for both fleets.
     assert page.evaluate("""() => {

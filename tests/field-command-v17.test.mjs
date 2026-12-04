@@ -182,7 +182,7 @@ test('a counter requires a new hit in range and its attacker-specific cooldown s
   run('blocker.counterReady.delete(attackers[0]);blocker.rng=0;attackers[0].move=.71;const hp=attackers[0].hp;const beforeHit=blocker.curhp;tick(.05)');
   assert.ok(run('blocker.curhp<beforeHit'));
   assert.equal(run('attackers[0].hp===hp'), true);
-  run('blocker.rng=1;blocker.y=2;blocker.x=4;attackers[0].move=.71;tick(.05)');
+  run('blocker.rng=1;blocker.y=2;blocker.x=5;attackers[0].move=.71;tick(.05)');
   assert.equal(run('attackers[0].hp===hp'), true);
 });
 
@@ -304,7 +304,7 @@ test('all token fronts show the same elite name and current deployment cost used
   }
 });
 
-test('the guardian’s intrinsic four-cell guard intercepts opposing elites and troopers once per entry in either phase',()=>{
+test('the guardian’s intrinsic eight-cell guard intercepts opposing elites and troopers once per entry in either phase',()=>{
   const run=engine();
   run(`start();const g=makeCaptain('U01',0,3,3),other=makeCaptain('B01',1,3,2);
     const t=state.troops[3],f=state.troops[0];state.troops=[t,f];state.captains=[g,other];
@@ -313,7 +313,8 @@ test('the guardian’s intrinsic four-cell guard intercepts opposing elites and 
   assert.ok(run('other.curhp<other.hp && t.hp===800-g.atk && f.hp===800'));
   run('const past=other.curhp;guardEntries();commandStart();guardEntries()');
   assert.ok(run('other.curhp===past && t.hp===800-g.atk'));
-  run('t.x=4;t.y=4;guardEntries();t.x=3;t.y=4;guardEntries()');
+  run('t.x=4;t.y=4;guardEntries()');assert.equal(run('t.hp'),run('800-g.atk'));
+  run('t.x=5;t.y=5;guardEntries();t.x=4;t.y=4;guardEntries()');
   assert.equal(run('t.hp'),run('800-g.atk*2'));
   run("g.guard=false;phaseAction();t.x=2;t.y=3;guardEntries()");
   assert.equal(run('t.hp'),run('800-g.atk*2'));
@@ -526,6 +527,33 @@ test('cooperation covers eight neighbors and emits an activation only on gaining
   r("b.x=6;sample();state.passiveCues=[];b.x=2;b.y=2;sample();sample();const third=makeCaptain('U03',0,4,4);state.captains.push(third);sample();third.live=false;sample()");
   assert.equal(r("state.passiveCues.filter(c=>c.type==='cooperation').map(c=>c.amount).join()"),'0.05,0.1');
 });
+test('attack ranges are square rings, while movement costs one point per orthogonal edge',()=>{
+  const r=setupOrders();
+  r("state.obstacles=[];state.mines=[];a.x=3;a.y=3;a.mov=1;a.rng=1;b.x=7;b.y=7");
+  assert.equal(r("attackCells(a,1).length"),9);assert.equal(r("attackCells(a,2).length"),25);
+  assert.equal(r("attackCells({x:0,y:0},1).length"),4);
+  for(const dx of [-1,1])for(const dy of [-1,1]){
+    r(`b.x=a.x+${dx};b.y=a.y+${dy}`);
+    assert.ok(r("planAttack(a,b,b,true)&&!movementRoutes(a).has(cellKey(b))"));
+  }
+  r("b.x=5;b.y=5");assert.equal(r("planAttack(a,b,b,true)"),false);
+  r("a.rng=2;planAttack(a,b,b,true);phaseAction();for(let i=0;i<260;i++)tick(.05)");
+  assert.ok(r("b.curhp<b.hp&&state.phase==='command'"));
+  r('a.route=[{x:4,y:4}];phaseAction();tick(.05)');assert.ok(r('a.x===3&&a.y===3&&state.report.blocked===1'));
+});
+test('diagonal mining contact, elite retaliation and offensive skills use the same range for either side',()=>{
+  for(const side of [0,1]){
+    const r=engine();
+    r(`start();const miner=state.troops.find(t=>!t.foreman&&t.side===${side});
+      const elite=makeCaptain(${side}?'U01':'A01',1-miner.side,3,4);
+      state.captains=[elite];state.troops=[miner];elite.rng=1;
+      Object.assign(miner,{mode:'mining',mine:0,x:2,y:3,move:.71});const hp=miner.hp;
+      const batch=new Map(),hits=[];troopStep(miner,.05,batch,hits);resolveTrooperHits(batch,hits);settleHits(hits);
+      FieldAbilities.registerSkill({id:'diagonal',target:'enemy',range:1,cooldownRounds:1,apply:()=>{}});
+      elite.skillId='diagonal';phaseAction();`);
+    assert.ok(r("elite.curhp<elite.hp&&miner.hp<hp&&FieldAbilities.request(elite.side,elite,miner)"));
+  }
+});
 test('an empty action ends on its first tick while troopers continue and command recall unlocks',()=>{
   const r=engine();
   r(`start();const round=state.round,foreman=state.troops[0];state.redeployRound[0].U01=round+1;
@@ -671,7 +699,7 @@ test('the tactical AI can move and focus in one round without reading opponent o
   run(`Object.defineProperty(b,'order',{get(){throw Error('opponent plan was read')}});
     Object.defineProperty(b,'route',{get(){throw Error('opponent route was read')}});
     orderEliteAI(a)`);
-  assert.ok(run("a.route.length>0&&a.route.every(t=>valid(t.x,t.y))&&a.order.kind==='attack'&&a.order.target===b&&dist(a.route.at(-1),b)<=a.rng"));
+  assert.ok(run("a.route.length>0&&a.route.every(t=>valid(t.x,t.y))&&a.order.kind==='attack'&&a.order.target===b&&attackDistance(a.route.at(-1),b)<=a.rng"));
 });
 
 test('command withdrawal is immediate, makes hand space, and only locks that elite until next command',()=>{
