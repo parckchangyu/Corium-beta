@@ -218,7 +218,7 @@ function syncBattleAudioLabels(){
 $('soundBtn').onclick=()=>{mute=!mute;sound=!mute;save();syncSoundPreference();syncBattleAudioLabels()};
 $('musicBtn').onclick=()=>{FieldMusic.toggle();syncBattleAudioLabels()};
 $('tacticsMenu').innerHTML=icon('menu');
-$('tacticsMenu').onclick=()=>{syncBattleAudioLabels();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
+$('tacticsMenu').onclick=()=>{syncZoomButtons();syncBattleAudioLabels();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LandscapeGate.blocked()){if(overlay.classList.contains('open')){$('inspectClose').click();return}if($('main').classList.contains('hide'))hidePanels();else if(menu!=='home'){showMenu('home');uiSound('close')}}});
 showMenu('home');
 requestAnimationFrame(frame);

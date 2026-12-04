@@ -47,7 +47,7 @@ const EliteMotion=(()=>{
       -step*.18+(melee?reach*(wind*.36-strike*.34):wind*-.21+strike*.16)-knee*.24+fall*.50,
       wind*.08-strike*.10, step*.28+knee*.52+fall*.93, -step*.20-knee*.93-fall*1.05,
       -step*.11+knee*.41+fall*.27, -step*.30+knee*.48+fall*.60,step*.22-knee*.85-fall*1.14,
-      step*.10+knee*.39+fall*.30, (organic?.13:.075)*shift+step*.07-wind*.07+strike*.15+fall*.47
+      step*.10+knee*.39+fall*.30, (organic?.038:.023)*shift+step*.07-wind*.07+strike*.15+fall*.47
     ];
     const c=[],s=[],xx=[],yy=[];
     const crouch=knee*8+fall*27+settle*2;
@@ -62,7 +62,7 @@ const EliteMotion=(()=>{
       if(i===12||i===15)yy[i]-=Math.max(0,(i===12?step:-step))*3;
       c[i]=c[par]*co-s[par]*si;s[i]=s[par]*co+c[par]*si;
     }
-    g.save();g.scale(dir*height/120*(1-.16*Math.sin((m.turn||0)*Math.PI)),height/120);g.translate(-60,-118);
+    g.save();g.scale(dir*height/120*(1-.20*turn),height/120);g.translate(-60,-118);
     for(const i of paint){
       const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
       g.save();g.transform(c[i],s[i],-s[i],c[i],xx[i],yy[i]);

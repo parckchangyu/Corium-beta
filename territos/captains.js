@@ -1,4 +1,4 @@
-globalThis.CORIUM_RELEASE=Object.freeze({"engineVersion":"a628fb42da4fbe2d47212edc9faf40d14f5d3672ffa7f33e6de0c3f581f583d8","balanceVersion":"5cceb05f0aa2aa4585638c1ac27767fec886f95be4df03ee93fda9fda683ee64"});
+globalThis.CORIUM_RELEASE=Object.freeze({"engineVersion":"d7c36e718385d5d384b22b88250b008531b975ca699d80b5611a07b3004794f3","balanceVersion":"5cceb05f0aa2aa4585638c1ac27767fec886f95be4df03ee93fda9fda683ee64"});
 const UNITS = [
   {
     "id": "U01",

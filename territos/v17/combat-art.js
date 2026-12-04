@@ -10,17 +10,20 @@ const CombatArt = (() => {
     return [Math.cos(angle)*22*r,Math.sin(angle)*10*r];
   });
   const clamp = t => Math.max(0,Math.min(1,t));
-  const smooth = t => t*t*(3-2*t);
+  const smooth = t => {t=clamp(t);return t*t*(3-2*t)};
   // Every unit uses the same contact pose as its audio cue; offsets stagger a working crew.
   const miningContactPhase=.64;
   const miningCycles=(progress,variant)=>progress+((variant||0)%3)*.12;
   function position(unit, now) {
     const troop = !unit.id;
+    if(unit.stepAt==null)return {x:unit.x,y:unit.y,moving:false};
     const t = clamp((now-unit.stepAt)/(unit.stepDuration || (troop ? .47 : .48)));
     if (!Number.isFinite(t) || t>=1) return {x:unit.x,y:unit.y,moving:false};
     const x = troop ? unit.ix : unit.sx, y = troop ? unit.iy : unit.sy;
-    const f = smooth(t);
-    return {x:x+(unit.x-x)*f,y:y+(unit.y-y)*f,moving:true};
+    // A short acceleration at each end keeps successive tiles at a walking pace.
+    const ramp=.09;
+    const f=t<ramp?t*t/(2*ramp*(1-ramp)):t>1-ramp?1-(1-t)**2/(2*ramp*(1-ramp)):(t-ramp/2)/(1-ramp);
+    return {x:x+(unit.x-x)*f,y:y+(unit.y-y)*f,moving:true,progress:t,travel:f};
   }
   function foot(e, x, y, lane) {
     const p=e.point(x,y);
@@ -58,14 +61,17 @@ const CombatArt = (() => {
     return {dx:dx*e.scale,dy:dy*e.scale,tilt,facing};
   }
   const facingMemory=new WeakMap();
-  function bodyPose(unit,now,moving,progress,settle,facing){
+  function bodyPose(unit,now,moving,progress,settle,facing,travel=progress){
     let heading=facingMemory.get(unit);
-    if(!heading){heading={facing,at:-10};facingMemory.set(unit,heading)}
-    if(heading.facing!==facing){heading.facing=facing;heading.at=now}
+    if(!heading){heading={from:facing,to:facing,at:-Infinity};facingMemory.set(unit,heading)}
+    const shown=now-heading.at<.08?heading.from:heading.to;
+    if(heading.to!==facing){heading.from=shown;heading.to=facing;heading.at=shown===facing?-Infinity:now}
+    const turnTime=clamp((now-heading.at)/.16);
     const hitAge=now-unit.impact?.at,attackAge=now-unit.strike?.at;
     const recoil=clamp(attackAge/(unit.strike?.duration||.25));
     const walk=moving?Math.min(1,.12+progress*10,.12+(1-progress)*10):0;
-    return {phase:2*smooth(progress),walk,turn:1-smooth((now-heading.at)/.16),settle,
+    const phase=unit.id?travel:1.5*travel+.5*((unit.ix+unit.iy)&1);
+    return {phase,walk,facing:turnTime<.5?heading.from:heading.to,turn:turnTime<1?Math.sin(Math.PI*turnTime):0,settle,
       wind:unit.windup?smooth((now-unit.windup.at)/unit.windup.duration):0,
       strike:attackAge>=0&&recoil<1?(1-recoil)**2*Math.cos(3.7*recoil):0,
       hit:hitAge>=0&&hitAge<.23?(1-hitAge/.23)**2:0,
