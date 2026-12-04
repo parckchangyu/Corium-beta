@@ -29,6 +29,7 @@ function defaultTrooperEconomy() {
     recruitCost:50,
     mineCrowdingPercent:10,
     deliveryHealPercent:30,
+    trooperCombat:{hpPerLevel:10,contactDamage:16,eliteDamageTakenPercent:100},
     capacity:Array.from({length:10},(_,level)=>5+2*level),
     expansionCost:Array.from({length:9},(_,level)=>Math.round(150*1.35**level/10)*10)
   };

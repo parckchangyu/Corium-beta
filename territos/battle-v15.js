@@ -8,8 +8,9 @@ function rejectAction(message){uiSound('error');toast(message)}
 function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==8||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast('동일 세력 8기를 편성해야 시작할 수 있습니다');return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.89',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || FactionRegistry.roster(teams[1]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.90',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || FactionRegistry.roster(teams[1]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
   state.economy.mineCrowdingPercent??=defaultTrooperEconomy().mineCrowdingPercent;
+  state.economy.trooperCombat={...defaultTrooperEconomy().trooperCombat,...state.economy.trooperCombat};
   state.economy.deliveryHealPercent??=defaultTrooperEconomy().deliveryHealPercent;
   if(stage===1){
     for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
@@ -88,7 +89,7 @@ function spawnTrooper(side,foreman=false){
   const serial=state.spawns[side]++,tile=berths[serial%berths.length];
   const lanes=new Set(living.map(t=>t.lane));
   let lane=0;while(lanes.has(lane))lane++;
-  const maxhp=110+state.upgrades[side][0]*12;
+  const maxhp=110+state.upgrades[side][0]*state.economy.trooperCombat.hpPerLevel;
   state.troops.push({side,serial,foreman,...tile,ix:tile.x,iy:tile.y,lane,variant:(serial+1)%7,hp:maxhp,maxhp,
     carry:0,progress:0,mode:'to',mine:null,move:0,hit:0});
   distributeTroopers(side);
@@ -263,7 +264,7 @@ function applyTrooperUpgrade(side,index){
   if(!canManageField()||cost==null||state.corium[side]<cost)return false;
   state.corium[side]-=cost;state.upgrades[side][index]++;
   if(index===0)for(const troop of state.troops){
-    if(troop.side===side&&troop.hp>0){troop.maxhp+=12;troop.hp+=12}
+    if(troop.side===side&&troop.hp>0){troop.maxhp+=state.economy.trooperCombat.hpPerLevel;troop.hp+=state.economy.trooperCombat.hpPerLevel}
   }
   return true;
 }
@@ -682,7 +683,7 @@ function troopAttack(t,enemy,hits){
 }
 function strikeTrooper(elite,trooper,power,counter=false,hits){
   const armor=Math.min(.6,state.upgrades[trooper.side][0]*.02);
-  queueHit(hits,elite,trooper,power*(1-armor),elite.attack_type==='근접'?'slash':'shot',counter);
+  queueHit(hits,elite,trooper,power*(1-armor)*state.economy.trooperCombat.eliteDamageTakenPercent/100,elite.attack_type==='근접'?'slash':'shot',counter);
 }
 function resolveTrooperHits(eliteHits,batch){
   const hits=batch||[];
@@ -690,7 +691,7 @@ function resolveTrooperHits(eliteHits,batch){
     if(!elite.live)continue;
     for(const t of attackers){
       if(t.hp<=0||t.foreman||t.side===elite.side)continue;
-      queueHit(hits,t,elite,16*(1-FieldAbilities.stat(elite,'defense')),'rifle');
+      queueHit(hits,t,elite,state.economy.trooperCombat.contactDamage*(1-FieldAbilities.stat(elite,'defense')),'rifle');
       elite.counterAttackers.add(t);
     }
   }
