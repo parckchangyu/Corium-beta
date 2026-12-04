@@ -245,7 +245,8 @@ test('trooper combat, guard and direct elite attack leave bodies; a successful w
     state.captains=[shooter,target];target.curhp=.01;shooter.cool=1;
     shooter.order={kind:'attack',target};phaseAction();state.time=4;battleTick(.05);
     const guardTarget=state.troops[4];Object.assign(guardTarget,{x:shooter.x+1,y:shooter.y,hp:1});shooter.guard=true;guardEntries();
-    shooter.order={kind:'withdraw'};phaseAction();`);
+    Object.assign(shooter,border(0)[0]);withdrawElite(0,shooter);`);
+  assert.equal(run('shooter.live'),false);
   assert.equal(run('state.fallen.length'),3);
   assert.equal(run('state.fallen.filter(b=>b.id).map(b=>b.id).join()'),'A01');
   assert.equal(run('state.fallen.filter(b=>!b.id).length'),2);
@@ -536,26 +537,43 @@ test('the tactical AI can move and focus in one round without reading opponent o
   assert.ok(run("a.route.length>0&&a.route.every(t=>valid(t.x,t.y))&&a.order.kind==='attack'&&a.order.target===b&&dist(a.route.at(-1),b)<=a.rng"));
 });
 
-test('withdrawal reserves free hand space and returns the survivor exactly once',()=>{
-  const run=setupOrders();
-  run(`a.x=3;a.y=7;const ally=makeCaptain('U02',0,4,7);state.captains.push(ally);state.hand=['U03','U04'];`);
-  assert.ok(run('canWithdraw(a)&&canWithdraw(ally)'));
-  run("a.order={kind:'withdraw'}");assert.equal(run('canWithdraw(ally)'),false);
-  run('phaseAction();commandStart();phaseAction()');
-  assert.ok(run('!a.live&&ally.live&&state.hand.filter(id=>id===a.id).length===1&&!state.fallen.length'));
-});
-
-test('boarding and flight presentations do not delay berth ownership, withdrawal, or redeployment',()=>{
+test('command withdrawal is immediate, makes hand space, and only locks that elite until next command',()=>{
   const run=engine();
   run(`startBase({openingFunds:[2000,2000]});state.hand=['U01'];deployElite(0,'U01',border(0)[0]);
-    const original=state.captains[0],paid=state.corium[0];original.order={kind:'withdraw'};
+    const cp=state.captains[0],other=border(0)[1],paid=state.corium[0];state.hand=['U02','U03','U04'];
+    planMove(cp,other);state.ready[0]=true;`);
+  assert.ok(run("withdrawElite(0,cp)&&!cp.live&&!cp.route.length&&!cp.order&&state.corium[0]===paid"));
+  assert.ok(run("!withdrawElite(0,cp)&&state.hand.join('/')==='U03/U04/U01'&&state.library[0]==='U02'"));
+  run("state.ready[0]=false");
+  assert.ok(run("!deployElite(0,'U01',other)&&deployElite(0,'U03',other)"));
+  run("shuffleFieldHand();phaseAction()");
+  assert.equal(run("canRedeploy(0,'U01')"),false);
+  run("state.hand=['U01'];const wallet=state.corium[0]");
+  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet"));
+  run('commandStart()');
+  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-unitById('U01').cost"));
+});
+
+test('action withdrawal uses the current berth and can immediately redeploy during boarding',()=>{
+  const run=engine();
+  run(`startBase({openingFunds:[2000,2000]});state.hand=['U01'];deployElite(0,'U01',border(0)[0]);
+    const cp=state.captains[0],paid=state.corium[0];
     state.events.push({type:'carrier',side:0,site:1});phaseAction()`);
-  assert.ok(run("state.site[0]===1 && state.voyages[0].from===0 && state.hand.includes('U01')&&!original.live&&state.boarders.includes(original)"));
+  assert.ok(run("state.site[0]===1&&state.voyages[0].from===0&&!withdrawElite(0,cp)"));
+  run("Object.assign(cp,border(1)[0]);cp.order={kind:'suppress',to:{x:1,y:1}};state.castQueue.push({unit:cp,target:cp});state.pause=true");
+  assert.equal(run("withdrawElite(0,cp)"),false);
+  run("state.pause=false");
+  assert.ok(run("!withdrawElite(1,cp)&&withdrawElite(0,cp)&&!cp.live&&!state.castQueue.length&&!cp.order&&state.boarders.includes(cp)"));
   assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-unitById('U01').cost"));
-  run('state.pause=true;const clock=state.elapsed;tick(.05)');
-  assert.ok(run('state.elapsed===clock'));
-  run('state.pause=false;for(let i=0;i<30;i++)tick(.05)');
   assert.ok(run('state.boarders.length===0&&state.captains.filter(c=>c.live).length===1'));
+});
+
+test('mirrored fleets keep separate redeployment locks for the same elite ID',()=>{
+  const run=engine();run(`startBase({openingFunds:[2000,2000]});state.hand=['U01'];state.enemyHand=['U01'];
+    deployElite(0,'U01',border(0)[0]);withdrawElite(0,state.captains[0]);`);
+  assert.ok(run("!canRedeploy(0,'U01')&&deployElite(1,'U01',border(2)[0])"));
+  run("const enemy=state.captains.at(-1);state.winner=0;state.phase='ended'");
+  assert.equal(run("withdrawElite(1,enemy)"),false);
 });
 
 test('registry validates two additional packages and keeps unreleased factions out of live lists and starters',()=>{

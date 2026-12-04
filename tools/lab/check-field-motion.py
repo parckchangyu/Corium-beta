@@ -76,21 +76,21 @@ def play(page, width, height, capture=None):
     page.locator('[data-deploy="U01"]').tap()
     page.locator('#aimCancel').tap()
     chromium=page.context.browser.browser_type.name=='chromium'
+    def pointer(kind,px,py):
+        if chromium:
+            points=[] if kind in ('touchEnd','touchCancel') else [{'x':px,'y':py,'id':1}]
+            session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
+        elif kind=='touchStart':
+            page.mouse.move(px,py)
+            page.mouse.down()
+        elif kind=='touchMove':page.mouse.move(px,py)
+        elif kind=='touchCancel':
+            page.evaluate("window.dispatchEvent(new Event('blur'))")
+            page.mouse.up()
+        else:page.mouse.up()
     def drag(target, cancel=False):
         box=page.locator('[data-deploy="U01"]').bounding_box()
         x,y=box['x']+box['width']/2,box['y']+box['height']/2
-        def pointer(kind,px,py):
-            if chromium:
-                points=[] if kind in ('touchEnd','touchCancel') else [{'x':px,'y':py,'id':1}]
-                session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
-            elif kind=='touchStart':
-                page.mouse.move(px,py)
-                page.mouse.down()
-            elif kind=='touchMove':page.mouse.move(px,py)
-            elif kind=='touchCancel':
-                page.evaluate("window.dispatchEvent(new Event('blur'))")
-                page.mouse.up()
-            else:page.mouse.up()
         pointer('touchStart',x,y)
         pointer('touchMove',x,y-30)
         page.wait_for_function("document.querySelector('.heldToken') && selectedTag==='U01'")
@@ -112,13 +112,33 @@ def play(page, width, height, capture=None):
     drag(drop)
     assert page.evaluate("state.corium[0]===1650&&state.captains.filter(c=>c.live&&c.id==='U01'&&!c.side).length===1")
     page.locator('[data-slot="0"]').tap()
-    page.locator('[data-info-elite=stats]').tap()
-    assert page.locator('#elitePopover').is_visible()
+    def hold_info(kind):
+        button=page.locator(f'[data-info-elite={kind}]')
+        box=button.bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        pointer('touchStart',x,y)
+        info=page.locator('#elitePopover')
+        assert info.is_visible() and button.get_attribute('aria-expanded')=='true'
+        tip=info.bounding_box()
+        gap=page.locator('#modal').bounding_box()['y']-tip['y']-tip['height']
+        assert gap>=23.5 and tip['y']>=0,(gap,tip)
+        return x,y
+
+    def release_info(kind='touchEnd'):
+        pointer(kind,10,10)
+        assert page.locator('#elitePopover').count()==0
+
+    stats=page.locator('[data-info-elite=stats]')
+    stats.tap()
+    assert page.locator('#elitePopover').count()==0
+    hold_info('stats')
     page.evaluate("""window.ally=makeCaptain('U02',0,selection.x,selection.y-1);
       state.captains.push(ally);updateHUD()""")
     assert '+' in page.locator('#elitePopover').inner_text()
     if capture:page.screenshot(path=str(capture/'elite-stats.png'))
-    page.locator('[data-info-elite=passive]').tap()
+    pointer('touchMove',10,10)
+    release_info()
+    hold_info('passive')
     assert page.locator('.passiveRow').count()==1
     if capture:page.screenshot(path=str(capture/'elite-passive.png'))
     page.evaluate("""for(const id of ['qa-a','qa-b'])FieldAbilities.registerPassive({id,name:id,icon:'link',describe:()=>id,scope:'personal'});
@@ -128,6 +148,13 @@ def play(page, width, height, capture=None):
     assert page.locator('.passiveRow').count()==3
     box=page.locator('#elitePopover').bounding_box()
     assert box['x']>=0 and box['y']>=0 and box['x']+box['width']<=width+1
+    release_info('touchCancel')
+    for key in ['Space','Enter']:
+        stats.focus()
+        page.keyboard.down(key)
+        assert page.locator('#elitePopover').is_visible()
+        page.keyboard.up(key)
+        assert page.locator('#elitePopover').count()==0
     page.locator('[data-skills]').tap()
     assert '개발 예정' in page.locator('#elitePopover').inner_text()
     before=page.locator('[data-mode=move]').bounding_box()
@@ -150,8 +177,16 @@ def play(page, width, height, capture=None):
       if(FieldAbilities.status(selection).name!=='READY')throw Error('cooldown');commandStart();delete selection.skillId;
       state.hand=['U09'];hidePanels()""")
     touch_hull()
-    for selector in ['[data-carrier-page=recall]','[data-recall=U01]','[data-carrier-page=ops]']:
-        page.locator(selector).tap()
+    ore=page.evaluate('state.corium[0]')
+    page.locator('[data-carrier-page=recall]').tap()
+    page.locator('[data-recall=U01]').tap()
+    assert page.evaluate("state.phase==='command'&&state.boarders.length===1&&!state.captains.some(c=>c.live&&c.id==='U01')&&state.hand.includes('U01')")
+    assert page.evaluate('state.corium[0]')==ore
+    page.locator('[data-slot="0"]').tap()
+    token=page.locator('[data-deploy=U01]')
+    assert token.is_disabled() and '다음 커맨드' in token.inner_text()
+    page.locator('#drawerClose').tap()
+    touch_hull()
     berth = page.evaluate("""() => {
       const xy=border(1).map(p=>worldPoint(p.x,p.y));
       return xy.reduce((s,p)=>[s[0]+p.x/4,s[1]+p.y/4],[0,0]);
@@ -162,7 +197,7 @@ def play(page, width, height, capture=None):
     page.locator('#readyBtn').tap()
     page.evaluate("for(let n=0;n<8;n++)realTick(.05)")
     assert page.evaluate("""state.boarders.length===1&&state.site[0]===1&&
-      state.hand.includes('U01')&&!state.captains.find(c=>c.id==='U01').live""")
+      state.phase==='action'&&!canRedeploy(0,'U01')&&state.hand.includes('U01')&&!state.captains.find(c=>c.id==='U01').live""")
     page.locator('#pauseBtn').tap()
     page.evaluate('tick=realTick')
     fixed=page.evaluate('state.left')
@@ -199,6 +234,33 @@ def play(page, width, height, capture=None):
     }""")
     page.emulate_media(reduced_motion='reduce')
     page.wait_for_function('viewEnv().reduced')
+    # Start the next command and deploy the unlocked token at the carrier's new berth.
+    page.evaluate("tick=()=>{};commandStart();state.corium[0]=2000;hidePanels()")
+    def play_returned_token():
+        page.locator('[data-slot="0"]').tap()
+        assert token.is_enabled()
+        token.tap()
+        pos=page.evaluate('''() => border(state.site[0]).filter(t=>deploymentCell(0,t))
+          .map(t=>worldPoint(t.x,t.y)).find(p=>document.elementFromPoint(p.x,p.y)===c)''')
+        assert pos, 'no visible base cell'
+        page.touchscreen.tap(pos['x'],pos['y'])
+        assert page.evaluate("state.captains.some(c=>c.live&&!c.side&&c.id==='U01')")
+    play_returned_token()
+    page.evaluate("phaseAction()")
+    touch_hull()
+    page.locator('[data-carrier-page=recall]').tap()
+    recall=page.locator('[data-recall=U01]')
+    # Keep the carrier tab open while the unit walks back onto its own base.
+    page.evaluate('''window.returning=state.captains.find(c=>c.live&&!c.side&&c.id==='U01');
+      window.homeCell={x:returning.x,y:returning.y}; returning.x--; updateHUD()''')
+    assert recall.is_disabled()
+    page.evaluate("returning.route=[homeCell];returning.walkIndex=0;stepElites();updateHUD()")
+    assert recall.is_enabled()
+    recall.tap()
+    assert page.evaluate("state.phase==='action'&&!returning.live&&canRedeploy(0,'U01')")
+    play_returned_token()
+    assert page.evaluate("state.corium[0]===1300")
+
 
 def check_registry_menu(page):
     # Inject only into this isolated browser page. Old profile data is read through the real loader.
@@ -243,7 +305,7 @@ def main():
             check_registry_menu(page)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'drag/cancel/drop, passive and stat popovers, cooldown, phase selection, recall, relocation, zoom and rotation passed')
+                  'drag/cancel/drop, press/hold/release, cooldown, instant recall and redeploy in both phases, relocation, zoom and rotation passed')
             browser.close()
     finally:
         if server:server.shutdown()

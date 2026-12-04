@@ -39,7 +39,7 @@ function inspectToken(id,acquisition=null){
 }
 function showReveal(items,index){inspectToken(items[index].id,{items,index})}
 function beginAim(id){
-  if(!canManageField()||!state.hand.includes(id))return;
+  if(!canManageField()||!state.hand.includes(id)||!canRedeploy(0,id))return;
   if(state.corium[0]<unitById(id).cost){rejectAction('출격 비용 ◆'+unitById(id).cost+' · 코리움이 부족합니다.');return}
   hidePanels();selectedTag=id;$('aimCancel').hidden=false;$('aimCancel').textContent='출격 위치 선택　×';uiSound('select');
 }
@@ -60,13 +60,16 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelToken
 window.addEventListener('resize',()=>{if(LandscapeGate.blocked())cancelTokenGesture()});
 function renderDrawer(){
   cancelTokenGesture();
-  $('tags').innerHTML=state.hand.map((id,i)=>{const u=unitById(id);return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" aria-label="${u.name} 출격 지정 · 코리움 ${u.cost}">${tokenFront(u)}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`}).join('')||'<p>다음 라운드에 엘리트가 대기합니다.</p>';
+  $('tags').innerHTML=state.hand.map((id,i)=>{
+    const u=unitById(id),locked=!canRedeploy(0,id);
+    return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+u.cost}">${tokenFront(u)}${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
+  }).join('')||'<p>다음 라운드에 엘리트가 대기합니다.</p>';
   $('tags').querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.info));
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
     let dragged=false;
     b.onclick=e=>{if(drawer&&!tokenGesture&&(!dragged||e.detail===0))beginAim(b.dataset.deploy)};
     b.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0||tokenGesture)return;
+      if(b.disabled||!e.isPrimary||e.button!==0||tokenGesture)return;
       dragged=false;
       tokenGesture={button:b,pointerId:e.pointerId,x:e.clientX,y:e.clientY,preview:null};
       b.setPointerCapture(e.pointerId);
@@ -105,7 +108,7 @@ function showManifest(){
 }
 function updateSlots(){
   const list=state.captains.filter(u=>u.side===0&&u.live);
-  const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':'')+(u.order?.kind==='withdraw'?'↩':u.order?'◎':'');
+  const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':'')+(u.order?'◎':'');
   const key=list.map(u=>[u.id,marks(u),Math.ceil(u.curhp),selection===u].join('/')).join('|')+state.phase+state.ready[0];
   if(lastSlots===key)return;lastSlots=key;
   $('left').innerHTML=`<small>출격</small>${[0,1,2].map(i=>{const u=list[i];return `<button data-slot="${i}" aria-label="${u?u.name+' 선택':'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span>${Math.ceil(u.curhp)}</span>`:'<b>＋</b>'}</button>`}).join('')}`;
@@ -159,8 +162,7 @@ function renderCarrier(){
   const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="광산 ${i+1} 경로">${icon('mine')}${i+1}</button>`).join('');
   const tools=ops?recruit+`<div class="actionSet"><small>채굴 경로</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
-  const recall=state.captains.filter(cp=>cp.live&&!cp.side).map(cp=>`<button data-recall="${cp.id}" ${canWithdraw(cp)?'':'disabled'}>${cp.name}${cp.order?.kind==='withdraw'?' · 예약':''}</button>`).join('')||'<small>출격한 엘리트가 없습니다.</small>';
-  commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+(carrierPage==='recall'?recall:tools)+'</div>');
+  commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+(carrierPage==='recall'?'':tools)+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 1기 · 불사</small>');
   if(ops&&state.phase==='command')modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small class="berthTip">빈 부두 탭 · 이동 예약</small>');
@@ -168,11 +170,12 @@ function renderCarrier(){
     carrierPage=button.dataset.carrierPage;uiSound('open');renderCarrier();
   };
   if(carrierPage==='recall'){
-    for(const b of modal.querySelectorAll('[data-recall]'))b.onclick=()=>{
-      const cp=state.captains.find(u=>!u.side&&u.id===b.dataset.recall&&u.live);
-      if(!cp||!canWithdraw(cp))return;
-      cp.route=[];cp.order=cp.order?.kind==='withdraw'?null:{kind:'withdraw'};
-      uiSound('confirm');renderCarrier();updateSlots();
+    modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small>베이스에서 즉시 철수</small>');
+    modal.querySelector('.carrierTray').onclick=e=>{
+      const button=e.target.closest('[data-recall]');
+      if(!button||button.disabled)return;
+      const cp=state.captains.find(u=>u.live&&!u.side&&u.id===button.dataset.recall);
+      if(withdrawElite(0,cp)){toast(cp.name+' 철수'+(state.phase==='command'?' · 다음 커맨드부터 출격':''));updateHUD()}
     };
     carrierReadout='';syncCarrier();return;
   }
@@ -194,10 +197,19 @@ function renderCarrier(){
 }
 function syncCarrier(){
   const modal=$('modal'),count=activeTroops(0).length,cap=troopCapacity(0),money=state.corium[0],up=state.upgrades[0];
-  const key=[carrierPage,count,cap,money,...up,state.pause].join('|');
+  const recall=carrierPage==='recall'?state.captains.filter(cp=>cp.live&&!cp.side):null;
+  const availability=recall?.map(cp=>cp.id+canWithdraw(cp)).join('/');
+  const key=[carrierPage,count,cap,money,...up,state.pause,availability].join('|');
   if(key===carrierReadout)return;
   carrierReadout=key;
   modal.querySelector('[data-crew]').textContent=`TROOPER ${count} / ${cap} · LV.${1+up[2]}`;
+  if(recall){
+    const tray=modal.querySelector('.carrierTray');
+    if(tray.dataset.availability===availability)return;
+    tray.dataset.availability=availability;
+    tray.innerHTML=recall.map(cp=>`<button data-recall="${cp.id}" ${canWithdraw(cp)?'':'disabled'}>${cp.name}</button>`).join('')||'<small>출격한 엘리트가 없습니다.</small>';
+    return;
+  }
   const cost=state.economy.recruitCost,recruit=modal.querySelector('[data-recruit]');
   if(recruit){
     recruit.disabled=!canManageField()||count>=cap||money<cost;
@@ -213,14 +225,15 @@ function syncCarrier(){
   }
 }
 function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain()}
-let eliteInfo='',eliteInfoKey='',eliteAnchor,skillState='';
+let eliteInfo='',eliteInfoKey='',eliteAnchor,eliteInput=null,skillState='';
 function passiveRows(u){
   return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b>${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
 }
 function closeEliteInfo(){
   $('elitePopover')?.remove();
   eliteAnchor?.setAttribute('aria-expanded','false');
-  eliteInfo='';eliteInfoKey='';eliteAnchor=null;
+  eliteAnchor?.removeAttribute('aria-describedby');
+  eliteInfo='';eliteInfoKey='';eliteAnchor=null;eliteInput=null;
 }
 function infoContent(cp){
   if(eliteInfo==='passive')return passiveRows(cp);
@@ -239,18 +252,51 @@ function placeEliteInfo(){
   const el=$('elitePopover');if(!el||!eliteAnchor)return;
   const anchor=eliteAnchor.getBoundingClientRect(),box=el.getBoundingClientRect();
   el.style.left=Math.max(6,Math.min(innerWidth-box.width-6,anchor.left+anchor.width/2-box.width/2))+'px';
-  el.style.top=Math.max(5,anchor.top-box.height-6)+'px';
+  const ceiling=eliteAnchor.hasAttribute('data-info-elite')
+    ? $('modal').getBoundingClientRect().top-Math.max(24,Math.min(32,innerHeight*.065))
+    : anchor.top-6;
+  el.style.top=Math.max(5,ceiling-box.height)+'px';
 }
-function toggleEliteInfo(kind,anchor){
-  const close=kind===eliteInfo;closeEliteInfo();if(close)return;
-  eliteInfo=kind;eliteAnchor=anchor;anchor.setAttribute('aria-expanded','true');
+function openEliteInfo(kind,anchor,input=null){
+  closeEliteInfo();
+  eliteInfo=kind;eliteAnchor=anchor;eliteInput=input;anchor.setAttribute('aria-expanded','true');
   const box=document.createElement('section');box.id='elitePopover';box.setAttribute('aria-label',anchor.getAttribute('aria-label'));
-  $('app').append(box);syncCaptain();placeEliteInfo();uiSound('open');
+  if(kind!=='active'){box.setAttribute('role','tooltip');anchor.setAttribute('aria-describedby',box.id)}
+  $('app').append(box);syncCaptain();uiSound('open');
 }
 document.addEventListener('pointerdown',e=>{
   if(eliteInfo&&!e.target.closest('#elitePopover,[data-info-elite],[data-skills]'))closeEliteInfo();
 },true);
-window.addEventListener('resize',placeEliteInfo);
+function closeHeldEliteInfo(){
+  if(eliteAnchor?.hasAttribute('data-info-elite'))closeEliteInfo();
+}
+window.addEventListener('blur',closeHeldEliteInfo);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeHeldEliteInfo()});
+window.addEventListener('resize',()=>{
+  if(LandscapeGate.blocked())closeHeldEliteInfo();
+  else placeEliteInfo();
+});
+function bindEliteInfoHold(button){
+  function release(input){
+    if(eliteAnchor===button&&eliteInput===input)closeEliteInfo();
+  }
+  button.setAttribute('aria-expanded','false');
+  button.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    button.setPointerCapture(e.pointerId);
+    openEliteInfo(button.dataset.infoElite,button,e.pointerId);
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>release(e.pointerId);
+  button.oncontextmenu=e=>e.preventDefault();
+  button.onkeydown=e=>{
+    if(e.key!==' '&&e.key!=='Enter')return;
+    e.preventDefault();
+    if(e.repeat||eliteInput!==null)return;
+    openEliteInfo(button.dataset.infoElite,button,e.key);
+  };
+  button.onkeyup=e=>release(e.key);
+  button.onblur=()=>{if(typeof eliteInput==='string')release(eliteInput)};
+}
 function syncCaptain(){
   const cp=selection;
   if(!cp?.live){hidePanels();return}
@@ -276,22 +322,24 @@ function renderCaptain(){
   const modal=$('modal');modal.classList.add('eliteDock');skillState='';
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<img class="commandPortrait" alt="" src="${PortraitArt.url(cp.id)}">`);
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-health></small>');
-  for(const b of modal.querySelectorAll('[data-info-elite]'))b.onclick=()=>toggleEliteInfo(b.dataset.infoElite,b);
+  modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfoHold);
   modal.querySelector('[data-skills]').onclick=e=>{
     const s=FieldAbilities.skillFor(cp);
-    if(cp.side||!s||!['READY','TARGETING'].includes(FieldAbilities.status(cp).name))return toggleEliteInfo('active',e.currentTarget);
+    if(cp.side||!s||!['READY','TARGETING'].includes(FieldAbilities.status(cp).name)){
+      if(eliteInfo==='active')closeEliteInfo();else openEliteInfo('active',e.currentTarget);
+      return;
+    }
     closeEliteInfo();if(s.target==='self')FieldAbilities.request(0,cp,cp);
     else{cp.mode=cp.mode==='skill'?null:'skill';if(cp.mode)toast('스킬 대상 선택')}
   };
   for(const b of modal.querySelectorAll('[data-mode]')){
     const move=b.dataset.mode==='move',ordered=move?cp.route.length:cp.order;
     if(editable&&ordered){
-      b.textContent=move?'이동 취소':cp.order.kind==='withdraw'?'철수 취소':'공격 취소';b.dataset.clear=move?'move':'order';
+      b.textContent=move?'이동 취소':'공격 취소';b.dataset.clear=move?'move':'order';
     }
     b.onclick=()=>{
       if(!editable||!canPlan(cp))return;
       if(ordered){if(move)cp.route=[];else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
-      if(cp.order?.kind==='withdraw')return rejectAction('철수 예약을 먼저 취소하세요.');
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
       $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 엘리트 또는 제압할 칸 선택　×';
     };
