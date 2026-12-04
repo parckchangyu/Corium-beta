@@ -294,7 +294,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 #score1 .hullRead i{background:linear-gradient(to right,#e9aa91 var(--hp),#534952 var(--hp))}
 .routeRow>div{min-width:0}.routeRow button{min-width:0}
 
-#main[data-screen=stages] .routes{margin:clamp(6px,1.6vh,13px) 0 0}
+#main[data-screen=stages] .routes{margin:clamp(13px,3vh,23px) 0 0}
 #main[data-screen=stages] .routeRow>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:60%}
 @media(orientation:landscape) and (max-height:540px){
   #main[data-screen=stages] .menuRight{width:clamp(255px,42vw,500px);padding-bottom:2px}
@@ -307,5 +307,5 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 @media(orientation:landscape) and (max-height:340px){
   #main[data-screen=stages] .menuLeft{margin-bottom:2px}
   #main[data-screen=stages] .operationBar :is(button,summary){min-height:27px}
-  #main[data-screen=stages] .routes{margin-top:4px}
+  #main[data-screen=stages] .routes{margin-top:9px}
 }

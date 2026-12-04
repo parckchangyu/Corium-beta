@@ -370,6 +370,26 @@ const TerritosWorld = (() => {
       g.globalAlpha=(1-t)*.86;g.strokeStyle=pulse?'#ffc3df':vein?'#9bffd4':'#d6ab81';g.lineWidth=(1.4+2*(1-t))*s;
       const r=(pulse?24+65*t:vein?12+22*t:6+19*t)*s;
       g.beginPath();g.ellipse(p.x,p.y,r,r*.52,0,0,Math.PI*2);g.stroke();
+      if(pulse){
+        for(let wave=0;wave<2;wave++){
+          const reach=.18+t*(1.2+wave*.28),cx=c.x+offset,cy=c.y+offset;
+          const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx,dy])=>e.point(cx+reach*dx,cy+reach*dy));
+          g.beginPath();points.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();
+          g.globalAlpha=(1-t)*(.52-wave*.17);g.lineWidth=(2.3-wave*.65)*s;g.stroke();
+        }
+      }
+      if(c.type==='bloom'&&!e.reduced){
+        const old=current.environment.cues.find(other=>other.type==='ebb'&&other.at===c.at);
+        if(old){
+          const from=e.point(old.x,old.y),arc=12*s*Math.sin(t*Math.PI);
+          g.strokeStyle='#b2ffe2';g.lineWidth=2*s;g.beginPath();
+          for(let j=0;j<=8;j++){
+            const f=Math.max(0,t-(8-j)*.022),x=from.x+(p.x-from.x)*f,y=from.y+(p.y-from.y)*f-Math.sin(f*Math.PI)*arc;
+            if(j)g.lineTo(x,y);else g.moveTo(x,y);
+          }
+          g.stroke();
+        }
+      }
       if(!pulse&&!vein&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
         for(let k=0;k<8;k++){const a=k*2.4,dx=Math.cos(a)*r,dy=Math.sin(a)*r*.45-14*s*Math.sin(t*Math.PI);
           g.fillStyle=k%2?'#b78e72':'#ead1ab';g.fillRect(p.x+dx,p.y+dy,2.5*s,2*s)}
@@ -464,13 +484,19 @@ const TerritosWorld = (() => {
     const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam,time), s=e.scale;
     TerrainArt.ocean(g,w,h,time,number);TerrainArt.base(g,e);
     if(sectorFor(number).terrain==='quay')CoastalIsland.surf(g,e,time);
+    TerrainArt.ambient(g,e,time);
     if(!showcase){
       if(selectedTag)for(const v of border(current.site[0])){
         if(deploymentCell(0,v))tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
       }
       const zone=current.environment?.warning;
       if(zone){
-        const charge=current.phase==='action' ? .17 : .09,glow=e.reduced?0:.07*(1+Math.sin(time*(current.phase==='action'?8:3)));
+        const progress=current.phase==='action'?Math.min(1,.42+current.time/14):.24*(1-current.left/30);
+        const charge=.10+.17*progress,glow=e.reduced?0:.045*(1+Math.sin(time*(3+5*progress)));
+        const corners=[[-.5,-.5],[zone.size-.5,-.5],[zone.size-.5,zone.size-.5],[-.5,zone.size-.5]];
+        g.save();g.strokeStyle='#ffbc81';g.lineWidth=(1.65+progress)*s;g.globalAlpha=.78+progress*.16;
+        g.beginPath();corners.forEach(([dx,dy],i)=>{const p=e.point(zone.x+dx,zone.y+dy);if(i)g.lineTo(p.x,p.y);else g.moveTo(p.x,p.y)});
+        g.closePath();g.stroke();g.restore();
         for(let y=zone.y;y<zone.y+zone.size;y++)for(let x=zone.x;x<zone.x+zone.size;x++){
           tileLine(g,e,x,y,'#ffa17c','rgba(251,100,77,'+(charge+glow)+')');
           const p=e.point(x,y);g.save();g.strokeStyle='#ffd7a7';g.lineWidth=1.7*s;g.beginPath();
@@ -567,11 +593,7 @@ const TerritosWorld = (() => {
         if(!rock){TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine);return}
         g.save();
         if(!e.reduced){const fall=clamp((time-rock.at)/.32);g.translate(0,-80*s*(1-fall*fall))}
-        TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine);
-        if(rock&&rock.hp<rock.maxHP){
-          const p=e.point(x,y);g.strokeStyle='#f5d59f';g.lineWidth=1.6*s;
-          g.beginPath();g.moveTo(p.x-5*s,p.y-21*s);g.lineTo(p.x,p.y-16*s);g.lineTo(p.x-2*s,p.y-12*s);g.lineTo(p.x+4*s,p.y-7*s);g.stroke();
-        }
+        TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine,rock);
         g.restore();
       }});
     }

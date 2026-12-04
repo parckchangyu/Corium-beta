@@ -11,11 +11,15 @@ const TerrainArt = (() => {
     grove:{ground:'#273d36',cliff:['#72816b','#53634d','#394a3c'],rim:'#a9a77e',lamp:'#c0e59c'},
     core:{ground:'#302c3d',cliff:['#737187','#57546c','#3d3b4f'],rim:'#ada4b7',lamp:'#e4b5ff'}
   };
-  for(const [id,theme] of Object.entries(themes)){
-    theme.deck=load('../v17/terrain/'+(id==='quay'?'island-ground':id+'-deck')+'.webp');
-    if(id!=='quay')theme.surround=load('../v17/terrain/'+id+'-surround.webp');
+  function themeFor(id){
+    const theme=themes[id];
+    if(!theme.deck){
+      theme.deck=load('../v17/terrain/'+(id==='quay'?'island-ground':id+'-deck')+'.webp');
+      if(id!=='quay')theme.surround=load('../v17/terrain/regions/'+id+'-horizon.webp');
+    }
+    return theme;
   }
-  
+
   const bases=new Map();
   let cachedDistrict;
   const ready=image=>image.complete && image.naturalWidth>0;
@@ -27,7 +31,7 @@ const TerrainArt = (() => {
   // at viewport scale, then cross-fade two frames. Total backing area stays below 12 MiB.
   let backdrop;
   function ocean(g,w,h,time,stage=1) {
-    const id=region(stage),theme=themes[id],source=theme.surround||currents;
+    const id=region(stage),theme=themeFor(id),source=theme.surround||currents;
     if(!ready(source)){g.fillStyle=theme.ground;g.fillRect(0,0,w,h);return}
     if(!backdrop||backdrop.w!==w||backdrop.h!==h||backdrop.id!==id)backdrop={w,h,id,frames:[]};
     const frames=backdrop.frames,sea=!theme.surround;
@@ -59,8 +63,8 @@ const TerrainArt = (() => {
       g.save();g.globalAlpha=phase%1;g.drawImage(layer((index+1)%8),0,0,w,h);g.restore();
     }
   }
-  function paint(g,pt,id,orbit=false,pass='all'){
-    const theme=themes[id];
+  function paint(g,pt,id,stage,orbit=false,pass='all'){
+    const theme=themeFor(id);
     function face(x,y,w,h,z,color) {
       polygon(g,[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([a,b])=>pt(a,b,z)),color);
     }
@@ -77,7 +81,7 @@ const TerrainArt = (() => {
     const corners=[[-.5,-.5],[7.5,-.5],[7.5,7.5],[-.5,7.5]];
     if(pass!=='props'){
       if(id==='quay'){
-        CoastalIsland.draw(g,pt,theme.deck,orbit,pass==='deck'?'land':'all');
+        CoastalIsland.draw(g,pt,theme.deck,orbit,pass==='deck'?'land':'all',()=>DistrictArt.surface(g,pt,stage));
       }else{
         if(pass!=='deck'){
           const hull=corners.map(([x,y])=>pt(x,y,-20));
@@ -110,11 +114,11 @@ const TerrainArt = (() => {
             }
           }
         }
-        if(pass==='foundation')return;
+        if(pass==='foundation'){DistrictArt.borders(g,pt,stage,pass);return}
         const p=pt(-.5,-.5),u=pt(7.5,-.5),v=pt(-.5,7.5);
         g.save();g.transform((u.x-p.x)/640,(u.y-p.y)/640,(v.x-p.x)/640,(v.y-p.y)/640,p.x,p.y);
-        if(ready(theme.deck))g.drawImage(theme.deck,0,0,640,640);
-        g.restore();
+        if(!DistrictArt.ground(stage).naturalWidth&&ready(theme.deck))g.drawImage(theme.deck,0,0,640,640);
+        g.restore();DistrictArt.surface(g,pt,stage);
       }
       for(let edge=0;edge<4;edge++) {
         function xy(t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][edge]}
@@ -155,6 +159,7 @@ const TerrainArt = (() => {
           const [x,y]=xy(k,.25);block(x-.05,y-.05,.10,.10,5,5,'#c3bfa2','#65716b','#37494c');
         }
       }
+      DistrictArt.borders(g,pt,stage,pass);
     }
     if(pass==='deck')return;
     // Pier hardware sits outside the eight-by-eight movement grid.
@@ -257,24 +262,24 @@ const TerrainArt = (() => {
       }
     }
   }
-  function bake(rotation,id){
+  function bake(rotation,id,stage){
     const c=document.createElement('canvas'),width=id==='quay'?1020:854,height=id==='quay'?650:530,raster=1.6;
     c.width=Math.ceil(width*raster);c.height=Math.ceil(height*raster);
     const g=c.getContext('2d');g.scale(raster,raster);
     const pt=(x,y,z=0)=>{const p=TerritosWorld.anglePoint(x,y,rotation);return {x:width/2+p.x,y:height/2+p.y-z}};
-    paint(g,pt,id);return c;
+    paint(g,pt,id,stage);return c;
   }
   // The sand bed and the surveyed walking surface are two separate horizontal
   // materials. Vertical shore facets, lights, cranes and cargo still project in 3D.
   const surfaces=new Map();
-  function plane(g,pt,id,layer,z){
-    const size=960,span=12,key=id+'|'+layer,loaded=ready(themes[id].deck);
+  function plane(g,pt,id,stage,layer,z){
+    const size=960,span=12,key=stage+'|'+layer,loaded=4*Number(ready(themes[id].deck))+DistrictArt.stamp(stage);
     let item=surfaces.get(key);
     if(!item||item.loaded!==loaded){
       const image=document.createElement('canvas');image.width=image.height=size;
       const brush=image.getContext('2d'),pixel=(x,y)=>({x:(x+2.5)*size/span,y:(y+2.5)*size/span});
       if(layer==='bed')CoastalIsland.draw(brush,pixel,themes[id].deck,false,'bed');
-      else paint(brush,pixel,id,false,'deck');
+      else paint(brush,pixel,id,stage,false,'deck');
       item={image,loaded};surfaces.set(key,item);
     }
     const a=pt(-2.5,-2.5,z),b=pt(9.5,-2.5,z),c=pt(-2.5,9.5,z);
@@ -284,22 +289,23 @@ const TerrainArt = (() => {
   function base(g,env) {
     const {point,scale,rotation=0}=env;
     const id=region(env.stage),key=((Math.round(rotation)%4)+4)%4;
-    if(cachedDistrict!==id){bases.clear();surfaces.clear();cachedDistrict=id}
+    const stage=env.stage;themeFor(id);
+    if(cachedDistrict!==stage){bases.clear();surfaces.clear();cachedDistrict=stage}
     if(Math.abs(rotation-Math.round(rotation))>1e-6){
       const mid=point(3.5,3.5);g.save();g.translate(mid.x,mid.y);g.scale(scale,scale);
       const rad=rotation*Math.PI/2,co=Math.cos(rad),si=Math.sin(rad);
       const ax=(co+si)*42,bx=(si-co)*42,ay=(co-si)*23,by=(co+si)*23;
       const pt=(x,y,z=0)=>({x:ax*(x-3.5)+bx*(y-3.5),y:ay*(x-3.5)+by*(y-3.5)-z});
       if(id==='quay'){
-        plane(g,pt,id,'bed',-21);
+        plane(g,pt,id,stage,'bed',-21);
         CoastalIsland.draw(g,pt,themes[id].deck,true,'wall');
-      }else paint(g,pt,id,true,'foundation');
-      plane(g,pt,id,'deck',0);
-      paint(g,pt,id,true,'props');
+      }else paint(g,pt,id,stage,true,'foundation');
+      plane(g,pt,id,stage,'deck',0);
+      paint(g,pt,id,stage,true,'props');
       g.restore();return;
     }
-    const loaded=ready(themes[id].deck);
-    if(!bases.has(key)||bases.get(key).loaded!==loaded)bases.set(key,{canvas:bake(rotation,id),loaded});
+    const loaded=4*Number(ready(themes[id].deck))+DistrictArt.stamp(stage);
+    if(!bases.has(key)||bases.get(key).loaded!==loaded)bases.set(key,{canvas:bake(rotation,id,stage),loaded});
     const c=bases.get(key).canvas, center=point(3.5,3.5);
     g.save();g.imageSmoothingEnabled=true;g.drawImage(c,center.x-c.width/3.2*scale,center.y-c.height/3.2*scale,c.width/1.6*scale,c.height/1.6*scale);g.restore();
   }
@@ -308,10 +314,12 @@ const TerrainArt = (() => {
   const mineralFrame=(x,y)=>(x*17+y*13)%3;
   const mineralScale=env=>env.scale*(env.stage===SEASON_COUNT?1.35:1.13);
   function mineCrown(env,x,y) {
+    const crown=DistrictArt.crown(env,x,y);if(crown)return crown;
     const p=env.point(x,y),size=mineralScale(env),[dx,dy]=mineralTips[mineralFrame(x,y)];
     return {x:p.x+dx*size,y:p.y+dy*size};
   }
-  function prop(g,env,x,y,kind,time,resonant=false) {
+  function prop(g,env,x,y,kind,time,resonant=false,rock=null) {
+    if(DistrictArt.prop(g,env,x,y,kind,time,resonant,rock))return;
     if(!ready(outcrops))return;
     const p=env.point(x,y),s=env.scale, seed=(x*17+y*13+env.stage*3);
     const mine=kind==='mine',id=region(env.stage);
@@ -386,5 +394,5 @@ const TerrainArt = (() => {
     }
     g.restore();
   }
-  return Object.freeze({ocean,base,prop,mineCrown});
+  return Object.freeze({ocean,base,prop,mineCrown,ambient:DistrictArt.ambient});
 })();
