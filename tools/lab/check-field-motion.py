@@ -74,6 +74,7 @@ def play(page, width, height, capture=None):
     for face in ['front','back']:
         if face=='back':
             page.locator('#flipToken').tap()
+            assert page.locator('.etchedStats span').filter(has_text='공속').locator('b').inner_text()=='6.2'
         assert page.locator('.materialLine').inner_text().split()==['연합국','수호']
     page.locator('[data-skill=passive]').tap()
     assert '협동' in page.locator('.skillNote').inner_text()
@@ -137,6 +138,12 @@ def play(page, width, height, capture=None):
     stats.tap()
     assert page.locator('#elitePopover').count()==0
     hold_info('stats')
+    speed=page.locator('.statLine').filter(has_text='공속').locator('b')
+    assert speed.inner_text().strip()=='6.2'
+    page.evaluate("selection.modifiers=[{source:'qa-haste',stat:'spd',flat:5}];updateHUD()")
+    assert speed.inner_text().split()==['6.2','+0.5']
+    page.evaluate("selection.modifiers=[];updateHUD()")
+    assert speed.inner_text().strip()=='6.2'
     page.evaluate("""window.ally=makeCaptain('U02',0,selection.x,selection.y-1);
       state.captains.push(ally);updateHUD()""")
     assert '+' in page.locator('#elitePopover').inner_text()
