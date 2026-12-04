@@ -37,7 +37,7 @@ const FieldSound = (() => {
   }
   const active=new Set(),last=new Map(),variation=new Map();
   // Short, gain-staged edits of the same licensed local recordings.
-  const movementMix={step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
+  const movementMix={plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
     departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
   const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={

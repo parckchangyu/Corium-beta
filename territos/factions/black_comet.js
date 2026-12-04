@@ -1,0 +1,50 @@
+FactionRegistry.register({
+  "id": "black_comet",
+  "n": "블랙코멧",
+  "english": "Black Comet",
+  "lore": "개조한 캐리어로 수송로를 노리는 고철 해적.",
+  "color": "#e97e70",
+  "obj": "해적주화",
+  "kind": "coin",
+  "token": "고철 해적 주화",
+  "active": true,
+  "released": true,
+  "carrier": {
+    "art": "black_comet"
+  },
+  "trooper": {
+    "art": "black_comet"
+  },
+  "visuals": {
+    "rig": "B",
+    "heights": [44,45,43,44,43,43,46,40,42,40,45,43,43,40,43,42,40,45,41,43],
+    "back": "black_comet-back.webp",
+    "hull": "black_comet-hulls.webp"
+  },
+  "audio": {
+    "flip": "coin",
+    "passive": "plunder"
+  },
+  "passives": [
+    "plunder"
+  ],
+  "ai": {
+    "cargo": 2.4
+  },
+  "balance": {
+    "cargoRate": 1
+  },
+  elites: UNITS.filter(u=>u.faction==='black_comet').map(u=>u.id)
+});
+FieldAbilities.registerPassive({
+  id:'plunder',name:'약탈',icon:'loot',
+  describe:s=>'적재 중인 적 트루퍼를 처치하면 운반 코리움의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다.',
+  events:{kill(killer,victim){
+    if(victim.id||victim.side===killer.side||!victim.carry)return;
+    const amount=victim.carry*FieldAbilities.settings(killer).cargoRate;
+    if(!amount)return;
+    state.corium[killer.side]+=amount;
+    if(state.report&&!killer.side)state.report.loot+=amount;
+    FieldAbilities.cue('plunder',killer,amount,victim);
+  }}
+});

@@ -392,14 +392,9 @@ const FigureArt = (() => {
   // A narrow silhouette is allowed its natural width. Feet share the same placement anchor.
   const sheets = new Map();
   const cellSize = 120;
-  const figureHeights = {
-    U: [44,42,41,44,44,38,40,46,42,44,41,44,42,44,40,40,39,44,42,44],
-    B: [44,45,43,44,43,43,46,40,42,40,45,43,43,40,43,42,40,45,41,43],
-    A: [49,46,51,48,46,51,43,49,49,48,45,49,46,50,49,47,46,48,45,51]
-  };
   function drawElite(ctx, unit, x, y, scale, facing, time, moving, firing, hit, groundShadow, pose) {
-    const faction = unit.id[0], serial = Number(unit.id.slice(1)) - 1;
-    if (!figureHeights[faction] || !Number.isInteger(serial) || serial < 0 || serial >= 20) return false;
+    const art=FactionRegistry.get(unit.faction).visuals, faction=art.rig, serial=FactionRegistry.index(unit.id);
+    if (!Number.isInteger(serial) || serial < 0) return false;
     let sheet = sheets.get(faction);
     if (!sheet) {
       sheet = new Image();
@@ -408,7 +403,7 @@ const FigureArt = (() => {
       sheets.set(faction, sheet);
     }
     if (!sheet.complete || !sheet.naturalWidth) return false;
-    const height = figureHeights[faction][serial] * scale;
+    const height = (art.heights?.[serial]||44) * scale;
     const step = moving ? Math.sin(time * 18 + serial) : 0;
     const recoil = firing ? 1.25 * scale : 0;
     const breath = groundShadow ? (1-Math.cos(time*2.25+serial))*.30*scale : 0;
@@ -509,7 +504,7 @@ const FigureArt = (() => {
     if (unit && !trooper && drawElite(ctx,unit,x,y,scale,facing,time,moving,firing,hit,groundShadow,pose)) return;
     if(trooper&&drawCrew(ctx,{x,y,scale,faction,foreman,variant,facing,time,pose,hit,groundShadow,mining,miningPhase,carrying,loadPhase,moving,stridePhase}))return;
     const p=palettes[faction] || palettes.union;
-    const serial=unit ? Number(unit.id.slice(1))-1 : Math.abs(variant||0)%6;
+    const serial=unit ? FactionRegistry.index(unit.id) : Math.abs(variant||0)%6;
     const role=unit ? roles.indexOf(unit.role) : 1;
     const work=trooper&&mining&&!firing?'mine':trooper&&carrying?'haul':'patrol';
     const gait=fraction(Number.isFinite(stridePhase)?stridePhase:time*(work==='haul'?1.5:1.85)+serial*.14);

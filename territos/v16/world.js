@@ -1,5 +1,4 @@
 const TerritosWorld = (() => {
-  const hostileFactions=['union','black_comet','astra'];
   const teamColors=['#6ce1e8','#ff8f70'];
   let displayKey, displayScene;
   function anglePoint(x,y,turn) {
@@ -51,8 +50,8 @@ const TerritosWorld = (() => {
   }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
-    const faction=side?hostileFactions[(e.stage+1)%3]:prefFaction;
-    const {bob,lean}=ShipArt.floating(faction,side,e.time,h.lift,h.roll,h.reduced);
+    const faction=e.state.teams[side];
+    const {bob,lean}=ShipArt.floating(FactionRegistry.get(faction).carrier.art,side,e.time,h.lift,h.roll,h.reduced);
     const dx=-5*Math.SQRT2*Math.cos(h.yaw),dy=-5*Math.SQRT2*Math.sin(h.yaw)*23/42-21;
     const co=Math.cos(lean),si=Math.sin(lean);
     return {x:h.x+(dx*co-dy*si)*s,y:h.y+(bob+dx*si+dy*co)*s};
@@ -80,13 +79,13 @@ const TerritosWorld = (() => {
     const key=[number,own,enemy].join('/');
     if(displayScene && key===displayKey)return displayScene;
     displayKey=key;
-    const prefix={union:'U',black_comet:'B',astra:'A'};
+    const pick=(f,i)=>{const ids=FactionRegistry.get(f).elites;return ids[i%ids.length]};
     const line=makeStage(number), used=new Set([...line.mines,...line.obstacles].map(p=>p.join('/')));
     const reserve=(x,y)=>{for(let radius=0;radius<8;radius++)for(let i=0;i<8;i++)for(let j=0;j<8;j++)
       if(Math.abs(x-i)+Math.abs(y-j)===radius&&!used.has(i+'/'+j)){used.add(i+'/'+j);return {x:i,y:j}}};
-    const captains=[[prefix[own]+'01',0,3,5],[prefix[own]+'10',0,2,6],[prefix[enemy]+'09',1,5,2],[prefix[enemy]+'03',1,6,2]].map(([id,side,x,y])=>({...unitById(id),...reserve(x,y),side,live:true,curhp:unitById(id).hp}));
+    const captains=[[pick(own,0),0,3,5],[pick(own,9),0,2,6],[pick(enemy,8),1,5,2],[pick(enemy,2),1,6,2]].map(([id,side,x,y])=>({...unitById(id),...reserve(x,y),side,live:true,curhp:unitById(id).hp}));
     const troops=[[1,5,0],[2,5,0],[4,5,0],[4,1,1],[5,1,1],[5,3,1]].map(([x,y,side],i)=>({...reserve(x,y),side,foreman:i===0||i===3,variant:i,hp:100,carry:i===2,move:0,mode:'to'}));
-    displayScene={...line,site:[0,2],captains,troops,events:[]};
+    displayScene={...line,teams:[own,enemy],site:[0,2],captains,troops,events:[]};
     return displayScene;
   }
   function tileLine(g,e,x,y,color,fill) {
@@ -182,7 +181,7 @@ const TerritosWorld = (() => {
         g.save();g.translate(p.x+motion.dx,p.y+motion.dy);g.rotate(motion.tilt);g.translate(-p.x,-p.y);
       }
       if(motion?.facing)dir=motion.facing;
-      const faction=u.faction||(u.side?enemyFaction:ownFaction);
+      const faction=FactionRegistry.get(u.faction||(u.side?enemyFaction:ownFaction)).trooper.art;
       const mining=working&&!motion?.facing;
       const progress=moving?pose.progress:1;
       const settle=moving?0:clamp(1-(now-(u.stepAt??-100)-(u.stepDuration||0))/.16);
@@ -276,11 +275,52 @@ const TerritosWorld = (() => {
     g.drawImage(hudEdges[1],0,0,w,h*.19);
     g.drawImage(hudEdges[2],0,h*.85,w,h*.15);
   }
+  const linkCache=new WeakMap();
+  function formationArt(g,e,scene,time){
+    let links=linkCache.get(scene);
+    if(!links){links=new Map();linkCache.set(scene,links)}
+    for(const link of links.values())link.visible=false;
+    for(const a of scene.captains){
+      if(!a.live||!a.teamBonus)continue;
+      for(const b of scene.captains){
+        if(a===b||!b.live||b.side!==a.side||dist(a,b)!==1||b.teamBonus&&a.id>b.id)continue;
+        const key=a.side+'/'+(a.id<b.id?a.id+b.id:b.id+a.id);
+        let link=links.get(key);
+        if(!link){link={a,b,opacity:0,at:time};links.set(key,link)}
+        link.visible=true;
+      }
+    }
+    for(const [key,link] of links){
+      const step=Math.min(1,Math.max(0,time-link.at)*6);link.at=time;
+      link.opacity=e.reduced?Number(link.visible):clamp(link.opacity+(link.visible?step:-step));
+      if(!link.visible&&!link.opacity){links.delete(key);continue}
+      const at=CombatArt.position(link.a,time),bt=CombatArt.position(link.b,time),p=e.point(at.x,at.y),q=e.point(bt.x,bt.y);
+      g.save();g.strokeStyle='#85dfff';g.fillStyle='#6cd4ff';g.globalAlpha=link.opacity*.28;g.lineWidth=1.2*e.scale;
+      g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();
+      for(const foot of [p,q]){g.beginPath();g.ellipse(foot.x,foot.y,8*e.scale,3*e.scale,0,0,2*Math.PI);g.fill()}
+      g.restore();
+    }
+  }
+  function passiveArt(g,e,cues,time){
+    for(const c of cues){
+      const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
+      if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
+      const loot=c.type==='plunder',s=e.scale;
+      g.save();g.globalAlpha=Math.min(1,(1-t)*4);g.fillStyle=loot?'#e3a7ff':'#9bffc0';
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI*.5+t*4,r=(1-t)*12*s;
+        const x=p.x+(q.x-p.x)*t+Math.cos(a)*r,y=p.y+(q.y-p.y)*t-12*s+Math.sin(a)*r*.6;
+        g.beginPath();g.moveTo(x,y-3*s);g.lineTo(x+2*s,y);g.lineTo(x,y+3*s);g.lineTo(x-2*s,y);g.fill();
+      }
+      g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';
+      g.fillText((loot?'◆ +':'+')+Math.round(c.amount),q.x,q.y-(39+9*t)*s);g.restore();
+    }
+  }
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
-    const own=atLogin?'union':prefFaction, enemy=atLogin?'black_comet':hostileFactions[(number+1)%3];
+    const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam,time), s=e.scale;
     TerrainArt.ocean(g,w,h,time,number);TerrainArt.base(g,e);
     if(number<=3)CoastalIsland.surf(g,e,time);
@@ -297,11 +337,11 @@ const TerritosWorld = (() => {
         }
         if(pointer.preview)preview=routes.get(cellKey(pointer.preview));
         for(const [x,y] of [...current.mines,...current.obstacles]){
-          if(dist(selection,{x,y})<=selection.mov)tileLine(g,e,x,y,'#b37f7975','#73362b21');
+          if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
       }else if(planning&&selection.mode==='attack'){
         const origin=selection.route.at(-1)||selection;
-        for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(valid(x,y)&&dist(origin,{x,y})<=selection.rng){
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(valid(x,y)&&dist(origin,{x,y})<=FieldAbilities.stat(selection,'rng')){
           tileLine(g,e,x,y,'#eda48199','#bb5f3a20');
         }
       }
@@ -338,7 +378,7 @@ const TerritosWorld = (() => {
     }
     for(let side=0;side<2;side++){
       const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
-      objects.push({depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:side?enemy:own,time,hatch})});
+      objects.push({depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch})});
     }
     if(!showcase&&!e.reduced)for(const cp of current.boarders||[]){
       const age=time-cp.boardAt;if(age<0||age>.68)continue;
@@ -353,6 +393,7 @@ const TerritosWorld = (() => {
     if(!showcase)for(const body of current.fallen)objects.push(CombatArt.fallen(g,e,body,time));
     for(const cp of current.captains)if(cp.live)objects.push(stampUnit(g,e,cp,time,false,showcase,own,enemy));
     for(const tr of current.troops)if(tr.hp>0)objects.push(stampUnit(g,e,tr,time,true,showcase,own,enemy));
+    if(!showcase)formationArt(g,e,current,time);
     objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
     if(!showcase){
       if(popup==='carrier' && current.phase==='command')for(let site=0;site<4;site++){
@@ -366,6 +407,7 @@ const TerritosWorld = (() => {
       for(const cp of current.boarders||[])returnToken(g,e,cp,time);
       for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
       CombatArt.drawParticles(g,e,particles,time-current.elapsed);
+      passiveArt(g,e,current.passiveCues,time);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
       g.globalAlpha=1;shadeEdges(g,w,h);
     }
