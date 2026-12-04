@@ -257,7 +257,7 @@ const server=http.createServer(async(req,res)=>{
   }
   check(req.method==='GET'||req.method==='HEAD','허용되지 않는 요청',405);
   if(route==='/'||route==='/game')return reply(res,302,'','text/plain',{Location:playUrl(store.get())});
-  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v1.141-Studio.zip');
+  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v1.142-Studio.zip');
   if(route==='/lab'||route==='/lab/')return serve(res,assets,'index.html');
   if(route.startsWith('/ops/'))return serve(res,assets,route.slice(5));
   if(route.startsWith('/playtest/'))return serve(res,path.join(dist,'playtest'),route.slice(10)||'index.html');

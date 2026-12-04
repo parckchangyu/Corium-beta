@@ -30,15 +30,19 @@ const SignatureFX=(()=>{
   define('SB02','#e5a554','#fff2ad',.55,1.05,[.27,-.35,.34,-.48,.89],[.11,.58,-.34,.48,.63]);
   define('SA01','#be8ddf','#bcffd5',.71,.98,[.21,.52,-.54,.58,.36],[-.32,-.66,.62,-.72,.42]);
   define('SA02','#70d9c4','#e6c8ff',.68,1.05,[-.18,-.76,.31,.60,.42],[.17,.58,-.49,-.74,.29]);
-  // Local art scale, camera recoil in CSS pixels, decay in seconds.
+  // Base art scale, camera recoil in CSS pixels, decay in seconds, field magnification.
   // Tile footprints and travel endpoints stay in projected world coordinates.
   const direction={
-    C01:[1.85,3.2,.23], C02:[1.75,3.8,.32], C03:[1.55,0,0], C04:[1.65,1.8,.19],
-    C05:[1.70,0,0], C06:[1.65,0,0], C07:[1.75,0,0], C08:[1.65,0,0], C09:[1,0,0],
-    FU01:[2.15,0,0], FU02:[2.05,0,0], FB01:[2.12,1.8,.21], FB02:[2.55,4.7,.35],
-    FA01:[2.18,0,0], FA02:[2.35,3.6,.34], SU01:[3.1,6.2,.44], SU02:[2.52,0,0],
-    SB01:[2.60,2.2,.24], SB02:[2.63,4.2,.32], SA01:[2.55,0,0], SA02:[2.58,3.5,.29]
+    C01:[1.85,3.2,.23,1.85], C02:[1.75,3.8,.32,1.9], C03:[1.55,0,0,2.15], C04:[1.65,1.8,.19,1.9],
+    C05:[1.70,0,0,2], C06:[1.65,0,0,1.85], C07:[1.75,0,0,1.9], C08:[1.65,0,0,2.1], C09:[1,0,0,2.25],
+    FU01:[2.15,0,0,1.85], FU02:[2.05,0,0,1.9], FB01:[2.12,1.8,.21,1.85], FB02:[2.55,4.7,.35,1.8],
+    FA01:[2.18,0,0,1.75], FA02:[2.35,3.6,.34,1.75], SU01:[3.1,6.2,.44,1.55], SU02:[2.52,0,0,1.65],
+    SB01:[2.60,2.2,.24,1.8], SB02:[2.63,4.2,.32,1.85], SA01:[2.55,0,0,1.85], SA02:[2.58,3.5,.29,1.7]
   };
+  function magnification(e,id){
+    if(e.reduced)return 1;
+    return Math.min(direction[id][3],e.preview?1.5:Infinity);
+  }
   function peak(item){
     if(['SU01','FB02','SB02','C02'].includes(item.id))return item.phase==='impact';
     return item.phase==='release';
@@ -176,7 +180,13 @@ const SignatureFX=(()=>{
     for(let i=0;i<n;i++){
       const a=i*2.39996,d=reach*(.38+(i*37%71)/100)*f;
       const x=Math.cos(a)*d,y=Math.sin(a)*d*.48-up*(.55+i%4*.16)*4*f*(1-f);
-      g.fillStyle=i%3?ink:edge;g.fillRect(Math.round(x),Math.round(y),i%4===0?4:2,i%3?2:3);
+      if(i%3===0){
+        const dx=Math.cos(a+f*4)*3,dy=Math.sin(a+f*4)*3;
+        path(g,[[x-dx,y-dy],[x-dy*.52,y+dx*.52],[x+dx*1.5,y+dy*1.5],[x+dy*.27,y-dx*.27]],ink,1,true);
+        path(g,[[x-dx,y-dy],[x-dy*.52,y+dx*.52]],edge,.7);
+      }else{
+        g.fillStyle=ink;g.fillRect(Math.round(x),Math.round(y),2,i%2?1:2);
+      }
     }g.restore();
   }
   function reticle(g,x,y,r,f,ink){
@@ -216,14 +226,30 @@ const SignatureFX=(()=>{
     g.font='bold 9px system-ui';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#102924';
     g.fillStyle=ink;const msg='+'+Number(amount.toFixed(1)),y=-39-f*14;g.strokeText(msg,0,y);g.fillText(msg,0,y);
   }
+  // Taper both ends at the projected feet, including when the camera orbits.
+  function wake(g,sx,sy,progress,width,ink,edge){
+    const length=Math.hypot(sx,sy);
+    if(!length||!progress)return;
+    const nx=-sy/length,ny=sx/length;
+    const head=1-progress,tail=1-Math.max(0,progress-.76),mid=mix(tail,head,.64);
+    const spread=width*Math.sin(Math.PI*(tail-head)/2);
+    for(const side of [-1,1]){
+      const wing=side*spread;
+      path(g,[[sx*tail,sy*tail],[sx*mid+nx*wing,sy*mid+ny*wing],
+        [sx*head,sy*head],[sx*mid+nx*wing*.54,sy*mid+ny*wing*.54]],ink,1,true);
+    }
+    path(g,[[sx*mid,sy*mid],[sx*head,sy*head]],edge,1.4);
+  }
   function drawEvent(g,e,item,time){
     const {cue,id,phase}=item,p=profiles.get(id),age=time-item.at;
     if(age<0||age>=item.life)return;
     const a=e.point(cue.src.x,cue.src.y),b=e.point(cue.x,cue.y),s=e.scale,canvas=g.canvas;
-    if(Math.max(a.x,b.x)<-100*s||Math.min(a.x,b.x)>canvas.width+100*s||Math.max(a.y,b.y)<-70*s||Math.min(a.y,b.y)>canvas.height+200*s)return;
-    const size=direction[id][0]*(e.preview?.82:1);
+    const gain=magnification(e,id),size=direction[id][0]*(e.preview?.82:1)*gain;
     const unitScale=s*size;
     const sx=(a.x-b.x)/unitScale,sy=(a.y-b.y)/unitScale,arrival=cue.arrival?e.point(cue.arrival.x,cue.arrival.y):b;
+    const pad=100*unitScale;
+    if(Math.max(a.x,b.x,arrival.x)<-pad||Math.min(a.x,b.x,arrival.x)>canvas.width+pad||
+      Math.max(a.y,b.y,arrival.y)<-pad||(id!=='SU01'&&Math.min(a.y,b.y,arrival.y)>canvas.height+pad))return;
     const ex=(arrival.x-b.x)/unitScale,ey=(arrival.y-b.y)/unitScale;
     const f=clamp(age/item.life),{ink,edge}=p,cast=phase==='cast';
     g.save();g.translate(b.x,b.y);g.scale(unitScale,unitScale);g.globalAlpha*=1-smooth((f-.67)/.33);
@@ -232,7 +258,7 @@ const SignatureFX=(()=>{
       if(id==='C07'){ring(g,sign*12,-18,3+9*f,3+13*f,edge,1.8);spark(g,sign*16,-19,6*(1-f),ink)}
       else braces(g,sign*3,-2,14+3*f,edge);
     }else if(phase==='heal'){
-      if(sx||sy)stream(g,sx,sy-18,0,-22,f,ink);
+      if(sx||sy)stream(g,sx,sy-18/gain,0,-22/gain,f,ink);
       light(g,0,0,21,edge,.5*(1-f));g.save();g.scale(1/size,1/size);recovery(g,f,item.amount,edge);g.restore();
     }else if(phase==='end'){
       if(id==='FA02'||id==='FA01'){
@@ -242,9 +268,9 @@ const SignatureFX=(()=>{
       else{ring(g,0,-5,12+f*12,5+f*4,ink,1);debris(g,f,6,22,ink,edge,14)}
     }else if(cast){
       const reach=5+10*smooth(f);
-      if(id==='FB01')chain(g,sx,sy-22,mix(sx,0,smooth(f)),mix(sy-22,-17,smooth(f)),f);
+      if(id==='FB01')chain(g,sx,sy-22/gain,mix(sx,0,smooth(f)),mix(sy-22/gain,-17/gain,smooth(f)),f);
       else if(id==='SU01'){reticle(g,0,0,36-f*10,f,ink);braces(g,sx,sy-16,reach,edge)}
-      else if(id==='C01'){g.translate(sx,sy-19);g.scale(sx>0?-1:1,1);sprite(g,0,5,-9,reach*1.6,reach*2.3,-1.15+.65*f)}
+      else if(id==='C01'){g.translate(sx,sy-19/gain);g.scale(sx>0?-1:1,1);sprite(g,0,5,-9,reach*1.6,reach*2.3,-1.15+.65*f)}
       else if(id==='FB02'||id==='SB02'||id==='FA01'){sprite(g,{FB02:4,SB02:5,FA01:8}[id],sx+5,sy-13-reach*.4,reach+4)}
       else if(id==='SA01'||id==='SA02'){spark(g,sx,sy-22,reach*.64,ink);ring(g,0,0,reach,reach*.45,edge)}
       else{light(g,sx,sy-6,reach+8,ink,.36);braces(g,sx,sy-7,reach,ink)}
@@ -273,19 +299,31 @@ const SignatureFX=(()=>{
           const progress=smooth(age/.19),sign=pose(item.u,time,e)?.face||1;
           g.save();g.translate(sx,sy);ring(g,0,0,6+9*f,3+4*f,palette[0],1.7*(1-f));g.restore();
           if(!e.reduced){
+            wake(g,sx,sy,progress,7,palette[0]+'c6',palette[1]);
             for(const lag of [.48,.22]){
               const k=Math.max(0,progress-lag);
               g.save();g.globalAlpha*=.27*(1-f);FigureArt.draw(g,{x:sx*(1-k),y:sy*(1-k),unit:item.u,faction,scale:1/size,time:item.at,facing:sign,groundShadow:false,pose:{knee:.7,signature:[.22,-.6,.68,-.4,.75]}});g.restore();
             }
-            for(const off of [-4,3]){
-              path(g,[[sx*(1-progress+.12),sy*(1-progress+.12)-9+off],[sx*(1-progress),sy*(1-progress)-9+off]],palette[0],3);
+          }
+          if(age>.13&&age<.33){
+            const k=clamp((age-.13)/.20);
+            ring(g,0,1,5+13*k,2+5*k,palette[1],1.9*(1-k));
+            if(!e.reduced){
+              const radius=10+23*smooth(k),heading=Math.atan2(-sy,-sx);
+              g.save();g.globalAlpha*=1-k;
+              light(g,0,1,radius,palette[0],.6);
+              for(const side of [-1,1]){
+                const arc=heading+side*Math.PI/2;
+                ring(g,0,1,radius,radius*.46,palette[0],2.8,arc-.85,arc+.85);
+              }
+              g.restore();
+              debris(g,k,faction==='black_comet'?8:5,24,palette[0],palette[1],faction==='astra'?14:7);
             }
           }
-          if(age>.13){const k=clamp((age-.13)/.20);ring(g,0,1,5+13*k,2+5*k,palette[1],1.9*(1-k));
-            if(!e.reduced){debris(g,k,faction==='black_comet'?8:5,17,palette[0],palette[1],faction==='astra'?14:7)}}
           break;
         }
         case 'C03':{
+          if(!e.reduced)wake(g,sx,sy,smooth(age/.25),9,ink+'ba',edge);
           if(!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
             for(const k of [.15,.42,.69]){
               g.save();g.globalAlpha*=.24*(1-f);const progress=mix(k,1,smooth(f));
@@ -301,20 +339,20 @@ const SignatureFX=(()=>{
           ring(g,ex*k,ey*k-12,6+8*(1-f),10,ink,2);break;
         }
         case 'C05':for(let i=0;i<5;i++)sprite(g,3,Math.cos(i*1.26+f*2)*(13-f*4),-6+Math.sin(i*1.26)*4,10,6,i*.6);break;
-        case 'C06':stream(g,sx,sy-20,0,-15,f,ink);spark(g,0,-12-8*f,9*(1-f),edge);break;
+        case 'C06':stream(g,sx,sy-20/gain,0,-15/gain,f,ink);spark(g,0,-15/gain-8*f,9*(1-f),edge);break;
         case 'C07':for(let i=0;i<4;i++){const ang=i*tau/4; spark(g,Math.cos(ang)*(28-12*f),-16+Math.sin(ang)*(22-10*f),5*(1-f),edge)}break;
         case 'C08':for(let i=0;i<3;i++){const y=-11-f*19-i*5;path(g,[[4,y+3],[9,y],[14,y+3]],i===1?edge:ink,2)}break;
         case 'FU01':reticle(g,0,-15,24-9*smooth(f),f,ink);path(g,[[-16,-31+24*f],[16,-31+24*f]],edge,1);break;
         case 'FU02':reticle(g,sx,sy,18+21*f,f,ink);break;
         case 'FB01':{
           const k=smooth(age/.28),retract=smooth((age-.25)/.38);
-          chain(g,sx,sy-20,mix(ex*k,sx,retract),mix(ey*k-15,sy-20,retract),1-retract);break;
+          chain(g,sx,sy-20/gain,mix(ex*k,sx,retract),mix(ey*k-15/gain,sy-20/gain,retract),1-retract);break;
         }
         case 'FB02':
-          if(phase==='release'){if(age<.29){const k=smooth(age/.29);sprite(g,4,sx*(1-k),mix(sy-22,-5,k)-29*4*k*(1-k),20,21,k*3)}break}
+          if(phase==='release'){if(age<.29){const k=smooth(age/.29);sprite(g,4,sx*(1-k),mix(sy-22/gain,-5,k)-29*4*k*(1-k),20,21,k*3)}break}
           flipbook(g,'eruption',f,0,9,85,88);light(g,0,1,54,ink,.70*(1-f));debris(g,f,17,57,ink,edge,36);break;
         case 'FA01':
-          if(phase==='release'){const k=smooth(age/.33);if(k<1)sprite(g,8,sx*(1-k),mix(sy-23,-4,k)-30*4*k*(1-k),16,19,k*.6)}
+          if(phase==='release'){const k=smooth(age/.33);if(k<1)sprite(g,8,sx*(1-k),mix(sy-23/gain,-4,k)-30*4*k*(1-k),16,19,k*.6)}
           else{ring(g,0,1,8+32*f,4+16*f,ink,1.8);light(g,0,0,31,ink,.4*(1-f))}break;
         case 'FA02':debris(g,f,12,40,'#916448',edge,21);break;
         case 'SU01':
@@ -386,7 +424,7 @@ const SignatureFX=(()=>{
       const age=time-ev.at;if(!peak(ev)||age<0||age>=ev.life)continue;
       const at=e.point(ev.cue.x,ev.cue.y),k=(1-age/ev.life)**2,p=profiles.get(ev.id);
       if(ev.id==='SU01')dim=Math.max(dim,.23*k);
-      light(g,at.x,at.y,(27+direction[ev.id][0]*19)*e.scale,p.ink,k*(e.reduced?.19:.54));
+      light(g,at.x,at.y,(27+direction[ev.id][0]*19)*Math.sqrt(magnification(e,ev.id))*e.scale,p.ink,k*(e.reduced?.19:.54));
     }
     if(dim&&!e.reduced){g.save();g.fillStyle='rgba(8,18,35,'+dim+')';g.fillRect(0,0,g.canvas.width,g.canvas.height);g.restore()}
     for(const event of scenes.get(scene)?.effects||[]){
@@ -400,20 +438,21 @@ const SignatureFX=(()=>{
     for(const z of scene.zones||[]){
       if(!visible(z.s,z.source.side,'zone'))continue;
       const p=profiles.get(z.s.id),q=e.point(z.x,z.y),age=time-(z.until-z.s.duration),f=clamp(age/z.s.duration);
+      const propScale=e.scale*Math.sqrt(magnification(e,z.s.id));
       const fill=z.source.side?'#e2855730':'#78c8b326';
       for(const tile of attackCells(z,z.s.radius)){
         if(e.preview&&(tile.x<1||tile.x>5||tile.y<3||tile.y>7))continue;
         TerritosWorld.tileLine(g,e,tile.x,tile.y,p.ink+'85',fill);
       }
       if(z.effect==='orbital'){
-        g.save();g.translate(q.x,q.y);g.scale(e.scale,e.scale);
+        g.save();g.translate(q.x,q.y);g.scale(propScale,propScale);
         reticle(g,0,0,60-30*f,f,p.ink);
         for(const d of [-1,1])path(g,[[d*(48-21*f),0],[d*(23-9*f),-9],[d*3,-55-45*f]],p.ink+'99',1.7);
         light(g,0,2,65,p.ink,.20+.18*f);ring(g,0,0,23,11,p.edge,2,-Math.PI/2,-Math.PI/2+tau*Math.max(.01,f));
         light(g,0,0,33,p.ink,.16+.28*f);g.restore();continue;
       }
       objects.push({depth:q.y+.01,draw(){
-        g.save();g.translate(q.x,q.y);g.scale(e.scale,e.scale);
+        g.save();g.translate(q.x,q.y);g.scale(propScale,propScale);
         switch(z.effect){
           case 'wall': flipbook(g,'roots',e.reduced?1:age/.65,0,9,129,157);break;
           case 'grove':if(age>.15){flipbook(g,'bloom',e.reduced?1:(age-.15)/.72,0,5,102,116);light(g,0,1,23,p.ink,.19)}break;
@@ -426,8 +465,10 @@ const SignatureFX=(()=>{
   }
   function statusArt(g,e,u,time,foot,trooper){
     if(!u.activeEffects)return;
-    const scale=e.scale*(trooper?.68:1),responses=receipts.get(u)||{};
+    const scale=e.scale*(trooper?.68:1),aura=e.reduced?1:e.preview?1.3:1.55,responses=receipts.get(u)||{};
     g.save();g.translate(foot.x,foot.y);g.scale(scale,scale);
+    // Expand around torso height so the shield and status marks stay attached.
+    g.translate(0,-16);g.scale(aura,aura);g.translate(0,16);
     for(const [kind,st] of Object.entries(u.activeEffects)){
       if(!SeasonActives.active(st,e.state,time)||kind==='shield'&&st.strength<=0)continue;
       const p=profiles.get(st.id);if(!p)continue;
