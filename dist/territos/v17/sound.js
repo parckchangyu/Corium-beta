@@ -90,6 +90,10 @@ const FieldSound = (() => {
       if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
     }
   }
+  for(const [key,clip,pitch,volume] of [['launch','deploy',.70,.67],['lossResult','fall',.8,.58],['drawResult','tag',.80,.52]]){
+    movementMix[key]=[clip,pitch,volume];notes[key]=notes[clip];important.add(key);
+  }
+  tails.launch=['haul',.68,.25,.11];tails.lossResult=['tag',.75,.30,.17];
   const weapons={
     shield:['fall',1.10],field:['deploy',1.45],baton:['hit',1.31],optic:['shot',1.32],fist:['hit',.78],
     twin:['slash',1.47],hammer:['fall',.68],spear:['slash',1.20],scope:['rifle',.73],auto:['rifle',1.33],

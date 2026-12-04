@@ -106,7 +106,7 @@ function stageControls(open){
   actions.replaceChildren(quickFormation);
   const launch=document.createElement('button');launch.className='primary';launch.id='go';launch.disabled=!canLaunch();
   launch.innerHTML=icon('deploy')+'작전 출격';actions.append(launch);
-  launch.onclick=()=>{start({mode:'campaign'});$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
+  launch.onclick=()=>{start({mode:'campaign'});if(state)BattleCinema.begin('launch');$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
 }
 function stageScreen(){
   const chapters=Expedition.season().chapters;

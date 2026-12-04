@@ -53,3 +53,35 @@ const Feedback=(()=>{
   }
   return {play,stop,enter,leave,open,confirm,amount,delta,reduced};
 })();
+
+// Owns only the presentation clock. Starting, skipping and closing never re-enter start/end.
+const BattleCinema=(()=>{
+  let active=null;
+  const button=()=>document.getElementById('cinemaSkip');
+  function finish(){
+    if(!active)return;
+    const sequence=active;active=null;
+    const el=button();el.hidden=true;el.onclick=null;document.body.classList.remove('fieldReel');
+    if(sequence.scene===state)sequence.done?.();
+  }
+  function begin(kind,done){
+    const el=button();
+    if(!el||!state||Feedback.reduced()){done?.();return}
+    active={kind,scene:state,age:0,previous:null,span:kind==='launch'?2.35:1.25,done};
+    el.hidden=false;el.onclick=finish;el.focus({preventScroll:true});document.body.classList.add('fieldReel');
+    el.querySelector('strong').textContent=kind==='launch'?missionName(stage):'';
+    el.querySelector('small').textContent=kind==='launch'?'작전 개시':'';
+    if(kind==='launch')audio('launch');
+  }
+  function frame(now){
+    if(!active)return null;
+    if(active.scene!==state){finish();return null}
+    if(document.hidden||LandscapeGate.blocked()){active.previous=null;return active}
+    if(active.previous!=null)active.age+=Math.min(.07,Math.max(0,(now-active.previous)/1000));
+    active.previous=now;
+    if(active.age>=active.span||Feedback.reduced()){finish();return null}
+    return active;
+  }
+  function at(scene){return active?.scene===scene?active:null}
+  return {begin,finish,frame,at};
+})();

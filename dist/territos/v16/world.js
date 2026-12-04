@@ -33,7 +33,9 @@ const TerritosWorld = (() => {
     const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
     const impulse=(!showcase&&!reduced&&typeof SignatureFX!=='undefined')?SignatureFX.camera(scene,time):{x:0,y:0};
-    const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx)+impulse.x,oy=fit.y+(showcase?0:cam.dy)+impulse.y;
+    const sequence=!showcase&&typeof BattleCinema!=='undefined'&&BattleCinema.at(scene);
+    const arrival=sequence?.kind==='launch'?1-ease(sequence.age/sequence.span):0;
+    const scale=(1-.15*arrival)*fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx)+impulse.x,oy=fit.y+(showcase?0:cam.dy)+impulse.y;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const relief=TerrainRelief.forStage(number);
     function plane(x,y){
@@ -67,7 +69,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,rotation,time,reduced,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
+    return {scale,rotation,time,reduced,sequence,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.gridPoint,pick:terrain.pickGrid}}
@@ -77,7 +79,9 @@ const TerritosWorld = (() => {
     const sn=Math.sin(a),cs=Math.cos(a),radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
     const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.plane(wx,wy);
     const yaw=Math.PI/4-(travel.site+env.rotation)*Math.PI/2;
-    return {...at,y:at.y-16*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
+    const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
+    at.x+=(side?1:-1)*89*entering*env.scale;
+    return {...at,y:at.y-(16+22*entering)*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift,roll:travel.roll,thrust:travel.power,reduced:env.reduced};
   }
   function hatchPoint(e,side) {
@@ -167,7 +171,11 @@ const TerritosWorld = (() => {
     const scale=e.scale*(trooper?CombatArt.troopSize:1),base=CombatArt.foot(e,pose.x,pose.y,trooper?(u.lane??u.variant):null);
     const entryAge=time-u.entryAt;
     const passage=!trooper&&!showcase&&!e.reduced&&entryAge>=0&&entryAge<.58&&!u.strike&&!u.impact&&u.stepAt==null?passagePoint(e,u,time,true,entryAge):null;
-    const p=passage||base;
+    let p=passage||base;
+    if(trooper&&e.sequence?.kind==='launch'){
+      const door=hatchPoint(e,u.side),fraction=ease((e.sequence.age-.75-(u.variant||0)*.09)/.78);
+      p={x:door.x+(base.x-door.x)*fraction,y:door.y+(base.y-door.y)*fraction};
+    }
     return {depth:passage?Math.max(TerritosWorld.pose(e,u.side).y+.1,p.y):p.y,draw(){
       if(!showcase && !trooper){
         const mine=u.side===0, active=u===selection;
@@ -567,9 +575,10 @@ const TerritosWorld = (() => {
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
       const impactAge=time-(current.hullHits?.[side]?.at??-10);
       const kick=!e.reduced&&impactAge>=0&&impactAge<.22?Math.sin(Math.PI*impactAge/.22)*(1-impactAge/.22)*3*s:0;
-      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
+      const sink=!showcase&&current.carrierHP[side]<=0?clamp((time-current.elapsed)/1.15):0;
+      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick+sink*s*20,roll:p.roll+sink*.095,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
         integrity:showcase?1:current.carrierHP[side]/current.carrierMaxHP,impacts:showcase?[]:current.hullImpacts?.[side],
-        overSea:sectorFor(number).terrain==='quay'})};
+        sinking:sink,overSea:sectorFor(number).terrain==='quay'})};
     });
     for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.base(g,terrain);

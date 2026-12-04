@@ -466,3 +466,8 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 .rewardMembers img,.unlockIdentity img{width:38px;height:38px;object-fit:cover}.rewardMembers b{font-size:12px}.rewardMembers small{font-size:10px}
 .unlockIdentity{display:flex;align-items:center;gap:9px;margin-top:10px}
 .rewardAmounts b{color:#efd292}.packs .featuredSupply{outline:2px solid #bfd487}.packs details p{max-width:32em;font-size:12px}
+
+#cinemaSkip:not([hidden]){position:fixed;inset:0;z-index:24;width:100%;height:100%;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 0 max(13dvh,24px);border:0;border-radius:0;background:linear-gradient(0deg,#071a26af,transparent 34%,transparent);color:#f7f9ed;text-shadow:0 2px 6px #061822}
+#cinemaSkip small{color:#d3ed94;font-size:11px;letter-spacing:.21em}#cinemaSkip strong{font-size:clamp(18px,3vw,26px)}
+#cinemaSkip span{position:absolute;right:max(6vw,env(safe-area-inset-right));bottom:5dvh;font-size:12px}
+.fieldReel #hud,.fieldReel #fieldLocation{opacity:.42;pointer-events:none}

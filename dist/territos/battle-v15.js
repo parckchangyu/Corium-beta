@@ -802,10 +802,13 @@ function end(){
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
   }
   state.phase='ended';
-  if(state.carrierHP.some(hp=>hp<=0)){resultStarted=performance.now();audio('sinking')}
+  resultStarted=performance.now();
+  if(state.carrierHP.some(hp=>hp<=0))audio('sinking');
   hidePanels();
-  if(typeof showOutcomePopup==='function')showOutcomePopup();else showMenu('result');
-  audio(state.winner===state.viewSide?'win':'close');
+  if(typeof showOutcomePopup==='function'){
+    if(typeof BattleCinema!=='undefined')BattleCinema.begin('result',showOutcomePopup);else showOutcomePopup();
+  }else showMenu('result');
+  audio(state.winner===2?'drawResult':state.winner===state.viewSide?'win':'lossResult');
 }
 function neighbors(x,y){return [{x:x+1,y},{x:x-1,y},{x,y:y+1},{x,y:y-1}]};function shortest(from,to){if(from.x===to.x&&from.y===to.y)return null;let q=[from],visited=new Set([`${from.x},${from.y}`]),parents={};for(let i=0;i<q.length;i++){let v=q[i];for(let n of neighbors(v.x,v.y)){let k=`${n.x},${n.y}`;if(!valid(n.x,n.y)||visited.has(k))continue;visited.add(k);parents[k]=v;if(n.x===to.x&&n.y===to.y){let step=n;while(parents[`${step.x},${step.y}`]&&!(parents[`${step.x},${step.y}`].x===from.x&&parents[`${step.x},${step.y}`].y===from.y))step=parents[`${step.x},${step.y}`];return step}q.push(n)}}return null}
 // Mines and terrain are fixed for a match. A reverse distance field routes every
@@ -1491,7 +1494,13 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
+  const reel=typeof BattleCinema!=='undefined'?BattleCinema.frame(now):null;
   if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
+  if(reel){
+    frameRemainder=0;
+    if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+reel.age,false);
+    return;
+  }
   const showcase = !state || !$('main').classList.contains('hide');
   if((!showcase||menu==='result')&&now-resultStarted<850&&state?.phase==='ended'){
     if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+(now-resultStarted)/1000,false);

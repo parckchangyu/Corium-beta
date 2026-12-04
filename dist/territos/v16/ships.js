@@ -493,7 +493,7 @@ const ShipArt = (() => {
       ctx.restore();
     }
   }
-  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false,overSea=true,integrity=1,impacts=[]}){
+  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false,overSea=true,integrity=1,impacts=[],sinking=0}){
     if(!(scale>0))return;
     const id=Object.hasOwn(palette,faction)?faction:'union',clock=Number.isFinite(time)?time:0;
     yaw??=Math.atan2(face*axis,face);
@@ -563,6 +563,17 @@ const ShipArt = (() => {
       flare.addColorStop(0,'rgba('+plume+',.92)');flare.addColorStop(.36,'rgba('+plume+',.48)');flare.addColorStop(1,'rgba('+plume+',0)');
       ctx.fillStyle=flare;ctx.fillRect(px-6,py-5,12,12);
       ctx.fillStyle=id==='astra'?'#daffd9':id==='union'?'#c6fbff':'#fff1b8';ctx.fillRect(px-1.9,py,3.8,1.3);
+    }
+    if(sinking>0&&!reduced){
+      for(let j=0;j<5;j++){
+        const f=(sinking-j*.12)/.48;if(f<=0||f>=1)continue;
+        const [x,y]=at(-61+29*j,(j%2-.5)*15,21);
+        const r=Math.sin(f*Math.PI)*(13+j%3*4);
+        ctx.save();ctx.globalAlpha=.8*(1-f);
+        ctx.fillStyle='#493f45';ctx.beginPath();ctx.arc(x+f*5,y-19*f,r,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#ffc376';ctx.fillRect(x-r*.38,y-r*.70,r*.73,r);
+        ctx.fillStyle='#fff0b7';ctx.fillRect(x-r*.17,y-r*.40,r*.36,r*.5);ctx.restore();
+      }
     }
     if(id!=='astra') {
       const u=id==='union'?-55:-54, v=id==='union'?-2:-3, z=id==='union'?52:53.2;
