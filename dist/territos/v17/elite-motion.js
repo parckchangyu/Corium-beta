@@ -22,6 +22,7 @@ const EliteMotion=(()=>{
     if(!sheets.has(code)){const im=loadMotionSheet('./territos/v17/figures/'+code+'-rig.webp');sheets.set(code,im)}
     return sheets.get(code);
   }
+  const parts=new Map();
   const transforms=Array.from({length:4},()=>new Float64Array(17));
   function draw(g,u,height,now,dir,m={}){
     const fleet=FactionRegistry.get(u.faction),bones=EliteRigData[u.id],sheet=preload(fleet.visuals.rig);
@@ -81,7 +82,8 @@ const EliteMotion=(()=>{
     for(const i of paint){
       const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
       g.save();g.transform(c[i],s[i],-s[i],c[i],xx[i],yy[i]);
-      g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);g.restore();
+      const tile=motionCutout(parts,u.id+'/'+i,sheet,sx,sy,w,h,340);
+      g.drawImage(tile,l-x,t-y,w,h);g.restore();
     }
     g.restore();return true;
   }
