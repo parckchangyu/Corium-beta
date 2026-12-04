@@ -2,8 +2,8 @@ FactionRegistry.register({
   "id": "black_comet",
   "n": "블랙코멧",
   "english": "Black Comet",
-  "lore": "개조한 캐리어로 수송로를 노리는 고철 해적.",
-  "archive": ["노획 장갑을 덧대고 용접한 해적선에는 같은 모양의 추진부가 드물다. 대원들은 생김새와 버릇을 딴 별명으로 서로를 부른다.", "테리토스에서는 광산과 캐리어 사이를 오가는 경쟁 원정대의 화물을 노린다."],
+  "lore": "개조한 캐리어로 수송로를 노리는 고철 해적",
+  "archive": ["노획 장갑을 덧대고 용접한 해적선에는 같은 모양의 추진부가 드물다 대원들은 생김새와 버릇을 딴 별명으로 서로를 부른다", "테리토스에서는 광산과 캐리어 사이를 오가는 경쟁 원정대의 화물을 노린다"],
   "color": "#e97e70",
   "obj": "해적주화",
   "kind": "coin",
@@ -39,7 +39,7 @@ FactionRegistry.register({
 });
 FieldAbilities.registerPassive({
   id:'plunder',name:'약탈',icon:'loot',
-  describe:s=>'적재 중인 적 트루퍼를 처치하면 운반 코리움의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다.',
+  describe:s=>'적재 중인 적 트루퍼를 처치하면 운반 코리움의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다',
   events:{kill(killer,victim){
     if(victim.id||victim.side===killer.side||!victim.carry)return;
     const amount=victim.carry*FieldAbilities.settings(killer).cargoRate;

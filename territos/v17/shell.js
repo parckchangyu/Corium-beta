@@ -1,4 +1,16 @@
 const symbols={
+pulse:'<path d="M2 14h4l3-8 4 13 3-9 2 4h4"/>',
+aid:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+cover:'<path d="M2 10l10-6 10 6M4 13l8-5 8 5M7 16v4m10-4v4"/>',
+hook:'<path d="M17 2v12a6 6 0 0 1-12 0v-3l4 4"/>',
+bomb:'<path d="M15 7l2-3 4 1M17 15a6 6 0 1 1-12 0 6 6 0 0 1 12 0z"/>',
+wall:'<path d="M3 20h18M5 19l-2-8 4 3 1-10 5 11 5-9-1 12 4-3"/>',
+orbital:'<path d="M5 20l12-15m-5 0 7-2-1 7M2 18l7 4 8-4"/>',
+engine:'<path d="M4 9h3l3-4h6v3h4v10h-4l-2 2H7v-4H4z"/>',
+trap:'<path d="M2 16h20l-3-6-3 3-4-8-4 8-3-3z"/>',
+drain:'<path d="M12 2c-1 5-7 8-7 13a7 7 0 0 0 14 0c0-4-4-7-7-13zM9 16l5-6"/>',
+swap:'<path d="M3 8h16l-4-4m6 12H5l4 4"/>',
+
  stats:'<path d="M4 20h16M6 16v-4m6 4V5m6 11V9"/>',
  link:'<path d="m6 15-2 2a3 3 0 0 0 4 4l5-5a3 3 0 0 0 0-4m5-3 2-2a3 3 0 0 0-4-4l-5 5a3 3 0 0 0 0 4m-3 4 8-8"/>',
  loot:'<path d="m12 2 8 6-2 10-6 4-6-4L4 8zM8 10l4-3 4 3-4 6z"/>',
@@ -76,10 +88,23 @@ document.addEventListener('keydown', event => {
 });
 function homeScreen(){
   const zone=sectorFor(stage);
-  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스.<br>보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다.</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
+  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스<br>보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
     <button class="orbitalPin" id="planetMission" aria-label="${missionName(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(Math.floor((stage-1)/3)+1)}</small><b>${zone.name}</b></span></button>`;
   $('homeStart').onclick=$('planetMission').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
+}
+const quickFormation=formationSwitch.closest('.quickFormation');
+function stageControls(open){
+  closeFormation();
+  const actions=$('opsActions');actions.hidden=!open;
+  if(!open){
+    $('homeFooter').insertBefore(quickFormation,$('homeFooter').querySelector('.version'));
+    actions.replaceChildren();return;
+  }
+  actions.replaceChildren(quickFormation);
+  const launch=document.createElement('button');launch.className='primary';launch.id='go';launch.disabled=!canLaunch();
+  launch.innerHTML=icon('deploy')+'작전 출격';actions.append(launch);
+  launch.onclick=()=>{start();$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
 }
 function stageScreen(){
   const chapters=Expedition.season().chapters;
@@ -87,14 +112,14 @@ function stageScreen(){
   const zone=district.zone;
   pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><h2>${missionName(stage)}</h2>
   <p class="storySmall">${zone.rule}</p><div class="missionGoal">${icon('mine')} 코리움 <b>${CFG.goal.toLocaleString('ko-KR')}</b> 선취</div>
-  <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>unlocked?' 잠김':''}" aria-pressed="${id===stage}" ${id>unlocked?'disabled':''}>${padded(id)}${id>unlocked?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
-  <div class="launchLine"><button class="primary" id="go" ${canLaunch()?'':'disabled'}>${icon('deploy')}작전 출격</button><span>${FactionRegistry.get(prefFaction).n} · ${deck.length}/8</span></div>${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요.</small>'}`;
+  <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'disabled':''}>${padded(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
+  ${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요</small>'}`;
+  stageControls(true);
   pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=Number(b.dataset.stage);save();renderMenu()});
   Expedition.bindModes();
-  $('go').onclick=()=>{start();$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
 }
 function deckScreen(){
-  const pool=UNITS.filter(u=>u.faction===prefFaction),owned=profileData.owned[prefFaction];
+  const pool=UNITS.filter(u=>u.faction===prefFaction),owned=usableRoster(prefFaction);
   const tile=(u,slot)=>`<div class="crewTile ${slot?'aboard':''} ${owned.includes(u.id)?'':'unowned'}"><button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 오브제 보기"><img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.id} · ${u.role}</small></span></button><button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${slot?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?slot?'−':'＋':icon('lock')}</button></div>`;
   pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / 8 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>편성</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-pressed="${activePreset===n}">${padded(n)}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
@@ -108,21 +133,33 @@ function deckScreen(){
   $('autoFill').onclick=()=>{deck=pool.filter(u=>owned.includes(u.id)).slice(0,8).map(u=>u.id);savePreset();renderMenu()};
 }
 function shopScreen(){
-  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요.</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다. 선택한 보급의 모집 대상 수에 따라 확률이 정해지며 중복 모집 시 ${Supply.duplicateCredit} 크레딧을 돌려받습니다.</p></details>`;
+  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다 선택한 보급의 모집 대상 수에 따라 확률이 정해지며 중복 모집 시 ${Supply.duplicateCredit} 크레딧을 돌려받습니다</p></details>`;
   pane.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>packOffer(b.dataset.pack,+b.dataset.count));
 }
 function settingsScreen(){
   const hasOld=Object.entries(profileDb).some(([key,a])=>key!==LOCAL_COMMAND&&a?.hash);
   pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>효과음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
-  ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}`;
+  ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}
+  <!-- beta-access --><form class="practiceMode" id="practiceForm"><label for="practiceCode">마스터 모드</label><span>스테이지 10개 · 엘리트 60명 · 보급 크레딧 ∞</span>
+  ${profileData.master?'':'<input id="practiceCode" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="마스터 코드" placeholder="코드 4자리">'}<button id="masterBtn" type="submit">${profileData.master?'해제':'권한 부여'}</button><small role="status" id="practiceNote"></small></form><!-- /beta-access -->`;
   bindSettings();
   $('toggleSound').onclick=toggleAudio;
   $('toggleMusic').onclick=()=>{FieldMusic.toggle();renderMenu()};
-  if(hasOld)$('legacyForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;try{if(await resumeOldProfile(sanitizeName(form.commander.value),form.password.value)){showMenu('home');toast('기존 편성을 불러왔습니다.')}else toast('이름과 비밀번호를 확인하세요.')}catch{toast('저장된 프로필을 읽을 수 없습니다.')}};
+  /* beta-access */
+  $('practiceForm').onsubmit=event=>{
+    event.preventDefault();
+    if(!profileData.master&&$('practiceCode').value!=='0328'){
+      $('practiceNote').textContent='코드를 확인하세요';$('practiceCode').select();uiSound('error');return;
+    }
+    profileData.master=!profileData.master;if(!profileData.master)stage=Math.min(stage,unlocked);
+    save();uiSound('confirm');renderMenu();toast(profileData.master?'마스터 모드 켜짐':'마스터 모드 해제');
+  };
+  /* /beta-access */
+  if(hasOld)$('legacyForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;try{if(await resumeOldProfile(sanitizeName(form.commander.value),form.password.value)){showMenu('home');toast('기존 편성을 불러왔습니다')}else toast('이름과 비밀번호를 확인하세요')}catch{toast('저장된 프로필을 읽을 수 없습니다')}};
 }
 let creditFrame=0,shownCredits=null,creditTarget;
 function updateCreditReadout(){
-  const el=$('creditReadout'),target=profileData.credits;
+  const el=$('creditReadout'),target=profileData.master?null:profileData.credits;
   if(target===creditTarget&&el.textContent)return;
   cancelAnimationFrame(creditFrame);
   creditTarget=target;
@@ -139,7 +176,7 @@ function updateCreditReadout(){
   creditFrame=requestAnimationFrame(count);
 }
 function renderMenu(){
-  const home=menu==='home';
+  const home=menu==='home';if(menu!=='stages')stageControls(false);
   $('main').dataset.screen=menu;pane.scrollTop=0;
   updateCreditReadout();
   const musicButton=$('mainAudio');
@@ -147,8 +184,8 @@ function renderMenu(){
   musicButton.setAttribute('aria-pressed',String(FieldMusic.enabled));
   musicButton.setAttribute('aria-label',FieldMusic.enabled?'배경음 끄기':'배경음 켜기');
   const missionCount=Expedition.season().chapters.reduce((n,c)=>n+c.missions.length,0);
-  $('routeProgress').textContent=padded(unlocked)+' / '+missionCount+' 작전 개방';
-  $('homeFooter').querySelector('.ticks').innerHTML=Array.from({length:missionCount},(_,i)=>`<i class="${i<unlocked?'lit':''}"></i>`).join('');
+  $('routeProgress').textContent=padded(stageLimit())+' / '+missionCount+' 작전 개방';
+  $('homeFooter').querySelector('.ticks').innerHTML=Array.from({length:missionCount},(_,i)=>`<i class="${i<stageLimit()?'lit':''}"></i>`).join('');
   closeFormation();
   $('factionReadout').textContent=FactionRegistry.get(prefFaction).n+' · 프리셋 '+padded(activePreset)+' · '+deck.length+'/8';
   $('factionPortraits').innerHTML=deck.slice(0,3).map(id=>`<img alt="" src="${PortraitArt.url(id)}">`).join('');

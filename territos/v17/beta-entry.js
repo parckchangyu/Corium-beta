@@ -22,13 +22,13 @@
      if(JSON.stringify(existing)===JSON.stringify(starter)||JSON.stringify(existing)===JSON.stringify(incoming)||confirm('이 기기의 운영 BETA 편성에 이전 지휘소의 진행 기록을 적용할까요?')){
        Object.assign(profileData,incoming);profileDb[activeProfile].data=profileData;loadProfile(activeProfile);storeProfile();renderMenu()
      }
-   }catch{toast('이전 편성 정보를 읽을 수 없습니다.')}finally{history.replaceState(null,'',location.pathname+location.search);showMenu('stages')}
+   }catch{toast('이전 편성 정보를 읽을 수 없습니다')}finally{history.replaceState(null,'',location.pathname+location.search);showMenu('stages')}
  }
  if(pages)return;
  // Resolve the current snapshot just before departure. Running fights keep their original URL and data.
  let pass=false;
  document.addEventListener('click',async e=>{const go=e.target.closest('#go');if(!go||pass)return;e.preventDefault();e.stopImmediatePropagation();
-   try{const r=await fetch('/api/live',{cache:'no-store'});if(!r.ok)throw Error();const live=await r.json();if(location.pathname!==live.playUrl){storeProfile();location.assign(live.playUrl+'#mission');return}pass=true;go.click()}catch{toast('BETA 서버 연결을 확인하세요.')}finally{pass=false}
+   try{const r=await fetch('/api/live',{cache:'no-store'});if(!r.ok)throw Error();const live=await r.json();if(location.pathname!==live.playUrl){storeProfile();location.assign(live.playUrl+'#mission');return}pass=true;go.click()}catch{toast('BETA 서버 연결을 확인하세요')}finally{pass=false}
  },true);
  if(location.hash==='#mission'){history.replaceState(null,'',location.pathname);showMenu('stages')}
 })();

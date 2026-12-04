@@ -1,9 +1,9 @@
 FactionRegistry.register({
   "id": "union",
-  "n": "연합국",
+  "n": "연합군",
   "english": "Union",
-  "lore": "정규군 원정대의 조직적인 연계 전술.",
-  "archive": ["군번줄과 청색 식별등은 같은 부대의 표식이다. 캐리어의 규격형 격납고와 전개 램프는 원정대를 한 편제로 움직이게 한다.", "테리토스에서는 인접한 엘리트들이 서로 엄호하며 경쟁 원정대로부터 수송로를 지킨다."],
+  "lore": "정규군 원정대의 조직적인 연계 전술",
+  "archive": ["군번줄과 청색 식별등은 같은 부대의 표식이다 캐리어의 규격형 격납고와 전개 램프는 원정대를 한 편제로 움직이게 한다", "테리토스에서는 인접한 엘리트들이 서로 엄호하며 경쟁 원정대로부터 수송로를 지킨다"],
   "color": "#59cce9",
   "obj": "군번줄",
   "kind": "tag",
@@ -47,7 +47,7 @@ function cooperationBonus(u){
 }
 FieldAbilities.registerPassive({
   id:'cooperation',name:'협동',icon:'link',
-  describe:s=>'주변 8칸의 아군 엘리트 1기당 공격력과 방어력이 '+Number((s.perAlly*100).toFixed(2))+'% 증가합니다. 최대 '+Number((s.maxBonus*100).toFixed(2))+'%까지 증가합니다.',
+  describe:s=>'주변 8칸의 아군 엘리트 1기당 공격력과 방어력이 '+Number((s.perAlly*100).toFixed(2))+'% 증가합니다 최대 '+Number((s.maxBonus*100).toFixed(2))+'%까지 증가합니다',
   modify(u,stat){
     if(!u.live||!state||(stat!=='atk'&&stat!=='defense'))return 0;
     return u[stat]*cooperationBonus(u);
