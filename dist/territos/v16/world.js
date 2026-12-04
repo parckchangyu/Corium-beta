@@ -1,5 +1,4 @@
 const TerritosWorld = (() => {
-  const hostileFactions=['union','black_comet','astra'];
   const teamColors=['#6ce1e8','#ff8f70'];
   let displayKey, displayScene;
   function anglePoint(x,y,turn) {
@@ -51,7 +50,7 @@ const TerritosWorld = (() => {
   }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
-    const faction=side?hostileFactions[(e.stage+1)%3]:prefFaction;
+    const faction=e.state.teams[side];
     const {bob,lean}=ShipArt.floating(faction,side,e.time,h.lift,h.roll,h.reduced);
     const dx=-5*Math.SQRT2*Math.cos(h.yaw),dy=-5*Math.SQRT2*Math.sin(h.yaw)*23/42-21;
     const co=Math.cos(lean),si=Math.sin(lean);
@@ -80,13 +79,13 @@ const TerritosWorld = (() => {
     const key=[number,own,enemy].join('/');
     if(displayScene && key===displayKey)return displayScene;
     displayKey=key;
-    const prefix={union:'U',black_comet:'B',astra:'A'};
+    const pick=(f,i)=>{const ids=FactionRegistry.get(f).elites;return ids[i%ids.length]};
     const line=makeStage(number), used=new Set([...line.mines,...line.obstacles].map(p=>p.join('/')));
     const reserve=(x,y)=>{for(let radius=0;radius<8;radius++)for(let i=0;i<8;i++)for(let j=0;j<8;j++)
       if(Math.abs(x-i)+Math.abs(y-j)===radius&&!used.has(i+'/'+j)){used.add(i+'/'+j);return {x:i,y:j}}};
-    const captains=[[prefix[own]+'01',0,3,5],[prefix[own]+'10',0,2,6],[prefix[enemy]+'09',1,5,2],[prefix[enemy]+'03',1,6,2]].map(([id,side,x,y])=>({...unitById(id),...reserve(x,y),side,live:true,curhp:unitById(id).hp}));
+    const captains=[[pick(own,0),0,3,5],[pick(own,9),0,2,6],[pick(enemy,8),1,5,2],[pick(enemy,2),1,6,2]].map(([id,side,x,y])=>({...unitById(id),...reserve(x,y),side,live:true,curhp:unitById(id).hp}));
     const troops=[[1,5,0],[2,5,0],[4,5,0],[4,1,1],[5,1,1],[5,3,1]].map(([x,y,side],i)=>({...reserve(x,y),side,foreman:i===0||i===3,variant:i,hp:100,carry:i===2,move:0,mode:'to'}));
-    displayScene={...line,site:[0,2],captains,troops,events:[]};
+    displayScene={...line,teams:[own,enemy],site:[0,2],captains,troops,events:[]};
     return displayScene;
   }
   function tileLine(g,e,x,y,color,fill) {
@@ -280,7 +279,7 @@ const TerritosWorld = (() => {
     if(!(w>1&&h>1))return;
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
-    const own=atLogin?'union':prefFaction, enemy=atLogin?'black_comet':hostileFactions[(number+1)%3];
+    const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam,time), s=e.scale;
     TerrainArt.ocean(g,w,h,time,number);TerrainArt.base(g,e);
     if(number<=3)CoastalIsland.surf(g,e,time);

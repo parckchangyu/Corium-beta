@@ -1,12 +1,21 @@
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 
 export const shippedDist=fileURLToPath(new URL('../../dist/',import.meta.url));
-export const factions=['union','black_comet','astra'];
-export const engineFiles=['territos/v17/season.js','territos/v17/combat-art.js','territos/battle-v15.js'];
+const registryFiles=['territos/factions/registry.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js'];
+function installedRegistry(dir){return existsSync(path.join(dir,registryFiles[0]))?registryFiles:[]}
+export function readFactions(dir=shippedDist){
+  const roster=readRoster(dir), modules=installedRegistry(dir);
+  if(!modules.length)return [...new Set(roster.map(u=>u.faction))].map(id=>({id,elites:roster.filter(u=>u.faction===id).map(u=>u.id)}));
+  return JSON.parse(vm.runInNewContext(modules.map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n')+';JSON.stringify(FactionRegistry.active())',{UNITS:roster}));
+}
+export const factions=readFactions().map(p=>p.id);
+const oldEngineFiles=['territos/v17/season.js','territos/v17/combat-art.js','territos/battle-v15.js'];
+export const engineFiles=[...registryFiles,...oldEngineFiles];
+const filesFor=dir=>[...installedRegistry(dir),...oldEngineFiles];
 export function hashValue(value){return createHash('sha256').update(JSON.stringify(value)).digest('hex')}
 export function readRoster(dir=shippedDist){
   return JSON.parse(vm.runInNewContext(readFileSync(path.join(dir,'territos/captains.js'),'utf8')+';JSON.stringify(UNITS)'));
@@ -17,7 +26,7 @@ export function readEconomy(dir=shippedDist){
 }
 export function engineSignature(dir=shippedDist){
   const hash=createHash('sha256');
-  for(const file of engineFiles) hash.update(file).update('\0').update(readFileSync(path.join(dir,file))).update('\0');
+  for(const file of filesFor(dir)) hash.update(file).update('\0').update(readFileSync(path.join(dir,file))).update('\0');
   return hash.digest('hex');
 }
 function keyedSeed(...keys){
@@ -50,7 +59,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:teams.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/3)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.53',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.63',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -62,7 +71,7 @@ export function driveMatch(options) {
   try{
     mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice();stage=options.stage;
     const launch=typeof startBase==='function'?startBase:start;
-    launch({economy:options.economy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
+    launch({teams:options.teams,economy:options.economy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
     const snapshots=[];
     function checkpoint(tickIndex){
       const summary=[tickIndex,state.phase,state.round,state.left,state.elapsed,state.winner,state.corium,state.site,state.spawns,
@@ -123,7 +132,7 @@ export function driveMatch(options) {
 }
 const compiled=new Map();
 function simulator(dir){
-  const code=engineFiles.map(file=>readFileSync(path.join(dir,file),'utf8')).join('\n;\n');
+  const code=filesFor(dir).map(file=>readFileSync(path.join(dir,file),'utf8')).join('\n;\n');
   // Archived engine directories are immutable. Key by source bytes as well for local development.
   const key=createHash('sha256').update(code).digest('hex');
   if(!compiled.has(key)){

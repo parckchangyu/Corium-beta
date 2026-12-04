@@ -23,7 +23,7 @@ function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
 const tokenUrl=(u,back=false)=>tokenBase+(back?u.faction+'-back':u.id)+'.webp';
-const tokenNames={union:'군번줄',black_comet:'고철 해적 주화',astra:'수액 나뭇잎'};
+
 const pane=$('menuPanel');
 function toggleAudio(){mute=!mute;sound=!mute;save();syncSoundPreference();renderMenu()}
 $('mainAudio').onclick=()=>{FieldMusic.toggle();renderMenu()};
@@ -40,7 +40,7 @@ function closeFormation(restoreFocus = false) {
 }
 formationSwitch.onclick = () => {
   if (!formationPicker.hidden) return closeFormation(true);
-  formationPicker.innerHTML = '<h2>편성 프리셋</h2>' + Object.entries(FACTIONS).map(([faction, info]) => {
+  formationPicker.innerHTML = '<h2>편성 프리셋</h2>' + FactionRegistry.active().map(p=>[p.id,p]).map(([faction, info]) => {
     const options = [1, 2, 3].map(slot => {
       const members = presetDeck(faction, slot);
       const current = faction === prefFaction && slot === activePreset;
@@ -82,7 +82,7 @@ function stageScreen(){
   pane.innerHTML=`<div class="sectionCode">OPERATIONS &nbsp;/&nbsp; ${zone.latin}</div><h2>${missionName(stage)}</h2>
   <p class="storySmall">${zone.rule}</p><div class="missionGoal">${icon('mine')} 코리움 <b>${CFG.goal.toLocaleString('ko-KR')}</b> 선취</div>
   <div class="routes">${SECTORS.map((district,j)=>`<div class="routeRow"><span>${district.name}</span><div>${district.stages.map((n,k)=>{const id=3*j+k+1;return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>unlocked?' 잠김':''}" aria-pressed="${id===stage}" ${id>unlocked?'disabled':''}>${padded(id)}${id>unlocked?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
-  <div class="launchLine"><button class="primary" id="go" ${canLaunch()?'':'disabled'}>${icon('deploy')}작전 출격</button><span>${FACTIONS[prefFaction].n} · ${deck.length}/8</span></div>${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요.</small>'}`;
+  <div class="launchLine"><button class="primary" id="go" ${canLaunch()?'':'disabled'}>${icon('deploy')}작전 출격</button><span>${FactionRegistry.get(prefFaction).n} · ${deck.length}/8</span></div>${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요.</small>'}`;
   pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=Number(b.dataset.stage);save();renderMenu()});
   $('go').onclick=()=>{start();$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
 }
@@ -90,9 +90,9 @@ function deckScreen(){
   const pool=UNITS.filter(u=>u.faction===prefFaction),owned=profileData.owned[prefFaction];
   const tile=(u,slot)=>`<div class="crewTile ${slot?'aboard':''} ${owned.includes(u.id)?'':'unowned'}"><button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 오브제 보기"><img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.id} · ${u.role}</small></span></button><button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${slot?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?slot?'−':'＋':icon('lock')}</button></div>`;
   pane.innerHTML=`<div class="sectionCode">HANGAR &nbsp;/&nbsp; ELITES</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / 8 탑승</span></header>
-  <div class="factionTabs">${Object.entries(FACTIONS).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>편성</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-pressed="${activePreset===n}">${padded(n)}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
+  <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>편성</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-pressed="${activePreset===n}">${padded(n)}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
   <h3 class="subhead">탑승 엘리트</h3><div class="crewGrid">${deck.map(id=>tile(unitById(id),true)).join('')}${Array.from({length:8-deck.length},()=>'<div class="vacantSeat">빈 탑승석</div>').join('')}</div>
-  <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / 20</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
+  <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
   pane.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>selectPreset(+b.dataset.p));
   pane.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickFighter(b.dataset.pick));
@@ -100,7 +100,7 @@ function deckScreen(){
   $('autoFill').onclick=()=>{deck=pool.filter(u=>owned.includes(u.id)).slice(0,8).map(u=>u.id);savePreset();renderMenu()};
 }
 function shopScreen(){
-  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요.</p><div class="packs">${[['mixed','혼합 보급','U01',80],['union','연합국 군번줄','U02',120],['black_comet','고철 해적 주화','B03',120],['astra','아스트라 나뭇잎','A01',120]].map(([f,name,id,price])=>`<section><div class="packArt">${(f==='mixed'?['A05','B06','U01']:[id]).map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'세 세력 · 60':'지정 세력 · 20'}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다. 혼합은 1/60, 지정 세력은 1/20이며 중복 모집 시 40 크레딧을 돌려받습니다.</p></details>`;
+  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요.</p><div class="packs">${[['mixed','혼합 보급','U01',80],...FactionRegistry.active().map(p=>[p.id,p.n+' '+p.obj,p.elites[0],120])].map(([f,name,id,price])=>`<section><div class="packArt">${(f==='mixed'?FactionRegistry.active().map(p=>p.elites[0]):[id]).map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력 · '+FactionRegistry.active().reduce((n,p)=>n+p.elites.length,0):'지정 세력 · '+FactionRegistry.get(f).elites.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다. 선택한 보급의 모집 대상 수에 따라 확률이 정해지며 중복 모집 시 40 크레딧을 돌려받습니다.</p></details>`;
   pane.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>packOffer(b.dataset.pack,+b.dataset.count));
 }
 function settingsScreen(){
@@ -131,7 +131,7 @@ function renderMenu(){
   $('routeProgress').textContent=padded(unlocked)+' / 10 작전 개방';
   $('homeFooter').querySelector('.ticks').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<unlocked?'lit':''}"></i>`).join('');
   closeFormation();
-  $('factionReadout').textContent=FACTIONS[prefFaction].n+' · 프리셋 '+padded(activePreset)+' · '+deck.length+'/8';
+  $('factionReadout').textContent=FactionRegistry.get(prefFaction).n+' · 프리셋 '+padded(activePreset)+' · '+deck.length+'/8';
   $('factionPortraits').innerHTML=deck.slice(0,3).map(id=>`<img alt="" src="${PortraitArt.url(id)}">`).join('');
   for(const [id,screen] of [['menuStages','stages'],['menuShop','shop'],['menuDeck','deck'],['menuSettings','settings']])$(id).setAttribute('aria-current',menu===screen?'page':'false');
   if(home)homeScreen();

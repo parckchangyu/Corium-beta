@@ -1,6 +1,6 @@
 // CORIUM v0.15 extension: browser-local profiles, recruiting, bottom command dock.
 const PROFILE_DB='corium_profiles_v15', SESSION_KEY='corium_session_v15';
-const SESSION_DEFAULT=()=>({faction:'union',deck:UNITS.filter(u=>u.faction==='union').slice(0,8).map(u=>u.id),stage:1,unlocked:1,sound:true,credits:350,owned:Object.fromEntries(['union','black_comet','astra'].map(f=>[f,UNITS.filter(u=>u.faction===f).slice(0,8).map(u=>u.id)])),presets:{},master:false});
+const SESSION_DEFAULT=()=>({faction:'union',deck:UNITS.filter(u=>u.faction==='union').slice(0,8).map(u=>u.id),stage:1,unlocked:1,sound:true,credits:350,owned:Object.fromEntries(FactionRegistry.active().map(p=>p.id).map(f=>[f,UNITS.filter(u=>u.faction===f).slice(0,8).map(u=>u.id)])),presets:{},master:false});
 let activeProfile=null,profileData=null,profileDb={};
 
 function readProfiles() {
@@ -102,7 +102,7 @@ function selectPreset(slot, faction = prefFaction) {
 function changeFaction(faction) { selectPreset(1, faction); }
 function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();storeProfile()}
 function pickFighter(id){let u=unitById(id),owned=profileData.owned?.[u.faction]||[];if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다.');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<8)deck.push(id);else return rejectAction('탑승 8명 제한');savePreset();renderMenu()}
-function packOffer(faction,quantity=1){if(!activeProfile)return;let per=faction==='mixed'?80:120,total=per*quantity;let credits=profileData.credits||0;if(!profileData.master&&credits<total){rejectAction('보급 크레딧이 부족해');return}if(!profileData.master)profileData.credits-=total;let pool=faction==='mixed'?UNITS:UNITS.filter(u=>u.faction===faction);let results=[];for(let i=0;i<quantity;i++){let u=pool[Math.floor(Math.random()*pool.length)];let arr=profileData.owned[u.faction]||[];let duplicate=arr.includes(u.id);if(!duplicate)arr.push(u.id);else if(!profileData.master)profileData.credits+=40;profileData.owned[u.faction]=arr;results.push({id:u.id,duplicate})}storeProfile();showReveal(results,0);uiSound('confirm')}
+function packOffer(faction,quantity=1){if(!activeProfile)return;let per=faction==='mixed'?80:120,total=per*quantity;let credits=profileData.credits||0;if(!profileData.master&&credits<total){rejectAction('보급 크레딧이 부족해');return}if(!profileData.master)profileData.credits-=total;let pool=faction==='mixed'?FactionRegistry.active().flatMap(p=>FactionRegistry.roster(p.id)):FactionRegistry.roster(faction);let results=[];for(let i=0;i<quantity;i++){let u=pool[Math.floor(Math.random()*pool.length)];let arr=profileData.owned[u.faction]||[];let duplicate=arr.includes(u.id);if(!duplicate)arr.push(u.id);else if(!profileData.master)profileData.credits+=40;profileData.owned[u.faction]=arr;results.push({id:u.id,duplicate})}storeProfile();showReveal(results,0);uiSound('confirm')}
 function canLaunch(){return deck.length===8&&new Set(deck).size===8&&deck.every(id=>unitById(id)?.faction===prefFaction&&(profileData.owned[prefFaction]||[]).includes(id))}
 const startBase=start;
 start=function(){if(!canLaunch())return toast('동일 세력 보유 엘리트 8명을 편성해야 출전 가능');storeProfile();startBase()};

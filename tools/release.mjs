@@ -42,7 +42,8 @@ async function gameFiles(dir){
     ])
   ]:[];
   if(html.includes('v17/figures/berths.webp'))motion.push('territos/v17/figures/berths.webp');
-  return [...sourceFiles,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const packages=html.includes('factions/registry.js')?['territos/factions/registry.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js']:[];
+  return [...sourceFiles,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {
@@ -81,7 +82,7 @@ export function canonicalUnits(source) {
   return JSON.parse(match[1]);
 }
 function approvedUnits(base,units){
-  if(!Array.isArray(units)||units.length!==base.length||base.length!==60)throw Error('Expected the complete 60-unit snapshot');
+  if(!Array.isArray(units)||units.length!==base.length||new Set(base.map(u=>u.id)).size!==base.length)throw Error('Expected the complete roster snapshot');
   const byId=new Map(units.map(unit=>[unit.id,unit]));
   return base.map(original=>{
     const pick=byId.get(original.id);

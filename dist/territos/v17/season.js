@@ -22,6 +22,8 @@ function seasonMap(n) {
   return {mines,obstacles:props};
 }
 
+// Season One encounter order is authored independently of registry order.
+function campaignFaction(stage){return ['astra','union','black_comet','astra','union','black_comet','astra','union','black_comet','astra'][stage-1]}
 function defaultTrooperEconomy() {
   return {
     recruitCost:50,

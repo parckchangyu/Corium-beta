@@ -10,21 +10,21 @@ function tokenFront(u){
 }
 function tokenBack(u){
   const stats=[['체력',u.hp],['공격',u.atk],['방어',Math.round(u.defense*100)+'%'],['사거리',u.rng],['이동',u.mov],['속도',u.spd]];
-  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${tokenNames[u.faction]} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks"><button data-skill="active" aria-label="액티브 ${u.active}">${icon('spark')}</button><button data-skill="passive" aria-label="패시브 ${u.passive}">${icon('guard')}</button></div></div></div>`;
+  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks"><button data-skill="active" aria-label="액티브 ${u.active}">${icon('spark')}</button><button data-skill="passive" aria-label="패시브 ${u.passive}">${icon('guard')}</button></div></div></div>`;
 }
 function inspectToken(id,acquisition=null){
   let back=false;
   const u=unitById(id);let skill=null;
-  const materialCue={union:'tag',black_comet:'coin',astra:'leaf'}[u.faction];
+  const materialCue=FactionRegistry.get(u.faction).audio.flip;
   uiSound('open');
   if(!overlay.classList.contains('open'))returnFocus=document.activeElement;
   fieldInspection=$('main').classList.contains('hide');
   overlay.classList.add('open');$('app').inert=true;
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
-    overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} ${tokenNames[u.faction]}" style="--signal:${FACTIONS[u.faction].color}">
+    overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} ${FactionRegistry.get(u.faction).token}" style="--signal:${FactionRegistry.get(u.faction).color}">
     <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u):tokenFront(u)}</div>
-    <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${FACTIONS[u.faction].n} <i></i> ${tokenNames[u.faction]}</p>
+    <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${FactionRegistry.get(u.faction).n} <i></i> ${FactionRegistry.get(u.faction).token}</p>
     ${back?`<p class="combatType">${u.role} · ${u.attack_type} · 출격 ◆${u.cost}</p>`:''}
     ${skill?`<div class="skillNote"><small>${skill==='active'?'액티브':'패시브'} · 기획 효과</small><h3>${u[skill]}</h3><p>${u[skill+'Desc']}</p></div>`:''}
     ${seen?`<p class="found">${seen.duplicate?(profileData.master?'중복 확보':'중복 확보 · ◇40 환급'):'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
@@ -43,27 +43,57 @@ function beginAim(id){
   if(state.corium[0]<unitById(id).cost){rejectAction('출격 비용 ◆'+unitById(id).cost+' · 코리움이 부족합니다.');return}
   hidePanels();selectedTag=id;$('aimCancel').hidden=false;$('aimCancel').textContent='출격 위치 선택　×';uiSound('select');
 }
+let tokenGesture=null;
+function cancelTokenGesture(){
+  const held=tokenGesture;
+  if(!held)return;
+  tokenGesture=null;
+  if(held.preview){
+    held.preview.remove();
+    $('app').classList.remove('draggingToken');
+    selectedTag=null;
+  }
+  if(held.button.hasPointerCapture(held.pointerId))held.button.releasePointerCapture(held.pointerId);
+}
+window.addEventListener('blur',cancelTokenGesture);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTokenGesture()});
+window.addEventListener('resize',()=>{if(LandscapeGate.blocked())cancelTokenGesture()});
 function renderDrawer(){
+  cancelTokenGesture();
   $('tags').innerHTML=state.hand.map((id,i)=>{const u=unitById(id);return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" aria-label="${u.name} 출격 지정 · 코리움 ${u.cost}">${tokenFront(u)}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`}).join('')||'<p>다음 라운드에 엘리트가 대기합니다.</p>';
   $('tags').querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.info));
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
-    let from=null,drag=false;
-    b.onclick=()=>{if(!drag)beginAim(b.dataset.deploy)};
-    b.onpointerdown=e=>{from={x:e.clientX,y:e.clientY};drag=false;b.setPointerCapture(e.pointerId)};
-    b.onpointermove=e=>{
-      if(!from)return;
-      const dx=e.clientX-from.x,dy=e.clientY-from.y;
-      if(!drag&&Math.hypot(dx,dy)<12)return;
-      if(!drag)uiSound('select');
-      drag=true;selectedTag=b.dataset.deploy;b.style.transform=`translate(${dx}px,${dy}px) scale(.78)`;b.closest('.inHand').style.zIndex='5';
+    let dragged=false;
+    b.onclick=e=>{if(drawer&&!tokenGesture&&(!dragged||e.detail===0))beginAim(b.dataset.deploy)};
+    b.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||tokenGesture)return;
+      dragged=false;
+      tokenGesture={button:b,pointerId:e.pointerId,x:e.clientX,y:e.clientY,preview:null};
+      b.setPointerCapture(e.pointerId);
     };
-    b.onpointercancel=()=>{from=null;drag=false;selectedTag=null;b.style.transform='';b.closest('.inHand').style.zIndex=''};
+    b.onpointermove=e=>{
+      const held=tokenGesture;
+      if(held?.button!==b||held.pointerId!==e.pointerId)return;
+      if(!held.preview){
+        if(Math.hypot(e.clientX-held.x,e.clientY-held.y)<12)return;
+        dragged=true;selectedTag=b.dataset.deploy;uiSound('select');
+        held.preview=document.createElement('div');
+        held.preview.className='heldToken';held.preview.setAttribute('aria-hidden','true');
+        held.preview.append(b.querySelector('.tokenFront').cloneNode(true));
+        $('app').append(held.preview);$('app').classList.add('draggingToken');
+      }
+      held.preview.style.transform=`translate3d(${e.clientX}px,${e.clientY}px,0)`;
+    };
+    b.onlostpointercapture=b.onpointercancel=e=>{
+      if(tokenGesture?.button===b&&tokenGesture.pointerId===e.pointerId)cancelTokenGesture();
+    };
     b.onpointerup=e=>{
-      from=null;b.style.transform='';b.closest('.inHand').style.zIndex='';
-      if(!drag)return;
-      selectedTag=null;
-      if(!canManageField()||!drawer)return;
-      const at=pixel(e.clientX,e.clientY),target=localPoint(at.x,at.y);
+      if(tokenGesture?.button!==b||tokenGesture.pointerId!==e.pointerId)return;
+      cancelTokenGesture();
+      if(!dragged||!drawer||!canManageField()||LandscapeGate.blocked())return;
+      const at=pixel(e.clientX,e.clientY);
+      if(at.x<0||at.y<0||at.x>=W||at.y>=H)return;
+      const target=localPoint(at.x,at.y);
       if(!deployElite(0,b.dataset.deploy,target))rejectAction('강조된 출격 칸에 놓으세요. 출격 비용 ◆'+unitById(b.dataset.deploy).cost);
     };
   });
@@ -82,7 +112,7 @@ function updateSlots(){
   $('left').querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{const u=list[+b.dataset.slot];if(u)showCaptain(u);else if(state.phase==='command'&&state.ready[0])rejectAction('준비를 취소한 뒤 출격하세요.');else showDrawer()});
 }
 const baseHidePanels=hidePanels;
-hidePanels=function(){if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');baseHidePanels();$('modal').className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
+hidePanels=function(){cancelTokenGesture();if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');baseHidePanels();$('modal').className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
 
 let lastHud='';
 function updateHUD(){
@@ -92,8 +122,8 @@ function updateHUD(){
   const section=action?(state.time<3?1:state.time<13?2:3):0;
   const key=[section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
   if(key===lastHud)return;lastHud=key;
-  const rival=['union','black_comet','astra'][(stage+1)%3];
-  for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FACTIONS[f].n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i>`;
+  const rival=state.teams[1];
+  for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i>`;
   $('coriumGoal').textContent=CFG.goal.toLocaleString('ko-KR');
   $('timerText').textContent='00:'+padded(remaining);
   $('phaseLabel').textContent=`R${padded(state.round)} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
@@ -219,6 +249,6 @@ $('soundBtn').onclick=()=>{mute=!mute;sound=!mute;save();syncSoundPreference();s
 $('musicBtn').onclick=()=>{FieldMusic.toggle();syncBattleAudioLabels()};
 $('tacticsMenu').innerHTML=icon('menu');
 $('tacticsMenu').onclick=()=>{syncZoomButtons();syncBattleAudioLabels();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LandscapeGate.blocked()){if(overlay.classList.contains('open')){$('inspectClose').click();return}if($('main').classList.contains('hide'))hidePanels();else if(menu!=='home'){showMenu('home');uiSound('close')}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LandscapeGate.blocked()){if(tokenGesture){cancelTokenGesture();return}if(overlay.classList.contains('open')){$('inspectClose').click();return}if($('main').classList.contains('hide'))hidePanels();else if(menu!=='home'){showMenu('home');uiSound('close')}}});
 showMenu('home');
 requestAnimationFrame(frame);
