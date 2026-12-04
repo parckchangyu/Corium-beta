@@ -205,6 +205,7 @@ const TerritosWorld = (() => {
       if(passage)dir=passage.dir;
       const actorPose=CombatArt.bodyPose(u,now,moving,progress,settle,dir,moving?pose.travel:1);
       actorPose.reduced=e.reduced;
+      if(trooper)actorPose.idleOffset=(u.serial||0)*.381966;
       if(e.reduced)actorPose.turn=0;else dir=actorPose.facing;
       if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
@@ -616,7 +617,7 @@ const TerritosWorld = (() => {
       objects.push({depth:e.point(x,y).y,draw:()=>{
         if(!rock){TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine);return}
         g.save();
-        if(!e.reduced){const fall=clamp((time-rock.at)/.32);g.translate(0,-80*s*(1-fall*fall))}
+        if(!e.reduced&&rock.at!=null){const fall=clamp((time-rock.at)/.32);g.translate(0,-80*s*(1-fall*fall))}
         TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine,rock);
         g.restore();
       }});

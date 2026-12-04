@@ -1,8 +1,10 @@
 // Match-owned terrain, deterministic on both seats and in the headless runner.
 const RegionEnvironment=(()=>{
-  function create(stage,seed,economy){
+  function create(stage,seed,economy,obstacles=[]){
     const kind=sectorFor(stage).mechanic,rules={...regionRules[kind],...economy.environment?.[kind]};
-    return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks:[],order:[0,1,2],
+    const durability=economy.environment?.rockfall?.hits??regionRules.rockfall.hits;
+    const rocks=obstacles.map(([x,y])=>({x,y,hp:durability,maxHP:durability}));
+    return {kind,rules,seed:seed>>>0,roundSeen:0,resolved:0,rocks,durability,order:[0,1,2],
       current:null,next:null,warning:null,revision:0,cues:[]};
   }
   function pick(env,length){
@@ -30,7 +32,7 @@ const RegionEnvironment=(()=>{
     return seen.size===64-blocked.size&&mines.every(([a,b])=>neighbors(a,b).some(({x,y})=>x>=0&&x<8&&y>=0&&y<8&&seen.has(y*8+x)));
   }
   function drop(env){
-    if(env.rocks.length>=env.rules.max)return false;
+    if(env.rocks.filter(r=>r.at!=null).length>=env.rules.max)return false;
     const reserved=new Set([0,1,2,3].flatMap(border).map(cellKey));
     for(const u of [...state.troops,...state.captains])if(targetAlive(u))reserved.add(cellKey(u));
     for(const k of state.wallCells)reserved.add(k);
@@ -43,7 +45,7 @@ const RegionEnvironment=(()=>{
       const [tile]=choices.splice(pick(env,choices.length),1);
       if(!connected(state.mines,[...state.obstacles,...walls,tile]))continue;
       const [x,y]=tile;
-      env.rocks.push({x,y,hp:env.rules.hp,maxHP:env.rules.hp,at:state.elapsed});
+      env.rocks.push({x,y,hp:env.durability,maxHP:env.durability,at:state.elapsed});
       state.obstacles.push(tile);env.revision++;orePaths.delete(state);cue(env,'fall',{x,y});return true;
     }
     return false;
@@ -92,8 +94,9 @@ const RegionEnvironment=(()=>{
     state.troops=state.troops.filter(u=>u.hp>0);
   }
   const rockAt=p=>state.environment?.rocks.find(r=>r.x===p.x&&r.y===p.y);
-  function hitRock(rock,damage){
-    rock.hp=Math.max(0,rock.hp-damage);rock.hitAt=state.elapsed;
+  function hitRock(rock){
+    if(rock.hp<=0)return;
+    rock.hp--;rock.hitAt=state.elapsed;
     if(rock.hp>0)return;
     const env=state.environment;
     env.rocks=env.rocks.filter(r=>r!==rock);

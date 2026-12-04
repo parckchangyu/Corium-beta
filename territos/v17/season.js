@@ -11,7 +11,7 @@ const sectorFor=n=>SECTORS[Math.floor((n-1)/5)];
 const missionName=n=>sectorFor(n).stages[(n-1)%5];
 const padded=n=>String(n).padStart(2,'0');
 const legacyMissions=[1,2,3,6,8,9,11,13,15,20];
-const regionRules={rockfall:{period:3,count:1,hp:100,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
+const regionRules={rockfall:{period:3,count:1,hits:3,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
 const districtMines=[
   [[2,2],[5,3],[3,5]],null,[[2,2],[4,4],[5,5]],[[3,2],[5,4],[2,5]]
 ];
