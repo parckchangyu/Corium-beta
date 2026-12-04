@@ -112,7 +112,7 @@ function stageScreen(){
   const chapters=Expedition.season().chapters;
   const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
   const zone=district.zone;
-  pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionName(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</button></div>
+  pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionName(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기"><span>${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</span></button></div>
   <p class="storySmall">${zone.rule}</p>
   <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" title="${n} · 장애물 ${stageObstacles[id-1].length}" aria-label="작전 ${id} ${n}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'class="lockedMission"':''}>${padded(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   ${canLaunch()?'':`<small>보유 엘리트 ${DECK_SIZE}명을 편성하세요</small>`}`;

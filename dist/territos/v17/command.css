@@ -447,16 +447,19 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 .skillCard,[data-skills]{-webkit-touch-callout:none;user-select:none}
 .missionRewardHeading,.reportRoutes,.rewardAmounts{display:flex;align-items:center;gap:10px}
 .missionRewardHeading button,.rewardReturn{background:#132934;color:#e3d094;border:1px solid #456064;border-radius:4px;font-size:12px;padding:4px 8px}
+#rewardPreview{position:relative;min-width:44px;min-height:40px;display:grid;place-items:center;padding:0;border:0;background:transparent}
+#rewardPreview span{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;border:1px solid #577177;border-radius:3px;background:#132934;color:#f3d899;font-size:10px;line-height:14px;padding:0 3px}
+#rewardPreview span svg{width:9px;height:9px}
 .missionRewardHeading svg{width:13px;height:13px;vertical-align:middle}
 .routeRow button.lockedMission{opacity:.45}
-#rewardDialog{width:min(420px,80vw);max-height:82dvh;overflow:auto;border:1px solid #73918d;border-radius:7px;color:var(--ink,#eef2e7);background:#10232c;padding:15px 18px}
+#rewardDialog{width:min(420px,80vw);max-height:82dvh;overflow:auto;border:1px solid #73918d;border-radius:7px;color:#e6efef;background:#10232c;padding:15px 18px}
 #rewardDialog::backdrop{background:#06131bc2}
 #rewardDialog header,#rewardDialog footer{display:flex;align-items:center;gap:7px}
 #rewardDialog header{justify-content:space-between;border-bottom:1px solid #3a525a;padding-bottom:7px}
-#rewardDialog h2{font-size:19px;margin:0}
+#rewardDialog h2{color:#f5f9ef;font-size:19px;margin:0}
 #rewardDialog footer{flex-wrap:wrap;margin-top:12px}
 #rewardDialog button,.reportRoutes button:not(.primary){border:1px solid #52686a;background:#1b333c;color:#e4eddb;padding:6px 10px}
-#rewardDialog p{font-size:14px;margin:9px 0}#rewardDialog small{font-size:11px;color:#b8cdca}
+#rewardDialog p{color:#d3e1e3;font-size:14px;margin:9px 0}#rewardDialog small{font-size:11px;color:#b8cdca}
 .rewardMembers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
 .rewardMembers>div{display:grid;justify-items:center;gap:2px;background:#1e353c;padding:5px 2px;text-align:center}
 .rewardMembers .ownFleet{box-shadow:inset 0 -2px #bbd781}
