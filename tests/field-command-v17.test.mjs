@@ -1771,3 +1771,15 @@ test('direct hull fire spills only available stock, carries fractional losses an
   r("state.carrierHP[1]=2;damageCarrier(a,1,99999);const count=state.hullHits[1].serial;damageCarrier(a,1,20)");
   assert.ok(r("state.hullHits[1].amount===2&&count===state.hullHits[1].serial&&state.carrierHP[1]===0"));
 });
+
+test('season cooldowns match the shipped snapshot and a two-round skill reopens on round three',()=>{
+  const r=engine(),snapshot=JSON.parse(readFileSync(new URL('../infra/beta/balance.json',import.meta.url))).economy.skills;
+  const skills=Object.fromEntries(Object.entries(snapshot).map(([id,s])=>[id,s.cooldownRounds]));
+  assert.deepEqual(skills,JSON.parse(r("JSON.stringify(Object.fromEntries(Object.entries(SeasonActives.defaults()).map(([id,s])=>[id,s.cooldownRounds])))")));
+  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,id==='C01'?1:['SU01','SU02'].includes(id)?4:2,id);
+  r("start();state.phase='action';const a=makeCaptain('U08',0,3,4);a.activeSkills=['C07'];state.captains=[a];state.mines=[];state.obstacles=[]");
+  assert.ok(r("FieldAbilities.playerSkill(0,a,a,'C07')"));r('commandStart()');
+  assert.equal(r("FieldAbilities.status(a,'C07',true).name"),'COOLDOWN');r('commandStart()');
+  assert.ok(r("FieldAbilities.orderSkill(0,a,a,'C07')"));r('phaseAction()');
+  assert.ok(r("FieldAbilities.playerSkill(0,a,a,'C07')"));
+});

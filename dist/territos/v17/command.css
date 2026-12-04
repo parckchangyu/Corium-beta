@@ -430,3 +430,6 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 .reportScroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .reportScroll thead{position:sticky;top:0;z-index:1;background:#10232d}
 @media(max-width:680px){.reportBody{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}.reportBody table{font-size:10px}.reportSwitch{gap:4px}.reportSwitch button{padding:3px 5px}.reportRoster img{width:18px;height:20px}}
+#heldSkillTip{position:fixed;z-index:28;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(265px,90vw);padding:9px 12px;border:1px solid #668987;border-radius:5px;background:#10242cf7;color:#f0f5ea;box-shadow:0 4px 16px #00101970;font-size:13px}
+#heldSkillTip p{margin:3px 0;color:#dbe5e4;line-height:1.4}#heldSkillTip small{color:#bdd29f;font-size:11px}
+.skillCard,[data-skills]{-webkit-touch-callout:none;user-select:none}

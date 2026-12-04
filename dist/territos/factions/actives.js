@@ -11,25 +11,25 @@ const SeasonActives=(()=>{
     entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
   define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,1,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
-  define('C02','충격파','Shockwave','burst','area',2,1,.55,0,.35,3,'지정 칸과 인접 8칸을 타격합니다','밀집한 적','pulse','impact');
+  define('C02','충격파','Shockwave','burst','area',2,1,.55,0,.35,2,'지정 칸과 인접 8칸을 타격합니다','밀집한 적','pulse','impact');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
   define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
-  define('C05','속박','Bind','bind','enemy',3,0,0,1.5,.15,3,'대상의 이동을 잠시 묶습니다','이동 중인 적과 운반병','lock','mineHit');
+  define('C05','속박','Bind','bind','enemy',3,0,0,1.5,.15,2,'대상의 이동을 잠시 묶습니다','이동 중인 적과 운반병','lock','mineHit');
   define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
-  define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,3,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
-  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,3,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
-  define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,3,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
-  define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,3,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
-  define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,3,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
-  define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,3,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
-  define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,3,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
-  define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2.5,.25,3,'빈칸에 임시 장벽을 세워 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
+  define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,2,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
+  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,2,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
+  define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,2,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
+  define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,2,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
+  define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,2,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
+  define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,2,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
+  define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,2,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
+  define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2.5,.25,2,'빈칸에 임시 장벽을 세워 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
   define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,4,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
   define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,4,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
-  define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,3,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
-  define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,3,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast','B14');
-  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,3,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
-  define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,3,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
+  define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
+  define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast','B14');
+  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
+  define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
   function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){return {...rule,...table?.[rule.id]}}
   const living=()=>[...state.captains.filter(u=>u.live),...state.troops.filter(u=>u.hp>0)];
