@@ -50,11 +50,11 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:teams.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/3)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.32',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.42',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
-// Only player input selection and time are supplied here. start, enqueue, AIplan, shortest,
+// Only player input selection and time are supplied here. deployment, AI planning, routing,
 // tick, combat, ore production and all victory thresholds come from the actual release.
 export function driveMatch(options) {
   const originalRandom=Math.random;
@@ -67,13 +67,16 @@ export function driveMatch(options) {
     function checkpoint(tickIndex){
       const summary=[tickIndex,state.phase,state.round,state.left,state.elapsed,state.winner,state.corium,state.site,state.spawns,
         state.upgrades,state.hand,state.enemyHand,state.library,state.enemyLibrary,state.ready,
-        state.captains.map(u=>[u.id,u.side,u.x,u.y,u.curhp,u.live,u.order?.kind,u.order?.target?.id,u.order?.to,u.guard]),
+        state.captains.map(u=>[u.id,u.side,u.x,u.y,u.curhp,u.live,u.order?.kind,u.order?.target?.id,u.order?.to,u.guard,...(u.route?[u.route,u.walkIndex,u.shotsFired]:[])]),
         state.troops.map(t=>[t.side,t.x,t.y,t.hp,t.carry,t.mine,t.progress,t.move,t.mode]),state.events];
       const bytes=JSON.stringify(summary);let hash=2166136261;
       for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes.charCodeAt(i),16777619);
       snapshots.push([tickIndex,(hash>>>0).toString(16).padStart(8,'0')]);
     }
     function pickOrders(side){
+      if(typeof orderEliteAI==='function'){
+        AIplan(side,options.policy!=='campaign-ai');return;
+      }
       AIplan(side);
       if(options.policy==='campaign-ai')return;
       // Supply interdiction is a second scripted play style, issuing the same legal orders as a touch user.

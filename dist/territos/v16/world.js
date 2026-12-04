@@ -117,7 +117,7 @@ const TerritosWorld = (() => {
         g.restore();
       }
       const countering = !showcase && !trooper && u.counterUntil > now;
-      const target=countering ? u.counterTarget : u.order?.target;
+      const target=countering ? u.counterTarget : !moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.target : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
       if(working){
@@ -139,10 +139,21 @@ const TerritosWorld = (() => {
       if(mining&&now-u.chippedAt<.27)rockChips(g,p,FigureArt.miningContact(faction,dir,scale),scale,dir,now-u.chippedAt);
       if(trooper&&!showcase&&now-u.unloadedAt<.42)transferOre(g,e,p,u.side,now-u.unloadedAt);
       if(motion)g.restore();
+      if(!showcase){
+        const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
+        const hit=u.lastDamage,age=note?now-note.at:now-hit?.at;
+        if(note||age<.48){
+          g.save();g.globalAlpha=note?1:Math.max(0,1-age/.48);g.textAlign='center';
+          g.font='bold '+Math.max(10,11*scale)+'px system-ui';g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle=note?'#ffe3a2':'#fff2de';
+          const text=note?note.text:'−'+hit.amount,y=p.y-(trooper?37:64)*scale-age*12;
+          g.strokeText(text,p.x,y);g.fillText(text,p.x,y);g.restore();
+        }
+      }
       if(!showcase && !trooper){
         const width=(u.boss?32:25)*scale, height=Math.max(2,2.8*scale);
         const ypos=p.y-(u.faction==='astra'?53:47)*scale*(u.boss?1.13:1);
         g.fillStyle='#1a292ee8';g.fillRect(p.x-width/2-1,ypos-1,width+2,height+2);
+        g.fillStyle='#e2e9b7';g.fillRect(p.x-width/2,ypos,width*Math.max(0,(u.displayhp??u.curhp)/u.hp),height);
         g.fillStyle=teamColors[u.side];g.fillRect(p.x-width/2,ypos,width*Math.max(0,u.curhp/u.hp),height);
         if(countering){
           g.save();g.textAlign='center';g.textBaseline='bottom';g.lineJoin='round';
@@ -196,38 +207,48 @@ const TerritosWorld = (() => {
     if(number<=3)CoastalIsland.surf(g,e,time);
     if(!showcase){
       if(selectedTag)for(const v of border(current.site[0])){
-        const occupied=current.captains.some(u=>u.live&&u.x===v.x&&u.y===v.y);
-        const reserved=current.events.some(ev=>ev.type==='deploy'&&ev.x===v.x&&ev.y===v.y);
-        if(!occupied&&!reserved)tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
+        if(deploymentCell(0,v))tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
       }
-      if(selection?.live && selection.side===0 && current.phase==='command' && selection.mode==='move'){
-        const limit=selection.mov;
-        for(let x=0;x<8;x++)for(let y=0;y<8;y++){
-          const occupant=current.captains.find(unit=>unit.live&&unit.x===x&&unit.y===y);
-          if(occupant?.side===1){
-            tileLine(g,e,x,y,'#ffb390','#da644134');
-          }else if(valid(x,y)&&dist(selection,{x,y})<=limit&&!occupant){
-            tileLine(g,e,x,y,'#92dfd680','#54d1c62a');
-          }
+      const planning=current.phase==='command'&&selection?.live&&!selection.side;
+      let preview;
+      if(planning&&selection.mode==='move'){
+        const routes=movementRoutes(selection);
+        for(const path of routes.values())if(path.length){
+          const to=path.at(-1);tileLine(g,e,to.x,to.y,'#92dfd680','#54d1c62a');
         }
-      }
-      for(const elite of current.captains){
-        if(!elite.live||(!elite.guard&&elite.order?.kind!=='guard'))continue;
-        if(elite.side!==0&&elite!==selection)continue;
-        for(const tile of neighbors(elite.x,elite.y)){
-          if(tile.x<0||tile.y<0||tile.x>=8||tile.y>=8)continue;
-          tileLine(g,e,tile.x,tile.y,elite.side?'#ff9e7490':'#ffda8790','#e2ab5020');
+        if(pointer.preview)preview=routes.get(cellKey(pointer.preview));
+        for(const [x,y] of [...current.mines,...current.obstacles]){
+          if(dist(selection,{x,y})<=selection.mov)tileLine(g,e,x,y,'#b37f7975','#73362b21');
+        }
+      }else if(planning&&selection.mode==='attack'){
+        const origin=selection.route.at(-1)||selection;
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(valid(x,y)&&dist(origin,{x,y})<=selection.rng){
+          tileLine(g,e,x,y,'#eda48199','#bb5f3a20');
         }
       }
       if(current.phase==='command')for(const cp of current.captains){
-        if(!cp.live||cp.side!==0||!cp.order)continue;
-        const attack=cp.order.kind==='attack';
-        const target=attack?cp.order.target:cp.order.to;
-        if(!target||(attack&&!target.live))continue;
-        const a=e.point(cp.x,cp.y),b=e.point(target.x,target.y),color=attack?'#ff996f':'#e9d9a3';
-        g.save();g.setLineDash([4*s,4*s]);g.lineWidth=1.6*s;g.strokeStyle=color;
+        if(!cp.live||cp.side!==0)continue;
+        const route=cp===selection&&preview?preview:cp.route,origin=route.at(-1)||cp;
+        let previous=cp;
+        for(const tile of route){
+          const a=e.point(previous.x,previous.y),b=e.point(tile.x,tile.y);
+          const angle=Math.atan2(b.y-a.y,b.x-a.x);
+          g.save();g.strokeStyle='#e1edb5';g.lineWidth=1.5*s;
+          g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+          g.translate((a.x+b.x)/2,(a.y+b.y)/2);g.rotate(angle);
+          g.beginPath();g.moveTo(-3*s,-3*s);g.lineTo(s,0);g.lineTo(-3*s,3*s);g.stroke();g.restore();
+          previous=tile;
+        }
+        if(route.length){
+          const p=e.point(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
+          g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();
+        }
+        const target=cp.order?.target||cp.order?.to;
+        if(!target||cp.order.target&&!target.live)continue;
+        const a=e.point(origin.x,origin.y),b=e.point(target.x,target.y);
+        g.save();g.strokeStyle='#ff996f';g.setLineDash([4*s,4*s]);g.lineWidth=1.7*s;
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
-        tileLine(g,e,target.x,target.y,color,attack?'#d86e442e':'#d4bb7930');
+        tileLine(g,e,target.x,target.y,'#ff996f','#d86e443d');
       }
     }
     const objects=[];
@@ -240,10 +261,6 @@ const TerritosWorld = (() => {
     if(!showcase)for(const body of current.fallen)objects.push(CombatArt.fallen(g,e,body,time));
     for(const cp of current.captains)if(cp.live)objects.push(stampUnit(g,e,cp,time,false,showcase,own,enemy));
     for(const tr of current.troops)if(tr.hp>0)objects.push(stampUnit(g,e,tr,time,true,showcase,own,enemy));
-    if(!showcase)for(const ev of current.events)if(ev.type==='deploy'&&ev.side===0){
-      const p=e.point(ev.x,ev.y),u=unitById(ev.id);
-      objects.push({depth:p.y,draw:()=>{g.save();tileLine(g,e,ev.x,ev.y,'#fdcd93','#c4aa5028');g.globalAlpha=.57;FigureArt.draw(g,{...p,scale:s,unit:u,faction:u.faction,facing:1,time});g.restore()}});
-    }
     objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
     if(!showcase){
       if(popup==='carrier' && current.phase==='command')for(let site=0;site<4;site++){

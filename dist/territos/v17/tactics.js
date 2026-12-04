@@ -64,7 +64,7 @@ function renderDrawer(){
       selectedTag=null;
       if(!canManageField()||!drawer)return;
       const at=pixel(e.clientX,e.clientY),target=localPoint(at.x,at.y);
-      if(!enqueue(0,b.dataset.deploy,target))rejectAction('강조된 출격 칸에 놓으세요. 출격 비용 ◆'+unitById(b.dataset.deploy).cost);
+      if(!deployElite(0,b.dataset.deploy,target))rejectAction('강조된 출격 칸에 놓으세요. 출격 비용 ◆'+unitById(b.dataset.deploy).cost);
     };
   });
 }
@@ -74,22 +74,12 @@ function showManifest(){
   m.querySelector('[data-close]').onclick=hidePanels;m.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
 }
 function updateSlots(){
-  const deployed=state.captains.filter(u=>u.side===0&&u.live);
-  const waiting=state.events.filter(e=>e.type==='deploy'&&e.side===0);
-  const list=[...deployed,...waiting];
-  const key=list.map(u=>[u.id,u.type,Math.ceil(u.curhp||0),selection===u].join('/')).join('|')+state.phase;
+  const list=state.captains.filter(u=>u.side===0&&u.live);
+  const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':'')+(u.order?.kind==='withdraw'?'↩':u.order?'◎':'');
+  const key=list.map(u=>[u.id,marks(u),Math.ceil(u.curhp),selection===u].join('/')).join('|')+state.phase+state.ready[0];
   if(lastSlots===key)return;lastSlots=key;
-  $('left').innerHTML=`<small>출격</small>${[0,1,2].map(i=>{const u=list[i];return `<button data-slot="${i}" aria-label="${u?unitById(u.id).name+(u.type?' 출격 예약':' 선택'):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}" >${u?`<img src="${PortraitArt.url(u.id)}" alt=""><span>${u.type?'예약':Math.ceil(u.curhp)}</span>`:'<b>＋</b>'}</button>`}).join('')}`;
-  $('left').querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{const u=list[+b.dataset.slot];if(!u)showDrawer();else if(u.type)showReservation(u);else showCaptain(u)});
-}
-function showReservation(event){
-  hidePanels();popup='reservation';uiSound('open');
-  commandDock(unitById(event.id).name,'다음 액션 출격 · ◆'+event.cost,
-    '<button data-release>예약 취소</button><button data-info>상세</button>');
-  $('modal').querySelector('[data-release]').onclick=()=>{
-    if(cancelDeployment(0,event)){hidePanels();updateHUD();uiSound('confirm');toast('출격 취소 · ◆'+event.cost+' 환급')}
-  };
-  $('modal').querySelector('[data-info]').onclick=()=>inspectToken(event.id);
+  $('left').innerHTML=`<small>출격</small>${[0,1,2].map(i=>{const u=list[i];return `<button data-slot="${i}" aria-label="${u?u.name+' 선택':'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span>${Math.ceil(u.curhp)}</span>`:'<b>＋</b>'}</button>`}).join('')}`;
+  $('left').querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{const u=list[+b.dataset.slot];if(u)showCaptain(u);else if(state.phase==='command'&&state.ready[0])rejectAction('준비를 취소한 뒤 출격하세요.');else showDrawer()});
 }
 const baseHidePanels=hidePanels;
 hidePanels=function(){if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');baseHidePanels();$('modal').className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
@@ -99,15 +89,18 @@ function updateHUD(){
   if(!state)return;updateSlots();
   const remaining=Math.ceil(Math.max(0,state.left)),action=state.phase==='action';
   if(popup==='carrier')syncCarrier();
-  const key=[state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction].join('|');
+  const section=action?(state.time<3?1:state.time<13?2:3):0;
+  const key=[section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction,...(section===3?Object.values(state.report||{}):[])].join('|');
   if(key===lastHud)return;lastHud=key;
   const rival=['union','black_comet','astra'][(stage+1)%3];
   for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FACTIONS[f].n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i>`;
   $('coriumGoal').textContent=CFG.goal.toLocaleString('ko-KR');
   $('timerText').textContent='00:'+padded(remaining);
-  $('phaseLabel').textContent=`R${padded(state.round)} · ${state.pause?'일시정지':action?'액션':'커맨드'}`;
+  $('phaseLabel').textContent=`R${padded(state.round)} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
+  $('hud').dataset.step=action?['','move','attack','recap'][section]:'command';
   $('timefill').style.width=100*state.left/(action?15:30)+'%';
-  $('readyBtn').textContent=action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
+  const r=state.report;
+  $('readyBtn').textContent=action?(section===3&&r?`이동 ${r.moved} · 차단 ${r.blocked} · 격파 ${r.kills} · 손실 ${r.losses} · ◆+${r.loot}`:'전투 중'):state.ready[0]?'준비 취소':'준비 완료';
   $('readyBtn').disabled=action;$('pauseBtn').setAttribute('aria-label',state.pause?'재개':'일시정지');
 };
 let carrierPage='ops',carrierReadout='';
@@ -123,19 +116,29 @@ function commandDock(identity,summary,actions){
 function renderCarrier(){
   if(popup!=='carrier')return;
   const routes=state.mineSelection[0],ops=carrierPage==='ops';
-  const tabs='<div class="carrierTabs">'+[['ops','운용'],['up','강화']].map(([id,name])=>
+  const tabs='<div class="carrierTabs">'+[['ops','운용'],['up','강화'],['recall','철수']].map(([id,name])=>
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
   const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="광산 ${i+1} 경로">${icon('mine')}${i+1}</button>`).join('');
   const tools=ops?recruit+`<div class="actionSet"><small>채굴 경로</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
-  commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
+  const recall=state.captains.filter(cp=>cp.live&&!cp.side).map(cp=>`<button data-recall="${cp.id}" ${canWithdraw(cp)?'':'disabled'}>${cp.name}${cp.order?.kind==='withdraw'?' · 예약':''}</button>`).join('')||'<small>출격한 엘리트가 없습니다.</small>';
+  commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+(carrierPage==='recall'?recall:tools)+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 1기 · 불사</small>');
   if(ops&&state.phase==='command')modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small class="berthTip">빈 부두 탭 · 이동 예약</small>');
   for(const button of modal.querySelectorAll('[data-carrier-page]'))button.onclick=()=>{
     carrierPage=button.dataset.carrierPage;uiSound('open');renderCarrier();
   };
+  if(carrierPage==='recall'){
+    for(const b of modal.querySelectorAll('[data-recall]'))b.onclick=()=>{
+      const cp=state.captains.find(u=>!u.side&&u.id===b.dataset.recall&&u.live);
+      if(!cp||!canWithdraw(cp))return;
+      cp.route=[];cp.order=cp.order?.kind==='withdraw'?null:{kind:'withdraw'};
+      uiSound('confirm');renderCarrier();updateSlots();
+    };
+    carrierReadout='';syncCarrier();return;
+  }
   if(ops){
     modal.querySelector('[data-hand]').onclick=showDrawer;
     modal.querySelector('[data-recruit]').onclick=()=>{
@@ -173,22 +176,36 @@ function syncCarrier(){
   }
 }
 function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain()}
+function showEliteSkills(cp){
+  returnFocus=document.activeElement;fieldInspection=true;uiSound('open');
+  overlay.classList.add('open');$('app').inert=true;
+  overlay.innerHTML=`<section class="eliteSkills" role="dialog" aria-modal="true" aria-label="${cp.name} 특수능력">
+    <img src="${PortraitArt.url(cp.id)}" alt=""><div><h2>${cp.name}</h2>
+    ${[['active','액티브','spark'],['passive','패시브','guard']].map(([key,label,mark])=>`<section><small>${icon(mark)} ${label}</small><h3>${cp[key]}</h3><p>${cp[key+'Desc']}</p></section>`).join('')}
+    <button disabled>스킬 사용 · 개발 예정</button></div>
+    <button id="inspectClose" class="closeInspect" aria-label="스킬 닫기">${icon('cancel')}</button></section>`;
+  $('inspectClose').onclick=closeToken;$('inspectClose').focus({preventScroll:true});
+}
 function renderCaptain(){
   if(popup!=='captain'||!selection)return;
-  const cp=selection,canOrder=cp.side===0&&state.phase==='command';
+  const cp=selection,editable=cp.side===0&&canPlan(cp);
+  const actions=editable?'<button data-mode="move">'+icon('move')+'이동</button><button data-mode="attack">'+icon('guard')+'공격</button>':'';
+  const clearMove=editable&&cp.route.length?'<button data-clear="move">이동 취소</button>':'';
+  const clearAttack=editable&&cp.order?'<button data-clear="order">'+(cp.order.kind==='withdraw'?'철수':'공격')+' 취소</button>':'';
   commandDock(cp.boss?'핵 감시자 · '+cp.name:cp.name,(cp.side?'적군':'아군')+' · '+cp.role+' · HP '+Math.ceil(cp.curhp),
-    (canOrder?[['move','이동·공격','move'],['guard','구역 제압','guard'],['withdraw','철수','withdraw'],['cancel',cp.guard&&!cp.order?'경계 해제':'예약 취소','cancel']].map(([key,label,mark])=>`<button data-mode="${key}">${icon(mark)}${label}</button>`).join(''):'')+`<button data-unit="${cp.id}">${icon('info')}상세</button>`);
-  $('modal').querySelector('[data-unit]').onclick=()=>inspectToken(cp.id);
-  $('modal').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
-    const mode=b.dataset.mode;
-    if(mode==='cancel'){cp.order=cp.guard&&!cp.order?{kind:'hold'}:null;hidePanels();toast('예약을 취소했습니다.');return}
-    if(mode==='guard'){cp.order={kind:'guard'};hidePanels();uiSound('confirm');toast('구역 제압 예약 · 인접한 상하좌우 4칸');return}
-    if(mode==='withdraw'){
-      if(state.hand.length>=3||!border(state.site[0]).some(p=>p.x===cp.x&&p.y===cp.y))return rejectAction('빈 손패와 현재 부두의 출격 칸이 필요합니다.');
-      cp.order={kind:'withdraw'};hidePanels();toast('철수 예약');return;
-    }
-    $('modal').className='';popup='';cp.mode=mode;
-    $('aimCancel').hidden=false;$('aimCancel').textContent='이동할 칸 또는 적 선택　×';
+    actions+'<button data-skills>'+icon('spark')+'스킬</button>'+clearMove+clearAttack);
+  const modal=$('modal');
+  modal.querySelector('[data-skills]').onclick=()=>showEliteSkills(cp);
+  modal.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{
+    if(!canPlan(cp))return;
+    if(b.dataset.clear==='move')cp.route=[];else cp.order=null;
+    uiSound('confirm');renderCaptain();updateSlots();
+  });
+  modal.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+    if(!canPlan(cp))return;
+    if(cp.order?.kind==='withdraw')return rejectAction('철수 예약을 먼저 취소하세요.');
+    cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
+    $('aimCancel').hidden=false;$('aimCancel').textContent=cp.mode==='move'?'이동할 칸 선택　×':'적 엘리트 또는 제압할 칸 선택　×';
   });
 }
 $('drawerClose').onclick=hidePanels;$('manifestBtn').onclick=showManifest;
