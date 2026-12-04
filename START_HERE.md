@@ -1,4 +1,4 @@
-# CORIUM v0.89 · 테리토스 원정
+# CORIUM v0.90 · 테리토스 원정
 
 개발 기준은 비공개 GitHub `parckchangyu/Corium-beta`의 `main`이다. BETA 자동 배포와 장비 이전은 [독립 BETA 운영](docs/BETA_HOSTING.md)을 따른다.
 

@@ -195,8 +195,10 @@ def play(page, width, height, capture=None):
       state.hand=['U09'];hidePanels()""")
     touch_hull()
     ore=page.evaluate('state.corium[0]')
-    page.locator('[data-carrier-page=recall]').tap()
-    page.locator('[data-recall=U01]').tap()
+    assert page.locator('[data-carrier-page=recall],[data-recall]').count()==0
+    page.locator('[data-slot="0"]').tap()
+    if capture:page.screenshot(path=str(capture/'elite-recall.png'))
+    page.locator('.eliteDock [data-recall=U01]').tap()
     assert page.evaluate("state.phase==='command'&&state.boarders.length===1&&!state.captains.some(c=>c.live&&c.id==='U01')&&state.hand.includes('U01')")
     assert page.evaluate('state.corium[0]')==ore
     page.locator('[data-slot="0"]').tap()
@@ -286,10 +288,9 @@ def play(page, width, height, capture=None):
       window.homeCell={x:returning.x,y:returning.y};
       const entry=neighbors(returning.x,returning.y).find(p=>valid(p.x,p.y)&&!isBaseCell(0,p)&&!state.captains.some(u=>u.live&&cellKey(u)===cellKey(p)));
       Object.assign(returning,entry);if(!entry||!planMove(returning,homeCell))throw Error('no route to berth');phaseAction()""")
-    touch_hull()
-    page.locator('[data-carrier-page=recall]').tap()
-    recall=page.locator('[data-recall=U01]')
-    # Keep the carrier tab open while the unit walks back onto its own base.
+    page.locator('[data-slot="0"]').tap()
+    recall=page.locator('.eliteDock [data-recall=U01]')
+    # The selected elite's open command panel tracks the real berth as it moves.
     assert recall.is_disabled()
     page.evaluate("realTick(.05)")
     assert recall.is_enabled()
@@ -364,6 +365,7 @@ def check_combined_orders(page,capture):
         assert page.evaluate('selection.id')==uid
         name=page.evaluate('selection.name')
         portrait=page.get_by_role('button',name=name+' 토큰 살펴보기')
+        assert page.locator('.eliteDock [data-recall]').count()==int(uid=='U01')
         bounds=portrait.bounding_box()
         assert min(bounds['width'],bounds['height'])>=44
         portrait.tap()

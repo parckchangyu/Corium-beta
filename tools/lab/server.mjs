@@ -92,7 +92,7 @@ function activeFleets(){
 }
 function labEconomy(id){
   const current=store.economy(id)||store.defaultEconomy;
-  return {...current,deliveryHealPercent:current.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent,mineCrowdingPercent:current.mineCrowdingPercent??store.defaultEconomy.mineCrowdingPercent,factions:current.factions||store.defaultEconomy.factions};
+  return {...current,trooperCombat:{...store.defaultEconomy.trooperCombat,...current.trooperCombat},deliveryHealPercent:current.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent,mineCrowdingPercent:current.mineCrowdingPercent??store.defaultEconomy.mineCrowdingPercent,factions:current.factions||store.defaultEconomy.factions};
 }
 function state(){
   const s=store.get(),history=store.db.prepare('SELECT * FROM history ORDER BY n DESC LIMIT 100').all();
@@ -163,6 +163,9 @@ function compare(from,to){
   const changes=b.flatMap((u,i)=>stats.filter(k=>a[i][k]!==u[k]).map(k=>({id:u.id,name:u.name,stat:k,from:a[i][k],to:u[k]})));
   const x=store.economy(from)||store.defaultEconomy,y=store.economy(to)||store.defaultEconomy;
   function row(name,stat,old,value){if(old!==value)changes.push({name,stat,from:old,to:value})}
+  for(const [k,label] of Object.entries({hpPerLevel:'전투 강화당 체력',contactDamage:'엘리트 접촉 공격력',eliteDamageTakenPercent:'엘리트에게 받는 피해(%)'})){
+    row('트루퍼',label,x.trooperCombat?.[k]??store.defaultEconomy.trooperCombat[k],y.trooperCombat?.[k]??store.defaultEconomy.trooperCombat[k]);
+  }
   row('트루퍼','생산 비용',x.recruitCost,y.recruitCost);
   row('트루퍼','납품 회복률(%)',x.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent,y.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent);
   row('광산','추가 트루퍼당 소요 시간 증가(%)',x.mineCrowdingPercent??store.defaultEconomy.mineCrowdingPercent,y.mineCrowdingPercent??store.defaultEconomy.mineCrowdingPercent);
@@ -253,7 +256,7 @@ const server=http.createServer(async(req,res)=>{
   }
   check(req.method==='GET'||req.method==='HEAD','허용되지 않는 요청',405);
   if(route==='/'||route==='/game')return reply(res,302,'','text/plain',{Location:playUrl(store.get())});
-  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v0.89-Studio.zip');
+  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v0.90-Studio.zip');
   if(route==='/lab'||route==='/lab/')return serve(res,assets,'index.html');
   if(route.startsWith('/ops/'))return serve(res,assets,route.slice(5));
   if(route.startsWith('/playtest/'))return serve(res,path.join(dist,'playtest'),route.slice(10)||'index.html');

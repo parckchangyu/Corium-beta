@@ -1,0 +1,29 @@
+// Paired economic trials. Mirror the faction, deck, draw seed and map, then swap commanders.
+import {readRoster,readEconomy,scenarioFor,simulate,shippedDist} from './sim.mjs';
+const [variant='baseline',partition='train',requested='6',investment='combat',opponent='combined']=process.argv.slice(2);
+const candidates={
+  baseline:{hpPerLevel:12,contactDamage:16,eliteDamageTakenPercent:100},
+  drill:{hpPerLevel:10,contactDamage:16,eliteDamageTakenPercent:100},
+  precision:{hpPerLevel:12,contactDamage:14,eliteDamageTakenPercent:100},
+  light:{hpPerLevel:10,contactDamage:12,eliteDamageTakenPercent:110},
+  field:{hpPerLevel:8,contactDamage:9,eliteDamageTakenPercent:125},
+  heavy:{hpPerLevel:6,contactDamage:7,eliteDamageTakenPercent:145}
+};
+if(!(variant in candidates)||!['train','holdout'].includes(partition)||!['combat','mining','bank'].includes(investment)||!['combined','campaign'].includes(opponent))throw Error('Invalid trial');
+const units=readRoster(),economy={...readEconomy(),trooperCombat:candidates[variant]};
+const pairs=Number(requested),factions=['union','black_comet','astra'];
+if(!Number.isInteger(pairs)||pairs<1)throw Error('Expected a positive pair count');
+for(let i=0;i<pairs;i++){
+  const faction=factions[i%3],stage=1+(i*5+Math.floor(i/3)*2)%9;
+  const common=scenarioFor({units,factionIds:[faction],mirrors:true,stage,seed:89090,economy},i,0,partition);
+  for(const pure of [0,1]){
+    const scenario={...common,decks:[common.decks[0],common.decks[0]],deckSeeds:[common.deckSeeds[0],common.deckSeeds[0]],
+      commanders:pure?[opponent,'crew']:['crew',opponent],policy:opponent==='campaign'?'campaign-ai':'interdiction',investment};
+    const match=simulate({units,scenario,engineDir:shippedDist}),mixed=1-pure;
+    if(match.eliteCounts[pure]!==0)throw Error('Crew-only seat deployed an elite');
+    console.log(JSON.stringify({variant,partition,investment,opponent,pair:i,pure,faction,stage,sites:scenario.sites,first:scenario.firstSide,
+      result:match.winner==null?match.outcome:match.winner===pure?'crew':'combined',reason:match.reason,
+      elitePurchases:match.eliteCounts[mixed],crewUpgrades:match.investment[pure],mixedUpgrades:match.investment[mixed],
+      deposits:match.deposits,ore:match.corium,round:match.round,seconds:match.seconds}));
+  }
+}

@@ -77,7 +77,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.89',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.90',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -110,7 +110,42 @@ export function driveMatch(options) {
       for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes.charCodeAt(i),16777619);
       snapshots.push([tickIndex,(hash>>>0).toString(16).padStart(8,'0')]);
     }
+    // Controlled economic trials use identical spending policies except for buying elites.
+    // Each decision uses the live prices, capacity, legal berths and existing tactical AI.
+    function economicOrders(side,policy){
+      if(state.ready[side])return;
+      const crew=()=>activeTroops(side).length,up=state.upgrades[side];
+      const elites=()=>state.captains.filter(c=>c.live&&c.side===side);
+      const funds=()=>state.corium[side],recruit=state.economy.recruitCost;
+      if(crew()<2)produceTrooper(side);
+      if(policy==='combined'){
+        const hand=side?state.enemyHand:state.hand;
+        const available=hand.filter(id=>canRedeploy(side,id)).sort((a,b)=>unitById(a).cost-unitById(b).cost||a.localeCompare(b));
+        const berth=border(state.site[side]).find(p=>deploymentCell(side,p));
+        if(elites().length<2&&available.length&&berth)deployElite(side,available[0],berth);
+        for(const cp of elites().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,true);
+        if(!elites().length&&available.length){state.ready[side]=true;return}
+      }
+      if(options.investment==='bank'){
+        // A lean opening stops spending once ore starts to accumulate.
+        if(crew()<3||state.round<=3&&crew()<5)produceTrooper(side);
+        if(state.round<=6&&up[1]<2&&funds()>=troopUpgradePrice(side,1)+recruit)applyTrooperUpgrade(side,1);
+        if(state.round<=5&&up[0]<1&&funds()>=troopUpgradePrice(side,0)+recruit)applyTrooperUpgrade(side,0);
+        state.ready[side]=true;return;
+      }
+      const military=options.investment==='combat',maxCrew=military?8:10;
+      if(funds()<CFG.goal*.70){
+        if(crew()<Math.min(5,troopCapacity(side)))produceTrooper(side);
+        const levels=military?[4,2]:[2,4];
+        const preference=military?[0,1]:[1,0];
+        for(const i of preference)if(up[i]<levels[i]&&funds()>=troopUpgradePrice(side,i)+recruit)applyTrooperUpgrade(side,i);
+        if(crew()>=troopCapacity(side)&&crew()<maxCrew&&funds()>=(troopUpgradePrice(side,2)??Infinity)+recruit)applyTrooperUpgrade(side,2);
+        if(crew()<maxCrew)produceTrooper(side);
+      }
+      state.ready[side]=true;
+    }
     function pickOrders(side){
+      if(options.commanders&&options.commanders[side]!=='campaign'){economicOrders(side,options.commanders[side]);return}
       if(typeof orderEliteAI==='function'){
         AIplan(side,options.policy!=='campaign-ai');return;
       }
@@ -154,6 +189,8 @@ export function driveMatch(options) {
     const outcome=timeout?'timeout':draw?'draw':state.winner===0?'win':'loss';
     return {outcome,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
       reason:state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal',
+      ...(options.commanders?{investment:state.upgrades.map(a=>a.slice()),crewBought:state.spawns.map(n=>n-3),
+        eliteCounts:[0,1].map(side=>state.captains.filter(c=>c.side===side&&!c.boss).length)}:{}),
       snapshots,round:state.round,seconds:ticks*BATTLE_STEP,corium:state.corium.slice(),deployed:state.captains.map(c=>c.id),
       ...(state.passiveMetrics?{passives:state.passiveMetrics,
         survival:state.captains.map(c=>({id:c.id,role:c.role,seconds:(c.removedAt??state.elapsed)-c.deployedAt})),

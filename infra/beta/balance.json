@@ -1,8 +1,14 @@
 {
-  "version": "b875c67f95a2ca529a29240058618ee1b114d80fb1c979f3d4e27571c9810f16",
+  "version": "4751434b4c10c78ac5664b3f43c54e614ec17791cfb6e068756377ffd4201576",
   "economy": {
     "recruitCost": 50,
     "mineCrowdingPercent": 10,
+    "deliveryHealPercent": 30,
+    "trooperCombat": {
+      "hpPerLevel": 10,
+      "contactDamage": 16,
+      "eliteDamageTakenPercent": 100
+    },
     "capacity": [
       5,
       7,

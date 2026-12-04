@@ -158,29 +158,19 @@ function commandDock(identity,summary,actions){
 function renderCarrier(){
   if(popup!=='carrier')return;
   const routes=state.mineSelection[0],ops=carrierPage==='ops';
-  const tabs='<div class="carrierTabs">'+[['ops','운용'],['up','강화'],['recall','철수']].map(([id,name])=>
+  const tabs='<div class="carrierTabs">'+[['ops','운용'],['up','강화']].map(([id,name])=>
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
   const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="광산 ${i+1} 경로">${icon('mine')}${i+1}<small data-assigned></small></button>`).join('');
   const tools=ops?recruit+`<div class="actionSet"><small>채굴 경로 · 균등 배정</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
-  commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+(carrierPage==='recall'?'':tools)+'</div>');
+  commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 · 불사 · 채굴 전담</small>');
   if(ops&&state.phase==='command')modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small class="berthTip">빈 부두 탭 · 이동 예약</small>');
   for(const button of modal.querySelectorAll('[data-carrier-page]'))button.onclick=()=>{
     carrierPage=button.dataset.carrierPage;uiSound('open');renderCarrier();
   };
-  if(carrierPage==='recall'){
-    modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small>베이스에서 즉시 철수</small>');
-    modal.querySelector('.carrierTray').onclick=e=>{
-      const button=e.target.closest('[data-recall]');
-      if(!button||button.disabled)return;
-      const cp=state.captains.find(u=>u.live&&!u.side&&u.id===button.dataset.recall);
-      if(withdrawElite(0,cp)){toast(cp.name+' 철수'+(state.phase==='command'?' · 다음 커맨드부터 출격':''));updateHUD()}
-    };
-    carrierReadout='';syncCarrier();return;
-  }
   if(ops){
     modal.querySelector('[data-hand]').onclick=showDrawer;
     modal.querySelector('[data-recruit]').onclick=()=>{
@@ -199,21 +189,12 @@ function renderCarrier(){
 }
 function syncCarrier(){
   const modal=$('modal'),count=activeTroops(0).length,cap=troopCapacity(0),money=state.corium[0],up=state.upgrades[0];
-  const recall=carrierPage==='recall'?state.captains.filter(cp=>cp.live&&!cp.side):null;
-  const availability=recall?.map(cp=>cp.id+canWithdraw(cp)).join('/');
   const assigned=carrierPage==='ops'?state.mines.map(()=>0):[];
   if(assigned.length)for(const t of state.troops)if(!t.side&&t.hp>0&&t.mine!=null)assigned[t.mine]++;
-  const key=[carrierPage,count,cap,money,...up,...assigned,state.pause,availability].join('|');
+  const key=[carrierPage,count,cap,money,...up,...assigned,state.pause].join('|');
   if(key===carrierReadout)return;
   carrierReadout=key;
   modal.querySelector('[data-crew]').textContent=`TROOPER ${count} / ${cap} · LV.${1+up[2]}`;
-  if(recall){
-    const tray=modal.querySelector('.carrierTray');
-    if(tray.dataset.availability===availability)return;
-    tray.dataset.availability=availability;
-    tray.innerHTML=recall.map(cp=>`<button data-recall="${cp.id}" ${canWithdraw(cp)?'':'disabled'}>${cp.name}</button>`).join('')||'<small>출격한 엘리트가 없습니다.</small>';
-    return;
-  }
   const cost=state.economy.recruitCost,recruit=modal.querySelector('[data-recruit]');
   if(recruit){
     for(const button of modal.querySelectorAll('[data-mine]')){
@@ -229,7 +210,7 @@ function syncCarrier(){
     const i=Number(button.dataset.up),price=troopUpgradePrice(0,i);
     button.disabled=!canManageField()||price==null||money<price;
     button.querySelector('span').textContent='Lv.'+(up[i]+(i===2?1:0));
-    button.querySelector('small').textContent=price==null?'최대 레벨':i===2?`${cap} → ${state.economy.capacity[up[2]+1]}기`:i===1?'채굴 속도 +12%p':'HP +12 · 공격 +2 · 방어 +2%p';
+    button.querySelector('small').textContent=price==null?'최대 레벨':i===2?`${cap} → ${state.economy.capacity[up[2]+1]}기`:i===1?'채굴 속도 +12%p':`HP +${state.economy.trooperCombat.hpPerLevel} · 공격 +2 · 방어 +2%p`;
     button.querySelector('em').textContent=price==null?'':`◇${price}`+(money<price?' · 부족':'');
   }
 }
@@ -313,6 +294,8 @@ function syncCaptain(){
   if(!cp?.live){hidePanels();return}
   const m=$('modal'),health=m.querySelector('[data-health]');if(!health)return;
   const hp=Math.ceil(cp.curhp)+' / '+cp.hp;if(health.textContent!==hp)health.textContent=hp;
+  const recall=m.querySelector('[data-recall]');
+  if(recall)recall.disabled=!canWithdraw(cp);
   const btn=m.querySelector('[data-skills]'),s=FieldAbilities.status(cp);
   if(skillState==='COOLDOWN'&&s.name==='READY'){btn.animate?.([{filter:'brightness(1.8)'},{filter:'none'}],{duration:280});audio('recharge')}
   if(skillState!==s.name){skillState=s.name;btn.dataset.status=s.name;btn.title=s.name==='COMING SOON'?'개발 예정':cp.active}
@@ -328,7 +311,8 @@ function renderCaptain(){
   closeEliteInfo();const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
     ['move','attack'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(i?'strike':'move')}${i?'공격':'이동'}</button>`).join('')+
-    '<button data-skills aria-label="액티브 스킬"><i>'+icon('spark')+'<em></em></i>액티브</button>';
+    '<button data-skills aria-label="액티브 스킬"><i>'+icon('spark')+'<em></em></i>액티브</button>'+
+    (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}철수</button>`:'');
   commandDock(cp.name,cp.side?'적군':'아군',actions);
   const modal=$('modal');modal.classList.add('eliteDock');skillState='';
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);
@@ -342,6 +326,11 @@ function renderCaptain(){
   };
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-health></small>');
   modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfoHold);
+  const recall=modal.querySelector('[data-recall]');
+  if(recall)recall.onclick=()=>{
+    if(!withdrawElite(0,cp))return;
+    hidePanels();toast(cp.name+' 철수'+(state.phase==='command'?' · 다음 커맨드부터 출격':''));updateHUD();
+  };
   modal.querySelector('[data-skills]').onclick=e=>{
     const s=FieldAbilities.skillFor(cp);
     if(cp.side||!s||!['READY','TARGETING'].includes(FieldAbilities.status(cp).name)){

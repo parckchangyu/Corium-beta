@@ -356,7 +356,7 @@ test('action hand shuffle excludes deployed elites and preserves the eight-card 
   run("startBase({openingFunds:[2000,300]});phaseAction();const id=state.hand[0];deployElite(0,id,border(0)[0]);let ore=state.corium[0];");
   assert.ok(run('shuffleFieldHand() && state.corium[0]===ore-50 && !state.hand.includes(id) && new Set([...state.hand,...state.library,id]).size===8'));
   run('let live=state.troops[0],foe=state.troops[3];live.hp-=10;const old=live.hp;');
-  assert.ok(run('applyTrooperUpgrade(0,0,100) && live.hp===old+12 && live.maxhp===122 && foe.maxhp===110'));
+  assert.ok(run('applyTrooperUpgrade(0,0,100) && live.hp===old+10 && live.maxhp===120 && foe.maxhp===110'));
   assert.ok(run("applyTrooperUpgrade(0,1,100)&&applyTrooperUpgrade(0,2,150)&&state.upgrades[0].join()==='1,1,1'"));
   run('state.pause=true');assert.equal(run('shuffleFieldHand()||applyTrooperUpgrade(0,0,100)'),false);
 });
@@ -384,6 +384,18 @@ test('both sides buy live crew at their current berth and expand without receivi
     assert.ok(run('activeTroops(side).length===5&&state.corium[side]===0&&dead.hp===0'));
   }
 });
+test('BETA and custom LAB upgrade health use the pinned combat profile for veterans and recruits',()=>{
+  for(const hpPerLevel of [10,8]){
+    const r=engine();
+    r(`const economy=defaultTrooperEconomy();economy.trooperCombat={hpPerLevel:${hpPerLevel},contactDamage:11,eliteDamageTakenPercent:125};
+      startBase({economy,openingFunds:[5000,5000]});const miner=activeTroops(0)[1];
+      miner.hp=30;applyTrooperUpgrade(0,0);applyTrooperUpgrade(0,0);produceTrooper(0);
+      const foe=makeCaptain('B01',1,miner.x,miner.y);state.captains=[foe];
+      const impacts=[];resolveTrooperHits(new Map([[foe,[miner]]]),impacts)`);
+    assert.ok(r(`miner.maxhp===110+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
+    assert.ok(r('Math.abs(impacts[0].damage-11*(1-foe.defense))<1e-8&&Math.abs(impacts[1].damage-foe.atk*.3*.96*1.25)<1e-8'));
+  }
+});
 test('elapsed time never replaces casualties when only the foremen and 49 ore remain',()=>{
   const run=engine();run(`startBase({openingFunds:[49,49]});state.mineSelection=[[false,false,false],[false,false,false]];
     for(let i=0;i<600;i++)tick(.05)`);
@@ -398,7 +410,7 @@ test('delivery heals upgraded HP once and loaded miners return even with all rou
     const cash=state.corium[0];troopStep(t,.72,new Map())`);
   assert.ok(run("t.x===7&&t.hp===2&&state.corium[0]===cash"));
   run('troopStep(t,.72,new Map())');
-  assert.ok(run("Math.abs(t.hp-38.6)<1e-8&&t.maxhp===122&&t.healedAt===state.elapsed&&t.carry===0&&t.mode==='to'&&state.corium[0]===cash+10"));
+  assert.ok(run("t.hp===38&&t.maxhp===120&&t.healedAt===state.elapsed&&t.carry===0&&t.mode==='to'&&state.corium[0]===cash+10"));
   run("t.hp=1;t.mode='back';delete t.healedAt;troopStep(t,.72,new Map())");
   assert.ok(run('t.hp===1&&t.healedAt==null&&state.corium[0]===cash+10'));
   run("Object.assign(t,{hp:0,carry:10,mode:'back'});troopStep(t,.72,new Map())");
