@@ -65,14 +65,20 @@ test('the displayed footfall follows distance across tile handoffs',()=>{
 test('camera and touch picking agree on every cell in all four orientations', () => {
   const getPoint = code('battle-v15.js').split('function localPoint')[1].split('function onCarrierHull')[0];
   const world = vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js') +
-    ';({env:TerritosWorld.envFor, pose:TerritosWorld.pose, picker:env=>{const viewEnv=()=>env;return function localPoint' + getPoint + '}})',{atob});
+    ';({env:TerritosWorld.envFor, pose:TerritosWorld.pose, picker:(env,selection=null,selectedTag=null)=>{const viewEnv=()=>env;return function localPoint' + getPoint + '}})',{atob});
   for (const [w,h] of [[844,390],[1366,768]]) for(let turn=0;turn<4;turn++) {
     const state = {site:[turn,(turn+2)%4]};
     const env = world.env(w,h,state,1,false,{zoom:1.25,dx:14,dy:-23});
     const pick = world.picker(env);
+    const planning=[world.picker(env,{mode:"move"}),world.picker(env,null,"U01")];
     for(let x=0;x<8;x++)for(let y=0;y<8;y++){
       const p=env.point(x+.12,y-.15), hit=pick(p.x,p.y);
       assert.ok(hit.x===x && hit.y===y);
+      const tile=env.gridPoint(x+.45,y-.45);
+      for(const choose of planning){
+        const cell=choose(tile.x,tile.y);
+        assert.equal(cell.x,x);assert.equal(cell.y,y);
+      }
     }
     const own=world.pose(env,0), enemy=world.pose(env,1);
     assert.ok(own.y > enemy.y);
@@ -144,6 +150,30 @@ test('continuous orbit keeps projected taps invertible in both directions and se
     const reduced=w.envFor(844,390,scene,1,false,cam,10.5);
     assert.deepEqual(reduced.point(3,5),rest.point(3,5));
     preference.matches=false;
+  }
+});
+
+test('tactical cells share straight edges and their painted interiors pick the same cell on all 20 relief maps',()=>{
+  const world=vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+';TerritosWorld',{atob});
+  const delta=(a,b)=>[b.x-a.x,b.y-a.y];
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
+  for(let stage=1;stage<=20;stage++)for(let site=0;site<4;site++)for(const age of [.37,1.2]){
+    const scene={site:[site,(site+2)%4],voyages:[{from:(site+3)%4,delta:1,at:0}]};
+    const e=world.envFor(844,390,scene,stage,false,{zoom:1.4,dx:11,dy:-8},age);
+    const p=e.gridPoint,alongX=delta(p(0,0),p(1,0)),alongY=delta(p(0,0),p(0,1));
+    let min=Infinity,max=-Infinity;
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      const corner=p(x-.5,y-.5);
+      delta(corner,p(x+.5,y-.5)).forEach((d,i)=>close(d,alongX[i]));
+      delta(corner,p(x-.5,y+.5)).forEach((d,i)=>close(d,alongY[i]));
+      for(const [dx,dy] of [[0,0],[-.49,-.49],[-.49,.49],[.49,-.49],[.49,.49]]){
+        const at=p(x+dx,y+dy),hit=e.pickGrid(at.x,at.y);
+        assert.equal(hit.x,x);assert.equal(hit.y,y);
+      }
+      const height=p(x,y).y-e.point(x,y).y;
+      min=Math.min(min,height);max=Math.max(max,height);
+    }
+    assert.ok(max-min>1,'the physical terrain retains its relief');
   }
 });
 

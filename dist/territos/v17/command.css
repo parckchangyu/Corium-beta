@@ -37,7 +37,7 @@
 details{margin:14px 0;color:#b9cfc9;font-size:13px}summary{cursor:pointer;padding:7px 0}.settingRow{max-width:680px;border-bottom:1px solid var(--hair);padding:10px 0}.settingRow b{color:var(--lime)}#legacyForm{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}#legacyForm label{display:grid;gap:3px}#legacyForm input{background:#132c32;border:1px solid var(--hair);color:white;padding:6px}
 #app:has(#main:not(.hide)) :is(#fieldLocation,#readyBtn,#aimCancel){visibility:hidden}
 #fieldLocation{position:absolute;left:max(16px,env(safe-area-inset-left),2.6vw);top:max(12px,env(safe-area-inset-top),3vh);color:#eff6ed;pointer-events:none;text-shadow:0 2px 5px #041723}#fieldName{display:block;font-size:clamp(16px,1.8vw,28px);margin-top:5px}.overline{font-size:10px}
-#hud{width:min(37vw,520px);top:max(8px,env(safe-area-inset-top),1.8vh);padding:0;background:none;border:none;box-shadow:none;border-radius:0;text-shadow:0 2px 5px #001720;gap:12px}#hud .center{position:relative;flex:0 1 114px}#hud .score{white-space:nowrap;flex:1;text-align:center;color:#f3f7ef}#hud .score small{display:block;font-size:clamp(10px,1vw,15px);color:#e1eedf;margin-bottom:2px}.ally,.foe{display:inline-block;margin-right:4px}.ally{width:7px;height:7px;border-block:2px solid #8aebea}.foe{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #ff9983}.score b{font:750 clamp(18px,2vw,32px)/1 var(--mono)}.resourceGem{display:inline-block;width:7px;height:9px;transform:rotate(25deg);background:#e0a1ff;clip-path:polygon(50% 0,100% 30%,70% 100%,10% 70%);margin-left:5px}#timerText{font:700 clamp(21px,2.2vw,37px)/1 var(--mono);letter-spacing:-.075em}#phaseLabel{font-size:clamp(10px,.8vw,13px);font-weight:700;letter-spacing:.04em;color:var(--lime);white-space:nowrap}#timebar{height:2px;margin-top:4px;background:#acc5bf59}#timefill{background:var(--lime)}
+#hud{display:grid;grid-template-columns:minmax(0,1fr) clamp(80px,11vw,114px) minmax(0,1fr);width:min(37vw,520px);top:max(8px,env(safe-area-inset-top),1.8vh);padding:0;background:none;border:none;box-shadow:none;border-radius:0;text-shadow:0 2px 5px #001720;gap:12px}#hud .center{position:relative}#hud .score,#hud .score:last-child{white-space:nowrap;text-align:center;color:#f3f7ef}.score b{font:750 clamp(18px,2vw,32px)/1 var(--mono)}.resourceGem{display:inline-block;width:7px;height:9px;transform:rotate(25deg);background:#e0a1ff;clip-path:polygon(50% 0,100% 30%,70% 100%,10% 70%);margin-left:5px}#timerText{font:700 clamp(21px,2.2vw,37px)/1 var(--mono);letter-spacing:-.075em}#phaseLabel{font-size:clamp(10px,.8vw,13px);font-weight:700;letter-spacing:.04em;color:var(--lime);white-space:nowrap}#timebar{height:2px;margin-top:4px;background:#acc5bf59}#timefill{background:var(--lime)}
 .oreRead{display:inline-flex;gap:2px;align-items:baseline;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #0b1824}
 .oreRead .resourceGem{align-self:center}
 .score .oreRead b{color:#f2eff2;color:color-mix(in srgb,#f2eff2, #ffcf65 var(--ore-progress))}
@@ -271,7 +271,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .practiceMode input{width:7em}.practiceMode input,.practiceMode button{min-height:40px}
 
 #regionStatus{display:block;margin-top:4px;color:#f6d6a7;font-size:clamp(9px,1vw,13px);line-height:1.3}#regionStatus[hidden]{display:none}
-.score .hullRead{display:block;font:600 clamp(8px,.9vw,12px)/1.3 system-ui;color:#c1d5d6;white-space:nowrap}
+.score .hullRead{display:block;margin-top:clamp(4px,.8vh,7px);font:600 clamp(8px,.9vw,12px)/1.3 system-ui;color:#c1d5d6;white-space:nowrap}
 .hullRead i{display:block;width:100%;height:2px;margin-top:2px;background:linear-gradient(to right,#96e3da var(--hp),#425660 var(--hp))}
 #score1 .hullRead i{background:linear-gradient(to right,#e9aa91 var(--hp),#534952 var(--hp))}
 .routeRow>div{min-width:0}.routeRow button{min-width:0}
@@ -342,7 +342,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteDock .unitDone span{font-size:10px}
 .eliteDock .unitDone[aria-pressed=true]{color:#99b6af}
 .manifestList [data-fallen=true] img{filter:grayscale(1);opacity:.72}
-@media(max-width:700px){.eliteDock .unitDone{min-width:32px;padding-inline:3px}.eliteDock .cmdClose{min-width:24px}}
+@media(max-width:700px){.eliteDock .unitDone{min-width:32px;padding-inline:3px}}
 
 .eliteDock .strikeCount{
   position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);

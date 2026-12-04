@@ -1,4 +1,10 @@
-# CORIUM v1.103 개발·검증 현황
+# CORIUM v1.104 개발·검증 현황
+
+## BETA v1.104
+
+이동·공격·출격·스킬 표시는 경로 화살표와 같은 평면을 사용한다. 터치도 이 평면에서 판정하고 유닛과 광산은 원래 지면에 배치한다. [해안](research/grid-v1104/coast.webp) · [채석장](research/grid-v1104/quarry.webp)
+
+상단 점수판에서 양쪽 세력 이름을 빼고 점수와 캐리어 체력 사이에 4~7px 간격을 두었다. 엘리트 명령창은 빈 칸을 눌러 닫고 오른쪽 끝에서 완료한다. 모바일 가로 Chromium과 WebKit에서 확인했다. [명령창과 점수판](research/grid-v1104/hud.webp)
 
 ## BETA v1.103
 

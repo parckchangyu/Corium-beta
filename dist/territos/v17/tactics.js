@@ -221,18 +221,18 @@ function updateHUD(){
   if(popup==='manifest')syncManifest();
   if(popup==='captain')syncCaptain();
   const section=action?(state.captains.some(u=>u.live&&currentCommand(u)==='move')?1:2):0;
-  const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction].join('|');
+  const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
   $('timefill').style.width=100*Math.max(0,state.left)/(action?15:30)+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
-  const rival=state.teams[1],region=$('regionStatus');
+  const region=$('regionStatus');
   region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
-  for(const [side,f] of [[0,prefFaction],[1,rival]]){
+  for(const side of [0,1]){
     const ore=Math.floor(state.corium[side]),fraction=Math.max(0,Math.min(1,ore/CFG.goal));
     const amount=ore.toLocaleString('ko-KR'),goal=CFG.goal.toLocaleString('ko-KR');
     const score=$('score'+side),fresh=scoreMatch[side]!==state;
     if(fresh){
-      score.innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><span class="oreRead" role="img"><b></b><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
+      score.innerHTML=`<span class="oreRead" role="img"><b></b><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
       scoreMatch[side]=state;
     }
     const oreRead=score.querySelector('.oreRead'),num=oreRead.firstElementChild;
@@ -273,8 +273,7 @@ function showCarrier(){
 }
 function commandDock(identity,summary,actions){
   const m=$('modal'),opening=!m.classList.contains('open')||m.dataset.life==='closing';m.className='open actionDock';if(opening)Feedback.open(m);
-  m.innerHTML=`<div class="commandName"><small>${summary}</small><strong>${identity}</strong></div><div class="commandActions">${actions}</div><button class="cmdClose" aria-label="명령 닫기">×</button>`;
-  m.querySelector('.cmdClose').onclick=hidePanels;
+  m.innerHTML=`<div class="commandName"><small>${summary}</small><strong>${identity}</strong></div><div class="commandActions">${actions}</div>`;
 }
 function renderCarrier(){
   if(popup!=='carrier')return;
@@ -287,6 +286,8 @@ function renderCarrier(){
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
+  modal.insertAdjacentHTML('beforeend','<button class="cmdClose" aria-label="캐리어 명령 닫기">×</button>');
+  modal.lastElementChild.onclick=hidePanels;
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 · 불사 · 채굴 전담</small>');
   if(ops&&state.phase==='command')modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small class="berthTip">빈 부두 탭 · 이동 예약</small>');
   for(const button of modal.querySelectorAll('[data-carrier-page]'))button.onclick=()=>{
