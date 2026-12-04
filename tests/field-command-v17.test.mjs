@@ -1665,3 +1665,67 @@ test('match statistics conserve HP and corium across simultaneous damage, full a
   assert.equal(run('sh.damageBlocked'),20);
   assert.equal(run('state.squadIds[0].length'),6);assert.equal(run('state.squadIds[1][0]'),'A01');
 });
+
+test('a manual action-phase skill releases immediately during movement and consumes only its own reservation',()=>{
+  const run=engine();run(`start();state.mines=[];state.obstacles=[];state.phase='action';
+    const a=makeCaptain('U05',0,3,3),b=makeCaptain('U06',0,3,4);
+    state.captains=[a,b];a.activeSkills=['C07','C08','FB02'];a.commands=['move','skill/C07','attack'];a.actionIndex=0;
+    a.skillTargets={'skill/C07':b};a.actionAt=1.5;a.commandComplete=true;`);
+  assert.ok(run("FieldAbilities.playerSkill(0,a,b,'C07')"));
+  assert.ok(run("SeasonActives.current(b,'shield').strength>0 && !state.castQueue.length"));
+  assert.ok(run("a.commands.join(',')==='move,attack' && a.actionIndex===0 && a.actionAt===1.5"));
+  assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C07')"),false);
+  run('state.pause=true');assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C08')"),false);
+  run("state.pause=false;state.obstacles=[[3,4]];b.y=5");assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C08')"),false);
+  run("state.obstacles=[];a.faction='black_comet';a.activeSkills=['FB02'];const at={x:4,y:3}");
+  assert.ok(run("FieldAbilities.playerSkill(0,a,at,'FB02') && state.zones[0].effect==='bomb' && !state.skillMetrics.FB02.damage"));
+});
+
+test('published skill discovery follows registry, release tuning, holder changes and Korean sorting',()=>{
+  const run=engine();run("const Expedition={available:()=>[{id:'s1'}]};"+source('v17/skill-catalog.js'));
+  assert.deepEqual(Array.from(run("['active','passive'].map(k=>SkillCatalog.entries().filter(s=>s.kind===k).length)")),[20,23]);
+  run(`start();globalThis.CORIUM_RELEASE={economy:{skills:{C01:{range:4}},rolePassives:{aid:.09}}};state.economy.skills.C01.range=1;
+    const fresh=()=>SkillCatalog.entries();const base={target:'self',cooldownRounds:2,name:'가나다',description:'검증 전용',apply(){}};
+    for(const [id,opt] of [['zNEW',{}],['aNEW',{}],['hiddenSkill',{hidden:true}],['laterSkill',{season:'s2'}],['offSkill',{enabled:false}]]){
+      FieldAbilities.registerSkill({...base,id,...opt})
+    }
+    const u=UNITS[0];u.activeSkills.push('aNEW');
+  `);
+  assert.equal(run("fresh().find(s=>s.id==='C01').range"),4);
+  assert.match(run("fresh().find(s=>s.id==='aid').description"),/9%/);
+  assert.equal(run("fresh().filter(s=>['hiddenSkill','laterSkill','offSkill'].includes(s.id)).length"),0);
+  assert.equal(run("SkillCatalog.filter(fresh(),{kind:'active',query:'검증 전용'}).map(s=>s.id).join()"),'aNEW,zNEW');
+  assert.equal(run("SkillCatalog.filter(fresh(),{kind:'active',query:u.name}).some(s=>s.id==='aNEW')"),true);
+  run("u.activeSkills=u.activeSkills.filter(id=>id!=='aNEW');globalThis.CORIUM_RELEASE.economy.skills.aNEW={name:'힣',range:2}");
+  assert.equal(run("fresh().find(s=>s.id==='aNEW').holders.length"),0);
+  assert.equal(run("fresh().at(-1).id"),'aNEW');
+  run("globalThis.CORIUM_RELEASE.economy.skills.aNEW.released=false");
+  assert.equal(run("fresh().some(s=>s.id==='aNEW')"),false);
+});
+
+test('isolated five-cell previews match direct field damage, recovery and status strength and replay deterministically',()=>{
+  for(const id of ['C01','C06','C07','C05']){
+    const field=engine(),demo=engine();
+    for(const run of [field,demo])run(`start();state.obstacles=[];state.mines=[];state.troops=[];state.captains=[];state.phase='action';
+      const published=UNITS.filter(u=>FieldAbilities.activeList(u).some(s=>s.id==='${id}')).sort((a,b)=>a.name.localeCompare(b.name,'ko-KR'));
+      const casterId=published[0].id;`);
+    demo(`globalThis.addEventListener=()=>{};globalThis.cancelAnimationFrame=()=>{};
+      globalThis.frameElement={isConnected:true};globalThis.matchMedia=()=>({matches:false});
+      globalThis.EliteMotion={preload:()=>null};globalThis.structuredClone=o=>JSON.parse(JSON.stringify(o));
+      globalThis.nextPaint=null;requestAnimationFrame=cb=>{nextPaint=cb;return 1};c.clientWidth=0;`);
+    // The preview loads its own sound bridge in a fresh browsing context. The engine harness already provides sound.
+    demo(source('v17/skill-demo.js').slice(source('v17/skill-demo.js').indexOf('globalThis.SkillDemo=')));
+    demo(`const config={id:'${id}',kind:'active',template:FieldAbilities.skillFor({...unitById(casterId)},'${id}').effect,holder:casterId,
+      preferences:{},landscape:{matches:true,addEventListener(){},removeEventListener(){}},sound(){},onStatus(){}};
+      SkillDemo.mount(config);`);
+    const replay=()=>demo(`SkillDemo.play();for(let i=0;i<16;i++)nextPaint(1000+i*50);
+      JSON.stringify(state.captains.map(u=>[u.id,u.curhp,Object.values(u.activeEffects||{}).map(e=>[e.id,e.strength])]))`);
+    const first=replay();assert.equal(replay(),first);
+    field(`const hero=makeCaptain(casterId,0,2,5);state.captains.push(hero);
+      const kind=FieldAbilities.skillFor(hero,'${id}').target,allyId=hero.id==='U06'?'U07':'U06';
+      let target;if(kind==='ally'){target=makeCaptain(allyId,0,2,4);target.curhp=Math.ceil(target.hp*.35);state.captains.push(target)}
+      if(kind==='enemy'||'${id}'==='C07'){const foe=makeCaptain('U06',1,3,5);state.captains.push(foe);if(kind==='enemy')target=foe}
+      FieldAbilities.playerSkill(0,hero,target,'${id}');`);
+    assert.equal(field("JSON.stringify(state.captains.map(u=>[u.id,u.curhp,Object.values(u.activeEffects||{}).map(e=>[e.id,e.strength])]))"),first,id);
+  }
+});

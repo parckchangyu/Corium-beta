@@ -170,6 +170,10 @@ test('tactical cells share straight edges and their painted interiors pick the s
         const at=p(x+dx,y+dy),hit=e.pickGrid(at.x,at.y);
         assert.equal(hit.x,x);assert.equal(hit.y,y);
       }
+      const pieces=world.tacticalView(e),foot=pieces.point(x,y);
+      close(foot.x,corner.x+(alongX[0]+alongY[0])/2);
+      close(foot.y,corner.y+(alongX[1]+alongY[1])/2);
+      assert.equal(pieces.pick(foot.x,foot.y).x,x);assert.equal(pieces.pick(foot.x,foot.y).y,y);
       const height=p(x,y).y-e.point(x,y).y;
       min=Math.min(min,height);max=Math.max(max,height);
     }

@@ -133,6 +133,26 @@ const FieldAbilities = (() => {
     (u.skillTargets??={})[cmd]=s.target==='area'||s.target==='tile'?tilePosition(target):target;
     recordCommand(u,cmd);u.mode=null;u.targetSkillId=null;return true;
   }
+  function release(side,unit,target,s,hits){
+    s.apply(unit,target,hits);
+    state.cooldowns[key(unit)+'/'+s.id]={round:state.round+s.cooldownRounds,start:phaseClock()};
+    emit('skill',unit,{target});
+  }
+  function playerSkill(side,u,target,id){
+    if(state.phase==='command')return orderSkill(side,u,target,id);
+    if(state.phase!=='action'||!valid(side,u,target,id))return false;
+    const s=skillFor(u,id),hits=[];
+    if(s.effect)SeasonActives.feedback(u,target,s,'cast');
+    release(side,u,target,s,hits);settleHits(hits);
+    // Consume a later reservation for this same skill without interrupting the current move or volley.
+    const command='skill/'+id,first=u.actionIndex||0,index=u.commands?.indexOf(command,first)??-1;
+    if(index>=0){
+      u.commands.splice(index,1);delete u.skillTargets?.[command];
+      if(index===first){u.actionAt=null;u.skillStarted=false}
+    }
+    u.mode=null;u.targetSkillId=null;
+    return true;
+  }
   function flush(hits,units){
     if(!state.castQueue.length)return;
     const due=r=>r.at<=state.elapsed+1e-8&&(!units||units.includes(r.unit));
@@ -142,12 +162,11 @@ const FieldAbilities = (() => {
       if(round!==state.round||!valid(side,unit,target,id)){
         const s=skillFor(unit,id);if(s?.effect)SeasonActives.row(s).failed++;continue;
       }
-      const s=skillFor(unit,id);s.apply(unit,target,hits);
-      state.cooldowns[key(unit)+'/'+s.id]={round:round+s.cooldownRounds,start:phaseClock()};
-      emit('skill',unit,{target});
+      release(side,unit,target,skillFor(unit,id),hits);
     }
   }
-  return {hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,request,flush};
+  function definitions(kind){return Array.from(kind==='active'?skills.values():passives.values(),s=>({...s}))}
+  return {definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,playerSkill,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.

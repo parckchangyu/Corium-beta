@@ -1,0 +1,191 @@
+// Runs only inside the encyclopedia frame. Coordinates 1..5 × 3..7 are a closed window of the stock board.
+const FieldSound={play:(kind,pan)=>SkillDemo.sound(kind,pan)};
+globalThis.SkillDemo=(()=>{
+  const activeTypes=new Set('damage burst dash push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
+  const passiveTypes=new Set('sacrifice pursuit splash suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
+  const frames=new Map();
+  let customTrigger=null;
+  let spec,actor,ally,enemy,target,skill,phase='idle',raf=0,previous=0,remainder=0,releaseAt,end,events=[],result='',lastMessage='',attempted=false;
+  const point=(x,y)=>({x,y});
+  const hp=u=>u.id?u.curhp:u.hp;
+  const describe=u=>u.name||(u.side?'적 트루퍼':'아군 트루퍼');
+  const number=n=>Number(n.toFixed(1));
+  const type=()=>spec.template;
+  const all=()=>[...state.captains,...state.troops];
+  const send=(p,msg)=>{if(phase!==p||msg!==lastMessage){phase=p;lastMessage=msg;spec.onStatus(p,msg)}};
+  function unit(id,side,x,y){
+    const u=makeCaptain(id,side,x,y);u.order={};state.captains.push(u);return u;
+  }
+  function crew(side,x,y){
+    const u={side,x,y,hp:70,maxhp:100,variant:2,serial:1,lane:1,carry:0,mode:'to',faction:state.teams[side]};
+    state.troops.push(u);return u;
+  }
+  function route(u,path){u.route=path;u.motion=motionPlan(u);u.walkSlots=[]}
+  function schedule(at,fn){events.push({at,fn})}
+  function strike(from,to){
+    if(!targetAlive(from)||!targetAlive(to)||attackDistance(from,to)>FieldAbilities.stat(from,'rng')||!lineOfSight(from,to))return;
+    const hits=[];from.order??={};orderedStrike(from,{result:'hit',target:to},tilePosition(to),hits,volleyPower(from,attackCount(from)));settleHits(hits);
+  }
+  function scenario(){
+    const economy=structuredClone({...defaultTrooperEconomy(),...globalThis.CORIUM_RELEASE?.economy});
+    state={captains:[],troops:[],teams:[unitById(spec.holder).faction,'union'],elapsed:0,time:0,round:1,phase:'action',winner:null,
+      economy,factionBalance:economy.factions||FactionRegistry.defaults(),site:[0,2],voyages:[],mines:[],mineSelection:[[],[]],obstacles:[],
+      castQueue:[],cooldowns:{},zones:[],wallCells:new Set(),skillCues:[],skillMetrics:{},passiveCues:[],passiveMetrics:{},fallen:[],motionCues:[],
+      corium:[0,0],plundered:[0,0],lostCargo:0,lastPlunder:[null,null],damageCues:new Map(),upgrades:[[0,0,0],[0,0,0]],stepTime:.28,report:{moved:0,blocked:0,loot:0,kills:0,losses:0}};
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(x<1||x>5||y<3)state.obstacles.push([x,y]);
+    customTrigger=null;shots=[];particles=[];effectSeed=8542;events=[];result='';lastMessage='';attempted=false;remainder=0;previous=0;
+    actor=unit(spec.holder,0,2,5);skill=spec.kind==='active'?FieldAbilities.skillFor(actor,spec.id):null;
+    const t=type(),active=spec.kind==='active';
+    const friend=()=>unit(actor.id==='U06'?'U07':'U06',0,2,4);
+    const foe=(x,y,id='U06')=>unit(id,1,x,y);
+    ally=null;enemy=null;target=actor;
+    if(active){
+      if(!skill||!activeTypes.has(t)&&!frames.has(t))return false;
+      if(skill.target==='ally'||['grove','cover'].includes(t)){ally=friend();ally.curhp=Math.ceil(ally.hp*.35)}
+      if(!['dash','swap','evac','heal','grove','wall','overdrive'].includes(t)){
+        enemy=foe(t==='pull'||t==='trap'?4:3,5);
+      }
+      if(['burst','orbital','bomb'].includes(t))foe(4,4,'U07');
+      if(t==='grove'||t==='drain')actor.curhp=Math.floor(actor.hp*.55);
+      target={self:actor,enemy,ally,tile:point(t==='dash'?4:3,5),area:tilePosition(ally||enemy||actor)}[skill.target];
+      if(t==='trap'){route(enemy,[target]);schedule(1.1,()=>stepElites([enemy]))}
+      if(t==='bind'){
+        route(enemy,[point(enemy.x,enemy.y-1)]);schedule(.7,()=>stepElites([enemy]));schedule(skill.duration+skill.castTime+.7,()=>stepElites([enemy]));
+      }
+      if(t==='boost')schedule(.85,()=>strike(ally,enemy));
+      if(t==='mark')schedule(.85,()=>strike(actor,enemy));
+      if(t==='shield'||t==='cover')schedule(.85,()=>strike(enemy,ally));
+      releaseAt=.35;end=releaseAt+skill.castTime+Math.max(1.4,skill.duration||0)+(t==='bind'?.8:.25);
+    }else{
+      if(!passiveTypes.has(t)&&!frames.has(t))return false;
+      if(['sacrifice','aid','linked','screen','cooperation','medic'].includes(t))ally=friend();
+      if(t==='workshop')ally=crew(0,2,4);
+      if(['mine','root'].includes(t))state.mines.push([1,5]);
+      if(['aid','medic','resonance','root','rage'].includes(t)){const u=ally||actor;u.curhp=Math.floor(u.hp*.4)}
+      if(!['aid','medic','workshop','root','resonance','cooperation'].includes(t)){
+        enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?5:t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
+        target=enemy;
+      }else target=ally||actor;
+      if(t==='splash'||t==='pursuit')foe(3,4,'U07');
+      if(t==='finish'||t==='pursuit')enemy.curhp=t==='pursuit'?1:Math.ceil(enemy.hp*.35);
+      if(t==='plunder'||t==='cargo'){enemy.carry=40;if(t==='plunder')enemy.hp=1}
+      if(t==='charge'){actor.x=1;actor.y=4;route(actor,[point(1,5),point(2,5)]);schedule(.3,()=>stepElites([actor]));schedule(.7,()=>stepElites([actor]))}
+      releaseAt=1.25;end=2.75;
+    }
+    if(frames.has(t)){
+      const custom=frames.get(t)({state,actor,ally,enemy,skill,schedule,unit,crew,point})||{};
+      target=custom.target??target;end=custom.end??end;releaseAt=custom.releaseAt??releaseAt;
+      customTrigger=custom.trigger||null;
+    }
+    return true;
+  }
+  function trigger(){
+    if(customTrigger){attempted=customTrigger()!==false;return}
+    if(skill){attempted=FieldAbilities.request(0,actor,target,spec.id);return}
+    const t=type();attempted=true;
+    if(['aid','medic','workshop','resonance','root'].includes(t)){FieldAbilities.emit('actionEnd',actor);return}
+    if(t==='cooperation'){
+      const before=actor.atk;FieldAbilities.emit('formation',actor);result='공격력 '+before+' → '+number(FieldAbilities.stat(actor,'atk'));return;
+    }
+    if(['screen','sacrifice','brace','shell'].includes(t)){strike(enemy,ally||actor);return}
+    if(t==='pursuit')actor.pursuitMark=enemy;
+    strike(actor,enemy);
+    if(t==='pursuit')schedule(state.elapsed+.4,()=>{RolePassives.pursuit(actor);if(actor.pursuitMark!==enemy)strike(actor,actor.pursuitMark)});
+    if(t==='suppression'&&enemy.suppressedRound){
+      schedule(state.elapsed+.55,()=>{state.round++;result='다음 액션 이동력 '+enemy.mov+' → '+FieldAbilities.stat(enemy,'mov')});
+    }
+  }
+  function outcomes(){
+    const t=type(),notes=[],metric=state.skillMetrics[spec.id];
+    if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
+    if(metric?.prevented)notes.push('피해 감소 '+number(metric.prevented));
+    if(metric?.moves)notes.push('위치 이동 '+metric.moves+'기');
+    if(state.plundered[0])notes.push('코리움 +'+number(state.plundered[0]));
+    for(const u of all()){
+      const diff=hp(u)-u.initialHP;if(Math.abs(diff)>.01)notes.push(describe(u)+' HP '+(diff>0?'+':'')+number(diff));
+      if(u.activeEffects?.boost){const e=u.activeEffects.boost;notes.push('공격력 +'+number(100*e.strength)+'%')}
+    }
+    if(t==='mark'&&enemy.activeEffects?.mark)notes.push('표식 피해 +'+number(enemy.activeEffects.mark.strength*100)+'%');
+    if(t==='bind'&&enemy.activeEffects?.bind)notes.push(SeasonActives.current(enemy,'bind')?'이동 제한':'속박 해제');
+    if(t==='wall'&&metric?.casts)notes.push(state.wallCells.size?'장벽 생성 · 진입 차단':'장벽 소멸');
+    if(t==='trap'&&state.zones.length)notes.push('지뢰 설치');
+    if(!skill&&state.passiveMetrics[spec.id]?.count){
+      const row=state.passiveMetrics[spec.id],heals=['aid','medic','root','resonance','workshop'].includes(t);
+      notes.unshift((heals?'스킬 회복 +'+number(row.total)+' · ':'')+'발동 '+row.count+'회');
+    }
+    return [result,...notes].filter(Boolean).join(' · ');
+  }
+  function step(){
+    state.time=state.elapsed=Number((state.elapsed+BATTLE_STEP).toFixed(3));
+    if(!attempted&&state.elapsed>=releaseAt){trigger();if(!attempted){send('unavailable','현재 배치에서 발동 조건을 충족하지 못했습니다');return}}
+    for(const event of events)if(!event.done&&state.elapsed>=event.at){event.done=true;event.fn()}
+    const hits=[];FieldAbilities.flush(hits);SeasonActives.tickZones(hits);settleHits(hits);
+    for(const items of [particles,shots])for(const item of items)item.life-=BATTLE_STEP;
+    particles=particles.filter(p=>p.life>0);shots=shots.filter(p=>p.life>0);
+    if(phase==='playing'){
+      const text=outcomes();if(text)send('playing',text);
+      if(state.elapsed>=end)send('done',text||'효과 적용 완료');
+    }else if(phase==='done'&&state.elapsed>=end+2.3)reset();
+  }
+  function paint(){
+    const width=c.clientWidth,height=c.clientHeight;if(!width||!height)return;
+    const dpr=Math.min(devicePixelRatio||1,2);
+    if(c.width!==Math.round(width*dpr)||c.height!==Math.round(height*dpr)){c.width=Math.round(width*dpr);c.height=Math.round(height*dpr)}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#10232c';ctx.fillRect(0,0,width,height);
+    const scale=Math.min(width/448,height/286);
+    const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+18*scale+((x-3)+(y-5))*23*scale});
+    const e={point:project,gridPoint:project,scale,rotation:0,time:state.elapsed,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
+    for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
+      const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&attackDistance(actor,p)<=skill.range;
+      const area=skill&&skill.radius&&attackDistance(target,p)<=skill.radius;
+      const dock=type()==='evac'&&inHomeBerth(actor,p),mine=state.mines.some(([mx,my])=>mx===x&&my===y);
+      TerritosWorld.tileLine(ctx,e,x,y,aim?'#dfd598':'#39545d',aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
+    }
+    TerritosWorld.skillArt(ctx,e,state,state.elapsed);
+    for(const obj of all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(ctx,e,u,state.elapsed,!u.id,false,...state.teams)).sort((a,b)=>a.depth-b.depth))obj.draw();
+    for(const shot of shots)CombatArt.drawStrike(ctx,e,shot);
+    CombatArt.drawParticles(ctx,e,particles);TerritosWorld.passiveArt(ctx,e,state.passiveCues.filter(v=>state.elapsed-v.at<1.1),state.elapsed);
+    for(const [u,receipt] of state.damageCues){
+      if(state.elapsed-receipt.at>.9)continue;
+      const at=project(u.x,u.y),lost=receipt.sacrifice??receipt.amount;
+      ctx.textAlign='center';ctx.font='bold 12px system-ui';ctx.fillStyle='#ffa9a2';
+      ctx.fillText((receipt.sacrifice?'희생 ':'')+(lost?'-'+number(lost):'0'),at.x,at.y-54*scale);
+    }
+  }
+  function loop(ms){
+    raf=0;
+    if(document.hidden||!frameElement?.isConnected||!spec?.landscape.matches)return;
+    if(phase==='playing'||phase==='done'){
+      remainder+=previous?Math.min(.15,(ms-previous)/1000):0;previous=ms;
+      while(remainder>=BATTLE_STEP&&['playing','done'].includes(phase)){remainder-=BATTLE_STEP;step()}
+    }
+    if(state)paint();
+    if(['playing','done'].includes(phase)||ms-idleSince<1000)raf=requestAnimationFrame(loop);
+  }
+  let idleSince=0;
+  function wake(){if(!raf&&!document.hidden&&spec?.landscape.matches){previous=0;raf=requestAnimationFrame(loop)}}
+  function reset(){
+    cancelAnimationFrame(raf);raf=0;
+    if(!spec.holder){send('unavailable','시연할 공개 엘리트가 없습니다');return}
+    const ready=scenario();for(const u of all())u.initialHP=hp(u);
+    send(ready?'idle':'unavailable',ready?actor.name+' · '+(target!==actor&&target?.name?target.name:spec.kind==='active'?'시전 준비':'발동 조건 준비'):'이 효과는 위 발동 조건과 적용 수치를 참고하세요');
+    idleSince=performance.now();paint();wake();
+  }
+  function play(){
+    if(phase==='playing'||phase==='unavailable')return;
+    reset();send('playing','발동 대기');wake();
+  }
+  function mount(config){
+    spec=config;globalThis.CORIUM_VIEW={...config.preferences,reduceMotion:config.preferences.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches};
+    config.landscape.addEventListener('change',resume);
+    reset();
+    if(!state)return;
+    const art=all().map(u=>u.id?EliteMotion.preload(FactionRegistry.get(u.faction).visuals.rig):FigureArt.preloadCrew(FactionRegistry.get(u.faction).trooper.art,u.variant));
+    for(const image of new Set(art))if(image&&!image.complete)image.addEventListener('load',()=>{if(state)paint()},{once:true});
+  }
+  function resume(){cancelAnimationFrame(raf);raf=0;previous=0;wake()}
+  document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;previous=0;if(!document.hidden)wake()});
+  addEventListener('resize',()=>{if(spec&&state)paint()});
+  addEventListener('pagehide',()=>{cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
+  return {mount,play,reset,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
+})();

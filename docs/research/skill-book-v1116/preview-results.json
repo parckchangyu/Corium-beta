@@ -1,0 +1,472 @@
+{
+  "C01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 149.072,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "sight": {
+    "count": 1,
+    "total": 2.2651199999999996,
+    "roles": {
+      "화력": {
+        "count": 1,
+        "total": 2.2651199999999996
+      }
+    }
+  },
+  "SB02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 112.11200000000001,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "FB01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 1,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "FB02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 298.65005,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "resonance": {
+    "count": 1,
+    "total": 13.200000000000001,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 13.200000000000001
+      }
+    }
+  },
+  "SA02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 2,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "mine": {
+    "count": 1,
+    "total": 0.7596495238095233,
+    "roles": {
+      "제어": {
+        "count": 1,
+        "total": 0.7596495238095233
+      }
+    }
+  },
+  "root": {
+    "count": 1,
+    "total": 30,
+    "roles": {
+      "제어": {
+        "count": 1,
+        "total": 30
+      }
+    }
+  },
+  "linked": {
+    "count": 1,
+    "total": 0.6565565217391311,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 0.6565565217391311
+      }
+    }
+  },
+  "aid": {
+    "count": 1,
+    "total": 7.199999999999999,
+    "roles": {
+      "지원": {
+        "count": 1,
+        "total": 7.199999999999999
+      }
+    }
+  },
+  "SU02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 1,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "C04": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 1,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "lone": {
+    "count": 1,
+    "total": 1.4105142857142852,
+    "roles": {
+      "화력": {
+        "count": 1,
+        "total": 1.4105142857142852
+      }
+    }
+  },
+  "charge": {
+    "count": 1,
+    "total": 1.8355123809523803,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 1.8355123809523803
+      }
+    }
+  },
+  "C03": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 1,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "C07": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 3.383077028571429,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "FA02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "SA01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 104.19200000000001,
+    "healing": 52.096000000000004,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "FA01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 123.12000000000003,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "C05": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "plunder": {
+    "count": 1,
+    "total": 32,
+    "roles": {
+      "제어": {
+        "count": 1,
+        "total": 32
+      }
+    }
+  },
+  "screen": {
+    "count": 1,
+    "total": 0.46132868571428576,
+    "roles": {
+      "지원": {
+        "count": 1,
+        "total": 0.46132868571428576
+      }
+    }
+  },
+  "SB01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "rage": {
+    "count": 1,
+    "total": 1.4437028571428572,
+    "roles": {
+      "수호": {
+        "count": 1,
+        "total": 1.4437028571428572
+      }
+    }
+  },
+  "shell": {
+    "count": 1,
+    "total": 0.8209384615384612,
+    "roles": {
+      "수호": {
+        "count": 1,
+        "total": 0.8209384615384612
+      }
+    }
+  },
+  "SU01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 232.87350000000004,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "medic": {
+    "count": 1,
+    "total": 42,
+    "roles": {
+      "수호": {
+        "count": 1,
+        "total": 42
+      }
+    }
+  },
+  "C06": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 76.22800000000001,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "drill": {
+    "count": 1,
+    "total": 0.9472516770186332,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 0.9472516770186332
+      }
+    }
+  },
+  "FU02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0.6364945714285715,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "C08": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "suppression": {
+    "count": 1,
+    "total": 1,
+    "roles": {
+      "제어": {
+        "count": 1,
+        "total": 1
+      }
+    }
+  },
+  "FU01": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 0,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "pursuit": {
+    "count": 1,
+    "total": 1,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 1
+      }
+    }
+  },
+  "brace": {
+    "count": 1,
+    "total": 0.5307107142857146,
+    "roles": {
+      "제어": {
+        "count": 1,
+        "total": 0.5307107142857146
+      }
+    }
+  },
+  "C02": {
+    "casts": 1,
+    "failed": 0,
+    "damage": 182.45843,
+    "healing": 0,
+    "absorbed": 0,
+    "prevented": 0,
+    "controlSeconds": 0,
+    "moves": 0,
+    "crewKills": 0,
+    "cargoLost": 0
+  },
+  "finish": {
+    "count": 1,
+    "total": 1.0390575824175823,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 1.0390575824175823
+      }
+    }
+  },
+  "workshop": {
+    "count": 1,
+    "total": 30,
+    "roles": {
+      "지원": {
+        "count": 1,
+        "total": 30
+      }
+    }
+  },
+  "cooperation": {
+    "count": 1,
+    "total": 0.18,
+    "roles": {
+      "돌격": {
+        "count": 1,
+        "total": 0.18
+      }
+    }
+  },
+  "cargo": {
+    "count": 1,
+    "total": 2.4137142857142857,
+    "roles": {
+      "제어": {
+        "count": 1,
+        "total": 2.4137142857142857
+      }
+    }
+  },
+  "splash": {
+    "count": 1,
+    "total": 1.2323655279503214,
+    "roles": {
+      "화력": {
+        "count": 1,
+        "total": 1.2323655279503214
+      }
+    }
+  },
+  "sacrifice": {
+    "count": 1,
+    "total": 2.8931571428571483,
+    "roles": {
+      "수호": {
+        "count": 1,
+        "total": 2.8931571428571483
+      }
+    }
+  }
+}

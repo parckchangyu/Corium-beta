@@ -68,6 +68,8 @@ const TerritosWorld = (() => {
     }
     return {scale,rotation,time,reduced,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
   }
+  // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
+  function tacticalView(terrain){return {...terrain,point:terrain.gridPoint,pick:terrain.pickGrid}}
   function pose(env,side) {
     const travel=transit(env.state,side,env.time,env.reduced),a=travel.site*Math.PI/2;
     // A rounded-square flight path keeps the ship outside the shore even halfway around a corner.
@@ -496,9 +498,10 @@ const TerritosWorld = (() => {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
-    const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam,time), s=e.scale;
-    TerrainArt.ocean(g,w,h,time,number,e);
-    if(sectorFor(number).terrain==='quay'){Landform.shallows(g,e);Landform.foam(g,e,time)}
+    const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
+    const e=showcase?terrain:tacticalView(terrain);
+    TerrainArt.ocean(g,w,h,time,number,terrain);
+    if(sectorFor(number).terrain==='quay'){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
       const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
@@ -508,8 +511,8 @@ const TerritosWorld = (() => {
         overSea:sectorFor(number).terrain==='quay'})};
     });
     for(const ship of ships)if(ship.rear)ship.draw();
-    TerrainArt.base(g,e);
-    TerrainArt.ambient(g,e,time);
+    TerrainArt.base(g,terrain);
+    TerrainArt.ambient(g,terrain,time);
     if(!showcase){
       for(const side of [0,1]){
         const at=dockedSite(current,side);
@@ -538,13 +541,13 @@ const TerritosWorld = (() => {
       let preview;
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
-        for(const p of attackCells(plannedOrigin(selection,'skill/'+skill.id),skill.range)){
+        for(const p of attackCells(planning?plannedOrigin(selection,'skill/'+skill.id):selection,skill.range)){
           const target=SeasonActives.targetAt(selection,skill,p);
-          const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id,true);
+          const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id,planning);
           tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
         }
         const aim=pointer.preview;
-        if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,true)){
+        if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,planning)){
           for(const p of attackCells(aim,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
         }
       }else if(planning&&selection.mode==='move'){
@@ -685,5 +688,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;shadeEdges(g,w,h);
     }
   }
-  return {camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
 })();

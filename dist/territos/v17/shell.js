@@ -120,7 +120,7 @@ function stageScreen(){
 }
 function deckScreen(){
   const pool=UNITS.filter(u=>u.faction===prefFaction),owned=usableRoster(prefFaction);
-  const tile=(u,slot)=>`<div class="crewTile ${slot?'aboard':''} ${owned.includes(u.id)?'':'unowned'}"><button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 오브제 보기"><img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role}</small></span></button><button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${slot?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?slot?'−':'＋':icon('lock')}</button></div>`;
+  const tile=(u,slot)=>`<div class="crewTile ${slot?'aboard':''} ${owned.includes(u.id)?'':'unowned'}"><button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 엘리트 상세"><img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role}</small></span></button><button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${slot?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?slot?'−':'＋':icon('lock')}</button></div>`;
   pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>편성</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-pressed="${activePreset===n}">${padded(n)}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
   ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트</h3><div class="crewGrid boardedGrid">${deck.map(id=>tile(unitById(id),true)).join('')}${Array.from({length:DECK_SIZE-deck.length},()=>'<div class="vacantSeat">빈 탑승석</div>').join('')}</div>
@@ -128,7 +128,7 @@ function deckScreen(){
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
   pane.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>selectPreset(+b.dataset.p));
   pane.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickFighter(b.dataset.pick));
-  pane.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
+  pane.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{const scroll=pane.scrollTop;Expedition.openElite(b.dataset.unit,()=>{showMenu('deck');pane.scrollTop=scroll})});
   $('formationCollection').onclick=()=>Expedition.collectionFor(prefFaction);
   $('autoFill').onclick=()=>{deck=pool.filter(u=>owned.includes(u.id)).slice(0,DECK_SIZE).map(u=>u.id);const saved=savePreset();renderMenu(true);if(saved){Feedback.enter(pane.querySelector('.boardedGrid'));uiSound('formation')}else rejectAction('편성을 저장할 수 없습니다')};
 }
@@ -147,7 +147,7 @@ function settingsScreen(){
   $('resetProgress').onclick=()=>{
     if(!window.confirm('현재 지휘관의 스테이지 진행도, 모집한 엘리트, 편성, 크레딧과 환경설정을 초기화할까요? 초기화하면 되돌릴 수 없습니다'))return;
     if(!resetCurrentProfile()){rejectAction('저장에 실패해 초기화할 수 없습니다');return}
-    FieldMusic.setEnabled(true,true);window.location.reload();
+    SkillBook.resetRead();FieldMusic.setEnabled(true,true);window.location.reload();
   };
   $('toggleSound').onclick=toggleAudio;
   $('toggleMusic').onclick=()=>{FieldMusic.toggle();renderMenu()};
@@ -227,9 +227,9 @@ function showBattleReport(pane){
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
   pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':padded(stage)+' / '+missionName(stage)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><button class="primary" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></header>
-    <div class="reportBody"><section><h3>전투 요약</h3><table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table>
-    ${report.win&&!report.duel&&activeProfile?'<p class="reportReward">보급 크레딧 +150</p>':''}</section>
-    <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster"></div></section></div></article>`;
+    <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0"><table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table>
+    ${report.win&&!report.duel&&activeProfile?'<p class="reportReward">보급 크레딧 +150</p>':''}</div></section>
+    <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;
   const statuses={active:'생존',fallen:'전사',recalled:'철수',reserve:'미출격'};
   function roster(side){
     const entries=report.sides[side].roster;
@@ -269,5 +269,5 @@ function renderMenu(keepDeckPosition=false){
   if(changing&&menu==='result')Feedback.play($('main'),[{opacity:.08},{opacity:1}],state.carrierHP.some(hp=>hp<=0)?850:440);
 }
 
-const menuScreens={home:homeScreen,stages:stageScreen,elites:Expedition.elites,deck:deckScreen,shop:shopScreen,archive:Expedition.archive,settings:settingsScreen};
+const menuScreens={home:homeScreen,stages:stageScreen,elites:Expedition.elites,skills:()=>SkillBook.render(),deck:deckScreen,shop:shopScreen,archive:Expedition.archive,settings:settingsScreen};
 for(const [key,id] of Expedition.nav)$(id).onclick=()=>showMenu(key);

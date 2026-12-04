@@ -7,10 +7,16 @@ const Expedition=(()=>{
     epilogue:null,timeline:['테리토스 발견','세 원정대의 테리토스 진입']}];
   const available=()=>seasons.filter(s=>s.released);
   const nav=[['stages','menuStages','게임 시작','OPERATIONS','mission'],['elites','menuElites','엘리트','ELITES','scan'],
-    ['deck','menuDeck','덱 빌딩','FORMATION','deck'],['shop','menuShop','보급소','SUPPLY','crate'],
+    ['skills','menuSkills','스킬','SKILLS','spark'],['deck','menuDeck','덱 빌딩','FORMATION','deck'],['shop','menuShop','보급소','SUPPLY','crate'],
     ['archive','menuArchive','아카이브','ARCHIVE','route'],['settings','menuSettings','설정','SETTINGS','settings']];
   const filters={faction:'',role:'',sort:'name',query:'',owned:false};
   let currentSeason='s1',archiveTab='chronicles',archiveRecord=null,selected=null,collectionScroll=0,returnTo=null;
+  let sheetOrigin=null;
+  function openElite(id,back){selected=id;sheetOrigin=back;showMenu('elites')}
+  function rememberElite(){
+    const id=selected,origin=sheetOrigin,scroll=pane.scrollTop,opened=pane.querySelector('.sheetStats')?.open;
+    return ()=>{openElite(id,origin);if(opened)pane.querySelector('.sheetStats').open=true;pane.scrollTop=scroll};
+  }
   const season=()=>available().find(s=>s.id===currentSeason)||available()[0];
   const publicUnits=()=>FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id));
   const owned=u=>usableRoster(u.faction).includes(u.id);
@@ -36,15 +42,17 @@ const Expedition=(()=>{
     pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:0)||a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id));
     $('collectionCount').textContent=pool.length+'명';
     $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}" aria-label="${u.name}, ${u.role}, 출격 비용 ${u.cost}, ${owned(u)?'보유':'미보유'}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · ◆${u.cost}</small></span>${ownershipMark(u)}</button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다</p>';
-    $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;selected=button.dataset.elite;uiSound('select');elites();pane.scrollTop=0};
+    $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;sheetOrigin=null;selected=button.dataset.elite;uiSound('select');elites();pane.scrollTop=0};
   }
   function elites(){
     const u=selected&&publicUnits().find(u=>u.id===selected);
     if(u){
       const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
-      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet ${owned(u)?'':'unowned'}"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}${ownershipMark(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role}</p><div class="eliteProgress"><div class="eliteCost"><span>소환 비용</span><b><i aria-hidden="true">◆</i> ${u.cost}</b></div><div class="eliteLevel"><span>레벨</span><b>${g.level}<small> / ${g.maxLevel}</small></b></div><div class="fragmentRead"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div></div><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p>${passiveRows(u)}${FieldAbilities.activeList(u).map(s=>activeDescription(u,s.id)).join('')}</details>`;
+      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet ${owned(u)?'':'unowned'}"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}${ownershipMark(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role}</p><div class="eliteProgress"><div class="eliteCost"><span>소환 비용</span><b><i aria-hidden="true">◆</i> ${u.cost}</b></div><div class="eliteLevel"><span>레벨</span><b>${g.level}<small> / ${g.maxLevel}</small></b></div><div class="fragmentRead"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div></div><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p><div class="skillLinks" id="eliteSkillLinks"></div></details>`;
+      SkillBook.links(u);
       $('sheetToken').onclick=()=>inspectToken(u.id);
-      $('sheetBack').onclick=()=>{selected=null;elites();pane.scrollTop=collectionScroll};
+      $('sheetBack').textContent=sheetOrigin?'뒤로':'목록';
+      $('sheetBack').onclick=()=>{if(sheetOrigin){const back=sheetOrigin;sheetOrigin=null;selected=null;back();return}selected=null;elites();pane.scrollTop=collectionScroll};
       $('sheetLore').onclick=()=>{returnTo=u.id;archiveTab='factions';archiveRecord=f.id;showMenu('archive')};
       $('sheetGrow').onclick=()=>{const text=$('growState');text.hidden=!text.hidden;$('sheetGrow').setAttribute('aria-expanded',String(!text.hidden))};
       return;
@@ -131,7 +139,7 @@ const Expedition=(()=>{
     const open=document.querySelector('.seasonPicker[open]');
     if(open){event.preventDefault();event.stopImmediatePropagation();open.open=false;open.querySelector('summary').focus()}
   },true);
-  return {nav,rememberRecords,available,season,elites,archive,collectionFor,formationSummary,playModes,bindModes,growthAdapter};
+  return {nav,openElite,rememberElite,rememberRecords,available,season,elites,archive,collectionFor,formationSummary,playModes,bindModes,growthAdapter};
 })();
 
 function settingsControls(){
