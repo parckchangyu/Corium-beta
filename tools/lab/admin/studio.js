@@ -41,7 +41,7 @@ const tacticLabels={hit:'명중',predicted:'예측 적중',graze:'스침',interc
 function renderTactics(){
   const inputs=Object.entries(state.labEconomy.tactics||{}).map(([key,value])=>{
     const count=key.startsWith('guard'),input=elm('input'),label=elm('label',tacticLabels[key]+(count?'':' 피해 (%)'));
-    Object.assign(input,{type:'number',required:true,name:key,min:count?1:0,max:count?3:100,step:count?'1':'any',value:count?value:value*100});
+    Object.assign(input,{type:'number',required:true,name:key,min:count?1:0,max:count?3:key==='predicted'?150:100,step:count?'1':'any',value:count?value:value*100});
     label.append(input);return label;
   });
   $('tacticsInputs').replaceChildren(...inputs);

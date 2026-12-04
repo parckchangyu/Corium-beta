@@ -40,7 +40,7 @@ test('carrier economy travels with LAB edits, promotion, restore and clone',t=>{
   const act=(kind,data={})=>store.action(kind,{rev:store.get().rev,...data});
   const old=store.get().beta,edited=structuredClone(store.defaultEconomy);
   edited.factions.union.perAlly=.065;edited.factions.astra.healRate=.05;
-  edited.trooperCombat.hpPerLevel=7;edited.deliveryHealPercent=22;edited.mineCrowdingPercent=12;edited.recruitCost=55;edited.expansionCost[0]=170;edited.capacity[1]=8;
+  edited.trooperCombat.attackPercent=55;edited.trooperCombat.hpPerLevel=7;edited.deliveryHealPercent=22;edited.mineCrowdingPercent=12;edited.recruitCost=55;edited.expansionCost[0]=170;edited.capacity[1]=8;
   act('economy',{economy:edited});
   const v=store.get().lab;
   assert.notEqual(v,old);assert.equal(store.get().beta,old);assert.deepEqual(store.economy(v),edited);
@@ -48,6 +48,7 @@ test('carrier economy travels with LAB edits, promotion, restore and clone',t=>{
   assert.throws(()=>act('economy',{economy:badRate}),/패시브/);
   assert.throws(()=>act('economy',{economy:{...edited,deliveryHealPercent:101}}),/회복률/);
   assert.throws(()=>act('economy',{economy:{...edited,trooperCombat:{...edited.trooperCombat,hpPerLevel:-1}}}),/트루퍼 전투/);
+  assert.throws(()=>act('economy',{economy:{...edited,trooperCombat:{...edited.trooperCombat,attackPercent:0}}}),/트루퍼 전투/);
   const invalid={...edited,capacity:Array(10).fill(3)};
   assert.throws(()=>act('economy',{economy:invalid}),/수용량/);
   assert.equal(store.get().lab,v);
@@ -101,7 +102,9 @@ test('V2 tile ratios and guard limits are validated, pinned to LAB, and explicit
   const economy=structuredClone(store.defaultEconomy);
   economy.tactics.guardUses=0;
   assert.throws(()=>apply('economy',{economy}),/수호/);
-  economy.tactics.guardUses=2;economy.tactics.graze=.4;apply('economy',{economy});
+  economy.tactics.guardUses=2;economy.tactics.predicted=1.51;
+  assert.throws(()=>apply('economy',{economy}),/예측/);
+  economy.tactics.predicted=1.5;economy.tactics.graze=.4;apply('economy',{economy});
   assert.equal(s().beta,old);assert.equal(store.economy(s().lab).tactics.graze,.4);
   apply('apply-beta',{version:s().lab});assert.equal(store.economy(s().beta).tactics.guardUses,2);
  }finally{store.db.close();rmSync(root,{recursive:true,force:true})}

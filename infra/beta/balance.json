@@ -1,5 +1,5 @@
 {
-  "version": "8319dd318449d21e83eeb690e7339dd2f765c97e2b4f771761709772ed53b98d",
+  "version": "b48892bc538f55a0358004fbd6decebbb4587d3a8614058aeda7d4361a79b230",
   "economy": {
     "recruitCost": 50,
     "mineCrowdingPercent": 10,
@@ -7,7 +7,8 @@
     "trooperCombat": {
       "hpPerLevel": 10,
       "contactDamage": 16,
-      "eliteDamageTakenPercent": 100
+      "eliteDamageTakenPercent": 100,
+      "attackPercent": 60
     },
     "rolePassives": {
       "sacrifice": 1,
@@ -17,7 +18,7 @@
     },
     "tactics": {
       "hit": 1,
-      "predicted": 1,
+      "predicted": 1.5,
       "graze": 0.5,
       "intercept": 0.3,
       "evade": 0,

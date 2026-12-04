@@ -71,12 +71,15 @@ def run(source,engine,output,exe):
                 if output and w==844:p.screenshot(path=output/'home-after.png')
                 p.locator('.homeLinks [data-page=elites]').tap()
                 assert p.locator('.collectUnit').count()==60
+                assert p.get_by_role('combobox',name='티어').count()==0 and '티어' not in p.locator('#menuPanel').inner_text()
                 p.locator('#eliteFaction').select_option('astra');assert p.locator('.collectUnit').count()==20
                 p.locator('#eliteRole').select_option('지원');p.locator('#eliteQuery').fill('아일메라')
                 assert p.locator('.collectUnit').count()==1
                 p.locator('#eliteQuery').fill('');p.locator('#eliteRole').select_option('');p.locator('#eliteSort').select_option('cost')
                 if output and w==844:p.screenshot(path=output/'collection.png')
-                p.locator('[data-elite=A17]').tap();p.locator('#sheetToken').tap();p.locator('#flipToken').tap();p.locator('[data-skill=passive]').tap()
+                p.locator('[data-elite=A17]').tap()
+                assert 'Lv.1 / 30' in p.locator('.eliteSheet').inner_text() and '티어' not in p.locator('.eliteSheet').inner_text()
+                p.locator('#sheetToken').tap();p.locator('#flipToken').tap();p.locator('[data-skill=passive]').tap()
                 assert '구호' in p.locator('.skillNote').inner_text()
                 p.touchscreen.tap(3,h//2);assert not p.locator('#inspectClose').count();p.locator('#sheetLore').tap()
                 assert '아스트라' in p.locator('.factionFile').inner_text()
@@ -84,7 +87,14 @@ def run(source,engine,output,exe):
                 assert p.evaluate("JSON.stringify([prefFaction,deck,activePreset,profileData.credits])")==original
                 p.locator('#menuDeck').tap();p.locator('.formationFacts summary').tap();assert '평균 ◆' in p.locator('.formationFacts').inner_text()
                 p.locator('#menuShop').tap();assert p.locator('[data-pack]').count()==8
-                p.locator('#menuStages').tap();p.locator('#friends').tap();assert '준비 중' in p.locator('#menuPanel').inner_text()
+                p.locator('#menuStages').tap()
+                picker=p.locator('.seasonPicker');picker.locator('summary').tap()
+                assert picker.locator('[data-season=s1]').is_visible()
+                p.keyboard.press('Escape');assert picker.get_attribute('open') is None
+                picker.locator('summary').tap();picker.locator('[data-season=s1]').tap()
+                assert p.locator('#backSingle').get_attribute('aria-pressed')=='true' and picker.get_attribute('open') is None
+                p.locator('#friends').tap();assert p.locator('#friends').get_attribute('aria-pressed')=='true'
+                assert '준비 중' in p.locator('#menuPanel').inner_text()
                 p.locator('#backSingle').tap();assert p.locator('[data-stage]').count()==10
                 p.locator('#menuSettings').tap();vol=p.locator('[data-volume=musicVolume]');vol.fill('63');vol.dispatch_event('change')
                 p.locator('#menuArchive').tap();p.locator('[data-archive=chronicles]').tap()

@@ -92,7 +92,7 @@ function activeFleets(){
 }
 function labEconomy(id){
   const current=store.economy(id)||store.defaultEconomy;
-  return {...current,tactics:{...store.defaultEconomy.tactics,...current.tactics},trooperCombat:{...store.defaultEconomy.trooperCombat,...current.trooperCombat},deliveryHealPercent:current.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent,mineCrowdingPercent:current.mineCrowdingPercent??store.defaultEconomy.mineCrowdingPercent,factions:current.factions||store.defaultEconomy.factions};
+  return {...current,tactics:{...store.defaultEconomy.tactics,...current.tactics},trooperCombat:{...store.defaultEconomy.trooperCombat,attackPercent:100,...current.trooperCombat},deliveryHealPercent:current.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent,mineCrowdingPercent:current.mineCrowdingPercent??store.defaultEconomy.mineCrowdingPercent,factions:current.factions||store.defaultEconomy.factions};
 }
 function state(){
   const s=store.get(),history=store.db.prepare('SELECT * FROM history ORDER BY n DESC LIMIT 100').all();
@@ -163,8 +163,9 @@ function compare(from,to){
   const changes=b.flatMap((u,i)=>stats.filter(k=>a[i][k]!==u[k]).map(k=>({id:u.id,name:u.name,stat:k,from:a[i][k],to:u[k]})));
   const x=store.economy(from)||store.defaultEconomy,y=store.economy(to)||store.defaultEconomy;
   function row(name,stat,old,value){if(old!==value)changes.push({name,stat,from:old,to:value})}
-  for(const [k,label] of Object.entries({hpPerLevel:'전투 강화당 체력',contactDamage:'엘리트 접촉 공격력',eliteDamageTakenPercent:'엘리트에게 받는 피해(%)'})){
-    row('트루퍼',label,x.trooperCombat?.[k]??store.defaultEconomy.trooperCombat[k],y.trooperCombat?.[k]??store.defaultEconomy.trooperCombat[k]);
+  for(const [k,label] of Object.entries({hpPerLevel:'전투 강화당 체력',contactDamage:'엘리트 접촉 기본 위력',attackPercent:'트루퍼 공격 배율(%)',eliteDamageTakenPercent:'엘리트에게 받는 피해(%)'})){
+    const fallback=k==='attackPercent'?100:store.defaultEconomy.trooperCombat[k];
+    row('트루퍼',label,x.trooperCombat?.[k]??fallback,y.trooperCombat?.[k]??fallback);
   }
   row('트루퍼','생산 비용',x.recruitCost,y.recruitCost);
   row('트루퍼','납품 회복률(%)',x.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent,y.deliveryHealPercent??store.defaultEconomy.deliveryHealPercent);
@@ -256,7 +257,7 @@ const server=http.createServer(async(req,res)=>{
   }
   check(req.method==='GET'||req.method==='HEAD','허용되지 않는 요청',405);
   if(route==='/'||route==='/game')return reply(res,302,'','text/plain',{Location:playUrl(store.get())});
-  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v1.21-Studio.zip');
+  if(route==='/kit')return serve(res,path.join(home,'exports'),'CORIUM-v1.22-Studio.zip');
   if(route==='/lab'||route==='/lab/')return serve(res,assets,'index.html');
   if(route.startsWith('/ops/'))return serve(res,assets,route.slice(5));
   if(route.startsWith('/playtest/'))return serve(res,path.join(dist,'playtest'),route.slice(10)||'index.html');

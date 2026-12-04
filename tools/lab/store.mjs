@@ -133,13 +133,14 @@ export class LabStore {
         check(integer(mineCrowdingPercent,0,100),'채굴 소요 시간 증가율은 0~100%입니다.');
         const deliveryHealPercent=e.deliveryHealPercent??this.economy(s.lab)?.deliveryHealPercent??this.defaultEconomy.deliveryHealPercent;
         check(integer(deliveryHealPercent,0,100),'납품 회복률은 0~100%입니다.');
-        const trooperCombat=e.trooperCombat??this.economy(s.lab)?.trooperCombat??this.defaultEconomy.trooperCombat;
-        check(trooperCombat&&Object.keys(trooperCombat).length===3&&integer(trooperCombat.hpPerLevel,0,50)&&
+        const previousCombat=this.economy(s.lab)?.trooperCombat??this.defaultEconomy.trooperCombat;
+        const trooperCombat={attackPercent:previousCombat.attackPercent??100,...(e.trooperCombat??previousCombat)};
+        check(trooperCombat&&Object.keys(trooperCombat).length===4&&integer(trooperCombat.attackPercent,1,200)&&integer(trooperCombat.hpPerLevel,0,50)&&
           integer(trooperCombat.contactDamage,1,100)&&integer(trooperCombat.eliteDamageTakenPercent,25,250),'트루퍼 전투 수치 범위를 확인하세요.');
         const tactics=e.tactics??this.economy(s.lab)?.tactics??this.defaultEconomy.tactics;
         if(this.defaultEconomy.tactics){
           const ratios=['hit','predicted','graze','intercept','evade'];
-          check(tactics&&Object.keys(tactics).length===7&&ratios.every(k=>Number.isFinite(tactics[k])&&tactics[k]>=0&&tactics[k]<=1)&&integer(tactics.guardRange,1,3)&&integer(tactics.guardUses,1,3),'전술 피해는 0~100%, 수호 범위와 횟수는 1~3입니다.');
+          check(tactics&&Object.keys(tactics).length===7&&ratios.every(k=>Number.isFinite(tactics[k])&&tactics[k]>=0&&tactics[k]<=(k==='predicted'?1.5:1))&&integer(tactics.guardRange,1,3)&&integer(tactics.guardUses,1,3),'전술 피해는 0~100%, 예측 피해는 0~150%, 수호 범위와 횟수는 1~3입니다.');
         }
         const rolePassives=e.rolePassives??this.economy(s.lab)?.rolePassives??this.defaultEconomy.rolePassives;
         if(this.defaultEconomy.rolePassives)check(rolePassives&&Object.keys(rolePassives).length===4&&

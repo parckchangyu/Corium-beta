@@ -9,7 +9,7 @@ const Expedition=(()=>{
   const nav=[['stages','menuStages','게임 시작','OPERATIONS','mission'],['elites','menuElites','엘리트','ELITES','scan'],
     ['deck','menuDeck','덱 빌딩','FORMATION','deck'],['shop','menuShop','보급소','SUPPLY','crate'],
     ['archive','menuArchive','아카이브','ARCHIVE','route'],['settings','menuSettings','설정','SETTINGS','settings']];
-  const filters={faction:'',role:'',tier:'',sort:'name',query:'',owned:false};
+  const filters={faction:'',role:'',sort:'name',query:'',owned:false};
   let currentSeason='s1',archiveTab='chronicles',archiveRecord=null,selected=null,collectionScroll=0,returnTo=null;
   const season=()=>available().find(s=>s.id===currentSeason)||available()[0];
   const publicUnits=()=>FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id));
@@ -29,7 +29,7 @@ const Expedition=(()=>{
   }
   function list(){
     const all=publicUnits(),pool=all.filter(u=>(!filters.faction||u.faction===filters.faction)&&(!filters.role||u.role===filters.role)&&
-      (!filters.tier||growth(u).tier===Number(filters.tier))&&(!filters.owned||owned(u))&&u.name.includes(filters.query.trim()));
+      (!filters.owned||owned(u))&&u.name.includes(filters.query.trim()));
     pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:0)||a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id));
     $('collectionCount').textContent=pool.length+'명';
     $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · ◆${u.cost} · ${owned(u)?'보유':'미보유'}</small></span></button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다.</p>';
@@ -39,23 +39,22 @@ const Expedition=(()=>{
     const u=selected&&publicUnits().find(u=>u.id===selected);
     if(u){
       const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
-      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role} · ${owned(u)?'보유':'미보유'}</p><p>티어 ${g.tier} / 5　Lv.${g.level} / 30　◆ ${u.cost}</p><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>레벨 업 · 승급 · 초기화 준비 중</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p>${passiveRows(u)}${FieldAbilities.activeList(u).map(s=>activeDescription(u,s.id)).join('')}</details>`;
+      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role} · ${owned(u)?'보유':'미보유'}</p><p>Lv.${g.level} / 30　◆ ${u.cost}</p><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>레벨 업 · 승급 · 초기화 준비 중</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p>${passiveRows(u)}${FieldAbilities.activeList(u).map(s=>activeDescription(u,s.id)).join('')}</details>`;
       $('sheetToken').onclick=()=>inspectToken(u.id);
       $('sheetBack').onclick=()=>{selected=null;elites();pane.scrollTop=collectionScroll};
       $('sheetLore').onclick=()=>{returnTo=u.id;archiveTab='factions';archiveRecord=f.id;showMenu('archive')};
       $('sheetGrow').onclick=()=>{const text=$('growState');text.hidden=!text.hidden;$('sheetGrow').setAttribute('aria-expanded',String(!text.hidden))};
       return;
     }
-    pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; COLLECTION</div><header class="pageHeading"><h2>엘리트</h2><span id="collectionCount"></span></header><div class="collectionProgress">${FactionRegistry.active().map(f=>`<span>${f.n} <b>${FactionRegistry.roster(f.id).filter(owned).length}/${f.elites.length}</b></span>`).join('')}</div><div class="expFilters"><input id="eliteQuery" type="search" aria-label="이름 검색" placeholder="이름 검색"><select id="eliteFaction" aria-label="세력"></select><select id="eliteRole" aria-label="병과"></select><select id="eliteTier" aria-label="티어"></select><select id="eliteSort" aria-label="정렬"></select><label><input id="ownedOnly" type="checkbox"> 보유만</label></div><div id="collectionList" class="crewGrid"></div>`;
+    pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; COLLECTION</div><header class="pageHeading"><h2>엘리트</h2><span id="collectionCount"></span></header><div class="collectionProgress">${FactionRegistry.active().map(f=>`<span>${f.n} <b>${FactionRegistry.roster(f.id).filter(owned).length}/${f.elites.length}</b></span>`).join('')}</div><div class="expFilters"><input id="eliteQuery" type="search" aria-label="이름 검색" placeholder="이름 검색"><select id="eliteFaction" aria-label="세력"></select><select id="eliteRole" aria-label="병과"></select><select id="eliteSort" aria-label="정렬"></select><label><input id="ownedOnly" type="checkbox"> 보유만</label></div><div id="collectionList" class="crewGrid"></div>`;
     const set=(k,v)=>{filters[k]=v;list()};
     selectOptions('eliteFaction',[['','전체 세력'],...FactionRegistry.active().map(f=>[f.id,f.n])],filters.faction,v=>set('faction',v));
     selectOptions('eliteRole',[['','전체 병과'],...[...new Set(publicUnits().map(u=>u.role))].map(v=>[v,v])],filters.role,v=>set('role',v));
-    selectOptions('eliteTier',[['','전체 티어'],...[1,2,3,4,5].map(v=>[String(v),'티어 '+v])],filters.tier,v=>set('tier',v));
     selectOptions('eliteSort',[['name','이름순'],['cost','비용순'],['level','레벨순']],filters.sort,v=>set('sort',v));
     $('ownedOnly').checked=filters.owned;$('ownedOnly').onchange=e=>set('owned',e.target.checked);
     $('eliteQuery').value=filters.query;$('eliteQuery').oninput=e=>set('query',e.target.value);list();
   }
-  function collectionFor(id){Object.assign(filters,{faction:id,role:'',tier:'',query:'',owned:false});selected=null;collectionScroll=0;showMenu('elites')}
+  function collectionFor(id){Object.assign(filters,{faction:id,role:'',query:'',owned:false});selected=null;collectionScroll=0;showMenu('elites')}
   function records(s){
     const done=missionLog(s.id).completed;
     const items=[{id:'intro',title:'프롤로그',body:s.prologue,open:true}];
@@ -98,13 +97,36 @@ const Expedition=(()=>{
     const counts=new Map();for(const u of roster)counts.set(u.role,(counts.get(u.role)||0)+1);
     return `<details class="formationFacts"><summary>편성 분석</summary><p>평균 ◆${costs.length?(costs.reduce((a,b)=>a+b,0)/costs.length).toFixed(1):0}　최소 ◆${costs.length?Math.min(...costs):0}　최대 ◆${costs.length?Math.max(...costs):0}</p><p>${[...counts].map(([k,v])=>k+' '+v).join(' · ')}　${FieldAbilities.list(FactionRegistry.roster(prefFaction)[0])[0].name}</p><button id="formationCollection">엘리트 컬렉션</button></details>`;
   }
-  function playModes(){
-    return `<div class="expActions modeTabs"><button aria-pressed="true">싱글 플레이</button><button id="friends">친구대전</button><label>시즌 <select id="seasonSelect" aria-label="시즌 선택">${available().map((s,i)=>'<option value="'+s.id+'">'+String(i+1).padStart(2,'0')+' · '+s.title+'</option>').join('')}</select></label></div>`;
+  function playModes(friends=false){
+    const published=available(),active=season(),number=padded(published.indexOf(active)+1);
+    const picker=`<details class="seasonPicker"><summary aria-label="시즌 선택, 시즌 ${number} ${active.title}"><span>시즌 <b>${number}</b></span><span class="seasonName">${active.title}</span><i aria-hidden="true"></i></summary><div class="seasonList">${published.map((s,i)=>`<button type="button" data-season="${s.id}" aria-pressed="${s.id===active.id}"><span>${padded(i+1)}</span><b>${s.title}</b>${s.id===active.id?icon('check'):''}</button>`).join('')}</div></details>`;
+    return `<div class="operationBar"><div class="operationModes" role="group" aria-label="플레이 방식"><button id="backSingle" type="button" aria-pressed="${!friends}">${icon('mission')}싱글 플레이</button><button id="friends" type="button" aria-pressed="${friends}">친구대전</button></div>${friends?'':picker}</div>`;
   }
-  function bindModes(){
-    $('seasonSelect').value=currentSeason;$('seasonSelect').onchange=e=>{currentSeason=e.target.value;renderMenu()};
-    $('friends').onclick=()=>{pane.innerHTML='<div class="sectionCode">OPERATIONS</div><h2>친구대전</h2><p>초대 링크 기반 1:1 대전은 준비 중입니다.</p><button class="primary" id="backSingle">싱글 플레이</button>';$('backSingle').onclick=stageScreen;uiSound('open')};
+  function friendsScreen(){
+    pane.innerHTML=playModes(true)+'<h2>친구대전</h2><p class="storySmall">초대 링크로 함께하는 1:1 대전은 준비 중입니다.</p>';
+    bindModes(true);
   }
+  function bindModes(friends=false){
+    $('friends').onclick=()=>{if(!friends){friendsScreen();$('friends').focus({preventScroll:true});uiSound('open')}};
+    $('backSingle').onclick=()=>{if(friends){stageScreen();$('backSingle').focus({preventScroll:true});uiSound('select')}};
+    const picker=pane.querySelector('.seasonPicker');
+    if(!picker)return;
+    for(const button of picker.querySelectorAll('[data-season]'))button.onclick=()=>{
+      const id=button.dataset.season;
+      if(id!==currentSeason){currentSeason=id;stage=season().chapters[0].missions[0].id;renderMenu()}
+      else picker.open=false;
+      pane.querySelector('.seasonPicker summary')?.focus({preventScroll:true});
+    };
+  }
+  document.addEventListener('pointerdown',event=>{
+    const open=document.querySelector('.seasonPicker[open]');
+    if(open&&!open.contains(event.target))open.open=false;
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return;
+    const open=document.querySelector('.seasonPicker[open]');
+    if(open){event.preventDefault();event.stopImmediatePropagation();open.open=false;open.querySelector('summary').focus()}
+  },true);
   return {nav,rememberRecords,available,season,elites,archive,collectionFor,formationSummary,playModes,bindModes,growthAdapter};
 })();
 

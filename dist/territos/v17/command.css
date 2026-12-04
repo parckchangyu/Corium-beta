@@ -200,8 +200,8 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 #main:not([data-screen=home]) .menuRight>*{animation:expAppear .16s ease-out}
 @keyframes expAppear{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 0}}
 .expFilters,.expActions,.collectionProgress,.archiveRecords{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
-.expFilters :is(input[type=search],select),.modeTabs select,.expActions button,.archiveRecords button,.factionFile button,#formationCollection{border:1px solid var(--hair);color:var(--snow);background:#102631;padding:6px 10px;font:inherit;border-radius:3px}
-.expFilters input[type=search]{width:min(160px,32vw)}.expFilters label,.modeTabs label,.collectionProgress{font-size:12px;color:var(--fog)}
+.expFilters :is(input[type=search],select),.expActions button,.archiveRecords button,.factionFile button,#formationCollection{border:1px solid var(--hair);color:var(--snow);background:#102631;padding:6px 10px;font:inherit;border-radius:3px}
+.expFilters input[type=search]{width:min(160px,32vw)}.expFilters label,.collectionProgress{font-size:12px;color:var(--fog)}
 .expActions [aria-pressed=true],.archiveRecords [aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
 .collectUnit.crewTile{display:flex;align-items:center;text-align:left;gap:8px;padding:4px}
 .collectUnit img{height:44px;width:44px;object-fit:cover}.collectUnit small,.collectUnit b{display:block}.collectUnit small{color:var(--fog);font-size:10px}
@@ -212,3 +212,42 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .reduceFx *, .reduceFx *::before,.reduceFx *::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
 @media(prefers-reduced-motion:reduce){#main *,#recruitOverlay *{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 @media(max-height:430px){.homeLinks{column-gap:8px}.homeLinks button{font-size:11px}.expFilters,.expActions,.collectionProgress,.archiveRecords{gap:5px}.menuLeft button{min-height:30px}}
+
+/* Expedition reading sizes stay local to the archive and ability descriptions. */
+#main[data-screen=archive] .menuRight h2{font-size:clamp(20px,2.2vw,31px)}
+#archiveBody,.archiveTabs,.sheetStats,.artifactRead .skillNote,#elitePopover{
+  -webkit-text-size-adjust:100%;text-size-adjust:100%
+}
+#archiveBody p,#archiveBody li{font-size:clamp(12px,1.02vw,14px);line-height:1.48}
+#archiveBody h3{font-size:clamp(14px,1.22vw,17px);margin-block:8px 5px}
+.archiveTabs button,#archiveBody button{font-size:clamp(12px,1vw,14px);min-height:34px}
+.sheetStats .passiveRow b,.artifactRead .skillNote b,#elitePopover:has(p) b{font-size:clamp(12px,1.05vw,14px)}
+.sheetStats p,.artifactRead .skillNote p{font-size:clamp(11px,.95vw,12.5px);line-height:1.43}
+#elitePopover p{font-size:11px;line-height:1.43}
+.eliteSheet article>p{font-size:clamp(12px,1.05vw,14px)}
+/* Switch play mode and season on a single line before the selected operation. */
+#main[data-screen=stages] .menuRight{container-type:inline-size}
+.operationBar{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 9px;border-bottom:1px solid var(--hair)}
+.operationModes{display:flex;align-items:stretch;gap:clamp(8px,1.1vw,16px)}
+.operationModes button,.seasonPicker summary{display:inline-flex;align-items:center;min-height:36px;box-sizing:border-box;white-space:nowrap;cursor:pointer}
+.operationModes button{min-width:44px;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--fog);padding:0 1px;position:relative;gap:4px;line-height:1.2;font-family:inherit;font-size:clamp(12px,1.02vw,14px);font-weight:650}
+.operationModes button[aria-pressed=true]{color:var(--lime)}
+.operationModes button[aria-pressed=true]::after{content:'';position:absolute;bottom:-1px;left:1px;right:1px;height:2px;background:currentColor}
+.operationModes svg{width:14px;height:14px}
+.seasonPicker{position:relative;margin:0}
+.seasonPicker summary{gap:6px;list-style:none;color:var(--fog);font-size:12px;padding:0 3px}
+.seasonPicker summary::-webkit-details-marker{display:none}
+.seasonPicker summary b,.seasonName,.seasonList span{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.seasonPicker summary b{color:var(--snow)}.seasonName{font-size:10px;letter-spacing:.04em}
+.seasonPicker summary i{width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin:-2px 2px 0}
+.seasonPicker[open] summary i{transform:rotate(225deg);margin-top:3px}
+.seasonList{position:absolute;right:0;top:100%;min-width:170px;padding:4px;background:#10242e;border:1px solid var(--hair);box-shadow:0 4px 14px #04101980}
+.seasonList button{display:flex;align-items:center;gap:8px;padding:7px 8px;min-height:36px;width:100%;border:0;background:none;text-align:start;font-size:12px}
+.seasonList button[aria-pressed=true]{color:var(--lime)}.seasonList svg{width:14px;height:14px;margin-left:auto}
+.operationBar :is(button,summary):focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+@container (max-width:365px){.seasonName{display:none}}
+
+@media (orientation:landscape) and (max-height:385px){
+  .operationBar{margin-bottom:3px}
+  #main[data-screen=stages] .storySmall{margin-block:3px}
+}

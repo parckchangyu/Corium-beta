@@ -215,7 +215,7 @@ function syncCarrier(){
     const i=Number(button.dataset.up),price=troopUpgradePrice(0,i);
     button.disabled=!canManageField()||price==null||money<price;
     button.querySelector('span').textContent='Lv.'+(up[i]+1);
-    button.querySelector('small').textContent=price==null?'최대 레벨':i===2?`${cap} → ${state.economy.capacity[up[2]+1]}기`:i===1?'채굴 속도 +12%p':`HP +${state.economy.trooperCombat.hpPerLevel} · 공격 +2 · 방어 +2%p`;
+    button.querySelector('small').textContent=price==null?'최대 레벨':i===2?`${cap} → ${state.economy.capacity[up[2]+1]}기`:i===1?'채굴 속도 +12%p':`HP +${state.economy.trooperCombat.hpPerLevel} · 트루퍼전 공격 +${trooperAttackPower(2)} · 방어 +2%p`;
     button.querySelector('em').textContent=price==null?'':`◇${price}`+(money<price?' · 부족':'');
   }
 }

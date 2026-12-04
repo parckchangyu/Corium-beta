@@ -2,6 +2,7 @@
 import {readRoster,readEconomy,scenarioFor,simulate,shippedDist} from './sim.mjs';
 const [variant='baseline',partition='train',requested='6',investment='combat',opponent='combined']=process.argv.slice(2);
 const candidates={
+  ...Object.fromEntries([100,75,60].map(attackPercent=>['attack'+attackPercent,{...readEconomy().trooperCombat,attackPercent}])),
   baseline:{hpPerLevel:12,contactDamage:16,eliteDamageTakenPercent:100},
   drill:{hpPerLevel:10,contactDamage:16,eliteDamageTakenPercent:100},
   precision:{hpPerLevel:12,contactDamage:14,eliteDamageTakenPercent:100},
