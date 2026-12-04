@@ -195,14 +195,18 @@ const Landform = (() => {
     }
     g.restore();
   }
-  function draw(g,pt,stage,kit,density=1){
+  function draw(g,pt,stage,kit,density=1,layer='all'){
     const land=mesh(stage),wall=kit.edge.naturalWidth?kit.edge:null;
-    const rim=faces(g,pt,land,wall);
+    const rim=layer==='surface'||layer==='dress'?land.rings[0].map(v=>project(pt,v)):faces(g,pt,land,wall);
+    if(layer==='cliffs')return;
+    if(layer!=='dress'){
     g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
     DistrictArt.surface(g,pt,stage);
     TerrainRelief.draw(g,pt,stage,DistrictArt.relief(stage),density);
     terraceFaces(g,pt,stage,DistrictArt.ground(stage));
     g.restore();
+    }
+    if(layer==='surface')return;
     const heights=TerrainRelief.forStage(stage);
     const surface=(x,y)=>pt(x,y,heights.height(x,y));
     // Survey marks follow the elevated terrain on both arms of each corner.
@@ -214,5 +218,18 @@ const Landform = (() => {
     }
     docks(g,pt,land.id,wall);dressing(g,surface,stage,wall);
   }
-  return {mesh,draw,shallows,foam};
+  function orbitView(stage,kit,heading,makeCanvas){
+    const a=heading*Math.PI/2,co=Math.cos(a),sn=Math.sin(a);
+    const project=(x,y,z=0)=>{const u=x-3.5,v=y-3.5;
+      return {x:42*(u*(co+sn)+v*(sn-co)),y:23*(u*(co-sn)+v*(co+sn))-z}};
+    const land=mesh(stage),coords=land.rings.flat().map(v=>project(v.x,v.y,v.z));
+    const x=Math.floor(Math.min(...coords.map(p=>p.x)))-36,y=Math.floor(Math.min(...coords.map(p=>p.y)))-55;
+    const w=Math.ceil(Math.max(...coords.map(p=>p.x))-x)+36,h=Math.ceil(Math.max(...coords.map(p=>p.y))-y)+29;
+    return [['cliffs',-land.style.depth*.48],['surface',TerrainRelief.forStage(stage).max*.46],['dress',7]].map(([layer,z])=>{
+      const canvas=makeCanvas();canvas.width=w;canvas.height=h;
+      const ctx=canvas.getContext('2d');ctx.translate(-x,-y);draw(ctx,project,stage,kit,1,layer);
+      return {canvas,x,y,z};
+    });
+  }
+  return {mesh,draw,shallows,foam,orbitView};
 })();

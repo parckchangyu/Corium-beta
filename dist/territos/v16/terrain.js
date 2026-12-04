@@ -48,20 +48,74 @@ const TerrainArt = (() => {
   }
   let cachedStage,loadedStamp;
   const bases=new Map();
+  // Warm upcoming 3D views outside the animation thread; never keep a whole orbit in RAM.
+  const orbitViews=new Map(),jobs=new Set();
+  let worker,workerScene,workerReady=false,serial=0;
+  const keyOf=n=>(n%128+128)%128;
+  function trimOrbit(limit){
+    while(orbitViews.size>limit){
+      const key=orbitViews.keys().next().value;
+      for(const {canvas} of orbitViews.get(key))if(canvas.close)canvas.close();else canvas.width=canvas.height=1;
+      orbitViews.delete(key);
+    }
+  }
+  function prepareWorker(stage,kit){
+    if(worker===false||workerScene===stage||typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||typeof createImageBitmap==='undefined'||!DistrictArt.ready(stage))return;
+    workerScene=stage;workerReady=false;jobs.clear();
+    const token=++serial;
+    if(!worker){
+      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.141')}catch{worker=false;return}
+      worker.onerror=()=>{worker?.terminate();worker=false;workerReady=false;jobs.clear()};
+      worker.onmessage=({data})=>{
+        if(data.token!==serial){for(const p of data.parts||[])p.canvas.close();return}
+        if(data.ready){workerReady=true;return}
+        jobs.delete(data.key);
+        if(!data.parts)return;
+        if(!orbitViews.has(data.key))orbitViews.set(data.key,data.parts);
+        else for(const p of data.parts)p.canvas.close();
+        trimOrbit(7);
+      };
+    }
+    Promise.all([kit.edge,DistrictArt.ground(stage),DistrictArt.relief(stage)].map(im=>createImageBitmap(im))).then(images=>{
+      if(token!==serial||!worker){images.forEach(im=>im.close());return}
+      worker.postMessage({token,stage,region:kit.id,images},images);
+    }).catch(()=>{if(token===serial)workerScene=null});
+  }
+  function requestViews(sample,dir){
+    if(!workerReady||!worker)return;
+    for(const offset of [0,1,2,3]){
+      const key=keyOf(sample+dir*offset);
+      if(jobs.size>=4||jobs.has(key)||orbitViews.has(key))continue;
+      jobs.add(key);worker.postMessage({key,token:serial});
+    }
+  }
+  function orbitBase(g,e,center,scale,stage,kit){
+    const sample=Math.round(e.rotation*32),key=keyOf(sample),dir=-Math.sign(e.state.voyages?.[0]?.delta||1);
+    requestViews(sample,dir);
+    let parts=orbitViews.get(key);
+    if(!parts){
+      parts=Landform.orbitView(stage,kit,sample/32,()=>document.createElement('canvas'));
+      orbitViews.set(key,parts);trimOrbit(7);
+    }
+    const residual=(e.rotation-sample/32)*Math.PI/2,c=Math.cos(residual),s=Math.sin(residual);
+    for(const part of parts){
+      g.save();g.translate(center.x,center.y-part.z*scale);g.scale(scale,scale);
+      g.transform(c,-s*23/42,s*42/23,c,0,0);g.drawImage(part.canvas,part.x,part.y+part.z);g.restore();
+    }
+  }
   function base(g,e){
     const {stage,rotation=0,scale}=e,center=e.plane(3.5,3.5),kit=DistrictArt.kit(stage);
     const stamp=DistrictArt.stamp(stage);
     if(cachedStage!==stage||loadedStamp!==stamp){
       for(const {canvas} of bases.values())canvas.width=canvas.height=1;
+      trimOrbit(0);jobs.clear();workerReady=false;workerScene=null;++serial;
       bases.clear();cachedStage=stage;loadedStamp=stamp;
     }
+    prepareWorker(stage,kit);
     const turn=Math.round(rotation),key=(turn%4+4)%4;
     const origin=TerritosWorld.anglePoint;
     if(Math.abs(rotation-turn)>1e-6){
-      // Share the exact same mesh, material mapping and prop order with the cached views.
-      const vertex=(x,y,z=0)=>{const p=e.plane(x,y);return {x:(p.x-center.x)/scale,y:(p.y-center.y)/scale-z}};
-      g.save();g.translate(center.x,center.y);g.scale(scale,scale);
-      Landform.draw(g,vertex,stage,kit);g.restore();return;
+      orbitBase(g,e,center,scale,stage,kit);return;
     }
     if(!bases.has(key)){
       const points=Landform.mesh(stage).rings.flat().map(v=>{const p=origin(v.x,v.y,key);return {x:p.x,y:p.y-v.z}});
