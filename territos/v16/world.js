@@ -40,10 +40,19 @@ const TerritosWorld = (() => {
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
     }
     function point(x,y){const q=plane(x,y);q.y-=relief.height(x,y)*scale;return q}
-    function pick(x,y){
+    // All tactical marks share one plane so adjacent cells have exactly the same edge.
+    const gridLift=relief.max*scale/2;
+    function gridPoint(x,y){const p=plane(x,y);p.y-=gridLift;return p}
+    function unproject(x,y){
       const vx=(x-ox)/(42*scale),vy=(y-oy)/(23*scale);
-      const groundX=3.5+((c+s)*vx+(c-s)*vy)/2;
-      const groundY=3.5+((s-c)*vx+(c+s)*vy)/2;
+      return {x:3.5+((c+s)*vx+(c-s)*vy)/2,y:3.5+((s-c)*vx+(c+s)*vy)/2};
+    }
+    function pickGrid(x,y){
+      const tile=unproject(x,y+gridLift);
+      return {x:Math.round(tile.x)||0,y:Math.round(tile.y)||0};
+    }
+    function pick(x,y){
+      const {x:groundX,y:groundY}=unproject(x,y);
       const dx=(c-s)/46,dy=(c+s)/46;
       // Test the nearest raised surface along the view ray, including its exposed face.
       let hit={x:Math.round(groundX),y:Math.round(groundY)},found=false,best=.105;
@@ -57,7 +66,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,rotation,time,reduced,stage:number,state:scene,plane,point,pick};
+    return {scale,rotation,time,reduced,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
   }
   function pose(env,side) {
     const travel=transit(env.state,side,env.time,env.reduced),a=travel.site*Math.PI/2;
@@ -109,11 +118,8 @@ const TerritosWorld = (() => {
     return displayScene;
   }
   function tileLine(g,e,x,y,color,fill) {
-    const r=.48;
-    // Corners of a cell are half a step in both world directions.
-    const corners=[];
-    for(const [dx,dy,ax,ay] of [[-r,-r,2*r,0],[r,-r,0,2*r],[r,r,-2*r,0],[-r,r,0,-2*r]])
-      for(let i=0;i<4;i++)corners.push(e.point(x+dx+ax*i/4,y+dy+ay*i/4));
+    const corners=[e.gridPoint(x-.5,y-.5),e.gridPoint(x+.5,y-.5),
+      e.gridPoint(x+.5,y+.5),e.gridPoint(x-.5,y+.5)];
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
@@ -344,7 +350,7 @@ const TerritosWorld = (() => {
       if(z.effect==='trap'&&z.source.side!==0)continue;
       const friendly=z.source.side===0,ink=friendly?'#a9eaca':'#ff9e83';
       for(const p of attackCells(z,z.s.radius))tileLine(g,e,p.x,p.y,ink+'bb',ink+'20');
-      const p=e.point(z.x,z.y),k=e.scale;
+      const p=e.gridPoint(z.x,z.y),k=e.scale;
       g.save();g.strokeStyle=ink;g.lineWidth=2*k;g.beginPath();
       if(z.effect==='wall'){for(const dx of [-10,-3,5,11]){g.moveTo(p.x+dx*k,p.y);g.quadraticCurveTo(p.x+(dx-4)*k,p.y-12*k,p.x+dx*k,p.y-(16+Math.abs(dx))*k)}}
       else {g.ellipse(p.x,p.y,12*k,6*k,0,0,2*Math.PI)}
@@ -358,14 +364,14 @@ const TerritosWorld = (() => {
       const age=time-c.at,fall=c.type==='fall',t=(age-(fall&&!e.reduced ? .32 : 0))/.78;
       if(t<0||t>=1)continue;
       const pulse=c.type==='pulse',vein=c.type==='bloom'||c.type==='ebb';
-      const offset=pulse?(c.size-1)/2:0,p=e.point(c.x+offset,c.y+offset);
+      const offset=pulse?(c.size-1)/2:0,p=pulse?e.gridPoint(c.x+offset,c.y+offset):e.point(c.x,c.y);
       g.globalAlpha=(1-t)*.86;g.strokeStyle=pulse?'#ffc3df':vein?'#9bffd4':'#d6ab81';g.lineWidth=(1.4+2*(1-t))*s;
       const r=(pulse?24+65*t:vein?12+22*t:6+19*t)*s;
       g.beginPath();g.ellipse(p.x,p.y,r,r*.52,0,0,Math.PI*2);g.stroke();
       if(pulse){
         for(let wave=0;wave<2;wave++){
           const reach=.18+t*(1.2+wave*.28),cx=c.x+offset,cy=c.y+offset;
-          const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx,dy])=>e.point(cx+reach*dx,cy+reach*dy));
+          const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx,dy])=>e.gridPoint(cx+reach*dx,cy+reach*dy));
           g.beginPath();points.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();
           g.globalAlpha=(1-t)*(.52-wave*.17);g.lineWidth=(2.3-wave*.65)*s;g.stroke();
         }
@@ -520,11 +526,11 @@ const TerritosWorld = (() => {
         const charge=.10+.17*progress,glow=e.reduced?0:.045*(1+Math.sin(time*(3+5*progress)));
         const corners=[[-.5,-.5],[zone.size-.5,-.5],[zone.size-.5,zone.size-.5],[-.5,zone.size-.5]];
         g.save();g.strokeStyle='#ffbc81';g.lineWidth=(1.65+progress)*s;g.globalAlpha=.78+progress*.16;
-        g.beginPath();corners.forEach(([dx,dy],i)=>{const p=e.point(zone.x+dx,zone.y+dy);if(i)g.lineTo(p.x,p.y);else g.moveTo(p.x,p.y)});
+        g.beginPath();corners.forEach(([dx,dy],i)=>{const p=e.gridPoint(zone.x+dx,zone.y+dy);if(i)g.lineTo(p.x,p.y);else g.moveTo(p.x,p.y)});
         g.closePath();g.stroke();g.restore();
         for(let y=zone.y;y<zone.y+zone.size;y++)for(let x=zone.x;x<zone.x+zone.size;x++){
           tileLine(g,e,x,y,'#ffa17c','rgba(251,100,77,'+(charge+glow)+')');
-          const p=e.point(x,y);g.save();g.strokeStyle='#ffd7a7';g.lineWidth=1.7*s;g.beginPath();
+          const p=e.gridPoint(x,y);g.save();g.strokeStyle='#ffd7a7';g.lineWidth=1.7*s;g.beginPath();
           g.moveTo(p.x-3*s,p.y+2*s);g.lineTo(p.x,p.y-3*s);g.lineTo(p.x+3*s,p.y+2*s);g.stroke();g.restore();
         }
       }
@@ -563,7 +569,7 @@ const TerritosWorld = (() => {
         const route=cp===selection&&preview?preview:cp.route,origin=route.at(-1)||cp;
         let previous=cp;
         for(const tile of route){
-          const a=e.point(previous.x,previous.y),b=e.point(tile.x,tile.y);
+          const a=e.gridPoint(previous.x,previous.y),b=e.gridPoint(tile.x,tile.y);
           const angle=Math.atan2(b.y-a.y,b.x-a.x);
           g.save();g.strokeStyle='#e1edb5';g.lineWidth=1.5*s;
           g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
@@ -576,12 +582,12 @@ const TerritosWorld = (() => {
             const end=cellKey(tile)===cellKey(origin);
             const overlap=current.captains.some(other=>other!==cp&&other.live&&other.side===cp.side&&other.route.some(t=>cellKey(t)===cellKey(tile)));
             if(overlap){
-              const p=e.point(tile.x,tile.y);g.save();g.textAlign='center';g.fillStyle='#ffcf78';
+              const p=e.gridPoint(tile.x,tile.y);g.save();g.textAlign='center';g.fillStyle='#ffcf78';
               g.strokeStyle='#342923';g.lineWidth=3*s;g.font='bold '+Math.max(10,12*s)+'px system-ui';
               g.strokeText('!',p.x+8*s,p.y-(end?5:2)*s);g.fillText('!',p.x+8*s,p.y-(end?5:2)*s);g.restore();
             }
           }
-          const p=e.point(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
+          const p=e.gridPoint(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
           g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();
         }
         if(cp.order?.kind==='guard'&&selection===cp){
@@ -589,7 +595,7 @@ const TerritosWorld = (() => {
         }
         const target=cp.order?.to;
         if(!target)continue;
-        const a=e.point(origin.x,origin.y),b=e.point(target.x,target.y);
+        const a=e.gridPoint(origin.x,origin.y),b=e.gridPoint(target.x,target.y);
         g.save();g.strokeStyle='#ff996f';g.setLineDash([4*s,4*s]);g.lineWidth=1.7*s;
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
         tileLine(g,e,target.x,target.y,'#ff996f','#d86e443d');
@@ -599,7 +605,7 @@ const TerritosWorld = (() => {
       g.save();g.lineWidth=Math.max(1.2,1.8*s);g.strokeStyle='#ffd09c';
       for(const u of current.captains){
         if(u.side||!u.live||u.order?.kind!=='attack'||!u.order.to||u.attackClosed&&current.phase==='action')continue;
-        const aim=u.pursuitAim?.to||u.order.to,p=e.point(aim.x,aim.y),r=6*s;
+        const aim=u.pursuitAim?.to||u.order.to,p=e.gridPoint(aim.x,aim.y),r=6*s;
         g.beginPath();g.ellipse(p.x,p.y,r,r*.54,0,0,Math.PI*2);
         for(const sign of [-1,1]){
           g.moveTo(p.x+sign*r*.7,p.y);g.lineTo(p.x+sign*r*1.5,p.y);
@@ -641,7 +647,7 @@ const TerritosWorld = (() => {
     if(!showcase){
       if(popup==='carrier' && current.phase==='command')for(let site=0;site<4;site++){
         if(current.site.includes(site)||Math.abs(site-current.site[0])===2)continue;
-        const cells=border(site),a=e.point(cells[0].x,cells[0].y),b=e.point(cells[3].x,cells[3].y);
+        const cells=border(site),a=e.gridPoint(cells[0].x,cells[0].y),b=e.gridPoint(cells[3].x,cells[3].y);
         const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
         g.save();g.translate(x,y);g.scale(s,s);g.strokeStyle='#e4f5dd';
         g.lineWidth=1.5;g.fillStyle='#17363cda';g.beginPath();g.arc(0,0,10,0,Math.PI*2);g.fill();g.stroke();
