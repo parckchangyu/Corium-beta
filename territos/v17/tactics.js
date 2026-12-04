@@ -5,11 +5,12 @@ function closeToken(){
   overlay.classList.remove('open');overlay.innerHTML='';fieldInspection=false;
   $('app').inert=false;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
 }
+function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
 function tokenFront(u){
   return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"><span class="tokenCost" aria-label="출격 비용 ${u.cost} 코리움"><i aria-hidden="true"></i>${u.cost}</span><strong>${u.name}</strong></span>`;
 }
 function tokenBack(u){
-  const stats=[['체력',u.hp],['공격',u.atk],['방어',Math.round(u.defense*100)+'%'],['사거리',u.rng],['이동',u.mov],['속도',u.spd]];
+  const stats=[['체력',u.hp],['공격',u.atk],['방어',Math.round(u.defense*100)+'%'],['사거리',u.rng],['이동',u.mov],['공속',displayAttackSpeed(u.spd)]];
   return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks"><button data-skill="active" aria-label="액티브 ${u.active}">${icon('spark')}</button><button data-skill="passive" aria-label="세력 패시브">${icon(FieldAbilities.list(u)[0]?.icon||'guard')}</button></div></div></div>`;
 }
 function inspectToken(id,acquisition=null){
@@ -244,9 +245,11 @@ function infoContent(cp){
   }
   const num=n=>Number(n.toFixed(2));
   return `<div class="statLine"><span>체력</span><b>${Math.ceil(cp.curhp)} / ${cp.hp}</b></div>`+
-    [['atk','공격력'],['defense','방어력'],['mov','이동력'],['rng','사거리'],['spd','공격 속도']].map(([k,label])=>{
-      const factor=k==='defense'?100:1,sources=[],delta=num((FieldAbilities.stat(cp,k,sources)-cp[k])*factor);
-      return `<div class="statLine"><span>${label}</span><b>${num(cp[k]*factor)}${factor===100?'%':''} ${delta?`<em class="${delta>0?'buff':'debuff'}" title="${sources.map(x=>x.id).join(', ')}">${delta>0?'+':''}${delta}${factor===100?'%p':''}</em>`:''}</b></div>`;
+    [['atk','공격력'],['defense','방어력'],['mov','이동력'],['rng','사거리'],['spd','공속']].map(([k,label])=>{
+      const format=k==='spd'?displayAttackSpeed:num;
+      const factor=k==='defense'?100:1,sources=[];
+      const delta=format((FieldAbilities.stat(cp,k,sources)-cp[k])*factor);
+      return `<div class="statLine"><span>${label}</span><b>${format(cp[k]*factor)}${factor===100?'%':''} ${Number(delta)?`<em class="${delta>0?'buff':'debuff'}" title="${sources.map(x=>x.id).join(', ')}">${delta>0?'+':''}${delta}${factor===100?'%p':''}</em>`:''}</b></div>`;
     }).join('');
 }
 function placeEliteInfo(){
