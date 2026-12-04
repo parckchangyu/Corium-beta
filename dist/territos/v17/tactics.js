@@ -203,12 +203,13 @@ function updateSlots(){
     const template=document.createElement('template');template.innerHTML=markup;
     const next=template.content.firstElementChild;
     b.className=next.className;b.setAttribute('aria-label',next.getAttribute('aria-label'));
+    if(u)b.setAttribute('aria-pressed',String(selection===u));else b.removeAttribute('aria-pressed');
     b.dataset.slotHealth=next.dataset.slotHealth;b.replaceChildren(...Array.from(next.childNodes));
     b.onclick=()=>{if(u)showCaptain(u);else if(state.phase==='command'&&state.ready[0])rejectAction('준비를 취소한 뒤 출격하세요');else showDrawer()};
   }
 }
 const baseHidePanels=hidePanels;
-hidePanels=function(){closeEliteInfo();cancelTokenGesture();if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');const m=$('modal'),out=m.classList.contains('open')&&popup;const classes=m.className;baseHidePanels();if(out){m.className=classes;Feedback.leave(m,()=>{m.className='';m.replaceChildren()})}else if(m.dataset.life!=='closing')m.className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
+hidePanels=function(){closeEliteInfo();cancelTokenGesture();if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');const m=$('modal'),out=m.classList.contains('open')&&popup;const classes=m.className,hadSelection=!!selection;baseHidePanels();if(hadSelection&&state)updateSlots();if(out){m.className=classes;Feedback.leave(m,()=>{m.className='';m.replaceChildren()})}else if(m.dataset.life!=='closing')m.className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
 
 let lastHud='';
 const scoreMatch=[];
@@ -334,7 +335,7 @@ function syncCarrier(){
     button.querySelector('em').textContent=price==null?'':`◇${price}`+(money<price?' · 부족':'');
   }
 }
-function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain()}
+function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain();updateSlots()}
 let eliteInfo='',eliteInfoKey='',eliteAnchor,eliteInput=null;
 function activeDescription(u,id){
   const s=FieldAbilities.skillFor(u,id);
