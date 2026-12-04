@@ -37,7 +37,7 @@ $('factionForm').onsubmit=event=>{
   for(const input of $('factionInputs').querySelectorAll('input'))economy.factions[input.dataset.faction][input.name]=input.valueAsNumber/100;
   run(()=>act('economy',{economy},currentEditRev));
 };
-const tacticLabels={hit:'명중',predicted:'예측 적중',graze:'스침',intercept:'수호 타격',evade:'완전 회피',guardRange:'수호 반경',guardUses:'라운드당 수호 횟수'};
+const tacticLabels={hit:'명중',predicted:'예측 적중',graze:'스침',intercept:'수호 타격',evade:'완전 회피',guardRange:'수호 반경',guardUses:'수호 공격 횟수 배율'};
 function renderTactics(){
   const inputs=Object.entries(state.labEconomy.tactics||{}).map(([key,value])=>{
     const count=key.startsWith('guard'),input=elm('input'),label=elm('label',tacticLabels[key]+(count?'':' 피해 (%)'));

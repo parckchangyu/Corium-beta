@@ -1,95 +1,51 @@
-"""Build the four region kits and twenty deterministic top-down surface bakes from the two art masters."""
+"""Build the four region kits and twenty deterministic top-down surface bakes from the terrain and object masters."""
+import argparse
 from pathlib import Path
 import json
 import math
 import random
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'design/regions'
 OUT = ROOT / 'dist/territos/v17/terrain/regions'
 SIZE = 640
-CELL = 80
 RESIZE = Image.Resampling.LANCZOS
 REGIONS = json.loads((SOURCE / 'placements.json').read_text())
 GROUND = Image.open(SOURCE / 'ground.webp').convert('RGB')
 OBJECTS = Image.open(SOURCE / 'props.webp').convert('RGBA')
-# Columns 0–5 are ground, 6–9 are detail patches, 10–13 edge courses,
-# and 14 is the landing plate. Crops deliberately select different structure at native scale.
-CUTS = [(0,0,0,1),(1,0,0,1),(2,0,0,1),(0,.25,.25,.68),(1,.18,.12,.64),(2,.2,.18,.68),
-        (2,.02,.08,.45),(0,.38,.10,.48),(1,.04,.40,.48),(2,.46,.42,.47),
-        (0,.06,.20,.82),(1,.12,.05,.76),(2,.06,.32,.63),(1,.41,.45,.50),(3,0,0,1)]
+CLIFFS = Image.open(SOURCE / 'cliffs.webp').convert('RGB')
+DEPTH = Image.open(SOURCE / 'surrounds.webp').convert('RGB')
 
-def kit(row):
-    n=GROUND.width/4
-    plates=[]
-    for col,x,y,span in CUTS:
-        plate=GROUND.crop((round((col+x)*n)+2,round((row+y)*n)+2,
-                           round((col+x+span)*n)-2,round((row+y+span)*n)-2))
-        plates.append(plate.resize((160,160),RESIZE))
-    return plates
+
+def quadrant(master, index):
+    x, y = index % 2, index // 2
+    w, h = master.width // 2, master.height // 2
+    return master.crop((x*w+3, y*h+3, (x+1)*w-3, (y+1)*h-3))
+
 
 def pack(images,cols,cell):
     sheet=Image.new(images[0].mode,(cols*cell,math.ceil(len(images)/cols)*cell))
     for i,img in enumerate(images):sheet.paste(img,(i%cols*cell,i//cols*cell))
     return sheet
 
-def field_material(image,scale,seed,natural):
-    # Fold continuous coordinates at sample boundaries so neighboring patches share their border pixels.
+def bake_board(source, stage, recipe):
+    # Warp a single full-field painting. No tile mirroring or separately pasted border.
+    _, layout, details = recipe
+    index=(stage-1)%5
+    ref=np.asarray(source.transpose([Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270,
+        Image.Transpose.ROTATE_180, Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM][index]).resize((SIZE,SIZE),RESIZE))
+    zones=np.asarray([list(map(int,row)) for row in layout.split('/')],dtype=np.uint8)
+    broad=np.asarray(Image.fromarray(zones*40).resize((SIZE,SIZE),Image.Resampling.BICUBIC),dtype=float)/200
     y,x=np.indices((SIZE,SIZE),dtype=float)
-    if natural:
-        x+=11*np.sin(y/91+seed)+4*np.sin((x+y)/53)
-        y+=9*np.sin(x/107+seed)
-    def fold(axis,offset):
-        a=(axis*scale+offset).astype(int)%318
-        return np.minimum(a,318-a)
-    return np.asarray(image)[fold(y,seed*39),fold(x,seed*17)]
+    phase=stage*.82
+    u=20+.91*x+(10+details*.55)*np.sin(y/132+phase)+(broad-.5)*24
+    v=20+.91*y+15*np.sin(x/148-phase)
+    board=Image.fromarray(ref[np.clip(v,0,SIZE-1).astype(int),np.clip(u,0,SIZE-1).astype(int)])
+    return ImageEnhance.Contrast(ImageEnhance.Color(board).enhance(.86)).enhance(.84)
 
-def bake_board(region,stage,recipe,plates):
-    _,layout,detail_count=recipe
-    zones=np.array([list(map(int,row)) for row in layout.split('/')])
-    natural=region!='quay'
-    y,x=np.indices((SIZE,SIZE))
-    # Large, overlapping material fields break up the grid while keeping the artist's route layout.
-    field=np.zeros((SIZE,SIZE,3),float)
-    for i in range(6):
-        mask=Image.fromarray(np.uint8(zones==i)*255).resize((SIZE,SIZE),Image.Resampling.BILINEAR if natural else Image.Resampling.NEAREST)
-        if not natural:mask=mask.filter(ImageFilter.GaussianBlur(2))
-        alpha=np.asarray(mask,dtype=float)/255
-        field+=field_material(plates[i],(.57+.08*(i%3)) if natural else 1,stage+i,natural)*alpha[:,:,None]
-    board=Image.fromarray(np.uint8(np.clip(field,0,255)))
-    rng=random.Random(stage*3907); positions=rng.sample(range(64),detail_count)
-    for k,cell in enumerate(positions):
-        width=rng.randrange(42,83);height=rng.randrange(30,65)
-        patch=plates[6+k%4].resize((width,height),RESIZE)
-        yy,xx=np.indices((height,width))
-        weight=np.maximum(0,1-((xx-width/2)/(width/2))**2-((yy-height/2)/(height/2))**2)
-        mask=Image.fromarray(np.uint8(weight*(158 if natural else 196)))
-        board.paste(patch,(cell%8*CELL+(CELL-width)//2,cell//8*CELL+(CELL-height)//2),mask)
-    # Four independent edge materials create a free-standing rim. Mooring geometry is drawn in world space.
-    for side in range(4):
-        length=SIZE
-        strip=Image.new('RGB',(length,12))
-        piece=plates[10+side].crop((0,56,160,96)).resize((128,12),RESIZE)
-        for j in range(5):strip.paste(ImageOps.mirror(piece) if j%2 else piece,(128*j,0))
-        if side%2:strip=strip.transpose(Image.Transpose.ROTATE_90)
-        board.paste(strip,[(0,0),(SIZE-12,0),(0,SIZE-12),(0,0)][side])
-    if natural:
-        board=ImageEnhance.Color(board).enhance(.86)
-        board=ImageEnhance.Contrast(board).enhance(.83)
-    # Fine survey ticks preserve orientation without outlining every square in black.
-    marks=Image.new('RGBA',board.size);d=ImageDraw.Draw(marks)
-    for i in range(1,8):
-        d.line((i*CELL,0,i*CELL,SIZE),fill=(183,196,202,26))
-        d.line((0,i*CELL,SIZE,i*CELL),fill=(28,33,37,32))
-    for cy in range(1,8):
-        for cx in range(1,8):
-            px,py=cx*CELL,cy*CELL
-            d.line([(px+5,py),(px,py),(px,py+5)],fill=(195,200,181,74),width=1)
-    board.paste(marks,(0,0),marks)
-    return board
 
 def sprite_cells():
     a=np.asarray(OBJECTS)[:,:,3];ids,_=ndimage.label(a>105)
@@ -123,25 +79,29 @@ def damaged(frame,index,level):
     return result
 
 def main():
-    OUT.mkdir(exist_ok=True,parents=True);sprites=sprite_cells();stage=0
-    outside=Image.open(SOURCE/'surrounds.webp').convert('RGB')
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--region',choices=REGIONS)
+    args=parser.parse_args()
+    OUT.mkdir(exist_ok=True,parents=True)
+    sprites=sprite_cells()
     for row,(region,recipes) in enumerate(REGIONS.items()):
-        if row:
-            band=outside.height//3
-            background=outside.crop((0,(row-1)*band+2,outside.width,row*band-2))
-            background=ImageEnhance.Color(background).enhance(.80)
-            background=ImageEnhance.Brightness(background).enhance(.76)
-            background.resize((960,480),RESIZE).save(OUT/(region+'-horizon.webp'),quality=79,method=6)
-        plates=kit(row)
-        # Only the four boundary strips and the mooring material are needed separately at runtime.
-        pack([im.resize((96,96),RESIZE) for im in plates[10:15]],5,96).save(OUT/(region+'-edge.webp'),quality=85)
+        if args.region and args.region!=region:
+            continue
+        wall=quadrant(CLIFFS,row).resize((512,256),RESIZE)
+        wall.save(OUT/(region+'-edge.webp'),quality=84,method=6)
+        floor=quadrant(DEPTH,row).resize((512,512),RESIZE)
+        floor=ImageEnhance.Brightness(floor).enhance(.78 if region!='quay' else .82)
+        floor.save(OUT/(region+'-horizon.webp'),quality=78,method=6)
         objects=[sprites[row,col] for col in range(5)]
         if region=='quarry':
-            for level in (1,2):objects.extend([damaged(sprites[row,col],col,level) for col in range(4)]+[Image.new('RGBA',(128,128))])
+            for level in (1,2):
+                objects.extend([damaged(sprites[row,col],col,level) for col in range(4)]+[Image.new('RGBA',(128,128))])
         pack(objects,5,128).save(OUT/(region+'-objects.webp'),quality=90,method=6)
-        for recipe in recipes:
-            stage+=1
-            board=bake_board(region,stage,recipe,plates)
-            board.save(OUT/f'ground-{stage:02}.webp',quality=81,method=6)
+        material=quadrant(GROUND,row)
+        for index,recipe in enumerate(recipes):
+            stage=row*5+index+1
+            bake_board(material,stage,recipe).save(OUT/f'ground-{stage:02}.webp',quality=80,method=6)
 
-if __name__=='__main__':main()
+
+if __name__=='__main__':
+    main()

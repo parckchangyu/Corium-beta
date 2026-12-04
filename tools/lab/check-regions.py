@@ -42,6 +42,8 @@ def verify(page, base, output=None):
         for number in [1,6,11,20]:
             page.locator(f'[data-stage="{number}"]').tap()
             rect=page.locator('#menuPanel').evaluate('p=>[p.scrollTop,p.scrollHeight,p.clientHeight,p.scrollWidth,p.clientWidth,p.querySelector(".routes").getBoundingClientRect().bottom,innerHeight]')
+            gap=page.locator('.operationBar').evaluate("bar=>bar.nextElementSibling.getBoundingClientRect().top-bar.getBoundingClientRect().bottom")
+            assert gap>=8,(width,height,gap)
             assert rect[0]==0 and rect[1]<=rect[2]+1 and rect[3]<=rect[4]+1 and rect[5]<=rect[6],(width,height,number,rect)
     page.set_viewport_size(initial)
     assert '선취' not in page.locator('#menuPanel').inner_text()
@@ -51,7 +53,13 @@ def verify(page, base, output=None):
         if output and n==11:page.screenshot(path=output/'operations.png')
         page.locator('#go').tap()
         assert name in page.locator('#fieldName').inner_text()
-        assert page.locator('#coriumGoal').inner_text()=='3,000'
+        assert page.locator('#hud .oreRead b').all_text_contents()==page.evaluate("state.corium.map(n=>Math.floor(n).toLocaleString('ko-KR'))")
+        assert '/3,000' not in page.locator('#hud').inner_text() and '선취' not in page.locator('#hud').inner_text()
+        if n==1:
+            colors=page.evaluate("""()=>{const scores=state.corium.slice(),read=()=>Array.from(document.querySelectorAll('.oreRead b'),b=>getComputedStyle(b).color);
+              state.corium=[300,2999];updateHUD();const a=read();state.corium.reverse();updateHUD();const b=read();
+              state.corium=scores;updateHUD();return [a,b]}""")
+            assert colors[0][0]!=colors[0][1] and colors[0]==list(reversed(colors[1])),colors
         assert page.locator('#regionStatus').is_visible()==(n>5)
         assert page.locator('.hullRead').count()==2
         if n==1:

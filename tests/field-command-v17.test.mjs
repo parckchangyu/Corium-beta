@@ -1125,7 +1125,7 @@ test('guard overrides move and fire, does not hold an otherwise idle phase and y
   r("planGuard(a);phaseAction()");assert.equal(r('state.phase'),'action');
   r("tick(.05)");assert.equal(r('state.phase'),'command');
 });
-test('guard covers one tile even for a sniper and resolves elite then laden then stable crew with one round budget',()=>{
+test('guard covers one tile even for a sniper and resolves elite then laden then stable crew with a shared attack clock',()=>{
   for(const choice of ['elite','cargo','crew']){
     const r=tacticalBoard();r(`const crew=(serial,carry=0,foreman=false)=>({side:1,serial,x:6,y:3,hp:500,maxhp:500,carry,foreman});
       const t9=crew(9),t2=crew(2),haul=crew(11,10),chief=crew(0,10,true);
@@ -1133,15 +1133,18 @@ test('guard covers one tile even for a sniper and resolves elite then laden then
       chief.x=t9.x=t2.x=2;haul.x='${choice}'==='crew'?6:2;b.x='${choice}'==='elite'?2:3;
       const h=[];commandIntercepts(h);settleHits(h);commandIntercepts(h);`);
     const expected={elite:'b',cargo:'haul',crew:'t2'}[choice];
-    assert.ok(r(`h.length===1&&h[0].target===${expected}&&Math.abs(h[0].damage-140*roundAttackFactor*.3)<1e-8&&a.intercepts===1&&!a.counterAttackers.size`));
+    assert.ok(r(`h.length===1&&h[0].target===${expected}&&Math.abs(h[0].damage-140*roundAttackFactor*.3/attackCount(a))<1e-8&&a.intercepts===1&&!a.counterAttackers.size`));
   }
 });
-test('guard ignores an adjacent shuffle, a foreman, blocked corners, and entry after three seconds',()=>{
+test('guard holds its tile, fires at the same adjacent target on cadence, and can reacquire late in the action',()=>{
   const r=tacticalBoard();r(`b.x=2;b.y=3;planGuard(a);phaseAction();const h=[];
-    b.y=4;commandIntercepts(h);b.x=4;commandIntercepts(h);
-    state.obstacles=[[2,3],[1,4]];b.x=2;commandIntercepts(h);
-    const chief={side:1,x:1,y:2,hp:110,carry:10,foreman:true};state.troops=[chief];commandIntercepts(h);
-    state.time=3;b.x=1;b.y=2;commandIntercepts(h)`);assert.equal(r('h.length'),0);
+    commandIntercepts(h);commandIntercepts(h);const first=h.length;
+    state.time=3.3;b.y=4;commandIntercepts(h);const second=h.length;
+    b.x=4;const chief={side:1,x:1,y:2,hp:110,carry:10,foreman:true};state.troops=[chief];
+    state.time=6;commandIntercepts(h);state.obstacles=[[2,3],[1,4]];b.x=2;commandIntercepts(h);
+    const blockedCount=h.length;state.obstacles=[];commandIntercepts(h);
+    b.curhp=0;b.live=false;chief.foreman=false;state.time=9;commandIntercepts(h)`);
+  assert.ok(r('first===1&&second===2&&blockedCount===2&&h.length===4&&h[3].target===chief&&a.x===1&&a.y===3'));
 });
 test('lethal intercept stops the next movement step and the reserved attack',()=>{
   const r=tacticalBoard();r(`a.x=2;a.y=3;b.x=4;b.curhp=1;planGuard(a);

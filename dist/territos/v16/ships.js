@@ -455,7 +455,7 @@ const ShipArt = (() => {
     const phase=clock*2*Math.PI/periods[id]+side*1.87;
     return {bob:2.4*Math.sin(phase)+.32*Math.sin(2*phase+.4)-lift,lean:roll+.006*Math.sin(phase-.6)};
   }
-  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false}){
+  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false,overSea=true}){
     if(!(scale>0))return;
     const id=Object.hasOwn(palette,faction)?faction:'union',clock=Number.isFinite(time)?time:0;
     yaw??=Math.atan2(face*axis,face);
@@ -488,12 +488,14 @@ const ShipArt = (() => {
     }
     const footprint=[[-92,-5],[-76,-19],[-33,-22],[35,-21],[75,-16],[98,0],[78,13],[40,22],[-57,23],[-82,14]];
     // Keel and ground shadow are separated by the docking altitude. There is no wake.
-    const ground=footprint.map(([u,v])=>{const p=at(u,v,-33);return [p[0]+13,p[1]+3]});
-    const penumbra=1.02+Math.max(0,-bob)*.002;
-    path(ground.map(([u,v])=>[u*penumbra,v+2]),'rgba(3,17,27,.18)',true);
-    ctx.globalAlpha=.94+Math.min(0,bob)*.014;
-    path(ground,'rgba(2,13,24,.50)',true);
-    path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
+    if(overSea){
+      const ground=footprint.map(([u,v])=>{const p=at(u,v,-33);return [p[0]+13,p[1]+3]});
+      const penumbra=1.02+Math.max(0,-bob)*.002;
+      path(ground.map(([u,v])=>[u*penumbra,v+2]),'rgba(3,17,27,.18)',true);
+      ctx.globalAlpha=.94+Math.min(0,bob)*.014;
+      path(ground,'rgba(2,13,24,.50)',true);
+      path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
+    }
     ctx.globalAlpha=1;ctx.translate(0,bob);ctx.rotate(lean);
     // Sample the final translation at subpixel precision; the hull itself is baked pixel art.
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';

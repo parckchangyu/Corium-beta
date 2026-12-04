@@ -102,7 +102,7 @@ test('the login scene and every faction preview can draw before and after accoun
   const context = vm.createContext({
     $:()=>({classList:{contains:()=>loggedIn}}),
     makeStage:()=>({mines:[[2,2],[3,5],[5,3]],obstacles:[[1,1],[6,6]]}),
-    CoastalIsland:{surf:noop},TerrainArt:{ocean:noop,base:noop,prop:noop,ambient:noop},
+    Landform:{foam:noop,shallows:noop},TerrainArt:{ocean:noop,base:noop,prop:noop,ambient:noop},
     ShipArt:{draw:(_ctx,ship)=>hulls.push(ship.faction)},
     FigureArt:{draw:(_ctx,actor)=>figures.push(actor.faction)},
     ctx:{}, prefFaction:'union'

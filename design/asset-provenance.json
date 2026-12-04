@@ -17,8 +17,8 @@
     },
     {
       "id": "territos-districts", "files": ["dist/territos/v17/terrain/regions/*.webp"],
-      "source": "CORIUM 전용 ImageGen 원화 3장과 tools/art/bake-districts.py. 원화와 작전별 배치는 design/regions에 보관",
-      "rights": "프로젝트를 위해 생성한 원본 및 자체 가공", "prompt": "design/prompts/region-materials.txt, design/prompts/region-objects.txt, design/prompts/region-surrounds.txt",
+      "source": "v1.77 ImageGen 지면·절벽·저지대 원화 3장과 기존 오브젝트 원화. tools/art/bake-districts.py로 분리·축소·작전별 가공",
+      "rights": "프로젝트를 위해 생성한 원본 및 자체 가공", "prompt": "design/prompts/territos-landforms.md, design/prompts/region-objects.txt",
       "use": "시즌 1의 20개 지면, 4개 지역의 경계·정박지·장애물·광산·파손 프레임"
     },
     {

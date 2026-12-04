@@ -59,7 +59,7 @@ async function gameFiles(dir){
   const stories=html.includes('v17/elite-stories.js')?['territos/v17/elite-stories.js']:[];
   const expedition=html.includes('v17/expedition.js')?['territos/v17/expedition.js']:[];
   const districts=html.includes('v17/district-art.js')?['territos/v17/district-art.js',
-    ...['quarry','grove','core'].map(id=>'territos/v17/terrain/regions/'+id+'-horizon.webp'),
+    ...(html.includes('coastal-island.js?v=')?['quay','quarry','grove','core']:['quarry','grove','core']).map(id=>'territos/v17/terrain/regions/'+id+'-horizon.webp'),
     ...Array.from({length:20},(_,i)=>'territos/v17/terrain/regions/ground-'+String(i+1).padStart(2,'0')+'.webp'),
     ...['quay','quarry','grove','core'].flatMap(id=>['edge','objects'].map(kind=>'territos/v17/terrain/regions/'+id+'-'+kind+'.webp'))
   ]:[];

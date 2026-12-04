@@ -170,14 +170,19 @@ function updateHUD(){
   FieldMusic.update();
   const rival=state.teams[1],region=$('regionStatus');
   region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
-  for(const [side,f] of [[0,prefFaction],[1,rival]])$('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small><b>${Math.floor(state.corium[side]).toLocaleString()}</b><i class="resourceGem"></i><span class="hullRead" title="캐리어 내구도">캐리어 ${Math.ceil(state.carrierHP[side]).toLocaleString()}<i style="--hp:${state.carrierHP[side]/state.carrierMaxHP*100}%"></i></span>`;
+  for(const [side,f] of [[0,prefFaction],[1,rival]]){
+    const ore=Math.floor(state.corium[side]),fraction=Math.max(0,Math.min(1,ore/CFG.goal));
+    const amount=ore.toLocaleString('ko-KR'),goal=CFG.goal.toLocaleString('ko-KR');
+    $('score'+side).innerHTML=`<small><i class="${side?'foe':'ally'}"></i>${side?'적군':'아군'} · ${FactionRegistry.get(f).n}</small>
+      <span class="oreRead" role="img" aria-label="코리움 ${amount}, 목표 ${goal}"><b style="--ore-progress:${Math.round(fraction*fraction*100)}%">${amount}</b><i class="resourceGem"></i></span>
+      <span class="hullRead" title="캐리어 내구도">캐리어 ${Math.ceil(state.carrierHP[side]).toLocaleString()}<i style="--hp:${state.carrierHP[side]/state.carrierMaxHP*100}%"></i></span>`;
+  }
   for(const side of [0,1]){
     const el=$('score'+side),at=state.lastPlunder[side];
     if(at!=null&&el.dataset.plunder!==String(at)&&state.elapsed-at<.25){
       el.dataset.plunder=String(at);el.animate?.([{color:'#e9b8ff',transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:280});
     }
   }
-  $('coriumGoal').textContent=CFG.goal.toLocaleString('ko-KR');
   $('timerText').textContent='00:'+padded(remaining);
   $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?(state.time<3?'기동':state.time<13?'교전':'전황 정리'):'커맨드'}`;
   $('hud').dataset.step=action?['','move','attack','recap'][section]:'command';
