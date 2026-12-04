@@ -57,7 +57,12 @@ async function gameFiles(dir){
   const packages=[...html.matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(match=>match[1]);
   const stories=html.includes('v17/elite-stories.js')?['territos/v17/elite-stories.js']:[];
   const expedition=html.includes('v17/expedition.js')?['territos/v17/expedition.js']:[];
-  return [...sourceFiles,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const districts=html.includes('v17/district-art.js')?['territos/v17/district-art.js',
+    ...['quarry','grove','core'].map(id=>'territos/v17/terrain/regions/'+id+'-horizon.webp'),
+    ...Array.from({length:20},(_,i)=>'territos/v17/terrain/regions/ground-'+String(i+1).padStart(2,'0')+'.webp'),
+    ...['quay','quarry','grove','core'].flatMap(id=>['edge','objects'].map(kind=>'territos/v17/terrain/regions/'+id+'-'+kind+'.webp'))
+  ]:[];
+  return [...sourceFiles,...districts,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {

@@ -50,7 +50,7 @@ const CoastalIsland = (() => {
     g.save();g.transform((b.x-a.x)/w,(b.y-a.y)/w,(d.x-a.x)/h,(d.y-a.y)/h,a.x,a.y);
     g.drawImage(texture,(i%16)*w,Math.floor(i/16)*h,w,h,0,0,w+.15,h+.15);g.restore();
   }
-  function draw(g,pt,texture,orbit=false,pass='all'){
+  function draw(g,pt,texture,orbit=false,pass='all',deckOverlay){
     function path(points){g.beginPath();points.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath()}
     function fill(points,color){path(points);g.fillStyle=color;g.fill()}
     function line(a,b,color,width){
@@ -114,6 +114,7 @@ const CoastalIsland = (() => {
       g.save();g.transform((b.x-a.x)/768,(b.y-a.y)/768,(c.x-a.x)/768,(c.y-a.y)/768,a.x,a.y);
       g.drawImage(texture,0,0,768,768);g.restore();
     }
+    if(deckOverlay)deckOverlay();
     // Short survey marks let the ground read as one island while preserving tactical cell spacing.
     for(let x=-.5;x<8;x++)for(let y=-.5;y<8;y++){
       const p=pt(x,y);line(p,pt(x+.11,y),'#dfd6ab80',1);line(p,pt(x,y+.11),'#e1d6ab80',1);
