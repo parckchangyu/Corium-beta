@@ -138,7 +138,7 @@ let activePreset = 1;
 function presetDeck(faction, slot) {
   if (faction === prefFaction && slot === activePreset) return deck;
   const stored = profileData.presets[faction + '|' + slot];
-  if (Array.isArray(stored)) return stored;
+  if (Array.isArray(stored)) return stored.slice(0,DECK_SIZE);
   if (slot === 1) return starterDeck(faction);
   return null;
 }
