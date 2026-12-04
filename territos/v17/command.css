@@ -247,6 +247,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .fragmentTrack{height:4px;border-radius:2px;background:#78939d45;margin-top:5px}
 #left button.filled{overflow:visible}
 #left button.filled img{border-radius:inherit}
+#left:has(.filled.active) .filled:not(.active)>img{filter:grayscale(1)}
 #left button[data-slot-health=warning]{border:2px solid #e8ac54}
 #left button[data-slot-health=critical]{border:2px solid #ff786b;box-shadow:0 0 0 2px #8f302951}
 #left [data-slot-health=warning] .slotHP{background:#583b16;color:#ffe9b2}
