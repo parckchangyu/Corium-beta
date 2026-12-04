@@ -18,8 +18,32 @@ def verify(page, base, output=None):
     assert '보급 크레딧' not in page.locator('#practiceForm').inner_text()
     page.locator('#practiceCode').fill('0328')
     page.locator('#masterBtn').tap()
+    page.locator('#menuDeck').tap()
+    cards=page.locator('.boardedGrid .crewTile')
+    assert cards.count()==6
+    assert page.locator('.crewInspect small').evaluate_all("nodes=>nodes.every(el=>el.textContent===unitById(el.closest('button').dataset.unit).role)")
+    positions=cards.evaluate_all('rows=>rows.map(row=>row.offsetTop)')
+    assert positions[:3]==[positions[0]]*3 and positions[3:]==[positions[3]]*3 and positions[3]>positions[0]
+    minus=cards.first.locator('.crewPick')
+    assert minus.evaluate("el=>getComputedStyle(el).color==='rgb(255, 133, 137)'&&el.offsetWidth>=44")
+    elite=minus.get_attribute('data-pick')
+    if output:
+        page.locator('.boardedGrid').evaluate("e=>e.scrollIntoView({block:'center'})")
+        page.screenshot(path=output/'formation.png')
+    minus.tap()
+    assert cards.count()==5
+    page.locator(f'.crewTile:not(.aboard) [data-pick="{elite}"]').tap()
+    assert cards.count()==6
     page.locator('#menuStages').tap()
     assert page.locator('.routeRow').count()==4
+    initial=page.viewport_size
+    for width,height in [(568,320),(667,320),(844,390),(1280,399),(1280,720)]:
+        page.set_viewport_size({'width':width,'height':height})
+        for number in [1,6,11,20]:
+            page.locator(f'[data-stage="{number}"]').tap()
+            rect=page.locator('#menuPanel').evaluate('p=>[p.scrollTop,p.scrollHeight,p.clientHeight,p.scrollWidth,p.clientWidth,p.querySelector(".routes").getBoundingClientRect().bottom,innerHeight]')
+            assert rect[0]==0 and rect[1]<=rect[2]+1 and rect[3]<=rect[4]+1 and rect[5]<=rect[6],(width,height,number,rect)
+    page.set_viewport_size(initial)
     assert '선취' not in page.locator('#menuPanel').inner_text()
     for n in range(1,21):
         page.locator(f'[data-stage="{n}"]').tap()
@@ -41,6 +65,12 @@ def verify(page, base, output=None):
             assert '4 / 5' in page.locator('[data-crew]').inner_text()
             assert page.evaluate('state.corium[0]===100')
             page.locator('.cmdClose').tap()
+        if n==2:
+            page.locator('#left [data-slot="0"]').tap()
+            swap=page.locator('#shuffleBtn')
+            assert swap.is_enabled() and swap.inner_text()=='토큰 교체 · ◆300'
+            swap.tap()
+            assert swap.is_disabled() and page.evaluate('state.corium[0]===0&&new Set([...state.library,...state.hand]).size===6')
         if n in [6,11,16]:
             page.evaluate('commandStart();commandStart()')
             if output:page.screenshot(path=output/f'region-{n}.png')

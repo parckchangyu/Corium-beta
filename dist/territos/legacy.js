@@ -37,7 +37,7 @@ function inheritProgress(target, previous) {
       const faction = factionsByLegacyId[preset?.faction];
       const slot = [1, 2].find(n => preset?.id === preset?.faction + '-' + n);
       if (!faction || !slot) continue;
-      const ids = mappedDeck(preset.deck).filter(id => target.owned[faction].includes(id)).slice(0,8);
+      const ids = mappedDeck(preset.deck).filter(id => target.owned[faction].includes(id)).slice(0,DECK_SIZE);
       target.presets[faction + '|' + slot] = ids;
       if (old.activePresetId === preset.id) target.activePreset = slot;
     }
@@ -49,8 +49,9 @@ function inheritProgress(target, previous) {
     target.stage = Math.min(target.unlocked, clampStage(old.stage));
     target.sound = old.sound !== false;
   }
-  target.deck = mappedDeck(old.deck).filter(id => unitById(id).faction === target.faction).slice(0, 8);
-  target.deck.forEach(remember);
+  const previousDeck=mappedDeck(old.deck).filter(id=>unitById(id).faction===target.faction);
+  previousDeck.forEach(remember);
+  target.deck=previousDeck.slice(0,DECK_SIZE);
   target.presets[target.faction + '|' + (target.activePreset || 1)] = target.deck.slice();
   target.progressVersion=1;
   return target;

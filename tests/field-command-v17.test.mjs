@@ -90,7 +90,7 @@ test('the beachhead opening hand includes a deployable elite when the deck has o
     run('start()');
     assert.ok(run('state.hand.some(id=>unitById(id).cost<=state.corium[0])'));
     assert.ok(run('state.enemyHand.some(id=>unitById(id).cost<=state.corium[1])'));
-    assert.equal(run('new Set([...state.hand,...state.library]).size'),8);
+    assert.equal(run('new Set([...state.hand,...state.library]).size'),6);
   }
 });
 
@@ -121,9 +121,9 @@ test('preset switching restores the exact formation across factions, reload and 
   const run = engine(db, session);
   run(`deck.reverse(); profileData.presets['astra|2'] = profileData.owned.astra.slice().reverse();
     selectPreset(2,'astra');`);
-  const target = run('profileData.owned.astra.slice().reverse().join()');
+  const target = run('profileData.owned.astra.slice().reverse().slice(0,6).join()');
   assert.equal(run('deck.join()'), target);
-  assert.equal(run('profileData.presets["union|1"].join()'), run('profileData.owned.union.slice().reverse().join()'));
+  assert.equal(run('profileData.presets["union|1"].join()'), run('profileData.owned.union.slice(0,6).reverse().join()'));
   const loaded = engine(db, session);
   assert.equal(loaded('[prefFaction,activePreset,deck.join()].join("/")'), 'astra/2/' + target);
   loaded('start()');
@@ -140,7 +140,7 @@ test('the preset chooser distinguishes unsaved slots, stored empty decks and par
   run("selectPreset(1,'union')");
   assert.equal(run('deck.join()'), 'U04,U02');
   assert.equal(run("presetDeck('black_comet',3).length"), 0);
-  assert.equal(run("presetDeck('astra',1).length"), 8);
+  assert.equal(run("presetDeck('astra',1).length"), 6);
 });
 
 function contestedRoute(run, attackingSide, phase, count = 1) {
@@ -354,7 +354,7 @@ test('deployment pays once and enters the board immediately for either side in e
 test('action hand shuffle excludes deployed elites and preserves the eight-card deck; upgrades affect standing troopers',()=>{
   const run=engine();
   run("startBase({openingFunds:[2000,300]});phaseAction();const id=state.hand[0];deployElite(0,id,border(0)[0]);let ore=state.corium[0];");
-  assert.ok(run('shuffleFieldHand() && state.corium[0]===ore-50 && !state.hand.includes(id) && new Set([...state.hand,...state.library,id]).size===8'));
+  assert.ok(run('shuffleFieldHand() && state.corium[0]===ore-300 && !state.hand.includes(id) && new Set([...state.hand,...state.library,id]).size===6'));
   run('let live=state.troops[0],foe=state.troops[3];live.hp-=10;const old=live.hp;');
   assert.ok(run('applyTrooperUpgrade(0,0,100) && live.hp===old+10 && live.maxhp===120 && foe.maxhp===110'));
   assert.ok(run("applyTrooperUpgrade(0,1,100)&&applyTrooperUpgrade(0,2,150)&&state.upgrades[0].join()==='1,1,1'"));
@@ -1411,4 +1411,20 @@ test('the full commander values the announced vein, avoids a lethal pulse and ca
     const q=makeCaptain('U01',1,3,3);q.mov=0;q.rng=1;state.captains=[q];state.mines=[[3,5],[3,6],[4,6]];
     state.environment.rocks=[{x:3,y:4,hp:100,maxHP:100}];orderEliteAI(q)`);
   assert.equal(r('q.order.structure'),'rock');
+});
+
+test('all three presets shorten in order to six and ownership survives a save/reload',()=>{
+  const db=storage(),session=storage(),r=engine(db,session);
+  r(`const before=SESSION_DEFAULT(),ids=before.owned.union;before.deck=ids.slice().reverse();
+    before.presets={'union|1':ids,'union|2':ids.slice().reverse(),'union|3':[]};profileDb.old={data:before};
+    localStorage.setItem(PROFILE_DB,JSON.stringify(profileDb));loadProfile('old');save()`);
+  const restored=engine(db,session);
+  assert.ok(restored("deck.join()==='U08,U07,U06,U05,U04,U03'&&profileData.presets['union|1'].join()==='U01,U02,U03,U04,U05,U06'&&profileData.presets['union|2'].join()===deck.join()&&!profileData.presets['union|3'].length&&profileData.owned.union.length===8&&canLaunch()"));
+});
+test('token swap costs 300 in either phase and insufficient ore leaves both piles and funds intact',()=>{
+  for(const phase of ['command','action']){
+    const r=engine();r("startBase();state.phase='"+phase+"';state.corium[0]=299;const hand=state.hand.join(),stock=state.library.join();function uiSound(){}");
+    assert.ok(r("!shuffleFieldHand()&&state.corium[0]===299&&state.hand.join()===hand&&state.library.join()===stock"));
+    assert.ok(r("state.corium[0]=300;shuffleFieldHand()&&state.corium[0]===0&&new Set([...state.hand,...state.library]).size===6"));
+  }
 });

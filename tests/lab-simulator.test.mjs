@@ -155,7 +155,7 @@ test('the registry schedules every duel and mirror with four and five unequal fa
       const a=scenarioFor(options,i,0),b=scenarioFor(options,i,1);
       seen.add(a.teams.slice().sort().join('/'));
       if(a.teams[0]===a.teams[1]){assert.notDeepEqual(a.decks[0],a.decks[1]);assert.deepEqual(a.decks,b.decks.slice().reverse())}
-      assert.deepEqual(b.teams,a.teams.slice().reverse());assert.deepEqual(a.decks.map(d=>d.length),[8,8]);
+      assert.deepEqual(b.teams,a.teams.slice().reverse());assert.deepEqual(a.decks.map(d=>d.length),[6,6]);
     }
     assert.equal(seen.size,n*(n+1)/2);
   }

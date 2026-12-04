@@ -67,6 +67,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelToken
 window.addEventListener('resize',()=>{if(LandscapeGate.blocked())cancelTokenGesture()});
 function renderDrawer(){
   cancelTokenGesture();
+  $('shuffleBtn').textContent='토큰 교체 · ◆'+CFG.tokenSwapCost;
+  $('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   $('tags').innerHTML=state.hand.map((id,i)=>{
     const u=unitById(id),cost=deployCost(0,id),locked=!canRedeploy(0,id);
     return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+cost}">${tokenFront(u,cost)}${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
@@ -143,6 +145,7 @@ let lastHud='';
 function updateHUD(){
   if(!state)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const remaining=Math.ceil(Math.max(0,state.left)),action=state.phase==='action';
+  if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   if(popup==='carrier')syncCarrier();
   if(popup==='captain')syncCaptain();
   const section=action?(state.time<3?1:state.time<13?2:3):0;

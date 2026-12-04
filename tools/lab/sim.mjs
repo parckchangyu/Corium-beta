@@ -29,6 +29,10 @@ export function hashValue(value){return createHash('sha256').update(JSON.stringi
 export function readRoster(dir=shippedDist){
   return JSON.parse(vm.runInNewContext(readFileSync(path.join(dir,'territos/captains.js'),'utf8')+';JSON.stringify(UNITS)'));
 }
+export function readDeckSize(dir=shippedDist){
+  const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
+  return vm.runInNewContext(source+";typeof DECK_SIZE==='number'?DECK_SIZE:8");
+}
 export function readEconomy(dir=shippedDist){
   const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
   const economy=JSON.parse(vm.runInNewContext(installedRegistry(dir).map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n')+'\n'+source+';JSON.stringify(defaultTrooperEconomy())',{UNITS:readRoster(dir)}));
@@ -79,12 +83,12 @@ export function scenarioFor(spec,pair,leg,partition='train'){
     const pool=spec.units.filter(u=>u.faction===team).map(u=>u.id);
     const choose=seeded(keyedSeed(seed,contestants[i],'deck'));
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(choose()*(i+1));[pool[j],pool[i]]=[pool[i],pool[j]]}
-    return pool.slice(0,8);
+    return pool.slice(0,spec.deckSize??(Number(spec.engineVersion)<1.44?8:6));
   });
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.43',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.44',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -95,7 +99,7 @@ export function driveMatch(options) {
   const originalRandom=Math.random;
   Math.random=seeded(options.seed);
   try{
-    mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice();stage=options.stage;
+    mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice(0,typeof DECK_SIZE==='number'?DECK_SIZE:8);stage=options.stage;
     study=options.eliteStudy&&typeof settleHits==='function'&&typeof FieldAbilities!=='undefined'?installEliteObserver():null;
     const launch=typeof startBase==='function'?startBase:start;
     launch({environmentSeed:options.seed,skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});

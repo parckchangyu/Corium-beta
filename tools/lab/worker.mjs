@@ -2,7 +2,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,openSync,fsyncSync,closeSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {engineSignature,hashValue,scenarioFor,shippedDist,simulate,matchTally} from './sim.mjs';
+import {engineSignature,readDeckSize,hashValue,scenarioFor,shippedDist,simulate,matchTally} from './sim.mjs';
 
 const fields=new Set(['atk','hp','defense','rng','mov','spd','cost']);
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
@@ -20,7 +20,7 @@ export function validateSpec(spec){
   if(spec.maxSeconds!=null&&(!Number.isFinite(spec.maxSeconds)||spec.maxSeconds<=0||spec.maxSeconds>4550))throw Error('invalid match duration');
   if(!Array.isArray(spec.units)||!spec.units.length||new Set(spec.units.map(u=>u.id)).size!==spec.units.length)throw Error('expected unique elite IDs');
   const ids=spec.factionIds||[...new Set(spec.units.map(u=>u.faction))];
-  if(ids.length<2||ids.some(id=>spec.units.filter(u=>u.faction===id).length<8))throw Error('Each playable faction needs a full deck');
+  if(ids.length<2||ids.some(id=>spec.units.filter(u=>u.faction===id).length<(spec.deckSize??(Number(spec.engineVersion)<1.44?8:6))))throw Error('Each playable faction needs a full deck');
   for(const u of spec.units)for(const field of fields){
     if(!Number.isFinite(u[field])||u[field]<(field==='defense'||field==='cost'?0:1)||(field==='defense'&&u[field]>=1))throw Error('invalid elite stat: '+u.id+'/'+field);
   }
@@ -119,6 +119,7 @@ export function runJob(dir){
       if(!/^[a-f0-9]{64}$/.test(spec.buildVersion))throw Error('invalid pinned build ID');
       engineDir=path.resolve(dir,'..','..','builds',spec.buildVersion);
     }
+    const deckSize=readDeckSize(engineDir);
     const stageCount=existsSync(path.join(engineDir,'territos/v17/environment.js'))?20:10;
     if(spec.stage>stageCount)throw Error('stage outside pinned season');
     const digest=engineSignature(engineDir);
@@ -140,7 +141,7 @@ export function runJob(dir){
         if(existsSync(matchFile))r=read(matchFile);
         else{
           if(existsSync(path.join(dir,'pause')))throw new Pause('operator-paused');
-          const scenario=scenarioFor({...spec,units,stageCount},pair,leg,partition);
+          const scenario=scenarioFor({...spec,units,stageCount,deckSize},pair,leg,partition);
           scenario.eliteStudy=units.some(u=>Array.isArray(u.personalPassives));
           try{r=simulate({scenario,units,engineDir})}
           catch(e){r={...scenario,outcome:'error',winner:null,reason:String(e.message).slice(0,400)}}
