@@ -36,6 +36,9 @@ const FieldSound = (() => {
       .catch(()=>{retryAfter=Date.now()+30_000}).finally(()=>{loading=null});
   }
   const active=new Set(),last=new Map(),variation=new Map();
+  // Short, gain-staged edits of the same licensed local recordings.
+  const movementMix={step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
+    departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
   const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
     select:[[650,480,.06]],open:[[330,510,.10],[590,775,.14,.035]],close:[[580,405,.08],[350,245,.10,.025]],
@@ -71,9 +74,9 @@ const FieldSound = (() => {
   }
   function play(kind,pan=0){
     if(mute||!ctx||ctx.state!=='running')return;
-    const now=ctx.currentTime, battle=combat.has(kind);
+    const now=ctx.currentTime, mix=movementMix[kind],battle=combat.has(kind)||!!mix;
     const work=Object.hasOwn(workGap,kind);
-    if(battle&&now-(last.get(kind)??-1)<(workGap[kind]??(kind==='rifle'?.065:.045)))return;
+    if(battle&&now-(last.get(kind)??-1)<(workGap[kind]??(kind==='step'?.26:kind==='rifle'?.065:.045)))return;
     if(work && [...active].filter(v=>v.work).length>=4){
       if(kind!=='deposit')return;
       const oldest=[...active].find(v=>v.work&&v.kind!=='deposit');
@@ -101,15 +104,20 @@ const FieldSound = (() => {
       for(const node of nodes)node.disconnect();
     }};
     active.add(voice);
-    let sample=sampleIndex[kind];
-    if(work&&sample){
+    let sample=sampleIndex[mix?.[0]||kind];
+    if(Array.isArray(sample?.[0])){
       const take=variation.get(kind)??0;
       variation.set(kind,(take+1)%sample.length);
       sample=sample[take];
     }
     if(sampleBank && sample){
       const src=ctx.createBufferSource();
-      src.buffer=sampleBank;src.connect(output);sources.push(src);nodes.push(src);
+      src.buffer=sampleBank;
+      if(mix){
+        src.playbackRate.value=mix[1];
+        const volume=ctx.createGain();volume.gain.value=mix[2];src.connect(volume);volume.connect(output);nodes.push(volume);
+      }else src.connect(output);
+      sources.push(src);nodes.push(src);
       src.onended=()=>voice.stop();src.start(now,sample[0],sample[1]);
       return;
     }

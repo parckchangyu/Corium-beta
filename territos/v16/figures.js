@@ -125,14 +125,14 @@ const FigureArt = (() => {
     }
   }
 
-  function legs(m,p,wide,step,lift,astra,pirate,serial) {
+  function legs(m,p,wide,step,lift,astra,pirate,serial,crouch=0) {
     for(const side of [-1,1]) {
       const y=side*wide,stepX=side*step*4, ankleZ=side*step<-.3?1.5:0;
       const mech=pirate && side===(serial%2?1:-1);
       m.block(stepX+1.25,y,ankleZ,7.9,4.3,2,p.ink);
       m.block(stepX+1.6,y,ankleZ+1.6,6.9,4.4,2.5,mech?p.metal:p.dark);
       m.block(stepX+4.6,y,ankleZ+1.3,1.7,4.1,1.8,p.metal);
-      const foot=[stepX-.4,y,ankleZ+3.7],knee=[1.4+stepX*.6,y+.4*side,10+Math.max(0,-side*step)],hip=[-.4,side*(wide-.7),18+lift];
+      const foot=[stepX-.4,y,ankleZ+3.7],knee=[1.4+stepX*.6+crouch*.8,y+.4*side,10+Math.max(0,-side*step)-crouch*.33],hip=[-.4,side*(wide-.7),18+lift];
       m.rod(foot,knee,mech?1.3:2.3,mech?p.metal:p.cloth,mech?1.2:2.55);
       m.rod(knee,hip,2.5,p.cloth,3.1);
       m.block(knee[0]+.65,knee[1],knee[2]-1.8,4.3,4.8,3.8,p.armor,1);
@@ -242,8 +242,8 @@ const FigureArt = (() => {
       m.face([[-5,1.7,top-2],[-13,1.7,top-2],[-12,1.7,top-4],[-5,1.7,top-4]],p.dark);
     }
   }
-  function equipment(m,p,role,serial,z,melee) {
-    const shoulder = [0,-6.4,z+8], elbow = [3.5,-8.2,z+3], wrist = [7,-6.4,z+4];
+  function equipment(m,p,role,serial,z,melee,swing=0,recoil=0) {
+    const shoulder = [0,-6.4,z+8], elbow = [3.5-swing*2,-8.2,z+3+recoil], wrist = [7-swing*1.85-recoil*2,-6.4,z+4+recoil];
     m.rod(shoulder,elbow,2.1,p.cloth,2.45);m.rod(elbow,wrist,1.7,p.dark,1.65);
     m.block(0,-6.1,z+7,5.8,4.8,4.9,p.armor,.85);
     m.block(.9,-7.65,z+9.5,3.4,.75,1.6,p.light,.15);
@@ -397,7 +397,7 @@ const FigureArt = (() => {
     B: [44,45,43,44,43,43,46,40,42,40,45,43,43,40,43,42,40,45,41,43],
     A: [49,46,51,48,46,51,43,49,49,48,45,49,46,50,49,47,46,48,45,51]
   };
-  function drawElite(ctx, unit, x, y, scale, facing, time, moving, firing, hit, groundShadow) {
+  function drawElite(ctx, unit, x, y, scale, facing, time, moving, firing, hit, groundShadow, pose) {
     const faction = unit.id[0], serial = Number(unit.id.slice(1)) - 1;
     if (!figureHeights[faction] || !Number.isInteger(serial) || serial < 0 || serial >= 20) return false;
     let sheet = sheets.get(faction);
@@ -421,6 +421,11 @@ const FigureArt = (() => {
       ctx.ellipse(1.5 * scale, 1.4 * scale, height * .23, height * .075, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.imageSmoothingEnabled=false;
+    if(hit)ctx.filter='brightness(1.35)';
+    if(typeof EliteMotion!=='undefined'&&EliteMotion.draw(ctx,unit,height,time,facing<0?-1:1,pose)){
+      ctx.restore();return true;
+    }
     ctx.scale(facing < 0 ? -1 : 1, 1);
     ctx.rotate(step * .038);
     ctx.imageSmoothingEnabled = true;
@@ -432,9 +437,77 @@ const FigureArt = (() => {
   }
 
   const fraction=n=>n-Math.floor(n);
+  const crewSizes={idle:64,walk:24,carry:24,mine:30,pickup:16,deposit:16,fire:14,hit:10,death:22};
+  const crewOffsets={},crewImages=new Map();
+  let total=0;for(const [key,count] of Object.entries(crewSizes)){crewOffsets[key]=total;total+=count}
+  const cw=62,ch=55;
+  function crewStamp(faction,variant,action,frame){
+    const foreman=variant===6,serial=foreman?1:variant,p=palettes[faction],pirate=faction==='black_comet',astra=faction==='astra';
+    const cycle=['walk','carry','mine','idle'].includes(action);
+    const t=frame/(crewSizes[action]-(cycle?0:1)),phase=t*Math.PI*2;
+    const gait=action==='walk'||action==='carry',step=gait?Math.sin(phase)*(action==='carry'?.76:1):0;
+    const breathing=action==='idle'?Math.sin(phase):0,fall=action==='death'?t*t*(3-2*t):0;
+    const pickup=action==='pickup'?t*t*(3-2*t):action==='deposit'?1-t*t*(3-2*t):1;
+    const load=['carry','pickup','deposit'].includes(action),work=action==='mine'?strokePose(t):null;
+    const recoil=action==='fire'?Math.sin(Math.PI*Math.min(1,t*3))*(1-t):0;
+    const hit=action==='hit'?Math.sin(Math.PI*t)*(1-t):0;
+    const crouch=fall*9+(1-pickup)*4+hit*2.1;
+    const lift=Math.abs(step)*.65-crouch;
+    const m=new Miniature(1,serial),z=19+lift+breathing*.35;
+    legs(m,p,work?4.15:3.65,step,lift,astra,pirate,serial,crouch);
+    let lean=work?work[4]:load?(pirate?.16:-.095)+step*.06+(1-pickup)*.31:-step*.065+breathing*.018;
+    lean+=fall*1.17-hit*.21-recoil*.16;
+    m.spine=spineRotation(lean);
+    body(m,p,1,serial,z,false,astra,pirate);
+    m.spine=spineRotation(lean+(fall*.19-hit*.10+breathing*.012));
+    head(m,p,serial,z+10.3,astra,pirate,true);
+    if(foreman)foremanStandard(m,p,faction,z);
+    m.spine=spineRotation(lean-step*.05+fall*.18);
+    if(work)miningRig(m,p,faction,work,z);
+    else if(load)haulRig(m,p,faction,z,step,pickup);
+    else equipment(m,p,1,serial,z,false,step,recoil);
+    return m.finish();
+  }
+  function crewAtlas(faction,variant){
+    const sheet=document.createElement('canvas');sheet.width=16*cw;sheet.height=Math.ceil(total/16)*ch;
+    const g=sheet.getContext('2d');g.imageSmoothingEnabled=false;
+    for(const [key,count] of Object.entries(crewSizes))for(let i=0;i<count;i++){
+      const n=crewOffsets[key]+i,stamp=crewStamp(faction,variant,key,i);
+      g.drawImage(stamp,5,7,90,80,(n%16)*cw,Math.floor(n/16)*ch,cw,ch);
+    }
+    return sheet;
+  }
+  function crewImage(id){
+    if(!crewImages.has(id)){
+      if(crewImages.size>=14)crewImages.delete(crewImages.keys().next().value);
+      const im=loadMotionSheet('./territos/v17/figures/'+id+'.webp');crewImages.set(id,im);
+    }
+    return crewImages.get(id);
+  }
+  function drawCrew(ctx,{x,y,scale,faction,foreman,variant=0,facing,time,pose,hit,groundShadow,mining,miningPhase,carrying,loadPhase,moving,stridePhase}){
+    const key=faction+'-crew-'+(foreman?6:variant%6),im=crewImage(key);
+    if(!im.complete||!im.naturalWidth)return false;
+    const id=(variant||0)*.143;
+    let action='idle',phase=pose.reduced?0:fraction(time/(3.2+id)+id);
+    if(pose.fall!=null){action='death';phase=pose.fall}
+    else if(pose.hitAge>=0&&pose.hitAge<.22){action='hit';phase=pose.hitAge/.22}
+    else if(pose.attackAge>=0&&pose.attackAge<.19){action='fire';phase=pose.attackAge/.19}
+    else if(mining){action='mine';phase=miningPhase}
+    else if(carrying&&loadPhase<1){action='pickup';phase=loadPhase}
+    else if(pose.deposit>=0&&pose.deposit<1){action='deposit';phase=pose.deposit}
+    else if(carrying||moving){action=carrying?'carry':'walk';phase=moving?stridePhase:0}
+    const count=crewSizes[action],frame=crewOffsets[action]+Math.min(count-1,Math.max(0,Math.floor(phase*count)));
+    const size=trooperScale*scale/resolution;
+    ctx.save();ctx.translate(x,y);ctx.scale(facing<0?-1:1,1);ctx.imageSmoothingEnabled=false;
+    if(groundShadow){ctx.fillStyle='rgba(12,26,35,.27)';ctx.beginPath();ctx.ellipse(2*size,1.5*size,(15+Math.abs(pose.walk||0))*size,5.1*size,.11,0,2*Math.PI);ctx.fill()}
+    if(hit)ctx.filter='brightness(1.25)';
+    ctx.drawImage(im,(frame%16)*cw,Math.floor(frame/16)*ch,cw,ch,(5-originX)*size,(7-originY)*size,90*size,80*size);ctx.restore();
+    return true;
+  }
   function draw(ctx,{x,y,scale,unit,faction,trooper,facing,time=0,moving,firing,variant,hit,
-                     carrying,foreman=false,mining=false,miningPhase,stridePhase,loadPhase=1,groundShadow=true}) {
-    if (unit && !trooper && drawElite(ctx,unit,x,y,scale,facing,time,moving,firing,hit,groundShadow)) return;
+                     carrying,foreman=false,mining=false,miningPhase,stridePhase,loadPhase=1,groundShadow=true,pose={}}) {
+    if (unit && !trooper && drawElite(ctx,unit,x,y,scale,facing,time,moving,firing,hit,groundShadow,pose)) return;
+    if(trooper&&drawCrew(ctx,{x,y,scale,faction,foreman,variant,facing,time,pose,hit,groundShadow,mining,miningPhase,carrying,loadPhase,moving,stridePhase}))return;
     const p=palettes[faction] || palettes.union;
     const serial=unit ? Number(unit.id.slice(1))-1 : Math.abs(variant||0)%6;
     const role=unit ? roles.indexOf(unit.role) : 1;
@@ -476,5 +549,5 @@ const FigureArt = (() => {
     ctx.drawImage(stamp,-originX*size-(firing?direction*size:0),-originY*size,canvasWidth*size,canvasHeight*size);
     ctx.restore();
   }
-  return Object.freeze({draw,miningContact});
+  return Object.freeze({draw,miningContact,crewAtlas,preloadCrew:(faction,variant)=>crewImage(faction+'-crew-'+variant)});
 })();
