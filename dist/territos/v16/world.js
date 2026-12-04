@@ -158,6 +158,10 @@ const TerritosWorld = (() => {
         else {g.moveTo(p.x-6*scale,p.y+1.5*scale);g.lineTo(p.x,p.y+5*scale);g.lineTo(p.x+6*scale,p.y+1.5*scale)}
         g.stroke();g.restore();
       }
+      if(!trooper&&u.suppressedRound!=null&&u.suppressedRound>=state.round){
+        g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
+        g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
+      }
       if(u.boss){
         // A broken, slowly orbiting signal ring stays behind the silhouette.
         g.save();g.translate(p.x,p.y+2*scale);g.scale(scale,scale*.44);
@@ -337,6 +341,15 @@ const TerritosWorld = (() => {
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
       if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
       const loot=c.type==='plunder',s=e.scale;
+      const role=RolePassives.get(c.unit.role);
+      if(role&&role.id===c.type){
+        const pigment={sacrifice:'#a5dbff',pursuit:'#ffd397',splash:'#ffb088',suppression:'#f7b35e',aid:'#a4f2b5'}[c.type];
+        g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.strokeStyle=pigment;g.fillStyle=pigment;g.lineWidth=1.6*s;
+        g.beginPath();g.moveTo(q.x,q.y-15*s);g.lineTo(p.x,p.y-15*s);g.stroke();
+        g.beginPath();g.ellipse(p.x,p.y-10*s,(7+5*t)*s,(4+3*t)*s,0,0,Math.PI*2);g.stroke();
+        g.textAlign='center';g.font='bold '+Math.max(10,11*s)+'px system-ui';
+        g.fillText(c.type==='aid'?'+'+Math.round(c.amount):role.name,p.x,p.y-(42+6*t)*s);g.restore();continue;
+      }
       if(c.type==='cooperation'){
         g.save();g.globalAlpha=Math.min(1,(1-t)*4);
         const pulse=e.reduced?0:t*8;

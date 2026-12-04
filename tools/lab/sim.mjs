@@ -6,17 +6,18 @@ import {createHash} from 'node:crypto';
 import {installEliteObserver} from './elite-observer.mjs';
 
 export const shippedDist=fileURLToPath(new URL('../../dist/',import.meta.url));
-const registryFiles=['territos/factions/registry.js','territos/factions/abilities.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js'];
+const registryFiles=['territos/factions/registry.js','territos/factions/abilities.js','territos/factions/roles.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js'];
 function installedRegistry(dir){
   const html=path.join(dir,'index.html');
   if(existsSync(html))return [...readFileSync(html,'utf8').matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(m=>m[1]);
-  return existsSync(path.join(dir,registryFiles[0]))?registryFiles:[];
+  return registryFiles.filter(f=>existsSync(path.join(dir,f)));
 }
 export function readFactions(dir=shippedDist){
   const roster=readRoster(dir), modules=installedRegistry(dir);
   if(!modules.length)return [...new Set(roster.map(u=>u.faction))].map(id=>({id,elites:roster.filter(u=>u.faction===id).map(u=>u.id)}));
   const code=modules.map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n');
   return JSON.parse(vm.runInNewContext(code+`;JSON.stringify(FactionRegistry.active().map(f=>({...f,
+    roleAbilities:typeof RolePassives==='undefined'?{}:Object.fromEntries([...RolePassives.byRole].map(([role,p])=>[role,p.id])),
     abilityNames:typeof FieldAbilities==='undefined'?{}:Object.fromEntries(UNITS.filter(u=>u.faction===f.id)
       .flatMap(u=>FieldAbilities.list(u).map(p=>[p.id,p.name])))
   })))`,{UNITS:roster}));

@@ -3,13 +3,14 @@ const FieldAbilities = (() => {
   const passives=new Map(), skills=new Map();
   const key=u=>u.side+'/'+(u.id||'trooper-'+u.serial);
   function list(u){
-    const ids=[...FactionRegistry.get(u.faction).passives,...(u.personalPassives||[])];
+    const ids=[...FactionRegistry.get(u.faction).passives,RolePassives.get(u.role)?.id,...(u.personalPassives||[])];
     return [...new Set(ids)].map(id=>passives.get(id)).filter(p=>p?.enabled);
   }
   function settings(u){return state?.factionBalance?.[u.faction]||globalThis.CORIUM_RELEASE?.economy?.factions?.[u.faction]||FactionRegistry.get(u.faction).balance}
   function emit(event,u,detail){
     if(!u?.id)return;
     for(const id of FactionRegistry.get(u.faction).passives){const p=passives.get(id);if(p?.enabled)p.events?.[event]?.(u,detail)}
+    RolePassives.get(u.role)?.events?.[event]?.(u,detail);
     for(const id of u.personalPassives||[])if(!FactionRegistry.get(u.faction).passives.includes(id)){const p=passives.get(id);if(p?.enabled)p.events?.[event]?.(u,detail)}
   }
   function modifier(u,name,sources){
@@ -25,6 +26,7 @@ const FieldAbilities = (() => {
   }
   function stat(u,name,sources){
     const n=u[name]+modifier(u,name,sources);
+    if(name==='mov')return Math.max(0,RolePassives.movement(u,n,sources));
     return name==='defense'?Math.min(1,Math.max(0,n)):Math.max(0,n);
   }
   function metric(id,u,value){
@@ -35,7 +37,7 @@ const FieldAbilities = (() => {
   function cue(type,u,amount,from=u){
     if(amount<=0)return;
     metric(type,u,amount);
-    const personal=passives.get(type)?.scope==='personal';
+    const rule=passives.get(type),personal=rule&&rule.scope!=='faction';
     if(personal){
       const last=u.lastPersonalCue??={};
       if(state.elapsed-(last[type]??-Infinity)<1.2)return;
@@ -44,7 +46,7 @@ const FieldAbilities = (() => {
     if(state.passiveCues.length>=18)state.passiveCues.shift();
     if(type==='plunder')state.lastPlunder[u.side]=state.elapsed;
     state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,label:personal?passives.get(type).name:null});
-    audio(FactionRegistry.get(u.faction).audio.passive,(u.x-3.5)/6);
+    audio(rule?.sfx||FactionRegistry.get(u.faction).audio.passive,(u.x-3.5)/6);
   }
   function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p})}
   function registerSkill(s){

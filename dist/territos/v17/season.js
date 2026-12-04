@@ -30,6 +30,7 @@ function defaultTrooperEconomy() {
     mineCrowdingPercent:10,
     deliveryHealPercent:30,
     trooperCombat:{hpPerLevel:10,contactDamage:16,eliteDamageTakenPercent:100},
+    rolePassives:{sacrifice:1,splash:.25,suppression:1,aid:.03},
     tactics:{hit:1,predicted:1,graze:.5,intercept:.3,evade:0,guardRange:1,guardUses:1},
     capacity:Array.from({length:10},(_,level)=>5+2*level),
     expansionCost:Array.from({length:9},(_,level)=>Math.round(150*1.35**level/10)*10)

@@ -1,5 +1,5 @@
 {
-  "version": "a2b551dfb4682eaac09f5ceb3e13041c0e963fcaa41ce7f837ea275e007003b7",
+  "version": "8319dd318449d21e83eeb690e7339dd2f765c97e2b4f771761709772ed53b98d",
   "economy": {
     "recruitCost": 50,
     "mineCrowdingPercent": 10,
@@ -8,6 +8,12 @@
       "hpPerLevel": 10,
       "contactDamage": 16,
       "eliteDamageTakenPercent": 100
+    },
+    "rolePassives": {
+      "sacrifice": 1,
+      "splash": 0.25,
+      "suppression": 1,
+      "aid": 0.03
     },
     "tactics": {
       "hit": 1,

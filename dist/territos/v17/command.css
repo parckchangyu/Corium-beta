@@ -190,3 +190,5 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteStory span{display:block}
 .artifactRead:has(.eliteStory){max-height:84dvh;overflow-y:auto;overscroll-behavior:contain}
 @media(max-height:400px){.eliteStory{margin:5px 0;line-height:1.35}.artifactRead:has(.eliteStory) .sectionCode{display:none}}
+
+.passiveLayer{color:#a8bec0;font-size:.72em;font-weight:500}.artifactRead:has(.skillNote){max-height:83dvh;overflow-y:auto;overscroll-behavior:contain}

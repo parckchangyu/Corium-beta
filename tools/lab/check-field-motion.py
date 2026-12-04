@@ -77,10 +77,10 @@ def play(page, width, height, capture=None):
             assert page.locator('.etchedStats span').filter(has_text='공속').locator('b').inner_text()=='6.2'
         assert page.locator('.materialLine').inner_text().split()==['연합국','수호']
     page.locator('[data-skill=passive]').tap()
-    assert '협동' in page.locator('.skillNote').inner_text()
+    assert page.locator('.skillNote .passiveLayer').all_text_contents()==['세력','병과','개인'] and '희생' in page.locator('.skillNote').inner_text()
     assert page.locator('[data-skill]').count()==1 and '충격 분산' in page.locator('.skillNote').inner_text()
     page.locator('#inspectClose').tap()
-    for uid,expected in [('U03',1),('A18',3)]:
+    for uid,expected in [('U03',2),('A18',4)]:
         page.evaluate('id=>inspectToken(id)',uid)
         page.locator('#flipToken').tap()
         page.locator('[data-skill=passive]').tap()
@@ -162,13 +162,13 @@ def play(page, width, height, capture=None):
     pointer('touchMove',10,10)
     release_info()
     hold_info('passive')
-    assert page.locator('.passiveRow').count()==2
+    assert page.locator('.passiveRow').count()==3
     if capture:page.screenshot(path=str(capture/'elite-passive.png'))
     page.evaluate("""for(const id of ['qa-a','qa-b'])FieldAbilities.registerPassive({id,name:id,icon:'link',describe:()=>id,scope:'personal'});
       selection.personalPassives=['qa-a'];updateHUD()""")
-    assert page.locator('.passiveRow').count()==2
-    page.evaluate("selection.personalPassives.push('qa-b');updateHUD()")
     assert page.locator('.passiveRow').count()==3
+    page.evaluate("selection.personalPassives.push('qa-b');updateHUD()")
+    assert page.locator('.passiveRow').count()==4
     box=page.locator('#elitePopover').bounding_box()
     assert box['x']>=0 and box['y']>=0 and box['x']+box['width']<=width+1
     release_info('touchCancel')
@@ -182,7 +182,7 @@ def play(page, width, height, capture=None):
     before=page.locator('[data-mode=move]').bounding_box()
     portrait=page.get_by_role('button',name=page.evaluate("selection.name+' 토큰 살펴보기'"))
     portrait.tap()
-    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);planAttack(selection,selection);phaseAction()")
+    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);const p=neighbors(selection.x,selection.y).find(p=>valid(p.x,p.y)&&!isBaseCell(1,p));window.practiceTarget=makeCaptain('B07',1,p.x,p.y);state.captains.push(practiceTarget);planAttack(selection,practiceTarget,practiceTarget);phaseAction()")
     assert page.get_by_role('dialog').is_visible()
     page.locator('#inspectClose').tap()
     assert portrait.evaluate('el=>el===document.activeElement')
@@ -202,7 +202,7 @@ def play(page, width, height, capture=None):
     first=button.evaluate("b=>b.style.getPropertyValue('--charge')")
     page.evaluate("for(let i=0;i<10;i++)realTick(.05)")
     assert button.evaluate("b=>b.style.getPropertyValue('--charge')")!=first
-    page.evaluate("""commandStart();state.ready=[true,true];realTick(.05);
+    page.evaluate("""state.captains=state.captains.filter(u=>u!==practiceTarget);commandStart();state.ready=[true,true];realTick(.05);
       if(FieldAbilities.status(selection).name!=='READY')throw Error('cooldown');commandStart();selection.activeSkills=[];
       state.hand=['U09'];hidePanels()""")
     touch_hull()

@@ -14,7 +14,7 @@ async function act(key,data={},rev=state.rev){await api(key,{...data,rev});await
 function table(head,rows){const wrap=elm('div',null,'data'),t=elm('table'),h=t.createTHead().insertRow();head.forEach(v=>h.append(elm('th',v)));const body=t.createTBody();rows.forEach(row=>{const r=body.insertRow();row.forEach(v=>r.append(elm('td',v)))});wrap.append(t);return wrap}
 function chosen(id,options){const el=$(id),previous=el.value;el.replaceChildren(...options);if([...el.options].some(o=>o.value===previous))el.value=previous}
 function strip(parent,items){$(parent).replaceChildren(...items.map(([name,value,note])=>{const e=elm('div');e.title=value;e.append(elm('small',name),elm('b',value.length>18?short(value):value,'hash'));if(note)e.append(elm('small',note,'channelsub'));return e}))}
-function showEditor(){const id=$('unit').value,k=$('stat').value;if(!id||!k)return;currentEditRev=state.rev;const rows=[state.baseRows,state.labRows,state.betaRows].map(a=>a.find(u=>u.id===id));strip('values',rows.map((u,i)=>[['실험 기준','LAB','BETA'][i],String(u[k])]));$('edit').elements.value.value=rows[1][k];const r=state.rules[id][k];for(const name of ['min','max','step','cap'])$('rule').elements[name].value=r[name];$('rule').elements.locked.checked=r.locked;$('edit').querySelector('button').disabled=r.locked}
+function showEditor(){const id=$('unit').value,k=$('stat').value;if(!id||!k)return;currentEditRev=state.rev;const rows=[state.baseRows,state.labRows,state.betaRows].map(a=>a.find(u=>u.id===id));const unit=rows[1],f=state.factions.find(f=>f.id===unit.faction);$('elitePassives').textContent=[...(f?.passives||[]),f?.roleAbilities?.[unit.role],...(unit.personalPassives||[])].filter(Boolean).map(id=>f?.abilityNames?.[id]||id).join(' · ');strip('values',rows.map((u,i)=>[['실험 기준','LAB','BETA'][i],String(u[k])]));$('edit').elements.value.value=rows[1][k];const r=state.rules[id][k];for(const name of ['min','max','step','cap'])$('rule').elements[name].value=r[name];$('rule').elements.locked.checked=r.locked;$('edit').querySelector('button').disabled=r.locked}
 function showEconomy(){
   const level=Number($('carrierLevel').value),fields=$('economyForm').elements,e=state.labEconomy;
   for(const [k,v] of Object.entries(e.trooperCombat))fields[k].value=v;
@@ -51,7 +51,22 @@ $('tacticsForm').onsubmit=event=>{
   for(const input of $('tacticsInputs').querySelectorAll('input'))economy.tactics[input.name]=input.valueAsNumber/(input.name.startsWith('guard')?1:100);
   run(()=>act('economy',{economy},currentEditRev));
 };
+const roleLabels={sacrifice:'희생 · 이전 비율 (%)',splash:'확산 · 추가 피해 (%)',suppression:'제압 · 이동 감소 (칸)',aid:'구호 · 최대 체력 (%)'};
+function renderRoles(){
+  const labels=Object.entries(state.labEconomy.rolePassives||{}).map(([k,v])=>{
+    const step=k==='suppression',input=elm('input'),label=elm('label',roleLabels[k]);
+    Object.assign(input,{type:'number',name:k,min:0,max:step?3:100,step:step?'1':'any',value:v*(step?1:100),required:true});
+    label.append(input);return label;
+  });
+  $('roleInputs').replaceChildren(...labels);
+}
+$('roleForm').onsubmit=event=>{
+  event.preventDefault();const economy=structuredClone(state.labEconomy);
+  for(const input of $('roleInputs').querySelectorAll('input'))economy.rolePassives[input.name]=input.valueAsNumber/(input.name==='suppression'?1:100);
+  run(()=>act('economy',{economy},currentEditRev));
+};
 function renderState(){
+ renderRoles();
  renderTactics();
  const inputs=[];
  for(const f of state.factions){

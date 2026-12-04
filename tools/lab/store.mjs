@@ -141,12 +141,16 @@ export class LabStore {
           const ratios=['hit','predicted','graze','intercept','evade'];
           check(tactics&&Object.keys(tactics).length===7&&ratios.every(k=>Number.isFinite(tactics[k])&&tactics[k]>=0&&tactics[k]<=1)&&integer(tactics.guardRange,1,3)&&integer(tactics.guardUses,1,3),'전술 피해는 0~100%, 수호 범위와 횟수는 1~3입니다.');
         }
+        const rolePassives=e.rolePassives??this.economy(s.lab)?.rolePassives??this.defaultEconomy.rolePassives;
+        if(this.defaultEconomy.rolePassives)check(rolePassives&&Object.keys(rolePassives).length===4&&
+          ['sacrifice','splash','aid'].every(k=>Number.isFinite(rolePassives[k])&&rolePassives[k]>=0&&rolePassives[k]<=1)&&
+          integer(rolePassives.suppression,0,3),'병과 비율은 0~100%, 제압 이동량은 0~3칸입니다.');
         const factions=e.factions||this.economy(s.lab)?.factions||this.defaultEconomy.factions;
         for(const [id,base] of Object.entries(this.defaultEconomy.factions||{})){
           check(factions?.[id]&&Object.keys(factions[id]).length===Object.keys(base).length&&Object.keys(base).every(k=>Number.isFinite(factions[id][k])&&factions[id][k]>=0&&factions[id][k]<=1),'세력 패시브 비율은 0~100%입니다.');
         }
         check(Object.keys(factions||{}).length===Object.keys(this.defaultEconomy.factions||{}).length,'세력 설정 오류');
-        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,mineCrowdingPercent,deliveryHealPercent,trooperCombat,...(tactics?{tactics}:{}),capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
+        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,mineCrowdingPercent,deliveryHealPercent,trooperCombat,...(tactics?{tactics}:{}),...(rolePassives?{rolePassives}:{}),capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
       }
       else if(kind==='rule'){check(s.rules[p.id]&&stats.includes(p.stat),'규칙 대상 오류');s.rules[p.id][p.stat]=sanitiseRule(p.stat,p.rule);s.epoch++}
       else if(kind==='lock-unit'){check(s.rules[p.id]&&typeof p.locked==='boolean','유닛 잠금 대상 오류');for(const k of stats)s.rules[p.id][k].locked=p.locked;s.epoch++}

@@ -223,7 +223,7 @@ function activeDescription(u,id){
   return s?`<b>${s.name||s.id}</b><p>${s.description||''}</p><small>${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
 function passiveRows(u){
-  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b>${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
+  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b><small class="passiveLayer">${{faction:'세력',role:'병과',personal:'개인'}[p.scope]}</small> ${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
 }
 function closeEliteInfo(){
   $('elitePopover')?.remove();

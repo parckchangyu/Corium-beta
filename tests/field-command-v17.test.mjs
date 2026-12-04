@@ -19,7 +19,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
   return expr=>vm.runInContext(expr,ctx);
 }
@@ -165,8 +165,8 @@ test('three simultaneous attackers damage the elite but only one takes the count
     assert.ok(run('Math.abs(attackers[0].maxhp-attackers[0].hp-blocker.atk*.30)<1e-8&&attackers.slice(1).every(t=>t.hp===t.maxhp)'));
     assert.ok(run('Math.abs(blocker.hp-blocker.curhp-3*16*(1-blocker.defense)*.85)<1e-8'));
     assert.equal(run('shots.filter(s=>s.counter).length'), 1);
-    assert.equal(run('blocker.order===order'), true);
-    assert.equal(run('state.phase'), phase);
+    assert.equal(run('blocker.order===order'),phase==='command');
+    assert.equal(run('state.phase'),'command');
   }
 });
 
@@ -400,7 +400,7 @@ test('elapsed time never replaces casualties when only the foremen and 49 ore re
   const run=engine();run(`startBase({openingFunds:[49,49]});state.mineSelection=[[false,false,false],[false,false,false]];
     for(let i=0;i<600;i++)tick(.05)`);
   assert.equal(run('state.spawns.join()'),'3,3');
-  run('state.troops.forEach(t=>{t.x=t.y=4;damageTrooper(t,9999)});for(let i=0;i<2400;i++)tick(.05)');
+  run('state.troops.forEach(t=>{t.x=t.y=4;damageTrooper(t,9999)});for(let i=0;i<2400;i++){state.ready[1]=true;tick(.05)}');
   assert.equal(run('state.spawns.join()'),'3,3');
   assert.ok(run('state.troops.length===2 && state.troops.every(t=>t.foreman&&t.hp===1) && state.corium.every(n=>n===49) && !produceTrooper(0)'));
 });
@@ -662,10 +662,9 @@ test('moving targets can enter range and the final volley settles before the nex
   assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*33/35)<1e-7"));
 });
 
-test('an unreachable reservation is refused and an empty prediction gets one scheduled opportunity',()=>{
+test('an unreachable reservation is refused and an empty prediction without any possible entrant is spent immediately',()=>{
   const r=setupOrders();assert.equal(r('planAttack(a,b,b)'),false);
-  r("a.x=3;a.spd=10;planAttack(a,{x:3,y:0});phaseAction();for(let i=0;i<159;i++)tick(.05)");
-  assert.equal(r('state.phase'),'action');
+  r("a.x=3;a.spd=10;planAttack(a,{x:3,y:0});phaseAction()");
   r("tick(.05)");assert.ok(r("state.phase==='command'&&a.shotsFired===1&&a.feedback.text==='빗나감'"));
 });
 
@@ -782,7 +781,7 @@ test('damage receipts show actual HP loss once per victim for traded hits, overk
 test('a new obstruction stops a route at its last valid cell and a failed move can still attack',()=>{
   const run=setupOrders();
   run(`a.x=1;a.y=4;b.x=2;b.y=3;planMove(a,{x:3,y:4});planAttack(a,b,b);
-    phaseAction();advance(1);state.captains.push(makeCaptain('A01',1,3,4));advance(150)`);
+    phaseAction();advance(1);state.captains.push(makeCaptain('A07',1,3,4));advance(150)`);
   assert.ok(run("a.x===2&&a.y===4&&a.motion.failure==='경로 차단'&&b.curhp<b.hp"));
 });
 
@@ -955,7 +954,7 @@ test('Resonance runs once after final damage and never revives, overheals, or he
 test('real-time casts revalidate on tick, keep independent round cooldown across recall and stop with the clock',()=>{
   const r=engine();
   r(`start();state.troops=[];const a=makeCaptain('U01',0,1,1),target=makeCaptain('A03',1,2,1);
-    state.captains=[a,target];planAttack(a,a);let applied=0;
+    const extra=makeCaptain('A08',1,1,2);state.captains=[a,target,extra];planAttack(a,extra,extra);let applied=0;
     FieldAbilities.registerSkill({id:'qa',target:'enemy',range:2,cooldownRounds:3,apply:()=>applied++});a.skillId='qa';
     const cast=()=>FieldAbilities.request(0,a,target)`);
   assert.equal(r('cast()'),false);r('phaseAction()');
@@ -975,7 +974,7 @@ test('real-time casts revalidate on tick, keep independent round cooldown across
 test('cooperating elites deal the effective round damage and counter using effective attack and defense',()=>{
   const r=engine();
   r(`start();const a=makeCaptain('U01',0,3,2),b=makeCaptain('U02',0,2,2),foe=makeCaptain('B01',1,3,3);
-    state.factionBalance.union={perAlly:.05,maxBonus:.10};state.captains=[a,b,foe];const t=state.troops.find(t=>t.side===1&&!t.foreman);t.x=3;t.y=3;
+    state.factionBalance.union={perAlly:.05,maxBonus:.10};b.role='지원';b.personalPassives=['screen'];state.captains=[a,b,foe];const t=state.troops.find(t=>t.side===1&&!t.foreman);t.x=3;t.y=3;
     state.obstacles=[];state.mines=[];const batch=[];resolveTrooperHits(new Map([[a,[t]]]),batch);planAttack(a,foe,foe);a.shotsFired=0;
     state.time=12.5;engagement(batch)`);
   assert.ok(r("Math.abs(batch[0].damage-16*(1-a.defense*1.05)*.85*.88)<1e-8"));
@@ -994,7 +993,7 @@ test('season one retains distinct base profiles, free skill counts and only regi
   const r=engine();
   assert.ok(r("UNITS.length===60&&new Set(UNITS.map(u=>[u.hp,u.atk,u.defense,u.spd,u.rng,u.mov,u.cost].join('/'))).size===60"));
   assert.ok(r("UNITS.every(u=>u.specialty&&u.tactics&&u.weakness&&u.activeSkills.length===0&&Object.keys(u.growthModifiers).length===0)"));
-  assert.ok(r("UNITS.every(u=>FieldAbilities.list(u).length===1+u.personalPassives.length)&&new Set(UNITS.map(u=>u.personalPassives.length)).size===3"));
+  assert.ok(r("UNITS.every(u=>FieldAbilities.list(u).length===2+u.personalPassives.length)&&new Set(UNITS.map(u=>u.personalPassives.length)).size===3"));
   r('FactionRegistry.validate()');
 });
 
@@ -1054,7 +1053,7 @@ for(const [name,x,y,result,multiplier] of [
 test('prediction and replacement prioritize the sole occupant over the departed original, including a redeployment',()=>{
   for(const predicted of [false,true]){
     const r=tacticalBoard();r(`if(${predicted})b.x=5;planAttack(a,{x:4,y:3});b.x=5;
-      const fresh=makeCaptain('B02',1,4,3);state.captains.push(fresh);
+      b.role='돌격';const fresh=makeCaptain('B02',1,4,3);state.captains.push(fresh);
       const t={side:1,serial:0,x:4,y:3,hp:1000,carry:10};state.troops=[t]`);
     assert.equal(r('fire()'),predicted?'predicted':'hit');
     assert.ok(r('fresh.curhp<fresh.hp&&b.curhp===b.hp&&t.hp===1000'));
@@ -1085,11 +1084,11 @@ test('failed arrival validates actual position, and a graze also requires clear 
   const g=tacticalBoard();g("aim();b.y=4;state.obstacles=[[3,4]]");
   assert.equal(g('fire()'),'blocked');assert.ok(g('b.hp===b.curhp&&!b.impact'));
 });
-test('guard overrides move and fire, remains armed until entry or second three and yields to a newly planned order',()=>{
+test('guard overrides move and fire, does not hold an otherwise idle phase and yields to a newly planned order',()=>{
   const r=tacticalBoard();r("aim();planMove(a,{x:2,y:3});planGuard(a)");
   assert.ok(r("!a.route.length&&a.order.kind==='guard'"));r("planAttack(a,b,b)");assert.equal(r('a.order.kind'),'attack');
   r("planGuard(a);planMove(a,{x:2,y:3})");assert.ok(r('!a.order&&a.route.length===1'));
-  r("planGuard(a);phaseAction();for(let i=0;i<59;i++)tick(.05)");assert.equal(r('state.phase'),'action');
+  r("planGuard(a);phaseAction()");assert.equal(r('state.phase'),'action');
   r("tick(.05)");assert.equal(r('state.phase'),'command');
 });
 test('guard covers one tile even for a sniper and resolves elite then laden then stable crew with one round budget',()=>{
@@ -1145,8 +1144,7 @@ test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore a
 });
 test('50th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
   for(const [home,away,winner] of [[310,311,1],[311,310,0],[311,311,2]]){
-    const r=tacticalBoard();r(`state.round=50;state.corium=[${home},${away}];planGuard(a);phaseAction();
-      for(let i=0;i<59;i++)tick(.05)`);assert.equal(r('state.winner'),null);
+    const r=tacticalBoard();r(`state.round=50;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
     r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),50);
     assert.equal(r('state.endReason'),winner===2?'round-score-tie':'round-score');
     assert.equal(r('unlocked'),winner===0?2:1);
@@ -1175,4 +1173,32 @@ test('each stage opens exactly its nearest reachable mine per starting carrier, 
    })()`));
   }
  }
+});
+
+test('season roles come from the registry with faction, role and optional personal layers',()=>{
+  const r=engine();
+  assert.ok(r("UNITS.every(u=>FieldAbilities.list(u).map(p=>p.scope).join()===['faction','role',...u.personalPassives.map(()=> 'personal')].join())"));
+  assert.ok(r("UNITS.every(u=>!(u.role==='수호'&&u.personalPassives.includes('screen'))&&!(u.role==='지원'&&u.personalPassives.includes('medic')))"));
+});
+test('sacrifice splits one basic hit before recipient armor and never transfers splash or chains back',()=>{
+  const r=tacticalBoard();r("a.role='돌격';b.role='지원';const g=makeCaptain('A02',1,4,4);g.personalPassives=[];g.defense=.5;state.captains.push(g);const base=g.curhp;const h=[];normalImpact(a,b,100,h,{});settleHits(h)");
+  assert.ok(r("b.curhp===b.hp&&base-g.curhp===50&&state.passiveMetrics.sacrifice.total===50"));
+  r("state.economy.rolePassives.sacrifice=.5;const k=[];normalImpact(a,b,100,k,{});roleImpact(a,b,25,k,{spread:true});settleHits(k)");
+  assert.ok(r("base-g.curhp===75&&b.hp-b.curhp===75&&k.length===3"));
+});
+test('pursuit spends only remaining scheduled volleys after actual death and preserves the ordered tile',()=>{
+  const r=tacticalBoard();r("a.role='돌격';b.role='화력';b.curhp=1;const t=makeCaptain('B11',1,3,4);t.personalPassives=[];state.captains.push(t);aim();phaseAction();state.time=4;const first=[];engagement(first);settleHits(first);state.time=6;const second=[];engagement(second);settleHits(second)");
+  assert.ok(r("!b.live&&t.curhp<t.hp&&a.shotsFired===2&&a.order.remaining===4&&a.order.to.x===4&&a.pursuitAim.to.x===3"));
+});
+test('one splash is armored and credited to its gunner, with no repeats, friendly fire or foreman target',()=>{
+  const r=tacticalBoard();r("a.role='화력';b.role='돌격';const t=makeCaptain('B07',1,5,3);t.personalPassives=[];t.defense=.5;const ally=makeCaptain('U19',0,3,3);state.captains.push(t,ally);const hp=t.curhp;aim();phaseAction();const h=[];orderedStrike(a,{result:'hit',target:b},b,h,100);settleHits(h)");
+  assert.ok(r("h.length===2&&b.hp-b.curhp===100&&hp-t.curhp===12.5&&ally.hp===ally.curhp&&state.passiveMetrics.splash.total===12.5"));
+});
+test('suppression costs one tile next round only, refreshes without stacking, and aid measures missing HP once',()=>{
+  const r=tacticalBoard();r("a.role='제어';b.role='돌격';b.mov=3;aim();phaseAction();const h=[];for(let k=0;k<2;k++)orderedStrike(a,{result:'hit',target:b},b,h,10);settleHits(h)");
+  assert.ok(r("FieldAbilities.stat(b,'mov')===3&&state.passiveMetrics.suppression.count===1"));
+  r("commandStart()");assert.ok(r("FieldAbilities.stat(b,'mov')===2"));
+  r("b.suppressedRound=state.round+1");assert.ok(r("FieldAbilities.stat(b,'mov')===2"));
+  r("commandStart();commandStart();a.role='지원';const friend=makeCaptain('U05',0,2,3);friend.curhp=friend.hp-7;state.captains.push(friend);FieldAbilities.emit('actionEnd',a);friend.curhp-=1;FieldAbilities.emit('actionEnd',a)");
+  assert.ok(r("FieldAbilities.stat(b,'mov')===3&&friend.curhp===friend.hp-1&&state.passiveMetrics.aid.total===7"));
 });
