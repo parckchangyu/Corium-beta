@@ -81,3 +81,44 @@ test('the login scene and every faction preview can draw before and after accoun
     assert.deepEqual(hulls.sort(),[own,factions[(stage+1)%3]].sort());
   }
 });
+
+test('continuous orbit keeps projected taps invertible in both directions and settles exactly at each berth',()=>{
+  const preference={matches:false},ctx=vm.createContext({matchMedia:()=>preference});
+  const w=vm.runInContext(code('v16/world.js')+';TerritosWorld',ctx);
+  const cam={zoom:1.42,dx:21,dy:-12};
+  for(let from=0;from<4;from++)for(const delta of [-1,1]){
+    const to=(from+delta+4)%4,scene={site:[to,(from+2)%4],voyages:[{from,delta,at:10},null]};
+    const rest=w.envFor(844,390,{site:scene.site},1,false,cam);
+    for(let i=0;i<=24;i++){
+      const env=w.envFor(844,390,scene,1,false,cam,10+i*.05);
+      const carrier=w.pose(env,0);
+      assert.ok(Math.max(Math.abs(carrier.wx-3.5),Math.abs(carrier.wy-3.5))>4.45);
+      const o=env.point(0,0),a=env.point(1,0),b=env.point(0,1);
+      const ax=a.x-o.x,ay=a.y-o.y,bx=b.x-o.x,by=b.y-o.y,det=ax*by-ay*bx;
+      for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+        const p=env.point(x,y),dx=p.x-o.x,dy=p.y-o.y;
+        assert.ok(Math.abs((dx*by-dy*bx)/det-x)<1e-9&&Math.abs((ax*dy-ay*dx)/det-y)<1e-9);
+      }
+    }
+    const end=w.envFor(844,390,scene,1,false,cam,11.25);
+    assert.deepEqual(end.point(0,0),rest.point(0,0));
+    preference.matches=true;
+    const reduced=w.envFor(844,390,scene,1,false,cam,10.5);
+    assert.deepEqual(reduced.point(3,5),rest.point(3,5));
+    preference.matches=false;
+  }
+});
+
+test('each of 60 miniature rigs has its own source pivots and nonempty atlas regions; all hull headings are packed',()=>{
+  const rigs=vm.runInNewContext(code('v17/figures/rig.js')+';EliteRigData');
+  assert.equal(Object.keys(rigs).length,60);
+  for(const [id,bones] of Object.entries(rigs)){
+    assert.equal(bones.length,17,id);
+    assert.ok(bones.filter(b=>b.length===8&&b[4]>0&&b[5]>0).length>=12,id);
+  }
+  const views=vm.runInNewContext(code('v17/figures/hulls.js')+';HullViews');
+  for(const frames of Object.values(views)){
+    assert.equal(frames.length,64);
+    for(const [x,y,w,h,l,t] of frames)assert.ok(x>=0&&y>=0&&w>0&&h>0&&l>=0&&t>=0&&l+w<=312&&t+h<=214);
+  }
+});

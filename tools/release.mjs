@@ -32,7 +32,16 @@ const sectorScores=['first-light','oxide-freight','sapwood-echo','core-watcher']
 async function gameFiles(dir){
   const audio=(await regularFile(dir,'territos/v17/sound.js')).toString();
   const scores=audio.includes("'first-light'")?sectorScores:oldScores;
-  return [...sourceFiles,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const html=(await regularFile(dir,'index.html')).toString();
+  const motion=html.includes('v17/elite-motion.js')?[
+    'territos/v17/elite-motion.js','territos/v17/figures/rig.js','territos/v17/figures/hulls.js',
+    ...['U','B','A'].map(k=>'territos/v17/figures/'+k+'-rig.webp'),
+    ...['union','black_comet','astra'].flatMap(id=>[
+      'territos/v17/figures/'+id+'-hulls.webp',
+      ...Array.from({length:7},(_,i)=>'territos/v17/figures/'+id+'-crew-'+i+'.webp')
+    ])
+  ]:[];
+  return [...sourceFiles,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {

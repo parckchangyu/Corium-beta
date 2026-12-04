@@ -45,6 +45,33 @@ npm test
 
 아이콘과 광맥·장애물 아틀라스 재생성에 필요한 추가 모듈은 Pillow다. 광맥 원본은 자체 렌더러의 좌표·재질·광원이며 배포 PNG 두 장의 SHA-256을 원장과 대조한다. 이 배치의 iOS 아이콘은 180×180 불투명 PNG이며 웹 매니페스트는 192×192, 512×512를 가리킨다. 베타 매니페스트의 시작 경로와 scope는 인증 서버의 루트다. 홈 화면으로 열면 서버가 현재 BETA 빌드·데이터 조합으로 연결한다. 공개용은 상대 경로를 유지해 GitHub Pages 저장소 경로에서도 설치할 수 있다. 홈 화면 설치 시 실제 표시되는 앱 이름과 마크도 채널별로 검토한다.
 
+## 전장 모션 재제작과 검수
+
+엘리트 원본과 세력별 3D 캐리어·트루퍼 모델은 저장소에서 읽는다. 엘리트 제작에는 Python과 Pillow, NumPy, SciPy가 필요하다. 트루퍼 및 선체 시트 베이크에는 Pillow, Python Playwright와 Chromium이 필요하다. 런타임은 배포된 파일과 Canvas를 사용한다.
+
+```sh
+python3 tools/art/rig-elites.py --prototype
+python3 tools/art/rig-elites.py
+python3 tools/art/bake-motion.py crew
+python3 tools/art/bake-motion.py hulls
+python3 tools/art/audit-assets.py
+npm test
+```
+
+첫 번째 명령은 선택한 세 인물만 포함한 검토용 시트를 출력한다. 프로토타입에서 관절 주변의 빈 픽셀, 발 접지, 장비 실루엣을 확인하고 전체 빌드를 배포하기 전에 두 번째 명령으로 60기 전체를 재구성한다. 선체 원본 지오메트리를 바꿀 때 방향별 이미지와 영역 데이터는 같은 실행에서 생성해야 한다.
+
+이전 빌드의 플레이어 디렉터리를 `PREVIOUS_PLAYER`로 지정하면 같은 병력·카메라에서 프레임 시간을 대조할 수 있다. 두 브라우저의 성능 측정은 차례로 실행한다. `--capture`에 폴더를 지정하면 비교용 PNG 시퀀스를 저장하며 `--rate 0.25`로 슬로 모션을 재현할 수 있다.
+
+```sh
+python3 tools/lab/motion-review.py --before "$PREVIOUS_PLAYER" --after dist --engine chromium --executable /usr/bin/chromium --resources
+python3 tools/lab/motion-review.py --before "$PREVIOUS_PLAYER" --after dist --engine webkit
+python3 tools/lab/check-field-motion.py chromium --executable /usr/bin/chromium
+python3 tools/lab/check-field-motion.py webkit
+python3 tools/lab/parity.py --engine chromium --executable /usr/bin/chromium
+```
+
+터치 검수 도구의 `--source`에는 BETA 주소나 플레이어 빌드 경로를 넣을 수 있다. 브라우저 자체의 일시정지·모바일 실기 검증에서는 선회 중 세로로 돌렸다가 복귀하는 상황, 앱을 뒤로 보냈다가 돌아오는 상황, 홈 화면 설치 후 재접속을 각각 확인한다. [v0.52 측정 결과와 전후 영상](STATUS.md)
+
 ## 다음 제작 순서
 
 1. 해안 교두보의 광원·그림자·기슭을 같은 플레이 카메라에서 맞춘다. 연합국의 표준화 장비·인식표, 블랙코멧의 비대칭 고철·압인 주화, 아스트라의 뿔·수피·잎맥을 각각 한 명의 엘리트, 한 척의 부양 캐리어, 한 개의 오브제에 일관되게 유지한다.

@@ -1,11 +1,21 @@
 const TerritosWorld = (() => {
-  const sides = [[3.5,8.65],[8.65,3.5],[3.5,-1.65],[-1.65,3.5]];
   const hostileFactions=['union','black_comet','astra'];
   const teamColors=['#6ce1e8','#ff8f70'];
   let displayKey, displayScene;
   function anglePoint(x,y,turn) {
-    for(let i=0;i<turn;i++)[x,y]=[y,7-x];
-    return {x:(x-y)*42,y:(x+y-7)*23};
+    const angle=turn*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),u=x-3.5,v=y-3.5;
+    return {x:(u*(c+s)+v*(s-c))*42,y:(u*(c-s)+v*(c+s))*23};
+  }
+  const clamp=t=>Math.max(0,Math.min(1,t));
+  const ease=t=>{t=clamp(t);return t*t*t*(10+t*(-15+6*t))};
+  const motionPreference=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  function transit(scene,side,time,reduced){
+    const leg=scene.voyages?.[side],site=scene.site[side];
+    if(!leg||reduced)return {site,power:0,lift:0,roll:0};
+    const t=clamp((time-leg.at)/1.2);
+    if(t>=1)return {site,power:0,lift:0,roll:0};
+    const progress=ease((t-.09)/.82),pulse=Math.sin(Math.PI*t);
+    return {site:leg.from+leg.delta*progress,power:pulse,lift:9*pulse*pulse,roll:.035*Math.sin(2*Math.PI*t)*leg.delta};
   }
   function camera(w,h,showcase=false) {
     if(showcase){
@@ -18,17 +28,50 @@ const TerritosWorld = (() => {
     const closeScale = Math.min(w * .88 / 672, h * 1.05 / 368);
     return {x:w*.52, y:(h+top-bottom)*.5+9, scale, defaultZoom:Math.max(1,Math.min(2.25,closeScale/scale))};
   }
-  function envFor(w,h,scene,number,showcase,cam) {
-    const fit=camera(w,h,showcase), rotation=(4-scene.site[0])%4;
-    const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)), ox=fit.x+(showcase?0:cam.dx),oy=fit.y+(showcase?0:cam.dy);
-    return {scale,rotation,stage:number,state:scene, point(x,y){
-      const p=anglePoint(x,y,rotation);return {x:ox+p.x*scale,y:oy+p.y*scale};
+  function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
+    const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
+    let rotation=(4-scene.site[0])%4;
+    const reduced=!!motionPreference?.matches;
+    if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
+    const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx),oy=fit.y+(showcase?0:cam.dy);
+    const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+    return {scale,rotation,time,reduced,stage:number,state:scene,point(x,y){
+      const u=x-3.5,v=y-3.5;
+      return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
     }};
   }
   function pose(env,side) {
-    const site=env.state.site[side], [x,y]=sides[site], at=env.point(x,y);
-    const along=site%2?env.point(x,y+1):env.point(x+1,y);
-    return {...at,y:at.y-16*env.scale,axis:(along.x-at.x)*(along.y-at.y)>0?1:-1,face:(along.x>at.x?1:-1)*(site===0||site===3?1:-1)};
+    const travel=transit(env.state,side,env.time,env.reduced),a=travel.site*Math.PI/2;
+    // A rounded-square flight path keeps the ship outside the shore even halfway around a corner.
+    const sn=Math.sin(a),cs=Math.cos(a),radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
+    const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.point(wx,wy);
+    const yaw=Math.PI/4-(travel.site+env.rotation)*Math.PI/2;
+    return {...at,y:at.y-16*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
+      face:Math.cos(yaw)>=0?1:-1,lift:travel.lift,roll:travel.roll,thrust:travel.power,reduced:env.reduced};
+  }
+  function hatchPoint(e,side) {
+    const h=pose(e,side),s=e.scale;
+    const phase=e.time*2*Math.PI/({union:5.5,black_comet:4.85,astra:5.85}[side?hostileFactions[(e.stage+1)%3]:prefFaction])+side*1.87;
+    return {x:h.x-5*Math.SQRT2*Math.cos(h.yaw)*s,y:h.y+(-5*Math.SQRT2*Math.sin(h.yaw)*23/42-21-h.lift+(h.reduced?0:Math.sin(phase)*2.4+Math.sin(phase*2+.4)*.32))*s};
+  }
+  function passagePoint(e,u,time,outbound,age){
+    const door=hatchPoint(e,u.side),foot=e.point(u.x,u.y),t=outbound?clamp(age/.58):1-clamp((age-.08)/.58);
+    const f=ease(t),lift=Math.sin(Math.PI*t)*8*e.scale;
+    return {x:door.x+(foot.x-door.x)*f,y:door.y+(foot.y-door.y)*f-lift,t,depth:door.y+(foot.y-door.y)*f,
+      knee:Math.sin(Math.PI*clamp((t-.65)/.35))*.92,walk:Math.sin(Math.PI*t),dir:Math.sign((foot.x-door.x)*(outbound?1:-1))||1};
+  }
+  const returnedTokens=new Map();
+  function returnToken(g,e,u,now){
+    const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
+    let im=returnedTokens.get(u.id);
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp';returnedTokens.set(u.id,im)}
+    if(!im.complete||!im.naturalWidth)return;
+    const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
+    const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
+    const start=hatchPoint(e,0),t=clamp(age/.39),f=ease(t);
+    const x=start.x+(target.x+target.width*.5-canvas.x-start.x)*f,y=start.y+(target.y+target.height*.5-canvas.y-start.y)*f;
+    const size=(16+12*Math.sin(t*Math.PI))*e.scale;
+    g.save();g.globalAlpha=Math.min(1,t*9,(1-t)*7);g.drawImage(im,x-size/2,y-size/2-14*Math.sin(t*Math.PI),size,size);g.restore();
   }
   function tableau(number, own, enemy) {
     const key=[number,own,enemy].join('/');
@@ -71,10 +114,9 @@ const TerritosWorld = (() => {
   }
   function transferOre(g,e,p,side,age){
     if(!(age>=0&&age<.42))return;
-    const t=age/.42,s=e.scale*CombatArt.troopSize,ship=pose(e,side);
-    const dx=ship.x-p.x,dy=ship.y-p.y,distance=Math.hypot(dx,dy)||1;
-    const reach=Math.min(distance,34*s);
-    g.save();g.translate(p.x+t*reach*dx/distance,p.y-10*s+t*reach*dy/distance-9*s*Math.sin(t*Math.PI));
+    const t=age/.42,s=e.scale*CombatArt.troopSize,ship=hatchPoint(e,side);
+    const f=ease(t);
+    g.save();g.translate(p.x+f*(ship.x-p.x),p.y-10*s*(1-t)+f*(ship.y-p.y)-9*s*Math.sin(t*Math.PI));
     g.scale(s,s);g.globalAlpha=1-t*t;
     g.fillStyle='#b469cb';g.beginPath();g.moveTo(-4,0);g.lineTo(0,-5);g.lineTo(4,-1);g.lineTo(0,4);g.closePath();g.fill();
     g.fillStyle='#ffe1fc';g.fillRect(0,-3,2,3);g.restore();
@@ -83,9 +125,12 @@ const TerritosWorld = (() => {
     const now=time, pose=showcase?u:CombatArt.position(u,now);
     const moving=!showcase && pose.moving;
     let dir=u.side?-1:1;
-    if(moving || (!showcase && trooper && u.carry>0 && u.stepAt!=null))dir=e.point(u.x,u.y).x>=e.point(trooper?u.ix:u.sx,trooper?u.iy:u.sy).x?1:-1;
-    const scale=e.scale*(trooper?CombatArt.troopSize:1),p=CombatArt.foot(e,pose.x,pose.y,trooper?(u.lane??u.variant):null);
-    return {depth:p.y,draw(){
+    if(moving || (!showcase && u.stepAt!=null))dir=e.point(u.x,u.y).x>=e.point(trooper?u.ix:u.sx,trooper?u.iy:u.sy).x?1:-1;
+    const scale=e.scale*(trooper?CombatArt.troopSize:1),base=CombatArt.foot(e,pose.x,pose.y,trooper?(u.lane??u.variant):null);
+    const entryAge=time-u.entryAt;
+    const passage=!trooper&&!showcase&&!e.reduced&&entryAge>=0&&entryAge<.58&&!u.strike&&!u.impact&&u.stepAt==null?passagePoint(e,u,time,true,entryAge):null;
+    const p=passage||base;
+    return {depth:passage?Math.max(TerritosWorld.pose(e,u.side).y+.1,p.y):p.y,draw(){
       if(!showcase && !trooper){
         const mine=u.side===0, active=u===selection;
         g.save();g.strokeStyle=active?'#fff0aa':teamColors[u.side];g.lineWidth=(active?2.4:1.2)*scale;
@@ -131,11 +176,18 @@ const TerritosWorld = (() => {
       }
       const faction=u.faction||(u.side?enemyFaction:ownFaction);
       const mining=working&&!motion?.facing;
-      FigureArt.draw(g,{...p,scale:u.boss?scale*1.13:scale,unit:trooper?null:u,faction,
+      const progress=moving?clamp((now-u.stepAt)/(u.stepDuration||.47)):1,angle=dir;
+      const settle=moving?0:clamp(1-(now-(u.stepAt??-100)-(u.stepDuration||0))/.16);
+      const actorPose=CombatArt.bodyPose(u,now,moving,progress,settle,angle);
+      actorPose.reduced=e.reduced;
+      if(passage){dir=passage.dir;actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
+      if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
+      FigureArt.draw(g,{...p,pose:actorPose,scale:u.boss?scale*1.13:scale,unit:trooper?null:u,faction,
         trooper,foreman:u.foreman,facing:dir,time:showcase?time:now,moving,firing:!!motion?.facing,variant:u.variant||0,side:u.side,hit:!showcase && now-u.impact?.at<.10,carrying:u.carry||0,
         mining,miningPhase:mining?CombatArt.miningCycles(u.progress+(now-e.state.elapsed)*(u.workRate||0),u.variant)%1:0,
-        stridePhase:moving?Math.min(1,(now-u.stepAt)/(u.stepDuration||.47)):0,
+        stridePhase:moving?(2*ease(progress))%1:0,
         loadPhase:u.loadedAt==null?1:Math.min(1,(now-u.loadedAt)/.38)});
+      if(passage&&passage.t<.24)g.restore();
       if(mining&&now-u.chippedAt<.27)rockChips(g,p,FigureArt.miningContact(faction,dir,scale),scale,dir,now-u.chippedAt);
       if(trooper&&!showcase&&now-u.unloadedAt<.42)transferOre(g,e,p,u.side,now-u.unloadedAt);
       if(motion)g.restore();
@@ -202,7 +254,7 @@ const TerritosWorld = (() => {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=atLogin?'union':prefFaction, enemy=atLogin?'black_comet':hostileFactions[(number+1)%3];
-    const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam), s=e.scale;
+    const current=showcase?tableau(number,own,enemy):scene, e=envFor(w,h,current,number,showcase,cam,time), s=e.scale;
     TerrainArt.ocean(g,w,h,time,number);TerrainArt.base(g,e);
     if(number<=3)CoastalIsland.surf(g,e,time);
     if(!showcase){
@@ -257,7 +309,20 @@ const TerritosWorld = (() => {
       const [x,y]=tile;
       objects.push({depth:e.point(x,y).y,draw:()=>TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine)});
     }
-    for(let side=0;side<2;side++){const p=pose(e,side);objects.push({depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:side?enemy:own,time})})}
+    for(let side=0;side<2;side++){
+      const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
+      objects.push({depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:side?enemy:own,time,hatch})});
+    }
+    if(!showcase&&!e.reduced)for(const cp of current.boarders||[]){
+      const age=time-cp.boardAt;if(age<0||age>.68)continue;
+      const q=passagePoint(e,cp,time,false,age),h=pose(e,cp.side);
+      // Step onto the deck then pass below its hatch lip.
+      objects.push({depth:q.t<.06?h.y-.1:Math.max(h.y+.1,q.depth),draw(){
+        g.save();if(q.t<.24){g.beginPath();g.rect(q.x-50*s,q.y-70*s,100*s,70*s-(1-q.t/.24)*50*s);g.clip()}
+        FigureArt.draw(g,{...q,unit:cp,faction:cp.faction,scale:s,time,facing:q.dir,groundShadow:false,
+          pose:{walk:q.walk,phase:age*2.5,knee:1-q.t}});g.restore();
+      }});
+    }
     if(!showcase)for(const body of current.fallen)objects.push(CombatArt.fallen(g,e,body,time));
     for(const cp of current.captains)if(cp.live)objects.push(stampUnit(g,e,cp,time,false,showcase,own,enemy));
     for(const tr of current.troops)if(tr.hp>0)objects.push(stampUnit(g,e,tr,time,true,showcase,own,enemy));
@@ -271,11 +336,12 @@ const TerritosWorld = (() => {
         g.lineWidth=1.5;g.fillStyle='#17363cda';g.beginPath();g.arc(0,0,10,0,Math.PI*2);g.fill();g.stroke();
         g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f3f6e7';g.font='bold 12px system-ui';g.fillText('ABCD'[site],0,.3);g.restore();
       }
+      for(const cp of current.boarders||[])returnToken(g,e,cp,time);
       for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
       CombatArt.drawParticles(g,e,particles,time-current.elapsed);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
       g.globalAlpha=1;
     }
   }
-  return {camera,anglePoint,envFor,pose,render};
+  return {camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
 })();

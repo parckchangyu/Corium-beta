@@ -2,7 +2,7 @@
 // hull and view. Engine plumes, navigation lamps and pennants animate in flight.
 const ShipArt = (() => {
   const tilt = 23 / 42;
-  const width = 256, height = 214, originX = 128, originY = 132;
+  const width = 312, height = 214, originX = 156, originY = 132;
   const sprites = new Map();
   const palette = {
     union: {
@@ -22,15 +22,11 @@ const ShipArt = (() => {
     }
   };
 
-  function project(axis, face, u, v, z) {
-    return [
-      originX + face*(u-axis*v),
-      originY + tilt*face*(axis*u+v)-z,
-      face*(axis*u+v)+2*tilt*z
-    ];
+  // a,b are the two horizontal components of the hull's longitudinal axis.
+  function project(a,b,u,v,z) {
+    return [originX+a*u-b*v,originY+tilt*(b*u+a*v)-z,b*u+a*v+2*tilt*z];
   }
-
-  function bake(faction, axis, face) {
+  function bake(faction,aView,bView) {
     const colors = palette[faction];
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
@@ -53,13 +49,13 @@ const ShipArt = (() => {
       const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
       const length=Math.hypot(nx,ny,nz);
       if (!length) return;
-      const p=project(axis,face,...a), q=project(axis,face,...b), r=project(axis,face,...c);
+      const p=project(aView,bView,...a), q=project(aView,bView,...b), r=project(aView,bView,...c);
       const det=(q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1]);
       if (Math.abs(det)<.01) return;
       // Orient the normal toward the visible side, including thin sail/rail faces.
-      const sign = nx*face*axis+ny*face+nz*2*tilt<0 ? -1 : 1;
+      const sign = nx*bView+ny*aView+nz*2*tilt<0 ? -1 : 1;
       const top = Math.max(0,nz*sign/length);
-      const nxScreen=face*(nx-axis*ny)*sign/length;
+      const nxScreen=(aView*nx-bView*ny)*sign/length;
       const light=material==='light' ? 1.2 : .74+.29*top-.16*nxScreen;
       const base=rgb(color);
       const x0=Math.max(0,Math.floor(Math.min(p[0],q[0],r[0])));
@@ -444,15 +440,30 @@ const ShipArt = (() => {
     return canvas;
   }
 
-  function draw(ctx, {x,y,scale,axis,face,faction,side,time}) {
+  const frames=64,atlas=new Map(),views=new Map();
+  function heading(i){return i*2*Math.PI/frames}
+  function bakeHeading(id,i){const yaw=heading(i);return bake(id,Math.SQRT2*Math.cos(yaw),Math.SQRT2*Math.sin(yaw))}
+  function preload(id){
+    if(!atlas.has(id)){const im=loadMotionSheet('./territos/v17/figures/'+id+'-hulls.webp');atlas.set(id,im)}
+    return atlas.get(id);
+  }
+  function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false}){
     if(!(scale>0))return;
-    const orientation=axis<0?-1:1, heading=face<0?-1:1;
-    const id=Object.hasOwn(palette,faction)?faction:'union', clock=Number.isFinite(time)?time:0;
-    const key=[id,orientation,heading].join('|');
-    if(!sprites.has(key))sprites.set(key,bake(id,orientation,heading));
-    const sprite=sprites.get(key), bob=Math.sin(clock*1.5+(side||0)*1.7)*.65;
+    const id=Object.hasOwn(palette,faction)?faction:'union',clock=Number.isFinite(time)?time:0;
+    yaw??=Math.atan2(face*axis,face);
+    const frame=(Math.round(yaw*frames/(2*Math.PI))%frames+frames)%frames;
+    const a=Math.SQRT2*Math.cos(yaw),b=Math.SQRT2*Math.sin(yaw);
+    const image=preload(id);
+    // Startup may precede the decoded atlas. Cache only the four original resting views.
+    let sprite;
+    if(!image.complete||!image.naturalWidth){
+      const k=(Math.round((frame-8)/16)*16+8+frames)%frames,restKey=id+'|'+k;
+      if(!sprites.has(restKey))sprites.set(restKey,bakeHeading(id,k));sprite=sprites.get(restKey);
+    }
+    const phase=clock*2*Math.PI/({union:5.5,black_comet:4.85,astra:5.85}[id])+(side||0)*1.87;
+    const bob=(reduced?0:Math.sin(phase)*2.4+Math.sin(phase*2+.4)*.32)-lift;
     ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-    const at=(u,v,z)=>{const p=project(orientation,heading,u,v,z);return [p[0]-originX,p[1]-originY];};
+    const at=(u,v,z)=>{const p=project(a,b,u,v,z);return [p[0]-originX,p[1]-originY]};
     function path(coords,ink,closed=false,weight=1){
       ctx.beginPath();coords.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
       if(closed){ctx.closePath();ctx.fillStyle=ink;ctx.fill();}
@@ -461,22 +472,33 @@ const ShipArt = (() => {
     const footprint=[[-92,-5],[-76,-19],[-33,-22],[35,-21],[75,-16],[98,0],[78,13],[40,22],[-57,23],[-82,14]];
     // Keel and ground shadow are separated by the docking altitude. There is no wake.
     const ground=footprint.map(([u,v])=>{const p=at(u,v,-33);return [p[0]+13,p[1]+3]});
-    ctx.shadowColor='rgba(3,17,27,.38)';ctx.shadowBlur=2*scale;
-    path(ground,'rgba(2,13,24,.50)',true);ctx.shadowBlur=0;
+    const penumbra=1.02+Math.max(0,-bob)*.002;
+    path(ground.map(([u,v])=>[u*penumbra,v+2]),'rgba(3,17,27,.18)',true);
+    ctx.globalAlpha=.94+Math.min(0,bob)*.014;
+    path(ground,'rgba(2,13,24,.50)',true);
     path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
-    ctx.translate(0,bob);ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=1;ctx.translate(0,bob);ctx.rotate(reduced?0:roll+.009*Math.sin(phase-.6));ctx.imageSmoothingEnabled=false;
     const jets=id==='union'?[[-48,-26],[-48,26],[38,-26],[38,26]]:id==='black_comet'?[[-45,-26],[45,24]]:[[-32,13],[32,-13]];
     const plume=id==='astra'?'127,244,165':id==='black_comet'?'255,163,75':'89,219,250';
     for(const [u,v] of jets){
-      const [px,py]=at(u,v,-2.8),length=17+2.6*Math.sin(clock*6+u);
+      const [px,py]=at(u,v,-2.8),length=17+thrust*13+2.6*Math.sin(clock*6+u)-bob*.20;
       const light=ctx.createLinearGradient(px,py,px,py+length);
       light.addColorStop(0,'rgba('+plume+',.91)');light.addColorStop(.48,'rgba('+plume+',.44)');light.addColorStop(1,'rgba('+plume+',0)');
       path([[px-2.8,py],[px+2.8,py],[px+1.5,py+length],[px-1.4,py+length+1]],light,true);
       ctx.fillStyle='rgba('+plume+',.7)';ctx.fillRect(Math.round(px),Math.round(py+length+2),1,1.5);
     }
-    ctx.drawImage(sprite,-originX,-originY);
+    if(sprite)ctx.drawImage(sprite,-originX,-originY);
+    else{
+      const [sx,sy,w,h,ox,oy]=HullViews[id][frame];
+      ctx.drawImage(motionCutout(views,id+'|'+frame,image,sx,sy,w,h,40),ox-originX,oy-originY);
+    }
+    if(hatch>.01){
+      const door=[[-14,-3],[4,-3],[4,3],[-14,3]].map(([u,v])=>at(u,v,21));
+      path(door,'#17242b',true);const lamp=at(-5,2,22);
+      ctx.fillStyle=side?'#ffd498':'#caffd9';ctx.fillRect(lamp[0]-4,lamp[1],8*hatch,1.8);
+    }
     for(const [u,v] of jets){
-      if(v*heading<0)continue;
+      if(v*a<0)continue;
       const [px,py]=at(u,v,-4.5);
       const flare=ctx.createRadialGradient(px,py+1,0,px,py+1,6);
       flare.addColorStop(0,'rgba('+plume+',.92)');flare.addColorStop(.36,'rgba('+plume+',.48)');flare.addColorStop(1,'rgba('+plume+',0)');
@@ -486,7 +508,7 @@ const ShipArt = (() => {
     if(id!=='astra') {
       const u=id==='union'?-55:-54, v=id==='union'?-2:-3, z=id==='union'?52:53.2;
       const [px,py]=at(u,v,z);
-      const breeze=Math.sin(clock*3);
+      const breeze=Math.sin(clock*3+thrust*.9)+thrust;
       path([[px,py],[px+5,py+.7+breeze*.4],[px+11,py-.5-breeze*.6],[px+8,py+2.1],[px+10,py+3.2+breeze*.5],[px+4,py+4.3],[px,py+3.1]],id==='union'?'#76b9cd':'#c05c42',true);
       path([[px+.4,py],[px+4.5,py+.8+breeze*.4]],id==='union'?'#bce0db':'#e2a778',false,.7);
     }
@@ -507,5 +529,5 @@ const ShipArt = (() => {
     }
     ctx.restore();
   }
-  return {draw};
+  return {draw,preload,bakeHeading};
 })();

@@ -1,0 +1,74 @@
+function loadMotionSheet(url){
+  const im=new Image();im.decoding='async';im.src=url;return im;
+}
+// Bounded cutouts keep the active draw surface small on software and mobile canvases.
+function motionCutout(cache,key,image,x,y,w,h,limit){
+  let tile=cache.get(key);
+  if(!tile){
+    tile=document.createElement('canvas');tile.width=w;tile.height=h;
+    tile.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);
+    if(cache.size>=limit)cache.delete(cache.keys().next().value);
+    cache.set(key,tile);
+  }
+  return tile;
+}
+// Transforms are in the 120px coordinate system of the original miniature. Gameplay never reads them.
+const EliteMotion=(()=>{
+  const parents=[-1,0,1,1,1,4,5,1,7,8,0,10,11,0,13,14,8];
+  const paint=[3,4,5,6,13,14,15,10,11,12,0,1,2,7,8,9,16];
+  const sheets=new Map(),tau=2*Math.PI;
+
+  function preload(code){
+    if(!sheets.has(code)){const im=loadMotionSheet('./territos/v17/figures/'+code+'-rig.webp');sheets.set(code,im)}
+    return sheets.get(code);
+  }
+  function draw(g,u,height,now,dir,m={}){
+    const bones=EliteRigData[u.id],sheet=preload(u.id[0]);
+    if(!bones||!sheet.complete||!sheet.naturalWidth)return false;
+    const serial=Number(u.id.slice(1)),organic=u.faction==='astra',scrap=u.faction==='black_comet';
+    const weight=(u.role==='수호'?.66:1)*(scrap?1.17:organic?1.07:.88);
+    const seed=serial*1.73+(u.side||0)*.77+(organic?1.1:scrap?2.3:0);
+    if(m.reduced)now=0;
+    const breath=Math.sin(now*tau/(3.15+(serial%6)*.19)+seed);
+    const shift=Math.sin(now*.91+seed),adjust=Math.max(0,Math.sin(now*.61+seed))**12;
+    const phase=m.phase||0,amp=m.walk||0,step=Math.sin(phase*tau)*amp;
+    const wind=m.wind||0,hit=m.hit||0,strike=m.strike||0,fall=m.fall||0;
+    const knee=m.knee||0,turn=m.turn||0,settle=m.settle||0;
+    const shield=u.id==='U01'||u.id==='A01';
+    const reach=shield?.35:1;
+    const melee=u.attack_type==='근접',body=weight*(melee?strike*.26-wind*.23:-strike*.13+wind*.04);
+    const angles=[
+      shift*.016+step*.049+body*.32+hit*.06+fall*.56,
+      breath*.018+adjust*.033-step*.065+body+hit*.19+fall*.64+knee*.16,
+      -breath*.022+adjust*.055+turn*.10-body*.51-hit*.21-fall*.27,
+      Math.sin(now*1.38+seed)*.035+step*.16-body*.62-hit*.13-fall*.48,
+      -step*.14+body*.42+hit*.13, step*.19+wind*.14-strike*.17+fall*.31, -step*.04-body*.20,
+      step*.23-body*.49+(melee?reach*(wind*.49-strike*.57):wind*.13-strike*.24)+fall*.49,
+      -step*.18+(melee?reach*(wind*.36-strike*.34):wind*-.21+strike*.16)-knee*.24+fall*.50,
+      wind*.08-strike*.10, step*.28+knee*.52+fall*.93, -step*.20-knee*.93-fall*1.05,
+      -step*.11+knee*.41+fall*.27, -step*.30+knee*.48+fall*.60,step*.22-knee*.85-fall*1.14,
+      step*.10+knee*.39+fall*.30, (organic?.13:.075)*shift+step*.07-wind*.07+strike*.15+fall*.47
+    ];
+    const c=[],s=[],xx=[],yy=[];
+    const crouch=knee*8+fall*27+settle*2;
+    for(let i=0;i<bones.length;i++){
+      const [x,y]=bones[i],par=parents[i],a=angles[i];
+      const co=Math.cos(a),si=Math.sin(a);
+      if(par<0){c[i]=co;s[i]=si;xx[i]=x+shift*.72+step*1.4+hit*2+fall*14;yy[i]=y+crouch-Math.abs(step)*1.8;continue}
+      const dx=x-bones[par][0],dy=y-bones[par][1];
+      xx[i]=xx[par]+c[par]*dx-s[par]*dy;yy[i]=yy[par]+s[par]*dx+c[par]*dy;
+      if(i===1)yy[i]-=breath*.86;
+      // Plant the stance foot while the swing knee lifts. Both legs retain their chain to the hip.
+      if(i===12||i===15)yy[i]-=Math.max(0,(i===12?step:-step))*3;
+      c[i]=c[par]*co-s[par]*si;s[i]=s[par]*co+c[par]*si;
+    }
+    g.save();g.scale(dir*height/120*(1-.16*Math.sin((m.turn||0)*Math.PI)),height/120);g.translate(-60,-118);
+    for(const i of paint){
+      const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
+      g.save();g.transform(c[i],s[i],-s[i],c[i],xx[i],yy[i]);
+      g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);g.restore();
+    }
+    g.restore();return true;
+  }
+  return {draw,preload};
+})();

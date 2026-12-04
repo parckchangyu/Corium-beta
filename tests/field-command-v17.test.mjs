@@ -540,3 +540,16 @@ test('withdrawal reserves free hand space and returns the survivor exactly once'
   run('phaseAction();commandStart();phaseAction()');
   assert.ok(run('!a.live&&ally.live&&state.hand.filter(id=>id===a.id).length===1&&!state.fallen.length'));
 });
+
+test('boarding and flight presentations do not delay berth ownership, withdrawal, or redeployment',()=>{
+  const run=engine();
+  run(`startBase({openingFunds:[2000,2000]});state.hand=['U01'];deployElite(0,'U01',border(0)[0]);
+    const original=state.captains[0],paid=state.corium[0];original.order={kind:'withdraw'};
+    state.events.push({type:'carrier',side:0,site:1});phaseAction()`);
+  assert.ok(run("state.site[0]===1 && state.voyages[0].from===0 && state.hand.includes('U01')&&!original.live&&state.boarders.includes(original)"));
+  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-unitById('U01').cost"));
+  run('state.pause=true;const clock=state.elapsed;tick(.05)');
+  assert.ok(run('state.elapsed===clock'));
+  run('state.pause=false;for(let i=0;i<30;i++)tick(.05)');
+  assert.ok(run('state.boarders.length===0&&state.captains.filter(c=>c.live).length===1'));
+});

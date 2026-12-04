@@ -4,7 +4,7 @@ const CFG={command:30,action:15,goal:5000,counterRate:.30}; let saved={};try{sav
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1600)}function audio(kind,pan=0){if(!mute)FieldSound.play(kind,pan)}
 function rejectAction(message){uiSound('error');toast(message)}
-function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterReady:new WeakMap(),live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==8||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast('동일 세력 8기를 편성해야 시작할 수 있습니다');return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);state={engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.42',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWork:[],mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || UNITS.filter(u=>u.faction===['union','black_comet','astra'][(stage+1)%3]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
+function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterReady:new WeakMap(),live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==8||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast('동일 세력 8기를 편성해야 시작할 수 있습니다');return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);state={engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.52',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWork:[],mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || UNITS.filter(u=>u.faction===['union','black_comet','astra'][(stage+1)%3]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
   if(stage===1){
     for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
       const affordable=id=>unitById(id).cost<=state.corium[side];
@@ -20,7 +20,14 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     state.enemyLibrary=state.enemyLibrary.filter(id=>id!==boss.id);
     if(state.enemyHand.includes(boss.id)){state.enemyHand=state.enemyHand.filter(id=>id!==boss.id);draw(1)}
   }
-  for(let side=0;side<2;side++){for(let i=0;i<3;i++)spawnTrooper(side,i===0)}$('main').classList.add('hide');selection=null;drawer=false;hidePanels();cam=defaultBattleCamera();$('readyBtn').disabled=false;audio('deploy');updateHUD();}
+  for(let side=0;side<2;side++){for(let i=0;i<3;i++)spawnTrooper(side,i===0)}
+  if(typeof EliteMotion!=='undefined'){
+    for(const faction of new Set([prefFaction,['union','black_comet','astra'][(stage+1)%3]])){
+      ShipArt.preload(faction);EliteMotion.preload({union:'U',black_comet:'B',astra:'A'}[faction]);
+      for(const v of [6,2,3])FigureArt.preloadCrew(faction,v);
+    }
+  }
+  $('main').classList.add('hide');selection=null;drawer=false;hidePanels();cam=defaultBattleCamera();$('readyBtn').disabled=false;audio('deploy');updateHUD();}
 function makeStage(n){return seasonMap(n)}
 function shuffle(a,random=Math.random){for(let i=a.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}function draw(side){let hand=side===0?state.hand:state.enemyHand,lib=side===0?state.library:state.enemyLibrary;if(hand.length<3&&lib.length)hand.push(lib.shift())};
 function activeTroops(side){return state.troops.filter(t=>t.side===side&&t.hp>0)}
@@ -60,7 +67,9 @@ function deployElite(side,id,t){
   const cp=makeCaptain(id,side,t.x,t.y);
   if(state.corium[side]<cp.cost)return false;
   state.corium[side]-=cp.cost;hand.splice(index,1);state.captains.push(cp);
-  vfx('deploy',cp.x,cp.y,side);audio('deploy',(cp.x-3.5)/6);
+  cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
+  state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
+  audio('deploy',(cp.x-3.5)/6);queueMotionCue(.45,'landing',cp,side,'deploy');
   if(side===0){hidePanels();toast(cp.name+' 출격');updateHUD()}
   return true;
 }
@@ -192,21 +201,30 @@ function AIplan(side=1,interdict=false) {
 }
 function phaseAction(){
   state.phase='action';state.left=CFG.action;state.time=0;state.ready=[false,false];
-  for(const e of state.events)if(e.type==='carrier')state.site[e.side]=e.site;
+  for(const e of state.events)if(e.type==='carrier'){
+    const from=state.site[e.side],delta=(e.site-from+6)%4-2;
+    state.site[e.side]=e.site;
+    state.voyages[e.side]={from,delta,at:state.elapsed};
+    audio('departure',e.side?.35:-.35);
+    queueMotionCue(.45,'thrust',null,e.side);
+    queueMotionCue(1.1,'docking',null,e.side);
+  }
   state.events=[];
   state.report={moved:0,blocked:0,kills:0,losses:0,loot:0};
   for(const cp of state.captains){
     if(!cp.live)continue;
     if(cp.order?.kind==='withdraw'){
       const hand=cp.side===0?state.hand:state.enemyHand;
-      if(hand.length<3){hand.push(cp.id);cp.live=false;vfx('withdraw',cp.x,cp.y,cp.side);audio('withdraw')}
+      if(hand.length<3){hand.push(cp.id);cp.live=false;cp.boardAt=state.elapsed;
+        state.boarders.push(cp);state.hatchAt[cp.side]=state.elapsed;audio('withdraw');
+        queueMotionCue(.64,'boarding',cp,cp.side)}
       cp.order=null;cp.route=[];continue;
     }
     cp.walkIndex=0;cp.shotsFired=0;cp.windup=null;cp.missReason=null;
   }
   state.step=0;
   state.stepTime=3/Math.max(3,...state.captains.map(cp=>cp.route.length));
-  hidePanels();audio('deploy');updateHUD();
+  hidePanels();updateHUD();
 }
 function stepElites(){
   const intents=[],claims=new Map(),occupied=new Set(state.captains.filter(cp=>cp.live).map(cellKey));
@@ -224,6 +242,7 @@ function stepElites(){
     }
     cp.stepAt=state.elapsed-state.time+state.step*state.stepTime;cp.stepDuration=state.stepTime;cp.sx=cp.x;cp.sy=cp.y;
     cp.x=next.x;cp.y=next.y;cp.walkIndex++;
+    queueMotionCue(state.stepTime*.50,'step',cp,cp.side);
     if(cp.walkIndex===cp.route.length&&cp.side===0)state.report.moved++;
   }
 }
@@ -311,6 +330,7 @@ function troopStep(t,dt,eliteHits,hits){
   }
   if(t.carry>0&&!t.haulStarted){t.haulStarted=true;audio('haul',pan)}
   t.stepDuration=speed;t.stepAt=state.elapsed;t.ix=t.x;t.iy=t.y;t.x=next.x;t.y=next.y;t.hit=.12;
+  if(t.foreman&&!t.carry)queueMotionCue(speed*.50,'step',t,t.side);
 }
 function factionOf(unit) {
   return unit.faction || (unit.side ? ['union','black_comet','astra'][(stage+1)%3] : prefFaction);
@@ -326,7 +346,7 @@ function animateStrike(source,target,counter=false) {
   shots.push({x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter});
-  vfx('hit',b.x,b.y,source.side);
+  vfx('hit',b.x,b.y,source.side,target.lane);
 }
 function leaveBody(unit,source) {
   if(unit.fell)return;
@@ -337,7 +357,7 @@ function leaveBody(unit,source) {
     role:unit.role,attack_type:unit.attack_type,faction:factionOf(unit),boss:unit.boss,
     variant:unit.variant,lane:unit.id?null:(unit.lane??unit.variant)});
   vfx('death',pos.x,pos.y,unit.side);
-  audio('fall',(pos.x-3.5)/6);
+  queueMotionCue(.38,'fall',pos,unit.side);
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false){
@@ -403,14 +423,14 @@ const particlePalette={
   hit:['#fff4c7','#ffc16a','#ed7844'],death:['#62544c','#96867a','#c0ac8c'],
   mine:['#fbd6ff','#d797fa','#bc69cf'],cash:['#e9b5ff','#fff1cf'],withdraw:['#cce5e8','#8fafc3']
 };
-function vfx(type,x,y,side=0){
+function vfx(type,x,y,side=0,lane){
   const tones=particlePalette[type]||(side?['#ffac7e','#ffe9ac']:['#84e5db','#e6fbdb']);
   const count=type==='deploy'?20:type==='death'?11:type==='hit'?5:8;
   if(particles.length+count>240)particles.splice(0,particles.length+count-240);
   for(let i=0;i<count;i++){
     const angle=effectRandom()*Math.PI*2,speed=7+effectRandom()*(type==='deploy'?27:19);
     const max=(type==='hit'?.16:.34)+effectRandom()*.29;
-    particles.push({type,x,y,life:max,max,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed*.48,
+    particles.push({type,x,y,lane,life:max,max,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed*.48,
       lift:8+effectRandom()*25,height:type==='hit'?16:2,size:1+effectRandom()*(type==='death'?3:1.8),
       color:tones[i%tones.length],ring:i===0});
   }
@@ -476,7 +496,26 @@ function guardEntries(batch){
   }
   if(!batch)settleHits(hits);
 }
+// Short-lived cosmetic work on the match clock. No delayed callback can change its outcome.
+function queueMotionCue(delay,kind,unit,side,effect){
+  state.motionCues.push({at:state.elapsed+delay,kind,unit,side,effect});
+}
+function advanceMotionCues(){
+  const pending=state.motionCues;
+  for(let i=pending.length-1;i>=0;i--){
+    const e=pending[i];if(e.at>state.elapsed)continue;
+    pending.splice(i,1);
+    const u=e.unit;
+    if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
+    if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
+    if(e.kind==='step'&&(u.id?!u.live:u.hp<=0))continue;
+    audio(e.kind,u?(u.x-3.5)/6:e.side?.35:-.35);
+    if(e.effect)vfx(e.effect,u.x,u.y,e.side);
+  }
+  if(state.boarders.length)state.boarders=state.boarders.filter(u=>state.elapsed-u.boardAt<1.04);
+}
 function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);state.elapsed+=dt;state.left-=dt;state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
+  advanceMotionCues();
   const hits=[],eliteHits=new Map();
   for(const elite of state.captains){
     elite.dodge=Math.max(0,elite.dodge-dt);
@@ -515,7 +554,7 @@ function setZoom(value) {
   cam.zoom = Math.min(2.25,value);
   clampPan();
 }
-function viewEnv(){return TerritosWorld.envFor(W,H,state,stage,false,cam)}
+function viewEnv(){return TerritosWorld.envFor(W,H,state,stage,false,cam,cam.paintedAt??state.elapsed)}
 function worldPoint(x,y){return viewEnv().point(x,y)}
 function localPoint(x,y){
   const view=viewEnv(), origin=view.point(0,0), ex=view.point(1,0),ey=view.point(0,1);
@@ -524,8 +563,10 @@ function localPoint(x,y){
   return {x:Math.round((dx*by-dy*bx)/det),y:Math.round((ax*dy-ay*dx)/det)};
 }
 function onCarrierHull(x,y) {
-  const e=viewEnv(),p=TerritosWorld.pose(e,0),dx=(x-p.x)/e.scale,dy=(y-p.y)/e.scale+14;
-  return Math.abs(dx)<96 && Math.abs(dy-p.axis*dx*23/42)<25;
+  const e=viewEnv(),p=TerritosWorld.pose(e,0),dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
+  const co=Math.cos(p.yaw),si=Math.sin(p.yaw);
+  const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
+  return Math.abs(length)<96&&Math.abs(width)<23;
 }
 let lastScenePaint=0,frameRemainder=0;
 function frame(now) {
@@ -546,14 +587,15 @@ function frame(now) {
     }
   }
   if ((!showcase && !state.pause) || now-lastScenePaint>=80) {
-    TerritosWorld.render(ctx, W, H, state, stage, cam, showcase ? now/1000 : state.elapsed+frameRemainder, showcase);
+    cam.paintedAt=showcase?now/1000:state.elapsed+frameRemainder;
+    TerritosWorld.render(ctx,W,H,state,stage,cam,cam.paintedAt,showcase);
     lastScenePaint = now;
   }
 }
 function pixel(x,y){let r=c.getBoundingClientRect();return{x:x-r.left,y:y-r.top}}function handleTap(x,y) {
   if (!state || LandscapeGate.blocked() || state.winner!==null) return;
   const env=viewEnv();
-  const body=state.captains.filter(cp=>cp.live).map(cp=>{const at=CombatArt.position(cp,state.elapsed+frameRemainder);return {cp,p:env.point(at.x,at.y)}})
+  const body=state.captains.filter(cp=>cp.live).map(cp=>{const at=CombatArt.position(cp,state.elapsed+frameRemainder);const age=env.time-cp.entryAt;const visible=age>=0&&age<.58&&!env.reduced&&!cp.impact&&!cp.strike&&cp.stepAt==null?TerritosWorld.passagePoint(env,cp,env.time,true,age):env.point(at.x,at.y);return {cp,p:visible}})
     .sort((a,b)=>b.p.y-a.p.y).find(({p})=>{
       const dx=(x-p.x)/(17*env.scale),dy=(y-p.y+19*env.scale)/(23*env.scale);
       return dx*dx+dy*dy<=1;

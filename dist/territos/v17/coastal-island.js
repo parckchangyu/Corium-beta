@@ -26,7 +26,31 @@ const CoastalIsland = (() => {
     }
     g.restore();
   }
-  function draw(g,pt,texture){
+  let cliffAtlas;
+  function strata(){
+    if(cliffAtlas)return cliffAtlas;
+    const atlas=document.createElement('canvas');atlas.width=16*24;atlas.height=8*32;
+    const g=atlas.getContext('2d'),bands=['#a89979','#877a62','#726b5a','#646457','#747263','#56625c'];
+    for(let i=0;i<128;i++){
+      const x=i%16*24,y=Math.floor(i/16)*32;
+      g.save();g.translate(x,y);g.beginPath();g.rect(0,0,24,32);g.clip();
+      g.fillStyle='#776f5d';g.fillRect(0,0,24,32);
+      const h=(n,k)=>k===0?0:k===6?32:32*(k+.42*Math.sin(k*2+n*.37)+.34*(noise(n+19*k)-.5))/6;
+      for(let k=0;k<6;k++){
+        g.beginPath();g.moveTo(0,h(i,k));g.lineTo(24,h(i+1,k));g.lineTo(24,h(i+1,k+1));g.lineTo(0,h(i,k+1));g.closePath();
+        g.fillStyle=bands[k];g.fill();g.fillStyle='rgba(38,50,47,'+.28*noise(i*27+k)+')';g.fill();
+        const f=noise(i*71+k);g.strokeStyle='#494b4670';g.lineWidth=1;g.beginPath();
+        g.moveTo(f*24,h(i,k));g.lineTo(f*24+1,h(i,k+1));g.stroke();
+      }
+      g.restore();
+    }
+    cliffAtlas=atlas;return atlas;
+  }
+  function facet(g,texture,i,a,b,d,w,h){
+    g.save();g.transform((b.x-a.x)/w,(b.y-a.y)/w,(d.x-a.x)/h,(d.y-a.y)/h,a.x,a.y);
+    g.drawImage(texture,(i%16)*w,Math.floor(i/16)*h,w,h,0,0,w+.15,h+.15);g.restore();
+  }
+  function draw(g,pt,texture,orbit=false,pass='all'){
     function path(points){g.beginPath();points.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath()}
     function fill(points,color){path(points);g.fillStyle=color;g.fill()}
     function line(a,b,color,width){
@@ -35,48 +59,55 @@ const CoastalIsland = (() => {
     const layer=(spread,z)=>rim.map((r,i)=>pt(...r.at(spread(r,i)),z(r,i)));
     const high=layer(()=>0,()=>0),toe=layer(r=>.10+r.sand*.35,r=>-r.depth);
     const sand=layer(r=>.23+r.sand,r=>-r.depth-1);
-    // Submerged ledges tint the animated water through translucent bands.
-    for(let band=12;band>=0;band--){
-      const width=.045+band*.045;
-      fill(layer((r,i)=>.23+r.sand+width*(.70+noise(i+4)*.78),r=>-r.depth-2),'rgba(90,181,159,.051)');
-    }
-    fill(sand,'#c2aa7c');
-    for(let i=0;i<128;i++){
-      const j=(i+1)%128, r=rim[i];
-      fill([toe[i],toe[j],sand[j],sand[i]],['#c4b087','#d3bf91','#c6af85','#d0b789'][Math.floor(noise(i+2)*4)]);
-      const a=sand[i],b=sand[j];
-      for(let surf=0;surf<8;surf++){
-        const t=surf/8, wave=noise(i*17+surf)*1.7, near=mix(a,b,t),next=mix(a,b,t+.09);
-        near.y+=wave;next.y+=wave*.7;
-        if(noise(i*9+surf)>.2)line(near,next,'#dde5d0ac',.8+noise(i+surf)*.9);
+    if(pass==='all'||pass==='bed'){
+      // Submerged ledges tint the animated water through translucent bands.
+      for(let band=12;band>=0;band--){
+        const width=.045+band*.045;
+        fill(layer((r,i)=>.23+r.sand+width*(.70+noise(i+4)*.78),r=>-r.depth-2),'rgba(90,181,159,.051)');
       }
-      for(let k=0;k<72;k++){
-        const h=noise(i*19+k),v=noise(i*37+k);
-        const p=mix(mix(toe[i],toe[j],h),mix(a,b,h),v);
-        g.fillStyle=k%3?'#897d664b':'#eadab79e';g.fillRect(p.x,p.y,1+noise(i+k)*1.8,.85);
-      }
-      // An occasional isolated block in the shallows instead of a continuous perimeter wall.
-      if(noise(i*4+9)>.77){
-        const n=pt(...r.at(r.sand+.39+noise(i)*.18),-r.depth);
-        const w=2+noise(i*3)*6,h=w*.48;
-        fill([{x:n.x-w,y:n.y},{x:n.x-w*.6,y:n.y-h},{x:n.x+w*.3,y:n.y-h*1.4},{x:n.x+w,y:n.y},{x:n.x+w*.2,y:n.y+h*.58}],'#657573');
-        line({x:n.x-w*.6,y:n.y-h},{x:n.x+w*.25,y:n.y-h*1.4},'#aaad8c',1.1);
-      }
-    }
-    // Directional bedding and small fractures break each exposed cliff face into rock strata.
-    const bands=['#a89979','#877a62','#726b5a','#646457','#747263','#56625c'];
-    for(let i=0;i<128;i++){
-      const j=(i+1)%128,a=high[i],b=high[j],c=toe[i],d=toe[j];
-      if(a.x<b.x)continue;
-      fill([a,b,d,c],'#776f5d');
-      for(let k=0;k<6;k++){
-        const h=(n,band)=>band===0?0:band===6?1:(band+.42*Math.sin(band*2+n*.37)+.34*(noise(n+19*band)-.5))/6;
-        const p=mix(a,c,h(i,k)),q=mix(b,d,h(j,k)),u=mix(b,d,h(j,k+1)),v=mix(a,c,h(i,k+1));
-        fill([p,q,u,v],bands[k]);g.fillStyle='rgba(38,50,47,'+(.28*noise(i*27+k))+')';g.fill();
-        if(k===1||k===4)line(p,mix(p,q,.4+noise(i+k)*.55),'#d1b88a7d',.95);
-        const f=noise(i*71+k);line(mix(p,q,f),mix(v,u,Math.min(1,f+.10)),'#494b4670',.75);
+      fill(sand,'#c2aa7c');
+      for(let i=0;i<128;i++){
+        const j=(i+1)%128, r=rim[i];
+        fill([toe[i],toe[j],sand[j],sand[i]],['#c4b087','#d3bf91','#c6af85','#d0b789'][Math.floor(noise(i+2)*4)]);
+        const a=sand[i],b=sand[j];
+        for(let surf=0;surf<8;surf++){
+          const t=surf/8, wave=noise(i*17+surf)*1.7, near=mix(a,b,t),next=mix(a,b,t+.09);
+          near.y+=wave;next.y+=wave*.7;
+          if(noise(i*9+surf)>.2)line(near,next,'#dde5d0ac',.8+noise(i+surf)*.9);
+        }
+        for(let k=0;k<72;k++){
+          const h=noise(i*19+k),v=noise(i*37+k);
+          const p=mix(mix(toe[i],toe[j],h),mix(a,b,h),v);
+          g.fillStyle=k%3?'#897d664b':'#eadab79e';g.fillRect(p.x,p.y,1+noise(i+k)*1.8,.85);
+        }
+        // An occasional isolated block in the shallows instead of a continuous perimeter wall.
+        if(noise(i*4+9)>.77){
+          const n=pt(...r.at(r.sand+.39+noise(i)*.18),-r.depth);
+          const w=2+noise(i*3)*6,h=w*.48;
+          fill([{x:n.x-w,y:n.y},{x:n.x-w*.6,y:n.y-h},{x:n.x+w*.3,y:n.y-h*1.4},{x:n.x+w,y:n.y},{x:n.x+w*.2,y:n.y+h*.58}],'#657573');
+          line({x:n.x-w*.6,y:n.y-h},{x:n.x+w*.25,y:n.y-h*1.4},'#aaad8c',1.1);
+        }
       }
     }
+    if(pass==='bed')return;
+    if(pass==='all'||pass==='wall'){
+      // Directional bedding and small fractures break each exposed cliff face into rock strata.
+      const bands=['#a89979','#877a62','#726b5a','#646457','#747263','#56625c'];
+      for(let i=0;i<128;i++){
+        const j=(i+1)%128,a=high[i],b=high[j],c=toe[i],d=toe[j];
+        if(a.x<b.x)continue;
+        fill([a,b,d,c],'#776f5d');
+        if(orbit){facet(g,strata(),i,a,b,c,24,32);continue}
+        for(let k=0;k<6;k++){
+          const h=(n,band)=>band===0?0:band===6?1:(band+.42*Math.sin(band*2+n*.37)+.34*(noise(n+19*band)-.5))/6;
+          const p=mix(a,c,h(i,k)),q=mix(b,d,h(j,k)),u=mix(b,d,h(j,k+1)),v=mix(a,c,h(i,k+1));
+          fill([p,q,u,v],bands[k]);g.fillStyle='rgba(38,50,47,'+(.28*noise(i*27+k))+')';g.fill();
+          if(k===1||k===4)line(p,mix(p,q,.4+noise(i+k)*.55),'#d1b88a7d',.95);
+          const f=noise(i*71+k);line(mix(p,q,f),mix(v,u,Math.min(1,f+.10)),'#494b4670',.75);
+        }
+      }
+    }
+    if(pass==='wall')return;
     g.save();path(high);g.clip();g.fillStyle='#97885e';g.fill();
     if(texture.complete&&texture.naturalWidth){
       const a=pt(-2,-2),b=pt(9,-2),c=pt(-2,9);

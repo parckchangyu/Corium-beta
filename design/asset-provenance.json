@@ -11,6 +11,21 @@
   ],
   "groups": [
     {
+      "id": "elite-motion-layers", "files": ["dist/territos/v17/figures/{prefix}-rig.webp"],
+      "source": "기존 세력별 4×5 미니어처 시트와 ID별 관절·장비 외곽선. tools/art/rig-elites.py",
+      "rights": "기존 CORIUM 프로젝트 전장상에서 파생", "prompt": null, "use": "머리·상체·양팔·양다리·장식·무기를 같은 픽셀로 관절 애니메이션"
+    },
+    {
+      "id": "carrier-motion-atlases", "files": ["dist/territos/v17/figures/{faction}-hulls.webp"],
+      "source": "기존 ships.js 선체 지오메트리를 64방향 직교 투영해 tools/art/bake-motion.py hulls로 제작",
+      "rights": "CORIUM 자체 제작 지오메트리", "prompt": null, "use": "공중부양 캐리어의 회전 중 실루엣과 깊이"
+    },
+    {
+      "id": "crew-motion-atlases", "files": ["dist/territos/v17/figures/*-crew-*.webp"],
+      "source": "기존 figures.js 트루퍼 모델로 tools/art/bake-motion.py crew에서 제작",
+      "rights": "CORIUM 자체 제작 지오메트리", "prompt": null, "use": "대기·보행·채굴·적재·운반·납품·사격·피격·사망 포즈"
+    },
+    {
       "id": "references", "files": ["design/references/01_main_battlefield.jpeg", "design/references/02_isometric_board.jpeg", "design/references/03_previous_corium.webp", "design/references/04_hand_reference.webp", "design/references/05_board_view.png", "design/references/06_territos_orbit.png", "design/references/07_black_comet_portraits.png", "design/references/08_astra_forest_warrior.png", "design/references/09_astra_living_wood_ark.png", "design/references/10_astra_resonance_ark.png"],
       "source": "사용자 제공 10종. design/references/README.md에 그림별 관찰 포인트가 있다.", "rights": "디자인 참고용 · 배포 제외",
       "prompt": null, "use": "광원, 부두 높이, 덱 상호작용 및 세력 재질 연구"

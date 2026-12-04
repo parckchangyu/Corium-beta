@@ -51,16 +51,8 @@ const TerrainArt = (() => {
     shade.addColorStop(0,'rgba(7,69,90,.03)');shade.addColorStop(.68,'rgba(7,30,52,.09)');shade.addColorStop(1,'rgba(4,16,33,.39)');
     g.fillStyle=shade;g.fillRect(0,0,w,h);
   }
-  function bake(rotation,id) {
+  function paint(g,pt,id,orbit=false,pass='all'){
     const theme=themes[id];
-    const c=document.createElement('canvas'), width=id==='quay'?1020:854,height=id==='quay'?650:530, raster=1.6;
-    c.width=Math.ceil(width*raster);c.height=Math.ceil(height*raster);
-    const g=c.getContext('2d');g.scale(raster,raster);
-    const ox=width/2,oy=height/2-161;
-    function pt(x,y,z=0) {
-      for(let i=0;i<rotation;i++)[x,y]=[y,7-x];
-      return {x:ox+(x-y)*42,y:oy+(x+y)*23-z};
-    }
     function face(x,y,w,h,z,color) {
       polygon(g,[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([a,b])=>pt(a,b,z)),color);
     }
@@ -75,82 +67,88 @@ const TerrainArt = (() => {
     }
     // Foundation shadow extends into the water; the quay has exposed piles and side panels.
     const corners=[[-.5,-.5],[7.5,-.5],[7.5,7.5],[-.5,7.5]];
-    if(id==='quay'){
-      CoastalIsland.draw(g,pt,theme.deck);
-    }else{
-      const hull=corners.map(([x,y])=>pt(x,y,-20));
-      g.save();g.shadowColor='#052237ba';g.shadowBlur=10;g.shadowOffsetX=8;g.shadowOffsetY=9;polygon(g,hull,'#164753');g.restore();
-      // Foundation sits clear of the surface. Footings sit lower than the fenders.
-      block(-.5,-.5,8,8,-1,25,theme.rim,theme.cliff[1],theme.cliff[2]);
-      for(let i=0;i<4;i++){
-        const a=corners[i],b=corners[(i+1)%4],pa=pt(...a),pb=pt(...b);
-        if(pa.x<=pb.x)continue;
-        const side=(t,z,dx=0)=>({x:pa.x+(pb.x-pa.x)*t+dx,y:pa.y+(pb.y-pa.y)*t+z});
-        for(let j=0;j<52;j++){
-          const t=j/52,k=(j+1)/52,rough=2+2*Math.sin(j*2.7+i);
-          polygon(g,[side(t,12),side(k,12),side(k,24+rough),side(t,25+rough)],theme.cliff[(j+i)%3]);
-          polygon(g,[side(t,23+rough),side(k,20+rough),side(k,25+rough),side(t,27+rough)],theme.cliff[2]);
-        }
-        if(id==='core')for(let j=1;j<16;j+=2) {
-          const t=j/16,k=t+.012;
-          polygon(g,[side(t,2,-1),side(k,2,1),side(k,20,1),side(t,21,-1)],'#2e4449');
-          polygon(g,[side(t,8,-1),side(k,8,1),side(k,11,1),side(t,11,-1)],'#8c9488');
-        }
-      }
-      for(let i=0;i<4;i++){
-        const a=corners[i],b=corners[(i+1)%4],pa=pt(...a),pb=pt(...b);
-        if(pa.x<=pb.x)continue;
-        for(let j=0;j<32;j++){
-          const t=j/32, e=(j+.95)/32, v={x:pa.x+(pb.x-pa.x)*t,y:pa.y+(pb.y-pa.y)*t},end={x:pa.x+(pb.x-pa.x)*e,y:pa.y+(pb.y-pa.y)*e};
-          const hue=theme.cliff[(j%4===3)?0:j%3];
-          polygon(g,[{x:v.x,y:v.y+2},{x:end.x,y:end.y+2},{x:end.x,y:end.y+12},{x:v.x,y:v.y+12}],hue);
-          g.fillStyle='#333f3d';g.fillRect(v.x,v.y+5,2,3);
-        }
-      }
-      const p=pt(-.5,-.5),u=pt(7.5,-.5),v=pt(-.5,7.5);
-      g.save();g.transform((u.x-p.x)/640,(u.y-p.y)/640,(v.x-p.x)/640,(v.y-p.y)/640,p.x,p.y);
-      if(ready(theme.deck))g.drawImage(theme.deck,0,0,640,640);
-      g.restore();
-    }
-    for(let edge=0;edge<4;edge++) {
-      function xy(t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][edge]}
-      function strip(a,b,d,e,z,color){polygon(g,[xy(a,d),xy(b,d),xy(b,e),xy(a,e)].map(([x,y])=>pt(x,y,z)),color)}
+    if(pass!=='props'){
       if(id==='quay'){
-        // Twin timber fingers project out of the natural shoreline at each mooring.
-        for(const post of [2.45,4.62]){
-          strip(post-.18,post+.27,-.38,1.00,-6,'#554b3d');
-          for(const d of [.38,.90]){
-            const [x,y]=xy(post+.23,d);block(x-.035,y-.035,.07,.07,1.2,23,'#ad9b73','#665b49','#4b5249');
+        CoastalIsland.draw(g,pt,theme.deck,orbit,pass==='deck'?'land':'all');
+      }else{
+        if(pass!=='deck'){
+          const hull=corners.map(([x,y])=>pt(x,y,-20));
+          g.save();g.shadowColor='#052237ba';g.shadowBlur=10;g.shadowOffsetX=8;g.shadowOffsetY=9;polygon(g,hull,'#164753');g.restore();
+          // Foundation sits clear of the surface. Footings sit lower than the fenders.
+          block(-.5,-.5,8,8,-1,25,theme.rim,theme.cliff[1],theme.cliff[2]);
+          for(let i=0;i<4;i++){
+            const a=corners[i],b=corners[(i+1)%4],pa=pt(...a),pb=pt(...b);
+            if(pa.x<=pb.x)continue;
+            const side=(t,z,dx=0)=>({x:pa.x+(pb.x-pa.x)*t+dx,y:pa.y+(pb.y-pa.y)*t+z});
+            for(let j=0;j<52;j++){
+              const t=j/52,k=(j+1)/52,rough=2+2*Math.sin(j*2.7+i);
+              polygon(g,[side(t,12),side(k,12),side(k,24+rough),side(t,25+rough)],theme.cliff[(j+i)%3]);
+              polygon(g,[side(t,23+rough),side(k,20+rough),side(k,25+rough),side(t,27+rough)],theme.cliff[2]);
+            }
+            if(id==='core')for(let j=1;j<16;j+=2) {
+              const t=j/16,k=t+.012;
+              polygon(g,[side(t,2,-1),side(k,2,1),side(k,20,1),side(t,21,-1)],'#2e4449');
+              polygon(g,[side(t,8,-1),side(k,8,1),side(k,11,1),side(t,11,-1)],'#8c9488');
+            }
           }
-          strip(post-.22,post+.30,-.40,1.02,0,'#574b39');
-          for(let k=0;k<19;k++){
-            const d=-.39+k*.072;
-            strip(post-.22,post+.30,d,d+.061,1.2,['#948464','#b09a73','#a18e69','#82765d'][k%4]);
-            strip(post-.17,post-.14,d+.02,d+.035,1.6,'#544d3e');
-          }
-          for(const delta of [-.17,.23]){
-            const [x,y]=xy(post+delta,.92);block(x-.035,y-.035,.07,.07,4,5,'#c6b68b','#726b58','#504f44');
+          for(let i=0;i<4;i++){
+            const a=corners[i],b=corners[(i+1)%4],pa=pt(...a),pb=pt(...b);
+            if(pa.x<=pb.x)continue;
+            for(let j=0;j<32;j++){
+              const t=j/32, e=(j+.95)/32, v={x:pa.x+(pb.x-pa.x)*t,y:pa.y+(pb.y-pa.y)*t},end={x:pa.x+(pb.x-pa.x)*e,y:pa.y+(pb.y-pa.y)*e};
+              const hue=theme.cliff[(j%4===3)?0:j%3];
+              polygon(g,[{x:v.x,y:v.y+2},{x:end.x,y:end.y+2},{x:end.x,y:end.y+12},{x:v.x,y:v.y+12}],hue);
+              g.fillStyle='#333f3d';g.fillRect(v.x,v.y+5,2,3);
+            }
           }
         }
-        continue;
+        if(pass==='foundation')return;
+        const p=pt(-.5,-.5),u=pt(7.5,-.5),v=pt(-.5,7.5);
+        g.save();g.transform((u.x-p.x)/640,(u.y-p.y)/640,(v.x-p.x)/640,(v.y-p.y)/640,p.x,p.y);
+        if(ready(theme.deck))g.drawImage(theme.deck,0,0,640,640);
+        g.restore();
       }
-      strip(1.43,5.57,0,.48,-5,'#172e38');strip(1.43,5.57,.015,.48,.2,'#92a59d');
-      strip(1.46,5.54,.035,.455,1.2,'#2a434a');
-      for(let bay=0;bay<4;bay++){
-        const n=1.5+bay;
-        strip(n+.018,n+.985,.056,.428,1.3,bay%2?'#344d52':'#3c5356');
-        strip(n+.05,n+.96,.36,.375,1.6,'#718580');
-        strip(n+.08,n+.92,.095,.105,1.7,'#91a09a');
-        for(let k=0;k<9;k++){
-          const m=n+.08+k*.098;strip(m,m+.033,.315,.34,1.9,'#c1b99a');
-          strip(m,m+.027,.135,.161,1.9,'#789096');
+      for(let edge=0;edge<4;edge++) {
+        function xy(t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][edge]}
+        function strip(a,b,d,e,z,color){polygon(g,[xy(a,d),xy(b,d),xy(b,e),xy(a,e)].map(([x,y])=>pt(x,y,z)),color)}
+        if(id==='quay'){
+          // Twin timber fingers project out of the natural shoreline at each mooring.
+          for(const post of [2.45,4.62]){
+            strip(post-.18,post+.27,-.38,1.00,-6,'#554b3d');
+            for(const d of [.38,.90]){
+              const [x,y]=xy(post+.23,d);block(x-.035,y-.035,.07,.07,1.2,23,'#ad9b73','#665b49','#4b5249');
+            }
+            strip(post-.22,post+.30,-.40,1.02,0,'#574b39');
+            for(let k=0;k<19;k++){
+              const d=-.39+k*.072;
+              strip(post-.22,post+.30,d,d+.061,1.2,['#948464','#b09a73','#a18e69','#82765d'][k%4]);
+              strip(post-.17,post-.14,d+.02,d+.035,1.6,'#544d3e');
+            }
+            for(const delta of [-.17,.23]){
+              const [x,y]=xy(post+delta,.92);block(x-.035,y-.035,.07,.07,4,5,'#c6b68b','#726b58','#504f44');
+            }
+          }
+          continue;
         }
-        strip(n+.19,n+.25,.18,.29,1.6,'#273e45');strip(n+.75,n+.81,.18,.29,1.6,'#273e45');
-      }
-      for(const k of [1.46,5.38]){
-        const [x,y]=xy(k,.25);block(x-.05,y-.05,.10,.10,5,5,'#c3bfa2','#65716b','#37494c');
+        strip(1.43,5.57,0,.48,-5,'#172e38');strip(1.43,5.57,.015,.48,.2,'#92a59d');
+        strip(1.46,5.54,.035,.455,1.2,'#2a434a');
+        for(let bay=0;bay<4;bay++){
+          const n=1.5+bay;
+          strip(n+.018,n+.985,.056,.428,1.3,bay%2?'#344d52':'#3c5356');
+          strip(n+.05,n+.96,.36,.375,1.6,'#718580');
+          strip(n+.08,n+.92,.095,.105,1.7,'#91a09a');
+          for(let k=0;k<9;k++){
+            const m=n+.08+k*.098;strip(m,m+.033,.315,.34,1.9,'#c1b99a');
+            strip(m,m+.027,.135,.161,1.9,'#789096');
+          }
+          strip(n+.19,n+.25,.18,.29,1.6,'#273e45');strip(n+.75,n+.81,.18,.29,1.6,'#273e45');
+        }
+        for(const k of [1.46,5.38]){
+          const [x,y]=xy(k,.25);block(x-.05,y-.05,.10,.10,5,5,'#c3bfa2','#65716b','#37494c');
+        }
       }
     }
+    if(pass==='deck')return;
     // Pier hardware sits outside the eight-by-eight movement grid.
     function line(a,b,c,w=1){
       g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
@@ -250,12 +248,48 @@ const TerrainArt = (() => {
         g.fillStyle='#f8e0a5';g.fillRect(at.x-1,at.y-10,2,1.4);
       }
     }
-    return c;
+  }
+  function bake(rotation,id){
+    const c=document.createElement('canvas'),width=id==='quay'?1020:854,height=id==='quay'?650:530,raster=1.6;
+    c.width=Math.ceil(width*raster);c.height=Math.ceil(height*raster);
+    const g=c.getContext('2d');g.scale(raster,raster);
+    const pt=(x,y,z=0)=>{const p=TerritosWorld.anglePoint(x,y,rotation);return {x:width/2+p.x,y:height/2+p.y-z}};
+    paint(g,pt,id);return c;
+  }
+  // The sand bed and the surveyed walking surface are two separate horizontal
+  // materials. Vertical shore facets, lights, cranes and cargo still project in 3D.
+  const surfaces=new Map();
+  function plane(g,pt,id,layer,z){
+    const size=960,span=12,key=id+'|'+layer,loaded=ready(themes[id].deck);
+    let item=surfaces.get(key);
+    if(!item||item.loaded!==loaded){
+      const image=document.createElement('canvas');image.width=image.height=size;
+      const brush=image.getContext('2d'),pixel=(x,y)=>({x:(x+2.5)*size/span,y:(y+2.5)*size/span});
+      if(layer==='bed')CoastalIsland.draw(brush,pixel,themes[id].deck,false,'bed');
+      else paint(brush,pixel,id,false,'deck');
+      item={image,loaded};surfaces.set(key,item);
+    }
+    const a=pt(-2.5,-2.5,z),b=pt(9.5,-2.5,z),c=pt(-2.5,9.5,z);
+    g.save();g.transform((b.x-a.x)/size,(b.y-a.y)/size,(c.x-a.x)/size,(c.y-a.y)/size,a.x,a.y);
+    g.drawImage(item.image,0,0);g.restore();
   }
   function base(g,env) {
     const {point,scale,rotation=0}=env;
-    const id=region(env.stage),key=rotation;
-    if(cachedDistrict!==id){bases.clear();cachedDistrict=id}
+    const id=region(env.stage),key=((Math.round(rotation)%4)+4)%4;
+    if(cachedDistrict!==id){bases.clear();surfaces.clear();cachedDistrict=id}
+    if(Math.abs(rotation-Math.round(rotation))>1e-6){
+      const mid=point(3.5,3.5);g.save();g.translate(mid.x,mid.y);g.scale(scale,scale);
+      const rad=rotation*Math.PI/2,co=Math.cos(rad),si=Math.sin(rad);
+      const ax=(co+si)*42,bx=(si-co)*42,ay=(co-si)*23,by=(co+si)*23;
+      const pt=(x,y,z=0)=>({x:ax*(x-3.5)+bx*(y-3.5),y:ay*(x-3.5)+by*(y-3.5)-z});
+      if(id==='quay'){
+        plane(g,pt,id,'bed',-21);
+        CoastalIsland.draw(g,pt,themes[id].deck,true,'wall');
+      }else paint(g,pt,id,true,'foundation');
+      plane(g,pt,id,'deck',0);
+      paint(g,pt,id,true,'props');
+      g.restore();return;
+    }
     const loaded=ready(themes[id].deck);
     if(!bases.has(key)||bases.get(key).loaded!==loaded)bases.set(key,{canvas:bake(rotation,id),loaded});
     const c=bases.get(key).canvas, center=point(3.5,3.5);

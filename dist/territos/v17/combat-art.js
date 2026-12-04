@@ -24,7 +24,7 @@ const CombatArt = (() => {
   }
   function foot(e, x, y, lane) {
     const p=e.point(x,y);
-    if(lane!=null){const offset=lanes[lane%lanes.length];p.x+=offset[0]*e.scale;p.y+=offset[1]*e.scale}
+    if(lane!=null){const offset=lanes[lane%lanes.length],a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a);p.x+=(c*offset[0]+s*offset[1]*42/23)*e.scale;p.y+=(c*offset[1]-s*offset[0]*23/42)*e.scale}
     return p;
   }
   function motion(unit,e,now) {
@@ -57,8 +57,23 @@ const CombatArt = (() => {
     }
     return {dx:dx*e.scale,dy:dy*e.scale,tilt,facing};
   }
+  const facingMemory=new WeakMap();
+  function bodyPose(unit,now,moving,progress,settle,facing){
+    let heading=facingMemory.get(unit);
+    if(!heading){heading={facing,at:-10};facingMemory.set(unit,heading)}
+    if(heading.facing!==facing){heading.facing=facing;heading.at=now}
+    const hitAge=now-unit.impact?.at,attackAge=now-unit.strike?.at;
+    const recoil=clamp(attackAge/(unit.strike?.duration||.25));
+    const walk=moving?Math.min(1,.12+progress*10,.12+(1-progress)*10):0;
+    return {phase:2*smooth(progress),walk,turn:1-smooth((now-heading.at)/.16),settle,
+      wind:unit.windup?smooth((now-unit.windup.at)/unit.windup.duration):0,
+      strike:attackAge>=0&&recoil<1?(1-recoil)**2*Math.cos(3.7*recoil):0,
+      hit:hitAge>=0&&hitAge<.23?(1-hitAge/.23)**2:0,
+      knee:settle*.25+(moving?Math.max(0,1-progress*8)*.24:0),
+      attackAge,hitAge,deposit:(now-unit.unloadedAt)/.40};
+  }
   function fallen(g,e,body,now) {
-    const age=now-body.at,fall=clamp(age/.40);
+    const age=now-body.at,fall=clamp(age/.54);
     const p=foot(e,body.x,body.y,body.lane),source=e.point(body.sx,body.sy);
     const direction=Math.sign(p.x-source.x)|| (body.side?-1:1),s=e.scale*(body.id?(body.boss?1.13:1):troopSize);
     return {depth:p.y-.1*s,draw(){
@@ -68,10 +83,10 @@ const CombatArt = (() => {
       g.save();g.globalAlpha=alpha;
       g.translate(p.x+direction*ease*4*s,p.y+ease*2*s);
       g.fillStyle='#0b1c236e';g.beginPath();g.ellipse(direction*ease*6*s,1.3*s,(body.id?12:7)*s,(body.id?3:2)*s,0,0,Math.PI*2);g.fill();
-      g.translate(0,-bounce*4*s);g.scale(1,1-.44*ease);
-      g.rotate(direction*(1.42*ease+.10*Math.sin(fall*Math.PI*2)));
+      g.translate(0,-bounce*2*s);g.scale(1,1-.32*ease);
+      g.rotate(direction*(.76*ease+.035*Math.sin(fall*Math.PI*2)));
       FigureArt.draw(g,{x:0,y:0,scale:s,unit:body.id?body:null,faction:body.faction,trooper:!body.id,
-        variant:body.variant,side:body.side,facing:-direction,time:0,groundShadow:false});
+        variant:body.variant,side:body.side,facing:-direction,time:body.at,pose:{fall:ease,hit:(1-fall)*.8,knee:Math.sin(fall*Math.PI)},groundShadow:false});
       g.restore();
     }};
   }
@@ -122,7 +137,7 @@ const CombatArt = (() => {
     const s=e.scale;
     g.save();
     for(const v of list){
-      const t=clamp(1-(v.life-subtick)/v.max), p=e.point(v.x,v.y),z=v.lift*t-20*t*t;
+      const t=clamp(1-(v.life-subtick)/v.max), p=foot(e,v.x,v.y,v.lane),z=v.lift*t-20*t*t;
       const x=p.x+v.vx*t*s, y=p.y+(v.vy*t-z-v.height)*s;
       g.globalAlpha=Math.min(1,(1-t)*2);
       if(v.type==='deploy'&&v.ring){
@@ -135,5 +150,5 @@ const CombatArt = (() => {
     }
     g.restore();
   }
-  return {troopSize,position,foot,motion,fallen,drawStrike,drawParticles,miningCycles,miningContactPhase};
+  return {troopSize,bodyPose,position,foot,motion,fallen,drawStrike,drawParticles,miningCycles,miningContactPhase};
 })();

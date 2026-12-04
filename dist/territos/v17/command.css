@@ -102,7 +102,8 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 @media(max-height:460px){button.factionFoot{min-height:36px}}
 @media(max-width:650px){#homeFooter{gap:10px}.seasonTrack .ticks{display:none}.factionFoot{gap:6px}.quickFormation{position:static}#formationPicker{left:0;transform:none}}
 
-#modal.open.carrierDock {max-width:min(94vw,750px);max-height:36vh;gap:10px}
+#modal.open.carrierDock {max-width:min(94vw,750px);max-height:36vh;gap:10px;pointer-events:none}
+.carrierDock button {pointer-events:auto}
 .carrierDock .commandName {min-width:86px}
 .carrierDock [data-crew] {color:#cde8da;font-variant-numeric:tabular-nums;margin-top:3px}
 .carrierDock .berthTip {margin-top:2px}
