@@ -352,3 +352,32 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 }
 .eliteDock .commandActions [data-mode=attack]:disabled,
 .eliteDock .commandActions [data-order]:disabled{opacity:1;color:#778683}
+
+#main[data-screen=result] .menuRight{width:100%;max-width:1100px}
+.battleReport{font-variant-numeric:tabular-nums;color:#edf3e9}
+.battleReport header,.reportSwitch{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.battleReport header{border-bottom:1px solid var(--hair);padding:0 0 9px}
+.battleReport header small{font-size:11px;color:#c2d4cb}
+.battleReport header h2{font-size:clamp(24px,4vw,42px);margin:2px 0}
+.battleReport header p,.reportReward{font-size:12px;margin:0;color:#bdcfc9}
+.battleReport header button{white-space:nowrap}
+.reportBody{display:grid;grid-template-columns:minmax(215px,.7fr) minmax(315px,1.3fr);gap:clamp(14px,3vw,40px);padding-top:8px}
+.reportBody h3{font-size:clamp(13px,1.4vw,18px);margin:3px 0 6px}
+.reportBody table{border-collapse:collapse;width:100%;font-size:clamp(10px,1.18vw,14px);line-height:1.2}
+.reportBody th,.reportBody td{padding:5px 2px;border-bottom:1px solid #72918b45;text-align:right}
+.matchTotals th,.matchTotals td,.matchTotals th[scope=row]{text-align:center}
+.matchTotals thead th:first-child,.matchTotals tbody td:first-child{color:#99dfd4}
+.matchTotals thead th:last-child,.matchTotals tbody td:last-child{color:#eeb4a3}
+.matchTotals th[scope=row],.reportRoster thead{color:#c2cfc9;font-weight:500}
+.reportReward{margin-top:8px;color:var(--lime)}
+.reportSwitch button{background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;padding:3px 8px;font-size:12px}
+.reportSwitch button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+.reportRoster th:first-child{text-align:left}
+.reportRoster tbody th{display:flex;align-items:center;gap:5px}
+.reportRoster td{font-family:var(--mono)}
+.reportRoster img{width:24px;height:24px;object-fit:cover;border-radius:2px}
+.reportRoster small{display:block;color:#aabcb7;font-size:9px;font-weight:500}
+.reportRoster [data-unit-state=reserve] img,.reportRoster [data-unit-state=fallen] img{filter:grayscale(1)}
+.reportRoster [data-unit-state=reserve]{color:#afbfba}
+.reportRoster [data-unit-state=fallen] small{color:#eaa49d}
+@media(max-width:670px){.reportBody{grid-template-columns:1fr;gap:12px}.battleReport header p{font-size:10px}.reportRoster img{width:21px;height:21px}}

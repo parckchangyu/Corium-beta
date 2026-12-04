@@ -45,6 +45,7 @@ FieldAbilities.registerPassive({
     const amount=victim.carry*FieldAbilities.settings(killer).cargoRate;
     if(!amount)return;
     state.corium[killer.side]+=amount;
+    if(state.plundered)state.plundered[killer.side]+=amount;
     if(state.report&&!killer.side)state.report.loot+=amount;
     FieldAbilities.cue('plunder',killer,amount,victim);
   }}

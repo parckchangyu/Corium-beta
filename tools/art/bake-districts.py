@@ -4,13 +4,14 @@ from pathlib import Path
 import json
 import math
 import random
+import subprocess
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'design/regions'
 OUT = ROOT / 'dist/territos/v17/terrain/regions'
-SIZE = 640
+SIZE = 896
 RESIZE = Image.Resampling.LANCZOS
 REGIONS = json.loads((SOURCE / 'placements.json').read_text())
 GROUND = Image.open(SOURCE / 'ground.webp').convert('RGB')
@@ -32,22 +33,35 @@ def pack(images,cols,cell):
     for i,img in enumerate(images):sheet.paste(img,(i%cols*cell,i//cols*cell))
     return sheet
 
-def bake_board(source, stage, recipe):
-    # Warp a single full-field painting. No tile mirroring or separately pasted border.
-    _, layout, details = recipe
-    index=(stage-1)%5
-    ref=np.asarray(source.transpose([Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270,
-        Image.Transpose.ROTATE_180, Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM][index]).resize((SIZE,SIZE),RESIZE))
-    zones=np.asarray([list(map(int,row)) for row in layout.split('/')],dtype=np.uint8)
-    broad=np.asarray(Image.fromarray(zones*40).resize((SIZE,SIZE),Image.Resampling.BICUBIC),dtype=float)/200
+def footprints():
+    source=ROOT/'dist/territos/v17/season.js'
+    script="const fs=require('fs'),vm=require('vm');console.log(JSON.stringify(vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8')+';Array.from({length:20},(_,i)=>seasonMap(i+1))')))"
+    return json.loads(subprocess.check_output(['node','-e',script,str(source)]))
+
+
+def bake_board(source, stage, recipe, deployment):
+    _,layout,detail=recipe
+    orientation=[Image.Transpose.ROTATE_90,Image.Transpose.ROTATE_270,
+                 Image.Transpose.ROTATE_180,Image.Transpose.FLIP_LEFT_RIGHT,Image.Transpose.FLIP_TOP_BOTTOM]
+    region=source.transpose(orientation[(stage-1)%5]).resize((SIZE,SIZE),RESIZE)
+    ref=np.asarray(region)
     y,x=np.indices((SIZE,SIZE),dtype=float)
-    phase=stage*.82
-    u=20+.91*x+(10+details*.55)*np.sin(y/132+phase)+(broad-.5)*24
-    v=20+.91*y+15*np.sin(x/148-phase)
-    board=Image.fromarray(ref[np.clip(v,0,SIZE-1).astype(int),np.clip(u,0,SIZE-1).astype(int)])
-    # One authored pixel covers about two native texture pixels. Quantize after the warp
-    # so that a rotated operation never acquires fine, swimming diagonal staircases.
-    return board.resize((384,384),Image.Resampling.BOX).resize((SIZE,SIZE),Image.Resampling.NEAREST)
+    zones=Image.fromarray(np.array([list(map(int,row)) for row in layout.split('/')],dtype=np.uint8)*40)
+    zones=np.asarray(zones.resize(region.size,Image.Resampling.BICUBIC))/200
+    u=.035*SIZE+.92*x+SIZE*.014*np.sin(y/SIZE*5+stage)+(zones-.5)*detail
+    v=.035*SIZE+.92*y+SIZE*.016*np.sin(x/SIZE*5-stage*.72)
+    board=Image.fromarray(ref[v.astype(int).clip(0,SIZE-1),u.astype(int).clip(0,SIZE-1)])
+    # The same registered surface covers -1.5 through 8.5 in both axes.
+    wx=(x+.5)*10/SIZE-1.5;wy=(y+.5)*10/SIZE-1.5
+    clearance=np.zeros_like(wx)
+    for px,py in deployment['mines']+deployment['obstacles']:
+        clearance=np.maximum(clearance,np.exp(-((wx-px)**2+(wy-py)**2)/.35))
+    for t in range(2,6):
+        for px,py in [(0,t),(7,t),(t,0),(t,7)]:
+            clearance=np.maximum(clearance,.65*np.exp(-((wx-px)**2+(wy-py)**2)/.30))
+    # Slightly reduce local contrast under playable props; keep individual mineral grains.
+    calm=board.filter(ImageFilter.GaussianBlur(4))
+    return Image.composite(calm,board,Image.fromarray(np.uint8(clearance*92)))
 
 
 def sprite_cells(source, columns):
@@ -87,6 +101,7 @@ def main():
     parser.add_argument('--region',choices=REGIONS)
     args=parser.parse_args()
     OUT.mkdir(exist_ok=True,parents=True)
+    deployments=footprints()
     sprites=sprite_cells(OBJECTS,5)
     accents=sprite_cells(SCENERY,4)
     for row,(region,recipes) in enumerate(REGIONS.items()):
@@ -112,7 +127,7 @@ def main():
         material=quadrant(GROUND,row)
         for index,recipe in enumerate(recipes):
             stage=row*5+index+1
-            bake_board(material,stage,recipe).save(OUT/f'ground-{stage:02}.webp',quality=88,method=6)
+            bake_board(material,stage,recipe,deployments[stage-1]).save(OUT/f'ground-{stage:02}.webp',quality=92,method=5)
 
 
 if __name__=='__main__':

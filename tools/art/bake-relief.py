@@ -8,7 +8,7 @@ from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'dist/territos/v17/terrain/regions'
-RES = 384
+RES = 896
 GRID = 41
 # Angle, cross-slope offset and lateral drift for each operation in its district.
 OPERATIONS = [
@@ -51,8 +51,19 @@ def heights(stage):
         radius=np.sqrt((u*.92+shift)**2+(v*1.13)**2)+.25*np.sin(2*u+v)
         h=18*smooth((radius-1.36)/.43)+12*smooth((radius-2.46)/.48)
         h+=8*smooth((ridge-.45)/.4)*smooth((2.5-v)/1.5)
+    # Give whole groups of cells a raised cap, and compress most of the climb into a short riser.
+    # Mix the shelves with a continuous grade so relief still reads naturally during rotation.
+    # Sample tier height at each tile centre. The central half stays level under
+    # each unit and the outer quarters join the two neighbouring terraces.
+    cells=np.arange(6,36,4)
+    caps=np.rint(h[np.ix_(cells,cells)]/7)*7
+    def shelf_axis(axis):
+        base=np.floor(axis)
+        return np.clip(base+smooth((axis-base-.25)*2),0,7)
+    shelves=ndimage.map_coordinates(caps,[shelf_axis(y),shelf_axis(x)],order=1,mode='nearest')
+    h=(.29*h+.71*shelves)*[1.12,1.2,1.12,1.2][sector]
     h+=1.6*np.sin(u*1.83+v*.57)+1.1*np.cos(v*1.45-u*.33)
-    return np.uint8(np.clip(np.round(h*envelope),0,45))
+    return np.uint8(np.clip(np.round(h*envelope),0,50))
 
 
 def bake(stage,cliffs):
@@ -67,15 +78,16 @@ def bake(stage,cliffs):
     # Soft light from negative world X/Y. Horizon search supplies contact and cast shadows.
     lambert=(.82-.39*gx-.43*gy)/np.sqrt(1+gx*gx+gy*gy)
     shadow=np.zeros_like(h)
-    for offset in [2,4,7,11,16,23,30]:
+    for step in [2,4,7,11,16,23,30]:
+        offset=step*RES/384
         before=ndimage.shift(h,(offset,offset*.65),order=1,mode='nearest',prefilter=False)
-        shadow=np.maximum(shadow,(before-h-offset*.49)/8)
+        shadow=np.maximum(shadow,(before-h-step*.49)/8)
     shade=np.clip(.67+lambert*.44-.23*np.clip(shadow,0,1),.51,1.18)
     rock=np.asarray(cliffs.resize((RES,RES),Image.Resampling.LANCZOS),dtype=float)
     # Steeper facets expose the regional rock underneath the walkable material.
     edge_mix=(.65*smooth((grade-.42)/1.5))[:,:,None]
     final=(paint*(1-edge_mix)+rock*edge_mix)*shade[:,:,None]
-    Image.fromarray(np.uint8(np.clip(final,0,255))).save(OUT/f'relief-{stage:02}.webp',quality=92,method=6)
+    Image.fromarray(np.uint8(np.clip(final,0,255))).save(OUT/f'relief-{stage:02}.webp',quality=93,method=5)
     return {'grid':base64.b64encode(grid.tobytes()).decode(),'max':int(grid.max())}
 
 

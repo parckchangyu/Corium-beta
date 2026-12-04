@@ -11,7 +11,7 @@ const TerrainArt = (() => {
   }
   const floorPatterns=new WeakMap();
   function ocean(g,w,h,time,stage,e){
-    const {style,id}=Landform.mesh(stage),source=DistrictArt.kit(stage).floor;
+    const {style,id,rings}=Landform.mesh(stage),source=DistrictArt.kit(stage).floor;
     g.fillStyle=style.floor;g.fillRect(0,0,w,h);
     if(!ready(source))return;
     if(!floorPatterns.has(source)){
@@ -34,6 +34,17 @@ const TerrainArt = (() => {
     // Only this diffuse atmosphere is screen-space.
     g.fillStyle=id==='quay'?'rgba(16,61,75,.15)':id==='core'?'rgba(51,44,66,.27)':
         id==='grove'?'rgba(55,76,70,.27)':'rgba(95,67,57,.30)';g.fillRect(0,0,w,h);
+    // Project the island's footprint onto the lower floor. The contact shade turns with the coast.
+    const toe=rings[3].map(v=>e.plane(v.x,v.y));
+    g.save();g.translate(0,style.depth*e.scale);
+    for(const offset of [10,5,2]){
+      g.beginPath();toe.forEach((p,i)=>{
+        const x=p.x+offset*e.scale,y=p.y+offset*.7*e.scale;
+        if(i)g.lineTo(x,y);else g.moveTo(x,y);
+      });
+      g.closePath();g.fillStyle='rgba(12,18,25,.12)';g.fill();
+    }
+    g.restore();
   }
   let cachedStage,loadedStamp;
   const bases=new Map();
@@ -59,7 +70,7 @@ const TerrainArt = (() => {
       const canvas=document.createElement('canvas'),density=1.5;
       canvas.width=Math.ceil(width*density);canvas.height=Math.ceil(height*density);
       const ctx=canvas.getContext('2d');ctx.scale(density,density);ctx.translate(-x,-y);
-      Landform.draw(ctx,(a,b,z=0)=>{const p=origin(a,b,key);return {x:p.x,y:p.y-z}},stage,kit);
+      Landform.draw(ctx,(a,b,z=0)=>{const p=origin(a,b,key);return {x:p.x,y:p.y-z}},stage,kit,density);
       bases.set(key,{canvas,x,y,width:canvas.width/density,height:canvas.height/density});
     }
     const bake=bases.get(key);

@@ -1644,3 +1644,24 @@ test('only the four cells under a docked friendly carrier reduce damage, includi
     b.x=3;b.y=0;const empty=take();b.x=3;b.y=7;const enemyDock=take()`);
   assert.equal(r('JSON.stringify([docked,origin,underway,arrived,empty,enemyDock])'),'[50,100,100,50,100,100]');
 });
+
+test('match statistics conserve HP and corium across simultaneous damage, full absorption and withdrawals',()=>{
+  const run=engine();
+  run(`stage=1;start({openingFunds:[1800,1600],enemyDeck:['A01','A02','A03','A04','A05','A06']});
+    state.troops=[];state.mines=[];state.obstacles=[];
+    const id=state.hand[0];const price=deployCost(0,id);
+    deployElite(0,id,border(state.site[0])[0]);const first=state.captains[0];withdrawElite(0,first);
+    const a=makeCaptain('U05',0,2,3),b=makeCaptain('A05',1,3,3),partner=makeCaptain('U06',0,3,4);
+    state.captains.push(a,b,partner);b.curhp=15;
+    settleHits([{source:a,target:b,damage:30,potential:45,cue:'shot'},{source:partner,target:b,damage:20,potential:35,cue:'shot'}]);
+    const sh=makeCaptain('A06',1,3,3);state.captains.push(sh);
+    sh.activeEffects={shield:{strength:100,until:100,id:'C01'}};const prev=sh.curhp;
+    settleHits([{source:a,target:sh,damage:12,potential:20,cue:'shot'}]);`);
+  assert.equal(run('state.coriumSpent[0]'),run('price'));
+  assert.equal(run('first.curhp>0&&!first.live'),true);
+  assert.equal(run('a.damageDealt'),9);assert.equal(run('partner.damageDealt'),6);
+  assert.equal(run('b.damageTaken'),15);assert.equal(run('b.damageBlocked||0'),0);
+  assert.equal(run('a.eliteKills'),1);assert.equal(run('sh.curhp'),run('prev'));
+  assert.equal(run('sh.damageBlocked'),20);
+  assert.equal(run('state.squadIds[0].length'),6);assert.equal(run('state.squadIds[1][0]'),'A01');
+});

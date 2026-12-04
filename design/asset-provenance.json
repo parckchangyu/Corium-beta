@@ -17,8 +17,8 @@
     },
     {
       "id": "territos-districts", "files": ["dist/territos/v17/terrain/regions/*.webp"],
-      "source": "v1.099 ImageGen 지면 원화와 v1.097 ImageGen 지역 재질 원화 4장, 장애물·광산 원화 1장, 외곽 소품 원화 1장. tools/art/bake-districts.py로 작전별 가공",
-      "rights": "프로젝트를 위해 생성한 원본 및 자체 가공", "prompt": "design/prompts/territos-pixel-dioramas.md, design/prompts/territos-relief.md",
+      "source": "v1.105 ImageGen 지역별 고밀도 지면 원화 4장과 외곽 하층 원화 1장, v1.097 ImageGen 지역 재질 원화 4장, 장애물·광산 원화 1장, 외곽 소품 원화 1장. tools/art/bake-districts.py로 작전별 가공",
+      "rights": "프로젝트를 위해 생성한 원본 및 자체 가공", "prompt": "design/prompts/territos-pixel-dioramas.md, design/prompts/territos-relief.md, design/prompts/territos-surfaces-v1105.json",
       "use": "시즌 1의 20개 지면, 4개 지역의 경계·정박지·장애물·광산·파손 프레임"
     },
     {

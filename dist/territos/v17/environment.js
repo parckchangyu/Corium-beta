@@ -85,6 +85,7 @@ const RegionEnvironment=(()=>{
       if(before===u[key])continue;
       u.impact={at:state.elapsed,sx:center.x,sy:center.y};
       damageReceipt(u).amount+=before-u[key];
+      if(u.id)u.damageTaken=(u.damageTaken||0)+before-u[key];
       if(u[key]>0)continue;
       if(u.id){u.live=false;state.formationDirty=true}else{state.lostCargo+=u.carry;u.carry=0;lost.add(u.side)}
       u.removedAt=state.elapsed;leaveBody(u,center);
