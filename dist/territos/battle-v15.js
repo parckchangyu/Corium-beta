@@ -706,6 +706,7 @@ function end(){
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
   }
   state.phase='ended';
+  if(state.carrierHP.some(hp=>hp<=0)){resultStarted=performance.now();audio('sinking')}
   if(state.winner===0&&stage===unlocked&&unlocked<SEASON_COUNT){unlocked=stage+1;save()}
   hidePanels();$('main').classList.remove('hide');menu='result';renderMenu();audio(state.winner===0?'win':'close');
 }
@@ -829,7 +830,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
 function factionOf(unit) {
   return unit.faction || (state.teams[unit.side]);
 }
-function animateStrike(source,target,counter=false,aim=null) {
+function animateStrike(source,target,counter=false,aim=null,result=null) {
   const now=state.elapsed, kind=source.attack_type || '사격';
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
@@ -839,7 +840,7 @@ function animateStrike(source,target,counter=false,aim=null) {
   if(shots.length>=96)shots.shift();
   shots.push({x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
-    life:duration,duration,kind,counter});
+    life:duration,duration,kind,counter,result});
   const impact=CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
 }
 function leaveBody(unit,source) {
@@ -876,7 +877,8 @@ function settleHits(hits){
     if(!group){group=[];groups.set(target,group)}
     if(target.id&&inHomeBerth(target))hit.damage*=.5;
     SeasonActives.mitigation(hit);group.push(hit);
-    if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){animateStrike(source,target,counter,hit.aim);audio(cue,(source.x-3.5)/6)}
+    if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
+      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(hit.result==='intercept'?(cue==='slash'?'guardBlade':'guardShot'):cue,source)}}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);
@@ -898,6 +900,7 @@ function settleHits(hits){
       if(lost>0){RolePassives.confirmed(hit,actual);SeasonActives.confirmed(hit,actual)}
     }
     if(directLoss>0)damageReceipt(target).amount=directLoss;
+    if(lost>0&&target.id)audio(inHomeBerth(target)?'armorHit':'contact',target);
     if(lost>0&&state.tacticalStats&&state.phase==='action'){
       state.tacticalStats.damage+=lost;
       for(const hit of group)if(hit.result){const u=state.tacticalStats.units[hit.source.id];const actual=lost*hit.damage/damage;u.damage+=actual;if(hit.result==='intercept')u.guardDamage+=actual;else if(!hit.source.order.landed){hit.source.order.landed=true;u.landed++}}
@@ -977,7 +980,8 @@ const particlePalette={
 function vfx(type,x,y,side=0,lane){
   if(globalThis.CORIUM_VIEW?.particles===false)return;
   const tones=particlePalette[type]||(side?['#ffac7e','#ffe9ac']:['#84e5db','#e6fbdb']);
-  const count=type==='deploy'?20:type==='death'?11:type==='hit'?5:8;
+  const lean=globalThis.CORIUM_VIEW?.quality==='low'||globalThis.CORIUM_VIEW?.reduceMotion;
+  const count=Math.ceil((type==='deploy'?20:type==='death'?11:type==='hit'?5:8)*(lean?.5:1));
   if(particles.length+count>240)particles.splice(0,particles.length+count-240);
   for(let i=0;i<count;i++){
     const angle=effectRandom()*Math.PI*2,speed=7+effectRandom()*(type==='deploy'?27:19);
@@ -1318,13 +1322,17 @@ function onCarrierHull(x,y,side=0) {
   const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
   return Math.abs(length)<96&&Math.abs(width)<23;
 }
-let lastScenePaint=0,frameRemainder=0;
+let lastScenePaint=0,frameRemainder=0,resultStarted=-Infinity;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
   if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
   const showcase = !state || !$('main').classList.contains('hide');
+  if(showcase&&menu==='result'&&now-resultStarted<850&&state?.phase==='ended'){
+    if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+(now-resultStarted)/1000,false);
+    frameRemainder=0;return;
+  }
   if (showcase && menu !== 'stages') { frameRemainder=0; return; }
   // A rotation can reveal the canvas after the last browser resize event.
   if (!resize()) { frameRemainder=0; return; }
