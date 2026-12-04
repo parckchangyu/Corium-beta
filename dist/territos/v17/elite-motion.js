@@ -23,9 +23,9 @@ const EliteMotion=(()=>{
     return sheets.get(code);
   }
   function draw(g,u,height,now,dir,m={}){
-    const bones=EliteRigData[u.id],sheet=preload(u.id[0]);
+    const fleet=FactionRegistry.get(u.faction),bones=EliteRigData[u.id],sheet=preload(fleet.visuals.rig);
     if(!bones||!sheet.complete||!sheet.naturalWidth)return false;
-    const serial=Number(u.id.slice(1)),organic=u.faction==='astra',scrap=u.faction==='black_comet';
+    const serial=FactionRegistry.index(u.id)+1,organic=fleet.trooper.art==='astra',scrap=fleet.trooper.art==='black_comet';
     const weight=(u.role==='수호'?.66:1)*(scrap?1.17:organic?1.07:.88);
     const seed=serial*1.73+(u.side||0)*.77+(organic?1.1:scrap?2.3:0);
     if(m.reduced)now=0;

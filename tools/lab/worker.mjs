@@ -57,7 +57,7 @@ function proposals(spec,summary){
 }
 export {proposals};
 function summaryLoss(summary,targets={}){
-  const observed=Object.entries(summary.matchups).filter(([,g])=>g.pairs);
+  const observed=Object.entries(summary.matchups).filter(([key,g])=>g.pairs&&key.split('/')[0]!==key.split('/')[1]);
   return observed.length?observed.reduce((sum,[key,g])=>sum+Math.abs(g.pairedRate-(targets[key]??.5)),0)/observed.length:null;
 }
 function improves(before,after,targets){

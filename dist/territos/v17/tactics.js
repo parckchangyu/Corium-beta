@@ -76,7 +76,7 @@ function renderDrawer(){
       if(held?.button!==b||held.pointerId!==e.pointerId)return;
       if(!held.preview){
         if(Math.hypot(e.clientX-held.x,e.clientY-held.y)<12)return;
-        dragged=true;selectedTag=b.dataset.deploy;uiSound('select');
+        dragged=true;selectedTag=b.dataset.deploy;$('toast').classList.remove('show');uiSound('select');
         held.preview=document.createElement('div');
         held.preview.className='heldToken';held.preview.setAttribute('aria-hidden','true');
         held.preview.append(b.querySelector('.tokenFront').cloneNode(true));

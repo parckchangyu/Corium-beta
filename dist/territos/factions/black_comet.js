@@ -17,6 +17,7 @@ FactionRegistry.register({
   },
   "visuals": {
     "rig": "B",
+    "heights": [44,45,43,44,43,43,46,40,42,40,45,43,43,40,43,42,40,45,41,43],
     "back": "black_comet-back.webp",
     "hull": "black_comet-hulls.webp"
   },

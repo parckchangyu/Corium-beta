@@ -90,7 +90,7 @@ def resources(page,context):
         page.evaluate('n=>{for(let i=0;i<60;i++)paintReview(n*1.2+i*.02,true)}',circuit+3)
     return {'afterWarmup':first,'afterSixOrbits':sample(),'audio':page.evaluate(AUDIO_STRESS)}
 
-def review(browser,folder,capture,rate,measure_resources,dpr):
+def review(browser,folder,capture,rate,measure_resources,dpr,formation=False):
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(folder)))
     Thread(target=server.serve_forever,daemon=True).start()
     context=browser.new_context(viewport={'width':844,'height':390},device_scale_factor=dpr,has_touch=True)
@@ -109,6 +109,13 @@ def review(browser,folder,capture,rate,measure_resources,dpr):
         }""")
         page.locator('#go').tap()
         page.evaluate(SETUP)
+        if formation:
+            page.evaluate('''() => {
+              state.captains=['U01','A01','U09','A02','U03','A03'].map((id,i)=>
+                makeCaptain(id,i%2,2+Math.floor(i/2),i%2?5:3));
+              if(typeof FieldAbilities!=='undefined')for(const c of state.captains)FieldAbilities.emit('formation',c);
+              if(state.captains.length!==6||state.troops.length!==64)throw Error('Incomplete stress fixture');
+            }''')
         # Warm the same sequence before measuring; static camera and relocation are separate measurements.
         page.evaluate('()=>{for(let i=0;i<36;i++)paintReview(2+i/30,false)}')
         page.wait_for_timeout(350)
@@ -129,6 +136,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--before',type=Path);p.add_argument('--after',type=Path,default=ROOT/'dist')
     p.add_argument('--engine',choices=['chromium','webkit'],default='chromium');p.add_argument('--executable')
+    p.add_argument('--formation',action='store_true',help='Benchmark six deployed elites with a Union formation and 64 crew')
     p.add_argument('--resources',action='store_true',help='Chromium only: decoded motion sheets, collected JS heap and local audio voice burst')
     p.add_argument('--dpr',type=float,default=1,help='Emulated device pixel ratio')
     p.add_argument('--capture',type=Path);p.add_argument('--rate',type=float,choices=[.25,1],default=1)
@@ -137,5 +145,5 @@ if __name__=='__main__':
     with sync_playwright() as pw:
         b=getattr(pw,args.engine).launch(executable_path=args.executable)
         for label,folder in [('before',args.before),('after',args.after)]:
-            if folder:print(json.dumps({label:review(b,folder,args.capture/label if args.capture else None,args.rate,args.resources,args.dpr)}),flush=True)
+            if folder:print(json.dumps({label:review(b,folder,args.capture/label if args.capture else None,args.rate,args.resources,args.dpr,args.formation)}),flush=True)
         b.close()

@@ -1,5 +1,5 @@
 {
-  "version": "a33db847671a988ada92efa4c33fdd49f3a4c84eb18c1f9b983132a47efb364b",
+  "version": "40ad87d526eab600956cfd4c4f4524730f46aa5da3232d10c2b5ad9ec7e15082",
   "economy": {
     "recruitCost": 50,
     "capacity": [
@@ -35,6 +35,17 @@
       },
       "astra": {
         "healRate": 0.04
+      }
+    },
+    "strategies": {
+      "union": {
+        "formation": 1.25
+      },
+      "black_comet": {
+        "cargo": 2.4
+      },
+      "astra": {
+        "survival": 2
       }
     }
   }

@@ -32,7 +32,15 @@ async function gameFiles(dir){
   const roster=canonicalUnits((await regularFile(dir,'territos/captains.js')).toString());
   if(roster.some(u=>!(/^[A-Z][A-Z0-9_]*[0-9]$/.test(u.id)&&/^[a-z][a-z0-9_]*$/.test(u.faction))))throw Error('Invalid art identifier');
   const unitIds=roster.map(u=>u.id),factions=[...new Set(roster.map(u=>u.faction))];
-  const rigs=[...new Set(unitIds.map(id=>id[0]))];
+  let rigs=[...new Set(unitIds.map(id=>id[0]))];
+  if(html.includes('factions/registry.js')){
+    rigs=[...new Set(await Promise.all(factions.map(async id=>{
+      const source=(await regularFile(dir,'territos/factions/'+id+'.js')).toString();
+      const match=/"rig"\s*:\s*"([A-Za-z0-9_]+)"/.exec(source);
+      if(!match)throw Error('Missing fleet rig: '+id);
+      return match[1];
+    })))];
+  }
   const art=[...factions.map(f=>'territos/'+f+'.jpg'),
     ...unitIds.flatMap(id=>['portraits','tokens'].map(group=>'territos/v17/'+group+'/'+id+'.webp')),
   ...factions.map(f=>'territos/v17/tokens/'+f+'-back.webp'),

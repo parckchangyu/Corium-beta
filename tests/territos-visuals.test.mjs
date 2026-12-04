@@ -24,7 +24,7 @@ test('each playable captain has a distinct name, design and portrait', () => {
 
 test('settled elites keep a stable silhouette and the head moves continuously at 60 Hz',()=>{
   const sandbox=vm.createContext({Image:class{complete=true;naturalWidth=640}});
-  const {art,rig,catalog,data}=vm.runInContext(code('captains.js')+code('v17/combat-art.js')+
+  const {art,rig,catalog,data}=vm.runInContext(['captains.js','factions/registry.js','factions/abilities.js','factions/union.js','factions/black_comet.js','factions/astra.js'].map(code).join('\n')+';'+code('v17/combat-art.js')+
     code('v17/figures/rig.js')+code('v17/elite-motion.js')+';({art:CombatArt,rig:EliteMotion,catalog:UNITS,data:EliteRigData})',sandbox);
   for(const unit of catalog){
     let width,angle,head;

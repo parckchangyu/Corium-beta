@@ -26,7 +26,11 @@ export function readRoster(dir=shippedDist){
 export function readEconomy(dir=shippedDist){
   const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
   const economy=JSON.parse(vm.runInNewContext(source+';JSON.stringify(defaultTrooperEconomy())'));
-  if(installedRegistry(dir).length)economy.factions=Object.fromEntries(readFactions(dir).map(p=>[p.id,p.balance]));
+  if(installedRegistry(dir).length){
+    const packages=readFactions(dir);
+    economy.factions=Object.fromEntries(packages.map(p=>[p.id,p.balance]));
+    economy.strategies=Object.fromEntries(packages.map(p=>[p.id,p.ai]));
+  }
   return economy;
 }
 export function engineSignature(dir=shippedDist){

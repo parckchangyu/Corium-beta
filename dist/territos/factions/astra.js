@@ -17,6 +17,7 @@ FactionRegistry.register({
   },
   "visuals": {
     "rig": "A",
+    "heights": [49,46,51,48,46,51,43,49,49,48,45,49,46,50,49,47,46,48,45,51],
     "back": "astra-back.webp",
     "hull": "astra-hulls.webp"
   },

@@ -17,6 +17,7 @@ FactionRegistry.register({
   },
   "visuals": {
     "rig": "U",
+    "heights": [44,42,41,44,44,38,40,46,42,44,41,44,42,44,40,40,39,44,42,44],
     "back": "union-back.webp",
     "hull": "union-hulls.webp"
   },

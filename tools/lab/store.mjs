@@ -121,7 +121,7 @@ export class LabStore {
           check(factions?.[id]&&Object.keys(factions[id]).length===Object.keys(base).length&&Object.keys(base).every(k=>Number.isFinite(factions[id][k])&&factions[id][k]>=0&&factions[id][k]<=1),'세력 패시브 비율은 0~100%입니다.');
         }
         check(Object.keys(factions||{}).length===Object.keys(this.defaultEconomy.factions||{}).length,'세력 설정 오류');
-        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions}:{})});s.epoch++;
+        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
       }
       else if(kind==='rule'){check(s.rules[p.id]&&stats.includes(p.stat),'규칙 대상 오류');s.rules[p.id][p.stat]=sanitiseRule(p.stat,p.rule);s.epoch++}
       else if(kind==='lock-unit'){check(s.rules[p.id]&&typeof p.locked==='boolean','유닛 잠금 대상 오류');for(const k of stats)s.rules[p.id][k].locked=p.locked;s.epoch++}
