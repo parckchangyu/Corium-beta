@@ -2,7 +2,7 @@ import json,gzip,csv,subprocess,sys,statistics as st
 """Build the v1.10 field report from the published raw match records."""
 from collections import defaultdict,Counter
 from pathlib import Path
-D=Path('docs/research/tactics-v110');names={'union':'연합국','black_comet':'블랙코멧','astra':'아스트라'}
+D=Path('docs/research/tactics-v110');names={'union':'연합군','black_comet':'블랙코멧','astra':'아스트라'}
 def rows(pattern):
  return [json.loads(line) for path in sorted(D.glob(pattern)) for line in (gzip.open(path,'rt') if path.suffix=='.gz' else path.open())]
 def reports(part,variants,extra=()):
@@ -18,7 +18,7 @@ assert [r['games'] for r in T]==[324]*4 and [r['games'] for r in H]==[648]*3 and
 legacy,core,final=H
 text=['# v1.10 전술 · 검증 기록','','병과 도입 전 50라운드 실험 기록이다. [현재 30라운드 실험](../roles-v110/round30/README.md).','',
 '같은 시드, 상대 세력, 덱과 지휘 정책으로 양쪽 자리를 교환했다. 일반 출격은 300 코리움으로 시작한다. 조합 실험은 양측에 1,500을 주고 실제 가격으로 3기를 출격시킨다. 대상은 스테이지 1–9의 세력 간 1대1이다. 보스와 미러전은 별도 집계했다. 아래 비율은 승패가 정해진 경기 기준이다.','',
-'| 독립 검증 (각 648경기) | 연합국 | 블랙코멧 | 아스트라 | 최고·최저 격차 | 종료 사유 |','|---|---:|---:|---:|---:|---|']
+'| 독립 검증 (각 648경기) | 연합군 | 블랙코멧 | 아스트라 | 최고·최저 격차 | 종료 사유 |','|---|---:|---:|---:|---:|---|']
 for label,r in zip(['v1.00 기준','v1.10 1차 후보','v1.10 채택'],H):
  text.append('| '+label+' | '+' | '.join(f"{r['factions'][k]['rate']*100:.1f}%" for k in names)+f" | {r['gap']*100:.1f}%p | "+', '.join(f'{k} {v}' for k,v in r['reasons'].items())+' |')
 text+=['','## 조정 과정','',

@@ -1,0 +1,184 @@
+// Season-one definitions are shared by the collection, player, AI and archived LAB engines.
+const SeasonActives=(()=>{
+  const entries=new Map();
+  function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx,owner){
+    const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
+    const tuning={range,radius,power,duration,castTime,cooldownRounds};
+    const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,owner,faction,
+      category:{C:'공통',F:'세력 전용',S:'고유'}[id[0]],
+      condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
+    entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
+  }
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.10,0,.25,2,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
+  define('C02','충격파','Shockwave','burst','area',2,1,.55,0,.35,3,'지정 칸과 인접 8칸을 타격합니다','밀집한 적','pulse','impact');
+  define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
+  define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
+  define('C05','속박','Bind','bind','enemy',3,0,0,1.5,.15,3,'대상의 이동을 잠시 묶습니다','이동 중인 적과 운반병','lock','mineHit');
+  define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
+  define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,3,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
+  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,4,.15,3,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
+  define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,3,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
+  define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,3,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
+  define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,3,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
+  define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,3,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
+  define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,3,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
+  define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2.5,.25,3,'빈칸에 임시 장벽을 세워 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
+  define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,4,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
+  define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,4,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
+  define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,3,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
+  define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,3,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast','B14');
+  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,3,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
+  define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,3,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
+  function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
+  function configured(rule){return {...rule,...(state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills)?.[rule.id]}}
+  const living=()=>[...state.captains.filter(u=>u.live),...state.troops.filter(u=>u.hp>0)];
+  const hp=u=>u.id?u.curhp:u.hp,maxHP=u=>u.id?u.hp:u.maxhp;
+  function vacancy(p,ignore){return valid(p.x,p.y)&&!living().some(v=>v!==ignore&&v.x===p.x&&v.y===p.y)}
+  function shiftCell(u,t,pull){
+    const a=pull?-1:1,dx=t.x-u.x,dy=t.y-u.y;
+    const step=Math.abs(dx)>=Math.abs(dy)?{x:Math.sign(dx)*a,y:0}:{x:0,y:Math.sign(dy)*a};
+    return {x:t.x+step.x,y:t.y+step.y};
+  }
+  const inArea=(p,t,n)=>attackDistance(p,t)<=n&&lineOfSight(p,t);
+  function dock(t){return border(state.site[t.side]).filter(p=>vacancy(p,t)).sort((a,b)=>dist(t,a)-dist(t,b)||cellKey(a)-cellKey(b))[0]}
+  function dashPath(u,t){if(u.x!==t.x&&u.y!==t.y||!dist(u,t))return false;
+    for(let i=1;i<=dist(u,t);i++)if(!vacancy({x:u.x+Math.sign(t.x-u.x)*i,y:u.y+Math.sign(t.y-u.y)*i}))return false;
+    return true;
+  }
+  function legal(u,t,s){
+    if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
+    if(!lineOfSight(u,t)||s.target==='enemy'&&baseProtected(t))return false;
+    switch(s.effect){
+      case 'dash':return dashPath(u,t);
+      case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
+      case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
+      case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
+      case 'swap':return t!==u&&!!t.id&&vacancy(t,t)&&vacancy(u,u);
+      case 'evac':return !!t.id&&!baseProtected(t)&&!!dock(t);
+      case 'heal':return hp(t)<maxHP(t);
+      case 'boost':return !!t.id;
+      case 'overdrive':return u.curhp>u.hp*.12;
+      default:return true;
+    }
+  }
+  function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
+  function feedback(u,t,s,phase){
+    const cues=state.skillCues;if(cues.length>=30)cues.shift();
+    cues.push({id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius});
+    audio(phase==='cast'?'skill':s.sfx,(t.x-3.5)/6);
+  }
+  function heal(u,t,amount,s){if(!targetAlive(t))return;const n=Math.max(0,Math.min(amount,maxHP(t)-hp(t)));if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
+  function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
+      t.sx=from.x;t.sy=from.y;if(t.motion)stopMotion(t);t.route=[];t.passing=false;t.walkSlots=[];
+    }else{t.ix=from.x;t.iy=from.y;if(t.mode==='mining'){t.mode='to';t.progress=0}}
+    t.x=p.x;t.y=p.y;t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
+  }
+  function status(t,s){
+    const effects=t.activeEffects??={};const old=effects[s.effect];
+    const strength=s.effect==='shield'?s.power*FieldAbilities.stat(s.source,'atk'):s.power;
+    if(old&&old.until>state.elapsed&&old.strength>strength)return;
+    effects[s.effect]={id:s.id,strength,until:state.elapsed+s.duration};
+  }
+  function current(t,kind){const e=t.activeEffects?.[kind];return e&&e.until>state.elapsed?e:null}
+  function deal(u,t,s,hits,origin=u){
+    if(t.foreman||baseProtected(t)||!lineOfSight(origin,t))return;
+    const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
+    const power=raw*(1-armor)*(t.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
+    hits.push({source:u,target:t,damage:FieldAbilities.impact(u,t,power),cue:s.sfx,skill:s.id});
+  }
+  function pulse(z,hits){
+    const {source:u,s}=z;
+    feedback(u,z,s,'impact');
+    for(const t of living().filter(t=>inArea(z,t,s.radius))){
+      if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s)}
+      else if(t.side!==u.side)deal(u,t,s,hits,z);
+    }
+  }
+  function activate(u,t,s,hits){
+    row(s).casts++;feedback(u,t,s,'release');
+    const friends=living().filter(v=>v.side===u.side&&inArea(t,v,s.radius));
+    switch(s.effect){
+      case 'damage':case 'drain':deal(u,t,s,hits);break;
+      case 'burst':pulse({source:u,s,x:t.x,y:t.y},hits);break;
+      case 'heal':heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s);break;
+      case 'cover':for(const v of friends)status(v,{...s,source:u});break;
+      case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));row(s).moves++;break;
+      case 'evac':relocate(t,dock(t));row(s).moves++;break;
+      case 'dash':relocate(u,t);row(s).moves++;break;
+      case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);row(s).moves+=2;break}
+      case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
+      case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
+      default:{
+        const z={source:u,s,x:t.x,y:t.y,effect:s.effect,until:state.elapsed+s.duration,next:state.elapsed+1};state.zones.push(z);
+        if(s.effect==='wall'){state.wallCells.add(cellKey(z));orePaths.delete(state)}
+      }
+    }
+  }
+  function tickZones(hits){
+    if(!state.zones.length)return;
+    state.zones=state.zones.filter(z=>{
+      const expired=state.elapsed+1e-8>=z.until;
+      if(z.effect==='grove'&&state.elapsed+1e-8>=z.next){pulse(z,hits);z.next++}
+      if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseProtected(t))){pulse(z,hits);return false}
+      if(expired){
+        if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
+        if(z.effect==='wall'){state.wallCells.delete(cellKey(z));orePaths.delete(state)}
+      }
+      return !expired;
+    });
+  }
+  function mitigation(hit){
+    const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
+    if(mark)hit.damage*=1+mark.strength;
+    if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n}
+  }
+  function confirmed(hit,actual){if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
+    if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s);
+  }
+  function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseProtected(v)))}
+  function score(u,s,t,enemies){
+    const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
+    const risk=p=>enemies.filter(v=>attackDistance(v,p)<=(v.rng||1)&&lineOfSight(v,p)).length;
+    const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
+    switch(s.effect){
+      case 'heal':return Math.min(maxHP(t)-hp(t),u.atk*s.power)/10;
+      case 'evac':return injury>.57&&risk(t)?injury*10:0;
+      case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
+      case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
+      case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
+      case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
+      case 'boost':return current(t,'boost')?0:Number(risk(t)>0||t.order?.kind==='attack');
+      case 'overdrive':return Number(u.curhp>u.hp*.4&&nearest(u)<=u.rng&&!current(u,'boost'));
+      case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
+      case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
+      case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
+      case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
+      case 'mark':return current(t,'mark')?0:1+risk(u);
+      case 'pull':return dist(u,t)>1?1+Number(t.carry>0):0;
+      case 'drain':return (1-u.curhp/u.hp)*5;
+      default:return 1+injury+Number(t.carry>0);
+    }
+  }
+  function targetAt(u,s,p,body){
+    if(s.target==='self')return u;
+    if(s.target==='area'||s.target==='tile')return p;
+    return [body,...living().filter(v=>!dist(v,p))].find(v=>v&&((v.side===u.side)===(s.target==='ally'))&&!v.foreman);
+  }
+  function ai(){
+    if(state.elapsed<(state.nextSkillThink||0))return;state.nextSkillThink=state.elapsed+.65;
+    for(const u of state.captains){
+      if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
+      const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
+      for(const base of FieldAbilities.activeList(u)){
+        if(FieldAbilities.status(u,base.id).name!=='READY')continue;
+        const s=configured(base);
+        const targets=s.target==='self'?[u]:s.target==='area'||s.target==='tile'?attackCells(u,s.range):living();
+        let best=null,value=0;
+        for(const t of targets){if(!FieldAbilities.valid(u.side,u,t,s.id))continue;const n=score(u,s,t,enemies);if(n>value){value=n;best=t}}
+        if(best){FieldAbilities.request(u.side,u,best,s.id);break}
+      }
+    }
+  }
+  return {entries,defaults,configured,feedback,row,current,mitigation,confirmed,tickZones,ai,targetAt};
+})();

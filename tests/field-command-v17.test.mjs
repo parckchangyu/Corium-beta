@@ -19,7 +19,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
   return expr=>vm.runInContext(expr,ctx);
 }
@@ -578,7 +578,7 @@ test('a convoy follows vacated cells, allied exchanges pass separately, and a sh
   assert.ok(r('b.x===4&&a.x===2'));r('for(let i=0;i<40;i++)tick(.05)');
   assert.ok(r('a.x===3&&b.x===4&&!state.report.blocked'));
   r('planMove(a,b);planMove(b,a);phaseAction();tick(.05)');
-  assert.ok(r('a.x===4&&b.x===3&&a.passing&&b.passing&&CombatArt.position(a,a.stepAt+.5).y!==CombatArt.position(b,b.stepAt+.5).y'));
+  assert.ok(r('a.x===4&&b.x===3&&a.passing&&b.passing&&CombatArt.position(a,a.stepAt+.25).y!==CombatArt.position(b,b.stepAt+.25).y'));
   r('commandStart();a.x=2;b.x=4;planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();for(let i=0;i<61;i++)tick(.05)');
   assert.ok(r("a.x!==b.x&&[a,b].filter(c=>c.x===3).length===1&&state.phase==='command'"));
 });
@@ -647,7 +647,7 @@ test('diagonal mining contact, elite retaliation and offensive skills use the sa
       const batch=new Map(),hits=[];troopStep(miner,.05,batch,hits);resolveTrooperHits(batch,hits);settleHits(hits);
       FieldAbilities.registerSkill({id:'diagonal',target:'enemy',range:1,cooldownRounds:1,apply:()=>{}});
       elite.skillId='diagonal';phaseAction();`);
-    assert.ok(r("elite.curhp<elite.hp&&miner.hp<hp&&FieldAbilities.request(elite.side,elite,miner)"));
+    assert.ok(r("elite.curhp<elite.hp&&miner.hp<hp&&FieldAbilities.request(elite.side,elite,miner,'diagonal')"));
   }
 });
 test('an empty action ends on its first tick while troopers continue and command recall unlocks',()=>{
@@ -662,10 +662,10 @@ test('waits for the last actual tile crossing on either side and finishes blocke
   for(const side of [0,1]){
     const r=setupOrders();
     r(`const walker=${side===0?'a':'b'};walker.route=[{x:walker.x,y:0}];phaseAction();tick(.05);
-      for(let i=1;i<19;i++)tick(.05)`);
+      for(let i=1;i<9;i++)tick(.05)`);
     assert.ok(r("walker.y===0&&state.phase==='action'"));
     r("tick(.05)");
-    assert.ok(r("state.phase==='command'&&Math.abs(state.time-1)<1e-8"));
+    assert.ok(r("state.phase==='command'&&Math.abs(state.time-.5)<1e-8"));
   }
   const r=setupOrders();
   r("a.route=[{x:2,y:1}];phaseAction();tick(.05)");
@@ -1011,7 +1011,7 @@ test('a captured passive balance is independent of subsequent edits and its sour
 test('season one retains distinct base profiles, free skill counts and only registered abilities',()=>{
   const r=engine();
   assert.ok(r("UNITS.length===60&&new Set(UNITS.map(u=>[u.hp,u.atk,u.defense,u.spd,u.rng,u.mov,u.cost].join('/'))).size===60"));
-  assert.ok(r("UNITS.every(u=>u.specialty&&u.tactics&&u.weakness&&u.activeSkills.length===0&&Object.keys(u.growthModifiers).length===0)"));
+  assert.ok(r("UNITS.every(u=>u.specialty&&u.tactics&&u.weakness&&Array.isArray(u.activeSkills)&&Object.keys(u.growthModifiers).length===0)"));
   assert.ok(r("UNITS.every(u=>FieldAbilities.list(u).length===2+u.personalPassives.length)&&new Set(UNITS.map(u=>u.personalPassives.length)).size===3"));
   r('FactionRegistry.validate()');
 });
@@ -1230,9 +1230,9 @@ test('suppression costs one tile next round only, refreshes without stacking, an
 });
 test('recall price is paid once on success, and recall cooldown follows this elite through redeployment',()=>{
   const r=engine();r("startBase({openingFunds:[1000,1000]});state.hand=['U02'];const dock=border(0)[0];deployElite(0,'U02',dock);const u=state.captains.at(-1);phaseAction();withdrawElite(0,u);const fee=deployCost(0,'U02');state.corium[0]=fee-.1");
-  assert.ok(r("fee===93&&!deployElite(0,'U02',dock)&&deployCost(0,'U02')===fee"));
+  assert.ok(r("fee===65.1&&!deployElite(0,'U02',dock)&&deployCost(0,'U02')===fee"));
   r("state.corium[0]=fee;deployElite(0,'U02',dock);const redeployed=state.captains.at(-1)");
-  assert.ok(r("state.corium[0]===0&&deployCost(0,'U02')===310&&!withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3"));
+  assert.ok(r("state.corium[0]===0&&deployCost(0,'U02')===217&&!withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3"));
   r('commandStart();commandStart()');assert.equal(r('recallRemaining(redeployed)'),1);
   r('commandStart()');assert.ok(r('withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3'));
 });
@@ -1265,4 +1265,38 @@ test('expedition settings and portable journal validate ranges and ignore unsupp
   assert.deepEqual(clean.growth,{U01:{tier:5,level:30}});
   assert.deepEqual(clean.journal,{s1:{completed:[1],unlocked:['intro'],read:['intro']}});
   assert.deepEqual([clean.menuPrefs.musicVolume,clean.menuPrefs.sfxVolume,clean.menuPrefs.fps,clean.menuPrefs.quality,clean.menuPrefs.particles],[100,0,60,'low',false]);
+});
+
+test('season active library has 20 distinct definitions, six exclusive owners and 32/22/6 real loadouts',()=>{
+  const r=engine();r('start()');
+  assert.equal(r("SeasonActives.entries.size"),20);
+  assert.equal(r("[0,1,2].map(n=>UNITS.filter(u=>u.activeSkills.length===n).length).join('/')"),'32/22/6');
+  assert.ok(r("[...SeasonActives.entries].every(([id,{rule}])=>{const owners=UNITS.filter(u=>u.activeSkills.includes(id));return owners.length===(rule.owner?1:2)&&owners.every(u=>(!rule.owner||rule.owner===u.id)&&(!rule.faction||rule.faction===u.faction))})"));
+});
+test('every shipped active validates a legal action, winds up and settles on its own cooldown',()=>{
+  const r=engine();
+  for(const id of JSON.parse(r('JSON.stringify([...SeasonActives.entries.keys()])'))){
+    r(`startBase({skillSides:[]});state.mines=[];state.obstacles=[];state.troops=[];state.phase='action';
+      {const def=SeasonActives.entries.get('${id}').rule,u=makeCaptain(UNITS.find(v=>v.activeSkills.includes(def.id)).id,0,3,3);
+       const foe=makeCaptain('B01',1,def.effect==='pull'?5:4,3),ally=makeCaptain('U01',0,3,4);
+       state.captains=[u,foe,ally];ally.curhp=100;u.curhp*=.7;
+       const t=def.target==='self'?u:def.target==='ally'?ally:def.target==='enemy'?foe:def.target==='area'?{x:4,y:3}:{x:3,y:2};
+       if(!FieldAbilities.request(0,u,t,def.id))throw Error(def.id+' request');
+       const hits=[];FieldAbilities.flush(hits);if(!state.castQueue.length)throw Error('missing windup');
+       state.elapsed+=1;FieldAbilities.flush(hits);settleHits(hits);
+       if(FieldAbilities.status(u,def.id).name!=='COOLDOWN'||state.skillMetrics[def.id]?.casts!==1)throw Error(def.id+' resolution');
+       if(def.effect==='evac'&&!baseProtected(ally)||def.effect==='swap'&&(u.y!==4||ally.y!==3)||def.effect==='wall'&&!blocked(t.x,t.y))throw Error(def.id+' placement');
+       for(let i=0;i<180;i++){state.elapsed+=.05;const h=[];SeasonActives.tickZones(h);settleHits(h)}
+       if(state.zones.length||state.wallCells.size)throw Error(def.id+' expiration');
+      }`);
+  }
+});
+test('invalidated casts refund the cooldown and shield and cover record only their own absorption',()=>{
+  const r=engine();r(`startBase({skillSides:[]});state.phase='action';state.mines=[];state.obstacles=[];state.troops=[];
+    const u=makeCaptain('U02',0,2,3),v=makeCaptain('B01',1,3,3);state.captains=[u,v];
+    FieldAbilities.request(0,u,u,'FU02');FieldAbilities.request(0,u,u,'C07');state.elapsed+=1;FieldAbilities.flush([]);
+    const hp=u.curhp;settleHits([{source:v,target:u,damage:50,cue:'hit'}])`);
+  assert.ok(r("hp===u.curhp&&state.skillMetrics.FU02.prevented===11&&state.skillMetrics.C07.absorbed===39"));
+  r(`const p=makeCaptain('U07',0,2,4);state.captains.push(p);FieldAbilities.request(0,p,v,'C01');v.x=7;state.elapsed++;FieldAbilities.flush([])`);
+  assert.ok(r("!FieldAbilities.status(p,'C01').remaining&&state.skillMetrics.C01.failed===1"));
 });

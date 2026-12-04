@@ -43,6 +43,9 @@ try {
   await patch('sw.js',s=>s.replace('href="/game"', 'href="./"'));
   // GitHub project sites share an origin. Keep every player storage key channel-specific.
   const keys=['corium_profiles_v15','corium_session_v15','corium_v14','corium-profile-v1','corium_music_v17'];
+  // Restore the local BETA playtest controls only after the PUBLIC artifact passes its audit.
+  for(const f of ['territos/commander.js','territos/v17/shell.js','territos/v17/tactics.js'])
+    await cp(path.join(dist,f),path.join(site,f));
   const isolate=s=>keys.reduce((text,key)=>text.replaceAll(key,'beta_'+key),s);
   for(const f of ['territos/legacy.js','territos/commander.js','territos/v17/sound.js'])await patch(f,isolate);
   await patch('transfer.html',s=>isolate(s).replaceAll('/game','./'));

@@ -336,6 +336,30 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
+  function skillArt(g,e,current,time){
+    for(const z of current.zones||[]){
+      const friendly=z.source.side===0,ink=friendly?'#a9eaca':'#ff9e83';
+      for(const p of attackCells(z,z.s.radius))tileLine(g,e,p.x,p.y,ink+'bb',ink+'20');
+      const p=e.point(z.x,z.y),k=e.scale;
+      g.save();g.strokeStyle=ink;g.lineWidth=2*k;g.beginPath();
+      if(z.effect==='wall'){for(const dx of [-10,-3,5,11]){g.moveTo(p.x+dx*k,p.y);g.quadraticCurveTo(p.x+(dx-4)*k,p.y-12*k,p.x+dx*k,p.y-(16+Math.abs(dx))*k)}}
+      else {g.ellipse(p.x,p.y,12*k,6*k,0,0,2*Math.PI)}
+      g.stroke();g.restore();
+    }
+    for(const cue of current.skillCues||[]){
+      const t=Math.max(0,Math.min(1,(time-cue.at)/.75)),from=e.point(cue.src.x,cue.src.y),to=e.point(cue.x,cue.y);
+      const ranged=['bomb','orbital','drain','pull','heal','swap','evac','mark'].includes(cue.effect);
+      const ink=({heal:'#aeffce',grove:'#8de6b0',shield:'#96e4ff',cover:'#a4dffa',drain:'#df98ff',orbital:'#ffeab3',bomb:'#ffb07d'})[cue.effect]||(cue.side?'#ffa689':'#b3e1ff');
+      const k=e.scale;g.save();g.globalAlpha=(1-t)*.9;g.strokeStyle=ink;g.lineWidth=(2.8-t)*k;
+      const origin=cue.phase==='cast'?from:to,r=(cue.phase==='cast'?16-9*t:6+20*t)*k;
+      g.beginPath();g.ellipse(origin.x,origin.y-4*k,r,r*.54,0,0,2*Math.PI);g.stroke();
+      if(ranged&&cue.phase!=='cast'){
+        const start=cue.effect==='orbital'?{x:to.x+12*k,y:to.y-88*k}:from;
+        g.beginPath();g.moveTo(start.x,start.y-8*k);g.lineTo(start.x+(to.x-start.x)*Math.min(1,t*5),start.y+(to.y-start.y)*Math.min(1,t*5)-8*k);g.stroke();
+      }
+      g.restore();
+    }
+  }
   function passiveArt(g,e,cues,time){
     for(const c of cues){
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
@@ -394,7 +418,18 @@ const TerritosWorld = (() => {
       }
       const planning=current.phase==='command'&&selection?.live&&!selection.side;
       let preview;
-      if(planning&&selection.mode==='move'){
+      if(current.phase==='action'&&selection?.mode==='skill'){
+        const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
+        for(const p of attackCells(selection,skill.range)){
+          const target=SeasonActives.targetAt(selection,skill,p);
+          const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id);
+          tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
+        }
+        const aim=pointer.preview;
+        if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id)){
+          for(const p of attackCells(aim,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
+        }
+      }else if(planning&&selection.mode==='move'){
         const {routes}=moveHighlights(selection);
         for(const path of routes.values())if(path.length){
           const to=path.at(-1);tileLine(g,e,to.x,to.y,'#6cc2ffce','#348dff49');
@@ -497,6 +532,7 @@ const TerritosWorld = (() => {
       for(const cp of current.boarders||[])returnToken(g,e,cp,time);
       for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
       CombatArt.drawParticles(g,e,particles,time-current.elapsed);
+      skillArt(g,e,current,time);
       passiveArt(g,e,current.passiveCues,time);
       deliveryArt(g,e,current.deliveryCues,time);
       commandMarks(g,e,current,time);

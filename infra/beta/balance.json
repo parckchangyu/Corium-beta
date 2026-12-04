@@ -1,6 +1,168 @@
 {
-  "version": "b48892bc538f55a0358004fbd6decebbb4587d3a8614058aeda7d4361a79b230",
+  "version": "55bcd04b5f6a3502a60d682ee86cd87666336c97eca07105a4db1d56028eaa4b",
   "economy": {
+    "skills": {
+      "C01": {
+        "range": 1,
+        "radius": 0,
+        "power": 1.1,
+        "duration": 0,
+        "castTime": 0.25,
+        "cooldownRounds": 2
+      },
+      "C02": {
+        "range": 2,
+        "radius": 1,
+        "power": 0.55,
+        "duration": 0,
+        "castTime": 0.35,
+        "cooldownRounds": 3
+      },
+      "C03": {
+        "range": 2,
+        "radius": 0,
+        "power": 0,
+        "duration": 0,
+        "castTime": 0.1,
+        "cooldownRounds": 2
+      },
+      "C04": {
+        "range": 1,
+        "radius": 0,
+        "power": 0,
+        "duration": 0,
+        "castTime": 0.15,
+        "cooldownRounds": 2
+      },
+      "C05": {
+        "range": 3,
+        "radius": 0,
+        "power": 0,
+        "duration": 1.5,
+        "castTime": 0.15,
+        "cooldownRounds": 3
+      },
+      "C06": {
+        "range": 2,
+        "radius": 0,
+        "power": 0.85,
+        "duration": 0,
+        "castTime": 0.2,
+        "cooldownRounds": 2
+      },
+      "C07": {
+        "range": 2,
+        "radius": 0,
+        "power": 0.85,
+        "duration": 4,
+        "castTime": 0.15,
+        "cooldownRounds": 3
+      },
+      "C08": {
+        "range": 2,
+        "radius": 0,
+        "power": 0.25,
+        "duration": 4,
+        "castTime": 0.15,
+        "cooldownRounds": 3
+      },
+      "FU01": {
+        "range": 3,
+        "radius": 0,
+        "power": 0.2,
+        "duration": 4,
+        "castTime": 0.25,
+        "cooldownRounds": 3
+      },
+      "FU02": {
+        "range": 0,
+        "radius": 1,
+        "power": 0.22,
+        "duration": 4,
+        "castTime": 0.15,
+        "cooldownRounds": 3
+      },
+      "FB01": {
+        "range": 3,
+        "radius": 0,
+        "power": 0,
+        "duration": 0,
+        "castTime": 0.25,
+        "cooldownRounds": 3
+      },
+      "FB02": {
+        "range": 3,
+        "radius": 1,
+        "power": 0.85,
+        "duration": 0.8,
+        "castTime": 0.2,
+        "cooldownRounds": 3
+      },
+      "FA01": {
+        "range": 3,
+        "radius": 1,
+        "power": 0.27,
+        "duration": 3,
+        "castTime": 0.25,
+        "cooldownRounds": 3
+      },
+      "FA02": {
+        "range": 3,
+        "radius": 0,
+        "power": 0,
+        "duration": 2.5,
+        "castTime": 0.25,
+        "cooldownRounds": 3
+      },
+      "SU01": {
+        "range": 5,
+        "radius": 1,
+        "power": 1.25,
+        "duration": 1.1,
+        "castTime": 0.35,
+        "cooldownRounds": 4
+      },
+      "SU02": {
+        "range": 3,
+        "radius": 0,
+        "power": 0,
+        "duration": 0,
+        "castTime": 0.3,
+        "cooldownRounds": 4
+      },
+      "SB01": {
+        "range": 0,
+        "radius": 0,
+        "power": 0.55,
+        "duration": 4,
+        "castTime": 0.15,
+        "cooldownRounds": 3
+      },
+      "SB02": {
+        "range": 2,
+        "radius": 0,
+        "power": 1.3,
+        "duration": 8,
+        "castTime": 0.25,
+        "cooldownRounds": 3
+      },
+      "SA01": {
+        "range": 2,
+        "radius": 0,
+        "power": 0.8,
+        "duration": 0,
+        "castTime": 0.25,
+        "cooldownRounds": 3
+      },
+      "SA02": {
+        "range": 3,
+        "radius": 0,
+        "power": 0,
+        "duration": 0,
+        "castTime": 0.2,
+        "cooldownRounds": 3
+      }
+    },
     "recruitCost": 50,
     "mineCrowdingPercent": 10,
     "deliveryHealPercent": 30,

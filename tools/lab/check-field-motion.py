@@ -74,8 +74,8 @@ def play(page, width, height, capture=None):
     for face in ['front','back']:
         if face=='back':
             page.locator('#flipToken').tap()
-            assert page.locator('.etchedStats span').filter(has_text='공속').locator('b').inner_text()=='6.2'
-        assert page.locator('.materialLine').inner_text().split()==['연합국','수호']
+            assert page.locator('.etchedStats span').filter(has_text='공속').locator('b').inner_text()=='12.4'
+        assert page.locator('.materialLine').inner_text().split()==['연합군','수호']
     page.locator('[data-skill=passive]').tap()
     assert page.locator('.skillNote .passiveLayer').all_text_contents()==['세력','병과','개인'] and '희생' in page.locator('.skillNote').inner_text()
     assert page.locator('[data-skill]').count()==1 and '충격 분산' in page.locator('.skillNote').inner_text()
@@ -84,7 +84,7 @@ def play(page, width, height, capture=None):
         page.evaluate('id=>inspectToken(id)',uid)
         page.locator('#flipToken').tap()
         page.locator('[data-skill=passive]').tap()
-        assert page.locator('.passiveRow').count()==expected and page.locator('[data-skill]').count()==1
+        assert page.locator('.passiveRow').count()==expected and page.locator('[data-skill]').count()==(2 if uid=='A18' else 1)
         page.locator('.passiveRow').last.scroll_into_view_if_needed()
         box=page.locator('.passiveRow').last.bounding_box()
         assert box['y']>=0 and box['y']+box['height']<=height+1
@@ -127,7 +127,7 @@ def play(page, width, height, capture=None):
       return hit?[hit.t.x,hit.t.y]:[3,7];
     }""")
     drag(drop)
-    assert page.evaluate("state.corium[0]===1650&&state.captains.filter(c=>c.live&&c.id==='U01'&&!c.side).length===1")
+    assert page.evaluate("state.corium[0]===1755&&state.captains.filter(c=>c.live&&c.id==='U01'&&!c.side).length===1")
     page.locator('[data-slot="0"]').tap()
     def hold_info(kind):
         button=page.locator(f'[data-info-elite={kind}]')
@@ -150,11 +150,11 @@ def play(page, width, height, capture=None):
     assert page.locator('#elitePopover').count()==0
     hold_info('stats')
     speed=page.locator('.statLine').filter(has_text='공속').locator('b')
-    assert speed.inner_text().strip()=='6.2'
+    assert speed.inner_text().strip()=='12.4'
     page.evaluate("selection.modifiers=[{source:'qa-haste',stat:'spd',flat:5}];updateHUD()")
-    assert speed.inner_text().split()==['6.2','+0.5']
+    assert speed.inner_text().split()==['12.4','+0.5']
     page.evaluate("selection.modifiers=[];updateHUD()")
-    assert speed.inner_text().strip()=='6.2'
+    assert speed.inner_text().strip()=='12.4'
     page.evaluate("""window.ally=makeCaptain('U02',0,selection.x,selection.y-1);
       state.captains.push(ally);updateHUD()""")
     assert '+' in page.locator('#elitePopover').inner_text()
@@ -300,7 +300,7 @@ def play(page, width, height, capture=None):
         page.touchscreen.tap(pos['x'],pos['y'])
         assert page.evaluate("state.captains.some(c=>c.live&&!c.side&&c.id==='U01')")
     play_returned_token()
-    assert page.evaluate("state.corium[0]===1895")
+    assert page.evaluate("state.corium[0]===1926.5")
     assert page.evaluate("recallRemaining(state.captains.find(c=>c.live&&!c.side&&c.id==='U01'))") == 2
     page.evaluate("commandStart();commandStart();hidePanels()")
     page.evaluate("""window.returning=state.captains.find(c=>c.live&&!c.side&&c.id==='U01');
@@ -316,7 +316,7 @@ def play(page, width, height, capture=None):
     recall.tap()
     assert page.evaluate("state.phase==='action'&&!returning.live&&canRedeploy(0,'U01')")
     play_returned_token()
-    assert page.evaluate("state.corium[0]===1790")
+    assert page.evaluate("state.corium[0]===1853")
     # Give a single move through the command UI. The round advances exactly on arrival.
     page.evaluate("realTick(.05);state.ready[1]=true")
     round_before=page.evaluate('state.round')
@@ -328,7 +328,7 @@ def play(page, width, height, capture=None):
     page.touchscreen.tap(point['x'],point['y'])
     assert page.evaluate("state.captains.find(c=>c.live&&!c.side).route.length===1")
     page.locator('#readyBtn').tap()
-    page.evaluate("realTick(.05);for(let i=0;i<19;i++)realTick(.05)")
+    page.evaluate("realTick(.05);for(let i=0;i<9;i++)realTick(.05)")
     assert page.evaluate("state.phase==='action'")
     page.evaluate("realTick(.05)")
     assert page.evaluate("state.phase==='command'&&state.report.moved===1&&state.left===30")

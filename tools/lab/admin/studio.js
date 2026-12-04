@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let state,selectedJob,currentEditRev,working=false,lastJobs='';
-const terms={hp:'체력',atk:'공격력',defense:'방어율',spd:'속도',rng:'사거리',mov:'이동력',cost:'출격 비용',union:'연합국',black_comet:'블랙코멧',astra:'아스트라',completed:'완료',running:'실행 중',queued:'대기',paused:'일시 중단',error:'오류',first:'선공',second:'후공'};
+const terms={hp:'체력',atk:'공격력',defense:'방어율',spd:'속도',rng:'사거리',mov:'이동력',cost:'출격 비용',union:'연합군',black_comet:'블랙코멧',astra:'아스트라',completed:'완료',running:'실행 중',queued:'대기',paused:'일시 중단',error:'오류',first:'선공',second:'후공'};
 const reasons={'requested-sample-complete':'요청한 표본 수 완료','insufficient-confidence-or-locked':'통계적 근거 부족 또는 수정 잠금','abnormal-matches-recorded':'비정상 종료 경기 있음','no-training-improvement-within-trial-budget':'탐색 한도 안에서 개선 없음','not-confirmed-on-holdout':'검증 시나리오에서 개선 재현 실패','held-out-improvement-requires-operator-selection':'검증 시나리오에서도 개선 확인'};
 const tr=s=>terms[s]||s,short=v=>v?v.slice(0,10):'대기',pct=v=>Number.isFinite(v)?(100*v).toFixed(1)+'%':'—';
 const elm=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
@@ -65,7 +65,22 @@ $('roleForm').onsubmit=event=>{
   for(const input of $('roleInputs').querySelectorAll('input'))economy.rolePassives[input.name]=input.valueAsNumber/(input.name==='suppression'?1:100);
   run(()=>act('economy',{economy},currentEditRev));
 };
+const skillFields={range:'사거리',radius:'범위',power:'효과 계수',duration:'지속 · 초',castTime:'시전 · 초',cooldownRounds:'쿨타임 · 라운드'};
+function renderSkillEditor(){
+  const row=state.labEconomy.skills?.[$('skillPick').value];
+  $('skillFields').replaceChildren(...Object.entries(row||{}).map(([k,v])=>{
+    const label=elm('label',skillFields[k]),input=elm('input');
+    Object.assign(input,{type:'number',name:k,value:v,step:'any',min:0,required:true});label.append(input);return label;
+  }));
+}
+$('skillPick').onchange=renderSkillEditor;
+$('skillEdit').onsubmit=e=>{
+  e.preventDefault();const economy=structuredClone(state.labEconomy);
+  for(const input of $('skillFields').querySelectorAll('input'))economy.skills[$('skillPick').value][input.name]=input.valueAsNumber;
+  run(()=>act('economy',{economy},currentEditRev));
+};
 function renderState(){
+ chosen('skillPick',Object.keys(state.labEconomy.skills||{}).map(k=>option(k+' '+(state.factions.flatMap(f=>Object.entries(f.abilityNames||{})).find(([id])=>id===k)?.[1]||''),k)));renderSkillEditor();
  renderRoles();
  renderTactics();
  const inputs=[];
@@ -104,6 +119,7 @@ function summaryTable(title,groups,paired){const d=elm('details');d.open=paired;
 async function showJob(id){selectedJob=id;const data=await api('job?id='+id),r=data.result,s=r?.summary||data.summary;const box=$('result');box.replaceChildren(elm('h2','실험 결과 · '+short(id)),elm('p',reasons[data.reason]||data.reason||tr(data.status)));
  if(s?.telemetry?.matches){const m=s.telemetry,names=Object.assign({},...state.factions.map(f=>f.abilityNames));
   box.append(elm('p','평균 경기 '+m.meanSeconds.toFixed(1)+'초 · 평균 경제 격차 ◆'+m.meanGap.toFixed(1)+' · 소멸 화물 ◆'+m.lostCargo),
+    ...(m.skills?[table(['액티브','시전','실패','피해','회복','흡수','경감','속박(초)','이동','트루퍼 처치','소실 화물'],Object.entries(m.skills).sort().map(([id,v])=>[names[id]||id,...['casts','failed','damage','healing','absorbed','prevented','controlSeconds','moves','crewKills','cargoLost'].map(k=>(v[k]||0).toFixed(1))]))]:[]),
     table(['패시브','발동','회당 효과'],Object.entries(m.passives).map(([k,v])=>[names[k]||k,v.count,(v.total/v.count*(k==='cooperation'?100:1)).toFixed(2)+(k==='cooperation'?'%':'')])),
     ...(m.fieldUnits?[table(['엘리트','출격','평균 피해','평균 받은 피해','회복','보호','처치 (트루퍼 / 엘리트)','차단 화물','약탈'],Object.entries(m.fieldUnits).sort().map(([id,v])=>[id,v.n,...[v.dealt,v.taken,v.healing,v.protection].map(n=>(n/v.n).toFixed(1)),v.crew+' / '+v.elites,v.cargo,v.stolen]))]:[]),
     summaryTable('세력별 승패',m.byFaction),summaryTable('경기 길이별 승패',m.byLength),

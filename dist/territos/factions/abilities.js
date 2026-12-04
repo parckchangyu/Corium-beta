@@ -25,7 +25,9 @@ const FieldAbilities = (() => {
     return sum;
   }
   function stat(u,name,sources){
-    const n=u[name]+modifier(u,name,sources);
+    let n=u[name]+modifier(u,name,sources);
+    const boost=name==='atk'&&u.activeEffects&&SeasonActives.current(u,'boost');
+    if(boost){const delta=n*boost.strength;n+=delta;if(sources)sources.push({id:boost.id,delta})}
     if(name==='mov')return Math.max(0,RolePassives.movement(u,n,sources));
     return name==='defense'?Math.min(1,Math.max(0,n)):Math.max(0,n);
   }
@@ -55,7 +57,10 @@ const FieldAbilities = (() => {
     skills.set(s.id,s);
   }
   const activeList=u=>[...new Set([...(u.activeSkills||[]),u.skillId].filter(Boolean))].map(id=>skills.get(id)).filter(Boolean);
-  const skillFor=(u,id)=>activeList(u).find(s=>!id||id===s.id);
+  function skillFor(u,id){
+    const s=activeList(u).find(s=>!id||id===s.id);
+    return s?.effect?SeasonActives.configured(s):s;
+  }
   function impact(source,target,base){
     if(!state?.captains)return base;
     let damage=base;
@@ -106,19 +111,25 @@ const FieldAbilities = (() => {
   }
   function request(side,u,target,id){
     if(!valid(side,u,target,id))return false;
-    state.castQueue.push({side,unit:u,target,id:skillFor(u,id).id,round:state.round});u.mode=null;u.targetSkillId=null;return true;
+    const s=skillFor(u,id);
+    if(s.effect)SeasonActives.feedback(u,target,s,'cast');
+    state.castQueue.push({side,unit:u,target,id:s.id,round:state.round,at:state.elapsed+(s.castTime||0)});u.mode=null;u.targetSkillId=null;return true;
   }
   function flush(hits){
     if(!state.castQueue.length)return;
-    const work=state.castQueue.splice(0).sort((a,b)=>key(a.unit).localeCompare(key(b.unit)));
+    const due=r=>r.at<=state.elapsed+1e-8;
+    const work=state.castQueue.filter(due).sort((a,b)=>a.at-b.at||key(a.unit).localeCompare(key(b.unit)));
+    state.castQueue=state.castQueue.filter(r=>!due(r));
     for(const {side,unit,target,round,id} of work){
-      if(round!==state.round||!valid(side,unit,target,id))continue;
+      if(round!==state.round||!valid(side,unit,target,id)){
+        const s=skillFor(unit,id);if(s?.effect)SeasonActives.row(s).failed++;continue;
+      }
       const s=skillFor(unit,id);s.apply(unit,target,hits);
       state.cooldowns[key(unit)+'/'+s.id]={round:round+s.cooldownRounds,start:phaseClock()};
       emit('skill',unit,{target});
     }
   }
-  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,request,flush};
+  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.
@@ -146,20 +157,20 @@ const EliteTraits=(()=>{
   const neighborsOf=u=>state.captains.filter(t=>t!==u&&t.side===u.side&&t.live&&attackDistance(u,t)<=1);
   const teamCrew=u=>state.troops.filter(t=>t.side===u.side&&attackDistance(t,u)<=2);
   const nearMine=u=>state.mines.some(([x,y])=>attackDistance(u,{x,y})<=1);
-  trait('screen','엄호막','guard','주변 1칸 아군이 받는 피해를 12% 줄입니다. 엄호막끼리는 중첩되지 않습니다.',{cover:()=>.88});
-  trait('brace','충격 분산','guard','1칸 이내에서 받는 피해를 15% 줄입니다.',{incoming:(u,s)=>attackDistance(s,u)<=1?.85:1});
-  trait('shell','원거리 장갑','guard','2칸 이상 떨어진 공격자에게 받는 피해를 22% 줄입니다.',{incoming:(u,s)=>attackDistance(s,u)>=2?.78:1});
-  attack('linked','교차 조준','주변 1칸에 아군 엘리트가 있으면 피해가 14% 증가합니다.',.14,u=>neighborsOf(u).length>0);
-  attack('drill','장갑 파쇄','기본 방어력이 28% 이상인 적 엘리트에게 피해가 24% 증가합니다.',.24,(u,t)=>t.id&&t.defense>=.28);
-  attack('charge','돌입 충격','이번 액션에 실제로 2칸 이상 이동한 뒤 피해가 22% 증가합니다.',.22,u=>state.phase==='action'&&u.motion?.actual.length>=2);
-  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다.',.18,(u,t)=>attackDistance(u,t)>=3);
-  attack('cargo','화물 사냥','코리움을 운반 중인 적 트루퍼에게 피해가 38% 증가합니다.',.38,(u,t)=>!t.id&&t.carry>0);
-  attack('finish','틈새 포착','남은 체력이 40% 이하인 적에게 피해가 22% 증가합니다.',.22,(u,t)=>(t.id?t.curhp/t.hp:t.hp/t.maxhp)<=.4);
-  attack('lone','단독 습격','주변 1칸에 아군 엘리트가 없으면 피해가 16% 증가합니다.',.16,u=>!neighborsOf(u).length);
-  attack('mine','광맥 감응','광산 주변 1칸에서 공격하면 피해가 16% 증가합니다.',.16,nearMine);
-  attack('rage','역류','자신의 체력이 절반 이하일 때 피해가 28% 증가합니다.',.28,u=>u.curhp<=u.hp*.5);
-  heal('medic','응급 처치','액션 종료 시 주변 1칸 아군 엘리트 중 체력 비율이 가장 낮은 1기를 42 회복합니다.',42,neighborsOf);
-  heal('workshop','현장 정비','액션 종료 시 주변 2칸 아군 트루퍼 중 체력 비율이 가장 낮은 1기를 32 회복합니다.',32,teamCrew);
-  heal('root','광맥 착근','광산 주변 1칸에서 액션을 마치면 자신의 체력을 30 회복합니다.',30,u=>nearMine(u)?[u]:[]);
+  trait('screen','엄호막','guard','주변 1칸 아군이 받는 피해를 12% 줄입니다 엄호막끼리는 중첩되지 않습니다',{cover:()=>.88});
+  trait('brace','충격 분산','guard','1칸 이내에서 받는 피해를 15% 줄입니다',{incoming:(u,s)=>attackDistance(s,u)<=1?.85:1});
+  trait('shell','원거리 장갑','guard','2칸 이상 떨어진 공격자에게 받는 피해를 22% 줄입니다',{incoming:(u,s)=>attackDistance(s,u)>=2?.78:1});
+  attack('linked','교차 조준','주변 1칸에 아군 엘리트가 있으면 피해가 14% 증가합니다',.14,u=>neighborsOf(u).length>0);
+  attack('drill','장갑 파쇄','기본 방어력이 28% 이상인 적 엘리트에게 피해가 24% 증가합니다',.24,(u,t)=>t.id&&t.defense>=.28);
+  attack('charge','돌입 충격','이번 액션에 실제로 2칸 이상 이동한 뒤 피해가 22% 증가합니다',.22,u=>state.phase==='action'&&u.motion?.actual.length>=2);
+  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다',.18,(u,t)=>attackDistance(u,t)>=3);
+  attack('cargo','화물 사냥','코리움을 운반 중인 적 트루퍼에게 피해가 38% 증가합니다',.38,(u,t)=>!t.id&&t.carry>0);
+  attack('finish','틈새 포착','남은 체력이 40% 이하인 적에게 피해가 22% 증가합니다',.22,(u,t)=>(t.id?t.curhp/t.hp:t.hp/t.maxhp)<=.4);
+  attack('lone','단독 습격','주변 1칸에 아군 엘리트가 없으면 피해가 16% 증가합니다',.16,u=>!neighborsOf(u).length);
+  attack('mine','광맥 감응','광산 주변 1칸에서 공격하면 피해가 16% 증가합니다',.16,nearMine);
+  attack('rage','역류','자신의 체력이 절반 이하일 때 피해가 28% 증가합니다',.28,u=>u.curhp<=u.hp*.5);
+  heal('medic','응급 처치','액션 종료 시 주변 1칸 아군 엘리트 중 체력 비율이 가장 낮은 1기를 42 회복합니다',42,neighborsOf);
+  heal('workshop','현장 정비','액션 종료 시 주변 2칸 아군 트루퍼 중 체력 비율이 가장 낮은 1기를 32 회복합니다',32,teamCrew);
+  heal('root','광맥 착근','광산 주변 1칸에서 액션을 마치면 자신의 체력을 30 회복합니다',30,u=>nearMine(u)?[u]:[]);
   return {nearMine};
 })();

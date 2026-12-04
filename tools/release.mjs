@@ -133,6 +133,7 @@ function sourceTransform(file,bytes,units,tag) {
   }
   default:return bytes;
   }
+  text=text.replace(/<!-- beta-access -->[\s\S]*?<!-- \/beta-access -->/g,'').replace(/\/\* beta-access \*\/[\s\S]*?\/\* \/beta-access \*\//g,'');
   return Buffer.from(text);
 }
 async function flatFiles(root,base=''){

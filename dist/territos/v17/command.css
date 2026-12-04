@@ -251,3 +251,37 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
   .operationBar{margin-bottom:3px}
   #main[data-screen=stages] .storySmall{margin-block:3px}
 }
+
+/* The collection sheet gives the artifact its own display space. */
+.eliteSheet{display:grid;grid-template-columns:clamp(150px,26vw,360px) minmax(0,1fr);gap:clamp(16px,3vw,48px);align-items:center}
+.eliteSheet .sheetToken{width:100%;padding:0;display:grid;place-items:center}
+.eliteSheet .sheetToken .tokenFront{display:block;width:100%;height:clamp(150px,55dvh,400px);max-width:none}
+.eliteProgress{max-width:26rem;display:grid;grid-template-columns:auto 1fr;gap:7px 22px;margin:12px 0;font-variant-numeric:tabular-nums}
+.eliteCost,.eliteLevel,.fragmentRead>div:first-child{display:flex;align-items:baseline;gap:8px}
+.eliteProgress span,.eliteProgress small{color:var(--fog);font-size:12px;font-weight:500}
+.eliteCost i{font-style:normal;color:#dc91f4}.eliteProgress b{font-size:15px}
+.fragmentRead{grid-column:1/-1}.fragmentRead>div:first-child{justify-content:space-between}.fragmentRead b{font-size:12px}
+.fragmentTrack{height:4px;border-radius:2px;background:#78939d45;margin-top:5px}
+#left button.filled{overflow:visible}
+#left button.filled img{border-radius:inherit}
+#left button[data-slot-health=warning]{border:2px solid #e8ac54}
+#left button[data-slot-health=critical]{border:2px solid #ff786b;box-shadow:0 0 0 2px #8f302951}
+#left [data-slot-health=warning] .slotHP{background:#583b16;color:#ffe9b2}
+#left [data-slot-health=critical] .slotHP{background:#722e30;color:#fff0eb}
+#left .slotHP{border-radius:0 0 6px 6px}
+#left .slotEffects{position:absolute;left:calc(100% + 4px);top:0;display:grid;grid-template-rows:repeat(2,16px);grid-auto-flow:column;gap:2px;pointer-events:none}
+#left .slotEffects>i{display:grid;place-items:center;width:16px;height:16px;border-radius:5px;background:#173c35;color:#b1fbd6;border:1px solid #77ac97}
+#left .slotEffects .negative{background:#532c35;color:#ffbaaf;border-color:#c28080}
+#left .slotEffects svg{width:12px;height:12px}
+#opsActions:not([hidden]){position:absolute;z-index:6;right:max(4vw,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px}
+#opsActions .quickFormation{position:relative}
+#opsActions .factionFoot{min-height:44px;padding:5px 11px;color:#f0f4e3;background:#0a1e28ed;border:1px solid #a4b6a861}
+#opsActions .factionFoot small{display:block;color:var(--fog);font-size:10px}
+#opsActions .factionFoot b{font-size:12px}
+#opsActions #factionPortraits{display:none}
+#opsActions #formationPicker{left:auto;right:0;transform:none;max-height:min(65vh,270px)}
+#opsActions #go{min-height:44px}
+@media(max-width:720px){#opsActions:not([hidden]){right:max(8px,env(safe-area-inset-right));gap:5px}#opsActions .factionFoot{padding:4px 7px}#opsActions #formationPicker{position:fixed;bottom:65px;right:12px}}
+.practiceMode{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:14px 0;border-top:1px solid var(--hair)}
+.practiceMode label{font-weight:700}.practiceMode span,.practiceMode small{color:var(--fog);font-size:12px}
+.practiceMode input{width:7em}.practiceMode input,.practiceMode button{min-height:40px}

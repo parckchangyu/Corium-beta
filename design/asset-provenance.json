@@ -47,7 +47,7 @@
     },
     {
       "id": "legacy-factions", "files": ["dist/territos/{faction}.jpg"],
-      "source": "연합국은 captain-portraits-v11.png, 블랙코멧과 아스트라는 해당 v13 프로젝트 원화의 JPEG 변환본. 원본별로 화면과 픽셀 분포를 대조함", "rights": "프로젝트 생성 원화 파생",
+      "source": "연합군은 captain-portraits-v11.png, 블랙코멧과 아스트라는 해당 v13 프로젝트 원화의 JPEG 변환본. 원본별로 화면과 픽셀 분포를 대조함", "rights": "프로젝트 생성 원화 파생",
       "prompt": "docs/ASSET_NOTES.md 및 docs/V13_ASSETS.json", "use": "기존 테리토스 버전의 세력별 삽화"
     },
     {
@@ -68,7 +68,7 @@
     {
       "id": "v17-roster", "files": ["dist/territos/v17/portraits/{unit}.webp", "dist/territos/v17/figures/{prefix}.webp"],
       "source": "v0.17 제작본의 진영별 인물 시트와 미니어처 시트. 초상은 ID별 이미지, 전장상은 120px 셀 4×5로 최적화", "rights": "프로젝트 제작 내역 · 원본 프롬프트 미수록",
-      "prompt": null, "use": "연합국·블랙코멧·아스트라 각 20명의 얼굴 및 전장상"
+      "prompt": null, "use": "연합군·블랙코멧·아스트라 각 20명의 얼굴 및 전장상"
     },
     {
       "id": "v17-relics", "files": ["dist/territos/v17/tokens/{unit}.webp", "dist/territos/v17/tokens/{faction}-back.webp"],

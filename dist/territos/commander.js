@@ -63,7 +63,7 @@ function storeProfile() {
     profileDb = db;
     if (!volatileStorage) localStorage.setItem(PROFILE_DB,JSON.stringify(db));
     return !volatileStorage;
-  } catch { volatileStorage = true; toast('저장 공간에 접근할 수 없어 이번 세션에서만 진행됩니다.'); return false; }
+  } catch { volatileStorage = true; toast('저장 공간에 접근할 수 없어 이번 세션에서만 진행됩니다'); return false; }
 }
 save = storeProfile;
 function loadProfile(name) {
@@ -115,8 +115,16 @@ function presetDeck(faction, slot) {
   if (slot === 1) return starterDeck(faction);
   return null;
 }
+function usableRoster(faction){
+  /* beta-access */ if(profileData.master)return FactionRegistry.roster(faction).map(u=>u.id); /* /beta-access */
+  return profileData.owned[faction]||[];
+}
+function stageLimit(){
+  /* beta-access */ if(profileData.master)return SECTORS.reduce((sum,s)=>sum+s.stages.length,0); /* /beta-access */
+  return unlocked;
+}
 function starterDeck(faction) {
-  return profileData.owned[faction].slice(0, 8);
+  return usableRoster(faction).slice(0, 8);
 }
 function selectPreset(slot, faction = prefFaction) {
   if (faction === prefFaction && slot === activePreset) return;
@@ -131,7 +139,7 @@ function selectPreset(slot, faction = prefFaction) {
 }
 function changeFaction(faction) { selectPreset(1, faction); }
 function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();storeProfile()}
-function pickFighter(id){let u=unitById(id),owned=profileData.owned?.[u.faction]||[];if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다.');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<8)deck.push(id);else return rejectAction('탑승 8명 제한');savePreset();renderMenu()}
+function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<8)deck.push(id);else return rejectAction('탑승 8명 제한');savePreset();renderMenu()}
 // Only released factions enter recruitment. An optional recruitment flag excludes a released display-only package.
 const Supply={
   duplicateCredit:40,
@@ -149,28 +157,28 @@ function packOffer(faction,quantity=1){
   const pool=Supply.pools().find(p=>p.id===faction);
   if(!pool)return;
   const credits=profileData.credits||0,total=pool.unitCost*quantity;
-  if(!profileData.master&&credits<total)return rejectAction('보급 크레딧이 부족합니다.');
+  if(!profileData.master&&credits<total)return rejectAction('보급 크레딧이 부족합니다');
   const ownedBefore=JSON.parse(JSON.stringify(profileData.owned));
   if(!profileData.master)profileData.credits-=total;
   const results=[];
   for(let i=0;i<quantity;i++){
     const u=pool.units[Math.floor(Math.random()*pool.units.length)],owned=profileData.owned[u.faction]??=[];
-    const duplicate=owned.includes(u.id);
+    const duplicate=usableRoster(u.faction).includes(u.id);
     if(!duplicate)owned.push(u.id);
     else if(!profileData.master)profileData.credits+=Supply.duplicateCredit;
     results.push({id:u.id,duplicate});
   }
   if(!storeProfile()){
     profileData.credits=credits;profileData.owned=ownedBefore;
-    return rejectAction('기록을 저장할 수 없어 모집을 취소했습니다.');
+    return rejectAction('기록을 저장할 수 없어 모집을 취소했습니다');
   }
   if(typeof updateCreditReadout==='function')updateCreditReadout();
   showReveal(results,0);uiSound('confirm');
 }
-function canLaunch(){return deck.length===8&&new Set(deck).size===8&&deck.every(id=>unitById(id)?.faction===prefFaction&&(profileData.owned[prefFaction]||[]).includes(id))}
+function canLaunch(){return deck.length===8&&new Set(deck).size===8&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
 const startBase=start;
 start=function(scenario){if(!canLaunch())return toast('동일 세력 보유 엘리트 8명을 편성해야 출전 가능');storeProfile();startBase(scenario)};
 const endBase=end;
-end=function(){let prev=state?.winner;endBase();if(prev===null&&state?.winner===0&&activeProfile){const campaign=typeof Expedition==='undefined'?null:Expedition.season();const first=recordMission(stage,campaign?.id);if(campaign)Expedition.rememberRecords(campaign);profileData.credits=(profileData.credits||0)+150;const saved=storeProfile();renderMenu();if(first&&saved)toast('아카이브에 작전 기록이 추가됐습니다.')}};
+end=function(){let prev=state?.winner;endBase();if(prev===null&&state?.winner===0&&activeProfile){const campaign=typeof Expedition==='undefined'?null:Expedition.season();const first=recordMission(stage,campaign?.id);if(campaign)Expedition.rememberRecords(campaign);profileData.credits=(profileData.credits||0)+150;const saved=storeProfile();renderMenu();if(first&&saved)toast('아카이브에 작전 기록이 추가됐습니다')}};
 
 openLocalCommand();

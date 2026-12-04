@@ -78,7 +78,7 @@ def run(source,engine,output,exe):
                 p.locator('#eliteQuery').fill('');p.locator('#eliteRole').select_option('');p.locator('#eliteSort').select_option('cost')
                 if output and w==844:p.screenshot(path=output/'collection.png')
                 p.locator('[data-elite=A17]').tap()
-                assert 'Lv.1 / 30' in p.locator('.eliteSheet').inner_text() and '티어' not in p.locator('.eliteSheet').inner_text()
+                assert p.locator('.eliteLevel b').inner_text()=='1 / 30' and p.locator('.fragmentRead b').inner_text()=='0 조각' and not p.locator('#sheetToken .tokenCost').count() and '티어' not in p.locator('.eliteSheet').inner_text()
                 p.locator('#sheetToken').tap();p.locator('#flipToken').tap();p.locator('[data-skill=passive]').tap()
                 assert '구호' in p.locator('.skillNote').inner_text()
                 p.touchscreen.tap(3,h//2);assert not p.locator('#inspectClose').count();p.locator('#sheetLore').tap()

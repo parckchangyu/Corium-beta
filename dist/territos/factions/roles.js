@@ -22,15 +22,15 @@ const RolePassives=(()=>{
       .sort((a,b)=>Number(!!b.id)-Number(!!a.id)||(b.carry||0)-(a.carry||0)||attackDistance(origin,a)-attackDistance(origin,b)||compare(a,b))[0];
   }
   register('수호',{id:'sacrifice',name:'희생',icon:'guard',sfx:'landing',
-    describe:()=>'인접 8칸 아군 엘리트가 단일 기본공격을 받으면 피해의 '+pct(settings().sacrifice)+'를 자기 방어력으로 대신 받습니다.'});
+    describe:()=>'인접 8칸 아군 엘리트가 단일 기본공격을 받으면 피해의 '+pct(settings().sacrifice)+'를 자기 방어력으로 대신 받습니다'});
   register('돌격',{id:'pursuit',name:'추격',icon:'move',sfx:'step',
-    describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다.'});
+    describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
-    describe:()=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(settings().splash)+'를 가합니다.'});
+    describe:()=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(settings().splash)+'를 가합니다'});
   register('제어',{id:'suppression',name:'제압',icon:'stats',sfx:'tag',
-    describe:()=>'직접 명중한 적 엘리트는 다음 액션 한 번 이동력이 '+settings().suppression+' 감소합니다. 중첩되지 않으며 최소 1칸입니다.'});
+    describe:()=>'직접 명중한 적 엘리트는 다음 액션 한 번 이동력이 '+settings().suppression+' 감소합니다 중첩되지 않으며 최소 1칸입니다'});
   register('지원',{id:'aid',name:'구호',icon:'sprout',sfx:'recharge',
-    describe:()=>'액션 종료 시 인접 8칸에서 체력 비율이 가장 낮은 다른 아군 엘리트 하나에게 최대 체력의 '+pct(settings().aid)+'를 회복합니다.',
+    describe:()=>'액션 종료 시 인접 8칸에서 체력 비율이 가장 낮은 다른 아군 엘리트 하나에게 최대 체력의 '+pct(settings().aid)+'를 회복합니다',
     events:{actionEnd(u){
       if(!u.live||u.lastAid===state.round)return;
       u.lastAid=state.round;
