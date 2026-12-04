@@ -6,8 +6,19 @@ function closeToken(){
   $('app').inert=false;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
-function tokenFront(u,cost=u.cost){
-  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${cost==null?'':`<span class="tokenCost" aria-label="출격 비용 ${cost} 코리움"><i aria-hidden="true"></i>${cost}</span>`}</span>`;
+function tokenFront(u){
+  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"></span>`;
+}
+function handToken(u,index){
+  const cost=deployCost(0,u.id),waiting=!canRedeploy(0,u.id);
+  const angle=(index-(state.hand.length-1)/2)*7;
+  return `<div class="inHand" style="--angle:${angle}deg">
+    <button type="button" class="handToken" data-deploy="${u.id}" data-waiting="${waiting}" aria-haspopup="dialog"
+      aria-label="${u.name}, 출격 비용 ${cost} 코리움. 탭하여 자세히 보기${waiting?', 다음 커맨드부터 출격':', 전장으로 끌어서 출격'}">
+      ${tokenFront(u)}
+      <span class="handCaption"><span class="handName">${u.name}</span><span class="handCost"><i aria-hidden="true"></i>${cost}</span></span>
+      ${waiting?'<span class="redeployWait">다음 커맨드</span>':''}
+    </button></div>`;
 }
 function tokenBack(u){
   const value=k=>u[k];
@@ -45,11 +56,6 @@ overlay.addEventListener('click',event=>{
   if(event.target===overlay&&overlay.classList.contains('open'))$('inspectClose').click();
 });
 function showReveal(items,index){inspectToken(items[index].id,{items,index})}
-function beginAim(id){
-  if(!canManageField()||!state.hand.includes(id)||!canRedeploy(0,id))return;
-  if(state.corium[0]<deployCost(0,id)){rejectAction('출격 비용 ◆'+deployCost(0,id)+' · 코리움이 부족합니다');return}
-  hidePanels();selectedTag=id;$('aimCancel').hidden=false;$('aimCancel').textContent='출격 위치 선택　×';uiSound('select');
-}
 let tokenGesture=null;
 function cancelTokenGesture(){
   const held=tokenGesture;
@@ -69,16 +75,19 @@ function renderDrawer(){
   cancelTokenGesture();
   $('shuffleBtn').textContent='토큰 교체 · ◆'+CFG.tokenSwapCost;
   $('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
-  $('tags').innerHTML=state.hand.map((id,i)=>{
-    const u=unitById(id),cost=deployCost(0,id),locked=!canRedeploy(0,id);
-    return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+cost}">${tokenFront(u,cost)}<span class="handName">${u.name}</span>${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
-  }).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
-  $('tags').querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.info));
+  $('tags').innerHTML=state.hand.map((id,i)=>handToken(unitById(id),i)).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
     let dragged=false;
-    b.onclick=e=>{if(drawer&&!tokenGesture&&(!dragged||e.detail===0))beginAim(b.dataset.deploy)};
+    b.onclick=()=>{
+      if(dragged){dragged=false;return}
+      if(drawer&&!tokenGesture){
+        b.focus({preventScroll:true});
+        inspectToken(b.dataset.deploy);
+      }
+    };
+    b.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')dragged=false};
     b.onpointerdown=e=>{
-      if(b.disabled||!e.isPrimary||e.button!==0||tokenGesture)return;
+      if(!e.isPrimary||e.button!==0||tokenGesture)return;
       dragged=false;
       tokenGesture={button:b,pointerId:e.pointerId,x:e.clientX,y:e.clientY,preview:null};
       b.setPointerCapture(e.pointerId);
@@ -87,8 +96,14 @@ function renderDrawer(){
       const held=tokenGesture;
       if(held?.button!==b||held.pointerId!==e.pointerId)return;
       if(!held.preview){
+        if(dragged)return;
         if(Math.hypot(e.clientX-held.x,e.clientY-held.y)<12)return;
-        dragged=true;selectedTag=b.dataset.deploy;$('toast').classList.remove('show');uiSound('select');
+        dragged=true;
+        const id=b.dataset.deploy;
+        if(!canManageField()||!state.hand.includes(id))return;
+        if(!canRedeploy(0,id)){rejectAction('다음 커맨드부터 출격할 수 있습니다');return}
+        if(state.corium[0]<deployCost(0,id)){rejectAction('출격할 코리움이 부족합니다');return}
+        selectedTag=id;$('toast').classList.remove('show');uiSound('select');
         held.preview=document.createElement('div');
         held.preview.className='heldToken';held.preview.setAttribute('aria-hidden','true');
         held.preview.append(b.querySelector('.tokenFront').cloneNode(true));
@@ -101,8 +116,9 @@ function renderDrawer(){
     };
     b.onpointerup=e=>{
       if(tokenGesture?.button!==b||tokenGesture.pointerId!==e.pointerId)return;
+      const dropping=Boolean(tokenGesture.preview);
       cancelTokenGesture();
-      if(!dragged||!drawer||!canManageField()||LandscapeGate.blocked())return;
+      if(!dropping||!drawer||!canManageField()||LandscapeGate.blocked())return;
       const at=pixel(e.clientX,e.clientY);
       if(at.x<0||at.y<0||at.x>=W||at.y>=H)return;
       const target=localPoint(at.x,at.y);
@@ -398,7 +414,7 @@ function renderCaptain(){
   syncCaptain();
 }
 $('drawerClose').onclick=hidePanels;$('manifestBtn').onclick=showManifest;
-$('aimCancel').onclick=()=>{const hand=Boolean(selectedTag);hidePanels();if(hand)showDrawer()};
+$('aimCancel').onclick=hidePanels;
 function syncBattleAudioLabels(){
   for(const [id,label,on] of [['soundBtn','효과음',!mute],['musicBtn','배경음',FieldMusic.enabled]]){
     $(id).setAttribute('aria-pressed',String(on));$(id).textContent=label+(on?' 켜짐':' 꺼짐');

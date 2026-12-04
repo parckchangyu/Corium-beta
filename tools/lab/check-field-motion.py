@@ -70,7 +70,7 @@ def play(page, width, height, capture=None):
         }""")
     # Flip and inspect without spending a deployment, then exercise pickup cancellation and drop.
     page.locator('[data-slot="0"]').tap()
-    page.locator('[data-info="U01"]').tap()
+    page.locator('[data-deploy="U01"]').tap()
     for face in ['front','back']:
         if face=='back':
             page.locator('#flipToken').tap()
@@ -91,7 +91,10 @@ def play(page, width, height, capture=None):
         if capture and uid=='A18':page.screenshot(path=str(capture/'A18-token.png'))
         page.locator('#inspectClose').tap()
     page.locator('[data-deploy="U01"]').tap()
-    page.locator('#aimCancel').tap()
+    assert page.locator('.artifactRead h2').inner_text()=='조너선 머서'
+    assert page.locator('.artifactArt .handCost,.artifactArt .tokenCost').count()==0
+    page.locator('#inspectClose').tap()
+    assert page.evaluate("drawer&&selectedTag===null&&state.corium[0]===2000")
     chromium=page.context.browser.browser_type.name=='chromium'
     def pointer(kind,px,py):
         if chromium:
@@ -117,8 +120,21 @@ def play(page, width, height, capture=None):
         if capture and not cancel:page.screenshot(path=str(capture/'deploy-drag.png'))
         pointer('touchCancel' if cancel else 'touchEnd',point['x'],point['y'])
         assert page.locator('.heldToken').count()==0
+    page.evaluate('state.corium[0]=0;updateHUD()')
+    poor=page.locator('[data-deploy=U01]')
+    poor.tap()
+    assert page.locator('.artifactRead h2').inner_text()=='조너선 머서'
+    page.locator('#inspectClose').tap()
+    box=poor.bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    pointer('touchStart',x,y);pointer('touchMove',x,y-30);pointer('touchEnd',x,y-30)
+    assert page.evaluate("!selectedTag&&drawer&&state.corium[0]===0&&state.hand.includes('U01')")
+    assert not page.get_by_role('dialog').count()
+    page.evaluate('state.corium[0]=2000;updateHUD()')
     drag([3,7],True)
+    assert not page.get_by_role('dialog').count()
     drag([3,3])
+    assert not page.get_by_role('dialog').count()
     assert page.evaluate("state.corium[0]===2000&&drawer&&state.hand.includes('U01')")
     drop=page.evaluate("""() => {
       const places=border(0).filter(t=>deploymentCell(0,t)).map(t=>({t,p:worldPoint(t.x,t.y)}))
@@ -215,7 +231,10 @@ def play(page, width, height, capture=None):
     assert page.evaluate('state.corium[0]')==ore
     page.locator('[data-slot="0"]').tap()
     token=page.locator('[data-deploy=U01]')
-    assert token.is_disabled() and '다음 커맨드' in token.inner_text()
+    assert token.get_attribute('data-waiting')=='true' and '다음 커맨드' in token.inner_text()
+    token.tap()
+    assert page.locator('.artifactRead h2').inner_text()=='조너선 머서'
+    page.locator('#inspectClose').tap()
     page.locator('#drawerClose').tap()
     touch_hull()
     berth = page.evaluate("""() => {
@@ -292,12 +311,12 @@ def play(page, width, height, capture=None):
     page.evaluate("tick=()=>{};state.corium[0]=2000;hidePanels()")
     def play_returned_token():
         page.locator('[data-slot="0"]').tap()
-        assert token.is_enabled()
-        token.tap()
-        pos=page.evaluate('''() => border(state.site[0]).filter(t=>deploymentCell(0,t))
-          .map(t=>worldPoint(t.x,t.y)).find(p=>document.elementFromPoint(p.x,p.y)===c)''')
-        assert pos, 'no visible base cell'
-        page.touchscreen.tap(pos['x'],pos['y'])
+        assert token.get_attribute('data-waiting')=='false'
+        assert token.locator('.handCost').inner_text()=='75'
+        tile=page.evaluate('''() => border(state.site[0]).filter(t=>deploymentCell(0,t))
+            .find(t=>{const p=worldPoint(t.x,t.y);return p.x>0&&p.x<W&&p.y>0&&p.y<H})''')
+        assert tile, 'no visible base cell'
+        drag([tile['x'],tile['y']])
         assert page.evaluate("state.captains.some(c=>c.live&&!c.side&&c.id==='U01')")
     play_returned_token()
     assert page.evaluate("state.corium[0]===1925")

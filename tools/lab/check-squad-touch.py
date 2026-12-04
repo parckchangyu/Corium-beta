@@ -68,17 +68,22 @@ def run(browser, url, size, out):
     page.evaluate("""()=>{state.hand=['U05','B13','A08'];renderDrawer()}""")
     collection=page.locator('.handToken').evaluate_all("""bs=>bs.map(b=>{
         const name=b.querySelector('.handName'),face=b.querySelector('.tokenFront');
-        const actions=document.querySelector('.drawerActions').getBoundingClientRect();
-        return [name.textContent,face.contains(name),face.textContent.trim(),name.getBoundingClientRect().bottom<=actions.top+.5]
+        const cost=b.querySelector('.handCost'),price=cost.getBoundingClientRect(),label=name.getBoundingClientRect();
+        const art=face.getBoundingClientRect(),actions=document.querySelector('.drawerActions').getBoundingClientRect();
+        return [name.textContent,cost.textContent.trim(),face.textContent.trim(),price.left>=label.right &&
+          label.top>=art.bottom-1 && Math.abs(price.bottom-label.bottom)<3 && label.bottom<=actions.top+.5]
     })""")
     assert [r[0] for r in collection]==['가브리엘 모라이스','거머리','나이세라']
-    assert all(not embedded and '◆' not in text and below for _,embedded,text,below in collection),collection
+    assert all(not text and clear for _,_,text,clear in collection),collection
+    assert [int(row[1]) for row in collection]==page.evaluate('state.hand.map(id=>deployCost(0,id))')
+    assert page.locator('#tags button').count()==3
     if out:
         out.mkdir(parents=True,exist_ok=True)
         page.screenshot(path=str(out/f'hand-{size[0]}.png'))
-    page.locator('[data-info=U05]').tap()
+    page.locator('[data-deploy=U05]').tap()
     assert page.locator('.artifactRead h2').inner_text()=='가브리엘 모라이스'
-    assert '가브리엘' not in page.locator('.artifactArt .tokenFront').inner_text()
+    assert page.locator('.artifactArt .tokenFront').inner_text()==''
+    assert page.locator('.artifactArt .tokenCost,.artifactArt .handCost').count()==0
     page.locator('#flipToken').tap()
     assert page.locator('.etchedID').inner_text()=='U05'
     page.locator('#inspectClose').tap()
