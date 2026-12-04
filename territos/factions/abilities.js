@@ -35,9 +35,15 @@ const FieldAbilities = (() => {
   function cue(type,u,amount,from=u){
     if(amount<=0)return;
     metric(type,u,amount);
+    const personal=passives.get(type)?.scope==='personal';
+    if(personal){
+      const last=u.lastPersonalCue??={};
+      if(state.elapsed-(last[type]??-Infinity)<1.2)return;
+      last[type]=state.elapsed;
+    }
     if(state.passiveCues.length>=18)state.passiveCues.shift();
     if(type==='plunder')state.lastPlunder[u.side]=state.elapsed;
-    state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount});
+    state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,label:personal?passives.get(type).name:null});
     audio(FactionRegistry.get(u.faction).audio.passive,(u.x-3.5)/6);
   }
   function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p})}
@@ -46,10 +52,35 @@ const FieldAbilities = (() => {
       !['self','ally','enemy','tile','area'].includes(s.target)||typeof s.apply!=='function')throw Error('Invalid skill');
     skills.set(s.id,s);
   }
-  const skillFor=u=>skills.get(u.skillId);
+  const activeList=u=>[...new Set([...(u.activeSkills||[]),u.skillId].filter(Boolean))].map(id=>skills.get(id)).filter(Boolean);
+  const skillFor=(u,id)=>activeList(u).find(s=>!id||id===s.id);
+  function impact(source,target,base){
+    if(!state?.captains)return base;
+    let damage=base;
+    const available=target.id?target.curhp:Math.max(0,target.hp-(target.foreman?1:0));
+    function apply(owner,id,rule){
+      if(!rule)return;
+      const next=damage*rule(owner,source,target);
+      if(next!==damage){
+        const amount=Math.abs(Math.min(available,next)-Math.min(available,damage));
+        if(amount>0)FieldAbilities.cue(id,owner,amount,target);
+        damage=next;
+      }
+    }
+    for(const id of source.personalPassives||[])apply(source,id,passives.get(id)?.outgoing);
+    for(const id of target.personalPassives||[])apply(target,id,passives.get(id)?.incoming);
+    // Only one allied screen covers a target, including a trooper sharing the provider's tile.
+    let screen;
+    for(const ally of state.captains){
+      if(!ally.live||ally===target||ally.side!==target.side||attackDistance(ally,target)>1)continue;
+      if(ally.personalPassives?.includes('screen')&&(!screen||ally.id<screen.id))screen=ally;
+    }
+    if(screen)apply(screen,'screen',passives.get('screen').cover);
+    return damage;
+  }
   const phaseClock=()=>state.round*45+(state.phase==='action'?30+state.time:30-state.left);
-  function status(u){
-    const s=skillFor(u);if(!s)return {name:'COMING SOON'};
+  function status(u,id){
+    const s=skillFor(u,id);if(!s)return {name:'COMING SOON'};
     if(!u.live||state.winner!==null)return {name:'DISABLED'};
     const cd=state.cooldowns[key(u)+'/'+s.id];
     if(cd&&(state.round<cd.round||state.round===cd.round&&state.phase!=='action')){
@@ -57,12 +88,12 @@ const FieldAbilities = (() => {
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
     if(state.phase!=='action'||state.pause||s.window&&!s.window(u))return {name:'PHASE LOCKED'};
-    if(state.castQueue.some(r=>r.unit===u))return {name:'CASTING'};
-    return {name:u.mode==='skill'?'TARGETING':'READY'};
+    if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
+    return {name:u.mode==='skill'&&u.targetSkillId===s.id?'TARGETING':'READY'};
   }
-  function valid(side,u,target){
-    const s=skillFor(u);
-    if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u).name))return false;
+  function valid(side,u,target,id){
+    const s=skillFor(u,id);
+    if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u,id).name))return false;
     if(s.target==='self'&&target!==u)return false;
     if(s.target==='ally'||s.target==='enemy'){
       if(!target||!state.captains.includes(target)&&!state.troops.includes(target)||
@@ -70,19 +101,62 @@ const FieldAbilities = (() => {
     }else if(!target||!Number.isInteger(target.x)||!Number.isInteger(target.y)||target.x<0||target.y<0||target.x>7||target.y>7)return false;
     return attackDistance(u,target)<=(s.range??Infinity)&&(!s.condition||s.condition(u,target));
   }
-  function request(side,u,target){
-    if(!valid(side,u,target))return false;
-    state.castQueue.push({side,unit:u,target,round:state.round});u.mode=null;return true;
+  function request(side,u,target,id){
+    if(!valid(side,u,target,id))return false;
+    state.castQueue.push({side,unit:u,target,id:skillFor(u,id).id,round:state.round});u.mode=null;u.targetSkillId=null;return true;
   }
   function flush(hits){
     if(!state.castQueue.length)return;
     const work=state.castQueue.splice(0).sort((a,b)=>key(a.unit).localeCompare(key(b.unit)));
-    for(const {side,unit,target,round} of work){
-      if(round!==state.round||!valid(side,unit,target))continue;
-      const s=skillFor(unit);s.apply(unit,target,hits);
+    for(const {side,unit,target,round,id} of work){
+      if(round!==state.round||!valid(side,unit,target,id))continue;
+      const s=skillFor(unit,id);s.apply(unit,target,hits);
       state.cooldowns[key(unit)+'/'+s.id]={round:round+s.cooldownRounds,start:phaseClock()};
       emit('skill',unit,{target});
     }
   }
-  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,skillFor,status,request,flush};
+  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,request,flush};
+})();
+
+// Personal traits alter settled attacks or issue one clamped recovery at an action boundary.
+// They never schedule extra attacks, consume movement or advance a cooldown.
+const EliteTraits=(()=>{
+  function trait(id,name,icon,description,rules){
+    FieldAbilities.registerPassive({id,name,icon,scope:'personal',describe:()=>description,...rules});
+  }
+  function attack(id,name,description,bonus,when){
+    trait(id,name,'strike',description,{outgoing:(u,s,t)=>when(u,t)?1+bonus:1});
+  }
+  function heal(id,name,description,amount,targets){
+    trait(id,name,'sprout',description,{events:{actionEnd(u){
+      if(!u.live||u.lastCare?.[id]===state.round)return;
+      (u.lastCare??={})[id]=state.round;
+      const pool=targets(u).filter(t=>t.id?t.live&&t.curhp<t.hp:t.hp>0&&t.hp<t.maxhp);
+      const fraction=t=>t.id?t.curhp/t.hp:t.hp/t.maxhp;
+      pool.sort((a,b)=>fraction(a)-fraction(b)||FieldAbilities.key(a).localeCompare(FieldAbilities.key(b)));
+      const t=pool[0];if(!t)return;
+      const actual=Math.min(amount,t.id?t.hp-t.curhp:t.maxhp-t.hp);
+      if(t.id)t.curhp+=actual;else t.hp+=actual;
+      FieldAbilities.cue(id,u,actual,t);
+    }}});
+  }
+  const neighborsOf=u=>state.captains.filter(t=>t!==u&&t.side===u.side&&t.live&&attackDistance(u,t)<=1);
+  const teamCrew=u=>state.troops.filter(t=>t.side===u.side&&attackDistance(t,u)<=2);
+  const nearMine=u=>state.mines.some(([x,y])=>attackDistance(u,{x,y})<=1);
+  trait('screen','엄호막','guard','주변 1칸 아군이 받는 피해를 12% 줄입니다. 엄호막끼리는 중첩되지 않습니다.',{cover:()=>.88});
+  trait('brace','충격 분산','guard','1칸 이내에서 받는 피해를 15% 줄입니다.',{incoming:(u,s)=>attackDistance(s,u)<=1?.85:1});
+  trait('shell','원거리 장갑','guard','2칸 이상 떨어진 공격자에게 받는 피해를 22% 줄입니다.',{incoming:(u,s)=>attackDistance(s,u)>=2?.78:1});
+  attack('linked','교차 조준','주변 1칸에 아군 엘리트가 있으면 피해가 14% 증가합니다.',.14,u=>neighborsOf(u).length>0);
+  attack('drill','장갑 파쇄','기본 방어력이 28% 이상인 적 엘리트에게 피해가 24% 증가합니다.',.24,(u,t)=>t.id&&t.defense>=.28);
+  attack('charge','돌입 충격','이번 액션에 실제로 2칸 이상 이동한 뒤 피해가 22% 증가합니다.',.22,u=>state.phase==='action'&&u.motion?.actual.length>=2);
+  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다.',.18,(u,t)=>attackDistance(u,t)>=3);
+  attack('cargo','화물 사냥','코리움을 운반 중인 적 트루퍼에게 피해가 38% 증가합니다.',.38,(u,t)=>!t.id&&t.carry>0);
+  attack('finish','틈새 포착','남은 체력이 40% 이하인 적에게 피해가 22% 증가합니다.',.22,(u,t)=>(t.id?t.curhp/t.hp:t.hp/t.maxhp)<=.4);
+  attack('lone','단독 습격','주변 1칸에 아군 엘리트가 없으면 피해가 16% 증가합니다.',.16,u=>!neighborsOf(u).length);
+  attack('mine','광맥 감응','광산 주변 1칸에서 공격하면 피해가 16% 증가합니다.',.16,nearMine);
+  attack('rage','역류','자신의 체력이 절반 이하일 때 피해가 28% 증가합니다.',.28,u=>u.curhp<=u.hp*.5);
+  heal('medic','응급 처치','액션 종료 시 주변 1칸 아군 엘리트 중 체력 비율이 가장 낮은 1기를 42 회복합니다.',42,neighborsOf);
+  heal('workshop','현장 정비','액션 종료 시 주변 2칸 아군 트루퍼 중 체력 비율이 가장 낮은 1기를 32 회복합니다.',32,teamCrew);
+  heal('root','광맥 착근','광산 주변 1칸에서 액션을 마치면 자신의 체력을 30 회복합니다.',30,u=>nearMine(u)?[u]:[]);
+  return {nearMine};
 })();
