@@ -51,6 +51,13 @@ test('matchup estimates count pairs once, preserve abnormal outcomes and separat
   assert.equal(result.byInitiative.first.n,5);assert.equal(result.byInitiative.second.n,5);
 });
 
+test('new final-stage games without a scripted defender are included in ordinary faction results',()=>{
+  const records=[0,1].map(leg=>({...scenarioFor({...spec,stage:20},0,leg),scriptedGuardian:false,outcome:'draw'}));
+  const result=summarize(records);
+  assert.equal(result.matchups['union/black_comet'].pairs,1);
+  assert.deepEqual(result.bossMatchups,{});
+});
+
 test('search uses only observed unlocked stats in range and respects single-step and original limits',()=>{
   const u=units.find(u=>u.faction==='union'),other=units.find(u=>u.faction==='black_comet');
   const base=units.map(v=>v===u?{...u,hp:u.hp-9}:v);

@@ -38,20 +38,23 @@ const TerrainArt = (() => {
   let cachedStage,loadedStamp;
   const bases=new Map();
   function base(g,e){
-    const {stage,rotation=0,scale}=e,center=e.point(3.5,3.5),kit=DistrictArt.kit(stage);
+    const {stage,rotation=0,scale}=e,center=e.plane(3.5,3.5),kit=DistrictArt.kit(stage);
     const stamp=DistrictArt.stamp(stage);
-    if(cachedStage!==stage||loadedStamp!==stamp){bases.clear();cachedStage=stage;loadedStamp=stamp}
+    if(cachedStage!==stage||loadedStamp!==stamp){
+      for(const {canvas} of bases.values())canvas.width=canvas.height=1;
+      bases.clear();cachedStage=stage;loadedStamp=stamp;
+    }
     const turn=Math.round(rotation),key=(turn%4+4)%4;
     const origin=TerritosWorld.anglePoint;
     if(Math.abs(rotation-turn)>1e-6){
       // Share the exact same mesh, material mapping and prop order with the cached views.
-      const vertex=(x,y,z=0)=>{const p=e.point(x,y);return {x:(p.x-center.x)/scale,y:(p.y-center.y)/scale-z}};
+      const vertex=(x,y,z=0)=>{const p=e.plane(x,y);return {x:(p.x-center.x)/scale,y:(p.y-center.y)/scale-z}};
       g.save();g.translate(center.x,center.y);g.scale(scale,scale);
       Landform.draw(g,vertex,stage,kit);g.restore();return;
     }
     if(!bases.has(key)){
       const points=Landform.mesh(stage).rings.flat().map(v=>{const p=origin(v.x,v.y,key);return {x:p.x,y:p.y-v.z}});
-      const x=Math.floor(Math.min(...points.map(p=>p.x)))-48,y=Math.floor(Math.min(...points.map(p=>p.y)))-32;
+      const x=Math.floor(Math.min(...points.map(p=>p.x)))-48,y=Math.floor(Math.min(...points.map(p=>p.y)))-58;
       const width=Math.ceil(Math.max(...points.map(p=>p.x))-x)+48,height=Math.ceil(Math.max(...points.map(p=>p.y))-y)+32;
       const canvas=document.createElement('canvas'),density=1.5;
       canvas.width=Math.ceil(width*density);canvas.height=Math.ceil(height*density);

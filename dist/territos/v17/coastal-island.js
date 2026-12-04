@@ -168,15 +168,18 @@ const Landform = (() => {
     const rim=faces(g,pt,land,wall);
     g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
     DistrictArt.surface(g,pt,stage);
+    TerrainRelief.draw(g,pt,stage,DistrictArt.relief(stage));
     g.restore();
-    // Survey marks lie on the 64 legal cells, inside the natural silhouette.
+    const heights=TerrainRelief.forStage(stage);
+    const surface=(x,y)=>pt(x,y,heights.height(x,y));
+    // Survey marks follow the elevated terrain on both arms of each corner.
     for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){
-      const x=i-.5,y=j-.5,p=pt(x,y);
+      const x=i-.5,y=j-.5,p=surface(x,y);
       const dx=i===8?-.095:.095,dy=j===8?-.095:.095;
-      stroke(g,p,pt(x+dx,y),'#e8ddc46b',.95);
-      stroke(g,p,pt(x,y+dy),'#e8ddc46b',.95);
+      stroke(g,p,surface(x+dx,y),'#e8ddc46b',.95);
+      stroke(g,p,surface(x,y+dy),'#e8ddc46b',.95);
     }
-    docks(g,pt,land.id,wall);dressing(g,pt,stage,wall);
+    docks(g,pt,land.id,wall);dressing(g,surface,stage,wall);
   }
   return {mesh,draw,shallows,foam};
 })();

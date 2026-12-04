@@ -88,7 +88,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.098',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.099',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -194,9 +194,9 @@ export function driveMatch(options) {
       for(const c of friend){
         const foe=foes.slice().sort((a,b)=>dist(c,a)-dist(c,b))[0];
         if(foe&&dist(c,foe)<=c.rng){c.order={kind:'attack',target:foe,move:null};continue}
-        const miner=state.troops.filter(t=>t.hp>0&&t.side!==side&&(typeof guardEntries==='function'?dist(c,t)===1:dist(c,t)<=c.rng))
+        const miner=state.troops.filter(t=>t.hp>0&&t.side!==side&&(typeof findGuardTarget==='function'?attackDistance(c,t)===1:typeof guardEntries==='function'?dist(c,t)===1:dist(c,t)<=c.rng))
           .sort((a,b)=>b.carry-a.carry||a.hp-b.hp)[0];
-        if(miner){c.order=typeof guardEntries==='function'?{kind:'guard'}:{kind:'guard',to:{x:miner.x,y:miner.y}};continue}
+        if(miner){c.order=typeof findGuardTarget==='function'||typeof guardEntries==='function'?{kind:'guard'}:{kind:'guard',to:{x:miner.x,y:miner.y}};continue}
         const mine=state.mines[(friend.indexOf(c)+state.round)%state.mines.length];
         const goal=foe||neighbors(...mine).filter(p=>valid(p.x,p.y)).sort((a,b)=>dist(c,a)-dist(c,b))[0];
         if(!goal)continue;
@@ -210,6 +210,7 @@ export function driveMatch(options) {
         if(dist(c,to)>0)c.order={kind:'move',to};
       }
     }
+    const scriptedGuardian=state.captains.some(u=>u.boss);
     checkpoint(0);
     const maxTicks=Math.ceil(options.maxSeconds/BATTLE_STEP);
     let ticks=0;
@@ -225,7 +226,7 @@ export function driveMatch(options) {
     const timeout=state.winner===null||(!state.endReason&&!reached[0]&&!reached[1]);
     const draw=state.winner===2||(!state.endReason&&!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1]);
     const outcome=timeout?'timeout':draw?'draw':state.winner===0?'win':'loss';
-    return {outcome,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
+    return {outcome,scriptedGuardian,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
       reason:state.endReason||(state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal'),
       ...(options.commanders?{investment:state.upgrades.map(a=>a.slice()),crewBought:state.spawns.map(n=>n-3),
         eliteCounts:[0,1].map(side=>state.captains.filter(c=>c.side===side&&!c.boss).length)}:{}),
@@ -300,7 +301,7 @@ export function matchTally(){
     const key=r.matchup.join('/'),back=reverseOutcome[r.outcome];
     const mirror=r.matchup[0]===r.matchup[1];
     const result=(mirror?r.leg===0:r.teams[0]===r.matchup[0])?r.outcome:back;
-    const bossStage=r.stage===(r.stageCount??(r.carrierHP?20:10));
+    const bossStage=r.scriptedGuardian??(r.stage===(r.stageCount??(r.carrierHP?20:10)));
     for(const u of r.study?.units||[]){
       if(u.boss)continue;
       const v=fieldUnits[u.id]??={n:0,seconds:0,dealt:0,taken:0,crew:0,elites:0,cargo:0,healing:0,protection:0,stolen:0};
@@ -328,8 +329,7 @@ export function matchTally(){
         if(!bossStage){addGroup(byFaction,id,side===0?r.outcome:back);addGroup(byLength,id+'/'+(r.seconds<600?'early':'long'),side===0?r.outcome:back)}
       }
     }
-    // A01 joins the second seat on the boss stage, even when neither fleet is Astra.
-    // Report those campaign battles separately from the faction duel objective.
+    // Historical matches with a free scripted defender are kept in their own comparison.
     addGroup(bossStage?boss:groups,key,result);
     addGroup(stages,r.stage,r.outcome);
     addGroup(policies,r.policy,r.outcome);

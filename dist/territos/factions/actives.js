@@ -72,7 +72,7 @@ const SeasonActives=(()=>{
     }
     return cue;
   }
-  function heal(u,t,amount,s){if(!targetAlive(t))return;const n=Math.max(0,Math.min(amount,maxHP(t)-hp(t)));if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
+  function heal(u,t,amount,s){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
       t.sx=from.x;t.sy=from.y;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
@@ -148,7 +148,7 @@ const SeasonActives=(()=>{
     const risk=p=>enemies.filter(v=>attackDistance(v,p)<=(v.rng||1)&&lineOfSight(v,p)).length;
     const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
     switch(s.effect){
-      case 'heal':return Math.min(maxHP(t)-hp(t),u.atk*s.power)/10;
+      case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
       case 'evac':return injury>.57&&risk(t)?injury*10:0;
       case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
@@ -174,7 +174,7 @@ const SeasonActives=(()=>{
   function ai(){
     if(state.elapsed<(state.nextSkillThink||0))return;state.nextSkillThink=state.elapsed+.65;
     for(const u of state.captains){
-      if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
+      if(!u.live||u.commandComplete||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
       for(const base of FieldAbilities.activeList(u)){
         if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;

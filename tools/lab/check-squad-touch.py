@@ -109,13 +109,13 @@ def run(browser, url, size, out):
     page.locator('#readyBtn').tap()
     page.wait_for_function('state.captains[0].x===4&&state.captains[1].x===3')
     # Use the regular stage-20 seed, aim a legal strike, then inspect HP in the dock.
-    hp=page.evaluate("""()=>{stage=20;start();const boss=state.captains.find(u=>u.boss);
+    hp=page.evaluate("""()=>{stage=20;start();if(state.captains.length)throw Error('free elite');const boss=makeCaptain('A01',1,4,3);state.captains.push(boss);
       const a=makeCaptain('U05',0,4,4);state.captains.push(a);planAttack(a,boss,boss);phaseAction();
       const hits=[];orderedStrike(a,resolveTile(a),boss,hits,100);settleHits(hits);showCaptain(boss);
       return [boss.hp,boss.curhp]}""")
-    assert 0<hp[1]<hp[0] and '보스' in page.locator('#modal .commandName').inner_text()
+    assert 0<hp[1]<hp[0] and '보스' not in page.locator('#modal .commandName').inner_text()
     assert not errors,errors
-    print(browser.version,size,'deck scroll',history,'manifest 3×2, exchange via touch, boss HP',hp,flush=True)
+    print(browser.version,size,'deck scroll',history,'manifest 3×2, exchange via touch, Arbanok HP',hp,flush=True)
     page.close()
 
 

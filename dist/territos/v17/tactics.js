@@ -157,9 +157,18 @@ function renderDrawer(){
     };
   });
 }
+function syncManifest(){
+  for(const button of $('modal').querySelectorAll('.manifestList [data-unit]')){
+    const id=button.dataset.unit,dead=manifestFallen(0,id);
+    if(button.dataset.fallen===String(dead))continue;
+    button.dataset.fallen=String(dead);
+    button.setAttribute('aria-label',unitById(id).name+(dead?' · 전사':''));
+  }
+}
 function showManifest(){
   hidePanels();uiSound('open');popup='manifest';const m=$('modal');m.className='open manifest';Feedback.open(m);
   m.innerHTML=`<div class="manifestHeader"><h3>탑승 명단</h3><button data-close aria-label="명단 닫기">×</button></div><div class="manifestList">${deck.map(id=>`<button data-unit="${id}"><img src="${PortraitArt.url(id)}" alt=""><b>${unitById(id).name}</b></button>`).join('')}</div>`;
+  syncManifest();
   m.querySelector('[data-close]').onclick=hidePanels;m.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
 }
 function slotConditions(u){
@@ -178,7 +187,7 @@ function slotConditions(u){
 let slotState;
 function updateSlots(){
   const list=state.captains.filter(u=>u.side===0&&u.live);
-  const marks=u=>state.phase!=='command'?'':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?.kind==='guard'?'⛨':u.order?'◎':'');
+  const marks=u=>state.phase!=='command'?'':u.commandComplete?'✓':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?.kind==='guard'?'⛨':u.order?'◎':'');
   const indicators=list.map(slotConditions);
   const health=u=>u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
   const key=list.map((u,i)=>[u.id,marks(u),Math.ceil(u.curhp),health(u),indicators[i].map(e=>e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
@@ -208,6 +217,7 @@ function updateHUD(){
   const remaining=Math.ceil(Math.max(0,state.left)),action=state.phase==='action';
   if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   if(popup==='carrier')syncCarrier();
+  if(popup==='manifest')syncManifest();
   if(popup==='captain')syncCaptain();
   const section=action?(state.captains.some(u=>u.live&&currentCommand(u)==='move')?1:2):0;
   const key=[stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause,prefFaction].join('|');
@@ -334,7 +344,7 @@ function activeDescription(u,id){
   return s?`<b>${s.name||s.id}</b><p>${s.description||''}</p>${detail?`<small>${detail}</small><br>`:''}<small>${s.category||'액티브'} · 사거리 ${s.range??0} · ${s.radius?'주변 '+s.radius+'칸':'단일'} · ${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
 function passiveRows(u){
-  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b><small class="passiveLayer">${{faction:'세력',role:'병과',personal:'개인'}[p.scope]}</small> ${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
+  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b><small class="passiveLayer">${{faction:'세력',role:'병과',personal:'개인'}[p.scope]}</small> ${p.name}</b><p>${p.describe(FieldAbilities.settings(u),u)}</p></div></div>`).join('');
 }
 function closeEliteInfo(){
   $('elitePopover')?.remove();
@@ -407,6 +417,7 @@ function syncCaptain(){
   if(!cp?.live){hidePanels();return}
   const m=$('modal'),health=m.querySelector('[data-health]');if(!health)return;
   const hp=Math.ceil(cp.curhp)+' / '+cp.hp;if(health.textContent!==hp)health.textContent=hp;
+  const done=m.querySelector('.unitDone');if(done)done.disabled=state.ready[0]||state.pause;
   const recall=m.querySelector('[data-recall]');
   if(recall){
     recall.disabled=!canWithdraw(cp);
@@ -444,8 +455,17 @@ function renderCaptain(){
     ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(['move','strike','guard'][i])}${['이동','공격','수호'][i]}</button>`).join('')+
     FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
     (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}<span>철수</span></button>`:'');
-  commandDock(cp.name,cp.boss?'적군 · 보스':cp.side?'적군':'아군',actions);
+  commandDock(cp.name,cp.side?'적군':'아군',actions);
   const modal=$('modal');modal.classList.add('eliteDock');
+  if(cp.side===0&&state.phase==='command'){
+    modal.insertAdjacentHTML('beforeend','<button class="unitDone" type="button" aria-label="유닛 명령 완료" aria-pressed="'+!!cp.commandComplete+'">'+icon('check')+'<span>'+(cp.commandComplete?'완료 취소':'완료')+'</span></button>');
+    const done=modal.lastElementChild;
+    done.disabled=state.ready[0]||state.pause;done.onclick=()=>{
+      if(!toggleUnitComplete(cp))return;
+      if(cp.commandComplete)hidePanels();else renderCaptain();
+      updateSlots();uiSound('confirm');
+    };
+  }
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);
   const portrait=modal.querySelector('.commandPortrait');
   // A phase change rebuilds the dock while its token dialog can still be open.

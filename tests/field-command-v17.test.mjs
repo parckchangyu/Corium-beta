@@ -17,7 +17,7 @@ function engine(local=storage(),session=storage()){
       addEventListener(){},getContext:()=>({setTransform(){}})});
     return elements.get(id);
   };
-  const ctx=vm.createContext({performance,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
+  const ctx=vm.createContext({performance,atob,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
   for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
@@ -39,10 +39,13 @@ test('all twenty missions leave every mine reachable from each carrier dock',()=
     assert.equal(run('state.corium[1]'),run('state.corium[0]'));
   }
 });
-test('the final guardian enters once, in a legal cell, outside its reinforcement pool',()=>{
-  const run=engine();run('stage=20;start()');
-  assert.equal(run('state.captains.filter(u=>u.boss).length'),1);
-  assert.ok(run('state.captains.some(u=>u.boss&&u.hp>unitById(u.id).hp&&valid(u.x,u.y)&&![...state.enemyHand,...state.enemyLibrary].includes(u.id))'));
+test('the last mission starts with both squads aboard and charges the regular deployment cost',()=>{
+  const r=engine();r(`stage=20;start({enemyDeck:['A01','A02','A03','A04','A05','A06'],deckRandom:[()=>.999,()=>.999]});`);
+  assert.equal(r('state.captains.length'),0);
+  assert.equal(r('state.enemyHand.concat(state.enemyLibrary).length'),6);
+  assert.ok(r("state.enemyHand.includes('A01')&&deployElite(1,'A01',border(state.site[1])[0])"));
+  assert.equal(r('state.captains[0].hp'),960);
+  assert.equal(r("state.corium[1]"),r("300-unitById('A01').cost"));
 });
 test('a resonant grove mine accelerates mining for either team only in its active round',()=>{
   const run=engine();run('stage=11;start()');
@@ -218,7 +221,7 @@ test('a counter finishes the same attacker first; death or escape cannot reset t
 
 test('the mobile battle starts and recenters at reference framing and zooms both ways above that floor', () => {
   const run = engine();
-  run(source('v16/world.js'));
+  run(source('v17/terrain/relief-data.js')+source('v17/terrain-relief.js')+source('v16/world.js'));
   run('start()');
   for (const [width,height] of [[1280,588],[844,390],[1024,768],[568,320]]) {
     run(`W=${width};H=${height};$('homeCam').onclick();`);
@@ -238,14 +241,14 @@ test('the mobile battle starts and recenters at reference framing and zooms both
   }
 });
 
-test('actual lethal exchanges leave one visual body per trooper or elite, including a boss', () => {
+test('actual lethal exchanges leave one visual body per trooper or elite, after mutual lethal damage', () => {
   const run=engine();
   contestedRoute(run,1,'command');
-  run('blocker.boss=true;blocker.curhp=1;attackers[0].hp=1;tick(.05)');
+  run('blocker.curhp=1;attackers[0].hp=1;tick(.05)');
   assert.equal(run('state.fallen.length'),2);
   assert.equal(run('state.troops.length'),0);
   assert.equal(run('blocker.live'),false);
-  assert.equal(run('state.fallen.filter(b=>b.id===blocker.id&&b.boss).length'),1);
+  assert.equal(run('state.fallen.filter(b=>b.id===blocker.id).length'),1);
   assert.equal(run('state.fallen.filter(b=>!b.id&&b.faction==="astra").length'),1);
   run('leaveBody(blocker,attackers[0]);state.pause=true;for(let i=0;i<100;i++)tick(.05)');
   assert.equal(run('state.fallen.length'),2);
@@ -262,7 +265,8 @@ test('trooper combat, guard and direct elite attack leave bodies; a successful w
     const shooter=makeCaptain('U01',0,4,2),target=makeCaptain('A01',1,4,3);
     state.captains=[shooter,target];target.curhp=.01;shooter.cool=1;
     planAttack(shooter,target,target);phaseAction();state.time=4;battleTick(.05);
-    const guardTarget=state.troops[4];Object.assign(guardTarget,{x:shooter.x+1,y:shooter.y,hp:1});shooter.guard=true;guardEntries();
+    const guardTarget=state.troops[4];Object.assign(guardTarget,{x:shooter.x+1,y:shooter.y,hp:1});state.troops=[guardTarget];shooter.order={kind:'guard',volleys:1,budget:1};shooter.intercepts=0;
+    const guardHits=[];commandIntercepts(guardHits,[shooter]);settleHits(guardHits);
     Object.assign(shooter,border(0)[0]);withdrawElite(0,shooter);`);
   assert.equal(run('shooter.live'),false);
   assert.equal(run('state.fallen.length'),3);
@@ -325,22 +329,12 @@ test('all 60 front faces show only artwork and the hand caption quotes the curre
   }
 });
 
-test('the guardian’s intrinsic eight-cell guard intercepts opposing elites and troopers once per entry in either phase',()=>{
-  const run=engine();
-  run(`start();const g=makeCaptain('U01',0,3,3),other=makeCaptain('B01',1,3,2);
-    const t=state.troops[3],f=state.troops[0];state.troops=[t,f];state.captains=[g,other];
-    Object.assign(t,{x:4,y:3,hp:800});Object.assign(f,{x:2,y:3,hp:800});
-    g.boss=true;g.guard=true;phaseAction();guardEntries();`);
-  assert.ok(run('other.curhp<other.hp && t.hp===800-g.atk && f.hp===800'));
-  run('const past=other.curhp;guardEntries();commandStart();guardEntries()');
-  assert.ok(run('other.curhp===past && t.hp===800-g.atk'));
-  run('t.x=4;t.y=4;guardEntries()');assert.equal(run('t.hp'),run('800-g.atk'));
-  run('t.x=5;t.y=5;guardEntries();t.x=4;t.y=4;guardEntries()');
-  assert.equal(run('t.hp'),run('800-g.atk*2'));
-  run("g.guard=false;phaseAction();t.x=2;t.y=3;guardEntries()");
-  assert.equal(run('t.hp'),run('800-g.atk*2'));
+test('Arbanok standing beside an opposing elite receives no automatic command-phase guard shot',()=>{
+  const r=engine();r(`stage=20;start();state.obstacles=[];state.mines=[];state.troops=[];
+    const a=makeCaptain('A01',1,3,3),b=makeCaptain('U05',0,3,4);
+    state.captains=[a,b];for(let i=0;i<20;i++)tick(.05);`);
+  assert.ok(r("state.phase==='command'&&b.curhp===b.hp&&!b.impact"));
 });
-
 test('deployment pays once and enters the board immediately for either side in either phase',()=>{
   for(const phase of ['command','action'])for(const side of [0,1]){
     const run=engine();
@@ -510,9 +504,9 @@ test('the first starting miner on each side survives troop, guard, and counter h
   for(const side of [0,1]){
     assert.equal(run(`activeTroops(${side}).map(t=>+t.foreman).join()`),'1,0,0');
     run(`(()=>{const chief=activeTroops(${side})[0],attacker=activeTroops(${1-side})[1],
-      elite=makeCaptain('U01',${1-side},2,2);elite.guard=true;
-      Object.assign(chief,{x:2,y:3,hp:2,carry:10});state.captains=[elite];
-      troopAttack(attacker,chief);guardEntries();resolveTrooperHits(new Map([[elite,[chief]]]));
+      elite=makeCaptain('U01',${1-side},2,2);
+      Object.assign(chief,{x:2,y:3,hp:2,carry:10});Object.assign(attacker,{x:3,y:3});state.mines=[];state.obstacles=[];state.captains=[elite];
+      troopAttack(attacker,chief);resolveTrooperHits(new Map([[elite,[chief]]]));
     })()`);
     assert.ok(run(`activeTroops(${side})[0].hp===1 && activeTroops(${side})[0].carry===10 && !state.fallen.length`));
     run(`state.troops.find(t=>t.side===${side}&&!t.foreman).hp=0`);
@@ -973,7 +967,7 @@ test('Resonance runs once after final damage and never revives, overheals, or he
   r(`start();const a=makeCaptain('A01',0,1,1),b=makeCaptain('A02',0,1,2),dead=makeCaptain('A03',0,2,2);
     state.captains=[a,b,dead];state.troops=[];a.personalPassives=[];a.hp=700;a.curhp=500;b.curhp=b.hp-1;dead.curhp=0;dead.live=false;
     phaseAction();state.left=.05;state.time=14.95;tick(.05)`);
-  const recovery=700*r("FieldAbilities.settings(a).healRate");
+  const recovery=700*r("FieldAbilities.settings(a).healRate")*.8;
   assert.equal(r('a.curhp'),500+recovery);assert.equal(r('b.curhp'),r('b.hp'));assert.equal(r('dead.curhp'),0);
   r("state.round--;FieldAbilities.emit('actionEnd',a)");assert.equal(r('a.curhp'),500+recovery);
   assert.equal(r('state.passiveMetrics.resonance.total'),recovery+1);
@@ -1171,10 +1165,10 @@ test('lethal intercept stops the next movement step and the reserved attack',()=
     for(let i=0;i<260&&state.phase==='action';i++)tick(.05)`);
   assert.ok(r('!b.live&&b.shotsFired===0&&b.motion.actual.length===1&&a.curhp===a.hp'));
 });
-test('two corner blockers deny contact, counter, boss strike, and offensive ability targeting of a foreman',()=>{
+test('two corner blockers deny contact, counter and offensive ability targeting of a foreman',()=>{
   const r=tacticalBoard();r(`a.x=1;a.y=1;b.x=2;b.y=2;state.obstacles=[[1,2],[2,1]];
-    const t={side:1,x:2,y:2,serial:1,hp:100,maxhp:100,carry:0};state.troops=[t];a.guard=true;
-    const h=[];resolveTrooperHits(new Map([[a,[t]]]),h);guardEntries(h);troopAttack(t,a,h);
+    const t={side:1,x:2,y:2,serial:1,hp:100,maxhp:100,carry:0};state.troops=[t];
+    const h=[];resolveTrooperHits(new Map([[a,[t]]]),h);commandIntercepts(h);troopAttack(t,a,h);
     state.obstacles=[];t.foreman=true;b.live=false;const orderOK=planAttack(a,t,t);planAttack(a,t);
     const outcome=resolveTile(a);FieldAbilities.registerSkill({id:'probe',target:'enemy',range:5,cooldownRounds:1,apply:()=>{}});a.activeSkills=['probe'];phaseAction()`);
   assert.ok(r("!h.length&&!orderOK&&outcome.result==='miss'&&!FieldAbilities.request(a.side,a,t,'probe')"));
@@ -1185,9 +1179,9 @@ test('home berths halve elite attack damage in both seats and stop protecting an
     const r=tacticalBoard();r(`a.side=${side};b.side=1-a.side;Object.assign(b,border(state.site[b.side])[0]);
       a.x=b.x;a.y=b.y+(b.y===7?-1:1);a.personalPassives=[];b.personalPassives=[];
       const t={side:b.side,...tilePosition(b),hp:110,carry:20,serial:3};state.troops=[t];
-      aim();const verdict=fire();const before=b.curhp;
+      aim();const verdict=fire();const before=b.curhp, priorReceipt=state.damageCues.get(b)?.amount||0;
       settleHits([{source:a,target:b,damage:100,cue:'shot'}]);strikeTrooper(a,t,9999,true)`);
-    assert.ok(r("verdict==='hit'&&before-b.curhp===50&&t.hp===110&&t.carry===20&&state.damageCues.get(b).amount===50"));
+    assert.ok(r("verdict==='hit'&&before-b.curhp===50&&t.hp===110&&t.carry===20&&state.damageCues.get(b).amount===priorReceipt+50"));
     r("state.site[b.side]=1;settleHits([{source:a,target:b,damage:100,cue:'shot'}])");
     assert.equal(r('before-b.curhp'),150);
   }
@@ -1251,6 +1245,25 @@ test('sacrifice splits one basic hit before recipient armor and never transfers 
   assert.ok(r("b.curhp===b.hp&&base-g.curhp===50&&state.passiveMetrics.sacrifice.total===50"));
   r("state.economy.rolePassives.sacrifice=.5;const k=[];normalImpact(a,b,100,k,{});roleImpact(a,b,25,k,{spread:true});settleHits(k)");
   assert.ok(r("base-g.curhp===75&&b.hp-b.curhp===75&&k.length===3"));
+});
+test('sacrifice checks the attacker’s live range and sight to both units for every hit',()=>{
+  for(const trooper of [false,true]){
+    const r=tacticalBoard();
+    r(`a.x=2;a.y=3;a.rng=1;b.x=3;b.y=3;b.role='지원';b.personalPassives=[];
+      const source=${trooper} ? {side:0,x:2,y:3,serial:7,variant:1,hp:100,maxhp:100}:a;
+      const guard=makeCaptain('A02',1,4,3);guard.defense=0;guard.personalPassives=[];
+      state.captains.push(guard);
+      const shoot=()=>{state.elapsed+=.05;const hits=[];
+        normalImpact(source,b,10,hits,{aim:tilePosition(b)});settleHits(hits);return hits[0]};`);
+    assert.ok(r("shoot().target===b&&b.curhp===b.hp-10&&guard.curhp===guard.hp"));
+    r('guard.x=3;guard.y=4;');
+    assert.ok(r('const h=shoot();h.target===guard&&h.aim.x===guard.x&&h.aim.y===guard.y&&state.damageCues.get(b).protected'));
+  }
+  const r=tacticalBoard();r(`a.x=1;a.y=2;a.rng=3;b.x=4;b.y=2;b.role='지원';
+    const g=makeCaptain('A02',1,4,3);state.captains.push(g);state.obstacles=[[3,3]]`);
+  assert.ok(r('lineOfSight(a,b)&&!lineOfSight(a,g)&&!RolePassives.protector(b,a)'));
+  r('state.obstacles=[];a.modifiers=[{stat:"rng",flat:-1,source:"test"}]');
+  assert.ok(r('!RolePassives.protector(b,a)'));
 });
 test('sacrifice receipts follow the protector and keep other hits on either elite separate',()=>{
   const r=tacticalBoard();
@@ -1490,15 +1503,21 @@ test('replacing an exchange order keeps the stationary ally in place; enemy endp
   r("state.mines=[];state.obstacles=[];a.x=1;a.y=b.y=4;b.x=2;const foe=b;const enemyLegal=planMove(a,b);b.side=0;planMove(a,b);planMove(a,{x:1,y:3});phaseAction();advance(36)");
   assert.ok(r("!enemyLegal&&a.y===3&&b.x===2&&b.y===4"));
 });
-test('the crowned stage 20 guardian takes ordered damage, recovers on action end, and can die',()=>{
-  const r=engine();
-  r(`stage=20;start();const boss=state.captains.find(u=>u.boss);
-    const attacker=makeCaptain('U05',0,4,4);state.captains.push(attacker);
-    planAttack(attacker,boss,boss);phaseAction();const before=boss.curhp;
-    function shoot(){const hits=[];orderedStrike(attacker,resolveTile(attacker),boss,hits,100);settleHits(hits)}
-    shoot();const hitHP=boss.curhp;FieldAbilities.emit('actionEnd',boss);const healed=boss.curhp;
-    for(let i=0;i<100&&boss.live;i++)shoot();`);
-  assert.ok(r('boss.hp===Math.round(unitById("A01").hp*1.65)&&hitHP<before&&healed>hitHP&&!boss.live&&boss.curhp===0'));
+test('both seats use normal Arbanok stats, scaled healing, full health cap, and accurate damage receipts',()=>{
+  for(const side of [0,1]){
+    const r=engine();
+    r(`stage=20;start();state.troops=[];state.mines=[[4,3]];
+      const a=makeCaptain('A01',${side},4,4),b=makeCaptain('U05',1-a.side,4,5);
+      state.captains=[a,b];const injure=n=>settleHits([{source:b,target:a,damage:n,cue:'shot'}]);
+      injure(90);injure(10);FieldAbilities.emit('actionEnd',a);`);
+    assert.equal(r('a.hp'),960);assert.equal(r('FieldAbilities.stat(a,"atk")'),95*.7);
+    assert.equal(r('state.damageCues.get(a).amount'),100);
+    assert.ok(Math.abs(r('state.passiveMetrics.resonance.total')-960*.04*.8)<1e-8);
+    assert.equal(r('state.passiveMetrics.root.total'),24);
+    assert.equal(r('FieldAbilities.recoveryAmount(a,20)'),16);
+    assert.equal(r('a.curhp=959;FieldAbilities.recoveryAmount(a,20)'),1);
+    r('injure(9999)');assert.ok(r('!a.live&&a.curhp===0'));
+  }
 });
 test('reset replaces just the current profile with fresh-game defaults and persists after reload',()=>{
   const other={data:{credits:777}};
@@ -1582,4 +1601,28 @@ test('a faster instant skill can prevent a slower attack; an invalidated queued 
     assert.equal(r('b.live'),!valid);assert.equal(r('Object.keys(state.cooldowns).length'),valid?1:0);
     if(valid)assert.equal(r('b.shotsFired'),0);
   }
+});
+
+test('per-unit completion accepts an empty plan or a partial queue and unlocks on the next command',()=>{
+  const r=tacticalBoard();
+  r('b.side=0;planMove(a,{x:1,y:4});toggleUnitComplete(a);toggleUnitComplete(b)');
+  assert.ok(r("hasFieldOrder(a)&&hasFieldOrder(b)&&a.commands.join()==='move'&&!b.commands?.length&&!canPlan(a)&&!state.ready[0]"));
+  assert.ok(r("toggleUnitComplete(a)&&canPlan(a)&&toggleUnitComplete(a)"));
+  r("phaseAction();for(let i=0;i<80&&state.phase==='action';i++)tick(.05)");
+  assert.ok(r("a.y===4&&b.x===4&&b.shotsFired===0&&canPlan(b)&&!hasFieldOrder(a)&&!b.commandComplete"));
+});
+test('manifest death belongs to this battle and side; unplayed and withdrawn portraits keep their color',()=>{
+  const r=tacticalBoard();r("a.live=false;b.id=a.id;b.live=false;b.curhp=0");
+  assert.ok(r("!manifestFallen(0,a.id)&&manifestFallen(1,a.id)&&!manifestFallen(0,'U20')"));
+  r("a.curhp=0");assert.ok(r("manifestFallen(0,a.id)"));
+  r("start()");assert.equal(r("manifestFallen(0,a.id)"),false);
+});
+
+test('only the four cells under a docked friendly carrier reduce damage, including departure and arrival',()=>{
+  const r=tacticalBoard();
+  r(`state.site=[0,2];state.elapsed=5;const take=()=>{b.live=true;b.curhp=b.hp;settleHits([{source:a,target:b,damage:100,cue:'shot'}]);return b.hp-b.curhp};
+    b.x=3;b.y=0;const docked=take();state.site[1]=1;state.voyages[1]={from:2,delta:-1,at:5};
+    const origin=take();b.x=7;b.y=3;const underway=take();state.elapsed=6.2;const arrived=take();
+    b.x=3;b.y=0;const empty=take();b.x=3;b.y=7;const enemyDock=take()`);
+  assert.equal(r('JSON.stringify([docked,origin,underway,arrived,empty,enemyDock])'),'[50,100,100,50,100,100]');
 });

@@ -7,6 +7,10 @@ const FieldAbilities = (() => {
     return [...new Set(ids)].map(id=>passives.get(id)).filter(p=>p?.enabled);
   }
   function settings(u){return state?.factionBalance?.[u.faction]||globalThis.CORIUM_RELEASE?.economy?.factions?.[u.faction]||FactionRegistry.get(u.faction).balance}
+  function recoveryAmount(target,amount){
+    const missing=target.id?target.hp-target.curhp:target.maxhp-target.hp;
+    return Math.max(0,Math.min(missing,amount*(target.healingReceived??1)));
+  }
   function emit(event,u,detail){
     if(!u?.id)return;
     for(const id of FactionRegistry.get(u.faction).passives){const p=passives.get(id);if(p?.enabled)p.events?.[event]?.(u,detail)}
@@ -141,14 +145,14 @@ const FieldAbilities = (() => {
       emit('skill',unit,{target});
     }
   }
-  return {hasPassive:id=>passives.has(id),list,settings,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,request,flush};
+  return {hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.
 // They never schedule extra attacks, consume movement or advance a cooldown.
 const EliteTraits=(()=>{
   function trait(id,name,icon,description,rules){
-    FieldAbilities.registerPassive({id,name,icon,scope:'personal',describe:()=>description,...rules});
+    FieldAbilities.registerPassive({id,name,icon,scope:'personal',describe:typeof description==='function'?description:()=>description,...rules});
   }
   function attack(id,name,description,bonus,when){
     trait(id,name,'strike',description,{outgoing:(u,s,t)=>when(u,t)?1+bonus:1});
@@ -161,7 +165,7 @@ const EliteTraits=(()=>{
       const fraction=t=>t.id?t.curhp/t.hp:t.hp/t.maxhp;
       pool.sort((a,b)=>fraction(a)-fraction(b)||FieldAbilities.key(a).localeCompare(FieldAbilities.key(b)));
       const t=pool[0];if(!t)return;
-      const actual=Math.min(amount,t.id?t.hp-t.curhp:t.maxhp-t.hp);
+      const actual=FieldAbilities.recoveryAmount(t,amount);
       if(t.id)t.curhp+=actual;else t.hp+=actual;
       FieldAbilities.cue(id,u,actual,t);
     }}});
@@ -183,6 +187,6 @@ const EliteTraits=(()=>{
   attack('rage','역류','자신의 체력이 절반 이하일 때 피해가 28% 증가합니다',.28,u=>u.curhp<=u.hp*.5);
   heal('medic','응급 처치','액션 종료 시 주변 1칸 아군 엘리트 중 체력 비율이 가장 낮은 1기를 42 회복합니다',42,neighborsOf);
   heal('workshop','현장 정비','액션 종료 시 주변 2칸 아군 트루퍼 중 체력 비율이 가장 낮은 1기를 32 회복합니다',32,teamCrew);
-  heal('root','광맥 착근','광산 주변 1칸에서 액션을 마치면 자신의 체력을 30 회복합니다',30,u=>nearMine(u)?[u]:[]);
+  heal('root','광맥 착근',(settings,u)=>'광산 주변 1칸에서 액션을 마치면 자신의 체력을 '+30*(u?.healingReceived??1)+' 회복합니다',30,u=>nearMine(u)?[u]:[]);
   return {nearMine};
 })();

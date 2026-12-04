@@ -83,7 +83,7 @@ const CombatArt = (() => {
   function fallen(g,e,body,now) {
     const age=now-body.at,fall=clamp(age/.54);
     const p=foot(e,body.x,body.y,body.lane),source=e.point(body.sx,body.sy);
-    const direction=Math.sign(p.x-source.x)|| (body.side?-1:1),s=e.scale*(body.id?(body.boss?1.13:1):troopSize);
+    const direction=Math.sign(p.x-source.x)|| (body.side?-1:1),s=e.scale*(body.id?1:troopSize);
     return {depth:p.y-.1*s,draw(){
       const alpha=1-smooth(clamp((age-body.hold)/(body.duration-body.hold)));
       if(alpha<=0)return;

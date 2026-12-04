@@ -64,8 +64,8 @@ test('the displayed footfall follows distance across tile handoffs',()=>{
 
 test('camera and touch picking agree on every cell in all four orientations', () => {
   const getPoint = code('battle-v15.js').split('function localPoint')[1].split('function onCarrierHull')[0];
-  const world = vm.runInNewContext(code('v16/world.js') +
-    ';({env:TerritosWorld.envFor, pose:TerritosWorld.pose, picker:env=>{const viewEnv=()=>env;return function localPoint' + getPoint + '}})');
+  const world = vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js') +
+    ';({env:TerritosWorld.envFor, pose:TerritosWorld.pose, picker:env=>{const viewEnv=()=>env;return function localPoint' + getPoint + '}})',{atob});
   for (const [w,h] of [[844,390],[1366,768]]) for(let turn=0;turn<4;turn++) {
     const state = {site:[turn,(turn+2)%4]};
     const env = world.env(w,h,state,1,false,{zoom:1.25,dx:14,dy:-23});
@@ -102,7 +102,7 @@ test('the login scene and every faction preview can draw before and after accoun
   const context = vm.createContext({
     $:()=>({classList:{contains:()=>loggedIn}}),
     makeStage:()=>({mines:[[2,2],[3,5],[5,3]],obstacles:[[1,1],[6,6]]}),
-    Landform:{foam:noop,shallows:noop},TerrainArt:{ocean:noop,base:noop,prop:noop,ambient:noop},
+    TerrainRelief:{forStage:()=>({height:()=>0,max:0})},Landform:{foam:noop,shallows:noop},TerrainArt:{ocean:noop,base:noop,prop:noop,ambient:noop},
     ShipArt:{draw:(_ctx,ship)=>hulls.push(ship.faction)},
     FigureArt:{draw:(_ctx,actor)=>figures.push(actor.faction)},
     ctx:{}, prefFaction:'union'
@@ -123,8 +123,8 @@ test('the login scene and every faction preview can draw before and after accoun
 });
 
 test('continuous orbit keeps projected taps invertible in both directions and settles exactly at each berth',()=>{
-  const preference={matches:false},ctx=vm.createContext({matchMedia:()=>preference});
-  const w=vm.runInContext(code('v16/world.js')+';TerritosWorld',ctx);
+  const preference={matches:false},ctx=vm.createContext({atob,matchMedia:()=>preference});
+  const w=vm.runInContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+';TerritosWorld',ctx);
   const cam={zoom:1.42,dx:21,dy:-12};
   for(let from=0;from<4;from++)for(const delta of [-1,1]){
     const to=(from+delta+4)%4,scene={site:[to,(from+2)%4],voyages:[{from,delta,at:10},null]};
@@ -133,11 +133,9 @@ test('continuous orbit keeps projected taps invertible in both directions and se
       const env=w.envFor(844,390,scene,1,false,cam,10+i*.05);
       const carrier=w.pose(env,0);
       assert.ok(Math.max(Math.abs(carrier.wx-3.5),Math.abs(carrier.wy-3.5))>4.45);
-      const o=env.point(0,0),a=env.point(1,0),b=env.point(0,1);
-      const ax=a.x-o.x,ay=a.y-o.y,bx=b.x-o.x,by=b.y-o.y,det=ax*by-ay*bx;
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-        const p=env.point(x,y),dx=p.x-o.x,dy=p.y-o.y;
-        assert.ok(Math.abs((dx*by-dy*bx)/det-x)<1e-9&&Math.abs((ax*dy-ay*dx)/det-y)<1e-9);
+        const p=env.point(x,y),hit=env.pick(p.x,p.y);
+        assert.equal(hit.x,x);assert.equal(hit.y,y);
       }
     }
     const end=w.envFor(844,390,scene,1,false,cam,11.25);

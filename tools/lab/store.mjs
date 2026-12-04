@@ -43,7 +43,7 @@ function defaults(units){
 }
 function sanitiseRule(stat,rule) {
   check(rule&&typeof rule.locked==='boolean','잠금 값을 확인하세요.');
-  for(const k of ['min','max','step','cap'])check(Number.isFinite(rule[k])&&(stat==='defense'||Number.isInteger(rule[k])),'범위와 변경량에 유효한 숫자를 입력하세요.');
+  for(const k of ['min','max','step','cap'])check(Number.isFinite(rule[k])&&(stat==='defense'||Number.isInteger(stat==='atk'?rule[k]*2:rule[k])),'범위와 변경량에 유효한 숫자를 입력하세요.');
   check(rule.min>=hard[stat][0]&&rule.max<=hard[stat][1]&&rule.min<=rule.max&&rule.step>=0&&rule.cap>=0&&rule.step<=rule.cap,'최소·최대·1회·누적 범위를 확인하세요.');
   return {locked:rule.locked,min:rule.min,max:rule.max,step:rule.step,cap:rule.cap};
 }
@@ -57,7 +57,7 @@ function validateChanges(base,anchor,units,rules) {
     for(const k of stats){if(u[k]===old[k])continue;
       const r=rules[u.id][k],v=u[k];
       if(k==='cost')check(v%5===0,'소환 비용은 5단위로 입력하세요');
-      check(!r.locked&&Number.isFinite(v)&&(k==='defense'||Number.isInteger(v))&&v>=r.min&&v<=r.max&&Math.abs(v-old[k])<=r.step+1e-9&&Math.abs(v-index.get(u.id)[k])<=r.cap+1e-9,u.id+' '+k+' 잠금 또는 범위 초과');
+      check(!r.locked&&Number.isFinite(v)&&(k==='defense'||Number.isInteger(k==='atk'?v*2:v))&&v>=r.min&&v<=r.max&&Math.abs(v-old[k])<=r.step+1e-9&&Math.abs(v-index.get(u.id)[k])<=r.cap+1e-9,u.id+' '+k+' 잠금 또는 범위 초과');
     }
   }
 }
