@@ -15,17 +15,18 @@ function tokenBack(u){
 function inspectToken(id,acquisition=null){
   let back=false;
   const u=unitById(id);let skill=null;
-  const materialCue=FactionRegistry.get(u.faction).audio.flip;
+  const faction=FactionRegistry.get(u.faction);
+  const materialCue=faction.audio.flip;
   uiSound('open');
   if(!overlay.classList.contains('open'))returnFocus=document.activeElement;
   fieldInspection=$('main').classList.contains('hide');
   overlay.classList.add('open');$('app').inert=true;
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
-    overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} ${FactionRegistry.get(u.faction).token}" style="--signal:${FactionRegistry.get(u.faction).color}">
+    overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
     <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u):tokenFront(u)}</div>
-    <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${FactionRegistry.get(u.faction).n} <i></i> ${FactionRegistry.get(u.faction).token}</p>
-    ${back?`<p class="combatType">${u.role} · ${u.attack_type} · 출격 ◆${u.cost}</p>`:''}
+    <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
+    ${back?`<p class="combatType">${u.attack_type} · 출격 ◆${u.cost}</p>`:''}
     ${skill?`<div class="skillNote"><small>${skill==='active'?'액티브 · 개발 예정':'세력 패시브'}</small>${skill==='active'?`<h3>${u.active}</h3><p>${u.activeDesc}</p>`:passiveRows(u)}</div>`:''}
     ${seen?`<p class="found">${seen.duplicate?'중복 확보 · ◇40 환급':'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
