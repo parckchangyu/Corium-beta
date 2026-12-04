@@ -85,7 +85,7 @@ function stageScreen(){
   const chapters=Expedition.season().chapters;
   const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
   const zone=district.zone;
-  pane.innerHTML=`<div class="sectionCode">OPERATIONS &nbsp;/&nbsp; ${zone.latin}</div><h2>${missionName(stage)}</h2>${Expedition.playModes()}
+  pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><h2>${missionName(stage)}</h2>
   <p class="storySmall">${zone.rule}</p><div class="missionGoal">${icon('mine')} 코리움 <b>${CFG.goal.toLocaleString('ko-KR')}</b> 선취</div>
   <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>unlocked?' 잠김':''}" aria-pressed="${id===stage}" ${id>unlocked?'disabled':''}>${padded(id)}${id>unlocked?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   <div class="launchLine"><button class="primary" id="go" ${canLaunch()?'':'disabled'}>${icon('deploy')}작전 출격</button><span>${FactionRegistry.get(prefFaction).n} · ${deck.length}/8</span></div>${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요.</small>'}`;
