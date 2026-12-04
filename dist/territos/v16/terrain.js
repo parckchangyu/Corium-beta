@@ -84,20 +84,25 @@ const TerrainArt = (() => {
   function requestViews(sample,dir){
     if(!workerReady||!worker)return;
     for(const offset of [0,1,2,3]){
-      const key=keyOf(sample+dir*offset);
+      const key=keyOf(sample+dir*offset*2);
       if(jobs.size>=4||jobs.has(key)||orbitViews.has(key))continue;
       jobs.add(key);worker.postMessage({key,token:serial});
     }
   }
   function orbitBase(g,e,center,scale,stage,kit){
-    const sample=Math.round(e.rotation*32),key=keyOf(sample),dir=-Math.sign(e.state.voyages?.[0]?.delta||1);
+    const sample=Math.round(e.rotation*16)*2,key=keyOf(sample),dir=-Math.sign(e.state.voyages?.[0]?.delta||1);
     requestViews(sample,dir);
-    let parts=orbitViews.get(key);
+    let source=sample,parts=orbitViews.get(key);
+    // Reproject the nearest warm layers while a fresh mesh is being baked.
+    if(!parts&&workerReady)for(const gap of [1,-1,2,-2,3,-3,4,-4]){
+      const near=orbitViews.get(keyOf(sample+gap));
+      if(near){source=sample+gap;parts=near;break}
+    }
     if(!parts){
       parts=Landform.orbitView(stage,kit,sample/32,()=>document.createElement('canvas'));
       orbitViews.set(key,parts);trimOrbit(7);
     }
-    const residual=(e.rotation-sample/32)*Math.PI/2,c=Math.cos(residual),s=Math.sin(residual);
+    const residual=(e.rotation-source/32)*Math.PI/2,c=Math.cos(residual),s=Math.sin(residual);
     for(const part of parts){
       g.save();g.translate(center.x,center.y-part.z*scale);g.scale(scale,scale);
       g.transform(c,-s*23/42,s*42/23,c,0,0);g.drawImage(part.canvas,part.x,part.y+part.z);g.restore();
@@ -113,6 +118,7 @@ const TerrainArt = (() => {
     }
     prepareWorker(stage,kit);
     const turn=Math.round(rotation),key=(turn%4+4)%4;
+    if(Math.abs(rotation-turn)<=1e-6){requestViews(turn*32,-1);requestViews(turn*32,1)}
     const origin=TerritosWorld.anglePoint;
     if(Math.abs(rotation-turn)>1e-6){
       orbitBase(g,e,center,scale,stage,kit);return;
