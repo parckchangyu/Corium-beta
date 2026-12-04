@@ -19,7 +19,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
   return expr=>vm.runInContext(expr,ctx);
 }
@@ -186,16 +186,16 @@ test('a counter requires a new hit in range and its attacker-specific cooldown s
   assert.equal(run('attackers[0].hp===hp'), true);
 });
 
-test('counter damage respects troop armor and simultaneous lethal hits pay cargo once', () => {
+test('counter damage respects troop armor and simultaneous Union counters destroy cargo', () => {
   const run = engine();
   contestedRoute(run, 1, 'command', 3);
   run('state.upgrades[1][0]=5;attackers[0].hp=1;attackers[1].hp=1;blocker.curhp=1;const wallet=state.corium[0];tick(.05)');
   assert.equal(run('blocker.live'), false);
   assert.equal(run('state.troops.length'), 1);
-  assert.equal(run('state.corium[0]-wallet'), 20);
+  assert.equal(run('state.corium[0]-wallet'), 0);
   assert.ok(run('Math.abs(attackers[2].maxhp-attackers[2].hp-blocker.atk*.3*.9)<1e-8'));
   run('tick(.05)');
-  assert.equal(run('state.corium[0]-wallet'), 20);
+  assert.equal(run('state.corium[0]-wallet'), 0);
 });
 
 test('the mobile battle starts and recenters at reference framing and zooms both ways above that floor', () => {
@@ -556,4 +556,95 @@ test('boarding and flight presentations do not delay berth ownership, withdrawal
   assert.ok(run('state.elapsed===clock'));
   run('state.pause=false;for(let i=0;i<30;i++)tick(.05)');
   assert.ok(run('state.boarders.length===0&&state.captains.filter(c=>c.live).length===1'));
+});
+
+test('registry validates two additional packages and keeps unreleased factions out of live lists and starters',()=>{
+  const run=engine();
+  run(`const build=(id,prefix,active)=>{const elites=UNITS.slice(0,9).map((u,i)=>({...u,id:prefix+(i+11),faction:id}));
+    UNITS.push(...elites);return {...FactionRegistry.get('union'),id,elites:elites.map(u=>u.id),active,released:active}};
+    const fourth=build('delta','D',true),fifth=build('eclipse','E',false);
+    FactionRegistry.register(fourth);FactionRegistry.register(fifth)`);
+  assert.equal(run("FactionRegistry.all().length===5&&FactionRegistry.active().length===4&&FactionRegistry.roster('delta').length===9"),true);
+  assert.equal(run("SESSION_DEFAULT().owned.delta.length===8&&!SESSION_DEFAULT().owned.eclipse"),true);
+  for(const expr of ["fourth","{...fifth,id:'BAD ID'}","{...fifth,id:'invalid',n:''}","{...fifth,id:'collision'}"])
+    assert.throws(()=>run('FactionRegistry.register('+expr+')'));
+  assert.deepEqual([...run("Array.from({length:10},(_,i)=>campaignFaction(i+1))")],['astra','union','black_comet','astra','union','black_comet','astra','union','black_comet','astra']);
+  run("start({enemyDeck:FactionRegistry.get('union').elites.slice(0,8)})");
+  assert.equal(run("state.teams.join('/')"),'union/union');
+});
+test('Cooperation reads only current orthogonal living elites, preserves base stats and composes modifiers',()=>{
+  const r=engine();
+  r(`start();const a=makeCaptain('U01',0,2,1),b=makeCaptain('U02',0,2,2),c1=makeCaptain('U03',0,3,1);
+    state.captains=[a];a.atk=100;a.defense=.4;const stat=k=>FieldAbilities.stat(a,k);
+    a.route=[{x:2,y:2}];state.troops[0].x=3;state.troops[0].y=1`);
+  assert.equal(r("stat('atk')"),100);
+  r('state.captains.push(b)');assert.equal(r("stat('atk')"),105);assert.ok(Math.abs(r("stat('defense')")-.42)<1e-10);
+  r('state.captains.push(c1)');assert.equal(r("stat('atk')"),110);assert.equal(r("stat('atk')"),110);
+  r("c1.x=3;c1.y=2;b.live=false");assert.equal(r("stat('atk')"),100);
+  r("b.live=true;b.side=1");assert.equal(r("stat('atk')"),100);
+  r("a.modifiers=[{stat:'atk',source:'fixture',flat:-5}];const src=[]");
+  assert.equal(r("FieldAbilities.stat(a,'atk',src)"),95);assert.equal(r('src[0].source||src[0].id'),'fixture');assert.equal(r('a.atk'),100);
+});
+test('Plunder attributes each simultaneous kill by aggregate damage and stable identity, including lethal counters',()=>{
+  const r=engine();
+  r(`start();const pirate=makeCaptain('B01',0,3,1),other=makeCaptain('A01',0,3,0),miner=state.troops.find(t=>t.side===1&&!t.foreman);
+    const process=(list,amount=13)=>{Object.assign(miner,{hp:10,carry:amount,fell:false});const wallet=state.corium[0];
+      settleHits(list.map(([source,damage])=>({source,target:miner,damage,cue:'hit'})));return state.corium[0]-wallet};
+    const counter=(amount)=>{Object.assign(miner,{hp:1,carry:amount,fell:false});const wallet=state.corium[0];
+      strikeTrooper(pirate,miner,2,true);return state.corium[0]-wallet}`);
+  assert.equal(r('process([[other,6],[pirate,4],[pirate,4]])'),13);
+  assert.equal(r('process([[pirate,7],[other,8]])'),0);
+  assert.equal(r('process([[pirate,7],[other,7]])'),0);
+  assert.equal(r('process([[other,7],[pirate,7]])'),0);
+  assert.equal(r('process([[state.troops[0],14]])'),0);
+  assert.equal(r('counter(0)'),0);assert.equal(r('counter(15)'),15);
+  r('const money=state.corium[0];strikeTrooper(pirate,miner,100,true)');
+  assert.equal(r('money===state.corium[0]'),true);
+  r('miner.foreman=true');assert.equal(r('counter(12)'),0);assert.equal(r('miner.carry'),12);
+});
+test('Resonance runs once after final damage and never revives, overheals, or heals withdrawn figures',()=>{
+  const r=engine();
+  r(`start();const a=makeCaptain('A01',0,1,1),b=makeCaptain('A02',0,1,2),dead=makeCaptain('A03',0,2,2);
+    state.captains=[a,b,dead];state.troops=[];a.hp=700;a.curhp=500;b.curhp=b.hp-1;dead.curhp=0;dead.live=false;
+    phaseAction();state.left=.05;state.time=14.95;tick(.05)`);
+  assert.equal(r('a.curhp'),528);assert.equal(r('b.curhp'),r('b.hp'));assert.equal(r('dead.curhp'),0);
+  r("state.round--;FieldAbilities.emit('actionEnd',a)");assert.equal(r('a.curhp'),528);
+  assert.equal(r('state.passiveMetrics.resonance.total'),29);
+});
+test('real-time casts revalidate on tick, keep independent round cooldown across recall and stop with the clock',()=>{
+  const r=engine();
+  r(`start();state.troops=[];const a=makeCaptain('U01',0,1,1),target=makeCaptain('A03',1,2,1);
+    state.captains=[a,target];let applied=0;
+    FieldAbilities.registerSkill({id:'qa',target:'enemy',range:2,cooldownRounds:3,apply:()=>applied++});a.skillId='qa';
+    const cast=()=>FieldAbilities.request(0,a,target)`);
+  assert.equal(r('cast()'),false);r('phaseAction()');
+  assert.equal(r('FieldAbilities.request(1,a,target)'),false);assert.equal(r('cast()'),true);assert.equal(r('cast()'),false);
+  r('target.live=false;tick(.05)');assert.equal(r('applied'),0);assert.equal(r('Object.keys(state.cooldowns).length'),0);
+  r("target.live=true;target.x=7");assert.equal(r('cast()'),false);
+  r("target.x=2;cast();tick(.05);const startProgress=FieldAbilities.status(a).progress;state.pause=true;tick(.05)");
+  assert.equal(r('applied'),1);assert.equal(r('startProgress===FieldAbilities.status(a).progress'),true);
+  r("state.pause=false;tick(.05)");assert.ok(r('FieldAbilities.status(a).progress')>r('startProgress'));
+  r("a.live=false;const again=makeCaptain('U01',0,1,1);again.skillId='qa';state.captains.push(again);");
+  assert.equal(r('FieldAbilities.status(again).name'),'COOLDOWN');
+  r("state.round=4;state.phase='command';state.left=23");assert.equal(r('FieldAbilities.status(again).name'),'COOLDOWN');
+  r("phaseAction()");assert.equal(r('FieldAbilities.status(again).name'),'READY');
+  assert.equal(r("FieldAbilities.status(target).name"),'COMING SOON');
+});
+
+test('cooperating elites deal the effective round damage and counter using effective attack and defense',()=>{
+  const r=engine();
+  r(`start();const a=makeCaptain('U01',0,3,2),b=makeCaptain('U02',0,2,2),foe=makeCaptain('B01',1,3,3);
+    state.captains=[a,b,foe];const t=state.troops.find(t=>t.side===1&&!t.foreman);t.x=3;t.y=3;
+    const batch=[];resolveTrooperHits(new Map([[a,[t]]]),batch);a.order={kind:'attack',target:foe};a.shotsFired=0;
+    state.time=12.5;engagement(batch)`);
+  assert.ok(r("Math.abs(batch[0].damage-16*(1-a.defense*1.05))<1e-8"));
+  assert.ok(r("Math.abs(batch[1].damage-a.atk*1.05*.3)<1e-8"));
+  assert.ok(r("Math.abs(batch[2].damage-a.atk*1.05*roundAttackFactor/attackCount(a)*(1-foe.defense))<1e-8"));
+});
+test('a captured passive balance is independent of subsequent edits and its source can be inspected',()=>{
+  const r=engine();r(`const economy=defaultTrooperEconomy();economy.factions=FactionRegistry.defaults();
+    economy.factions.union.perAlly=.08;start({economy});economy.factions.union.perAlly=0;
+    const a=makeCaptain('U01',0,1,1),b=makeCaptain('U02',0,2,1);state.captains=[a,b];const src=[]`);
+  assert.equal(r("FieldAbilities.settings(a).perAlly"),.08);
+  assert.equal(r("FieldAbilities.stat(a,'atk',src)"),r('a.atk*1.08'));assert.equal(r("src[0].id"),'cooperation');
 });

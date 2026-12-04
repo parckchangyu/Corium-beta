@@ -75,7 +75,7 @@ export class LabStore {
     this.defaultEconomy=readEconomy(dist);
     this.build=archiveBuild(dist,root);this.external=external;
     const original=catalog(readFileSync(path.join(this.build.dir,'territos/captains.js'),'utf8')).units;
-    const first=this.snap(original);
+    const first=this.snap(original,this.defaultEconomy);
     if(!this.db.prepare('SELECT id FROM control').get()){
       this.write({rev:1,epoch:1,lab:first,anchor:first,beta:first,build:this.build.id,engine:this.build.engine,
         public:null,validation:null,approval:null,operation:null,rules:defaults(original)});
@@ -97,7 +97,7 @@ export class LabStore {
     return row.economy?JSON.parse(row.economy):null;
   }
   snap(units,economy=null){
-    const custom=economy&&fingerprint(economy)!==fingerprint(this.defaultEconomy)?economy:null;
+    const custom=economy?.factions?economy:economy&&fingerprint(economy)!==fingerprint(this.defaultEconomy)?economy:null;
     const id=fingerprint(custom?{units,economy:custom}:units);
     this.db.prepare('INSERT OR IGNORE INTO snaps(id,units,economy) VALUES(?,?,?)').run(id,JSON.stringify(units),custom?JSON.stringify(custom):null);
     return id;
@@ -116,7 +116,12 @@ export class LabStore {
           e.capacity.every((n,i)=>integer(n,3,64)&&(!i||n>e.capacity[i-1]))&&
           Array.isArray(e.expansionCost)&&e.expansionCost.length===9&&e.expansionCost.every(n=>integer(n,1,5000)),
           '생산·강화 비용은 1~5,000, 수용량은 3~64 범위에서 레벨마다 증가해야 합니다.');
-        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,capacity:e.capacity,expansionCost:e.expansionCost});s.epoch++;
+        const factions=e.factions||this.economy(s.lab)?.factions||this.defaultEconomy.factions;
+        for(const [id,base] of Object.entries(this.defaultEconomy.factions||{})){
+          check(factions?.[id]&&Object.keys(factions[id]).length===Object.keys(base).length&&Object.keys(base).every(k=>Number.isFinite(factions[id][k])&&factions[id][k]>=0&&factions[id][k]<=1),'세력 패시브 비율은 0~100%입니다.');
+        }
+        check(Object.keys(factions||{}).length===Object.keys(this.defaultEconomy.factions||{}).length,'세력 설정 오류');
+        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions}:{})});s.epoch++;
       }
       else if(kind==='rule'){check(s.rules[p.id]&&stats.includes(p.stat),'규칙 대상 오류');s.rules[p.id][p.stat]=sanitiseRule(p.stat,p.rule);s.epoch++}
       else if(kind==='lock-unit'){check(s.rules[p.id]&&typeof p.locked==='boolean','유닛 잠금 대상 오류');for(const k of stats)s.rules[p.id][k].locked=p.locked;s.epoch++}

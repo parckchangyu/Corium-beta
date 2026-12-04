@@ -1,0 +1,223 @@
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import vm from 'node:vm';
+import {createHash} from 'node:crypto';
+
+export const shippedDist=fileURLToPath(new URL('../../dist/',import.meta.url));
+export const factions=['union','black_comet','astra'];
+export const engineFiles=['territos/v17/season.js','territos/v17/combat-art.js','territos/battle-v15.js'];
+export function hashValue(value){return createHash('sha256').update(JSON.stringify(value)).digest('hex')}
+export function readRoster(dir=shippedDist){
+  return JSON.parse(vm.runInNewContext(readFileSync(path.join(dir,'territos/captains.js'),'utf8')+';JSON.stringify(UNITS)'));
+}
+export function readEconomy(dir=shippedDist){
+  const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
+  return JSON.parse(vm.runInNewContext(source+';JSON.stringify(defaultTrooperEconomy())'));
+}
+export function engineSignature(dir=shippedDist){
+  const hash=createHash('sha256');
+  for(const file of engineFiles) hash.update(file).update('\0').update(readFileSync(path.join(dir,file))).update('\0');
+  return hash.digest('hex');
+}
+function keyedSeed(...keys){
+  const bytes=createHash('sha256').update(JSON.stringify(keys)).digest();
+  return bytes.readUInt32LE(0);
+}
+export function seeded(seed){
+  return ()=>{
+    let n=seed+=0x6D2B79F5;
+    n=Math.imul(n^n>>>15,n|1);
+    n^=n+Math.imul(n^n>>>7,n|61);
+    return ((n^n>>>14)>>>0)/4294967296;
+  };
+}
+export function scenarioFor(spec,pair,leg,partition='train'){
+  if(!['train','holdout'].includes(partition)||![0,1].includes(leg))throw Error('Invalid paired scenario');
+  const seed=keyedSeed(partition,spec.seed,pair);
+  const random=seeded(seed);
+  const matchup=[['union','black_comet'],['black_comet','astra'],['astra','union']][pair%3];
+  const stage=spec.stage??(1+Math.floor(random()*10));
+  const site=Math.floor(random()*4);
+  const firstSide=Math.floor(random()*2);
+  const teams=leg?[...matchup].reverse():matchup.slice();
+  const decks=teams.map(team=>{
+    const pool=spec.units.filter(u=>u.faction===team).map(u=>u.id);
+    const choose=seeded(keyedSeed(seed,team,'deck'));
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(choose()*(i+1));[pool[j],pool[i]]=[pool[i],pool[j]]}
+    return pool.slice(0,8);
+  });
+  return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
+    ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:teams.map(team=>keyedSeed(seed,team,'shuffle')),
+    policy:spec.policy||((Math.floor(pair/3)%4===3)?'campaign-ai':'interdiction'),
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.53',balanceVersion:spec.balanceVersion||'shipped'};
+}
+
+// This controller is injected, unchanged, into the native browser entry point by the parity test.
+// Only player input selection and time are supplied here. deployment, AI planning, routing,
+// tick, combat, ore production and all victory thresholds come from the actual release.
+export function driveMatch(options) {
+  const originalRandom=Math.random;
+  Math.random=seeded(options.seed);
+  try{
+    mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice();stage=options.stage;
+    const launch=typeof startBase==='function'?startBase:start;
+    launch({economy:options.economy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
+    const snapshots=[];
+    function checkpoint(tickIndex){
+      const summary=[tickIndex,state.phase,state.round,state.left,state.elapsed,state.winner,state.corium,state.site,state.spawns,
+        state.upgrades,state.hand,state.enemyHand,state.library,state.enemyLibrary,state.ready,
+        state.captains.map(u=>[u.id,u.side,u.x,u.y,u.curhp,u.live,u.order?.kind,u.order?.target?.id,u.order?.to,u.guard,...(u.route?[u.route,u.walkIndex,u.shotsFired]:[])]),
+        state.troops.map(t=>[t.side,t.x,t.y,t.hp,t.carry,t.mine,t.progress,t.move,t.mode]),state.events];
+      const bytes=JSON.stringify(summary);let hash=2166136261;
+      for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes.charCodeAt(i),16777619);
+      snapshots.push([tickIndex,(hash>>>0).toString(16).padStart(8,'0')]);
+    }
+    function pickOrders(side){
+      if(typeof orderEliteAI==='function'){
+        AIplan(side,options.policy!=='campaign-ai');return;
+      }
+      AIplan(side);
+      if(options.policy==='campaign-ai')return;
+      // Supply interdiction is a second scripted play style, issuing the same legal orders as a touch user.
+      const friend=state.captains.filter(c=>c.live&&c.side===side),foes=state.captains.filter(c=>c.live&&c.side!==side);
+      for(const c of friend){
+        const foe=foes.slice().sort((a,b)=>dist(c,a)-dist(c,b))[0];
+        if(foe&&dist(c,foe)<=c.rng){c.order={kind:'attack',target:foe,move:null};continue}
+        const miner=state.troops.filter(t=>t.hp>0&&t.side!==side&&(typeof guardEntries==='function'?dist(c,t)===1:dist(c,t)<=c.rng))
+          .sort((a,b)=>b.carry-a.carry||a.hp-b.hp)[0];
+        if(miner){c.order=typeof guardEntries==='function'?{kind:'guard'}:{kind:'guard',to:{x:miner.x,y:miner.y}};continue}
+        const mine=state.mines[(friend.indexOf(c)+state.round)%state.mines.length];
+        const goal=foe||neighbors(...mine).filter(p=>valid(p.x,p.y)).sort((a,b)=>dist(c,a)-dist(c,b))[0];
+        if(!goal)continue;
+        let to={x:c.x,y:c.y};
+        for(let step=0;step<c.mov;step++){
+          const next=shortest(to,goal);
+          if(!next||state.captains.some(u=>u.live&&u.x===next.x&&u.y===next.y))break;
+          to=next;
+          if(foe&&dist(to,foe)<=c.rng)break;
+        }
+        if(dist(c,to)>0)c.order={kind:'move',to};
+      }
+    }
+    checkpoint(0);
+    const maxTicks=Math.ceil(options.maxSeconds/BATTLE_STEP);
+    let ticks=0;
+    while(state.winner===null && ticks<maxTicks){
+      if(state.phase==='command'&&state.left<=26.05){
+        pickOrders(options.firstSide);pickOrders(1-options.firstSide);
+      }
+      tick(BATTLE_STEP);ticks++;
+      if(ticks===120||ticks===600)checkpoint(ticks);
+    }
+    checkpoint(ticks);
+    const reached=state.corium.map(n=>n>=CFG.goal);
+    const timeout=state.winner===null||(!reached[0]&&!reached[1]);
+    const draw=!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1];
+    const outcome=timeout?'timeout':draw?'draw':state.winner===0?'win':'loss';
+    return {outcome,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
+      reason:state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal',
+      snapshots,round:state.round,seconds:ticks*BATTLE_STEP,corium:state.corium.slice(),deployed:state.captains.map(c=>c.id),
+      engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
+  }finally{Math.random=originalRandom}
+}
+const compiled=new Map();
+function simulator(dir){
+  const code=engineFiles.map(file=>readFileSync(path.join(dir,file),'utf8')).join('\n;\n');
+  // Archived engine directories are immutable. Key by source bytes as well for local development.
+  const key=createHash('sha256').update(code).digest('hex');
+  if(!compiled.has(key)){
+    const body=`(function(input){const UNITS=JSON.parse(input.units);
+      function renderMenu(){} function updateHUD(){} function uiSound(){}
+      const globalThis={CORIUM_RELEASE:input.release};
+      ${seeded.toString()}
+      ${code}
+      return (${driveMatch.toString()})(input.scenario);
+    })`;
+    const el={classList:{add(){},remove(){}},addEventListener(){},getContext(){return {}},style:{}};
+    const host=vm.createContext({document:{getElementById:()=>el},performance:{now:()=>0},setTimeout(){},window:{}});
+    compiled.set(key,new vm.Script(body,{filename:'corium-pinned-engine.js'}).runInContext(host));
+  }
+  return compiled.get(key);
+}
+export function simulate({units,scenario,engineDir=shippedDist}){
+  const run=simulator(engineDir);
+  const data=run({units:JSON.stringify(units),release:{engineVersion:scenario.engineVersion,balanceVersion:scenario.balanceVersion},
+    scenario:JSON.parse(JSON.stringify(scenario))});
+  return {key:scenario.key,pair:scenario.pair,leg:scenario.leg,partition:scenario.partition,seed:scenario.seed,stage:scenario.stage,
+    teams:scenario.teams,matchup:scenario.matchup,sites:scenario.sites,firstSide:scenario.firstSide,policy:scenario.policy,
+    ...JSON.parse(JSON.stringify(data))};
+}
+function wilson(wins,n){
+  if(!n)return null;
+  const z=1.959963984540054,p=wins/n,d=1+z*z/n;
+  const mid=(p+z*z/(2*n))/d,margin=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;
+  return [Math.max(0,mid-margin),Math.min(1,mid+margin)];
+}
+const reverseOutcome={win:'loss',loss:'win',draw:'draw',error:'error',timeout:'timeout'};
+const countField={win:'wins',loss:'losses',draw:'draws',timeout:'timeouts',error:'errors'};
+function addGroup(map,key,outcome){
+  const group=map[key]??={n:0,wins:0,losses:0,draws:0,timeouts:0,errors:0};
+  group.n++;
+  group[countField[outcome]]++;
+}
+function reportGroups(raw){
+  return Object.fromEntries(Object.entries(raw).map(([name,g])=>{
+    const n=g.wins+g.losses;
+    return [name,{...g,winRate:n?g.wins/n:null,ci95:wilson(g.wins,n)}];
+  }));
+}
+export function matchTally(){
+  const counts={win:0,loss:0,draw:0,timeout:0,error:0};
+  const groups={},boss={},seats={},first={},stages={},policies={},units={},duelUnits={},paired={};
+  const pending=new Map();
+  let matches=0;
+  function add(r){
+    matches++;
+    counts[r.outcome]++;
+    const key=r.matchup.join('/'),back=reverseOutcome[r.outcome];
+    const result=r.teams[0]===r.matchup[0]?r.outcome:back;
+    const bossStage=r.stage===10;
+    // A01 joins the second seat on the boss stage, even when neither fleet is Astra.
+    // Report those campaign battles separately from the faction duel objective.
+    addGroup(bossStage?boss:groups,key,result);
+    addGroup(stages,r.stage,r.outcome);
+    addGroup(policies,r.policy,r.outcome);
+    for(const side of [0,1]){
+      addGroup(seats,r.sites[side],side===0?r.outcome:back);
+      addGroup(first,side===r.firstSide?'first':'second',side===0?r.outcome:back);
+    }
+    for(const id of new Set(r.deployed||[])){
+      units[id]=(units[id]||0)+1;
+      if(!bossStage)duelUnits[id]=(duelUnits[id]||0)+1;
+    }
+    if(bossStage)return;
+    const pairKey=r.partition+'/'+r.pair;
+    const score={win:1,draw:.5,loss:0}[result];
+    if(!pending.has(pairKey)){pending.set(pairKey,score);return}
+    const other=pending.get(pairKey);
+    pending.delete(pairKey);
+    if(score===undefined||other===undefined)return;
+    const g=paired[key]??={n:0,sum:0};
+    g.n++;g.sum+=(other+score)/2;
+  }
+  function report(){
+    const matchups=reportGroups(groups);
+    for(const [key,g] of Object.entries(matchups)){
+      const scores=paired[key]||{n:0,sum:0};
+      g.pairs=scores.n;
+      g.pairedRate=g.pairs?scores.sum/g.pairs:null;
+      // Two mirrored games share a scenario. Hoeffding bounds treat each pair as one sample.
+      const margin=g.pairs?Math.sqrt(Math.log(40)/(2*g.pairs)):1;
+      g.pairedCI95=g.pairs?[Math.max(0,g.pairedRate-margin),Math.min(1,g.pairedRate+margin)]:null;
+    }
+    const observed=Object.values(matchups).filter(g=>g.pairs);
+    const imbalance=observed.length?observed.reduce((n,g)=>n+Math.abs(g.pairedRate-.5),0)/observed.length:null;
+    return {matches,counts:{...counts},matchups,bossMatchups:reportGroups(boss),byStage:reportGroups(stages),byPolicy:reportGroups(policies),
+      bySite:reportGroups(seats),byInitiative:reportGroups(first),deployed:{...units},duelDeployed:{...duelUnits},imbalance};
+  }
+  return {add,report};
+}
+export function summarize(rows){
+  const tally=matchTally();for(const row of rows)tally.add(row);return tally.report();
+}

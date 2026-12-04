@@ -4,7 +4,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync,rmSync,statSync,openSync,closeSync,createReadStream} from 'node:fs';
+import {copyFileSync,readFileSync,writeFileSync,existsSync,mkdirSync,renameSync,rmSync,statSync,openSync,closeSync,createReadStream} from 'node:fs';
+import {hashValue,readFactions} from './sim.mjs';
 import {LabStore,catalog,check,stats,json} from './store.mjs';
 import {stageRelease,publishRelease,runReleaseChecks} from '../release.mjs';
 
@@ -84,17 +85,38 @@ function jobStatus(row){
   return {id:row.id,created:row.created,mode:row.mode||row.spec.mode,...p,
     status:['completed','error','failed'].includes(p.status)?p.status:s.desired==='pause'?(p.status==='paused'?'paused':'중단 요청'):p.status||'queued'};
 }
+let catalogBuild,cachedFactions;
+function activeFleets(){
+  if(catalogBuild!==store.build.id){cachedFactions=readFactions(store.build.dir);catalogBuild=store.build.id}
+  return cachedFactions;
+}
+function labEconomy(id){
+  const current=store.economy(id)||store.defaultEconomy;
+  return {...current,factions:current.factions||store.defaultEconomy.factions};
+}
 function state(){
   const s=store.get(),history=store.db.prepare('SELECT * FROM history ORDER BY n DESC LIMIT 100').all();
   const jobs=store.db.prepare("SELECT id,created,json_extract(spec,'$.mode') mode FROM jobs ORDER BY created DESC LIMIT 100").all().map(jobStatus);
   const snapshots=store.db.prepare("SELECT h.* FROM history h JOIN snaps s ON s.id=h.version WHERE h.n IN (SELECT MAX(n) FROM history WHERE kind='저장' GROUP BY version UNION SELECT MIN(n) FROM history GROUP BY version) ORDER BY h.n DESC").all();
-  return {...s,snapshots,labEconomy:store.economy(s.lab)||store.defaultEconomy,labRows:mini(store.units(s.lab)),betaRows:mini(store.units(s.beta)),baseRows:mini(store.units(s.anchor)),
+  return {...s,snapshots,factions:activeFleets(),labEconomy:labEconomy(s.lab),labRows:mini(store.units(s.lab)),betaRows:mini(store.units(s.beta)),baseRows:mini(store.units(s.anchor)),
     jobs,history,external:external?{commit:external.commit,engineVersion:external.engineVersion,balanceVersion:external.balanceVersion,sourceUrl:external.sourceUrl,compatibility:external.compatibility?.status,reason:external.compatibility?.reason}:null,
     pagesReady,pagesTarget:pages.publicUrl,releases:store.db.prepare('SELECT doc FROM releases ORDER BY rowid DESC').all().map(r=>JSON.parse(r.doc)),playUrl:playUrl(s)};
 }
 function playUrl(s){return '/b/'+s.build+'/'+s.beta+'/'}
 const processes=new Map();
 function processAlive(pid,id){if(!Number.isSafeInteger(pid))return false;try{process.kill(pid,0);if(process.platform==='linux')return readFileSync('/proc/'+pid+'/cmdline','utf8').split('\0').includes(jobDir(id));return true}catch{return false}}
+function runnerFor(dir){
+  const pinned=path.join(dir,'runner','worker.mjs');
+  if(existsSync(pinned))return pinned;
+  const fingerprint=json(path.join(dir,'fingerprint.json'));
+  if(fingerprint){
+    const {engineDir,...spec}=json(path.join(dir,'spec.json'));
+    const archive=path.join(root,'tools/lab/archive/v053');
+    const oldKey=hashValue([hashValue(spec),spec.engineVersion,...['sim.mjs','worker.mjs'].map(file=>readFileSync(path.join(archive,file),'utf8'))]);
+    if(fingerprint===oldKey)return path.join(archive,'worker.mjs');
+  }
+  return path.join(root,'tools/lab/worker.mjs');
+}
 function schedule(){
   const rows=store.db.prepare('SELECT id FROM jobs ORDER BY created').all();
   let active=0;const wait=[];
@@ -106,7 +128,7 @@ function schedule(){
   }
   for(const [id,dir,file,s] of wait.slice(0,Math.max(0,2-active))){
     const fd=openSync(path.join(dir,'worker.log'),'a',0o600);
-    const child=spawn(process.execPath,['--max-old-space-size=320',path.join(root,'tools/lab/worker.mjs'),dir],{stdio:['ignore',fd,fd],env:{PATH:process.env.PATH},detached:true});
+    const child=spawn(process.execPath,['--max-old-space-size=320',runnerFor(dir),dir],{stdio:['ignore',fd,fd],env:{PATH:process.env.PATH},detached:true});
     closeSync(fd);processes.set(id,child);atomic(file,{...s,pid:child.pid,desired:'run'});child.unref();
     child.once('exit',code=>{processes.delete(id);const status=json(path.join(dir,'progress.json'),{}),ctl=json(file,{});
       if(code!==0&&!['paused','completed','failed','error'].includes(status.status))atomic(path.join(dir,'progress.json'),{...status,status:'error',reason:'워커 종료 '+code});
@@ -120,8 +142,10 @@ function startJob(p){
   const id=randomUUID(),dir=jobDir(id);mkdirSync(dir,{recursive:true,mode:0o700});
   try{store.transaction(()=>{
     const s=store.get();check(s.rev===p.rev,'LAB 버전 충돌',409);
-    const spec={mode:p.mode,pairs:p.pairs,seed:p.seed,stage:p.stage??null,units:store.units(s.lab),economy:store.economy(s.lab)||store.defaultEconomy,baseline:store.units(s.anchor),rules:s.rules,
+    const spec={factionIds:activeFleets().map(p=>p.id),mirrors:true,mode:p.mode,pairs:p.pairs,seed:p.seed,stage:p.stage??null,units:store.units(s.lab),economy:store.economy(s.lab)||store.defaultEconomy,baseline:store.units(s.anchor),rules:s.rules,
       engineDir:store.build.dir,engineVersion:s.engine,balanceVersion:s.lab,buildVersion:s.build};
+    const runner=path.join(dir,'runner');mkdirSync(runner,{mode:0o700});
+    for(const name of ['sim.mjs','worker.mjs'])copyFileSync(path.join(root,'tools/lab',name),path.join(runner,name));
     atomic(path.join(dir,'spec.json'),spec);atomic(path.join(dir,'control.json'),{desired:'run'});
     store.db.prepare('INSERT INTO jobs VALUES(?,?,?,?)').run(id,JSON.stringify({mode:p.mode,balanceVersion:s.lab,engineVersion:s.engine,buildVersion:s.build,pairs:p.pairs,seed:p.seed}),s.epoch,new Date().toISOString());
   })}catch(e){rmSync(dir,{recursive:true,force:true});throw e}
@@ -142,6 +166,7 @@ function compare(from,to){
   row('트루퍼','생산 비용',x.recruitCost,y.recruitCost);
   y.capacity.forEach((v,i)=>row('캐리어 Lv.'+(i+1),'수용량',x.capacity[i],v));
   y.expansionCost.forEach((v,i)=>row('캐리어 Lv.'+(i+1),'확장 비용',x.expansionCost[i],v));
+  for(const [id,params] of Object.entries(y.factions||{}))for(const [k,v] of Object.entries(params))row(id,k,x.factions?.[id]?.[k],v);
   return changes;
 }
 async function approval(p){

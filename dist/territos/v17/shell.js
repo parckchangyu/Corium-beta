@@ -1,4 +1,8 @@
 const symbols={
+ stats:'<path d="M4 20h16M6 16v-4m6 4V5m6 11V9"/>',
+ link:'<path d="m6 15-2 2a3 3 0 0 0 4 4l5-5a3 3 0 0 0 0-4m5-3 2-2a3 3 0 0 0-4-4l-5 5a3 3 0 0 0 0 4m-3 4 8-8"/>',
+ loot:'<path d="m12 2 8 6-2 10-6 4-6-4L4 8zM8 10l4-3 4 3-4 6z"/>',
+ sprout:'<path d="M5 19C2 6 12 6 21 3c0 10-5 16-13 14m-5 4 12-11"/>',
  brand:'<path fill="currentColor" stroke="none" d="M11 1 6 12 1 16l10 7-4-9 6-9 7 9-5 3 2 4 7-6L15 1z"/>',
  mission:'<path d="m12 2 8 18-8-4-8 4zM12 8v8"/>',deck:'<path d="m3 9 9-5 9 5-9 5zM3 13l9 5 9-5M3 17l9 5 9-5"/>',
  crate:'<path d="m3 7 9-4 9 4v12l-9 3-9-3zM3 7l9 4 9-4M12 11v11m-5-17 10 4v4"/>',
@@ -22,7 +26,7 @@ const symbols={
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
-const tokenUrl=(u,back=false)=>tokenBase+(back?u.faction+'-back':u.id)+'.webp';
+const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back:u.id+'.webp');
 
 const pane=$('menuPanel');
 function toggleAudio(){mute=!mute;sound=!mute;save();syncSoundPreference();renderMenu()}

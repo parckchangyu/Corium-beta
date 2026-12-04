@@ -14,18 +14,14 @@ const sha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const marker = 'corium-release.json';
 const statFields = new Set(['hp','atk','defense','spd','mov','rng','cost']);
 const numericLimits = {hp:[1,1000000],atk:[1,100000],defense:[0,.99],spd:[1,10000],mov:[1,8],rng:[1,16],cost:[0,100000]};
-const unitIds = ['U','B','A'].flatMap(prefix=>Array.from({length:20},(_,i)=>prefix+String(i+1).padStart(2,'0')));
 const sourceFiles = [
   'index.html','assets/Pretendard-LICENSE.txt','assets/PretendardVariable.woff2','assets/territos-v13.png',
   ...['corium-cues.mp3','violet-tide.m4a','CREDITS.txt'].map(f=>'assets/audio/'+f),
   ...['manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(f=>'assets/identity/public/'+f),
-  ...['battle.css','command.css','captains.js','legacy.js','commander.js','battle-v15.js','union.jpg','black_comet.jpg','astra.jpg'].map(f=>'territos/'+f),
+  ...['battle.css','command.css','captains.js','legacy.js','commander.js','battle-v15.js'].map(f=>'territos/'+f),
   ...['interface.css','landscape.css','landscape.js','portraits.js','terrain.js','ships.js','figures.js','world.js','outcrops.png'].map(f=>'territos/v16/'+f),
   ...['command.css','territos-orbit.webp','season.js','shell.js','tactics.js','combat-art.js','coastal-island.js','sound.js'].map(f=>'territos/v17/'+f),
   ...['current.webp','minerals.png','island-ground.webp','quarry-deck.webp','quarry-surround.webp','core-deck.webp','core-surround.webp','grove-deck.webp','grove-surround.webp'].map(f=>'territos/v17/terrain/'+f),
-  ...unitIds.flatMap(id=>['portraits','tokens'].map(group=>'territos/v17/'+group+'/'+id+'.webp')),
-  ...['union','black_comet','astra'].map(f=>'territos/v17/tokens/'+f+'-back.webp'),
-  ...['U','B','A'].map(f=>'territos/v17/figures/'+f+'.webp')
 ].sort();
 const oldScores=['territos-exploration','tidemark-shift'];
 const sectorScores=['first-light','oxide-freight','sapwood-echo','core-watcher'];
@@ -33,17 +29,25 @@ async function gameFiles(dir){
   const audio=(await regularFile(dir,'territos/v17/sound.js')).toString();
   const scores=audio.includes("'first-light'")?sectorScores:oldScores;
   const html=(await regularFile(dir,'index.html')).toString();
+  const roster=canonicalUnits((await regularFile(dir,'territos/captains.js')).toString());
+  if(roster.some(u=>!(/^[A-Z][A-Z0-9_]*[0-9]$/.test(u.id)&&/^[a-z][a-z0-9_]*$/.test(u.faction))))throw Error('Invalid art identifier');
+  const unitIds=roster.map(u=>u.id),factions=[...new Set(roster.map(u=>u.faction))];
+  const rigs=[...new Set(unitIds.map(id=>id[0]))];
+  const art=[...factions.map(f=>'territos/'+f+'.jpg'),
+    ...unitIds.flatMap(id=>['portraits','tokens'].map(group=>'territos/v17/'+group+'/'+id+'.webp')),
+  ...factions.map(f=>'territos/v17/tokens/'+f+'-back.webp'),
+  ...rigs.map(f=>'territos/v17/figures/'+f+'.webp')];
   const motion=html.includes('v17/elite-motion.js')?[
     'territos/v17/elite-motion.js','territos/v17/figures/rig.js','territos/v17/figures/hulls.js',
-    ...['U','B','A'].map(k=>'territos/v17/figures/'+k+'-rig.webp'),
-    ...['union','black_comet','astra'].flatMap(id=>[
+    ...rigs.map(k=>'territos/v17/figures/'+k+'-rig.webp'),
+    ...factions.flatMap(id=>[
       'territos/v17/figures/'+id+'-hulls.webp',
       ...Array.from({length:7},(_,i)=>'territos/v17/figures/'+id+'-crew-'+i+'.webp')
     ])
   ]:[];
   if(html.includes('v17/figures/berths.webp'))motion.push('territos/v17/figures/berths.webp');
-  const packages=html.includes('factions/registry.js')?['territos/factions/registry.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js']:[];
-  return [...sourceFiles,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const packages=[...html.matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(match=>match[1]);
+  return [...sourceFiles,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {

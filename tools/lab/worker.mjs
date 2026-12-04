@@ -2,7 +2,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,openSync,fsyncSync,closeSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {engineSignature,hashValue,scenarioFor,shippedDist,simulate,matchTally,factions} from './sim.mjs';
+import {engineSignature,hashValue,scenarioFor,shippedDist,simulate,matchTally} from './sim.mjs';
 
 const fields=new Set(['atk','hp','defense','rng','mov','spd','cost']);
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
@@ -18,8 +18,9 @@ export function validateSpec(spec){
   if(spec.stage!=null&&(!Number.isInteger(spec.stage)||spec.stage<1||spec.stage>10))throw Error('stage outside season');
   if(spec.policy!=null&&!['campaign-ai','interdiction'].includes(spec.policy))throw Error('unknown controller');
   if(spec.maxSeconds!=null&&(!Number.isFinite(spec.maxSeconds)||spec.maxSeconds<=0||spec.maxSeconds>4550))throw Error('invalid match duration');
-  if(!Array.isArray(spec.units)||spec.units.length!==60||new Set(spec.units.map(u=>u.id)).size!==60)throw Error('expected 60 unique elites');
-  for(const f of factions)if(spec.units.filter(u=>u.faction===f).length!==20)throw Error('expected twenty elites per faction');
+  if(!Array.isArray(spec.units)||!spec.units.length||new Set(spec.units.map(u=>u.id)).size!==spec.units.length)throw Error('expected unique elite IDs');
+  const ids=spec.factionIds||[...new Set(spec.units.map(u=>u.faction))];
+  if(ids.length<2||ids.some(id=>spec.units.filter(u=>u.faction===id).length<8))throw Error('Each playable faction needs a full deck');
   for(const u of spec.units)for(const field of fields){
     if(!Number.isFinite(u[field])||u[field]<(field==='defense'||field==='cost'?0:1)||(field==='defense'&&u[field]>=1))throw Error('invalid elite stat: '+u.id+'/'+field);
   }
@@ -29,6 +30,7 @@ function proposals(spec,summary){
   const proposals=[];
   const matchups=Object.entries(summary.matchups).filter(([,g])=>g.pairs>=6).sort((a,b)=>Math.abs(b[1].pairedRate-.5)-Math.abs(a[1].pairedRate-.5));
   for(const [key,g] of matchups){
+    if(key.split('/')[0]===key.split('/')[1])continue;
     const target=spec.targets?.[key]??.5;
     if(!(target>=0&&target<=1))throw Error('invalid target');
     if(g.pairedCI95[0]<=target&&g.pairedCI95[1]>=target)continue;

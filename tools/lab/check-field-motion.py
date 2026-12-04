@@ -12,7 +12,7 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-def play(page, width, height):
+def play(page, width, height, capture=None):
     page.locator('#homeStart').tap()
     page.locator('#go').tap()
     page.wait_for_function('state.elapsed > .1')
@@ -68,11 +68,87 @@ def play(page, width, height):
           dispatch('touchstart',80);dispatch('touchmove',30);dispatch('touchend',0);
           return zoomed>before&&currentZoom()===before
         }""")
-    for selector in ['[data-slot="0"]','[data-info="U01"]','#flipToken','#inspectClose','[data-deploy="U01"]']:
+    # Flip and inspect without spending a deployment, then exercise pickup cancellation and drop.
+    for selector in ['[data-slot="0"]','[data-info="U01"]','#flipToken','[data-skill=passive]']:
         page.locator(selector).tap()
-    foot=page.evaluate('worldPoint(3,7)')
-    page.touchscreen.tap(foot['x'],foot['y'])
-    assert page.evaluate("state.corium[0]===1650&&state.captains.some(c=>c.live&&c.id==='U01'&&!c.side)")
+    assert '협동' in page.locator('.skillNote').inner_text()
+    page.locator('#inspectClose').tap()
+    page.locator('[data-deploy="U01"]').tap()
+    page.locator('#aimCancel').tap()
+    chromium=page.context.browser.browser_type.name=='chromium'
+    def drag(target, cancel=False):
+        box=page.locator('[data-deploy="U01"]').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        def pointer(kind,px,py):
+            if chromium:
+                points=[] if kind in ('touchEnd','touchCancel') else [{'x':px,'y':py,'id':1}]
+                session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
+            elif kind=='touchStart':
+                page.mouse.move(px,py)
+                page.mouse.down()
+            elif kind=='touchMove':page.mouse.move(px,py)
+            elif kind=='touchCancel':
+                page.evaluate("window.dispatchEvent(new Event('blur'))")
+                page.mouse.up()
+            else:page.mouse.up()
+        pointer('touchStart',x,y)
+        pointer('touchMove',x,y-30)
+        page.wait_for_function("document.querySelector('.heldToken') && selectedTag==='U01'")
+        assert page.evaluate("getComputedStyle($('drawer')).pointerEvents==='none' && getComputedStyle(document.querySelector('.heldToken')).pointerEvents==='none'")
+        point=page.evaluate('xy=>worldPoint(...xy)',target)
+        pointer('touchMove',point['x'],point['y'])
+        if capture and not cancel:page.screenshot(path=str(capture/'deploy-drag.png'))
+        pointer('touchCancel' if cancel else 'touchEnd',point['x'],point['y'])
+        assert page.locator('.heldToken').count()==0
+    drag([3,7],True)
+    drag([3,3])
+    assert page.evaluate("state.corium[0]===2000&&drawer&&state.hand.includes('U01')")
+    drop=page.evaluate("""() => {
+      const places=border(0).filter(t=>deploymentCell(0,t)).map(t=>({t,p:worldPoint(t.x,t.y)}))
+        .filter(({p})=>p.x>0&&p.x<W&&p.y>0&&p.y<H);
+      const hit=places.find(({p})=>document.elementFromPoint(p.x,p.y)?.closest('#drawer'));
+      return hit?[hit.t.x,hit.t.y]:[3,7];
+    }""")
+    drag(drop)
+    assert page.evaluate("state.corium[0]===1650&&state.captains.filter(c=>c.live&&c.id==='U01'&&!c.side).length===1")
+    page.locator('[data-slot="0"]').tap()
+    page.locator('[data-info-elite=stats]').tap()
+    assert page.locator('#elitePopover').is_visible()
+    page.evaluate("""window.ally=makeCaptain('U02',0,selection.x,selection.y-1);
+      state.captains.push(ally);updateHUD()""")
+    assert '+' in page.locator('#elitePopover').inner_text()
+    if capture:page.screenshot(path=str(capture/'elite-stats.png'))
+    page.locator('[data-info-elite=passive]').tap()
+    assert page.locator('.passiveRow').count()==1
+    if capture:page.screenshot(path=str(capture/'elite-passive.png'))
+    page.evaluate("""for(const id of ['qa-a','qa-b'])FieldAbilities.registerPassive({id,name:id,icon:'link',describe:()=>id,scope:'personal'});
+      selection.personalPassives=['qa-a'];updateHUD()""")
+    assert page.locator('.passiveRow').count()==2
+    page.evaluate("selection.personalPassives.push('qa-b');updateHUD()")
+    assert page.locator('.passiveRow').count()==3
+    box=page.locator('#elitePopover').bounding_box()
+    assert box['x']>=0 and box['y']>=0 and box['x']+box['width']<=width+1
+    page.locator('[data-skills]').tap()
+    assert '개발 예정' in page.locator('#elitePopover').inner_text()
+    before=page.locator('[data-mode=move]').bounding_box()
+    page.evaluate("state.captains=state.captains.filter(c=>c!==ally);phaseAction()")
+    assert page.locator('[data-mode=move]').is_disabled()
+    assert page.locator('[data-mode=attack]').is_disabled()
+    assert page.evaluate("selection.id==='U01'&&popup==='captain'")
+    after=page.locator('[data-mode=move]').bounding_box()
+    assert abs(before['x']-after['x'])<=1 and abs(before['y']-after['y'])<=1
+    page.evaluate("""FieldAbilities.registerSkill({id:'qa-shield',target:'self',cooldownRounds:1,apply:()=>{}});
+      selection.skillId='qa-shield';updateHUD()""")
+    page.locator('[data-skills]').tap()
+    page.evaluate("realTick(.05);realTick(.05)")
+    button=page.locator('[data-skills]')
+    assert button.get_attribute('data-status')=='COOLDOWN'
+    first=button.evaluate("b=>b.style.getPropertyValue('--charge')")
+    page.evaluate("for(let i=0;i<10;i++)realTick(.05)")
+    assert button.evaluate("b=>b.style.getPropertyValue('--charge')")!=first
+    page.evaluate("""commandStart();state.ready=[true,true];realTick(.05);
+      if(FieldAbilities.status(selection).name!=='READY')throw Error('cooldown');commandStart();delete selection.skillId;
+      state.hand=['U09'];hidePanels()""")
     touch_hull()
     for selector in ['[data-carrier-page=recall]','[data-recall=U01]','[data-carrier-page=ops]']:
         page.locator(selector).tap()
@@ -124,11 +200,26 @@ def play(page, width, height):
     page.emulate_media(reduced_motion='reduce')
     page.wait_for_function('viewEnv().reduced')
 
+def check_registry_menu(page):
+    # Inject only into this isolated browser page. Old profile data is read through the real loader.
+    page.evaluate("""() => {
+      for(const [id,prefix,released] of [['qa_delta','D',true],['qa_eclipse','E',false]]){
+        const originals=FactionRegistry.roster('union').slice(0,9);
+        const rows=originals.map((u,i)=>({...u,id:prefix+(11+i),faction:id}));
+        UNITS.push(...rows);FactionRegistry.register({...FactionRegistry.get('union'),id,elites:rows.map(u=>u.id),released});
+      }
+      loadProfile(activeProfile);showMenu('deck');
+    }""")
+    assert page.locator('[data-f=qa_delta]').count()==1 and page.locator('[data-f=qa_eclipse]').count()==0
+    page.evaluate("showMenu('shop')")
+    assert page.locator('[data-pack=qa_delta]').count()==2 and page.locator('[data-pack=qa_eclipse]').count()==0
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('browser',choices=['chromium','webkit'])
     parser.add_argument('--source',default=str(ROOT/'dist'))
     parser.add_argument('--executable')
+    parser.add_argument('--capture',type=Path)
     args=parser.parse_args()
     source=args.source
     server=None
@@ -145,10 +236,14 @@ def main():
             page.on('pageerror',lambda exc: errors.append(str(exc)))
             page.on('response',lambda r: errors.append(f'{r.status} {r.url}') if r.status>=400 and 'favicon' not in r.url else None)
             page.goto(source,timeout=60000)
-            play(page,width,height)
+            if args.capture:args.capture.mkdir(parents=True,exist_ok=True)
+            play(page,width,height,args.capture)
+            # Isolated mock packages reuse shipped images through the test browser's routing.
+            page.route('**/tokens/D*.webp',lambda route:route.fulfill(body=(ROOT/'dist/territos/v17/tokens/U01.webp').read_bytes(),content_type='image/webp'))
+            check_registry_menu(page)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'zoom bounds, deployment, withdrawal, relocation, assets, pause, rotation and picking passed')
+                  'drag/cancel/drop, passive and stat popovers, cooldown, phase selection, recall, relocation, zoom and rotation passed')
             browser.close()
     finally:
         if server:server.shutdown()

@@ -143,3 +143,19 @@ test('choose one candidate on training evidence, validate once on unseen scenari
   }
   assert.equal(config.units.find(r=>r.id===u.id).hp,u.hp);
 });
+
+test('the registry schedules every duel and mirror with four and five unequal faction pools',()=>{
+  for(const n of [4,5]){
+    const factionIds=Array.from({length:n},(_,i)=>'fleet'+i);
+    const units=factionIds.flatMap((f,i)=>Array.from({length:8+i},(_,j)=>({id:f+j,faction:f})));
+    const seen=new Set();
+    for(let i=0;i<n*(n+1)/2;i++){
+      const options={units,factionIds,mirrors:true,seed:9};
+      const a=scenarioFor(options,i,0),b=scenarioFor(options,i,1);
+      seen.add(a.teams.slice().sort().join('/'));
+      if(a.teams[0]===a.teams[1]){assert.notDeepEqual(a.decks[0],a.decks[1]);assert.deepEqual(a.decks,b.decks.slice().reverse())}
+      assert.deepEqual(b.teams,a.teams.slice().reverse());assert.deepEqual(a.decks.map(d=>d.length),[8,8]);
+    }
+    assert.equal(seen.size,n*(n+1)/2);
+  }
+});

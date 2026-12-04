@@ -8,10 +8,10 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile('w+') as log:
  try:
   for _ in range(100):
    log.seek(0);lines=log.read()
-   if '/lab/ port ' in lines:break
+   if 'CORIUM BETA port ' in lines:break
    if proc.poll() is not None:raise RuntimeError(lines)
    time.sleep(.1)
-  port=lines.split('/lab/ port ')[1].split()[0];url='http://127.0.0.1:'+port
+  port=lines.split('CORIUM BETA port ')[1].split()[0];url='http://127.0.0.1:'+port
   with sync_playwright() as pw:
    engine=getattr(pw,a.browser);br=engine.launch(**({'executable_path':a.executable} if a.executable else {}));context=br.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True);page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    assert page.request.get(url+'/api/state').status==401
@@ -20,6 +20,12 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile('w+') as log:
    s=get();old=s['playUrl'];assert len(s['labRows'])==60
    assert page.request.post(url+'/api/reset',data={'rev':s['rev']}).status==403
    page.locator('[data-tab=editor]').click();hp=s['labRows'][0]['hp'];page.locator('#edit input').fill(str(hp+1));page.locator('#edit button').click();expect(page.locator('#values')).to_contain_text(str(hp+1));assert get()['beta']==s['beta']
+   page.get_by_text('세력 공통 패시브',exact=True).click()
+   form=page.locator('#factionForm')
+   form.locator('[name=perAlly]').fill('6')
+   form.locator('button').click()
+   page.wait_for_function("()=>state.labEconomy.factions.union.perAlly===.06")
+   assert get()['beta']==s['beta']
    page.get_by_text('트루퍼 생산 및 캐리어 수용량',exact=True).click()
    econ=page.locator('#economyForm')
    econ.locator('[name=recruitCost]').fill('57');econ.locator('[name=capacity]').fill('6');econ.locator('[name=expansionCost]').fill('165')
@@ -34,7 +40,7 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile('w+') as log:
    if a.screenshot:page.screenshot(path=a.screenshot)
    page.locator('.play').click();page.set_viewport_size({'width':844,'height':390});page.locator('#homeStart').click();page.locator('#go').click();page.wait_for_function('typeof state==="object" && state?.elapsed>.3')
    assert page.evaluate('state.balanceVersion')==get()['beta']
-   assert page.evaluate('state.economy.recruitCost===57 && troopCapacity(0)===6 && troopUpgradePrice(0,2)===165')
+   assert page.evaluate('state.factionBalance.union.perAlly===.06 && state.economy.recruitCost===57 && troopCapacity(0)===6 && troopUpgradePrice(0,2)===165')
    page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(180);f=page.evaluate('state.elapsed');page.wait_for_timeout(550);assert page.evaluate('state.elapsed')==f
    page.set_viewport_size({'width':844,'height':390});page.wait_for_function('state.elapsed>'+str(f))
    assert errors==[],errors

@@ -1,4 +1,41 @@
 {
-  "version": "5cceb05f0aa2aa4585638c1ac27767fec886f95be4df03ee93fda9fda683ee64",
-  "economy": null
+  "version": "a33db847671a988ada92efa4c33fdd49f3a4c84eb18c1f9b983132a47efb364b",
+  "economy": {
+    "recruitCost": 50,
+    "capacity": [
+      5,
+      8,
+      11,
+      14,
+      17,
+      20,
+      23,
+      26,
+      29,
+      32
+    ],
+    "expansionCost": [
+      150,
+      200,
+      270,
+      370,
+      500,
+      670,
+      910,
+      1230,
+      1650
+    ],
+    "factions": {
+      "union": {
+        "perAlly": 0.05,
+        "maxBonus": 0.1
+      },
+      "black_comet": {
+        "cargoRate": 1
+      },
+      "astra": {
+        "healRate": 0.04
+      }
+    }
+  }
 }

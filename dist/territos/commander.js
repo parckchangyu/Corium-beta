@@ -105,7 +105,7 @@ function pickFighter(id){let u=unitById(id),owned=profileData.owned?.[u.faction]
 function packOffer(faction,quantity=1){if(!activeProfile)return;let per=faction==='mixed'?80:120,total=per*quantity;let credits=profileData.credits||0;if(!profileData.master&&credits<total){rejectAction('보급 크레딧이 부족해');return}if(!profileData.master)profileData.credits-=total;let pool=faction==='mixed'?FactionRegistry.active().flatMap(p=>FactionRegistry.roster(p.id)):FactionRegistry.roster(faction);let results=[];for(let i=0;i<quantity;i++){let u=pool[Math.floor(Math.random()*pool.length)];let arr=profileData.owned[u.faction]||[];let duplicate=arr.includes(u.id);if(!duplicate)arr.push(u.id);else if(!profileData.master)profileData.credits+=40;profileData.owned[u.faction]=arr;results.push({id:u.id,duplicate})}storeProfile();showReveal(results,0);uiSound('confirm')}
 function canLaunch(){return deck.length===8&&new Set(deck).size===8&&deck.every(id=>unitById(id)?.faction===prefFaction&&(profileData.owned[prefFaction]||[]).includes(id))}
 const startBase=start;
-start=function(){if(!canLaunch())return toast('동일 세력 보유 엘리트 8명을 편성해야 출전 가능');storeProfile();startBase()};
+start=function(scenario){if(!canLaunch())return toast('동일 세력 보유 엘리트 8명을 편성해야 출전 가능');storeProfile();startBase(scenario)};
 const endBase=end;
 end=function(){let prev=state?.winner;endBase();if(prev===null&&state?.winner===0&&activeProfile){profileData.credits=(profileData.credits||0)+150;storeProfile();renderMenu()}};
 

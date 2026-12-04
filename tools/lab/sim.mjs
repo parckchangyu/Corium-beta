@@ -5,14 +5,17 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 
 export const shippedDist=fileURLToPath(new URL('../../dist/',import.meta.url));
-const registryFiles=['territos/factions/registry.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js'];
-function installedRegistry(dir){return existsSync(path.join(dir,registryFiles[0]))?registryFiles:[]}
+const registryFiles=['territos/factions/registry.js','territos/factions/abilities.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js'];
+function installedRegistry(dir){
+  const html=path.join(dir,'index.html');
+  if(existsSync(html))return [...readFileSync(html,'utf8').matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(m=>m[1]);
+  return existsSync(path.join(dir,registryFiles[0]))?registryFiles:[];
+}
 export function readFactions(dir=shippedDist){
   const roster=readRoster(dir), modules=installedRegistry(dir);
   if(!modules.length)return [...new Set(roster.map(u=>u.faction))].map(id=>({id,elites:roster.filter(u=>u.faction===id).map(u=>u.id)}));
   return JSON.parse(vm.runInNewContext(modules.map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n')+';JSON.stringify(FactionRegistry.active())',{UNITS:roster}));
 }
-export const factions=readFactions().map(p=>p.id);
 const oldEngineFiles=['territos/v17/season.js','territos/v17/combat-art.js','territos/battle-v15.js'];
 export const engineFiles=[...registryFiles,...oldEngineFiles];
 const filesFor=dir=>[...installedRegistry(dir),...oldEngineFiles];
@@ -22,7 +25,9 @@ export function readRoster(dir=shippedDist){
 }
 export function readEconomy(dir=shippedDist){
   const source=readFileSync(path.join(dir,'territos/v17/season.js'),'utf8');
-  return JSON.parse(vm.runInNewContext(source+';JSON.stringify(defaultTrooperEconomy())'));
+  const economy=JSON.parse(vm.runInNewContext(source+';JSON.stringify(defaultTrooperEconomy())'));
+  if(installedRegistry(dir).length)economy.factions=Object.fromEntries(readFactions(dir).map(p=>[p.id,p.balance]));
+  return economy;
 }
 export function engineSignature(dir=shippedDist){
   const hash=createHash('sha256');
@@ -41,24 +46,33 @@ export function seeded(seed){
     return ((n^n>>>14)>>>0)/4294967296;
   };
 }
+export function matchupsFor(ids,mirrors=true){
+  const rows=[];
+  for(let gap=1;gap<=Math.floor(ids.length/2);gap++)for(let i=0;i<(gap*2===ids.length?gap:ids.length);i++)rows.push([ids[i],ids[(i+gap)%ids.length]]);
+  if(mirrors)for(const id of ids)rows.push([id,id]);
+  return rows;
+}
 export function scenarioFor(spec,pair,leg,partition='train'){
   if(!['train','holdout'].includes(partition)||![0,1].includes(leg))throw Error('Invalid paired scenario');
   const seed=keyedSeed(partition,spec.seed,pair);
   const random=seeded(seed);
-  const matchup=[['union','black_comet'],['black_comet','astra'],['astra','union']][pair%3];
+  const ids=spec.factionIds||[...new Set(spec.units.map(u=>u.faction))];
+  const rows=matchupsFor(ids,spec.mirrors===true);
+  const matchup=rows[pair%rows.length];
   const stage=spec.stage??(1+Math.floor(random()*10));
   const site=Math.floor(random()*4);
   const firstSide=Math.floor(random()*2);
   const teams=leg?[...matchup].reverse():matchup.slice();
-  const decks=teams.map(team=>{
+  const contestants=teams.map((team,i)=>teams[0]===teams[1]?team+'/'+(leg?1-i:i):team);
+  const decks=teams.map((team,i)=>{
     const pool=spec.units.filter(u=>u.faction===team).map(u=>u.id);
-    const choose=seeded(keyedSeed(seed,team,'deck'));
+    const choose=seeded(keyedSeed(seed,contestants[i],'deck'));
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(choose()*(i+1));[pool[j],pool[i]]=[pool[i],pool[j]]}
     return pool.slice(0,8);
   });
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
-    ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:teams.map(team=>keyedSeed(seed,team,'shuffle')),
-    policy:spec.policy||((Math.floor(pair/3)%4===3)?'campaign-ai':'interdiction'),
+    ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
+    policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
     maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.63',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
@@ -78,6 +92,7 @@ export function driveMatch(options) {
         state.upgrades,state.hand,state.enemyHand,state.library,state.enemyLibrary,state.ready,
         state.captains.map(u=>[u.id,u.side,u.x,u.y,u.curhp,u.live,u.order?.kind,u.order?.target?.id,u.order?.to,u.guard,...(u.route?[u.route,u.walkIndex,u.shotsFired]:[])]),
         state.troops.map(t=>[t.side,t.x,t.y,t.hp,t.carry,t.mine,t.progress,t.move,t.mode]),state.events];
+      if(state.cooldowns)summary.push(state.teams,state.cooldowns,state.passiveMetrics,state.captains.map(u=>[u.lastResonance,u.teamBonus]));
       const bytes=JSON.stringify(summary);let hash=2166136261;
       for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes.charCodeAt(i),16777619);
       snapshots.push([tickIndex,(hash>>>0).toString(16).padStart(8,'0')]);
@@ -127,6 +142,9 @@ export function driveMatch(options) {
     return {outcome,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
       reason:state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal',
       snapshots,round:state.round,seconds:ticks*BATTLE_STEP,corium:state.corium.slice(),deployed:state.captains.map(c=>c.id),
+      ...(state.passiveMetrics?{passives:state.passiveMetrics,
+        survival:state.captains.map(c=>({id:c.id,role:c.role,seconds:(c.removedAt??state.elapsed)-c.deployedAt})),
+        deposits:state.deposits||[0,0],lostCargo:state.lostCargo||0}:{}),
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{Math.random=originalRandom}
 }
@@ -180,13 +198,28 @@ export function matchTally(){
   const counts={win:0,loss:0,draw:0,timeout:0,error:0};
   const groups={},boss={},seats={},first={},stages={},policies={},units={},duelUnits={},paired={};
   const pending=new Map();
-  let matches=0;
+  let matches=0,measured=0,seconds=0,gap=0,lostCargo=0;
+  const passives={},lifetimes={},economy={},byFaction={},byLength={};
   function add(r){
     matches++;
     counts[r.outcome]++;
     const key=r.matchup.join('/'),back=reverseOutcome[r.outcome];
-    const result=r.teams[0]===r.matchup[0]?r.outcome:back;
+    const mirror=r.matchup[0]===r.matchup[1];
+    const result=(mirror?r.leg===0:r.teams[0]===r.matchup[0])?r.outcome:back;
     const bossStage=r.stage===10;
+    if(r.passives){
+      measured++;seconds+=r.seconds;gap+=Math.abs(r.corium[1]-r.corium[0]);lostCargo+=r.lostCargo;
+      for(const [k,v] of Object.entries(r.passives)){
+        const p=passives[k]??={count:0,total:0,roles:{}};
+        p.count+=v.count;p.total+=v.total;
+        for(const [role,values] of Object.entries(v.roles)){const x=p.roles[role]??={count:0,total:0};x.count+=values.count;x.total+=values.total}
+      }
+      for(const u of r.survival){const x=lifetimes[u.id]??={n:0,seconds:0};x.n++;x.seconds+=u.seconds}
+      for(let side=0;side<2;side++){
+        const id=r.teams[side],x=economy[id]??={n:0,balance:0,deposits:0};x.n++;x.balance+=r.corium[side];x.deposits+=r.deposits[side];
+        if(!bossStage){addGroup(byFaction,id,side===0?r.outcome:back);addGroup(byLength,id+'/'+(r.seconds<600?'early':'long'),side===0?r.outcome:back)}
+      }
+    }
     // A01 joins the second seat on the boss stage, even when neither fleet is Astra.
     // Report those campaign battles separately from the faction duel objective.
     addGroup(bossStage?boss:groups,key,result);
@@ -220,9 +253,9 @@ export function matchTally(){
       const margin=g.pairs?Math.sqrt(Math.log(40)/(2*g.pairs)):1;
       g.pairedCI95=g.pairs?[Math.max(0,g.pairedRate-margin),Math.min(1,g.pairedRate+margin)]:null;
     }
-    const observed=Object.values(matchups).filter(g=>g.pairs);
+    const observed=Object.entries(matchups).filter(([key,g])=>g.pairs&&key.split('/')[0]!==key.split('/')[1]).map(([,g])=>g);
     const imbalance=observed.length?observed.reduce((n,g)=>n+Math.abs(g.pairedRate-.5),0)/observed.length:null;
-    return {matches,counts:{...counts},matchups,bossMatchups:reportGroups(boss),byStage:reportGroups(stages),byPolicy:reportGroups(policies),
+    return {telemetry:{matches:measured,meanSeconds:measured?seconds/measured:null,meanGap:measured?gap/measured:null,lostCargo,passives,lifetimes,economy,byFaction:reportGroups(byFaction),byLength:reportGroups(byLength)},matches,counts:{...counts},matchups,bossMatchups:reportGroups(boss),byStage:reportGroups(stages),byPolicy:reportGroups(policies),
       bySite:reportGroups(seats),byInitiative:reportGroups(first),deployed:{...units},duelDeployed:{...duelUnits},imbalance};
   }
   return {add,report};

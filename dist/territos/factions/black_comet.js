@@ -22,7 +22,7 @@ FactionRegistry.register({
   },
   "audio": {
     "flip": "coin",
-    "passive": "coin"
+    "passive": "plunder"
   },
   "passives": [
     "plunder"
@@ -34,4 +34,16 @@ FactionRegistry.register({
     "cargoRate": 1
   },
   elites: UNITS.filter(u=>u.faction==='black_comet').map(u=>u.id)
+});
+FieldAbilities.registerPassive({
+  id:'plunder',name:'약탈',icon:'loot',
+  describe:s=>'적재 중인 적 트루퍼를 처치하면 운반 코리움의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다.',
+  events:{kill(killer,victim){
+    if(victim.id||victim.side===killer.side||!victim.carry)return;
+    const amount=victim.carry*FieldAbilities.settings(killer).cargoRate;
+    if(!amount)return;
+    state.corium[killer.side]+=amount;
+    if(state.report&&!killer.side)state.report.loot+=amount;
+    FieldAbilities.cue('plunder',killer,amount,victim);
+  }}
 });

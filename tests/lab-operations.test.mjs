@@ -39,10 +39,13 @@ test('carrier economy travels with LAB edits, promotion, restore and clone',t=>{
   t.after(()=>{store.db.close();rmSync(root,{force:true,recursive:true})});
   const act=(kind,data={})=>store.action(kind,{rev:store.get().rev,...data});
   const old=store.get().beta,edited=structuredClone(store.defaultEconomy);
+  edited.factions.union.perAlly=.065;edited.factions.astra.healRate=.05;
   edited.recruitCost=55;edited.expansionCost[0]=170;edited.capacity[1]=9;
   act('economy',{economy:edited});
   const v=store.get().lab;
   assert.notEqual(v,old);assert.equal(store.get().beta,old);assert.deepEqual(store.economy(v),edited);
+  const badRate=structuredClone(edited);badRate.factions.astra.healRate=-1;
+  assert.throws(()=>act('economy',{economy:badRate}),/패시브/);
   const invalid={...edited,capacity:Array(10).fill(3)};
   assert.throws(()=>act('economy',{economy:invalid}),/수용량/);
   assert.equal(store.get().lab,v);
@@ -51,5 +54,5 @@ test('carrier economy travels with LAB edits, promotion, restore and clone',t=>{
   act('apply-beta',{version:store.get().lab});act('reset');
   assert.equal(store.get().lab,old);assert.deepEqual(store.economy(store.get().beta),edited);
   act('clone',{channel:'BETA'});assert.deepEqual(store.economy(store.get().lab),edited);
-  act('restore',{id:old});assert.equal(store.economy(old),null);
+  act('restore',{id:old});assert.deepEqual(store.economy(old),store.defaultEconomy);
 });

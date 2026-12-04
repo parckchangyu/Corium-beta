@@ -155,3 +155,16 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 @keyframes fieldPhaseIn{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
 
 #modal.open.actionDock{backdrop-filter:none}
+#modal.open.eliteDock{overflow:visible;gap:5px;max-width:calc(100% - 118px);padding:4px 7px;border-bottom-color:#749b94}
+.eliteDock .commandPortrait{width:37px;height:43px;object-fit:cover;object-position:top;border-radius:3px}
+.eliteDock .commandName{max-width:100px;margin-right:5px}.eliteDock .commandName strong{overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.eliteDock .commandActions button{min-width:35px;min-height:39px;position:relative}
+.eliteDock [data-mode=move]{border-left:1px solid #637f805e;padding-left:9px}
+.eliteDock button:disabled{opacity:.37}.eliteDock [data-skills] i{position:relative;display:grid;place-items:center}
+.eliteDock [data-status="COMING SOON"]{color:#a6b4ae}.eliteDock [data-status=COOLDOWN] i:before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(transparent var(--charge),#071118dd 0)}
+.eliteDock [data-skills] em{position:absolute;color:white;font:700 11px system-ui}
+#elitePopover{position:fixed;z-index:12;box-sizing:border-box;width:max-content;max-width:min(254px,90vw);max-height:48vh;overflow:auto;padding:10px 13px;background:#10242cf5;color:#f0f5ea;border:1px solid #668987;border-radius:6px;box-shadow:0 4px 18px #00101970;font-size:12px}
+#elitePopover p,.passiveRow p{margin:3px 0;color:#c1d3ca;line-height:1.45}#elitePopover small{color:#d4b989}
+.statLine{display:flex;justify-content:space-between;gap:20px}.statLine em{font-style:normal}.buff{color:#95e4ae}.debuff{color:#ff9c91}
+.passiveRow{display:flex;align-items:flex-start;gap:8px}.passiveRow+.passiveRow{margin-top:6px}.passiveRow svg{width:20px;height:20px;flex-shrink:0;color:#bdddab}
+@media(max-width:650px){#modal.open.eliteDock{max-width:94%;gap:2px}.eliteDock .commandPortrait{width:29px;height:35px}.eliteDock .commandActions{gap:1px}}
