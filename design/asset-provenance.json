@@ -83,7 +83,7 @@
     },
     {
       "id": "v17-relics", "files": ["dist/territos/v17/tokens/{unit}.webp", "dist/territos/v17/tokens/{faction}-back.webp"],
-      "source": "v0.17 오브제 원화와 해당 ID 초상의 재질별 픽셀 합성", "rights": "프로젝트 제작 내역 · 원본 프롬프트 미수록",
+      "source": "v0.17 오브제 원화와 해당 ID 초상의 재질별 픽셀 합성. 연합군 앞면 전체 부조는 tools/art/bake-union-tags.mjs로 제작", "rights": "프로젝트 제작 내역 · 원본 프롬프트 미수록",
       "prompt": null, "use": "군번줄·주화·나뭇잎의 앞면 60장, 세력별 뒷면 3장"
     },
     {

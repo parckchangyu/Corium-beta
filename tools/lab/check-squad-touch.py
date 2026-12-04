@@ -65,6 +65,23 @@ def run(browser, url, size, out):
     page.locator('#homeStart').tap()
     page.locator('#go').tap()
     page.locator('[data-slot="0"]').tap()
+    page.evaluate("""()=>{state.hand=['U05','B13','A08'];renderDrawer()}""")
+    collection=page.locator('.handToken').evaluate_all("""bs=>bs.map(b=>{
+        const name=b.querySelector('.handName'),face=b.querySelector('.tokenFront');
+        const actions=document.querySelector('.drawerActions').getBoundingClientRect();
+        return [name.textContent,face.contains(name),face.textContent.trim(),name.getBoundingClientRect().bottom<=actions.top+.5]
+    })""")
+    assert [r[0] for r in collection]==['가브리엘 모라이스','거머리','나이세라']
+    assert all(not embedded and '◆' not in text and below for _,embedded,text,below in collection),collection
+    if out:
+        out.mkdir(parents=True,exist_ok=True)
+        page.screenshot(path=str(out/f'hand-{size[0]}.png'))
+    page.locator('[data-info=U05]').tap()
+    assert page.locator('.artifactRead h2').inner_text()=='가브리엘 모라이스'
+    assert '가브리엘' not in page.locator('.artifactArt .tokenFront').inner_text()
+    page.locator('#flipToken').tap()
+    assert page.locator('.etchedID').inner_text()=='U05'
+    page.locator('#inspectClose').tap()
     page.locator('#manifestBtn').tap()
     data = page.locator('.manifestList button').evaluate_all("""items=>items.map(e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.bottom]})""")
     assert len(data)==6 and len(set(row[0] for row in data))==3 and len(set(row[1] for row in data))==2

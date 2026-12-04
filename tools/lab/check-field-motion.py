@@ -391,7 +391,8 @@ def check_combined_orders(page,capture):
         assert page.locator('[data-health]').inner_text().startswith('123 / ')
         portrait.tap()
         dialog=page.get_by_role('dialog')
-        assert dialog.locator('.tokenFront strong').inner_text()==name
+        assert dialog.locator('.artifactRead h2').inner_text()==name
+        assert dialog.locator('.tokenFront strong').count()==0
         assert dialog.locator('.tokenFront img').get_attribute('src').endswith('/'+uid+'.webp')
         assert page.evaluate("document.getElementById('app').inert")
         dialog.locator('#flipToken').tap()

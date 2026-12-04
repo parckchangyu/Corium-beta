@@ -310,13 +310,14 @@ test('one trooper work cycle sounds its contact, lift, first laden step and depo
   assert.deepEqual(JSON.parse(result),{cues:[...Array(5).fill('mineHit'),'pickup','haul','deposit'],amount:50,carrying:0});
 });
 
-test('all token fronts show the same elite name and current deployment cost used by the battle',()=>{
+test('all token fronts reserve their artwork for the portrait and show the pinned deployment cost',()=>{
   const rows=vm.runInNewContext(source('captains.js')+';UNITS');
   const body=source('v17/tactics.js').split('function tokenFront(u,cost=u.cost){')[1].split('function tokenBack')[0];
   const render=vm.runInNewContext('(function tokenFront(u,cost=u.cost){'+body+')',{tokenUrl:u=>u.id});
   for(const u of [...rows,{...rows[0],cost:1234}]){
     const html=render(u);
-    assert.ok(html.includes('<strong>'+u.name+'</strong>'));
+    assert.ok(!html.includes(u.name));
+    assert.ok(!render(u,null).includes('tokenCost'));
     assert.ok(html.includes('출격 비용 '+u.cost+' 코리움'));
     assert.match(html,new RegExp('</i>'+u.cost+'</span>'));
   }
