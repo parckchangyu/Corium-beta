@@ -1,0 +1,50 @@
+name: Publish BETA player
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: beta-github-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm test
+      - run: node tools/build-beta-pages.mjs "$RUNNER_TEMP/beta-player"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: pages-checkout
+      - name: Publish player files and verify the live revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd pages-checkout
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/beta-player/" ./
+          git config user.name 'CORIUM BETA'
+          git config user.email 'corium-dev@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "BETA player from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 8 "https://parckchangyu.github.io/Corium-beta/beta-build.json?revision=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then exit 0; fi
+            sleep 5
+          done
+          exit 1

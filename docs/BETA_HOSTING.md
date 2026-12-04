@@ -1,14 +1,16 @@
 # 독립 BETA 서버와 GitHub 배포
 
-개발 저장소는 [parckchangyu/Corium-beta](https://github.com/parckchangyu/Corium-beta)이고 PUBLIC은 [parckchangyu/Corium](https://github.com/parckchangyu/Corium)이다. 다른 대화에서 비공개 소스를 읽으려면 같은 GitHub 계정의 연결에서 BETA 저장소 접근을 허용한다. 저장소 URL과 `main` 또는 커밋 SHA를 지정한다.
+개발 저장소는 [parckchangyu/Corium-beta](https://github.com/parckchangyu/Corium-beta)이고 PUBLIC은 [parckchangyu/Corium](https://github.com/parckchangyu/Corium)이다.
 
-## 별도 장비 없이 BETA 플레이 주소 만들기
+## GitHub Pages 플레이
 
-[Render에서 BETA 연결](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fparckchangyu%2FCorium-beta)을 열어 GitHub 계정으로 로그인하고 비공개 `Corium-beta` 하나에 접근을 허용한다. 화면에 Free 웹 서비스 하나가 표시되면 `CORIUM_PLAY_PASSWORD`에 직접 정한 12~256자 암호를 입력하고 배포한다. 완료 후 표시되는 HTTPS 주소가 플레이 주소다. 별도 도메인 구매가 필요하지 않다.
+[BETA 플레이](https://parckchangyu.github.io/Corium-beta/)와 [PUBLIC 플레이](https://parckchangyu.github.io/Corium/)는 각각 별도 저장소에서 배포한다. BETA 저장소는 공개되어 다른 대화에서도 같은 GitHub 소스를 열 수 있다. 두 게임은 서로 다른 앱 이름·아이콘·설치 경로·기기 저장 키를 사용한다. BETA 메인 화면의 **기록 이전**에서 기존 BETA 기기 기록을 가져올 수 있다.
 
-Render는 `main` 푸시마다 `npm test`를 수행하고 성공한 코드로 **플레이 서버**를 띄운다. 인증과 게임은 이 주소 안에서 처리된다. 홈 화면 설치와 진행 기록 이전을 지원한다. 무료 서비스는 유휴 후 잠들 수 있어서 첫 접속에는 시간이 걸릴 수 있다. 무료 한도를 유지하려면 결제 수단·유료 인스턴스·유료 디스크를 추가하지 않는다. [Render 무료 서비스 조건](https://render.com/docs/free)
+`main`에 푸시하면 **Publish BETA player**가 무료 표준 GitHub 러너에서 전체 테스트를 실행하고 운영 BETA 스냅샷의 해시와 아트 출처를 검사한다. 플레이 파일만 `gh-pages`에 올리고 GitHub Pages에 새 빌드를 요청한 뒤 실제 배포된 `beta-build.json`의 소스 SHA를 확인한다. 공개 플레이에는 계정이나 별도 서버가 필요하지 않다. 관리자 운영실·인증·시뮬레이션·PUBLIC 배포는 별도 서버에서 관리한다. 운영 데이터를 수정한 뒤 플레이에 적용할 때는 `CORIUM_LAB_DIR`를 운영 데이터 폴더로 지정해 `node tools/lab/export-player.mjs`를 실행하고 BETA 스냅샷 변경을 커밋한다.
 
-무료 호스트의 디스크는 임시다. 플레이 서버에서는 연구소 수정·실험·PUBLIC 배포 경로를 제공하지 않는다. 플레이어의 데이터는 브라우저에, 연구소 원본과 백업은 기존 운영 환경에 유지한다. 게임은 `infra/beta/balance.json`에 지정된 BETA 데이터 해시를 검증하고 시작한다. 후속 밸런스 패치를 플레이 주소에 싣기 전에 운영 데이터 폴더를 `CORIUM_LAB_DIR`로 지정해 `node tools/lab/export-player.mjs`를 실행하고 변경된 스냅샷을 BETA에 커밋한다.
+## 선택 가능한 관리자 전용 배포
+
+별도 비밀번호가 필요한 플레이 환경에는 저장소의 Render Free Blueprint를 선택할 수 있다. GitHub Pages 플레이 주소는 Render에 의존하지 않는다.
 
 ## 주소와 인증
 

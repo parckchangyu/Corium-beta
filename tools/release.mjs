@@ -297,7 +297,7 @@ async function readHead(cwd,ref){
   return oid;
 }
 
-async function checkDistributionRights(release){
+export async function checkDistributionRights(release){
   const provenance=JSON.parse(await fs.readFile(new URL('../design/asset-provenance.json',import.meta.url),'utf8'));
   const recorded=provenance.groups.find(group=>group.id==='v030-first-party-outcrops')?.sha256;
   const unknown=inheritedOreAssets.filter(asset=>!recorded?.['dist/'+asset]||recorded['dist/'+asset]!==release.files[asset]);

@@ -1,9 +1,10 @@
 // Snapshot selection and local save transfer are specific to the BETA server.
 (()=>{
- if(!location.pathname.startsWith('/b/'))return;
- if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
- const playerOnly=document.documentElement.hasAttribute('data-player-only');
- const anchor=document.createElement('a');anchor.textContent=playerOnly?'기록 이전':'BALANCE LAB';anchor.href=playerOnly?'/playtest/transfer.html':'/lab/';anchor.style.cssText='font:700 11px/1.3 system-ui;color:#e0f6ba;white-space:nowrap;text-decoration:none;padding:8px 4px';document.querySelector('.mastEnd')?.prepend(anchor);
+ const pages=document.documentElement.hasAttribute('data-beta-pages');
+ if(!pages&&!location.pathname.startsWith('/b/'))return;
+ if('serviceWorker' in navigator)navigator.serviceWorker.register(pages?'./sw.js':'/sw.js').catch(()=>{});
+ const playerOnly=pages||document.documentElement.hasAttribute('data-player-only');
+ const anchor=document.createElement('a');anchor.textContent=playerOnly?'기록 이전':'BALANCE LAB';anchor.href=pages?'./transfer.html':playerOnly?'/playtest/transfer.html':'/lab/';anchor.style.cssText='font:700 11px/1.3 system-ui;color:#e0f6ba;white-space:nowrap;text-decoration:none;padding:8px 4px';document.querySelector('.mastEnd')?.prepend(anchor);
  const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound'];
  const safeIds=(v,f,max=20)=>Array.isArray(v)?[...new Set(v)].filter(id=>UNITS.some(u=>u.id===id&&u.faction===f)).slice(0,max):[];
  function progress(data){
@@ -23,6 +24,7 @@
      }
    }catch{toast('이전 편성 정보를 읽을 수 없습니다.')}finally{history.replaceState(null,'',location.pathname+location.search);showMenu('stages')}
  }
+ if(pages)return;
  // Resolve the current snapshot just before departure. Running fights keep their original URL and data.
  let pass=false;
  document.addEventListener('click',async e=>{const go=e.target.closest('#go');if(!go||pass)return;e.preventDefault();e.stopImmediatePropagation();
