@@ -69,8 +69,13 @@ def play(page, width, height, capture=None):
           return zoomed>before&&currentZoom()===before
         }""")
     # Flip and inspect without spending a deployment, then exercise pickup cancellation and drop.
-    for selector in ['[data-slot="0"]','[data-info="U01"]','#flipToken','[data-skill=passive]']:
-        page.locator(selector).tap()
+    page.locator('[data-slot="0"]').tap()
+    page.locator('[data-info="U01"]').tap()
+    for face in ['front','back']:
+        if face=='back':
+            page.locator('#flipToken').tap()
+        assert page.locator('.materialLine').inner_text().split()==['연합국','수호']
+    page.locator('[data-skill=passive]').tap()
     assert '협동' in page.locator('.skillNote').inner_text()
     page.locator('#inspectClose').tap()
     page.locator('[data-deploy="U01"]').tap()
