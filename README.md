@@ -2,6 +2,8 @@
 
 개발 기준은 비공개 GitHub `parckchangyu/Corium-beta`의 `main`이다. BETA 자동 배포와 장비 이전은 [독립 BETA 운영](docs/BETA_HOSTING.md)을 따른다.
 
+[개인 서버 없이 BETA 배포](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fparckchangyu%2FCorium-beta) · [플레이 호스팅과 연구소 운영](docs/BETA_HOSTING.md)
+
 
 가로 전용 싱글플레이 전술 게임이다. 테리토스의 코리움 광맥을 둘러싸고 연합국, 블랙코멧, 아스트라의 부양 캐리어와 엘리트가 교전한다. 기존 GitHub 초기 프로토타입은 개발 기준에서 폐기했다. 이 저장소의 게임 코드와 60명 엘리트 데이터가 현재 빌드의 기준이다.
 

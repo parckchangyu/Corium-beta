@@ -2,7 +2,8 @@
 (()=>{
  if(!location.pathname.startsWith('/b/'))return;
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
- const anchor=document.createElement('a');anchor.textContent='BALANCE LAB';anchor.href='/lab/';anchor.style.cssText='font:700 11px/1.3 system-ui;color:#e0f6ba;white-space:nowrap;text-decoration:none;padding:8px 4px';document.querySelector('.mastEnd')?.prepend(anchor);
+ const playerOnly=document.documentElement.hasAttribute('data-player-only');
+ const anchor=document.createElement('a');anchor.textContent=playerOnly?'기록 이전':'BALANCE LAB';anchor.href=playerOnly?'/playtest/transfer.html':'/lab/';anchor.style.cssText='font:700 11px/1.3 system-ui;color:#e0f6ba;white-space:nowrap;text-decoration:none;padding:8px 4px';document.querySelector('.mastEnd')?.prepend(anchor);
  const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound'];
  const safeIds=(v,f,max=20)=>Array.isArray(v)?[...new Set(v)].filter(id=>UNITS.some(u=>u.id===id&&u.faction===f)).slice(0,max):[];
  function progress(data){

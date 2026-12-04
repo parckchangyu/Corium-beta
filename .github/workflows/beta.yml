@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/main'
+    if: vars.CORIUM_SELF_HOSTED == 'true' && github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, corium-beta]
     timeout-minutes: 25
     steps:

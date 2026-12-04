@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: corium-beta-play
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm test
+    startCommand: node infra/beta/render.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: CORIUM_PLAY_PASSWORD
+        sync: false

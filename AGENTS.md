@@ -9,7 +9,7 @@
 
 ## 개발 소스와 독립 BETA
 
-- 최신 개발 소스는 비공개 GitHub `parckchangyu/Corium-beta`의 `main`에서 읽는다. 게임 수정은 빌드·테스트 후 이 저장소에 커밋하고 푸시한다. BETA GitHub Actions는 전용 러너에서 같은 커밋을 패키징·검증해 독립 서버에 배포한다. 성공한 실행과 HTTPS 게임 경로를 확인한 뒤 완료로 보고한다.
+- 최신 개발 소스는 비공개 GitHub `parckchangyu/Corium-beta`의 `main`에서 읽는다. 게임 수정은 빌드·테스트 후 이 저장소에 커밋하고 푸시한다. Render 플레이 호스트는 같은 커밋에서 테스트 후 자동 배포한다. 영구 연구소 호스트의 GitHub Actions는 별도 러너를 연결하고 CORIUM_SELF_HOSTED를 켰을 때 동작한다. 성공한 실행과 HTTPS 게임 경로를 확인한 뒤 완료로 보고한다.
 - PUBLIC은 `parckchangyu/Corium`의 기존 GitHub Pages다. PUBLIC 반영은 관리자가 검증한 스냅샷과 빌드를 승인하는 기존 절차를 따른다.
 - 독립 BETA는 전용 HTTPS 도메인·서버 측 인증·영구 저장소를 사용한다. 배포 키, 운영 DB와 개인 기기 기록은 Git에 넣지 않는다. 이전 주소는 새 인증·모바일 플레이·데이터 이전을 확인한 후 종료한다. [독립 BETA 운영](docs/BETA_HOSTING.md)
 
