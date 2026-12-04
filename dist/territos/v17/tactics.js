@@ -413,11 +413,31 @@ function bindEliteInfoHold(button){
   button.onkeyup=e=>release(e.key);
   button.onblur=()=>{if(typeof eliteInput==='string')release(eliteInput)};
 }
+function remainingStrikes(cp){
+  const order=cp.order,guard=order?.kind==='guard';
+  if(state.phase==='command'){
+    if(inHomeBerth(cp,plannedOrigin(cp,guard?'guard':'attack')))return 0;
+    if(order?.structure==='rock')return 1;
+    return attackCount(cp)*(guard?state.economy.tactics.guardUses:1);
+  }
+  if(!order||!['attack','guard'].includes(order.kind)||(cp.commands?.indexOf(order.kind)??-1)<(cp.actionIndex??0))return 0;
+  if(guard)return Math.max(0,order.budget-cp.intercepts);
+  if(cp.attackClosed)return 0;
+  return order.structure==='rock'?Number(cp.shotsFired===0):Math.max(0,order.remaining??0);
+}
 function syncCaptain(){
   const cp=selection;
   if(!cp?.live){hidePanels();return}
   const m=$('modal'),health=m.querySelector('[data-health]');if(!health)return;
   const hp=Math.ceil(cp.curhp)+' / '+cp.hp;if(health.textContent!==hp)health.textContent=hp;
+  const counter=m.querySelector('.strikeCount');
+  if(counter){
+    const remaining=remainingStrikes(cp)+'회';
+    if(counter.textContent!==remaining){
+      counter.textContent=remaining;
+      counter.setAttribute('aria-label','남은 타격 '+remaining);
+    }
+  }
   const done=m.querySelector('.unitDone');if(done)done.disabled=state.ready[0]||state.pause;
   const recall=m.querySelector('[data-recall]');
   if(recall){
@@ -453,7 +473,7 @@ function renderCaptain(){
   if(popup!=='captain'||!selection)return;
   closeEliteInfo();const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
-    ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(['move','strike','guard'][i])}${['이동','공격','수호'][i]}</button>`).join('')+
+    ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${mode==='attack'?'<span class="strikeCount"></span>':''}${icon(['move','strike','guard'][i])}${['이동','공격','수호'][i]}</button>`).join('')+
     FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon(s.icon||'spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
     (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}<span>철수</span></button>`:'');
   commandDock(cp.name,cp.side?'적군':'아군',actions);
