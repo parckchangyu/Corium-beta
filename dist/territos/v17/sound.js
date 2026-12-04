@@ -90,6 +90,17 @@ const FieldSound = (() => {
       if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
     }
   }
+  const weapons={
+    shield:['fall',1.10],field:['deploy',1.45],baton:['hit',1.31],optic:['shot',1.32],fist:['hit',.78],
+    twin:['slash',1.47],hammer:['fall',.68],spear:['slash',1.20],scope:['rifle',.73],auto:['rifle',1.33],
+    cannon:['shot',.64],aim:['tag',1.47],coil:['deploy',1.14],rifle:['rifle',1.0],tool:['tag',1.15],
+    pistol:['rifle',1.55],hook:['slash',.83],dart:['shot',1.72],living:['leaf',.78],blade:['slash',1.04],
+    bow:['leaf',1.65],disc:['coin',1.24],vine:['leaf',1.13]
+  };
+  for(const [type,[clip,pitch]] of Object.entries(weapons))for(const guard of [false,true]){
+    const id=(guard?'guard/':'weapon/')+type;
+    movementMix[id]=[clip,pitch,guard?.36:.59];notes[id]=notes[clip];
+  }
   const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
   function unlock(){
     try{

@@ -53,6 +53,15 @@ const EliteMotion=(()=>{
       -step*.11+knee*.41+fall*.27, -step*.30+knee*.48+fall*.60,step*.22-knee*.85-fall*1.14,
       step*.10+knee*.39+fall*.30, (organic?.038:.023)*shift+step*.07-wind*.07+strike*.15+fall*.47
     ];
+    if((wind||strike)&&!m.signature&&typeof EliteWeapons!=='undefined'){
+      const rig=EliteWeapons.types[EliteWeapons.type(u.id)];
+      if(rig){
+        const impulse=(strike-wind*.68)*(guard?.61:1);
+        angles[0]+=rig[0]*impulse*.31;angles[1]+=rig[0]*impulse;
+        angles[7]+=rig[1]*impulse;angles[8]+=rig[2]*impulse;angles[4]+=rig[3]*impulse;
+        angles[10]+=rig[4]*Math.abs(impulse)*.43;angles[11]-=rig[4]*Math.abs(impulse)*.65;
+      }
+    }
     if(guard){
       // Plant both feet and keep the weapon presented between real intercepts.
       angles[1]+=melee?.15:-.10;angles[2]-=.09;

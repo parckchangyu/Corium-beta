@@ -930,6 +930,10 @@ function troopStep(t,dt,eliteHits,hits,workers){
 function factionOf(unit) {
   return unit.faction || (state.teams[unit.side]);
 }
+function weaponCue(source,fallback,guard=false){
+  const type=source.id&&typeof EliteWeapons!=='undefined'&&EliteWeapons.type(source.id);
+  return type?(guard?'guard/':'weapon/')+type:guard?(fallback==='slash'?'guardBlade':'guardShot'):fallback;
+}
 function animateStrike(source,target,counter=false,aim=null,result=null) {
   const now=state.elapsed, kind=source.attack_type || '사격';
   if(!source.id && now-source.strike?.at<.09)return;
@@ -938,7 +942,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
   source.strike={at:now,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
-  shots.push({x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
+  shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter,result});
   const impact=CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
@@ -980,7 +984,7 @@ function settleHits(hits){
     if(target.id&&berthProtection(target))hit.damage*=.5;
     SeasonActives.mitigation(hit);group.push(hit);
     if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
-      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(hit.result==='intercept'?(cue==='slash'?'guardBlade':'guardShot'):cue,source)}}
+      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);
@@ -1268,7 +1272,7 @@ function engagement(hits,units=state.captains,localClock=null){
     if(order.structure){
       if(outcome.result!=='structure'){cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};
-      animateStrike(cp,target,false,aim);audio(cp.attack_type==='근접'?'slash':'shot',aim);
+      animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),aim);
       if(outcome.rock){
         RegionEnvironment.hitRock(outcome.rock);
         cp.attackClosed=true;order.remaining=0;
