@@ -1495,3 +1495,23 @@ test('reset leaves current progress intact when storage rejects the replacement'
   db.setItem=()=>{throw Error('unavailable')};
   assert.ok(r('!resetCurrentProfile()&&profileData.credits===888'));
 });
+
+test('either home berth silences the occupant but permits a planned attack after departure',()=>{
+  const r=engine();
+  for(const side of [0,1]){
+    r(`start({sites:[0,2]});state.troops=[];state.obstacles=[];state.mines=[];
+      const homeSide=${side};`.replace('const homeSide','var homeSide'));
+    r(`var y=homeSide?0:7,dir=homeSide?1:-1;
+      var a=makeCaptain('U05',homeSide,3,y),b=makeCaptain('B05',1-homeSide,3,y+dir);
+      state.captains=[a,b];a.activeSkills=['C01','C07'];a.rng=2`);
+    assert.ok(r("!planAttack(a,b,b)&&!planGuard(a)&&!carrierAim(a,1-homeSide)"));
+    assert.ok(r("planMove(a,{x:4,y:y+dir})&&planAttack(a,b,b)"));
+    r("state.phase='action';a.order.budget=2;a.order.remaining=2;state.time=8;engagement([]);var h=[];queueHit(h,a,b,50,'shot')");
+    assert.ok(r("a.shotsFired===0&&h.length===0&&!eliteActionsPending()"));
+    assert.ok(r("FieldAbilities.status(a,'C01').name==='BASE LOCKED'&&FieldAbilities.status(a,'C07').name==='READY'"));
+    r("queueHit(h,b,a,100,'shot');settleHits(h)");
+    assert.equal(r("a.hp-a.curhp"),50);
+    r("a.x=4;a.y=y+dir;h=[];queueHit(h,a,b,30,'shot')");
+    assert.equal(r("h.length"),1);
+  }
+});

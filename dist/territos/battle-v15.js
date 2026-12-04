@@ -141,9 +141,10 @@ function isBaseCell(side,t){
   return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
 }
 function baseImmune(u){return !u.id&&inHomeBerth(u)}
-function inHomeBerth(u){
+function inHomeBerth(u,position=u){
   const site=state.site[u.side];
-  return site===0||site===2?(u.y===(site===0?7:0)&&u.x>=2&&u.x<=5):(u.x===(site===1?7:0)&&u.y>=2&&u.y<=5);
+  const {x,y}=position;
+  return site===0||site===2?(y===(site===0?7:0)&&x>=2&&x<=5):(x===(site===1?7:0)&&y>=2&&y<=5);
 }
 function canRedeploy(side,id){return (state.redeployRound[side][id]||0)<=state.round}
 function deployCost(side,id){
@@ -207,7 +208,7 @@ function planMove(cp,tile){
   if(!canPlan(cp)||!valid(tile.x,tile.y))return false;
   const route=movementRoutes(cp).get(cellKey(tile));
   if(!route)return false;
-  if(cp.order?.kind==='guard')cp.order=null;
+  if(cp.order?.kind==='guard'||inHomeBerth(cp,tile))cp.order=null;
   if(cp.order)cp.order.expected=tilePosition(tile);
   cp.route=route;cp.holdOrdered=route.length===0;return true;
 }
@@ -250,6 +251,7 @@ function foeAt(cp,to){
   return choice;
 }
 function carrierAim(cp,side,origin=cp.route.at(-1)||cp){
+  if(inHomeBerth(cp,origin))return null;
   const range=FieldAbilities.stat(cp,'rng');
   return border(state.site[side]).filter(p=>attackDistance(origin,p)<=range&&lineOfSight(origin,p))
     .sort((a,b)=>dist(origin,a)-dist(origin,b))[0];
@@ -266,7 +268,7 @@ function planAttack(cp,tile,target=null){
   if(!canPlan(cp)||target&&(target.foreman||!targetAlive(target)||target.side===cp.side))return false;
   const to=tilePosition(target||tile),origin=cp.route.at(-1)||cp;
   const rock=!target&&RegionEnvironment.rockAt(to);
-  if(attackDistance(origin,to)>FieldAbilities.stat(cp,'rng')||!lineOfSight(origin,to,!!rock))return false;
+  if(inHomeBerth(cp,origin)||attackDistance(origin,to)>FieldAbilities.stat(cp,'rng')||!lineOfSight(origin,to,!!rock))return false;
   if(rock){
     cp.pursuitMark=null;cp.pursuitAim=null;cp.order={kind:'attack',structure:'rock',to,expected:tilePosition(origin)};return true;
   }
@@ -277,7 +279,7 @@ function planAttack(cp,tile,target=null){
   return true;
 }
 function planGuard(cp){
-  if(!canPlan(cp))return false;
+  if(!canPlan(cp)||inHomeBerth(cp))return false;
   cp.route=[];cp.holdOrdered=false;cp.order={kind:'guard'};return true;
 }
 function canWithdraw(cp){
@@ -336,6 +338,10 @@ function orderEliteAI(cp,interdict=false){
     if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u,at)).length;
     if(exposed&&dist(cp,at)&&cp.curhp<cp.hp*.55)score+=1.0;
     if(strategy.survival)score-=strategy.survival*(1-cp.curhp/cp.hp)*exposed;
+    if(inHomeBerth(cp,at)){
+      if(score>best){best=score;chosen={path,attack:null}}
+      continue;
+    }
     let attack=null;
     if(opponents.length){
       const ordered=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id));
@@ -840,7 +846,7 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false){
-  if(!lineOfSight(source,target)||baseImmune(target))return;
+  if(source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
   const hit={source,target,damage:FieldAbilities.impact(source,target,damage),cue,counter};
   if(hits)hits.push(hit);else settleHits([hit]);
 }
@@ -931,7 +937,7 @@ function resolveTrooperHits(eliteHits,batch){
   }
   for(const elite of state.captains){
     const pool=elite.counterAttackers;
-    if(!elite.live||!pool?.size||state.phase==='action'&&elite.order?.kind==='guard')continue;
+    if(!elite.live||inHomeBerth(elite)||!pool?.size||state.phase==='action'&&elite.order?.kind==='guard')continue;
     const range=FieldAbilities.stat(elite,'rng');
     for(const t of pool)if(t.hp<=0||t.foreman||attackDistance(elite,t)>range||!lineOfSight(elite,t))pool.delete(t);
     if(!pool.has(elite.counterFocus)){
@@ -1050,6 +1056,7 @@ function orderedStrike(cp,outcome,to,hits,power){
   if(hits.length>n){hits[n].aim=to;hits[n].result=result}
 }
 function findGuardTarget(cp){
+  if(inHomeBerth(cp))return null;
   const radius=state.economy.tactics.guardRange;
   const eligible=u=>u&&u.side!==cp.side&&!u.foreman&&targetAlive(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
@@ -1108,7 +1115,7 @@ function eliteActionsPending(){
   for(const cp of state.captains){
     const order=cp.order;
     if(cp.live&&order?.kind==='guard'&&cp.intercepts<order.budget&&findGuardTarget(cp))pending=true;
-    if(!cp.live||order?.kind!=='attack'||cp.attackClosed||cp.shotsFired>=(order.budget||attackCount(cp)))continue;
+    if(!cp.live||inHomeBerth(cp)||order?.kind!=='attack'||cp.attackClosed||cp.shotsFired>=(order.budget||attackCount(cp)))continue;
     const aim=cp.pursuitAim?.to||order.to,outcome=resolveTile(cp);
     if(outcome.result==='structure'){pending=true;continue}
     if(order.structure){cp.attackClosed=true;order.remaining=0;continue}
@@ -1131,7 +1138,7 @@ function engagement(hits){
   const clock=state.time-3;
   for(const cp of state.captains){
     const order=cp.order;
-    if(!cp.live||order?.kind!=='attack'||cp.attackClosed)continue;
+    if(!cp.live||inHomeBerth(cp)||order?.kind!=='attack'||cp.attackClosed)continue;
     const volleys=order.budget||attackCount(cp);
     if(cp.shotsFired>=volleys)continue;
     order.actual??=tilePosition(cp);
@@ -1179,7 +1186,7 @@ function battleTick(dt,batch){
 function guardEntries(batch){
   const hits=batch||[];
   for(const cp of state.captains){
-    if(!cp.live||!cp.guard)continue;
+    if(!cp.live||inHomeBerth(cp)||!cp.guard)continue;
     const last=cp.guardSeen||new Set(),inside=new Set();
     for(const group of [state.troops,state.captains])for(const foe of group){
       if(foe.side===cp.side||(foe.id?!foe.live:foe.hp<=0)||attackDistance(cp,foe)!==1||!lineOfSight(cp,foe))continue;
@@ -1366,6 +1373,7 @@ function pixel(x,y){let r=c.getBoundingClientRect();return{x:x-r.left,y:y-r.top}
     if(mode==='move'){
       const destination=body&&body!==unit&&body.side===unit.side?tilePosition(body):tile;
       if(cp?.side===1||!planMove(unit,destination)){rejectAction('파란 이동 범위 안의 칸을 선택하세요');return}
+      if(inHomeBerth(unit,destination)){hidePanels();updateSlots();uiSound('confirm');return}
       unit.mode='followup';pointer.preview=null;
       $('aimCancel').textContent='이동만 완료 ✓';uiSound('confirm');
       const conflict=state.captains.find(u=>u!==unit&&u.live&&u.side===unit.side&&u.route.length&&cellKey(u.route.at(-1))===cellKey(destination));

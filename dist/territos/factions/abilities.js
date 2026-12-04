@@ -94,6 +94,7 @@ const FieldAbilities = (() => {
       const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(45*cd.round+30-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
+    if(inHomeBerth(u)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
     if(state.phase!=='action'||state.pause||s.window&&!s.window(u))return {name:'PHASE LOCKED'};
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
     return {name:u.mode==='skill'&&u.targetSkillId===s.id?'TARGETING':'READY'};

@@ -346,6 +346,13 @@ function syncCaptain(){
   const recall=m.querySelector('[data-recall]');
   if(recall){
     recall.disabled=!canWithdraw(cp);
+    for(const mode of ['attack','guard']){
+      const button=m.querySelector('[data-mode="'+mode+'"]');
+      if(!button)continue;
+      const locked=inHomeBerth(cp,mode==='attack'?(cp.route.at(-1)||cp):cp);
+      button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
+      button.title=locked?'베이스를 벗어나면 공격할 수 있습니다':'';
+    }
     const rounds=recallRemaining(cp);
     recall.querySelector('span').textContent=rounds?'철수 · '+rounds+'R':'철수';
     recall.title=rounds?'다시 철수까지 '+rounds+'라운드':'베이스에서 즉시 철수';
@@ -410,7 +417,7 @@ function renderCaptain(){
     }
     b.onclick=()=>{
       if(!editable||!canPlan(cp))return;
-      if(ordered){if(move){cp.route=[];cp.holdOrdered=false;if(cp.order?.to)cp.order.expected=tilePosition(cp)}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
+      if(ordered){if(move){cp.route=[];cp.holdOrdered=false;if(inHomeBerth(cp))cp.order=null;else if(cp.order?.to)cp.order.expected=tilePosition(cp)}else cp.order=null;renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();uiSound('confirm');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
       $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
