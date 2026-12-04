@@ -7,7 +7,7 @@ function closeToken(){
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
 function tokenFront(u,cost=u.cost){
-  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${cost==null?'':`<span class="tokenCost" aria-label="출격 비용 ${cost} 코리움"><i aria-hidden="true"></i>${cost}</span>`}<strong>${u.name}</strong></span>`;
+  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${cost==null?'':`<span class="tokenCost" aria-label="출격 비용 ${cost} 코리움"><i aria-hidden="true"></i>${cost}</span>`}</span>`;
 }
 function tokenBack(u){
   const value=k=>u[k];
@@ -71,7 +71,7 @@ function renderDrawer(){
   $('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   $('tags').innerHTML=state.hand.map((id,i)=>{
     const u=unitById(id),cost=deployCost(0,id),locked=!canRedeploy(0,id);
-    return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+cost}">${tokenFront(u,cost)}${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
+    return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+cost}">${tokenFront(u,cost)}<span class="handName">${u.name}</span>${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
   }).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
   $('tags').querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.info));
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
