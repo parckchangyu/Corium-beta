@@ -6,7 +6,6 @@ import math
 import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance
-from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'design/regions'
@@ -18,6 +17,8 @@ GROUND = Image.open(SOURCE / 'ground.webp').convert('RGB')
 OBJECTS = Image.open(SOURCE / 'props.webp').convert('RGBA')
 CLIFFS = Image.open(SOURCE / 'cliffs.webp').convert('RGB')
 DEPTH = Image.open(SOURCE / 'surrounds.webp').convert('RGB')
+LANDINGS = Image.open(SOURCE / 'landings.webp').convert('RGB')
+SCENERY = Image.open(SOURCE / 'scenery.webp').convert('RGBA')
 
 
 def quadrant(master, index):
@@ -44,21 +45,24 @@ def bake_board(source, stage, recipe):
     u=20+.91*x+(10+details*.55)*np.sin(y/132+phase)+(broad-.5)*24
     v=20+.91*y+15*np.sin(x/148-phase)
     board=Image.fromarray(ref[np.clip(v,0,SIZE-1).astype(int),np.clip(u,0,SIZE-1).astype(int)])
-    return ImageEnhance.Contrast(ImageEnhance.Color(board).enhance(.86)).enhance(.84)
+    # One authored pixel covers about two native texture pixels. Quantize after the warp
+    # so that a rotated operation never acquires fine, swimming diagonal staircases.
+    return board.resize((384,384),Image.Resampling.BOX).resize((SIZE,SIZE),Image.Resampling.NEAREST)
 
 
-def sprite_cells():
-    a=np.asarray(OBJECTS)[:,:,3];ids,_=ndimage.label(a>105)
-    counts=np.bincount(ids.ravel());cells={}
-    for i,sl in enumerate(ndimage.find_objects(ids),1):
-        if counts[i]<5000:continue
-        ys,xs=sl
-        midx=(xs.start+xs.stop)/2;midy=(ys.start+ys.stop)/2
-        key=int(midy*4/OBJECTS.height),int(midx*5/OBJECTS.width)
-        crop=OBJECTS.crop((xs.start-2,ys.start-2,xs.stop+2,ys.stop+2))
-        crop.thumbnail((116,121) if key[1]==4 else (116,104),RESIZE)
-        frame=Image.new('RGBA',(128,128));frame.paste(crop,((128-crop.width)//2,125-crop.height));cells[key]=frame
-    assert len(cells)==20
+def sprite_cells(source, columns):
+    cells={}
+    w,h=source.width//columns,source.height//4
+    for row in range(4):
+        for col in range(columns):
+            crop=source.crop((col*w,row*h,(col+1)*w,(row+1)*h))
+            bounds=crop.getchannel('A').getbbox()
+            if not bounds:raise ValueError(f'Empty sprite at {col}, {row}')
+            crop=crop.crop(bounds)
+            crop.thumbnail((116,121 if columns==5 and col==4 else 105),RESIZE)
+            frame=Image.new('RGBA',(128,128))
+            frame.paste(crop,((128-crop.width)//2,125-crop.height))
+            cells[row,col]=frame
     return cells
 
 def damaged(frame,index,level):
@@ -83,15 +87,23 @@ def main():
     parser.add_argument('--region',choices=REGIONS)
     args=parser.parse_args()
     OUT.mkdir(exist_ok=True,parents=True)
-    sprites=sprite_cells()
+    sprites=sprite_cells(OBJECTS,5)
+    accents=sprite_cells(SCENERY,4)
     for row,(region,recipes) in enumerate(REGIONS.items()):
         if args.region and args.region!=region:
             continue
         wall=quadrant(CLIFFS,row).resize((512,256),RESIZE)
-        wall.save(OUT/(region+'-edge.webp'),quality=84,method=6)
+        # Reuse a single region request. Upper half is the unwrapped rock face.
+        edge=Image.new('RGBA',(512,512))
+        edge.paste(wall,(0,0))
+        landing=quadrant(LANDINGS,row).resize((512,512),RESIZE)
+        edge.paste(landing.crop((0,192,512,320)),(0,256))
+        for col in range(4):
+            edge.paste(accents[row,col],(col*128,384))
+        edge.save(OUT/(region+'-edge.webp'),quality=90,method=6)
         floor=quadrant(DEPTH,row).resize((512,512),RESIZE)
-        floor=ImageEnhance.Brightness(floor).enhance(.78 if region!='quay' else .82)
-        floor.save(OUT/(region+'-horizon.webp'),quality=78,method=6)
+        floor=ImageEnhance.Brightness(floor).enhance(.87 if region!='quay' else .93)
+        floor.save(OUT/(region+'-horizon.webp'),quality=85,method=6)
         objects=[sprites[row,col] for col in range(5)]
         if region=='quarry':
             for level in (1,2):
@@ -100,7 +112,7 @@ def main():
         material=quadrant(GROUND,row)
         for index,recipe in enumerate(recipes):
             stage=row*5+index+1
-            bake_board(material,stage,recipe).save(OUT/f'ground-{stage:02}.webp',quality=80,method=6)
+            bake_board(material,stage,recipe).save(OUT/f'ground-{stage:02}.webp',quality=88,method=6)
 
 
 if __name__=='__main__':

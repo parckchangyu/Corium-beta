@@ -30,7 +30,7 @@ function rejectAction(message){uiSound('error');toast(message,'error')}
 function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.87',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.097',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
   const hull=state.economy.carrierHP??1600;
   state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy);
@@ -588,8 +588,9 @@ function phaseAction(){
     if(cp.suppressedRound===state.round&&cp.motion.path.length>=cp.motion.budget)RolePassives.metric('suppressedBudgetUsed',1);
     if(state.tacticalStats){const row=state.tacticalStats.units[cp.id]??={moves:0,arrivals:0,guards:0,orders:0,landed:0,damage:0,guardDamage:0};if(cp.route.length)row.moves++;if(cp.order?.kind==='guard')row.guards++;if(cp.order?.kind==='attack')row.orders++}
     if(cp.order?.kind==='guard'){
-      cp.guardFocus=null;cp.nextGuardAt=0;cp.intercepts=0;
-      cp.order.budget=attackCount(cp)*state.economy.tactics.guardUses;
+      cp.guardFocus=null;cp.nextGuardAt=null;cp.intercepts=0;
+      cp.order.volleys=attackCount(cp);
+      cp.order.budget=cp.order.volleys*state.economy.tactics.guardUses;
     }
     if(cp.order?.kind==='attack'){cp.order.budget=attackCount(cp);cp.order.remaining=cp.order.budget}
   }
@@ -1007,6 +1008,8 @@ function vfx(type,x,y,side=0,lane){
 // At 50ms fixed ticks v0.32 landed 33 volleys at ATK / 35 in a full round.
 const roundAttackFactor=33/35;
 function attackCount(cp){return Math.max(1,Math.round(FieldAbilities.stat(cp,'spd')/10))}
+const volleyWindow=10;
+function volleyPower(cp,volleys){return FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys}
 const tacticalLabel={hit:'명중',predicted:'예측 적중',graze:'스침',evade:'완전 회피',miss:'빗나감',
   outside:'사거리 이탈',blocked:'장애물 차단',intercept:'수호 타격',protected:'기지 보호'};
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
@@ -1101,12 +1104,15 @@ function findGuardTarget(cp){
 function commandIntercepts(hits){
   if(state.phase!=='action'||state.time>=13-1e-8)return;
   for(const cp of state.captains){
-    if(!cp.live||cp.order?.kind!=='guard'||cp.intercepts>=cp.order.budget||state.time+1e-8<cp.nextGuardAt)continue;
+    if(!cp.live||cp.order?.kind!=='guard'||cp.intercepts>=cp.order.budget||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
     cp.guardFocus=findGuardTarget(cp);
     if(!cp.guardFocus)continue;
-    const volleys=attackCount(cp);
-    cp.intercepts++;cp.nextGuardAt=state.time+10/volleys;
-    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys);
+    const volleys=cp.order.volleys;
+    // Keep fractional shot intervals across fixed ticks. Time spent without a target never banks shots.
+    const due=cp.nextGuardAt;
+    const firedAt=due!=null&&state.time-due<BATTLE_STEP+1e-8?due:state.time;
+    cp.intercepts++;cp.nextGuardAt=firedAt+volleyWindow/volleys;
+    orderedStrike(cp,{result:'intercept',target:cp.guardFocus},tilePosition(cp.guardFocus),hits,volleyPower(cp,volleys));
   }
 }
 // The current haul/mining itinerary can cross an empty reserved tile. This only
@@ -1172,7 +1178,7 @@ function engagement(hits){
     const volleys=order.budget||attackCount(cp);
     if(cp.shotsFired>=volleys)continue;
     order.actual??=tilePosition(cp);
-    const remaining=(cp.shotsFired+.5)*10/volleys-clock;
+    const remaining=(cp.shotsFired+.5)*volleyWindow/volleys-clock;
     if(remaining>.18)continue;
     RolePassives.pursuit(cp);
     if(cp.attackClosed)continue;
@@ -1182,7 +1188,7 @@ function engagement(hits){
       continue;
     }
     cp.windup=null;cp.shotsFired++;order.remaining=volleys-cp.shotsFired;
-    const power=FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys;
+    const power=volleyPower(cp,volleys);
     if(order.structure){
       if(outcome.result!=='structure'){cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};

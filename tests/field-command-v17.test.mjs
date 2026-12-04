@@ -1146,6 +1146,25 @@ test('guard holds its tile, fires at the same adjacent target on cadence, and ca
     b.curhp=0;b.live=false;chief.foreman=false;state.time=9;commandIntercepts(h)`);
   assert.ok(r('first===1&&second===2&&blockedCount===2&&h.length===4&&h[3].target===chief&&a.x===1&&a.y===3'));
 });
+test('each guard strike deals 30 percent of the corresponding basic strike across a full action at different speeds',()=>{
+  for(const spd of [62,115,230]){
+    const play=guard=>{
+      const r=tacticalBoard();
+      r(`a.spd=${spd};b.x=2;b.y=4;b.defense=.2;
+        ${guard?'planGuard(a)':'aim()'};phaseAction();
+        const impacts=[],onSettle=settleHits;
+        settleHits=hits=>{for(const h of hits)if(h.source===a&&h.target===b)impacts.push([state.time,h.damage]);onSettle(hits)};
+        for(let i=0;i<270&&state.phase==='action';i++)tick(BATTLE_STEP)`);
+      return JSON.parse(r('JSON.stringify(impacts)'));
+    };
+    const attack=play(false),guard=play(true);
+    assert.equal(attack.length,Math.round(spd/10));assert.equal(guard.length,attack.length);
+    guard.forEach(([time,damage],i)=>{
+      assert.ok(Math.abs(damage-attack[i][1]*.3)<1e-8);
+      assert.ok(Math.abs((time-guard[0][0])-(attack[i][0]-attack[0][0]))<=.051);
+    });
+  }
+});
 test('lethal intercept stops the next movement step and the reserved attack',()=>{
   const r=tacticalBoard();r(`a.x=2;a.y=3;b.x=4;b.curhp=1;planGuard(a);
     planMove(b,{x:3,y:2});b.route=[{x:3,y:3},{x:3,y:2}];planAttack(b,a,a);phaseAction();
