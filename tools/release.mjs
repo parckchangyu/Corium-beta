@@ -56,7 +56,8 @@ async function gameFiles(dir){
   if(html.includes('v17/figures/berths.webp'))motion.push('territos/v17/figures/berths.webp');
   const packages=[...html.matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(match=>match[1]);
   const stories=html.includes('v17/elite-stories.js')?['territos/v17/elite-stories.js']:[];
-  return [...sourceFiles,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const expedition=html.includes('v17/expedition.js')?['territos/v17/expedition.js']:[];
+  return [...sourceFiles,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {
@@ -87,7 +88,8 @@ function publicShell(text){
   // Remove the complete legacy testing settings markup and its handlers; layout changes fail closed.
   return text.replace(/\s*<details><summary>테스트 설정<\/summary>[\s\S]*?<\/details>`;/,'`;')
     .replace(/\s*\$\('masterBtn'\)\.onclick=[\s\S]*?(?=\n  if\(hasOld\))/,'')
-    .replaceAll("profileData.master?'∞':",'');
+    .replaceAll("profileData.master?'∞':",'')
+    .replaceAll("profileData.master?null:",'');
 }
 export function canonicalUnits(source) {
   const match=/^const UNITS\s*=\s*(\[[\s\S]*?^\]);/m.exec(source);

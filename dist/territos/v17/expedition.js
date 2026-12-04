@@ -1,0 +1,127 @@
+// Public expedition content. Only released seasons and factions enter the menu.
+const Expedition=(()=>{
+  const seasons=[{id:'s1',title:'FIRST CONTACT',subtitle:'테리토스 원정',planet:'테리토스',released:true,
+    prologue:'새로 발견된 행성 테리토스. 보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다.',
+    chapters:SECTORS.map((zone,i)=>({id:'chapter-'+(i+1),title:zone.name,zone,missions:zone.stages.map((name,j)=>({id:1+j+SECTORS.slice(0,i).reduce((sum,prior)=>sum+prior.stages.length,0),name}))})),
+    relatedFactions:['union','black_comet','astra'],relatedElites:['U01','B01','A01'],
+    epilogue:null,timeline:['테리토스 발견','세 원정대의 테리토스 진입']}];
+  const available=()=>seasons.filter(s=>s.released);
+  const nav=[['stages','menuStages','게임 시작','OPERATIONS','mission'],['elites','menuElites','엘리트','ELITES','scan'],
+    ['deck','menuDeck','덱 빌딩','FORMATION','deck'],['shop','menuShop','보급소','SUPPLY','crate'],
+    ['archive','menuArchive','아카이브','ARCHIVE','route'],['settings','menuSettings','설정','SETTINGS','settings']];
+  const filters={faction:'',role:'',tier:'',sort:'name',query:'',owned:false};
+  let currentSeason='s1',archiveTab='chronicles',archiveRecord=null,selected=null,collectionScroll=0,returnTo=null;
+  const season=()=>available().find(s=>s.id===currentSeason)||available()[0];
+  const publicUnits=()=>FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id));
+  const owned=u=>profileData.owned[u.faction]?.includes(u.id);
+  const growth=u=>profileData.growth[u.id]||{tier:1,level:1};
+  // Growth costs, refunds and deltas belong to a future growth engine. A missing preview never enables spending.
+  let growthEngine=null;
+  const growthAdapter={
+    get:growth,
+    connect(engine){growthEngine=engine},
+    preview(u,action){return growthEngine?.preview(u,growth(u),action)??null},
+    status(u){const {tier,level}=growth(u);return {tier,level,maxLevel:30,maxTier:5,available:!!growthEngine}}
+  };
+  const opt=(key,text)=>new Option(text,key);
+  function selectOptions(id,options,value,change){
+    const el=$(id);el.replaceChildren(...options.map(([k,v])=>opt(k,v)));el.value=value;el.onchange=()=>change(el.value);
+  }
+  function list(){
+    const all=publicUnits(),pool=all.filter(u=>(!filters.faction||u.faction===filters.faction)&&(!filters.role||u.role===filters.role)&&
+      (!filters.tier||growth(u).tier===Number(filters.tier))&&(!filters.owned||owned(u))&&u.name.includes(filters.query.trim()));
+    pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:0)||a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id));
+    $('collectionCount').textContent=pool.length+'명';
+    $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · ◆${u.cost} · ${owned(u)?'보유':'미보유'}</small></span></button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다.</p>';
+    $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;selected=button.dataset.elite;uiSound('select');elites();pane.scrollTop=0};
+  }
+  function elites(){
+    const u=selected&&publicUnits().find(u=>u.id===selected);
+    if(u){
+      const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
+      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role} · ${owned(u)?'보유':'미보유'}</p><p>티어 ${g.tier} / 5　Lv.${g.level} / 30　◆ ${u.cost}</p><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>레벨 업 · 승급 · 초기화 준비 중</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p>${passiveRows(u)}${FieldAbilities.activeList(u).map(s=>activeDescription(u,s.id)).join('')}</details>`;
+      $('sheetToken').onclick=()=>inspectToken(u.id);
+      $('sheetBack').onclick=()=>{selected=null;elites();pane.scrollTop=collectionScroll};
+      $('sheetLore').onclick=()=>{returnTo=u.id;archiveTab='factions';archiveRecord=f.id;showMenu('archive')};
+      $('sheetGrow').onclick=()=>{const text=$('growState');text.hidden=!text.hidden;$('sheetGrow').setAttribute('aria-expanded',String(!text.hidden))};
+      return;
+    }
+    pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; COLLECTION</div><header class="pageHeading"><h2>엘리트</h2><span id="collectionCount"></span></header><div class="collectionProgress">${FactionRegistry.active().map(f=>`<span>${f.n} <b>${FactionRegistry.roster(f.id).filter(owned).length}/${f.elites.length}</b></span>`).join('')}</div><div class="expFilters"><input id="eliteQuery" type="search" aria-label="이름 검색" placeholder="이름 검색"><select id="eliteFaction" aria-label="세력"></select><select id="eliteRole" aria-label="병과"></select><select id="eliteTier" aria-label="티어"></select><select id="eliteSort" aria-label="정렬"></select><label><input id="ownedOnly" type="checkbox"> 보유만</label></div><div id="collectionList" class="crewGrid"></div>`;
+    const set=(k,v)=>{filters[k]=v;list()};
+    selectOptions('eliteFaction',[['','전체 세력'],...FactionRegistry.active().map(f=>[f.id,f.n])],filters.faction,v=>set('faction',v));
+    selectOptions('eliteRole',[['','전체 병과'],...[...new Set(publicUnits().map(u=>u.role))].map(v=>[v,v])],filters.role,v=>set('role',v));
+    selectOptions('eliteTier',[['','전체 티어'],...[1,2,3,4,5].map(v=>[String(v),'티어 '+v])],filters.tier,v=>set('tier',v));
+    selectOptions('eliteSort',[['name','이름순'],['cost','비용순'],['level','레벨순']],filters.sort,v=>set('sort',v));
+    $('ownedOnly').checked=filters.owned;$('ownedOnly').onchange=e=>set('owned',e.target.checked);
+    $('eliteQuery').value=filters.query;$('eliteQuery').oninput=e=>set('query',e.target.value);list();
+  }
+  function collectionFor(id){Object.assign(filters,{faction:id,role:'',tier:'',query:'',owned:false});selected=null;collectionScroll=0;showMenu('elites')}
+  function records(s){
+    const done=missionLog(s.id).completed;
+    const items=[{id:'intro',title:'프롤로그',body:s.prologue,open:true}];
+    for(const c of s.chapters){
+      items.push({id:c.id,title:c.title,body:[c.zone.rule,c.story||'정식 시나리오 원고 준비 중'].join(' '),open:s.id==='s1'?unlocked>=c.missions[0].id:done.includes(c.missions[0].id)||c===s.chapters[0]});
+      for(const m of c.missions)items.push({id:'mission-'+m.id,title:m.name,body:`${m.name} 작전 완료. ${c.title} 구역의 지휘 기록입니다.`,open:done.includes(m.id)});
+    }
+    items.push({id:'epilogue',title:'에필로그',body:s.epilogue||'정식 시나리오 원고 준비 중',open:done.includes(s.chapters.at(-1).missions.at(-1).id)});
+    return items;
+  }
+  function rememberRecords(s){
+    const log=missionLog(s.id),added=records(s).filter(r=>r.open&&!log.unlocked.includes(r.id));
+    log.unlocked.push(...added.map(r=>r.id));
+    return added.length;
+  }
+  function archive(){
+    const s=season(),factions=FactionRegistry.active();
+    pane.innerHTML=`<div class="sectionCode">ARCHIVE &nbsp;/&nbsp; TERRITOS</div><h2>아카이브</h2><div class="factionTabs archiveTabs">${[['universe','세계관'],['factions','세력 기록'],['chronicles','시즌 시나리오'],['timeline','연대기']].map(([key,name])=>`<button data-archive="${key}" aria-pressed="${archiveTab===key}">${name}</button>`).join('')}</div><div id="archiveBody"></div>`;
+    pane.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>{archiveTab=b.dataset.archive;archive();uiSound('select')});
+    const body=$('archiveBody');
+    if(rememberRecords(s))storeProfile();
+    if(archiveTab==='universe'){body.innerHTML='<h3>테리토스와 코리움</h3><p>새로 발견된 행성 테리토스에는 보랏빛 코리움 광맥이 있다. 세 원정대가 채취와 수송로 확보에 나섰다.</p><p>캐리어는 원정대의 공중 정박지다. 트루퍼가 광물을 운반하고 엘리트가 수송로를 지킨다. 코리움의 기원은 아직 확인되지 않았다.</p><h3>탐사 지역</h3><p>'+s.chapters.map(c=>c.title).join(' · ')+'</p><h3>원정대 기록</h3><p>'+s.relatedElites.map(unitById).filter(u=>u&&factions.some(f=>f.id===u.faction)).map(u=>u.name).join(' · ')+'</p>';return}
+    if(archiveTab==='factions'){
+      const f=factions.find(f=>f.id===archiveRecord)||factions[0];
+      body.innerHTML=`<div class="expActions">${factions.map(p=>`<button data-file="${p.id}" aria-pressed="${p.id===f.id}">${p.n}</button>`).join('')}</div><article class="factionFile"><img alt="" src="${tokenUrl(unitById(f.elites[0]))}"><div><h3>${f.n}</h3><p>${f.lore}</p>${(f.archive||[]).map(line=>'<p>'+line+'</p>').join('')}<p>${f.token} · ${FieldAbilities.list(unitById(f.elites[0]))[0].name}</p><button id="fileCollection">소속 엘리트 ${f.elites.length}명</button> ${returnTo?'<button id="fileReturn">엘리트 상세로</button>':''}</div></article>`;
+      body.querySelectorAll('[data-file]').forEach(b=>b.onclick=()=>{archiveRecord=b.dataset.file;archive()});$('fileCollection').onclick=()=>collectionFor(f.id);
+      if($('fileReturn'))$('fileReturn').onclick=()=>{selected=returnTo;returnTo=null;showMenu('elites')};return;
+    }
+    if(archiveTab==='timeline'){
+      const log=missionLog(s.id);body.innerHTML='<h3>'+s.subtitle+'</h3><ol>'+[...s.timeline,...s.chapters.flatMap(c=>c.missions.filter(m=>log.completed.includes(m.id)).map(m=>m.name+' 작전 완료'))].map(t=>'<li>'+t+'</li>').join('')+'</ol>';return;
+    }
+    const log=missionLog(s.id),rows=records(s),availableRows=rows.filter(x=>x.open||log.unlocked.includes(x.id));
+    const active=availableRows.find(r=>r.id===archiveRecord);
+    body.innerHTML=`<h3>${s.title} · ${s.subtitle}</h3><div class="archiveRecords">${rows.map(r=>{const open=availableRows.includes(r);return `<button data-record="${r.id}" aria-pressed="${active===r}" ${open?'':'disabled'}>${open?r.title:icon('lock')+' 잠긴 기록'}${open&&!log.read.includes(r.id)?'<i aria-label="읽지 않음">●</i>':''}</button>`}).join('')}</div><article class="recordText" aria-live="polite">${active?'<h3>'+active.title+'</h3><p>'+active.body+'</p>':'열람할 기록을 선택하세요.'}</article>`;
+    if(available().length>1){const picker=document.createElement('select');picker.setAttribute('aria-label','기록 시즌');picker.replaceChildren(...available().map(s=>opt(s.id,s.title)));picker.value=s.id;picker.onchange=()=>{currentSeason=picker.value;archiveRecord=null;archive()};body.prepend(picker)}
+    body.querySelectorAll('[data-record]:not(:disabled)').forEach(b=>b.onclick=()=>{archiveRecord=b.dataset.record;if(!log.read.includes(archiveRecord))log.read.push(archiveRecord);if(!log.unlocked.includes(archiveRecord))log.unlocked.push(archiveRecord);storeProfile();uiSound('open');archive()});
+  }
+  function formationSummary(){
+    const roster=deck.map(unitById).filter(Boolean),costs=roster.map(u=>u.cost);
+    const counts=new Map();for(const u of roster)counts.set(u.role,(counts.get(u.role)||0)+1);
+    return `<details class="formationFacts"><summary>편성 분석</summary><p>평균 ◆${costs.length?(costs.reduce((a,b)=>a+b,0)/costs.length).toFixed(1):0}　최소 ◆${costs.length?Math.min(...costs):0}　최대 ◆${costs.length?Math.max(...costs):0}</p><p>${[...counts].map(([k,v])=>k+' '+v).join(' · ')}　${FieldAbilities.list(FactionRegistry.roster(prefFaction)[0])[0].name}</p><button id="formationCollection">엘리트 컬렉션</button></details>`;
+  }
+  function playModes(){
+    return `<div class="expActions modeTabs"><button aria-pressed="true">싱글 플레이</button><button id="friends">친구대전</button><label>시즌 <select id="seasonSelect" aria-label="시즌 선택">${available().map((s,i)=>'<option value="'+s.id+'">'+String(i+1).padStart(2,'0')+' · '+s.title+'</option>').join('')}</select></label></div>`;
+  }
+  function bindModes(){
+    $('seasonSelect').value=currentSeason;$('seasonSelect').onchange=e=>{currentSeason=e.target.value;renderMenu()};
+    $('friends').onclick=()=>{pane.innerHTML='<div class="sectionCode">OPERATIONS</div><h2>친구대전</h2><p>초대 링크 기반 1:1 대전은 준비 중입니다.</p><button class="primary" id="backSingle">싱글 플레이</button>';$('backSingle').onclick=stageScreen;uiSound('open')};
+  }
+  return {nav,rememberRecords,available,season,elites,archive,collectionFor,formationSummary,playModes,bindModes,growthAdapter};
+})();
+
+function settingsControls(){
+  const p=profileData.menuPrefs;
+  const toggle=(key,name)=>`<div class="settingRow"><span>${name}</span><button data-pref="${key}" aria-pressed="${p[key]}">${p[key]?'켜짐':'꺼짐'}</button></div>`;
+  const volume=(key,name)=>`<label class="settingRow">${name}<span><input data-volume="${key}" aria-label="${name}" type="range" min="0" max="100" value="${p[key]}"> <output>${p[key]}%</output></span></label>`;
+  return volume('musicVolume','배경음 음량')+volume('sfxVolume','효과음 음량')+
+    `<details><summary>화면 · 조작</summary><div class="settingRow"><span>그래픽 품질</span><button id="qualityMode">${p.quality==='low'?'절전':'자동'}</button></div><div class="settingRow"><span>최대 프레임</span><button id="frameLimit">${p.fps} FPS</button></div>`+
+    toggle('particles','파티클')+toggle('reduceMotion','동작 줄이기')+(typeof navigator.vibrate==='function'?toggle('vibration','터치 진동'):'')+'</details>';
+}
+function bindSettings(){
+  const p=profileData.menuPrefs;
+  function apply(){globalThis.CORIUM_VIEW=p;document.documentElement.classList.toggle('reduceFx',p.reduceMotion);FieldSound.setLevels();FieldMusic.update()}
+  function persist(){if(!storeProfile())toast('이 기기에 설정을 저장할 수 없습니다.')}
+  for(const button of pane.querySelectorAll('[data-pref]'))button.onclick=()=>{const key=button.dataset.pref;p[key]=!p[key];button.setAttribute('aria-pressed',String(p[key]));button.textContent=p[key]?'켜짐':'꺼짐';apply();persist()};
+  for(const input of pane.querySelectorAll('[data-volume]')){input.oninput=()=>{p[input.dataset.volume]=input.valueAsNumber;input.nextElementSibling.textContent=input.value+'%';apply()};input.onchange=persist}
+  $('qualityMode').onclick=e=>{p.quality=p.quality==='low'?'auto':'low';e.currentTarget.textContent=p.quality==='low'?'절전':'자동';apply();persist()};
+  $('frameLimit').onclick=e=>{p.fps=p.fps===30?60:30;e.currentTarget.textContent=p.fps+' FPS';apply();persist()};
+}

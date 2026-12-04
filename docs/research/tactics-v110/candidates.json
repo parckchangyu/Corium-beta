@@ -104,11 +104,50 @@
           "cargoRate": 0.75
         }
       }
+    },
+    "skirmish": {
+      "parts": [],
+      "heal": 0.03,
+      "factions": {
+        "union": {
+          "perAlly": 0.09,
+          "maxBonus": 0.18
+        },
+        "black_comet": {
+          "cargoRate": 0.6
+        }
+      }
+    },
+    "relay": {
+      "parts": [],
+      "heal": 0.035,
+      "factions": {
+        "union": {
+          "perAlly": 0.14,
+          "maxBonus": 0.28
+        },
+        "black_comet": {
+          "cargoRate": 0.8
+        }
+      }
+    },
+    "flotilla": {
+      "parts": [],
+      "heal": 0.04,
+      "factions": {
+        "union": {
+          "perAlly": 0.18,
+          "maxBonus": 0.36
+        },
+        "black_comet": {
+          "cargoRate": 0.8
+        }
+      }
     }
   },
   "seeds": {
-    "train": 841923,
-    "holdout": 197341011,
+    "train": 58031417,
+    "holdout": 36985220,
     "control": 5419931
   }
 }

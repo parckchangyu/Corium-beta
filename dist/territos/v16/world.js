@@ -30,7 +30,7 @@ const TerritosWorld = (() => {
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
     const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
     let rotation=(4-scene.site[0])%4;
-    const reduced=!!motionPreference?.matches;
+    const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
     const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx),oy=fit.y+(showcase?0:cam.dy);
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);

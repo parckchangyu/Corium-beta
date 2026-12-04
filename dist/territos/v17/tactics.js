@@ -41,6 +41,9 @@ function inspectToken(id,acquisition=null){
   }
   paint();$('flipToken').focus({preventScroll:true});
 }
+overlay.addEventListener('click',event=>{
+  if(event.target===overlay&&overlay.classList.contains('open'))$('inspectClose').click();
+});
 function showReveal(items,index){inspectToken(items[index].id,{items,index})}
 function beginAim(id){
   if(!canManageField()||!state.hand.includes(id)||!canRedeploy(0,id))return;

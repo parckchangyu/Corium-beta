@@ -300,6 +300,9 @@ def play(page, width, height, capture=None):
         page.touchscreen.tap(pos['x'],pos['y'])
         assert page.evaluate("state.captains.some(c=>c.live&&!c.side&&c.id==='U01')")
     play_returned_token()
+    assert page.evaluate("state.corium[0]===1895")
+    assert page.evaluate("recallRemaining(state.captains.find(c=>c.live&&!c.side&&c.id==='U01'))") == 2
+    page.evaluate("commandStart();commandStart();hidePanels()")
     page.evaluate("""window.returning=state.captains.find(c=>c.live&&!c.side&&c.id==='U01');
       window.homeCell={x:returning.x,y:returning.y};
       const entry=neighbors(returning.x,returning.y).find(p=>valid(p.x,p.y)&&!isBaseCell(0,p)&&!state.captains.some(u=>u.live&&cellKey(u)===cellKey(p)));
@@ -313,7 +316,7 @@ def play(page, width, height, capture=None):
     recall.tap()
     assert page.evaluate("state.phase==='action'&&!returning.live&&canRedeploy(0,'U01')")
     play_returned_token()
-    assert page.evaluate("state.corium[0]===1300")
+    assert page.evaluate("state.corium[0]===1790")
     # Give a single move through the command UI. The round advances exactly on arrival.
     page.evaluate("realTick(.05);state.ready[1]=true")
     round_before=page.evaluate('state.round')

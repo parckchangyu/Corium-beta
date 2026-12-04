@@ -1,6 +1,6 @@
 // Local CC0 samples share one decoded buffer. Synthesis covers a cold or unavailable asset.
 const FieldSound = (() => {
-  let ctx,bus,grain,sampleBank,loading,musicGain,retryAfter=0;
+  let ctx,bus,sfxLevel,musicLevel,grain,sampleBank,loading,musicGain,retryAfter=0;
   // BEGIN GENERATED SAMPLE INDEX
   const sampleIndex={
     select:[0.0, 0.026583],
@@ -58,6 +58,7 @@ const FieldSound = (() => {
         if(!C)return;
         ctx=new C();bus=ctx.createGain();bus.gain.value=.70;
         const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-16;limiter.ratio.value=6;
+        sfxLevel=ctx.createGain();musicLevel=ctx.createGain();sfxLevel.connect(bus);musicLevel.connect(bus);setLevels();
         bus.connect(limiter);limiter.connect(ctx.destination);
         grain=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.32),ctx.sampleRate);
         const data=grain.getChannelData(0);let seed=8103;
@@ -97,7 +98,7 @@ const FieldSound = (() => {
       gain.setTargetAtTime(.76,now+(kind==='deposit'?.36:.70),.25);
     }
     const output=ctx.createStereoPanner?.()||ctx.createGain(),sources=[],nodes=[output];
-    if(output.pan)output.pan.value=Math.max(-.7,Math.min(.7,pan));output.connect(bus);
+    if(output.pan)output.pan.value=Math.max(-.7,Math.min(.7,pan));output.connect(sfxLevel);
     const voice={battle,work,kind,stop(){
       if(!active.delete(voice))return;
       for(const src of sources){src.onended=null;try{src.stop()}catch{}}
@@ -147,7 +148,7 @@ const FieldSound = (() => {
     if(!ctx||ctx.state!=='running')return false;
     const source=ctx.createMediaElementSource(element);
     musicGain=ctx.createGain();musicGain.gain.value=.76;
-    source.connect(musicGain);musicGain.connect(bus);return true;
+    source.connect(musicGain);musicGain.connect(musicLevel);return true;
   }
   function fadeInMusic(){
     if(!musicGain)return;
@@ -156,7 +157,12 @@ const FieldSound = (() => {
     musicGain.gain.setValueAtTime(.04,now);
     musicGain.gain.setTargetAtTime(.76,now,.105);
   }
-  return {unlock,play,silence,routeMusic,fadeInMusic};
+  function setLevels(){
+    if(!ctx||!sfxLevel)return;
+    sfxLevel.gain.value=(globalThis.CORIUM_VIEW?.sfxVolume??100)/100;
+    musicLevel.gain.value=(globalThis.CORIUM_VIEW?.musicVolume??100)/100;
+  }
+  return {unlock,play,silence,routeMusic,fadeInMusic,setLevels};
 })();
 const FieldMusic=(()=>{
   const key='corium_music_v17';
@@ -173,6 +179,7 @@ const FieldMusic=(()=>{
       player=new Audio();player.preload='auto';player.loop=true;player.volume=.55;
     }
     if(!routed&&gesture){try{routed=FieldSound.routeMusic(player);if(routed)player.volume=1}catch{}}
+    player.volume=routed?1:.55*(globalThis.CORIUM_VIEW?.musicVolume??100)/100;
     const next=inMatch?sectorFor(stage).music:'first-light';
     if(scene!==next){
       scene=next;blocked=false;
@@ -224,6 +231,7 @@ document.addEventListener('click',event=>{
   if(button.matches('#pauseBtn,#lobbyBtn'))setTimeout(()=>FieldMusic.update(),0);
   if(button.tagName==='SUMMARY')return uiSound(button.parentElement.open?'close':'open');
   if(button.matches('#homeLink,#backLobby,[data-close],.cmdClose,#drawerClose,#aimCancel'))return uiSound('close');
+  if(globalThis.CORIUM_VIEW?.vibration&&typeof navigator.vibrate==='function')navigator.vibrate(10);
   if(button.matches('#homeStart,#planetMission,[data-page],.menuLeft button'))return uiSound('open');
   if(button.matches('#readyBtn,#autoFill,[data-formation],#nextToken'))return uiSound('confirm');
   uiSound('select');

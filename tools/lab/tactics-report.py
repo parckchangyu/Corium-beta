@@ -16,7 +16,7 @@ C=reports('control',['legacy',selected])
 assert [r['games'] for r in T]==[324]*4 and [r['games'] for r in H]==[648]*3 and [r['games'] for r in C]==[108]*2
 (D/'results.json').write_text(json.dumps({'train':T,'holdout':H,'control':C},indent=2,ensure_ascii=False)+'\n')
 legacy,core,final=H
-text=['# v1.10 전술 · 검증 기록','',
+text=['# v1.10 전술 · 검증 기록','','병과 도입 전 50라운드 실험 기록이다. [현재 30라운드 실험](../roles-v110/round30/README.md).','',
 '같은 시드, 상대 세력, 덱과 지휘 정책으로 양쪽 자리를 교환했다. 일반 출격은 300 코리움으로 시작한다. 조합 실험은 양측에 1,500을 주고 실제 가격으로 3기를 출격시킨다. 대상은 스테이지 1–9의 세력 간 1대1이다. 보스와 미러전은 별도 집계했다. 아래 비율은 승패가 정해진 경기 기준이다.','',
 '| 독립 검증 (각 648경기) | 연합국 | 블랙코멧 | 아스트라 | 최고·최저 격차 | 종료 사유 |','|---|---:|---:|---:|---:|---|']
 for label,r in zip(['v1.00 기준','v1.10 1차 후보','v1.10 채택'],H):
@@ -35,7 +35,7 @@ for g in raw:
  for u in g['survival']:lives[u['id']].append(u['seconds'])
 def attacks(u):return sum(u[k] for k in ['hit','predicted','graze','evade','outside','blocked','miss','protected'])
 with (D/'elite-outcomes.csv').open('w') as f:
- w=csv.writer(f);w.writerow(['id','attack_orders','damaging_orders','moves','arrivals','guard_orders','intercepts','guard_actual_hp','normal','prediction','graze','evade','miss','outside','blocked','base_protected','total_ordered_hp_damage','mean_lifetime_s'])
+ w=csv.writer(f,lineterminator="\n");w.writerow(['id','attack_orders','damaging_orders','moves','arrivals','guard_orders','intercepts','guard_actual_hp','normal','prediction','graze','evade','miss','outside','blocked','base_protected','total_ordered_hp_damage','mean_lifetime_s'])
  for k,u in sorted(units.items()):
   w.writerow([k,*[round(u[x],3) for x in ['orders','landed','moves','arrivals','guards','intercept','guardDamage','hit','predicted','graze','evade','miss','outside','blocked','protected','damage']],round(st.mean(lives[k]),2)])
 total=sum(units.values(),Counter());n=attacks(total)

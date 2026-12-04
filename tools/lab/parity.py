@@ -15,11 +15,14 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = """
 import {scenarioFor,simulate,driveMatch,seeded,readRoster} from './tools/lab/sim.mjs';
 import {installEliteObserver} from './tools/lab/elite-observer.mjs';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 const engineDir=process.env.CORIUM_PARITY_SOURCE;
 const units=readRoster(engineDir);
+const release=runInNewContext(readFileSync(engineDir+'/territos/captains.js','utf8')+';globalThis.CORIUM_RELEASE')||{};
 const cases=[[1,0,0],[7,2,1],[10,1,0]].map(([stage,pair,leg])=>{
   const scenario=scenarioFor({units,seed:17319,stage},pair,leg);
-  scenario.eliteStudy=true;scenario.tacticalStudy=true;
+  Object.assign(scenario,release);scenario.eliteStudy=true;scenario.tacticalStudy=true;
   return {scenario,expected:simulate({units,scenario,engineDir})};
 });
 const controller='(options) => {const installEliteObserver='+installEliteObserver.toString()+';const seeded='+seeded.toString()+';return ('+driveMatch.toString()+')(options)}';

@@ -1,0 +1,1 @@
+{"size": "1440x900", "stageEntries": 10, "lateTransitions": 60, "medianCollectionDomLayoutMs": 13.050000000745058, "peakCollectionDomLayoutMs": 20.399999998509884, "before": {"documents": 1, "nodes": 2238, "jsEventListeners": 406}, "after": {"documents": 1, "nodes": 438, "jsEventListeners": 86}}

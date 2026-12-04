@@ -1,0 +1,33 @@
+{
+  "seeds": {
+    "train": 1182307,
+    "holdout": 7310981
+  },
+  "variants": {
+    "pre": {},
+    "original": {},
+    "limited": {
+      "roles": {
+        "sacrifice": 0.7,
+        "splash": 0.18,
+        "aid": 0.025
+      }
+    },
+    "convoy": {
+      "units": {
+        "A02": {
+          "cost": 275
+        },
+        "U17": {
+          "cost": 230
+        },
+        "B07": {
+          "cost": 260
+        },
+        "B09": {
+          "cost": 370
+        }
+      }
+    }
+  }
+}

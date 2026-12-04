@@ -1216,3 +1216,27 @@ test('a range-two shot cannot cross a mine or obstacle directly in front, includ
     assert.ok(r("!attackCells(a,2).some(p=>p.x===4&&p.y===3)&&a.order.result==='blocked'&&h.length===0&&b.curhp===b.hp"));
   }
 });
+
+test('legacy commander migrates without awarding unverified clears or altering formations',()=>{
+  const run=engine();
+  const old=run(`JSON.stringify({faction:'astra',deck:SESSION_DEFAULT().owned.astra,stage:9,unlocked:10,activePreset:3,credits:917,sound:false,presets:{'astra|3':SESSION_DEFAULT().owned.astra},owned:SESSION_DEFAULT().owned})`);
+  run(`profileDb.legacy={data:JSON.parse(${JSON.stringify(old)})};loadProfile('legacy')`);
+  assert.equal(run('profileData.progressVersion'),2);
+  assert.equal(run("JSON.stringify([prefFaction,stage,unlocked,activePreset,profileData.credits,sound])"),'["astra",9,10,3,917,false]');
+  assert.equal(run("JSON.stringify(deck)===JSON.stringify(profileData.presets['astra|3'])"),true);
+  assert.equal(run('missionLog().completed.length+Object.keys(profileData.growth).length'),0);
+  assert.equal(run('recordMission(0)||!recordMission(10)||recordMission(10)'),false);
+  assert.equal(run("JSON.stringify(missionLog().completed)"),'[10]');
+});
+
+test('expedition settings and portable journal validate ranges and ignore unsupported unit growth',()=>{
+  const run=engine();
+  const clean=JSON.parse(run(`JSON.stringify(cleanExpedition({
+    menuPrefs:{musicVolume:105,sfxVolume:-3,fps:120,quality:'low',particles:false},
+    growth:{U01:{tier:5,level:30},B02:{tier:2,level:31},unknown:{tier:1,level:1}},
+    journal:{s1:{completed:[1,1,-1,0.5],unlocked:['intro','bad space'],read:['intro','intro']},oops:{}}
+  }))`));
+  assert.deepEqual(clean.growth,{U01:{tier:5,level:30}});
+  assert.deepEqual(clean.journal,{s1:{completed:[1],unlocked:['intro'],read:['intro']}});
+  assert.deepEqual([clean.menuPrefs.musicVolume,clean.menuPrefs.sfxVolume,clean.menuPrefs.fps,clean.menuPrefs.quality,clean.menuPrefs.particles],[100,0,60,'low',false]);
+});

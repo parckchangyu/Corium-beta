@@ -9,7 +9,7 @@
 <p><label>이 기기로 가져오기 <input id="load" type="file" accept=".json,application/json"></label></p>
 <p role="status" id="status"></p><a href="/game">게임 열기</a>
 <script>
-const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound'];
+const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth'];
 const message=text=>document.getElementById('status').textContent=text;
 document.getElementById('save').onclick=()=>{
   try {
@@ -30,7 +30,7 @@ document.getElementById('load').onchange=async event=>{
     const file=event.target.files[0];if(!file)return;
     if(file.size>64000)throw Error();
     const {format,formation,music}=JSON.parse(await file.text());
-    if(format!=='corium-beta-1'||!formation||!Array.isArray(formation.deck)||!['union','black_comet','astra'].includes(formation.faction))throw Error();
+    if(format!=='corium-beta-1'||!formation||!Array.isArray(formation.deck)||typeof formation.faction!=='string')throw Error();
     const clean=Object.fromEntries(fields.map(k=>[k,formation[k]]));
     const hash='#formation='+encodeURIComponent(JSON.stringify(clean))+
       (['on','off'].includes(music)?'&music='+music:'');

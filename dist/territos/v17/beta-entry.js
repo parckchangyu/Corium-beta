@@ -5,13 +5,13 @@
  if('serviceWorker' in navigator)navigator.serviceWorker.register(pages?'./sw.js':'/sw.js').catch(()=>{});
  const playerOnly=pages||document.documentElement.hasAttribute('data-player-only');
  const anchor=document.createElement('a');anchor.textContent=playerOnly?'기록 이전':'BALANCE LAB';anchor.href=pages?'./transfer.html':playerOnly?'/playtest/transfer.html':'/lab/';anchor.style.cssText='font:700 11px/1.3 system-ui;color:#e0f6ba;white-space:nowrap;text-decoration:none;padding:8px 4px';document.querySelector('.mastEnd')?.prepend(anchor);
- const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound'];
- const safeIds=(v,f,max=20)=>Array.isArray(v)?[...new Set(v)].filter(id=>UNITS.some(u=>u.id===id&&u.faction===f)).slice(0,max):[];
+ const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth'];
+ const safeIds=(v,f,max=UNITS.length)=>Array.isArray(v)?[...new Set(v)].filter(id=>UNITS.some(u=>u.id===id&&u.faction===f)).slice(0,max):[];
  function progress(data){
-   const f=['union','black_comet','astra'];const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number.isFinite(v)?Math.floor(v):min));const next=SESSION_DEFAULT();
-   next.faction=f.includes(data.faction)?data.faction:'union';next.unlocked=clamp(data.unlocked,1,10);next.stage=clamp(data.stage,1,next.unlocked);next.credits=clamp(data.credits,0,100000000);next.activePreset=clamp(data.activePreset,1,3);next.sound=data.sound!==false;
+   const f=FactionRegistry.active().map(p=>p.id);const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number.isFinite(v)?Math.floor(v):min));const next=SESSION_DEFAULT();
+   next.faction=f.includes(data.faction)?data.faction:f[0];next.unlocked=clamp(data.unlocked,1,10);next.stage=clamp(data.stage,1,next.unlocked);next.credits=clamp(data.credits,0,100000000);next.activePreset=clamp(data.activePreset,1,3);next.sound=data.sound!==false;
    for(const faction of f){next.owned[faction]=safeIds(data.owned?.[faction]||next.owned[faction],faction);for(const slot of [1,2,3]){const key=faction+'|'+slot;if(Array.isArray(data.presets?.[key]))next.presets[key]=safeIds(data.presets[key],faction,8).filter(id=>next.owned[faction].includes(id))}}
-   next.deck=safeIds(data.deck,next.faction,8).filter(id=>next.owned[next.faction].includes(id));return Object.fromEntries(fields.map(k=>[k,next[k]]));
+   Object.assign(next,cleanExpedition(data));next.deck=safeIds(data.deck,next.faction,8).filter(id=>next.owned[next.faction].includes(id));return Object.fromEntries(fields.map(k=>[k,next[k]]));
  }
  const handoff=location.hash.match(/^(#mission|#formation=.*)&music=(on|off)$/);
  if(handoff){
