@@ -450,7 +450,7 @@ const TerritosWorld = (() => {
       g.save();g.lineWidth=Math.max(1.2,1.8*s);g.strokeStyle='#ffd09c';
       for(const u of current.captains){
         if(u.side||!u.live||u.order?.kind!=='attack'||!u.order.to||u.attackClosed&&current.phase==='action')continue;
-        const p=e.point(u.order.to.x,u.order.to.y),r=6*s;
+        const aim=u.pursuitAim?.to||u.order.to,p=e.point(aim.x,aim.y),r=6*s;
         g.beginPath();g.ellipse(p.x,p.y,r,r*.54,0,0,Math.PI*2);
         for(const sign of [-1,1]){
           g.moveTo(p.x+sign*r*.7,p.y);g.lineTo(p.x+sign*r*1.5,p.y);
