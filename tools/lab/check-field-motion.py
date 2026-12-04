@@ -27,6 +27,47 @@ def play(page, width, height):
     # Supply a known hand and ore. All player commands below use the normal controls.
     page.evaluate("""window.realTick=tick;tick=()=>{};state.left=29;state.corium[0]=2000;
       state.hand=['U01','U09'];state.ready=[false,false];updateHUD()""")
+    floor=page.evaluate('currentZoom()')
+    page.locator('#tacticsMenu').tap()
+    assert page.locator('#zoomOut').is_disabled()
+    page.locator('#zoomIn').tap()
+    page.locator('#zoomIn').tap()
+    enlarged=page.evaluate('currentZoom()')
+    page.locator('#zoomOut').tap()
+    assert floor<page.evaluate('currentZoom()')<enlarged
+    page.locator('#zoomOut').tap()
+    assert page.locator('#zoomOut').is_disabled()
+    page.locator('#tacticsMenu').tap()
+    if page.context.browser.browser_type.name=='chromium':
+        session=page.context.new_cdp_session(page)
+        def pinch(start,end):
+            for event,radius in [('touchStart',start),('touchMove',end)]:
+                points=[{'x':width/2+direction*radius,'y':height/2,'id':i+1} for i,direction in enumerate([-1,1])]
+                session.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':points})
+            session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        pinch(45,90)
+        assert page.evaluate('currentZoom()')>floor
+        pinch(100,30)
+        assert page.evaluate('currentZoom()')==floor
+        page.mouse.move(width/2,height/2)
+        page.mouse.wheel(0,-120)
+        page.wait_for_function('minimum=>currentZoom()>minimum',arg=floor)
+        page.mouse.wheel(0,120)
+        page.wait_for_function('minimum=>currentZoom()===minimum',arg=floor)
+    else:
+        # Mobile WebKit's Playwright driver exposes single-touch taps. Exercise its two-touch
+        # DOM handler separately from the native Chromium multi-touch input above.
+        assert page.evaluate("""()=>{
+          const before=currentZoom(),dispatch=(type,r)=>{
+            const e=new Event(type,{bubbles:true,cancelable:true});
+            Object.defineProperty(e,'touches',{value:r?[{clientX:180-r,clientY:150},{clientX:180+r,clientY:150}]:[]});
+            c.dispatchEvent(e);
+          };
+          dispatch('touchstart',35);dispatch('touchmove',70);dispatch('touchend',0);
+          const zoomed=currentZoom();
+          dispatch('touchstart',80);dispatch('touchmove',30);dispatch('touchend',0);
+          return zoomed>before&&currentZoom()===before
+        }""")
     for selector in ['[data-slot="0"]','[data-info="U01"]','#flipToken','#inspectClose','[data-deploy="U01"]']:
         page.locator(selector).tap()
     foot=page.evaluate('worldPoint(3,7)')
@@ -107,7 +148,7 @@ def main():
             play(page,width,height)
             assert not errors,errors
             print(args.browser, width, height, page.locator('.version').text_content(),
-                  'deployment, withdrawal, relocation, audio/visual assets, pause, rotation and picking passed')
+                  'zoom bounds, deployment, withdrawal, relocation, assets, pause, rotation and picking passed')
             browser.close()
     finally:
         if server:server.shutdown()

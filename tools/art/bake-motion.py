@@ -12,10 +12,26 @@ ROOT=Path(__file__).resolve().parents[2]/'dist'
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 def decode(data):return Image.open(BytesIO(base64.b64decode(data.split(',')[1]))).convert('RGBA')
+def berth_sheet():
+    folder=ROOT/'territos/v17/figures'
+    source=(folder/'hulls.js').read_text()
+    views=json.loads(source.removeprefix('const HullViews=').rstrip(';\n'))
+    poster=Image.new('RGBA',(4*312,3*214))
+    for row,faction in enumerate(('union','black_comet','astra')):
+        with Image.open(folder/(faction+'-hulls.webp')) as atlas:
+            for col,heading in enumerate((8,24,40,56)):
+                x,y,w,h,ox,oy=views[faction][heading]
+                poster.paste(atlas.crop((x,y,x+w,y+h)),(col*312+ox,row*214+oy))
+    poster.save(folder/'berths.webp',lossless=True,method=3)
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('subject',choices=['hulls','crew']);parser.add_argument('--chromium',default='/usr/bin/chromium')
-    args=parser.parse_args();srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=ROOT))
+    parser.add_argument('subject',choices=['hulls','crew','berths']);parser.add_argument('--chromium',default='/usr/bin/chromium')
+    args=parser.parse_args()
+    if args.subject=='berths':
+        berth_sheet()
+        return
+    srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=ROOT))
     Thread(target=srv.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
@@ -39,7 +55,9 @@ def main():
                     for variant in range(7):
                         data=page.evaluate('([id,v])=>FigureArt.crewAtlas(id,v).toDataURL()',[faction,variant])
                         decode(data).save(ROOT/'territos/v17/figures'/f'{faction}-crew-{variant}.webp',lossless=True,method=3)
-            if hulls:(ROOT/'territos/v17/figures/hulls.js').write_text('const HullViews='+json.dumps(hulls,separators=(',',':'))+';\n')
+            if hulls:
+                (ROOT/'territos/v17/figures/hulls.js').write_text('const HullViews='+json.dumps(hulls,separators=(',',':'))+';\n')
+                berth_sheet()
             browser.close()
     finally:srv.shutdown()
 if __name__=='__main__':main()

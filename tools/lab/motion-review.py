@@ -43,7 +43,8 @@ BENCH="""async orbit=>{
  }
  const percentile=(a,p)=>a.slice().sort((a,b)=>a-b)[Math.ceil(a.length*p)-1];
  return {frames:frames.length,fps:Math.round(10000/(frames.reduce((x,y)=>x+y,0)/frames.length))/10,
-  frameP95ms:+percentile(frames,.95).toFixed(2),drawP95ms:+percentile(costs,.95).toFixed(2)};
+  frameP95ms:+percentile(frames,.95).toFixed(2),over33ms:frames.filter(t=>t>33.5).length,
+  drawP95ms:+percentile(costs,.95).toFixed(2)};
 }"""
 TRACK_IMAGES=r"""(() => {
   const original=window.Image, refs=[];
@@ -89,21 +90,30 @@ def resources(page,context):
         page.evaluate('n=>{for(let i=0;i<60;i++)paintReview(n*1.2+i*.02,true)}',circuit+3)
     return {'afterWarmup':first,'afterSixOrbits':sample(),'audio':page.evaluate(AUDIO_STRESS)}
 
-def review(browser,folder,capture,rate,measure_resources):
+def review(browser,folder,capture,rate,measure_resources,dpr):
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(folder)))
     Thread(target=server.serve_forever,daemon=True).start()
-    context=browser.new_context(viewport={'width':844,'height':390},has_touch=True)
+    context=browser.new_context(viewport={'width':844,'height':390},device_scale_factor=dpr,has_touch=True)
     if measure_resources:context.add_init_script(TRACK_IMAGES)
     page=context.new_page();errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     try:
         page.goto(f'http://127.0.0.1:{server.server_port}/')
-        page.locator('#homeStart').tap();page.locator('#go').tap()
+        page.locator('#homeStart').tap()
+        page.wait_for_timeout(500)
+        preview=page.evaluate("""async()=>{
+          const render=TerritosWorld.render,times=[];
+          TerritosWorld.render=(...args)=>{times.push(performance.now());return render(...args)};
+          try{await new Promise(r=>setTimeout(r,1800))}finally{TerritosWorld.render=render}
+          return Math.round((times.length-1)*10000/(times.at(-1)-times[0]))/10;
+        }""")
+        page.locator('#go').tap()
         page.evaluate(SETUP)
         # Warm the same sequence before measuring; static camera and relocation are separate measurements.
         page.evaluate('()=>{for(let i=0;i<36;i++)paintReview(2+i/30,false)}')
         page.wait_for_timeout(350)
         result={name:page.evaluate(BENCH,orbit) for name,orbit in [('field',False),('orbit',True)]}
+        result['previewFps']=preview
         if measure_resources:result['resources']=resources(page,context)
         if capture:
             capture.mkdir(parents=True,exist_ok=True)
@@ -120,11 +130,12 @@ if __name__=='__main__':
     p.add_argument('--before',type=Path);p.add_argument('--after',type=Path,default=ROOT/'dist')
     p.add_argument('--engine',choices=['chromium','webkit'],default='chromium');p.add_argument('--executable')
     p.add_argument('--resources',action='store_true',help='Chromium only: decoded motion sheets, collected JS heap and local audio voice burst')
+    p.add_argument('--dpr',type=float,default=1,help='Emulated device pixel ratio')
     p.add_argument('--capture',type=Path);p.add_argument('--rate',type=float,choices=[.25,1],default=1)
     args=p.parse_args()
     if args.resources and args.engine!='chromium':p.error('--resources requires Chromium')
     with sync_playwright() as pw:
         b=getattr(pw,args.engine).launch(executable_path=args.executable)
         for label,folder in [('before',args.before),('after',args.after)]:
-            if folder:print(json.dumps({label:review(b,folder,args.capture/label if args.capture else None,args.rate,args.resources)}),flush=True)
+            if folder:print(json.dumps({label:review(b,folder,args.capture/label if args.capture else None,args.rate,args.resources,args.dpr)}),flush=True)
         b.close()

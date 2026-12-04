@@ -1,10 +1,10 @@
-const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d'); const FACTIONS={union:{n:'연합국',color:'#59cce9',obj:'군번줄',kind:'tag'},black_comet:{n:'블랙코멧',color:'#e97e70',obj:'해적주화',kind:'coin'},astra:{n:'아스트라',color:'#a4e69d',obj:'나뭇잎',kind:'leaf'}};
+const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:false}); const FACTIONS={union:{n:'연합국',color:'#59cce9',obj:'군번줄',kind:'tag'},black_comet:{n:'블랙코멧',color:'#e97e70',obj:'해적주화',kind:'coin'},astra:{n:'아스트라',color:'#a4e69d',obj:'나뭇잎',kind:'leaf'}};
 const BATTLE_STEP=.05;
 const CFG={command:30,action:15,goal:5000,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:UNITS.filter(u=>u.faction==='union').slice(0,8).map(u=>u.id),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1600)}function audio(kind,pan=0){if(!mute)FieldSound.play(kind,pan)}
 function rejectAction(message){uiSound('error');toast(message)}
-function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterReady:new WeakMap(),live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==8||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast('동일 세력 8기를 편성해야 시작할 수 있습니다');return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);state={engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.52',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWork:[],mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || UNITS.filter(u=>u.faction===['union','black_comet','astra'][(stage+1)%3]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
+function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterReady:new WeakMap(),live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==8||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast('동일 세력 8기를 편성해야 시작할 수 있습니다');return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);state={engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '0.53',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWork:[],mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice() || UNITS.filter(u=>u.faction===['union','black_comet','astra'][(stage+1)%3]).slice(0,8).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[true,true,true],[true,true,true]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
   if(stage===1){
     for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
       const affordable=id=>unitById(id).cost<=state.corium[side];
@@ -528,14 +528,17 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
 function resize() {
   const width = c.clientWidth, height = c.clientHeight;
   if (!width || !height) return false;
-  if (!ctx) ctx = c.getContext('2d');
+  if (!ctx) ctx = c.getContext('2d',{alpha:false});
   if (!ctx || ctx.isContextLost?.()) return false;
-  const ratio = Math.min(1.75, devicePixelRatio || 1);
+  // Budget only the world surface. Text and controls stay at the device's native density.
+  const areaBudget=height<=540?440000:1350000;
+  const ratio=Math.min(devicePixelRatio||1,1.75,Math.max(1,Math.sqrt(areaBudget/(width*height))));
   if (width !== W || height !== H || ratio !== DPR) {
     W = width; H = height; DPR = ratio;
     c.width = Math.round(W * DPR);
     c.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if(state&&!$('battleTools').hidden)syncZoomButtons();
   }
   return true;
 }
@@ -549,10 +552,20 @@ function clampPan() {
   cam.dx = Math.max(-x, Math.min(x, cam.dx));
   cam.dy = Math.max(-y, Math.min(y, cam.dy));
 }
+function syncZoomButtons(){
+  const zoom=currentZoom(), floor=TerritosWorld.camera(W,H).defaultZoom;
+  $('zoomOut').disabled=zoom<=floor+1e-6;
+  $('zoomIn').disabled=zoom>=2.25-1e-6;
+}
 function setZoom(value) {
-  if(value<=currentZoom())return;
-  cam.zoom = Math.min(2.25,value);
-  clampPan();
+  const floor=TerritosWorld.camera(W,H).defaultZoom,previous=currentZoom();
+  const zoom=Math.max(floor,Math.min(2.25,value));
+  if(zoom<previous && previous>floor){
+    const remaining=(zoom-floor)/(previous-floor);
+    cam.dx*=remaining;cam.dy*=remaining;
+  }
+  cam.zoom=zoom<=floor+1e-6?null:zoom;
+  clampPan();syncZoomButtons();
 }
 function viewEnv(){return TerritosWorld.envFor(W,H,state,stage,false,cam,cam.paintedAt??state.elapsed)}
 function worldPoint(x,y){return viewEnv().point(x,y)}
@@ -586,7 +599,7 @@ function frame(now) {
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
     }
   }
-  if ((!showcase && !state.pause) || now-lastScenePaint>=80) {
+  if (showcase || !state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=showcase?now/1000:state.elapsed+frameRemainder;
     TerritosWorld.render(ctx,W,H,state,stage,cam,cam.paintedAt,showcase);
     lastScenePaint = now;
@@ -650,7 +663,7 @@ c.addEventListener('pointerup',e=>{
 c.addEventListener('pointercancel',()=>{down=null;pointer.preview=null;pointer.active=false});
 c.addEventListener('wheel',e=>{
   e.preventDefault();
-  if(e.deltaY<0)setZoom(currentZoom()+.14);
+  if(e.deltaY)setZoom(currentZoom()-Math.sign(e.deltaY)*.14);
 },{passive:false});
 let pinch=null;
 const fingerGap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -664,7 +677,8 @@ c.addEventListener('touchmove',e=>{
 });
 for(const event of ['touchend','touchcancel'])c.addEventListener(event,()=>{pinch=null});
 $('zoomIn').onclick=()=>setZoom(currentZoom()+.18);
-$('homeCam').onclick=()=>{cam=defaultBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;if(state.pause){state.pause=false;$('pauseBtn').textContent='Ⅱ'}else{state.pause=true;$('pauseBtn').textContent='▶'}updateHUD()};$('readyBtn').onclick=()=>{if(state.phase!=='command')return;state.ready[0]=!state.ready[0];hidePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
+$('zoomOut').onclick=()=>setZoom(currentZoom()-.18);
+$('homeCam').onclick=()=>{cam=defaultBattleCamera();syncZoomButtons();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;if(state.pause){state.pause=false;$('pauseBtn').textContent='Ⅱ'}else{state.pause=true;$('pauseBtn').textContent='▶'}updateHUD()};$('readyBtn').onclick=()=>{if(state.phase!=='command')return;state.ready[0]=!state.ready[0];hidePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
 
 function showMenu(which){menu=which;$('main').classList.remove('hide');renderMenu()}$('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');
 

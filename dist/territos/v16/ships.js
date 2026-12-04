@@ -441,11 +441,19 @@ const ShipArt = (() => {
   }
 
   const frames=64,atlas=new Map(),views=new Map();
+  const berthRows={union:0,black_comet:1,astra:2};
+  const periods={union:5.5,black_comet:4.85,astra:5.85};
+  let berths;
   function heading(i){return i*2*Math.PI/frames}
   function bakeHeading(id,i){const yaw=heading(i);return bake(id,Math.SQRT2*Math.cos(yaw),Math.SQRT2*Math.sin(yaw))}
   function preload(id){
     if(!atlas.has(id)){const im=loadMotionSheet('./territos/v17/figures/'+id+'-hulls.webp');atlas.set(id,im)}
     return atlas.get(id);
+  }
+  function floating(id,side,clock,lift,roll,reduced){
+    if(reduced)return {bob:-lift,lean:0};
+    const phase=clock*2*Math.PI/periods[id]+side*1.87;
+    return {bob:2.4*Math.sin(phase)+.32*Math.sin(2*phase+.4)-lift,lean:roll+.006*Math.sin(phase-.6)};
   }
   function draw(ctx,{x,y,scale,axis,face,yaw,faction,side,time,lift=0,thrust=0,roll=0,hatch=0,reduced=false}){
     if(!(scale>0))return;
@@ -453,15 +461,24 @@ const ShipArt = (() => {
     yaw??=Math.atan2(face*axis,face);
     const frame=(Math.round(yaw*frames/(2*Math.PI))%frames+frames)%frames;
     const a=Math.SQRT2*Math.cos(yaw),b=Math.SQRT2*Math.sin(yaw);
-    const image=preload(id);
-    // Startup may precede the decoded atlas. Cache only the four original resting views.
-    let sprite;
-    if(!image.complete||!image.naturalWidth){
-      const k=(Math.round((frame-8)/16)*16+8+frames)%frames,restKey=id+'|'+k;
-      if(!sprites.has(restKey))sprites.set(restKey,bakeHeading(id,k));sprite=sprites.get(restKey);
+    berths??=loadMotionSheet('./territos/v17/figures/berths.webp');
+    const resting=frame%16===8,hasBerths=berths.complete&&berths.naturalWidth>0;
+    const image=resting&&hasBerths?null:preload(id);
+    const full=image?.complete&&image.naturalWidth>0;
+    const k=(Math.round((frame-8)/16)*16+8+frames)%frames;
+    let sprite,ox=0,oy=0;
+    if(!full&&hasBerths){
+      sprite=motionCutout(views,id+'|dock|'+k,berths,(k-8)/16*width,berthRows[id]*height,width,height,40);
+    }else if(full){
+      const [sx,sy,w,h,left,top]=HullViews[id][frame];
+      sprite=motionCutout(views,id+'|'+frame,image,sx,sy,w,h,40);ox=left;oy=top;
+    }else if(berths.complete&&image?.complete){
+      // Both network assets failed. The original geometry remains available offline.
+      const key=id+'|'+k;
+      if(!sprites.has(key))sprites.set(key,bakeHeading(id,k));
+      sprite=sprites.get(key);
     }
-    const phase=clock*2*Math.PI/({union:5.5,black_comet:4.85,astra:5.85}[id])+(side||0)*1.87;
-    const bob=(reduced?0:Math.sin(phase)*2.4+Math.sin(phase*2+.4)*.32)-lift;
+    const {bob,lean}=floating(id,side||0,clock,lift,roll,reduced);
     ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
     const at=(u,v,z)=>{const p=project(a,b,u,v,z);return [p[0]-originX,p[1]-originY]};
     function path(coords,ink,closed=false,weight=1){
@@ -477,7 +494,9 @@ const ShipArt = (() => {
     ctx.globalAlpha=.94+Math.min(0,bob)*.014;
     path(ground,'rgba(2,13,24,.50)',true);
     path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
-    ctx.globalAlpha=1;ctx.translate(0,bob);ctx.rotate(reduced?0:roll+.009*Math.sin(phase-.6));ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=1;ctx.translate(0,bob);ctx.rotate(lean);
+    // Sample the final translation at subpixel precision; the hull itself is baked pixel art.
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
     const jets=id==='union'?[[-48,-26],[-48,26],[38,-26],[38,26]]:id==='black_comet'?[[-45,-26],[45,24]]:[[-32,13],[32,-13]];
     const plume=id==='astra'?'127,244,165':id==='black_comet'?'255,163,75':'89,219,250';
     for(const [u,v] of jets){
@@ -487,11 +506,7 @@ const ShipArt = (() => {
       path([[px-2.8,py],[px+2.8,py],[px+1.5,py+length],[px-1.4,py+length+1]],light,true);
       ctx.fillStyle='rgba('+plume+',.7)';ctx.fillRect(Math.round(px),Math.round(py+length+2),1,1.5);
     }
-    if(sprite)ctx.drawImage(sprite,-originX,-originY);
-    else{
-      const [sx,sy,w,h,ox,oy]=HullViews[id][frame];
-      ctx.drawImage(motionCutout(views,id+'|'+frame,image,sx,sy,w,h,40),ox-originX,oy-originY);
-    }
+    if(sprite)ctx.drawImage(sprite,ox-originX,oy-originY);
     if(hatch>.01){
       const door=[[-14,-3],[4,-3],[4,3],[-14,3]].map(([u,v])=>at(u,v,21));
       path(door,'#17242b',true);const lamp=at(-5,2,22);
@@ -529,5 +544,5 @@ const ShipArt = (() => {
     }
     ctx.restore();
   }
-  return {draw,preload,bakeHeading};
+  return {draw,preload,bakeHeading,floating};
 })();

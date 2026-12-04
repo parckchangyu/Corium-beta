@@ -13,7 +13,7 @@ function storage(entries={}) {
 function engine(local=storage(),session=storage()){
   const elements=new Map();
   const el=id=>{
-    if(!elements.has(id))elements.set(id,{clientWidth:844,clientHeight:390,style:{},classList:{add(){},remove(){}},
+    if(!elements.has(id))elements.set(id,{clientWidth:844,clientHeight:390,hidden:id==='battleTools',style:{},classList:{add(){},remove(){}},
       addEventListener(){},getContext:()=>({setTransform(){}})});
     return elements.get(id);
   };
@@ -198,7 +198,7 @@ test('counter damage respects troop armor and simultaneous lethal hits pay cargo
   assert.equal(run('state.corium[0]-wallet'), 20);
 });
 
-test('the mobile battle starts and recenters at reference framing with enlargement only', () => {
+test('the mobile battle starts and recenters at reference framing and zooms both ways above that floor', () => {
   const run = engine();
   run(source('v16/world.js'));
   run('start()');
@@ -209,7 +209,11 @@ test('the mobile battle starts and recenters at reference framing with enlargeme
     assert.equal(run("localPoint(worldPoint(2,7).x,worldPoint(2,7).y).y"),7);
     const original=span();run("setZoom(.8)");assert.equal(span(),original);
     run("$('zoomIn').onclick()");const enlarged=span();assert.ok(enlarged>original);
-    run("setZoom(1)");assert.equal(span(),enlarged);
+    run("setZoom(currentZoom()+.18);cam.dx=16;cam.dy=-8;$('zoomOut').onclick()");
+    assert.ok(Math.abs(span()-enlarged)<1e-9);
+    assert.ok(run("cam.dx>0&&cam.dx<16"));
+    run("setZoom(.25)");assert.equal(span(),original);
+    assert.ok(run("cam.zoom===null&&cam.dx===0&&cam.dy===0&&$('zoomOut').disabled"));
     run("cam.dx=10;$('homeCam').onclick()");
     assert.ok(Math.abs(span()-.88)<.01);
     assert.equal(run('cam.dx'),0);

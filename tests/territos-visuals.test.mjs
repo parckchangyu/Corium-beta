@@ -22,6 +22,46 @@ test('each playable captain has a distinct name, design and portrait', () => {
   for (const set of [names,designs,portraits]) assert.equal(set.size, 60);
 });
 
+test('settled elites keep a stable silhouette and the head moves continuously at 60 Hz',()=>{
+  const sandbox=vm.createContext({Image:class{complete=true;naturalWidth=640}});
+  const {art,rig,catalog,data}=vm.runInContext(code('captains.js')+code('v17/combat-art.js')+
+    code('v17/figures/rig.js')+code('v17/elite-motion.js')+';({art:CombatArt,rig:EliteMotion,catalog:UNITS,data:EliteRigData})',sandbox);
+  for(const unit of catalog){
+    let width,angle,head;
+    const [, ,sx,sy]=data[unit.id][2];
+    const g={save(){},restore(){},translate(){},scale(x){width=x},
+      transform(a,b){angle=Math.atan2(b,a)},drawImage(_image,x,y){if(x===sx&&y===sy)head=angle}};
+    for(const start of [0,3600]){
+      let lastHead;
+      for(let i=0;i<120;i++){
+        const now=start+i/60,p=art.bodyPose(unit,now,false,1,0,1);
+        assert.equal(p.turn,0);head=undefined;
+        rig.draw(g,unit,120,now,1,p);
+        assert.equal(width,1);
+        assert.ok(Number.isFinite(head));
+        if(i)assert.ok(Math.abs(head-lastHead)<.01,unit.id);
+        lastHead=head;
+      }
+    }
+    const left=art.bodyPose(unit,4000,true,0,0,-1);
+    assert.equal(left.facing,1);
+    assert.equal(art.bodyPose(unit,4000.09,true,.1,0,-1).facing,-1);
+    assert.equal(art.bodyPose(unit,4000.17,false,1,0,-1).turn,0);
+  }
+});
+
+test('the displayed footfall follows distance across tile handoffs',()=>{
+  const art=vm.runInNewContext(code('v17/combat-art.js')+';CombatArt');
+  const troop={x:2,y:1,ix:1,iy:1,stepAt:0,stepDuration:.72};
+  const at=t=>art.position(troop,.72*t);
+  const gait=t=>{const p=at(t);return art.bodyPose(troop,.72*t,true,t,0,1,p.travel).phase};
+  assert.ok(Math.abs((at(.6).x-at(.4).x)/.2-1)<.12);
+  assert.ok(Math.abs(gait(.9)-1.5*(at(.9).x-1))<1e-9);
+  const previous=gait(.99999)%1;
+  troop.ix++;troop.x++;
+  assert.ok(Math.abs(previous-gait(0)%1)<1e-6);
+});
+
 test('camera and touch picking agree on every cell in all four orientations', () => {
   const getPoint = code('battle-v15.js').split('function localPoint')[1].split('function onCarrierHull')[0];
   const world = vm.runInNewContext(code('v16/world.js') +

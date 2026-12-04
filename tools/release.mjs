@@ -41,6 +41,7 @@ async function gameFiles(dir){
       ...Array.from({length:7},(_,i)=>'territos/v17/figures/'+id+'-crew-'+i+'.webp')
     ])
   ]:[];
+  if(html.includes('v17/figures/berths.webp'))motion.push('territos/v17/figures/berths.webp');
   return [...sourceFiles,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];

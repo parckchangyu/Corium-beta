@@ -51,8 +51,11 @@ const TerritosWorld = (() => {
   }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
-    const phase=e.time*2*Math.PI/({union:5.5,black_comet:4.85,astra:5.85}[side?hostileFactions[(e.stage+1)%3]:prefFaction])+side*1.87;
-    return {x:h.x-5*Math.SQRT2*Math.cos(h.yaw)*s,y:h.y+(-5*Math.SQRT2*Math.sin(h.yaw)*23/42-21-h.lift+(h.reduced?0:Math.sin(phase)*2.4+Math.sin(phase*2+.4)*.32))*s};
+    const faction=side?hostileFactions[(e.stage+1)%3]:prefFaction;
+    const {bob,lean}=ShipArt.floating(faction,side,e.time,h.lift,h.roll,h.reduced);
+    const dx=-5*Math.SQRT2*Math.cos(h.yaw),dy=-5*Math.SQRT2*Math.sin(h.yaw)*23/42-21;
+    const co=Math.cos(lean),si=Math.sin(lean);
+    return {x:h.x+(dx*co-dy*si)*s,y:h.y+(bob+dx*si+dy*co)*s};
   }
   function passagePoint(e,u,time,outbound,age){
     const door=hatchPoint(e,u.side),foot=e.point(u.x,u.y),t=outbound?clamp(age/.58):1-clamp((age-.08)/.58);
@@ -126,6 +129,10 @@ const TerritosWorld = (() => {
     const moving=!showcase && pose.moving;
     let dir=u.side?-1:1;
     if(moving || (!showcase && u.stepAt!=null))dir=e.point(u.x,u.y).x>=e.point(trooper?u.ix:u.sx,trooper?u.iy:u.sy).x?1:-1;
+    if(!moving&&u.strike&&u.strike.at>=(u.stepAt??-Infinity)){
+      const dx=e.point(u.strike.tx,u.strike.ty).x-e.point(u.x,u.y).x;
+      if(Math.abs(dx)>.01)dir=Math.sign(dx);
+    }
     const scale=e.scale*(trooper?CombatArt.troopSize:1),base=CombatArt.foot(e,pose.x,pose.y,trooper?(u.lane??u.variant):null);
     const entryAge=time-u.entryAt;
     const passage=!trooper&&!showcase&&!e.reduced&&entryAge>=0&&entryAge<.58&&!u.strike&&!u.impact&&u.stepAt==null?passagePoint(e,u,time,true,entryAge):null;
@@ -170,27 +177,30 @@ const TerritosWorld = (() => {
         dir=e.point(ore[0],ore[1]).x>p.x?1:-1;
       }
       const motion=showcase?null:CombatArt.motion(u,e,now);
-      if(motion){
+      const displaced=motion&&(motion.dx||motion.dy||motion.tilt);
+      if(displaced){
         g.save();g.translate(p.x+motion.dx,p.y+motion.dy);g.rotate(motion.tilt);g.translate(-p.x,-p.y);
-        if(motion.facing)dir=motion.facing;
       }
+      if(motion?.facing)dir=motion.facing;
       const faction=u.faction||(u.side?enemyFaction:ownFaction);
       const mining=working&&!motion?.facing;
-      const progress=moving?clamp((now-u.stepAt)/(u.stepDuration||.47)):1,angle=dir;
+      const progress=moving?pose.progress:1;
       const settle=moving?0:clamp(1-(now-(u.stepAt??-100)-(u.stepDuration||0))/.16);
-      const actorPose=CombatArt.bodyPose(u,now,moving,progress,settle,angle);
+      if(passage)dir=passage.dir;
+      const actorPose=CombatArt.bodyPose(u,now,moving,progress,settle,dir,moving?pose.travel:1);
       actorPose.reduced=e.reduced;
-      if(passage){dir=passage.dir;actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
+      if(e.reduced)actorPose.turn=0;else dir=actorPose.facing;
+      if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
       FigureArt.draw(g,{...p,pose:actorPose,scale:u.boss?scale*1.13:scale,unit:trooper?null:u,faction,
         trooper,foreman:u.foreman,facing:dir,time:showcase?time:now,moving,firing:!!motion?.facing,variant:u.variant||0,side:u.side,hit:!showcase && now-u.impact?.at<.10,carrying:u.carry||0,
         mining,miningPhase:mining?CombatArt.miningCycles(u.progress+(now-e.state.elapsed)*(u.workRate||0),u.variant)%1:0,
-        stridePhase:moving?(2*ease(progress))%1:0,
+        stridePhase:moving?actorPose.phase%1:0,
         loadPhase:u.loadedAt==null?1:Math.min(1,(now-u.loadedAt)/.38)});
       if(passage&&passage.t<.24)g.restore();
       if(mining&&now-u.chippedAt<.27)rockChips(g,p,FigureArt.miningContact(faction,dir,scale),scale,dir,now-u.chippedAt);
       if(trooper&&!showcase&&now-u.unloadedAt<.42)transferOre(g,e,p,u.side,now-u.unloadedAt);
-      if(motion)g.restore();
+      if(displaced)g.restore();
       if(!showcase){
         const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
         const hit=u.lastDamage,age=note?now-note.at:now-hit?.at;
@@ -248,6 +258,23 @@ const TerritosWorld = (() => {
         g.fillStyle=teamColors[u.side];g.fillRect(p.x-width/2,top,width*Math.max(0,Math.min(1,u.hp/u.maxhp)),height);
       }
     }};
+  }
+  // These three strips reproduce the fixed HUD shading without a full-screen CSS repaint.
+  let hudEdges;
+  function shadeEdges(g,w,h){
+    if(!hudEdges){
+      hudEdges=['#06172055','#051320b8','#0719227a'].map((color,i)=>{
+        const image=document.createElement('canvas');
+        image.width=i===0?256:1;image.height=i===0?1:256;
+        const brush=image.getContext('2d');
+        const ramp=brush.createLinearGradient(0,i===2?256:0,i===0?256:0,i===1?256:0);
+        ramp.addColorStop(0,color);ramp.addColorStop(1,color.slice(0,7)+'00');
+        brush.fillStyle=ramp;brush.fillRect(0,0,image.width,image.height);return image;
+      });
+    }
+    g.drawImage(hudEdges[0],0,0,w*.17,h);
+    g.drawImage(hudEdges[1],0,0,w,h*.19);
+    g.drawImage(hudEdges[2],0,h*.85,w,h*.15);
   }
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
@@ -340,7 +367,7 @@ const TerritosWorld = (() => {
       for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
       CombatArt.drawParticles(g,e,particles,time-current.elapsed);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
-      g.globalAlpha=1;
+      g.globalAlpha=1;shadeEdges(g,w,h);
     }
   }
   return {camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};

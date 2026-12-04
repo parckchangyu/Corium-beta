@@ -16,7 +16,7 @@
       "rights": "기존 CORIUM 프로젝트 전장상에서 파생", "prompt": null, "use": "머리·상체·양팔·양다리·장식·무기를 같은 픽셀로 관절 애니메이션"
     },
     {
-      "id": "carrier-motion-atlases", "files": ["dist/territos/v17/figures/{faction}-hulls.webp"],
+      "id": "carrier-motion-atlases", "files": ["dist/territos/v17/figures/{faction}-hulls.webp","dist/territos/v17/figures/berths.webp"],
       "source": "기존 ships.js 선체 지오메트리를 64방향 직교 투영해 tools/art/bake-motion.py hulls로 제작",
       "rights": "CORIUM 자체 제작 지오메트리", "prompt": null, "use": "공중부양 캐리어의 회전 중 실루엣과 깊이"
     },

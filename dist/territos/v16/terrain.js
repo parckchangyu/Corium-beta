@@ -22,34 +22,41 @@ const TerrainArt = (() => {
     g.beginPath();for(const [i,p] of points.entries()){if(i)g.lineTo(p.x,p.y);else g.moveTo(p.x,p.y)}
     g.closePath();g.fillStyle=color;g.fill();
   }
+  // Sea animation has eight source frames. Composite the tiled water and its lighting once
+  // at viewport scale, then cross-fade two frames. Total backing area stays below 12 MiB.
+  let backdrop;
   function ocean(g,w,h,time,stage=1) {
-    const id=region(stage),theme=themes[id];
-    g.fillStyle=theme.ground;g.fillRect(0,0,w,h);
-    if(theme.surround){
-      if(ready(theme.surround)) {
-        const im=theme.surround, fit=Math.max(w/im.naturalWidth,h/im.naturalHeight);
-        const sw=im.naturalWidth*fit,sh=im.naturalHeight*fit;
-        g.drawImage(im,(w-sw)/2,(h-sh)/2,sw,sh);
+    const id=region(stage),theme=themes[id],source=theme.surround||currents;
+    if(!ready(source)){g.fillStyle=theme.ground;g.fillRect(0,0,w,h);return}
+    if(!backdrop||backdrop.w!==w||backdrop.h!==h||backdrop.id!==id)backdrop={w,h,id,frames:[]};
+    const frames=backdrop.frames,sea=!theme.surround;
+    function layer(index){
+      if(frames[index])return frames[index];
+      const density=Math.min(1,Math.sqrt(3*1024*1024/((sea?8:1)*w*h)));
+      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.floor(w*density));canvas.height=Math.max(1,Math.floor(h*density));
+      const brush=canvas.getContext('2d',{alpha:false});
+      brush.scale(canvas.width/w,canvas.height/h);
+      brush.fillStyle=theme.ground;brush.fillRect(0,0,w,h);
+      if(sea){
+        const fw=832,fh=496,fit=Math.max(w/1220,h/800,.54),sw=Math.ceil(fw*fit),sh=Math.ceil(fh*fit);
+        for(let y=-Math.floor(sh*.22);y<h;y+=sh)for(let x=-Math.floor(sw*.17);x<w;x+=sw){
+          brush.drawImage(source,index%4*fw,Math.floor(index/4)*fh,fw,fh,x,y,sw,sh);
+        }
+      }else{
+        const fit=Math.max(w/source.naturalWidth,h/source.naturalHeight),sw=source.naturalWidth*fit,sh=source.naturalHeight*fit;
+        brush.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh);
       }
-      const shade=g.createRadialGradient(w*.56,h*.43,h*.13,w*.56,h*.45,w*.77);
-      shade.addColorStop(0,'rgba(11,21,26,0)');shade.addColorStop(1,'rgba(7,17,26,.64)');
-      g.fillStyle=shade;g.fillRect(0,0,w,h);
-      return;
+      const shade=sea?brush.createRadialGradient(w*.55,h*.42,h*.15,w*.55,h*.42,w*.70):brush.createRadialGradient(w*.56,h*.43,h*.13,w*.56,h*.45,w*.77);
+      if(sea){shade.addColorStop(0,'rgba(7,69,90,.03)');shade.addColorStop(.68,'rgba(7,30,52,.09)');shade.addColorStop(1,'rgba(4,16,33,.39)')}
+      else{shade.addColorStop(0,'rgba(11,21,26,0)');shade.addColorStop(1,'rgba(7,17,26,.64)')}
+      brush.fillStyle=shade;brush.fillRect(0,0,w,h);
+      frames[index]=canvas;return canvas;
     }
-    if(!ready(currents))return;
-    const fw=832,fh=496,fit=Math.max(w/1220,h/800,.54),sw=Math.ceil(fw*fit),sh=Math.ceil(fh*fit);
-    const phase=time*3.2,frame=Math.floor(phase)%8,blend=phase%1;
-    g.save();
-    for(const [i,alpha] of [[frame,1],[(frame+1)%8,blend]]){
-      g.globalAlpha=alpha;
-      for(let y=-Math.floor(sh*.22);y<h;y+=sh)for(let x=-Math.floor(sw*.17);x<w;x+=sw){
-        g.drawImage(currents,i%4*fw,Math.floor(i/4)*fh,fw,fh,x,y,sw,sh);
-      }
+    const phase=sea?time*3.2:0,index=Math.floor(phase)%8;
+    g.drawImage(layer(index),0,0,w,h);
+    if(sea){
+      g.save();g.globalAlpha=phase%1;g.drawImage(layer((index+1)%8),0,0,w,h);g.restore();
     }
-    g.restore();
-    const shade=g.createRadialGradient(w*.55,h*.42,h*.15,w*.55,h*.42,w*.70);
-    shade.addColorStop(0,'rgba(7,69,90,.03)');shade.addColorStop(.68,'rgba(7,30,52,.09)');shade.addColorStop(1,'rgba(4,16,33,.39)');
-    g.fillStyle=shade;g.fillRect(0,0,w,h);
   }
   function paint(g,pt,id,orbit=false,pass='all'){
     const theme=themes[id];

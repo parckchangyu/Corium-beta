@@ -421,7 +421,7 @@ const FigureArt = (() => {
       ctx.ellipse(1.5 * scale, 1.4 * scale, height * .23, height * .075, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.imageSmoothingEnabled=false;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
     if(hit)ctx.filter='brightness(1.35)';
     if(typeof EliteMotion!=='undefined'&&EliteMotion.draw(ctx,unit,height,time,facing<0?-1:1,pose)){
       ctx.restore();return true;
@@ -498,7 +498,7 @@ const FigureArt = (() => {
     else if(carrying||moving){action=carrying?'carry':'walk';phase=moving?stridePhase:0}
     const count=crewSizes[action],frame=crewOffsets[action]+Math.min(count-1,Math.max(0,Math.floor(phase*count)));
     const size=trooperScale*scale/resolution;
-    ctx.save();ctx.translate(x,y);ctx.scale(facing<0?-1:1,1);ctx.imageSmoothingEnabled=false;
+    ctx.save();ctx.translate(x,y);ctx.scale(facing<0?-1:1,1);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
     if(groundShadow){ctx.fillStyle='rgba(12,26,35,.27)';ctx.beginPath();ctx.ellipse(2*size,1.5*size,(15+Math.abs(pose.walk||0))*size,5.1*size,.11,0,2*Math.PI);ctx.fill()}
     if(hit)ctx.filter='brightness(1.25)';
     ctx.drawImage(im,(frame%16)*cw,Math.floor(frame/16)*ch,cw,ch,(5-originX)*size,(7-originY)*size,90*size,80*size);ctx.restore();
