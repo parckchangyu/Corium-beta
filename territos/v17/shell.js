@@ -76,67 +76,90 @@ document.addEventListener('keydown', event => {
 });
 function homeScreen(){
   const zone=sectorFor(stage);
-  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스.<br>보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다.</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks"><button data-page="deck">${icon('deck')}덱 빌딩</button><button data-page="shop">${icon('crate')}보급소</button><button data-page="settings">${icon('settings')}설정</button></div></section>
+  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스.<br>보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다.</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
     <button class="orbitalPin" id="planetMission" aria-label="${missionName(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(Math.floor((stage-1)/3)+1)}</small><b>${zone.name}</b></span></button>`;
   $('homeStart').onclick=$('planetMission').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
 }
 function stageScreen(){
-  const zone=sectorFor(stage);
-  pane.innerHTML=`<div class="sectionCode">OPERATIONS &nbsp;/&nbsp; ${zone.latin}</div><h2>${missionName(stage)}</h2>
+  const chapters=Expedition.season().chapters;
+  const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
+  const zone=district.zone;
+  pane.innerHTML=`<div class="sectionCode">OPERATIONS &nbsp;/&nbsp; ${zone.latin}</div><h2>${missionName(stage)}</h2>${Expedition.playModes()}
   <p class="storySmall">${zone.rule}</p><div class="missionGoal">${icon('mine')} 코리움 <b>${CFG.goal.toLocaleString('ko-KR')}</b> 선취</div>
-  <div class="routes">${SECTORS.map((district,j)=>`<div class="routeRow"><span>${district.name}</span><div>${district.stages.map((n,k)=>{const id=3*j+k+1;return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>unlocked?' 잠김':''}" aria-pressed="${id===stage}" ${id>unlocked?'disabled':''}>${padded(id)}${id>unlocked?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
+  <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" aria-label="작전 ${id} ${n}${id>unlocked?' 잠김':''}" aria-pressed="${id===stage}" ${id>unlocked?'disabled':''}>${padded(id)}${id>unlocked?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   <div class="launchLine"><button class="primary" id="go" ${canLaunch()?'':'disabled'}>${icon('deploy')}작전 출격</button><span>${FactionRegistry.get(prefFaction).n} · ${deck.length}/8</span></div>${canLaunch()?'':'<small>보유 엘리트 8명을 편성하세요.</small>'}`;
   pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=Number(b.dataset.stage);save();renderMenu()});
+  Expedition.bindModes();
   $('go').onclick=()=>{start();$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
 }
 function deckScreen(){
   const pool=UNITS.filter(u=>u.faction===prefFaction),owned=profileData.owned[prefFaction];
   const tile=(u,slot)=>`<div class="crewTile ${slot?'aboard':''} ${owned.includes(u.id)?'':'unowned'}"><button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 오브제 보기"><img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.id} · ${u.role}</small></span></button><button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${slot?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?slot?'−':'＋':icon('lock')}</button></div>`;
-  pane.innerHTML=`<div class="sectionCode">HANGAR &nbsp;/&nbsp; ELITES</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / 8 탑승</span></header>
+  pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / 8 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>편성</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-pressed="${activePreset===n}">${padded(n)}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
-  <h3 class="subhead">탑승 엘리트</h3><div class="crewGrid">${deck.map(id=>tile(unitById(id),true)).join('')}${Array.from({length:8-deck.length},()=>'<div class="vacantSeat">빈 탑승석</div>').join('')}</div>
+  ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트</h3><div class="crewGrid">${deck.map(id=>tile(unitById(id),true)).join('')}${Array.from({length:8-deck.length},()=>'<div class="vacantSeat">빈 탑승석</div>').join('')}</div>
   <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
   pane.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>selectPreset(+b.dataset.p));
   pane.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickFighter(b.dataset.pick));
   pane.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
+  $('formationCollection').onclick=()=>Expedition.collectionFor(prefFaction);
   $('autoFill').onclick=()=>{deck=pool.filter(u=>owned.includes(u.id)).slice(0,8).map(u=>u.id);savePreset();renderMenu()};
 }
 function shopScreen(){
-  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요.</p><div class="packs">${[['mixed','혼합 보급','U01',80],...FactionRegistry.active().map(p=>[p.id,p.n+' '+p.obj,p.elites[0],120])].map(([f,name,id,price])=>`<section><div class="packArt">${(f==='mixed'?FactionRegistry.active().map(p=>p.elites[0]):[id]).map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력 · '+FactionRegistry.active().reduce((n,p)=>n+p.elites.length,0):'지정 세력 · '+FactionRegistry.get(f).elites.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다. 선택한 보급의 모집 대상 수에 따라 확률이 정해지며 중복 모집 시 40 크레딧을 돌려받습니다.</p></details>`;
+  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요.</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10">10회 · ◇ ${price*10}</button></section>`).join('')}</div><details><summary>모집 확률 · 중복 보상</summary><p>각 보급 내 엘리트는 균등 확률입니다. 선택한 보급의 모집 대상 수에 따라 확률이 정해지며 중복 모집 시 ${Supply.duplicateCredit} 크레딧을 돌려받습니다.</p></details>`;
   pane.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>packOffer(b.dataset.pack,+b.dataset.count));
 }
 function settingsScreen(){
   const hasOld=Object.entries(profileDb).some(([key,a])=>key!==LOCAL_COMMAND&&a?.hash);
-  pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>효과음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div><div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
+  pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>효과음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
   ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}`;
+  bindSettings();
   $('toggleSound').onclick=toggleAudio;
   $('toggleMusic').onclick=()=>{FieldMusic.toggle();renderMenu()};
   if(hasOld)$('legacyForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;try{if(await resumeOldProfile(sanitizeName(form.commander.value),form.password.value)){showMenu('home');toast('기존 편성을 불러왔습니다.')}else toast('이름과 비밀번호를 확인하세요.')}catch{toast('저장된 프로필을 읽을 수 없습니다.')}};
 }
+let creditFrame=0,shownCredits=null,creditTarget;
+function updateCreditReadout(){
+  const el=$('creditReadout'),target=profileData.credits;
+  if(target===creditTarget&&el.textContent)return;
+  cancelAnimationFrame(creditFrame);
+  creditTarget=target;
+  const show=value=>{shownCredits=value;el.textContent=value===null?'∞':value.toLocaleString('ko-KR')};
+  if(target===null||shownCredits===null||profileData.menuPrefs.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    show(target);return;
+  }
+  const from=shownCredits,start=performance.now();
+  function count(now){
+    const t=Math.min(1,Math.max(0,(now-start)/180));
+    show(Math.round(from+(target-from)*t));
+    if(t<1)creditFrame=requestAnimationFrame(count);
+  }
+  creditFrame=requestAnimationFrame(count);
+}
 function renderMenu(){
   const home=menu==='home';
   $('main').dataset.screen=menu;pane.scrollTop=0;
-  $('creditReadout').textContent=profileData.credits.toLocaleString();
+  updateCreditReadout();
   const musicButton=$('mainAudio');
   musicButton.innerHTML=icon(FieldMusic.enabled?'music':'musicOff');
   musicButton.setAttribute('aria-pressed',String(FieldMusic.enabled));
   musicButton.setAttribute('aria-label',FieldMusic.enabled?'배경음 끄기':'배경음 켜기');
-  $('routeProgress').textContent=padded(unlocked)+' / 10 작전 개방';
-  $('homeFooter').querySelector('.ticks').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<unlocked?'lit':''}"></i>`).join('');
+  const missionCount=Expedition.season().chapters.reduce((n,c)=>n+c.missions.length,0);
+  $('routeProgress').textContent=padded(unlocked)+' / '+missionCount+' 작전 개방';
+  $('homeFooter').querySelector('.ticks').innerHTML=Array.from({length:missionCount},(_,i)=>`<i class="${i<unlocked?'lit':''}"></i>`).join('');
   closeFormation();
   $('factionReadout').textContent=FactionRegistry.get(prefFaction).n+' · 프리셋 '+padded(activePreset)+' · '+deck.length+'/8';
   $('factionPortraits').innerHTML=deck.slice(0,3).map(id=>`<img alt="" src="${PortraitArt.url(id)}">`).join('');
-  for(const [id,screen] of [['menuStages','stages'],['menuShop','shop'],['menuDeck','deck'],['menuSettings','settings']])$(id).setAttribute('aria-current',menu===screen?'page':'false');
-  if(home)homeScreen();
-  else if(menu==='stages')stageScreen();
-  else if(menu==='deck')deckScreen();
-  else if(menu==='shop')shopScreen();
-  else if(menu==='settings')settingsScreen();
+  for(const [screen,id] of Expedition.nav)$(id).setAttribute('aria-current',menu===screen?'page':'false');
+  const screen=menuScreens[menu];if(screen)screen();
   else if(menu==='result'){
     const win=state.winner===0,tie=state.winner===2;
     const reason=state.endReason?.startsWith('round-score')?CFG.roundLimit+'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
     pane.innerHTML=`<div class="sectionCode">OPERATION ${padded(stage)} / ${missionName(stage)}</div><h2>${tie?'무승부':win?'작전 성공':'작전 종료'}</h2><p>${reason}</p><p>아군 ◆${state.corium[0]} · 적군 ◆${state.corium[1]}${win?'　/　보급 크레딧 +150':''}</p><button class="primary" id="backLobby">작전 선택</button>`;$('backLobby').onclick=()=>showMenu('stages');
   }
 }
+
+const menuScreens={home:homeScreen,stages:stageScreen,elites:Expedition.elites,deck:deckScreen,shop:shopScreen,archive:Expedition.archive,settings:settingsScreen};
+for(const [key,id] of Expedition.nav)$(id).onclick=()=>showMenu(key);
