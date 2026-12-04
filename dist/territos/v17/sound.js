@@ -101,6 +101,17 @@ const FieldSound = (() => {
     const id=(guard?'guard/':'weapon/')+type;
     movementMix[id]=[clip,pitch,guard?.36:.59];notes[id]=notes[clip];
   }
+  const passiveClips={
+    cooperation:'tag',plunder:'coin',resonance:'leaf',sacrifice:'fall',pursuit:'slash',splash:'hit',
+    suppression:'tag',aid:'leaf',screen:'deploy',brace:'fall',shell:'mineHit',linked:'tag',drill:'mineHit',
+    charge:'hit',sight:'select',cargo:'coin',finish:'slash',lone:'tag',mine:'coin',rage:'hit',
+    medic:'leaf',workshop:'mineHit',root:'leaf'
+  };
+  Object.entries(passiveClips).forEach(([id,clip],i)=>{
+    const key='passive/'+id;
+    movementMix[key]=[clip,.80+i%5*.13,.26];notes[key]=notes[clip]||notes.hit;
+    workGap[key]=.36;background.add(key);
+  });
   const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
   function unlock(){
     try{

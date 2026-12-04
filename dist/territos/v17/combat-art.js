@@ -138,6 +138,19 @@ const CombatArt = (() => {
       g.save();g.globalAlpha=alpha;
       g.translate(p.x+direction*ease*4*s,p.y+ease*2*s);
       g.fillStyle='#0b1c236e';g.beginPath();g.ellipse(direction*ease*6*s,1.3*s,(body.id?12:7)*s,(body.id?3:2)*s,0,0,Math.PI*2);g.fill();
+      if(age<1.12&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+        const t=clamp(age/1.12),fleet=body.faction;
+        g.save();g.scale(s,s);g.globalAlpha*=1-t;
+        const count=body.id?8:3;
+        for(let i=0;i<count;i++){
+          const a=i*2.4,dx=Math.cos(a)*(4+t*(body.id?21:9)),dy=Math.sin(a)*t*9;
+          const rise=Math.sin(t*Math.PI)*(6+(i%4)*6),x=dx+direction*t*6,y=dy-rise;
+          g.fillStyle=(colors[fleet]||colors.union)[i%2];
+          if(fleet==='astra'){g.beginPath();g.moveTo(x-3,y);g.quadraticCurveTo(x,y-6,x+4,y-3);g.quadraticCurveTo(x+2,y,x-3,y);g.fill()}
+          else if(fleet==='black_comet'){stroke(g,x,y,x-4*Math.cos(a),y-3*Math.sin(a),'#ffb168',1.8);g.fillRect(x,y,2.5,2)}
+          else{g.save();g.translate(x,y);g.rotate(a*t);g.fillRect(-2,-1,4,2);g.restore()}
+        }g.restore();
+      }
       g.translate(0,-bounce*2*s);g.scale(1,1-.32*ease);
       g.rotate(direction*(.76*ease+.035*Math.sin(fall*Math.PI*2)));
       FigureArt.draw(g,{x:0,y:0,scale:s,unit:body.id?body:null,faction:body.faction,trooper:!body.id,

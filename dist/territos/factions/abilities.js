@@ -52,7 +52,7 @@ const FieldAbilities = (() => {
     if(state.passiveCues.length>=18)state.passiveCues.shift();
     if(type==='plunder')state.lastPlunder[u.side]=state.elapsed;
     state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,...(protectedUnit?{protectedAt:tilePosition(protectedUnit)}:{}),label:personal?passives.get(type).name:null});
-    audio(rule?.sfx||FactionRegistry.get(u.faction).audio.passive,u);
+    audio('passive/'+type,u);
   }
   function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p})}
   function registerSkill(s){

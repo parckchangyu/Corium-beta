@@ -462,10 +462,49 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
+  const passiveDirection={
+    cooperation:['network','#94e7ff','owner'],plunder:['cargo','#eeb6ff','return'],resonance:['sap','#8af4be','owner'],
+    sacrifice:['shield','#b5e9ff','owner'],pursuit:['turn','#ffde9f','target'],splash:['shards','#ffad78','target'],
+    suppression:['locks','#fbc578','target'],aid:['cross','#b3ffd0','target'],
+    screen:['screen','#96e1e8','target'],brace:['plates','#a6d4ed','owner'],shell:['shell','#c5e7ff','owner'],
+    linked:['sight','#92ddfd','target'],drill:['teeth','#ffc879','target'],charge:['drive','#ffab70','target'],
+    sight:['scope','#d0eafa','target'],cargo:['crate','#e5bcff','target'],finish:['cut','#ffac9c','target'],
+    lone:['focus','#ffdcba','owner'],mine:['crystal','#dcacff','owner'],rage:['flare','#ffc2a1','owner'],
+    medic:['pulse','#a1ffd7','target'],workshop:['wrench','#ffe1ab','target'],root:['roots','#a7f6aa','owner']
+  };
+  function passiveSignal(g,e,c,source,target,t){
+    const art=passiveDirection[c.type];if(!art)return;
+    const [mark,color,anchor]=art,k=e.reduced?.5:t,s=e.scale;
+    const q=anchor==='target'?target:anchor==='return'?{x:target.x+(source.x-target.x)*k,y:target.y+(source.y-target.y)*k}:source;
+    g.save();g.globalAlpha*=Math.min(1,(1-t)*3);g.translate(q.x,q.y);g.scale(s,s);
+    g.strokeStyle=color;g.fillStyle=color;g.lineWidth=1.65;g.lineJoin='round';
+    const line=(...v)=>{g.beginPath();g.moveTo(v[0],v[1]);for(let i=2;i<v.length;i+=2)g.lineTo(v[i],v[i+1]);g.stroke()};
+    const ring=(x,y,w,h)=>{g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.stroke()};
+    const r=8+k*8;
+    switch(mark){
+      case 'network':for(const d of [-1,1]){line(0,-5,d*12,-11,d*14,-16);g.fillRect(d*14-1,-17,3,3)}break;
+      case 'cargo':case 'crystal':for(let j=0;j<(mark==='cargo'?3:1);j++){const x=(j-1)*4,y=-9-k*15-j*3;line(x,y-4,x+3,y,x,y+4,x-3,y,x,y-4)}break;
+      case 'sap':case 'roots':for(const d of [-1,1]){line(d*r,1,d*6,-4,d*3,-12,0,-16-k*10);if(mark==='roots')line(d*15,3,d*9,-2,d*12,-5)}break;
+      case 'shield':line(-10,-24,0,-27,10,-24,9,-14,0,-7,-9,-14,-10,-24);break;
+      case 'turn':case 'drive':for(const d of [-1,1])line(-d*r,-7,d*2,-15,d*8,-15,d*5,-19);break;
+      case 'shards':case 'teeth':case 'flare':for(let j=0;j<(mark==='teeth'?5:3);j++){const a=j*2.4,kx=Math.cos(a)*r,ky=Math.sin(a)*r;line(kx*.4,-16+ky*.4,kx,-16+ky,mark==='flare'?kx*.3:kx+2,-18+ky)}break;
+      case 'locks':for(const d of [-1,1])line(d*r,-9,d*r,-2,d*4,0);break;
+      case 'cross':case 'pulse':line(-5,-17-k*8,5,-17-k*8);line(0,-22-k*8,0,-12-k*8);if(mark==='pulse')ring(0,-11,r,4);break;
+      case 'screen':line(-r,-5,-r,-22,0,-29,r,-22,r,-5);break;
+      case 'plates':case 'shell':for(let j=0;j<3;j++){const y=-22+j*5;line(-8-j*k,y,mark==='shell'?1:6,y+3,10+j*k,y-2)}break;
+      case 'sight':case 'scope':ring(0,-18,r*.64,r*.64);line(-r,-18,-4,-18);line(4,-18,r,-18);if(mark==='scope')line(0,-18-r,0,-22);break;
+      case 'crate':line(-7,-10,-7,-18,0,-21,7,-18,7,-10,0,-7,-7,-10);line(0,-15,0,-7);break;
+      case 'cut':line(-r,-5,r,-29);line(-6,-7,8,-24);break;
+      case 'focus':for(const d of [-1,1])line(d*r,-26,d*(r-4),-26,d*(r-6),-22);break;
+      case 'wrench':line(-7,-7,3,-17,2,-22,6,-24,5,-20,9,-18,12,-21,12,-16,7,-13,-5,-5);break;
+    }
+    g.restore();
+  }
   function passiveArt(g,e,cues,time){
     for(const c of cues){
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
       if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
+      passiveSignal(g,e,c,q,p,t);
       const loot=c.type==='plunder',s=e.scale;
       const role=RolePassives.get(c.unit.role);
       if(role&&role.id===c.type){
