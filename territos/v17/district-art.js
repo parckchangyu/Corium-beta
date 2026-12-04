@@ -8,7 +8,7 @@ const DistrictArt=(()=>{
     grove:{ambient:'spores',light:'#9fe3ba',edgeDepth:23},
     core:{ambient:'shards',light:'#caa6d7',edgeDepth:25}
   };
-  function load(file){const image=new Image();image.src=root+file+'.webp?land=2';return image}
+  function load(file){const image=new Image();image.src=root+file+'.webp?land=3';return image}
   const loaded=i=>i.complete&&i.naturalWidth>0;
   function kit(stage){
     const id=sectorFor(stage).terrain;
@@ -27,7 +27,7 @@ const DistrictArt=(()=>{
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
     const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);
-    g.save();g.transform((b.x-a.x)/640,(b.y-a.y)/640,(c.x-a.x)/640,(c.y-a.y)/640,a.x,a.y);
+    g.save();g.imageSmoothingEnabled=false;g.transform((b.x-a.x)/640,(b.y-a.y)/640,(c.x-a.x)/640,(c.y-a.y)/640,a.x,a.y);
     g.drawImage(im,0,0,640,640);g.restore();
   }
   function edgePoint(side,t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side]}

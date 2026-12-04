@@ -123,39 +123,45 @@ const Landform = (() => {
     }
     return tiers[0];
   }
-  function docks(g,pt,id){
-    const wood=id==='quay'||id==='grove',deck=wood?'#937a56':'#737471';
+  function docks(g,pt,id,atlas){
+    const timber=id==='quay'||id==='grove';
     for(let side=0;side<4;side++){
-      const p=(t,d,z=0)=>{
+      const point=(t,d,z=0)=>{
         const [x,y]=[[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side];
         return pt(x,y,z);
       };
-      // One narrow landing spans the four base cells, with a short central gangway.
-      const strips=[[1.53,5.47,-.02,.26],[3.18,3.82,.20,.83]];
-      for(const [l,r,near,far] of strips){
-        fill(g,[p(l,near),p(r,near),p(r,far),p(l,far)],deck);
-        for(let x=l+.04;x<r;x+=wood?.16:.46)stroke(g,p(x,near),p(x,far),'#403a327c',1.05);
-        stroke(g,p(l,far),p(r,far),'#bcad87',1.1);
+      for(const [l,r,near,far] of [[1.53,5.47,-.02,.26],[3.18,3.82,.20,.83]]){
+        const a=point(l,near),b=point(r,near),c=point(l,far),d=point(r,far);
+        const base=timber?'#55452f':'#43434c';
+        fill(g,[c,d,point(r,far,-3.5),point(l,far,-3.5)],base);
+        fill(g,[b,d,point(r,far,-3.5),point(r,near,-3.5)],base);
+        fill(g,[a,b,d,c],timber?'#978462':'#79777b');
+        if(atlas){
+          // The texture has a consistent world scale on the long landing and short ramp.
+          const sw=Math.min(512,Math.round((r-l)*122)),sh=Math.min(128,Math.round((far-near)*135));
+          g.save();g.imageSmoothingEnabled=false;
+          g.transform((b.x-a.x)/sw,(b.y-a.y)/sw,(c.x-a.x)/sh,(c.y-a.y)/sh,a.x,a.y);
+          g.drawImage(atlas,side*6,256,Math.min(512-side*6,sw),sh,0,0,sw,sh);g.restore();
+        }
+        stroke(g,c,d,timber?'#ba9c76':'#a2a6a6',.8);
       }
-      for(const t of [1.58,5.42]){
-        stroke(g,p(t,.20,-5),p(t,.20,4),wood?'#63553c':'#494f50',2.5);
-        stroke(g,p(t,.20,4),p(t+.035,.20,4),'#d4c69a',1.7);
-      }
+      for(const t of [1.58,5.42])stroke(g,point(t,.20,-5),point(t,.20,4),timber?'#60523d':'#555a5c',2.2);
     }
   }
-  function dressing(g,pt,stage,id){
-    // Local visual-only arithmetic gives fixed offsets outside each tile's foot area.
-    for(let n=0;n<8;n++){
-      const i=(n*17+stage*13)%64,x=i%8+.34,y=(i>>3)-.32;
-      const a=pt(x,y),b=pt(x+.13,y),c=pt(x+.13,y+.09),d=pt(x,y+.09);
-      if(id==='quay'&&n%3===0){
-        const cap=[a,b,c,d].map(p=>({x:p.x,y:p.y-2.4}));
-        fill(g,[a,b,c,d],'#554937');fill(g,[...cap],'#a48457');
-        stroke(g,cap[1],cap[2],'#685537',1);
-      }else if(id==='grove'){
-        for(let f=0;f<3;f++)stroke(g,a,{x:a.x-2+f*1.6,y:a.y-2.9+f%2},'#839054',.9);
-      }else stroke(g,a,b,id==='core'?'#897c90':'#90816b',1);
+  // Keep every upright silhouette off the playable tile centers and outside carrier lanes.
+  const rimAccents=[[.22,-.43],[1.18,-.49],[6.63,-.46],[7.46,.72],[7.52,6.55],
+    [6.65,7.49],[1.03,7.48],[-.48,6.66],[-.47,1.10],[-.42,.28]];
+  function dressing(g,pt,stage,atlas){
+    if(!atlas)return;
+    const items=rimAccents.map(([x,y],i)=>{
+      const u=(i+stage)%4,shift=((i*17+stage*7)%9-4)*.022;
+      return {p:pt(x+shift,y-shift),u,size:(u<2?12:23)+(stage+i)%7};
+    }).sort((a,b)=>a.p.y-b.p.y);
+    g.save();g.imageSmoothingEnabled=false;
+    for(const {p,u,size} of items){
+      g.drawImage(atlas,128*u,384,128,128,p.x-size/2,p.y-size*125/128,size,size);
     }
+    g.restore();
   }
   function draw(g,pt,stage,kit){
     const land=mesh(stage),wall=kit.edge.naturalWidth?kit.edge:null;
@@ -170,7 +176,7 @@ const Landform = (() => {
       stroke(g,p,pt(x+dx,y),'#e8ddc46b',.95);
       stroke(g,p,pt(x,y+dy),'#e8ddc46b',.95);
     }
-    docks(g,pt,land.id);dressing(g,pt,stage,land.id);
+    docks(g,pt,land.id,wall);dressing(g,pt,stage,wall);
   }
   return {mesh,draw,shallows,foam};
 })();
