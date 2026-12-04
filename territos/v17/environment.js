@@ -80,7 +80,7 @@ const RegionEnvironment=(()=>{
       u[key]=Math.max(u.foreman?1:0,before-env.rules.damage);
       if(before===u[key])continue;
       u.impact={at:state.elapsed,sx:center.x,sy:center.y};
-      state.damageCues.set(u,{...tilePosition(u),at:state.elapsed,amount:Math.round(before-u[key])});
+      damageReceipt(u).amount+=before-u[key];
       if(u[key]>0)continue;
       if(u.id){u.live=false;state.formationDirty=true}else{state.lostCargo+=u.carry;u.carry=0;lost.add(u.side)}
       u.removedAt=state.elapsed;leaveBody(u,center);
