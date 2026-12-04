@@ -88,7 +88,8 @@ const TerritosWorld = (() => {
     displayScene={...line,teams:[own,enemy],site:[0,2],captains,troops,events:[]};
     return displayScene;
   }
-  function tileLine(g,e,x,y,color,fill,r=.48) {
+  function tileLine(g,e,x,y,color,fill) {
+    const r=.48;
     // Corners of a cell are half a step in both world directions.
     const corners=[e.point(x-r,y-r),e.point(x+r,y-r),e.point(x+r,y+r),e.point(x-r,y+r)];
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
@@ -301,6 +302,21 @@ const TerritosWorld = (() => {
       g.restore();
     }
   }
+  function deliveryArt(g,e,cues,time){
+    if(!cues?.length)return;
+    const s=e.scale;
+    g.save();g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineJoin='round';
+    g.lineWidth=Math.max(2,2.4*s);g.strokeStyle='#2b1737';g.fillStyle='#f8d1ff';
+    for(const cue of cues){
+      const t=(time-cue.at)/DELIVERY_CUE_SECONDS;
+      if(t<0||t>=1)continue;
+      const p=CombatArt.foot(e,cue.x,cue.y,cue.lane),label='+'+cue.amount;
+      const y=p.y-(33+(e.reduced?0:9*t)+((cue.lane??0)%3)*3)*s;
+      g.globalAlpha=Math.min(1,(1-t)*2.5);
+      g.strokeText(label,p.x,y);g.fillText(label,p.x,y);
+    }
+    g.restore();
+  }
   function passiveArt(g,e,cues,time){
     for(const c of cues){
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
@@ -329,10 +345,10 @@ const TerritosWorld = (() => {
   let moveOverlay;
   function moveHighlights(unit){
     const marks=state.captains.filter(cp=>cp.live).map(cp=>[cp.side,cp.id,cellKey(cp),cp.side===unit.side?cp.route.length:0].join('/'));
-    const key=[state.site[unit.side],FieldAbilities.stat(unit,'mov'),FieldAbilities.stat(unit,'rng'),...marks].join('|');
+    const key=[state.site[unit.side],FieldAbilities.stat(unit,'mov'),...marks].join('|');
     if(moveOverlay?.unit!==unit||moveOverlay.key!==key){
       const routes=movementRoutes(unit);
-      moveOverlay={unit,key,routes,firing:moveAttackOptions(unit)};
+      moveOverlay={unit,key,routes};
     }
     return moveOverlay;
   }
@@ -351,13 +367,9 @@ const TerritosWorld = (() => {
       const planning=current.phase==='command'&&selection?.live&&!selection.side;
       let preview;
       if(planning&&selection.mode==='move'){
-        const {routes,firing}=moveHighlights(selection);
-        for(const [key] of firing){
-          const overlap=routes.has(key);
-          tileLine(g,e,key%8,Math.floor(key/8),'#ffad69b8',overlap?null:'#f37c362f');
-        }
+        const {routes}=moveHighlights(selection);
         for(const path of routes.values())if(path.length){
-          const to=path.at(-1);tileLine(g,e,to.x,to.y,'#6cc2ffce','#348dff49',.40);
+          const to=path.at(-1);tileLine(g,e,to.x,to.y,'#6cc2ffce','#348dff49');
         }
         if(pointer.preview)preview=routes.get(cellKey(pointer.preview));
         for(const [x,y] of [...current.mines,...current.obstacles]){
@@ -366,7 +378,7 @@ const TerritosWorld = (() => {
       }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')){
         const origin=selection.route.at(-1)||selection;
         for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(valid(x,y)&&dist(origin,{x,y})<=FieldAbilities.stat(selection,'rng')){
-          tileLine(g,e,x,y,'#eda48199','#bb5f3a20');
+          tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
         }
       }
       if(current.phase==='command')for(const cp of current.captains){
@@ -432,6 +444,7 @@ const TerritosWorld = (() => {
       for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
       CombatArt.drawParticles(g,e,particles,time-current.elapsed);
       passiveArt(g,e,current.passiveCues,time);
+      deliveryArt(g,e,current.deliveryCues,time);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
       g.globalAlpha=1;shadeEdges(g,w,h);
     }
