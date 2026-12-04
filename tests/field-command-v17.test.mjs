@@ -889,7 +889,7 @@ test('command withdrawal is immediate, makes hand space, and only locks that eli
   run("state.hand=['U01'];const wallet=state.corium[0]");
   assert.ok(run("!deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet"));
   run('commandStart()');
-  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-unitById('U01').cost*.3"));
+  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-75"));
 });
 
 test('action withdrawal uses the current berth and can immediately redeploy during boarding',()=>{
@@ -902,7 +902,7 @@ test('action withdrawal uses the current berth and can immediately redeploy duri
   assert.equal(run("withdrawElite(0,cp)"),false);
   run("state.pause=false");
   assert.ok(run("!withdrawElite(1,cp)&&withdrawElite(0,cp)&&!cp.live&&!state.castQueue.length&&!cp.order&&state.boarders.includes(cp)"));
-  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-unitById('U01').cost*.3"));
+  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-75"));
   assert.ok(run('state.boarders.length===0&&state.captains.filter(c=>c.live).length===1'));
 });
 
@@ -1228,11 +1228,23 @@ test('suppression costs one tile next round only, refreshes without stacking, an
   r("commandStart();commandStart();a.role='지원';const friend=makeCaptain('U05',0,2,3);friend.curhp=friend.hp-7;state.captains.push(friend);FieldAbilities.emit('actionEnd',a);friend.curhp-=1;FieldAbilities.emit('actionEnd',a)");
   assert.ok(r("FieldAbilities.stat(b,'mov')===3&&friend.curhp===friend.hp-1&&state.passiveMetrics.aid.total===7"));
 });
+test('elite prices in the roster, both hands and recalls use five-corium increments',()=>{
+  const r=engine();r('startBase()');
+  assert.ok(r('UNITS.length===60&&UNITS.every(u=>u.cost>0&&u.cost%5===0)'));
+  assert.equal(r('[0,1,2.5,157,158,697,67.5].map(roundEliteCost).join()'),'0,5,5,155,160,695,70');
+  for(const side of [0,1]){
+    assert.ok(r(`UNITS.every(u=>{
+      if(deployCost(${side},u.id)!==u.cost)return false;
+      state.withdrawals[${side}][u.id]={discount:true};
+      return deployCost(${side},u.id)===5*Math.round(u.cost*.30/5);
+    })`));
+  }
+});
 test('recall price is paid once on success, and recall cooldown follows this elite through redeployment',()=>{
   const r=engine();r("startBase({openingFunds:[1000,1000]});state.hand=['U02'];const dock=border(0)[0];deployElite(0,'U02',dock);const u=state.captains.at(-1);phaseAction();withdrawElite(0,u);const fee=deployCost(0,'U02');state.corium[0]=fee-.1");
-  assert.ok(r("fee===65.1&&!deployElite(0,'U02',dock)&&deployCost(0,'U02')===fee"));
+  assert.ok(r("fee===65&&!deployElite(0,'U02',dock)&&deployCost(0,'U02')===fee"));
   r("state.corium[0]=fee;deployElite(0,'U02',dock);const redeployed=state.captains.at(-1)");
-  assert.ok(r("state.corium[0]===0&&deployCost(0,'U02')===217&&!withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3"));
+  assert.ok(r("state.corium[0]===0&&deployCost(0,'U02')===215&&!withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3"));
   r('commandStart();commandStart()');assert.equal(r('recallRemaining(redeployed)'),1);
   r('commandStart()');assert.ok(r('withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3'));
 });

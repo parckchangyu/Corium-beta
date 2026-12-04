@@ -300,7 +300,7 @@ def play(page, width, height, capture=None):
         page.touchscreen.tap(pos['x'],pos['y'])
         assert page.evaluate("state.captains.some(c=>c.live&&!c.side&&c.id==='U01')")
     play_returned_token()
-    assert page.evaluate("state.corium[0]===1926.5")
+    assert page.evaluate("state.corium[0]===1925")
     assert page.evaluate("recallRemaining(state.captains.find(c=>c.live&&!c.side&&c.id==='U01'))") == 2
     page.evaluate("commandStart();commandStart();hidePanels()")
     page.evaluate("""window.returning=state.captains.find(c=>c.live&&!c.side&&c.id==='U01');
@@ -316,7 +316,7 @@ def play(page, width, height, capture=None):
     recall.tap()
     assert page.evaluate("state.phase==='action'&&!returning.live&&canRedeploy(0,'U01')")
     play_returned_token()
-    assert page.evaluate("state.corium[0]===1853")
+    assert page.evaluate("state.corium[0]===1850")
     # Give a single move through the command UI. The round advances exactly on arrival.
     page.evaluate("realTick(.05);state.ready[1]=true")
     round_before=page.evaluate('state.round')

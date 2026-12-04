@@ -56,6 +56,7 @@ function validateChanges(base,anchor,units,rules) {
     check(fingerprint(fixed)===fingerprint(old),'세력·이름·스킬과 역할은 연구소 수정 대상에서 제외됩니다.');
     for(const k of stats){if(u[k]===old[k])continue;
       const r=rules[u.id][k],v=u[k];
+      if(k==='cost')check(v%5===0,'소환 비용은 5단위로 입력하세요');
       check(!r.locked&&Number.isFinite(v)&&(k==='defense'||Number.isInteger(v))&&v>=r.min&&v<=r.max&&Math.abs(v-old[k])<=r.step+1e-9&&Math.abs(v-index.get(u.id)[k])<=r.cap+1e-9,u.id+' '+k+' 잠금 또는 범위 초과');
     }
   }

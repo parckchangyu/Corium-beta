@@ -28,7 +28,7 @@ def check(page, base, dest):
     page.locator('.homeLinks [data-page=elites]').tap()
     page.locator('[data-elite=U05]').tap()
     assert not page.locator('#sheetToken .tokenCost').count()
-    assert page.locator('.eliteCost b').inner_text().endswith('196')
+    assert page.locator('.eliteCost b').inner_text().endswith('195')
     assert page.locator('#sheetToken').bounding_box()['width'] > 155
     if dest: page.screenshot(path=dest/'elite.png')
     page.locator('#menuStages').tap()

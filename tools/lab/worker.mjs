@@ -47,7 +47,9 @@ function proposals(spec,summary){
         const hi=Math.min(r.max,original[stat]+r.cap,u[stat]+r.step,stat==='defense'?.999999:Infinity);
         if(lo>hi)continue;
         const edge=sign>0?hi:lo;
-        const value=stat==='defense'?(sign>0?Math.floor((edge+1e-12)*1e6):Math.ceil((edge-1e-12)*1e6))/1e6:sign>0?Math.floor(edge):Math.ceil(edge);
+        const round=sign>0?Math.floor:Math.ceil;
+        const quantum=stat==='cost'?5:1;
+        const value=stat==='defense'?round((edge+sign*1e-12)*1e6)/1e6:round(edge/quantum)*quantum;
         if(value<lo-1e-9||value>hi+1e-9||(value-u[stat])*sign<=0)continue;
         if(!proposals.some(p=>p.id===u.id&&p.stat===stat&&p.value===value))proposals.push({id:u.id,stat,from:u[stat],value,matchup:key});
       }
