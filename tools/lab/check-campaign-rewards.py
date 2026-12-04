@@ -132,6 +132,27 @@ def run(browser, url, size, output):
         page.locator('#load').set_input_files({'name':'CORIUM.json','mimeType':'application/json','buffer':backup.read_bytes()})
         page.wait_for_function("typeof profileData!=='undefined'&&profileData?.credits===240")
         assert page.evaluate("deck[0]==='U17'&&profileData.rewardBook.first['s1/2']==='paid'&&missionLog().read.includes('join-2-u16')")
+    # A purchase and a repeated settlement race in twelve rounds from each of two tabs.
+    # Each receipt is shared across tabs and each purchase consumes a genuine duplicate.
+    second=context.new_page()
+    second.goto(url)
+    page.evaluate("economicChange(activeProfile,profileData.rewardBook.epoch,d=>{d.credits=5000;return true})")
+    stress="""async()=>{const epoch=profileData.rewardBook.epoch;
+      const pool={unitCost:120,units:[unitById('U02')]};
+      for(let i=0;i<12;i++){
+        const outcome=await economicChange(activeProfile,epoch,d=>drawPack(d,pool,1));
+        if(!outcome||outcome[0].refund!==40)throw Error('duplicate purchase');
+        const receipt=await payAttempt({id:'cross-tab-'+i,profile:activeProfile,epoch,mode:'campaign',seasonId:'s1',stageId:1,version:1});
+        if(receipt?.total!==20)throw Error('repeat settlement');
+      }
+      return true
+    }"""
+    for tab in (page,second):
+        tab.evaluate("()=>{window.stressRun=("+stress+")()}")
+    for tab in (page,second):
+        assert tab.evaluate("window.stressRun")
+    page.reload()
+    assert page.evaluate("profileData.credits===3320&&Object.keys(profileData.rewardBook.attempts).filter(k=>k.startsWith('cross-tab-')).length===12")
     assert not errors,errors
     print(size,'five-seat layout, crown and silhouette',status,'rewards, unlock routes, archive and concurrent packs passed',flush=True)
     context.close()

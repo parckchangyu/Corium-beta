@@ -1900,3 +1900,15 @@ test('troopers acquire and hit only edge-sharing cells while crossing or mining'
     assert.ok(r('before===0&&hits.length===1&&hits[0].target===enemy'));
   }
 });
+
+test('Union cooperation grants 25 percent per neighbor up to 50 on the reduced base stats',()=>{
+  const r=engine();
+  r("start();const leader=makeCaptain('U01',0,3,3);state.captains=[leader]");
+  assert.deepEqual([...r("[leader.hp,leader.atk,leader.defense,leader.spd,leader.mov,leader.rng]")],[420,72,.336,124,2,1]);
+  assert.ok(r("UNITS.filter(u=>u.faction==='union').every(u=>Number.isInteger(u.hp)&&u.hp%5===0)"));
+  for(const [id,x,y,expected] of [['U02',4,3,1.25],['U03',3,4,1.5],['U04',4,4,1.5]]){
+    r(`state.captains.push(makeCaptain('${id}',0,${x},${y}))`);
+    assert.ok(r(`FieldAbilities.stat(leader,'atk')===leader.atk*${expected}&&Math.abs(FieldAbilities.stat(leader,'defense')-leader.defense*${expected})<1e-9`));
+    assert.ok(r("FieldAbilities.stat(leader,'spd')===124&&FieldAbilities.stat(leader,'rng')===1&&FieldAbilities.stat(leader,'mov')===2"));
+  }
+});

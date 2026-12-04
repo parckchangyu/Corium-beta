@@ -48,23 +48,6 @@ function profileShape(raw={}){
 function receiptId(){
   return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
 }
-// Serialize purchases, settlements and ordinary profile writes across tabs.
-function profileLock(work){
-  if(globalThis.navigator?.locks)return navigator.locks.request(PROFILE_DB,work);
-  if(!globalThis.indexedDB)return work();
-  return new Promise((resolve,reject)=>{
-    const open=indexedDB.open(PROFILE_DB+'-lock',1);
-    open.onupgradeneeded=()=>open.result.createObjectStore('mutex');
-    open.onerror=()=>reject(open.error);
-    open.onsuccess=()=>{
-      const db=open.result,tx=db.transaction('mutex','readwrite');let result;
-      const request=tx.objectStore('mutex').get(1);
-      request.onsuccess=()=>{try{result=work()}catch{tx.abort()}};
-      tx.oncomplete=()=>{db.close();resolve(result)};
-      tx.onabort=()=>{db.close();reject(tx.error||new Error('profile lock'))};
-    };
-  });
-}
 function readProfiles() {
   const value = JSON.parse(localStorage.getItem(PROFILE_DB) || '{}');
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -88,11 +71,51 @@ async function localVerifier(name, pass, salt) {
 
 const LOCAL_COMMAND = ':field-command';
 let volatileStorage = false;
-function profileWrite(work){
-  try{
-    const result=profileLock(work);
-    return result?.catch?result.catch(()=>false):result;
-  }catch{return false}
+// IndexedDB reads and writes the account in one transaction. Web Storage is the
+// synchronous boot/export mirror and the source of records from older versions.
+function profileWrite(name,edit){
+  const prepare=prior=>{
+    const raw=prior??readProfiles()[name]?.data;
+    return raw&&edit(profileShape(raw));
+  };
+  function publish(entry,durable=false){
+    if(!entry)return false;
+    const {data,result,reload}=entry;
+    let db;
+    try{
+      db=readProfiles();
+      if(!Object.hasOwn(db,name))return false;
+      db[name].data=data;localStorage.setItem(PROFILE_DB,JSON.stringify(db));
+    }catch{
+      if(!durable)return false;
+      db=profileDb;db[name].data=data;
+    }
+    profileDb=db;
+    if(reload&&name===activeProfile){volatileStorage=false;loadProfile(name)}
+    else applySaved(data,name);
+    return result;
+  }
+  if(!globalThis.indexedDB){
+    try{return publish(prepare())}catch{return false}
+  }
+  return new Promise(resolve=>{
+    const open=indexedDB.open(PROFILE_DB+'-lock',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('mutex');
+    open.onerror=()=>resolve(false);
+    open.onsuccess=()=>{
+      const db=open.result,tx=db.transaction('mutex','readwrite'),store=tx.objectStore('mutex');
+      let entry;
+      const request=store.get(name);
+      request.onsuccess=()=>{
+        try{
+          entry=prepare(request.result);
+          if(entry&&!entry.replay)store.put(entry.data,name);
+        }catch{tx.abort()}
+      };
+      tx.oncomplete=()=>{db.close();resolve(publish(entry,true))};
+      tx.onabort=()=>{db.close();resolve(false)};
+    };
+  });
 }
 function applySaved(data,name){
   if(name!==activeProfile)return;
@@ -110,10 +133,8 @@ function storeProfile(){
   const name=activeProfile,epoch=profileData.rewardBook.epoch,before=profileBaseline,requested=copyData(profileData);
   const keys=Object.keys(requested).filter(k=>!sameData(before[k],requested[k]));
   profileBaseline=copyData(requested);
-  return profileWrite(()=>{
-    const db=readProfiles();if(!Object.hasOwn(db,name))return false;
-    const data=profileShape(db[name].data);
-    if(data.rewardBook.epoch!==epoch)return false;
+  const write=profileWrite(name,data=>{
+    if(data.rewardBook.epoch!==epoch)return {data,result:false,replay:true,reload:true};
     for(const k of keys){
       if(k==='journal'){
         for(const [season,record] of Object.entries(requested.journal)){
@@ -125,22 +146,20 @@ function storeProfile(){
       }else if(k==='unlocked')data.unlocked=Math.max(data.unlocked,requested.unlocked);
       else if(k!=='rewardBook')data[k]=requested[k];
     }
-    db[name].data=data;
-    try{localStorage.setItem(PROFILE_DB,JSON.stringify(db))}catch(error){
-      if(activeProfile===name&&sameData(profileBaseline,requested))profileBaseline=before;
-      throw error;
-    }
-    profileDb=db;applySaved(data,name);return true;
+    return {data,result:true};
   });
+  const finish=saved=>{
+    if(!saved&&activeProfile===name&&sameData(profileBaseline,requested))profileBaseline=before;
+    return saved;
+  };
+  return write?.then?write.then(finish):finish(write);
 }
 save=storeProfile;
 function replaceCurrentProfile(raw){
   const name=activeProfile;if(!name)return false;
-  return profileWrite(()=>{
-    const db=readProfiles();if(!Object.hasOwn(db,name))return false;
+  return profileWrite(name,()=>{
     const data=profileShape(raw);data.rewardBook.epoch=receiptId();
-    db[name].data=data;localStorage.setItem(PROFILE_DB,JSON.stringify(db));
-    profileDb=db;volatileStorage=false;loadProfile(name);return true;
+    return {data,result:true,reload:true};
   });
 }
 function resetCurrentProfile(){return replaceCurrentProfile(SESSION_DEFAULT())}
@@ -243,17 +262,12 @@ const Supply={
 };
 let supplyPending=false;
 function economicChange(name,epoch,change,attemptId){
-  return profileWrite(()=>{
-    const db=readProfiles();if(!Object.hasOwn(db,name))return false;
-    const data=profileShape(db[name].data);
-    if(data.rewardBook.epoch!==epoch)return false;
-    if(attemptId&&Object.hasOwn(data.rewardBook.attempts,attemptId)){
-      applySaved(data,name);return data.rewardBook.attempts[attemptId];
-    }
+  return profileWrite(name,data=>{
+    if(data.rewardBook.epoch!==epoch)return {data,result:false,replay:true};
+    if(attemptId&&Object.hasOwn(data.rewardBook.attempts,attemptId))
+      return {data,result:data.rewardBook.attempts[attemptId],replay:true};
     const result=change(data);
-    if(!result){applySaved(data,name);return false;}
-    db[name].data=data;localStorage.setItem(PROFILE_DB,JSON.stringify(db));
-    profileDb=db;applySaved(data,name);return result;
+    return {data,result,replay:!result};
   });
 }
 function drawPack(data,pool,quantity,practice=false){
@@ -329,6 +343,7 @@ const endBase=end;
 end=function(){endBase();return settleMatch(state)};
 
 openLocalCommand();
+if(globalThis.indexedDB)storeProfile();
 async function recoverSettlements(){
   let entries;
   try{entries=Object.values(JSON.parse(sessionStorage.getItem(pendingKey())||'{}'))}catch{return}

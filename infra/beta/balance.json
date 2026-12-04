@@ -1,5 +1,5 @@
 {
-  "version": "355a2470d0d00ddd5e8f0bc9e82fa8d7de2ca9405cf1d7e3cbcb964734b8d50b",
+  "version": "ff9faf1cf6049578ec74396fbb3fc8913ec96d1634e42d55065fd1e8f3094af1",
   "economy": {
     "skills": {
       "C01": {
@@ -212,8 +212,8 @@
     ],
     "factions": {
       "union": {
-        "perAlly": 0.18,
-        "maxBonus": 0.36
+        "perAlly": 0.25,
+        "maxBonus": 0.5
       },
       "black_comet": {
         "cargoRate": 0.8

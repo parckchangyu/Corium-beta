@@ -33,8 +33,8 @@ FactionRegistry.register({
     "formation": 1.25
   },
   "balance": {
-    "perAlly": 0.18,
-    "maxBonus": 0.36
+    "perAlly": 0.25,
+    "maxBonus": 0.5
   },
   elites: UNITS.filter(u=>u.faction==='union').map(u=>u.id)
 });
