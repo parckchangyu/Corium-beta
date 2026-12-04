@@ -42,14 +42,19 @@ const Expedition=(()=>{
     pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:0)||a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id));
     $('collectionCount').textContent=pool.length+'명';
     $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}" aria-label="${u.name}, ${u.role}, 출격 비용 ${u.cost}, ${owned(u)?'보유':'미보유'}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · ◆${u.cost}</small></span>${ownershipMark(u)}</button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다</p>';
-    $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;sheetOrigin=null;selected=button.dataset.elite;uiSound('select');elites();pane.scrollTop=0};
+    $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;const id=button.dataset.elite;
+      if(!owned(unitById(id))){
+        RewardUI.acquisition(unitById(id),()=>{selected=null;showMenu('elites');pane.scrollTop=collectionScroll;pane.querySelector('[data-elite="'+id+'"]')?.focus({preventScroll:true})});return;
+      }
+      sheetOrigin=null;selected=id;uiSound('select');elites();pane.scrollTop=0};
   }
   function elites(){
     const u=selected&&publicUnits().find(u=>u.id===selected);
     if(u){
       const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
-      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet ${owned(u)?'':'unowned'}"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}${ownershipMark(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role}</p><div class="eliteProgress"><div class="eliteCost"><span>소환 비용</span><b><i aria-hidden="true">◆</i> ${u.cost}</b></div><div class="eliteLevel"><span>레벨</span><b>${g.level}<small> / ${g.maxLevel}</small></b></div><div class="fragmentRead"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div></div><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p><div class="skillLinks" id="eliteSkillLinks"></div></details>`;
+      pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; ${u.id}</div><div class="eliteSheet ${owned(u)?'':'unowned'}"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}${ownershipMark(u)}</button><article><h2>${u.name}</h2><p>${f.n} · ${u.role}</p><div class="eliteProgress"><div class="eliteCost"><span>소환 비용</span><b><i aria-hidden="true">◆</i> ${u.cost}</b></div><div class="eliteLevel"><span>레벨</span><b>${g.level}<small> / ${g.maxLevel}</small></b></div><div class="fragmentRead"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div></div><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p><div class="expActions"><button id="sheetBack">목록</button><button id="sheetLore">세력 기록</button><button id="sheetSource">획득 경로</button><button id="sheetGrow" aria-expanded="false">성장</button></div><p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p></article></div><details class="sheetStats"><summary>능력치 · 보유 능력</summary><p>체력 ${u.hp}　공격 ${u.atk}　방어 ${Math.round(u.defense*100)}%　공속 ${displayAttackSpeed(u.spd)}　사거리 ${u.rng}　이동 ${u.mov}</p><div class="skillLinks" id="eliteSkillLinks"></div></details>`;
       SkillBook.links(u);
+      $('sheetSource').onclick=()=>RewardUI.acquisition(u,rememberElite());
       $('sheetToken').onclick=()=>inspectToken(u.id);
       $('sheetBack').textContent=sheetOrigin?'뒤로':'목록';
       $('sheetBack').onclick=()=>{if(sheetOrigin){const back=sheetOrigin;sheetOrigin=null;selected=null;back();return}selected=null;elites();pane.scrollTop=collectionScroll};
@@ -71,7 +76,16 @@ const Expedition=(()=>{
     const items=[{id:'intro',title:'프롤로그',body:s.prologue,open:true}];
     for(const c of s.chapters){
       items.push({id:c.id,title:c.title,body:[c.zone.rule,c.story||'정식 시나리오 원고 준비 중'].join(' '),open:s.id==='s1'?unlocked>=c.missions[0].id:done.includes(c.missions[0].id)||c===s.chapters[0]});
-      for(const m of c.missions)items.push({id:'mission-'+m.id,title:m.name,body:`${m.name} 작전 완료. ${c.title} 구역의 지휘 기록입니다`,open:done.includes(m.id)});
+      for(const m of c.missions)items.push({id:'mission-'+m.id,title:m.name,body:`${m.name} 작전 완료 · ${c.title} 구역의 지휘 기록입니다`,open:done.includes(m.id)});
+    }
+    const stories=['흩어진 작업조가 수송로 복구에 합류했다','고립된 갱도에서 전문 장비와 대원들을 확보했다','공명 조사대가 실종 수송대의 흔적을 찾았다','미지의 신호를 확인하고 다음 탐사를 준비한다'];
+    for(const n of done.filter(n=>n>=1&&n<=SEASON_COUNT)){
+      const receipt=Object.values(profileData.rewardBook.attempts).find(r=>r.first&&r.stageId===n);
+      for(const id of CampaignRewards.reward(n).units){
+        const u=unitById(id),joined=receipt?.members.find(m=>m.id===id)?.status==='joined';
+        items.push({id:CampaignRewards.eventKey(n,id),title:u.name+' · '+(joined?'원정대 합류':'개인 작전 기록'),open:true,
+          body:FactionRegistry.get(u.faction).n+' · '+missionName(n)+'<br>'+stories[Math.floor((n-1)/5)]+'<br>'+(EliteStories[id]?.[0]||'')});
+      }
     }
     items.push({id:'epilogue',title:'에필로그',body:s.epilogue||'정식 시나리오 원고 준비 중',open:done.includes(s.chapters.at(-1).missions.at(-1).id)});
     return items;

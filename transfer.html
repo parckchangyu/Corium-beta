@@ -9,7 +9,7 @@
 <p><label>이 기기로 가져오기 <input id="load" type="file" accept=".json,application/json"></label></p>
 <p role="status" id="status"></p><a href="./">게임 열기</a>
 <script>
-const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth'];
+const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth','rewardBook'];
 const message=text=>document.getElementById('status').textContent=text;
 document.getElementById('save').onclick=()=>{
   try {
@@ -28,11 +28,12 @@ document.getElementById('save').onclick=()=>{
 document.getElementById('load').onchange=async event=>{
   try {
     const file=event.target.files[0];if(!file)return;
-    if(file.size>64000)throw Error();
+    if(file.size>5*1024*1024)throw Error();
     const {format,formation,music}=JSON.parse(await file.text());
     if(format!=='corium-beta-1'||!formation||!Array.isArray(formation.deck)||typeof formation.faction!=='string')throw Error();
     const clean=Object.fromEntries(fields.map(k=>[k,formation[k]]));
-    const hash='#formation='+encodeURIComponent(JSON.stringify(clean))+
+    sessionStorage.setItem('beta_corium_profiles_v15-import',JSON.stringify(clean));
+    const hash='#formation=file'+
       (['on','off'].includes(music)?'&music='+music:'');
     location.assign('./'+hash);
   } catch {message('CORIUM BETA에서 저장한 진행 기록 파일을 선택해 주세요')}

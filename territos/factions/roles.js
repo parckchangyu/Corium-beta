@@ -43,8 +43,9 @@ const RolePassives=(()=>{
     }}});
   function protector(target,source){
     if(!target.id||settings().sacrifice<=0)return null;
-    const range=source.id?FieldAbilities.stat(source,'rng'):1;
-    const reachable=u=>attackDistance(source,u)<=range&&lineOfSight(source,u);
+    const reachable=source.id
+      ? u=>attackDistance(source,u)<=FieldAbilities.stat(source,'rng')&&lineOfSight(source,u)
+      : u=>trooperCanReach(source,u);
     if(!reachable(target))return null;
     return state.captains.filter(u=>u!==target&&u.live&&u.side===target.side&&u.role==='수호'&&
       !baseImmune(u)&&attackDistance(u,target)<=1&&reachable(u))

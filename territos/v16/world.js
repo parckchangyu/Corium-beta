@@ -225,7 +225,8 @@ const TerritosWorld = (() => {
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
       const opacity=!showcase&&typeof SignatureFX!=='undefined'?SignatureFX.opacity(u,time,e):1;
       if(opacity<1){g.save();g.globalAlpha*=opacity}
-      FigureArt.draw(g,{...p,pose:actorPose,scale,unit:trooper?null:u,faction,
+      const drawFigure=!showcase&&!trooper&&u===selection?FigureArt.drawSelected:FigureArt.draw;
+      drawFigure(g,{...p,pose:actorPose,scale,unit:trooper?null:u,faction,
         trooper,foreman:u.foreman,facing:dir,time:showcase?time:now,moving,firing:!!motion?.facing,variant:u.variant||0,side:u.side,hit:!showcase && now-u.impact?.at<.10,carrying:u.carry||0,
         mining,miningPhase:mining?CombatArt.miningCycles(u.progress+(now-e.state.elapsed)*(u.workRate||0),u.variant)%1:0,
         stridePhase:moving?actorPose.phase%1:0,
@@ -251,6 +252,15 @@ const TerritosWorld = (() => {
         g.fillStyle='#1a292ee8';g.fillRect(p.x-width/2-1,ypos-1,width+2,height+2);
         g.fillStyle='#e2e9b7';g.fillRect(p.x-width/2,ypos,width*Math.max(0,(u.displayhp??u.curhp)/u.hp),height);
         g.fillStyle=teamColors[u.side];g.fillRect(p.x-width/2,ypos,width*Math.max(0,u.curhp/u.hp),height);
+        if(e.state.squadIds?.[u.side]?.[0]===u.id){
+          g.save();
+          g.translate(p.x-width/2-8*scale,ypos+height/2);
+          g.scale(scale,scale);
+          g.beginPath();g.moveTo(-5,-3);g.lineTo(-2,0);g.lineTo(0,-4);g.lineTo(2,0);
+          g.lineTo(5,-3);g.lineTo(4,3);g.lineTo(-4,3);g.closePath();
+          g.strokeStyle='#20242a';g.lineWidth=1.8;g.lineJoin='round';g.stroke();
+          g.fillStyle='#ffce6c';g.fill();g.restore();
+        }
         if(countering){
           g.save();g.textAlign='center';g.textBaseline='bottom';g.lineJoin='round';
           g.font='bold '+Math.max(10,10*scale)+'px system-ui';g.lineWidth=Math.max(2,2.6*scale);
