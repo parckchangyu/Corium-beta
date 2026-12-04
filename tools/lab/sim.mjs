@@ -83,7 +83,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.10',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.11',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -128,6 +128,7 @@ export function driveMatch(options) {
           m.adjusted,m.failure,[...m.banned],m.replans,m.waits,c.waitLeft,c.waitSince,c.attackClosed]}));
       if(state.captains.some(c=>c.counterAttackers))summary.push(state.captains.map(c=>[c.counterFocus?.serial,
         [...(c.counterAttackers||[])].map(t=>t.serial).sort((a,b)=>a-b),c.lastCounterAt]));
+      if(state.withdrawals?.some(side=>Object.keys(side).length))summary.push(state.withdrawals);
       if(state.redeployRound?.some(locks=>Object.keys(locks).length))summary.push(state.redeployRound);
       if(state.economy?.tactics)summary.push(state.captains.map(c=>[c.order,c.intercepts,[...(c.watch||[])].map(FieldAbilities.key)]));
       if(state.cooldowns)summary.push(state.teams,state.cooldowns,state.passiveMetrics,state.captains.map(u=>[u.lastResonance,u.teamBonus]));
@@ -145,7 +146,7 @@ export function driveMatch(options) {
       if(crew()<2)produceTrooper(side);
       if(policy==='combined'){
         const hand=side?state.enemyHand:state.hand;
-        const available=hand.filter(id=>canRedeploy(side,id)).sort((a,b)=>unitById(a).cost-unitById(b).cost||a.localeCompare(b));
+        const available=hand.filter(id=>canRedeploy(side,id)).sort((a,b)=>(typeof deployCost==='function'?deployCost(side,a)-deployCost(side,b):unitById(a).cost-unitById(b).cost)||a.localeCompare(b));
         const berth=border(state.site[side]).find(p=>deploymentCell(side,p));
         if(elites().length<2&&available.length&&berth)deployElite(side,available[0],berth);
         for(const cp of elites().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,true);

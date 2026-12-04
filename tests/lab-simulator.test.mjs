@@ -30,7 +30,7 @@ test('real complete battle freezes versions, resolves a legal victory and reprod
   const first=simulate({scenario,units}),second=simulate({scenario,units});
   assert.deepEqual(first,second);assert.ok(['ore-goal','round-score','round-score-tie','simultaneous-equal-goal'].includes(first.reason));assert.equal(first.engineVersion,'frozen-source');
   assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=5000);
-  if(first.reason==='round-score')assert.ok(first.round===50&&first.corium[first.winner]>first.corium[1-first.winner]);
+  if(first.reason==='round-score')assert.ok(first.round===30&&first.corium[first.winner]>first.corium[1-first.winner]);
   assert.deepEqual(first.snapshots.slice(0,3).map(s=>s[0]),[0,120,600]);assert.ok(first.deployed.length>=2);
   assert.equal(simulate({scenario:{...scenario,maxSeconds:.05},units}).outcome,'timeout');
 });

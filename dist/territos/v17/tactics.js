@@ -6,8 +6,8 @@ function closeToken(){
   $('app').inert=false;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
-function tokenFront(u){
-  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"><span class="tokenCost" aria-label="출격 비용 ${u.cost} 코리움"><i aria-hidden="true"></i>${u.cost}</span><strong>${u.name}</strong></span>`;
+function tokenFront(u,cost=u.cost){
+  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"><span class="tokenCost" aria-label="출격 비용 ${cost} 코리움"><i aria-hidden="true"></i>${cost}</span><strong>${u.name}</strong></span>`;
 }
 function tokenBack(u){
   const value=k=>u[k];
@@ -44,7 +44,7 @@ function inspectToken(id,acquisition=null){
 function showReveal(items,index){inspectToken(items[index].id,{items,index})}
 function beginAim(id){
   if(!canManageField()||!state.hand.includes(id)||!canRedeploy(0,id))return;
-  if(state.corium[0]<unitById(id).cost){rejectAction('출격 비용 ◆'+unitById(id).cost+' · 코리움이 부족합니다.');return}
+  if(state.corium[0]<deployCost(0,id)){rejectAction('출격 비용 ◆'+deployCost(0,id)+' · 코리움이 부족합니다.');return}
   hidePanels();selectedTag=id;$('aimCancel').hidden=false;$('aimCancel').textContent='출격 위치 선택　×';uiSound('select');
 }
 let tokenGesture=null;
@@ -65,8 +65,8 @@ window.addEventListener('resize',()=>{if(LandscapeGate.blocked())cancelTokenGest
 function renderDrawer(){
   cancelTokenGesture();
   $('tags').innerHTML=state.hand.map((id,i)=>{
-    const u=unitById(id),locked=!canRedeploy(0,id);
-    return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+u.cost}">${tokenFront(u)}${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
+    const u=unitById(id),cost=deployCost(0,id),locked=!canRedeploy(0,id);
+    return `<div class="inHand" style="--angle:${(i-(state.hand.length-1)/2)*7}deg"><button class="handToken" data-deploy="${id}" ${locked?'disabled':''} aria-label="${u.name} · ${locked?'다음 커맨드부터 출격':'출격 지정 · 코리움 '+cost}">${tokenFront(u,cost)}${locked?'<span class="redeployWait">다음 커맨드</span>':''}</button><button class="handFlip" data-info="${id}" aria-label="${u.name} 토큰 살펴보기">${icon('info')}</button></div>`;
   }).join('')||'<p>다음 라운드에 엘리트가 대기합니다.</p>';
   $('tags').querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.info));
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
@@ -101,7 +101,7 @@ function renderDrawer(){
       const at=pixel(e.clientX,e.clientY);
       if(at.x<0||at.y<0||at.x>=W||at.y>=H)return;
       const target=localPoint(at.x,at.y);
-      if(!deployElite(0,b.dataset.deploy,target))rejectAction('강조된 출격 칸에 놓으세요. 출격 비용 ◆'+unitById(b.dataset.deploy).cost);
+      if(!deployElite(0,b.dataset.deploy,target))rejectAction('강조된 출격 칸에 놓으세요. 출격 비용 ◆'+deployCost(0,b.dataset.deploy));
     };
   });
 }
@@ -298,7 +298,12 @@ function syncCaptain(){
   const m=$('modal'),health=m.querySelector('[data-health]');if(!health)return;
   const hp=Math.ceil(cp.curhp)+' / '+cp.hp;if(health.textContent!==hp)health.textContent=hp;
   const recall=m.querySelector('[data-recall]');
-  if(recall)recall.disabled=!canWithdraw(cp);
+  if(recall){
+    recall.disabled=!canWithdraw(cp);
+    const rounds=recallRemaining(cp);
+    recall.querySelector('span').textContent=rounds?'철수 · '+rounds+'R':'철수';
+    recall.title=rounds?'다시 철수까지 '+rounds+'라운드':'베이스에서 즉시 철수';
+  }
   for(const btn of m.querySelectorAll('[data-skills]')){
     const s=FieldAbilities.status(cp,btn.dataset.skills);
     if(btn.dataset.status==='COOLDOWN'&&s.name==='READY'){btn.animate?.([{filter:'brightness(1.8)'},{filter:'none'}],{duration:280});audio('recharge')}
@@ -318,7 +323,7 @@ function renderCaptain(){
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
     ['move','attack','guard'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(['move','strike','guard'][i])}${['이동','공격','수호'][i]}</button>`).join('')+
     FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon('spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
-    (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}철수</button>`:'');
+    (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}<span>철수</span></button>`:'');
   commandDock(cp.name,cp.side?'적군':'아군',actions);
   const modal=$('modal');modal.classList.add('eliteDock');
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);

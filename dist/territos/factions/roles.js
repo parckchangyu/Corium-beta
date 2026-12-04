@@ -41,10 +41,10 @@ const RolePassives=(()=>{
       if(actual<=0)return;
       target.curhp+=actual;metric('aidOverheal',raw-actual);FieldAbilities.cue('aid',u,actual,target);
     }}});
-  function protector(target){
+  function protector(target,source){
     if(!target.id||settings().sacrifice<=0)return null;
     return state.captains.filter(u=>u!==target&&u.live&&u.side===target.side&&u.role==='수호'&&
-      !baseProtected(u)&&attackDistance(u,target)<=1).sort((a,b)=>b.curhp/b.hp-a.curhp/a.hp||compare(a,b))[0];
+      !baseProtected(u)&&attackDistance(u,target)<=1&&lineOfSight(target,u)&&lineOfSight(source,u)).sort((a,b)=>b.curhp/b.hp-a.curhp/a.hp||compare(a,b))[0];
   }
   function pursuit(source){
     const old=source.pursuitMark;
@@ -72,5 +72,5 @@ const RolePassives=(()=>{
     return value;
   }
   return {get:role=>byRole.get(role),byRole,settings,metric,protector,pursuit,confirmed,movement,
-    splashTarget:(u,target)=>nearbyTarget(u,target,1,target,false)};
+    splashTarget:(u,target)=>nearbyTarget(u,target,1,target,true)};
 })();

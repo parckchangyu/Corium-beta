@@ -312,8 +312,8 @@ test('one trooper work cycle sounds its contact, lift, first laden step and depo
 
 test('all token fronts show the same elite name and current deployment cost used by the battle',()=>{
   const rows=vm.runInNewContext(source('captains.js')+';UNITS');
-  const body=source('v17/tactics.js').split('function tokenFront(u){')[1].split('function tokenBack')[0];
-  const render=vm.runInNewContext('(function tokenFront(u){'+body+')',{tokenUrl:u=>u.id});
+  const body=source('v17/tactics.js').split('function tokenFront(u,cost=u.cost){')[1].split('function tokenBack')[0];
+  const render=vm.runInNewContext('(function tokenFront(u,cost=u.cost){'+body+')',{tokenUrl:u=>u.id});
   for(const u of [...rows,{...rows[0],cost:1234}]){
     const html=render(u);
     assert.ok(html.includes('<strong>'+u.name+'</strong>'));
@@ -870,7 +870,7 @@ test('command withdrawal is immediate, makes hand space, and only locks that eli
   run("state.hand=['U01'];const wallet=state.corium[0]");
   assert.ok(run("!deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet"));
   run('commandStart()');
-  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-unitById('U01').cost"));
+  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-unitById('U01').cost*.3"));
 });
 
 test('action withdrawal uses the current berth and can immediately redeploy during boarding',()=>{
@@ -883,7 +883,7 @@ test('action withdrawal uses the current berth and can immediately redeploy duri
   assert.equal(run("withdrawElite(0,cp)"),false);
   run("state.pause=false");
   assert.ok(run("!withdrawElite(1,cp)&&withdrawElite(0,cp)&&!cp.live&&!state.castQueue.length&&!cp.order&&state.boarders.includes(cp)"));
-  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-unitById('U01').cost"));
+  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-unitById('U01').cost*.3"));
   assert.ok(run('state.boarders.length===0&&state.captains.filter(c=>c.live).length===1'));
 });
 
@@ -1000,7 +1000,7 @@ test('season one retains distinct base profiles, free skill counts and only regi
 test('personal cover protects a nearby hauler once and repair clamps to missing health without reviving',()=>{
   const r=engine();
   r(`start();const cover=makeCaptain('A18',0,2,2),second=makeCaptain('A02',0,2,3),pirate=makeCaptain('B07',1,3,3);
-    state.captains=[second,pirate,cover];const crew=activeTroops(0)[1];Object.assign(crew,{x:2,y:2,carry:10,hp:110,maxhp:110});
+    state.mines=[];state.obstacles=[];state.captains=[second,pirate,cover];const crew=activeTroops(0)[1];Object.assign(crew,{x:2,y:2,carry:10,hp:110,maxhp:110});
     const batch=[];queueHit(batch,pirate,crew,60,'shot');settleHits(batch);`);
   assert.ok(r("Math.abs(crew.hp-(110-60*1.38*.88))<1e-8&&state.passiveMetrics.screen.count===1"));
   assert.ok(r("state.passiveCues.some(c=>c.type==='cargo'&&c.label==='화물 사냥')"));
@@ -1142,10 +1142,10 @@ test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore a
     assert.ok(r(`crew.carry===${stage===4?15:10}&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===34`));
   }
 });
-test('50th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
+test('30th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
   for(const [home,away,winner] of [[310,311,1],[311,310,0],[311,311,2]]){
-    const r=tacticalBoard();r(`state.round=50;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
-    r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),50);
+    const r=tacticalBoard();r(`state.round=30;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
+    r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),30);
     assert.equal(r('state.endReason'),winner===2?'round-score-tie':'round-score');
     assert.equal(r('unlocked'),winner===0?2:1);
   }
@@ -1201,4 +1201,18 @@ test('suppression costs one tile next round only, refreshes without stacking, an
   r("b.suppressedRound=state.round+1");assert.ok(r("FieldAbilities.stat(b,'mov')===2"));
   r("commandStart();commandStart();a.role='지원';const friend=makeCaptain('U05',0,2,3);friend.curhp=friend.hp-7;state.captains.push(friend);FieldAbilities.emit('actionEnd',a);friend.curhp-=1;FieldAbilities.emit('actionEnd',a)");
   assert.ok(r("FieldAbilities.stat(b,'mov')===3&&friend.curhp===friend.hp-1&&state.passiveMetrics.aid.total===7"));
+});
+test('recall price is paid once on success, and recall cooldown follows this elite through redeployment',()=>{
+  const r=engine();r("startBase({openingFunds:[1000,1000]});state.hand=['U02'];const dock=border(0)[0];deployElite(0,'U02',dock);const u=state.captains.at(-1);phaseAction();withdrawElite(0,u);const fee=deployCost(0,'U02');state.corium[0]=fee-.1");
+  assert.ok(r("fee===93&&!deployElite(0,'U02',dock)&&deployCost(0,'U02')===fee"));
+  r("state.corium[0]=fee;deployElite(0,'U02',dock);const redeployed=state.captains.at(-1)");
+  assert.ok(r("state.corium[0]===0&&deployCost(0,'U02')===310&&!withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3"));
+  r('commandStart();commandStart()');assert.equal(r('recallRemaining(redeployed)'),1);
+  r('commandStart()');assert.ok(r('withdrawElite(0,redeployed)&&recallRemaining(redeployed)===3'));
+});
+test('a range-two shot cannot cross a mine or obstacle directly in front, including actual hit settlement',()=>{
+  for(const kind of ['mines','obstacles']){
+    const r=tacticalBoard();r("a.x=2;a.y=3;a.rng=2;b.x=4;b.y=3;aim();phaseAction();state."+kind+"=[[3,3]];const h=[];queueHit(h,a,b,100,'shot');state.time=4;engagement(h);settleHits(h)");
+    assert.ok(r("!attackCells(a,2).some(p=>p.x===4&&p.y===3)&&a.order.result==='blocked'&&h.length===0&&b.curhp===b.hp"));
+  }
 });

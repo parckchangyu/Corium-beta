@@ -70,9 +70,9 @@ def check(source,browser_name,exe,output,legacy):
                 if i==39:page.screenshot(path=output/(prefix+'-combat.png'))
             if not legacy:
                 assert page.evaluate("viewer.order.result==='graze'&&ally.order.result==='predicted'"),page.evaluate('[viewer.order,ally.order]')
-                page.evaluate("commandStart();state.round=50;state.corium=[920,910];phaseAction();advanceTick(.05)")
+                page.evaluate("commandStart();state.round=CFG.roundLimit;state.corium=[920,910];phaseAction();advanceTick(.05)")
                 assert page.evaluate("state.winner===0&&state.endReason==='round-score'")
-                assert page.get_by_text('50라운드 종료 · 보유 코리움 판정').is_visible()
+                assert page.get_by_text(str(page.evaluate('CFG.roundLimit'))+'라운드 종료 · 보유 코리움 판정').is_visible()
                 page.screenshot(path=output/'v110-score.png')
                 page.evaluate("FieldMusic.setEnabled(false)")
                 page.reload();page.wait_for_timeout(300)
