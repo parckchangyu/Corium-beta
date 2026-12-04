@@ -1404,14 +1404,32 @@ test('rockfall is capped, excludes occupied berths, reopens sight and invalidate
     const before=oreDistance('dock0',border(0));commandStart();commandStart();
     const first=env.rocks[0],after=oreDistance('dock0',border(0));
     const source=neighbors(first.x,first.y).find(p=>valid(p.x,p.y));const elite=makeCaptain('U01',0,source.x,source.y);state.captains=[elite];`);
-  assert.ok(r(`first.hp===100&&env.rocks.length===1&&before!==after&&after[cellKey(first)]===-1&&
+  assert.ok(r(`first.hp===3&&env.rocks.length===1&&before!==after&&after[cellKey(first)]===-1&&
     !state.troops.some(t=>!dist(t,first))&&!lineOfSight(elite,first)&&planAttack(elite,first)&&elite.order.structure==='rock'`));
-  r(`elite.atk=3000;elite.spd=10;phaseAction();state.time=8;engagement([]);`);
+  r(`elite.atk=3000;elite.spd=250;phaseAction();state.time=8;for(let i=0;i<25;i++)engagement([]);
+    if(first.hp!==2)throw Error('split shots');RegionEnvironment.hitRock(first);RegionEnvironment.hitRock(first);`);
   assert.ok(r(`valid(first.x,first.y)&&env.rocks.length===0&&oreDistance('dock0',border(0))[cellKey(first)]>=0&&lineOfSight(elite,first)`));
   r(`for(let i=4;i<=30;i++){commandStart();RegionEnvironment.begin();if(env.rocks.length>7||!RegionEnvironment.connected(state.mines,state.obstacles))throw Error('blocked')}`);
   assert.equal(r('env.rocks.length'),7);
-  r("RegionEnvironment.hitRock(env.rocks[0],1000);RegionEnvironment.begin();commandStart();commandStart()");
+  r("const removed=env.rocks[0];for(let i=0;i<3;i++)RegionEnvironment.hitRock(removed);RegionEnvironment.begin();commandStart();commandStart()");
   assert.equal(r('env.rocks.length'),6);r('commandStart()');assert.equal(r('env.rocks.length'),7);
+});
+test('every starting obstacle is destructible in three legal attack commands and mines stay intact',()=>{
+  const r=engine();
+  for(let stage=1;stage<=20;stage++){
+    r(`stage=${stage};startBase({environmentSeed:5});`);
+    assert.ok(r('state.obstacles.every(([x,y])=>RegionEnvironment.rockAt({x,y})?.hp===3)&&state.mines.every(([x,y])=>!RegionEnvironment.rockAt({x,y}))'));
+  }
+  r(`stage=1;startBase({environmentSeed:5});state.troops=[];
+    const rock=RegionEnvironment.rockAt({x:1,y:3}),attacker=makeCaptain('U05',0,1,4);
+    state.captains=[attacker];const remaining=[];
+    for(let i=0;i<3;i++){
+      if(!planAttack(attacker,rock))throw Error('obstacle target');phaseAction();
+      for(let n=0;n<320 && state.phase==='action';n++)tick(.05);
+      remaining.push(rock.hp);
+    }`);
+  assert.equal(r('remaining.join()'),'2,1,0');
+  assert.ok(r('valid(rock.x,rock.y)&&lineOfSight(attacker,rock)&&planMove(attacker,rock)'));
 });
 test('same environment seed reproduces terrain for both seats; the next announced vein stays active for three rounds',()=>{
   const r=engine();

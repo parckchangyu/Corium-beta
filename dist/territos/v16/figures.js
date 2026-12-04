@@ -406,8 +406,8 @@ const FigureArt = (() => {
     const height = (art.heights?.[serial]||44) * scale;
     const step = moving ? Math.sin(time * 18 + serial) : 0;
     const recoil = firing ? 1.25 * scale : 0;
-    const breath = groundShadow ? (1-Math.cos(time*2.25+serial))*.30*scale : 0;
-    const bounce = moving ? Math.abs(step)*1.8*scale : breath;
+    const breath = !pose.reduced && groundShadow && !moving && !firing && !hit ? Math.sin(time*1.4+serial)*.024 : 0;
+    const bounce = moving ? Math.abs(step)*1.8*scale : 0;
     ctx.save();
     ctx.translate(x, y);
     if(groundShadow){
@@ -421,7 +421,7 @@ const FigureArt = (() => {
     if(typeof EliteMotion!=='undefined'&&EliteMotion.draw(ctx,unit,height,time,facing<0?-1:1,pose)){
       ctx.restore();return true;
     }
-    ctx.scale(facing < 0 ? -1 : 1, 1);
+    ctx.scale(facing < 0 ? -1 : 1, 1+breath);
     ctx.rotate(step * .038);
     ctx.imageSmoothingEnabled = true;
     if (hit) ctx.filter = 'brightness(1.5)';
@@ -483,7 +483,7 @@ const FigureArt = (() => {
     const key=faction+'-crew-'+(foreman?6:variant%6),im=crewImage(key);
     if(!im.complete||!im.naturalWidth)return false;
     const id=(variant||0)*.143;
-    let action='idle',phase=pose.reduced?0:fraction(time/(3.2+id)+id);
+    let action='idle',phase=pose.reduced?0:fraction(time/(4.2+id)+id+(pose.idleOffset||0));
     if(pose.fall!=null){action='death';phase=pose.fall}
     else if(pose.hitAge>=0&&pose.hitAge<.22){action='hit';phase=pose.hitAge/.22}
     else if(pose.attackAge>=0&&pose.attackAge<.19){action='fire';phase=pose.attackAge/.19}
@@ -496,6 +496,7 @@ const FigureArt = (() => {
     ctx.save();ctx.translate(x,y);ctx.scale(facing<0?-1:1,1);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
     if(groundShadow){ctx.fillStyle='rgba(12,26,35,.27)';ctx.beginPath();ctx.ellipse(2*size,1.5*size,(15+Math.abs(pose.walk||0))*size,5.1*size,.11,0,2*Math.PI);ctx.fill()}
     if(hit)ctx.filter='brightness(1.25)';
+    if(action==='idle'&&!pose.reduced)ctx.scale(1,1+.022*Math.sin(phase*Math.PI*2));
     ctx.drawImage(im,(frame%16)*cw,Math.floor(frame/16)*ch,cw,ch,(5-originX)*size,(7-originY)*size,90*size,80*size);ctx.restore();
     return true;
   }

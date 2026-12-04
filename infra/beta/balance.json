@@ -1,5 +1,5 @@
 {
-  "version": "64f912619ef2114e201c107b05c5d87723b92ced976b86d99f8438f4735d35a3",
+  "version": "a73deed9a43282ed79ea5c40d11e0fe545e019d6c61cda06413e8cf432c344cb",
   "economy": {
     "skills": {
       "C01": {
@@ -237,7 +237,7 @@
       "rockfall": {
         "period": 3,
         "count": 1,
-        "hp": 100,
+        "hits": 3,
         "max": 7
       },
       "vein": {

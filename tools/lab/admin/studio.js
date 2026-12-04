@@ -53,14 +53,14 @@ $('tacticsForm').onsubmit=event=>{
 };
 const roleLabels={sacrifice:'희생 · 이전 비율 (%)',splash:'확산 · 추가 피해 (%)',suppression:'제압 · 이동 감소 (칸)',aid:'구호 · 최대 체력 (%)'};
 const regionFields=[
-  ['carrierHP','캐리어 내구도',100,20000],['rockfall.period','낙석 주기',1,30],['rockfall.count','주기당 낙석',1,7],['rockfall.hp','암석 체력',1,5000],['rockfall.max','최대 암석',1,7],
+  ['carrierHP','캐리어 내구도',100,20000],['rockfall.period','낙석 주기',1,30],['rockfall.count','주기당 낙석',1,7],['rockfall.hits','장애물 파괴에 필요한 공격 횟수',1,30],['rockfall.max','최대 암석',1,7],
   ['vein.period','광맥 주기',1,30],['vein.multiplier','채굴 배율',1,5],['pulse.period','맥동 주기',1,30],['pulse.size','맥동 한 변',1,4],['pulse.damage','맥동 피해',1,500]
 ];
 function renderRegion(){
   const e=state.labEconomy;
   $('regionInputs').replaceChildren(...regionFields.map(([path,title,min,max])=>{
     const [group,key]=path.split('.'),label=elm('label',title),input=elm('input');
-    Object.assign(input,{name:path,type:'number',min,max,step:key==='multiplier'?.1:1,value:key?e.environment?.[group]?.[key]??'':e.carrierHP??'',required:true});
+    Object.assign(input,{name:path,type:'number',min,max,step:key==='multiplier'?.1:1,value:key?e.environment?.[group]?.[key]??(path==='rockfall.hits'?3:''):e.carrierHP??'',required:true});
     label.append(input);return label;
   }));
 }

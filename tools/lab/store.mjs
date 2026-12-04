@@ -138,7 +138,7 @@ export class LabStore {
         const carrierHP=e.carrierHP??old?.carrierHP??this.defaultEconomy.carrierHP;
         if(this.defaultEconomy.environment){
           const {rockfall:r,vein:v,pulse:p}=environment||{};
-          check(r&&v&&p&&[r,v,p].every(rule=>integer(rule.period,1,30))&&integer(r.count,1,7)&&integer(r.max,1,7)&&integer(r.hp,1,5000)&&
+          check(r&&v&&p&&[r,v,p].every(rule=>integer(rule.period,1,30))&&integer(r.count,1,7)&&integer(r.max,1,7)&&integer(r.hits??3,1,30)&&
             Number.isFinite(v.multiplier)&&v.multiplier>=1&&v.multiplier<=5&&integer(p.size,1,4)&&integer(p.damage,1,500)&&integer(carrierHP,100,20000),'환경 및 캐리어 설정 범위를 확인하세요');
         }
         const previousCombat=this.economy(s.lab)?.trooperCombat??this.defaultEconomy.trooperCombat;
