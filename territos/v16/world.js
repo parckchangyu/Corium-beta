@@ -338,6 +338,7 @@ const TerritosWorld = (() => {
   }
   function skillArt(g,e,current,time){
     for(const z of current.zones||[]){
+      if(z.effect==='trap'&&z.source.side!==0)continue;
       const friendly=z.source.side===0,ink=friendly?'#a9eaca':'#ff9e83';
       for(const p of attackCells(z,z.s.radius))tileLine(g,e,p.x,p.y,ink+'bb',ink+'20');
       const p=e.point(z.x,z.y),k=e.scale;
@@ -346,19 +347,7 @@ const TerritosWorld = (() => {
       else {g.ellipse(p.x,p.y,12*k,6*k,0,0,2*Math.PI)}
       g.stroke();g.restore();
     }
-    for(const cue of current.skillCues||[]){
-      const t=Math.max(0,Math.min(1,(time-cue.at)/.75)),from=e.point(cue.src.x,cue.src.y),to=e.point(cue.x,cue.y);
-      const ranged=['bomb','orbital','drain','pull','heal','swap','evac','mark'].includes(cue.effect);
-      const ink=({heal:'#aeffce',grove:'#8de6b0',shield:'#96e4ff',cover:'#a4dffa',drain:'#df98ff',orbital:'#ffeab3',bomb:'#ffb07d'})[cue.effect]||(cue.side?'#ffa689':'#b3e1ff');
-      const k=e.scale;g.save();g.globalAlpha=(1-t)*.9;g.strokeStyle=ink;g.lineWidth=(2.8-t)*k;
-      const origin=cue.phase==='cast'?from:to,r=(cue.phase==='cast'?16-9*t:6+20*t)*k;
-      g.beginPath();g.ellipse(origin.x,origin.y-4*k,r,r*.54,0,0,2*Math.PI);g.stroke();
-      if(ranged&&cue.phase!=='cast'){
-        const start=cue.effect==='orbital'?{x:to.x+12*k,y:to.y-88*k}:from;
-        g.beginPath();g.moveTo(start.x,start.y-8*k);g.lineTo(start.x+(to.x-start.x)*Math.min(1,t*5),start.y+(to.y-start.y)*Math.min(1,t*5)-8*k);g.stroke();
-      }
-      g.restore();
-    }
+    for(const cue of current.skillCues||[])CombatArt.drawSkill(g,e,cue,time);
   }
   function regionEffects(g,e,current,time){
     const s=e.scale;g.save();
@@ -398,6 +387,19 @@ const TerritosWorld = (() => {
     for(const side of [0,1]){
       const p=pose(e,side),hit=current.hullHits[side],age=time-(hit?.at??-10);
       const target=selection?.live&&!selection.side&&['followup','attack'].includes(selection.mode)&&side===1&&carrierAim(selection,1);
+      const integrity=current.carrierHP[side]/current.carrierMaxHP;
+      if(integrity<.3&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+        for(let i=0;i<3;i++){
+          const t=(time*.62+i/3)%1;g.globalAlpha=(1-t)*.46;g.fillStyle=i%2?'#928879':'#5f6262';
+          const n=(2+3*t)*s;g.fillRect(p.x+(Math.sin(t*3+i)*3+5*i)*s,p.y-(18+22*t)*s,n,n);
+        }
+      }
+      if(integrity===0&&current.phase==='ended'){
+        const t=clamp((time-current.elapsed)/.8);g.globalAlpha=(1-t)*.95;
+        g.fillStyle='#ffcc88';
+        for(let i=0;i<10;i++){const angle=i*2.4,r=(5+38*t)*s;
+          g.fillRect(p.x+r*Math.cos(angle),p.y-14*s+r*.65*Math.sin(angle),3*s,3*s)}
+      }
       if(!target&&age>.42)continue;
       g.globalAlpha=target ? .9 : Math.max(0,1-age/.42);
       g.strokeStyle='#ffb37e';g.lineWidth=2*s;g.beginPath();g.ellipse(p.x,p.y-13*s,26*s,10*s,0,0,Math.PI*2);g.stroke();
@@ -411,7 +413,7 @@ const TerritosWorld = (() => {
     const used=[],size=Math.max(12,Math.min(17,14*e.scale));
     g.save();g.textAlign='center';g.textBaseline='middle';g.font='bold '+size+'px system-ui';g.lineWidth=3.5;g.lineJoin='round';
     for(const cue of current.skillCues){
-      const age=time-cue.at;if(!cue.label||age<0||age>=1.45)continue;
+      const age=time-cue.at;if(cue.side&&cue.effect==='trap')continue;if(!cue.label||age<0||age>=1.45)continue;
       const caster=current.captains.find(u=>u.deployment===cue.caster);
       const at=caster?CombatArt.position(caster,time):cue.src,p=e.point(at.x,at.y);
       const half=g.measureText(cue.label).width/2+5;
@@ -438,6 +440,10 @@ const TerritosWorld = (() => {
         const pigment={sacrifice:'#a5dbff',pursuit:'#ffd397',splash:'#ffb088',suppression:'#f7b35e',aid:'#a4f2b5'}[c.type];
         g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.strokeStyle=pigment;g.fillStyle=pigment;g.lineWidth=1.6*s;
         if(c.type==='sacrifice'){
+          if(c.protectedAt){
+            const start=e.point(c.protectedAt.x,c.protectedAt.y),f=e.reduced?1:Math.min(1,t*4);
+            g.beginPath();g.moveTo(start.x,start.y-12*s);g.lineTo(start.x+(q.x-start.x)*f,start.y+(q.y-start.y)*f-12*s);g.stroke();
+          }
           g.beginPath();g.ellipse(q.x,q.y-10*s,(7+5*t)*s,(4+3*t)*s,0,0,Math.PI*2);g.stroke();
           g.restore();continue;
         }
@@ -487,7 +493,9 @@ const TerritosWorld = (() => {
     const ships=[0,1].map(side=>{
       const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
-      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
+      const impactAge=time-(current.hullHits?.[side]?.at??-10);
+      const kick=!e.reduced&&impactAge>=0&&impactAge<.22?Math.sin(Math.PI*impactAge/.22)*(1-impactAge/.22)*3*s:0;
+      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
         overSea:sectorFor(number).terrain==='quay'})};
     });
     for(const ship of ships)if(ship.rear)ship.draw();
@@ -533,7 +541,7 @@ const TerritosWorld = (() => {
         for(const [x,y] of [...current.mines,...current.obstacles]){
           if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
-      }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')){
+      }else if(planning&&(selection.mode==='attack'||selection.mode==='followup')&&!inHomeBerth(selection,selection.route.at(-1)||selection)){
         const origin=selection.route.at(-1)||selection;
         const range=FieldAbilities.stat(selection,'rng');
         for(const rock of current.environment.rocks)if(attackDistance(origin,rock)<=range&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');

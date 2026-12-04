@@ -64,8 +64,13 @@ const SeasonActives=(()=>{
   function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
   function feedback(u,t,s,phase){
     const cues=state.skillCues;if(cues.length>=30)cues.shift();
-    cues.push({...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius});
-    audio(phase==='cast'?'skill':s.sfx,(t.x-3.5)/6);
+    const cue={...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
+    cues.push(cue);
+    if(!(s.effect==='trap'&&u.side&&phase!=='impact')){
+      const delayed=['burst','orbital','bomb','trap','grove'].includes(s.effect);
+      if(phase!=='release'||!delayed||s.effect!=='burst')audio(phase==='cast'?'skill':delayed&&phase==='release'?'arming':s.sfx,t);
+    }
+    return cue;
   }
   function heal(u,t,amount,s){if(!targetAlive(t))return;const n=Math.max(0,Math.min(amount,maxHP(t)-hp(t)));if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
@@ -95,17 +100,17 @@ const SeasonActives=(()=>{
     }
   }
   function activate(u,t,s,hits){
-    row(s).casts++;feedback(u,t,s,'release');
+    row(s).casts++;const cue=feedback(u,t,s,'release');
     const friends=living().filter(v=>v.side===u.side&&inArea(t,v,s.radius));
     switch(s.effect){
       case 'damage':case 'drain':deal(u,t,s,hits);break;
       case 'burst':pulse({source:u,s,x:t.x,y:t.y},hits);break;
       case 'heal':heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s);break;
       case 'cover':for(const v of friends)status(v,{...s,source:u});break;
-      case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));row(s).moves++;break;
-      case 'evac':relocate(t,dock(t));row(s).moves++;break;
+      case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
+      case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'dash':relocate(u,t);row(s).moves++;break;
-      case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);row(s).moves+=2;break}
+      case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);cue.arrival=from;row(s).moves+=2;break}
       case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
       case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
       default:{
@@ -131,7 +136,7 @@ const SeasonActives=(()=>{
     const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
     if(mark)hit.damage*=1+mark.strength;
     if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n}
-    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);audio('absorb',hit.target)}}
   }
   function confirmed(hit,actual){if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
     if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s);

@@ -103,11 +103,11 @@ const CombatArt = (() => {
   }
   function drawStrike(g,e,sh,subtick=0) {
     const s=e.scale, t=clamp(1-(sh.life-subtick)/sh.duration), melee=sh.kind==='근접';
-    const [color,light]=colors[sh.faction]||colors.union;
+    const [color,light]=sh.result==='predicted'?['#ffbf5c','#fff5c6']:(colors[sh.faction]||colors.union);
     const a=foot(e,sh.x,sh.y,sh.lane),b=foot(e,sh.tx,sh.ty,sh.targetLane);
     a.y-=(sh.lane==null?26:17*troopSize)*s;b.y-=(sh.targetLane==null?25:16*troopSize)*s;
     const vx=b.x-a.x,vy=b.y-a.y,distance=Math.max(s,Math.hypot(vx,vy));
-    const nx=vx/distance,ny=vy/distance, weight=sh.lane==null?1:.66;
+    const nx=vx/distance,ny=vy/distance, weight=(sh.lane==null?1:.56)*(sh.result==='intercept'?.66:sh.result==='graze'?.55:1);
     const instant=!melee&&sh.lane==null;
     g.save();g.lineCap='round';
     if(melee){
@@ -116,8 +116,8 @@ const CombatArt = (() => {
       const angle=Math.atan2(vy,vx),sweep=-1.22+2.35*t;
       g.translate(cx,cy);g.rotate(angle);g.scale(1,.77);
       g.globalAlpha=Math.min(1,(1-t)*2.2);g.fillStyle=color;
-      g.beginPath();g.arc(0,0,reach+4*s,-1.5,sweep);g.arc(0,0,Math.max(0,reach-s),sweep,-1.5,true);g.closePath();g.fill();
-      g.strokeStyle=light;g.lineWidth=2.2*s;g.beginPath();g.arc(0,0,reach+4*s,Math.max(-1.5,sweep-.78),sweep);g.stroke();
+      g.beginPath();g.arc(0,0,reach+4*s*weight,-1.5,sweep);g.arc(0,0,Math.max(0,reach-s),sweep,-1.5,true);g.closePath();g.fill();
+      g.strokeStyle=light;g.lineWidth=2.2*s;g.beginPath();g.arc(0,0,reach+4*s*weight,Math.max(-1.5,sweep-.78),sweep);g.stroke();
     }else{
       const travel=instant?1:clamp(t/.63),tail=instant?clamp(t*2):Math.max(0,travel-.33);
       const sx=a.x+vx*tail,sy=a.y+vy*tail;
@@ -141,22 +141,90 @@ const CombatArt = (() => {
       }g.restore();
     }
   }
+  // Glyphs use native art pixels at the target's reprojected world contact.
+  function drawSkill(g,e,cue,time){
+    const age=time-cue.at;
+    if(age<0||age>=.74||cue.effect==='trap'&&cue.side&&cue.phase!=='impact')return;
+    const t=clamp(age/.74),cast=cue.phase==='cast',s=e.scale;
+    const moving=['dash','push','evac','swap','pull'].includes(cue.effect);
+    const a=e.point(cue.src.x,cue.src.y),b=e.point(cue.x,cue.y);
+    const target=cue.arrival?e.point(cue.arrival.x,cue.arrival.y):b;
+    const at=cast?a:b,ink=cue.side?'#ffc2a0':'#b9eaff';
+    g.save();g.translate(at.x,at.y);g.scale(s,s);g.globalAlpha=(1-t)*.95;
+    g.lineWidth=1.7;g.strokeStyle=ink;g.fillStyle=ink;
+    const line=(x,y,dx,dy)=>{g.beginPath();g.moveTo(x,y);g.lineTo(dx,dy);g.stroke()};
+    const oval=(x,y,rx,ry)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.stroke()};
+    const r=6+(e.reduced?3:11*t);
+    if(cast){
+      for(const sign of [-1,1]){
+        const x=sign*(13-6*t);line(x,-15,x,-10);line(x,-10,x-sign*4,-10);
+      }
+    }else if(moving){
+      const start=cue.effect==='dash'||cue.effect==='swap'?a:b;
+      const x=(start.x-at.x)/s,y=(start.y-at.y)/s,dx=(target.x-start.x)/s,dy=(target.y-start.y)/s;
+      const f=e.reduced?1:Math.min(1,t*3);
+      if(cue.effect==='pull'){g.setLineDash([3,2]);line((a.x-at.x)/s,(a.y-at.y)/s-12,dx*f,-12+dy*f);g.setLineDash([])}
+      for(const k of [-3,2])line(x+dx*Math.max(0,f-.4),y-9+k+dy*Math.max(0,f-.4),x+dx*f,y-9+k+dy*f);
+      oval(x+dx,y+dy,r,4);
+      if(cue.effect==='swap'||cue.effect==='evac')oval(x,y,r,4);
+    }else if(['heal','grove','drain'].includes(cue.effect)){
+      g.strokeStyle=cue.effect==='drain'?'#d7a5f3':'#a1efb8';
+      if(cue.effect==='drain'){
+        const dx=(a.x-b.x)/s,dy=(a.y-b.y)/s;
+        for(let i=0;i<3;i++){const f=(t*1.7+i/3)%1;oval(dx*f,dy*f-17-4*Math.sin(Math.PI*f),2,2)}
+      }else if(cue.effect==='heal'){
+        line(-5,-16-t*6,5,-16-t*6);line(0,-21-t*6,0,-11-t*6);
+      }else for(const sign of [-1,1]){line(0,0,sign*r,-r);line(sign*r,-r,sign*(r-4),-r)}
+    }else if(['shield','cover','bind','wall'].includes(cue.effect)){
+      if(cue.effect==='shield'){
+        g.strokeStyle='#a3edf5';g.beginPath();g.moveTo(-9,-23);g.lineTo(9,-23);g.lineTo(7,-12);g.lineTo(0,-7);g.lineTo(-7,-12);g.closePath();g.stroke();
+      }else if(cue.effect==='cover'){for(const x of [-14,0,14]){line(x-4,-4,x,-12);line(x,-12,x+4,-4)}}
+      else if(cue.effect==='bind'){for(const y of [-7,-13,-19])oval(0,y,8,3)}
+      else for(const x of [-9,0,9]){line(x,0,x+3,-r);line(x+3,-r,x,-r-5)}
+    }else if(['boost','overdrive','mark'].includes(cue.effect)){
+      if(cue.effect==='mark'){
+        for(const k of [-1,1]){line(k*r,-23,k*(r-4),-23);line(k*r,-23,k*r,-18);line(k*r,-8,k*(r-4),-8)}
+      }else for(const x of [-6,0,6]){
+        const y=-9-r+(cue.effect==='overdrive'?Math.abs(x):0);
+        line(x, y+8,x,y);line(x,y,x-2,y+3);
+      }
+    }else if(['bomb','orbital','trap'].includes(cue.effect)&&cue.phase!=='impact'){
+      if(cue.effect==='bomb'){
+        const f=Math.min(1,t*2.6);
+        g.fillRect((a.x-b.x)/s*(1-f)-2,(a.y-b.y)/s*(1-f)-19*Math.sin(f*Math.PI)-3,5,4);
+      }else if(cue.effect==='orbital'){oval(0,0,10,5);line(-13,0,-7,0);line(13,0,7,0)}
+      else g.fillRect(-4,-3,8,3);
+    }else if(cue.effect==='damage'){
+      line(-11+t*8,-28,5+t*5,-9);line(-8,-25,8,-9);
+    }else{
+      if(cue.effect==='orbital'){line(7,-65,0,-2);line(11,-56,2,-3)}
+      oval(0,0,4+23*t,3+10*t);
+      for(let i=0;i<6;i++){
+        const theta=i*Math.PI/3,reach=r*(cue.effect==='burst'?1.5:1);
+        const x=Math.cos(theta)*reach,y=Math.sin(theta)*reach*.5;
+        line(x,y,x*1.4,y*1.4-(cue.effect==='burst'?0:4));
+      }
+    }
+    g.restore();
+  }
   function drawParticles(g,e,list,subtick=0){
     const s=e.scale;
     g.save();
+    const angle=(e.rotation||0)*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle);
     for(const v of list){
       const t=clamp(1-(v.life-subtick)/v.max), p=foot(e,v.x,v.y,v.lane),z=v.lift*t-20*t*t;
-      const x=p.x+v.vx*t*s, y=p.y+(v.vy*t-z-v.height)*s;
+      const vx=v.vx*cs+v.vy*sn*42/23,vy=v.vy*cs-v.vx*sn*23/42;
+      const x=p.x+vx*t*s, y=p.y+(vy*t-z-v.height)*s;
       g.globalAlpha=Math.min(1,(1-t)*2);
       if(v.type==='deploy'&&v.ring){
         g.strokeStyle=v.color;g.lineWidth=(2-t)*s;g.beginPath();g.ellipse(p.x,p.y,(5+28*t)*s,(3+12*t)*s,0,0,Math.PI*2);g.stroke();
       }else if(v.type==='hit'){
-        stroke(g,x,y,x-v.vx*.09*s,y-(v.vy-v.lift+40*t)*.09*s,v.color,Math.max(1,v.size*s));
+        stroke(g,x,y,x-vx*.09*s,y-(vy-v.lift+40*t)*.09*s,v.color,Math.max(1,v.size*s));
       }else{
         g.fillStyle=v.color;g.fillRect(x,y,v.size*s,v.size*s);
       }
     }
     g.restore();
   }
-  return {troopSize,bodyPose,position,foot,motion,fallen,drawStrike,drawParticles,miningCycles,miningContactPhase};
+  return {troopSize,bodyPose,position,foot,motion,fallen,drawStrike,drawSkill,drawParticles,miningCycles,miningContactPhase};
 })();

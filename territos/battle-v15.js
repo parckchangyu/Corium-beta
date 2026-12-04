@@ -8,12 +8,29 @@ const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContex
 const BATTLE_STEP=.05;
 const CFG={command:30,action:15,goal:3000,tokenSwapCost:300,roundLimit:30,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:UNITS.filter(u=>u.faction==='union').slice(0,DECK_SIZE).map(u=>u.id),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
-function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1600)}function audio(kind,pan=0){if(!mute)FieldSound.play(kind,pan)}
-function rejectAction(message){uiSound('error');toast(message)}
+let toastRevision=0,toastTimer;
+function toast(message,kind='notice'){
+  const el=$('toast'),revision=++toastRevision;
+  if(toastTimer!=null&&typeof clearTimeout==='function')clearTimeout(toastTimer);
+  if(el.dataset)el.dataset.kind=kind;
+  if(el.textContent!==message)el.textContent=message;
+  el.classList.add('show');
+  toastTimer=setTimeout(()=>{if(revision===toastRevision){el.classList.remove('show');toastTimer=null}},kind==='error'?1850:1400);
+}
+function audio(kind,position=0){
+  if(mute)return;
+  let pan=position;
+  if(typeof position==='object'){
+    if(typeof TerritosWorld==='undefined'||!W)pan=0;
+    else pan=viewEnv().point(position.x,position.y).x*2/W-1;
+  }
+  FieldSound.play(kind,pan);
+}
+function rejectAction(message){uiSound('error');toast(message,'error')}
 function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,guard:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='Ⅱ'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.77',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.87',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};shuffle(state.library,scenario.deckRandom?.[0]);shuffle(state.enemyLibrary,scenario.deckRandom?.[1]);
   const hull=state.economy.carrierHP??1600;
   state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy);
@@ -141,9 +158,10 @@ function isBaseCell(side,t){
   return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
 }
 function baseImmune(u){return !u.id&&inHomeBerth(u)}
-function inHomeBerth(u){
+function inHomeBerth(u,position=u){
   const site=state.site[u.side];
-  return site===0||site===2?(u.y===(site===0?7:0)&&u.x>=2&&u.x<=5):(u.x===(site===1?7:0)&&u.y>=2&&u.y<=5);
+  const {x,y}=position;
+  return site===0||site===2?(y===(site===0?7:0)&&x>=2&&x<=5):(x===(site===1?7:0)&&y>=2&&y<=5);
 }
 function canRedeploy(side,id){return (state.redeployRound[side][id]||0)<=state.round}
 function deployCost(side,id){
@@ -166,7 +184,7 @@ function deployElite(side,id,t){
   state.corium[side]-=cost;hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
-  audio('deploy',(cp.x-3.5)/6);queueMotionCue(.45,'landing',cp,side,'deploy');
+  audio('deploy',cp);queueMotionCue(.45,'landing',cp,side,'deploy');
   if(side===0){hidePanels();toast(cp.name+' 출격');updateHUD()}
   return true;
 }
@@ -207,7 +225,7 @@ function planMove(cp,tile){
   if(!canPlan(cp)||!valid(tile.x,tile.y))return false;
   const route=movementRoutes(cp).get(cellKey(tile));
   if(!route)return false;
-  if(cp.order?.kind==='guard')cp.order=null;
+  if(cp.order?.kind==='guard'||inHomeBerth(cp,tile))cp.order=null;
   if(cp.order)cp.order.expected=tilePosition(tile);
   cp.route=route;cp.holdOrdered=route.length===0;return true;
 }
@@ -223,20 +241,25 @@ function attackCells(origin,range){
 }
 function targetAlive(u){return u.id?u.live:u.hp>0}
 // Integer midpoint crossings keep sight symmetric, including exact corner ties.
-function lineOfSight(a,b,rockEndpoint=false){
-  if(!valid(b.x,b.y)&&!(rockEndpoint&&RegionEnvironment.rockAt(b)))return false;
+function lineOfSight(a,b,rockEndpoint=false,contact=null){
+  const endpointValid=valid(b.x,b.y)||rockEndpoint&&RegionEnvironment.rockAt(b);
+  if(!endpointValid&&!contact)return false;
   const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
   const sx=Math.sign(b.x-a.x),sy=Math.sign(b.y-a.y);
   let x=a.x,y=a.y,ix=0,iy=0;
   while(ix<dx||iy<dy){
     const cross=(2*ix+1)*dy-(2*iy+1)*dx;
     if(!cross){
-      if(blocked(x+sx,y)&&blocked(x,y+sy))return false;
+      if(blocked(x+sx,y)&&blocked(x,y+sy)){
+        if(contact)Object.assign(contact,{x:x+sx*.5,y:y+sy*.5});return false;
+      }
       x+=sx;y+=sy;ix++;iy++;
     }else if(cross<0){x+=sx;ix++}else{y+=sy;iy++}
-    if(blocked(x,y)&&!(rockEndpoint&&x===b.x&&y===b.y))return false;
+    if(blocked(x,y)&&!(rockEndpoint&&x===b.x&&y===b.y)){
+      if(contact)Object.assign(contact,{x,y});return false;
+    }
   }
-  return true;
+  return !!endpointValid;
 }
 function tilePosition(u){return {x:u.x,y:u.y}}
 function foeAt(cp,to){
@@ -250,6 +273,7 @@ function foeAt(cp,to){
   return choice;
 }
 function carrierAim(cp,side,origin=cp.route.at(-1)||cp){
+  if(inHomeBerth(cp,origin))return null;
   const range=FieldAbilities.stat(cp,'rng');
   return border(state.site[side]).filter(p=>attackDistance(origin,p)<=range&&lineOfSight(origin,p))
     .sort((a,b)=>dist(origin,a)-dist(origin,b))[0];
@@ -266,7 +290,7 @@ function planAttack(cp,tile,target=null){
   if(!canPlan(cp)||target&&(target.foreman||!targetAlive(target)||target.side===cp.side))return false;
   const to=tilePosition(target||tile),origin=cp.route.at(-1)||cp;
   const rock=!target&&RegionEnvironment.rockAt(to);
-  if(attackDistance(origin,to)>FieldAbilities.stat(cp,'rng')||!lineOfSight(origin,to,!!rock))return false;
+  if(inHomeBerth(cp,origin)||attackDistance(origin,to)>FieldAbilities.stat(cp,'rng')||!lineOfSight(origin,to,!!rock))return false;
   if(rock){
     cp.pursuitMark=null;cp.pursuitAim=null;cp.order={kind:'attack',structure:'rock',to,expected:tilePosition(origin)};return true;
   }
@@ -277,7 +301,7 @@ function planAttack(cp,tile,target=null){
   return true;
 }
 function planGuard(cp){
-  if(!canPlan(cp))return false;
+  if(!canPlan(cp)||inHomeBerth(cp))return false;
   cp.route=[];cp.holdOrdered=false;cp.order={kind:'guard'};return true;
 }
 function canWithdraw(cp){
@@ -294,7 +318,7 @@ function withdrawElite(side,cp){
   cp.removedAt=cp.boardAt=state.elapsed;
   state.formationDirty=true;state.boarders.push(cp);state.hatchAt[side]=state.elapsed;
   state.castQueue=state.castQueue.filter(r=>r.unit!==cp&&r.target!==cp);
-  audio('withdraw');queueMotionCue(.64,'boarding',cp,side);
+  audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);
   return true;
 }
 function orderEliteAI(cp,interdict=false){
@@ -336,6 +360,10 @@ function orderEliteAI(cp,interdict=false){
     if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u,at)).length;
     if(exposed&&dist(cp,at)&&cp.curhp<cp.hp*.55)score+=1.0;
     if(strategy.survival)score-=strategy.survival*(1-cp.curhp/cp.hp)*exposed;
+    if(inHomeBerth(cp,at)){
+      if(score>best){best=score;chosen={path,attack:null}}
+      continue;
+    }
     let attack=null;
     if(opponents.length){
       const ordered=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id));
@@ -393,7 +421,7 @@ function shuffleFieldHand(){
   const n=state.hand.length;state.corium[0]-=CFG.tokenSwapCost;
   state.library.push(...state.hand);state.hand=[];shuffle(state.library);
   for(let i=0;i<n;i++)draw(0);
-  uiSound('confirm');updateHUD();return true;
+  uiSound(FactionRegistry.get(state.teams[0]).audio.flip);updateHUD();return true;
 }
 function troopUpgradePrice(side,index){
   const level=state.upgrades[side][index];
@@ -545,7 +573,7 @@ function phaseAction(){
     const from=state.site[e.side],delta=(e.site-from+6)%4-2;
     state.site[e.side]=e.site;
     state.voyages[e.side]={from,delta,at:state.elapsed};
-    audio('departure',e.side?.35:-.35);
+    audio('departure',border(state.site[e.side])[1]);
     queueMotionCue(.45,'thrust',null,e.side);
     queueMotionCue(1.1,'docking',null,e.side);
   }
@@ -691,6 +719,7 @@ function end(){
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
   }
   state.phase='ended';
+  if(state.carrierHP.some(hp=>hp<=0)){resultStarted=performance.now();audio('sinking')}
   if(state.winner===0&&stage===unlocked&&unlocked<SEASON_COUNT){unlocked=stage+1;save()}
   hidePanels();$('main').classList.remove('hide');menu='result';renderMenu();audio(state.winner===0?'win':'close');
 }
@@ -744,7 +773,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
     distributeTroopers(t.side);
     if(t.mine==null)return;
   }
-  const mine=state.mines[t.mine],pan=(t.x-3.5)/6;
+  const mine=state.mines[t.mine],pan=t;
   if(t.mode==='mining'){
     const attacker=!t.foreman&&state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&attackDistance(e,t)===1&&lineOfSight(e,t));
     if(attacker){troopAttack(t,attacker,hits);return}
@@ -814,7 +843,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
 function factionOf(unit) {
   return unit.faction || (state.teams[unit.side]);
 }
-function animateStrike(source,target,counter=false,aim=null) {
+function animateStrike(source,target,counter=false,aim=null,result=null) {
   const now=state.elapsed, kind=source.attack_type || '사격';
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
@@ -824,7 +853,7 @@ function animateStrike(source,target,counter=false,aim=null) {
   if(shots.length>=96)shots.shift();
   shots.push({x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
-    life:duration,duration,kind,counter});
+    life:duration,duration,kind,counter,result});
   const impact=CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
 }
 function leaveBody(unit,source) {
@@ -840,7 +869,7 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false){
-  if(!lineOfSight(source,target)||baseImmune(target))return;
+  if(source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
   const hit={source,target,damage:FieldAbilities.impact(source,target,damage),cue,counter};
   if(hits)hits.push(hit);else settleHits([hit]);
 }
@@ -861,7 +890,8 @@ function settleHits(hits){
     if(!group){group=[];groups.set(target,group)}
     if(target.id&&inHomeBerth(target))hit.damage*=.5;
     SeasonActives.mitigation(hit);group.push(hit);
-    if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){animateStrike(source,target,counter,hit.aim);audio(cue,(source.x-3.5)/6)}
+    if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
+      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(hit.result==='intercept'?(cue==='slash'?'guardBlade':'guardShot'):cue,source)}}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);
@@ -883,6 +913,7 @@ function settleHits(hits){
       if(lost>0){RolePassives.confirmed(hit,actual);SeasonActives.confirmed(hit,actual)}
     }
     if(directLoss>0)damageReceipt(target).amount=directLoss;
+    if(lost>0&&target.id)audio(inHomeBerth(target)?'armorHit':'contact',target);
     if(lost>0&&state.tacticalStats&&state.phase==='action'){
       state.tacticalStats.damage+=lost;
       for(const hit of group)if(hit.result){const u=state.tacticalStats.units[hit.source.id];const actual=lost*hit.damage/damage;u.damage+=actual;if(hit.result==='intercept')u.guardDamage+=actual;else if(!hit.source.order.landed){hit.source.order.landed=true;u.landed++}}
@@ -931,7 +962,7 @@ function resolveTrooperHits(eliteHits,batch){
   }
   for(const elite of state.captains){
     const pool=elite.counterAttackers;
-    if(!elite.live||!pool?.size||state.phase==='action'&&elite.order?.kind==='guard')continue;
+    if(!elite.live||inHomeBerth(elite)||!pool?.size||state.phase==='action'&&elite.order?.kind==='guard')continue;
     const range=FieldAbilities.stat(elite,'rng');
     for(const t of pool)if(t.hp<=0||t.foreman||attackDistance(elite,t)>range||!lineOfSight(elite,t))pool.delete(t);
     if(!pool.has(elite.counterFocus)){
@@ -956,13 +987,14 @@ function effectRandom(){
 }
 const particlePalette={
   predicted:['#fff3ad','#ffca55','#ff922e'],graze:['#b2dbdc','#e9f7f4'],miss:['#b1c9cf','#7da2ac'],
-  hit:['#fff4c7','#ffc16a','#ed7844'],death:['#62544c','#96867a','#c0ac8c'],
+  blocked:['#d6b998','#95847c'],shield:['#bef4ff','#77abc5'],hit:['#fff4c7','#ffc16a','#ed7844'],death:['#62544c','#96867a','#c0ac8c'],
   mine:['#fbd6ff','#d797fa','#bc69cf'],cash:['#e9b5ff','#fff1cf'],withdraw:['#cce5e8','#8fafc3']
 };
 function vfx(type,x,y,side=0,lane){
   if(globalThis.CORIUM_VIEW?.particles===false)return;
   const tones=particlePalette[type]||(side?['#ffac7e','#ffe9ac']:['#84e5db','#e6fbdb']);
-  const count=type==='deploy'?20:type==='death'?11:type==='hit'?5:8;
+  const lean=globalThis.CORIUM_VIEW?.quality==='low'||globalThis.CORIUM_VIEW?.reduceMotion;
+  const count=Math.ceil((type==='deploy'?20:type==='death'?11:type==='hit'?5:8)*(lean?.5:1));
   if(particles.length+count>240)particles.splice(0,particles.length+count-240);
   for(let i=0;i<count;i++){
     const angle=effectRandom()*Math.PI*2,speed=7+effectRandom()*(type==='deploy'?27:19);
@@ -1003,7 +1035,11 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
 function tacticalFeedback(cp,result,to){
   if(cp.order.result!==result){
     cp.feedback={at:state.elapsed,text:result==='predicted'&&state.economy.tactics.predicted>1?'예측 치명타':tacticalLabel[result],color:result==='predicted'?'#ffd151':result==='intercept'?'#9cf0ba':result==='evade'?'#9fe7ff':'#ffe3a2'};
-    if(result==='predicted')audio('predicted',(to.x-3.5)/6);
+    if(result==='blocked'){
+      const contact={};lineOfSight(cp,to,false,contact);
+      if(Number.isFinite(contact.x))vfx('blocked',contact.x,contact.y,cp.side);
+    }
+    if(result==='predicted')audio('predicted',to);
     if(result==='predicted'||result==='miss'||result==='graze')vfx(result,to.x,to.y,cp.side);
   }
   cp.order.result=result;
@@ -1050,6 +1086,7 @@ function orderedStrike(cp,outcome,to,hits,power){
   if(hits.length>n){hits[n].aim=to;hits[n].result=result}
 }
 function findGuardTarget(cp){
+  if(inHomeBerth(cp))return null;
   const radius=state.economy.tactics.guardRange;
   const eligible=u=>u&&u.side!==cp.side&&!u.foreman&&targetAlive(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
@@ -1108,7 +1145,7 @@ function eliteActionsPending(){
   for(const cp of state.captains){
     const order=cp.order;
     if(cp.live&&order?.kind==='guard'&&cp.intercepts<order.budget&&findGuardTarget(cp))pending=true;
-    if(!cp.live||order?.kind!=='attack'||cp.attackClosed||cp.shotsFired>=(order.budget||attackCount(cp)))continue;
+    if(!cp.live||inHomeBerth(cp)||order?.kind!=='attack'||cp.attackClosed||cp.shotsFired>=(order.budget||attackCount(cp)))continue;
     const aim=cp.pursuitAim?.to||order.to,outcome=resolveTile(cp);
     if(outcome.result==='structure'){pending=true;continue}
     if(order.structure){cp.attackClosed=true;order.remaining=0;continue}
@@ -1131,7 +1168,7 @@ function engagement(hits){
   const clock=state.time-3;
   for(const cp of state.captains){
     const order=cp.order;
-    if(!cp.live||order?.kind!=='attack'||cp.attackClosed)continue;
+    if(!cp.live||inHomeBerth(cp)||order?.kind!=='attack'||cp.attackClosed)continue;
     const volleys=order.budget||attackCount(cp);
     if(cp.shotsFired>=volleys)continue;
     order.actual??=tilePosition(cp);
@@ -1149,7 +1186,7 @@ function engagement(hits){
     if(order.structure){
       if(outcome.result!=='structure'){cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};
-      animateStrike(cp,target,false,aim);audio(cp.attack_type==='근접'?'slash':'shot',(aim.x-3.5)/6);
+      animateStrike(cp,target,false,aim);audio(cp.attack_type==='근접'?'slash':'shot',aim);
       if(outcome.rock)RegionEnvironment.hitRock(outcome.rock,power);
       else {
         const side=outcome.hull;state.carrierHP[side]=Math.max(0,state.carrierHP[side]-power);
@@ -1179,7 +1216,7 @@ function battleTick(dt,batch){
 function guardEntries(batch){
   const hits=batch||[];
   for(const cp of state.captains){
-    if(!cp.live||!cp.guard)continue;
+    if(!cp.live||inHomeBerth(cp)||!cp.guard)continue;
     const last=cp.guardSeen||new Set(),inside=new Set();
     for(const group of [state.troops,state.captains])for(const foe of group){
       if(foe.side===cp.side||(foe.id?!foe.live:foe.hp<=0)||attackDistance(cp,foe)!==1||!lineOfSight(cp,foe))continue;
@@ -1205,7 +1242,7 @@ function advanceMotionCues(){
     if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
     if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
     if(e.kind==='step'&&(u.id?!u.live:u.hp<=0))continue;
-    audio(e.kind,u?(u.x-3.5)/6:e.side?.35:-.35);
+    audio(e.kind,u||border(state.site[e.side??0])[1]);
     if(e.effect)vfx(e.effect,u.x,u.y,e.side);
   }
   if(state.boarders.length)state.boarders=state.boarders.filter(u=>state.elapsed-u.boardAt<1.04);
@@ -1265,7 +1302,6 @@ function resize() {
     c.width = Math.round(W * DPR);
     c.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if(state&&!$('battleTools').hidden)syncZoomButtons();
   }
   return true;
 }
@@ -1279,11 +1315,6 @@ function clampPan() {
   cam.dx = Math.max(-x, Math.min(x, cam.dx));
   cam.dy = Math.max(-y, Math.min(y, cam.dy));
 }
-function syncZoomButtons(){
-  const zoom=currentZoom(), floor=TerritosWorld.camera(W,H).defaultZoom;
-  $('zoomOut').disabled=zoom<=floor+1e-6;
-  $('zoomIn').disabled=zoom>=2.25-1e-6;
-}
 function setZoom(value) {
   const floor=TerritosWorld.camera(W,H).defaultZoom,previous=currentZoom();
   const zoom=Math.max(floor,Math.min(2.25,value));
@@ -1292,7 +1323,7 @@ function setZoom(value) {
     cam.dx*=remaining;cam.dy*=remaining;
   }
   cam.zoom=zoom<=floor+1e-6?null:zoom;
-  clampPan();syncZoomButtons();
+  clampPan();
 }
 function viewEnv(){return TerritosWorld.envFor(W,H,state,stage,false,cam,cam.paintedAt??state.elapsed)}
 function worldPoint(x,y){return viewEnv().point(x,y)}
@@ -1308,13 +1339,17 @@ function onCarrierHull(x,y,side=0) {
   const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
   return Math.abs(length)<96&&Math.abs(width)<23;
 }
-let lastScenePaint=0,frameRemainder=0;
+let lastScenePaint=0,frameRemainder=0,resultStarted=-Infinity;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
   if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
   const showcase = !state || !$('main').classList.contains('hide');
+  if(showcase&&menu==='result'&&now-resultStarted<850&&state?.phase==='ended'){
+    if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+(now-resultStarted)/1000,false);
+    frameRemainder=0;return;
+  }
   if (showcase && menu !== 'stages') { frameRemainder=0; return; }
   // A rotation can reveal the canvas after the last browser resize event.
   if (!resize()) { frameRemainder=0; return; }
@@ -1366,6 +1401,7 @@ function pixel(x,y){let r=c.getBoundingClientRect();return{x:x-r.left,y:y-r.top}
     if(mode==='move'){
       const destination=body&&body!==unit&&body.side===unit.side?tilePosition(body):tile;
       if(cp?.side===1||!planMove(unit,destination)){rejectAction('파란 이동 범위 안의 칸을 선택하세요');return}
+      if(inHomeBerth(unit,destination)){hidePanels();updateSlots();uiSound('confirm');return}
       unit.mode='followup';pointer.preview=null;
       $('aimCancel').textContent='이동만 완료 ✓';uiSound('confirm');
       const conflict=state.captains.find(u=>u!==unit&&u.live&&u.side===unit.side&&u.route.length&&cellKey(u.route.at(-1))===cellKey(destination));
@@ -1427,9 +1463,7 @@ c.addEventListener('touchmove',e=>{
   }
 });
 for(const event of ['touchend','touchcancel'])c.addEventListener(event,()=>{pinch=null});
-$('zoomIn').onclick=()=>setZoom(currentZoom()+.18);
-$('zoomOut').onclick=()=>setZoom(currentZoom()-.18);
-$('homeCam').onclick=()=>{cam=defaultBattleCamera();syncZoomButtons();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;if(state.pause){state.pause=false;$('pauseBtn').textContent='Ⅱ'}else{state.pause=true;$('pauseBtn').textContent='▶'}updateHUD()};$('readyBtn').onclick=()=>{if(state.phase!=='command')return;state.ready[0]=!state.ready[0];phasePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
+$('homeCam').onclick=()=>{cam=defaultBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;if(state.pause){state.pause=false;$('pauseBtn').textContent='Ⅱ'}else{state.pause=true;$('pauseBtn').textContent='▶'}updateHUD()};$('readyBtn').onclick=()=>{if(state.phase!=='command')return;state.ready[0]=!state.ready[0];phasePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
 
 function showMenu(which){menu=which;$('main').classList.remove('hide');renderMenu()}$('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');
 

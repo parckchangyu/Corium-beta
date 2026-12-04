@@ -12,6 +12,8 @@ const RegionEnvironment=(()=>{
   function cue(env,type,position){
     env.cues=env.cues.filter(c=>state.elapsed-c.at<1.2);
     env.cues.push({type,at:state.elapsed,...position});
+    const sound={fall:'rockfall',break:'rockBreak',bloom:'vein',pulse:'corePulse'}[type];
+    if(sound)audio(sound,position);
   }
   function connected(mines,obstacles){
     const blocked=new Set([...mines,...obstacles].map(([x,y])=>y*8+x));

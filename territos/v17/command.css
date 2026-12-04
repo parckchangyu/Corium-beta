@@ -307,3 +307,22 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .handCost i{display:inline-block;width:.58em;height:.8em;clip-path:polygon(55% 0,100% 42%,45% 100%,0 57%);background:linear-gradient(70deg,#b866de 48%,#f2c6ff 50%)}
 
 #drawer .drawerActions{margin-top:clamp(3px,1dvh,8px)}
+
+/* Keep repeated data updates still. Screen changes and accepted actions own their feedback. */
+#main:not([data-screen=home]) .menuRight>*{animation:none}
+#app button:not(:disabled):active,#recruitOverlay button:not(:disabled):active{scale:.97;transition:scale 60ms ease-out;box-shadow:inset 0 2px 3px #03121a44}
+#app button,#recruitOverlay button{transition-property:scale,color,background-color;transition-duration:125ms}
+#app .primary:active{scale:.955}
+[data-life=closing],[data-life=closing] *{pointer-events:none!important}
+.resourceDelta{position:absolute;right:0;top:100%;z-index:2;white-space:nowrap;color:#f4d4bc;font:700 .72rem/1.1 system-ui;text-shadow:0 1px 3px #071521;pointer-events:none}
+.score,.balance{position:relative}
+#timefill{transition:width 50ms linear}
+#toast[data-kind=error]{border-color:#ed927e;color:#ffdbca}
+.inHand:nth-child(2){animation-delay:35ms;animation-fill-mode:backwards}
+.inHand:nth-child(3){animation-delay:65ms;animation-fill-mode:backwards}
+.heldToken .tokenFront{transition:scale 95ms ease-out;filter:drop-shadow(0 3px 3px #06131988)}
+.heldToken.overBerth .tokenFront{scale:1.09;filter:drop-shadow(0 0 2px #a5ead7)}
+#recruitOverlay .artifactArt.turning{animation:tokenSettle .15s ease-out}
+@keyframes tokenSettle{from{transform:perspective(700px) rotateY(-86deg)}to{transform:none}}
+#main[data-screen=result] .menuRight[data-outcome=win] h2{color:var(--lime)}
+#main[data-screen=result] .menuRight[data-outcome=loss] h2{color:#e2bab1}

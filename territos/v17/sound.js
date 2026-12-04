@@ -40,6 +40,18 @@ const FieldSound = (() => {
   // Short, gain-staged edits of the same licensed local recordings.
   const movementMix={blast:['fall',.65,.85],shield:['tag',.78,.58],impact:['hit',.84,.75],predicted:['tag',1.33,.50],plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
     departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
+  Object.assign(movementMix,{
+    purchase:['coin',.94,.59],found:['win',1.12,.76],refund:['coin',1.28,.51],upgrade:['confirm',.90,.67],
+    produce:['deploy',1.08,.66],formation:['tag',1.15,.48],route:['select',.84,.54],guardOrder:['tag',.83,.58],
+    guardBlade:['slash',1.21,.40],guardShot:['shot',1.24,.38],contact:['hit',1.23,.31],armorHit:['tag',.81,.39],
+    absorb:['leaf',1.28,.49],arming:['tag',.76,.46],sinking:['fall',.68,.81],
+    rockfall:['fall',.78,.48],rockBreak:['hit',.68,.61],vein:['leaf',.76,.54],corePulse:['fall',.61,.68]
+  });
+  // The two layers count as one voice, stop together, and share the world-space panner.
+  const tails={purchase:['confirm',1.2,.32,.07],found:['tag',1.18,.34,.09],upgrade:['tag',1.36,.35,.095],
+    sinking:['hit',.65,.53,.115],corePulse:['mineHit',.78,.32,.08],rockBreak:['mineHit',1.12,.38,.035]};
+  const important=new Set(['win','sinking','found','purchase','upgrade','blast','corePulse','shield','error']);
+  const background=new Set(['mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
   const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
     phaseUp:[[160,490,.19],[76,48,.12,.15]],phaseDown:[[420,170,.20]],
@@ -79,7 +91,7 @@ const FieldSound = (() => {
     if(mute||!ctx||ctx.state!=='running')return;
     const now=ctx.currentTime, mix=movementMix[kind],battle=combat.has(kind)||!!mix;
     const work=Object.hasOwn(workGap,kind);
-    if(battle&&now-(last.get(kind)??-1)<(workGap[kind]??(kind==='step'?.26:kind==='rifle'?.065:.045)))return;
+    if(battle&&now-(last.get(kind)??-1)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045)))return;
     if(work && [...active].filter(v=>v.work).length>=4){
       if(kind!=='deposit')return;
       const oldest=[...active].find(v=>v.work&&v.kind!=='deposit');
@@ -87,9 +99,10 @@ const FieldSound = (() => {
       oldest.stop();
     }
     if(active.size>=16){
-      const victim=[...active].find(v=>v.battle);
-      if(!victim)return;
-      if(battle&&kind==='rifle')return;
+      const rank=important.has(kind)?3:background.has(kind)?0:battle?1:2;
+      let victim;
+      for(const voice of active)if(voice.rank<=rank&&(!victim||voice.rank<victim.rank))victim=voice;
+      if(!victim||rank===0)return;
       victim.stop();
     }
     last.set(kind,now);
@@ -101,7 +114,7 @@ const FieldSound = (() => {
     }
     const output=ctx.createStereoPanner?.()||ctx.createGain(),sources=[],nodes=[output];
     if(output.pan)output.pan.value=Math.max(-.7,Math.min(.7,pan));output.connect(sfxLevel);
-    const voice={battle,work,kind,stop(){
+    const voice={battle,work,kind,rank:important.has(kind)?3:background.has(kind)?0:battle?1:2,stop(){
       if(!active.delete(voice))return;
       for(const src of sources){src.onended=null;try{src.stop()}catch{}}
       for(const node of nodes)node.disconnect();
@@ -121,7 +134,18 @@ const FieldSound = (() => {
         const volume=ctx.createGain();volume.gain.value=mix[2];src.connect(volume);volume.connect(output);nodes.push(volume);
       }else src.connect(output);
       sources.push(src);nodes.push(src);
-      src.onended=()=>voice.stop();src.start(now,sample[0],sample[1]);
+      const tail=tails[kind];
+      if(tail){
+        const [name,speed,level,delay]=tail,clip=sampleIndex[name];
+        const [offset,length]=Array.isArray(clip[0])?clip[0]:clip;
+        const echo=ctx.createBufferSource(),gain=ctx.createGain();
+        echo.buffer=sampleBank;echo.playbackRate.value=speed;gain.gain.value=level;
+        echo.connect(gain);gain.connect(output);sources.push(echo);nodes.push(echo,gain);
+        let remaining=2;
+        src.onended=echo.onended=()=>{if(--remaining===0)voice.stop()};
+        echo.start(now+delay,offset,length);
+      }else src.onended=()=>voice.stop();
+      src.start(now,sample[0],sample[1]);
       return;
     }
     let left=0;
@@ -132,7 +156,7 @@ const FieldSound = (() => {
       signal.connect(env);env.connect(output);src.onended=()=>{if(--left===0)voice.stop()};
       src.start(at);src.stop(at+duration+.009);
     }
-    for(const [from,to,len,delay=0] of notes[kind]||notes.select){
+    for(const [from,to,len,delay=0] of notes[kind]||notes[mix?.[0]]||notes.select){
       const src=ctx.createOscillator(),at=now+.004+delay;
       src.type=(kind==='coin'||kind==='win'||kind==='fall')?'sine':'triangle';
       src.frequency.setValueAtTime(from,at);src.frequency.exponentialRampToValueAtTime(to,at+len);
@@ -267,8 +291,8 @@ const FieldMusic=(()=>{
   return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend};
 })();
 document.addEventListener('DOMContentLoaded',()=>FieldMusic.update(),{once:true});
-document.addEventListener('visibilitychange',()=>FieldMusic.update());
-window.addEventListener('pagehide',()=>FieldMusic.suspend());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)FieldSound.silence();FieldMusic.update()});
+window.addEventListener('pagehide',()=>{FieldSound.silence();FieldMusic.suspend()});
 window.addEventListener('pageshow',()=>FieldMusic.update());
 window.addEventListener('resize',()=>FieldMusic.update());
 if(typeof MutationObserver!=='undefined'){

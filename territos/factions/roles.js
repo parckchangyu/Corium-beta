@@ -58,7 +58,7 @@ const RolePassives=(()=>{
   function confirmed(hit,actual){
     if(actual<=0)return;
     const {source,target}=hit;
-    if(hit.protecting){FieldAbilities.cue('sacrifice',target,actual);metric('protectedRaw',hit.protectedRaw*actual/hit.damage)}
+    if(hit.protecting){FieldAbilities.cue('sacrifice',target,actual,target,hit.protecting);metric('protectedRaw',hit.protectedRaw*actual/hit.damage)}
     if(hit.spread)FieldAbilities.cue('splash',source,actual,target);
     if(hit.pursuing){metric('pursuitDamage',actual);metric('pursuitHits',1)}
     if(hit.suppress&&target.id&&target.live&&target.curhp>0&&target.suppressedRound!==state.round+1&&settings().suppression>0){

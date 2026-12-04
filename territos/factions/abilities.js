@@ -36,7 +36,7 @@ const FieldAbilities = (() => {
     row.count++;row.total+=value;
     const role=row.roles[u.role]??={count:0,total:0};role.count++;role.total+=value;
   }
-  function cue(type,u,amount,from=u){
+  function cue(type,u,amount,from=u,protectedUnit=null){
     if(amount<=0)return;
     metric(type,u,amount);
     const rule=passives.get(type),personal=rule&&rule.scope!=='faction';
@@ -47,8 +47,8 @@ const FieldAbilities = (() => {
     }
     if(state.passiveCues.length>=18)state.passiveCues.shift();
     if(type==='plunder')state.lastPlunder[u.side]=state.elapsed;
-    state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,label:personal?passives.get(type).name:null});
-    audio(rule?.sfx||FactionRegistry.get(u.faction).audio.passive,(u.x-3.5)/6);
+    state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,...(protectedUnit?{protectedAt:tilePosition(protectedUnit)}:{}),label:personal?passives.get(type).name:null});
+    audio(rule?.sfx||FactionRegistry.get(u.faction).audio.passive,u);
   }
   function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p})}
   function registerSkill(s){
@@ -94,6 +94,7 @@ const FieldAbilities = (() => {
       const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(45*cd.round+30-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
+    if(inHomeBerth(u)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
     if(state.phase!=='action'||state.pause||s.window&&!s.window(u))return {name:'PHASE LOCKED'};
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
     return {name:u.mode==='skill'&&u.targetSkillId===s.id?'TARGETING':'READY'};
