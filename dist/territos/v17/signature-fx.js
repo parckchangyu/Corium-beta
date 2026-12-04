@@ -44,7 +44,7 @@ const SignatureFX=(()=>{
   }
   const scenes=new WeakMap(),poses=new WeakMap(),states=new WeakMap(),receipts=new WeakMap();
   const root='./territos/v17/vfx/';
-  const sheets=new Map();
+  const sheets=new Map(),cells=new Map();
   function load(name){
     if(!sheets.has(name)){const im=new Image();im.decoding='async';im.src=root+name+'.webp';sheets.set(name,im)}
     return sheets.get(name);
@@ -133,12 +133,13 @@ const SignatureFX=(()=>{
     const im=load('props');if(!im.complete||!im.naturalWidth)return;
     const size=im.naturalWidth/4;
     g.save();g.translate(x,y);if(angle)g.rotate(angle);g.imageSmoothingEnabled=false;
-    g.drawImage(im,(i%4)*size,Math.floor(i/4)*size,size,size,-w/2,-h/2,w,h);g.restore();
+    const part=motionCutout(cells,'p'+i,im,(i%4)*size,Math.floor(i/4)*size,size,size,160);
+    g.drawImage(part,-w/2,-h/2,w,h);g.restore();
   }
   function flipbook(g,name,f,x,y,w,h){
     const im=load(name);if(!im.complete||!im.naturalWidth)return false;
     const cell=im.width/8,count=im.height/cell*8,index=Math.min(count-1,Math.floor(clamp(f)*count));
-    g.imageSmoothingEnabled=false;g.drawImage(im,index%8*cell,Math.floor(index/8)*cell,cell,cell,x-w/2,y-h,w,h);return true;
+    g.imageSmoothingEnabled=false;const part=motionCutout(cells,name+index,im,index%8*cell,Math.floor(index/8)*cell,cell,cell,160);g.drawImage(part,x-w/2,y-h,w,h);return true;
   }
   function path(g,pts,ink,width=1,fill=false){
     g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));
@@ -328,7 +329,28 @@ const SignatureFX=(()=>{
     }
     g.restore();
   }
-  function drawEvents(g,e,scene,time){for(const item of scenes.get(scene)?.effects||[])drawEvent(g,e,item,time)}
+  function drawEvents(g,e,scene,time){
+    const events=scenes.get(scene)?.effects||[];
+    let key,energy=0;
+    for(const event of events){
+      const age=time-event.at;if(!peak(event)||age<0||age>=event.life)continue;
+      const score=(1-age/event.life)**2*event.rank;
+      if(score>energy){key=event;energy=score}
+    }
+    if(key&&energy>.12){
+      const radius=1.1+key.rank*.58,ink=profiles.get(key.id).ink;
+      const reflect=(x,y,height)=>{
+        const strength=1-Math.hypot(x-key.cue.x,y-key.cue.y)/radius;
+        if(strength<=0)return;
+        const q=e.point(x,y);
+        light(g,q.x,q.y-height*e.scale,16*e.scale,ink,Math.min(e.reduced?.13:.42,strength*energy*.29));
+      };
+      for(const u of scene.captains)if(u.live)reflect(u.x,u.y,21);
+      for(const [x,y] of scene.mines||[])reflect(x,y,32);
+      for(const [x,y] of scene.obstacles||[])reflect(x,y,12);
+    }
+    for(const item of events)drawEvent(g,e,item,time);
+  }
   function field(g,e,scene,time,objects){
     const events=scenes.get(scene)?.effects||[];
     let dim=0;

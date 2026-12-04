@@ -534,6 +534,21 @@ const ShipArt = (() => {
       path(ground,'rgba(2,13,24,.50)',true);
       path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
     }
+    if(!reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+      const worn=1-integrity;
+      for(let j=0;j<(globalThis.CORIUM_VIEW?.quality==='low'?2:5);j++){
+        const f=(clock*(.46+thrust*.7)+j*.37)%1,[x,y]=at(-54+j*22,-13,-20);
+        ctx.save();ctx.globalAlpha=(.11+.17*thrust)*Math.sin(f*Math.PI);
+        if(overSea){ctx.strokeStyle='#b9eeee';ctx.lineWidth=1.45;
+          ctx.beginPath();ctx.ellipse(x,y,4+20*f,2+6*f,0,.1,2.85);ctx.stroke()}
+        else{ctx.fillStyle='#dbc8ae';ctx.fillRect(x-(5+26*thrust)*f,y+6*f,3+f*3,1.7)}
+        if(worn>.35){
+          ctx.globalAlpha=.2*worn*Math.sin(f*Math.PI);ctx.fillStyle='#383b43';
+          ctx.beginPath();ctx.arc(x+f*11,y-37-21*f,3+f*7,0,Math.PI*2);ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
     ctx.globalAlpha=1;ctx.translate(0,bob);ctx.rotate(lean);
     // Sample the final translation at subpixel precision; the hull itself is baked pixel art.
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';

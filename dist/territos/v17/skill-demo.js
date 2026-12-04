@@ -132,8 +132,9 @@ globalThis.SkillDemo=(()=>{
     const dpr=Math.min(devicePixelRatio||1,2);
     if(c.width!==Math.round(width*dpr)||c.height!==Math.round(height*dpr)){c.width=Math.round(width*dpr);c.height=Math.round(height*dpr)}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#10232c';ctx.fillRect(0,0,width,height);
-    const scale=Math.min(width/448,height/286);
-    const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+18*scale+((x-3)+(y-5))*23*scale});
+    const tall=['SU01','FA02','FB02','SB02'].includes(spec.id);
+    const scale=Math.min(width/448,height/(tall?355:296));
+    const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+(tall?42:19)*scale+((x-3)+(y-5))*23*scale});
     const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
     const e={preview:true,point:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
     for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
