@@ -1,4 +1,4 @@
-# CORIUM v0.90 · 테리토스 원정
+# CORIUM v1.00 · 테리토스 원정
 
 개발 기준은 GitHub `parckchangyu/Corium-beta`의 `main`이다. BETA 자동 배포와 장비 이전은 [독립 BETA 운영](docs/BETA_HOSTING.md)을 따른다.
 
@@ -20,6 +20,8 @@ npm run lab
 
 | 문서 | 내용 |
 | --- | --- |
+| [엘리트 야전 교범](docs/research/elite-v100/roster.md) | 60기 운용·약점·실제 패시브와 출격 비용 |
+| [밸런스 검증](docs/ELITE_V100.md) | 기준 경기, 재조정 및 독립 평가 |
 | [시작 안내](START_HERE.md) | 출격, 편성, 세력 토큰, 저장 데이터 |
 | [운영 가이드](docs/OPERATIONS.md) | 관리자 로그인, 시뮬레이션, 편집, 백업, 배포 |
 | [개발 현황](docs/STATUS.md) | 단계별 검증 기록과 실제 기기 확인 항목 |

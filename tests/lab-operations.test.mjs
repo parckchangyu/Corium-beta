@@ -58,3 +58,18 @@ test('carrier economy travels with LAB edits, promotion, restore and clone',t=>{
   act('clone',{channel:'BETA'});assert.deepEqual(store.economy(store.get().lab),edited);
   act('restore',{id:old});assert.deepEqual(store.economy(old),store.defaultEconomy);
 });
+
+test('a roster redesign pins the new design and keeps the pre-migration experiment recoverable',t=>{
+  const root=mkdtempSync(path.join(os.tmpdir(),'corium-roster-'));
+  let store=new LabStore(root,shippedDist,null);
+  t.after(()=>{store.db.close();rmSync(root,{force:true,recursive:true})});
+  const before=store.get(),old=store.units(before.beta);
+  for(const u of old){delete u.activeSkills;delete u.personalPassives}
+  const legacy=store.snap(old,store.defaultEconomy);
+  store.write({...before,lab:legacy,anchor:legacy,beta:legacy,build:'old',validation:{note:'legacy'}});
+  store.db.close();store=new LabStore(root,shippedDist,null);
+  const after=store.get();
+  assert.equal(after.beta,before.beta);assert.equal(after.lab,before.beta);assert.equal(after.validation,null);
+  assert.deepEqual(store.units(legacy),old);
+  assert.throws(()=>store.action('restore',{rev:after.rev,id:legacy}),/이전 로스터/);
+});

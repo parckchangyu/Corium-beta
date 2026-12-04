@@ -1,0 +1,23 @@
+--- a/territos/battle-v15.js
++++ b/territos/battle-v15.js
+@@ -275,18 +275,14 @@
+   const recruit=state.economy.recruitCost;
+   if(activeTroops(side).length<2)produceTrooper(side);
+   const alive=()=>state.captains.filter(c=>c.live&&c.side===side);
+-  const slots=Math.min(3,1+Math.floor(stage/3));
+-  while(alive().length<slots){
++  while(alive().length<Math.min(3,1+Math.floor(stage/3))){
+     const id=hand.find(key=>canRedeploy(side,key)&&unitById(key).cost<=state.corium[side]);
+     const spot=border(state.site[side]).find(p=>deploymentCell(side,p));
+     if(!id||!spot||!deployElite(side,id,spot))break;
+   }
+   for(const cp of alive().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,interdict);
+   const escorts=alive().length,count=activeTroops(side).length;
+-  // With an open berth, bank the actual cost of a legal hand token.
+-  // Emergency recruiting above still protects the mining loop.
+-  const waiting=escorts<slots?hand.filter(id=>canRedeploy(side,id)):[];
+-  const reserve=waiting.length?Math.min(...waiting.map(id=>unitById(id).cost)):recruit;
++  const reserve=escorts?recruit:Math.max(recruit,Math.min(...hand.map(id=>unitById(id).cost),300));
+   const budget=()=>state.corium[side]-reserve;
+   if(count>=troopCapacity(side)&&budget()>=(troopUpgradePrice(side,2)??Infinity)+recruit){
+     applyTrooperUpgrade(side,2);

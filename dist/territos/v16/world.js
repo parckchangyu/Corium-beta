@@ -354,7 +354,7 @@ const TerritosWorld = (() => {
         g.beginPath();g.moveTo(x,y-3*s);g.lineTo(x+2*s,y);g.lineTo(x,y+3*s);g.lineTo(x-2*s,y);g.fill();
       }
       g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';
-      g.fillText((loot?'◆ +':'+')+Math.round(c.amount),q.x,q.y-(39+9*t)*s);g.restore();
+      g.fillText(c.label||((loot?'◆ +':'+')+Math.round(c.amount)),q.x,q.y-(39+9*t)*s);g.restore();
     }
   }
   let moveOverlay;

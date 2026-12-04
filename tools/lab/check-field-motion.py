@@ -78,7 +78,18 @@ def play(page, width, height, capture=None):
         assert page.locator('.materialLine').inner_text().split()==['연합국','수호']
     page.locator('[data-skill=passive]').tap()
     assert '협동' in page.locator('.skillNote').inner_text()
+    assert page.locator('[data-skill]').count()==1 and '충격 분산' in page.locator('.skillNote').inner_text()
     page.locator('#inspectClose').tap()
+    for uid,expected in [('U03',1),('A18',3)]:
+        page.evaluate('id=>inspectToken(id)',uid)
+        page.locator('#flipToken').tap()
+        page.locator('[data-skill=passive]').tap()
+        assert page.locator('.passiveRow').count()==expected and page.locator('[data-skill]').count()==1
+        page.locator('.passiveRow').last.scroll_into_view_if_needed()
+        box=page.locator('.passiveRow').last.bounding_box()
+        assert box['y']>=0 and box['y']+box['height']<=height+1
+        if capture and uid=='A18':page.screenshot(path=str(capture/'A18-token.png'))
+        page.locator('#inspectClose').tap()
     page.locator('[data-deploy="U01"]').tap()
     page.locator('#aimCancel').tap()
     chromium=page.context.browser.browser_type.name=='chromium'
@@ -151,7 +162,7 @@ def play(page, width, height, capture=None):
     pointer('touchMove',10,10)
     release_info()
     hold_info('passive')
-    assert page.locator('.passiveRow').count()==1
+    assert page.locator('.passiveRow').count()==2
     if capture:page.screenshot(path=str(capture/'elite-passive.png'))
     page.evaluate("""for(const id of ['qa-a','qa-b'])FieldAbilities.registerPassive({id,name:id,icon:'link',describe:()=>id,scope:'personal'});
       selection.personalPassives=['qa-a'];updateHUD()""")
@@ -167,8 +178,7 @@ def play(page, width, height, capture=None):
         assert page.locator('#elitePopover').is_visible()
         page.keyboard.up(key)
         assert page.locator('#elitePopover').count()==0
-    page.locator('[data-skills]').tap()
-    assert '개발 예정' in page.locator('#elitePopover').inner_text()
+    assert page.locator('[data-skills]').count()==0
     before=page.locator('[data-mode=move]').bounding_box()
     portrait=page.get_by_role('button',name=page.evaluate("selection.name+' 토큰 살펴보기'"))
     portrait.tap()
@@ -181,17 +191,19 @@ def play(page, width, height, capture=None):
     assert page.evaluate("selection.id==='U01'&&popup==='captain'")
     after=page.locator('[data-mode=move]').bounding_box()
     assert abs(before['x']-after['x'])<=1 and abs(before['y']-after['y'])<=1
-    page.evaluate("""FieldAbilities.registerSkill({id:'qa-shield',target:'self',cooldownRounds:1,apply:()=>{}});
-      selection.skillId='qa-shield';updateHUD()""")
-    page.locator('[data-skills]').tap()
+    page.evaluate("""for(const [id,cd] of [['qa-shield',1],['qa-beacon',3]])FieldAbilities.registerSkill({id,name:id,target:'self',cooldownRounds:cd,apply:()=>{}});
+      selection.activeSkills=['qa-shield','qa-beacon'];renderCaptain();updateHUD()""")
+    assert page.locator('[data-skills]').count()==2
+    page.locator('[data-skills=qa-shield]').tap()
     page.evaluate("realTick(.05);realTick(.05)")
-    button=page.locator('[data-skills]')
+    assert page.locator('[data-skills=qa-beacon]').get_attribute('data-status')=='READY'
+    button=page.locator('[data-skills=qa-shield]')
     assert button.get_attribute('data-status')=='COOLDOWN'
     first=button.evaluate("b=>b.style.getPropertyValue('--charge')")
     page.evaluate("for(let i=0;i<10;i++)realTick(.05)")
     assert button.evaluate("b=>b.style.getPropertyValue('--charge')")!=first
     page.evaluate("""commandStart();state.ready=[true,true];realTick(.05);
-      if(FieldAbilities.status(selection).name!=='READY')throw Error('cooldown');commandStart();delete selection.skillId;
+      if(FieldAbilities.status(selection).name!=='READY')throw Error('cooldown');commandStart();selection.activeSkills=[];
       state.hand=['U09'];hidePanels()""")
     touch_hull()
     ore=page.evaluate('state.corium[0]')

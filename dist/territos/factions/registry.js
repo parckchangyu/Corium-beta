@@ -17,6 +17,11 @@ const FactionRegistry = (() => {
   function validate(){
     for(const f of all()){
       if(f.active&&f.released&&f.elites.length<8)throw Error('Incomplete playable deck: '+f.id);
+      for(const u of f.elites.map(id=>UNITS.find(row=>row.id===id))){
+        const personal=u.personalPassives||[],active=u.activeSkills||[];
+        if(new Set(personal).size!==personal.length||personal.some(id=>!FieldAbilities.hasPassive(id))||
+          FieldAbilities.activeList(u).length!==active.length)throw Error('Invalid elite abilities: '+u.id);
+      }
       if(f.passives.some(id=>!FieldAbilities.hasPassive(id)))throw Error('Missing passive in '+f.id);
     }
   }

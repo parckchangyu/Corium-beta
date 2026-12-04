@@ -72,7 +72,7 @@ test('duplicate deployment input cannot double-charge the same hand token',()=>{
   const run=engine();run("stage=1;start();state.hand=['U05'];state.corium[0]=1000");
   assert.equal(run("deployElite(0,'U05',{x:2,y:7})"),true);
   assert.equal(run("deployElite(0,'U05',{x:3,y:7})"),false);
-  assert.equal(run('state.corium[0]'),710);
+  assert.equal(run('state.corium[0]'),1000-run("unitById('U05').cost"));
 });
 
 test('quarry hauls are larger and take longer to return than coastal loads',()=>{
@@ -163,7 +163,7 @@ test('three simultaneous attackers damage the elite but only one takes the count
     contestedRoute(run, side, phase, 3);
     run("blocker.order={kind:'suppress',to:{x:blocker.x,y:blocker.y}};const order=blocker.order;tick(.05)");
     assert.ok(run('Math.abs(attackers[0].maxhp-attackers[0].hp-blocker.atk*.30)<1e-8&&attackers.slice(1).every(t=>t.hp===t.maxhp)'));
-    assert.ok(run('Math.abs(blocker.hp-blocker.curhp-3*16*(1-blocker.defense))<1e-8'));
+    assert.ok(run('Math.abs(blocker.hp-blocker.curhp-3*16*(1-blocker.defense)*.85)<1e-8'));
     assert.equal(run('shots.filter(s=>s.counter).length'), 1);
     assert.equal(run('blocker.order===order'), true);
     assert.equal(run('state.phase'), phase);
@@ -393,7 +393,7 @@ test('BETA and custom LAB upgrade health use the pinned combat profile for veter
       const foe=makeCaptain('B01',1,miner.x,miner.y);state.captains=[foe];
       const impacts=[];resolveTrooperHits(new Map([[foe,[miner]]]),impacts)`);
     assert.ok(r(`miner.maxhp===110+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
-    assert.ok(r('Math.abs(impacts[0].damage-11*(1-foe.defense))<1e-8&&Math.abs(impacts[1].damage-foe.atk*.3*.96*1.25)<1e-8'));
+    assert.ok(r('Math.abs(impacts[0].damage-11*(1-foe.defense)*.85)<1e-8&&Math.abs(impacts[1].damage-foe.atk*.3*.96*1.25)<1e-8'));
   }
 });
 test('elapsed time never replaces casualties when only the foremen and 49 ore remain',()=>{
@@ -534,6 +534,8 @@ function setupOrders() {
   run(`start();state.mines=[[2,1],[5,4],[6,5]];state.obstacles=[[2,2]];state.troops=[];
     const a=makeCaptain('U01',0,1,1),b=makeCaptain('B01',1,4,1);
     state.captains=[a,b];a.mov=4;a.rng=1;
+    // Tactical timing fixtures isolate the shared volley formula.
+    a.personalPassives=[];b.personalPassives=[];
     function advance(n){for(let i=0;i<n;i++){state.elapsed+=.05;battleTick(.05)}}
   `);
   return run;
@@ -952,7 +954,7 @@ test('Plunder attributes each simultaneous kill by aggregate damage and stable i
 test('Resonance runs once after final damage and never revives, overheals, or heals withdrawn figures',()=>{
   const r=engine();
   r(`start();const a=makeCaptain('A01',0,1,1),b=makeCaptain('A02',0,1,2),dead=makeCaptain('A03',0,2,2);
-    state.captains=[a,b,dead];state.troops=[];a.hp=700;a.curhp=500;b.curhp=b.hp-1;dead.curhp=0;dead.live=false;
+    state.captains=[a,b,dead];state.troops=[];a.personalPassives=[];a.hp=700;a.curhp=500;b.curhp=b.hp-1;dead.curhp=0;dead.live=false;
     phaseAction();state.left=.05;state.time=14.95;tick(.05)`);
   assert.equal(r('a.curhp'),528);assert.equal(r('b.curhp'),r('b.hp'));assert.equal(r('dead.curhp'),0);
   r("state.round--;FieldAbilities.emit('actionEnd',a)");assert.equal(r('a.curhp'),528);
@@ -984,9 +986,9 @@ test('cooperating elites deal the effective round damage and counter using effec
     state.captains=[a,b,foe];const t=state.troops.find(t=>t.side===1&&!t.foreman);t.x=3;t.y=3;
     const batch=[];resolveTrooperHits(new Map([[a,[t]]]),batch);a.order={kind:'attack',target:foe};a.shotsFired=0;
     state.time=12.5;engagement(batch)`);
-  assert.ok(r("Math.abs(batch[0].damage-16*(1-a.defense*1.05))<1e-8"));
+  assert.ok(r("Math.abs(batch[0].damage-16*(1-a.defense*1.05)*.85*.88)<1e-8"));
   assert.ok(r("Math.abs(batch[1].damage-a.atk*1.05*.3)<1e-8"));
-  assert.ok(r("Math.abs(batch[2].damage-a.atk*1.05*roundAttackFactor/attackCount(a)*(1-foe.defense))<1e-8"));
+  assert.ok(r("Math.abs(batch[2].damage-a.atk*1.05*roundAttackFactor/attackCount(a)*(1-foe.defense)*.85)<1e-8"));
 });
 test('a captured passive balance is independent of subsequent edits and its source can be inspected',()=>{
   const r=engine();r(`const economy=defaultTrooperEconomy();economy.factions=FactionRegistry.defaults();
@@ -994,4 +996,45 @@ test('a captured passive balance is independent of subsequent edits and its sour
     const a=makeCaptain('U01',0,1,1),b=makeCaptain('U02',0,2,1);state.captains=[a,b];const src=[]`);
   assert.equal(r("FieldAbilities.settings(a).perAlly"),.08);
   assert.equal(r("FieldAbilities.stat(a,'atk',src)"),r('a.atk*1.08'));assert.equal(r("src[0].id"),'cooperation');
+});
+
+test('season one retains distinct base profiles, free skill counts and only registered abilities',()=>{
+  const r=engine();
+  assert.ok(r("UNITS.length===60&&new Set(UNITS.map(u=>[u.hp,u.atk,u.defense,u.spd,u.rng,u.mov,u.cost].join('/'))).size===60"));
+  assert.ok(r("UNITS.every(u=>u.specialty&&u.tactics&&u.weakness&&u.activeSkills.length===0&&Object.keys(u.growthModifiers).length===0)"));
+  assert.ok(r("UNITS.every(u=>FieldAbilities.list(u).length===1+u.personalPassives.length)&&new Set(UNITS.map(u=>u.personalPassives.length)).size===3"));
+  r('FactionRegistry.validate()');
+});
+
+test('personal cover protects a nearby hauler once and repair clamps to missing health without reviving',()=>{
+  const r=engine();
+  r(`start();const cover=makeCaptain('A18',0,2,2),second=makeCaptain('A02',0,2,3),pirate=makeCaptain('B07',1,3,3);
+    state.captains=[second,pirate,cover];const crew=activeTroops(0)[1];Object.assign(crew,{x:2,y:2,carry:10,hp:110,maxhp:110});
+    const batch=[];queueHit(batch,pirate,crew,60,'shot');settleHits(batch);`);
+  assert.ok(r("Math.abs(crew.hp-(110-60*1.38*.88))<1e-8&&state.passiveMetrics.screen.count===1"));
+  assert.ok(r("state.passiveCues.some(c=>c.type==='cargo'&&c.label==='화물 사냥')"));
+  r("crew.hp=108;FieldAbilities.emit('actionEnd',cover);FieldAbilities.emit('actionEnd',cover)");
+  assert.ok(r('crew.hp===110&&state.passiveMetrics.workshop.total===2'));
+  r("crew.hp=0;state.round++;FieldAbilities.emit('actionEnd',cover)");assert.equal(r('crew.hp'),0);
+});
+test('two future actives keep their targets, queued casts and cooldowns independent',()=>{
+  const r=engine();
+  r(`start();const a=makeCaptain('U03',0,2,2);state.captains=[a];state.troops=[];
+    const calls=[];for(const [id,n] of [['one',1],['two',3]])FieldAbilities.registerSkill({id,target:'self',cooldownRounds:n,apply:()=>calls.push(id)});
+    a.activeSkills=['one','two'];phaseAction()`);
+  assert.equal(r("FieldAbilities.request(0,a,a,'missing')"),false);
+  assert.ok(r("FieldAbilities.request(0,a,a,'two')&&FieldAbilities.status(a,'one').name==='READY'&&FieldAbilities.request(0,a,a,'one')"));
+  r("FieldAbilities.flush([])");assert.equal(r("calls.join('/')"),'two/one');
+  r("state.round++;state.phase='action'");
+  assert.ok(r("FieldAbilities.status(a,'one').name==='READY'&&FieldAbilities.status(a,'two').remaining===2"));
+});
+
+test('campaign banks an expensive legal hand for an open slot and pays the published price',()=>{
+  const r=engine();
+  r(`stage=7;start();state.corium[1]=365;state.enemyHand=['A09'];state.enemyLibrary=[];
+    const ally=makeCaptain('A04',1,2,3);state.captains=[ally];AIplan(1)`);
+  assert.equal(r('state.corium[1]'),365);
+  assert.equal(r('state.captains.length'),1);
+  r("state.ready[1]=false;state.corium[1]=unitById('A09').cost;AIplan(1)");
+  assert.ok(r("state.captains.some(u=>u.id==='A09'&&u.side===1)&&state.corium[1]===0"));
 });

@@ -119,7 +119,7 @@ export function runJob(dir){
     }
     const digest=engineSignature(engineDir);
     if(spec.buildVersion!=null&&spec.engineVersion!==digest)throw Error('pinned engine signature mismatch');
-    const key=hashValue([signature,digest,readFileSync(new URL('./sim.mjs',import.meta.url),'utf8'),readFileSync(new URL('./worker.mjs',import.meta.url),'utf8')]);
+    const key=hashValue([signature,digest,readFileSync(new URL('./sim.mjs',import.meta.url),'utf8'),readFileSync(new URL('./worker.mjs',import.meta.url),'utf8'),readFileSync(new URL('./elite-observer.mjs',import.meta.url),'utf8')]);
     const file=path.join(dir,'fingerprint.json');
     if(existsSync(file)&&read(file)!==key)throw Error('job inputs or simulator changed; start a new job');
     atomic(file,key);
@@ -137,6 +137,7 @@ export function runJob(dir){
         else{
           if(existsSync(path.join(dir,'pause')))throw new Pause('operator-paused');
           const scenario=scenarioFor({...spec,units},pair,leg,partition);
+          scenario.eliteStudy=units.some(u=>Array.isArray(u.personalPassives));
           try{r=simulate({scenario,units,engineDir})}
           catch(e){r={...scenario,outcome:'error',winner:null,reason:String(e.message).slice(0,400)}}
           atomic(matchFile,r);fresh=true;

@@ -2,7 +2,7 @@
 // Mutable state, credentials and approval records belong outside the web root.
 import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
+import {isDeepStrictEqual,promisify} from 'node:util';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import * as fs from 'node:fs/promises';
@@ -103,7 +103,7 @@ function approvedUnits(base,units){
     for(const [key,initial] of Object.entries(original)){
       const val=pick[key];
       if(!statFields.has(key)){
-        if(val!==initial)throw Error('Changed unit identity or design: '+original.id+' '+key);
+        if(!isDeepStrictEqual(val,initial))throw Error('Changed unit identity or design: '+original.id+' '+key);
         continue;
       }
       const [low,high]=numericLimits[key];

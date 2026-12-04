@@ -175,3 +175,13 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .statLine{display:flex;justify-content:space-between;gap:20px}.statLine em{font-style:normal}.buff{color:#95e4ae}.debuff{color:#ff9c91}
 .passiveRow{display:flex;align-items:flex-start;gap:8px}.passiveRow+.passiveRow{margin-top:6px}.passiveRow svg{width:20px;height:20px;flex-shrink:0;color:#bdddab}
 @media(max-width:650px){#modal.open.eliteDock{max-width:94%;gap:2px}.eliteDock .commandPortrait img{width:29px;height:35px}.eliteDock .commandActions{gap:1px}}
+
+/* Keep the reverse legible when an elite has several real abilities. */
+.artifactRead .skillNote{max-height:49dvh;overflow-y:auto;overscroll-behavior:contain}
+.artifactRead:has(.skillNote){width:min(43vw,440px);max-height:87dvh;overflow-y:auto}
+
+@media (orientation:landscape) and (max-height:460px){
+  .artifactRead:has(.skillNote) .sectionCode{display:none}
+  .artifactRead:has(.skillNote) h2,.artifactRead:has(.skillNote) .combatType{margin:4px 0}
+  .artifactRead:has(.skillNote) .passiveRow p{margin:1px 0;line-height:1.3}
+}

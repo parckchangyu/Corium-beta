@@ -3,6 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
+import {installEliteObserver} from './elite-observer.mjs';
 
 export const shippedDist=fileURLToPath(new URL('../../dist/',import.meta.url));
 const registryFiles=['territos/factions/registry.js','territos/factions/abilities.js', 'territos/factions/union.js', 'territos/factions/black_comet.js', 'territos/factions/astra.js'];
@@ -14,7 +15,11 @@ function installedRegistry(dir){
 export function readFactions(dir=shippedDist){
   const roster=readRoster(dir), modules=installedRegistry(dir);
   if(!modules.length)return [...new Set(roster.map(u=>u.faction))].map(id=>({id,elites:roster.filter(u=>u.faction===id).map(u=>u.id)}));
-  return JSON.parse(vm.runInNewContext(modules.map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n')+';JSON.stringify(FactionRegistry.active())',{UNITS:roster}));
+  const code=modules.map(f=>readFileSync(path.join(dir,f),'utf8')).join('\n');
+  return JSON.parse(vm.runInNewContext(code+`;JSON.stringify(FactionRegistry.active().map(f=>({...f,
+    abilityNames:typeof FieldAbilities==='undefined'?{}:Object.fromEntries(UNITS.filter(u=>u.faction===f.id)
+      .flatMap(u=>FieldAbilities.list(u).map(p=>[p.id,p.name])))
+  })))`,{UNITS:roster}));
 }
 const oldEngineFiles=['territos/v17/season.js','territos/v17/combat-art.js','territos/battle-v15.js'];
 export const engineFiles=[...registryFiles,...oldEngineFiles];
@@ -77,19 +82,37 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'0.90',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.00',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
 // Only player input selection and time are supplied here. deployment, AI planning, routing,
 // tick, combat, ore production and all victory thresholds come from the actual release.
 export function driveMatch(options) {
+  let study;
   const originalRandom=Math.random;
   Math.random=seeded(options.seed);
   try{
     mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice();stage=options.stage;
+    study=options.eliteStudy&&typeof settleHits==='function'&&typeof FieldAbilities!=='undefined'?installEliteObserver():null;
     const launch=typeof startBase==='function'?startBase:start;
     launch({teams:options.teams,economy:options.economy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
+    if(options.studyOpening){
+      // Controlled three-unit lineup. Keep the normal hand/library partition and pay live costs.
+      for(const side of [0,1]){
+        const hand=side?state.enemyHand:state.hand,library=side?state.enemyLibrary:state.library;
+        state.corium[side]=1500;
+        for(const id of options.decks[side].slice(0,3)){
+          const berth=border(state.site[side]).find(cell=>deploymentCell(side,cell));
+          if(!berth||state.captains.filter(c=>c.side===side&&c.live).length>=3)break;
+          if(!hand.includes(id)){
+            const at=library.indexOf(id);if(at<0)continue;
+            library.splice(at,1);hand.push(id);
+          }
+          if(!deployElite(side,id,berth))throw Error('Invalid study opening '+id);
+        }
+      }
+    }
     const snapshots=[];
     function checkpoint(tickIndex){
       const summary=[tickIndex,state.phase,state.round,state.left,state.elapsed,state.winner,state.corium,state.site,state.spawns,
@@ -191,12 +214,13 @@ export function driveMatch(options) {
       reason:state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal',
       ...(options.commanders?{investment:state.upgrades.map(a=>a.slice()),crewBought:state.spawns.map(n=>n-3),
         eliteCounts:[0,1].map(side=>state.captains.filter(c=>c.side===side&&!c.boss).length)}:{}),
+      ...(study?{study:study.result()}:{}),
       snapshots,round:state.round,seconds:ticks*BATTLE_STEP,corium:state.corium.slice(),deployed:state.captains.map(c=>c.id),
       ...(state.passiveMetrics?{passives:state.passiveMetrics,
         survival:state.captains.map(c=>({id:c.id,role:c.role,seconds:(c.removedAt??state.elapsed)-c.deployedAt})),
         deposits:state.deposits||[0,0],lostCargo:state.lostCargo||0}:{}),
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
-  }finally{Math.random=originalRandom}
+  }finally{study?.restore();Math.random=originalRandom}
 }
 const compiled=new Map();
 function simulator(dir){
@@ -208,6 +232,7 @@ function simulator(dir){
       function renderMenu(){} function updateHUD(){} function uiSound(){}
       const globalThis={CORIUM_RELEASE:input.release};
       ${seeded.toString()}
+      ${installEliteObserver.toString()}
       ${code}
       return (${driveMatch.toString()})(input.scenario);
     })`;
@@ -249,6 +274,7 @@ export function matchTally(){
   const groups={},boss={},seats={},first={},stages={},policies={},units={},duelUnits={},paired={};
   const pending=new Map();
   let matches=0,measured=0,seconds=0,gap=0,lostCargo=0;
+  const fieldUnits={};
   const passives={},lifetimes={},economy={},byFaction={},byLength={};
   function add(r){
     matches++;
@@ -257,6 +283,16 @@ export function matchTally(){
     const mirror=r.matchup[0]===r.matchup[1];
     const result=(mirror?r.leg===0:r.teams[0]===r.matchup[0])?r.outcome:back;
     const bossStage=r.stage===10;
+    for(const u of r.study?.units||[]){
+      if(u.boss)continue;
+      const v=fieldUnits[u.id]??={n:0,seconds:0,dealt:0,taken:0,crew:0,elites:0,cargo:0,healing:0,protection:0,stolen:0};
+      v.n++;v.seconds+=u.alive;
+      for(const k of ['dealt','taken','crew','elites','cargo'])v[k]+=u[k];
+      const effects=u.abilities;
+      for(const k of ['resonance','medic','workshop','root'])v.healing+=effects[k]?.[1]||0;
+      for(const k of ['brace','screen','shell'])v.protection+=effects[k]?.[1]||0;
+      v.protection+=u.linkArmor||0;v.stolen+=effects.plunder?.[1]||0;
+    }
     if(r.passives){
       measured++;seconds+=r.seconds;gap+=Math.abs(r.corium[1]-r.corium[0]);lostCargo+=r.lostCargo;
       for(const [k,v] of Object.entries(r.passives)){
@@ -305,7 +341,7 @@ export function matchTally(){
     }
     const observed=Object.entries(matchups).filter(([key,g])=>g.pairs&&key.split('/')[0]!==key.split('/')[1]).map(([,g])=>g);
     const imbalance=observed.length?observed.reduce((n,g)=>n+Math.abs(g.pairedRate-.5),0)/observed.length:null;
-    return {telemetry:{matches:measured,meanSeconds:measured?seconds/measured:null,meanGap:measured?gap/measured:null,lostCargo,passives,lifetimes,economy,byFaction:reportGroups(byFaction),byLength:reportGroups(byLength)},matches,counts:{...counts},matchups,bossMatchups:reportGroups(boss),byStage:reportGroups(stages),byPolicy:reportGroups(policies),
+    return {telemetry:{fieldUnits,matches:measured,meanSeconds:measured?seconds/measured:null,meanGap:measured?gap/measured:null,lostCargo,passives,lifetimes,economy,byFaction:reportGroups(byFaction),byLength:reportGroups(byLength)},matches,counts:{...counts},matchups,bossMatchups:reportGroups(boss),byStage:reportGroups(stages),byPolicy:reportGroups(policies),
       bySite:reportGroups(seats),byInitiative:reportGroups(first),deployed:{...units},duelDeployed:{...duelUnits},imbalance};
   }
   return {add,report};

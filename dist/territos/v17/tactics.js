@@ -10,12 +10,14 @@ function tokenFront(u){
   return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"><span class="tokenCost" aria-label="출격 비용 ${u.cost} 코리움"><i aria-hidden="true"></i>${u.cost}</span><strong>${u.name}</strong></span>`;
 }
 function tokenBack(u){
-  const stats=[['체력',u.hp],['공격',u.atk],['방어',Math.round(u.defense*100)+'%'],['사거리',u.rng],['이동',u.mov],['공속',displayAttackSpeed(u.spd)]];
-  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks"><button data-skill="active" aria-label="액티브 ${u.active}">${icon('spark')}</button><button data-skill="passive" aria-label="세력 패시브">${icon(FieldAbilities.list(u)[0]?.icon||'guard')}</button></div></div></div>`;
+  const value=k=>FieldAbilities.stat(u,k);
+  const stats=[['체력',u.curhp==null?u.hp:Math.ceil(u.curhp)+'/'+u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
+  const marks=FieldAbilities.activeList(u).map(s=>`<button data-skill="${s.id}" aria-label="${s.name||s.id}">${icon('spark')}</button>`).join('');
+  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}<button data-skill="passive" aria-label="보유 패시브">${icon(FieldAbilities.list(u)[0]?.icon||'guard')}</button></div></div></div>`;
 }
-function inspectToken(id,acquisition=null){
+function inspectToken(id,acquisition=null,fieldUnit=null){
   let back=false;
-  const u=unitById(id);let skill=null;
+  const u=fieldUnit||unitById(id);let skill=null;
   const faction=FactionRegistry.get(u.faction);
   const materialCue=faction.audio.flip;
   uiSound('open');
@@ -27,8 +29,8 @@ function inspectToken(id,acquisition=null){
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
     <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u):tokenFront(u)}</div>
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
-    ${back?`<p class="combatType">${u.attack_type} · 출격 ◆${u.cost}</p>`:''}
-    ${skill?`<div class="skillNote"><small>${skill==='active'?'액티브 · 개발 예정':'세력 패시브'}</small>${skill==='active'?`<h3>${u.active}</h3><p>${u.activeDesc}</p>`:passiveRows(u)}</div>`:''}
+    ${back?`<p class="combatType">${u.specialty||u.attack_type} · ${u.attack_type} · 출격 ◆${u.cost}</p>`:''}
+    ${skill?`<div class="skillNote">${skill==='passive'?passiveRows(u):activeDescription(u,skill)}</div>`:''}
     ${seen?`<p class="found">${seen.duplicate?(profileData.master?'중복 확보':'중복 확보 · ◇40 환급'):'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
     <button id="inspectClose" class="closeInspect" aria-label="${acquisition?'모집 결과 닫기':'상세 닫기'}">${icon('cancel')}</button></section>`;
@@ -215,7 +217,11 @@ function syncCarrier(){
   }
 }
 function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain()}
-let eliteInfo='',eliteInfoKey='',eliteAnchor,eliteInput=null,skillState='';
+let eliteInfo='',eliteInfoKey='',eliteAnchor,eliteInput=null;
+function activeDescription(u,id){
+  const s=FieldAbilities.skillFor(u,id);
+  return s?`<b>${s.name||s.id}</b><p>${s.description||''}</p><small>${s.cooldownRounds}라운드 쿨타임</small>`:'';
+}
 function passiveRows(u){
   return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b>${p.name}</b><p>${p.describe(FieldAbilities.settings(u))}</p></div></div>`).join('');
 }
@@ -227,10 +233,7 @@ function closeEliteInfo(){
 }
 function infoContent(cp){
   if(eliteInfo==='passive')return passiveRows(cp);
-  if(eliteInfo==='active'){
-    const s=FieldAbilities.skillFor(cp);
-    return `<b>${cp.active}</b><p>${cp.activeDesc}</p><small>${s?s.cooldownRounds+'라운드 쿨타임':'개발 예정'}</small>`;
-  }
+  if(eliteInfo.startsWith('active/'))return activeDescription(cp,eliteInfo.slice(7));
   const num=n=>Number(n.toFixed(2));
   return `<div class="statLine"><span>체력</span><b>${Math.ceil(cp.curhp)} / ${cp.hp}</b></div>`+
     [['atk','공격력'],['defense','방어력'],['mov','이동력'],['rng','사거리'],['spd','공속']].map(([k,label])=>{
@@ -253,7 +256,7 @@ function openEliteInfo(kind,anchor,input=null){
   closeEliteInfo();
   eliteInfo=kind;eliteAnchor=anchor;eliteInput=input;anchor.setAttribute('aria-expanded','true');
   const box=document.createElement('section');box.id='elitePopover';box.setAttribute('aria-label',anchor.getAttribute('aria-label'));
-  if(kind!=='active'){box.setAttribute('role','tooltip');anchor.setAttribute('aria-describedby',box.id)}
+  if(!kind.startsWith('active/')){box.setAttribute('role','tooltip');anchor.setAttribute('aria-describedby',box.id)}
   $('app').append(box);syncCaptain();uiSound('open');
 }
 document.addEventListener('pointerdown',e=>{
@@ -296,11 +299,14 @@ function syncCaptain(){
   const hp=Math.ceil(cp.curhp)+' / '+cp.hp;if(health.textContent!==hp)health.textContent=hp;
   const recall=m.querySelector('[data-recall]');
   if(recall)recall.disabled=!canWithdraw(cp);
-  const btn=m.querySelector('[data-skills]'),s=FieldAbilities.status(cp);
-  if(skillState==='COOLDOWN'&&s.name==='READY'){btn.animate?.([{filter:'brightness(1.8)'},{filter:'none'}],{duration:280});audio('recharge')}
-  if(skillState!==s.name){skillState=s.name;btn.dataset.status=s.name;btn.title=s.name==='COMING SOON'?'개발 예정':cp.active}
-  if(s.name==='COOLDOWN')btn.style.setProperty('--charge',s.progress*360+'deg');
-  const badge=btn.querySelector('em');const remaining=String(s.remaining??'');if(badge.textContent!==remaining)badge.textContent=remaining;
+  for(const btn of m.querySelectorAll('[data-skills]')){
+    const s=FieldAbilities.status(cp,btn.dataset.skills);
+    if(btn.dataset.status==='COOLDOWN'&&s.name==='READY'){btn.animate?.([{filter:'brightness(1.8)'},{filter:'none'}],{duration:280});audio('recharge')}
+    if(btn.dataset.status!==s.name)btn.dataset.status=s.name;
+    if(s.name==='COOLDOWN')btn.style.setProperty('--charge',s.progress*360+'deg');
+    const badge=btn.querySelector('em'),remaining=String(s.remaining??'');
+    if(badge.textContent!==remaining)badge.textContent=remaining;
+  }
   if(eliteInfo){
     const key=[eliteInfo,cp.curhp,cp.hp,FieldAbilities.stat(cp,'atk'),FieldAbilities.stat(cp,'defense'),FieldAbilities.stat(cp,'mov'),FieldAbilities.stat(cp,'rng'),FieldAbilities.stat(cp,'spd'),cp.personalPassives?.join('/')].join('|');
     if(key!==eliteInfoKey){eliteInfoKey=key;$('elitePopover').innerHTML=infoContent(cp);placeEliteInfo()}
@@ -311,10 +317,10 @@ function renderCaptain(){
   closeEliteInfo();const cp=selection,editable=cp.side===0&&canPlan(cp);
   const actions='<button data-info-elite="stats" aria-label="상세 스탯">'+icon('stats')+'</button><button data-info-elite="passive" aria-label="보유 패시브">'+icon(FieldAbilities.list(cp)[0]?.icon||'guard')+'</button>'+
     ['move','attack'].map((mode,i)=>`<button data-mode="${mode}" ${editable?'':'disabled'}>${icon(i?'strike':'move')}${i?'공격':'이동'}</button>`).join('')+
-    '<button data-skills aria-label="액티브 스킬"><i>'+icon('spark')+'<em></em></i>액티브</button>'+
+    FieldAbilities.activeList(cp).map(s=>`<button data-skills="${s.id}" aria-label="${s.name||s.id}"><i>${icon('spark')}<em></em></i>${s.name||s.id}</button>`).join('')+
     (cp.side===0?`<button data-recall="${cp.id}" title="베이스에서 즉시 철수" aria-label="${cp.name} 철수">${icon('withdraw')}철수</button>`:'');
   commandDock(cp.name,cp.side?'적군':'아군',actions);
-  const modal=$('modal');modal.classList.add('eliteDock');skillState='';
+  const modal=$('modal');modal.classList.add('eliteDock');
   modal.querySelector('.commandName').insertAdjacentHTML('beforebegin',`<button type="button" class="commandPortrait" aria-haspopup="dialog" aria-label="${cp.name} 토큰 살펴보기"><img alt="" draggable="false" src="${PortraitArt.url(cp.id)}"></button>`);
   const portrait=modal.querySelector('.commandPortrait');
   // A phase change rebuilds the dock while its token dialog can still be open.
@@ -322,7 +328,7 @@ function renderCaptain(){
   portrait.onclick=()=>{
     closeEliteInfo();
     portrait.focus({preventScroll:true});
-    inspectToken(cp.id);
+    inspectToken(cp.id,null,cp);
   };
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-health></small>');
   modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfoHold);
@@ -331,14 +337,19 @@ function renderCaptain(){
     if(!withdrawElite(0,cp))return;
     hidePanels();toast(cp.name+' 철수'+(state.phase==='command'?' · 다음 커맨드부터 출격':''));updateHUD();
   };
-  modal.querySelector('[data-skills]').onclick=e=>{
-    const s=FieldAbilities.skillFor(cp);
-    if(cp.side||!s||!['READY','TARGETING'].includes(FieldAbilities.status(cp).name)){
-      if(eliteInfo==='active')closeEliteInfo();else openEliteInfo('active',e.currentTarget);
+  for(const button of modal.querySelectorAll('[data-skills]'))button.onclick=()=>{
+    const id=button.dataset.skills,s=FieldAbilities.skillFor(cp,id);
+    if(cp.side||!['READY','TARGETING'].includes(FieldAbilities.status(cp,id).name)){
+      if(eliteInfo==='active/'+id)closeEliteInfo();else openEliteInfo('active/'+id,button);
       return;
     }
-    closeEliteInfo();if(s.target==='self')FieldAbilities.request(0,cp,cp);
-    else{cp.mode=cp.mode==='skill'?null:'skill';if(cp.mode)toast('스킬 대상 선택')}
+    closeEliteInfo();
+    if(s.target==='self')FieldAbilities.request(0,cp,cp,id);
+    else{
+      const aiming=cp.mode==='skill'&&cp.targetSkillId===id;
+      cp.mode=aiming?null:'skill';cp.targetSkillId=aiming?null:id;
+      if(cp.mode)toast('스킬 대상 선택');
+    }
   };
   for(const b of modal.querySelectorAll('[data-mode]')){
     const move=b.dataset.mode==='move',ordered=move?(cp.route.length||cp.holdOrdered):cp.order;

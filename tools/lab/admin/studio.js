@@ -72,13 +72,14 @@ function renderJobs(){const key=JSON.stringify(state.jobs.map(j=>[j.id,j.status,
  const actions=elm('div',null,'actions');actions.append(btn('결과 보기',()=>showJob(j.id)));if(['running','queued'].includes(j.status))actions.append(btn('중단',()=>act('job-control',{id:j.id,command:'pause'})));if(['paused','error','failed'].includes(j.status))actions.append(btn('재개',()=>act('job-control',{id:j.id,command:'resume'})));row.append(meta,actions);return row});$('jobs').replaceChildren(...(cards.length?cards:[elm('p','실험을 시작하면 진행률과 결과를 여기서 확인할 수 있습니다.')]))}
 function summaryTable(title,groups,paired){const d=elm('details');d.open=paired;d.append(elm('summary',title));const rows=Object.entries(groups||{}).map(([key,v])=>[key.split('/').map(tr).join(' / '),v.n,v.wins+' / '+v.losses+' / '+v.draws,pct(paired?v.pairedRate:v.winRate),(paired?v.pairedCI95:v.ci95)?.map(pct).join(' – ')||'—']);d.append(table(['조건','표본','승 / 패 / 무',paired?'쌍 점수':'승률','95% 구간'],rows));return d}
 async function showJob(id){selectedJob=id;const data=await api('job?id='+id),r=data.result,s=r?.summary||data.summary;const box=$('result');box.replaceChildren(elm('h2','실험 결과 · '+short(id)),elm('p',reasons[data.reason]||data.reason||tr(data.status)));
- if(s?.telemetry?.matches){const m=s.telemetry;
+ if(s?.telemetry?.matches){const m=s.telemetry,names=Object.assign({},...state.factions.map(f=>f.abilityNames));
   box.append(elm('p','평균 경기 '+m.meanSeconds.toFixed(1)+'초 · 평균 경제 격차 ◆'+m.meanGap.toFixed(1)+' · 소멸 화물 ◆'+m.lostCargo),
-    table(['패시브','발동','회당 효과'],Object.entries(m.passives).map(([k,v])=>[({cooperation:'협동',plunder:'약탈',resonance:'공명'})[k]||k,v.count,(v.total/v.count*(k==='cooperation'?100:1)).toFixed(2)+(k==='cooperation'?'%':'')])),
+    table(['패시브','발동','회당 효과'],Object.entries(m.passives).map(([k,v])=>[names[k]||k,v.count,(v.total/v.count*(k==='cooperation'?100:1)).toFixed(2)+(k==='cooperation'?'%':'')])),
+    ...(m.fieldUnits?[table(['엘리트','출격','평균 피해','평균 받은 피해','회복','보호','처치 (트루퍼 / 엘리트)','차단 화물','약탈'],Object.entries(m.fieldUnits).sort().map(([id,v])=>[id,v.n,...[v.dealt,v.taken,v.healing,v.protection].map(n=>(n/v.n).toFixed(1)),v.crew+' / '+v.elites,v.cargo,v.stolen]))]:[]),
     summaryTable('세력별 승패',m.byFaction),summaryTable('경기 길이별 승패',m.byLength),
     table(['세력','평균 보유','평균 납품'],Object.entries(m.economy).map(([id,x])=>[tr(id),(x.balance/x.n).toFixed(1),(x.deposits/x.n).toFixed(1)])),
     table(['엘리트','평균 전장 생존 시간'],Object.entries(m.lifetimes).map(([id,x])=>[id,(x.seconds/x.n).toFixed(1)+'초'])),
-    table(['패시브','병과','발동','평균 효과'],Object.entries(m.passives).flatMap(([id,p])=>Object.entries(p.roles).map(([role,x])=>[id,role,x.count,(x.total/x.count).toFixed(3)]))));
+    table(['패시브','병과','발동','평균 효과'],Object.entries(m.passives).flatMap(([id,p])=>Object.entries(p.roles).map(([role,x])=>[names[id]||id,role,x.count,(x.total/x.count).toFixed(3)]))));
  }
  if(s){box.append(elm('p',Object.entries(s.counts).map(([k,v])=>({win:'승',loss:'패',draw:'무',timeout:'시간 초과',error:'비정상 종료'}[k])+' '+v).join('  ·  '),'metrics'),summaryTable('세력별 1:1',s.matchups,true),summaryTable('출발 위치',s.bySite),summaryTable('선공 · 후공',s.byInitiative),summaryTable('보스전',s.bossMatchups));}
  for(const [i,e] of (r?.experiments||[]).entries())box.append(elm('p','후보 '+(i+1)+' · '+e.patch.id+' '+tr(e.patch.stat)+' → '+e.patch.value+' · 평균 목표 편차 '+pct(e.loss)));

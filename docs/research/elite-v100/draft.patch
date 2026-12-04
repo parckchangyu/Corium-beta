@@ -1,0 +1,233 @@
+--- a/territos/captains.js
++++ b/territos/captains.js
+@@ -101,7 +101,7 @@
+     "mov": 3,
+     "spd": 115,
+     "defense": 0.18,
+-    "cost": 280,
++    "cost": 295,
+     "art": "파란 돌파 장갑을 입은 29세의 근육질 남성 병사. 따뜻한 갈색 피부와 짧은 검은 곱슬머리, 갈색 눈을 가진 인물로 부분 개방한 바이저에서 얼굴 일부가 드러난다. 오른쪽 전완의 긴 군용 충격 주먹과 반대손의 작은 방패를 앞으로 밀며 정식 보급 장비의 단단한 연결 구조를 보여준다.",
+     "personalPassives": [
+       "drill"
+@@ -119,7 +119,7 @@
+     "role": "돌격",
+     "attack_type": "근접",
+     "hp": 480,
+-    "atk": 133,
++    "atk": 125,
+     "rng": 1,
+     "mov": 4,
+     "spd": 139,
+@@ -322,7 +322,7 @@
+     "faction": "union",
+     "role": "제어",
+     "attack_type": "사격",
+-    "hp": 475,
++    "hp": 440,
+     "atk": 105,
+     "rng": 3,
+     "mov": 3,
+@@ -512,7 +512,7 @@
+     "mov": 2,
+     "spd": 81,
+     "defense": 0.25,
+-    "cost": 300,
++    "cost": 275,
+     "art": "붉은 폐보일러를 등에 짊어진 구부정한 노년 해적, 한쪽 종아리는 난방 배관으로 개조되어 있다. 길이가 다른 배기관과 누런 보온재가 어설프게 튀어나오고 얼굴에는 낡은 용접 안경을 썼으며 목깃의 배기관에서 김이 샌다. 배관 지팡이를 짚으며 반대 손의 작은 패널을 펼치는 자세.",
+     "personalPassives": [
+       "mine"
+@@ -574,13 +574,13 @@
+     "faction": "black_comet",
+     "role": "돌격",
+     "attack_type": "근접",
+-    "hp": 540,
++    "hp": 485,
+     "atk": 143,
+     "rng": 1,
+     "mov": 4,
+     "spd": 142,
+     "defense": 0.08,
+-    "cost": 235,
++    "cost": 255,
+     "art": "팔다리가 길고 마른 성인 해적의 두 팔에 서로 다른 폐유압 가위가 붙어 있다. 붉은 테이프와 노출된 배선이 얇은 역관절 다리를 감싸고, 녹슨 가위 날에는 오래된 군용 일련번호 조각이 남았다. 한쪽 입꼬리를 올린 채 가위를 열어 X자 윤곽을 만드는 낮은 자세.",
+     "personalPassives": [
+       "lone"
+@@ -598,12 +598,12 @@
+     "role": "돌격",
+     "attack_type": "근접",
+     "hp": 580,
+-    "atk": 138,
++    "atk": 121,
+     "rng": 2,
+     "mov": 3,
+     "spd": 121,
+     "defense": 0.14,
+-    "cost": 245,
++    "cost": 270,
+     "art": "폐착륙장치로 만든 길고 뾰족한 기계 다리를 가진 성인 여성 해적, 상체는 가벼운 붉은 천과 폐흉갑으로 감쌌다. 다리의 서로 다른 유압통과 덜렁이는 호스가 어설픈 개조 흔적을 드러낸다. 말뚝 다리를 넓게 벌리고 짧은 창을 낮춰 요격하는 자세.",
+     "personalPassives": [
+       "cargo"
+@@ -781,7 +781,7 @@
+     "role": "제어",
+     "attack_type": "사격",
+     "hp": 520,
+-    "atk": 112,
++    "atk": 102,
+     "rng": 3,
+     "mov": 3,
+     "spd": 95,
+@@ -809,7 +809,7 @@
+     "mov": 3,
+     "spd": 80,
+     "defense": 0.08,
+-    "cost": 235,
++    "cost": 250,
+     "art": "서로 다른 노획 조준경을 한쪽 눈 주변에 겹쳐 단 마른 노년 해적. 붉은 조사기와 긁힌 군용 렌즈는 철사로 묶였으며 어깨의 관측 거치대가 고개 위로 삐져나온다. 렌즈 머리를 기울이고 손목 사격 장치를 낮게 겨눈 자세.",
+     "personalPassives": [
+       "finish"
+@@ -902,7 +902,7 @@
+     "mov": 2,
+     "spd": 71,
+     "defense": 0.22,
+-    "cost": 215,
++    "cost": 235,
+     "art": "마른 성인 해적의 허리 양쪽에 찌그러진 폐배터리가 달리고 한쪽 팔은 굵은 전원 집게로 바뀌었다. 붉은 케이블과 타버린 절연 테이프가 몸을 감싸고 배터리 덮개 아래 낡은 연합국 부품이 보인다. 몸을 기울여 무거운 배터리를 버티며 집게 팔을 들어 올린 자세.",
+     "personalPassives": [
+       "linked",
+@@ -920,13 +920,13 @@
+     "faction": "astra",
+     "role": "수호",
+     "attack_type": "근접",
+-    "hp": 960,
++    "hp": 1020,
+     "atk": 95,
+     "rng": 1,
+     "mov": 2,
+     "spd": 62,
+     "defense": 0.37,
+-    "cost": 370,
++    "cost": 355,
+     "art": "건장한 중년 남성 엘프형 외계인으로, 이마 앞부분에서 굵은 사슴가지형 뿔이 부채처럼 뻗는다. 두꺼운 흑갈색 수피판을 겹친 중장갑과 세로로 긴 목재 방패를 구조의 중심으로 삼고, 나무결과 틈의 녹색 수액빛을 선명하게 표현한다. 얼굴과 손의 피부는 드러내고 방패를 바닥에 댄 묵직한 자세를 취한다.",
+     "personalPassives": [
+       "root"
+@@ -1039,7 +1039,7 @@
+     "mov": 3,
+     "spd": 98,
+     "defense": 0.17,
+-    "cost": 325,
++    "cost": 305,
+     "art": "매우 큰 키에 마른 근육을 가진 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔을 세로로 길게 뻗게 하고, 밝은 심재 장창과 가지처럼 갈라진 창촉을 몸과 나란히 세운다. 드러난 어깨 아래에 목질 흉갑과 정강이판을 두고 창 끝에서 녹색 빛을 모아 긴 실루엣을 강조한다.",
+     "personalPassives": [
+       "lone"
+@@ -1080,7 +1080,7 @@
+     "role": "돌격",
+     "attack_type": "근접",
+     "hp": 660,
+-    "atk": 130,
++    "atk": 140,
+     "rng": 2,
+     "mov": 2,
+     "spd": 116,
+@@ -1175,7 +1175,7 @@
+     "mov": 2,
+     "spd": 78,
+     "defense": 0.12,
+-    "cost": 350,
++    "cost": 330,
+     "art": "긴 팔다리의 성인 여성 엘프형 외계인으로, 이마의 사슴가지형 뿔이 앞쪽으로 완만하게 굽는다. 가슴 높이로 든 긴 심재 투사창에 가지 마디가 여러 겹의 수액 렌즈를 붙잡도록 만들고, 렌즈마다 녹색 빛이 모이게 한다. 얇은 목질 어깨틀과 몸에 맞는 섬유 전투복으로 정밀 장비 사용자의 인상을 준다.",
+     "personalPassives": [
+       "lone",
+@@ -1193,13 +1193,13 @@
+     "faction": "astra",
+     "role": "제어",
+     "attack_type": "사격",
+-    "hp": 570,
+-    "atk": 103,
++    "hp": 640,
++    "atk": 113,
+     "rng": 2,
+     "mov": 3,
+     "spd": 89,
+     "defense": 0.21,
+-    "cost": 300,
++    "cost": 265,
+     "art": "등을 약간 숙인 중년 엘프형 외계인으로, 이마에서 촘촘하게 얽힌 사슴가지형 뿔을 갖는다. 허리의 여러 뿌리 다발 끝에 녹색 수액을 품은 옹이추를 달고 손의 목질 매듭 제어구로 연결한다. 짧은 수피 상의와 넓은 섬유 바지로 낮고 복잡한 장비 실루엣을 만든다.",
+     "personalPassives": [
+       "mine",
+@@ -1223,7 +1223,7 @@
+     "mov": 2,
+     "spd": 102,
+     "defense": 0.14,
+-    "cost": 275,
++    "cost": 255,
+     "art": "곧고 긴 체형의 성인 여성 엘프형 외계인이다. 이마에서 높게 갈라지는 사슴가지형 뿔과 양팔의 얇은 반투명 목질판으로 날카로운 실루엣을 만들고, 판 단면에는 나무결 층을 드러낸다. 목재 손가락 고리와 굴절판 사이에 녹색 수액막을 펼치며 한 손을 정면으로 뻗는다.",
+     "personalPassives": [
+       "screen"
+@@ -1241,12 +1241,12 @@
+     "role": "제어",
+     "attack_type": "사격",
+     "hp": 715,
+-    "atk": 111,
++    "atk": 125,
+     "rng": 2,
+     "mov": 2,
+     "spd": 75,
+     "defense": 0.24,
+-    "cost": 280,
++    "cost": 255,
+     "art": "상체가 넓고 하체가 짧은 성인 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔은 왕관처럼 여러 갈래로 갈라지고, 등에는 원목을 휘어 만든 한쪽이 열린 큰 고리를 고정한다. 나이테가 드러난 고리 안쪽에 녹색 빛을 흐르게 하고 짧은 가지 조율봉을 앞으로 내민다.",
+     "personalPassives": [
+       "mine"
+@@ -1284,13 +1284,13 @@
+     "faction": "astra",
+     "role": "지원",
+     "attack_type": "사격",
+-    "hp": 490,
++    "hp": 530,
+     "atk": 76,
+     "rng": 2,
+     "mov": 3,
+     "spd": 86,
+     "defense": 0.16,
+-    "cost": 260,
++    "cost": 240,
+     "art": "둥글고 단단한 체형의 중년 여성 엘프형 외계인으로, 이마에서 균형 있게 갈라진 사슴가지형 뿔을 갖는다. 가슴 앞에서 씨방 모양 목질 껍질이 감싼 타원형 회복핵을 두 손으로 들고, 틈의 녹색 수액빛이 얼굴과 뿔에 은은하게 닿도록 한다. 짧은 목질 섬유 케이프와 실용적인 바지를 입힌다.",
+     "personalPassives": [
+       "medic",
+--- a/territos/battle-v15.js
++++ b/territos/battle-v15.js
+@@ -275,18 +275,14 @@
+   const recruit=state.economy.recruitCost;
+   if(activeTroops(side).length<2)produceTrooper(side);
+   const alive=()=>state.captains.filter(c=>c.live&&c.side===side);
+-  const slots=Math.min(3,1+Math.floor(stage/3));
+-  while(alive().length<slots){
++  while(alive().length<Math.min(3,1+Math.floor(stage/3))){
+     const id=hand.find(key=>canRedeploy(side,key)&&unitById(key).cost<=state.corium[side]);
+     const spot=border(state.site[side]).find(p=>deploymentCell(side,p));
+     if(!id||!spot||!deployElite(side,id,spot))break;
+   }
+   for(const cp of alive().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,interdict);
+   const escorts=alive().length,count=activeTroops(side).length;
+-  // With an open berth, bank the actual cost of a legal hand token.
+-  // Emergency recruiting above still protects the mining loop.
+-  const waiting=escorts<slots?hand.filter(id=>canRedeploy(side,id)):[];
+-  const reserve=waiting.length?Math.min(...waiting.map(id=>unitById(id).cost)):recruit;
++  const reserve=escorts?recruit:Math.max(recruit,Math.min(...hand.map(id=>unitById(id).cost),300));
+   const budget=()=>state.corium[side]-reserve;
+   if(count>=troopCapacity(side)&&budget()>=(troopUpgradePrice(side,2)??Infinity)+recruit){
+     applyTrooperUpgrade(side,2);
+--- a/territos/factions/registry.js
++++ b/territos/factions/registry.js
+@@ -17,11 +17,6 @@
+   function validate(){
+     for(const f of all()){
+       if(f.active&&f.released&&f.elites.length<8)throw Error('Incomplete playable deck: '+f.id);
+-      for(const u of f.elites.map(id=>UNITS.find(row=>row.id===id))){
+-        const personal=u.personalPassives||[],active=u.activeSkills||[];
+-        if(new Set(personal).size!==personal.length||personal.some(id=>!FieldAbilities.hasPassive(id))||
+-          FieldAbilities.activeList(u).length!==active.length)throw Error('Invalid elite abilities: '+u.id);
+-      }
+       if(f.passives.some(id=>!FieldAbilities.hasPassive(id)))throw Error('Missing passive in '+f.id);
+     }
+   }

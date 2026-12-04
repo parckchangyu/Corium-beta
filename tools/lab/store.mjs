@@ -76,6 +76,8 @@ export class LabStore {
     this.build=archiveBuild(dist,root);this.external=external;
     const original=catalog(readFileSync(path.join(this.build.dir,'territos/captains.js'),'utf8')).units;
     const first=this.snap(original,this.defaultEconomy);
+    this.design=units=>fingerprint(units.map(u=>Object.fromEntries(Object.entries(u).filter(([k])=>!stats.includes(k)))));
+    this.designId=this.design(original);
     if(!this.db.prepare('SELECT id FROM control').get()){
       this.write({rev:1,epoch:1,lab:first,anchor:first,beta:first,build:this.build.id,engine:this.build.engine,
         public:null,validation:null,approval:null,operation:null,rules:defaults(original)});
@@ -84,6 +86,14 @@ export class LabStore {
       const s=this.get();
       if(s.build!==this.build.id){
         if(s.operation){this.build={id:s.build,engine:s.engine,dir:path.join(root,'builds',s.build)};return}
+        if(this.design(this.units(s.beta))!==this.designId){
+          this.log('저장',s.lab,'이전 로스터 LAB · '+s.build.slice(0,8));
+          this.log('이전 BETA',s.beta,s.build);
+          s.beta=this.snap(original,this.economy(s.beta)||this.defaultEconomy);
+          s.lab=this.snap(original,this.economy(s.lab)||this.defaultEconomy);
+          s.anchor=s.lab;s.rules=defaults(original);
+          this.log('로스터 교체',s.beta,this.build.id);
+        }
         s.build=this.build.id;s.engine=this.build.engine;s.validation=s.approval=null;s.epoch++;s.rev++;this.write(s);this.log('BETA 빌드 변경',s.beta,s.build);
       }
     });
@@ -136,7 +146,7 @@ export class LabStore {
       else if(kind==='restore'||kind==='clone'||kind==='reset'){
         let id=kind==='restore'?p.id:kind==='reset'?s.anchor:p.channel==='BETA'?s.beta:p.channel==='PUBLIC'?s.public?.balanceVersion:null;
         if(kind==='clone'&&p.channel==='PUBLIC'&&!s.public){check(this.external?.compatible===true&&Array.isArray(this.external.units),'현재 PUBLIC 계보는 호환 가능한 전체 60기 스냅샷이 없습니다.',409);id=this.snap(this.external.units)}
-        check(typeof id==='string','복제할 버전이 없습니다.',409);this.units(id);s.lab=id;if(kind==='clone')s.anchor=id;s.epoch++;
+        check(typeof id==='string','복제할 버전이 없습니다.',409);check(this.design(this.units(id))===this.designId,'이전 로스터 스냅샷은 해당 빌드에서 복구하세요.',409);s.lab=id;if(kind==='clone')s.anchor=id;s.epoch++;
       }else if(kind==='apply-beta'){
         check(p.version===s.lab,'LAB 버전 불일치',409);s.beta=s.lab;s.validation=s.approval=null;
       }else if(kind==='validate'){

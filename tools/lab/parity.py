@@ -13,12 +13,14 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = """
 import {scenarioFor,simulate,driveMatch,seeded,readRoster} from './tools/lab/sim.mjs';
+import {installEliteObserver} from './tools/lab/elite-observer.mjs';
 const units=readRoster();
 const cases=[[1,0,0],[7,2,1],[10,1,0]].map(([stage,pair,leg])=>{
   const scenario=scenarioFor({units,seed:17319,stage},pair,leg);
+  scenario.eliteStudy=true;
   return {scenario,expected:simulate({units,scenario})};
 });
-const controller='(options) => {const seeded='+seeded.toString()+';return ('+driveMatch.toString()+')(options)}';
+const controller='(options) => {const installEliteObserver='+installEliteObserver.toString()+';const seeded='+seeded.toString()+';return ('+driveMatch.toString()+')(options)}';
 process.stdout.write(JSON.stringify({cases,controller}));
 """
 
