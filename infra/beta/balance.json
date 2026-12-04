@@ -1,5 +1,5 @@
 {
-  "version": "2dfde5e3f7a820085ade7919d6714968acccc2f70e97764e03311e77ecec052a",
+  "version": "a2b551dfb4682eaac09f5ceb3e13041c0e963fcaa41ce7f837ea275e007003b7",
   "economy": {
     "recruitCost": 50,
     "mineCrowdingPercent": 10,
@@ -8,6 +8,15 @@
       "hpPerLevel": 10,
       "contactDamage": 16,
       "eliteDamageTakenPercent": 100
+    },
+    "tactics": {
+      "hit": 1,
+      "predicted": 1,
+      "graze": 0.5,
+      "intercept": 0.3,
+      "evade": 0,
+      "guardRange": 1,
+      "guardUses": 1
     },
     "capacity": [
       5,
@@ -34,11 +43,11 @@
     ],
     "factions": {
       "union": {
-        "perAlly": 0.05,
-        "maxBonus": 0.1
+        "perAlly": 0.18,
+        "maxBonus": 0.36
       },
       "black_comet": {
-        "cargoRate": 1
+        "cargoRate": 0.8
       },
       "astra": {
         "healRate": 0.04

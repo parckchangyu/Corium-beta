@@ -9,7 +9,8 @@ export function installEliteObserver(){
   const enqueue=queueHit;
   queueHit=function(batch,source,target,damage,...args){
     if(!batch)return enqueue(batch,source,target,damage,...args);
-    enqueue(batch,source,target,damage,...args);
+    const n=batch.length;enqueue(batch,source,target,damage,...args);
+    if(batch.length===n)return;
     const h=batch.at(-1);
     if(source.id&&source.faction==='union'){
       const bonus=cooperationBonus(source);

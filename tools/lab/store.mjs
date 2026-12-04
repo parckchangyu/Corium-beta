@@ -94,6 +94,9 @@ export class LabStore {
           s.anchor=s.lab;s.rules=defaults(original);
           this.log('로스터 교체',s.beta,this.build.id);
         }
+        // Make shipped tuning selectable without replacing an operator's pinned trial or BETA.
+        if(!this.db.prepare('SELECT 1 FROM history WHERE version=? LIMIT 1').get(first))
+          this.log('저장',first,'빌드 기본 밸런스 · '+this.build.id.slice(0,8));
         s.build=this.build.id;s.engine=this.build.engine;s.validation=s.approval=null;s.epoch++;s.rev++;this.write(s);this.log('BETA 빌드 변경',s.beta,s.build);
       }
     });
@@ -133,12 +136,17 @@ export class LabStore {
         const trooperCombat=e.trooperCombat??this.economy(s.lab)?.trooperCombat??this.defaultEconomy.trooperCombat;
         check(trooperCombat&&Object.keys(trooperCombat).length===3&&integer(trooperCombat.hpPerLevel,0,50)&&
           integer(trooperCombat.contactDamage,1,100)&&integer(trooperCombat.eliteDamageTakenPercent,25,250),'트루퍼 전투 수치 범위를 확인하세요.');
+        const tactics=e.tactics??this.economy(s.lab)?.tactics??this.defaultEconomy.tactics;
+        if(this.defaultEconomy.tactics){
+          const ratios=['hit','predicted','graze','intercept','evade'];
+          check(tactics&&Object.keys(tactics).length===7&&ratios.every(k=>Number.isFinite(tactics[k])&&tactics[k]>=0&&tactics[k]<=1)&&integer(tactics.guardRange,1,3)&&integer(tactics.guardUses,1,3),'전술 피해는 0~100%, 수호 범위와 횟수는 1~3입니다.');
+        }
         const factions=e.factions||this.economy(s.lab)?.factions||this.defaultEconomy.factions;
         for(const [id,base] of Object.entries(this.defaultEconomy.factions||{})){
           check(factions?.[id]&&Object.keys(factions[id]).length===Object.keys(base).length&&Object.keys(base).every(k=>Number.isFinite(factions[id][k])&&factions[id][k]>=0&&factions[id][k]<=1),'세력 패시브 비율은 0~100%입니다.');
         }
         check(Object.keys(factions||{}).length===Object.keys(this.defaultEconomy.factions||{}).length,'세력 설정 오류');
-        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,mineCrowdingPercent,deliveryHealPercent,trooperCombat,capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
+        s.lab=this.snap(this.units(s.lab),{recruitCost:e.recruitCost,mineCrowdingPercent,deliveryHealPercent,trooperCombat,...(tactics?{tactics}:{}),capacity:e.capacity,expansionCost:e.expansionCost,...(factions?{factions,strategies:this.economy(s.lab)?.strategies||this.defaultEconomy.strategies}:{})});s.epoch++;
       }
       else if(kind==='rule'){check(s.rules[p.id]&&stats.includes(p.stat),'규칙 대상 오류');s.rules[p.id][p.stat]=sanitiseRule(p.stat,p.rule);s.epoch++}
       else if(kind==='lock-unit'){check(s.rules[p.id]&&typeof p.locked==='boolean','유닛 잠금 대상 오류');for(const k of stats)s.rules[p.id][k].locked=p.locked;s.epoch++}

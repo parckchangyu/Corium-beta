@@ -73,3 +73,36 @@ test('a roster redesign pins the new design and keeps the pre-migration experime
   assert.deepEqual(store.units(legacy),old);
   assert.throws(()=>store.action('restore',{rev:after.rev,id:legacy}),/이전 로스터/);
 });
+
+test('a new tuning snapshot is selectable on an existing LAB without moving either pinned channel',t=>{
+  const root=mkdtempSync(path.join(os.tmpdir(),'corium-shipped-tuning-'));
+  let store=new LabStore(root,shippedDist,null);
+  t.after(()=>{store.db.close();rmSync(root,{force:true,recursive:true})});
+  const original=store.get(),units=store.units(original.beta);
+  units[0].hp+=5;
+  const oldBeta=store.snap(units,store.defaultEconomy);
+  units[0].hp+=3;
+  const experiment=store.snap(units,store.defaultEconomy);
+  store.write({...original,build:'prior',beta:oldBeta,anchor:oldBeta,lab:experiment});
+  store.db.prepare('DELETE FROM history WHERE version=?').run(original.beta);
+  store.db.close();
+  store=new LabStore(root,shippedDist,null);
+  assert.equal(store.get().beta,oldBeta);assert.equal(store.get().lab,experiment);
+  assert.ok(store.db.prepare("SELECT 1 FROM history WHERE kind='저장' AND version=?").get(original.beta));
+  store.action('restore',{rev:store.get().rev,id:original.beta});
+  assert.equal(store.get().lab,original.beta);assert.equal(store.get().beta,oldBeta);
+});
+
+test('V2 tile ratios and guard limits are validated, pinned to LAB, and explicitly promoted to BETA',()=>{
+ const root=mkdtempSync(path.join(os.tmpdir(),'corium-tactics-'));
+ const store=new LabStore(root,shippedDist,null);
+ try{
+  const s=()=>store.get(),old=s().beta,apply=(k,p)=>store.action(k,{...p,rev:s().rev});
+  const economy=structuredClone(store.defaultEconomy);
+  economy.tactics.guardUses=0;
+  assert.throws(()=>apply('economy',{economy}),/수호/);
+  economy.tactics.guardUses=2;economy.tactics.graze=.4;apply('economy',{economy});
+  assert.equal(s().beta,old);assert.equal(store.economy(s().lab).tactics.graze,.4);
+  apply('apply-beta',{version:s().lab});assert.equal(store.economy(s().beta).tactics.guardUses,2);
+ }finally{store.db.close();rmSync(root,{recursive:true,force:true})}
+});

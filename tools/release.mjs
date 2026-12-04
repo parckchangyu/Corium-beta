@@ -55,7 +55,8 @@ async function gameFiles(dir){
   ]:[];
   if(html.includes('v17/figures/berths.webp'))motion.push('territos/v17/figures/berths.webp');
   const packages=[...html.matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(match=>match[1]);
-  return [...sourceFiles,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  const stories=html.includes('v17/elite-stories.js')?['territos/v17/elite-stories.js']:[];
+  return [...sourceFiles,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {

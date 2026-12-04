@@ -82,7 +82,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.00',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.10',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -96,7 +96,7 @@ export function driveMatch(options) {
     mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice();stage=options.stage;
     study=options.eliteStudy&&typeof settleHits==='function'&&typeof FieldAbilities!=='undefined'?installEliteObserver():null;
     const launch=typeof startBase==='function'?startBase:start;
-    launch({teams:options.teams,economy:options.economy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
+    launch({teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
     if(options.studyOpening){
       // Controlled three-unit lineup. Keep the normal hand/library partition and pay live costs.
       for(const side of [0,1]){
@@ -128,6 +128,7 @@ export function driveMatch(options) {
       if(state.captains.some(c=>c.counterAttackers))summary.push(state.captains.map(c=>[c.counterFocus?.serial,
         [...(c.counterAttackers||[])].map(t=>t.serial).sort((a,b)=>a-b),c.lastCounterAt]));
       if(state.redeployRound?.some(locks=>Object.keys(locks).length))summary.push(state.redeployRound);
+      if(state.economy?.tactics)summary.push(state.captains.map(c=>[c.order,c.intercepts,[...(c.watch||[])].map(FieldAbilities.key)]));
       if(state.cooldowns)summary.push(state.teams,state.cooldowns,state.passiveMetrics,state.captains.map(u=>[u.lastResonance,u.teamBonus]));
       const bytes=JSON.stringify(summary);let hash=2166136261;
       for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes.charCodeAt(i),16777619);
@@ -207,15 +208,16 @@ export function driveMatch(options) {
     }
     checkpoint(ticks);
     const reached=state.corium.map(n=>n>=CFG.goal);
-    const timeout=state.winner===null||(!reached[0]&&!reached[1]);
-    const draw=!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1];
+    const timeout=state.winner===null||(!state.endReason&&!reached[0]&&!reached[1]);
+    const draw=state.winner===2||(!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1]);
     const outcome=timeout?'timeout':draw?'draw':state.winner===0?'win':'loss';
     return {outcome,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
-      reason:state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal',
+      reason:state.endReason||(state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal'),
       ...(options.commanders?{investment:state.upgrades.map(a=>a.slice()),crewBought:state.spawns.map(n=>n-3),
         eliteCounts:[0,1].map(side=>state.captains.filter(c=>c.side===side&&!c.boss).length)}:{}),
       ...(study?{study:study.result()}:{}),
       snapshots,round:state.round,seconds:ticks*BATTLE_STEP,corium:state.corium.slice(),deployed:state.captains.map(c=>c.id),
+      ...(state.tacticalStats?{tactics:state.tacticalStats}:{}),
       ...(state.passiveMetrics?{passives:state.passiveMetrics,
         survival:state.captains.map(c=>({id:c.id,role:c.role,seconds:(c.removedAt??state.elapsed)-c.deployedAt})),
         deposits:state.deposits||[0,0],lostCargo:state.lostCargo||0}:{}),

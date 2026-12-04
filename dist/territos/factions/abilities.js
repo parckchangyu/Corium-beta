@@ -94,6 +94,7 @@ const FieldAbilities = (() => {
   function valid(side,u,target,id){
     const s=skillFor(u,id);
     if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u,id).name))return false;
+    if(s.target==='enemy'&&(target?.foreman||!target||!lineOfSight(u,target)))return false;
     if(s.target==='self'&&target!==u)return false;
     if(s.target==='ally'||s.target==='enemy'){
       if(!target||!state.captains.includes(target)&&!state.troops.includes(target)||

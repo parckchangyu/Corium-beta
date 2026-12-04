@@ -25,11 +25,12 @@ test('paired starts reverse decks, seats and command initiative while held-out s
   }
 });
 
-test('real complete battle freezes versions, reaches the ore goal and reproduces every probe',()=>{
+test('real complete battle freezes versions, resolves a legal victory and reproduces every probe',()=>{
   const scenario=scenarioFor({...spec,stage:1,engineVersion:'frozen-source',balanceVersion:'frozen-stats'},0,0);
   const first=simulate({scenario,units}),second=simulate({scenario,units});
-  assert.deepEqual(first,second);assert.equal(first.reason,'ore-goal');assert.equal(first.engineVersion,'frozen-source');
-  assert.equal(first.balanceVersion,'frozen-stats');assert.equal(first.corium[first.winner]>=5000,true);
+  assert.deepEqual(first,second);assert.ok(['ore-goal','round-score','round-score-tie','simultaneous-equal-goal'].includes(first.reason));assert.equal(first.engineVersion,'frozen-source');
+  assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=5000);
+  if(first.reason==='round-score')assert.ok(first.round===50&&first.corium[first.winner]>first.corium[1-first.winner]);
   assert.deepEqual(first.snapshots.slice(0,3).map(s=>s[0]),[0,120,600]);assert.ok(first.deployed.length>=2);
   assert.equal(simulate({scenario:{...scenario,maxSeconds:.05},units}).outcome,'timeout');
 });

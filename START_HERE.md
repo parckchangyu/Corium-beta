@@ -1,4 +1,6 @@
-# CORIUM v1.00 · 테리토스 원정
+# CORIUM v1.10 · 테리토스 원정
+
+[v1.10 전투 규칙 · 베이스 보호 · 50라운드 판정](docs/TACTICS_V110.md)
 
 개발 기준은 GitHub `parckchangyu/Corium-beta`의 `main`이다. BETA 자동 배포와 장비 이전은 [독립 BETA 운영](docs/BETA_HOSTING.md)을 따른다.
 

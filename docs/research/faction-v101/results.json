@@ -1,0 +1,1761 @@
+{
+  "accepted": "formation",
+  "train": [
+    {
+      "variant": "base",
+      "partition": "train",
+      "games": 216,
+      "reasons": {
+        "ore-goal": 209,
+        "round-limit": 7
+      },
+      "factions": {
+        "astra": {
+          "n": 144,
+          "wins": 91,
+          "losses": 48,
+          "unresolved": 5,
+          "rate": 0.6546762589928058
+        },
+        "black_comet": {
+          "n": 144,
+          "wins": 52,
+          "losses": 89,
+          "unresolved": 3,
+          "rate": 0.36879432624113473
+        },
+        "union": {
+          "n": 144,
+          "wins": 66,
+          "losses": 72,
+          "unresolved": 6,
+          "rate": 0.4782608695652174
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 72,
+          "wins": 47,
+          "losses": 24,
+          "unresolved": 1,
+          "rate": 0.6619718309859155
+        },
+        "astra/union": {
+          "n": 72,
+          "wins": 44,
+          "losses": 24,
+          "unresolved": 4,
+          "rate": 0.6470588235294118
+        },
+        "black_comet/union": {
+          "n": 72,
+          "wins": 28,
+          "losses": 42,
+          "unresolved": 2,
+          "rate": 0.4
+        }
+      },
+      "gap": 0.28588193275167106,
+      "maxDuelDeviation": 0.1619718309859155,
+      "modes": {
+        "curated": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 52,
+            "round-limit": 2
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 24,
+              "losses": 10,
+              "unresolved": 2,
+              "rate": 0.7058823529411765
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 6,
+              "losses": 30,
+              "unresolved": 0,
+              "rate": 0.16666666666666666
+            },
+            "union": {
+              "n": 36,
+              "wins": 22,
+              "losses": 12,
+              "unresolved": 2,
+              "rate": 0.6470588235294118
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 15,
+              "losses": 3,
+              "unresolved": 0,
+              "rate": 0.8333333333333334
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 7,
+              "unresolved": 2,
+              "rate": 0.5625
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 3,
+              "losses": 15,
+              "unresolved": 0,
+              "rate": 0.16666666666666666
+            }
+          },
+          "gap": 0.5392156862745099,
+          "maxDuelDeviation": 0.33333333333333337
+        },
+        "lineup": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 53,
+            "round-limit": 1
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 21,
+              "losses": 14,
+              "unresolved": 1,
+              "rate": 0.6
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 15,
+              "losses": 21,
+              "unresolved": 0,
+              "rate": 0.4166666666666667
+            },
+            "union": {
+              "n": 36,
+              "wins": 17,
+              "losses": 18,
+              "unresolved": 1,
+              "rate": 0.4857142857142857
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 11,
+              "losses": 7,
+              "unresolved": 0,
+              "rate": 0.6111111111111112
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 10,
+              "losses": 7,
+              "unresolved": 1,
+              "rate": 0.5882352941176471
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 8,
+              "losses": 10,
+              "unresolved": 0,
+              "rate": 0.4444444444444444
+            }
+          },
+          "gap": 0.1833333333333333,
+          "maxDuelDeviation": 0.11111111111111116
+        },
+        "natural": {
+          "games": 108,
+          "reasons": {
+            "ore-goal": 104,
+            "round-limit": 4
+          },
+          "factions": {
+            "astra": {
+              "n": 72,
+              "wins": 46,
+              "losses": 24,
+              "unresolved": 2,
+              "rate": 0.6571428571428571
+            },
+            "black_comet": {
+              "n": 72,
+              "wins": 31,
+              "losses": 38,
+              "unresolved": 3,
+              "rate": 0.4492753623188406
+            },
+            "union": {
+              "n": 72,
+              "wins": 27,
+              "losses": 42,
+              "unresolved": 3,
+              "rate": 0.391304347826087
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 36,
+              "wins": 21,
+              "losses": 14,
+              "unresolved": 1,
+              "rate": 0.6
+            },
+            "astra/union": {
+              "n": 36,
+              "wins": 25,
+              "losses": 10,
+              "unresolved": 1,
+              "rate": 0.7142857142857143
+            },
+            "black_comet/union": {
+              "n": 36,
+              "wins": 17,
+              "losses": 17,
+              "unresolved": 2,
+              "rate": 0.5
+            }
+          },
+          "gap": 0.26583850931677017,
+          "maxDuelDeviation": 0.2142857142857143
+        }
+      },
+      "meanSeconds": 1064.94
+    },
+    {
+      "variant": "light",
+      "partition": "train",
+      "games": 216,
+      "reasons": {
+        "ore-goal": 207,
+        "round-limit": 9
+      },
+      "factions": {
+        "astra": {
+          "n": 144,
+          "wins": 80,
+          "losses": 58,
+          "unresolved": 6,
+          "rate": 0.5797101449275363
+        },
+        "black_comet": {
+          "n": 144,
+          "wins": 62,
+          "losses": 75,
+          "unresolved": 7,
+          "rate": 0.45255474452554745
+        },
+        "union": {
+          "n": 144,
+          "wins": 65,
+          "losses": 74,
+          "unresolved": 5,
+          "rate": 0.4676258992805755
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 72,
+          "wins": 38,
+          "losses": 30,
+          "unresolved": 4,
+          "rate": 0.5588235294117647
+        },
+        "astra/union": {
+          "n": 72,
+          "wins": 42,
+          "losses": 28,
+          "unresolved": 2,
+          "rate": 0.6
+        },
+        "black_comet/union": {
+          "n": 72,
+          "wins": 32,
+          "losses": 37,
+          "unresolved": 3,
+          "rate": 0.463768115942029
+        }
+      },
+      "gap": 0.1271554004019888,
+      "maxDuelDeviation": 0.09999999999999998,
+      "modes": {
+        "curated": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 51,
+            "round-limit": 3
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 21,
+              "losses": 13,
+              "unresolved": 2,
+              "rate": 0.6176470588235294
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 12,
+              "losses": 22,
+              "unresolved": 2,
+              "rate": 0.35294117647058826
+            },
+            "union": {
+              "n": 36,
+              "wins": 18,
+              "losses": 16,
+              "unresolved": 2,
+              "rate": 0.5294117647058824
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 11,
+              "losses": 6,
+              "unresolved": 1,
+              "rate": 0.6470588235294118
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 10,
+              "losses": 7,
+              "unresolved": 1,
+              "rate": 0.5882352941176471
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 6,
+              "losses": 11,
+              "unresolved": 1,
+              "rate": 0.35294117647058826
+            }
+          },
+          "gap": 0.2647058823529412,
+          "maxDuelDeviation": 0.1470588235294118
+        },
+        "lineup": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 51,
+            "round-limit": 3
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 17,
+              "losses": 16,
+              "unresolved": 3,
+              "rate": 0.5151515151515151
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 15,
+              "losses": 18,
+              "unresolved": 3,
+              "rate": 0.45454545454545453
+            },
+            "union": {
+              "n": 36,
+              "wins": 19,
+              "losses": 17,
+              "unresolved": 0,
+              "rate": 0.5277777777777778
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 8,
+              "losses": 7,
+              "unresolved": 3,
+              "rate": 0.5333333333333333
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 9,
+              "unresolved": 0,
+              "rate": 0.5
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 8,
+              "losses": 10,
+              "unresolved": 0,
+              "rate": 0.4444444444444444
+            }
+          },
+          "gap": 0.07323232323232326,
+          "maxDuelDeviation": 0.05555555555555558
+        },
+        "natural": {
+          "games": 108,
+          "reasons": {
+            "ore-goal": 105,
+            "round-limit": 3
+          },
+          "factions": {
+            "astra": {
+              "n": 72,
+              "wins": 42,
+              "losses": 29,
+              "unresolved": 1,
+              "rate": 0.5915492957746479
+            },
+            "black_comet": {
+              "n": 72,
+              "wins": 35,
+              "losses": 35,
+              "unresolved": 2,
+              "rate": 0.5
+            },
+            "union": {
+              "n": 72,
+              "wins": 28,
+              "losses": 41,
+              "unresolved": 3,
+              "rate": 0.4057971014492754
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 36,
+              "wins": 19,
+              "losses": 17,
+              "unresolved": 0,
+              "rate": 0.5277777777777778
+            },
+            "astra/union": {
+              "n": 36,
+              "wins": 23,
+              "losses": 12,
+              "unresolved": 1,
+              "rate": 0.6571428571428571
+            },
+            "black_comet/union": {
+              "n": 36,
+              "wins": 18,
+              "losses": 16,
+              "unresolved": 2,
+              "rate": 0.5294117647058824
+            }
+          },
+          "gap": 0.1857521943253725,
+          "maxDuelDeviation": 0.15714285714285714
+        }
+      },
+      "meanSeconds": 1057.79
+    },
+    {
+      "variant": "raid",
+      "partition": "train",
+      "games": 216,
+      "reasons": {
+        "ore-goal": 207,
+        "round-limit": 9
+      },
+      "factions": {
+        "astra": {
+          "n": 144,
+          "wins": 74,
+          "losses": 65,
+          "unresolved": 5,
+          "rate": 0.5323741007194245
+        },
+        "black_comet": {
+          "n": 144,
+          "wins": 68,
+          "losses": 70,
+          "unresolved": 6,
+          "rate": 0.4927536231884058
+        },
+        "union": {
+          "n": 144,
+          "wins": 65,
+          "losses": 72,
+          "unresolved": 7,
+          "rate": 0.4744525547445255
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 72,
+          "wins": 36,
+          "losses": 34,
+          "unresolved": 2,
+          "rate": 0.5142857142857142
+        },
+        "astra/union": {
+          "n": 72,
+          "wins": 38,
+          "losses": 31,
+          "unresolved": 3,
+          "rate": 0.5507246376811594
+        },
+        "black_comet/union": {
+          "n": 72,
+          "wins": 34,
+          "losses": 34,
+          "unresolved": 4,
+          "rate": 0.5
+        }
+      },
+      "gap": 0.05792154597489896,
+      "maxDuelDeviation": 0.050724637681159424,
+      "modes": {
+        "curated": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 51,
+            "round-limit": 3
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 20,
+              "losses": 15,
+              "unresolved": 1,
+              "rate": 0.5714285714285714
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 12,
+              "losses": 22,
+              "unresolved": 2,
+              "rate": 0.35294117647058826
+            },
+            "union": {
+              "n": 36,
+              "wins": 19,
+              "losses": 14,
+              "unresolved": 3,
+              "rate": 0.5757575757575758
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 11,
+              "losses": 7,
+              "unresolved": 0,
+              "rate": 0.6111111111111112
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 8,
+              "unresolved": 1,
+              "rate": 0.5294117647058824
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 5,
+              "losses": 11,
+              "unresolved": 2,
+              "rate": 0.3125
+            }
+          },
+          "gap": 0.22281639928698754,
+          "maxDuelDeviation": 0.1875
+        },
+        "lineup": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 53,
+            "round-limit": 1
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 18,
+              "losses": 17,
+              "unresolved": 1,
+              "rate": 0.5142857142857142
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 16,
+              "losses": 19,
+              "unresolved": 1,
+              "rate": 0.45714285714285713
+            },
+            "union": {
+              "n": 36,
+              "wins": 19,
+              "losses": 17,
+              "unresolved": 0,
+              "rate": 0.5277777777777778
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 10,
+              "losses": 7,
+              "unresolved": 1,
+              "rate": 0.5882352941176471
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 8,
+              "losses": 10,
+              "unresolved": 0,
+              "rate": 0.4444444444444444
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 9,
+              "unresolved": 0,
+              "rate": 0.5
+            }
+          },
+          "gap": 0.07063492063492066,
+          "maxDuelDeviation": 0.08823529411764708
+        },
+        "natural": {
+          "games": 108,
+          "reasons": {
+            "ore-goal": 103,
+            "round-limit": 5
+          },
+          "factions": {
+            "astra": {
+              "n": 72,
+              "wins": 36,
+              "losses": 33,
+              "unresolved": 3,
+              "rate": 0.5217391304347826
+            },
+            "black_comet": {
+              "n": 72,
+              "wins": 40,
+              "losses": 29,
+              "unresolved": 3,
+              "rate": 0.5797101449275363
+            },
+            "union": {
+              "n": 72,
+              "wins": 27,
+              "losses": 41,
+              "unresolved": 4,
+              "rate": 0.39705882352941174
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 36,
+              "wins": 15,
+              "losses": 20,
+              "unresolved": 1,
+              "rate": 0.42857142857142855
+            },
+            "astra/union": {
+              "n": 36,
+              "wins": 21,
+              "losses": 13,
+              "unresolved": 2,
+              "rate": 0.6176470588235294
+            },
+            "black_comet/union": {
+              "n": 36,
+              "wins": 20,
+              "losses": 14,
+              "unresolved": 2,
+              "rate": 0.5882352941176471
+            }
+          },
+          "gap": 0.1826513213981245,
+          "maxDuelDeviation": 0.11764705882352944
+        }
+      },
+      "meanSeconds": 1054.15
+    },
+    {
+      "variant": "tide",
+      "partition": "train",
+      "games": 216,
+      "reasons": {
+        "ore-goal": 207,
+        "round-limit": 9
+      },
+      "factions": {
+        "astra": {
+          "n": 144,
+          "wins": 70,
+          "losses": 69,
+          "unresolved": 5,
+          "rate": 0.5035971223021583
+        },
+        "black_comet": {
+          "n": 144,
+          "wins": 72,
+          "losses": 67,
+          "unresolved": 5,
+          "rate": 0.5179856115107914
+        },
+        "union": {
+          "n": 144,
+          "wins": 65,
+          "losses": 71,
+          "unresolved": 8,
+          "rate": 0.47794117647058826
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 72,
+          "wins": 33,
+          "losses": 38,
+          "unresolved": 1,
+          "rate": 0.4647887323943662
+        },
+        "astra/union": {
+          "n": 72,
+          "wins": 37,
+          "losses": 31,
+          "unresolved": 4,
+          "rate": 0.5441176470588235
+        },
+        "black_comet/union": {
+          "n": 72,
+          "wins": 34,
+          "losses": 34,
+          "unresolved": 4,
+          "rate": 0.5
+        }
+      },
+      "gap": 0.04004443504020311,
+      "maxDuelDeviation": 0.044117647058823484,
+      "modes": {
+        "curated": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 51,
+            "round-limit": 3
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 20,
+              "losses": 15,
+              "unresolved": 1,
+              "rate": 0.5714285714285714
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 12,
+              "losses": 22,
+              "unresolved": 2,
+              "rate": 0.35294117647058826
+            },
+            "union": {
+              "n": 36,
+              "wins": 19,
+              "losses": 14,
+              "unresolved": 3,
+              "rate": 0.5757575757575758
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 11,
+              "losses": 7,
+              "unresolved": 0,
+              "rate": 0.6111111111111112
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 8,
+              "unresolved": 1,
+              "rate": 0.5294117647058824
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 5,
+              "losses": 11,
+              "unresolved": 2,
+              "rate": 0.3125
+            }
+          },
+          "gap": 0.22281639928698754,
+          "maxDuelDeviation": 0.1875
+        },
+        "lineup": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 54
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 15,
+              "losses": 21,
+              "unresolved": 0,
+              "rate": 0.4166666666666667
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 19,
+              "losses": 17,
+              "unresolved": 0,
+              "rate": 0.5277777777777778
+            },
+            "union": {
+              "n": 36,
+              "wins": 20,
+              "losses": 16,
+              "unresolved": 0,
+              "rate": 0.5555555555555556
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 8,
+              "losses": 10,
+              "unresolved": 0,
+              "rate": 0.4444444444444444
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 7,
+              "losses": 11,
+              "unresolved": 0,
+              "rate": 0.3888888888888889
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 9,
+              "unresolved": 0,
+              "rate": 0.5
+            }
+          },
+          "gap": 0.1388888888888889,
+          "maxDuelDeviation": 0.1111111111111111
+        },
+        "natural": {
+          "games": 108,
+          "reasons": {
+            "ore-goal": 102,
+            "round-limit": 6
+          },
+          "factions": {
+            "astra": {
+              "n": 72,
+              "wins": 35,
+              "losses": 33,
+              "unresolved": 4,
+              "rate": 0.5147058823529411
+            },
+            "black_comet": {
+              "n": 72,
+              "wins": 41,
+              "losses": 28,
+              "unresolved": 3,
+              "rate": 0.5942028985507246
+            },
+            "union": {
+              "n": 72,
+              "wins": 26,
+              "losses": 41,
+              "unresolved": 5,
+              "rate": 0.3880597014925373
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 36,
+              "wins": 14,
+              "losses": 21,
+              "unresolved": 1,
+              "rate": 0.4
+            },
+            "astra/union": {
+              "n": 36,
+              "wins": 21,
+              "losses": 12,
+              "unresolved": 3,
+              "rate": 0.6363636363636364
+            },
+            "black_comet/union": {
+              "n": 36,
+              "wins": 20,
+              "losses": 14,
+              "unresolved": 2,
+              "rate": 0.5882352941176471
+            }
+          },
+          "gap": 0.2061431970581873,
+          "maxDuelDeviation": 0.13636363636363635
+        }
+      },
+      "meanSeconds": 1049.83
+    },
+    {
+      "variant": "formation",
+      "partition": "train",
+      "games": 216,
+      "reasons": {
+        "ore-goal": 208,
+        "round-limit": 8
+      },
+      "factions": {
+        "astra": {
+          "n": 144,
+          "wins": 69,
+          "losses": 71,
+          "unresolved": 4,
+          "rate": 0.4928571428571429
+        },
+        "black_comet": {
+          "n": 144,
+          "wins": 74,
+          "losses": 65,
+          "unresolved": 5,
+          "rate": 0.5323741007194245
+        },
+        "union": {
+          "n": 144,
+          "wins": 65,
+          "losses": 72,
+          "unresolved": 7,
+          "rate": 0.4744525547445255
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 72,
+          "wins": 33,
+          "losses": 38,
+          "unresolved": 1,
+          "rate": 0.4647887323943662
+        },
+        "astra/union": {
+          "n": 72,
+          "wins": 36,
+          "losses": 33,
+          "unresolved": 3,
+          "rate": 0.5217391304347826
+        },
+        "black_comet/union": {
+          "n": 72,
+          "wins": 36,
+          "losses": 32,
+          "unresolved": 4,
+          "rate": 0.5294117647058824
+        }
+      },
+      "gap": 0.05792154597489896,
+      "maxDuelDeviation": 0.03521126760563381,
+      "modes": {
+        "curated": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 52,
+            "round-limit": 2
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 20,
+              "losses": 15,
+              "unresolved": 1,
+              "rate": 0.5714285714285714
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 16,
+              "losses": 19,
+              "unresolved": 1,
+              "rate": 0.45714285714285713
+            },
+            "union": {
+              "n": 36,
+              "wins": 16,
+              "losses": 18,
+              "unresolved": 2,
+              "rate": 0.47058823529411764
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 11,
+              "losses": 7,
+              "unresolved": 0,
+              "rate": 0.6111111111111112
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 8,
+              "unresolved": 1,
+              "rate": 0.5294117647058824
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 8,
+              "unresolved": 1,
+              "rate": 0.5294117647058824
+            }
+          },
+          "gap": 0.11428571428571427,
+          "maxDuelDeviation": 0.11111111111111116
+        },
+        "lineup": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 52,
+            "round-limit": 2
+          },
+          "factions": {
+            "astra": {
+              "n": 36,
+              "wins": 18,
+              "losses": 17,
+              "unresolved": 1,
+              "rate": 0.5142857142857142
+            },
+            "black_comet": {
+              "n": 36,
+              "wins": 17,
+              "losses": 17,
+              "unresolved": 2,
+              "rate": 0.5
+            },
+            "union": {
+              "n": 36,
+              "wins": 17,
+              "losses": 18,
+              "unresolved": 1,
+              "rate": 0.4857142857142857
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 18,
+              "wins": 9,
+              "losses": 8,
+              "unresolved": 1,
+              "rate": 0.5294117647058824
+            },
+            "astra/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 9,
+              "unresolved": 0,
+              "rate": 0.5
+            },
+            "black_comet/union": {
+              "n": 18,
+              "wins": 9,
+              "losses": 8,
+              "unresolved": 1,
+              "rate": 0.5294117647058824
+            }
+          },
+          "gap": 0.028571428571428525,
+          "maxDuelDeviation": 0.02941176470588236
+        },
+        "natural": {
+          "games": 108,
+          "reasons": {
+            "ore-goal": 104,
+            "round-limit": 4
+          },
+          "factions": {
+            "astra": {
+              "n": 72,
+              "wins": 31,
+              "losses": 39,
+              "unresolved": 2,
+              "rate": 0.44285714285714284
+            },
+            "black_comet": {
+              "n": 72,
+              "wins": 41,
+              "losses": 29,
+              "unresolved": 2,
+              "rate": 0.5857142857142857
+            },
+            "union": {
+              "n": 72,
+              "wins": 32,
+              "losses": 36,
+              "unresolved": 4,
+              "rate": 0.47058823529411764
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 36,
+              "wins": 13,
+              "losses": 23,
+              "unresolved": 0,
+              "rate": 0.3611111111111111
+            },
+            "astra/union": {
+              "n": 36,
+              "wins": 18,
+              "losses": 16,
+              "unresolved": 2,
+              "rate": 0.5294117647058824
+            },
+            "black_comet/union": {
+              "n": 36,
+              "wins": 18,
+              "losses": 16,
+              "unresolved": 2,
+              "rate": 0.5294117647058824
+            }
+          },
+          "gap": 0.1428571428571429,
+          "maxDuelDeviation": 0.1388888888888889
+        }
+      },
+      "meanSeconds": 1062.99
+    }
+  ],
+  "holdout": [
+    {
+      "variant": "base",
+      "partition": "holdout",
+      "games": 648,
+      "reasons": {
+        "ore-goal": 613,
+        "round-limit": 35
+      },
+      "factions": {
+        "astra": {
+          "n": 432,
+          "wins": 252,
+          "losses": 163,
+          "unresolved": 17,
+          "rate": 0.6072289156626506
+        },
+        "black_comet": {
+          "n": 432,
+          "wins": 176,
+          "losses": 230,
+          "unresolved": 26,
+          "rate": 0.43349753694581283
+        },
+        "union": {
+          "n": 432,
+          "wins": 185,
+          "losses": 220,
+          "unresolved": 27,
+          "rate": 0.4567901234567901
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 216,
+          "wins": 124,
+          "losses": 84,
+          "unresolved": 8,
+          "rate": 0.5961538461538461
+        },
+        "astra/union": {
+          "n": 216,
+          "wins": 128,
+          "losses": 79,
+          "unresolved": 9,
+          "rate": 0.6183574879227053
+        },
+        "black_comet/union": {
+          "n": 216,
+          "wins": 92,
+          "losses": 106,
+          "unresolved": 18,
+          "rate": 0.46464646464646464
+        }
+      },
+      "gap": 0.17373137871683775,
+      "maxDuelDeviation": 0.11835748792270528,
+      "modes": {
+        "curated": {
+          "games": 162,
+          "reasons": {
+            "ore-goal": 156,
+            "round-limit": 6
+          },
+          "factions": {
+            "astra": {
+              "n": 108,
+              "wins": 66,
+              "losses": 39,
+              "unresolved": 3,
+              "rate": 0.6285714285714286
+            },
+            "black_comet": {
+              "n": 108,
+              "wins": 33,
+              "losses": 71,
+              "unresolved": 4,
+              "rate": 0.3173076923076923
+            },
+            "union": {
+              "n": 108,
+              "wins": 57,
+              "losses": 46,
+              "unresolved": 5,
+              "rate": 0.5533980582524272
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 54,
+              "wins": 37,
+              "losses": 16,
+              "unresolved": 1,
+              "rate": 0.6981132075471698
+            },
+            "astra/union": {
+              "n": 54,
+              "wins": 29,
+              "losses": 23,
+              "unresolved": 2,
+              "rate": 0.5576923076923077
+            },
+            "black_comet/union": {
+              "n": 54,
+              "wins": 17,
+              "losses": 34,
+              "unresolved": 3,
+              "rate": 0.3333333333333333
+            }
+          },
+          "gap": 0.31126373626373627,
+          "maxDuelDeviation": 0.19811320754716977
+        },
+        "lineup": {
+          "games": 162,
+          "reasons": {
+            "ore-goal": 153,
+            "round-limit": 9
+          },
+          "factions": {
+            "astra": {
+              "n": 108,
+              "wins": 65,
+              "losses": 37,
+              "unresolved": 6,
+              "rate": 0.6372549019607843
+            },
+            "black_comet": {
+              "n": 108,
+              "wins": 43,
+              "losses": 60,
+              "unresolved": 5,
+              "rate": 0.4174757281553398
+            },
+            "union": {
+              "n": 108,
+              "wins": 45,
+              "losses": 56,
+              "unresolved": 7,
+              "rate": 0.44554455445544555
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 54,
+              "wins": 36,
+              "losses": 16,
+              "unresolved": 2,
+              "rate": 0.6923076923076923
+            },
+            "astra/union": {
+              "n": 54,
+              "wins": 29,
+              "losses": 21,
+              "unresolved": 4,
+              "rate": 0.58
+            },
+            "black_comet/union": {
+              "n": 54,
+              "wins": 27,
+              "losses": 24,
+              "unresolved": 3,
+              "rate": 0.5294117647058824
+            }
+          },
+          "gap": 0.21977917380544448,
+          "maxDuelDeviation": 0.1923076923076923
+        },
+        "natural": {
+          "games": 324,
+          "reasons": {
+            "ore-goal": 304,
+            "round-limit": 20
+          },
+          "factions": {
+            "astra": {
+              "n": 216,
+              "wins": 121,
+              "losses": 87,
+              "unresolved": 8,
+              "rate": 0.5817307692307693
+            },
+            "black_comet": {
+              "n": 216,
+              "wins": 100,
+              "losses": 99,
+              "unresolved": 17,
+              "rate": 0.5025125628140703
+            },
+            "union": {
+              "n": 216,
+              "wins": 83,
+              "losses": 118,
+              "unresolved": 15,
+              "rate": 0.4129353233830846
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 108,
+              "wins": 51,
+              "losses": 52,
+              "unresolved": 5,
+              "rate": 0.49514563106796117
+            },
+            "astra/union": {
+              "n": 108,
+              "wins": 70,
+              "losses": 35,
+              "unresolved": 3,
+              "rate": 0.6666666666666666
+            },
+            "black_comet/union": {
+              "n": 108,
+              "wins": 48,
+              "losses": 48,
+              "unresolved": 12,
+              "rate": 0.5
+            }
+          },
+          "gap": 0.1687954458476847,
+          "maxDuelDeviation": 0.16666666666666663
+        }
+      },
+      "meanSeconds": 1053.15,
+      "pairedIntervals": {
+        "black_comet/union": {
+          "rate95": [
+            0.415,
+            0.5147
+          ],
+          "change95": [
+            0.0,
+            0.0
+          ]
+        },
+        "astra/black_comet": {
+          "rate95": [
+            0.5493,
+            0.6459
+          ],
+          "change95": [
+            0.0,
+            0.0
+          ]
+        },
+        "astra/union": {
+          "rate95": [
+            0.57,
+            0.6667
+          ],
+          "change95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "variant": "formation",
+      "partition": "holdout",
+      "games": 648,
+      "reasons": {
+        "ore-goal": 623,
+        "round-limit": 25
+      },
+      "factions": {
+        "astra": {
+          "n": 432,
+          "wins": 206,
+          "losses": 209,
+          "unresolved": 17,
+          "rate": 0.4963855421686747
+        },
+        "black_comet": {
+          "n": 432,
+          "wins": 229,
+          "losses": 185,
+          "unresolved": 18,
+          "rate": 0.5531400966183575
+        },
+        "union": {
+          "n": 432,
+          "wins": 188,
+          "losses": 229,
+          "unresolved": 15,
+          "rate": 0.45083932853717024
+        }
+      },
+      "duels": {
+        "astra/black_comet": {
+          "n": 216,
+          "wins": 94,
+          "losses": 112,
+          "unresolved": 10,
+          "rate": 0.4563106796116505
+        },
+        "astra/union": {
+          "n": 216,
+          "wins": 112,
+          "losses": 97,
+          "unresolved": 7,
+          "rate": 0.5358851674641149
+        },
+        "black_comet/union": {
+          "n": 216,
+          "wins": 117,
+          "losses": 91,
+          "unresolved": 8,
+          "rate": 0.5625
+        }
+      },
+      "gap": 0.10230076808118727,
+      "maxDuelDeviation": 0.0625,
+      "modes": {
+        "curated": {
+          "games": 162,
+          "reasons": {
+            "ore-goal": 156,
+            "round-limit": 6
+          },
+          "factions": {
+            "astra": {
+              "n": 108,
+              "wins": 56,
+              "losses": 48,
+              "unresolved": 4,
+              "rate": 0.5384615384615384
+            },
+            "black_comet": {
+              "n": 108,
+              "wins": 51,
+              "losses": 52,
+              "unresolved": 5,
+              "rate": 0.49514563106796117
+            },
+            "union": {
+              "n": 108,
+              "wins": 49,
+              "losses": 56,
+              "unresolved": 3,
+              "rate": 0.4666666666666667
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 54,
+              "wins": 27,
+              "losses": 24,
+              "unresolved": 3,
+              "rate": 0.5294117647058824
+            },
+            "astra/union": {
+              "n": 54,
+              "wins": 29,
+              "losses": 24,
+              "unresolved": 1,
+              "rate": 0.5471698113207547
+            },
+            "black_comet/union": {
+              "n": 54,
+              "wins": 27,
+              "losses": 25,
+              "unresolved": 2,
+              "rate": 0.5192307692307693
+            }
+          },
+          "gap": 0.07179487179487176,
+          "maxDuelDeviation": 0.047169811320754707
+        },
+        "lineup": {
+          "games": 162,
+          "reasons": {
+            "ore-goal": 158,
+            "round-limit": 4
+          },
+          "factions": {
+            "astra": {
+              "n": 108,
+              "wins": 52,
+              "losses": 54,
+              "unresolved": 2,
+              "rate": 0.49056603773584906
+            },
+            "black_comet": {
+              "n": 108,
+              "wins": 53,
+              "losses": 52,
+              "unresolved": 3,
+              "rate": 0.5047619047619047
+            },
+            "union": {
+              "n": 108,
+              "wins": 53,
+              "losses": 52,
+              "unresolved": 3,
+              "rate": 0.5047619047619047
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 54,
+              "wins": 28,
+              "losses": 25,
+              "unresolved": 1,
+              "rate": 0.5283018867924528
+            },
+            "astra/union": {
+              "n": 54,
+              "wins": 24,
+              "losses": 29,
+              "unresolved": 1,
+              "rate": 0.4528301886792453
+            },
+            "black_comet/union": {
+              "n": 54,
+              "wins": 28,
+              "losses": 24,
+              "unresolved": 2,
+              "rate": 0.5384615384615384
+            }
+          },
+          "gap": 0.014195867026055686,
+          "maxDuelDeviation": 0.047169811320754707
+        },
+        "natural": {
+          "games": 324,
+          "reasons": {
+            "ore-goal": 309,
+            "round-limit": 15
+          },
+          "factions": {
+            "astra": {
+              "n": 216,
+              "wins": 98,
+              "losses": 107,
+              "unresolved": 11,
+              "rate": 0.47804878048780486
+            },
+            "black_comet": {
+              "n": 216,
+              "wins": 125,
+              "losses": 81,
+              "unresolved": 10,
+              "rate": 0.6067961165048543
+            },
+            "union": {
+              "n": 216,
+              "wins": 86,
+              "losses": 121,
+              "unresolved": 9,
+              "rate": 0.41545893719806765
+            }
+          },
+          "duels": {
+            "astra/black_comet": {
+              "n": 108,
+              "wins": 39,
+              "losses": 63,
+              "unresolved": 6,
+              "rate": 0.38235294117647056
+            },
+            "astra/union": {
+              "n": 108,
+              "wins": 59,
+              "losses": 44,
+              "unresolved": 5,
+              "rate": 0.5728155339805825
+            },
+            "black_comet/union": {
+              "n": 108,
+              "wins": 62,
+              "losses": 42,
+              "unresolved": 4,
+              "rate": 0.5961538461538461
+            }
+          },
+          "gap": 0.19133717930678668,
+          "maxDuelDeviation": 0.11764705882352944
+        }
+      },
+      "meanSeconds": 1054.41,
+      "pairedIntervals": {
+        "black_comet/union": {
+          "rate95": [
+            0.5117,
+            0.6158
+          ],
+          "change95": [
+            0.0569,
+            0.1415
+          ]
+        },
+        "astra/black_comet": {
+          "rate95": [
+            0.4098,
+            0.5049
+          ],
+          "change95": [
+            -0.1854,
+            -0.0963
+          ]
+        },
+        "astra/union": {
+          "rate95": [
+            0.488,
+            0.5857
+          ],
+          "change95": [
+            -0.1263,
+            -0.0378
+          ]
+        }
+      }
+    }
+  ],
+  "control": [
+    {
+      "variant": "base",
+      "partition": "control",
+      "games": 108,
+      "reasons": {
+        "ore-goal": 106,
+        "round-limit": 2
+      },
+      "factions": {},
+      "duels": {},
+      "gap": null,
+      "maxDuelDeviation": null,
+      "modes": {
+        "boss": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 54
+          },
+          "factions": {},
+          "duels": {},
+          "gap": null,
+          "maxDuelDeviation": null
+        },
+        "mirror": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 52,
+            "round-limit": 2
+          },
+          "factions": {},
+          "duels": {},
+          "gap": null,
+          "maxDuelDeviation": null
+        }
+      },
+      "meanSeconds": 1139.38,
+      "byControlMode": {
+        "boss": {
+          "games": 54,
+          "firstSeatWins": 0,
+          "secondSeatWins": 54,
+          "reasons": {
+            "ore-goal": 54
+          }
+        },
+        "mirror": {
+          "games": 54,
+          "firstSeatWins": 21,
+          "secondSeatWins": 31,
+          "reasons": {
+            "ore-goal": 52,
+            "round-limit": 2
+          }
+        }
+      }
+    },
+    {
+      "variant": "formation",
+      "partition": "control",
+      "games": 108,
+      "reasons": {
+        "ore-goal": 104,
+        "round-limit": 4
+      },
+      "factions": {},
+      "duels": {},
+      "gap": null,
+      "maxDuelDeviation": null,
+      "modes": {
+        "boss": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 53,
+            "round-limit": 1
+          },
+          "factions": {},
+          "duels": {},
+          "gap": null,
+          "maxDuelDeviation": null
+        },
+        "mirror": {
+          "games": 54,
+          "reasons": {
+            "ore-goal": 51,
+            "round-limit": 3
+          },
+          "factions": {},
+          "duels": {},
+          "gap": null,
+          "maxDuelDeviation": null
+        }
+      },
+      "meanSeconds": 1143.74,
+      "byControlMode": {
+        "boss": {
+          "games": 54,
+          "firstSeatWins": 0,
+          "secondSeatWins": 53,
+          "reasons": {
+            "ore-goal": 53,
+            "round-limit": 1
+          }
+        },
+        "mirror": {
+          "games": 54,
+          "firstSeatWins": 19,
+          "secondSeatWins": 32,
+          "reasons": {
+            "ore-goal": 51,
+            "round-limit": 3
+          }
+        }
+      }
+    }
+  ]
+}

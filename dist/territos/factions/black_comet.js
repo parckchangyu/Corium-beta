@@ -32,7 +32,7 @@ FactionRegistry.register({
     "cargo": 2.4
   },
   "balance": {
-    "cargoRate": 1
+    "cargoRate": 0.8
   },
   elites: UNITS.filter(u=>u.faction==='black_comet').map(u=>u.id)
 });

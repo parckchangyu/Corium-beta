@@ -3,6 +3,7 @@
 import argparse
 import functools
 import json
+import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -14,11 +15,12 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = """
 import {scenarioFor,simulate,driveMatch,seeded,readRoster} from './tools/lab/sim.mjs';
 import {installEliteObserver} from './tools/lab/elite-observer.mjs';
-const units=readRoster();
+const engineDir=process.env.CORIUM_PARITY_SOURCE;
+const units=readRoster(engineDir);
 const cases=[[1,0,0],[7,2,1],[10,1,0]].map(([stage,pair,leg])=>{
   const scenario=scenarioFor({units,seed:17319,stage},pair,leg);
-  scenario.eliteStudy=true;
-  return {scenario,expected:simulate({units,scenario})};
+  scenario.eliteStudy=true;scenario.tacticalStudy=true;
+  return {scenario,expected:simulate({units,scenario,engineDir})};
 });
 const controller='(options) => {const installEliteObserver='+installEliteObserver.toString()+';const seeded='+seeded.toString()+';return ('+driveMatch.toString()+')(options)}';
 process.stdout.write(JSON.stringify({cases,controller}));
@@ -32,12 +34,13 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source",type=Path,default=ROOT/"dist")
     parser.add_argument("--engine", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--executable", help="Use this installed browser binary.")
     args = parser.parse_args()
     fixture = json.loads(subprocess.check_output(
-        ["node", "--input-type=module", "-e", FIXTURE], cwd=ROOT))
-    handler = functools.partial(QuietHandler, directory=str(ROOT / "dist"))
+        ["node", "--input-type=module", "-e", FIXTURE], cwd=ROOT,env={**os.environ,"CORIUM_PARITY_SOURCE":str(args.source.resolve())}))
+    handler = functools.partial(QuietHandler, directory=str(args.source))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = getattr(playwright, args.engine).launch(executable_path=args.executable)

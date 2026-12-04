@@ -5,7 +5,7 @@ import path from 'node:path';
 import {engineFiles,readRoster,scenarioFor,simulate} from './sim.mjs';
 
 function observe(){
-  const counts={planned:0,legal:0,moves:0,started:0,arrived:0,contacts:0,interrupted:0,reroutes:0,reroutedArrivals:0,repairedMoves:0,orders:0,
+  const counts={byUnit:{},planned:0,legal:0,moves:0,started:0,arrived:0,contacts:0,interrupted:0,reroutes:0,reroutedArrivals:0,repairedMoves:0,orders:0,
     landed:0,outside:0,actions:0,silent:0,silentAny:0,melee:0,ranged:0,allMelee:0,allRanged:0};
   let orders,engaging=false;
   const begin=phaseAction,step=stepElites,fire=engagement,enqueue=queueHit,settle=settleHits,command=commandStart,finish=end;
@@ -22,7 +22,7 @@ function observe(){
   phaseAction=function(){
     begin();
     orders=new Map(state.captains.filter(c=>c.live).map(c=>[c,{goal:c.route.at(-1),start:cellKey(c),
-      moved:false,armed:!!c.order,landed:false,outside:false,contacts:0,lastBlock:false}]));
+      moved:false,armed:!!c.order&&c.order.kind!=='guard',landed:false,outside:false,contacts:0,lastBlock:false}]));
     counts.actions++;
     state.passiveMetrics.tacticsSample=counts;
   };
@@ -42,8 +42,8 @@ function observe(){
     try{return fire(hits)}finally{engaging=false}
   };
   queueHit=function(hits,source,target,damage,cue,counter){
-    enqueue(hits,source,target,damage,cue,counter);
-    if(engaging&&hits?.length)hits.at(-1).measuredOrder=source;
+    const n=hits?.length;enqueue(hits,source,target,damage,cue,counter);
+    if(engaging&&hits?.length>n)hits.at(-1).measuredOrder=source;
   };
   settleHits=function(hits){
     const before=new Map(),credit=new Map();
@@ -62,8 +62,13 @@ function observe(){
       if(h.measuredOrder&&r){r.landed=true;counts[melee?'melee':'ranged']+=damage}
     }
   };
-  const miss=attackMissReason;
-  attackMissReason=function(c,o){const reason=miss(c,o);if(reason==='사거리 이탈'&&orders?.has(c))orders.get(c).outside=true;return reason};
+  if(typeof attackMissReason==='function'){
+    const miss=attackMissReason;
+    attackMissReason=function(c,o){const reason=miss(c,o);if(reason==='사거리 이탈'&&orders?.has(c))orders.get(c).outside=true;return reason};
+  }else{
+    const resolve=resolveTile;
+    resolveTile=function(c){const out=resolve(c);if(out.result==='outside'&&orders?.has(c))orders.get(c).outside=true;return out};
+  }
   function record(){
     if(!orders)return;
     let landed=false;
@@ -77,7 +82,7 @@ function observe(){
         if(c.motion?.repairedSteps)counts.repairedMoves++;
         if(c.motion?.replans){counts.reroutes++;if(arrived)counts.reroutedArrivals++}
       }
-      if(r.armed){counts.orders++;if(r.outside)counts.outside++;if(r.landed){counts.landed++;landed=true}}
+      if(r.armed){const u=counts.byUnit[c.id]??={orders:0,landed:0};u.orders++;if(r.landed)u.landed++;counts.orders++;if(r.outside)counts.outside++;if(r.landed){counts.landed++;landed=true}}
     }
     if(!landed)counts.silent++;
     if(![...orders.values()].some(r=>r.any))counts.silentAny++;

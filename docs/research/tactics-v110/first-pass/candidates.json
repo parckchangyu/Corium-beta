@@ -1,0 +1,114 @@
+{
+  "packages": {},
+  "variants": {
+    "legacy": {
+      "parts": [],
+      "heal": 0.04,
+      "factions": {
+        "union": {
+          "perAlly": 0.05,
+          "maxBonus": 0.1
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "core": {
+      "parts": [],
+      "heal": 0.04,
+      "factions": {
+        "union": {
+          "perAlly": 0.05,
+          "maxBonus": 0.1
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "resonance": {
+      "parts": [],
+      "heal": 0.03,
+      "factions": {
+        "union": {
+          "perAlly": 0.05,
+          "maxBonus": 0.1
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "coordination": {
+      "parts": [],
+      "heal": 0.025,
+      "factions": {
+        "union": {
+          "perAlly": 0.06,
+          "maxBonus": 0.12
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "moderate": {
+      "parts": [],
+      "heal": 0.02,
+      "factions": {
+        "union": {
+          "perAlly": 0.045,
+          "maxBonus": 0.09
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "line": {
+      "parts": [],
+      "heal": 0.015,
+      "factions": {
+        "union": {
+          "perAlly": 0.09,
+          "maxBonus": 0.18
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "escort": {
+      "parts": [],
+      "heal": 0.01,
+      "factions": {
+        "union": {
+          "perAlly": 0.12,
+          "maxBonus": 0.24
+        },
+        "black_comet": {
+          "cargoRate": 1
+        }
+      }
+    },
+    "patrol": {
+      "parts": [],
+      "heal": 0.02,
+      "factions": {
+        "union": {
+          "perAlly": 0.14,
+          "maxBonus": 0.28
+        },
+        "black_comet": {
+          "cargoRate": 0.75
+        }
+      }
+    }
+  },
+  "seeds": {
+    "train": 841923,
+    "holdout": 197341011,
+    "control": 5419931
+  }
+}

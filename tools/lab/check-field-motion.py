@@ -254,6 +254,10 @@ def play(page, width, height, capture=None):
     routes=page.locator('[data-mine]')
     def assigned():
         return [int(el.inner_text().replace('기','')) for el in routes.locator('[data-assigned]').all()]
+    assert sorted(assigned())==[0,0,3]
+    assert sum(b.get_attribute('aria-pressed')=='true' for b in routes.all())==1
+    for b in routes.all():
+        if b.get_attribute('aria-pressed')!='true':b.tap()
     assert assigned()==[1,1,1]
     page.locator('[data-mine="2"]').tap()
     loads=assigned()
@@ -350,7 +354,7 @@ def check_combined_orders(page,capture):
         }""")
     assert command_marks()==['!','!']
     move()
-    assert page.evaluate("lead.teamBonus===.05&&state.passiveCues.some(q=>q.type==='cooperation'&&q.unit===lead)")
+    assert page.evaluate("lead.teamBonus===FieldAbilities.settings(lead).perAlly&&state.passiveCues.some(q=>q.type==='cooperation'&&q.unit===lead)")
     def range_paint():
         return page.evaluate("""() => {
           const paint=ctx.stroke,colors=new Set();ctx.stroke=function(...args){colors.add(this.strokeStyle);return paint.apply(this,args)};
@@ -369,7 +373,7 @@ def check_combined_orders(page,capture):
     assert '255, 173, 105' in colors and '108, 194, 255' not in colors,colors
     if capture:page.screenshot(path=str(capture/'choose-attack.png'))
     tile(4,5)
-    assert page.evaluate("lead.order.target===foe&&lead.route.length===1&&lead.route[0].x===3&&lead.route[0].y===4")
+    assert page.evaluate("lead.order.originalId===foe.id&&lead.order.to.x===foe.x&&lead.order.to.y===foe.y&&lead.route.length===1&&lead.route[0].x===3&&lead.route[0].y===4")
     assert command_marks()==['!','✓']
     if capture:page.screenshot(path=str(capture/'command-status.png'))
     for uid,x,y in [('U01',2,4),('B01',4,5)]:
@@ -380,6 +384,8 @@ def check_combined_orders(page,capture):
         assert page.locator('.eliteDock [data-recall]').count()==int(uid=='U01')
         bounds=portrait.bounding_box()
         assert min(bounds['width'],bounds['height'])>=44
+        page.evaluate("selection.curhp=123;selection.modifiers=[{source:'fixture',stat:'atk',flat:25}];updateHUD()")
+        assert page.locator('[data-health]').inner_text().startswith('123 / ')
         portrait.tap()
         dialog=page.get_by_role('dialog')
         assert dialog.locator('.tokenFront strong').inner_text()==name
@@ -387,6 +393,8 @@ def check_combined_orders(page,capture):
         assert page.evaluate("document.getElementById('app').inert")
         dialog.locator('#flipToken').tap()
         assert dialog.locator('.etchedID').inner_text()==uid
+        for label,key in [('체력','hp'),('공격','atk')]:
+            assert dialog.locator('.etchedStats span').filter(has_text=label).locator('b').inner_text()==str(page.evaluate('id=>unitById(id[0])[id[1]]',[uid,key]))
         dialog.locator('[data-skill=passive]').tap()
         assert dialog.locator('.passiveRow').count()>=1
         dialog.locator('#inspectClose').tap()
@@ -396,7 +404,7 @@ def check_combined_orders(page,capture):
         page.keyboard.press('Escape')
         assert dialog.count()==0 and page.evaluate("popup==='captain'&&!$('app').inert&&selection.id")==uid
         assert page.locator('[data-mode=move]').is_enabled()==(uid=='U01')
-        assert page.evaluate("lead.order.target===foe&&lead.route.length===1")
+        assert page.evaluate("lead.order.originalId===foe.id&&lead.order.to.x===foe.x&&lead.order.to.y===foe.y&&lead.route.length===1")
     # Count the marker and bar paints in a real frame for both fleets.
     assert page.evaluate("""() => {
       for(const side of [0,1])for(const chief of [true,false])spawnTrooper(side,chief);
@@ -415,6 +423,15 @@ def check_combined_orders(page,capture):
     point=page.evaluate("""() => {const e=viewEnv(),h=TerritosWorld.pose(e,0);return [h.x,h.y-12*e.scale]}""")
     page.touchscreen.tap(*point)
     page.locator('[data-carrier-page=up]').tap()
+    for i in range(3):
+        b=page.locator(f'[data-up="{i}"]')
+        assert b.locator('span').inner_text()=='Lv.'+str(1+page.evaluate('i=>state.upgrades[0][i]',i))
+    for i in [0,1]:
+        b=page.locator(f'[data-up="{i}"]');before=page.evaluate('i=>[state.upgrades[0][i],state.corium[0],troopUpgradePrice(0,i)]',i)
+        page.evaluate("state.corium[0]+=1000;syncCarrier()")
+        b.tap()
+        assert b.locator('span').inner_text()=='Lv.'+str(before[0]+2)
+        assert page.evaluate('state.corium[0]')==before[1]+1000-before[2]
     capacity=page.locator('[data-up="2"]')
     assert capacity.locator('small').inner_text()=='5 → 7기'
     before=page.evaluate('[state.corium[0],activeTroops(0).length]')
