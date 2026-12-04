@@ -1,0 +1,105 @@
+{
+  "engine": "webkit",
+  "version": "26.5",
+  "viewport": "844x390 DPR1",
+  "fullRoster": false,
+  "measuredFramesPerScene": 72,
+  "scenes": [
+    {
+      "stage": 1,
+      "orbit": false,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 8,
+      "p99FrameMs": 146,
+      "low1Fps": 6.8,
+      "fps": 19.4,
+      "p95FrameMs": 120,
+      "p95DrawMs": 8,
+      "over33ms": 60
+    },
+    {
+      "stage": 1,
+      "orbit": true,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 70,
+      "p99FrameMs": 168,
+      "low1Fps": 6,
+      "fps": 18,
+      "p95FrameMs": 128,
+      "p95DrawMs": 20,
+      "over33ms": 58
+    },
+    {
+      "stage": 7,
+      "orbit": false,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 5,
+      "p99FrameMs": 62,
+      "low1Fps": 16.1,
+      "fps": 52.3,
+      "p95FrameMs": 31,
+      "p95DrawMs": 4,
+      "over33ms": 2
+    },
+    {
+      "stage": 7,
+      "orbit": true,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 51,
+      "p99FrameMs": 218,
+      "low1Fps": 4.6,
+      "fps": 25.6,
+      "p95FrameMs": 79,
+      "p95DrawMs": 10,
+      "over33ms": 47
+    },
+    {
+      "stage": 13,
+      "orbit": false,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 2,
+      "p99FrameMs": 30,
+      "low1Fps": 33.3,
+      "fps": 57.6,
+      "p95FrameMs": 23,
+      "p95DrawMs": 2,
+      "over33ms": 0
+    },
+    {
+      "stage": 13,
+      "orbit": true,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 13,
+      "p99FrameMs": 69,
+      "low1Fps": 14.5,
+      "fps": 26.4,
+      "p95FrameMs": 53,
+      "p95DrawMs": 14,
+      "over33ms": 56
+    },
+    {
+      "stage": 20,
+      "orbit": false,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 2,
+      "p99FrameMs": 100,
+      "low1Fps": 10,
+      "fps": 49.7,
+      "p95FrameMs": 27,
+      "p95DrawMs": 2,
+      "over33ms": 1
+    },
+    {
+      "stage": 20,
+      "orbit": true,
+      "heapBytes": null,
+      "syntheticInputToDrawP95Ms": 43,
+      "p99FrameMs": 118,
+      "low1Fps": 8.5,
+      "fps": 27,
+      "p95FrameMs": 63,
+      "p95DrawMs": 14,
+      "over33ms": 46
+    }
+  ]
+}
