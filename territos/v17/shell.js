@@ -200,6 +200,25 @@ function battleSummary(match,viewSide=match.viewSide||0){
   const reason=match.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':match.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):match.endReason?.startsWith('round-score')?'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
   return {sides,win,tie,duel,title,reason};
 }
+function showOutcomePopup(){
+  const layer=$('outcomeLayer'),report=battleSummary(state);
+  layer.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
+  $('outcomeMark').innerHTML=report.tie?'=':icon(report.win?'check':'cancel');
+  $('outcomeTitle').textContent=report.title;
+  updateHUD();layer.showModal();
+  $('openBattleReport').focus({preventScroll:true});
+}
+function openBattleReport(){
+  const layer=$('outcomeLayer');
+  if(!layer.open||LandscapeGate.blocked())return;
+  layer.close();showMenu('result');
+  const title=pane.querySelector('.battleReport h2');
+  title.tabIndex=-1;title.focus({preventScroll:true});
+  if(state.archiveRecorded){state.archiveRecorded=false;toast('아카이브에 작전 기록이 추가됐습니다')}
+}
+$('outcomeLayer').onclick=openBattleReport;
+$('outcomeLayer').oncancel=event=>{event.preventDefault();openBattleReport()};
+
 function showBattleReport(pane){
   const report=battleSummary(state),[home,away]=report.sides;
   const number=n=>Math.round(n).toLocaleString('ko-KR');
