@@ -447,19 +447,35 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 .skillCard,[data-skills]{-webkit-touch-callout:none;user-select:none}
 .missionRewardHeading,.reportRoutes,.rewardAmounts{display:flex;align-items:center;gap:10px}
 .missionRewardHeading button,.rewardReturn{background:#132934;color:#e3d094;border:1px solid #456064;border-radius:4px;font-size:12px;padding:4px 8px}
+#rewardPreview{position:relative;min-width:44px;min-height:40px;display:grid;place-items:center;padding:0;border:0;background:transparent}
+#rewardPreview span{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;border:1px solid #577177;border-radius:3px;background:#132934;color:#f3d899;font-size:10px;line-height:14px;padding:0 3px}
+#rewardPreview span svg{width:9px;height:9px}
 .missionRewardHeading svg{width:13px;height:13px;vertical-align:middle}
 .routeRow button.lockedMission{opacity:.45}
-#rewardDialog{width:min(420px,80vw);max-height:82dvh;overflow:auto;border:1px solid #73918d;border-radius:7px;color:var(--ink,#eef2e7);background:#10232c;padding:15px 18px}
+#rewardDialog{width:min(420px,80vw);max-height:82dvh;overflow:auto;border:1px solid #73918d;border-radius:7px;color:#e6efef;background:#10232c;padding:15px 18px}
 #rewardDialog::backdrop{background:#06131bc2}
 #rewardDialog header,#rewardDialog footer{display:flex;align-items:center;gap:7px}
 #rewardDialog header{justify-content:space-between;border-bottom:1px solid #3a525a;padding-bottom:7px}
-#rewardDialog h2{font-size:19px;margin:0}
+#rewardDialog h2{color:#f5f9ef;font-size:19px;margin:0}
 #rewardDialog footer{flex-wrap:wrap;margin-top:12px}
 #rewardDialog button,.reportRoutes button:not(.primary){border:1px solid #52686a;background:#1b333c;color:#e4eddb;padding:6px 10px}
-#rewardDialog p{font-size:14px;margin:9px 0}#rewardDialog small{font-size:11px;color:#b8cdca}
+#rewardDialog p{color:#d3e1e3;font-size:14px;margin:9px 0}#rewardDialog small{font-size:11px;color:#b8cdca}
 .rewardMembers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
 .rewardMembers>div{display:grid;justify-items:center;gap:2px;background:#1e353c;padding:5px 2px;text-align:center}
 .rewardMembers .ownFleet{box-shadow:inset 0 -2px #bbd781}
 .rewardMembers img,.unlockIdentity img{width:38px;height:38px;object-fit:cover}.rewardMembers b{font-size:12px}.rewardMembers small{font-size:10px}
 .unlockIdentity{display:flex;align-items:center;gap:9px;margin-top:10px}
 .rewardAmounts b{color:#efd292}.packs .featuredSupply{outline:2px solid #bfd487}.packs details p{max-width:32em;font-size:12px}
+
+#cinemaSkip:not([hidden]){position:fixed;inset:0;z-index:24;width:100%;height:100%;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 0 max(13dvh,24px);border:0;border-radius:0;background:linear-gradient(0deg,#071a26af,transparent 34%,transparent);color:#f7f9ed;text-shadow:0 2px 6px #061822}
+#cinemaSkip small{color:#d3ed94;font-size:11px;letter-spacing:.21em}#cinemaSkip strong{font-size:clamp(18px,3vw,26px)}
+#cinemaSkip span{position:absolute;right:max(6vw,env(safe-area-inset-right));bottom:5dvh;font-size:12px}
+.fieldReel #hud,.fieldReel #fieldLocation{opacity:.42;pointer-events:none}
+
+#modal button.executing{color:#e0f4bb;box-shadow:inset 0 -2px #cee998}
+
+body:has(#aimCancel[data-skill=C09]:not([hidden])) :is(#left,#hud,#readyBtn,#fieldLocation){pointer-events:none;opacity:.55}
+.eliteDock [data-status="PHASE LOCKED"]{color:#91a4a6}
+
+.fieldReel[data-result-scores] #hud{opacity:1}
+[data-result-scores="0"] #score0 .oreRead,[data-result-scores="1"] #score1 .oreRead,[data-result-scores="both"] .oreRead{color:#fff2b0;text-shadow:0 0 9px #dc96b8}

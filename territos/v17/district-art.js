@@ -88,10 +88,30 @@ const DistrictArt=(()=>{
     if(e.reduced||globalThis.CORIUM_VIEW?.particles===false)return;
     const {ambient:kind,light}=kit(e.stage),s=e.scale;
     g.save();g.fillStyle=light;g.strokeStyle=light;
-    for(let i=0;i<9;i++){
+    const low=globalThis.CORIUM_VIEW?.quality==='low',count=low?4:9;
+    for(let i=0;i<count;i++){
       const phase=(time*(.085+(i%3)*.017)+i*.618+e.stage*.23)%1;
       const angle=i*2.4+e.stage*.31,off=e.point(3.5+Math.cos(angle)*(4.25+phase*.22),3.5+Math.sin(angle)*4.6);
       const at=(i+e.stage)%4;
+      const wave=Math.sin(Math.PI*phase),drift=Math.sin(i+phase*6.28);
+      if(kind==='harbor'){
+        const p=e.point(...edgePoint(at,(i*1.73+.2)%7,.72+phase*.63));
+        g.globalAlpha=.27*wave;g.lineWidth=1.4*s;g.beginPath();
+        g.ellipse(p.x,p.y+14*s,(7+phase*17)*s,(2+4*phase)*s,i%2*.16,.20,2.82);g.stroke();
+      }else if(kind==='dust'){
+        const a=e.point(...edgePoint(at,i*.83,.28+phase*.12));
+        g.globalAlpha=.18*wave;g.drawImage(mist(kind),a.x-9*s,a.y+(phase*8-3)*s,(22+phase*32)*s,8*s);
+        if(!low){g.globalAlpha=.56*wave;g.fillRect(a.x+7*drift*s,a.y+phase*14*s,2*s,1.4*s)}
+      }else if(kind==='spores'){
+        const p=e.point(...edgePoint(at,.33+i*.74,.26));
+        g.globalAlpha=.52*wave;g.fillStyle=i%2?'#b9db8b':'#7ba775';
+        g.beginPath();g.moveTo(p.x,p.y);g.quadraticCurveTo(p.x+5*s,p.y-(7+drift*3)*s,p.x+(9+drift*2)*s,p.y-6*s);
+        g.quadraticCurveTo(p.x+5*s,p.y-2*s,p.x,p.y);g.fill();g.fillStyle=light;
+      }else{
+        const a=e.point(...edgePoint(at,.4+i*.66,.12)),b=e.point(...edgePoint(at,.85+i*.66,.23));
+        g.globalAlpha=(e.state?.environment?.warning ? .33 : .20)*wave;g.lineWidth=s*1.6;
+        g.beginPath();g.moveTo(a.x,a.y);g.lineTo(a.x+(b.x-a.x)*.38,a.y-3*s);g.lineTo(b.x,b.y);g.stroke();
+      }
       if(kind==='harbor'){
         if(i<4){
           const p=e.point(...edgePoint(at,1.6+.2*i,.38));

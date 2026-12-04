@@ -33,7 +33,9 @@ const TerritosWorld = (() => {
     const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
     const impulse=(!showcase&&!reduced&&typeof SignatureFX!=='undefined')?SignatureFX.camera(scene,time):{x:0,y:0};
-    const scale=fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx)+impulse.x,oy=fit.y+(showcase?0:cam.dy)+impulse.y;
+    const sequence=!showcase&&typeof BattleCinema!=='undefined'&&BattleCinema.at(scene);
+    const arrival=sequence?.kind==='launch'?1-ease(sequence.age/sequence.span):0;
+    const scale=(1-.15*arrival)*fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx)+impulse.x,oy=fit.y+(showcase?0:cam.dy)+impulse.y;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const relief=TerrainRelief.forStage(number);
     function plane(x,y){
@@ -67,7 +69,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,rotation,time,reduced,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
+    return {scale,rotation,time,reduced,sequence,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.gridPoint,pick:terrain.pickGrid}}
@@ -77,7 +79,9 @@ const TerritosWorld = (() => {
     const sn=Math.sin(a),cs=Math.cos(a),radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
     const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.plane(wx,wy);
     const yaw=Math.PI/4-(travel.site+env.rotation)*Math.PI/2;
-    return {...at,y:at.y-16*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
+    const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
+    at.x+=(side?1:-1)*89*entering*env.scale;
+    return {...at,y:at.y-(16+22*entering)*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift,roll:travel.roll,thrust:travel.power,reduced:env.reduced};
   }
   function hatchPoint(e,side) {
@@ -167,7 +171,11 @@ const TerritosWorld = (() => {
     const scale=e.scale*(trooper?CombatArt.troopSize:1),base=CombatArt.foot(e,pose.x,pose.y,trooper?(u.lane??u.variant):null);
     const entryAge=time-u.entryAt;
     const passage=!trooper&&!showcase&&!e.reduced&&entryAge>=0&&entryAge<.58&&!u.strike&&!u.impact&&u.stepAt==null?passagePoint(e,u,time,true,entryAge):null;
-    const p=passage||base;
+    let p=passage||base;
+    if(trooper&&e.sequence?.kind==='launch'){
+      const door=hatchPoint(e,u.side),fraction=ease((e.sequence.age-.75-(u.variant||0)*.09)/.78);
+      p={x:door.x+(base.x-door.x)*fraction,y:door.y+(base.y-door.y)*fraction};
+    }
     return {depth:passage?Math.max(TerritosWorld.pose(e,u.side).y+.1,p.y):p.y,draw(){
       if(!showcase && !trooper){
         const mine=u.side===0, active=u===selection;
@@ -219,7 +227,7 @@ const TerritosWorld = (() => {
       if(!showcase&&!trooper){
         actorPose.guard=u.order?.kind==='guard'&&(e.state.phase==='command'||currentCommand(u)==='guard');
         const skillPose=typeof SignatureFX!=='undefined'&&SignatureFX.pose(u,time,e);
-        if(skillPose){actorPose.signature=skillPose.angles;if(skillPose.face)dir=skillPose.face}
+        if(skillPose){actorPose.signature=skillPose.angles;if(skillPose.evading){actorPose.walk=0;actorPose.phase=0}if(skillPose.face)dir=skillPose.face}
       }
       if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
@@ -337,8 +345,19 @@ const TerritosWorld = (() => {
     }
   }
   function commandMarks(g,e,scene,time){
-    if(scene.phase!=='command')return;
     const s=e.scale;
+    for(const u of scene.captains){
+      const cue=typeof Feedback!=='undefined'&&Feedback.orders?.get(u);
+      if(!cue||!u.live)continue;
+      const t=(time-cue.at)/.5;if(t<0||t>=1)continue;
+      const pos=CombatArt.position(u,time),p=e.point(pos.x,pos.y);
+      g.save();g.translate(p.x,p.y);g.scale(s,s);g.globalAlpha=1-t;
+      g.lineWidth=cue.kind==='dispatch'?2.8:1.7;g.strokeStyle=cue.kind==='cancel'?'#b2b8c0':cue.kind==='complete'?'#acf6d3':'#faf1a6';
+      const r=e.reduced?14:cue.kind==='focus'?23-10*t:12+10*t;
+      for(let j=0;j<4;j++){g.beginPath();g.ellipse(0,1,r,r*.41,0,j*Math.PI*.5+.08,j*Math.PI*.5+1.18);g.stroke()}
+      g.restore();
+    }
+    if(scene.phase!=='command')return;
     g.save();g.textAlign='center';g.lineJoin='round';g.lineWidth=3;
     g.font='bold '+Math.max(13,15*s)+'px system-ui';
     for(const cp of scene.captains){
@@ -462,10 +481,49 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
+  const passiveDirection={
+    cooperation:['network','#94e7ff','owner'],plunder:['cargo','#eeb6ff','return'],resonance:['sap','#8af4be','owner'],
+    sacrifice:['shield','#b5e9ff','owner'],pursuit:['turn','#ffde9f','target'],splash:['shards','#ffad78','target'],
+    suppression:['locks','#fbc578','target'],aid:['cross','#b3ffd0','target'],
+    screen:['screen','#96e1e8','target'],brace:['plates','#a6d4ed','owner'],shell:['shell','#c5e7ff','owner'],
+    linked:['sight','#92ddfd','target'],drill:['teeth','#ffc879','target'],charge:['drive','#ffab70','target'],
+    sight:['scope','#d0eafa','target'],cargo:['crate','#e5bcff','target'],finish:['cut','#ffac9c','target'],
+    lone:['focus','#ffdcba','owner'],mine:['crystal','#dcacff','owner'],rage:['flare','#ffc2a1','owner'],
+    medic:['pulse','#a1ffd7','target'],workshop:['wrench','#ffe1ab','target'],root:['roots','#a7f6aa','owner']
+  };
+  function passiveSignal(g,e,c,source,target,t){
+    const art=passiveDirection[c.type];if(!art)return;
+    const [mark,color,anchor]=art,k=e.reduced?.5:t,s=e.scale;
+    const q=anchor==='target'?target:anchor==='return'?{x:target.x+(source.x-target.x)*k,y:target.y+(source.y-target.y)*k}:source;
+    g.save();g.globalAlpha*=Math.min(1,(1-t)*3);g.translate(q.x,q.y);g.scale(s,s);
+    g.strokeStyle=color;g.fillStyle=color;g.lineWidth=1.65;g.lineJoin='round';
+    const line=(...v)=>{g.beginPath();g.moveTo(v[0],v[1]);for(let i=2;i<v.length;i+=2)g.lineTo(v[i],v[i+1]);g.stroke()};
+    const ring=(x,y,w,h)=>{g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.stroke()};
+    const r=8+k*8;
+    switch(mark){
+      case 'network':for(const d of [-1,1]){line(0,-5,d*12,-11,d*14,-16);g.fillRect(d*14-1,-17,3,3)}break;
+      case 'cargo':case 'crystal':for(let j=0;j<(mark==='cargo'?3:1);j++){const x=(j-1)*4,y=-9-k*15-j*3;line(x,y-4,x+3,y,x,y+4,x-3,y,x,y-4)}break;
+      case 'sap':case 'roots':for(const d of [-1,1]){line(d*r,1,d*6,-4,d*3,-12,0,-16-k*10);if(mark==='roots')line(d*15,3,d*9,-2,d*12,-5)}break;
+      case 'shield':line(-10,-24,0,-27,10,-24,9,-14,0,-7,-9,-14,-10,-24);break;
+      case 'turn':case 'drive':for(const d of [-1,1])line(-d*r,-7,d*2,-15,d*8,-15,d*5,-19);break;
+      case 'shards':case 'teeth':case 'flare':for(let j=0;j<(mark==='teeth'?5:3);j++){const a=j*2.4,kx=Math.cos(a)*r,ky=Math.sin(a)*r;line(kx*.4,-16+ky*.4,kx,-16+ky,mark==='flare'?kx*.3:kx+2,-18+ky)}break;
+      case 'locks':for(const d of [-1,1])line(d*r,-9,d*r,-2,d*4,0);break;
+      case 'cross':case 'pulse':line(-5,-17-k*8,5,-17-k*8);line(0,-22-k*8,0,-12-k*8);if(mark==='pulse')ring(0,-11,r,4);break;
+      case 'screen':line(-r,-5,-r,-22,0,-29,r,-22,r,-5);break;
+      case 'plates':case 'shell':for(let j=0;j<3;j++){const y=-22+j*5;line(-8-j*k,y,mark==='shell'?1:6,y+3,10+j*k,y-2)}break;
+      case 'sight':case 'scope':ring(0,-18,r*.64,r*.64);line(-r,-18,-4,-18);line(4,-18,r,-18);if(mark==='scope')line(0,-18-r,0,-22);break;
+      case 'crate':line(-7,-10,-7,-18,0,-21,7,-18,7,-10,0,-7,-7,-10);line(0,-15,0,-7);break;
+      case 'cut':line(-r,-5,r,-29);line(-6,-7,8,-24);break;
+      case 'focus':for(const d of [-1,1])line(d*r,-26,d*(r-4),-26,d*(r-6),-22);break;
+      case 'wrench':line(-7,-7,3,-17,2,-22,6,-24,5,-20,9,-18,12,-21,12,-16,7,-13,-5,-5);break;
+    }
+    g.restore();
+  }
   function passiveArt(g,e,cues,time){
     for(const c of cues){
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
       if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
+      passiveSignal(g,e,c,q,p,t);
       const loot=c.type==='plunder',s=e.scale;
       const role=RolePassives.get(c.unit.role);
       if(role&&role.id===c.type){
@@ -514,6 +572,34 @@ const TerritosWorld = (() => {
     }
     return moveOverlay;
   }
+  function outcomeArt(g,e){
+    const reel=e.sequence;if(reel?.kind!=='result'||e.reduced)return;
+    const scene=e.state,t=reel.age,s=e.scale;
+    g.save();
+    for(const side of [0,1]){
+      const sunk=scene.carrierHP[side]<=0,ore=scene.endReason?.includes('goal')&&(scene.winner===side||scene.winner===2);
+      const fallen=scene.captains.find(u=>u.side===side&&u.isSquadCaptain&&u.fell);
+      if(!sunk&&!ore&&!fallen)continue;
+      const anchor=sunk||ore?pose(e,side):e.point(fallen.x,fallen.y),count=sunk?3:1;
+      for(let i=0;i<count;i++){
+        const age=t-i*.18;if(age<0||age>.67)continue;
+        const f=age/.67,dx=sunk?(i-1)*33*s:0,x=anchor.x+dx,y=anchor.y-(sunk?11+i*4:4)*s;
+        const r=(sunk?32:ore?43:18)*s,ink=sunk?'255,165,99':ore?'223,153,255':'255,212,132';
+        const glow=g.createRadialGradient(x,y,0,x,y,r);
+        glow.addColorStop(0,'rgba('+ink+','+(.65*(1-f))+')');glow.addColorStop(1,'rgba('+ink+',0)');
+        g.fillStyle=glow;g.fillRect(x-r,y-r,2*r,2*r);
+        g.strokeStyle='rgba('+ink+','+(.85*(1-f))+')';g.lineWidth=(sunk?2.4:1.8)*s;
+        g.beginPath();g.ellipse(x,y,r*(.2+f),r*.36*(.2+f),0,0,2*Math.PI);g.stroke();
+        if(sunk)for(let n=0;n<6;n++){
+          const a=(n*2.4+i)*1.16,v=(13+n*4)*s;
+          g.fillStyle=n%2?'#edc590':'#564943';g.globalAlpha=1-f;
+          g.fillRect(x+Math.cos(a)*v*f,y+Math.sin(a)*v*.32*f-Math.sin(f*Math.PI)*v,3*s,2*s);
+        }
+        g.globalAlpha=1;
+      }
+    }
+    g.restore();
+  }
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
     const gate=showcase && $('authGate');
@@ -528,9 +614,10 @@ const TerritosWorld = (() => {
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
       const impactAge=time-(current.hullHits?.[side]?.at??-10);
       const kick=!e.reduced&&impactAge>=0&&impactAge<.22?Math.sin(Math.PI*impactAge/.22)*(1-impactAge/.22)*3*s:0;
-      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
+      const sink=!showcase&&current.carrierHP[side]<=0?clamp((time-current.elapsed)/1.15):0;
+      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick+sink*s*20,roll:p.roll+sink*.095,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
         integrity:showcase?1:current.carrierHP[side]/current.carrierMaxHP,impacts:showcase?[]:current.hullImpacts?.[side],
-        overSea:sectorFor(number).terrain==='quay'})};
+        sinking:sink,overSea:sectorFor(number).terrain==='quay'})};
     });
     for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.base(g,terrain);
@@ -563,10 +650,17 @@ const TerritosWorld = (() => {
       let preview;
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
-        for(const p of attackCells(planning?plannedOrigin(selection,'skill/'+skill.id):selection,skill.range)){
+        const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
+        const cells=skill.effect==='evade'?neighbors(origin.x,origin.y).filter(p=>p.x>=0&&p.y>=0&&p.x<8&&p.y<8):attackCells(origin,skill.range);
+        if(skill.effect==='evade')tileLine(g,e,origin.x,origin.y,'#fff2bc','#ffdc761a');
+        for(const p of cells){
           const target=SeasonActives.targetAt(selection,skill,p);
           const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id,planning);
           tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
+          if(usable&&skill.effect==='evade'){
+            const a=e.point(origin.x,origin.y),b=e.point(p.x,p.y),size=5*e.scale;
+            g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.beginPath();g.moveTo(-size,-size);g.lineTo(size,0);g.lineTo(-size,size);g.strokeStyle='#e1ffb3';g.lineWidth=2*e.scale;g.stroke();g.restore();
+          }
         }
         const aim=pointer.preview;
         if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,planning)){
@@ -708,7 +802,7 @@ const TerritosWorld = (() => {
       regionEffects(g,e,current,time);
       skillLabels(g,e,current,time,w,h);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
-      g.globalAlpha=1;shadeEdges(g,w,h);
+      g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }
   return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};

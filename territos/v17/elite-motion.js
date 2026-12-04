@@ -22,6 +22,8 @@ const EliteMotion=(()=>{
     if(!sheets.has(code)){const im=loadMotionSheet('./territos/v17/figures/'+code+'-rig.webp');sheets.set(code,im)}
     return sheets.get(code);
   }
+  const parts=new Map();
+  const transforms=Array.from({length:4},()=>new Float64Array(17));
   function draw(g,u,height,now,dir,m={}){
     const fleet=FactionRegistry.get(u.faction),bones=EliteRigData[u.id],sheet=preload(fleet.visuals.rig);
     if(!bones||!sheet.complete||!sheet.naturalWidth)return false;
@@ -51,6 +53,15 @@ const EliteMotion=(()=>{
       -step*.11+knee*.41+fall*.27, -step*.30+knee*.48+fall*.60,step*.22-knee*.85-fall*1.14,
       step*.10+knee*.39+fall*.30, (organic?.038:.023)*shift+step*.07-wind*.07+strike*.15+fall*.47
     ];
+    if((wind||strike)&&!m.signature&&typeof EliteWeapons!=='undefined'){
+      const rig=EliteWeapons.types[EliteWeapons.type(u.id)];
+      if(rig){
+        const impulse=(strike-wind*.68)*(guard?.61:1);
+        angles[0]+=rig[0]*impulse*.31;angles[1]+=rig[0]*impulse;
+        angles[7]+=rig[1]*impulse;angles[8]+=rig[2]*impulse;angles[4]+=rig[3]*impulse;
+        angles[10]+=rig[4]*Math.abs(impulse)*.43;angles[11]-=rig[4]*Math.abs(impulse)*.65;
+      }
+    }
     if(guard){
       // Plant both feet and keep the weapon presented between real intercepts.
       angles[1]+=melee?.15:-.10;angles[2]-=.09;
@@ -63,7 +74,7 @@ const EliteMotion=(()=>{
       angles[1]+=lean*weight;angles[2]-=lean*.35;angles[7]+=arm;angles[8]+=wrist;angles[4]+=brace;
       angles[10]+=bend*.42;angles[11]-=bend*.79;angles[13]+=bend*.36;angles[14]-=bend*.75;
     }
-    const c=[],s=[],xx=[],yy=[];
+    const [c,s,xx,yy]=transforms;
     const crouch=knee*8+(m.signature?.[4]||0)*6+fall*27+settle*2;
     for(let i=0;i<bones.length;i++){
       const [x,y]=bones[i],par=parents[i],a=angles[i];
@@ -80,7 +91,8 @@ const EliteMotion=(()=>{
     for(const i of paint){
       const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
       g.save();g.transform(c[i],s[i],-s[i],c[i],xx[i],yy[i]);
-      g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);g.restore();
+      if(typeof document==='undefined')g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);
+      else g.drawImage(motionCutout(parts,u.id+'/'+i,sheet,sx,sy,w,h,340),l-x,t-y,w,h);g.restore();
     }
     g.restore();return true;
   }

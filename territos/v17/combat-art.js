@@ -1,3 +1,50 @@
+// Profiles describe the equipment in each portrait. Timing comes from the resolved strike.
+const EliteWeapons=(()=>{
+  const rows={
+    union:'shield field baton optic fist twin hammer spear scope auto cannon optic aim coil field rifle tool field tool pistol',
+    black_comet:'shield hook field baton fist twin spear fist scope auto cannon coil hook rifle field pistol tool dart tool coil',
+    astra:'shield living living blade twin spear fist spear bow cannon disc scope vine living living vine living living living living'
+  };
+  // Pelvis, shoulder, wrist, off hand, knee, muzzle height, hand reach; art pixels are at battlefield scale 1.
+  const types={
+    shield:[.30,-.38,.19,-.91,.78,20,10],field:[-.19,-.44,.35,.62,.30,22,12],
+    baton:[.30,-1.02,.80,.32,.48,20,12],optic:[-.26,-.44,.40,.30,.33,26,17],
+    fist:[.48,-.84,-.34,-.59,.72,21,11],twin:[.22,-1.04,.90,.86,.47,23,12],
+    hammer:[.53,-1.18,.71,-.64,.88,24,13],spear:[.39,-.72,-.54,.55,.61,22,21],
+    scope:[-.30,-.28,.18,.38,.56,29,23],auto:[-.21,-.40,.27,.51,.73,24,19],
+    cannon:[-.44,-.31,.28,.71,.86,33,12],aim:[-.12,-.42,.25,.24,.24,27,14],
+    coil:[-.25,-.68,.53,.47,.45,24,13],rifle:[-.16,-.32,.26,.38,.50,24,17],
+    tool:[.16,-.45,.41,.27,.43,20,11],pistol:[-.14,-.57,.39,.11,.31,22,12],
+    hook:[.39,-.89,.74,-.53,.64,22,15],dart:[-.13,-.50,.30,.18,.31,21,12],
+    living:[.29,-.51,.46,-.49,.48,25,14],blade:[.36,-.93,.76,.27,.57,23,16],
+    bow:[-.29,-.61,-.24,.83,.49,28,16],disc:[.28,-.91,.69,.37,.47,23,15],
+    vine:[.34,-.73,.82,-.55,.55,23,17]
+  };
+  const names=new Map();
+  for(const [fleet,line] of Object.entries(rows)){
+    const prefix={union:'U',black_comet:'B',astra:'A'}[fleet];
+    line.split(' ').forEach((name,i)=>names.set(prefix+String(i+1).padStart(2,'0'),name));
+  }
+  function trace(g,type,s,t,weight,color,edge){
+    g.strokeStyle=color;g.fillStyle=edge;g.lineWidth=s*weight*(1-t)+s*.7;
+    const r=s*(6+11*t),a=1-t;
+    if(type==='shield'||type==='fist'||type==='hammer'||type==='baton'){
+      g.beginPath();g.ellipse(0,0,r*.65,r*(type==='hammer'?1.24:.83),0,-1.35,1.35);g.stroke();
+      if(type==='hammer'||type==='fist')for(let i=-1;i<2;i++)g.fillRect(r*(.7-Math.abs(i)*.23),i*r*.77,3*s*a,2*s);
+    }else if(type==='spear'||type==='dart'||type==='bow'){
+      g.beginPath();g.moveTo(-r*1.9,-s*2);g.lineTo(r*.48,0);g.lineTo(-r*1.9,s*2);g.fill();
+    }else if(['twin','blade','hook','disc'].includes(type)){
+      g.beginPath();g.arc(-2*s,0,r,-1.32,.85);g.stroke();
+      if(type==='twin'){g.beginPath();g.arc(-6*s,4*s,r*.78,-1.10,.76);g.stroke()}
+    }else if(['field','optic','coil','living','tool','vine'].includes(type)){
+      g.beginPath();g.moveTo(-r,0);g.bezierCurveTo(-r*.3,-r*.8,r*.2,r*.7,r*.62,0);g.stroke();
+    }else{
+      g.beginPath();g.moveTo(-r,0);g.lineTo(r*(type==='scope'?1.5:.6),0);g.stroke();
+      if(type==='cannon'){g.beginPath();g.ellipse(0,0,r*.5,r,0,0,2*Math.PI);g.stroke()}
+    }
+  }
+  return {type:id=>names.get(id),types,trace};
+})();
 // Combat effects use the match clock and world coordinates, including when the camera turns.
 const CombatArt = (() => {
   const colors = {
@@ -91,6 +138,19 @@ const CombatArt = (() => {
       g.save();g.globalAlpha=alpha;
       g.translate(p.x+direction*ease*4*s,p.y+ease*2*s);
       g.fillStyle='#0b1c236e';g.beginPath();g.ellipse(direction*ease*6*s,1.3*s,(body.id?12:7)*s,(body.id?3:2)*s,0,0,Math.PI*2);g.fill();
+      if(age<1.12&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+        const t=clamp(age/1.12),fleet=body.faction;
+        g.save();g.scale(s,s);g.globalAlpha*=1-t;
+        const count=body.id?8:3;
+        for(let i=0;i<count;i++){
+          const a=i*2.4,dx=Math.cos(a)*(4+t*(body.id?21:9)),dy=Math.sin(a)*t*9;
+          const rise=Math.sin(t*Math.PI)*(6+(i%4)*6),x=dx+direction*t*6,y=dy-rise;
+          g.fillStyle=(colors[fleet]||colors.union)[i%2];
+          if(fleet==='astra'){g.beginPath();g.moveTo(x-3,y);g.quadraticCurveTo(x,y-6,x+4,y-3);g.quadraticCurveTo(x+2,y,x-3,y);g.fill()}
+          else if(fleet==='black_comet'){stroke(g,x,y,x-4*Math.cos(a),y-3*Math.sin(a),'#ffb168',1.8);g.fillRect(x,y,2.5,2)}
+          else{g.save();g.translate(x,y);g.rotate(a*t);g.fillRect(-2,-1,4,2);g.restore()}
+        }g.restore();
+      }
       g.translate(0,-bounce*2*s);g.scale(1,1-.32*ease);
       g.rotate(direction*(.76*ease+.035*Math.sin(fall*Math.PI*2)));
       FigureArt.draw(g,{x:0,y:0,scale:s,unit:body.id?body:null,faction:body.faction,trooper:!body.id,
@@ -104,13 +164,20 @@ const CombatArt = (() => {
   function drawStrike(g,e,sh,subtick=0) {
     const s=e.scale, t=clamp(1-(sh.life-subtick)/sh.duration), melee=sh.kind==='근접';
     const [color,light]=sh.result==='predicted'?['#ffbf5c','#fff5c6']:(colors[sh.faction]||colors.union);
+    const type=EliteWeapons.type(sh.eliteId),weapon=EliteWeapons.types[type];
     const a=foot(e,sh.x,sh.y,sh.lane),b=foot(e,sh.tx,sh.ty,sh.targetLane);
-    a.y-=(sh.lane==null?26:17*troopSize)*s;b.y-=(sh.targetLane==null?25:16*troopSize)*s;
+    if(weapon)a.x+=Math.sign(b.x-a.x)*weapon[6]*s;
+    a.y-=(weapon?weapon[5]:sh.lane==null?26:17*troopSize)*s;b.y-=(sh.targetLane==null?25:16*troopSize)*s;
     const vx=b.x-a.x,vy=b.y-a.y,distance=Math.max(s,Math.hypot(vx,vy));
     const nx=vx/distance,ny=vy/distance, weight=(sh.lane==null?1:.56)*(sh.result==='intercept'?.66:sh.result==='graze'?.55:1);
     const instant=!melee&&sh.lane==null;
     g.save();g.lineCap='round';
-    if(melee){
+    if(weapon){
+      const contact=melee?b:a;
+      g.save();g.translate(contact.x,contact.y);g.rotate(Math.atan2(vy,vx));
+      g.globalAlpha*=1-t;EliteWeapons.trace(g,type,s,t,weight,color,light);g.restore();
+    }
+    if(melee&&(!weapon||['twin','blade','baton','hook'].includes(type))){
       // A tapered blade ribbon sweeps across the space between the attacker and target.
       const reach=Math.min(distance*.55,22*s),cx=b.x-nx*reach*.55,cy=b.y-ny*reach*.55;
       const angle=Math.atan2(vy,vx),sweep=-1.22+2.35*t;
@@ -118,7 +185,7 @@ const CombatArt = (() => {
       g.globalAlpha=Math.min(1,(1-t)*2.2);g.fillStyle=color;
       g.beginPath();g.arc(0,0,reach+4*s*weight,-1.5,sweep);g.arc(0,0,Math.max(0,reach-s),sweep,-1.5,true);g.closePath();g.fill();
       g.strokeStyle=light;g.lineWidth=2.2*s;g.beginPath();g.arc(0,0,reach+4*s*weight,Math.max(-1.5,sweep-.78),sweep);g.stroke();
-    }else{
+    }else if(!melee){
       const travel=instant?1:clamp(t/.63),tail=instant?clamp(t*2):Math.max(0,travel-.33);
       const sx=a.x+vx*tail,sy=a.y+vy*tail;
       const tx=a.x+vx*travel,ty=a.y+vy*travel;

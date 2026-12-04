@@ -18,6 +18,7 @@ const SeasonActives=(()=>{
   define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
   define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,2,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
   define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,2,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
+  define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 선택한 상하좌우 빈칸으로 즉시 한 칸 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
   define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,2,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
   define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,2,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
   define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,2,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
@@ -50,6 +51,7 @@ const SeasonActives=(()=>{
     if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     switch(s.effect){
+      case 'evade':return dist(u,t)===1&&!current(u,'bind')&&vacancy(t);
       case 'dash':return dashPath(u,t);
       case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
       case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
@@ -80,6 +82,22 @@ const SeasonActives=(()=>{
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
     }else{t.ix=from.x;t.iy=from.y;if(t.mode==='mining'){t.mode='to';t.progress=0}}
     t.x=p.x;t.y=p.y;t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
+  }
+  function evade(u,t,cue){
+    const from=CombatArt.position(u,state.elapsed),aim=u.order?.to||u.guardFocus;
+    cue.src={x:from.x,y:from.y};
+    cue.heading=aim&&dist(u,aim)?{x:aim.x-u.x,y:aim.y-u.y}:{x:0,y:u.side?1:-1};
+    const first=u.actionIndex||0;
+    if(currentCommand(u)==='move')u.actionAt=null;
+    if(u.commands)u.commands=u.commands.filter((cmd,i)=>i<first||cmd!=='move');
+    for(const ally of state.captains){
+      if(ally!==u&&ally.exchangeLeader!==u)continue;
+      ally.exchangeLeader=null;ally.exchangeAt=null;ally.route=[];ally.walkSlots=[];ally.walkIndex=0;ally.passing=false;
+      if(ally.motion){stopMotion(ally);ally.motion.goal=null;ally.motion.arrived=false;ally.motion.remaining=0}
+    }
+    if(u.order)delete u.order.forecastUntil;
+    u.x=t.x;u.y=t.y;u.sx=from.x;u.sy=from.y;u.stepAt=state.elapsed;u.stepDuration=.19;
+    state.formationDirty=true;
   }
   function status(t,s){
     const effects=t.activeEffects??={};const old=effects[s.effect];
@@ -117,6 +135,7 @@ const SeasonActives=(()=>{
       case 'cover':for(const v of friends)status(v,{...s,source:u});break;
       case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
+      case 'evade':evade(u,t,cue);row(s).moves++;break;
       case 'dash':relocate(u,t);row(s).moves++;break;
       case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);cue.arrival=from;row(s).moves+=2;break}
       case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
@@ -182,11 +201,35 @@ const SeasonActives=(()=>{
     if(s.target==='area'||s.target==='tile')return p;
     return [body,...living().filter(v=>!dist(v,p))].find(v=>v&&((v.side===u.side)===(s.target==='ally'))&&!v.foreman);
   }
+  function evadeDanger(u,p,enemies){
+    let danger=state.environment?.warning&&RegionEnvironment.inside(p,state.environment.warning)?5:0;
+    for(const z of state.zones)if(z.source.side!==u.side&&['bomb','orbital'].includes(z.effect)&&inArea(z,p,z.s.radius))danger+=4;
+    for(const foe of enemies){
+      if(inHomeBerth(foe)||!lineOfSight(foe,p))continue;
+      if(foe.id&&attackDistance(foe,p)<=FieldAbilities.stat(foe,'rng'))danger+=attackDistance(foe,p)<=1?2:1;
+      else if(!foe.id&&dist(foe,p)===1)danger+=.5;
+    }
+    return danger;
+  }
+  function react(u,enemies){
+    if(state.phase!=='action'||state.elapsed<(u.nextEvasionThink||0)||FieldAbilities.status(u,'C09').name!=='READY')return;
+    u.nextEvasionThink=state.elapsed+(stage<6?1.65:stage<16?1.15:.82)+(u.id.charCodeAt(2)%4)*.10;
+    const risk=evadeDanger(u,u,enemies);if(risk<(stage<6?2.5:2))return;
+    let best=null,lowest=risk;
+    for(const t of neighbors(u.x,u.y)){
+      if(!FieldAbilities.valid(u.side,u,t,'C09'))continue;
+      const value=evadeDanger(u,t,enemies);
+      if(value<lowest){best=t;lowest=value}
+    }
+    if(best&&risk-lowest>=1)FieldAbilities.playerSkill(u.side,u,best,'C09');
+  }
   function ai(){
     if(state.elapsed<(state.nextSkillThink||0))return;state.nextSkillThink=state.elapsed+.65;
     for(const u of state.captains){
-      if(!u.live||u.commandComplete||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
+      if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
+      if(u.activeSkills.includes('C09'))react(u,enemies);
+      if(u.commandComplete)continue;
       for(const base of FieldAbilities.activeList(u)){
         if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;
         const s=configured(base);

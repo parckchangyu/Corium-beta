@@ -6,7 +6,7 @@ for(const unit of UNITS)unit.cost=roundEliteCost(unit.cost);
 FactionRegistry.validate();
 const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:false});
 const BATTLE_STEP=.05;
-const CFG={command:30,action:15,goal:3000,tokenSwapCost:300,roundLimit:30,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={command:30,action:15,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -36,7 +36,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.131',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.141',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -200,7 +200,7 @@ function deployElite(side,id,t){
   if(index<0 || !canRedeploy(side,id) || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
   const cost=deployCost(side,id);
   if(state.corium[side]<cost)return false;
-  const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
+  const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;cp.isSquadCaptain=state.squadIds[side][0]===id;
   if(state.withdrawals[side][id])state.withdrawals[side][id].discount=false;
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
@@ -257,9 +257,11 @@ function movementRoutes(cp,allowFriendlyTransit=true){
 function recordCommand(cp,key){
   const keys=cp.commands??=[];
   if(!keys.includes(key))keys.push(key);
+  if(typeof Feedback!=='undefined')Feedback.order(cp,'queue',key);
 }
 function cancelCommand(cp,key){
   cp.commands=(cp.commands||[]).filter(k=>k!==key);
+  if(typeof Feedback!=='undefined')Feedback.order(cp,'cancel',key);
   if(key==='move'){cp.route=[];cp.holdOrdered=false}
   else if(key==='attack'||key==='guard')cp.order=null;
   else if(cp.skillTargets)delete cp.skillTargets[key];
@@ -791,7 +793,7 @@ function damageCarrier(source,side,power){
   if(impacts.length>=16)impacts.shift();
   impacts.push(hit);
 }
-function commandStart(){state.round++;RegionEnvironment.begin();state.phase='command';state.left=30;state.ready=[false,false];state.carrierOrder=[null,null];draw(0);draw(1);for(let cp of state.captains){cp.suppressionActive=cp.suppressedRound===state.round?state.round:null;cp.commands=[];cp.commandComplete=false;cp.skillTargets={};cp.exchangeLeader=null;cp.actionAt=null;cp.actionIndex=0;cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;cp.guardFocus=null;cp.route=[];cp.holdOrdered=false;cp.walkIndex=0;cp.moving=false}if(typeof focusPendingElite==='function')focusPendingElite(true);else phasePanels();toast(`ROUND ${state.round} · 커맨드`);updateHUD()}
+function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;RegionEnvironment.begin();state.phase='command';state.left=30;state.ready=[false,false];state.carrierOrder=[null,null];draw(0);draw(1);for(let cp of state.captains){cp.suppressionActive=cp.suppressedRound===state.round?state.round:null;cp.commands=[];cp.commandComplete=false;cp.skillTargets={};cp.exchangeLeader=null;cp.actionAt=null;cp.actionIndex=0;cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;cp.guardFocus=null;cp.route=[];cp.holdOrdered=false;cp.walkIndex=0;cp.moving=false}if(typeof focusPendingElite==='function')focusPendingElite(true);else phasePanels();toast(`ROUND ${state.round} · 커맨드`);updateHUD()}
 function end(){
   if(state.winner!==null)return;
   const [home,away]=state.corium,reached=Math.max(home,away)>=CFG.goal;
@@ -801,11 +803,20 @@ function end(){
     state.winner=state.carrierHP.every(hp=>hp<=0)?2:state.carrierHP[0]<=0?1:0;
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
   }
+  const fallen=state.captainLoss||0;
+  if(fallen){
+    const defeated=fallen|(state.carrierHP[0]<=0?1:0)|(state.carrierHP[1]<=0?2:0);
+    state.winner=defeated===3?2:defeated===1?1:0;
+    state.endReason=fallen===3?'both-captains-lost':defeated===3?'mutual-elimination':'captain-fallen';
+  }
   state.phase='ended';
-  if(state.carrierHP.some(hp=>hp<=0)){resultStarted=performance.now();audio('sinking')}
+  resultStarted=performance.now();
+  if(state.carrierHP.some(hp=>hp<=0))audio('sinking');
   hidePanels();
-  if(typeof showOutcomePopup==='function')showOutcomePopup();else showMenu('result');
-  audio(state.winner===state.viewSide?'win':'close');
+  if(typeof showOutcomePopup==='function'){
+    if(typeof BattleCinema!=='undefined')BattleCinema.begin('result',showOutcomePopup);else showOutcomePopup();
+  }else showMenu('result');
+  audio(state.winner===2?'drawResult':state.winner===state.viewSide?'win':'lossResult');
 }
 function neighbors(x,y){return [{x:x+1,y},{x:x-1,y},{x,y:y+1},{x,y:y-1}]};function shortest(from,to){if(from.x===to.x&&from.y===to.y)return null;let q=[from],visited=new Set([`${from.x},${from.y}`]),parents={};for(let i=0;i<q.length;i++){let v=q[i];for(let n of neighbors(v.x,v.y)){let k=`${n.x},${n.y}`;if(!valid(n.x,n.y)||visited.has(k))continue;visited.add(k);parents[k]=v;if(n.x===to.x&&n.y===to.y){let step=n;while(parents[`${step.x},${step.y}`]&&!(parents[`${step.x},${step.y}`].x===from.x&&parents[`${step.x},${step.y}`].y===from.y))step=parents[`${step.x},${step.y}`];return step}q.push(n)}}return null}
 // Mines and terrain are fixed for a match. A reverse distance field routes every
@@ -930,6 +941,10 @@ function troopStep(t,dt,eliteHits,hits,workers){
 function factionOf(unit) {
   return unit.faction || (state.teams[unit.side]);
 }
+function weaponCue(source,fallback,guard=false){
+  const type=source.id&&typeof EliteWeapons!=='undefined'&&EliteWeapons.type(source.id);
+  return type?(guard?'guard/':'weapon/')+type:guard?(fallback==='slash'?'guardBlade':'guardShot'):fallback;
+}
 function animateStrike(source,target,counter=false,aim=null,result=null) {
   const now=state.elapsed, kind=source.attack_type || '사격';
   if(!source.id && now-source.strike?.at<.09)return;
@@ -938,7 +953,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
   source.strike={at:now,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
-  shots.push({x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
+  shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter,result});
   const impact=CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
@@ -946,6 +961,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
 function leaveBody(unit,source) {
   if(unit.fell)return;
   unit.fell=true;
+  if(unit.isSquadCaptain&&unit.curhp<=0)state.captainLoss=(state.captainLoss||0)|(1<<unit.side);
   const pos=CombatArt.position(unit,state.elapsed),from=CombatArt.position(source,state.elapsed);
   state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,
     duration:unit.id?4.2:3.2,hold:unit.id?2.05:1.4,id:unit.id,side:unit.side,
@@ -980,7 +996,7 @@ function settleHits(hits){
     if(target.id&&berthProtection(target))hit.damage*=.5;
     SeasonActives.mitigation(hit);group.push(hit);
     if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
-      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(hit.result==='intercept'?(cue==='slash'?'guardBlade':'guardShot'):cue,source)}}
+      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);
@@ -1029,6 +1045,7 @@ function settleHits(hits){
     if(!target.id){state.lostCargo+=target.carry-(state.corium[source.side]-before);target.carry=0}
   }
   for(const side of lostCrew)distributeTroopers(side);
+  if(state.captainLoss&&state.winner===null)end();
 }
 function contactElite(t,elite,batch,hits){
   const land=batch||new Map();
@@ -1240,7 +1257,7 @@ function crewCanReach(cp,to){
   return false;
 }
 function currentCommand(cp){return cp.commands?.[cp.actionIndex]}
-function finishCommand(cp){cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
+function finishCommand(cp){if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',currentCommand(cp));cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
 function eliteActionsPending(){
   return state.castQueue.some(r=>r.unit.live)||state.captains.some(cp=>cp.live&&cp.exchangeLeader&&
     (cp.motion.status!=='done'||state.elapsed+1e-8<cp.stepAt+cp.stepDuration))||state.captains.some(cp=>cp.live&&currentCommand(cp)&&
@@ -1268,7 +1285,7 @@ function engagement(hits,units=state.captains,localClock=null){
     if(order.structure){
       if(outcome.result!=='structure'){cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};
-      animateStrike(cp,target,false,aim);audio(cp.attack_type==='근접'?'slash':'shot',aim);
+      animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),aim);
       if(outcome.rock){
         RegionEnvironment.hitRock(outcome.rock);
         cp.attackClosed=true;order.remaining=0;
@@ -1327,7 +1344,10 @@ function battleTick(dt){
         }
       }
       const cmd=currentCommand(cp);if(!cmd)continue;
-      cp.actionAt??=state.time;
+      if(cp.actionAt==null){
+        cp.actionAt=state.time;
+        if(typeof Feedback!=='undefined')Feedback.order(cp,'dispatch',cmd);
+      }
       const age=state.time-cp.actionAt;
       if(cmd==='attack'){
         if(attackCanContinue(cp)){
@@ -1371,7 +1391,7 @@ function battleTick(dt){
       }
     }
     FieldAbilities.flush(hits,group);
-    settleHits(hits);
+    settleHits(hits);if(state.winner!==null)return;
   }
 }
 // Short-lived cosmetic work on the match clock. No delayed callback can change its outcome.
@@ -1401,14 +1421,14 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
     elite.displayhp+=(elite.curhp-elite.displayhp)*Math.min(1,dt*9);
   }
   SeasonActives.tickZones(hits);
-  if(state.phase==='action'){SeasonActives.ai();battleTick(dt)}
+  if(state.phase==='action'){SeasonActives.ai();battleTick(dt);if(state.winner!==null)return}
   if(state.skillCues.length)state.skillCues=state.skillCues.filter(c=>state.elapsed-c.at<(c.label?1.45:.85));
   for(const u of [...state.captains,...state.troops]){
     const bind=SeasonActives.current(u,'bind');if(bind&&targetAlive(u))SeasonActives.row(bind).controlSeconds+=dt;
   }
   const workers=countMineWorkers();
   for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits,workers);
-  resolveTrooperHits(eliteHits,hits);settleHits(hits);
+  resolveTrooperHits(eliteHits,hits);settleHits(hits);if(state.winner!==null)return;
   if(state.deliveryCues.length&&state.elapsed-state.deliveryCues[0].at>=DELIVERY_CUE_SECONDS){
     state.deliveryCues=state.deliveryCues.filter(c=>state.elapsed-c.at<DELIVERY_CUE_SECONDS);
   }
@@ -1427,6 +1447,7 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
     state.castQueue.length=0;
     RegionEnvironment.finish();
+    if(state.captainLoss){end();return}
     if(state.round>=CFG.roundLimit){end();return}
     commandStart();
   }
@@ -1487,7 +1508,13 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
+  const reel=typeof BattleCinema!=='undefined'?BattleCinema.frame(now):null;
   if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
+  if(reel){
+    frameRemainder=0;
+    if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+reel.age,false);
+    return;
+  }
   const showcase = !state || !$('main').classList.contains('hide');
   if((!showcase||menu==='result')&&now-resultStarted<850&&state?.phase==='ended'){
     if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+(now-resultStarted)/1000,false);
@@ -1507,7 +1534,7 @@ function frame(now) {
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
   if (showcase || !state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=showcase?now/1000:state.elapsed+frameRemainder;
-    if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+.85;
+    if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+1.25;
     TerritosWorld.render(ctx,W,H,state,stage,cam,cam.paintedAt,showcase);
     lastScenePaint = now;
   }
@@ -1530,7 +1557,7 @@ function handleTap(x,y) {
     const tile=localPoint(x,y),s=FieldAbilities.skillFor(selection,selection.targetSkillId);
     const target=SeasonActives.targetAt(selection,s,tile,body);
     const unit=selection;
-    if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction('유효한 스킬 대상을 선택하세요');else finishTargeting(unit);
+    if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction('유효한 스킬 대상을 선택하세요');else if(state.winner===null)finishTargeting(unit);
     return;
   }
   if (!selection?.mode && !body && onCarrierHull(x,y)) { showCarrier(); return; }
@@ -1595,7 +1622,7 @@ c.addEventListener('pointerup',e=>{
   if(down&&!down.moved&&(!down.aim||down.aim===selection&&['move','skill'].includes(selection.mode)))handleTap(e.offsetX,e.offsetY);
   down=null;pointer.active=false;
 });
-c.addEventListener('pointercancel',()=>{down=null;pointer.preview=null;pointer.active=false});
+c.addEventListener('pointercancel',()=>{if(selection?.targetSkillId==='C09')hidePanels();down=null;pointer.preview=null;pointer.active=false});
 c.addEventListener('wheel',e=>{
   e.preventDefault();
   if(e.deltaY)setZoom(currentZoom()-Math.sign(e.deltaY)*.14);

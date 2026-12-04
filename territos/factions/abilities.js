@@ -52,7 +52,7 @@ const FieldAbilities = (() => {
     if(state.passiveCues.length>=18)state.passiveCues.shift();
     if(type==='plunder')state.lastPlunder[u.side]=state.elapsed;
     state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,...(protectedUnit?{protectedAt:tilePosition(protectedUnit)}:{}),label:personal?passives.get(type).name:null});
-    audio(rule?.sfx||FactionRegistry.get(u.faction).audio.passive,u);
+    audio('passive/'+type,u);
   }
   function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p})}
   function registerSkill(s){
@@ -62,7 +62,8 @@ const FieldAbilities = (() => {
   }
   const activeList=u=>[...new Set([...(u.activeSkills||[]),u.skillId].filter(Boolean))].map(id=>skills.get(id)).filter(Boolean);
   function skillFor(u,id){
-    const s=activeList(u).find(s=>!id||id===s.id);
+    const requested=id||u.skillId;
+    const s=activeList(u).find(s=>!requested||requested===s.id);
     return s?.effect?SeasonActives.configured(s):s;
   }
   function impact(source,target,base,hit){
@@ -100,6 +101,7 @@ const FieldAbilities = (() => {
       const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(45*cd.round+30-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
+    if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
     if(inHomeBerth(u,origin)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
     if(state.pause||(planning?state.phase==='command'&&!canPlan(u):state.phase!=='action')||s.window&&!planning&&!s.window(u))return {name:'PHASE LOCKED'};
@@ -124,6 +126,7 @@ const FieldAbilities = (() => {
   function request(side,u,target,id){
     if(!valid(side,u,target,id))return false;
     const s=skillFor(u,id);
+    if(s.effect==='evade')return playerSkill(side,u,target,s.id);
     if(s.effect)SeasonActives.feedback(u,target,s,'cast');
     state.castQueue.push({side,unit:u,target,id:s.id,round:state.round,at:state.elapsed+(s.castTime||0)});u.mode=null;u.targetSkillId=null;return true;
   }

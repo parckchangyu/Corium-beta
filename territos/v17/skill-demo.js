@@ -1,7 +1,7 @@
 // Runs only inside the encyclopedia frame. Coordinates 1..5 × 3..7 are a closed window of the stock board.
 const FieldSound={play:(kind,pan)=>SkillDemo.sound(kind,pan)};
 globalThis.SkillDemo=(()=>{
-  const activeTypes=new Set('damage burst dash push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
+  const activeTypes=new Set('damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
   const passiveTypes=new Set('sacrifice pursuit splash suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
   const frames=new Map();
   let customTrigger=null;
@@ -42,12 +42,13 @@ globalThis.SkillDemo=(()=>{
     if(active){
       if(!skill||!activeTypes.has(t)&&!frames.has(t))return false;
       if(skill.target==='ally'||['grove','cover'].includes(t)){ally=friend();ally.curhp=Math.ceil(ally.hp*.35)}
-      if(!['dash','swap','evac','heal','grove','wall','overdrive'].includes(t)){
+      if(!['dash','evade','swap','evac','heal','grove','wall','overdrive'].includes(t)){
         enemy=foe(t==='pull'||t==='trap'?4:3,5);
       }
       if(['burst','orbital','bomb'].includes(t))foe(4,4,'U07');
       if(t==='grove'||t==='drain')actor.curhp=Math.floor(actor.hp*.55);
       target={self:actor,enemy,ally,tile:point(t==='dash'?4:3,5),area:tilePosition(ally||enemy||actor)}[skill.target];
+      if(t==='evade'){enemy=foe(4,5);target=point(2,4);schedule(.78,()=>strike(enemy,actor))}
       if(t==='trap'){route(enemy,[target]);schedule(1.1,()=>stepElites([enemy]))}
       if(t==='bind'){
         route(enemy,[point(enemy.x,enemy.y-1)]);schedule(.7,()=>stepElites([enemy]));schedule(skill.duration+skill.castTime+.7,()=>stepElites([enemy]));
@@ -81,6 +82,7 @@ globalThis.SkillDemo=(()=>{
   }
   function trigger(){
     if(customTrigger){attempted=customTrigger()!==false;return}
+    if(type()==='evade'){attempted=FieldAbilities.playerSkill(0,actor,target,spec.id);return}
     if(skill){attempted=FieldAbilities.request(0,actor,target,spec.id);return}
     const t=type();attempted=true;
     if(['aid','medic','workshop','resonance','root'].includes(t)){FieldAbilities.emit('actionEnd',actor);return}
@@ -99,6 +101,7 @@ globalThis.SkillDemo=(()=>{
     const t=type(),notes=[],metric=state.skillMetrics[spec.id];
     if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
     if(metric?.prevented)notes.push('피해 감소 '+number(metric.prevented));
+    if(t==='evade'&&metric?.moves)notes.push(FieldAbilities.status(actor,spec.id).remaining+'라운드 대기',attackDistance(actor,enemy)<=enemy.rng?'적 사거리 안':'적 사거리 밖');
     if(metric?.moves)notes.push('위치 이동 '+metric.moves+'기');
     if(state.plundered[0])notes.push('코리움 +'+number(state.plundered[0]));
     for(const u of all()){
@@ -132,16 +135,28 @@ globalThis.SkillDemo=(()=>{
     const dpr=Math.min(devicePixelRatio||1,2);
     if(c.width!==Math.round(width*dpr)||c.height!==Math.round(height*dpr)){c.width=Math.round(width*dpr);c.height=Math.round(height*dpr)}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#10232c';ctx.fillRect(0,0,width,height);
-    const scale=Math.min(width/448,height/286);
-    const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+18*scale+((x-3)+(y-5))*23*scale});
+    const tall=['SU01','FA02','FB02','SB02'].includes(spec.id);
+    const scale=Math.min(width/448,height/(tall?355:296));
+    const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+(tall?42:19)*scale+((x-3)+(y-5))*23*scale});
+    if(type()==='evade')pickDirection=(x,y)=>{
+      for(const p of neighbors(actor.x,actor.y)){
+        const at=project(p.x,p.y);
+        if(Math.abs(x-at.x)/(42*scale)+Math.abs(y-at.y)/(23*scale)<=1&&FieldAbilities.valid(0,actor,p,'C09'))return p;
+      }
+    };
     const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
     const e={preview:true,point:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
     for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
       const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&attackDistance(actor,p)<=skill.range;
+      const evade=tIsEvade()&&FieldAbilities.valid(0,actor,p,'C09');
       const area=skill&&skill.radius&&attackDistance(target,p)<=skill.radius;
       const dock=type()==='evac'&&inHomeBerth(actor,p),mine=state.mines.some(([mx,my])=>mx===x&&my===y);
-      TerritosWorld.tileLine(ctx,e,x,y,aim?'#dfd598':'#39545d',aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
+      TerritosWorld.tileLine(ctx,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#426357':aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
     }
+    if(tIsEvade()&&!attempted){const a=project(actor.x,actor.y);
+      for(const p of neighbors(actor.x,actor.y)){if(!FieldAbilities.valid(0,actor,p,'C09'))continue;
+        const b=project(p.x,p.y);ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));ctx.scale(scale,scale);
+        ctx.beginPath();ctx.moveTo(-6,-5);ctx.lineTo(2,0);ctx.lineTo(-6,5);ctx.strokeStyle='#dffff2';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}}
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(ctx,e,u,time,!u.id,false,...state.teams));
     if(typeof SignatureFX!=='undefined')SignatureFX.field(ctx,e,state,time,objects);
     for(const obj of objects.sort((a,b)=>a.depth-b.depth))obj.draw();
@@ -165,13 +180,20 @@ globalThis.SkillDemo=(()=>{
     if(state)paint();
     if(['playing','done'].includes(phase)||ms-idleSince<1000)raf=requestAnimationFrame(loop);
   }
+  const tIsEvade=()=>spec?.template==='evade';
+  let pickDirection=null;
+  c.addEventListener('click',event=>{
+    if(!tIsEvade()||phase!=='idle')return;
+    const rect=c.getBoundingClientRect(),destination=pickDirection?.(event.clientX-rect.left,event.clientY-rect.top);
+    if(destination){play();target=destination;releaseAt=BATTLE_STEP}
+  });
   let idleSince=0;
   function wake(){if(!raf&&!document.hidden&&spec?.landscape.matches){previous=0;raf=requestAnimationFrame(loop)}}
   function reset(){
     cancelAnimationFrame(raf);raf=0;
     if(!spec.holder){send('unavailable','시연할 공개 엘리트가 없습니다');return}
     const ready=scenario();for(const u of all())u.initialHP=hp(u);
-    send(ready?'idle':'unavailable',ready?actor.name+' · '+(target!==actor&&target?.name?target.name:spec.kind==='active'?'시전 준비':'발동 조건 준비'):'이 효과는 위 발동 조건과 적용 수치를 참고하세요');
+    send(ready?'idle':'unavailable',ready&&tIsEvade()?'이동할 칸 선택':ready?actor.name+' · '+(target!==actor&&target?.name?target.name:spec.kind==='active'?'시전 준비':'발동 조건 준비'):'이 효과는 위 발동 조건과 적용 수치를 참고하세요');
     idleSince=performance.now();paint();wake();
   }
   function play(){
