@@ -89,3 +89,67 @@ const SkillBook=(()=>{
   function resetRead(){try{localStorage.removeItem(readKey())}catch{}}
   return {render,links,resetRead};
 })();
+
+// Detail navigation, target selection and immediate self-casts all share the short click.
+// Intercept only a completed long press, before any of those ordinary click handlers.
+(()=>{
+  let press=null,consumed=null;
+  const selector='[data-skills],.skillCard[data-skill-key^="active/"],#eliteSkillLinks [data-skill-key^="active/"]';
+  function clear(){
+    if(!press)return;
+    clearTimeout(press.timer);press.observer?.disconnect();
+    if(press.tip){press.tip.remove();press.button.removeAttribute('aria-describedby')}
+    press=null;
+  }
+  function show(){
+    if(!press?.button.isConnected){clear();return}
+    const {button}=press;
+    const s=button.hasAttribute('data-skills')?selection&&FieldAbilities.skillFor(selection,button.dataset.skills):
+      SkillCatalog.entries().find(s=>s.kind==='active'&&'active/'+s.id===button.dataset.skillKey);
+    if(!s){clear();return}
+    if(typeof closeEliteInfo==='function')closeEliteInfo();
+    const tip=document.createElement('aside');tip.id='heldSkillTip';tip.setAttribute('role','tooltip');
+    const title=document.createElement('b'),desc=document.createElement('p'),facts=document.createElement('small');
+    title.textContent=s.name;desc.textContent=s.description;
+    facts.textContent=SkillCatalog.facts(s).filter(([k])=>!['대상','예약 시전'].includes(k)).map(([k,v])=>k+' '+v).join(' · ');
+    tip.append(title,desc,facts);$('app').append(tip);press.tip=tip;consumed=button;button.setAttribute('aria-describedby',tip.id);
+    press.observer=new MutationObserver(()=>{if(!button.isConnected)clear()});
+    press.observer.observe($('app'),{childList:true,subtree:true});
+    const rect=button.getBoundingClientRect(),box=tip.getBoundingClientRect();
+    tip.style.left=Math.max(6,Math.min(innerWidth-box.width-6,rect.left+(rect.width-box.width)/2))+'px';
+    const above=rect.top-box.height-6;
+    tip.style.top=Math.max(5,Math.min(innerHeight-box.height-5,above>=5?above:rect.bottom+6))+'px';
+  }
+  function begin(button,id,x,y){
+    clear();consumed=null;press={button,id,x,y,timer:setTimeout(show,410)};
+  }
+  document.addEventListener('pointerdown',e=>{
+    clear();consumed=null;
+    const b=e.target.closest?.(selector);
+    if(b&&e.isPrimary&&e.button===0)begin(b,e.pointerId,e.clientX,e.clientY);
+  },true);
+  document.addEventListener('pointermove',e=>{
+    if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>9)clear();
+  },true);
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(name,e=>{
+    if(press?.id===e.pointerId)clear();
+  },true);
+  document.addEventListener('click',e=>{
+    if(consumed&&consumed===e.target.closest?.(selector)){
+      e.preventDefault();e.stopImmediatePropagation();consumed=null;
+    }
+  },true);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest?.(selector))e.preventDefault()},true);
+  document.addEventListener('keydown',e=>{
+    if(!e.repeat)consumed=null;
+    if(e.key==='Escape'){clear();return}
+    const b=e.target.closest?.(selector);
+    if(b&&e.key===' '&&!e.repeat)begin(b,'space',0,0);
+  },true);
+  document.addEventListener('keyup',e=>{
+    if(e.key===' '&&press?.id==='space'){if(press.tip)e.preventDefault();clear()}
+  },true);
+  document.addEventListener('scroll',clear,true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+  window.addEventListener('blur',clear);window.addEventListener('resize',clear);
+})();
