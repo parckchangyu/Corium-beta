@@ -378,7 +378,7 @@ function focusPendingElite(randomFirst=false){
   if(!pending.length){hidePanels();return}
   // UI selection has its own entropy and never consumes the simulation RNG.
   const index=randomFirst&&pending.length>1?Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pending.length):0;
-  showCaptain(pending[index]);
+  Feedback.order(pending[index],'focus');showCaptain(pending[index]);
 }
 function showCaptain(cp){hidePanels();uiSound('open');selection=cp;popup='captain';renderCaptain();updateSlots()}
 let eliteInfo='',eliteInfoKey='',eliteAnchor,eliteInput=null;
@@ -481,6 +481,7 @@ function syncCaptain(){
     const index=cp.commands?.indexOf(key,first)??-1;
     const label=button.dataset.baseLabel??=(button.getAttribute('aria-label')||{move:'이동',attack:'공격',guard:'수호'}[key]||key);
     const order=index<0?'':String(index-first+1);
+    button.classList.toggle('executing',state.phase==='action'&&index===first&&cp.actionAt!=null);
     if((button.dataset.order||'')!==order){
       if(order)button.dataset.order=order;else delete button.dataset.order;
       button.setAttribute('aria-label',order?order+'번째 '+label:label);

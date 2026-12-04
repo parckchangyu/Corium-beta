@@ -257,9 +257,11 @@ function movementRoutes(cp,allowFriendlyTransit=true){
 function recordCommand(cp,key){
   const keys=cp.commands??=[];
   if(!keys.includes(key))keys.push(key);
+  if(typeof Feedback!=='undefined')Feedback.order(cp,'queue',key);
 }
 function cancelCommand(cp,key){
   cp.commands=(cp.commands||[]).filter(k=>k!==key);
+  if(typeof Feedback!=='undefined')Feedback.order(cp,'cancel',key);
   if(key==='move'){cp.route=[];cp.holdOrdered=false}
   else if(key==='attack'||key==='guard')cp.order=null;
   else if(cp.skillTargets)delete cp.skillTargets[key];
@@ -1247,7 +1249,7 @@ function crewCanReach(cp,to){
   return false;
 }
 function currentCommand(cp){return cp.commands?.[cp.actionIndex]}
-function finishCommand(cp){cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
+function finishCommand(cp){if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',currentCommand(cp));cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
 function eliteActionsPending(){
   return state.castQueue.some(r=>r.unit.live)||state.captains.some(cp=>cp.live&&cp.exchangeLeader&&
     (cp.motion.status!=='done'||state.elapsed+1e-8<cp.stepAt+cp.stepDuration))||state.captains.some(cp=>cp.live&&currentCommand(cp)&&
@@ -1334,7 +1336,10 @@ function battleTick(dt){
         }
       }
       const cmd=currentCommand(cp);if(!cmd)continue;
-      cp.actionAt??=state.time;
+      if(cp.actionAt==null){
+        cp.actionAt=state.time;
+        if(typeof Feedback!=='undefined')Feedback.order(cp,'dispatch',cmd);
+      }
       const age=state.time-cp.actionAt;
       if(cmd==='attack'){
         if(attackCanContinue(cp)){
@@ -1520,7 +1525,7 @@ function frame(now) {
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
   if (showcase || !state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=showcase?now/1000:state.elapsed+frameRemainder;
-    if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+.85;
+    if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+1.25;
     TerritosWorld.render(ctx,W,H,state,stage,cam,cam.paintedAt,showcase);
     lastScenePaint = now;
   }

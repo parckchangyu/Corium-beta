@@ -51,7 +51,13 @@ const Feedback=(()=>{
     if(reduced()){setTimeout(()=>note.remove(),600);return}
     play(note,[{opacity:0,translate:'0 3px'},{opacity:1,offset:.19},{opacity:1,offset:.72},{opacity:0,translate:'0 -5px'}],720,()=>note.remove());
   }
-  return {play,stop,enter,leave,open,confirm,amount,delta,reduced};
+  const orders=new WeakMap();
+  function order(unit,kind,key){
+    if(unit.side)return;
+    orders.set(unit,{at:state.elapsed,kind,key});
+    if(kind==='dispatch'||kind==='complete')audio('order/'+kind,unit);
+  }
+  return {play,stop,enter,leave,open,confirm,amount,delta,reduced,order,orders};
 })();
 
 // Owns only the presentation clock. Starting, skipping and closing never re-enter start/end.

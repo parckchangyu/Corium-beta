@@ -345,8 +345,19 @@ const TerritosWorld = (() => {
     }
   }
   function commandMarks(g,e,scene,time){
-    if(scene.phase!=='command')return;
     const s=e.scale;
+    for(const u of scene.captains){
+      const cue=typeof Feedback!=='undefined'&&Feedback.orders?.get(u);
+      if(!cue||!u.live)continue;
+      const t=(time-cue.at)/.5;if(t<0||t>=1)continue;
+      const pos=CombatArt.position(u,time),p=e.point(pos.x,pos.y);
+      g.save();g.translate(p.x,p.y);g.scale(s,s);g.globalAlpha=1-t;
+      g.lineWidth=cue.kind==='dispatch'?2.8:1.7;g.strokeStyle=cue.kind==='cancel'?'#b2b8c0':cue.kind==='complete'?'#acf6d3':'#faf1a6';
+      const r=e.reduced?14:cue.kind==='focus'?23-10*t:12+10*t;
+      for(let j=0;j<4;j++){g.beginPath();g.ellipse(0,1,r,r*.41,0,j*Math.PI*.5+.08,j*Math.PI*.5+1.18);g.stroke()}
+      g.restore();
+    }
+    if(scene.phase!=='command')return;
     g.save();g.textAlign='center';g.lineJoin='round';g.lineWidth=3;
     g.font='bold '+Math.max(13,15*s)+'px system-ui';
     for(const cp of scene.captains){

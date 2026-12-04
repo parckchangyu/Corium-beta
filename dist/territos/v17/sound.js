@@ -93,6 +93,9 @@ const FieldSound = (() => {
   for(const [key,clip,pitch,volume] of [['launch','deploy',.70,.67],['lossResult','fall',.8,.58],['drawResult','tag',.80,.52]]){
     movementMix[key]=[clip,pitch,volume];notes[key]=notes[clip];important.add(key);
   }
+  for(const [key,clip,rate] of [['order/dispatch','tag',1.42],['order/complete','confirm',1.24]]){
+    movementMix[key]=[clip,rate,.23];notes[key]=notes[clip];workGap[key]=.16;
+  }
   tails.launch=['haul',.68,.25,.11];tails.lossResult=['tag',.75,.30,.17];
   const weapons={
     shield:['fall',1.10],field:['deploy',1.45],baton:['hit',1.31],optic:['shot',1.32],fist:['hit',.78],
@@ -116,6 +119,13 @@ const FieldSound = (() => {
     movementMix[key]=[clip,.80+i%5*.13,.26];notes[key]=notes[clip]||notes.hit;
     workGap[key]=.36;background.add(key);
   });
+  function priority(kind,battle){
+    if(['win','lossResult','drawResult','sinking'].includes(kind))return 5;
+    if(kind.startsWith('cin/S'))return 4;
+    if(important.has(kind)||kind.startsWith('cin/'))return 3;
+    if(background.has(kind)||kind.startsWith('guard/'))return 0;
+    return battle?1:2;
+  }
   const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
   function unlock(){
     try{
@@ -151,14 +161,14 @@ const FieldSound = (() => {
       oldest.stop();
     }
     if(active.size>=16){
-      const rank=important.has(kind)?3:background.has(kind)?0:battle?1:2;
+      const rank=priority(kind,battle);
       let victim;
       for(const voice of active)if(voice.rank<=rank&&(!victim||voice.rank<victim.rank))victim=voice;
       if(!victim||rank===0)return;
       victim.stop();
     }
     last.set(kind,now);
-    if(musicGain && (kind==='deploy'||kind==='win'||kind==='deposit'||kind==='cin/SU01/impact')){
+    if(musicGain && (kind==='deploy'||kind==='win'||kind==='deposit'||kind==='cin/SU01/impact'||kind==='cin/SU01/cast'||kind==='sinking')){
       const gain=musicGain.gain;
       gain.cancelScheduledValues(now);
       gain.setTargetAtTime(kind==='deposit'?.53:.36,now,.05);
@@ -166,7 +176,7 @@ const FieldSound = (() => {
     }
     const output=ctx.createStereoPanner?.()||ctx.createGain(),sources=[],nodes=[output];
     if(output.pan)output.pan.value=Math.max(-.7,Math.min(.7,pan));output.connect(sfxLevel);
-    const voice={battle,work,kind,rank:important.has(kind)?3:background.has(kind)?0:battle?1:2,stop(){
+    const voice={battle,work,kind,rank:priority(kind,battle),stop(){
       if(!active.delete(voice))return;
       for(const src of sources){src.onended=null;try{src.stop()}catch{}}
       for(const node of nodes)node.disconnect();
