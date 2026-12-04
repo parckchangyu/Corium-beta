@@ -167,7 +167,7 @@ function syncManifest(){
 }
 function showManifest(){
   hidePanels();uiSound('open');popup='manifest';const m=$('modal');m.className='open manifest';Feedback.open(m);
-  m.innerHTML=`<div class="manifestHeader"><h3>탑승 명단</h3><button data-close aria-label="명단 닫기">×</button></div><div class="manifestList">${deck.map(id=>`<button data-unit="${id}"><img src="${PortraitArt.url(id)}" alt=""><b>${unitById(id).name}</b></button>`).join('')}</div>`;
+  m.innerHTML=`<div class="manifestHeader"><h3>탑승 명단</h3><button data-close aria-label="명단 닫기">×</button></div><div class="manifestList">${state.squadIds[0].map(id=>`<button data-unit="${id}"><img src="${PortraitArt.url(id)}" alt=""><b>${unitById(id).name}</b></button>`).join('')}</div>`;
   syncManifest();
   m.querySelector('[data-close]').onclick=hidePanels;m.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
 }

@@ -2,7 +2,7 @@
 import {cpSync,mkdtempSync,rmSync,appendFileSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {engineFiles,readRoster,scenarioFor,simulate} from './sim.mjs';
+import {engineFiles,readDeckSize,readRoster,scenarioFor,simulate} from './sim.mjs';
 
 function observe(){
   const counts={byUnit:{},planned:0,legal:0,moves:0,started:0,arrived:0,contacts:0,interrupted:0,reroutes:0,reroutedArrivals:0,repairedMoves:0,orders:0,
@@ -99,9 +99,9 @@ try{
     mkdirSync(path.dirname(path.join(tmp,file)),{recursive:true});cpSync(path.join(dir,file),path.join(tmp,file));
   }
   appendFileSync(path.join(tmp,'territos/battle-v15.js'),'\n;('+observe.toString()+')();\n');
-  const units=readRoster(tmp);
+  const units=readRoster(tmp),deckSize=readDeckSize(tmp);
   for(let pair=0;pair<Number(pairs);pair++)for(const leg of [0,1]){
-    const scenario=scenarioFor({seed:79089,units,stage:[4,7,10,7,10,4][pair%6],engineVersion:version},pair,leg,'holdout');
+    const scenario=scenarioFor({seed:79089,units,deckSize,stage:[4,7,10,7,10,4][pair%6],engineVersion:version},pair,leg,'holdout');
     const r=simulate({units,scenario,engineDir:tmp});
     console.log(JSON.stringify({version,pair,leg,teams:r.teams,winner:r.winner,reason:r.reason,round:r.round,seconds:r.seconds,...r.passives.tacticsSample}));
   }

@@ -1,5 +1,5 @@
 {
-  "version": "91aad4ff00f64d04a22920eec4f30cf147a37314654c5f308d3913adb4cb1c03",
+  "version": "355a2470d0d00ddd5e8f0bc9e82fa8d7de2ca9405cf1d7e3cbcb964734b8d50b",
   "economy": {
     "skills": {
       "C01": {
@@ -120,7 +120,7 @@
         "power": 1.25,
         "duration": 1.1,
         "castTime": 0.35,
-        "cooldownRounds": 4
+        "cooldownRounds": 3
       },
       "SU02": {
         "range": 3,
@@ -128,7 +128,7 @@
         "power": 0,
         "duration": 0,
         "castTime": 0.3,
-        "cooldownRounds": 4
+        "cooldownRounds": 3
       },
       "SB01": {
         "range": 0,

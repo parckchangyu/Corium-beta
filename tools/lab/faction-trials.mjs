@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {gzipSync} from 'node:zlib';
-import {readRoster,readEconomy,engineSignature,simulate,scenarioFor} from './sim.mjs';
+import {readDeckSize,readRoster,readEconomy,engineSignature,simulate,scenarioFor} from './sim.mjs';
 import {fingerprint} from './store.mjs';
 
 const [dist,folder,variant,partition,count,shard='0',shards='1']=process.argv.slice(2);
@@ -13,7 +13,7 @@ if(!['train','holdout','control'].includes(partition)||!Number.isInteger(pairCou
 }
 const config=JSON.parse(fs.readFileSync(path.join(folder,'candidates.json')));
 const curated=JSON.parse(fs.readFileSync(new URL('../../docs/research/elite-v100/decks.json',import.meta.url)));
-const candidate=config.variants[variant],units=readRoster(dist),economy=readEconomy(dist);
+const candidate=config.variants[variant],deckSize=readDeckSize(dist),units=readRoster(dist),economy=readEconomy(dist);
 if(!candidate)throw Error('Unknown balance candidate: '+variant);
 for(const part of candidate.parts)for(const [id,patch] of Object.entries(config.packages[part])){
   Object.assign(units.find(u=>u.id===id),patch);
@@ -31,7 +31,7 @@ for(let pair=worker;pair<pairCount;pair+=workerCount){
   for(const leg of [0,1]){
     // The registry enumerates the three cross-faction draws before its three mirrors.
     const scenarioPair=mode==='mirror'?6*group+3+(pair%3):pair;
-    const scenario=scenarioFor({units,economy,seed,stageCount:finalStage,stage:mode==='boss'?finalStage:stage,
+    const scenario=scenarioFor({units,deckSize,economy,seed,stageCount:finalStage,stage:mode==='boss'?finalStage:stage,
       mirrors:mode==='mirror',factionIds:sides,balanceVersion:balance,engineVersion:signature},
       scenarioPair,leg,partition==='train'?'train':'holdout');
     scenario.tacticalStudy=true;
@@ -40,7 +40,7 @@ for(let pair=worker;pair<pairCount;pair+=workerCount){
     if(mode==='curated'){
       scenario.decks=scenario.teams.map((id,seat)=>{
         const contestant=leg?1-seat:seat;
-        return curated[id][(contestant?Math.floor(group/2):group)%2];
+        return curated[id][(contestant?Math.floor(group/2):group)%2].slice(0,deckSize);
       });
     }
     const r=simulate({units,scenario,engineDir:dist});

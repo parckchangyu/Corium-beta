@@ -1776,10 +1776,20 @@ test('season cooldowns match the shipped snapshot and a two-round skill reopens 
   const r=engine(),snapshot=JSON.parse(readFileSync(new URL('../infra/beta/balance.json',import.meta.url))).economy.skills;
   const skills=Object.fromEntries(Object.entries(snapshot).map(([id,s])=>[id,s.cooldownRounds]));
   assert.deepEqual(skills,JSON.parse(r("JSON.stringify(Object.fromEntries(Object.entries(SeasonActives.defaults()).map(([id,s])=>[id,s.cooldownRounds])))")));
-  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,id==='C01'?1:['SU01','SU02'].includes(id)?4:2,id);
+  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,id==='C01'?1:['SU01','SU02'].includes(id)?3:2,id);
   r("start();state.phase='action';const a=makeCaptain('U08',0,3,4);a.activeSkills=['C07'];state.captains=[a];state.mines=[];state.obstacles=[]");
   assert.ok(r("FieldAbilities.playerSkill(0,a,a,'C07')"));r('commandStart()');
   assert.equal(r("FieldAbilities.status(a,'C07',true).name"),'COOLDOWN');r('commandStart()');
   assert.ok(r("FieldAbilities.orderSkill(0,a,a,'C07')"));r('phaseAction()');
   assert.ok(r("FieldAbilities.playerSkill(0,a,a,'C07')"));
+});
+
+test('both seats launch with five distinct squad members across factions and match modes',()=>{
+  for(const mode of ['campaign','duel'])for(const f of ['union','black_comet','astra']){
+    const r=engine();r(`selectPreset(1,'${f}');const enemy=FactionRegistry.roster('${f}').slice(0,6).map(u=>u.id);
+      start({mode:'${mode}',teams:['${f}','${f}'],enemyDeck:enemy});`);
+    assert.ok(r("state.squadIds.every(ids=>ids.length===5&&new Set(ids).size===5)&&state.squadIds[1].join()===enemy.slice(0,5).join()"));
+    assert.ok(r("new Set([...state.hand,...state.library]).size===5&&new Set([...state.enemyHand,...state.enemyLibrary]).size===5"));
+    r("deck.push(enemy[5])");assert.equal(r("canLaunch()"),false);
+  }
 });

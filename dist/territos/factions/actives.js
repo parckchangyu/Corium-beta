@@ -24,8 +24,8 @@ const SeasonActives=(()=>{
   define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,2,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
   define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,2,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
   define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2.5,.25,2,'빈칸에 임시 장벽을 세워 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
-  define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,4,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
-  define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,4,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
+  define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,3,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
+  define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,3,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
   define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
   define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast','B14');
   define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
