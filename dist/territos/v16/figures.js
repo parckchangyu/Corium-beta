@@ -545,5 +545,25 @@ const FigureArt = (() => {
     ctx.drawImage(stamp,-originX*size-(firing?direction*size:0),-originY*size,canvasWidth*size,canvasHeight*size);
     ctx.restore();
   }
-  return Object.freeze({draw,miningContact,crewAtlas,preloadCrew:(faction,variant)=>crewImage(faction+'-crew-'+variant)});
+  // Assemble the current pose once. Outline its combined alpha, including the weapon.
+  let selectedBody,selectedMask;
+  function drawSelected(ctx,figure){
+    if(!selectedBody){
+      selectedBody=document.createElement('canvas');selectedBody.width=224;selectedBody.height=192;
+      selectedMask=document.createElement('canvas');selectedMask.width=224;selectedMask.height=192;
+    }
+    const body=selectedBody.getContext('2d'),mask=selectedMask.getContext('2d');
+    const {x,y,scale}=figure;
+    body.clearRect(0,0,224,192);
+    draw(body,{...figure,x:112,y:160,scale:2,groundShadow:false});
+    mask.clearRect(0,0,224,192);mask.drawImage(selectedBody,0,0);
+    mask.globalCompositeOperation='source-in';mask.fillStyle='#f8eea6';mask.fillRect(0,0,224,192);
+    mask.globalCompositeOperation='source-over';
+    ctx.save();ctx.translate(x,y);ctx.scale(scale/2,scale/2);
+    ctx.fillStyle='rgba(12,20,30,.34)';ctx.beginPath();ctx.ellipse(3,3,21,7,0,0,2*Math.PI);ctx.fill();
+    ctx.drawImage(selectedMask,-115,-160);ctx.drawImage(selectedMask,-109,-160);
+    ctx.drawImage(selectedMask,-112,-163);ctx.drawImage(selectedMask,-112,-157);
+    ctx.drawImage(selectedBody,-112,-160);ctx.restore();
+  }
+  return Object.freeze({draw,drawSelected,miningContact,crewAtlas,preloadCrew:(faction,variant)=>crewImage(faction+'-crew-'+variant)});
 })();

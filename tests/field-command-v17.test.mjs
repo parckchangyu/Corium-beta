@@ -19,7 +19,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,atob,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/rewards.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
   return expr=>vm.runInContext(expr,ctx);
 }
@@ -278,7 +278,7 @@ test('trooper combat, guard and direct elite attack leave bodies; a successful w
 test('impact and death share the interpolated world position of a moving target', () => {
   const run=engine();
   run(`start();const u=state.troops[1],foe=state.troops.find(t=>t.side&&!t.foreman);Object.assign(u,{x:3,y:4,ix:2,iy:4,stepAt:0,hp:1});
-    state.elapsed=.235;troopAttack(foe,u);`);
+    Object.assign(foe,{x:3,y:3});state.elapsed=.235;troopAttack(foe,u);`);
   assert.equal(run('state.fallen[0].x'),2.5);
   assert.equal(run('shots.at(-1).tx'),2.5);
 });
@@ -391,7 +391,7 @@ test('BETA and custom LAB upgrade health use the pinned combat profile for veter
     r(`const economy=defaultTrooperEconomy();economy.trooperCombat={hpPerLevel:${hpPerLevel},contactDamage:11,eliteDamageTakenPercent:125};
       startBase({economy,openingFunds:[5000,5000]});const miner=activeTroops(0)[1];
       applyTrooperUpgrade(0,2);miner.hp=30;applyTrooperUpgrade(0,0);applyTrooperUpgrade(0,0);produceTrooper(0);
-      Object.assign(miner,{x:3,y:4});const foe=makeCaptain('B01',1,miner.x,miner.y);state.captains=[foe];
+      Object.assign(miner,{x:3,y:4});const foe=makeCaptain('B01',1,miner.x+1,miner.y);state.captains=[foe];
       const impacts=[];resolveTrooperHits(new Map([[foe,[miner]]]),impacts)`);
     assert.ok(r(`miner.maxhp===110+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
     assert.ok(r('Math.abs(impacts[0].damage-11*(1-foe.defense)*.85)<1e-8&&Math.abs(impacts[1].damage-foe.atk*.3*.96*1.25)<1e-8'));
@@ -639,17 +639,17 @@ test('attack ranges are square rings, while movement costs one point per orthogo
   assert.ok(r("b.curhp<b.hp&&state.phase==='command'"));
   r('a.route=[{x:4,y:4}];phaseAction();tick(.05)');assert.ok(r('a.x===3&&a.y===3&&state.report.blocked===1'));
 });
-test('diagonal mining contact, elite retaliation and offensive skills use the same range for either side',()=>{
+test('diagonal mining continues without contact or retaliation while an elite can still target diagonally',()=>{
   for(const side of [0,1]){
     const r=engine();
     r(`start();const miner=state.troops.find(t=>!t.foreman&&t.side===${side});
       const elite=makeCaptain(${side}?'U01':'A01',1-miner.side,3,4);
-      state.captains=[elite];state.troops=[miner];elite.rng=1;
+      state.captains=[elite];state.troops=[miner];state.mineSelection[miner.side].fill(true);elite.rng=1;
       Object.assign(miner,{mode:'mining',mine:0,x:2,y:3,move:.71});const hp=miner.hp;
       const batch=new Map(),hits=[];troopStep(miner,.05,batch,hits);resolveTrooperHits(batch,hits);settleHits(hits);
       FieldAbilities.registerSkill({id:'diagonal',target:'enemy',range:1,cooldownRounds:1,apply:()=>{}});
       elite.skillId='diagonal';phaseAction();`);
-    assert.ok(r("elite.curhp<elite.hp&&miner.hp<hp&&FieldAbilities.request(elite.side,elite,miner,'diagonal')"));
+    assert.ok(r("elite.curhp===elite.hp&&miner.hp===hp&&miner.progress>0&&FieldAbilities.request(elite.side,elite,miner,'diagonal')"));
   }
 });
 test('an empty action ends on its first tick while troopers continue and command recall unlocks',()=>{
@@ -923,7 +923,7 @@ test('registry validates two additional packages and keeps unreleased factions o
     const fourth=build('delta','D',true),fifth=build('eclipse','E',false);
     FactionRegistry.register(fourth);FactionRegistry.register(fifth)`);
   assert.equal(run("FactionRegistry.all().length===5&&FactionRegistry.active().length===4&&FactionRegistry.roster('delta').length===9"),true);
-  assert.equal(run("SESSION_DEFAULT().owned.delta.length===8&&!SESSION_DEFAULT().owned.eclipse"),true);
+  assert.equal(run("SESSION_DEFAULT().owned.delta.length===0&&!SESSION_DEFAULT().owned.eclipse"),true);
   for(const expr of ["fourth","{...fifth,id:'BAD ID'}","{...fifth,id:'invalid',n:''}","{...fifth,id:'collision'}"])
     assert.throws(()=>run('FactionRegistry.register('+expr+')'));
   assert.deepEqual([...run("legacyMissions.map(campaignFaction)")],['astra','union','black_comet','astra','union','black_comet','astra','union','black_comet','astra']);
@@ -1207,7 +1207,7 @@ test('30th action settles before score adjudication, draws grant no progression,
     const r=tacticalBoard();r(`state.round=30;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
     r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),30);
     assert.equal(r('state.endReason'),winner===2?'round-score-tie':'round-score');
-    assert.equal(r('unlocked'),winner===0?2:1);
+    assert.equal(r('unlocked'),1);
   }
   const r=tacticalBoard();r("state.round=3;state.corium=[4995,4000];const t={side:0,serial:1,...border(0)[0],hp:110,maxhp:110,mode:'back',carry:10,move:.72,lane:1};state.troops=[t];tick(.05)");
   assert.ok(r("state.winner===0&&state.round===3&&state.endReason==='ore-goal'"));
@@ -1257,6 +1257,8 @@ test('sacrifice checks the attacker’s live range and sight to both units for e
         normalImpact(source,b,10,hits,{aim:tilePosition(b)});settleHits(hits);return hits[0]};`);
     assert.ok(r("shoot().target===b&&b.curhp===b.hp-10&&guard.curhp===guard.hp"));
     r('guard.x=3;guard.y=4;');
+    if(trooper)assert.ok(r('shoot().target===b'));
+    if(trooper)r('guard.x=2;guard.y=4');
     assert.ok(r('const h=shoot();h.target===guard&&h.aim.x===guard.x&&h.aim.y===guard.y&&state.damageCues.get(b).protected'));
   }
   const r=tacticalBoard();r(`a.x=1;a.y=2;a.rng=3;b.x=4;b.y=2;b.role='지원';
@@ -1492,11 +1494,11 @@ test('the full commander values the announced vein, avoids a lethal pulse and ca
 
 test('all three presets shorten in order to five and ownership survives a save/reload',()=>{
   const db=storage(),session=storage(),r=engine(db,session);
-  r(`const before=SESSION_DEFAULT(),ids=before.owned.union;before.deck=ids.slice().reverse();
+  r(`const before=SESSION_DEFAULT(),ids=before.owned.union=UNITS.filter(u=>u.faction==='union').slice(0,8).map(u=>u.id);before.deck=ids.slice().reverse();
     before.presets={'union|1':ids,'union|2':ids.slice().reverse(),'union|3':[]};profileDb.old={data:before};
     localStorage.setItem(PROFILE_DB,JSON.stringify(profileDb));loadProfile('old');save()`);
   const restored=engine(db,session);
-  assert.ok(restored("deck.join()==='U08,U07,U06,U05,U04'&&profileData.presets['union|1'].join()==='U01,U02,U03,U04,U05'&&profileData.presets['union|2'].join()===deck.join()&&!profileData.presets['union|3'].length&&profileData.owned.union.length===8&&canLaunch()"));
+  assert.ok(restored("deck.join()==='U08,U07,U06,U05,U04'&&profileData.presets['union|1'].join()==='U01,U02,U03,U04,U05'&&profileData.presets['union|2'].join()===deck.join()&&!profileData.presets['union|3'].length&&profileData.owned.union.length===11&&canLaunch()"));
 });
 test('token swap costs 300 in either phase and insufficient ore leaves both piles and funds intact',()=>{
   for(const phase of ['command','action']){
@@ -1791,5 +1793,107 @@ test('both seats launch with five distinct squad members across factions and mat
     assert.ok(r("state.squadIds.every(ids=>ids.length===5&&new Set(ids).size===5)&&state.squadIds[1].join()===enemy.slice(0,5).join()"));
     assert.ok(r("new Set([...state.hand,...state.library]).size===5&&new Set([...state.enemyHand,...state.enemyLibrary]).size===5"));
     r("deck.push(enemy[5])");assert.equal(r("canLaunch()"),false);
+  }
+});
+
+test('the five-seat captain survives squad switches and occupies one normal opening token on both sides',()=>{
+  const db=storage(),session=storage(),r=engine(db,session);
+  assert.ok(r("selectSquadCaptain('U17')&&!selectSquadCaptain('U02')&&deck.join()==='U17,U06,U10,U15,U01'"));
+  r("selectPreset(2);selectSquadCaptain('U15');selectPreset(1)");
+  const boot=engine(db,session);
+  for(const mode of ['campaign','duel'])for(const n of [1,20])for(const random of [0,.35,.99]){
+    boot(`stage=${n};start({mode:'${mode}',enemyDeck:['A12','A01','A07','A11','A17'],deckRandom:[()=>${random},()=>${random}]})`);
+    assert.ok(boot("state.hand[0]==='U17'&&state.enemyHand[0]==='A12'&&state.captains.length===0&&state.hand.length===2&&state.enemyHand.length===2&&state.library.length===3"));
+  }
+  boot("selectPreset(2)");assert.equal(boot("deck[0]"),'U15');
+});
+
+test('the released roster has one policy per ID, all stage and pack totals agree with the design',()=>{
+  const r=engine(),data=JSON.parse(r(`JSON.stringify(FactionRegistry.active().map(f=>{
+    const units=FactionRegistry.roster(f.id);
+    return [['starter','campaign','either','pack'].map(k=>units.filter(u=>CampaignRewards.policy.get(u.id)?.kind===k).length),
+      new Set(CampaignRewards.starters[f.id].map(id=>unitById(id).role)).size]
+  }))`));
+  assert.deepEqual(data,Array(3).fill([[5,4,4,7],5]));
+  assert.equal(r("CampaignRewards.policy.size"),60);
+  assert.deepEqual([...r("Supply.pools().map(p=>p.units.length)")],[33,11,11,11]);
+  assert.equal(r("new Set(Array.from({length:20},(_,i)=>CampaignRewards.reward(i+1).units).flat()).size"),24);
+  for(const f of ['union','astra','black_comet'])assert.ok(r(`selectPreset(1,'${f}');canLaunch()&&deck.join()===CampaignRewards.starters['${f}'].join()`));
+});
+
+test('twenty real campaign completions pay 1640, replay settles once and uses the match stage',async()=>{
+  const db=storage(),session=storage(),r=engine(db,session);
+  for(let n=1;n<=20;n++){
+    await r(`stage=${n};start({mode:'campaign'});state.corium=[3000,25];stage=1;end()`);
+    assert.equal(r('state.receipt.stageId'),n);
+    if(n===2)assert.ok(r("Object.values(profileData.owned).every(ids=>ids.length===6)&&deck.length===5"));
+    const credit=r("profileData.credits");await r('end()');assert.equal(r('profileData.credits'),credit);
+  }
+  assert.ok(r("profileData.credits===1990&&unlocked===20&&Object.values(profileData.owned).every(ids=>ids.length===13)&&missionLog().completed.length===20"));
+  const again=engine(db,session);
+  await again("stage=20;start({mode:'campaign'});state.carrierHP[1]=0;end()");
+  assert.ok(again("state.receipt.total===60&&profileData.credits===2050&&!state.receipt.members.length"));
+});
+
+test('campaign substitutions, pack refunds, in-batch duplicates and practice purchases are distinct',()=>{
+  const r=engine();
+  for(const count of [0,1,3]){
+    const result=JSON.parse(r(`JSON.stringify((()=>{
+      const d=profileShape(SESSION_DEFAULT()),def=CampaignRewards.reward(7);
+      for(const id of def.units.slice(0,${count}))d.owned[unitById(id).faction].push(id);
+      return CampaignRewards.settle(d,{id:'fixture',mode:'campaign',stageId:7,seasonId:'s1',epoch:'original',version:1})
+    })())`));
+    assert.equal(result.total,60+120*count);assert.equal(result.members.filter(m=>m.status==='joined').length,3-count);
+  }
+  assert.ok(r(`(()=>{const d=profileShape(SESSION_DEFAULT());d.credits=1000;d.owned.union.push('U08');
+    const receipt=CampaignRewards.settle(d,{id:'old',mode:'campaign',stageId:5,seasonId:'s1',epoch:'original',version:1});
+    const pool=Supply.pools()[0];pool.units=[unitById('U02')];
+    const results=drawPack(d,pool,10);return receipt.total===100&&receipt.members[0].status==='record'&&
+      results.filter(r=>r.refund===40).length===9&&d.credits===660&&d.owned.union.filter(id=>id==='U02').length===1})()`));
+});
+
+test('failed settlement can resume after reload and stale tabs never overwrite another tab’s payout',async()=>{
+  const db=storage(),session=storage(),r=engine(db,session),other=engine(db);
+  r("start({mode:'campaign'});state.corium[0]=3000");
+  const write=db.setItem;db.setItem=()=>{throw Error('quota')};
+  await r('end()');assert.ok(r('state.rewardFailed&&!state.receipt&&profileData.credits===350&&unlocked===1'));
+  db.setItem=write;
+  const reboot=engine(db,session);await reboot('recoverSettlements()');
+  other("sound=false;save()");
+  assert.ok(engine(db)("profileData.credits===390&&unlocked===2&&missionLog().completed.join()==='1'"));
+  await r("settleMatch(state)");assert.equal(r('state.receipt.total'),40);
+});
+
+test('legacy earned joins migrate exactly once, preserving currency, ordered valid seats and unread story state',()=>{
+  const db=storage(),s=storage(),r=engine(db,s);
+  r(`const raw=SESSION_DEFAULT();delete raw.rewardBook;raw.credits=71;raw.unlocked=20;
+    raw.owned.union=['U01','U02','U03','U04','U05','U06','U07','U08'];raw.deck=['bad','U02','U02','A01','U03','U04','U05','U06'];
+    raw.journal.s1={completed:[2,5],unlocked:['intro'],read:['intro']};
+    profileDb.old={data:raw};localStorage.setItem(PROFILE_DB,JSON.stringify(profileDb));loadProfile('old');save()`);
+  for(let n=0;n<2;n++)assert.ok(engine(db,s)(`deck.join()==='U02,U03,U04,U05,U06'&&profileData.credits===71&&
+    profileData.owned.union.includes('U16')&&profileData.owned.astra.includes('A10')&&!profileData.owned.astra.includes('A20')&&
+    profileData.rewardBook.first['s1/2']==='legacy'&&Object.keys(profileData.rewardBook.attempts).length===0&&missionLog().read.join()==='intro'`));
+});
+
+test('duel, sandbox, master, defeat and draw cannot award campaign credits or open stages',async()=>{
+  const r=engine();
+  for(const scenario of ["{mode:'duel'}","{mode:'aiBattle'}","{mode:'lab'}","{mode:'campaign',test:true}","{}"]){
+    await r(`start(${scenario});state.corium=[3000,0];end()`);
+    assert.ok(r('profileData.credits===350&&unlocked===1&&!state.receipt'));
+  }
+  await r("profileData.master=true;start({mode:'campaign'});state.corium=[3000,0];end()");
+  for(const scores of ['[0,3000]','[3000,3000]'])await r(`profileData.master=false;start({mode:'campaign'});state.corium=${scores};end()`);
+  assert.ok(r('profileData.credits===350&&unlocked===1&&!missionLog().completed.length'));
+});
+
+test('troopers acquire and hit only edge-sharing cells while crossing or mining',()=>{
+  for(const mode of ['mining','back'])for(const side of [0,1]){
+    const r=engine();
+    r(`start();state.obstacles=[];state.mines=[[6,6]];state.mineWorkers=[0];state.mineSelection=[[true],[true]];
+      const t=activeTroops(${side})[1],enemy=activeTroops(1-${side})[1];state.troops=[t,enemy];
+      Object.assign(t,{x:3,y:3,mode:'${mode}',mine:0,move:.72,progress:0});Object.assign(enemy,{x:4,y:4});
+      const hits=[];troopStep(t,.05,new Map(),hits);const before=hits.length;
+      t.x=t.y=3;troopAttack(t,enemy,hits);enemy.x=3;troopAttack(t,enemy,hits)`);
+    assert.ok(r('before===0&&hits.length===1&&hits[0].target===enemy'));
   }
 });

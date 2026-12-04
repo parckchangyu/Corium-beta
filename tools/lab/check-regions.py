@@ -20,10 +20,10 @@ def verify(page, base, output=None):
     page.locator('#masterBtn').tap()
     page.locator('#menuDeck').tap()
     cards=page.locator('.boardedGrid .crewTile')
-    assert cards.count()==6
+    assert cards.count()==5
     assert page.locator('.crewInspect small').evaluate_all("nodes=>nodes.every(el=>el.textContent===unitById(el.closest('button').dataset.unit).role)")
     positions=cards.evaluate_all('rows=>rows.map(row=>row.offsetTop)')
-    assert positions[:3]==[positions[0]]*3 and positions[3:]==[positions[3]]*3 and positions[3]>positions[0]
+    assert positions[:3]==[positions[0]]*3 and positions[3:]==[positions[3]]*2 and positions[3]>positions[0]
     minus=cards.first.locator('.crewPick')
     assert minus.evaluate("el=>getComputedStyle(el).color==='rgb(255, 133, 137)'&&el.offsetWidth>=44")
     elite=minus.get_attribute('data-pick')
@@ -31,9 +31,9 @@ def verify(page, base, output=None):
         page.locator('.boardedGrid').evaluate("e=>e.scrollIntoView({block:'center'})")
         page.screenshot(path=output/'formation.png')
     minus.tap()
-    assert cards.count()==5
+    assert cards.count()==4
     page.locator(f'.crewTile:not(.aboard) [data-pick="{elite}"]').tap()
-    assert cards.count()==6
+    assert cards.count()==5
     page.locator('#menuStages').tap()
     assert page.locator('.routeRow').count()==4
     initial=page.viewport_size

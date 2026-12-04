@@ -1,26 +1,25 @@
 // Snapshot selection and local save transfer are specific to the BETA server.
-(()=>{
+(async()=>{
  const pages=document.documentElement.hasAttribute('data-beta-pages');
  if(!pages&&!location.pathname.startsWith('/b/'))return;
  if('serviceWorker' in navigator)navigator.serviceWorker.register(pages?'./sw.js':'/sw.js').catch(()=>{});
  const playerOnly=pages||document.documentElement.hasAttribute('data-player-only');
  const anchor=document.createElement('a');anchor.textContent=playerOnly?'기록 이전':'BALANCE LAB';anchor.href=pages?'./transfer.html':playerOnly?'/playtest/transfer.html':'/lab/';anchor.style.cssText='font:700 11px/1.3 system-ui;color:#e0f6ba;white-space:nowrap;text-decoration:none;padding:8px 4px';document.querySelector('.mastEnd')?.prepend(anchor);
- const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth'];
- const safeIds=(v,f,max=UNITS.length)=>Array.isArray(v)?[...new Set(v)].filter(id=>UNITS.some(u=>u.id===id&&u.faction===f)).slice(0,max):[];
+ const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth','rewardBook'];
  function progress(data){
-   const f=FactionRegistry.active().map(p=>p.id);const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number.isFinite(v)?Math.floor(v):min));const next=SESSION_DEFAULT();
-   next.faction=f.includes(data.faction)?data.faction:f[0];next.credits=clamp(data.credits,0,100000000);next.activePreset=clamp(data.activePreset,1,3);next.sound=data.sound!==false;
-   for(const faction of f){next.owned[faction]=safeIds(data.owned?.[faction]||next.owned[faction],faction);for(const slot of [1,2,3]){const key=faction+'|'+slot;if(Array.isArray(data.presets?.[key]))next.presets[key]=safeIds(data.presets[key],faction).filter(id=>next.owned[faction].includes(id)).slice(0,DECK_SIZE)}}
-   Object.assign(next,cleanExpedition(data));next.deck=safeIds(data.deck,next.faction).filter(id=>next.owned[next.faction].includes(id)).slice(0,DECK_SIZE);return Object.fromEntries(fields.map(k=>[k,next[k]]));
+   const selected=Object.fromEntries(fields.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
+   const next=profileShape(selected);
+   next.activePreset=[1,2,3].includes(next.activePreset)?next.activePreset:1;
+   return Object.fromEntries(fields.map(k=>[k,next[k]]));
  }
  const handoff=location.hash.match(/^(#mission|#formation=.*)&music=(on|off)$/);
  if(handoff){
    FieldMusic.setEnabled(handoff[2]==='on');history.replaceState(null,'',location.pathname+handoff[1]);
  }
  if(location.hash.startsWith('#formation=')){
-   try{const incoming=progress(JSON.parse(decodeURIComponent(location.hash.slice(11))));const existing=progress(profileData),starter=progress(SESSION_DEFAULT());
+   try{const encoded=location.hash.slice(11);const incoming=progress(JSON.parse(encoded==='file'?sessionStorage.getItem(PROFILE_DB+'-import'):decodeURIComponent(encoded)));const existing=progress(profileData),starter=progress(SESSION_DEFAULT());
      if(JSON.stringify(existing)===JSON.stringify(starter)||JSON.stringify(existing)===JSON.stringify(incoming)||confirm('이 기기의 운영 BETA 편성에 이전 지휘소의 진행 기록을 적용할까요?')){
-       Object.assign(profileData,incoming);profileDb[activeProfile].data=profileData;loadProfile(activeProfile);storeProfile();renderMenu()
+       if(!await replaceCurrentProfile(incoming))throw Error('save');sessionStorage.removeItem(PROFILE_DB+'-import');renderMenu()
      }
    }catch{toast('이전 편성 정보를 읽을 수 없습니다')}finally{history.replaceState(null,'',location.pathname+location.search);showMenu('stages')}
  }

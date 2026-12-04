@@ -46,14 +46,19 @@
     "referenceRosterIsDisplayOnly": true
   },
   "rewards": {
-    "win": 150,
-    "firstClearAdditional": 30,
-    "regionCompletionAdditional": 120,
-    "seasonCompletionAdditional": 120,
-    "newBonusTotalForSeason": 1200,
-    "twentyFirstWinsTotal": 4200,
-    "twentyFirstWinsPlusStartingCredits": 4550,
-    "legacyCompletionPolicy": "preserve_completed_without_retroactive_new_bonus; record legacySatisfied separately"
+    "definitionVersion": 1,
+    "implementation": "dist/territos/v17/rewards.js",
+    "startingCredits": 350,
+    "firstClearCreditsTotal": 1640,
+    "firstWinsIncludingStartingCredits": 1990,
+    "campaignGuaranteedRoster": 39,
+    "packPrices": {
+      "mixed": 80,
+      "faction": 120,
+      "duplicateRefund": 40
+    },
+    "eitherSubstitute": 120,
+    "legacyCompletionPolicy": "Grant missing join units and their records for actual completed missions; no retroactive credits or substitution"
   },
   "stages": [
     {
@@ -137,7 +142,12 @@
         "출격 브리핑에서 보호 대상 광산과 우회 운영의 가능성을 짧게 설명한다. 새 인게임 안내 팝업은 추가하지 않는다.",
         "초반 난도는 단일 광산 집중과 짧은 추격 반경으로 조절한다. 전용 스탯 배율이나 무료 생산은 쓰지 않는다."
       ],
-      "compositionReason": "한 광산에 힘을 모으는 수호·돌격과 저비용 제어 구성. 광산 밖 전선 전환이 약하고 전담 지원 유닛이 없어, 초반 보유 편성으로 분산 채굴과 근접 접근을 시험할 수 있다."
+      "compositionReason": "한 광산에 힘을 모으는 수호·돌격과 저비용 제어 구성. 광산 밖 전선 전환이 약하고 전담 지원 유닛이 없어, 초반 보유 편성으로 분산 채굴과 근접 접근을 시험할 수 있다.",
+      "reward": {
+        "firstCredits": 40,
+        "repeatCredits": 20,
+        "joins": []
+      }
     },
     {
       "id": 2,
@@ -220,7 +230,16 @@
         "짝의 목표와 이동은 공개된 실제 위치만으로 정한다.",
         "인접 버프를 없애거나 숨은 약체화를 하지 않고, 방어할 광산 수와 추격 반경으로 공략 여지를 만든다."
       ],
-      "compositionReason": "연합군 협동과 잉그리드 달의 교차 조준을 접하게 한다. 전문 지원 없이 수호·돌격·제어로 구성해 장기 회복 대치가 되지 않게 한다."
+      "compositionReason": "연합군 협동과 잉그리드 달의 교차 조준을 접하게 한다. 전문 지원 없이 수호·돌격·제어로 구성해 장기 회복 대치가 되지 않게 한다.",
+      "reward": {
+        "firstCredits": 50,
+        "repeatCredits": 20,
+        "joins": [
+          "U16",
+          "B04",
+          "A02"
+        ]
+      }
     },
     {
       "id": 3,
@@ -303,7 +322,12 @@
         "첫 요격은 한 경로에 집중하며 다중 기습과 동시에 도입하지 않는다.",
         "고철 갈고리는 실제 사거리·시야·빈칸 조건을 따르며 적의 예약 이동을 읽고 목표를 정하지 않는다."
       ],
-      "compositionReason": "장다리·입방정의 화물 사냥과 블랙코멧 약탈을 보여준다. 잔소리의 현장 정비는 아군 트루퍼 대상이며 엘리트 전용 회복기로 설명하지 않는다."
+      "compositionReason": "장다리·입방정의 화물 사냥과 블랙코멧 약탈을 보여준다. 잔소리의 현장 정비는 아군 트루퍼 대상이며 엘리트 전용 회복기로 설명하지 않는다.",
+      "reward": {
+        "firstCredits": 60,
+        "repeatCredits": 20,
+        "joins": []
+      }
     },
     {
       "id": 4,
@@ -386,7 +410,12 @@
         "수호 희생은 공격자의 사거리와 시야 안에서만 적용한다.",
         "초기 보유 근접 유닛의 우회로가 실제로 성립하는지 맵과 경로를 함께 검증한다."
       ],
-      "compositionReason": "수호의 희생과 화력의 확산을 작은 전열에서 경험한다. 마르타의 현장 정비는 트루퍼 유지에 기여하며 엘리트에게 별도 정비 회복을 주지 않는다."
+      "compositionReason": "수호의 희생과 화력의 확산을 작은 전열에서 경험한다. 마르타의 현장 정비는 트루퍼 유지에 기여하며 엘리트에게 별도 정비 회복을 주지 않는다.",
+      "reward": {
+        "firstCredits": 70,
+        "repeatCredits": 20,
+        "joins": []
+      }
     },
     {
       "id": 5,
@@ -469,7 +498,16 @@
         "지역 마무리의 강함은 인접 지원과 표적 분담에서 만든다.",
         "현재 보유 첫 8기만으로도 우회·분산 채굴·집중 공격 중 적어도 두 공략이 가능해야 한다."
       ],
-      "compositionReason": "해안에서 익힌 인접 엄호, 화물 방어, 사선 우회를 함께 요구한다. 왕손·까칠의 장갑 파쇄는 방어력이 높은 엘리트 상대 보너스이며 장애물 관통이 아니다."
+      "compositionReason": "해안에서 익힌 인접 엄호, 화물 방어, 사선 우회를 함께 요구한다. 왕손·까칠의 장갑 파쇄는 방어력이 높은 엘리트 상대 보너스이며 장애물 관통이 아니다.",
+      "reward": {
+        "firstCredits": 100,
+        "repeatCredits": 30,
+        "joins": [
+          "U08",
+          "B03",
+          "A10"
+        ]
+      }
     },
     {
       "id": 6,
@@ -552,7 +590,12 @@
         "지역 첫 판이므로 새 환경에 대한 설명은 명확히 하되 05보다 쉬워진다고 단정하지 않는다. 실제 플레이로 전반 난도 곡선을 검증한다.",
         "전장 연결성을 보장하는 기존 낙석 생성 조건과 3회 타격 파괴 규칙을 유지한다."
       ],
-      "compositionReason": "보호막을 주는 벨루가스와 광산 주둔 유닛을 포함하되, 완전한 치유 요새는 구성하지 않는다. 이동이 느린 전열이 광산 전환에 취약하다."
+      "compositionReason": "보호막을 주는 벨루가스와 광산 주둔 유닛을 포함하되, 완전한 치유 요새는 구성하지 않는다. 이동이 느린 전열이 광산 전환에 취약하다.",
+      "reward": {
+        "firstCredits": 50,
+        "repeatCredits": 25,
+        "joins": []
+      }
     },
     {
       "id": 7,
@@ -635,7 +678,16 @@
         "변주마다 사용하는 광산 두 곳과 부대 정체성은 유지하고 주 호위 경로만 바꾼다.",
         "낙석으로 기존 경로가 길어져도 적이 미래 낙석 위치를 미리 알고 움직이지 않게 한다."
       ],
-      "compositionReason": "누더기·장다리·거머리는 운반과 요격에 적합하고, 잔소리는 트루퍼 유지에 기여한다. 히죽은 떨어져 움직여 단독 습격을 활용하지만 고립되면 잡힐 수 있다."
+      "compositionReason": "누더기·장다리·거머리는 운반과 요격에 적합하고, 잔소리는 트루퍼 유지에 기여한다. 히죽은 떨어져 움직여 단독 습격을 활용하지만 고립되면 잡힐 수 있다.",
+      "reward": {
+        "firstCredits": 60,
+        "repeatCredits": 25,
+        "joins": [
+          "U04",
+          "B18",
+          "A06"
+        ]
+      }
     },
     {
       "id": 8,
@@ -718,7 +770,12 @@
         "장애물 제거가 필요 없는 상태에서는 정상적인 광산 엄호를 수행한다. 존재하지 않는 장애물을 억지로 만들지 않는다.",
         "공병의 장비 설명 때문에 무료 파괴, 특수 파쇄 횟수, 사거리 관통을 부여하지 않는다."
       ],
-      "compositionReason": "공병 쩐 민득, 방패 조너선 머서, 기관총 마테오와 엄호막 엘리야가 작업과 전투를 분담한다. 파리드와 아르준은 돌파 대응을 맡되 정해진 작업 구역을 벗어나 무한 추격하지 않는다."
+      "compositionReason": "공병 쩐 민득, 방패 조너선 머서, 기관총 마테오와 엄호막 엘리야가 작업과 전투를 분담한다. 파리드와 아르준은 돌파 대응을 맡되 정해진 작업 구역을 벗어나 무한 추격하지 않는다.",
+      "reward": {
+        "firstCredits": 70,
+        "repeatCredits": 25,
+        "joins": []
+      }
     },
     {
       "id": 9,
@@ -801,7 +858,12 @@
         "돌부처의 단독 습격을 살릴 때 지원 유닛을 억지로 인접시키지 않는다.",
         "적이 플레이어의 아직 실행되지 않은 예약 경로를 보고 갈고리나 속박 목표를 바꾸지 않게 한다."
       ],
-      "compositionReason": "거머리·장다리의 갈고리, 돌부처의 장거리 사격과 히죽의 기동을 조합한다. 약팔이는 속박과 지원 병과 구호를 사용하며 별도의 다트 치료 스킬을 가진 것으로 설명하지 않는다."
+      "compositionReason": "거머리·장다리의 갈고리, 돌부처의 장거리 사격과 히죽의 기동을 조합한다. 약팔이는 속박과 지원 병과 구호를 사용하며 별도의 다트 치료 스킬을 가진 것으로 설명하지 않는다.",
+      "reward": {
+        "firstCredits": 80,
+        "repeatCredits": 25,
+        "joins": []
+      }
     },
     {
       "id": 10,
@@ -885,7 +947,16 @@
         "기본 보유 편성에서도 대체 광산을 통한 경제 승리와 지원 분리 공략이 성립해야 한다.",
         "첫 8기 보유 편성 기준에서 교착이 지속되면 스탯을 깎지 말고 수비 범위·재배치 판단·출격 투자 우선순위를 조정한다."
       ],
-      "compositionReason": "아르바녹·메르바인의 광산 유지, 아일메라의 회복, 엘루미안의 사격으로 역할이 분명한 지역 수비대를 구성한다. 타르마에스는 인접 보너스가 아닌 단독 습격을 쓰는 별도 기동 축이다."
+      "compositionReason": "아르바녹·메르바인의 광산 유지, 아일메라의 회복, 엘루미안의 사격으로 역할이 분명한 지역 수비대를 구성한다. 타르마에스는 인접 보너스가 아닌 단독 습격을 쓰는 별도 기동 축이다.",
+      "reward": {
+        "firstCredits": 120,
+        "repeatCredits": 40,
+        "joins": [
+          "U11",
+          "B08",
+          "A03"
+        ]
+      }
     },
     {
       "id": 11,
@@ -964,7 +1035,12 @@
           "cost": 145
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 60,
+        "repeatCredits": 30,
+        "joins": []
+      }
     },
     {
       "id": 12,
@@ -1043,7 +1119,16 @@
           "cost": 155
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 70,
+        "repeatCredits": 30,
+        "joins": [
+          "U14",
+          "B13",
+          "A13"
+        ]
+      }
     },
     {
       "id": 13,
@@ -1122,7 +1207,12 @@
           "cost": 165
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 80,
+        "repeatCredits": 30,
+        "joins": []
+      }
     },
     {
       "id": 14,
@@ -1201,7 +1291,12 @@
           "cost": 210
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 90,
+        "repeatCredits": 30,
+        "joins": []
+      }
     },
     {
       "id": 15,
@@ -1285,7 +1380,16 @@
           "cost": 170
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 140,
+        "repeatCredits": 50,
+        "joins": [
+          "U13",
+          "B14",
+          "A18"
+        ]
+      }
     },
     {
       "id": 16,
@@ -1364,7 +1468,12 @@
           "cost": 155
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 70,
+        "repeatCredits": 35,
+        "joins": []
+      }
     },
     {
       "id": 17,
@@ -1448,7 +1557,16 @@
           "cost": 155
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 80,
+        "repeatCredits": 35,
+        "joins": [
+          "U12",
+          "B11",
+          "A12"
+        ]
+      }
     },
     {
       "id": 18,
@@ -1527,7 +1645,12 @@
           "cost": 180
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 90,
+        "repeatCredits": 35,
+        "joins": []
+      }
     },
     {
       "id": 19,
@@ -1611,7 +1734,12 @@
           "cost": 165
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 100,
+        "repeatCredits": 35,
+        "joins": []
+      }
     },
     {
       "id": 20,
@@ -1695,7 +1823,16 @@
           "cost": 180
         }
       ],
-      "notes": []
+      "notes": [],
+      "reward": {
+        "firstCredits": 160,
+        "repeatCredits": 60,
+        "joins": [
+          "U20",
+          "B20",
+          "A20"
+        ]
+      }
     }
   ]
 }

@@ -6,6 +6,7 @@ const SECTORS = [
   {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['분지 진입부','결정 황야','침식 지대','맥동의 근원','핵 감시자'],rule:'분지 아래에서 낯선 맥동이 감지됩니다 액션이 끝나기 전에 위험 구역을 벗어나세요'}
 ];
 const DECK_SIZE=5;
+const SQUAD_STARTERS={union:['U01','U06','U10','U15','U17'],black_comet:['B01','B06','B12','B15','B17'],astra:['A01','A07','A11','A16','A17']};
 const SEASON_COUNT=SECTORS.reduce((sum,zone)=>sum+zone.stages.length,0);
 const sectorFor=n=>SECTORS[Math.floor((n-1)/5)];
 const missionName=n=>sectorFor(n).stages[(n-1)%5];

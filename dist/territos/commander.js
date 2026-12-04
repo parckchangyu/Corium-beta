@@ -38,9 +38,33 @@ function recordMission(stage,season='s1'){
   if(log.completed.includes(stage))return false;
   log.completed.push(stage);return true;
 }
-const SESSION_DEFAULT=()=>({...cleanExpedition(),faction:'union',deck:UNITS.filter(u=>u.faction==='union').slice(0,DECK_SIZE).map(u=>u.id),stage:1,unlocked:1,sound:true,credits:350,owned:Object.fromEntries(FactionRegistry.active().map(p=>p.id).map(f=>[f,UNITS.filter(u=>u.faction===f).slice(0,8).map(u=>u.id)])),presets:{},master:false});
-let activeProfile=null,profileData=null,profileDb={};
-
+const SESSION_DEFAULT=()=>({...cleanExpedition(),faction:'union',deck:CampaignRewards.starters.union.slice(),stage:1,unlocked:1,sound:true,credits:350,owned:Object.fromEntries(FactionRegistry.active().map(f=>[f.id,(CampaignRewards.starters[f.id]||[]).slice()])),presets:{},rewardBook:{version:CampaignRewards.version,epoch:'original',first:{},attempts:{}},master:false});
+let activeProfile=null,profileData=null,profileDb={},profileBaseline=null;
+const copyData=value=>JSON.parse(JSON.stringify(value));
+const sameData=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function profileShape(raw={}){
+  return CampaignRewards.normalize({...SESSION_DEFAULT(),...raw,...cleanExpedition(raw)});
+}
+function receiptId(){
+  return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+}
+// Serialize purchases, settlements and ordinary profile writes across tabs.
+function profileLock(work){
+  if(globalThis.navigator?.locks)return navigator.locks.request(PROFILE_DB,work);
+  if(!globalThis.indexedDB)return work();
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open(PROFILE_DB+'-lock',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('mutex');
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result,tx=db.transaction('mutex','readwrite');let result;
+      const request=tx.objectStore('mutex').get(1);
+      request.onsuccess=()=>{try{result=work()}catch{tx.abort()}};
+      tx.oncomplete=()=>{db.close();resolve(result)};
+      tx.onabort=()=>{db.close();reject(tx.error||new Error('profile lock'))};
+    };
+  });
+}
 function readProfiles() {
   const value = JSON.parse(localStorage.getItem(PROFILE_DB) || '{}');
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -64,51 +88,77 @@ async function localVerifier(name, pass, salt) {
 
 const LOCAL_COMMAND = ':field-command';
 let volatileStorage = false;
-function storeProfile() {
-  if (!activeProfile || !profileData) return false;
-  Object.assign(profileData, {faction:prefFaction, deck:deck.slice(), stage, unlocked, sound, activePreset});
-  try {
-    const db = volatileStorage ? profileDb : readProfiles();
-    if (!Object.hasOwn(db,activeProfile)) return false;
-    db[activeProfile].data = profileData;
-    profileDb = db;
-    if (!volatileStorage) localStorage.setItem(PROFILE_DB,JSON.stringify(db));
-    return !volatileStorage;
-  } catch { volatileStorage = true; toast('저장 공간에 접근할 수 없어 이번 세션에서만 진행됩니다'); return false; }
-}
-save = storeProfile;
-function resetCurrentProfile(){
-  if(!activeProfile)return false;
+function profileWrite(work){
   try{
-    const db=readProfiles();
-    if(!Object.hasOwn(db,activeProfile))return false;
-    // Replace only gameplay data. Preserve the selected legacy account and its verifier.
-    db[activeProfile].data=SESSION_DEFAULT();
-    localStorage.setItem(PROFILE_DB,JSON.stringify(db));
-    profileDb=db;volatileStorage=false;loadProfile(activeProfile);
-    return true;
+    const result=profileLock(work);
+    return result?.catch?result.catch(()=>false):result;
   }catch{return false}
 }
-function loadProfile(name) {
-  const base = SESSION_DEFAULT();
-  activeProfile = name;
-  profileData = {...base,...profileDb[name].data,...cleanExpedition(profileDb[name].data)};
+function applySaved(data,name){
+  if(name!==activeProfile)return;
+  // Keep any settings/formation edits made while waiting for the storage lock.
+  for(const key of ['credits','owned','rewardBook','journal','unlocked']){
+    if(sameData(profileData[key],profileBaseline[key])){
+      profileData[key]=copyData(data[key]);profileBaseline[key]=copyData(data[key]);
+    }
+  }
+  unlocked=profileData.unlocked;
+}
+function storeProfile(){
+  if(!activeProfile||!profileData)return false;
+  Object.assign(profileData,{faction:prefFaction,deck:deck.slice(),stage,unlocked,sound,activePreset});
+  const name=activeProfile,epoch=profileData.rewardBook.epoch,before=profileBaseline,requested=copyData(profileData);
+  const keys=Object.keys(requested).filter(k=>!sameData(before[k],requested[k]));
+  profileBaseline=copyData(requested);
+  return profileWrite(()=>{
+    const db=readProfiles();if(!Object.hasOwn(db,name))return false;
+    const data=profileShape(db[name].data);
+    if(data.rewardBook.epoch!==epoch)return false;
+    for(const k of keys){
+      if(k==='journal'){
+        for(const [season,record] of Object.entries(requested.journal)){
+          const log=data.journal[season]??={completed:[],unlocked:[],read:[]};
+          for(const key of ['completed','unlocked','read'])log[key]=[...new Set([...log[key],...record[key]])];
+        }
+      }else if(k==='presets'){
+        for(const [slot,ids] of Object.entries(requested.presets))if(!sameData(before.presets?.[slot],ids))data.presets[slot]=ids;
+      }else if(k==='unlocked')data.unlocked=Math.max(data.unlocked,requested.unlocked);
+      else if(k!=='rewardBook')data[k]=requested[k];
+    }
+    db[name].data=data;
+    try{localStorage.setItem(PROFILE_DB,JSON.stringify(db))}catch(error){
+      if(activeProfile===name&&sameData(profileBaseline,requested))profileBaseline=before;
+      throw error;
+    }
+    profileDb=db;applySaved(data,name);return true;
+  });
+}
+save=storeProfile;
+function replaceCurrentProfile(raw){
+  const name=activeProfile;if(!name)return false;
+  return profileWrite(()=>{
+    const db=readProfiles();if(!Object.hasOwn(db,name))return false;
+    const data=profileShape(raw);data.rewardBook.epoch=receiptId();
+    db[name].data=data;localStorage.setItem(PROFILE_DB,JSON.stringify(db));
+    profileDb=db;volatileStorage=false;loadProfile(name);return true;
+  });
+}
+function resetCurrentProfile(){return replaceCurrentProfile(SESSION_DEFAULT())}
+function loadProfile(name){
+  activeProfile=name;
+  profileData=profileShape(profileDb[name].data);
+  profileBaseline=copyData(profileData);
   globalThis.CORIUM_VIEW=profileData.menuPrefs;
   document.documentElement?.classList?.toggle?.('reduceFx',profileData.menuPrefs.reduceMotion);
-  profileData.owned = {...base.owned,...profileData.owned};
-  profileData.presets = {...profileData.presets};
-  prefFaction = profileData.faction;
-  deck = (Array.isArray(profileData.deck)?profileData.deck:starterDeck(prefFaction)).slice(0,DECK_SIZE);
-  profileData.deck=deck.slice();
-  for(const [key,ids] of Object.entries(profileData.presets)){
-    if(Array.isArray(ids))profileData.presets[key]=ids.slice(0,DECK_SIZE);
-  }
+  prefFaction=profileData.faction;
+  deck=profileData.deck.slice();
   stage = profileData.stage;
   unlocked = profileData.unlocked;
   sound = profileData.sound !== false;
   mute = !sound;
   activePreset = profileData.activePreset || 1;
   try { sessionStorage.setItem(SESSION_KEY,name); } catch {}
+  if(!sameData(profileDb[name].data,profileData))storeProfile();
 }
 async function resumeOldProfile(name, password) {
   const db = readProfiles();
@@ -116,7 +166,7 @@ async function resumeOldProfile(name, password) {
   if (!account || !account.hash) return false;
   const hash = account.scheme === 'pbkdf2' ? await localVerifier(name,password,account.salt) : profileToken(name,password,account.salt);
   if (hash !== account.hash) return false;
-  storeProfile();
+  await storeProfile();
   profileDb = readProfiles();
   loadProfile(name);
   return true;
@@ -151,7 +201,7 @@ function stageLimit(){
   return unlocked;
 }
 function starterDeck(faction) {
-  return usableRoster(faction).slice(0, DECK_SIZE);
+  return (CampaignRewards.starters[faction]||[]).slice();
 }
 function selectPreset(slot, faction = prefFaction) {
   if (faction === prefFaction && slot === activePreset) return;
@@ -166,7 +216,13 @@ function selectPreset(slot, faction = prefFaction) {
 }
 function changeFaction(faction) { selectPreset(1, faction); }
 function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();return storeProfile()}
-function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);const saved=savePreset();renderMenu(true);
+function selectSquadCaptain(id){
+  const seat=deck.indexOf(id);
+  if(seat<1)return false;
+  [deck[0],deck[seat]]=[deck[seat],deck[0]];
+  return savePreset();
+}
+async function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);const saved=await savePreset();renderMenu(true);
   if(!saved){rejectAction('편성을 이 기기에 저장할 수 없습니다');return}
   const slot=pane.querySelector('[data-pick="'+id+'"]');
   Feedback.enter(slot?.closest('.crewTile'));uiSound('formation');
@@ -177,39 +233,57 @@ const Supply={
   duplicateCredit:40,
   pools(){
     const factions=FactionRegistry.active().filter(f=>f.recruitable!==false);
-    const units=factions.flatMap(f=>FactionRegistry.roster(f.id));
+    const recruitable=f=>FactionRegistry.roster(f.id).filter(u=>['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind));
+    const units=factions.flatMap(recruitable);
     return [
-      {id:'mixed',name:'혼합 보급',unitCost:80,units,art:factions.map(f=>f.elites[0])},
-      ...factions.map(f=>({id:f.id,name:f.n+' '+f.obj,unitCost:120,units:FactionRegistry.roster(f.id),art:[f.elites[0]]}))
+      {id:'mixed',name:'혼합 보급',unitCost:80,units,art:factions.flatMap(f=>recruitable(f).slice(0,1).map(u=>u.id))},
+      ...factions.map(f=>({id:f.id,name:f.n+' '+f.obj,unitCost:120,units:recruitable(f),art:recruitable(f).slice(0,1).map(u=>u.id)}))
     ].filter(pool=>pool.units.length);
   }
 };
 let supplyPending=false;
-function packOffer(faction,quantity=1){
-  if(supplyPending||!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
-  const pool=Supply.pools().find(p=>p.id===faction);
-  if(!pool)return;
-  const credits=profileData.credits||0,total=pool.unitCost*quantity;
-  if(!profileData.master&&credits<total)return rejectAction('보급 크레딧이 부족합니다');
-  const ownedBefore=JSON.parse(JSON.stringify(profileData.owned));
-  if(!profileData.master)profileData.credits-=total;
+function economicChange(name,epoch,change,attemptId){
+  return profileWrite(()=>{
+    const db=readProfiles();if(!Object.hasOwn(db,name))return false;
+    const data=profileShape(db[name].data);
+    if(data.rewardBook.epoch!==epoch)return false;
+    if(attemptId&&Object.hasOwn(data.rewardBook.attempts,attemptId)){
+      applySaved(data,name);return data.rewardBook.attempts[attemptId];
+    }
+    const result=change(data);
+    if(!result){applySaved(data,name);return false;}
+    db[name].data=data;localStorage.setItem(PROFILE_DB,JSON.stringify(db));
+    profileDb=db;applySaved(data,name);return result;
+  });
+}
+function drawPack(data,pool,quantity,practice=false){
+  if(![1,10].includes(quantity)||!pool?.units.length)return null;
+  const total=pool.unitCost*quantity;
+  if(!practice&&data.credits<total)return null;
+  if(!practice)data.credits-=total;
   const results=[];
-  for(let i=0;i<quantity;i++){
-    const u=pool.units[Math.floor(Math.random()*pool.units.length)],owned=profileData.owned[u.faction]??=[];
-    const duplicate=usableRoster(u.faction).includes(u.id);
-    let refund=0;
-    if(!duplicate)owned.push(u.id);
-    else if(!profileData.master){refund=Supply.duplicateCredit;profileData.credits+=refund}
-    results.push({id:u.id,duplicate,refund});
+  for(let n=0;n<quantity;n++){
+    const u=pool.units[Math.floor(Math.random()*pool.units.length)],ids=data.owned[u.faction];
+    const duplicate=ids.includes(u.id),refund=duplicate&&!practice?Supply.duplicateCredit:0;
+    if(!duplicate)ids.push(u.id);
+    data.credits+=refund;results.push({id:u.id,duplicate,refund});
   }
-  if(!storeProfile()){
-    profileData.credits=credits;profileData.owned=ownedBefore;
-    return rejectAction('기록을 저장할 수 없어 모집을 취소했습니다');
-  }
+  return results;
+}
+async function packOffer(faction,quantity=1){
+  if(supplyPending||!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
+  const pool=Supply.pools().find(p=>p.id===faction);if(!pool)return;
+  const total=pool.unitCost*quantity,name=activeProfile;
+  let practice=false;
+  /* beta-access */ practice=!!profileData.master; /* /beta-access */
+  supplyPending=true;
+  const results=practice?drawPack(copyData(profileData),pool,quantity,true):
+    await economicChange(name,profileData.rewardBook.epoch,data=>drawPack(data,pool,quantity));
+  if(!results||name!==activeProfile){supplyPending=false;return rejectAction('잔액과 저장 상태를 확인하세요')}
   if(typeof updateCreditReadout==='function')updateCreditReadout();
   const offer=document.querySelector(`[data-pack="${faction}"][data-count="${quantity}"]`);
   supplyPending=true;uiSound('purchase');Feedback.confirm(offer);
-  if(!profileData.master)Feedback.delta($('creditReadout').parentElement,-total,'◇');
+  if(!practice)Feedback.delta($('creditReadout').parentElement,-total,'◇');
   setTimeout(()=>{
     supplyPending=false;
     if(menu==='shop'&&offer?.isConnected)showReveal(results,0);
@@ -217,8 +291,50 @@ function packOffer(faction,quantity=1){
 }
 function canLaunch(){return deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
 const startBase=start;
-start=function(scenario){if(!canLaunch())return toast(`동일 세력 보유 엘리트 ${DECK_SIZE}명을 편성하세요`);storeProfile();startBase(scenario)};
+start=function(scenario={}){
+  if(!canLaunch())return toast(`동일 세력 보유 엘리트 ${DECK_SIZE}명을 편성하세요`);
+  const previous=state;
+  storeProfile();startBase(scenario);
+  if(!state||state===previous)return;
+  let practice=false;
+  /* beta-access */ practice=!!profileData.master; /* /beta-access */
+  state.attempt=Object.freeze({id:receiptId(),profile:activeProfile,epoch:profileData.rewardBook.epoch,
+    mode:state.matchMode,seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
+    test:practice||!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||state.stageId>unlocked});
+};
+const pendingKey=()=>PROFILE_DB+'-pending-'+activeProfile;
+function cachePending(attempt,remove=false){
+  const key=PROFILE_DB+'-pending-'+attempt.profile;
+  try{
+    const pending=JSON.parse(sessionStorage.getItem(key)||'{}');
+    if(remove)delete pending[attempt.id];else pending[attempt.id]=attempt;
+    sessionStorage.setItem(key,JSON.stringify(pending));
+  }catch{}
+}
+function payAttempt(attempt){
+  return economicChange(attempt.profile,attempt.epoch,data=>CampaignRewards.settle(data,attempt),attempt.id);
+}
+async function settleMatch(match){
+  const attempt=match.attempt;
+  if(match.winner!==0||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||attempt.mode!=='campaign'||match.settling||match.receipt)return;
+  match.settling=true;cachePending(attempt);
+  try{
+    const receipt=await payAttempt(attempt);
+    if(receipt){match.receipt=receipt;cachePending(attempt,true)}
+    match.rewardFailed=!receipt;
+  }finally{match.settling=false}
+  if(state===match&&menu==='result')renderMenu();
+}
 const endBase=end;
-end=function(){let prev=state?.winner;endBase();if(prev===null&&state?.winner===0&&state.matchMode!=='duel'&&activeProfile){const campaign=typeof Expedition==='undefined'?null:Expedition.season();const first=recordMission(stage,campaign?.id);if(campaign)Expedition.rememberRecords(campaign);profileData.credits=(profileData.credits||0)+150;const saved=storeProfile();if(menu==='result'){renderMenu();if(first&&saved)toast('아카이브에 작전 기록이 추가됐습니다')}else state.archiveRecorded=first&&saved}};
+end=function(){endBase();return settleMatch(state)};
 
 openLocalCommand();
+async function recoverSettlements(){
+  let entries;
+  try{entries=Object.values(JSON.parse(sessionStorage.getItem(pendingKey())||'{}'))}catch{return}
+  for(const attempt of entries){
+    if(attempt.profile!==activeProfile||attempt.epoch!==profileData.rewardBook.epoch){cachePending(attempt,true);continue}
+    if(await payAttempt(attempt))cachePending(attempt,true);
+  }
+}
+recoverSettlements();

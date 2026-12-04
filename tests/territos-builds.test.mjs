@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = name => readFileSync(new URL('../dist/territos/' + name, import.meta.url),'utf8');
 function migrated(version, data) {
   const context = vm.createContext({ previous:{version,data} });
-  vm.runInContext(['v17/season.js','captains.js', 'factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js', 'factions/union.js', 'factions/black_comet.js', 'factions/astra.js'].map(source).join('\n'), context);
+  vm.runInContext(['v17/season.js','v17/rewards.js','captains.js', 'factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js', 'factions/union.js', 'factions/black_comet.js', 'factions/astra.js'].map(source).join('\n'), context);
   vm.runInContext('const unitById=id=>UNITS.find(u=>u.id===id);',context);
   vm.runInContext(source('legacy.js'), context);
   // Use the new-profile defaults shipped in the live build.

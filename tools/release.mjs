@@ -57,6 +57,7 @@ async function gameFiles(dir){
   if(html.includes('v17/figures/berths.webp'))motion.push('territos/v17/figures/berths.webp');
   const packages=[...html.matchAll(/<script src="\.\/(territos\/factions\/[a-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(match=>match[1]);
   const stories=html.includes('v17/elite-stories.js')?['territos/v17/elite-stories.js']:[];
+  if(html.includes('v17/rewards.js'))stories.push('territos/v17/rewards.js','territos/v17/reward-ui.js');
   const expedition=html.includes('v17/expedition.js')?['territos/v17/expedition.js']:[];
   const relief=html.includes('v17/terrain-relief.js')?['territos/v17/terrain-relief.js','territos/v17/terrain/relief-data.js',
     ...Array.from({length:20},(_,i)=>'territos/v17/terrain/regions/relief-'+String(i+1).padStart(2,'0')+'.webp')]:[];

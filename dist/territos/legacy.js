@@ -42,6 +42,7 @@ function inheritProgress(target, previous) {
       if (old.activePresetId === preset.id) target.activePreset = slot;
     }
     const cleared = Array.isArray(old.campaign?.cleared) ? old.campaign.cleared : [];
+    target.journal.s1={completed:[...new Set(cleared.filter(n=>Number.isInteger(n)&&n>=1&&n<=10))],unlocked:[],read:[]};
     while (target.unlocked < 10 && cleared.includes(target.unlocked)) target.unlocked++;
     target.stage = Math.min(target.unlocked, clampStage(old.campaign?.selectedStage));
   } else {
