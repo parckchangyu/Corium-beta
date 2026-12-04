@@ -74,7 +74,8 @@ const SeasonActives=(()=>{
   }
   function heal(u,t,amount,s){if(!targetAlive(t))return;const n=Math.max(0,Math.min(amount,maxHP(t)-hp(t)));if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n)t.healedAt=state.elapsed}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
-      t.sx=from.x;t.sy=from.y;if(t.motion)stopMotion(t);t.route=[];t.passing=false;t.walkSlots=[];
+      t.sx=from.x;t.sy=from.y;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
+      if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
     }else{t.ix=from.x;t.iy=from.y;if(t.mode==='mining'){t.mode='to';t.progress=0}}
     t.x=p.x;t.y=p.y;t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
   }
@@ -176,12 +177,12 @@ const SeasonActives=(()=>{
       if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
       for(const base of FieldAbilities.activeList(u)){
-        if(FieldAbilities.status(u,base.id).name!=='READY')continue;
+        if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;
         const s=configured(base);
         const targets=s.target==='self'?[u]:s.target==='area'||s.target==='tile'?attackCells(u,s.range):living();
         let best=null,value=0;
-        for(const t of targets){if(!FieldAbilities.valid(u.side,u,t,s.id))continue;const n=score(u,s,t,enemies);if(n>value){value=n;best=t}}
-        if(best){FieldAbilities.request(u.side,u,best,s.id);break}
+        for(const t of targets){if(!FieldAbilities.valid(u.side,u,t,s.id,true))continue;const n=score(u,s,t,enemies);if(n>value){value=n;best=t}}
+        if(best){FieldAbilities.orderSkill(u.side,u,best,s.id);break}
       }
     }
   }
