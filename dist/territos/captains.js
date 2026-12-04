@@ -16,7 +16,9 @@ const UNITS = [
     "personalPassives": [
       "brace"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "방패 교두보",
     "tactics": "좁은 길을 먼저 점거해 뒤쪽 사수를 지킨다",
@@ -40,6 +42,7 @@ const UNITS = [
       "shell"
     ],
     "activeSkills": [
+      "C09",
       "C07",
       "FU02"
     ],
@@ -63,7 +66,9 @@ const UNITS = [
     "cost": 205,
     "art": "두꺼운 파란 목 보호대와 사각 팔 장갑을 갖춘 55세의 한국 출신 남성 병사. 햇볕에 그을린 피부와 회색이 섞인 짧은 검은 머리, 짙은 갈색 눈을 가진 얼굴을 헬멧 없이 보여준다. 낮고 단단한 자세로 양손 제압봉을 들고 가슴과 허벅지에는 동일 규격의 군용 잠금장치를 반복한다.",
     "personalPassives": [],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "근접 순찰",
     "tactics": "초반에 제압봉을 광산 입구에 세워 반복 접촉을 받는다",
@@ -87,6 +92,7 @@ const UNITS = [
       "shell"
     ],
     "activeSkills": [
+      "C09",
       "FU02"
     ],
     "growthModifiers": {},
@@ -111,7 +117,9 @@ const UNITS = [
     "personalPassives": [
       "drill"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "대장갑 돌파",
     "tactics": "충격 주먹으로 수호의 두꺼운 장갑을 공략한다",
@@ -133,6 +141,7 @@ const UNITS = [
     "art": "밝은 파란 장갑 조각을 경량 군복 위에 착용한 26세의 작은 여성 정찰 병사. 밝은 베이지색 피부와 짧은 검은 직모, 짙은 갈색 눈이 낮은 개방형 헬멧 아래 보인다. 몸 가까이 쌍날을 역수로 들고 표준 파우치와 매끈한 군용 연결부를 사용한다.",
     "personalPassives": [],
     "activeSkills": [
+      "C09",
       "C03"
     ],
     "growthModifiers": {},
@@ -158,6 +167,7 @@ const UNITS = [
       "charge"
     ],
     "activeSkills": [
+      "C09",
       "C01"
     ],
     "growthModifiers": {},
@@ -182,7 +192,9 @@ const UNITS = [
     "personalPassives": [
       "linked"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "장창 제대",
     "tactics": "방패병 옆 두 번째 줄에서 장창으로 협공한다",
@@ -205,7 +217,9 @@ const UNITS = [
     "personalPassives": [
       "sight"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "정밀 저격",
     "tactics": "수송로 건너편에서 긴 직선 총열의 사거리를 살린다",
@@ -226,7 +240,9 @@ const UNITS = [
     "cost": 235,
     "art": "넓은 어깨와 굵은 몸통을 가진 42세 남성이 파란 중화기 장갑을 입는다. 중간 밝기의 갈색 피부와 짧은 검은 곱슬머리, 단정한 수염을 가진 얼굴에 자신 있는 미소를 준다. 두꺼운 기관총을 수평으로 받치고 급탄 통로와 큰 허리 지지대는 덮개가 맞물리는 규격 장비로 표현한다.",
     "personalPassives": [],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "기관총 호송",
     "tactics": "운반대 옆에서 빠른 반격으로 트루퍼 교전을 정리한다",
@@ -250,6 +266,7 @@ const UNITS = [
       "sight"
     ],
     "activeSkills": [
+      "C09",
       "C02"
     ],
     "growthModifiers": {},
@@ -274,7 +291,9 @@ const UNITS = [
     "personalPassives": [
       "drill"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "장갑 정밀 사격",
     "tactics": "전열 너머의 중장갑 엘리트를 우선 조준한다",
@@ -298,6 +317,7 @@ const UNITS = [
       "linked"
     ],
     "activeSkills": [
+      "C09",
       "FU01",
       "SU01"
     ],
@@ -324,7 +344,9 @@ const UNITS = [
       "drill",
       "shell"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "중장갑 대치",
     "tactics": "코일의 파쇄력과 원거리 장갑으로 중거리 수호를 압박한다",
@@ -345,7 +367,9 @@ const UNITS = [
     "cost": 145,
     "art": "작은 체형의 25세 여성이 파란 전자전 병과 군복을 입는다. 따뜻한 중간 베이지색 피부와 짧은 검은 웨이브 머리, 갈색 눈을 보여주고 얇은 군용 헤드셋을 착용한다. 등에서 대각선으로 벌어지는 규격 안테나를 크게 배치하고 가슴 앞의 단말을 조작하는 자세로 표현한다.",
     "personalPassives": [],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "통신 정찰",
     "tactics": "저비용으로 빈 전선의 사격 각을 확보한다",
@@ -368,7 +392,9 @@ const UNITS = [
     "personalPassives": [
       "mine"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "광산 공병",
     "tactics": "탐지기를 광산 가장자리에 놓고 채굴로를 엄호한다",
@@ -392,6 +418,7 @@ const UNITS = [
       "workshop"
     ],
     "activeSkills": [
+      "C09",
       "C06",
       "SU02"
     ],
@@ -418,7 +445,9 @@ const UNITS = [
       "screen",
       "linked"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "전력 엄호",
     "tactics": "축전기를 밀집 진형 중앙에 놓아 엄호와 협공을 겸한다",
@@ -441,7 +470,9 @@ const UNITS = [
     "personalPassives": [
       "workshop"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "광산 정비",
     "tactics": "장비 팔의 정비 범위에 채굴 트루퍼가 남게 움직인다",
@@ -465,6 +496,7 @@ const UNITS = [
       "linked"
     ],
     "activeSkills": [
+      "C09",
       "FU01"
     ],
     "growthModifiers": {},
@@ -489,7 +521,9 @@ const UNITS = [
     "personalPassives": [
       "brace"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "해치 방패",
     "tactics": "초반 좁은 통로에 비스듬히 서서 근접 타격을 받아낸다",
@@ -512,7 +546,9 @@ const UNITS = [
     "personalPassives": [
       "rage"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "고철 호위",
     "tactics": "폐장갑 케이블로 돌아오는 운반대를 따라간다",
@@ -536,6 +572,7 @@ const UNITS = [
       "mine"
     ],
     "activeSkills": [
+      "C09",
       "C08"
     ],
     "growthModifiers": {},
@@ -559,6 +596,7 @@ const UNITS = [
     "art": "넓은 턱 보조장치와 굵은 기계 목을 가진 성인 해적이 붉은 경고등을 단 확성기를 어깨에 멨다. 한쪽 팔은 노획한 군용 팔 장갑을 철사로 묶은 형태이며 장비 곳곳에 눌린 철판과 낙서가 보인다. 충격봉으로 바닥을 짚고 상체를 앞으로 내민 자세.",
     "personalPassives": [],
     "activeSkills": [
+      "C09",
       "C04"
     ],
     "growthModifiers": {},
@@ -585,6 +623,7 @@ const UNITS = [
       "finish"
     ],
     "activeSkills": [
+      "C09",
       "C01"
     ],
     "growthModifiers": {},
@@ -610,6 +649,7 @@ const UNITS = [
       "lone"
     ],
     "activeSkills": [
+      "C09",
       "C03"
     ],
     "growthModifiers": {},
@@ -635,6 +675,7 @@ const UNITS = [
       "cargo"
     ],
     "activeSkills": [
+      "C09",
       "FB01"
     ],
     "growthModifiers": {},
@@ -661,6 +702,7 @@ const UNITS = [
       "charge"
     ],
     "activeSkills": [
+      "C09",
       "SB01"
     ],
     "growthModifiers": {},
@@ -686,7 +728,9 @@ const UNITS = [
       "sight",
       "lone"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "고철 장총",
     "tactics": "측면 먼 거리에 단독 저격 위치를 먼저 잡는다",
@@ -707,7 +751,9 @@ const UNITS = [
     "cost": 195,
     "art": "낮고 넓은 체형에 납작한 콧등을 가진 성인 여성 해적이 짧은 산탄 장치를 양팔에 덧대었다. 빨간 방탄 조끼는 군용 조끼를 잘라 묶은 모양이며 팔꿈치 급탄통에는 못과 금속 조각이 가득하다. 발을 넓게 벌리고 두 총구를 앞쪽으로 모은 자세.",
     "personalPassives": [],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "밀착 산탄",
     "tactics": "짧은 총구 두 개로 전열 틈을 파고들어 반격한다",
@@ -729,6 +775,7 @@ const UNITS = [
     "art": "통통한 체격의 중년 해적이 허리에 노획한 반동 프레임을 두르고 등에 짧고 굵은 폐함포를 얹었다. 빨간 깡통 탄통이 옆으로 매달리고, 접합부마다 철사와 용접 자국이 보인다. 기계 다리를 벌려 포격 반동을 버티는 자세.",
     "personalPassives": [],
     "activeSkills": [
+      "C09",
       "FB02"
     ],
     "growthModifiers": {},
@@ -753,7 +800,9 @@ const UNITS = [
     "personalPassives": [
       "drill"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "코일 방전",
     "tactics": "중장갑에 사격을 모으고 전열 뒤에서 쏜다",
@@ -778,6 +827,7 @@ const UNITS = [
       "brace"
     ],
     "activeSkills": [
+      "C09",
       "FB01"
     ],
     "growthModifiers": {},
@@ -803,6 +853,7 @@ const UNITS = [
       "mine"
     ],
     "activeSkills": [
+      "C09",
       "FB02",
       "SB02"
     ],
@@ -828,7 +879,9 @@ const UNITS = [
     "personalPassives": [
       "cargo"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "도청 추격",
     "tactics": "기동하면서 수송로에 사격을 집중한다",
@@ -851,7 +904,9 @@ const UNITS = [
     "personalPassives": [
       "finish"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "약점 조준",
     "tactics": "아군이 체력을 깎은 적을 측면 조준경으로 정리한다",
@@ -874,7 +929,9 @@ const UNITS = [
     "personalPassives": [
       "workshop"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "야전 수리",
     "tactics": "광산 뒤에서 공구팔로 살아 돌아온 트루퍼를 수리한다",
@@ -898,6 +955,7 @@ const UNITS = [
       "rage"
     ],
     "activeSkills": [
+      "C09",
       "C05"
     ],
     "growthModifiers": {},
@@ -922,7 +980,9 @@ const UNITS = [
     "personalPassives": [
       "screen"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "단말 엄호",
     "tactics": "운반대와 후열 사이에서 엄호를 제공하고 멀리 사격한다",
@@ -946,7 +1006,9 @@ const UNITS = [
       "linked",
       "workshop"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "배터리 중계",
     "tactics": "정비가 필요한 채굴대와 아군 사수가 겹치는 곳에 선다",
@@ -971,6 +1033,7 @@ const UNITS = [
       "root"
     ],
     "activeSkills": [
+      "C09",
       "FA02"
     ],
     "growthModifiers": {},
@@ -995,7 +1058,9 @@ const UNITS = [
     "personalPassives": [
       "mine"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "반월 장막",
     "tactics": "수피 장막으로 전진하는 운반대 옆을 지킨다",
@@ -1016,7 +1081,9 @@ const UNITS = [
     "cost": 230,
     "art": "매우 큰 키의 노년 남성 엘프형 외계인으로, 이마에서 위로 갈라지는 긴 사슴가지형 뿔을 갖는다. 세로 나무결이 드러난 목질 장갑과 등 뒤의 큰 나이테 환판으로 기둥 같은 실루엣을 만든다. 녹색 공명핵을 품은 가지형 방사기를 비스듬히 짚고, 긴 로브 대신 분할된 목질 섬유 패널을 착용한다.",
     "personalPassives": [],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "수피 방사기",
     "tactics": "전선이 모이는 광산을 멀리서 지키며 공명을 누적한다",
@@ -1039,7 +1106,9 @@ const UNITS = [
     "personalPassives": [
       "medic"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "곡검 호위",
     "tactics": "부상자가 있는 쪽으로 붙어 칼로 전선을 유지한다",
@@ -1063,6 +1132,7 @@ const UNITS = [
       "finish"
     ],
     "activeSkills": [
+      "C09",
       "SA01"
     ],
     "growthModifiers": {},
@@ -1087,7 +1157,9 @@ const UNITS = [
     "personalPassives": [
       "lone"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "심재 장창",
     "tactics": "고립된 측면에서 두 칸 사거리로 길을 끊는다",
@@ -1111,6 +1183,7 @@ const UNITS = [
       "rage"
     ],
     "activeSkills": [
+      "C09",
       "C04"
     ],
     "growthModifiers": {},
@@ -1135,7 +1208,9 @@ const UNITS = [
     "personalPassives": [
       "linked"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "가지 장병기",
     "tactics": "동료와 한 칸 간격으로 적을 압박해 협공한다",
@@ -1158,7 +1233,9 @@ const UNITS = [
     "personalPassives": [
       "sight"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "광시위 사수",
     "tactics": "먼 길목을 지키며 전선을 넘어 운반대를 겨눈다",
@@ -1180,6 +1257,7 @@ const UNITS = [
     "art": "육중한 체격의 남성 엘프형 외계인으로, 이마에서 낮고 넓게 퍼지는 굵은 사슴가지형 뿔을 갖는다. 등에서 한쪽 어깨 위로 뻗는 거대한 중공 가지 포신과 수피 받침대를 장비 구조의 중심으로 삼고, 포신의 녹색 공명핵이 나무결을 따라 빛나게 한다. 몸의 중장갑도 두꺼운 수피판으로 구성해 큰 목재 병기를 짊어진 인상을 준다.",
     "personalPassives": [],
     "activeSkills": [
+      "C09",
       "C02"
     ],
     "growthModifiers": {},
@@ -1205,6 +1283,7 @@ const UNITS = [
       "finish"
     ],
     "activeSkills": [
+      "C09",
       "SA02"
     ],
     "growthModifiers": {},
@@ -1230,7 +1309,9 @@ const UNITS = [
       "lone",
       "drill"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "심재 관통",
     "tactics": "전열과 떨어져 적의 중장갑 측면에 화력을 모은다",
@@ -1255,6 +1336,7 @@ const UNITS = [
       "root"
     ],
     "activeSkills": [
+      "C09",
       "C05",
       "FA02"
     ],
@@ -1280,7 +1362,9 @@ const UNITS = [
     "personalPassives": [
       "screen"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "굴절판 엄호",
     "tactics": "아군 사수 옆에서 먼 공격에 응사하며 보호한다",
@@ -1303,7 +1387,9 @@ const UNITS = [
     "personalPassives": [
       "mine"
     ],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "나이테 거점",
     "tactics": "광산 옆에서 조율봉으로 교전 지역을 압박한다",
@@ -1324,7 +1410,9 @@ const UNITS = [
     "cost": 150,
     "art": "가벼운 하체와 긴 상체를 가진 젊은 엘프형 외계인이다. 이마의 낮은 사슴가지형 뿔 아래에 얇은 수피 계측판을 두고, 결이 갈라진 공명봉 두 개를 사선으로 교차해 든다. 짧은 목질 갑주와 긴 허리 섬유 장비에 녹색 진동선을 더해 X자 실루엣을 강조한다.",
     "personalPassives": [],
-    "activeSkills": [],
+    "activeSkills": [
+      "C09"
+    ],
     "growthModifiers": {},
     "specialty": "계측 정찰",
     "tactics": "값싼 기동 사수로 전투 초반 가장 먼 노선을 선점한다",
@@ -1348,6 +1436,7 @@ const UNITS = [
       "root"
     ],
     "activeSkills": [
+      "C09",
       "C06",
       "FA01"
     ],
@@ -1375,6 +1464,7 @@ const UNITS = [
       "workshop"
     ],
     "activeSkills": [
+      "C09",
       "C07"
     ],
     "growthModifiers": {},
@@ -1400,6 +1490,7 @@ const UNITS = [
       "workshop"
     ],
     "activeSkills": [
+      "C09",
       "FA01"
     ],
     "growthModifiers": {},
@@ -1425,6 +1516,7 @@ const UNITS = [
       "linked"
     ],
     "activeSkills": [
+      "C09",
       "C08"
     ],
     "growthModifiers": {},

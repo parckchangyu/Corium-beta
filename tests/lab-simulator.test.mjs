@@ -29,8 +29,8 @@ test('real complete battle freezes versions, resolves a legal victory and reprod
   const scenario=scenarioFor({...spec,stage:1,engineVersion:'frozen-source',balanceVersion:'frozen-stats'},0,0);
   const first=simulate({scenario,units}),second=simulate({scenario,units});
   assert.deepEqual(first,second);assert.ok(['ore-goal','round-score','round-score-tie','simultaneous-equal-goal'].includes(first.reason));assert.equal(first.engineVersion,'frozen-source');
-  assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=3000);
-  if(first.reason==='round-score')assert.ok(first.round===30&&first.corium[first.winner]>first.corium[1-first.winner]);
+  assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=3500);
+  if(first.reason==='round-score')assert.ok(first.round===50&&first.corium[first.winner]>first.corium[1-first.winner]);
   assert.deepEqual(first.snapshots.slice(0,3).map(s=>s[0]),[0,120,600]);assert.ok(first.deployed.length>=2);
   assert.equal(simulate({scenario:{...scenario,maxSeconds:.05},units}).outcome,'timeout');
 });
@@ -74,7 +74,7 @@ test('independent worker checkpoints on pause and hard exit, excludes a second o
   const dir=mkdtempSync(path.join(os.tmpdir(),'corium-job-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const file=f=>path.join(dir,f);
-  writeFileSync(file('spec.json'),JSON.stringify({...spec,stage:3,pairs:3,maxSeconds:100}));
+  writeFileSync(file('spec.json'),JSON.stringify({...spec,stage:3,pairs:3,maxSeconds:10}));
   writeFileSync(file('pause'),'');runJob(dir);assert.equal(read(file('progress.json')).status,'paused');
   const lock=new DatabaseSync(file('worker.lock.sqlite'));
   lock.exec('BEGIN IMMEDIATE');assert.throws(()=>runJob(dir),/worker already active/);lock.close();

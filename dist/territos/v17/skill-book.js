@@ -31,6 +31,8 @@ const SkillBook=(()=>{
   function listBack(){const back=returnTo;returnTo=null;selected=null;if(back){back();return}render();pane.scrollTop=listScroll}
   function links(u){
     const box=$('eliteSkillLinks'),skills=data().filter(s=>s.holders.some(v=>v.id===u.id));
+    const rank=s=>s.kind==='active'?u.activeSkills.indexOf(s.id):Infinity;
+    skills.sort((a,b)=>rank(a)-rank(b));
     box.innerHTML=skills.map(s=>`<button data-skill-key="${esc(key(s))}" title="${esc(s.description)}">${icon(s.icon||'spark')}${esc(s.name)}</button>`).join('');
     box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite())};
   }

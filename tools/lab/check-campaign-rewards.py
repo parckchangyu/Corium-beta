@@ -82,13 +82,13 @@ def run(browser, url, size, output):
     assert min(status)>0,status
     if output:
         page.screenshot(path=output/'selected-captain.png')
-    page.evaluate("async()=>{state.corium[0]=3000;await end()}")
+    page.evaluate("async()=>{state.corium[0]=CFG.goal;await end()}")
     page.locator('#openBattleReport').tap()
     assert '◇40' in page.locator('.reportReward').inner_text()
     page.locator('#nextMission').tap()
     assert page.evaluate("stage===2&&menu==='stages'")
     page.locator('#go').tap()
-    page.evaluate("async()=>{state.corium[0]=3000;await end()}")
+    page.evaluate("async()=>{state.corium[0]=CFG.goal;await end()}")
     page.locator('#openBattleReport').tap()
     assert page.locator('.reportReward .rewardMembers>div').count()==3
     assert page.evaluate("profileData.credits===440&&Object.values(profileData.owned).every(ids=>ids.length===6)")

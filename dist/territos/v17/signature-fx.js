@@ -14,6 +14,7 @@ const SignatureFX=(()=>{
   define('SU01','#62d9ff','#fff3b5',.74,1.43,[-.17,-.91,-.73,.25,.22],[-.10,-1.08,-.21,.64,.18]);
   define('C02','#e9a45c','#fff1b0',.45,.93,[-.20,-.62,-.34,-.66,.42],[.28,.78,.55,.69,.78]);
   define('C03','#8bdeed','#f7fbbf',.31,.56,[.29,-.45,.60,.48,.82],[.45,.44,-.44,-.67,.38]);
+  define('C09','#78cede','#edfff6',.22,.34,[.12,-.61,.68,-.52,.88],[.34,-.41,.64,-.42,.53]);
   define('C04','#ff9e71','#fff2c7',.34,.66,[-.21,-.60,.66,-.54,.50],[.42,.67,-.66,.52,.28]);
   define('C05','#b18aff','#e1d9ff',.43,.76,[-.11,-.32,-.63,-.48,.25],[.13,.49,-.64,-.28,.33]);
   define('C06','#67e9bc','#e7ffdc',.42,.80,[.14,-.40,-.47,-.50,.44],[.08,.24,-.69,-.41,.30]);
@@ -33,7 +34,7 @@ const SignatureFX=(()=>{
   // Tile footprints and travel endpoints stay in projected world coordinates.
   const direction={
     C01:[1.85,3.2,.23], C02:[1.75,3.8,.32], C03:[1.55,0,0], C04:[1.65,1.8,.19],
-    C05:[1.70,0,0], C06:[1.65,0,0], C07:[1.75,0,0], C08:[1.65,0,0],
+    C05:[1.70,0,0], C06:[1.65,0,0], C07:[1.75,0,0], C08:[1.65,0,0], C09:[1,0,0],
     FU01:[2.15,0,0], FU02:[2.05,0,0], FB01:[2.12,1.8,.21], FB02:[2.55,4.7,.35],
     FA01:[2.18,0,0], FA02:[2.35,3.6,.34], SU01:[3.1,6.2,.44], SU02:[2.52,0,0],
     SB01:[2.60,2.2,.24], SB02:[2.63,4.2,.32], SA01:[2.55,0,0], SA02:[2.58,3.5,.29]
@@ -79,7 +80,7 @@ const SignatureFX=(()=>{
     retain(scene,{cue,u,t,phase,id:s.id,at,life,rank:p.rank,cells});
     if(phase==='release'&&(s.effect==='push'||s.effect==='pull'))recoils.set(t,{at,id:s.id});
     if(!(instant&&phase==='cast')&&!(s.effect==='burst'&&phase==='release')&&!(s.effect==='grove'&&phase==='impact'))
-      audio('cin/'+s.id+'/'+phase,phase==='cast'?u:t);
+      audio('cin/'+s.id+'/'+(s.effect==='evade'?u.faction+'/'+(u.role==='수호'?'heavy':'light'):phase),phase==='cast'?u:t);
     return true;
   }
   function note(scene,id,phase,from,to,amount=0){
@@ -121,6 +122,14 @@ const SignatureFX=(()=>{
     const m=poses.get(u);if(!m||m.span<=0)return;
     const age=time-m.cue.at;if(age<0||age>m.span)return;
     const v=clamp(age/m.span),cast=m.cue.phase==='cast',p=m.p;
+    if(m.cue.id==='C09'){
+      const {src,heading}=m.cue,dx=m.aim.x-src.x,dy=m.aim.y-src.y;
+      const a=e.point(src.x,src.y),b=e.point(src.x+heading.x,src.y+heading.y),dir=Math.sign(b.x-a.x)||1;
+      const forward=dx*heading.x+dy*heading.y,travel=Math.sin(v*Math.PI),heavy=u.role==='수호';
+      const lean=forward<0?-.36:forward>0?.43:.52*Math.sign((e.point(m.aim.x,m.aim.y).x-a.x)*dir);
+      const k=e.reduced?.32:1;
+      return {face:dir,evading:true,angles:[lean*travel*k,-.7*travel*k,.78*travel*k,-.6*travel*k,(heavy?.94:.68)*Math.sin(Math.PI*Math.sqrt(v))*k]};
+    }
     // The short hold at contact affects only bone interpolation.
     const contact=cast?smooth(v):smooth(Math.min(1,v/.17));
     const settle=cast?1:1-smooth((v-.24)/.76);
@@ -258,6 +267,24 @@ const SignatureFX=(()=>{
             sprite(g,1,Math.cos(ang)*travel,Math.sin(ang)*travel*.48-5,18+17*Math.sin(f*Math.PI),11+15*(1-f),Math.cos(ang)*.13);
           }
           if(phase==='impact'){for(const lag of [0,.16,.32]){const k=f-lag;if(k>0)ring(g,0,1,12+48*k,6+24*k,ink,2*(1-k))}debris(g,f,11,48,ink,edge,18)}break;
+        case 'C09':{
+          if(!alive(item.u))break;
+          const faction=item.u.faction,palette={union:['#68bddf','#c8f2ff'],black_comet:['#d19a64','#ffdca1'],astra:['#88cf82','#d1f2a4']}[faction];
+          const progress=smooth(age/.19),sign=pose(item.u,time,e)?.face||1;
+          g.save();g.translate(sx,sy);ring(g,0,0,6+9*f,3+4*f,palette[0],1.7*(1-f));g.restore();
+          if(!e.reduced){
+            for(const lag of [.48,.22]){
+              const k=Math.max(0,progress-lag);
+              g.save();g.globalAlpha*=.27*(1-f);FigureArt.draw(g,{x:sx*(1-k),y:sy*(1-k),unit:item.u,faction,scale:1/size,time:item.at,facing:sign,groundShadow:false,pose:{knee:.7,signature:[.22,-.6,.68,-.4,.75]}});g.restore();
+            }
+            for(const off of [-4,3]){
+              path(g,[[sx*(1-progress+.12),sy*(1-progress+.12)-9+off],[sx*(1-progress),sy*(1-progress)-9+off]],palette[0],3);
+            }
+          }
+          if(age>.13){const k=clamp((age-.13)/.20);ring(g,0,1,5+13*k,2+5*k,palette[1],1.9*(1-k));
+            if(!e.reduced){debris(g,k,faction==='black_comet'?8:5,17,palette[0],palette[1],faction==='astra'?14:7)}}
+          break;
+        }
         case 'C03':{
           if(!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
             for(const k of [.15,.42,.69]){

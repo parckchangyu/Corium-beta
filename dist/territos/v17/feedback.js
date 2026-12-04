@@ -67,7 +67,7 @@ const BattleCinema=(()=>{
   function finish(){
     if(!active)return;
     const sequence=active;active=null;
-    const el=button();el.hidden=true;el.onclick=null;document.body.classList.remove('fieldReel');
+    const el=button();el.hidden=true;el.onclick=null;document.body.classList.remove('fieldReel');delete document.body.dataset.resultScores;
     if(sequence.scene===state)sequence.done?.();
   }
   function begin(kind,done){
@@ -78,6 +78,11 @@ const BattleCinema=(()=>{
     el.querySelector('strong').textContent=kind==='launch'?missionName(stage):'';
     el.querySelector('small').textContent=kind==='launch'?'작전 개시':'';
     if(kind==='launch')audio('launch');
+    else if(state.endReason?.includes('goal')||state.endReason?.startsWith('round-score')){
+      document.body.dataset.resultScores=state.winner===2||state.endReason.startsWith('round-score')?'both':String(state.winner);
+      for(const side of [0,1])if(document.body.dataset.resultScores==='both'||state.winner===side)
+        Feedback.play(document.getElementById('score'+side),[{transform:'scale(1)'},{transform:'scale(1.09)',offset:.3},{transform:'scale(1)'}],620);
+    }
   }
   function frame(now){
     if(!active)return null;

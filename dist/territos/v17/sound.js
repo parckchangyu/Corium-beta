@@ -90,6 +90,13 @@ const FieldSound = (() => {
       if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
     }
   }
+  for(const [faction,cloth,boot] of [['union','withdraw','haul'],['black_comet','haul','close'],['astra','leaf','withdraw']]){
+    for(const weight of ['heavy','light']){
+      const key='cin/C09/'+faction+'/'+weight,rate=weight==='heavy'?.81:1.18;
+      movementMix[key]=[cloth,rate,.53];tails[key]=[boot,rate*.82,.45,.145];
+      notes[key]=[[520,180,.085],[weight==='heavy'?145:214,65,.094,.145]];
+    }
+  }
   for(const [key,clip,pitch,volume] of [['launch','deploy',.70,.67],['lossResult','fall',.8,.58],['drawResult','tag',.80,.52]]){
     movementMix[key]=[clip,pitch,volume];notes[key]=notes[clip];important.add(key);
   }

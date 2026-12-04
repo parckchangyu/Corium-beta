@@ -989,7 +989,7 @@ test('real-time casts revalidate on tick, keep independent round cooldown across
   assert.equal(r('FieldAbilities.status(again).name'),'COOLDOWN');
   r("state.round=4;state.phase='command';state.left=23");assert.equal(r('FieldAbilities.status(again).name'),'COOLDOWN');
   r("phaseAction()");assert.equal(r('FieldAbilities.status(again).name'),'READY');
-  assert.equal(r("FieldAbilities.status(target).name"),'COMING SOON');
+  assert.equal(r("FieldAbilities.status(target,'qa').name"),'COMING SOON');
 });
 
 test('cooperating elites deal the effective round damage and counter using effective attack and defense',()=>{
@@ -1202,14 +1202,14 @@ test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore a
     assert.ok(r(`crew.carry===10&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===34`));
   }
 });
-test('30th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
+test('50th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
   for(const [home,away,winner] of [[310,311,1],[311,310,0],[311,311,2]]){
-    const r=tacticalBoard();r(`state.round=30;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
-    r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),30);
+    const r=tacticalBoard();r(`state.round=50;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
+    r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),50);
     assert.equal(r('state.endReason'),winner===2?'round-score-tie':'round-score');
     assert.equal(r('unlocked'),1);
   }
-  const r=tacticalBoard();r("state.round=3;state.corium=[4995,4000];const t={side:0,serial:1,...border(0)[0],hp:110,maxhp:110,mode:'back',carry:10,move:.72,lane:1};state.troops=[t];tick(.05)");
+  const r=tacticalBoard();r("state.round=3;state.corium=[3495,2400];const t={side:0,serial:1,...border(0)[0],hp:110,maxhp:110,mode:'back',carry:10,move:.72,lane:1};state.troops=[t];tick(.05)");
   assert.ok(r("state.winner===0&&state.round===3&&state.endReason==='ore-goal'"));
 });
 test('every season-one ID has three original field-story lines distinct from its combat statistics',()=>{
@@ -1355,11 +1355,11 @@ test('expedition settings and portable journal validate ranges and ignore unsupp
   assert.deepEqual([clean.menuPrefs.musicVolume,clean.menuPrefs.sfxVolume,clean.menuPrefs.fps,clean.menuPrefs.quality,clean.menuPrefs.particles],[100,0,60,'low',false]);
 });
 
-test('season active library has 20 distinct definitions, six exclusive owners and 32/22/6 real loadouts',()=>{
+test('season active library has 21 definitions and every elite carries Evasive Step in slot one',()=>{
   const r=engine();r('start()');
-  assert.equal(r("SeasonActives.entries.size"),20);
-  assert.equal(r("[0,1,2].map(n=>UNITS.filter(u=>u.activeSkills.length===n).length).join('/')"),'32/22/6');
-  assert.ok(r("[...SeasonActives.entries].every(([id,{rule}])=>{const owners=UNITS.filter(u=>u.activeSkills.includes(id));return owners.length===(rule.owner?1:2)&&owners.every(u=>(!rule.owner||rule.owner===u.id)&&(!rule.faction||rule.faction===u.faction))})"));
+  assert.equal(r("SeasonActives.entries.size"),21);
+  assert.equal(r("[1,2,3].map(n=>UNITS.filter(u=>u.activeSkills.length===n).length).join('/')"),'32/22/6');
+  assert.ok(r("[...SeasonActives.entries].every(([id,{rule}])=>{const owners=UNITS.filter(u=>u.activeSkills.includes(id));return owners.length===(id==='C09'?UNITS.length:rule.owner?1:2)&&owners.every(u=>(!rule.owner||rule.owner===u.id)&&(!rule.faction||rule.faction===u.faction))})"));
 });
 test('every shipped active validates a legal action, winds up and settles on its own cooldown',()=>{
   const r=engine();
@@ -1370,7 +1370,7 @@ test('every shipped active validates a legal action, winds up and settles on its
        state.captains=[u,foe,ally];ally.curhp=100;u.curhp*=.7;
        const t=def.target==='self'?u:def.target==='ally'?ally:def.target==='enemy'?foe:def.target==='area'?{x:4,y:3}:{x:3,y:2};
        if(!FieldAbilities.request(0,u,t,def.id))throw Error(def.id+' request');
-       const hits=[];FieldAbilities.flush(hits);if(!state.castQueue.length)throw Error('missing windup');
+       const hits=[];FieldAbilities.flush(hits);if(!!state.castQueue.length!==(def.castTime>0))throw Error('incorrect windup '+def.id);
        state.elapsed+=1;FieldAbilities.flush(hits);settleHits(hits);
        if(FieldAbilities.status(u,def.id).name!=='COOLDOWN'||state.skillMetrics[def.id]?.casts!==1)throw Error(def.id+' resolution');
        if(state.skillCues.filter(c=>c.label===def.name&&c.caster===u.deployment).length!==1)throw Error('release label '+def.id);
@@ -1463,11 +1463,11 @@ test('carrier volleys respect berth sight, relocation, and simultaneous destruct
     assert.ok(r("state.winner==="+(1-side)+"&&state.endReason==='carrier-destroyed'"));
   }
 });
-test('2999 ore plays on, 3000 ore wins in either seat, and the stage menu omits the old objective line',()=>{
+test('3499 ore plays on, 3500 ore wins in either seat, and the stage menu omits the old objective line',()=>{
   const r=engine();
   for(const side of [0,1]){
-    r('startBase();state.corium=['+[2999,2999]+'];tick(.05)');assert.equal(r('state.winner'),null);
-    r('state.corium['+side+']=3000;tick(.05)');assert.equal(r('state.winner'),side);assert.equal(r('state.endReason'),'ore-goal');
+    r('startBase();state.corium=['+[3499,3499]+'];tick(.05)');assert.equal(r('state.winner'),null);
+    r('state.corium['+side+']=3500;tick(.05)');assert.equal(r('state.winner'),side);assert.equal(r('state.endReason'),'ore-goal');
   }
   assert.doesNotMatch(source('v17/shell.js'),/class="missionGoal"/);
 });
@@ -1685,7 +1685,7 @@ test('a manual action-phase skill releases immediately during movement and consu
 
 test('published skill discovery follows registry, release tuning, holder changes and Korean sorting',()=>{
   const run=engine();run("const Expedition={available:()=>[{id:'s1'}]};"+source('v17/skill-catalog.js'));
-  assert.deepEqual(Array.from(run("['active','passive'].map(k=>SkillCatalog.entries().filter(s=>s.kind===k).length)")),[20,23]);
+  assert.deepEqual(Array.from(run("['active','passive'].map(k=>SkillCatalog.entries().filter(s=>s.kind===k).length)")),[21,23]);
   run(`start();globalThis.CORIUM_RELEASE={economy:{skills:{C01:{range:4}},rolePassives:{aid:.09}}};state.economy.skills.C01.range=1;
     const fresh=()=>SkillCatalog.entries();const base={target:'self',cooldownRounds:2,name:'가나다',description:'검증 전용',apply(){}};
     for(const [id,opt] of [['zNEW',{}],['aNEW',{}],['hiddenSkill',{hidden:true}],['laterSkill',{season:'s2'}],['offSkill',{enabled:false}]]){
@@ -1781,7 +1781,7 @@ test('season cooldowns match the shipped snapshot and a two-round skill reopens 
   const r=engine(),snapshot=JSON.parse(readFileSync(new URL('../infra/beta/balance.json',import.meta.url))).economy.skills;
   const skills=Object.fromEntries(Object.entries(snapshot).map(([id,s])=>[id,s.cooldownRounds]));
   assert.deepEqual(skills,JSON.parse(r("JSON.stringify(Object.fromEntries(Object.entries(SeasonActives.defaults()).map(([id,s])=>[id,s.cooldownRounds])))")));
-  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,id==='C01'?1:['SU01','SU02'].includes(id)?3:2,id);
+  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,id==='C01'?1:['SU01','SU02','C09'].includes(id)?3:2,id);
   r("start();state.phase='action';const a=makeCaptain('U08',0,3,4);a.activeSkills=['C07'];state.captains=[a];state.mines=[];state.obstacles=[]");
   assert.ok(r("FieldAbilities.playerSkill(0,a,a,'C07')"));r('commandStart()');
   assert.equal(r("FieldAbilities.status(a,'C07',true).name"),'COOLDOWN');r('commandStart()');
@@ -1827,7 +1827,7 @@ test('the released roster has one policy per ID, all stage and pack totals agree
 test('twenty real campaign completions pay 1640, replay settles once and uses the match stage',async()=>{
   const db=storage(),session=storage(),r=engine(db,session);
   for(let n=1;n<=20;n++){
-    await r(`stage=${n};start({mode:'campaign'});state.corium=[3000,25];stage=1;end()`);
+    await r(`stage=${n};start({mode:'campaign'});state.corium=[CFG.goal,25];stage=1;end()`);
     assert.equal(r('state.receipt.stageId'),n);
     if(n===2)assert.ok(r("Object.values(profileData.owned).every(ids=>ids.length===6)&&deck.length===5"));
     const credit=r("profileData.credits");await r('end()');assert.equal(r('profileData.credits'),credit);
@@ -1857,7 +1857,7 @@ test('campaign substitutions, pack refunds, in-batch duplicates and practice pur
 
 test('failed settlement can resume after reload and stale tabs never overwrite another tab’s payout',async()=>{
   const db=storage(),session=storage(),r=engine(db,session),other=engine(db);
-  r("start({mode:'campaign'});state.corium[0]=3000");
+  r("start({mode:'campaign'});state.corium[0]=CFG.goal");
   const write=db.setItem;db.setItem=()=>{throw Error('quota')};
   await r('end()');assert.ok(r('state.rewardFailed&&!state.receipt&&profileData.credits===350&&unlocked===1'));
   db.setItem=write;
@@ -1881,11 +1881,11 @@ test('legacy earned joins migrate exactly once, preserving currency, ordered val
 test('duel, sandbox, master, defeat and draw cannot award campaign credits or open stages',async()=>{
   const r=engine();
   for(const scenario of ["{mode:'duel'}","{mode:'aiBattle'}","{mode:'lab'}","{mode:'campaign',test:true}","{}"]){
-    await r(`start(${scenario});state.corium=[3000,0];end()`);
+    await r(`start(${scenario});state.corium=[CFG.goal,0];end()`);
     assert.ok(r('profileData.credits===350&&unlocked===1&&!state.receipt'));
   }
-  await r("profileData.master=true;start({mode:'campaign'});state.corium=[3000,0];end()");
-  for(const scores of ['[0,3000]','[3000,3000]'])await r(`profileData.master=false;start({mode:'campaign'});state.corium=${scores};end()`);
+  await r("profileData.master=true;start({mode:'campaign'});state.corium=[CFG.goal,0];end()");
+  for(const scores of ['[0,CFG.goal]','[CFG.goal,CFG.goal]'])await r(`profileData.master=false;start({mode:'campaign'});state.corium=${scores};end()`);
   assert.ok(r('profileData.credits===350&&unlocked===1&&!missionLog().completed.length'));
 });
 
@@ -1910,5 +1910,76 @@ test('Union cooperation grants 25 percent per neighbor up to 50 on the reduced b
     r(`state.captains.push(makeCaptain('${id}',0,${x},${y}))`);
     assert.ok(r(`FieldAbilities.stat(leader,'atk')===leader.atk*${expected}&&Math.abs(FieldAbilities.stat(leader,'defense')-leader.defense*${expected})<1e-9`));
     assert.ok(r("FieldAbilities.stat(leader,'spd')===124&&FieldAbilities.stat(leader,'rng')===1&&FieldAbilities.stat(leader,'mov')===2"));
+  }
+});
+
+test('each elite has exactly one first-slot Evasive Step and keeps its independently timed three-round cooldown',()=>{
+  const r=engine();assert.ok(r("UNITS.every(u=>u.activeSkills[0]==='C09'&&u.activeSkills.filter(id=>id==='C09').length===1&&FieldAbilities.activeList(u)[0].id==='C09')"));
+  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    r(`startBase();state.troops=[];state.obstacles=[];state.mines=[];state.phase='action';state.round=3;
+      var u=makeCaptain('U01',0,3,3),v=makeCaptain('U02',0,5,3);state.captains=[u,v];
+      var dest={x:3+${dx},y:3+${dy}},use=(to)=>FieldAbilities.playerSkill(0,u,to,'C09')`);
+    assert.ok(r("use(dest)&&!use({x:3,y:3})&&dist(u,dest)===0&&state.cooldowns['0/U01/C09'].round===6&&FieldAbilities.status(v,'C09').name==='READY'"));
+    r("u.live=false;u=makeCaptain('U01',0,3,3);state.captains.push(u);state.round=5");
+    assert.equal(r("FieldAbilities.status(u,'C09').remaining"),1);
+    r("state.round=6;state.phase='command'");assert.ok(r("!use(dest)"));
+    r("state.phase='action'");assert.ok(r("use(dest)"));
+  }
+});
+test('evasion revalidates occupancy, bounds, control and orientation and preserves the current attack cadence',()=>{
+  const r=engine();r(`startBase();state.phase='action';state.troops=[];state.mines=[[2,3]];state.obstacles=[[3,4]];
+    const u=makeCaptain('U02',0,3,3),b=makeCaptain('A01',1,4,3);state.captains=[u,b];
+    const use=(x,y)=>FieldAbilities.playerSkill(0,u,{x,y},'C09');state.wallCells.add(cellKey({x:3,y:2}))`);
+  assert.ok(r("![[2,3],[3,4],[4,3],[3,2],[3,3],[2,2],[3,1],[-1,3],[3,8]].some(([x,y])=>use(x,y))"));
+  r("state.wallCells.clear();state.troops=[{side:0,x:3,y:2,hp:1}];");assert.ok(r("!use(3,2)"));
+  r("state.troops=[];state.pause=true");assert.ok(r("!use(3,2)"));
+  r("state.pause=false;u.activeEffects={bind:{until:10}}");assert.ok(r("!use(3,2)"));
+  r("u.activeEffects={};u.commands=['attack','move','skill/C07'];u.actionIndex=0;u.actionAt=1.6;u.shotsFired=2;u.route=[{x:3,y:4}];u.motion=motionPlan(u);u.order={to:{x:4,y:3},forecastUntil:99}");
+  assert.ok(r("!FieldAbilities.request(1,u,{x:3,y:2},'C09')&&!Object.keys(state.cooldowns).length&&use(3,2)"));
+  assert.ok(r("u.x===3&&u.y===2&&u.actionAt===1.6&&u.shotsFired===2&&u.commands.join()==='attack,skill/C07'&&u.order.to.x===4&&!u.route.length&&!u.motion.path.length"));
+  r("state.round+=3;u.commands=['move','guard'];u.actionIndex=0;u.actionAt=1.7;u.motion=motionPlan(u);state.elapsed+=1");
+  assert.ok(r("use(3,1)&&u.actionAt===null&&currentCommand(u)==='guard'&&state.skillMetrics.C09.moves===2"));
+});
+test('only a deployed captain death ends either seat immediately, with a draw for one simultaneous lethal batch',()=>{
+  for(const side of [0,1,2]){
+    const r=engine();r(`startBase({mode:'duel',openingFunds:[1700,1700]});state.troops=[];state.obstacles=[];state.mines=[];
+      const captain=(s)=>{const id=state.squadIds[s][0];deployElite(s,id,border(state.site[s])[0]);return state.captains.at(-1)};
+      const a=captain(0),b=captain(1);a.x=3;a.y=3;b.x=4;b.y=3;const hit=(s,t)=>({source:s,target:t,damage:9999,cue:'shot'});
+      const member=makeCaptain('B11',0,2,3);state.captains.push(member);settleHits([hit(b,member)])`);
+    assert.equal(r('state.winner'),null);assert.ok(r('a.isSquadCaptain&&b.isSquadCaptain'));
+    r("settleHits("+['[hit(b,a)]','[hit(a,b)]','[hit(b,a),hit(a,b)]'][side]+")");
+    assert.equal(r('state.winner'),[1,0,2][side]);assert.equal(r('state.endReason'),side===2?'both-captains-lost':'captain-fallen');
+    assert.ok(r("state.phase==='ended'"));const clock=r('state.elapsed');r('tick(.05)');assert.equal(r('state.elapsed'),clock);
+  }
+  const r=engine();r("startBase({openingFunds:[1600,1600]});const id=state.squadIds[0][0];deployElite(0,id,border(0)[0]);const a=state.captains.at(-1)");
+  assert.ok(r("withdrawElite(0,a)&&state.winner===null&&!state.captainLoss"));
+});
+test('two evaders cannot claim one tile and stepping into a live mine still settles damage',()=>{
+  const r=engine();r(`startBase();state.phase='action';state.obstacles=[];state.mines=[];state.troops=[];
+    const a=makeCaptain('U01',0,3,4),b=makeCaptain('U02',0,5,4),foe=makeCaptain('B14',1,4,2);
+    state.captains=[a,b,foe];const pt={x:4,y:4},old=a.hp;
+    const mine=FieldAbilities.skillFor(foe,'SB02');state.zones=[{x:4,y:4,s:mine,source:foe,effect:'trap',until:8,next:1}];`);
+  assert.ok(r("FieldAbilities.playerSkill(0,a,pt,'C09')&&!FieldAbilities.playerSkill(0,b,pt,'C09')&&a.curhp===old"));
+  assert.ok(r("const hits=[];SeasonActives.tickZones(hits);settleHits(hits);a.curhp<old&&b.curhp===b.hp&&!state.cooldowns['0/U02/C09']"));
+});
+test('a reacting captain with a finished command uses the same manual rule to leave an announced area',()=>{
+  const r=engine();r(`stage=16;startBase({skillSides:[1]});state.phase='action';state.obstacles=[];state.mines=[];state.troops=[];
+    const u=makeCaptain('A01',1,3,3);u.commandComplete=true;state.captains=[u];state.environment.warning={x:3,y:3,size:2}`);
+  r('SeasonActives.ai()');assert.ok(r("dist(u,{x:3,y:3})===1&&!RegionEnvironment.inside(u)&&state.skillMetrics.C09.casts===1&&state.cooldowns['1/A01/C09'].round===4"));
+  r('state.elapsed+=1;SeasonActives.ai()');assert.equal(r('state.skillMetrics.C09.casts'),1);
+});
+test('a lethal basin pulse resolves both captain casualties before the next command or result',()=>{
+  const r=engine();r(`stage=16;startBase({openingFunds:[1200,1200]});state.troops=[];state.mines=[];state.obstacles=[];
+    for(const side of [0,1]){deployElite(side,state.squadIds[side][0],border(state.site[side])[0]);
+      Object.assign(state.captains.at(-1),{x:3+side,y:3,curhp:1,personalPassives:[]})}
+    state.skillSides=[];phaseAction();state.environment.warning={x:3,y:3,size:2};state.time=15;tick(.05)`);
+  assert.equal(r('state.endReason'),'both-captains-lost');assert.equal(r('state.round'),1);
+});
+test('both match modes continue after round 30 with 3000 corium and round 49 leads to a playable round 50',()=>{
+  for(const mode of ['campaign','duel'])for(const from of [30,49]){
+    const r=engine();r(`startBase({mode:'${mode}'});state.round=${from};state.corium=[3000,3499];state.troops=[];state.captains=[];
+      phaseAction();state.time=15;tick(.05)`);
+    assert.ok(r("state.winner===null&&state.phase==='command'&&CFG.roundLimit===50&&CFG.goal===3500"));
+    assert.equal(r('state.round'),from+1);
   }
 });

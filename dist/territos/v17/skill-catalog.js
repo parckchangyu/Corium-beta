@@ -3,7 +3,7 @@ const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
   const categories={active:['공통','세력 전용','고유'],passive:['세력','병과','개인']};
-  const tags={damage:'공격',burst:'공격',dash:'이동',push:'이동 제어',pull:'이동 제어',bind:'제어',heal:'회복',
+  const tags={damage:'공격',burst:'공격',dash:'이동',evade:'이동 방어',push:'이동 제어',pull:'이동 제어',bind:'제어',heal:'회복',
     shield:'방어',boost:'강화',mark:'공격 제어',cover:'방어',bomb:'공격 설치',grove:'회복 설치',wall:'방어 설치 제어',
     orbital:'공격',evac:'이동 방어',overdrive:'강화 공격',trap:'공격 설치',drain:'공격 회복',swap:'이동'};
   const traits={
@@ -32,7 +32,7 @@ const SkillCatalog=(()=>{
     root:['Vein Rooting','회복','광산 곁에서 액션을 끝내세요']
   };
   const targetNames={enemy:'적 유닛',ally:'아군 유닛',self:'자신',tile:'지정 칸',area:'지정 구역'};
-  const conditions={dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
+  const conditions={evade:'속박 중에는 사용할 수 없습니다 장애물과 유닛을 통과할 수 없으며 도착 칸이 공격 범위 안이면 피해를 받습니다',dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
     push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
     swap:'다른 아군 엘리트를 선택합니다',heal:'체력을 잃은 자신이나 아군을 선택합니다',boost:'아군 엘리트를 선택합니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
   function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}

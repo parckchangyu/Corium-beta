@@ -227,7 +227,7 @@ const TerritosWorld = (() => {
       if(!showcase&&!trooper){
         actorPose.guard=u.order?.kind==='guard'&&(e.state.phase==='command'||currentCommand(u)==='guard');
         const skillPose=typeof SignatureFX!=='undefined'&&SignatureFX.pose(u,time,e);
-        if(skillPose){actorPose.signature=skillPose.angles;if(skillPose.face)dir=skillPose.face}
+        if(skillPose){actorPose.signature=skillPose.angles;if(skillPose.evading){actorPose.walk=0;actorPose.phase=0}if(skillPose.face)dir=skillPose.face}
       }
       if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}
@@ -572,6 +572,34 @@ const TerritosWorld = (() => {
     }
     return moveOverlay;
   }
+  function outcomeArt(g,e){
+    const reel=e.sequence;if(reel?.kind!=='result'||e.reduced)return;
+    const scene=e.state,t=reel.age,s=e.scale;
+    g.save();
+    for(const side of [0,1]){
+      const sunk=scene.carrierHP[side]<=0,ore=scene.endReason?.includes('goal')&&(scene.winner===side||scene.winner===2);
+      const fallen=scene.captains.find(u=>u.side===side&&u.isSquadCaptain&&u.fell);
+      if(!sunk&&!ore&&!fallen)continue;
+      const anchor=sunk||ore?pose(e,side):e.point(fallen.x,fallen.y),count=sunk?3:1;
+      for(let i=0;i<count;i++){
+        const age=t-i*.18;if(age<0||age>.67)continue;
+        const f=age/.67,dx=sunk?(i-1)*33*s:0,x=anchor.x+dx,y=anchor.y-(sunk?11+i*4:4)*s;
+        const r=(sunk?32:ore?43:18)*s,ink=sunk?'255,165,99':ore?'223,153,255':'255,212,132';
+        const glow=g.createRadialGradient(x,y,0,x,y,r);
+        glow.addColorStop(0,'rgba('+ink+','+(.65*(1-f))+')');glow.addColorStop(1,'rgba('+ink+',0)');
+        g.fillStyle=glow;g.fillRect(x-r,y-r,2*r,2*r);
+        g.strokeStyle='rgba('+ink+','+(.85*(1-f))+')';g.lineWidth=(sunk?2.4:1.8)*s;
+        g.beginPath();g.ellipse(x,y,r*(.2+f),r*.36*(.2+f),0,0,2*Math.PI);g.stroke();
+        if(sunk)for(let n=0;n<6;n++){
+          const a=(n*2.4+i)*1.16,v=(13+n*4)*s;
+          g.fillStyle=n%2?'#edc590':'#564943';g.globalAlpha=1-f;
+          g.fillRect(x+Math.cos(a)*v*f,y+Math.sin(a)*v*.32*f-Math.sin(f*Math.PI)*v,3*s,2*s);
+        }
+        g.globalAlpha=1;
+      }
+    }
+    g.restore();
+  }
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
     const gate=showcase && $('authGate');
@@ -622,10 +650,17 @@ const TerritosWorld = (() => {
       let preview;
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
-        for(const p of attackCells(planning?plannedOrigin(selection,'skill/'+skill.id):selection,skill.range)){
+        const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
+        const cells=skill.effect==='evade'?neighbors(origin.x,origin.y).filter(p=>p.x>=0&&p.y>=0&&p.x<8&&p.y<8):attackCells(origin,skill.range);
+        if(skill.effect==='evade')tileLine(g,e,origin.x,origin.y,'#fff2bc','#ffdc761a');
+        for(const p of cells){
           const target=SeasonActives.targetAt(selection,skill,p);
           const usable=target&&FieldAbilities.valid(selection.side,selection,target,skill.id,planning);
           tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
+          if(usable&&skill.effect==='evade'){
+            const a=e.point(origin.x,origin.y),b=e.point(p.x,p.y),size=5*e.scale;
+            g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.beginPath();g.moveTo(-size,-size);g.lineTo(size,0);g.lineTo(-size,size);g.strokeStyle='#e1ffb3';g.lineWidth=2*e.scale;g.stroke();g.restore();
+          }
         }
         const aim=pointer.preview;
         if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,planning)){
@@ -767,7 +802,7 @@ const TerritosWorld = (() => {
       regionEffects(g,e,current,time);
       skillLabels(g,e,current,time,w,h);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
-      g.globalAlpha=1;shadeEdges(g,w,h);
+      g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }
   return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};

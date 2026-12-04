@@ -99,7 +99,7 @@ function cancelTokenGesture(returnToHand=false){
 }
 window.addEventListener('blur',cancelTokenGesture);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTokenGesture()});
-window.addEventListener('resize',()=>{if(LandscapeGate.blocked())cancelTokenGesture()});
+window.addEventListener('resize',()=>{if(LandscapeGate.blocked()){cancelTokenGesture();if(selection?.targetSkillId==='C09')hidePanels()}});
 function renderDrawer(){
   cancelTokenGesture();
   $('shuffleBtn').textContent='토큰 교체 · ◆'+CFG.tokenSwapCost;
@@ -570,12 +570,13 @@ function renderCaptain(){
       return;
     }
     closeEliteInfo();
+    if(s.effect==='evade'&&!neighbors(cp.x,cp.y).some(t=>FieldAbilities.valid(cp.side,cp,t,id))){toast('이동 가능한 칸 없음');return}
     if(s.target==='self'){if(FieldAbilities.playerSkill(0,cp,cp,id))finishTargeting(cp)}
     else{
       const aiming=cp.mode==='skill'&&cp.targetSkillId===id;
       cp.mode=aiming?null:'skill';cp.targetSkillId=aiming?null:id;
       if(!aiming){modal.className='';popup=''}
-      $('aimCancel').hidden=!cp.mode;$('aimCancel').textContent=(s.name||s.id)+' · 취소 ×';pointer.preview=null;if(cp.mode)uiSound('select');
+      $('aimCancel').dataset.skill=id;$('aimCancel').hidden=!cp.mode;$('aimCancel').textContent=(s.name||s.id)+' · 취소 ×';pointer.preview=null;if(cp.mode)uiSound('select');
     }
   };
   for(const b of modal.querySelectorAll('[data-mode]')){
@@ -589,7 +590,7 @@ function renderCaptain(){
       if(ordered){cancelCommand(cp,b.dataset.mode);renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
       closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
-      $('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
+      delete $('aimCancel').dataset.skill;$('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
     };
   }
   syncCaptain();

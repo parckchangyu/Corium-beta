@@ -1,5 +1,5 @@
 {
-  "version": "ff9faf1cf6049578ec74396fbb3fc8913ec96d1634e42d55065fd1e8f3094af1",
+  "version": "098f425b4eacd1f90c3fc5d26f3d845cde48a40e711575ca8966a344f468daa5",
   "economy": {
     "skills": {
       "C01": {
@@ -161,6 +161,14 @@
         "duration": 0,
         "castTime": 0.2,
         "cooldownRounds": 2
+      },
+      "C09": {
+        "range": 1,
+        "radius": 0,
+        "power": 0,
+        "duration": 0,
+        "castTime": 0,
+        "cooldownRounds": 3
       }
     },
     "recruitCost": 50,
