@@ -865,12 +865,6 @@ function end(){
     state.winner=state.carrierHP.every(hp=>hp<=0)?2:state.carrierHP[0]<=0?1:0;
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
   }
-  const fallen=state.captainLoss||0;
-  if(fallen){
-    const defeated=fallen|(state.carrierHP[0]<=0?1:0)|(state.carrierHP[1]<=0?2:0);
-    state.winner=defeated===3?2:defeated===1?1:0;
-    state.endReason=fallen===3?'both-captains-lost':defeated===3?'mutual-elimination':'captain-fallen';
-  }
   state.phase='ended';
   resultStarted=performance.now();
   if(state.carrierHP.some(hp=>hp<=0))audio('sinking');
@@ -1032,7 +1026,6 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
 function leaveBody(unit,source) {
   if(unit.fell)return;
   unit.fell=true;
-  if(unit.isSquadCaptain&&unit.curhp<=0)state.captainLoss=(state.captainLoss||0)|(1<<unit.side);
   const pos=CombatArt.position(unit,state.elapsed),from=CombatArt.position(source,state.elapsed);
   state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,
     duration:unit.id?4.2:3.2,hold:unit.id?2.05:1.4,id:unit.id,side:unit.side,
@@ -1116,7 +1109,6 @@ function settleHits(hits){
     if(!target.id){state.lostCargo+=target.carry-(state.corium[source.side]-before);target.carry=0}
   }
   for(const side of lostCrew)distributeTroopers(side);
-  if(state.captainLoss&&state.winner===null)end();
 }
 function contactElite(t,elite,batch,hits){
   if(state.phase!=='action')return;
@@ -1563,7 +1555,6 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
     state.castQueue.length=0;
     RegionEnvironment.finish();
-    if(state.captainLoss){end();return}
     if(state.round>=CFG.roundLimit){end();return}
     commandStart();
   }

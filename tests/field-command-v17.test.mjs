@@ -1966,7 +1966,7 @@ test('evasion revalidates occupancy, bounds, control and orientation and preserv
   r("state.round+=3;u.commands=['move','guard'];u.actionIndex=0;u.actionAt=1.7;u.motion=motionPlan(u);state.elapsed+=1");
   assert.ok(r("use(3,1)&&u.actionAt===null&&currentCommand(u)==='guard'&&state.skillMetrics.C09.moves===2"));
 });
-test('only a deployed captain death ends either seat immediately, with a draw for one simultaneous lethal batch',()=>{
+test('a deployed captain can die in either seat or simultaneously without ending the battle',()=>{
   for(const side of [0,1,2]){
     const r=engine();r(`startBase({mode:'duel',openingFunds:[1700,1700]});state.troops=[];state.obstacles=[];state.mines=[];
       const captain=(s)=>{const id=state.squadIds[s][0];deployElite(s,id,border(state.site[s])[0]);return state.captains.at(-1)};
@@ -1974,8 +1974,10 @@ test('only a deployed captain death ends either seat immediately, with a draw fo
       const member=makeCaptain('B11',0,2,3);state.captains.push(member);settleHits([hit(b,member)])`);
     assert.equal(r('state.winner'),null);assert.ok(r('a.isSquadCaptain&&b.isSquadCaptain'));
     r("settleHits("+['[hit(b,a)]','[hit(a,b)]','[hit(b,a),hit(a,b)]'][side]+")");
-    assert.equal(r('state.winner'),[1,0,2][side]);assert.equal(r('state.endReason'),side===2?'both-captains-lost':'captain-fallen');
-    assert.ok(r("state.phase==='ended'"));const clock=r('state.elapsed');r('tick(.05)');assert.equal(r('state.elapsed'),clock);
+    assert.equal(r('state.winner'),null);
+    assert.ok(r(`a.live===${side===1}&&b.live===${side===0}&&state.phase!=='ended'`));
+    const clock=r('state.elapsed');r('tick(.05)');assert.ok(r('state.elapsed')>clock);
+    assert.equal(r('state.winner'),null);
   }
   const r=engine();r("startBase({openingFunds:[1600,1600]});const id=state.squadIds[0][0];deployElite(0,id,border(0)[0]);const a=state.captains.at(-1)");
   assert.ok(r("withdrawElite(0,a)&&state.winner===null&&!state.captainLoss"));
@@ -1994,12 +1996,12 @@ test('a reacting captain with a finished command uses the same manual rule to le
   r('SeasonActives.ai()');assert.ok(r("dist(u,{x:3,y:3})===1&&!RegionEnvironment.inside(u)&&state.skillMetrics.C09.casts===1&&state.cooldowns['1/A01/C09'].round===4"));
   r('state.elapsed+=1;SeasonActives.ai()');assert.equal(r('state.skillMetrics.C09.casts'),1);
 });
-test('a lethal basin pulse resolves both captain casualties before the next command or result',()=>{
+test('a lethal basin pulse can kill both captains without preventing the next command',()=>{
   const r=engine();r(`stage=16;startBase({openingFunds:[1200,1200]});state.troops=[];state.mines=[];state.obstacles=[];
     for(const side of [0,1]){deployElite(side,state.squadIds[side][0],border(state.site[side])[0]);
       Object.assign(state.captains.at(-1),{x:3+side,y:3,curhp:1,personalPassives:[]})}
     state.skillSides=[];phaseAction();state.environment.warning={x:3,y:3,size:2};state.time=15;tick(.05)`);
-  assert.equal(r('state.endReason'),'both-captains-lost');assert.equal(r('state.round'),1);
+  assert.ok(r("state.captains.every(u=>!u.live)&&state.winner===null&&state.phase==='command'"));assert.equal(r('state.round'),2);
 });
 test('both match modes continue after round 30 with 3000 corium and round 49 leads to a playable round 50',()=>{
   for(const mode of ['campaign','duel'])for(const from of [30,49]){
@@ -2139,4 +2141,16 @@ test('a queued withdrawal does not bypass carrier relocation, lethal damage or e
   assert.ok(r('a.live&&!state.hand.includes(a.id)&&recallRemaining(a)===0'));
   r('state.site[0]=0;a.x=3;a.y=6;planMove(a,{x:3,y:7});planWithdraw(a);phaseAction();tick(.05);a.live=false;a.curhp=0;resolveQueuedWithdrawals()');
   assert.ok(r('!state.boarders.length&&!state.withdrawals[0][a.id]'));
+});
+
+test('carrier destruction, ore goal and round score are independent of captain casualties',()=>{
+  for(const cause of ['carrier','ore','round']){
+    const r=engine();r(`startBase({mode:'duel'});state.troops=[];state.obstacles=[];state.mines=[];
+      const a=makeCaptain('U01',0,3,3),b=makeCaptain('A01',1,4,3);state.captains=[a,b];
+      a.isSquadCaptain=b.isSquadCaptain=true;settleHits([{source:a,target:b,damage:9999,cue:'shot'},{source:b,target:a,damage:9999,cue:'shot'}]);`);
+    assert.ok(r('!a.live&&!b.live&&state.winner===null'));
+    r(cause==='carrier'?'state.carrierHP[1]=0;tick(.05)':cause==='ore'?'state.corium[0]=CFG.goal;tick(.05)':'state.round=CFG.roundLimit;state.corium=[1200,1300];phaseAction();tick(.05)');
+    assert.equal(r('state.winner'),cause==='round'?1:0);
+    assert.equal(r('state.endReason'),{carrier:'carrier-destroyed',ore:'ore-goal',round:'round-score'}[cause]);
+  }
 });
