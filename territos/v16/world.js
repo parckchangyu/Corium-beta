@@ -28,7 +28,7 @@ const TerritosWorld = (() => {
     const scale=Math.max(.15,Math.min((w-left-right)/960,(h-top-bottom)/520));
     // A small downward bias keeps the opponent's carrier clear of the HUD.
     // Start a little lower, then settle a few pixels further down with the zoom.
-    const center=(top+h-bottom)*.5,wideDrop=Math.min(8,h*.014),closeDrop=Math.min(18,h*.022);
+    const center=(top+h-bottom)*.5,wideDrop=Math.min(8,h*.014),closeDrop=Math.min(22,h*.035);
     return {x:w*.5,y:center-32*scale+closeDrop,wideX:(left+w-right)*.5,wideY:center-50*scale+wideDrop,scale,defaultZoom:1.42,introZoom:1};
   }
   function launchProgress(sequence,reduced=false){
