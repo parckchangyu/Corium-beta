@@ -69,8 +69,7 @@ const TerrainArt = (() => {
     const id=region(e.stage);g.save();g.lineWidth=Math.max(.65,.92*e.scale);
     g.strokeStyle=id==='quay'?'rgba(77,49,48,.43)':id==='quarry'?'rgba(65,27,32,.45)':id==='grove'?'rgba(21,32,26,.46)':'rgba(179,148,204,.24)';
     g.beginPath();for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-      const points=e.tileOutline(x,y);
-      points.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
+      for(const [a,b] of e.gridSegments(x,y)){g.moveTo(a.x,a.y);g.lineTo(b.x,b.y)}
     }g.stroke();g.restore();
   }
   let cachedStage,loadedStamp;
