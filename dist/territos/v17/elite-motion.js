@@ -23,6 +23,35 @@ const EliteMotion=(()=>{
     if(!sheets.has(code)){const im=loadMotionSheet('./territos/v17/figures/'+code+'-rig.webp');sheets.set(code,im)}
     return sheets.get(code);
   }
+  // An authored directional rig supplies all sixteen views, reusing the same
+  // animation solver. The legacy two-sided art stays available during loading.
+  const directional=new Map(),atlasChecks=new WeakMap();
+  function registerDirectionalRig(id,views){
+    if(typeof id!=='string'||!id||!Array.isArray(views)||views.length!==16)return false;
+    const copy=[];
+    for(const v of views){
+      if(!v||typeof v.sheet!=='string'||!(/^[A-Za-z0-9_-]+$/).test(v.sheet)||
+        !Array.isArray(v.bones)||v.bones.length!==17||!Array.isArray(v.paint)||v.paint.length!==17||
+        new Set(v.paint).size!==17||!v.paint.every(i=>Number.isInteger(i)&&i>=0&&i<17)||
+        !v.bones.every(b=>Array.isArray(b)&&b.length===8&&b.every(Number.isFinite)&&b.slice(2,6).every(n=>n>=0)))return false;
+      copy.push(Object.freeze({sheet:v.sheet,bones:Object.freeze(v.bones.map(b=>Object.freeze(b.slice()))),
+        paint:Object.freeze(v.paint.slice()),mirrorX:v.mirrorX===true}));
+    }
+    directional.set(id,Object.freeze(copy));return true;
+  }
+  function directionalRig(id,heading){
+    return Number.isInteger(heading)&&heading>=0&&heading<16?directional.get(id)?.[heading]||null:null;
+  }
+  function fitsRigAtlas(v,width,height){
+    return !!v&&width>0&&height>0&&v.bones.every(([, ,sx,sy,w,h])=>!w||!h||sx+w<=width&&sy+h<=height);
+  }
+  function readyRig(v,im){
+    if(!v||!im?.complete||!im.naturalWidth||!im.naturalHeight)return false;
+    const key=im.naturalWidth+'/'+im.naturalHeight;
+    let cached=atlasChecks.get(v);
+    if(!cached||cached.key!==key){cached={key,valid:fitsRigAtlas(v,im.naturalWidth,im.naturalHeight)};atlasChecks.set(v,cached)}
+    return cached.valid;
+  }
   const parts=new Map();
   const transforms=Array.from({length:4},()=>new Float64Array(17));
   // Pure forward kinematics, independent of image loading and the renderer.
@@ -43,7 +72,11 @@ const EliteMotion=(()=>{
     return out;
   }
   function draw(g,u,height,now,dir,m={}){
-    const fleet=FactionRegistry.get(u.faction),bones=EliteRigData[u.id],sheet=preload(fleet.visuals.rig);
+    const fleet=FactionRegistry.get(u.faction),variant=directionalRig(u.id,m.heading16);
+    const candidate=variant?preload(variant.sheet):null,authored=readyRig(variant,candidate);
+    const bones=authored?variant.bones:EliteRigData[u.id],sheet=authored?candidate:preload(fleet.visuals.rig);
+    const paintOrder=authored?variant.paint:paint;
+    if(authored)dir=variant.mirrorX?-1:1;
     if(!bones||!sheet.complete||!sheet.naturalWidth)return false;
     const serial=FactionRegistry.index(u.id)+1,organic=fleet.trooper.art==='astra',scrap=fleet.trooper.art==='black_comet';
     const weight=(u.role==='수호'?.66:1)*(scrap?1.17:organic?1.07:.88);
@@ -95,13 +128,13 @@ const EliteMotion=(()=>{
     const crouch=knee*8+(m.signature?.[4]||0)*6+fall*27+settle*2;
     const [c,s,xx,yy]=solveRig(bones,angles,{step,hit,fall,crouch,breath,organic},transforms);
     g.save();g.scale(dir*height/120*(1-.20*turn),height/120);g.translate(-60,-118);
-    for(const i of paint){
+    for(const i of paintOrder){
       const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
       g.save();g.transform(c[i],s[i],-s[i],c[i],xx[i],yy[i]);
       if(typeof document==='undefined'||globalThis.CoriumPixi?.isRecording(g))g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);
-      else g.drawImage(motionCutout(parts,u.id+'/'+i,sheet,sx,sy,w,h,340),l-x,t-y,w,h);g.restore();
+      else g.drawImage(motionCutout(parts,authored?u.id+'/'+variant.sheet+'/'+m.heading16+'/'+i:u.id+'/'+i,sheet,sx,sy,w,h,340),l-x,t-y,w,h);g.restore();
     }
     g.restore();return true;
   }
-  return {draw,preload,solveRig};
+  return {draw,preload,solveRig,registerDirectionalRig,directionalRig,fitsRigAtlas};
 })();
