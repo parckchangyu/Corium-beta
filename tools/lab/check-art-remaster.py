@@ -154,6 +154,28 @@ def run(page, base, output, require_pixi=False):
         if n<20:
             page.evaluate("state=null;showMenu('stages')")
     if require_pixi:
+        # A real WebGL loss during an active match must retain the logical game
+        # and return to the native renderer, without another app or page reload.
+        before = page.evaluate("""()=>{
+            const c=document.querySelector('#pixi-stage');
+            const gl=c?.getContext('webgl2')||c?.getContext('webgl');
+            const ext=gl?.getExtension('WEBGL_lose_context');
+            if(!ext)throw Error('WebGL loss test extension unavailable');
+            const r=CoriumPixi.state(),s={stage:state.stageId,round:state.round,attempts:r.recoveryAttempts,frames:r.frames};
+            ext.loseContext();return s;
+        }""")
+        page.wait_for_function("""()=>{
+            const r=CoriumPixi.state(),c=document.getElementById('stage');
+            return r.mode==='fallback'&&c.style.opacity!=='0'
+        }""",timeout=15000)
+        page.wait_for_function("""b=>{
+            const r=CoriumPixi.state();
+            return r.mode==='pixi'&&r.directDisplay&&r.recoveryAttempts===b.attempts+1
+                &&r.frames>b.frames&&r.lastStage===b.stage&&state?.stageId===b.stage
+        }""",arg=before,timeout=60000)
+        recovered=page.evaluate("()=>CoriumPixi.state()")
+        summary[-1]["webglRecovery"]={"before":before,"after":recovered}
+        print("Real WebGL context loss: Canvas fallback and bounded Pixi recovery succeeded.",flush=True)
         # Actual user-facing 5×5 skill book: open a common skill, play and reset.
         page.evaluate("state=null;showMenu('skills')")
         page.locator('[data-skill-key="active/C01"]').tap()
