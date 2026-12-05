@@ -635,16 +635,18 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
-  function render(g,w,h,scene,number,cam,time,showcase) {
+  function render(input,w,h,scene,number,cam,time,showcase,resolution) {
     if(!(w>1&&h>1))return;
-    const renderer=globalThis.CoriumPixi;
+    const renderer=globalThis.CoriumPixi,ratio=resolution??input?.getTransform?.().a??1;
     const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;
-    const recording=renderer?.begin(g,w,h,number);
+    const recording=renderer?.begin(input,w,h,number,ratio);
     if(recording){
       try{paintWorld(recording,w,h,scene,number,cam,time,showcase,presentation);if(renderer.present(recording))return}
       catch(error){renderer.abort(error)}
     }
-    paintWorld(g,w,h,scene,number,cam,time,showcase,presentation);
+    if(renderer&&!renderer.needsLegacy())return;
+    const g=renderer?renderer.legacyContext(input,w,h,ratio):typeof input?.getContext==='function'?input.getContext('2d',{alpha:true}):input;
+    if(g){if(!renderer&&typeof input?.getContext==='function')g.setTransform(ratio,0,0,ratio,0,0);paintWorld(g,w,h,scene,number,cam,time,showcase,presentation)}
   }
   function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {
     const gate=showcase && $('authGate');

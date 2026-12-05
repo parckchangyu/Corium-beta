@@ -133,14 +133,14 @@ globalThis.SkillDemo=(()=>{
   function paint(){
     const width=c.clientWidth,height=c.clientHeight;if(!width||!height)return;
     const dpr=Math.min(devicePixelRatio||1,2);
-    if(c.width!==Math.round(width*dpr)||c.height!==Math.round(height*dpr)){c.width=Math.round(width*dpr);c.height=Math.round(height*dpr)}
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const renderer=globalThis.CoriumPixi,recording=renderer?.begin(ctx,width,height,0);
+    const renderer=globalThis.CoriumPixi,recording=renderer?.begin(c,width,height,0,dpr);
     if(recording){
       try{paintScene(recording,width,height);if(renderer.present(recording))return}
       catch(error){renderer.abort(error)}
     }
-    paintScene(ctx,width,height);
+    if(renderer&&!renderer.needsLegacy())return;
+    const legacy=renderer?renderer.legacyContext(c,width,height,dpr):c.getContext('2d',{alpha:true});
+    if(legacy){if(!renderer)legacy.setTransform(dpr,0,0,dpr,0,0);paintScene(legacy,width,height)}
   }
   function paintScene(g,width,height){
     g.fillStyle='#10232c';g.fillRect(0,0,width,height);

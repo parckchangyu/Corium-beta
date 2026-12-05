@@ -4,7 +4,7 @@ function roundEliteCost(amount){
 // Previously saved LAB snapshots may contain off-grid costs. Menus and battle share this roster.
 for(const unit of UNITS)unit.cost=roundEliteCost(unit.cost);
 FactionRegistry.validate();
-const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:true});
+const $=id=>document.getElementById(id); const c=$('stage');
 const BATTLE_STEP=.05;
 const CFG={command:30,action:15,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
@@ -1458,16 +1458,14 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
 function resize() {
   const width = c.clientWidth, height = c.clientHeight;
   if (!width || !height) return false;
-  if (!ctx) ctx = c.getContext('2d',{alpha:true});
-  if (!ctx || ctx.isContextLost?.()) return false;
   // Budget only the world surface. Text and controls stay at the device's native density.
   const areaBudget=height<=540?440000:1350000;
   const ratio=globalThis.CORIUM_VIEW?.quality==='low'?1:Math.min(devicePixelRatio||1,1.75,Math.max(1,Math.sqrt(areaBudget/(width*height))));
   if (width !== W || height !== H || ratio !== DPR) {
     W = width; H = height; DPR = ratio;
+    // Preserve the input element's pixel geometry without creating a drawing context.
     c.width = Math.round(W * DPR);
     c.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   return true;
 }
@@ -1512,12 +1510,12 @@ function frame(now) {
   if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
   if(reel){
     frameRemainder=0;
-    if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+reel.age,false);
+    if(resize())TerritosWorld.render(c,W,H,state,stage,cam,state.elapsed+reel.age,false,DPR);
     return;
   }
   const showcase = !state || !$('main').classList.contains('hide');
   if((!showcase||menu==='result')&&now-resultStarted<850&&state?.phase==='ended'){
-    if(resize())TerritosWorld.render(ctx,W,H,state,stage,cam,state.elapsed+(now-resultStarted)/1000,false);
+    if(resize())TerritosWorld.render(c,W,H,state,stage,cam,state.elapsed+(now-resultStarted)/1000,false,DPR);
     frameRemainder=0;return;
   }
   if (showcase && menu !== 'stages') { frameRemainder=0; return; }
@@ -1536,7 +1534,7 @@ function frame(now) {
   if (showcase || !state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=showcase?now/1000:state.elapsed+frameRemainder;
     if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+1.25;
-    TerritosWorld.render(ctx,W,H,state,stage,cam,cam.paintedAt,showcase);
+    TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,showcase,DPR);
     lastScenePaint = now;
   }
 }
