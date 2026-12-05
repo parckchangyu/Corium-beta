@@ -25,7 +25,19 @@ const EliteMotion=(()=>{
   }
   // An authored directional rig supplies all sixteen views, reusing the same
   // animation solver. The legacy two-sided art stays available during loading.
-  const directional=new Map(),atlasChecks=new WeakMap();
+  const directional=new Map(),atlasChecks=new WeakMap(),directionalSheets=new Map();
+  const MAX_DIRECTIONAL_SHEETS=24;
+  function directionalImage(code){
+    if(sheets.has(code))return sheets.get(code);
+    let im=directionalSheets.get(code);
+    if(im)directionalSheets.delete(code);
+    else im=loadMotionSheet('./territos/v17/figures/'+code+'-rig.webp');
+    directionalSheets.set(code,im);
+    // Directional pages may be shared by units. Bound CPU-side image references
+    // without destroying textures that the compositor is currently using.
+    while(directionalSheets.size>MAX_DIRECTIONAL_SHEETS)directionalSheets.delete(directionalSheets.keys().next().value);
+    return im;
+  }
   function registerDirectionalRig(id,views){
     if(typeof id!=='string'||!id||!Array.isArray(views)||views.length!==16)return false;
     const copy=[];
@@ -33,11 +45,13 @@ const EliteMotion=(()=>{
       if(!v||typeof v.sheet!=='string'||!(/^[A-Za-z0-9_-]+$/).test(v.sheet)||
         !Array.isArray(v.bones)||v.bones.length!==17||!Array.isArray(v.paint)||v.paint.length!==17||
         new Set(v.paint).size!==17||!v.paint.every(i=>Number.isInteger(i)&&i>=0&&i<17)||
-        !v.bones.every(b=>Array.isArray(b)&&b.length===8&&b.every(Number.isFinite)&&b.slice(2,6).every(n=>n>=0)))return false;
+        !v.bones.every(b=>Array.isArray(b)&&b.length===8&&b.every(Number.isFinite)&&b.slice(2,6).every(n=>Number.isInteger(n)&&n>=0)&&((b[4]===0)===(b[5]===0))))return false;
       copy.push(Object.freeze({sheet:v.sheet,bones:Object.freeze(v.bones.map(b=>Object.freeze(b.slice()))),
         paint:Object.freeze(v.paint.slice()),mirrorX:v.mirrorX===true}));
     }
-    directional.set(id,Object.freeze(copy));return true;
+    directional.set(id,Object.freeze(copy));
+    for(const key of parts.keys())if(key.startsWith(id+'/'))parts.delete(key);
+    return true;
   }
   function directionalRig(id,heading){
     return Number.isInteger(heading)&&heading>=0&&heading<16?directional.get(id)?.[heading]||null:null;
@@ -73,7 +87,7 @@ const EliteMotion=(()=>{
   }
   function draw(g,u,height,now,dir,m={}){
     const fleet=FactionRegistry.get(u.faction),variant=directionalRig(u.id,m.heading16);
-    const candidate=variant?preload(variant.sheet):null,authored=readyRig(variant,candidate);
+    const candidate=variant?directionalImage(variant.sheet):null,authored=readyRig(variant,candidate);
     const bones=authored?variant.bones:EliteRigData[u.id],sheet=authored?candidate:preload(fleet.visuals.rig);
     const paintOrder=authored?variant.paint:paint;
     if(authored)dir=variant.mirrorX?-1:1;
@@ -136,5 +150,5 @@ const EliteMotion=(()=>{
     }
     g.restore();return true;
   }
-  return {draw,preload,solveRig,registerDirectionalRig,directionalRig,fitsRigAtlas};
+  return {draw,preload,solveRig,registerDirectionalRig,directionalRig,fitsRigAtlas,directionalCacheSize:()=>directionalSheets.size};
 })();
