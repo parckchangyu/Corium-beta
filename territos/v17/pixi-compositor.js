@@ -156,6 +156,7 @@ globalThis.CoriumGpuDraw=(()=>{
         if(clip)throw Error('Unbalanced clip at presentation layer boundary');batch=null;
         const x=b[0],y=b[1],width=b[2]-x,height=b[3]-y;
         const rw=Math.ceil(width/32)*32,rh=Math.ceil(height/32)*32;
+        if(rasterCursor>=MAX_SLICES||rw>maxTexture||rh>maxTexture)throw Error('Compatibility raster budget exceeded');
         let slot=rasterPool[rasterCursor];
         if(!slot||slot.canvas.width<rw||slot.canvas.height<rh||slot.canvas.width*slot.canvas.height>rw*rh*4){
           if(slot)releaseRaster(slot);
@@ -279,7 +280,7 @@ globalThis.CoriumGpuDraw=(()=>{
         if(stack.length||clip)throw Error('Unbalanced Canvas state at frame end');
         flush();close();app.renderer.render({container:app.stage,clear:true});
         lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastRasterPeak=Math.max(lastRasterPeak,rasterCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);
-        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames};
+        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolRasterBytes:rasterPool.reduce((sum,slot)=>sum+(slot?slot.canvas.width*slot.canvas.height*4:0),0)};
       }
       return {ctx:proxy,append,finish,abort:close,canSplit};
     }
