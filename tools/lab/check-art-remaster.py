@@ -49,7 +49,7 @@ def native_vfx_smoke(page, output):
             if(v.stats().vfxParticles<1)throw Error('ParticleContainer was not used');
             if(results.length!==21)throw Error('skill count mismatch');
             return {results,combat:v.stats(),gallery:gallery.toDataURL('image/png').split(',')[1]};
-        }finally{app.stage.removeChildren();v.destroy();app.destroy(true,{children:true})}
+        }finally{app.stage.removeChildren();v.destroy();app.destroy({removeView:true,releaseGlobalResources:false},{children:true})}
     }""")
     (output/"native-vfx-recipes.png").write_bytes(base64.b64decode(result.pop("gallery")))
     (output/"native-vfx-summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -61,6 +61,18 @@ def run(page, base, output, require_pixi=False):
     errors = []
     page.on("pageerror", lambda err: (errors.append(str(err)), print('PAGE ERROR: '+str(err),flush=True)))
     page.on('console',lambda msg: print('RENDERER: '+msg.text,flush=True) if '[CORIUM PixiJS fallback]' in msg.text else None)
+    native=None
+    if require_pixi:
+        # Run the independent recipe gallery in a different JS realm before creating
+        # the real game renderer. Never tear down shared Pixi resources mid-match.
+        gallery=page.context.new_page()
+        try:
+            gallery.set_content('<!doctype html><html><body></body></html>')
+            gallery.add_script_tag(url=base+'assets/vendor/pixi-8.23.0.min.js')
+            gallery.add_script_tag(url=base+'territos/v17/pixi-vfx.js')
+            native=native_vfx_smoke(gallery,output)
+        finally:
+            gallery.close()
     page.goto(base, wait_until="load", timeout=90000)
     page.locator(".homeLinks [data-page=settings]").tap()
     page.locator("#practiceCode").fill("0328")
@@ -120,7 +132,7 @@ def run(page, base, output, require_pixi=False):
                 page.wait_for_function("""n=>{const r=CoriumPixi.state();return r.directDisplay&&r.lastStage===n&&r.nativeByKind.trooper>0&&PresentationBridge.latest()?.stage===n}""",arg=n,timeout=30000)
             page.screenshot(path=output/f"stage-{n:02}.png")
         if require_pixi and n==1:
-            result["nativeVfx"]=native_vfx_smoke(page,output)["combat"]
+            result["nativeVfx"]=native["combat"]
             # Exercise the actual game rules and presentation clock in a disposable local profile.
             action=page.evaluate("""()=>{
                 const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
@@ -141,6 +153,18 @@ def run(page, base, output, require_pixi=False):
         print(json.dumps(result, ensure_ascii=False), flush=True)
         if n<20:
             page.evaluate("state=null;showMenu('stages')")
+    if require_pixi:
+        # Actual user-facing 5×5 skill book: open a common skill, play and reset.
+        page.evaluate("state=null;showMenu('skills')")
+        page.locator('[data-skill-key="active/C01"]').tap()
+        demo=page.frame_locator('#skillFrame')
+        demo.locator('#pixi-stage').wait_for(state="attached",timeout=30000)
+        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay}""",timeout=30000)
+        page.locator('#demoPlay').tap()
+        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')}""",timeout=30000)
+        page.locator('#skillFrame').screenshot(path=output/"skill-book-c01.png")
+        page.locator('#demoReset').tap()
+        print("Skill book: real C01 demo uses native PixiJS VFX; reset succeeded.",flush=True)
     if errors:
         raise AssertionError(errors)
     (output/"summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")

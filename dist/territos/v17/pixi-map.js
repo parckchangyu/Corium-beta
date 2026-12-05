@@ -9,7 +9,7 @@ globalThis.CoriumPixi=(()=>{
     grove:{depth:96,base:0x153831,stone:0x645039,tint:0xd5ddad,grid:0x33492c},
     core:{depth:116,base:0x201c38,stone:0x453353,tint:0xd6c6ea,grid:0x827096}
   };
-  const query=new URLSearchParams(location.search);
+  const query=new URLSearchParams(location.search),preview=!!globalThis.CORIUM_SKILL_PREVIEW;
   let mode=query.get('renderer')==='canvas'?'disabled':'idle',reason='',app,scene,frame,frames=0,lastStage=0;
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
@@ -17,13 +17,23 @@ globalThis.CoriumPixi=(()=>{
   function state(){return {mode,reason,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
-  function fallback(error){
-    reason=String(error?.message||error||'WebGL unavailable');mode='fallback';
+  function release(){
     try{frame?.recording?.abort()}catch{}frame=null;hideDisplay();
-    if(app){try{releaseScene();compositor?.destroy();vfx?.destroy();app.destroy(true,{children:true})}catch{}app=null}
-    display?.remove();display=null;compositor=null;vfx=null;
-    console.warn('[CORIUM PixiJS fallback]',reason);
+    const old=app;app=null;
+    if(old){
+      try{old.stage?.removeChildren()}catch{}
+      for(const clean of [()=>releaseScene(),()=>compositor?.destroy(),()=>vfx?.destroy()])try{clean()}catch(error){console.warn('[CORIUM renderer cleanup]',error)}
+      try{old.destroy({removeView:true,releaseGlobalResources:false},{children:true})}catch(error){console.warn('[CORIUM renderer cleanup]',error)}
+    }
+    display?.remove();display=null;compositor=null;vfx=null;displaySize='';scene=null;
   }
+  function fallback(error){
+    if(mode==='fallback'||mode==='disposed')return;
+    reason=String(error?.message||error||'WebGL unavailable');mode='fallback';
+    console.warn('[CORIUM PixiJS fallback]',error?.stack||reason);
+    release();
+  }
+  function dispose(){if(mode==='disposed')return;mode='disposed';release()}
   function start(){
     if(mode!=='idle')return;
     mode='loading';
@@ -32,18 +42,21 @@ globalThis.CoriumPixi=(()=>{
       script.onload=resolve;script.onerror=()=>reject(Error('local PixiJS vendor missing'));document.head.appendChild(script);
     });
     load.then(async()=>{
+      if(mode!=='loading')return;
       const P=globalThis.PIXI;
       if(P?.VERSION!==VERSION)throw Error('PixiJS version mismatch');
-      app=new P.Application();
-      await app.init({width:2,height:2,preference:'webgl',autoStart:false,sharedTicker:false,
+      const initializing=new P.Application();
+      await initializing.init({width:2,height:2,preference:'webgl',autoStart:false,sharedTicker:false,
         backgroundAlpha:0,antialias:false,resolution:1,preserveDrawingBuffer:false,
         powerPreference:'low-power'});
-      app.stop();display=app.canvas;display.id='pixi-stage';
+      if(mode!=='loading'){initializing.destroy({removeView:true,releaseGlobalResources:false},{children:true});return}
+      app=initializing;app.stop();display=app.canvas;display.id='pixi-stage';
       display.setAttribute('aria-hidden','true');
       Object.assign(display.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',visibility:'hidden'});
       const input=document.getElementById('stage');input.parentNode.insertBefore(display,input);
       display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();fallback('WebGL context lost')},{once:true});
       compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
+      if(preview)globalThis.dispatchEvent(new Event('corium-pixi-ready'));
     }).catch(fallback);
   }
   function source(name){
@@ -156,7 +169,7 @@ globalThis.CoriumPixi=(()=>{
   function begin(g,w,h,stage){
     if(g?.canvas?.id!=='stage')return null;start();if(mode!=='pixi')return null;
     try{
-      const s=build(stage);if(!s){hideDisplay();return null}
+      if(!preview){const s=build(stage);if(!s){hideDisplay();return null}}
       w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
       const ratio=g.getTransform().a||1,key=[w,h,ratio].join('/');
       if(key!==displaySize){app.renderer.resize(w,h,ratio);displaySize=key;display.style.width='100%';display.style.height='100%'}
@@ -206,5 +219,5 @@ globalThis.CoriumPixi=(()=>{
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,active,isRecording,state});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,active,isRecording,state});
 })();

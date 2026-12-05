@@ -56,7 +56,7 @@ const SkillBook=(()=>{
   function mountDemo(s){
     const frame=$('skillFrame'),run=$('demoPlay'),reset=$('demoReset'),read=$('demoRead');
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
-    const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
+    const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
     scripts.push(document.querySelector('script[src*="/skill-book.js"]').src.replace('skill-book.js','skill-demo.js'));
     frame.onload=()=>{
       if(!frame.isConnected)return;

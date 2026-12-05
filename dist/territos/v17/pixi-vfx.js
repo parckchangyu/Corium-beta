@@ -63,7 +63,7 @@ globalThis.CoriumPixiVfx=(()=>{
       const cross=(p,r,ink,a)=>{const k=r*s;line([offset(p,-k,0),offset(p,k,0)],ink,3,a);line([offset(p,0,-k),offset(p,0,k)],ink,3,a)};
       const diamond=(p,r,ink,a)=>{const k=r*s;poly([offset(p,0,-k),offset(p,k*.65,0),offset(p,0,k),offset(p,-k*.65,0)],ink,a)};
       const roots=(p,t,ink,edge,a)=>{for(let j=0;j<7;j++){const dx=(j-3)*5*s,r=(22+9*Math.cos(j*1.7))*s*ease(t);const q=[offset(p,dx*1.9,2*s),offset(p,dx*.6,-r*.34),offset(p,dx*1.15,-r*.70),offset(p,dx*.55,-r)];line(q,0x503c30,6,a);line(q,ink,3.4,a);line([q[2],q[3]],edge,1.1,a);diamond(q[3],2.5,edge,a)}};
-      const tile=(p,ink,a)=>{const q=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([x,y])=>e.gridPoint(p.x+x,p.y+y));poly(q,ink,a*.12);line([...q,q[0]],ink,1.2,a)};
+      const tile=(p,ink,a)=>{if(e.preview&&(p.x<1||p.x>5||p.y<3||p.y>7))return;const q=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([x,y])=>e.gridPoint(p.x+x,p.y+y));poly(q,ink,a*.12);line([...q,q[0]],ink,1.2,a)};
       return {line,poly,ring,arc,glow,spark,burst,beam,reticle,shield,cross,diamond,roots,tile,particle:(...args)=>particle(l,...args)};
     }
     function event(p,e,item,time){
@@ -211,7 +211,7 @@ globalThis.CoriumPixiVfx=(()=>{
       if(draws+count===prior){used--;return null}passes.add(kind);return l.root;
     }
     function stats(){return {...statsEmpty(),vfxLayers:used,vfxParticles:count,vfxDraws:draws,vfxSkills:[...skills],vfxPasses:[...passes]}}
-    function destroy(){for(const l of layers){if(l.batch?.particleChildren.length)l.batch.removeParticles(0,l.batch.particleChildren.length);l.root.destroy({children:true})}layers.length=pool.length=0}
+    function destroy(){for(const l of layers){if(l.batch?.particleChildren.length)l.batch.removeParticles(0,l.batch.particleChildren.length);l.root.destroy({children:true,texture:false,textureSource:false})}layers.length=pool.length=0}
     reset();return Object.freeze({reset,draw,stats,destroy});
   }
   return Object.freeze({profiles,create});
