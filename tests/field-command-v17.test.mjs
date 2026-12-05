@@ -711,7 +711,7 @@ test('moving targets can enter range and the final volley settles before the nex
     phaseAction();for(let i=0;i<100;i++)tick(.05)`);
   assert.ok(r("state.phase==='action'&&a.shotsFired===1&&b.curhp<b.hp"));
   r("tick(.05)");
-  assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*33/35*1.5)<1e-7"));
+  assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*1.5)<1e-7"));
 });
 
 test('an unreachable reservation is refused and an empty prediction without any possible entrant is spent immediately',()=>{
@@ -865,7 +865,7 @@ test('cadence uses SPD, preserves full-round elite damage, and stops during reca
     const run=setupOrders();
     run(`a.x=3;a.spd=${speed};planAttack(a,b,b);phaseAction();advance(260);`);
     assert.equal(run('a.shotsFired'),Math.round(speed/10));
-    assert.ok(run('Math.abs((b.hp-b.curhp)-a.atk*(1-b.defense)*33/35)<1e-7'));
+    assert.ok(run('Math.abs((b.hp-b.curhp)-a.atk*(1-b.defense))<1e-7'));
     run('const closing=b.curhp;advance(40)');assert.ok(run('b.curhp===closing'));
   }
 });
@@ -886,7 +886,7 @@ test('all 60 melee and ranged elites retain their full-round damage against an i
     a.live=true;a.curhp=a.hp;Object.assign(a,{x:4,y:2,atk:data.atk,spd:data.spd,rng:data.rng,attack_type:data.attack_type});
     b.curhp=b.hp=9999;b.live=true;b.order=null;state.phase='command';state.ready=[false,false];
     planAttack(a,b,b);phaseAction();advance(300);
-    return Math.abs(b.hp-b.curhp-data.atk*(1-b.defense)*33/35)<1e-7;
+    return Math.abs(b.hp-b.curhp-data.atk*(1-b.defense))<1e-7;
   }).filter(Boolean).length`);
   assert.equal(checked,60);
 });
@@ -1143,11 +1143,12 @@ test('failed arrival validates actual position, and a graze also requires clear 
   const g=tacticalBoard();g("aim();b.y=4;state.obstacles=[[3,4]]");
   assert.equal(g('fire()'),'blocked');assert.ok(g('b.hp===b.curhp&&!b.impact'));
 });
-test('guard overrides move and fire, does not hold an otherwise idle phase and yields to a newly planned order',()=>{
+test('overwatch overrides other orders, lasts ten seconds alone, and yields to a newly planned order',()=>{
   const r=tacticalBoard();r("aim();planMove(a,{x:2,y:3});planGuard(a)");
   assert.ok(r("!a.route.length&&a.order.kind==='guard'"));r("planAttack(a,b,b)");assert.equal(r('a.order.kind'),'attack');
   r("planGuard(a);planMove(a,{x:2,y:3})");assert.ok(r('!a.order&&a.route.length===1'));
   r("planGuard(a);phaseAction()");assert.equal(r('state.phase'),'action');
+  r("for(let i=0;i<199;i++)tick(.05)");assert.equal(r('state.phase'),'action');
   r("tick(.05)");assert.equal(r('state.phase'),'command');
 });
 test('guard covers one tile even for a sniper and resolves elite then laden then stable crew with a shared attack clock',()=>{
@@ -1631,7 +1632,7 @@ test('a queued active resolves from its own slot, with separate targets and cool
     assert.equal(r('Object.keys(state.cooldowns).length'),2);
   }
 });
-test('initiative resolves lethal attacks and contested moves by effective SPD regardless of seat or actor list order',()=>{
+test('initiative resolves lethal attacks by SPD but equal-distance movement claims collide regardless of SPD',()=>{
   for(const reverse of [false,true])for(const fastSide of [0,1]){
     const r=tacticalBoard();r(`b.x=2;b.y=3;a.side=${fastSide};b.side=1-a.side;a.atk=b.atk=9999;a.curhp=b.curhp=2;
       a.spd=112;b.spd=108;if(${reverse})state.captains.reverse();
@@ -1639,7 +1640,7 @@ test('initiative resolves lethal attacks and contested moves by effective SPD re
     assert.ok(r('a.live&&!b.live&&b.shotsFired===0'));
     const m=tacticalBoard();m(`a.x=2;a.y=b.y=4;b.x=4;a.spd=112;b.spd=108;a.side=${fastSide};b.side=1-a.side;
       if(${reverse})state.captains.reverse();planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();tick(.05)`);
-    assert.ok(m('a.x===3&&cellKey(a)!==cellKey(b)'));
+    assert.ok(m('a.x===2&&b.x===4&&cellKey(a)!==cellKey(b)'));
   }
 });
 test('a faster instant skill can prevent a slower attack; an invalidated queued skill consumes no cooldown and releases the next command',()=>{
@@ -2012,5 +2013,15 @@ test('both match modes continue after round 30 with 3000 corium and round 49 lea
       phaseAction();state.time=15;tick(.05)`);
     assert.ok(r("state.winner===null&&state.phase==='command'&&CFG.roundLimit===50&&CFG.goal===3500"));
     assert.equal(r('state.round'),from+1);
+  }
+});
+
+
+test('same-tick opposing movement chooses the closer command origin, not SPD',()=>{
+  for(const reverse of [false,true]){
+    const r=tacticalBoard();r(`a.x=2;a.y=b.y=4;b.x=4;a.spd=60;b.spd=140;
+      planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();
+      b.motion.moveStart={x:4,y:3};if(${reverse})state.captains.reverse();stepElites([a,b]);`);
+    assert.ok(r('a.x===3&&b.x===4'));
   }
 });

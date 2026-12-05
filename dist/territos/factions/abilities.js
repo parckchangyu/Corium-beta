@@ -92,13 +92,17 @@ const FieldAbilities = (() => {
     if(screen)apply(screen,'screen',passives.get('screen').cover);
     return damage;
   }
-  const phaseClock=()=>state.round*45+(state.phase==='action'?30+state.time:30-state.left);
+  // Round-normalized progress remains monotonic even if an action overruns its estimate.
+  function phaseClock(){
+    const fraction=state.phase==='action'?.5+.5*Math.min(1,Math.max(0,state.time/(state.actionBudget||CFG.action))):.5*Math.min(1,Math.max(0,1-state.left/CFG.command));
+    return state.cooldownClock=Math.max(state.cooldownClock||0,state.round+fraction);
+  }
   function status(u,id,planning=false){
     const s=skillFor(u,id);if(!s)return {name:'COMING SOON'};
     if(!u.live||state.winner!==null)return {name:'DISABLED'};
     const cd=state.cooldowns[key(u)+'/'+s.id];
     if(cd&&(state.round<cd.round||state.round===cd.round&&state.phase!=='action'&&!planning)){
-      const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(45*cd.round+30-cd.start)));
+      const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(cd.round+.5-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
     if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
@@ -133,6 +137,7 @@ const FieldAbilities = (() => {
   function orderSkill(side,u,target,id){
     if(!valid(side,u,target,id,true))return false;
     const s=skillFor(u,id),cmd='skill/'+s.id;
+    if(u.order?.kind==='guard')cancelCommand(u,'guard');
     (u.skillTargets??={})[cmd]=s.target==='area'||s.target==='tile'?tilePosition(target):target;
     recordCommand(u,cmd);u.mode=null;u.targetSkillId=null;return true;
   }

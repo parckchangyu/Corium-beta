@@ -6,7 +6,7 @@ for(const unit of UNITS)unit.cost=roundEliteCost(unit.cost);
 FactionRegistry.validate();
 const $=id=>document.getElementById(id); const c=$('stage');
 const BATTLE_STEP=.05;
-const CFG={command:30,action:15,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={command:30,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -371,6 +371,7 @@ function planAttack(cp,tile,target=null){
 }
 function planGuard(cp){
   if(!canPlan(cp)||inHomeBerth(cp))return false;
+  for(const key of [...(cp.commands||[])])cancelCommand(cp,key);
   cancelCommand(cp,'move');cancelCommand(cp,'attack');recordCommand(cp,'guard');cp.order={kind:'guard'};return true;
 }
 function canWithdraw(cp){
@@ -664,10 +665,16 @@ function phaseAction(){
     if(cp.order?.kind==='guard'){
       cp.guardFocus=null;cp.nextGuardAt=null;cp.intercepts=0;
       cp.order.volleys=attackCount(cp);
-      cp.order.budget=cp.order.volleys*state.economy.tactics.guardUses;
+      cp.order.budget=cp.order.volleys;
     }
     if(cp.order?.kind==='attack'){cp.order.budget=attackCount(cp);cp.order.remaining=cp.order.budget}
   }
+  // A guard stance does not extend finite orders; guard-only rounds last ten seconds.
+  const queued=state.captains.filter(cp=>cp.live).map(cp=>cp.commands||[]);
+  const onlyGuard=queued.some(keys=>keys.includes('guard'))&&queued.every(keys=>keys.every(key=>key==='guard'));
+  state.actionMinimum=onlyGuard?volleyWindow:0;
+  state.actionBudget=Math.max(volleyWindow,...state.captains.filter(cp=>cp.live).map(cp=>(cp.commands||[]).reduce((sum,key)=>sum+(key==='move'?3:key==='attack'?volleyWindow:key==='guard'?0:Math.max(0,FieldAbilities.skillFor(cp,key.slice(6))?.castTime||0)+BATTLE_STEP)+2*BATTLE_STEP,0)));
+  state.actionDeadline=Math.max(CFG.actionSafety,state.actionBudget+5);state.left=state.actionBudget;
   state.nextSkillThink=0;state.step=0;state.nextStep=0;state.repairing=false;
   const slots=[0,1].map(side=>scheduleAlliedMoves(state.captains.filter(cp=>cp.live&&cp.side===side)));
   state.stepTime=3/(Math.max(3,...slots)*eliteMovePace);
@@ -744,10 +751,13 @@ function stepElites(movers,clock=state.elapsed){
     const opposed=group.some(i=>i.cp.side!==cp.side);
     const exchange=holder?.side===cp.side&&valid(cp.x,cp.y)&&intents.get(holder)?.key===cellKey(cp)&&
       group.length===1&&claims.get(cellKey(cp))?.length===1;
-    const winner=group.reduce((a,b)=>a.cp.id<b.cp.id?a:b);
+    const rank=i=>dist(i.cp.motion.moveStart||i.cp.motion.start,i.next);
+    const nearest=opposed?group.filter(i=>rank(i)===Math.min(...group.map(rank))):group;
+    const tiedAcrossSides=nearest.some(i=>i.cp.side!==nearest[0].cp.side);
+    const winner=tiedAcrossSides?null:nearest.reduce((a,b)=>a.cp.id<b.cp.id?a:b);
     const terrain=!valid(next.x,next.y)||dist(cp,next)!==1;
-    if(terrain||opposed||winner!==intent||(holder&&!exchange)){
-      const wait=!terrain&&!opposed&&((winner!==intent&&cellKey(winner.cp.motion.goal)!==key)||
+    if(terrain||winner!==intent||(holder&&!exchange)){
+      const wait=!terrain&&!opposed&&((winner&&winner!==intent&&cellKey(winner.cp.motion.goal)!==key)||
         (holder?.side===cp.side&&holder.motion?.path.length&&cellKey(holder.motion.goal)!==key));
       blocked.push({cp,key,wait,opposed,illegal:dist(cp,next)!==1});
     }else accepted.push({...intent,exchange});
@@ -1124,12 +1134,13 @@ function vfx(type,x,y,side=0,lane){
   }
 }
 // At 50ms fixed ticks v0.32 landed 33 volleys at ATK / 35 in a full round.
-const roundAttackFactor=33/35;
+// ATK is the full unmodified basic-attack budget.
+const roundAttackFactor=1;
 function attackCount(cp){return Math.max(1,Math.round(FieldAbilities.stat(cp,'spd')/10))}
 const volleyWindow=10;
 function volleyPower(cp,volleys){return FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys}
 const tacticalLabel={hit:'명중',predicted:'예측 적중',graze:'스침',evade:'완전 회피',miss:'빗나감',
-  outside:'사거리 이탈',blocked:'장애물 차단',intercept:'수호 타격',protected:'기지 보호'};
+  outside:'사거리 이탈',blocked:'장애물 차단',intercept:'경계 타격',protected:'기지 보호'};
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
   const to=order.to,range=FieldAbilities.stat(cp,'rng');
   if(attackDistance(cp,to)>range)return {result:'outside'};
@@ -1208,7 +1219,7 @@ function orderedStrike(cp,outcome,to,hits,power){
 }
 function findGuardTarget(cp){
   if(inHomeBerth(cp))return null;
-  const radius=state.economy.tactics.guardRange;
+  const radius=1; // fixed adjacent eight cells, independent of weapon range
   const eligible=u=>u&&u.side!==cp.side&&!u.foreman&&targetAlive(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
   const rank=u=>u.id?0:u.carry>0?1:2;
@@ -1265,9 +1276,9 @@ function crewCanReach(cp,to){
 function currentCommand(cp){return cp.commands?.[cp.actionIndex]}
 function finishCommand(cp){if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',currentCommand(cp));cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
 function eliteActionsPending(){
+  if(state.time+1e-8<(state.actionMinimum||0)&&state.captains.some(cp=>cp.live&&cp.order?.kind==='guard'))return true;
   return state.castQueue.some(r=>r.unit.live)||state.captains.some(cp=>cp.live&&cp.exchangeLeader&&
-    (cp.motion.status!=='done'||state.elapsed+1e-8<cp.stepAt+cp.stepDuration))||state.captains.some(cp=>cp.live&&currentCommand(cp)&&
-    (currentCommand(cp)!=='guard'||cp.actionIndex+1<cp.commands.length||cp.intercepts<cp.order.budget&&findGuardTarget(cp)));
+    (cp.motion.status!=='done'||state.elapsed+1e-8<cp.stepAt+cp.stepDuration))||state.captains.some(cp=>cp.live&&currentCommand(cp)&&currentCommand(cp)!=='guard');
 }
 function engagement(hits,units=state.captains,localClock=null){
   for(const cp of units){
@@ -1327,8 +1338,7 @@ function attackCanContinue(cp){
 }
 function battleTick(dt){
   state.time+=dt;
-  // Every initiative group sees the completed results of faster groups on this tick.
-  // Equal speeds share damage settlement and movement claims.
+  // Attacks and skills retain initiative; movement claims share one pre-move board.
   const groups=new Map();
   for(const cp of state.captains){
     if(!cp.live)continue;
@@ -1336,7 +1346,7 @@ function battleTick(dt){
     if(!groups.has(speed))groups.set(speed,[]);
     groups.get(speed).push(cp);
   }
-  const moved=new Set();
+  const pendingMoves=new Set();
   for(const speed of [...groups.keys()].sort((a,b)=>b-a)){
     const group=groups.get(speed).filter(cp=>cp.live),hits=[],movers=[];
     FieldAbilities.flush(hits,group);
@@ -1346,7 +1356,7 @@ function battleTick(dt){
         if(!leader.live||leader.motion.failure||cp.exchangeAt!=null&&state.time-cp.exchangeAt>=3)stopMotion(cp,'경로 차단');
         else if(currentCommand(leader)==='move'||leader.motion.arrived){
           cp.exchangeAt??=state.time;
-          if(!moved.has(cp)&&state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
+          if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
         }
       }
       const cmd=currentCommand(cp);if(!cmd)continue;
@@ -1362,6 +1372,7 @@ function battleTick(dt){
         }
         finishCommand(cp);
       }else if(cmd==='move'){
+        if(!age)cp.motion.moveStart=tilePosition(cp);
         if(!age&&dist(cp,cp.motion.start)&&cp.motion.path.length&&dist(cp,cp.motion.path[0])!==1){
           const occupied=new Map(state.captains.filter(u=>u.live&&u!==cp).map(u=>[cellKey(u),u]));
           cp.motion.path=repairRoute(cp,occupied);cp.motion.replans++;
@@ -1370,34 +1381,33 @@ function battleTick(dt){
         if(cp.motion.status!=='done'&&age>=3-1e-8)stopMotion(cp,'경로 차단');
         if(cp.motion.status==='done'){
           if(cp.stepAt==null||state.elapsed+1e-8>=cp.stepAt+cp.stepDuration)finishCommand(cp);
-        }else if(!moved.has(cp)&&state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
+        }else if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
       }else if(cmd==='guard'){
+        // Overwatch lasts until phase end. The shot budget never replenishes.
         commandIntercepts(hits,[cp]);
-        if(cp.intercepts>=cp.order.budget||age>=volleyWindow||!findGuardTarget(cp)&&cp.actionIndex+1<cp.commands.length)finishCommand(cp);
       }else{
         const id=cmd.slice(6);
         if(!cp.skillStarted)cp.skillStarted=FieldAbilities.request(cp.side,cp,cp.skillTargets[cmd],id);
         if(!cp.skillStarted||!state.castQueue.some(r=>r.unit===cp&&r.id===id))finishCommand(cp);
       }
     }
-    if(movers.length){
-      // A reciprocal allied exchange is one atomic crossing, even at different speeds.
-      for(const cp of movers.slice()){
-        const to=cp.motion.path[0];if(!to)continue;
-        const ally=state.captains.find(u=>u.live&&u.side===cp.side&&u!==cp&&!dist(u,to)&&
-          (currentCommand(u)==='move'||u.exchangeLeader===cp)&&u.motion?.path[0]&&!dist(u.motion.path[0],cp)&&
-          !SeasonActives.current(u,'bind')&&state.elapsed+1e-8>=u.nextMoveAt);
-        if(ally&&!movers.includes(ally))movers.push(ally);
-      }
-      const movementClock=state.elapsed-(state.time<=BATTLE_STEP+1e-8?dt:0);
-      stepElites(movers,movementClock);
-      for(const u of movers){
-        moved.add(u);
-        if(currentCommand(u)==='move'&&u.motion.status==='done'&&(u.stepAt==null||state.elapsed+1e-8>=u.stepAt+u.stepDuration))finishCommand(u);
-      }
-    }
+    for(const cp of movers)pendingMoves.add(cp);
     FieldAbilities.flush(hits,group);
     settleHits(hits);if(state.winner!==null)return;
+  }
+  const movers=[...pendingMoves].filter(cp=>cp.live&&cp.motion?.status!=='done'&&!SeasonActives.current(cp,'bind')&&(currentCommand(cp)==='move'||cp.exchangeLeader));
+  // All opposing claims share one board. Reciprocal allied crossings stay atomic.
+  for(const cp of movers.slice()){
+    const to=cp.motion.path[0];if(!to)continue;
+    const ally=state.captains.find(u=>u.live&&u.side===cp.side&&u!==cp&&!dist(u,to)&&
+      (currentCommand(u)==='move'||u.exchangeLeader===cp)&&u.motion?.path[0]&&!dist(u.motion.path[0],cp)&&
+      !SeasonActives.current(u,'bind')&&state.elapsed+1e-8>=u.nextMoveAt);
+    if(ally&&!movers.includes(ally))movers.push(ally);
+  }
+  if(movers.length){
+    const movementClock=state.elapsed-(state.time<=BATTLE_STEP+1e-8?dt:0);
+    stepElites(movers,movementClock);
+    for(const u of movers)if(currentCommand(u)==='move'&&u.motion.status==='done'&&(u.stepAt==null||state.elapsed+1e-8>=u.stepAt+u.stepDuration))finishCommand(u);
   }
 }
 // Short-lived cosmetic work on the match clock. No delayed callback can change its outcome.
@@ -1448,7 +1458,7 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
   if(state.phase==='command'){
     if(state.left<26&&!state.ready[1])AIplan();
     if((state.ready[0]&&state.ready[1])||state.left<=0)phaseAction();
-  }else if(state.phase==='action'&&(state.left<=1e-8||!eliteActionsPending())){
+  }else if(state.phase==='action'&&(state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
     for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
     state.castQueue.length=0;
@@ -1456,6 +1466,10 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
     if(state.captainLoss){end();return}
     if(state.round>=CFG.roundLimit){end();return}
     commandStart();
+  }
+  if(state.phase==='action'){
+    if(state.time+1e-8>=state.actionBudget&&eliteActionsPending())state.actionBudget=Math.min(state.actionDeadline,state.time+1);
+    state.left=Math.max(0,state.actionBudget-state.time);
   }
   for(let p of particles)p.life-=dt;particles=particles.filter(p=>p.life>0);
   for(let sh of shots)sh.life-=dt;shots=shots.filter(sh=>sh.life>0);
