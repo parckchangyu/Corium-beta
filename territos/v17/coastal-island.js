@@ -181,7 +181,8 @@ const Landform = (() => {
     if(layer==='surface')return;
     const surface=(x,y)=>pt(x,y,land.topLift);
     // Tactical grid is drawn in world.js on the exact selection plane, not baked here.
-    docks(g,pt,land.id,wall,land.topLift);dressing(g,surface,stage,wall);
+    if(land.id!=='quay')docks(g,pt,land.id,wall,land.topLift);
+    dressing(g,surface,stage,wall);
   }
   function orbitView(stage,kit,heading,makeCanvas){
     const a=heading*Math.PI/2,co=Math.cos(a),sn=Math.sin(a);
