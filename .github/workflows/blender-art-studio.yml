@@ -16,7 +16,6 @@ jobs:
     timeout-minutes: 15
     env:
       BLENDER_VERSION: '4.5.16'
-      OUT: ${{ runner.temp }}/corium-blender-art
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -39,6 +38,7 @@ jobs:
           mkdir -p bin
           tar -xJf "$archive" --strip-components=1 -C bin
           echo "$dir/bin" >> "$GITHUB_PATH"
+          echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
           "$dir/bin/blender" --version
       - name: Build editable terrain and render four orthographic views
         shell: bash
@@ -51,6 +51,6 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: corium-blender-smoke-${{ github.sha }}
-          path: ${{ env.OUT }}
+          path: ${{ runner.temp }}/corium-blender-art
           if-no-files-found: error
           retention-days: 7
