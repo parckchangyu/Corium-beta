@@ -1,10 +1,7 @@
-// Ordered native PixiJS sprites and a bounded Canvas compatibility queue.
+// Native PixiJS presentation. Paint state is JavaScript-only; there is no Canvas raster compositor.
 // Simulation is never accessed here. The caller supplies the projection and painter order.
 globalThis.CoriumGpuDraw=(()=>{
-  const MAX_SLICES=32,MAX_SPRITES=2400,MAX_SOURCES=64,MAX_FRAMES=2400,MAX_TEXTURE_BYTES=96*1024*1024,MAX_VECTOR_GROUPS=256,MAX_PRIMITIVES=4096;
-  const merge=(a,b)=>!a?b:!b?a:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
-  const expand=(b,n)=>b&&[b[0]-n,b[1]-n,b[2]+n,b[3]+n];
-  const valid=b=>b&&b.every(Number.isFinite);
+  const MAX_SPRITES=2400,MAX_SOURCES=64,MAX_FRAMES=2400,MAX_TEXTURE_BYTES=96*1024*1024,MAX_VECTOR_GROUPS=256,MAX_PRIMITIVES=4096;
   function rect(m,x,y,w,h){
     const p=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([u,v])=>[m.a*u+m.c*v+m.e,m.b*u+m.d*v+m.f]);
     return [Math.min(...p.map(v=>v[0])),Math.min(...p.map(v=>v[1])),Math.max(...p.map(v=>v[0])),Math.max(...p.map(v=>v[1]))];
@@ -133,6 +130,7 @@ globalThis.CoriumGpuDraw=(()=>{
     return null;
   }
   function kind(im){
+    if(!im)return 'missing';
     if(im.coriumSpriteCells)return 'prop';
     if(im.coriumSpriteKind)return im.coriumSpriteKind;
     const src=im.currentSrc||im.src||'';
@@ -156,24 +154,69 @@ globalThis.CoriumGpuDraw=(()=>{
     const m=/^brightness\(([\d.]+)(%)?\)$/.exec(value);
     if(!m)return null;const n=Number(m[1])/(m[2]?100:1);return Number.isFinite(n)&&n>=0&&n<=3?n:null;
   }
-  function create(P,app,{strict=true}={}){
-    const sources=new Map(),spritePool=[],rasterPool=[],vectorPool=[],textPool=[],groupPool=[],filters=new Map();
+  // A lightweight, Canvas-shaped command vocabulary for the existing art routines.
+  // It never obtains a 2D context or draws into the input surface. Text metrics
+  // are delegated to Pixi's own text subsystem.
+  function paintState(P,surface,ratio=1,styles=new Map()){
+    const initial={globalAlpha:1,globalCompositeOperation:'source-over',filter:'none',
+      shadowBlur:0,shadowOffsetX:0,shadowOffsetY:0,fillStyle:'#000000',strokeStyle:'#000000',
+      lineWidth:1,lineCap:'butt',lineJoin:'miter',miterLimit:10,lineDashOffset:0,
+      font:'10px sans-serif',textAlign:'start',textBaseline:'alphabetic',
+      imageSmoothingEnabled:true,imageSmoothingQuality:'low'};
+    let values={...initial},m={a:ratio,b:0,c:0,d:ratio,e:0,f:0},dash=[],saved=[];
+    const g={canvas:surface,
+      save(){saved.push({values:{...values},m:{...m},dash:dash.slice()})},
+      restore(){const row=saved.pop();if(row){values=row.values;m=row.m;dash=row.dash}},
+      getTransform(){return {...m}},
+      setTransform(a,b,c,d,e,f){
+        const q=typeof a==='object'?a:{a,b,c,d,e,f};
+        if(['a','b','c','d','e','f'].every(k=>Number.isFinite(q[k])))m={a:q.a,b:q.b,c:q.c,d:q.d,e:q.e,f:q.f};
+      },
+      transform(a,b,c,d,e,f){
+        if(![a,b,c,d,e,f].every(Number.isFinite))return;
+        const p=m;m={a:p.a*a+p.c*b,b:p.b*a+p.d*b,c:p.a*c+p.c*d,d:p.b*c+p.d*d,e:p.a*e+p.c*f+p.e,f:p.b*e+p.d*f+p.f};
+      },
+      translate(x,y){g.transform(1,0,0,1,x,y)},
+      scale(x,y){g.transform(x,0,0,y,0,0)},
+      rotate(a){const c=Math.cos(a),s=Math.sin(a);g.transform(c,s,-s,c,0,0)},
+      getLineDash(){return dash.slice()},
+      setLineDash(a){if(a.every(n=>Number.isFinite(n)&&n>=0))dash=a.length%2?[...a,...a]:a.slice()},
+      measureText(text){
+        const spec=fontSpec(values.font);
+        if(!spec||!P.CanvasTextMetrics||!P.TextStyle)throw Error('Pixi text measurement unavailable');
+        let style=styles.get(values.font);
+        if(!style){style=new P.TextStyle(spec);if(styles.size>=128)styles.delete(styles.keys().next().value);styles.set(values.font,style)}
+        const metric=P.CanvasTextMetrics.measureText(String(text),style);
+        return {width:metric.width,fontBoundingBoxAscent:metric.fontProperties?.ascent||spec.fontSize*.8,
+          fontBoundingBoxDescent:metric.fontProperties?.descent||spec.fontSize*.2};
+      }
+    };
+    for(const key of Object.keys(initial))Object.defineProperty(g,key,{enumerable:true,get:()=>values[key],set(value){
+      if(key==='globalAlpha'){if(Number.isFinite(value)&&value>=0&&value<=1)values[key]=value;return}
+      if(key==='lineWidth'||key==='miterLimit'){if(Number.isFinite(value)&&value>0)values[key]=value;return}
+      if(key==='font'&&!fontSpec(value))return;
+      values[key]=value;
+    }});
+    for(const key of ['beginPath','closePath','moveTo','lineTo','rect','roundRect','arc','ellipse','arcTo','quadraticCurveTo','bezierCurveTo','clip','fill','stroke','fillRect','strokeRect','fillText','strokeText','drawImage','putImageData','clearRect','createRadialGradient','createLinearGradient','createPattern','getImageData','createImageData']){
+      g[key]=()=>{};
+    }
+    return g;
+  }
+  function create(P,app){
+    const sources=new Map(),spritePool=[],vectorPool=[],textPool=[],groupPool=[],filters=new Map(),metricStyles=new Map();
     const MAX_TEXTS=384,MAX_GROUPS=96;
-    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastRasterPeak=0,lastVectorPeak=0,lastTextPeak=0,lastGroupPeak=0;
+    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastVectorPeak=0,lastTextPeak=0,lastGroupPeak=0;
     let clock=0,textureBytes=0,textureFrames=0;
     const maxTexture=app.renderer.gl?.getParameter(app.renderer.gl.MAX_TEXTURE_SIZE)||4096;
-    function releaseRaster(slot){slot.sprite.destroy();slot.texture.destroy(true);slot.canvas.width=0;slot.canvas.height=0}
     function trimPool(pool,keep,release){while(pool.length>keep){const item=pool.pop();if(item)release(item)}}
     function releaseGroup(slot){slot.content.mask=null;slot.content.removeChildren();slot.wrapper.destroy({children:true})}
     function trimPools(){
       if(clock%POOL_IDLE_FRAMES!==0)return;
       trimPool(spritePool,lastSpritePeak,n=>n.destroy());
-      trimPool(rasterPool,lastRasterPeak,releaseRaster);
       trimPool(vectorPool,lastVectorPeak,n=>n.destroy());
       trimPool(textPool,lastTextPeak,n=>n.node.destroy());trimPool(groupPool,lastGroupPeak,releaseGroup);
-      lastSpritePeak=lastRasterPeak=lastVectorPeak=lastTextPeak=lastGroupPeak=0;
+      lastSpritePeak=lastVectorPeak=lastTextPeak=lastGroupPeak=0;
     }
-    function clearRect(g,b){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore()}
     function dropSource(im,row){
       for(const t of row.frames.values())t.destroy(false);row.base.destroy(true);
       textureBytes-=row.bytes;textureFrames-=row.frames.size;sources.delete(im);
@@ -203,60 +246,25 @@ globalThis.CoriumGpuDraw=(()=>{
       }
       return row.frames.get(k);
     }
-    function begin(g,w,h){
+    function begin(input,w,h,ratio){
       clock++;app.stage.removeChildren();for(const slot of groupPool)slot.content.removeChildren();trim();trimPools();
-      const W=g.canvas.width,H=g.canvas.height,dpr=g.getTransform().a||1,full=[0,0,W,H];
-      let dirty=null,path=null,simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
-      const nativeByKind={},rasterReasons={},rasterImageReasons={},methods=new Map();
+      const surface=input?.canvas||input,dpr=ratio??input?.getTransform?.().a??1;
+      const g=paintState(P,surface,dpr,metricStyles);
+      let simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,stack=[],spriteCursor=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
+      const nativeByKind={},methods=new Map();
       let imageFailure='unknown';
       let root=app.stage,textCursor=0,groupCursor=0,nativeMasks=0,nativeEffects=0,activeOp='unknown';
-      const pixelLimit=W*H*3;
-      g.save();if(!strict)clearRect(g,full);
-      const mark=(b,margin=3)=>{
+      g.save();
+      function rejectPaint(){
         if(g.globalAlpha===0)return;
-        if(strict)throw Error('Non-native paint in strict Pixi mode: '+activeOp+(activeOp==='drawImage'?' ('+imageFailure+')':''));
-        if(g.globalCompositeOperation!=='source-over')throw Error('Unsupported destination blend in GPU migration');
-        if(!valid(b)||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||g.filter&&g.filter!=='none'&&!/^brightness\(/.test(g.filter))b=full;
-        batch=null;rasterReasons[activeOp]=(rasterReasons[activeOp]||0)+1;dirty=merge(dirty,expand(b,margin));
-      };
-      const markRect=(x,y,w,h,margin=3)=>mark(rect(g.getTransform(),x,y,w,h),margin);
-      const addPath=(x,y,w=0,h=0)=>{path=merge(path,rect(g.getTransform(),x,y,w,h))};
-      const strokeMargin=()=>{const m=g.getTransform();return 4+g.lineWidth*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d))*Math.max(1,g.miterLimit||1)};
-      function clippedBounds(){
-        if(!dirty)return null;
-        const b=[Math.max(0,Math.floor(dirty[0])),Math.max(0,Math.floor(dirty[1])),Math.min(W,Math.ceil(dirty[2])),Math.min(H,Math.ceil(dirty[3]))];
-        return b[2]>b[0]&&b[3]>b[1]?b:null;
+        throw Error('Non-native paint in Pixi presentation: '+activeOp+(activeOp==='drawImage'?' ('+imageFailure+')':''));
       }
-      function canSplit(){
-        const b=clippedBounds();if(!b)return true;
-        return clip===0&&rasterCursor<MAX_SLICES-4&&rasterPixels+(b[2]-b[0])*(b[3]-b[1])<=pixelLimit;
-      }
-      function flush(){
-        const b=clippedBounds();dirty=null;if(!b)return;
-        if(clip)throw Error('Unbalanced clip at presentation layer boundary');batch=null;
-        const x=b[0],y=b[1],width=b[2]-x,height=b[3]-y;
-        const rw=Math.ceil(width/32)*32,rh=Math.ceil(height/32)*32;
-        if(rasterCursor>=MAX_SLICES||rw>maxTexture||rh>maxTexture)throw Error('Compatibility raster budget exceeded');
-        let slot=rasterPool[rasterCursor];
-        if(!slot||slot.canvas.width<rw||slot.canvas.height<rh||slot.canvas.width*slot.canvas.height>rw*rh*4){
-          if(slot)releaseRaster(slot);
-          const c=document.createElement('canvas');c.width=rw;c.height=rh;
-          const t=P.Texture.from(c,true);t.source.scaleMode='nearest';
-          slot={canvas:c,texture:t,sprite:new P.Sprite(t)};rasterPool[rasterCursor]=slot;
-        }
-        rasterCursor++;
-        const ctx=slot.canvas.getContext('2d');ctx.clearRect(0,0,slot.canvas.width,slot.canvas.height);
-        ctx.imageSmoothingEnabled=false;ctx.drawImage(g.canvas,x,y,width,height,0,0,width,height);
-        slot.texture.source.update();slot.sprite.position.set(x/dpr,y/dpr);slot.sprite.scale.set(1/dpr);
-        slot.sprite.alpha=1;root.addChild(slot.sprite);
-        rasterPixels+=width*height;clearRect(g,b);
-      }
+      const canSplit=()=>true;
       function nativePolygon(points){
         points=simplePolygon(points);
-        if(!points||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit())return false;
+        if(!points||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS))return false;
         const paint=solidColor(g.fillStyle);if(!paint)return false;
         const alpha=paint.alpha*g.globalAlpha;if(alpha===0)return true;
-        flush();
         if(!batch){
           batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());
           vectorCursor++;batch.clear();if(batch.setFromMatrix&&P.Matrix)batch.setFromMatrix(new P.Matrix());root.addChild(batch);
@@ -276,7 +284,7 @@ globalThis.CoriumGpuDraw=(()=>{
         for(const p of q)strokePoint(p);
       }
       function nativeStroke(paths){
-        if(!paths||!paths.length||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit())return false;
+        if(!paths||!paths.length||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS))return false;
         const paint=solidColor(g.strokeStyle),m=g.getTransform(),scale=uniformScale(m),dashes=g.getLineDash();
         if(!paint||paths.some(p=>p.points.length>128||p.points.some(q=>!q.every(Number.isFinite))))return false;
         const local=!scale||dashes.some(v=>v>0);
@@ -286,7 +294,6 @@ globalThis.CoriumGpuDraw=(()=>{
         }
         const alpha=paint.alpha*g.globalAlpha;if(!alpha)return true;
         const drawable=paths.filter(p=>p.points.length>=2);if(!drawable.length)return false;
-        flush();
         if(local)batch=null;
         if(!batch){batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());vectorCursor++;batch.clear();if(batch.setFromMatrix&&P.Matrix)batch.setFromMatrix(new P.Matrix());root.addChild(batch)}
         const div=local?1:dpr;
@@ -313,16 +320,16 @@ globalThis.CoriumGpuDraw=(()=>{
         const bright=brightness(g.filter);
         imageFailure='unknown';
         const reject=reason=>{imageFailure=reason;return false};
+        if(im?.tagName==='IMG'&&(!im.complete||!im.naturalWidth))return true;
         if(!isStable(im))return reject('unstable '+kind(im));
-        if(clip)return reject('legacy clip');
         if(g.globalCompositeOperation!=='source-over'||bright===null||bright!==1&&!P.ColorMatrixFilter||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY)return reject('unsupported paint state');
-        if(spriteCursor>=MAX_SPRITES||!canSplit())return reject('sprite or slice budget');
+        if(spriteCursor>=MAX_SPRITES)return reject('sprite budget');
         const a=imageArgs(im,args);if(!a||!a.every(Number.isFinite))return reject('invalid image geometry');
         const [sx,sy,sw,sh,x,y,w,h]=a,[iw,ih]=imageSize(im);
         if(sx<0||sy<0||sw<=0||sh<=0||w<=0||h<=0||sx+sw>iw||sy+sh>ih||iw>maxTexture||ih>maxTexture)return reject('texture bounds '+kind(im));
         if(g.globalAlpha===0)return true;
         const m=g.getTransform(),s=texture(im,a);if(!s)return reject('texture budget '+kind(im));
-        flush();batch=null;
+        batch=null;
         let node=spritePool[spriteCursor];if(!node){node=new P.Sprite(s);spritePool[spriteCursor]=node}
         spriteCursor++;node.texture=s;node.anchor.set(0);node.alpha=g.globalAlpha;
         if(bright!==1){node.filters=[effectFilter('brightness',bright)]}else node.filters=null;
@@ -342,8 +349,8 @@ globalThis.CoriumGpuDraw=(()=>{
         return filters.get(key);
       }
       function acquireGroup(points,filter){
-        if(!P.Container||groupCursor>=MAX_GROUPS||clip||!canSplit())return null;
-        flush();batch=null;
+        if(!P.Container||groupCursor>=MAX_GROUPS)return null;
+        batch=null;
         let slot=groupPool[groupCursor];
         if(!slot){
           const wrapper=new P.Container(),content=new P.Container(),mask=new P.Graphics();
@@ -359,18 +366,18 @@ globalThis.CoriumGpuDraw=(()=>{
         if(!P.ColorMatrixFilter)return false;
         const child=acquireGroup(null,effectFilter('silhouette',color));if(!child)return false;
         const parent=root;root=child;nativeEffects++;
-        try{draw();flush()}finally{root=parent;batch=null}
+        try{draw()}finally{root=parent;batch=null}
         return true;
       }
       function nativeText(key,a){
-        if(!P.Text||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||textCursor>=MAX_TEXTS||!canSplit())return false;
+        if(!P.Text||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||textCursor>=MAX_TEXTS)return false;
         const spec=fontSpec(g.font),stroke=key==='strokeText',paint=solidColor(stroke?g.strokeStyle:g.fillStyle);
         if(!spec||!paint||!Number.isFinite(a[1])||!Number.isFinite(a[2])||a.length>3)return false;
         const content=String(a[0]);if(!content||paint.alpha*g.globalAlpha===0)return true;
         const style={...spec,fill:stroke?{color:0,alpha:0}:{color:paint.color,alpha:paint.alpha}};
         if(stroke)style.stroke={color:paint.color,alpha:paint.alpha,width:g.lineWidth,join:g.lineJoin,miterLimit:g.miterLimit};
         const styleKey=JSON.stringify(style);
-        flush();batch=null;
+        batch=null;
         let slot=textPool[textCursor];
         if(!slot){slot={node:new P.Text({text:content,style}),styleKey};textPool[textCursor]=slot}
         else {if(slot.styleKey!==styleKey){slot.node.style=style;slot.styleKey=styleKey}if(slot.node.text!==content)slot.node.text=content}
@@ -390,53 +397,55 @@ globalThis.CoriumGpuDraw=(()=>{
           const method=(...a)=>{
             activeOp=String(key);
             switch(key){
-              case 'save':stack.push({clip,root});break;
+              case 'save':stack.push(root);break;
               case 'restore':{
                 if(!stack.length)throw Error('Unbalanced Canvas restore');
-                const previous=stack.pop();if(previous.root!==root){flush();root=previous.root;batch=null}clip=previous.clip;break;
+                const previous=stack.pop();if(previous!==root){root=previous;batch=null}break;
               }
               case 'clip':{
                 if((!a.length||a[0]==='nonzero')&&convex(simple)){
                   const child=acquireGroup(simple,null);if(child){root=child;return}
                 }
-                clip++;break;
+                throw Error('Unsupported Pixi clip path');
               }
 
-              case 'beginPath':path=null;simple=[];pathClosed=false;strokePaths=[];strokeCurrent=null;break;
-              case 'moveTo':case 'lineTo':pathPoint(a[0],a[1],key==='moveTo');strokePoint(project(g.getTransform(),a[0],a[1]),key==='moveTo');addPath(a[0],a[1]);break;
+              case 'beginPath':simple=[];pathClosed=false;strokePaths=[];strokeCurrent=null;break;
+              case 'moveTo':case 'lineTo':pathPoint(a[0],a[1],key==='moveTo');strokePoint(project(g.getTransform(),a[0],a[1]),key==='moveTo');break;
               case 'closePath':pathClosed=true;if(strokeCurrent)strokeCurrent.closed=true;break;
-              case 'rect':{const q=quad(g.getTransform(),...a.slice(0,4));if(simple&&!simple.length){simple=q;pathClosed=true}else simple=null;if(strokePaths){strokeCurrent={points:q,closed:true};strokePaths.push(strokeCurrent)}addPath(a[0],a[1],a[2],a[3]);break}
-              case 'roundRect':simple=null;strokePaths=null;addPath(a[0],a[1],a[2],a[3]);break;
-              case 'arc':ellipsePath(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);strokeArc(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);addPath(a[0]-a[2],a[1]-a[2],a[2]*2,a[2]*2);break;
-              case 'ellipse':{ellipsePath(...a);strokeArc(...a);const r=Math.max(Math.abs(a[2]),Math.abs(a[3]));addPath(a[0]-r,a[1]-r,2*r,2*r);break}
-              case 'arcTo':simple=null;strokePaths=null;path=full;break;
+              case 'rect':{const q=quad(g.getTransform(),...a.slice(0,4));if(simple&&!simple.length){simple=q;pathClosed=true}else simple=null;if(strokePaths){strokeCurrent={points:q,closed:true};strokePaths.push(strokeCurrent)}break}
+              case 'roundRect':simple=null;strokePaths=null;break;
+              case 'arc':ellipsePath(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);strokeArc(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);break;
+              case 'ellipse':{ellipsePath(...a);strokeArc(...a);break}
+              case 'arcTo':simple=null;strokePaths=null;break;
               case 'quadraticCurveTo':case 'bezierCurveTo':{
                 simple=null;const m=g.getTransform(),q=[];
-                for(let i=0;i<a.length;i+=2){addPath(a[i],a[i+1]);q.push(project(m,a[i],a[i+1]))}
+                for(let i=0;i<a.length;i+=2)q.push(project(m,a[i],a[i+1]));
                 const start=strokeCurrent?.closed?strokeCurrent.points[0]:strokeCurrent?.points.at(-1);
                 const samples=curvePoints(start,q.slice(0,-1),q.at(-1));
                 if(!samples)strokePaths=null;else for(const p of samples)strokePoint(p);
                 break;
               }
               case 'fill':if(!a.length&&simple?.length===0&&strokePaths?.length===0)return;
-                if((!a.length||a[0]==='nonzero')&&nativePolygon(simple||((strokePaths?.length===1)?strokePaths[0].points:null)))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
+                if((!a.length||a[0]==='nonzero')&&nativePolygon(simple||((strokePaths?.length===1)?strokePaths[0].points:null)))return;
+                return rejectPaint();
               case 'stroke':if(!a.length&&strokePaths?.every(p=>p.points.length<2))return;
-                if(!a.length&&nativeStroke(strokePaths))return;mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
+                if(!a.length&&nativeStroke(strokePaths))return;
+                return rejectPaint();
               case 'fillRect':if(!a[2]||!a[3]||g.globalAlpha===0)return;
-                if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
+                if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;
+                return rejectPaint();
               case 'strokeRect':if(!a[2]&&!a[3]||g.globalAlpha===0)return;
-                if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
-              case 'fillText':case 'strokeText':{
+                if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;
+                return rejectPaint();
+              case 'fillText':case 'strokeText':
                 if(nativeText(key,a))return;
-                const m=target.measureText(String(a[0])),font=Number(/([\d.]+)px/.exec(target.font)?.[1]||20),r=m.width+font*1.5;
-                markRect(a[1]-r,a[2]-font*2,r*2,font*4,key==='strokeText'?strokeMargin():4);break;
-              }
-              case 'drawImage':{
+                return rejectPaint();
+              case 'drawImage':
                 if(nativeImage(a[0],a.slice(1)))return;
-                rasterImageReasons[imageFailure]=(rasterImageReasons[imageFailure]||0)+1;
-                const b=imageArgs(a[0],a.slice(1));if(b)markRect(b[4],b[5],b[6],b[7]);else mark(full);break;
-              }
-              case 'putImageData':case 'clearRect':throw Error('Direct pixel mutation requires legacy Canvas fallback');
+                return rejectPaint();
+              case 'putImageData':case 'clearRect':case 'getImageData':case 'createImageData':
+              case 'createRadialGradient':case 'createLinearGradient':case 'createPattern':
+                throw Error('Canvas-only operation in Pixi presentation: '+key);
             }
             return value.apply(target,a);
           };
@@ -444,13 +453,13 @@ globalThis.CoriumGpuDraw=(()=>{
         },
         set(target,key,value){return Reflect.set(target,key,value,target)}
       });
-      function append(node){flush();batch=null;root.addChild(node)}
+      function append(node){batch=null;root.addChild(node)}
       function close(){if(!closed){while(stack.length){g.restore();stack.pop()}g.restore();closed=true}}
       function finish(){
-        if(stack.length||clip||root!==app.stage)throw Error('Unbalanced Canvas state at frame end');
-        flush();close();app.renderer.render({container:app.stage,clear:true});
-        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastRasterPeak=Math.max(lastRasterPeak,rasterCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);lastTextPeak=Math.max(lastTextPeak,textCursor);lastGroupPeak=Math.max(lastGroupPeak,groupCursor);
-        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,nativeMasks,nativeEffects,rasterReasons,rasterImageReasons,strict,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:textPool.length,poolRasterBytes:rasterPool.reduce((sum,slot)=>sum+(slot?slot.canvas.width*slot.canvas.height*4:0),0)};
+        if(stack.length||root!==app.stage)throw Error('Unbalanced presentation state at frame end');
+        close();app.renderer.render({container:app.stage,clear:true});
+        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);lastTextPeak=Math.max(lastTextPeak,textCursor);lastGroupPeak=Math.max(lastGroupPeak,groupCursor);
+        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:0,rasterPixels:0,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,nativeMasks,nativeEffects,rasterReasons:{},rasterImageReasons:{},strict:true,nativePaintState:true,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:textPool.length,poolRasterBytes:0};
       }
       return {ctx:proxy,append,finish,abort:close,canSplit,withSilhouette};
     }
@@ -459,10 +468,10 @@ globalThis.CoriumGpuDraw=(()=>{
       for(const slot of textPool)slot.node.destroy();for(const f of filters.values())f.destroy();
       for(const node of spritePool)node.destroy();
       for(const node of vectorPool)node.destroy();
-      for(const slot of rasterPool)if(slot)releaseRaster(slot);
+      metricStyles.clear();
       for(const [im,row] of sources)dropSource(im,row);
     }
     return {begin,destroy};
   }
-  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness,simplePolygon,inversePoint,dashedPath});
+  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness,simplePolygon,inversePoint,dashedPath,paintState});
 })();
