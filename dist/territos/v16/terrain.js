@@ -14,6 +14,17 @@ const TerrainArt = (() => {
     const {style,id,rings}=Landform.mesh(stage),source=DistrictArt.kit(stage).floor;
     g.fillStyle=style.floor;g.fillRect(0,0,w,h);
     if(!ready(source))return;
+    // Distant illustrated scenery is non-colliding. A single crop moves gently with
+    // the camera, while the board and its authored cliff faces remain in world space.
+    if(source.coriumScenic){
+      const n=source.naturalWidth,m=source.naturalHeight,fit=Math.max(w/n,h/m)*1.12;
+      const sw=w/fit,sh=h/fit,turn=(e.rotation||0)*Math.PI/2;
+      const sx=(n-sw)*(.5+.34*Math.sin(turn)),sy=(m-sh)*(.5+.19*Math.cos(turn));
+      g.save();g.imageSmoothingEnabled=false;
+      g.drawImage(source,sx,sy,sw,sh,0,0,w,h);
+      g.fillStyle=id==='quarry'?'rgba(38,25,39,.30)':id==='grove'?'rgba(11,32,38,.32)':'rgba(22,17,39,.29)';
+      g.fillRect(0,0,w,h);g.restore();return;
+    }
     if(!floorPatterns.has(source)){
       // Authored coastal water uses a continuous repeat without mirror seams.
       if(id==='quay')floorPatterns.set(source,g.createPattern(source,'repeat'));
@@ -78,7 +89,7 @@ const TerrainArt = (() => {
     workerScene=stage;workerReady=false;jobs.clear();
     const token=++serial;
     if(!worker){
-      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200&art=2')}catch{worker=false;return}
+      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200&art=3')}catch{worker=false;return}
       worker.onerror=()=>{worker?.terminate();worker=false;workerReady=false;jobs.clear()};
       worker.onmessage=({data})=>{
         if(data.token!==serial){for(const p of data.parts||[])p.canvas.close();return}

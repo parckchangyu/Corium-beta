@@ -55,10 +55,10 @@ function loader(mode){
   class Image{
     constructor(){images.push(this);this.complete=false;this.naturalWidth=0;this.naturalHeight=0}
     set src(v){
-      this.url=v;const coast=v.includes('coastal-materials-v2'),regional=v.includes('regional-materials-v2');
-      if(mode==='pending'&&coast)return;
+      this.url=v;const coast=v.includes('coastal-materials-v2'),regional=v.includes('regional-materials-v2'),inland=v.includes('inland-environment-v2');
+      if(mode==='pending'&&coast||mode==='inlandpending'&&inland)return;
       const fail=(mode==='allfail'&&(coast||regional))||(mode==='coastfail'&&coast);
-      this.complete=true;this.naturalWidth=this.naturalHeight=fail?0:coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;
+      this.complete=true;this.naturalWidth=fail?0:inland?576:coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;this.naturalHeight=inland?384:this.naturalWidth;
     }
     get src(){return this.url}
   }
@@ -87,4 +87,32 @@ test('8x8 grid follows the exact selection projection at every stage and cardina
       for(let j=0;j<4;j++)assert.deepEqual(c.segments[4*i+j],[j%2?'L':'M',points[j].x,points[j].y]);
     }
   }
+});
+
+test('inland atlas bytes match the authored source and provenance',()=>{
+  const b=readFileSync(new URL('terrain/inland-environment-v2.webp',root));
+  assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');
+  assert.equal(createHash('sha256').update(b).digest('hex'),'25a1fa836cfb7235c0dca27af0f81ec3a715931e3638a6828fb5babcbfc98e8a');
+});
+test('all three inland cliffs and scenic backdrops use the correct atlas panels and preserve old prop rows',()=>{
+  const a=art(),im={complete:true,naturalWidth:576,naturalHeight:384},old={complete:true,naturalWidth:512,naturalHeight:512};
+  for(let i=0;i<3;i++){
+    const id=regions[i+1],edge=a.inlandEdge(im,old,id),floor=a.inlandFloor(im,id);
+    assert.equal(edge.coriumAuthored,true);assert.equal(floor.coriumScenic,true);
+    assert.deepEqual(edge.draws.map(x=>x.slice(1)),[[i*192,0,192,192,0,0,512,256],[0,256,512,256,0,256,512,256]]);
+    assert.equal(edge.draws[1][0],old);assert.deepEqual(floor.draws[0].slice(1),[i*192,192,192,192,0,0,512,512]);
+    assert.equal(a.inlandEdge(im,old,id),edge);assert.equal(a.inlandFloor(im,id),floor);
+  }
+  assert.equal(a.inlandEdge(image(),old,'quarry'),null);
+  assert.equal(a.inlandFloor(im,'quay'),null);
+});
+test('inland delayed loading keeps the fallback and invalidates the cliff cache on arrival',()=>{
+  const pending=loader('inlandpending'),before=pending.a.stamp(6),im=pending.images.find(i=>i.src.includes('inland-environment-v2'));
+  assert.equal(pending.a.kit(6).edge.coriumAuthored,undefined);
+  im.complete=true;im.naturalWidth=576;im.naturalHeight=384;
+  for(let stage=6;stage<=20;stage++){
+    assert.equal(pending.a.kit(stage).edge.coriumAuthored,true);assert.equal(pending.a.kit(stage).floor.coriumScenic,true);
+    assert.equal(pending.a.ready(stage),true);
+  }
+  assert.notEqual(pending.a.stamp(6),before);
 });

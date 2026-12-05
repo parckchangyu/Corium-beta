@@ -3,9 +3,9 @@ const Landform = (() => {
   const sides=4, divisions=16, count=sides*divisions;
   const styles={
     quay:{depth:56,flare:.36,ground:'#d79b6a',rock:'#6f5660',floor:'#063845',mist:'#7fc1bd'},
-    quarry:{depth:152,flare:1.36,ground:'#916347',rock:'#814c3c',floor:'#51403c',mist:'#947668'},
-    grove:{depth:124,flare:1.10,ground:'#646a42',rock:'#655b46',floor:'#344c44',mist:'#587269'},
-    core:{depth:170,flare:1.32,ground:'#514b58',rock:'#504453',floor:'#393448',mist:'#62566c'}
+    quarry:{depth:152,flare:.84,ground:'#b95e45',rock:'#843c39',floor:'#392934',mist:'#794c50'},
+    grove:{depth:124,flare:.75,ground:'#58623a',rock:'#5e4938',floor:'#173e3b',mist:'#43654e'},
+    core:{depth:170,flare:.80,ground:'#53415f',rock:'#45304f',floor:'#201c36',mist:'#554066'}
   };
   let cached;
   function mesh(stage){
@@ -91,7 +91,7 @@ const Landform = (() => {
           ctx.closePath();ctx.clip();
           ctx.drawImage(wall,(i%divisions)*32,y,32,h,x,y,32,h);
           ctx.fillStyle='rgba(30,23,27,'+shade+')';ctx.fillRect(x,y,32,h);
-          if(k>0){ctx.globalAlpha=id==='quay'?.035*k:.10*k;ctx.fillStyle=id==='quay'?'#a897a2':style.mist;ctx.fillRect(x,y,32,h)}
+          if(k>0){ctx.globalAlpha=.045*k;ctx.fillStyle=id==='quay'?'#a897a2':style.mist;ctx.fillRect(x,y,32,h)}
           ctx.restore();
         }
       }

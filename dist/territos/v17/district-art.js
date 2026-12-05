@@ -2,7 +2,7 @@
 const DistrictArt=(()=>{
   const root='./territos/v17/terrain/regions/';
   const regions=new Map(),grounds=new Map();
-  let regionalSource,coastalSource;
+  let regionalSource,coastalSource,inlandSource;
   const profiles={
     quay:{ambient:'harbor',light:'#b1e9e5',edgeDepth:15},
     quarry:{ambient:'dust',light:'#d0a17c',edgeDepth:24},
@@ -17,13 +17,17 @@ const DistrictArt=(()=>{
     if(!source){source=new Image();source.src='./territos/v17/terrain/'+name+'.webp?art=2';if(coastal)coastalSource=source;else regionalSource=source}
     return source;
   }
+  function inlandEnvironment(){
+    if(!inlandSource){inlandSource=new Image();inlandSource.src='./territos/v17/terrain/inland-environment-v2.webp?art=3'}
+    return inlandSource;
+  }
   function kit(stage){
     const id=sectorFor(stage).terrain;
     if(!regions.has(id)){
       const edge=load(id+'-edge'),floor=load(id+'-horizon'),objects=load(id+'-objects');
       regions.set(id,{...profiles[id],id,
-        get edge(){const old=BoldPixelTerrain.skin(edge,'edge',id);return id==='quay'?(BoldPixelTerrain.coastalEdge(material(true),old)||old):old},
-        get floor(){return id==='quay'?(BoldPixelTerrain.coastalFloor(material(true))||BoldPixelTerrain.skin(floor,'floor',id)):BoldPixelTerrain.skin(floor,'floor',id)},
+        get edge(){const old=BoldPixelTerrain.skin(edge,'edge',id);return (id==='quay'?BoldPixelTerrain.coastalEdge(material(true),old):BoldPixelTerrain.inlandEdge(inlandEnvironment(),old,id))||old},
+        get floor(){return (id==='quay'?BoldPixelTerrain.coastalFloor(material(true)):BoldPixelTerrain.inlandFloor(inlandEnvironment(),id))||BoldPixelTerrain.skin(floor,'floor',id)},
         get objects(){return BoldPixelTerrain.skin(objects,'objects',id)}
       });
     }
@@ -50,7 +54,7 @@ const DistrictArt=(()=>{
   }
   function relief(stage){const paint=ground(stage);return grounds.get(stage).relief||paint}
   function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
-  function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(k.id==='quay'&&BoldPixelTerrain.validAtlas(material(true))&&loaded(edge))}
+  function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(!!edge.coriumAuthored)}
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
     const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);

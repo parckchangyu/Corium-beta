@@ -3,7 +3,7 @@ const BoldPixelTerrain=(()=>{
   const sectors=['quay','quarry','grove','core'];
   const surfaceSize=896;
   const variants=[[0,0,1],[0,.17,.81],[.20,0,.79],[.03,.23,.75],[.23,.22,.76]];
-  const surfaces=new WeakMap(), skins=new WeakMap(), coastalFloors=new WeakMap(), coastalEdges=new WeakMap();
+  const surfaces=new WeakMap(), skins=new WeakMap(), coastalFloors=new WeakMap(), coastalEdges=new WeakMap(), inlandFloors=new WeakMap(), inlandEdges=new WeakMap();
   function canvas(w,h){
     const c=document.createElement('canvas');c.width=w;c.height=h;
     // The existing texture contract accepts image-shaped CanvasImageSource objects.
@@ -42,7 +42,30 @@ const BoldPixelTerrain=(()=>{
     g.drawImage(image,n,0,n,n,0,0,512,256);
     g.drawImage(image,n,n,n,n,0,256,512,128);
     g.drawImage(original,0,384,512,128,0,384,512,128);
+    result.coriumAuthored=true;
     coastalEdges.set(image,{original,result});return result;
+  }
+  const inlandIndex=id=>['quarry','grove','core'].indexOf(id);
+  const validInlandAtlas=image=>ready(image)&&image.naturalWidth===576&&image.naturalHeight===384;
+  function inlandFloor(image,id){
+    const index=inlandIndex(id);if(index<0||!validInlandAtlas(image))return null;
+    let cache=inlandFloors.get(image);if(!cache){cache=new Map();inlandFloors.set(image,cache)}
+    if(cache.has(id))return cache.get(id);
+    const result=canvas(512,512),g=result.getContext('2d');
+    g.imageSmoothingEnabled=false;g.drawImage(image,index*192,192,192,192,0,0,512,512);
+    result.coriumScenic=true;cache.set(id,result);return result;
+  }
+  function inlandEdge(image,original,id){
+    const index=inlandIndex(id);
+    if(index<0||!validInlandAtlas(image)||!ready(original)||original.naturalWidth<512||original.naturalHeight<512)return null;
+    let cache=inlandEdges.get(image);if(!cache){cache=new Map();inlandEdges.set(image,cache)}
+    const cached=cache.get(id);if(cached?.original===original)return cached.result;
+    const result=canvas(512,512),g=result.getContext('2d');
+    g.imageSmoothingEnabled=false;
+    // New authored wall, retaining dock and transparent rim-prop rows.
+    g.drawImage(image,index*192,0,192,192,0,0,512,256);
+    g.drawImage(original,0,256,512,256,0,256,512,256);
+    result.coriumAuthored=true;cache.set(id,{original,result});return result;
   }
   const horizon={
     quay:['#052d3b','#073b49','#0b4b58','#125e69','#1b7880','#4fa5a5'],
@@ -77,5 +100,5 @@ const BoldPixelTerrain=(()=>{
     const result=canvas(w,h),out=result.getContext('2d');out.imageSmoothingEnabled=false;out.drawImage(small,0,0,w,h);
     skins.set(image,result);return result;
   }
-  return {validAtlas,surface,skin,coastalFloor,coastalEdge};
+  return {validAtlas,validInlandAtlas,surface,skin,coastalFloor,coastalEdge,inlandFloor,inlandEdge};
 })();

@@ -12,3 +12,7 @@
 - 해안 전용 원화: crisp borderless 2×2 pixel-art material atlas; top-left warm sandy soil with small stones and sparse yellow-green grass; top-right layered slate-brown vertical cliff with ochre sandstone bands and deep fissures; bottom-left dark teal sea with staggered turquoise wave streaks; bottom-right weathered horizontal dock planks with rivets. No text, UI, units or complete battlefield.
 - 네 지역 원화는 1차 제작 시트의 더 높은 해상도 무손실 가공본을 사용한다. 각 사분면의 경계 4px 안쪽을 192×192로 리샘플링, 지역 [28,28,28,28]색, 해안 [28,24,12,24]색, 디더 없음, 384×384 무손실 WebP, method 6. 지면은 스테이지별 단일 연속 크롭으로 투영하며 반사 반복 제거.
 - 해안 절벽과 목재·바다는 전용 원화. 기존 가장자리 장식과 광산/장애물은 유지 또는 픽셀 재가공. 다른 지역의 절벽과 원경은 신규 원화 미완료. 홍보용으로 잘못 생성된 이미지는 사용하지 않는다.
+
+## 3차 원화 · 내륙 환경
+
+1536×1024 ImageGen 3×2 원화. 경계 3px 크롭 후 패널당 192×192 최근접 샘플, 72색 양자화(디더 없음), 576×384 WebP quality 85, method 6. 상단 적철 암벽·수액림 뿌리/이끼 암벽·행성핵 현무암; 하단 깊은 적철 협곡·녹색 수관·보라색 결정 심연. 생성 프롬프트 요지: exact borderless 3×2 atlas, bold retro pixel art, upper-left light, crisp clusters, no text/UI/characters. 절벽은 기존 월드 메시에 매핑하고 먼 배경은 비충돌 단일 크롭으로 카메라 방향에 따라 이동. 기존 부두 및 테두리 소품 아틀라스 좌표와 장애물 상태 보존.

@@ -11,6 +11,19 @@
   ],
   "groups": [
     {
+      "id": "v1200-inland-diorama",
+      "files": [
+        "dist/territos/v17/terrain/inland-environment-v2.webp"
+      ],
+      "source": "ChatGPT ImageGen 3×2 내륙 원화. 각 패널 192px 독립 크롭·최근접 샘플링, 72색 양자화 후 WebP quality 85.",
+      "rights": "CORIUM 프로젝트용 생성·가공",
+      "prompt": "design/prompts/bold-pixel-v1200.md",
+      "use": "적철 채석장, 수액림, 행성핵 분지의 신규 절벽·하부 원경",
+      "sha256": {
+        "dist/territos/v17/terrain/inland-environment-v2.webp": "25a1fa836cfb7235c0dca27af0f81ec3a715931e3638a6828fb5babcbfc98e8a"
+      }
+    },
+    {
       "id": "v1200-bold-pixel-phase2",
       "files": [
         "dist/territos/v17/terrain/regional-materials-v2.webp",
