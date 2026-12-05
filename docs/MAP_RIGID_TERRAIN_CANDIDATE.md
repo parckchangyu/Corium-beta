@@ -1,6 +1,6 @@
 # Rigid terrain / highland redesign — BETA v1.222 candidate
 
-Base: BETA v1.221, eeda88ad9f74f5313614ebf83bbdba0875839910. This branch is a candidate, not a published version.
+Base: BETA v1.221, eeda88ad9f74f5313614ebf83bbdba0875839910. User approved merging to BETA main for in-game visual review. Publication is contingent on the normal deployment workflow.
 
 ## Implemented
 - Preserve all 20 maps, 8×8 logical coordinates, combat, resource and carrier rules.
@@ -18,4 +18,4 @@ Base: BETA v1.221, eeda88ad9f74f5313614ebf83bbdba0875839910. This branch is a ca
 ## Release gate / not yet verified
 - Run the full `npm test` (including native art preparation and version checks).
 - Inspect actual rebuilt regional art and screenshots for all four regions; rotate and zoom, check riser occlusion, overlays, ship frontage, ambient effects, emergency Canvas and FPS. Verify iPhone Safari. The original comparison images were not available in this editing session, so visual fidelity to reference 2 is not established.
-- Apply the normal synchronized build bump once approved, then use the existing BETA deployment workflow. Do not touch PUBLIC.
+- Use the normal synchronized v1.222 build bump and existing BETA deployment workflow. Do not touch PUBLIC.
