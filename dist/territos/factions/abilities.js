@@ -139,7 +139,7 @@ const FieldAbilities = (() => {
     const s=skillFor(u,id),cmd='skill/'+s.id;
     if(u.order?.kind==='guard')cancelCommand(u,'guard');
     (u.skillTargets??={})[cmd]=s.target==='area'||s.target==='tile'?tilePosition(target):target;
-    recordCommand(u,cmd);u.mode=null;u.targetSkillId=null;return true;
+    recordCommand(u,cmd);revalidateWithdrawal(u);u.mode=null;u.targetSkillId=null;return true;
   }
   function release(side,unit,target,s,hits){
     s.apply(unit,target,hits);

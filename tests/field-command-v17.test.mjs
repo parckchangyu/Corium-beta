@@ -2106,3 +2106,37 @@ test('a lethal skill settles before its following damage command and cannot manu
   r('tick(.05)');
   assert.ok(r('state.phase==="command"&&a.damageDealt===1'));
 });
+
+
+test('a move to the friendly base can queue withdrawal as its terminal numbered action',()=>{
+  for(const side of [0,1]){
+    const r=engine();r(`startBase({openingFunds:[1000,1000]});state.obstacles=[];state.mines=[];state.troops=[];
+      const cp=makeCaptain('U01',${side},3,${side===0?6:1}),base={x:3,y:${side===0?7:0}};state.captains=[cp];cp.mov=3;
+      const hand=${side}===0?state.hand:state.enemyHand;hand.length=0;const wallet=state.corium[${side}];
+      planMove(cp,base);const reserved=planWithdraw(cp)`);
+    assert.ok(r("reserved&&cp.commands.join()==='move,withdraw'&&cp.live&&!hand.length&&recallRemaining(cp)===0"));
+    r('phaseAction();tick(.05)');assert.ok(r('cp.live&&dist(cp,base)===0&&!hand.length'));
+    r('for(let i=0;i<50&&state.phase===\"action\";i++)tick(.05)');
+    assert.ok(r("!cp.live&&hand.includes(cp.id)&&state.boarders.includes(cp)&&!state.fallen.length&&state.withdrawals[cp.side][cp.id].discount&&state.corium[cp.side]===wallet"));
+  }
+});
+
+test('withdrawal queue follows the planned base, is cancellable and does not execute a blocked arrival',()=>{
+  const r=engine();r(`start();state.obstacles=[];state.mines=[];state.troops=[];const a=makeCaptain('U01',0,3,6),base={x:3,y:7};state.captains=[a];a.mov=3;state.hand=[]`);
+  assert.equal(r('planWithdraw(a)'),false);
+  r('planMove(a,base);planWithdraw(a);cancelCommand(a,"withdraw")');assert.ok(r("a.commands.join()==='move'"));
+  r('planWithdraw(a);cancelCommand(a,"move")');assert.ok(r('!a.commands.length&&!a.route.length'));
+  r('planMove(a,base);planWithdraw(a);planMove(a,{x:4,y:6})');assert.ok(r("a.commands.join()==='move'&&!canQueueWithdraw(a)"));
+  r('planMove(a,base);planWithdraw(a);phaseAction();state.obstacles=[[3,7]];for(let i=0;i<100&&state.phase==="action";i++)tick(.05)');
+  assert.ok(r('a.live&&!state.hand.includes(a.id)&&recallRemaining(a)===0&&!state.boarders.length'));
+});
+
+test('a queued withdrawal does not bypass carrier relocation, lethal damage or existing recall cooldown',()=>{
+  const r=engine();r(`start();state.obstacles=[];state.mines=[];state.troops=[];const a=makeCaptain('U01',0,3,6);a.mov=3;state.captains=[a];state.hand=[];
+    planMove(a,{x:3,y:7});state.withdrawals[0][a.id]={nextRound:state.round+2};`);
+  assert.equal(r('planWithdraw(a)'),false);
+  r('delete state.withdrawals[0][a.id];planWithdraw(a);state.events.push({type:"carrier",side:0,site:1});phaseAction();for(let i=0;i<100&&state.phase==="action";i++)tick(.05)');
+  assert.ok(r('a.live&&!state.hand.includes(a.id)&&recallRemaining(a)===0'));
+  r('state.site[0]=0;a.x=3;a.y=6;planMove(a,{x:3,y:7});planWithdraw(a);phaseAction();tick(.05);a.live=false;a.curhp=0;resolveQueuedWithdrawals()');
+  assert.ok(r('!state.boarders.length&&!state.withdrawals[0][a.id]'));
+});
