@@ -42,7 +42,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.221',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.223',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -169,7 +169,7 @@ function cssPortrait(id){return PortraitArt.style(id)}
 function hidePanels(){pointer.preview=null;if(selection)selection.mode=null;selection=null;drawer=false;$('drawer').classList.remove('open');$('modal').classList.remove('open');popup='';selectedTag=null}function showDrawer(){if(!canManageField())return;hidePanels();drawer=true;selection=null;uiSound('open');$('drawer').classList.add('open');renderDrawer()}
 let lastSlots='';
 function canManageField(){
-  return !!state && !state.pause && (typeof PhaseIntro==='undefined'||!PhaseIntro.blocked()) && (state.phase==='command'||state.phase==='action');
+  return !!state && !state.pause && (state.phase==='command'||state.phase==='action');
 }
 function isBaseCell(side,t){
   return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
@@ -809,7 +809,7 @@ function damageCarrier(source,side,power){
   if(impacts.length>=16)impacts.shift();
   impacts.push(hit);
 }
-function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;RegionEnvironment.begin();state.phase='command';state.left=30;state.ready=[false,false];state.carrierOrder=[null,null];draw(0);draw(1);for(let cp of state.captains){cp.suppressionActive=cp.suppressedRound===state.round?state.round:null;cp.commands=[];cp.commandComplete=false;cp.skillTargets={};cp.exchangeLeader=null;cp.actionAt=null;cp.actionIndex=0;cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;cp.guardFocus=null;cp.route=[];cp.holdOrdered=false;cp.walkIndex=0;cp.moving=false}if(typeof focusPendingElite==='function')focusPendingElite(true);else phasePanels();toast(`ROUND ${state.round} · 커맨드`);updateHUD()}
+function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;RegionEnvironment.begin();state.phase='command';state.left=30;state.ready=[false,false];state.carrierOrder=[null,null];draw(0);draw(1);for(let cp of state.captains){cp.suppressionActive=cp.suppressedRound===state.round?state.round:null;cp.commands=[];cp.commandComplete=false;cp.skillTargets={};cp.exchangeLeader=null;cp.actionAt=null;cp.actionIndex=0;cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;cp.guardFocus=null;cp.route=[];cp.holdOrdered=false;cp.walkIndex=0;cp.moving=false}if(typeof focusPendingElite==='function')focusPendingElite(true);else phasePanels();updateHUD()}
 function end(){
   if(state.winner!==null)return;
   const [home,away]=state.corium,reached=Math.max(home,away)>=CFG.goal;
@@ -1561,9 +1561,7 @@ function frame(now) {
     return;
   }
   const showcase = !state || !$('main').classList.contains('hide');
-  if(typeof PhaseIntro!=='undefined'&&PhaseIntro.frame(now,showcase)){
-    frameRemainder=0;if(resize()){cam.paintedAt=state.elapsed;TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}return;
-  }
+  if(typeof PhaseCue!=='undefined')PhaseCue.frame(showcase);
   if((!showcase||menu==='result')&&now-resultStarted<850&&state?.phase==='ended'){
     if(resize()){cam.paintedAt=state.elapsed+(now-resultStarted)/1000;TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}
     frameRemainder=0;return;
@@ -1579,7 +1577,8 @@ function frame(now) {
       const phaseBefore=state.phase,roundBefore=state.round;
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
       globalThis.PresentationBridge?.sync(state,stage);
-      if(typeof PhaseIntro!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore)){frameRemainder=0;break}
+      if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
+      if(state.winner!==null){frameRemainder=0;break}
     }
   }
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;

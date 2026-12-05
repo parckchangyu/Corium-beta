@@ -68,11 +68,8 @@ const TerrainArt = (() => {
     if(typeof e.gridPoint!=='function')return;
     const id=region(e.stage);g.save();g.lineWidth=Math.max(.65,.92*e.scale);
     g.strokeStyle=id==='quay'?'rgba(77,49,48,.43)':id==='quarry'?'rgba(65,27,32,.45)':id==='grove'?'rgba(21,32,26,.46)':'rgba(179,148,204,.24)';
-    g.beginPath();for(let i=0;i<=8;i++){
-      const v=i-.5,path=(a,b,c,d)=>e.gridPath?e.gridPath(a,b,c,d):[e.gridPoint(a,b),e.gridPoint(c,d)];
-      for(const points of [path(v,-.5,v,7.5),path(-.5,v,7.5,v)]){
-        points.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));
-      }
+    g.beginPath();for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      for(const [a,b] of e.gridSegments(x,y)){g.moveTo(a.x,a.y);g.lineTo(b.x,b.y)}
     }g.stroke();g.restore();
   }
   let cachedStage,loadedStamp;

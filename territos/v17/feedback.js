@@ -97,31 +97,31 @@ const BattleCinema=(()=>{
   return {begin,finish,frame,at};
 })();
 
-// A short pre-phase interstitial. Never enters the deterministic match clock or LAB.
-const PhaseIntro=(()=>{
-  let scene=null,key='',active=null;
-  const el=()=>document.getElementById('phaseIntro');
-  function clear(){const node=el();if(node)node.hidden=true;active=null}
-  function frame(now,showcase){
-    const node=el();if(!node)return false;
-    if(showcase||!state||state.winner!==null||!['command','action'].includes(state.phase)){clear();scene=null;key='';return false}
-    const next=state.round+'/'+state.phase;
-    if(scene!==state||key!==next){
-      scene=state;key=next;active={at:now,age:0};node.dataset.phase=state.phase;
-      node.querySelector('small').textContent='ROUND '+String(state.round).padStart(2,'0');
-      node.querySelector('strong').textContent=state.phase==='action'?'ACTION PHASE':'COMMAND PHASE';
-      node.querySelector('span').textContent=state.phase==='action'?'작전 개시':'작전 수립';
-      node.hidden=false;audio(state.phase==='action'?'phaseUp':'phaseDown');
+// Presentation-only phase cue. Never blocks input, simulation, or the render clock.
+const PhaseCue=(()=>{
+  let scene=null,key='';
+  const el=id=>document.getElementById(id);
+  function frame(showcase){
+    if(showcase||!state||state.winner!==null||!['command','action'].includes(state.phase)){
+      if(scene){Feedback.stop(el('phaseLabel'));Feedback.stop(el('timerText'))}
+      scene=null;key='';return;
     }
-    if(!active)return false;
-    if(!state.pause)active.age+=Math.min(.07,Math.max(0,(now-active.at)/1000));
-    active.at=now;
-    const duration=Feedback.reduced()?.5:.8;
-    if(active.age>=duration){clear();return false}
-    const alpha=Feedback.reduced()?1:Math.min(1,active.age/.12,(duration-active.age)/.15);
-    node.style.setProperty('--intro-opacity',String(alpha));
-    node.style.setProperty('--intro-y',Feedback.reduced()?'0px':(1-alpha)*3+'px');
-    return true;
+    if(state.pause)return;
+    const next=state.round+'/'+state.phase;
+    if(scene===state&&key===next)return;
+    scene=state;key=next;
+    const action=state.phase==='action';
+    // Small, non-blocking accent pulse; the text and timer remain readable.
+    Feedback.play(el('phaseLabel'),[
+      {opacity:action?.7:.6,translate:'0 -2px'},
+      {opacity:1,translate:'0 0'}
+    ],action?180:260);
+    Feedback.play(el('timerText'),[
+      {filter:'brightness(1)'},
+      {filter:action?'brightness(1.32)':'brightness(1.13)',offset:.28},
+      {filter:'brightness(1)'}
+    ],action?320:360);
+    audio(action?'phaseUp':'phaseDown');
   }
-  return {frame,blocked:()=>!!active&&scene===state};
+  return {frame};
 })();

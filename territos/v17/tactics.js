@@ -292,11 +292,11 @@ function updateHUD(){
     }
   }
   $('timerText').textContent='00:'+padded(remaining);
-  $('phaseLabel').textContent=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?'액션':'커맨드'}`;
+  const phaseText=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?'액션':'커맨드'}`;
+  if($('phaseLabel').textContent!==phaseText)$('phaseLabel').textContent=phaseText;
   const phaseStep=action?(section===1?'move':'attack'):'command';
-  if($('hud').dataset.step!==phaseStep){
-    $('hud').dataset.step=phaseStep;Feedback.enter($('phaseLabel'),145);
-  }
+  $('hud').dataset.step=phaseStep;
+  $('hud').dataset.phase=action?'action':'command';
 
   $('readyBtn').textContent=action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
   $('readyBtn').disabled=!readyEnabled;const pause=$('pauseBtn'),pauseLabel=state.pause?'재개':'일시정지';
