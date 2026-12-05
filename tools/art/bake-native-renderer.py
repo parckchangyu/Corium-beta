@@ -363,31 +363,40 @@ def coastal_objects(shore_objects,rock_objects):
     return out
 
 def ridge_material(source,ground,region):
-    # Local surface material, not a flattened mountain illustration. Extract
-    # detailed rock/root strata from authored regional assets, then blend
-    # with a ground cap at the crest. The actual relief is engine geometry.
+    # Dedicated unplayable highland skin. Use region-specific rock/root
+    # strata and independent silhouettes rather than mirrored board pixels.
     width,height=1024,256
     face=coastal_grade(crop(source,0,0,512,256),"terrain").convert("RGB")
     top=coastal_grade(ground,"terrain").convert("RGB")
+    moss={"quay":.30,"quarry":.07,"grove":.55,"core":.12}[region]
+    accents={"quay":(144,131,108),"quarry":(173,94,68),"grove":(111,135,75),"core":(113,83,144)}[region]
+    seed={"quay":2,"quarry":5,"grove":9,"core":13}[region]
     pixels=[]
     for y in range(height):
         r=y/(height-1)
-        # A rockier outer shoulder and natural cap; grove keeps more moss.
-        moss={"quay":.37,"quarry":.14,"grove":.60,"core":.18}[region]
         for x in range(width):
             t=x/(width-1)
-            # Exact matching material at side joins, with no repetition seam
-            # visible across the open central site.
-            fx=round((1-abs(t*2-1))*511)
-            fy=round((.16+.72*r)*255)
-            rock=face.getpixel((fx,fy))
-            gx=round((1-abs(t*2-1))*(top.width-1));gy=round(r*(top.height-1))
+            # Periodic world-space strata, broken outcrops and rock creases.
+            # First and last texels meet; no mirrored copy of the ground.
+            p=2*math.pi*t
+            fold=math.sin(7*p+9*r+seed)+.46*math.sin(19*p-5*r+seed)
+            sx=(t+.038*math.sin(3*p+seed)+.016*math.sin(11*p+8*r))%1
+            sy=(.12+.76*r+.055*fold)%1
+            rock=face.getpixel((round(sx*511),round(sy*255)))
+            gx=round(((t+.11*math.sin(2*p+seed))%1)*(top.width-1))
+            gy=round(((r+.06*math.sin(5*p+seed))%1)*(top.height-1))
             cap=top.getpixel((gx,gy))
-            rock_mix=min(.88,max(.18,1-moss-.27*math.sin(r*math.pi)))
-            rgb=tuple(round(a*rock_mix+b*(1-rock_mix)) for a,b in zip(rock,cap))
-            mask=max(0,min(1,(abs(t-.5)-.28)/.22));mask=mask*mask*(3-2*mask)
-            fade=min(1,r/.50);fade=fade*fade*(3-2*fade)
-            alpha=round(232*mask*fade)
+            moss_patch=.5+.5*math.sin(5*p-7*r+seed)*math.cos(13*p+3*r)
+            cap_mix=max(.05,min(.75,moss*(.35+.95*moss_patch)+.14*(1-r)))
+            crack=abs(math.sin(11*p+11*r+.7*fold))
+            facet=(.83+.17*math.sin(3*p+4*r+seed))*(.68 if crack<.095 else 1)
+            vein=.16 if region=="core" and .095<=crack<.18 else .05
+            rgb=tuple(max(0,min(255,round(((a*(1-cap_mix)+b*cap_mix)*(1-vein)+k*vein)*facet))) for a,b,k in zip(rock,cap,accents))
+            # The level frontage and a short blending strip stay natural.
+            # Elevated portions are opaque dedicated highland material.
+            mask=max(0,min(1,(abs(t-.5)-.28)/.12));mask=mask*mask*(3-2*mask)
+            fade=min(1,r/.20);fade=fade*fade*(3-2*fade)
+            alpha=round(255*mask*fade)
             pixels.append((*rgb,alpha))
     im=Image.new("RGBA",(width,height));im.putdata(pixels)
     return im
