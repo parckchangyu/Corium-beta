@@ -30,7 +30,7 @@ const DistrictArt=(()=>{
   const nativeAssets=()=>typeof globalThis.CoriumGpuDraw?.loadFont==='function';
   function baked(file,flags={}){
     const im=new Image();Object.assign(im,flags);im.decoding='async';
-    im.src='./assets/native-renderer/'+file+'.webp?v=1.208';return im;
+    im.src='./assets/native-renderer/'+file+'.webp?v=1.209';return im;
   }
   function kit(stage){
     const id=sectorFor(stage).terrain;
@@ -106,13 +106,13 @@ const DistrictArt=(()=>{
     if(!loaded(source)||source.naturalWidth<512||source.naturalHeight<512)return;
     const blocked=new Set([...(e.state?.mines||[]),...(e.state?.obstacles||[])].map(t=>t.join('/')));
     const coastalNative=k.id==='quay'&&globalThis.CoriumPixi?.isRecording(g);
-    const frames=coastalNative?[0]:(decorFrames[k.id]||[0,1]),items=[];
+    const frames=coastalNative?[0,1]:(decorFrames[k.id]||[0,1]),items=[];
     for(const {x,y,key} of decorationPlan(e.stage)){
       if(blocked.has(x+'/'+y)||items.some(v=>Math.abs(v.x-x)+Math.abs(v.y-y)<2))continue;
       // Near the edge of a tile, not its logical centre or the unit's foot anchor.
       const ox=((key>>>7)&1)?.29:-.29,oy=((key>>>11)&1)?.26:-.26;
       const coastal=k.id==='quay';
-      const p=e.point(x+ox,y+oy),size=(coastalNative?17+(key%5):coastal?24+(key%9):12+(key%5))*e.scale;
+      const p=e.point(x+ox,y+oy),size=(coastalNative?22+(key%6):coastal?24+(key%9):12+(key%5))*e.scale;
       items.push({x,y,p,size,frame:frames[key%frames.length]});
       if(items.length===(coastalNative?3:5))break;
     }
