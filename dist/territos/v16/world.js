@@ -812,7 +812,7 @@ const TerritosWorld = (() => {
           g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();
         }
         if(cp.order?.kind==='guard'&&selection===cp){
-          for(const tile of attackCells(cp,current.economy.tactics.guardRange))if(dist(cp,tile))tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
+          for(const tile of attackCells(cp,1))if(dist(cp,tile))tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
         }
         const target=cp.order?.to;
         if(!target)continue;
