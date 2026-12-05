@@ -2,7 +2,7 @@
 const Landform = (() => {
   const sides=4, divisions=16, count=sides*divisions;
   const styles={
-    quay:{depth:30,flare:.53,ground:'#a79970',rock:'#a19174',floor:'#22535a',mist:'#7ca99e'},
+    quay:{depth:56,flare:.36,ground:'#d79b6a',rock:'#6f5660',floor:'#063845',mist:'#7fc1bd'},
     quarry:{depth:152,flare:1.36,ground:'#916347',rock:'#814c3c',floor:'#51403c',mist:'#947668'},
     grove:{depth:124,flare:1.10,ground:'#646a42',rock:'#655b46',floor:'#344c44',mist:'#587269'},
     core:{depth:170,flare:1.32,ground:'#514b58',rock:'#504453',floor:'#393448',mist:'#62566c'}
@@ -41,18 +41,18 @@ const Landform = (() => {
     if(sandbar?.stage!==e.stage){
       const image=document.createElement('canvas');image.width=image.height=384;
       const brush=image.getContext('2d'),shore=rings[3];
-      // Accumulating fine, translucent contours gives a soft water-depth gradient.
-      for(let n=28;n>=1;n--){
+      // Distinct shallow-water bands rather than a soft photographic gradient.
+      for(const n of [28,21,14,7]){
         const points=shore.map((v,i)=>{
           const d=n*.006*(.70+.28*Math.sin(i*.69)+.13*Math.cos(i*.31));
           return {x:(v.x+(v.x-3.5)*d+3)*384/13,y:(v.y+(v.y-3.5)*d+3)*384/13};
         });
-        fill(brush,points,'rgba(119,213,173,.017)');
+        fill(brush,points,'rgba(74,173,175,.10)');
       }
       sandbar={stage:e.stage,image};
     }
     const a=e.point(-3,-3),b=e.point(10,-3),c=e.point(-3,10);
-    g.save();g.transform((b.x-a.x)/384,(b.y-a.y)/384,(c.x-a.x)/384,(c.y-a.y)/384,a.x,a.y+style.depth*e.scale);
+    g.save();g.imageSmoothingEnabled=false;g.transform((b.x-a.x)/384,(b.y-a.y)/384,(c.x-a.x)/384,(c.y-a.y)/384,a.x,a.y+style.depth*e.scale);
     g.drawImage(sandbar.image,0,0);g.restore();
   }
   function foam(g,e,time){
@@ -63,7 +63,8 @@ const Landform = (() => {
       const p=e.point(a.x+(a.x-3.5)*.035*phase,a.y+(a.y-3.5)*.035*phase);
       const q=e.point(b.x+(b.x-3.5)*.035*phase,b.y+(b.y-3.5)*.035*phase);
       p.y-=a.z*e.scale;q.y-=b.z*e.scale;
-      stroke(g,p,q,'rgba(224,239,218,'+(.08+.32*Math.sin(phase*Math.PI))+')',Math.max(.6,1.05*e.scale));
+      stroke(g,p,q,'rgba(85,185,191,'+(.20+.35*Math.sin(phase*Math.PI))+')',Math.max(1,2*e.scale));
+      if(i%4!==0)stroke(g,p,q,'rgba(211,250,240,'+(.20+.45*Math.sin(phase*Math.PI))+')',Math.max(.7,e.scale));
     }
   }
   // Clip in texture space once per stage. The two pre-masked triangles can then
@@ -72,7 +73,7 @@ const Landform = (() => {
   let tiles;
   function faceTextures(land,wall){
     if(!wall)return null;
-    if(tiles?.land===land)return tiles.images;
+    if(tiles?.land===land&&tiles.wall===wall)return tiles.images;
     const images=[0,1].map(()=>{
       const canvas=document.createElement('canvas');canvas.width=count*32;canvas.height=256;return canvas;
     });
@@ -90,12 +91,12 @@ const Landform = (() => {
           ctx.closePath();ctx.clip();
           ctx.drawImage(wall,(i%divisions)*32,y,32,h,x,y,32,h);
           ctx.fillStyle='rgba(30,23,27,'+shade+')';ctx.fillRect(x,y,32,h);
-          if(k>0){ctx.globalAlpha=id==='quay'&&k===2?.76:.10*k;ctx.fillStyle=id==='quay'?'#d8c299':style.mist;ctx.fillRect(x,y,32,h)}
+          if(k>0){ctx.globalAlpha=id==='quay'?.035*k:.10*k;ctx.fillStyle=id==='quay'?'#a897a2':style.mist;ctx.fillRect(x,y,32,h)}
           ctx.restore();
         }
       }
     }
-    tiles={land,images};return images;
+    tiles={land,wall,images};return images;
   }
   function patch(g,images,i,k,a,b,c,d){
     const y=cuts[k],h=cuts[k+1]-y;
@@ -209,13 +210,7 @@ const Landform = (() => {
     if(layer==='surface')return;
     const heights=TerrainRelief.forStage(stage);
     const surface=(x,y)=>pt(x,y,heights.height(x,y));
-    // Survey marks follow the elevated terrain on both arms of each corner.
-    for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){
-      const x=i-.5,y=j-.5,p=surface(x,y);
-      const dx=i===8?-.095:.095,dy=j===8?-.095:.095;
-      stroke(g,p,surface(x+dx,y),'#e8ddc46b',.95);
-      stroke(g,p,surface(x,y+dy),'#e8ddc46b',.95);
-    }
+    // Tactical grid is drawn in world.js on the exact selection plane, not baked here.
     docks(g,pt,land.id,wall);dressing(g,surface,stage,wall);
   }
   function orbitView(stage,kit,heading,makeCanvas){

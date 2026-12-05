@@ -624,6 +624,7 @@ const TerritosWorld = (() => {
     });
     for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.base(g,terrain);
+    TerrainArt.grid?.(g,e);
     TerrainArt.ambient(g,terrain,time);
     if(!showcase){
       for(const side of [0,1]){

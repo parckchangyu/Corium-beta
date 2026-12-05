@@ -2,7 +2,7 @@
 const DistrictArt=(()=>{
   const root='./territos/v17/terrain/regions/';
   const regions=new Map(),grounds=new Map();
-  let boldSource;
+  let regionalSource,coastalSource;
   const profiles={
     quay:{ambient:'harbor',light:'#b1e9e5',edgeDepth:15},
     quarry:{ambient:'dust',light:'#d0a17c',edgeDepth:24},
@@ -11,14 +11,19 @@ const DistrictArt=(()=>{
   };
   function load(file){const image=new Image();image.src=root+file+'.webp?land=4';return image}
   const loaded=i=>!!i?.complete&&i.naturalWidth>0;
-  function material(){if(!boldSource){boldSource=new Image();boldSource.src='./territos/v17/terrain/bold-pixel-materials.webp?v=1200'}return boldSource}
+  function material(coastal=false){
+    const name=coastal?'coastal-materials-v2':'regional-materials-v2';
+    let source=coastal?coastalSource:regionalSource;
+    if(!source){source=new Image();source.src='./territos/v17/terrain/'+name+'.webp?art=2';if(coastal)coastalSource=source;else regionalSource=source}
+    return source;
+  }
   function kit(stage){
     const id=sectorFor(stage).terrain;
     if(!regions.has(id)){
       const edge=load(id+'-edge'),floor=load(id+'-horizon'),objects=load(id+'-objects');
       regions.set(id,{...profiles[id],id,
-        get edge(){return BoldPixelTerrain.skin(edge,'edge',id)},
-        get floor(){return BoldPixelTerrain.skin(floor,'floor',id)},
+        get edge(){const old=BoldPixelTerrain.skin(edge,'edge',id);return id==='quay'?(BoldPixelTerrain.coastalEdge(material(true),old)||old):old},
+        get floor(){return id==='quay'?(BoldPixelTerrain.coastalFloor(material(true))||BoldPixelTerrain.skin(floor,'floor',id)):BoldPixelTerrain.skin(floor,'floor',id)},
         get objects(){return BoldPixelTerrain.skin(objects,'objects',id)}
       });
     }
@@ -29,21 +34,23 @@ const DistrictArt=(()=>{
       if(grounds.size===3)grounds.delete(grounds.keys().next().value);
       grounds.set(stage,{paint:null,relief:null});
     }
-    const row=grounds.get(stage),source=material();
-    if(!row.paint&&source.complete){
-      const texture=BoldPixelTerrain.surface(source,stage,sectorFor(stage).terrain);
-      if(texture){row.paint=texture;row.relief=texture}
-      else{
-        // Missing or invalid remaster source never prevents a battle from rendering.
-        const key=String(stage).padStart(2,'0');
-        row.paint=load('ground-'+key);row.relief=load('relief-'+key);
-      }
+    const row=grounds.get(stage);
+    if(row.paint)return row.paint;
+    const id=sectorFor(stage).terrain;
+    let coastal=id==='quay',source=material(coastal);
+    if(coastal&&source.complete&&!BoldPixelTerrain.validAtlas(source)){coastal=false;source=material(false)}
+    if(!source.complete)return source;
+    const texture=BoldPixelTerrain.surface(source,stage,id,coastal);
+    if(texture){row.paint=texture;row.relief=texture}
+    else{
+      const key=String(stage).padStart(2,'0');
+      row.paint=load('ground-'+key);row.relief=load('relief-'+key);
     }
-    return row.paint||source;
+    return row.paint;
   }
   function relief(stage){const paint=ground(stage);return grounds.get(stage).relief||paint}
   function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
-  function stamp(stage){return Number(loaded(ground(stage)))+2*Number(loaded(kit(stage).edge))+4*Number(loaded(relief(stage)))}
+  function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(k.id==='quay'&&BoldPixelTerrain.validAtlas(material(true))&&loaded(edge))}
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
     const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);
