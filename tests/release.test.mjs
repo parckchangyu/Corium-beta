@@ -23,6 +23,11 @@ async function fixture(t) {
 }
 test('PUBLIC packages have a distinct app identity, exact roster and no operator tools or beta assets',async t=>{
   const {config}=await fixture(t),first=await stageRelease(config);
+  for(const name of ['bold-pixel.js','regional-materials-v2.webp','coastal-materials-v2.webp','inland-environment-v2.webp']){
+    const file='territos/v17/terrain/'+name;
+    assert.equal(first.files[file],createHash('sha256').update(await fs.readFile(path.join(distDir,file))).digest('hex'));
+  }
+  assert.ok(!Object.hasOwn(first.files,'territos/v17/terrain/bold-pixel-materials.webp'));
   const again=await stageRelease(config);
   assert.equal(first.id,again.id);
   assert.ok(Object.keys(first.files).every(f=>!/(?:playtest|\/lab\/|\/beta\/|\.zip|\.env)/i.test(f)));

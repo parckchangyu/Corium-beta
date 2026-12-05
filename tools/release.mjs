@@ -66,10 +66,15 @@ async function gameFiles(dir){
     ...Array.from({length:20},(_,i)=>'territos/v17/terrain/regions/ground-'+String(i+1).padStart(2,'0')+'.webp'),
     ...['quay','quarry','grove','core'].flatMap(id=>['edge','objects'].map(kind=>'territos/v17/terrain/regions/'+id+'-'+kind+'.webp'))
   ]:[];
+  // Exact, version-gated remaster assets; never broaden the release allowlist to a directory.
+  const remaster=html.includes('v17/terrain/bold-pixel.js')?[
+    'territos/v17/terrain/bold-pixel.js',
+    ...['regional-materials-v2','coastal-materials-v2','inland-environment-v2'].map(id=>'territos/v17/terrain/'+id+'.webp')
+  ]:[];
   const feedback=html.includes('v17/feedback.js')?['territos/v17/feedback.js']:[];
   const book=html.includes('v17/skill-book.js')?['skill-catalog.js','skill-book.js','skill-demo.js'].map(f=>'territos/v17/'+f):[];
   const cinematic=html.includes('v17/signature-fx.js')?['signature-fx.js',...['props','roots','bloom','eruption',...(html.includes('cinemaSkip')?['orbital']:[])].map(n=>'vfx/'+n+'.webp')].map(f=>'territos/v17/'+f):[];
-  return [...sourceFiles,...(html.includes('cinemaSkip')?['territos/v17/orbit-worker.js']:[]),...cinematic,...book,...feedback,...districts,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  return [...sourceFiles,...(html.includes('cinemaSkip')?['territos/v17/orbit-worker.js']:[]),...cinematic,...book,...feedback,...districts,...remaster,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {
