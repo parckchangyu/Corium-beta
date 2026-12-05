@@ -56,17 +56,43 @@ const TerrainRelief=(()=>{
       const dx=(height(x+step,y)-height(x-step,y))/(2*step),dy=(height(x,y+step)-height(x,y-step))/(2*step);
       return clamp((dx*.78+dy*.63)/15-(base-height(x,y))/100,-1,1);
     }
-    const result=Object.freeze({base,min,max,maxSlope,divisions,step,height,light});
+    // The smooth field is the design source only. A playable top is one rigid
+    // unit square translated vertically; no corner is pulled toward a neighbour.
+    const cells=Array.from({length:64},(_,i)=>base+3*Math.round((height(i%8,Math.floor(i/8))-base)*.72/3));
+    const tileHeight=(x,y)=>{
+      const i=Math.floor(x+.5),j=Math.floor(y+.5);
+      return i>=0&&i<8&&j>=0&&j<8?cells[j*8+i]:base;
+    };
+    const levels=[...new Set(cells)].sort((a,b)=>b-a);
+    const edges=[];
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      for(const [dx,dy] of [[1,0],[0,1]]){
+        const nx=x+dx,ny=y+dy;if(nx>=8||ny>=8)continue;
+        const h=tileHeight(x,y),n=tileHeight(nx,ny);if(h===n)continue;
+        const a=dx?[x+.5,y-.5]:[x-.5,y+.5],b=dx?[x+.5,y+.5]:[x+.5,y+.5];
+        const high=h>n?[x,y]:[nx,ny],low=h>n?[nx,ny]:[x,y];
+        edges.push({a,b,high,low,top:Math.max(h,n),bottom:Math.min(h,n)});
+      }
+    }
+    // Short visual interpolation for moving feet at a terrace lip. Standing
+    // actors, markers and the actual tile top always use the same tile height.
+    function standingHeight(x,y){
+      const i=Math.floor(x),j=Math.floor(y),a=clamp((x-i-.42)/.16),b=clamp((y-j-.42)/.16);
+      const u=a*a*(3-2*a),v=b*b*(3-2*b);
+      return (1-v)*((1-u)*tileHeight(i,j)+u*tileHeight(i+1,j))+v*((1-u)*tileHeight(i,j+1)+u*tileHeight(i+1,j+1));
+    }
+    const result=Object.freeze({base,min,max,maxSlope,divisions,step,height,light,
+      tileHeight,standingHeight,levels:Object.freeze(levels),edges:Object.freeze(edges),terraceRange:levels[0]-levels.at(-1)});
     surfaces.set(stage,result);return result;
   }
   // Two distinct systems: playable heightfield above, unselectable exterior
   // highland below. The exterior is a continuous annulus, never more tiles.
   // All four site corridors are level even when their carriers are absent.
   const profiles=[
-    {id:'quay',depth:54,width:1.64,extra:.50,peak:47,rough:.08},
-    {id:'quarry',depth:104,width:1.72,extra:.84,peak:68,rough:.15},
-    {id:'grove',depth:96,width:1.68,extra:.70,peak:56,rough:.11},
-    {id:'core',depth:116,width:1.73,extra:.77,peak:65,rough:.14}
+    {id:'quay',depth:54,width:1.22,extra:.91,peak:47,rough:.32},
+    {id:'quarry',depth:104,width:1.28,extra:1.20,peak:68,rough:.43},
+    {id:'grove',depth:96,width:1.24,extra:1.08,peak:56,rough:.36},
+    {id:'core',depth:116,width:1.26,extra:1.15,peak:65,rough:.40}
   ];
   function groundUV(stage,x,y,reflect=false){
     const fold=v=>v<-.5?-1-v:v>7.5?15-v:v;
@@ -90,7 +116,11 @@ const TerrainRelief=(()=>{
       const width=profile.width+mask*(profile.extra+profile.rough*wave);
       const d=width*r,f=1+d/4;
       const clear=Math.max(0,(Math.abs(t-.5)-.28)*8*f/Math.hypot(1,.56));
-      const cap=profile.peak*(.94+.06*Math.sin(p*3+stage*.82)-.07*smooth((r-.76)/.24));
+      // Irregular ridge crests rather than four identical folded ramps.
+      // Periodic noise keeps corner joins exact; the distance envelopes below
+      // still protect every site and the playable projection at every heading.
+      const form=.83+.11*Math.sin(p*3+stage*.82)+.07*Math.cos(p*7-stage*.44)+.035*Math.sin(p*15+stage);
+      const cap=profile.peak*form*(.82+.18*Math.sin(Math.PI*r)-.08*smooth((r-.76)/.24));
       // The two distance envelopes protect the playable boundary and all
       // four open sites, while broad cap variations form natural highlands.
       const z=base+Math.min(25*d,25*clear,cap);
@@ -151,7 +181,7 @@ const TerrainRelief=(()=>{
   }
   // Traverse only the horizontal span inside each triangle. Elevation is a valid
   // near-depth comparison along an orthographic view ray, including overhanging silhouettes.
-  function triangle(a,b,c,buf,material){
+  function triangle(a,b,c,buf,material,blend=false){
     if(a.y>b.y)[a,b]=[b,a];if(b.y>c.y)[b,c]=[c,b];if(a.y>b.y)[a,b]=[b,a];
     const ac=c.y-a.y;if(ac<.001)return;
     const ab=b.y-a.y,bc=c.y-b.y,g=(b.y-a.y)/ac;
@@ -166,8 +196,14 @@ const TerrainRelief=(()=>{
       const off=x0+.5-l;
       let u=a.u+dy*ustep+off*du,v=a.v+dy*vstep+off*dv,z=a.z+dy*zstep+off*dz;
       for(let k=y*buf.w+x0,limit=k+x1-x0;k<limit;k++,u+=du,v+=dv,z+=dz){
-        if(z<buf.depth[k])continue;
-        buf.depth[k]=z;buf.pixels[k]=material[(v|0)*texSize+(u|0)];
+        if(z<buf.depth[k]-(blend?.002:0))continue;
+        const pixel=material[Math.max(0,Math.min(texSize-1,v|0))*texSize+Math.max(0,Math.min(texSize-1,u|0))],alpha=pixel>>>24;
+        if(!alpha)continue;
+        if(blend&&alpha<255){
+          const dst=buf.pixels[k],mix=shift=>Math.round(((pixel>>>shift&255)*alpha+(dst>>>shift&255)*(255-alpha))/255);
+          buf.pixels[k]=(255<<24)|(mix(16)<<16)|(mix(8)<<8)|mix(0);
+        }else buf.pixels[k]=pixel;
+        buf.depth[k]=z;
       }
     }
   }
@@ -205,18 +241,27 @@ const TerrainRelief=(()=>{
   }
   // Exact surface in the emergency Canvas path, using the same diagonal
   // split as the GPU mesh. Only this fallback allocates a raster buffer.
-  function drawVisual(g,pt,stage,image,density=1){
+  function drawVisual(g,pt,stage,image,density=1,materials={}){
     const field=visualSurface(stage);
     if(!field||!image?.naturalWidth)return false;
-    const coords=Array.from({length:33},(_,i)=>-.5+i*.25);
-    const n=coords.length,tex=texture(image),rim=perimeter(stage);
-    const node=(x,y,h,reflect=false)=>{
-      const p=pt(x,y,0),z=h*density,[u,v]=groundUV(stage,x,y,reflect);
+    const tex=texture(image),rim=perimeter(stage);
+    const node=(x,y,h,uv=groundUV(stage,x,y))=>{
+      const p=pt(x,y,0),z=h*density,[u,v]=uv;
       return {x:p.x*density,y:p.y*density-z,z,u:Math.max(0,Math.min(texSize-.001,u*(texSize-.001))),v:Math.max(0,Math.min(texSize-.001,v*(texSize-.001)))};
     };
-    const nodes=coords.flatMap(y=>coords.map(x=>node(x,y,field.height(x,y))));
-    const exterior=rim.points.map(p=>node(p.x,p.y,p.z,true));
-    const all=[...nodes,...exterior];
+    const tiles=Array.from({length:64},(_,i)=>{
+      const x=i%8,y=Math.floor(i/8),h=field.tileHeight(x,y);
+      return [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(([u,v])=>node(u,v,h));
+    });
+    const exterior=rim.points.map(p=>node(p.x,p.y,p.z,groundUV(stage,p.x,p.y,true)));
+    const ridge=materials.ridge?.naturalWidth?texture(materials.ridge):null;
+    const ridgeNodes=ridge?rim.points.map(p=>node(p.x,p.y,p.z,[p.t,p.r])):[];
+    const walls=field.edges.map((f,i)=>{
+      const u=(i%4)*.20,v=Math.min(.6,(f.top-f.bottom)/32),[a,b]=[f.a,f.b];
+      return [node(...a,f.top,[u,0]),node(...b,f.top,[u+.20,0]),node(...b,f.bottom,[u+.20,v]),node(...a,f.bottom,[u,v])];
+    });
+    const wall=materials.wall?.naturalWidth?texture(materials.wall):tex;
+    const all=[...tiles.flat(),...exterior,...ridgeNodes,...walls.flat()];
     const left=Math.floor(Math.min(...all.map(p=>p.x)))-1,top=Math.floor(Math.min(...all.map(p=>p.y)))-1;
     const w=Math.ceil(Math.max(...all.map(p=>p.x)))-left+2,h=Math.ceil(Math.max(...all.map(p=>p.y)))-top+2;
     for(const p of all){p.x-=left;p.y-=top}
@@ -228,13 +273,16 @@ const TerrainRelief=(()=>{
       buf.pixels=new Uint32Array(buf.image.data.buffer);buf.depth=new Float32Array(buf.w*buf.h);
     }
     buf.pixels.fill(0);buf.depth.fill(-Infinity);
-    for(let i=0;i<rim.indices.length;i+=3)
-      triangle(exterior[rim.indices[i]],exterior[rim.indices[i+1]],exterior[rim.indices[i+2]],buf,tex);
-    for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
-      const k=j*n+i;
-      triangle(nodes[k],nodes[k+1],nodes[k+n],buf,tex);
-      triangle(nodes[k+1],nodes[k+n+1],nodes[k+n],buf,tex);
+    const quad=(q,material)=>{triangle(q[0],q[1],q[3],buf,material);triangle(q[1],q[2],q[3],buf,material)};
+    for(let i=0;i<rim.indices.length;i+=3){
+      const [a,b,c]=rim.indices.slice(i,i+3);
+      triangle(exterior[a],exterior[b],exterior[c],buf,tex);
     }
+    if(ridge)for(let i=0;i<rim.indices.length;i+=3){
+      const [a,b,c]=rim.indices.slice(i,i+3);triangle(ridgeNodes[a],ridgeNodes[b],ridgeNodes[c],buf,ridge,true);
+    }
+    for(const q of tiles)quad(q,tex);
+    for(const q of walls)quad(q,wall);
     buf.ctx.putImageData(buf.image,0,0,0,0,w,h);
     g.save();g.imageSmoothingEnabled=false;g.drawImage(buf.canvas,0,0,w,h,left/density,top/density,w/density,h/density);g.restore();
     return true;
