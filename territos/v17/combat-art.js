@@ -109,6 +109,35 @@ const CombatArt = (() => {
     }
     return {dx:dx*e.scale,dy:dy*e.scale,tilt,facing};
   }
+  // Screen-space heading contract for future directional rigs. 0=S (towards
+  // camera), 4=E, 8=N, 12=W. Existing mirrored art remains unchanged.
+  function heading16(dx,dy,fallback=0){
+    const safe=Number.isFinite(fallback)?((Math.round(fallback)%16)+16)%16:0;
+    if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<1e-6)return safe;
+    return (Math.round(Math.atan2(dx,dy)*8/Math.PI)+16)%16;
+  }
+  const directionMemory=new WeakMap();
+  function visualHeading(unit,e,{moving=false,target=null,defaultFacing=1,showcase=false}={}){
+    let vector=directionMemory.get(unit);
+    const choose=(x,y,fromX=unit.x,fromY=unit.y)=>{
+      if(![x,y,fromX,fromY].every(Number.isFinite))return false;
+      const dx=x-fromX,dy=y-fromY;
+      if(Math.hypot(dx,dy)<1e-6)return false;
+      vector={dx,dy};return true;
+    };
+    const startX=unit.id?unit.sx:unit.ix,startY=unit.id?unit.sy:unit.iy;
+    if(!showcase){
+      if(unit.windup&&choose(unit.windup.tx,unit.windup.ty)){}
+      else if(moving)choose(unit.x,unit.y,startX,startY);
+      else if(target&&choose(target.x,target.y)){}
+      else if(unit.strike&&unit.strike.at>=(unit.stepAt??-Infinity))choose(unit.strike.tx,unit.strike.ty);
+      else if(unit.stepAt!=null)choose(unit.x,unit.y,startX,startY);
+    }
+    if(!vector)return defaultFacing<0?12:4;
+    directionMemory.set(unit,vector);
+    const project=e.plane||e.point,a=project(unit.x,unit.y),b=project(unit.x+vector.dx,unit.y+vector.dy);
+    return heading16(b.x-a.x,b.y-a.y,defaultFacing<0?12:4);
+  }
   const facingMemory=new WeakMap();
   function bodyPose(unit,now,moving,progress,settle,facing,travel=progress){
     let heading=facingMemory.get(unit);
@@ -293,5 +322,5 @@ const CombatArt = (() => {
     }
     g.restore();
   }
-  return {troopSize,bodyPose,position,foot,motion,fallen,drawStrike,drawSkill,drawParticles,miningCycles,miningContactPhase};
+  return {troopSize,bodyPose,position,foot,motion,heading16,visualHeading,fallen,drawStrike,drawSkill,drawParticles,miningCycles,miningContactPhase};
 })();
