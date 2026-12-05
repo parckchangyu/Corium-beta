@@ -285,7 +285,7 @@ const TerritosWorld = (() => {
         g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
         g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
       }
-      const target=!moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.to : null;
+      const target=!trooper&&!moving&&e.state.phase==='action'&&u.commands?.[u.actionIndex||0]==='attack' ? (u.pursuitAim?.to||u.order?.to) : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
       if(working){
@@ -312,7 +312,14 @@ const TerritosWorld = (() => {
       if(!showcase&&!trooper){
         actorPose.guard=u.order?.kind==='guard'&&(e.state.phase==='command'||currentCommand(u)==='guard');
         const skillPose=typeof SignatureFX!=='undefined'&&SignatureFX.pose(u,time,e);
-        if(skillPose){actorPose.signature=skillPose.angles;if(skillPose.evading){actorPose.walk=0;actorPose.phase=0}if(skillPose.face)dir=skillPose.face}
+        if(skillPose){
+          const link=u.commandTransition;
+          const follow=skillPose.recovery&&link?.from==='skill/'+skillPose.id&&time>=link.at;
+          const blend=follow?1-ease(clamp((time-link.at)/.18)):1;
+          actorPose.signature=skillPose.angles.map(a=>a*blend);actorPose.signatureBlend=blend;
+          if(skillPose.evading){actorPose.walk=0;actorPose.phase=0}
+          if(skillPose.face&&!moving&&blend>.5)dir=skillPose.face;
+        }
       }
       if(passage){actorPose.knee=passage.knee;actorPose.walk=passage.walk;actorPose.phase=entryAge*2}
       if(passage&&passage.t<.24){g.save();g.beginPath();g.rect(p.x-50*scale,p.y-70*scale,100*scale,70*scale-(1-passage.t/.24)*50*scale);g.clip()}

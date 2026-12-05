@@ -65,11 +65,18 @@ const CombatArt = (() => {
     const troop = !unit.id;
     if(unit.stepAt==null)return {x:unit.x,y:unit.y,moving:false};
     const t = clamp((now-unit.stepAt)/(unit.stepDuration || (troop ? .47 : .48)));
-    if (!Number.isFinite(t) || t>=1) return {x:unit.x,y:unit.y,moving:false};
+    const chain=!troop&&unit.locomotion?.at===unit.stepAt?unit.locomotion:null;
+    if(!Number.isFinite(t))return {x:unit.x,y:unit.y,moving:false};
+    if(t>=1){
+      // A sub-tick handoff keeps the gait alive, without changing tile occupancy.
+      const continuing=chain?.exit&&unit.motion?.status==='moving'&&now<unit.stepAt+unit.stepDuration+.051;
+      return {x:unit.x,y:unit.y,moving:!!continuing,progress:1,travel:1};
+    }
     const x = troop ? unit.ix : unit.sx, y = troop ? unit.iy : unit.sy;
-    // A short acceleration at each end keeps successive tiles at a walking pace.
-    const ramp=.09;
-    const f=t<ramp?t*t/(2*ramp*(1-ramp)):t>1-ramp?1-(1-t)**2/(2*ramp*(1-ramp)):(t-ramp/2)/(1-ramp);
+    // Brake only at a real stop, not at every intervening tile center.
+    const rampIn=chain?.entry?0:.09,rampOut=chain?.exit?0:.09;
+    const length=1-(rampIn+rampOut)/2;
+    const f=t<rampIn?t*t/(2*rampIn*length):t>1-rampOut?1-(1-t)**2/(2*rampOut*length):(t-rampIn/2)/length;
     const dx=unit.x-x,dy=unit.y-y;
     const lane=!troop&&unit.passing ? .22*Math.sin(Math.PI*f):0;
     return {x:x+dx*f-dy*lane,y:y+dy*f+dx*lane,moving:true,progress:t,travel:f};
@@ -86,7 +93,7 @@ const CombatArt = (() => {
     return p;
   }
   function motion(unit,e,now) {
-    const beat=unit.strike;
+    const beat=unit.strike,travel=position(unit,now);
     let dx=0,dy=0,tilt=0,facing=0;
     if(unit.windup){
       const aim=unit.windup,a=e.point(unit.x,unit.y),b=e.point(aim.tx,aim.ty);
@@ -97,11 +104,16 @@ const CombatArt = (() => {
     if(beat){
       const t=clamp((now-beat.at)/beat.duration);
       if(t<1){
-        const a=e.point(unit.x,unit.y),b=e.point(beat.tx,beat.ty);
+        // Keep recoil in the original shot direction even if the next command
+        // already moved the logical actor to another tile.
+        const a=e.point(beat.sx??unit.x,beat.sy??unit.y),b=e.point(beat.tx,beat.ty);
         const vx=b.x-a.x,vy=b.y-a.y,len=Math.hypot(vx,vy)||1;
-        facing=Math.sign(vx)||1;
-        const drive=beat.melee ? Math.sin(t*Math.PI*1.3)*(1-t)*11 : -Math.sin(Math.min(1,t*2.4)*Math.PI)*(1-t)*4;
-        dx=vx/len*drive;dy=vy/len*drive;tilt=facing*(beat.melee?.15:-.09)*Math.sin(t*Math.PI*2)*(1-t);
+        const dir=Math.sign(vx)||1;
+        const followingMove=unit.stepAt!=null&&unit.stepAt+1e-8>=beat.at;
+        const weight=followingMove?(travel.moving?1-smooth(travel.progress/.62):0):1;
+        if(!followingMove)facing=dir;
+        const drive=(beat.melee ? Math.sin(t*Math.PI*1.3)*(1-t)*11 : -Math.sin(Math.min(1,t*2.4)*Math.PI)*(1-t)*4)*weight;
+        dx+=vx/len*drive;dy+=vy/len*drive;tilt+=dir*(beat.melee?.15:-.09)*Math.sin(t*Math.PI*2)*(1-t)*weight;
       }
     }
     if(unit.impact){
@@ -133,8 +145,8 @@ const CombatArt = (() => {
     };
     const startX=unit.id?unit.sx:unit.ix,startY=unit.id?unit.sy:unit.iy;
     if(!showcase){
-      if(unit.windup&&choose(unit.windup.tx,unit.windup.ty)){}
-      else if(moving)choose(unit.x,unit.y,startX,startY);
+      if(moving)choose(unit.x,unit.y,startX,startY);
+      else if(unit.windup&&choose(unit.windup.tx,unit.windup.ty)){}
       else if(target&&choose(target.x,target.y)){}
       else if(unit.strike&&unit.strike.at>=(unit.stepAt??-Infinity))choose(unit.strike.tx,unit.strike.ty);
       else if(unit.stepAt!=null)choose(unit.x,unit.y,startX,startY);
@@ -153,11 +165,21 @@ const CombatArt = (() => {
     const turnTime=clamp((now-heading.at)/.16);
     const hitAge=now-unit.impact?.at,attackAge=now-unit.strike?.at;
     const recoil=clamp(attackAge/(unit.strike?.duration||.25));
-    const walk=moving?Math.min(1,.12+progress*10,.12+(1-progress)*10):0;
+    const chain=unit.id&&unit.locomotion?.at===unit.stepAt?unit.locomotion:null;
+    const walk=moving?Math.min(1,chain?.entry?1:.12+progress*10,chain?.exit?1:.12+(1-progress)*10):0;
+    if(chain){
+      // Smoothly plant the last foot across the endpoint instead of starting a
+      // separate, abrupt idle/landing pose after the movement has finished.
+      const age=now-unit.stepAt-unit.stepDuration;
+      settle=chain.exit?0:.38*(age<0?smooth((age+.10)/.10):1-smooth(age/.15));
+    }
     const phase=unit.id?travel:1.5*travel+.5*((unit.ix+unit.iy)&1);
+    const next=unit.commands?.[(unit.actionIndex||0)+1];
+    const prep=moving&&chain&&!chain.exit&&unit.motion?.arrived&&next==='attack'?.30*smooth((progress-.70)/.30):0;
+    const followMove=moving&&unit.stepAt!=null&&unit.strike&&unit.stepAt+1e-8>=unit.strike.at?1-smooth(progress/.72):1;
     return {phase,walk,facing:turnTime<.5?heading.from:heading.to,turn:turnTime<1?Math.sin(Math.PI*turnTime):0,settle,
-      wind:unit.windup?smooth((now-unit.windup.at)/unit.windup.duration):0,
-      strike:attackAge>=0&&recoil<1?(1-recoil)**2*Math.cos(3.7*recoil):0,
+      wind:Math.max(prep,unit.windup?smooth((now-unit.windup.at)/unit.windup.duration):0),
+      strike:attackAge>=0&&recoil<1?(1-recoil)**2*Math.cos(3.7*recoil)*followMove:0,
       hit:hitAge>=0&&hitAge<.23?(1-hitAge/.23)**2:0,
       knee:settle*.25+(moving?Math.max(0,1-progress*8)*.24:0),
       attackAge,hitAge,deposit:(now-unit.unloadedAt)/.40};

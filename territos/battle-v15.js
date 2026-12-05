@@ -42,7 +42,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.225',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.226',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -659,7 +659,7 @@ function phaseAction(){
       key==='move'?cp.route.length||cp.holdOrdered:cp.order?.kind===key);
     if(cp.route.length&&!cp.exchangeLeader&&!cp.commands.includes('move'))(cp.commands??=[]).unshift('move');
     if(cp.order)recordCommand(cp,cp.order.kind);
-    cp.actionIndex=0;cp.actionAt=null;cp.exchangeAt=null;cp.skillStarted=false;cp.nextMoveAt=0;
+    cp.actionIndex=0;cp.actionAt=null;cp.exchangeAt=null;cp.skillStarted=false;cp.nextMoveAt=0;cp.commandTransition=null;
     if(cp.suppressedRound===state.round&&cp.motion.path.length>=cp.motion.budget)RolePassives.metric('suppressedBudgetUsed',1);
     if(state.tacticalStats){const row=state.tacticalStats.units[cp.id]??={moves:0,arrivals:0,guards:0,orders:0,landed:0,damage:0,guardDamage:0};if(cp.route.length)row.moves++;if(cp.order?.kind==='guard')row.guards++;if(cp.order?.kind==='attack')row.orders++}
     if(cp.order?.kind==='guard'){
@@ -777,8 +777,11 @@ function stepElites(movers,clock=state.elapsed){
   const interval=state.repairing?Math.min(.30/eliteMovePace,state.stepTime):state.stepTime;
   for(const {cp,next,exchange} of accepted){
     const m=cp.motion;
+    const prior=cp.locomotion,previousEnd=cp.stepAt+cp.stepDuration;
+    const entry=Boolean(m.actual.length&&prior?.at===cp.stepAt&&prior.exit&&clock+1e-8>=previousEnd&&clock-previousEnd<=BATTLE_STEP+1e-8);
     cp.passing=Boolean(exchange);cp.stepAt=clock;cp.stepDuration=interval;
     cp.sx=cp.x;cp.sy=cp.y;cp.x=next.x;cp.y=next.y;
+    cp.locomotion={at:clock,entry,exit:false,index:m.actual.length};
     state.formationDirty=true;m.actual.push(next);m.remaining--;m.path.shift();m.waits=0;
     if(m.replans)m.repairedSteps=(m.repairedSteps||0)+1;
     cp.walkIndex=Math.min(cp.route.length,m.actual.length);
@@ -790,8 +793,14 @@ function stepElites(movers,clock=state.elapsed){
       if(!cp.side)state.report.blocked++;
     }else if(!m.path.length||!m.remaining)stopMotion(cp,'경로 차단');
     else m.status='moving';
+    cp.locomotion.exit=m.status==='moving'&&m.path.length>0;
   }
-  for(const cp of movers)cp.nextMoveAt=clock+interval;
+  for(const cp of movers){
+    const end=cp.stepAt+cp.stepDuration;
+    // When a movement skill is still animating, wait only for its actual end,
+    // rather than inserting a whole extra movement slot before the next order.
+    cp.nextMoveAt=!intents.has(cp)&&Number.isFinite(end)&&clock+1e-8<end?end:clock+interval;
+  }
 }
 // Split volleys and a single blow of the same effective strength spill the same stock.
 function damageCarrier(source,side,power){
@@ -975,7 +984,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
   const a=CombatArt.position(source,now),b=aim||CombatArt.position(target,now);
-  source.strike={at:now,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
+  source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
@@ -1275,7 +1284,13 @@ function crewCanReach(cp,to){
   return false;
 }
 function currentCommand(cp){return cp.commands?.[cp.actionIndex]}
-function finishCommand(cp){if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',currentCommand(cp));cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
+function finishCommand(cp){
+  const from=currentCommand(cp);if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',from);
+  cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false;
+  if(from==='attack')cp.windup=null;
+  const to=currentCommand(cp);
+  cp.commandTransition=to?{from,to,at:state.elapsed}:null;
+}
 function eliteActionsPending(){
   if(state.time+1e-8<(state.actionMinimum||0)&&state.captains.some(cp=>cp.live&&cp.order?.kind==='guard'))return true;
   return state.castQueue.some(r=>r.unit.live)||state.captains.some(cp=>cp.live&&cp.exchangeLeader&&
@@ -1337,6 +1352,54 @@ function attackCanContinue(cp){
   if(!cp.shotsFired){orderedStrike(cp,outcome,aim,[],0);cp.shotsFired++}
   cp.attackClosed=true;cp.order.remaining=0;return false;
 }
+// Complete a finite order and dispatch its successor on the same simulation tick.
+// An active cast, a real movement step or an attack cadence still owns its time.
+// Damage is settled by the original initiative batch, never by animation callbacks.
+function advanceQueuedCommand(cp,hits,movers,deferredAttacks){
+  const limit=(cp.commands?.length||0)+1;
+  for(let pass=0;pass<limit&&cp.live;pass++){
+    const cmd=currentCommand(cp);if(!cmd)return;
+    if(cp.actionAt==null){
+      cp.actionAt=state.time;
+      if(typeof Feedback!=='undefined')Feedback.order(cp,'dispatch',cmd);
+    }
+    const age=state.time-cp.actionAt;
+    if(cmd==='attack'){
+      const aim=cp.pursuitAim?.to||cp.order?.to;
+      if(aim&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){
+        deferredAttacks.push(cp);return;
+      }
+      if(attackCanContinue(cp)){
+        engagement(hits,[cp],age+volleyWindow/(2*cp.order.budget));
+        if(cp.shotsFired<cp.order.budget&&!cp.attackClosed)return;
+      }
+    }else if(cmd==='move'){
+      if(!age)cp.motion.moveStart=tilePosition(cp);
+      if(!age&&dist(cp,cp.motion.start)&&cp.motion.path.length&&dist(cp,cp.motion.path[0])!==1){
+        const occupied=new Map(state.captains.filter(u=>u.live&&u!==cp).map(u=>[cellKey(u),u]));
+        cp.motion.path=repairRoute(cp,occupied);cp.motion.replans++;
+        if(!cp.motion.path.length)stopMotion(cp,'경로 차단');
+      }
+      if(cp.motion.status!=='done'&&age>=3-1e-8)stopMotion(cp,'경로 차단');
+      if(cp.motion.status!=='done'){
+        if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
+        return;
+      }
+      if(cp.stepAt!=null&&state.elapsed+1e-8<cp.stepAt+cp.stepDuration)return;
+    }else if(cmd==='guard'){
+      commandIntercepts(hits,[cp]);return;
+    }else{
+      const id=cmd.slice(6);
+      if(!cp.skillStarted)cp.skillStarted=FieldAbilities.request(cp.side,cp,cp.skillTargets[cmd],id);
+      if(cp.skillStarted&&state.castQueue.some(r=>r.unit===cp&&r.id===id))return;
+    }
+    finishCommand(cp);
+    // A second damaging order must see the first order's settled outcome.
+    // Movement already commits after this batch; other orders use the next
+    // fixed tick if a hit is awaiting settlement. The visual handoff is immediate.
+    if(currentCommand(cp)!=='move'&&hits.some(hit=>hit.source===cp&&hit.damage>0))return;
+  }
+}
 function battleTick(dt){
   state.time+=dt;
   // Attacks and skills retain initiative; movement claims share one pre-move board.
@@ -1360,44 +1423,20 @@ function battleTick(dt){
           if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
         }
       }
-      const cmd=currentCommand(cp);if(!cmd)continue;
-      if(cp.actionAt==null){
-        cp.actionAt=state.time;
-        if(typeof Feedback!=='undefined')Feedback.order(cp,'dispatch',cmd);
-      }
-      const age=state.time-cp.actionAt;
-      if(cmd==='attack'){
-        const aim=cp.pursuitAim?.to||cp.order?.to;
-        if(aim&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){
-          deferredAttacks.push(cp);continue;
-        }
-        if(attackCanContinue(cp)){
-          engagement(hits,[cp],age+volleyWindow/(2*cp.order.budget));
-          if(cp.shotsFired<cp.order.budget&&!cp.attackClosed)continue;
-        }
-        finishCommand(cp);
-      }else if(cmd==='move'){
-        if(!age)cp.motion.moveStart=tilePosition(cp);
-        if(!age&&dist(cp,cp.motion.start)&&cp.motion.path.length&&dist(cp,cp.motion.path[0])!==1){
-          const occupied=new Map(state.captains.filter(u=>u.live&&u!==cp).map(u=>[cellKey(u),u]));
-          cp.motion.path=repairRoute(cp,occupied);cp.motion.replans++;
-          if(!cp.motion.path.length)stopMotion(cp,'경로 차단');
-        }
-        if(cp.motion.status!=='done'&&age>=3-1e-8)stopMotion(cp,'경로 차단');
-        if(cp.motion.status==='done'){
-          if(cp.stepAt==null||state.elapsed+1e-8>=cp.stepAt+cp.stepDuration)finishCommand(cp);
-        }else if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
-      }else if(cmd==='guard'){
-        // Overwatch lasts until phase end. The shot budget never replenishes.
-        commandIntercepts(hits,[cp]);
-      }else{
-        const id=cmd.slice(6);
-        if(!cp.skillStarted)cp.skillStarted=FieldAbilities.request(cp.side,cp,cp.skillTargets[cmd],id);
-        if(!cp.skillStarted||!state.castQueue.some(r=>r.unit===cp&&r.id===id))finishCommand(cp);
-      }
+      advanceQueuedCommand(cp,hits,movers,deferredAttacks);
+    }
+    // Resolve zero-duration queued skills and dispatch their successors in the
+    // same initiative batch. Only completed casts are revisited: no second
+    // shot, extra step, cooldown reset or unrestricted recursion.
+    const handoffs=group.reduce((n,u)=>n+(u.commands?.length||0),0);
+    for(let pass=0;pass<=handoffs;pass++){
+      FieldAbilities.flush(hits,group);
+      const ready=group.filter(cp=>cp.live&&cp.skillStarted&&currentCommand(cp)?.startsWith('skill/')&&
+        !state.castQueue.some(r=>r.unit===cp&&r.id===currentCommand(cp).slice(6)));
+      if(!ready.length)break;
+      for(const cp of ready)advanceQueuedCommand(cp,hits,movers,deferredAttacks);
     }
     for(const cp of movers)pendingMoves.add(cp);
-    FieldAbilities.flush(hits,group);
     settleHits(hits);if(state.winner!==null)return;
   }
   const movers=[...pendingMoves].filter(cp=>cp.live&&cp.motion?.status!=='done'&&!SeasonActives.current(cp,'bind')&&(currentCommand(cp)==='move'||cp.exchangeLeader));
