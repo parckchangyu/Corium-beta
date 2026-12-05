@@ -78,7 +78,11 @@ const SignatureFX=(()=>{
     if(instant&&phase==='cast')return true;
     if(phase==='release'&&s.effect==='swap'){transfers.set(u,at);transfers.set(t,at)}
     if(phase==='release'&&s.effect==='evac')transfers.set(t,at);
-    if(phase!=='impact')poses.set(u,{cue,p,span:phase==='cast'?s.castTime:p.recovery,aim:location(t)});
+    if(phase!=='impact'){
+      const previous=poses.get(u);
+      const blendFrom=previous&&previous.cue.id!==s.id?sampleAngles(previous,at):null;
+      poses.set(u,{cue,p,span:phase==='cast'?s.castTime:p.recovery,aim:location(t),blendFrom});
+    }
     const life=phase==='cast'?s.castTime:p.tail*(s.id==='SU01'?1.35:1.12);
     const cells=phase==='impact'&&s.radius&&s.effect!=='grove'?attackCells(cue,s.radius):null;
     retain(scene,{cue,u,t,phase,id:s.id,at,life,rank:p.rank,cells});
@@ -119,6 +123,20 @@ const SignatureFX=(()=>{
       }
     }
   }
+  // Sample the previous pose on the same field clock. Skill-to-skill transitions
+  // blend from that pose instead of restarting from a neutral silhouette.
+  function sampleAngles(m,time){
+    if(!m||m.cue.id==='C09'||m.span<=0)return null;
+    const age=time-m.cue.at;if(age<0||age>m.span)return null;
+    const v=clamp(age/m.span),cast=m.cue.phase==='cast',p=m.p;
+    const contact=cast?smooth(v):smooth(Math.min(1,v/.17));
+    const settle=cast?1:1-smooth((v-.24)/.76);
+    const blend=smooth(age/.12);
+    return p.wind.map((a,i)=>{
+      const next=(cast?a*contact:mix(a,p.follow[i],contact)*settle)*(i===4?1.12:1.38);
+      return m.blendFrom?mix(m.blendFrom[i],next,blend):next;
+    });
+  }
   function pose(u,time,e){
     if(!alive(u))return;
     const recoil=recoils.get(u);
@@ -137,11 +155,8 @@ const SignatureFX=(()=>{
       const k=e.reduced?.32:1;
       return {face:dir,evading:true,angles:[lean*travel*k,-.7*travel*k,.78*travel*k,-.6*travel*k,(heavy?.94:.68)*Math.sin(Math.PI*Math.sqrt(v))*k]};
     }
-    // The short hold at contact affects only bone interpolation.
-    const contact=cast?smooth(v):smooth(Math.min(1,v/.17));
-    const settle=cast?1:1-smooth((v-.24)/.76);
     const amount=e.reduced?.38:1;
-    return {angles:p.wind.map((a,i)=>(cast?a*contact:mix(a,p.follow[i],contact)*settle)*amount*(i===4?1.12:1.38)),
+    return {angles:sampleAngles(m,time).map(a=>a*amount),id:m.cue.id,recovery:!cast,
       face:Math.sign(e.point(m.aim.x,m.aim.y).x-e.point(m.cue.src.x,m.cue.src.y).x)};
   }
   // Drawing helpers operate in miniature art pixels, after reprojection for the current camera.
