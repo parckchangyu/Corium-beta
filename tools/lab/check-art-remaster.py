@@ -135,14 +135,14 @@ def run(page, base, output, require_pixi=False):
         finally:
             gallery.close()
     if require_pixi:
-        page.add_init_script("""()=>{
+        page.add_init_script("""(()=>{
             const get=HTMLCanvasElement.prototype.getContext;
             globalThis.__qaStage2dRequests=0;
             HTMLCanvasElement.prototype.getContext=function(type,...args){
                 if(this.id==='stage'&&type==='2d')globalThis.__qaStage2dRequests++;
                 return get.call(this,type,...args);
             };
-        }""")
+        })()""")
     page.goto(base, wait_until="load", timeout=90000)
     page.locator(".homeLinks [data-page=settings]").tap()
     page.locator("#practiceCode").fill("0328")
