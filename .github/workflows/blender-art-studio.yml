@@ -1,0 +1,56 @@
+name: CORIUM Blender Art Studio
+on:
+  push:
+    branches: [art-studio]
+    paths:
+      - '.github/workflows/blender-art-studio.yml'
+      - 'tools/art/blender/**'
+permissions:
+  contents: read
+concurrency:
+  group: corium-blender-art-studio
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BLENDER_VERSION: '4.5.16'
+      OUT: ${{ runner.temp }}/corium-blender-art
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Blender from the official release
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxi6 libxrender1 libxxf86vm1 libsm6 libice6
+          dir="$RUNNER_TEMP/corium-blender"
+          mkdir -p "$dir"
+          cd "$dir"
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          url="https://download.blender.org/release/Blender4.5"
+          curl --fail --location --retry 3 --connect-timeout 20 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"
+          curl --fail --location --retry 3 --connect-timeout 20 -o "$archive" "$url/$archive"
+          awk -v f="$archive" '$2==f || $2=="*"f {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256
+          sha256sum --check verified.sha256
+          mkdir -p bin
+          tar -xJf "$archive" --strip-components=1 -C bin
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/blender" --version
+      - name: Build editable terrain and render four orthographic views
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/smoke.py -- "$OUT"
+          python3 tools/art/blender/verify.py "$OUT"
+      - name: Upload review assets only (no game deployment)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-blender-smoke-${{ github.sha }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 7
