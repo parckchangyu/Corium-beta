@@ -532,7 +532,7 @@ const FigureArt = (() => {
       if(pose)miningRig(m,p,faction,pose,z);
       else if(work==='haul')haulRig(m,p,faction,z,step,pickup);
       else equipment(m,p,role,serial,z,unit?.attack_type==='근접');
-      stamp=m.finish();
+      stamp=m.finish();stamp.coriumStaticSprite=true;stamp.coriumSpriteKind=trooper?'trooper':'elite';
       // Evict one old pose at a time. A new work gang never discards all warmed poses.
       if(sprites.size>=850)sprites.delete(sprites.keys().next().value);
       sprites.set(key,stamp);

@@ -32,7 +32,7 @@ def run(page, base, output, require_pixi=False):
             arg=n, timeout=60000)
         if require_pixi:
             page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state();
-                return s?.mode==='pixi'&&s.lastStage===n&&s.nativeMeshes>=13}""",arg=n,timeout=60000)
+                return s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n&&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0}""",arg=n,timeout=60000)
         result = page.evaluate("""n=>{
             const k=DistrictArt.kit(n),g=DistrictArt.ground(n);
             const expected=['quay','quarry','grove','core'][Math.floor((n-1)/5)];
@@ -51,7 +51,7 @@ def run(page, base, output, require_pixi=False):
                 views.push(turn);
             }
             return {stage:n,region:k.id,material:g.naturalWidth,edge:k.edge.coriumAuthored,
-                objectRows:k.objects.naturalHeight/128,orientations:views.length,renderer:globalThis.CoriumPixi?.state()};
+                objectRows:k.objects.naturalHeight/128,orientations:views.length,renderer:globalThis.CoriumPixi?.state(),bridge:globalThis.PresentationBridge?.latest()?.stage};
         }""", n)
         # Read actual rendered game screen after two frames. In addition, exercise
         # the real landform compositor (rather than a Canvas mock) at a non-cardinal angle.
@@ -66,6 +66,8 @@ def run(page, base, output, require_pixi=False):
             if skip.is_visible():
                 skip.tap()
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+            if require_pixi:
+                page.wait_for_function("""n=>{const r=CoriumPixi.state();return r.directDisplay&&r.lastStage===n&&r.nativeByKind.trooper>0&&PresentationBridge.latest()?.stage===n}""",arg=n,timeout=30000)
             page.screenshot(path=output/f"stage-{n:02}.png")
         summary.append(result)
         print(json.dumps(result, ensure_ascii=False), flush=True)

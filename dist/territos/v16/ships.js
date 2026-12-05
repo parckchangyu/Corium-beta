@@ -436,7 +436,7 @@ const ShipArt = (() => {
       beam([u,v,z],[u,v,z+7],.66,colors.mid);
       beam([u-3,v-1.5,z+7.5],[u+2.8,v+2.3,z+8.5],1.8,colors.roof,'plate',8);
     }
-    ctx.putImageData(image,0,0);
+    ctx.putImageData(image,0,0);canvas.coriumStaticSprite=true;canvas.coriumSpriteKind='carrier';
     return canvas;
   }
 
@@ -474,7 +474,7 @@ const ShipArt = (() => {
       g.globalCompositeOperation='destination-out';patch([[-4,-1],[-1,-3],[1,-1],[4,-2],[2,1],[-1,2]],'#000');
       g.restore();
     }
-    scars.set(sprite,{stage,image});return image;
+    image.coriumStaticSprite=true;image.coriumSpriteKind='carrier';scars.set(sprite,{stage,image});return image;
   }
   function ejectFragments(ctx,at,hits,clock,reduced,id){
     if(globalThis.CORIUM_VIEW?.particles===false)return;

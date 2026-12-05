@@ -1,5 +1,5 @@
 // CORIUM v1.200: native PixiJS 2.5D battlefield renderer.
-// The old Canvas actor/HUD compositor is a temporary compatibility layer. No simulation writes.
+// Native WebGL display with ordered GPU sprites and bounded compatibility effects. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./territos/v17/terrain/';
   const regions=['quay','quarry','grove','core'];
@@ -11,12 +11,17 @@ globalThis.CoriumPixi=(()=>{
   };
   const query=new URLSearchParams(location.search);
   let mode=query.get('renderer')==='canvas'?'disabled':'idle',reason='',app,scene,frame,frames=0,lastStage=0;
-  const sources=new Map(),snapshots={};
-  const active=()=>Boolean(frame?.native&&mode==='pixi');
-  function state(){return {mode,reason,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0}}
+  const sources=new Map();let compositor,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
+  const active=()=>Boolean(frame?.recording&&mode==='pixi');
+  const isRecording=g=>active()&&frame.recording.ctx===g;
+  function state(){return {mode,reason,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
+  function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function fallback(error){
-    reason=String(error?.message||error||'WebGL unavailable');mode='fallback';frame=null;
-    if(app){try{app.destroy(true,{children:true})}catch{}app=null}
+    reason=String(error?.message||error||'WebGL unavailable');mode='fallback';
+    try{frame?.recording?.abort()}catch{}frame=null;hideDisplay();
+    if(app){try{releaseScene();compositor?.destroy();app.destroy(true,{children:true})}catch{}app=null}
+    display?.remove();display=null;compositor=null;
     console.warn('[CORIUM PixiJS fallback]',reason);
   }
   function start(){
@@ -31,10 +36,14 @@ globalThis.CoriumPixi=(()=>{
       if(P?.VERSION!==VERSION)throw Error('PixiJS version mismatch');
       app=new P.Application();
       await app.init({width:2,height:2,preference:'webgl',autoStart:false,sharedTicker:false,
-        backgroundAlpha:0,antialias:false,resolution:1,preserveDrawingBuffer:true,
+        backgroundAlpha:0,antialias:false,resolution:1,preserveDrawingBuffer:false,
         powerPreference:'low-power'});
-      app.stop();app.canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();fallback('WebGL context lost')},{once:true});
-      mode='pixi';
+      app.stop();display=app.canvas;display.id='pixi-stage';
+      display.setAttribute('aria-hidden','true');
+      Object.assign(display.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',visibility:'hidden'});
+      const input=document.getElementById('stage');input.parentNode.insertBefore(display,input);
+      display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();fallback('WebGL context lost')},{once:true});
+      compositor=globalThis.CoriumGpuDraw.create(P,app);mode='pixi';
     }).catch(fallback);
   }
   function source(name){
@@ -67,7 +76,7 @@ globalThis.CoriumPixi=(()=>{
   const project=(e,x,y,z=0)=>{const p=e.plane(x,y);return {x:p.x,y:p.y-z*e.scale}};
   function releaseScene(){
     if(!scene)return;
-    for(const root of [scene.back,scene.board])root.destroy({children:true});
+    for(const root of [scene.back,scene.board,scene.grid])root.destroy({children:true});
     for(const t of scene.textures)t.destroy(true);scene=null;
   }
   function build(stage){
@@ -98,7 +107,8 @@ globalThis.CoriumPixi=(()=>{
     const ramps=[];
     for(let side=0;side<4;side++)for(const span of [[1.56,5.44,-.02,.29],[3.18,3.82,.29,.86]])ramps.push({side,span,m:mesh(board,dock)});
     const marks=new P.Graphics();board.addChild(marks);
-    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,cliffs,top,lip,ramps,marks,textures,segments,
+    const grid=new P.Graphics();
+    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,cliffs,top,lip,ramps,marks,grid,textures,segments,
       nativeMeshes:1+cliffs.length+ramps.length,backgroundKey:null,boardKey:null};
     return scene;
   }
@@ -143,36 +153,43 @@ globalThis.CoriumPixi=(()=>{
     s.marks.clear().poly([[-.5,-.5],[7.5,-.5],[7.5,7.5],[-.5,7.5]].flatMap(([x,y])=>{const p=e.gridPoint(x,y);return [p.x,p.y]}))
       .stroke({color:s.style.grid,alpha:.72,width:Math.max(.8,1.2*e.scale)});
   }
-  function snapshot(root,key,w,h){
-    let c=snapshots[key];
-    if(!c){c=document.createElement('canvas');snapshots[key]=c}
-    if(c.width!==w||c.height!==h){c.width=w;c.height=h}
-    if(app.renderer.width!==w||app.renderer.height!==h)app.renderer.resize(w,h);
-    app.renderer.render({container:root,clear:true});
-    const g=c.getContext('2d');g.clearRect(0,0,w,h);g.imageSmoothingEnabled=false;g.drawImage(app.canvas,0,0,w,h);
-    return c;
-  }
-  function paint(g,im,w,h){g.save();g.imageSmoothingEnabled=false;g.drawImage(im,0,0,w,h);g.restore()}
-  function drawBackground(g,w,h,time,stage,e){
-    frame=null;start();
-    if(mode!=='pixi')return false;
+  function begin(g,w,h,stage){
+    if(g?.canvas?.id!=='stage')return null;start();if(mode!=='pixi')return null;
     try{
-      const s=build(stage);if(!s)return false;
+      const s=build(stage);if(!s){hideDisplay();return null}
       w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
-      const key=[stage,w,h].join('/');
-      if(s.backgroundKey!==key){updateBackground(s,w,h);snapshot(s.back,'background',w,h);s.backgroundKey=key}
-      frame={native:true,stage,w,h};paint(g,snapshots.background,w,h);return true;
-    }catch(error){fallback(error);return false}
+      const ratio=g.getTransform().a||1,key=[w,h,ratio].join('/');
+      if(key!==displaySize){app.renderer.resize(w,h,ratio);displaySize=key;display.style.width='100%';display.style.height='100%'}
+      const recording=compositor.begin(g,w,h);
+      frame={stage,w,h,recording};return recording.ctx;
+    }catch(error){fallback(error);return null}
+  }
+  function drawBackground(g,w,h,time,stage,e){
+    if(!isRecording(g))return false;
+    const s=scene,key=[stage,w,h].join('/');
+    if(s.backgroundKey!==key){updateBackground(s,w,h);s.backgroundKey=key}
+    frame.recording.append(s.back);return true;
   }
   function drawBase(g,e){
-    if(!active()||frame.stage!==e.stage)return false;
-    try{
-      const {w,h}=frame,s=scene,p=e.gridPoint(3.5,3.5);
-      // Cache stationary frames. During a real camera move the exact projection is recomputed.
-      const key=[e.stage,w,h,p.x,p.y,e.rotation,e.scale].join('/');
-      if(s.boardKey!==key){updateBoard(s,e);snapshot(s.board,'board',w,h);s.boardKey=key}
-      paint(g,snapshots.board,w,h);frames++;lastStage=e.stage;return true;
-    }catch(error){fallback(error);return false}
+    if(!isRecording(g)||frame.stage!==e.stage)return false;
+    const s=scene,p=e.gridPoint(3.5,3.5);
+    const key=[e.stage,frame.w,frame.h,p.x,p.y,e.rotation,e.scale].join('/');
+    if(s.boardKey!==key){updateBoard(s,e);s.boardKey=key}
+    frame.recording.append(s.board);return true;
   }
-  return Object.freeze({start,drawBackground,drawBase,active,state});
+  function drawGrid(g,e){
+    if(!isRecording(g)||!frame.recording.canSplit())return false;
+    const s=scene,d=s.grid;d.clear();
+    for(let i=0;i<=8;i++){
+      const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),p=e.gridPoint(7.5,v);
+      d.moveTo(a.x,a.y).lineTo(b.x,b.y).moveTo(c.x,c.y).lineTo(p.x,p.y);
+    }
+    d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:.46});
+    frame.recording.append(d);return true;
+  }
+  function present(g){
+    if(!isRecording(g))return false;
+    const current=frame;lastStats=current.recording.finish();frames++;lastStage=current.stage;frame=null;showDisplay();return true;
+  }
+  return Object.freeze({start,begin,present,abort:fallback,drawBackground,drawBase,drawGrid,active,isRecording,state});
 })();

@@ -605,6 +605,16 @@ const TerritosWorld = (() => {
   }
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
+    const renderer=globalThis.CoriumPixi;
+    if(!showcase&&scene)globalThis.PresentationBridge?.sync(scene,number);
+    const recording=renderer?.begin(g,w,h,number);
+    if(recording){
+      try{paintWorld(recording,w,h,scene,number,cam,time,showcase);if(renderer.present(recording))return}
+      catch(error){renderer.abort(error)}
+    }
+    paintWorld(g,w,h,scene,number,cam,time,showcase);
+  }
+  function paintWorld(g,w,h,scene,number,cam,time,showcase) {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];

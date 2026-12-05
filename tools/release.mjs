@@ -72,7 +72,7 @@ async function gameFiles(dir){
     ...['regional-materials-v2','coastal-materials-v2','inland-environment-v2','inland-environment-v3'].map(id=>'territos/v17/terrain/'+id+'.webp')
   ]:[];
   const pixi=html.includes('v17/pixi-map.js')?[
-    'territos/v17/pixi-map.js','assets/vendor/pixi-8.23.0.min.js','assets/vendor/pixi-8.23.0-LICENSE.txt',
+    'territos/v17/pixi-map.js','territos/v17/pixi-compositor.js','territos/v17/presentation-bridge.js','assets/vendor/pixi-8.23.0.min.js','assets/vendor/pixi-8.23.0-LICENSE.txt',
     'territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp'
   ]:[];
   const feedback=html.includes('v17/feedback.js')?['territos/v17/feedback.js']:[];

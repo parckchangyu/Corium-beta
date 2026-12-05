@@ -64,6 +64,7 @@ const TerrainArt = (() => {
   }
   // Paint the exact 8×8 tactical picking plane independently of the rotating terrain cache.
   function grid(g,e){
+    if(globalThis.CoriumPixi?.drawGrid(g,e))return;
     if(typeof e.gridPoint!=='function')return;
     const id=region(e.stage);g.save();g.lineWidth=Math.max(.65,.92*e.scale);
     g.strokeStyle=id==='quay'?'rgba(77,49,48,.43)':id==='quarry'?'rgba(65,27,32,.45)':id==='grove'?'rgba(21,32,26,.46)':'rgba(179,148,204,.24)';

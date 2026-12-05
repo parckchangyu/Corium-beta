@@ -1,0 +1,168 @@
+// Ordered native PixiJS sprites and a bounded Canvas compatibility queue.
+// Simulation is never accessed here. The caller supplies the projection and painter order.
+globalThis.CoriumGpuDraw=(()=>{
+  const MAX_SLICES=32,MAX_SPRITES=2400,MAX_SOURCES=64,MAX_FRAMES=2400;
+  const merge=(a,b)=>!a?b:!b?a:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
+  const expand=(b,n)=>b&&[b[0]-n,b[1]-n,b[2]+n,b[3]+n];
+  const valid=b=>b&&b.every(Number.isFinite);
+  function rect(m,x,y,w,h){
+    const p=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([u,v])=>[m.a*u+m.c*v+m.e,m.b*u+m.d*v+m.f]);
+    return [Math.min(...p.map(v=>v[0])),Math.min(...p.map(v=>v[1])),Math.max(...p.map(v=>v[0])),Math.max(...p.map(v=>v[1]))];
+  }
+  function imageSize(im){return [im.naturalWidth||im.videoWidth||im.width||0,im.naturalHeight||im.videoHeight||im.height||0]}
+  function imageArgs(im,args){
+    const [w,h]=imageSize(im);if(!w||!h)return null;
+    if(args.length===2)return [0,0,w,h,args[0],args[1],w,h];
+    if(args.length===4)return [0,0,w,h,...args];
+    if(args.length===8)return args.slice();
+    return null;
+  }
+  function kind(im){
+    if(im.coriumSpriteCells)return 'prop';
+    if(im.coriumSpriteKind)return im.coriumSpriteKind;
+    const src=im.currentSrc||im.src||'';
+    if(/-crew-\d+\.webp/.test(src))return 'trooper';
+    if(/(?:-hulls|berths)\.webp/.test(src))return 'carrier';
+    if(/\/figures\/(?:[UBA](?:-rig)?)\.webp/.test(src))return 'elite';
+    if(/\/vfx\//.test(src))return 'vfx';
+    return 'image';
+  }
+  function isStable(im){return !!im&&(im.tagName==='IMG'&&im.complete&&im.naturalWidth>0||im.coriumSpriteCells||im.coriumStaticSprite)}
+  function create(P,app){
+    const sources=new Map(),spritePool=[],rasterPool=[];
+    let clock=0;
+    const maxTexture=app.renderer.gl?.getParameter(app.renderer.gl.MAX_TEXTURE_SIZE)||4096;
+    function clearRect(g,b){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore()}
+    function dropSource(im,row){for(const t of row.frames.values())t.destroy(false);row.base.destroy(true);sources.delete(im)}
+    function trim(){
+      let frames=0;for(const r of sources.values())frames+=r.frames.size;
+      for(const [im,row] of sources){
+        if(sources.size<=MAX_SOURCES&&frames<=MAX_FRAMES)break;
+        if(row.last>=clock-1)continue;
+        frames-=row.frames.size;dropSource(im,row);
+      }
+    }
+    function texture(im,a){
+      const [sx,sy,sw,sh]=a,[iw,ih]=imageSize(im);
+      let row=sources.get(im);
+      if(!row){const base=P.Texture.from(im,true);base.source.scaleMode='nearest';row={base,frames:new Map(),last:clock};sources.set(im,row)}
+      row.last=clock;
+      if(sx===0&&sy===0&&sw===iw&&sh===ih)return row.base;
+      const k=[sx,sy,sw,sh].join('/');
+      if(!row.frames.has(k))row.frames.set(k,new P.Texture({source:row.base.source,frame:new P.Rectangle(sx,sy,sw,sh)}));
+      return row.frames.get(k);
+    }
+    function begin(g,w,h){
+      clock++;app.stage.removeChildren();trim();
+      const W=g.canvas.width,H=g.canvas.height,dpr=g.getTransform().a||1,full=[0,0,W,H];
+      let dirty=null,path=null,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,closed=false;
+      const nativeByKind={},methods=new Map();
+      const pixelLimit=W*H*3;
+      g.save();clearRect(g,full);
+      const mark=(b,margin=3)=>{
+        if(g.globalAlpha===0)return;
+        if(g.globalCompositeOperation!=='source-over')throw Error('Unsupported destination blend in GPU migration');
+        if(!valid(b)||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||g.filter&&g.filter!=='none'&&!/^brightness\(/.test(g.filter))b=full;
+        dirty=merge(dirty,expand(b,margin));
+      };
+      const markRect=(x,y,w,h,margin=3)=>mark(rect(g.getTransform(),x,y,w,h),margin);
+      const addPath=(x,y,w=0,h=0)=>{path=merge(path,rect(g.getTransform(),x,y,w,h))};
+      const strokeMargin=()=>{const m=g.getTransform();return 4+g.lineWidth*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d))*Math.max(1,g.miterLimit||1)};
+      function clippedBounds(){
+        if(!dirty)return null;
+        const b=[Math.max(0,Math.floor(dirty[0])),Math.max(0,Math.floor(dirty[1])),Math.min(W,Math.ceil(dirty[2])),Math.min(H,Math.ceil(dirty[3]))];
+        return b[2]>b[0]&&b[3]>b[1]?b:null;
+      }
+      function canSplit(){
+        const b=clippedBounds();if(!b)return true;
+        return clip===0&&rasterCursor<MAX_SLICES-4&&rasterPixels+(b[2]-b[0])*(b[3]-b[1])<=pixelLimit;
+      }
+      function flush(){
+        const b=clippedBounds();dirty=null;if(!b)return;
+        if(clip)throw Error('Unbalanced clip at presentation layer boundary');
+        const x=b[0],y=b[1],width=b[2]-x,height=b[3]-y;
+        const rw=Math.ceil(width/32)*32,rh=Math.ceil(height/32)*32;
+        let slot=rasterPool[rasterCursor];
+        if(!slot||slot.canvas.width<rw||slot.canvas.height<rh||slot.canvas.width*slot.canvas.height>rw*rh*4){
+          if(slot){slot.sprite.destroy();slot.texture.destroy(true)}
+          const c=document.createElement('canvas');c.width=rw;c.height=rh;
+          const t=P.Texture.from(c,true);t.source.scaleMode='nearest';
+          slot={canvas:c,texture:t,sprite:new P.Sprite(t)};rasterPool[rasterCursor]=slot;
+        }
+        rasterCursor++;
+        const ctx=slot.canvas.getContext('2d');ctx.clearRect(0,0,slot.canvas.width,slot.canvas.height);
+        ctx.imageSmoothingEnabled=false;ctx.drawImage(g.canvas,x,y,width,height,0,0,width,height);
+        slot.texture.source.update();slot.sprite.position.set(x/dpr,y/dpr);slot.sprite.scale.set(1/dpr);
+        slot.sprite.alpha=1;app.stage.addChild(slot.sprite);
+        rasterPixels+=width*height;clearRect(g,b);
+      }
+      function nativeImage(im,args){
+        if(!isStable(im)||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||spriteCursor>=MAX_SPRITES||!canSplit())return false;
+        const a=imageArgs(im,args);if(!a||!a.every(Number.isFinite))return false;
+        const [sx,sy,sw,sh,x,y,w,h]=a,[iw,ih]=imageSize(im);
+        if(sx<0||sy<0||sw<=0||sh<=0||w<=0||h<=0||sx+sw>iw||sy+sh>ih||iw>maxTexture||ih>maxTexture)return false;
+        if(g.globalAlpha===0)return true;
+        const m=g.getTransform(),s=texture(im,a);
+        flush();
+        let node=spritePool[spriteCursor];if(!node){node=new P.Sprite(s);spritePool[spriteCursor]=node}
+        spriteCursor++;node.texture=s;node.anchor.set(0);node.alpha=g.globalAlpha;
+        node.setFromMatrix(new P.Matrix(m.a*w/sw/dpr,m.b*w/sw/dpr,m.c*h/sh/dpr,m.d*h/sh/dpr,(m.a*x+m.c*y+m.e)/dpr,(m.b*x+m.d*y+m.f)/dpr));
+        app.stage.addChild(node);
+        const type=kind(im);nativeByKind[type]=(nativeByKind[type]||0)+1;
+        return true;
+      }
+      const proxy=new Proxy(g,{
+        get(target,key){
+          const value=Reflect.get(target,key,target);if(typeof value!=='function')return value;
+          if(methods.has(key))return methods.get(key);
+          const method=(...a)=>{
+            switch(key){
+              case 'save':stack.push(clip);break;
+              case 'restore':if(stack.length)clip=stack.pop();else throw Error('Unbalanced Canvas restore');break;
+              case 'clip':clip++;break;
+              case 'beginPath':path=null;break;
+              case 'moveTo':case 'lineTo':addPath(a[0],a[1]);break;
+              case 'rect':case 'roundRect':addPath(a[0],a[1],a[2],a[3]);break;
+              case 'arc':addPath(a[0]-a[2],a[1]-a[2],a[2]*2,a[2]*2);break;
+              case 'ellipse':{const r=Math.max(Math.abs(a[2]),Math.abs(a[3]));addPath(a[0]-r,a[1]-r,2*r,2*r);break}
+              case 'arcTo':path=full;break;
+              case 'quadraticCurveTo':case 'bezierCurveTo':for(let i=0;i<a.length;i+=2)addPath(a[i],a[i+1]);break;
+              case 'fill':mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
+              case 'stroke':mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
+              case 'fillRect':markRect(a[0],a[1],a[2],a[3]);break;
+              case 'strokeRect':markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
+              case 'fillText':case 'strokeText':{
+                const m=target.measureText(String(a[0])),font=Number(/([\d.]+)px/.exec(target.font)?.[1]||20),r=m.width+font*1.5;
+                markRect(a[1]-r,a[2]-font*2,r*2,font*4,key==='strokeText'?strokeMargin():4);break;
+              }
+              case 'drawImage':{
+                if(nativeImage(a[0],a.slice(1)))return;
+                const b=imageArgs(a[0],a.slice(1));if(b)markRect(b[4],b[5],b[6],b[7]);else mark(full);break;
+              }
+              case 'putImageData':case 'clearRect':throw Error('Direct pixel mutation requires legacy Canvas fallback');
+            }
+            return value.apply(target,a);
+          };
+          methods.set(key,method);return method;
+        },
+        set(target,key,value){return Reflect.set(target,key,value,target)}
+      });
+      function append(node){flush();app.stage.addChild(node)}
+      function close(){if(!closed){while(stack.length){g.restore();stack.pop()}g.restore();closed=true}}
+      function finish(){
+        if(stack.length||clip)throw Error('Unbalanced Canvas state at frame end');
+        flush();close();app.renderer.render({container:app.stage,clear:true});
+        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},rasterSlices:rasterCursor,rasterPixels};
+      }
+      return {ctx:proxy,append,finish,abort:close,canSplit};
+    }
+    function destroy(){
+      app.stage.removeChildren();
+      for(const node of spritePool)node.destroy();
+      for(const slot of rasterPool)if(slot){slot.sprite.destroy();slot.texture.destroy(true)}
+      for(const [im,row] of sources)dropSource(im,row);
+    }
+    return {begin,destroy};
+  }
+  return Object.freeze({create,imageArgs,rect});
+})();

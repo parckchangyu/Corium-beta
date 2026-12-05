@@ -7,6 +7,7 @@ function motionCutout(cache,key,image,x,y,w,h,limit){
   if(!tile){
     tile=document.createElement('canvas');tile.width=w;tile.height=h;
     tile.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);
+    tile.coriumStaticSprite=true;tile.coriumSpriteKind=/-hulls\.webp|berths\.webp/.test(image.src||'')?'carrier':/\/vfx\//.test(image.src||'')?'vfx':'elite';
     if(cache.size>=limit)cache.delete(cache.keys().next().value);
     cache.set(key,tile);
   }
@@ -91,7 +92,7 @@ const EliteMotion=(()=>{
     for(const i of paint){
       const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
       g.save();g.transform(c[i],s[i],-s[i],c[i],xx[i],yy[i]);
-      if(typeof document==='undefined')g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);
+      if(typeof document==='undefined'||globalThis.CoriumPixi?.isRecording(g))g.drawImage(sheet,sx,sy,w,h,l-x,t-y,w,h);
       else g.drawImage(motionCutout(parts,u.id+'/'+i,sheet,sx,sy,w,h,340),l-x,t-y,w,h);g.restore();
     }
     g.restore();return true;

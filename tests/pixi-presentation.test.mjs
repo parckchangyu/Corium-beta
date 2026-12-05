@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const root=new URL('../dist/territos/v17/',import.meta.url);
+const code=p=>readFileSync(new URL(p,root),'utf8');
+test('presentation snapshots contain immutable copies and each cue is observed once',()=>{
+  const b=vm.runInNewContext(code('presentation-bridge.js')+';PresentationBridge');
+  const u={id:'U01',side:0,x:1,y:2,curhp:100,live:true};
+  const t={side:0,x:2,y:2,hp:50,carry:0};
+  const s={round:1,phase:'command',elapsed:0,captains:[u],troops:[t],corium:[300,300],site:[0,2],skillCues:[],damageCues:new Map()};
+  const before=JSON.stringify(s),first=b.sync(s,1);assert.equal(JSON.stringify(s),before);
+  assert.ok(Object.isFrozen(first)&&Object.isFrozen(first.units)&&Object.isFrozen(first.units[0].position));
+  assert.equal(first.events.filter(e=>e.type==='UNIT_APPEARED').length,2);
+  const keys=first.units.map(u=>u.key);
+  s.elapsed=.05;s.phase='action';u.x=2;u.strike={at:.05,tx:4,ty:2};t.carry=10;
+  s.skillCues.push({id:'C01',at:.05,phase:'cast',src:{x:2,y:2},x:4,y:2,side:0});
+  s.damageCues.set(u,{at:.05,amount:12,x:2,y:2});
+  const next=b.sync(s,1),types=next.events.map(e=>e.type);
+  for(const type of ['PHASE_CHANGED','UNIT_MOVED','ATTACK','CARGO_INCREASED','SKILL_CUE','DAMAGE'])assert.ok(types.includes(type),type);
+  assert.equal(next.units[0].key,keys[0]);assert.equal(first.units[0].position.x,1);
+  assert.equal(b.sync(s,1).events.length,0);
+  s.troops=[];s.fallen=[{at:.1,x:2,y:2,side:0}];s.elapsed=.1;
+  const end=b.sync(s,1);assert.equal(end.events.filter(e=>e.type==='UNIT_REMOVED').length,1);assert.equal(end.events.filter(e=>e.type==='UNIT_DEATH').length,1);
+  assert.notEqual(b.sync({...s},2).match,first.match);
+});
+test('presentation listeners can unsubscribe without changing simulation state',()=>{
+  const b=vm.runInNewContext(code('presentation-bridge.js')+';PresentationBridge',{console});
+  const s={elapsed:0,captains:[],troops:[]},before=JSON.stringify(s);
+  let count=0;const off=b.subscribe(()=>count++);b.sync(s,1);off();b.sync(s,1);
+  assert.equal(count,1);assert.equal(JSON.stringify(s),before);
+});
+test('GPU sprite geometry accepts all three Canvas drawImage signatures and affine projection',()=>{
+  const gpu=vm.runInNewContext(code('pixi-compositor.js')+';CoriumGpuDraw');
+  const im={naturalWidth:64,naturalHeight:32};
+  assert.equal(JSON.stringify(gpu.imageArgs(im,[5,6])),JSON.stringify([0,0,64,32,5,6,64,32]));
+  assert.equal(JSON.stringify(gpu.imageArgs(im,[5,6,10,12])),JSON.stringify([0,0,64,32,5,6,10,12]));
+  assert.equal(JSON.stringify(gpu.imageArgs(im,[2,3,4,5,6,7,8,9])),JSON.stringify([2,3,4,5,6,7,8,9]));
+  assert.equal(JSON.stringify(gpu.rect({a:0,b:2,c:-2,d:0,e:20,f:10},1,2,3,4)),JSON.stringify([8,12,16,18]));
+});

@@ -4,7 +4,7 @@ function roundEliteCost(amount){
 // Previously saved LAB snapshots may contain off-grid costs. Menus and battle share this roster.
 for(const unit of UNITS)unit.cost=roundEliteCost(unit.cost);
 FactionRegistry.validate();
-const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:false});
+const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:true});
 const BATTLE_STEP=.05;
 const CFG={command:30,action:15,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
@@ -1458,7 +1458,7 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
 function resize() {
   const width = c.clientWidth, height = c.clientHeight;
   if (!width || !height) return false;
-  if (!ctx) ctx = c.getContext('2d',{alpha:false});
+  if (!ctx) ctx = c.getContext('2d',{alpha:true});
   if (!ctx || ctx.isContextLost?.()) return false;
   // Budget only the world surface. Text and controls stay at the device's native density.
   const areaBudget=height<=540?440000:1350000;
@@ -1529,6 +1529,7 @@ function frame(now) {
     frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
+      globalThis.PresentationBridge?.sync(state,stage);
     }
   }
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
