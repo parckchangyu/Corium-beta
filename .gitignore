@@ -13,3 +13,4 @@ __pycache__/
 # Reproducibly vendored by npm run prepare:renderer
 /dist/assets/vendor/pixi-8.23.0.min.js
 /dist/assets/vendor/pixi-8.23.0-LICENSE.txt
+/dist/assets/native-renderer/
