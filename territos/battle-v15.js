@@ -42,7 +42,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.226',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.227',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -262,7 +262,11 @@ function movementRoutes(cp,allowFriendlyTransit=true){
 // Keep the order list on the deployed elite. A confirmed target creates one slot.
 function recordCommand(cp,key){
   const keys=cp.commands??=[];
-  if(!keys.includes(key))keys.push(key);
+  if(!keys.includes(key)){
+    // Boarding is terminal: new field orders must execute before it.
+    const terminal=keys.indexOf('withdraw');
+    if(terminal>=0&&key!=='withdraw')keys.splice(terminal,0,key);else keys.push(key);
+  }
   if(typeof Feedback!=='undefined')Feedback.order(cp,'queue',key);
 }
 function cancelCommand(cp,key){
@@ -271,6 +275,7 @@ function cancelCommand(cp,key){
   if(key==='move'){cp.route=[];cp.holdOrdered=false}
   else if(key==='attack'||key==='guard')cp.order=null;
   else if(cp.skillTargets)delete cp.skillTargets[key];
+  if(state.phase==='command'&&key!=='withdraw')revalidateWithdrawal(cp);
 }
 function plannedOrigin(cp,key){
   let pos=cp;
@@ -292,10 +297,11 @@ function planMove(cp,tile){
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'move');cp.route=route;cp.holdOrdered=!route.length;
   if(cp.order)cp.order.expected=tilePosition(plannedOrigin(cp,'attack'));
+  revalidateWithdrawal(cp);
   return true;
 }
 function hasFieldOrder(cp){
-  return Boolean(cp.commandComplete||cp.holdOrdered||cp.route.length||cp.order||cp.commands?.some(k=>k.startsWith('skill/')));
+  return Boolean(cp.commandComplete||cp.holdOrdered||cp.route.length||cp.order||cp.commands?.some(k=>k==='withdraw'||k.startsWith('skill/')));
 }
 function attackDistance(a,b){return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))}
 function attackCells(origin,range){
@@ -374,8 +380,39 @@ function planGuard(cp){
   for(const key of [...(cp.commands||[])])cancelCommand(cp,key);
   cancelCommand(cp,'move');cancelCommand(cp,'attack');recordCommand(cp,'guard');cp.order={kind:'guard'};return true;
 }
+function plannedWithdrawalBase(cp){
+  if(!cp.commands?.includes('move')||!cp.route.length)return false;
+  const site=state.events.filter(e=>e.type==='carrier'&&e.side===cp.side).at(-1)?.site??state.site[cp.side];
+  const endpoint=cp.route.at(-1),origin=plannedOrigin(cp,'withdraw');
+  const atBase=p=>valid(p.x,p.y)&&border(site).some(t=>!dist(t,p));
+  return atBase(endpoint)&&atBase(origin);
+}
+function revalidateWithdrawal(cp){
+  if(cp.commands?.includes('withdraw')&&!plannedWithdrawalBase(cp))cancelCommand(cp,'withdraw');
+}
+function canQueueWithdraw(cp){
+  return canPlan(cp)&&state.captains.includes(cp)&&!recallRemaining(cp)&&plannedWithdrawalBase(cp);
+}
+function planWithdraw(cp){
+  if(!canQueueWithdraw(cp))return false;
+  recordCommand(cp,'withdraw');return true;
+}
 function canWithdraw(cp){
   return canManageField() && cp?.live && state.captains.includes(cp) && !recallRemaining(cp) && isBaseCell(cp.side,cp);
+}
+function resolveQueuedWithdrawals(){
+  if(state.phase!=='action'||state.winner!==null)return;
+  // Settle all simultaneous damage before taking a unit off the board. A
+  // blocked route, forced displacement or carrier relocation cannot teleport it.
+  for(const cp of state.captains.slice().sort((a,b)=>a.deployment-b.deployment)){
+    if(!cp.live||currentCommand(cp)!=='withdraw')continue;
+    if(cp.stepAt!=null&&state.elapsed+1e-8<cp.stepAt+cp.stepDuration)continue;
+    if(cp.actionAt==null){cp.actionAt=state.time;if(typeof Feedback!=='undefined')Feedback.order(cp,'dispatch','withdraw')}
+    const permitted=canWithdraw(cp);
+    finishCommand(cp);
+    if(permitted)withdrawElite(cp.side,cp);
+    else motionNote(cp,'철수 불가');
+  }
 }
 function withdrawElite(side,cp){
   if(cp?.side!==side||!canWithdraw(cp))return false;
@@ -656,7 +693,7 @@ function phaseAction(){
     cp.walkIndex=0;cp.shotsFired=0;cp.windup=null;cp.missReason=null;cp.attackClosed=false;
     cp.motion=motionPlan(cp,exchanged.has(cp));
     cp.commands=(cp.commands||[]).filter(key=>key.startsWith('skill/')?cp.skillTargets?.[key]:
-      key==='move'?cp.route.length||cp.holdOrdered:cp.order?.kind===key);
+      key==='move'?cp.route.length||cp.holdOrdered:key==='withdraw'||cp.order?.kind===key);
     if(cp.route.length&&!cp.exchangeLeader&&!cp.commands.includes('move'))(cp.commands??=[]).unshift('move');
     if(cp.order)recordCommand(cp,cp.order.kind);
     cp.actionIndex=0;cp.actionAt=null;cp.exchangeAt=null;cp.skillStarted=false;cp.nextMoveAt=0;cp.commandTransition=null;
@@ -673,7 +710,7 @@ function phaseAction(){
   const queued=state.captains.filter(cp=>cp.live).map(cp=>cp.commands||[]);
   const onlyGuard=queued.some(keys=>keys.includes('guard'))&&queued.every(keys=>keys.every(key=>key==='guard'));
   state.actionMinimum=onlyGuard?volleyWindow:0;
-  state.actionBudget=Math.max(volleyWindow,...state.captains.filter(cp=>cp.live).map(cp=>(cp.commands||[]).reduce((sum,key)=>sum+(key==='move'?3:key==='attack'?volleyWindow:key==='guard'?0:Math.max(0,FieldAbilities.skillFor(cp,key.slice(6))?.castTime||0)+BATTLE_STEP)+2*BATTLE_STEP,0)));
+  state.actionBudget=Math.max(volleyWindow,...state.captains.filter(cp=>cp.live).map(cp=>(cp.commands||[]).reduce((sum,key)=>sum+(key==='move'?3:key==='attack'?volleyWindow:key==='guard'||key==='withdraw'?0:Math.max(0,FieldAbilities.skillFor(cp,key.slice(6))?.castTime||0)+BATTLE_STEP)+2*BATTLE_STEP,0)));
   state.actionDeadline=Math.max(CFG.actionSafety,state.actionBudget+5);state.left=state.actionBudget;
   state.nextSkillThink=0;state.step=0;state.nextStep=0;state.repairing=false;
   const slots=[0,1].map(side=>scheduleAlliedMoves(state.captains.filter(cp=>cp.live&&cp.side===side)));
@@ -827,12 +864,6 @@ function end(){
   if(state.carrierHP.some(hp=>hp<=0)){
     state.winner=state.carrierHP.every(hp=>hp<=0)?2:state.carrierHP[0]<=0?1:0;
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
-  }
-  const fallen=state.captainLoss||0;
-  if(fallen){
-    const defeated=fallen|(state.carrierHP[0]<=0?1:0)|(state.carrierHP[1]<=0?2:0);
-    state.winner=defeated===3?2:defeated===1?1:0;
-    state.endReason=fallen===3?'both-captains-lost':defeated===3?'mutual-elimination':'captain-fallen';
   }
   state.phase='ended';
   resultStarted=performance.now();
@@ -995,7 +1026,6 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
 function leaveBody(unit,source) {
   if(unit.fell)return;
   unit.fell=true;
-  if(unit.isSquadCaptain&&unit.curhp<=0)state.captainLoss=(state.captainLoss||0)|(1<<unit.side);
   const pos=CombatArt.position(unit,state.elapsed),from=CombatArt.position(source,state.elapsed);
   state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,
     duration:unit.id?4.2:3.2,hold:unit.id?2.05:1.4,id:unit.id,side:unit.side,
@@ -1079,7 +1109,6 @@ function settleHits(hits){
     if(!target.id){state.lostCargo+=target.carry-(state.corium[source.side]-before);target.carry=0}
   }
   for(const side of lostCrew)distributeTroopers(side);
-  if(state.captainLoss&&state.winner===null)end();
 }
 function contactElite(t,elite,batch,hits){
   if(state.phase!=='action')return;
@@ -1388,6 +1417,9 @@ function advanceQueuedCommand(cp,hits,movers,deferredAttacks){
       if(cp.stepAt!=null&&state.elapsed+1e-8<cp.stepAt+cp.stepDuration)return;
     }else if(cmd==='guard'){
       commandIntercepts(hits,[cp]);return;
+    }else if(cmd==='withdraw'){
+      // The terminal boarding command is settled after all this tick's damage.
+      return;
     }else{
       const id=cmd.slice(6);
       if(!cp.skillStarted)cp.skillStarted=FieldAbilities.request(cp.side,cp,cp.skillTargets[cmd],id);
@@ -1514,6 +1546,7 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
   if(state.passiveCues.length&&state.elapsed-state.passiveCues[0].at>1.1)state.passiveCues=state.passiveCues.filter(c=>state.elapsed-c.at<=1.1);
   state.troops=state.troops.filter(t=>t.hp>0);
   if(state.carrierHP.some(hp=>hp<=0)||state.corium.some(v=>v>=CFG.goal)){end();return}
+  resolveQueuedWithdrawals();
   if(state.phase==='command'){
     if(state.left<26&&!state.ready[1])AIplan();
     if((state.ready[0]&&state.ready[1])||state.left<=0)phaseAction();
@@ -1522,7 +1555,6 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
     state.castQueue.length=0;
     RegionEnvironment.finish();
-    if(state.captainLoss){end();return}
     if(state.round>=CFG.roundLimit){end();return}
     commandStart();
   }
@@ -1659,7 +1691,7 @@ function handleTap(x,y) {
       const mid=marks.reduce((sum,p)=>({x:sum.x+p.x/4,y:sum.y+p.y/4}),{x:0,y:0});
       if (Math.hypot(mid.x-x,mid.y-y)<Math.max(20,22*viewEnv().scale)) {
         state.events=state.events.filter(event=>event.type!=='carrier'||event.side!==0);
-        state.events.push({type:'carrier',side:0,site});hidePanels();uiSound('confirm');toast('부두 '+ 'ABCD'[site]+' 이동 예약');return;
+        state.events.push({type:'carrier',side:0,site});for(const cp of state.captains)if(cp.live&&cp.side===0)revalidateWithdrawal(cp);hidePanels();uiSound('confirm');toast('부두 '+ 'ABCD'[site]+' 이동 예약');return;
       }
     }
   }

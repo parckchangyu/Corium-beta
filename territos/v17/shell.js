@@ -219,7 +219,7 @@ function battleSummary(match,viewSide=match.viewSide||0){
   });
   const win=match.winner===viewSide,tie=match.winner===2,duel=match.matchMode==='duel';
   const title=tie?'무승부':duel?(win?'대전 승리':'대전 패배'):(win?'미션 성공':'미션 실패');
-  const reason=match.endReason==='captain-fallen'?(win?'적 캡틴 전사':'아군 캡틴 전사'):match.endReason==='both-captains-lost'?'양측 캡틴 동시 전사':match.endReason==='mutual-elimination'?'양측 동시 격멸':match.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':match.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):match.endReason?.startsWith('round-score')?'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
+  const reason=match.endReason==='both-carriers-lost'?'양측 캐리어 동시 격침':match.endReason==='carrier-destroyed'?(win?'적 캐리어 격침':'아군 캐리어 격침'):match.endReason?.startsWith('round-score')?'라운드 종료 · 보유 코리움 판정':'목표 코리움 도달';
   return {sides,win,tie,duel,title,reason};
 }
 function showOutcomePopup(){

@@ -330,7 +330,7 @@ function payAttempt(attempt){
 }
 async function settleMatch(match){
   const attempt=match.attempt;
-  if(match.winner!==0||!(match.endReason==='captain-fallen'&&match.captainLoss===2||match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||attempt.mode!=='campaign'||match.settling||match.receipt)return;
+  if(match.winner!==0||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||attempt.mode!=='campaign'||match.settling||match.receipt)return;
   match.settling=true;cachePending(attempt);
   try{
     const receipt=await payAttempt(attempt);

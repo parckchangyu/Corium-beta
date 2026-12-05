@@ -216,7 +216,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&inspectedEffect)clo
 
 function updateSlots(){
   const list=state.captains.filter(u=>u.side===0&&u.live);
-  const marks=u=>state.phase!=='command'?'':u.commandComplete?'✓':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?.kind==='guard'?'⛨':u.order?'◎':'');
+  const marks=u=>state.phase!=='command'?'':u.commandComplete?'✓':(u.route?.length?'↗':u.holdOrdered?'✓':'')+(u.order?.kind==='guard'?'⛨':u.order?'◎':'')+(u.commands?.includes('withdraw')?'↩':'');
   const indicators=list.map(slotConditions);
   const health=u=>u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
   const key=list.map((u,i)=>[u.id,marks(u),Math.ceil(u.curhp),health(u),indicators[i].map(e=>e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
@@ -481,8 +481,8 @@ function syncCaptain(){
   const m=$('modal'),health=m.querySelector('[data-health]');if(!health)return;
   const hp=Math.ceil(cp.curhp)+' / '+cp.hp;if(health.textContent!==hp)health.textContent=hp;
   const first=state.phase==='action'?(cp.actionIndex||0):0;
-  for(const button of m.querySelectorAll('[data-mode],[data-skills]')){
-    const key=button.dataset.mode||'skill/'+button.dataset.skills;
+  for(const button of m.querySelectorAll('[data-mode],[data-skills],[data-recall]')){
+    const key=button.hasAttribute('data-recall')?'withdraw':button.dataset.mode||'skill/'+button.dataset.skills;
     const index=cp.commands?.indexOf(key,first)??-1;
     const label=button.dataset.baseLabel??=(button.getAttribute('aria-label')||{move:'이동',attack:'공격',guard:'경계'}[key]||key);
     const order=index<0?'':String(index-first+1);
@@ -503,7 +503,9 @@ function syncCaptain(){
   const done=m.querySelector('.unitDone');if(done)done.disabled=state.ready[0]||state.pause;
   const recall=m.querySelector('[data-recall]');
   if(recall){
-    recall.disabled=!canWithdraw(cp);
+    const queued=cp.commands?.slice(first).includes('withdraw');
+    const moving=cp.commands?.includes('move')&&cp.route.length>0;
+    recall.disabled=state.phase==='command'?(queued?!canPlan(cp):moving?!canQueueWithdraw(cp):!canWithdraw(cp)):(queued||!canWithdraw(cp));
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
       if(!button)continue;
@@ -513,7 +515,7 @@ function syncCaptain(){
     }
     const rounds=recallRemaining(cp);
     recall.querySelector('span').textContent=rounds?'철수 · '+rounds+'R':'철수';
-    recall.title=rounds?'다시 철수까지 '+rounds+'라운드':'베이스에서 즉시 철수';
+    recall.title=rounds?'다시 철수까지 '+rounds+'라운드':queued?(state.phase==='command'?'철수 예약 취소':'이동 후 철수 예약됨'):state.phase==='command'&&moving?'아군 베이스 도착 후 철수':'베이스에서 즉시 철수';
   }
   for(const btn of m.querySelectorAll('[data-skills]')){
     const s=FieldAbilities.status(cp,btn.dataset.skills,state.phase==='command');
@@ -562,7 +564,15 @@ function renderCaptain(){
   modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfoHold);
   const recall=modal.querySelector('[data-recall]');
   if(recall)recall.onclick=()=>{
-    if(!withdrawElite(0,cp))return;
+    if(state.phase==='command'){
+      if(cp.commands?.includes('withdraw')){
+        if(!canPlan(cp))return;cancelCommand(cp,'withdraw');syncCaptain();updateSlots();uiSound('confirm');return;
+      }
+      if(cp.commands?.includes('move')&&cp.route.length){
+        if(!planWithdraw(cp))return;syncCaptain();updateSlots();Feedback.confirm(recall);uiSound('confirm');return;
+      }
+    }
+    if(cp.commands?.slice(cp.actionIndex||0).includes('withdraw')||!withdrawElite(0,cp))return;
     hidePanels();toast(cp.name+' 철수'+(state.phase==='command'?' · 다음 커맨드부터 출격':''));updateHUD();
   };
   for(const button of modal.querySelectorAll('[data-skills]'))button.onclick=()=>{
