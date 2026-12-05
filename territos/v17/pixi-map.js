@@ -64,7 +64,7 @@ globalThis.CoriumPixi=(()=>{
       input.parentNode.insertBefore(display,input);
       const ownedDisplay=display;
       display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(display===ownedDisplay&&mode==='pixi')fallback('WebGL context lost',true)},{once:true});
-      compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
+      compositor=globalThis.CoriumGpuDraw.create(P,app,{strict:query.get('renderer')==='pixi-strict'});vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
       if(preview)globalThis.dispatchEvent(new Event('corium-pixi-ready'));
     }).catch(fallback);
   }
