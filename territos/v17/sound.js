@@ -146,7 +146,7 @@ const FieldSound = (() => {
       limiter.connect(ctx.destination);
       master.disconnect();master.connect(limiter);
       graph={ctx,master,music,bass,limiter,routed:new WeakSet()};return graph;
-    }catch(error){console.warn('[CORIUM audio mixer]',error);return null}
+    }catch(error){try{master.disconnect();master.connect(ctx.destination)}catch{}console.warn('[CORIUM audio mixer]',error);return null}
   }
   // A tiny version-pinned adapter for WebAudio BGM channel EQ. If a future
   // Howler build changes its internal gain node, ordinary playback still works.
@@ -160,7 +160,7 @@ const FieldSound = (() => {
         node.disconnect();node.connect(m.music);m.routed.add(node);
       }
       return true;
-    }catch(error){console.warn('[CORIUM audio EQ bypass]',error);return false}
+    }catch(error){try{const node=howl._soundById?.(id)?._node;node?.disconnect();node?.connect(m.master)}catch{}console.warn('[CORIUM audio EQ bypass]',error);return false}
   }
   function musicPhase(phase){
     const m=mixer();
@@ -214,13 +214,16 @@ const FieldSound = (() => {
     const howl=new Howl({src:['data:audio/wav;base64,'+btoa(binary)],format:['wav'],sprite:sprites,volume:0,preload:true,pool:4,
       onplayerror:id=>{errors++;finishLayer(howl,id)}});return howl;
   }
+  function prepare(){
+    if(!allowed()||mute)return;
+    try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown'])}catch{errors++}
+  }
   function unlock(){
     if(!allowed())return Promise.resolve(false);
     gesture=true;
     try{
       Howler.volume(.70);
-      if(!mute)makeBank();
-      if(!phaseBank&&!mute)phaseBank=synthBank(['phaseUp','phaseDown']);
+      prepare();
       mixer();
       // Howler installs its own mobile unlock and resumes on play. Resuming its
       // existing context here also covers interruption recovery on Safari.
@@ -245,7 +248,7 @@ const FieldSound = (() => {
     last.clear();
   }
   function play(kind,pan=0){
-    if(mute||!gesture||!allowed()||document.hidden)return false;
+    if(mute||!gesture||!allowed()||document.hidden||window.matchMedia?.('(orientation: portrait)').matches)return false;
     const at=now(),mix=movementMix[kind],battle=combat.has(kind)||!!mix,work=Object.hasOwn(workGap,kind);
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
     let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
@@ -322,7 +325,7 @@ const FieldSound = (() => {
   }
   function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
     context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:[...active].reduce((n,v)=>n+v.layers.size,0),played,dropped,stolen,errors,limiter:!!graph}}
-  return {unlock,play,silence,routeMusic,musicPhase,setLevels,status};
+  return {prepare,unlock,play,silence,routeMusic,musicPhase,setLevels,status};
 })();
 const FieldMusic=(()=>{
   const key='beta_corium_music_v17',fadeMs=1400;
@@ -426,9 +429,9 @@ const FieldMusic=(()=>{
     if(gesture)authorized=true;
     if(!canAudio())return;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
-    if(!enabled||document.hidden||window.matchMedia?.('(orientation: portrait)').matches||(inMatch&&state?.pause)){
-      suspend();return;
-    }
+    const blocked=document.hidden||window.matchMedia?.('(orientation: portrait)').matches||(inMatch&&state?.pause);
+    if(blocked){if(awake)FieldSound.silence();suspend();return}
+    if(!enabled){suspend();return}
     const next=inMatch?sectorFor(stage).music:'first-light',mode=inMatch?state?.phase:null;
     const transition=awake&&wanted===next&&phase&&mode&&phase!==mode;
     const changed=mode!==phase;
@@ -454,7 +457,7 @@ const FieldMusic=(()=>{
   function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
   return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,duck,refreshLevels,status};
 })();
-document.addEventListener('DOMContentLoaded',()=>FieldMusic.update(),{once:true});
+document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)FieldSound.silence();FieldMusic.update()});
 window.addEventListener('pagehide',()=>{FieldSound.silence();FieldMusic.suspend()});
 window.addEventListener('pageshow',()=>FieldMusic.update());
