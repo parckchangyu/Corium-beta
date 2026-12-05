@@ -100,6 +100,8 @@ globalThis.CoriumPixi=(()=>{
     for(let side=0;side<4;side++){
       const a=ring[side],b=ring[(side+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),points=[];
       for(let i=0;i<=segments;i++){
+        if(i===0){points.push(a.slice());continue}
+        if(i===segments){points.push(b.slice());continue}
         const t=i/segments,mid=Math.abs(t-.5)<.25;
         const swell=mid?0:Math.sin(Math.PI*t)*(.16+.13*Math.sin(i*2.73+side*1.8+stage*.71));
         points.push([a[0]+dx*t+dy/len*swell,a[1]+dy*t-dx/len*swell]);
@@ -193,7 +195,7 @@ globalThis.CoriumPixi=(()=>{
     const lip=new P.Graphics();board.addChild(lip);
     const rampUnderlay=new P.Graphics();board.addChild(rampUnderlay);
     const ramps=[];
-    for(let side=0;side<4;side++)for(const span of [[1.5,5.5,-.02,.29],[3.10,3.90,.29,.86]])ramps.push({side,span,m:mesh(board,dock)});
+    for(let side=0;side<4;side++)for(const span of (shore?[[1.5,5.5,-.02,.29],[3.10,3.90,.29,.86]]:[[1.56,5.44,-.02,.29],[3.18,3.82,.29,.86]]))ramps.push({side,span,m:mesh(board,dock)});
     const rampTrim=new P.Graphics();board.addChild(rampTrim);
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
