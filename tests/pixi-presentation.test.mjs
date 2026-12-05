@@ -197,3 +197,34 @@ test('directional rig registration rejects incomplete or invalid atlases and pre
   }
   assert.equal(rig.directionalCacheSize(),24);
 });
+
+test('coastal orthographic art keeps a full 8x8 top and four unobstructed berth margins',()=>{
+  const map=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  for(let stage=1;stage<=5;stage++){
+    const sides=map.coastalOutline(stage,12);
+    assert.equal(sides.length,4);
+    for(let i=0;i<4;i++){
+      assert.equal(sides[i].length,13);
+      assert.deepEqual(Array.from(sides[i].at(-1)),Array.from(sides[(i+1)%4][0]));
+      for(const [x,y] of sides[i]){
+        assert.ok(Math.max(Math.abs(x-3.5),Math.abs(y-3.5))>=4.22-1e-9);
+        assert.ok(Math.max(Math.abs(x-3.5),Math.abs(y-3.5))<=4.52);
+      }
+      // The central four tiles' dock access is not narrowed by coastline relief.
+      for(const [x,y] of sides[i].slice(4,9))assert.ok(Math.abs(Math.max(Math.abs(x-3.5),Math.abs(y-3.5))-4.22)<1e-8);
+    }
+  }
+});
+test('world-projected coastal water has a stable tile origin and covers the viewport at every camera angle',()=>{
+  const {waterLayout}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  for(const rotation of [0,.37,1,1.68,2,3,3.91])for(const scale of [.15,.62,1.8]){
+    const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a),e={scale,plane(x,y){return {x:447+32+42*scale*((x-3.5)*(c+s)+(y-3.5)*(s-c)),y:178-49+23*scale*((x-3.5)*(c-s)+(y-3.5)*(c+s))}}};
+    const q=waterLayout(e,844,390,54),det=q.a*q.d-q.b*q.c;
+    assert.ok(det>0);
+    assert.ok(q.left%8===0&&q.top%8===0);
+    for(const [x,y] of [[0,0],[844,0],[844,390],[0,390]]){
+      const u=x-q.origin.x,v=y-q.origin.y,wx=(q.d*u-q.c*v)/det,wy=(q.a*v-q.b*u)/det;
+      assert.ok(wx>=0&&wx<=q.right-q.left&&wy>=0&&wy<=q.bottom-q.top);
+    }
+  }
+});

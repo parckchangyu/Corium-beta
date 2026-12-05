@@ -7,9 +7,28 @@
       "rights": "CORIUM 프로젝트 자체 제작 지오메트리와 모션",
       "use": "세력별 채굴 도구와 광석 운반구. 채굴 16포즈, 화물 들어 올리기 4단계, 보행 8포즈를 기존 픽셀 렌더러에서 생성해 캐시한다.",
       "inputs": "게임의 진행률·운반량·이동 보간·진행 방향. 원본 이미지, 외부 모델, 모션캡처, 생성 프롬프트 사용 없음"
+    },
+    {
+      "source": "tools/art/bake-native-renderer.py coastal_prop()",
+      "rights": "CORIUM 프로젝트 자체 제작 도형·픽셀 스프라이트",
+      "use": "해안 5개 전장의 독립 암석, 보라색 결정 광산, 소형 장식; 기존 128px 셀과 바닥 앵커 유지",
+      "inputs": "고정 정투영 42:23, 시각용 결정론적 시드; 게임 상태 변경 없음"
     }
   ],
   "groups": [
+    {
+      "id": "coastal-orthographic-remaster-v1",
+      "files": [
+        "dist/territos/v17/terrain/coastal-materials-remaster-v1.webp"
+      ],
+      "source": "ChatGPT ImageGen 2×2 material atlas, gen_id 0ec90d2a-3746-4540-b400-d61e82a2708b. Generated in CORIUM design session. Each material cropped with 4px safety margin; BOX 128×128; 40-color palette, no dithering, WebP q45 method6.",
+      "rights": "CORIUM 프로젝트용 생성·가공 원화",
+      "prompt": "design/prompts/coastal-orthographic-remaster-v1.md",
+      "use": "Natural sand/grass, front-facing rock strata, overhead ocean, overhead timber; world-projected GPU meshes. No baked board, carriers, HUD or gameplay objects.",
+      "sha256": {
+        "dist/territos/v17/terrain/coastal-materials-remaster-v1.webp": "29c51663cd8d9341a2efaaadad55b27e8c289a3bff1d9cd6cda28fab66e7e75e"
+      }
+    },
     {
       "id": "native-renderer-glyphs",
       "generated": true,

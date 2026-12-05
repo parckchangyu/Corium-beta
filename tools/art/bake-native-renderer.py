@@ -33,7 +33,7 @@ def source_files():
     text = sorted(p for p in (DIST / "territos").rglob("*.js") if p.is_file())
     images = [ART / (name + ".webp") for name in (
         "regional-materials-v2", "coastal-materials-v2", "inland-environment-v3",
-        "coastal-diorama-v4", "regional-diorama-v4")]
+        "coastal-diorama-v4", "regional-diorama-v4", "coastal-materials-remaster-v1")]
     images += [ART / "regions" / (region + "-" + kind + ".webp")
                for region in REGIONS for kind in ("edge", "objects")]
     images += [DIST / "territos/v17/figures" / (name+".webp")
@@ -98,11 +98,110 @@ def skin(image):
     small.putdata(out)
     return small.resize(image.size, NEAREST)
 
+def seamless_water(source):
+    # Blend only the small wrap seam, then snap colors to deliberate pixel clusters.
+    # No mirrored quadrants or perspective horizon.
+    image=source.copy().convert("RGB")
+    w,h=image.size
+    for axis in (0,1):
+        original=image.copy()
+        a=original.load();p=image.load();n=(w,h)[axis];other=(h,w)[axis]
+        for i in range(5):
+            t=(5-i)/10
+            for k in range(other):
+                l=(i,k) if axis==0 else (k,i)
+                r=(n-1-i,k) if axis==0 else (k,n-1-i)
+                p[l]=tuple(round(x*(1-t)+y*t) for x,y in zip(a[l],a[r]))
+                p[r]=tuple(round(x*(1-t)+y*t) for x,y in zip(a[r],a[l]))
+    return image.quantize(64,dither=Image.Dither.NONE).convert("RGBA")
+
+def coastal_prop(col,level,decoration=False):
+    # Pixel-rendered 3D-like sprite silhouettes, independent of the board.
+    # The 42:23 world basis matches world.js, and the original foot anchor is
+    # retained: 64px source x=32, y=62.5 -> the 128px atlas x=64, y=125.
+    import random
+    rng=random.Random(1701+col*127+level*39+(333 if decoration else 0))
+    image=Image.new("RGBA",(64,64),(0,0,0,0))
+    d=ImageDraw.Draw(image)
+    def pt(u,v,z=0):
+        return (round(32+(u-v)*21),round(55+(u+v)*11.5-z*21))
+    def poly(vertices,color,outline=None):
+        d.polygon([pt(*p) for p in vertices],fill=color,outline=outline)
+    def rock(u,v,r,h,seed=0):
+        angles=[i*math.pi/3+seed for i in range(6)]
+        base=[(u+math.cos(a)*r,v+math.sin(a)*r,0) for a in angles]
+        upper=[(u+math.cos(a)*r*.72,v+math.sin(a)*r*.72,h*(.76+.17*rng.random())) for a in angles]
+        shades=["#a79c8b","#807a7b","#696674","#555768","#79717a","#b1a28e"]
+        faces=[]
+        for i in range(6):
+            j=(i+1)%6
+            if pt(*base[j])[0]<pt(*base[i])[0]:
+                faces.append((sum(base[i][:2])+sum(base[j][:2]),[base[i],base[j],upper[j],upper[i]],shades[i]))
+        for _,face,color in sorted(faces,key=lambda a:a[0]):
+            poly(face,color,"#4f4c52")
+        poly(upper,"#c2af91","#776f68")
+        # Small plane facets and cracks stay within the rock silhouette.
+        poly([upper[0],upper[1],(u,v,h*.81)],"#d6c0a0")
+        poly([upper[3],upper[4],(u,v,h*.81)],"#928a81")
+        p=pt(*upper[3]);q=pt(u,v,h*.81);d.line([p,q],fill="#756e6c",width=1)
+    def crystal(u,v,r,h):
+        angles=[i*math.pi/3+.27 for i in range(6)]
+        base=[(u+math.cos(a)*r,v+math.sin(a)*r,.04) for a in angles]
+        upper=[(u+math.cos(a)*r*.83,v+math.sin(a)*r*.83,h*.73) for a in angles]
+        tip=(u-r*.19,v-r*.08,h)
+        colors=["#9853dc","#642d9e","#4b276f","#7c42c6","#bc83fa","#b46ef1"]
+        faces=[]
+        for i in range(6):
+            j=(i+1)%6
+            if pt(*base[j])[0]<pt(*base[i])[0]:
+                faces.append((sum(base[i][:2])+sum(base[j][:2]),i,j))
+        for _,i,j in sorted(faces):
+            poly([base[i],base[j],upper[j],upper[i]],colors[i],"#653786")
+            poly([upper[i],upper[j],tip],["#e5b9ff","#ad72f1","#8051d8","#b473ef","#e0b4ff","#f2d4ff"][i])
+        i=min(range(6),key=lambda k:pt(*upper[k])[0])
+        d.line([pt(*base[i]),pt(*upper[i]),pt(*tip)],fill="#e9bfff",width=1)
+        d.line([pt(*upper[(i+1)%6]),pt(*tip)],fill="#fff0ff",width=1)
+    if decoration:
+        if col%2==0:
+            r=.31;h=.34
+            b=[(-r,-r,0),(r,-r,0),(r,r,0),(-r,r,0)]
+            t=[(x,y,h) for x,y,z in b]
+            poly([b[1],b[2],t[2],t[1]],"#8b633b","#453a31")
+            poly([b[2],b[3],t[3],t[2]],"#5f492d","#453a31")
+            poly(t,"#cfaa69","#795b39")
+            poly([(-.08,-r,h+.01),(.08,-r,h+.01),(.08,r,h+.01),(-.08,r,h+.01)],"#817b66")
+        else:
+            for k in range(7):
+                u=rng.uniform(-.27,.2);v=rng.uniform(-.22,.25)
+                a=pt(u,v);b=pt(u+rng.uniform(-.12,.12),v-.04,rng.uniform(.22,.42))
+                d.line([a,b],fill=rng.choice(["#627435","#8c9b49","#a2a65b"]),width=2)
+    elif col==4:
+        rock(-.05,-.09,.64,.26,0.1)
+        for u,v,r,h in [(-.29,-.18,.17,.84),(.25,-.22,.18,1.03),(-.18,.14,.22,1.60),(.35,.19,.13,.68),(.04,.37,.14,.57)]:
+            crystal(u,v,r,h)
+        for u,v,r,h in [(-.33,.32,.19,.20),(.39,.16,.15,.17),(.06,.40,.18,.20)]:
+            rock(u,v,r,h)
+    else:
+        h=(.92+.08*col)*(1-.27*min(level,2))
+        for u,v,r,rh in [(-.32,-.19,.29,h*.54),(.21,-.28,.26,h*.68),(-.03,.01,.52,h),(.32,.23,.24,h*.48),(-.25,.28,.22,h*.38)]:
+            rock(u,v,r,rh,.18*col)
+        # moss flecks near the foot, far below the obstruction silhouette
+        for k in range(6):
+            a=pt(rng.uniform(-.44,.44),rng.uniform(.14,.42),.07)
+            d.point(a,fill=rng.choice(["#777e46","#92935b","#b5ad75"]))
+    return image.resize((128,128),NEAREST)
+
 def terrain(folder):
     regional = read(ART / "regional-materials-v2.webp")
     coastal = read(ART / "coastal-materials-v2.webp")
     inland = read(ART / "inland-environment-v3.webp")
     shore = read(ART / "coastal-diorama-v4.webp")
+    coastal_art = read(ART / "coastal-materials-remaster-v1.webp")
+    assert coastal_art.size == (256,256)
+    sand = crop(coastal_art,0,0,128,128)
+    cliff = crop(coastal_art,128,0,128,128)
+    ocean = seamless_water(crop(coastal_art,0,128,128,128))
+    timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
     assert regional.size == coastal.size == (384,384)
     assert inland.size == (1152,768) and shore.size == boards.size == (768,768)
@@ -113,14 +212,14 @@ def terrain(folder):
         sprite_cells(original, 384, 1, old)
         edge = Image.new("RGBA", (512,512))
         if idx == 0:
-            edge.paste(crop(coastal,192,0,192,192,(512,256)), (0,0))
-            edge.paste(crop(coastal,192,192,192,192,(512,128)), (0,256))
-            edge.paste(crop(old,0,384,512,128), (0,384))
-            floor = crop(coastal,0,192,192,192,(512,512))
-            wall = crop(shore,384,0,384,384)
-            dock = crop(shore,384,384,384,384)
-            sky = crop(shore,0,384,384,384)
-            save(sky, folder, "quay-sky.webp")
+            edge.paste(cliff.resize((512,256),NEAREST), (0,0))
+            edge.paste(timber.resize((512,128),NEAREST), (0,256))
+            for i in range(4):
+                edge.paste(coastal_prop(i,0,decoration=True), (i*128,384))
+            floor = ocean.resize((512,512),NEAREST)
+            wall = cliff
+            dock = timber
+            save(ocean, folder, "quay-sky.webp")
         else:
             edge.paste(crop(inland,(idx-1)*384,0,384,384,(512,256)), (0,0))
             edge.paste(crop(old,0,256,512,256), (0,256))
@@ -134,10 +233,23 @@ def terrain(folder):
         objects = read(ART / "regions" / (region+"-objects.webp"))
         assert objects.width == 640 and objects.height in (128,256,384), region
         baked = Image.new("RGBA", objects.size)
-        sprite_cells(objects,0,objects.height//128,baked)
+        if idx==0:
+            # Keep the existing 5-column/128px frame and damage-row contract.
+            for row in range(objects.height//128):
+                for col in range(5):
+                    baked.paste(coastal_prop(col,row),(col*128,row*128))
+        else:
+            sprite_cells(objects,0,objects.height//128,baked)
         save(baked,folder,region+"-objects.webp")
         for i, (ox,oy,extent) in enumerate(VARIANTS):
             stage=idx*5+i+1
+            if idx==0:
+                ox,oy,n=VARIANTS[i]
+                n=math.floor(128*n)
+                patch=crop(sand,math.floor(ox*128),math.floor(oy*128),n,n)
+                save(patch.resize((896,896),NEAREST),folder,f"ground-{stage:02}.webp")
+                save(patch,folder,f"board-{stage:02}.webp")
+                continue
             x,y=(idx%2)*192,(idx//2)*192
             n=math.floor(192*extent)
             save(crop(coastal if idx==0 else regional,x+math.floor(ox*192),y+math.floor(oy*192),n,n,(896,896)),folder,f"ground-{stage:02}.webp")

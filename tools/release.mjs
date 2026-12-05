@@ -73,7 +73,8 @@ async function gameFiles(dir){
   ]:[];
   const pixi=html.includes('v17/pixi-map.js')?[
     'territos/v17/pixi-map.js','territos/v17/pixi-vfx.js','territos/v17/pixi-compositor.js','territos/v17/presentation-bridge.js','assets/vendor/pixi-8.23.0.min.js','assets/vendor/pixi-8.23.0-LICENSE.txt',
-    'territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp'
+    'territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp',
+    'territos/v17/terrain/coastal-materials-remaster-v1.webp'
   ]:[];
   const howler=html.includes('assets/vendor/howler-2.2.4.min.js')?['assets/vendor/howler-2.2.4.min.js','assets/vendor/howler-2.2.4-LICENSE.txt']:[];
   const soundAssets=[];

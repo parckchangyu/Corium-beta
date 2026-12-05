@@ -3,7 +3,7 @@
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./assets/native-renderer/';
   const styles={
-    quay:{depth:64,base:0x063b49,stone:0x705664,tint:0xf5dfc7,grid:0x764f47},
+    quay:{depth:54,base:0x07364c,stone:0x776852,tint:0xf5dfc7,grid:0x4d563d},
     quarry:{depth:104,base:0x38232e,stone:0x8d473d,tint:0xf0c5a9,grid:0x713c31},
     grove:{depth:96,base:0x153831,stone:0x645039,tint:0xd5ddad,grid:0x33492c},
     core:{depth:116,base:0x201c38,stone:0x453353,tint:0xd6c6ea,grid:0x827096}
@@ -16,7 +16,7 @@ globalThis.CoriumPixi=(()=>{
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'orthographic-v1':null,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -93,6 +93,73 @@ globalThis.CoriumPixi=(()=>{
   const ring=[[-.72,-.72],[7.72,-.72],[7.72,7.72],[-.72,7.72]];
   const atSide=(side,t,d)=>[[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side];
   const project=(e,x,y,z=0)=>{const p=e.plane(x,y);return {x:p.x,y:p.y-z*e.scale}};
+  // Terrain art uses the exact same affine world basis as tactical picking.
+  // Never rotate a screen-space painting or perspective background under the board.
+  function coastalOutline(stage,segments=12){
+    const sides=[];
+    for(let side=0;side<4;side++){
+      const a=ring[side],b=ring[(side+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),points=[];
+      for(let i=0;i<=segments;i++){
+        const t=i/segments,mid=Math.abs(t-.5)<.25;
+        const swell=mid?0:Math.sin(Math.PI*t)*(.16+.13*Math.sin(i*2.73+side*1.8+stage*.71));
+        points.push([a[0]+dx*t+dy/len*swell,a[1]+dy*t-dx/len*swell]);
+      }
+      sides.push(points);
+    }
+    return sides;
+  }
+  function waterLayout(e,w,h,depth,span=8){
+    const o=project(e,0,0,-depth),x=project(e,1,0,-depth),y=project(e,0,1,-depth);
+    const a=x.x-o.x,b=x.y-o.y,c=y.x-o.x,d=y.y-o.y,det=a*d-b*c;
+    if(Math.abs(det)<1e-8)throw Error('Invalid orthographic water basis');
+    const corners=[[0,0],[w,0],[w,h],[0,h]].map(([sx,sy])=>{
+      const u=sx-o.x,v=sy-o.y;return {x:(d*u-c*v)/det,y:(a*v-b*u)/det};
+    });
+    const left=Math.floor(Math.min(...corners.map(p=>p.x))/span)*span-span;
+    const right=Math.ceil(Math.max(...corners.map(p=>p.x))/span)*span+span;
+    const top=Math.floor(Math.min(...corners.map(p=>p.y))/span)*span-span;
+    const bottom=Math.ceil(Math.max(...corners.map(p=>p.y))/span)*span+span;
+    return {a,b,c,d,left,right,top,bottom,origin:project(e,left,top,-depth),span};
+  }
+  function fan(root,tex,points,minX,minY,width,height){
+    const uvs=new Float32Array((points.length+1)*2),idx=[];
+    const cx=points.reduce((a,p)=>a+p[0],0)/points.length,cy=points.reduce((a,p)=>a+p[1],0)/points.length;
+    uvs.set([(cx-minX)/width,(cy-minY)/height],0);
+    points.forEach(([x,y],i)=>{uvs.set([(x-minX)/width,(y-minY)/height],(i+1)*2);idx.push(0,i+1,(i+1)%points.length+1)});
+    return {node:mesh(root,tex,points.length+1,uvs,new Uint32Array(idx)),points:[[cx,cy],...points]};
+  }
+  // Reefs are independent orthographic geometry outside all playable and docking
+  // coordinates. They use the authored stone/ground materials, never a second board.
+  const reefSites=[[-5.8,-4.2,.74,24],[1.1,-6.8,.55,13],[8.5,-7.7,1.05,33],[13.4,-2.4,.64,17],
+    [15.8,5.8,.9,25],[11.9,12.7,1.1,32],[4.4,15.1,.54,13],[-3.8,13.8,.83,27],[-8.9,7.2,.63,19],[-11.6,1.3,1.0,28]];
+  function buildReefs(P,root,ground,wall,stage){
+    return reefSites.map(([x,y,r,height],n)=>{
+      const group=new P.Container(),foam=new P.Graphics();group.addChild(foam);root.addChild(group);
+      const points=Array.from({length:7},(_,i)=>{
+        const a=i*Math.PI*2/7+.19*n,rr=r*(.72+.23*Math.sin(i*2.4+n+stage*.27));
+        return [x+Math.cos(a)*rr,y+Math.sin(a)*rr];
+      });
+      const faces=points.map(()=>mesh(group,wall));
+      const top=fan(group,ground,points,x-r,y-r,r*2,r*2);top.node.tint=0xd1d0b8;
+      return {group,foam,points,faces,top,height,x,y};
+    });
+  }
+  function updateReefs(s,e){
+    const depth=s.style.depth;
+    for(const r of s.reefs){
+      const lower=r.points.map(([x,y])=>project(e,r.x+(x-r.x)*1.28,r.y+(y-r.y)*1.28,-depth));
+      const upper=r.points.map(([x,y])=>project(e,x,y,-depth+r.height));
+      r.foam.clear().poly(lower.flatMap(p=>[p.x,p.y])).stroke({color:0x2b9f9e,alpha:.72,width:Math.max(1,7*e.scale)});
+      r.foam.poly(lower.flatMap(p=>[p.x,p.y])).stroke({color:0xc0eee4,alpha:.75,width:Math.max(.65,1.5*e.scale)});
+      for(let i=0;i<r.faces.length;i++){
+        const j=(i+1)%r.faces.length,m=r.faces[i];
+        m.visible=upper[j].x<upper[i].x-.001;
+        m.tint=i%2?0xe2d2c1:0xb1b2bf;
+        setPoints(m,[upper[i],upper[j],lower[j],lower[i]]);
+      }
+      setPoints(r.top.node,r.top.points.map(([x,y])=>project(e,x,y,-depth+r.height)));
+    }
+  }
   function releaseScene(){
     if(!scene)return;
     for(const root of [scene.back,scene.board,scene.grid])root.destroy({children:true});
@@ -113,57 +180,88 @@ globalThis.CoriumPixi=(()=>{
     const fill=new P.Graphics();back.addChild(fill);
     const sky=id==='quay'?new P.TilingSprite({texture:far,width:1,height:1}):new P.Sprite(far);
     back.addChild(sky);const atmosphere=new P.Graphics();back.addChild(atmosphere);
+    const reefRoot=new P.Container();back.addChild(reefRoot);
+    const reefs=id==='quay'?buildReefs(P,reefRoot,ground,wall,stage):[];
     const contact=new P.Graphics();board.addChild(contact);
     // Each side is a single continuous mesh with a vertically oriented authored rock texture.
     const cliffs=[],segments=12,uvs=new Float32Array((segments+1)*4),indices=[];
     for(let i=0;i<=segments;i++){uvs.set([i/segments,0,i/segments,1],i*4);if(i<segments){const a=i*2;indices.push(a,a+2,a+3,a,a+3,a+1)}}
     for(let i=0;i<4;i++){const m=mesh(board,wall,(segments+1)*2,uvs.slice(),new Uint32Array(indices));cliffs.push(m)}
-    const top=mesh(board,ground);
+    const shore=id==='quay'?coastalOutline(stage,segments):null;
+    const topFan=shore?fan(board,ground,shore.flatMap(side=>side.slice(0,-1)),-1.1,-1.1,9.2,9.2):null;
+    const top=topFan?.node||mesh(board,ground);
     const lip=new P.Graphics();board.addChild(lip);
+    const rampUnderlay=new P.Graphics();board.addChild(rampUnderlay);
     const ramps=[];
-    for(let side=0;side<4;side++)for(const span of [[1.56,5.44,-.02,.29],[3.18,3.82,.29,.86]])ramps.push({side,span,m:mesh(board,dock)});
+    for(let side=0;side<4;side++)for(const span of [[1.5,5.5,-.02,.29],[3.10,3.90,.29,.86]])ramps.push({side,span,m:mesh(board,dock)});
+    const rampTrim=new P.Graphics();board.addChild(rampTrim);
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
-    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,cliffs,top,lip,ramps,marks,grid,textures,segments,
-      nativeMeshes:1+cliffs.length+ramps.length,backgroundKey:null,boardKey:null,gridKey:null};
+    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,cliffs,top,topFan,shore,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
+      nativeMeshes:1+cliffs.length+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
     return scene;
   }
-  function updateBackground(s,w,h){
+  function updateBackground(s,w,h,e){
     s.fill.clear().rect(0,0,w,h).fill(s.style.base);
     if(s.id==='quay'){
-      s.sky.width=w;s.sky.height=h;s.sky.tileScale.set(.72);s.sky.tilePosition.set(0,0);
+      const q=waterLayout(e,w,h,s.style.depth),px=s.sky.texture.width/q.span,py=s.sky.texture.height/q.span;
+      s.sky.width=(q.right-q.left)*px;s.sky.height=(q.bottom-q.top)*py;
+      s.sky.tileScale.set(1);s.sky.tilePosition.set(0,0);
+      s.sky.setFromMatrix(new globalThis.PIXI.Matrix(q.a/px,q.b/px,q.c/py,q.d/py,q.origin.x,q.origin.y));
+      s.waterProjected=true;updateReefs(s,e);
     }else{
       const n=s.sky.texture.width,m=s.sky.texture.height,fit=Math.max(w/n,h/m)*1.06;
       s.sky.scale.set(fit);s.sky.position.set((w-n*fit)/2,(h-m*fit)/2);
     }
-    s.atmosphere.clear().rect(0,0,w,h).fill({color:s.style.base,alpha:s.id==='quay'?.08:.38});
+    s.atmosphere.clear().rect(0,0,w,h).fill({color:s.style.base,alpha:s.id==='quay'?.06:.38});
   }
   function updateBoard(s,e){
     const lift=TerrainRelief.forStage(s.stage).max/2,depth=s.style.depth;
     const upper=ring.map(([x,y])=>project(e,x,y,lift));
     const lower=ring.map(([x,y])=>project(e,x,y,-depth));
+    const coast=s.shore?.flatMap(side=>side.slice(0,-1));
+    const foot=coast?coast.map(([x,y])=>project(e,3.5+(x-3.5)*1.04,3.5+(y-3.5)*1.04,-depth)):lower;
     s.contact.clear();
-    const shadow=lower.flatMap(p=>[p.x+5*e.scale,p.y+4*e.scale]);
+    const shadow=foot.flatMap(p=>[p.x+5*e.scale,p.y+4*e.scale]);
     s.contact.poly(shadow).fill({color:0x101523,alpha:s.id==='quay'?.42:.25});
-    if(s.id==='quay')s.contact.poly(lower.flatMap(p=>[p.x,p.y])).stroke({color:0x7ac8c9,alpha:.65,width:Math.max(1,2*e.scale)});
+    if(s.id==='quay'){
+      const xy=foot.flatMap(p=>[p.x,p.y]);
+      for(const [color,width,alpha] of [[0x137f90,20,.48],[0x3caaa7,10,.62],[0x96dbd1,4,.65],[0xe0f8e8,1.8,.76]])
+        s.contact.poly(xy).stroke({color,alpha,width:Math.max(.65,width*e.scale)});
+    }
     for(let side=0;side<4;side++){
       const a=ring[side],b=ring[(side+1)%4],m=s.cliffs[side],v=[];
       m.visible=upper[(side+1)%4].x<upper[side].x-.001;
       m.tint=side%2?0xe5d3d1:0xafa7bd;
       for(let i=0;i<=s.segments;i++){
-        const t=i/s.segments,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
-        const jag=6*Math.sin(t*Math.PI*6+side+s.stage*.7)*Math.sin(Math.PI*t);
-        const flare=.12+.09*Math.sin(Math.PI*t);
+        const t=i/s.segments,[x,y]=s.shore?s.shore[side][i]:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+        const jag=(s.shore?2:6)*Math.sin(t*Math.PI*6+side+s.stage*.7)*Math.sin(Math.PI*t);
+        const flare=s.shore?.length?0.1688:.12+.09*Math.sin(Math.PI*t);
         v.push(project(e,x,y,lift),project(e,x+(x-3.5)*flare/4.22,y+(y-3.5)*flare/4.22,-depth+jag));
       }
       setPoints(m,v);
     }
-    setPoints(s.top,upper);
-    s.lip.clear().poly(upper.flatMap(p=>[p.x,p.y])).stroke({color:s.style.stone,width:Math.max(1,2.5*e.scale),alpha:.95});
+    setPoints(s.top,s.topFan?s.topFan.points.map(([x,y])=>project(e,x,y,lift)):upper);
+    const rim=coast?coast.map(([x,y])=>project(e,x,y,lift)):upper;
+    s.lip.clear().poly(rim.flatMap(p=>[p.x,p.y])).stroke({color:s.style.stone,width:Math.max(.75,(s.shore?1.3:2.5)*e.scale),alpha:.85});
+    s.rampUnderlay.clear();s.rampTrim.clear();
     for(const {side,span,m} of s.ramps){
       const [l,r,d0,d1]=span;
       const corner=(t,d)=>{const [x,y]=atSide(side,t,d);return project(e,x,y,lift*Math.max(0,Math.min(1,(.86-d)/.57))+.5)};
-      setPoints(m,[corner(l,d0),corner(r,d0),corner(r,d1),corner(l,d1)]);
+      const p=[corner(l,d0),corner(r,d0),corner(r,d1),corner(l,d1)];
+      setPoints(m,p);
+      if(s.shore){
+        for(let i=0;i<4;i++){
+          const j=(i+1)%4;if(p[j].x>=p[i].x)continue;
+          s.rampUnderlay.poly([p[i].x,p[i].y,p[j].x,p[j].y,p[j].x,p[j].y+4*e.scale,p[i].x,p[i].y+4*e.scale]).fill(0x3d3636);
+        }
+        s.rampTrim.poly(p.flatMap(q=>[q.x,q.y])).stroke({color:0x554638,alpha:.9,width:Math.max(.65,1.6*e.scale)});
+        if(d0>.1)for(const t of [l,r]){
+          const q=corner(t,d1);
+          s.rampTrim.rect(q.x-1.2*e.scale,q.y-5.5*e.scale,2.4*e.scale,5.5*e.scale).fill(0x46515b);
+          s.rampTrim.rect(q.x-1.2*e.scale,q.y-6.5*e.scale,2.4*e.scale,1.7*e.scale).fill(0xffdd9f);
+        }
+      }
     }
     // Subtle bevel line distinguishes the real 8x8 board from the narrow decorative rim.
     s.marks.clear().poly([[-.5,-.5],[7.5,-.5],[7.5,7.5],[-.5,7.5]].flatMap(([x,y])=>{const p=e.gridPoint(x,y);return [p.x,p.y]}))
@@ -216,8 +314,8 @@ globalThis.CoriumPixi=(()=>{
   }
   function drawBackground(g,w,h,time,stage,e){
     if(!isRecording(g))return false;
-    const s=scene,key=[stage,w,h].join('/');
-    if(s.backgroundKey!==key){updateBackground(s,w,h);s.backgroundKey=key}
+    const s=scene,p=e.plane(0,0),key=s.id==='quay'?[stage,w,h,p.x,p.y,e.rotation,e.scale].join('/'):[stage,w,h].join('/');
+    if(s.backgroundKey!==key){updateBackground(s,w,h,e);s.backgroundKey=key}
     frame.recording.append(s.back);return true;
   }
   function drawBase(g,e){
@@ -237,7 +335,7 @@ globalThis.CoriumPixi=(()=>{
       const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),p=e.gridPoint(7.5,v);
       d.moveTo(a.x,a.y).lineTo(b.x,b.y).moveTo(c.x,c.y).lineTo(p.x,p.y);
     }
-    d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:.46});
+    d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:s.id==='quay'?.57:.46});
     s.gridKey=key;frame.recording.append(d);return true;
   }
   function drawVfx(g,kind,e,data,time){
@@ -261,5 +359,5 @@ globalThis.CoriumPixi=(()=>{
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,artGeometry:Object.freeze({coastalOutline,waterLayout})});
 })();
