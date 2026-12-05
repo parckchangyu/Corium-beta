@@ -173,10 +173,9 @@ function showManifest(){
 }
 function slotConditions(u){
   const effects=[];
-  // A reserved/active stance lasts until cancellation or the round ends, even
-  // when all of its intercepts have been spent. Keep it beside other conditions.
+  // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&['command','action'].includes(state.phase)&&u.order?.kind==='guard'){
-    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'이번 액션 종료까지 유지 · 주변 8칸 · 기본 타격의 30%'});
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'});
   }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'link',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
@@ -471,7 +470,7 @@ function remainingStrikes(cp){
     return attackCount(cp);
   }
   if(!order||!['attack','guard'].includes(order.kind)||(cp.commands?.indexOf(order.kind)??-1)<(cp.actionIndex??0))return 0;
-  if(guard)return Math.max(0,order.budget-cp.intercepts);
+  if(guard)return '∞';
   if(cp.attackClosed)return 0;
   return order.structure==='rock'?Number(cp.shotsFired===0):Math.max(0,order.remaining??0);
 }
@@ -494,7 +493,7 @@ function syncCaptain(){
   }
   const counter=m.querySelector('.strikeCount');
   if(counter){
-    const remaining=remainingStrikes(cp)+'회';
+    const count=remainingStrikes(cp),remaining=count==='∞'?'∞':count+'회';
     if(counter.textContent!==remaining){
       counter.textContent=remaining;
       counter.setAttribute('aria-label','남은 타격 '+remaining);

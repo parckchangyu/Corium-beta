@@ -702,7 +702,8 @@ function phaseAction(){
     if(cp.order?.kind==='guard'){
       cp.guardFocus=null;cp.nextGuardAt=null;cp.intercepts=0;
       cp.order.volleys=attackCount(cp);
-      cp.order.budget=cp.order.volleys;
+      // Volleys define the cadence and damage of ten seconds of overwatch,
+      // not a per-round ammunition limit. Actual phase duration limits firing.
     }
     if(cp.order?.kind==='attack'){cp.order.budget=attackCount(cp);cp.order.remaining=cp.order.budget}
   }
@@ -1272,10 +1273,11 @@ function findGuardTarget(cp){
 function commandIntercepts(hits,units=state.captains){
   if(state.phase!=='action')return;
   for(const cp of units){
-    if(!cp.live||cp.order?.kind!=='guard'||cp.intercepts>=cp.order.budget||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
+    if(!cp.live||cp.order?.kind!=='guard'||(cp.nextGuardAt!=null&&state.time+1e-8<cp.nextGuardAt))continue;
     cp.guardFocus=findGuardTarget(cp);
     if(!cp.guardFocus)continue;
     const volleys=cp.order.volleys;
+    // Continue throughout the phase; no shot cap and no idle-time banking.
     // Keep fractional shot intervals across fixed ticks. Time spent without a target never banks shots.
     const due=cp.nextGuardAt;
     const firedAt=due!=null&&state.time-due<BATTLE_STEP+1e-8?due:state.time;

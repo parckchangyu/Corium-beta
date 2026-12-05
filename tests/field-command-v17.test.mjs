@@ -2044,20 +2044,20 @@ test('a long preceding cast does not truncate the later basic attack at fifteen 
   assert.equal(r('a.shotsFired'),10);assert.ok(r('Math.abs(b.hp-b.curhp-70)<1e-7&&state.time>15'));
 });
 
-test('overwatch keeps its original shot budget and can intercept after ten seconds of another command',()=>{
+test('overwatch can intercept after ten seconds of another command',()=>{
   const r=tacticalBoard();r(`a.x=2;a.y=4;b.x=7;b.y=4;a.spd=100;a.atk=100;b.defense=.3;b.hp=b.curhp=10000;
     a.role=b.role='제어';a.personalPassives=[];b.personalPassives=[];state.factionBalance.union={perAlly:0,maxBonus:0};
     const u=makeCaptain('U03',0,5,5);u.role='제어';u.personalPassives=[];u.activeSkills=['long-watch'];u.hp=u.curhp=10000;state.captains.push(u);
     FieldAbilities.registerSkill({id:'long-watch',target:'self',range:0,castTime:13,cooldownRounds:2,apply:()=>{}});
     FieldAbilities.orderSkill(0,u,u,'long-watch');planGuard(a);phaseAction();
     for(let i=0;i<220&&state.phase==='action';i++)tick(.05)`);
-  assert.ok(r('state.phase==="action"&&a.intercepts===0&&a.order.budget===10'));
+  assert.ok(r('state.phase==="action"&&a.intercepts===0&&a.order.volleys===10'));
   r('b.x=3;b.y=4;tick(.05);tick(.05)');
   assert.ok(r('a.intercepts===1&&Math.abs(b.hp-b.curhp-2.1)<1e-7'));
 });
 
 
-test('overwatch slot status appears on reservation, survives exhausted shots and clears on cancellation or the next command',()=>{
+test('overwatch slot status appears on reservation, survives sustained fire and clears on cancellation or the next command',()=>{
   const r=tacticalBoard();
   const ui=source('v17/tactics.js');
   r(ui.slice(ui.indexOf('function slotConditions(u){'),ui.indexOf('let slotState,inspectedEffect=null;')));
@@ -2069,7 +2069,7 @@ test('overwatch slot status appears on reservation, survives exhausted shots and
   r('planGuard(a);planAttack(a,b,b)');assert.equal(r('!!watching()'),false);
   r('planGuard(a);phaseAction();b.x=2;b.y=3;const hits=[];const before=b.curhp;commandIntercepts(hits,[a]);settleHits(hits)');
   assert.ok(r("!!watching()&&!watching().detail.includes('예약됨')&&a.order.result==='intercept'&&b.curhp<before&&!a.feedback"));
-  r('a.intercepts=a.order.budget');assert.ok(r("!!watching()&&currentCommand(a)==='guard'"));
+  r('a.intercepts=a.order.volleys*2');assert.ok(r("!!watching()&&currentCommand(a)==='guard'"));
   r('a.live=false');assert.equal(r('!!watching()'),false);
   r('a.live=true;commandStart()');assert.equal(r('!!watching()'),false);
 });
@@ -2153,4 +2153,27 @@ test('carrier destruction, ore goal and round score are independent of captain c
     assert.equal(r('state.winner'),cause==='round'?1:0);
     assert.equal(r('state.endReason'),{carrier:'carrier-destroyed',ore:'ore-goal',round:'round-score'}[cause]);
   }
+});
+
+
+test('overwatch continuously fires beyond its old ten-second shot budget without prolonging the phase',()=>{
+  const r=tacticalBoard();r(`a.x=2;a.y=4;b.x=3;b.y=4;a.spd=100;a.atk=100;b.defense=.3;b.hp=b.curhp=10000;
+    a.role=b.role='제어';a.personalPassives=[];b.personalPassives=[];state.factionBalance.union={perAlly:0,maxBonus:0};
+    const u=makeCaptain('U03',0,5,5);u.role='제어';u.personalPassives=[];u.activeSkills=['long-watch'];u.hp=u.curhp=10000;state.captains.push(u);
+    FieldAbilities.registerSkill({id:'long-watch',target:'self',range:0,castTime:15,cooldownRounds:2,apply:()=>{}});
+    FieldAbilities.orderSkill(0,u,u,'long-watch');planGuard(a);phaseAction();
+    for(let i=0;i<280&&state.phase==='action';i++)tick(.05)`);
+  assert.ok(r("state.phase==='action'&&a.intercepts===14&&Math.abs(b.hp-b.curhp-14*2.1)<1e-7"));
+  r('for(let i=0;i<50&&state.phase==="action";i++)tick(.05)');
+  assert.ok(r("state.phase==='command'&&state.time>=15&&state.time<15.2&&a.intercepts>=15&&a.intercepts<=16"));
+});
+
+test('overwatch idles without banking attacks, resumes at its cadence and stops at phase end',()=>{
+  const r=tacticalBoard();r(`a.x=2;a.y=4;b.x=3;b.y=4;a.spd=100;a.atk=100;b.hp=b.curhp=10000;
+    planGuard(a);phaseAction();const h=[];
+    state.time=.05;commandIntercepts(h);b.x=7;
+    state.time=20;commandIntercepts(h);b.x=3;commandIntercepts(h);commandIntercepts(h);
+    const resumed=h.length;state.time=20.5;commandIntercepts(h);
+    state.time=21;commandIntercepts(h);const active=h.length;commandStart();state.time=22;commandIntercepts(h)`);
+  assert.ok(r('resumed===2&&active===3&&h.length===3'));
 });

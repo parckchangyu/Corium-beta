@@ -37,9 +37,9 @@ $('factionForm').onsubmit=event=>{
   for(const input of $('factionInputs').querySelectorAll('input'))economy.factions[input.dataset.faction][input.name]=input.valueAsNumber/100;
   run(()=>act('economy',{economy},currentEditRev));
 };
-const tacticLabels={hit:'명중',predicted:'엘리트 예측 적중',graze:'스침',intercept:'경계 타격',evade:'완전 회피',guardRange:'경계 반경 (고정)',guardUses:'경계 공격 횟수 배율 (고정)'};
+const tacticLabels={hit:'명중',predicted:'엘리트 예측 적중',graze:'스침',intercept:'경계 타격',evade:'완전 회피',guardRange:'경계 반경 (고정)',guardUses:'구버전 경계 횟수 배율 (보존용)'};
 function renderTactics(){
-  const inputs=Object.entries(state.labEconomy.tactics||{}).map(([key,value])=>{
+  const inputs=Object.entries(state.labEconomy.tactics||{}).filter(([key])=>key!=='guardUses').map(([key,value])=>{
     const count=key.startsWith('guard'),input=elm('input'),label=elm('label',tacticLabels[key]+(count?'':' 피해 (%)'));
     Object.assign(input,{type:'number',required:true,name:key,min:count?1:0,max:count?1:key==='predicted'?200:100,step:count?'1':'any',value:count?1:value*100,disabled:count});
     label.append(input);return label;
