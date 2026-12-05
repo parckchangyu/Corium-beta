@@ -1,0 +1,86 @@
+name: CORIUM Coastal Art Texture Polish
+on:
+  push:
+    branches: [art-texture-v009]
+    paths:
+      - '.github/workflows/coastal-art-texture.yml'
+      - 'tools/art/blender/**'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-coastal-art-texture
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLENDER_VERSION: '4.5.16'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Retrieve the exact v007 source render and verify provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: '47560926410'
+          SOURCE_SHA: '19f038fdbaa86c26d99cef78daabcf94a35e7a2a'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/corium-v007-source"
+          mkdir -p "$source"
+          for attempt in $(seq 1 24); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN")
+            status=$(jq -r .status <<< "$result")
+            test "$(jq -r .head_sha <<< "$result")" = "$SOURCE_SHA"
+            if [[ "$status" == completed ]]; then
+              test "$(jq -r .conclusion <<< "$result")" = success
+              break
+            fi
+            if [[ "$attempt" == 24 ]]; then echo "Source render has not completed"; exit 1; fi
+            sleep 25
+          done
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "corium-coastal-master-v007-$SOURCE_SHA" --dir "$source"
+          python3 tools/art/blender/coastal-master/pixel_source_v008.py "$source"
+          echo "SOURCE=$source" >> "$GITHUB_ENV"
+      - name: Install Blender from the official release
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxi6 libxrender1 libxxf86vm1 libsm6 libice6
+          dir="$RUNNER_TEMP/corium-blender"
+          mkdir -p "$dir"
+          cd "$dir"
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          url="https://download.blender.org/release/Blender4.5"
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -o "$archive" "$url/$archive"
+          awk -v f="$archive" '$2==f || $2=="*"f {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256
+          sha256sum --check verified.sha256
+          mkdir -p bin
+          tar -xJf "$archive" --strip-components=1 -C bin
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
+          "$dir/bin/blender" --version
+      - name: Paint original raster textures, apply to Blender master, render and pixelize
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT" "$RUNNER_TEMP/corium-raw-art" "$RUNNER_TEMP/corium-paint"
+          python3 -m venv "$RUNNER_TEMP/corium-layout-venv"
+          "$RUNNER_TEMP/corium-layout-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 numpy==2.2.6
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/paint_textures_v009.py "$RUNNER_TEMP/corium-paint"
+          blender --background --disable-autoexec "$SOURCE/coastal-master-v007.blend" --python-exit-code 1 --python tools/art/blender/coastal-master/apply_art_v009.py -- "$RUNNER_TEMP/corium-paint" "$RUNNER_TEMP/corium-raw-art" "$OUT"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/pixel_v009.py "$SOURCE" "$RUNNER_TEMP/corium-raw-art" "$OUT" "$RUNNER_TEMP/corium-paint"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/layout_v008.py "$OUT"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/verify_pixel_v009.py "$OUT"
+      - name: Upload review assets only (no game deployment)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-coastal-art-v009-${{ github.sha }}
+          path: ${{ runner.temp }}/corium-blender-art
+          if-no-files-found: error
+          retention-days: 7
