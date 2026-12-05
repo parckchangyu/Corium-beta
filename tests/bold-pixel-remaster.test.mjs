@@ -76,17 +76,61 @@ test('runtime loader links all operations, recovers missing sheets and invalidat
   assert.equal(pending.a.ready(1),false);ci.complete=true;ci.naturalWidth=ci.naturalHeight=384;
   assert.equal(pending.a.ready(1),true);assert.notEqual(pending.a.stamp(1),stamp);assert.equal(pending.a.kit(1).edge.draws.length,3);
 });
-test('8x8 grid follows the exact selection projection at every stage and cardinal orientation',()=>{
+test('8x8 rigid grid renders exactly the visible top edges and preserves picking at every stage and cardinal orientation',()=>{
   const {a,Image}=loader('ready');
-  const ta=vm.runInNewContext(code('../v16/terrain.js')+';TerrainArt',{document,Image,sectorFor,DistrictArt:a});
+  const {ta,world}=vm.runInNewContext(
+    code('terrain/relief-data.js')+'\n'+code('terrain-relief.js')+'\n'+code('../v16/world.js')+'\n'+code('../v16/terrain.js')+';({ta:TerrainArt,world:TerritosWorld})',
+    {document,Image,sectorFor,DistrictArt:a,atob});
+  const cross=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
+  const on=(a,b,p)=>{
+    const d=(b.x-a.x)**2+(b.y-a.y)**2,t=((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/d;
+    return Math.abs(cross(a,b,p))<1e-6&&t>=-1e-8&&t<=1+1e-8;
+  };
+  const inside=(q,p)=>{
+    const side=q.map((a,i)=>cross(a,q[(i+1)%4],p));
+    return side.every(v=>v>1e-7)||side.every(v=>v< -1e-7);
+  };
+  let clipped=0;
   for(let stage=1;stage<=20;stage++)for(let turn=0;turn<4;turn++){
-    const c=makeCanvas(),q=turn*Math.PI/2,project=(x,y)=>({x:100+42*(x-y)*Math.cos(q)+42*(x+y)*Math.sin(q),y:100+23*(x+y)*Math.cos(q)-23*(x-y)*Math.sin(q)});
-    ta.grid(c.getContext('2d'),{stage,scale:.8,gridPoint:project});assert.equal(c.segments.length,36);
-    for(let i=0;i<=8;i++){
-      const v=i-.5,points=[project(v,-.5),project(v,7.5),project(-.5,v),project(7.5,v)];
-      for(let j=0;j<4;j++)assert.deepEqual(c.segments[4*i+j],[j%2?'L':'M',points[j].x,points[j].y]);
+    const c=makeCanvas(),scene={site:[(4-turn)%4,2],voyages:[],elapsed:0};
+    const e=world.envFor(844,390,scene,stage,false,{zoom:1.42,dx:0,dy:0,pixelRatio:2});
+    const tiles=Array.from({length:64},(_,i)=>{
+      const x=i%8,y=Math.floor(i/8),z=e.surface.tileHeight(x,y);
+      const outline=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>{
+        const p=e.plane(x+u,y+v);return {x:p.x,y:p.y-z*e.scale};
+      });
+      return {x,y,z,outline,segments:e.gridSegments(x,y)};
+    });
+    ta.grid(c.getContext('2d'),e);
+    const expected=[];
+    for(const tile of tiles){
+      const {x,y,z,outline,segments}=tile,p=e.gridPoint(x,y),hit=e.pickGrid(p.x,p.y);
+      assert.equal(hit.x,x);assert.equal(hit.y,y);
+      assert.ok(segments.length>0,'visible tile '+stage+'/'+turn+'/'+x+'/'+y);
+      for(const [a,b] of segments){
+        assert.ok(Math.hypot(b.x-a.x,b.y-a.y)>0);
+        assert.ok(outline.some((v,i)=>on(v,outline[(i+1)%4],a)&&on(v,outline[(i+1)%4],b)),'segment belongs to a rigid top edge');
+        expected.push(['M',a.x,a.y],['L',b.x,b.y]);
+      }
+      // Independent projected-polygon samples: higher tops hide lower
+      // edge portions, while every visible sampled point must be painted.
+      for(let i=0;i<4;i++){
+        const a=outline[i],b=outline[(i+1)%4];
+        for(const t of [.125,.375,.625,.875]){
+          const p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
+          const hidden=tiles.some(other=>other.z>z&&inside(other.outline,p));
+          const painted=segments.some(([u,v])=>on(u,v,p));
+          // Exact boundary contacts are intentionally shared by adjacent tops.
+          const boundary=tiles.some(other=>other.z>z&&other.outline.some((v,i)=>on(v,other.outline[(i+1)%4],p)));
+          if(!boundary)assert.equal(painted,!hidden,'edge visibility '+stage+'/'+turn+'/'+x+'/'+y+'/'+i+'/'+t);
+          if(hidden&&!boundary)clipped++;
+        }
+      }
     }
+    assert.deepEqual(c.segments,expected,'Canvas draws the same segments as the terrain projection');
+    assert.ok(c.segments.length>128&&c.segments.length<=512);
   }
+  assert.ok(clipped>0,'test must exercise actual terrace occlusion');
 });
 
 test('inland atlas bytes match the authored source and provenance',()=>{

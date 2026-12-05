@@ -180,7 +180,9 @@ def run(page, base, output, require_pixi=False):
             page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state(),b=globalThis.PresentationBridge?.latest();
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
-                    &&s.nativeMeshes>=(n<=5?13:6)&&s.carrierBaseMeshes===0&&s.surfaceRelief&&s.surfaceTriangles===2048&&s.exteriorHighland&&s.exteriorTriangles===768&&s.exteriorHeight>32&&s.flatSiteCount===4&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&s.tilesetCells===64
+                    &&s.nativeMeshes>=(n<=5?13:6)&&s.carrierBaseMeshes===0&&s.surfaceRelief&&s.surfaceTriangles===2048&&s.exteriorHighland&&s.exteriorTriangles===768&&Math.abs(s.exteriorHeight-TerrainRelief.perimeter(n).peak)<1e-7
+                    &&s.exteriorHeight>TerrainRelief.visualSurface(n).max-TerrainRelief.visualSurface(n).base+12
+                    &&(n<=5||s.exteriorHeight>32)&&s.surfaceHeightRange===TerrainRelief.visualSurface(n).terraceRange&&s.flatSiteCount===4&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&s.tilesetCells===64
                     &&(n>5||(s.coastalArt==='unit-matched-coast-v1'&&s.tilePixels===192&&s.coastalGrain===2&&s.detailPixels===128&&s.detailPages===2&&s.groundTexturePixels===1766&&s.cliffTexturePixels===1024&&s.waterTexturePixels===768&&s.terrainTextureBytes<=56*1024*1024&&s.worldWater&&s.reefCount===10&&s.shoreVertices===64&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
@@ -249,13 +251,30 @@ def run(page, base, output, require_pixi=False):
             assert 8<camera["closeY"]-camera["introY"]<22 and camera["microRelief"]>9 and camera["tiles"]==64 and camera["detailViews"]==32 and camera["tileBevels"]==0
             result["cameraClarity"]=camera
             relief=page.evaluate("""()=>{
-                const e=viewEnv(),f=e.surface,r=CoriumPixi.state(),high=e.gridPoint(2,2.25),low=e.gridPoint(4.5,2.75);
-                const highZ=(e.plane(2,2.25).y-high.y)/e.scale,lowZ=(e.plane(4.5,2.75).y-low.y)/e.scale;
-                const mid=CombatArt.foot(e,2,2.25,null);
-                return {range:f.max-f.min,slope:f.maxSlope,triangles:r.surfaceTriangles,highZ,lowZ,footError:Math.hypot(mid.x-high.x,mid.y-high.y),baseMeshes:r.carrierBaseMeshes};
+                const e=viewEnv(),f=e.surface,r=CoriumPixi.state();
+                const cells=Array.from({length:64},(_,i)=>({x:i%8,y:Math.floor(i/8)}));
+                cells.forEach(p=>p.z=f.tileHeight(p.x,p.y));cells.sort((a,b)=>a.z-b.z);
+                const highCell=cells.at(-1),lowCell=cells[0],high=e.gridPoint(highCell.x,highCell.y),low=e.gridPoint(lowCell.x,lowCell.y);
+                const highZ=(e.plane(highCell.x,highCell.y).y-high.y)/e.scale,lowZ=(e.plane(lowCell.x,lowCell.y).y-low.y)/e.scale;
+                let topError=0,footError=0,maxRiser=0,pickErrors=0;
+                for(const p of cells){
+                    const top=e.tileOutline(p.x,p.y),centre=e.gridPoint(p.x,p.y),foot=CombatArt.foot(e,p.x,p.y,null),hit=e.pickGrid(centre.x,centre.y);
+                    if(hit.x!==p.x||hit.y!==p.y)pickErrors++;
+                    footError=Math.max(footError,Math.hypot(foot.x-centre.x,foot.y-centre.y));
+                    for(const [i,[dx,dy]] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].entries()){
+                        const q=e.plane(p.x+dx,p.y+dy);
+                        topError=Math.max(topError,Math.abs(q.x-top[i].x),Math.abs(q.y-p.z*e.scale-top[i].y));
+                    }
+                    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+                        const x=p.x+dx,y=p.y+dy;
+                        if(x>=0&&x<8&&y>=0&&y<8)maxRiser=Math.max(maxRiser,Math.abs(p.z-f.tileHeight(x,y)));
+                    }
+                }
+                return {range:f.terraceRange,renderedRange:r.surfaceHeightRange,slope:f.maxSlope,triangles:r.surfaceTriangles,highZ,lowZ,footError,topError,maxRiser,pickErrors,baseMeshes:r.carrierBaseMeshes};
             }""")
-            assert 22<relief["range"]<25 and relief["slope"]<20 and relief["triangles"]==2048
-            assert relief["highZ"]-relief["lowZ"]>20 and relief["footError"]<1e-7 and relief["baseMeshes"]==0
+            assert 6<=relief["range"]<=18 and relief["renderedRange"]==relief["range"] and relief["slope"]<20 and relief["triangles"]==2048
+            assert abs(relief["highZ"]-relief["lowZ"]-relief["range"])<1e-7
+            assert relief["maxRiser"]<=6 and relief["topError"]<1e-7 and relief["footError"]<1e-7 and relief["pickErrors"]==0 and relief["baseMeshes"]==0
             result["visualRelief"]=relief
             print("Playable relief: 2048 triangles; separate 768-triangle highland ring and four flat sites.",flush=True)
             print("Close battle baseline, downward settling, camera reset, 64 connected atlas tiles and baked directional terrain sprites passed.",flush=True)
