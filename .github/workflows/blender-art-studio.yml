@@ -45,12 +45,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
-          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/coastal-master/build.py -- "$OUT"
-          python3 tools/art/blender/coastal-master/verify.py "$OUT"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/coastal-master/build_v002.py -- "$OUT"
+          python3 tools/art/blender/coastal-master/verify_v002.py "$OUT"
       - name: Upload review assets only (no game deployment)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: corium-coastal-master-v001-${{ github.sha }}
+          name: corium-coastal-master-v002-${{ github.sha }}
           path: ${{ runner.temp }}/corium-blender-art
           if-no-files-found: error
           retention-days: 7
