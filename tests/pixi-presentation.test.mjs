@@ -124,3 +124,40 @@ test('native Bezier sampling preserves endpoints and rejects invalid coordinates
   assert.equal(gpu.curvePoints(null,[[0,0]],[1,1]),null);
   assert.equal(gpu.curvePoints([0,0],[[Infinity,0]],[1,1]),null);
 });
+
+
+test('sixteen-direction rig heading is stable, camera-relative and read-only',()=>{
+  const art=vm.runInNewContext(code('combat-art.js')+';CombatArt');
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    assert.equal(art.heading16(Math.sin(a),Math.cos(a)),i);
+  }
+  assert.equal(art.heading16(0,0,12),12);
+  assert.equal(art.heading16(NaN,0,4),4);
+  const unit={id:'U01',x:3,y:3,sx:2,sy:3,stepAt:1},before=JSON.stringify(unit);
+  const straight={plane:(x,y)=>({x,y})},rotated={plane:(x,y)=>({x:-y,y:x})};
+  assert.equal(art.visualHeading(unit,straight,{moving:true}),4);
+  assert.equal(art.visualHeading(unit,rotated),0);
+  unit.stepAt=null;
+  assert.equal(art.visualHeading(unit,rotated),0);
+  unit.stepAt=1;assert.equal(JSON.stringify(unit),before);
+  assert.equal(art.visualHeading(unit,straight,{target:{x:3,y:2}}),8);
+  assert.equal(JSON.stringify(unit),before);
+});
+test('elite forward kinematics preserves bind pose, parent rotation and reusable buffers',()=>{
+  const rig=vm.runInNewContext(code('elite-motion.js')+';EliteMotion');
+  const bones=Array.from({length:17},(_,i)=>[i,i*2]),angles=Array(17).fill(0);
+  const input=JSON.stringify([bones,angles]),out=rig.solveRig(bones,angles);
+  for(let i=0;i<17;i++){
+    assert.equal(out[0][i],1);assert.equal(out[1][i],0);
+    assert.equal(out[2][i],bones[i][0]);assert.equal(out[3][i],bones[i][1]);
+  }
+  assert.equal(JSON.stringify([bones,angles]),input);
+  angles[0]=Math.PI/2;
+  assert.equal(rig.solveRig(bones,angles,{},out),out);
+  for(let i=0;i<17;i++){
+    assert.ok(Math.abs(out[0][i])<1e-8);assert.ok(Math.abs(out[1][i]-1)<1e-8);
+    assert.ok(Math.abs(out[2][i]+bones[i][1])<1e-8);
+    assert.ok(Math.abs(out[3][i]-bones[i][0])<1e-8);
+  }
+});
