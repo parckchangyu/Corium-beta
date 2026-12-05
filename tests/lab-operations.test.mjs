@@ -101,11 +101,11 @@ test('V2 tile ratios and guard limits are validated, pinned to LAB, and explicit
   const s=()=>store.get(),old=s().beta,apply=(k,p)=>store.action(k,{...p,rev:s().rev});
   const economy=structuredClone(store.defaultEconomy);
   economy.tactics.guardUses=0;
-  assert.throws(()=>apply('economy',{economy}),/수호/);
-  economy.tactics.guardUses=2;economy.tactics.predicted=1.51;
+  assert.throws(()=>apply('economy',{economy}),/경계/);
+  economy.tactics.guardUses=2;economy.tactics.predicted=2.01;
   assert.throws(()=>apply('economy',{economy}),/예측/);
-  economy.tactics.predicted=1.5;economy.tactics.graze=.4;apply('economy',{economy});
-  assert.equal(s().beta,old);assert.equal(store.economy(s().lab).tactics.graze,.4);
+  economy.tactics.predicted=2;economy.tactics.graze=.4;apply('economy',{economy});
+  assert.equal(s().beta,old);assert.equal(store.economy(s().lab).tactics.graze,.4);assert.equal(store.economy(s().lab).tactics.predicted,2);
   apply('apply-beta',{version:s().lab});assert.equal(store.economy(s().beta).tactics.guardUses,2);
  }finally{store.db.close();rmSync(root,{recursive:true,force:true})}
 });

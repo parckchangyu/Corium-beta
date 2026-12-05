@@ -160,62 +160,41 @@ function contestedRoute(run, attackingSide, phase, count = 1) {
     globalThis.attackers=state.troops.slice();`);
 }
 
-test('three simultaneous attackers damage the elite but only one takes the counter in either phase or seat', () => {
-  for (const side of [0, 1]) for (const phase of ['command', 'action']) {
-    const run = engine();
-    contestedRoute(run, side, phase, 3);
-    run("blocker.order={kind:'attack',to:{x:blocker.x,y:blocker.y},occupied:false};const order=blocker.order;tick(.05)");
-    assert.ok(run('Math.abs(attackers[0].maxhp-attackers[0].hp-blocker.atk*.30)<1e-8&&attackers.slice(1).every(t=>t.hp===t.maxhp)'));
-    assert.ok(run('Math.abs(blocker.hp-blocker.curhp-3*trooperAttackPower(16)*(1-blocker.defense)*.85)<1e-8'));
-    assert.equal(run('shots.filter(s=>s.counter).length'), 1);
-    assert.equal(run('blocker.order===order'),phase==='command');
-    assert.equal(run('state.phase'),'command');
+test('troopers deal contact damage only during action, and elites never automatically return fire in either seat',()=>{
+  for(const side of [0,1])for(const phase of ['command','action']){
+    const r=engine();contestedRoute(r,side,phase,3);
+    r('tick(.05)');
+    assert.ok(r('attackers.every(t=>t.hp===t.maxhp)&&!shots.some(s=>s.eliteId||s.counter)'));
+    const damage=r('blocker.hp-blocker.curhp');
+    const expected=phase==='action'?r('3*trooperAttackPower(16)*(1-blocker.defense)*.85'):0;
+    assert.ok(Math.abs(damage-expected)<1e-8);
   }
 });
 
-test('counter focus needs contact and the shared attack clock spans phase changes and pauses', () => {
-  const run = engine();
-  contestedRoute(run, 1, 'action');
-  run('tick(.05);const hpAfter=attackers[0].hp;const clock=state.elapsed;commandStart();state.pause=true;tick(.05)');
-  assert.equal(run('clock===state.elapsed'), true);
-  run('state.pause=false;attackers[0].move=.71;tick(.05);');
-  assert.equal(run('attackers[0].hp===hpAfter'), true);
-  run('for(let i=0;i<45;i++)tick(.05)');
-  assert.ok(run('attackers[0].hp<hpAfter'));
-  run('blocker.lastCounterAt=-Infinity;blocker.rng=0;attackers[0].move=.71;const hp=attackers[0].hp;const beforeHit=blocker.curhp;tick(.05)');
-  assert.ok(run('blocker.curhp<beforeHit'));
-  assert.equal(run('attackers[0].hp===hp'), true);
-  run('blocker.rng=1;blocker.y=2;blocker.x=5;attackers[0].move=.71;tick(.05)');
-  assert.equal(run('attackers[0].hp===hp'), true);
+test('command contact never damages an elite through the direct or batched entry points; action does not counter',()=>{
+  const r=engine();contestedRoute(r,1,'command');
+  r('const t=attackers[0],hp=t.hp,before=blocker.curhp,land=new Map(),hits=[];contactElite(t,blocker,land,hits);resolveTrooperHits(new Map([[blocker,[t]]]),hits);troopAttack(t,blocker,hits)');
+  assert.ok(r('!land.size&&!hits.length&&blocker.curhp===before&&t.hp===hp'));
+  r("state.phase='action';contactElite(t,blocker,land,hits);resolveTrooperHits(land,hits);settleHits(hits)");
+  assert.ok(r('hits.length===1&&blocker.curhp<before&&t.hp===hp&&!shots.some(s=>s.eliteId||s.counter)'));
+  r("commandStart();for(let i=0;i<45;i++)tick(.05)");
+  assert.ok(r('t.hp===hp&&!shots.some(s=>s.eliteId||s.counter)'));
 });
 
-test('a lethal exchange hits only the locked trooper, leaves other cargo intact, and resolves troop armor', () => {
-  const run = engine();
-  contestedRoute(run, 1, 'command', 3);
-  run('state.upgrades[1][0]=5;attackers[0].hp=1;attackers[1].hp=1;blocker.curhp=1;const wallet=state.corium[0];tick(.05)');
-  assert.equal(run('blocker.live'), false);
-  assert.equal(run('state.troops.length'), 2);
-  assert.equal(run('state.corium[0]-wallet'), 0);
-  assert.ok(run('attackers[1].hp===1&&attackers[1].carry===10&&attackers[2].hp===attackers[2].maxhp'));
-  run('tick(.05)');
-  assert.equal(run('state.corium[0]-wallet'), 0);
+test('a loaded crew can kill an unresponsive elite in action without taking an automatic counter or losing cargo',()=>{
+  const r=engine();contestedRoute(r,1,'action',3);
+  r('state.upgrades[1][0]=5;attackers[0].hp=1;attackers[1].hp=1;blocker.curhp=1;const wallet=state.corium[0];tick(.05)');
+  assert.ok(r('!blocker.live&&state.troops.length===3&&state.corium[0]===wallet'));
+  assert.ok(r('attackers[0].hp===1&&attackers[1].hp===1&&attackers.every(t=>t.carry===10)'));
 });
 
-test('a counter finishes the same attacker first; death or escape cannot reset the shared cadence',()=>{
-  for(const speed of [62,115])for(const reverse of [false,true]){
-    const r=engine();contestedRoute(r,1,'command',3);
-    r(`blocker.spd=${speed};blocker.curhp=999;state.upgrades[1][0]=5;
-      const [first,second,third]=attackers;
-      if(${reverse})state.troops.reverse();
-      const power=blocker.atk*CFG.counterRate*.9,period=100/blocker.spd;
-      first.hp=power*1.5;second.hp=1;third.hp=100;
-      function contactAt(time,group=[]){state.elapsed=time;resolveTrooperHits(new Map([[blocker,group]]))}
-      contactAt(0,state.troops);const opening=first.hp;contactAt(period-.001,[second])`);
-    assert.ok(r('blocker.counterFocus===first&&Math.abs(opening-power*.5)<1e-8&&first.hp===opening&&second.hp===1&&third.hp===100'));
-    r('contactAt(period);contactAt(period+.05,[third])');
-    assert.ok(r('first.hp===0&&blocker.counterFocus===second&&second.hp===1&&third.hp===100'));
-    r('second.x=7;contactAt(period+.10);contactAt(period*2)');
-    assert.ok(r('blocker.counterFocus===third&&Math.abs(third.hp-(100-power))<1e-8&&second.hp===1'));
+test('command miners keep mining beside enemy elites; loaded crew detours rather than attacking through them',()=>{
+  for(const side of [0,1]){
+    const r=engine();contestedRoute(r,side,'command');
+    r('const t=attackers[0];state.obstacles=[];state.mines=[[t.x-1,t.y]];state.mineSelection=[[true],[true]];state.mineWorkers=[0];t.mine=0;t.mode="mining";t.progress=0;t.move=.71;const hp=blocker.curhp;troopStep(t,.05,new Map(),[])');
+    assert.ok(r('t.progress>0&&blocker.curhp===hp'));
+    r('t.mode="back";t.carry=10;t.move=.71;const origin=cellKey(t);troopStep(t,.05,new Map(),[])');
+    assert.ok(r('cellKey(t)!==cellKey(blocker)&&blocker.curhp===hp&&cellKey(t)!==origin'));
   }
 });
 
@@ -272,10 +251,10 @@ test('launch view holds the wide shot and eases to the exact interactive floor',
   }
 });
 
-test('actual lethal exchanges leave one visual body per trooper or elite, after mutual lethal damage', () => {
+test('an explicit attack and trooper contact in the same batch leave one body per unit', () => {
   const run=engine();
-  contestedRoute(run,1,'command');
-  run('blocker.curhp=1;attackers[0].hp=1;tick(.05)');
+  contestedRoute(run,1,'action');
+  run("blocker.curhp=1;attackers[0].hp=1;const hits=[];queueHit(hits,blocker,attackers[0],999,'shot');resolveTrooperHits(new Map([[blocker,[attackers[0]]]]),hits);settleHits(hits);tick(.05)");
   assert.equal(run('state.fallen.length'),2);
   assert.equal(run('state.troops.length'),0);
   assert.equal(run('blocker.live'),false);
@@ -423,9 +402,9 @@ test('BETA and custom LAB upgrade health use the pinned combat profile for veter
       startBase({economy,openingFunds:[5000,5000]});const miner=activeTroops(0)[1];
       applyTrooperUpgrade(0,2);miner.hp=30;applyTrooperUpgrade(0,0);applyTrooperUpgrade(0,0);produceTrooper(0);
       Object.assign(miner,{x:3,y:4});const foe=makeCaptain('B01',1,miner.x+1,miner.y);state.captains=[foe];
-      const impacts=[];resolveTrooperHits(new Map([[foe,[miner]]]),impacts)`);
+      const impacts=[];state.phase='action';resolveTrooperHits(new Map([[foe,[miner]]]),impacts);const contactCount=impacts.length;strikeTrooper(foe,miner,foe.atk,impacts)`);
     assert.ok(r(`miner.maxhp===110+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
-    assert.ok(r('Math.abs(impacts[0].damage-11*(1-foe.defense)*.85)<1e-8&&Math.abs(impacts[1].damage-foe.atk*.3*.96*1.25)<1e-8'));
+    assert.ok(r('contactCount===1&&Math.abs(impacts[0].damage-11*(1-foe.defense)*.85)<1e-8&&Math.abs(impacts[1].damage-foe.atk*.96*1.25)<1e-8'));
   }
 });
 test('ordinary trooper attacks use the pinned outgoing rate against both target types on both sides',()=>{
@@ -436,7 +415,7 @@ test('ordinary trooper attacks use the pinned outgoing rate against both target 
       const side=${side},t=activeTroops(side).find(u=>!u.foreman),other=activeTroops(1-side).find(u=>!u.foreman);
       Object.assign(t,{x:3,y:3});Object.assign(other,{x:3,y:4});
       state.upgrades[side][0]=3;state.upgrades[1-side][0]=2;
-      const elite=makeCaptain('U03',1-side,4,3);elite.lastCounterAt=state.elapsed;
+      const elite=makeCaptain('U03',1-side,4,3);state.phase='action';
       state.captains=[elite];const batch=[];troopAttack(t,other,batch);
       resolveTrooperHits(new Map([[elite,[t]]]),batch);
       economy.trooperCombat.attackPercent=1;`);
@@ -530,7 +509,7 @@ test('the campaign commander pays for crew and uses the same expansion price as 
   assert.ok(run('activeTroops(1).length===0 && state.corium[1]===49'));
 });
 
-test('the first starting miner on each side survives troop, guard, and counter hits with cargo intact',()=>{
+test('the first starting miner on each side survives troop hits with cargo intact',()=>{
   const run=engine();run('start();const starting=state.troops.slice()');
   for(const side of [0,1]){
     assert.equal(run(`activeTroops(${side}).map(t=>+t.foreman).join()`),'1,0,0');
@@ -545,7 +524,7 @@ test('the first starting miner on each side survives troop, guard, and counter h
   }
   run('start()');assert.equal(run('state.troops.filter(t=>t.foreman).length'),2);
 });
-test('foremen on both sides work alongside enemies without attacking or triggering elite counterfire',()=>{
+test('foremen on both sides work alongside enemies without attacking',()=>{
   for(const side of [0,1]){
     const r=engine();
     r(`start();const chief=state.troops.find(t=>t.foreman&&t.side===${side}),foe=state.troops.find(t=>!t.foreman&&t.side!==${side});
@@ -553,7 +532,7 @@ test('foremen on both sides work alongside enemies without attacking or triggeri
       Object.assign(chief,{mode:'mining',mine:0,x:2,y:3,progress:4.98});Object.assign(foe,{x:1,y:3});
       const enemyHP=foe.hp,hp=chief.hp;troopStep(chief,.05,new Map());troopAttack(chief,foe);
       resolveTrooperHits(new Map([[guard,[chief]]]));`);
-    assert.ok(r("chief.mode==='back'&&chief.carry===50&&foe.hp===enemyHP&&guard.curhp===guard.hp&&chief.hp===hp&&!chief.strike&&!guard.counterAttackers.has(chief)"));
+    assert.ok(r("chief.mode==='back'&&chief.carry===50&&foe.hp===enemyHP&&guard.curhp===guard.hp&&chief.hp===hp&&!chief.strike"));
     r("troopAttack(foe,chief)");assert.ok(r('chief.hp<hp&&foe.hp===enemyHP'));
   }
 });
@@ -711,7 +690,7 @@ test('moving targets can enter range and the final volley settles before the nex
     phaseAction();for(let i=0;i<100;i++)tick(.05)`);
   assert.ok(r("state.phase==='action'&&a.shotsFired===1&&b.curhp<b.hp"));
   r("tick(.05)");
-  assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*1.5)<1e-7"));
+  assert.ok(r("state.phase==='command'&&a.shotsFired===2&&Math.abs(b.hp-b.curhp-a.atk*(1-b.defense)*2)<1e-7"));
 });
 
 test('an unreachable reservation is refused and an empty prediction without any possible entrant is spent immediately',()=>{
@@ -811,7 +790,7 @@ test('a missed volley expires, even when a loaded trooper enters the tile later'
     planAttack(a,{x:4,y:5});phaseAction();state.time=3.45;advance(2)`);
   assert.ok(r("a.shotsFired===1&&a.order.result==='miss'&&!a.attackClosed&&haul.hp===9000"));
   r("haul.y=5;advance(18)");assert.equal(r('haul.hp'),9000);
-  r("advance(182)");assert.ok(r("a.shotsFired===10&&Math.abs((9000-haul.hp)-a.atk*roundAttackFactor*9/10*1.5)<1e-6"));
+  r("advance(182)");assert.ok(r("a.shotsFired===10&&Math.abs((9000-haul.hp)-a.atk*roundAttackFactor*9/10)<1e-6"));
 });
 test('a departed hauler is never followed by a coordinate attack',()=>{
   const r=setupOrders();
@@ -976,22 +955,22 @@ test('Cooperation reads all eight adjacent living allied elites, preserves base 
   r("a.modifiers=[{stat:'atk',source:'fixture',flat:-5}];const src=[]");
   assert.equal(r("FieldAbilities.stat(a,'atk',src)"),95);assert.equal(r('src[0].source||src[0].id'),'fixture');assert.equal(r('a.atk'),100);
 });
-test('Plunder attributes each simultaneous kill by aggregate damage and stable identity, including lethal counters',()=>{
+test('Plunder attributes each simultaneous kill by aggregate damage and stable identity, including an explicit attack',()=>{
   const r=engine();
   r(`start();const pirate=makeCaptain('B01',0,3,1),other=makeCaptain('A01',0,3,0),miner=state.troops.find(t=>t.side===1&&!t.foreman);
     Object.assign(miner,{x:3,y:3});state.factionBalance.black_comet.cargoRate=1;const process=(list,amount=13)=>{Object.assign(miner,{hp:10,carry:amount,fell:false});const wallet=state.corium[0];
       settleHits(list.map(([source,damage])=>({source,target:miner,damage,cue:'hit'})));return state.corium[0]-wallet};
-    const counter=(amount)=>{Object.assign(miner,{hp:1,carry:amount,fell:false});const wallet=state.corium[0];
-      strikeTrooper(pirate,miner,2,true);return state.corium[0]-wallet}`);
+    const shot=(amount)=>{Object.assign(miner,{hp:1,carry:amount,fell:false});const wallet=state.corium[0];
+      strikeTrooper(pirate,miner,2);return state.corium[0]-wallet}`);
   assert.equal(r('process([[other,6],[pirate,4],[pirate,4]])'),13);
   assert.equal(r('process([[pirate,7],[other,8]])'),0);
   assert.equal(r('process([[pirate,7],[other,7]])'),0);
   assert.equal(r('process([[other,7],[pirate,7]])'),0);
   assert.equal(r('process([[state.troops[0],14]])'),0);
-  assert.equal(r('counter(0)'),0);assert.equal(r('counter(15)'),15);
-  r('const money=state.corium[0];strikeTrooper(pirate,miner,100,true)');
+  assert.equal(r('shot(0)'),0);assert.equal(r('shot(15)'),15);
+  r('const money=state.corium[0];strikeTrooper(pirate,miner,100)');
   assert.equal(r('money===state.corium[0]'),true);
-  r('miner.foreman=true');assert.equal(r('counter(12)'),0);assert.equal(r('miner.carry'),12);
+  r('miner.foreman=true');assert.equal(r('shot(12)'),0);assert.equal(r('miner.carry'),12);
 });
 test('Resonance runs once after final damage and never revives, overheals, or heals withdrawn figures',()=>{
   const r=engine();
@@ -1023,15 +1002,14 @@ test('real-time casts revalidate on tick, keep independent round cooldown across
   assert.equal(r("FieldAbilities.status(target,'qa').name"),'COMING SOON');
 });
 
-test('cooperating elites deal the effective round damage and counter using effective attack and defense',()=>{
+test('cooperating elites use effective attack and defense for ordered fire and incoming trooper contact',()=>{
   const r=engine();
   r(`start();const a=makeCaptain('U01',0,3,2),b=makeCaptain('U02',0,2,2),foe=makeCaptain('B01',1,3,3);
     state.factionBalance.union={perAlly:.05,maxBonus:.10};b.role='지원';b.personalPassives=['screen'];state.captains=[a,b,foe];const t=state.troops.find(t=>t.side===1&&!t.foreman);t.x=3;t.y=3;
-    state.obstacles=[];state.mines=[];const batch=[];resolveTrooperHits(new Map([[a,[t]]]),batch);planAttack(a,foe,foe);a.shotsFired=0;
+    state.obstacles=[];state.mines=[];const batch=[];planAttack(a,foe,foe);state.phase='action';resolveTrooperHits(new Map([[a,[t]]]),batch);a.shotsFired=0;
     state.time=12.5;engagement(batch)`);
   assert.ok(r("Math.abs(batch[0].damage-trooperAttackPower(16)*(1-a.defense*1.05)*.85*.88)<1e-8"));
-  assert.ok(r("Math.abs(batch[1].damage-a.atk*1.05*.3)<1e-8"));
-  assert.ok(r("Math.abs(batch[2].damage-a.atk*1.05*roundAttackFactor/attackCount(a)*(1-foe.defense)*.85)<1e-8"));
+  assert.ok(r("batch.length===2&&Math.abs(batch[1].damage-a.atk*1.05*roundAttackFactor/attackCount(a)*(1-foe.defense)*.85)<1e-8"));
 });
 test('a captured passive balance is independent of subsequent edits and its source can be inspected',()=>{
   const r=engine();r(`const economy=defaultTrooperEconomy();economy.factions=FactionRegistry.defaults();
@@ -1113,17 +1091,31 @@ test('prediction and replacement prioritize the sole occupant over the departed 
   const r=tacticalBoard();r("aim();b.live=false;const fresh=makeCaptain('B01',1,5,3);state.captains.push(fresh)");
   assert.equal(r('fire()'),'miss');assert.ok(r('fresh.curhp===fresh.hp'));
 });
-test('an enemy entering a pre-aimed empty tile takes the 150% critical before its defense',()=>{
+test('an enemy elite entering a pre-aimed empty tile takes the 200% critical before its defense',()=>{
   const r=tacticalBoard();
   r('b.x=5;b.defense=.2;planAttack(a,{x:4,y:3});b.x=4');
   assert.equal(r('fire()'),'predicted');
   assert.equal(r('a.feedback.text'),'예측 치명타');
-  assert.ok(r('Math.abs(b.hp-b.curhp-140*roundAttackFactor/6*1.5*.8)<1e-8'));
+  assert.ok(r('Math.abs(b.hp-b.curhp-140*roundAttackFactor/6*2*.8)<1e-8'));
 });
+test('troopers entering an empty aimed tile receive ordinary damage and never the critical label',()=>{
+  const r=tacticalBoard();
+  r('b.x=7;b.y=7;a.role="제어";const t={side:1,serial:1,x:5,y:3,hp:1000,maxhp:1000,carry:10};state.troops=[t];planAttack(a,{x:4,y:3});t.x=4');
+  assert.equal(r('fire()'),'hit');
+  assert.ok(r("a.feedback.text==='명중'&&Math.abs(1000-t.hp-140/6)<1e-8"));
+});
+
+test('a predicted elite critical does not double collateral firepower damage to an adjacent trooper',()=>{
+  const r=tacticalBoard();
+  r('a.role="화력";b.role="제어";b.x=5;b.defense=0;const t={side:1,serial:1,x:4,y:4,hp:1000,maxhp:1000,carry:10};state.troops=[t];planAttack(a,{x:4,y:3});b.x=4');
+  assert.equal(r('fire()'),'predicted');
+  assert.ok(r('Math.abs(b.hp-b.curhp-140/6*2)<1e-8&&Math.abs(1000-t.hp-140/6*.25)<1e-8'));
+});
+
 test('independent crossfire combines one graze with one predicted volley',()=>{
   const r=tacticalBoard();r(`const wing=makeCaptain('U03',0,1,5);Object.assign(wing,{atk:140,rng:5,spd:60,personalPassives:[]});
     state.captains.push(wing);aim();planAttack(wing,{x:4,y:4});b.y=4;fire()`);
-  assert.ok(r("a.order.result==='graze'&&wing.order.result==='predicted'&&Math.abs(1000-b.curhp-140*roundAttackFactor/6*(.5+1.5))<1e-8"));
+  assert.ok(r("a.order.result==='graze'&&wing.order.result==='predicted'&&Math.abs(1000-b.curhp-140*roundAttackFactor/6*(.5+2))<1e-8"));
 });
 test('LOS is reciprocal, traces tile interiors, ignores units, allows one grazed corner and closes a double corner',()=>{
   const r=tacticalBoard();
@@ -1159,7 +1151,7 @@ test('guard covers one tile even for a sniper and resolves elite then laden then
       chief.x=t9.x=t2.x=2;haul.x='${choice}'==='crew'?6:2;b.x='${choice}'==='elite'?2:3;
       const h=[];commandIntercepts(h);settleHits(h);commandIntercepts(h);`);
     const expected={elite:'b',cargo:'haul',crew:'t2'}[choice];
-    assert.ok(r(`h.length===1&&h[0].target===${expected}&&Math.abs(h[0].damage-140*roundAttackFactor*.3/attackCount(a))<1e-8&&a.intercepts===1&&!a.counterAttackers.size`));
+    assert.ok(r(`h.length===1&&h[0].target===${expected}&&Math.abs(h[0].damage-140*roundAttackFactor*.3/attackCount(a))<1e-8&&a.intercepts===1`));
   }
 });
 test('guard holds its tile, fires at the same adjacent target on cadence, and can reacquire late in the action',()=>{
@@ -1197,7 +1189,7 @@ test('lethal intercept stops the next movement step and the reserved attack',()=
     for(let i=0;i<260&&state.phase==='action';i++)tick(.05)`);
   assert.ok(r('!b.live&&b.shotsFired===0&&b.motion.actual.length===1&&a.curhp===a.hp'));
 });
-test('two corner blockers deny contact, counter and offensive ability targeting of a foreman',()=>{
+test('two corner blockers deny contact and offensive ability targeting of a foreman',()=>{
   const r=tacticalBoard();r(`a.x=1;a.y=1;b.x=2;b.y=2;state.obstacles=[[1,2],[2,1]];
     const t={side:1,x:2,y:2,serial:1,hp:100,maxhp:100,carry:0};state.troops=[t];
     const h=[];resolveTrooperHits(new Map([[a,[t]]]),h);commandIntercepts(h);troopAttack(t,a,h);
@@ -1212,7 +1204,7 @@ test('home berths halve elite attack damage in both seats and stop protecting an
       a.x=b.x;a.y=b.y+(b.y===7?-1:1);a.personalPassives=[];b.personalPassives=[];
       const t={side:b.side,...tilePosition(b),hp:110,carry:20,serial:3};state.troops=[t];
       aim();const verdict=fire();const before=b.curhp, priorReceipt=state.damageCues.get(b)?.amount||0;
-      settleHits([{source:a,target:b,damage:100,cue:'shot'}]);strikeTrooper(a,t,9999,true)`);
+      settleHits([{source:a,target:b,damage:100,cue:'shot'}]);strikeTrooper(a,t,9999)`);
     assert.ok(r("verdict==='hit'&&before-b.curhp===50&&t.hp===110&&t.carry===20&&state.damageCues.get(b).amount===priorReceipt+50"));
     r("state.site[b.side]=1;settleHits([{source:a,target:b,damage:100,cue:'shot'}])");
     assert.equal(r('before-b.curhp'),150);

@@ -26,7 +26,7 @@ const SkillCatalog=(()=>{
     finish:['Exploit Opening','공격','체력이 낮은 적부터 마무리하세요'],
     lone:['Lone Raid','공격','아군과 떨어진 측면에서 교전하세요'],
     mine:['Vein Attunement','공격','광산에 인접한 사격 위치를 확보하세요'],
-    rage:['Backflow','공격','부상 상태에서 반격할 사거리를 유지하세요'],
+    rage:['Backflow','공격','부상 상태에서 공격할 사거리를 유지하세요'],
     medic:['Field Medic','회복','부상자가 여러 명이면 가장 위급한 아군 옆에 서세요'],
     workshop:['Field Repair','회복','부상당한 트루퍼가 있는 수송로를 따라가세요'],
     root:['Vein Rooting','회복','광산 곁에서 액션을 끝내세요']

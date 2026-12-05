@@ -148,7 +148,7 @@ export class LabStore {
         const tactics=e.tactics??this.economy(s.lab)?.tactics??this.defaultEconomy.tactics;
         if(this.defaultEconomy.tactics){
           const ratios=['hit','predicted','graze','intercept','evade'];
-          check(tactics&&Object.keys(tactics).length===7&&ratios.every(k=>Number.isFinite(tactics[k])&&tactics[k]>=0&&tactics[k]<=(k==='predicted'?1.5:1))&&integer(tactics.guardRange,1,3)&&integer(tactics.guardUses,1,3),'전술 피해는 0~100%, 예측 피해는 0~150%, 수호 범위와 횟수는 1~3입니다.');
+          check(tactics&&Object.keys(tactics).length===7&&ratios.every(k=>Number.isFinite(tactics[k])&&tactics[k]>=0&&tactics[k]<=(k==='predicted'?2:1))&&integer(tactics.guardRange,1,3)&&integer(tactics.guardUses,1,3),'전술 피해는 0~100%, 엘리트 예측 피해는 0~200%, 경계 범위와 횟수는 1~3입니다.');
         }
         const rolePassives=e.rolePassives??this.economy(s.lab)?.rolePassives??this.defaultEconomy.rolePassives;
         if(this.defaultEconomy.rolePassives)check(rolePassives&&Object.keys(rolePassives).length===4&&
