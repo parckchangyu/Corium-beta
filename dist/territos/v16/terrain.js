@@ -64,7 +64,7 @@ const TerrainArt = (() => {
     workerScene=stage;workerReady=false;jobs.clear();
     const token=++serial;
     if(!worker){
-      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.141')}catch{worker=false;return}
+      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200')}catch{worker=false;return}
       worker.onerror=()=>{worker?.terminate();worker=false;workerReady=false;jobs.clear()};
       worker.onmessage=({data})=>{
         if(data.token!==serial){for(const p of data.parts||[])p.canvas.close();return}
@@ -104,7 +104,7 @@ const TerrainArt = (() => {
     }
     const residual=(e.rotation-source/32)*Math.PI/2,c=Math.cos(residual),s=Math.sin(residual);
     for(const part of parts){
-      g.save();g.translate(center.x,center.y-part.z*scale);g.scale(scale,scale);
+      g.save();g.imageSmoothingEnabled=false;g.translate(center.x,center.y-part.z*scale);g.scale(scale,scale);
       g.transform(c,-s*23/42,s*42/23,c,0,0);g.drawImage(part.canvas,part.x,part.y+part.z);g.restore();
     }
   }
@@ -134,7 +134,8 @@ const TerrainArt = (() => {
       bases.set(key,{canvas,x,y,width:canvas.width/density,height:canvas.height/density});
     }
     const bake=bases.get(key);
-    g.drawImage(bake.canvas,center.x+bake.x*scale,center.y+bake.y*scale,bake.width*scale,bake.height*scale);
+    g.save();g.imageSmoothingEnabled=false;
+    g.drawImage(bake.canvas,center.x+bake.x*scale,center.y+bake.y*scale,bake.width*scale,bake.height*scale);g.restore();
   }
   // Crown pixels of the three 156×144 mineral atlas frames, relative to the tile anchor.
   const mineralTips=[[-8,-49],[8,-49],[-4,-58]];

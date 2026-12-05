@@ -2,7 +2,7 @@
 const document={createElement:()=>new OffscreenCanvas(1,1)};
 let current;
 function sectorFor(){return {terrain:current.region}}
-importScripts('./terrain/relief-data.js','./terrain-relief.js','./coastal-island.js','./district-art.js');
+importScripts('./terrain/relief-data.js','./terrain-relief.js','./coastal-island.js','./terrain/bold-pixel.js','./district-art.js');
 DistrictArt.ground=()=>current.images[1];
 DistrictArt.relief=()=>current.images[2];
 // The player surface helper uses its image loader closure. The worker already owns the decoded texture.

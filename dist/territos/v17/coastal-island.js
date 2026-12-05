@@ -102,7 +102,7 @@ const Landform = (() => {
     for(let half=0;half<2;half++){
       const dx=half?d.x-c.x:b.x-a.x,dy=half?d.y-c.y:b.y-a.y;
       const ex=half?d.x-b.x:c.x-a.x,ey=half?d.y-b.y:c.y-a.y;
-      g.save();g.transform(dx/32,dy/32,ex/h,ey/h,half?b.x+c.x-d.x:a.x,half?b.y+c.y-d.y:a.y);
+      g.save();g.imageSmoothingEnabled=false;g.transform(dx/32,dy/32,ex/h,ey/h,half?b.x+c.x-d.x:a.x,half?b.y+c.y-d.y:a.y);
       g.drawImage(images[half],i*32,y,32,h,0,0,32,h);g.restore();
     }
   }

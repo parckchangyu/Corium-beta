@@ -2,6 +2,7 @@
 const DistrictArt=(()=>{
   const root='./territos/v17/terrain/regions/';
   const regions=new Map(),grounds=new Map();
+  let boldSource;
   const profiles={
     quay:{ambient:'harbor',light:'#b1e9e5',edgeDepth:15},
     quarry:{ambient:'dust',light:'#d0a17c',edgeDepth:24},
@@ -9,21 +10,38 @@ const DistrictArt=(()=>{
     core:{ambient:'shards',light:'#caa6d7',edgeDepth:25}
   };
   function load(file){const image=new Image();image.src=root+file+'.webp?land=4';return image}
-  const loaded=i=>i.complete&&i.naturalWidth>0;
+  const loaded=i=>!!i?.complete&&i.naturalWidth>0;
+  function material(){if(!boldSource){boldSource=new Image();boldSource.src='./territos/v17/terrain/bold-pixel-materials.webp?v=1200'}return boldSource}
   function kit(stage){
     const id=sectorFor(stage).terrain;
-    if(!regions.has(id))regions.set(id,{...profiles[id],id,edge:load(id+'-edge'),floor:load(id+'-horizon'),objects:load(id+'-objects')});
+    if(!regions.has(id)){
+      const edge=load(id+'-edge'),floor=load(id+'-horizon'),objects=load(id+'-objects');
+      regions.set(id,{...profiles[id],id,
+        get edge(){return BoldPixelTerrain.skin(edge,'edge',id)},
+        get floor(){return BoldPixelTerrain.skin(floor,'floor',id)},
+        get objects(){return BoldPixelTerrain.skin(objects,'objects',id)}
+      });
+    }
     return regions.get(id);
   }
   function ground(stage){
     if(!grounds.has(stage)){
       if(grounds.size===3)grounds.delete(grounds.keys().next().value);
-      const key=String(stage).padStart(2,'0');
-      grounds.set(stage,{paint:load('ground-'+key),relief:load('relief-'+key)});
+      grounds.set(stage,{paint:null,relief:null});
     }
-    return grounds.get(stage).paint;
+    const row=grounds.get(stage),source=material();
+    if(!row.paint&&source.complete){
+      const texture=BoldPixelTerrain.surface(source,stage,sectorFor(stage).terrain);
+      if(texture){row.paint=texture;row.relief=texture}
+      else{
+        // Missing or invalid remaster source never prevents a battle from rendering.
+        const key=String(stage).padStart(2,'0');
+        row.paint=load('ground-'+key);row.relief=load('relief-'+key);
+      }
+    }
+    return row.paint||source;
   }
-  function relief(stage){ground(stage);return grounds.get(stage).relief}
+  function relief(stage){const paint=ground(stage);return grounds.get(stage).relief||paint}
   function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
   function stamp(stage){return Number(loaded(ground(stage)))+2*Number(loaded(kit(stage).edge))+4*Number(loaded(relief(stage)))}
   function surface(g,pt,stage){

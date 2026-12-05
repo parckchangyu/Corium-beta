@@ -17,7 +17,7 @@ const TerrainRelief=(()=>{
   function texture(image){
     if(!textures.has(image)){
       const canvas=document.createElement('canvas');canvas.width=canvas.height=texSize;
-      const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,texSize,texSize);
+      const g=canvas.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(image,0,0,texSize,texSize);
       textures.set(image,new Uint32Array(g.getImageData(0,0,texSize,texSize).data.buffer));
       canvas.width=canvas.height=1;
     }
