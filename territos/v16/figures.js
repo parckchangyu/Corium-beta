@@ -548,6 +548,19 @@ const FigureArt = (() => {
   // Assemble the current pose once. Outline its combined alpha, including the weapon.
   let selectedBody,selectedMask;
   function drawSelected(ctx,figure){
+    const gpu=globalThis.CoriumPixi;
+    if(gpu?.isRecording(ctx)){
+      const {x,y,scale}=figure;
+      ctx.save();ctx.fillStyle='rgba(12,20,30,.34)';ctx.beginPath();ctx.ellipse(x+1.5*scale,y+1.5*scale,10.5*scale,3.5*scale,0,0,2*Math.PI);ctx.fill();ctx.restore();
+      const outlined=gpu.drawSilhouette(ctx,0xf8eea6,()=>{
+        const d=1.5*scale;
+        for(const [dx,dy] of [[-d,0],[d,0],[0,-d],[0,d]])draw(ctx,{...figure,x:x+dx,y:y+dy,hit:false,groundShadow:false});
+      });
+      if(outlined){draw(ctx,{...figure,groundShadow:false});return}
+      // A bounded GPU group may be unavailable in an unusually crowded frame.
+      // Preserve the actor and selection marker rather than rasterizing its pose.
+      draw(ctx,{...figure,groundShadow:false});return;
+    }
     if(!selectedBody){
       selectedBody=document.createElement('canvas');selectedBody.width=224;selectedBody.height=192;
       selectedMask=document.createElement('canvas');selectedMask.width=224;selectedMask.height=192;
