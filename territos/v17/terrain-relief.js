@@ -1,6 +1,6 @@
 // The same triangulated 10 × 10 world-space patch provides terrain, foot heights and touch picking.
 const TerrainRelief=(()=>{
-  const tables=new Map(),textures=new WeakMap();
+  const tables=new Map(),textures=new WeakMap(),surfaces=new Map();
   const stride=41,step=.25,texSize=896;
   function forStage(stage){
     if(tables.has(stage))return tables.get(stage);
@@ -13,6 +13,45 @@ const TerrainRelief=(()=>{
     }
     const result={height,max:data.max,heights};
     tables.set(stage,result);return result;
+  }
+  // A visual-only, continuous heightfield for the first coastal operation.
+  // Its triangles, height interpolation, shade, grid and inverse projection
+  // share the same samples. The battle engine never reads these elevations.
+  function visualSurface(stage){
+    if(stage!==1)return null;
+    if(surfaces.has(stage))return surfaces.get(stage);
+    const base=forStage(stage).max/2,divisions=4,step=1/divisions,n=8*divisions+1;
+    const values=new Float64Array(n*n);
+    const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+    const bump=(x,y,cx,cy,rx,ry)=>{
+      const r=((x-cx)/rx)**2+((y-cy)/ry)**2;return r>=1?0:(1-r)**2;
+    };
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const x=-.5+i*step,y=-.5+j*step;
+      const t=clamp(Math.min(x,y,7-x,7-y)/.9),fade=t*t*(3-2*t);
+      values[j*n+i]=base+fade*(15*bump(x,y,2.05,2.35,2.2,2.05)+12*bump(x,y,5.02,4.85,2.25,2.15)-9*bump(x,y,4.4,2.85,1.95,2.1));
+    }
+    const min=Math.min(...values),max=Math.max(...values);
+    let maxSlope=0;
+    for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
+      const k=j*n+i,a=values[k],b=values[k+1],c=values[k+n],d=values[k+n+1];
+      maxSlope=Math.max(maxSlope,Math.hypot(b-a,c-a)/step,Math.hypot(d-c,d-b)/step);
+    }
+    // With this slope bound the 42:23 projection is one-to-one for all
+    // headings, including intermediate camera rotations. No hidden cells.
+    if(maxSlope>=20)throw Error('Visual terrain slope exceeds picking bound');
+    function height(x,y){
+      if(x<=0||y<=0||x>=7||y>=7)return base;
+      const u=(x+.5)*divisions,v=(y+.5)*divisions,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*n+i;
+      const nw=values[k],ne=values[k+1],sw=values[k+n],se=values[k+n+1];
+      return a+b<=1?nw+a*(ne-nw)+b*(sw-nw):se+(1-b)*(ne-se)+(1-a)*(sw-se);
+    }
+    function light(x,y){
+      const dx=(height(x+step,y)-height(x-step,y))/(2*step),dy=(height(x,y+step)-height(x,y-step))/(2*step);
+      return clamp((dx*.78+dy*.63)/15-(base-height(x,y))/100,-1,1);
+    }
+    const result=Object.freeze({base,min,max,maxSlope,divisions,step,height,light});
+    surfaces.set(stage,result);return result;
   }
   function texture(image){
     if(!textures.has(image)){
@@ -77,5 +116,36 @@ const TerrainRelief=(()=>{
     buf.ctx.putImageData(buf.image,0,0,0,0,w,h);
     g.save();g.imageSmoothingEnabled=false;g.drawImage(buf.canvas,0,0,w,h,left/density,top/density,w/density,h/density);g.restore();
   }
-  return {forStage,draw};
+  // Exact surface in the emergency Canvas path, using the same diagonal
+  // split as the GPU mesh. Only this fallback allocates a raster buffer.
+  function drawVisual(g,pt,stage,image,density=1){
+    const field=visualSurface(stage);
+    if(!field||!image?.naturalWidth)return false;
+    const coords=[-1.5,-1.1,...Array.from({length:33},(_,i)=>-.5+i*.25),8.1,8.5];
+    const n=coords.length,tex=texture(image);
+    const nodes=coords.flatMap(y=>coords.map(x=>{
+      const p=pt(x,y,0),z=field.height(x,y)*density;
+      return {x:p.x*density,y:p.y*density-z,z,u:Math.max(0,Math.min(texSize-.001,(x+1.1)/9.2*(texSize-.001))),v:Math.max(0,Math.min(texSize-.001,(y+1.1)/9.2*(texSize-.001)))};
+    }));
+    const left=Math.floor(Math.min(...nodes.map(p=>p.x)))-1,top=Math.floor(Math.min(...nodes.map(p=>p.y)))-1;
+    const w=Math.ceil(Math.max(...nodes.map(p=>p.x)))-left+2,h=Math.ceil(Math.max(...nodes.map(p=>p.y)))-top+2;
+    for(const p of nodes){p.x-=left;p.y-=top}
+    if(!buffer){const canvas=document.createElement('canvas');buffer={canvas,ctx:canvas.getContext('2d')}}
+    const buf=buffer;
+    if(!(buf.w>=w&&buf.h>=h)){
+      buf.w=Math.max(buf.w||0,w,854);buf.h=Math.max(buf.h||0,h,520);
+      buf.canvas.width=buf.w;buf.canvas.height=buf.h;buf.image=buf.ctx.createImageData(buf.w,buf.h);
+      buf.pixels=new Uint32Array(buf.image.data.buffer);buf.depth=new Float32Array(buf.w*buf.h);
+    }
+    buf.pixels.fill(0);buf.depth.fill(-Infinity);
+    for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
+      const k=j*n+i;
+      triangle(nodes[k],nodes[k+1],nodes[k+n],buf,tex);
+      triangle(nodes[k+1],nodes[k+n+1],nodes[k+n],buf,tex);
+    }
+    buf.ctx.putImageData(buf.image,0,0,0,0,w,h);
+    g.save();g.imageSmoothingEnabled=false;g.drawImage(buf.canvas,0,0,w,h,left/density,top/density,w/density,h/density);g.restore();
+    return true;
+  }
+  return {forStage,visualSurface,draw,drawVisual};
 })();

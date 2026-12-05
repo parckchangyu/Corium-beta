@@ -1,4 +1,4 @@
-// CORIUM v1.209: native PixiJS 2.5D battlefield renderer.
+// CORIUM v1.210: native PixiJS 2.5D battlefield renderer.
 // Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./assets/native-renderer/';
@@ -18,7 +18,7 @@ globalThis.CoriumPixi=(()=>{
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'unit-matched-coast-v1':null,carrierBaseMeshes:scene?.ramps?.length||0,coastalGrain:scene?.grain||0,requestedGrain,tilePixels:scene?.tiles?coastalCatalog.tile.size:0,detailPixels:scene?.tiles?coastalCatalog.detail.cell:0,detailPages:scene?.detailTextures?.length||0,cliffTexturePixels:scene?.textures?.[1]?.width||0,tilesetCells:scene?.tiles?.count||0,tilesetVariants:scene?.tiles?64:0,detailViews:scene?.tiles?32:0,detailHeading:scene?.detailHeading||0,tileBevels:scene?.tileBevels||0,microRelief:scene?.microRelief||0,groundTexturePixels:scene?.textures?.[0]?.width||0,terrainTextureBytes:scene?.textures?.reduce((sum,t)=>sum+t.width*t.height*4,0)||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'unit-matched-coast-v1':null,carrierBaseMeshes:scene?.ramps?.length||0,surfaceRelief:!!scene?.reliefMesh,surfaceHeightRange:scene?.heightRange||0,surfaceTriangles:scene?.tiles?.triangleCount||0,coastalGrain:scene?.grain||0,requestedGrain,tilePixels:scene?.tiles?coastalCatalog.tile.size:0,detailPixels:scene?.tiles?coastalCatalog.detail.cell:0,detailPages:scene?.detailTextures?.length||0,cliffTexturePixels:scene?.textures?.[1]?.width||0,tilesetCells:scene?.tiles?.count||0,tilesetVariants:scene?.tiles?64:0,detailViews:scene?.tiles?32:0,detailHeading:scene?.detailHeading||0,tileBevels:scene?.tileBevels||0,microRelief:scene?.microRelief||0,groundTexturePixels:scene?.textures?.[0]?.width||0,terrainTextureBytes:scene?.textures?.reduce((sum,t)=>sum+t.width*t.height*4,0)||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -75,7 +75,7 @@ globalThis.CoriumPixi=(()=>{
   function source(name){
     if(!sources.has(name)){
       const im=new Image();im.decoding='async';im.onerror=()=>{im.coriumLoadFailed=true};
-      im.src=ROOT+name+'.webp?v=1.209';sources.set(name,im);
+      im.src=ROOT+name+'.webp?v=1.210';sources.set(name,im);
     }
     return sources.get(name);
   }
@@ -305,23 +305,40 @@ globalThis.CoriumPixi=(()=>{
   }
   async function loadCoastalCatalog(){
     if(!coastalCatalog){
-      const response=await fetch(ROOT+'quay-tileset.json?v=1.209');
+      const response=await fetch(ROOT+'quay-tileset.json?v=1.210');
       if(!response.ok)throw Error('Coastal tile catalog missing');
       coastalCatalog=validateCoastalCatalog(await response.json());
     }
     return coastalCatalog;
   }
-  function tileMesh(root,tex,meta,stage){
-    const uvs=new Float32Array(64*8),indices=new Uint32Array(64*6),points=[];
-    const stride=meta.size+2*meta.padding;
+  function tileGeometry(meta,stage,divisions=1){
+    const step=meta.size+2*meta.padding,n=divisions+1,per=n*n,points=[],uvs=[],indices=[];
     meta.layouts[stage-1].forEach((id,i)=>{
-      const x=i%8,y=Math.floor(i/8),u=(id%meta.columns*stride+meta.padding)/meta.width,v=(Math.floor(id/meta.columns)*stride+meta.padding)/meta.height,
-        du=meta.size/meta.width,dv=meta.size/meta.height,k=i*4;
-      uvs.set([u,v,u+du,v,u+du,v+dv,u,v+dv],i*8);
-      indices.set([k,k+1,k+2,k,k+2,k+3],i*6);
-      points.push([x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]);
+      const x=i%8,y=Math.floor(i/8),u=(id%meta.columns*step+meta.padding)/meta.width,v=(Math.floor(id/meta.columns)*step+meta.padding)/meta.height,
+        du=meta.size/meta.width,dv=meta.size/meta.height,k=i*per;
+      for(let j=0;j<n;j++)for(let l=0;l<n;l++){
+        const a=l/divisions,b=j/divisions;
+        points.push([x-.5+a,y-.5+b]);uvs.push(u+du*a,v+dv*b);
+      }
+      for(let j=0;j<divisions;j++)for(let l=0;l<divisions;l++){
+        const p=k+j*n+l;
+        // NW, NE, SW / NE, SE, SW: identical to visualSurface.height.
+        indices.push(p,p+1,p+n,p+1,p+n+1,p+n);
+      }
     });
-    return {node:mesh(root,tex,256,uvs,indices),points,count:64};
+    return {points,uvs:new Float32Array(uvs),indices:new Uint32Array(indices),triangleCount:indices.length/3};
+  }
+  function tileMesh(root,tex,meta,stage,field){
+    const geo=tileGeometry(meta,stage,field?.divisions||1);
+    return {...geo,node:mesh(root,tex,geo.points.length,geo.uvs,geo.indices),count:64};
+  }
+  function makeReliefLighting(root,tex,tiles,field){
+    // A tiny pre-baked light ramp maps the sampled slope into warm light
+    // and cool shadow. One native mesh; no per-frame raster or extra tiles.
+    tex.source.scaleMode='linear';
+    const uvs=new Float32Array(tiles.points.length*2);
+    tiles.points.forEach(([x,y],i)=>{uvs[i*2]=(.5+127*(field.light(x,y)+1))/256;uvs[i*2+1]=.5});
+    return mesh(root,tex,tiles.points.length,uvs,tiles.indices.slice());
   }
   function detailHeading(rotation,views=32){return ((Math.round(rotation*views/4)%views)+views)%views}
   function detailFrame(item,meta,heading){
@@ -354,7 +371,7 @@ globalThis.CoriumPixi=(()=>{
   }
   function build(stage){
     const P=globalThis.PIXI,id=sectorFor(stage).terrain,k=DistrictArt.kit(stage);
-    const grain=id==='quay'?requestedGrain:0,current=scene?.stage===stage?scene:null;
+    const grain=id==='quay'?requestedGrain:0,current=scene?.stage===stage?scene:null,field=TerrainRelief.visualSurface?.(stage)||null;
     if(current&&current.grain===grain)return current;
     const {boardName,tileName}=grainAssets(stage,grain||2);
     pruneSurfaceSources(boardName,tileName,scene);
@@ -362,7 +379,8 @@ globalThis.CoriumPixi=(()=>{
       wallImage=source(id+'-wall'),dockImage=source(id+'-dock'),
       skyImage=source(id==='quay'?'quay-sky':id+'-floor');
     const coastalImages=id==='quay'?[source(tileName),source('quay-detail'),source('quay-detail-b')]:[];
-    const pendingImages=[boardImage,wallImage,dockImage,skyImage,k.edge,k.objects,k.floor,...coastalImages];
+    const lightImage=field?source('quay-relief-light'):null;
+    const pendingImages=[boardImage,wallImage,dockImage,skyImage,k.edge,k.objects,k.floor,...coastalImages,...(lightImage?[lightImage]:[])];
     if(!pendingImages.every(ready)){
       // A comparison selection never blanks the current match. Only replace
       // the scene when both the new atlas and its matching rim are decoded.
@@ -395,7 +413,8 @@ globalThis.CoriumPixi=(()=>{
     const shore=id==='quay'?coastalOutline(stage,segments):null;
     const topFan=shore?fan(board,ground,shore.flatMap(side=>side.slice(0,-1)),-1.1,-1.1,9.2,9.2):null;
     const top=topFan?.node||mesh(board,ground);
-    const tiles=shore?tileMesh(board,tex(coastalImages[0]),coastalCatalog.tile,stage):null;
+    const tiles=shore?tileMesh(board,tex(coastalImages[0]),coastalCatalog.tile,stage,field):null;
+    const reliefMesh=field&&tiles?makeReliefLighting(board,tex(lightImage),tiles,field):null;
     const detailTextures=shore?coastalImages.slice(1).map(tex):[];
     const surfaceRelief=new P.Graphics();board.addChild(surfaceRelief);
     const detailRoot=new P.Container();board.addChild(detailRoot);
@@ -406,8 +425,8 @@ globalThis.CoriumPixi=(()=>{
     const rampTrim=new P.Graphics();board.addChild(rampTrim);
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
-    scene={stage,id,grain,boardName,tileName,style,back,board,fill,sky,atmosphere,contact,shoreWave,cliffs,top,topFan,shore,tiles,detailTextures,detailRoot,detailPool:[],detailFrames:new Map(),surfaceRelief,tileBevels:0,microRelief:0,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
-      nativeMeshes:1+Number(!!tiles)+cliffs.length+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
+    scene={stage,id,grain,boardName,tileName,style,back,board,fill,sky,atmosphere,contact,shoreWave,cliffs,top,topFan,shore,tiles,reliefMesh,heightRange:field?field.max-field.min:0,detailTextures,detailRoot,detailPool:[],detailFrames:new Map(),surfaceRelief,tileBevels:0,microRelief:0,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
+      nativeMeshes:1+Number(!!tiles)+Number(!!reliefMesh)+cliffs.length+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
     return scene;
   }
   function updateBackground(s,w,h,e){
@@ -453,7 +472,12 @@ globalThis.CoriumPixi=(()=>{
       setPoints(m,v);
     }
     setPoints(s.top,s.topFan?s.topFan.points.map(([x,y])=>project(e,x,y,lift)):upper);
-    if(s.tiles){setPoints(s.tiles.node,s.tiles.points.map(([x,y])=>project(e,x,y,lift)));drawCoastalSprites(s,e,blocked)}
+    if(s.tiles){
+      const points=s.tiles.points.map(([x,y])=>e.gridPoint(x,y));
+      setPoints(s.tiles.node,points);
+      if(s.reliefMesh)setPoints(s.reliefMesh,points);
+      drawCoastalSprites(s,e,blocked);
+    }
     else drawMicroSurface(s,e,blocked);
     const rim=coast?coast.map(([x,y])=>project(e,x,y,lift)):upper;
     s.lip.clear().poly(rim.flatMap(p=>[p.x,p.y])).stroke({color:s.style.stone,width:Math.max(.75,(s.shore?1.3:2.5)*e.scale),alpha:.85});
@@ -550,8 +574,10 @@ globalThis.CoriumPixi=(()=>{
     if(s.gridKey===key){frame.recording.append(d);return true}
     d.clear();
     for(let i=0;i<=8;i++){
-      const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),p=e.gridPoint(7.5,v);
-      d.moveTo(a.x,a.y).lineTo(b.x,b.y).moveTo(c.x,c.y).lineTo(p.x,p.y);
+      const v=i-.5;
+      for(const points of [e.gridPath(v,-.5,v,7.5),e.gridPath(-.5,v,7.5,v)]){
+        points.forEach((p,j)=>j?d.lineTo(p.x,p.y):d.moveTo(p.x,p.y));
+      }
     }
     d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:s.id==='quay'?.45:.46});
     s.gridKey=key;frame.recording.append(d);return true;
@@ -577,5 +603,5 @@ globalThis.CoriumPixi=(()=>{
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();notifyGrain();return true;
   }
-  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,grainStatus,setCoastalGrain,artGeometry:Object.freeze({coastalOutline,waterLayout,waterMotion,berthRamps,microReliefPlan,microOutline,reliefBlocked,validateCoastalCatalog,detailHeading,detailFrame,grainAssets})});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,grainStatus,setCoastalGrain,artGeometry:Object.freeze({coastalOutline,waterLayout,waterMotion,berthRamps,microReliefPlan,microOutline,reliefBlocked,validateCoastalCatalog,detailHeading,detailFrame,grainAssets,tileGeometry})});
 })();

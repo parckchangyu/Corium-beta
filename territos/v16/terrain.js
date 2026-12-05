@@ -69,8 +69,10 @@ const TerrainArt = (() => {
     const id=region(e.stage);g.save();g.lineWidth=Math.max(.65,.92*e.scale);
     g.strokeStyle=id==='quay'?'rgba(77,49,48,.43)':id==='quarry'?'rgba(65,27,32,.45)':id==='grove'?'rgba(21,32,26,.46)':'rgba(179,148,204,.24)';
     g.beginPath();for(let i=0;i<=8;i++){
-      const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),d=e.gridPoint(7.5,v);
-      g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.moveTo(c.x,c.y);g.lineTo(d.x,d.y);
+      const v=i-.5,path=(a,b,c,d)=>e.gridPath?e.gridPath(a,b,c,d):[e.gridPoint(a,b),e.gridPoint(c,d)];
+      for(const points of [path(v,-.5,v,7.5),path(-.5,v,7.5,v)]){
+        points.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));
+      }
     }g.stroke();g.restore();
   }
   let cachedStage,loadedStamp;
@@ -144,11 +146,18 @@ const TerrainArt = (() => {
       trimOrbit(0);jobs.clear();workerReady=false;workerScene=null;++serial;
       bases.clear();cachedStage=stage;loadedStamp=stamp;
     }
-    prepareWorker(stage,kit);
+    if(!e.surface)prepareWorker(stage,kit);
     const turn=Math.round(rotation),key=(turn%4+4)%4;
     if(Math.abs(rotation-turn)<=1e-6){requestViews(turn*32,-1);requestViews(turn*32,1)}
     const origin=TerritosWorld.anglePoint;
     if(Math.abs(rotation-turn)>1e-6){
+      if(e.surface){
+        // A flat-layer orbit approximation would detach the sloping surface
+        // from actors. Only on the emergency path, draw this exact heading.
+        g.save();g.translate(center.x,center.y);g.scale(scale,scale);
+        Landform.draw(g,(x,y,z=0)=>{const p=origin(x,y,rotation);return {x:p.x,y:p.y-z}},stage,kit,1);
+        g.restore();return;
+      }
       orbitBase(g,e,center,scale,stage,kit);return;
     }
     if(!bases.has(key)){
