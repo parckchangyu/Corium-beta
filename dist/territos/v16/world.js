@@ -65,18 +65,14 @@ const TerritosWorld = (() => {
       const u=x-3.5,v=y-3.5;
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
     }
-    function point(x,y){const q=plane(x,y);q.y-=(surface?surface.height(x,y):relief.height(x,y))*scale;return q}
-    // All 20 playable boards use the same continuous heightfield contract.
-    // The unplayable exterior uses its own geometry, not this pick function.
+    function atHeight(x,y,z){const p=plane(x,y);p.y-=z*scale;return p}
+    function point(x,y){return atHeight(x,y,surface?surface.standingHeight(x,y):relief.height(x,y))}
     const gridLift=relief.max*scale/2;
-    function gridPoint(x,y){const p=plane(x,y);p.y-=surface?surface.height(x,y)*scale:gridLift;return p}
-    function gridPath(x1,y1,x2,y2){
-      const count=surface?Math.max(1,Math.ceil(Math.max(Math.abs(x2-x1),Math.abs(y2-y1))*surface.divisions)):1;
-      return Array.from({length:count+1},(_,i)=>gridPoint(x1+(x2-x1)*i/count,y1+(y2-y1)*i/count));
-    }
+    function gridPoint(x,y){return atHeight(x,y,surface?surface.tileHeight(x,y):gridLift/scale)}
+    function gridPath(x1,y1,x2,y2){return [gridPoint(x1,y1),gridPoint(x2,y2)]}
     function tileOutline(x,y){
-      const corners=[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]];
-      return corners.flatMap((p,i)=>gridPath(...p,...corners[(i+1)%4]).slice(0,-1));
+      const z=surface?surface.tileHeight(x,y):gridLift/scale;
+      return [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(([u,v])=>atHeight(u,v,z));
     }
     function unproject(x,y){
       const vx=(x-ox)/(42*scale),vy=(y-oy)/(23*scale);
@@ -84,15 +80,26 @@ const TerritosWorld = (() => {
     }
     function pickGrid(x,y){
       if(surface){
-        // Invert the same bounded height field used by the triangles.
-        // h(z)-z is strictly decreasing along the orthographic ray.
-        let lo=surface.min,hi=surface.max;
-        for(let i=0;i<30;i++){
-          const mid=(lo+hi)/2,p=unproject(x,y+mid*scale);
-          if(surface.height(p.x,p.y)>mid)lo=mid;else hi=mid;
+        // Frontmost actual top along the orthographic ray wins. Each candidate
+        // is a translated rigid square; visible lower edges never steal taps.
+        for(const z of surface.levels){
+          const p=unproject(x,y+z*scale),i=Math.floor(p.x+.5),j=Math.floor(p.y+.5);
+          if(i>=0&&i<8&&j>=0&&j<8&&surface.tileHeight(i,j)===z)return {x:i,y:j};
         }
-        const p=unproject(x,y+(lo+hi)/2*scale);
-        return {x:Math.round(p.x)||0,y:Math.round(p.y)||0};
+        // A visible riser belongs to its upper tile, never an exterior cell.
+        const inside=(p,a,b)=>p>=Math.min(a,b)-1e-8&&p<=Math.max(a,b)+1e-8;
+        let hit=null;
+        for(const f of surface.edges){
+          const h=plane(...f.high),l=plane(...f.low);if(l.y<=h.y)continue;
+          const A=plane(...f.a),B=plane(...f.b);if(Math.abs(B.x-A.x)<1e-8||!inside(x,A.x,B.x))continue;
+          const t=(x-A.x)/(B.x-A.x),lineY=A.y+(B.y-A.y)*t,z=(lineY-y)/scale;
+          if(inside(z,f.bottom,f.top)&&(!hit||z>hit.z))hit={x:f.high[0],y:f.high[1],z};
+        }
+        if(hit)return {x:hit.x,y:hit.y};
+        const p=unproject(x,y+surface.base*scale);
+        const i=Math.round(p.x),j=Math.round(p.y);
+        // No top or riser at this pixel: do not select a hidden logical cell.
+        return i>=0&&i<8&&j>=0&&j<8?{x:-1,y:-1}:{x:i,y:j};
       }
       const tile=unproject(x,y+gridLift);
       return {x:Math.round(tile.x)||0,y:Math.round(tile.y)||0};
@@ -116,7 +123,7 @@ const TerritosWorld = (() => {
     return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
-  function tacticalView(terrain){return {...terrain,point:terrain.gridPoint,pick:terrain.pickGrid}}
+  function tacticalView(terrain){return {...terrain,point:terrain.surface?terrain.point:terrain.gridPoint,pick:terrain.pickGrid}}
   function pose(env,side) {
     const travel=transit(env.state,side,env.time,env.reduced),a=travel.site*Math.PI/2;
     // A rounded-square flight path keeps the ship outside the shore even halfway around a corner.
@@ -735,13 +742,7 @@ const TerritosWorld = (() => {
       if(zone){
         const progress=current.phase==='action'?Math.min(1,.42+current.time/14):.24*(1-current.left/30);
         const charge=.10+.17*progress,glow=e.reduced?0:.045*(1+Math.sin(time*(3+5*progress)));
-        const corners=[[-.5,-.5],[zone.size-.5,-.5],[zone.size-.5,zone.size-.5],[-.5,zone.size-.5]];
-        g.save();g.strokeStyle='#ffbc81';g.lineWidth=(1.65+progress)*s;g.globalAlpha=.78+progress*.16;
-        const outline=corners.flatMap(([dx,dy],i)=>{
-          const [nx,ny]=corners[(i+1)%4];return e.gridPath(zone.x+dx,zone.y+dy,zone.x+nx,zone.y+ny).slice(0,-1);
-        });
-        g.beginPath();outline.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));
-        g.closePath();g.stroke();g.restore();
+        // A multi-cell hazard follows each rigid top, not a warped outer path.
         for(let y=zone.y;y<zone.y+zone.size;y++)for(let x=zone.x;x<zone.x+zone.size;x++){
           tileLine(g,e,x,y,'#ffa17c','rgba(251,100,77,'+(charge+glow)+')');
           const p=e.gridPoint(x,y);g.save();g.strokeStyle='#ffd7a7';g.lineWidth=1.7*s;g.beginPath();
