@@ -68,7 +68,13 @@ globalThis.CoriumGpuDraw=(()=>{
     if(!start||!end||![start,...controls,end].every(p=>p.length===2&&p.every(Number.isFinite)))return null;
     const points=[start,...controls,end],length=points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0);
     const steps=Math.max(8,Math.min(48,Math.ceil(length/4))),out=[];
-    for(let i=1;i<=steps;i++){const t=i/steps;let q=points.map(p=>p.slice());while(q.length>1)q=q.slice(1).map((p,j)=>[q[j][0]+(p[0]-q[j][0])*t,q[j][1]+(p[1]-q[j][1])*t]);out.push(q[0])}
+    if(controls.length!==1&&controls.length!==2)return null;
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,u=1-t;
+      const weights=controls.length===1?[u*u,2*u*t,t*t]:[u*u*u,3*u*u*t,3*u*t*t,t*t*t];
+      let x=0,y=0;for(let j=0;j<weights.length;j++){x+=points[j][0]*weights[j];y+=points[j][1]*weights[j]}
+      out.push([x,y]);
+    }
     return out;
   }
   function imageSize(im){return [im.naturalWidth||im.videoWidth||im.width||0,im.naturalHeight||im.videoHeight||im.height||0]}
