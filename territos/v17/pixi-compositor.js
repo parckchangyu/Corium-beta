@@ -267,7 +267,7 @@ globalThis.CoriumGpuDraw=(()=>{
       let row=sources.get(im);
       if(!row){
         const bytes=iw*ih*4;if(!room(bytes,0,1))return null;
-        const base=P.Texture.from(im,true);base.source.scaleMode=im.coriumGlyphAtlas?'linear':'nearest';
+        const base=P.Texture.from(im,true);base.source.scaleMode=im.coriumGlyphAtlas?'linear':'nearest';base.source.autoGenerateMipmaps=false;
         row={base,frames:new Map(),last:clock,bytes};sources.set(im,row);textureBytes+=bytes;
       }
       row.last=clock;

@@ -23,9 +23,16 @@ const TerritosWorld = (() => {
       return {x:left+(w-left)*.5,y:h*.5-43*scale,scale};
     }
     const top=h<535?34:55,bottom=h<535?30:48,left=w<900?60:110,right=w<900?9:23;
-    // Fit the complete diorama rather than enlarging its top until the cliffs are cropped.
+    // Keep the old wide framing for the launch reel only. Interactive play
+    // starts at the close view (reference 2), with further zoom-in allowed.
     const scale=Math.max(.15,Math.min((w-left-right)/960,(h-top-bottom)/520));
-    return {x:(left+w-right)*.5,y:(top+h-bottom)*.5-50*scale,scale,defaultZoom:1};
+    return {x:(left+w-right)*.5,y:(top+h-bottom)*.5-50*scale,scale,defaultZoom:1.42,introZoom:1};
+  }
+  function presentationZoom(fit,requested,sequence,reduced=false){
+    const target=Math.max(fit.defaultZoom,Number.isFinite(requested)?requested:0);
+    if(sequence?.kind!=='launch'||reduced)return target;
+    const hold=.55,progress=ease((sequence.age-hold)/Math.max(.1,sequence.span-hold));
+    return fit.introZoom+(target-fit.introZoom)*progress;
   }
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
     const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
@@ -34,8 +41,13 @@ const TerritosWorld = (() => {
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
     const impulse=(!showcase&&!reduced&&typeof SignatureFX!=='undefined')?SignatureFX.camera(scene,time):{x:0,y:0};
     const sequence=!showcase&&typeof BattleCinema!=='undefined'&&BattleCinema.at(scene);
-    const arrival=sequence?.kind==='launch'?1-ease(sequence.age/sequence.span):0;
-    const scale=(1-.15*arrival)*fit.scale*(showcase?1:Math.max(fit.defaultZoom,cam.zoom??0)),ox=fit.x+(showcase?0:cam.dx)+impulse.x,oy=fit.y+(showcase?0:cam.dy)+impulse.y;
+    const zoom=showcase?1:presentationZoom(fit,cam.zoom,sequence,reduced);
+    const scale=fit.scale*zoom;
+    // Snap just the shared projection origin to the backing pixel grid. Do not
+    // round each tile vertex or quantize the smooth pinch/rotation independently.
+    const density=Number.isFinite(cam.pixelRatio)&&cam.pixelRatio>0?cam.pixelRatio:1;
+    const snap=v=>Math.round(v*density)/density;
+    const ox=snap(fit.x+(showcase?0:cam.dx)+impulse.x),oy=snap(fit.y+(showcase?0:cam.dy)+impulse.y);
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const relief=TerrainRelief.forStage(number);
     function plane(x,y){
@@ -69,7 +81,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,rotation,time,reduced,sequence,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
+    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.gridPoint,pick:terrain.pickGrid}}
@@ -860,5 +872,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }
-  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
 })();
