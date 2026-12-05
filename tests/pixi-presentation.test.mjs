@@ -110,3 +110,17 @@ test('GPU presentation reclaims unused vector pools without destroying active no
   assert.notEqual(stage.children[0],destroyed[0]);
   renderer.destroy();assert.equal(destroyed.length,2);
 });
+
+
+test('native Bezier sampling preserves endpoints and rejects invalid coordinates',()=>{
+  const gpu=vm.runInNewContext(code('pixi-compositor.js')+';CoriumGpuDraw');
+  const quadratic=gpu.curvePoints([0,0],[[16,32]],[32,0]);
+  assert.deepEqual(Array.from(quadratic.at(-1)),[32,0]);
+  assert.ok(quadratic.some(p=>p[1]>15));
+  const cubic=gpu.curvePoints([0,0],[[0,32],[32,32]],[32,0]);
+  assert.deepEqual(Array.from(cubic.at(-1)),[32,0]);
+  assert.ok(cubic.some(p=>p[1]>23));
+  assert.ok(cubic.length<=48);
+  assert.equal(gpu.curvePoints(null,[[0,0]],[1,1]),null);
+  assert.equal(gpu.curvePoints([0,0],[[Infinity,0]],[1,1]),null);
+});
