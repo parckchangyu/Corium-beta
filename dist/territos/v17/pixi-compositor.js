@@ -156,7 +156,7 @@ globalThis.CoriumGpuDraw=(()=>{
     const m=/^brightness\(([\d.]+)(%)?\)$/.exec(value);
     if(!m)return null;const n=Number(m[1])/(m[2]?100:1);return Number.isFinite(n)&&n>=0&&n<=3?n:null;
   }
-  function create(P,app,{strict=false}={}){
+  function create(P,app,{strict=true}={}){
     const sources=new Map(),spritePool=[],rasterPool=[],vectorPool=[],textPool=[],groupPool=[],filters=new Map();
     const MAX_TEXTS=384,MAX_GROUPS=96;
     const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastRasterPeak=0,lastVectorPeak=0,lastTextPeak=0,lastGroupPeak=0;
@@ -418,10 +418,14 @@ globalThis.CoriumGpuDraw=(()=>{
                 if(!samples)strokePaths=null;else for(const p of samples)strokePoint(p);
                 break;
               }
-              case 'fill':if((!a.length||a[0]==='nonzero')&&nativePolygon(simple||((strokePaths?.length===1)?strokePaths[0].points:null)))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
-              case 'stroke':if(!a.length&&nativeStroke(strokePaths))return;mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
-              case 'fillRect':if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
-              case 'strokeRect':if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
+              case 'fill':if(!a.length&&simple?.length===0&&strokePaths?.length===0)return;
+                if((!a.length||a[0]==='nonzero')&&nativePolygon(simple||((strokePaths?.length===1)?strokePaths[0].points:null)))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
+              case 'stroke':if(!a.length&&strokePaths?.every(p=>p.points.length<2))return;
+                if(!a.length&&nativeStroke(strokePaths))return;mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
+              case 'fillRect':if(!a[2]||!a[3]||g.globalAlpha===0)return;
+                if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
+              case 'strokeRect':if(!a[2]&&!a[3]||g.globalAlpha===0)return;
+                if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
               case 'fillText':case 'strokeText':{
                 if(nativeText(key,a))return;
                 const m=target.measureText(String(a[0])),font=Number(/([\d.]+)px/.exec(target.font)?.[1]||20),r=m.width+font*1.5;
