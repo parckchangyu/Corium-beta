@@ -39,7 +39,7 @@ const TerrainArt = (() => {
       floorPatterns.set(source,g.createPattern(tile,'repeat'));
       }
     }
-    const p=e.point(-6,-6),b=e.point(12,-6),c=e.point(-6,12),n=source.naturalWidth;
+    const p=e.plane(-6,-6),b=e.plane(12,-6),c=e.plane(-6,12),n=source.naturalWidth;
     const ax=(b.x-p.x)/n,ay=(b.y-p.y)/n,bx=(c.x-p.x)/n,by=(c.y-p.y)/n;
     p.y+=style.depth*e.scale;
     const scroll=id==='quay'&&!e.reduced?time*6:0;

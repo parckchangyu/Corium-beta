@@ -10,7 +10,11 @@ const Landform = (() => {
   let cached;
   function mesh(stage){
     if(cached?.stage===stage)return cached;
-    const id=sectorFor(stage).terrain,style=styles[id];
+    const id=sectorFor(stage).terrain,outer=TerrainRelief.perimeter?.(stage);
+    const style=outer?{...styles[id],depth:outer.depth}:styles[id];
+    if(outer){
+      cached={stage,id,style,rings:outer.rings,topLift:outer.base,exterior:true};return cached;
+    }
     // The tactical board is a flat plane; retain raw relief data for legacy picking but
     // align the visible plateau with the exact active unit and tile projection.
     const topLift=TerrainRelief.forStage(stage).max/2,span=style.depth+topLift;
@@ -54,7 +58,7 @@ const Landform = (() => {
       }
       sandbar={stage:e.stage,image};
     }
-    const a=e.point(-3,-3),b=e.point(10,-3),c=e.point(-3,10);
+    const a=e.plane(-3,-3),b=e.plane(10,-3),c=e.plane(-3,10);
     g.save();g.imageSmoothingEnabled=false;g.transform((b.x-a.x)/384,(b.y-a.y)/384,(c.x-a.x)/384,(c.y-a.y)/384,a.x,a.y+style.depth*e.scale);
     g.drawImage(sandbar.image,0,0);g.restore();
   }
@@ -63,8 +67,8 @@ const Landform = (() => {
     for(let i=0;i<count;i+=2){
       const j=(i+1)%count,a=rings[3][i],b=rings[3][j];
       const phase=(time*.36+i*.387)%1;
-      const p=e.point(a.x+(a.x-3.5)*.035*phase,a.y+(a.y-3.5)*.035*phase);
-      const q=e.point(b.x+(b.x-3.5)*.035*phase,b.y+(b.y-3.5)*.035*phase);
+      const p=e.plane(a.x+(a.x-3.5)*.035*phase,a.y+(a.y-3.5)*.035*phase);
+      const q=e.plane(b.x+(b.x-3.5)*.035*phase,b.y+(b.y-3.5)*.035*phase);
       p.y-=a.z*e.scale;q.y-=b.z*e.scale;
       stroke(g,p,q,'rgba(85,185,191,'+(.20+.35*Math.sin(phase*Math.PI))+')',Math.max(1,2*e.scale));
       if(i%4!==0)stroke(g,p,q,'rgba(211,250,240,'+(.20+.45*Math.sin(phase*Math.PI))+')',Math.max(.7,e.scale));
@@ -147,11 +151,13 @@ const Landform = (() => {
     const rim=layer==='surface'||layer==='dress'?land.rings[0].map(v=>project(pt,v)):faces(g,pt,land,wall);
     if(layer==='cliffs')return;
     if(layer!=='dress'){
-    g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
-    // The pilot height field uses exact CPU triangles only on the fallback.
-    if(!field||!TerrainRelief.drawVisual(g,pt,stage,DistrictArt.ground(stage),density))
-      DistrictArt.surface(g,(x,y)=>pt(x,y,land.topLift),stage);
-    g.restore();
+      // The fallback shares the exterior and playable height coordinates.
+      // Native ridge material/light overlays are not CPU-reproduced.
+      if(!field||!TerrainRelief.drawVisual(g,pt,stage,DistrictArt.ground(stage),density)){
+        g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
+        DistrictArt.surface(g,(x,y)=>pt(x,y,land.topLift),stage);
+        g.restore();
+      }
     }
     if(layer==='surface')return;
     const surface=(x,y)=>pt(x,y,field?field.height(x,y):land.topLift);
