@@ -153,14 +153,14 @@ const Landform = (() => {
     if(layer!=='dress'){
       // The fallback shares the exterior and playable height coordinates.
       // Native ridge material/light overlays are not CPU-reproduced.
-      if(!field||!TerrainRelief.drawVisual(g,pt,stage,DistrictArt.ground(stage),density)){
+      if(!field||!TerrainRelief.drawVisual(g,pt,stage,DistrictArt.ground(stage),density,{ridge:kit.ridge,wall:kit.wall})){
         g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
         DistrictArt.surface(g,(x,y)=>pt(x,y,land.topLift),stage);
         g.restore();
       }
     }
     if(layer==='surface')return;
-    const surface=(x,y)=>pt(x,y,field?field.height(x,y):land.topLift);
+    const surface=(x,y)=>pt(x,y,field?field.standingHeight(x,y):land.topLift);
     // Tactical grid is drawn in world.js on the exact selection plane, not baked here.
     // Natural terrain is continuous through all four logical carrier berths.
     dressing(g,surface,stage,wall);
