@@ -62,7 +62,7 @@ const TerrainRelief=(()=>{
     // A six-pixel maximum riser preserves readable tile centres and avoids
     // tall occluding steps. The four berth rows never change elevation.
     for(let pass=0;pass<8;pass++)for(let y=1;y<7;y++)for(let x=1;x<7;x++){
-      const i=y*8+x,v=cells[i],n=[cells[i-1],cells[i+1],cells[i-8],cells[i+8]];
+      const i=y*8+x,v=cells[i],n=[cells[i-1],cells[i+1],cells[i-8],cells[i+8],cells[i-9],cells[i-7],cells[i+7],cells[i+9]];
       const lo=Math.max(...n)-6,hi=Math.min(...n)+6;
       if(lo<=hi)cells[i]=Math.max(lo,Math.min(hi,v));
     }
