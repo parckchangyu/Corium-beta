@@ -180,3 +180,15 @@ test('explicit WebAudio interruption cancels tails and resumes the already-autho
   await sound.resume();await Promise.resolve();f.advance(0);
   assert.equal(audioCtx.state,'running');assert.ok(sound.status().resumeAttempts>=1);
 });
+
+
+test('adaptive tension follows action, fades out, and preserves the original track',async()=>{
+  const f=fixture(),{sound,music}=f.api;await sound.unlock();f.setMatch(true);music.update(true);f.advance(0);f.advance(1500);
+  const track=f.instances.find(h=>h.options.loop&&!h.destroyed),id=[...track.ids.keys()][0];
+  f.ctx.state.phase='action';music.update();f.advance(0);f.advance(600);
+  assert.ok(music.status().tension?.playing&&music.status().intensity>.99&&track.playing(id));
+  f.ctx.state.phase='command';music.update();f.advance(600);
+  assert.equal(music.status().tension,null);assert.ok(track.playing(id)&&track.ids.size===1);
+  f.ctx.state.phase='action';music.update();f.advance(0);f.advance(600);music.setEnabled(false);
+  assert.equal(music.status().tension,null);
+});

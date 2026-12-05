@@ -2,7 +2,7 @@
 
 Existing user-created music masters and their current scene mapping are unchanged.
 No new music is generated, edited, normalized, replaced, or remixed on disk by this migration.
-The runtime applies reversible gain and EQ only. Normal playback rate remains 1.
+The runtime preserves the original masters and playback rate 1. A first-party procedural, non-metrical regional percussion/bass tension texture is mixed only during action, with a short fade. It is not an extracted or beat-matched stem.
 
 ## Event contract
 - Battle positions are projected through the current tactical camera. The listener is
@@ -19,8 +19,8 @@ The runtime applies reversible gain and EQ only. Normal playback rate remains 1.
   important cue; lower priorities are replaceable first.
 - Important events lower BGM temporarily with overlap-aware attack/hold/release.
   Command phase uses gain 0.86 and gentle bass reduction; action restores full
-  phase gain and adds a small bass lift. Changes interpolate without replacing
-  the track, altering tempo or resetting seek.
+  phase gain and adds a bass lift plus a single original tension loop. Changes
+  interpolate without replacing the track, altering tempo or resetting seek. The layer is unloaded on fade-out, BGM disable, or suspension.
 - Background/lock/rotation/pause cancel battle layers. Existing Howler context
   and music playback IDs are reused on return. Music retains at most two tracks.
 - The 21 shipped active skills, existing passives and weapon cues remain the

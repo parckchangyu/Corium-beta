@@ -46,7 +46,7 @@ const FieldSound = (() => {
   const background=new Set(['mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
   const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
-    phaseUp:[[160,490,.19],[76,48,.12,.15]],phaseDown:[[420,170,.20]],
+    phaseUp:[[95,49,.30],[190,580,.16],[61,37,.24,.09]],phaseDown:[[420,250,.16],[670,420,.19,.08]],
     select:[[650,480,.06]],open:[[330,510,.10],[590,775,.14,.035]],close:[[580,405,.08],[350,245,.10,.025]],
     confirm:[[500,680,.09],[790,1040,.14,.043]],error:[[235,178,.095],[168,132,.10,.07]],
     tag:[[1360,945,.085],[1980,1580,.12,.025]],coin:[[1130,1095,.17],[1940,1850,.23,.014]],
@@ -256,7 +256,7 @@ const FieldSound = (() => {
   }
   function musicPhase(phase){
     const m=mixer();
-    if(m)m.bass.gain.setTargetAtTime(phase==='command'?-2.1:phase==='action'?1.0:0,m.ctx.currentTime,.18);
+    if(m)m.bass.gain.setTargetAtTime(phase==='command'?-2.1:phase==='action'?2.0:0,m.ctx.currentTime,.18);
   }
   const spriteTable={};
   for(const [name,value] of Object.entries(sampleIndex)){
@@ -470,7 +470,7 @@ const FieldMusic=(()=>{
   const themes={'first-light':'beyond-the-unknown','violet-tide':'violet-horizon','oxide-freight':'red-machinery',
     'sapwood-echo':'living-resonance','core-watcher':'beneath-the-core'};
   const slots=[];
-  let enabled=true,wanted=null,phase=null,awake=false,authorized=false,fade=null,frame=0,duckFrame=0,duckUntil=0,duckFrom=1,duckWeight=1,phaseWeight=1,phaseFrame=0,phaseMatch=null,wasBlocked=false;
+  let enabled=true,wanted=null,phase=null,awake=false,authorized=false,fade=null,frame=0,duckFrame=0,duckUntil=0,duckFrom=1,duckWeight=1,phaseWeight=1,phaseFrame=0,phaseMatch=null,wasBlocked=false,tension=null,intensity=0,tensionFailure=null;
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   const level=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.musicVolume??100)/100));
   const canAudio=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
@@ -479,14 +479,47 @@ const FieldMusic=(()=>{
     slot.weight=weight;
     if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*phaseWeight*duckWeight*weight)),slot.id);
   }
-  function refreshLevels(){for(const slot of slots)gain(slot,slot.weight)}
+  function refreshLevels(){for(const slot of slots)gain(slot,slot.weight);tensionGain()}
+  function tensionGain(){if(tension?.id!=null)tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity),tension.id)}
+  function releaseTension(){const old=tension;tension=null;old?.howl?.unload()}
+  // A first-party non-metrical percussion/bass texture. Irregular accents avoid
+  // imposing a second tempo or key on the user's original mixed-down music.
+  function tensionSource(scene){
+    const rate=16000,seconds=8,n=rate*seconds,bytes=new Uint8Array(44+n*2),v=new DataView(bytes.buffer);
+    const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i)};
+    ascii(0,'RIFF');v.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ascii(36,'data');v.setUint32(40,n*2,true);
+    const profile=({'violet-tide':[66,.26,.12],'oxide-freight':[77,.30,.26],'sapwood-echo':[54,.28,.08],'core-watcher':[45,.40,.16]})[scene]||[58,.27,.14];
+    let seed=74431,low=0,slow=0;const pulses=[.24,1.32,2.77,3.58,5.04,6.21,7.04];
+    for(let i=0;i<n;i++){
+      const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const noise=seed/2147483648-1;low+=.035*(noise-low);slow+=.006*(noise-slow);
+      let sample=(low*.35+slow*.64)*(.65+.35*Math.sin(2*Math.PI*t/seconds)**2);
+      for(let j=0;j<pulses.length;j++){
+        const d=t-pulses[j];if(d<0||d>.85)continue;
+        const env=Math.min(1,d/.012)*Math.exp(-d*(j%3===0?5.3:8));
+        sample+=Math.sin(2*Math.PI*(profile[0]*d+22*(1-Math.exp(-12*d))/12))*env*profile[1]+(noise-low)*env*profile[2]*.25;
+      }
+      sample*=Math.min(1,t/.08,(seconds-t)/.08);
+      v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,sample))*32767),true);
+    }
+    let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return 'data:audio/wav;base64,'+btoa(binary);
+  }
+  function ensureTension(scene){
+    if(!awake||!authorized||!enabled||phase!=='action'||audioUnavailable()||tensionFailure===scene)return;
+    if(tension?.scene!==scene){
+      releaseTension();const row={scene,id:null,pending:false,howl:null};tension=row;
+      const failed=()=>{if(tension===row){tensionFailure=scene;releaseTension()}};
+      try{row.howl=new Howl({src:[tensionSource(scene)],format:['wav'],loop:true,volume:0,pool:1,preload:true,onload:()=>{if(tension===row)ensureTension(scene)},onplay:id=>{if(tension!==row)return;row.id=id;row.pending=false;if(!awake||!enabled||phase!=='action'){row.howl.pause(id);return}FieldSound.routeMusic(row.howl,id);tensionGain()},onloaderror:failed,onplayerror:failed})}catch{failed();return}
+    }
+    const row=tension;if(!row?.howl||row.pending||row.howl.state()!=='loaded'||row.id!=null&&row.howl.playing(row.id))return;
+    row.pending=true;row.id=row.id==null?row.howl.play():row.howl.play(row.id);tensionGain();
+  }
   function cancelFade(){if(frame)cancelAnimationFrame(frame);frame=0;fade=null}
   function phaseMix(mode){
     if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;
-    const from=phaseWeight,to=mode==='command'?.86:1,start=performance.now();
+    const from=phaseWeight,to=mode==='command'?.86:1,fromIntensity=intensity,toIntensity=mode==='action'?1:0,start=performance.now();
     FieldSound.musicPhase(mode);
-    const animate=at=>{const t=Math.min(1,Math.max(0,(at-start)/260));phaseWeight=from+(to-from)*t;refreshLevels();if(t<1&&awake)phaseFrame=requestAnimationFrame(animate);else phaseFrame=0};
-    if(awake)animate(start);else phaseWeight=to;
+    const animate=at=>{const t=Math.min(1,Math.max(0,(at-start)/(mode==='action'?440:520)));phaseWeight=from+(to-from)*t;intensity=fromIntensity+(toIntensity-fromIntensity)*t;refreshLevels();if(t<1&&awake)phaseFrame=requestAnimationFrame(animate);else{phaseFrame=0;if(!toIntensity)releaseTension()}};
+    if(awake)animate(start);else{phaseWeight=to;intensity=toIntensity;if(!toIntensity)releaseTension()}
   }
   function release(slot){
     const index=slots.indexOf(slot);if(index>=0)slots.splice(index,1);
@@ -567,7 +600,7 @@ const FieldMusic=(()=>{
   }
   function suspend(){
     awake=false;cancelFade();
-    if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;phaseWeight=phase==='command'?.86:1;
+    if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;phaseWeight=phase==='command'?.86:1;intensity=phase==='action'?1:0;releaseTension();
     if(duckFrame)cancelAnimationFrame(duckFrame);duckFrame=0;duckUntil=0;duckWeight=1;duckFrom=1;
     for(const slot of slots){if(slot.id!=null)slot.howl?.pause(slot.id);slot.pending=false}
     refreshLevels();
@@ -583,7 +616,8 @@ const FieldMusic=(()=>{
     const transition=!wasBlocked&&phaseMatch===match&&!!match&&['command','action'].includes(phase)&&['command','action'].includes(mode)&&phase!==mode;
     const changed=mode!==phase;
     wasBlocked=false;phaseMatch=match;phase=mode;
-    if(transition)FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
+    if(changed||next!==wanted)tensionFailure=null;
+    if(transition&&typeof PhaseIntro==='undefined')FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
     if(!enabled){suspend();return}
     awake=true;
     if(next!==wanted&&fade)cancelFade();
@@ -595,7 +629,8 @@ const FieldMusic=(()=>{
       slot={scene:next,weight:0,revision:0,id:null,howl:null};slots.push(slot);load(slot);
     }
     if(gesture)slot.blocked=false;
-    if(changed||Math.abs(phaseWeight-(mode==='command'?.86:1))>.001&&!phaseFrame)phaseMix(mode);
+    if(changed||(!phaseFrame&&(Math.abs(phaseWeight-(mode==='command'?.86:1))>.001||Math.abs(intensity-Number(mode==='action'))>.001)))phaseMix(mode);
+    if(mode==='action')ensureTension(next);
     if(transition)duck(mode==='action'?.63:.83,130);
     refreshLevels();play(slot);
   }
@@ -611,7 +646,7 @@ const FieldMusic=(()=>{
     FieldSound.resume().then(()=>{if(!audioUnavailable())update()});
     update();
   }
-  function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
+  function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,intensity,tension:tension?{scene:tension.scene,playing:tension.id!=null&&tension.howl.playing(tension.id)}:null,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
   return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
