@@ -57,6 +57,57 @@ def native_vfx_smoke(page, output):
     return result
 
 
+
+def native_compositor_smoke(page, output):
+    # GPU-only paint fixture; Canvas is used only for state and one static image.
+    result = page.evaluate("""async()=>{
+        const P=globalThis.PIXI,app=new P.Application();
+        await app.init({width:320,height:180,preference:'webgl',autoStart:false,
+            backgroundAlpha:0,antialias:false,preserveDrawingBuffer:true});
+        app.stop();
+        const c=document.createElement('canvas');c.width=320;c.height=180;
+        const g=c.getContext('2d',{willReadFrequently:true});
+        const image=document.createElement('canvas');image.width=image.height=12;
+        const pen=image.getContext('2d');pen.fillStyle='#406080';pen.fillRect(0,0,12,12);
+        image.coriumStaticSprite=true;
+        const compositor=CoriumGpuDraw.create(P,app,{strict:true});
+        try{
+            const f=compositor.begin(g,320,180),q=f.ctx;
+            q.fillStyle='#ff0000';q.fillRect(4,4,16,16);
+            q.save();q.beginPath();q.rect(30,4,12,12);q.clip();
+            q.fillStyle='#00ff00';q.fillRect(26,0,25,25);
+            q.strokeStyle='#0000ff';q.lineWidth=2;q.beginPath();q.moveTo(26,10);q.lineTo(50,10);q.stroke();
+            q.restore();
+            if(!f.withSilhouette(0xf8eea6,()=>q.drawImage(image,72,4)))throw Error('native silhouette unavailable');
+            q.save();q.filter='brightness(1.5)';q.drawImage(image,100,4);q.restore();
+            q.fillStyle='#ff00ff';q.beginPath();q.moveTo(128,4);q.lineTo(152,4);q.lineTo(152,12);q.lineTo(136,12);q.lineTo(136,28);q.lineTo(128,28);q.closePath();q.fill();
+            q.save();q.strokeStyle='#ffff00';q.lineWidth=2;q.setLineDash([4,4]);q.beginPath();q.moveTo(170,12);q.lineTo(210,12);q.stroke();q.restore();
+            q.save();q.translate(245,14);q.scale(1,.5);q.strokeStyle='#00ffff';q.lineWidth=4;q.beginPath();q.ellipse(0,0,13,10,0,0,Math.PI*2);q.stroke();q.restore();
+            q.font='bold 22px system-ui';q.textAlign='left';q.textBaseline='middle';q.strokeStyle='#204060';q.lineWidth=3;q.strokeText('CORIUM 정밀 타격',8,68);q.fillStyle='#ffffff';q.fillText('CORIUM 정밀 타격',8,68);
+            const stats=f.finish(),gl=app.renderer.gl,bytes=new Uint8Array(320*180*4);
+            gl.readPixels(0,0,320,180,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+            const pixel=(x,y)=>Array.from(bytes.slice(((179-y)*320+x)*4,((179-y)*320+x)*4+4));
+            const expect=(x,y,color,tol=12)=>{const p=pixel(x,y);if(p.some((v,i)=>Math.abs(v-color[i])>tol))throw Error('GPU pixel '+x+','+y+': '+p+' expected '+color)};
+            expect(8,8,[255,0,0,255]);expect(36,6,[0,255,0,255]);expect(28,6,[0,0,0,0]);
+            expect(36,10,[0,0,255,255]);expect(46,10,[0,0,0,0]);
+            expect(77,9,[248,238,166,255],20);expect(105,9,[96,144,192,255],20);
+            expect(131,22,[255,0,255,255]);expect(144,22,[0,0,0,0]);
+            expect(172,12,[255,255,0,255]);expect(176,12,[0,0,0,0]);
+            let textPixels=0,canvasPixels=0;
+            for(let y=46;y<90;y++)for(let x=0;x<300;x++)if(pixel(x,y)[3]>0)textPixels++;
+            const raw=g.getImageData(0,0,320,180).data;
+            for(let i=3;i<raw.length;i+=4)if(raw[i])canvasPixels++;
+            if(textPixels<100||canvasPixels!==0||stats.rasterSlices!==0||Object.keys(stats.rasterReasons).length||stats.nativeMasks!==1||stats.nativeEffects!==1||stats.nativeTexts!==2)throw Error('Strict native paint fixture '+JSON.stringify({stats,textPixels,canvasPixels}));
+            const shot=document.createElement('canvas');shot.width=320;shot.height=180;shot.getContext('2d').drawImage(app.canvas,0,0);
+            return {stats,textPixels,canvasPixels,image:shot.toDataURL('image/png').split(',')[1]};
+        }finally{compositor.destroy();app.destroy({removeView:true,releaseGlobalResources:false},{children:true})}
+    }""")
+    (output/"native-compositor.png").write_bytes(base64.b64decode(result.pop("image")))
+    (output/"native-compositor-summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
+    print("Strict native compositor: masks, text, brightness, silhouette, concave fill and dashed stroke; zero Canvas paint.",flush=True)
+    return result
+
+
 def run(page, base, output, require_pixi=False):
     errors = []
     page.on("pageerror", lambda err: (errors.append(str(err)), print('PAGE ERROR: '+str(err),flush=True)))
@@ -71,6 +122,15 @@ def run(page, base, output, require_pixi=False):
             gallery.add_script_tag(url=base+'assets/vendor/pixi-8.23.0.min.js')
             gallery.add_script_tag(url=base+'territos/v17/pixi-vfx.js')
             native=native_vfx_smoke(gallery,output)
+            # A separate realm avoids destroying shared global GPU resources.
+            paint_page=page.context.browser.new_page()
+            try:
+                paint_page.set_content('<!doctype html><html><body></body></html>')
+                paint_page.add_script_tag(url=base+'assets/vendor/pixi-8.23.0.min.js')
+                paint_page.add_script_tag(url=base+'territos/v17/pixi-compositor.js')
+                native_compositor_smoke(paint_page,output)
+            finally:
+                paint_page.close()
         finally:
             gallery.close()
     page.goto(base, wait_until="load", timeout=90000)
@@ -94,7 +154,8 @@ def run(page, base, output, require_pixi=False):
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
                     &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0
-                    &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400}""",arg=n,timeout=60000)
+                    &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
+                    &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0}""",arg=n,timeout=60000)
         result = page.evaluate("""n=>{
             const k=DistrictArt.kit(n),g=DistrictArt.ground(n);
             const expected=['quay','quarry','grove','core'][Math.floor((n-1)/5)];
@@ -138,6 +199,12 @@ def run(page, base, output, require_pixi=False):
                 const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
                 const tile=border(state.site[0]).find(p=>deploymentCell(0,p));
                 if(!id||!tile||!deployElite(0,id,tile))throw Error('QA deploy');
+                selection=state.captains.find(u=>u.id===id&&u.side===0&&u.live)||selection;
+                return {id,selected:!!selection};
+            }""")
+            page.wait_for_function("""()=>{const r=CoriumPixi.state();return r.directDisplay&&r.nativeEffects>0&&r.nativeByKind.elite>0&&r.rasterSlices===0}""",timeout=30000)
+            page.screenshot(path=output/"stage-01-selected.png")
+            action=page.evaluate("""id=>{
                 const bridge=PresentationBridge,begin=bridge.sync(state,stage).cursor;
                 phaseAction();bridge.sync(state,stage);
                 for(let i=0;i<8&&state.phase==='action';i++){tick(.05);bridge.sync(state,stage)}
@@ -145,8 +212,8 @@ def run(page, base, output, require_pixi=False):
                 if(!event.events.some(e=>e.type==='PHASE_CHANGED'&&e.phase==='action'))throw Error('missing action event');
                 if(!bridge.latest().units.some(u=>u.unitId===id))throw Error('missing deployed unit snapshot');
                 return {id,events:event.events.length,round:state.round,phase:state.phase};
-            }""")
-            page.wait_for_function("""()=>{const r=CoriumPixi.state();return r.directDisplay&&r.nativeByKind.elite>0&&r.nativePrimitives>0}""",timeout=30000)
+            }""", action["id"])
+            page.wait_for_function("""()=>{const r=CoriumPixi.state();return r.directDisplay&&r.nativeByKind.elite>0&&r.nativePrimitives>0&&r.rasterSlices===0}""",timeout=30000)
             page.screenshot(path=output/"stage-01-deployed.png")
             result["actionSmoke"]=action
         summary.append(result)
@@ -183,7 +250,7 @@ def run(page, base, output, require_pixi=False):
         demo.locator('#pixi-stage').wait_for(state="attached",timeout=30000)
         page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay}""",timeout=30000)
         page.locator('#demoPlay').tap()
-        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')}""",timeout=30000)
+        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')&&r.rasterSlices===0}""",timeout=30000)
         page.locator('#skillFrame').screenshot(path=output/"skill-book-c01.png")
         page.locator('#demoReset').tap()
         print("Skill book: real C01 demo uses native PixiJS VFX; reset succeeded.",flush=True)
