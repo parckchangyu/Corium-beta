@@ -47,6 +47,53 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return Math.abs(Math.abs(turn)-Math.PI*2)<.001;
   }
+  // Accept single, non-self-intersecting polygons, including concave silhouettes.
+  function simplePolygon(points){
+    if(!points||points.length<3||points.length>128||points.some(p=>!p.every(Number.isFinite)))return null;
+    const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6;
+    const p=points.filter((v,i)=>!i||!same(v,points[i-1]));
+    if(p.length>2&&same(p[0],p.at(-1)))p.pop();
+    if(p.length<3)return null;
+    if(convex(p))return p;
+    const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+    const on=(a,b,c)=>Math.abs(cross(a,b,c))<1e-7&&c[0]>=Math.min(a[0],b[0])-1e-7&&c[0]<=Math.max(a[0],b[0])+1e-7&&c[1]>=Math.min(a[1],b[1])-1e-7&&c[1]<=Math.max(a[1],b[1])+1e-7;
+    let area=0;
+    for(let i=0;i<p.length;i++){
+      const a=p[i],b=p[(i+1)%p.length];area+=a[0]*b[1]-a[1]*b[0];
+      for(let j=i+2;j<p.length;j++){
+        if(i===0&&j===p.length-1)continue;
+        const c=p[j],d=p[(j+1)%p.length],u=cross(a,b,c),v=cross(a,b,d),w=cross(c,d,a),z=cross(c,d,b);
+        if((u*v<0&&w*z<0)||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b))return null;
+      }
+    }
+    return Math.abs(area)>1e-6?p:null;
+  }
+  function inversePoint(m,p){
+    const det=m.a*m.d-m.b*m.c;if(!Number.isFinite(det)||Math.abs(det)<1e-8)return null;
+    const x=p[0]-m.e,y=p[1]-m.f;
+    return [(m.d*x-m.c*y)/det,(-m.b*x+m.a*y)/det];
+  }
+  function dashedPath(path,dashes,offset=0){
+    let pattern=dashes.slice();if(pattern.length%2)pattern=pattern.concat(pattern);
+    if(!pattern.length||pattern.every(v=>v===0))return [path];
+    if(pattern.some(v=>!Number.isFinite(v)||v<1e-6)||!Number.isFinite(offset))return null;
+    const total=pattern.reduce((a,b)=>a+b,0),pts=path.closed?[...path.points,path.points[0]]:path.points;
+    let phase=((offset%total)+total)%total,index=0;
+    while(phase>=pattern[index]){phase-=pattern[index];index=(index+1)%pattern.length}
+    let remain=pattern[index]-phase,current=null,out=[],steps=0;
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],b=pts[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<1e-8)continue;
+      for(let pos=0;pos<length-1e-8;){
+        if(++steps>1024)return null;
+        const next=Math.min(length,pos+remain),at=t=>[a[0]+(b[0]-a[0])*t/length,a[1]+(b[1]-a[1])*t/length];
+        if(index%2===0){if(!current){current={points:[at(pos)],closed:false};out.push(current)}current.points.push(at(next))}
+        remain-=next-pos;pos=next;
+        if(remain<1e-8){index=(index+1)%pattern.length;remain=pattern[index];current=null}
+        if(out.length>256)return null;
+      }
+    }
+    return out;
+  }
   // Uniform transforms allow Canvas stroke widths to be preserved exactly.
   // Nonuniform scaling, dashed and curved paths remain on the compatibility path.
   function uniformScale(m){
@@ -203,13 +250,14 @@ globalThis.CoriumGpuDraw=(()=>{
         rasterPixels+=width*height;clearRect(g,b);
       }
       function nativePolygon(points){
-        if(!convex(points)||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit())return false;
+        points=simplePolygon(points);
+        if(!points||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit())return false;
         const paint=solidColor(g.fillStyle);if(!paint)return false;
         const alpha=paint.alpha*g.globalAlpha;if(alpha===0)return true;
         flush();
         if(!batch){
           batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());
-          vectorCursor++;batch.clear();root.addChild(batch);
+          vectorCursor++;batch.clear();if(batch.setFromMatrix&&P.Matrix)batch.setFromMatrix(new P.Matrix());root.addChild(batch);
         }
         batch.poly(points.flatMap(p=>[p[0]/dpr,p[1]/dpr])).fill({color:paint.color,alpha});
         nativePrimitives++;return true;
@@ -226,15 +274,23 @@ globalThis.CoriumGpuDraw=(()=>{
         for(const p of q)strokePoint(p);
       }
       function nativeStroke(paths){
-        if(!paths||!paths.length||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit()||g.getLineDash().some(x=>x>0))return false;
-        const paint=solidColor(g.strokeStyle),scale=uniformScale(g.getTransform());
-        if(!paint||!scale||paths.some(p=>p.points.length>96||p.points.some(q=>!q.every(Number.isFinite))))return false;
+        if(!paths||!paths.length||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit())return false;
+        const paint=solidColor(g.strokeStyle),m=g.getTransform(),scale=uniformScale(m),dashes=g.getLineDash();
+        if(!paint||paths.some(p=>p.points.length>128||p.points.some(q=>!q.every(Number.isFinite))))return false;
+        const local=!scale||dashes.some(v=>v>0);
+        if(local){paths=paths.map(p=>({...p,points:p.points.map(q=>inversePoint(m,q))}));if(paths.some(p=>p.points.some(q=>!q)))return false;
+          if(dashes.some(v=>v>0)){const rows=paths.map(p=>dashedPath(p,dashes,g.lineDashOffset||0));if(rows.some(p=>!p))return false;paths=rows.flat()}
+          if(vectorCursor>=MAX_VECTOR_GROUPS||!P.Matrix)return false;
+        }
         const alpha=paint.alpha*g.globalAlpha;if(!alpha)return true;
         const drawable=paths.filter(p=>p.points.length>=2);if(!drawable.length)return false;
         flush();
-        if(!batch){batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());vectorCursor++;batch.clear();app.stage.addChild(batch)}
-        for(const path of drawable){const a=path.points;batch.moveTo(a[0][0]/dpr,a[0][1]/dpr);for(let i=1;i<a.length;i++)batch.lineTo(a[i][0]/dpr,a[i][1]/dpr);if(path.closed)batch.closePath()}
-        batch.stroke({color:paint.color,alpha,width:scale*g.lineWidth/dpr,cap:g.lineCap,join:g.lineJoin,miterLimit:g.miterLimit,alignment:.5});
+        if(local)batch=null;
+        if(!batch){batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());vectorCursor++;batch.clear();if(batch.setFromMatrix&&P.Matrix)batch.setFromMatrix(new P.Matrix());root.addChild(batch)}
+        const div=local?1:dpr;
+        for(const path of drawable){const a=path.points;batch.moveTo(a[0][0]/div,a[0][1]/div);for(let i=1;i<a.length;i++)batch.lineTo(a[i][0]/div,a[i][1]/div);if(path.closed)batch.closePath()}
+        batch.stroke({color:paint.color,alpha,width:local?g.lineWidth:scale*g.lineWidth/dpr,cap:g.lineCap,join:g.lineJoin,miterLimit:g.miterLimit,alignment:.5});
+        if(local){batch.setFromMatrix(new P.Matrix(m.a/dpr,m.b/dpr,m.c/dpr,m.d/dpr,m.e/dpr,m.f/dpr));batch=null}
         nativePrimitives++;return true;
       }
       function pathPoint(x,y,move){
@@ -355,7 +411,7 @@ globalThis.CoriumGpuDraw=(()=>{
                 if(!samples)strokePaths=null;else for(const p of samples)strokePoint(p);
                 break;
               }
-              case 'fill':if((!a.length||a[0]==='nonzero')&&nativePolygon(simple))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
+              case 'fill':if((!a.length||a[0]==='nonzero')&&nativePolygon(simple||((strokePaths?.length===1)?strokePaths[0].points:null)))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
               case 'stroke':if(!a.length&&nativeStroke(strokePaths))return;mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
               case 'fillRect':if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
               case 'strokeRect':if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
@@ -396,5 +452,5 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return {begin,destroy};
   }
-  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness});
+  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness,simplePolygon,inversePoint,dashedPath});
 })();
