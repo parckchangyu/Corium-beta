@@ -82,13 +82,13 @@ const TerritosWorld = (() => {
       if(surface){
         // Frontmost actual top along the orthographic ray wins. Each candidate
         // is a translated rigid square; visible lower edges never steal taps.
+        let hit=null;
         for(const z of surface.levels){
           const p=unproject(x,y+z*scale),i=Math.floor(p.x+.5),j=Math.floor(p.y+.5);
-          if(i>=0&&i<8&&j>=0&&j<8&&surface.tileHeight(i,j)===z)return {x:i,y:j};
+          if(i>=0&&i<8&&j>=0&&j<8&&surface.tileHeight(i,j)===z){hit={x:i,y:j,z};break}
         }
         // A visible riser belongs to its upper tile, never an exterior cell.
         const inside=(p,a,b)=>p>=Math.min(a,b)-1e-8&&p<=Math.max(a,b)+1e-8;
-        let hit=null;
         for(const f of surface.edges){
           const h=plane(...f.high),l=plane(...f.low);if(l.y<=h.y)continue;
           const A=plane(...f.a),B=plane(...f.b);if(Math.abs(B.x-A.x)<1e-8||!inside(x,A.x,B.x))continue;
