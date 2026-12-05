@@ -13,6 +13,12 @@
       "rights": "CORIUM 프로젝트 자체 제작 도형·픽셀 스프라이트",
       "use": "해안 5개 전장의 독립 암석, 보라색 결정 광산, 소형 장식; 기존 128px 셀과 바닥 앵커 유지",
       "inputs": "고정 정투영 42:23, 시각용 결정론적 시드; 게임 상태 변경 없음"
+    },
+    {
+      "source": "tools/art/bake-native-renderer.py: coastal_ground(), coastal_water(), coastal_wall()",
+      "rights": "CORIUM 기존 생성 원화 기반 자체 재질 재구성",
+      "use": "해안 5개 전장 512px 지면·384px 바다·512x128 절벽, 무손실 WebP 정적 빌드",
+      "inputs": "기존 해안 재질 아틀라스, 고정 시각용 난수, 제한 색상 팔레트. 런타임 Canvas 및 시뮬레이션 변경 없음"
     }
   ],
   "groups": [

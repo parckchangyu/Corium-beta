@@ -219,14 +219,14 @@ test('a counter finishes the same attacker first; death or escape cannot reset t
   }
 });
 
-test('the mobile battle fits the diorama and zooms both ways above that floor', () => {
+test('the mobile battle uses the closer 1.42 baseline and cannot zoom out below it', () => {
   const run = engine();
   run(source('v17/terrain/relief-data.js')+source('v17/terrain-relief.js')+source('v16/world.js'));
   run('start()');
   for (const [width,height] of [[1280,588],[844,390],[1024,768],[568,320]]) {
     run(`W=${width};H=${height};$('homeCam').onclick();`);
     const span=()=>run('(worldPoint(7.5,-.5).x-worldPoint(-.5,7.5).x)/W');
-    assert.ok(Math.abs(span()-run('672*TerritosWorld.camera(W,H).scale/W'))<.0001);assert.ok(span()<.8);
+    assert.ok(Math.abs(span()-run('672*TerritosWorld.camera(W,H).scale*TerritosWorld.camera(W,H).defaultZoom/W'))<.0001);assert.equal(run('currentZoom()'),1.42);assert.ok(span()<.96);
     assert.equal(run("localPoint(worldPoint(2,7).x,worldPoint(2,7).y).y"),7);
     const original=span();run("setZoom(.8)");assert.equal(span(),original);
     run("setZoom(currentZoom()+.18)");const enlarged=span();assert.ok(enlarged>original);
@@ -236,8 +236,29 @@ test('the mobile battle fits the diorama and zooms both ways above that floor', 
     run("setZoom(.25)");assert.equal(span(),original);
     assert.ok(run("cam.zoom===null&&cam.dx===0&&cam.dy===0"));
     run("cam.dx=10;$('homeCam').onclick()");
-    assert.ok(Math.abs(span()-run('672*TerritosWorld.camera(W,H).scale/W'))<.0001);assert.ok(span()<.8);
+    assert.ok(Math.abs(span()-run('672*TerritosWorld.camera(W,H).scale*TerritosWorld.camera(W,H).defaultZoom/W'))<.0001);assert.equal(run('currentZoom()'),1.42);assert.ok(span()<.96);
     assert.equal(run('cam.dx'),0);
+  }
+});
+
+test('launch view holds the wide shot and eases to the exact interactive floor',()=>{
+  const run=engine();
+  run(source('v17/terrain/relief-data.js')+source('v17/terrain-relief.js')+source('v16/world.js'));
+  run('start();W=844;H=390');
+  const zoom=(age,reduced=false)=>run(`TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),null,{kind:'launch',age:${age},span:2.35},${reduced})`);
+  assert.equal(zoom(0),1);assert.equal(zoom(.55),1);
+  assert.ok(zoom(1.2)>1&&zoom(1.2)<1.42);
+  assert.equal(zoom(2.35),1.42);assert.equal(zoom(0,true),1.42);
+  assert.equal(run("TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),.2,null)"),1.42);
+  run("setZoom(2.25)");assert.equal(run("currentZoom()"),2.25);
+  run("setZoom(.01)");assert.equal(run("currentZoom()"),1.42);
+  assert.equal(run("battleRenderRatio(844,390,3,'low')"),1);
+  assert.ok(run("battleRenderRatio(844,390,3,'normal')")>1.8);
+  assert.ok(run("844*390*battleRenderRatio(844,390,3,'normal')**2")<=1200000.01);
+  assert.equal(run("battleRenderRatio(844,390,1,'normal')"),1);
+  for(const site of [0,1,2,3]){
+    run(`state.site=[${site},${(site+2)%4}];cam.pixelRatio=1.83;cam.dx=12.4;cam.dy=-7.2;setZoom(1.85)`);
+    assert.ok(run(`(()=>{const e=viewEnv();for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=e.gridPoint(x,y),q=e.pickGrid(p.x,p.y);if(q.x!==x||q.y!==y)return false}return true})()`));
   }
 });
 

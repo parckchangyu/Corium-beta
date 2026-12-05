@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import unicodedata
 
-from PIL import Image, ImageDraw, ImageFont, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageChops, ImageFilter
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -191,6 +191,110 @@ def coastal_prop(col,level,decoration=False):
             d.point(a,fill=rng.choice(["#777e46","#92935b","#b5ad75"]))
     return image.resize((128,128),NEAREST)
 
+# Rebuild crisp, higher-resolution pixel clusters using the approved material
+# artwork as a coarse palette/layout guide. This is new texel detail, not a
+# larger export of the former 128px (lossy WebP) patch.
+def coastal_noise(rng,size,cells):
+    image=Image.new("L",(cells,cells))
+    image.putdata([rng.randrange(256) for _ in range(cells*cells)])
+    return image.resize(size,Image.Resampling.BILINEAR)
+
+def coastal_ground(source,stage):
+    import random
+    size=(512,512)
+    rng=random.Random(120200+stage)
+    guide=source.convert("RGB").filter(ImageFilter.MedianFilter(3)).resize((64,64),Image.Resampling.BOX).resize(size,Image.Resampling.BILINEAR)
+    broad=coastal_noise(rng,size,15)
+    patch=coastal_noise(rng,size,51)
+    grain=coastal_noise(rng,size,171)
+    palettes=(
+        [(153,118,76),(167,132,85),(181,147,96),(195,161,107),(207,174,119)],
+        [(126,108,67),(139,121,72),(153,134,79),(165,145,87),(177,155,95)],
+        [(84,100,49),(96,112,54),(111,124,61),(126,137,69),(142,149,79)]
+    )
+    pixels=[]
+    materials=bytearray()
+    for (r,g,b),a,c,n in zip(guide.getdata(),broad.getdata(),patch.getdata(),grain.getdata()):
+        boundary=r-g+(c-128)*.052+(n-128)*.018
+        kind=2 if boundary<25 else 1 if boundary<35 else 0
+        shade=2+(a-128)/69+(c-128)/85+(n-128)/155
+        shade+=(r+g-(235 if kind==2 else 288 if kind==1 else 352))/95
+        shade=max(0,min(4,round(shade)))
+        pixels.append(palettes[kind][shade])
+        materials.append(kind)
+    image=Image.new("RGB",size)
+    image.putdata(pixels)
+    d=ImageDraw.Draw(image)
+    # Very small environmental detail, never a fake collision obstacle.
+    for _ in range(1450):
+        x,y=rng.randrange(2,510),rng.randrange(2,510)
+        kind=materials[y*512+x]
+        if kind==2:
+            if rng.random()<.20:
+                d.line([(x,y),(x-1,y-2)],fill=(78,97,48))
+                d.line([(x,y),(x+1,y-3)],fill=(153,158,86))
+            else:
+                d.point((x,y),fill=rng.choice([(92,107,52),(145,150,77),(120,132,66)]))
+        else:
+            d.point((x,y),fill=(128,101,70) if kind==0 else (112,99,61))
+            if rng.random()<.34:
+                d.point((x,y-1),fill=(212,185,135) if kind==0 else (175,158,100))
+    return image.convert("RGBA")
+
+def coastal_water(source):
+    import random
+    rng=random.Random(120203)
+    size=(384,384)
+    guide=source.convert("RGB").resize(size,Image.Resampling.BILINEAR)
+    ripple=coastal_noise(rng,size,96)
+    coarse=coastal_noise(rng,size,28)
+    palette=[(8,44,70),(10,57,83),(13,71,94),(18,87,105),(25,106,120),(37,126,132),(61,151,150)]
+    values=[]
+    for (r,g,b),a,n in zip(guide.getdata(),coarse.getdata(),ripple.getdata()):
+        k=max(0,min(6,round((g-32)/14+(a-128)/125+(n-128)/190)))
+        values.append(palette[k])
+    im=Image.new("RGB",size)
+    im.putdata(values)
+    d=ImageDraw.Draw(im)
+    for _ in range(210):
+        x,y=rng.randrange(5,376),rng.randrange(5,376)
+        if im.getpixel((x,y))[1]>80:
+            d.line([(x,y),(x+rng.randrange(2,6),y)],fill=rng.choice([(67,156,155),(45,133,141),(104,182,177)]))
+    return seamless_water(im.convert("RGBA"))
+
+def coastal_wall(source):
+    # Keep the existing authored cliff appearance, but use the correct wide
+    # sidewall aspect and sharper pixel clusters rather than one stretched
+    # square. Four varied consecutive sections, blended only at their seams.
+    import random
+    rng=random.Random(120204)
+    small=source.convert("RGB").filter(ImageFilter.MedianFilter(3))
+    width,height=512,128
+    im=Image.new("RGB",(width,height))
+    for i in range(4):
+        offset=(i*29)%64
+        # Circular sampling retains the rock palette and irregular strata.
+        section=Image.new("RGB",(128,128))
+        section.paste(small.crop((offset,0,128,128)),(0,0))
+        if offset:
+            section.paste(small.crop((0,0,offset,128)),(128-offset,0))
+        if i%2:section=section.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        im.paste(section,(i*128,0))
+    # Reduce the old compression artifacts and add small exposed-rock accents.
+    im=im.quantize(colors=48,dither=Image.Dither.NONE).convert("RGB")
+    d=ImageDraw.Draw(im)
+    for x in range(width):
+        if x%128<2 and x>2:
+            for y in range(height):
+                a=im.getpixel((x-2,y));b=im.getpixel((min(width-1,x+2),y))
+                d.point((x,y),fill=tuple(round((p+q)/2) for p,q in zip(a,b)))
+    for _ in range(820):
+        x,y=rng.randrange(width),rng.randrange(2,height-2)
+        rgb=im.getpixel((x,y))
+        step=rng.choice([-9,-5,8,13])
+        d.point((x,y),fill=tuple(clamp(v+step) for v in rgb))
+    return im.convert("RGBA")
+
 def terrain(folder):
     regional = read(ART / "regional-materials-v2.webp")
     coastal = read(ART / "coastal-materials-v2.webp")
@@ -199,8 +303,8 @@ def terrain(folder):
     coastal_art = read(ART / "coastal-materials-remaster-v1.webp")
     assert coastal_art.size == (256,256)
     sand = crop(coastal_art,0,0,128,128)
-    cliff = crop(coastal_art,128,0,128,128)
-    ocean = seamless_water(crop(coastal_art,0,128,128,128))
+    cliff = coastal_wall(crop(coastal_art,128,0,128,128))
+    ocean = coastal_water(crop(coastal_art,0,128,128,128))
     timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
     assert regional.size == coastal.size == (384,384)
@@ -247,8 +351,10 @@ def terrain(folder):
                 ox,oy,n=VARIANTS[i]
                 n=math.floor(128*n)
                 patch=crop(sand,math.floor(ox*128),math.floor(oy*128),n,n)
-                save(patch.resize((896,896),NEAREST),folder,f"ground-{stage:02}.webp")
-                save(patch,folder,f"board-{stage:02}.webp")
+                refined=coastal_ground(patch,stage)
+                assert refined.size==(512,512)
+                save(refined.resize((896,896),NEAREST),folder,f"ground-{stage:02}.webp")
+                save(refined,folder,f"board-{stage:02}.webp")
                 continue
             x,y=(idx%2)*192,(idx//2)*192
             n=math.floor(192*extent)

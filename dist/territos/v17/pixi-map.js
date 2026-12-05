@@ -1,4 +1,4 @@
-// CORIUM v1.200: native PixiJS 2.5D battlefield renderer.
+// CORIUM v1.202: native PixiJS 2.5D battlefield renderer.
 // Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./assets/native-renderer/';
@@ -16,7 +16,7 @@ globalThis.CoriumPixi=(()=>{
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'orthographic-v1':null,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'orthographic-v2':null,groundTexturePixels:scene?.textures?.[0]?.width||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -60,7 +60,7 @@ globalThis.CoriumPixi=(()=>{
       if(mode!=='loading'){initializing.destroy({removeView:true,releaseGlobalResources:false},{children:true});return}
       app=initializing;app.stop();display=app.canvas;display.id='pixi-stage';
       display.setAttribute('aria-hidden','true');
-      Object.assign(display.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',visibility:'hidden'});
+      Object.assign(display.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',visibility:'hidden',imageRendering:'pixelated'});
       const input=document.getElementById('stage');
       if(!input?.parentNode)throw Error('Battlefield presentation surface unavailable');
       input.parentNode.insertBefore(display,input);
@@ -79,7 +79,7 @@ globalThis.CoriumPixi=(()=>{
   const ready=im=>!!im?.complete&&im.naturalWidth>0;
   function texture(im){
     const P=globalThis.PIXI,t=P.Texture.from(im,true);
-    t.source.scaleMode='nearest';return t;
+    t.source.scaleMode='nearest';t.source.autoGenerateMipmaps=false;return t;
   }
   function mesh(root,tex,count=4,uvs=null,indices=null){
     const P=globalThis.PIXI,m=new P.MeshSimple({texture:tex,vertices:new Float32Array(count*2),

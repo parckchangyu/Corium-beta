@@ -181,7 +181,7 @@ def run(page, base, output, require_pixi=False):
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
                     &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0
-                    &&(n>5||(s.coastalArt==='orthographic-v1'&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52))
+                    &&(n>5||(s.coastalArt==='orthographic-v2'&&s.groundTexturePixels===512&&s.waterTexturePixels===384&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52))
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
                     &&s.nativePaintState&&s.bitmapText&&s.glyphSprites>0&&s.missingGlyphs===0&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
@@ -223,6 +223,21 @@ def run(page, base, output, require_pixi=False):
             page.screenshot(path=output/f"stage-{n:02}.png")
         if require_pixi and n==1:
             result["nativeVfx"]=native["combat"]
+            camera=page.evaluate("""()=>{
+                const baseline=currentZoom(),view=viewEnv(),span=view.gridPoint(7.5,-.5).x-view.gridPoint(-.5,7.5).x;
+                setZoom(.1);const floor=currentZoom();
+                setZoom(1.85);const close=currentZoom();
+                $('homeCam').onclick();const reset=currentZoom();
+                const s=CoriumPixi.state();
+                return {baseline,floor,close,reset,span,zoom:view.zoom,ratio:DPR,texture:s.groundTexturePixels,water:s.waterTexturePixels,
+                  intro:TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),null,{kind:'launch',age:0,span:2.35})};
+            }""")
+            assert camera["baseline"]==camera["floor"]==camera["reset"]==1.42 and camera["close"]==1.85 and camera["zoom"]==1.42
+            assert camera["intro"]==1 and camera["texture"]==512 and camera["water"]==384
+            assert camera["ratio"]>1.8
+            result["cameraClarity"]=camera
+            print("Close battle baseline, minimum zoom, reset, high-density mobile buffer and 512px coastal ground passed.",flush=True)
+            page.screenshot(path=output/"stage-01-close-baseline.png")
             # Exercise the actual game rules and presentation clock in a disposable local profile.
             action=page.evaluate("""()=>{
                 const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
@@ -315,7 +330,7 @@ def main():
     try:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=args.executable,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-            page=browser.new_page(viewport={"width":844,"height":390},is_mobile=True,has_touch=True)
+            page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=2,is_mobile=True,has_touch=True)
             try:
                 run(page,f"http://127.0.0.1:{server.server_port}/",args.output,args.require_pixi)
             except Exception:
