@@ -1,5 +1,5 @@
 // CORIUM v1.200: native PixiJS 2.5D battlefield renderer.
-// Native WebGL display with ordered GPU sprites and bounded compatibility effects. No simulation writes.
+// Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./territos/v17/terrain/';
   const regions=['quay','quarry','grove','core'];
@@ -11,12 +11,13 @@ globalThis.CoriumPixi=(()=>{
   };
   const query=new URLSearchParams(location.search),preview=!!globalThis.CORIUM_SKILL_PREVIEW;
   let mode=query.get('renderer')==='canvas'?'disabled':'idle',reason='',app,scene,frame,frames=0,lastStage=0;
-  let recoveryAttempts=0,retryAfter=0;
+  let recoveryAttempts=0,retryAfter=0,initializingSince=0,waitingSince=0,waitingStage=null,legacyFrames=0,legacyContextAcquisitions=0;
+  const legacyContexts=new WeakMap(),LOAD_LIMIT_MS=15000;
   const MAX_CONTEXT_RECOVERIES=1;
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -27,7 +28,7 @@ globalThis.CoriumPixi=(()=>{
       for(const clean of [()=>releaseScene(),()=>compositor?.destroy(),()=>vfx?.destroy()])try{clean()}catch(error){console.warn('[CORIUM renderer cleanup]',error)}
       try{old.destroy({removeView:true,releaseGlobalResources:false},{children:true})}catch(error){console.warn('[CORIUM renderer cleanup]',error)}
     }
-    display?.remove();display=null;compositor=null;vfx=null;displaySize='';scene=null;sources.clear();
+    display?.remove();display=null;compositor=null;vfx=null;displaySize='';scene=null;waitingStage=null;waitingSince=0;sources.clear();
   }
   function fallback(error,recoverable=false){
     if(mode==='fallback'||mode==='disposed')return;
@@ -39,7 +40,7 @@ globalThis.CoriumPixi=(()=>{
   function dispose(){if(mode==='disposed')return;mode='disposed';release()}
   function start(){
     if(mode!=='idle')return;
-    mode='loading';
+    mode='loading';initializingSince=performance.now();
     const load=globalThis.PIXI?Promise.resolve():new Promise((resolve,reject)=>{
       const script=document.createElement('script');script.src='./assets/vendor/pixi-'+VERSION+'.min.js';
       script.onload=resolve;script.onerror=()=>reject(Error('local PixiJS vendor missing'));document.head.appendChild(script);
@@ -64,7 +65,7 @@ globalThis.CoriumPixi=(()=>{
       input.parentNode.insertBefore(display,input);
       const ownedDisplay=display;
       display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(display===ownedDisplay&&mode==='pixi')fallback('WebGL context lost',true)},{once:true});
-      compositor=globalThis.CoriumGpuDraw.create(P,app,{strict:query.get('renderer')==='pixi-strict'});vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
+      compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
       if(preview)globalThis.dispatchEvent(new Event('corium-pixi-ready'));
     }).catch(fallback);
   }
@@ -176,21 +177,50 @@ globalThis.CoriumPixi=(()=>{
     s.marks.clear().poly([[-.5,-.5],[7.5,-.5],[7.5,7.5],[-.5,7.5]].flatMap(([x,y])=>{const p=e.gridPoint(x,y);return [p.x,p.y]}))
       .stroke({color:s.style.grid,alpha:.72,width:Math.max(.8,1.2*e.scale)});
   }
-  function begin(g,w,h,stage){
-    if(g?.canvas?.id!=='stage')return null;
+  function begin(input,w,h,stage,resolution){
+    const surface=input?.canvas||input;
+    if(surface?.id!=='stage')return null;
     if(mode==='fallback'&&retryAfter&&performance.now()>=retryAfter&&document.visibilityState!=='hidden'){
       retryAfter=0;recoveryAttempts++;mode='idle';
     }
-    start();if(mode!=='pixi')return null;
+    start();
+    if(mode==='loading'&&performance.now()-initializingSince>LOAD_LIMIT_MS)fallback('PixiJS initialization timed out');
+    if(mode!=='pixi')return null;
     try{
-      if(!preview){const s=build(stage);if(!s){hideDisplay();return null}}
+      if(!preview){
+        const s=build(stage);
+        if(!s){
+          if(waitingStage!==stage){waitingStage=stage;waitingSince=performance.now()}
+          if(performance.now()-waitingSince>LOAD_LIMIT_MS)fallback('Battlefield texture loading timed out');
+          return null;
+        }
+      }
+      waitingStage=null;waitingSince=0;
       w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
-      const ratio=g.getTransform().a||1,key=[w,h,ratio].join('/');
+      const ratio=resolution??input?.getTransform?.().a??1,key=[w,h,ratio].join('/');
       if(key!==displaySize){app.renderer.resize(w,h,ratio);displaySize=key;display.style.width='100%';display.style.height='100%'}
-      const recording=compositor.begin(g,w,h);
+      const recording=compositor.begin(surface,w,h,ratio);
       vfx.reset({...globalThis.CORIUM_VIEW,reduceMotion:!!globalThis.CORIUM_VIEW?.reduceMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
       frame={stage,w,h,ratio,recording};return recording.ctx;
     }catch(error){fallback(error);return null}
+  }
+  function needsLegacy(){
+    return mode==='disabled'||mode==='fallback'||(recoveryAttempts>0&&(mode==='loading'||waitingStage!==null));
+  }
+  // Never initialize a 2D context on the input surface during normal WebGL play.
+  // This is a whole-frame emergency renderer, not a PixiJS compositing layer.
+  function legacyContext(input,w,h,ratio=1){
+    if(!needsLegacy())return null;
+    const surface=input?.canvas||input;
+    if(!surface)return null;
+    const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+    if(surface.width!==pw)surface.width=pw;
+    if(surface.height!==ph)surface.height=ph;
+    let g=input?.canvas?input:legacyContexts.get(surface);
+    if(!g){g=surface.getContext?.('2d',{alpha:true});if(g){legacyContexts.set(surface,g);legacyContextAcquisitions++}}
+    if(!g||g.isContextLost?.())return null;
+    g.setTransform(ratio,0,0,ratio,0,0);legacyFrames++;
+    return g;
   }
   function drawBackground(g,w,h,time,stage,e){
     if(!isRecording(g))return false;
@@ -239,5 +269,5 @@ globalThis.CoriumPixi=(()=>{
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,state});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state});
 })();
