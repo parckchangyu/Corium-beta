@@ -606,15 +606,15 @@ const TerritosWorld = (() => {
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
     const renderer=globalThis.CoriumPixi;
-    if(!showcase&&scene)globalThis.PresentationBridge?.sync(scene,number);
+    const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;
     const recording=renderer?.begin(g,w,h,number);
     if(recording){
-      try{paintWorld(recording,w,h,scene,number,cam,time,showcase);if(renderer.present(recording))return}
+      try{paintWorld(recording,w,h,scene,number,cam,time,showcase,presentation);if(renderer.present(recording))return}
       catch(error){renderer.abort(error)}
     }
-    paintWorld(g,w,h,scene,number,cam,time,showcase);
+    paintWorld(g,w,h,scene,number,cam,time,showcase,presentation);
   }
-  function paintWorld(g,w,h,scene,number,cam,time,showcase) {
+  function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
@@ -751,10 +751,13 @@ const TerritosWorld = (() => {
     }
     const objects=[];
     if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.field(g,e,current,time,objects);
-    const env=current.environment,resonantMine=env?.current!=null?current.mines[env.current]:null;
-    for(const [kind,tiles] of [['mine',current.mines],['obstacle',current.obstacles]])for(const tile of tiles){
+    const env=current.environment,visualMap=presentation?.map;
+    const visualMines=visualMap?.mines??current.mines,visualObstacles=visualMap?.obstacles??current.obstacles;
+    const activeMine=visualMap?visualMap.activeMine:env?.current;
+    const resonantMine=activeMine!=null?visualMines[activeMine]:null;
+    for(const [kind,tiles] of [['mine',visualMines],['obstacle',visualObstacles]])for(const tile of tiles){
       const [x,y]=tile;
-      const rock=kind==='obstacle'&&env?.rocks.find(r=>r.x===x&&r.y===y);
+      const rock=kind==='obstacle'&&(visualMap?.rocks??env?.rocks??[]).find(r=>r.x===x&&r.y===y);
       objects.push({depth:e.point(x,y).y,draw:()=>{
         if(!rock){TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine);return}
         g.save();
@@ -793,7 +796,7 @@ const TerritosWorld = (() => {
       CombatArt.drawParticles(g,e,particles,time-current.elapsed);
       skillArt(g,e,current,time);
       passiveArt(g,e,current.passiveCues,time);
-      deliveryArt(g,e,current.deliveryCues,time);
+      deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
       for(const object of objects)object.drawOverlay?.();
       commandMarks(g,e,current,time);
       for(const [unit,hit] of current.damageCues||[]){
@@ -815,7 +818,7 @@ const TerritosWorld = (() => {
         if(hit.protected)drawLoss(0);
         g.restore();
       }
-      regionEffects(g,e,current,time);
+      regionEffects(g,e,visualMap?{environment:{cues:visualMap.environmentCues}}:current,time);
       skillLabels(g,e,current,time,w,h);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);

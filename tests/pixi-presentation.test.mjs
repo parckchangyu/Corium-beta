@@ -38,3 +38,31 @@ test('GPU sprite geometry accepts all three Canvas drawImage signatures and affi
   assert.equal(JSON.stringify(gpu.imageArgs(im,[2,3,4,5,6,7,8,9])),JSON.stringify([2,3,4,5,6,7,8,9]));
   assert.equal(JSON.stringify(gpu.rect({a:0,b:2,c:-2,d:0,e:20,f:10},1,2,3,4)),JSON.stringify([8,12,16,18]));
 });
+
+test('presentation journal retains inter-frame events independently for each consumer and bounds history',()=>{
+  const b=vm.runInNewContext(code('presentation-bridge.js')+';PresentationBridge');
+  const u={id:'U01',live:true,side:0,x:0,y:0,curhp:10,hp:10};
+  const state={stageId:1,round:1,phase:'command',captains:[u],troops:[],elapsed:0,site:[0,2],mines:[[2,3]],obstacles:[[3,4]],wallCells:new Set([9]),environment:{current:0,rocks:[{x:3,y:4,hp:2,maxHP:3,at:0}],cues:[]},deliveryCues:[]};
+  const first=b.sync(state,1),cursor=first.cursor;
+  assert.ok(Object.isFrozen(first.map.mines[0]));assert.equal(first.map.rocks[0].hp,2);
+  u.x=1;state.elapsed=.05;state.environment.rocks[0].hp=1;state.site[0]=1;state.deliveryCues.push({x:1,y:1,at:.05,amount:10,lane:2});
+  const next=b.sync(state,1);b.sync(state,1);
+  const a=b.readSince(cursor),c=b.readSince(cursor);
+  assert.equal(JSON.stringify(a),JSON.stringify(c));
+  assert.ok(a.events.some(e=>e.type==='UNIT_MOVED'));assert.ok(a.events.some(e=>e.type==='RESOURCE_DELIVERED'));assert.ok(a.events.some(e=>e.type==='CARRIER_MOVED'));
+  assert.equal(b.readSince(a.cursor).events.length,0);
+  assert.equal(first.map.rocks[0].hp,2);assert.equal(next.map.rocks[0].hp,1);assert.equal(next.deliveryCues[0].lane,2);
+  for(let i=0;i<1030;i++){u.x=(u.x+1)%8;state.elapsed+=.05;b.sync(state,1)}
+  const capped=b.readSince(cursor);assert.equal(capped.truncated,true);assert.equal(capped.events.length,1024);assert.ok(capped.events.every((e,i)=>!i||e.seq===capped.events[i-1].seq+1));
+  b.sync({...state,captains:[]},2);assert.equal(b.readSince(capped.cursor).reset,true);
+});
+test('GPU solid colors preserve CSS alpha and only convex single-winding polygons are accepted',()=>{
+  const gpu=vm.runInNewContext(code('pixi-compositor.js')+';CoriumGpuDraw');
+  assert.equal(gpu.solidColor('#abcf').color,0xaabbcc);assert.equal(gpu.solidColor('#abcf').alpha,1);
+  assert.equal(gpu.solidColor('rgba(12, 34, 56, .25)').alpha,.25);
+  assert.equal(gpu.solidColor('#12345680').alpha,128/255);
+  assert.equal(gpu.solidColor({}),null);
+  assert.equal(gpu.convex([[0,0],[3,0],[3,2],[0,2]]),true);
+  assert.equal(gpu.convex([[0,0],[3,0],[1,1],[3,2],[0,2]]),false);
+  assert.equal(gpu.convex([[0,0],[3,2],[3,0],[0,2]]),false);
+});
