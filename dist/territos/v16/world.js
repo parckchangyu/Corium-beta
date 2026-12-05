@@ -402,6 +402,12 @@ const TerritosWorld = (() => {
     for(const cue of current.skillCues||[])CombatArt.drawSkill(g,e,cue,time);
   }
   function regionEffects(g,e,current,time){
+    if(globalThis.CoriumPixi?.isRecording(g)){
+      const carriers=[0,1].map(side=>({side,point:pose(e,side),hit:current.hullHits[side],
+        integrity:current.carrierHP[side]/current.carrierMaxHP,
+        target:!!(selection?.live&&!selection.side&&selection.mode==='attack'&&side===1&&carrierAim(selection,1))}));
+      if(globalThis.CoriumPixi.drawVfx(g,'region',e,{cues:current.environment?.cues||[],carriers,ended:current.phase==='ended',elapsed:current.elapsed},time))return;
+    }
     const s=e.scale;g.save();
     for(const c of current.environment?.cues||[]){
       const age=time-c.at,fall=c.type==='fall',t=(age-(fall&&!e.reduced ? .32 : 0))/.78;
@@ -522,7 +528,25 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
+  function passiveLabels(g,e,cues,time){
+    const s=e.scale;
+    for(const c of cues){
+      const age=time-c.at;if(age<0||age>=1.1)continue;
+      const t=age/1.1,p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
+      if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
+      const role=RolePassives.get(c.unit.role),isRole=role&&role.id===c.type;
+      if(isRole&&c.type==='sacrifice')continue;
+      const label=isRole?(c.type==='aid'?'+'+Math.round(c.amount):role.name):c.type==='cooperation'?'협동 +'+Number((100*c.amount).toFixed(2))+'%':c.label||((c.type==='plunder'?'◆ +':'+')+Math.round(c.amount));
+      const place=isRole?p:q,y=place.y-(isRole?42+6*t:39+9*t)*s;
+      g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineWidth=3*s;g.strokeStyle='#102637';
+      g.fillStyle=passiveDirection[c.type]?.[1]||'#b9f4ff';g.strokeText(label,place.x,y);g.fillText(label,place.x,y);g.restore();
+    }
+  }
   function passiveArt(g,e,cues,time){
+    if(globalThis.CoriumPixi?.isRecording(g)){
+      const visual=cues.map(c=>({x:c.x,y:c.y,type:c.type,at:c.at,owner:CombatArt.position(c.unit,time),protectedAt:c.protectedAt}));
+      if(globalThis.CoriumPixi.drawVfx(g,'passive',e,visual,time)){passiveLabels(g,e,cues,time);return}
+    }
     for(const c of cues){
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
       if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
@@ -792,8 +816,10 @@ const TerritosWorld = (() => {
         g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f3f6e7';g.font='bold 12px system-ui';g.fillText('ABCD'[site],0,.3);g.restore();
       }
       for(const cp of current.boarders||[])returnToken(g,e,cp,time);
-      for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
-      CombatArt.drawParticles(g,e,particles,time-current.elapsed);
+      if(!globalThis.CoriumPixi?.drawVfx(g,'combat',e,{shots,particles,subtick:time-current.elapsed},time)){
+        for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
+        CombatArt.drawParticles(g,e,particles,time-current.elapsed);
+      }
       skillArt(g,e,current,time);
       passiveArt(g,e,current.passiveCues,time);
       deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
@@ -818,7 +844,7 @@ const TerritosWorld = (() => {
         if(hit.protected)drawLoss(0);
         g.restore();
       }
-      regionEffects(g,e,visualMap?{environment:{cues:visualMap.environmentCues}}:current,time);
+      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);
       skillLabels(g,e,current,time,w,h);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);

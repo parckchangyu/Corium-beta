@@ -11,7 +11,7 @@ globalThis.CoriumPixi=(()=>{
   };
   const query=new URLSearchParams(location.search);
   let mode=query.get('renderer')==='canvas'?'disabled':'idle',reason='',app,scene,frame,frames=0,lastStage=0;
-  const sources=new Map();let compositor,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
+  const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
   function state(){return {mode,reason,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
@@ -20,8 +20,8 @@ globalThis.CoriumPixi=(()=>{
   function fallback(error){
     reason=String(error?.message||error||'WebGL unavailable');mode='fallback';
     try{frame?.recording?.abort()}catch{}frame=null;hideDisplay();
-    if(app){try{releaseScene();compositor?.destroy();app.destroy(true,{children:true})}catch{}app=null}
-    display?.remove();display=null;compositor=null;
+    if(app){try{releaseScene();compositor?.destroy();vfx?.destroy();app.destroy(true,{children:true})}catch{}app=null}
+    display?.remove();display=null;compositor=null;vfx=null;
     console.warn('[CORIUM PixiJS fallback]',reason);
   }
   function start(){
@@ -43,7 +43,7 @@ globalThis.CoriumPixi=(()=>{
       Object.assign(display.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',visibility:'hidden'});
       const input=document.getElementById('stage');input.parentNode.insertBefore(display,input);
       display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();fallback('WebGL context lost')},{once:true});
-      compositor=globalThis.CoriumGpuDraw.create(P,app);mode='pixi';
+      compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
     }).catch(fallback);
   }
   function source(name){
@@ -161,6 +161,7 @@ globalThis.CoriumPixi=(()=>{
       const ratio=g.getTransform().a||1,key=[w,h,ratio].join('/');
       if(key!==displaySize){app.renderer.resize(w,h,ratio);displaySize=key;display.style.width='100%';display.style.height='100%'}
       const recording=compositor.begin(g,w,h);
+      vfx.reset({...globalThis.CORIUM_VIEW,reduceMotion:!!globalThis.CORIUM_VIEW?.reduceMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
       frame={stage,w,h,recording};return recording.ctx;
     }catch(error){fallback(error);return null}
   }
@@ -187,9 +188,15 @@ globalThis.CoriumPixi=(()=>{
     d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:.46});
     frame.recording.append(d);return true;
   }
+  function drawVfx(g,kind,e,data,time){
+    if(!isRecording(g)||!vfx)return false;
+    const node=vfx.draw(kind,e,data,time);
+    if(node)frame.recording.append(node);
+    return true;
+  }
   function present(g){
     if(!isRecording(g))return false;
-    const current=frame;lastStats=current.recording.finish();frames++;lastStage=current.stage;frame=null;showDisplay();return true;
+    const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,abort:fallback,drawBackground,drawBase,drawGrid,active,isRecording,state});
+  return Object.freeze({start,begin,present,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,active,isRecording,state});
 })();

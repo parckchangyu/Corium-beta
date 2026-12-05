@@ -394,7 +394,24 @@ const SignatureFX=(()=>{
     }
     g.restore();
   }
+  // Keep cue ownership, life, visibility and sound in the original presentation clock.
+  // The native renderer receives only copies of the resolved visual facts.
+  const visualPoint=q=>Object.freeze({x:q.x,y:q.y});
+  function visualEvents(scene,time){
+    return Object.freeze((scenes.get(scene)?.effects||[]).filter(v=>time>=v.at&&time<v.at+v.life).map(v=>Object.freeze({
+      id:v.id,phase:v.phase,at:v.at,life:v.life,rank:v.rank,amount:v.amount||0,faction:v.u?.faction||null,
+      cue:Object.freeze({...visualPoint(v.cue),src:visualPoint(v.cue.src),arrival:v.cue.arrival?visualPoint(v.cue.arrival):null}),
+      cells:v.cells?Object.freeze(v.cells.map(visualPoint)):null
+    })));
+  }
+  function visualZones(scene){
+    return Object.freeze((scene.zones||[]).filter(z=>visible(z.s,z.source.side,'zone')).map(z=>Object.freeze({
+      ...visualPoint(z),id:z.s.id,effect:z.effect,side:z.source.side,until:z.until,duration:z.s.duration,
+      cells:Object.freeze(attackCells(z,z.s.radius).map(visualPoint))
+    })));
+  }
   function drawEvents(g,e,scene,time){
+    if(globalThis.CoriumPixi?.isRecording(g)&&globalThis.CoriumPixi.drawVfx(g,'skills',e,visualEvents(scene,time),time))return;
     const events=scenes.get(scene)?.effects||[];
     let key,energy=0;
     for(const event of events){
@@ -417,6 +434,16 @@ const SignatureFX=(()=>{
     for(const item of events)drawEvent(g,e,item,time);
   }
   function field(g,e,scene,time,objects){
+    if(globalThis.CoriumPixi?.isRecording(g)){
+      const zones=visualZones(scene),events=visualEvents(scene,time);
+      globalThis.CoriumPixi.drawVfx(g,'field',e,{zones,events},time);
+      for(const z of zones){
+        if(z.effect==='orbital')continue;
+        const q=e.point(z.x,z.y);
+        objects.push({depth:q.y+.01,draw(){globalThis.CoriumPixi.drawVfx(g,'zone',e,z,time)}});
+      }
+      return;
+    }
     const events=scenes.get(scene)?.effects||[];
     let dim=0;
     for(const z of scene.zones||[])if(z.effect==='orbital')dim=Math.max(dim,.14*clamp(1-(z.until-time)/z.s.duration));
@@ -465,6 +492,16 @@ const SignatureFX=(()=>{
   }
   function statusArt(g,e,u,time,foot,trooper){
     if(!u.activeEffects)return;
+    if(globalThis.CoriumPixi?.isRecording(g)){
+      const responses=receipts.get(u)||{},items=[];
+      for(const [kind,st] of Object.entries(u.activeEffects)){
+        if(!SeasonActives.active(st,e.state,time)||kind==='shield'&&st.strength<=0||!profiles.has(st.id))continue;
+        const hit=responses[st.id],flare=hit?1-clamp((time-hit.at)/.27):0;
+        items.push(Object.freeze({kind,id:st.id,point:visualPoint(foot),trooper,flare}));
+      }
+      if(items.length)globalThis.CoriumPixi.drawVfx(g,'status',e,items,time);
+      return;
+    }
     const scale=e.scale*(trooper?.68:1),aura=e.reduced?1:e.preview?1.3:1.55,responses=receipts.get(u)||{};
     g.save();g.translate(foot.x,foot.y);g.scale(scale,scale);
     // Expand around torso height so the shield and status marks stay attached.

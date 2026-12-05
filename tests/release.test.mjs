@@ -28,7 +28,7 @@ test('PUBLIC packages have a distinct app identity, exact roster and no operator
     assert.equal(first.files[file],createHash('sha256').update(await fs.readFile(path.join(distDir,file))).digest('hex'));
   }
   assert.ok(!Object.hasOwn(first.files,'territos/v17/terrain/bold-pixel-materials.webp'));
-  for(const file of ['territos/v17/pixi-map.js','territos/v17/pixi-compositor.js','territos/v17/presentation-bridge.js','assets/vendor/pixi-8.23.0.min.js','assets/vendor/pixi-8.23.0-LICENSE.txt','territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp']){
+  for(const file of ['territos/v17/pixi-map.js','territos/v17/pixi-vfx.js','territos/v17/pixi-compositor.js','territos/v17/presentation-bridge.js','assets/vendor/pixi-8.23.0.min.js','assets/vendor/pixi-8.23.0-LICENSE.txt','territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp']){
     assert.equal(first.files[file],createHash('sha256').update(await fs.readFile(path.join(distDir,file))).digest('hex'));
   }
   const again=await stageRelease(config);
