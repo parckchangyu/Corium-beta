@@ -1346,7 +1346,7 @@ function battleTick(dt){
     if(!groups.has(speed))groups.set(speed,[]);
     groups.get(speed).push(cp);
   }
-  const pendingMoves=new Set();
+  const pendingMoves=new Set(),deferredAttacks=[];
   for(const speed of [...groups.keys()].sort((a,b)=>b-a)){
     const group=groups.get(speed).filter(cp=>cp.live),hits=[],movers=[];
     FieldAbilities.flush(hits,group);
@@ -1366,6 +1366,10 @@ function battleTick(dt){
       }
       const age=state.time-cp.actionAt;
       if(cmd==='attack'){
+        const aim=cp.pursuitAim?.to||cp.order?.to;
+        if(aim&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){
+          deferredAttacks.push(cp);continue;
+        }
         if(attackCanContinue(cp)){
           engagement(hits,[cp],age+volleyWindow/(2*cp.order.budget));
           if(cp.shotsFired<cp.order.budget&&!cp.attackClosed)continue;
@@ -1408,6 +1412,21 @@ function battleTick(dt){
     const movementClock=state.elapsed-(state.time<=BATTLE_STEP+1e-8?dt:0);
     stepElites(movers,movementClock);
     for(const u of movers)if(currentCommand(u)==='move'&&u.motion.status==='done'&&(u.stepAt==null||state.elapsed+1e-8>=u.stepAt+u.stepDuration))finishCommand(u);
+  }
+  // Resolve empty-tile forecasts after simultaneous moves, with the original
+  // shot clock, target coordinate, and same-speed damage batch intact.
+  for(const speed of [...groups.keys()].sort((a,b)=>b-a)){
+    const hits=[];
+    for(const cp of groups.get(speed)){
+      if(!cp.live||!deferredAttacks.includes(cp)||currentCommand(cp)!=='attack')continue;
+      if(attackCanContinue(cp)){
+        engagement(hits,[cp],state.time-cp.actionAt+volleyWindow/(2*cp.order.budget));
+        if(cp.shotsFired<cp.order.budget&&!cp.attackClosed)continue;
+      }
+      finishCommand(cp);
+    }
+    if(hits.length)settleHits(hits);
+    if(state.winner!==null)return;
   }
 }
 // Short-lived cosmetic work on the match clock. No delayed callback can change its outcome.

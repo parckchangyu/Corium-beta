@@ -2025,3 +2025,37 @@ test('same-tick opposing movement chooses the closer command origin, not SPD',()
     assert.ok(r('a.x===3&&b.x===4'));
   }
 });
+
+test('unmodified ATK is delivered as a full damage budget at either attack speed',()=>{
+  for(const spd of [50,100]){
+    const r=tacticalBoard();r(`a.x=2;a.y=4;b.x=4;b.y=4;a.atk=100;a.spd=${spd};a.rng=4;b.defense=.3;b.hp=b.curhp=10000;
+      a.role=b.role='제어';a.personalPassives=[];b.personalPassives=[];state.factionBalance.union={perAlly:0,maxBonus:0};
+      state.economy.rolePassives.suppression=0;planAttack(a,b,b);phaseAction();for(let i=0;i<500&&state.phase==='action';i++)tick(.05)`);
+    assert.equal(r('a.shotsFired'),spd/10);
+    assert.ok(r('Math.abs(b.hp-b.curhp-70)<1e-7'));
+  }
+});
+
+test('a long preceding cast does not truncate the later basic attack at fifteen seconds',()=>{
+  const r=tacticalBoard();r(`a.x=2;a.y=4;b.x=4;b.y=4;a.atk=100;a.spd=100;a.rng=4;b.defense=.3;b.hp=b.curhp=10000;
+    a.role=b.role='제어';a.personalPassives=[];b.personalPassives=[];state.factionBalance.union={perAlly:0,maxBonus:0};
+    state.economy.rolePassives.suppression=0;a.activeSkills=['long-probe'];
+    FieldAbilities.registerSkill({id:'long-probe',target:'self',range:0,castTime:8,cooldownRounds:2,apply:()=>{}});
+    FieldAbilities.orderSkill(0,a,a,'long-probe');planAttack(a,b,b);phaseAction();
+    for(let i=0;i<301&&state.phase==='action';i++)tick(.05)`);
+  assert.equal(r('state.phase'),'action');
+  r('for(let i=0;i<500&&state.phase==="action";i++)tick(.05)');
+  assert.equal(r('a.shotsFired'),10);assert.ok(r('Math.abs(b.hp-b.curhp-70)<1e-7&&state.time>15'));
+});
+
+test('overwatch keeps its original shot budget and can intercept after ten seconds of another command',()=>{
+  const r=tacticalBoard();r(`a.x=2;a.y=4;b.x=7;b.y=4;a.spd=100;a.atk=100;b.defense=.3;b.hp=b.curhp=10000;
+    a.role=b.role='제어';a.personalPassives=[];b.personalPassives=[];state.factionBalance.union={perAlly:0,maxBonus:0};
+    const u=makeCaptain('U03',0,5,5);u.role='제어';u.personalPassives=[];u.activeSkills=['long-watch'];u.hp=u.curhp=10000;state.captains.push(u);
+    FieldAbilities.registerSkill({id:'long-watch',target:'self',range:0,castTime:13,cooldownRounds:2,apply:()=>{}});
+    FieldAbilities.orderSkill(0,u,u,'long-watch');planGuard(a);phaseAction();
+    for(let i=0;i<220&&state.phase==='action';i++)tick(.05)`);
+  assert.ok(r('state.phase==="action"&&a.intercepts===0&&a.order.budget===10'));
+  r('b.x=3;b.y=4;tick(.05);tick(.05)');
+  assert.ok(r('a.intercepts===1&&Math.abs(b.hp-b.curhp-2.1)<1e-7'));
+});
