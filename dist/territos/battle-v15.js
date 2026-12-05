@@ -778,7 +778,7 @@ function stepElites(movers,clock=state.elapsed){
   for(const {cp,next,exchange} of accepted){
     const m=cp.motion;
     const oldFlow=cp.stepFlow,oldEnd=cp.stepAt+cp.stepDuration;
-    const contiguous=oldFlow?.at===cp.stepAt&&oldFlow.out&&Math.abs(clock-oldEnd)<=BATTLE_STEP+1e-8;
+    const contiguous=oldFlow&&oldFlow.at===cp.stepAt&&oldFlow.out&&Math.abs(clock-oldEnd)<=BATTLE_STEP+1e-8;
     const nextSlot=cp.walkSlots?.[cp.walkIndex+1],slot=cp.walkSlots?.[cp.walkIndex];
     const through=m.path.length>1&&m.remaining>1&&(nextSlot==null||slot==null||nextSlot===slot+1);
     cp.stepFlow={at:clock,in:!!contiguous,out:through};
