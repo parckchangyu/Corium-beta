@@ -25,7 +25,7 @@ globalThis.CoriumPixi=(()=>{
       for(const clean of [()=>releaseScene(),()=>compositor?.destroy(),()=>vfx?.destroy()])try{clean()}catch(error){console.warn('[CORIUM renderer cleanup]',error)}
       try{old.destroy({removeView:true,releaseGlobalResources:false},{children:true})}catch(error){console.warn('[CORIUM renderer cleanup]',error)}
     }
-    display?.remove();display=null;compositor=null;vfx=null;displaySize='';scene=null;
+    display?.remove();display=null;compositor=null;vfx=null;displaySize='';scene=null;sources.clear();
   }
   function fallback(error){
     if(mode==='fallback'||mode==='disposed')return;
@@ -46,14 +46,19 @@ globalThis.CoriumPixi=(()=>{
       const P=globalThis.PIXI;
       if(P?.VERSION!==VERSION)throw Error('PixiJS version mismatch');
       const initializing=new P.Application();
-      await initializing.init({width:2,height:2,preference:'webgl',autoStart:false,sharedTicker:false,
+      try{await initializing.init({width:2,height:2,preference:'webgl',autoStart:false,sharedTicker:false,
         backgroundAlpha:0,antialias:false,resolution:1,preserveDrawingBuffer:false,
-        powerPreference:'low-power'});
+        powerPreference:'low-power'});}catch(error){
+        try{initializing.destroy({removeView:true,releaseGlobalResources:false},{children:true})}catch{}
+        throw error;
+      }
       if(mode!=='loading'){initializing.destroy({removeView:true,releaseGlobalResources:false},{children:true});return}
       app=initializing;app.stop();display=app.canvas;display.id='pixi-stage';
       display.setAttribute('aria-hidden','true');
       Object.assign(display.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',visibility:'hidden'});
-      const input=document.getElementById('stage');input.parentNode.insertBefore(display,input);
+      const input=document.getElementById('stage');
+      if(!input?.parentNode)throw Error('Battlefield presentation surface unavailable');
+      input.parentNode.insertBefore(display,input);
       display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();fallback('WebGL context lost')},{once:true});
       compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
       if(preview)globalThis.dispatchEvent(new Event('corium-pixi-ready'));
