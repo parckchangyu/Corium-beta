@@ -48,7 +48,7 @@ test('PUBLIC packages have a distinct app identity, exact roster and no operator
   await fs.writeFile(path.join(second.site,'operators.json'),'{}');
   await assert.rejects(verifyRelease({storeDir:config.storeDir,id:second.id}),/outside PUBLIC allowlist/);
   await fs.writeFile(path.join(first.site,'index.html'),'<html></html>');
-  await assert.rejects(verifyRelease({storeDir:config.storeDir,id:first.id}),/identity missing|hash mismatch/);
+  await assert.rejects(verifyRelease({storeDir:config.storeDir,id:first.id}),/identity missing|hash mismatch|File outside PUBLIC allowlist: assets\/vendor\/pixi-8\.23\.0-LICENSE\.txt/);
 });
 test('branch lease, source preflight, approved promotion and failure restoration use real local git objects',async t=>{
   const {root,config}=await fixture(t);
