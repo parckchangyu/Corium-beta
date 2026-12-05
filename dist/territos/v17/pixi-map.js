@@ -232,9 +232,12 @@ globalThis.CoriumPixi=(()=>{
     if(node){const m=g.getTransform(),r=frame.ratio;node.setFromMatrix(new globalThis.PIXI.Matrix(m.a/r,m.b/r,m.c/r,m.d/r,m.e/r,m.f/r));node.alpha=g.globalAlpha;frame.recording.append(node)}
     return true;
   }
+  function drawSilhouette(g,color,draw){
+    return isRecording(g)&&frame.recording.withSilhouette(color,draw);
+  }
   function present(g){
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,active,isRecording,state});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,state});
 })();
