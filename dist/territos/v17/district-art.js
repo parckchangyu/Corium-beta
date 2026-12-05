@@ -1,7 +1,7 @@
 // Visual resources use the operation number and sector ID. Simulation state is read-only here.
 const DistrictArt=(()=>{
   const root='./territos/v17/terrain/regions/';
-  const regions=new Map(),grounds=new Map();
+  const regions=new Map(),grounds=new Map(),bakedRegions=new Map(),bakedGrounds=new Map();
   let regionalSource,coastalSource,inlandSource,inlandFallback;
   const profiles={
     quay:{ambient:'harbor',light:'#b1e9e5',edgeDepth:15},
@@ -25,8 +25,22 @@ const DistrictArt=(()=>{
     }
     return inlandSource;
   }
+  // Browser gameplay uses only images baked before deployment. The old generator
+  // remains available to standalone legacy tooling, never to native frames.
+  const nativeAssets=()=>typeof globalThis.CoriumGpuDraw?.loadFont==='function';
+  function baked(file,flags={}){
+    const im=new Image();Object.assign(im,flags);im.decoding='async';
+    im.src='./assets/native-renderer/'+file+'.webp';return im;
+  }
   function kit(stage){
     const id=sectorFor(stage).terrain;
+    if(nativeAssets()){
+      if(!bakedRegions.has(id))bakedRegions.set(id,{...profiles[id],id,
+        edge:baked(id+'-edge',{coriumAuthored:true,coriumStaticSprite:true,coriumSpriteKind:'decoration'}),
+        floor:baked(id+'-floor',{coriumScenic:id!=='quay'}),
+        objects:baked(id+'-objects',{coriumSpriteCells:true})});
+      return bakedRegions.get(id);
+    }
     if(!regions.has(id)){
       const edge=load(id+'-edge'),floor=load(id+'-horizon'),objects=load(id+'-objects');
       regions.set(id,{...profiles[id],id,
@@ -38,6 +52,13 @@ const DistrictArt=(()=>{
     return regions.get(id);
   }
   function ground(stage){
+    if(nativeAssets()){
+      if(!bakedGrounds.has(stage)){
+        if(bakedGrounds.size>=3)bakedGrounds.delete(bakedGrounds.keys().next().value);
+        bakedGrounds.set(stage,baked('ground-'+String(stage).padStart(2,'0')));
+      }
+      return bakedGrounds.get(stage);
+    }
     if(!grounds.has(stage)){
       if(grounds.size===3)grounds.delete(grounds.keys().next().value);
       grounds.set(stage,{paint:null,relief:null});
@@ -56,7 +77,7 @@ const DistrictArt=(()=>{
     }
     return row.paint;
   }
-  function relief(stage){const paint=ground(stage);return grounds.get(stage).relief||paint}
+  function relief(stage){const paint=ground(stage);return nativeAssets()?paint:grounds.get(stage).relief||paint}
   function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
   function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(!!edge.coriumAuthored)}
   function surface(g,pt,stage){
