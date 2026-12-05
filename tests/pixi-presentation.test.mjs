@@ -240,3 +240,23 @@ test('coastal water scrolls independently, respects reduced motion and removes r
   assert.equal(berthRamps('quay').length,0);
   for(const region of ['quarry','grove','core'])assert.equal(berthRamps(region).length,2);
 });
+
+test('coastal micro relief is deterministic, small, nonblocking and clear of every berth',()=>{
+  const {microReliefPlan,microOutline,reliefBlocked}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  for(let stage=1;stage<=5;stage++){
+    const state={mines:[[2,2],[5,3],[3,5]],obstacles:[[1,3],[6,4]],wallCells:new Set([4*8+4])};
+    const before=JSON.stringify({mines:state.mines,obstacles:state.obstacles,walls:[...state.wallCells]});
+    const blocked=reliefBlocked(state),items=microReliefPlan(stage,blocked);
+    assert.ok(items.length>=12&&items.length<=30);
+    assert.equal(JSON.stringify(items),JSON.stringify(microReliefPlan(stage,blocked)));
+    for(const p of items){
+      assert.ok(p.x>=1&&p.x<=6&&p.y>=1&&p.y<=6);
+      assert.ok(!blocked.has(p.y*8+p.x));assert.ok(p.height>0&&p.height<=6);
+      assert.ok(Math.abs(p.u-p.x)>.25&&Math.abs(p.v-p.y)>.25);
+      for(const [u,v] of microOutline(p))assert.ok(Math.abs(u-p.x)<.49&&Math.abs(v-p.y)<.49);
+    }
+    assert.equal(JSON.stringify({mines:state.mines,obstacles:state.obstacles,walls:[...state.wallCells]}),before);
+  }
+  assert.equal(microReliefPlan(6).length,0);
+  assert.equal(microReliefPlan(20).length,0);
+});

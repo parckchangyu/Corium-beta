@@ -249,6 +249,15 @@ test('launch view holds the wide shot and eases to the exact interactive floor',
   assert.equal(zoom(0),1);assert.equal(zoom(.55),1);
   assert.ok(zoom(1.2)>1&&zoom(1.2)<1.42);
   assert.equal(zoom(2.35),1.42);assert.equal(zoom(0,true),1.42);
+  const center=(age,reduced=false)=>JSON.parse(run(`JSON.stringify(TerritosWorld.presentationCenter(TerritosWorld.camera(W,H),{kind:'launch',age:${age},span:2.35},${reduced}))`));
+  const fit=JSON.parse(run('JSON.stringify(TerritosWorld.camera(W,H))'));
+  assert.deepEqual(center(0),{x:fit.wideX,y:fit.wideY});
+  assert.deepEqual(center(.55),center(0));
+  assert.ok(center(1.2).y>center(0).y&&center(1.2).y<center(2.35).y);
+  assert.deepEqual(center(2.35),{x:fit.x,y:fit.y});
+  assert.deepEqual(center(0,true),center(2.35));
+  assert.ok(fit.y-fit.wideY>8&&fit.y-fit.wideY<22);
+  assert.ok(Math.abs(fit.y-((34+390-30)*.5-32*fit.scale)-8.58)<1e-8);
   assert.equal(run("TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),.2,null)"),1.42);
   run("setZoom(2.25)");assert.equal(run("currentZoom()"),2.25);
   run("setZoom(.01)");assert.equal(run("currentZoom()"),1.42);

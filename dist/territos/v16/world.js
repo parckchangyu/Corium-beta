@@ -26,13 +26,21 @@ const TerritosWorld = (() => {
     // Keep the old wide framing for the launch reel only. Interactive play
     // starts at the close view (reference 2), with further zoom-in allowed.
     const scale=Math.max(.15,Math.min((w-left-right)/960,(h-top-bottom)/520));
-    return {x:w*.5,y:(top+h-bottom)*.5-32*scale,wideX:(left+w-right)*.5,wideY:(top+h-bottom)*.5-50*scale,scale,defaultZoom:1.42,introZoom:1};
+    // A small downward bias keeps the opponent's carrier clear of the HUD.
+    // Start a little lower, then settle a few pixels further down with the zoom.
+    const center=(top+h-bottom)*.5,wideDrop=Math.min(8,h*.014),closeDrop=Math.min(18,h*.022);
+    return {x:w*.5,y:center-32*scale+closeDrop,wideX:(left+w-right)*.5,wideY:center-50*scale+wideDrop,scale,defaultZoom:1.42,introZoom:1};
+  }
+  function launchProgress(sequence,reduced=false){
+    return sequence?.kind==='launch'&&!reduced?ease((sequence.age-.55)/Math.max(.1,sequence.span-.55)):1;
   }
   function presentationZoom(fit,requested,sequence,reduced=false){
-    const target=Math.max(fit.defaultZoom,Number.isFinite(requested)?requested:0);
-    if(sequence?.kind!=='launch'||reduced)return target;
-    const hold=.55,progress=ease((sequence.age-hold)/Math.max(.1,sequence.span-hold));
-    return fit.introZoom+(target-fit.introZoom)*progress;
+    const target=Math.max(fit.defaultZoom,Number.isFinite(requested)?requested:0),progress=launchProgress(sequence,reduced);
+    return progress===1?target:fit.introZoom+(target-fit.introZoom)*progress;
+  }
+  function presentationCenter(fit,sequence,reduced=false){
+    const progress=launchProgress(sequence,reduced);
+    return progress===1?{x:fit.x,y:fit.y}:{x:fit.wideX+(fit.x-fit.wideX)*progress,y:fit.wideY+(fit.y-fit.wideY)*progress};
   }
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
     const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
@@ -49,10 +57,8 @@ const TerritosWorld = (() => {
     const snap=v=>Math.round(v*density)/density;
     // Keep the wide launch framing, then settle on a centered battlefield.
     // Rendering, units and tactical picking all share this projection.
-    const framing=sequence?.kind==='launch'&&!reduced?ease((sequence.age-.55)/Math.max(.1,sequence.span-.55)):1;
-    const centerX=framing===1?fit.x:fit.wideX+(fit.x-fit.wideX)*framing;
-    const centerY=framing===1?fit.y:fit.wideY+(fit.y-fit.wideY)*framing;
-    const ox=snap(centerX+(showcase?0:cam.dx)+impulse.x),oy=snap(centerY+(showcase?0:cam.dy)+impulse.y);
+    const center=presentationCenter(fit,sequence,reduced);
+    const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const relief=TerrainRelief.forStage(number);
     function plane(x,y){
@@ -877,5 +883,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }
-  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
 })();

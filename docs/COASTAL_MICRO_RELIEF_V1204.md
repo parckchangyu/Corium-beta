@@ -1,0 +1,9 @@
+# BETA v1.204 — camera settling and shallow surface relief
+
+User direction: lower the initial battlefield a little, then move it down slightly with the existing launch zoom; make the flat-looking isometric terrain visually dimensional without modifying movement height or introducing new obstacles.
+
+- Keep the v1.203 1.0x launch and 1.42x baseline, 2.25x maximum, centered close framing, animated water, and removal of coastal wooden ramps. At 844x390 the wide framing gains 5.46 CSS px and the close framing gains 8.58 CSS px relative to v1.203. Both centers and zoom share the same launch interpolation. Existing reduced-motion and skip behavior are retained.
+- Add subtle inward light and shadow strips to 64 tile surfaces, in each region's palette, under all tactical overlays. No detached paving blocks or changed terrain heights.
+- Coastal stages 1–5 receive small irregular faceted rock chips, turf mounds, sand lips and grass tufts, with low contact shadows. Their height is at most 6 world pixels for the cap (grass tips slightly higher). They use the same orthographic world projection as the board and move with pan, zoom and continuous carrier camera rotation. The pattern is deterministic, has no collision geometry, excludes all border cells and actual mine, obstacle and active wall coordinates, and does not touch combat RNG. No new art material or audio files.
+- Draw native Pixi Graphics in the cached board layer. The emergency Canvas fallback retains the earlier terrain artwork. No new Canvas drawing in normal play.
+- v1.203 browser QA failed because it tried to click the removed homeCam element; test the camera reset function without restoring the removed UI. Unit tests verify the framing interpolation and feature constraints. Browser tests check the new layer at actual render time. Physical iPhone inspection remains separate.

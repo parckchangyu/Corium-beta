@@ -19,6 +19,12 @@
       "rights": "CORIUM 기존 생성 원화 기반 자체 재질 재구성",
       "use": "해안 5개 전장 512px 지면·384px 바다·512x128 절벽, 무손실 WebP 정적 빌드",
       "inputs": "기존 해안 재질 아틀라스, 고정 시각용 난수, 제한 색상 팔레트. 런타임 Canvas 및 시뮬레이션 변경 없음"
+    },
+    {
+      "source": "dist/territos/v17/pixi-map.js: drawMicroSurface(), microReliefPlan()",
+      "rights": "CORIUM 프로젝트 자체 제작 기하 도형",
+      "use": "타일 명암, 해안 비충돌 미세 지형, 바닥 접촉 그림자",
+      "inputs": "정투영 42:23, 시각 전용 해시, 실제 장애물·광산·벽 위치 읽기. 전투 상태 변경 없음."
     }
   ],
   "groups": [
