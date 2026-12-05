@@ -9,8 +9,8 @@
     "lab:backup": "python3 tools/lab/backup.py",
     "kit": "python3 tools/lab/kit.py",
     "build:bump": "node tools/version.mjs",
-    "pretest": "node tools/vendor-pixi.mjs && node tools/version.mjs check",
-    "prepare:renderer": "node tools/vendor-pixi.mjs"
+    "pretest": "node tools/vendor-pixi.mjs && node tools/prepare-native-art.mjs && node tools/version.mjs check",
+    "prepare:renderer": "node tools/vendor-pixi.mjs && node tools/prepare-native-art.mjs"
   },
   "engines": {
     "node": ">=24"
