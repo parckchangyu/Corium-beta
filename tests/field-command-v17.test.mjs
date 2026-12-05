@@ -1237,6 +1237,8 @@ test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore a
 test('50th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
   for(const [home,away,winner] of [[310,311,1],[311,310,0],[311,311,2]]){
     const r=tacticalBoard();r(`state.round=50;state.corium=[${home},${away}];planGuard(a);phaseAction();`);assert.equal(r('state.winner'),null);
+    // Overwatch-only rounds retain their full ten seconds even at the round limit.
+    r('for(let i=0;i<199;i++)tick(.05)');assert.equal(r('state.winner'),null);assert.equal(r('state.round'),50);
     r('tick(.05)');assert.equal(r('state.winner'),winner);assert.equal(r('state.round'),50);
     assert.equal(r('state.endReason'),winner===2?'round-score-tie':'round-score');
     assert.equal(r('unlocked'),1);
