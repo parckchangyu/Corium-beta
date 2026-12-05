@@ -84,8 +84,18 @@ globalThis.CoriumGpuDraw=(()=>{
   function isStable(im){return !!im&&(im.tagName==='IMG'&&im.complete&&im.naturalWidth>0||im.coriumSpriteCells||im.coriumStaticSprite)}
   function create(P,app){
     const sources=new Map(),spritePool=[],rasterPool=[],vectorPool=[];
+    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastRasterPeak=0,lastVectorPeak=0;
     let clock=0,textureBytes=0,textureFrames=0;
     const maxTexture=app.renderer.gl?.getParameter(app.renderer.gl.MAX_TEXTURE_SIZE)||4096;
+    function releaseRaster(slot){slot.sprite.destroy();slot.texture.destroy(true);slot.canvas.width=0;slot.canvas.height=0}
+    function trimPool(pool,keep,release){while(pool.length>keep){const item=pool.pop();if(item)release(item)}}
+    function trimPools(){
+      if(clock%POOL_IDLE_FRAMES!==0)return;
+      trimPool(spritePool,lastSpritePeak,n=>n.destroy());
+      trimPool(rasterPool,lastRasterPeak,releaseRaster);
+      trimPool(vectorPool,lastVectorPeak,n=>n.destroy());
+      lastSpritePeak=lastRasterPeak=lastVectorPeak=0;
+    }
     function clearRect(g,b){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore()}
     function dropSource(im,row){
       for(const t of row.frames.values())t.destroy(false);row.base.destroy(true);
@@ -117,7 +127,7 @@ globalThis.CoriumGpuDraw=(()=>{
       return row.frames.get(k);
     }
     function begin(g,w,h){
-      clock++;app.stage.removeChildren();trim();
+      clock++;app.stage.removeChildren();trim();trimPools();
       const W=g.canvas.width,H=g.canvas.height,dpr=g.getTransform().a||1,full=[0,0,W,H];
       let dirty=null,path=null,simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
       const nativeByKind={},methods=new Map();
@@ -148,7 +158,7 @@ globalThis.CoriumGpuDraw=(()=>{
         const rw=Math.ceil(width/32)*32,rh=Math.ceil(height/32)*32;
         let slot=rasterPool[rasterCursor];
         if(!slot||slot.canvas.width<rw||slot.canvas.height<rh||slot.canvas.width*slot.canvas.height>rw*rh*4){
-          if(slot){slot.sprite.destroy();slot.texture.destroy(true)}
+          if(slot)releaseRaster(slot);
           const c=document.createElement('canvas');c.width=rw;c.height=rh;
           const t=P.Texture.from(c,true);t.source.scaleMode='nearest';
           slot={canvas:c,texture:t,sprite:new P.Sprite(t)};rasterPool[rasterCursor]=slot;
@@ -268,6 +278,7 @@ globalThis.CoriumGpuDraw=(()=>{
       function finish(){
         if(stack.length||clip)throw Error('Unbalanced Canvas state at frame end');
         flush();close();app.renderer.render({container:app.stage,clear:true});
+        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastRasterPeak=Math.max(lastRasterPeak,rasterCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);
         return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames};
       }
       return {ctx:proxy,append,finish,abort:close,canSplit};
@@ -276,7 +287,7 @@ globalThis.CoriumGpuDraw=(()=>{
       app.stage.removeChildren();
       for(const node of spritePool)node.destroy();
       for(const node of vectorPool)node.destroy();
-      for(const slot of rasterPool)if(slot){slot.sprite.destroy();slot.texture.destroy(true)}
+      for(const slot of rasterPool)if(slot)releaseRaster(slot);
       for(const [im,row] of sources)dropSource(im,row);
     }
     return {begin,destroy};
