@@ -260,7 +260,6 @@ const TerritosWorld = (() => {
       const door=hatchPoint(e,u.side),fraction=ease((e.sequence.age-.75-(u.variant||0)*.09)/.78);
       p={x:door.x+(base.x-door.x)*fraction,y:door.y+(base.y-door.y)*fraction};
     }
-    const countering = !showcase && !trooper && u.counterUntil > now;
     return {depth:passage?Math.max(TerritosWorld.pose(e,u.side).y+.1,p.y):p.y,draw(){
       if(!showcase && !trooper){
         const mine=u.side===0, active=u===selection;
@@ -286,7 +285,7 @@ const TerritosWorld = (() => {
         g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
         g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
       }
-      const target=countering ? u.counterTarget : !moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.to : null;
+      const target=!moving&&e.state.phase==='action'&&e.state.time>=3 ? u.order?.to : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
       if(working){
@@ -355,12 +354,6 @@ const TerritosWorld = (() => {
           g.lineTo(5,-3);g.lineTo(4,3);g.lineTo(-4,3);g.closePath();
           g.strokeStyle='#20242a';g.lineWidth=1.8;g.lineJoin='round';g.stroke();
           g.fillStyle='#ffce6c';g.fill();g.restore();
-        }
-        if(countering){
-          g.save();g.textAlign='center';g.textBaseline='bottom';g.lineJoin='round';
-          g.font='bold '+Math.max(10,10*scale)+'px system-ui';g.lineWidth=Math.max(2,2.6*scale);
-          g.strokeStyle='#14212c';g.fillStyle=teamColors[u.side];
-          g.strokeText('반격',p.x,ypos-3*scale);g.fillText('반격',p.x,ypos-3*scale);g.restore();
         }
       }
       if(trooper&&!showcase){
