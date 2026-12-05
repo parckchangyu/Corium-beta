@@ -156,7 +156,7 @@ globalThis.CoriumGpuDraw=(()=>{
     const m=/^brightness\(([\d.]+)(%)?\)$/.exec(value);
     if(!m)return null;const n=Number(m[1])/(m[2]?100:1);return Number.isFinite(n)&&n>=0&&n<=3?n:null;
   }
-  function create(P,app){
+  function create(P,app,{strict=false}={}){
     const sources=new Map(),spritePool=[],rasterPool=[],vectorPool=[],textPool=[],groupPool=[],filters=new Map();
     const MAX_TEXTS=384,MAX_GROUPS=96;
     const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastRasterPeak=0,lastVectorPeak=0,lastTextPeak=0,lastGroupPeak=0;
@@ -207,12 +207,14 @@ globalThis.CoriumGpuDraw=(()=>{
       clock++;app.stage.removeChildren();for(const slot of groupPool)slot.content.removeChildren();trim();trimPools();
       const W=g.canvas.width,H=g.canvas.height,dpr=g.getTransform().a||1,full=[0,0,W,H];
       let dirty=null,path=null,simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
-      const nativeByKind={},rasterReasons={},methods=new Map();
+      const nativeByKind={},rasterReasons={},rasterImageReasons={},methods=new Map();
+      let imageFailure='unknown';
       let root=app.stage,textCursor=0,groupCursor=0,nativeMasks=0,nativeEffects=0,activeOp='unknown';
       const pixelLimit=W*H*3;
-      g.save();clearRect(g,full);
+      g.save();if(!strict)clearRect(g,full);
       const mark=(b,margin=3)=>{
         if(g.globalAlpha===0)return;
+        if(strict)throw Error('Non-native paint in strict Pixi mode: '+activeOp+(activeOp==='drawImage'?' ('+imageFailure+')':''));
         if(g.globalCompositeOperation!=='source-over')throw Error('Unsupported destination blend in GPU migration');
         if(!valid(b)||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||g.filter&&g.filter!=='none'&&!/^brightness\(/.test(g.filter))b=full;
         batch=null;rasterReasons[activeOp]=(rasterReasons[activeOp]||0)+1;dirty=merge(dirty,expand(b,margin));
@@ -309,12 +311,17 @@ globalThis.CoriumGpuDraw=(()=>{
       }
       function nativeImage(im,args){
         const bright=brightness(g.filter);
-        if(!isStable(im)||clip||g.globalCompositeOperation!=='source-over'||bright===null||bright!==1&&!P.ColorMatrixFilter||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||spriteCursor>=MAX_SPRITES||!canSplit())return false;
-        const a=imageArgs(im,args);if(!a||!a.every(Number.isFinite))return false;
+        imageFailure='unknown';
+        const reject=reason=>{imageFailure=reason;return false};
+        if(!isStable(im))return reject('unstable '+kind(im));
+        if(clip)return reject('legacy clip');
+        if(g.globalCompositeOperation!=='source-over'||bright===null||bright!==1&&!P.ColorMatrixFilter||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY)return reject('unsupported paint state');
+        if(spriteCursor>=MAX_SPRITES||!canSplit())return reject('sprite or slice budget');
+        const a=imageArgs(im,args);if(!a||!a.every(Number.isFinite))return reject('invalid image geometry');
         const [sx,sy,sw,sh,x,y,w,h]=a,[iw,ih]=imageSize(im);
-        if(sx<0||sy<0||sw<=0||sh<=0||w<=0||h<=0||sx+sw>iw||sy+sh>ih||iw>maxTexture||ih>maxTexture)return false;
+        if(sx<0||sy<0||sw<=0||sh<=0||w<=0||h<=0||sx+sw>iw||sy+sh>ih||iw>maxTexture||ih>maxTexture)return reject('texture bounds '+kind(im));
         if(g.globalAlpha===0)return true;
-        const m=g.getTransform(),s=texture(im,a);if(!s)return false;
+        const m=g.getTransform(),s=texture(im,a);if(!s)return reject('texture budget '+kind(im));
         flush();batch=null;
         let node=spritePool[spriteCursor];if(!node){node=new P.Sprite(s);spritePool[spriteCursor]=node}
         spriteCursor++;node.texture=s;node.anchor.set(0);node.alpha=g.globalAlpha;
@@ -422,6 +429,7 @@ globalThis.CoriumGpuDraw=(()=>{
               }
               case 'drawImage':{
                 if(nativeImage(a[0],a.slice(1)))return;
+                rasterImageReasons[imageFailure]=(rasterImageReasons[imageFailure]||0)+1;
                 const b=imageArgs(a[0],a.slice(1));if(b)markRect(b[4],b[5],b[6],b[7]);else mark(full);break;
               }
               case 'putImageData':case 'clearRect':throw Error('Direct pixel mutation requires legacy Canvas fallback');
@@ -438,7 +446,7 @@ globalThis.CoriumGpuDraw=(()=>{
         if(stack.length||clip||root!==app.stage)throw Error('Unbalanced Canvas state at frame end');
         flush();close();app.renderer.render({container:app.stage,clear:true});
         lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastRasterPeak=Math.max(lastRasterPeak,rasterCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);lastTextPeak=Math.max(lastTextPeak,textCursor);lastGroupPeak=Math.max(lastGroupPeak,groupCursor);
-        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,nativeMasks,nativeEffects,rasterReasons,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:textPool.length,poolRasterBytes:rasterPool.reduce((sum,slot)=>sum+(slot?slot.canvas.width*slot.canvas.height*4:0),0)};
+        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,nativeMasks,nativeEffects,rasterReasons,rasterImageReasons,strict,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:textPool.length,poolRasterBytes:rasterPool.reduce((sum,slot)=>sum+(slot?slot.canvas.width*slot.canvas.height*4:0),0)};
       }
       return {ctx:proxy,append,finish,abort:close,canSplit,withSilhouette};
     }
