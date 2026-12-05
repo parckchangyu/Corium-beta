@@ -63,6 +63,14 @@ globalThis.CoriumGpuDraw=(()=>{
     for(let i=0;i<=n;i++){const t=a+span*i/n,u=rx*Math.cos(t),v=ry*Math.sin(t);points.push(project(m,x+co*u-sn*v,y+sn*u+co*v))}
     return points;
   }
+  // Sample simple Bezier paths in device space; complex paths still use Canvas.
+  function curvePoints(start,controls,end){
+    if(!start||!end||![start,...controls,end].every(p=>p.length===2&&p.every(Number.isFinite)))return null;
+    const points=[start,...controls,end],length=points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0);
+    const steps=Math.max(8,Math.min(48,Math.ceil(length/4))),out=[];
+    for(let i=1;i<=steps;i++){const t=i/steps;let q=points.map(p=>p.slice());while(q.length>1)q=q.slice(1).map((p,j)=>[q[j][0]+(p[0]-q[j][0])*t,q[j][1]+(p[1]-q[j][1])*t]);out.push(q[0])}
+    return out;
+  }
   function imageSize(im){return [im.naturalWidth||im.videoWidth||im.width||0,im.naturalHeight||im.videoHeight||im.height||0]}
   function imageArgs(im,args){
     const [w,h]=imageSize(im);if(!w||!h)return null;
@@ -253,7 +261,14 @@ globalThis.CoriumGpuDraw=(()=>{
               case 'arc':ellipsePath(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);strokeArc(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);addPath(a[0]-a[2],a[1]-a[2],a[2]*2,a[2]*2);break;
               case 'ellipse':{ellipsePath(...a);strokeArc(...a);const r=Math.max(Math.abs(a[2]),Math.abs(a[3]));addPath(a[0]-r,a[1]-r,2*r,2*r);break}
               case 'arcTo':simple=null;strokePaths=null;path=full;break;
-              case 'quadraticCurveTo':case 'bezierCurveTo':simple=null;strokePaths=null;for(let i=0;i<a.length;i+=2)addPath(a[i],a[i+1]);break;
+              case 'quadraticCurveTo':case 'bezierCurveTo':{
+                simple=null;const m=g.getTransform(),q=[];
+                for(let i=0;i<a.length;i+=2){addPath(a[i],a[i+1]);q.push(project(m,a[i],a[i+1]))}
+                const start=strokeCurrent?.closed?strokeCurrent.points[0]:strokeCurrent?.points.at(-1);
+                const samples=curvePoints(start,q.slice(0,-1),q.at(-1));
+                if(!samples)strokePaths=null;else for(const p of samples)strokePoint(p);
+                break;
+              }
               case 'fill':if((!a.length||a[0]==='nonzero')&&nativePolygon(simple))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
               case 'stroke':if(!a.length&&nativeStroke(strokePaths))return;mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
               case 'fillRect':if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
@@ -293,5 +308,5 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return {begin,destroy};
   }
-  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints});
+  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints});
 })();
