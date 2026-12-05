@@ -38,6 +38,7 @@ const DistrictArt=(()=>{
       if(!bakedRegions.has(id))bakedRegions.set(id,{...profiles[id],id,
         edge:baked(id+'-edge',{coriumAuthored:true,coriumStaticSprite:true,coriumSpriteKind:'decoration'}),
         floor:baked(id+'-floor',{coriumScenic:id!=='quay'}),
+        ridge:baked(id+'-ridge'),wall:baked(id+'-wall'),
         objects:baked(id+'-objects',{coriumSpriteCells:true})});
       return bakedRegions.get(id);
     }
@@ -79,7 +80,7 @@ const DistrictArt=(()=>{
   }
   function relief(stage){const paint=ground(stage);return nativeAssets()?paint:grounds.get(stage).relief||paint}
   function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
-  function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(!!edge.coriumAuthored)}
+  function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(!!edge.coriumAuthored)+16*Number(loaded(k.ridge))+32*Number(loaded(k.wall))}
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
     const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);
