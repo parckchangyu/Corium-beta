@@ -34,12 +34,33 @@ def inventory():
     owners = {}
     expected = {}
     problems = []
+    generated_root = ROOT / "dist/assets/native-renderer"
+    generated_manifest = generated_root / "manifest.json"
+    generated = generated_manifest.is_file()
+    if generated:
+        try:
+            manifest = json.loads(generated_manifest.read_text(encoding="utf-8"))
+            if manifest["schema"] != 1:
+                raise ValueError("native manifest schema")
+            for name, sha in manifest["outputs"].items():
+                if Path(name).name != name:
+                    raise ValueError("invalid generated filename")
+                path = generated_root / name
+                if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+                    problems.append(f"{name} — generated output checksum mismatch")
+                expected[path.relative_to(ROOT).as_posix()] = sha
+            for name, sha in manifest["inputs"].items():
+                path = ROOT / name
+                if not path.is_file() or not path.resolve().is_relative_to(ROOT.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+                    problems.append(f"{name} — native bake input checksum mismatch")
+        except (KeyError, ValueError, OSError) as error:
+            problems.append(f"native renderer manifest — {error}")
     for group in groups:
         expected.update(group.get("sha256", {}))
         for template in group["files"]:
             for pattern in expand(template):
                 matches = list(ROOT.glob(pattern))
-                if not matches:
+                if not matches and (not group.get("generated") or generated):
                     problems.append(f"{pattern} — 등록된 파일 없음")
                 for path in matches:
                     owners.setdefault(path, set()).add(group["id"])
