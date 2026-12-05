@@ -154,10 +154,46 @@ globalThis.CoriumGpuDraw=(()=>{
     const m=/^brightness\(([\d.]+)(%)?\)$/.exec(value);
     if(!m)return null;const n=Number(m[1])/(m[2]?100:1);return Number.isFinite(n)&&n>=0&&n<=3?n:null;
   }
+  // All text geometry is derived from immutable, build-time bitmap glyph metrics.
+  // No Pixi Text, BitmapFont auto-generation, CanvasTextMetrics, or browser font rasterizer.
+  async function loadFont(base='./assets/native-renderer/'){
+    const response=await fetch(base+'glyphs.json');
+    if(!response.ok)throw Error('Native glyph manifest unavailable');
+    const meta=await response.json();
+    if(!Number.isFinite(meta.size)||meta.size<=0||!Number.isFinite(meta.ascent)||!Number.isFinite(meta.descent)||
+       !Array.isArray(meta.pages)||meta.pages.length<1||meta.pages.length>4||!meta.glyphs?.[63])throw Error('Invalid native glyph atlas');
+    const load=(i,kind,dim)=>new Promise((resolve,reject)=>{
+      const im=new Image();im.decoding='async';im.coriumSpriteKind='glyph';im.coriumGlyphAtlas=true;
+      im.onload=()=>im.naturalWidth===dim.width&&im.naturalHeight===dim.height?resolve(im):reject(Error('Glyph atlas dimensions'));
+      im.onerror=()=>reject(Error('Native glyph page unavailable'));
+      im.src=base+'glyph-'+String(i).padStart(2,'0')+'-'+kind+'.webp';
+    });
+    const pages=await Promise.all(meta.pages.map(async(dim,i)=>{
+      if(!Number.isInteger(dim.width)||!Number.isInteger(dim.height)||dim.width<1||dim.height<1||dim.width>2048||dim.height>2048)throw Error('Invalid glyph page size');
+      const [fill,stroke]=await Promise.all(['fill','stroke'].map(kind=>load(i,kind,dim)));
+      return {fill,stroke};
+    }));
+    for(const row of Object.values(meta.glyphs)){
+      if(!Array.isArray(row)||row.length!==8||!row.every(Number.isFinite))throw Error('Invalid glyph geometry');
+      const [page,x,y,w,h,,,advance]=row,dim=meta.pages[page];
+      if(!dim||x<0||y<0||w<0||h<0||advance<0||x+w>dim.width||y+h>dim.height)throw Error('Glyph outside atlas');
+    }
+    return {meta,pages};
+  }
+  function glyphLayout(font,text,size){
+    const {meta}=font,scale=size/meta.size,rows=[];
+    let advance=0,missing=0;
+    for(const ch of String(text)){
+      let row=meta.glyphs[ch.codePointAt(0)];
+      if(!row){row=meta.glyphs[63];missing++}
+      rows.push({row,advance:advance*scale});
+      advance+=row[7];
+    }
+    return {rows,scale,width:advance*scale,ascent:meta.ascent*scale,descent:meta.descent*scale,missing};
+  }
   // A lightweight, Canvas-shaped command vocabulary for the existing art routines.
-  // It never obtains a 2D context or draws into the input surface. Text metrics
-  // are delegated to Pixi's own text subsystem.
-  function paintState(P,surface,ratio=1,styles=new Map()){
+  // It never obtains a 2D context or draws into the input surface.
+  function paintState(P,surface,ratio=1,font=null){
     const initial={globalAlpha:1,globalCompositeOperation:'source-over',filter:'none',
       shadowBlur:0,shadowOffsetX:0,shadowOffsetY:0,fillStyle:'#000000',strokeStyle:'#000000',
       lineWidth:1,lineCap:'butt',lineJoin:'miter',miterLimit:10,lineDashOffset:0,
@@ -183,12 +219,9 @@ globalThis.CoriumGpuDraw=(()=>{
       setLineDash(a){if(a.every(n=>Number.isFinite(n)&&n>=0))dash=a.length%2?[...a,...a]:a.slice()},
       measureText(text){
         const spec=fontSpec(values.font);
-        if(!spec||!P.CanvasTextMetrics||!P.TextStyle)throw Error('Pixi text measurement unavailable');
-        let style=styles.get(values.font);
-        if(!style){style=new P.TextStyle(spec);if(styles.size>=128)styles.delete(styles.keys().next().value);styles.set(values.font,style)}
-        const metric=P.CanvasTextMetrics.measureText(String(text),style);
-        return {width:metric.width,fontBoundingBoxAscent:metric.fontProperties?.ascent||spec.fontSize*.8,
-          fontBoundingBoxDescent:metric.fontProperties?.descent||spec.fontSize*.2};
+        if(!spec||!font)throw Error('Native glyph metrics unavailable');
+        const m=glyphLayout(font,text,spec.fontSize);
+        return {width:m.width,fontBoundingBoxAscent:m.ascent,fontBoundingBoxDescent:m.descent};
       }
     };
     for(const key of Object.keys(initial))Object.defineProperty(g,key,{enumerable:true,get:()=>values[key],set(value){
@@ -202,10 +235,10 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return g;
   }
-  function create(P,app){
-    const sources=new Map(),spritePool=[],vectorPool=[],textPool=[],groupPool=[],filters=new Map(),metricStyles=new Map();
+  function create(P,app,{font=null}={}){
+    const sources=new Map(),spritePool=[],vectorPool=[],groupPool=[],filters=new Map();
     const MAX_TEXTS=384,MAX_GROUPS=96;
-    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastVectorPeak=0,lastTextPeak=0,lastGroupPeak=0;
+    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastVectorPeak=0,lastGroupPeak=0;
     let clock=0,textureBytes=0,textureFrames=0;
     const maxTexture=app.renderer.gl?.getParameter(app.renderer.gl.MAX_TEXTURE_SIZE)||4096;
     function trimPool(pool,keep,release){while(pool.length>keep){const item=pool.pop();if(item)release(item)}}
@@ -214,8 +247,8 @@ globalThis.CoriumGpuDraw=(()=>{
       if(clock%POOL_IDLE_FRAMES!==0)return;
       trimPool(spritePool,lastSpritePeak,n=>n.destroy());
       trimPool(vectorPool,lastVectorPeak,n=>n.destroy());
-      trimPool(textPool,lastTextPeak,n=>n.node.destroy());trimPool(groupPool,lastGroupPeak,releaseGroup);
-      lastSpritePeak=lastVectorPeak=lastTextPeak=lastGroupPeak=0;
+      trimPool(groupPool,lastGroupPeak,releaseGroup);
+      lastSpritePeak=lastVectorPeak=lastGroupPeak=0;
     }
     function dropSource(im,row){
       for(const t of row.frames.values())t.destroy(false);row.base.destroy(true);
@@ -234,7 +267,7 @@ globalThis.CoriumGpuDraw=(()=>{
       let row=sources.get(im);
       if(!row){
         const bytes=iw*ih*4;if(!room(bytes,0,1))return null;
-        const base=P.Texture.from(im,true);base.source.scaleMode='nearest';
+        const base=P.Texture.from(im,true);base.source.scaleMode=im.coriumGlyphAtlas?'linear':'nearest';
         row={base,frames:new Map(),last:clock,bytes};sources.set(im,row);textureBytes+=bytes;
       }
       row.last=clock;
@@ -249,11 +282,11 @@ globalThis.CoriumGpuDraw=(()=>{
     function begin(input,w,h,ratio){
       clock++;app.stage.removeChildren();for(const slot of groupPool)slot.content.removeChildren();trim();trimPools();
       const surface=input?.canvas||input,dpr=ratio??input?.getTransform?.().a??1;
-      const g=paintState(P,surface,dpr,metricStyles);
+      const g=paintState(P,surface,dpr,font);
       let simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,stack=[],spriteCursor=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
       const nativeByKind={},methods=new Map();
       let imageFailure='unknown';
-      let root=app.stage,textCursor=0,groupCursor=0,nativeMasks=0,nativeEffects=0,activeOp='unknown';
+      let root=app.stage,textCursor=0,glyphSprites=0,missingGlyphs=0,groupCursor=0,nativeMasks=0,nativeEffects=0,activeOp='unknown';
       g.save();
       function rejectPaint(){
         if(g.globalAlpha===0)return;
@@ -316,7 +349,7 @@ globalThis.CoriumGpuDraw=(()=>{
         }
         pathClosed=true;
       }
-      function nativeImage(im,args){
+      function nativeImage(im,args,tint=0xffffff,opacity=1){
         const bright=brightness(g.filter);
         imageFailure='unknown';
         const reject=reason=>{imageFailure=reason;return false};
@@ -331,7 +364,7 @@ globalThis.CoriumGpuDraw=(()=>{
         const m=g.getTransform(),s=texture(im,a);if(!s)return reject('texture budget '+kind(im));
         batch=null;
         let node=spritePool[spriteCursor];if(!node){node=new P.Sprite(s);spritePool[spriteCursor]=node}
-        spriteCursor++;node.texture=s;node.anchor.set(0);node.alpha=g.globalAlpha;
+        spriteCursor++;node.texture=s;node.anchor.set(0);node.tint=tint;node.alpha=g.globalAlpha*opacity;
         if(bright!==1){node.filters=[effectFilter('brightness',bright)]}else node.filters=null;
         node.setFromMatrix(new P.Matrix(m.a*w/sw/dpr,m.b*w/sw/dpr,m.c*h/sh/dpr,m.d*h/sh/dpr,(m.a*x+m.c*y+m.e)/dpr,(m.b*x+m.d*y+m.f)/dpr));
         root.addChild(node);
@@ -370,25 +403,27 @@ globalThis.CoriumGpuDraw=(()=>{
         return true;
       }
       function nativeText(key,a){
-        if(!P.Text||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||textCursor>=MAX_TEXTS)return false;
+        if(!font||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||textCursor>=MAX_TEXTS)return false;
         const spec=fontSpec(g.font),stroke=key==='strokeText',paint=solidColor(stroke?g.strokeStyle:g.fillStyle);
         if(!spec||!paint||!Number.isFinite(a[1])||!Number.isFinite(a[2])||a.length>3)return false;
         const content=String(a[0]);if(!content||paint.alpha*g.globalAlpha===0)return true;
-        const style={...spec,fill:stroke?{color:0,alpha:0}:{color:paint.color,alpha:paint.alpha}};
-        if(stroke)style.stroke={color:paint.color,alpha:paint.alpha,width:g.lineWidth,join:g.lineJoin,miterLimit:g.miterLimit};
-        const styleKey=JSON.stringify(style);
-        batch=null;
-        let slot=textPool[textCursor];
-        if(!slot){slot={node:new P.Text({text:content,style}),styleKey};textPool[textCursor]=slot}
-        else {if(slot.styleKey!==styleKey){slot.node.style=style;slot.styleKey=styleKey}if(slot.node.text!==content)slot.node.text=content}
-        textCursor++;const node=slot.node,metric=g.measureText(content);
-        const ascent=metric.fontBoundingBoxAscent||spec.fontSize*.8,descent=metric.fontBoundingBoxDescent||spec.fontSize*.2;
-        const ax=g.textAlign==='center'?.5:g.textAlign==='right'||g.textAlign==='end'?1:0;
-        const ay=g.textBaseline==='top'||g.textBaseline==='hanging'?0:g.textBaseline==='middle'?.5:g.textBaseline==='bottom'||g.textBaseline==='ideographic'?1:ascent/(ascent+descent);
-        const m=g.getTransform(),p=project(m,a[1],a[2]);
-        node.anchor.set(ax,ay);node.alpha=g.globalAlpha;
-        node.setFromMatrix(new P.Matrix(m.a/dpr,m.b/dpr,m.c/dpr,m.d/dpr,p[0]/dpr,p[1]/dpr));
-        root.addChild(node);return true;
+        const layout=glyphLayout(font,content,spec.fontSize);
+        let x=a[1],baseline=a[2];
+        if(g.textAlign==='center')x-=layout.width/2;
+        else if(g.textAlign==='right'||g.textAlign==='end')x-=layout.width;
+        if(g.textBaseline==='top'||g.textBaseline==='hanging')baseline+=layout.ascent;
+        else if(g.textBaseline==='middle')baseline+=(layout.ascent-layout.descent)/2;
+        else if(g.textBaseline==='bottom'||g.textBaseline==='ideographic')baseline-=layout.descent;
+        textCursor++;missingGlyphs+=layout.missing;
+        const size=layout.scale;
+        for(const {row,advance} of layout.rows){
+          const [page,sx,sy,sw,sh,left,top]=row;
+          if(!sw||!sh)continue;
+          const im=font.pages[page][stroke?'stroke':'fill'];
+          if(!nativeImage(im,[sx,sy,sw,sh,x+advance+left*size,baseline+top*size,sw*size,sh*size],paint.color,paint.alpha))return false;
+          glyphSprites++;
+        }
+        return true;
       }
       const proxy=new Proxy(g,{
         get(target,key){
@@ -458,20 +493,19 @@ globalThis.CoriumGpuDraw=(()=>{
       function finish(){
         if(stack.length||root!==app.stage)throw Error('Unbalanced presentation state at frame end');
         close();app.renderer.render({container:app.stage,clear:true});
-        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);lastTextPeak=Math.max(lastTextPeak,textCursor);lastGroupPeak=Math.max(lastGroupPeak,groupCursor);
-        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:0,rasterPixels:0,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,nativeMasks,nativeEffects,rasterReasons:{},rasterImageReasons:{},strict:true,nativePaintState:true,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:textPool.length,poolRasterBytes:0};
+        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);lastGroupPeak=Math.max(lastGroupPeak,groupCursor);
+        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:0,rasterPixels:0,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,glyphSprites,missingGlyphs,bitmapText:!!font,nativeMasks,nativeEffects,rasterReasons:{},rasterImageReasons:{},strict:true,nativePaintState:true,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:0,poolRasterBytes:0};
       }
       return {ctx:proxy,append,finish,abort:close,canSplit,withSilhouette};
     }
     function destroy(){
       app.stage.removeChildren();for(const slot of groupPool)releaseGroup(slot);
-      for(const slot of textPool)slot.node.destroy();for(const f of filters.values())f.destroy();
+      for(const f of filters.values())f.destroy();
       for(const node of spritePool)node.destroy();
       for(const node of vectorPool)node.destroy();
-      metricStyles.clear();
       for(const [im,row] of sources)dropSource(im,row);
     }
     return {begin,destroy};
   }
-  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness,simplePolygon,inversePoint,dashedPath,paintState});
+  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness,simplePolygon,inversePoint,dashedPath,paintState,loadFont,glyphLayout});
 })();
