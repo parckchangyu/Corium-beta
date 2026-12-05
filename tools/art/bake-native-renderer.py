@@ -362,6 +362,51 @@ def coastal_objects(shore_objects,rock_objects):
             out.paste(cell,(col*128,row*128))
     return out
 
+def ridge_material(source,ground,region):
+    # Local surface material, not a flattened mountain illustration. Extract
+    # detailed rock/root strata from authored regional assets, then blend
+    # with a ground cap at the crest. The actual relief is engine geometry.
+    width,height=1024,256
+    face=coastal_grade(crop(source,0,0,512,256),"terrain").convert("RGB")
+    top=coastal_grade(ground,"terrain").convert("RGB")
+    pixels=[]
+    for y in range(height):
+        r=y/(height-1)
+        # A rockier outer shoulder and natural cap; grove keeps more moss.
+        moss={"quay":.37,"quarry":.14,"grove":.60,"core":.18}[region]
+        for x in range(width):
+            t=x/(width-1)
+            # Exact matching material at side joins, with no repetition seam
+            # visible across the open central site.
+            fx=round((1-abs(t*2-1))*511)
+            fy=round((.16+.72*r)*255)
+            rock=face.getpixel((fx,fy))
+            gx=round((1-abs(t*2-1))*(top.width-1));gy=round(r*(top.height-1))
+            cap=top.getpixel((gx,gy))
+            rock_mix=min(.88,max(.18,1-moss-.27*math.sin(r*math.pi)))
+            rgb=tuple(round(a*rock_mix+b*(1-rock_mix)) for a,b in zip(rock,cap))
+            mask=max(0,min(1,(abs(t-.5)-.28)/.22));mask=mask*mask*(3-2*mask)
+            fade=min(1,r/.50);fade=fade*fade*(3-2*fade)
+            alpha=round(232*mask*fade)
+            pixels.append((*rgb,alpha))
+    im=Image.new("RGBA",(width,height));im.putdata(pixels)
+    return im
+
+def region_light(region):
+    # Restrained lighting grades follow the four material palettes.
+    shadow,high={
+        "quay":((49,54,45),(224,210,174)),
+        "quarry":((63,39,38),(232,178,132)),
+        "grove":((33,49,36),(200,210,150)),
+        "core":((37,33,57),(196,172,218))
+    }[region]
+    light=Image.new("RGBA",(256,2))
+    for x in range(256):
+        t=x/255*2-1;color=shadow if t<0 else high
+        alpha=round(abs(t)*(82 if t<0 else 53))
+        for y in range(2):light.putpixel((x,y),(*color,alpha))
+    return light
+
 def terrain(folder):
     regional = read(ART / "regional-materials-v2.webp")
     coastal = read(ART / "coastal-materials-v2.webp")
@@ -376,20 +421,14 @@ def terrain(folder):
     timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
     coastal_tiles.prepare(folder,read(ART / "island-ground.webp"),save)
-    # Tiny premultiplied-friendly light ramp, sampled per vertex by PixiJS.
-    # The heightfield owns the light direction; no baked shadow geometry.
-    light=Image.new("RGBA",(256,2))
-    for x in range(256):
-        t=x/255*2-1
-        color=(49,54,45) if t<0 else (224,210,174)
-        alpha=round(abs(t)*(69 if t<0 else 43))
-        for y in range(2):light.putpixel((x,y),(*color,alpha))
-    save(light,folder,"quay-relief-light.webp")
     assert regional.size == coastal.size == (384,384)
     assert inland.size == (1152,768) and shore.size == boards.size == (768,768)
     for idx, region in enumerate(REGIONS):
         original = read(ART / "regions" / (region + "-edge.webp"))
         assert original.width >= 512 and original.height >= 512
+        ridge_ground=read(folder/"board-01.webp").resize((512,512),MEDIUM) if idx==0 else crop(boards,(idx%2)*384,(idx//2)*384,384,384)
+        save(ridge_material(original,ridge_ground,region),folder,region+"-ridge.webp")
+        save(region_light(region),folder,region+"-relief-light.webp")
         old = skin(original)
         sprite_cells(original, 384, 1, old)
         edge = Image.new("RGBA", (512,512))
@@ -432,10 +471,11 @@ def terrain(folder):
                 continue
             x,y=(idx%2)*192,(idx//2)*192
             n=math.floor(192*extent)
-            save(crop(coastal if idx==0 else regional,x+math.floor(ox*192),y+math.floor(oy*192),n,n,(896,896)),folder,f"ground-{stage:02}.webp")
             x,y=(idx%2)*384,(idx//2)*384
             ox,oy,n=BOARD_CROPS[i]
-            save(crop(shore if idx==0 else boards,x+ox,y+oy,n,n),folder,f"board-{stage:02}.webp")
+            surface=crop(boards,x+ox,y+oy,n,n)
+            save(surface,folder,f"board-{stage:02}.webp")
+            save(surface.resize((896,896),NEAREST),folder,f"ground-{stage:02}.webp")
 
 # The previous Canvas renderer generated these damage holes in the browser.
 # Precompute the same nine integrity levels and stable heading-specific anchors.

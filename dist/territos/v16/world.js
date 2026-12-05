@@ -66,8 +66,8 @@ const TerritosWorld = (() => {
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
     }
     function point(x,y){const q=plane(x,y);q.y-=(surface?surface.height(x,y):relief.height(x,y))*scale;return q}
-    // Only the approved pilot operation has physical-looking surface relief.
-    // Everywhere else retains the previous flat tactical view.
+    // All 20 playable boards use the same continuous heightfield contract.
+    // The unplayable exterior uses its own geometry, not this pick function.
     const gridLift=relief.max*scale/2;
     function gridPoint(x,y){const p=plane(x,y);p.y-=surface?surface.height(x,y)*scale:gridLift;return p}
     function gridPath(x1,y1,x2,y2){
@@ -120,13 +120,17 @@ const TerritosWorld = (() => {
   function pose(env,side) {
     const travel=transit(env.state,side,env.time,env.reduced),a=travel.site*Math.PI/2;
     // A rounded-square flight path keeps the ship outside the shore even halfway around a corner.
-    const sn=Math.sin(a),cs=Math.cos(a),radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
+    const outer=TerrainRelief.perimeter?.(env.stage),sn=Math.sin(a),cs=Math.cos(a);
+    // The settled XY berth is unchanged. In transit, clear the decorative
+    // corner ridges vertically, without changing the logical route or time.
+    const radius=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
     const wx=3.5+radius*sn,wy=3.5+radius*cs,at=env.plane(wx,wy);
     const yaw=Math.PI/4-(travel.site+env.rotation)*Math.PI/2;
     const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
     at.x+=(side?1:-1)*89*entering*env.scale;
-    return {...at,y:at.y-(16+22*entering)*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
-      face:Math.cos(yaw)>=0?1:-1,lift:travel.lift,roll:travel.roll,thrust:travel.power,reduced:env.reduced};
+    const clearance=outer?outer.peak*Math.min(1,travel.power*1.65):0,datum=outer?outer.base:0;
+    return {...at,y:at.y-(datum+16+22*entering)*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
+      face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
   }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
@@ -710,8 +714,10 @@ const TerritosWorld = (() => {
         integrity:showcase?1:current.carrierHP[side]/current.carrierMaxHP,impacts:showcase?[]:current.hullImpacts?.[side],
         sinking:sink,overSea:sectorFor(number).terrain==='quay'})};
     });
-    for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.base(g,terrain);
+    // Carriers float above the natural site apron. Drawing the rear ship
+    // before the expanded ground would incorrectly bury its hull.
+    for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.decorations?.(g,e);
     TerrainArt.grid?.(g,e);
     TerrainArt.ambient(g,terrain,time);
@@ -731,7 +737,10 @@ const TerritosWorld = (() => {
         const charge=.10+.17*progress,glow=e.reduced?0:.045*(1+Math.sin(time*(3+5*progress)));
         const corners=[[-.5,-.5],[zone.size-.5,-.5],[zone.size-.5,zone.size-.5],[-.5,zone.size-.5]];
         g.save();g.strokeStyle='#ffbc81';g.lineWidth=(1.65+progress)*s;g.globalAlpha=.78+progress*.16;
-        g.beginPath();corners.forEach(([dx,dy],i)=>{const p=e.gridPoint(zone.x+dx,zone.y+dy);if(i)g.lineTo(p.x,p.y);else g.moveTo(p.x,p.y)});
+        const outline=corners.flatMap(([dx,dy],i)=>{
+          const [nx,ny]=corners[(i+1)%4];return e.gridPath(zone.x+dx,zone.y+dy,zone.x+nx,zone.y+ny).slice(0,-1);
+        });
+        g.beginPath();outline.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));
         g.closePath();g.stroke();g.restore();
         for(let y=zone.y;y<zone.y+zone.size;y++)for(let x=zone.x;x<zone.x+zone.size;x++){
           tileLine(g,e,x,y,'#ffa17c','rgba(251,100,77,'+(charge+glow)+')');

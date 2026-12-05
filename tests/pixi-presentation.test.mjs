@@ -321,3 +321,16 @@ test('pilot tile mesh uses the same diagonal split and continuous world-space bo
   }
   const flat=tileGeometry(c.tile,2,1);assert.equal(flat.triangleCount,128);
 });
+
+test('every region has a subdivided playable board and separate exterior materials',()=>{
+  const {tileGeometry}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  for(const stage of [6,11,16,20]){
+    const g=tileGeometry(null,stage,4);
+    assert.equal(g.points.length,1600);assert.equal(g.triangleCount,2048);
+    assert.ok(Array.from(g.uvs).every(v=>v>=0&&v<=1));
+  }
+  for(const id of ['quay','quarry','grove','core'])for(const name of [id+'-ridge',id+'-relief-light']){
+    const data=readFileSync(new URL('../dist/assets/native-renderer/'+name+'.webp',import.meta.url));
+    assert.equal(data.toString('ascii',8,12),'WEBP');
+  }
+});

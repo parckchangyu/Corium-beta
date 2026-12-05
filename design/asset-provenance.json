@@ -55,6 +55,12 @@
       "rights": "CORIUM 프로젝트 자체 제작 시각 지형",
       "use": "해안 교두보 연속 굴곡 메시와 경사 명암",
       "inputs": "기존 평면 높이와 원화, 두 언덕·오목한 지대의 수학적 높이장. 이동/공격/배치 판정에는 사용하지 않음."
+    },
+    {
+      "source": "TerrainRelief.perimeter + ridge_material()/region_light()",
+      "rights": "CORIUM 자체 제작 지형 및 기존 원화 기반",
+      "use": "4개 지역의 비플레이어블 외곽 고지형과 자연 사이트, 20개 전장의 실제 시각 굴곡",
+      "inputs": "기존 지역별 암벽·자연 지면 원화, 42:23 월드 투영, 네 면 중앙의 고도 0인 접안 구간. 외곽은 시뮬레이션과 그리드에 미포함."
     }
   ],
   "groups": [
@@ -103,7 +109,8 @@
         "dist/assets/native-renderer/quay-tiles-p6.webp",
         "dist/assets/native-renderer/quay-tiles-p8.webp",
         "dist/assets/native-renderer/quay-tiles-p4.webp",
-        "dist/assets/native-renderer/quay-relief-light.webp"
+        "dist/assets/native-renderer/*-ridge.webp",
+        "dist/assets/native-renderer/*-relief-light.webp"
       ],
       "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain and carrier atlases",
       "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",

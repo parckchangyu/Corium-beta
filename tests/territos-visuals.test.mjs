@@ -153,34 +153,6 @@ test('continuous orbit keeps projected taps invertible in both directions and se
   }
 });
 
-test('unchanged tactical cells share straight edges on the 19 non-pilot maps',()=>{
-  const world=vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+';TerritosWorld',{atob});
-  const delta=(a,b)=>[b.x-a.x,b.y-a.y];
-  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
-  for(let stage=2;stage<=20;stage++)for(let site=0;site<4;site++)for(const age of [.37,1.2]){
-    const scene={site:[site,(site+2)%4],voyages:[{from:(site+3)%4,delta:1,at:0}]};
-    const e=world.envFor(844,390,scene,stage,false,{zoom:1.4,dx:11,dy:-8},age);
-    const p=e.gridPoint,alongX=delta(p(0,0),p(1,0)),alongY=delta(p(0,0),p(0,1));
-    let min=Infinity,max=-Infinity;
-    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-      const corner=p(x-.5,y-.5);
-      delta(corner,p(x+.5,y-.5)).forEach((d,i)=>close(d,alongX[i]));
-      delta(corner,p(x-.5,y+.5)).forEach((d,i)=>close(d,alongY[i]));
-      for(const [dx,dy] of [[0,0],[-.49,-.49],[-.49,.49],[.49,-.49],[.49,.49]]){
-        const at=p(x+dx,y+dy),hit=e.pickGrid(at.x,at.y);
-        assert.equal(hit.x,x);assert.equal(hit.y,y);
-      }
-      const pieces=world.tacticalView(e),foot=pieces.point(x,y);
-      close(foot.x,corner.x+(alongX[0]+alongY[0])/2);
-      close(foot.y,corner.y+(alongX[1]+alongY[1])/2);
-      assert.equal(pieces.pick(foot.x,foot.y).x,x);assert.equal(pieces.pick(foot.x,foot.y).y,y);
-      const height=p(x,y).y-e.point(x,y).y;
-      min=Math.min(min,height);max=Math.max(max,height);
-    }
-    assert.ok(max-min>1,'the physical terrain retains its relief');
-  }
-});
-
 test('each of 60 miniature rigs has its own source pivots and nonempty atlas regions; all hull headings are packed',()=>{
   const rigs=vm.runInNewContext(code('v17/figures/rig.js')+';EliteRigData');
   assert.equal(Object.keys(rigs).length,60);
@@ -221,7 +193,7 @@ test('coastal pilot has real continuous relief, flat natural berths, and exact p
   const f=field.visualSurface(1);
   assert.ok(f.max-f.min>22&&f.max-f.min<25);
   assert.ok(f.maxSlope<20);
-  for(let stage=2;stage<=20;stage++)assert.equal(field.visualSurface(stage),null);
+  for(let stage=2;stage<=20;stage++){const q=field.visualSurface(stage);assert.ok(q.max-q.min>15&&q.maxSlope<20);}
   for(let t=-.5;t<=7.5;t+=.125){
     for(const [x,y] of [[t,0],[t,7],[0,t],[7,t],[t,-.5],[7.5,t]])assert.equal(f.height(x,y),f.base);
   }
@@ -243,4 +215,50 @@ test('coastal pilot has real continuous relief, flat natural berths, and exact p
     assert.ok(Math.abs((walk[20].y-e.plane(2,2.35).y)/e.scale+f.height(2,2.35))<1e-8);
     for(let i=1;i<walk.length;i++)assert.ok(Math.hypot(walk[i].x-walk[i-1].x,walk[i].y-walk[i-1].y)<6);
   }
+});
+
+test('all 20 playable heightfields and nonplayable highlands share four permanent level sites',()=>{
+  const {w,f}=vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+';({w:TerritosWorld,f:TerrainRelief})',{atob});
+  const signatures=new Set();
+  for(let stage=1;stage<=20;stage++){
+    const surface=f.visualSurface(stage),rim=f.perimeter(stage);
+    assert.ok(rim.peak>surface.max-surface.base+12);
+    assert.equal(rim.outer.length,64);assert.equal(rim.indices.length/3,768);assert.ok(rim.maxSlope<=30.5+1e-8);
+    signatures.add(JSON.stringify(rim.points.map(p=>p.z)));
+    for(const p of rim.points){
+      const d=Math.max(Math.abs(p.x-3.5),Math.abs(p.y-3.5))-4;
+      assert.ok(d>=-1e-8);
+      assert.ok(p.z-surface.base<=27*d+1e-7);
+      if(p.t>=.25&&p.t<=.75)assert.equal(p.z,surface.base);
+      if(p.r===0)assert.equal(p.z,surface.height(p.x,p.y));
+    }
+    for(let side=0;side<4;side++)for(let j=0;j<=rim.radials;j++){
+      const a=rim.points[side*rim.perSide+j*17+16],b=rim.points[((side+1)%4)*rim.perSide+j*17];
+      for(const k of ['x','y','z'])assert.equal(a[k],b[k]);
+    }
+    for(let site=0;site<4;site++)for(const rotation of [site,site+.37,site+.78]){
+      const scene={site:[site,(site+2)%4],voyages:[]};
+      const e=w.envFor(844,390,scene,stage,false,{zoom:2.60,dx:10,dy:-9});
+      // Exact orthographic sample at intermediate orbit headings.
+      const plane=(x,y)=>w.anglePoint(x,y,rotation);
+      for(const p of rim.points){
+        if(p.r===0)continue;
+        const projected=plane(p.x,p.y),z=p.z-surface.base;
+        const a=rotation*Math.PI/2,ux=(Math.cos(a)-Math.sin(a))/46,uy=(Math.cos(a)+Math.sin(a))/46;
+        const x=p.x-z*ux,y=p.y-z*uy;
+        assert.ok(x<-.5||x>7.5||y<-.5||y>7.5,'external surface projects over playable plane');
+        assert.ok(Number.isFinite(projected.x));
+        const at=e.plane(p.x,p.y),hit=e.pickGrid(at.x,at.y-p.z*e.scale);
+        assert.ok(hit.x<0||hit.x>7||hit.y<0||hit.y>7);
+      }
+      for(let y=0;y<8;y++)for(let x=0;x<8;x++)for(const [dx,dy] of [[0,0],[-.48,-.48],[.48,.48]]){
+        const at=e.gridPoint(x+dx,y+dy),hit=e.pickGrid(at.x,at.y);
+        assert.equal(hit.x,x);assert.equal(hit.y,y);
+      }
+      const ship=w.pose(e,0),p=e.plane(ship.wx,ship.wy);
+      assert.ok(ship.siteGround);
+      assert.ok(Math.abs((p.y-ship.y)/e.scale-surface.base-16)<1e-8);
+    }
+  }
+  assert.equal(signatures.size,20);
 });

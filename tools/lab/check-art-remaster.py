@@ -180,8 +180,8 @@ def run(page, base, output, require_pixi=False):
             page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state(),b=globalThis.PresentationBridge?.latest();
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
-                    &&s.nativeMeshes>=(n<=5?13:5)&&s.carrierBaseMeshes===0&&s.surfaceRelief===(n===1)&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&(n<=5?s.tilesetCells===64:s.tileBevels===64)
-                    &&(n>5||(s.coastalArt==='unit-matched-coast-v1'&&s.tilePixels===192&&s.coastalGrain===2&&s.detailPixels===128&&s.detailPages===2&&s.groundTexturePixels===1766&&s.cliffTexturePixels===1024&&s.waterTexturePixels===768&&s.terrainTextureBytes<=55*1024*1024&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
+                    &&s.nativeMeshes>=(n<=5?13:6)&&s.carrierBaseMeshes===0&&s.surfaceRelief&&s.surfaceTriangles===2048&&s.exteriorHighland&&s.exteriorTriangles===768&&s.exteriorHeight>32&&s.flatSiteCount===4&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&s.tilesetCells===64
+                    &&(n>5||(s.coastalArt==='unit-matched-coast-v1'&&s.tilePixels===192&&s.coastalGrain===2&&s.detailPixels===128&&s.detailPages===2&&s.groundTexturePixels===1766&&s.cliffTexturePixels===1024&&s.waterTexturePixels===768&&s.terrainTextureBytes<=56*1024*1024&&s.worldWater&&s.reefCount===10&&s.shoreVertices===64&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
                     &&s.nativePaintState&&s.bitmapText&&s.glyphSprites>0&&s.missingGlyphs===0&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
@@ -192,13 +192,19 @@ def run(page, base, output, require_pixi=False):
                 throw Error('material slot '+n);
             if(n>5&&(!k.floor.coriumScenic||k.floor.naturalWidth!==768))throw Error('missing high resolution scenic layer '+n);
             if(Landform.mesh(n).topLift!==TerrainRelief.forStage(n).max/2)throw Error('plateau mismatch '+n);
-            const views=[];
+            const exterior=TerrainRelief.perimeter(n),surface=TerrainRelief.visualSurface(n),views=[];
+            if(!exterior||exterior.peak<=surface.max-surface.base||exterior.points.some(p=>p.t>=.25&&p.t<=.75&&p.z!==surface.base))throw Error('exterior site clearance '+n);
             for(const turn of [0,1,2,3]){
                 const scene={...state,site:[(4-turn)%4,state.site[1]],voyages:[]};
                 const e=TerritosWorld.envFor(844,390,scene,n,false,{zoom:1,dx:0,dy:0},state.elapsed);
                 for(let y=0;y<8;y++)for(let x=0;x<8;x++){
                     const p=e.gridPoint(x,y),q=e.pickGrid(p.x,p.y);
                     if(q.x!==x||q.y!==y)throw Error('picking '+n+' '+turn+' '+x+' '+y);
+                }
+                for(const p of exterior.points){
+                    if(p.r===0)continue;
+                    const q=e.plane(p.x,p.y),hit=e.pickGrid(q.x,q.y-p.z*e.scale);
+                    if(hit.x>=0&&hit.x<8&&hit.y>=0&&hit.y<8)throw Error('exterior pick '+n+' '+turn);
                 }
                 views.push(turn);
             }
@@ -251,7 +257,7 @@ def run(page, base, output, require_pixi=False):
             assert 22<relief["range"]<25 and relief["slope"]<20 and relief["triangles"]==2048
             assert relief["highZ"]-relief["lowZ"]>20 and relief["footError"]<1e-7 and relief["baseMeshes"]==0
             result["visualRelief"]=relief
-            print("Pilot visual relief: 2048 triangles, exact foot and picking plane, no carrier base geometry.",flush=True)
+            print("Playable relief: 2048 triangles; separate 768-triangle highland ring and four flat sites.",flush=True)
             print("Close battle baseline, downward settling, camera reset, 64 connected atlas tiles and baked directional terrain sprites passed.",flush=True)
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             page.screenshot(path=output/"stage-01-close-baseline.png")
@@ -266,7 +272,7 @@ def run(page, base, output, require_pixi=False):
                 page.locator("#tacticsMenu").tap()
                 page.locator(f"#terrainGrainTools [data-grain='{grain}']").tap()
                 page.wait_for_function("""grain=>{const r=CoriumPixi.state(),v=CoriumPixi.grainStatus();
-                    return r.directDisplay&&r.coastalGrain===grain&&!v.pending&&r.terrainTextureBytes<=55*1024*1024}""",arg=grain,timeout=60000)
+                    return r.directDisplay&&r.coastalGrain===grain&&!v.pending&&r.terrainTextureBytes<=56*1024*1024}""",arg=grain,timeout=60000)
                 page.wait_for_function("""grain=>document.querySelector('#terrainGrainTools [data-grain="'+grain+'"]').getAttribute('aria-pressed')==='true'""",arg=grain,timeout=10000)
                 page.locator("#tacticsMenu").tap()
                 page.wait_for_timeout(160)

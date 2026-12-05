@@ -1,6 +1,6 @@
 // The same triangulated 10 × 10 world-space patch provides terrain, foot heights and touch picking.
 const TerrainRelief=(()=>{
-  const tables=new Map(),textures=new WeakMap(),surfaces=new Map();
+  const tables=new Map(),textures=new WeakMap(),surfaces=new Map(),perimeters=new Map();
   const stride=41,step=.25,texSize=896;
   function forStage(stage){
     if(tables.has(stage))return tables.get(stage);
@@ -14,11 +14,10 @@ const TerrainRelief=(()=>{
     const result={height,max:data.max,heights};
     tables.set(stage,result);return result;
   }
-  // A visual-only, continuous heightfield for the first coastal operation.
-  // Its triangles, height interpolation, shade, grid and inverse projection
-  // share the same samples. The battle engine never reads these elevations.
+  // Visual-only playable terrain for every operation. Simulation never reads
+  // these heights. All four outer rows/columns are flat at the berth datum.
   function visualSurface(stage){
-    if(stage!==1)return null;
+    if(!Number.isInteger(stage)||stage<1||stage>20)return null;
     if(surfaces.has(stage))return surfaces.get(stage);
     const base=forStage(stage).max/2,divisions=4,step=1/divisions,n=8*divisions+1;
     const values=new Float64Array(n*n);
@@ -29,9 +28,11 @@ const TerrainRelief=(()=>{
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
       const x=-.5+i*step,y=-.5+j*step;
       const t=clamp(Math.min(x,y,7-x,7-y)/.9),fade=t*t*(3-2*t);
-      values[j*n+i]=base+fade*(15*bump(x,y,2.05,2.35,2.2,2.05)+12*bump(x,y,5.02,4.85,2.25,2.15)-9*bump(x,y,4.4,2.85,1.95,2.1));
+      const region=Math.floor((stage-1)/5),shift=stage===1?0:Math.sin(stage*1.39)*.39,twist=stage===1?0:Math.cos(stage*.91)*.36;
+      const strength=[1,1.06,.94,1.04][region];
+      const variation=stage===1?1:.91+.09*Math.sin(stage*.73);
+      values[j*n+i]=base+fade*strength*variation*(15*bump(x,y,2.05+shift,2.35+twist,2.2,2.05)+12*bump(x,y,5.02-twist,4.85-shift,2.25,2.15)-9*bump(x,y,4.4+twist,2.85-shift,1.95,2.1));
     }
-    const min=Math.min(...values),max=Math.max(...values);
     let maxSlope=0;
     for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
       const k=j*n+i,a=values[k],b=values[k+1],c=values[k+n],d=values[k+n+1];
@@ -39,7 +40,12 @@ const TerrainRelief=(()=>{
     }
     // With this slope bound the 42:23 projection is one-to-one for all
     // headings, including intermediate camera rotations. No hidden cells.
-    if(maxSlope>=20)throw Error('Visual terrain slope exceeds picking bound');
+    if(maxSlope>=19.5){
+      const k=19.4/maxSlope;
+      for(let i=0;i<values.length;i++)values[i]=base+(values[i]-base)*k;
+      maxSlope*=k;
+    }
+    const min=Math.min(...values),max=Math.max(...values);
     function height(x,y){
       if(x<=0||y<=0||x>=7||y>=7)return base;
       const u=(x+.5)*divisions,v=(y+.5)*divisions,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*n+i;
@@ -52,6 +58,87 @@ const TerrainRelief=(()=>{
     }
     const result=Object.freeze({base,min,max,maxSlope,divisions,step,height,light});
     surfaces.set(stage,result);return result;
+  }
+  // Two distinct systems: playable heightfield above, unselectable exterior
+  // highland below. The exterior is a continuous annulus, never more tiles.
+  // All four site corridors are level even when their carriers are absent.
+  const profiles=[
+    {id:'quay',depth:54,width:1.64,extra:.50,peak:47,rough:.08},
+    {id:'quarry',depth:104,width:1.72,extra:.84,peak:68,rough:.15},
+    {id:'grove',depth:96,width:1.68,extra:.70,peak:56,rough:.11},
+    {id:'core',depth:116,width:1.73,extra:.77,peak:65,rough:.14}
+  ];
+  function groundUV(stage,x,y,reflect=false){
+    const fold=v=>v<-.5?-1-v:v>7.5?15-v:v;
+    if(reflect){x=fold(x);y=fold(y)}
+    const coast=stage<=5;
+    return coast?[(115+(x+.5)*192)/1766,(115+(y+.5)*192)/1766]:[(x+.5)/8,(y+.5)/8];
+  }
+  function perimeter(stage){
+    if(!Number.isInteger(stage)||stage<1||stage>20)return null;
+    if(perimeters.has(stage))return perimeters.get(stage);
+    const profile=profiles[Math.floor((stage-1)/5)],base=visualSurface(stage).base;
+    const segments=16,radials=6,sideWidth=segments+1,perSide=sideWidth*(radials+1);
+    const clamp=v=>Math.max(0,Math.min(1,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
+    function vertex(side,i,j){
+      const t=i/segments,r=j/radials,p=((side*segments+i)%(4*segments))/(4*segments)*Math.PI*2;
+      const a=8*t-4,[x,y]=[[a,-4],[4,a],[-a,4],[-4,-a]][side];
+      // 4.48 world tiles of completely level site frontage, plus an
+      // outward-flaring buffer. The active site never controls the art.
+      const mask=smooth((Math.abs(t-.5)-.28)/.22);
+      const wave=Math.sin(p*5+stage*.82)*.62+Math.cos(p*9-stage*.51)*.38;
+      const width=profile.width+mask*(profile.extra+profile.rough*wave);
+      const d=width*r,f=1+d/4;
+      const clear=Math.max(0,(Math.abs(t-.5)-.28)*8*f/Math.hypot(1,.56));
+      const cap=profile.peak*(.94+.06*Math.sin(p*3+stage*.82)-.07*smooth((r-.76)/.24));
+      // The two distance envelopes protect the playable boundary and all
+      // four open sites, while broad cap variations form natural highlands.
+      const z=base+Math.min(25*d,25*clear,cap);
+      return {x:3.5+x*f,y:3.5+y*f,z,t,r,side,mask,light:0};
+    }
+    const points=[],indices=[],outer=[];
+    for(let side=0;side<4;side++){
+      const start=points.length;
+      for(let j=0;j<=radials;j++)for(let i=0;i<=segments;i++)points.push(vertex(side,i,j));
+      for(let j=0;j<radials;j++)for(let i=0;i<segments;i++){
+        const k=start+j*sideWidth+i;
+        indices.push(k,k+1,k+sideWidth,k+1,k+sideWidth+1,k+sideWidth);
+      }
+      for(let i=0;i<segments;i++)outer.push(points[start+radials*sideWidth+i]);
+      for(let j=0;j<=radials;j++)for(let i=0;i<=segments;i++){
+        const v=points[start+j*sideWidth+i];
+        if(v.mask===0)continue;
+        const a=points[start+j*sideWidth+Math.max(0,i-1)],b=points[start+j*sideWidth+Math.min(segments,i+1)];
+        const c=points[start+Math.max(0,j-1)*sideWidth+i],d=points[start+Math.min(radials,j+1)*sideWidth+i];
+        const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=d.x-c.x,vy=d.y-c.y,vz=d.z-c.z,det=ux*vy-uy*vx;
+        if(Math.abs(det)>1e-8){
+          const dx=(uz*vy-uy*vz)/det,dy=(ux*vz-uz*vx)/det;
+          v.light=Math.max(-1,Math.min(1,(dx*.78+dy*.63)/35))*smooth(v.r*6);
+        }
+      }
+    }
+    // Bound every actual triangle gradient, not just vertex heights.
+    // The continuous highland surface does not fold over itself in the
+    // orthographic projection: 30.5<23*sqrt(2).
+    let maxSlope=0;
+    for(let i=0;i<indices.length;i+=3){
+      const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]];
+      const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z,det=ux*vy-uy*vx;
+      if(Math.abs(det)<1e-9)throw Error('Degenerate exterior triangle');
+      maxSlope=Math.max(maxSlope,Math.hypot((uz*vy-uy*vz)/det,(ux*vz-uz*vx)/det));
+    }
+    if(maxSlope>30.5){
+      const k=30.5/maxSlope;
+      for(const v of points){v.z=base+(v.z-base)*k;v.light*=k}
+      maxSlope*=k;
+    }
+    const peak=Math.max(...points.map(v=>v.z-base));
+    const rings=[outer,...[.22,.58,1].map(f=>outer.map(v=>({
+      x:3.5+(v.x-3.5)*(1+.024*f),y:3.5+(v.y-3.5)*(1+.024*f),
+      z:v.z+(-profile.depth-v.z)*f
+    })))];
+    const result={stage,region:profile.id,depth:profile.depth,base,peak,maxSlope,segments,radials,perSide,points,indices,outer,rings};
+    perimeters.set(stage,result);return result;
   }
   function texture(image){
     if(!textures.has(image)){
@@ -121,15 +208,18 @@ const TerrainRelief=(()=>{
   function drawVisual(g,pt,stage,image,density=1){
     const field=visualSurface(stage);
     if(!field||!image?.naturalWidth)return false;
-    const coords=[-1.5,-1.1,...Array.from({length:33},(_,i)=>-.5+i*.25),8.1,8.5];
-    const n=coords.length,tex=texture(image);
-    const nodes=coords.flatMap(y=>coords.map(x=>{
-      const p=pt(x,y,0),z=field.height(x,y)*density;
-      return {x:p.x*density,y:p.y*density-z,z,u:Math.max(0,Math.min(texSize-.001,(x+1.1)/9.2*(texSize-.001))),v:Math.max(0,Math.min(texSize-.001,(y+1.1)/9.2*(texSize-.001)))};
-    }));
-    const left=Math.floor(Math.min(...nodes.map(p=>p.x)))-1,top=Math.floor(Math.min(...nodes.map(p=>p.y)))-1;
-    const w=Math.ceil(Math.max(...nodes.map(p=>p.x)))-left+2,h=Math.ceil(Math.max(...nodes.map(p=>p.y)))-top+2;
-    for(const p of nodes){p.x-=left;p.y-=top}
+    const coords=Array.from({length:33},(_,i)=>-.5+i*.25);
+    const n=coords.length,tex=texture(image),rim=perimeter(stage);
+    const node=(x,y,h,reflect=false)=>{
+      const p=pt(x,y,0),z=h*density,[u,v]=groundUV(stage,x,y,reflect);
+      return {x:p.x*density,y:p.y*density-z,z,u:Math.max(0,Math.min(texSize-.001,u*(texSize-.001))),v:Math.max(0,Math.min(texSize-.001,v*(texSize-.001)))};
+    };
+    const nodes=coords.flatMap(y=>coords.map(x=>node(x,y,field.height(x,y))));
+    const exterior=rim.points.map(p=>node(p.x,p.y,p.z,true));
+    const all=[...nodes,...exterior];
+    const left=Math.floor(Math.min(...all.map(p=>p.x)))-1,top=Math.floor(Math.min(...all.map(p=>p.y)))-1;
+    const w=Math.ceil(Math.max(...all.map(p=>p.x)))-left+2,h=Math.ceil(Math.max(...all.map(p=>p.y)))-top+2;
+    for(const p of all){p.x-=left;p.y-=top}
     if(!buffer){const canvas=document.createElement('canvas');buffer={canvas,ctx:canvas.getContext('2d')}}
     const buf=buffer;
     if(!(buf.w>=w&&buf.h>=h)){
@@ -138,6 +228,8 @@ const TerrainRelief=(()=>{
       buf.pixels=new Uint32Array(buf.image.data.buffer);buf.depth=new Float32Array(buf.w*buf.h);
     }
     buf.pixels.fill(0);buf.depth.fill(-Infinity);
+    for(let i=0;i<rim.indices.length;i+=3)
+      triangle(exterior[rim.indices[i]],exterior[rim.indices[i+1]],exterior[rim.indices[i+2]],buf,tex);
     for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
       const k=j*n+i;
       triangle(nodes[k],nodes[k+1],nodes[k+n],buf,tex);
@@ -147,5 +239,5 @@ const TerrainRelief=(()=>{
     g.save();g.imageSmoothingEnabled=false;g.drawImage(buf.canvas,0,0,w,h,left/density,top/density,w/density,h/density);g.restore();
     return true;
   }
-  return {forStage,visualSurface,draw,drawVisual};
+  return {forStage,visualSurface,perimeter,groundUV,draw,drawVisual};
 })();
