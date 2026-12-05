@@ -1,4 +1,4 @@
-// CORIUM v1.207: native PixiJS 2.5D battlefield renderer.
+// CORIUM v1.208: native PixiJS 2.5D battlefield renderer.
 // Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./assets/native-renderer/';
@@ -13,10 +13,12 @@ globalThis.CoriumPixi=(()=>{
   let recoveryAttempts=0,retryAfter=0,initializingSince=0,waitingSince=0,waitingStage=null,legacyFrames=0,legacyContextAcquisitions=0;
   const legacyContexts=new WeakMap(),LOAD_LIMIT_MS=15000;
   const MAX_CONTEXT_RECOVERIES=1;
+  const GRAIN_SIZES=Object.freeze([4,6,8]);
+  let requestedGrain=4,grainRequestedAt=0,grainError='',lastGrainNotice='';
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'orthographic-v5':null,tilePixels:scene?.tiles?coastalCatalog.tile.size:0,detailPixels:scene?.tiles?coastalCatalog.detail.cell:0,detailPages:scene?.detailTextures?.length||0,cliffTexturePixels:scene?.textures?.[1]?.width||0,tilesetCells:scene?.tiles?.count||0,tilesetVariants:scene?.tiles?64:0,detailViews:scene?.tiles?32:0,detailHeading:scene?.detailHeading||0,tileBevels:scene?.tileBevels||0,microRelief:scene?.microRelief||0,groundTexturePixels:scene?.textures?.[0]?.width||0,terrainTextureBytes:scene?.textures?.reduce((sum,t)=>sum+t.width*t.height*4,0)||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'orthographic-v6':null,coastalGrain:scene?.grain||0,requestedGrain,tilePixels:scene?.tiles?coastalCatalog.tile.size:0,detailPixels:scene?.tiles?coastalCatalog.detail.cell:0,detailPages:scene?.detailTextures?.length||0,cliffTexturePixels:scene?.textures?.[1]?.width||0,tilesetCells:scene?.tiles?.count||0,tilesetVariants:scene?.tiles?64:0,detailViews:scene?.tiles?32:0,detailHeading:scene?.detailHeading||0,tileBevels:scene?.tileBevels||0,microRelief:scene?.microRelief||0,groundTexturePixels:scene?.textures?.[0]?.width||0,terrainTextureBytes:scene?.textures?.reduce((sum,t)=>sum+t.width*t.height*4,0)||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -34,7 +36,7 @@ globalThis.CoriumPixi=(()=>{
     reason=String(error?.message||error||'WebGL unavailable');mode='fallback';
     console.warn('[CORIUM PixiJS fallback]',error?.stack||reason);
     retryAfter=recoverable&&recoveryAttempts<MAX_CONTEXT_RECOVERIES?performance.now()+1500:0;
-    release();
+    release();notifyGrain();
   }
   function dispose(){if(mode==='disposed')return;mode='disposed';release()}
   function start(){
@@ -72,11 +74,35 @@ globalThis.CoriumPixi=(()=>{
   }
   function source(name){
     if(!sources.has(name)){
-      const im=new Image();im.decoding='async';im.src=ROOT+name+'.webp?v=1.207';
-      if(name.startsWith('board-'))for(const key of sources.keys())if(key.startsWith('board-')&&key!==name&&key!=='board-'+String(scene?.stage).padStart(2,'0'))sources.delete(key);
-      sources.set(name,im);
+      const im=new Image();im.decoding='async';im.onerror=()=>{im.coriumLoadFailed=true};
+      im.src=ROOT+name+'.webp?v=1.208';sources.set(name,im);
     }
     return sources.get(name);
+  }
+  function grainAssets(stage,grain=4){
+    if(!GRAIN_SIZES.includes(grain))throw Error('Invalid coastal grain size');
+    const coastal=stage>=1&&stage<=5,suffix=coastal&&grain!==4?'-p'+grain:'';
+    return {boardName:'board-'+String(stage).padStart(2,'0')+suffix,tileName:coastal?'quay-tiles'+suffix:null};
+  }
+  function pruneSurfaceSources(boardName,tileName,previous=null){
+    const keep=new Set([boardName,tileName,previous?.boardName,previous?.tileName]);
+    for(const key of sources.keys())if((key.startsWith('board-')||/^quay-tiles(?:-p[68])?$/.test(key))&&!keep.has(key))sources.delete(key);
+  }
+  function grainStatus(){
+    const available=mode==='pixi'&&scene?.id==='quay';
+    const active=available?scene.grain:0;
+    return {available:!!available,active,requested:requestedGrain,pending:!!available&&active!==requestedGrain,error:grainError};
+  }
+  function notifyGrain(){
+    const key=JSON.stringify(grainStatus());
+    if(key===lastGrainNotice)return;
+    lastGrainNotice=key;
+    if(typeof globalThis.dispatchEvent==='function'&&typeof Event==='function')globalThis.dispatchEvent(new Event('corium-grain'));
+  }
+  function setCoastalGrain(value){
+    if(!GRAIN_SIZES.includes(value)||!grainStatus().available)return false;
+    requestedGrain=value;grainError='';grainRequestedAt=performance.now();
+    notifyGrain();return true;
   }
   const ready=im=>!!im?.complete&&im.naturalWidth>0;
   function texture(im){
@@ -265,7 +291,7 @@ globalThis.CoriumPixi=(()=>{
   let coastalCatalog=null;
   function validateCoastalCatalog(c){
     const t=c?.tile,d=c?.detail;
-    if(c?.schema!==2||t?.size!==192||t.padding!==4||t.columns!==8||t.variants!==4||t.width!==1600||t.height!==1600||t.boardWidth!==1766||
+    if(c?.schema!==3||JSON.stringify(t?.grains)!=='[4,6,8]'||t?.size!==192||t.padding!==4||t.columns!==8||t.variants!==4||t.width!==1600||t.height!==1600||t.boardWidth!==1766||
         !Array.isArray(t.layouts)||t.layouts.length!==5||!t.layouts.every(row=>Array.isArray(row)&&row.length===64&&row.every(n=>Number.isInteger(n)&&n>=0&&n<64))||
         d?.cell!==128||d.views!==32||d.variants!==3||d.width!==2048||d.height!==1536||d.density!==4||d.pages!==2||d.headingsPerPage!==16||
         JSON.stringify(d.anchor)!=='[64,80]'||d.kinds?.join('/')!=='stone/turf/sand/grass')throw Error('Invalid coastal game art catalog');
@@ -278,7 +304,7 @@ globalThis.CoriumPixi=(()=>{
   }
   async function loadCoastalCatalog(){
     if(!coastalCatalog){
-      const response=await fetch(ROOT+'quay-tileset.json?v=1.207');
+      const response=await fetch(ROOT+'quay-tileset.json?v=1.208');
       if(!response.ok)throw Error('Coastal tile catalog missing');
       coastalCatalog=validateCoastalCatalog(await response.json());
     }
@@ -327,14 +353,30 @@ globalThis.CoriumPixi=(()=>{
   }
   function build(stage){
     const P=globalThis.PIXI,id=sectorFor(stage).terrain,k=DistrictArt.kit(stage);
-    const boardImage=source('board-'+String(stage).padStart(2,'0')),
+    const grain=id==='quay'?requestedGrain:0,current=scene?.stage===stage?scene:null;
+    if(current&&current.grain===grain)return current;
+    const {boardName,tileName}=grainAssets(stage,grain||4);
+    pruneSurfaceSources(boardName,tileName,scene);
+    const boardImage=source(boardName),
       wallImage=source(id+'-wall'),dockImage=source(id+'-dock'),
       skyImage=source(id==='quay'?'quay-sky':id+'-floor');
-    const coastalImages=id==='quay'?[source('quay-tiles'),source('quay-detail'),source('quay-detail-b')]:[];
-    if(![boardImage,wallImage,dockImage,skyImage,k.edge,k.objects,k.floor,...coastalImages].every(ready))return null;
+    const coastalImages=id==='quay'?[source(tileName),source('quay-detail'),source('quay-detail-b')]:[];
+    const pendingImages=[boardImage,wallImage,dockImage,skyImage,k.edge,k.objects,k.floor,...coastalImages];
+    if(!pendingImages.every(ready)){
+      // A comparison selection never blanks the current match. Only replace
+      // the scene when both the new atlas and its matching rim are decoded.
+      if(current&&current.id==='quay'){
+        if(pendingImages.some(im=>im?.coriumLoadFailed)||performance.now()-grainRequestedAt>LOAD_LIMIT_MS){
+          requestedGrain=current.grain;grainError='새 타일을 불러오지 못했습니다';
+          pruneSurfaceSources(current.boardName,current.tileName);
+        }
+        return current;
+      }
+      return null;
+    }
     if(id==='quay'&&(!coastalCatalog||boardImage.naturalWidth!==coastalCatalog.tile.boardWidth||boardImage.naturalHeight!==coastalCatalog.tile.boardWidth||coastalImages[0].naturalWidth!==coastalCatalog.tile.width||coastalImages[0].naturalHeight!==coastalCatalog.tile.height||coastalImages.slice(1).some(im=>im.naturalWidth!==coastalCatalog.detail.width||im.naturalHeight!==coastalCatalog.detail.height)||wallImage.naturalWidth!==1024||wallImage.naturalHeight!==256||skyImage.naturalWidth!==768||skyImage.naturalHeight!==768))throw Error('Coastal atlas dimensions');
-    if(scene?.stage===stage)return scene;
     releaseScene();
+    pruneSurfaceSources(boardName,tileName);
     const back=new P.Container(),board=new P.Container(),textures=[],style=styles[id];
     const tex=im=>{const t=texture(im);textures.push(t);return t};
     const ground=tex(boardImage),wall=tex(wallImage),dock=tex(dockImage),far=tex(skyImage);
@@ -363,7 +405,7 @@ globalThis.CoriumPixi=(()=>{
     const rampTrim=new P.Graphics();board.addChild(rampTrim);
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
-    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,shoreWave,cliffs,top,topFan,shore,tiles,detailTextures,detailRoot,detailPool:[],detailFrames:new Map(),surfaceRelief,tileBevels:0,microRelief:0,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
+    scene={stage,id,grain,boardName,tileName,style,back,board,fill,sky,atmosphere,contact,shoreWave,cliffs,top,topFan,shore,tiles,detailTextures,detailRoot,detailPool:[],detailFrames:new Map(),surfaceRelief,tileBevels:0,microRelief:0,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
       nativeMeshes:1+Number(!!tiles)+cliffs.length+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
     return scene;
   }
@@ -532,7 +574,7 @@ globalThis.CoriumPixi=(()=>{
   }
   function present(g){
     if(!isRecording(g))return false;
-    const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();return true;
+    const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();notifyGrain();return true;
   }
-  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,artGeometry:Object.freeze({coastalOutline,waterLayout,waterMotion,berthRamps,microReliefPlan,microOutline,reliefBlocked,validateCoastalCatalog,detailHeading,detailFrame})});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,grainStatus,setCoastalGrain,artGeometry:Object.freeze({coastalOutline,waterLayout,waterMotion,berthRamps,microReliefPlan,microOutline,reliefBlocked,validateCoastalCatalog,detailHeading,detailFrame,grainAssets})});
 })();

@@ -8,6 +8,7 @@ import random
 from PIL import Image, ImageDraw, ImageFilter
 
 TILE=192
+GRAIN_SIZES=(4,6,8)
 PAD=4
 STRIDE=TILE+2*PAD
 COLS=8
@@ -151,8 +152,11 @@ def tile_bank(guide):
                 else:
                     d.line([(x,y),(x+rng.randrange(1,4),y)],fill=rgb_mix(c,(99,85,57),.27),width=1)
             bank.append(tile.convert("RGBA"))
-    # Compare all possible matching edge endpoints, across all art variants.
-    # The actual saved pixels, not just mask metadata, must match.
+    verify_tile_edges(bank)
+    return bank
+
+def verify_tile_edges(bank):
+    # Actual image edge texels must match for every compatible corner pair.
     horizontal={};vertical={}
     for idx,tile in enumerate(bank):
         mask=idx//VARIANTS
@@ -166,7 +170,77 @@ def tile_bank(guide):
             if key in table and table[key]!=raw:
                 raise ValueError("Coastal tile edge mismatch: "+str((idx,key)))
             table[key]=raw
-    return bank
+
+def grain_suffix(block):
+    return "" if block==4 else f"-p{block}"
+
+def block_color(color):
+    # Same stepped palette for A/B/C; preserve the authored hue and value.
+    return tuple(min(255,max(0,4*round(c/4))) for c in color[:3])
+
+def pixel_blocks(tile,block,index):
+    """Rebuild a material at its logical pixel grid, then export 192px.
+    The comparison changes visual cluster size, not geometry or placement.
+    """
+    if block not in GRAIN_SIZES or TILE%block:
+        raise ValueError("Invalid coastal grain")
+    n=TILE//block
+    im=tile.convert("RGB")
+    small=im.resize((n,n),Image.Resampling.BOX)
+    small.putdata([block_color(c) for c in small.getdata()])
+    d=ImageDraw.Draw(small)
+    rng=random.Random(208000+index*709)
+    # Deliberate grass blades and grit clusters, readable in a 48/32/24
+    # logical-pixel tile. Same normalized locations and palette in all modes.
+    for _ in range(15):
+        u,v=rng.uniform(.15,.85),rng.uniform(.15,.85)
+        x,y=max(3,min(n-4,round(u*(n-1)))),max(3,min(n-4,round(v*(n-1))))
+        c=block_color(im.getpixel((round(u*(TILE-1)),round(v*(TILE-1)))))
+        turf=c[1]>c[0] and c[1]>c[2]+22
+        if turf:
+            shadow=block_color(rgb_mix(c,(46,66,34),.45))
+            light=block_color(rgb_mix(c,(178,185,104),.48))
+            d.point((x,y+1),fill=shadow)
+            d.line([(x,y),(x-1,y-1)],fill=shadow)
+            d.point((x+1,y-1),fill=light)
+            if rng.random()<.4:d.point((x,y-2),fill=light)
+        elif rng.random()<.36:
+            d.point((x+1,y),fill=block_color(rgb_mix(c,(99,82,62),.43)))
+            d.point((x,y-1),fill=block_color(rgb_mix(c,(224,208,164),.48)))
+    # Average the exact shared source edge separately. Opposite edges with
+    # matching corner codes therefore retain identical logical block rows.
+    for y in (0,n-1):
+        src=0 if y==0 else TILE-1
+        strip=im.crop((0,src,TILE,src+1)).resize((n,1),Image.Resampling.BOX)
+        for x in range(n):small.putpixel((x,y),block_color(strip.getpixel((x,0))))
+    for x in (0,n-1):
+        src=0 if x==0 else TILE-1
+        strip=im.crop((src,0,src+1,TILE)).resize((1,n),Image.Resampling.BOX)
+        for y in range(n):small.putpixel((x,y),block_color(strip.getpixel((0,y))))
+    for x in (0,n-1):
+        for y in (0,n-1):
+            small.putpixel((x,y),block_color(im.getpixel((0 if x==0 else TILE-1,0 if y==0 else TILE-1))))
+    result=small.convert("RGBA").resize((TILE,TILE),Image.Resampling.NEAREST)
+    if result.resize((n,n),Image.Resampling.NEAREST).resize((TILE,TILE),Image.Resampling.NEAREST).tobytes()!=result.tobytes():
+        raise ValueError("Grain is not an exact pixel block")
+    return result
+
+def grain_bank(bank,block):
+    result=[pixel_blocks(tile,block,i) for i,tile in enumerate(bank)]
+    verify_tile_edges(result)
+    return result
+
+def reflect_rim(playable,rim):
+    # Extend with a short reflected material strip rather than stretching a
+    # one-pixel edge across the whole rim. Same world outline and UV span.
+    w,h=playable.size
+    board=Image.new("RGBA",(w+2*rim,h+2*rim))
+    board.paste(playable,(rim,rim))
+    board.paste(playable.crop((0,0,w,rim)).transpose(Image.Transpose.FLIP_TOP_BOTTOM),(rim,0))
+    board.paste(playable.crop((0,h-rim,w,h)).transpose(Image.Transpose.FLIP_TOP_BOTTOM),(rim,rim+h))
+    board.paste(board.crop((rim,0,2*rim,h+2*rim)).transpose(Image.Transpose.FLIP_LEFT_RIGHT),(0,0))
+    board.paste(board.crop((w,0,w+rim,h+2*rim)).transpose(Image.Transpose.FLIP_LEFT_RIGHT),(w+rim,0))
+    return board
 
 def extrude(target,im,x,y,pad):
     w,h=im.size
@@ -311,11 +385,26 @@ def pixel_detail(kind,variant,heading):
     return im
 
 def prepare(folder,guide,save):
-    bank=tile_bank(guide)
-    atlas=Image.new("RGBA",(COLS*STRIDE,COLS*STRIDE))
-    for i,tile in enumerate(bank):
-        extrude(atlas,tile,(i%COLS)*STRIDE,(i//COLS)*STRIDE,PAD)
-    save(atlas,folder,"quay-tiles.webp")
+    authored=tile_bank(guide)
+    layouts=[layout_ids(stage) for stage in range(1,6)]
+    rim=round(TILE*.6)
+    for block in GRAIN_SIZES:
+        suffix=grain_suffix(block)
+        bank=grain_bank(authored,block)
+        atlas=Image.new("RGBA",(COLS*STRIDE,COLS*STRIDE))
+        for i,tile in enumerate(bank):
+            extrude(atlas,tile,(i%COLS)*STRIDE,(i//COLS)*STRIDE,PAD)
+        save(atlas,folder,f"quay-tiles{suffix}.webp")
+        for stage,ids in enumerate(layouts,1):
+            playable=Image.new("RGBA",(8*TILE,8*TILE))
+            for i,frame in enumerate(ids):
+                playable.paste(bank[frame],(i%8*TILE,i//8*TILE))
+            board=reflect_rim(playable,rim)
+            save(board,folder,f"board-{stage:02}{suffix}.webp")
+            if block==4:
+                # Canvas fallback remains on the default 4px comparison style.
+                save(board.resize((896,896),Image.Resampling.NEAREST),folder,f"ground-{stage:02}.webp")
+        print(f"Coastal pixel grain: {block}px, {TILE//block} logical samples per tile, 64 edge-validated tiles")
     details=[Image.new("RGBA",(HEADINGS_PER_PAGE*CELL,len(KINDS)*DETAIL_VARIANTS*CELL)) for _ in range(PAGES)]
     for k,kind in enumerate(KINDS):
         for variant in range(DETAIL_VARIANTS):
@@ -328,23 +417,11 @@ def prepare(folder,guide,save):
                 details[page].paste(sprite,(col*CELL,(k*DETAIL_VARIANTS+variant)*CELL))
     for page,image in enumerate(details):
         save(image,folder,"quay-detail"+("-b" if page else "")+".webp")
-    layouts=[layout_ids(stage) for stage in range(1,6)]
-    for stage,ids in enumerate(layouts,1):
-        # The old top mesh now uses an edge-extended assembly of the SAME tiles
-        # as its narrow natural rim. The actual playable cells use atlas UVs.
-        playable=Image.new("RGBA",(8*TILE,8*TILE))
-        for i,frame in enumerate(ids):
-            playable.paste(bank[frame],(i%8*TILE,i//8*TILE))
-        rim=round(TILE*.6)
-        board=Image.new("RGBA",(8*TILE+2*rim,8*TILE+2*rim))
-        extrude(board,playable,0,0,rim)
-        save(board,folder,f"board-{stage:02}.webp")
-        save(board.resize((896,896),Image.Resampling.NEAREST),folder,f"ground-{stage:02}.webp")
-    catalog={"schema":2,"tile":{"size":TILE,"padding":PAD,"columns":COLS,"variants":VARIANTS,
+    catalog={"schema":3,"tile":{"size":TILE,"padding":PAD,"columns":COLS,"variants":VARIANTS,"grains":GRAIN_SIZES,
             "width":atlas.width,"height":atlas.height,"boardWidth":8*TILE+2*rim,"layouts":layouts},
             "detail":{"cell":CELL,"views":VIEWS,"variants":DETAIL_VARIANTS,"kinds":KINDS,
                       "anchor":ANCHOR,"density":DENSITY,"pages":PAGES,"headingsPerPage":HEADINGS_PER_PAGE,
                       "width":details[0].width,"height":details[0].height}}
     (folder/"quay-tileset.json").write_text(json.dumps(catalog,separators=(",",":"))+"\n",encoding="utf-8")
-    print("Coastal game art: 64 edge-validated tiles, 384 directional detail sprites, 5 layouts")
+    print("Coastal game art: three 64-tile grain banks, 384 unchanged directional detail sprites, 5 layouts")
     return catalog

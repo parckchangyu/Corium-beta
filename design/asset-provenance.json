@@ -37,6 +37,12 @@
       "rights": "CORIUM 프로젝트 자체 제작 도형과 기존 원화 기반 재구성",
       "use": "192px 연결 지면 타일, 128px 방향별 돌·잔디·모래 스프라이트, 1024×256 절벽·768px 바다",
       "inputs": "사용자 제공 잔디와 흙 단면의 입체 타일 표현을 시각 방향 참고로만 사용. 기존 게임 원화의 색·명도 및 새 픽셀 클러스터/정투영 기하 도형. 참조 이미지 픽셀 직접 복제 없음."
+    },
+    {
+      "source": "tools/art/coastal_tiles.py — v1.208 pixel grain comparison",
+      "rights": "CORIUM 자체 제작 및 기존 프로젝트 원화 기반",
+      "use": "192px 지면 원화의 4/6/8px 표현 단위 비교용 3가지 연결 타일 아틀라스와 5개 전장별 가장자리",
+      "inputs": "동일 재질·배치·시드. 픽셀 블록 재구성, 소형 강조 픽셀, 실제 이미지 경계 일치 검사. 기존 스프라이트·전투 판정 변경 없음."
     }
   ],
   "groups": [
@@ -81,7 +87,9 @@
         "dist/assets/native-renderer/berths-damage-*.webp",
         "dist/assets/native-renderer/quay-tiles.webp",
         "dist/assets/native-renderer/quay-detail.webp",
-        "dist/assets/native-renderer/quay-detail-b.webp"
+        "dist/assets/native-renderer/quay-detail-b.webp",
+        "dist/assets/native-renderer/quay-tiles-p6.webp",
+        "dist/assets/native-renderer/quay-tiles-p8.webp"
       ],
       "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain and carrier atlases",
       "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",

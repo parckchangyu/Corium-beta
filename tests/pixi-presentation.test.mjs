@@ -263,10 +263,12 @@ test('coastal micro relief is deterministic, small, nonblocking and clear of eve
 });
 
 test('coastal production atlas validates all shared corner seams and selects 32 orthographic sprite views',()=>{
-  const {validateCoastalCatalog,detailHeading,detailFrame}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  const {validateCoastalCatalog,detailHeading,detailFrame,grainAssets}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
   const c=JSON.parse(readFileSync(new URL('../dist/assets/native-renderer/quay-tileset.json',import.meta.url),'utf8'));
   assert.ok(validateCoastalCatalog(c));
-  assert.equal(c.tile.size,192);assert.equal(c.detail.cell,128);assert.equal(c.detail.pages,2);
+  assert.equal(c.tile.size,192);assert.deepEqual(c.tile.grains,[4,6,8]);assert.equal(c.detail.cell,128);assert.equal(c.detail.pages,2);
+  const invalidGrain=JSON.parse(JSON.stringify(c));invalidGrain.tile.grains=[4,5,8];
+  assert.throws(()=>validateCoastalCatalog(invalidGrain),/Invalid coastal game art catalog/);
   assert.equal(new Set(c.tile.layouts.map(row=>row.join('/'))).size,5);
   assert.ok(c.tile.layouts.every(row=>new Set(row).size>12));
   const wrong=JSON.parse(JSON.stringify(c));wrong.tile.layouts[0][0]=63;
@@ -276,4 +278,26 @@ test('coastal production atlas validates all shared corner seams and selects 32 
     const f=detailFrame({type,seed},c.detail,h);
     assert.ok(f.page===Math.floor(h/16)&&f.x>=0&&f.x+128<=2048&&f.y>=0&&f.y+128<=1536);
   }
+});
+
+test('coastal grain banks use explicit bounded asset names, and each of the five boards ships all comparison styles',()=>{
+  const pixi=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}});
+  const {grainAssets}=pixi.artGeometry;
+  assert.equal(pixi.setCoastalGrain(99),false);
+  assert.equal(pixi.grainStatus().requested,4);
+  const seen=new Set();
+  for(let stage=1;stage<=5;stage++)for(const grain of [4,6,8]){
+    const assets=grainAssets(stage,grain),suffix=grain===4?'':'-p'+grain;
+    assert.equal(assets.boardName,'board-'+String(stage).padStart(2,'0')+suffix);
+    assert.equal(assets.tileName,'quay-tiles'+suffix);
+    for(const name of [assets.boardName,assets.tileName]){
+      const url=new URL('../dist/assets/native-renderer/'+name+'.webp',import.meta.url);
+      const data=readFileSync(url);assert.equal(data.toString('ascii',8,12),'WEBP');
+      if(name.startsWith('board-'))seen.add(name);
+    }
+  }
+  assert.equal(seen.size,15);
+  assert.equal(grainAssets(6,8).boardName,'board-06');
+  assert.equal(grainAssets(6,8).tileName,null);
+  assert.throws(()=>grainAssets(1,5),/Invalid coastal grain size/);
 });
