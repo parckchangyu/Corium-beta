@@ -645,8 +645,8 @@ const TerritosWorld = (() => {
       catch(error){renderer.abort(error)}
     }
     if(renderer&&!renderer.needsLegacy())return;
-    const g=renderer?renderer.legacyContext(input,w,h,ratio):input?.canvas?input:input?.getContext?.('2d',{alpha:true});
-    if(g)paintWorld(g,w,h,scene,number,cam,time,showcase,presentation);
+    const g=renderer?renderer.legacyContext(input,w,h,ratio):typeof input?.getContext==='function'?input.getContext('2d',{alpha:true}):input;
+    if(g){if(!renderer&&typeof input?.getContext==='function')g.setTransform(ratio,0,0,ratio,0,0);paintWorld(g,w,h,scene,number,cam,time,showcase,presentation)}
   }
   function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {
     const gate=showcase && $('authGate');
