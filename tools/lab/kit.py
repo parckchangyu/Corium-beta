@@ -2,7 +2,7 @@
 import argparse, pathlib, zipfile, os
 root=pathlib.Path(__file__).resolve().parents[2]
 parser=argparse.ArgumentParser()
-parser.add_argument('output',nargs='?',default=str(pathlib.Path(os.environ.get('CORIUM_LAB_DIR',root/'.corium-lab'))/'exports/CORIUM-v1.223-Studio.zip'))
+parser.add_argument('output',nargs='?',default=str(pathlib.Path(os.environ.get('CORIUM_LAB_DIR',root/'.corium-lab'))/'exports/CORIUM-v1.224-Studio.zip'))
 out=pathlib.Path(parser.parse_args().output).resolve()
 out.parent.mkdir(parents=True,exist_ok=True)
 names=['AGENTS.md','README.md','START_HERE.md','CORIUM_DESIGN_BRIEF.md','package.json','.gitignore','design','dist','docs','tools','tests','infra','.agents/skills','.codex/config.toml']
