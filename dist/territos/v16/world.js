@@ -223,6 +223,8 @@ const TerritosWorld = (() => {
       const settle=moving?0:clamp(1-(now-(u.stepAt??-100)-(u.stepDuration||0))/.16);
       if(passage)dir=passage.dir;
       const actorPose=CombatArt.bodyPose(u,now,moving,progress,settle,dir,moving?pose.travel:1);
+      const ore=working?e.state.mines[u.mine]:null;
+      actorPose.heading16=CombatArt.visualHeading(u,e,{moving,target:ore?{x:ore[0],y:ore[1]}:target,defaultFacing:dir,showcase});
       actorPose.reduced=e.reduced;
       if(trooper)actorPose.idleOffset=(u.serial||0)*.381966;
       if(e.reduced)actorPose.turn=0;else dir=actorPose.facing;
