@@ -19,13 +19,13 @@ const TerritosWorld = (() => {
   function camera(w,h,showcase=false) {
     if(showcase){
       const compact=h<530, left=w*(compact ? .33 : .35);
-      return {x:left+(w-left)*.5,y:h*.51+6,scale:Math.max(.15,Math.min((w-left)*.97/720,h*.91/455))};
+      const scale=Math.max(.15,Math.min((w-left)*.96/960,h*.91/520));
+      return {x:left+(w-left)*.5,y:h*.5-43*scale,scale};
     }
     const top=h<535?34:55,bottom=h<535?30:48,left=w<900?60:110,right=w<900?9:23;
-    const scale = Math.max(.15, Math.min((w-left-right)/733, (h-top-bottom)/440));
-    // The 8×8 isometric deck spans 672 by 368 world pixels.
-    const closeScale = Math.min(w * .88 / 672, h * 1.05 / 368);
-    return {x:w*.52, y:(h+top-bottom)*.5+9, scale, defaultZoom:Math.max(1,Math.min(2.25,closeScale/scale))};
+    // Fit the complete diorama rather than enlarging its top until the cliffs are cropped.
+    const scale=Math.max(.15,Math.min((w-left-right)/960,(h-top-bottom)/520));
+    return {x:(left+w-right)*.5,y:(top+h-bottom)*.5-50*scale,scale,defaultZoom:1};
   }
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
     const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
@@ -611,7 +611,7 @@ const TerritosWorld = (() => {
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
     TerrainArt.ocean(g,w,h,time,number,terrain);
-    if(sectorFor(number).terrain==='quay'){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
+    if(sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
       const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;

@@ -14,7 +14,7 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
-def run(page, base, output):
+def run(page, base, output, require_pixi=False):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(base, wait_until="load", timeout=90000)
@@ -30,6 +30,9 @@ def run(page, base, output):
             """n=>DistrictArt.ready(n) && !!DistrictArt.kit(n).edge.coriumAuthored
                 && !!DistrictArt.kit(n).objects.coriumSpriteCells""",
             arg=n, timeout=60000)
+        if require_pixi:
+            page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state();
+                return s?.mode==='pixi'&&s.lastStage===n&&s.nativeMeshes>=13}""",arg=n,timeout=60000)
         result = page.evaluate("""n=>{
             const k=DistrictArt.kit(n),g=DistrictArt.ground(n);
             const expected=['quay','quarry','grove','core'][Math.floor((n-1)/5)];
@@ -48,7 +51,7 @@ def run(page, base, output):
                 views.push(turn);
             }
             return {stage:n,region:k.id,material:g.naturalWidth,edge:k.edge.coriumAuthored,
-                objectRows:k.objects.naturalHeight/128,orientations:views.length};
+                objectRows:k.objects.naturalHeight/128,orientations:views.length,renderer:globalThis.CoriumPixi?.state()};
         }""", n)
         # Read actual rendered game screen after two frames. In addition, exercise
         # the real landform compositor (rather than a Canvas mock) at a non-cardinal angle.
@@ -79,16 +82,17 @@ def main():
     p.add_argument("source",type=Path)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--executable")
+    p.add_argument("--require-pixi",action="store_true")
     args=p.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(args.source)))
     Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
-            browser=pw.chromium.launch(executable_path=args.executable)
+            browser=pw.chromium.launch(executable_path=args.executable,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
             page=browser.new_page(viewport={"width":844,"height":390},is_mobile=True,has_touch=True)
             try:
-                run(page,f"http://127.0.0.1:{server.server_port}/",args.output)
+                run(page,f"http://127.0.0.1:{server.server_port}/",args.output,args.require_pixi)
             except Exception:
                 page.screenshot(path=args.output/"failure.png")
                 raise

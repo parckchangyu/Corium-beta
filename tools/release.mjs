@@ -71,10 +71,14 @@ async function gameFiles(dir){
     'territos/v17/terrain/bold-pixel.js',
     ...['regional-materials-v2','coastal-materials-v2','inland-environment-v2','inland-environment-v3'].map(id=>'territos/v17/terrain/'+id+'.webp')
   ]:[];
+  const pixi=html.includes('v17/pixi-map.js')?[
+    'territos/v17/pixi-map.js','assets/vendor/pixi-8.23.0.min.js','assets/vendor/pixi-8.23.0-LICENSE.txt',
+    'territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp'
+  ]:[];
   const feedback=html.includes('v17/feedback.js')?['territos/v17/feedback.js']:[];
   const book=html.includes('v17/skill-book.js')?['skill-catalog.js','skill-book.js','skill-demo.js'].map(f=>'territos/v17/'+f):[];
   const cinematic=html.includes('v17/signature-fx.js')?['signature-fx.js',...['props','roots','bloom','eruption',...(html.includes('cinemaSkip')?['orbital']:[])].map(n=>'vfx/'+n+'.webp')].map(f=>'territos/v17/'+f):[];
-  return [...sourceFiles,...(html.includes('cinemaSkip')?['territos/v17/orbit-worker.js']:[]),...cinematic,...book,...feedback,...districts,...remaster,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  return [...sourceFiles,...(html.includes('cinemaSkip')?['territos/v17/orbit-worker.js']:[]),...cinematic,...book,...feedback,...districts,...remaster,...pixi,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {

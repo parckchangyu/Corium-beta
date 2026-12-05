@@ -11,6 +11,21 @@
   ],
   "groups": [
     {
+      "id": "v1200-pixi-diorama-materials",
+      "files": [
+        "dist/territos/v17/terrain/coastal-diorama-v4.webp",
+        "dist/territos/v17/terrain/regional-diorama-v4.webp"
+      ],
+      "source": "ChatGPT ImageGen 해안 정투영 2×2 신규 원화 및 기존 4지역 지면 원화 재가공. 각 패널 384×384로 크롭한 768px WebP.",
+      "rights": "CORIUM 프로젝트용 생성·가공",
+      "prompt": "design/prompts/pixi-map-v1200.md",
+      "use": "PixiJS native deck, coast cliff, sea and dock materials",
+      "sha256": {
+        "dist/territos/v17/terrain/coastal-diorama-v4.webp": "e1d1efa9af7adf6cf32448758a144a9c3a87879737cf9c9a3dab5934db0d73ae",
+        "dist/territos/v17/terrain/regional-diorama-v4.webp": "961588fc8fd37d4bf1c332a02c2a8b8362997cf052f3a7483575892f333441f4"
+      }
+    },
+    {
       "id": "v1200-inland-diorama-hires",
       "files": [
         "dist/territos/v17/terrain/inland-environment-v3.webp"

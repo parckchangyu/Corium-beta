@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {stageRelease,checkDistributionRights} from './release.mjs';
 import {catalog,fingerprint} from './lab/store.mjs';
 import {engineSignature} from './lab/sim.mjs';
+import {ensurePixiVendor} from './vendor-pixi.mjs';
+await ensurePixiVendor();
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const dist=path.join(repo,'dist'), output=path.resolve(process.argv[2] || 'build/beta-pages');

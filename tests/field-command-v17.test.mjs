@@ -219,14 +219,14 @@ test('a counter finishes the same attacker first; death or escape cannot reset t
   }
 });
 
-test('the mobile battle starts and recenters at reference framing and zooms both ways above that floor', () => {
+test('the mobile battle fits the diorama and zooms both ways above that floor', () => {
   const run = engine();
   run(source('v17/terrain/relief-data.js')+source('v17/terrain-relief.js')+source('v16/world.js'));
   run('start()');
   for (const [width,height] of [[1280,588],[844,390],[1024,768],[568,320]]) {
     run(`W=${width};H=${height};$('homeCam').onclick();`);
     const span=()=>run('(worldPoint(7.5,-.5).x-worldPoint(-.5,7.5).x)/W');
-    assert.ok(Math.abs(span()-.88)<.01);
+    assert.ok(Math.abs(span()-run('672*TerritosWorld.camera(W,H).scale/W'))<.0001);assert.ok(span()<.8);
     assert.equal(run("localPoint(worldPoint(2,7).x,worldPoint(2,7).y).y"),7);
     const original=span();run("setZoom(.8)");assert.equal(span(),original);
     run("setZoom(currentZoom()+.18)");const enlarged=span();assert.ok(enlarged>original);
@@ -236,7 +236,7 @@ test('the mobile battle starts and recenters at reference framing and zooms both
     run("setZoom(.25)");assert.equal(span(),original);
     assert.ok(run("cam.zoom===null&&cam.dx===0&&cam.dy===0"));
     run("cam.dx=10;$('homeCam').onclick()");
-    assert.ok(Math.abs(span()-.88)<.01);
+    assert.ok(Math.abs(span()-run('672*TerritosWorld.camera(W,H).scale/W'))<.0001);assert.ok(span()<.8);
     assert.equal(run('cam.dx'),0);
   }
 });

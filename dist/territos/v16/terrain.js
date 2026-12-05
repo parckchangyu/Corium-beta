@@ -11,6 +11,7 @@ const TerrainArt = (() => {
   }
   const floorPatterns=new WeakMap();
   function ocean(g,w,h,time,stage,e){
+    if(globalThis.CoriumPixi?.drawBackground(g,w,h,time,stage,e))return;
     const {style,id,rings}=Landform.mesh(stage),source=DistrictArt.kit(stage).floor;
     g.fillStyle=style.floor;g.fillRect(0,0,w,h);
     if(!ready(source))return;
@@ -134,6 +135,7 @@ const TerrainArt = (() => {
     }
   }
   function base(g,e){
+    if(globalThis.CoriumPixi?.drawBase(g,e))return;
     const {stage,rotation=0,scale}=e,center=e.plane(3.5,3.5),kit=DistrictArt.kit(stage);
     const stamp=DistrictArt.stamp(stage);
     if(cachedStage!==stage||loadedStamp!==stamp){
