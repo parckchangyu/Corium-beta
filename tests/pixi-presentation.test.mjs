@@ -272,6 +272,6 @@ test('coastal production atlas validates all shared corner seams and selects 32 
   for(const [rotation,heading] of [[0,0],[1,8],[2,16],[3,24],[4,0],[-1,24],[.5,4]])assert.equal(detailHeading(rotation),heading);
   for(const type of c.detail.kinds)for(let seed=0;seed<3;seed++)for(let h=0;h<32;h++){
     const f=detailFrame({type,seed},c.detail,h);
-    assert.ok(f.x>=0&&f.x+48<=1536&&f.y>=0&&f.y+48<=576);
+    assert.ok(f.x>=0&&f.x+64<=2048&&f.y>=0&&f.y+64<=768);
   }
 });

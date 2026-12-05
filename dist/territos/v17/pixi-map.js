@@ -265,8 +265,8 @@ globalThis.CoriumPixi=(()=>{
     const t=c?.tile,d=c?.detail;
     if(c?.schema!==1||t?.size!==100||t.padding!==2||t.columns!==8||t.variants!==4||t.width!==832||t.height!==832||
         !Array.isArray(t.layouts)||t.layouts.length!==5||!t.layouts.every(row=>Array.isArray(row)&&row.length===64&&row.every(n=>Number.isInteger(n)&&n>=0&&n<64))||
-        d?.cell!==48||d.views!==32||d.variants!==3||d.width!==1536||d.height!==576||d.density!==2||
-        JSON.stringify(d.anchor)!=='[24,36]'||d.kinds.join('/')!=='stone/turf/sand/grass')throw Error('Invalid coastal game art catalog');
+        d?.cell!==64||d.views!==32||d.variants!==3||d.width!==2048||d.height!==768||d.density!==2||
+        JSON.stringify(d.anchor)!=='[32,40]'||d.kinds.join('/')!=='stone/turf/sand/grass')throw Error('Invalid coastal game art catalog');
     for(const row of t.layouts)for(let y=0;y<8;y++)for(let x=0;x<8;x++){
       const i=y*8+x,m=row[i]>>2;
       if(x<7){const n=row[i+1]>>2;if(((m>>1)&1)!==(n&1)||((m>>2)&1)!==((n>>3)&1))throw Error('Coastal tile east seam')}

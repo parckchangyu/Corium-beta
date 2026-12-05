@@ -13,10 +13,10 @@ STRIDE=TILE+2*PAD
 COLS=8
 VARIANTS=4
 VIEWS=32
-CELL=48
+CELL=64
 DETAIL_VARIANTS=3
 KINDS=("stone","turf","sand","grass")
-ANCHOR=(24,36)
+ANCHOR=(32,40)
 DENSITY=2
 # Art-directed, connected patches rather than random checkerboards.
 # Nine shared corner samples per row, eight-by-eight terrain cells.
