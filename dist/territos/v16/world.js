@@ -74,6 +74,33 @@ const TerritosWorld = (() => {
       const z=surface?surface.tileHeight(x,y):gridLift/scale;
       return [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(([u,v])=>atHeight(u,v,z));
     }
+    // Draw only visible portions of a rigid top edge. Higher neighbour tops
+    // can cover a lower corner in screen space; they must not receive the
+    // lower tile's grid lines. Clip in world XY using the inverse view ray.
+    function gridSegments(x,y){
+      const corners=[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]],z=surface?surface.tileHeight(x,y):gridLift/scale;
+      const result=[];
+      for(let i=0;i<4;i++){
+        const A=corners[i],B=corners[(i+1)%4],dx=B[0]-A[0],dy=B[1]-A[1];
+        let intervals=[[0,1]];
+        if(surface)for(let ny=Math.max(0,y-1);ny<=Math.min(7,y+1);ny++)for(let nx=Math.max(0,x-1);nx<=Math.min(7,x+1);nx++){
+          const dz=surface.tileHeight(nx,ny)-z;if(dz<=0)continue;
+          const sx=A[0]+(c-s)*dz/46,sy=A[1]+(c+s)*dz/46;
+          let lo=0,hi=1;
+          for(const [v,d,mid] of [[sx,dx,nx],[sy,dy,ny]]){
+            if(Math.abs(d)<1e-9){if(v<=mid-.5+1e-8||v>=mid+.5-1e-8){lo=1;hi=0}}
+            else{const p=(mid-.5-v)/d,q=(mid+.5-v)/d;lo=Math.max(lo,Math.min(p,q));hi=Math.min(hi,Math.max(p,q))}
+          }
+          if(hi-lo<1e-8)continue;
+          intervals=intervals.flatMap(([l,h])=>{
+            if(hi<=l||lo>=h)return [[l,h]];
+            return [...(lo>l?[[l,Math.min(lo,h)]]:[]),...(hi<h?[[Math.max(hi,l),h]]:[])];
+          });
+        }
+        for(const [l,h] of intervals)if(h-l>1e-8)result.push([atHeight(A[0]+dx*l,A[1]+dy*l,z),atHeight(A[0]+dx*h,A[1]+dy*h,z)]);
+      }
+      return result;
+    }
     function unproject(x,y){
       const vx=(x-ox)/(42*scale),vy=(y-oy)/(23*scale);
       return {x:3.5+((c+s)*vx+(c-s)*vy)/2,y:3.5+((s-c)*vx+(c+s)*vy)/2};
@@ -120,7 +147,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline};
+    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.surface?terrain.point:terrain.gridPoint,pick:terrain.pickGrid}}
