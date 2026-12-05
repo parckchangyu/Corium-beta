@@ -604,8 +604,29 @@ function syncBattleAudioLabels(){
 }
 $('soundBtn').onclick=()=>{mute=!mute;sound=!mute;save();syncSoundPreference();syncBattleAudioLabels()};
 $('musicBtn').onclick=()=>{FieldMusic.toggle();syncBattleAudioLabels()};
+const grainTools=$('terrainGrainTools');
+function syncBattleGrainTools(){
+  if(!grainTools?.querySelectorAll)return;
+  const view=globalThis.CoriumPixi?.grainStatus?.();
+  const beta=document.documentElement.hasAttribute('data-beta-pages')||document.querySelector('.version')?.textContent.includes('BETA')||location.pathname.startsWith('/b/');
+  grainTools.hidden=!(beta&&view?.available&&state&&state.stageId>=1&&state.stageId<=5&&$('main').classList.contains('hide'));
+  if(grainTools.hidden)return;
+  for(const button of grainTools.querySelectorAll('[data-grain]')){
+    const grain=Number(button.dataset.grain);
+    button.setAttribute('aria-pressed',String(grain===view.active));
+    button.dataset.pending=String(view.pending&&grain===view.requested);
+  }
+  $('terrainGrainStatus').textContent=view.error||(view.pending?'적용 중 · '+view.requested+'px':'192px 타일 · '+view.active+'px 적용');
+}
+if(grainTools?.querySelectorAll){
+  for(const button of grainTools.querySelectorAll('[data-grain]'))button.onclick=()=>{
+    if(globalThis.CoriumPixi?.setCoastalGrain?.(Number(button.dataset.grain)))uiSound('confirm');
+    syncBattleGrainTools();
+  };
+  globalThis.addEventListener('corium-grain',syncBattleGrainTools);
+}
 $('tacticsMenu').innerHTML=icon('menu');
-$('tacticsMenu').onclick=()=>{syncBattleAudioLabels();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
+$('tacticsMenu').onclick=()=>{syncBattleAudioLabels();syncBattleGrainTools();const tools=$('battleTools');tools.hidden=!tools.hidden;uiSound(tools.hidden?'close':'open');$('tacticsMenu').setAttribute('aria-expanded',String(!tools.hidden))};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LandscapeGate.blocked()){if(tokenGesture){cancelTokenGesture();return}if(overlay.classList.contains('open')){$('inspectClose').click();return}if($('main').classList.contains('hide'))hidePanels();else if(menu!=='home'){showMenu('home');uiSound('close')}}});
 showMenu('home');
 requestAnimationFrame(frame);
