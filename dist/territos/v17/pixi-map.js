@@ -11,10 +11,12 @@ globalThis.CoriumPixi=(()=>{
   };
   const query=new URLSearchParams(location.search),preview=!!globalThis.CORIUM_SKILL_PREVIEW;
   let mode=query.get('renderer')==='canvas'?'disabled':'idle',reason='',app,scene,frame,frames=0,lastStage=0;
+  let recoveryAttempts=0,retryAfter=0;
+  const MAX_CONTEXT_RECOVERIES=1;
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,nativeMeshes:scene?.nativeMeshes||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -27,10 +29,11 @@ globalThis.CoriumPixi=(()=>{
     }
     display?.remove();display=null;compositor=null;vfx=null;displaySize='';scene=null;sources.clear();
   }
-  function fallback(error){
+  function fallback(error,recoverable=false){
     if(mode==='fallback'||mode==='disposed')return;
     reason=String(error?.message||error||'WebGL unavailable');mode='fallback';
     console.warn('[CORIUM PixiJS fallback]',error?.stack||reason);
+    retryAfter=recoverable&&recoveryAttempts<MAX_CONTEXT_RECOVERIES?performance.now()+1500:0;
     release();
   }
   function dispose(){if(mode==='disposed')return;mode='disposed';release()}
@@ -59,7 +62,8 @@ globalThis.CoriumPixi=(()=>{
       const input=document.getElementById('stage');
       if(!input?.parentNode)throw Error('Battlefield presentation surface unavailable');
       input.parentNode.insertBefore(display,input);
-      display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();fallback('WebGL context lost')},{once:true});
+      const ownedDisplay=display;
+      display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(display===ownedDisplay&&mode==='pixi')fallback('WebGL context lost',true)},{once:true});
       compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
       if(preview)globalThis.dispatchEvent(new Event('corium-pixi-ready'));
     }).catch(fallback);
@@ -173,7 +177,11 @@ globalThis.CoriumPixi=(()=>{
       .stroke({color:s.style.grid,alpha:.72,width:Math.max(.8,1.2*e.scale)});
   }
   function begin(g,w,h,stage){
-    if(g?.canvas?.id!=='stage')return null;start();if(mode!=='pixi')return null;
+    if(g?.canvas?.id!=='stage')return null;
+    if(mode==='fallback'&&retryAfter&&performance.now()>=retryAfter&&document.visibilityState!=='hidden'){
+      retryAfter=0;recoveryAttempts++;mode='idle';
+    }
+    start();if(mode!=='pixi')return null;
     try{
       if(!preview){const s=build(stage);if(!s){hideDisplay();return null}}
       w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
@@ -226,7 +234,7 @@ globalThis.CoriumPixi=(()=>{
   }
   function present(g){
     if(!isRecording(g))return false;
-    const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;showDisplay();return true;
+    const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();return true;
   }
   return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,active,isRecording,state});
 })();
