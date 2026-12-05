@@ -173,6 +173,11 @@ function showManifest(){
 }
 function slotConditions(u){
   const effects=[];
+  // A reserved/active stance lasts until cancellation or the round ends, even
+  // when all of its intercepts have been spent. Keep it beside other conditions.
+  if(u.live&&['command','action'].includes(state.phase)&&u.order?.kind==='guard'){
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'이번 액션 종료까지 유지 · 주변 8칸 · 기본 타격의 30%'});
+  }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'link',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
   if(u.suppressedRound===state.round||u.suppressedRound===state.round+1||u.suppressionActive===state.round)
