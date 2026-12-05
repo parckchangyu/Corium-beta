@@ -7,7 +7,9 @@ import {stageRelease,checkDistributionRights} from './release.mjs';
 import {catalog,fingerprint} from './lab/store.mjs';
 import {engineSignature} from './lab/sim.mjs';
 import {ensurePixiVendor} from './vendor-pixi.mjs';
+import {ensureNativeArt} from './prepare-native-art.mjs';
 await ensurePixiVendor();
+await ensureNativeArt();
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const dist=path.join(repo,'dist'), output=path.resolve(process.argv[2] || 'build/beta-pages');
