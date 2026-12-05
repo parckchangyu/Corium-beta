@@ -162,7 +162,7 @@ globalThis.CoriumPixi=(()=>{
       if(key!==displaySize){app.renderer.resize(w,h,ratio);displaySize=key;display.style.width='100%';display.style.height='100%'}
       const recording=compositor.begin(g,w,h);
       vfx.reset({...globalThis.CORIUM_VIEW,reduceMotion:!!globalThis.CORIUM_VIEW?.reduceMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
-      frame={stage,w,h,recording};return recording.ctx;
+      frame={stage,w,h,ratio,recording};return recording.ctx;
     }catch(error){fallback(error);return null}
   }
   function drawBackground(g,w,h,time,stage,e){
@@ -194,9 +194,17 @@ globalThis.CoriumPixi=(()=>{
     if(node)frame.recording.append(node);
     return true;
   }
+  // The old art transforms provide exact jet, tool and hatch anchors. The VFX itself
+  // is generated entirely as GPU scene objects and particles, in that local space.
+  function drawLocalVfx(g,kind,data,time){
+    if(!isRecording(g)||!vfx)return false;
+    const node=vfx.draw(kind,{scale:1,reduced:!!data.reduced},data,time);
+    if(node){const m=g.getTransform(),r=frame.ratio;node.setFromMatrix(new globalThis.PIXI.Matrix(m.a/r,m.b/r,m.c/r,m.d/r,m.e/r,m.f/r));node.alpha=g.globalAlpha;frame.recording.append(node)}
+    return true;
+  }
   function present(g){
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,active,isRecording,state});
+  return Object.freeze({start,begin,present,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,active,isRecording,state});
 })();

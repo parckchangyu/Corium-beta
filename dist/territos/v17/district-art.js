@@ -106,7 +106,9 @@ const DistrictArt=(()=>{
     const size=(mine?72:58)*e.scale,p=e.point(x,y),lift=size*125/128;
     g.save();
     g.fillStyle='rgba(8,11,16,.32)';g.beginPath();g.ellipse(p.x+2*e.scale,p.y+2*e.scale,size*.33,size*.116,0,0,Math.PI*2);g.fill();
-    if(mine){
+    const native=globalThis.CoriumPixi?.isRecording(g),mineFx={point:p,size,seed,resonant};
+    if(mine&&native)globalThis.CoriumPixi.drawVfx(g,'mine-ground',e,mineFx,time);
+    if(mine&&!native){
       // Compact violet/green bounce lighting on the ground is anchored to the real mine tile.
       const pulse=e.reduced?.55:.44+.15*Math.sin(time*2.1+seed);
       g.save();g.translate(p.x,p.y-2*e.scale);g.scale(e.scale,e.scale*.52);
@@ -116,7 +118,7 @@ const DistrictArt=(()=>{
       aura.addColorStop(1,'rgba(0,0,0,0)');
       g.globalAlpha=pulse;g.fillStyle=aura;g.fillRect(-28,-28,56,56);g.restore();
     }
-    if(mine&&resonant){
+    if(mine&&resonant&&!native){
       g.save();g.translate(p.x,p.y);g.scale(e.scale,e.scale*.52);g.lineWidth=2.3;g.strokeStyle='#99ffd2';
       const beat=e.reduced ? .5 : (Math.sin(time*2.3+seed)+1)*.5;
       g.globalAlpha=.46+.30*beat;g.beginPath();g.ellipse(0,0,28+4*beat,28+4*beat,0,0,Math.PI*2);g.stroke();
@@ -130,10 +132,11 @@ const DistrictArt=(()=>{
     g.imageSmoothingEnabled=false;
     g.drawImage(k.objects,frame*128,level*128,128,128,p.x-size/2,p.y-lift,size,size);
     if(mine){
+      if(native)globalThis.CoriumPixi.drawVfx(g,'mine-spark',e,mineFx,time);
       const glow=e.reduced ? .55 : .42+.23*Math.sin(time*1.9+seed);
       g.fillStyle=resonant?'#bbffdb':'#ffdafc';g.globalAlpha=glow;
-      g.fillRect(p.x+size*.065,p.y-lift+size*.20,1.9*e.scale,2.6*e.scale);
-      if(!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+      if(!native)g.fillRect(p.x+size*.065,p.y-lift+size*.20,1.9*e.scale,2.6*e.scale);
+      if(!native&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
         for(let i=0;i<4;i++){
           const phase=(time*.27+i*.25+seed*.013)%1,angle=i*2.4+seed*.1;
           g.globalAlpha=Math.sin(phase*Math.PI)*.62;
@@ -170,6 +173,7 @@ const DistrictArt=(()=>{
   function ambient(g,e,time){
     if(e.reduced||globalThis.CORIUM_VIEW?.particles===false)return;
     const {ambient:kind,light}=kit(e.stage),s=e.scale;
+    if(globalThis.CoriumPixi?.drawVfx(g,'ambient',e,{kind,light},time))return;
     g.save();g.fillStyle=light;g.strokeStyle=light;
     const low=globalThis.CORIUM_VIEW?.quality==='low',count=low?4:9;
     for(let i=0;i<count;i++){

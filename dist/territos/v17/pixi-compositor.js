@@ -47,6 +47,22 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return Math.abs(Math.abs(turn)-Math.PI*2)<.001;
   }
+  // Uniform transforms allow Canvas stroke widths to be preserved exactly.
+  // Nonuniform scaling, dashed and curved paths remain on the compatibility path.
+  function uniformScale(m){
+    const a=Math.hypot(m.a,m.b),b=Math.hypot(m.c,m.d);
+    if(a<1e-8||Math.abs(a-b)>1e-5*Math.max(a,b)||Math.abs(m.a*m.c+m.b*m.d)>1e-5*a*b)return 0;
+    return a;
+  }
+  function arcPoints(m,x,y,rx,ry,rotation,a,b,ccw=false){
+    if(![x,y,rx,ry,rotation,a,b].every(Number.isFinite)||rx<0||ry<0)return null;
+    const tau=2*Math.PI,delta=b-a;
+    let span=ccw?-(((-delta%tau)+tau)%tau):((delta%tau)+tau)%tau;
+    if((ccw&&-delta>=tau)||(!ccw&&delta>=tau))span=ccw?-tau:tau;
+    const n=Math.max(1,Math.min(64,Math.ceil(Math.abs(span)*10))),co=Math.cos(rotation),sn=Math.sin(rotation),points=[];
+    for(let i=0;i<=n;i++){const t=a+span*i/n,u=rx*Math.cos(t),v=ry*Math.sin(t);points.push(project(m,x+co*u-sn*v,y+sn*u+co*v))}
+    return points;
+  }
   function imageSize(im){return [im.naturalWidth||im.videoWidth||im.width||0,im.naturalHeight||im.videoHeight||im.height||0]}
   function imageArgs(im,args){
     const [w,h]=imageSize(im);if(!w||!h)return null;
@@ -103,7 +119,7 @@ globalThis.CoriumGpuDraw=(()=>{
     function begin(g,w,h){
       clock++;app.stage.removeChildren();trim();
       const W=g.canvas.width,H=g.canvas.height,dpr=g.getTransform().a||1,full=[0,0,W,H];
-      let dirty=null,path=null,simple=null,pathClosed=false,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
+      let dirty=null,path=null,simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
       const nativeByKind={},methods=new Map();
       const pixelLimit=W*H*3;
       g.save();clearRect(g,full);
@@ -156,6 +172,29 @@ globalThis.CoriumGpuDraw=(()=>{
         batch.poly(points.flatMap(p=>[p[0]/dpr,p[1]/dpr])).fill({color:paint.color,alpha});
         nativePrimitives++;return true;
       }
+      function strokePoint(point,move=false){
+        if(!strokePaths)return;
+        if(move||!strokeCurrent){strokeCurrent={points:[point],closed:false};strokePaths.push(strokeCurrent)}
+        else if(strokeCurrent.closed){strokeCurrent={points:[strokeCurrent.points[0],point],closed:false};strokePaths.push(strokeCurrent)}
+        else strokeCurrent.points.push(point);
+      }
+      function strokeArc(x,y,rx,ry,rotation,a,b,ccw){
+        if(!strokePaths)return;
+        const q=arcPoints(g.getTransform(),x,y,rx,ry,rotation,a,b,ccw);if(!q){strokePaths=null;return}
+        for(const p of q)strokePoint(p);
+      }
+      function nativeStroke(paths){
+        if(!paths||!paths.length||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||nativePrimitives>=MAX_PRIMITIVES||(!batch&&vectorCursor>=MAX_VECTOR_GROUPS)||!canSplit()||g.getLineDash().some(x=>x>0))return false;
+        const paint=solidColor(g.strokeStyle),scale=uniformScale(g.getTransform());
+        if(!paint||!scale||paths.some(p=>p.points.length>96||p.points.some(q=>!q.every(Number.isFinite))))return false;
+        const alpha=paint.alpha*g.globalAlpha;if(!alpha)return true;
+        const drawable=paths.filter(p=>p.points.length>=2);if(!drawable.length)return false;
+        flush();
+        if(!batch){batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());vectorCursor++;batch.clear();app.stage.addChild(batch)}
+        for(const path of drawable){const a=path.points;batch.moveTo(a[0][0]/dpr,a[0][1]/dpr);for(let i=1;i<a.length;i++)batch.lineTo(a[i][0]/dpr,a[i][1]/dpr);if(path.closed)batch.closePath()}
+        batch.stroke({color:paint.color,alpha,width:scale*g.lineWidth/dpr,cap:g.lineCap,join:g.lineJoin,miterLimit:g.miterLimit,alignment:.5});
+        nativePrimitives++;return true;
+      }
       function pathPoint(x,y,move){
         if(!simple)return;
         if(pathClosed||move&&simple.length){simple=null;return}
@@ -195,19 +234,19 @@ globalThis.CoriumGpuDraw=(()=>{
               case 'restore':if(stack.length)clip=stack.pop();else throw Error('Unbalanced Canvas restore');break;
               case 'clip':clip++;break;
 
-              case 'beginPath':path=null;simple=[];pathClosed=false;break;
-              case 'moveTo':case 'lineTo':pathPoint(a[0],a[1],key==='moveTo');addPath(a[0],a[1]);break;
-              case 'closePath':pathClosed=true;break;
-              case 'rect':if(simple&&!simple.length){simple=quad(g.getTransform(),...a.slice(0,4));pathClosed=true}else simple=null;addPath(a[0],a[1],a[2],a[3]);break;
-              case 'roundRect':simple=null;addPath(a[0],a[1],a[2],a[3]);break;
-              case 'arc':ellipsePath(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);addPath(a[0]-a[2],a[1]-a[2],a[2]*2,a[2]*2);break;
-              case 'ellipse':{ellipsePath(...a);const r=Math.max(Math.abs(a[2]),Math.abs(a[3]));addPath(a[0]-r,a[1]-r,2*r,2*r);break}
-              case 'arcTo':simple=null;path=full;break;
-              case 'quadraticCurveTo':case 'bezierCurveTo':simple=null;for(let i=0;i<a.length;i+=2)addPath(a[i],a[i+1]);break;
+              case 'beginPath':path=null;simple=[];pathClosed=false;strokePaths=[];strokeCurrent=null;break;
+              case 'moveTo':case 'lineTo':pathPoint(a[0],a[1],key==='moveTo');strokePoint(project(g.getTransform(),a[0],a[1]),key==='moveTo');addPath(a[0],a[1]);break;
+              case 'closePath':pathClosed=true;if(strokeCurrent)strokeCurrent.closed=true;break;
+              case 'rect':{const q=quad(g.getTransform(),...a.slice(0,4));if(simple&&!simple.length){simple=q;pathClosed=true}else simple=null;if(strokePaths){strokeCurrent={points:q,closed:true};strokePaths.push(strokeCurrent)}addPath(a[0],a[1],a[2],a[3]);break}
+              case 'roundRect':simple=null;strokePaths=null;addPath(a[0],a[1],a[2],a[3]);break;
+              case 'arc':ellipsePath(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);strokeArc(a[0],a[1],a[2],a[2],0,a[3],a[4],a[5]);addPath(a[0]-a[2],a[1]-a[2],a[2]*2,a[2]*2);break;
+              case 'ellipse':{ellipsePath(...a);strokeArc(...a);const r=Math.max(Math.abs(a[2]),Math.abs(a[3]));addPath(a[0]-r,a[1]-r,2*r,2*r);break}
+              case 'arcTo':simple=null;strokePaths=null;path=full;break;
+              case 'quadraticCurveTo':case 'bezierCurveTo':simple=null;strokePaths=null;for(let i=0;i<a.length;i+=2)addPath(a[i],a[i+1]);break;
               case 'fill':if((!a.length||a[0]==='nonzero')&&nativePolygon(simple))return;mark(a[0]&&typeof a[0]==='object'?full:path||full);break;
-              case 'stroke':mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
+              case 'stroke':if(!a.length&&nativeStroke(strokePaths))return;mark(a[0]&&typeof a[0]==='object'?full:path||full,strokeMargin());break;
               case 'fillRect':if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
-              case 'strokeRect':markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
+              case 'strokeRect':if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
               case 'fillText':case 'strokeText':{
                 const m=target.measureText(String(a[0])),font=Number(/([\d.]+)px/.exec(target.font)?.[1]||20),r=m.width+font*1.5;
                 markRect(a[1]-r,a[2]-font*2,r*2,font*4,key==='strokeText'?strokeMargin():4);break;
@@ -242,5 +281,5 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return {begin,destroy};
   }
-  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex});
+  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints});
 })();

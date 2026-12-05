@@ -35,7 +35,7 @@ globalThis.CoriumPixiVfx=(()=>{
     function layer(){
       let l=layers[used++];
       if(!l){const root=new P.Container(),light=new P.Graphics(),ink=new P.Graphics();light.blendMode='add';root.addChild(light,ink);l={root,light,ink,batch:null};layers.push(l)}
-      l.light.clear();l.ink.clear();if(l.batch)l.batch.visible=false;return l;
+      l.root.setFromMatrix(new P.Matrix());l.root.alpha=1;l.light.clear();l.ink.clear();if(l.batch)l.batch.visible=false;return l;
     }
     function particle(l,p,ink,w,h,alpha,angle=0){
       if(!decor||count>=limit||!Number.isFinite(p.x+p.y+w+h+alpha+angle)||w<=0||h<=0||alpha<=0)return;
@@ -169,10 +169,45 @@ globalThis.CoriumPixiVfx=(()=>{
         if(hit&&age>=0&&age<.42)p.beam(offset(pos(e,hit.from),0,-16*s),offset(q,0,-13*s),0xffa36d,0xffedb2,2,(1-age/.42)*.85)
       }
     }
+    function mine(p,e,d,time,ground){
+      const q=d.point,s=e.scale,ink=d.resonant?0x70efb3:0xbd72f5,edge=d.resonant?0xbbffdb:0xffdafc;
+      const beat=e.reduced?.5:(1+Math.sin(time*2.3+d.seed))*.5;
+      if(ground){p.glow(offset(q,0,-2*s),28,ink,.35+.22*beat);
+        if(d.resonant){p.ring(q,28+4*beat,edge,.52+.24*beat,2.2);for(let j=0;j<5;j++){const a=j*TAU/5+d.seed,r=(31+3*beat)*s;p.line([offset(q,Math.cos(a)*r,Math.sin(a)*r*.52),offset(q,Math.cos(a+.4)*r*.6,Math.sin(a+.4)*r*.30),offset(q,Math.cos(a+.7)*4*s,Math.sin(a+.7)*2*s)],ink,1.6,.78)}}
+      }else{p.spark(offset(q,d.size*.065,-d.size*.78),2.8,edge,.45+.3*beat);
+        if(!e.reduced)for(let i=0;i<6;i++){const t=(time*.27+i/6+d.seed*.013)%1,a=i*2.4+d.seed*.1;p.particle(offset(q,Math.sin(a+t)*d.size*.24,-d.size*(.22+t*.60)),i%2?edge:ink,2*s,3*s,Math.sin(t*Math.PI)*.8,a)}
+      }
+    }
+    function ambient(p,e,d,time){
+      if(e.reduced||!decor)return;
+      const s=e.scale,ink=color(d.light),n=globalThis.CORIUM_VIEW?.quality==='low'?4:9;
+      for(let i=0;i<n;i++){const t=(time*(.085+i%3*.017)+i*.618+e.stage*.23)%1,a=i*2.4+e.stage*.31,off=e.point(3.5+Math.cos(a)*(4.25+t*.22),3.5+Math.sin(a)*4.6),wave=Math.sin(Math.PI*t);
+        if(d.kind==='harbor'){p.arc(offset(off,0,12*s),7+17*t,.2,2.82,ink,1.2,.28*wave,.35);p.particle(offset(off,0,9*s),0xc3f1ee,2.5*s,1.2*s,.4*wave)}
+        else if(d.kind==='dust'){p.glow(offset(off,t*16*s,0),14+13*t,ink,.24*wave);p.particle(offset(off,t*23*s,t*7*s),ink,(2+2*t)*s,1.5*s,.44*wave)}
+        else if(d.kind==='spores'){const q=e.point(.5+i*19%7,.3+i*11%7);p.particle(offset(q,Math.sin(t*6+i)*3*s,-(4+t*16)*s),i%2?0xb9db8b:0x7ba775,2.7*s,1.7*s,.75*wave,a);p.particle(offset(off,0,-8*t*s),ink,3*s,2*s,.34*wave,a)}
+        else{const q=offset(off,Math.sin(time*.5+i)*2*s,-(5+t*11)*s);p.diamond(q,2.4,ink,.35*wave);p.particle(q,ink,1.2*s,3.8*s,.4*wave,a)}
+      }
+    }
+    function local(p,e,kind,d,time){
+      const fleet=fleets[d.faction]||fleets.union,ink=fleet[0],edge=fleet[1];
+      if(kind==='ship-wake'){
+        if(d.reduced||!decor)return;
+        for(const q of d.items){const t=q.f,w=Math.sin(t*Math.PI);if(d.overSea)p.arc(q,4+20*t,.1,2.85,0xb9eeee,1.45,(.11+.17*d.thrust)*w,.4);else p.particle(offset(q,-(5+26*d.thrust)*t,6*t),0xdbc8ae,3+t*3,1.7,.4*w);
+          if(d.worn>.35)p.particle(offset(q,t*11,-37-21*t),0x383b43,6+t*11,6+t*11,.2*d.worn*w)}
+      }else if(kind==='ship-plume'){
+        for(const q of d.items){const len=Math.max(1,q.length);for(const [k,w,a] of [[1,4,.24],[.72,2.8,.55],[.35,1.2,.94]])p.poly([offset(q,-w,0),offset(q,w,0),offset(q,w*.45,len*k),offset(q,-w*.45,len*k)],k===.35?edge:ink,a);
+          if(!d.reduced)p.particle(offset(q,0,len+2),edge,1.4,2.5,.65)}
+      }else if(kind==='ship-flare'){for(const q of d.items){p.glow(q,8,ink,.75);p.spark(q,2.8,edge,.95)}}
+      else if(kind==='ship-fragments'){for(const q of d.items){const a=1-q.t*q.t;const k=q.crystal?0xb966eb:ink;p.particle(q,k,4.8,6,a,q.angle);p.particle(offset(q,1,-1),q.crystal?0xf9d0ff:edge,1.8,3,a,q.angle)}}
+      else if(kind==='ship-sink'){for(const q of d.items){p.glow(q,q.r,0xff9652,1-q.f);p.spark(q,q.r*.48,0xffe8b0,1-q.f);p.burst(q,q.f,0xffa05c,0xffedba,18,q.r*2.4,q.seed,18)}}
+      else if(kind==='mining-chips'){const t=d.age/.27;for(let i=0;i<6;i++){const q={x:(i-2.5)*4*t,y:-Math.sin(Math.PI*t)*(3+i*1.4)+t*t*2};p.particle(q,i%2?0xffe6ff:0xd6a2f0,1.8+i%2,1.5,1-t*t,i*.7)}}
+      else if(kind==='ore-transfer'){p.diamond({x:0,y:0},5,0xbd76e9,1);p.spark({x:0,y:-2},2.6,0xffe1fc,1)}
+      else if(kind==='death-fragments'){if(!d.reduced)p.burst({x:d.direction*d.t*6,y:0},d.t,ink,edge,d.elite?14:6,d.elite?26:13,d.seed,24)}
+    }
     function draw(kind,e,data,time){
       if(used>=96)throw Error('Native VFX layer budget exceeded');
       const prior=draws+count,l=layer(),p=painter(l,e);
-      switch(kind){case 'combat':combat(p,e,data,time);break;case 'skills':for(const item of data)event(p,e,item,time);break;case 'field':field(p,e,data,time);break;case 'zone':zone(p,e,data,time);break;case 'status':status(p,e,data,time);break;case 'passive':passive(p,e,data,time);break;case 'region':region(p,e,data,time);break;default:throw Error('Unknown native VFX pass '+kind)}
+      switch(kind){case 'combat':combat(p,e,data,time);break;case 'skills':for(const item of data)event(p,e,item,time);break;case 'field':field(p,e,data,time);break;case 'zone':zone(p,e,data,time);break;case 'status':status(p,e,data,time);break;case 'passive':passive(p,e,data,time);break;case 'region':region(p,e,data,time);break;case 'mine-ground':mine(p,e,data,time,true);break;case 'mine-spark':mine(p,e,data,time,false);break;case 'ambient':ambient(p,e,data,time);break;case 'ship-wake':case 'ship-plume':case 'ship-flare':case 'ship-fragments':case 'ship-sink':case 'mining-chips':case 'ore-transfer':case 'death-fragments':local(p,e,kind,data,time);break;default:throw Error('Unknown native VFX pass '+kind)}
       if(draws+count===prior){used--;return null}passes.add(kind);return l.root;
     }
     function stats(){return {...statsEmpty(),vfxLayers:used,vfxParticles:count,vfxDraws:draws,vfxSkills:[...skills],vfxPasses:[...passes]}}

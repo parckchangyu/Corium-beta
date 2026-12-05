@@ -66,3 +66,26 @@ test('GPU solid colors preserve CSS alpha and only convex single-winding polygon
   assert.equal(gpu.convex([[0,0],[3,0],[1,1],[3,2],[0,2]]),false);
   assert.equal(gpu.convex([[0,0],[3,2],[3,0],[0,2]]),false);
 });
+
+test('native stroke handles uniform camera transforms and directional arc sweeps',()=>{
+  const gpu=vm.runInNewContext(code('pixi-compositor.js')+';CoriumGpuDraw');
+  assert.equal(gpu.uniformScale({a:0,b:2,c:-2,d:0}),2);
+  assert.equal(gpu.uniformScale({a:2,b:0,c:0,d:1}),0);
+  const m={a:1,b:0,c:0,d:1,e:0,f:0},q=gpu.arcPoints(m,0,0,10,5,0,0,Math.PI/2,false);
+  assert.ok(Math.abs(q[0][0]-10)<1e-8&&Math.abs(q.at(-1)[1]-5)<1e-8);
+  const reverse=gpu.arcPoints(m,0,0,10,10,0,0,-Math.PI/2,true);assert.ok(reverse[1][1]<0);
+});
+test('native VFX recipe coverage, particle budget and enemy trap visibility',()=>{
+  class Graphics{clear(){return this}poly(){return this}ellipse(){return this}moveTo(){return this}lineTo(){return this}stroke(){return this}fill(){return this}destroy(){}}
+  class Container{constructor(){this.children=[]}setFromMatrix(){}addChild(...children){this.children.push(...children)}destroy(){}}
+  class ParticleContainer{constructor(){this.particleChildren=[]}addParticle(p){this.particleChildren.push(p)}removeParticles(a,b){this.particleChildren.splice(a,b-a)}}
+  class Particle{constructor(o){Object.assign(this,o)}}
+  const P={Graphics,Container,ParticleContainer,Particle,Matrix:class{},Texture:{WHITE:{width:16,height:16}}},V=vm.runInNewContext(code('pixi-vfx.js')+';CoriumPixiVfx');
+  const v=V.create(P),point=(x,y)=>({x:150+(x-y)*34,y:50+(x+y)*18}),e={scale:1,point,gridPoint:point,reduced:false};
+  const item=id=>({id,phase:['C02','FB02','SU01','SB02'].includes(id)?'impact':'release',at:0,life:1,rank:id[0]==='S'?3:id[0]==='F'?2:1,faction:'union',cue:{src:{x:2,y:3},x:4,y:3,arrival:{x:5,y:3}}});
+  assert.equal(Object.keys(V.profiles).length,21);
+  for(const id of Object.keys(V.profiles)){v.reset();assert.ok(v.draw('skills',e,[item(id)],.32),id);assert.ok(v.stats().vfxSkills.includes(id),id)}
+  v.reset({quality:'low'});v.draw('skills',e,Array(20).fill(item('SU01')),.3);assert.equal(v.stats().vfxParticles,320);
+  v.reset({particles:false});v.draw('skills',e,[item('SU01')],.3);assert.equal(v.stats().vfxParticles,0);assert.ok(v.stats().vfxDraws>0);
+  v.reset();assert.equal(v.draw('zone',e,{id:'SB02',effect:'trap',side:1,x:2,y:2,until:8,duration:8},.3),null);
+});

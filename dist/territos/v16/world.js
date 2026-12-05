@@ -143,6 +143,7 @@ const TerritosWorld = (() => {
     if(!(age>=0&&age<.27))return;
     const t=age/.27;
     g.save();g.translate(p.x+tip.x,p.y+tip.y);g.scale(scale*dir,scale);g.globalAlpha=1-t*t;
+    if(globalThis.CoriumPixi?.drawLocalVfx(g,'mining-chips',{age},age)){g.restore();return}
     for(let i=0;i<3;i++){
       const x=(i-1)*7*t,y=-Math.sin(Math.PI*t)*(3+i*1.8)+t*t*2;
       g.fillStyle=['#d6a2f0','#ffe6ff','#9a86b9'][i];
@@ -156,6 +157,7 @@ const TerritosWorld = (() => {
     const f=ease(t);
     g.save();g.translate(p.x+f*(ship.x-p.x),p.y-10*s*(1-t)+f*(ship.y-p.y)-9*s*Math.sin(t*Math.PI));
     g.scale(s,s);g.globalAlpha=1-t*t;
+    if(globalThis.CoriumPixi?.drawLocalVfx(g,'ore-transfer',{age},age)){g.restore();return}
     g.fillStyle='#b469cb';g.beginPath();g.moveTo(-4,0);g.lineTo(0,-5);g.lineTo(4,-1);g.lineTo(0,4);g.closePath();g.fill();
     g.fillStyle='#ffe1fc';g.fillRect(0,-3,2,3);g.restore();
   }
