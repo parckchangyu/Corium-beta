@@ -161,3 +161,31 @@ test('elite forward kinematics preserves bind pose, parent rotation and reusable
     assert.ok(Math.abs(out[3][i]-bones[i][0])<1e-8);
   }
 });
+
+
+test('directional rig registration rejects incomplete or invalid atlases and preserves legacy draw fallback',()=>{
+  const bones=Array.from({length:17},(_,i)=>[i,i,i*2,0,2,2,0,0]);
+  const paint=Array.from({length:17},(_,i)=>16-i);
+  const views=Array.from({length:16},(_,i)=>({sheet:i===6?'missing':'U01-view-'+i,bones,paint,mirrorX:false}));
+  class Image {
+    set src(url){this.url=url;this.complete=!url.includes('missing');this.naturalWidth=64;this.naturalHeight=64}
+  }
+  const globals={Image,EliteRigData:{U01:bones},FactionRegistry:{get:()=>({visuals:{rig:'U'},trooper:{art:'union'}}),index:()=>0}};
+  const rig=vm.runInNewContext(code('elite-motion.js')+';EliteMotion',globals);
+  assert.equal(rig.registerDirectionalRig('U01',views.slice(0,15)),false);
+  assert.equal(rig.directionalRig('U01',4),null);
+  assert.equal(rig.registerDirectionalRig('U01',views),true);
+  const variant=rig.directionalRig('U01',4);
+  assert.equal(variant.sheet,'U01-view-4');assert.ok(Object.isFrozen(variant.bones[0]));
+  assert.equal(rig.fitsRigAtlas(variant,64,64),true);assert.equal(rig.fitsRigAtlas(variant,16,16),false);
+  assert.equal(rig.registerDirectionalRig('U01',views.map(v=>({...v,paint:Array(17).fill(0)}))),false);
+  assert.equal(rig.directionalRig('U01',4),variant);
+  const drawn=[],g={save(){},restore(){},scale(){},translate(){},transform(){},drawImage(image,...a){drawn.push({url:image.url,sx:a[0]})}};
+  const unit={id:'U01',faction:'union',side:0,role:'화력'};
+  assert.equal(rig.draw(g,unit,44,0,1,{heading16:4}),true);
+  assert.equal(drawn.length,17);assert.ok(drawn.every(d=>d.url.includes('U01-view-4-rig.webp')));
+  assert.equal(drawn[0].sx,32);
+  drawn.length=0;
+  assert.equal(rig.draw(g,unit,44,0,-1,{heading16:6}),true);
+  assert.ok(drawn.every(d=>d.url.endsWith('/U-rig.webp')));
+});
