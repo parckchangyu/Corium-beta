@@ -30,7 +30,7 @@ const DistrictArt=(()=>{
   const nativeAssets=()=>typeof globalThis.CoriumGpuDraw?.loadFont==='function';
   function baked(file,flags={}){
     const im=new Image();Object.assign(im,flags);im.decoding='async';
-    im.src='./assets/native-renderer/'+file+'.webp';return im;
+    im.src='./assets/native-renderer/'+file+'.webp?v=1.203';return im;
   }
   function kit(stage){
     const id=sectorFor(stage).terrain;
@@ -110,11 +110,12 @@ const DistrictArt=(()=>{
       if(blocked.has(x+'/'+y)||items.some(v=>Math.abs(v.x-x)+Math.abs(v.y-y)<2))continue;
       // Near the edge of a tile, not its logical centre or the unit's foot anchor.
       const ox=((key>>>7)&1)?.29:-.29,oy=((key>>>11)&1)?.26:-.26;
-      const p=e.point(x+ox,y+oy),size=(12+(key%5))*e.scale;
+      const coastal=k.id==='quay';
+      const p=e.point(x+ox,y+oy),size=(coastal?24+(key%9):12+(key%5))*e.scale;
       items.push({x,y,p,size,frame:frames[key%frames.length]});
       if(items.length===5)break;
     }
-    items.sort((a,b)=>a.p.y-b.p.y);g.save();g.imageSmoothingEnabled=false;g.globalAlpha=.89;
+    items.sort((a,b)=>a.p.y-b.p.y);g.save();g.imageSmoothingEnabled=false;g.globalAlpha=k.id==='quay'?1:.89;
     for(const {p,size,frame} of items)g.drawImage(source,frame*128,384,128,128,p.x-size/2,p.y-size*125/128,size,size);
     g.restore();
   }

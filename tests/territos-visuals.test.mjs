@@ -194,3 +194,24 @@ test('each of 60 miniature rigs has its own source pivots and nonempty atlas reg
     for(const [x,y,w,h,l,t] of frames)assert.ok(x>=0&&y>=0&&w>0&&h>0&&l>=0&&t>=0&&l+w<=312&&t+h<=214);
   }
 });
+
+test('close battle camera centers horizontally without changing the zoom or fit scale',()=>{
+  const world=vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+';TerritosWorld',{atob});
+  for(const [w,h] of [[844,390],[667,375],[1280,720]]){
+    const camera=world.camera(w,h),scene={site:[0,2]};
+    const top=h<535?34:55,bottom=h<535?30:48,left=w<900?60:110,right=w<900?9:23;
+    assert.equal(camera.defaultZoom,1.42);
+    assert.equal(camera.scale,Math.max(.15,Math.min((w-left-right)/960,(h-top-bottom)/520)));
+    const e=world.envFor(w,h,scene,1,false,{zoom:null,dx:0,dy:0,pixelRatio:2});
+    const center=e.gridPoint(3.5,3.5);
+    assert.ok(Math.abs(center.x-w/2)<=.5);
+    assert.ok(center.y>h*.35&&center.y<h*.6);
+    assert.equal(e.zoom,1.42);
+    for(const zoom of [1.42,1.85,2.25]){
+      const view=world.envFor(w,h,scene,1,false,{zoom,dx:0,dy:0});
+      const p=view.gridPoint(3.5,3.5);
+      assert.ok(Math.abs(p.x-w/2)<=.5);
+      assert.equal(view.zoom,zoom);
+    }
+  }
+});

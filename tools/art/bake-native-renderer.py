@@ -239,6 +239,32 @@ def coastal_ground(source,stage):
             d.point((x,y),fill=(128,101,70) if kind==0 else (112,99,61))
             if rng.random()<.34:
                 d.point((x,y-1),fill=(212,185,135) if kind==0 else (175,158,100))
+    # Add readable, low-profile ground clusters rather than single texels.
+    # These details are baked material, never entities or obstacles.
+    for gy in range(8):
+        for gx in range(8):
+            x=gx*64+rng.randrange(14,46)
+            y=gy*64+rng.randrange(14,46)
+            kind=materials[y*512+x]
+            if kind==2:
+                for k in range(rng.randrange(3,6)):
+                    xx=x+rng.randrange(-8,9); yy=y+rng.randrange(-6,7)
+                    for dx,dy in [(-4,-5),(-2,-8),(1,-9),(4,-6)]:
+                        d.line([(xx,yy),(xx+dx,yy+dy)],fill=(79,91,45),width=2)
+                        d.line([(xx,yy-1),(xx+dx,yy+dy)],fill=rng.choice([(143,151,76),(116,132,60),(157,158,83)]),width=1)
+            else:
+                if rng.random()<.72:
+                    for k in range(rng.randrange(2,4)):
+                        xx=x+rng.randrange(-9,10); yy=y+rng.randrange(-7,8)
+                        rx=rng.randrange(3,7); ry=rng.randrange(2,5)
+                        d.polygon([(xx-rx,yy),(xx-rx+2,yy-ry),(xx+rx-2,yy-ry),(xx+rx,yy),(xx+rx-2,yy+ry),(xx-rx+2,yy+ry)],fill=(119,100,78))
+                        d.polygon([(xx-rx+1,yy-1),(xx-rx+3,yy-ry),(xx+rx-2,yy-ry),(xx+rx-1,yy),(xx,yy+ry-1)],fill=(156,142,119))
+                        d.line([(xx-rx+2,yy-ry+1),(xx+rx-2,yy-ry+1)],fill=(193,177,145),width=1)
+                else:
+                    for k in range(3):
+                        yy=y+4*k; length=rng.randrange(9,20)
+                        d.line([(x-length//2,yy),(x,yy-2),(x+length//2,yy-1)],fill=(159,130,86),width=1)
+                        d.line([(x-length//2+1,yy+1),(x,yy-1),(x+length//2,yy)],fill=(204,174,121),width=1)
     return image.convert("RGBA")
 
 def coastal_water(source):
@@ -260,6 +286,13 @@ def coastal_water(source):
         x,y=rng.randrange(5,376),rng.randrange(5,376)
         if im.getpixel((x,y))[1]>80:
             d.line([(x,y),(x+rng.randrange(2,6),y)],fill=rng.choice([(67,156,155),(45,133,141),(104,182,177)]))
+    # Broken crests remain visible even on a compact landscape display.
+    for _ in range(100):
+        x,y=rng.randrange(12,350),rng.randrange(12,370)
+        length=rng.randrange(9,24)
+        if im.getpixel((x,y))[1]>65:
+            d.line([(x,y),(x+length//3,y-1),(x+length-4,y-1),(x+length,y)],fill=(48,129,139),width=2)
+            d.line([(x+2,y-1),(x+length//3,y-2),(x+length-6,y-2)],fill=(91,173,171),width=1)
     return seamless_water(im.convert("RGBA"))
 
 def coastal_wall(source):

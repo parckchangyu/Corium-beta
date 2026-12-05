@@ -1,4 +1,4 @@
-// CORIUM v1.202: native PixiJS 2.5D battlefield renderer.
+// CORIUM v1.203: native PixiJS 2.5D battlefield renderer.
 // Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./assets/native-renderer/';
@@ -72,7 +72,7 @@ globalThis.CoriumPixi=(()=>{
   }
   function source(name){
     if(!sources.has(name)){
-      const im=new Image();im.decoding='async';im.src=ROOT+name+'.webp';sources.set(name,im);
+      const im=new Image();im.decoding='async';im.src=ROOT+name+'.webp?v=1.203';sources.set(name,im);
     }
     return sources.get(name);
   }
@@ -122,6 +122,17 @@ globalThis.CoriumPixi=(()=>{
     const top=Math.floor(Math.min(...corners.map(p=>p.y))/span)*span-span;
     const bottom=Math.ceil(Math.max(...corners.map(p=>p.y))/span)*span+span;
     return {a,b,c,d,left,right,top,bottom,origin:project(e,left,top,-depth),span};
+  }
+  // Motion is independent of cached terrain geometry.
+  function waterMotion(time,width,height,reduced=false){
+    if(reduced)return {x:0,y:0,foamAlpha:0};
+    const t=Number.isFinite(time)?time:0,wrap=(v,n)=>((v%n)+n)%n;
+    return {x:wrap(t*9+3*Math.sin(t*.65),width),y:wrap(t*4.5+2*Math.sin(t*.48),height),
+      foamAlpha:.24+.24*(.5+.5*Math.sin(t*1.7))};
+  }
+  function berthRamps(id){
+    // Coastal carriers hover offshore without artificial timber landings.
+    return id==='quay'?[]:[[1.56,5.44,-.02,.29],[3.18,3.82,.29,.86]];
   }
   function fan(root,tex,points,minX,minY,width,height){
     const uvs=new Float32Array((points.length+1)*2),idx=[];
@@ -185,6 +196,7 @@ globalThis.CoriumPixi=(()=>{
     const reefRoot=new P.Container();back.addChild(reefRoot);
     const reefs=id==='quay'?buildReefs(P,reefRoot,ground,wall,stage):[];
     const contact=new P.Graphics();board.addChild(contact);
+    const shoreWave=new P.Graphics();board.addChild(shoreWave);
     // Each side is a single continuous mesh with a vertically oriented authored rock texture.
     const cliffs=[],segments=12,uvs=new Float32Array((segments+1)*4),indices=[];
     for(let i=0;i<=segments;i++){uvs.set([i/segments,0,i/segments,1],i*4);if(i<segments){const a=i*2;indices.push(a,a+2,a+3,a,a+3,a+1)}}
@@ -195,11 +207,11 @@ globalThis.CoriumPixi=(()=>{
     const lip=new P.Graphics();board.addChild(lip);
     const rampUnderlay=new P.Graphics();board.addChild(rampUnderlay);
     const ramps=[];
-    for(let side=0;side<4;side++)for(const span of (shore?[[1.5,5.5,-.02,.29],[3.10,3.90,.29,.86]]:[[1.56,5.44,-.02,.29],[3.18,3.82,.29,.86]]))ramps.push({side,span,m:mesh(board,dock)});
+    for(let side=0;side<4;side++)for(const span of berthRamps(id))ramps.push({side,span,m:mesh(board,dock)});
     const rampTrim=new P.Graphics();board.addChild(rampTrim);
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
-    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,cliffs,top,topFan,shore,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
+    scene={stage,id,style,back,board,fill,sky,atmosphere,contact,shoreWave,cliffs,top,topFan,shore,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,segments,reefs,waterProjected:false,
       nativeMeshes:1+cliffs.length+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
     return scene;
   }
@@ -208,7 +220,7 @@ globalThis.CoriumPixi=(()=>{
     if(s.id==='quay'){
       const q=waterLayout(e,w,h,s.style.depth),px=s.sky.texture.width/q.span,py=s.sky.texture.height/q.span;
       s.sky.width=(q.right-q.left)*px;s.sky.height=(q.bottom-q.top)*py;
-      s.sky.tileScale.set(1);s.sky.tilePosition.set(0,0);
+      s.sky.tileScale.set(1);
       s.sky.setFromMatrix(new globalThis.PIXI.Matrix(q.a/px,q.b/px,q.c/py,q.d/py,q.origin.x,q.origin.y));
       s.waterProjected=true;updateReefs(s,e);
     }else{
@@ -223,13 +235,15 @@ globalThis.CoriumPixi=(()=>{
     const lower=ring.map(([x,y])=>project(e,x,y,-depth));
     const coast=s.shore?.flatMap(side=>side.slice(0,-1));
     const foot=coast?coast.map(([x,y])=>project(e,3.5+(x-3.5)*1.04,3.5+(y-3.5)*1.04,-depth)):lower;
-    s.contact.clear();
+    s.contact.clear();s.shoreWave.clear();
     const shadow=foot.flatMap(p=>[p.x+5*e.scale,p.y+4*e.scale]);
     s.contact.poly(shadow).fill({color:0x101523,alpha:s.id==='quay'?.42:.25});
     if(s.id==='quay'){
       const xy=foot.flatMap(p=>[p.x,p.y]);
       for(const [color,width,alpha] of [[0x137f90,20,.48],[0x3caaa7,10,.62],[0x96dbd1,4,.65],[0xe0f8e8,1.8,.76]])
         s.contact.poly(xy).stroke({color,alpha,width:Math.max(.65,width*e.scale)});
+      const outer=coast.map(([x,y])=>project(e,3.5+(x-3.5)*1.095,3.5+(y-3.5)*1.095,-depth));
+      s.shoreWave.poly(outer.flatMap(p=>[p.x,p.y])).stroke({color:0xb8eee2,width:Math.max(.85,2.3*e.scale),alpha:.9});
     }
     for(let side=0;side<4;side++){
       const a=ring[side],b=ring[(side+1)%4],m=s.cliffs[side],v=[];
@@ -318,6 +332,11 @@ globalThis.CoriumPixi=(()=>{
     if(!isRecording(g))return false;
     const s=scene,p=e.plane(0,0),key=s.id==='quay'?[stage,w,h,p.x,p.y,e.rotation,e.scale].join('/'):[stage,w,h].join('/');
     if(s.backgroundKey!==key){updateBackground(s,w,h,e);s.backgroundKey=key}
+    if(s.id==='quay'){
+      const motion=waterMotion(time,s.sky.texture.width,s.sky.texture.height,e.reduced);
+      s.sky.tilePosition.set(motion.x,motion.y);
+      s.shoreWave.alpha=motion.foamAlpha;
+    }
     frame.recording.append(s.back);return true;
   }
   function drawBase(g,e){
@@ -361,5 +380,5 @@ globalThis.CoriumPixi=(()=>{
     if(!isRecording(g))return false;
     const current=frame;lastStats={...current.recording.finish(),...vfx.stats()};frames++;lastStage=current.stage;frame=null;reason='';showDisplay();return true;
   }
-  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,artGeometry:Object.freeze({coastalOutline,waterLayout})});
+  return Object.freeze({start,begin,present,dispose,abort:fallback,drawBackground,drawBase,drawGrid,drawVfx,drawLocalVfx,drawSilhouette,active,isRecording,needsLegacy,legacyContext,state,artGeometry:Object.freeze({coastalOutline,waterLayout,waterMotion,berthRamps})});
 })();

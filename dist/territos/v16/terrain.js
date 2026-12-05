@@ -42,7 +42,7 @@ const TerrainArt = (() => {
     const p=e.point(-6,-6),b=e.point(12,-6),c=e.point(-6,12),n=source.naturalWidth;
     const ax=(b.x-p.x)/n,ay=(b.y-p.y)/n,bx=(c.x-p.x)/n,by=(c.y-p.y)/n;
     p.y+=style.depth*e.scale;
-    const scroll=id==='quay'&&!e.reduced?time*.55:0;
+    const scroll=id==='quay'&&!e.reduced?time*6:0;
     g.save();g.imageSmoothingEnabled=false;
     g.beginPath();g.rect(0,0,w,h);
     g.transform(ax,ay,bx,by,p.x+scroll*ax,p.y+scroll*ay);
@@ -91,7 +91,7 @@ const TerrainArt = (() => {
     workerScene=stage;workerReady=false;jobs.clear();
     const token=++serial;
     if(!worker){
-      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200&art=4')}catch{worker=false;return}
+      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.203&art=5')}catch{worker=false;return}
       worker.onerror=()=>{worker?.terminate();worker=false;workerReady=false;jobs.clear()};
       worker.onmessage=({data})=>{
         if(data.token!==serial){for(const p of data.parts||[])p.canvas.close();return}

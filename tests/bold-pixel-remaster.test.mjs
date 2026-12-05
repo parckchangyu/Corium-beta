@@ -137,7 +137,7 @@ test('decoration drawing is deterministic, bounded and never writes simulation s
     a.decorations(c.getContext('2d'),env);
     assert.equal(c.draws.length,5);assert.equal(JSON.stringify(s),before);
     const tiles=c.draws.map(draw=>{
-      const [,sx,sy,sw,sh,x,y,w,h]=draw;assert.equal(sy,384);assert.equal(sw,128);assert.equal(sh,128);assert.ok(sx===0||sx===128);assert.ok(w>=12&&w<=16);
+      const [,sx,sy,sw,sh,x,y,w,h]=draw;assert.equal(sy,384);assert.equal(sw,128);assert.equal(sh,128);assert.ok(sx===0||sx===128);assert.ok(stage<=5?w>=24&&w<=32:w>=12&&w<=16);
       return [Math.round((x+w/2)/100),Math.round((y+w*125/128)/100)];
     });
     const blocked=new Set([...s.mines,...s.obstacles].map(v=>v.join('/')));

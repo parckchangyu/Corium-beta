@@ -228,3 +228,15 @@ test('world-projected coastal water has a stable tile origin and covers the view
     }
   }
 });
+
+test('coastal water scrolls independently, respects reduced motion and removes ramps only at the coast',()=>{
+  const {waterMotion,berthRamps}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  const a=waterMotion(0,384,384),b=waterMotion(2,384,384);
+  assert.notEqual(a.x,b.x);assert.notEqual(a.y,b.y);assert.notEqual(a.foamAlpha,b.foamAlpha);
+  for(const t of [-5,0,1,5000]){
+    const q=waterMotion(t,384,384);assert.ok(q.x>=0&&q.x<384&&q.y>=0&&q.y<384);
+    assert.deepEqual(Object.values(waterMotion(t,384,384,true)),[0,0,0]);
+  }
+  assert.equal(berthRamps('quay').length,0);
+  for(const region of ['quarry','grove','core'])assert.equal(berthRamps(region).length,2);
+});
