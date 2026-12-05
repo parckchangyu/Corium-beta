@@ -75,7 +75,7 @@ globalThis.CoriumPixi=(()=>{
   function source(name){
     if(!sources.has(name)){
       const im=new Image();im.decoding='async';im.onerror=()=>{im.coriumLoadFailed=true};
-      im.src=ROOT+name+'.webp?v=1.211';sources.set(name,im);
+      im.src=ROOT+name+'.webp?v=1.211&ridge=18';sources.set(name,im);
     }
     return sources.get(name);
   }
@@ -330,7 +330,11 @@ globalThis.CoriumPixi=(()=>{
   }
   function tileMesh(root,tex,meta,stage,field){
     const geo=tileGeometry(meta,stage,field?.divisions||1);
-    return {...geo,node:mesh(root,tex,geo.points.length,geo.uvs,geo.indices),count:64};
+    // Orthographic overlap is resolved by elevation, not row-major order.
+    const order=Array.from({length:64},(_,i)=>i).sort((a,b)=>field.tileHeight(a%8,Math.floor(a/8))-field.tileHeight(b%8,Math.floor(b/8)));
+    const chunk=geo.indices.length/64,sorted=new Uint32Array(geo.indices.length);
+    order.forEach((cell,i)=>sorted.set(geo.indices.subarray(cell*chunk,(cell+1)*chunk),i*chunk));
+    return {...geo,indices:sorted,node:mesh(root,tex,geo.points.length,geo.uvs,sorted),count:64};
   }
   function makeReliefLighting(root,tex,tiles,field){
     // A tiny pre-baked light ramp maps the sampled slope into warm light
