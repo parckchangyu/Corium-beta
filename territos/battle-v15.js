@@ -4,7 +4,7 @@ function roundEliteCost(amount){
 // Previously saved LAB snapshots may contain off-grid costs. Menus and battle share this roster.
 for(const unit of UNITS)unit.cost=roundEliteCost(unit.cost);
 FactionRegistry.validate();
-const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:false});
+const $=id=>document.getElementById(id); const c=$('stage'); let ctx=c.getContext('2d',{alpha:true});
 const BATTLE_STEP=.05;
 const CFG={command:30,action:15,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30,counterRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
@@ -36,7 +36,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.142',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.200',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:scenario.sites?.slice() || [0,2],spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -1458,7 +1458,7 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
 function resize() {
   const width = c.clientWidth, height = c.clientHeight;
   if (!width || !height) return false;
-  if (!ctx) ctx = c.getContext('2d',{alpha:false});
+  if (!ctx) ctx = c.getContext('2d',{alpha:true});
   if (!ctx || ctx.isContextLost?.()) return false;
   // Budget only the world surface. Text and controls stay at the device's native density.
   const areaBudget=height<=540?440000:1350000;
@@ -1529,6 +1529,7 @@ function frame(now) {
     frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
+      globalThis.PresentationBridge?.sync(state,stage);
     }
   }
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;

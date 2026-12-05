@@ -2,6 +2,7 @@
 const DistrictArt=(()=>{
   const root='./territos/v17/terrain/regions/';
   const regions=new Map(),grounds=new Map();
+  let regionalSource,coastalSource,inlandSource,inlandFallback;
   const profiles={
     quay:{ambient:'harbor',light:'#b1e9e5',edgeDepth:15},
     quarry:{ambient:'dust',light:'#d0a17c',edgeDepth:24},
@@ -9,23 +10,55 @@ const DistrictArt=(()=>{
     core:{ambient:'shards',light:'#caa6d7',edgeDepth:25}
   };
   function load(file){const image=new Image();image.src=root+file+'.webp?land=4';return image}
-  const loaded=i=>i.complete&&i.naturalWidth>0;
+  const loaded=i=>!!i?.complete&&i.naturalWidth>0;
+  function material(coastal=false){
+    const name=coastal?'coastal-materials-v2':'regional-materials-v2';
+    let source=coastal?coastalSource:regionalSource;
+    if(!source){source=new Image();source.src='./territos/v17/terrain/'+name+'.webp?art=2';if(coastal)coastalSource=source;else regionalSource=source}
+    return source;
+  }
+  function inlandEnvironment(){
+    if(!inlandSource){inlandSource=new Image();inlandSource.src='./territos/v17/terrain/inland-environment-v3.webp?art=4'}
+    if(inlandSource.complete&&!BoldPixelTerrain.validInlandAtlas(inlandSource)){
+      if(!inlandFallback){inlandFallback=new Image();inlandFallback.src='./territos/v17/terrain/inland-environment-v2.webp?art=3'}
+      return inlandFallback;
+    }
+    return inlandSource;
+  }
   function kit(stage){
     const id=sectorFor(stage).terrain;
-    if(!regions.has(id))regions.set(id,{...profiles[id],id,edge:load(id+'-edge'),floor:load(id+'-horizon'),objects:load(id+'-objects')});
+    if(!regions.has(id)){
+      const edge=load(id+'-edge'),floor=load(id+'-horizon'),objects=load(id+'-objects');
+      regions.set(id,{...profiles[id],id,
+        get edge(){const old=BoldPixelTerrain.skin(edge,'edge',id);return (id==='quay'?BoldPixelTerrain.coastalEdge(material(true),old):BoldPixelTerrain.inlandEdge(inlandEnvironment(),old,id))||old},
+        get floor(){return (id==='quay'?BoldPixelTerrain.coastalFloor(material(true)):BoldPixelTerrain.inlandFloor(inlandEnvironment(),id))||BoldPixelTerrain.skin(floor,'floor',id)},
+        get objects(){return BoldPixelTerrain.objectAtlas(objects,id)}
+      });
+    }
     return regions.get(id);
   }
   function ground(stage){
     if(!grounds.has(stage)){
       if(grounds.size===3)grounds.delete(grounds.keys().next().value);
-      const key=String(stage).padStart(2,'0');
-      grounds.set(stage,{paint:load('ground-'+key),relief:load('relief-'+key)});
+      grounds.set(stage,{paint:null,relief:null});
     }
-    return grounds.get(stage).paint;
+    const row=grounds.get(stage);
+    if(row.paint)return row.paint;
+    const id=sectorFor(stage).terrain;
+    let coastal=id==='quay',source=material(coastal);
+    if(coastal&&source.complete&&!BoldPixelTerrain.validAtlas(source)){coastal=false;source=material(false)}
+    if(!source.complete)return source;
+    const texture=BoldPixelTerrain.surface(source,stage,id,coastal);
+    if(texture){row.paint=texture;row.relief=texture}
+    else{
+      const key=String(stage).padStart(2,'0');
+      row.paint=load('ground-'+key);row.relief=load('relief-'+key);
+    }
+    return row.paint;
   }
-  function relief(stage){ground(stage);return grounds.get(stage).relief}
+  function relief(stage){const paint=ground(stage);return grounds.get(stage).relief||paint}
   function ready(stage){const k=kit(stage);return loaded(ground(stage))&&loaded(relief(stage))&&loaded(k.edge)&&loaded(k.objects)&&loaded(k.floor)}
-  function stamp(stage){return Number(loaded(ground(stage)))+2*Number(loaded(kit(stage).edge))+4*Number(loaded(relief(stage)))}
+  function stamp(stage){const k=kit(stage),paint=ground(stage),edge=k.edge;return Number(loaded(paint))+2*Number(loaded(edge))+4*Number(loaded(relief(stage)))+8*Number(!!edge.coriumAuthored)}
   function surface(g,pt,stage){
     const im=ground(stage);if(!loaded(im))return;
     const a=pt(-1.5,-1.5),b=pt(8.5,-1.5),c=pt(-1.5,8.5);
@@ -33,6 +66,37 @@ const DistrictArt=(()=>{
     g.drawImage(im,0,0,640,640);g.restore();
   }
   function edgePoint(side,t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side]}
+  // Low-profile decorative details are selected only from empty interior cells.
+  // They never enter simulation state, and disappear if a later environmental obstacle occupies the tile.
+  const decorCandidates=new Map();
+  const decorFrames={quay:[0,1],quarry:[0,1],grove:[0,1],core:[0,1]};
+  function decorationPlan(stage){
+    if(decorCandidates.has(stage))return decorCandidates.get(stage);
+    const cells=[];
+    for(let y=1;y<=6;y++)for(let x=1;x<=6;x++){
+      const hash=Math.imul(x+17,73856093)^Math.imul(y+31,19349663)^Math.imul(stage+1,83492791);
+      cells.push({x,y,key:hash>>>0});
+    }
+    cells.sort((a,b)=>a.key-b.key);decorCandidates.set(stage,cells);
+    return cells;
+  }
+  function decorations(g,e){
+    const k=kit(e.stage),source=k.edge;
+    if(!loaded(source)||source.naturalWidth<512||source.naturalHeight<512)return;
+    const blocked=new Set([...(e.state?.mines||[]),...(e.state?.obstacles||[])].map(t=>t.join('/')));
+    const frames=decorFrames[k.id]||[0,1],items=[];
+    for(const {x,y,key} of decorationPlan(e.stage)){
+      if(blocked.has(x+'/'+y)||items.some(v=>Math.abs(v.x-x)+Math.abs(v.y-y)<2))continue;
+      // Near the edge of a tile, not its logical centre or the unit's foot anchor.
+      const ox=((key>>>7)&1)?.29:-.29,oy=((key>>>11)&1)?.26:-.26;
+      const p=e.point(x+ox,y+oy),size=(12+(key%5))*e.scale;
+      items.push({x,y,p,size,frame:frames[key%frames.length]});
+      if(items.length===5)break;
+    }
+    items.sort((a,b)=>a.p.y-b.p.y);g.save();g.imageSmoothingEnabled=false;g.globalAlpha=.89;
+    for(const {p,size,frame} of items)g.drawImage(source,frame*128,384,128,128,p.x-size/2,p.y-size*125/128,size,size);
+    g.restore();
+  }
   function prop(g,e,x,y,kind,time,resonant,rock){
     const k=kit(e.stage);
     if(!loaded(k.objects))return false;
@@ -42,7 +106,19 @@ const DistrictArt=(()=>{
     const size=(mine?72:58)*e.scale,p=e.point(x,y),lift=size*125/128;
     g.save();
     g.fillStyle='rgba(8,11,16,.32)';g.beginPath();g.ellipse(p.x+2*e.scale,p.y+2*e.scale,size*.33,size*.116,0,0,Math.PI*2);g.fill();
-    if(mine&&resonant){
+    const native=globalThis.CoriumPixi?.isRecording(g),mineFx={point:p,size,seed,resonant};
+    if(mine&&native)globalThis.CoriumPixi.drawVfx(g,'mine-ground',e,mineFx,time);
+    if(mine&&!native){
+      // Compact violet/green bounce lighting on the ground is anchored to the real mine tile.
+      const pulse=e.reduced?.55:.44+.15*Math.sin(time*2.1+seed);
+      g.save();g.translate(p.x,p.y-2*e.scale);g.scale(e.scale,e.scale*.52);
+      const aura=g.createRadialGradient(0,0,3,0,0,28);
+      aura.addColorStop(0,resonant?'rgba(124,255,181,.42)':'rgba(215,111,255,.48)');
+      aura.addColorStop(.55,resonant?'rgba(68,224,137,.17)':'rgba(154,66,233,.20)');
+      aura.addColorStop(1,'rgba(0,0,0,0)');
+      g.globalAlpha=pulse;g.fillStyle=aura;g.fillRect(-28,-28,56,56);g.restore();
+    }
+    if(mine&&resonant&&!native){
       g.save();g.translate(p.x,p.y);g.scale(e.scale,e.scale*.52);g.lineWidth=2.3;g.strokeStyle='#99ffd2';
       const beat=e.reduced ? .5 : (Math.sin(time*2.3+seed)+1)*.5;
       g.globalAlpha=.46+.30*beat;g.beginPath();g.ellipse(0,0,28+4*beat,28+4*beat,0,0,Math.PI*2);g.stroke();
@@ -56,9 +132,19 @@ const DistrictArt=(()=>{
     g.imageSmoothingEnabled=false;
     g.drawImage(k.objects,frame*128,level*128,128,128,p.x-size/2,p.y-lift,size,size);
     if(mine){
+      if(native)globalThis.CoriumPixi.drawVfx(g,'mine-spark',e,mineFx,time);
       const glow=e.reduced ? .55 : .42+.23*Math.sin(time*1.9+seed);
       g.fillStyle=resonant?'#bbffdb':'#ffdafc';g.globalAlpha=glow;
-      g.fillRect(p.x+size*.065,p.y-lift+size*.20,1.9*e.scale,2.6*e.scale);
+      if(!native)g.fillRect(p.x+size*.065,p.y-lift+size*.20,1.9*e.scale,2.6*e.scale);
+      if(!native&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+        for(let i=0;i<4;i++){
+          const phase=(time*.27+i*.25+seed*.013)%1,angle=i*2.4+seed*.1;
+          g.globalAlpha=Math.sin(phase*Math.PI)*.62;
+          const dx=Math.sin(angle+phase)*size*.24,dy=-(size*.25+phase*size*.59);
+          const px=p.x+dx,py=p.y+dy,unit=Math.max(.8,1.6*e.scale);
+          g.fillRect(Math.round(px),Math.round(py),unit,unit);
+        }
+      }
       if(resonant){
         g.globalAlpha=1;g.textAlign='center';g.font='bold '+Math.max(10,11*e.scale)+'px system-ui';
         g.lineWidth=3*e.scale;g.strokeStyle='#14332f';g.fillStyle='#bdffde';
@@ -87,6 +173,7 @@ const DistrictArt=(()=>{
   function ambient(g,e,time){
     if(e.reduced||globalThis.CORIUM_VIEW?.particles===false)return;
     const {ambient:kind,light}=kit(e.stage),s=e.scale;
+    if(globalThis.CoriumPixi?.drawVfx(g,'ambient',e,{kind,light},time))return;
     g.save();g.fillStyle=light;g.strokeStyle=light;
     const low=globalThis.CORIUM_VIEW?.quality==='low',count=low?4:9;
     for(let i=0;i<count;i++){
@@ -131,5 +218,5 @@ const DistrictArt=(()=>{
     }
     g.restore();
   }
-  return {kit,ground,relief,ready,stamp,surface,prop,crown,ambient};
+  return {kit,ground,relief,ready,stamp,surface,decorations,prop,crown,ambient};
 })();

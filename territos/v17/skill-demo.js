@@ -134,7 +134,16 @@ globalThis.SkillDemo=(()=>{
     const width=c.clientWidth,height=c.clientHeight;if(!width||!height)return;
     const dpr=Math.min(devicePixelRatio||1,2);
     if(c.width!==Math.round(width*dpr)||c.height!==Math.round(height*dpr)){c.width=Math.round(width*dpr);c.height=Math.round(height*dpr)}
-    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#10232c';ctx.fillRect(0,0,width,height);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const renderer=globalThis.CoriumPixi,recording=renderer?.begin(ctx,width,height,0);
+    if(recording){
+      try{paintScene(recording,width,height);if(renderer.present(recording))return}
+      catch(error){renderer.abort(error)}
+    }
+    paintScene(ctx,width,height);
+  }
+  function paintScene(g,width,height){
+    g.fillStyle='#10232c';g.fillRect(0,0,width,height);
     const tall=['SU01','FA02','FB02','SB02'].includes(spec.id);
     const scale=Math.min(width/448,height/(tall?355:296));
     const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+(tall?42:19)*scale+((x-3)+(y-5))*23*scale});
@@ -151,24 +160,27 @@ globalThis.SkillDemo=(()=>{
       const evade=tIsEvade()&&FieldAbilities.valid(0,actor,p,'C09');
       const area=skill&&skill.radius&&attackDistance(target,p)<=skill.radius;
       const dock=type()==='evac'&&inHomeBerth(actor,p),mine=state.mines.some(([mx,my])=>mx===x&&my===y);
-      TerritosWorld.tileLine(ctx,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#426357':aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
+      TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#426357':aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
     }
     if(tIsEvade()&&!attempted){const a=project(actor.x,actor.y);
       for(const p of neighbors(actor.x,actor.y)){if(!FieldAbilities.valid(0,actor,p,'C09'))continue;
-        const b=project(p.x,p.y);ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));ctx.scale(scale,scale);
-        ctx.beginPath();ctx.moveTo(-6,-5);ctx.lineTo(2,0);ctx.lineTo(-6,5);ctx.strokeStyle='#dffff2';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}}
-    const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(ctx,e,u,time,!u.id,false,...state.teams));
-    if(typeof SignatureFX!=='undefined')SignatureFX.field(ctx,e,state,time,objects);
+        const b=project(p.x,p.y);g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.scale(scale,scale);
+        g.beginPath();g.moveTo(-6,-5);g.lineTo(2,0);g.lineTo(-6,5);g.strokeStyle='#dffff2';g.lineWidth=2.5;g.stroke();g.restore()}}
+    const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));
+    if(typeof SignatureFX!=='undefined')SignatureFX.field(g,e,state,time,objects);
     for(const obj of objects.sort((a,b)=>a.depth-b.depth))obj.draw();
-    TerritosWorld.skillArt(ctx,e,state,time);
-    for(const shot of shots)CombatArt.drawStrike(ctx,e,shot);
-    CombatArt.drawParticles(ctx,e,particles);TerritosWorld.passiveArt(ctx,e,state.passiveCues.filter(v=>state.elapsed-v.at<1.1),state.elapsed);
+    TerritosWorld.skillArt(g,e,state,time);
+    if(!globalThis.CoriumPixi?.drawVfx(g,'combat',e,{shots,particles,subtick:Math.max(0,remainder)},time)){
+      for(const shot of shots)CombatArt.drawStrike(g,e,shot);
+      CombatArt.drawParticles(g,e,particles);
+    }
+    TerritosWorld.passiveArt(g,e,state.passiveCues.filter(v=>state.elapsed-v.at<1.1),state.elapsed);
     for(const object of objects)object.drawOverlay?.();
     for(const [u,receipt] of state.damageCues){
       if(state.elapsed-receipt.at>.9)continue;
       const at=project(u.x,u.y),lost=receipt.sacrifice??receipt.amount;
-      ctx.textAlign='center';ctx.font='bold 12px system-ui';ctx.fillStyle='#ffa9a2';
-      ctx.fillText((receipt.sacrifice?'희생 ':'')+(lost?'-'+number(lost):'0'),at.x,at.y-54*scale);
+      g.textAlign='center';g.font='bold 12px system-ui';g.fillStyle='#ffa9a2';
+      g.fillText((receipt.sacrifice?'희생 ':'')+(lost?'-'+number(lost):'0'),at.x,at.y-54*scale);
     }
   }
   function loop(ms){
@@ -212,6 +224,7 @@ globalThis.SkillDemo=(()=>{
   function resume(){cancelAnimationFrame(raf);raf=0;previous=0;wake()}
   document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;previous=0;if(!document.hidden)wake()});
   addEventListener('resize',()=>{if(spec&&state)paint()});
-  addEventListener('pagehide',()=>{cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
+  addEventListener('corium-pixi-ready',()=>{if(spec&&state)paint()});
+  addEventListener('pagehide',()=>{globalThis.CoriumPixi?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
   return {mount,play,reset,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
 })();

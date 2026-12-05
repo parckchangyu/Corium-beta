@@ -11,28 +11,44 @@ const TerrainArt = (() => {
   }
   const floorPatterns=new WeakMap();
   function ocean(g,w,h,time,stage,e){
+    if(globalThis.CoriumPixi?.drawBackground(g,w,h,time,stage,e))return;
     const {style,id,rings}=Landform.mesh(stage),source=DistrictArt.kit(stage).floor;
     g.fillStyle=style.floor;g.fillRect(0,0,w,h);
     if(!ready(source))return;
+    // Distant illustrated scenery is non-colliding. A single crop moves gently with
+    // the camera, while the board and its authored cliff faces remain in world space.
+    if(source.coriumScenic){
+      const n=source.naturalWidth,m=source.naturalHeight,fit=Math.max(w/n,h/m)*1.12;
+      const sw=w/fit,sh=h/fit,turn=(e.rotation||0)*Math.PI/2;
+      const sx=(n-sw)*(.5+.34*Math.sin(turn)),sy=(m-sh)*(.5+.19*Math.cos(turn));
+      g.save();g.imageSmoothingEnabled=false;
+      g.drawImage(source,sx,sy,sw,sh,0,0,w,h);
+      g.fillStyle=id==='quarry'?'rgba(38,25,39,.30)':id==='grove'?'rgba(11,32,38,.32)':'rgba(22,17,39,.29)';
+      g.fillRect(0,0,w,h);g.restore();return;
+    }
     if(!floorPatterns.has(source)){
-      // Reflect the distant floor at texture boundaries; the pattern remains in world coordinates.
+      // Authored coastal water uses a continuous repeat without mirror seams.
+      if(id==='quay')floorPatterns.set(source,g.createPattern(source,'repeat'));
+      else {
+      // Preserve the existing distant terrain fallback for the other sectors.
       const n=source.naturalWidth,tile=document.createElement('canvas');tile.width=tile.height=n*2;
       const ctx=tile.getContext('2d');
       for(let x=0;x<2;x++)for(let y=0;y<2;y++){
         ctx.setTransform(x?-1:1,0,0,y?-1:1,x*2*n,y*2*n);ctx.drawImage(source,0,0,n,n);
       }
       floorPatterns.set(source,g.createPattern(tile,'repeat'));
+      }
     }
     const p=e.point(-6,-6),b=e.point(12,-6),c=e.point(-6,12),n=source.naturalWidth;
     const ax=(b.x-p.x)/n,ay=(b.y-p.y)/n,bx=(c.x-p.x)/n,by=(c.y-p.y)/n;
     p.y+=style.depth*e.scale;
     const scroll=id==='quay'&&!e.reduced?time*.55:0;
-    g.save();
+    g.save();g.imageSmoothingEnabled=false;
     g.beginPath();g.rect(0,0,w,h);
     g.transform(ax,ay,bx,by,p.x+scroll*ax,p.y+scroll*ay);
     g.fillStyle=floorPatterns.get(source);g.fill();g.restore();
     // Only this diffuse atmosphere is screen-space.
-    g.fillStyle=id==='quay'?'rgba(16,61,75,.15)':id==='core'?'rgba(51,44,66,.27)':
+    g.fillStyle=id==='quay'?'rgba(16,61,75,.05)':id==='core'?'rgba(51,44,66,.27)':
         id==='grove'?'rgba(55,76,70,.27)':'rgba(95,67,57,.30)';g.fillRect(0,0,w,h);
     // Project the island's footprint onto the lower floor. The contact shade turns with the coast.
     const toe=rings[3].map(v=>e.plane(v.x,v.y));
@@ -45,6 +61,17 @@ const TerrainArt = (() => {
       g.closePath();g.fillStyle='rgba(12,18,25,.12)';g.fill();
     }
     g.restore();
+  }
+  // Paint the exact 8×8 tactical picking plane independently of the rotating terrain cache.
+  function grid(g,e){
+    if(globalThis.CoriumPixi?.drawGrid(g,e))return;
+    if(typeof e.gridPoint!=='function')return;
+    const id=region(e.stage);g.save();g.lineWidth=Math.max(.65,.92*e.scale);
+    g.strokeStyle=id==='quay'?'rgba(77,49,48,.43)':id==='quarry'?'rgba(65,27,32,.45)':id==='grove'?'rgba(21,32,26,.46)':'rgba(179,148,204,.24)';
+    g.beginPath();for(let i=0;i<=8;i++){
+      const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),d=e.gridPoint(7.5,v);
+      g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.moveTo(c.x,c.y);g.lineTo(d.x,d.y);
+    }g.stroke();g.restore();
   }
   let cachedStage,loadedStamp;
   const bases=new Map();
@@ -64,7 +91,7 @@ const TerrainArt = (() => {
     workerScene=stage;workerReady=false;jobs.clear();
     const token=++serial;
     if(!worker){
-      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.141')}catch{worker=false;return}
+      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200&art=4')}catch{worker=false;return}
       worker.onerror=()=>{worker?.terminate();worker=false;workerReady=false;jobs.clear()};
       worker.onmessage=({data})=>{
         if(data.token!==serial){for(const p of data.parts||[])p.canvas.close();return}
@@ -104,11 +131,12 @@ const TerrainArt = (() => {
     }
     const residual=(e.rotation-source/32)*Math.PI/2,c=Math.cos(residual),s=Math.sin(residual);
     for(const part of parts){
-      g.save();g.translate(center.x,center.y-part.z*scale);g.scale(scale,scale);
+      g.save();g.imageSmoothingEnabled=false;g.translate(center.x,center.y-part.z*scale);g.scale(scale,scale);
       g.transform(c,-s*23/42,s*42/23,c,0,0);g.drawImage(part.canvas,part.x,part.y+part.z);g.restore();
     }
   }
   function base(g,e){
+    if(globalThis.CoriumPixi?.drawBase(g,e))return;
     const {stage,rotation=0,scale}=e,center=e.plane(3.5,3.5),kit=DistrictArt.kit(stage);
     const stamp=DistrictArt.stamp(stage);
     if(cachedStage!==stage||loadedStamp!==stamp){
@@ -134,7 +162,8 @@ const TerrainArt = (() => {
       bases.set(key,{canvas,x,y,width:canvas.width/density,height:canvas.height/density});
     }
     const bake=bases.get(key);
-    g.drawImage(bake.canvas,center.x+bake.x*scale,center.y+bake.y*scale,bake.width*scale,bake.height*scale);
+    g.save();g.imageSmoothingEnabled=false;
+    g.drawImage(bake.canvas,center.x+bake.x*scale,center.y+bake.y*scale,bake.width*scale,bake.height*scale);g.restore();
   }
   // Crown pixels of the three 156×144 mineral atlas frames, relative to the tile anchor.
   const mineralTips=[[-8,-49],[8,-49],[-4,-58]];
@@ -221,5 +250,5 @@ const TerrainArt = (() => {
     }
     g.restore();
   }
-  return Object.freeze({ocean,base,prop,mineCrown,ambient:DistrictArt.ambient});
+  return Object.freeze({ocean,base,grid,prop,mineCrown,decorations:DistrictArt.decorations,ambient:DistrictArt.ambient});
 })();

@@ -436,7 +436,7 @@ const ShipArt = (() => {
       beam([u,v,z],[u,v,z+7],.66,colors.mid);
       beam([u-3,v-1.5,z+7.5],[u+2.8,v+2.3,z+8.5],1.8,colors.roof,'plate',8);
     }
-    ctx.putImageData(image,0,0);
+    ctx.putImageData(image,0,0);canvas.coriumStaticSprite=true;canvas.coriumSpriteKind='carrier';
     return canvas;
   }
 
@@ -474,10 +474,14 @@ const ShipArt = (() => {
       g.globalCompositeOperation='destination-out';patch([[-4,-1],[-1,-3],[1,-1],[4,-2],[2,1],[-1,2]],'#000');
       g.restore();
     }
-    scars.set(sprite,{stage,image});return image;
+    image.coriumStaticSprite=true;image.coriumSpriteKind='carrier';scars.set(sprite,{stage,image});return image;
   }
   function ejectFragments(ctx,at,hits,clock,reduced,id){
     if(globalThis.CORIUM_VIEW?.particles===false)return;
+    if(globalThis.CoriumPixi?.isRecording(ctx)){
+      const items=[];for(const hit of hits){const age=clock-hit.at;if(age<0||age>=.72)continue;const t=age/.72,[u,v,z]=breaks[(hit.serial-1)%breaks.length],[cx,cy]=at(u,v,z),count=reduced?1:globalThis.CORIUM_VIEW?.quality==='low'?3:5;for(let i=0;i<count;i++){const a=hit.serial*1.73+i*2.4,r=(reduced?6:24+i*4)*t;items.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r*.47+(reduced?4:32)*t*t-19*Math.sin(t*Math.PI),t,angle:a+t*(reduced?0:2),crystal:hit.lost>0&&i%2===0})}}
+      globalThis.CoriumPixi.drawLocalVfx(ctx,'ship-fragments',{items,reduced,faction:id},clock);return;
+    }
     for(const hit of hits){
       const age=clock-hit.at;if(age<0||age>=.72)continue;
       const t=age/.72,[u,v,z]=breaks[(hit.serial-1)%breaks.length],[cx,cy]=at(u,v,z);
@@ -534,7 +538,9 @@ const ShipArt = (() => {
       path(ground,'rgba(2,13,24,.50)',true);
       path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
     }
-    if(!reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+    const native=globalThis.CoriumPixi?.isRecording(ctx);
+    if(native&&!reduced&&globalThis.CORIUM_VIEW?.particles!==false){const items=[];for(let j=0;j<(globalThis.CORIUM_VIEW?.quality==='low'?2:5);j++){const f=(clock*(.46+thrust*.7)+j*.37)%1,[x,y]=at(-54+j*22,-13,-20);items.push({x,y,f})}globalThis.CoriumPixi.drawLocalVfx(ctx,'ship-wake',{items,reduced,faction:id,overSea,thrust,worn:1-integrity},clock)}
+    if(!native&&!reduced&&globalThis.CORIUM_VIEW?.particles!==false){
       const worn=1-integrity;
       for(let j=0;j<(globalThis.CORIUM_VIEW?.quality==='low'?2:5);j++){
         const f=(clock*(.46+thrust*.7)+j*.37)%1,[x,y]=at(-54+j*22,-13,-20);
@@ -554,7 +560,8 @@ const ShipArt = (() => {
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
     const jets=id==='union'?[[-48,-26],[-48,26],[38,-26],[38,26]]:id==='black_comet'?[[-45,-26],[45,24]]:[[-32,13],[32,-13]];
     const plume=id==='astra'?'127,244,165':id==='black_comet'?'255,163,75':'89,219,250';
-    for(const [u,v] of jets){
+    if(native){const items=jets.map(([u,v])=>{const [x,y]=at(u,v,-2.8);return {x,y,length:17+thrust*13+2.6*Math.sin(clock*6+u)-bob*.20}});globalThis.CoriumPixi.drawLocalVfx(ctx,'ship-plume',{items,reduced,faction:id},clock)}
+    else for(const [u,v] of jets){
       const [px,py]=at(u,v,-2.8),length=17+thrust*13+2.6*Math.sin(clock*6+u)-bob*.20;
       const light=ctx.createLinearGradient(px,py,px,py+length);
       light.addColorStop(0,'rgba('+plume+',.91)');light.addColorStop(.48,'rgba('+plume+',.44)');light.addColorStop(1,'rgba('+plume+',0)');
@@ -571,7 +578,8 @@ const ShipArt = (() => {
       path(door,'#17242b',true);const lamp=at(-5,2,22);
       ctx.fillStyle=side?'#ffd498':'#caffd9';ctx.fillRect(lamp[0]-4,lamp[1],8*hatch,1.8);
     }
-    for(const [u,v] of jets){
+    if(native){const items=jets.filter(([u,v])=>v*a>=0).map(([u,v])=>{const [x,y]=at(u,v,-4.5);return {x,y}});globalThis.CoriumPixi.drawLocalVfx(ctx,'ship-flare',{items,reduced,faction:id},clock)}
+    else for(const [u,v] of jets){
       if(v*a<0)continue;
       const [px,py]=at(u,v,-4.5);
       const flare=ctx.createRadialGradient(px,py+1,0,px,py+1,6);
@@ -579,7 +587,8 @@ const ShipArt = (() => {
       ctx.fillStyle=flare;ctx.fillRect(px-6,py-5,12,12);
       ctx.fillStyle=id==='astra'?'#daffd9':id==='union'?'#c6fbff':'#fff1b8';ctx.fillRect(px-1.9,py,3.8,1.3);
     }
-    if(sinking>0&&!reduced){
+    if(native&&sinking>0&&!reduced){const items=[];for(let j=0;j<5;j++){const f=(sinking-j*.12)/.48;if(f<=0||f>=1)continue;const [x,y]=at(-61+29*j,(j%2-.5)*15,21);items.push({x,y,f,r:Math.sin(f*Math.PI)*(13+j%3*4),seed:j})}globalThis.CoriumPixi.drawLocalVfx(ctx,'ship-sink',{items,reduced,faction:id},clock)}
+    else if(sinking>0&&!reduced){
       for(let j=0;j<5;j++){
         const f=(sinking-j*.12)/.48;if(f<=0||f>=1)continue;
         const [x,y]=at(-61+29*j,(j%2-.5)*15,21);

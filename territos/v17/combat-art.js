@@ -142,7 +142,7 @@ const CombatArt = (() => {
         const t=clamp(age/1.12),fleet=body.faction;
         g.save();g.scale(s,s);g.globalAlpha*=1-t;
         const count=body.id?8:3;
-        for(let i=0;i<count;i++){
+        if(!globalThis.CoriumPixi?.drawLocalVfx(g,'death-fragments',{t,faction:fleet,elite:!!body.id,direction,reduced:e.reduced,seed:body.at*1000},now))for(let i=0;i<count;i++){
           const a=i*2.4,dx=Math.cos(a)*(4+t*(body.id?21:9)),dy=Math.sin(a)*t*9;
           const rise=Math.sin(t*Math.PI)*(6+(i%4)*6),x=dx+direction*t*6,y=dy-rise;
           g.fillStyle=(colors[fleet]||colors.union)[i%2];

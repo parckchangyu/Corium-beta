@@ -19,13 +19,13 @@ const TerritosWorld = (() => {
   function camera(w,h,showcase=false) {
     if(showcase){
       const compact=h<530, left=w*(compact ? .33 : .35);
-      return {x:left+(w-left)*.5,y:h*.51+6,scale:Math.max(.15,Math.min((w-left)*.97/720,h*.91/455))};
+      const scale=Math.max(.15,Math.min((w-left)*.96/960,h*.91/520));
+      return {x:left+(w-left)*.5,y:h*.5-43*scale,scale};
     }
     const top=h<535?34:55,bottom=h<535?30:48,left=w<900?60:110,right=w<900?9:23;
-    const scale = Math.max(.15, Math.min((w-left-right)/733, (h-top-bottom)/440));
-    // The 8×8 isometric deck spans 672 by 368 world pixels.
-    const closeScale = Math.min(w * .88 / 672, h * 1.05 / 368);
-    return {x:w*.52, y:(h+top-bottom)*.5+9, scale, defaultZoom:Math.max(1,Math.min(2.25,closeScale/scale))};
+    // Fit the complete diorama rather than enlarging its top until the cliffs are cropped.
+    const scale=Math.max(.15,Math.min((w-left-right)/960,(h-top-bottom)/520));
+    return {x:(left+w-right)*.5,y:(top+h-bottom)*.5-50*scale,scale,defaultZoom:1};
   }
   function envFor(w,h,scene,number,showcase,cam,time=scene.elapsed||0) {
     const fit=camera(w,h,showcase),leg=scene.voyages?.[0],age=leg?time-leg.at:Infinity;
@@ -143,6 +143,7 @@ const TerritosWorld = (() => {
     if(!(age>=0&&age<.27))return;
     const t=age/.27;
     g.save();g.translate(p.x+tip.x,p.y+tip.y);g.scale(scale*dir,scale);g.globalAlpha=1-t*t;
+    if(globalThis.CoriumPixi?.drawLocalVfx(g,'mining-chips',{age},age)){g.restore();return}
     for(let i=0;i<3;i++){
       const x=(i-1)*7*t,y=-Math.sin(Math.PI*t)*(3+i*1.8)+t*t*2;
       g.fillStyle=['#d6a2f0','#ffe6ff','#9a86b9'][i];
@@ -156,6 +157,7 @@ const TerritosWorld = (() => {
     const f=ease(t);
     g.save();g.translate(p.x+f*(ship.x-p.x),p.y-10*s*(1-t)+f*(ship.y-p.y)-9*s*Math.sin(t*Math.PI));
     g.scale(s,s);g.globalAlpha=1-t*t;
+    if(globalThis.CoriumPixi?.drawLocalVfx(g,'ore-transfer',{age},age)){g.restore();return}
     g.fillStyle='#b469cb';g.beginPath();g.moveTo(-4,0);g.lineTo(0,-5);g.lineTo(4,-1);g.lineTo(0,4);g.closePath();g.fill();
     g.fillStyle='#ffe1fc';g.fillRect(0,-3,2,3);g.restore();
   }
@@ -402,6 +404,12 @@ const TerritosWorld = (() => {
     for(const cue of current.skillCues||[])CombatArt.drawSkill(g,e,cue,time);
   }
   function regionEffects(g,e,current,time){
+    if(globalThis.CoriumPixi?.isRecording(g)){
+      const carriers=[0,1].map(side=>({side,point:pose(e,side),hit:current.hullHits[side],
+        integrity:current.carrierHP[side]/current.carrierMaxHP,
+        target:!!(selection?.live&&!selection.side&&selection.mode==='attack'&&side===1&&carrierAim(selection,1))}));
+      if(globalThis.CoriumPixi.drawVfx(g,'region',e,{cues:current.environment?.cues||[],carriers,ended:current.phase==='ended',elapsed:current.elapsed},time))return;
+    }
     const s=e.scale;g.save();
     for(const c of current.environment?.cues||[]){
       const age=time-c.at,fall=c.type==='fall',t=(age-(fall&&!e.reduced ? .32 : 0))/.78;
@@ -522,7 +530,25 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
+  function passiveLabels(g,e,cues,time){
+    const s=e.scale;
+    for(const c of cues){
+      const age=time-c.at;if(age<0||age>=1.1)continue;
+      const t=age/1.1,p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
+      if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
+      const role=RolePassives.get(c.unit.role),isRole=role&&role.id===c.type;
+      if(isRole&&c.type==='sacrifice')continue;
+      const label=isRole?(c.type==='aid'?'+'+Math.round(c.amount):role.name):c.type==='cooperation'?'협동 +'+Number((100*c.amount).toFixed(2))+'%':c.label||((c.type==='plunder'?'◆ +':'+')+Math.round(c.amount));
+      const place=isRole?p:q,y=place.y-(isRole?42+6*t:39+9*t)*s;
+      g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineWidth=3*s;g.strokeStyle='#102637';
+      g.fillStyle=passiveDirection[c.type]?.[1]||'#b9f4ff';g.strokeText(label,place.x,y);g.fillText(label,place.x,y);g.restore();
+    }
+  }
   function passiveArt(g,e,cues,time){
+    if(globalThis.CoriumPixi?.isRecording(g)){
+      const visual=cues.map(c=>({x:c.x,y:c.y,type:c.type,at:c.at,owner:CombatArt.position(c.unit,time),protectedAt:c.protectedAt}));
+      if(globalThis.CoriumPixi.drawVfx(g,'passive',e,visual,time)){passiveLabels(g,e,cues,time);return}
+    }
     for(const c of cues){
       const t=clamp((time-c.at)/1.1),p=e.point(c.x,c.y),at=CombatArt.position(c.unit,time),q=e.point(at.x,at.y);
       if(q.x<0||q.x>g.canvas.clientWidth||q.y<0||q.y>g.canvas.clientHeight)continue;
@@ -605,13 +631,23 @@ const TerritosWorld = (() => {
   }
   function render(g,w,h,scene,number,cam,time,showcase) {
     if(!(w>1&&h>1))return;
+    const renderer=globalThis.CoriumPixi;
+    const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;
+    const recording=renderer?.begin(g,w,h,number);
+    if(recording){
+      try{paintWorld(recording,w,h,scene,number,cam,time,showcase,presentation);if(renderer.present(recording))return}
+      catch(error){renderer.abort(error)}
+    }
+    paintWorld(g,w,h,scene,number,cam,time,showcase,presentation);
+  }
+  function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
-    const e=showcase?terrain:tacticalView(terrain);
+    const e=tacticalView(terrain);
     TerrainArt.ocean(g,w,h,time,number,terrain);
-    if(sectorFor(number).terrain==='quay'){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
+    if(sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
       const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
@@ -624,6 +660,8 @@ const TerritosWorld = (() => {
     });
     for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.base(g,terrain);
+    TerrainArt.decorations?.(g,e);
+    TerrainArt.grid?.(g,e);
     TerrainArt.ambient(g,terrain,time);
     if(!showcase){
       for(const side of [0,1]){
@@ -739,10 +777,13 @@ const TerritosWorld = (() => {
     }
     const objects=[];
     if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.field(g,e,current,time,objects);
-    const env=current.environment,resonantMine=env?.current!=null?current.mines[env.current]:null;
-    for(const [kind,tiles] of [['mine',current.mines],['obstacle',current.obstacles]])for(const tile of tiles){
+    const env=current.environment,visualMap=presentation?.map;
+    const visualMines=visualMap?.mines??current.mines,visualObstacles=visualMap?.obstacles??current.obstacles;
+    const activeMine=visualMap?visualMap.activeMine:env?.current;
+    const resonantMine=activeMine!=null?visualMines[activeMine]:null;
+    for(const [kind,tiles] of [['mine',visualMines],['obstacle',visualObstacles]])for(const tile of tiles){
       const [x,y]=tile;
-      const rock=kind==='obstacle'&&env?.rocks.find(r=>r.x===x&&r.y===y);
+      const rock=kind==='obstacle'&&(visualMap?.rocks??env?.rocks??[]).find(r=>r.x===x&&r.y===y);
       objects.push({depth:e.point(x,y).y,draw:()=>{
         if(!rock){TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine);return}
         g.save();
@@ -777,11 +818,13 @@ const TerritosWorld = (() => {
         g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f3f6e7';g.font='bold 12px system-ui';g.fillText('ABCD'[site],0,.3);g.restore();
       }
       for(const cp of current.boarders||[])returnToken(g,e,cp,time);
-      for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
-      CombatArt.drawParticles(g,e,particles,time-current.elapsed);
+      if(!globalThis.CoriumPixi?.drawVfx(g,'combat',e,{shots,particles,subtick:time-current.elapsed},time)){
+        for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
+        CombatArt.drawParticles(g,e,particles,time-current.elapsed);
+      }
       skillArt(g,e,current,time);
       passiveArt(g,e,current.passiveCues,time);
-      deliveryArt(g,e,current.deliveryCues,time);
+      deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
       for(const object of objects)object.drawOverlay?.();
       commandMarks(g,e,current,time);
       for(const [unit,hit] of current.damageCues||[]){
@@ -803,7 +846,7 @@ const TerritosWorld = (() => {
         if(hit.protected)drawLoss(0);
         g.restore();
       }
-      regionEffects(g,e,current,time);
+      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);
       skillLabels(g,e,current,time,w,h);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
