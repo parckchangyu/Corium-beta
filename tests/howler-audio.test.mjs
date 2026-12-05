@@ -4,9 +4,9 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
 const code=readFileSync(new URL('../dist/territos/v17/sound.js',import.meta.url),'utf8');
-function fixture(){
+function fixture(manifest=null){
   let time=1000,sequence=0,hidden=false,inMatch=false,portrait=false;
-  const timers=new Map(),rafs=new Map(),instances=[],storage=new Map();
+  const timers=new Map(),rafs=new Map(),instances=[],storage=new Map(),documentEvents=new Map(),windowEvents=new Map();
   class Howl {
     constructor(options){
       this.options=options;this.ids=new Map();this.listeners=[];this.destroyed=false;this._webAudio=false;
@@ -32,14 +32,14 @@ function fixture(){
     stereo(value,id){const row=this.ids.get(id);if(row)row.pan=value}
   }
   const ctx=vm.createContext({Howl,Howler:{noAudio:false,usingWebAudio:false,volume(){}},
-    btoa,console,performance:{now:()=>time},
+    btoa,console,performance:{now:()=>time},fetch:manifest?async()=>({ok:true,json:async()=>manifest}):undefined,
     setTimeout(fn,ms){const id=++sequence;timers.set(id,{at:time+ms,fn});return id},
     clearTimeout:id=>timers.delete(id),
     requestAnimationFrame(fn){const id=++sequence;rafs.set(id,fn);return id},
     cancelAnimationFrame:id=>rafs.delete(id),
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
-    document:{get hidden(){return hidden},getElementById(){return {classList:{contains:()=>inMatch}}},addEventListener(){}},
-    window:{addEventListener(){},matchMedia:()=>({matches:portrait})},
+    document:{get hidden(){return hidden},getElementById(){return {classList:{contains:()=>inMatch}}},addEventListener:(k,fn)=>documentEvents.set(k,fn)},
+    window:{addEventListener:(k,fn)=>windowEvents.set(k,fn),matchMedia:()=>({matches:portrait})},
     mute:false,state:{phase:'command',pause:false},stage:1,sectorFor:n=>({music:['first-light','violet-tide','oxide-freight','sapwood-echo','core-watcher'][n%5]}),
     CORIUM_VIEW:{sfxVolume:100,musicVolume:100}
   });
@@ -52,7 +52,7 @@ function fixture(){
     }
     time=end;const jobs=[...rafs.values()];rafs.clear();for(const fn of jobs)fn(time);
   }
-  return {api,ctx,advance,instances,timers,setMatch:v=>{inMatch=v},setHidden:v=>{hidden=v},setPortrait:v=>{portrait=v}};
+  return {api,ctx,advance,instances,timers,documentEvents,windowEvents,setMatch:v=>{inMatch=v},setHidden:v=>{hidden=v},setPortrait:v=>{portrait=v}};
 }
 test('Howler cue bank preserves sprite geometry, pan, pitch, volume and cancellation of layered tails',async()=>{
   const f=fixture(),{sound}=f.api;assert.equal(sound.play('deploy'),false);
@@ -105,4 +105,78 @@ test('Howler BGM authorizes on gesture, crossfades at most two tracks and resume
 test('legacy simulation can evaluate audio hooks without Howler or a browser context',()=>{
   const f=fixture();delete f.ctx.Howl;delete f.ctx.Howler;
   assert.equal(f.api.sound.play('select'),false);f.api.music.update();assert.equal(f.api.sound.status().available,false);
+});
+
+test('camera-space pan and distance are bounded; elite priority keeps distant cues audible',async()=>{
+  const f=fixture(),{sound}=f.api;
+  const left=sound.spatial({x:80,y:150,width:800,height:400}),right=sound.spatial({x:720,y:150,width:800,height:400});
+  assert.ok(left.pan<0&&right.pan>0);assert.equal(left.gain,right.gain);
+  const near=sound.spatial({x:400,y:312,width:800,height:400}),far=sound.spatial({x:400,y:20,width:800,height:400});
+  assert.ok(near.gain>far.gain);assert.equal(near.gain,1);
+  assert.ok(sound.spatial({x:1600,y:-100,width:800,height:400},5).gain>=.72);
+  assert.equal(sound.spatial(.4).gain,1);assert.equal(sound.spatial(null).world,false);
+  await sound.unlock();sound.play('hit',{x:80,y:150,width:800,height:400});
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const row=[...bank.ids.values()].at(-1);
+  assert.equal(row.pan,left.pan);assert.ok(row.volume<.85);assert.equal(sound.status().lastSpatial.world,true);
+});
+const sampleManifest=()=>({schema:1,assets:{
+  custom:{file:'assets/audio/sfx/test-impact.mp3',sha256:'a'.repeat(64),duration:.5,rightsRecord:'unit fixture only'}
+},cues:{'cin/C01/impact':{main:{asset:'custom',gain:.8,rate:1.1,delayMs:0},
+  accent:{asset:'custom',gain:.2,rate:1,delayMs:50}}}});
+test('SFX replacement catalog validates local assets and layers, and overrides are actually played',async()=>{
+  const manifest=sampleManifest(),f=fixture(manifest),{sound}=f.api;
+  assert.ok(sound.validateManifest(manifest));
+  for(const file of ['https://example.invalid/audio.mp3','assets/audio/sfx/../x.mp3']){
+    const bad=sampleManifest();bad.assets.custom.file=file;assert.throws(()=>sound.validateManifest(bad),/Invalid sound asset/);
+  }
+  const unknown=sampleManifest();unknown.cues['cin/C01/impact'].main.asset='missing';
+  assert.throws(()=>sound.validateManifest(unknown),/Invalid sound layer/);
+  const delayed=sampleManifest();delayed.cues['cin/C01/impact'].main.delayMs=10;
+  assert.throws(()=>sound.validateManifest(delayed),/Invalid sound layer/);
+  await sound.unlock();await sound.loadManifest();
+  assert.equal(sound.status().overrides,1);
+  assert.equal(sound.play('cin/C01/impact',.25),true);
+  const custom=f.instances.find(h=>h.options.src[0].includes('test-impact.mp3'));
+  const body=[...custom.ids.values()][0];assert.equal(body.rate,1.1);assert.equal(body.pan,.25);assert.equal(body.volume,.8);
+  f.advance(60);assert.equal(sound.status().customPlayed,2);assert.equal(sound.status().activeLayers,2);
+  sound.silence();assert.equal(sound.status().activeLayers,0);
+});
+test('priority reserves actual sound layers and confirmed skill contact is not starved by work cues',async()=>{
+  const f=fixture(),{sound}=f.api;await sound.unlock();
+  for(const k of ['mineHit','pickup','haul','passive/linked'])assert.ok(sound.play(k));
+  assert.ok(sound.play('cin/C07/contact'));assert.ok(sound.play('cin/C06/heal'));
+  sound.silence();
+  for(let i=0;i<16;i++)assert.ok(sound.play('select'));
+  assert.ok(sound.play('ultimate/union/release'));assert.equal(sound.status().activeVoices,16);
+  assert.ok(sound.status().activeLayers<=24);
+});
+test('overlapping music ducks keep the stronger event and recover without changing the original track',async()=>{
+  const f=fixture(),{sound,music}=f.api;await sound.unlock();music.update(true);f.advance(0);f.advance(1500);
+  const track=f.instances.find(h=>h.options.loop),id=[...track.ids.keys()][0];
+  assert.ok(track.options.src[0].endsWith('beyond-the-unknown.m4a'));
+  music.duck(.4,750);f.advance(80);assert.equal(music.status().duckWeight,.4);
+  music.duck(.78,260);f.advance(100);assert.equal(music.status().duckWeight,.4);
+  f.advance(1000);assert.equal(music.status().duckWeight,1);assert.equal(track.ids.size,1);assert.equal(track.playing(id),true);
+});
+test('pagehide clears pending combat layers, pageshow restores the same music ID, pause works with music disabled',async()=>{
+  const f=fixture(),{sound,music}=f.api;await sound.unlock();music.update(true);f.advance(0);f.advance(1500);
+  const track=f.instances.find(h=>h.options.loop),id=[...track.ids.keys()][0];
+  assert.ok(sound.play('cin/C01/release'));f.windowEvents.get('pagehide')();
+  assert.equal(sound.status().activeVoices,0);assert.equal(track.playing(id),false);assert.equal(sound.play('hit'),false);
+  f.windowEvents.get('pageshow')();f.advance(0);assert.equal(track.playing(id),true);assert.equal(track.ids.size,1);
+  f.setMatch(true);music.update();f.advance(0);music.setEnabled(false);
+  assert.ok(sound.play('cin/C01/release'));f.ctx.state.pause=true;music.update();
+  assert.equal(sound.status().activeVoices,0);assert.equal(sound.play('hit'),false);
+  f.ctx.state.pause=false;music.update();assert.ok(sound.play('hit'));
+});
+test('explicit WebAudio interruption cancels tails and resumes the already-authorized context',async()=>{
+  const f=fixture(),{sound,music}=f.api,events=new Map();let resumes=0;
+  const audioCtx={state:'running',addEventListener:(k,fn)=>events.set(k,fn),resume(){resumes++;this.state='running';return Promise.resolve()}};
+  f.ctx.Howler.ctx=audioCtx;
+  await sound.unlock();music.update(true);f.advance(0);f.advance(1500);
+  assert.ok(sound.play('cin/C01/release'));audioCtx.state='interrupted';events.get('statechange')();
+  assert.equal(sound.status().activeVoices,0);assert.equal(resumes,1);
+  await sound.resume();await Promise.resolve();f.advance(0);
+  assert.equal(audioCtx.state,'running');assert.ok(sound.status().resumeAttempts>=1);
 });

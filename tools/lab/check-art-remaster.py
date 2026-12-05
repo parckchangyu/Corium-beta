@@ -151,7 +151,7 @@ def run(page, base, output, require_pixi=False):
     page.locator("#masterBtn").tap()
     page.locator("#menuStages").tap()
     # Real Howler playback, not just simulated calls. A trusted tap above unlocks mobile audio.
-    page.wait_for_function("""()=>globalThis.CoriumAudio?.state().sfx.bank==='loaded'""",timeout=30000)
+    page.wait_for_function("""()=>{const s=globalThis.CoriumAudio?.state().sfx;return s?.bank==='loaded'&&s.manifestReady}""",timeout=30000)
     audio=page.evaluate("""()=>{FieldSound.silence();const before=CoriumAudio.state().sfx.played;
         const ok=FieldSound.play('cin/C01/release',-.45);return {ok,before,after:CoriumAudio.state().sfx}}""")
     if not audio["ok"] or audio["after"]["played"]<=audio["before"] or audio["after"]["activeVoices"]>16:
@@ -162,6 +162,7 @@ def run(page, base, output, require_pixi=False):
     audio_state=page.evaluate("()=>CoriumAudio.state()")
     assert audio_state["sfx"]["engine"]=="howler" and audio_state["sfx"]["version"]=="2.2.4"
     assert audio_state["sfx"]["activeVoices"]<=16 and len(audio_state["music"]["tracks"])<=2
+    assert audio_state["sfx"]["layerBudget"]==24 and audio_state["sfx"]["manifestReady"]
     (output/"howler-audio-summary.json").write_text(json.dumps(audio_state,ensure_ascii=False,indent=2),encoding="utf-8")
     print("Howler real cue and BGM playback verified; voice and track budgets passed.",flush=True)
     summary = []
@@ -241,6 +242,15 @@ def run(page, base, output, require_pixi=False):
                 return {id,events:event.events.length,round:state.round,phase:state.phase};
             }""", action["id"])
             page.wait_for_function("""()=>{const r=CoriumPixi.state();return r.directDisplay&&r.nativeByKind.elite>0&&r.nativePrimitives>0&&r.rasterSlices===0}""",timeout=30000)
+            spatial=page.evaluate("""()=>{
+                const cells=Array.from({length:64},(_,i)=>({x:i%8,y:Math.floor(i/8)}));
+                const env=viewEnv();cells.sort((a,b)=>env.point(a.x,a.y).x-env.point(b.x,b.y).x);
+                FieldSound.silence();audio('hit',cells[0]);const left=CoriumAudio.state().sfx.lastSpatial;
+                FieldSound.silence();audio('hit',cells.at(-1));const right=CoriumAudio.state().sfx.lastSpatial;
+                FieldSound.silence();return {left,right};
+            }""")
+            assert spatial["left"]["world"] and spatial["right"]["world"] and spatial["left"]["pan"]<spatial["right"]["pan"]
+            print("Actual battlefield camera positions drive stereo and distance gain.",flush=True)
             page.screenshot(path=output/"stage-01-deployed.png")
             result["actionSmoke"]=action
         summary.append(result)

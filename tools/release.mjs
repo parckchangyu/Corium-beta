@@ -79,7 +79,7 @@ async function gameFiles(dir){
   const soundAssets=[];
   if(audio.includes("sfx-manifest.json")){
     const file='assets/audio/sfx-manifest.json',manifest=JSON.parse((await regularFile(dir,file)).toString());
-    if(manifest?.schema!==1||!manifest.assets||!manifest.cues||Array.isArray(manifest.assets)||Array.isArray(manifest.cues)||Object.keys(manifest.assets).length>512||Object.keys(manifest.cues).length>384)throw Error('Invalid SFX manifest');
+    if(manifest?.schema!==1||!manifest.assets||!manifest.cues||typeof manifest.assets!=='object'||typeof manifest.cues!=='object'||Array.isArray(manifest.assets)||Array.isArray(manifest.cues)||Object.keys(manifest.assets).length>512||Object.keys(manifest.cues).length>384)throw Error('Invalid SFX manifest');
     soundAssets.push(file);
     const names=new Set();
     for(const [id,a] of Object.entries(manifest.assets)){
