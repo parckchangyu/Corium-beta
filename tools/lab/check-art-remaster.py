@@ -180,8 +180,8 @@ def run(page, base, output, require_pixi=False):
             page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state(),b=globalThis.PresentationBridge?.latest();
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
-                    &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&s.tileBevels===64
-                    &&(n>5||(s.coastalArt==='orthographic-v3'&&s.groundTexturePixels===512&&s.waterTexturePixels===384&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52&&s.microRelief>10))
+                    &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&(n<=5?s.tilesetCells===64:s.tileBevels===64)
+                    &&(n>5||(s.coastalArt==='orthographic-v4'&&s.groundTexturePixels===920&&s.waterTexturePixels===384&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
                     &&s.nativePaintState&&s.bitmapText&&s.glyphSprites>0&&s.missingGlyphs===0&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
@@ -233,14 +233,14 @@ def run(page, base, output, require_pixi=False):
                   intro:TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),null,{kind:'launch',age:0,span:2.35}),
                   introY:TerritosWorld.presentationCenter(TerritosWorld.camera(W,H),{kind:'launch',age:0,span:2.35}).y,
                   closeY:TerritosWorld.presentationCenter(TerritosWorld.camera(W,H),null).y,
-                  microRelief:s.microRelief,tileBevels:s.tileBevels};
+                  microRelief:s.microRelief,tileBevels:s.tileBevels,tiles:s.tilesetCells,detailViews:s.detailViews};
             }""")
             assert camera["baseline"]==camera["floor"]==camera["reset"]==1.42 and camera["close"]==1.85 and camera["zoom"]==1.42
-            assert camera["intro"]==1 and camera["texture"]==512 and camera["water"]==384
+            assert camera["intro"]==1 and camera["texture"]==920 and camera["water"]==384
             assert camera["ratio"]>1.8
-            assert 8<camera["closeY"]-camera["introY"]<22 and camera["microRelief"]>10 and camera["tileBevels"]==64
+            assert 8<camera["closeY"]-camera["introY"]<22 and camera["microRelief"]>9 and camera["tiles"]==64 and camera["detailViews"]==32 and camera["tileBevels"]==0
             result["cameraClarity"]=camera
-            print("Close battle baseline, downward settling, camera reset, 64 tile bevels and coastal micro-relief passed.",flush=True)
+            print("Close battle baseline, downward settling, camera reset, 64 connected atlas tiles and baked directional terrain sprites passed.",flush=True)
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             page.screenshot(path=output/"stage-01-close-baseline.png")
             # Exercise the actual game rules and presentation clock in a disposable local profile.

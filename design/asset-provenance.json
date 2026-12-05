@@ -25,6 +25,12 @@
       "rights": "CORIUM 프로젝트 자체 제작 기하 도형",
       "use": "타일 명암, 해안 비충돌 미세 지형, 바닥 접촉 그림자",
       "inputs": "정투영 42:23, 시각 전용 해시, 실제 장애물·광산·벽 위치 읽기. 전투 상태 변경 없음."
+    },
+    {
+      "source": "tools/art/coastal_tiles.py",
+      "rights": "CORIUM 프로젝트 자체 제작 및 기존 ImageGen 재질 원화 기반",
+      "use": "정투영 자연 지면 코너 연결 타일 64종, 32방향 소형 지형 스프라이트 384프레임, 5개 해안 전장 조합",
+      "inputs": "기존 coastal-diorama-v4.webp의 지면 명도, 직접 지정한 재질 팔레트·배치·형태, 고정 시각용 시드. 런타임 Canvas/전투 RNG 미사용."
     }
   ],
   "groups": [
@@ -66,7 +72,9 @@
         "dist/assets/native-renderer/ground-*.webp",
         "dist/assets/native-renderer/board-*.webp",
         "dist/assets/native-renderer/hull-*-damage-*.webp",
-        "dist/assets/native-renderer/berths-damage-*.webp"
+        "dist/assets/native-renderer/berths-damage-*.webp",
+        "dist/assets/native-renderer/quay-tiles.webp",
+        "dist/assets/native-renderer/quay-detail.webp"
       ],
       "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain and carrier atlases",
       "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",

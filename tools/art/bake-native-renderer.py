@@ -12,6 +12,7 @@ import tempfile
 import unicodedata
 
 from PIL import Image, ImageDraw, ImageFont, ImageChops, ImageFilter
+import coastal_tiles
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -38,7 +39,7 @@ def source_files():
                for region in REGIONS for kind in ("edge", "objects")]
     images += [DIST / "territos/v17/figures" / (name+".webp")
                for name in ("union-hulls","black_comet-hulls","astra-hulls","berths")]
-    return text, [Path(__file__), DIST / "index.html", DIST / "assets/PretendardVariable.woff2",
+    return text, [Path(__file__), Path(coastal_tiles.__file__), DIST / "index.html", DIST / "assets/PretendardVariable.woff2",
                   DIST / "assets/Pretendard-LICENSE.txt", *text, *images]
 
 def clamp(n):
@@ -340,6 +341,7 @@ def terrain(folder):
     ocean = coastal_water(crop(coastal_art,0,128,128,128))
     timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
+    coastal_tiles.prepare(folder,crop(shore,0,0,384,384),save)
     assert regional.size == coastal.size == (384,384)
     assert inland.size == (1152,768) and shore.size == boards.size == (768,768)
     for idx, region in enumerate(REGIONS):
@@ -381,13 +383,8 @@ def terrain(folder):
         for i, (ox,oy,extent) in enumerate(VARIANTS):
             stage=idx*5+i+1
             if idx==0:
-                ox,oy,n=VARIANTS[i]
-                n=math.floor(128*n)
-                patch=crop(sand,math.floor(ox*128),math.floor(oy*128),n,n)
-                refined=coastal_ground(patch,stage)
-                assert refined.size==(512,512)
-                save(refined.resize((896,896),NEAREST),folder,f"ground-{stage:02}.webp")
-                save(refined,folder,f"board-{stage:02}.webp")
+                # Coastal tile compiler already wrote the matching atlas-based
+                # stage board and legacy ground.
                 continue
             x,y=(idx%2)*192,(idx//2)*192
             n=math.floor(192*extent)

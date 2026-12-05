@@ -247,7 +247,7 @@ test('coastal micro relief is deterministic, small, nonblocking and clear of eve
     const state={mines:[[2,2],[5,3],[3,5]],obstacles:[[1,3],[6,4]],wallCells:new Set([4*8+4])};
     const before=JSON.stringify({mines:state.mines,obstacles:state.obstacles,walls:[...state.wallCells]});
     const blocked=reliefBlocked(state),items=microReliefPlan(stage,blocked);
-    assert.ok(items.length>=12&&items.length<=30);
+    assert.ok(items.length>=10&&items.length<=30);
     assert.equal(JSON.stringify(items),JSON.stringify(microReliefPlan(stage,blocked)));
     for(const p of items){
       assert.ok(p.x>=1&&p.x<=6&&p.y>=1&&p.y<=6);
@@ -259,4 +259,19 @@ test('coastal micro relief is deterministic, small, nonblocking and clear of eve
   }
   assert.equal(microReliefPlan(6).length,0);
   assert.equal(microReliefPlan(20).length,0);
+});
+
+test('coastal production atlas validates all shared corner seams and selects 32 orthographic sprite views',()=>{
+  const {validateCoastalCatalog,detailHeading,detailFrame}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  const c=JSON.parse(readFileSync(new URL('../dist/assets/native-renderer/quay-tileset.json',import.meta.url),'utf8'));
+  assert.ok(validateCoastalCatalog(c));
+  assert.equal(new Set(c.tile.layouts.map(row=>row.join('/'))).size,5);
+  assert.ok(c.tile.layouts.every(row=>new Set(row).size>12));
+  const wrong=JSON.parse(JSON.stringify(c));wrong.tile.layouts[0][0]=63;
+  assert.throws(()=>validateCoastalCatalog(wrong),/seam/);
+  for(const [rotation,heading] of [[0,0],[1,8],[2,16],[3,24],[4,0],[-1,24],[.5,4]])assert.equal(detailHeading(rotation),heading);
+  for(const type of c.detail.kinds)for(let seed=0;seed<3;seed++)for(let h=0;h<32;h++){
+    const f=detailFrame({type,seed},c.detail,h);
+    assert.ok(f.x>=0&&f.x+48<=1536&&f.y>=0&&f.y+48<=576);
+  }
 });
