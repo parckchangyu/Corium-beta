@@ -135,7 +135,7 @@ const CombatArt = (() => {
     }
     if(!vector)return defaultFacing<0?12:4;
     directionMemory.set(unit,vector);
-    const a=e.point(unit.x,unit.y),b=e.point(unit.x+vector.dx,unit.y+vector.dy);
+    const project=e.plane||e.point,a=project(unit.x,unit.y),b=project(unit.x+vector.dx,unit.y+vector.dy);
     return heading16(b.x-a.x,b.y-a.y,defaultFacing<0?12:4);
   }
   const facingMemory=new WeakMap();
