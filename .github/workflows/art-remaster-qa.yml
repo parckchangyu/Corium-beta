@@ -1,11 +1,11 @@
 name: Art remaster QA (no deployment)
 on:
   push:
-    branches: [art-remaster-v1.200]
+    branches: [main, art-remaster-v1.200]
 permissions:
   contents: read
 concurrency:
-  group: corium-art-remaster-v1200
+  group: corium-art-remaster-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   unit:
