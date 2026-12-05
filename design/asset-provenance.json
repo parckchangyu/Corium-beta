@@ -43,6 +43,12 @@
       "rights": "CORIUM 자체 제작 및 기존 프로젝트 원화 기반",
       "use": "192px 지면 원화의 4/6/8px 표현 단위 비교용 3가지 연결 타일 아틀라스와 5개 전장별 가장자리",
       "inputs": "동일 재질·배치·시드. 픽셀 블록 재구성, 소형 강조 픽셀, 실제 이미지 경계 일치 검사. 기존 스프라이트·전투 판정 변경 없음."
+    },
+    {
+      "source": "tools/art/coastal_tiles.py + bake-native-renderer.py — unit-matched coast v1",
+      "rights": "CORIUM 기존 프로젝트 원화의 자체 재가공",
+      "use": "유닛 톤과 통일된 실제 자연 재질, 절벽, 암석·광산 스프라이트와 수면. 모든 지역의 인공 캐리어 정박 시설 제거.",
+      "inputs": "island-ground.webp의 평탄 재질 부분, quay-edge.webp, quay-objects.webp, quarry-objects.webp, current.webp. 기존 게임의 192px 타일·128px 스프라이트 규격 및 정투영 배치 유지."
     }
   ],
   "groups": [
@@ -89,7 +95,8 @@
         "dist/assets/native-renderer/quay-detail.webp",
         "dist/assets/native-renderer/quay-detail-b.webp",
         "dist/assets/native-renderer/quay-tiles-p6.webp",
-        "dist/assets/native-renderer/quay-tiles-p8.webp"
+        "dist/assets/native-renderer/quay-tiles-p8.webp",
+        "dist/assets/native-renderer/quay-tiles-p4.webp"
       ],
       "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain and carrier atlases",
       "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",

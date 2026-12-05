@@ -1,0 +1,12 @@
+# BETA v1.209 — unit-matched environmental art
+
+The user identified a material/lighting/style mismatch, not merely pixel grain. The scope is coastal stages 1–5 and four art workstreams. The user explicitly excluded a carrier base redesign and prohibited separate carrier base tiles in any future map.
+
+1. Ground: extract low-relief 64px material patches from existing island-ground.webp, quilt into sand and grass material pages with overlapping seams, preserve original color detail and apply a muted warm-earth/olive grade. Existing 64 connected 192px tiles and five layouts are retained; default grain is now 2px and 4/6/8px remain opt-in comparison modes. The logical terrain is flat, with only a visual soil/grass lip. No large pre-projected geometry is pasted into the board.
+2. Cliff: reuse the authored eroded rock/soil strip from quay-edge.webp, preserve high-density strata and lower saturation, 1024×256. Orthographic shore geometry and carrier clearance unchanged.
+3. Props: regrade existing detailed rock sprite art from quarry-objects.webp for the coastal terrain and the original quay-objects.webp crystal into violet. Existing 128px frames and foot anchors are preserved. Replace the old simple procedural obstacle/crystal silhouettes with these authored forms. Natural grass/shell detail replaces crate dressings; existing directional low-profile decor receives matching shading. No new obstacles or rules.
+4. Sea/environment: use the original overhead current.webp wave material, 768px, with seam blending, dark navy/teal grade and existing world-space motion. Reduce the prominence of the coastal foam and reef shading.
+
+Permanent no-carrier-base-art rule: remove all artificial berth ramp rendering in native PixiJS and the emergency Canvas terrain path, across all four regions. No change to logical home berth tiles, occupancy highlights, deployment, protection, boarding, routing, camera rotation or unit/ship art. Existing dock material slots may remain for compatibility but are not drawn as separate carrier landing surfaces. This rule is recorded in AGENTS.md and design/MAP_ART_RULES.md.
+
+Existing source art reused; no paid assets or new external artwork. QA covers all 20 missions, tile seams, 2/4/6/8px comparison, zero carrier base meshes, all existing camera/pick/combat regressions and packaging. Actual device performance and art approval remain independent checks.

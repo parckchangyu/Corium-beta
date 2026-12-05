@@ -1,9 +1,9 @@
-// CORIUM v1.208: native PixiJS 2.5D battlefield renderer.
+// CORIUM v1.209: native PixiJS 2.5D battlefield renderer.
 // Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
   const VERSION='8.23.0',ROOT='./assets/native-renderer/';
   const styles={
-    quay:{depth:54,base:0x07364c,stone:0x776852,tint:0xf5dfc7,grid:0x4d563d},
+    quay:{depth:54,base:0x092c40,stone:0x756a59,tint:0xf5dfc7,grid:0x4b4e44},
     quarry:{depth:104,base:0x38232e,stone:0x8d473d,tint:0xf0c5a9,grid:0x713c31},
     grove:{depth:96,base:0x153831,stone:0x645039,tint:0xd5ddad,grid:0x33492c},
     core:{depth:116,base:0x201c38,stone:0x453353,tint:0xd6c6ea,grid:0x827096}
@@ -13,12 +13,12 @@ globalThis.CoriumPixi=(()=>{
   let recoveryAttempts=0,retryAfter=0,initializingSince=0,waitingSince=0,waitingStage=null,legacyFrames=0,legacyContextAcquisitions=0;
   const legacyContexts=new WeakMap(),LOAD_LIMIT_MS=15000;
   const MAX_CONTEXT_RECOVERIES=1;
-  const GRAIN_SIZES=Object.freeze([4,6,8]);
-  let requestedGrain=4,grainRequestedAt=0,grainError='',lastGrainNotice='';
+  const GRAIN_SIZES=Object.freeze([2,4,6,8]);
+  let requestedGrain=2,grainRequestedAt=0,grainError='',lastGrainNotice='';
   const sources=new Map();let compositor,vfx,display,displaySize='',lastStats={nativeSprites:0,nativeByKind:{},rasterSlices:0,rasterPixels:0};
   const active=()=>Boolean(frame?.recording&&mode==='pixi');
   const isRecording=g=>active()&&frame.recording.ctx===g;
-  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'orthographic-v6':null,coastalGrain:scene?.grain||0,requestedGrain,tilePixels:scene?.tiles?coastalCatalog.tile.size:0,detailPixels:scene?.tiles?coastalCatalog.detail.cell:0,detailPages:scene?.detailTextures?.length||0,cliffTexturePixels:scene?.textures?.[1]?.width||0,tilesetCells:scene?.tiles?.count||0,tilesetVariants:scene?.tiles?64:0,detailViews:scene?.tiles?32:0,detailHeading:scene?.detailHeading||0,tileBevels:scene?.tileBevels||0,microRelief:scene?.microRelief||0,groundTexturePixels:scene?.textures?.[0]?.width||0,terrainTextureBytes:scene?.textures?.reduce((sum,t)=>sum+t.width*t.height*4,0)||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
+  function state(){return {mode,reason,recoveryAttempts,version:app?globalThis.PIXI?.VERSION:null,frames,lastStage,waitingStage,legacyFrames,legacyContextAcquisitions,nativeMeshes:scene?.nativeMeshes||0,coastalArt:scene?.id==='quay'?'unit-matched-coast-v1':null,carrierBaseMeshes:scene?.ramps?.length||0,coastalGrain:scene?.grain||0,requestedGrain,tilePixels:scene?.tiles?coastalCatalog.tile.size:0,detailPixels:scene?.tiles?coastalCatalog.detail.cell:0,detailPages:scene?.detailTextures?.length||0,cliffTexturePixels:scene?.textures?.[1]?.width||0,tilesetCells:scene?.tiles?.count||0,tilesetVariants:scene?.tiles?64:0,detailViews:scene?.tiles?32:0,detailHeading:scene?.detailHeading||0,tileBevels:scene?.tileBevels||0,microRelief:scene?.microRelief||0,groundTexturePixels:scene?.textures?.[0]?.width||0,terrainTextureBytes:scene?.textures?.reduce((sum,t)=>sum+t.width*t.height*4,0)||0,waterTexturePixels:scene?.id==='quay'?scene.sky.texture.width:0,renderResolution:app?.renderer?.resolution||0,bufferPixels:display?display.width*display.height:0,shoreVertices:scene?.shore?.flat().length||0,worldWater:!!scene?.waterProjected,reefCount:scene?.reefs?.length||0,directDisplay:!!display?.isConnected&&display.style.visibility==='visible',...lastStats}}
   function hideDisplay(){const target=document.getElementById('stage');if(display)display.style.visibility='hidden';if(target)target.style.opacity=''}
   function showDisplay(){const target=document.getElementById('stage');if(display&&target){display.style.visibility='visible';target.style.opacity='0'}}
   function release(){
@@ -75,18 +75,18 @@ globalThis.CoriumPixi=(()=>{
   function source(name){
     if(!sources.has(name)){
       const im=new Image();im.decoding='async';im.onerror=()=>{im.coriumLoadFailed=true};
-      im.src=ROOT+name+'.webp?v=1.208';sources.set(name,im);
+      im.src=ROOT+name+'.webp?v=1.209';sources.set(name,im);
     }
     return sources.get(name);
   }
-  function grainAssets(stage,grain=4){
+  function grainAssets(stage,grain=2){
     if(!GRAIN_SIZES.includes(grain))throw Error('Invalid coastal grain size');
-    const coastal=stage>=1&&stage<=5,suffix=coastal&&grain!==4?'-p'+grain:'';
+    const coastal=stage>=1&&stage<=5,suffix=coastal&&grain!==2?'-p'+grain:'';
     return {boardName:'board-'+String(stage).padStart(2,'0')+suffix,tileName:coastal?'quay-tiles'+suffix:null};
   }
   function pruneSurfaceSources(boardName,tileName,previous=null){
     const keep=new Set([boardName,tileName,previous?.boardName,previous?.tileName]);
-    for(const key of sources.keys())if((key.startsWith('board-')||/^quay-tiles(?:-p[68])?$/.test(key))&&!keep.has(key))sources.delete(key);
+    for(const key of sources.keys())if((key.startsWith('board-')||/^quay-tiles(?:-p[468])?$/.test(key))&&!keep.has(key))sources.delete(key);
   }
   function grainStatus(){
     const available=mode==='pixi'&&scene?.id==='quay';
@@ -159,8 +159,9 @@ globalThis.CoriumPixi=(()=>{
       foamAlpha:.24+.24*(.5+.5*Math.sin(t*1.7))};
   }
   function berthRamps(id){
-    // Coastal carriers hover offshore without artificial timber landings.
-    return id==='quay'?[]:[[1.56,5.44,-.02,.29],[3.18,3.82,.29,.86]];
+    // CORIUM art rule: no distinct carrier base tile, dock, landing platform
+    // or ramp in ANY region. Logical base cells and boarding are unchanged.
+    return [];
   }
   function fan(root,tex,points,minX,minY,width,height){
     const uvs=new Float32Array((points.length+1)*2),idx=[];
@@ -181,7 +182,7 @@ globalThis.CoriumPixi=(()=>{
         return [x+Math.cos(a)*rr,y+Math.sin(a)*rr];
       });
       const faces=points.map(()=>mesh(group,wall));
-      const top=fan(group,ground,points,x-r,y-r,r*2,r*2);top.node.tint=0xd1d0b8;
+      const top=fan(group,ground,points,x-r,y-r,r*2,r*2);top.node.tint=0xb9b6a6;
       return {group,foam,points,faces,top,height,x,y};
     });
   }
@@ -195,7 +196,7 @@ globalThis.CoriumPixi=(()=>{
       for(let i=0;i<r.faces.length;i++){
         const j=(i+1)%r.faces.length,m=r.faces[i];
         m.visible=upper[j].x<upper[i].x-.001;
-        m.tint=i%2?0xe2d2c1:0xb1b2bf;
+        m.tint=i%2?0xd0c8b7:0x979fa8;
         setPoints(m,[upper[i],upper[j],lower[j],lower[i]]);
       }
       setPoints(r.top.node,r.top.points.map(([x,y])=>project(e,x,y,-depth+r.height)));
@@ -291,7 +292,7 @@ globalThis.CoriumPixi=(()=>{
   let coastalCatalog=null;
   function validateCoastalCatalog(c){
     const t=c?.tile,d=c?.detail;
-    if(c?.schema!==3||JSON.stringify(t?.grains)!=='[4,6,8]'||t?.size!==192||t.padding!==4||t.columns!==8||t.variants!==4||t.width!==1600||t.height!==1600||t.boardWidth!==1766||
+    if(c?.schema!==4||c?.artDirection!=='unit-matched-coast-v1'||JSON.stringify(t?.grains)!=='[2,4,6,8]'||t?.size!==192||t.padding!==4||t.columns!==8||t.variants!==4||t.width!==1600||t.height!==1600||t.boardWidth!==1766||
         !Array.isArray(t.layouts)||t.layouts.length!==5||!t.layouts.every(row=>Array.isArray(row)&&row.length===64&&row.every(n=>Number.isInteger(n)&&n>=0&&n<64))||
         d?.cell!==128||d.views!==32||d.variants!==3||d.width!==2048||d.height!==1536||d.density!==4||d.pages!==2||d.headingsPerPage!==16||
         JSON.stringify(d.anchor)!=='[64,80]'||d.kinds?.join('/')!=='stone/turf/sand/grass')throw Error('Invalid coastal game art catalog');
@@ -304,7 +305,7 @@ globalThis.CoriumPixi=(()=>{
   }
   async function loadCoastalCatalog(){
     if(!coastalCatalog){
-      const response=await fetch(ROOT+'quay-tileset.json?v=1.208');
+      const response=await fetch(ROOT+'quay-tileset.json?v=1.209');
       if(!response.ok)throw Error('Coastal tile catalog missing');
       coastalCatalog=validateCoastalCatalog(await response.json());
     }
@@ -355,7 +356,7 @@ globalThis.CoriumPixi=(()=>{
     const P=globalThis.PIXI,id=sectorFor(stage).terrain,k=DistrictArt.kit(stage);
     const grain=id==='quay'?requestedGrain:0,current=scene?.stage===stage?scene:null;
     if(current&&current.grain===grain)return current;
-    const {boardName,tileName}=grainAssets(stage,grain||4);
+    const {boardName,tileName}=grainAssets(stage,grain||2);
     pruneSurfaceSources(boardName,tileName,scene);
     const boardImage=source(boardName),
       wallImage=source(id+'-wall'),dockImage=source(id+'-dock'),
@@ -434,15 +435,15 @@ globalThis.CoriumPixi=(()=>{
     s.contact.poly(shadow).fill({color:0x101523,alpha:s.id==='quay'?.42:.25});
     if(s.id==='quay'){
       const xy=foot.flatMap(p=>[p.x,p.y]);
-      for(const [color,width,alpha] of [[0x137f90,20,.48],[0x3caaa7,10,.62],[0x96dbd1,4,.65],[0xe0f8e8,1.8,.76]])
+      for(const [color,width,alpha] of [[0x1a6773,20,.33],[0x408c8f,10,.38],[0x82b2ae,4,.40],[0xc3d5ca,1.6,.49]])
         s.contact.poly(xy).stroke({color,alpha,width:Math.max(.65,width*e.scale)});
       const outer=coast.map(([x,y])=>project(e,3.5+(x-3.5)*1.095,3.5+(y-3.5)*1.095,-depth));
-      s.shoreWave.poly(outer.flatMap(p=>[p.x,p.y])).stroke({color:0xb8eee2,width:Math.max(.85,2.3*e.scale),alpha:.9});
+      s.shoreWave.poly(outer.flatMap(p=>[p.x,p.y])).stroke({color:0xb5d2cb,width:Math.max(.7,1.7*e.scale),alpha:.66});
     }
     for(let side=0;side<4;side++){
       const a=ring[side],b=ring[(side+1)%4],m=s.cliffs[side],v=[];
       m.visible=upper[(side+1)%4].x<upper[side].x-.001;
-      m.tint=side%2?0xe5d3d1:0xafa7bd;
+      m.tint=s.id==='quay'?(side%2?0xece1d1:0xb7bac0):(side%2?0xe5d3d1:0xafa7bd);
       for(let i=0;i<=s.segments;i++){
         const t=i/s.segments,[x,y]=s.shore?s.shore[side][i]:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
         const jag=(s.shore?2:6)*Math.sin(t*Math.PI*6+side+s.stage*.7)*Math.sin(Math.PI*t);
@@ -552,7 +553,7 @@ globalThis.CoriumPixi=(()=>{
       const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),p=e.gridPoint(7.5,v);
       d.moveTo(a.x,a.y).lineTo(b.x,b.y).moveTo(c.x,c.y).lineTo(p.x,p.y);
     }
-    d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:s.id==='quay'?.57:.46});
+    d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:s.id==='quay'?.45:.46});
     s.gridKey=key;frame.recording.append(d);return true;
   }
   function drawVfx(g,kind,e,data,time){

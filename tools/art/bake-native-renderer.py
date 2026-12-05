@@ -34,7 +34,8 @@ def source_files():
     text = sorted(p for p in (DIST / "territos").rglob("*.js") if p.is_file())
     images = [ART / (name + ".webp") for name in (
         "regional-materials-v2", "coastal-materials-v2", "inland-environment-v3",
-        "coastal-diorama-v4", "regional-diorama-v4", "coastal-materials-remaster-v1")]
+        "coastal-diorama-v4", "regional-diorama-v4", "coastal-materials-remaster-v1",
+        "island-ground", "current")]
     images += [ART / "regions" / (region + "-" + kind + ".webp")
                for region in REGIONS for kind in ("edge", "objects")]
     images += [DIST / "territos/v17/figures" / (name+".webp")
@@ -268,73 +269,98 @@ def coastal_ground(source,stage):
                         d.line([(x-length//2+1,yy+1),(x,yy-1),(x+length//2,yy)],fill=(204,174,121),width=1)
     return image.convert("RGBA")
 
+def coastal_grade(source,kind):
+    # Preserve color/material detail and directional lighting in the original
+    # art, with a restrained warm-earth / slate-shadow grade shared by actors.
+    im=source.convert("RGBA")
+    pixels=[]
+    for r,g,b,a in im.getdata():
+        if a<28:
+            pixels.append((0,0,0,0));continue
+        l=.2126*r+.7152*g+.0722*b
+        if kind=="water":
+            rgb=(l*.48+4,l*.91+12,l*1.12+17)
+        elif kind=="ore" and r>g*1.28 and b>g*1.30:
+            # Shift the authored magenta energy core into CORIUM violet.
+            rgb=(r*.72+b*.12,g*.95+min(19,l*.17),b*.96+r*.12)
+        elif kind=="rock":
+            q=(l-118)*1.13+118
+            rgb=(q*1.08+5,q*.99,q*.90-2)
+        else:
+            q=(l-120)*1.08+120
+            rgb=(q+(r-l)*.72,q+(g-l)*.72,q+(b-l)*.72)
+        pixels.append(tuple(round(clamp(v)) for v in rgb)+(a,))
+    im.putdata(pixels)
+    return im
+
 def coastal_water(source):
-    import random
-    rng=random.Random(120203)
-    size=(768,768)
-    guide=source.convert("RGB").resize(size,Image.Resampling.BILINEAR)
-    ripple=coastal_noise(rng,size,192)
-    coarse=coastal_noise(rng,size,56)
-    palette=[(8,44,70),(10,57,83),(13,71,94),(18,87,105),(25,106,120),(37,126,132),(61,151,150)]
-    values=[]
-    for (r,g,b),a,n in zip(guide.getdata(),coarse.getdata(),ripple.getdata()):
-        k=max(0,min(6,round((g-32)/14+(a-128)/125+(n-128)/190)))
-        values.append(palette[k])
-    im=Image.new("RGB",size)
-    im.putdata(values)
-    d=ImageDraw.Draw(im)
-    for _ in range(720):
-        x,y=rng.randrange(10,744),rng.randrange(10,744)
-        if im.getpixel((x,y))[1]>80:
-            d.line([(x,y),(x+rng.randrange(4,13),y)],fill=rng.choice([(67,156,155),(45,133,141),(104,182,177)]),width=rng.choice((1,2)))
-    # Newly drawn broken wave crests at the doubled texel density.
-    for _ in range(220):
-        x,y=rng.randrange(24,708),rng.randrange(24,740)
-        length=rng.randrange(18,49)
-        if im.getpixel((x,y))[1]>65:
-            d.line([(x,y),(x+length//3,y-2),(x+length-8,y-2),(x+length,y)],fill=(48,129,139),width=3)
-            d.line([(x+4,y-2),(x+length//3,y-4),(x+length-12,y-4)],fill=(91,173,171),width=2)
-    return seamless_water(im.convert("RGBA"))
+    # Crop only the authored overhead sea material, not a scenic horizon.
+    # Keep its actual wave crests and use the existing world-projected motion.
+    w,h=source.size
+    span=min(w,h,768)
+    x=max(0,(w-span)//2);y=max(0,(h-span)//2)
+    im=coastal_grade(crop(source,x,y,span,span,(768,768)),"water").convert("RGB")
+    # Blend the wrap seam in a 24px band without replacing the wave forms.
+    for axis in (0,1):
+        old=im.copy();p=im.load();a=old.load()
+        n=im.width if axis==0 else im.height
+        other=im.height if axis==0 else im.width
+        for i in range(24):
+            t=(24-i)/48
+            for k in range(other):
+                l=(i,k) if axis==0 else (k,i)
+                r=(n-1-i,k) if axis==0 else (k,n-1-i)
+                p[l]=tuple(round(x*(1-t)+y*t) for x,y in zip(a[l],a[r]))
+                p[r]=tuple(round(x*(1-t)+y*t) for x,y in zip(a[r],a[l]))
+    return im.quantize(colors=160,dither=Image.Dither.NONE).convert("RGBA")
 
 def coastal_wall(source):
-    # Native 384px authored rock source, cropped into four 256px sections.
-    # Remap the original orange rock to the coastal tan/gray palette and
-    # render new fine strata, small ledges and a broken exposed-soil lip.
-    import random
-    rng=random.Random(120207)
-    small=source.convert("RGB").filter(ImageFilter.MedianFilter(3))
-    width,height=1024,256
-    im=Image.new("RGB",(width,height))
-    for i in range(4):
-        ox=(i*43)%129;oy=(i*31)%129
-        section=small.crop((ox,oy,ox+256,oy+256))
-        if i%2:section=section.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        im.paste(section,(i*256,0))
-    palette=((60,54,55),(79,72,70),(99,89,83),(120,108,93),(142,128,106),(167,148,119),(190,171,137))
-    fine=coastal_noise(rng,(width,height),180)
-    data=[]
-    for (r,g,b),noise in zip(im.getdata(),fine.getdata()):
-        lum=.299*r+.587*g+.114*b
-        shade=round((lum-40)/24+(noise-128)/115)
-        data.append(palette[max(0,min(6,shade))])
-    im.putdata(data)
-    d=ImageDraw.Draw(im)
-    # Exposed soil just below the surface, interrupted irregularly by rock.
-    lip=[(x,12+round(5*math.sin(x*.048)+3*math.sin(x*.12))) for x in range(0,width,4)]
-    lip.append((width-1,12))
-    d.polygon([(0,0),(width-1,0),*reversed(lip)],fill=(157,130,88))
-    d.line(lip,fill=(103,85,64),width=3)
-    d.line([(x,max(0,y-3)) for x,y in lip],fill=(183,155,111),width=2)
-    for _ in range(4200):
-        x,y=rng.randrange(width),rng.randrange(2,height-2)
-        rgb=im.getpixel((x,y));step=rng.choice((-12,-7,8,14))
-        d.point((x,y),fill=tuple(clamp(v+step) for v in rgb))
-    for x in range(256,width,256):
-        for y in range(18,height):
-            a=im.getpixel((x-2,y));b=im.getpixel((x+2,y))
-            d.point((x-1,y),fill=tuple(round((p*2+q)/3) for p,q in zip(a,b)))
-            d.point((x,y),fill=tuple(round((p+q*2)/3) for p,q in zip(a,b)))
-    return im.convert("RGBA")
+    # The authored cliff strip already contains eroded strata, soil, and
+    # shadowed crevices. Keep those details rather than substitute flat bands.
+    original=coastal_grade(crop(source,0,0,512,256),"terrain")
+    im=Image.new("RGBA",(1024,256))
+    im.paste(original,(0,0))
+    shift=173
+    im.paste(original.crop((shift,0,512,256)),(512,0))
+    im.paste(original.crop((0,0,shift,256)),(1024-shift,0))
+    # Soften only the joins, leaving the layered rock and surface intact.
+    for x in (512,1024-shift):
+        for i in range(-6,6):
+            for y in range(256):
+                a=im.getpixel((x-7,y));b=im.getpixel((x+6,y))
+                t=(i+7)/13
+                im.putpixel((x+i,y),tuple(round(p*(1-t)+q*t) for p,q in zip(a,b)))
+    return im
+
+def fitted_coastal_sprite(source,kind,max_width=110,max_height=119):
+    # Original alpha and details, with the established 128px cell and
+    # bottom-center foot anchor. Never change an actor or tactical coordinate.
+    im=coastal_grade(source,kind)
+    alpha=im.getchannel("A")
+    box=alpha.point(lambda a:255 if a>=40 else 0).getbbox()
+    if not box:return Image.new("RGBA",(128,128))
+    cut=im.crop(box)
+    scale=min(max_width/cut.width,max_height/cut.height,1.15)
+    cut=cut.resize((max(1,round(cut.width*scale)),max(1,round(cut.height*scale))),Image.Resampling.LANCZOS)
+    out=Image.new("RGBA",(128,128))
+    out.alpha_composite(cut,((128-cut.width)//2,125-cut.height))
+    return out
+
+def coastal_objects(shore_objects,rock_objects):
+    rows=shore_objects.height//128
+    out=Image.new("RGBA",shore_objects.size)
+    for row in range(rows):
+        for col in range(5):
+            if col==4:
+                source=crop(shore_objects,4*128,0,128,128)
+                cell=fitted_coastal_sprite(source,"ore",110,119)
+            else:
+                # Reuse actual authored rock forms (not quay cargo/crates or
+                # ruins), grade them to the coastal sandstone palette.
+                source=crop(rock_objects,col*128,min(row,rock_objects.height//128-1)*128,128,128)
+                cell=fitted_coastal_sprite(source,"rock",108,101)
+            out.paste(cell,(col*128,row*128))
+    return out
 
 def terrain(folder):
     regional = read(ART / "regional-materials-v2.webp")
@@ -344,11 +370,12 @@ def terrain(folder):
     coastal_art = read(ART / "coastal-materials-remaster-v1.webp")
     assert coastal_art.size == (256,256)
     sand = crop(coastal_art,0,0,128,128)
-    cliff = coastal_wall(crop(shore,384,0,384,384))
-    ocean = coastal_water(crop(coastal_art,0,128,128,128))
+    shore_edge = read(ART / "regions/quay-edge.webp")
+    cliff = coastal_wall(shore_edge)
+    ocean = coastal_water(read(ART / "current.webp"))
     timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
-    coastal_tiles.prepare(folder,crop(shore,0,0,384,384),save)
+    coastal_tiles.prepare(folder,read(ART / "island-ground.webp"),save)
     assert regional.size == coastal.size == (384,384)
     assert inland.size == (1152,768) and shore.size == boards.size == (768,768)
     for idx, region in enumerate(REGIONS):
@@ -360,8 +387,12 @@ def terrain(folder):
         if idx == 0:
             edge.paste(cliff.resize((512,256),NEAREST), (0,0))
             edge.paste(timber.resize((512,128),NEAREST), (0,256))
+            # Only authored low natural grass / shells, never mooring posts,
+            # planks, crates or a permanent carrier landing platform.
+            grass=crop(original,128,384,128,128)
             for i in range(4):
-                edge.paste(coastal_prop(i,0,decoration=True), (i*128,384))
+                item=fitted_coastal_sprite(grass.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if i%2 else grass,"terrain",100,99)
+                edge.paste(item,(i*128,384))
             floor = ocean.resize((512,512),NEAREST)
             wall = cliff
             dock = timber
@@ -380,10 +411,7 @@ def terrain(folder):
         assert objects.width == 640 and objects.height in (128,256,384), region
         baked = Image.new("RGBA", objects.size)
         if idx==0:
-            # Keep the existing 5-column/128px frame and damage-row contract.
-            for row in range(objects.height//128):
-                for col in range(5):
-                    baked.paste(coastal_prop(col,row),(col*128,row*128))
+            baked=coastal_objects(objects,read(ART / "regions/quarry-objects.webp"))
         else:
             sprite_cells(objects,0,objects.height//128,baked)
         save(baked,folder,region+"-objects.webp")

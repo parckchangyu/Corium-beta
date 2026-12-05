@@ -8,7 +8,7 @@ import random
 from PIL import Image, ImageDraw, ImageFilter
 
 TILE=192
-GRAIN_SIZES=(4,6,8)
+GRAIN_SIZES=(2,4,6,8)
 PAD=4
 STRIDE=TILE+2*PAD
 COLS=8
@@ -55,102 +55,106 @@ def periodic_noise(seed,period):
                    mix(values[(j+1)%period][i%period],values[(j+1)%period][(i+1)%period],a),b)
     return at
 
-# Bounded, deliberately stepped pixel colors. No airbrushed gradients,
-# saturated checkerboard tiles, or high contrast noise under the actors.
-SAND=((139,113,76),(159,132,91),(179,153,109),(197,172,126),(212,188,145))
-EARTH=((112,96,62),(130,113,69),(148,129,80),(164,145,92),(179,159,107))
-TURF=((66,82,46),(84,101,51),(101,118,61),(120,132,72),(139,147,87))
+# Unit-matched coastal art. Preserve the detailed original material strokes
+# instead of reducing them to a handful of flat colors or polygonal patches.
+# The source contains some pre-projected large objects: ONLY small, low-relief
+# material samples may enter the plane. No whole scene is projected twice.
+def material_samples(guide):
+    im=guide.convert("RGB")
+    samples={"sand":[],"turf":[]}
+    side=64
+    for y in range(0,im.height-side+1,16):
+        for x in range(0,im.width-side+1,16):
+            patch=im.crop((x,y,x+side,y+side))
+            pixels=list(patch.resize((16,16),Image.Resampling.BOX).getdata())
+            lum=[.2126*r+.7152*g+.0722*b for r,g,b in pixels]
+            mean=sum(lum)/len(lum)
+            spread=(sum((l-mean)**2 for l in lum)/len(lum))**.5
+            greens=sum(g>=r*.88 and g>b*1.22 for r,g,b in pixels)/len(pixels)
+            sands=sum(r>=g*1.12 and g>=b*1.08 for r,g,b in pixels)/len(pixels)
+            # Reject bold dark silhouettes and bright stone lips. The surviving
+            # flat soil and low grass patches supply the actual source pixels.
+            extreme=sum(l<53 or l>211 for l in lum)/len(lum)
+            if extreme>.17 or spread>35:continue
+            if sands>.62 and mean>113:
+                samples["sand"].append((sands-spread*.007-extreme,patch,mean))
+            if greens>.56 and mean>66:
+                samples["turf"].append((greens-spread*.005-extreme,patch,mean))
+    for name in samples:
+        samples[name].sort(key=lambda p:p[0],reverse=True)
+        if len(samples[name])<4:raise ValueError("Insufficient flat natural material: "+name)
+        samples[name]=samples[name][:64]
+    return samples
+
+def material_page(samples,kind,variant):
+    # Quilt multiple overlapping 64px crops on a 192px torus. The 16px
+    # overlap removes square seams without blurring texture across the board.
+    size=TILE
+    rng=random.Random(120900+variant*193+(0 if kind=="sand" else 701))
+    accum=[[0.,0.,0.,0.] for _ in range(size*size)]
+    target=(153,138,116) if kind=="sand" else (104,110,76)
+    for gy in range(4):
+        for gx in range(4):
+            _,patch,mean=rng.choice(samples[kind])
+            data=list(patch.getdata())
+            for y in range(64):
+                wy=min(1,(y+1)/16,(64-y)/16)
+                for x in range(64):
+                    w=wy*min(1,(x+1)/16,(64-x)/16)
+                    r,g,b=data[y*64+x]
+                    light=.2126*r+.7152*g+.0722*b
+                    detail=clamp((light-mean)*1.15,-47,43)
+                    row=accum[((gy*48+y)%size)*size+(gx*48+x)%size]
+                    for i,c in enumerate((r,g,b)):
+                        row[i]+=(target[i]+detail+(c-light)*.29)*w
+                    row[3]+=w
+    return [tuple(round(clamp(c/row[3],0,255)) for c in row[:3]) for row in accum]
 
 def tile_bank(guide):
-    # A high-resolution existing ImageGen source contributes grain and authored
-    # material texture, rather than scaling up the previous 128px board.
-    source=guide.convert("L").filter(ImageFilter.MedianFilter(3)).resize((TILE-1,TILE-1),Image.Resampling.BOX)
-    grain=source.load()
+    samples=material_samples(guide)
+    sand=[material_page(samples,"sand",i) for i in range(VARIANTS)]
+    turf=[material_page(samples,"turf",i) for i in range(VARIANTS)]
     coarse=periodic_noise(605,5)
     medium=periodic_noise(130,13)
-    fine=periodic_noise(206,57)
-    # Shared texture noise and exact endpoint sampling guarantee matching seams.
     basis=[]
     for y in range(TILE):
         v=y/(TILE-1)
         for x in range(TILE):
             u=x/(TILE-1)
             edge=min(u,1-u,v,1-v)
-            # Same samples at opposite edges; variants never affect outer pixels.
-            grainValue=(grain[x%(TILE-1),y%(TILE-1)]-128)/128
-            basis.append((u,v,edge,coarse(u,v),medium(u,v),fine(u,v),grainValue))
+            idx=(y%(TILE-1))*TILE+x%(TILE-1)
+            basis.append((u,v,edge,idx,coarse(u,v),medium(u,v)))
     bank=[]
     for mask in range(16):
         nw,ne,se,sw=[(mask>>i)&1 for i in range(4)]
         for variant in range(VARIANTS):
-            variantNoise=periodic_noise(1206+variant*313,9)
+            vn=periodic_noise(1206+variant*313,9)
             field=[]
-            for u,v,edge,a,b,n,gr in basis:
+            for u,v,edge,idx,a,b in basis:
                 base=mix(mix(nw,ne,u),mix(sw,se,u),v)
-                # Offset only the transition, not the uniform sand/grass cores.
                 transition=math.sin(math.pi*clamp(base))
-                field.append(clamp(base+transition*(.15*a+.085*b+.034*n+.12*variantNoise(u,v)*smooth(edge*6))))
-            # A shallow turf relief field makes a grass-to-soil transition
-            # look like a cut edge with a lit cap, not a painted color patch.
-            # It is visual material only: the collision plane never moves.
-            heights=[smooth((f-.57)/.105) for f in field]
+                field.append(clamp(base+transition*(.22*a+.09*b+.13*vn(u,v)*smooth(edge*7))))
+            heights=[smooth((f-.51)/.11) for f in field]
             pixels=[]
-            for index,(u,v,edge,a,b,n,gr) in enumerate(basis):
-                x,y=index%TILE,index//TILE;f=field[index]
-                # The low earth bank has a highlight on the lit side and a
-                # narrow occlusion shadow below it. Direction is world-fixed.
-                dx=field[y*TILE+min(TILE-1,x+4)]-field[y*TILE+max(0,x-4)]
-                dy=field[min(TILE-1,y+4)*TILE+x]-field[max(0,y-4)*TILE+x]
-                hx=heights[y*TILE+min(TILE-1,x+5)]-heights[y*TILE+max(0,x-5)]
-                hy=heights[min(TILE-1,y+5)*TILE+x]-heights[max(0,y-5)*TILE+x]
-                lit=clamp((hx+hy*.68)*1.9,-1,1)
-                seamFade=smooth(edge*17)
-                bankLight=clamp((dx+dy*.65)*8,-.85,.85)*seamFade
-                variation=variantNoise(u,v)*smooth(edge*8)
-                shade=round(clamp(2+.82*a+.65*b+.42*n+.62*gr+.48*variation+bankLight,0,4))
-                if f<.38:
-                    color=SAND[shade]
-                elif f<.48:
-                    color=rgb_mix(SAND[shade],EARTH[shade],smooth((f-.38)/.10))
-                elif f<.57:
-                    color=EARTH[shade]
-                elif f<.66:
-                    color=rgb_mix(EARTH[shade],TURF[shade],smooth((f-.57)/.09))
-                else:
-                    color=TURF[shade]
-                # Dark earth lip beneath the grass and warm edge highlights.
-                # Fade to zero at shared boundaries to retain exact seam texels.
-                side=smooth((f-.53)/.045)*(1-smooth((f-.615)/.045))
-                cap=smooth((f-.62)/.025)*(1-smooth((f-.69)/.04))
-                if side>0 and seamFade>0:
-                    earthLip=(104,82,52) if lit<.25 else (151,125,76)
-                    color=rgb_mix(color,earthLip,side*seamFade*(.36+.22*abs(lit)))
-                if cap>0 and seamFade>0:
-                    capInk=(165,166,97) if lit>.03 else (74,92,43)
-                    color=rgb_mix(color,capInk,cap*seamFade*(.24+.26*abs(lit)))
-                pixels.append(color)
+            for i,(u,v,edge,idx,a,b) in enumerate(basis):
+                x,y=i%TILE,i//TILE;f=field[i]
+                fade=smooth(edge*11)
+                s=rgb_mix(sand[0][idx],sand[variant][idx],fade)
+                g=rgb_mix(turf[0][idx],turf[variant][idx],fade)
+                # Narrow earth band, a visible soil lip and matted grass cap.
+                # No fake tile-height geometry; the tactical plane stays flat.
+                earth=tuple(round(c*.74) for c in s)
+                if f<.43:color=s
+                elif f<.51:color=rgb_mix(s,earth,smooth((f-.43)/.08))
+                elif f<.57:color=rgb_mix(earth,g,smooth((f-.51)/.06))
+                else:color=g
+                dx=heights[y*TILE+min(TILE-1,x+4)]-heights[y*TILE+max(0,x-4)]
+                dy=heights[min(TILE-1,y+4)*TILE+x]-heights[max(0,y-4)*TILE+x]
+                slope=clamp((dx+dy*.65)*2.3,-1,1)*fade
+                lip=smooth((f-.43)/.045)*(1-smooth((f-.54)/.045))*fade
+                delta=round(14*slope-12*lip+3*a+2*b)
+                pixels.append(tuple(round(clamp(c+delta,0,255)) for c in color))
             tile=Image.new("RGB",(TILE,TILE));tile.putdata(pixels)
-            d=ImageDraw.Draw(tile)
-            rng=random.Random(3307+mask*709+variant*313)
-            # Readable pixel clusters, not tiny single-pixel noise. Blades
-            # have shaded bases and lit tips; sand has small flat grit.
-            # Keep a twelve-pixel safe band so exact shared edges survive.
-            for _ in range(108):
-                x,y=rng.randrange(13,TILE-13),rng.randrange(13,TILE-13)
-                f=field[y*TILE+x]
-                c=tile.getpixel((x,y))
-                if f>.65:
-                    for k in range(rng.randrange(2,5)):
-                        xx=x+rng.randrange(-3,4);yy=y+rng.randrange(-2,3)
-                        rise=rng.randrange(3,8);bend=rng.randrange(-2,3)
-                        d.line([(xx+1,yy+1),(xx+bend,yy-rise)],fill=rgb_mix(c,(46,66,34),.48),width=2)
-                        d.line([(xx,yy),(xx+bend,yy-rise)],fill=rgb_mix(c,(175,182,101),.42),width=1)
-                elif rng.random()<.24:
-                    r=rng.randrange(2,5)
-                    d.polygon([(x-r,y),(x-r+1,y-2),(x+r-1,y-2),(x+r,y),(x+r-2,y+2),(x-r+1,y+2)],fill=rgb_mix(c,(98,82,62),.43))
-                    d.line([(x-r+1,y-2),(x+r-1,y-2)],fill=rgb_mix(c,(222,209,165),.51),width=1)
-                else:
-                    d.line([(x,y),(x+rng.randrange(1,4),y)],fill=rgb_mix(c,(99,85,57),.27),width=1)
             bank.append(tile.convert("RGBA"))
     verify_tile_edges(bank)
     return bank
@@ -172,7 +176,7 @@ def verify_tile_edges(bank):
             table[key]=raw
 
 def grain_suffix(block):
-    return "" if block==4 else f"-p{block}"
+    return "" if block==2 else f"-p{block}"
 
 def block_color(color):
     # Same stepped palette for A/B/C; preserve the authored hue and value.
@@ -188,25 +192,8 @@ def pixel_blocks(tile,block,index):
     im=tile.convert("RGB")
     small=im.resize((n,n),Image.Resampling.BOX)
     small.putdata([block_color(c) for c in small.getdata()])
-    d=ImageDraw.Draw(small)
-    rng=random.Random(208000+index*709)
-    # Deliberate grass blades and grit clusters, readable in a 48/32/24
-    # logical-pixel tile. Same normalized locations and palette in all modes.
-    for _ in range(15):
-        u,v=rng.uniform(.15,.85),rng.uniform(.15,.85)
-        x,y=max(3,min(n-4,round(u*(n-1)))),max(3,min(n-4,round(v*(n-1))))
-        c=block_color(im.getpixel((round(u*(TILE-1)),round(v*(TILE-1)))))
-        turf=c[1]>c[0] and c[1]>c[2]+22
-        if turf:
-            shadow=block_color(rgb_mix(c,(46,66,34),.45))
-            light=block_color(rgb_mix(c,(178,185,104),.48))
-            d.point((x,y+1),fill=shadow)
-            d.line([(x,y),(x-1,y-1)],fill=shadow)
-            d.point((x+1,y-1),fill=light)
-            if rng.random()<.4:d.point((x,y-2),fill=light)
-        elif rng.random()<.36:
-            d.point((x+1,y),fill=block_color(rgb_mix(c,(99,82,62),.43)))
-            d.point((x,y-1),fill=block_color(rgb_mix(c,(224,208,164),.48)))
+    # Retain the original authored material detail. Deliberately do not
+    # stamp generic grass glyphs or random high-contrast geometric specks.
     # Average the exact shared source edge separately. Opposite edges with
     # matching corner codes therefore retain identical logical block rows.
     for y in (0,n-1):
@@ -289,7 +276,7 @@ def pixel_detail(kind,variant,heading):
         l=math.sqrt(sum(x*x for x in n)) or 1
         # Fixed light from the upper-left world side.
         t=clamp((-.46*n[0]-.32*n[1]+.82*n[2])/l,-1,1)
-        factor=.85+.32*t
+        factor=.78+.38*t
         return tuple(round(clamp(x*factor,0,255)) for x in color)+(255,)
     def pebble(x,y,r,h,color,seed):
         angles=[i*math.tau/7+seed for i in range(7)]
@@ -316,11 +303,11 @@ def pixel_detail(kind,variant,heading):
             j=(i+1)%len(outline)
             if pt(bottom[j])[0]<pt(bottom[i])[0]:
                 p=[bottom[i],bottom[j],edge[j],edge[i]]
-                face(p,shade((125,96,65),p))
+                face(p,shade((109,94,75),p))
                 p=[edge[i],edge[j],top[j],top[i]]
-                face(p,shade((93,115,51),p))
+                face(p,shade((88,100,57),p))
             p=[top[i],top[j],(0,0,3.65)]
-            face(p,shade((137,153,74),p))
+            face(p,shade((117,128,76),p))
         # Rim blades interrupt the straight cap silhouette and reveal volume.
         for i,(x,y) in enumerate(outline):
             if (i+variant)%2==0:blades(x*.68,y*.68,3,5.6,(120,147,65),base_z=2.7)
@@ -350,13 +337,13 @@ def pixel_detail(kind,variant,heading):
         d.polygon(points,fill=(36,39,26,alpha))
     im.alpha_composite(shadow)
     if kind=="stone":
-        pebble(-.025,-.02,.091,4.8+variant*.7,(165,151,132),.18+variant*.4)
-        pebble(.076,.043,.040,2.3,(181,167,143),.3)
+        pebble(-.025,-.02,.091,4.8+variant*.7,(153,143,130),.18+variant*.4)
+        pebble(.076,.043,.040,2.3,(163,153,136),.3)
         pebble(-.079,.052,.028,1.6,(151,144,126),.67)
     elif kind=="turf":
         turf_shelf()
     elif kind=="sand":
-        pebble(0,0,.122,1.9+variant*.3,(190,165,117),.19)
+        pebble(0,0,.122,1.9+variant*.3,(160,146,121),.19)
         pebble(-.064,.043,.036,1.2,(172,151,116),.55)
         pebble(.077,-.025,.025,.9,(186,165,122),.45)
     else:
@@ -401,8 +388,8 @@ def prepare(folder,guide,save):
                 playable.paste(bank[frame],(i%8*TILE,i//8*TILE))
             board=reflect_rim(playable,rim)
             save(board,folder,f"board-{stage:02}{suffix}.webp")
-            if block==4:
-                # Canvas fallback remains on the default 4px comparison style.
+            if block==2:
+                # Canvas fallback uses the same unit-matched default style.
                 save(board.resize((896,896),Image.Resampling.NEAREST),folder,f"ground-{stage:02}.webp")
         print(f"Coastal pixel grain: {block}px, {TILE//block} logical samples per tile, 64 edge-validated tiles")
     details=[Image.new("RGBA",(HEADINGS_PER_PAGE*CELL,len(KINDS)*DETAIL_VARIANTS*CELL)) for _ in range(PAGES)]
@@ -417,11 +404,11 @@ def prepare(folder,guide,save):
                 details[page].paste(sprite,(col*CELL,(k*DETAIL_VARIANTS+variant)*CELL))
     for page,image in enumerate(details):
         save(image,folder,"quay-detail"+("-b" if page else "")+".webp")
-    catalog={"schema":3,"tile":{"size":TILE,"padding":PAD,"columns":COLS,"variants":VARIANTS,"grains":GRAIN_SIZES,
+    catalog={"schema":4,"artDirection":"unit-matched-coast-v1","tile":{"size":TILE,"padding":PAD,"columns":COLS,"variants":VARIANTS,"grains":GRAIN_SIZES,
             "width":atlas.width,"height":atlas.height,"boardWidth":8*TILE+2*rim,"layouts":layouts},
             "detail":{"cell":CELL,"views":VIEWS,"variants":DETAIL_VARIANTS,"kinds":KINDS,
                       "anchor":ANCHOR,"density":DENSITY,"pages":PAGES,"headingsPerPage":HEADINGS_PER_PAGE,
                       "width":details[0].width,"height":details[0].height}}
     (folder/"quay-tileset.json").write_text(json.dumps(catalog,separators=(",",":"))+"\n",encoding="utf-8")
-    print("Coastal game art: three 64-tile grain banks, 384 unchanged directional detail sprites, 5 layouts")
+    print("Coastal game art: four 64-tile grain banks, 384 refined directional detail sprites, 5 layouts")
     return catalog

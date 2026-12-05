@@ -110,7 +110,7 @@ async function gameFiles(dir){
       ...atlas.pages.flatMap((_,i)=>['fill','stroke'].map(kind=>root+'glyph-'+String(i).padStart(2,'0')+'-'+kind+'.webp')),
       ...['quay','quarry','grove','core'].flatMap(id=>['edge','floor','wall','dock','objects'].map(kind=>root+id+'-'+kind+'.webp')),
       root+'quay-sky.webp',root+'quay-tiles.webp',root+'quay-detail.webp',root+'quay-detail-b.webp',root+'quay-tileset.json',
-      ...(html.includes('<!-- coastal-grain-compare-v1 -->')?[6,8].flatMap(grain=>[root+'quay-tiles-p'+grain+'.webp',...Array.from({length:5},(_,i)=>root+'board-'+String(i+1).padStart(2,'0')+'-p'+grain+'.webp')]):[]),
+      ...(html.includes('<!-- coastal-grain-compare-v1 -->')?[4,6,8].flatMap(grain=>[root+'quay-tiles-p'+grain+'.webp',...Array.from({length:5},(_,i)=>root+'board-'+String(i+1).padStart(2,'0')+'-p'+grain+'.webp')]):[]),
       ...Array.from({length:9},(_,i)=>['hull-union','hull-black_comet','hull-astra','berths'].map(id=>root+id+'-damage-'+(i+1)+'.webp')).flat(),
       ...Array.from({length:20},(_,i)=>['ground','board'].map(kind=>root+kind+'-'+String(i+1).padStart(2,'0')+'.webp')).flat());
   }

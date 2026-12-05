@@ -127,32 +127,6 @@ const Landform = (() => {
     }
     return tiers[0];
   }
-  function docks(g,pt,id,atlas,topLift){
-    const timber=id==='quay'||id==='grove';
-    for(let side=0;side<4;side++){
-      const point=(t,d,z=0)=>{
-        const [x,y]=[[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side];
-        const rampLift=topLift*Math.max(0,Math.min(1,(.83-d)/(.83-.26)));
-        return pt(x,y,z+rampLift);
-      };
-      for(const [l,r,near,far] of [[1.53,5.47,-.02,.26],[3.18,3.82,.20,.83]]){
-        const a=point(l,near),b=point(r,near),c=point(l,far),d=point(r,far);
-        const base=timber?'#55452f':'#43434c';
-        fill(g,[c,d,point(r,far,-3.5),point(l,far,-3.5)],base);
-        fill(g,[b,d,point(r,far,-3.5),point(r,near,-3.5)],base);
-        fill(g,[a,b,d,c],timber?'#978462':'#79777b');
-        if(atlas){
-          // The texture has a consistent world scale on the long landing and short ramp.
-          const sw=Math.min(512,Math.round((r-l)*122)),sh=Math.min(128,Math.round((far-near)*135));
-          g.save();g.imageSmoothingEnabled=false;
-          g.transform((b.x-a.x)/sw,(b.y-a.y)/sw,(c.x-a.x)/sh,(c.y-a.y)/sh,a.x,a.y);
-          g.drawImage(atlas,side*6,256,Math.min(512-side*6,sw),sh,0,0,sw,sh);g.restore();
-        }
-        stroke(g,c,d,timber?'#ba9c76':'#a2a6a6',.8);
-      }
-      for(const t of [1.58,5.42])stroke(g,point(t,.20,-5),point(t,.20,4),timber?'#60523d':'#555a5c',2.2);
-    }
-  }
   // Keep every upright silhouette off the playable tile centers and outside carrier lanes.
   const rimAccents=[[.22,-.43],[1.18,-.49],[6.63,-.46],[7.46,.72],[7.52,6.55],
     [6.65,7.49],[1.03,7.48],[-.48,6.66],[-.47,1.10],[-.42,.28]];
@@ -181,7 +155,7 @@ const Landform = (() => {
     if(layer==='surface')return;
     const surface=(x,y)=>pt(x,y,land.topLift);
     // Tactical grid is drawn in world.js on the exact selection plane, not baked here.
-    if(land.id!=='quay')docks(g,pt,land.id,wall,land.topLift);
+    // Natural terrain is continuous through all four logical carrier berths.
     dressing(g,surface,stage,wall);
   }
   function orbitView(stage,kit,heading,makeCanvas){

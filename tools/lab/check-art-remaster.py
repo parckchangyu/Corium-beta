@@ -180,8 +180,8 @@ def run(page, base, output, require_pixi=False):
             page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state(),b=globalThis.PresentationBridge?.latest();
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
-                    &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&(n<=5?s.tilesetCells===64:s.tileBevels===64)
-                    &&(n>5||(s.coastalArt==='orthographic-v6'&&s.tilePixels===192&&s.coastalGrain===4&&s.detailPixels===128&&s.detailPages===2&&s.groundTexturePixels===1766&&s.cliffTexturePixels===1024&&s.waterTexturePixels===768&&s.terrainTextureBytes<=55*1024*1024&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
+                    &&s.nativeMeshes>=(n<=5?13:5)&&s.carrierBaseMeshes===0&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&(n<=5?s.tilesetCells===64:s.tileBevels===64)
+                    &&(n>5||(s.coastalArt==='unit-matched-coast-v1'&&s.tilePixels===192&&s.coastalGrain===2&&s.detailPixels===128&&s.detailPages===2&&s.groundTexturePixels===1766&&s.cliffTexturePixels===1024&&s.waterTexturePixels===768&&s.terrainTextureBytes<=55*1024*1024&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
                     &&s.nativePaintState&&s.bitmapText&&s.glyphSprites>0&&s.missingGlyphs===0&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
@@ -252,7 +252,7 @@ def run(page, base, output, require_pixi=False):
             # controls. Capture comparable frames, not separate matches.
             page.evaluate("()=>{state.pause=true;setZoom(1.42);cam.dx=0;cam.dy=0}")
             before=page.evaluate("()=>JSON.stringify({round:state.round,elapsed:state.elapsed,site:state.site,obstacles:state.obstacles,mines:state.mines,zoom:currentZoom(),dx:cam.dx,dy:cam.dy})")
-            for grain in (4,6,8):
+            for grain in (2,4,6,8):
                 page.locator("#tacticsMenu").tap()
                 page.locator(f"#terrainGrainTools [data-grain='{grain}']").tap()
                 page.wait_for_function("""grain=>{const r=CoriumPixi.state(),v=CoriumPixi.grainStatus();
@@ -264,11 +264,11 @@ def run(page, base, output, require_pixi=False):
                 assert page.evaluate("()=>JSON.stringify({round:state.round,elapsed:state.elapsed,site:state.site,obstacles:state.obstacles,mines:state.mines,zoom:currentZoom(),dx:cam.dx,dy:cam.dy})")==before
             # Restore the default style for the remainder of all 20 stage checks.
             page.locator("#tacticsMenu").tap()
-            page.locator("#terrainGrainTools [data-grain='4']").tap()
-            page.wait_for_function("()=>CoriumPixi.state().coastalGrain===4&&!CoriumPixi.grainStatus().pending",timeout=60000)
+            page.locator("#terrainGrainTools [data-grain='2']").tap()
+            page.wait_for_function("()=>CoriumPixi.state().coastalGrain===2&&!CoriumPixi.grainStatus().pending",timeout=60000)
             page.locator("#tacticsMenu").tap()
             page.evaluate("()=>{state.pause=false;resetBattleCamera()}")
-            print("Coastal grain 4/6/8px A/B/C comparison passed without changing camera or match state.",flush=True)
+            print("Coastal unit-matched 2/4/6/8px comparison passed without changing camera or match state.",flush=True)
             page.evaluate("()=>resetBattleCamera()")
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             # Exercise the actual game rules and presentation clock in a disposable local profile.

@@ -229,7 +229,7 @@ test('world-projected coastal water has a stable tile origin and covers the view
   }
 });
 
-test('coastal water scrolls independently, respects reduced motion and removes ramps only at the coast',()=>{
+test('coastal water scrolls independently and all four regions omit artificial carrier ramps',()=>{
   const {waterMotion,berthRamps}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
   const a=waterMotion(0,384,384),b=waterMotion(2,384,384);
   const hi=waterMotion(2,768,768);assert.equal(hi.x,b.x*2);assert.equal(hi.y,b.y*2);
@@ -239,7 +239,7 @@ test('coastal water scrolls independently, respects reduced motion and removes r
     assert.deepEqual(Object.values(waterMotion(t,384,384,true)),[0,0,0]);
   }
   assert.equal(berthRamps('quay').length,0);
-  for(const region of ['quarry','grove','core'])assert.equal(berthRamps(region).length,2);
+  for(const region of ['quarry','grove','core'])assert.equal(berthRamps(region).length,0);
 });
 
 test('coastal micro relief is deterministic, small, nonblocking and clear of every berth',()=>{
@@ -266,7 +266,7 @@ test('coastal production atlas validates all shared corner seams and selects 32 
   const {validateCoastalCatalog,detailHeading,detailFrame,grainAssets}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
   const c=JSON.parse(readFileSync(new URL('../dist/assets/native-renderer/quay-tileset.json',import.meta.url),'utf8'));
   assert.ok(validateCoastalCatalog(c));
-  assert.equal(c.tile.size,192);assert.deepEqual(c.tile.grains,[4,6,8]);assert.equal(c.detail.cell,128);assert.equal(c.detail.pages,2);
+  assert.equal(c.tile.size,192);assert.deepEqual(c.tile.grains,[2,4,6,8]);assert.equal(c.artDirection,'unit-matched-coast-v1');assert.equal(c.detail.cell,128);assert.equal(c.detail.pages,2);
   const invalidGrain=JSON.parse(JSON.stringify(c));invalidGrain.tile.grains=[4,5,8];
   assert.throws(()=>validateCoastalCatalog(invalidGrain),/Invalid coastal game art catalog/);
   assert.equal(new Set(c.tile.layouts.map(row=>row.join('/'))).size,5);
@@ -284,10 +284,10 @@ test('coastal grain banks use explicit bounded asset names, and each of the five
   const pixi=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}});
   const {grainAssets}=pixi.artGeometry;
   assert.equal(pixi.setCoastalGrain(99),false);
-  assert.equal(pixi.grainStatus().requested,4);
+  assert.equal(pixi.grainStatus().requested,2);
   const seen=new Set();
-  for(let stage=1;stage<=5;stage++)for(const grain of [4,6,8]){
-    const assets=grainAssets(stage,grain),suffix=grain===4?'':'-p'+grain;
+  for(let stage=1;stage<=5;stage++)for(const grain of [2,4,6,8]){
+    const assets=grainAssets(stage,grain),suffix=grain===2?'':'-p'+grain;
     assert.equal(assets.boardName,'board-'+String(stage).padStart(2,'0')+suffix);
     assert.equal(assets.tileName,'quay-tiles'+suffix);
     for(const name of [assets.boardName,assets.tileName]){
@@ -296,8 +296,13 @@ test('coastal grain banks use explicit bounded asset names, and each of the five
       if(name.startsWith('board-'))seen.add(name);
     }
   }
-  assert.equal(seen.size,15);
+  assert.equal(seen.size,20);
   assert.equal(grainAssets(6,8).boardName,'board-06');
   assert.equal(grainAssets(6,8).tileName,null);
   assert.throws(()=>grainAssets(1,5),/Invalid coastal grain size/);
+});
+
+test('legacy terrain contains no separate carrier landing surface',()=>{
+  const src=readFileSync(new URL('../dist/territos/v17/coastal-island.js',import.meta.url),'utf8');
+  assert.doesNotMatch(src,/function docks\(|\bdocks\(g,/);
 });
