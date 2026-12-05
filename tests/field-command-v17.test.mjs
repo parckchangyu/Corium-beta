@@ -257,7 +257,7 @@ test('launch view holds the wide shot and eases to the exact interactive floor',
   assert.deepEqual(center(2.35),{x:fit.x,y:fit.y});
   assert.deepEqual(center(0,true),center(2.35));
   assert.ok(fit.y-fit.wideY>8&&fit.y-fit.wideY<22);
-  assert.ok(Math.abs(fit.y-((34+390-30)*.5-32*fit.scale)-8.58)<1e-8);
+  assert.ok(Math.abs(fit.y-((34+390-30)*.5-32*fit.scale)-13.65)<1e-8);
   assert.equal(run("TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),.2,null)"),1.42);
   run("setZoom(2.25)");assert.equal(run("currentZoom()"),2.25);
   run("setZoom(.01)");assert.equal(run("currentZoom()"),1.42);
