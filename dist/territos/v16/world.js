@@ -808,8 +808,8 @@ const TerritosWorld = (() => {
       }else if(planning&&selection.mode==='attack'&&!inHomeBerth(selection,plannedOrigin(selection,'attack'))){
         const origin=plannedOrigin(selection,'attack');
         const range=FieldAbilities.stat(selection,'rng');
-        for(const rock of current.environment.rocks)if(attackDistance(origin,rock)<=range&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
-        for(const {x,y} of attackCells(origin,range)){
+        for(const rock of current.environment.rocks)if(basicAttackInRange(origin,rock,range)&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
+        for(const {x,y} of basicAttackCells(origin,range)){
           tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
         }
       }

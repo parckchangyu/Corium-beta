@@ -176,7 +176,7 @@ const SeasonActives=(()=>{
   function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}
   function score(u,s,t,enemies){
     const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
-    const risk=p=>enemies.filter(v=>attackDistance(v,p)<=(v.rng||1)&&lineOfSight(v,p)).length;
+    const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&lineOfSight(v,p):trooperCanReach(v,p)).length;
     const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
     switch(s.effect){
       case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
@@ -186,7 +186,7 @@ const SeasonActives=(()=>{
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
       case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
       case 'boost':return current(t,'boost')?0:Number(risk(t)>0||t.order?.kind==='attack');
-      case 'overdrive':return Number(u.curhp>u.hp*.4&&nearest(u)<=u.rng&&!current(u,'boost'));
+      case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
       case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
       case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
@@ -207,7 +207,7 @@ const SeasonActives=(()=>{
     for(const z of state.zones)if(z.source.side!==u.side&&['bomb','orbital'].includes(z.effect)&&inArea(z,p,z.s.radius))danger+=4;
     for(const foe of enemies){
       if(inHomeBerth(foe)||!lineOfSight(foe,p))continue;
-      if(foe.id&&attackDistance(foe,p)<=FieldAbilities.stat(foe,'rng'))danger+=attackDistance(foe,p)<=1?2:1;
+      if(foe.id&&basicAttackInRange(foe,p,FieldAbilities.stat(foe,'rng')))danger+=attackDistance(foe,p)<=1?2:1;
       else if(!foe.id&&dist(foe,p)===1)danger+=.5;
     }
     return danger;
