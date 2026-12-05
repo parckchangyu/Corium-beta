@@ -11,6 +11,21 @@
   ],
   "groups": [
     {
+      "id": "v1200-bold-pixel-phase2",
+      "files": [
+        "dist/territos/v17/terrain/regional-materials-v2.webp",
+        "dist/territos/v17/terrain/coastal-materials-v2.webp"
+      ],
+      "source": "ChatGPT ImageGen 원화 2종. 각 사분면 192px nearest-neighbor 리샘플링, 디더링 없는 팔레트 양자화, 384×384 무손실 WebP로 저장.",
+      "rights": "CORIUM 전용 생성·가공 원화",
+      "prompt": "design/prompts/bold-pixel-v1200.md",
+      "use": "시즌 1 20개 전장의 비반복 지면 크롭, 해안 부두의 암벽·목재 램프·바다",
+      "sha256": {
+        "dist/territos/v17/terrain/regional-materials-v2.webp": "4efc923350a84aa1fafffad4e27b43562dceed052ea22f09e23d6b6874509797",
+        "dist/territos/v17/terrain/coastal-materials-v2.webp": "e896de4f26d2ce7d3e11abd500b7e57c1b1225c0dc30632eb29b2f65f69f260d"
+      }
+    },
+    {
       "id": "v1200-bold-pixel-terrain",
       "files": [
         "dist/territos/v17/terrain/bold-pixel-materials.webp"
@@ -18,7 +33,7 @@
       "source": "ChatGPT ImageGen 4분할 원화, 각 재질 독립 크롭·96px 샘플링·24색 양자화·WebP 변환. 렌더러가 월드 UV에 매핑.",
       "rights": "CORIUM 프로젝트 전용 생성·가공 원화",
       "prompt": "design/prompts/bold-pixel-v1200.md",
-      "use": "테리토스 4개 지역, 20개 작전 지면의 신규 도트 재질",
+      "use": "1차 지면 프로토타입 보관 (2차 지면에서 미사용)",
       "sha256": {
         "dist/territos/v17/terrain/bold-pixel-materials.webp": "54d5b6ffe794a991f905ddc825414e0bee4c19ae13b7d3b59d0788aff087ecef"
       }

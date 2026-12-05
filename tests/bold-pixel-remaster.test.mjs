@@ -2,39 +2,89 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-const root=new URL('../dist/territos/v17/terrain/',import.meta.url);
-const code=readFileSync(new URL('bold-pixel.js',root),'utf8');
-const bytes=readFileSync(new URL('bold-pixel-materials.webp',root));
-test('remaster material is a packed 192px WebP',()=>{
-  assert.equal(bytes.toString('ascii',0,4),'RIFF');
-  assert.equal(bytes.toString('ascii',8,12),'WEBP');
-  assert.equal(bytes.toString('ascii',12,16),'VP8 ');
-  assert.equal(bytes.readUInt16LE(26)&0x3fff,192);
-  assert.equal(bytes.readUInt16LE(28)&0x3fff,192);
-});
-test('all 20 surfaces use the correct authored region, five variants and a bounded cache',()=>{
-  function makeCanvas(){
-    const draws=[],moves=[];
-    const c={width:0,height:0,draws,moves};
-    c.getContext=()=>({save(){},restore(){},translate(x,y){moves.push([x,y])},scale(){},
-      drawImage(...a){draws.push(a)}});
-    return c;
+import {createHash} from 'node:crypto';
+const root=new URL('../dist/territos/v17/',import.meta.url);
+const code=name=>readFileSync(new URL(name,root),'utf8');
+const helper=code('terrain/bold-pixel.js');
+const district=code('district-art.js');
+const regions=['quay','quarry','grove','core'];
+const sectorFor=stage=>({terrain:regions[Math.floor((stage-1)/5)]});
+function makeCanvas(){
+  const c={width:0,height:0,draws:[],segments:[]};
+  const g={drawImage(...a){c.draws.push(a)},getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(){},save(){},restore(){},beginPath(){},moveTo(x,y){c.segments.push(['M',x,y])},lineTo(x,y){c.segments.push(['L',x,y])},stroke(){}};
+  c.getContext=()=>g;return c;
+}
+const document={createElement:makeCanvas};
+const art=()=>vm.runInNewContext(helper+';BoldPixelTerrain',{document});
+const image=()=>({complete:true,naturalWidth:384,naturalHeight:384});
+test('two lossless 384px authored material sheets match the provenance',()=>{
+  for(const [name,hash] of [['regional-materials-v2.webp','4efc923350a84aa1fafffad4e27b43562dceed052ea22f09e23d6b6874509797'],['coastal-materials-v2.webp','e896de4f26d2ce7d3e11abd500b7e57c1b1225c0dc30632eb29b2f65f69f260d']]){
+    const b=readFileSync(new URL('terrain/'+name,root));
+    assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,16),'WEBPVP8L');
+    assert.equal(b[20],0x2f);const size=b.readUInt32LE(21);
+    assert.equal((size&0x3fff)+1,384);assert.equal(((size>>>14)&0x3fff)+1,384);
+    assert.equal(createHash('sha256').update(b).digest('hex'),hash);
   }
-  const art=vm.runInNewContext(code+';BoldPixelTerrain',{document:{createElement:makeCanvas}});
-  const image={complete:true,naturalWidth:192,naturalHeight:192};
-  const regions=['quay','quarry','grove','core'];
-  const seen=new Set();
+});
+test('all 20 operations use one continuous crop in the correct region and bound their cache',()=>{
+  const a=art(),im=image(),seen=new Set();
   for(let stage=1;stage<=20;stage++){
-    const i=Math.floor((stage-1)/5),id=regions[i],result=art.surface(image,stage,id);
-    assert.equal(result.naturalWidth,896);assert.equal(result.naturalHeight,896);assert.equal(result.complete,true);
-    const native=result.draws[0][0];
-    assert.equal(native.width,224);assert.equal(native.draws.length,25);
-    for(const a of native.draws)assert.deepEqual(a.slice(1,5),[i%2*96,Math.floor(i/2)*96,96,96]);
-    seen.add(id+JSON.stringify(native.moves));
-    assert.equal(art.surface(image,stage,id),result);
+    const i=Math.floor((stage-1)/5),id=regions[i],surface=a.surface(im,stage,id);
+    assert.equal(surface.width,896);assert.equal(surface.height,896);assert.equal(surface.draws.length,1);
+    const [sx,sy,w,h,dx,dy,dw,dh]=surface.draws[0].slice(1);
+    assert.ok(sx>=i%2*192&&sy>=Math.floor(i/2)*192&&sx+w<=(i%2+1)*192&&sy+h<=(Math.floor(i/2)+1)*192);
+    assert.deepEqual([dx,dy,dw,dh],[0,0,896,896]);
+    seen.add(JSON.stringify([sx,sy,w,h]));assert.equal(a.surface(im,stage,id),surface);
   }
   assert.equal(seen.size,20);
-  assert.notEqual(art.surface(image,1,'quay'),art.surface(image,5,'quay'));
-  assert.equal(art.surface({complete:false},1,'quay'),null);
-  assert.equal(art.surface({complete:true,naturalWidth:96,naturalHeight:96},1,'quay'),null);
+  const first=a.surface(im,1,'quay');
+  for(let stage=2;stage<=4;stage++)a.surface(im,stage,'quay');
+  assert.notEqual(a.surface(im,1,'quay'),first);
+  assert.equal(a.surface({complete:false},1,'quay'),null);
+  assert.equal(a.surface({complete:true,naturalWidth:96,naturalHeight:96},1,'quay'),null);
+});
+test('coastal atlas retains old rim props and replaces cliff, dock and sea slots',()=>{
+  const a=art(),im=image(),old={complete:true,naturalWidth:512,naturalHeight:512},edge=a.coastalEdge(im,old),floor=a.coastalFloor(im);
+  assert.deepEqual(edge.draws.map(x=>x.slice(1)),[[192,0,192,192,0,0,512,256],[192,192,192,192,0,256,512,128],[0,384,512,128,0,384,512,128]]);
+  assert.equal(edge.draws[2][0],old);assert.equal(a.coastalEdge(im,old),edge);
+  assert.deepEqual(floor.draws[0].slice(1),[0,192,192,192,0,0,512,512]);
+  assert.equal(a.coastalFloor(im),floor);
+});
+function loader(mode){
+  const images=[];
+  class Image{
+    constructor(){images.push(this);this.complete=false;this.naturalWidth=0;this.naturalHeight=0}
+    set src(v){
+      this.url=v;const coast=v.includes('coastal-materials-v2'),regional=v.includes('regional-materials-v2');
+      if(mode==='pending'&&coast)return;
+      const fail=(mode==='allfail'&&(coast||regional))||(mode==='coastfail'&&coast);
+      this.complete=true;this.naturalWidth=this.naturalHeight=fail?0:coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;
+    }
+    get src(){return this.url}
+  }
+  return {a:vm.runInNewContext(helper+';'+district+';DistrictArt',{document,Image,sectorFor}),Image,images};
+}
+test('runtime loader links all operations, recovers missing sheets and invalidates delayed art',()=>{
+  const {a}=loader('ready');
+  for(let stage=1;stage<=20;stage++){assert.equal(a.ground(stage),a.relief(stage));assert.equal(a.ready(stage),true)}
+  assert.equal(a.kit(1).edge.draws.length,3);assert.equal(a.kit(1).floor.draws.length,1);
+  const fallback=loader('coastfail').a;
+  assert.match(fallback.ground(1).draws[0][0].src,/regional-materials-v2/);
+  const original=loader('allfail').a;
+  assert.match(original.ground(1).src,/ground-01/);assert.match(original.relief(1).src,/relief-01/);
+  const pending=loader('pending'),stamp=pending.a.stamp(1),ci=pending.images.find(i=>i.src.includes('coastal-materials-v2'));
+  assert.equal(pending.a.ready(1),false);ci.complete=true;ci.naturalWidth=ci.naturalHeight=384;
+  assert.equal(pending.a.ready(1),true);assert.notEqual(pending.a.stamp(1),stamp);assert.equal(pending.a.kit(1).edge.draws.length,3);
+});
+test('8x8 grid follows the exact selection projection at every stage and cardinal orientation',()=>{
+  const {a,Image}=loader('ready');
+  const ta=vm.runInNewContext(code('../v16/terrain.js')+';TerrainArt',{document,Image,sectorFor,DistrictArt:a});
+  for(let stage=1;stage<=20;stage++)for(let turn=0;turn<4;turn++){
+    const c=makeCanvas(),q=turn*Math.PI/2,project=(x,y)=>({x:100+42*(x-y)*Math.cos(q)+42*(x+y)*Math.sin(q),y:100+23*(x+y)*Math.cos(q)-23*(x-y)*Math.sin(q)});
+    ta.grid(c.getContext('2d'),{stage,scale:.8,gridPoint:project});assert.equal(c.segments.length,36);
+    for(let i=0;i<=8;i++){
+      const v=i-.5,points=[project(v,-.5),project(v,7.5),project(-.5,v),project(7.5,v)];
+      for(let j=0;j<4;j++)assert.deepEqual(c.segments[4*i+j],[j%2?'L':'M',points[j].x,points[j].y]);
+    }
+  }
 });
