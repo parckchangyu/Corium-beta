@@ -72,7 +72,7 @@ globalThis.CoriumPixi=(()=>{
     g.drawImage(im,x,y,w,h,0,0,dw,dh);return c;
   }
   function texture(im,x,y,w,h,dw=w,dh=h){
-    const P=globalThis.PIXI,t=P.Texture.from(crop(im,x,y,w,h,dw,dh));
+    const P=globalThis.PIXI,t=P.Texture.from(crop(im,x,y,w,h,dw,dh),true);
     t.source.scaleMode='nearest';return t;
   }
   function mesh(root,tex,count=4,uvs=null,indices=null){
@@ -90,7 +90,8 @@ globalThis.CoriumPixi=(()=>{
   function releaseScene(){
     if(!scene)return;
     for(const root of [scene.back,scene.board,scene.grid])root.destroy({children:true});
-    for(const t of scene.textures)t.destroy(true);scene=null;
+    for(const t of scene.textures){const resource=t.source?.resource;t.destroy(true);if(resource?.tagName==='CANVAS'){resource.width=0;resource.height=0}}
+    scene=null;
   }
   function build(stage){
     const P=globalThis.PIXI,id=sectorFor(stage).terrain,idx=regions.indexOf(id),k=DistrictArt.kit(stage);
