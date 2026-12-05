@@ -1,0 +1,9 @@
+# BETA v1.210 — first coastal operation visual elevation pilot
+
+User-approved scope: real rolling landform, following feet and grid, no elevation-based combat modifier. The approved v1.209 art style, camera and stage designs are not replaced.
+
+- Only stage 01 (해안 교두보) enables a new visual heightfield. Two broad hills and one shallow hollow, elevation range about 23.8 native projection pixels. Around the 844×390 default camera this spans about 21.2 CSS pixels; maximum slope is below 20 native pixels per cell. All four outer rows/columns and the natural coast keep the existing base elevation. No carrier base art is added.
+- The heightfield has 33×33 shared samples at a quarter-cell interval. Each of the 64 tiles is split into 4×4 quads / 32 triangles, total 2048. The GPU texture coordinates retain the approved tile atlas. A tiny light ramp sampled on the same mesh provides warm/cool slope shading. The surface is continuous, no staircase blocks, and the bound on the slope prevents projected folds for any camera heading.
+- Unit feet, troop lane offsets, props, visual effects, projected tile boundaries and highlights use the same height function. The inverse projection uses monotonic bisection to locate the original x/y tile coordinates. No simulation writes, movement cost, reach, line-of-sight or damage changes. Existing raw relief data and all other 19 maps retain their previous behavior.
+- Canvas emergency rendering uses the same visual heightfield triangles and exact camera heading for the pilot. The native slope-light layer is not reproduced there. No normal gameplay Canvas allocation. Mobile GPU performance and actual art acceptance are not inferred from the theoretical mesh budget.
+- Tests verify triangle seams, bounded slopes, flat natural docking edges, picking at both zoom extremes and both turn directions, foot continuity, 20-stage native QA and existing combat regressions.

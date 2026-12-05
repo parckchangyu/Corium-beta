@@ -75,6 +75,12 @@ const CombatArt = (() => {
     return {x:x+dx*f-dy*lane,y:y+dy*f+dx*lane,moving:true,progress:t,travel:f};
   }
   function foot(e, x, y, lane) {
+    if(lane!=null&&e.surface){
+      // Lane offsets are projected from their real world positions, so a
+      // trooper at either edge of a slope still stands on the surface.
+      const [a,b]=lanes[lane%lanes.length];
+      return e.point(x+a/84+b/46,y-a/84+b/46);
+    }
     const p=e.point(x,y);
     if(lane!=null){const offset=lanes[lane%lanes.length],a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a);p.x+=(c*offset[0]+s*offset[1]*42/23)*e.scale;p.y+=(c*offset[1]-s*offset[0]*23/42)*e.scale}
     return p;

@@ -153,11 +153,11 @@ test('continuous orbit keeps projected taps invertible in both directions and se
   }
 });
 
-test('tactical cells share straight edges and their painted interiors pick the same cell on all 20 relief maps',()=>{
+test('unchanged tactical cells share straight edges on the 19 non-pilot maps',()=>{
   const world=vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+';TerritosWorld',{atob});
   const delta=(a,b)=>[b.x-a.x,b.y-a.y];
   const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
-  for(let stage=1;stage<=20;stage++)for(let site=0;site<4;site++)for(const age of [.37,1.2]){
+  for(let stage=2;stage<=20;stage++)for(let site=0;site<4;site++)for(const age of [.37,1.2]){
     const scene={site:[site,(site+2)%4],voyages:[{from:(site+3)%4,delta:1,at:0}]};
     const e=world.envFor(844,390,scene,stage,false,{zoom:1.4,dx:11,dy:-8},age);
     const p=e.gridPoint,alongX=delta(p(0,0),p(1,0)),alongY=delta(p(0,0),p(0,1));
@@ -213,5 +213,34 @@ test('close battle camera centers horizontally without changing the zoom or fit 
       assert.ok(Math.abs(p.x-w/2)<=.5);
       assert.equal(view.zoom,zoom);
     }
+  }
+});
+
+test('coastal pilot has real continuous relief, flat natural berths, and exact picks at every angle and zoom',()=>{
+  const {w,field,art}=vm.runInNewContext(code('v17/terrain/relief-data.js')+code('v17/terrain-relief.js')+code('v16/world.js')+code('v17/combat-art.js')+';({w:TerritosWorld,field:TerrainRelief,art:CombatArt})',{atob});
+  const f=field.visualSurface(1);
+  assert.ok(f.max-f.min>22&&f.max-f.min<25);
+  assert.ok(f.maxSlope<20);
+  for(let stage=2;stage<=20;stage++)assert.equal(field.visualSurface(stage),null);
+  for(let t=-.5;t<=7.5;t+=.125){
+    for(const [x,y] of [[t,0],[t,7],[0,t],[7,t],[t,-.5],[7.5,t]])assert.equal(f.height(x,y),f.base);
+  }
+  for(let site=0;site<4;site++)for(const delta of [-1,1])for(const age of [0,.23,.55,.91,1.2])for(const zoom of [1.42,2.60]){
+    const scene={site:[(site+delta+4)%4,(site+2)%4],voyages:[{from:site,delta,at:0}]};
+    const e=w.envFor(844,390,scene,1,false,{zoom,dx:12,dy:-8,pixelRatio:2},age),t=w.tacticalView(e);
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      for(const [dx,dy] of [[0,0],[-.49,-.49],[-.49,.49],[.49,-.49],[.49,.49],[.12,-.15]]){
+        const p=e.gridPoint(x+dx,y+dy),q=e.pickGrid(p.x,p.y),h=t.pick(p.x,p.y);
+        assert.equal(q.x,x);assert.equal(q.y,y);assert.equal(h.x,x);assert.equal(h.y,y);
+        assert.deepEqual(t.point(x+dx,y+dy),p);
+      }
+      const a=e.tileOutline(x,y);
+      assert.equal(a.length,16);
+      if(x<7){const b=e.tileOutline(x+1,y);for(let i=0;i<=4;i++)assert.deepEqual(a[4+i],b[(16-i)%16]);}
+      if(y<7){const b=e.tileOutline(x,y+1);for(let i=0;i<=4;i++)assert.deepEqual(a[8+i],b[4-i]);}
+    }
+    const walk=Array.from({length:41},(_,i)=>art.foot(t,1+i/20,2.35,null));
+    assert.ok(Math.abs((walk[20].y-e.plane(2,2.35).y)/e.scale+f.height(2,2.35))<1e-8);
+    for(let i=1;i<walk.length;i++)assert.ok(Math.hypot(walk[i].x-walk[i-1].x,walk[i].y-walk[i-1].y)<6);
   }
 });

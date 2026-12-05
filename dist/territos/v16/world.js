@@ -60,24 +60,45 @@ const TerritosWorld = (() => {
     const center=presentationCenter(fit,sequence,reduced);
     const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
-    const relief=TerrainRelief.forStage(number);
+    const relief=TerrainRelief.forStage(number),surface=TerrainRelief.visualSurface?.(number)||null;
     function plane(x,y){
       const u=x-3.5,v=y-3.5;
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
     }
-    function point(x,y){const q=plane(x,y);q.y-=relief.height(x,y)*scale;return q}
-    // All tactical marks share one plane so adjacent cells have exactly the same edge.
+    function point(x,y){const q=plane(x,y);q.y-=(surface?surface.height(x,y):relief.height(x,y))*scale;return q}
+    // Only the approved pilot operation has physical-looking surface relief.
+    // Everywhere else retains the previous flat tactical view.
     const gridLift=relief.max*scale/2;
-    function gridPoint(x,y){const p=plane(x,y);p.y-=gridLift;return p}
+    function gridPoint(x,y){const p=plane(x,y);p.y-=surface?surface.height(x,y)*scale:gridLift;return p}
+    function gridPath(x1,y1,x2,y2){
+      const count=surface?Math.max(1,Math.ceil(Math.max(Math.abs(x2-x1),Math.abs(y2-y1))*surface.divisions)):1;
+      return Array.from({length:count+1},(_,i)=>gridPoint(x1+(x2-x1)*i/count,y1+(y2-y1)*i/count));
+    }
+    function tileOutline(x,y){
+      const corners=[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]];
+      return corners.flatMap((p,i)=>gridPath(...p,...corners[(i+1)%4]).slice(0,-1));
+    }
     function unproject(x,y){
       const vx=(x-ox)/(42*scale),vy=(y-oy)/(23*scale);
       return {x:3.5+((c+s)*vx+(c-s)*vy)/2,y:3.5+((s-c)*vx+(c+s)*vy)/2};
     }
     function pickGrid(x,y){
+      if(surface){
+        // Invert the same bounded height field used by the triangles.
+        // h(z)-z is strictly decreasing along the orthographic ray.
+        let lo=surface.min,hi=surface.max;
+        for(let i=0;i<30;i++){
+          const mid=(lo+hi)/2,p=unproject(x,y+mid*scale);
+          if(surface.height(p.x,p.y)>mid)lo=mid;else hi=mid;
+        }
+        const p=unproject(x,y+(lo+hi)/2*scale);
+        return {x:Math.round(p.x)||0,y:Math.round(p.y)||0};
+      }
       const tile=unproject(x,y+gridLift);
       return {x:Math.round(tile.x)||0,y:Math.round(tile.y)||0};
     }
     function pick(x,y){
+      if(surface)return pickGrid(x,y);
       const {x:groundX,y:groundY}=unproject(x,y);
       const dx=(c-s)/46,dy=(c+s)/46;
       // Test the nearest raised surface along the view ray, including its exposed face.
@@ -92,7 +113,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,plane,point,pick,gridPoint,pickGrid};
+    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.gridPoint,pick:terrain.pickGrid}}
@@ -148,7 +169,7 @@ const TerritosWorld = (() => {
     return displayScene;
   }
   function tileLine(g,e,x,y,color,fill) {
-    const corners=[e.gridPoint(x-.5,y-.5),e.gridPoint(x+.5,y-.5),
+    const corners=e.tileOutline?e.tileOutline(x,y):[e.gridPoint(x-.5,y-.5),e.gridPoint(x+.5,y-.5),
       e.gridPoint(x+.5,y+.5),e.gridPoint(x-.5,y+.5)];
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();

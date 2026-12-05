@@ -180,7 +180,7 @@ def run(page, base, output, require_pixi=False):
             page.wait_for_function("""n=>{const s=globalThis.CoriumPixi?.state(),b=globalThis.PresentationBridge?.latest();
                 return !!state&&state.stageId===n&&document.getElementById('main').classList.contains('hide')
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
-                    &&s.nativeMeshes>=(n<=5?13:5)&&s.carrierBaseMeshes===0&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&(n<=5?s.tilesetCells===64:s.tileBevels===64)
+                    &&s.nativeMeshes>=(n<=5?13:5)&&s.carrierBaseMeshes===0&&s.surfaceRelief===(n===1)&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0&&(n<=5?s.tilesetCells===64:s.tileBevels===64)
                     &&(n>5||(s.coastalArt==='unit-matched-coast-v1'&&s.tilePixels===192&&s.coastalGrain===2&&s.detailPixels===128&&s.detailPages===2&&s.groundTexturePixels===1766&&s.cliffTexturePixels===1024&&s.waterTexturePixels===768&&s.terrainTextureBytes<=55*1024*1024&&s.worldWater&&s.reefCount===10&&s.shoreVertices===52&&s.microRelief>9&&s.tilesetVariants===64&&s.detailViews===32))
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
@@ -242,6 +242,16 @@ def run(page, base, output, require_pixi=False):
             assert camera["ratio"]>1.8
             assert 8<camera["closeY"]-camera["introY"]<22 and camera["microRelief"]>9 and camera["tiles"]==64 and camera["detailViews"]==32 and camera["tileBevels"]==0
             result["cameraClarity"]=camera
+            relief=page.evaluate("""()=>{
+                const e=viewEnv(),f=e.surface,r=CoriumPixi.state(),high=e.gridPoint(2,2.25),low=e.gridPoint(4.5,2.75);
+                const highZ=(e.plane(2,2.25).y-high.y)/e.scale,lowZ=(e.plane(4.5,2.75).y-low.y)/e.scale;
+                const mid=CombatArt.foot(e,2,2.25,null);
+                return {range:f.max-f.min,slope:f.maxSlope,triangles:r.surfaceTriangles,highZ,lowZ,footError:Math.hypot(mid.x-high.x,mid.y-high.y),baseMeshes:r.carrierBaseMeshes};
+            }""")
+            assert 22<relief["range"]<25 and relief["slope"]<20 and relief["triangles"]==2048
+            assert relief["highZ"]-relief["lowZ"]>20 and relief["footError"]<1e-7 and relief["baseMeshes"]==0
+            result["visualRelief"]=relief
+            print("Pilot visual relief: 2048 triangles, exact foot and picking plane, no carrier base geometry.",flush=True)
             print("Close battle baseline, downward settling, camera reset, 64 connected atlas tiles and baked directional terrain sprites passed.",flush=True)
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             page.screenshot(path=output/"stage-01-close-baseline.png")

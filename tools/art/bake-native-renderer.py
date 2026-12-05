@@ -376,6 +376,15 @@ def terrain(folder):
     timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
     coastal_tiles.prepare(folder,read(ART / "island-ground.webp"),save)
+    # Tiny premultiplied-friendly light ramp, sampled per vertex by PixiJS.
+    # The heightfield owns the light direction; no baked shadow geometry.
+    light=Image.new("RGBA",(256,2))
+    for x in range(256):
+        t=x/255*2-1
+        color=(49,54,45) if t<0 else (224,210,174)
+        alpha=round(abs(t)*(69 if t<0 else 43))
+        for y in range(2):light.putpixel((x,y),(*color,alpha))
+    save(light,folder,"quay-relief-light.webp")
     assert regional.size == coastal.size == (384,384)
     assert inland.size == (1152,768) and shore.size == boards.size == (768,768)
     for idx, region in enumerate(REGIONS):

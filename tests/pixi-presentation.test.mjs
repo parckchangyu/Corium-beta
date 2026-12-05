@@ -306,3 +306,18 @@ test('legacy terrain contains no separate carrier landing surface',()=>{
   const src=readFileSync(new URL('../dist/territos/v17/coastal-island.js',import.meta.url),'utf8');
   assert.doesNotMatch(src,/function docks\(|\bdocks\(g,/);
 });
+
+test('pilot tile mesh uses the same diagonal split and continuous world-space boundaries',()=>{
+  const {tileGeometry}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
+  const c=JSON.parse(readFileSync(new URL('../dist/assets/native-renderer/quay-tileset.json',import.meta.url),'utf8'));
+  const g=tileGeometry(c.tile,1,4);
+  assert.equal(g.points.length,1600);assert.equal(g.triangleCount,2048);
+  assert.deepEqual(Array.from(g.indices.slice(0,6)),[0,1,5,1,6,5]);
+  assert.ok(Array.from(g.indices).every(i=>i>=0&&i<1600));
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    const start=(y*8+x)*25;
+    if(x<7)for(let j=0;j<5;j++)assert.deepEqual(Array.from(g.points[start+j*5+4]),Array.from(g.points[start+25+j*5]));
+    if(y<7)for(let i=0;i<5;i++)assert.deepEqual(Array.from(g.points[start+20+i]),Array.from(g.points[start+200+i]));
+  }
+  const flat=tileGeometry(c.tile,2,1);assert.equal(flat.triangleCount,128);
+});

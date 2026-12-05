@@ -49,6 +49,12 @@
       "rights": "CORIUM 기존 프로젝트 원화의 자체 재가공",
       "use": "유닛 톤과 통일된 실제 자연 재질, 절벽, 암석·광산 스프라이트와 수면. 모든 지역의 인공 캐리어 정박 시설 제거.",
       "inputs": "island-ground.webp의 평탄 재질 부분, quay-edge.webp, quay-objects.webp, quarry-objects.webp, current.webp. 기존 게임의 192px 타일·128px 스프라이트 규격 및 정투영 배치 유지."
+    },
+    {
+      "source": "dist/territos/v17/terrain-relief.js visualSurface; tools/art/bake-native-renderer.py",
+      "rights": "CORIUM 프로젝트 자체 제작 시각 지형",
+      "use": "해안 교두보 연속 굴곡 메시와 경사 명암",
+      "inputs": "기존 평면 높이와 원화, 두 언덕·오목한 지대의 수학적 높이장. 이동/공격/배치 판정에는 사용하지 않음."
     }
   ],
   "groups": [
@@ -96,7 +102,8 @@
         "dist/assets/native-renderer/quay-detail-b.webp",
         "dist/assets/native-renderer/quay-tiles-p6.webp",
         "dist/assets/native-renderer/quay-tiles-p8.webp",
-        "dist/assets/native-renderer/quay-tiles-p4.webp"
+        "dist/assets/native-renderer/quay-tiles-p4.webp",
+        "dist/assets/native-renderer/quay-relief-light.webp"
       ],
       "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain and carrier atlases",
       "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",

@@ -143,17 +143,18 @@ const Landform = (() => {
     g.restore();
   }
   function draw(g,pt,stage,kit,density=1,layer='all'){
-    const land=mesh(stage),wall=kit.edge.naturalWidth?kit.edge:null;
+    const land=mesh(stage),wall=kit.edge.naturalWidth?kit.edge:null,field=TerrainRelief.visualSurface?.(stage);
     const rim=layer==='surface'||layer==='dress'?land.rings[0].map(v=>project(pt,v)):faces(g,pt,land,wall);
     if(layer==='cliffs')return;
     if(layer!=='dress'){
     g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
-    // One authored, undistorted world-space surface at the tactical plane.
-    DistrictArt.surface(g,(x,y)=>pt(x,y,land.topLift),stage);
+    // The pilot height field uses exact CPU triangles only on the fallback.
+    if(!field||!TerrainRelief.drawVisual(g,pt,stage,DistrictArt.ground(stage),density))
+      DistrictArt.surface(g,(x,y)=>pt(x,y,land.topLift),stage);
     g.restore();
     }
     if(layer==='surface')return;
-    const surface=(x,y)=>pt(x,y,land.topLift);
+    const surface=(x,y)=>pt(x,y,field?field.height(x,y):land.topLift);
     // Tactical grid is drawn in world.js on the exact selection plane, not baked here.
     // Natural terrain is continuous through all four logical carrier berths.
     dressing(g,surface,stage,wall);
