@@ -165,11 +165,12 @@ const SeasonActives=(()=>{
     const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
     if(mark){hit.damage*=1+mark.strength;hit.potential*=1+mark.strength}
     if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n;if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,cover.id,hit.target,hit.source,n)}
-    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);audio('absorb',hit.target);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n)}}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n);else audio('absorb',hit.target)}}
   }
   function confirmed(hit,actual){
     const mark=current(hit.target,'mark');if(mark&&typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,mark.id,hit.target,hit.source,actual);
     if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
+    if(actual>0&&typeof SignatureFX!=='undefined')SignatureFX.directHit?.(state,s.id,hit.source,hit.target,actual);
     if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s,hit.target);
   }
   function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}

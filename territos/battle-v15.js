@@ -19,12 +19,18 @@ function toast(message,kind='notice'){
 }
 function audio(kind,position=0){
   if(mute)return;
-  let pan=position;
-  if(typeof position==='object'){
-    if(typeof TerritosWorld==='undefined'||!W)pan=0;
-    else pan=viewEnv().point(position.x,position.y).x*2/W-1;
+  let spatial=position;
+  if(position&&typeof position==='object'){
+    spatial=0;
+    if(Number.isFinite(position.x)&&Number.isFinite(position.y)){
+      if(globalThis.CORIUM_SKILL_PREVIEW)spatial=globalThis.SkillDemo?.audioPosition(position)||0;
+      else if(typeof TerritosWorld!=='undefined'&&W>0&&H>0&&state){
+        const p=viewEnv().point(position.x,position.y);
+        spatial={x:p.x,y:p.y,width:W,height:H};
+      }
+    }
   }
-  FieldSound.play(kind,pan);
+  FieldSound.play(kind,spatial);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}
 function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,counterAttackers:new Set(),counterFocus:null,lastCounterAt:-Infinity,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
