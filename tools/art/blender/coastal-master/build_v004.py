@@ -1,0 +1,439 @@
+"""CORIUM Coastal Bridgehead v004 — editable 3D blockout for art approval."""
+import bpy
+from mathutils import Vector
+from math import sin, cos, asin, sqrt, radians, pi, exp
+from pathlib import Path
+import random
+import sys
+import json
+import hashlib
+
+OUT=Path(sys.argv[sys.argv.index("--")+1]).resolve()
+OUT.mkdir(parents=True,exist_ok=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene=bpy.context.scene
+rng=random.Random(4221)
+# Source: main 6d6b30795f87f67fefe0f1c8fb637583fd0022d8,
+# TerrainRelief.visualSurface(1). Tile centres are (x-3.5,y-3.5).
+HEIGHT=[
+ [0,0,0,0,0,0,0,0],
+ [0,3,3,3,0,0,0,0],
+ [0,6,9,6,0,-3,0,0],
+ [0,3,6,3,0,-3,0,0],
+ [0,0,0,0,3,3,3,0],
+ [0,0,0,0,6,9,6,0],
+ [0,0,0,0,3,3,3,0],
+ [0,0,0,0,0,0,0,0],
+]
+ELEV=asin(23/42)
+PIXEL_Z=42*sqrt(2)*cos(ELEV)
+Z=[ [v/PIXEL_Z for v in row] for row in HEIGHT]
+def collection(name):
+    c=bpy.data.collections.new(name);scene.collection.children.link(c);return c
+land=collection("01 | Contiguous coastal landform")
+tiles=collection("02 | 64 rigid playable tops")
+risers=collection("03 | Exposed soil risers")
+grid=collection("04 | Review-only tactical lines")
+sea=collection("05 | Review-only sea")
+rig=collection("06 | Camera and lights")
+hover=collection("07 | Review-only hover anchors and proxies")
+mountains=collection("08 | Independent coastal mountain massifs")
+def mat(name,rgb,rough=.88):
+    m=bpy.data.materials.new(name)
+    m.use_nodes=True;m.diffuse_color=(*rgb,1)
+    bs=m.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value=(*rgb,1)
+    bs.inputs["Roughness"].default_value=rough
+    return m
+sand=mat("Pale coastal earth",(.43,.36,.23))
+sand2=mat("Weathered sand",(.49,.42,.29))
+soil=mat("Dry ochre soil",(.32,.26,.16))
+turf=mat("Olive turf",(.20,.25,.115))
+turf2=mat("Sunlit dry turf",(.26,.30,.145))
+rock=[mat("Sandstone "+str(i),rgb) for i,rgb in enumerate([
+ (.19,.155,.12),(.27,.215,.16),(.35,.28,.20),(.13,.12,.105),(.43,.36,.27)
+])]
+wet=mat("Wet intertidal rock",(.145,.185,.18))
+line=mat("Muted tactical line",(.068,.080,.064))
+water=mat("Deep petrol blue sea",(.035,.13,.17),.36)
+# One coherent world-space ground material crosses the tile seams.
+# The procedural material is for the Blender review; a later integration
+# pass must bake it into portable textures, rather than export the nodes.
+def ground_material():
+    m=mat("Continuous sand and dry grass",(.37,.36,.20))
+    nt=m.node_tree;n=nt.nodes;l=nt.links
+    geom=n.new("ShaderNodeNewGeometry")
+    noise=n.new("ShaderNodeTexNoise");noise.inputs["Scale"].default_value=.58
+    noise.inputs["Detail"].default_value=2.5
+    l.new(geom.outputs["Position"],noise.inputs["Vector"])
+    ramp=n.new("ShaderNodeValToRGB")
+    r=ramp.color_ramp
+    r.elements.remove(r.elements[1])
+    for i,(p,c) in enumerate([
+        (.18,(.075,.12,.045,1)),(.36,(.13,.19,.065,1)),
+        (.48,(.23,.25,.105,1)),(.60,(.40,.33,.18,1)),(.82,(.49,.40,.24,1))
+    ]):
+        e=r.elements[0] if i==0 else r.elements.new(p)
+        e.position=p;e.color=c
+    l.new(noise.outputs["Fac"],ramp.inputs[0])
+    bs=n.get("Principled BSDF")
+    l.new(ramp.outputs["Color"],bs.inputs["Base Color"])
+    fine=n.new("ShaderNodeTexNoise");fine.inputs["Scale"].default_value=14
+    fine.inputs["Detail"].default_value=2
+    l.new(geom.outputs["Position"],fine.inputs["Vector"])
+    bump=n.new("ShaderNodeBump");bump.inputs["Strength"].default_value=.18
+    bump.inputs["Distance"].default_value=.045
+    l.new(fine.outputs["Fac"],bump.inputs["Height"])
+    l.new(bump.outputs["Normal"],bs.inputs["Normal"])
+    return m
+ground=ground_material()
+MATS=[ground,sand2,soil,turf,turf2,*rock,wet]
+def mesh(name,vs,fs,materials,indices,col):
+    me=bpy.data.meshes.new(name)
+    me.from_pydata(vs,[],fs);me.update()
+    ob=bpy.data.objects.new(name,me);col.objects.link(ob)
+    for m in materials:me.materials.append(m)
+    for p,i in zip(me.polygons,indices):p.material_index=i
+    return ob
+
+# Individual flat tile tops, same physical dimensions, no bevel/gap/warp.
+# Keep the colour/material continuous across the rigid logical tops.
+for y in range(8):
+    for x in range(8):
+        a=x-4;b=y-4;h=Z[y][x]
+        ob=mesh("Tile_%d_%d"%(x,y),[(a,b,h),(a+1,b,h),(a+1,b+1,h),(a,b+1,h)],
+                [(0,1,2,3)],[ground],[0],tiles)
+        ob["logical_x"]=x;ob["logical_y"]=y;ob["game_height"]=HEIGHT[y][x]
+# Seam risers only at actual differences; shared corners remain rigid.
+for y in range(8):
+    for x in range(8):
+        for dx,dy in [(1,0),(0,1)]:
+            nx,ny=x+dx,y+dy
+            if nx>7 or ny>7:continue
+            z0,z1=Z[y][x],Z[ny][nx]
+            if z0==z1:continue
+            if dx:
+                a=(x-3,y-4);b=(x-3,y-3)
+                if z0<z1:a,b=b,a
+            else:
+                a=(x-4,y-3);b=(x-3,y-3)
+                if z0>z1:a,b=b,a
+            lo,hi=sorted((z0,z1))
+            mesh("Riser_%d_%d_%d_%d"%(x,y,nx,ny),
+                 [(*a,lo),(*b,lo),(*b,hi),(*a,hi)],[(0,1,2,3)],[soil,rock[2]],[0],risers)
+# Macro silhouette is a square in world space, diamond at fixed camera.
+# Natural variation belongs to the rock massifs, not to large bays or arms.
+D=[
+ 1.68,1.61,1.72,1.66,1.58,1.72,1.83,1.77,
+ 1.80,1.71,1.79,1.85,1.67,1.76,1.69,1.75,
+ 1.73,1.82,1.71,1.78,1.86,1.73,1.64,1.77,
+ 1.76,1.67,1.82,1.70,1.63,1.79,1.71,1.76
+]
+# Each side has a different skyline, with clustered peaks and saddles.
+H=[
+ .72,.43,.90,.62,.27,.48,.81,.36,
+ .96,.54,1.05,.69,.88,.31,.62,.77,
+ .58,1.03,.61,.87,.39,1.08,.68,.45,
+ .93,.61,.30,.74,.98,.41,.86,.55
+]
+R=[
+ -.14,-.27,-.10,-.22,-.32,-.15,-.08,-.20,
+ -.07,.04,-.12,-.04,-.18,-.22,-.06,-.12,
+ -.20,-.03,-.09,-.22,-.08,.04,-.19,-.15,
+ -.10,-.22,-.11,-.06,-.16,-.24,-.07,-.12
+]
+def sample(values,i):
+    t=i/4;j=int(t);f=t-j
+    return values[j%32]*(1-f)+values[(j+1)%32]*f
+N=128
+boundary=[]
+for side in range(4):
+    for i in range(32):
+        t=-4+i*.25
+        boundary.append([(t,-4),(4,t),(-t,4),(-4,-t)][side])
+slope=sin(ELEV)/cos(ELEV)
+# Four settled views use diagonal rays. Allow extra relief within their
+# exact visibility envelope; intermediate rotation still uses this same
+# static geometry and needs a later in-engine transition check.
+limit=slope*sqrt(2)*.91
+rings=[]
+for k,frac in enumerate([0,.055,.16,.31,.52,.74,.92,1,1.045,1.09]):
+    row=[]
+    for i,(x,y) in enumerate(boundary):
+        width=sample(D,i)
+        wobble=1+.026*sin(i*.63+k*.59)+.019*sin(i*1.31-k*.72)
+        d=width*frac*(1 if k==0 else wobble)
+        xx=x*(1+d/4);yy=y*(1+d/4)
+        h=sample(H,i);rim=sample(R,i)
+        # No empty shoulder: first 0.1 tile is already broken stone.
+        if k==0:height=0
+        elif k==1:height=.085*h
+        elif k==2:height=.26*h
+        elif k==3:height=.49*h+.025*sin(i*.79)
+        elif k==4:height=.75*h+.035*sin(i*.67)
+        elif k==5:height=.69*h+.05*sin(i*.87)
+        elif k==6:height=.30*h+.40*rim
+        elif k==7:height=rim
+        elif k==8:height=-.61+.12*sin(i*.57)+.07*sin(i*1.11)
+        else:height=-1.30+.09*sin(i*.41)
+        if k<=7:height=min(height,max(0,d*limit))
+        row.append((xx,yy,height))
+    rings.append(row)
+vs=[v for row in rings for v in row]
+fs=[];mi=[]
+for k in range(len(rings)-1):
+    for i in range(N):
+        j=(i+1)%N;a=k*N+i;b=k*N+j;c=(k+1)*N+j;d=(k+1)*N+i
+        h=sample(H,i)
+        if k==0:idx=0 if i%9 in (0,1) else 2
+        elif k==1:idx=3 if i%8 in (0,1,2) else 2
+        elif k==2:idx=5 if h>.50 else 3
+        elif k==3:idx=6 if sin(i*.63)>.1 else 7
+        elif k==4:idx=7 if h>.60 else 5
+        elif k==5:idx=6 if i%7<4 else 5
+        elif k==6:idx=5 if h>.50 else 2
+        elif k==7:idx=6 if i%5 else 8
+        else:idx=10
+        if k>=2:
+            if (i+k)%2:fs.extend([(a,d,b),(b,d,c)])
+            else:fs.extend([(a,d,c),(a,c,b)])
+            mi.extend([idx,idx])
+        else:fs.append((a,d,c,b));mi.append(idx)
+fs.append(tuple(reversed(range((len(rings)-1)*N,len(rings)*N))))
+mi.append(10)
+shell=mesh("Single eroded island shell",vs,fs,MATS,mi,land)
+shell["collision"]=False
+shell["design"]="near-diamond shoreline, dense rocky foothills adjoining every active ridge"
+
+# Layered independent rock massifs. Their broad roots overlap the
+# underlying shoulder and neighbouring formations; no ring of identical
+# cones. Each peak has an explicitly art-directed position and height.
+# tuple: (side, along coordinate, half length, base outward depth,
+#         peak world elevation, tilt). Low ridges and high stacks alternate.
+design=[
+ (0,-3.45,.72,1.58,.86,.12),(0,-2.45,.78,1.62,1.16,-.18),
+ (0,-1.22,.72,1.47,.80,.05),(0,.02,.66,1.43,.57,-.12),
+ (0,1.02,.85,1.71,1.24,.17),(0,2.38,.77,1.58,.92,-.13),
+ (0,3.38,.56,1.55,.72,.10),
+ (1,-3.32,.72,1.59,1.04,.07),(1,-2.18,.84,1.72,1.32,-.10),
+ (1,-.80,.77,1.63,.92,.18),(1,.36,.68,1.48,.67,-.05),
+ (1,1.42,.81,1.70,1.22,.11),(1,2.72,.86,1.58,1.05,-.16),
+ (1,3.62,.48,1.50,.65,.03),
+ (2,-3.40,.69,1.53,.83,-.08),(2,-2.36,.82,1.76,1.36,.16),
+ (2,-1.04,.78,1.63,1.00,-.09),(2,.20,.76,1.66,1.20,.12),
+ (2,1.52,.76,1.55,.78,-.17),(2,2.67,.83,1.72,1.28,.10),
+ (2,3.59,.49,1.55,.69,-.04),
+ (3,-3.30,.72,1.64,1.10,.14),(3,-2.12,.85,1.62,.88,-.13),
+ (3,-.77,.72,1.48,.62,.06),(3,.38,.81,1.70,1.31,-.09),
+ (3,1.71,.83,1.60,.96,.13),(3,3.00,.76,1.66,1.19,-.12),
+ (3,3.70,.40,1.51,.64,.03)
+]
+rock_vertices=[]
+rock_faces=[]
+peaks=[]
+def sidepoint(side,t,d):
+    return [(t,-4-d),(4+d,t),(-t,4+d),(-4-d,-t)][side]
+def make_massif(idx,side,t,w,depth,peak,lean):
+    rr=random.Random(7001+idx*37)
+    sides=11+(idx%3)
+    angles=[2*pi*i/sides+rr.uniform(-.12,.12) for i in range(sides)]
+    rad=[rr.uniform(.83,1.15) for _ in angles]
+    # Root begins at the logical edge, but never inside it. Higher layers
+    # shift outward; close to the board each vertex obeys the view envelope.
+    ringspec=[
+        (.49*depth,.49*depth,1.04,-.075),
+        (.54*depth,.45*depth,1.02,.15),
+        (.66*depth,.34*depth,.86,.37),
+        (.78*depth,.23*depth,.67,.65),
+        (.86*depth,.13*depth,.44,.86),
+        (.91*depth,.065*depth,.23,1.0)
+    ]
+    verts=[]
+    for k,(centre,span,tw,f) in enumerate(ringspec):
+        for j,ang in enumerate(angles):
+            q=max(.012,min(depth+.025,centre+span*sin(ang)*rad[j]))
+            tang=t+lean*(k/5)+w*tw*cos(ang)*rad[j]
+            # Keep the macro diamond and clip each vertex to the coast band.
+            tang=max(-4.07,min(4.07,tang))
+            x,y=sidepoint(side,tang,q)
+            z=f*peak if k==0 else f*peak*(.87+.22*rr.random())
+            z=min(z,max(0,(max(abs(x),abs(y))-4)*limit))
+            verts.append((x,y,z))
+    faces=[tuple(reversed(range(sides)))];indices=[3]
+    for k in range(len(ringspec)-1):
+        for j in range(sides):
+            i=k*sides+j;ii=k*sides+(j+1)%sides
+            # A split joint or stepped rock face, with coherent strata.
+            faces.append((i,ii,ii+sides,i+sides))
+            indices.append([1,0,2,1,4][k] if j%5 else 3)
+    p=(len(ringspec)-1)*sides
+    faces.append(tuple(range(p,p+sides)));indices.append(4 if idx%4 else 2)
+    obj=mesh("Massif_%02d"%idx,verts,faces,rock,indices,mountains)
+    obj["collision"]=False;obj["side"]=side;obj["root_distance"]=min(max(abs(x),abs(y))-4 for x,y,z in verts)
+    off=len(rock_vertices);rock_vertices.extend(verts)
+    rock_faces.extend(tuple(off+i for i in f) for f in faces)
+    peaks.append(max(v[2] for v in verts))
+for i,p in enumerate(design):make_massif(i,*p)
+
+# Add low, irregular foot boulders in the narrow seam, never in the 8x8.
+for i in range(48):
+    side=i%4;t=-3.8+7.6*(i//4+.25+.40*rng.random())/12
+    q=.09+.16*rng.random();w=.11+.12*rng.random()
+    verts=[]
+    for level,fac in [(-.035,1),(.09,.77),(.16,.30)]:
+        for j in range(7):
+            a=2*pi*j/7;d=max(.012,q+w*fac*sin(a))
+            x,y=sidepoint(side,t+w*fac*cos(a),d)
+            verts.append((x,y,min(level,d*limit)))
+    faces=[tuple(reversed(range(7)))]
+    for k in range(2):
+        for j in range(7):
+            a=k*7+j;b=k*7+(j+1)%7
+            faces.append((a,b,b+7,a+7))
+    faces.append(tuple(range(14,21)))
+    mesh("Footstone_%02d"%i,verts,faces,rock,[1]*(len(faces)-1)+[2],mountains)
+    off=len(rock_vertices);rock_vertices.extend(verts)
+    rock_faces.extend(tuple(off+j for j in f) for f in faces)
+# Mild material relief distinguishes actual stone surfaces from soft slopes.
+for material in rock:
+    nt=material.node_tree;n=nt.nodes;l=nt.links
+    g=n.new("ShaderNodeNewGeometry")
+    noise=n.new("ShaderNodeTexNoise");noise.inputs["Scale"].default_value=12
+    noise.inputs["Detail"].default_value=2.4
+    l.new(g.outputs["Position"],noise.inputs["Vector"])
+    bump=n.new("ShaderNodeBump");bump.inputs["Strength"].default_value=.24
+    bump.inputs["Distance"].default_value=.045
+    l.new(noise.outputs["Fac"],bump.inputs["Height"])
+    l.new(bump.outputs["Normal"],n.get("Principled BSDF").inputs["Normal"])
+
+# All modeled exterior vertices remain out of the playable domain and
+# beneath the four fixed-view visibility envelopes.
+assert len(design)==28 and len(mountains.objects)==76
+assert max(peaks)-min(peaks)>.35
+for x,y,z in vs+rock_vertices:
+    assert max(abs(x),abs(y))>=4-1e-8
+    if z>0:
+        assert z <= (max(abs(x),abs(y))-4)*limit+1e-7
+# Existing carrier positions are logical only. Export terrain height
+# bounds for a separate screen-space review with actual in-game sprite alpha.
+half_length=2.45
+half_width=.65
+anchors=[]
+def overlaps(face,cx,cy,hx,hy):
+    p=[vs[i] for i in face]
+    return (min(v[0] for v in p)<=cx+hx and max(v[0] for v in p)>=cx-hx
+        and min(v[1] for v in p)<=cy+hy and max(v[1] for v in p)>=cy-hy)
+def site_ground(cx,cy,hx,hy):
+    # Include the independent massifs in the terrain bound.
+    rock_heights=[]
+    for f in rock_faces:
+        p=[rock_vertices[i] for i in f]
+        if min(v[0] for v in p)<=cx+hx and max(v[0] for v in p)>=cx-hx and min(v[1] for v in p)<=cy+hy and max(v[1] for v in p)>=cy-hy:
+            rock_heights.append(max(v[2] for v in p))
+    return max([0]+rock_heights+[max(vs[i][2] for i in f) for f in fs[:-1] if overlaps(f,cx,cy,hx,hy)])
+for i,name in enumerate("ABCD"):
+    cx,cy=[(0,5.15),(5.15,0),(0,-5.15),(-5.15,0)][i]
+    hx,hy=(half_length,half_width) if i%2==0 else (half_width,half_length)
+    ground_z=site_ground(cx,cy,hx,hy)
+    anchors.append({"site":name,"xy":[cx,cy],"terrain_bound":ground_z})
+hover.hide_render=True
+
+# Tactical grid as narrow world-space strips above the tile top. They are
+# separate from the source geometry and deliberately excluded from GLB.
+# Deduplicate equal-height shared edges; different heights stay independent.
+segments={}
+for y in range(8):
+    for x in range(8):
+        a=x-4;b=y-4;z=Z[y][x]+.006
+        for p,q in [((a,b),(a+1,b)),((a+1,b),(a+1,b+1)),
+                    ((a+1,b+1),(a,b+1)),((a,b+1),(a,b))]:
+            key=(tuple(sorted((p,q))),round(z,6))
+            segments[key]=(p,q,z)
+gv=[];gf=[]
+for p,q,z in segments.values():
+    dx=q[0]-p[0];dy=q[1]-p[1];w=.010
+    ox=-dy*w;oy=dx*w;k=len(gv)
+    gv.extend([(p[0]+ox,p[1]+oy,z),(p[0]-ox,p[1]-oy,z),
+               (q[0]-ox,q[1]-oy,z),(q[0]+ox,q[1]+oy,z)])
+    gf.append((k,k+1,k+2,k+3))
+mesh("Review grid - 64 logical tops",gv,gf,[line],[0]*len(gf),grid)
+# A separate sea plane is for the contextual review only, not the model.
+mesh("Sea context", [(-80,-80,-1.03),(80,-80,-1.03),(80,80,-1.03),(-80,80,-1.03)],
+     [(0,1,2,3)],[water],[0],sea)
+sea.hide_render=True
+# Model and preview outputs are separate from game files.
+for ob in scene.objects:ob.select_set(False)
+export_meshes=list(land.objects)+list(tiles.objects)+list(risers.objects)+list(mountains.objects)
+for ob in export_meshes:ob.select_set(True)
+bpy.context.view_layer.objects.active=tiles.objects[0]
+bpy.ops.export_scene.gltf(filepath=str(OUT/"coastal-master-v004.glb"),export_format="GLB",use_selection=True)
+for ob in export_meshes:ob.select_set(False)
+# Fixed world lighting and calibrated orthographic heading.
+world=bpy.data.worlds.new("Coastal ambient")
+world.use_nodes=True
+world.node_tree.nodes.get("Background").inputs[0].default_value=(.32,.40,.47,1)
+world.node_tree.nodes.get("Background").inputs[1].default_value=.42
+scene.world=world
+def area(name,pos,energy,color,size):
+    data=bpy.data.lights.new(name,"AREA");data.energy=energy;data.color=color
+    data.shape="DISK";data.size=size
+    ob=bpy.data.objects.new(name,data);rig.objects.link(ob);ob.location=pos
+    ob.rotation_euler=(Vector((0,0,0))-ob.location).to_track_quat("-Z","Y").to_euler()
+area("Warm key",(-8,-10,13),3200,(1,.89,.77),9)
+area("Sky fill",(8,3,10),1800,(.70,.83,1),10)
+area("Coastal rim",(1,9,8),1800,(1,.94,.85),8)
+camdata=bpy.data.cameras.new("CORIUM orthographic");camdata.type="ORTHO";camdata.ortho_scale=1120/(42*sqrt(2))
+camera=bpy.data.objects.new("Review camera",camdata);rig.objects.link(camera);scene.camera=camera
+scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=16
+scene.cycles.use_denoising=True
+scene.render.resolution_x=1120;scene.render.resolution_y=800;scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG";scene.render.image_settings.color_mode="RGBA";scene.render.image_settings.color_depth="8"
+scene.render.film_transparent=True
+target=Vector((0,0,0))
+def view(i):
+    az=radians(45+90*i);d=30
+    camera.location=target+Vector((d*cos(ELEV)*cos(az),d*cos(ELEV)*sin(az),d*sin(ELEV)))
+    camera.rotation_euler=(target-camera.location).to_track_quat("-Z","Y").to_euler()
+def render(name,transparent):
+    scene.render.filepath=str(OUT/name);bpy.ops.render.render(write_still=True)
+    im=bpy.data.images.load(str(OUT/name),check_existing=False)
+    w,h=im.size
+    assert (w,h)==(1120,800) and im.channels==4
+    pix=im.pixels[:]
+    a=[pix[(y*w+x)*4+3] for y in range(0,h,12) for x in range(0,w,12)]
+    assert max(a)>.95
+    if transparent:assert min(a)<.05 and sum(v>.5 for v in a)>200
+    else:assert min(a)>.95
+    bpy.data.images.remove(im)
+view(0);scene.render.filepath="//view-00.png"
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"coastal-master-v004.blend"))
+for i in range(4):
+    view(i);render("view-%02d.png"%i,True)
+view(0);sea.hide_render=False;scene.render.film_transparent=False
+render("sea-overview.png",False)
+
+# Independent geometry and site clearances as data, not just a picture.
+assert len(tiles.objects)==64
+assert all(abs(Z[y][x])<1e-9 for y in range(8) for x in range(8) if x in (0,7) or y in (0,7))
+assert len(anchors)==4
+assert max(D)-min(D)<=.45
+assert max(H)>.95 and min(H)<.30
+for v in vs:
+    x,y,z=v
+    if z>0:
+        assert max(abs(x),abs(y))>=4
+        assert z <= (max(abs(x),abs(y))-4)*limit+1e-7
+manifest={
+ "kind":"coastal-master-massif-v004-not-approved-game-art",
+ "blender":bpy.app.version_string,
+ "source_commit":"6d6b30795f87f67fefe0f1c8fb637583fd0022d8",
+ "projection":{"type":"orthographic","vertical_ratio":23/42,"azimuth_degrees":[45,135,225,315],"resolution":[1120,800],"native_pixels_per_render_pixel":1,"mirror_x_for_game_view":True},
+ "playable_tiles":64,"height_px":HEIGHT,"tile_world_size":1,
+ "site_policy":"diamond-airborne-visibility","hover_anchors":anchors,"mines_existing":[[2,2],[5,3],[3,5]],"obstacles_existing":[[1,3],[6,4]],
+ "notes":"Diamond coast with 28 independent layered rock massifs and 48 edge stones. Fixed-view visibility envelope only. Sea and grid review-only. Procedural material requires baking. No gameplay changes.",
+ "mesh_count":len(export_meshes),
+ "mountain_count":len(design),"foothill_stones":48,"mountain_peak_range":[min(peaks),max(peaks)],"fixed_view_visibility_envelope":limit,
+ "files":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(OUT.iterdir()) if p.is_file()}
+}
+(OUT/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
+print("COASTAL MASTER V004 PASS",json.dumps({"tiles":64,"views":5,"meshes":len(export_meshes)}))
