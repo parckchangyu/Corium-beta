@@ -71,7 +71,8 @@ def native_compositor_smoke(page, output):
         const image=document.createElement('canvas');image.width=image.height=12;
         const pen=image.getContext('2d');pen.fillStyle='#406080';pen.fillRect(0,0,12,12);
         image.coriumStaticSprite=true;
-        const compositor=CoriumGpuDraw.create(P,app);
+        const font=await CoriumGpuDraw.loadFont();
+        const compositor=CoriumGpuDraw.create(P,app,{font});
         try{
             const f=compositor.begin(c,320,180,1),q=f.ctx;
             q.fillStyle='#ff0000';q.fillRect(4,4,16,16);
@@ -98,7 +99,7 @@ def native_compositor_smoke(page, output):
             for(let y=46;y<90;y++)for(let x=0;x<300;x++)if(pixel(x,y)[3]>0)textPixels++;
             const raw=original('2d',{willReadFrequently:true}).getImageData(0,0,320,180).data;
             for(let i=3;i<raw.length;i+=4)if(raw[i])canvasPixels++;
-            if(contextRequests!==0||!stats.nativePaintState||textPixels<100||canvasPixels!==0||stats.rasterSlices!==0||Object.keys(stats.rasterReasons).length||stats.nativeMasks!==1||stats.nativeEffects!==1||stats.nativeTexts!==2)throw Error('Strict native paint fixture '+JSON.stringify({stats,textPixels,canvasPixels}));
+            if(contextRequests!==0||!stats.nativePaintState||!stats.bitmapText||stats.glyphSprites<10||stats.missingGlyphs!==0||textPixels<100||canvasPixels!==0||stats.rasterSlices!==0||Object.keys(stats.rasterReasons).length||stats.nativeMasks!==1||stats.nativeEffects!==1||stats.nativeTexts!==2)throw Error('Strict native paint fixture '+JSON.stringify({stats,textPixels,canvasPixels}));
             const shot=document.createElement('canvas');shot.width=320;shot.height=180;shot.getContext('2d').drawImage(app.canvas,0,0);
             return {stats,textPixels,canvasPixels,contextRequests,image:shot.toDataURL('image/png').split(',')[1]};
         }finally{compositor.destroy();app.destroy({removeView:true,releaseGlobalResources:false},{children:true})}
@@ -126,7 +127,8 @@ def run(page, base, output, require_pixi=False):
             # A separate realm avoids destroying shared global GPU resources.
             paint_page=page.context.browser.new_page()
             try:
-                paint_page.set_content('<!doctype html><html><body></body></html>')
+                paint_page.goto(base+'assets/native-renderer/glyphs.json',wait_until='load')
+                paint_page.set_content('<!doctype html><html><head><base href="'+base+'"></head><body></body></html>')
                 paint_page.add_script_tag(url=base+'assets/vendor/pixi-8.23.0.min.js')
                 paint_page.add_script_tag(url=base+'territos/v17/pixi-compositor.js')
                 native_compositor_smoke(paint_page,output)
@@ -166,7 +168,7 @@ def run(page, base, output, require_pixi=False):
                     &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
                     &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
-                    &&s.nativePaintState&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
+                    &&s.nativePaintState&&s.bitmapText&&s.glyphSprites>0&&s.missingGlyphs===0&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
         result = page.evaluate("""n=>{
             const k=DistrictArt.kit(n),g=DistrictArt.ground(n);
             const expected=['quay','quarry','grove','core'][Math.floor((n-1)/5)];
@@ -265,7 +267,7 @@ def run(page, base, output, require_pixi=False):
         demo.locator('#pixi-stage').wait_for(state="attached",timeout=30000)
         page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay}""",timeout=30000)
         page.locator('#demoPlay').tap()
-        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')&&r.rasterSlices===0&&r.nativePaintState&&r.legacyFrames===0&&w.__qaStage2dRequests===0}""",timeout=30000)
+        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')&&r.rasterSlices===0&&r.nativePaintState&&r.bitmapText&&r.missingGlyphs===0&&r.legacyFrames===0&&w.__qaStage2dRequests===0}""",timeout=30000)
         page.locator('#skillFrame').screenshot(path=output/"skill-book-c01.png")
         page.locator('#demoReset').tap()
         print("Skill book: real C01 demo uses native PixiJS VFX; reset succeeded.",flush=True)
