@@ -1,6 +1,5 @@
-// Local CC0 samples share one decoded buffer. Synthesis covers a cold or unavailable asset.
+// CORIUM audio direction: Howler 2.2.4 owns all playback. Local cue recipes remain presentation-only.
 const FieldSound = (() => {
-  let ctx,bus,sfxLevel,musicLevel,grain,sampleBank,loading,musicGain,retryAfter=0;
   // BEGIN GENERATED SAMPLE INDEX
   const sampleIndex={
     select:[0.0, 0.026583],
@@ -27,15 +26,6 @@ const FieldSound = (() => {
     deposit:[[11.054833, 0.652], [11.796833, 0.619], [12.505833, 0.677]]
   };
   // END GENERATED SAMPLE INDEX
-  function loadSamples(){
-    if(sampleBank||loading||!ctx||Date.now()<retryAfter)return;
-    loading=fetch('./assets/audio/corium-cues.mp3').then(response=>{
-      if(!response.ok)throw new Error('Audio unavailable');
-      return response.arrayBuffer();
-    }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{sampleBank=buffer})
-      .catch(()=>{retryAfter=Date.now()+30_000}).finally(()=>{loading=null});
-  }
-  let phaseLevel,phaseBass,phaseDuck;
   const active=new Set(),last=new Map(),variation=new Map();
   // Short, gain-staged edits of the same licensed local recordings.
   const movementMix={blast:['fall',.65,.85],shield:['tag',.78,.58],impact:['hit',.84,.75],predicted:['tag',1.33,.50],plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
@@ -134,199 +124,307 @@ const FieldSound = (() => {
     return battle?1:2;
   }
   const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
-  function unlock(){
+  const root='./assets/audio/';
+  let bank=null,failedAt=-Infinity,gesture=false,graph=null,phaseBank=null,emergencyBank=null;
+  let played=0,dropped=0,stolen=0,errors=0;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const now=()=>performance.now()/1000;
+  const volume=()=>clamp((globalThis.CORIUM_VIEW?.sfxVolume??100)/100);
+  const allowed=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  // The library owns the context and every voice. Only its documented master
+  // output is reconnected for the game-wide limiter.
+  function mixer(){
+    if(!allowed())return null;
+    const ctx=Howler.ctx,master=Howler.masterGain;
+    if(!ctx||!master||!Howler.usingWebAudio)return null;
+    if(graph?.ctx===ctx&&graph.master===master)return graph;
     try{
-      if(!ctx){
-        const C=window.AudioContext||window.webkitAudioContext;
-        if(!C)return;
-        ctx=new C();bus=ctx.createGain();bus.gain.value=.70;
-        const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-16;limiter.ratio.value=6;
-        sfxLevel=ctx.createGain();musicLevel=ctx.createGain();sfxLevel.connect(bus);musicLevel.connect(bus);setLevels();
-        bus.connect(limiter);limiter.connect(ctx.destination);
-        grain=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.32),ctx.sampleRate);
-        const data=grain.getChannelData(0);let seed=8103;
-        for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1}
+      const limiter=ctx.createDynamicsCompressor(),music=ctx.createGain(),bass=ctx.createBiquadFilter();
+      limiter.threshold.value=-16;limiter.ratio.value=6;
+      bass.type='lowshelf';bass.frequency.value=125;bass.gain.value=0;
+      music.gain.value=1;music.connect(bass);bass.connect(master);
+      limiter.connect(ctx.destination);
+      master.disconnect();master.connect(limiter);
+      graph={ctx,master,music,bass,limiter,routed:new WeakSet()};return graph;
+    }catch(error){console.warn('[CORIUM audio mixer]',error);return null}
+  }
+  // A tiny version-pinned adapter for WebAudio BGM channel EQ. If a future
+  // Howler build changes its internal gain node, ordinary playback still works.
+  function routeMusic(howl,id){
+    const m=mixer();
+    if(!m||!howl?._webAudio)return false;
+    try{
+      const node=howl._soundById?.(id)?._node;
+      if(!node?.gain||typeof node.connect!=='function')return false;
+      if(!m.routed.has(node)){
+        node.disconnect();node.connect(m.music);m.routed.add(node);
       }
-      bus.gain.setValueAtTime(.70,ctx.currentTime);
-      if(!mute)loadSamples();
-      if(ctx.state!=='running')return ctx.resume().catch(()=>{});
-    }catch{}
+      return true;
+    }catch(error){console.warn('[CORIUM audio EQ bypass]',error);return false}
+  }
+  function musicPhase(phase){
+    const m=mixer();
+    if(m)m.bass.gain.setTargetAtTime(phase==='command'?-1.4:phase==='action'?.7:0,m.ctx.currentTime,.12);
+  }
+  const spriteTable={};
+  for(const [name,value] of Object.entries(sampleIndex)){
+    const rows=Array.isArray(value[0])?value:[value];
+    rows.forEach(([offset,length],i)=>{spriteTable[name+'/'+i]=[offset*1000,length*1000]});
+  }
+  function makeBank(){
+    if(!allowed()||bank||now()-failedAt<30)return bank;
+    const howl=new Howl({src:[root+'corium-cues.mp3'],format:['mp3'],sprite:spriteTable,volume:0,pool:16,
+      preload:true,onloaderror:()=>{if(bank===howl){bank=null;failedAt=now();errors++;howl.unload()}},
+      onplayerror:id=>{errors++;finishLayer(howl,id)}
+    });
+    bank=howl;return bank;
+  }
+  // Preserve the authored oscillator note fallback, but bake it into PCM data
+  // and play it through Howler, never directly through AudioBufferSourceNode.
+  // These are short, first-party procedural cues, not third-party audio.
+  function synthBank(names){
+    const rate=22050,gap=Math.round(rate*.045),recipes=[],sprites={};
+    let length=0;
+    for(const name of names){
+      const recipe=notes[name]||notes.select;
+      const duration=Math.max(.13,...recipe.map(([,,len,delay=0])=>len+delay))+.025;
+      const n=Math.ceil(duration*rate);recipes.push({recipe,start:length,n,name});
+      sprites[name]=[length/rate*1000,n/rate*1000];length+=n+gap;
+    }
+    const bytes=new Uint8Array(44+length*2),view=new DataView(bytes.buffer);
+    const ascii=(at,value)=>{for(let i=0;i<value.length;i++)bytes[at+i]=value.charCodeAt(i)};
+    ascii(0,'RIFF');view.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');
+    view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);
+    view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);ascii(36,'data');view.setUint32(40,length*2,true);
+    for(const {recipe,start,n,name} of recipes){
+      const samples=new Float32Array(n);
+      for(const [from,to,len,delay=0] of recipe){
+        const offset=Math.round(delay*rate),count=Math.min(n-offset,Math.ceil(len*rate));let phi=0;
+        for(let k=0;k<count;k++){
+          const t=k/rate,u=Math.min(1,t/len),freq=from*Math.pow(to/from,u);
+          phi+=2*Math.PI*freq/rate;
+          const envelope=Math.min(1,t/.005)*Math.pow(Math.max(0,1-u),1.7);
+          const wave=name==='coin'||name==='win'||name==='fall'?Math.sin(phi):2/Math.PI*Math.asin(Math.sin(phi));
+          samples[offset+k]+=wave*envelope*.21;
+        }
+      }
+      for(let k=0;k<n;k++)view.setInt16(44+(start+k)*2,Math.round(Math.max(-1,Math.min(1,samples[k]))*32767),true);
+    }
+    let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    const howl=new Howl({src:['data:audio/wav;base64,'+btoa(binary)],format:['wav'],sprite:sprites,volume:0,preload:true,pool:4,
+      onplayerror:id=>{errors++;finishLayer(howl,id)}});return howl;
+  }
+  function unlock(){
+    if(!allowed())return Promise.resolve(false);
+    gesture=true;
+    try{
+      Howler.volume(.70);
+      if(!mute)makeBank();
+      if(!phaseBank&&!mute)phaseBank=synthBank(['phaseUp','phaseDown']);
+      mixer();
+      // Howler installs its own mobile unlock and resumes on play. Resuming its
+      // existing context here also covers interruption recovery on Safari.
+      if(Howler.ctx&&Howler.ctx.state!=='running')return Promise.resolve(Howler.ctx.resume()).then(()=>true,()=>false);
+      return Promise.resolve(true);
+    }catch(error){errors++;return Promise.resolve(false)}
+  }
+  function sampleName(name,kind,rotate=true){
+    const rows=sampleIndex[name];if(!rows)return null;
+    if(!Array.isArray(rows[0]))return name+'/0';
+    const take=rotate?(variation.get(kind)||0)%rows.length:0;
+    if(rotate)variation.set(kind,(take+1)%rows.length);
+    return name+'/'+take;
+  }
+  function finishLayer(howl,id){
+    for(const voice of active)for(const layer of voice.layers){
+      if(layer.howl===howl&&layer.id===id){layer.done();return}
+    }
   }
   function silence(){
-    for(const voice of active)voice.stop();
+    for(const voice of [...active])voice.stop();
     last.clear();
   }
   function play(kind,pan=0){
-    if(mute||!ctx||ctx.state!=='running')return;
-    const now=ctx.currentTime, mix=movementMix[kind],battle=combat.has(kind)||!!mix;
-    const work=Object.hasOwn(workGap,kind);
-    if(battle&&now-(last.get(kind)??-1)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045)))return;
-    if(work && [...active].filter(v=>v.work).length>=4){
-      if(kind!=='deposit')return;
-      const oldest=[...active].find(v=>v.work&&v.kind!=='deposit');
-      if(!oldest)return;
-      oldest.stop();
+    if(mute||!gesture||!allowed()||document.hidden)return false;
+    const at=now(),mix=movementMix[kind],battle=combat.has(kind)||!!mix,work=Object.hasOwn(workGap,kind);
+    if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
+    let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
+    if(!clip){
+      if(kind==='phaseUp'||kind==='phaseDown'){
+        source=phaseBank;clip=kind;
+      }else{
+        if(!emergencyBank)emergencyBank=synthBank(Object.keys(notes));
+        source=emergencyBank;clip=Object.hasOwn(notes,kind)?kind:'select';
+      }
+    }else if(!source||source.state()!=='loaded'){
+      // Do not replay a burst of stale combat audio after the bank finishes loading.
+      // A decoded fallback is used only if already ready.
+      if(!source&&now()-failedAt<30){
+        if(!emergencyBank)emergencyBank=synthBank(Object.keys(notes));
+        source=emergencyBank;clip=Object.hasOwn(notes,kind)?kind:Object.hasOwn(notes,mix?.[0])?mix[0]:'select';
+      }
     }
+    if(!source||source.state()!=='loaded'){dropped++;return false}
+    if(work&&[...active].filter(v=>v.work).length>=4){
+      const oldest=kind==='deposit'&&[...active].find(v=>v.work&&v.kind!=='deposit');
+      if(!oldest){dropped++;return false}oldest.stop();stolen++;
+    }
+    const rank=priority(kind,battle);
     if(active.size>=16){
-      const rank=priority(kind,battle);
       let victim;
-      for(const voice of active)if(voice.rank<=rank&&(!victim||voice.rank<victim.rank))victim=voice;
-      if(!victim||rank===0)return;
-      victim.stop();
+      for(const v of active)if(v.rank<=rank&&(!victim||v.rank<victim.rank))victim=v;
+      if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
     }
-    last.set(kind,now);
-    if(musicGain && (kind==='deploy'||kind==='win'||kind==='deposit'||kind==='cin/SU01/impact'||kind==='cin/SU01/cast'||kind==='sinking')){
-      const gain=musicGain.gain;
-      gain.cancelScheduledValues(now);
-      gain.setTargetAtTime(kind==='deposit'?.53:.36,now,.05);
-      gain.setTargetAtTime(.76,now+(kind==='deposit'?.36:.70),.25);
-    }
-    const output=ctx.createStereoPanner?.()||ctx.createGain(),sources=[],nodes=[output];
-    if(output.pan)output.pan.value=Math.max(-.7,Math.min(.7,pan));output.connect(sfxLevel);
-    const voice={battle,work,kind,rank:priority(kind,battle),stop(){
+    last.set(kind,at);
+    const voice={battle,work,kind,rank,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
-      for(const src of sources){src.onended=null;try{src.stop()}catch{}}
-      for(const node of nodes)node.disconnect();
+      for(const timer of voice.timers)clearTimeout(timer);
+      voice.timers.clear();
+      for(const layer of [...voice.layers]){
+        layer.howl.off('end',layer.done,layer.id);
+        layer.howl.off('playerror',layer.done,layer.id);
+        layer.howl.stop(layer.id);
+      }
+      voice.layers.clear();voice.pending=0;
     }};
     active.add(voice);
-    let sample=sampleIndex[mix?.[0]||kind];
-    if(Array.isArray(sample?.[0])){
-      const take=variation.get(kind)??0;
-      variation.set(kind,(take+1)%sample.length);
-      sample=sample[take];
+    function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
+    function layer(howl,sprite,speed,level){
+      if(!active.has(voice)||mute||document.hidden||howl.state()!=='loaded'){doneIfIdle();return}
+      const id=howl.play(sprite);
+      if(typeof id!=='number'){errors++;doneIfIdle();return}
+      const record={howl,id,level,done:()=>{
+        howl.off('end',record.done,id);howl.off('playerror',record.done,id);voice.layers.delete(record);doneIfIdle();
+      }};
+      voice.layers.add(record);
+      howl.once('end',record.done,id);howl.once('playerror',record.done,id);
+      howl.rate(speed,id);howl.volume(clamp(level*volume()),id);
+      howl.stereo?.(Math.max(-.7,Math.min(.7,Number(pan)||0)),id);
+      played++;
     }
-    if(sampleBank && sample){
-      const src=ctx.createBufferSource();
-      src.buffer=sampleBank;
-      if(mix){
-        src.playbackRate.value=mix[1];
-        const volume=ctx.createGain();volume.gain.value=mix[2];src.connect(volume);volume.connect(output);nodes.push(volume);
-      }else src.connect(output);
-      sources.push(src);nodes.push(src);
-      const tail=tails[kind];
-      if(tail){
-        const [name,speed,level,delay]=tail,clip=sampleIndex[name];
-        const [offset,length]=Array.isArray(clip[0])?clip[0]:clip;
-        const echo=ctx.createBufferSource(),gain=ctx.createGain();
-        echo.buffer=sampleBank;echo.playbackRate.value=speed;gain.gain.value=level;
-        echo.connect(gain);gain.connect(output);sources.push(echo);nodes.push(echo,gain);
-        let remaining=2;
-        src.onended=echo.onended=()=>{if(--remaining===0)voice.stop()};
-        echo.start(now+delay,offset,length);
-      }else src.onended=()=>voice.stop();
-      src.start(now,sample[0],sample[1]);
-      return;
+    const tail=source===bank?tails[kind]:null;
+    if(tail){
+      voice.pending++;
+      const timer=setTimeout(()=>{
+        voice.timers.delete(timer);voice.pending--;
+        if(active.has(voice)){layer(source,sampleName(tail[0],kind,false),tail[1],tail[2]);doneIfIdle()}
+      },tail[3]*1000);
+      voice.timers.add(timer);
     }
-    let left=0;
-    function layer(src,signal,at,duration,volume){
-      const env=ctx.createGain();nodes.push(env,src);sources.push(src);left++;
-      env.gain.setValueAtTime(.0001,at);env.gain.exponentialRampToValueAtTime(volume,at+.005);
-      env.gain.exponentialRampToValueAtTime(.0001,at+duration);
-      signal.connect(env);env.connect(output);src.onended=()=>{if(--left===0)voice.stop()};
-      src.start(at);src.stop(at+duration+.009);
-    }
-    for(const [from,to,len,delay=0] of notes[kind]||notes[mix?.[0]]||notes.select){
-      const src=ctx.createOscillator(),at=now+.004+delay;
-      src.type=(kind==='coin'||kind==='win'||kind==='fall')?'sine':'triangle';
-      src.frequency.setValueAtTime(from,at);src.frequency.exponentialRampToValueAtTime(to,at+len);
-      layer(src,src,at,len,battle?.17:.105);
-    }
-    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
-    const soft=kind==='leaf'||kind==='slash',heavy=battle||kind==='deploy';
-    src.buffer=grain;filter.type=soft?'highpass':heavy?'lowpass':'bandpass';
-    filter.frequency.setValueAtTime(soft?2400:heavy?3200:1850,now);
-    filter.frequency.exponentialRampToValueAtTime(soft?840:heavy?230:1060,now+.10);
-    filter.Q.value=.85;src.connect(filter);nodes.push(filter);
-    layer(src,filter,now+.004,soft?.13:heavy?.10:.035,soft?.18:heavy?.23:.07);
-  }
-  function routeMusic(element){
-    if(!ctx||ctx.state!=='running')return false;
-    if(!musicGain){
-      musicGain=ctx.createGain();musicGain.gain.value=.76;
-      phaseBass=ctx.createBiquadFilter();phaseBass.type='lowshelf';phaseBass.frequency.value=125;
-      phaseLevel=ctx.createGain();phaseDuck=ctx.createGain();
-      phaseBass.connect(phaseLevel);phaseLevel.connect(phaseDuck);phaseDuck.connect(musicGain);musicGain.connect(musicLevel);
-    }
-    const gain=ctx.createGain();gain.gain.value=0;
-    ctx.createMediaElementSource(element).connect(gain);gain.connect(phaseBass);return gain;
-  }
-  function musicPhase(phase,transition){
-    if(!phaseLevel)return;
-    const now=ctx.currentTime;
-    phaseLevel.gain.setTargetAtTime(phase==='command'?.88:1,now,.095);
-    phaseBass.gain.setTargetAtTime(phase==='command'?-1.4:phase==='action'?.7:0,now,.12);
-    if(transition){
-      const up=phase==='action';
-      phaseDuck.gain.cancelScheduledValues(now);phaseDuck.gain.setTargetAtTime(up?.63:.83,now,.025);
-      phaseDuck.gain.setTargetAtTime(1,now+.13,.10);
-    }
+    layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
+    doneIfIdle();
+    if(['deploy','win','deposit','cin/SU01/impact','cin/SU01/cast','sinking'].includes(kind))FieldMusic.duck(kind==='deposit'?.70:.47,kind==='deposit'?360:700);
+    return true;
   }
   function setLevels(){
-    if(!ctx||!sfxLevel)return;
-    sfxLevel.gain.value=(globalThis.CORIUM_VIEW?.sfxVolume??100)/100;
-    musicLevel.gain.value=(globalThis.CORIUM_VIEW?.musicVolume??100)/100;
+    for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()),layer.id);
+    FieldMusic.refreshLevels();
   }
-  return {unlock,play,silence,routeMusic,musicPhase,setLevels};
+  function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
+    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:[...active].reduce((n,v)=>n+v.layers.size,0),played,dropped,stolen,errors,limiter:!!graph}}
+  return {unlock,play,silence,routeMusic,musicPhase,setLevels,status};
 })();
 const FieldMusic=(()=>{
   const key='beta_corium_music_v17',fadeMs=1400;
   const themes={'first-light':'beyond-the-unknown','violet-tide':'violet-horizon','oxide-freight':'red-machinery',
     'sapwood-echo':'living-resonance','core-watcher':'beneath-the-core'};
   const slots=[];
-  let enabled=true,wanted=null,phase=null,awake=false,fade=null,frame=0;
+  let enabled=true,wanted=null,phase=null,awake=false,authorized=false,fade=null,frame=0,duckFrame=0,duckUntil=0,duckFrom=1,duckWeight=1;
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
+  const level=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.musicVolume??100)/100));
+  const canAudio=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  const isCurrent=slot=>slots.includes(slot)&&!!slot.howl;
   function gain(slot,weight){
     slot.weight=weight;
-    if(slot.node){slot.node.gain.value=weight;slot.audio.volume=1}
-    else slot.audio.volume=.55*(globalThis.CORIUM_VIEW?.musicVolume??100)/100*(phase==='command'?.88:1)*weight;
+    if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*(phase==='command'?.88:1)*duckWeight*weight)),slot.id);
   }
-  function cancelFade(){
-    cancelAnimationFrame(frame);frame=0;fade=null;
+  function refreshLevels(){for(const slot of slots)gain(slot,slot.weight)}
+  function cancelFade(){if(frame)cancelAnimationFrame(frame);frame=0;fade=null}
+  function release(slot){
+    const index=slots.indexOf(slot);if(index>=0)slots.splice(index,1);
+    const howl=slot.howl;slot.howl=null;slot.id=null;slot.pending=false;slot.revision++;
+    if(howl)howl.unload();
   }
   function crossfade(to){
-    if(!awake||wanted!==to.scene||fade?.to===to)return;
+    if(!awake||wanted!==to.scene||!isCurrent(to)||fade?.to===to)return;
     if(to.weight===1&&!fade)return;
     cancelFade();
-    const from=slots.map(slot=>slot.weight),start=performance.now();
+    const from=new Map(slots.map(slot=>[slot,slot.weight])),start=performance.now();
     fade={to};
-    function animate(now){
-      const t=Math.min(1,Math.max(0,(now-start)/fadeMs));
-      slots.forEach((slot,i)=>gain(slot,Math.sqrt((1-t)*from[i]**2+t*Number(slot===to))));
+    function animate(at){
+      if(!awake||fade?.to!==to||!isCurrent(to)){frame=0;return}
+      const t=Math.min(1,Math.max(0,(at-start)/fadeMs));
+      for(const slot of slots)gain(slot,Math.sqrt((1-t)*(from.get(slot)||0)**2+t*Number(slot===to)));
       if(t<1){frame=requestAnimationFrame(animate);return}
-      slots.filter(s=>s!==to).forEach(s=>s.audio.pause());fade=null;frame=0;
+      // Unload the outgoing track, not just pause it, to bound decoded music RAM.
+      for(const slot of [...slots])if(slot!==to)release(slot);
+      fade=null;frame=0;
+    }
+    animate(start);
+  }
+  function duck(target=.55,hold=550){
+    if(!awake)return;
+    const start=performance.now(),from=duckWeight;
+    duckFrom=Math.min(target,duckWeight);duckUntil=Math.max(duckUntil,start+hold);
+    if(duckFrame)cancelAnimationFrame(duckFrame);
+    function animate(at){
+      if(!awake){duckFrame=0;return}
+      if(at<start+60)duckWeight=from+(duckFrom-from)*Math.max(0,Math.min(1,(at-start)/60));
+      else if(at<duckUntil)duckWeight=duckFrom;
+      else duckWeight=duckFrom+(1-duckFrom)*Math.min(1,(at-duckUntil)/280);
+      refreshLevels();
+      if(duckWeight<.999||at<duckUntil)duckFrame=requestAnimationFrame(animate);
+      else {duckWeight=1;duckFrame=0;refreshLevels()}
     }
     animate(start);
   }
   function play(slot){
-    if(!awake||slot.pending||slot.blocked||slot.failed)return;
-    if(!slot.audio.paused){if(slot.audio.readyState>=3)crossfade(slot);return}
-    const revision=slot.revision;slot.pending=true;
-    slot.audio.play().catch(e=>{
-      if(slot.revision===revision&&e.name==='NotAllowedError')slot.blocked=true;
-    }).finally(()=>{if(slot.revision===revision)slot.pending=false});
+    if(!awake||wanted!==slot.scene||!authorized||!isCurrent(slot)||slot.pending||slot.blocked||slot.failed)return;
+    if(slot.howl.state()!=='loaded')return;
+    if(slot.id!=null&&slot.howl.playing(slot.id)){crossfade(slot);return}
+    slot.pending=true;
+    // A paused ID resumes at its saved seek; never allocate a duplicate loop.
+    const id=slot.id==null?slot.howl.play():slot.howl.play(slot.id);
+    if(typeof id==='number'){slot.id=id;gain(slot,slot.weight)}else slot.pending=false;
   }
   function load(slot,fallback=false){
-    slot.revision++;slot.fallback=fallback;slot.failed=false;slot.pending=false;slot.blocked=false;
-    slot.audio.src='./assets/audio/'+(fallback?slot.scene:themes[slot.scene])+'.m4a';
-    play(slot);
-  }
-  function makeSlot(){
-    const audio=new Audio();audio.loop=true;audio.preload='auto';
-    const slot={audio,weight:0,revision:0,scene:null};slots.push(slot);gain(slot,0);
-    audio.addEventListener('playing',()=>{if(!awake)audio.pause();else if(slot.scene===wanted)crossfade(slot)});
-    audio.addEventListener('error',()=>{
-      if(!audio.error||slot.scene!==wanted)return;
-      if(!slot.fallback)load(slot,true);else slot.failed=true;
+    if(slot.howl)slot.howl.unload();
+    slot.id=null;slot.pending=false;slot.blocked=false;slot.failed=false;slot.fallback=fallback;
+    const revision=++slot.revision,valid=()=>isCurrent(slot)&&slot.revision===revision;
+    // At most two decoded tracks are ever retained; Howler falls back to HTML5
+    // when WebAudio is unavailable. A failed theme retries its original alias.
+    slot.howl=new Howl({src:['./assets/audio/'+(fallback?slot.scene:themes[slot.scene]||slot.scene)+'.m4a'],
+      format:['m4a'],loop:true,volume:0,pool:1,preload:true,
+      onload:()=>{if(valid())play(slot)},
+      onplay:id=>{
+        if(!valid())return;
+        slot.id=id;slot.pending=false;
+        if(!awake||wanted!==slot.scene){slot.howl.pause(id);return}
+        slot.eq=FieldSound.routeMusic(slot.howl,id);FieldSound.musicPhase(phase);gain(slot,slot.weight);crossfade(slot);
+      },
+      onplayerror:id=>{
+        if(!valid())return;
+        slot.pending=false;slot.blocked=true;
+        if(slot.id==null)slot.id=id;
+      },
+      onloaderror:()=>{
+        if(!valid())return;
+        slot.pending=false;
+        if(!slot.fallback&&wanted===slot.scene)load(slot,true);
+        else {slot.failed=true;slot.howl.unload();slot.howl=null;slot.id=null}
+      },
+      onunlock:()=>{if(valid()&&awake&&wanted===slot.scene){slot.blocked=false;slot.pending=false;play(slot)}}
     });
-    return slot;
   }
   function suspend(){
-    if(!awake)return;
     awake=false;cancelFade();
-    for(const slot of slots)slot.audio.pause();
+    if(duckFrame)cancelAnimationFrame(duckFrame);duckFrame=0;duckUntil=0;duckWeight=1;
+    for(const slot of slots){if(slot.id!=null)slot.howl?.pause(slot.id);slot.pending=false}
+    refreshLevels();
   }
   function update(gesture=false){
-    if(typeof Audio==='undefined')return;
+    if(gesture)authorized=true;
+    if(!canAudio())return;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(!enabled||document.hidden||window.matchMedia?.('(orientation: portrait)').matches||(inMatch&&state?.pause)){
       suspend();return;
@@ -338,26 +436,23 @@ const FieldMusic=(()=>{
     if(next!==wanted&&fade)cancelFade();
     wanted=next;
     let slot=slots.find(s=>s.scene===next);
+    if(slot?.failed){refreshLevels();return}
     if(!slot){
-      slot=slots.length<2?makeSlot():slots.reduce((a,b)=>a.weight<=b.weight?a:b);
-      slot.audio.pause();gain(slot,0);slot.scene=next;load(slot);
+      if(slots.length>=2)release(slots.reduce((a,b)=>a.weight<=b.weight?a:b));
+      slot={scene:next,weight:0,revision:0,id:null,howl:null};slots.push(slot);load(slot);
     }
-    let routed=false;
-    for(const s of slots){
-      if(gesture)s.blocked=false;
-      if(!s.node){try{s.node=FieldSound.routeMusic(s.audio);routed||=!!s.node}catch{}}
-      gain(s,s.weight);
-    }
-    if(changed||routed)FieldSound.musicPhase(mode,transition);
-    if(transition)FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
-    play(slot);
+    if(gesture)slot.blocked=false;
+    if(changed)FieldSound.musicPhase(mode);
+    if(transition){duck(mode==='action'?.63:.83,130);FieldSound.play(mode==='action'?'phaseUp':'phaseDown')}
+    refreshLevels();play(slot);
   }
   function setEnabled(value,gesture=false){
-    enabled=value;
+    enabled=!!value;
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
     if(enabled&&gesture)FieldSound.unlock();update(gesture);
   }
-  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend};
+  function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
+  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,duck,refreshLevels,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>FieldMusic.update(),{once:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)FieldSound.silence();FieldMusic.update()});
@@ -380,6 +475,7 @@ function uiSound(kind){
     await unlocking;if(!mute)FieldSound.play(cue);
   },0);
 }
+globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status()})});
 function syncSoundPreference(){
   if(mute){pendingUiCue=null;clearTimeout(uiTimer);uiTimer=null;FieldSound.silence()}
   else uiSound('select');
