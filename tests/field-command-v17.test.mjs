@@ -2053,3 +2053,21 @@ test('overwatch keeps its original shot budget and can intercept after ten secon
   r('b.x=3;b.y=4;tick(.05);tick(.05)');
   assert.ok(r('a.intercepts===1&&Math.abs(b.hp-b.curhp-2.1)<1e-7'));
 });
+
+
+test('overwatch slot status appears on reservation, survives exhausted shots and clears on cancellation or the next command',()=>{
+  const r=tacticalBoard();
+  const ui=source('v17/tactics.js');
+  r(ui.slice(ui.indexOf('function slotConditions(u){'),ui.indexOf('let slotState,inspectedEffect=null;')));
+  r("const watching=()=>slotConditions(a).find(e=>e.id==='overwatch')");
+  assert.equal(r('!!watching()'),false);
+  r('planGuard(a)');assert.ok(r("watching().name==='경계'&&watching().icon==='guard'&&watching().detail.includes('예약됨')"));
+  r("cancelCommand(a,'guard')");assert.equal(r('!!watching()'),false);
+  r('planGuard(a);planMove(a,{x:2,y:3})');assert.equal(r('!!watching()'),false);
+  r('planGuard(a);planAttack(a,b,b)');assert.equal(r('!!watching()'),false);
+  r('planGuard(a);phaseAction();b.x=2;b.y=3;const hits=[];const before=b.curhp;commandIntercepts(hits,[a]);settleHits(hits)');
+  assert.ok(r("!!watching()&&!watching().detail.includes('예약됨')&&a.order.result==='intercept'&&b.curhp<before&&!a.feedback"));
+  r('a.intercepts=a.order.budget');assert.ok(r("!!watching()&&currentCommand(a)==='guard'"));
+  r('a.live=false');assert.equal(r('!!watching()'),false);
+  r('a.live=true;commandStart()');assert.equal(r('!!watching()'),false);
+});
