@@ -55,7 +55,9 @@ const Feedback=(()=>{
   function order(unit,kind,key){
     if(unit.side)return;
     orders.set(unit,{at:state.elapsed,kind,key});
-    if(kind==='dispatch'||kind==='complete')audio('order/'+kind,unit);
+    // Suppress the paired dispatch/complete UI chirps at an internal handoff.
+    // Weapon, skill and footstep sounds remain attached to their actual events.
+    if(kind==='dispatch'&&!(unit.actionIndex>0)||kind==='complete'&&!unit.commands?.[unit.actionIndex+1])audio('order/'+kind,unit);
   }
   return {play,stop,enter,leave,open,confirm,amount,delta,reduced,order,orders};
 })();

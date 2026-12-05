@@ -2071,3 +2071,15 @@ test('overwatch slot status appears on reservation, survives exhausted shots and
   r('a.live=false');assert.equal(r('!!watching()'),false);
   r('a.live=true;commandStart()');assert.equal(r('!!watching()'),false);
 });
+
+
+test('sequential movement and fire hand off on the same fixed tick without changing hit budget',()=>{
+  for(const attackFirst of [false,true]){
+    const r=tacticalBoard();r(`a.x=1;a.y=3;b.x=4;b.y=3;a.spd=30;a.atk=90;b.hp=b.curhp=10000;
+      if(${attackFirst}){aim();planMove(a,{x:1,y:4})}else{planMove(a,{x:1,y:4});aim()}
+      phaseAction();const traces=[];for(let i=0;i<400&&state.phase==='action';i++){tick(.05);if(a.handoff&&traces.length===0)traces.push({from:a.handoff.from,to:a.handoff.to,started:a.actionAt!=null,at:a.handoff.at,shotAt:a.strike?.at,stepAt:a.stepAt})}`);
+    assert.ok(r('a.shotsFired===3&&a.y===4&&Math.abs(b.hp-b.curhp-90)<1e-7'));
+    assert.ok(r('traces.length===1&&traces[0].started'));
+    assert.ok(r(`traces[0].from==='${attackFirst?"attack":"move"}'&&traces[0].to==='${attackFirst?"move":"attack"}'`));
+  }
+});

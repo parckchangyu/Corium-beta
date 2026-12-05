@@ -67,9 +67,11 @@ const CombatArt = (() => {
     const t = clamp((now-unit.stepAt)/(unit.stepDuration || (troop ? .47 : .48)));
     if (!Number.isFinite(t) || t>=1) return {x:unit.x,y:unit.y,moving:false};
     const x = troop ? unit.ix : unit.sx, y = troop ? unit.iy : unit.sy;
-    // A short acceleration at each end keeps successive tiles at a walking pace.
-    const ramp=.09;
-    const f=t<ramp?t*t/(2*ramp*(1-ramp)):t>1-ramp?1-(1-t)**2/(2*ramp*(1-ramp)):(t-ramp/2)/(1-ramp);
+    // Joined elite steps keep their velocity through a tile seam. A real stop
+    // or a trooper step retains the authored acceleration/deceleration.
+    const flow=!troop&&unit.stepFlow?.at===unit.stepAt?unit.stepFlow:null;
+    const entry=flow?.in?0:.09,exit=flow?.out?0:.09,area=1-(entry+exit)/2;
+    const f=entry&&t<entry?t*t/(2*entry*area):exit&&t>1-exit?1-(1-t)**2/(2*exit*area):(t-entry/2)/area;
     const dx=unit.x-x,dy=unit.y-y;
     const lane=!troop&&unit.passing ? .22*Math.sin(Math.PI*f):0;
     return {x:x+dx*f-dy*lane,y:y+dy*f+dx*lane,moving:true,progress:t,travel:f};
@@ -97,11 +99,13 @@ const CombatArt = (() => {
     if(beat){
       const t=clamp((now-beat.at)/beat.duration);
       if(t<1){
-        const a=e.point(unit.x,unit.y),b=e.point(beat.tx,beat.ty);
+        const walking=unit.id&&unit.stepAt!=null&&unit.stepAt>=beat.at&&now-unit.stepAt<(unit.stepDuration||0);
+        const weight=walking?1-smooth((now-unit.stepAt)/.12):1;
+        const a=e.point(beat.ox??unit.x,beat.oy??unit.y),b=e.point(beat.tx,beat.ty);
         const vx=b.x-a.x,vy=b.y-a.y,len=Math.hypot(vx,vy)||1;
-        facing=Math.sign(vx)||1;
-        const drive=beat.melee ? Math.sin(t*Math.PI*1.3)*(1-t)*11 : -Math.sin(Math.min(1,t*2.4)*Math.PI)*(1-t)*4;
-        dx=vx/len*drive;dy=vy/len*drive;tilt=facing*(beat.melee?.15:-.09)*Math.sin(t*Math.PI*2)*(1-t);
+        const strikeFacing=Math.sign(vx)||1;if(!walking)facing=strikeFacing;
+        const drive=(beat.melee ? Math.sin(t*Math.PI*1.3)*(1-t)*11 : -Math.sin(Math.min(1,t*2.4)*Math.PI)*(1-t)*4)*weight;
+        dx+=vx/len*drive;dy+=vy/len*drive;tilt+=strikeFacing*(beat.melee?.15:-.09)*Math.sin(t*Math.PI*2)*(1-t)*weight;
       }
     }
     if(unit.impact){
@@ -153,13 +157,14 @@ const CombatArt = (() => {
     const turnTime=clamp((now-heading.at)/.16);
     const hitAge=now-unit.impact?.at,attackAge=now-unit.strike?.at;
     const recoil=clamp(attackAge/(unit.strike?.duration||.25));
-    const walk=moving?Math.min(1,.12+progress*10,.12+(1-progress)*10):0;
+    const flow=unit.id&&unit.stepFlow?.at===unit.stepAt?unit.stepFlow:null;
+    const walk=moving?Math.min(1,flow?.in?1:.12+progress*10,flow?.out?1:.12+(1-progress)*10):0;
     const phase=unit.id?travel:1.5*travel+.5*((unit.ix+unit.iy)&1);
     return {phase,walk,facing:turnTime<.5?heading.from:heading.to,turn:turnTime<1?Math.sin(Math.PI*turnTime):0,settle,
       wind:unit.windup?smooth((now-unit.windup.at)/unit.windup.duration):0,
       strike:attackAge>=0&&recoil<1?(1-recoil)**2*Math.cos(3.7*recoil):0,
       hit:hitAge>=0&&hitAge<.23?(1-hitAge/.23)**2:0,
-      knee:settle*.25+(moving?Math.max(0,1-progress*8)*.24:0),
+      knee:settle*.25+(moving&&!flow?.in?Math.max(0,1-progress*8)*.24:0),
       attackAge,hitAge,deposit:(now-unit.unloadedAt)/.40};
   }
   function fallen(g,e,body,now) {

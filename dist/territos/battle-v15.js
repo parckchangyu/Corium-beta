@@ -659,7 +659,7 @@ function phaseAction(){
       key==='move'?cp.route.length||cp.holdOrdered:cp.order?.kind===key);
     if(cp.route.length&&!cp.exchangeLeader&&!cp.commands.includes('move'))(cp.commands??=[]).unshift('move');
     if(cp.order)recordCommand(cp,cp.order.kind);
-    cp.actionIndex=0;cp.actionAt=null;cp.exchangeAt=null;cp.skillStarted=false;cp.nextMoveAt=0;
+    cp.actionIndex=0;cp.actionAt=null;cp.exchangeAt=null;cp.skillStarted=false;cp.nextMoveAt=0;cp.handoff=null;cp.stepFlow=null;
     if(cp.suppressedRound===state.round&&cp.motion.path.length>=cp.motion.budget)RolePassives.metric('suppressedBudgetUsed',1);
     if(state.tacticalStats){const row=state.tacticalStats.units[cp.id]??={moves:0,arrivals:0,guards:0,orders:0,landed:0,damage:0,guardDamage:0};if(cp.route.length)row.moves++;if(cp.order?.kind==='guard')row.guards++;if(cp.order?.kind==='attack')row.orders++}
     if(cp.order?.kind==='guard'){
@@ -777,6 +777,11 @@ function stepElites(movers,clock=state.elapsed){
   const interval=state.repairing?Math.min(.30/eliteMovePace,state.stepTime):state.stepTime;
   for(const {cp,next,exchange} of accepted){
     const m=cp.motion;
+    const oldFlow=cp.stepFlow,oldEnd=cp.stepAt+cp.stepDuration;
+    const contiguous=oldFlow?.at===cp.stepAt&&oldFlow.out&&Math.abs(clock-oldEnd)<=BATTLE_STEP+1e-8;
+    const nextSlot=cp.walkSlots?.[cp.walkIndex+1],slot=cp.walkSlots?.[cp.walkIndex];
+    const through=m.path.length>1&&m.remaining>1&&(nextSlot==null||slot==null||nextSlot===slot+1);
+    cp.stepFlow={at:clock,in:!!contiguous,out:through};
     cp.passing=Boolean(exchange);cp.stepAt=clock;cp.stepDuration=interval;
     cp.sx=cp.x;cp.sy=cp.y;cp.x=next.x;cp.y=next.y;
     state.formationDirty=true;m.actual.push(next);m.remaining--;m.path.shift();m.waits=0;
@@ -975,7 +980,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
   const a=CombatArt.position(source,now),b=aim||CombatArt.position(target,now);
-  source.strike={at:now,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
+  source.strike={at:now,ox:source.x,oy:source.y,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
@@ -1275,7 +1280,12 @@ function crewCanReach(cp,to){
   return false;
 }
 function currentCommand(cp){return cp.commands?.[cp.actionIndex]}
-function finishCommand(cp){if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',currentCommand(cp));cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false}
+function finishCommand(cp){
+  const from=currentCommand(cp);if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',from);
+  cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false;
+  if(from==='attack')cp.windup=null;
+  const to=currentCommand(cp);cp.handoff=to?{from,to,at:state.elapsed}:null;
+}
 function eliteActionsPending(){
   if(state.time+1e-8<(state.actionMinimum||0)&&state.captains.some(cp=>cp.live&&cp.order?.kind==='guard'))return true;
   return state.castQueue.some(r=>r.unit.live)||state.captains.some(cp=>cp.live&&cp.exchangeLeader&&
@@ -1360,7 +1370,10 @@ function battleTick(dt){
           if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
         }
       }
-      const cmd=currentCommand(cp);if(!cmd)continue;
+      // Finish harmless transitions on this tick, rather than inserting a rest tick.
+      // A new damaging command after a hit/cast still waits for batch settlement.
+      for(let hops=0;hops<=(cp.commands?.length||0);hops++){
+      const cmd=currentCommand(cp);if(!cmd)break;
       if(cp.actionAt==null){
         cp.actionAt=state.time;
         if(typeof Feedback!=='undefined')Feedback.order(cp,'dispatch',cmd);
@@ -1369,13 +1382,15 @@ function battleTick(dt){
       if(cmd==='attack'){
         const aim=cp.pursuitAim?.to||cp.order?.to;
         if(aim&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){
-          deferredAttacks.push(cp);continue;
+          deferredAttacks.push(cp);break;
         }
         if(attackCanContinue(cp)){
           engagement(hits,[cp],age+volleyWindow/(2*cp.order.budget));
-          if(cp.shotsFired<cp.order.budget&&!cp.attackClosed)continue;
+          if(cp.shotsFired<cp.order.budget&&!cp.attackClosed)break;
         }
         finishCommand(cp);
+        if(currentCommand(cp)==='move')continue;
+        break;
       }else if(cmd==='move'){
         if(!age)cp.motion.moveStart=tilePosition(cp);
         if(!age&&dist(cp,cp.motion.start)&&cp.motion.path.length&&dist(cp,cp.motion.path[0])!==1){
@@ -1385,15 +1400,21 @@ function battleTick(dt){
         }
         if(cp.motion.status!=='done'&&age>=3-1e-8)stopMotion(cp,'경로 차단');
         if(cp.motion.status==='done'){
-          if(cp.stepAt==null||state.elapsed+1e-8>=cp.stepAt+cp.stepDuration)finishCommand(cp);
+          if(cp.stepAt==null||state.elapsed+1e-8>=cp.stepAt+cp.stepDuration){finishCommand(cp);continue}
         }else if(state.elapsed+1e-8>=cp.nextMoveAt)movers.push(cp);
+        break;
       }else if(cmd==='guard'){
         // Overwatch lasts until phase end. The shot budget never replenishes.
-        commandIntercepts(hits,[cp]);
+        commandIntercepts(hits,[cp]);break;
       }else{
         const id=cmd.slice(6);
         if(!cp.skillStarted)cp.skillStarted=FieldAbilities.request(cp.side,cp,cp.skillTargets[cmd],id);
-        if(!cp.skillStarted||!state.castQueue.some(r=>r.unit===cp&&r.id===id))finishCommand(cp);
+        if(!cp.skillStarted||!state.castQueue.some(r=>r.unit===cp&&r.id===id)){
+          const skipped=!cp.skillStarted;finishCommand(cp);
+          if(skipped||currentCommand(cp)==='move')continue;
+        }
+        break;
+      }
       }
     }
     for(const cp of movers)pendingMoves.add(cp);

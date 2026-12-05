@@ -78,7 +78,11 @@ const SignatureFX=(()=>{
     if(instant&&phase==='cast')return true;
     if(phase==='release'&&s.effect==='swap'){transfers.set(u,at);transfers.set(t,at)}
     if(phase==='release'&&s.effect==='evac')transfers.set(t,at);
-    if(phase!=='impact')poses.set(u,{cue,p,span:phase==='cast'?s.castTime:p.recovery,aim:location(t)});
+    if(phase!=='impact'){
+      const previous=poses.get(u);
+      const blendFrom=previous&&previous.cue.id!=='C09'&&s.id!=='C09'?signatureAngles(previous,at):null;
+      poses.set(u,{cue,p,span:phase==='cast'?s.castTime:p.recovery,aim:location(t),blendFrom});
+    }
     const life=phase==='cast'?s.castTime:p.tail*(s.id==='SU01'?1.35:1.12);
     const cells=phase==='impact'&&s.radius&&s.effect!=='grove'?attackCells(cue,s.radius):null;
     retain(scene,{cue,u,t,phase,id:s.id,at,life,rank:p.rank,cells});
@@ -119,6 +123,14 @@ const SignatureFX=(()=>{
       }
     }
   }
+  function signatureAngles(m,time){
+    const age=time-m.cue.at;if(age<0||age>m.span||m.span<=0)return null;
+    const v=clamp(age/m.span),cast=m.cue.phase==='cast',p=m.p;
+    const contact=cast?smooth(v):smooth(Math.min(1,v/.17));
+    const settle=cast?1:1-smooth((v-.24)/.76);
+    const blend=m.blendFrom?smooth(age/Math.min(.12,m.span)):1;
+    return p.wind.map((a,i)=>mix(m.blendFrom?.[i]??0,(cast?a*contact:mix(a,p.follow[i],contact)*settle)*(i===4?1.12:1.38),blend));
+  }
   function pose(u,time,e){
     if(!alive(u))return;
     const recoil=recoils.get(u);
@@ -138,10 +150,8 @@ const SignatureFX=(()=>{
       return {face:dir,evading:true,angles:[lean*travel*k,-.7*travel*k,.78*travel*k,-.6*travel*k,(heavy?.94:.68)*Math.sin(Math.PI*Math.sqrt(v))*k]};
     }
     // The short hold at contact affects only bone interpolation.
-    const contact=cast?smooth(v):smooth(Math.min(1,v/.17));
-    const settle=cast?1:1-smooth((v-.24)/.76);
     const amount=e.reduced?.38:1;
-    return {angles:p.wind.map((a,i)=>(cast?a*contact:mix(a,p.follow[i],contact)*settle)*amount*(i===4?1.12:1.38)),
+    return {angles:signatureAngles(m,time).map(a=>a*amount),
       face:Math.sign(e.point(m.aim.x,m.aim.y).x-e.point(m.cue.src.x,m.cue.src.y).x)};
   }
   // Drawing helpers operate in miniature art pixels, after reprojection for the current camera.

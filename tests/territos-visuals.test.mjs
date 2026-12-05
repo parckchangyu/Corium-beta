@@ -273,3 +273,16 @@ test('all 20 playable heightfields and nonplayable highlands share four permanen
   }
   assert.equal(signatures.size,20);
 });
+
+
+test('joined elite steps preserve velocity and gait across a confirmed tile seam',()=>{
+  const art=vm.runInNewContext(code('v17/combat-art.js')+';CombatArt');
+  const u={id:'U01',x:2,y:1,sx:1,sy:1,stepAt:0,stepDuration:.5,stepFlow:{at:0,in:false,out:true}};
+  const before=art.position(u,.499),p=art.bodyPose(u,.499,true,.998,0,1,before.travel);
+  const seamSpeed=(2-before.x)/.001;
+  Object.assign(u,{x:3,sx:2,stepAt:.5,stepFlow:{at:.5,in:true,out:false}});
+  const after=art.position(u,.501),q=art.bodyPose(u,.501,true,.002,0,1,after.travel);
+  assert.ok(Math.abs(seamSpeed-(after.x-2)/.001)<1e-6);
+  assert.equal(p.walk,1);assert.equal(q.walk,1);
+  assert.ok(before.x<2&&after.x>2);
+});
