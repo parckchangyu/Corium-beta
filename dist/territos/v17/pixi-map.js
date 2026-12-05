@@ -340,6 +340,27 @@ globalThis.CoriumPixi=(()=>{
     tiles.points.forEach(([x,y],i)=>{uvs[i*2]=(.5+127*(field.light(x,y)+1))/256;uvs[i*2+1]=.5});
     return mesh(root,tex,tiles.points.length,uvs,tiles.indices.slice());
   }
+  function makeTerraceWalls(root,tex,field){
+    const uvs=[],indices=[];
+    for(let i=0;i<field.edges.length;i++){
+      const f=field.edges[i],u=(i%4)*.20,v=Math.min(.6,(f.top-f.bottom)/32),k=i*4;
+      uvs.push(u,0,u+.20,0,u+.20,v,u,v);
+      indices.push(k,k+1,k+2,k,k+2,k+3);
+    }
+    return field.edges.length?mesh(root,tex,field.edges.length*4,new Float32Array(uvs),new Uint32Array(indices)):null;
+  }
+  function updateTerraceWalls(s,e,field){
+    if(!s.terraceWalls)return;
+    const points=[];
+    for(const f of field.edges){
+      const h=e.plane(...f.high),l=e.plane(...f.low);
+      const a=project(e,...f.a,f.top),b=project(e,...f.b,f.top);
+      // Back-facing risers are not painted on top of the nearer plateau.
+      if(l.y<=h.y)points.push(a,a,a,a);
+      else points.push(a,b,project(e,...f.b,f.bottom),project(e,...f.a,f.bottom));
+    }
+    setPoints(s.terraceWalls,points);
+  }
   function makeExterior(root,ground,wall,ridge,light,perimeter){
     const {points,indices,outer,segments}=perimeter,uv=[],ruv=[],luv=[];
     for(const p of points){
@@ -444,6 +465,7 @@ globalThis.CoriumPixi=(()=>{
     const shore=id==='quay'?perimeter.outer:null;
     const tiles=tileMesh(board,shore?tex(coastalImages[0]):ground,shore?coastalCatalog.tile:null,stage,field);
     const reliefMesh=makeReliefLighting(board,light,tiles,field);
+    const terraceWalls=makeTerraceWalls(board,wall,field);
     const detailTextures=shore?coastalImages.slice(1).map(tex):[];
     const surfaceRelief=new P.Graphics();board.addChild(surfaceRelief);
     const detailRoot=new P.Container();board.addChild(detailRoot);
@@ -454,8 +476,8 @@ globalThis.CoriumPixi=(()=>{
     const rampTrim=new P.Graphics();board.addChild(rampTrim);
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
-    scene={stage,id,grain,boardName,tileName,style,back,board,fill,sky,atmosphere,contact,shoreWave,perimeter,exterior,shore,tiles,reliefMesh,heightRange:field.max-field.min,detailTextures,detailRoot,detailPool:[],detailFrames:new Map(),surfaceRelief,tileBevels:0,microRelief:0,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,reefs,waterProjected:false,
-      nativeMeshes:6+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
+    scene={stage,id,grain,boardName,tileName,style,back,board,fill,sky,atmosphere,contact,shoreWave,perimeter,exterior,shore,tiles,reliefMesh,terraceWalls,heightRange:field.terraceRange,detailTextures,detailRoot,detailPool:[],detailFrames:new Map(),surfaceRelief,tileBevels:0,microRelief:0,lip,ramps,rampUnderlay,rampTrim,marks,grid,textures,reefs,waterProjected:false,
+      nativeMeshes:6+(terraceWalls?1:0)+ramps.length+reefs.reduce((n,r)=>n+r.faces.length+1,0),backgroundKey:null,boardKey:null,gridKey:null};
     return scene;
   }
   function updateBackground(s,w,h,e){
@@ -485,8 +507,12 @@ globalThis.CoriumPixi=(()=>{
       s.shoreWave.poly(outer.flatMap(p=>[p.x,p.y])).stroke({color:0xb5d2cb,width:Math.max(.7,1.7*e.scale),alpha:.66});
     }
     updateExterior(s,e);
-    const points=s.tiles.points.map(([x,y])=>e.gridPoint(x,y));
+    const field=TerrainRelief.visualSurface(s.stage),per=(field.divisions+1)**2;
+    const points=s.tiles.points.map(([x,y],i)=>{
+      const cell=Math.floor(i/per);return project(e,x,y,field.tileHeight(cell%8,Math.floor(cell/8)));
+    });
     setPoints(s.tiles.node,points);setPoints(s.reliefMesh,points);
+    updateTerraceWalls(s,e,field);
     if(s.id==='quay')drawCoastalSprites(s,e,blocked);
     const rim=f.outer.map(v=>project(e,v.x,v.y,v.z));
     s.lip.clear().poly(rim.flatMap(p=>[p.x,p.y])).stroke({color:s.style.stone,width:Math.max(.6,.9*e.scale),alpha:.55});
@@ -565,11 +591,10 @@ globalThis.CoriumPixi=(()=>{
     const key=[e.stage,frame.w,frame.h,p0.x,p0.y,e.rotation,e.scale].join('/');
     if(s.gridKey===key){frame.recording.append(d);return true}
     d.clear();
-    for(let i=0;i<=8;i++){
-      const v=i-.5;
-      for(const points of [e.gridPath(v,-.5,v,7.5),e.gridPath(-.5,v,7.5,v)]){
-        points.forEach((p,j)=>j?d.lineTo(p.x,p.y):d.moveTo(p.x,p.y));
-      }
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      const points=e.tileOutline(x,y);
+      points.forEach((p,j)=>j?d.lineTo(p.x,p.y):d.moveTo(p.x,p.y));
+      d.lineTo(points[0].x,points[0].y);
     }
     d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:s.id==='quay'?.45:.46});
     s.gridKey=key;frame.recording.append(d);return true;
