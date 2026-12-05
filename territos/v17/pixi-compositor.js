@@ -96,19 +96,35 @@ globalThis.CoriumGpuDraw=(()=>{
     return 'image';
   }
   function isStable(im){return !!im&&(im.tagName==='IMG'&&im.complete&&im.naturalWidth>0||im.coriumSpriteCells||im.coriumStaticSprite)}
+  function fontSpec(value){
+    const m=/^\s*(.*?)\s*([\d.]+)px\s+(.+)$/i.exec(value||'');if(!m)return null;
+    const fontSize=Number(m[2]);if(!Number.isFinite(fontSize)||fontSize<=0||fontSize>256)return null;
+    const pre=m[1].trim().split(/\s+/);
+    return {fontSize,fontFamily:m[3].split(',').map(v=>v.trim().replace(/^['"]|['"]$/g,'')),
+      fontStyle:pre.find(v=>v==='italic'||v==='oblique')||'normal',
+      fontWeight:pre.find(v=>/^(?:bold|bolder|lighter|[1-9]00)$/.test(v))||'normal'};
+  }
+  function brightness(value){
+    if(!value||value==='none')return 1;
+    const m=/^brightness\(([\d.]+)(%)?\)$/.exec(value);
+    if(!m)return null;const n=Number(m[1])/(m[2]?100:1);return Number.isFinite(n)&&n>=0&&n<=3?n:null;
+  }
   function create(P,app){
-    const sources=new Map(),spritePool=[],rasterPool=[],vectorPool=[];
-    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastRasterPeak=0,lastVectorPeak=0;
+    const sources=new Map(),spritePool=[],rasterPool=[],vectorPool=[],textPool=[],groupPool=[],filters=new Map();
+    const MAX_TEXTS=384,MAX_GROUPS=96;
+    const POOL_IDLE_FRAMES=180;let lastSpritePeak=0,lastRasterPeak=0,lastVectorPeak=0,lastTextPeak=0,lastGroupPeak=0;
     let clock=0,textureBytes=0,textureFrames=0;
     const maxTexture=app.renderer.gl?.getParameter(app.renderer.gl.MAX_TEXTURE_SIZE)||4096;
     function releaseRaster(slot){slot.sprite.destroy();slot.texture.destroy(true);slot.canvas.width=0;slot.canvas.height=0}
     function trimPool(pool,keep,release){while(pool.length>keep){const item=pool.pop();if(item)release(item)}}
+    function releaseGroup(slot){slot.content.mask=null;slot.content.removeChildren();slot.wrapper.destroy({children:true})}
     function trimPools(){
       if(clock%POOL_IDLE_FRAMES!==0)return;
       trimPool(spritePool,lastSpritePeak,n=>n.destroy());
       trimPool(rasterPool,lastRasterPeak,releaseRaster);
       trimPool(vectorPool,lastVectorPeak,n=>n.destroy());
-      lastSpritePeak=lastRasterPeak=lastVectorPeak=0;
+      trimPool(textPool,lastTextPeak,n=>n.node.destroy());trimPool(groupPool,lastGroupPeak,releaseGroup);
+      lastSpritePeak=lastRasterPeak=lastVectorPeak=lastTextPeak=lastGroupPeak=0;
     }
     function clearRect(g,b){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore()}
     function dropSource(im,row){
@@ -141,17 +157,18 @@ globalThis.CoriumGpuDraw=(()=>{
       return row.frames.get(k);
     }
     function begin(g,w,h){
-      clock++;app.stage.removeChildren();trim();trimPools();
+      clock++;app.stage.removeChildren();for(const slot of groupPool)slot.content.removeChildren();trim();trimPools();
       const W=g.canvas.width,H=g.canvas.height,dpr=g.getTransform().a||1,full=[0,0,W,H];
       let dirty=null,path=null,simple=null,pathClosed=false,strokePaths=[],strokeCurrent=null,clip=0,stack=[],spriteCursor=0,rasterCursor=0,rasterPixels=0,vectorCursor=0,nativePrimitives=0,batch=null,closed=false;
-      const nativeByKind={},methods=new Map();
+      const nativeByKind={},rasterReasons={},methods=new Map();
+      let root=app.stage,textCursor=0,groupCursor=0,nativeMasks=0,nativeEffects=0,activeOp='unknown';
       const pixelLimit=W*H*3;
       g.save();clearRect(g,full);
       const mark=(b,margin=3)=>{
         if(g.globalAlpha===0)return;
         if(g.globalCompositeOperation!=='source-over')throw Error('Unsupported destination blend in GPU migration');
         if(!valid(b)||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||g.filter&&g.filter!=='none'&&!/^brightness\(/.test(g.filter))b=full;
-        batch=null;dirty=merge(dirty,expand(b,margin));
+        batch=null;rasterReasons[activeOp]=(rasterReasons[activeOp]||0)+1;dirty=merge(dirty,expand(b,margin));
       };
       const markRect=(x,y,w,h,margin=3)=>mark(rect(g.getTransform(),x,y,w,h),margin);
       const addPath=(x,y,w=0,h=0)=>{path=merge(path,rect(g.getTransform(),x,y,w,h))};
@@ -182,7 +199,7 @@ globalThis.CoriumGpuDraw=(()=>{
         const ctx=slot.canvas.getContext('2d');ctx.clearRect(0,0,slot.canvas.width,slot.canvas.height);
         ctx.imageSmoothingEnabled=false;ctx.drawImage(g.canvas,x,y,width,height,0,0,width,height);
         slot.texture.source.update();slot.sprite.position.set(x/dpr,y/dpr);slot.sprite.scale.set(1/dpr);
-        slot.sprite.alpha=1;app.stage.addChild(slot.sprite);
+        slot.sprite.alpha=1;root.addChild(slot.sprite);
         rasterPixels+=width*height;clearRect(g,b);
       }
       function nativePolygon(points){
@@ -192,7 +209,7 @@ globalThis.CoriumGpuDraw=(()=>{
         flush();
         if(!batch){
           batch=vectorPool[vectorCursor]||(vectorPool[vectorCursor]=new P.Graphics());
-          vectorCursor++;batch.clear();app.stage.addChild(batch);
+          vectorCursor++;batch.clear();root.addChild(batch);
         }
         batch.poly(points.flatMap(p=>[p[0]/dpr,p[1]/dpr])).fill({color:paint.color,alpha});
         nativePrimitives++;return true;
@@ -235,7 +252,8 @@ globalThis.CoriumGpuDraw=(()=>{
         pathClosed=true;
       }
       function nativeImage(im,args){
-        if(!isStable(im)||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||spriteCursor>=MAX_SPRITES||!canSplit())return false;
+        const bright=brightness(g.filter);
+        if(!isStable(im)||clip||g.globalCompositeOperation!=='source-over'||bright===null||bright!==1&&!P.ColorMatrixFilter||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||spriteCursor>=MAX_SPRITES||!canSplit())return false;
         const a=imageArgs(im,args);if(!a||!a.every(Number.isFinite))return false;
         const [sx,sy,sw,sh,x,y,w,h]=a,[iw,ih]=imageSize(im);
         if(sx<0||sy<0||sw<=0||sh<=0||w<=0||h<=0||sx+sw>iw||sy+sh>ih||iw>maxTexture||ih>maxTexture)return false;
@@ -244,20 +262,82 @@ globalThis.CoriumGpuDraw=(()=>{
         flush();batch=null;
         let node=spritePool[spriteCursor];if(!node){node=new P.Sprite(s);spritePool[spriteCursor]=node}
         spriteCursor++;node.texture=s;node.anchor.set(0);node.alpha=g.globalAlpha;
+        if(bright!==1){node.filters=[effectFilter('brightness',bright)]}else node.filters=null;
         node.setFromMatrix(new P.Matrix(m.a*w/sw/dpr,m.b*w/sw/dpr,m.c*h/sh/dpr,m.d*h/sh/dpr,(m.a*x+m.c*y+m.e)/dpr,(m.b*x+m.d*y+m.f)/dpr));
-        app.stage.addChild(node);
+        root.addChild(node);
         const type=kind(im);nativeByKind[type]=(nativeByKind[type]||0)+1;
         return true;
+      }
+      function effectFilter(type,value){
+        const key=type+'/'+value;
+        if(!filters.has(key)){
+          const f=new P.ColorMatrixFilter();
+          if(type==='brightness')f.brightness(value,false);
+          else {const color=value;f.matrix=[0,0,0,0,((color>>16)&255)/255,0,0,0,0,((color>>8)&255)/255,0,0,0,0,(color&255)/255,0,0,0,1,0]}
+          filters.set(key,f);
+        }
+        return filters.get(key);
+      }
+      function acquireGroup(points,filter){
+        if(!P.Container||groupCursor>=MAX_GROUPS||clip||!canSplit())return null;
+        flush();batch=null;
+        let slot=groupPool[groupCursor];
+        if(!slot){
+          const wrapper=new P.Container(),content=new P.Container(),mask=new P.Graphics();
+          wrapper.addChild(mask,content);slot={wrapper,content,mask};groupPool[groupCursor]=slot;
+        }
+        groupCursor++;slot.content.removeChildren();slot.content.mask=null;
+        slot.mask.clear();slot.mask.visible=!!points;slot.mask.renderable=!!points;
+        if(points){slot.mask.poly(points.flatMap(p=>[p[0]/dpr,p[1]/dpr])).fill(0xffffff);slot.content.mask=slot.mask;nativeMasks++}
+        slot.content.filters=filter?[filter]:null;
+        root.addChild(slot.wrapper);return slot.content;
+      }
+      function withSilhouette(color,draw){
+        if(!P.ColorMatrixFilter)return false;
+        const child=acquireGroup(null,effectFilter('silhouette',color));if(!child)return false;
+        const parent=root;root=child;nativeEffects++;
+        try{draw();flush()}finally{root=parent;batch=null}
+        return true;
+      }
+      function nativeText(key,a){
+        if(!P.Text||clip||g.globalCompositeOperation!=='source-over'||g.filter&&g.filter!=='none'||g.shadowBlur||g.shadowOffsetX||g.shadowOffsetY||textCursor>=MAX_TEXTS||!canSplit())return false;
+        const spec=fontSpec(g.font),stroke=key==='strokeText',paint=solidColor(stroke?g.strokeStyle:g.fillStyle);
+        if(!spec||!paint||!Number.isFinite(a[1])||!Number.isFinite(a[2])||a.length>3)return false;
+        const content=String(a[0]);if(!content||paint.alpha*g.globalAlpha===0)return true;
+        const style={...spec,fill:stroke?{color:0,alpha:0}:{color:paint.color,alpha:paint.alpha}};
+        if(stroke)style.stroke={color:paint.color,alpha:paint.alpha,width:g.lineWidth,join:g.lineJoin,miterLimit:g.miterLimit};
+        const styleKey=JSON.stringify(style);
+        flush();batch=null;
+        let slot=textPool[textCursor];
+        if(!slot){slot={node:new P.Text({text:content,style}),styleKey};textPool[textCursor]=slot}
+        else {if(slot.styleKey!==styleKey){slot.node.style=style;slot.styleKey=styleKey}if(slot.node.text!==content)slot.node.text=content}
+        textCursor++;const node=slot.node,metric=g.measureText(content);
+        const ascent=metric.fontBoundingBoxAscent||spec.fontSize*.8,descent=metric.fontBoundingBoxDescent||spec.fontSize*.2;
+        const ax=g.textAlign==='center'?.5:g.textAlign==='right'||g.textAlign==='end'?1:0;
+        const ay=g.textBaseline==='top'||g.textBaseline==='hanging'?0:g.textBaseline==='middle'?.5:g.textBaseline==='bottom'||g.textBaseline==='ideographic'?1:ascent/(ascent+descent);
+        const m=g.getTransform(),p=project(m,a[1],a[2]);
+        node.anchor.set(ax,ay);node.alpha=g.globalAlpha;
+        node.setFromMatrix(new P.Matrix(m.a/dpr,m.b/dpr,m.c/dpr,m.d/dpr,p[0]/dpr,p[1]/dpr));
+        root.addChild(node);return true;
       }
       const proxy=new Proxy(g,{
         get(target,key){
           const value=Reflect.get(target,key,target);if(typeof value!=='function')return value;
           if(methods.has(key))return methods.get(key);
           const method=(...a)=>{
+            activeOp=String(key);
             switch(key){
-              case 'save':stack.push(clip);break;
-              case 'restore':if(stack.length)clip=stack.pop();else throw Error('Unbalanced Canvas restore');break;
-              case 'clip':clip++;break;
+              case 'save':stack.push({clip,root});break;
+              case 'restore':{
+                if(!stack.length)throw Error('Unbalanced Canvas restore');
+                const previous=stack.pop();if(previous.root!==root){flush();root=previous.root;batch=null}clip=previous.clip;break;
+              }
+              case 'clip':{
+                if((!a.length||a[0]==='nonzero')&&convex(simple)){
+                  const child=acquireGroup(simple,null);if(child){root=child;return}
+                }
+                clip++;break;
+              }
 
               case 'beginPath':path=null;simple=[];pathClosed=false;strokePaths=[];strokeCurrent=null;break;
               case 'moveTo':case 'lineTo':pathPoint(a[0],a[1],key==='moveTo');strokePoint(project(g.getTransform(),a[0],a[1]),key==='moveTo');addPath(a[0],a[1]);break;
@@ -280,6 +360,7 @@ globalThis.CoriumGpuDraw=(()=>{
               case 'fillRect':if(nativePolygon(quad(g.getTransform(),...a.slice(0,4))))return;markRect(a[0],a[1],a[2],a[3]);break;
               case 'strokeRect':if(nativeStroke([{points:quad(g.getTransform(),...a.slice(0,4)),closed:true}]))return;markRect(a[0],a[1],a[2],a[3],strokeMargin());break;
               case 'fillText':case 'strokeText':{
+                if(nativeText(key,a))return;
                 const m=target.measureText(String(a[0])),font=Number(/([\d.]+)px/.exec(target.font)?.[1]||20),r=m.width+font*1.5;
                 markRect(a[1]-r,a[2]-font*2,r*2,font*4,key==='strokeText'?strokeMargin():4);break;
               }
@@ -295,18 +376,19 @@ globalThis.CoriumGpuDraw=(()=>{
         },
         set(target,key,value){return Reflect.set(target,key,value,target)}
       });
-      function append(node){flush();batch=null;app.stage.addChild(node)}
+      function append(node){flush();batch=null;root.addChild(node)}
       function close(){if(!closed){while(stack.length){g.restore();stack.pop()}g.restore();closed=true}}
       function finish(){
-        if(stack.length||clip)throw Error('Unbalanced Canvas state at frame end');
+        if(stack.length||clip||root!==app.stage)throw Error('Unbalanced Canvas state at frame end');
         flush();close();app.renderer.render({container:app.stage,clear:true});
-        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastRasterPeak=Math.max(lastRasterPeak,rasterCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);
-        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolRasterBytes:rasterPool.reduce((sum,slot)=>sum+(slot?slot.canvas.width*slot.canvas.height*4:0),0)};
+        lastSpritePeak=Math.max(lastSpritePeak,spriteCursor);lastRasterPeak=Math.max(lastRasterPeak,rasterCursor);lastVectorPeak=Math.max(lastVectorPeak,vectorCursor);lastTextPeak=Math.max(lastTextPeak,textCursor);lastGroupPeak=Math.max(lastGroupPeak,groupCursor);
+        return {nativeSprites:spriteCursor,nativeByKind:{...nativeByKind},nativePrimitives,vectorGroups:vectorCursor,rasterSlices:rasterCursor,rasterPixels,textureBytes,textureSources:sources.size,textureFrames,nativeTexts:textCursor,nativeMasks,nativeEffects,rasterReasons,poolSprites:spritePool.length,poolVectors:vectorPool.length,poolTexts:textPool.length,poolRasterBytes:rasterPool.reduce((sum,slot)=>sum+(slot?slot.canvas.width*slot.canvas.height*4:0),0)};
       }
-      return {ctx:proxy,append,finish,abort:close,canSplit};
+      return {ctx:proxy,append,finish,abort:close,canSplit,withSilhouette};
     }
     function destroy(){
-      app.stage.removeChildren();
+      app.stage.removeChildren();for(const slot of groupPool)releaseGroup(slot);
+      for(const slot of textPool)slot.node.destroy();for(const f of filters.values())f.destroy();
       for(const node of spritePool)node.destroy();
       for(const node of vectorPool)node.destroy();
       for(const slot of rasterPool)if(slot)releaseRaster(slot);
@@ -314,5 +396,5 @@ globalThis.CoriumGpuDraw=(()=>{
     }
     return {begin,destroy};
   }
-  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints});
+  return Object.freeze({create,imageArgs,rect,quad,solidColor,convex,uniformScale,arcPoints,curvePoints,fontSpec,brightness});
 })();
