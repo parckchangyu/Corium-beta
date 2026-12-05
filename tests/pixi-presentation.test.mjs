@@ -188,4 +188,12 @@ test('directional rig registration rejects incomplete or invalid atlases and pre
   drawn.length=0;
   assert.equal(rig.draw(g,unit,44,0,-1,{heading16:6}),true);
   assert.ok(drawn.every(d=>d.url.endsWith('/U-rig.webp')));
+  const invalid=views.map(v=>({...v,bones:v.bones.map((b,i)=>i===0?[...b.slice(0,4),2,0,...b.slice(6)]:b)}));
+  assert.equal(rig.registerDirectionalRig('U02',invalid),false);
+  assert.equal(rig.registerDirectionalRig('U02',views.map((v,i)=>({...v,sheet:'U02-view-'+i}))),true);
+  for(let i=0;i<16;i++){
+    assert.equal(rig.draw(g,unit,44,0,1,{heading16:i}),true);
+    assert.equal(rig.draw(g,{...unit,id:'U02'},44,0,1,{heading16:i}),true);
+  }
+  assert.equal(rig.directionalCacheSize(),24);
 });
