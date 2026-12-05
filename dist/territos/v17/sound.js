@@ -617,7 +617,7 @@ const FieldMusic=(()=>{
     const changed=mode!==phase;
     wasBlocked=false;phaseMatch=match;phase=mode;
     if(changed||next!==wanted)tensionFailure=null;
-    if(transition&&typeof PhaseIntro==='undefined')FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
+    if(transition&&typeof PhaseCue==='undefined')FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
     if(!enabled){suspend();return}
     awake=true;
     if(next!==wanted&&fade)cancelFade();

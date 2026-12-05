@@ -144,10 +144,7 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 .eliteSkills :is(h2,h3,p){margin:0 0 .35em}.eliteSkills section{margin:.7em 0}.eliteSkills p{font-size:clamp(12px,2.6vh,16px);line-height:1.45}.eliteSkills small{color:#c4e5aa}.eliteSkills small svg{width:16px;height:16px;vertical-align:middle}
 .eliteSkills button:disabled{color:#aebbb5;background:transparent;border:1px solid #65756d;border-radius:4px;padding:5px 10px}
 
-#hud[data-step="move"] #phaseLabel{color:#afe1dd;animation:fieldPhaseIn .36s ease-out}
-#hud[data-step="attack"] #phaseLabel{color:#ffd7a6}
-#hud[data-step="recap"] #phaseLabel{color:#deebad}
-@keyframes fieldPhaseIn{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
+/* Movement and attack are one action phase: keep its accent consistent. */
 
 #modal.open.actionDock{backdrop-filter:none}
 #modal.open.eliteDock{overflow:visible;gap:5px;max-width:calc(100% - 118px);padding:4px 7px;border-bottom-color:#749b94}
@@ -489,11 +486,14 @@ body:has(#aimCancel[data-skill=C09]:not([hidden])) :is(#left,#hud,#readyBtn,#fie
 #battleTools #terrainGrainTools button[data-pending=true]{outline:1px dashed #e6d69d;outline-offset:-3px}
 #terrainGrainStatus{font-size:9px;color:#b9c9c1;line-height:1.25}
 
-/* Only the pre-phase overlay is new. The existing action HUD layout stays intact. */
-#phaseIntro:not([hidden]){position:fixed;inset:0;z-index:36;display:grid;place-items:center;pointer-events:auto;background:transparent;--phase-accent:#80c1ee;--phase-ink:#e3f3ff}
-#phaseIntro[data-phase=action]{--phase-accent:#efb66e;--phase-ink:#ffe5be}
-#phaseIntro>div{width:100%;padding:clamp(11px,3.3vh,23px) 12px;text-align:center;border-block:1px solid var(--phase-accent);background:linear-gradient(90deg,#08141a33,#08141af0 19%,#08141af7 50%,#08141af0 81%,#08141a33);color:var(--phase-ink);box-shadow:0 5px 22px #0003;opacity:var(--intro-opacity,1);transform:translateY(var(--intro-y,0px));}
-#phaseIntro small,#phaseIntro strong,#phaseIntro span{display:block;line-height:1.15;text-shadow:0 2px 8px #07111b}
-#phaseIntro small{font-size:clamp(10px,2.8vh,14px);letter-spacing:.36em;color:var(--phase-accent)}
-#phaseIntro strong{font-weight:800;font-size:clamp(22px,6.8vh,40px);letter-spacing:.075em;margin:4px 0}
-#phaseIntro span{font-size:clamp(9px,2.6vh,13px);letter-spacing:.23em;color:var(--phase-accent)}
+/* Seamless phase feedback is confined to the existing timer HUD. */
+#hud[data-phase=command]{--phase-accent:#83c9f5;--phase-clock:#eaf6ff}
+#hud[data-phase=action]{--phase-accent:#ffca80;--phase-clock:#ffca80}
+#hud[data-phase] #phaseLabel{color:var(--phase-accent)}
+#hud[data-phase] #timerText{color:var(--phase-clock)}
+#hud[data-phase] #timefill{background-color:var(--phase-accent)}
+#hud[data-phase] :is(#phaseLabel,#timerText){transition:color .18s ease-out}
+#hud[data-phase] #timefill{transition:background-color .18s ease-out}
+@media(prefers-reduced-motion:reduce){
+  #hud[data-phase] :is(#phaseLabel,#timerText,#timefill){transition:none}
+}
