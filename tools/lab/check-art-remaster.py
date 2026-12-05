@@ -35,7 +35,8 @@ def run(page, base, output):
             const expected=['quay','quarry','grove','core'][Math.floor((n-1)/5)];
             if(k.id!==expected||g.naturalWidth!==896||g!==DistrictArt.relief(n))
                 throw Error('material slot '+n);
-            if(n>5&&!k.floor.coriumScenic)throw Error('missing scenic layer '+n);
+            if(n>5&&(!k.floor.coriumScenic||k.floor.naturalWidth!==768))throw Error('missing high resolution scenic layer '+n);
+            if(Landform.mesh(n).topLift!==TerrainRelief.forStage(n).max/2)throw Error('plateau mismatch '+n);
             const views=[];
             for(const turn of [0,1,2,3]){
                 const scene={...state,site:[(4-turn)%4,state.site[1]],voyages:[]};
@@ -58,6 +59,9 @@ def run(page, base, output):
                 if(parts.length!==3||parts.some(p=>p.canvas.width<1||p.canvas.height<1))
                     throw Error('orbit layers '+n);
             }""", n)
+            skip=page.locator('#cinemaSkip')
+            if skip.is_visible():
+                skip.tap()
             page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
             page.screenshot(path=output/f"stage-{n:02}.png")
         summary.append(result)

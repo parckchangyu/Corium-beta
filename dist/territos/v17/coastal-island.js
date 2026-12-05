@@ -11,6 +11,9 @@ const Landform = (() => {
   function mesh(stage){
     if(cached?.stage===stage)return cached;
     const id=sectorFor(stage).terrain,style=styles[id];
+    // The tactical board is a flat plane; retain raw relief data for legacy picking but
+    // align the visible plateau with the exact active unit and tile projection.
+    const topLift=TerrainRelief.forStage(stage).max/2,span=style.depth+topLift;
     const rings=[[],[],[],[]];
     for(let i=0;i<count;i++){
       const side=Math.floor(i/divisions),t=i%divisions/divisions,v=8*t-4;
@@ -20,10 +23,10 @@ const Landform = (() => {
       const shore=.10+(.5+.5*wave)*(.15+.49*Math.sin(t*2*Math.PI)**2);
       const ridge=.56+.23*Math.cos(5*a-seed)+.18*Math.sin(9*a+seed);
       const shift=[shore,shore+.05+.15*ridge,shore+.09+style.flare*ridge*.53,shore+.16+style.flare*(.54+ridge)];
-      const z=[0,-style.depth*(.18+.09*ridge),-style.depth*(.56+.09*wave),-style.depth];
+      const z=[topLift,topLift-span*(.18+.09*ridge),topLift-span*(.56+.09*wave),-style.depth];
       shift.forEach((d,j)=>rings[j].push({x:3.5+x*(1+d/4),y:3.5+y*(1+d/4),z:z[j]}));
     }
-    cached={stage,id,style,rings};return cached;
+    cached={stage,id,style,rings,topLift};return cached;
   }
   function path(g,points){
     g.beginPath();g.moveTo(points[0].x,points[0].y);
@@ -124,12 +127,13 @@ const Landform = (() => {
     }
     return tiers[0];
   }
-  function docks(g,pt,id,atlas){
+  function docks(g,pt,id,atlas,topLift){
     const timber=id==='quay'||id==='grove';
     for(let side=0;side<4;side++){
       const point=(t,d,z=0)=>{
         const [x,y]=[[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side];
-        return pt(x,y,z);
+        const rampLift=topLift*Math.max(0,Math.min(1,(.83-d)/(.83-.26)));
+        return pt(x,y,z+rampLift);
       };
       for(const [l,r,near,far] of [[1.53,5.47,-.02,.26],[3.18,3.82,.20,.83]]){
         const a=point(l,near),b=point(r,near),c=point(l,far),d=point(r,far);
@@ -164,54 +168,20 @@ const Landform = (() => {
     }
     g.restore();
   }
-  // Expose short sections of the regional rock face only where neighboring caps differ in height.
-  function terraceFaces(g,pt,stage,material){
-    if(!material.naturalWidth)return;
-    const relief=TerrainRelief.forStage(stage),edges=[];
-    for(let y=0;y<8;y++)for(let x=0;x<8;x++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const nx=x+dx,ny=y+dy;
-      if(nx<0||nx>7||ny<0||ny>7)continue;
-      const drop=relief.height(x,y)-relief.height(nx,ny);
-      if(drop<5||pt(nx,ny).y<=pt(x,y).y)continue;
-      const tx=dy*.49,ty=-dx*.49;
-      function point(t,r){
-        const u=x+dx*r+tx*t,v=y+dy*r+ty*t;
-        return pt(u,v,relief.height(u,v)+.25);
-      }
-      for(const span of [[-1,0],[0,1]]){
-        const a=point(span[0],.29),b=point(span[1],.29),c=point(span[1],.7),d=point(span[0],.7);
-        const uv=(value)=>(value+1.5)/10*material.naturalWidth;
-        const u=uv(x+dx*.5)-50+50*(span[0]+1),v=uv(y+dy*.5);
-        edges.push({a,b,c,d,depth:(b.y+d.y)/2,u,v,drop});
-      }
-    }
-    edges.sort((a,b)=>a.depth-b.depth);g.save();g.imageSmoothingEnabled=false;
-    for(const {a,b,c,d,u,v,drop} of edges){
-      g.save();path(g,[a,b,c,d]);g.clip();
-      g.transform((b.x-a.x)/48,(b.y-a.y)/48,(d.x-a.x)/16,(d.y-a.y)/16,a.x,a.y);
-      g.globalAlpha=.80;g.drawImage(material,u,v,50,Math.min(32,drop+6),0,0,48,16);
-      g.fillStyle='rgba(30,32,39,.38)';g.fillRect(0,0,48,16);g.restore();
-      stroke(g,a,b,'rgba(232,224,198,.55)',.85);
-      stroke(g,d,c,'rgba(34,34,37,.45)',1);
-    }
-    g.restore();
-  }
   function draw(g,pt,stage,kit,density=1,layer='all'){
     const land=mesh(stage),wall=kit.edge.naturalWidth?kit.edge:null;
     const rim=layer==='surface'||layer==='dress'?land.rings[0].map(v=>project(pt,v)):faces(g,pt,land,wall);
     if(layer==='cliffs')return;
     if(layer!=='dress'){
     g.save();path(g,rim);g.clip();g.fillStyle=land.style.ground;g.fill();
-    DistrictArt.surface(g,pt,stage);
-    TerrainRelief.draw(g,pt,stage,DistrictArt.relief(stage),density);
-    terraceFaces(g,pt,stage,DistrictArt.ground(stage));
+    // One authored, undistorted world-space surface at the tactical plane.
+    DistrictArt.surface(g,(x,y)=>pt(x,y,land.topLift),stage);
     g.restore();
     }
     if(layer==='surface')return;
-    const heights=TerrainRelief.forStage(stage);
-    const surface=(x,y)=>pt(x,y,heights.height(x,y));
+    const surface=(x,y)=>pt(x,y,land.topLift);
     // Tactical grid is drawn in world.js on the exact selection plane, not baked here.
-    docks(g,pt,land.id,wall);dressing(g,surface,stage,wall);
+    docks(g,pt,land.id,wall,land.topLift);dressing(g,surface,stage,wall);
   }
   function orbitView(stage,kit,heading,makeCanvas){
     const a=heading*Math.PI/2,co=Math.cos(a),sn=Math.sin(a);
@@ -220,7 +190,7 @@ const Landform = (() => {
     const land=mesh(stage),coords=land.rings.flat().map(v=>project(v.x,v.y,v.z));
     const x=Math.floor(Math.min(...coords.map(p=>p.x)))-36,y=Math.floor(Math.min(...coords.map(p=>p.y)))-55;
     const w=Math.ceil(Math.max(...coords.map(p=>p.x))-x)+36,h=Math.ceil(Math.max(...coords.map(p=>p.y))-y)+29;
-    return [['cliffs',-land.style.depth*.48],['surface',TerrainRelief.forStage(stage).max*.46],['dress',7]].map(([layer,z])=>{
+    return [['cliffs',(land.topLift-land.style.depth)*.5],['surface',land.topLift],['dress',land.topLift]].map(([layer,z])=>{
       const canvas=makeCanvas();canvas.width=w;canvas.height=h;
       const ctx=canvas.getContext('2d');ctx.translate(-x,-y);draw(ctx,project,stage,kit,1,layer);
       return {canvas,x,y,z};

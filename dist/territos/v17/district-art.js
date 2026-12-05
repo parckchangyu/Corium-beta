@@ -2,7 +2,7 @@
 const DistrictArt=(()=>{
   const root='./territos/v17/terrain/regions/';
   const regions=new Map(),grounds=new Map();
-  let regionalSource,coastalSource,inlandSource;
+  let regionalSource,coastalSource,inlandSource,inlandFallback;
   const profiles={
     quay:{ambient:'harbor',light:'#b1e9e5',edgeDepth:15},
     quarry:{ambient:'dust',light:'#d0a17c',edgeDepth:24},
@@ -18,7 +18,11 @@ const DistrictArt=(()=>{
     return source;
   }
   function inlandEnvironment(){
-    if(!inlandSource){inlandSource=new Image();inlandSource.src='./territos/v17/terrain/inland-environment-v2.webp?art=3'}
+    if(!inlandSource){inlandSource=new Image();inlandSource.src='./territos/v17/terrain/inland-environment-v3.webp?art=4'}
+    if(inlandSource.complete&&!BoldPixelTerrain.validInlandAtlas(inlandSource)){
+      if(!inlandFallback){inlandFallback=new Image();inlandFallback.src='./territos/v17/terrain/inland-environment-v2.webp?art=3'}
+      return inlandFallback;
+    }
     return inlandSource;
   }
   function kit(stage){

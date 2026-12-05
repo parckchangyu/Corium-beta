@@ -46,13 +46,13 @@ const BoldPixelTerrain=(()=>{
     coastalEdges.set(image,{original,result});return result;
   }
   const inlandIndex=id=>['quarry','grove','core'].indexOf(id);
-  const validInlandAtlas=image=>ready(image)&&image.naturalWidth===576&&image.naturalHeight===384;
+  const validInlandAtlas=image=>ready(image)&&[576,1152].includes(image.naturalWidth)&&image.naturalHeight===image.naturalWidth*2/3;
   function inlandFloor(image,id){
     const index=inlandIndex(id);if(index<0||!validInlandAtlas(image))return null;
     let cache=inlandFloors.get(image);if(!cache){cache=new Map();inlandFloors.set(image,cache)}
     if(cache.has(id))return cache.get(id);
-    const result=canvas(512,512),g=result.getContext('2d');
-    g.imageSmoothingEnabled=false;g.drawImage(image,index*192,192,192,192,0,0,512,512);
+    const n=image.naturalWidth/3,size=n===384?768:512,result=canvas(size,size),g=result.getContext('2d');
+    g.imageSmoothingEnabled=false;g.drawImage(image,index*n,n,n,n,0,0,size,size);
     result.coriumScenic=true;cache.set(id,result);return result;
   }
   function inlandEdge(image,original,id){
@@ -63,7 +63,7 @@ const BoldPixelTerrain=(()=>{
     const result=canvas(512,512),g=result.getContext('2d');
     g.imageSmoothingEnabled=false;
     // New authored wall, retaining dock and transparent rim-prop rows.
-    g.drawImage(image,index*192,0,192,192,0,0,512,256);
+    const n=image.naturalWidth/3;g.drawImage(image,index*n,0,n,n,0,0,512,256);
     g.drawImage(original,0,256,512,256,0,256,512,256);
     result.coriumAuthored=true;cache.set(id,{original,result});return result;
   }

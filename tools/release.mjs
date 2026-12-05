@@ -69,7 +69,7 @@ async function gameFiles(dir){
   // Exact, version-gated remaster assets; never broaden the release allowlist to a directory.
   const remaster=html.includes('v17/terrain/bold-pixel.js')?[
     'territos/v17/terrain/bold-pixel.js',
-    ...['regional-materials-v2','coastal-materials-v2','inland-environment-v2'].map(id=>'territos/v17/terrain/'+id+'.webp')
+    ...['regional-materials-v2','coastal-materials-v2','inland-environment-v2','inland-environment-v3'].map(id=>'territos/v17/terrain/'+id+'.webp')
   ]:[];
   const feedback=html.includes('v17/feedback.js')?['territos/v17/feedback.js']:[];
   const book=html.includes('v17/skill-book.js')?['skill-catalog.js','skill-book.js','skill-demo.js'].map(f=>'territos/v17/'+f):[];

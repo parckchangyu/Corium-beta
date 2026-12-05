@@ -89,7 +89,7 @@ const TerrainArt = (() => {
     workerScene=stage;workerReady=false;jobs.clear();
     const token=++serial;
     if(!worker){
-      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200&art=3')}catch{worker=false;return}
+      try{worker=new Worker('./territos/v17/orbit-worker.js?v=1.200&art=4')}catch{worker=false;return}
       worker.onerror=()=>{worker?.terminate();worker=false;workerReady=false;jobs.clear()};
       worker.onmessage=({data})=>{
         if(data.token!==serial){for(const p of data.parts||[])p.canvas.close();return}

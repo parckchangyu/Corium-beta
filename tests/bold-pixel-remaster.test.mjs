@@ -55,10 +55,10 @@ function loader(mode){
   class Image{
     constructor(){images.push(this);this.complete=false;this.naturalWidth=0;this.naturalHeight=0}
     set src(v){
-      this.url=v;const coast=v.includes('coastal-materials-v2'),regional=v.includes('regional-materials-v2'),inland=v.includes('inland-environment-v2');
+      this.url=v;const coast=v.includes('coastal-materials-v2'),regional=v.includes('regional-materials-v2'),inland=/inland-environment-v[23]/.test(v),hi=v.includes('inland-environment-v3');
       if(mode==='pending'&&coast||mode==='inlandpending'&&inland)return;
       const fail=(mode==='allfail'&&(coast||regional))||(mode==='coastfail'&&coast);
-      this.complete=true;this.naturalWidth=fail?0:inland?576:coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;this.naturalHeight=inland?384:this.naturalWidth;if(v.includes('-objects.webp')){this.naturalWidth=640;this.naturalHeight=v.includes('quarry-objects')?384:128;}
+      this.complete=true;this.naturalWidth=fail?0:inland?(hi?1152:576):coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;this.naturalHeight=inland?(hi?768:384):this.naturalWidth;if(v.includes('-objects.webp')){this.naturalWidth=640;this.naturalHeight=v.includes('quarry-objects')?384:128;}
     }
     get src(){return this.url}
   }
@@ -107,9 +107,9 @@ test('all three inland cliffs and scenic backdrops use the correct atlas panels 
   assert.equal(a.inlandFloor(im,'quay'),null);
 });
 test('inland delayed loading keeps the fallback and invalidates the cliff cache on arrival',()=>{
-  const pending=loader('inlandpending'),before=pending.a.stamp(6),im=pending.images.find(i=>i.src.includes('inland-environment-v2'));
+  const pending=loader('inlandpending'),before=pending.a.stamp(6),im=pending.images.find(i=>i.src.includes('inland-environment-v3'));
   assert.equal(pending.a.kit(6).edge.coriumAuthored,undefined);
-  im.complete=true;im.naturalWidth=576;im.naturalHeight=384;
+  im.complete=true;im.naturalWidth=1152;im.naturalHeight=768;
   for(let stage=6;stage<=20;stage++){
     assert.equal(pending.a.kit(stage).edge.coriumAuthored,true);assert.equal(pending.a.kit(stage).floor.coriumScenic,true);
     assert.equal(pending.a.ready(stage),true);
@@ -144,5 +144,25 @@ test('decoration drawing is deterministic, bounded and never writes simulation s
     assert.ok(tiles.every(p=>p[0]>=1&&p[0]<=6&&p[1]>=1&&p[1]<=6&&!blocked.has(p.join('/'))));
     const c2=makeCanvas();a.decorations(c2.getContext('2d'),env);
     assert.deepEqual(c.draws.map(x=>x.slice(1)),c2.draws.map(x=>x.slice(1)));
+  }
+});
+
+test('high resolution inland atlas uses 384px panels without enlarging cliff atlas slots',()=>{
+  const a=art(),im={complete:true,naturalWidth:1152,naturalHeight:768},old={complete:true,naturalWidth:512,naturalHeight:512};
+  const b=readFileSync(new URL('terrain/inland-environment-v3.webp',root));
+  assert.equal(createHash('sha256').update(b).digest('hex'),'8f4cb35633c8c5f50b34e8721e362619502324be80c39ebeaee13cd88bb36283');
+  for(let i=0;i<3;i++){
+    const id=regions[i+1],edge=a.inlandEdge(im,old,id),floor=a.inlandFloor(im,id);
+    assert.deepEqual(edge.draws[0].slice(1),[i*384,0,384,384,0,0,512,256]);
+    assert.deepEqual(floor.draws[0].slice(1),[i*384,384,384,384,0,0,768,768]);
+  }
+});
+test('the visual plateau matches the unchanged tactical plane and preserves external cliff depth',()=>{
+  const land=vm.runInNewContext(code('coastal-island.js')+';Landform',{sectorFor,TerrainRelief:{forStage:stage=>({max:8+stage})}});
+  for(let stage=1;stage<=20;stage++){
+    const mesh=land.mesh(stage);assert.equal(mesh.topLift,(8+stage)/2);
+    assert.ok(mesh.rings[0].every(p=>p.z===mesh.topLift));
+    assert.ok(mesh.rings[3].every(p=>p.z===-mesh.style.depth));
+    for(let i=0;i<64;i++)for(let tier=1;tier<4;tier++)assert.ok(mesh.rings[tier][i].z<mesh.rings[tier-1][i].z);
   }
 });

@@ -11,6 +11,19 @@
   ],
   "groups": [
     {
+      "id": "v1200-inland-diorama-hires",
+      "files": [
+        "dist/territos/v17/terrain/inland-environment-v3.webp"
+      ],
+      "source": "v1200 내륙 ImageGen 1536×1024 원화 재가공. 각 패널 경계 3px 크롭, 384×384 최근접 리샘플링, 1152×768 WebP quality 82 method 6. 기존 192px 패널 대신 고밀도 원본 사용.",
+      "rights": "CORIUM 프로젝트용 생성·가공",
+      "prompt": "design/prompts/bold-pixel-v1200.md",
+      "use": "내륙 3개 지역 원경과 절벽의 도트 밀도 개선",
+      "sha256": {
+        "dist/territos/v17/terrain/inland-environment-v3.webp": "8f4cb35633c8c5f50b34e8721e362619502324be80c39ebeaee13cd88bb36283"
+      }
+    },
+    {
       "id": "v1200-inland-diorama",
       "files": [
         "dist/territos/v17/terrain/inland-environment-v2.webp"

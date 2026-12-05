@@ -23,7 +23,7 @@ async function fixture(t) {
 }
 test('PUBLIC packages have a distinct app identity, exact roster and no operator tools or beta assets',async t=>{
   const {config}=await fixture(t),first=await stageRelease(config);
-  for(const name of ['bold-pixel.js','regional-materials-v2.webp','coastal-materials-v2.webp','inland-environment-v2.webp']){
+  for(const name of ['bold-pixel.js','regional-materials-v2.webp','coastal-materials-v2.webp','inland-environment-v2.webp','inland-environment-v3.webp']){
     const file='territos/v17/terrain/'+name;
     assert.equal(first.files[file],createHash('sha256').update(await fs.readFile(path.join(distDir,file))).digest('hex'));
   }

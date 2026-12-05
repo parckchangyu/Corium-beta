@@ -609,7 +609,7 @@ const TerritosWorld = (() => {
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
-    const e=showcase?terrain:tacticalView(terrain);
+    const e=tacticalView(terrain);
     TerrainArt.ocean(g,w,h,time,number,terrain);
     if(sectorFor(number).terrain==='quay'){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
@@ -624,7 +624,7 @@ const TerritosWorld = (() => {
     });
     for(const ship of ships)if(ship.rear)ship.draw();
     TerrainArt.base(g,terrain);
-    TerrainArt.decorations?.(g,terrain);
+    TerrainArt.decorations?.(g,e);
     TerrainArt.grid?.(g,e);
     TerrainArt.ambient(g,terrain,time);
     if(!showcase){
