@@ -8,7 +8,9 @@ import {catalog,fingerprint} from './lab/store.mjs';
 import {engineSignature} from './lab/sim.mjs';
 import {ensurePixiVendor} from './vendor-pixi.mjs';
 import {ensureNativeArt} from './prepare-native-art.mjs';
+import {ensureHowlerVendor} from './vendor-howler.mjs';
 await ensurePixiVendor();
+await ensureHowlerVendor();
 await ensureNativeArt();
 
 const repo=fileURLToPath(new URL('../',import.meta.url));

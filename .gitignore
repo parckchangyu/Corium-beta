@@ -14,3 +14,8 @@ __pycache__/
 /dist/assets/vendor/pixi-8.23.0.min.js
 /dist/assets/vendor/pixi-8.23.0-LICENSE.txt
 /dist/assets/native-renderer/
+
+# Reproducibly vendored by the audio build
+/dist/assets/vendor/howler-2.2.4.min.js
+/dist/assets/vendor/howler-2.2.4-LICENSE.txt
+/dist/assets/vendor/.howler-2.2.4.sha256
