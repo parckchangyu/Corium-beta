@@ -30,7 +30,7 @@ const DistrictArt=(()=>{
   const nativeAssets=()=>typeof globalThis.CoriumGpuDraw?.loadFont==='function';
   function baked(file,flags={}){
     const im=new Image();Object.assign(im,flags);im.decoding='async';
-    im.src='./assets/native-renderer/'+file+'.webp?v=1.211';return im;
+    im.src='./assets/native-renderer/'+file+'.webp?v=1.211&ridge=18';return im;
   }
   function kit(stage){
     const id=sectorFor(stage).terrain;
