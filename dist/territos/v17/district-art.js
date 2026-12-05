@@ -19,7 +19,7 @@ const DistrictArt=(()=>{
     if(!grounds.has(stage)){
       if(grounds.size===3)grounds.delete(grounds.keys().next().value);
       const key=String(stage).padStart(2,'0');
-      grounds.set(stage,{paint:load('ground-'+key),relief:load('relief-'+key)});
+      grounds.set(stage,{paint:load('ground-'+key),relief:load(stage===1?'ground-01-upload-test':'relief-'+key)});
     }
     return grounds.get(stage).paint;
   }
