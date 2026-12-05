@@ -31,8 +31,8 @@ jobs:
           cd "$dir"
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
           url="https://download.blender.org/release/Blender4.5"
-          curl --fail --location --retry 3 --connect-timeout 20 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"
-          curl --fail --location --retry 3 --connect-timeout 20 -o "$archive" "$url/$archive"
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -o "$archive" "$url/$archive"
           awk -v f="$archive" '$2==f || $2=="*"f {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256
           sha256sum --check verified.sha256
           mkdir -p bin

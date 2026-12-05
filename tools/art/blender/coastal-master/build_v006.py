@@ -66,7 +66,7 @@ def noise_node(n,l,vec,scale,detail=2,roughness=.65):
     l.new(vec,node.inputs["Vector"])
     return node.outputs["Fac"]
 
-def math_node(n,l,op,a,b):
+def math_node(n,l,op,a,b=0):
     node=n.new("ShaderNodeMath");node.operation=op
     for v,slot in [(a,node.inputs[0]),(b,node.inputs[1])]:
         if isinstance(v,(int,float)):slot.default_value=v
