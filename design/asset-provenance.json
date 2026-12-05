@@ -33,12 +33,14 @@
         "dist/assets/native-renderer/*-objects.webp",
         "dist/assets/native-renderer/quay-sky.webp",
         "dist/assets/native-renderer/ground-*.webp",
-        "dist/assets/native-renderer/board-*.webp"
+        "dist/assets/native-renderer/board-*.webp",
+        "dist/assets/native-renderer/hull-*-damage-*.webp",
+        "dist/assets/native-renderer/berths-damage-*.webp"
       ],
-      "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain atlases",
+      "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain and carrier atlases",
       "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",
       "prompt": null,
-      "use": "Immutable stage textures prepared before browser startup"
+      "use": "Immutable stage textures and carrier damage variants prepared before browser startup"
     },
     {
       "id": "v1200-pixi-diorama-materials",
