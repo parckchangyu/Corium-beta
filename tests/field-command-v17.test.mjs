@@ -20,7 +20,9 @@ function engine(local=storage(),session=storage()){
   const ctx=vm.createContext({performance,atob,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
   for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/rewards.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
-  vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;',ctx);
+  // Existing coordinate fixtures are explicitly pinned to A/C. Random-start
+  // coverage below exercises all four real placements through the launch path.
+  vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;const realInitialCarrierSites=initialCarrierSites;initialCarrierSites=scenario=>realInitialCarrierSites({...scenario,siteRandom:scenario?.siteRandom??(()=>0)});',ctx);
   return expr=>vm.runInContext(expr,ctx);
 }
 test('each v0.17 elite has a stable material token, new portrait and matching figure atlas',()=>{
@@ -2176,4 +2178,36 @@ test('overwatch idles without banking attacks, resumes at its cadence and stops 
     const resumed=h.length;state.time=20.5;commandIntercepts(h);
     state.time=21;commandIntercepts(h);const active=h.length;commandStart();state.time=22;commandIntercepts(h)`);
   assert.ok(r('resumed===2&&active===3&&h.length===3'));
+});
+
+
+test('live match start selects only opposing sites, with equal-sized random intervals, and respects explicit pairs',()=>{
+  const r=engine();
+  r('initialCarrierSites=realInitialCarrierSites;const originalRandom=Math.random;');
+  for(const [sample,home] of [[0,0],[.249999,0],[.25,1],[.499999,1],[.5,2],[.749999,2],[.75,3],[.999999,3]]){
+    r(`Math.random=()=>${sample};start({mode:'campaign'});Math.random=originalRandom;`);
+    assert.equal(r('state.site.join()'),[home,(home+2)%4].join());
+    assert.ok(r('state.troops.length===6&&state.troops.every(t=>border(state.site[t.side]).some(p=>!dist(p,t)))'));
+  }
+  r("start({mode:'duel',sites:[3,1],siteRandom:()=>0})");
+  assert.equal(r('state.site.join()'),'3,1');
+});
+
+test('every randomly selected start across all stages opens exactly one nearest reachable mine and assigns its starting crew',()=>{
+  const r=engine();
+  for(const mode of ['campaign','duel'])for(let n=1;n<=20;n++)for(let home=0;home<4;home++){
+    r(`stage=${n};start({mode:'${mode}',siteRandom:()=>${(home+.5)/4},environmentSeed:391});`);
+    assert.equal(r('state.site.join()'),[home,(home+2)%4].join());
+    assert.ok(r(`[0,1].every(side=>{
+      const docks=border(state.site[side]).filter(p=>valid(p.x,p.y));
+      const seen=new Set(docks.map(cellKey)),queue=docks.map(p=>[p,0]),cost=state.mines.map(()=>Infinity);
+      for(let i=0;i<queue.length;i++){
+        const [p,d]=queue[i];
+        state.mines.forEach(([x,y],m)=>{if(dist(p,{x,y})===1)cost[m]=Math.min(cost[m],d)});
+        for(const q of neighbors(p.x,p.y))if(valid(q.x,q.y)&&!seen.has(cellKey(q))){seen.add(cellKey(q));queue.push([q,d+1])}
+      }
+      const first=cost.indexOf(Math.min(...cost)),crew=activeTroops(side);
+      return Number.isFinite(cost[first])&&state.mineSelection[side].filter(Boolean).length===1&&state.mineSelection[side][first]&&crew.length===3&&crew.every(t=>t.mine===first&&docks.some(p=>!dist(p,t)));
+    })`));
+  }
 });
