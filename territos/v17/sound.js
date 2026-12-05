@@ -134,7 +134,7 @@ const FieldSound = (() => {
   let bank=null,failedAt=-Infinity,gesture=false,graph=null,phaseBank=null,emergencyBank=null;
   const MAX_VOICES=16,MAX_LAYERS=24,MAX_CUSTOM_BANKS=12;
   let played=0,dropped=0,stolen=0,errors=0,customPlayed=0,lastSpatial=null,resumePending=null,resumeAttempts=0;
-  let manifest=null,manifestLoading=null,manifestFailedAt=-Infinity;const customBanks=new Map();
+  let manifest=null,manifestLoading=null,manifestFailedAt=-Infinity,watchedContext=null;const customBanks=new Map();
   const clamp=v=>Math.max(0,Math.min(1,v));
   const now=()=>performance.now()/1000;
   const volume=()=>clamp((globalThis.CORIUM_VIEW?.sfxVolume??100)/100);
@@ -155,7 +155,7 @@ const FieldSound = (() => {
     return /^cin\/C09\/(union|black_comet|astra)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
   }
   function validateManifest(data){
-    if(data?.schema!==1||!data.assets||!data.cues||Array.isArray(data.assets)||Array.isArray(data.cues)||
+    if(data?.schema!==1||!data.assets||!data.cues||typeof data.assets!=='object'||typeof data.cues!=='object'||Array.isArray(data.assets)||Array.isArray(data.cues)||
        Object.keys(data.assets).length>512||Object.keys(data.cues).length>384)throw Error('Invalid sound manifest');
     const assets=Object.create(null),cues=Object.create(null);
     for(const [id,a] of Object.entries(data.assets)){
@@ -188,7 +188,12 @@ const FieldSound = (() => {
   function customSource(id){
     const asset=manifest?.assets[id];if(!asset)return null;
     let row=customBanks.get(id);
-    if(row){row.last=now();return row.howl?.state()==='loaded'?row.howl:null}
+    if(row){
+      row.last=now();
+      if(row.howl)return row.howl.state()==='loaded'?row.howl:null;
+      if(now()-(row.failedAt??now())<30)return null;
+      customBanks.delete(id);
+    }
     if(customBanks.size>=MAX_CUSTOM_BANKS){
       const busy=new Set([...active].flatMap(v=>[...v.layers].map(l=>l.howl)));
       const victims=[...customBanks].filter(([,v])=>!busy.has(v.howl)).sort((a,b)=>a[1].last-b[1].last);
@@ -197,7 +202,7 @@ const FieldSound = (() => {
     }
     row={last:now(),howl:null};customBanks.set(id,row);
     const howl=new Howl({src:['./'+asset.file],volume:0,preload:true,pool:2,
-      onloaderror:()=>{if(customBanks.get(id)===row){row.howl=null;howl.unload();errors++}},
+      onloaderror:()=>{if(customBanks.get(id)===row){row.howl=null;row.failedAt=now();howl.unload();errors++}},
       onplayerror:soundId=>{errors++;finishLayer(howl,soundId)}});
     row.howl=howl;
     return howl.state()==='loaded'?howl:null;
@@ -305,14 +310,30 @@ const FieldSound = (() => {
     if(!allowed()||mute)return;
     try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
   }
+  function contextChanged(){
+    const ctx=watchedContext;if(!ctx||ctx!==Howler.ctx)return;
+    if(ctx.state==='interrupted'){
+      silence();FieldMusic.interrupt();
+      if(!audioUnavailable())resume().then(ok=>{if(ok&&!audioUnavailable())FieldMusic.recover()});
+    }else if(ctx.state==='running'&&!audioUnavailable())FieldMusic.recover();
+  }
+  function watchContext(){
+    const ctx=globalThis.Howler?.ctx;
+    if(!ctx||ctx===watchedContext)return;
+    watchedContext?.removeEventListener?.('statechange',contextChanged);
+    watchedContext=ctx;ctx.addEventListener?.('statechange',contextChanged);
+  }
   function resume(){
     if(!gesture||!allowed()||audioUnavailable())return Promise.resolve(false);
     const ctx=Howler.ctx;
     if(!ctx||ctx.state==='running')return Promise.resolve(true);
     if(resumePending)return resumePending;
     resumeAttempts++;
-    try{const task=Promise.resolve(ctx.resume()).then(()=>ctx.state==='running',()=>false);
-      resumePending=task;task.finally(()=>{if(resumePending===task)resumePending=null});return task;
+    try{
+      let deadline;
+      const attempt=Promise.resolve(ctx.resume()).then(()=>ctx.state==='running',()=>false);
+      const task=Promise.race([attempt,new Promise(resolve=>{deadline=setTimeout(()=>resolve(false),1200)})]);
+      resumePending=task;task.finally(()=>{clearTimeout(deadline);if(resumePending===task)resumePending=null});return task;
     }catch{errors++;return Promise.resolve(false)}
   }
   function unlock(){
@@ -321,7 +342,7 @@ const FieldSound = (() => {
     try{
       Howler.volume(.70);
       prepare();
-      mixer();
+      mixer();watchContext();
       // Howler installs its own mobile unlock and resumes on play. Resuming its
       // existing context here also covers interruption recovery on Safari.
       return resume();
@@ -345,10 +366,11 @@ const FieldSound = (() => {
   }
   function play(kind,position=0){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
-    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind);
+    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!['passive/sacrifice','passive/aid'].includes(kind);
     const rank=priority(kind,battle),sp=spatial(position,rank);
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
+    if(globalThis.Howler?.ctx?.state==='interrupted')return false;
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
     let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
     if(!clip){
@@ -409,12 +431,12 @@ const FieldSound = (() => {
       howl.stereo?.(sp.pan,id);
       played++;if(custom)customPlayed++;
     }
-    const tail=source===bank?tails[kind]:null;
+    const tail=source===bank?tails[kind]:null,warm=[];
     const schedule=(slot,fallbackLayer)=>{
       const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
       if(!item&&!fallbackLayer)return;
       // Warm an override now; only play it if ready at the actual scheduled cue.
-      if(item)customSource(item.asset);
+      if(item)warm.push(item.asset);
       const delay=item?.delayMs??fallbackLayer.delay;
       voice.pending++;
       const timer=setTimeout(()=>{
@@ -430,9 +452,10 @@ const FieldSound = (() => {
     schedule('accent',null);
     if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
     else layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
+    if(active.has(voice))for(const id of warm)customSource(id);
     doneIfIdle();
     const duck=duckFor(kind,rank);if(duck&&active.has(voice))FieldMusic.duck(...duck);
-    return true;
+    return active.has(voice);
   }
   function setLevels(){
     for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()),layer.id);
@@ -505,7 +528,7 @@ const FieldMusic=(()=>{
     animate(start);
   }
   function play(slot){
-    if(!awake||wanted!==slot.scene||!authorized||!isCurrent(slot)||slot.pending||slot.blocked||slot.failed)return;
+    if(!awake||audioUnavailable()||wanted!==slot.scene||!authorized||!isCurrent(slot)||slot.pending||slot.blocked||slot.failed)return;
     if(slot.howl.state()!=='loaded')return;
     if(slot.id!=null&&slot.howl.playing(slot.id)){crossfade(slot);return}
     slot.pending=true;
@@ -554,7 +577,7 @@ const FieldMusic=(()=>{
     if(!canAudio())return;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     const match=inMatch&&typeof state!=='undefined'?state:null;
-    const blocked=audioUnavailable()||!!match?.pause;
+    const blocked=audioUnavailable()||!!match?.pause||globalThis.Howler?.ctx?.state==='interrupted';
     if(blocked){if(!wasBlocked)FieldSound.silence();wasBlocked=true;suspend();return}
     const next=inMatch?sectorFor(stage).music:'first-light',mode=match?.phase||null;
     const transition=!wasBlocked&&phaseMatch===match&&!!match&&['command','action'].includes(phase)&&['command','action'].includes(mode)&&phase!==mode;
@@ -581,6 +604,7 @@ const FieldMusic=(()=>{
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
     if(enabled&&gesture)FieldSound.unlock();update(gesture);
   }
+  function interrupt(){wasBlocked=true;suspend()}
   function recover(){
     if(!authorized||audioUnavailable())return;
     for(const slot of slots)if(slot.scene===wanted)slot.blocked=false;
@@ -588,10 +612,10 @@ const FieldMusic=(()=>{
     update();
   }
   function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
-  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,duck,refreshLevels,recover,status};
+  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
-function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.suspend()}
+function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.interrupt()}
 function restoreAudioForLifecycle(){if(!audioUnavailable())FieldMusic.recover()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAudioForLifecycle();else restoreAudioForLifecycle()});
 document.addEventListener('freeze',()=>{audioPageActive=false;stopAudioForLifecycle()});
