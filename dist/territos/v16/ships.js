@@ -455,7 +455,16 @@ const ShipArt = (() => {
     const phase=clock*2*Math.PI/periods[id]+side*1.87;
     return {bob:2.4*Math.sin(phase)+.32*Math.sin(2*phase+.4)-lift,lean:roll+.006*Math.sin(phase-.6)};
   }
-  const scars=new WeakMap();
+  const scars=new WeakMap(),nativeDamageImages=new Map();
+  function nativeDamage(id,stage,berth){
+    const key=berth?'berths-damage-'+stage:'hull-'+id+'-damage-'+stage;
+    let im=nativeDamageImages.get(key);
+    if(im)nativeDamageImages.delete(key);
+    else {im=loadMotionSheet('./assets/native-renderer/'+key+'.webp');im.coriumSpriteKind='carrier'}
+    nativeDamageImages.set(key,im);
+    while(nativeDamageImages.size>6)nativeDamageImages.delete(nativeDamageImages.keys().next().value);
+    return im.complete&&im.naturalWidth>0?im:null;
+  }
   // Stable model-space damage anchors follow the ship through every heading and berth.
   const breaks=[[34,12,12],[-26,-15,9],[9,20,6],[-43,10,11],[36,-16,8],[-15,19,3],[56,2,9],[1,-19,12],[-48,-9,8]];
   function damagedHull(sprite,stage,frame,id,ox,oy){
@@ -508,13 +517,18 @@ const ShipArt = (() => {
     const image=resting&&hasBerths?null:preload(id);
     const full=image?.complete&&image.naturalWidth>0;
     const k=(Math.round((frame-8)/16)*16+8+frames)%frames;
-    let sprite,ox=0,oy=0;
+    const native=globalThis.CoriumPixi?.isRecording(ctx);
+    let sprite,sourceRect,ox=0,oy=0;
     if(!full&&hasBerths){
-      sprite=motionCutout(views,id+'|dock|'+k,berths,(k-8)/16*width,berthRows[id]*height,width,height,40);
+      const row=[(k-8)/16*width,berthRows[id]*height,width,height];
+      if(native){sprite=berths;sourceRect=row}
+      else sprite=motionCutout(views,id+'|dock|'+k,berths,...row,40);
     }else if(full){
       const [sx,sy,w,h,left,top]=HullViews[id][frame];
-      sprite=motionCutout(views,id+'|'+frame,image,sx,sy,w,h,40);ox=left;oy=top;
-    }else if(berths.complete&&image?.complete){
+      if(native){sprite=image;sourceRect=[sx,sy,w,h]}
+      else sprite=motionCutout(views,id+'|'+frame,image,sx,sy,w,h,40);
+      ox=left;oy=top;
+    }else if(!native&&berths.complete&&image?.complete){
       // Both network assets failed. The original geometry remains available offline.
       const key=id+'|'+k;
       if(!sprites.has(key))sprites.set(key,bakeHeading(id,k));
@@ -538,7 +552,6 @@ const ShipArt = (() => {
       path(ground,'rgba(2,13,24,.50)',true);
       path(ground.map(([u,v])=>[u*.87+1,v*.87+3]),'rgba(2,13,22,.36)',true);
     }
-    const native=globalThis.CoriumPixi?.isRecording(ctx);
     if(native&&!reduced&&globalThis.CORIUM_VIEW?.particles!==false){const items=[];for(let j=0;j<(globalThis.CORIUM_VIEW?.quality==='low'?2:5);j++){const f=(clock*(.46+thrust*.7)+j*.37)%1,[x,y]=at(-54+j*22,-13,-20);items.push({x,y,f})}globalThis.CoriumPixi.drawLocalVfx(ctx,'ship-wake',{items,reduced,faction:id,overSea,thrust,worn:1-integrity},clock)}
     if(!native&&!reduced&&globalThis.CORIUM_VIEW?.particles!==false){
       const worn=1-integrity;
@@ -570,8 +583,14 @@ const ShipArt = (() => {
     }
     if(sprite){
       const stage=Math.min(9,Math.ceil((1-integrity)*9));
-      if(stage>0)sprite=damagedHull(sprite,stage,full?frame:k,id,ox,oy);
-      ctx.drawImage(sprite,ox-originX,oy-originY);
+      if(native&&sourceRect){
+        if(stage>0)sprite=nativeDamage(id,stage,!full)||sprite;
+        const [sx,sy,w,h]=sourceRect;
+        ctx.drawImage(sprite,sx,sy,w,h,ox-originX,oy-originY,w,h);
+      }else{
+        if(stage>0)sprite=damagedHull(sprite,stage,full?frame:k,id,ox,oy);
+        ctx.drawImage(sprite,ox-originX,oy-originY);
+      }
     }
     if(hatch>.01){
       const door=[[-14,-3],[4,-3],[4,3],[-14,3]].map(([u,v])=>at(u,v,21));
