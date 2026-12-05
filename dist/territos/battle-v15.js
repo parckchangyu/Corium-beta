@@ -1394,6 +1394,10 @@ function advanceQueuedCommand(cp,hits,movers,deferredAttacks){
       if(cp.skillStarted&&state.castQueue.some(r=>r.unit===cp&&r.id===id))return;
     }
     finishCommand(cp);
+    // A second damaging order must see the first order's settled outcome.
+    // Movement already commits after this batch; other orders use the next
+    // fixed tick if a hit is awaiting settlement. The visual handoff is immediate.
+    if(currentCommand(cp)!=='move'&&hits.some(hit=>hit.source===cp&&hit.damage>0))return;
   }
 }
 function battleTick(dt){

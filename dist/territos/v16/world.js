@@ -285,7 +285,7 @@ const TerritosWorld = (() => {
         g.save();g.strokeStyle='#f6ac64';g.lineWidth=Math.max(1,2*scale);
         g.beginPath();g.moveTo(p.x+8*scale,p.y-37*scale);g.lineTo(p.x+11*scale,p.y-34*scale);g.lineTo(p.x+14*scale,p.y-37*scale);g.stroke();g.restore();
       }
-      const target=!trooper&&!moving&&e.state.phase==='action'&&currentCommand(u)==='attack' ? (u.pursuitAim?.to||u.order?.to) : null;
+      const target=!trooper&&!moving&&e.state.phase==='action'&&u.commands?.[u.actionIndex||0]==='attack' ? (u.pursuitAim?.to||u.order?.to) : null;
       if(target)dir=e.point(target.x,target.y).x>p.x?1:-1;
       const working=trooper&&!showcase&&u.mode==='mining'&&e.state.mineSelection[u.side][u.mine];
       if(working){

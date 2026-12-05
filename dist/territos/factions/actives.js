@@ -78,7 +78,7 @@ const SeasonActives=(()=>{
   }
   function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n){t.healedAt=state.elapsed;if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
   function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
-      t.sx=from.x;t.sy=from.y;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
+      t.sx=from.x;t.sy=from.y;t.locomotion=null;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
     }else{t.ix=from.x;t.iy=from.y;if(t.mode==='mining'){t.mode='to';t.progress=0}}
     t.x=p.x;t.y=p.y;t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
@@ -96,7 +96,7 @@ const SeasonActives=(()=>{
       if(ally.motion){stopMotion(ally);ally.motion.goal=null;ally.motion.arrived=false;ally.motion.remaining=0}
     }
     if(u.order)delete u.order.forecastUntil;
-    u.x=t.x;u.y=t.y;u.sx=from.x;u.sy=from.y;u.stepAt=state.elapsed;u.stepDuration=.19;
+    u.locomotion=null;u.x=t.x;u.y=t.y;u.sx=from.x;u.sy=from.y;u.stepAt=state.elapsed;u.stepDuration=.19;
     state.formationDirty=true;
   }
   function status(t,s){

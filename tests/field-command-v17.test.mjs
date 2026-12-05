@@ -2071,3 +2071,38 @@ test('overwatch slot status appears on reservation, survives exhausted shots and
   r('a.live=false');assert.equal(r('!!watching()'),false);
   r('a.live=true;commandStart()');assert.equal(r('!!watching()'),false);
 });
+
+
+test('completed move and last volley hand off to the next command without an idle tick',()=>{
+  for(const attackFirst of [false,true]){
+    const r=tacticalBoard();
+    r(`a.x=2;a.y=4;b.x=4;b.y=4;a.atk=100;a.spd=100;a.rng=4;b.defense=.3;b.hp=b.curhp=10000;
+      a.role=b.role='제어';a.personalPassives=[];b.personalPassives=[];state.factionBalance.union={perAlly:0,maxBonus:0};
+      state.economy.rolePassives.suppression=0;const events=[],strike=animateStrike;
+      animateStrike=(source,target,...rest)=>{if(source===a)events.push(state.elapsed);strike(source,target,...rest)};
+      if(${attackFirst}){planAttack(a,b,b);planMove(a,{x:2,y:5})}
+      else{planMove(a,{x:3,y:4});planAttack(a,b,b)}
+      phaseAction();for(let i=0;i<500&&state.phase==='action';i++)tick(.05)`);
+    assert.ok(r('a.shotsFired===10&&events.length===10&&Math.abs(b.hp-b.curhp-70)<1e-7'));
+    assert.ok(r(attackFirst?'Math.abs(a.stepAt-events.at(-1))<1e-8':'Math.abs(events[0]-a.stepAt-a.stepDuration)<1e-8'));
+  }
+});
+
+test('completed and zero-duration skill slots hand off immediately without duplicating a cast or volley',()=>{
+  const r=tacticalBoard();
+  r(`a.activeSkills=['blend-one','blend-two'];const events=[];
+    FieldAbilities.registerSkill({id:'blend-one',target:'self',range:0,castTime:.2,cooldownRounds:2,apply:()=>events.push(state.elapsed)});
+    FieldAbilities.registerSkill({id:'blend-two',target:'self',range:0,castTime:0,cooldownRounds:2,apply:()=>events.push(state.elapsed)});
+    FieldAbilities.orderSkill(0,a,a,'blend-one');FieldAbilities.orderSkill(0,a,a,'blend-two');planMove(a,{x:1,y:4});
+    phaseAction();for(let i=0;i<200&&state.phase==='action';i++)tick(.05)`);
+  assert.ok(r('events.length===2&&events[0]===events[1]&&Math.abs(events[1]-a.stepAt)<1e-8&&a.y===4&&Object.keys(state.cooldowns).length===2'));
+});
+
+test('a lethal skill settles before its following damage command and cannot manufacture an extra attack',()=>{
+  const r=tacticalBoard();r(`a.role='제어';b.curhp=1;b.role='제어';a.activeSkills=['lethal-blend'];
+    FieldAbilities.registerSkill({id:'lethal-blend',target:'enemy',range:5,castTime:0,cooldownRounds:2,apply:(u,t,h)=>queueHit(h,u,t,9999,'shot')});
+    FieldAbilities.orderSkill(0,a,b,'lethal-blend');planAttack(a,b,b);phaseAction();tick(.05)`);
+  assert.ok(r("!b.live&&a.shotsFired===0&&currentCommand(a)==='attack'"));
+  r('tick(.05)');
+  assert.ok(r('state.phase==="command"&&a.damageDealt===1'));
+});

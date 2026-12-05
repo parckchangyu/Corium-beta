@@ -80,7 +80,8 @@ const SignatureFX=(()=>{
     if(phase==='release'&&s.effect==='evac')transfers.set(t,at);
     if(phase!=='impact'){
       const previous=poses.get(u);
-      const blendFrom=previous&&previous.cue.id!==s.id?sampleAngles(previous,at):null;
+      const overlap=previous&&previous.span>0&&at<=previous.cue.at+previous.span+.051&&(previous.cue.id!==s.id||previous.blendFrom);
+      const blendFrom=overlap?sampleAngles(previous,Math.min(at,previous.cue.at+previous.span)):null;
       poses.set(u,{cue,p,span:phase==='cast'?s.castTime:p.recovery,aim:location(t),blendFrom});
     }
     const life=phase==='cast'?s.castTime:p.tail*(s.id==='SU01'?1.35:1.12);

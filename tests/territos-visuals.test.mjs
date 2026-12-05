@@ -273,3 +273,31 @@ test('all 20 playable heightfields and nonplayable highlands share four permanen
   }
   assert.equal(signatures.size,20);
 });
+
+
+test('consecutive elite steps do not brake at tile handoffs and the final landing blends into attack',()=>{
+  const art=vm.runInNewContext(code('v17/combat-art.js')+';CombatArt');
+  const unit={id:'U01',x:2,y:3,sx:1,sy:3,stepAt:0,stepDuration:.5,
+    locomotion:{at:0,entry:false,exit:true},motion:{status:'moving',arrived:false},commands:['move','attack'],actionIndex:0};
+  const p=art.position(unit,.499);
+  const end=art.position(unit,.5);
+  assert.ok(p.x>1.99&&end.x===2&&end.moving);
+  assert.ok(art.bodyPose(unit,.499,true,p.progress,0,1,p.travel).walk>.99);
+  Object.assign(unit,{x:3,sx:2,stepAt:.5,locomotion:{at:.5,entry:true,exit:false},motion:{status:'done',arrived:true}});
+  const next=art.position(unit,.501);
+  assert.ok(next.x>2&&next.x<2.01&&art.bodyPose(unit,.501,true,next.progress,0,1,next.travel).walk>.99);
+  const late=art.position(unit,.98),landing=art.bodyPose(unit,.98,true,late.progress,0,1,late.travel);
+  assert.ok(landing.wind>0&&landing.settle>0);
+  const atEnd=art.bodyPose(unit,1,false,1,1,1);
+  assert.ok(Math.abs(atEnd.settle-landing.settle)<.1);
+});
+
+test('attack recoil keeps its original direction while the following walk blends it out',()=>{
+  const art=vm.runInNewContext(code('v17/combat-art.js')+';CombatArt');
+  const env={point:(x,y)=>({x,y}),scale:1};
+  const unit={id:'U01',x:2,y:3,sx:1,sy:3,stepAt:1,stepDuration:.5,
+    strike:{at:1,sx:1,sy:3,tx:1,ty:4,duration:.31,melee:true}};
+  const a=art.motion(unit,env,1.04),b=art.motion(unit,env,1.30);
+  assert.ok(Math.abs(a.dx)<1e-9&&a.dy>0&&a.facing===0);
+  assert.ok(Math.abs(b.dy)<Math.abs(a.dy));
+});
