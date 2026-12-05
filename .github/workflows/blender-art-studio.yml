@@ -40,17 +40,17 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
           echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
           "$dir/bin/blender" --version
-      - name: Build editable terrain and render four orthographic views
+      - name: Build coastal master blockout and render four orthographic views
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
-          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/smoke.py -- "$OUT"
-          python3 tools/art/blender/verify.py "$OUT"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/coastal-master/build.py -- "$OUT"
+          python3 tools/art/blender/coastal-master/verify.py "$OUT"
       - name: Upload review assets only (no game deployment)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: corium-blender-smoke-${{ github.sha }}
+          name: corium-coastal-master-v001-${{ github.sha }}
           path: ${{ runner.temp }}/corium-blender-art
           if-no-files-found: error
           retention-days: 7
