@@ -150,6 +150,20 @@ def run(page, base, output, require_pixi=False):
     page.locator("#practiceCode").fill("0328")
     page.locator("#masterBtn").tap()
     page.locator("#menuStages").tap()
+    # Real Howler playback, not just simulated calls. A trusted tap above unlocks mobile audio.
+    page.wait_for_function("""()=>globalThis.CoriumAudio?.state().sfx.bank==='loaded'""",timeout=30000)
+    audio=page.evaluate("""()=>{FieldSound.silence();const before=CoriumAudio.state().sfx.played;
+        const ok=FieldSound.play('cin/C01/release',-.45);return {ok,before,after:CoriumAudio.state().sfx}}""")
+    if not audio["ok"] or audio["after"]["played"]<=audio["before"] or audio["after"]["activeVoices"]>16:
+        raise AssertionError("Howler real cue playback failed: "+str(audio))
+    page.wait_for_function("""()=>CoriumAudio.state().sfx.activeVoices===0""",timeout=10000)
+    page.evaluate("()=>{FieldSound.silence();FieldMusic.update(true)}")
+    page.wait_for_function("""()=>CoriumAudio.state().music.tracks.some(t=>t.playing&&t.weight>.95)""",timeout=60000)
+    audio_state=page.evaluate("()=>CoriumAudio.state()")
+    assert audio_state["sfx"]["engine"]=="howler" and audio_state["sfx"]["version"]=="2.2.4"
+    assert audio_state["sfx"]["activeVoices"]<=16 and len(audio_state["music"]["tracks"])<=2
+    (output/"howler-audio-summary.json").write_text(json.dumps(audio_state,ensure_ascii=False,indent=2),encoding="utf-8")
+    print("Howler real cue and BGM playback verified; voice and track budgets passed.",flush=True)
     summary = []
     for n in range(1, 21):
         page.locator(f'[data-stage="{n}"]').tap()
