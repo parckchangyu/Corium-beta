@@ -211,6 +211,8 @@ export async function verifyRelease({storeDir,id}){
   const manifest=JSON.parse(await regularFile(site,marker));
   const files=await flatFiles(site);
   const names=new Set(files);
+  // Reject malformed entrypoints before deriving version-specific asset allowlists.
+  verifyText('index.html',await regularFile(site,'index.html'),names);
   const permitted=new Set([...(await gameFiles(site)),'.nojekyll']);
   for(const f of permitted)if(!names.has(f))throw Error('Missing release file: '+f);
   const fileMap={};
