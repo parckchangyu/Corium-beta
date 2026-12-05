@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import unicodedata
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageChops
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -36,6 +36,8 @@ def source_files():
         "coastal-diorama-v4", "regional-diorama-v4")]
     images += [ART / "regions" / (region + "-" + kind + ".webp")
                for region in REGIONS for kind in ("edge", "objects")]
+    images += [DIST / "territos/v17/figures" / (name+".webp")
+               for name in ("union-hulls","black_comet-hulls","astra-hulls","berths")]
     return text, [Path(__file__), DIST / "index.html", DIST / "assets/PretendardVariable.woff2",
                   DIST / "assets/Pretendard-LICENSE.txt", *text, *images]
 
@@ -143,6 +145,60 @@ def terrain(folder):
             ox,oy,n=BOARD_CROPS[i]
             save(crop(shore if idx==0 else boards,x+ox,y+oy,n,n),folder,f"board-{stage:02}.webp")
 
+# The previous Canvas renderer generated these damage holes in the browser.
+# Precompute the same nine integrity levels and stable heading-specific anchors.
+FLEETS = ("union", "black_comet", "astra")
+BREAKS = ((34,12,12),(-26,-15,9),(9,20,6),(-43,10,11),(36,-16,8),(-15,19,3),(56,2,9),(1,-19,12),(-48,-9,8))
+DAMAGE_PALETTE = {"union":("#172c44","#a9bab5"),"black_comet":("#452d33","#c29c79"),"astra":("#423929","#c4ad79")}
+PATCHES = (((-6,-1),(-4,-4),(0,-2),(3,-5),(6,-1),(3,1),(4,4),(-2,2),(-5,3)),
+           ((-5,1),(-1,0),(3,2),(6,0),(3,4),(-1,1)),
+           ((-4,-1),(-1,-3),(1,-1),(4,-2),(2,1),(-1,2)))
+
+def damage_tile(tile, stage, frame, faction, ox, oy):
+    result=tile.copy()
+    deep,edge=DAMAGE_PALETTE[faction]
+    yaw=frame*2*math.pi/64
+    a,b=math.sqrt(2)*math.cos(yaw),math.sqrt(2)*math.sin(yaw)
+    # Source-atop color patches preserve the underlying alpha. The last polygon
+    # subtracts alpha, matching the old destination-out damage holes.
+    for n,(u,v,z) in enumerate(BREAKS[:stage]):
+        x=math.floor(156+a*u-b*v-ox+.5)
+        y=math.floor(132+(23/42)*(b*u+a*v)-z-oy+.5)
+        sx,sy=1+(stage-n)*.065,1+(stage-n)*.055
+        for patch,color in zip(PATCHES,(deep,edge,None)):
+            points=[(math.floor(x+px*sx+.5),math.floor(y+py*sy+.5)) for px,py in patch]
+            mask=Image.new("L",result.size,0)
+            ImageDraw.Draw(mask).polygon(points,fill=255)
+            alpha=result.getchannel("A")
+            if color is None:
+                result.putalpha(ImageChops.subtract(alpha,mask))
+            else:
+                rgb=Image.new("RGBA",result.size,color)
+                rgb.putalpha(alpha)
+                result=Image.composite(rgb,result,mask)
+    return result
+
+def carrier_damage(folder):
+    base=DIST / "territos/v17/figures"
+    source=(base/"hulls.js").read_text(encoding="utf-8")
+    views=json.loads(source.split("const HullViews=",1)[1].strip().rstrip(";"))
+    for faction in FLEETS:
+        original=read(base/(faction+"-hulls.webp"))
+        for stage in range(1,10):
+            sheet=original.copy()
+            for frame,(x,y,w,h,ox,oy) in enumerate(views[faction]):
+                sheet.paste(damage_tile(crop(original,x,y,w,h),stage,frame,faction,ox,oy),(x,y))
+            save(sheet,folder,f"hull-{faction}-damage-{stage}.webp")
+    original=read(base/"berths.webp")
+    assert original.width>=312*4 and original.height>=214*3
+    for stage in range(1,10):
+        sheet=original.copy()
+        for row,faction in enumerate(FLEETS):
+            for col in range(4):
+                x,y=col*312,row*214
+                sheet.paste(damage_tile(crop(original,x,y,312,214),stage,8+col*16,faction,0,0),(x,y))
+        save(sheet,folder,f"berths-damage-{stage}.webp")
+
 def font_atlas(folder,text_files):
     source = TTFont(DIST / "assets/PretendardVariable.woff2")
     if "fvar" in source:
@@ -225,6 +281,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=TARGET.parent,prefix=".native-art-") as tmp:
         folder=Path(tmp)
         terrain(folder)
+        carrier_damage(folder)
         font=font_atlas(folder,text)
         (folder/"glyphs.json").write_text(json.dumps(font,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
         outputs={p.name:digest(p) for p in sorted(folder.iterdir())}
