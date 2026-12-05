@@ -58,7 +58,14 @@ const TerrainRelief=(()=>{
     }
     // The smooth field is the design source only. A playable top is one rigid
     // unit square translated vertically; no corner is pulled toward a neighbour.
-    const cells=Array.from({length:64},(_,i)=>base+3*Math.round((height(i%8,Math.floor(i/8))-base)*.72/3));
+    const cells=Array.from({length:64},(_,i)=>base+3*Math.round((height(i%8,Math.floor(i/8))-base)*.65/3));
+    // A six-pixel maximum riser preserves readable tile centres and avoids
+    // tall occluding steps. The four berth rows never change elevation.
+    for(let pass=0;pass<8;pass++)for(let y=1;y<7;y++)for(let x=1;x<7;x++){
+      const i=y*8+x,v=cells[i],n=[cells[i-1],cells[i+1],cells[i-8],cells[i+8]];
+      const lo=Math.max(...n)-6,hi=Math.min(...n)+6;
+      if(lo<=hi)cells[i]=Math.max(lo,Math.min(hi,v));
+    }
     const tileHeight=(x,y)=>{
       const i=Math.floor(x+.5),j=Math.floor(y+.5);
       return i>=0&&i<8&&j>=0&&j<8?cells[j*8+i]:base;
@@ -89,10 +96,10 @@ const TerrainRelief=(()=>{
   // highland below. The exterior is a continuous annulus, never more tiles.
   // All four site corridors are level even when their carriers are absent.
   const profiles=[
-    {id:'quay',depth:54,width:1.22,extra:.91,peak:47,rough:.32},
-    {id:'quarry',depth:104,width:1.28,extra:1.20,peak:68,rough:.43},
-    {id:'grove',depth:96,width:1.24,extra:1.08,peak:56,rough:.36},
-    {id:'core',depth:116,width:1.26,extra:1.15,peak:65,rough:.40}
+    {id:'quay',depth:54,width:1.58,extra:1.03,peak:47,rough:.12},
+    {id:'quarry',depth:104,width:1.58,extra:1.3199999999999998,peak:68,rough:.12},
+    {id:'grove',depth:96,width:1.58,extra:1.2000000000000002,peak:56,rough:.12},
+    {id:'core',depth:116,width:1.58,extra:1.27,peak:65,rough:.12}
   ];
   function groundUV(stage,x,y,reflect=false){
     const fold=v=>v<-.5?-1-v:v>7.5?15-v:v;
@@ -119,8 +126,8 @@ const TerrainRelief=(()=>{
       // Irregular ridge crests rather than four identical folded ramps.
       // Periodic noise keeps corner joins exact; the distance envelopes below
       // still protect every site and the playable projection at every heading.
-      const form=.83+.11*Math.sin(p*3+stage*.82)+.07*Math.cos(p*7-stage*.44)+.035*Math.sin(p*15+stage);
-      const cap=profile.peak*form*(.82+.18*Math.sin(Math.PI*r)-.08*smooth((r-.76)/.24));
+      const form=.94+.05*Math.sin(p*3+stage*.82)+.025*Math.cos(p*7-stage*.44)+.01*Math.sin(p*15+stage);
+      const cap=profile.peak*form*(.94+.06*Math.sin(Math.PI*r)-.07*smooth((r-.76)/.24));
       // The two distance envelopes protect the playable boundary and all
       // four open sites, while broad cap variations form natural highlands.
       const z=base+Math.min(25*d,25*clear,cap);
