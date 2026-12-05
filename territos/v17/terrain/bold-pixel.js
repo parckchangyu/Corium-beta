@@ -42,7 +42,7 @@ const BoldPixelTerrain=(()=>{
     g.drawImage(image,n,0,n,n,0,0,512,256);
     g.drawImage(image,n,n,n,n,0,256,512,128);
     g.drawImage(original,0,384,512,128,0,384,512,128);
-    result.coriumAuthored=true;
+    result.coriumAuthored=true;result.coriumStaticSprite=true;result.coriumSpriteKind='decoration';
     coastalEdges.set(image,{original,result});return result;
   }
   const inlandIndex=id=>['quarry','grove','core'].indexOf(id);
@@ -65,7 +65,7 @@ const BoldPixelTerrain=(()=>{
     // New authored wall, retaining dock and transparent rim-prop rows.
     const n=image.naturalWidth/3;g.drawImage(image,index*n,0,n,n,0,0,512,256);
     g.drawImage(original,0,256,512,256,0,256,512,256);
-    result.coriumAuthored=true;cache.set(id,{original,result});return result;
+    result.coriumAuthored=true;result.coriumStaticSprite=true;result.coriumSpriteKind='decoration';cache.set(id,{original,result});return result;
   }
   const horizon={
     quay:['#052d3b','#073b49','#0b4b58','#125e69','#1b7880','#4fa5a5'],
@@ -136,7 +136,7 @@ const BoldPixelTerrain=(()=>{
     }
     g.putImageData(data,0,0);
     const result=canvas(w,h),out=result.getContext('2d');out.imageSmoothingEnabled=false;out.drawImage(small,0,0,w,h);
-    if(kind==='edge'&&w===512&&h===512)spriteCells(image,out,384,1);
+    if(kind==='edge'&&w===512&&h===512){spriteCells(image,out,384,1);result.coriumStaticSprite=true;result.coriumSpriteKind='decoration'}
     skins.set(image,result);return result;
   }
   return {validAtlas,validInlandAtlas,surface,skin,coastalFloor,coastalEdge,inlandFloor,inlandEdge,objectAtlas};
