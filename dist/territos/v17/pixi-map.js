@@ -1,8 +1,7 @@
 // CORIUM v1.200: native PixiJS 2.5D battlefield renderer.
 // Native WebGL presentation with a separate, lazily acquired emergency renderer. No simulation writes.
 globalThis.CoriumPixi=(()=>{
-  const VERSION='8.23.0',ROOT='./territos/v17/terrain/';
-  const regions=['quay','quarry','grove','core'];
+  const VERSION='8.23.0',ROOT='./assets/native-renderer/';
   const styles={
     quay:{depth:64,base:0x063b49,stone:0x705664,tint:0xf5dfc7,grid:0x764f47},
     quarry:{depth:104,base:0x38232e,stone:0x8d473d,tint:0xf0c5a9,grid:0x713c31},
@@ -49,6 +48,8 @@ globalThis.CoriumPixi=(()=>{
       if(mode!=='loading')return;
       const P=globalThis.PIXI;
       if(P?.VERSION!==VERSION)throw Error('PixiJS version mismatch');
+      const font=await globalThis.CoriumGpuDraw.loadFont();
+      if(mode!=='loading')return;
       const initializing=new P.Application();
       try{await initializing.init({width:2,height:2,preference:'webgl',autoStart:false,sharedTicker:false,
         backgroundAlpha:0,antialias:false,resolution:1,preserveDrawingBuffer:false,
@@ -65,24 +66,19 @@ globalThis.CoriumPixi=(()=>{
       input.parentNode.insertBefore(display,input);
       const ownedDisplay=display;
       display.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(display===ownedDisplay&&mode==='pixi')fallback('WebGL context lost',true)},{once:true});
-      compositor=globalThis.CoriumGpuDraw.create(P,app);vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
+      compositor=globalThis.CoriumGpuDraw.create(P,app,{font});vfx=globalThis.CoriumPixiVfx.create(P);mode='pixi';
       if(preview)globalThis.dispatchEvent(new Event('corium-pixi-ready'));
     }).catch(fallback);
   }
   function source(name){
     if(!sources.has(name)){
-      const im=new Image();im.decoding='async';im.src=ROOT+name+'.webp?pixi=1';sources.set(name,im);
+      const im=new Image();im.decoding='async';im.src=ROOT+name+'.webp';sources.set(name,im);
     }
     return sources.get(name);
   }
   const ready=im=>!!im?.complete&&im.naturalWidth>0;
-  function crop(im,x,y,w,h,dw=w,dh=h){
-    const c=document.createElement('canvas');c.width=dw;c.height=dh;
-    const g=c.getContext('2d');g.imageSmoothingEnabled=false;
-    g.drawImage(im,x,y,w,h,0,0,dw,dh);return c;
-  }
-  function texture(im,x,y,w,h,dw=w,dh=h){
-    const P=globalThis.PIXI,t=P.Texture.from(crop(im,x,y,w,h,dw,dh),true);
+  function texture(im){
+    const P=globalThis.PIXI,t=P.Texture.from(im,true);
     t.source.scaleMode='nearest';return t;
   }
   function mesh(root,tex,count=4,uvs=null,indices=null){
@@ -100,24 +96,20 @@ globalThis.CoriumPixi=(()=>{
   function releaseScene(){
     if(!scene)return;
     for(const root of [scene.back,scene.board,scene.grid])root.destroy({children:true});
-    for(const t of scene.textures){const resource=t.source?.resource;t.destroy(true);if(resource?.tagName==='CANVAS'){resource.width=0;resource.height=0}}
+    for(const t of scene.textures)t.destroy(true);
     scene=null;
   }
   function build(stage){
-    const P=globalThis.PIXI,id=sectorFor(stage).terrain,idx=regions.indexOf(id),k=DistrictArt.kit(stage);
-    const authored=source(id==='quay'?'coastal-diorama-v4':'regional-diorama-v4');
-    if(!ready(authored)||authored.naturalWidth!==768||authored.naturalHeight!==768||!ready(k.edge)||!ready(k.floor))return null;
+    const P=globalThis.PIXI,id=sectorFor(stage).terrain,k=DistrictArt.kit(stage);
+    const boardImage=source('board-'+String(stage).padStart(2,'0')),
+      wallImage=source(id+'-wall'),dockImage=source(id+'-dock'),
+      skyImage=source(id==='quay'?'quay-sky':id+'-floor');
+    if(![boardImage,wallImage,dockImage,skyImage,k.edge,k.objects,k.floor].every(ready))return null;
     if(scene?.stage===stage)return scene;
     releaseScene();
     const back=new P.Container(),board=new P.Container(),textures=[],style=styles[id];
-    const tex=(...a)=>{const t=texture(...a);textures.push(t);return t};
-    const offsets=[[0,0,384],[15,21,360],[24,0,360],[0,33,350],[34,28,350]];
-    const [ox,oy,n]=offsets[(stage-1)%5];
-    const tx=id==='quay'?0:(idx%2)*384,ty=id==='quay'?0:Math.floor(idx/2)*384;
-    const ground=tex(authored,tx+ox,ty+oy,n,n);
-    const wall=id==='quay'?tex(authored,384,0,384,384):tex(k.edge,0,0,512,256);
-    const dock=id==='quay'?tex(authored,384,384,384,384):tex(k.edge,0,256,512,128);
-    const far=id==='quay'?tex(authored,0,384,384,384):tex(k.floor,0,0,k.floor.naturalWidth,k.floor.naturalHeight);
+    const tex=im=>{const t=texture(im);textures.push(t);return t};
+    const ground=tex(boardImage),wall=tex(wallImage),dock=tex(dockImage),far=tex(skyImage);
     const fill=new P.Graphics();back.addChild(fill);
     const sky=id==='quay'?new P.TilingSprite({texture:far,width:1,height:1}):new P.Sprite(far);
     back.addChild(sky);const atmosphere=new P.Graphics();back.addChild(atmosphere);
