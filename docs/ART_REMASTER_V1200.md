@@ -1,6 +1,6 @@
 # CORIUM BETA v1.200 — GRAND ART REMASTER
 
-**개발 중 / 배포 전.** 목표 버전 v1.200. 기존 BETA main 및 PUBLIC 유지.
+**BETA main 통합·배포 완료 / 리마스터 후속 개발 중.** v1.200. PUBLIC은 별도 유지. 아래 초기 단계의 브랜치·배포 제한은 당시 검증 기록이다.
 
 ## 1차 구현
 - 4개 신규 도트 지면 원화, 20개 작전의 월드 UV 변주.
@@ -97,3 +97,15 @@
 ### 11차 후속 검증 수정 및 레거시 VFX 원장 복원
 - Actions 47515437763: Node 344/344. 브라우저 QA는 실제 렌더 실행 전에 Playwright convenience context에서 새 페이지를 생성할 수 없다는 오류로 중단. 검사용 갤러리는 별도의 browser.new_page() 및 별도 context로 생성하도록 수정. 렌더러 개선의 성패는 재검증 필요.
 - 기존 VFX 5개 파일 추적: a54dbf32aed9b12e7bffefca1a80898dfb01afae 커밋이 기존 ImageGen 원본을 그대로 사용하여 tools/art/bake-signature-vfx.py에서 224px 고해상도 props/bloom/eruption/roots로 다시 생성하고 orbital 추가. 현재 5개 Git blob이 해당 커밋과 각각 일치하고 master, script, prompt 역시 동일. 실제 GitHub 파일 바이트 SHA-256을 계산해 누락 및 오래된 원장 해시를 정정. 아트 파일 자체는 변경하지 않음. 종전 원장 해시: {"design/masters/signature-materials.png":"323973907fc5a6c7f9b485e4a717b3846b1784a3ef48f21695a4f19f8000c453","dist/territos/v17/vfx/bloom.webp":"8fccbd3eb728818b3926686c936f1c049690ca66c51e60119c860e1b06c363c3","dist/territos/v17/vfx/eruption.webp":"cb7acebe254f6375b12a9a68d1a33903f9b10234ca79a8d0a1db353a2897517f","dist/territos/v17/vfx/props.webp":"d9082cc7358eadd06dd972dcb532927cf04ec06823b6b1047404e81f3bdbfad1","dist/territos/v17/vfx/roots.webp":"d3a69ef72163cb8c0b0b3be582f5b469e825c56600330a3ecf046a566028fd2a"}. 새 원장 검사는 CI에서 재확인한다.
+
+
+## 12–15차 · BETA main 통합 이후 기술 기반
+- BETA main은 8e529ed0으로 fast-forward 통합되었으며 기존 v1.200 배포가 성공했다. 이후 모든 변경은 기존 BETA main에서 직접 진행한다.
+- 유휴 스프라이트/벡터/호환 레이어 풀 회수, 래스터 할당 상한, 지형 텍스처 backing canvas 해제, 고정 카메라 격자 재사용. 단순 베지어 stroke의 GPU 경로와 표본 수 제한. 복잡한 clip/filter/텍스트/선택 실루엣에는 아직 Canvas 호환 경로가 남는다.
+- WebGL 초기화 실패 정리, 실제 context lost 시 Canvas로 즉시 전환하고 보이는 화면에서 1회 재초기화. 전투 상태를 리셋하지 않는다. 기존 Canvas 강제 옵션 유지.
+- main에서도 전체 Node 테스트, 에셋 감사, Chromium 20전장/타일 피킹/21 VFX 레시피/도감/실제 WebGL 손실·복구 QA 실행. Actions 47517411833 (1fc455c2) 전체 성공, 동일 커밋 배포 47517411698 성공. 실제 iPhone Safari FPS/메모리 측정은 아직 필요.
+- CombatArt.heading16: 화면 아래쪽 S=0, E=4, N=8, W=12, 22.5도 단위. world stampUnit의 pose.heading16은 수평 전술 평면 투영에서 계산하며 이동/공격/작업 방향과 정지 시 마지막 월드 벡터를 사용한다. 기존 이미지의 외형과 판정은 변경하지 않는다.
+- EliteMotion.solveRig는 기존 17관절의 forward kinematics를 이미지 그리기와 분리하고 live draw의 Float64Array 버퍼를 재사용한다.
+- EliteMotion.registerDirectionalRig(unitId, views)는 정확히 16개 방향 레코드를 받는다. 각 레코드는 {sheet, bones, paint, mirrorX?}; sheet는 figures/<sheet>-rig.webp의 안전한 이름, bones는 기존 17개 [x,y,sx,sy,w,h,l,t] 형식, paint는 관절 인덱스 0..16의 순열. source rectangle은 정수이며 크기 0인 파츠는 양쪽 크기 모두 0이어야 한다. 레코드는 복사·동결된다. 같은 아틀라스를 여러 방향/유닛에서 공유할 수 있다. 방향별 앵커와 그리기 순서는 아트 제작 후 설정한다. 미등록/로딩 중/범위 밖 이미지는 기존 리그로 복귀한다. 방향별 이미지 참조는 24개 LRU 상한이며 기존 세력 기본 시트는 별도 유지한다. 전체 GPU/브라우저 메모리의 실측 상한은 아니다.
+- 신규 방향 원화 또는 에셋 등록 매니페스트는 제작되지 않았다. 신규 이미지 제작 시 에셋 provenance와 배포 허용 목록에도 추가해야 한다. 기존 두 방향 이미지를 16방향 완성품으로 간주하지 않는다.
+- 등록/캐시/폴백 테스트 추가 커밋 1f4716a0. 최신 변경의 CI 결과는 별도 확인 필요. 다음 아트 결정은 세력별 시각 언어와 대표 엘리트의 16방향 관절 파츠 디자인이다. PUBLIC 및 전투 밸런스 변경 없음.
