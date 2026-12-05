@@ -169,7 +169,7 @@ function cssPortrait(id){return PortraitArt.style(id)}
 function hidePanels(){pointer.preview=null;if(selection)selection.mode=null;selection=null;drawer=false;$('drawer').classList.remove('open');$('modal').classList.remove('open');popup='';selectedTag=null}function showDrawer(){if(!canManageField())return;hidePanels();drawer=true;selection=null;uiSound('open');$('drawer').classList.add('open');renderDrawer()}
 let lastSlots='';
 function canManageField(){
-  return !!state && !state.pause && (state.phase==='command'||state.phase==='action');
+  return !!state && !state.pause && (typeof PhaseIntro==='undefined'||!PhaseIntro.blocked()) && (state.phase==='command'||state.phase==='action');
 }
 function isBaseCell(side,t){
   return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
@@ -1468,7 +1468,8 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
     commandStart();
   }
   if(state.phase==='action'){
-    if(state.time+1e-8>=state.actionBudget&&eliteActionsPending())state.actionBudget=Math.min(state.actionDeadline,state.time+1);
+    state.actionBudget??=CFG.action;
+    if(state.time+1e-8>=state.actionBudget&&eliteActionsPending())state.actionBudget=Math.min(state.actionDeadline??CFG.actionSafety,state.time+1);
     state.left=Math.max(0,state.actionBudget-state.time);
   }
   for(let p of particles)p.life-=dt;particles=particles.filter(p=>p.life>0);
@@ -1541,6 +1542,9 @@ function frame(now) {
     return;
   }
   const showcase = !state || !$('main').classList.contains('hide');
+  if(typeof PhaseIntro!=='undefined'&&PhaseIntro.frame(now,showcase)){
+    frameRemainder=0;if(resize()){cam.paintedAt=state.elapsed;TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}return;
+  }
   if((!showcase||menu==='result')&&now-resultStarted<850&&state?.phase==='ended'){
     if(resize()){cam.paintedAt=state.elapsed+(now-resultStarted)/1000;TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}
     frameRemainder=0;return;
@@ -1553,8 +1557,10 @@ function frame(now) {
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
     frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
+      const phaseBefore=state.phase,roundBefore=state.round;
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
       globalThis.PresentationBridge?.sync(state,stage);
+      if(typeof PhaseIntro!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore)){frameRemainder=0;break}
     }
   }
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
