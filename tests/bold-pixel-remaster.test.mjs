@@ -11,7 +11,7 @@ const regions=['quay','quarry','grove','core'];
 const sectorFor=stage=>({terrain:regions[Math.floor((stage-1)/5)]});
 function makeCanvas(){
   const c={width:0,height:0,draws:[],segments:[]};
-  const g={drawImage(...a){c.draws.push(a)},getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(){},save(){},restore(){},beginPath(){},moveTo(x,y){c.segments.push(['M',x,y])},lineTo(x,y){c.segments.push(['L',x,y])},stroke(){}};
+  const g={drawImage(...a){c.draws.push(a)},getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(){},clearRect(){},save(){},restore(){},beginPath(){},moveTo(x,y){c.segments.push(['M',x,y])},lineTo(x,y){c.segments.push(['L',x,y])},stroke(){}};
   c.getContext=()=>g;return c;
 }
 const document={createElement:makeCanvas};
@@ -58,7 +58,7 @@ function loader(mode){
       this.url=v;const coast=v.includes('coastal-materials-v2'),regional=v.includes('regional-materials-v2'),inland=v.includes('inland-environment-v2');
       if(mode==='pending'&&coast||mode==='inlandpending'&&inland)return;
       const fail=(mode==='allfail'&&(coast||regional))||(mode==='coastfail'&&coast);
-      this.complete=true;this.naturalWidth=fail?0:inland?576:coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;this.naturalHeight=inland?384:this.naturalWidth;
+      this.complete=true;this.naturalWidth=fail?0:inland?576:coast||regional?384:v.includes('relief-')?896:v.includes('ground-')?640:512;this.naturalHeight=inland?384:this.naturalWidth;if(v.includes('-objects.webp')){this.naturalWidth=640;this.naturalHeight=v.includes('quarry-objects')?384:128;}
     }
     get src(){return this.url}
   }
@@ -115,4 +115,34 @@ test('inland delayed loading keeps the fallback and invalidates the cliff cache 
     assert.equal(pending.a.ready(stage),true);
   }
   assert.notEqual(pending.a.stamp(6),before);
+});
+
+test('sprite-cell processing keeps all original atlas columns, damage rows and caches',()=>{
+  const a=art();
+  for(const height of [128,384]){
+    const original={complete:true,naturalWidth:640,naturalHeight:height};
+    const sprite=a.objectAtlas(original,'quarry');
+    assert.equal(sprite.coriumSpriteCells,true);assert.equal(sprite.width,640);assert.equal(sprite.height,height);
+    assert.equal(sprite.draws.length,5*height/128);
+    sprite.draws.forEach((call,i)=>assert.deepEqual(call.slice(1),[0,0,64,64,i%5*128,Math.floor(i/5)*128,128,128]));
+    assert.equal(a.objectAtlas(original,'quarry'),sprite);
+  }
+  const delayed={complete:false,naturalWidth:0,naturalHeight:0};assert.equal(a.objectAtlas(delayed,'quay'),delayed);
+});
+test('decoration drawing is deterministic, bounded and never writes simulation state',()=>{
+  const {a}=loader('ready');
+  for(let stage=1;stage<=20;stage++){
+    const c=makeCanvas(),s={mines:[[2,2],[3,3],[4,4]],obstacles:[[1,1],[6,6],[3,4]]},before=JSON.stringify(s);
+    const env={stage,state:s,scale:1,point:(x,y)=>({x:100*x,y:100*y})};
+    a.decorations(c.getContext('2d'),env);
+    assert.equal(c.draws.length,5);assert.equal(JSON.stringify(s),before);
+    const tiles=c.draws.map(draw=>{
+      const [,sx,sy,sw,sh,x,y,w,h]=draw;assert.equal(sy,384);assert.equal(sw,128);assert.equal(sh,128);assert.ok(sx===0||sx===128);assert.ok(w>=12&&w<=16);
+      return [Math.round((x+w/2)/100),Math.round((y+w*125/128)/100)];
+    });
+    const blocked=new Set([...s.mines,...s.obstacles].map(v=>v.join('/')));
+    assert.ok(tiles.every(p=>p[0]>=1&&p[0]<=6&&p[1]>=1&&p[1]<=6&&!blocked.has(p.join('/'))));
+    const c2=makeCanvas();a.decorations(c2.getContext('2d'),env);
+    assert.deepEqual(c.draws.map(x=>x.slice(1)),c2.draws.map(x=>x.slice(1)));
+  }
 });

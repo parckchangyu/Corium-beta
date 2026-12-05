@@ -247,5 +247,5 @@ const TerrainArt = (() => {
     }
     g.restore();
   }
-  return Object.freeze({ocean,base,grid,prop,mineCrown,ambient:DistrictArt.ambient});
+  return Object.freeze({ocean,base,grid,prop,mineCrown,decorations:DistrictArt.decorations,ambient:DistrictArt.ambient});
 })();

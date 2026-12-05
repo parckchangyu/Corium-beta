@@ -3,7 +3,7 @@ const BoldPixelTerrain=(()=>{
   const sectors=['quay','quarry','grove','core'];
   const surfaceSize=896;
   const variants=[[0,0,1],[0,.17,.81],[.20,0,.79],[.03,.23,.75],[.23,.22,.76]];
-  const surfaces=new WeakMap(), skins=new WeakMap(), coastalFloors=new WeakMap(), coastalEdges=new WeakMap(), inlandFloors=new WeakMap(), inlandEdges=new WeakMap();
+  const surfaces=new WeakMap(), skins=new WeakMap(), coastalFloors=new WeakMap(), coastalEdges=new WeakMap(), inlandFloors=new WeakMap(), inlandEdges=new WeakMap(), objectAtlases=new WeakMap();
   function canvas(w,h){
     const c=document.createElement('canvas');c.width=w;c.height=h;
     // The existing texture contract accepts image-shaped CanvasImageSource objects.
@@ -75,6 +75,44 @@ const BoldPixelTerrain=(()=>{
   };
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   const clamp=x=>Math.max(0,Math.min(255,x));
+  // Work on individual 128px sprite cells rather than downsampling an entire atlas.
+  // The slot, damage row, sprite foot and occupied alpha silhouette remain stable.
+  function spriteCells(image,out,sourceY,rows,destinationY=sourceY){
+    const cell=128,res=64,tile=canvas(res,res),g=tile.getContext('2d',{willReadFrequently:true});
+    const columns=Math.floor(image.naturalWidth/cell);
+    for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+      const sx=col*cell,sy=sourceY+row*cell;
+      g.clearRect(0,0,res,res);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium';
+      g.drawImage(image,sx,sy,cell,cell,0,0,res,res);
+      const data=g.getImageData(0,0,res,res),p=data.data,mask=new Uint8Array(res*res);
+      for(let i=0;i<mask.length;i++)mask[i]=p[i*4+3]>=104?1:0;
+      for(let y=0;y<res;y++)for(let x=0;x<res;x++){
+        const i=y*res+x,k=i*4;
+        if(!mask[i]){p[k]=p[k+1]=p[k+2]=p[k+3]=0;continue}
+        const l=p[k]*.2126+p[k+1]*.7152+p[k+2]*.0722;
+        const edge=(x>0&&!mask[i-1])||(x<res-1&&!mask[i+1])||(y>0&&!mask[i-res])||(y<res-1&&!mask[i+res]);
+        const lit=y>0&&!mask[i-res];
+        for(let c=0;c<3;c++){
+          let value=(l+(p[k+c]-l)*1.16-128)*1.09+128;
+          if(edge)value=value*(lit?.92:.74)+(c===2?7:2);
+          p[k+c]=clamp(Math.round(value/12)*12);
+        }
+        p[k+3]=255;
+      }
+      g.putImageData(data,0,0);
+      out.clearRect(sx,destinationY+row*cell,cell,cell);
+      out.imageSmoothingEnabled=false;
+      out.drawImage(tile,0,0,res,res,sx,destinationY+row*cell,cell,cell);
+    }
+  }
+  function objectAtlas(image,id){
+    if(!ready(image))return image;
+    if(image.naturalWidth!==640||![128,256,384].includes(image.naturalHeight))return skin(image,'objects',id);
+    if(objectAtlases.has(image))return objectAtlases.get(image);
+    const result=canvas(image.naturalWidth,image.naturalHeight),out=result.getContext('2d');
+    spriteCells(image,out,0,image.naturalHeight/128);
+    result.coriumSpriteCells=true;objectAtlases.set(image,result);return result;
+  }
   function skin(image,kind,id){
     if(!ready(image))return image;
     if(skins.has(image))return skins.get(image);
@@ -98,7 +136,8 @@ const BoldPixelTerrain=(()=>{
     }
     g.putImageData(data,0,0);
     const result=canvas(w,h),out=result.getContext('2d');out.imageSmoothingEnabled=false;out.drawImage(small,0,0,w,h);
+    if(kind==='edge'&&w===512&&h===512)spriteCells(image,out,384,1);
     skins.set(image,result);return result;
   }
-  return {validAtlas,validInlandAtlas,surface,skin,coastalFloor,coastalEdge,inlandFloor,inlandEdge};
+  return {validAtlas,validInlandAtlas,surface,skin,coastalFloor,coastalEdge,inlandFloor,inlandEdge,objectAtlas};
 })();

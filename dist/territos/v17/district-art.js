@@ -28,7 +28,7 @@ const DistrictArt=(()=>{
       regions.set(id,{...profiles[id],id,
         get edge(){const old=BoldPixelTerrain.skin(edge,'edge',id);return (id==='quay'?BoldPixelTerrain.coastalEdge(material(true),old):BoldPixelTerrain.inlandEdge(inlandEnvironment(),old,id))||old},
         get floor(){return (id==='quay'?BoldPixelTerrain.coastalFloor(material(true)):BoldPixelTerrain.inlandFloor(inlandEnvironment(),id))||BoldPixelTerrain.skin(floor,'floor',id)},
-        get objects(){return BoldPixelTerrain.skin(objects,'objects',id)}
+        get objects(){return BoldPixelTerrain.objectAtlas(objects,id)}
       });
     }
     return regions.get(id);
@@ -62,6 +62,37 @@ const DistrictArt=(()=>{
     g.drawImage(im,0,0,640,640);g.restore();
   }
   function edgePoint(side,t,d){return [[t,7.5+d],[7.5+d,7-t],[7-t,-.5-d],[-.5-d,t]][side]}
+  // Low-profile decorative details are selected only from empty interior cells.
+  // They never enter simulation state, and disappear if a later environmental obstacle occupies the tile.
+  const decorCandidates=new Map();
+  const decorFrames={quay:[0,1],quarry:[0,1],grove:[0,1],core:[0,1]};
+  function decorationPlan(stage){
+    if(decorCandidates.has(stage))return decorCandidates.get(stage);
+    const cells=[];
+    for(let y=1;y<=6;y++)for(let x=1;x<=6;x++){
+      const hash=Math.imul(x+17,73856093)^Math.imul(y+31,19349663)^Math.imul(stage+1,83492791);
+      cells.push({x,y,key:hash>>>0});
+    }
+    cells.sort((a,b)=>a.key-b.key);decorCandidates.set(stage,cells);
+    return cells;
+  }
+  function decorations(g,e){
+    const k=kit(e.stage),source=k.edge;
+    if(!loaded(source)||source.naturalWidth<512||source.naturalHeight<512)return;
+    const blocked=new Set([...(e.state?.mines||[]),...(e.state?.obstacles||[])].map(t=>t.join('/')));
+    const frames=decorFrames[k.id]||[0,1],items=[];
+    for(const {x,y,key} of decorationPlan(e.stage)){
+      if(blocked.has(x+'/'+y)||items.some(v=>Math.abs(v.x-x)+Math.abs(v.y-y)<2))continue;
+      // Near the edge of a tile, not its logical centre or the unit's foot anchor.
+      const ox=((key>>>7)&1)?.29:-.29,oy=((key>>>11)&1)?.26:-.26;
+      const p=e.point(x+ox,y+oy),size=(12+(key%5))*e.scale;
+      items.push({x,y,p,size,frame:frames[key%frames.length]});
+      if(items.length===5)break;
+    }
+    items.sort((a,b)=>a.p.y-b.p.y);g.save();g.imageSmoothingEnabled=false;g.globalAlpha=.89;
+    for(const {p,size,frame} of items)g.drawImage(source,frame*128,384,128,128,p.x-size/2,p.y-size*125/128,size,size);
+    g.restore();
+  }
   function prop(g,e,x,y,kind,time,resonant,rock){
     const k=kit(e.stage);
     if(!loaded(k.objects))return false;
@@ -71,6 +102,16 @@ const DistrictArt=(()=>{
     const size=(mine?72:58)*e.scale,p=e.point(x,y),lift=size*125/128;
     g.save();
     g.fillStyle='rgba(8,11,16,.32)';g.beginPath();g.ellipse(p.x+2*e.scale,p.y+2*e.scale,size*.33,size*.116,0,0,Math.PI*2);g.fill();
+    if(mine){
+      // Compact violet/green bounce lighting on the ground is anchored to the real mine tile.
+      const pulse=e.reduced?.55:.44+.15*Math.sin(time*2.1+seed);
+      g.save();g.translate(p.x,p.y-2*e.scale);g.scale(e.scale,e.scale*.52);
+      const aura=g.createRadialGradient(0,0,3,0,0,28);
+      aura.addColorStop(0,resonant?'rgba(124,255,181,.42)':'rgba(215,111,255,.48)');
+      aura.addColorStop(.55,resonant?'rgba(68,224,137,.17)':'rgba(154,66,233,.20)');
+      aura.addColorStop(1,'rgba(0,0,0,0)');
+      g.globalAlpha=pulse;g.fillStyle=aura;g.fillRect(-28,-28,56,56);g.restore();
+    }
     if(mine&&resonant){
       g.save();g.translate(p.x,p.y);g.scale(e.scale,e.scale*.52);g.lineWidth=2.3;g.strokeStyle='#99ffd2';
       const beat=e.reduced ? .5 : (Math.sin(time*2.3+seed)+1)*.5;
@@ -88,6 +129,15 @@ const DistrictArt=(()=>{
       const glow=e.reduced ? .55 : .42+.23*Math.sin(time*1.9+seed);
       g.fillStyle=resonant?'#bbffdb':'#ffdafc';g.globalAlpha=glow;
       g.fillRect(p.x+size*.065,p.y-lift+size*.20,1.9*e.scale,2.6*e.scale);
+      if(!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+        for(let i=0;i<4;i++){
+          const phase=(time*.27+i*.25+seed*.013)%1,angle=i*2.4+seed*.1;
+          g.globalAlpha=Math.sin(phase*Math.PI)*.62;
+          const dx=Math.sin(angle+phase)*size*.24,dy=-(size*.25+phase*size*.59);
+          const px=p.x+dx,py=p.y+dy,unit=Math.max(.8,1.6*e.scale);
+          g.fillRect(Math.round(px),Math.round(py),unit,unit);
+        }
+      }
       if(resonant){
         g.globalAlpha=1;g.textAlign='center';g.font='bold '+Math.max(10,11*e.scale)+'px system-ui';
         g.lineWidth=3*e.scale;g.strokeStyle='#14332f';g.fillStyle='#bdffde';
@@ -160,5 +210,5 @@ const DistrictArt=(()=>{
     }
     g.restore();
   }
-  return {kit,ground,relief,ready,stamp,surface,prop,crown,ambient};
+  return {kit,ground,relief,ready,stamp,surface,decorations,prop,crown,ambient};
 })();
