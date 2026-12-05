@@ -488,3 +488,12 @@ body:has(#aimCancel[data-skill=C09]:not([hidden])) :is(#left,#hud,#readyBtn,#fie
 #battleTools #terrainGrainTools button[aria-pressed=true]{color:#152b23;background:#d4ee9b;border-color:#d4ee9b}
 #battleTools #terrainGrainTools button[data-pending=true]{outline:1px dashed #e6d69d;outline-offset:-3px}
 #terrainGrainStatus{font-size:9px;color:#b9c9c1;line-height:1.25}
+
+/* Only the pre-phase overlay is new. The existing action HUD layout stays intact. */
+#phaseIntro:not([hidden]){position:fixed;inset:0;z-index:36;display:grid;place-items:center;pointer-events:auto;background:transparent;--phase-accent:#80c1ee;--phase-ink:#e3f3ff}
+#phaseIntro[data-phase=action]{--phase-accent:#efb66e;--phase-ink:#ffe5be}
+#phaseIntro>div{width:100%;padding:clamp(11px,3.3vh,23px) 12px;text-align:center;border-block:1px solid var(--phase-accent);background:linear-gradient(90deg,#08141a33,#08141af0 19%,#08141af7 50%,#08141af0 81%,#08141a33);color:var(--phase-ink);box-shadow:0 5px 22px #0003;opacity:var(--intro-opacity,1);transform:translateY(var(--intro-y,0px));}
+#phaseIntro small,#phaseIntro strong,#phaseIntro span{display:block;line-height:1.15;text-shadow:0 2px 8px #07111b}
+#phaseIntro small{font-size:clamp(10px,2.8vh,14px);letter-spacing:.36em;color:var(--phase-accent)}
+#phaseIntro strong{font-weight:800;font-size:clamp(22px,6.8vh,40px);letter-spacing:.075em;margin:4px 0}
+#phaseIntro span{font-size:clamp(9px,2.6vh,13px);letter-spacing:.23em;color:var(--phase-accent)}

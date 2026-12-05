@@ -96,3 +96,32 @@ const BattleCinema=(()=>{
   function at(scene){return active?.scene===scene?active:null}
   return {begin,finish,frame,at};
 })();
+
+// A short pre-phase interstitial. Never enters the deterministic match clock or LAB.
+const PhaseIntro=(()=>{
+  let scene=null,key='',active=null;
+  const el=()=>document.getElementById('phaseIntro');
+  function clear(){const node=el();if(node)node.hidden=true;active=null}
+  function frame(now,showcase){
+    const node=el();if(!node)return false;
+    if(showcase||!state||state.winner!==null||!['command','action'].includes(state.phase)){clear();scene=null;key='';return false}
+    const next=state.round+'/'+state.phase;
+    if(scene!==state||key!==next){
+      scene=state;key=next;active={at:now,age:0};node.dataset.phase=state.phase;
+      node.querySelector('small').textContent='ROUND '+String(state.round).padStart(2,'0');
+      node.querySelector('strong').textContent=state.phase==='action'?'ACTION PHASE':'COMMAND PHASE';
+      node.querySelector('span').textContent=state.phase==='action'?'작전 개시':'작전 수립';
+      node.hidden=false;audio(state.phase==='action'?'phaseUp':'phaseDown');
+    }
+    if(!active)return false;
+    if(!state.pause)active.age+=Math.min(.07,Math.max(0,(now-active.at)/1000));
+    active.at=now;
+    const duration=Feedback.reduced()?.5:.8;
+    if(active.age>=duration){clear();return false}
+    const alpha=Feedback.reduced()?1:Math.min(1,active.age/.12,(duration-active.age)/.15);
+    node.style.setProperty('--intro-opacity',String(alpha));
+    node.style.setProperty('--intro-y',Feedback.reduced()?'0px':(1-alpha)*3+'px');
+    return true;
+  }
+  return {frame,blocked:()=>!!active&&scene===state};
+})();
