@@ -25,6 +25,23 @@ const EliteMotion=(()=>{
   }
   const parts=new Map();
   const transforms=Array.from({length:4},()=>new Float64Array(17));
+  // Pure forward kinematics, independent of image loading and the renderer.
+  // The live draw path supplies reusable buffers; offline tooling may omit them.
+  function solveRig(bones,angles,{step=0,hit=0,fall=0,crouch=0,breath=0,organic=false}={},out=Array.from({length:4},()=>new Float64Array(17))){
+    const [c,s,xx,yy]=out;
+    for(let i=0;i<bones.length;i++){
+      const [x,y]=bones[i],par=parents[i],a=angles[i];
+      const co=Math.cos(a),si=Math.sin(a);
+      if(par<0){c[i]=co;s[i]=si;xx[i]=x+step*1.4+hit*2+fall*14;yy[i]=y+crouch-Math.abs(step)*1.8;continue}
+      const dx=x-bones[par][0],dy=y-bones[par][1];
+      xx[i]=xx[par]+c[par]*dx-s[par]*dy;yy[i]=yy[par]+s[par]*dx+c[par]*dy;
+      if(i===1)yy[i]-=breath*(organic?3.5:3.1);
+      // Plant the stance foot while the swing knee lifts. Both legs retain their chain to the hip.
+      if(i===12||i===15)yy[i]-=Math.max(0,(i===12?step:-step))*3;
+      c[i]=c[par]*co-s[par]*si;s[i]=s[par]*co+c[par]*si;
+    }
+    return out;
+  }
   function draw(g,u,height,now,dir,m={}){
     const fleet=FactionRegistry.get(u.faction),bones=EliteRigData[u.id],sheet=preload(fleet.visuals.rig);
     if(!bones||!sheet.complete||!sheet.naturalWidth)return false;
@@ -75,19 +92,8 @@ const EliteMotion=(()=>{
       angles[1]+=lean*weight;angles[2]-=lean*.35;angles[7]+=arm;angles[8]+=wrist;angles[4]+=brace;
       angles[10]+=bend*.42;angles[11]-=bend*.79;angles[13]+=bend*.36;angles[14]-=bend*.75;
     }
-    const [c,s,xx,yy]=transforms;
     const crouch=knee*8+(m.signature?.[4]||0)*6+fall*27+settle*2;
-    for(let i=0;i<bones.length;i++){
-      const [x,y]=bones[i],par=parents[i],a=angles[i];
-      const co=Math.cos(a),si=Math.sin(a);
-      if(par<0){c[i]=co;s[i]=si;xx[i]=x+step*1.4+hit*2+fall*14;yy[i]=y+crouch-Math.abs(step)*1.8;continue}
-      const dx=x-bones[par][0],dy=y-bones[par][1];
-      xx[i]=xx[par]+c[par]*dx-s[par]*dy;yy[i]=yy[par]+s[par]*dx+c[par]*dy;
-      if(i===1)yy[i]-=breath*(organic?3.5:3.1);
-      // Plant the stance foot while the swing knee lifts. Both legs retain their chain to the hip.
-      if(i===12||i===15)yy[i]-=Math.max(0,(i===12?step:-step))*3;
-      c[i]=c[par]*co-s[par]*si;s[i]=s[par]*co+c[par]*si;
-    }
+    const [c,s,xx,yy]=solveRig(bones,angles,{step,hit,fall,crouch,breath,organic},transforms);
     g.save();g.scale(dir*height/120*(1-.20*turn),height/120);g.translate(-60,-118);
     for(const i of paint){
       const [x,y,sx,sy,w,h,l,t]=bones[i];if(!w)continue;
@@ -97,5 +103,5 @@ const EliteMotion=(()=>{
     }
     g.restore();return true;
   }
-  return {draw,preload};
+  return {draw,preload,solveRig};
 })();
