@@ -505,6 +505,13 @@ const FigureArt = (() => {
     if (unit && !trooper && drawElite(ctx,unit,x,y,scale,facing,time,moving,firing,hit,groundShadow,pose)) return;
     if(trooper&&drawCrew(ctx,{x,y,scale,faction,foreman,variant,facing,time,pose,hit,groundShadow,mining,miningPhase,carrying,loadPhase,moving,stridePhase}))return;
     const p=palettes[faction] || palettes.union;
+    if(globalThis.CoriumPixi?.isRecording(ctx)){
+      // A loading or missing atlas never triggers procedural Canvas texture generation.
+      const k=scale*(trooper?5:10);
+      ctx.save();ctx.translate(x,y);ctx.fillStyle=p.ink;ctx.fillRect(-k,-k*2,k*2,k*2);
+      ctx.fillStyle=p.armor;ctx.fillRect(-k*.7,-k*1.7,k*1.4,k*1.4);
+      ctx.fillStyle=p.glow;ctx.fillRect(-k*.45,-k*1.55,k*.9,k*.25);ctx.restore();return;
+    }
     const serial=unit ? FactionRegistry.index(unit.id) : Math.abs(variant||0)%6;
     const role=unit ? roles.indexOf(unit.role) : 1;
     const work=trooper&&mining&&!firing?'mine':trooper&&carrying?'haul':'patrol';
