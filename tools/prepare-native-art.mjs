@@ -8,13 +8,13 @@ const exec=promisify(execFile);
 const root=fileURLToPath(new URL('../',import.meta.url));
 const env=path.join(root,'.corium-lab','native-art-venv-v1');
 const python=path.join(env,process.platform==='win32'?'Scripts/python.exe':'bin/python');
-const packages=['Pillow==11.3.0','fonttools==4.59.2','brotli==1.1.0'];
+const packages=['Pillow==11.3.0','fonttools==4.59.2','brotli==1.2.0'];
 const run=async(program,args)=>{const {stdout,stderr}=await exec(program,args,{cwd:root,timeout:240000,maxBuffer:8*1024*1024});if(stdout)process.stdout.write(stdout);if(stderr)process.stderr.write(stderr)};
 export async function ensureNativeArt(){
   await mkdir(path.dirname(env),{recursive:true});
   try{
     await access(python);
-    await run(python,['-c','import PIL,fontTools,brotli; assert PIL.__version__=="11.3.0" and fontTools.__version__=="4.59.2" and brotli.__version__=="1.1.0"']);
+    await run(python,['-c','import PIL,fontTools,brotli; assert PIL.__version__=="11.3.0" and fontTools.__version__=="4.59.2" and brotli.__version__=="1.2.0"']);
   }catch{
     await run(process.platform==='win32'?'python':'python3',['-m','venv',env]);
     await run(python,['-m','pip','install','--disable-pip-version-check','--no-input','--only-binary=:all:',...packages]);
