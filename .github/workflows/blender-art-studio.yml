@@ -40,20 +40,20 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
           echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
           "$dir/bin/blender" --version
-      - name: Build coastal master blockout and render four orthographic views
+      - name: Render polished coastal master and verify fixed-camera views
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
-          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/coastal-master/build_v006.py -- "$OUT"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/coastal-master/build_v007.py -- "$OUT"
           python3 -m venv "$RUNNER_TEMP/corium-layout-venv"
           "$RUNNER_TEMP/corium-layout-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 numpy==2.2.6
-          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/layout_v006.py "$OUT"
-          python3 tools/art/blender/coastal-master/verify_v006.py "$OUT"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/layout_v007.py "$OUT"
+          python3 tools/art/blender/coastal-master/verify_v007.py "$OUT"
       - name: Upload review assets only (no game deployment)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: corium-coastal-master-v006-${{ github.sha }}
+          name: corium-coastal-master-v007-${{ github.sha }}
           path: ${{ runner.temp }}/corium-blender-art
           if-no-files-found: error
           retention-days: 7
