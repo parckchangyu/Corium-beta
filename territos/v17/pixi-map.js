@@ -122,7 +122,7 @@ globalThis.CoriumPixi=(()=>{
     const marks=new P.Graphics();board.addChild(marks);
     const grid=new P.Graphics();
     scene={stage,id,style,back,board,fill,sky,atmosphere,contact,cliffs,top,lip,ramps,marks,grid,textures,segments,
-      nativeMeshes:1+cliffs.length+ramps.length,backgroundKey:null,boardKey:null};
+      nativeMeshes:1+cliffs.length+ramps.length,backgroundKey:null,boardKey:null,gridKey:null};
     return scene;
   }
   function updateBackground(s,w,h){
@@ -193,13 +193,16 @@ globalThis.CoriumPixi=(()=>{
   }
   function drawGrid(g,e){
     if(!isRecording(g)||!frame.recording.canSplit())return false;
-    const s=scene,d=s.grid;d.clear();
+    const s=scene,d=s.grid,p0=e.gridPoint(3.5,3.5);
+    const key=[e.stage,frame.w,frame.h,p0.x,p0.y,e.rotation,e.scale].join('/');
+    if(s.gridKey===key){frame.recording.append(d);return true}
+    d.clear();
     for(let i=0;i<=8;i++){
       const v=i-.5,a=e.gridPoint(v,-.5),b=e.gridPoint(v,7.5),c=e.gridPoint(-.5,v),p=e.gridPoint(7.5,v);
       d.moveTo(a.x,a.y).lineTo(b.x,b.y).moveTo(c.x,c.y).lineTo(p.x,p.y);
     }
     d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:.46});
-    frame.recording.append(d);return true;
+    s.gridKey=key;frame.recording.append(d);return true;
   }
   function drawVfx(g,kind,e,data,time){
     if(!isRecording(g)||!vfx)return false;
