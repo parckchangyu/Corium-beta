@@ -59,20 +59,21 @@ def native_vfx_smoke(page, output):
 
 
 def native_compositor_smoke(page, output):
-    # GPU-only paint fixture; Canvas is used only for state and one static image.
+    # GPU-only paint fixture; the input surface must never acquire a Canvas2D context.
     result = page.evaluate("""async()=>{
         const P=globalThis.PIXI,app=new P.Application();
         await app.init({width:320,height:180,preference:'webgl',autoStart:false,
             backgroundAlpha:0,antialias:false,preserveDrawingBuffer:true});
         app.stop();
         const c=document.createElement('canvas');c.width=320;c.height=180;
-        const g=c.getContext('2d',{willReadFrequently:true});
+        const original=c.getContext.bind(c);let contextRequests=0;
+        c.getContext=()=>{contextRequests++;throw Error('Native compositor requested a Canvas2D context')};
         const image=document.createElement('canvas');image.width=image.height=12;
         const pen=image.getContext('2d');pen.fillStyle='#406080';pen.fillRect(0,0,12,12);
         image.coriumStaticSprite=true;
-        const compositor=CoriumGpuDraw.create(P,app,{strict:true});
+        const compositor=CoriumGpuDraw.create(P,app);
         try{
-            const f=compositor.begin(g,320,180),q=f.ctx;
+            const f=compositor.begin(c,320,180,1),q=f.ctx;
             q.fillStyle='#ff0000';q.fillRect(4,4,16,16);
             q.save();q.beginPath();q.rect(30,4,12,12);q.clip();
             q.fillStyle='#00ff00';q.fillRect(26,0,25,25);
@@ -95,11 +96,11 @@ def native_compositor_smoke(page, output):
             expect(172,12,[255,255,0,255]);expect(176,12,[0,0,0,0]);
             let textPixels=0,canvasPixels=0;
             for(let y=46;y<90;y++)for(let x=0;x<300;x++)if(pixel(x,y)[3]>0)textPixels++;
-            const raw=g.getImageData(0,0,320,180).data;
+            const raw=original('2d',{willReadFrequently:true}).getImageData(0,0,320,180).data;
             for(let i=3;i<raw.length;i+=4)if(raw[i])canvasPixels++;
-            if(textPixels<100||canvasPixels!==0||stats.rasterSlices!==0||Object.keys(stats.rasterReasons).length||stats.nativeMasks!==1||stats.nativeEffects!==1||stats.nativeTexts!==2)throw Error('Strict native paint fixture '+JSON.stringify({stats,textPixels,canvasPixels}));
+            if(contextRequests!==0||!stats.nativePaintState||textPixels<100||canvasPixels!==0||stats.rasterSlices!==0||Object.keys(stats.rasterReasons).length||stats.nativeMasks!==1||stats.nativeEffects!==1||stats.nativeTexts!==2)throw Error('Strict native paint fixture '+JSON.stringify({stats,textPixels,canvasPixels}));
             const shot=document.createElement('canvas');shot.width=320;shot.height=180;shot.getContext('2d').drawImage(app.canvas,0,0);
-            return {stats,textPixels,canvasPixels,image:shot.toDataURL('image/png').split(',')[1]};
+            return {stats,textPixels,canvasPixels,contextRequests,image:shot.toDataURL('image/png').split(',')[1]};
         }finally{compositor.destroy();app.destroy({removeView:true,releaseGlobalResources:false},{children:true})}
     }""")
     (output/"native-compositor.png").write_bytes(base64.b64decode(result.pop("image")))
@@ -133,6 +134,15 @@ def run(page, base, output, require_pixi=False):
                 paint_page.close()
         finally:
             gallery.close()
+    if require_pixi:
+        page.add_init_script("""()=>{
+            const get=HTMLCanvasElement.prototype.getContext;
+            globalThis.__qaStage2dRequests=0;
+            HTMLCanvasElement.prototype.getContext=function(type,...args){
+                if(this.id==='stage'&&type==='2d')globalThis.__qaStage2dRequests++;
+                return get.call(this,type,...args);
+            };
+        }""")
     page.goto(base, wait_until="load", timeout=90000)
     page.locator(".homeLinks [data-page=settings]").tap()
     page.locator("#practiceCode").fill("0328")
@@ -155,7 +165,8 @@ def run(page, base, output, require_pixi=False):
                     &&b?.stage===n&&b.map?.size===8&&s?.mode==='pixi'&&s.directDisplay&&s.lastStage===n
                     &&s.nativeMeshes>=13&&s.nativeByKind.prop>0&&s.nativeByKind.carrier>0&&s.nativePrimitives>0
                     &&s.textureBytes<=96*1024*1024&&s.textureSources<=64&&s.textureFrames<=2400
-                    &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0}""",arg=n,timeout=60000)
+                    &&s.rasterSlices===0&&Object.keys(s.rasterReasons||{}).length===0&&s.nativeTexts>0
+                    &&s.nativePaintState&&s.legacyFrames===0&&s.legacyContextAcquisitions===0&&globalThis.__qaStage2dRequests===0}""",arg=n,timeout=60000)
         result = page.evaluate("""n=>{
             const k=DistrictArt.kit(n),g=DistrictArt.ground(n);
             const expected=['quay','quarry','grove','core'][Math.floor((n-1)/5)];
@@ -228,7 +239,8 @@ def run(page, base, output, require_pixi=False):
             const gl=c?.getContext('webgl2')||c?.getContext('webgl');
             const ext=gl?.getExtension('WEBGL_lose_context');
             if(!ext)throw Error('WebGL loss test extension unavailable');
-            const r=CoriumPixi.state(),s={stage:state.stageId,round:state.round,attempts:r.recoveryAttempts,frames:r.frames};
+            const r=CoriumPixi.state(),s={stage:state.stageId,round:state.round,attempts:r.recoveryAttempts,frames:r.frames,legacyFrames:r.legacyFrames,contextRequests:globalThis.__qaStage2dRequests};
+            if(s.legacyFrames||s.contextRequests||r.legacyContextAcquisitions)throw Error('Canvas2D was requested before the intentional WebGL loss');
             ext.loseContext();return s;
         }""")
         page.wait_for_function("""()=>{
@@ -239,10 +251,13 @@ def run(page, base, output, require_pixi=False):
             const r=CoriumPixi.state();
             return r.mode==='pixi'&&r.directDisplay&&r.recoveryAttempts===b.attempts+1
                 &&r.frames>b.frames&&r.lastStage===b.stage&&state?.stageId===b.stage
+                &&r.nativePaintState&&r.legacyFrames>0&&r.legacyContextAcquisitions===1&&globalThis.__qaStage2dRequests===1
         }""",arg=before,timeout=60000)
         recovered=page.evaluate("()=>CoriumPixi.state()")
+        page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+        assert page.evaluate("n=>CoriumPixi.state().legacyFrames===n&&globalThis.__qaStage2dRequests===1",recovered['legacyFrames']), 'Emergency renderer continued during native gameplay'
         summary[-1]["webglRecovery"]={"before":before,"after":recovered}
-        print("Real WebGL context loss: Canvas fallback and bounded Pixi recovery succeeded.",flush=True)
+        print("All 20 native battlefields requested zero stage Canvas2D contexts. Real WebGL loss used one isolated emergency context; native recovery stopped legacy frames.",flush=True)
         # Actual user-facing 5×5 skill book: open a common skill, play and reset.
         page.evaluate("state=null;showMenu('skills')")
         page.locator('[data-skill-key="active/C01"]').tap()
@@ -250,7 +265,7 @@ def run(page, base, output, require_pixi=False):
         demo.locator('#pixi-stage').wait_for(state="attached",timeout=30000)
         page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay}""",timeout=30000)
         page.locator('#demoPlay').tap()
-        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')&&r.rasterSlices===0}""",timeout=30000)
+        page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')&&r.rasterSlices===0&&r.nativePaintState&&r.legacyFrames===0&&w.__qaStage2dRequests===0}""",timeout=30000)
         page.locator('#skillFrame').screenshot(path=output/"skill-book-c01.png")
         page.locator('#demoReset').tap()
         print("Skill book: real C01 demo uses native PixiJS VFX; reset succeeded.",flush=True)
