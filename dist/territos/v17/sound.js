@@ -1,4 +1,6 @@
-// CORIUM audio direction: Howler 2.2.4 owns all playback. Local cue recipes remain presentation-only.
+// CORIUM audio direction: Howler 2.2.4 owns all playback. Original music masters are never changed.
+let audioPageActive=true;
+const audioUnavailable=()=>!audioPageActive||document.hidden||!!window.matchMedia?.('(orientation: portrait)').matches;
 const FieldSound = (() => {
   // BEGIN GENERATED SAMPLE INDEX
   const sampleIndex={
@@ -68,15 +70,18 @@ const FieldSound = (() => {
     SA01:['leaf','withdraw','leaf',.72,.13], SA02:['leaf','coin','confirm',.89,.16]
   };
   for(const [id,[wind,contact,decay,pitch,delay]] of Object.entries(cinematicLayers)){
-    const delayed=['SU01','FB02','SB02'].includes(id);
+    const delayed=['SU01','FB02','SB02'].includes(id),direct=['C01','SA01'].includes(id);
     for(const [phase,clip,layer,speed,level] of [
-      ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:decay,pitch,delayed?.4:.72],
-      ['impact',contact,decay,pitch,.82],['end',decay,null,pitch*.88,.36]
+      ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:direct?wind:decay,pitch,delayed?.4:.72],
+      ['impact',direct?(id==='C01'?'hit':'leaf'):contact,direct?null:decay,pitch,.82],
+      ['contact',id==='C07'||id==='FU02'?'tag':contact,null,pitch*1.10,.34],
+      ['heal','leaf',null,pitch*1.15,.39],['end',decay,null,pitch*.88,.36]
     ]){
       const key='cin/'+id+'/'+phase;movementMix[key]=[clip,speed,level];
       if(layer)tails[key]=[layer,pitch*1.17,.36,delay];
       notes[key]=notes[clip].map(([a,b,len,offset=0])=>[a*speed,b*speed,len/speed,offset]);
       if(layer)notes[key].push(...notes[layer].map(([a,b,len,offset=0])=>[a*pitch,b*pitch,len*.8,delay+offset]));
+      if(phase==='contact'||phase==='heal')workGap[key]=.18;
       if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
     }
   }
@@ -117,20 +122,102 @@ const FieldSound = (() => {
     workGap[key]=.36;background.add(key);
   });
   function priority(kind,battle){
-    if(['win','lossResult','drawResult','sinking'].includes(kind))return 5;
-    if(kind.startsWith('cin/S'))return 4;
-    if(important.has(kind)||kind.startsWith('cin/'))return 3;
+    if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
+    if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
+    if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
+    if(kind.startsWith('cin/'))return 2;
     if(background.has(kind)||kind.startsWith('guard/'))return 0;
     return battle?1:2;
   }
   const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
   const root='./assets/audio/';
   let bank=null,failedAt=-Infinity,gesture=false,graph=null,phaseBank=null,emergencyBank=null;
-  let played=0,dropped=0,stolen=0,errors=0;
+  const MAX_VOICES=16,MAX_LAYERS=24,MAX_CUSTOM_BANKS=12;
+  let played=0,dropped=0,stolen=0,errors=0,customPlayed=0,lastSpatial=null,resumePending=null,resumeAttempts=0;
+  let manifest=null,manifestLoading=null,manifestFailedAt=-Infinity;const customBanks=new Map();
   const clamp=v=>Math.max(0,Math.min(1,v));
   const now=()=>performance.now()/1000;
   const volume=()=>clamp((globalThis.CORIUM_VIEW?.sfxVolume??100)/100);
   const allowed=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  // The listening point lies near the player's side of the projected screen.
+  // Preserve stereo balance for numeric legacy calls and apply camera-relative
+  // depth/distance attenuation only to actual world-positioned events.
+  function spatial(position,rank=1){
+    if(typeof position==='number')return {pan:Math.max(-.7,Math.min(.7,Number.isFinite(position)?position:0)),distance:0,gain:1,world:false};
+    const {x,y,width,height}=position||{};
+    if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)return {pan:0,distance:0,gain:1,world:false};
+    const dx=(x-width*.5)/(width*.5),dy=(y-height*.78)/(height*.65);
+    const distance=Math.min(2.5,Math.hypot(dx,dy));
+    const gain=Math.max(rank>=4?.72:rank>=3?.58:.32,1/(1+.85*distance*distance));
+    return {pan:Math.max(-.7,Math.min(.7,dx*.86)),distance,gain,world:true};
+  }
+  function cueKey(kind){
+    return /^cin\/C09\/(union|black_comet|astra)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
+  }
+  function validateManifest(data){
+    if(data?.schema!==1||!data.assets||!data.cues||Array.isArray(data.assets)||Array.isArray(data.cues)||
+       Object.keys(data.assets).length>512||Object.keys(data.cues).length>384)throw Error('Invalid sound manifest');
+    const assets=Object.create(null),cues=Object.create(null);
+    for(const [id,a] of Object.entries(data.assets)){
+      if(!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id)||!a||!/^assets\/audio\/sfx\/[a-z0-9][a-z0-9_-]{0,95}\.(?:mp3|m4a|ogg|wav)$/.test(a.file)||
+         !/^[a-f0-9]{64}$/.test(a.sha256)||typeof a.rightsRecord!=='string'||!a.rightsRecord.trim()||
+         !Number.isFinite(a.duration)||a.duration<=0||a.duration>8)throw Error('Invalid sound asset: '+id);
+      assets[id]=Object.freeze({...a});
+    }
+    for(const [key,slots] of Object.entries(data.cues)){
+      if(!/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){0,3}$/.test(key)||!slots||typeof slots!=='object'||Array.isArray(slots))throw Error('Invalid sound cue: '+key);
+      const row=Object.create(null);
+      for(const [slot,item] of Object.entries(slots)){
+        if(!['main','tail','accent'].includes(slot)||!item||!assets[item.asset]||
+          !Number.isFinite(item.gain)||item.gain<0||item.gain>1||!Number.isFinite(item.rate)||item.rate<.5||item.rate>2||
+          !Number.isFinite(item.delayMs)||item.delayMs<0||item.delayMs>1500||slot==='main'&&item.delayMs!==0)throw Error('Invalid sound layer: '+key+'/'+slot);
+        row[slot]=Object.freeze({...item});
+      }
+      cues[key]=Object.freeze(row);
+    }
+    return Object.freeze({assets:Object.freeze(assets),cues:Object.freeze(cues)});
+  }
+  function loadManifest(){
+    if(manifest||manifestLoading||typeof fetch!=='function'||now()-manifestFailedAt<30)return manifestLoading;
+    manifestLoading=fetch(root+'sfx-manifest.json',{cache:'no-cache'}).then(r=>{
+      if(!r.ok)throw Error('SFX manifest unavailable');return r.json();
+    }).then(data=>{manifest=validateManifest(data);return manifest})
+      .catch(error=>{manifestFailedAt=now();console.warn('[CORIUM optional SFX]',error);return null}).finally(()=>{manifestLoading=null});
+    return manifestLoading;
+  }
+  function customSource(id){
+    const asset=manifest?.assets[id];if(!asset)return null;
+    let row=customBanks.get(id);
+    if(row){row.last=now();return row.howl?.state()==='loaded'?row.howl:null}
+    if(customBanks.size>=MAX_CUSTOM_BANKS){
+      const busy=new Set([...active].flatMap(v=>[...v.layers].map(l=>l.howl)));
+      const victims=[...customBanks].filter(([,v])=>!busy.has(v.howl)).sort((a,b)=>a[1].last-b[1].last);
+      if(!victims.length)return null;
+      const [key,old]=victims[0];customBanks.delete(key);old.howl?.unload();
+    }
+    row={last:now(),howl:null};customBanks.set(id,row);
+    const howl=new Howl({src:['./'+asset.file],volume:0,preload:true,pool:2,
+      onloaderror:()=>{if(customBanks.get(id)===row){row.howl=null;howl.unload();errors++}},
+      onplayerror:soundId=>{errors++;finishLayer(howl,soundId)}});
+    row.howl=howl;
+    return howl.state()==='loaded'?howl:null;
+  }
+  function customLayer(kind,slot){
+    const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
+    if(!item)return null;
+    const howl=customSource(item.asset);
+    return howl?{howl,sprite:undefined,speed:item.rate,level:item.gain,delay:item.delayMs,custom:true}:null;
+  }
+  function layerCount(){return [...active].reduce((sum,v)=>sum+v.layers.size,0)}
+  function duckFor(kind,rank){
+    if(kind.startsWith('ultimate/'))return [.30,900];
+    if(rank>=4&&kind.startsWith('cin/'))return [kind.endsWith('/cast')?.62:.40,kind.endsWith('/cast')?300:750];
+    if(['win','lossResult','drawResult','sinking'].includes(kind))return [.42,780];
+    if(kind==='deposit')return [.78,260];
+    if(kind==='deploy')return [.64,440];
+    if(rank===3&&/\/(?:release|impact)$/.test(kind))return [.75,280];
+    return null;
+  }
   // The library owns the context and every voice. Only its documented master
   // output is reconnected for the game-wide limiter.
   function mixer(){
@@ -164,7 +251,7 @@ const FieldSound = (() => {
   }
   function musicPhase(phase){
     const m=mixer();
-    if(m)m.bass.gain.setTargetAtTime(phase==='command'?-1.4:phase==='action'?.7:0,m.ctx.currentTime,.12);
+    if(m)m.bass.gain.setTargetAtTime(phase==='command'?-2.1:phase==='action'?1.0:0,m.ctx.currentTime,.18);
   }
   const spriteTable={};
   for(const [name,value] of Object.entries(sampleIndex)){
@@ -216,7 +303,17 @@ const FieldSound = (() => {
   }
   function prepare(){
     if(!allowed()||mute)return;
-    try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown'])}catch{errors++}
+    try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
+  }
+  function resume(){
+    if(!gesture||!allowed()||audioUnavailable())return Promise.resolve(false);
+    const ctx=Howler.ctx;
+    if(!ctx||ctx.state==='running')return Promise.resolve(true);
+    if(resumePending)return resumePending;
+    resumeAttempts++;
+    try{const task=Promise.resolve(ctx.resume()).then(()=>ctx.state==='running',()=>false);
+      resumePending=task;task.finally(()=>{if(resumePending===task)resumePending=null});return task;
+    }catch{errors++;return Promise.resolve(false)}
   }
   function unlock(){
     if(!allowed())return Promise.resolve(false);
@@ -227,8 +324,7 @@ const FieldSound = (() => {
       mixer();
       // Howler installs its own mobile unlock and resumes on play. Resuming its
       // existing context here also covers interruption recovery on Safari.
-      if(Howler.ctx&&Howler.ctx.state!=='running')return Promise.resolve(Howler.ctx.resume()).then(()=>true,()=>false);
-      return Promise.resolve(true);
+      return resume();
     }catch(error){errors++;return Promise.resolve(false)}
   }
   function sampleName(name,kind,rotate=true){
@@ -247,9 +343,12 @@ const FieldSound = (() => {
     for(const voice of [...active])voice.stop();
     last.clear();
   }
-  function play(kind,pan=0){
-    if(mute||!gesture||!allowed()||document.hidden||window.matchMedia?.('(orientation: portrait)').matches)return false;
-    const at=now(),mix=movementMix[kind],battle=combat.has(kind)||!!mix,work=Object.hasOwn(workGap,kind);
+  function play(kind,position=0){
+    if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
+    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind);
+    const rank=priority(kind,battle),sp=spatial(position,rank);
+    const inMatch=document.getElementById('main')?.classList.contains?.('hide');
+    if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
     let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
     if(!clip){
@@ -267,19 +366,20 @@ const FieldSound = (() => {
         source=emergencyBank;clip=Object.hasOwn(notes,kind)?kind:Object.hasOwn(notes,mix?.[0])?mix[0]:'select';
       }
     }
-    if(!source||source.state()!=='loaded'){dropped++;return false}
+    const override=customLayer(kind,'main');
+    if(!override&&(!source||source.state()!=='loaded')){dropped++;return false}
     if(work&&[...active].filter(v=>v.work).length>=4){
       const oldest=kind==='deposit'&&[...active].find(v=>v.work&&v.kind!=='deposit');
       if(!oldest){dropped++;return false}oldest.stop();stolen++;
     }
-    const rank=priority(kind,battle);
-    if(active.size>=16){
+    if(rank===0&&[...active].filter(v=>v.rank===0).length>=6){dropped++;return false}
+    if(active.size>=MAX_VOICES){
       let victim;
       for(const v of active)if(v.rank<=rank&&(!victim||v.rank<victim.rank))victim=v;
       if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
     }
-    last.set(kind,at);
-    const voice={battle,work,kind,rank,layers:new Set(),timers:new Set(),pending:0,stop(){
+    last.set(kind,at);lastSpatial={kind,...sp};
+    const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
       for(const timer of voice.timers)clearTimeout(timer);
       voice.timers.clear();
@@ -292,31 +392,46 @@ const FieldSound = (() => {
     }};
     active.add(voice);
     function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
-    function layer(howl,sprite,speed,level){
-      if(!active.has(voice)||mute||document.hidden||howl.state()!=='loaded'){doneIfIdle();return}
+    function layer(howl,sprite,speed,level,custom=false){
+      if(!active.has(voice)||mute||audioUnavailable()||howl.state()!=='loaded'){doneIfIdle();return}
+      if(layerCount()>=MAX_LAYERS){
+        let victim;for(const v of active)if(v!==voice&&v.rank<rank&&v.layers.size&&(!victim||v.rank<victim.rank))victim=v;
+        if(!victim){dropped++;doneIfIdle();return}victim.stop();stolen++;
+      }
       const id=howl.play(sprite);
       if(typeof id!=='number'){errors++;doneIfIdle();return}
-      const record={howl,id,level,done:()=>{
+      const record={howl,id,level:level*sp.gain,done:()=>{
         howl.off('end',record.done,id);howl.off('playerror',record.done,id);voice.layers.delete(record);doneIfIdle();
       }};
       voice.layers.add(record);
       howl.once('end',record.done,id);howl.once('playerror',record.done,id);
-      howl.rate(speed,id);howl.volume(clamp(level*volume()),id);
-      howl.stereo?.(Math.max(-.7,Math.min(.7,Number(pan)||0)),id);
-      played++;
+      howl.rate(speed,id);howl.volume(clamp(record.level*volume()),id);
+      howl.stereo?.(sp.pan,id);
+      played++;if(custom)customPlayed++;
     }
     const tail=source===bank?tails[kind]:null;
-    if(tail){
+    const schedule=(slot,fallbackLayer)=>{
+      const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
+      if(!item&&!fallbackLayer)return;
+      // Warm an override now; only play it if ready at the actual scheduled cue.
+      if(item)customSource(item.asset);
+      const delay=item?.delayMs??fallbackLayer.delay;
       voice.pending++;
       const timer=setTimeout(()=>{
         voice.timers.delete(timer);voice.pending--;
-        if(active.has(voice)){layer(source,sampleName(tail[0],kind,false),tail[1],tail[2]);doneIfIdle()}
-      },tail[3]*1000);
+        if(!active.has(voice))return;
+        const next=customLayer(kind,slot)||fallbackLayer;
+        if(next)layer(next.howl,next.sprite,next.speed,next.level,next.custom);
+        doneIfIdle();
+      },delay);
       voice.timers.add(timer);
-    }
-    layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
+    };
+    schedule('tail',tail?{howl:source,sprite:sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
+    schedule('accent',null);
+    if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
+    else layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
     doneIfIdle();
-    if(['deploy','win','deposit','cin/SU01/impact','cin/SU01/cast','sinking'].includes(kind))FieldMusic.duck(kind==='deposit'?.70:.47,kind==='deposit'?360:700);
+    const duck=duckFor(kind,rank);if(duck&&active.has(voice))FieldMusic.duck(...duck);
     return true;
   }
   function setLevels(){
@@ -324,25 +439,32 @@ const FieldSound = (() => {
     FieldMusic.refreshLevels();
   }
   function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
-    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:[...active].reduce((n,v)=>n+v.layers.size,0),played,dropped,stolen,errors,limiter:!!graph}}
-  return {prepare,unlock,play,silence,routeMusic,musicPhase,setLevels,status};
+    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
+  return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();
 const FieldMusic=(()=>{
   const key='corium_music_v17',fadeMs=1400;
   const themes={'first-light':'beyond-the-unknown','violet-tide':'violet-horizon','oxide-freight':'red-machinery',
     'sapwood-echo':'living-resonance','core-watcher':'beneath-the-core'};
   const slots=[];
-  let enabled=true,wanted=null,phase=null,awake=false,authorized=false,fade=null,frame=0,duckFrame=0,duckUntil=0,duckFrom=1,duckWeight=1;
+  let enabled=true,wanted=null,phase=null,awake=false,authorized=false,fade=null,frame=0,duckFrame=0,duckUntil=0,duckFrom=1,duckWeight=1,phaseWeight=1,phaseFrame=0,phaseMatch=null,wasBlocked=false;
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   const level=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.musicVolume??100)/100));
   const canAudio=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
   const isCurrent=slot=>slots.includes(slot)&&!!slot.howl;
   function gain(slot,weight){
     slot.weight=weight;
-    if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*(phase==='command'?.88:1)*duckWeight*weight)),slot.id);
+    if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*phaseWeight*duckWeight*weight)),slot.id);
   }
   function refreshLevels(){for(const slot of slots)gain(slot,slot.weight)}
   function cancelFade(){if(frame)cancelAnimationFrame(frame);frame=0;fade=null}
+  function phaseMix(mode){
+    if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;
+    const from=phaseWeight,to=mode==='command'?.86:1,start=performance.now();
+    FieldSound.musicPhase(mode);
+    const animate=at=>{const t=Math.min(1,Math.max(0,(at-start)/260));phaseWeight=from+(to-from)*t;refreshLevels();if(t<1&&awake)phaseFrame=requestAnimationFrame(animate);else phaseFrame=0};
+    if(awake)animate(start);else phaseWeight=to;
+  }
   function release(slot){
     const index=slots.indexOf(slot);if(index>=0)slots.splice(index,1);
     const howl=slot.howl;slot.howl=null;slot.id=null;slot.pending=false;slot.revision++;
@@ -368,7 +490,8 @@ const FieldMusic=(()=>{
   function duck(target=.55,hold=550){
     if(!awake)return;
     const start=performance.now(),from=duckWeight;
-    duckFrom=Math.min(target,duckWeight);duckUntil=Math.max(duckUntil,start+hold);
+    const continuing=duckFrame!==0&&start<duckUntil+280;
+    duckFrom=Math.max(.20,Math.min(1,target,continuing?duckFrom:1));duckUntil=Math.max(continuing?duckUntil:0,start+hold);
     if(duckFrame)cancelAnimationFrame(duckFrame);
     function animate(at){
       if(!awake){duckFrame=0;return}
@@ -421,7 +544,8 @@ const FieldMusic=(()=>{
   }
   function suspend(){
     awake=false;cancelFade();
-    if(duckFrame)cancelAnimationFrame(duckFrame);duckFrame=0;duckUntil=0;duckWeight=1;
+    if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;phaseWeight=phase==='command'?.86:1;
+    if(duckFrame)cancelAnimationFrame(duckFrame);duckFrame=0;duckUntil=0;duckWeight=1;duckFrom=1;
     for(const slot of slots){if(slot.id!=null)slot.howl?.pause(slot.id);slot.pending=false}
     refreshLevels();
   }
@@ -429,13 +553,16 @@ const FieldMusic=(()=>{
     if(gesture)authorized=true;
     if(!canAudio())return;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
-    const blocked=document.hidden||window.matchMedia?.('(orientation: portrait)').matches||(inMatch&&state?.pause);
-    if(blocked){if(awake)FieldSound.silence();suspend();return}
-    if(!enabled){suspend();return}
-    const next=inMatch?sectorFor(stage).music:'first-light',mode=inMatch?state?.phase:null;
-    const transition=awake&&wanted===next&&phase&&mode&&phase!==mode;
+    const match=inMatch&&typeof state!=='undefined'?state:null;
+    const blocked=audioUnavailable()||!!match?.pause;
+    if(blocked){if(!wasBlocked)FieldSound.silence();wasBlocked=true;suspend();return}
+    const next=inMatch?sectorFor(stage).music:'first-light',mode=match?.phase||null;
+    const transition=!wasBlocked&&phaseMatch===match&&!!match&&['command','action'].includes(phase)&&['command','action'].includes(mode)&&phase!==mode;
     const changed=mode!==phase;
-    awake=true;phase=mode;
+    wasBlocked=false;phaseMatch=match;phase=mode;
+    if(transition)FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
+    if(!enabled){suspend();return}
+    awake=true;
     if(next!==wanted&&fade)cancelFade();
     wanted=next;
     let slot=slots.find(s=>s.scene===next);
@@ -445,8 +572,8 @@ const FieldMusic=(()=>{
       slot={scene:next,weight:0,revision:0,id:null,howl:null};slots.push(slot);load(slot);
     }
     if(gesture)slot.blocked=false;
-    if(changed)FieldSound.musicPhase(mode);
-    if(transition){duck(mode==='action'?.63:.83,130);FieldSound.play(mode==='action'?'phaseUp':'phaseDown')}
+    if(changed||Math.abs(phaseWeight-(mode==='command'?.86:1))>.001&&!phaseFrame)phaseMix(mode);
+    if(transition)duck(mode==='action'?.63:.83,130);
     refreshLevels();play(slot);
   }
   function setEnabled(value,gesture=false){
@@ -454,14 +581,25 @@ const FieldMusic=(()=>{
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
     if(enabled&&gesture)FieldSound.unlock();update(gesture);
   }
-  function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
-  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,duck,refreshLevels,status};
+  function recover(){
+    if(!authorized||audioUnavailable())return;
+    for(const slot of slots)if(slot.scene===wanted)slot.blocked=false;
+    FieldSound.resume().then(()=>{if(!audioUnavailable())update()});
+    update();
+  }
+  function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
+  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,duck,refreshLevels,recover,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)FieldSound.silence();FieldMusic.update()});
-window.addEventListener('pagehide',()=>{FieldSound.silence();FieldMusic.suspend()});
-window.addEventListener('pageshow',()=>FieldMusic.update());
-window.addEventListener('resize',()=>FieldMusic.update());
+function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.suspend()}
+function restoreAudioForLifecycle(){if(!audioUnavailable())FieldMusic.recover()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAudioForLifecycle();else restoreAudioForLifecycle()});
+document.addEventListener('freeze',()=>{audioPageActive=false;stopAudioForLifecycle()});
+document.addEventListener('resume',()=>{audioPageActive=true;restoreAudioForLifecycle()});
+window.addEventListener('pagehide',()=>{audioPageActive=false;stopAudioForLifecycle()});
+window.addEventListener('pageshow',()=>{audioPageActive=true;restoreAudioForLifecycle()});
+window.addEventListener('focus',restoreAudioForLifecycle);
+window.addEventListener('resize',()=>{FieldMusic.update();restoreAudioForLifecycle()});
 if(typeof MutationObserver!=='undefined'){
   const main=document.getElementById('main');
   if(main)new MutationObserver(()=>FieldMusic.update()).observe(main,{attributes:true,attributeFilter:['class']});
@@ -478,7 +616,7 @@ function uiSound(kind){
     await unlocking;if(!mute)FieldSound.play(cue);
   },0);
 }
-globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status()})});
+globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status()}),spatial:FieldSound.spatial});
 function syncSoundPreference(){
   if(mute){pendingUiCue=null;clearTimeout(uiTimer);uiTimer=null;FieldSound.silence()}
   else uiSound('select');

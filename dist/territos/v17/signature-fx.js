@@ -96,10 +96,13 @@ const SignatureFX=(()=>{
   function response(scene,id,owner,from,amount){
     if(amount<=0)return;
     const last=receipts.get(owner)||{};
-    if((id==='C07'||id==='FU02')&&scene.elapsed-(last[id]?.at??-1)>.08)note(scene,id,'contact',from,owner,amount);
+    if((id==='C07'||id==='FU02')&&scene.elapsed-(last[id]?.at??-1)>.08){note(scene,id,'contact',from,owner,amount);audio('cin/'+id+'/contact',owner)}
     last[id]={at:scene.elapsed,src:location(from),amount};receipts.set(owner,last);
   }
-  function heal(scene,id,from,to,amount){if(amount>0)note(scene,id,'heal',from,to,amount)}
+  function heal(scene,id,from,to,amount){if(amount>0){note(scene,id,'heal',from,to,amount);audio('cin/'+id+'/heal',to)}}
+  // A confirmed hit is distinct from the cast/release animation. Area attacks
+  // already have a single zone-impact event; never duplicate that event per victim.
+  function directHit(scene,id,from,to,amount){if(amount>0&&(id==='C01'||id==='SA01'))audio('cin/'+id+'/impact',to)}
   function endZone(scene,z){
     if(!visible(z.s,z.source.side,'end'))return;
     if(['wall','grove','trap'].includes(z.effect)){note(scene,z.s.id,'end',z,z);audio('cin/'+z.s.id+'/end',z)}
@@ -547,5 +550,5 @@ const SignatureFX=(()=>{
     return {x:amplitude*Math.sin(age*97),y:amplitude*Math.sin(age*133)*.7};
   }
   const transfers=new WeakMap(),recoils=new WeakMap();
-  return {ready,observe,applied,clock,response,heal,endZone,pose,opacity,field,drawEvents,statusArt,camera};
+  return {ready,observe,applied,clock,response,heal,directHit,endZone,pose,opacity,field,drawEvents,statusArt,camera};
 })();

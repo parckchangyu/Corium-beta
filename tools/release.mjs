@@ -76,6 +76,29 @@ async function gameFiles(dir){
     'territos/v17/terrain/coastal-diorama-v4.webp','territos/v17/terrain/regional-diorama-v4.webp'
   ]:[];
   const howler=html.includes('assets/vendor/howler-2.2.4.min.js')?['assets/vendor/howler-2.2.4.min.js','assets/vendor/howler-2.2.4-LICENSE.txt']:[];
+  const soundAssets=[];
+  if(audio.includes("sfx-manifest.json")){
+    const file='assets/audio/sfx-manifest.json',manifest=JSON.parse((await regularFile(dir,file)).toString());
+    if(manifest?.schema!==1||!manifest.assets||!manifest.cues||Array.isArray(manifest.assets)||Array.isArray(manifest.cues)||Object.keys(manifest.assets).length>512||Object.keys(manifest.cues).length>384)throw Error('Invalid SFX manifest');
+    soundAssets.push(file);
+    const names=new Set();
+    for(const [id,a] of Object.entries(manifest.assets)){
+      if(!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id)||!a||!/^assets\/audio\/sfx\/[a-z0-9][a-z0-9_-]{0,95}\.(?:mp3|m4a|ogg|wav)$/.test(a.file)||
+         !digest.test(a.sha256)||typeof a.rightsRecord!=='string'||!a.rightsRecord.trim()||!Number.isFinite(a.duration)||a.duration<=0||a.duration>8)throw Error('Invalid SFX asset: '+id);
+      const bytes=await regularFile(dir,a.file);
+      if(bytes.length>8*1024*1024||hash(bytes)!==a.sha256)throw Error('Invalid SFX bytes: '+a.file);
+      names.add(a.file);
+    }
+    for(const [key,slots] of Object.entries(manifest.cues)){
+      if(!/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){0,3}$/.test(key)||!slots||typeof slots!=='object'||Array.isArray(slots))throw Error('Invalid SFX cue: '+key);
+      for(const [slot,item] of Object.entries(slots)){
+        if(!['main','tail','accent'].includes(slot)||!item||!Object.hasOwn(manifest.assets,item.asset)||
+           !Number.isFinite(item.gain)||item.gain<0||item.gain>1||!Number.isFinite(item.rate)||item.rate<.5||item.rate>2||
+           !Number.isFinite(item.delayMs)||item.delayMs<0||item.delayMs>1500||slot==='main'&&item.delayMs!==0)throw Error('Invalid SFX layer: '+key+'/'+slot);
+      }
+    }
+    soundAssets.push(...names);
+  }
   const baked=[];
   if(html.includes('<!-- native-renderer-art-v1 -->')){
     const root='assets/native-renderer/';
@@ -92,7 +115,7 @@ async function gameFiles(dir){
   const feedback=html.includes('v17/feedback.js')?['territos/v17/feedback.js']:[];
   const book=html.includes('v17/skill-book.js')?['skill-catalog.js','skill-book.js','skill-demo.js'].map(f=>'territos/v17/'+f):[];
   const cinematic=html.includes('v17/signature-fx.js')?['signature-fx.js',...['props','roots','bloom','eruption',...(html.includes('cinemaSkip')?['orbital']:[])].map(n=>'vfx/'+n+'.webp')].map(f=>'territos/v17/'+f):[];
-  return [...sourceFiles,...(html.includes('cinemaSkip')?['territos/v17/orbit-worker.js']:[]),...cinematic,...book,...feedback,...districts,...remaster,...pixi,...howler,...baked,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
+  return [...sourceFiles,...(html.includes('cinemaSkip')?['territos/v17/orbit-worker.js']:[]),...cinematic,...book,...feedback,...districts,...remaster,...pixi,...howler,...soundAssets,...baked,...expedition,...stories,...art,...packages,...motion,...scores.map(id=>'assets/audio/'+id+'.m4a')].sort();
 }
 const inheritedOreAssets = ['territos/v16/outcrops.png','territos/v17/terrain/minerals.png'];
 const legacySource = {
@@ -363,6 +386,10 @@ async function readHead(cwd,ref){
 
 export async function checkDistributionRights(release){
   const provenance=JSON.parse(await fs.readFile(new URL('../design/asset-provenance.json',import.meta.url),'utf8'));
+  for(const asset of Object.keys(release.files).filter(f=>f.startsWith('assets/audio/sfx/'))){
+    const key='dist/'+asset;
+    if(!provenance.groups.some(group=>group.files.includes(key)&&typeof group.rights==='string'&&group.rights.trim()&&group.sha256?.[key]===release.files[asset]))throw Error('Missing SFX distribution evidence for '+asset);
+  }
   const recorded=provenance.groups.find(group=>group.id==='v030-first-party-outcrops')?.sha256;
   const unknown=inheritedOreAssets.filter(asset=>!recorded?.['dist/'+asset]||recorded['dist/'+asset]!==release.files[asset]);
   if(!unknown.length)return;

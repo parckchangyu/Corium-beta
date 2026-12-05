@@ -142,11 +142,18 @@ globalThis.SkillDemo=(()=>{
     const legacy=renderer?renderer.legacyContext(c,width,height,dpr):c.getContext('2d',{alpha:true});
     if(legacy){if(!renderer)legacy.setTransform(dpr,0,0,dpr,0,0);paintScene(legacy,width,height)}
   }
-  function paintScene(g,width,height){
-    g.fillStyle='#10232c';g.fillRect(0,0,width,height);
+  function projection(width,height){
     const tall=['SU01','FA02','FB02','SB02'].includes(spec.id);
     const scale=Math.min(width/448,height/(tall?355:296));
-    const project=(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+(tall?42:19)*scale+((x-3)+(y-5))*23*scale});
+    return {scale,project:(x,y)=>({x:width/2+((x-3)-(y-5))*42*scale,y:height/2+(tall?42:19)*scale+((x-3)+(y-5))*23*scale})};
+  }
+  function audioPosition(position){
+    const width=c.clientWidth,height=c.clientHeight;if(!spec||!width||!height)return 0;
+    const p=projection(width,height).project(position.x,position.y);return {...p,width,height};
+  }
+  function paintScene(g,width,height){
+    g.fillStyle='#10232c';g.fillRect(0,0,width,height);
+    const {scale,project}=projection(width,height);
     if(type()==='evade')pickDirection=(x,y)=>{
       for(const p of neighbors(actor.x,actor.y)){
         const at=project(p.x,p.y);
@@ -226,5 +233,5 @@ globalThis.SkillDemo=(()=>{
   addEventListener('resize',()=>{if(spec&&state)paint()});
   addEventListener('corium-pixi-ready',()=>{if(spec&&state)paint()});
   addEventListener('pagehide',()=>{globalThis.CoriumPixi?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
-  return {mount,play,reset,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
+  return {mount,play,reset,audioPosition,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
 })();
