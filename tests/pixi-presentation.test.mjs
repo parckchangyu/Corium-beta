@@ -89,3 +89,24 @@ test('native VFX recipe coverage, particle budget and enemy trap visibility',()=
   v.reset({particles:false});v.draw('skills',e,[item('SU01')],.3);assert.equal(v.stats().vfxParticles,0);assert.ok(v.stats().vfxDraws>0);
   v.reset();assert.equal(v.draw('zone',e,{id:'SB02',effect:'trap',side:1,x:2,y:2,until:8,duration:8},.3),null);
 });
+
+
+test('GPU presentation reclaims unused vector pools without destroying active nodes',()=>{
+  const destroyed=[];
+  class Graphics {
+    clear(){return this} poly(){return this} fill(){return this}
+    destroy(){destroyed.push(this)}
+  }
+  const stage={children:[],removeChildren(){this.children=[]},addChild(node){this.children.push(node)}};
+  const app={stage,renderer:{render(){}}};
+  const transform={a:1,b:0,c:0,d:1,e:0,f:0};
+  const g={canvas:{width:128,height:128},getTransform(){return transform},save(){},restore(){},setTransform(){},clearRect(){},globalAlpha:1,globalCompositeOperation:'source-over',filter:'none',fillStyle:'#ffffff',shadowBlur:0,shadowOffsetX:0,shadowOffsetY:0,fillRect(){}};
+  const gpu=vm.runInNewContext(code('pixi-compositor.js')+';CoriumGpuDraw');
+  const renderer=gpu.create({Graphics},app);
+  let first=renderer.begin(g,128,128);first.ctx.fillRect(0,0,12,12);first.append({});first.ctx.fillRect(20,20,12,12);first.finish();
+  for(let i=2;i<=360;i++){const f=renderer.begin(g,128,128);f.ctx.fillRect(0,0,12,12);f.finish()}
+  assert.equal(destroyed.length,1);
+  assert.equal(stage.children.length,1);
+  assert.notEqual(stage.children[0],destroyed[0]);
+  renderer.destroy();assert.equal(destroyed.length,2);
+});
