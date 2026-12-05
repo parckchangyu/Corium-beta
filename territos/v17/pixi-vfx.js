@@ -190,7 +190,24 @@ globalThis.CoriumPixiVfx=(()=>{
     }
     function local(p,e,kind,d,time){
       const fleet=fleets[d.faction]||fleets.union,ink=fleet[0],edge=fleet[1];
-      if(kind==='ship-wake'){
+      if(kind==='hud-shade'){
+        const rect=(x,y,w,h,c,a)=>p.poly([{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}],c,a);
+        const strips=32;
+        for(let i=0;i<strips;i++){
+          const t=i/strips,alpha=1-(i+.5)/strips;
+          rect(d.w*.17*t,0,d.w*.17/strips,d.h,0x061720,alpha*85/255);
+          rect(0,d.h*.19*t,d.w,d.h*.19/strips,0x051320,alpha*184/255);
+          rect(0,d.h-d.h*.15*(t+1/strips),d.w,d.h*.15/strips,0x071922,alpha*122/255);
+        }
+      }else if(kind==='outcome-glow'){
+        const q={x:d.x,y:d.y},steps=16;
+        // Nested polygons approximate the previous linear radial opacity falloff.
+        for(let i=0;i<steps;i++){
+          const r=d.r*(1-i/steps),a=d.alpha/steps;
+          const pts=Array.from({length:32},(_,j)=>({x:q.x+r*Math.cos(j*TAU/32),y:q.y+r*Math.sin(j*TAU/32)}));
+          p.poly(pts,d.color,a/(1-a*i));
+        }
+      }else if(kind==='ship-wake'){
         if(d.reduced||!decor)return;
         for(const q of d.items){const t=q.f,w=Math.sin(t*Math.PI);if(d.overSea)p.arc(q,4+20*t,.1,2.85,0xb9eeee,1.45,(.11+.17*d.thrust)*w,.4);else p.particle(offset(q,-(5+26*d.thrust)*t,6*t),0xdbc8ae,3+t*3,1.7,.4*w);
           if(d.worn>.35)p.particle(offset(q,t*11,-37-21*t),0x383b43,6+t*11,6+t*11,.2*d.worn*w)}
@@ -207,7 +224,7 @@ globalThis.CoriumPixiVfx=(()=>{
     function draw(kind,e,data,time){
       if(used>=96)throw Error('Native VFX layer budget exceeded');
       const prior=draws+count,l=layer(),p=painter(l,e);
-      switch(kind){case 'combat':combat(p,e,data,time);break;case 'skills':for(const item of data)event(p,e,item,time);break;case 'field':field(p,e,data,time);break;case 'zone':zone(p,e,data,time);break;case 'status':status(p,e,data,time);break;case 'passive':passive(p,e,data,time);break;case 'region':region(p,e,data,time);break;case 'mine-ground':mine(p,e,data,time,true);break;case 'mine-spark':mine(p,e,data,time,false);break;case 'ambient':ambient(p,e,data,time);break;case 'ship-wake':case 'ship-plume':case 'ship-flare':case 'ship-fragments':case 'ship-sink':case 'mining-chips':case 'ore-transfer':case 'death-fragments':local(p,e,kind,data,time);break;default:throw Error('Unknown native VFX pass '+kind)}
+      switch(kind){case 'combat':combat(p,e,data,time);break;case 'skills':for(const item of data)event(p,e,item,time);break;case 'field':field(p,e,data,time);break;case 'zone':zone(p,e,data,time);break;case 'status':status(p,e,data,time);break;case 'passive':passive(p,e,data,time);break;case 'region':region(p,e,data,time);break;case 'mine-ground':mine(p,e,data,time,true);break;case 'mine-spark':mine(p,e,data,time,false);break;case 'ambient':ambient(p,e,data,time);break;case 'hud-shade':case 'outcome-glow':case 'ship-wake':case 'ship-plume':case 'ship-flare':case 'ship-fragments':case 'ship-sink':case 'mining-chips':case 'ore-transfer':case 'death-fragments':local(p,e,kind,data,time);break;default:throw Error('Unknown native VFX pass '+kind)}
       if(draws+count===prior){used--;return null}passes.add(kind);return l.root;
     }
     function stats(){return {...statsEmpty(),vfxLayers:used,vfxParticles:count,vfxDraws:draws,vfxSkills:[...skills],vfxPasses:[...passes]}}

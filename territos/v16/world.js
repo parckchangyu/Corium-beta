@@ -309,6 +309,7 @@ const TerritosWorld = (() => {
   // These three strips reproduce the fixed HUD shading without a full-screen CSS repaint.
   let hudEdges;
   function shadeEdges(g,w,h){
+    if(globalThis.CoriumPixi?.drawLocalVfx(g,'hud-shade',{w,h},0))return;
     if(!hudEdges){
       hudEdges=['#06172055','#051320b8','#0719227a'].map((color,i)=>{
         const image=document.createElement('canvas');
@@ -616,9 +617,12 @@ const TerritosWorld = (() => {
         const age=t-i*.18;if(age<0||age>.67)continue;
         const f=age/.67,dx=sunk?(i-1)*33*s:0,x=anchor.x+dx,y=anchor.y-(sunk?11+i*4:4)*s;
         const r=(sunk?32:ore?43:18)*s,ink=sunk?'255,165,99':ore?'223,153,255':'255,212,132';
-        const glow=g.createRadialGradient(x,y,0,x,y,r);
-        glow.addColorStop(0,'rgba('+ink+','+(.65*(1-f))+')');glow.addColorStop(1,'rgba('+ink+',0)');
-        g.fillStyle=glow;g.fillRect(x-r,y-r,2*r,2*r);
+        const color=sunk?0xffa563:ore?0xdf99ff:0xffd484;
+        if(!globalThis.CoriumPixi?.drawLocalVfx(g,'outcome-glow',{x,y,r,color,alpha:.65*(1-f)},t)){
+          const glow=g.createRadialGradient(x,y,0,x,y,r);
+          glow.addColorStop(0,'rgba('+ink+','+(.65*(1-f))+')');glow.addColorStop(1,'rgba('+ink+',0)');
+          g.fillStyle=glow;g.fillRect(x-r,y-r,2*r,2*r);
+        }
         g.strokeStyle='rgba('+ink+','+(.85*(1-f))+')';g.lineWidth=(sunk?2.4:1.8)*s;
         g.beginPath();g.ellipse(x,y,r*(.2+f),r*.36*(.2+f),0,0,2*Math.PI);g.stroke();
         if(sunk)for(let n=0;n<6;n++){
