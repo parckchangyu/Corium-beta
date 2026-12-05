@@ -7,17 +7,19 @@ import math
 import random
 from PIL import Image, ImageDraw, ImageFilter
 
-TILE=100
-PAD=2
+TILE=192
+PAD=4
 STRIDE=TILE+2*PAD
 COLS=8
 VARIANTS=4
 VIEWS=32
-CELL=64
+HEADINGS_PER_PAGE=16
+PAGES=VIEWS//HEADINGS_PER_PAGE
+CELL=128
 DETAIL_VARIANTS=3
 KINDS=("stone","turf","sand","grass")
-ANCHOR=(32,40)
-DENSITY=2
+ANCHOR=(64,80)
+DENSITY=4
 # Art-directed, connected patches rather than random checkerboards.
 # Nine shared corner samples per row, eight-by-eight terrain cells.
 LAYOUTS=(
@@ -65,7 +67,7 @@ def tile_bank(guide):
     grain=source.load()
     coarse=periodic_noise(605,5)
     medium=periodic_noise(130,13)
-    fine=periodic_noise(206,35)
+    fine=periodic_noise(206,57)
     # Shared texture noise and exact endpoint sampling guarantee matching seams.
     basis=[]
     for y in range(TILE):
@@ -87,14 +89,22 @@ def tile_bank(guide):
                 # Offset only the transition, not the uniform sand/grass cores.
                 transition=math.sin(math.pi*clamp(base))
                 field.append(clamp(base+transition*(.15*a+.085*b+.034*n+.12*variantNoise(u,v)*smooth(edge*6))))
+            # A shallow turf relief field makes a grass-to-soil transition
+            # look like a cut edge with a lit cap, not a painted color patch.
+            # It is visual material only: the collision plane never moves.
+            heights=[smooth((f-.57)/.105) for f in field]
             pixels=[]
             for index,(u,v,edge,a,b,n,gr) in enumerate(basis):
                 x,y=index%TILE,index//TILE;f=field[index]
                 # The low earth bank has a highlight on the lit side and a
                 # narrow occlusion shadow below it. Direction is world-fixed.
-                dx=field[y*TILE+min(TILE-1,x+2)]-field[y*TILE+max(0,x-2)]
-                dy=field[min(TILE-1,y+2)*TILE+x]-field[max(0,y-2)*TILE+x]
-                bankLight=clamp((dx+dy*.65)*8,-.85,.85)*smooth(edge*13)
+                dx=field[y*TILE+min(TILE-1,x+4)]-field[y*TILE+max(0,x-4)]
+                dy=field[min(TILE-1,y+4)*TILE+x]-field[max(0,y-4)*TILE+x]
+                hx=heights[y*TILE+min(TILE-1,x+5)]-heights[y*TILE+max(0,x-5)]
+                hy=heights[min(TILE-1,y+5)*TILE+x]-heights[max(0,y-5)*TILE+x]
+                lit=clamp((hx+hy*.68)*1.9,-1,1)
+                seamFade=smooth(edge*17)
+                bankLight=clamp((dx+dy*.65)*8,-.85,.85)*seamFade
                 variation=variantNoise(u,v)*smooth(edge*8)
                 shade=round(clamp(2+.82*a+.65*b+.42*n+.62*gr+.48*variation+bankLight,0,4))
                 if f<.38:
@@ -107,22 +117,39 @@ def tile_bank(guide):
                     color=rgb_mix(EARTH[shade],TURF[shade],smooth((f-.57)/.09))
                 else:
                     color=TURF[shade]
+                # Dark earth lip beneath the grass and warm edge highlights.
+                # Fade to zero at shared boundaries to retain exact seam texels.
+                side=smooth((f-.53)/.045)*(1-smooth((f-.615)/.045))
+                cap=smooth((f-.62)/.025)*(1-smooth((f-.69)/.04))
+                if side>0 and seamFade>0:
+                    earthLip=(104,82,52) if lit<.25 else (151,125,76)
+                    color=rgb_mix(color,earthLip,side*seamFade*(.36+.22*abs(lit)))
+                if cap>0 and seamFade>0:
+                    capInk=(165,166,97) if lit>.03 else (74,92,43)
+                    color=rgb_mix(color,capInk,cap*seamFade*(.24+.26*abs(lit)))
                 pixels.append(color)
             tile=Image.new("RGB",(TILE,TILE));tile.putdata(pixels)
             d=ImageDraw.Draw(tile)
             rng=random.Random(3307+mask*709+variant*313)
-            # Small two-tone grit and turf blade clusters leave the outer eight
-            # pixels untouched. These are ground texture, not blocking objects.
-            for _ in range(42):
-                x,y=rng.randrange(9,TILE-9),rng.randrange(9,TILE-9)
+            # Readable pixel clusters, not tiny single-pixel noise. Blades
+            # have shaded bases and lit tips; sand has small flat grit.
+            # Keep a twelve-pixel safe band so exact shared edges survive.
+            for _ in range(108):
+                x,y=rng.randrange(13,TILE-13),rng.randrange(13,TILE-13)
                 f=field[y*TILE+x]
                 c=tile.getpixel((x,y))
-                if f>.66 and rng.random()<.48:
-                    d.line([(x,y),(x+1,y-2),(x+1,y-3)],fill=rgb_mix(c,(59,76,42),.55))
-                    d.point((x,y-2),fill=rgb_mix(c,(179,184,112),.40))
+                if f>.65:
+                    for k in range(rng.randrange(2,5)):
+                        xx=x+rng.randrange(-3,4);yy=y+rng.randrange(-2,3)
+                        rise=rng.randrange(3,8);bend=rng.randrange(-2,3)
+                        d.line([(xx+1,yy+1),(xx+bend,yy-rise)],fill=rgb_mix(c,(46,66,34),.48),width=2)
+                        d.line([(xx,yy),(xx+bend,yy-rise)],fill=rgb_mix(c,(175,182,101),.42),width=1)
+                elif rng.random()<.24:
+                    r=rng.randrange(2,5)
+                    d.polygon([(x-r,y),(x-r+1,y-2),(x+r-1,y-2),(x+r,y),(x+r-2,y+2),(x-r+1,y+2)],fill=rgb_mix(c,(98,82,62),.43))
+                    d.line([(x-r+1,y-2),(x+r-1,y-2)],fill=rgb_mix(c,(222,209,165),.51),width=1)
                 else:
-                    d.point((x,y),fill=rgb_mix(c,(82,70,53),.35))
-                    d.point((x,y-1),fill=rgb_mix(c,(228,210,162),.34))
+                    d.line([(x,y),(x+rng.randrange(1,4),y)],fill=rgb_mix(c,(99,85,57),.27),width=1)
             bank.append(tile.convert("RGBA"))
     # Compare all possible matching edge endpoints, across all art variants.
     # The actual saved pixels, not just mask metadata, must match.
@@ -203,7 +230,30 @@ def pixel_detail(kind,variant,heading):
                 face(p,shade(color,p))
             p=[upper[i],upper[j],peak]
             face(p,shade(color,p))
-    def blades(x,y,count,height,color):
+    def turf_shelf():
+        # A tiny irregular sod island, with a brown soil side and a green
+        # upper surface. This geometry is rendered into all 32 sprite views.
+        angles=[i*math.tau/9+.28 for i in range(9)]
+        outline=[(math.cos(a)*(.125+rng.random()*.018),math.sin(a)*(.112+rng.random()*.021)) for a in angles]
+        bottom=[(x,y,0) for x,y in outline]
+        edge=[(x*.98,y*.98,2.4+rng.random()*.45) for x,y in outline]
+        top=[(x*.86,y*.86,3.3+rng.random()*.35) for x,y in outline]
+        for i in range(len(outline)):
+            j=(i+1)%len(outline)
+            if pt(bottom[j])[0]<pt(bottom[i])[0]:
+                p=[bottom[i],bottom[j],edge[j],edge[i]]
+                face(p,shade((125,96,65),p))
+                p=[edge[i],edge[j],top[j],top[i]]
+                face(p,shade((93,115,51),p))
+            p=[top[i],top[j],(0,0,3.65)]
+            face(p,shade((137,153,74),p))
+        # Rim blades interrupt the straight cap silhouette and reveal volume.
+        for i,(x,y) in enumerate(outline):
+            if (i+variant)%2==0:blades(x*.68,y*.68,3,5.6,(120,147,65),base_z=2.7)
+        blades(-.03,-.018,6,5.3,(144,157,76),base_z=3.0)
+        blades(.05,.03,4,4.4,(125,147,65),base_z=2.8)
+
+    def blades(x,y,count,height,color,base_z=0):
         for i in range(count):
             bx=x+rng.uniform(-.035,.035);by=y+rng.uniform(-.035,.035)
             a=rng.random()*math.tau
@@ -211,10 +261,10 @@ def pixel_detail(kind,variant,heading):
             w=.012+rng.random()*.012
             h=height*(.60+rng.random()*.43)
             bend=.045+rng.random()*.030
-            l=(bx-dy*w,by+dx*w,0)
-            r=(bx+dy*w,by-dx*w,0)
-            mid=(bx+dx*bend*.45,by+dy*bend*.45,h*.65)
-            tip=(bx+dx*bend,by+dy*bend,h)
+            l=(bx-dy*w,by+dx*w,base_z)
+            r=(bx+dy*w,by-dx*w,base_z)
+            mid=(bx+dx*bend*.45,by+dy*bend*.45,base_z+h*.65)
+            tip=(bx+dx*bend,by+dy*bend,base_z+h)
             face([l,r,mid],(*rgb_mix(color,(52,74,37),.27),255))
             face([l,mid,tip],(*rgb_mix(color,(194,193,117),.35),255))
             face([r,tip,mid],(*rgb_mix(color,(67,91,41),.18),255))
@@ -230,19 +280,34 @@ def pixel_detail(kind,variant,heading):
         pebble(.076,.043,.040,2.3,(181,167,143),.3)
         pebble(-.079,.052,.028,1.6,(151,144,126),.67)
     elif kind=="turf":
-        pebble(0,0,.116,2.5,(117,129,68),.25)
-        blades(-.018,-.015,5,4.3,(119,143,66))
-        blades(.042,.036,3,3.5,(138,151,75))
+        turf_shelf()
     elif kind=="sand":
         pebble(0,0,.122,1.9+variant*.3,(190,165,117),.19)
         pebble(-.064,.043,.036,1.2,(172,151,116),.55)
         pebble(.077,-.025,.025,.9,(186,165,122),.45)
     else:
-        blades(-.035,-.014,7,6.4,(110,137,59))
-        blades(.044,.036,5,4.8,(131,147,68))
+        blades(-.044,-.018,9,7.6,(110,137,59))
+        blades(.044,.036,7,5.8,(131,147,68))
+        blades(.02,-.053,3,5.0,(148,161,78))
     d=ImageDraw.Draw(im)
     for _,points,color in sorted(faces,key=lambda f:f[0]):
-        d.polygon([pt(v) for v in points],fill=color)
+        polygon=[pt(v) for v in points]
+        d.polygon(polygon,fill=color)
+        # Small hard-edged rock/soil grain is authored at the new density.
+        # Confine it to the face mask so it cannot create stray alpha pixels.
+        if kind in ("stone","sand","turf"):
+            x0=max(1,min(p[0] for p in polygon));x1=min(CELL-2,max(p[0] for p in polygon))
+            y0=max(1,min(p[1] for p in polygon));y1=min(CELL-2,max(p[1] for p in polygon))
+            if x1-x0>=3 and y1-y0>=3:
+                mask=Image.new("1",(x1-x0+1,y1-y0+1))
+                ImageDraw.Draw(mask).polygon([(x-x0,y-y0) for x,y in polygon],fill=1)
+                # Separate paint RNG: geometry remains the same at every heading.
+                grain=random.Random(1207+variant*19+sum(color[:3])+round(sum(v[2] for v in points)*7))
+                for _ in range(min(28,(x1-x0)*(y1-y0)//19)):
+                    x=grain.randrange(x0,x1+1);y=grain.randrange(y0,y1+1)
+                    if mask.getpixel((x-x0,y-y0)):
+                        delta=grain.choice((-14,-9,8,12))
+                        d.point((x,y),fill=tuple(int(clamp(v+delta,0,255)) for v in color[:3])+(255,))
     return im
 
 def prepare(folder,guide,save):
@@ -251,17 +316,18 @@ def prepare(folder,guide,save):
     for i,tile in enumerate(bank):
         extrude(atlas,tile,(i%COLS)*STRIDE,(i//COLS)*STRIDE,PAD)
     save(atlas,folder,"quay-tiles.webp")
-    details=Image.new("RGBA",(VIEWS*CELL,len(KINDS)*DETAIL_VARIANTS*CELL))
+    details=[Image.new("RGBA",(HEADINGS_PER_PAGE*CELL,len(KINDS)*DETAIL_VARIANTS*CELL)) for _ in range(PAGES)]
     for k,kind in enumerate(KINDS):
         for variant in range(DETAIL_VARIANTS):
             for heading in range(VIEWS):
                 sprite=pixel_detail(kind,variant,heading)
-                # Reject clipping rather than quietly slicing off geometry.
                 box=sprite.getbbox()
                 if not box or box[0]<1 or box[1]<1 or box[2]>CELL-1 or box[3]>CELL-1:
                     raise ValueError("Clipped coastal detail "+str((kind,variant,heading,box)))
-                details.paste(sprite,(heading*CELL,(k*DETAIL_VARIANTS+variant)*CELL))
-    save(details,folder,"quay-detail.webp")
+                page,col=divmod(heading,HEADINGS_PER_PAGE)
+                details[page].paste(sprite,(col*CELL,(k*DETAIL_VARIANTS+variant)*CELL))
+    for page,image in enumerate(details):
+        save(image,folder,"quay-detail"+("-b" if page else "")+".webp")
     layouts=[layout_ids(stage) for stage in range(1,6)]
     for stage,ids in enumerate(layouts,1):
         # The old top mesh now uses an edge-extended assembly of the SAME tiles
@@ -269,15 +335,16 @@ def prepare(folder,guide,save):
         playable=Image.new("RGBA",(8*TILE,8*TILE))
         for i,frame in enumerate(ids):
             playable.paste(bank[frame],(i%8*TILE,i//8*TILE))
-        rim=60
+        rim=round(TILE*.6)
         board=Image.new("RGBA",(8*TILE+2*rim,8*TILE+2*rim))
         extrude(board,playable,0,0,rim)
         save(board,folder,f"board-{stage:02}.webp")
         save(board.resize((896,896),Image.Resampling.NEAREST),folder,f"ground-{stage:02}.webp")
-    catalog={"schema":1,"tile":{"size":TILE,"padding":PAD,"columns":COLS,"variants":VARIANTS,
-            "width":atlas.width,"height":atlas.height,"layouts":layouts},
+    catalog={"schema":2,"tile":{"size":TILE,"padding":PAD,"columns":COLS,"variants":VARIANTS,
+            "width":atlas.width,"height":atlas.height,"boardWidth":8*TILE+2*rim,"layouts":layouts},
             "detail":{"cell":CELL,"views":VIEWS,"variants":DETAIL_VARIANTS,"kinds":KINDS,
-                      "anchor":ANCHOR,"density":DENSITY,"width":details.width,"height":details.height}}
+                      "anchor":ANCHOR,"density":DENSITY,"pages":PAGES,"headingsPerPage":HEADINGS_PER_PAGE,
+                      "width":details[0].width,"height":details[0].height}}
     (folder/"quay-tileset.json").write_text(json.dumps(catalog,separators=(",",":"))+"\n",encoding="utf-8")
     print("Coastal game art: 64 edge-validated tiles, 384 directional detail sprites, 5 layouts")
     return catalog

@@ -232,6 +232,7 @@ test('world-projected coastal water has a stable tile origin and covers the view
 test('coastal water scrolls independently, respects reduced motion and removes ramps only at the coast',()=>{
   const {waterMotion,berthRamps}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
   const a=waterMotion(0,384,384),b=waterMotion(2,384,384);
+  const hi=waterMotion(2,768,768);assert.equal(hi.x,b.x*2);assert.equal(hi.y,b.y*2);
   assert.notEqual(a.x,b.x);assert.notEqual(a.y,b.y);assert.notEqual(a.foamAlpha,b.foamAlpha);
   for(const t of [-5,0,1,5000]){
     const q=waterMotion(t,384,384);assert.ok(q.x>=0&&q.x<384&&q.y>=0&&q.y<384);
@@ -265,6 +266,7 @@ test('coastal production atlas validates all shared corner seams and selects 32 
   const {validateCoastalCatalog,detailHeading,detailFrame}=vm.runInNewContext(code('pixi-map.js')+';CoriumPixi',{URLSearchParams,location:{search:''}}).artGeometry;
   const c=JSON.parse(readFileSync(new URL('../dist/assets/native-renderer/quay-tileset.json',import.meta.url),'utf8'));
   assert.ok(validateCoastalCatalog(c));
+  assert.equal(c.tile.size,192);assert.equal(c.detail.cell,128);assert.equal(c.detail.pages,2);
   assert.equal(new Set(c.tile.layouts.map(row=>row.join('/'))).size,5);
   assert.ok(c.tile.layouts.every(row=>new Set(row).size>12));
   const wrong=JSON.parse(JSON.stringify(c));wrong.tile.layouts[0][0]=63;
@@ -272,6 +274,6 @@ test('coastal production atlas validates all shared corner seams and selects 32 
   for(const [rotation,heading] of [[0,0],[1,8],[2,16],[3,24],[4,0],[-1,24],[.5,4]])assert.equal(detailHeading(rotation),heading);
   for(const type of c.detail.kinds)for(let seed=0;seed<3;seed++)for(let h=0;h<32;h++){
     const f=detailFrame({type,seed},c.detail,h);
-    assert.ok(f.x>=0&&f.x+64<=2048&&f.y>=0&&f.y+64<=768);
+    assert.ok(f.page===Math.floor(h/16)&&f.x>=0&&f.x+128<=2048&&f.y>=0&&f.y+128<=1536);
   }
 });

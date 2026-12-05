@@ -260,13 +260,14 @@ test('launch view holds the wide shot and eases to the exact interactive floor',
   assert.ok(Math.abs(fit.y-((34+390-30)*.5-32*fit.scale)-13.65)<1e-8);
   assert.equal(run("TerritosWorld.presentationZoom(TerritosWorld.camera(W,H),.2,null)"),1.42);
   run("setZoom(2.25)");assert.equal(run("currentZoom()"),2.25);
+  run("setZoom(99)");assert.equal(run("currentZoom()"),2.60);
   run("setZoom(.01)");assert.equal(run("currentZoom()"),1.42);
   assert.equal(run("battleRenderRatio(844,390,3,'low')"),1);
   assert.ok(run("battleRenderRatio(844,390,3,'normal')")>1.8);
-  assert.ok(run("844*390*battleRenderRatio(844,390,3,'normal')**2")<=1200000.01);
+  assert.ok(run("844*390*battleRenderRatio(844,390,3,'normal')**2")<=1350000.01);
   assert.equal(run("battleRenderRatio(844,390,1,'normal')"),1);
   for(const site of [0,1,2,3]){
-    run(`state.site=[${site},${(site+2)%4}];cam.pixelRatio=1.83;cam.dx=12.4;cam.dy=-7.2;setZoom(1.85)`);
+    run(`state.site=[${site},${(site+2)%4}];cam.pixelRatio=1.83;cam.dx=12.4;cam.dy=-7.2;setZoom(2.60)`);
     assert.ok(run(`(()=>{const e=viewEnv();for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=e.gridPoint(x,y),q=e.pickGrid(p.x,p.y);if(q.x!==x||q.y!==y)return false}return true})()`));
   }
 });

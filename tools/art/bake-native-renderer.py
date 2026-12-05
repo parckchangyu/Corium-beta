@@ -271,10 +271,10 @@ def coastal_ground(source,stage):
 def coastal_water(source):
     import random
     rng=random.Random(120203)
-    size=(384,384)
+    size=(768,768)
     guide=source.convert("RGB").resize(size,Image.Resampling.BILINEAR)
-    ripple=coastal_noise(rng,size,96)
-    coarse=coastal_noise(rng,size,28)
+    ripple=coastal_noise(rng,size,192)
+    coarse=coastal_noise(rng,size,56)
     palette=[(8,44,70),(10,57,83),(13,71,94),(18,87,105),(25,106,120),(37,126,132),(61,151,150)]
     values=[]
     for (r,g,b),a,n in zip(guide.getdata(),coarse.getdata(),ripple.getdata()):
@@ -283,50 +283,57 @@ def coastal_water(source):
     im=Image.new("RGB",size)
     im.putdata(values)
     d=ImageDraw.Draw(im)
-    for _ in range(210):
-        x,y=rng.randrange(5,376),rng.randrange(5,376)
+    for _ in range(720):
+        x,y=rng.randrange(10,744),rng.randrange(10,744)
         if im.getpixel((x,y))[1]>80:
-            d.line([(x,y),(x+rng.randrange(2,6),y)],fill=rng.choice([(67,156,155),(45,133,141),(104,182,177)]))
-    # Broken crests remain visible even on a compact landscape display.
-    for _ in range(100):
-        x,y=rng.randrange(12,350),rng.randrange(12,370)
-        length=rng.randrange(9,24)
+            d.line([(x,y),(x+rng.randrange(4,13),y)],fill=rng.choice([(67,156,155),(45,133,141),(104,182,177)]),width=rng.choice((1,2)))
+    # Newly drawn broken wave crests at the doubled texel density.
+    for _ in range(220):
+        x,y=rng.randrange(24,708),rng.randrange(24,740)
+        length=rng.randrange(18,49)
         if im.getpixel((x,y))[1]>65:
-            d.line([(x,y),(x+length//3,y-1),(x+length-4,y-1),(x+length,y)],fill=(48,129,139),width=2)
-            d.line([(x+2,y-1),(x+length//3,y-2),(x+length-6,y-2)],fill=(91,173,171),width=1)
+            d.line([(x,y),(x+length//3,y-2),(x+length-8,y-2),(x+length,y)],fill=(48,129,139),width=3)
+            d.line([(x+4,y-2),(x+length//3,y-4),(x+length-12,y-4)],fill=(91,173,171),width=2)
     return seamless_water(im.convert("RGBA"))
 
 def coastal_wall(source):
-    # Keep the existing authored cliff appearance, but use the correct wide
-    # sidewall aspect and sharper pixel clusters rather than one stretched
-    # square. Four varied consecutive sections, blended only at their seams.
+    # Native 384px authored rock source, cropped into four 256px sections.
+    # Remap the original orange rock to the coastal tan/gray palette and
+    # render new fine strata, small ledges and a broken exposed-soil lip.
     import random
-    rng=random.Random(120204)
+    rng=random.Random(120207)
     small=source.convert("RGB").filter(ImageFilter.MedianFilter(3))
-    width,height=512,128
+    width,height=1024,256
     im=Image.new("RGB",(width,height))
     for i in range(4):
-        offset=(i*29)%64
-        # Circular sampling retains the rock palette and irregular strata.
-        section=Image.new("RGB",(128,128))
-        section.paste(small.crop((offset,0,128,128)),(0,0))
-        if offset:
-            section.paste(small.crop((0,0,offset,128)),(128-offset,0))
+        ox=(i*43)%129;oy=(i*31)%129
+        section=small.crop((ox,oy,ox+256,oy+256))
         if i%2:section=section.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        im.paste(section,(i*128,0))
-    # Reduce the old compression artifacts and add small exposed-rock accents.
-    im=im.quantize(colors=48,dither=Image.Dither.NONE).convert("RGB")
+        im.paste(section,(i*256,0))
+    palette=((60,54,55),(79,72,70),(99,89,83),(120,108,93),(142,128,106),(167,148,119),(190,171,137))
+    fine=coastal_noise(rng,(width,height),180)
+    data=[]
+    for (r,g,b),noise in zip(im.getdata(),fine.getdata()):
+        lum=.299*r+.587*g+.114*b
+        shade=round((lum-40)/24+(noise-128)/115)
+        data.append(palette[max(0,min(6,shade))])
+    im.putdata(data)
     d=ImageDraw.Draw(im)
-    for x in range(width):
-        if x%128<2 and x>2:
-            for y in range(height):
-                a=im.getpixel((x-2,y));b=im.getpixel((min(width-1,x+2),y))
-                d.point((x,y),fill=tuple(round((p+q)/2) for p,q in zip(a,b)))
-    for _ in range(820):
+    # Exposed soil just below the surface, interrupted irregularly by rock.
+    lip=[(x,12+round(5*math.sin(x*.048)+3*math.sin(x*.12))) for x in range(0,width,4)]
+    lip.append((width-1,12))
+    d.polygon([(0,0),(width-1,0),*reversed(lip)],fill=(157,130,88))
+    d.line(lip,fill=(103,85,64),width=3)
+    d.line([(x,max(0,y-3)) for x,y in lip],fill=(183,155,111),width=2)
+    for _ in range(4200):
         x,y=rng.randrange(width),rng.randrange(2,height-2)
-        rgb=im.getpixel((x,y))
-        step=rng.choice([-9,-5,8,13])
+        rgb=im.getpixel((x,y));step=rng.choice((-12,-7,8,14))
         d.point((x,y),fill=tuple(clamp(v+step) for v in rgb))
+    for x in range(256,width,256):
+        for y in range(18,height):
+            a=im.getpixel((x-2,y));b=im.getpixel((x+2,y))
+            d.point((x-1,y),fill=tuple(round((p*2+q)/3) for p,q in zip(a,b)))
+            d.point((x,y),fill=tuple(round((p+q*2)/3) for p,q in zip(a,b)))
     return im.convert("RGBA")
 
 def terrain(folder):
@@ -337,7 +344,7 @@ def terrain(folder):
     coastal_art = read(ART / "coastal-materials-remaster-v1.webp")
     assert coastal_art.size == (256,256)
     sand = crop(coastal_art,0,0,128,128)
-    cliff = coastal_wall(crop(coastal_art,128,0,128,128))
+    cliff = coastal_wall(crop(shore,384,0,384,384))
     ocean = coastal_water(crop(coastal_art,0,128,128,128))
     timber = crop(coastal_art,128,128,128,128)
     boards = read(ART / "regional-diorama-v4.webp")
