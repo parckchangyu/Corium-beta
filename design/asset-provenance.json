@@ -11,6 +11,36 @@
   ],
   "groups": [
     {
+      "id": "native-renderer-glyphs",
+      "generated": true,
+      "files": [
+        "dist/assets/native-renderer/glyph-*-fill.webp",
+        "dist/assets/native-renderer/glyph-*-stroke.webp"
+      ],
+      "source": "tools/art/bake-native-renderer.py · bundled PretendardVariable.woff2",
+      "rights": "기존 Pretendard SIL Open Font License 1.1 · 글리프 래스터 텍스처",
+      "prompt": null,
+      "use": "GPU sprite glyphs and baked outlines; no runtime Canvas text rasterization"
+    },
+    {
+      "id": "native-renderer-terrain",
+      "generated": true,
+      "files": [
+        "dist/assets/native-renderer/*-edge.webp",
+        "dist/assets/native-renderer/*-floor.webp",
+        "dist/assets/native-renderer/*-wall.webp",
+        "dist/assets/native-renderer/*-dock.webp",
+        "dist/assets/native-renderer/*-objects.webp",
+        "dist/assets/native-renderer/quay-sky.webp",
+        "dist/assets/native-renderer/ground-*.webp",
+        "dist/assets/native-renderer/board-*.webp"
+      ],
+      "source": "tools/art/bake-native-renderer.py · existing CORIUM terrain atlases",
+      "rights": "기존 프로젝트 생성·가공 원화의 빌드 파생 텍스처",
+      "prompt": null,
+      "use": "Immutable stage textures prepared before browser startup"
+    },
+    {
       "id": "v1200-pixi-diorama-materials",
       "files": [
         "dist/territos/v17/terrain/coastal-diorama-v4.webp",
