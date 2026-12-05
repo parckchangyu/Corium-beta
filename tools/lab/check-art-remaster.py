@@ -65,7 +65,7 @@ def run(page, base, output, require_pixi=False):
     if require_pixi:
         # Run the independent recipe gallery in a different JS realm before creating
         # the real game renderer. Never tear down shared Pixi resources mid-match.
-        gallery=page.context.new_page()
+        gallery=page.context.browser.new_page()
         try:
             gallery.set_content('<!doctype html><html><body></body></html>')
             gallery.add_script_tag(url=base+'assets/vendor/pixi-8.23.0.min.js')

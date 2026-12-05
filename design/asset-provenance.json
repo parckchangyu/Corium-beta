@@ -86,18 +86,20 @@
         "dist/territos/v17/vfx/bloom.webp",
         "dist/territos/v17/vfx/eruption.webp",
         "dist/territos/v17/vfx/props.webp",
-        "dist/territos/v17/vfx/roots.webp"
+        "dist/territos/v17/vfx/roots.webp",
+        "dist/territos/v17/vfx/orbital.webp"
       ],
-      "source": "ImageGen 원본 4×4 아틀라스. tools/art/bake-signature-vfx.py로 소품과 프레임 시트 제작",
+      "source": "ImageGen 원본 4×4 아틀라스. tools/art/bake-signature-vfx.py로 소품과 프레임 시트 제작. 기존 커밋 a54dbf32aed9b12e7bffefca1a80898dfb01afae에서 같은 원본을 224px 셀로 고해상도 재가공하고 orbital 시트를 추가했다. 해당 커밋의 5개 산출물 blob 및 master/script/prompt blob과 현 파일의 일치 확인 후 SHA-256을 갱신했다. 새 원화 또는 외부 소스 추가 없음.",
       "rights": "CORIUM 전용으로 생성·편집",
       "prompt": "docs/research/signature-v1126/art-direction.txt",
-      "use": "스킬의 오브젝트, 충돌, 성장과 소멸",
+      "use": "스킬의 오브젝트, 충돌, 성장과 소멸 (현재 Canvas fallback용 레거시 원화 보존)",
       "sha256": {
         "design/masters/signature-materials.png": "323973907fc5a6c7f9b485e4a717b3846b1784a3ef48f21695a4f19f8000c453",
-        "dist/territos/v17/vfx/bloom.webp": "8fccbd3eb728818b3926686c936f1c049690ca66c51e60119c860e1b06c363c3",
-        "dist/territos/v17/vfx/eruption.webp": "cb7acebe254f6375b12a9a68d1a33903f9b10234ca79a8d0a1db353a2897517f",
-        "dist/territos/v17/vfx/props.webp": "d9082cc7358eadd06dd972dcb532927cf04ec06823b6b1047404e81f3bdbfad1",
-        "dist/territos/v17/vfx/roots.webp": "d3a69ef72163cb8c0b0b3be582f5b469e825c56600330a3ecf046a566028fd2a"
+        "dist/territos/v17/vfx/bloom.webp": "5168026c40c814238e18de70e7e76b2da73f3bf7a9a5d0899ffae8f07a8ae5f2",
+        "dist/territos/v17/vfx/eruption.webp": "87342567e05243e5d48e15e1e6704cb460e3b4b2a57c1c79f21b9e52efb6ab9e",
+        "dist/territos/v17/vfx/props.webp": "04291a2bda4c6abded838c77679b598b071c26ffb112b9ec5504bec2d3e13597",
+        "dist/territos/v17/vfx/roots.webp": "2191c4cec08babd4c8cb1e9ba9597a6562579f174d0021ade38e6aba1fd41eb3",
+        "dist/territos/v17/vfx/orbital.webp": "8314758dacc8f489b898ae5fb4e29487e0ead66228fdd15be02b92c24ba40b17"
       }
     },
     {
