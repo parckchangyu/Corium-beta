@@ -1463,6 +1463,9 @@ function resize() {
   const ratio=globalThis.CORIUM_VIEW?.quality==='low'?1:Math.min(devicePixelRatio||1,1.75,Math.max(1,Math.sqrt(areaBudget/(width*height))));
   if (width !== W || height !== H || ratio !== DPR) {
     W = width; H = height; DPR = ratio;
+    // Preserve the input element's pixel geometry without creating a drawing context.
+    c.width = Math.round(W * DPR);
+    c.height = Math.round(H * DPR);
   }
   return true;
 }
