@@ -77,7 +77,7 @@ test('Howler voice budget reserves important feedback and bounds repeated work s
   assert.equal(sound.play('mineHit'),false);
   assert.equal(sound.play('win'),true);assert.equal(sound.status().stolen,1);
   assert.equal(sound.status().activeVoices,16);sound.silence();
-  for(const k of ['mineHit','pickup','haul','step'])assert.equal(sound.play(k),true);
+  for(const k of ['mineHit','pickup','haul','passive/linked'])assert.equal(sound.play(k),true);
   assert.equal(sound.play('mineHit'),false);assert.equal(sound.play('deposit'),true);
   assert.equal(sound.status().activeVoices,4);
   f.setHidden(true);assert.equal(sound.play('win'),false);sound.silence();
