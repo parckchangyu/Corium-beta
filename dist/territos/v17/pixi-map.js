@@ -596,9 +596,7 @@ globalThis.CoriumPixi=(()=>{
     if(s.gridKey===key){frame.recording.append(d);return true}
     d.clear();
     for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-      const points=e.tileOutline(x,y);
-      points.forEach((p,j)=>j?d.lineTo(p.x,p.y):d.moveTo(p.x,p.y));
-      d.lineTo(points[0].x,points[0].y);
+      for(const [a,b] of e.gridSegments(x,y)){d.moveTo(a.x,a.y);d.lineTo(b.x,b.y)}
     }
     d.stroke({color:s.style.grid,width:Math.max(.65,.92*e.scale),alpha:s.id==='core'?.34:s.id==='quay'?.45:.46});
     s.gridKey=key;frame.recording.append(d);return true;
