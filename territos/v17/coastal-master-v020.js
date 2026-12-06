@@ -1,8 +1,10 @@
-// v020 coastal master: opt-in Stage 1 integration. Presentation only.
+// v020 coastal master: default Stage 1 art in BETA (v1.238). Presentation only.
 // Fixed-heading art is deliberately never stretched to a fractional camera heading.
 globalThis.CoriumCoastalMaster=(()=>{
   const ROOT='./territos/v17/terrain/coastal-master-v020/';
-  const requested=typeof location!=='undefined'&&new URLSearchParams(location.search).get('coastalMaster')==='1';
+  // The BETA-only entry script defaults to master art. Preserve an explicit
+  // comparison/fallback URL (?coastalMaster=0) and existing preview links.
+  const requested=typeof location!=='undefined'&&new URLSearchParams(location.search).get('coastalMaster')!=='0';
   const mod=(x,n)=>(x%n+n)%n,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const tag=i=>String(i).padStart(2,'0'),TAU=Math.PI*2;
@@ -63,7 +65,7 @@ globalThis.CoriumCoastalMaster=(()=>{
   }
   function state(){return {requested,status:loadState,failure,activeFrames:stats.frames,heading:stats.heading,
     waterFrame:stats.waterFrame,windFrame:stats.windFrame,propDraws:stats.props,propCells:stats.propCells.slice(),gridCells:64,assetBytes:data?.compressedBytes||0,
-    scope:'stage 1 fixed-heading preview; existing renderer in transit and other stages'}}
+    scope:'stage 1 default BETA art at fixed headings; existing renderer in transit and other stages'}}
   function phase(time,period,count,reduced){return reduced?0:mod(Math.floor((Number.isFinite(time)?time:0)*1000/period*count),count)}
   function view(e){return data.views[fixedHeading(e.rotation)]}
   function anchor(e){return e.plane(3.5,3.5)}
