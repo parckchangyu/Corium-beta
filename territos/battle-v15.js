@@ -49,7 +49,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.232',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.233',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -305,7 +305,7 @@ function planMove(cp,tile){
   if(!route)return false;
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'move');cp.route=route;cp.holdOrdered=!route.length;
-  if(cp.order)cp.order.expected=tilePosition(plannedOrigin(cp,'attack'));
+  if(cp.order)cp.order.expected=tilePosition(attackOrigin(cp));
   revalidateWithdrawal(cp);
   return true;
 }
@@ -322,9 +322,16 @@ function attackCells(origin,range){
 // Basic fire has its own footprint. Skills and area effects retain attackCells.
 function basicAttackInRange(origin,target,range){
   const dx=Math.abs(origin.x-target.x),dy=Math.abs(origin.y-target.y);
-  return Math.max(dx,dy)<=range&&(range<2||dx===0||dy===0);
+  return Math.max(dx,dy)<=range&&(range<=2||dx===0||dy===0);
 }
 function basicAttackCells(origin,range){return attackCells(origin,range).filter(p=>basicAttackInRange(origin,p,range))}
+// A single attack origin, derived only from orders committed before the attack slot.
+function attackOrigin(cp){return plannedOrigin(cp,'attack')}
+function attackPreview(cp){
+  const origin=attackOrigin(cp),range=FieldAbilities.stat(cp,'rng');
+  if(inHomeBerth(cp,origin))return {origin,cells:[],rocks:[]};
+  return {origin,cells:basicAttackCells(origin,range),rocks:state.environment.rocks.filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,true))};
+}
 function targetAlive(u){return u.id?u.live:u.hp>0}
 // Integer midpoint crossings keep sight symmetric, including exact corner ties.
 function lineOfSight(a,b,rockEndpoint=false,contact=null){
@@ -358,7 +365,7 @@ function foeAt(cp,to){
   }
   return choice;
 }
-function carrierAim(cp,side,origin=plannedOrigin(cp,'attack')){
+function carrierAim(cp,side,origin=attackOrigin(cp)){
   if(inHomeBerth(cp,origin))return null;
   const range=FieldAbilities.stat(cp,'rng');
   return border(state.site[side]).filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p))
@@ -371,12 +378,12 @@ function planHullAttack(cp){
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'attack');
   cp.pursuitMark=null;cp.pursuitAim=null;
-  cp.order={kind:'attack',structure:'carrier',side,to,site:state.site[side],expected:tilePosition(plannedOrigin(cp,'attack'))};
+  cp.order={kind:'attack',structure:'carrier',side,to,site:state.site[side],expected:tilePosition(attackOrigin(cp))};
   return true;
 }
 function planAttack(cp,tile,target=null){
   if(!canPlan(cp)||target&&(target.foreman||!targetAlive(target)||target.side===cp.side))return false;
-  const to=tilePosition(target||tile),origin=plannedOrigin(cp,'attack');
+  const to=tilePosition(target||tile),origin=attackOrigin(cp);
   const rock=!target&&RegionEnvironment.rockAt(to);
   if(inHomeBerth(cp,origin)||!basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))||!lineOfSight(origin,to,!!rock))return false;
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');

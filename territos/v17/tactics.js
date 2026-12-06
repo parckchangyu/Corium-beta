@@ -465,7 +465,7 @@ function bindEliteInfoHold(button){
 function remainingStrikes(cp){
   const order=cp.order,guard=order?.kind==='guard';
   if(state.phase==='command'){
-    if(inHomeBerth(cp,plannedOrigin(cp,guard?'guard':'attack')))return 0;
+    if(inHomeBerth(cp,guard?cp:attackOrigin(cp)))return 0;
     if(order?.structure==='rock')return 1;
     return attackCount(cp);
   }
@@ -508,7 +508,7 @@ function syncCaptain(){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
       if(!button)continue;
-      const locked=inHomeBerth(cp,mode==='attack'?plannedOrigin(cp,mode):cp);
+      const locked=inHomeBerth(cp,mode==='attack'?attackOrigin(cp):cp);
       button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
       button.title=button.dataset.clear?'예약 취소':locked?'베이스를 벗어나면 공격할 수 있습니다':'';
     }
@@ -603,7 +603,7 @@ function renderCaptain(){
       if(!editable||!canPlan(cp))return;
       if(ordered){cancelCommand(cp,b.dataset.mode);renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
-      closeEliteInfo();cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
+      closeEliteInfo();pointer.preview=null;cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
       delete $('aimCancel').dataset.skill;$('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
     };
   }
