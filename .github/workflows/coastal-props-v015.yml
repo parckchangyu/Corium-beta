@@ -45,6 +45,8 @@ jobs:
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "corium-coastal-beach-v014-$SOURCE_SHA" --dir "$source"
           python3 -c 'import json,hashlib,pathlib,sys;p=pathlib.Path(sys.argv[1]);m=json.loads((p/"manifest.json").read_text());assert m["kind"]=="coastal-master-beach-v014-review-only";assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in m["files"].items())' "$source"
           echo "SOURCE=$source" >> "$GITHUB_ENV"
+      - name: Check Python syntax before costly rendering
+        run: python3 -m py_compile tools/art/blender/coastal-master/props_v015.py tools/art/blender/coastal-master/pack_props_v015.py tools/art/blender/coastal-master/layout_v015.py tools/art/blender/coastal-master/verify_props_v015.py
       - name: Restore verified Blender archive cache
         id: blender-cache
         continue-on-error: true

@@ -36,7 +36,7 @@ def masks(turn):
         for x in range(8):
             z=height[y][x];a=x-3.5;b=y-3.5
             d.polygon([project(a+dx,b+dy,0,turn) for dx,dy in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]],fill=255)
-        d.polygon([project(a+dx,b+dy,z,turn) for dx,dy in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]],fill=255)
+            d.polygon([project(a+dx,b+dy,z,turn) for dx,dy in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]],fill=255)
             px,py=project(a,b,z,turn)
             d.rectangle((px-24*S,py-60*S,px+24*S,py+5*S),fill=255)
     # Protect visible object silhouettes in addition to all 64 cells.
