@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const ctx=vm.createContext({URLSearchParams,location:{search:''}});
-vm.runInContext(fs.readFileSync('dist/territos/v17/coastal-master-v020.js','utf8'),ctx);
+const source=fs.readFileSync('dist/territos/v17/coastal-master-v020.js','utf8');
+const ctx=vm.createContext({URLSearchParams,location:{search:'?coastalMaster=0'}});
+vm.runInContext(source,ctx);
 const M=ctx.CoriumCoastalMaster;
 const h=[[0,0,0,0,0,0,0,0],[0,3,3,3,0,0,0,0],[0,6,9,6,0,-3,0,0],[0,3,6,3,0,-3,0,0],[0,0,0,0,3,3,3,0],[0,0,0,0,6,9,6,0],[0,0,0,0,3,3,3,0],[0,0,0,0,0,0,0,0]];
-test('coastal master is opt-in and accepts fixed headings only',()=>{
+test('coastal master comparison opt-out stays disabled and fixed headings are enforced',()=>{
   assert.equal(M.state().status,'disabled');
   assert.equal(M.modeFor(1,0,{voyages:[]},0,false),false);
   assert.equal(M.fixedHeading(-1),3);assert.equal(M.fixedHeading(4),0);
@@ -51,4 +52,25 @@ test('intact starting obstacles use master artwork even with RegionEnvironment m
   assert.equal(M.usesMasterProp('obstacle',false,{hp:3}),false);
   assert.equal(M.usesMasterProp('unknown'),false);
   assert.equal(M.drawProp({}, {master:false},1,3,'obstacle',0,false,intact),false);
+});
+
+test('ordinary BETA and installed-home-screen URLs request master art without a preview flag',()=>{
+  for(const search of ['', '?app=corium-beta','?coastalMaster=1','?renderer=pixi']){
+    const calls=[];
+    const c=vm.createContext({URLSearchParams,location:{search},fetch:(url)=>{
+      calls.push(url);
+      return new Promise(()=>{});
+    }});
+    vm.runInContext(source,c);
+    assert.equal(c.CoriumCoastalMaster.requested,true,search);
+    assert.equal(c.CoriumCoastalMaster.state().status,'loading',search);
+    assert.equal(calls.length,1);
+    assert.match(calls[0],/coastal-master-v020\/runtime\.json$/);
+  }
+  const calls=[];
+  const c=vm.createContext({URLSearchParams,location:{search:'?app=corium-beta&coastalMaster=0'},fetch:url=>{calls.push(url);throw Error('opt-out should not fetch')}});
+  vm.runInContext(source,c);
+  assert.equal(c.CoriumCoastalMaster.requested,false);
+  assert.equal(c.CoriumCoastalMaster.state().status,'disabled');
+  assert.equal(calls.length,0);
 });

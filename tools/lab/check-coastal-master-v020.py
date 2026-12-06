@@ -1,4 +1,4 @@
-"""Read-only disposable browser QA of actual Stage 1 opt-in Pixi integration."""
+"""Read-only disposable browser QA of actual default Stage 1 BETA Pixi integration."""
 from pathlib import Path
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
@@ -10,7 +10,7 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root.resolve())))
 Thread(target=server.serve_forever,daemon=True).start()
-url=f"http://127.0.0.1:{server.server_port}/?coastalMaster=1"
+url=f"http://127.0.0.1:{server.server_port}/"
 try:
   with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
@@ -20,7 +20,8 @@ try:
     page.on("console",lambda msg:print("RENDERER:",msg.text,flush=True) if "[CORIUM" in msg.text else None)
     page.on("requestfailed",lambda req:print("REQUEST FAILED:",req.url,req.failure,flush=True))
     page.goto(url,wait_until="load",timeout=90000)
-    page.wait_for_function("()=>CoriumCoastalMaster.state().status==='ready'",timeout=60000)
+    assert page.evaluate("()=>!new URLSearchParams(location.search).has('coastalMaster')")
+    page.wait_for_function("()=>CoriumCoastalMaster.requested&&CoriumCoastalMaster.state().status==='ready'",timeout=60000)
     page.locator("#homeStart").tap()
     stage_button=page.locator('[data-stage="1"]')
     if stage_button.is_visible():stage_button.tap()
@@ -68,7 +69,12 @@ try:
     expected=sorted([f"{kind}:{x},{y}" for kind,key in (("mine","mines"),("obstacle","obstacles")) for x,y in projection[key]])
     assert sorted(stats["master"]["propCells"])==expected,(stats["master"],expected)
     assert not errors,errors
-    (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"opt-in fixed heading integration; no deployment or continuous master rotation test"},indent=2)+"\n")
+    (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"default BETA URL, fixed headings; no real iPhone or continuous master rotation test","default_url_verified":True},indent=2)+"\n")
+    # Verify comparison opt-out without touching the actual player's profile.
+    old=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=2,has_touch=True,is_mobile=True)
+    old.goto(url+"?coastalMaster=0",wait_until="load",timeout=90000)
+    assert old.evaluate("()=>CoriumCoastalMaster.requested===false&&CoriumCoastalMaster.state().status==='disabled'")
+    old.close()
     browser.close()
 finally:server.shutdown()
 print("V020 actual Stage 1 browser QA passed.")

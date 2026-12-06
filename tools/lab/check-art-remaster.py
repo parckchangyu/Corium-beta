@@ -145,7 +145,10 @@ def run(page, base, output, require_pixi=False):
                 return get.call(this,type,...args);
             };
         })()""")
-    page.goto(base, wait_until="load", timeout=90000)
+    # Keep the full legacy-renderer regression suite (all 20 stages and
+    # its original mesh statistics). The deployment gate separately
+    # checks the new default Stage 1 path in the actual assembled BETA.
+    page.goto(base+"?coastalMaster=0", wait_until="load", timeout=90000)
     page.locator(".homeLinks [data-page=settings]").tap()
     page.locator("#practiceCode").fill("0328")
     page.locator("#masterBtn").tap()

@@ -10,7 +10,7 @@ jobs:
   publish:
     if: github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write
       pages: write
@@ -24,6 +24,22 @@ jobs:
           package-manager-cache: false
       - run: npm test
       - run: node tools/build-beta-pages.mjs "$RUNNER_TEMP/beta-player"
+      - name: Verify the actual default BETA URL before publishing
+        if: ${{ hashFiles('dist/territos/v17/terrain/coastal-master-v020/runtime.json') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 tools/lab/check-coastal-master-v020.py "$RUNNER_TEMP/beta-player" "$RUNNER_TEMP/beta-default-qa"
+      - name: Upload default Stage 1 test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: beta-default-stage1-${{ github.sha }}
+          path: ${{ runner.temp }}/beta-default-qa
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: gh-pages
@@ -44,7 +60,23 @@ jobs:
           fi
           gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
           for attempt in $(seq 1 60); do
-            if curl -fsS --max-time 8 "https://parckchangyu.github.io/Corium-beta/beta-build.json?revision=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then exit 0; fi
+            if curl -fsS --max-time 8 "https://parckchangyu.github.io/Corium-beta/beta-build.json?revision=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then
+              # Verify live entrypoint and the actual script bytes, not just the version marker.
+              base="https://parckchangyu.github.io/Corium-beta"
+              if [[ -f "$RUNNER_TEMP/beta-player/territos/v17/coastal-master-v020.js" ]]; then
+                if curl -fsS --max-time 8 "$base/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/live-beta-index.html" &&
+                   cmp -s "$RUNNER_TEMP/live-beta-index.html" "$RUNNER_TEMP/beta-player/index.html" &&
+                   curl -fsS --max-time 8 "$base/territos/v17/coastal-master-v020.js?art=020c" -o "$RUNNER_TEMP/live-beta-master.js" &&
+                   cmp -s "$RUNNER_TEMP/live-beta-master.js" "$RUNNER_TEMP/beta-player/territos/v17/coastal-master-v020.js" &&
+                   curl -fsS --max-time 8 "$base/territos/v17/terrain/coastal-master-v020/runtime.json?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/live-beta-runtime.json" &&
+                   cmp -s "$RUNNER_TEMP/live-beta-runtime.json" "$RUNNER_TEMP/beta-player/territos/v17/terrain/coastal-master-v020/runtime.json"; then
+                  echo "Live BETA entrypoint, default master script and runtime manifest match $GITHUB_SHA."
+                  exit 0
+                fi
+              else
+                exit 0
+              fi
+            fi
             sleep 5
           done
           exit 1
