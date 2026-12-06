@@ -1406,6 +1406,11 @@ test('every shipped active validates a legal action, winds up and settles on its
        if(state.skillCues.filter(c=>c.label===def.name&&c.caster===u.deployment).length!==1)throw Error('release label '+def.id);
        if(def.effect==='evac'&&!inHomeBerth(ally)||def.effect==='swap'&&(u.y!==4||ally.y!==3)||def.effect==='wall'&&!blocked(t.x,t.y))throw Error(def.id+' placement');
        for(let i=0;i<180;i++){state.elapsed+=.05;const h=[];SeasonActives.tickZones(h);settleHits(h)}
+       if(def.effect==='wall'){
+         if(!blocked(t.x,t.y)||state.zones[0].expiresRound!==state.round+2)throw Error(def.id+' round duration');
+         state.round++;SeasonActives.expireRoundZones();if(!blocked(t.x,t.y))throw Error(def.id+' next round');
+         state.round++;SeasonActives.expireRoundZones();
+       }
        if(state.zones.length||state.wallCells.size)throw Error(def.id+' expiration');
       }`);
   }
@@ -2231,4 +2236,17 @@ test('every basic attack range uses the same footprint for planning, resolution 
   r("b.y=3;b.x=4");assert.equal(r("resolveTile(a).result"),"graze");
   r("cancelCommand(a,'attack');b.x=4;b.y=4;planGuard(a);phaseAction();const h=[];commandIntercepts(h,[a])");
   assert.ok(r('h.length===1&&h[0].target===b&&attackCells(a,2).length===25'));
+});
+
+
+test('root barrier blocks both teams through the next command and action, expires before the following command',()=>{
+  const r=engine();r(`startBase({skillSides:[]});state.mines=[];state.obstacles=[];state.troops=[];state.round=10;state.phase='action';
+    const u=makeCaptain('A01',0,3,3);state.captains=[u];const p={x:3,y:2};
+    if(!FieldAbilities.request(0,u,p,'FA02'))throw Error('wall cast rejected');state.elapsed+=1;FieldAbilities.flush([]);`);
+  assert.ok(r("blocked(p.x,p.y)&&state.zones[0].expiresRound===12&&SeasonActives.entries.get('FA02').rule.durationUnit==='turn'"));
+  r('state.elapsed+=90;SeasonActives.tickZones([])');assert.ok(r('blocked(p.x,p.y)'));
+  r('commandStart()');assert.ok(r("state.round===11&&state.phase==='command'&&!valid(p.x,p.y)"));
+  r("state.phase='action';state.elapsed+=60;SeasonActives.tickZones([])");assert.ok(r('!valid(p.x,p.y)'));
+  r('commandStart()');assert.ok(r("state.round===12&&state.phase==='command'&&valid(p.x,p.y)&&!state.zones.length&&!state.wallCells.size"));
+  assert.ok(r("unitById('A01').cost===240&&unitById('A03').mov===2&&unitById('A18').cost===190"));
 });

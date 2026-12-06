@@ -90,7 +90,7 @@ const skillFields={range:'사거리',radius:'범위',power:'효과 계수',durat
 function renderSkillEditor(){
   const row=state.labEconomy.skills?.[$('skillPick').value];
   $('skillFields').replaceChildren(...Object.entries(row||{}).map(([k,v])=>{
-    const label=elm('label',k==='duration'&&$('skillPick').value==='C08'?'지속 · 턴':skillFields[k]),input=elm('input');
+    const label=elm('label',k==='duration'&&['C08','FA02'].includes($('skillPick').value)?'지속 · 턴':skillFields[k]),input=elm('input');
     Object.assign(input,{type:'number',name:k,value:v,step:'any',min:0,required:true});label.append(input);return label;
   }));
 }

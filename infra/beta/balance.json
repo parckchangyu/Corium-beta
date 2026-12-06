@@ -1,5 +1,5 @@
 {
-  "version": "098f425b4eacd1f90c3fc5d26f3d845cde48a40e711575ca8966a344f468daa5",
+  "version": "648aa8c0cc9e107c75b5f0e70e5a3a02df0b1429ec5d9cb1ceb40a876b1aeb37",
   "economy": {
     "skills": {
       "C01": {
@@ -110,7 +110,7 @@
         "range": 3,
         "radius": 0,
         "power": 0,
-        "duration": 2.5,
+        "duration": 2,
         "castTime": 0.25,
         "cooldownRounds": 2
       },
@@ -188,7 +188,7 @@
     },
     "tactics": {
       "hit": 1,
-      "predicted": 1.5,
+      "predicted": 2,
       "graze": 0.5,
       "intercept": 0.3,
       "evade": 0,

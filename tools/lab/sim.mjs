@@ -97,7 +97,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.230',balanceVersion:spec.balanceVersion||'shipped'};
+    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.231',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -148,7 +148,7 @@ export function driveMatch(options) {
       if(state.economy?.tactics)summary.push(state.captains.map(c=>[c.order,c.intercepts,[...(c.watch||[])].map(FieldAbilities.key)]));
       if(state.captains.some(c=>c.nextGuardAt!=null))summary.push(state.captains.map(c=>[c.nextGuardAt,c.guardFocus&&FieldAbilities.key(c.guardFocus)]));
       if(state.cooldowns)summary.push(state.teams,state.cooldowns,state.passiveMetrics,state.captains.map(u=>[u.lastResonance,u.teamBonus]));
-      if(state.skillMetrics)summary.push(state.skillMetrics,state.zones.map(z=>[z.s.id,z.x,z.y,z.until]),state.captains.map(u=>u.activeEffects));
+      if(state.skillMetrics)summary.push(state.skillMetrics,state.zones.map(z=>[z.s.id,z.x,z.y,z.until,...(z.expiresRound!=null?[z.expiresRound,z.createdAt]:[])]),state.captains.map(u=>u.activeEffects));
       if(typeof currentCommand==='function')summary.push(state.captains.map(u=>[
         u.commands,u.actionIndex,u.actionAt,u.skillStarted,
         Object.entries(u.skillTargets||{}).map(([key,t])=>[key,t.x,t.y,t.deployment??t.serial])
