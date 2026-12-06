@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const ctx=vm.createContext({URLSearchParams,location:{search:''}});
+vm.runInContext(fs.readFileSync('dist/territos/v17/coastal-master-v020.js','utf8'),ctx);
+const M=ctx.CoriumCoastalMaster;
+const h=[[0,0,0,0,0,0,0,0],[0,3,3,3,0,0,0,0],[0,6,9,6,0,-3,0,0],[0,3,6,3,0,-3,0,0],[0,0,0,0,3,3,3,0],[0,0,0,0,6,9,6,0],[0,0,0,0,3,3,3,0],[0,0,0,0,0,0,0,0]];
+test('coastal master is opt-in and accepts fixed headings only',()=>{
+  assert.equal(M.state().status,'disabled');
+  assert.equal(M.modeFor(1,0,{voyages:[]},0,false),false);
+  assert.equal(M.fixedHeading(-1),3);assert.equal(M.fixedHeading(4),0);
+  assert.equal(M.fixedHeading(.125),null);
+});
+test('64 exact standing heights and continuous slopes',()=>{
+  const f=M.surfaceFor(h);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    assert.equal(f.standingHeight(x,y),h[y][x]);
+    for(let t=0;t<1;t+=.025)if(x<7)assert(Math.abs(f.standingHeight(x+t+.001,y)-f.standingHeight(x+t,y))<.1);
+  }
+});
+test('16 rotations x 64 cells: equal planar area and exact inverse, even from raised foot centres',()=>{
+  let checks=0;
+  for(let k=0;k<16;k++){
+    const a=k*Math.PI/8,c=Math.cos(a),s=Math.sin(a);
+    const plane=(x,y)=>({x:422+42*((x-3.5)*(c+s)+(y-3.5)*(s-c)),y:190.5+23*((x-3.5)*(c-s)+(y-3.5)*(c+s))});
+    const un=(x,y)=>{const u=(x-422)/42,v=(y-190.5)/23;return {x:3.5+((c+s)*u+(c-s)*v)/2,y:3.5+((s-c)*u+(c+s)*v)/2}};
+    const g=M.regularGrid(plane,un);
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      const pts=g.tileOutline(x,y);let area=0;
+      for(let i=0;i<4;i++){const a=pts[i],b=pts[(i+1)%4];area+=a.x*b.y-a.y*b.x}
+      assert(Math.abs(Math.abs(area)/2-1932)<1e-7);
+      const p=plane(x,y),q=g.pick(p.x,p.y),foot=g.pick(p.x,p.y-h[y][x]);
+      assert.equal(q.x,x);assert.equal(q.y,y);assert.equal(foot.x,x);assert.equal(foot.y,y);checks++;
+    }
+    for(const [x,y] of [[-1,3],[8,3],[3,-1],[3,8]]){const p=plane(x,y),q=g.pick(p.x,p.y);assert.equal(q.x,-1);assert.equal(q.y,-1)}
+  }
+  assert.equal(checks,1024);
+});

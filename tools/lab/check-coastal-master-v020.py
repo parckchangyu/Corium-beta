@@ -1,0 +1,67 @@
+"""Read-only disposable browser QA of actual Stage 1 opt-in Pixi integration."""
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+import sys,json
+root,out=map(Path,sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root.resolve())))
+Thread(target=server.serve_forever,daemon=True).start()
+url=f"http://127.0.0.1:{server.server_port}/?coastalMaster=1"
+try:
+  with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+    page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=2,has_touch=True,is_mobile=True)
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.goto(url,wait_until="load",timeout=90000)
+    page.wait_for_function("()=>CoriumCoastalMaster.state().status==='ready'",timeout=60000)
+    page.locator(".homeLinks [data-page=settings]").tap()
+    page.locator("#practiceCode").fill("0328")
+    page.locator("#masterBtn").tap()
+    page.locator("#menuStages").tap()
+    page.locator('[data-stage="1"]').tap()
+    page.locator("#go").tap()
+    skip=page.locator("#cinemaSkip")
+    if skip.is_visible():skip.tap()
+    page.wait_for_function("""()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumPixi.state().mode==='pixi'&&
+      CoriumPixi.state().directDisplay&&CoriumCoastalMaster.state().activeFrames>3&&CoriumCoastalMaster.state().propDraws===5""",timeout=90000)
+    projection=page.evaluate("""()=>{
+      const out=[];const expected=seasonMap(1);const stateBefore=JSON.stringify({mines:state.mines,obstacles:state.obstacles,site:state.site});
+      for(let turn=0;turn<4;turn++){
+        const scene={...state,site:[(4-turn)%4,(6-turn)%4],voyages:[]};
+        const e=TerritosWorld.envFor(844,390,scene,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed);
+        if(!e.master)throw Error('master not active at heading '+turn);
+        let checks=0;
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+          const p=e.gridPoint(x,y),foot=e.point(x,y),q=e.pickGrid(p.x,p.y),r=e.pickGrid(foot.x,foot.y);
+          if(q.x!==x||q.y!==y||r.x!==x||r.y!==y)throw Error('pick '+turn+' '+x+','+y);
+          const a=e.tileOutline(x,y);let area=0;for(let i=0;i<4;i++){const u=a[i],v=a[(i+1)%4];area+=u.x*v.y-u.y*v.x}
+          if(Math.abs(Math.abs(area)/2-1932*e.scale**2)>.00001)throw Error('distorted cell');
+          checks++;
+        }
+        for(const [x,y] of [[-1,3],[8,3],[3,-1],[3,8]]){const p=e.gridPoint(x,y),q=e.pickGrid(p.x,p.y);if(q.x!==-1||q.y!==-1)throw Error('exterior pick')}
+        out.push({turn,cells:checks,scale:e.scale});
+      }
+      const old=TerritosWorld.envFor(844,390,{...state,site:[0,2],voyages:[]},2,false,{zoom:1.42,dx:0,dy:0},state.elapsed);
+      const travelling=CoriumCoastalMaster.modeFor(1,.5,state,state.elapsed,false,false);
+      if(old.master||travelling)throw Error('preview scope leakage');
+      if(stateBefore!==JSON.stringify({mines:state.mines,obstacles:state.obstacles,site:state.site})||
+          JSON.stringify(expected.mines)!==JSON.stringify(state.mines)||JSON.stringify(expected.obstacles)!==JSON.stringify(state.obstacles))throw Error('simulation layout changed');
+      return {views:out,otherStageLegacy:true,transitLegacy:true,stage:state.stageId,grid:PresentationBridge.latest()?.map.size,mines:state.mines,obstacles:state.obstacles};
+    }""")
+    first=page.evaluate("()=>CoriumCoastalMaster.state()")
+    page.wait_for_function("""a=>{const s=CoriumCoastalMaster.state();return s.activeFrames>a.activeFrames&&s.waterFrame!==a.waterFrame&&s.windFrame!==a.windFrame}""",arg=first,timeout=15000)
+    page.screenshot(path=out/"stage1-pixi.png")
+    stats=page.evaluate("()=>({master:CoriumCoastalMaster.state(),renderer:CoriumPixi.state()})")
+    assert stats["renderer"]["mode"]=="pixi" and stats["renderer"]["directDisplay"]
+    assert stats["renderer"]["rasterSlices"]==0 and stats["renderer"]["legacyContextAcquisitions"]==0
+    assert stats["master"]["propDraws"]==5
+    assert not errors,errors
+    (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"opt-in fixed heading integration; no deployment or continuous master rotation test"},indent=2)+"\n")
+    browser.close()
+finally:server.shutdown()
+print("V020 actual Stage 1 browser QA passed.")

@@ -11,6 +11,7 @@ const TerrainArt = (() => {
   }
   const floorPatterns=new WeakMap();
   function ocean(g,w,h,time,stage,e){
+    if(globalThis.CoriumCoastalMaster?.drawBackground(g,w,h,time,e))return;
     if(globalThis.CoriumPixi?.drawBackground(g,w,h,time,stage,e))return;
     const {style,id,rings}=Landform.mesh(stage),source=DistrictArt.kit(stage).floor;
     g.fillStyle=style.floor;g.fillRect(0,0,w,h);
@@ -64,6 +65,7 @@ const TerrainArt = (() => {
   }
   // Paint the exact 8×8 tactical picking plane independently of the rotating terrain cache.
   function grid(g,e){
+    if(globalThis.CoriumCoastalMaster?.drawGrid(g,e))return;
     if(globalThis.CoriumPixi?.drawGrid(g,e))return;
     if(typeof e.gridPoint!=='function')return;
     const id=region(e.stage);g.save();g.lineWidth=Math.max(.65,.92*e.scale);
@@ -135,6 +137,7 @@ const TerrainArt = (() => {
     }
   }
   function base(g,e){
+    if(globalThis.CoriumCoastalMaster?.drawBase(g,e))return;
     if(globalThis.CoriumPixi?.drawBase(g,e))return;
     const {stage,rotation=0,scale}=e,center=e.plane(3.5,3.5),kit=DistrictArt.kit(stage);
     const stamp=DistrictArt.stamp(stage);
@@ -176,11 +179,13 @@ const TerrainArt = (() => {
   const mineralFrame=(x,y)=>(x*17+y*13)%3;
   const mineralScale=env=>env.scale*(env.stage===SEASON_COUNT?1.35:1.13);
   function mineCrown(env,x,y) {
+    const master=globalThis.CoriumCoastalMaster?.crown(env,x,y);if(master)return master;
     const crown=DistrictArt.crown(env,x,y);if(crown)return crown;
     const p=env.point(x,y),size=mineralScale(env),[dx,dy]=mineralTips[mineralFrame(x,y)];
     return {x:p.x+dx*size,y:p.y+dy*size};
   }
   function prop(g,env,x,y,kind,time,resonant=false,rock=null) {
+    if(globalThis.CoriumCoastalMaster?.drawProp(g,env,x,y,kind,time,resonant,rock))return;
     if(DistrictArt.prop(g,env,x,y,kind,time,resonant,rock))return;
     if(!ready(outcrops))return;
     const p=env.point(x,y),s=env.scale, seed=(x*17+y*13+env.stage*3);

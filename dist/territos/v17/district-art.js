@@ -103,6 +103,7 @@ const DistrictArt=(()=>{
     return cells;
   }
   function decorations(g,e){
+    if(e.master)return;
     const k=kit(e.stage),source=k.edge;
     if(!loaded(source)||source.naturalWidth<512||source.naturalHeight<512)return;
     const blocked=new Set([...(e.state?.mines||[]),...(e.state?.obstacles||[])].map(t=>t.join('/')));

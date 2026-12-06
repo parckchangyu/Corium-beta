@@ -1,0 +1,79 @@
+name: CORIUM Stage 1 Master Integration V020
+on:
+  push:
+    branches: [art-integration-v020]
+    paths:
+      - '.github/workflows/coastal-integration-v020.yml'
+      - 'tools/art/install-coastal-master-v020.py'
+      - 'tools/lab/check-coastal-master-v020.py'
+      - 'dist/territos/v17/coastal-master-v020.js'
+      - 'dist/territos/v16/world.js'
+      - 'dist/territos/v16/terrain.js'
+      - 'dist/territos/v17/district-art.js'
+      - 'tests/coastal-master-v020.test.mjs'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-stage1-master-v020
+  cancel-in-progress: true
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify pinned upstream runs and install independent assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/master-v017" "$RUNNER_TEMP/master-v018" "$RUNNER_TEMP/master-v019" "$RUNNER_TEMP/master-qa"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47612069193" --jq '.head_sha + " " + .conclusion' | grep -Fx '48a82eed13a51cdd86f53807d5a81a8235479fad success'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47613427736" --jq '.head_sha + " " + .conclusion' | grep -Fx '97a3369a02c262a1a5e999978c6b439e9f630986 success'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47613892040" --jq '.head_sha + " " + .conclusion' | grep -Fx '4305632ccc659a7eda8d9e626604b26c10d7397b success'
+          gh run download 47612069193 --repo "$GITHUB_REPOSITORY" --name corium-coastal-floor-v017-48a82eed13a51cdd86f53807d5a81a8235479fad --dir "$RUNNER_TEMP/master-v017"
+          gh run download 47613427736 --repo "$GITHUB_REPOSITORY" --name corium-coastal-motion-v018-97a3369a02c262a1a5e999978c6b439e9f630986 --dir "$RUNNER_TEMP/master-v018"
+          gh run download 47613892040 --repo "$GITHUB_REPOSITORY" --name corium-coastal-wind-v019-4305632ccc659a7eda8d9e626604b26c10d7397b --dir "$RUNNER_TEMP/master-v019"
+          python3 -m venv "$RUNNER_TEMP/master-venv"
+          "$RUNNER_TEMP/master-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 numpy==2.2.6 playwright
+          "$RUNNER_TEMP/master-venv/bin/python" tools/art/install-coastal-master-v020.py "$RUNNER_TEMP/master-v017" "$RUNNER_TEMP/master-v018" "$RUNNER_TEMP/master-v019" .
+          cp dist/territos/v17/terrain/coastal-master-v020/runtime.json "$RUNNER_TEMP/master-qa/runtime.json"
+      - name: Run fixed grid unit tests and all existing game tests
+        run: |
+          node --test tests/coastal-master-v020.test.mjs
+          npm test
+          python3 tools/art/audit-assets.py
+      - name: Actual mobile landscape Chromium Pixi test
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/master-venv/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/master-venv/bin/python" tools/lab/check-coastal-master-v020.py dist "$RUNNER_TEMP/master-qa"
+      - name: Persist only verified preview assets on isolated branch
+        if: github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/art-integration-v020'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/art-integration-v020 | cut -f1)" = "$GITHUB_SHA"
+          git add -- dist/territos/v17/terrain/coastal-master-v020 design/asset-provenance.json
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Art: install verified v020 preview assets after QA'
+          git push origin HEAD:refs/heads/art-integration-v020
+      - name: Upload actual game preview evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-stage1-v020-${{ github.sha }}
+          path: ${{ runner.temp }}/master-qa
+          if-no-files-found: warn
+          retention-days: 7

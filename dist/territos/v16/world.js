@@ -60,7 +60,9 @@ const TerritosWorld = (() => {
     const center=presentationCenter(fit,sequence,reduced);
     const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
-    const relief=TerrainRelief.forStage(number),surface=TerrainRelief.visualSurface?.(number)||null;
+    const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumCoastalMaster;
+    const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
+    const surface=master?masterAPI.surface():TerrainRelief.visualSurface?.(number)||null;
     function plane(x,y){
       const u=x-3.5,v=y-3.5;
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};
@@ -68,9 +70,10 @@ const TerritosWorld = (() => {
     function atHeight(x,y,z){const p=plane(x,y);p.y-=z*scale;return p}
     function point(x,y){return atHeight(x,y,surface?surface.standingHeight(x,y):relief.height(x,y))}
     const gridLift=relief.max*scale/2;
-    function gridPoint(x,y){return atHeight(x,y,surface?surface.tileHeight(x,y):gridLift/scale)}
+    function gridPoint(x,y){return master?plane(x,y):atHeight(x,y,surface?surface.tileHeight(x,y):gridLift/scale)}
     function gridPath(x1,y1,x2,y2){return [gridPoint(x1,y1),gridPoint(x2,y2)]}
     function tileOutline(x,y){
+      if(master)return masterAPI.regularGrid(plane,unproject).tileOutline(x,y);
       const z=surface?surface.tileHeight(x,y):gridLift/scale;
       return [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(([u,v])=>atHeight(u,v,z));
     }
@@ -78,6 +81,7 @@ const TerritosWorld = (() => {
     // can cover a lower corner in screen space; they must not receive the
     // lower tile's grid lines. Clip in world XY using the inverse view ray.
     function gridSegments(x,y){
+      if(master)return masterAPI.regularGrid(plane,unproject).segments(x,y);
       const corners=[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]],z=surface?surface.tileHeight(x,y):gridLift/scale;
       const result=[];
       for(let i=0;i<4;i++){
@@ -106,6 +110,7 @@ const TerritosWorld = (() => {
       return {x:3.5+((c+s)*vx+(c-s)*vy)/2,y:3.5+((s-c)*vx+(c+s)*vy)/2};
     }
     function pickGrid(x,y){
+      if(master)return masterAPI.regularGrid(plane,unproject).pick(x,y);
       if(surface){
         // Frontmost actual top along the orthographic ray wins. Each candidate
         // is a translated rigid square; visible lower edges never steal taps.
@@ -147,7 +152,7 @@ const TerritosWorld = (() => {
       }
       return hit;
     }
-    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};
+    return {scale,zoom,rotation,time,reduced,sequence,stage:number,state:scene,surface,master,plane,point,pick,gridPoint,pickGrid,gridPath,tileOutline,gridSegments};
   }
   // Logical pieces, their hitboxes and their overlays need one projection even on a tall terrace.
   function tacticalView(terrain){return {...terrain,point:terrain.surface?terrain.point:terrain.gridPoint,pick:terrain.pickGrid}}
@@ -163,7 +168,9 @@ const TerritosWorld = (() => {
     const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
     at.x+=(side?1:-1)*89*entering*env.scale;
     const clearance=outer?outer.peak*Math.min(1,travel.power*1.65):0,datum=outer?outer.base:0;
-    return {...at,y:at.y-(datum+16+22*entering)*env.scale,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
+    const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site);
+    const shown=fixed?{x:fixed.x+(side?1:-1)*89*entering*env.scale,y:fixed.y-22*entering*env.scale}:{x:at.x,y:at.y-(datum+16+22*entering)*env.scale};
+    return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
   }
   function hatchPoint(e,side) {
@@ -737,7 +744,7 @@ const TerritosWorld = (() => {
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
     TerrainArt.ocean(g,w,h,time,number,terrain);
-    if(sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
+    if(!terrain.master&&sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
       const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
       const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
