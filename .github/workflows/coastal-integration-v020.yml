@@ -6,6 +6,9 @@ on:
       - '.github/workflows/coastal-integration-v020.yml'
       - 'dist/index.html'
       - 'tests/release.test.mjs'
+      - 'tools/build-beta-pages.mjs'
+      - 'design/asset-provenance.json'
+      - 'package.json'
       - 'tools/art/install-coastal-master-v020.py'
       - 'tools/lab/check-coastal-master-v020.py'
       - 'dist/territos/v17/coastal-master-v020.js'
@@ -54,12 +57,21 @@ jobs:
           node --test tests/coastal-master-v020.test.mjs
           npm test
           python3 tools/art/audit-assets.py
+      - name: Build actual deployable BETA package
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/build-beta-pages.mjs "$RUNNER_TEMP/beta-preview"
+          test -f "$RUNNER_TEMP/beta-preview/territos/v17/terrain/coastal-master-v020/runtime.json"
+          test -f "$RUNNER_TEMP/beta-preview/territos/v17/coastal-master-v020.js"
+          test -f "$RUNNER_TEMP/beta-preview/assets/audio/ambience/coastal-docks.wav"
+          grep -Fq 'coastal-master-v020.js?art=020' "$RUNNER_TEMP/beta-preview/index.html"
       - name: Actual mobile landscape Chromium Pixi test
         shell: bash
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/master-venv/bin/python" -m playwright install --with-deps chromium
-          "$RUNNER_TEMP/master-venv/bin/python" tools/lab/check-coastal-master-v020.py dist "$RUNNER_TEMP/master-qa"
+          "$RUNNER_TEMP/master-venv/bin/python" tools/lab/check-coastal-master-v020.py "$RUNNER_TEMP/beta-preview" "$RUNNER_TEMP/master-qa"
       - name: Persist only verified preview assets on isolated branch
         if: github.repository == 'parckchangyu/Corium-beta' && github.ref == 'refs/heads/art-integration-v020'
         shell: bash

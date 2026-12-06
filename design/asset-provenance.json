@@ -526,6 +526,19 @@
       "rights": "개발 검증 자료 · 공개 빌드 제외",
       "prompt": null,
       "use": "화면·조작 검토와 변경 비교"
+    },
+    {
+      "id": "regional-ambience-v1236",
+      "files": [
+        "dist/assets/audio/ambience/coastal-docks.wav",
+        "dist/assets/audio/ambience/ferric-quarry.wav",
+        "dist/assets/audio/ambience/sapwood-grove.wav",
+        "dist/assets/audio/ambience/core-basin.wav"
+      ],
+      "source": "dist/assets/audio/ambience/README.md and CREDITS.txt; original procedural sound design in BETA v1.236 commit a2e80266aed04ee4c4f195a0c907fb537ea142d2; 30s 16kHz mono PCM loops; no third-party samples or recordings.",
+      "rights": "CORIUM 자체 합성 환경음 · 외부 샘플 미사용",
+      "prompt": null,
+      "use": "해안 부두·적철 채석장·수액림·행성핵 분지 환경음"
     }
   ]
 }

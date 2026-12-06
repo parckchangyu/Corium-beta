@@ -1,5 +1,6 @@
 // Create only the deployable BETA game, using the same allowlist and rights checks as PUBLIC.
-import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, rm, writeFile, lstat, realpath} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -44,6 +45,45 @@ try {
     .replace(/(<span class="version">[^<]+)(<\/span>)/,'$1 BETA$2')
     .replace('</body>','<script src="./territos/v17/beta-entry.js"></script></body>'));
   await cp(path.join(dist,'territos/v17/beta-entry.js'),path.join(site,'territos/v17/beta-entry.js'));
+  // Restore explicit BETA-only assets after PUBLIC allowlist and rights checks.
+  const sourceHTML=await readFile(path.join(dist,'index.html'),'utf8');
+  const provenance=JSON.parse(await readFile(path.join(repo,'design/asset-provenance.json'),'utf8'));
+  const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+  async function installExact(file,sha=null,mediaGroup=null){
+    if(!/^[a-zA-Z0-9_.\/-]+$/.test(file)||file.split('/').some(v=>!v||v==='.'||v==='..'))throw Error('Invalid BETA asset path');
+    const source=path.join(dist,file),actual=await realpath(source);
+    if(actual!==source||!(await lstat(source)).isFile())throw Error('Invalid BETA source file '+file);
+    const bytes=await readFile(source);
+    if(sha!==null&&(!/^[a-f0-9]{64}$/.test(sha)||digest(bytes)!==sha))throw Error('BETA asset hash '+file);
+    if(mediaGroup){
+      const record=provenance.groups.find(g=>g.id===mediaGroup&&g.files.includes('dist/'+file)&&typeof g.rights==='string'&&g.rights.trim());
+      if(!record||sha!==null&&record.sha256?.['dist/'+file]!==sha)throw Error('BETA asset rights '+file);
+    }
+    const dest=path.join(site,file);await mkdir(path.dirname(dest),{recursive:true});await writeFile(dest,bytes);
+  }
+  const audio=await readFile(path.join(dist,'territos/v17/sound.js'),'utf8');
+  if(audio.includes('ambience/')){
+    for(const name of ['coastal-docks','ferric-quarry','sapwood-grove','core-basin'])
+      await installExact('assets/audio/ambience/'+name+'.wav',null,'regional-ambience-v1236');
+  }
+  const masterScript='territos/v17/coastal-master-v020.js';
+  if(sourceHTML.includes(masterScript)){
+    const root='territos/v17/terrain/coastal-master-v020/';
+    const manifest=JSON.parse(await readFile(path.join(dist,root+'runtime.json'),'utf8'));
+    const expected=['coastal-props.webp','corium-glow.webp','water-waves.webp',...Array.from({length:4},(_,i)=>{
+      const t=String(i).padStart(2,'0');return ['water-base-'+t+'.webp','wind-clean-land-'+t+'.webp','wind-patches-'+t+'.webp'];
+    }).flat()].sort();
+    const list=Object.values(manifest.images||{});
+    if(manifest.schema!==1||manifest.stage!==1||JSON.stringify(manifest.grid)!=='[8,8]'||
+      JSON.stringify(list.map(x=>x.file).sort())!==JSON.stringify(expected))throw Error('Invalid BETA master allowlist');
+    for(const item of list){
+      if(!Number.isInteger(item.width)||!Number.isInteger(item.height)||item.width<1||item.height<1||item.width>4096||item.height>4096)throw Error('Invalid master texture dimensions');
+      await installExact(root+item.file,item.sha256,'coastal-master-v020');
+    }
+    await installExact(root+'runtime.json');
+    await installExact(masterScript);
+    await patch('index.html',html=>html.replace('<script src="./territos/v17/pixi-map.js','<script src="./'+masterScript+'?art=020"></script><script src="./territos/v17/pixi-map.js'));
+  }
   await cp(path.join(dist,'playtest/transfer.html'),path.join(site,'transfer.html'));
   await cp(path.join(repo,'infra/beta/sw.js'),path.join(site,'sw.js'));
   await patch('sw.js',s=>s.replace('href="/game"', 'href="./"'));

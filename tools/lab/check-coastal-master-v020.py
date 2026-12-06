@@ -17,18 +17,23 @@ try:
     page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=2,has_touch=True,is_mobile=True)
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
+    page.on("console",lambda msg:print("RENDERER:",msg.text,flush=True) if "[CORIUM" in msg.text else None)
+    page.on("requestfailed",lambda req:print("REQUEST FAILED:",req.url,req.failure,flush=True))
     page.goto(url,wait_until="load",timeout=90000)
     page.wait_for_function("()=>CoriumCoastalMaster.state().status==='ready'",timeout=60000)
-    page.locator(".homeLinks [data-page=settings]").tap()
-    page.locator("#practiceCode").fill("0328")
-    page.locator("#masterBtn").tap()
-    page.locator("#menuStages").tap()
-    page.locator('[data-stage="1"]').tap()
+    page.locator("#homeStart").tap()
+    stage_button=page.locator('[data-stage="1"]')
+    if stage_button.is_visible():stage_button.tap()
     page.locator("#go").tap()
     skip=page.locator("#cinemaSkip")
     if skip.is_visible():skip.tap()
-    page.wait_for_function("""()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumPixi.state().mode==='pixi'&&
-      CoriumPixi.state().directDisplay&&CoriumCoastalMaster.state().activeFrames>3&&CoriumCoastalMaster.state().propDraws===5""",timeout=90000)
+    try:
+      page.wait_for_function("""()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumPixi.state().mode==='pixi'&&
+        CoriumPixi.state().directDisplay&&CoriumCoastalMaster.state().activeFrames>3&&CoriumCoastalMaster.state().propDraws===5""",timeout=90000)
+    except Exception:
+      page.screenshot(path=out/"stage1-failed.png")
+      print(page.evaluate("()=>({master:globalThis.CoriumCoastalMaster?.state(),renderer:globalThis.CoriumPixi?.state(),stage:typeof state==='undefined'?null:state?.stageId})"),flush=True)
+      raise
     projection=page.evaluate("""()=>{
       const out=[];const expected=seasonMap(1);const stateBefore=JSON.stringify({mines:state.mines,obstacles:state.obstacles,site:state.site});
       for(let turn=0;turn<4;turn++){
