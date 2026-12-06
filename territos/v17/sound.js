@@ -459,12 +459,106 @@ const FieldSound = (() => {
   }
   function setLevels(){
     for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()),layer.id);
-    FieldMusic.refreshLevels();
+    FieldMusic.refreshLevels();FieldAmbience.refreshLevels();
   }
   function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
     context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
   return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();
+// Regional diegetic ambience is an independent game-sound channel, not music.
+// Local, pre-rendered original PCM loops need no synthesis on the battle thread.
+const FieldAmbience=(()=>{
+  const profiles=Object.freeze({
+    'violet-tide':{file:'coastal-docks.wav',gain:.30},
+    'oxide-freight':{file:'ferric-quarry.wav',gain:.27},
+    'sapwood-echo':{file:'sapwood-grove.wav',gain:.30},
+    'core-watcher':{file:'core-basin.wav',gain:.27}
+  });
+  let row=null,authorized=false,phase=null,errors=0;
+  const allowed=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  const muted=()=>typeof mute!=='undefined'&&!!mute;
+  const gameVolume=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.sfxVolume??100)/100));
+  const match=()=>document.getElementById('main')?.classList.contains?.('hide')&&typeof state!=='undefined'?state:null;
+  const blocked=()=>audioUnavailable()||!!match()?.pause||globalThis.Howler?.ctx?.state==='interrupted'||muted();
+  const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(stage)?.music:null};
+  const target=()=>phase==='action'?.72:1;
+  function gain(r){if(r?.id!=null&&r.howl)r.howl.volume(Math.max(0,Math.min(1,r.profile.gain*gameVolume()*r.weight)),r.id)}
+  function refreshLevels(){if(row)gain(row)}
+  function cancel(r){if(r.frame)cancelAnimationFrame(r.frame);r.frame=0;r.target=null}
+  function release(r=row){
+    if(!r)return;if(row===r)row=null;cancel(r);r.howl?.unload();r.howl=null;r.id=null;r.pending=false;
+  }
+  function fade(r,to,ms){
+    if(row!==r||!r.howl)return;
+    if(r.target===to&&(r.frame||Math.abs(r.weight-to)<.001))return;
+    cancel(r);r.target=to;const from=r.weight,start=performance.now();
+    const animate=at=>{
+      if(row!==r||!r.howl)return;
+      const t=Math.max(0,Math.min(1,(at-start)/ms));r.weight=from+(to-from)*t;gain(r);
+      if(t<1)r.frame=requestAnimationFrame(animate);
+      else{r.frame=0;if(r.exiting&&to===0)release(r)}
+    };animate(start);
+  }
+  function suspend(){
+    if(!row)return;
+    cancel(row);row.weight=0;gain(row);
+    if(row.id!=null)row.howl?.pause(row.id);
+    row.pending=false;
+    if(row.exiting)release(row);
+  }
+  function fail(r){
+    if(row!==r)return;
+    errors++;cancel(r);r.howl?.unload();r.howl=null;r.id=null;r.pending=false;r.failedAt=performance.now();
+  }
+  function create(scene){
+    const r={scene,profile:profiles[scene],howl:null,id:null,weight:0,target:null,frame:0,pending:false,blocked:false,exiting:false,failedAt:null};
+    row=r;
+    try{
+      r.howl=new Howl({src:['./assets/audio/ambience/'+r.profile.file],format:['wav'],loop:true,volume:0,pool:1,preload:true,
+        onload:()=>{if(row===r)ensure(r)},
+        onplay:id=>{
+          if(row!==r||!r.howl)return;
+          r.id=id;r.pending=false;
+          if(blocked()||r.exiting||wanted()!==r.scene){r.howl.pause(id);return}
+          gain(r);fade(r,target(),650);
+        },
+        onloaderror:()=>fail(r),
+        onplayerror:id=>{if(row!==r)return;r.pending=false;r.blocked=true;if(r.id==null)r.id=id;errors++},
+        onunlock:()=>{if(row===r){r.blocked=false;ensure(r)}}
+      });
+    }catch{fail(r)}
+    return r;
+  }
+  function ensure(r){
+    if(row!==r||!r.howl||!authorized||blocked()||r.exiting||wanted()!==r.scene||r.pending||r.blocked||r.howl.state()!=='loaded')return;
+    if(r.id!=null&&r.howl.playing(r.id)){fade(r,target(),320);return}
+    r.pending=true;const id=r.id==null?r.howl.play():r.howl.play(r.id);
+    if(typeof id==='number'){r.id=id;gain(r)}else r.pending=false;
+  }
+  function update(gesture=false){
+    if(gesture)authorized=true;
+    if(!allowed()){release();return}
+    const scene=wanted(),s=match();phase=s?.phase||null;
+    if(!scene||!profiles[scene]){
+      if(row&&!row.exiting){
+        if(blocked()||!row.howl||row.id==null||!row.howl.playing(row.id)||row.weight<=0)release();
+        else{row.exiting=true;fade(row,0,450)}
+      }
+      return;
+    }
+    if(row&&row.scene!==scene)release();
+    if(blocked()){suspend();return}
+    if(!authorized)return;
+    if(row?.failedAt!=null&&gesture&&performance.now()-row.failedAt>=15000)release();
+    if(!row)create(scene);
+    if(!row?.howl)return;
+    row.exiting=false;if(gesture)row.blocked=false;
+    ensure(row);refreshLevels();
+  }
+  function status(){return {channel:'game',scene:row?.scene||null,phase,authorized,playing:!!row?.howl&&row.id!=null&&row.howl.playing(row.id),id:row?.id??null,weight:row?.weight??0,volume:row?row.profile.gain*gameVolume()*row.weight:0,errors}}
+  return {update,suspend,refreshLevels,status};
+})();
+
 const FieldMusic=(()=>{
   const key='beta_corium_music_v17',fadeMs=1400;
   const themes={'first-light':'beyond-the-unknown','violet-tide':'violet-horizon','oxide-freight':'red-machinery',
@@ -605,7 +699,7 @@ const FieldMusic=(()=>{
     for(const slot of slots){if(slot.id!=null)slot.howl?.pause(slot.id);slot.pending=false}
     refreshLevels();
   }
-  function update(gesture=false){
+  function updateMusic(gesture=false){
     if(gesture)authorized=true;
     if(!canAudio())return;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
@@ -634,12 +728,13 @@ const FieldMusic=(()=>{
     if(transition)duck(mode==='action'?.63:.83,130);
     refreshLevels();play(slot);
   }
+  function update(gesture=false){try{updateMusic(gesture)}finally{FieldAmbience.update(gesture)}}
   function setEnabled(value,gesture=false){
     enabled=!!value;
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
     if(enabled&&gesture)FieldSound.unlock();update(gesture);
   }
-  function interrupt(){wasBlocked=true;suspend()}
+  function interrupt(){wasBlocked=true;suspend();FieldAmbience.suspend()}
   function recover(){
     if(!authorized||audioUnavailable())return;
     for(const slot of slots)if(slot.scene===wanted)slot.blocked=false;
@@ -675,7 +770,7 @@ function uiSound(kind){
     await unlocking;if(!mute)FieldSound.play(cue);
   },0);
 }
-globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status()}),spatial:FieldSound.spatial});
+globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status(),ambience:FieldAmbience.status()}),spatial:FieldSound.spatial});
 function syncSoundPreference(){
   if(mute){pendingUiCue=null;clearTimeout(uiTimer);uiTimer=null;FieldSound.silence()}
   else uiSound('select');

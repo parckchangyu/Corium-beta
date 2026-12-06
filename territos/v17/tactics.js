@@ -612,7 +612,7 @@ function renderCaptain(){
 $('drawerClose').onclick=hidePanels;$('manifestBtn').onclick=showManifest;
 $('aimCancel').onclick=()=>{if(selection?.live&&selection.mode)finishTargeting(selection);else hidePanels()};
 function syncBattleAudioLabels(){
-  for(const [id,label,on] of [['soundBtn','효과음',!mute],['musicBtn','배경음',FieldMusic.enabled]]){
+  for(const [id,label,on] of [['soundBtn','게임음',!mute],['musicBtn','배경음',FieldMusic.enabled]]){
     $(id).setAttribute('aria-pressed',String(on));$(id).textContent=label+(on?' 켜짐':' 꺼짐');
   }
 }
