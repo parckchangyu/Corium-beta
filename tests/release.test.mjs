@@ -23,6 +23,9 @@ async function fixture(t) {
 }
 test('PUBLIC packages have a distinct app identity, exact roster and no operator tools or beta assets',async t=>{
   const {config}=await fixture(t),first=await stageRelease(config);
+  // The opt-in Stage 1 preview must never become a PUBLIC dependency.
+  assert.doesNotMatch(await fs.readFile(path.join(first.site,'index.html'),'utf8'),/coastal-master-v020\.js/);
+  assert.ok(Object.keys(first.files).every(file=>!file.includes('coastal-master-v020')));
   for(const name of ['bold-pixel.js','regional-materials-v2.webp','coastal-materials-v2.webp','inland-environment-v2.webp','inland-environment-v3.webp']){
     const file='territos/v17/terrain/'+name;
     assert.equal(first.files[file],createHash('sha256').update(await fs.readFile(path.join(distDir,file))).digest('hex'));

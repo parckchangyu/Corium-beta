@@ -4,6 +4,8 @@ on:
     branches: [art-integration-v020]
     paths:
       - '.github/workflows/coastal-integration-v020.yml'
+      - 'dist/index.html'
+      - 'tests/release.test.mjs'
       - 'tools/art/install-coastal-master-v020.py'
       - 'tools/lab/check-coastal-master-v020.py'
       - 'dist/territos/v17/coastal-master-v020.js'
