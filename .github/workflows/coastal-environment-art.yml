@@ -45,26 +45,77 @@ jobs:
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "corium-coastal-art-v009-$SOURCE_SHA" --dir "$source"
           python3 tools/art/blender/coastal-master/environment_source_v010.py "$source"
           echo "SOURCE=$source" >> "$GITHUB_ENV"
-      - name: Install Blender from the official release
+      - name: Restore verified Blender archive cache
+        id: blender-cache
+        continue-on-error: true
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/corium-blender-cache
+          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
+      - name: Install pinned Blender with verified mirror fallback
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxi6 libxrender1 libxxf86vm1 libsm6 libice6
           dir="$RUNNER_TEMP/corium-blender"
-          mkdir -p "$dir"
-          cd "$dir"
+          cache="$RUNNER_TEMP/corium-blender-cache"
+          mkdir -p "$dir/bin" "$cache"
+          cd "$cache"
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          url="https://download.blender.org/release/Blender4.5"
-          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"
-          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -o "$archive" "$url/$archive"
-          awk -v f="$archive" '$2==f || $2=="*"f {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256
-          sha256sum --check verified.sha256
-          mkdir -p bin
-          tar -xJf "$archive" --strip-components=1 -C bin
+          verify() {
+            [[ -s "$archive" && -s verified.sha256 ]] &&
+              [[ "$(wc -l < verified.sha256)" -eq 1 ]] &&
+              awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && $2==f && NF==2 {ok=1} END {exit !ok}' verified.sha256 &&
+              sha256sum --check --strict verified.sha256
+          }
+          if verify; then
+            echo "Using previously verified Blender archive from cache"
+          else
+            rm -f "$archive" checksums verified.sha256
+            found=0
+            for url in \
+              https://mirror.blender.org/release/Blender4.5 \
+              https://mirror.clarkson.edu/blender/release/Blender4.5 \
+              https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5 \
+              https://ftp.nluug.nl/graphics/blender/release/Blender4.5 \
+              https://download.blender.org/release/Blender4.5; do
+              echo "Trying Blender release mirror: $url"
+              rm -f "$archive" checksums verified.sha256
+              if ! curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 45 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"; then
+                echo "::warning::Checksum unavailable at $url; trying next mirror"
+                continue
+              fi
+              if ! awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && ($2==f || $2=="*"f) {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256; then
+                echo "::warning::Invalid checksum listing at $url; trying next mirror"
+                continue
+              fi
+              if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 240 -o "$archive" "$url/$archive" && verify; then
+                echo "Verified Blender archive from $url"
+                found=1
+                break
+              fi
+              echo "::warning::Archive download or SHA256 verification failed at $url; trying next mirror"
+            done
+            rm -f checksums
+            if [[ "$found" != 1 ]]; then
+              echo "::error::All official Blender mirrors failed; no unverified binary will be used"
+              exit 1
+            fi
+          fi
+          tar -xJf "$archive" --strip-components=1 -C "$dir/bin"
+          version=$("$dir/bin/blender" --version)
+          printf '%s\n' "$version"
+          grep -Fq "Blender ${BLENDER_VERSION}" <<< "$version"
           echo "$dir/bin" >> "$GITHUB_PATH"
           echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
-          "$dir/bin/blender" --version
+      - name: Save verified Blender archive for subsequent art runs
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/corium-blender-cache
+          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
       - name: Build detailed environment kit, apply art-directed CC0 textures and render
         shell: bash
         run: |
