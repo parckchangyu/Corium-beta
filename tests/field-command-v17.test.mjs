@@ -2276,3 +2276,15 @@ test('attack preview is based on the ordered firing position, never an uncommitt
   assert.ok(r("planMove(a,{x:3,y:3})&&attackPreview(a).origin.x===3&&attackPreview(a).cells.some(p=>p.x===5&&p.y===3)&&planAttack(a,{x:5,y:3})"));
   r("cancelCommand(a,'move')");assert.ok(r("dist(attackPreview(a).origin,a)===0&&!attackPreview(a).cells.some(p=>p.x===5&&p.y===3)"));
 });
+
+
+test('all twenty global mission IDs retain unique regional titles and local stages one through five',()=>{
+  const r=engine();
+  const labels=JSON.parse(r('JSON.stringify(Array.from({length:SEASON_COUNT},(_,i)=>({id:i+1,region:sectorFor(i+1).name,local:missionNumber(i+1),label:missionName(i+1),title:missionTitle(i+1)})))'));
+  assert.equal(labels.length,20);assert.equal(new Set(labels.map(x=>x.title)).size,20);
+  for(let i=0;i<20;i++){const x=labels[i];assert.equal(x.id,i+1);assert.equal(x.local,i%5+1);assert.equal(x.label,'STAGE '+(i%5+1));assert.equal(x.title,x.region+' · '+x.label)}
+  assert.equal(r('legacyMissions.join()'),'1,2,3,6,8,9,11,13,15,20');
+  assert.deepEqual([...new Set(labels.map(x=>x.region))],['해안 부두','적철 채석장','수액림','행성핵 분지']);
+  assert.match(source('v17/shell.js'),/\$\{missionNumber\(id\)\}/);
+  assert.match(source('v17/reward-ui.js'),/const stageTitle=missionTitle/);
+});

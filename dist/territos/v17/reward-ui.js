@@ -23,7 +23,7 @@ const RewardUI=(()=>{
     }
     d.showModal();d.querySelector('.rewardClose').focus({preventScroll:true});
   }
-  const stageTitle=n=>padded(n)+' '+missionName(n);
+  const stageTitle=missionTitle;
   function memberRows(members,faction){
     const sorted=members.slice().sort((a,b)=>Number(unitById(b.id).faction===faction)-Number(unitById(a.id).faction===faction));
     return '<div class="rewardMembers">'+sorted.map(({id,status})=>{

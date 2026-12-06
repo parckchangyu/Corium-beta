@@ -76,7 +76,7 @@ const Expedition=(()=>{
     const items=[{id:'intro',title:'프롤로그',body:s.prologue,open:true}];
     for(const c of s.chapters){
       items.push({id:c.id,title:c.title,body:[c.zone.rule,c.story||'정식 시나리오 원고 준비 중'].join(' '),open:s.id==='s1'?unlocked>=c.missions[0].id:done.includes(c.missions[0].id)||c===s.chapters[0]});
-      for(const m of c.missions)items.push({id:'mission-'+m.id,title:m.name,body:`${m.name} 작전 완료 · ${c.title} 구역의 지휘 기록입니다`,open:done.includes(m.id)});
+      for(const m of c.missions)items.push({id:'mission-'+m.id,title:missionTitle(m.id),body:`${missionTitle(m.id)} 작전 완료 · 지역 지휘 기록입니다`,open:done.includes(m.id)});
     }
     const stories=['흩어진 작업조가 수송로 복구에 합류했다','고립된 갱도에서 전문 장비와 대원들을 확보했다','공명 조사대가 실종 수송대의 흔적을 찾았다','미지의 신호를 확인하고 다음 탐사를 준비한다'];
     for(const n of done.filter(n=>n>=1&&n<=SEASON_COUNT)){
@@ -84,7 +84,7 @@ const Expedition=(()=>{
       for(const id of CampaignRewards.reward(n).units){
         const u=unitById(id),joined=receipt?.members.find(m=>m.id===id)?.status==='joined';
         items.push({id:CampaignRewards.eventKey(n,id),title:u.name+' · '+(joined?'원정대 합류':'개인 작전 기록'),open:true,
-          body:FactionRegistry.get(u.faction).n+' · '+missionName(n)+'<br>'+stories[Math.floor((n-1)/5)]+'<br>'+(EliteStories[id]?.[0]||'')});
+          body:FactionRegistry.get(u.faction).n+' · '+missionTitle(n)+'<br>'+stories[Math.floor((n-1)/5)]+'<br>'+(EliteStories[id]?.[0]||'')});
       }
     }
     items.push({id:'epilogue',title:'에필로그',body:s.epilogue||'정식 시나리오 원고 준비 중',open:done.includes(s.chapters.at(-1).missions.at(-1).id)});
@@ -109,7 +109,7 @@ const Expedition=(()=>{
       if($('fileReturn'))$('fileReturn').onclick=()=>{selected=returnTo;returnTo=null;showMenu('elites')};return;
     }
     if(archiveTab==='timeline'){
-      const log=missionLog(s.id);body.innerHTML='<h3>'+s.subtitle+'</h3><ol>'+[...s.timeline,...s.chapters.flatMap(c=>c.missions.filter(m=>log.completed.includes(m.id)).map(m=>m.name+' 작전 완료'))].map(t=>'<li>'+t+'</li>').join('')+'</ol>';return;
+      const log=missionLog(s.id);body.innerHTML='<h3>'+s.subtitle+'</h3><ol>'+[...s.timeline,...s.chapters.flatMap(c=>c.missions.filter(m=>log.completed.includes(m.id)).map(m=>missionTitle(m.id)+' 작전 완료'))].map(t=>'<li>'+t+'</li>').join('')+'</ol>';return;
     }
     const log=missionLog(s.id),rows=records(s),availableRows=rows.filter(x=>x.open||log.unlocked.includes(x.id));
     const active=availableRows.find(r=>r.id===archiveRecord);

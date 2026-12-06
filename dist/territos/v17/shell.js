@@ -91,7 +91,7 @@ document.addEventListener('keydown', event => {
 function homeScreen(){
   const zone=sectorFor(stage);
   pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스<br>보랏빛 코리움 광맥을 향해 세 세력의 캐리어가 집결한다</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
-    <button class="orbitalPin" id="planetMission" aria-label="${missionName(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(SECTORS.indexOf(zone)+1)}</small><b>${zone.name}</b></span></button>`;
+    <button class="orbitalPin" id="planetMission" aria-label="${missionTitle(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(SECTORS.indexOf(zone)+1)}</small><b>${zone.name}</b></span></button>`;
   $('homeStart').onclick=$('planetMission').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
 }
@@ -106,15 +106,15 @@ function stageControls(open){
   actions.replaceChildren(quickFormation);
   const launch=document.createElement('button');launch.className='primary';launch.id='go';launch.disabled=!canLaunch();
   launch.innerHTML=icon('deploy')+'작전 출격';actions.append(launch);
-  launch.onclick=()=>{start({mode:'campaign'});if(state)BattleCinema.begin('launch');$('fieldName').textContent=padded(stage)+' / '+missionName(stage)};
+  launch.onclick=()=>{start({mode:'campaign'});if(state)BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage)};
 }
 function stageScreen(){
   const chapters=Expedition.season().chapters;
   const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
   const zone=district.zone;
-  pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionName(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기"><span>${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</span></button></div>
+  pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기"><span>${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</span></button></div>
   <p class="storySmall">${zone.rule}</p>
-  <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" title="${n} · 장애물 ${stageObstacles[id-1].length}" aria-label="작전 ${id} ${n}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'class="lockedMission"':''}>${padded(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
+  <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" title="${missionTitle(id)} · 장애물 ${stageObstacles[id-1].length}" aria-label="${missionTitle(id)}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'class="lockedMission"':''}>${missionNumber(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   ${canLaunch()?'':`<small>보유 엘리트 ${DECK_SIZE}명을 편성하세요</small>`}`;
   stageControls(true);
   pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.stage);if(n>stageLimit())return RewardUI.preview(n);stage=n;save();renderMenu()});
@@ -248,7 +248,7 @@ function showBattleReport(pane){
   const rows=[['확보한 코리움','earned'],['사용한 코리움','spent'],['캐리어 피격 유실','spilled'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
-  pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':padded(state.stageId)+' / '+missionName(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.receipt?`<button id="editSquad">스쿼드 변경</button>${state.stageId<SEASON_COUNT?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="primary" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
+  pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.receipt?`<button id="editSquad">스쿼드 변경</button>${state.stageId<SEASON_COUNT?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="primary" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
     <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0">${state.receipt?`<div class="reportReward"><b>${state.receipt.first?'최초':'반복'} 클리어 · ◇${state.receipt.base}</b>${state.receipt.extra?' + 선획득 ◇'+state.receipt.extra:''} · 총 ◇${state.receipt.total}${state.receipt.members.length?RewardUI.memberRows(state.receipt.members,state.teams[0]):''}</div>`:state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}
     <table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
     <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;

@@ -1,15 +1,17 @@
-// Season one uses stable mission names for migrating the original ten operations.
+// Stable global stage IDs are kept for saves, rewards, and archived operations. Only labels are regional.
 const SECTORS = [
-  {name:'해안 부두',terrain:'quay',mechanic:'none',music:'violet-tide',latin:'COASTAL DOCKS',stages:['해안 교두보','중계 부두','만조 감시소','폐쇄 화물창','외곽 방파제'],rule:'최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요'},
-  {name:'적철 채석장',terrain:'quarry',mechanic:'rockfall',music:'oxide-freight',latin:'FERRIC QUARRY',stages:['적철 진입로','노천 채굴장','굴착 회랑','붉은 절벽','심층 굴착지'],rule:'불안정한 암반에서 낙석이 발생합니다 엘리트로 암석을 부수거나 우회하세요'},
-  {name:'수액림',terrain:'grove',mechanic:'vein',music:'sapwood-echo',latin:'SAPWOOD GROVE',stages:['수액림 입구','발광 군락지','뿌리 수로','고목의 공터','공명림 심층'],rule:'수액을 따라 공명이 세 광산을 순환합니다 다음 광맥으로 수송대를 보내세요'},
-  {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['분지 진입부','결정 황야','침식 지대','맥동의 근원','핵 감시자'],rule:'분지 아래에서 낯선 맥동이 감지됩니다 액션이 끝나기 전에 위험 구역을 벗어나세요'}
+  {name:'해안 부두',terrain:'quay',mechanic:'none',music:'violet-tide',latin:'COASTAL DOCKS',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요'},
+  {name:'적철 채석장',terrain:'quarry',mechanic:'rockfall',music:'oxide-freight',latin:'FERRIC QUARRY',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'불안정한 암반에서 낙석이 발생합니다 엘리트로 암석을 부수거나 우회하세요'},
+  {name:'수액림',terrain:'grove',mechanic:'vein',music:'sapwood-echo',latin:'SAPWOOD GROVE',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'수액을 따라 공명이 세 광산을 순환합니다 다음 광맥으로 수송대를 보내세요'},
+  {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'분지 아래에서 낯선 맥동이 감지됩니다 액션이 끝나기 전에 위험 구역을 벗어나세요'}
 ];
 const DECK_SIZE=5;
 const SQUAD_STARTERS={union:['U01','U06','U10','U15','U17'],black_comet:['B01','B06','B12','B15','B17'],astra:['A01','A07','A11','A16','A17']};
 const SEASON_COUNT=SECTORS.reduce((sum,zone)=>sum+zone.stages.length,0);
 const sectorFor=n=>SECTORS[Math.floor((n-1)/5)];
-const missionName=n=>sectorFor(n).stages[(n-1)%5];
+const missionNumber=n=>(n-1)%5+1;
+const missionName=n=>sectorFor(n).stages[missionNumber(n)-1];
+const missionTitle=n=>sectorFor(n).name+' · '+missionName(n);
 const padded=n=>String(n).padStart(2,'0');
 const legacyMissions=[1,2,3,6,8,9,11,13,15,20];
 const regionRules={rockfall:{period:3,count:1,hits:3,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
