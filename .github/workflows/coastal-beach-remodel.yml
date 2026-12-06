@@ -1,0 +1,136 @@
+name: CORIUM Coastal Beach Remodel
+on:
+  push:
+    branches: [art-coast-v011]
+    paths:
+      - '.github/workflows/coastal-beach-remodel.yml'
+      - 'tools/art/blender/**'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-coastal-beach-remodel
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      BLENDER_VERSION: '4.5.16'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Retrieve the exact v010 source render and verify provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: '47598770393'
+          SOURCE_SHA: '2d6d27972013061b0dd04f22867a60b940218e7e'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/corium-v010-source"
+          mkdir -p "$source"
+          for attempt in $(seq 1 24); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN")
+            status=$(jq -r .status <<< "$result")
+            test "$(jq -r .head_sha <<< "$result")" = "$SOURCE_SHA"
+            if [[ "$status" == completed ]]; then
+              test "$(jq -r .conclusion <<< "$result")" = success
+              break
+            fi
+            if [[ "$attempt" == 24 ]]; then echo "Source render has not completed"; exit 1; fi
+            sleep 25
+          done
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "corium-coastal-environment-v010-$SOURCE_SHA" --dir "$source"
+          python3 tools/art/blender/coastal-master/coast_source_v011.py "$source"
+          echo "SOURCE=$source" >> "$GITHUB_ENV"
+      - name: Restore verified Blender archive cache
+        id: blender-cache
+        continue-on-error: true
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/corium-blender-cache
+          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
+      - name: Install pinned Blender with verified mirror fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxi6 libxrender1 libxxf86vm1 libsm6 libice6
+          dir="$RUNNER_TEMP/corium-blender"
+          cache="$RUNNER_TEMP/corium-blender-cache"
+          mkdir -p "$dir/bin" "$cache"
+          cd "$cache"
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verify() {
+            [[ -s "$archive" && -s verified.sha256 ]] &&
+              [[ "$(wc -l < verified.sha256)" -eq 1 ]] &&
+              awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && $2==f && NF==2 {ok=1} END {exit !ok}' verified.sha256 &&
+              sha256sum --check --strict verified.sha256
+          }
+          if verify; then
+            echo "Using previously verified Blender archive from cache"
+          else
+            rm -f "$archive" checksums verified.sha256
+            found=0
+            for url in \
+              https://mirror.blender.org/release/Blender4.5 \
+              https://mirror.clarkson.edu/blender/release/Blender4.5 \
+              https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5 \
+              https://ftp.nluug.nl/graphics/blender/release/Blender4.5 \
+              https://download.blender.org/release/Blender4.5; do
+              echo "Trying Blender release mirror: $url"
+              rm -f "$archive" checksums verified.sha256
+              if ! curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 45 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"; then
+                echo "::warning::Checksum unavailable at $url; trying next mirror"
+                continue
+              fi
+              if ! awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && ($2==f || $2=="*"f) {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256; then
+                echo "::warning::Invalid checksum listing at $url; trying next mirror"
+                continue
+              fi
+              if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 240 -o "$archive" "$url/$archive" && verify; then
+                echo "Verified Blender archive from $url"
+                found=1
+                break
+              fi
+              echo "::warning::Archive download or SHA256 verification failed at $url; trying next mirror"
+            done
+            rm -f checksums
+            if [[ "$found" != 1 ]]; then
+              echo "::error::All official Blender mirrors failed; no unverified binary will be used"
+              exit 1
+            fi
+          fi
+          tar -xJf "$archive" --strip-components=1 -C "$dir/bin"
+          version=$("$dir/bin/blender" --version)
+          printf '%s\n' "$version"
+          grep -Fq "Blender ${BLENDER_VERSION}" <<< "$version"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
+      - name: Save verified Blender archive for subsequent art runs
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/corium-blender-cache
+          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
+      - name: Remodel actual C and D shoreline geometry, render and HD pixelize
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT" "$RUNNER_TEMP/corium-raw-coast"
+          python3 -m venv "$RUNNER_TEMP/corium-layout-venv"
+          "$RUNNER_TEMP/corium-layout-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 numpy==2.2.6
+          blender --background --disable-autoexec "$SOURCE/coastal-master-v010.blend" --python-exit-code 1 --python tools/art/blender/coastal-master/coast_remodel_v011.py -- "$SOURCE" "$RUNNER_TEMP/corium-raw-coast" "$OUT"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/pixel_v011.py "$SOURCE" "$RUNNER_TEMP/corium-raw-coast" "$OUT"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/layout_v008.py "$OUT"
+          "$RUNNER_TEMP/corium-layout-venv/bin/python" tools/art/blender/coastal-master/verify_coast_v011.py "$OUT"
+      - name: Upload review assets only (no game deployment)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-coastal-beach-v011-${{ github.sha }}
+          path: ${{ runner.temp }}/corium-blender-art
+          if-no-files-found: error
+          retention-days: 7
