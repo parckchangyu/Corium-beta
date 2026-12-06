@@ -365,7 +365,7 @@ test('action hand shuffle excludes deployed elites and preserves the five-card d
   run("startBase({openingFunds:[2000,300]});phaseAction();const id=state.hand[0];deployElite(0,id,border(0)[0]);let ore=state.corium[0];");
   assert.ok(run('shuffleFieldHand() && state.corium[0]===ore-300 && !state.hand.includes(id) && new Set([...state.hand,...state.library,id]).size===5'));
   run('let live=state.troops[0],foe=state.troops[3];live.hp-=10;const old=live.hp;');
-  assert.ok(run('applyTrooperUpgrade(0,0,100) && live.hp===old+10 && live.maxhp===120 && foe.maxhp===110'));
+  assert.ok(run('applyTrooperUpgrade(0,0,100) && live.hp===old+3 && live.maxhp===38 && foe.maxhp===35'));
   assert.ok(run("applyTrooperUpgrade(0,1,100)&&applyTrooperUpgrade(0,2,150)&&state.upgrades[0].join()==='1,1,1'"));
   run('state.pause=true');assert.equal(run('shuffleFieldHand()||applyTrooperUpgrade(0,0,100)'),false);
 });
@@ -405,7 +405,7 @@ test('BETA and custom LAB upgrade health use the pinned combat profile for veter
       applyTrooperUpgrade(0,2);miner.hp=30;applyTrooperUpgrade(0,0);applyTrooperUpgrade(0,0);produceTrooper(0);
       Object.assign(miner,{x:3,y:4});const foe=makeCaptain('B01',1,miner.x+1,miner.y);state.captains=[foe];
       const impacts=[];state.phase='action';resolveTrooperHits(new Map([[foe,[miner]]]),impacts);const contactCount=impacts.length;strikeTrooper(foe,miner,foe.atk,impacts)`);
-    assert.ok(r(`miner.maxhp===110+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
+    assert.ok(r(`miner.maxhp===35+2*${hpPerLevel}&&miner.hp===30+2*${hpPerLevel}&&state.troops.at(-1).maxhp===miner.maxhp`));
     assert.ok(r('contactCount===1&&Math.abs(impacts[0].damage-11*(1-foe.defense)*.85)<1e-8&&Math.abs(impacts[1].damage-foe.atk*.96*1.25)<1e-8'));
   }
 });
@@ -442,7 +442,7 @@ test('delivery heals upgraded HP once and loaded miners return even with all rou
     const cash=state.corium[0];troopStep(t,.72,new Map())`);
   assert.ok(run("t.x===7&&t.hp===2&&state.corium[0]===cash"));
   run('troopStep(t,.72,new Map())');
-  assert.ok(run("t.hp===38&&t.maxhp===120&&t.healedAt===state.elapsed&&t.carry===0&&t.mode==='to'&&state.corium[0]===cash+10"));
+  assert.ok(run("Math.abs(t.hp-13.4)<1e-8&&t.maxhp===38&&t.healedAt===state.elapsed&&t.carry===0&&t.mode==='to'&&state.corium[0]===cash+10"));
   run("t.hp=1;t.mode='back';delete t.healedAt;troopStep(t,.72,new Map())");
   assert.ok(run('t.hp===1&&t.healedAt==null&&state.corium[0]===cash+10'));
   run("Object.assign(t,{hp:0,carry:10,mode:'back'});troopStep(t,.72,new Map())");
@@ -478,7 +478,7 @@ test('closing every mine preserves cargo and the returning route; reopening redi
   r(`start();const t=activeTroops(0)[0];Object.assign(t,{...border(0)[0],hp:10,carry:10,mode:'back'});
     for(const i of [0,1,2])setMineRoute(0,i,false);const cash=state.corium[0];troopStep(t,.72);
     const other=activeTroops(0)[1];const original=cellKey(other);troopStep(other,2);`);
-  assert.ok(r("t.hp===43&&!t.carry&&state.corium[0]===cash+10&&cellKey(other)===original&&activeTroops(0).every(u=>u.mine===null)"));
+  assert.ok(r("t.hp===20.5&&!t.carry&&state.corium[0]===cash+10&&cellKey(other)===original&&activeTroops(0).every(u=>u.mine===null)"));
   r('setMineRoute(0,1,true);setMineRoute(0,2,true)');
   assert.ok(r('activeTroops(0).every(u=>u.mine===1||u.mine===2)&&new Set(activeTroops(0).map(u=>u.mine)).size===2'));
 });
@@ -487,7 +487,7 @@ test('delivery healing caps at maximum, uses the pinned rate and gives no recove
   r(`start();const t=activeTroops(1)[1];const dock=border(state.site[1])[0];
     function unload(hp,rate,carry){Object.assign(t,dock,{hp,move:0,carry,mode:'back'});state.economy.deliveryHealPercent=rate;
       delete t.healedAt;troopStep(t,.72);return t.hp}`);
-  assert.equal(r('unload(106,30,10)'),110);assert.equal(r('unload(10,20,10)'),32);
+  assert.equal(r('unload(31,30,10)'),35);assert.equal(r('unload(10,20,10)'),17);
   assert.equal(r('unload(10,0,10)'),10);assert.ok(r('t.healedAt==null'));
   assert.equal(r('unload(10,30,0)'),10);assert.ok(r('t.healedAt==null'));
 });
@@ -822,7 +822,7 @@ test('a new obstruction stops a route at its last valid cell and a failed move c
 
 test('three allied plans coexist and ready locks orders and hand deployment until cancelled',()=>{
   const run=setupOrders();
-  run("state.mines=[];state.obstacles=[];const c1=makeCaptain('U02',0,0,3),c2=makeCaptain('U03',0,3,6);state.captains.push(c1,c2);for(const cp of [a,c1,c2])cp.rng=7;");
+  run("state.mines=[];state.obstacles=[];const c1=makeCaptain('U02',0,0,1),c2=makeCaptain('U03',0,4,3);state.captains.push(c1,c2);for(const cp of [a,c1,c2])cp.rng=7;");
   assert.ok(run('[a,c1,c2].every(c=>planAttack(c,b,b) && planMove(c,c))'));
   run('state.ready[0]=true');
   assert.ok(run('!planMove(a,a)&&!planAttack(c1,c1)&&!canWithdraw(c2)'));
@@ -1227,7 +1227,7 @@ test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore a
     const r=engine();r(`stage=${stage};start();const chief=state.troops[0],crew=state.troops[1];
       state.troops=[chief,crew];state.captains=[];for(const t of state.troops){Object.assign(t,{mode:'mining',progress:4.99});troopStep(t,.05)}
       Object.assign(chief,border(0)[0],{hp:1});troopStep(chief,1);const cue=state.deliveryCues.at(-1)`);
-    assert.ok(r(`crew.carry===10&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===34`));
+    assert.ok(r(`crew.carry===10&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===11.5`));
   }
 });
 test('50th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
@@ -1950,7 +1950,7 @@ test('Union cooperation grants 25 percent per neighbor up to 50 on the reduced b
 
 test('each elite has exactly one first-slot Evasive Step and keeps its independently timed three-round cooldown',()=>{
   const r=engine();assert.ok(r("UNITS.every(u=>u.activeSkills[0]==='C09'&&u.activeSkills.filter(id=>id==='C09').length===1&&FieldAbilities.activeList(u)[0].id==='C09')"));
-  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){
     r(`startBase();state.troops=[];state.obstacles=[];state.mines=[];state.phase='action';state.round=3;
       var u=makeCaptain('U01',0,3,3),v=makeCaptain('U02',0,5,3);state.captains=[u,v];
       var dest={x:3+${dx},y:3+${dy}},use=(to)=>FieldAbilities.playerSkill(0,u,to,'C09')`);
@@ -2249,4 +2249,20 @@ test('root barrier blocks both teams through the next command and action, expire
   r("state.phase='action';state.elapsed+=60;SeasonActives.tickZones([])");assert.ok(r('!valid(p.x,p.y)'));
   r('commandStart()');assert.ok(r("state.round===12&&state.phase==='command'&&valid(p.x,p.y)&&!state.zones.length&&!state.wallCells.size"));
   assert.ok(r("unitById('A01').cost===240&&unitById('A03').mov===2&&unitById('A18').cost===190"));
+});
+
+
+test('all three fleets share 35 base trooper HP and gain three HP per combat upgrade',()=>{
+  for(const [home,away] of [['union','black_comet'],['black_comet','astra'],['astra','union']]){
+    const r=engine();r(`prefFaction='${home}';deck=SQUAD_STARTERS['${home}'].slice();startBase({teams:['${home}','${away}'],openingFunds:[5000,5000]});`);
+    assert.ok(r('state.troops.length===6&&state.troops.every(t=>t.hp===35&&t.maxhp===35)'));
+    r('applyTrooperUpgrade(0,0);applyTrooperUpgrade(1,0);applyTrooperUpgrade(0,2);produceTrooper(0)');
+    assert.ok(r('state.troops.length===7&&state.troops.every(t=>t.maxhp===38&&t.hp===38)'));
+  }
+});
+test('diagonal Evasive Step uses the same destination occupancy and closed-corner sight restrictions',()=>{
+  const r=engine();r(`startBase();state.phase='action';state.mines=[];state.troops=[];state.obstacles=[[2,3],[3,2]];
+    const u=makeCaptain('U01',0,3,3),target={x:2,y:2};state.captains=[u];`);
+  assert.ok(r("SeasonActives.evasionCells(u).length===8&&!FieldAbilities.valid(0,u,target,'C09')"));
+  r('state.obstacles.pop()');assert.ok(r("FieldAbilities.valid(0,u,target,'C09')&&FieldAbilities.playerSkill(0,u,target,'C09')&&u.x===2&&u.y===2"));
 });

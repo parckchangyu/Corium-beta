@@ -54,7 +54,7 @@ function defaultTrooperEconomy() {
     recruitCost:50,carrierHP:1600,environment:JSON.parse(JSON.stringify(regionRules)),
     mineCrowdingPercent:10,
     deliveryHealPercent:30,
-    trooperCombat:{hpPerLevel:10,contactDamage:16,eliteDamageTakenPercent:100,attackPercent:60},
+    trooperCombat:{hpPerLevel:3,contactDamage:16,eliteDamageTakenPercent:100,attackPercent:60},
     rolePassives:{sacrifice:1,splash:.25,suppression:1,aid:.03},
     tactics:{hit:1,predicted:2,graze:.5,intercept:.3,evade:0,guardRange:1,guardUses:1},
     capacity:Array.from({length:10},(_,level)=>3+2*level),

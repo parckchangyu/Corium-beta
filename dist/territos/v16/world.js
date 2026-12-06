@@ -781,7 +781,7 @@ const TerritosWorld = (() => {
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
         const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
-        const cells=skill.effect==='evade'?neighbors(origin.x,origin.y).filter(p=>p.x>=0&&p.y>=0&&p.x<8&&p.y<8):attackCells(origin,skill.range);
+        const cells=skill.effect==='evade'?SeasonActives.evasionCells(origin):attackCells(origin,skill.range);
         if(skill.effect==='evade')tileLine(g,e,origin.x,origin.y,'#fff2bc','#ffdc761a');
         for(const p of cells){
           const target=SeasonActives.targetAt(selection,skill,p);

@@ -1,5 +1,5 @@
 {
-  "version": "648aa8c0cc9e107c75b5f0e70e5a3a02df0b1429ec5d9cb1ceb40a876b1aeb37",
+  "version": "f5556e8efde0bf1e3f8b3acba8720f89a842aa16afe3ebf535f650969d651a81",
   "economy": {
     "skills": {
       "C01": {
@@ -175,7 +175,7 @@
     "mineCrowdingPercent": 10,
     "deliveryHealPercent": 30,
     "trooperCombat": {
-      "hpPerLevel": 10,
+      "hpPerLevel": 3,
       "contactDamage": 16,
       "eliteDamageTakenPercent": 100,
       "attackPercent": 60
