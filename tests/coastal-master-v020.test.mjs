@@ -37,3 +37,18 @@ test('16 rotations x 64 cells: equal planar area and exact inverse, even from ra
   }
   assert.equal(checks,1024);
 });
+
+test('intact starting obstacles use master artwork even with RegionEnvironment metadata',()=>{
+  const intact=Object.freeze({x:1,y:3,hp:3,maxHP:3,at:null,hitAt:null});
+  assert.equal(M.usesMasterProp('obstacle',false,intact),true);
+  assert.equal(M.usesMasterProp('obstacle',false,{x:6,y:4,hp:3,maxHP:3}),true);
+  assert.equal(M.usesMasterProp('mine',false,null),true);
+  assert.equal(M.usesMasterProp('mine',true,null),false);
+  assert.equal(M.usesMasterProp('obstacle',false,{...intact,hp:2}),false);
+  assert.equal(M.usesMasterProp('obstacle',false,{...intact,at:0}),false);
+  assert.equal(M.usesMasterProp('obstacle',false,{...intact,hitAt:0}),false);
+  assert.equal(M.usesMasterProp('obstacle',false,{hp:0,maxHP:0}),false);
+  assert.equal(M.usesMasterProp('obstacle',false,{hp:3}),false);
+  assert.equal(M.usesMasterProp('unknown'),false);
+  assert.equal(M.drawProp({}, {master:false},1,3,'obstacle',0,false,intact),false);
+});

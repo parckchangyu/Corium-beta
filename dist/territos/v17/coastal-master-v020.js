@@ -6,7 +6,7 @@ globalThis.CoriumCoastalMaster=(()=>{
   const mod=(x,n)=>(x%n+n)%n,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const tag=i=>String(i).padStart(2,'0'),TAU=Math.PI*2;
-  let data=null,loadState=requested?'loading':'disabled',failure='',images={},stats={frames:0,waterFrame:-1,windFrame:-1,heading:null,props:0};
+  let data=null,loadState=requested?'loading':'disabled',failure='',images={},stats={frames:0,waterFrame:-1,windFrame:-1,heading:null,props:0,propCells:[]};
   function fixedHeading(rotation){
     const n=Math.round(rotation);return Number.isFinite(rotation)&&Math.abs(rotation-n)<1e-6?mod(n,4):null;
   }
@@ -62,7 +62,7 @@ globalThis.CoriumCoastalMaster=(()=>{
     return true;
   }
   function state(){return {requested,status:loadState,failure,activeFrames:stats.frames,heading:stats.heading,
-    waterFrame:stats.waterFrame,windFrame:stats.windFrame,propDraws:stats.props,gridCells:64,assetBytes:data?.compressedBytes||0,
+    waterFrame:stats.waterFrame,windFrame:stats.windFrame,propDraws:stats.props,propCells:stats.propCells.slice(),gridCells:64,assetBytes:data?.compressedBytes||0,
     scope:'stage 1 fixed-heading preview; existing renderer in transit and other stages'}}
   function phase(time,period,count,reduced){return reduced?0:mod(Math.floor((Number.isFinite(time)?time:0)*1000/period*count),count)}
   function view(e){return data.views[fixedHeading(e.rotation)]}
@@ -123,7 +123,7 @@ globalThis.CoriumCoastalMaster=(()=>{
     imageAt(g,images['land'+turn],e);
     g.drawImage(images['wind'+turn],rx,ry,rw,rh,p.x+(2*x-560)*s,p.y+(2*y-400)*s,2*rw*s,2*rh*s);
     g.restore();
-    stats.frames++;stats.heading=turn;stats.windFrame=phaseIndex;stats.props=0;return true;
+    stats.frames++;stats.heading=turn;stats.windFrame=phaseIndex;stats.props=0;stats.propCells=[];return true;
   }
   function drawGrid(g,e){
     if(!e.master)return false;
@@ -141,8 +141,19 @@ globalThis.CoriumCoastalMaster=(()=>{
     const key=kind+'-'+tag(i%3),f=data.props.assets[key]?.frames[fixedHeading(e.rotation)*2];
     return {frame:f,index:i};
   }
+  // RegionEnvironment records ALL starting obstacles as rocks, including
+  // undamaged ordinary cover in the coastal region. Metadata presence alone
+  // must not route those cells back to the legacy sprite atlas.
+  // Keep the existing damage, falling-rock and resonance art for states
+  // the independent coastal atlas does not contain.
+  function usesMasterProp(kind,resonant=false,rock=null){
+    if(!['mine','obstacle'].includes(kind)||resonant)return false;
+    if(!rock)return true;
+    return kind==='obstacle'&&rock.at==null&&rock.hitAt==null&&
+      Number.isFinite(rock.hp)&&Number.isFinite(rock.maxHP)&&rock.maxHP>0&&rock.hp===rock.maxHP;
+  }
   function drawProp(g,e,x,y,kind,time,resonant=false,rock=null){
-    if(!e.master||rock||resonant||!['mine','obstacle'].includes(kind))return false;
+    if(!e.master||!usesMasterProp(kind,resonant,rock))return false;
     const {frame:f,index}=frameFor(e,x,y,kind);if(!f)return false;
     const p=e.point(x,y),s=e.scale,[rx,ry,rw,rh]=f.rect;
     g.save();g.imageSmoothingEnabled=false;
@@ -155,7 +166,7 @@ globalThis.CoriumCoastalMaster=(()=>{
       const f=mod(time/4+index*.31,1);g.globalAlpha=Math.sin(Math.PI*f)**2*.7;g.fillStyle='#ebc8ff';
       g.fillRect(p.x+Math.sin(TAU*f+index)*10*s,p.y-(26+22*f)*s,Math.max(.8,2*s),Math.max(.8,2*s));
     }
-    g.restore();stats.props++;return true;
+    g.restore();stats.props++;stats.propCells.push(kind+':'+x+','+y);return true;
   }
   function crown(e,x,y){
     if(!e.master)return null;
@@ -167,5 +178,5 @@ globalThis.CoriumCoastalMaster=(()=>{
     const q=view(e).carrierAnchors[mod(site,4)],p=anchor(e);
     return {x:p.x+q[0]*e.scale,y:p.y+q[1]*e.scale};
   }
-  return Object.freeze({requested,modeFor,state,fixedHeading,heightAt,surfaceFor,regularGrid,surface:()=>surface,drawBackground,drawBase,drawGrid,drawProp,crown,carrierAnchor});
+  return Object.freeze({requested,modeFor,state,fixedHeading,heightAt,surfaceFor,regularGrid,usesMasterProp,surface:()=>surface,drawBackground,drawBase,drawGrid,drawProp,crown,carrierAnchor});
 })();

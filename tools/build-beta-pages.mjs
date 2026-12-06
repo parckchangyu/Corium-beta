@@ -82,7 +82,7 @@ try {
     }
     await installExact(root+'runtime.json');
     await installExact(masterScript);
-    await patch('index.html',html=>html.replace('<script src="./territos/v17/pixi-map.js','<script src="./'+masterScript+'?art=020"></script><script src="./territos/v17/pixi-map.js'));
+    await patch('index.html',html=>html.replace('<script src="./territos/v17/pixi-map.js','<script src="./'+masterScript+'?art=020b"></script><script src="./territos/v17/pixi-map.js'));
   }
   await cp(path.join(dist,'playtest/transfer.html'),path.join(site,'transfer.html'));
   await cp(path.join(repo,'infra/beta/sw.js'),path.join(site,'sw.js'));

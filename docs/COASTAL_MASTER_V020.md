@@ -7,3 +7,6 @@ Base: BETA v1.236 / a2e80266aed04ee4c4f195a0c907fb537ea142d2. The new branch is 
 
 ## BETA packaging gate
 BETA candidate v1.237 preview includes only the pinned Stage 1 master runtime, 15 hash-verified textures and existing four documented regional ambience loops. The PUBLIC allowlist still excludes the master. The actual assembled BETA player package must pass Stage 1 Chromium QA before promotion. The preview remains opt-in (`?coastalMaster=1`); default and other stages remain unchanged. No main promotion until successful QA and unchanged base lease.
+
+## Intact obstacle metadata fix
+Run 47640698813 proved the full BETA package, 410 regression tests, provenance audit and actual native Pixi stage rendering, but timed out on the five-master-prop assertion. RegionEnvironment creates a durability record for each starting obstacle, so the previous truthiness check treated two healthy coastal obstacles as unsupported. Use the new atlas for undamaged original obstacles with full HP and no arrival/hit cue; retain legacy visuals for falling/damaged rocks and resonant mines. Verify the exact five rendered cell keys in browser QA and add regression tests for all state variants. No engine or durability changes.

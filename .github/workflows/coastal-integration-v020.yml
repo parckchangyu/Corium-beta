@@ -65,7 +65,7 @@ jobs:
           test -f "$RUNNER_TEMP/beta-preview/territos/v17/terrain/coastal-master-v020/runtime.json"
           test -f "$RUNNER_TEMP/beta-preview/territos/v17/coastal-master-v020.js"
           test -f "$RUNNER_TEMP/beta-preview/assets/audio/ambience/coastal-docks.wav"
-          grep -Fq 'coastal-master-v020.js?art=020' "$RUNNER_TEMP/beta-preview/index.html"
+          grep -Fq 'coastal-master-v020.js?art=020b' "$RUNNER_TEMP/beta-preview/index.html"
       - name: Actual mobile landscape Chromium Pixi test
         shell: bash
         run: |

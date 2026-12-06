@@ -65,6 +65,8 @@ try:
     assert stats["renderer"]["mode"]=="pixi" and stats["renderer"]["directDisplay"]
     assert stats["renderer"]["rasterSlices"]==0 and stats["renderer"]["legacyContextAcquisitions"]==0
     assert stats["master"]["propDraws"]==5
+    expected=sorted([f"{kind}:{x},{y}" for kind,key in (("mine","mines"),("obstacle","obstacles")) for x,y in projection[key]])
+    assert sorted(stats["master"]["propCells"])==expected,(stats["master"],expected)
     assert not errors,errors
     (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"opt-in fixed heading integration; no deployment or continuous master rotation test"},indent=2)+"\n")
     browser.close()
