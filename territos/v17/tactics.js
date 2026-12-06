@@ -584,7 +584,7 @@ function renderCaptain(){
       return;
     }
     closeEliteInfo();
-    if(s.effect==='evade'&&!neighbors(cp.x,cp.y).some(t=>FieldAbilities.valid(cp.side,cp,t,id))){toast('이동 가능한 칸 없음');return}
+    if(s.effect==='evade'&&!SeasonActives.evasionCells(cp).some(t=>FieldAbilities.valid(cp.side,cp,t,id))){toast('이동 가능한 칸 없음');return}
     if(s.target==='self'){if(FieldAbilities.playerSkill(0,cp,cp,id))finishTargeting(cp)}
     else{
       const aiming=cp.mode==='skill'&&cp.targetSkillId===id;

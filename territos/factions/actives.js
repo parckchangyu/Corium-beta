@@ -5,7 +5,7 @@ const SeasonActives=(()=>{
     const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
     const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,owner,faction,
-      durationUnit:id==='C08'?'turn':'second',
+      durationUnit:['C08','FA02'].includes(id)?'turn':'second',
       category:{C:'공통',F:'세력 전용',S:'고유'}[id[0]],
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
     entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
@@ -18,13 +18,13 @@ const SeasonActives=(()=>{
   define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
   define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,2,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
   define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,2,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
-  define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 선택한 상하좌우 빈칸으로 즉시 한 칸 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
+  define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 선택한 주변 8방향 빈칸으로 즉시 한 칸 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
   define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,2,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
   define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,2,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
   define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,2,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
   define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,2,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
   define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,2,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
-  define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2.5,.25,2,'빈칸에 임시 장벽을 세워 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
+  define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2,.25,2,'빈칸에 장벽을 세워 시전 라운드와 다음 라운드 종료까지 양측의 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
   define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,3,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
   define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,3,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
   define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
@@ -32,7 +32,12 @@ const SeasonActives=(()=>{
   define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
   define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
-  function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){return {...rule,...table?.[rule.id]}}
+  function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
+    const s={...rule,...table?.[rule.id]};
+    // Historical seconds-based snapshots keep their archived engine; a legacy decimal duration on the new engine uses the new default.
+    if(s.id==='FA02'&&s.durationUnit==='turn'&&(!Number.isInteger(s.duration)||s.duration<1))s.duration=rule.duration;
+    return s;
+  }
   const living=()=>[...state.captains.filter(u=>u.live),...state.troops.filter(u=>u.hp>0)];
   const hp=u=>u.id?u.curhp:u.hp,maxHP=u=>u.id?u.hp:u.maxhp;
   function vacancy(p,ignore){return valid(p.x,p.y)&&!living().some(v=>v!==ignore&&v.x===p.x&&v.y===p.y)}
@@ -51,7 +56,7 @@ const SeasonActives=(()=>{
     if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     switch(s.effect){
-      case 'evade':return dist(u,t)===1&&!current(u,'bind')&&vacancy(t);
+      case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
       case 'dash':return dashPath(u,t);
       case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
       case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
@@ -141,22 +146,34 @@ const SeasonActives=(()=>{
       case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
       case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
       default:{
-        const z={source:u,s,x:t.x,y:t.y,effect:s.effect,until:state.elapsed+s.duration,next:state.elapsed+1};state.zones.push(z);
+        const z={source:u,s,x:t.x,y:t.y,effect:s.effect,until:state.elapsed+s.duration,next:state.elapsed+1};
+        if(s.effect==='wall'&&s.durationUnit==='turn'){z.createdAt=state.elapsed;z.expiresRound=state.round+s.duration}
+        state.zones.push(z);
         if(s.effect==='wall'){state.wallCells.add(cellKey(z));orePaths.delete(state)}
       }
     }
+  }
+  function removeWall(z){
+    if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
+    state.wallCells.delete(cellKey(z));orePaths.delete(state);
+  }
+  function expireRoundZones(){
+    state.zones=state.zones.filter(z=>{
+      if(z.effect!=='wall'||z.expiresRound==null||state.round<z.expiresRound)return true;
+      removeWall(z);return false;
+    });
   }
   function tickZones(hits){
     if(typeof SignatureFX!=='undefined')SignatureFX.clock(state);
     if(!state.zones.length)return;
     state.zones=state.zones.filter(z=>{
-      const expired=state.elapsed+1e-8>=z.until;
+      const expired=z.expiresRound!=null?state.round>=z.expiresRound:state.elapsed+1e-8>=z.until;
       if(z.effect==='grove'&&state.elapsed+1e-8>=z.next){pulse(z,hits);z.next++}
       if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseImmune(t))){pulse(z,hits);return false}
       if(expired){
-        if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
+        if(z.effect==='wall')removeWall(z);
+        else if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
         if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
-        if(z.effect==='wall'){state.wallCells.delete(cellKey(z));orePaths.delete(state)}
       }
       return !expired;
     });
@@ -176,7 +193,7 @@ const SeasonActives=(()=>{
   function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}
   function score(u,s,t,enemies){
     const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
-    const risk=p=>enemies.filter(v=>attackDistance(v,p)<=(v.rng||1)&&lineOfSight(v,p)).length;
+    const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&lineOfSight(v,p):trooperCanReach(v,p)).length;
     const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
     switch(s.effect){
       case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
@@ -186,7 +203,7 @@ const SeasonActives=(()=>{
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
       case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
       case 'boost':return current(t,'boost')?0:Number(risk(t)>0||t.order?.kind==='attack');
-      case 'overdrive':return Number(u.curhp>u.hp*.4&&nearest(u)<=u.rng&&!current(u,'boost'));
+      case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
       case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
       case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
@@ -207,17 +224,21 @@ const SeasonActives=(()=>{
     for(const z of state.zones)if(z.source.side!==u.side&&['bomb','orbital'].includes(z.effect)&&inArea(z,p,z.s.radius))danger+=4;
     for(const foe of enemies){
       if(inHomeBerth(foe)||!lineOfSight(foe,p))continue;
-      if(foe.id&&attackDistance(foe,p)<=FieldAbilities.stat(foe,'rng'))danger+=attackDistance(foe,p)<=1?2:1;
+      if(foe.id&&basicAttackInRange(foe,p,FieldAbilities.stat(foe,'rng')))danger+=attackDistance(foe,p)<=1?2:1;
       else if(!foe.id&&dist(foe,p)===1)danger+=.5;
     }
     return danger;
+  }
+  function evasionCells(u){
+    // Preserve cardinal ordering when risks tie; diagonal destinations are also legal candidates.
+    return [...neighbors(u.x,u.y),...[-1,1].flatMap(dx=>[-1,1].map(dy=>({x:u.x+dx,y:u.y+dy})))].filter(p=>p.x>=0&&p.x<8&&p.y>=0&&p.y<8);
   }
   function react(u,enemies){
     if(state.phase!=='action'||state.elapsed<(u.nextEvasionThink||0)||FieldAbilities.status(u,'C09').name!=='READY')return;
     u.nextEvasionThink=state.elapsed+(stage<6?1.65:stage<16?1.15:.82)+(u.id.charCodeAt(2)%4)*.10;
     const risk=evadeDanger(u,u,enemies);if(risk<(stage<6?2.5:2))return;
     let best=null,lowest=risk;
-    for(const t of neighbors(u.x,u.y)){
+    for(const t of evasionCells(u)){
       if(!FieldAbilities.valid(u.side,u,t,'C09'))continue;
       const value=evadeDanger(u,t,enemies);
       if(value<lowest){best=t;lowest=value}
@@ -241,5 +262,5 @@ const SeasonActives=(()=>{
       }
     }
   }
-  return {entries,defaults,configured,feedback,row,active,current,mitigation,confirmed,tickZones,ai,targetAt};
+  return {entries,defaults,configured,feedback,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells};
 })();

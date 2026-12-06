@@ -781,7 +781,7 @@ const TerritosWorld = (() => {
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
         const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
-        const cells=skill.effect==='evade'?neighbors(origin.x,origin.y).filter(p=>p.x>=0&&p.y>=0&&p.x<8&&p.y<8):attackCells(origin,skill.range);
+        const cells=skill.effect==='evade'?SeasonActives.evasionCells(origin):attackCells(origin,skill.range);
         if(skill.effect==='evade')tileLine(g,e,origin.x,origin.y,'#fff2bc','#ffdc761a');
         for(const p of cells){
           const target=SeasonActives.targetAt(selection,skill,p);
@@ -808,8 +808,8 @@ const TerritosWorld = (() => {
       }else if(planning&&selection.mode==='attack'&&!inHomeBerth(selection,plannedOrigin(selection,'attack'))){
         const origin=plannedOrigin(selection,'attack');
         const range=FieldAbilities.stat(selection,'rng');
-        for(const rock of current.environment.rocks)if(attackDistance(origin,rock)<=range&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
-        for(const {x,y} of attackCells(origin,range)){
+        for(const rock of current.environment.rocks)if(basicAttackInRange(origin,rock,range)&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
+        for(const {x,y} of basicAttackCells(origin,range)){
           tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
         }
       }

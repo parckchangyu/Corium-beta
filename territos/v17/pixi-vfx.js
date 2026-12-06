@@ -115,7 +115,7 @@ globalThis.CoriumPixiVfx=(()=>{
         if(z.effect==='orbital'){const q=pos(e,z),f=clamp(1-(z.until-time)/Math.max(.01,z.duration));p.reticle(q,43-16*f,rule.ink,rule.edge,.95,f*TAU*.5);p.ring(q,26,rule.ink,.7,2);p.glow(q,38,rule.ink,.22+.32*f)}
       }
     }
-    function zone(p,e,z,time){const rule=profiles[z.id];if(!rule||z.effect==='trap'&&z.side!==0)return;const q=pos(e,z),s=e.scale,age=time-(z.until-z.duration),f=e.reduced?1:ease(age/.38);
+    function zone(p,e,z,time){const rule=profiles[z.id];if(!rule||z.effect==='trap'&&z.side!==0)return;const q=pos(e,z),s=e.scale,age=time-(z.createdAt??(z.until-z.duration)),f=e.reduced?1:ease(age/.38);
       if(z.effect==='wall')p.roots(q,f,rule.ink,rule.edge,1);
       else if(z.effect==='grove'){p.ring(q,27,rule.ink,.65,2);p.glow(q,32,rule.ink,.38);for(let j=0;j<6;j++){const a=j*TAU/6,q2=offset(q,Math.cos(a)*19*s,Math.sin(a)*8*s-8*s);p.line([q2,offset(q2,3*s,-15*f*s)],rule.ink,2,.9);p.diamond(offset(q2,3*s,-15*f*s),4,rule.edge,.9)}}
       else if(z.effect==='bomb'||z.effect==='trap'){p.diamond(offset(q,0,-6*s),z.effect==='bomb'?9:6,0x624334,1);p.ring(q,12,rule.ink,.86,2);p.spark(offset(q,0,-8*s),3+(e.reduced?0:2*Math.sin(age*10)),rule.edge,.9)}

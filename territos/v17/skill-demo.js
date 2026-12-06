@@ -23,7 +23,7 @@ globalThis.SkillDemo=(()=>{
   function route(u,path){u.route=path;u.motion=motionPlan(u);u.walkSlots=[]}
   function schedule(at,fn){events.push({at,fn})}
   function strike(from,to){
-    if(!targetAlive(from)||!targetAlive(to)||attackDistance(from,to)>FieldAbilities.stat(from,'rng')||!lineOfSight(from,to))return;
+    if(!targetAlive(from)||!targetAlive(to)||!basicAttackInRange(from,to,FieldAbilities.stat(from,'rng'))||!lineOfSight(from,to))return;
     const hits=[];from.order??={};orderedStrike(from,{result:'hit',target:to},tilePosition(to),hits,volleyPower(from,attackCount(from)));settleHits(hits);
   }
   function scenario(){
@@ -67,7 +67,8 @@ globalThis.SkillDemo=(()=>{
         enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?5:t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
         target=enemy;
       }else target=ally||actor;
-      if(t==='splash'||t==='pursuit')foe(3,4,'U07');
+      if(t==='splash')foe(3,4,'U07');
+      if(t==='pursuit')foe(actor.rng>=2?4:3,actor.rng>=2?5:4,'U07');
       if(t==='finish'||t==='pursuit')enemy.curhp=t==='pursuit'?1:Math.ceil(enemy.hp*.35);
       if(t==='plunder'||t==='cargo'){enemy.carry=40;if(t==='plunder')enemy.hp=1}
       if(t==='charge'){actor.x=1;actor.y=4;route(actor,[point(1,5),point(2,5)]);schedule(.3,()=>stepElites([actor]));schedule(.7,()=>stepElites([actor]))}
@@ -101,7 +102,7 @@ globalThis.SkillDemo=(()=>{
     const t=type(),notes=[],metric=state.skillMetrics[spec.id];
     if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
     if(metric?.prevented)notes.push('피해 감소 '+number(metric.prevented));
-    if(t==='evade'&&metric?.moves)notes.push(FieldAbilities.status(actor,spec.id).remaining+'라운드 대기',attackDistance(actor,enemy)<=enemy.rng?'적 사거리 안':'적 사거리 밖');
+    if(t==='evade'&&metric?.moves)notes.push(FieldAbilities.status(actor,spec.id).remaining+'라운드 대기',basicAttackInRange(enemy,actor,FieldAbilities.stat(enemy,'rng'))?'적 사거리 안':'적 사거리 밖');
     if(metric?.moves)notes.push('위치 이동 '+metric.moves+'기');
     if(state.plundered[0])notes.push('코리움 +'+number(state.plundered[0]));
     for(const u of all()){

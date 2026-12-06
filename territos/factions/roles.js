@@ -17,8 +17,8 @@ const RolePassives=(()=>{
   function enemies(source){
     return [...state.captains,...state.troops].filter(t=>t.side!==source.side&&!t.foreman&&targetAlive(t)&&!baseImmune(t));
   }
-  function nearbyTarget(source,origin,radius,exclude,fromSource){
-    return enemies(source).filter(t=>t!==exclude&&attackDistance(origin,t)<=radius&&lineOfSight(origin,t)&&(!fromSource||lineOfSight(source,t)))
+  function nearbyTarget(source,origin,radius,exclude,fromSource,basic=false){
+    return enemies(source).filter(t=>t!==exclude&&(basic?basicAttackInRange(origin,t,radius):attackDistance(origin,t)<=radius)&&lineOfSight(origin,t)&&(!fromSource||lineOfSight(source,t)))
       .sort((a,b)=>Number(!!b.id)-Number(!!a.id)||(b.carry||0)-(a.carry||0)||attackDistance(origin,a)-attackDistance(origin,b)||compare(a,b))[0];
   }
   register('수호',{id:'sacrifice',name:'희생',icon:'guard',sfx:'landing',
@@ -44,7 +44,7 @@ const RolePassives=(()=>{
   function protector(target,source){
     if(!target.id||settings().sacrifice<=0)return null;
     const reachable=source.id
-      ? u=>attackDistance(source,u)<=FieldAbilities.stat(source,'rng')&&lineOfSight(source,u)
+      ? u=>basicAttackInRange(source,u,FieldAbilities.stat(source,'rng'))&&lineOfSight(source,u)
       : u=>trooperCanReach(source,u);
     if(!reachable(target))return null;
     return state.captains.filter(u=>u!==target&&u.live&&u.side===target.side&&u.role==='수호'&&
@@ -54,7 +54,7 @@ const RolePassives=(()=>{
   function pursuit(source){
     const old=source.pursuitMark;
     if(source.role!=='돌격'||!old||!(old.id?old.curhp<=0:old.hp<=0))return;
-    const next=nearbyTarget(source,source,FieldAbilities.stat(source,'rng'),old,false);
+    const next=nearbyTarget(source,source,FieldAbilities.stat(source,'rng'),old,false,true);
     if(!next){source.attackClosed=true;return}
     source.pursuitMark=next;
     source.pursuitAim={to:tilePosition(next),occupied:true,originalId:next.id||null,originalDeployment:next.deployment};

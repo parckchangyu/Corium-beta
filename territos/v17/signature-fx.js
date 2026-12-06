@@ -426,6 +426,7 @@ const SignatureFX=(()=>{
   function visualZones(scene){
     return Object.freeze((scene.zones||[]).filter(z=>visible(z.s,z.source.side,'zone')).map(z=>Object.freeze({
       ...visualPoint(z),id:z.s.id,effect:z.effect,side:z.source.side,until:z.until,duration:z.s.duration,
+      ...(z.createdAt!=null?{createdAt:z.createdAt,expiresRound:z.expiresRound}:{}),
       cells:Object.freeze(attackCells(z,z.s.radius).map(visualPoint))
     })));
   }
@@ -483,7 +484,7 @@ const SignatureFX=(()=>{
     }
     for(const z of scene.zones||[]){
       if(!visible(z.s,z.source.side,'zone'))continue;
-      const p=profiles.get(z.s.id),q=e.point(z.x,z.y),age=time-(z.until-z.s.duration),f=clamp(age/z.s.duration);
+      const p=profiles.get(z.s.id),q=e.point(z.x,z.y),age=time-(z.createdAt??(z.until-z.s.duration)),f=clamp(age/z.s.duration);
       const propScale=e.scale*Math.sqrt(magnification(e,z.s.id));
       const fill=z.source.side?'#e2855730':'#78c8b326';
       for(const tile of attackCells(z,z.s.radius)){
