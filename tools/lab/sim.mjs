@@ -97,14 +97,14 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.234',balanceVersion:spec.balanceVersion||'shipped'};
+    commandSeconds:spec.commandSeconds??30,maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.234',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
 // Only player input selection and time are supplied here. deployment, AI planning, routing,
 // tick, combat, ore production and all victory thresholds come from the actual release.
 export function driveMatch(options) {
-  let study;
+  let study,originalAIplan,allowPlanning=false;
   const originalRandom=Math.random;
   Math.random=seeded(options.seed);
   try{
@@ -128,6 +128,18 @@ export function driveMatch(options) {
         }
       }
     }
+    // Keep the real engine's command clock and all continuous mining/combat ticks.
+    // Only the LAB controller's decision timing changes; live players still ready early.
+    const requested=options.commandSeconds??30;
+    if(!Number.isInteger(requested)||requested<4||requested>30)throw Error('Invalid LAB command duration');
+    const commandSeconds=Math.min(CFG.command??30,requested);
+    const commandThreshold=commandSeconds===4?26.05:(CFG.command??30)-commandSeconds+BATTLE_STEP+1e-8;
+    if(commandSeconds>4){
+      originalAIplan=AIplan;
+      AIplan=function(...args){if(allowPlanning)return originalAIplan(...args)};
+    }
+    const commandWindows={completed:0,minSeconds:null,maxSeconds:null};
+    let commandTicks=0;
     const snapshots=[];
     function checkpoint(tickIndex){
       const summary=[tickIndex,state.phase,state.round,state.left,state.elapsed,state.winner,state.corium,state.site,state.spawns,
@@ -224,10 +236,22 @@ export function driveMatch(options) {
     const maxTicks=Math.ceil(options.maxSeconds/BATTLE_STEP);
     let ticks=0;
     while(state.winner===null && ticks<maxTicks){
-      if(state.phase==='command'&&state.left<=26.05){
-        pickOrders(options.firstSide);pickOrders(1-options.firstSide);
+      const wasCommand=state.phase==='command';
+      if(wasCommand&&state.left<=commandThreshold){
+        allowPlanning=true;
+        try{pickOrders(options.firstSide);pickOrders(1-options.firstSide)}finally{allowPlanning=false}
       }
       tick(BATTLE_STEP);ticks++;
+      if(wasCommand){
+        commandTicks++;
+        if(state.phase==='action'){
+          const seconds=Math.round(commandTicks*BATTLE_STEP*1000)/1000;
+          commandWindows.completed++;
+          commandWindows.minSeconds=commandWindows.minSeconds==null?seconds:Math.min(commandWindows.minSeconds,seconds);
+          commandWindows.maxSeconds=commandWindows.maxSeconds==null?seconds:Math.max(commandWindows.maxSeconds,seconds);
+          commandTicks=0;
+        }
+      }
       if(ticks===120||ticks===600)checkpoint(ticks);
     }
     checkpoint(ticks);
@@ -235,7 +259,7 @@ export function driveMatch(options) {
     const timeout=state.winner===null||(!state.endReason&&!reached[0]&&!reached[1]);
     const draw=state.winner===2||(!state.endReason&&!timeout&&reached[0]&&reached[1]&&state.corium[0]===state.corium[1]);
     const outcome=timeout?'timeout':draw?'draw':state.winner===0?'win':'loss';
-    return {outcome,scriptedGuardian,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
+    return {commandSeconds,commandWindows,outcome,scriptedGuardian,winner:timeout||draw?null:state.winner,engineWinner:state.winner,
       reason:state.endReason||(state.winner===null?'time-budget':timeout?'round-limit':draw?'simultaneous-equal-goal':'ore-goal'),
       ...(options.commanders?{investment:state.upgrades.map(a=>a.slice()),crewBought:state.spawns.map(n=>n-3),
         eliteCounts:[0,1].map(side=>state.captains.filter(c=>c.side===side&&!c.boss).length)}:{}),
@@ -248,7 +272,7 @@ export function driveMatch(options) {
         survival:state.captains.map(c=>({id:c.id,role:c.role,seconds:(c.removedAt??state.elapsed)-c.deployedAt})),
         deposits:state.deposits||[0,0],lostCargo:state.lostCargo||0}:{}),
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
-  }finally{study?.restore();Math.random=originalRandom}
+  }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
 const compiled=new Map();
 function simulator(dir){

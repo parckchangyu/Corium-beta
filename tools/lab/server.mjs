@@ -142,12 +142,12 @@ function startJob(p){
   const id=randomUUID(),dir=jobDir(id);mkdirSync(dir,{recursive:true,mode:0o700});
   try{store.transaction(()=>{
     const s=store.get();check(s.rev===p.rev,'LAB 버전 충돌',409);
-    const spec={factionIds:activeFleets().map(p=>p.id),mirrors:true,mode:p.mode,pairs:p.pairs,seed:p.seed,stage:p.stage??null,units:store.units(s.lab),economy:store.economy(s.lab)||store.defaultEconomy,baseline:store.units(s.anchor),rules:s.rules,
+    const spec={factionIds:activeFleets().map(p=>p.id),mirrors:true,mode:p.mode,pairs:p.pairs,seed:p.seed,commandSeconds:30,stage:p.stage??null,units:store.units(s.lab),economy:store.economy(s.lab)||store.defaultEconomy,baseline:store.units(s.anchor),rules:s.rules,
       engineDir:store.build.dir,engineVersion:s.engine,balanceVersion:s.lab,buildVersion:s.build};
     const runner=path.join(dir,'runner');mkdirSync(runner,{mode:0o700});
     for(const name of ['sim.mjs','worker.mjs','elite-observer.mjs'])copyFileSync(path.join(root,'tools/lab',name),path.join(runner,name));
     atomic(path.join(dir,'spec.json'),spec);atomic(path.join(dir,'control.json'),{desired:'run'});
-    store.db.prepare('INSERT INTO jobs VALUES(?,?,?,?)').run(id,JSON.stringify({mode:p.mode,balanceVersion:s.lab,engineVersion:s.engine,buildVersion:s.build,pairs:p.pairs,seed:p.seed}),s.epoch,new Date().toISOString());
+    store.db.prepare('INSERT INTO jobs VALUES(?,?,?,?)').run(id,JSON.stringify({mode:p.mode,balanceVersion:s.lab,engineVersion:s.engine,buildVersion:s.build,pairs:p.pairs,seed:p.seed,commandSeconds:30}),s.epoch,new Date().toISOString());
   })}catch(e){rmSync(dir,{recursive:true,force:true});throw e}
   schedule();return {id};
 }

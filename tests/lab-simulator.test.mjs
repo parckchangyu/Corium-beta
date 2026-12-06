@@ -19,7 +19,7 @@ test('paired starts reverse decks, seats and command initiative while held-out s
     assert.deepEqual(a.teams,[...b.teams].reverse());
     assert.deepEqual(a.decks,[...b.decks].reverse());
     assert.deepEqual(a.deckSeeds,[...b.deckSeeds].reverse());
-    assert.equal(a.stage,b.stage);assert.deepEqual(a.sites,b.sites);assert.equal(a.firstSide,b.firstSide);
+    assert.equal(a.stage,b.stage);assert.equal(a.commandSeconds,30);assert.equal(b.commandSeconds,30);assert.deepEqual(a.sites,b.sites);assert.equal(a.firstSide,b.firstSide);
     assert.notEqual(a.teams[a.firstSide],b.teams[b.firstSide]);
     assert.notEqual(a.seed,scenarioFor(spec,i,0,'holdout').seed);
   }
@@ -28,8 +28,8 @@ test('paired starts reverse decks, seats and command initiative while held-out s
 test('real complete battle freezes versions, resolves a legal victory and reproduces every probe',()=>{
   const scenario=scenarioFor({...spec,stage:1,engineVersion:'frozen-source',balanceVersion:'frozen-stats'},0,0);
   const first=simulate({scenario,units}),second=simulate({scenario,units});
-  assert.deepEqual(first,second);assert.ok(['ore-goal','round-score','round-score-tie','simultaneous-equal-goal'].includes(first.reason));assert.equal(first.engineVersion,'frozen-source');
-  assert.equal(first.balanceVersion,'frozen-stats');if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=3500);
+  assert.deepEqual(first,second);assert.ok(['ore-goal','round-score','round-score-tie','simultaneous-equal-goal','carrier-destroyed','both-carriers-lost'].includes(first.reason));assert.equal(first.engineVersion,'frozen-source');
+  assert.equal(first.balanceVersion,'frozen-stats');assert.equal(first.commandSeconds,30);assert.ok(first.commandWindows.completed>0);assert.equal(first.commandWindows.minSeconds,30);assert.equal(first.commandWindows.maxSeconds,30);if(first.reason==='ore-goal')assert.ok(first.corium[first.winner]>=3500);
   if(first.reason==='round-score')assert.ok(first.round===50&&first.corium[first.winner]>first.corium[1-first.winner]);
   assert.deepEqual(first.snapshots.slice(0,3).map(s=>s[0]),[0,120,600]);assert.ok(first.deployed.length>=2);
   assert.equal(simulate({scenario:{...scenario,maxSeconds:.05},units}).outcome,'timeout');
@@ -166,4 +166,16 @@ test('the registry schedules every duel and mirror with four and five unequal fa
     }
     assert.equal(seen.size,n*(n+1)/2);
   }
+});
+
+
+test('LAB waits the full thirty command seconds before either side enters action, preserving explicit legacy timing',()=>{
+  const scenario=scenarioFor({...spec,stage:1},0,0);
+  const before=simulate({scenario:{...scenario,maxSeconds:29.9},units});
+  assert.equal(before.commandWindows.completed,0);assert.equal(before.outcome,'timeout');
+  const boundary=simulate({scenario:{...scenario,maxSeconds:30},units});
+  assert.deepEqual(boundary.commandWindows,{completed:1,minSeconds:30,maxSeconds:30});
+  const legacy=simulate({scenario:{...scenario,commandSeconds:4,maxSeconds:5},units});
+  assert.equal(legacy.commandSeconds,4);assert.ok(legacy.commandWindows.completed>=1&&legacy.commandWindows.maxSeconds<=4.1);
+  assert.throws(()=>simulate({scenario:{...scenario,commandSeconds:31,maxSeconds:1},units}),/Invalid LAB command duration/);
 });

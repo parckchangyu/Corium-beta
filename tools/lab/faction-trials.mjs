@@ -45,7 +45,7 @@ for(let pair=worker;pair<pairCount;pair+=workerCount){
     }
     const r=simulate({units,scenario,engineDir:dist});
     rows.push({pair,leg,seed:scenario.seed,stage:scenario.stage,teams:r.teams,sites:r.sites,first:r.firstSide,
-      policy:r.policy,mode,decks:scenario.decks,winner:r.winner,reason:r.reason,ore:r.corium,seconds:r.seconds,
+      policy:r.policy,commandSeconds:r.commandSeconds,commandWindows:r.commandWindows,mode,decks:scenario.decks,winner:r.winner,reason:r.reason,ore:r.corium,seconds:r.seconds,
       rounds:r.round,deposits:r.deposits,survival:r.survival,passives:r.passives,tactics:r.tactics,
       deployed:r.deployed,healed:r.passives?.resonance?.total||0,plunder:r.passives?.plunder?.total||0,signature,balance});
   }

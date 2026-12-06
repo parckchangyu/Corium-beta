@@ -17,6 +17,7 @@ export function validateSpec(spec){
   if(!Number.isSafeInteger(spec.seed))throw Error('seed must be an integer');
   if(spec.stage!=null&&(!Number.isInteger(spec.stage)||spec.stage<1||spec.stage>(Number(spec.engineVersion)<1.43?10:20)))throw Error('stage outside season');
   if(spec.policy!=null&&!['campaign-ai','interdiction'].includes(spec.policy))throw Error('unknown controller');
+  if(spec.commandSeconds!=null&&(!Number.isInteger(spec.commandSeconds)||spec.commandSeconds<4||spec.commandSeconds>30))throw Error('invalid command duration');
   if(spec.maxSeconds!=null&&(!Number.isFinite(spec.maxSeconds)||spec.maxSeconds<=0||spec.maxSeconds>4550))throw Error('invalid match duration');
   if(!Array.isArray(spec.units)||!spec.units.length||new Set(spec.units.map(u=>u.id)).size!==spec.units.length)throw Error('expected unique elite IDs');
   const ids=spec.factionIds||[...new Set(spec.units.map(u=>u.faction))];
