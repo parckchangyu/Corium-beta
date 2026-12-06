@@ -92,7 +92,7 @@ test('Howler BGM authorizes on gesture, crossfades at most two tracks and resume
   f.ctx.stage=2;music.update();f.advance(0);f.advance(1500);
   assert.equal(music.status().tracks.length,1);
   assert.equal(music.status().tracks[0].scene,'oxide-freight');
-  const track=f.instances.filter(h=>h.options.loop&&!h.destroyed)[0];
+  const track=f.instances.filter(h=>h.options.loop&&!h.destroyed&&h.options.src[0].endsWith('.m4a'))[0];
   const id=[...track.ids.keys()][0];
   f.ctx.state.phase='action';music.update();f.advance(150);assert.ok(music.status().duckWeight<1);
   f.advance(400);assert.equal(music.status().duckWeight,1);
@@ -184,11 +184,51 @@ test('explicit WebAudio interruption cancels tails and resumes the already-autho
 
 test('adaptive tension follows action, fades out, and preserves the original track',async()=>{
   const f=fixture(),{sound,music}=f.api;await sound.unlock();f.setMatch(true);music.update(true);f.advance(0);f.advance(1500);
-  const track=f.instances.find(h=>h.options.loop&&!h.destroyed),id=[...track.ids.keys()][0];
+  const track=f.instances.find(h=>h.options.loop&&!h.destroyed&&h.options.src[0].endsWith('.m4a')),id=[...track.ids.keys()][0];
   f.ctx.state.phase='action';music.update();f.advance(0);f.advance(600);
   assert.ok(music.status().tension?.playing&&music.status().intensity>.99&&track.playing(id));
   f.ctx.state.phase='command';music.update();f.advance(600);
   assert.equal(music.status().tension,null);assert.ok(track.playing(id)&&track.ids.size===1);
   f.ctx.state.phase='action';music.update();f.advance(0);f.advance(600);music.setEnabled(false);
   assert.equal(music.status().tension,null);
+});
+
+test('regional ambience is independent from music, follows game sound volume and survives phase changes',async()=>{
+  const f=fixture(),{sound,music}=f.api;
+  await sound.unlock();music.update(true);f.advance(0);
+  assert.equal(f.api.state().ambience.playing,false);
+  f.setMatch(true);music.update();f.advance(0);f.advance(700);
+  const a=f.api.state().ambience;
+  assert.equal(a.scene,'violet-tide');assert.ok(a.playing);assert.ok(a.weight>.99);
+  const loop=f.instances.find(h=>h.options.src[0].endsWith('coastal-docks.wav'));assert.ok(loop);
+  const id=a.id;
+  f.ctx.state.phase='action';music.update();f.advance(400);
+  assert.equal(f.api.state().ambience.id,id);assert.equal(loop.ids.size,1);
+  assert.ok(Math.abs(f.api.state().ambience.weight-.72)<.001);
+  music.setEnabled(false);assert.ok(f.api.state().ambience.playing);
+  f.ctx.CORIUM_VIEW.sfxVolume=50;sound.setLevels();
+  assert.ok(Math.abs(loop.ids.get(id).volume-.30*.72*.5)<.001);
+  f.ctx.mute=true;music.update(true);assert.equal(loop.playing(id),false);
+  f.ctx.mute=false;music.update(true);f.advance(0);f.advance(700);
+  assert.ok(loop.playing(id));assert.equal(loop.ids.size,1);
+  f.ctx.state.pause=true;music.update();assert.equal(loop.playing(id),false);
+  f.ctx.state.pause=false;music.update();f.advance(0);f.advance(700);
+  assert.ok(loop.playing(id));f.windowEvents.get('pagehide')();assert.equal(loop.playing(id),false);
+  f.windowEvents.get('pageshow')();f.advance(0);f.advance(700);assert.ok(loop.playing(id));
+  f.ctx.stage=2;music.update();f.advance(0);f.advance(700);
+  assert.ok(loop.destroyed);assert.equal(f.api.state().ambience.scene,'oxide-freight');
+  const next=f.instances.find(h=>h.options.src[0].endsWith('ferric-quarry.wav'));
+  assert.ok(f.api.state().ambience.playing);f.setMatch(false);music.update();f.advance(500);
+  assert.ok(next.destroyed);assert.equal(f.api.state().ambience.playing,false);
+});
+test('regional ambience assets have four original bounded thirty-second PCM loops',()=>{
+  for(const name of ['coastal-docks','ferric-quarry','sapwood-grove','core-basin']){
+    const data=readFileSync(new URL('../dist/assets/audio/ambience/'+name+'.wav',import.meta.url));
+    assert.equal(data.subarray(0,4).toString(),'RIFF');assert.equal(data.subarray(8,12).toString(),'WAVE');
+    assert.equal(data.readUInt16LE(20),1);assert.equal(data.readUInt16LE(22),1);
+    assert.equal(data.readUInt32LE(24),16000);assert.equal(data.readUInt16LE(34),16);
+    assert.equal(data.readUInt32LE(40),30*16000*2);assert.equal(data.length,960044);
+    let peak=0,sum=0;for(let i=44;i<data.length;i+=2){const x=data.readInt16LE(i)/32767;peak=Math.max(peak,Math.abs(x));sum+=x*x}
+    assert.ok(peak<.81);assert.ok(Math.abs(Math.sqrt(sum/(30*16000))-.14)<.01);
+  }
 });
