@@ -2288,3 +2288,19 @@ test('all twenty global mission IDs retain unique regional titles and local stag
   assert.match(source('v17/shell.js'),/\$\{missionNumber\(id\)\}/);
   assert.match(source('v17/reward-ui.js'),/const stageTitle=missionTitle/);
 });
+
+
+test('coastal balance price update charges the revised Black Comet costs in both seats',()=>{
+  for(const [id,price] of [['B05',235],['B07',190],['B14',175]])for(const side of [0,1]){
+    const r=engine();
+    r(`prefFaction='black_comet';deck=['B14','B07','B05','B01','B02'];stage=1;startBase({teams:['black_comet','black_comet'],enemyDeck:deck.slice(),openingFunds:[1000,1000],sites:[0,2],skillSides:[]});
+      const id='${id}',side=${side},price=${price},berth=border(state.site[side])[0];
+      const hand=side?state.enemyHand:state.hand;hand.splice(0,hand.length,id);
+      state.corium[side]=price-1;`);
+    assert.ok(r("unitById(id).cost===price&&deployCost(side,id)===price&&!deployElite(side,id,berth)&&state.corium[side]===price-1"));
+    r('state.corium[side]=price');
+    assert.ok(r("deployElite(side,id,berth)&&state.corium[side]===0&&state.coriumSpent[side]===price&&state.captains.at(-1).deploymentCost===price"));
+    r('state.withdrawals[side][id]={discount:true}');
+    assert.ok(r('deployCost(side,id)===roundEliteCost(price*CFG.redeployRate)'));
+  }
+});
