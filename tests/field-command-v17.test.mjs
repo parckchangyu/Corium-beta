@@ -637,10 +637,10 @@ test('cooperation covers eight neighbors and emits an activation only on gaining
   r("b.x=6;sample();state.passiveCues=[];b.x=2;b.y=2;sample();sample();const third=makeCaptain('U03',0,4,4);state.captains.push(third);sample();third.live=false;sample()");
   assert.equal(r("state.passiveCues.filter(c=>c.type==='cooperation').map(c=>c.amount).join()"),'0.05,0.1');
 });
-test('range one retains eight neighbors; longer basic attacks follow straight orthogonal lanes',()=>{
+test('range one and two have broad footprints; longer basic attacks follow straight orthogonal lanes',()=>{
   const r=setupOrders();
   r("state.obstacles=[];state.mines=[];a.x=3;a.y=3;a.mov=1;a.rng=1;b.x=7;b.y=7");
-  assert.equal(r("basicAttackCells(a,1).length"),9);assert.equal(r("basicAttackCells(a,2).length"),9);
+  assert.equal(r("basicAttackCells(a,1).length"),9);assert.equal(r("basicAttackCells(a,2).length"),25);
   assert.equal(r("basicAttackCells(a,3).length"),13);assert.equal(r("attackCells(a,2).length"),25);
   assert.equal(r("attackCells({x:0,y:0},1).length"),4);
   for(const dx of [-1,1])for(const dy of [-1,1]){
@@ -648,7 +648,7 @@ test('range one retains eight neighbors; longer basic attacks follow straight or
     assert.ok(r("planAttack(a,b,b,true)&&!movementRoutes(a).has(cellKey(b))"));
   }
   r("b.x=5;b.y=5");assert.equal(r("planAttack(a,b,b,true)"),false);
-  r("a.rng=2");assert.equal(r("planAttack(a,b,b,true)"),false);
+  r("a.rng=2");assert.equal(r("planAttack(a,b,b,true)"),true);
   r("b.y=3;planAttack(a,b,b,true);phaseAction();for(let i=0;i<260;i++)tick(.05)");
   assert.ok(r("b.curhp<b.hp&&state.phase==='command'"));
   r('a.route=[{x:4,y:4}];phaseAction();tick(.05)');assert.ok(r('a.x===3&&a.y===3&&state.report.blocked===1'));
@@ -2226,7 +2226,7 @@ test('every basic attack range uses the same footprint for planning, resolution 
   for(const range of [1,2,3,4]){
     r(`a.rng=${range}`);
     assert.ok(r(`Array.from({length:64},(_,k)=>({x:k%8,y:k>>3})).every(p=>{
-      const dx=Math.abs(a.x-p.x),dy=Math.abs(a.y-p.y),inside=Math.max(dx,dy)<=a.rng&&(a.rng===1||!dx||!dy);
+      const dx=Math.abs(a.x-p.x),dy=Math.abs(a.y-p.y),inside=Math.max(dx,dy)<=a.rng&&(a.rng<=2||!dx||!dy);
       const preview=basicAttackCells(a,a.rng).some(q=>!dist(p,q)),legal=planAttack(a,p);
       return preview===inside&&legal===inside;
     })`));
@@ -2265,4 +2265,14 @@ test('diagonal Evasive Step uses the same destination occupancy and closed-corne
     const u=makeCaptain('U01',0,3,3),target={x:2,y:2};state.captains=[u];`);
   assert.ok(r("SeasonActives.evasionCells(u).length===8&&!FieldAbilities.valid(0,u,target,'C09')"));
   r('state.obstacles.pop()');assert.ok(r("FieldAbilities.valid(0,u,target,'C09')&&FieldAbilities.playerSkill(0,u,target,'C09')&&u.x===2&&u.y===2"));
+});
+
+
+test('attack preview is based on the ordered firing position, never an uncommitted or later movement',()=>{
+  const r=tacticalBoard();r('a.x=2;a.y=3;a.mov=3;a.rng=2;b.x=7;b.y=7;state.obstacles=[];state.mines=[];pointer.preview={x:4,y:3}');
+  assert.ok(r("dist(attackPreview(a).origin,a)===0&&!attackPreview(a).cells.some(p=>p.x===5&&p.y===3)"));
+  assert.ok(r("planAttack(a,{x:4,y:3})&&planMove(a,{x:3,y:3})&&dist(attackPreview(a).origin,a)===0"));
+  r("cancelCommand(a,'attack');cancelCommand(a,'move')");
+  assert.ok(r("planMove(a,{x:3,y:3})&&attackPreview(a).origin.x===3&&attackPreview(a).cells.some(p=>p.x===5&&p.y===3)&&planAttack(a,{x:5,y:3})"));
+  r("cancelCommand(a,'move')");assert.ok(r("dist(attackPreview(a).origin,a)===0&&!attackPreview(a).cells.some(p=>p.x===5&&p.y===3)"));
 });

@@ -805,17 +805,17 @@ const TerritosWorld = (() => {
         for(const [x,y] of [...current.mines,...current.obstacles]){
           if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
-      }else if(planning&&selection.mode==='attack'&&!inHomeBerth(selection,plannedOrigin(selection,'attack'))){
-        const origin=plannedOrigin(selection,'attack');
-        const range=FieldAbilities.stat(selection,'rng');
-        for(const rock of current.environment.rocks)if(basicAttackInRange(origin,rock,range)&&lineOfSight(origin,rock,true))tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
-        for(const {x,y} of basicAttackCells(origin,range)){
-          tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
+      }else if(planning&&selection.mode==='attack'){
+        const {origin,cells,rocks}=attackPreview(selection);
+        if(!inHomeBerth(selection,origin))tileLine(g,e,origin.x,origin.y,'#fff2c7','#ffcb6d22');
+        for(const rock of rocks)tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
+        for(const {x,y} of cells){
+          if(x!==origin.x||y!==origin.y)tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
         }
       }
       if(current.phase==='command')for(const cp of current.captains){
         if(!cp.live||cp.side!==0)continue;
-        const route=cp===selection&&preview?preview:cp.route,origin=route.at(-1)||cp;
+        const route=cp===selection&&preview?preview:cp.commands?.includes('move')?cp.route:[],origin=route.at(-1)||cp;
         let previous=cp;
         for(const tile of route){
           const a=e.gridPoint(previous.x,previous.y),b=e.gridPoint(tile.x,tile.y);
@@ -844,7 +844,7 @@ const TerritosWorld = (() => {
         }
         const target=cp.order?.to;
         if(!target)continue;
-        const a=e.gridPoint(origin.x,origin.y),b=e.gridPoint(target.x,target.y);
+        const from=attackOrigin(cp),a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
         g.save();g.strokeStyle='#ff996f';g.setLineDash([4*s,4*s]);g.lineWidth=1.7*s;
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
         tileLine(g,e,target.x,target.y,'#ff996f','#d86e443d');
