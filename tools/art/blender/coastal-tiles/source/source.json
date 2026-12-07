@@ -1,0 +1,477 @@
+{
+  "schema": 1,
+  "source": "ChatGPT ImageGen concept tile sheet",
+  "generation_id": "a0af8c4b-95ab-4d87-986a-ed0680466f37",
+  "source_sha256": "1e11336d56844d443c2d6fbd4d6e2749d1ae704d3d3b16d8e623c67e9b3dc9bb",
+  "source_size": [
+    1448,
+    1086
+  ],
+  "note": "Rectified actual painted top-face crops; 192px resample, not native 192px illustration. Independent 3D lighting and scan detail retained at render time. No reference text or bevel pixels intentionally included.",
+  "tiles": [
+    {
+      "name": "grass_a",
+      "file": "grass_a.webp",
+      "sha256": "d6e11bc55159cb35091a4e11ec8594fb103bd0c5c08188f45858c453d1e79a1a",
+      "source_row": 0,
+      "source_column": 0,
+      "source_quad": [
+        [
+          257.0,
+          132.363
+        ],
+        [
+          192.488,
+          169.901
+        ],
+        [
+          257.0,
+          205.835
+        ],
+        [
+          321.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "grass_b",
+      "file": "grass_b.webp",
+      "sha256": "cebfa029825e615b454b7215a15f966fe362ad5535f803a94053d14d3d70172f",
+      "source_row": 0,
+      "source_column": 1,
+      "source_quad": [
+        [
+          410.0,
+          132.363
+        ],
+        [
+          345.488,
+          169.901
+        ],
+        [
+          410.0,
+          205.835
+        ],
+        [
+          474.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "grass_stone",
+      "file": "grass_stone.webp",
+      "sha256": "72d9c4b59e196c6cc830007b89b3f5c7b2840776681cd2ed7a39b4319fbf50f3",
+      "source_row": 0,
+      "source_column": 2,
+      "source_quad": [
+        [
+          563.0,
+          132.363
+        ],
+        [
+          498.488,
+          169.901
+        ],
+        [
+          563.0,
+          205.835
+        ],
+        [
+          627.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "mixed_a",
+      "file": "mixed_a.webp",
+      "sha256": "9aed9ae9eb2f682102a3f199024e200649652430fa046f9fd542fdeb8e3d9808",
+      "source_row": 0,
+      "source_column": 3,
+      "source_quad": [
+        [
+          715.0,
+          132.363
+        ],
+        [
+          650.488,
+          169.901
+        ],
+        [
+          715.0,
+          205.835
+        ],
+        [
+          779.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "grass_c",
+      "file": "grass_c.webp",
+      "sha256": "a4ba7403bd6766ad52340dd72119ec695c00cee88a47d54bed82be37ab4fc507",
+      "source_row": 0,
+      "source_column": 4,
+      "source_quad": [
+        [
+          868.0,
+          132.363
+        ],
+        [
+          803.488,
+          169.901
+        ],
+        [
+          868.0,
+          205.835
+        ],
+        [
+          932.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "mixed_stone",
+      "file": "mixed_stone.webp",
+      "sha256": "46cde03b9c6f3b4ed90af6f38dbadb13ea9a9bd3c4d55b9ec42958eeb5081470",
+      "source_row": 0,
+      "source_column": 5,
+      "source_quad": [
+        [
+          1021.0,
+          132.363
+        ],
+        [
+          956.488,
+          169.901
+        ],
+        [
+          1021.0,
+          205.835
+        ],
+        [
+          1085.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "flower",
+      "file": "flower.webp",
+      "sha256": "12587f245bb0510abcedb783bf2956838582308195592cbc6ee966daa3ccafc7",
+      "source_row": 0,
+      "source_column": 6,
+      "source_quad": [
+        [
+          1174.0,
+          132.363
+        ],
+        [
+          1109.488,
+          169.901
+        ],
+        [
+          1174.0,
+          205.835
+        ],
+        [
+          1238.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "cracked_earth",
+      "file": "cracked_earth.webp",
+      "sha256": "e27f162877dff8b36b34216900290c680f0a80154031c9149ca0484ef6051211",
+      "source_row": 0,
+      "source_column": 7,
+      "source_quad": [
+        [
+          1330.0,
+          132.363
+        ],
+        [
+          1265.488,
+          169.901
+        ],
+        [
+          1330.0,
+          205.835
+        ],
+        [
+          1394.512,
+          169.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "edge_grass",
+      "file": "edge_grass.webp",
+      "sha256": "e98cd4f1c158a9de1f0ed40c134ac0341178b300da5f3ac9d9c979294e81bb71",
+      "source_row": 1,
+      "source_column": 1,
+      "source_quad": [
+        [
+          410.0,
+          236.363
+        ],
+        [
+          345.488,
+          273.901
+        ],
+        [
+          410.0,
+          309.835
+        ],
+        [
+          474.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "edge_mixed",
+      "file": "edge_mixed.webp",
+      "sha256": "f6df29b32c521fb83a1256558006d5b97e67612b877758ec34fe7fa153894cd2",
+      "source_row": 1,
+      "source_column": 2,
+      "source_quad": [
+        [
+          563.0,
+          236.363
+        ],
+        [
+          498.488,
+          273.901
+        ],
+        [
+          563.0,
+          309.835
+        ],
+        [
+          627.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "edge_dirt",
+      "file": "edge_dirt.webp",
+      "sha256": "8b6d3fc66d7e2d739f6e137a3e9d8ed009bb6159dd8c245942b15a5a94a7a554",
+      "source_row": 1,
+      "source_column": 3,
+      "source_quad": [
+        [
+          715.0,
+          236.363
+        ],
+        [
+          650.488,
+          273.901
+        ],
+        [
+          715.0,
+          309.835
+        ],
+        [
+          779.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "edge_sand",
+      "file": "edge_sand.webp",
+      "sha256": "6b201378d44072a7d869b89a42741912478e0d069b583186ca399faa6ebf644e",
+      "source_row": 1,
+      "source_column": 4,
+      "source_quad": [
+        [
+          868.0,
+          236.363
+        ],
+        [
+          803.488,
+          273.901
+        ],
+        [
+          868.0,
+          309.835
+        ],
+        [
+          932.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "sand_stone",
+      "file": "sand_stone.webp",
+      "sha256": "b90df95016a6491d34661cab656c2eef899ea13f50743b88facdfb49e5a99c3c",
+      "source_row": 1,
+      "source_column": 5,
+      "source_quad": [
+        [
+          1021.0,
+          236.363
+        ],
+        [
+          956.488,
+          273.901
+        ],
+        [
+          1021.0,
+          309.835
+        ],
+        [
+          1085.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "sand_ripple",
+      "file": "sand_ripple.webp",
+      "sha256": "ff34a9e0e54b355fffc2b0e930f1f345c77f458450deae5770f7f68b5ba22bcc",
+      "source_row": 1,
+      "source_column": 6,
+      "source_quad": [
+        [
+          1174.0,
+          236.363
+        ],
+        [
+          1109.488,
+          273.901
+        ],
+        [
+          1174.0,
+          309.835
+        ],
+        [
+          1238.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "sand_shell",
+      "file": "sand_shell.webp",
+      "sha256": "7f960b3a9d1923b12bd315231bd9c82a223e7a2fabc8aec2089b57c9f3537326",
+      "source_row": 1,
+      "source_column": 7,
+      "source_quad": [
+        [
+          1330.0,
+          236.363
+        ],
+        [
+          1265.488,
+          273.901
+        ],
+        [
+          1330.0,
+          309.835
+        ],
+        [
+          1394.512,
+          273.901
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    },
+    {
+      "name": "rock_grass",
+      "file": "rock_grass.webp",
+      "sha256": "63bbcf1886cb6d6cbd2ca5e75724dd5ab3f05d95321d31f1a475e42ca00f108d",
+      "source_row": 3,
+      "source_column": 0,
+      "source_quad": [
+        [
+          257.0,
+          449.365
+        ],
+        [
+          192.488,
+          486.951
+        ],
+        [
+          257.0,
+          523.733
+        ],
+        [
+          321.512,
+          486.951
+        ]
+      ],
+      "output_size": [
+        192,
+        192
+      ]
+    }
+  ]
+}
