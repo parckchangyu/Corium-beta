@@ -74,3 +74,13 @@ test('ordinary BETA and installed-home-screen URLs request master art without a 
   assert.equal(c.CoriumCoastalMaster.state().status,'disabled');
   assert.equal(calls.length,0);
 });
+
+test('HD asset density and cropped prop anchors preserve native geometry',()=>{
+  const r=M.hdRect([0,0,128,96],[1120,800],2,{x:422,y:195},1);
+  assert.deepEqual(Array.from(r),[0,0,128,96,422,195,64,48]);
+  const sprite={rect:[12,34,112,100],anchor:[60,76]};
+  const d=M.propRect(sprite,.5,{x:300,y:250},1.5);
+  assert.deepEqual(Array.from(d),[12,34,112,100,255,193,84,75]);
+  assert.equal(d[4]+sprite.anchor[0]*.5*1.5,300);
+  assert.equal(d[5]+sprite.anchor[1]*.5*1.5,250);
+});

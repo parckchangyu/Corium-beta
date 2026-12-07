@@ -35,6 +35,10 @@ for points in data["points"]:
     for n in data["face_sizes"]:
         d.polygon([tuple(x) for x in points[data["indices"][pos:pos+n]]],fill=255);pos+=n
 mask=(np.asarray(maskim.filter(ImageFilter.MaxFilter(9)))>0)&land&~board
+initial_mask_count=int(mask.sum())
+for i in range(1,N):
+    a=np.asarray(native(f"land-{i:02d}.png").getchannel("A"))
+    mask&=a>=250
 assert mask.sum()>100 and not np.any(mask&board)
 # Crop small connected portions in a fixed grid. Trim each box to its
 # real alpha extent, then pack with safe transparent two-pixel gutters.
@@ -93,7 +97,7 @@ proof=native("sea.png");overlay=Image.new("RGBA",(W,H));d=ImageDraw.Draw(overlay
 for k in range(9):
     q=k-4;d.line([project(q,-4),project(q,4)],fill=(32,46,32,125),width=2);d.line([project(-4,q),project(4,q)],fill=(32,46,32,125),width=2)
 proof.alpha_composite(overlay);proof.save(out/f"hd-view-{turn:02d}.png")
-report.update({"land_density":2,"land_pixels":int(land.sum()),"protected_board_overlap_pixels":int((mask&board).sum()),"board_alpha_coverage":float(land[board].mean()),"patch_pixels":int(mask.sum()),"wind_regions_per_frame":len(tiles),"unique_wind_frames":len(unique),"atlas_size":[aw,ah],"windFrames":frames})
+report.update({"land_density":2,"land_pixels":int(land.sum()),"protected_board_overlap_pixels":int((mask&board).sum()),"board_alpha_coverage":float(land[board].mean()),"patch_pixels":int(mask.sum()),"frozen_water_edge_pixels":initial_mask_count-int(mask.sum()),"wind_regions_per_frame":len(tiles),"unique_wind_frames":len(unique),"atlas_size":[aw,ah],"windFrames":frames})
 if (raw/"coastal-hd-v021.blend").exists():
     import shutil
     shutil.copy2(raw/"coastal-hd-v021.blend",out/"coastal-hd-v021.blend")

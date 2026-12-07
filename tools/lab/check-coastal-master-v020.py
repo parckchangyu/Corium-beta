@@ -35,9 +35,10 @@ try:
       page.screenshot(path=out/"stage1-failed.png")
       print(page.evaluate("()=>({master:globalThis.CoriumCoastalMaster?.state(),renderer:globalThis.CoriumPixi?.state(),stage:typeof state==='undefined'?null:state?.stageId})"),flush=True)
       raise
-    projection=page.evaluate("""()=>{
+    projection=page.evaluate("""async()=>{
       const out=[];const expected=seasonMap(1);const stateBefore=JSON.stringify({mines:state.mines,obstacles:state.obstacles,site:state.site});
       for(let turn=0;turn<4;turn++){
+        if(!await CoriumCoastalMaster.ensureHeading(turn))throw Error('HD heading unavailable '+turn);
         const scene={...state,site:[(4-turn)%4,(6-turn)%4],voyages:[]};
         const e=TerritosWorld.envFor(844,390,scene,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed);
         if(!e.master)throw Error('master not active at heading '+turn);
@@ -68,6 +69,15 @@ try:
     assert stats["master"]["propDraws"]==5
     expected=sorted([f"{kind}:{x},{y}" for kind,key in (("mine","mines"),("obstacle","obstacles")) for x,y in projection[key]])
     assert sorted(stats["master"]["propCells"])==expected,(stats["master"],expected)
+    assert stats["master"]["qualityRevision"]=="hd-v021" and stats["master"]["landSize"]==[2240,1600]
+    assert stats["master"]["propRenderSize"]==[288,288] and len(stats["master"]["loadedHeadings"])<=2
+    assert stats["master"]["maxActiveTextureBytes"]<=48*1024*1024
+    assert stats["renderer"]["textureBytes"]<=96*1024*1024
+    before=stats["master"]["activeFrames"]
+    page.evaluate("()=>setZoom(1.85)")
+    page.wait_for_function("a=>CoriumCoastalMaster.state().activeFrames>a+2&&CoriumPixi.state().mode==='pixi'",arg=before,timeout=20000)
+    page.screenshot(path=out/"stage1-pixi-zoom.png")
+    page.evaluate("()=>resetBattleCamera()")
     assert not errors,errors
     (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"default BETA URL, fixed headings; no real iPhone or continuous master rotation test","default_url_verified":True},indent=2)+"\n")
     # Verify comparison opt-out without touching the actual player's profile.

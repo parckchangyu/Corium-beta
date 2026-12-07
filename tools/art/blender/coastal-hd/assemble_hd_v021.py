@@ -51,7 +51,7 @@ for j,name in enumerate(names):
     meta["assets"][name]["frames"]=frames
 atlas.save(target/"coastal-props.webp",lossless=True,method=4);put("props","coastal-props.webp")
 sheet.save(qa/"hd-props-sheet.png")
-meta.update({"texture_size":list(atlas.size),"source_frame_size":[288,288],"native_scale":.5,"runtime_integration_pending":False})
+meta.update({"texture_size":list(atlas.size),"frame_size":[144,144],"source_frame_size":[288,288],"native_scale":.5,"runtime_integration_pending":False})
 # True HD light halo (crop to useful area rather than allocate empty 288^2 frames).
 gw,gh=160,88;gx,gy=80,44;glow=Image.new("RGBA",(gw*8,gh));yy,xx=np.indices((gh,gw))
 r=np.sqrt(((xx-gx)/72)**2+((yy-gy)/36)**2)

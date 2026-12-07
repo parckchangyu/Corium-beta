@@ -66,7 +66,7 @@ jobs:
               if [[ -f "$RUNNER_TEMP/beta-player/territos/v17/coastal-master-v020.js" ]]; then
                 if curl -fsS --max-time 8 "$base/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/live-beta-index.html" &&
                    cmp -s "$RUNNER_TEMP/live-beta-index.html" "$RUNNER_TEMP/beta-player/index.html" &&
-                   curl -fsS --max-time 8 "$base/territos/v17/coastal-master-v020.js?art=020c" -o "$RUNNER_TEMP/live-beta-master.js" &&
+                   curl -fsS --max-time 8 "$base/territos/v17/coastal-master-v020.js?art=021" -o "$RUNNER_TEMP/live-beta-master.js" &&
                    cmp -s "$RUNNER_TEMP/live-beta-master.js" "$RUNNER_TEMP/beta-player/territos/v17/coastal-master-v020.js" &&
                    curl -fsS --max-time 8 "$base/territos/v17/terrain/coastal-master-v020/runtime.json?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/live-beta-runtime.json" &&
                    cmp -s "$RUNNER_TEMP/live-beta-runtime.json" "$RUNNER_TEMP/beta-player/territos/v17/terrain/coastal-master-v020/runtime.json"; then

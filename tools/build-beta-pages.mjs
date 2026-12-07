@@ -74,7 +74,7 @@ try {
       const t=String(i).padStart(2,'0');return ['water-base-'+t+'.webp','wind-clean-land-'+t+'.webp','wind-patches-'+t+'.webp'];
     }).flat()].sort();
     const list=Object.values(manifest.images||{});
-    if(manifest.schema!==1||manifest.stage!==1||JSON.stringify(manifest.grid)!=='[8,8]'||
+    if(manifest.schema!==1||manifest.stage!==1||manifest.qualityRevision!=='hd-v021'||manifest.landDensity!==2||JSON.stringify(manifest.renderSize)!=='[2240,1600]'||JSON.stringify(manifest.grid)!=='[8,8]'||
       JSON.stringify(list.map(x=>x.file).sort())!==JSON.stringify(expected))throw Error('Invalid BETA master allowlist');
     for(const item of list){
       if(!Number.isInteger(item.width)||!Number.isInteger(item.height)||item.width<1||item.height<1||item.width>4096||item.height>4096)throw Error('Invalid master texture dimensions');
@@ -82,7 +82,7 @@ try {
     }
     await installExact(root+'runtime.json');
     await installExact(masterScript);
-    await patch('index.html',html=>html.replace('<script src="./territos/v17/pixi-map.js','<script src="./'+masterScript+'?art=020c"></script><script src="./territos/v17/pixi-map.js'));
+    await patch('index.html',html=>html.replace('<script src="./territos/v17/pixi-map.js','<script src="./'+masterScript+'?art=021"></script><script src="./territos/v17/pixi-map.js'));
   }
   await cp(path.join(dist,'playtest/transfer.html'),path.join(site,'transfer.html'));
   await cp(path.join(repo,'infra/beta/sw.js'),path.join(site,'sw.js'));
