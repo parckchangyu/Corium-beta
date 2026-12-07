@@ -53,9 +53,9 @@ jobs:
       - name: Install Chromium WebGL browser
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium
-      - name: Render 63 native models and matching 60 portrait/token pairs
+      - name: Render 63 mature native models and verify 60 illustrated portrait/token pairs
         run: |
-          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1311.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
+          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1312.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
       - name: Actual WebGL terrain, camera, match and interaction QA
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-three-beta.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
@@ -120,8 +120,8 @@ jobs:
                  cmp -s "$RUNNER_TEMP/live-index.html" "$RUNNER_TEMP/three-player/index.html" &&
                  curl -fsS --max-time 8 "$base/territos/v17/three-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-three.js" &&
                  cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js" &&
-                 curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1311.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
-                 cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1311.json" &&
+                 curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1312.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
+                 cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1312.json" &&
                  curl -fsS --max-time 8 "$base/territos/v17/portraits/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-portrait.webp" &&
                  cmp -s "$RUNNER_TEMP/live-unit-portrait.webp" "$RUNNER_TEMP/three-player/territos/v17/portraits/U01.webp" &&
                  curl -fsS --max-time 8 "$base/territos/v17/tokens/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-token.webp" &&
