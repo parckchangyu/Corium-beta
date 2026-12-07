@@ -31,7 +31,7 @@ foreach(var q in f.GetProperty("routes").EnumerateArray())
     int origin=I(q,"origin"),site=I(q,"site");bool allow=q.GetProperty("allow").GetBoolean();
     var got=boards[1].Routes(Cell.FromKey(origin),I(q,"movement"),site,A(q,"enemies"),A(q,"occupied"),allow);
     var expected=q.GetProperty("routes");Check(got.Count==expected.GetArrayLength(),"Route count");
-    foreach(var r in expected)Check(got.TryGetValue(I(r,"key"),out var route)&&route.Select(x=>x.Key).SequenceEqual(A(r,"path")),$"Route {origin}/{site}/{allow}/{I(r,"key")}");
+    foreach(var r in expected.EnumerateArray())Check(got.TryGetValue(I(r,"key"),out var route)&&route.Select(x=>x.Key).SequenceEqual(A(r,"path")),$"Route {origin}/{site}/{allow}/{I(r,"key")}");
     routeChecks++;
 }
 for(int site=0;site<4;site++)Check(GridRules.Border(site).Select(c=>c.Key).SequenceEqual(Ints(f.GetProperty("borders")[site])),"Border");

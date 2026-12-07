@@ -5,7 +5,7 @@ Baseline: live PixiJS v1.241, commit 31917d3c159c939d18ce5f3079c9c868c9d88529. E
 Unity 6.3 LTS 6000.3.30f1 / URP 17.3. Same logical 8x8 grid; actual Blender world geometry and continuous 3D camera. Physics never decides game outcomes. First C# port: grid, basic/skill range, LOS, movement route tie order, heights. The original JS generates reference fixtures; standalone .NET 8 verifier runs against them. The current source's economic goal is 3500, not an earlier design value. Full combat, mining, skills, AI, campaign, unit rigs, save compatibility, multiplayer and production UI remain unported. No new balance rules.
 
 ## Prepare & run
-1. From the U001 GitHub Actions run, obtain 'corium-u001-native-art' and 'corium-u001-baseline'; extract coastal.bytes, painted-floor.png and stage1.json into unity/Corium/Assets/Resources/Corium/Generated/ (not the QA zip itself). Retain export report and SHA evidence.
+1. Download 'corium-u001-unity-source-project' from a successful U001 Actions run. Extract the inner CORIUM-Unity-U001-source.zip; the Corium folder is the ready-to-import source project, including verified original geometry and stage data. Alternatively extract coastal.bytes, painted-floor.png, stage1.json and baseline.json from the two source artifacts into Assets/Resources/Corium/Generated/.
 2. Open unity/Corium using a legitimately activated Unity Hub / Editor 6000.3.30f1 with Web Build Support. Select CORIUM > Prepare U001 Scene, then Play.
 3. A/B/C/D buttons demonstrate legal adjacent carrier relocation with continuous camera. Select grid cells for the actual ported range-3 footprint. Carrier, mine and obstacle rings are debug markers, not finished assets. No real match can be played in this slice.
 4. Licensed batch-mode Web build: Unity -batchmode -quit -projectPath unity/Corium -buildTarget WebGL -executeMethod Corium.Editor.PreparePrototype.BuildWeb -logFile unity-build.log. The output is a separate development build; never overwrite PixiJS BETA.
@@ -15,3 +15,6 @@ V022 Blender original source and existing painted floor texture are verified aga
 
 ## Promotion gate
 Keep the separate unity-v1300 branch until core golden replay, campaign/save and full feature parity, art approval, mobile memory/FPS, web boot and device input all pass. Existing 415-test JS suite remains the authoritative reference.
+
+## Licensed editor gate
+Activate an eligible Unity license through Unity Hub; install the pinned editor and Web Build Support. Import the extracted Corium project. No account password, license file or other credential should be committed, pasted into chat, or included in artifacts. The GitHub job intentionally packages source and runs independent C# parity without launching an unlicensed editor. Use an authorized local/self-hosted Unity Editor or a legitimately configured Unity build service for actual compile, Play, and Web checks. Do not label source archive as a compiled Web player.

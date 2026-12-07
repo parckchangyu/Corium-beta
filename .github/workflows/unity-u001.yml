@@ -47,104 +47,50 @@ jobs:
           retention-days: 30
   coastal-assets:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      BLENDER_VERSION: '4.5.16'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Download the successful V022 native Blender and actual painted floor
+      - name: Reuse exact verified native geometry, without rerendering
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47738886298" --jq '.head_sha+" "+.conclusion' | grep -Fx '15699be76e7166c28106417b8992e29f8ec31942 success'
-          mkdir -p "$RUNNER_TEMP/v022-original" "$RUNNER_TEMP/v022-painted"
-          gh run download 47738886298 --repo "$GITHUB_REPOSITORY" --name corium-v022-quarter-0 --dir "$RUNNER_TEMP/v022-original"
-          gh run download 47738886298 --repo "$GITHUB_REPOSITORY" --name corium-v022-painted-material --dir "$RUNNER_TEMP/v022-painted"
-          test -s "$RUNNER_TEMP/v022-original/coastal-tiles-v022.blend"
-          python3 -m py_compile tools/unity/export-coastal.py
-      - name: Restore verified Blender archive cache
-        id: blender-cache
-        continue-on-error: true
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: ${{ runner.temp }}/corium-blender-cache
-          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
-      - name: Install pinned Blender with verified mirror fallback
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxi6 libxrender1 libxxf86vm1 libsm6 libice6
-          dir="$RUNNER_TEMP/corium-blender"
-          cache="$RUNNER_TEMP/corium-blender-cache"
-          mkdir -p "$dir/bin" "$cache"
-          cd "$cache"
-          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          verify() {
-            [[ -s "$archive" && -s verified.sha256 ]] &&
-              [[ "$(wc -l < verified.sha256)" -eq 1 ]] &&
-              awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && $2==f && NF==2 {ok=1} END {exit !ok}' verified.sha256 &&
-              sha256sum --check --strict verified.sha256
-          }
-          if verify; then
-            echo "Using previously verified Blender archive from cache"
-          else
-            rm -f "$archive" checksums verified.sha256
-            found=0
-            for url in \
-              https://mirror.blender.org/release/Blender4.5 \
-              https://mirror.clarkson.edu/blender/release/Blender4.5 \
-              https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5 \
-              https://ftp.nluug.nl/graphics/blender/release/Blender4.5 \
-              https://download.blender.org/release/Blender4.5; do
-              echo "Trying Blender release mirror: $url"
-              rm -f "$archive" checksums verified.sha256
-              if ! curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 45 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"; then
-                echo "::warning::Checksum unavailable at $url; trying next mirror"
-                continue
-              fi
-              if ! awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && ($2==f || $2=="*"f) {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256; then
-                echo "::warning::Invalid checksum listing at $url; trying next mirror"
-                continue
-              fi
-              if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 240 -o "$archive" "$url/$archive" && verify; then
-                echo "Verified Blender archive from $url"
-                found=1
-                break
-              fi
-              echo "::warning::Archive download or SHA256 verification failed at $url; trying next mirror"
-            done
-            rm -f checksums
-            if [[ "$found" != 1 ]]; then
-              echo "::error::All official Blender mirrors failed; no unverified binary will be used"
-              exit 1
-            fi
-          fi
-          tar -xJf "$archive" --strip-components=1 -C "$dir/bin"
-          version=$("$dir/bin/blender" --version)
-          printf '%s\n' "$version"
-          grep -Fq "Blender ${BLENDER_VERSION}" <<< "$version"
-          echo "$dir/bin" >> "$GITHUB_PATH"
-          echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
-      - name: Save verified Blender archive for subsequent art runs
-        if: steps.blender-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: ${{ runner.temp }}/corium-blender-cache
-          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
-      - name: Export real V022 geometry and original floor material
-        shell: bash
-        run: |
-          set -euo pipefail
-          blender --background --disable-autoexec "$RUNNER_TEMP/v022-original/coastal-tiles-v022.blend" --python-exit-code 1 --python tools/unity/export-coastal.py -- "$RUNNER_TEMP/v022-original" "$RUNNER_TEMP/v022-painted" "$RUNNER_TEMP/unity-native-art"
+          git diff --exit-code 2f9702168ba1d0f700e001390b5007de75808746 -- tools/unity/export-coastal.py
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/146384048634" --jq '.conclusion' | grep -Fx success
+          mkdir -p "$RUNNER_TEMP/unity-native-art"
+          gh run download 47744804231 --repo "$GITHUB_REPOSITORY" --name corium-u001-native-art --dir "$RUNNER_TEMP/unity-native-art"
+          cd "$RUNNER_TEMP/unity-native-art"
+          printf '%s  %s\n' 57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398 coastal.bytes ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849 painted-floor.png | sha256sum --check --strict
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: corium-u001-native-art
           path: ${{ runner.temp }}/unity-native-art
+          if-no-files-found: error
+          retention-days: 30
+  package:
+    needs: [baseline, coastal-assets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Assemble self-contained source project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/u001-baseline" "$RUNNER_TEMP/u001-art"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-u001-baseline --dir "$RUNNER_TEMP/u001-baseline"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-u001-native-art --dir "$RUNNER_TEMP/u001-art"
+          python3 tools/unity/package-project.py unity/Corium "$RUNNER_TEMP/u001-baseline" "$RUNNER_TEMP/u001-art" "$RUNNER_TEMP/u001-package"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-u001-unity-source-project
+          path: ${{ runner.temp }}/u001-package
           if-no-files-found: error
           retention-days: 30
