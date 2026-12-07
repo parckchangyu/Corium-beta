@@ -28,15 +28,13 @@ jobs:
         run: |
           git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/battle-v15.js dist/territos/factions dist/territos/captains.js dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
           npm test
-      - name: Restore the exact verified Blender native meshes and source grid
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify the permanently tracked Blender native meshes and source grid
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/three-native"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47746739129" --jq '.head_sha + " " + .conclusion' | grep -Fx 'ad9dfbc4fc4c9212fcdfb88ee2cc2f13749572ef success'
-          gh run download 47746739129 --repo "$GITHUB_REPOSITORY" --name corium-u001-native-art --dir "$RUNNER_TEMP/three-native"
-          gh run download 47746739129 --repo "$GITHUB_REPOSITORY" --name corium-u001-baseline --dir "$RUNNER_TEMP/three-native"
+          cp source-assets/three/coastal.bytes source-assets/three/painted-floor.png source-assets/three/stage1.json "$RUNNER_TEMP/three-native/"
+          cd "$RUNNER_TEMP/three-native"
+          printf '%s  %s\n' '57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398' coastal.bytes 'ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849' painted-floor.png | sha256sum -c -
       - name: Vendor pinned official Three.js package (MIT, no install scripts)
         run: |
           set -euo pipefail
@@ -108,7 +106,7 @@ jobs:
           fi
           gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
           base="https://parckchangyu.github.io/Corium-beta/three-beta"
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 120); do
             if curl -fsS --max-time 8 "$base/three-build.json?rev=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then
               if curl -fsS --max-time 8 "$base/territos/v17/three-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-three.js" && cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js"; then
                 echo "### Live Three.js BETA: $base/" >> "$GITHUB_STEP_SUMMARY"
@@ -117,4 +115,5 @@ jobs:
             fi
             sleep 5
           done
+          gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '{status,commit,error}' || true
           exit 1
