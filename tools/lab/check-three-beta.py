@@ -139,8 +139,8 @@ try:
           const e=viewEnv(),age=state.elapsed-start,render=CoriumThree.state();
           if(render.mode!=='three'||render.nativeTriangles!==63516)reject(Error('Renderer lost during voyage'));
           else if(age>=1.25&&state.site[0]===to){if(!samples.some(s=>Math.abs(s.rotation-Math.round(s.rotation))>.01))reject(Error('No intermediate native camera angle'));else resolve({from,to,samples});}
-          else if(performance.now()>deadline)reject(Error('Carrier voyage timeout'));
-          else {samples.push({age,rotation:e.rotation});requestAnimationFrame(tick);}
+          else if(performance.now()>deadline)reject(Error('Carrier voyage timeout '+JSON.stringify({age,phase:state.phase,paused:state.pause,site:state.site,from,to,frames:render.frames,lastSubmitMs:render.lastSubmitMs,samples:samples.slice(-12)})));
+          else {samples.push({age,rotation:e.rotation,ms:performance.now(),frames:render.frames,submitMs:render.lastSubmitMs});requestAnimationFrame(tick);}
         };requestAnimationFrame(tick);
       });
     }""")
