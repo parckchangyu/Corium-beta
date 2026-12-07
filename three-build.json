@@ -1,7 +1,7 @@
 {
-  "source": "fe454103ad744628e8383cc637cc90999a949a69",
+  "source": "b512fb162077509cec6a0324e8d43a669f14c630",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.306",
+  "version": "1.307",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -81,6 +81,12 @@
     }
   },
   "coastalTilePresets": 27,
+  "carrierArtRevision": "carrier-v1307",
+  "carrierDesigns": {
+    "union": "armored orbital railway",
+    "astra": "enchanted timber airship",
+    "black_comet": "mobile salvage foundry"
+  },
   "carrierVisualClearance": {
     "stage": 1,
     "minGap": 0.12,
@@ -88,5 +94,5 @@
     "hitbox": "projected native hull"
   },
   "simulation": "existing v1.241 JS; unchanged",
-  "art": "first native models and effect pass; final visual redesign not approved"
+  "art": "three independent native carrier designs; map art remains v1.306"
 }
