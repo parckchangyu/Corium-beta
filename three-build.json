@@ -1,14 +1,17 @@
 {
-  "source": "1d3aa88be7a3668c80fb525ca64adca6542e39fe",
+  "source": "2c2df3a0ad0745b55fab74dc583fa4270682c3b0",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.301",
+  "version": "1.302",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
   "meshHash": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
   "floorHash": "ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849",
-  "coastArtHash": "c65b90154d968832f7b5aacfc0c6a2a36e92668adf050d336ea75269e85e2fcb",
-  "mapRevision": "coastal-v1301",
+  "coastArtHash": "a695537046e53934e4089899ac508f7fe8385309d6890f486e514050f7c08a43",
+  "coastBumpHash": "f21077f1fa82128ad5d3dc89f05823341275f5819ab15e518f3ab763d9d666d2",
+  "coastCatalogHash": "ad24ba6d5264b827378a84d53f4d49a200c910a26bbffc460cc5a732a241e162",
+  "mapRevision": "coastal-v1302",
+  "coastalTilePresets": 27,
   "simulation": "existing v1.241 JS; unchanged",
   "art": "first native models and effect pass; final visual redesign not approved"
 }

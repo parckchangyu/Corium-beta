@@ -1,0 +1,375 @@
+{
+  "schema": 1,
+  "revision": "coastal-v1302",
+  "stage": 1,
+  "grid": [
+    8,
+    8
+  ],
+  "textureSize": 2048,
+  "rows": [
+    [
+      "S1",
+      "S2",
+      "S3",
+      "S1",
+      "D1",
+      "S2",
+      "S3",
+      "S1"
+    ],
+    [
+      "S3",
+      "SE1",
+      "SE2",
+      "E1",
+      "SE3",
+      "R1",
+      "ER1",
+      "S2"
+    ],
+    [
+      "S1",
+      "EG1",
+      "G1",
+      "G2",
+      "E2",
+      "ER2",
+      "R2",
+      "S3"
+    ],
+    [
+      "S2",
+      "EG2",
+      "G3",
+      "GR1",
+      "T1",
+      "E3",
+      "ER1",
+      "D2"
+    ],
+    [
+      "D1",
+      "E1",
+      "EG3",
+      "T2",
+      "T1",
+      "GR2",
+      "G2",
+      "S1"
+    ],
+    [
+      "S3",
+      "ER2",
+      "R2",
+      "E2",
+      "EG2",
+      "G3",
+      "G1",
+      "S2"
+    ],
+    [
+      "S2",
+      "B1",
+      "ER1",
+      "SE2",
+      "EG1",
+      "B2",
+      "SE3",
+      "S3"
+    ],
+    [
+      "S1",
+      "S3",
+      "S2",
+      "D2",
+      "S1",
+      "S2",
+      "S3",
+      "S1"
+    ]
+  ],
+  "presets": {
+    "S1": {
+      "name": "건조한 모래",
+      "weights": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "detail": "sand"
+    },
+    "S2": {
+      "name": "바람결 모래",
+      "weights": [
+        0.96,
+        0.04,
+        0,
+        0
+      ],
+      "detail": "ripple"
+    },
+    "S3": {
+      "name": "조개 섞인 모래",
+      "weights": [
+        0.92,
+        0.08,
+        0,
+        0
+      ],
+      "detail": "shell"
+    },
+    "E1": {
+      "name": "다져진 흙",
+      "weights": [
+        0.15,
+        0.85,
+        0,
+        0
+      ],
+      "detail": "earth"
+    },
+    "E2": {
+      "name": "자갈 흙",
+      "weights": [
+        0.1,
+        0.84,
+        0.06,
+        0
+      ],
+      "detail": "gravel"
+    },
+    "E3": {
+      "name": "갈라진 건조 흙",
+      "weights": [
+        0.14,
+        0.86,
+        0,
+        0
+      ],
+      "detail": "crack"
+    },
+    "G1": {
+      "name": "짧은 해안 잔디",
+      "weights": [
+        0.04,
+        0.12,
+        0.84,
+        0
+      ],
+      "detail": "grass"
+    },
+    "G2": {
+      "name": "해안 풀 군집",
+      "weights": [
+        0.03,
+        0.12,
+        0.85,
+        0
+      ],
+      "detail": "tuft"
+    },
+    "G3": {
+      "name": "흙 섞인 풀",
+      "weights": [
+        0.07,
+        0.31,
+        0.62,
+        0
+      ],
+      "detail": "grass"
+    },
+    "R1": {
+      "name": "노출된 사암",
+      "weights": [
+        0.13,
+        0.1,
+        0,
+        0.77
+      ],
+      "detail": "slab"
+    },
+    "R2": {
+      "name": "마모된 돌무리",
+      "weights": [
+        0.1,
+        0.23,
+        0.03,
+        0.64
+      ],
+      "detail": "stone"
+    },
+    "SE1": {
+      "name": "모래-흙 전이 A",
+      "weights": [
+        0.75,
+        0.25,
+        0,
+        0
+      ],
+      "detail": "sand"
+    },
+    "SE2": {
+      "name": "모래-흙 전이 B",
+      "weights": [
+        0.52,
+        0.48,
+        0,
+        0
+      ],
+      "detail": "earth"
+    },
+    "SE3": {
+      "name": "모래-흙 전이 C",
+      "weights": [
+        0.29,
+        0.71,
+        0,
+        0
+      ],
+      "detail": "ripple"
+    },
+    "EG1": {
+      "name": "흙-풀 전이 A",
+      "weights": [
+        0.08,
+        0.68,
+        0.24,
+        0
+      ],
+      "detail": "grass"
+    },
+    "EG2": {
+      "name": "흙-풀 전이 B",
+      "weights": [
+        0.05,
+        0.45,
+        0.5,
+        0
+      ],
+      "detail": "tuft"
+    },
+    "EG3": {
+      "name": "흙-풀 전이 C",
+      "weights": [
+        0.05,
+        0.24,
+        0.71,
+        0
+      ],
+      "detail": "grass"
+    },
+    "ER1": {
+      "name": "흙-돌 전이 A",
+      "weights": [
+        0.08,
+        0.66,
+        0.01,
+        0.25
+      ],
+      "detail": "gravel"
+    },
+    "ER2": {
+      "name": "흙-돌 전이 B",
+      "weights": [
+        0.08,
+        0.32,
+        0.02,
+        0.58
+      ],
+      "detail": "slab"
+    },
+    "GR1": {
+      "name": "풀-돌 전이 A",
+      "weights": [
+        0.04,
+        0.2,
+        0.57,
+        0.19
+      ],
+      "detail": "tuft"
+    },
+    "GR2": {
+      "name": "풀-돌 전이 B",
+      "weights": [
+        0.06,
+        0.15,
+        0.31,
+        0.48
+      ],
+      "detail": "stone"
+    },
+    "T1": {
+      "name": "마모된 통행 흔적",
+      "weights": [
+        0.47,
+        0.49,
+        0,
+        0.04
+      ],
+      "detail": "trail"
+    },
+    "T2": {
+      "name": "바람에 드러난 길",
+      "weights": [
+        0.65,
+        0.31,
+        0,
+        0.04
+      ],
+      "detail": "trail"
+    },
+    "D1": {
+      "name": "짙은 습윤 모래",
+      "weights": [
+        0.85,
+        0.15,
+        0,
+        0
+      ],
+      "detail": "damp"
+    },
+    "D2": {
+      "name": "소금기 남은 해안",
+      "weights": [
+        0.9,
+        0.1,
+        0,
+        0
+      ],
+      "detail": "salt"
+    },
+    "B1": {
+      "name": "떠밀려온 작은 목재",
+      "weights": [
+        0.22,
+        0.68,
+        0.06,
+        0.04
+      ],
+      "detail": "wood"
+    },
+    "B2": {
+      "name": "부두의 낡은 잔해",
+      "weights": [
+        0.25,
+        0.49,
+        0.22,
+        0.04
+      ],
+      "detail": "debris"
+    }
+  },
+  "rules": {
+    "visualOnly": true,
+    "unselectableDecor": true,
+    "blockedCellsExcluded": true,
+    "outerRowsReserved": true,
+    "maxDecorHeight": 0.16,
+    "maxDecorRadius": 0.15,
+    "centerClearance": 0.25,
+    "originalBlenderMesh": true,
+    "allFourSitesOpen": true
+  }
+}
