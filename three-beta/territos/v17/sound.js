@@ -1,0 +1,790 @@
+// CORIUM audio direction: Howler 2.2.4 owns all playback. Original music masters are never changed.
+let audioPageActive=true;
+const audioUnavailable=()=>!audioPageActive||document.hidden||!!window.matchMedia?.('(orientation: portrait)').matches;
+const FieldSound = (() => {
+  // BEGIN GENERATED SAMPLE INDEX
+  const sampleIndex={
+    select:[0.0, 0.026583],
+    open:[0.116583, 0.147792],
+    close:[0.354375, 0.147792],
+    confirm:[0.592167, 0.42],
+    error:[1.102167, 0.1045],
+    tag:[1.296667, 0.184917],
+    coin:[1.571583, 0.30625],
+    leaf:[1.967833, 0.35],
+    skill:[2.407833, 0.097458],
+    deploy:[2.595292, 0.62],
+    withdraw:[3.305292, 0.51],
+    mine:[3.905292, 0.122125],
+    win:[4.117417, 0.488042],
+    hit:[4.695458, 0.25],
+    shot:[5.035458, 0.35],
+    rifle:[5.475458, 0.16],
+    slash:[5.725458, 0.28475],
+    fall:[6.100208, 0.291625],
+    mineHit:[[6.481833, 0.278], [6.849833, 0.297], [7.236833, 0.314]],
+    pickup:[[7.640833, 0.467], [8.197833, 0.442], [8.729833, 0.445]],
+    haul:[[9.264833, 0.505], [9.859833, 0.525], [10.474833, 0.49]],
+    deposit:[[11.054833, 0.652], [11.796833, 0.619], [12.505833, 0.677]]
+  };
+  // END GENERATED SAMPLE INDEX
+  const active=new Set(),last=new Map(),variation=new Map();
+  // Short, gain-staged edits of the same licensed local recordings.
+  const movementMix={blast:['fall',.65,.85],shield:['tag',.78,.58],impact:['hit',.84,.75],predicted:['tag',1.33,.50],plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
+    departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
+  Object.assign(movementMix,{
+    purchase:['coin',.94,.59],found:['win',1.12,.76],refund:['coin',1.28,.51],upgrade:['confirm',.90,.67],
+    produce:['deploy',1.08,.66],formation:['tag',1.15,.48],route:['select',.84,.54],guardOrder:['tag',.83,.58],
+    guardBlade:['slash',1.21,.40],guardShot:['shot',1.24,.38],contact:['hit',1.23,.31],armorHit:['tag',.81,.39],
+    absorb:['leaf',1.28,.49],arming:['tag',.76,.46],sinking:['fall',.68,.81],
+    rockfall:['fall',.78,.48],rockBreak:['hit',.68,.61],vein:['leaf',.76,.54],corePulse:['fall',.61,.68]
+  });
+  // The two layers count as one voice, stop together, and share the world-space panner.
+  const tails={purchase:['confirm',1.2,.32,.07],found:['tag',1.18,.34,.09],upgrade:['tag',1.36,.35,.095],
+    sinking:['hit',.65,.53,.115],corePulse:['mineHit',.78,.32,.08],rockBreak:['mineHit',1.12,.38,.035]};
+  const important=new Set(['win','sinking','found','purchase','upgrade','blast','corePulse','shield','error']);
+  const background=new Set(['mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
+  const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
+  const notes={
+    phaseUp:[[95,49,.30],[190,580,.16],[61,37,.24,.09]],phaseDown:[[420,250,.16],[670,420,.19,.08]],
+    select:[[650,480,.06]],open:[[330,510,.10],[590,775,.14,.035]],close:[[580,405,.08],[350,245,.10,.025]],
+    confirm:[[500,680,.09],[790,1040,.14,.043]],error:[[235,178,.095],[168,132,.10,.07]],
+    tag:[[1360,945,.085],[1980,1580,.12,.025]],coin:[[1130,1095,.17],[1940,1850,.23,.014]],
+    leaf:[[280,440,.10],[540,320,.13,.045]],skill:[[740,1000,.12]],
+    deploy:[[145,65,.27],[380,710,.20,.035]],withdraw:[[450,170,.22]],mine:[[930,650,.13]],
+    win:[[355,440,.20],[528,660,.25,.12],[780,880,.34,.22]],
+    hit:[[136,53,.11]],shot:[[188,44,.15]],rifle:[[226,78,.08]],slash:[[640,112,.15]],fall:[[100,35,.19]],
+    mineHit:[[370,124,.10]],pickup:[[695,890,.12]],haul:[[145,98,.16]],deposit:[[210,95,.13],[640,825,.18,.12]]
+  };
+  // Wind-up, contact and decay use different sources. Pitch and spacing identify the material.
+  const cinematicLayers={
+    C01:['haul','slash','hit',.72,.042], C02:['mineHit','fall','haul',.74,.088],
+    C03:['withdraw','deploy','haul',1.39,.032], C04:['haul','hit','fall',.92,.06],
+    C05:['tag','haul','close',1.39,.09], C06:['open','leaf','confirm',1.3,.085],
+    C07:['confirm','tag','leaf',.88,.065], C08:['select','confirm','rifle',1.19,.08],
+    FU01:['select','open','tag',1.48,.065], FU02:['tag','deploy','close',.95,.07],
+    FB01:['haul','mineHit','tag',.83,.105], FB02:['haul','fall','mineHit',.64,.12],
+    FA01:['leaf','pickup','leaf',.87,.15], FA02:['haul','mineHit','fall',.66,.13],
+    SU01:['confirm','fall','deploy',.59,.135], SU02:['open','withdraw','confirm',.87,.12],
+    SB01:['haul','deploy','rifle',.65,.13], SB02:['mine','fall','hit',.82,.073],
+    SA01:['leaf','withdraw','leaf',.72,.13], SA02:['leaf','coin','confirm',.89,.16]
+  };
+  for(const [id,[wind,contact,decay,pitch,delay]] of Object.entries(cinematicLayers)){
+    const delayed=['SU01','FB02','SB02'].includes(id),direct=['C01','SA01'].includes(id);
+    for(const [phase,clip,layer,speed,level] of [
+      ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:direct?wind:decay,pitch,delayed?.4:.72],
+      ['impact',direct?(id==='C01'?'hit':'leaf'):contact,direct?null:decay,pitch,.82],
+      ['contact',id==='C07'||id==='FU02'?'tag':contact,null,pitch*1.10,.34],
+      ['heal','leaf',null,pitch*1.15,.39],['end',decay,null,pitch*.88,.36]
+    ]){
+      const key='cin/'+id+'/'+phase;movementMix[key]=[clip,speed,level];
+      if(layer)tails[key]=[layer,pitch*1.17,.36,delay];
+      notes[key]=notes[clip].map(([a,b,len,offset=0])=>[a*speed,b*speed,len/speed,offset]);
+      if(layer)notes[key].push(...notes[layer].map(([a,b,len,offset=0])=>[a*pitch,b*pitch,len*.8,delay+offset]));
+      if(phase==='contact'||phase==='heal')workGap[key]=.18;
+      if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
+    }
+  }
+  for(const [faction,cloth,boot] of [['union','withdraw','haul'],['black_comet','haul','close'],['astra','leaf','withdraw']]){
+    for(const weight of ['heavy','light']){
+      const key='cin/C09/'+faction+'/'+weight,rate=weight==='heavy'?.81:1.18;
+      movementMix[key]=[cloth,rate,.53];tails[key]=[boot,rate*.82,.45,.145];
+      notes[key]=[[520,180,.085],[weight==='heavy'?145:214,65,.094,.145]];
+    }
+  }
+  for(const [key,clip,pitch,volume] of [['launch','deploy',.70,.67],['lossResult','fall',.8,.58],['drawResult','tag',.80,.52]]){
+    movementMix[key]=[clip,pitch,volume];notes[key]=notes[clip];important.add(key);
+  }
+  for(const [key,clip,rate] of [['order/dispatch','tag',1.42],['order/complete','confirm',1.24]]){
+    movementMix[key]=[clip,rate,.23];notes[key]=notes[clip];workGap[key]=.16;
+  }
+  tails.launch=['haul',.68,.25,.11];tails.lossResult=['tag',.75,.30,.17];
+  const weapons={
+    shield:['fall',1.10],field:['deploy',1.45],baton:['hit',1.31],optic:['shot',1.32],fist:['hit',.78],
+    twin:['slash',1.47],hammer:['fall',.68],spear:['slash',1.20],scope:['rifle',.73],auto:['rifle',1.33],
+    cannon:['shot',.64],aim:['tag',1.47],coil:['deploy',1.14],rifle:['rifle',1.0],tool:['tag',1.15],
+    pistol:['rifle',1.55],hook:['slash',.83],dart:['shot',1.72],living:['leaf',.78],blade:['slash',1.04],
+    bow:['leaf',1.65],disc:['coin',1.24],vine:['leaf',1.13]
+  };
+  for(const [type,[clip,pitch]] of Object.entries(weapons))for(const guard of [false,true]){
+    const id=(guard?'guard/':'weapon/')+type;
+    movementMix[id]=[clip,pitch,guard?.36:.59];notes[id]=notes[clip];
+  }
+  const passiveClips={
+    cooperation:'tag',plunder:'coin',resonance:'leaf',sacrifice:'fall',pursuit:'slash',splash:'hit',
+    suppression:'tag',aid:'leaf',screen:'deploy',brace:'fall',shell:'mineHit',linked:'tag',drill:'mineHit',
+    charge:'hit',sight:'select',cargo:'coin',finish:'slash',lone:'tag',mine:'coin',rage:'hit',
+    medic:'leaf',workshop:'mineHit',root:'leaf'
+  };
+  Object.entries(passiveClips).forEach(([id,clip],i)=>{
+    const key='passive/'+id;
+    movementMix[key]=[clip,.80+i%5*.13,.26];notes[key]=notes[clip]||notes.hit;
+    workGap[key]=.36;background.add(key);
+  });
+  function priority(kind,battle){
+    if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
+    if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
+    if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
+    if(kind.startsWith('cin/'))return 2;
+    if(background.has(kind)||kind.startsWith('guard/'))return 0;
+    return battle?1:2;
+  }
+  const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
+  const root='./assets/audio/';
+  let bank=null,failedAt=-Infinity,gesture=false,graph=null,phaseBank=null,emergencyBank=null;
+  const MAX_VOICES=16,MAX_LAYERS=24,MAX_CUSTOM_BANKS=12;
+  let played=0,dropped=0,stolen=0,errors=0,customPlayed=0,lastSpatial=null,resumePending=null,resumeAttempts=0;
+  let manifest=null,manifestLoading=null,manifestFailedAt=-Infinity,watchedContext=null;const customBanks=new Map();
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const now=()=>performance.now()/1000;
+  const volume=()=>clamp((globalThis.CORIUM_VIEW?.sfxVolume??100)/100);
+  const allowed=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  // The listening point lies near the player's side of the projected screen.
+  // Preserve stereo balance for numeric legacy calls and apply camera-relative
+  // depth/distance attenuation only to actual world-positioned events.
+  function spatial(position,rank=1){
+    if(typeof position==='number')return {pan:Math.max(-.7,Math.min(.7,Number.isFinite(position)?position:0)),distance:0,gain:1,world:false};
+    const {x,y,width,height}=position||{};
+    if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)return {pan:0,distance:0,gain:1,world:false};
+    const dx=(x-width*.5)/(width*.5),dy=(y-height*.78)/(height*.65);
+    const distance=Math.min(2.5,Math.hypot(dx,dy));
+    const gain=Math.max(rank>=4?.72:rank>=3?.58:.32,1/(1+.85*distance*distance));
+    return {pan:Math.max(-.7,Math.min(.7,dx*.86)),distance,gain,world:true};
+  }
+  function cueKey(kind){
+    return /^cin\/C09\/(union|black_comet|astra)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
+  }
+  function validateManifest(data){
+    if(data?.schema!==1||!data.assets||!data.cues||typeof data.assets!=='object'||typeof data.cues!=='object'||Array.isArray(data.assets)||Array.isArray(data.cues)||
+       Object.keys(data.assets).length>512||Object.keys(data.cues).length>384)throw Error('Invalid sound manifest');
+    const assets=Object.create(null),cues=Object.create(null);
+    for(const [id,a] of Object.entries(data.assets)){
+      if(!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id)||!a||!/^assets\/audio\/sfx\/[a-z0-9][a-z0-9_-]{0,95}\.(?:mp3|m4a|ogg|wav)$/.test(a.file)||
+         !/^[a-f0-9]{64}$/.test(a.sha256)||typeof a.rightsRecord!=='string'||!a.rightsRecord.trim()||
+         !Number.isFinite(a.duration)||a.duration<=0||a.duration>8)throw Error('Invalid sound asset: '+id);
+      assets[id]=Object.freeze({...a});
+    }
+    for(const [key,slots] of Object.entries(data.cues)){
+      if(!/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){0,3}$/.test(key)||!slots||typeof slots!=='object'||Array.isArray(slots))throw Error('Invalid sound cue: '+key);
+      const row=Object.create(null);
+      for(const [slot,item] of Object.entries(slots)){
+        if(!['main','tail','accent'].includes(slot)||!item||!assets[item.asset]||
+          !Number.isFinite(item.gain)||item.gain<0||item.gain>1||!Number.isFinite(item.rate)||item.rate<.5||item.rate>2||
+          !Number.isFinite(item.delayMs)||item.delayMs<0||item.delayMs>1500||slot==='main'&&item.delayMs!==0)throw Error('Invalid sound layer: '+key+'/'+slot);
+        row[slot]=Object.freeze({...item});
+      }
+      cues[key]=Object.freeze(row);
+    }
+    return Object.freeze({assets:Object.freeze(assets),cues:Object.freeze(cues)});
+  }
+  function loadManifest(){
+    if(manifest||manifestLoading||typeof fetch!=='function'||now()-manifestFailedAt<30)return manifestLoading;
+    manifestLoading=fetch(root+'sfx-manifest.json',{cache:'no-cache'}).then(r=>{
+      if(!r.ok)throw Error('SFX manifest unavailable');return r.json();
+    }).then(data=>{manifest=validateManifest(data);return manifest})
+      .catch(error=>{manifestFailedAt=now();console.warn('[CORIUM optional SFX]',error);return null}).finally(()=>{manifestLoading=null});
+    return manifestLoading;
+  }
+  function customSource(id){
+    const asset=manifest?.assets[id];if(!asset)return null;
+    let row=customBanks.get(id);
+    if(row){
+      row.last=now();
+      if(row.howl)return row.howl.state()==='loaded'?row.howl:null;
+      if(now()-(row.failedAt??now())<30)return null;
+      customBanks.delete(id);
+    }
+    if(customBanks.size>=MAX_CUSTOM_BANKS){
+      const busy=new Set([...active].flatMap(v=>[...v.layers].map(l=>l.howl)));
+      const victims=[...customBanks].filter(([,v])=>!busy.has(v.howl)).sort((a,b)=>a[1].last-b[1].last);
+      if(!victims.length)return null;
+      const [key,old]=victims[0];customBanks.delete(key);old.howl?.unload();
+    }
+    row={last:now(),howl:null};customBanks.set(id,row);
+    const howl=new Howl({src:['./'+asset.file],volume:0,preload:true,pool:2,
+      onloaderror:()=>{if(customBanks.get(id)===row){row.howl=null;row.failedAt=now();howl.unload();errors++}},
+      onplayerror:soundId=>{errors++;finishLayer(howl,soundId)}});
+    row.howl=howl;
+    return howl.state()==='loaded'?howl:null;
+  }
+  function customLayer(kind,slot){
+    const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
+    if(!item)return null;
+    const howl=customSource(item.asset);
+    return howl?{howl,sprite:undefined,speed:item.rate,level:item.gain,delay:item.delayMs,custom:true}:null;
+  }
+  function layerCount(){return [...active].reduce((sum,v)=>sum+v.layers.size,0)}
+  function duckFor(kind,rank){
+    if(kind.startsWith('ultimate/'))return [.30,900];
+    if(rank>=4&&kind.startsWith('cin/'))return [kind.endsWith('/cast')?.62:.40,kind.endsWith('/cast')?300:750];
+    if(['win','lossResult','drawResult','sinking'].includes(kind))return [.42,780];
+    if(kind==='deposit')return [.78,260];
+    if(kind==='deploy')return [.64,440];
+    if(rank===3&&/\/(?:release|impact)$/.test(kind))return [.75,280];
+    return null;
+  }
+  // The library owns the context and every voice. Only its documented master
+  // output is reconnected for the game-wide limiter.
+  function mixer(){
+    if(!allowed())return null;
+    const ctx=Howler.ctx,master=Howler.masterGain;
+    if(!ctx||!master||!Howler.usingWebAudio)return null;
+    if(graph?.ctx===ctx&&graph.master===master)return graph;
+    try{
+      const limiter=ctx.createDynamicsCompressor(),music=ctx.createGain(),bass=ctx.createBiquadFilter();
+      limiter.threshold.value=-16;limiter.ratio.value=6;
+      bass.type='lowshelf';bass.frequency.value=125;bass.gain.value=0;
+      music.gain.value=1;music.connect(bass);bass.connect(master);
+      limiter.connect(ctx.destination);
+      master.disconnect();master.connect(limiter);
+      graph={ctx,master,music,bass,limiter,routed:new WeakSet()};return graph;
+    }catch(error){try{master.disconnect();master.connect(ctx.destination)}catch{}console.warn('[CORIUM audio mixer]',error);return null}
+  }
+  // A tiny version-pinned adapter for WebAudio BGM channel EQ. If a future
+  // Howler build changes its internal gain node, ordinary playback still works.
+  function routeMusic(howl,id){
+    const m=mixer();
+    if(!m||!howl?._webAudio)return false;
+    try{
+      const node=howl._soundById?.(id)?._node;
+      if(!node?.gain||typeof node.connect!=='function')return false;
+      if(!m.routed.has(node)){
+        node.disconnect();node.connect(m.music);m.routed.add(node);
+      }
+      return true;
+    }catch(error){try{const node=howl._soundById?.(id)?._node;node?.disconnect();node?.connect(m.master)}catch{}console.warn('[CORIUM audio EQ bypass]',error);return false}
+  }
+  function musicPhase(phase){
+    const m=mixer();
+    if(m)m.bass.gain.setTargetAtTime(phase==='command'?-2.1:phase==='action'?2.0:0,m.ctx.currentTime,.18);
+  }
+  const spriteTable={};
+  for(const [name,value] of Object.entries(sampleIndex)){
+    const rows=Array.isArray(value[0])?value:[value];
+    rows.forEach(([offset,length],i)=>{spriteTable[name+'/'+i]=[offset*1000,length*1000]});
+  }
+  function makeBank(){
+    if(!allowed()||bank||now()-failedAt<30)return bank;
+    const howl=new Howl({src:[root+'corium-cues.mp3'],format:['mp3'],sprite:spriteTable,volume:0,pool:16,
+      preload:true,onloaderror:()=>{if(bank===howl){bank=null;failedAt=now();errors++;howl.unload()}},
+      onplayerror:id=>{errors++;finishLayer(howl,id)}
+    });
+    bank=howl;return bank;
+  }
+  // Preserve the authored oscillator note fallback, but bake it into PCM data
+  // and play it through Howler, never directly through AudioBufferSourceNode.
+  // These are short, first-party procedural cues, not third-party audio.
+  function synthBank(names){
+    const rate=22050,gap=Math.round(rate*.045),recipes=[],sprites={};
+    let length=0;
+    for(const name of names){
+      const recipe=notes[name]||notes.select;
+      const duration=Math.max(.13,...recipe.map(([,,len,delay=0])=>len+delay))+.025;
+      const n=Math.ceil(duration*rate);recipes.push({recipe,start:length,n,name});
+      sprites[name]=[length/rate*1000,n/rate*1000];length+=n+gap;
+    }
+    const bytes=new Uint8Array(44+length*2),view=new DataView(bytes.buffer);
+    const ascii=(at,value)=>{for(let i=0;i<value.length;i++)bytes[at+i]=value.charCodeAt(i)};
+    ascii(0,'RIFF');view.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');
+    view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);
+    view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);ascii(36,'data');view.setUint32(40,length*2,true);
+    for(const {recipe,start,n,name} of recipes){
+      const samples=new Float32Array(n);
+      for(const [from,to,len,delay=0] of recipe){
+        const offset=Math.round(delay*rate),count=Math.min(n-offset,Math.ceil(len*rate));let phi=0;
+        for(let k=0;k<count;k++){
+          const t=k/rate,u=Math.min(1,t/len),freq=from*Math.pow(to/from,u);
+          phi+=2*Math.PI*freq/rate;
+          const envelope=Math.min(1,t/.005)*Math.pow(Math.max(0,1-u),1.7);
+          const wave=name==='coin'||name==='win'||name==='fall'?Math.sin(phi):2/Math.PI*Math.asin(Math.sin(phi));
+          samples[offset+k]+=wave*envelope*.21;
+        }
+      }
+      for(let k=0;k<n;k++)view.setInt16(44+(start+k)*2,Math.round(Math.max(-1,Math.min(1,samples[k]))*32767),true);
+    }
+    let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    const howl=new Howl({src:['data:audio/wav;base64,'+btoa(binary)],format:['wav'],sprite:sprites,volume:0,preload:true,pool:4,
+      onplayerror:id=>{errors++;finishLayer(howl,id)}});return howl;
+  }
+  function prepare(){
+    if(!allowed()||mute)return;
+    try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
+  }
+  function contextChanged(){
+    const ctx=watchedContext;if(!ctx||ctx!==Howler.ctx)return;
+    if(ctx.state==='interrupted'){
+      silence();FieldMusic.interrupt();
+      if(!audioUnavailable())resume().then(ok=>{if(ok&&!audioUnavailable())FieldMusic.recover()});
+    }else if(ctx.state==='running'&&!audioUnavailable())FieldMusic.recover();
+  }
+  function watchContext(){
+    const ctx=globalThis.Howler?.ctx;
+    if(!ctx||ctx===watchedContext)return;
+    watchedContext?.removeEventListener?.('statechange',contextChanged);
+    watchedContext=ctx;ctx.addEventListener?.('statechange',contextChanged);
+  }
+  function resume(){
+    if(!gesture||!allowed()||audioUnavailable())return Promise.resolve(false);
+    const ctx=Howler.ctx;
+    if(!ctx||ctx.state==='running')return Promise.resolve(true);
+    if(resumePending)return resumePending;
+    resumeAttempts++;
+    try{
+      let deadline;
+      const attempt=Promise.resolve(ctx.resume()).then(()=>ctx.state==='running',()=>false);
+      const task=Promise.race([attempt,new Promise(resolve=>{deadline=setTimeout(()=>resolve(false),1200)})]);
+      resumePending=task;task.finally(()=>{clearTimeout(deadline);if(resumePending===task)resumePending=null});return task;
+    }catch{errors++;return Promise.resolve(false)}
+  }
+  function unlock(){
+    if(!allowed())return Promise.resolve(false);
+    gesture=true;
+    try{
+      Howler.volume(.70);
+      prepare();
+      mixer();watchContext();
+      // Howler installs its own mobile unlock and resumes on play. Resuming its
+      // existing context here also covers interruption recovery on Safari.
+      return resume();
+    }catch(error){errors++;return Promise.resolve(false)}
+  }
+  function sampleName(name,kind,rotate=true){
+    const rows=sampleIndex[name];if(!rows)return null;
+    if(!Array.isArray(rows[0]))return name+'/0';
+    const take=rotate?(variation.get(kind)||0)%rows.length:0;
+    if(rotate)variation.set(kind,(take+1)%rows.length);
+    return name+'/'+take;
+  }
+  function finishLayer(howl,id){
+    for(const voice of active)for(const layer of voice.layers){
+      if(layer.howl===howl&&layer.id===id){layer.done();return}
+    }
+  }
+  function silence(){
+    for(const voice of [...active])voice.stop();
+    last.clear();
+  }
+  function play(kind,position=0){
+    if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
+    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!['passive/sacrifice','passive/aid'].includes(kind);
+    const rank=priority(kind,battle),sp=spatial(position,rank);
+    const inMatch=document.getElementById('main')?.classList.contains?.('hide');
+    if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
+    if(globalThis.Howler?.ctx?.state==='interrupted')return false;
+    if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
+    let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
+    if(!clip){
+      if(kind==='phaseUp'||kind==='phaseDown'){
+        source=phaseBank;clip=kind;
+      }else{
+        if(!emergencyBank)emergencyBank=synthBank(Object.keys(notes));
+        source=emergencyBank;clip=Object.hasOwn(notes,kind)?kind:'select';
+      }
+    }else if(!source||source.state()!=='loaded'){
+      // Do not replay a burst of stale combat audio after the bank finishes loading.
+      // A decoded fallback is used only if already ready.
+      if(!source&&now()-failedAt<30){
+        if(!emergencyBank)emergencyBank=synthBank(Object.keys(notes));
+        source=emergencyBank;clip=Object.hasOwn(notes,kind)?kind:Object.hasOwn(notes,mix?.[0])?mix[0]:'select';
+      }
+    }
+    const override=customLayer(kind,'main');
+    if(!override&&(!source||source.state()!=='loaded')){dropped++;return false}
+    if(work&&[...active].filter(v=>v.work).length>=4){
+      const oldest=kind==='deposit'&&[...active].find(v=>v.work&&v.kind!=='deposit');
+      if(!oldest){dropped++;return false}oldest.stop();stolen++;
+    }
+    if(rank===0&&[...active].filter(v=>v.rank===0).length>=6){dropped++;return false}
+    if(active.size>=MAX_VOICES){
+      let victim;
+      for(const v of active)if(v.rank<=rank&&(!victim||v.rank<victim.rank))victim=v;
+      if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
+    }
+    last.set(kind,at);lastSpatial={kind,...sp};
+    const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
+      if(!active.delete(voice))return;
+      for(const timer of voice.timers)clearTimeout(timer);
+      voice.timers.clear();
+      for(const layer of [...voice.layers]){
+        layer.howl.off('end',layer.done,layer.id);
+        layer.howl.off('playerror',layer.done,layer.id);
+        layer.howl.stop(layer.id);
+      }
+      voice.layers.clear();voice.pending=0;
+    }};
+    active.add(voice);
+    function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
+    function layer(howl,sprite,speed,level,custom=false){
+      if(!active.has(voice)||mute||audioUnavailable()||howl.state()!=='loaded'){doneIfIdle();return}
+      if(layerCount()>=MAX_LAYERS){
+        let victim;for(const v of active)if(v!==voice&&v.rank<rank&&v.layers.size&&(!victim||v.rank<victim.rank))victim=v;
+        if(!victim){dropped++;doneIfIdle();return}victim.stop();stolen++;
+      }
+      const id=howl.play(sprite);
+      if(typeof id!=='number'){errors++;doneIfIdle();return}
+      const record={howl,id,level:level*sp.gain,done:()=>{
+        howl.off('end',record.done,id);howl.off('playerror',record.done,id);voice.layers.delete(record);doneIfIdle();
+      }};
+      voice.layers.add(record);
+      howl.once('end',record.done,id);howl.once('playerror',record.done,id);
+      howl.rate(speed,id);howl.volume(clamp(record.level*volume()),id);
+      howl.stereo?.(sp.pan,id);
+      played++;if(custom)customPlayed++;
+    }
+    const tail=source===bank?tails[kind]:null,warm=[];
+    const schedule=(slot,fallbackLayer)=>{
+      const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
+      if(!item&&!fallbackLayer)return;
+      // Warm an override now; only play it if ready at the actual scheduled cue.
+      if(item)warm.push(item.asset);
+      const delay=item?.delayMs??fallbackLayer.delay;
+      voice.pending++;
+      const timer=setTimeout(()=>{
+        voice.timers.delete(timer);voice.pending--;
+        if(!active.has(voice))return;
+        const next=customLayer(kind,slot)||fallbackLayer;
+        if(next)layer(next.howl,next.sprite,next.speed,next.level,next.custom);
+        doneIfIdle();
+      },delay);
+      voice.timers.add(timer);
+    };
+    schedule('tail',tail?{howl:source,sprite:sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
+    schedule('accent',null);
+    if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
+    else layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
+    if(active.has(voice))for(const id of warm)customSource(id);
+    doneIfIdle();
+    const duck=duckFor(kind,rank);if(duck&&active.has(voice))FieldMusic.duck(...duck);
+    return active.has(voice);
+  }
+  function setLevels(){
+    for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()),layer.id);
+    FieldMusic.refreshLevels();FieldAmbience.refreshLevels();
+  }
+  function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
+    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
+  return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
+})();
+// Regional diegetic ambience is an independent game-sound channel, not music.
+// Local, pre-rendered original PCM loops need no synthesis on the battle thread.
+const FieldAmbience=(()=>{
+  const profiles=Object.freeze({
+    'violet-tide':{file:'coastal-docks.wav',gain:.30},
+    'oxide-freight':{file:'ferric-quarry.wav',gain:.27},
+    'sapwood-echo':{file:'sapwood-grove.wav',gain:.30},
+    'core-watcher':{file:'core-basin.wav',gain:.27}
+  });
+  let row=null,authorized=false,phase=null,errors=0;
+  const allowed=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  const muted=()=>typeof mute!=='undefined'&&!!mute;
+  const gameVolume=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.sfxVolume??100)/100));
+  const match=()=>document.getElementById('main')?.classList.contains?.('hide')&&typeof state!=='undefined'?state:null;
+  const blocked=()=>audioUnavailable()||!!match()?.pause||globalThis.Howler?.ctx?.state==='interrupted'||muted();
+  const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(stage)?.music:null};
+  const target=()=>phase==='action'?.72:1;
+  function gain(r){if(r?.id!=null&&r.howl)r.howl.volume(Math.max(0,Math.min(1,r.profile.gain*gameVolume()*r.weight)),r.id)}
+  function refreshLevels(){if(row)gain(row)}
+  function cancel(r){if(r.frame)cancelAnimationFrame(r.frame);r.frame=0;r.target=null}
+  function release(r=row){
+    if(!r)return;if(row===r)row=null;cancel(r);r.howl?.unload();r.howl=null;r.id=null;r.pending=false;
+  }
+  function fade(r,to,ms){
+    if(row!==r||!r.howl)return;
+    if(r.target===to&&(r.frame||Math.abs(r.weight-to)<.001))return;
+    cancel(r);r.target=to;const from=r.weight,start=performance.now();
+    const animate=at=>{
+      if(row!==r||!r.howl)return;
+      const t=Math.max(0,Math.min(1,(at-start)/ms));r.weight=from+(to-from)*t;gain(r);
+      if(t<1)r.frame=requestAnimationFrame(animate);
+      else{r.frame=0;if(r.exiting&&to===0)release(r)}
+    };animate(start);
+  }
+  function suspend(){
+    if(!row)return;
+    cancel(row);row.weight=0;gain(row);
+    if(row.id!=null)row.howl?.pause(row.id);
+    row.pending=false;
+    if(row.exiting)release(row);
+  }
+  function fail(r){
+    if(row!==r)return;
+    errors++;cancel(r);r.howl?.unload();r.howl=null;r.id=null;r.pending=false;r.failedAt=performance.now();
+  }
+  function create(scene){
+    const r={scene,profile:profiles[scene],howl:null,id:null,weight:0,target:null,frame:0,pending:false,blocked:false,exiting:false,failedAt:null};
+    row=r;
+    try{
+      r.howl=new Howl({src:['./assets/audio/ambience/'+r.profile.file],format:['wav'],loop:true,volume:0,pool:1,preload:true,
+        onload:()=>{if(row===r)ensure(r)},
+        onplay:id=>{
+          if(row!==r||!r.howl)return;
+          r.id=id;r.pending=false;
+          if(blocked()||r.exiting||wanted()!==r.scene){r.howl.pause(id);return}
+          gain(r);fade(r,target(),650);
+        },
+        onloaderror:()=>fail(r),
+        onplayerror:id=>{if(row!==r)return;r.pending=false;r.blocked=true;if(r.id==null)r.id=id;errors++},
+        onunlock:()=>{if(row===r){r.blocked=false;ensure(r)}}
+      });
+    }catch{fail(r)}
+    return r;
+  }
+  function ensure(r){
+    if(row!==r||!r.howl||!authorized||blocked()||r.exiting||wanted()!==r.scene||r.pending||r.blocked||r.howl.state()!=='loaded')return;
+    if(r.id!=null&&r.howl.playing(r.id)){fade(r,target(),320);return}
+    r.pending=true;const id=r.id==null?r.howl.play():r.howl.play(r.id);
+    if(typeof id==='number'){r.id=id;gain(r)}else r.pending=false;
+  }
+  function update(gesture=false){
+    if(gesture)authorized=true;
+    if(!allowed()){release();return}
+    const scene=wanted(),s=match();phase=s?.phase||null;
+    if(!scene||!profiles[scene]){
+      if(row&&!row.exiting){
+        if(blocked()||!row.howl||row.id==null||!row.howl.playing(row.id)||row.weight<=0)release();
+        else{row.exiting=true;fade(row,0,450)}
+      }
+      return;
+    }
+    if(row&&row.scene!==scene)release();
+    if(blocked()){suspend();return}
+    if(!authorized)return;
+    if(row?.failedAt!=null&&gesture&&performance.now()-row.failedAt>=15000)release();
+    if(!row)create(scene);
+    if(!row?.howl)return;
+    row.exiting=false;if(gesture)row.blocked=false;
+    ensure(row);refreshLevels();
+  }
+  function status(){return {channel:'game',scene:row?.scene||null,phase,authorized,playing:!!row?.howl&&row.id!=null&&row.howl.playing(row.id),id:row?.id??null,weight:row?.weight??0,volume:row?row.profile.gain*gameVolume()*row.weight:0,errors}}
+  return {update,suspend,refreshLevels,status};
+})();
+
+const FieldMusic=(()=>{
+  const key='beta_corium_music_v17',fadeMs=1400;
+  const themes={'first-light':'beyond-the-unknown','violet-tide':'violet-horizon','oxide-freight':'red-machinery',
+    'sapwood-echo':'living-resonance','core-watcher':'beneath-the-core'};
+  const slots=[];
+  let enabled=true,wanted=null,phase=null,awake=false,authorized=false,fade=null,frame=0,duckFrame=0,duckUntil=0,duckFrom=1,duckWeight=1,phaseWeight=1,phaseFrame=0,phaseMatch=null,wasBlocked=false,tension=null,intensity=0,tensionFailure=null;
+  try{enabled=localStorage.getItem(key)!=='off'}catch{}
+  const level=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.musicVolume??100)/100));
+  const canAudio=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
+  const isCurrent=slot=>slots.includes(slot)&&!!slot.howl;
+  function gain(slot,weight){
+    slot.weight=weight;
+    if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*phaseWeight*duckWeight*weight)),slot.id);
+  }
+  function refreshLevels(){for(const slot of slots)gain(slot,slot.weight);tensionGain()}
+  function tensionGain(){if(tension?.id!=null)tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity),tension.id)}
+  function releaseTension(){const old=tension;tension=null;old?.howl?.unload()}
+  // A first-party non-metrical percussion/bass texture. Irregular accents avoid
+  // imposing a second tempo or key on the user's original mixed-down music.
+  function tensionSource(scene){
+    const rate=16000,seconds=8,n=rate*seconds,bytes=new Uint8Array(44+n*2),v=new DataView(bytes.buffer);
+    const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i)};
+    ascii(0,'RIFF');v.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ascii(36,'data');v.setUint32(40,n*2,true);
+    const profile=({'violet-tide':[66,.26,.12],'oxide-freight':[77,.30,.26],'sapwood-echo':[54,.28,.08],'core-watcher':[45,.40,.16]})[scene]||[58,.27,.14];
+    let seed=74431,low=0,slow=0;const pulses=[.24,1.32,2.77,3.58,5.04,6.21,7.04];
+    for(let i=0;i<n;i++){
+      const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const noise=seed/2147483648-1;low+=.035*(noise-low);slow+=.006*(noise-slow);
+      let sample=(low*.35+slow*.64)*(.65+.35*Math.sin(2*Math.PI*t/seconds)**2);
+      for(let j=0;j<pulses.length;j++){
+        const d=t-pulses[j];if(d<0||d>.85)continue;
+        const env=Math.min(1,d/.012)*Math.exp(-d*(j%3===0?5.3:8));
+        sample+=Math.sin(2*Math.PI*(profile[0]*d+22*(1-Math.exp(-12*d))/12))*env*profile[1]+(noise-low)*env*profile[2]*.25;
+      }
+      sample*=Math.min(1,t/.08,(seconds-t)/.08);
+      v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,sample))*32767),true);
+    }
+    let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return 'data:audio/wav;base64,'+btoa(binary);
+  }
+  function ensureTension(scene){
+    if(!awake||!authorized||!enabled||phase!=='action'||audioUnavailable()||tensionFailure===scene)return;
+    if(tension?.scene!==scene){
+      releaseTension();const row={scene,id:null,pending:false,howl:null};tension=row;
+      const failed=()=>{if(tension===row){tensionFailure=scene;releaseTension()}};
+      try{row.howl=new Howl({src:[tensionSource(scene)],format:['wav'],loop:true,volume:0,pool:1,preload:true,onload:()=>{if(tension===row)ensureTension(scene)},onplay:id=>{if(tension!==row)return;row.id=id;row.pending=false;if(!awake||!enabled||phase!=='action'){row.howl.pause(id);return}FieldSound.routeMusic(row.howl,id);tensionGain()},onloaderror:failed,onplayerror:failed})}catch{failed();return}
+    }
+    const row=tension;if(!row?.howl||row.pending||row.howl.state()!=='loaded'||row.id!=null&&row.howl.playing(row.id))return;
+    row.pending=true;row.id=row.id==null?row.howl.play():row.howl.play(row.id);tensionGain();
+  }
+  function cancelFade(){if(frame)cancelAnimationFrame(frame);frame=0;fade=null}
+  function phaseMix(mode){
+    if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;
+    const from=phaseWeight,to=mode==='command'?.86:1,fromIntensity=intensity,toIntensity=mode==='action'?1:0,start=performance.now();
+    FieldSound.musicPhase(mode);
+    const animate=at=>{const t=Math.min(1,Math.max(0,(at-start)/(mode==='action'?440:520)));phaseWeight=from+(to-from)*t;intensity=fromIntensity+(toIntensity-fromIntensity)*t;refreshLevels();if(t<1&&awake)phaseFrame=requestAnimationFrame(animate);else{phaseFrame=0;if(!toIntensity)releaseTension()}};
+    if(awake)animate(start);else{phaseWeight=to;intensity=toIntensity;if(!toIntensity)releaseTension()}
+  }
+  function release(slot){
+    const index=slots.indexOf(slot);if(index>=0)slots.splice(index,1);
+    const howl=slot.howl;slot.howl=null;slot.id=null;slot.pending=false;slot.revision++;
+    if(howl)howl.unload();
+  }
+  function crossfade(to){
+    if(!awake||wanted!==to.scene||!isCurrent(to)||fade?.to===to)return;
+    if(to.weight===1&&!fade)return;
+    cancelFade();
+    const from=new Map(slots.map(slot=>[slot,slot.weight])),start=performance.now();
+    fade={to};
+    function animate(at){
+      if(!awake||fade?.to!==to||!isCurrent(to)){frame=0;return}
+      const t=Math.min(1,Math.max(0,(at-start)/fadeMs));
+      for(const slot of slots)gain(slot,Math.sqrt((1-t)*(from.get(slot)||0)**2+t*Number(slot===to)));
+      if(t<1){frame=requestAnimationFrame(animate);return}
+      // Unload the outgoing track, not just pause it, to bound decoded music RAM.
+      for(const slot of [...slots])if(slot!==to)release(slot);
+      fade=null;frame=0;
+    }
+    animate(start);
+  }
+  function duck(target=.55,hold=550){
+    if(!awake)return;
+    const start=performance.now(),from=duckWeight;
+    const continuing=duckFrame!==0&&start<duckUntil+280;
+    duckFrom=Math.max(.20,Math.min(1,target,continuing?duckFrom:1));duckUntil=Math.max(continuing?duckUntil:0,start+hold);
+    if(duckFrame)cancelAnimationFrame(duckFrame);
+    function animate(at){
+      if(!awake){duckFrame=0;return}
+      if(at<start+60)duckWeight=from+(duckFrom-from)*Math.max(0,Math.min(1,(at-start)/60));
+      else if(at<duckUntil)duckWeight=duckFrom;
+      else duckWeight=duckFrom+(1-duckFrom)*Math.min(1,(at-duckUntil)/280);
+      refreshLevels();
+      if(duckWeight<.999||at<duckUntil)duckFrame=requestAnimationFrame(animate);
+      else {duckWeight=1;duckFrame=0;refreshLevels()}
+    }
+    animate(start);
+  }
+  function play(slot){
+    if(!awake||audioUnavailable()||wanted!==slot.scene||!authorized||!isCurrent(slot)||slot.pending||slot.blocked||slot.failed)return;
+    if(slot.howl.state()!=='loaded')return;
+    if(slot.id!=null&&slot.howl.playing(slot.id)){crossfade(slot);return}
+    slot.pending=true;
+    // A paused ID resumes at its saved seek; never allocate a duplicate loop.
+    const id=slot.id==null?slot.howl.play():slot.howl.play(slot.id);
+    if(typeof id==='number'){slot.id=id;gain(slot,slot.weight)}else slot.pending=false;
+  }
+  function load(slot,fallback=false){
+    if(slot.howl)slot.howl.unload();
+    slot.id=null;slot.pending=false;slot.blocked=false;slot.failed=false;slot.fallback=fallback;
+    const revision=++slot.revision,valid=()=>isCurrent(slot)&&slot.revision===revision;
+    // At most two decoded tracks are ever retained; Howler falls back to HTML5
+    // when WebAudio is unavailable. A failed theme retries its original alias.
+    slot.howl=new Howl({src:['./assets/audio/'+(fallback?slot.scene:themes[slot.scene]||slot.scene)+'.m4a'],
+      format:['m4a'],loop:true,volume:0,pool:1,preload:true,
+      onload:()=>{if(valid())play(slot)},
+      onplay:id=>{
+        if(!valid())return;
+        slot.id=id;slot.pending=false;
+        if(!awake||wanted!==slot.scene){slot.howl.pause(id);return}
+        slot.eq=FieldSound.routeMusic(slot.howl,id);FieldSound.musicPhase(phase);gain(slot,slot.weight);crossfade(slot);
+      },
+      onplayerror:id=>{
+        if(!valid())return;
+        slot.pending=false;slot.blocked=true;
+        if(slot.id==null)slot.id=id;
+      },
+      onloaderror:()=>{
+        if(!valid())return;
+        slot.pending=false;
+        if(!slot.fallback&&wanted===slot.scene)load(slot,true);
+        else {slot.failed=true;slot.howl.unload();slot.howl=null;slot.id=null}
+      },
+      onunlock:()=>{if(valid()&&awake&&wanted===slot.scene){slot.blocked=false;slot.pending=false;play(slot)}}
+    });
+  }
+  function suspend(){
+    awake=false;cancelFade();
+    if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;phaseWeight=phase==='command'?.86:1;intensity=phase==='action'?1:0;releaseTension();
+    if(duckFrame)cancelAnimationFrame(duckFrame);duckFrame=0;duckUntil=0;duckWeight=1;duckFrom=1;
+    for(const slot of slots){if(slot.id!=null)slot.howl?.pause(slot.id);slot.pending=false}
+    refreshLevels();
+  }
+  function updateMusic(gesture=false){
+    if(gesture)authorized=true;
+    if(!canAudio())return;
+    const inMatch=document.getElementById('main')?.classList.contains?.('hide');
+    const match=inMatch&&typeof state!=='undefined'?state:null;
+    const blocked=audioUnavailable()||!!match?.pause||globalThis.Howler?.ctx?.state==='interrupted';
+    if(blocked){if(!wasBlocked)FieldSound.silence();wasBlocked=true;suspend();return}
+    const next=inMatch?sectorFor(stage).music:'first-light',mode=match?.phase||null;
+    const transition=!wasBlocked&&phaseMatch===match&&!!match&&['command','action'].includes(phase)&&['command','action'].includes(mode)&&phase!==mode;
+    const changed=mode!==phase;
+    wasBlocked=false;phaseMatch=match;phase=mode;
+    if(changed||next!==wanted)tensionFailure=null;
+    if(transition&&typeof PhaseCue==='undefined')FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
+    if(!enabled){suspend();return}
+    awake=true;
+    if(next!==wanted&&fade)cancelFade();
+    wanted=next;
+    let slot=slots.find(s=>s.scene===next);
+    if(slot?.failed){refreshLevels();return}
+    if(!slot){
+      if(slots.length>=2)release(slots.reduce((a,b)=>a.weight<=b.weight?a:b));
+      slot={scene:next,weight:0,revision:0,id:null,howl:null};slots.push(slot);load(slot);
+    }
+    if(gesture)slot.blocked=false;
+    if(changed||(!phaseFrame&&(Math.abs(phaseWeight-(mode==='command'?.86:1))>.001||Math.abs(intensity-Number(mode==='action'))>.001)))phaseMix(mode);
+    if(mode==='action')ensureTension(next);
+    if(transition)duck(mode==='action'?.63:.83,130);
+    refreshLevels();play(slot);
+  }
+  function update(gesture=false){try{updateMusic(gesture)}finally{FieldAmbience.update(gesture)}}
+  function setEnabled(value,gesture=false){
+    enabled=!!value;
+    try{localStorage.setItem(key,enabled?'on':'off')}catch{}
+    if(enabled&&gesture)FieldSound.unlock();update(gesture);
+  }
+  function interrupt(){wasBlocked=true;suspend();FieldAmbience.suspend()}
+  function recover(){
+    if(!authorized||audioUnavailable())return;
+    for(const slot of slots)if(slot.scene===wanted)slot.blocked=false;
+    FieldSound.resume().then(()=>{if(!audioUnavailable())update()});
+    update();
+  }
+  function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,intensity,tension:tension?{scene:tension.scene,playing:tension.id!=null&&tension.howl.playing(tension.id)}:null,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
+  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,status};
+})();
+document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
+function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.interrupt()}
+function restoreAudioForLifecycle(){if(!audioUnavailable())FieldMusic.recover()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAudioForLifecycle();else restoreAudioForLifecycle()});
+document.addEventListener('freeze',()=>{audioPageActive=false;stopAudioForLifecycle()});
+document.addEventListener('resume',()=>{audioPageActive=true;restoreAudioForLifecycle()});
+window.addEventListener('pagehide',()=>{audioPageActive=false;stopAudioForLifecycle()});
+window.addEventListener('pageshow',()=>{audioPageActive=true;restoreAudioForLifecycle()});
+window.addEventListener('focus',restoreAudioForLifecycle);
+window.addEventListener('resize',()=>{FieldMusic.update();restoreAudioForLifecycle()});
+if(typeof MutationObserver!=='undefined'){
+  const main=document.getElementById('main');
+  if(main)new MutationObserver(()=>FieldMusic.update()).observe(main,{attributes:true,attributeFilter:['class']});
+}
+let pendingUiCue=null,uiTimer=null;
+function uiSound(kind){
+  if(mute)return;
+  // A button can dismiss one panel and open another in the same action.
+  pendingUiCue=kind;
+  if(uiTimer!==null)return;
+  const unlocking=FieldSound.unlock();
+  uiTimer=setTimeout(async()=>{
+    uiTimer=null;const cue=pendingUiCue;pendingUiCue=null;
+    await unlocking;if(!mute)FieldSound.play(cue);
+  },0);
+}
+globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status(),ambience:FieldAmbience.status()}),spatial:FieldSound.spatial});
+function syncSoundPreference(){
+  if(mute){pendingUiCue=null;clearTimeout(uiTimer);uiTimer=null;FieldSound.silence()}
+  else uiSound('select');
+  FieldMusic.update(true);
+}
+for(const event of ['pointerdown','touchend','keydown','click'])window.addEventListener(event,()=>{if(!mute||FieldMusic.enabled)FieldSound.unlock();FieldMusic.update(true)},{capture:true,passive:true});
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('button,summary');
+  if(!button||button.disabled||button.matches('#mainAudio,#toggleSound,#toggleMusic,#musicBtn,#soundBtn,#go,[data-pack],[data-up],[data-deploy]'))return;
+  if(button.matches('#pauseBtn,#lobbyBtn'))setTimeout(()=>FieldMusic.update(),0);
+  if(button.tagName==='SUMMARY')return uiSound(button.parentElement.open?'close':'open');
+  if(button.matches('#homeLink,#backLobby,[data-close],.cmdClose,#drawerClose,#aimCancel'))return uiSound('close');
+  if(globalThis.CORIUM_VIEW?.vibration&&typeof navigator.vibrate==='function')navigator.vibrate(10);
+  if(button.matches('#homeStart,#planetMission,[data-page],.menuLeft button'))return uiSound('open');
+  if(button.matches('#readyBtn,#autoFill,[data-formation],#nextToken'))return uiSound('confirm');
+  uiSound('select');
+},true);

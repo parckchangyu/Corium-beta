@@ -1,0 +1,14 @@
+/* Native 3D visual pass. Layout, controls, screen hierarchy and input remain unchanged. */
+#app { background:#112a35; }
+#stage { background:transparent!important; }
+.corium-three-world { display:block; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+:root { --three-edge:#8eadae66; --three-glass:#132630e8; --three-text:#e5ecec; --three-accent:#9de1e0; }
+#hud .score, #fieldLocation, #left, #right, #drawer, #modal {
+  color:var(--three-text);
+}
+#hud .score, #fieldLocation { background:linear-gradient(140deg,#102631ee,#162e37c9); border-color:var(--three-edge); }
+#app button:not(.bare) { border-color:#7fa1aa69; }
+#app button:focus-visible { outline:2px solid #92edf2;outline-offset:2px; }
+#app button[aria-pressed="true"] { border-color:#9bd9d9; }
+#phaseLabel { letter-spacing:.07em; }
+#terrainGrainTools { display:none!important; }

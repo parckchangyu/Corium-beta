@@ -1,0 +1,266 @@
+// Season-one definitions are shared by the collection, player, AI and archived LAB engines.
+const SeasonActives=(()=>{
+  const entries=new Map();
+  function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx,owner){
+    const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
+    const tuning={range,radius,power,duration,castTime,cooldownRounds};
+    const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,owner,faction,
+      durationUnit:['C08','FA02'].includes(id)?'turn':'second',
+      category:{C:'공통',F:'세력 전용',S:'고유'}[id[0]],
+      condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
+    entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
+  }
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,1,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
+  define('C02','충격파','Shockwave','burst','area',2,1,.55,0,.35,2,'지정 칸과 인접 8칸을 타격합니다','밀집한 적','pulse','impact');
+  define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
+  define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
+  define('C05','속박','Bind','bind','enemy',3,0,0,1.5,.15,2,'대상의 이동을 잠시 묶습니다','이동 중인 적과 운반병','lock','mineHit');
+  define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
+  define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,2,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
+  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,2,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
+  define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 선택한 주변 8방향 빈칸으로 즉시 한 칸 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
+  define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,2,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
+  define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,2,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
+  define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,2,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
+  define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,2,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
+  define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,2,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
+  define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2,.25,2,'빈칸에 장벽을 세워 시전 라운드와 다음 라운드 종료까지 양측의 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
+  define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,3,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
+  define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,3,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
+  define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
+  define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast','B14');
+  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
+  define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
+  function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
+  function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
+    const s={...rule,...table?.[rule.id]};
+    // Historical seconds-based snapshots keep their archived engine; a legacy decimal duration on the new engine uses the new default.
+    if(s.id==='FA02'&&s.durationUnit==='turn'&&(!Number.isInteger(s.duration)||s.duration<1))s.duration=rule.duration;
+    return s;
+  }
+  const living=()=>[...state.captains.filter(u=>u.live),...state.troops.filter(u=>u.hp>0)];
+  const hp=u=>u.id?u.curhp:u.hp,maxHP=u=>u.id?u.hp:u.maxhp;
+  function vacancy(p,ignore){return valid(p.x,p.y)&&!living().some(v=>v!==ignore&&v.x===p.x&&v.y===p.y)}
+  function shiftCell(u,t,pull){
+    const a=pull?-1:1,dx=t.x-u.x,dy=t.y-u.y;
+    const step=Math.abs(dx)>=Math.abs(dy)?{x:Math.sign(dx)*a,y:0}:{x:0,y:Math.sign(dy)*a};
+    return {x:t.x+step.x,y:t.y+step.y};
+  }
+  const inArea=(p,t,n)=>attackDistance(p,t)<=n&&lineOfSight(p,t);
+  function dock(t){return border(state.site[t.side]).filter(p=>vacancy(p,t)).sort((a,b)=>dist(t,a)-dist(t,b)||cellKey(a)-cellKey(b))[0]}
+  function dashPath(u,t){if(u.x!==t.x&&u.y!==t.y||!dist(u,t))return false;
+    for(let i=1;i<=dist(u,t);i++)if(!vacancy({x:u.x+Math.sign(t.x-u.x)*i,y:u.y+Math.sign(t.y-u.y)*i}))return false;
+    return true;
+  }
+  function legal(u,t,s){
+    if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
+    if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
+    switch(s.effect){
+      case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
+      case 'dash':return dashPath(u,t);
+      case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
+      case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
+      case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
+      case 'swap':return t!==u&&!!t.id&&vacancy(t,t)&&vacancy(u,u);
+      case 'evac':return !!t.id&&!inHomeBerth(t)&&!!dock(t);
+      case 'heal':return hp(t)<maxHP(t);
+      case 'boost':return !!t.id;
+      case 'overdrive':return u.curhp>u.hp*.12;
+      default:return true;
+    }
+  }
+  function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
+  function feedback(u,t,s,phase,instant=false){
+    const cues=state.skillCues;if(cues.length>=30)cues.shift();
+    const cue={...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
+    cues.push(cue);
+    if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;
+    if(!(s.effect==='trap'&&u.side&&phase!=='impact')){
+      const delayed=['burst','orbital','bomb','trap','grove'].includes(s.effect);
+      if(phase!=='release'||!delayed||s.effect!=='burst')audio(phase==='cast'?'skill':delayed&&phase==='release'?'arming':s.sfx,t);
+    }
+    return cue;
+  }
+  function heal(u,t,amount,s,origin=u){if(!targetAlive(t))return;const n=FieldAbilities.recoveryAmount(t,amount);if(t.id)t.curhp+=n;else t.hp+=n;row(s).healing+=n;if(n){t.healedAt=state.elapsed;if(typeof SignatureFX!=='undefined')SignatureFX.heal(state,s.id,origin,t,n)}}
+  function relocate(t,p){const from=CombatArt.position(t,state.elapsed);if(t.id){
+      t.sx=from.x;t.sy=from.y;t.locomotion=null;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
+      if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
+    }else{t.ix=from.x;t.iy=from.y;if(t.mode==='mining'){t.mode='to';t.progress=0}}
+    t.x=p.x;t.y=p.y;t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
+  }
+  function evade(u,t,cue){
+    const from=CombatArt.position(u,state.elapsed),aim=u.order?.to||u.guardFocus;
+    cue.src={x:from.x,y:from.y};
+    cue.heading=aim&&dist(u,aim)?{x:aim.x-u.x,y:aim.y-u.y}:{x:0,y:u.side?1:-1};
+    const first=u.actionIndex||0;
+    if(currentCommand(u)==='move')u.actionAt=null;
+    if(u.commands)u.commands=u.commands.filter((cmd,i)=>i<first||cmd!=='move');
+    for(const ally of state.captains){
+      if(ally!==u&&ally.exchangeLeader!==u)continue;
+      ally.exchangeLeader=null;ally.exchangeAt=null;ally.route=[];ally.walkSlots=[];ally.walkIndex=0;ally.passing=false;
+      if(ally.motion){stopMotion(ally);ally.motion.goal=null;ally.motion.arrived=false;ally.motion.remaining=0}
+    }
+    if(u.order)delete u.order.forecastUntil;
+    u.locomotion=null;u.x=t.x;u.y=t.y;u.sx=from.x;u.sy=from.y;u.stepAt=state.elapsed;u.stepDuration=.19;
+    state.formationDirty=true;
+  }
+  function status(t,s){
+    const effects=t.activeEffects??={};const old=effects[s.effect];
+    const strength=s.effect==='shield'?s.power*FieldAbilities.stat(s.source,'atk'):s.power;
+    if(old&&active(old)&&old.strength>strength)return;
+    effects[s.effect]={id:s.id,strength,...(s.durationUnit==='turn'?{expiresRound:state.round+s.duration}:{until:state.elapsed+s.duration})};
+    if(typeof SignatureFX!=='undefined')SignatureFX.applied(effects[s.effect]);
+  }
+  function active(effect,scene=state,time=scene.elapsed){
+    return effect.expiresRound!=null?scene.round<effect.expiresRound:effect.until>time;
+  }
+  function current(t,kind){const e=t.activeEffects?.[kind];return e&&active(e)?e:null}
+  function deal(u,t,s,hits,origin=u){
+    if(t.foreman||baseImmune(t)||!lineOfSight(origin,t))return;
+    const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
+    const power=raw*(1-armor)*(t.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
+    const hit={source:u,target:t,potential:raw,cue:s.sfx,skill:s.id};
+    hit.damage=FieldAbilities.impact(u,t,power,hit);hits.push(hit);
+  }
+  function pulse(z,hits){
+    const {source:u,s}=z;
+    feedback(u,z,s,'impact');
+    for(const t of living().filter(t=>inArea(z,t,s.radius))){
+      if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s,z)}
+      else if(t.side!==u.side)deal(u,t,s,hits,z);
+    }
+  }
+  function activate(u,t,s,hits){
+    row(s).casts++;const cue=feedback(u,t,s,'release');
+    const friends=living().filter(v=>v.side===u.side&&inArea(t,v,s.radius));
+    switch(s.effect){
+      case 'damage':case 'drain':deal(u,t,s,hits);break;
+      case 'burst':pulse({source:u,s,x:t.x,y:t.y},hits);break;
+      case 'heal':heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s);break;
+      case 'cover':for(const v of friends)status(v,{...s,source:u});break;
+      case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
+      case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
+      case 'evade':evade(u,t,cue);row(s).moves++;break;
+      case 'dash':relocate(u,t);row(s).moves++;break;
+      case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);cue.arrival=from;row(s).moves+=2;break}
+      case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
+      case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
+      default:{
+        const z={source:u,s,x:t.x,y:t.y,effect:s.effect,until:state.elapsed+s.duration,next:state.elapsed+1};
+        if(s.effect==='wall'&&s.durationUnit==='turn'){z.createdAt=state.elapsed;z.expiresRound=state.round+s.duration}
+        state.zones.push(z);
+        if(s.effect==='wall'){state.wallCells.add(cellKey(z));orePaths.delete(state)}
+      }
+    }
+  }
+  function removeWall(z){
+    if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
+    state.wallCells.delete(cellKey(z));orePaths.delete(state);
+  }
+  function expireRoundZones(){
+    state.zones=state.zones.filter(z=>{
+      if(z.effect!=='wall'||z.expiresRound==null||state.round<z.expiresRound)return true;
+      removeWall(z);return false;
+    });
+  }
+  function tickZones(hits){
+    if(typeof SignatureFX!=='undefined')SignatureFX.clock(state);
+    if(!state.zones.length)return;
+    state.zones=state.zones.filter(z=>{
+      const expired=z.expiresRound!=null?state.round>=z.expiresRound:state.elapsed+1e-8>=z.until;
+      if(z.effect==='grove'&&state.elapsed+1e-8>=z.next){pulse(z,hits);z.next++}
+      if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseImmune(t))){pulse(z,hits);return false}
+      if(expired){
+        if(z.effect==='wall')removeWall(z);
+        else if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
+        if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
+      }
+      return !expired;
+    });
+  }
+  function mitigation(hit){
+    const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
+    if(mark){hit.damage*=1+mark.strength;hit.potential*=1+mark.strength}
+    if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n;if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,cover.id,hit.target,hit.source,n)}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n);else audio('absorb',hit.target)}}
+  }
+  function confirmed(hit,actual){
+    const mark=current(hit.target,'mark');if(mark&&typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,mark.id,hit.target,hit.source,actual);
+    if(!hit.skill)return;const s=entries.get(hit.skill).rule;row(s).damage+=actual;
+    if(actual>0&&typeof SignatureFX!=='undefined')SignatureFX.directHit?.(state,s.id,hit.source,hit.target,actual);
+    if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s,hit.target);
+  }
+  function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}
+  function score(u,s,t,enemies){
+    const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
+    const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&lineOfSight(v,p):trooperCanReach(v,p)).length;
+    const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
+    switch(s.effect){
+      case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
+      case 'evac':return injury>.57&&risk(t)?injury*10:0;
+      case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
+      case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
+      case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
+      case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
+      case 'boost':return current(t,'boost')?0:Number(risk(t)>0||t.order?.kind==='attack');
+      case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
+      case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
+      case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
+      case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
+      case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
+      case 'mark':return current(t,'mark')?0:1+risk(u);
+      case 'pull':return dist(u,t)>1?1+Number(t.carry>0):0;
+      case 'drain':return (1-u.curhp/u.hp)*5;
+      default:return 1+injury+Number(t.carry>0);
+    }
+  }
+  function targetAt(u,s,p,body){
+    if(s.target==='self')return u;
+    if(s.target==='area'||s.target==='tile')return p;
+    return [body,...living().filter(v=>!dist(v,p))].find(v=>v&&((v.side===u.side)===(s.target==='ally'))&&!v.foreman);
+  }
+  function evadeDanger(u,p,enemies){
+    let danger=state.environment?.warning&&RegionEnvironment.inside(p,state.environment.warning)?5:0;
+    for(const z of state.zones)if(z.source.side!==u.side&&['bomb','orbital'].includes(z.effect)&&inArea(z,p,z.s.radius))danger+=4;
+    for(const foe of enemies){
+      if(inHomeBerth(foe)||!lineOfSight(foe,p))continue;
+      if(foe.id&&basicAttackInRange(foe,p,FieldAbilities.stat(foe,'rng')))danger+=attackDistance(foe,p)<=1?2:1;
+      else if(!foe.id&&dist(foe,p)===1)danger+=.5;
+    }
+    return danger;
+  }
+  function evasionCells(u){
+    // Preserve cardinal ordering when risks tie; diagonal destinations are also legal candidates.
+    return [...neighbors(u.x,u.y),...[-1,1].flatMap(dx=>[-1,1].map(dy=>({x:u.x+dx,y:u.y+dy})))].filter(p=>p.x>=0&&p.x<8&&p.y>=0&&p.y<8);
+  }
+  function react(u,enemies){
+    if(state.phase!=='action'||state.elapsed<(u.nextEvasionThink||0)||FieldAbilities.status(u,'C09').name!=='READY')return;
+    u.nextEvasionThink=state.elapsed+(stage<6?1.65:stage<16?1.15:.82)+(u.id.charCodeAt(2)%4)*.10;
+    const risk=evadeDanger(u,u,enemies);if(risk<(stage<6?2.5:2))return;
+    let best=null,lowest=risk;
+    for(const t of evasionCells(u)){
+      if(!FieldAbilities.valid(u.side,u,t,'C09'))continue;
+      const value=evadeDanger(u,t,enemies);
+      if(value<lowest){best=t;lowest=value}
+    }
+    if(best&&risk-lowest>=1)FieldAbilities.playerSkill(u.side,u,best,'C09');
+  }
+  function ai(){
+    if(state.elapsed<(state.nextSkillThink||0))return;state.nextSkillThink=state.elapsed+.65;
+    for(const u of state.captains){
+      if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
+      const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
+      if(u.activeSkills.includes('C09'))react(u,enemies);
+      if(u.commandComplete)continue;
+      for(const base of FieldAbilities.activeList(u)){
+        if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;
+        const s=configured(base);
+        const targets=s.target==='self'?[u]:s.target==='area'||s.target==='tile'?attackCells(u,s.range):living();
+        let best=null,value=0;
+        for(const t of targets){if(!FieldAbilities.valid(u.side,u,t,s.id,true))continue;const n=score(u,s,t,enemies);if(n>value){value=n;best=t}}
+        if(best){FieldAbilities.orderSkill(u.side,u,best,s.id);break}
+      }
+    }
+  }
+  return {entries,defaults,configured,feedback,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells};
+})();

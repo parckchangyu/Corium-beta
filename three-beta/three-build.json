@@ -1,0 +1,12 @@
+{
+  "source": "23de624c664087fc1a541aaa067749792ba0ffd9",
+  "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
+  "version": "1.300",
+  "renderer": "three",
+  "three": "0.180.0",
+  "nativeTriangles": 63516,
+  "meshHash": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
+  "floorHash": "ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849",
+  "simulation": "existing v1.241 JS; unchanged",
+  "art": "first native models and effect pass; final visual redesign not approved"
+}
