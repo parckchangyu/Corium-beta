@@ -120,7 +120,7 @@ namespace Corium
             double site=voyageAge>=1.2?ownSite:from+delta*travel;
             double turn=voyageAge>=1.2?-ownSite:-from-delta*progress;
             var hp=FieldGeometry.CarrierPosition(site);var ep=FieldGeometry.CarrierPosition(enemySite);
-            home.position=new Vector3((float)hp.x,.18f+(voyageAge<1.2?.18f*Mathf.Sin(voyageAge*Mathf.PI/1.2):0),(float)hp.z);
+            home.position=new Vector3((float)hp.x,.18f+(voyageAge<1.2?.18f*Mathf.Sin(voyageAge*Mathf.PI/1.2f):0),(float)hp.z);
             enemy.position=new Vector3((float)ep.x,.18f,(float)ep.z);
             float a=(float)(Math.PI/4+turn*Math.PI/2),el=Mathf.Asin(23f/42f);
             cam.transform.position=25*new Vector3(Mathf.Cos(el)*Mathf.Cos(a),Mathf.Sin(el),Mathf.Cos(el)*Mathf.Sin(a));
