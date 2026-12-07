@@ -1,16 +1,84 @@
 {
-  "source": "2c2df3a0ad0745b55fab74dc583fa4270682c3b0",
+  "source": "2f2b1045716c350efb65e2575edb5c5b467b23f9",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.302",
+  "version": "1.304",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
   "meshHash": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
   "floorHash": "ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849",
-  "coastArtHash": "a695537046e53934e4089899ac508f7fe8385309d6890f486e514050f7c08a43",
-  "coastBumpHash": "f21077f1fa82128ad5d3dc89f05823341275f5819ab15e518f3ab763d9d666d2",
+  "coastArtHash": "d74ffddf4490a0fd2e3374052d37d831b31a70ed0d5634efb351496394bfeb47",
   "coastCatalogHash": "ad24ba6d5264b827378a84d53f4d49a200c910a26bbffc460cc5a732a241e162",
-  "mapRevision": "coastal-v1302",
+  "mapRevision": "pixel-v1304",
+  "exteriorRevision": "pixel-v1304",
+  "sourceShore": {
+    "schema": 1,
+    "revision": "exterior-v1303",
+    "seaLevel": -1.08,
+    "span": 16,
+    "distanceRange": 2,
+    "shoreSize": [
+      512,
+      512
+    ],
+    "textureSize": [
+      1024,
+      1024
+    ],
+    "sourceTriangles": 63516,
+    "rasterizedTriangles": 37877,
+    "landFraction": 0.5741195678710938,
+    "sourceSha256": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
+    "coastal-cliff-v1303.png": "2b6ec6465d9d7fa3c9b17caf395afd3f822dd977bb76c5019d935f2153003ff4",
+    "coastal-sand-v1303.png": "dbf25b73204759544afcc4926a3c67c8ee91f869e2a879ee26690220f2b44d46",
+    "coastal-shore-v1303.png": "ad3b9d97c90dfc1577a05ebae24b393439a7dc0c4b66e141811862ba10e75f3c"
+  },
+  "pixel": {
+    "schema": 1,
+    "revision": "pixel-v1304",
+    "grid": [
+      8,
+      8
+    ],
+    "presets": 27,
+    "texelsPerTile": 64,
+    "filter": "nearest",
+    "lighting": "vertex-baked terrain light; native 3D geometry",
+    "files": {
+      "coastal-pixel-floor-v1304.png": {
+        "size": [
+          512,
+          512
+        ],
+        "sha256": "d74ffddf4490a0fd2e3374052d37d831b31a70ed0d5634efb351496394bfeb47",
+        "colors": 32
+      },
+      "coastal-pixel-cliff-v1304.png": {
+        "size": [
+          256,
+          256
+        ],
+        "sha256": "cb7566b4056ff299c2fb4cb5b8eb40ff91bef37118bb9892f12b190050a90242",
+        "colors": 6
+      },
+      "coastal-pixel-sand-v1304.png": {
+        "size": [
+          256,
+          256
+        ],
+        "sha256": "6a62c683194ab32193321c2fd6c9109ab697810b4d392e138133739f865ae34f",
+        "colors": 6
+      },
+      "coastal-pixel-water-v1304.png": {
+        "size": [
+          128,
+          128
+        ],
+        "sha256": "06837494d42753ee9f9835827c64a21f5442163f6182ce1d26a0b116fa0dddf8",
+        "colors": 6
+      }
+    }
+  },
   "coastalTilePresets": 27,
   "simulation": "existing v1.241 JS; unchanged",
   "art": "first native models and effect pass; final visual redesign not approved"

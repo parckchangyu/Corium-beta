@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "revision": "pixel-v1304",
+  "grid": [
+    8,
+    8
+  ],
+  "presets": 27,
+  "texelsPerTile": 64,
+  "filter": "nearest",
+  "lighting": "vertex-baked terrain light; native 3D geometry",
+  "files": {
+    "coastal-pixel-floor-v1304.png": {
+      "size": [
+        512,
+        512
+      ],
+      "sha256": "d74ffddf4490a0fd2e3374052d37d831b31a70ed0d5634efb351496394bfeb47",
+      "colors": 32
+    },
+    "coastal-pixel-cliff-v1304.png": {
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "cb7566b4056ff299c2fb4cb5b8eb40ff91bef37118bb9892f12b190050a90242",
+      "colors": 6
+    },
+    "coastal-pixel-sand-v1304.png": {
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "6a62c683194ab32193321c2fd6c9109ab697810b4d392e138133739f865ae34f",
+      "colors": 6
+    },
+    "coastal-pixel-water-v1304.png": {
+      "size": [
+        128,
+        128
+      ],
+      "sha256": "06837494d42753ee9f9835827c64a21f5442163f6182ce1d26a0b116fa0dddf8",
+      "colors": 6
+    }
+  }
+}

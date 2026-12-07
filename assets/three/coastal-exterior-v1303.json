@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "revision": "exterior-v1303",
+  "seaLevel": -1.08,
+  "span": 16.0,
+  "distanceRange": 2,
+  "shoreSize": [
+    512,
+    512
+  ],
+  "textureSize": [
+    1024,
+    1024
+  ],
+  "sourceTriangles": 63516,
+  "rasterizedTriangles": 37877,
+  "landFraction": 0.5741195678710938,
+  "sourceSha256": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
+  "coastal-cliff-v1303.png": "2b6ec6465d9d7fa3c9b17caf395afd3f822dd977bb76c5019d935f2153003ff4",
+  "coastal-sand-v1303.png": "dbf25b73204759544afcc4926a3c67c8ee91f869e2a879ee26690220f2b44d46",
+  "coastal-shore-v1303.png": "ad3b9d97c90dfc1577a05ebae24b393439a7dc0c4b66e141811862ba10e75f3c"
+}
