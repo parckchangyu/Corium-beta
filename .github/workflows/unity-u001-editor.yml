@@ -1,5 +1,11 @@
 name: CORIUM Unity U001 licensed Web editor build
 on:
+  push:
+    branches: [unity-v1300]
+    paths:
+      - 'unity/Corium/**'
+      - 'tools/unity/render-qa.py'
+      - '.github/workflows/unity-u001-editor.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +18,7 @@ jobs:
   licensed-web:
     if: github.ref == 'refs/heads/unity-v1300'
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 65
     steps:
       - name: Check Personal license configuration (never print credentials)
         shell: bash
@@ -47,9 +53,9 @@ jobs:
           # U001 assets only. Source package has not been executed by Unity.
           # This artifact expires after 30 days; refresh the source pipeline
           # and update the pinned run before it expires.
-          run=47746739129
+          run=47751386147
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion' | grep -Fx success
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.head_sha' | grep -Fx ad9dfbc4fc4c9212fcdfb88ee2cc2f13749572ef
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.head_sha' | grep -Fx d27440efde1829480aaf2e8ee4ab5b5cf0fa6d94
           mkdir -p "$RUNNER_TEMP/u001-source"
           gh run download "$run" --repo "$GITHUB_REPOSITORY" --name corium-u001-unity-source-project --dir "$RUNNER_TEMP/u001-source"
           python3 - <<'PY'
@@ -87,6 +93,7 @@ jobs:
           buildMethod: Corium.Editor.PreparePrototype.BuildWeb
           versioning: None
           chownFilesTo: runner
+          allowDirtyBuild: true
       - name: Verify player output exists (not a source archive)
         shell: bash
         run: |
@@ -105,4 +112,38 @@ jobs:
           name: corium-u001-licensed-web-prototype
           path: ${{ runner.temp }}/u001-web
           if-no-files-found: error
+          retention-days: 14
+
+  render-qa:
+    needs: licensed-web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download actual Unity WebGL player from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/u001-web"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-u001-licensed-web-prototype --dir "$RUNNER_TEMP/u001-web"
+          test -s "$RUNNER_TEMP/u001-web/index.html"
+      - name: Install browser and screenshot QA dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa-venv"
+          "$RUNNER_TEMP/qa-venv/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0
+          "$RUNNER_TEMP/qa-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Render Unity WebGL, verify actual frames and interaction
+        run: |
+          "$RUNNER_TEMP/qa-venv/bin/python" tools/unity/render-qa.py "$RUNNER_TEMP/u001-web" "$RUNNER_TEMP/u001-render-qa"
+          echo '### Real Unity WebGL Chromium render and interaction checks passed (software WebGL; not iPhone certification).' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload screenshots, runtime logs and QA report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-u001-unity-render-qa
+          path: ${{ runner.temp }}/u001-render-qa
+          if-no-files-found: warn
           retention-days: 14

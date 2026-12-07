@@ -23,6 +23,7 @@ namespace Corium
         readonly List<GameObject> rangeMarks=new List<GameObject>();
         int ownSite,enemySite=2,from,delta;float voyageAge=2,zoom=1;
         Cell? selected;string problem;
+        bool qaReady;
         const string Res="Corium/Generated/";
         void Awake()
         {
@@ -127,11 +128,17 @@ namespace Corium
             cam.transform.rotation=Quaternion.LookRotation(-cam.transform.position,Vector3.up);
             cam.orthographicSize=Mathf.Max(7.2f,8.4f/Mathf.Max(.4f,cam.aspect))/zoom;
         }
-        void Update(){voyageAge=Mathf.Min(2,voyageAge+Time.unscaledDeltaTime);ApplyPose();}
+        void Update()
+        {
+            voyageAge=Mathf.Min(2,voyageAge+Time.unscaledDeltaTime);ApplyPose();
+            // The browser QA checks this marker AND actual screenshot pixels.
+            if(!qaReady&&Time.frameCount>=3){qaReady=true;Debug.Log("CORIUM_QA_READY U001 native-scene");}
+        }
         void Relocate(int target)
         {
             if(voyageAge<1.2||!FieldGeometry.LegalRelocation(ownSite,enemySite,target))return;
             from=ownSite;delta=FieldGeometry.SiteDelta(from,target);ownSite=target;voyageAge=0;
+            Debug.Log("CORIUM_QA_SITE "+target);
         }
         void Pick(Vector2 gui)
         {
@@ -143,6 +150,7 @@ namespace Corium
             if(selectedOutline)Destroy(selectedOutline);
             foreach(var mark in rangeMarks)if(mark)Destroy(mark);rangeMarks.Clear();
             selected=c;selectedOutline=Mark(c,selectedMaterial,"Selected logical cell");
+            Debug.Log("CORIUM_QA_CELL "+c.Key);
             if(rules.Valid(c))foreach(var x in rules.AttackCells(c,3,true))if(!x.Equals(c))rangeMarks.Add(Mark(x,routeMaterial,"Range-3 reference footprint"));
         }
         void OnGUI()
