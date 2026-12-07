@@ -1,4 +1,4 @@
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":1},"C02":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.35,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":1.5,"castTime":0.15,"cooldownRounds":2},"C06":{"range":2,"radius":0,"power":0.85,"duration":0,"castTime":0.2,"cooldownRounds":2},"C07":{"range":2,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":2,"radius":0,"power":0.25,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.25,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"650ee8f16dfb10c1d92202756f14c0fa7420009eeb451eab6707150c839070f6","balanceVersion":"f30781c649501283b7f1cebe56a7fda9948d792b5a461bda655fe3fedfc55b5e"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":1},"C02":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.35,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":1.5,"castTime":0.15,"cooldownRounds":2},"C06":{"range":2,"radius":0,"power":0.85,"duration":0,"castTime":0.2,"cooldownRounds":2},"C07":{"range":2,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":2,"radius":0,"power":0.25,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.25,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"b15b8d18f1fe0bec083872ddc73b990284f616920d597ef9ab9440b064660b2b","balanceVersion":"a19f7d1a6b28c9d44f0dfc53881d6db69fe5231c2daaec659b138090b874a667"});
 const UNITS = [
   {
     "id": "U01",
@@ -12,7 +12,7 @@ const UNITS = [
     "mov": 2,
     "spd": 124,
     "defense": 0.336,
-    "cost": 245,
+    "cost": 235,
     "art": "짙은 파랑 규격 중장갑을 입은 48세의 거구 남성 병사. 밝고 따뜻한 피부, 회녹색 눈, 회갈색 짧은 머리와 수염을 가진 인물이며 헬멧의 좁은 창과 열린 턱 부분에서 얼굴 일부가 보인다. 대형 직사각 방패와 낮게 벌린 다리로 단단한 실루엣을 만들고, 배선과 식별 번호는 정돈된 군용 규격으로 표현한다.",
     "personalPassives": [
       "brace"
@@ -87,7 +87,7 @@ const UNITS = [
     "mov": 2,
     "spd": 136,
     "defense": 0.24,
-    "cost": 230,
+    "cost": 220,
     "art": "파란색과 짙은 회색 방폭 장갑을 입은 키 큰 37세 여성 병사. 투명한 헬멧 앞면으로 밝은 올리브빛 피부와 짧은 검은 곱슬머리, 갈녹색 눈이 보인다. 등의 규격 방열판은 부채꼴 실루엣을 만들고 한 손의 방호 투사기를 바닥으로 향하게 한다.",
     "personalPassives": [
       "shell"
@@ -138,7 +138,7 @@ const UNITS = [
     "mov": 4,
     "spd": 278,
     "defense": 0.096,
-    "cost": 160,
+    "cost": 150,
     "art": "밝은 파란 장갑 조각을 경량 군복 위에 착용한 26세의 작은 여성 정찰 병사. 밝은 베이지색 피부와 짧은 검은 직모, 짙은 갈색 눈이 낮은 개방형 헬멧 아래 보인다. 몸 가까이 쌍날을 역수로 들고 표준 파우치와 매끈한 군용 연결부를 사용한다.",
     "personalPassives": [],
     "activeSkills": [
@@ -188,7 +188,7 @@ const UNITS = [
     "mov": 2,
     "spd": 208,
     "defense": 0.184,
-    "cost": 230,
+    "cost": 215,
     "art": "파란 흉부 장갑과 규격 다리 보호대를 착용한 34세의 장신 여성 군인. 주근깨가 있는 밝은 피부와 녹색 눈, 뒤로 단정하게 묶은 붉은 금발을 드러낸다. 긴 군용 장창을 몸 옆에 세우고 연결부와 손목 단말에 동일한 보급 규격을 반복한다.",
     "personalPassives": [
       "linked"
@@ -213,7 +213,7 @@ const UNITS = [
     "mov": 2,
     "spd": 146,
     "defense": 0.072,
-    "cost": 275,
+    "cost": 245,
     "art": "몸에 맞는 파란 경량 장갑을 입은 32세의 마른 여성 사수. 밝고 따뜻한 피부와 짙은 갈색 머리, 회색 눈을 가진 얼굴에 작은 군용 관측 렌즈를 배치한다. 긴 정밀 소총을 낮게 견착하고 머리는 낮게 묶어 장비와 간섭하지 않게 하며 정밀 가공된 군용 지지대를 사용한다.",
     "personalPassives": [
       "sight"
@@ -238,7 +238,7 @@ const UNITS = [
     "mov": 2,
     "spd": 256,
     "defense": 0.176,
-    "cost": 235,
+    "cost": 220,
     "art": "넓은 어깨와 굵은 몸통을 가진 42세 남성이 파란 중화기 장갑을 입는다. 중간 밝기의 갈색 피부와 짧은 검은 곱슬머리, 단정한 수염을 가진 얼굴에 자신 있는 미소를 준다. 두꺼운 기관총을 수평으로 받치고 급탄 통로와 큰 허리 지지대는 덮개가 맞물리는 규격 장비로 표현한다.",
     "personalPassives": [],
     "activeSkills": [
@@ -261,7 +261,7 @@ const UNITS = [
     "mov": 1,
     "spd": 114,
     "defense": 0.112,
-    "cost": 245,
+    "cost": 225,
     "art": "작고 단단한 체형의 64세 여성 포격수가 파란 정규군 장비를 착용한다. 따뜻한 베이지색 피부와 짧은 회색 머리, 짙은 갈색 눈, 자연스러운 얼굴 주름을 드러낸다. 높은 단일 곡사포를 등 뒤에 배치하고 양손의 조준 단말과 정밀 군용 허리 프레임으로 장비를 제어한다.",
     "personalPassives": [
       "sight"
@@ -287,7 +287,7 @@ const UNITS = [
     "mov": 2,
     "spd": 176,
     "defense": 0.088,
-    "cost": 250,
+    "cost": 230,
     "art": "파란 표준 전투복과 얇은 흉부 장갑을 착용한 30세의 장신 남성 병사. 중간 밝기의 올리브빛 피부와 짧은 검은 곱슬머리, 짙은 갈색 눈이 투명 바이저 너머로 보인다. 세로형 밀폐 축전 배낭과 넓고 납작한 광학 총열을 대비시키고 청색 표시등과 정돈된 연결부를 반복한다.",
     "personalPassives": [
       "drill"
@@ -312,7 +312,7 @@ const UNITS = [
     "mov": 3,
     "spd": 186,
     "defense": 0.096,
-    "cost": 190,
+    "cost": 220,
     "art": "파란 관측 장비를 착용한 35세의 가는 체형 여성 병사. 깊고 따뜻한 갈색 피부와 가늘게 땋아 뒤로 모은 검은 머리를 보여주고 한쪽 눈에 큰 군용 관측 렌즈를 배치한다. 얇은 어깨 관측 장대와 앞으로 든 표적 지시기를 강조하고 케이블은 군용 장비 홈 안에 정돈한다.",
     "personalPassives": [
       "linked"
@@ -644,7 +644,7 @@ const UNITS = [
     "mov": 4,
     "spd": 284,
     "defense": 0.08,
-    "cost": 165,
+    "cost": 180,
     "art": "팔다리가 길고 마른 성인 해적의 두 팔에 서로 다른 폐유압 가위가 붙어 있다. 붉은 테이프와 노출된 배선이 얇은 역관절 다리를 감싸고, 녹슨 가위 날에는 오래된 군용 일련번호 조각이 남았다. 한쪽 입꼬리를 올린 채 가위를 열어 X자 윤곽을 만드는 낮은 자세.",
     "personalPassives": [
       "lone"
@@ -723,7 +723,7 @@ const UNITS = [
     "mov": 1,
     "spd": 122,
     "defense": 0.07,
-    "cost": 250,
+    "cost": 235,
     "art": "길게 용접한 장총을 오른팔 대신 단 마른 중년 해적이 낮은 기계 무릎 받침으로 몸을 지탱한다. 붉은 헝겊이 총열 중간을 감싸고 깨진 조준경에는 다른 기종의 렌즈가 덧붙어 있다. 한쪽 눈을 조준경에 붙인 비대칭 저격 자세.",
     "personalPassives": [
       "sight",
@@ -772,7 +772,7 @@ const UNITS = [
     "mov": 1,
     "spd": 108,
     "defense": 0.19,
-    "cost": 260,
+    "cost": 245,
     "art": "통통한 체격의 중년 해적이 허리에 노획한 반동 프레임을 두르고 등에 짧고 굵은 폐함포를 얹었다. 빨간 깡통 탄통이 옆으로 매달리고, 접합부마다 철사와 용접 자국이 보인다. 기계 다리를 벌려 포격 반동을 버티는 자세.",
     "personalPassives": [],
     "activeSkills": [
@@ -848,7 +848,7 @@ const UNITS = [
     "mov": 4,
     "spd": 218,
     "defense": 0.13,
-    "cost": 175,
+    "cost": 225,
     "art": "낮게 웅크린 성인 해적의 다리가 여러 번 접히는 낡은 기계식 지지대로 개조되었다. 허리에는 크기가 다른 붉은 스프링 덫과 깨진 경고등이 매달려 있다. 한 손으로 바닥에 덫을 내려놓고 다른 손에는 짧은 고철 발사기를 든 자세.",
     "personalPassives": [
       "mine"
@@ -925,7 +925,7 @@ const UNITS = [
     "mov": 3,
     "spd": 184,
     "defense": 0.19,
-    "cost": 145,
+    "cost": 160,
     "art": "작은 체구의 노년 여성 해적이 등에 길이가 다른 폐정비 공구팔을 달았다. 붉은 작업 조끼에 응급 상자와 녹슨 볼트 통이 주렁주렁 매달리고 손목에는 직접 만든 못 발사기가 붙어 있다. 한 손으로 수리 토치를 들고 다른 손으로 붕대를 꺼내는 자세.",
     "personalPassives": [
       "workshop"
@@ -1001,7 +1001,7 @@ const UNITS = [
     "mov": 2,
     "spd": 142,
     "defense": 0.22,
-    "cost": 150,
+    "cost": 165,
     "art": "마른 성인 해적의 허리 양쪽에 찌그러진 폐배터리가 달리고 한쪽 팔은 굵은 전원 집게로 바뀌었다. 붉은 케이블과 타버린 절연 테이프가 몸을 감싸고 배터리 덮개 아래 낡은 연합군 부품이 보인다. 몸을 기울여 무거운 배터리를 버티며 집게 팔을 들어 올린 자세.",
     "personalPassives": [
       "linked",
@@ -1028,7 +1028,7 @@ const UNITS = [
     "mov": 2,
     "spd": 124,
     "defense": 0.37,
-    "cost": 240,
+    "cost": 225,
     "art": "건장한 중년 남성 엘프형 외계인으로, 이마 앞부분에서 굵은 사슴가지형 뿔이 부채처럼 뻗는다. 두꺼운 흑갈색 수피판을 겹친 중장갑과 세로로 긴 목재 방패를 구조의 중심으로 삼고, 나무결과 틈의 녹색 수액빛을 선명하게 표현한다. 얼굴과 손의 피부는 드러내고 방패를 바닥에 댄 묵직한 자세를 취한다.",
     "personalPassives": [
       "root"
@@ -1079,7 +1079,7 @@ const UNITS = [
     "mov": 2,
     "spd": 140,
     "defense": 0.23,
-    "cost": 230,
+    "cost": 215,
     "art": "매우 큰 키의 노년 남성 엘프형 외계인으로, 이마에서 위로 갈라지는 긴 사슴가지형 뿔을 갖는다. 세로 나무결이 드러난 목질 장갑과 등 뒤의 큰 나이테 환판으로 기둥 같은 실루엣을 만든다. 녹색 공명핵을 품은 가지형 방사기를 비스듬히 짚고, 긴 로브 대신 분할된 목질 섬유 패널을 착용한다.",
     "personalPassives": [],
     "activeSkills": [
@@ -1127,7 +1127,7 @@ const UNITS = [
     "mov": 4,
     "spd": 262,
     "defense": 0.14,
-    "cost": 195,
+    "cost": 210,
     "art": "가벼운 근육질의 젊은 여성 엘프형 외계인으로, 이마에서 뒤로 흐르는 날렵한 사슴가지형 뿔을 갖는다. 몸에 맞게 포갠 짙은 목질 섬유 경갑과 길이가 다른 단단한 가지 쌍검을 사용하고, 검의 결에서 녹색 광날이 흐르게 한다. 한쪽 무릎을 낮추고 허리를 비튼 결투 자세로 표현한다.",
     "personalPassives": [
       "finish"
@@ -1229,7 +1229,7 @@ const UNITS = [
     "mov": 2,
     "spd": 198,
     "defense": 0.11,
-    "cost": 265,
+    "cost": 240,
     "art": "길고 곧은 팔다리의 성인 여성 엘프형 외계인이다. 이마에 좁고 길게 갈라지는 사슴뿔을 두고, 매끈한 가지를 여러 겹 휜 큰 활대와 한쪽 눈의 수액 조준막을 배치한다. 짙은 목질 섬유 전투복을 입힌 뒤 녹색 광시위를 당긴 옆선 자세로 표현한다.",
     "personalPassives": [
       "sight"
@@ -1254,7 +1254,7 @@ const UNITS = [
     "mov": 1,
     "spd": 114,
     "defense": 0.24,
-    "cost": 255,
+    "cost": 235,
     "art": "육중한 체격의 남성 엘프형 외계인으로, 이마에서 낮고 넓게 퍼지는 굵은 사슴가지형 뿔을 갖는다. 등에서 한쪽 어깨 위로 뻗는 거대한 중공 가지 포신과 수피 받침대를 장비 구조의 중심으로 삼고, 포신의 녹색 공명핵이 나무결을 따라 빛나게 한다. 몸의 중장갑도 두꺼운 수피판으로 구성해 큰 목재 병기를 짊어진 인상을 준다.",
     "personalPassives": [],
     "activeSkills": [
@@ -1304,7 +1304,7 @@ const UNITS = [
     "mov": 2,
     "spd": 156,
     "defense": 0.12,
-    "cost": 245,
+    "cost": 225,
     "art": "긴 팔다리의 성인 여성 엘프형 외계인으로, 이마의 사슴가지형 뿔이 앞쪽으로 완만하게 굽는다. 가슴 높이로 든 긴 심재 투사창에 가지 마디가 여러 겹의 수액 렌즈를 붙잡도록 만들고, 렌즈마다 녹색 빛이 모이게 한다. 얇은 목질 어깨틀과 몸에 맞는 섬유 전투복으로 정밀 장비 사용자의 인상을 준다.",
     "personalPassives": [
       "lone",
@@ -1485,7 +1485,7 @@ const UNITS = [
     "mov": 3,
     "spd": 224,
     "defense": 0.13,
-    "cost": 145,
+    "cost": 160,
     "art": "키가 작고 단정한 성인 여성 엘프형 외계인이다. 이마의 섬세한 사슴가지형 뿔이 앞쪽으로 갈라지고 한쪽 어깨에는 길이가 다른 속 빈 가지관을 묶어 단다. 목재 손목 조율구를 만지며 관의 마디 사이로 일정한 녹색 파장을 내보내고 짧은 섬유 상의와 분할 수피 하체 장비를 착용한다.",
     "personalPassives": [
       "workshop"
