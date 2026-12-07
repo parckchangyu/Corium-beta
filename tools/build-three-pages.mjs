@@ -1,0 +1,108 @@
+// Build a separate Three.js player using the exact released game logic and save formats.
+// Existing main/PUBLIC release files remain untouched. This is a build-time source adapter,
+// not a Pixi compatibility renderer: the emitted app never loads Pixi.
+import {execFileSync} from 'node:child_process';
+import {readFile,writeFile,cp,mkdir,rm} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const output=path.resolve(process.argv[2]||'build/three-beta');
+const native=path.resolve(process.argv[3]||'');
+const vendor=path.resolve(process.argv[4]||'');
+if(!process.argv[3]||!process.argv[4])throw Error('Usage: build-three-pages.mjs OUTPUT VERIFIED_NATIVE_ASSETS THREE_PACKAGE_DIRECTORY');
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const asset=(...p)=>path.join(output,...p);
+const script='territos/v17/three-renderer.js';
+const baseline='31917d3c159c939d18ce5f3079c9c868c9d88529';
+const meshHash='57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398';
+const floorHash='ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849';
+const mesh=await readFile(path.join(native,'coastal.bytes')),floor=await readFile(path.join(native,'painted-floor.png')),stage=await readFile(path.join(native,'stage1.json'));
+assert.equal(sha(mesh),meshHash);assert.equal(sha(floor),floorHash);
+const m=JSON.parse(stage),b=JSON.parse(await readFile('dist/territos/v17/terrain/coastal-master-v020/runtime.json'));
+assert.equal(m.sourceCommit,baseline);assert.equal(m.version,'1.241.0');assert.deepEqual(m.heights,b.heights.flat());
+const pkg=JSON.parse(await readFile(path.join(vendor,'package.json')));
+assert.equal(pkg.name,'three');assert.equal(pkg.version,'0.180.0');assert.equal(pkg.license,'MIT');
+execFileSync(process.execPath,['tools/build-beta-pages.mjs',output],{stdio:'inherit',env:process.env});
+function one(s,a,b){const at=s.indexOf(a);assert(at>=0,'Adapter anchor missing: '+a.slice(0,120));assert(s.indexOf(a,at+a.length)===-1,'Adapter anchor duplicated: '+a.slice(0,120));return s.slice(0,at)+b+s.slice(at+a.length)}
+function span(s,a,b,insert){const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,'Adapter section missing '+a+' / '+b);return s.slice(0,i)+insert+s.slice(j)}
+async function patch(file,fn){const p=asset(file),s=await readFile(p,'utf8'),out=fn(s);assert(out!==s,'No adapter change '+file);await writeFile(p,out)}
+await mkdir(asset('assets/three'),{recursive:true});
+for(const n of ['three.module.min.js','three.core.min.js'])await cp(path.join(vendor,'build',n),asset('assets/three',n));
+await cp(path.join(vendor,'LICENSE'),asset('assets/three','THREE-LICENSE.txt'));
+for(const [name,data] of [['coastal.bytes',mesh],['painted-floor.png',floor],['stage1.json',stage]])await writeFile(asset('assets/three',name),data);
+await cp(path.join('dist',script),asset(script));
+await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
+await patch('index.html',s=>{
+  const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
+  for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
+  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.300"></script><script src="./territos/v16/world.js');
+  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.300"></head>');
+  s=s.replace(/v1\.241/g,'v1.300').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.300 · THREE BETA</span>');
+  // No old runtime Pixi loader or legacy pre-rendered coastal camera atlas.
+  assert(!/<script[^>]+(?:pixi-|coastal-master-v020)/i.test(s));
+  return s;
+});
+await patch('territos/v16/world.js',s=>{
+  s=one(s,'masterAPI=globalThis.CoriumCoastalMaster;','masterAPI=globalThis.CoriumThree?.surfaceAPI;');
+  s=one(s,'const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site,datum);','const fixed=null; // 3D native world anchors, no baked view atlas');
+  s=one(s,'const crown=TerrainArt.mineCrown(e,...tile);','const crown=e.point(...tile);crown.y-=30*e.scale;');
+  s=span(s,'  function render(input,w,h,scene,number,cam,time,showcase,resolution) {','  function paintWorld(',[
+    '  function render(input,w,h,scene,number,cam,time,showcase,resolution) {',
+    '    if(!(w>1&&h>1))return;',
+    '    const ratio=resolution??1;',
+    '    const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;',
+    '    paintWorld(input,w,h,scene,number,cam,time,showcase,presentation,ratio);',
+    '  }',''
+  ].join('\n'));
+  s=one(s,'function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {','function paintWorld(input,w,h,scene,number,cam,time,showcase,presentation=null,ratio=1) {');
+  s=span(s,'    TerrainArt.ocean(g,w,h,time,number,terrain);','    if(!showcase){\n      for(const side of [0,1]){',[
+    '    const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);',
+    '    if(!g)return;',
+    '    // 2D overlay only: planning marks, paths, numerical labels and UI.',
+    ''
+  ].join('\n'));
+  s=one(s,"g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();","g.save();g.strokeStyle='#f3e5b4';g.lineWidth=2*s;g.beginPath();g.arc(p.x,p.y,8*s,0,Math.PI*2);g.stroke();g.restore();");
+  s=span(s,'    const objects=[];\n    if(!showcase&&typeof SignatureFX','    if(!showcase){\n      if(popup===',[
+    '    // Existing overlay calculations are retained, but their legacy sprite draw methods are never called.',
+    '    const objects=[...current.captains.filter(u=>u.live).map(u=>stampUnit(g,e,u,time,false,showcase,own,enemy)),...current.troops.filter(u=>u.hp>0).map(u=>stampUnit(g,e,u,time,true,showcase,own,enemy))];',
+    '    if(!showcase)formationArt(g,e,current,time);',
+    ''
+  ].join('\n'));
+  s=span(s,"      for(const cp of current.boarders||[])returnToken(g,e,cp,time);","      for(const object of objects)object.drawOverlay?.();",[
+    '      for(const cp of current.boarders||[])returnToken(g,e,cp,time); // UI token transition',
+    '      passiveLabels(g,e,current.passiveCues||[],time);',
+    '      deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);',
+    ''
+  ].join('\n'));
+  s=one(s,'      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);','      // Environment effects are native 3D meshes in CoriumThree.');
+  s=one(s,'g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);','g.globalAlpha=1;shadeEdges(g,w,h);');
+  return s;
+});
+await patch('territos/v17/skill-book.js',s=>one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures'));
+await patch('territos/v17/skill-demo.js',s=>{
+  s=span(s,'  function paint(){','  function projection(',[
+    '  function paint(){',
+    '    const width=c.clientWidth,height=c.clientHeight;if(!width||!height||!state)return;',
+    '    paintScene(width,height,Math.min(devicePixelRatio||1,2));',
+    '  }',''
+  ].join('\n'));
+  s=one(s,"  function paintScene(g,width,height){\n    g.fillStyle='#10232c';g.fillRect(0,0,width,height);","  function paintScene(width,height,dpr){");
+  s=one(s,"    const e={preview:true,point:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};","    const e={preview:true,stage:0,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};\n    const g=CoriumThree.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;");
+  s=one(s,"evade?'#426357':aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a'","evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00'");
+  s=span(s,"    if(typeof SignatureFX!=='undefined')SignatureFX.field(g,e,state,time,objects);","    for(const object of objects)object.drawOverlay?.();","    // The 5×5 miniature uses the same Three.js model, motion and effect pipeline.\n");
+  s=span(s,'    const art=all().map(u=>u.id?EliteMotion.preload','  function resume(){','  }\n');
+  s=one(s,"addEventListener('corium-pixi-ready'","addEventListener('corium-three-ready'");
+  s=one(s,'globalThis.CoriumPixi?.dispose();','globalThis.CoriumThree?.dispose();');
+  return s;
+});
+await patch('territos/v17/tactics.js',s=>one(s,"const view=globalThis.CoriumPixi?.grainStatus?.();","const view=null; // native 3D geometry replaces baked coastal grain sizes"));
+await patch('assets/identity/beta/manifest.webmanifest',s=>{const v=JSON.parse(s);return JSON.stringify({...v,id:'../../../?app=corium-three-beta',name:'CORIUM THREE BETA',short_name:'CORIUM 3D'},null,2)+'\n'});
+// Do not ship old renderer code, Pixi library, or old 16-view coastal texture atlas.
+for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master-v020.js'])await rm(asset('territos/v17',n),{force:true});
+for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
+await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
+// Keep preexisting UI/menu assets and data until their visual redesign is approved.
+const revision=process.env.GITHUB_SHA||'local';
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.300',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,simulation:'existing v1.241 JS; unchanged',art:'first native models and effect pass; final visual redesign not approved'},null,2)+'\n');
+for(const f of ['territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
+console.log('Three.js BETA built:',output);

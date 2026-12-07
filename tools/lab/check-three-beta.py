@@ -1,0 +1,111 @@
+"""Real browser validation of the emitted Three.js BETA, no mock renderer."""
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+from PIL import Image,ImageStat
+import sys,json
+root,out=map(Path,sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root.resolve())))
+Thread(target=server.serve_forever,daemon=True).start()
+url=f"http://127.0.0.1:{server.server_port}/"
+report={"passed":False,"errors":[],"frames":[]}
+def frame(page,name):
+    fn=out/(name+".png")
+    page.locator("canvas.corium-three-world").first.screenshot(path=str(fn),timeout=45000)
+    im=Image.open(fn).convert("RGB");w,h=im.size
+    crop=im.crop((int(w*.2),int(h*.18),int(w*.8),int(h*.85))).resize((96,96))
+    std=sum(ImageStat.Stat(crop).stddev)/3
+    colors=len(crop.quantize(colors=128).getcolors())
+    report["frames"].append({"name":name,"size":[w,h],"colors":colors,"stddev":std})
+    assert colors>=24 and std>7,("blank/low-information frame",report["frames"][-1])
+    page.screenshot(path=out/(name+"-ui.png"))
+try:
+  with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage","--ignore-gpu-blocklist"])
+    page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
+    page.on("pageerror",lambda e:report["errors"].append(str(e)))
+    page.on("console",lambda m:report["errors"].append(m.text) if "[CORIUM THREE]" in m.text and m.type=="error" else None)
+    page.on("response",lambda r:report["errors"].append(f"HTTP {r.status} {r.url}") if r.status>=400 and "/assets/three/" in r.url else None)
+    page.goto(url,wait_until="load",timeout=90000)
+    page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
+    assert page.evaluate("()=>!globalThis.PIXI&&!globalThis.CoriumPixi&&![...document.scripts].some(s=>/pixi-|coastal-master-v020/.test(s.src))")
+    page.locator("#homeStart").tap()
+    stage_button=page.locator('[data-stage="1"]')
+    if stage_button.is_visible():stage_button.tap()
+    page.locator("#go").tap()
+    skip=page.locator("#cinemaSkip")
+    if skip.is_visible():skip.tap()
+    page.wait_for_function("()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumThree.state().mode==='three'&&CoriumThree.state().stage===1&&CoriumThree.state().frames>4&&CoriumThree.state().nativeTriangles===63516&&CoriumThree.state().actors>=6&&CoriumThree.state().props===5",timeout=90000)
+    frame(page,"coastal-stage1")
+    report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
+    report["projection"]=page.evaluate("""()=>{
+      const tests=[];const expected=seasonMap(1);
+      if(JSON.stringify(expected.mines)!==JSON.stringify(state.mines)||JSON.stringify(expected.obstacles)!==JSON.stringify(state.obstacles))throw Error('simulation map changed');
+      let maxError=0;
+      const before=JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles});
+      // Render the exact real match in an isolated canvas for all four continuous camera headings.
+      const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:-2000px;width:844px;height:390px;';document.body.append(cv);
+      for(let turn=0;turn<4;turn++){
+        const sc={...state,site:[(4-turn)%4,(6-turn)%4],voyages:[]},e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
+        if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+          const logical=e.gridPoint(x,y),real=CoriumThree.projected(x,y,0),pick=e.pickGrid(logical.x,logical.y);
+          const err=Math.hypot(real.x-logical.x,real.y-logical.y);maxError=Math.max(maxError,err);
+          if(err>.001||pick.x!==x||pick.y!==y)throw Error('Native camera projection '+turn+' '+x+','+y+' '+err);
+        }
+        tests.push({turn,cells:64});
+      }
+      if(before!==JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles}))throw Error('Projection changed match');
+      const stages=[];
+      for(let n=2;n<=20;n++){
+        const layout=seasonMap(n),sc={...state,mines:layout.mines,obstacles:layout.obstacles,environment:{},site:[0,2],voyages:[]};
+        const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,n,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
+        if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Stage render '+n);
+        const s=CoriumThree.state();if(s.stage!==n||s.triangles<100||s.props!==layout.mines.length+layout.obstacles.length)throw Error('Stage geometry '+n);
+        stages.push({stage:n,triangles:s.triangles,props:s.props});
+      }
+      cv.remove();
+      return {tests,maxError,otherStages:stages};
+    }""")
+    # Return to real input canvas, not the offscreen projection probe.
+    page.wait_for_function("()=>CoriumThree.state().stage===1&&CoriumThree.state().directDisplay",timeout=30000)
+    before=page.evaluate("()=>CoriumThree.state().frames")
+    page.evaluate("()=>setZoom(1.85)")
+    page.wait_for_function("a=>CoriumThree.state().frames>a+2",arg=before,timeout=20000)
+    frame(page,"coastal-zoom")
+    page.evaluate("()=>resetBattleCamera()")
+    report["voyage"]=page.evaluate("""async()=>{
+      const from=state.site[0],enemy=state.site[1],to=[(from+1)%4,(from+3)%4].find(i=>i!==enemy);
+      if(state.phase!=='command')commandStart();
+      state.events=state.events.filter(e=>e.type!=='carrier');
+      state.events.push({type:'carrier',side:0,site:to});
+      const start=state.elapsed;phaseAction();
+      const samples=[];
+      return await new Promise((resolve,reject)=>{
+        const deadline=performance.now()+30000;
+        const tick=()=>{
+          const e=viewEnv(),age=state.elapsed-start,render=CoriumThree.state();
+          if(render.mode!=='three'||render.nativeTriangles!==63516)reject(Error('Renderer lost during voyage'));
+          else if(age>=1.25&&state.site[0]===to){if(!samples.some(s=>Math.abs(s.rotation-Math.round(s.rotation))>.01))reject(Error('No intermediate native camera angle'));else resolve({from,to,samples});}
+          else if(performance.now()>deadline)reject(Error('Carrier voyage timeout'));
+          else {samples.push({age,rotation:e.rotation});requestAnimationFrame(tick);}
+        };requestAnimationFrame(tick);
+      });
+    }""")
+    frame(page,"coastal-carrier-arrival")
+    report["final"]=page.evaluate("()=>({render:CoriumThree.state(),phase:state.phase,round:state.round,resources:state.corium,bridge:PresentationBridge.latest()?.stage})")
+    assert report["final"]["render"]["legacyFrames"]==0 and not report["final"]["render"]["pixiLoaded"]
+    assert not report["errors"],report["errors"]
+    browser.close();report["passed"]=True
+except Exception as e:
+  report["failure"]=str(e)
+  try:page.screenshot(path=out/"failed-ui.png")
+  except Exception:pass
+  raise
+finally:
+  server.shutdown()
+  (out/"report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf8")
