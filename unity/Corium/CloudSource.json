@@ -1,0 +1,12 @@
+{
+  "sourceRevision": "a3dd410504922b4689ab932f5aa26bdf443724b3",
+  "baseline": "31917d3c159c939d18ce5f3079c9c868c9d88529",
+  "resources": {
+    "baseline.json": "a0832de3643fb8c481267142948f4fa6997095a81f98be45fb026a56005e78a3",
+    "coastal.bytes": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
+    "stage1.json": "3de6e26bdc8f7a4ac3f972dd655e2ac9cccd8ddcbd05224f94d45cc0f69c90d2",
+    "painted-floor.png": "ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849"
+  },
+  "parity": "PASS: 20 stages, 81920 LOS, 7680 range pairs (basic + skill), 472 exact route sets, 841 heights, 4 borders, 1882 economy/rule cases. Partial core parity; not full battle parity.",
+  "type": "cloud-ready source; not a built player"
+}
