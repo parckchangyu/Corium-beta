@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let T,raw,nativeTexture,bumpTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
+  let T,raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
@@ -33,24 +33,26 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       if(!preview){
-        const [bin,manifest,tex,bump,plan,cliff,sand,shore,ext]=await Promise.all([
+        const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-floor-v1302.png',root).href),
-          new T.TextureLoader().loadAsync(new URL('coastal-bump-v1302.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1304.png',root).href),
           fetchOk('coastal-tiles-v1302.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-cliff-v1303.png',root).href),
-          new T.TextureLoader().loadAsync(new URL('coastal-sand-v1303.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-cliff-v1304.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-sand-v1304.png',root).href),
           new T.TextureLoader().loadAsync(new URL('coastal-shore-v1303.png',root).href),
-          fetchOk('coastal-exterior-v1303.json').then(r=>r.json())]);
+          fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1304.png',root).href),
+          fetchOk('coastal-pixel-v1304.json').then(r=>r.json())]);
         if(ext.schema!==1||ext.revision!=='exterior-v1303'||ext.sourceTriangles!==63516||ext.span!==16||ext.seaLevel!==-1.08||ext.distanceRange!==2)throw Error('Coastal exterior provenance');
         exteriorPlan=ext;cliffTexture=cliff;sandTexture=sand;shoreTexture=shore;
-        for(const map of [cliff,sand]){map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4}
+        if(pixel.revision!=='pixel-v1304'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
+        for(const map of [cliff,sand,tex,water]){map.colorSpace=map===water?T.NoColorSpace:T.SRGBColorSpace;map.wrapS=map.wrapT=map===tex?T.ClampToEdgeWrapping:T.RepeatWrapping;map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapNearestFilter;map.generateMipmaps=true;map.anisotropy=1;map.needsUpdate=true}
         shore.colorSpace=T.NoColorSpace;shore.wrapS=shore.wrapT=T.ClampToEdgeWrapping;shore.generateMipmaps=false;shore.minFilter=shore.magFilter=T.LinearFilter;
         if(plan.schema!==1||plan.revision!=='coastal-v1302'||plan.rows.length!==8||plan.rows.some(r=>r.length!==8)||Object.keys(plan.presets).length!==27||new Set(plan.rows.flat()).size!==27||plan.rows.flat().some(k=>!plan.presets[k]))throw Error('Coastal art catalog');
-        coastPlan=plan;bumpTexture=bump;bumpTexture.anisotropy=4;
+        coastPlan=plan;
         raw=decode(bin);heightData=manifest.heights;
         if(manifest.schema!==1||manifest.version!=='1.241.0'||heightData?.length!==64||heightData.some(x=>!Number.isFinite(x)))throw Error('Coastal height data');
-        nativeTexture=tex;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;refineExteriorNormals(raw.groups);
+        nativeTexture=tex;refineExteriorNormals(raw.groups);
       }
       ready=true;loadState='ready';globalThis.dispatchEvent(new Event('corium-three-ready'));
     }catch(e){problem=String(e.message||e);loadState='failed';console.error('[CORIUM THREE]',e)}
@@ -135,60 +137,69 @@ globalThis.CoriumThree=(()=>{
   // Negative on land, positive offshore, works at every camera heading.
   const shoreGLSL='float coastDistance(vec2 p){vec2 uv=p/16.0+0.5;return texture2D(coastShore,clamp(uv,0.0,1.0)).r*4.0-2.0;}\n';
   function coastalWater(i){
-    // Texture-backed wave variation replaces seven procedural hash-noise
-    // evaluations per water pixel. Preserve the exact signed coastline.
-    const m=new T.ShaderMaterial({uniforms:{t:{value:0},coastShore:{value:shoreTexture},waterDetail:{value:sandTexture},deep:{value:new T.Color(0x184353)},shallow:{value:new T.Color(0x4a9698)},foam:{value:new T.Color(0xd6e3d6)}},
+    // Cheap two-sample pixel water. The signed-distance map is unchanged,
+    // while the wave pattern has discrete texels and stepped foam tones.
+    const m=new T.ShaderMaterial({uniforms:{t:{value:0},coastShore:{value:shoreTexture},waterDetail:{value:waterTexture},deep:{value:new T.Color(0x174d64)},shallow:{value:new T.Color(0x4a999a)},foam:{value:new T.Color(0xdce8d2)}},
       vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:'uniform float t;uniform sampler2D coastShore,waterDetail;uniform vec3 deep,shallow,foam;varying vec3 wp;\n'+shoreGLSL+
-        'void main(){vec2 p=wp.xz;float d=coastDistance(p);\n'+
-        'float slow=clamp((texture2D(waterDetail,p*.16+vec2(t*.008,-t*.006)).a-.30)*2.5,0.0,1.0);\n'+
-        'float fine=clamp((texture2D(waterDetail,p*.62+vec2(-t*.012,t*.009)).a-.30)*2.5,0.0,1.0);\n'+
-        'float coast=(1.0-smoothstep(.02,1.7,d))*.87;vec3 c=mix(deep*(.88+.23*slow),shallow*(.91+.16*fine),coast);\n'+
-        'float swell=sin(dot(p,vec2(3.4,4.3))+2.1*slow-t*.63);\n'+
-        'float ripple=sin(dot(p,vec2(-8.4,12.6))+3.5*fine+t*.8);\n'+
-        'float crest=smoothstep(.82,.99,swell)*smoothstep(.42,.78,slow);\n'+
-        'c*=1.0+.038*swell+.021*ripple;c=mix(c,foam,crest*.07);\n'+
-        'float wobble=.045*(fine-.5)+.027*sin(dot(p,vec2(13.7,-17.3))+t*.83);\n'+
-        'float dd=max(0.0,d)+wobble;float shift=.045+.06*(.5+.5*sin(t*.85+dot(p,vec2(.9,1.1))));\n'+
-        'float surf=(1.0-smoothstep(.025,.115,abs(dd-shift)))*smoothstep(-.08,.025,d);\n'+
-        'float roll=.32+.12*sin(t*.58+dot(p,vec2(.7,-.9)));float lace=(1.0-smoothstep(.018,.075,abs(dd-roll)))*smoothstep(.21,.68,fine);\n'+
-        'float foamEdge=surf*(.28+.35*fine)+lace*.23;float bubbles=smoothstep(.76,.94,fine)*surf*.13;\n'+
-        'c=mix(c,foam,clamp(foamEdge+bubbles,0.0,.72));gl_FragColor=vec4(c,1.0);\n'+
-        '#include <colorspace_fragment>\n}'});
-    const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;i.water=m;
+        'void main(){vec2 p=floor(wp.xz*48.0+0.5)/48.0;float d=coastDistance(p);\n'+
+        'float time=floor(t*12.0)/12.0;float wave=texture2D(waterDetail,p*.38+vec2(time*.018,-time*.011)).r;\n'+
+        'float shallowBand=floor((1.0-smoothstep(.01,1.7,d))*7.0+0.5)/7.0;\n'+
+        'vec3 c=mix(deep*(.83+.30*wave),shallow*(.84+.21*wave),shallowBand);\n'+
+        'float crest=smoothstep(.8,.95,wave)*.10;float dd=max(0.0,d)+.045*(wave-.5);\n'+
+        'float shift=.055+.06*sin(time*.85+dot(p,vec2(.9,1.1)));float surf=(1.0-smoothstep(.035,.105,abs(dd-shift)))*smoothstep(-.07,.02,d);\n'+
+        'float roll=.29+.10*sin(time*.65+dot(p,vec2(.7,-.9)));float lace=(1.0-smoothstep(.025,.08,abs(dd-roll)))*step(.39,wave);\n'+
+        'float wash=floor(clamp(surf*(.48+.28*wave)+lace*.24+crest,0.0,.88)*6.0+.5)/6.0;\n'+
+        'c=mix(c,foam,wash);gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}'});
+    const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;mesh.renderOrder=2;i.water=m;
+  }
+  // Art-only vertex lighting and dominant-face UV projection. Texture details
+  // are deliberately hand-paletted, not PBR micro-noise. No per-pixel normal
+  // derivatives or 3-way texture blending are needed on mobile.
+  const coastRockGroup=name=>/Sandstone|rock kit|pebble|stone plane|tidal stone|shore blend/.test(name);
+  function coastArtAttributes(g,group){
+    const p=group.positions,n=group.normals,idx=group.indices,count=p.length/3;
+    const shades=new Float32Array(count*3),artUV=new Float32Array(count*2),mix=new Float32Array(count*2);
+    const isBeach=/shore blend/.test(group.name),rocky=coastRockGroup(group.name),green=/grass|meadow|turf|fern|leaf|pine|blade|straw/.test(group.name);
+    const original=new T.Color().setRGB(...group.rgb);
+    const tint=green?original.clone().lerp(new T.Color(0x82934f),.24):original;
+    for(let k=0;k<count;k++){
+      const x=p[k*3],y=p[k*3+1],z=p[k*3+2],nx=n[k*3],ny=n[k*3+1],nz=n[k*3+2];
+      const sun=clamp((-nx*.52+ny*.76+nz*.39)*.5+.5);
+      const shade=.53+.48*sun+.13*Math.max(0,ny),wet=rocky?1-smooth(-1.08,-.48,y):0;
+      const scale=(group.painted?.98:1)*shade;
+      const col=rocky||group.painted?new T.Color(1,1,1):tint;
+      shades.set([col.r*scale*(1-.29*wet),col.g*scale*(1-.20*wet),col.b*scale*(1-.14*wet)],k*3);
+      const slope=Math.abs(ny);
+      const sand=isBeach?smooth(.48,.84,slope)*(1-.82*smooth(.13,.65,y)):0;
+      const join=isBeach?(1-smooth(0,.68,Math.max(Math.abs(x),Math.abs(z))-4))*smooth(.54,.89,slope):0;
+      mix.set([sand,join],k*2);
+    }
+    // Select one projection for every actual source triangle. Blender's
+    // export has independent triangle corner vertices: no position edit.
+    for(let j=0;j<idx.length;j+=3){
+      const a=idx[j]*3,b=idx[j+1]*3,c=idx[j+2]*3;
+      const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+      const nx=Math.abs(uy*vz-uz*vy),ny=Math.abs(uz*vx-ux*vz),nz=Math.abs(ux*vy-uy*vx);
+      const axis=ny>=nx&&ny>=nz?1:nx>=nz?0:2;
+      for(let k=0;k<3;k++){const v=idx[j+k],x=p[v*3],y=p[v*3+1],z=p[v*3+2];
+        artUV[v*2]=(axis===0?z:x)*.36;artUV[v*2+1]=(axis===1?z:y)*.36+(axis===1?.17:0);
+      }
+    }
+    g.setAttribute('color',new T.BufferAttribute(shades,3));g.setAttribute('coastUV',new T.BufferAttribute(artUV,2));g.setAttribute('coastMix',new T.BufferAttribute(mix,2));
   }
   function coastMaterial(group){
-    const name=group.name,color=new T.Color().setRGB(...group.rgb);
-    if(/pine mid|fern leaf green|olive leaf/.test(name))color.lerp(new T.Color(0x7d8b5d),.24);
-    else if(/bleached driftwood|wood bleached|wood cut pale/.test(name))color.lerp(new T.Color(0xa99b83),.26);
-    const material=new T.MeshStandardMaterial({color:group.painted?0xffffff:color,map:group.painted?nativeTexture:null,bumpMap:group.painted?bumpTexture:null,bumpScale:group.painted?.028:0,roughness:group.painted?.94:1,metalness:0,side:T.DoubleSide});
-    const shore=/shore blend/.test(name),stone=/Sandstone|rock kit|pebble|stone plane|tidal stone/.test(name);
-    if(!group.painted&&(shore||stone)){
-      material.color.setHex(0xffffff);
-      material.onBeforeCompile=shader=>{
-        Object.assign(shader.uniforms,{coastCliff:{value:cliffTexture},coastSand:{value:sandTexture},coastShore:{value:shoreTexture},coastFloor:{value:nativeTexture}});
-        shader.vertexShader='varying vec3 vExteriorP;varying vec3 vExteriorN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvExteriorP=position;vExteriorN=normal;');
-        const header='uniform sampler2D coastCliff,coastSand,coastShore,coastFloor;const float coastKind='+ (shore?'1.0':'0.0')+';varying vec3 vExteriorP,vExteriorN;\n'+shoreGLSL+
-          'vec4 coastRock(vec3 p,vec3 n){vec3 an=abs(n);vec3 w=an*an*an;w/=max(.0001,w.x+w.y+w.z);return texture2D(coastCliff,p.zy*.72)*w.x+texture2D(coastCliff,p.xz*.72+vec2(.13,.37))*w.y+texture2D(coastCliff,p.xy*.72)*w.z;}\n';
-        shader.fragmentShader=header+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
-          'vec3 ep=vExteriorP;vec3 en=normalize(vExteriorN);float slope=abs(en.y);float sd=coastDistance(ep.xz);\n'+
-          'vec4 rockTex=coastRock(ep,en);vec4 sandTex=texture2D(coastSand,ep.xz*.98);\n'+
-          'float macro=sin(ep.x*4.3+ep.z*2.5+sin(ep.z*3.8)*1.15);float beach=smoothstep(.53,.86,slope)*coastKind*(1.0-smoothstep(.18,.72,ep.y));\n'+
-          'beach*=smoothstep(-.16,.16,macro*.18+.11);beach=max(beach,smoothstep(.70,.95,slope)*coastKind*.64);\n'+
-          'vec3 extColor=mix(rockTex.rgb,sandTex.rgb,beach);float extH=mix(rockTex.a,sandTex.a,beach);\n'+
-          'float edge=max(abs(ep.x),abs(ep.z))-4.0;float join=(1.0-smoothstep(.0,.76,edge))*coastKind*smoothstep(.52,.88,slope);\n'+
-          'vec2 floorUV=clamp(ep.xz/8.0+.5,.002,.998);vec3 floorColor=texture2D(coastFloor,floorUV).rgb;\n'+
-          'extColor=mix(extColor,floorColor,join*.96);\n'+
-          'float tide=(1.0-smoothstep(-.98,-.47,ep.y))*(1.0-smoothstep(.23,.78,abs(sd)));float wet=max(tide*.83,(1.0-smoothstep(-1.08,-.82,ep.y))*.48);\n'+
-          'extColor=mix(extColor,extColor*vec3(.64,.73,.73),wet);float moss=smoothstep(.69,.94,slope)*smoothstep(.08,.75,ep.y)*smoothstep(.34,.88,macro)*.16;\n'+
-          'extColor=mix(extColor,vec3(.205,.238,.106),moss);diffuseColor.rgb=extColor;');
-        shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.58,wet*.78);');
-        shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+
-          'vec3 exDx=dFdx(-vViewPosition),exDy=dFdy(-vViewPosition);vec3 exR1=cross(exDy,normal),exR2=cross(normal,exDx);float exDet=dot(exDx,exR1);\n'+
-          'vec3 exGrad=sign(exDet)*(dFdx(extH)*exR1+dFdy(extH)*exR2);if(abs(exDet)>1e-9)normal=normalize(abs(exDet)*normal-exGrad*mix(.048,.018,beach));');
-      };
-      material.customProgramCacheKey=()=> 'coastal-exterior-triplanar-v1303-'+(shore?'beach':'rock');
-    }
+    if(group.painted)return new T.MeshBasicMaterial({map:nativeTexture,vertexColors:true,side:T.DoubleSide,toneMapped:false});
+    const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
+    if(!coastRockGroup(group.name))return material;
+    const beach=/shore blend/.test(group.name);
+    material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{cliffArt:{value:cliffTexture},sandArt:{value:sandTexture},fieldArt:{value:nativeTexture}});
+      shader.vertexShader='attribute vec2 coastUV,coastMix;varying vec2 vCoastUV,vCoastMix,vCoastXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCoastUV=coastUV;vCoastMix=coastMix;vCoastXZ=position.xz;');
+      shader.fragmentShader='uniform sampler2D cliffArt,sandArt,fieldArt;varying vec2 vCoastUV,vCoastMix,vCoastXZ;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nvec3 artColor=texture2D(cliffArt,vCoastUV).rgb;\n'+
+        (beach?'artColor=mix(artColor,texture2D(sandArt,vCoastXZ*.25).rgb,vCoastMix.x);\nartColor=mix(artColor,texture2D(fieldArt,clamp(vCoastXZ/8.0+.5,.002,.998)).rgb,vCoastMix.y*.94);\n':'')+'diffuseColor.rgb*=artColor;');
+    };
+    material.customProgramCacheKey=()=> 'coast-pixel-v1304-'+(beach?'beach':'rock');
     return material;
   }
   function createWater(i,style){
@@ -200,7 +211,7 @@ globalThis.CoriumThree=(()=>{
   function addNative(i){
     for(const group of raw.groups){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(group.positions,3));g.setAttribute('normal',new T.BufferAttribute(group.normals,3));g.setAttribute('uv',new T.BufferAttribute(group.uv,2));g.setIndex(new T.BufferAttribute(group.indices,1));g.computeBoundingSphere();
-      const m=coastMaterial(group);
+      coastArtAttributes(g,group);const m=coastMaterial(group);
       const o=ownMesh(i.ground,g,m);o.name='Blender V022 / '+group.name;
     }
     i.nativeTriangles=raw.triangles;
@@ -239,7 +250,7 @@ globalThis.CoriumThree=(()=>{
     if(e.stage===1&&e.master){
       const p=[];for(let k=0;k<=8;k++){const a=k-4;p.push(-4,0,a,4,0,a,a,0,-4,a,0,4)}
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-      const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x233a31,transparent:true,opacity:.38,depthTest:false,depthWrite:false,toneMapped:false}));
+      const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x233a31,transparent:true,opacity:.38,depthTest:false,depthWrite:false,toneMapped:false}));line.visible=false;
       line.name='CORIUM logical 8x8 grid';line.renderOrder=30;line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.gridLine=line;return;
     }
     i.gridLine=null;
@@ -357,7 +368,7 @@ globalThis.CoriumThree=(()=>{
       const h=.065+.073*artRand(j,1),l=.023+.045*artRand(j,2),w=.008+.006*artRand(j,3),nx=-Math.sin(a)*w,nz=Math.cos(a)*w;
       const mid=[bx+Math.cos(a)*l*.38,h*.52,bz+Math.sin(a)*l*.38],tip=[bx+Math.cos(a)*l,h,bz+Math.sin(a)*l];
       const a0=[bx+nx,0,bz+nz],a1=[bx-nx,0,bz-nz],a2=[mid[0]+nx*.5,mid[1],mid[2]+nz*.5],a3=[mid[0]-nx*.5,mid[1],mid[2]-nz*.5];
-      const base=new T.Color(0x52653b),center=new T.Color(j%3?0x87975c:0x929568),top=new T.Color(j%3?0xb9b980:0xc4b381);
+      const base=new T.Color(0x4d603b),center=new T.Color(j%3?0x81954a:0x89934d),top=new T.Color(j%3?0xb2bb69:0xd2bf79);
       for(const [v,col] of [[a0,base],[a1,base],[a2,center],[a1,base],[a3,center],[a2,center],[a2,center],[a3,center],[tip,top]]){p.push(...v);c.push(col.r,col.g,col.b)}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();return g;
@@ -424,7 +435,7 @@ globalThis.CoriumThree=(()=>{
       edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU});
       if(j%2===0)edgeStones.push({x:x+sx*.06,y:hit.point.y+.024,z:z+sz*.045,sx:.059,sy:.027,sz:.046,angle:artRand(seed,6)*TAU,color:0xb6a48b});
     }
-    const foliageMat=()=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
+    const foliageMat=()=>new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
     const stoneMat=()=>new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
     coastInstances(g,'Interior coastal grass',coastTuftGeometry(),foliageMat(),grass);
     coastInstances(g,'Exterior coastal grass',coastTuftGeometry(),foliageMat(),edgeGrass);
@@ -478,10 +489,10 @@ globalThis.CoriumThree=(()=>{
       else stones.push({x,y:h+.018,z,sx:.051,sy:.029,sz:.046,angle,color:[0x857e6b,0xa29c83,0x777a6e][k%3]});
     }
     function maxAbs(x,z){return Math.max(Math.abs(x),Math.abs(z))}
-    coastInstances(group,'Layered coastal sandstone fragments',beddingRockGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),ledges);
+    coastInstances(group,'Layered coastal sandstone fragments',beddingRockGeometry(),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}),ledges);
     coastInstances(group,'Intertidal wet stones',new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({roughness:.63,flatShading:true}),stones);
     coastInstances(group,'Coastal strand shells',new T.SphereGeometry(1,7,4),new T.MeshStandardMaterial({roughness:.83}),shells);
-    coastInstances(group,'Exterior dune grasses',coastTuftGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),grass);
+    coastInstances(group,'Exterior dune grasses',coastTuftGeometry(),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}),grass);
     i.exteriorDetails=records;
   }
   function coastContact(g,e,p,radius){
@@ -612,6 +623,15 @@ globalThis.CoriumThree=(()=>{
     }
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
+  function drawPixelGrid(g,i,e){
+    // Draw the actual 18 logical line segments at HUD resolution, even when
+    // the 3D scene uses a smaller pixel-art buffer. No rounding individual
+    // tile corners; projection and tap inverse stay identical.
+    const a=i.gridLine?.geometry.getAttribute('position');if(!a)return;
+    g.save();g.lineWidth=Math.max(.75,Math.min(1.15,e.scale*.92));g.strokeStyle='rgba(37,49,30,0.48)';g.beginPath();
+    for(let k=0;k<a.count;k+=2){const p=e.plane(a.getX(k)+3.5,a.getZ(k)+3.5),q=e.plane(a.getX(k+1)+3.5,a.getZ(k+1)+3.5);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y)}
+    g.stroke();g.restore();i.overlayGridSegments=a.count/2;
+  }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
     if(input.width!==Math.round(w*ratio))input.width=Math.round(w*ratio);if(input.height!==Math.round(h*ratio))input.height=Math.round(h*ratio);
@@ -619,24 +639,29 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
-      if(i.w!==w||i.h!==h||i.requestedRatio!==ratio){i.requestedRatio=ratio;i.ratio=Math.min(ratio,2,Math.sqrt(2400000/(w*h)));i.renderer.setPixelRatio(i.ratio);i.renderer.setSize(w,h,false)}
+      const pixel=e.stage===1&&!e.preview;
+      // A controlled pixel canvas reduces GPU fill by about 56% at DPR 1.
+      // UI, touch positions, and tactical grid use the independent full-size canvas.
+      const artRatio=pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,2,Math.sqrt(2400000/(w*h)));
+      if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
+      i.canvas.style.imageRendering=pixel?'pixelated':'auto';
       setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
-      i.e=e;i.current=current;const drawStart=performance.now();i.renderer.render(i.scene,i.camera);i.lastSubmitMs=performance.now()-drawStart;i.frames++;
+      i.e=e;i.current=current;const drawStart=performance.now();i.renderer.render(i.scene,i.camera);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(pixel)drawPixelGrid(g,i,e);else i.overlayGridSegments=0;
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
   }
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'coastal-v1302'};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1304',overlaySegments:i.overlayGridSegments||0};
   }
-  function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],bump:[bumpTexture.image.width,bumpTexture.image.height],decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
-  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
+  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1304',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
-  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();bumpTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();meshes.clear();materials.clear();last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo});
 })();

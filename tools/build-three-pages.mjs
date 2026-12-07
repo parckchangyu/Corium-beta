@@ -34,22 +34,25 @@ await cp(path.join(vendor,'LICENSE'),asset('assets/three','THREE-LICENSE.txt'));
 for(const [name,data] of [['coastal.bytes',mesh],['painted-floor.png',floor],['stage1.json',stage]])await writeFile(asset('assets/three',name),data);
 const coastPlanSource=path.join('source-assets','three','coastal-tiles-v1302.json');
 await cp(coastPlanSource,asset('assets/three','coastal-tiles-v1302.json'));
-execFileSync(process.env.CORIUM_MAP_PYTHON||'python3',['tools/art/three-coastal-v1302.py',path.join(native,'painted-floor.png'),coastPlanSource,asset('assets/three')],{stdio:'inherit'});
-const coastArtHash=sha(await readFile(asset('assets/three','coastal-floor-v1302.png')));
-const coastBumpHash=sha(await readFile(asset('assets/three','coastal-bump-v1302.png')));
 const coastCatalogHash=sha(await readFile(coastPlanSource));
 execFileSync(process.env.CORIUM_MAP_PYTHON||'python3',['tools/art/three-coastal-exterior.py',path.join(native,'coastal.bytes'),asset('assets/three')],{stdio:'inherit'});
 const exterior=JSON.parse(await readFile(asset('assets/three','coastal-exterior-v1303.json')));
 assert.equal(exterior.sourceSha256,meshHash);assert.equal(exterior.sourceTriangles,63516);
-for(const name of ['coastal-cliff-v1303.png','coastal-sand-v1303.png','coastal-shore-v1303.png'])assert.equal(sha(await readFile(asset('assets/three',name))),exterior[name]);
+assert.equal(sha(await readFile(asset('assets/three','coastal-shore-v1303.png'))),exterior['coastal-shore-v1303.png']);
+execFileSync(process.env.CORIUM_MAP_PYTHON||'python3',['tools/art/three-coastal-pixel.py',coastPlanSource,asset('assets/three')],{stdio:'inherit'});
+const pixel=JSON.parse(await readFile(asset('assets/three','coastal-pixel-v1304.json')));
+assert.equal(pixel.presets,27);assert.equal(pixel.texelsPerTile,64);
+for(const [name,info] of Object.entries(pixel.files))assert.equal(sha(await readFile(asset('assets/three',name))),info.sha256);
+const coastArtHash=pixel.files['coastal-pixel-floor-v1304.png'].sha256;
+for(const name of ['coastal-cliff-v1303.png','coastal-sand-v1303.png','painted-floor.png'])await rm(asset('assets/three',name),{force:true});
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
   const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
-  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.303"></script><script src="./territos/v16/world.js');
-  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.303"></head>');
-  s=s.replace(/v1\.241/g,'v1.303').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.303 · THREE BETA</span>');
+  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.304"></script><script src="./territos/v16/world.js');
+  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.304"></head>');
+  s=s.replace(/v1\.241/g,'v1.304').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.304 · THREE BETA</span>');
   // The old home-screen app shares these root URLs. Never reuse cached Pixi scripts.
   s=s.replace(/<script\b[^>]*\bsrc="\.\/[^"]+"[^>]*>|<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/[^"]+"[^>]*>/g,tag=>tag.replace(/((?:src|href)=")([^"]+)"/,(_,prefix,url)=>prefix+url+(url.includes('?')?'&':'?')+'rev='+revision+'"'));
   // No old runtime Pixi loader or legacy pre-rendered coastal camera atlas.
@@ -126,6 +129,6 @@ for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
 // Keep preexisting UI/menu assets and data until their visual redesign is approved.
-await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.303',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastBumpHash,coastCatalogHash,mapRevision:'coastal-v1302',exteriorRevision:'exterior-v1303',exterior,coastalTilePresets:27,simulation:'existing v1.241 JS; unchanged',art:'first native models and effect pass; final visual redesign not approved'},null,2)+'\n');
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.304',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1304',exteriorRevision:'pixel-v1304',sourceShore:exterior,pixel,coastalTilePresets:27,simulation:'existing v1.241 JS; unchanged',art:'first native models and effect pass; final visual redesign not approved'},null,2)+'\n');
 for(const f of ['territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);
