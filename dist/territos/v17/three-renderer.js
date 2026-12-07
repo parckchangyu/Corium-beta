@@ -246,6 +246,7 @@ globalThis.CoriumThree=(()=>{
     }
   }
   function grid(i,e){
+    i.reliefGridLine=null;
     // The 8x8 tactical datum is independent of visual hill heights.
     // 18 unique, perfectly straight lines share the exact camera and pick plane.
     if(e.stage===1&&e.master){
@@ -262,7 +263,7 @@ globalThis.CoriumThree=(()=>{
       for(const [a,b] of edges)for(let j=0;j<4;j++)for(const t of [j/4,(j+1)/4]){const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t;p.push(u-3.5,gridHeight(u,v,x,y)+.025,v-3.5)}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x263b33,transparent:true,opacity:.56}));line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);
+    const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x263b33,transparent:true,opacity:e.preview?.56:.16,depthWrite:false}));line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.reliefGridLine=line;
   }
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
@@ -406,7 +407,7 @@ globalThis.CoriumThree=(()=>{
       pipe([side*.27,.58,.59],[side*.23,.61,.47],.018,steel);
       block(side*.19,.596,.53,.043,.018,.15,key,undefined,true);
     }
-    block(0,.635,.66,.18,.045,.22,ivory);block(0,.66,.66,.095,.018,.18,key,undefined,true);
+    block(0,.635,.66,.18,.045,.22,ivory);block(0,.66,.66,.095,.018,.18,key,undefined,true);for(const side of [-1,1])block(side*.095,.648,.66,.022,.025,.20,gold);
     // Two elongated troop modules: angular wedge shoulders, broad blue
     // insignia panels, readable blast doors with key-colored surrounds.
     for(const [z,l] of [[-.075,.85],[-1.14,1.02]]){
@@ -477,6 +478,8 @@ globalThis.CoriumThree=(()=>{
         quad(a,b,c,d,deep);quad([a[0]+side*.012,.345,a[2]+.025],[b[0]+side*.012,.345,b[2]-.025],[c[0]+side*.012,.424,c[2]-.025],[d[0]+side*.012,.457,d[2]+.025],key,true);
         pipe(a,d,.017,gold);pipe(d,c,.014,gold);
       }
+      // Green raised deck inlays reinforce the hull's faction color.
+      block(side*.275,.57,-.59,.05,.026,.35,green,[0,0,side*.14]);
       // Living circuitry: broad forked veins run along the timber side.
       for(const z0 of [-.81,.21]){
         const x=side*.526;
@@ -1013,15 +1016,33 @@ globalThis.CoriumThree=(()=>{
     }
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
-  const COAST_GRID_OPACITY=.58;
-  function drawPixelGrid(g,i,e){
-    // Draw the actual 18 logical line segments at HUD resolution, even when
-    // the 3D scene uses a smaller pixel-art buffer. No rounding individual
-    // tile corners; projection and tap inverse stay identical.
+  const GRID_TONES=Object.freeze({
+    showcase:{inner:.08,outer:.18},
+    idle:{inner:.16,outer:.29},
+    targeting:{inner:.23,outer:.35},
+    action:{inner:.075,outer:.19}
+  });
+  function gridAppearance(e,showcase){
+    const mode=showcase?'showcase':e.gridMode==='targeting'?'targeting':e.state?.phase==='action'?'action':'idle';
+    return {mode,...GRID_TONES[mode]};
+  }
+  function drawPixelGrid(g,i,e,showcase){
+    // Exact 18 datum segments remain. Terrain art is visible during idle and
+    // combat. Only actual legal target tiles receive the existing highlight.
     const a=i.gridLine?.geometry.getAttribute('position');if(!a)return;
-    g.save();g.lineWidth=Math.max(.75,Math.min(1.15,e.scale*.92));g.strokeStyle='rgba(37,49,30,'+COAST_GRID_OPACITY+')';g.beginPath();
-    for(let k=0;k<a.count;k+=2){const p=e.plane(a.getX(k)+3.5,a.getZ(k)+3.5),q=e.plane(a.getX(k+1)+3.5,a.getZ(k+1)+3.5);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y)}
-    g.stroke();g.restore();i.overlayGridSegments=a.count/2;
+    const style=gridAppearance(e,showcase);i.gridAppearance=style;
+    g.save();g.lineWidth=Math.max(.55,Math.min(.83,e.scale*.68));
+    function stroke(outer){
+      g.strokeStyle='rgba(34,44,30,'+(outer?style.outer:style.inner)+')';g.beginPath();
+      for(let k=0;k<a.count;k+=2){
+        const x=a.getX(k),z=a.getZ(k),u=a.getX(k+1),v=a.getZ(k+1);
+        const rim=(x===u&&Math.abs(x)===4)||(z===v&&Math.abs(z)===4);
+        if(rim!==outer)continue;
+        const p=e.plane(x+3.5,z+3.5),q=e.plane(u+3.5,v+3.5);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);
+      }
+      g.stroke();
+    }
+    stroke(false);stroke(true);g.restore();i.overlayGridSegments=a.count/2;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
@@ -1037,15 +1058,16 @@ globalThis.CoriumThree=(()=>{
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
       i.canvas.style.imageRendering=pixel?'pixelated':'auto';
       setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
+      if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
-      i.e=e;i.current=current;const drawStart=performance.now();i.renderer.render(i.scene,i.camera);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(pixel)drawPixelGrid(g,i,e);else i.overlayGridSegments=0;
+      i.e=e;i.current=current;const drawStart=performance.now();i.renderer.render(i.scene,i.camera);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(pixel)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
   }
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:COAST_GRID_OPACITY,overlaySegments:i.overlayGridSegments||0};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
   }
   function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
   function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}

@@ -80,6 +80,8 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
+    assert page.locator(".version").first.text_content().strip()=="v1.310 · BETA"
+    report["roster"]=page.evaluate("""()=>{const names={U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:210,B14:245,A14:185};if(UNITS.length!==60||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
       if(JSON.stringify(expected.mines)!==JSON.stringify(state.mines)||JSON.stringify(expected.obstacles)!==JSON.stringify(state.obstacles))throw Error('simulation map changed');
@@ -101,7 +103,7 @@ try:
           for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=e.gridPoint(x,y);if(CoriumThree.carrierHit(pose,p.x,p.y))throw Error('Carrier steals a tile tap')}
         }
         carrierCases.push({turn,transit,carriers:carriers.map(c=>({side:c.side,faction:c.faction,clearance:c.clearance,push:c.push}))});
-        if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36||grid.overlaySegments!==18||grid.opacity!==.58)throw Error('8x8 grid cardinality');
+        if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36||grid.overlaySegments!==18||!(grid.opacity<=.23&&grid.outerOpacity<=.35&&grid.opacity>0))throw Error('8x8 grid cardinality');
         for(let j=0;j<grid.points.length;j+=2){
           const a=grid.points[j],b=grid.points[j+1];
           if(a.z!==0||b.z!==0)throw Error('Grid datum not planar');
@@ -129,6 +131,10 @@ try:
       }
       // Exhaust all faction hulls, four berth headings, and 13 positions
       // around each adjacent voyage in both directions, at close zoom.
+      const gridModes=[];for(const [mode,phase,showcase,expected] of [['idle','command',false,.16],['targeting','command',false,.23],['idle','action',false,.075],['idle','command',true,.08]]){
+        const sc={...state,phase,site:[0,2],voyages:[]},e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed));e.gridMode=mode;
+        if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,showcase,[]))throw Error('Grid tone render');const g=CoriumThree.gridInfo();if(g.opacity!==expected||g.overlaySegments!==18||g.cells!==64)throw Error('Grid tone mismatch '+JSON.stringify(g));gridModes.push({mode:g.mode,opacity:g.opacity,outer:g.outerOpacity});
+      }
       const hullCases=[];for(const faction of ['union','black_comet','astra'])for(let from=0;from<4;from++)for(const delta of [-1,1])for(let k=0;k<=12;k++){
         const to=(from+delta+4)%4,t=k/12*1.2,sc={...state,teams:[faction,faction],site:[to,(from+2)%4],voyages:[{from,delta,at:state.elapsed-t},null]};
         const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:2.60,dx:0,dy:0},state.elapsed));
@@ -147,7 +153,7 @@ try:
         stages.push({stage:n,triangles:s.triangles,props:s.props});
       }
       CoriumThree.release(cv);host.remove();
-      return {tests,maxError,maxAreaError,maxGridError,carrierCases,hullCases:hullCases.length,minCarrierClearance:Math.min(...hullCases),otherStages:stages};
+      return {tests,maxError,maxAreaError,maxGridError,carrierCases,gridModes,hullCases:hullCases.length,minCarrierClearance:Math.min(...hullCases),otherStages:stages};
     }""")
     # Render each faction pair through the real in-game world renderer,
     # on a visible isolated canvas with the exact Stage 1 battlefield.
