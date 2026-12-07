@@ -41,4 +41,5 @@ foreach(var q in f.GetProperty("heights").EnumerateArray())
     double x=q.GetProperty("x").GetDouble(),y=q.GetProperty("y").GetDouble(),h=q.GetProperty("h").GetDouble();
     Check(Math.Abs(FieldGeometry.HeightAt(heights,x,y)-h)<1e-9,$"Height {x}/{y}");heightChecks++;
 }
-Console.WriteLine($"PASS: 20 stages, {losChecks} LOS, {rangeChecks} range pairs (basic + skill), {routeChecks} exact route sets, {heightChecks} heights, 4 borders. Partial core parity; not full battle parity.");
+int economyCases=EconomyParity.Run(args[0]);
+Console.WriteLine($"PASS: 20 stages, {losChecks} LOS, {rangeChecks} range pairs (basic + skill), {routeChecks} exact route sets, {heightChecks} heights, 4 borders, {economyCases} economy/rule cases. Partial core parity; not full battle parity.");

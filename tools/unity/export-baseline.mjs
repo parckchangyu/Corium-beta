@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {exportEconomyFixtures} from './export-economy.mjs';
 import {readRoster,readEconomy,readFactions,readDeckSize,engineSignature} from '../lab/sim.mjs';
 const out=process.argv[2];if(!out)throw Error('Usage: node tools/unity/export-baseline.mjs OUT');
 fs.mkdirSync(out,{recursive:true});
@@ -58,4 +59,5 @@ for(const origin of free)for(const site of [0,1,2,3])for(const allow of [false,t
 }
 for(let y=0;y<=28;y++)for(let x=0;x<=28;x++)fixture.heights.push({x:x/4,y:y/4,h:a.heightAt(art.heights,x/4,y/4)});
 write('fixtures.json',fixture);
+exportEconomyFixtures(out,battle,baseline);
 console.log(JSON.stringify({source:baseline.sourceCommit,version:baseline.version,units:baseline.units.length,stages:stages.length,los:20*64*64,rangeCases:fixture.ranges.length,routeCases:fixture.routes.length,heightCases:fixture.heights.length,goal:cfg.goal,engineSha256:baseline.engineSha256}));

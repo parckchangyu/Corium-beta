@@ -18,3 +18,6 @@ Keep the separate unity-v1300 branch until core golden replay, campaign/save and
 
 ## Licensed editor gate
 Activate an eligible Unity license through Unity Hub; install the pinned editor and Web Build Support. Import the extracted Corium project. No account password, license file or other credential should be committed, pasted into chat, or included in artifacts. The GitHub job intentionally packages source and runs independent C# parity without launching an unlicensed editor. Use an authorized local/self-hosted Unity Editor or a legitimately configured Unity build service for actual compile, Play, and Web checks. Do not label source archive as a compiled Web player.
+
+## U002 incremental system migration
+Preserve the current game mechanics, squad data, logical board, site positions and UI layout structure; replace character models, rigs, motion, VFX and visual UI design rather than porting old artwork. Reuse the existing Blender coastal stage. The C# core now includes a first economy and result slice, with exact JS-derived fixtures for deployment discounts, cooldown, opposite initial sites, carrier hull and corium loss, outcome priority, crew health/upgrade transactions, capacity and draw order. This is not yet a playable match or an editor-validated change. Use the isolated parity workflow before promotion; no balance changes.
