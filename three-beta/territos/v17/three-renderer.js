@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let T,raw,nativeTexture,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
+  let T,raw,nativeTexture,shoreTexture,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
@@ -35,10 +35,10 @@ globalThis.CoriumThree=(()=>{
       if(!preview){
         const [bin,manifest,tex]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('painted-floor.png',root).href)]);
+          new T.TextureLoader().loadAsync(new URL('coastal-floor-v1301.png',root).href)]);
         raw=decode(bin);heightData=manifest.heights;
         if(manifest.schema!==1||manifest.version!=='1.241.0'||heightData?.length!==64||heightData.some(x=>!Number.isFinite(x)))throw Error('Coastal height data');
-        nativeTexture=tex;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+        nativeTexture=tex;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;shoreTexture=makeShoreProfile(raw.groups);
       }
       ready=true;loadState='ready';globalThis.dispatchEvent(new Event('corium-three-ready'));
     }catch(e){problem=String(e.message||e);loadState='failed';console.error('[CORIUM THREE]',e)}
@@ -98,6 +98,82 @@ globalThis.CoriumThree=(()=>{
     canvas.addEventListener('webglcontextrestored',()=>{i.lost=false;problem='';});
     instances.set(input,i);return i;
   }
+  // The existing sea level intersects the actual Blender V022 shell.
+  // This profile only drives water color; it cannot alter any simulation cells.
+  function makeShoreProfile(groups){
+    const N=256,level=-1.08,radii=new Float32Array(N);
+    for(const g of groups){
+      if(!/shore blend|^Sandstone/.test(g.name))continue;
+      const p=g.positions,ix=g.indices;
+      for(let j=0;j<ix.length;j+=3){
+        const points=[];
+        for(let k=0;k<3;k++){
+          const a=ix[j+k]*3,b=ix[j+(k+1)%3]*3;
+          const h=p[a+1]-level,h2=p[b+1]-level;
+          if(h*h2>=0)continue;
+          const f=h/(h-h2);points.push([p[a]+(p[b]-p[a])*f,p[a+2]+(p[b+2]-p[a+2])*f]);
+        }
+        if(points.length!==2)continue;
+        const [a,b]=points,n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.024));
+        for(let k=0;k<=n;k++){
+          const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;
+          const at=Math.floor(((Math.atan2(z,x)/TAU+1)%1)*N)%N;
+          radii[at]=Math.max(radii[at],Math.hypot(x,z));
+        }
+      }
+    }
+    const data=new Uint8Array(N);
+    for(let j=0;j<N;j++){
+      let r=radii[j];if(!r){for(let k=1;k<N;k++){const a=radii[(j+k)%N],b=radii[(j-k+N)%N];if(a||b){r=a&&b?(a+b)/2:a||b;break}}}
+      data[j]=Math.round(clamp((r||6)/10)*255);
+    }
+    const tex=new T.DataTexture(data,N,1,T.RedFormat);tex.wrapS=T.RepeatWrapping;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;return tex;
+  }
+  function coastalWater(i){
+    const m=new T.ShaderMaterial({uniforms:{t:{value:0},shore:{value:shoreTexture},deep:{value:new T.Color(0x163e50)},shallow:{value:new T.Color(0x387a82)},foam:{value:new T.Color(0xc0d5c1)}},
+      vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:'uniform float t;uniform sampler2D shore;uniform vec3 deep,shallow,foam;varying vec3 wp;\n'+
+      'void main(){\n'+
+        'vec2 p=wp.xz;float angle=fract(atan(p.y,p.x)/6.283185307+1.0);\n'+
+        'float r=texture2D(shore,vec2(angle,0.5)).r*10.0;float d=length(p)-r;\n'+
+        'float broad=0.5+0.25*sin(p.x*0.74+p.y*0.51-t*0.18)+0.16*sin(p.x*0.33-p.y*0.86+t*0.21);\n'+
+        'float shallows=(1.0-smoothstep(-0.12,1.65,d))*0.78;\n'+
+        'vec3 c=mix(deep*(0.86+0.30*broad),shallow,shallows);\n'+
+        'float swell=sin(dot(p,vec2(2.0,5.7))+1.45*sin(p.x*0.92-p.y*0.31)-t*0.72);\n'+
+        'float fine=sin(dot(p,vec2(-4.4,9.8))+1.0*sin(p.x*1.2+p.y*1.4)+t*0.52);\n'+
+        'float cap=smoothstep(0.88,0.995,swell)*smoothstep(-0.18,0.72,sin(p.x*1.27-p.y*0.82+t*0.14));\n'+
+        'c*=1.0+0.08*swell+0.028*fine;c=mix(c,foam,cap*0.085);\n'+
+        'float edge=max(0.0,d)+0.045*sin(angle*81.6814+t*0.8)+0.025*sin(angle*151.0-t*0.43);\n'+
+        'float surf=(1.0-smoothstep(0.025,0.15,abs(edge-0.13)))*smoothstep(-0.16,0.04,d);\n'+
+        'float lace=(1.0-smoothstep(0.018,0.10,abs(edge-0.42-0.045*sin(t))))*smoothstep(-0.5,0.5,sin(angle*69.115+t*0.6));\n'+
+        'c=mix(c,foam,surf*0.35+lace*0.14);gl_FragColor=vec4(c,1.0);\n'+
+        '#include <colorspace_fragment>\n}'});
+    const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;i.water=m;
+  }
+  function coastMaterial(group){
+    const name=group.name,color=new T.Color().setRGB(...group.rgb);
+    const stone=[0x88765b,0x9e8a6c,0xb2a184,0x716658,0xc0ad8d];
+    const kit=[0x706c5b,0x817461,0x9b886c,0x625f51,0xa29378];
+    const sandstone=name.match(/Sandstone (\d)$/),rocks=name.match(/rock kit (\d)$/);
+    if(sandstone)color.setHex(stone[Number(sandstone[1])%stone.length]);
+    else if(rocks)color.setHex(kit[Number(rocks[1])%kit.length]);
+    else if(/Dry ochre soil/.test(name))color.setHex(0xbba98a);
+    else if(/Olive turf/.test(name))color.setHex(0x909b6c);
+    else if(/Coastal meadow/.test(name))color.setHex(0x96a177);
+    else if(/Wet intertidal rock|tidal stone/.test(name))color.setHex(0x5e766e);
+    const material=new T.MeshStandardMaterial({color:group.painted?0xffffff:color,map:group.painted?nativeTexture:null,roughness:1,metalness:0,side:T.DoubleSide});
+    if(!group.painted&&/Sandstone|rock kit|shore blend|pebble|stone plane/.test(name)){
+      material.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 vCoastRock;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCoastRock=position;');
+        shader.fragmentShader='varying vec3 vCoastRock;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
+        'float mineral=sin(vCoastRock.x*7.1+vCoastRock.z*5.6+sin(vCoastRock.y*14.0))*sin(vCoastRock.z*10.7-vCoastRock.y*17.2);\n'+
+        'float fleck=sin(vCoastRock.x*83.0+vCoastRock.z*27.0)*sin(vCoastRock.y*70.0-vCoastRock.z*91.0);\n'+
+        'diffuseColor.rgb*=1.0+0.048*mineral+0.023*fleck;');
+      };
+      material.customProgramCacheKey=()=> 'coast-mineral-v1301';
+    }
+    return material;
+  }
   function createWater(i,style){
     const m=new T.ShaderMaterial({uniforms:{t:{value:0},base:{value:new T.Color(style.water)},foam:{value:new T.Color(style.foam)}},
       vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -107,8 +183,7 @@ globalThis.CoriumThree=(()=>{
   function addNative(i){
     for(const group of raw.groups){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(group.positions,3));g.setAttribute('normal',new T.BufferAttribute(group.normals,3));g.setAttribute('uv',new T.BufferAttribute(group.uv,2));g.setIndex(new T.BufferAttribute(group.indices,1));g.computeBoundingSphere();
-      const color=new T.Color().setRGB(...group.rgb);
-      const m=new T.MeshStandardMaterial({color:group.painted?0xffffff:color,map:group.painted?nativeTexture:null,roughness:.96,metalness:0,side:T.DoubleSide});
+      const m=coastMaterial(group);
       const o=ownMesh(i.ground,g,m);o.name='Blender V022 / '+group.name;
     }
     i.nativeTriangles=raw.triangles;
@@ -142,6 +217,15 @@ globalThis.CoriumThree=(()=>{
     }
   }
   function grid(i,e){
+    // The 8x8 tactical datum is independent of visual hill heights.
+    // 18 unique, perfectly straight lines share the exact camera and pick plane.
+    if(e.stage===1&&e.master){
+      const p=[];for(let k=0;k<=8;k++){const a=k-4;p.push(-4,0,a,4,0,a,a,0,-4,a,0,4)}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+      const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x233a31,transparent:true,opacity:.38,depthTest:false,depthWrite:false,toneMapped:false}));
+      line.name='CORIUM logical 8x8 grid';line.renderOrder=30;line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.gridLine=line;return;
+    }
+    i.gridLine=null;
     const start=e.preview?{x:1,y:3,n:5}:{x:0,y:0,n:8},p=[];
     const n=start.n,gridHeight=(x,y,cx,cy)=>e.preview?0:e.master?height(e,x,y):(e.surface?.tileHeight(cx,cy)||0)/HEIGHT;
     for(let y=start.y;y<start.y+n;y++)for(let x=start.x;x<start.x+n;x++){
@@ -156,8 +240,7 @@ globalThis.CoriumThree=(()=>{
     if(i.stage===e.stage)return;
     clearGroup(i.ground);clearGroup(i.props);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.stage=e.stage;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
-    createWater(i,style);
-    if(e.stage===1&&raw)addNative(i);else makeSurface(i,e,style);
+    if(e.stage===1&&raw){coastalWater(i);addNative(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
   }
   function shipModel(faction){
@@ -328,10 +411,15 @@ globalThis.CoriumThree=(()=>{
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
   }
+  function gridInfo(){
+    const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
+    const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'coastal-v1301'};
+  }
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
-  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();meshes.clear();materials.clear();last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();shoreTexture?.dispose();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo});
 })();
