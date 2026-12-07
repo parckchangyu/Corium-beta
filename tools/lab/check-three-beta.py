@@ -73,7 +73,7 @@ try:
     report["carrierArt"]=page.evaluate("""()=>{
       const m=CoriumThree.carrierArtInfo(),factions=['union','astra','black_comet'];
       for(const f of factions){
-        const a=m[f];if(!a||a.revision!=='carrier-v1307'||a.parts<100||a.batches!==2||a.aspect<2.7||a.size[2]>3.80||a.size[1]>1.18||a.triangles>18000)throw Error('Carrier art envelope '+JSON.stringify(a));
+        const a=m[f],key=FactionRegistry.get(f).color.toLowerCase();if(!a||a.revision!=='carrier-v1308'||a.parts<100||a.batches!==2||a.aspect<2.7||a.size[2]>3.80||a.size[1]>1.18||a.triangles>18000||a.keyColor!==key||a.keyVertices<500||a.supportVertices<200||a.colors<10||a.tech.length!==4)throw Error('Carrier art envelope '+JSON.stringify(a));
       }
       if(new Set(factions.map(f=>m[f].concept)).size!==3||new Set(factions.map(f=>m[f].triangles)).size!==3)throw Error('Identical carrier models');
       return m;
@@ -94,7 +94,7 @@ try:
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
         const grid=CoriumThree.gridInfo(),axes={x:new Set(),y:new Set()};
         const carriers=CoriumThree.carrierInfo();
-        if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86||c.art!=='carrier-v1307'))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
+        if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86||c.art!=='carrier-v1308'))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
         for(const c of carriers){
           const pose=TerritosWorld.pose(e,c.side),mid={x:c.hull.reduce((sum,p)=>sum+p.x,0)/c.hull.length,y:c.hull.reduce((sum,p)=>sum+p.y,0)/c.hull.length};
           if(!CoriumThree.carrierHit(pose,mid.x,mid.y))throw Error('Carrier hitbox does not follow native hull');
