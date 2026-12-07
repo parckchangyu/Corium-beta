@@ -30,6 +30,11 @@ try:
     page.on("pageerror",lambda e:report["errors"].append(str(e)))
     page.on("console",lambda m:report["errors"].append(m.text) if m.type=="error" and ("[CORIUM THREE]" in m.text or "THREE.WebGLProgram" in m.text or "Shader Error" in m.text) else None)
     page.on("response",lambda r:report["errors"].append(f"HTTP {r.status} {r.url}") if r.status>=400 and "/assets/three/" in r.url else None)
+    alias=browser.new_page()
+    alias.goto(url+"three-beta/?migration=1#keep",wait_until="domcontentloaded",timeout=60000)
+    alias.wait_for_url(url+"?migration=1#keep",timeout=20000)
+    alias.close()
+    report["canonicalAlias"]=True
     page.goto(url,wait_until="load",timeout=90000)
     page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
     assert page.evaluate("()=>!globalThis.PIXI&&!globalThis.CoriumPixi&&![...document.scripts].some(s=>/pixi-|coastal-master-v020/.test(s.src))")

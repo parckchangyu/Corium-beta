@@ -1,5 +1,5 @@
-// Build a separate Three.js player using the exact released game logic and save formats.
-// Existing main/PUBLIC release files remain untouched. This is a build-time source adapter,
+// Build the canonical Three.js BETA using the exact released game logic and save formats.
+// The PUBLIC release pipeline remains untouched. This is a build-time source adapter,
 // not a Pixi compatibility renderer: the emitted app never loads Pixi.
 import {execFileSync} from 'node:child_process';
 import {readFile,writeFile,cp,mkdir,rm} from 'node:fs/promises';
@@ -14,6 +14,8 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const asset=(...p)=>path.join(output,...p);
 const script='territos/v17/three-renderer.js';
 const baseline='31917d3c159c939d18ce5f3079c9c868c9d88529';
+const revision=process.env.GITHUB_SHA||'local';
+assert(revision==='local'||/^[0-9a-f]{40}$/.test(revision));
 const meshHash='57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398';
 const floorHash='ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849';
 const mesh=await readFile(path.join(native,'coastal.bytes')),floor=await readFile(path.join(native,'painted-floor.png')),stage=await readFile(path.join(native,'stage1.json'));
@@ -40,6 +42,8 @@ await patch('index.html',s=>{
   s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.301"></script><script src="./territos/v16/world.js');
   s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.301"></head>');
   s=s.replace(/v1\.241/g,'v1.301').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.301 · THREE BETA</span>');
+  // The old home-screen app shares these root URLs. Never reuse cached Pixi scripts.
+  s=s.replace(/<script\b[^>]*\bsrc="\.\/[^"]+"[^>]*>|<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/[^"]+"[^>]*>/g,tag=>tag.replace(/((?:src|href)=")([^"]+)"/,(_,prefix,url)=>prefix+url+(url.includes('?')?'&':'?')+'rev='+revision+'"'));
   // No old runtime Pixi loader or legacy pre-rendered coastal camera atlas.
   assert(!/<script[^>]+(?:pixi-|coastal-master-v020)/i.test(s));
   return s;
@@ -98,13 +102,22 @@ await patch('territos/v17/skill-demo.js',s=>{
   return s;
 });
 await patch('territos/v17/tactics.js',s=>one(s,"const view=globalThis.CoriumPixi?.grainStatus?.();","const view=null; // native 3D geometry replaces baked coastal grain sizes"));
-await patch('assets/identity/beta/manifest.webmanifest',s=>{const v=JSON.parse(s);return JSON.stringify({...v,id:'../../../?app=corium-three-beta',name:'CORIUM THREE BETA',short_name:'CORIUM 3D'},null,2)+'\n'});
+// Retain the installed BETA PWA's original identity, scope, icons and save keys.
+const manifest=JSON.parse(await readFile(asset('assets/identity/beta/manifest.webmanifest'),'utf8'));
+assert.equal(manifest.id,'../../../?app=corium-beta');
+assert.equal(manifest.scope,'../../../');assert.equal(manifest.start_url,'../../../');
+const commander=await readFile(asset('territos/commander.js'),'utf8');
+const transfer=await readFile(asset('transfer.html'),'utf8');
+assert(commander.includes('beta_corium_profiles_v15')&&transfer.includes('beta_corium_profiles_v15'),'Original BETA profile storage key changed');
+const redirect=target=>'<!doctype html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CORIUM BETA · 주소 통합</title></head><body><p>기존 CORIUM BETA 주소로 이동합니다. <a href="'+target+'">게임 열기</a></p><script>location.replace(new URL('+JSON.stringify(target)+',location.href).href+location.search+location.hash);</script></body></html>\n';
+await mkdir(asset('three-beta'),{recursive:true});
+await writeFile(asset('three-beta/index.html'),redirect('../'));
+await writeFile(asset('three-beta/transfer.html'),redirect('../transfer.html'));
 // Do not ship old renderer code, Pixi library, or old 16-view coastal texture atlas.
 for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master-v020.js'])await rm(asset('territos/v17',n),{force:true});
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
 // Keep preexisting UI/menu assets and data until their visual redesign is approved.
-const revision=process.env.GITHUB_SHA||'local';
 await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.301',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,mapRevision:'coastal-v1301',simulation:'existing v1.241 JS; unchanged',art:'first native models and effect pass; final visual redesign not approved'},null,2)+'\n');
 for(const f of ['territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);

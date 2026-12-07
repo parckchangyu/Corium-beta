@@ -17,7 +17,7 @@
 
 ## 개발 소스와 독립 BETA
 
-- 최신 개발 소스는 GitHub `parckchangyu/Corium-beta`의 `main`에서 읽는다. 게임 수정은 빌드·테스트 후 이 저장소에 커밋하고 푸시한다. 공개 BETA 플레이는 GitHub Pages 전용 워크플로로 테스트 후 자동 배포한다. Play URL은 https://parckchangyu.github.io/Corium-beta/ 이다. 영구 연구소 호스트의 GitHub Actions는 별도 러너를 연결하고 CORIUM_SELF_HOSTED를 켰을 때 동작한다. 성공한 실행과 HTTPS 게임 경로를 확인한 뒤 완료로 보고한다.
+- 최신 개발 소스는 GitHub `parckchangyu/Corium-beta`의 `main`에서 읽는다. 게임 수정은 빌드·테스트 후 이 저장소에 커밋하고 푸시한다. 공개 BETA 플레이는 GitHub Pages 전용 워크플로로 테스트 후 자동 배포한다. Play URL은 https://parckchangyu.github.io/Corium-beta/ 이다. v1.301부터 이 기본 주소는 Three.js BETA이며, `tools/build-three-pages.mjs`와 `.github/workflows/pages-player.yml`이 검증 및 배포를 담당한다. `dist`의 기존 JS 게임 로직 및 Pixi 기반 소스는 빌드 어댑터와 회귀 테스트의 기준으로 보존하며 Three.js 렌더링 수정은 `dist/territos/v17/three-renderer.js`에서 진행한다. 이전 `/three-beta/` 주소는 기본 주소로 이동한다. 영구 연구소 호스트의 GitHub Actions는 별도 러너를 연결하고 CORIUM_SELF_HOSTED를 켰을 때 동작한다. 성공한 실행과 HTTPS 게임 경로를 확인한 뒤 완료로 보고한다.
 - PUBLIC은 `parckchangyu/Corium`의 기존 GitHub Pages다. PUBLIC 반영은 관리자가 검증한 스냅샷과 빌드를 승인하는 기존 절차를 따른다.
 - BETA 플레이는 공개 정적 파일만 제공하고 운영 도구·연구 데이터·인증은 서버 측에 둔다. 배포 키, 운영 DB와 개인 기기 기록은 Git에 넣지 않는다. 이전 주소는 새 인증·모바일 플레이·데이터 이전을 확인한 후 종료한다. [독립 BETA 운영](docs/BETA_HOSTING.md)
 
