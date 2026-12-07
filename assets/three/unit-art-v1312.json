@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "unit-v1311",
+  "revision": "unit-v1312",
   "source": "eb6987d15235581047797f38c406e225ef7c3602",
   "units": [
     {
@@ -34,7 +34,8 @@
         "head": "heavy",
         "weapon": "shield",
         "gear": "shield",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -70,7 +71,8 @@
         "head": "open",
         "weapon": "projector",
         "gear": "barrier",
-        "feature": "curls"
+        "feature": "curls",
+        "ageDetail": false
       }
     },
     {
@@ -102,7 +104,8 @@
         "head": "bare",
         "weapon": "baton",
         "gear": "collar",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": true
       }
     },
     {
@@ -137,7 +140,8 @@
         "head": "visor",
         "weapon": "projector",
         "gear": "radiator",
-        "feature": "curls"
+        "feature": "curls",
+        "ageDetail": false
       }
     },
     {
@@ -171,7 +175,8 @@
         "head": "open",
         "weapon": "fist",
         "gear": "buckler",
-        "feature": "curls"
+        "feature": "curls",
+        "ageDetail": false
       }
     },
     {
@@ -204,7 +209,8 @@
         "head": "open",
         "weapon": "twin",
         "gear": "thruster",
-        "feature": "bob"
+        "feature": "bob",
+        "ageDetail": false
       }
     },
     {
@@ -239,7 +245,8 @@
         "head": "open",
         "weapon": "hammer",
         "gear": "boostboots",
-        "feature": "mustache"
+        "feature": "mustache",
+        "ageDetail": false
       }
     },
     {
@@ -273,7 +280,8 @@
         "head": "bare",
         "weapon": "spear",
         "gear": "pouches",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -307,7 +315,8 @@
         "head": "optic",
         "weapon": "sniper",
         "gear": "scope",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -339,7 +348,8 @@
         "head": "bare",
         "weapon": "minigun",
         "gear": "ammo",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": false
       }
     },
     {
@@ -374,7 +384,8 @@
         "head": "bare",
         "weapon": "mortar",
         "gear": "mortar",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": true
       }
     },
     {
@@ -408,7 +419,8 @@
         "head": "visor",
         "weapon": "railgun",
         "gear": "battery",
-        "feature": "curls"
+        "feature": "curls",
+        "ageDetail": false
       }
     },
     {
@@ -444,7 +456,8 @@
         "head": "optic",
         "weapon": "designator",
         "gear": "antenna",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -479,7 +492,8 @@
         "head": "open",
         "weapon": "magnet",
         "gear": "coil",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -511,7 +525,8 @@
         "head": "headset",
         "weapon": "terminal",
         "gear": "antenna",
-        "feature": "bob"
+        "feature": "bob",
+        "ageDetail": false
       }
     },
     {
@@ -545,7 +560,8 @@
         "head": "open",
         "weapon": "detector",
         "gear": "scanner",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -581,7 +597,8 @@
         "head": "bare",
         "weapon": "medtool",
         "gear": "medic",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -616,7 +633,8 @@
         "head": "open",
         "weapon": "projector",
         "gear": "battery",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -650,7 +668,8 @@
         "head": "bare",
         "weapon": "terminal",
         "gear": "repair",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": true
       }
     },
     {
@@ -685,7 +704,8 @@
         "head": "officer",
         "weapon": "pistol",
         "gear": "coat",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": true
       }
     },
     {
@@ -719,7 +739,8 @@
         "head": "bare",
         "weapon": "scrapshield",
         "gear": "pistons",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -753,7 +774,8 @@
         "head": "scrap",
         "weapon": "claw",
         "gear": "winch",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": true
       }
     },
     {
@@ -788,7 +810,8 @@
         "head": "goggles",
         "weapon": "staff",
         "gear": "boiler",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -821,7 +844,8 @@
         "head": "jaw",
         "weapon": "baton",
         "gear": "speaker",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -857,7 +881,8 @@
         "head": "scrap",
         "weapon": "rivet",
         "gear": "frame",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -892,7 +917,8 @@
         "head": "bare",
         "weapon": "shears",
         "gear": "spiderlegs",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -927,7 +953,8 @@
         "head": "scrap",
         "weapon": "spear",
         "gear": "stiltlegs",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -959,11 +986,12 @@
         "height": 0.88,
         "width": 1.16,
         "skin": "ad7e5b",
-        "hair": "6f4230",
+        "hair": "4c392d",
         "head": "goggles",
         "weapon": "piston",
         "gear": "engine",
-        "feature": "short"
+        "feature": "curls",
+        "ageDetail": false
       }
     },
     {
@@ -998,7 +1026,8 @@
         "head": "optic",
         "weapon": "scrapsniper",
         "gear": "brace",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -1030,7 +1059,8 @@
         "head": "jaw",
         "weapon": "shotguns",
         "gear": "ammo",
-        "feature": "bob"
+        "feature": "bob",
+        "ageDetail": false
       }
     },
     {
@@ -1059,11 +1089,12 @@
         "height": 1.02,
         "width": 1.27,
         "skin": "c49773",
-        "hair": "544031",
+        "hair": "91806b",
         "head": "goggles",
         "weapon": "mortar",
         "gear": "scrapcannon",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -1097,7 +1128,8 @@
         "head": "scrap",
         "weapon": "coilgun",
         "gear": "coil",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -1133,7 +1165,8 @@
         "head": "jaw",
         "weapon": "hook",
         "gear": "winch",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1169,7 +1202,8 @@
         "head": "goggles",
         "weapon": "trap",
         "gear": "spiderlegs",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1203,7 +1237,8 @@
         "head": "headset",
         "weapon": "radio",
         "gear": "radio",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -1237,7 +1272,8 @@
         "head": "optic",
         "weapon": "pistol",
         "gear": "scope",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -1271,7 +1307,8 @@
         "head": "goggles",
         "weapon": "repairtool",
         "gear": "repair",
-        "feature": "bob"
+        "feature": "bob",
+        "ageDetail": true
       }
     },
     {
@@ -1306,7 +1343,8 @@
         "head": "scrap",
         "weapon": "dart",
         "gear": "pump",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1340,7 +1378,8 @@
         "head": "optic",
         "weapon": "terminal",
         "gear": "scanner",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -1375,7 +1414,8 @@
         "head": "scrap",
         "weapon": "claw",
         "gear": "battery",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1405,12 +1445,13 @@
       "design": {
         "height": 1.06,
         "width": 1.26,
-        "skin": "a6b79a",
+        "skin": "b6916b",
         "hair": "5a5942",
         "head": "antlerfan",
         "weapon": "shield",
         "gear": "rootarmor",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -1439,12 +1480,13 @@
       "design": {
         "height": 0.9,
         "width": 1.13,
-        "skin": "b9c5a0",
+        "skin": "d1a37d",
         "hair": "7a7354",
         "head": "antlercrown",
         "weapon": "bracelets",
         "gear": "barrier",
-        "feature": "bob"
+        "feature": "bob",
+        "ageDetail": false
       }
     },
     {
@@ -1471,12 +1513,13 @@
       "design": {
         "height": 1.19,
         "width": 1.04,
-        "skin": "b7c1a0",
+        "skin": "bca38c",
         "hair": "b9b39b",
         "head": "antlertall",
         "weapon": "radiator",
         "gear": "halo",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -1505,12 +1548,13 @@
       "design": {
         "height": 1.1,
         "width": 0.93,
-        "skin": "bdd1a9",
+        "skin": "d6ad89",
         "hair": "514a37",
         "head": "antlerwide",
         "weapon": "curvedblade",
         "gear": "rootcable",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -1540,12 +1584,13 @@
       "design": {
         "height": 0.96,
         "width": 0.85,
-        "skin": "a9c7a4",
+        "skin": "c29a76",
         "hair": "73744b",
         "head": "antlerswept",
         "weapon": "twin",
         "gear": "leafmantle",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -1574,12 +1619,13 @@
       "design": {
         "height": 1.2,
         "width": 0.88,
-        "skin": "a8bfa0",
+        "skin": "bb926f",
         "hair": "66553d",
         "head": "antlertall",
         "weapon": "spear",
         "gear": "leafmantle",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1609,12 +1655,13 @@
       "design": {
         "height": 0.87,
         "width": 1.27,
-        "skin": "99b18a",
+        "skin": "ac805d",
         "hair": "574837",
         "head": "antlercrown",
         "weapon": "knotfist",
         "gear": "rootarmor",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": false
       }
     },
     {
@@ -1643,12 +1690,13 @@
       "design": {
         "height": 1.04,
         "width": 1.03,
-        "skin": "a5bf9b",
+        "skin": "c39b78",
         "hair": "756f49",
         "head": "antlerasym",
         "weapon": "halberd",
         "gear": "cape",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -1677,12 +1725,13 @@
       "design": {
         "height": 1.14,
         "width": 0.82,
-        "skin": "c1d0ae",
+        "skin": "d0ae89",
         "hair": "716a46",
         "head": "antlertall",
         "weapon": "bow",
         "gear": "scope",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -1710,12 +1759,13 @@
       "design": {
         "height": 1.06,
         "width": 1.29,
-        "skin": "8fa78a",
+        "skin": "a97e5b",
         "hair": "4f4e37",
         "head": "antlerwide",
         "weapon": "mortar",
         "gear": "woodcannon",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": false
       }
     },
     {
@@ -1745,12 +1795,13 @@
       "design": {
         "height": 0.88,
         "width": 0.87,
-        "skin": "b7c5a2",
+        "skin": "c49c76",
         "hair": "6c6244",
         "head": "antlercrown",
         "weapon": "disc",
         "gear": "leafmantle",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1780,12 +1831,13 @@
       "design": {
         "height": 1.14,
         "width": 0.86,
-        "skin": "b6d1ab",
+        "skin": "d6ae8a",
         "hair": "5e6346",
         "head": "antlerswept",
         "weapon": "lance",
         "gear": "lens",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": false
       }
     },
     {
@@ -1817,12 +1869,13 @@
       "design": {
         "height": 0.99,
         "width": 1.09,
-        "skin": "9fb18b",
+        "skin": "b18b69",
         "hair": "68563c",
         "head": "antlerfan",
         "weapon": "rootstaff",
         "gear": "rootpods",
-        "feature": "short"
+        "feature": "beard",
+        "ageDetail": true
       }
     },
     {
@@ -1851,12 +1904,13 @@
       "design": {
         "height": 1.11,
         "width": 0.89,
-        "skin": "c3d2b0",
+        "skin": "d4ad8d",
         "hair": "888164",
         "head": "antlertall",
         "weapon": "prism",
         "gear": "barrier",
-        "feature": "pony"
+        "feature": "pony",
+        "ageDetail": false
       }
     },
     {
@@ -1885,12 +1939,13 @@
       "design": {
         "height": 0.94,
         "width": 1.22,
-        "skin": "a4b59b",
+        "skin": "b39a7b",
         "hair": "665b45",
         "head": "antlercrown",
         "weapon": "staff",
         "gear": "halo",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": false
       }
     },
     {
@@ -1917,12 +1972,13 @@
       "design": {
         "height": 0.91,
         "width": 0.82,
-        "skin": "b4c7a7",
+        "skin": "c39d78",
         "hair": "83734d",
         "head": "antlercrown",
         "weapon": "dualstaff",
         "gear": "leafmantle",
-        "feature": "short"
+        "feature": "short",
+        "ageDetail": false
       }
     },
     {
@@ -1953,12 +2009,13 @@
       "design": {
         "height": 0.93,
         "width": 1.09,
-        "skin": "b3c29e",
+        "skin": "d0a585",
         "hair": "827351",
         "head": "antlerfan",
         "weapon": "seed",
         "gear": "cape",
-        "feature": "braids"
+        "feature": "braids",
+        "ageDetail": true
       }
     },
     {
@@ -1989,12 +2046,13 @@
       "design": {
         "height": 1.03,
         "width": 1.22,
-        "skin": "9eb794",
+        "skin": "b28a68",
         "hair": "655640",
         "head": "antlerwide",
         "weapon": "lattice",
         "gear": "rootarmor",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": false
       }
     },
     {
@@ -2024,12 +2082,13 @@
       "design": {
         "height": 0.88,
         "width": 0.86,
-        "skin": "c4d2b1",
+        "skin": "d3ae8c",
         "hair": "8c7b54",
         "head": "antlerswept",
         "weapon": "tuner",
         "gear": "pipes",
-        "feature": "bob"
+        "feature": "bob",
+        "ageDetail": false
       }
     },
     {
@@ -2059,38 +2118,39 @@
       "design": {
         "height": 1.12,
         "width": 0.96,
-        "skin": "b1c7a4",
+        "skin": "c09d7d",
         "hair": "71694c",
         "head": "antlerwide",
         "weapon": "dualstaff",
         "gear": "branchfan",
-        "feature": "beard"
+        "feature": "beard",
+        "ageDetail": true
       }
     }
   ],
   "palettes": {
     "union": {
       "key": "59cce9",
-      "armor": "436f9a",
-      "dark": "263749",
+      "armor": "344d78",
+      "dark": "202e3e",
       "trim": "a7b8bd",
-      "support": "30536f",
+      "support": "304358",
       "material": "standard military alloy"
     },
     "black_comet": {
       "key": "e97e70",
-      "armor": "97463e",
-      "dark": "29272b",
+      "armor": "863934",
+      "dark": "29282c",
       "trim": "ae8a6e",
       "support": "595759",
       "material": "salvaged iron, copper and exposed mechanics"
     },
     "astra": {
       "key": "a4e69d",
-      "armor": "8d6942",
+      "armor": "826043",
       "dark": "354c3c",
       "trim": "c9a66d",
-      "support": "52805c",
+      "support": "456c48",
       "material": "layered living bark, sap circuitry and crystal"
     }
   },
@@ -2145,8 +2205,8 @@
     }
   ],
   "contract": {
-    "portrait": "same native model rendered in WebGL",
-    "token": "same portrait relief on existing faction artifact",
+    "portrait": "original illustrated portrait, stable ID; reference for mature model; never simplified mesh render",
+    "token": "original engraved illustrated portrait on matching faction artifact",
     "coordinate": "+Z front, foot origin",
     "rig": [
       "torso",
@@ -2156,6 +2216,7 @@
       "leg-L",
       "leg-R"
     ],
-    "render": "vertex-lit faceted 3D, shared batched meshes, no simulation writes"
+    "render": "vertex-lit faceted 3D, shared batched meshes, no simulation writes",
+    "proportion": "adult tactical proportions, 6.4-6.8 anatomical heads, longer thighs/shins"
   }
 }

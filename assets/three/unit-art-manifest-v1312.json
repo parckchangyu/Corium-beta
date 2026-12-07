@@ -1,0 +1,2338 @@
+{
+  "revision": "unit-v1312",
+  "source": "eb6987d15235581047797f38c406e225ef7c3602",
+  "render": "actual Three.js native geometry",
+  "passed": true,
+  "units": {
+    "U01": {
+      "id": "U01",
+      "faction": "union",
+      "name": "존 머서",
+      "role": "수호",
+      "weapon": "shield",
+      "gear": "shield",
+      "signature": "64868692",
+      "triangles": 5348,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 420,
+        "atk": 72,
+        "defense": 0.336,
+        "rng": 1,
+        "mov": 2,
+        "spd": 124,
+        "cost": 235
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/U01.webp",
+      "token": "territos/v17/tokens/U01.webp",
+      "portraitHash": "c766bafd4a6236cabf1df5586fce1c20b63fcec0016eccff4fe63d79a6a5ddc8",
+      "tokenHash": "a62e3495881c687da2cd70acc2887cae7a4274f94e755c116c3fb601526cefa6",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U02": {
+      "id": "U02",
+      "faction": "union",
+      "name": "아다 오코예",
+      "role": "수호",
+      "weapon": "projector",
+      "gear": "barrier",
+      "signature": "937d7bc9",
+      "triangles": 5500,
+      "parts": 113,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C07",
+        "FU02"
+      ],
+      "stats": {
+        "hp": 350,
+        "atk": 66,
+        "defense": 0.264,
+        "rng": 1,
+        "mov": 3,
+        "spd": 152,
+        "cost": 215
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/U02.webp",
+      "token": "territos/v17/tokens/U02.webp",
+      "portraitHash": "503c4be36ff5cb40ba182101e2ebd88739fc0d69215209ce03b01a8040ac30da",
+      "tokenHash": "9d3d8e6028bb0bbed9c0b8de5895dd742f6e080353bdca49308fcf3724fd8583",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U03": {
+      "id": "U03",
+      "faction": "union",
+      "name": "서진혁",
+      "role": "수호",
+      "weapon": "baton",
+      "gear": "collar",
+      "signature": "6259fe1c",
+      "triangles": 4688,
+      "parts": 102,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 380,
+        "atk": 86,
+        "defense": 0.304,
+        "rng": 1,
+        "mov": 2,
+        "spd": 176,
+        "cost": 205
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/U03.webp",
+      "token": "territos/v17/tokens/U03.webp",
+      "portraitHash": "e6b2e8a1baafc85abd33e7d1e9b0433f8f60a5b5e79377a684589ad2eda59267",
+      "tokenHash": "2b3c5ad7f422d2dc529d0494261bb3c24f56a250e9e0e8be2b780eaa72c716ae",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U04": {
+      "id": "U04",
+      "faction": "union",
+      "name": "나디아 누르",
+      "role": "수호",
+      "weapon": "projector",
+      "gear": "radiator",
+      "signature": "335c65e8",
+      "triangles": 5796,
+      "parts": 124,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FU02"
+      ],
+      "stats": {
+        "hp": 370,
+        "atk": 78,
+        "defense": 0.24,
+        "rng": 2,
+        "mov": 2,
+        "spd": 136,
+        "cost": 220
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/U04.webp",
+      "token": "territos/v17/tokens/U04.webp",
+      "portraitHash": "a89631d1c41a5ae6eb59b548d49df57dae6f2ef81da7177b5ffd40126b77db24",
+      "tokenHash": "9200c92242753cd63d20ae7c8af98a72adfdbf0edae3e3d7854cd7f89ac421df",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U05": {
+      "id": "U05",
+      "faction": "union",
+      "name": "루카스 리마",
+      "role": "돌격",
+      "weapon": "fist",
+      "gear": "buckler",
+      "signature": "b0bcc10a",
+      "triangles": 5712,
+      "parts": 121,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 270,
+        "atk": 133,
+        "defense": 0.144,
+        "rng": 1,
+        "mov": 3,
+        "spd": 230,
+        "cost": 195
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U05.webp",
+      "token": "territos/v17/tokens/U05.webp",
+      "portraitHash": "08b272538754f11ba0a4c53c2661e138ba77743f0a8b8bd61097a5621e7a8f7d",
+      "tokenHash": "169a8c6e5a6639233d18860060c43704f79c36731e654ba26f3ccaa0ca3c95af",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U06": {
+      "id": "U06",
+      "faction": "union",
+      "name": "후지타 나오",
+      "role": "돌격",
+      "weapon": "twin",
+      "gear": "thruster",
+      "signature": "9429a885",
+      "triangles": 5060,
+      "parts": 111,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C03"
+      ],
+      "stats": {
+        "hp": 190,
+        "atk": 106,
+        "defense": 0.096,
+        "rng": 1,
+        "mov": 4,
+        "spd": 278,
+        "cost": 150
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U06.webp",
+      "token": "territos/v17/tokens/U06.webp",
+      "portraitHash": "9e4d07409670a1f9089a53f46365628ccb04580102a3ad13a555256b9046ae2d",
+      "tokenHash": "09b3f16ce15de9bedf5b413f8fea92b47a7f506c2f9c15485124774d4c91f1d5",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U07": {
+      "id": "U07",
+      "faction": "union",
+      "name": "아르준 메논",
+      "role": "돌격",
+      "weapon": "hammer",
+      "gear": "boostboots",
+      "signature": "09361ca7",
+      "triangles": 5192,
+      "parts": 116,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C01"
+      ],
+      "stats": {
+        "hp": 295,
+        "atk": 123,
+        "defense": 0.152,
+        "rng": 1,
+        "mov": 3,
+        "spd": 170,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U07.webp",
+      "token": "territos/v17/tokens/U07.webp",
+      "portraitHash": "9c9551b82b34a843e20da5452fc0d7c1a497c09fbad6dbaa2801a5050d8be44d",
+      "tokenHash": "cfb8ee968e7202bced0fd7c14708aec61a096d3f66dae5d48bcdd9f4b0b4de2b",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U08": {
+      "id": "U08",
+      "faction": "union",
+      "name": "잉가 달",
+      "role": "돌격",
+      "weapon": "spear",
+      "gear": "pouches",
+      "signature": "c9a15e6c",
+      "triangles": 4725,
+      "parts": 101,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 275,
+        "atk": 108,
+        "defense": 0.184,
+        "rng": 2,
+        "mov": 2,
+        "spd": 208,
+        "cost": 215
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U08.webp",
+      "token": "territos/v17/tokens/U08.webp",
+      "portraitHash": "88380e32ae41801ffb7d76f9dd996dab5ce01b5a6c06e3d73a163f1ca87bdbf6",
+      "tokenHash": "122680e44052f9debda8cb20231834f46cdd66ec2044f40b04eef82c69d6987c",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U09": {
+      "id": "U09",
+      "faction": "union",
+      "name": "클라라 볼프",
+      "role": "화력",
+      "weapon": "sniper",
+      "gear": "scope",
+      "signature": "06a8301c",
+      "triangles": 5248,
+      "parts": 112,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 175,
+        "atk": 136,
+        "defense": 0.072,
+        "rng": 4,
+        "mov": 2,
+        "spd": 146,
+        "cost": 245
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U09.webp",
+      "token": "territos/v17/tokens/U09.webp",
+      "portraitHash": "d2febb98f19d173f5da552d51b7d354d04ef513276b90bbc0bbb869e1b8a6dc3",
+      "tokenHash": "51f56ec3baf674089320bc0da1a5599551a91a2121e127abf938acfe4d84559b",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U10": {
+      "id": "U10",
+      "faction": "union",
+      "name": "마테오 레온",
+      "role": "화력",
+      "weapon": "minigun",
+      "gear": "ammo",
+      "signature": "5693c1b5",
+      "triangles": 5308,
+      "parts": 115,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 280,
+        "atk": 118,
+        "defense": 0.176,
+        "rng": 2,
+        "mov": 2,
+        "spd": 256,
+        "cost": 220
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U10.webp",
+      "token": "territos/v17/tokens/U10.webp",
+      "portraitHash": "e3ade9dfd81407322986197ab1af6a8a5e433a45a1027b7c7232f558a080bfad",
+      "tokenHash": "80d49725f1aa48d0cba2dc5529a7a9e960a133cd14cdb476ea37012199a7424f",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U11": {
+      "id": "U11",
+      "faction": "union",
+      "name": "린 메이전",
+      "role": "화력",
+      "weapon": "mortar",
+      "gear": "mortar",
+      "signature": "d91db7fb",
+      "triangles": 4960,
+      "parts": 113,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C02"
+      ],
+      "stats": {
+        "hp": 210,
+        "atk": 162,
+        "defense": 0.112,
+        "rng": 3,
+        "mov": 1,
+        "spd": 114,
+        "cost": 225
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U11.webp",
+      "token": "territos/v17/tokens/U11.webp",
+      "portraitHash": "e1989cb2f61584b3887aebea0b1e5769982ec91a91ca1d2d931523a335765fc7",
+      "tokenHash": "2a7decd3e82d9771f44912eaa13d5d3ec1dc22bc5fb83296e0651eab1ee62e0d",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U12": {
+      "id": "U12",
+      "faction": "union",
+      "name": "사미르 알리",
+      "role": "화력",
+      "weapon": "railgun",
+      "gear": "battery",
+      "signature": "476366ec",
+      "triangles": 5740,
+      "parts": 121,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 190,
+        "atk": 150,
+        "defense": 0.088,
+        "rng": 3,
+        "mov": 2,
+        "spd": 176,
+        "cost": 230
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U12.webp",
+      "token": "territos/v17/tokens/U12.webp",
+      "portraitHash": "615e9fedfb6dddf0edecdfdb9663e6647bad9b8133cdcd95e15761bb9f7db7fa",
+      "tokenHash": "a9d06fb66aae62186efeafd17332ac906a0273dcf0d51f6c7c8718f81a6d63db",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U13": {
+      "id": "U13",
+      "faction": "union",
+      "name": "니아 키마니",
+      "role": "제어",
+      "weapon": "designator",
+      "gear": "antenna",
+      "signature": "30000110",
+      "triangles": 5696,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FU01",
+        "SU01"
+      ],
+      "stats": {
+        "hp": 215,
+        "atk": 91,
+        "defense": 0.096,
+        "rng": 3,
+        "mov": 3,
+        "spd": 186,
+        "cost": 220
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U13.webp",
+      "token": "territos/v17/tokens/U13.webp",
+      "portraitHash": "7c2e0b80be7d0187f82788df1f46e8e549d77ddb85c2379e308ee65d657ba3d5",
+      "tokenHash": "986cfca1bd5b5c383630f72a11b82c016d953c2119c937a2ea9135f1f91e95df",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U14": {
+      "id": "U14",
+      "faction": "union",
+      "name": "파리드 아민",
+      "role": "제어",
+      "weapon": "magnet",
+      "gear": "coil",
+      "signature": "c0d222c2",
+      "triangles": 5296,
+      "parts": 115,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 295,
+        "atk": 89,
+        "defense": 0.2,
+        "rng": 2,
+        "mov": 2,
+        "spd": 156,
+        "cost": 190
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U14.webp",
+      "token": "territos/v17/tokens/U14.webp",
+      "portraitHash": "a46b9e341a3d889f58a83764b0cfbd6d3c6e4b73ff60df0ec8ee81017b5264fc",
+      "tokenHash": "3f47829776d9ab73e9b9c1f5d795e33da5052fb178e2628bcea812078775c175",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U15": {
+      "id": "U15",
+      "faction": "union",
+      "name": "알마 세라노",
+      "role": "제어",
+      "weapon": "terminal",
+      "gear": "antenna",
+      "signature": "f14d9d14",
+      "triangles": 5280,
+      "parts": 113,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 190,
+        "atk": 84,
+        "defense": 0.08,
+        "rng": 3,
+        "mov": 3,
+        "spd": 218,
+        "cost": 145
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U15.webp",
+      "token": "territos/v17/tokens/U15.webp",
+      "portraitHash": "3bcd19435f91dcc4b1527c642e353bbaace40b66a46b44707f9edb8ed97665ab",
+      "tokenHash": "06e0b5566dda8a120bf961aeb0ce31d7e303404f129093648f648d4e636e0f49",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U16": {
+      "id": "U16",
+      "faction": "union",
+      "name": "쩐 민득",
+      "role": "제어",
+      "weapon": "detector",
+      "gear": "scanner",
+      "signature": "9c20fcc5",
+      "triangles": 5192,
+      "parts": 110,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 235,
+        "atk": 96,
+        "defense": 0.136,
+        "rng": 2,
+        "mov": 3,
+        "spd": 198,
+        "cost": 170
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U16.webp",
+      "token": "territos/v17/tokens/U16.webp",
+      "portraitHash": "2d552330d43cd65e31e5b0832ebdbcaf121410e1ad591605640705b3234b3e24",
+      "tokenHash": "5f45efdbb483eb09f7d4e3539d710f7700d48209d8c6d5b1cbd9422bb8e042b6",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U17": {
+      "id": "U17",
+      "faction": "union",
+      "name": "노라 베넷",
+      "role": "지원",
+      "weapon": "medtool",
+      "gear": "medic",
+      "signature": "c3e05faa",
+      "triangles": 5480,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C06",
+        "SU02"
+      ],
+      "stats": {
+        "hp": 205,
+        "atk": 61,
+        "defense": 0.12,
+        "rng": 2,
+        "mov": 3,
+        "spd": 196,
+        "cost": 165
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U17.webp",
+      "token": "territos/v17/tokens/U17.webp",
+      "portraitHash": "9c63667b0a507e76287a26ac407b8af62ecd6bbf1ccfacc70491983aecca64e0",
+      "tokenHash": "4bb9a1cd6ba67b4002c752e284c43a25331c6baff58e5a7d8eb6396daad7f03f",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U18": {
+      "id": "U18",
+      "faction": "union",
+      "name": "엘리 아사레",
+      "role": "지원",
+      "weapon": "projector",
+      "gear": "battery",
+      "signature": "3db7289a",
+      "triangles": 5280,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 250,
+        "atk": 73,
+        "defense": 0.168,
+        "rng": 2,
+        "mov": 2,
+        "spd": 166,
+        "cost": 185
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U18.webp",
+      "token": "territos/v17/tokens/U18.webp",
+      "portraitHash": "91999e487662697e3d8a1f0c5272765ad594f80a29aa87c7ed6a36bc66857cc9",
+      "tokenHash": "abb1d2bf92e383fe4bcb10c4c09cdf8958788a132a8b337dbf1437deda3de28c",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U19": {
+      "id": "U19",
+      "faction": "union",
+      "name": "마르타 노박",
+      "role": "지원",
+      "weapon": "terminal",
+      "gear": "repair",
+      "signature": "a79399aa",
+      "triangles": 4960,
+      "parts": 113,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 270,
+        "atk": 71,
+        "defense": 0.192,
+        "rng": 2,
+        "mov": 2,
+        "spd": 182,
+        "cost": 155
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U19.webp",
+      "token": "territos/v17/tokens/U19.webp",
+      "portraitHash": "352eb92552af1abc8bb0c04df74910f68dc35b28e744e2678c8f1bb7bd2e3071",
+      "tokenHash": "6263be8432f065225b55878bb9a1950f8ffd313e0cc0d866a1fd296f60833395",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "U20": {
+      "id": "U20",
+      "faction": "union",
+      "name": "뤼크 모렐",
+      "role": "지원",
+      "weapon": "pistol",
+      "gear": "coat",
+      "signature": "e5857f15",
+      "triangles": 5028,
+      "parts": 116,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FU01"
+      ],
+      "stats": {
+        "hp": 235,
+        "atk": 99,
+        "defense": 0.152,
+        "rng": 2,
+        "mov": 3,
+        "spd": 216,
+        "cost": 200
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/U20.webp",
+      "token": "territos/v17/tokens/U20.webp",
+      "portraitHash": "046214602bd15e4394c87d7cd4602a7b218cd0991898be72743196aa049e87ad",
+      "tokenHash": "da443a39dd2d6f39bd695181e18e9b7f3092ac6868b1104c7bfff9eb0b855336",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B01": {
+      "id": "B01",
+      "faction": "black_comet",
+      "name": "통뼈",
+      "role": "수호",
+      "weapon": "scrapshield",
+      "gear": "pistons",
+      "signature": "249a77a3",
+      "triangles": 4936,
+      "parts": 107,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 485,
+        "atk": 115,
+        "defense": 0.35,
+        "rng": 1,
+        "mov": 2,
+        "spd": 138,
+        "cost": 195
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/B01.webp",
+      "token": "territos/v17/tokens/B01.webp",
+      "portraitHash": "790c82d06c00253786ac163d457c056eea68b80e6d1f26bbe48d8bf1b5f715bd",
+      "tokenHash": "1fafcf7a6703d37e6eb1f133568648cc120b618bbde723135e8cc225bc5c8178",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B02": {
+      "id": "B02",
+      "faction": "black_comet",
+      "name": "누더기",
+      "role": "수호",
+      "weapon": "claw",
+      "gear": "winch",
+      "signature": "0a125eb5",
+      "triangles": 6012,
+      "parts": 129,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 395,
+        "atk": 87,
+        "defense": 0.31,
+        "rng": 1,
+        "mov": 3,
+        "spd": 144,
+        "cost": 180
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/B02.webp",
+      "token": "territos/v17/tokens/B02.webp",
+      "portraitHash": "a6b77e9df4b8569d09b295ca91d2df6800796cf3ae2db586df952721270fd71d",
+      "tokenHash": "7a7b90727ee6a8a397c88dbb80ecc66edf01b9ac2f4c6485ec7358f54312fc05",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B03": {
+      "id": "B03",
+      "faction": "black_comet",
+      "name": "콧김",
+      "role": "수호",
+      "weapon": "staff",
+      "gear": "boiler",
+      "signature": "ea25a596",
+      "triangles": 5384,
+      "parts": 122,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C08"
+      ],
+      "stats": {
+        "hp": 440,
+        "atk": 119,
+        "defense": 0.25,
+        "rng": 2,
+        "mov": 2,
+        "spd": 162,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/B03.webp",
+      "token": "territos/v17/tokens/B03.webp",
+      "portraitHash": "83085ce25f1ad5f77c0ddf642ef720cd6ffdecdf04e61d8cfb1652f0664127d5",
+      "tokenHash": "d55424c1d061fc588d92ca4f89da673a779b2b6120b9a7524a02d39b44f9f1e9",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B04": {
+      "id": "B04",
+      "faction": "black_comet",
+      "name": "큰입",
+      "role": "수호",
+      "weapon": "baton",
+      "gear": "speaker",
+      "signature": "4d507f14",
+      "triangles": 4900,
+      "parts": 105,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C04"
+      ],
+      "stats": {
+        "hp": 400,
+        "atk": 127,
+        "defense": 0.29,
+        "rng": 1,
+        "mov": 3,
+        "spd": 190,
+        "cost": 185
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/B04.webp",
+      "token": "territos/v17/tokens/B04.webp",
+      "portraitHash": "ab8e42c66182041762dea0fcb1e5237a1774b10a20552ebd319d7e6323b367da",
+      "tokenHash": "969481d3acf3b2a6379e512cada26754cc4507d6fea7f669dd70e95efa3c0397",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B05": {
+      "id": "B05",
+      "faction": "black_comet",
+      "name": "왕손",
+      "role": "돌격",
+      "weapon": "rivet",
+      "gear": "frame",
+      "signature": "9c0454da",
+      "triangles": 5504,
+      "parts": 121,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C01"
+      ],
+      "stats": {
+        "hp": 350,
+        "atk": 164,
+        "defense": 0.16,
+        "rng": 1,
+        "mov": 3,
+        "spd": 204,
+        "cost": 235
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B05.webp",
+      "token": "territos/v17/tokens/B05.webp",
+      "portraitHash": "7da5252842655569142d375a786ffbb255997490dfddad710820523ac8e65255",
+      "tokenHash": "1f1b235c2c245ac25809a3c7ff01081641abe5665dde48b04ee434a03bfbc04d",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B06": {
+      "id": "B06",
+      "faction": "black_comet",
+      "name": "히죽",
+      "role": "돌격",
+      "weapon": "shears",
+      "gear": "spiderlegs",
+      "signature": "b9eb5962",
+      "triangles": 5348,
+      "parts": 119,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C03"
+      ],
+      "stats": {
+        "hp": 270,
+        "atk": 143,
+        "defense": 0.08,
+        "rng": 1,
+        "mov": 4,
+        "spd": 284,
+        "cost": 180
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B06.webp",
+      "token": "territos/v17/tokens/B06.webp",
+      "portraitHash": "4311bb944395c92c0c08aded737bcdadf1ff7927381e796efe819fad3d18c317",
+      "tokenHash": "f1a240ad871a6bb7672882fbf1e08f72c5448aaf67fb58045db0750898789b3a",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B07": {
+      "id": "B07",
+      "faction": "black_comet",
+      "name": "장다리",
+      "role": "돌격",
+      "weapon": "spear",
+      "gear": "stiltlegs",
+      "signature": "36478c16",
+      "triangles": 5937,
+      "parts": 127,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FB01"
+      ],
+      "stats": {
+        "hp": 290,
+        "atk": 138,
+        "defense": 0.14,
+        "rng": 2,
+        "mov": 3,
+        "spd": 242,
+        "cost": 190
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B07.webp",
+      "token": "territos/v17/tokens/B07.webp",
+      "portraitHash": "5fa812071b65209337fe56ad5c156eec5dbbb58a67732a9e8e8b02c36596ef14",
+      "tokenHash": "2e765de94cade00d8e303b85ae8fe6f46cfd77637df35bb6580a5f7057740585",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B08": {
+      "id": "B08",
+      "faction": "black_comet",
+      "name": "성깔",
+      "role": "돌격",
+      "weapon": "piston",
+      "gear": "engine",
+      "signature": "d573c1cb",
+      "triangles": 6100,
+      "parts": 134,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "SB01"
+      ],
+      "stats": {
+        "hp": 350,
+        "atk": 181,
+        "defense": 0.12,
+        "rng": 1,
+        "mov": 3,
+        "spd": 180,
+        "cost": 215
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B08.webp",
+      "token": "territos/v17/tokens/B08.webp",
+      "portraitHash": "ff9154176e270e52e4d0fa823a640b5ebac4791227440653fbe6615d980384e0",
+      "tokenHash": "99c3c69db92a3cccaf92867532effecf14d8aa4016f39d86e04114af5696f21f",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B09": {
+      "id": "B09",
+      "faction": "black_comet",
+      "name": "돌부처",
+      "role": "화력",
+      "weapon": "scrapsniper",
+      "gear": "brace",
+      "signature": "ddfccbd9",
+      "triangles": 5268,
+      "parts": 116,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 200,
+        "atk": 182,
+        "defense": 0.07,
+        "rng": 4,
+        "mov": 1,
+        "spd": 122,
+        "cost": 235
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B09.webp",
+      "token": "territos/v17/tokens/B09.webp",
+      "portraitHash": "88d07b46969b4cb6e068ccb3a9c70d5ea938ad848cdcb631fb674a75611bd2f1",
+      "tokenHash": "4ff3657389b734f5d31f839da47c88b79fc72266a06eb683c3447fd6472000ec",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B10": {
+      "id": "B10",
+      "faction": "black_comet",
+      "name": "납작코",
+      "role": "돌격",
+      "weapon": "shotguns",
+      "gear": "ammo",
+      "signature": "9fda0a04",
+      "triangles": 5584,
+      "parts": 119,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 330,
+        "atk": 190,
+        "defense": 0.16,
+        "rng": 1,
+        "mov": 3,
+        "spd": 236,
+        "cost": 195
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B10.webp",
+      "token": "territos/v17/tokens/B10.webp",
+      "portraitHash": "f67dbaedf2c0103c38755c53b2e36707ecaa1f925c69463d10ef494357809caf",
+      "tokenHash": "807d4db40bb8c00ede9a3bfc7d8b1b920c53948ab329b18dba5978d06edf27e9",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B11": {
+      "id": "B11",
+      "faction": "black_comet",
+      "name": "뻥쟁이",
+      "role": "화력",
+      "weapon": "mortar",
+      "gear": "scrapcannon",
+      "signature": "2ebae0a8",
+      "triangles": 5540,
+      "parts": 126,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FB02"
+      ],
+      "stats": {
+        "hp": 320,
+        "atk": 215,
+        "defense": 0.19,
+        "rng": 3,
+        "mov": 1,
+        "spd": 108,
+        "cost": 245
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B11.webp",
+      "token": "territos/v17/tokens/B11.webp",
+      "portraitHash": "ed8d886ee2ed72f1b37872726939b7ac460a69b719051f1bbd4c526f123bb06e",
+      "tokenHash": "e3f73cc609f794520bac31be0c70a4e7a15f053e67a7c38a24f61c8e6567d415",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B12": {
+      "id": "B12",
+      "faction": "black_comet",
+      "name": "까칠",
+      "role": "화력",
+      "weapon": "coilgun",
+      "gear": "coil",
+      "signature": "e5ffcc86",
+      "triangles": 5732,
+      "parts": 119,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 245,
+        "atk": 155,
+        "defense": 0.1,
+        "rng": 3,
+        "mov": 2,
+        "spd": 230,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B12.webp",
+      "token": "territos/v17/tokens/B12.webp",
+      "portraitHash": "d4eda4d979956668c82ea85e5e4fc8ed9b3cfec65bbc86f211cb441a52bc685b",
+      "tokenHash": "03764b14692f3df69f3f201e034ffb11ed09a3be70b4c2a4159e1ebfed7e09b9",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B13": {
+      "id": "B13",
+      "faction": "black_comet",
+      "name": "거머리",
+      "role": "제어",
+      "weapon": "hook",
+      "gear": "winch",
+      "signature": "47a03174",
+      "triangles": 5112,
+      "parts": 108,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FB01"
+      ],
+      "stats": {
+        "hp": 370,
+        "atk": 128,
+        "defense": 0.21,
+        "rng": 2,
+        "mov": 2,
+        "spd": 188,
+        "cost": 195
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B13.webp",
+      "token": "territos/v17/tokens/B13.webp",
+      "portraitHash": "01252ac3cb21773be27e544e7486789012c0552abec16afd8ceb06f9cc7efac3",
+      "tokenHash": "9d6d59083a3e7f1951c13e3ef0faeb86fb2e52d6d685aea0bbb264f9088851d8",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B14": {
+      "id": "B14",
+      "faction": "black_comet",
+      "name": "잔챙이",
+      "role": "제어",
+      "weapon": "trap",
+      "gear": "spiderlegs",
+      "signature": "bab2412d",
+      "triangles": 5512,
+      "parts": 122,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FB02",
+        "SB02"
+      ],
+      "stats": {
+        "hp": 235,
+        "atk": 98,
+        "defense": 0.13,
+        "rng": 2,
+        "mov": 4,
+        "spd": 218,
+        "cost": 245
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B14.webp",
+      "token": "territos/v17/tokens/B14.webp",
+      "portraitHash": "8046873293f377a3e0d9c06c5c822e1247420ee4b83473cc8a6d6d22804fe541",
+      "tokenHash": "0794146fea0c851a6e5889515b2633c1d46b2dd549bf175cb46d17aeaf17f0b7",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B15": {
+      "id": "B15",
+      "faction": "black_comet",
+      "name": "입방정",
+      "role": "제어",
+      "weapon": "radio",
+      "gear": "radio",
+      "signature": "d6f0fe67",
+      "triangles": 5944,
+      "parts": 124,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 260,
+        "atk": 112,
+        "defense": 0.15,
+        "rng": 3,
+        "mov": 3,
+        "spd": 190,
+        "cost": 160
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B15.webp",
+      "token": "territos/v17/tokens/B15.webp",
+      "portraitHash": "b73460a6b501840750e3a7b84bbc36618947fce1bc1d22213e8d2052c8fd7a66",
+      "tokenHash": "a867bf60236baccfb123ae67612126a7145aa78a48d4410b97b68f34e9ac3809",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B16": {
+      "id": "B16",
+      "faction": "black_comet",
+      "name": "뺀질이",
+      "role": "제어",
+      "weapon": "pistol",
+      "gear": "scope",
+      "signature": "ca355490",
+      "triangles": 5428,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 220,
+        "atk": 139,
+        "defense": 0.08,
+        "rng": 3,
+        "mov": 3,
+        "spd": 160,
+        "cost": 165
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B16.webp",
+      "token": "territos/v17/tokens/B16.webp",
+      "portraitHash": "6f91bf34a14cdeb951bdbb86a25b072208b3ef2cc836bd863461e98c45cd1723",
+      "tokenHash": "10ddb6c542c6f01de4e49e82b630962d3b64150a26db6c430055ebb1f309b336",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B17": {
+      "id": "B17",
+      "faction": "black_comet",
+      "name": "잔소리",
+      "role": "지원",
+      "weapon": "repairtool",
+      "gear": "repair",
+      "signature": "c754357f",
+      "triangles": 5384,
+      "parts": 120,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 300,
+        "atk": 86,
+        "defense": 0.19,
+        "rng": 2,
+        "mov": 3,
+        "spd": 184,
+        "cost": 160
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B17.webp",
+      "token": "territos/v17/tokens/B17.webp",
+      "portraitHash": "08aa628d8a4e3b0fcc08e6aaf758997f3ebb4522fdc929d149ade05f0a69772e",
+      "tokenHash": "fc50a09a21b53dfe251a4dae3c027d64c3403779f34882a49b4da3f34861c1b5",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B18": {
+      "id": "B18",
+      "faction": "black_comet",
+      "name": "약팔이",
+      "role": "지원",
+      "weapon": "dart",
+      "gear": "pump",
+      "signature": "8b1275cf",
+      "triangles": 5332,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C05"
+      ],
+      "stats": {
+        "hp": 280,
+        "atk": 101,
+        "defense": 0.13,
+        "rng": 2,
+        "mov": 3,
+        "spd": 220,
+        "cost": 170
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B18.webp",
+      "token": "territos/v17/tokens/B18.webp",
+      "portraitHash": "638d630116364c3b4753ece0eefc17c386d12d2b79c8a96036c53a8b8fdc1cce",
+      "tokenHash": "d700e298c882858462a3d3ab2ab2f668c4ccf49787d9fce83a5b35c6744b473a",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B19": {
+      "id": "B19",
+      "faction": "black_comet",
+      "name": "딴죽",
+      "role": "지원",
+      "weapon": "terminal",
+      "gear": "scanner",
+      "signature": "a96c056f",
+      "triangles": 5448,
+      "parts": 118,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 240,
+        "atk": 110,
+        "defense": 0.14,
+        "rng": 3,
+        "mov": 2,
+        "spd": 202,
+        "cost": 155
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B19.webp",
+      "token": "territos/v17/tokens/B19.webp",
+      "portraitHash": "0aec06b3fb32142d3951b8cbab3cf5371cfc466a8052b857fa018683fa1080c4",
+      "tokenHash": "2bc7717b7b47cd202f8f9fd9102da587b36dafb2aa70ac577c9a669ef62657c5",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "B20": {
+      "id": "B20",
+      "faction": "black_comet",
+      "name": "짠돌이",
+      "role": "지원",
+      "weapon": "claw",
+      "gear": "battery",
+      "signature": "79bf2fde",
+      "triangles": 5396,
+      "parts": 120,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 345,
+        "atk": 108,
+        "defense": 0.22,
+        "rng": 2,
+        "mov": 2,
+        "spd": 142,
+        "cost": 165
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/B20.webp",
+      "token": "territos/v17/tokens/B20.webp",
+      "portraitHash": "c2a1ca499d75d7b47abb9c9d7dbacde795ee0f2f0c3a868d55a280b96d933523",
+      "tokenHash": "87fa25525405f82e7b6b0c88d7071d956f34252a60393b776fe0ddd1ad8849a8",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A01": {
+      "id": "A01",
+      "faction": "astra",
+      "name": "아르바녹",
+      "role": "수호",
+      "weapon": "shield",
+      "gear": "rootarmor",
+      "signature": "f9e187b7",
+      "triangles": 5884,
+      "parts": 140,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FA02"
+      ],
+      "stats": {
+        "hp": 480,
+        "atk": 66.5,
+        "defense": 0.37,
+        "rng": 1,
+        "mov": 2,
+        "spd": 124,
+        "cost": 225
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/A01.webp",
+      "token": "territos/v17/tokens/A01.webp",
+      "portraitHash": "f568fe309958a65bf4123466795e301434de83272ccec16ab3e481fe5ff1bcaa",
+      "tokenHash": "1d13e8023d1b01934312f0dedfe89bd62d064b00ef083b50800db6dc852e15c2",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A02": {
+      "id": "A02",
+      "faction": "astra",
+      "name": "베실리아",
+      "role": "수호",
+      "weapon": "bracelets",
+      "gear": "barrier",
+      "signature": "c7f64c0c",
+      "triangles": 5712,
+      "parts": 131,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 400,
+        "atk": 83,
+        "defense": 0.28,
+        "rng": 1,
+        "mov": 3,
+        "spd": 160,
+        "cost": 200
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/A02.webp",
+      "token": "territos/v17/tokens/A02.webp",
+      "portraitHash": "596b8da4c77e030b892bb059deb4c2a5473219b0310f47fe59a1774b9ac6338c",
+      "tokenHash": "a6cf0a46a0e09f9e196bef6375199bb9086847d774a35992d33d1c35af61bb9d",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A03": {
+      "id": "A03",
+      "faction": "astra",
+      "name": "오르사네온",
+      "role": "수호",
+      "weapon": "radiator",
+      "gear": "halo",
+      "signature": "49cfe4f3",
+      "triangles": 5680,
+      "parts": 130,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 450,
+        "atk": 115,
+        "defense": 0.23,
+        "rng": 3,
+        "mov": 2,
+        "spd": 140,
+        "cost": 215
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/A03.webp",
+      "token": "territos/v17/tokens/A03.webp",
+      "portraitHash": "062908ad17f5c1b2f4265fa2daecd1dd811b6e631523556b4a1eb54d9882cd53",
+      "tokenHash": "7e9743671c860063fe29b1ce40422b4163370ed2c1e55dfc76dc0826282f027b",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A04": {
+      "id": "A04",
+      "faction": "astra",
+      "name": "세르카엘",
+      "role": "수호",
+      "weapon": "curvedblade",
+      "gear": "rootcable",
+      "signature": "c68486dc",
+      "triangles": 5970,
+      "parts": 132,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 430,
+        "atk": 110,
+        "defense": 0.27,
+        "rng": 1,
+        "mov": 3,
+        "spd": 180,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "territos/v17/portraits/A04.webp",
+      "token": "territos/v17/tokens/A04.webp",
+      "portraitHash": "1ea1ed836cc60c35f5fc56fd9cc2f17674f09f8c4d78e1be15f06525a28c4231",
+      "tokenHash": "8f65185f769290031857cbc40c3a67665ff0da0be6f89cfe3c54596cb5e43a40",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A05": {
+      "id": "A05",
+      "faction": "astra",
+      "name": "루네비르",
+      "role": "돌격",
+      "weapon": "twin",
+      "gear": "leafmantle",
+      "signature": "01b54b3d",
+      "triangles": 5556,
+      "parts": 132,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "SA01"
+      ],
+      "stats": {
+        "hp": 275,
+        "atk": 148,
+        "defense": 0.14,
+        "rng": 1,
+        "mov": 4,
+        "spd": 262,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A05.webp",
+      "token": "territos/v17/tokens/A05.webp",
+      "portraitHash": "ebb7083d5a10bed39b8afbfebee6fbae43efbbd027c1ff9fb6bcb1b608e91d2a",
+      "tokenHash": "569a07982af3042eff012872682c7d88df674765d173ceef608ce398c31ad985",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A06": {
+      "id": "A06",
+      "faction": "astra",
+      "name": "타르마에스",
+      "role": "돌격",
+      "weapon": "spear",
+      "gear": "leafmantle",
+      "signature": "30f8bfc1",
+      "triangles": 5361,
+      "parts": 125,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 310,
+        "atk": 143,
+        "defense": 0.17,
+        "rng": 2,
+        "mov": 3,
+        "spd": 196,
+        "cost": 230
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A06.webp",
+      "token": "territos/v17/tokens/A06.webp",
+      "portraitHash": "597b90cc350431707a562902d61d09f3bd70cb500e71d878cacea9aee1b7b39d",
+      "tokenHash": "94e1a57c5b1d1c8b3760f193cf738fb6a19cd653c0b826e9474a0a3e5c8b37b9",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A07": {
+      "id": "A07",
+      "faction": "astra",
+      "name": "이브락",
+      "role": "돌격",
+      "weapon": "knotfist",
+      "gear": "rootarmor",
+      "signature": "8928ace0",
+      "triangles": 5996,
+      "parts": 145,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C04"
+      ],
+      "stats": {
+        "hp": 380,
+        "atk": 157,
+        "defense": 0.24,
+        "rng": 1,
+        "mov": 2,
+        "spd": 170,
+        "cost": 200
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A07.webp",
+      "token": "territos/v17/tokens/A07.webp",
+      "portraitHash": "e38712d27e8d756afecd6fbb5fad98f3af7bb67f55e7538cc5adb971dd0c6c8a",
+      "tokenHash": "2dfba3441125960297947d2370ea9f1e69d68ea95e3bcf136d589fcb8d2a3cc2",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A08": {
+      "id": "A08",
+      "faction": "astra",
+      "name": "나이세라",
+      "role": "돌격",
+      "weapon": "halberd",
+      "gear": "cape",
+      "signature": "26423b94",
+      "triangles": 5446,
+      "parts": 129,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 330,
+        "atk": 130,
+        "defense": 0.19,
+        "rng": 2,
+        "mov": 2,
+        "spd": 232,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A08.webp",
+      "token": "territos/v17/tokens/A08.webp",
+      "portraitHash": "ecce8f346237ca127791423b68513bf3b341539bcbdb93376e56983d53d14a66",
+      "tokenHash": "2cf9f7a93c709e3dad5f4a3fc991b81c34766e16322f8ad603bb96f3a89fbdf3",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A09": {
+      "id": "A09",
+      "faction": "astra",
+      "name": "엘루미안",
+      "role": "화력",
+      "weapon": "bow",
+      "gear": "scope",
+      "signature": "45f420f7",
+      "triangles": 6144,
+      "parts": 134,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 225,
+        "atk": 154,
+        "defense": 0.11,
+        "rng": 4,
+        "mov": 2,
+        "spd": 198,
+        "cost": 240
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A09.webp",
+      "token": "territos/v17/tokens/A09.webp",
+      "portraitHash": "c1d7b1dce61f2cc67ad3765f0003948e38489678cdbf95d8f34610e208fade2b",
+      "tokenHash": "2e3ab5d4866b0838371892f8c11004aae7b45438a9857387a6dfbb84abd90498",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A10": {
+      "id": "A10",
+      "faction": "astra",
+      "name": "바르카논",
+      "role": "화력",
+      "weapon": "mortar",
+      "gear": "woodcannon",
+      "signature": "821627d2",
+      "triangles": 5816,
+      "parts": 138,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C02"
+      ],
+      "stats": {
+        "hp": 360,
+        "atk": 187,
+        "defense": 0.24,
+        "rng": 3,
+        "mov": 1,
+        "spd": 114,
+        "cost": 235
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A10.webp",
+      "token": "territos/v17/tokens/A10.webp",
+      "portraitHash": "978a5955c679a1640c8459ddb036185303227142034acb5f63ba386ff2087bf2",
+      "tokenHash": "574bffdf7df23b7ea0eb6e685a97013cc816ce6f8e1f17a2bce52101bfb6edf3",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A11": {
+      "id": "A11",
+      "faction": "astra",
+      "name": "시아레트",
+      "role": "화력",
+      "weapon": "disc",
+      "gear": "leafmantle",
+      "signature": "d1c7f1a5",
+      "triangles": 5504,
+      "parts": 127,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "SA02"
+      ],
+      "stats": {
+        "hp": 240,
+        "atk": 135,
+        "defense": 0.14,
+        "rng": 2,
+        "mov": 3,
+        "spd": 244,
+        "cost": 175
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A11.webp",
+      "token": "territos/v17/tokens/A11.webp",
+      "portraitHash": "b2b84a752b29e5a109e93626579d7410316b8a4f651f628ddd576f9f36285b08",
+      "tokenHash": "9d2a86340d95a22922a413e8b12e5c9378b872a53ef11be2802bfd4725c8b384",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A12": {
+      "id": "A12",
+      "faction": "astra",
+      "name": "노르에실",
+      "role": "화력",
+      "weapon": "lance",
+      "gear": "lens",
+      "signature": "1eb68c7f",
+      "triangles": 6188,
+      "parts": 135,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 250,
+        "atk": 170,
+        "defense": 0.12,
+        "rng": 3,
+        "mov": 2,
+        "spd": 156,
+        "cost": 225
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A12.webp",
+      "token": "territos/v17/tokens/A12.webp",
+      "portraitHash": "133d95f837b039419820005cb5f8e577b4438acfc9aa74650e6cf0bd42372bf5",
+      "tokenHash": "99709593d8d6aee0a5e5cf09654683ecbd5dc281d841ebccf7ca956f89958644",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A13": {
+      "id": "A13",
+      "faction": "astra",
+      "name": "메르바인",
+      "role": "제어",
+      "weapon": "rootstaff",
+      "gear": "rootpods",
+      "signature": "004b97e7",
+      "triangles": 5652,
+      "parts": 134,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C05",
+        "FA02"
+      ],
+      "stats": {
+        "hp": 285,
+        "atk": 103,
+        "defense": 0.21,
+        "rng": 2,
+        "mov": 3,
+        "spd": 178,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A13.webp",
+      "token": "territos/v17/tokens/A13.webp",
+      "portraitHash": "db4549f8df3417e93235593e75bba0e76b51baf05a91229fd1638bf38d36530b",
+      "tokenHash": "829699f80d240a347a986f978ca8f5b6ae63e77a374fcc11d4da8e48a69acb58",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A14": {
+      "id": "A14",
+      "faction": "astra",
+      "name": "에사리엘",
+      "role": "제어",
+      "weapon": "prism",
+      "gear": "barrier",
+      "signature": "08079d70",
+      "triangles": 5744,
+      "parts": 132,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 260,
+        "atk": 105,
+        "defense": 0.14,
+        "rng": 3,
+        "mov": 2,
+        "spd": 204,
+        "cost": 185
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A14.webp",
+      "token": "territos/v17/tokens/A14.webp",
+      "portraitHash": "5fa727625c79a86c3e9c9f820a03186f77190d361a8adcc697eabe8638607360",
+      "tokenHash": "34336f82a501022c42513c11906b10f4d363e81b639d8192d2c8d51009feff10",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A15": {
+      "id": "A15",
+      "faction": "astra",
+      "name": "카르에바",
+      "role": "제어",
+      "weapon": "staff",
+      "gear": "halo",
+      "signature": "84c73037",
+      "triangles": 5612,
+      "parts": 129,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 360,
+        "atk": 111,
+        "defense": 0.24,
+        "rng": 2,
+        "mov": 2,
+        "spd": 150,
+        "cost": 195
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A15.webp",
+      "token": "territos/v17/tokens/A15.webp",
+      "portraitHash": "a70bdf8eaa34f9c4147c310c74b4d5290b2ad6ec99ec60c784c8410172d0962c",
+      "tokenHash": "75db71121106ede33baa14a71757748970f3616c7abc2727041fd17307a3e454",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A16": {
+      "id": "A16",
+      "faction": "astra",
+      "name": "로에니크",
+      "role": "제어",
+      "weapon": "dualstaff",
+      "gear": "leafmantle",
+      "signature": "0254f49e",
+      "triangles": 5408,
+      "parts": 127,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09"
+      ],
+      "stats": {
+        "hp": 230,
+        "atk": 119,
+        "defense": 0.1,
+        "rng": 3,
+        "mov": 3,
+        "spd": 226,
+        "cost": 150
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A16.webp",
+      "token": "territos/v17/tokens/A16.webp",
+      "portraitHash": "db6ad4b8abaf3bfc1a6f3e28cf735e36c61e89b46341035b48b7401ea9f381e3",
+      "tokenHash": "fcc9a3656b173c2eb82fb5665161a34929974a977d8d672ed6eff6b7cd554097",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A17": {
+      "id": "A17",
+      "faction": "astra",
+      "name": "아일메라",
+      "role": "지원",
+      "weapon": "seed",
+      "gear": "cape",
+      "signature": "9efe4530",
+      "triangles": 6028,
+      "parts": 139,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C06",
+        "FA01"
+      ],
+      "stats": {
+        "hp": 245,
+        "atk": 76,
+        "defense": 0.16,
+        "rng": 2,
+        "mov": 3,
+        "spd": 172,
+        "cost": 180
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A17.webp",
+      "token": "territos/v17/tokens/A17.webp",
+      "portraitHash": "90b0f9dec0accfdfd30b3d547951778666d168ee9cee7b55f6c65d47183f2ef2",
+      "tokenHash": "b62fc5d3e0404d3b088bac10b41ae6b0746a41db4dc5464cd519345a6f561e43",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A18": {
+      "id": "A18",
+      "faction": "astra",
+      "name": "벨루가스",
+      "role": "지원",
+      "weapon": "lattice",
+      "gear": "rootarmor",
+      "signature": "a3208642",
+      "triangles": 6028,
+      "parts": 143,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C07"
+      ],
+      "stats": {
+        "hp": 390,
+        "atk": 85,
+        "defense": 0.27,
+        "rng": 2,
+        "mov": 2,
+        "spd": 130,
+        "cost": 190
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A18.webp",
+      "token": "territos/v17/tokens/A18.webp",
+      "portraitHash": "0f46b85534e7755a06a26234ca9846b053ac58fea4c382802cbb6786af1e12b9",
+      "tokenHash": "6824fc167a8bae8a20f098dfc2ed868031c648127aec249e1a7def06f8fa099c",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A19": {
+      "id": "A19",
+      "faction": "astra",
+      "name": "이오베나",
+      "role": "지원",
+      "weapon": "tuner",
+      "gear": "pipes",
+      "signature": "54d13e1f",
+      "triangles": 5528,
+      "parts": 128,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "FA01"
+      ],
+      "stats": {
+        "hp": 255,
+        "atk": 99,
+        "defense": 0.13,
+        "rng": 2,
+        "mov": 3,
+        "spd": 224,
+        "cost": 160
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A19.webp",
+      "token": "territos/v17/tokens/A19.webp",
+      "portraitHash": "71ad31232227670753cd929c8d0e23d2e728a15d6a88ba1265390cd60826beba",
+      "tokenHash": "7c77d24a587e910f3a8ec17c35018f69fdf8128313ff4cfd5a6d9bcf4f13bd88",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    },
+    "A20": {
+      "id": "A20",
+      "faction": "astra",
+      "name": "테라비온",
+      "role": "지원",
+      "weapon": "dualstaff",
+      "gear": "branchfan",
+      "signature": "5790b433",
+      "triangles": 5736,
+      "parts": 139,
+      "revision": "unit-v1312",
+      "skillIds": [
+        "C09",
+        "C08"
+      ],
+      "stats": {
+        "hp": 320,
+        "atk": 121,
+        "defense": 0.2,
+        "rng": 3,
+        "mov": 2,
+        "spd": 180,
+        "cost": 210
+      },
+      "anatomy": {
+        "headScale": 0.61,
+        "headHeight": 0.14884,
+        "adultHeight": 1.00323,
+        "legRatio": 0.43060913250201843,
+        "headUnits": 6.7403251814028495
+      },
+      "portrait": "territos/v17/portraits/A20.webp",
+      "token": "territos/v17/tokens/A20.webp",
+      "portraitHash": "7b2d74781d77f81774a7906cba16882d023c25c1aa511fb1e5af85141af3769b",
+      "tokenHash": "04acc0cc8042bf0d6aaaea591f8f7e49fa2250bfda6344c61a7dbfe0c6a9c208",
+      "portraitStyle": "illustrated-original",
+      "tokenStyle": "original-portrait-relief"
+    }
+  },
+  "troopers": {
+    "T-union": {
+      "id": "T-union",
+      "faction": "union",
+      "name": "연합군 트루퍼",
+      "role": "트루퍼",
+      "weapon": "miningcutter",
+      "gear": "orepack",
+      "signature": "dd48f79b",
+      "triangles": 5204,
+      "parts": 114,
+      "revision": "unit-v1312",
+      "skillIds": [],
+      "stats": null,
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "assets/three/T-union-portrait.webp",
+      "portraitHash": "a2975c11b264f6f98df2f77a8fee4a7626a2c5dcd2e89166f11c5f6562f0bc47"
+    },
+    "T-black_comet": {
+      "id": "T-black_comet",
+      "faction": "black_comet",
+      "name": "블랙코멧 트루퍼",
+      "role": "트루퍼",
+      "weapon": "salvageclaw",
+      "gear": "scrapbasket",
+      "signature": "0194dcc7",
+      "triangles": 5340,
+      "parts": 117,
+      "revision": "unit-v1312",
+      "skillIds": [],
+      "stats": null,
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "assets/three/T-black_comet-portrait.webp",
+      "portraitHash": "8b7b8ea0a02646f635fe361b578b4c45ac62a245a1adfb836fe4c2dfd2b8eb05"
+    },
+    "T-astra": {
+      "id": "T-astra",
+      "faction": "astra",
+      "name": "아스트라 트루퍼",
+      "role": "트루퍼",
+      "weapon": "rootdrill",
+      "gear": "seedpod",
+      "signature": "e6ecf0d5",
+      "triangles": 5528,
+      "parts": 128,
+      "revision": "unit-v1312",
+      "skillIds": [],
+      "stats": null,
+      "anatomy": {
+        "headScale": 0.64,
+        "headHeight": 0.15616,
+        "adultHeight": 1.00752,
+        "legRatio": 0.4287756074321105,
+        "headUnits": 6.451844262295082
+      },
+      "portrait": "assets/three/T-astra-portrait.webp",
+      "portraitHash": "7df97819b53c83b8c5e4f99903ed6a2334eee31b7574a3483f3319049245f95d"
+    }
+  },
+  "backs": {
+    "union": "7361deb7771b57d90a3e562168446dea6f0551e55c6ff6355cdc3f169a231524",
+    "black_comet": "98264e01d4eabe1bc53a3b263a9b7b38ce8f02f93b8f6e2c9a2e2e44148d0f30",
+    "astra": "0aafb3eb557dde231f9928e022580d5dcc48f0a146e2a9c9348b8ff6bb872b3b"
+  }
+}
