@@ -1,8 +1,0 @@
-#orientationGate {display:none}
-html.portrait-locked body > :not(#orientationGate):not(script) {display:none!important}
-html.portrait-locked #orientationGate {position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 70% 17%,#244454 0,transparent 50%),#0a161c;color:#eef2e8;font-family:Pretendard,system-ui,sans-serif}
-#orientationGate .rotateMark {width:79px;height:44px;border:3px solid #a7cebf;border-radius:9px;position:relative;margin:0 auto 32px;transform:rotate(-12deg)}
-#orientationGate .rotateMark:before {content:'';position:absolute;inset:6px;border:1px solid #78938c;border-radius:2px}
-#orientationGate .rotateMark:after {content:'';width:28px;height:28px;position:absolute;border:2px solid #ff936a;border-bottom:0;border-right:0;border-radius:12px 0 0;top:-17px;left:-12px}
-#orientationGate h1 {font-size:24px;letter-spacing:-.045em;margin:0 0 10px}
-#orientationGate p {font-size:15px;line-height:1.55;color:#b4c8c5;margin:0}

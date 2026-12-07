@@ -621,7 +621,7 @@ $('musicBtn').onclick=()=>{FieldMusic.toggle();syncBattleAudioLabels()};
 const grainTools=$('terrainGrainTools');
 function syncBattleGrainTools(){
   if(!grainTools?.querySelectorAll)return;
-  const view=globalThis.CoriumPixi?.grainStatus?.();
+  const view=null; // native 3D geometry replaces baked coastal grain sizes
   const beta=document.documentElement.hasAttribute('data-beta-pages')||document.querySelector('.version')?.textContent.includes('BETA')||location.pathname.startsWith('/b/');
   grainTools.hidden=!(beta&&view?.available&&state&&state.stageId>=1&&state.stageId<=5&&$('main').classList.contains('hide'));
   if(grainTools.hidden)return;

@@ -59,7 +59,7 @@ const TerritosWorld = (() => {
     // Rendering, units and tactical picking all share this projection.
     const center=presentationCenter(fit,sequence,reduced);
     const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
-    const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumCoastalMaster;
+    const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumThree?.surfaceAPI;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
@@ -169,7 +169,7 @@ const TerritosWorld = (() => {
     const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
     at.x+=(side?1:-1)*89*entering*env.scale;
     const clearance=outer?outer.peak*Math.min(1,travel.power*1.65):0,datum=outer?outer.base:0;
-    const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site,datum);
+    const fixed=null; // 3D native world anchors, no baked view atlas
     const shown=fixed?{x:fixed.x+(side?1:-1)*89*entering*env.scale,y:fixed.y-22*entering*env.scale}:{x:at.x,y:at.y-(datum+16+22*entering)*env.scale};
     return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
@@ -221,7 +221,7 @@ const TerritosWorld = (() => {
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
   function mineMarker(g,e,tile,index,enabled) {
-    const crown=TerrainArt.mineCrown(e,...tile);
+    const crown=e.point(...tile);crown.y-=30*e.scale;
     const fontSize=Math.max(9,Math.min(11,Math.round(8*e.scale)));
     g.save();g.translate(crown.x,crown.y-4);
     g.font='700 '+fontSize+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';
@@ -727,42 +727,19 @@ const TerritosWorld = (() => {
   }
   function render(input,w,h,scene,number,cam,time,showcase,resolution) {
     if(!(w>1&&h>1))return;
-    const renderer=globalThis.CoriumPixi,ratio=resolution??input?.getTransform?.().a??1;
+    const ratio=resolution??1;
     const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;
-    const recording=renderer?.begin(input,w,h,number,ratio);
-    if(recording){
-      try{paintWorld(recording,w,h,scene,number,cam,time,showcase,presentation);if(renderer.present(recording))return}
-      catch(error){renderer.abort(error)}
-    }
-    if(renderer&&!renderer.needsLegacy())return;
-    const g=renderer?renderer.legacyContext(input,w,h,ratio):typeof input?.getContext==='function'?input.getContext('2d',{alpha:true}):input;
-    if(g){if(!renderer&&typeof input?.getContext==='function')g.setTransform(ratio,0,0,ratio,0,0);paintWorld(g,w,h,scene,number,cam,time,showcase,presentation)}
+    paintWorld(input,w,h,scene,number,cam,time,showcase,presentation,ratio);
   }
-  function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {
+  function paintWorld(input,w,h,scene,number,cam,time,showcase,presentation=null,ratio=1) {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
-    TerrainArt.ocean(g,w,h,time,number,terrain);
-    if(!terrain.master&&sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
-    const ships=[0,1].map(side=>{
-      const p=pose(e,side),age=time-(current.hatchAt?.[side]??-Infinity),hatch=Math.sin(Math.PI*clamp(age/.72));
-      const rear=e.point(p.wx,p.wy).y<e.point(3.5,3.5).y;
-      const impactAge=time-(current.hullHits?.[side]?.at??-10);
-      const kick=!e.reduced&&impactAge>=0&&impactAge<.22?Math.sin(Math.PI*impactAge/.22)*(1-impactAge/.22)*3*s:0;
-      const sink=!showcase&&current.carrierHP[side]<=0?clamp((time-current.elapsed)/1.15):0;
-      return {rear,depth:p.y,draw:()=>ShipArt.draw(g,{...p,y:p.y+kick+sink*s*20,roll:p.roll+sink*.095,scale:s,side,faction:FactionRegistry.get(side?enemy:own).carrier.art,time,hatch,
-        integrity:showcase?1:current.carrierHP[side]/current.carrierMaxHP,impacts:showcase?[]:current.hullImpacts?.[side],
-        sinking:sink,overSea:sectorFor(number).terrain==='quay'})};
-    });
-    TerrainArt.base(g,terrain);
-    // Carriers float above the natural site apron. Drawing the rear ship
-    // before the expanded ground would incorrectly bury its hull.
-    for(const ship of ships)if(ship.rear)ship.draw();
-    TerrainArt.decorations?.(g,e);
-    TerrainArt.grid?.(g,e);
-    TerrainArt.ambient(g,terrain,time);
+    const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
+    if(!g)return;
+    // 2D overlay only: planning marks, paths, numerical labels and UI.
     if(!showcase){
       for(const side of [0,1]){
         const at=dockedSite(current,side);
@@ -845,7 +822,7 @@ const TerritosWorld = (() => {
             }
           }
           const p=e.gridPoint(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
-          g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();
+          g.save();g.strokeStyle='#f3e5b4';g.lineWidth=2*s;g.beginPath();g.arc(p.x,p.y,8*s,0,Math.PI*2);g.stroke();g.restore();
         }
         if(cp.order?.kind==='guard'&&selection===cp){
           for(const tile of attackCells(cp,1))if(dist(cp,tile))tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
@@ -872,39 +849,9 @@ const TerritosWorld = (() => {
       }
       g.restore();
     }
-    const objects=[];
-    if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.field(g,e,current,time,objects);
-    const env=current.environment,visualMap=presentation?.map;
-    const visualMines=visualMap?.mines??current.mines,visualObstacles=visualMap?.obstacles??current.obstacles;
-    const activeMine=visualMap?visualMap.activeMine:env?.current;
-    const resonantMine=activeMine!=null?visualMines[activeMine]:null;
-    for(const [kind,tiles] of [['mine',visualMines],['obstacle',visualObstacles]])for(const tile of tiles){
-      const [x,y]=tile;
-      const rock=kind==='obstacle'&&(visualMap?.rocks??env?.rocks??[]).find(r=>r.x===x&&r.y===y);
-      objects.push({depth:e.point(x,y).y,draw:()=>{
-        if(!rock){TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine);return}
-        g.save();
-        if(!e.reduced&&rock.at!=null){const fall=clamp((time-rock.at)/.32);g.translate(0,-80*s*(1-fall*fall))}
-        TerrainArt.prop(g,e,x,y,kind,time,tile===resonantMine,rock);
-        g.restore();
-      }});
-    }
-    for(const ship of ships)if(!ship.rear)objects.push(ship);
-    if(!showcase&&!e.reduced)for(const cp of current.boarders||[]){
-      const age=time-cp.boardAt;if(age<0||age>.68)continue;
-      const q=passagePoint(e,cp,time,false,age),h=pose(e,cp.side);
-      // Step onto the deck then pass below its hatch lip.
-      objects.push({depth:q.t<.06?h.y-.1:Math.max(h.y+.1,q.depth),draw(){
-        g.save();if(q.t<.24){g.beginPath();g.rect(q.x-50*s,q.y-70*s,100*s,70*s-(1-q.t/.24)*50*s);g.clip()}
-        FigureArt.draw(g,{...q,unit:cp,faction:cp.faction,scale:s,time,facing:q.dir,groundShadow:false,
-          pose:{walk:q.walk,phase:age*2.5,knee:1-q.t}});g.restore();
-      }});
-    }
-    if(!showcase)for(const body of current.fallen)objects.push(CombatArt.fallen(g,e,body,time));
-    for(const cp of current.captains)if(cp.live)objects.push(stampUnit(g,e,cp,time,false,showcase,own,enemy));
-    for(const tr of current.troops)if(tr.hp>0)objects.push(stampUnit(g,e,tr,time,true,showcase,own,enemy));
+    // Existing overlay calculations are retained, but their legacy sprite draw methods are never called.
+    const objects=[...current.captains.filter(u=>u.live).map(u=>stampUnit(g,e,u,time,false,showcase,own,enemy)),...current.troops.filter(u=>u.hp>0).map(u=>stampUnit(g,e,u,time,true,showcase,own,enemy))];
     if(!showcase)formationArt(g,e,current,time);
-    objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
     if(!showcase){
       if(popup==='carrier' && current.phase==='command')for(let site=0;site<4;site++){
         if(current.site.includes(site)||Math.abs(site-current.site[0])===2)continue;
@@ -914,13 +861,8 @@ const TerritosWorld = (() => {
         g.lineWidth=1.5;g.fillStyle='#17363cda';g.beginPath();g.arc(0,0,10,0,Math.PI*2);g.fill();g.stroke();
         g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f3f6e7';g.font='bold 12px system-ui';g.fillText('ABCD'[site],0,.3);g.restore();
       }
-      for(const cp of current.boarders||[])returnToken(g,e,cp,time);
-      if(!globalThis.CoriumPixi?.drawVfx(g,'combat',e,{shots,particles,subtick:time-current.elapsed},time)){
-        for(const sh of shots)CombatArt.drawStrike(g,e,sh,time-current.elapsed);
-        CombatArt.drawParticles(g,e,particles,time-current.elapsed);
-      }
-      skillArt(g,e,current,time);
-      passiveArt(g,e,current.passiveCues,time);
+      for(const cp of current.boarders||[])returnToken(g,e,cp,time); // UI token transition
+      passiveLabels(g,e,current.passiveCues||[],time);
       deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
       for(const object of objects)object.drawOverlay?.();
       commandMarks(g,e,current,time);
@@ -943,10 +885,10 @@ const TerritosWorld = (() => {
         if(hit.protected)drawLoss(0);
         g.restore();
       }
-      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);
+      // Environment effects are native 3D meshes in CoriumThree.
       skillLabels(g,e,current,time,w,h);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
-      g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
+      g.globalAlpha=1;shadeEdges(g,w,h);
     }
   }
   return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render};

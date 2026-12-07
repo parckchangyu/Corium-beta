@@ -132,16 +132,8 @@ globalThis.SkillDemo=(()=>{
     }else if(phase==='done'&&state.elapsed>=end+2.3)reset();
   }
   function paint(){
-    const width=c.clientWidth,height=c.clientHeight;if(!width||!height)return;
-    const dpr=Math.min(devicePixelRatio||1,2);
-    const renderer=globalThis.CoriumPixi,recording=renderer?.begin(c,width,height,0,dpr);
-    if(recording){
-      try{paintScene(recording,width,height);if(renderer.present(recording))return}
-      catch(error){renderer.abort(error)}
-    }
-    if(renderer&&!renderer.needsLegacy())return;
-    const legacy=renderer?renderer.legacyContext(c,width,height,dpr):c.getContext('2d',{alpha:true});
-    if(legacy){if(!renderer)legacy.setTransform(dpr,0,0,dpr,0,0);paintScene(legacy,width,height)}
+    const width=c.clientWidth,height=c.clientHeight;if(!width||!height||!state)return;
+    paintScene(width,height,Math.min(devicePixelRatio||1,2));
   }
   function projection(width,height){
     const tall=['SU01','FA02','FB02','SB02'].includes(spec.id);
@@ -152,8 +144,7 @@ globalThis.SkillDemo=(()=>{
     const width=c.clientWidth,height=c.clientHeight;if(!spec||!width||!height)return 0;
     const p=projection(width,height).project(position.x,position.y);return {...p,width,height};
   }
-  function paintScene(g,width,height){
-    g.fillStyle='#10232c';g.fillRect(0,0,width,height);
+  function paintScene(width,height,dpr){
     const {scale,project}=projection(width,height);
     if(type()==='evade')pickDirection=(x,y)=>{
       for(const p of neighbors(actor.x,actor.y)){
@@ -162,27 +153,21 @@ globalThis.SkillDemo=(()=>{
       }
     };
     const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
-    const e={preview:true,point:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
+    const e={preview:true,stage:0,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
+    const g=CoriumThree.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;
     for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
       const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&attackDistance(actor,p)<=skill.range;
       const evade=tIsEvade()&&FieldAbilities.valid(0,actor,p,'C09');
       const area=skill&&skill.radius&&attackDistance(target,p)<=skill.radius;
       const dock=type()==='evac'&&inHomeBerth(actor,p),mine=state.mines.some(([mx,my])=>mx===x&&my===y);
-      TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#426357':aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a');
+      TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00');
     }
     if(tIsEvade()&&!attempted){const a=project(actor.x,actor.y);
       for(const p of neighbors(actor.x,actor.y)){if(!FieldAbilities.valid(0,actor,p,'C09'))continue;
         const b=project(p.x,p.y);g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.scale(scale,scale);
         g.beginPath();g.moveTo(-6,-5);g.lineTo(2,0);g.lineTo(-6,5);g.strokeStyle='#dffff2';g.lineWidth=2.5;g.stroke();g.restore()}}
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));
-    if(typeof SignatureFX!=='undefined')SignatureFX.field(g,e,state,time,objects);
-    for(const obj of objects.sort((a,b)=>a.depth-b.depth))obj.draw();
-    TerritosWorld.skillArt(g,e,state,time);
-    if(!globalThis.CoriumPixi?.drawVfx(g,'combat',e,{shots,particles,subtick:Math.max(0,remainder)},time)){
-      for(const shot of shots)CombatArt.drawStrike(g,e,shot);
-      CombatArt.drawParticles(g,e,particles);
-    }
-    TerritosWorld.passiveArt(g,e,state.passiveCues.filter(v=>state.elapsed-v.at<1.1),state.elapsed);
+    // The 5×5 miniature uses the same Three.js model, motion and effect pipeline.
     for(const object of objects)object.drawOverlay?.();
     for(const [u,receipt] of state.damageCues){
       if(state.elapsed-receipt.at>.9)continue;
@@ -226,13 +211,11 @@ globalThis.SkillDemo=(()=>{
     config.landscape.addEventListener('change',resume);
     reset();
     if(!state)return;
-    const art=all().map(u=>u.id?EliteMotion.preload(FactionRegistry.get(u.faction).visuals.rig):FigureArt.preloadCrew(FactionRegistry.get(u.faction).trooper.art,u.variant));
-    for(const image of new Set(art))if(image&&!image.complete)image.addEventListener('load',()=>{if(state)paint()},{once:true});
   }
   function resume(){cancelAnimationFrame(raf);raf=0;previous=0;wake()}
   document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;previous=0;if(!document.hidden)wake()});
   addEventListener('resize',()=>{if(spec&&state)paint()});
-  addEventListener('corium-pixi-ready',()=>{if(spec&&state)paint()});
-  addEventListener('pagehide',()=>{globalThis.CoriumPixi?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
+  addEventListener('corium-three-ready',()=>{if(spec&&state)paint()});
+  addEventListener('pagehide',()=>{globalThis.CoriumThree?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
   return {mount,play,reset,audioPosition,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
 })();
