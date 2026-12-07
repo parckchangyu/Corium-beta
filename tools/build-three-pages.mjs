@@ -39,20 +39,20 @@ execFileSync(process.env.CORIUM_MAP_PYTHON||'python3',['tools/art/three-coastal-
 const exterior=JSON.parse(await readFile(asset('assets/three','coastal-exterior-v1303.json')));
 assert.equal(exterior.sourceSha256,meshHash);assert.equal(exterior.sourceTriangles,63516);
 assert.equal(sha(await readFile(asset('assets/three','coastal-shore-v1303.png'))),exterior['coastal-shore-v1303.png']);
-execFileSync(process.env.CORIUM_MAP_PYTHON||'python3',['tools/art/three-coastal-pixel-v1305.py',coastPlanSource,asset('assets/three')],{stdio:'inherit'});
-const pixel=JSON.parse(await readFile(asset('assets/three','coastal-pixel-v1305.json')));
+execFileSync(process.env.CORIUM_MAP_PYTHON||'python3',['tools/art/three-coastal-pixel-v1306.py',coastPlanSource,asset('assets/three')],{stdio:'inherit'});
+const pixel=JSON.parse(await readFile(asset('assets/three','coastal-pixel-v1306.json')));
 assert.equal(pixel.presets,27);assert.equal(pixel.texelsPerTile,64);
 for(const [name,info] of Object.entries(pixel.files))assert.equal(sha(await readFile(asset('assets/three',name))),info.sha256);
-const coastArtHash=pixel.files['coastal-pixel-floor-v1305.png'].sha256;
+const coastArtHash=pixel.files['coastal-pixel-floor-v1306.png'].sha256;
 for(const name of ['coastal-cliff-v1303.png','coastal-sand-v1303.png','painted-floor.png'])await rm(asset('assets/three',name),{force:true});
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
   const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
-  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.305"></script><script src="./territos/v16/world.js');
-  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.305"></head>');
-  s=s.replace(/v1\.241/g,'v1.305').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.305 · THREE BETA</span>');
+  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.306"></script><script src="./territos/v16/world.js');
+  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.306"></head>');
+  s=s.replace(/v1\.241/g,'v1.306').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.306 · THREE BETA</span>');
   // The old home-screen app shares these root URLs. Never reuse cached Pixi scripts.
   s=s.replace(/<script\b[^>]*\bsrc="\.\/[^"]+"[^>]*>|<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/[^"]+"[^>]*>/g,tag=>tag.replace(/((?:src|href)=")([^"]+)"/,(_,prefix,url)=>prefix+url+(url.includes('?')?'&':'?')+'rev='+revision+'"'));
   // No old runtime Pixi loader or legacy pre-rendered coastal camera atlas.
@@ -62,6 +62,9 @@ await patch('index.html',s=>{
 await patch('territos/v16/world.js',s=>{
   s=one(s,'masterAPI=globalThis.CoriumCoastalMaster;','masterAPI=globalThis.CoriumThree?.surfaceAPI;');
   s=one(s,'const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site,datum);','const fixed=null; // 3D native world anchors, no baked view atlas');
+  s=one(s,'return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,','const p={...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,');
+  s=one(s,'thrust:travel.power,reduced:env.reduced,siteGround:!!outer};','thrust:travel.power,reduced:env.reduced,siteGround:!!outer};\n    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;');
+  s=one(s,'const h=pose(e,side),s=e.scale;','const h=pose(e,side),s=e.scale;\n    if(h.visual)return {x:h.x,y:h.y-5*s}; // adjusted native hull center, no legacy sprite lift');
   s=one(s,'const crown=TerrainArt.mineCrown(e,...tile);','const crown=e.point(...tile);crown.y-=30*e.scale;');
   s=span(s,'  function render(input,w,h,scene,number,cam,time,showcase,resolution) {','  function paintWorld(',[
     '  function render(input,w,h,scene,number,cam,time,showcase,resolution) {',
@@ -95,6 +98,9 @@ await patch('territos/v16/world.js',s=>{
   s=one(s,'g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);','g.globalAlpha=1;shadeEdges(g,w,h);');
   return s;
 });
+// Keep baseline battle source intact. Only the emitted presentation hitbox
+// follows the actual 3D carrier hull; gameplay commands and simulation are unchanged.
+await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld.pose(e,side),dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;','const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;'));
 await patch('territos/v17/skill-book.js',s=>one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures'));
 await patch('territos/v17/skill-demo.js',s=>{
   s=span(s,'  function paint(){','  function projection(',[
@@ -129,6 +135,6 @@ for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
 // Keep preexisting UI/menu assets and data until their visual redesign is approved.
-await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.305',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1305',exteriorRevision:'pixel-v1305',sourceShore:exterior,pixel,coastalTilePresets:27,simulation:'existing v1.241 JS; unchanged',art:'first native models and effect pass; final visual redesign not approved'},null,2)+'\n');
-for(const f of ['territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.306',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS; unchanged',art:'first native models and effect pass; final visual redesign not approved'},null,2)+'\n');
+for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);

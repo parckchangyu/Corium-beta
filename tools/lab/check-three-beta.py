@@ -45,10 +45,10 @@ try:
     skip=page.locator("#cinemaSkip")
     if skip.is_visible():skip.tap()
     page.wait_for_function("()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumThree.state().mode==='three'&&CoriumThree.state().stage===1&&CoriumThree.state().frames>4&&CoriumThree.state().nativeTriangles===63516&&CoriumThree.state().actors>=6&&CoriumThree.state().props===5",timeout=90000)
-    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'pixel-v1305\'&&CoriumThree.gridInfo().overlaySegments===18",timeout=15000)
+    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'pixel-v1306\'&&CoriumThree.gridInfo().overlaySegments===18",timeout=15000)
     report["coastalArt"]=page.evaluate("""()=>{
       const art=CoriumThree.coastInfo(),map=seasonMap(1);
-      if(!art||art.revision!=='coastal-v1302'||art.cells!==64||art.presets!==27||art.texture.join(',')!=='512,512'||art.pixelRevision!=='pixel-v1305'||art.texelsPerTile!==64||!art.nearest||art.mines!==3||art.decor.length<20)throw Error('Coastal art not fully installed');
+      if(!art||art.revision!=='coastal-v1302'||art.cells!==64||art.presets!==27||art.texture.join(',')!=='512,512'||art.pixelRevision!=='pixel-v1306'||art.texelsPerTile!==64||!art.nearest||art.mines!==3||art.decor.length<20)throw Error('Coastal art not fully installed');
       const blocked=new Set([...map.mines,...map.obstacles].map(p=>p.join(',')));
       for(const r of art.decor){
         const [x,y]=r.cell;
@@ -58,7 +58,7 @@ try:
     }""")
     report["exteriorArt"]=page.evaluate("""()=>{
       const a=CoriumThree.exteriorInfo();
-      if(!a||a.revision!=='pixel-v1305'||a.sourceShoreRevision!=='exterior-v1303'||a.sourceTriangles!==63516||a.shoreSize.join(',')!=='512,512'||a.cliffSize.join(',')!=='256,256'||a.sandSize.join(',')!=='256,256'||a.waterSize.join(',')!=='128,128'||a.details.length<8)throw Error('Exterior pack missing '+JSON.stringify(a));
+      if(!a||a.revision!=='pixel-v1306'||a.sourceShoreRevision!=='exterior-v1303'||a.sourceTriangles!==63516||a.shoreSize.join(',')!=='512,512'||a.cliffSize.join(',')!=='256,256'||a.sandSize.join(',')!=='256,256'||a.waterSize.join(',')!=='128,128'||a.details.length<8)throw Error('Exterior pack missing '+JSON.stringify(a));
       for(const r of a.details){
         const edge=Math.max(Math.abs(r.x),Math.abs(r.z))-r.radius-Math.max(Math.abs(r.ground),Math.abs(r.ground+r.height))*1.54-4;
         if(Math.min(Math.abs(r.x),Math.abs(r.z))<2.78||edge<.045-1e-6||r.height>.17||r.radius>.16+1e-6)throw Error('Exterior intersects board/frontage '+JSON.stringify(r));
@@ -73,7 +73,7 @@ try:
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
     report["projection"]=page.evaluate("""()=>{
-      const tests=[];const expected=seasonMap(1);
+      const tests=[],carrierCases=[];const expected=seasonMap(1);
       if(JSON.stringify(expected.mines)!==JSON.stringify(state.mines)||JSON.stringify(expected.obstacles)!==JSON.stringify(state.obstacles))throw Error('simulation map changed');
       let maxError=0,maxAreaError=0,maxGridError=0;
       const before=JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles});
@@ -85,6 +85,14 @@ try:
         const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:transit?1.85:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
         const grid=CoriumThree.gridInfo(),axes={x:new Set(),y:new Set()};
+        const carriers=CoriumThree.carrierInfo();
+        if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
+        for(const c of carriers){
+          const pose=TerritosWorld.pose(e,c.side),mid={x:c.hull.reduce((sum,p)=>sum+p.x,0)/c.hull.length,y:c.hull.reduce((sum,p)=>sum+p.y,0)/c.hull.length};
+          if(!CoriumThree.carrierHit(pose,mid.x,mid.y))throw Error('Carrier hitbox does not follow native hull');
+          for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=e.gridPoint(x,y);if(CoriumThree.carrierHit(pose,p.x,p.y))throw Error('Carrier steals a tile tap')}
+        }
+        carrierCases.push({turn,transit,carriers:carriers.map(c=>({side:c.side,faction:c.faction,clearance:c.clearance,push:c.push}))});
         if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36||grid.overlaySegments!==18||grid.opacity!==.58)throw Error('8x8 grid cardinality');
         for(let j=0;j<grid.points.length;j+=2){
           const a=grid.points[j],b=grid.points[j+1];
@@ -111,6 +119,16 @@ try:
         }
         tests.push({turn,transit,rotation:e.rotation,cells:64,segments:grid.segments});
       }
+      // Exhaust all faction hulls, four berth headings, and 13 positions
+      // around each adjacent voyage in both directions, at close zoom.
+      const hullCases=[];for(const faction of ['union','black_comet','astra'])for(let from=0;from<4;from++)for(const delta of [-1,1])for(let k=0;k<=12;k++){
+        const to=(from+delta+4)%4,t=k/12*1.2,sc={...state,teams:[faction,faction],site:[to,(from+2)%4],voyages:[{from,delta,at:state.elapsed-t},null]};
+        const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:2.60,dx:0,dy:0},state.elapsed));
+        for(const side of [0,1]){const p=TerritosWorld.pose(e,side);
+          if(!p.visual||p.visual.clearance<.1199||!Number.isFinite(p.visual.push)||p.visual.push>4)throw Error('Carrier trajectory clearance '+JSON.stringify({faction,from,delta,k,side,p}));
+          hullCases.push(p.visual.clearance);
+        }
+      }
       if(before!==JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles}))throw Error('Projection changed match');
       const stages=[];
       for(let n=2;n<=20;n++){
@@ -121,7 +139,7 @@ try:
         stages.push({stage:n,triangles:s.triangles,props:s.props});
       }
       CoriumThree.release(cv);host.remove();
-      return {tests,maxError,maxAreaError,maxGridError,otherStages:stages};
+      return {tests,maxError,maxAreaError,maxGridError,carrierCases,hullCases:hullCases.length,minCarrierClearance:Math.min(...hullCases),otherStages:stages};
     }""")
     assert page.locator("canvas.corium-three-world").count()==1
     # Return to real input canvas, not the offscreen projection probe.
