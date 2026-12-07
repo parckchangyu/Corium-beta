@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let T,raw,nativeTexture,shoreTexture,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
+  let T,raw,nativeTexture,bumpTexture,coastPlan,shoreTexture,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
@@ -33,12 +33,16 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       if(!preview){
-        const [bin,manifest,tex]=await Promise.all([
+        const [bin,manifest,tex,bump,plan]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-floor-v1301.png',root).href)]);
+          new T.TextureLoader().loadAsync(new URL('coastal-floor-v1302.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-bump-v1302.png',root).href),
+          fetchOk('coastal-tiles-v1302.json').then(r=>r.json())]);
+        if(plan.schema!==1||plan.revision!=='coastal-v1302'||plan.rows.length!==8||plan.rows.some(r=>r.length!==8)||Object.keys(plan.presets).length!==27||new Set(plan.rows.flat()).size!==27||plan.rows.flat().some(k=>!plan.presets[k]))throw Error('Coastal art catalog');
+        coastPlan=plan;bumpTexture=bump;bumpTexture.anisotropy=4;
         raw=decode(bin);heightData=manifest.heights;
         if(manifest.schema!==1||manifest.version!=='1.241.0'||heightData?.length!==64||heightData.some(x=>!Number.isFinite(x)))throw Error('Coastal height data');
-        nativeTexture=tex;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;shoreTexture=makeShoreProfile(raw.groups);
+        nativeTexture=tex;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;shoreTexture=makeShoreProfile(raw.groups);
       }
       ready=true;loadState='ready';globalThis.dispatchEvent(new Event('corium-three-ready'));
     }catch(e){problem=String(e.message||e);loadState='failed';console.error('[CORIUM THREE]',e)}
@@ -130,7 +134,7 @@ globalThis.CoriumThree=(()=>{
     const tex=new T.DataTexture(data,N,1,T.RedFormat);tex.wrapS=T.RepeatWrapping;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;return tex;
   }
   function coastalWater(i){
-    const m=new T.ShaderMaterial({uniforms:{t:{value:0},shore:{value:shoreTexture},deep:{value:new T.Color(0x163e50)},shallow:{value:new T.Color(0x387a82)},foam:{value:new T.Color(0xc0d5c1)}},
+    const m=new T.ShaderMaterial({uniforms:{t:{value:0},shore:{value:shoreTexture},deep:{value:new T.Color(0x194858)},shallow:{value:new T.Color(0x4a9293)},foam:{value:new T.Color(0xd3dfcf)}},
       vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:'uniform float t;uniform sampler2D shore;uniform vec3 deep,shallow,foam;varying vec3 wp;\n'+
       'void main(){\n'+
@@ -142,35 +146,40 @@ globalThis.CoriumThree=(()=>{
         'float swell=sin(dot(p,vec2(2.0,5.7))+1.45*sin(p.x*0.92-p.y*0.31)-t*0.72);\n'+
         'float fine=sin(dot(p,vec2(-4.4,9.8))+1.0*sin(p.x*1.2+p.y*1.4)+t*0.52);\n'+
         'float cap=smoothstep(0.88,0.995,swell)*smoothstep(-0.18,0.72,sin(p.x*1.27-p.y*0.82+t*0.14));\n'+
-        'c*=1.0+0.08*swell+0.028*fine;c=mix(c,foam,cap*0.085);\n'+
+        'float detail=sin(p.x*16.3+p.y*10.7+2.2*sin(p.y*1.3-p.x*.9)+t*.31);\n'+
+        'c*=1.0+0.055*swell+0.022*fine+0.013*detail;c=mix(c,foam,cap*0.065);\n'+
         'float edge=max(0.0,d)+0.045*sin(angle*81.6814+t*0.8)+0.025*sin(angle*151.0-t*0.43);\n'+
         'float surf=(1.0-smoothstep(0.025,0.15,abs(edge-0.13)))*smoothstep(-0.16,0.04,d);\n'+
         'float lace=(1.0-smoothstep(0.018,0.10,abs(edge-0.42-0.045*sin(t))))*smoothstep(-0.5,0.5,sin(angle*69.115+t*0.6));\n'+
-        'c=mix(c,foam,surf*0.35+lace*0.14);gl_FragColor=vec4(c,1.0);\n'+
+        'float breakUp=0.5+0.5*sin(angle*47.0+0.7*sin(angle*119.0)+t*.23);\n'+
+        'c=mix(c,foam,surf*(0.16+0.24*breakUp)+lace*0.11);gl_FragColor=vec4(c,1.0);\n'+
         '#include <colorspace_fragment>\n}'});
     const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;i.water=m;
   }
   function coastMaterial(group){
     const name=group.name,color=new T.Color().setRGB(...group.rgb);
-    const stone=[0x88765b,0x9e8a6c,0xb2a184,0x716658,0xc0ad8d];
-    const kit=[0x706c5b,0x817461,0x9b886c,0x625f51,0xa29378];
+    const stone=[0x877359,0x9b876c,0xb6a389,0x716351,0xc0af92];
+    const kit=[0x6c675b,0x8a7864,0xa18b6e,0x625b50,0xa99b82];
     const sandstone=name.match(/Sandstone (\d)$/),rocks=name.match(/rock kit (\d)$/);
     if(sandstone)color.setHex(stone[Number(sandstone[1])%stone.length]);
     else if(rocks)color.setHex(kit[Number(rocks[1])%kit.length]);
     else if(/Dry ochre soil/.test(name))color.setHex(0xbba98a);
     else if(/Olive turf/.test(name))color.setHex(0x909b6c);
     else if(/Coastal meadow/.test(name))color.setHex(0x96a177);
-    else if(/Wet intertidal rock|tidal stone/.test(name))color.setHex(0x5e766e);
-    const material=new T.MeshStandardMaterial({color:group.painted?0xffffff:color,map:group.painted?nativeTexture:null,roughness:1,metalness:0,side:T.DoubleSide});
+    else if(/Wet intertidal rock|tidal stone/.test(name))color.setHex(0x586e69);
+    else if(/pine mid|fern leaf green|olive leaf/.test(name))color.lerp(new T.Color(0x7d8b5d),.24);
+    else if(/bleached driftwood|wood bleached|wood cut pale/.test(name))color.lerp(new T.Color(0xa99b83),.26);
+    const material=new T.MeshStandardMaterial({color:group.painted?0xffffff:color,map:group.painted?nativeTexture:null,bumpMap:group.painted?bumpTexture:null,bumpScale:group.painted?.028:0,roughness:group.painted?.94:1,metalness:0,side:T.DoubleSide});
     if(!group.painted&&/Sandstone|rock kit|shore blend|pebble|stone plane/.test(name)){
       material.onBeforeCompile=shader=>{
         shader.vertexShader='varying vec3 vCoastRock;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCoastRock=position;');
         shader.fragmentShader='varying vec3 vCoastRock;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
         'float mineral=sin(vCoastRock.x*7.1+vCoastRock.z*5.6+sin(vCoastRock.y*14.0))*sin(vCoastRock.z*10.7-vCoastRock.y*17.2);\n'+
+        'float stratum=sin(vCoastRock.y*27.0+vCoastRock.x*2.7+vCoastRock.z*1.8+0.7*sin(vCoastRock.x*8.0));\n'+
         'float fleck=sin(vCoastRock.x*83.0+vCoastRock.z*27.0)*sin(vCoastRock.y*70.0-vCoastRock.z*91.0);\n'+
-        'diffuseColor.rgb*=1.0+0.048*mineral+0.023*fleck;');
+        'diffuseColor.rgb*=1.0+0.075*mineral+0.042*stratum+0.018*fleck;');
       };
-      material.customProgramCacheKey=()=> 'coast-mineral-v1301';
+      material.customProgramCacheKey=()=> 'coast-mineral-v1302';
     }
     return material;
   }
@@ -238,7 +247,7 @@ globalThis.CoriumThree=(()=>{
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
     if(i.stage===e.stage)return;
-    clearGroup(i.ground);clearGroup(i.props);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.stage=e.stage;
+    clearGroup(i.ground);clearGroup(i.props);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.stage=e.stage;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
     if(e.stage===1&&raw){coastalWater(i);addNative(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
@@ -330,18 +339,165 @@ globalThis.CoriumThree=(()=>{
       row.cargo.visible=!!u.carry;row.outline.visible=!showcase;
     }
   }
+  // A second, visual-only micro-prop layer. No gameplay registrations,
+  // collision shapes, picking objects, or changes to the authoritative map.
+  const artRand=(n,j=0)=>{const a=Math.sin(n*127.1+j*311.7+1302)*43758.5453;return a-Math.floor(a)};
+  function coastTuftGeometry(){
+    const p=[],c=[];
+    for(let j=0;j<9;j++){
+      const a=j*2.399963,bx=Math.cos(a)*.032,bz=Math.sin(a)*.032;
+      const h=.065+.073*artRand(j,1),l=.023+.045*artRand(j,2),w=.008+.006*artRand(j,3),nx=-Math.sin(a)*w,nz=Math.cos(a)*w;
+      const mid=[bx+Math.cos(a)*l*.38,h*.52,bz+Math.sin(a)*l*.38],tip=[bx+Math.cos(a)*l,h,bz+Math.sin(a)*l];
+      const a0=[bx+nx,0,bz+nz],a1=[bx-nx,0,bz-nz],a2=[mid[0]+nx*.5,mid[1],mid[2]+nz*.5],a3=[mid[0]-nx*.5,mid[1],mid[2]-nz*.5];
+      const base=new T.Color(0x52653b),center=new T.Color(j%3?0x87975c:0x929568),top=new T.Color(j%3?0xb9b980:0xc4b381);
+      for(const [v,col] of [[a0,base],[a1,base],[a2,center],[a1,base],[a3,center],[a2,center],[a2,center],[a3,center],[tip,top]]){p.push(...v);c.push(col.r,col.g,col.b)}
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();return g;
+  }
+  function coastInstances(parent,name,geometry,material,rows){
+    if(!rows.length){geometry.dispose();material.dispose();return}
+    const m=new T.InstancedMesh(geometry,material,rows.length),o=new T.Object3D();m.name=name;
+    for(let k=0;k<rows.length;k++){const r=rows[k];o.position.set(r.x,r.y,r.z);o.rotation.set(r.rx||0,r.angle||0,r.rz||0);o.scale.set(r.sx,r.sy,r.sz);o.updateMatrix();m.setMatrixAt(k,o.matrix);if(r.color!==undefined)m.setColorAt(k,new T.Color(r.color))}
+    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    m.computeBoundingSphere();m.userData.ownGeometry=m.userData.ownMaterial=true;parent.add(m);
+  }
+  function coastScatter(i,e,current){
+    if(i.coastDecor)freeObject(i.coastDecor);
+    const g=new T.Group();g.name='Coastal art / non-interactive details';i.ground.add(g);i.coastDecor=g;
+    const blocks=new Set([...(current.mines||[]),...(current.obstacles||[])].map(a=>a.join(',')));
+    const records=[],grass=[],pebbles=[],shells=[],edgeGrass=[],edgeStones=[];
+    // Every decoration anchor is near a tile corner and has a tiny bounded footprint.
+    function add(kind,x,y,dx,dz,seed){
+      const wx=x-3.5+dx,wz=y-3.5+dz,z=height(e,x+dx,y+dz),angle=artRand(seed,6)*TAU;
+      const info={kind,cell:[x,y],dx,dz,radius:.11,height:.145};
+      if(kind==='grass'){
+        const size=.77+.23*artRand(seed,3);grass.push({x:wx,y:z+.006,z:wz,sx:size,sy:size,sz:size,angle});
+      }else if(kind==='pebble'){
+        const size=.041+.020*artRand(seed,5);pebbles.push({x:wx,y:z+.012,z:wz,sx:size,sy:size*.43,sz:size*.7,angle,color:[0xa4a08d,0x8d8877,0xc0ad91][seed%3]});info.radius=.072;info.height=.05;
+      }else if(kind==='shell'){
+        shells.push({x:wx,y:z+.012,z:wz,sx:.039,sy:.017,sz:.031,angle,color:0xd7c6a5});info.radius=.045;info.height=.035;
+      }else if(kind==='wood'){
+        const o=new T.Group();o.position.set(wx,z+.01,wz);o.rotation.y=angle;g.add(o);
+        // A small broken timber/metal fragment, never a deck or an artificial berth.
+        const timber=part(o,box(),mat(0x938369),0,.025,0,.18,.032,.052);timber.rotation.y=.2;
+        const scrap=part(o,box(),mat(0x6d756a),.018,.047,.036,.076,.023,.05);scrap.rotation.y=-.38;
+        info.radius=.12;info.height=.07;
+      }else if(kind==='rope'){
+        const o=new T.Group();o.position.set(wx,z+.017,wz);g.add(o);
+        const a=part(o,ring(),mat(0x9b8663),0,0,0,.067,.067,.067);a.rotation.x=Math.PI/2;
+        const b=part(o,ring(),mat(0xb39a71),.008,.009,0,.048,.048,.048);b.rotation.x=Math.PI/2;
+        const tail=part(o,box(),mat(0x8a7657),.075,0,.016,.061,.013,.014);tail.rotation.y=angle;
+        info.radius=.12;info.height=.035;
+      }
+      records.push(info);
+    }
+    for(let y=1;y<=6;y++)for(let x=1;x<=6;x++){
+      if(blocks.has(x+','+y))continue;
+      const k=y*8+x,entry=coastPlan.presets[coastPlan.rows[y][x]];
+      const corner=j=>[((j&1)?1:-1)*(.31+artRand(k,j+4)*.025),((j&2)?1:-1)*(.31+artRand(k,j+8)*.025)];
+      const j=k%4,p=corner(j);
+      if(entry.weights[2]>.26){add('grass',x,y,...p,k);if(entry.weights[2]>.48)add('grass',x,y,...corner((j+2)%4),k+64)}
+      else if(entry.detail==='wood')add('wood',x,y,...p,k);
+      else if(entry.detail==='debris')add('rope',x,y,...p,k);
+      else if(entry.weights[3]>.15||entry.detail==='gravel'||artRand(k,2)>.38)add('pebble',x,y,...p,k);
+      else if(entry.weights[0]>.6)add('shell',x,y,...p,k);
+      if(entry.weights[3]>.43)add('pebble',x,y,...corner((j+1)%4),k+128);
+    }
+    // Exterior embellishments use the true imported shell and stay away from
+    // the central frontage of all four carrier sites, regardless of ownership.
+    const shell=i.ground.children.filter(o=>o.isMesh&&/Blender V022 \/ (?:Sandstone|V013 shore blend)/.test(o.name));
+    const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
+    for(const sx of [-1,1])for(const sz of [-1,1])for(let j=0;j<5;j++){
+      const seed=(sx+2)*100+(sz+2)*20+j,x=sx*(4.21+.54*artRand(seed,1)),z=sz*(4.12+.53*artRand(seed,2));
+      ray.set(new T.Vector3(x,2,z),down);ray.far=4;
+      const hit=ray.intersectObjects(shell,false)[0];
+      if(!hit||hit.point.y<-.48||Math.abs(hit.face?.normal?.y||0)<.53)continue;
+      const size=.9+.22*artRand(seed,3);
+      edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU});
+      if(j%2===0)edgeStones.push({x:x+sx*.06,y:hit.point.y+.024,z:z+sz*.045,sx:.059,sy:.027,sz:.046,angle:artRand(seed,6)*TAU,color:0xb6a48b});
+    }
+    const foliageMat=()=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
+    const stoneMat=()=>new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
+    coastInstances(g,'Interior coastal grass',coastTuftGeometry(),foliageMat(),grass);
+    coastInstances(g,'Exterior coastal grass',coastTuftGeometry(),foliageMat(),edgeGrass);
+    coastInstances(g,'Interior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),pebbles);
+    coastInstances(g,'Exterior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),edgeStones);
+    coastInstances(g,'Small shells',new T.SphereGeometry(1,7,4),stoneMat(),shells);
+    i.coastDecorInfo=records;i.coastExteriorCount=edgeGrass.length+edgeStones.length;
+  }
+  function coastContact(g,e,p,radius){
+    // A conforming, soft contact shadow without a mobile shadow-map pass.
+    const geo=new T.PlaneGeometry(radius*2,radius*2,10,10);geo.rotateX(-Math.PI/2);
+    const a=geo.getAttribute('position'),base=height(e,p.x,p.y);
+    for(let k=0;k<a.count;k++)a.setY(k,height(e,p.x+a.getX(k),p.y+a.getZ(k))-base+.012);
+    a.needsUpdate=true;geo.computeBoundingSphere();
+    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,
+      vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:'varying vec2 v;void main(){vec2 q=(v-0.5)*2.0;float d=dot(q,q);float a=0.40*exp(-2.8*d)*(1.0-smoothstep(0.55,1.0,d));gl_FragColor=vec4(0.075,0.063,0.050,a);}'});
+    const o=ownMesh(g,geo,m);o.renderOrder=1;
+  }
+  function coastCrystalGeometry(){
+    const positions=[],colors=[];
+    const rings=[{y:0,r:.70},{y:.19,r:1},{y:.76,r:.89}];
+    const at=(r,j)=>{const a=j*TAU/6;return [Math.cos(a)*r.r,r.y,Math.sin(a)*r.r]};
+    const tip=[.19,1,0.08],bottom=new T.Color(0x50396a),body=new T.Color(0x9868c4),top=new T.Color(0xd8c1f2);
+    function tri(a,b,c,k){for(const p of [a,b,c]){positions.push(...p);const v=p[1],col=v<.24?bottom.clone().lerp(body,v/.24):body.clone().lerp(top,clamp((v-.24)/.76));col.multiplyScalar(.84+.16*((k%3)/2));colors.push(col.r,col.g,col.b)}}
+    for(let j=0;j<6;j++){
+      const k=(j+1)%6;
+      for(let n=0;n<2;n++){const a=at(rings[n],j),b=at(rings[n],k),c=at(rings[n+1],j),d=at(rings[n+1],k);tri(a,c,b,j);tri(b,c,d,j)}
+      tri(at(rings[2],j),tip,at(rings[2],k),j);tri([0,0,0],at(rings[0],j),at(rings[0],k),j);
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
+  }
+  function coastRockGeometry(){
+    const g=new T.IcosahedronGeometry(1,1),a=g.getAttribute('position');
+    for(let k=0;k<a.count;k++){
+      const x=a.getX(k),y=a.getY(k),z=a.getZ(k),f=1+.075*Math.sin(x*14.9+y*8.3+z*10.2)+.047*Math.cos(x*6.9-y*13.2+z*9.7);
+      a.setXYZ(k,x*f,y*f,z*f);
+    }g.computeVertexNormals();return g;
+  }
+  function coastProp(g,e,p){
+    coastContact(g,e,p,.48);
+    const seed=p.x*17+p.y*43;
+    const rgeo=geom('coastal-faceted-rock',coastRockGeometry);
+    if(p.kind==='mine'){
+      const palette=[0x66586c,0x81727e,0x4d4756,0x968481];
+      for(let j=0;j<7;j++){
+        const a=j*TAU/7+seed*.4,r=.18+.055*artRand(seed,j);
+        const o=part(g,rgeo,mat(palette[j%4]),Math.cos(a)*r,.07,Math.sin(a)*r,.13,.096,.105);o.rotation.set(.19,a,.12);
+      }
+      part(g,rgeo,mat(0x51495e),0,.07,0,.28,.105,.26);
+      const cg=geom('coastal-prism',coastCrystalGeometry);
+      if(!materials.has('coastal-prism'))materials.set('coastal-prism',new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.39,metalness:.10,emissive:0x563486,emissiveIntensity:.13}));
+      const cm=materials.get('coastal-prism');
+      for(let j=0;j<7;j++){
+        const a=j*2.399963+seed*.1,r=j===0?0:j<4?.15:.23,hh=j===0?.53:j<4?.35+.09*artRand(seed,j):.16+.095*artRand(seed,j);
+        const o=part(g,cg,cm,Math.cos(a)*r,.078,Math.sin(a)*r,j===0?.115:j<4?.081:.052,hh,j===0?.106:j<4?.075:.05);
+        o.rotation.set(Math.sin(a)*.22,a,Math.cos(a)*.21);
+      }
+      g.userData.coastMine=true;
+    }else{
+      const palette=[0x887964,0x9e9179,0xb5a28a,0x72695d];
+      const main=part(g,rgeo,mat(palette[seed%4]),-.045,.20,.02,.31,.29,.28);main.rotation.set(.17,seed*.31,-.17);
+      const second=part(g,rgeo,mat(palette[(seed+1)%4]),.20,.13,.06,.19,.18,.18);second.rotation.y=seed*.27+.3;
+      for(let j=0;j<3;j++){const a=j*2.4+seed,rr=.27;const o=part(g,rgeo,mat(palette[(seed+j+2)%4]),Math.cos(a)*rr,.055,Math.sin(a)*rr,.08,.064,.072);o.rotation.y=a}
+    }
+  }
   function props(i,e,current,time){
     const list=[...(current.mines||[]).map(p=>({kind:'mine',x:p[0],y:p[1]})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
     for(const r of current.environment?.rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
     const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
+      if(e.stage===1&&coastPlan)coastScatter(i,e,current);
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
+        if(e.stage===1&&coastPlan){coastProp(g,e,p);continue}
         if(p.kind==='mine'){
           part(g,rock(),mat(0x51455a),0,.09,0,.37,.13,.34);
           for(let n=0;n<5;n++){const a=n*2.4,r=n?.20:0;const c=part(g,crystal(),mat(n%2?0xc8a0f4:0x9a55e8,true),Math.cos(a)*r,.20+(n?0:.12),Math.sin(a)*r,.11,n?.25:.38,.11);c.rotation.z=Math.sin(a)*.26}
         }else{for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}}
       }
     }
-    i.props.children.forEach((g,n)=>{if(list[n]?.kind==='mine')g.children.forEach((m,j)=>{if(j)m.rotation.y=e.reduced?0:time*.42+j})});
+    if(e.stage===1&&coastPlan){const m=materials.get('coastal-prism');if(m)m.emissiveIntensity=e.reduced?.13:.13+.07*(.5+.5*Math.sin(time*1.7));}
+    else i.props.children.forEach((g,n)=>{if(list[n]?.kind==='mine')g.children.forEach((m,j)=>{if(j)m.rotation.y=e.reduced?0:time*.42+j})});
   }
   function effect(i,g,color,opacity){
     if(i.used>=220)return null;let m=i.effects[i.used++];
@@ -414,12 +570,13 @@ globalThis.CoriumThree=(()=>{
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'coastal-v1301'};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'coastal-v1302'};
   }
+  function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],bump:[bumpTexture.image.width,bumpTexture.image.height],decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
-  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();shoreTexture?.dispose();meshes.clear();materials.clear();last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();bumpTexture?.dispose();shoreTexture?.dispose();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo});
 })();

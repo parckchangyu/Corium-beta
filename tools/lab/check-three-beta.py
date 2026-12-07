@@ -45,7 +45,17 @@ try:
     skip=page.locator("#cinemaSkip")
     if skip.is_visible():skip.tap()
     page.wait_for_function("()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumThree.state().mode==='three'&&CoriumThree.state().stage===1&&CoriumThree.state().frames>4&&CoriumThree.state().nativeTriangles===63516&&CoriumThree.state().actors>=6&&CoriumThree.state().props===5",timeout=90000)
-    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'coastal-v1301\'",timeout=15000)
+    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'coastal-v1302\'",timeout=15000)
+    report["coastalArt"]=page.evaluate("""()=>{
+      const art=CoriumThree.coastInfo(),map=seasonMap(1);
+      if(!art||art.revision!=='coastal-v1302'||art.cells!==64||art.presets!==27||art.texture.join(',')!=='2048,2048'||art.bump.join(',')!=='1024,1024'||art.mines!==3||art.decor.length<20)throw Error('Coastal art not fully installed');
+      const blocked=new Set([...map.mines,...map.obstacles].map(p=>p.join(',')));
+      for(const r of art.decor){
+        const [x,y]=r.cell;
+        if(x<1||x>6||y<1||y>6||blocked.has(r.cell.join(','))||r.height>.16||r.radius>.15||Math.abs(r.dx)+r.radius>.5||Math.abs(r.dz)+r.radius>.5||Math.hypot(r.dx,r.dz)-r.radius<.25)throw Error('Decoration overlaps tactical clearance '+JSON.stringify(r));
+      }
+      return art;
+    }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
     report["projection"]=page.evaluate("""()=>{
