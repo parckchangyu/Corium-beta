@@ -54,11 +54,12 @@ try:
         out.push({turn,cells:checks,scale:e.scale});
       }
       const old=TerritosWorld.envFor(844,390,{...state,site:[0,2],voyages:[]},2,false,{zoom:1.42,dx:0,dy:0},state.elapsed);
-      const travelling=CoriumCoastalMaster.modeFor(1,.5,state,state.elapsed,false,false);
-      if(old.master||travelling)throw Error('preview scope leakage');
+      if(old.master)throw Error('preview scope leakage');
+      const travelling=CoriumCoastalMaster.resolveRotation(1,.5,state,state.elapsed,false,false);
+      if(!CoriumCoastalMaster.modeFor(1,travelling,state,state.elapsed,false,false))throw Error('legacy art during orbit load');
       if(stateBefore!==JSON.stringify({mines:state.mines,obstacles:state.obstacles,site:state.site})||
           JSON.stringify(expected.mines)!==JSON.stringify(state.mines)||JSON.stringify(expected.obstacles)!==JSON.stringify(state.obstacles))throw Error('simulation layout changed');
-      return {views:out,otherStageLegacy:true,transitLegacy:true,stage:state.stageId,grid:PresentationBridge.latest()?.map.size,mines:state.mines,obstacles:state.obstacles};
+      return {views:out,otherStageLegacy:true,transitLegacy:false,stage:state.stageId,grid:PresentationBridge.latest()?.map.size,mines:state.mines,obstacles:state.obstacles};
     }""")
     first=page.evaluate("()=>CoriumCoastalMaster.state()")
     page.wait_for_function("""a=>{const s=CoriumCoastalMaster.state();return s.activeFrames>a.activeFrames&&s.waterFrame!==a.waterFrame&&s.windFrame!==a.windFrame}""",arg=first,timeout=15000)
@@ -69,8 +70,8 @@ try:
     assert stats["master"]["propDraws"]==5
     expected=sorted([f"{kind}:{x},{y}" for kind,key in (("mine","mines"),("obstacle","obstacles")) for x,y in projection[key]])
     assert sorted(stats["master"]["propCells"])==expected,(stats["master"],expected)
-    assert stats["master"]["qualityRevision"]=="hd-v021" and stats["master"]["landSize"]==[2240,1600]
-    assert stats["master"]["propRenderSize"]==[288,288] and len(stats["master"]["loadedHeadings"])<=2
+    assert stats["master"]["qualityRevision"]=="tiles-v022" and stats["master"]["landSize"]==[2240,1600]
+    assert stats["master"]["propRenderSize"]==[288,288] and len(stats["master"]["loadedHeadings"])<=3
     assert stats["master"]["maxActiveTextureBytes"]<=48*1024*1024
     assert stats["renderer"]["textureBytes"]<=96*1024*1024
     before=stats["master"]["activeFrames"]
@@ -78,8 +79,42 @@ try:
     page.wait_for_function("a=>CoriumCoastalMaster.state().activeFrames>a+2&&CoriumPixi.state().mode==='pixi'",arg=before,timeout=20000)
     page.screenshot(path=out/"stage1-pixi-zoom.png")
     page.evaluate("()=>resetBattleCamera()")
+    # Actual own-side carrier move through phaseAction, with real frames.
+    # Do not cheat by changing the map or replacing its renderer.
+    voyage=page.evaluate("""async()=>{
+      const startSite=state.site[0],enemy=state.site[1],target=[(startSite+1)%4,(startSite+3)%4].find(i=>i!==enemy);
+      if(target===undefined)throw Error('no adjacent site');
+      if(state.phase!=='command')commandStart();
+      state.events=state.events.filter(e=>e.type!=='carrier');
+      state.events.push({type:'carrier',side:0,site:target});
+      const delta=((target-startSite+6)%4)-2,origin=((4-startSite)%4)*4;
+      // Allow the command-phase prefetch to exercise the real loader.
+      await CoriumCoastalMaster.ensureView((origin-Math.sign(delta)+16)%16);
+      const start=state.elapsed,before=CoriumCoastalMaster.state().transitFrames;
+      phaseAction();
+      const samples=[];let invalid=0,legacy=0;
+      return await new Promise((resolve,reject)=>{
+        let n=0;
+        const frame=()=>{
+          const e=viewEnv(),m=CoriumCoastalMaster.state(),r=CoriumPixi.state(),age=state.elapsed-start;
+          if(age<1.2){
+            if(!e.master||m.activeView===null)legacy++;
+            if(!Number.isInteger(e.rotation*4)||r.mode!=='pixi')invalid++;
+            samples.push({age,view:m.activeView,rotation:e.rotation,master:e.master,renderer:r.mode});
+          }
+          if(age>=1.25&&m.activeView===((4-target)%4)*4){
+            if(legacy||invalid||samples.length<3||m.transitFrames<=before)reject(Error('carrier transit validation '+JSON.stringify({legacy,invalid,samples:samples.length,transit:m.transitFrames-before})));
+            else resolve({from:startSite,to:target,samples,legacyFrames:legacy,invalidFrames:invalid,transitFrames:m.transitFrames-before,arrived:true,intermediateViews:[...new Set(samples.map(s=>s.view).filter(i=>i%4!==0))]});
+          }else if(++n>1800)reject(Error('carrier did not arrive at destination art'));
+          else requestAnimationFrame(frame);
+        };requestAnimationFrame(frame);
+      });
+    }""")
+    assert voyage["legacyFrames"]==0 and voyage["invalidFrames"]==0 and voyage["arrived"]
+    assert len(voyage["intermediateViews"])>=1,voyage
+    page.screenshot(path=out/"stage1-after-carrier.png")
     assert not errors,errors
-    (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"default BETA URL, fixed headings; no real iPhone or continuous master rotation test","default_url_verified":True},indent=2)+"\n")
+    (out/"integration-report.json").write_text(json.dumps({"projection":projection,"stats":stats,"actual_stage1_session":True,"carrier_voyage":voyage,"browser_errors":errors,"browser":"Chromium mobile viewport 844x390, not actual iPhone","scope":"default BETA URL, 16 real views and carrier voyage; no physical iPhone or mathematically continuous camera test","default_url_verified":True},indent=2)+"\n")
     # Verify comparison opt-out without touching the actual player's profile.
     old=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=2,has_touch=True,is_mobile=True)
     old.goto(url+"?coastalMaster=0",wait_until="load",timeout=90000)

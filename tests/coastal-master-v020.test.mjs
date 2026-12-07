@@ -84,3 +84,16 @@ test('HD asset density and cropped prop anchors preserve native geometry',()=>{
   assert.equal(d[4]+sprite.anchor[0]*.5*1.5,300);
   assert.equal(d[5]+sprite.anchor[1]*.5*1.5,250);
 });
+
+test('16 actual orbit headings and continuous berth correction preserve fixed anchor endpoints',()=>{
+  for(let k=0;k<16;k++)assert.equal(M.nearestView(M.viewRotation(k)),k);
+  assert.equal(M.nearestView(-.25),15);assert.equal(M.nearestView(4),0);
+  const views=Array.from({length:4},(_,j)=>({carrierAnchors:Array.from({length:4},(_,i)=>[200*Math.cos((i+j)*Math.PI/2),130*Math.sin((i+j)*Math.PI/2)])}));
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    const a=M.interpolatedAnchor(views,i,j,5);
+    assert.ok(Math.abs(a[0]-views[j].carrierAnchors[i][0])<1e-8);
+    assert.ok(Math.abs(a[1]-views[j].carrierAnchors[i][1])<1e-8);
+    const b=M.interpolatedAnchor(views,i+.00001,j,5);
+    assert.ok(Math.hypot(b[0]-a[0],b[1]-a[1])<.1);
+  }
+});
