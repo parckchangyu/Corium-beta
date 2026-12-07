@@ -1,12 +1,17 @@
 # CORIUM U001 - explicitly launched local build, no remote runner or saved Unity credentials.
 [CmdletBinding()]
-param()
+param([string]$ExistingRoot = '')
 $ErrorActionPreference = 'Stop'
 $repo = 'parckchangyu/Corium-beta'
 $run = '47746739129'
 $sourceSha = 'ad9dfbc4fc4c9212fcdfb88ee2cc2f13749572ef'
+$codeSha = '0086820263d421c9367854f36ecb9068006e60f1'
 $artifact = 'corium-u001-unity-source-project'
-$root = Join-Path $env:LOCALAPPDATA ('CORIUM\U001\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$baseRoot = Join-Path $env:LOCALAPPDATA 'CORIUM\U001'
+if ($ExistingRoot) {
+    $root = (Resolve-Path -LiteralPath $ExistingRoot).Path
+    if (!(Split-Path $root -Parent).Equals($baseRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'ExistingRoot must be an immediate CORIUM U001 working folder.' }
+} else { $root = Join-Path $baseRoot (Get-Date -Format 'yyyyMMdd-HHmmss') }
 New-Item -ItemType Directory -Path $root -Force | Out-Null
 $editorRoot = Join-Path $env:ProgramFiles 'Unity\Hub\Editor'
 $editor = Join-Path $editorRoot '6000.3.30f1\Editor\Unity.exe'
@@ -32,7 +37,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 function Report-Status([string]$state,[string]$context,[string]$description) {
     # Only fixed non-sensitive status fields; never upload Editor.log or license data.
-    & $ghExe api --method POST "repos/$repo/statuses/$sourceSha" -f "state=$state" -f "context=$context" -f "description=$description" | Out-Null
+    & $ghExe api --method POST "repos/$repo/statuses/$codeSha" -f "state=$state" -f "context=$context" -f "description=$description" | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Warning "GitHub status upload failed ($context); local results are still available." }
 }
 $ctx = "unity/u001-local-$version"
@@ -42,12 +47,14 @@ try {
     $metadata = & $ghExe api "repos/$repo/actions/runs/$run" | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $metadata.conclusion -ne 'success' -or $metadata.head_sha -ne $sourceSha) { throw 'Pinned source run verification failed.' }
     $bundle = Join-Path $root 'source'
-    New-Item -ItemType Directory -Path $bundle | Out-Null
-    & $ghExe run download $run --repo $repo --name $artifact --dir $bundle
-    if ($LASTEXITCODE -ne 0) { throw 'Source artifact download failed.' }
+    if (!$ExistingRoot) {
+        New-Item -ItemType Directory -Path $bundle | Out-Null
+        & $ghExe run download $run --repo $repo --name $artifact --dir $bundle
+        if ($LASTEXITCODE -ne 0) { throw 'Source artifact download failed.' }
+    }
     $report = Get-Content -Raw (Join-Path $bundle 'package-report.json') | ConvertFrom-Json
     if ($report.milestone -ne 'U001' -or $report.source_commit -ne '31917d3c159c939d18ce5f3079c9c868c9d88529' -or $report.native_triangles -ne 63516 -or $report.parity -notmatch '^PASS:') { throw 'Source report validation failed.' }
-    Expand-Archive -LiteralPath (Join-Path $bundle 'CORIUM-Unity-U001-source.zip') -DestinationPath $root
+    if (!$ExistingRoot) { Expand-Archive -LiteralPath (Join-Path $bundle 'CORIUM-Unity-U001-source.zip') -DestinationPath $root }
     $project = Join-Path $root 'Corium'
     $generated = Join-Path $project 'Assets\Resources\Corium\Generated'
     $fixed = @{
@@ -58,6 +65,16 @@ try {
         $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $generated $name)).Hash.ToLowerInvariant()
         if ($hash -ne $report.resources.$name -or ($fixed.ContainsKey($name) -and $hash -ne $fixed[$name])) { throw "Resource integrity check failed: $name" }
     }
+    # Restore the exact corrected runtime source from its immutable commit.
+    $relative = 'unity/Corium/Assets/Corium/Runtime/CoastalPrototype.cs'
+    $patch = Join-Path $root 'CoastalPrototype.fixed.cs'
+    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/$repo/$codeSha/$relative" -OutFile $patch
+    $bytes = [IO.File]::ReadAllBytes($patch)
+    $header = [Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)" + [char]0)
+    $digest = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash([byte[]]($header + $bytes))).Replace('-','').ToLowerInvariant()
+    if ($digest -ne '578b04419b487a401844f9abc73c372733b57e59') { throw 'Corrected source Git blob verification failed.' }
+    Copy-Item -LiteralPath $patch -Destination (Join-Path $project 'Assets\Corium\Runtime\CoastalPrototype.cs') -Force
+    Write-Host "Applied verified CS1503 fix from $codeSha."
     Report-Status 'pending' $ctx 'Local licensed editor compile and scene preparation running'
     $log = Join-Path $root 'unity-prepare.log'
     $args = @('-batchmode','-quit','-accept-apiupdate','-projectPath', ('"' + $project + '"'), '-executeMethod','Corium.Editor.PreparePrototype.Prepare','-logFile', ('"' + $log + '"'))
