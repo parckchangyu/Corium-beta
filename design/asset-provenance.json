@@ -559,26 +559,26 @@
         "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-03.webp",
         "dist/territos/v17/terrain/coastal-master-v020/wind-patches-03.webp"
       ],
-      "source": "CORIUM v017 illustrated terrain + v015 modular props + v018 water and v019 wind from pinned GitHub Actions artifacts; Blender source includes Poly Haven CC0 rock/soil/grass scans (v010 art-source-manifest.json).",
+      "source": "V021 true 2240x1600 Blender renders from verified v019/v017 original scene, actual packed Poly Haven CC0 scans, newly modeled shore and ground dressing; original v015 models re-rendered at 288x288; independent procedural wave/light and rooted motion.",
       "rights": "CORIUM 자체 생성·가공 원화 및 Poly Haven CC0 재질",
       "prompt": null,
       "use": "STAGE 1 v020 opt-in preview, nonblocking visual-only layers",
       "sha256": {
-        "dist/territos/v17/terrain/coastal-master-v020/coastal-props.webp": "045706780a3132df2cf329f09e5eb1850dc01e83d954f37f696376e13bca8ee0",
-        "dist/territos/v17/terrain/coastal-master-v020/corium-glow.webp": "26be947af4f228228a347ab8e5adc5078ed408aadcc5d5fcc0156483c2911e9e",
-        "dist/territos/v17/terrain/coastal-master-v020/water-waves.webp": "943312d3682265cb90adc8781354735ac670fc2dab0354e567a4d04e10667b38",
-        "dist/territos/v17/terrain/coastal-master-v020/water-base-00.webp": "78ad8783889a66c88a53cf05b2bb8ddae4f78137abbe9a961af012fab0d62000",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-00.webp": "f3165da18a32081be776039b64e7822942857d72076fc929df3f882f88ed93ce",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-00.webp": "b8e942619b8022ee246a7dbdf8d66a963d5f2b375f82ae5e9cad90e085549915",
-        "dist/territos/v17/terrain/coastal-master-v020/water-base-01.webp": "d455e05b73d40ef1bf4150771541751b7e5df8685845e9a36a18046fbe00554a",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-01.webp": "880b5f836666d65e31f89f66792cc4b0948fad5f3b860017c7373950df27fac8",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-01.webp": "e4baaca5238e24371957b539d1dcb29d146cb22750541f13115de9efd990461f",
-        "dist/territos/v17/terrain/coastal-master-v020/water-base-02.webp": "f38eb7c26d374e7b27c99b2a8a5f7b07a982dd92896ca0b885380d98f8fdfc0e",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-02.webp": "717740853d3535588b561b758e44acd26417a246f3cb5ea3da0e30808bdad5c6",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-02.webp": "e1e8916dc69054e3bf55579fa607147912bed5443139acc278fcd98137b5f50f",
-        "dist/territos/v17/terrain/coastal-master-v020/water-base-03.webp": "434d82b205ef77f9bba030591877b66644124f504169ca2d3c65b25059e19ea3",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-03.webp": "52d6d0550b86f41235c46220244d0672ae1b8976470293a7927ccddc9a63703d",
-        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-03.webp": "c25c34576a5b6b5c9bcc47b1dff805c97e86aa79331a42976eed841d65cf536c"
+        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-00.webp": "b3b1390f86551eef43b4204b3612d99305da4b42ab83d570f245c3fe93186310",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-00.webp": "ea5492e56b42acb753cb1c5ceee20460c4e98859f504d34a8d90608d93bb5c41",
+        "dist/territos/v17/terrain/coastal-master-v020/water-base-00.webp": "3f51c4bd82e71f1c3b2d8815efbb43d8d0c1d67bc0119485a1e0143429828b95",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-01.webp": "6d8bf0395ed309d500d2360b5aa0e8749aabdaa1e9096a3ff7e0e08784903587",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-01.webp": "126393e0b8a58a66b7d58fa6d0298e5a29cb7b811caf7c25981df6b197914808",
+        "dist/territos/v17/terrain/coastal-master-v020/water-base-01.webp": "ff0139eb4e14219e4e65b04ed719d4270289978ac58eea12f1ec8cbd953881d3",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-02.webp": "fb0261bf23640ea4f36543fd73d03e032121b5c1236902b191b9e979384d6c03",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-02.webp": "8fe5fcb8b09b993ced9b50f4e9a37e8ff858960650d6496ae138eaa6fc5d6839",
+        "dist/territos/v17/terrain/coastal-master-v020/water-base-02.webp": "f225d2d022d47ab1467d5e6c0faeea0259ccdbca9117f142ffddbb377b42b41a",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-clean-land-03.webp": "507f26e3afec0f4acb7e5ff6d9499a1ef1c8e1a3659b920d443f0b9a3617851a",
+        "dist/territos/v17/terrain/coastal-master-v020/wind-patches-03.webp": "9db3444efb97f34add79124c5975c64feea18ef9ba3dbb2bbfd27d28779cf8c7",
+        "dist/territos/v17/terrain/coastal-master-v020/water-base-03.webp": "8f78c6479febbd14976f03d53ae66a8bfd42ff9b39e62227b9fde1d0fc4581d6",
+        "dist/territos/v17/terrain/coastal-master-v020/coastal-props.webp": "0abd9efdc4452a3f1c7a46bd2a080e1f69b67137ca5cb6d7f9cf162ed30887ac",
+        "dist/territos/v17/terrain/coastal-master-v020/corium-glow.webp": "f7328398ef4ddbf6b29310043c6b556807a2da0f672a461d5b4838052fb5a847",
+        "dist/territos/v17/terrain/coastal-master-v020/water-waves.webp": "9b6e93205c4b840e3d418b61ac03cfa82d8f9f45bf7b4eb14126d01d063b6324"
       }
     }
   ]
