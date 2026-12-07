@@ -45,14 +45,29 @@ assert.equal(pixel.presets,27);assert.equal(pixel.texelsPerTile,64);
 for(const [name,info] of Object.entries(pixel.files))assert.equal(sha(await readFile(asset('assets/three',name))),info.sha256);
 const coastArtHash=pixel.files['coastal-pixel-floor-v1306.png'].sha256;
 for(const name of ['coastal-cliff-v1303.png','coastal-sand-v1303.png','painted-floor.png'])await rm(asset('assets/three',name),{force:true});
+// Validate the individual art brief against the approved authoritative roster.
+const unitArtSource=path.join('source-assets','three','unit-art-v1311.json');
+const unitArtBytes=await readFile(unitArtSource),unitPlan=JSON.parse(unitArtBytes);
+const rosterSource=await readFile('dist/territos/captains.js','utf8');
+const roster=JSON.parse(rosterSource.slice(rosterSource.indexOf('['),rosterSource.indexOf('];')+1));
+assert.equal(unitPlan.revision,'unit-v1311');assert.equal(unitPlan.units.length,60);assert.equal(unitPlan.troopers.length,3);
+assert.equal(new Set(unitPlan.units.map(u=>u.id)).size,60);
+for(const u of roster){const d=unitPlan.units.find(x=>x.id===u.id);assert(d,'Missing unit design '+u.id);
+  for(const k of ['name','faction','role','attack_type','specialty'])assert.equal(d[k],u[k],u.id+' '+k);
+  for(const k of ['hp','atk','defense','rng','mov','spd','cost'])assert.equal(d.stats[k],u[k],u.id+' '+k);
+  assert.equal(d.brief,u.art);assert.deepEqual(d.skills,u.activeSkills);assert.deepEqual(d.passives,u.personalPassives);
+}
+const unitArtHash=sha(unitArtBytes);
+await writeFile(asset('assets/three','unit-art-v1311.json'),unitArtBytes);
+await cp('dist/territos/v17/unit-art-v1311.js',asset('assets/three','unit-art-v1311.js'));
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
   const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
-  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.310"></script><script src="./territos/v16/world.js');
-  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.310"></head>');
-  s=s.replace(/v1\.241/g,'v1.310').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.310 · BETA</span>');
+  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.311"></script><script src="./territos/v16/world.js');
+  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.311"></head>');
+  s=s.replace(/v1\.241/g,'v1.311').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.311 · BETA</span>');
   // The old home-screen app shares these root URLs. Never reuse cached Pixi scripts.
   s=s.replace(/<script\b[^>]*\bsrc="\.\/[^"]+"[^>]*>|<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/[^"]+"[^>]*>/g,tag=>tag.replace(/((?:src|href)=")([^"]+)"/,(_,prefix,url)=>prefix+url+(url.includes('?')?'&':'?')+'rev='+revision+'"'));
   // No old runtime Pixi loader or legacy pre-rendered coastal camera atlas.
@@ -104,6 +119,11 @@ await patch('territos/v16/world.js',s=>{
 // Keep baseline battle source intact. Only the emitted presentation hitbox
 // follows the actual 3D carrier hull; gameplay commands and simulation are unchanged.
 await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld.pose(e,side),dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;','const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;'));
+// Stable ID filenames remain intact; the query prevents an installed BETA
+// from using a cached pre-redesign portrait or token face.
+await patch('territos/v16/portraits.js',s=>one(s,"u.id+'.webp'","u.id+'.webp?v=1311'"));
+await patch('territos/v17/shell.js',s=>one(s,"visuals.back:u.id+'.webp'","visuals.back:u.id+'.webp?v=1311'"));
+await patch('territos/v16/world.js',s=>one(s,"'./territos/v17/tokens/'+u.id+'.webp'","'./territos/v17/tokens/'+u.id+'.webp?v=1311'"));
 await patch('territos/v17/skill-book.js',s=>one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures'));
 await patch('territos/v17/skill-demo.js',s=>{
   s=span(s,'  function paint(){','  function projection(',[
@@ -138,6 +158,6 @@ for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
 // Keep preexisting UI/menu assets and data until their visual redesign is approved.
-await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.310',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},carrierArtRevision:'carrier-v1308',carrierDesigns:{union:'maglev orbital assault railway',astra:'biotech timber arcship',black_comet:'asymmetric gravity-forge citadel'},carrierKeyColors:{union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained',balanceRevision:'3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279',art:'second-pass sculpted science-fantasy faction hulls with registry key colors; map art remains v1.306'},null,2)+'\n');
-for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.311',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1311',unitArtHash,unitArtDesigns:63,carrierArtRevision:'carrier-v1308',carrierDesigns:{union:'maglev orbital assault railway',astra:'biotech timber arcship',black_comet:'asymmetric gravity-forge citadel'},carrierKeyColors:{union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained',balanceRevision:'3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279',art:'63 individually designed native articulated units; model-derived portrait and token pipeline; existing carrier and map art retained'},null,2)+'\n');
+for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js','territos/v16/portraits.js','territos/v17/shell.js','assets/three/unit-art-v1311.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);
