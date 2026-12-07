@@ -1,0 +1,6 @@
+{
+  "name": "Corium.Core",
+  "rootNamespace": "Corium.Core",
+  "autoReferenced": true,
+  "noEngineReferences": true
+}
