@@ -35,17 +35,17 @@ globalThis.CoriumThree=(()=>{
       if(!preview){
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1304.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1305.png',root).href),
           fetchOk('coastal-tiles-v1302.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-cliff-v1304.png',root).href),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-sand-v1304.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-cliff-v1305.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-sand-v1305.png',root).href),
           new T.TextureLoader().loadAsync(new URL('coastal-shore-v1303.png',root).href),
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1304.png',root).href),
-          fetchOk('coastal-pixel-v1304.json').then(r=>r.json())]);
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1305.png',root).href),
+          fetchOk('coastal-pixel-v1305.json').then(r=>r.json())]);
         if(ext.schema!==1||ext.revision!=='exterior-v1303'||ext.sourceTriangles!==63516||ext.span!==16||ext.seaLevel!==-1.08||ext.distanceRange!==2)throw Error('Coastal exterior provenance');
         exteriorPlan=ext;cliffTexture=cliff;sandTexture=sand;shoreTexture=shore;
-        if(pixel.revision!=='pixel-v1304'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
+        if(pixel.revision!=='pixel-v1305'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
         for(const map of [cliff,sand,tex,water]){map.colorSpace=map===water?T.NoColorSpace:T.SRGBColorSpace;map.wrapS=map.wrapT=map===tex?T.ClampToEdgeWrapping:T.RepeatWrapping;map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapNearestFilter;map.generateMipmaps=true;map.anisotropy=1;map.needsUpdate=true}
         shore.colorSpace=T.NoColorSpace;shore.wrapS=shore.wrapT=T.ClampToEdgeWrapping;shore.generateMipmaps=false;shore.minFilter=shore.magFilter=T.LinearFilter;
         if(plan.schema!==1||plan.revision!=='coastal-v1302'||plan.rows.length!==8||plan.rows.some(r=>r.length!==8)||Object.keys(plan.presets).length!==27||new Set(plan.rows.flat()).size!==27||plan.rows.flat().some(k=>!plan.presets[k]))throw Error('Coastal art catalog');
@@ -146,10 +146,10 @@ globalThis.CoriumThree=(()=>{
         'float time=floor(t*12.0)/12.0;float wave=texture2D(waterDetail,p*.38+vec2(time*.018,-time*.011)).r;\n'+
         'float shallowBand=floor((1.0-smoothstep(.01,1.7,d))*7.0+0.5)/7.0;\n'+
         'vec3 c=mix(deep*(.83+.30*wave),shallow*(.84+.21*wave),shallowBand);\n'+
-        'float crest=smoothstep(.8,.95,wave)*.10;float dd=max(0.0,d)+.045*(wave-.5);\n'+
+        'float crest=smoothstep(.77,.96,wave)*.12;float dd=max(0.0,d)+.052*(wave-.5);\n'+
         'float shift=.055+.06*sin(time*.85+dot(p,vec2(.9,1.1)));float surf=(1.0-smoothstep(.035,.105,abs(dd-shift)))*smoothstep(-.07,.02,d);\n'+
         'float roll=.29+.10*sin(time*.65+dot(p,vec2(.7,-.9)));float lace=(1.0-smoothstep(.025,.08,abs(dd-roll)))*step(.39,wave);\n'+
-        'float wash=floor(clamp(surf*(.48+.28*wave)+lace*.24+crest,0.0,.88)*6.0+.5)/6.0;\n'+
+        'float wash=floor(clamp(surf*(.50+.30*wave)+lace*.27+crest,0.0,.88)*6.0+.5)/6.0;\n'+
         'c=mix(c,foam,wash);gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}'});
     const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;mesh.renderOrder=2;i.water=m;
   }
@@ -168,7 +168,7 @@ globalThis.CoriumThree=(()=>{
     for(let k=0;k<count;k++){
       const x=p[k*3],y=p[k*3+1],z=p[k*3+2],nx=n[k*3],ny=n[k*3+1],nz=n[k*3+2];
       const sun=clamp((-nx*.52+ny*.76+nz*.39)*.5+.5);
-      const shade=.53+.48*sun+.13*Math.max(0,ny),wet=rocky?1-ramp(-1.08,-.48,y):0;
+      const shade=(rocky?.44:.53)+(rocky?.62:.48)*sun+.13*Math.max(0,ny),wet=rocky?1-ramp(-1.08,-.48,y):0;
       const scale=(group.painted?.98:1)*shade;
       shades.set([col.r*scale*(1-.29*wet),col.g*scale*(1-.20*wet),col.b*scale*(1-.14*wet)],k*3);
       const slope=Math.abs(ny);
@@ -200,7 +200,7 @@ globalThis.CoriumThree=(()=>{
       shader.fragmentShader='uniform sampler2D cliffArt,sandArt,fieldArt;varying vec2 vCoastUV,vCoastMix,vCoastXZ;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nvec3 artColor=texture2D(cliffArt,vCoastUV).rgb;\n'+
         (beach?'artColor=mix(artColor,texture2D(sandArt,vCoastXZ*.25).rgb,vCoastMix.x);\nartColor=mix(artColor,texture2D(fieldArt,clamp(vCoastXZ/8.0+.5,.002,.998)).rgb,vCoastMix.y*.94);\n':'')+'diffuseColor.rgb*=artColor;');
     };
-    material.customProgramCacheKey=()=> 'coast-pixel-v1304-'+(beach?'beach':'rock');
+    material.customProgramCacheKey=()=> 'coast-pixel-v1305-'+(beach?'beach':'rock');
     return material;
   }
   function createWater(i,style){
@@ -624,12 +624,13 @@ globalThis.CoriumThree=(()=>{
     }
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
+  const COAST_GRID_OPACITY=.58;
   function drawPixelGrid(g,i,e){
     // Draw the actual 18 logical line segments at HUD resolution, even when
     // the 3D scene uses a smaller pixel-art buffer. No rounding individual
     // tile corners; projection and tap inverse stay identical.
     const a=i.gridLine?.geometry.getAttribute('position');if(!a)return;
-    g.save();g.lineWidth=Math.max(.75,Math.min(1.15,e.scale*.92));g.strokeStyle='rgba(37,49,30,0.48)';g.beginPath();
+    g.save();g.lineWidth=Math.max(.75,Math.min(1.15,e.scale*.92));g.strokeStyle='rgba(37,49,30,'+COAST_GRID_OPACITY+')';g.beginPath();
     for(let k=0;k<a.count;k+=2){const p=e.plane(a.getX(k)+3.5,a.getZ(k)+3.5),q=e.plane(a.getX(k+1)+3.5,a.getZ(k+1)+3.5);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y)}
     g.stroke();g.restore();i.overlayGridSegments=a.count/2;
   }
@@ -655,10 +656,10 @@ globalThis.CoriumThree=(()=>{
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1304',overlaySegments:i.overlayGridSegments||0};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1305',opacity:COAST_GRID_OPACITY,overlaySegments:i.overlayGridSegments||0};
   }
   function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
-  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1304',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
+  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1305',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}

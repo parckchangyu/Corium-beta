@@ -1,16 +1,16 @@
 {
-  "source": "2f2b1045716c350efb65e2575edb5c5b467b23f9",
+  "source": "8472fd63582ec0b206e212e8292bfb20431b3213",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.304",
+  "version": "1.305",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
   "meshHash": "57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398",
   "floorHash": "ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849",
-  "coastArtHash": "d74ffddf4490a0fd2e3374052d37d831b31a70ed0d5634efb351496394bfeb47",
+  "coastArtHash": "18b6b7695751962528860854516b85c42bd18ebdd7b1ba133c6cac0086ef6617",
   "coastCatalogHash": "ad24ba6d5264b827378a84d53f4d49a200c910a26bbffc460cc5a732a241e162",
-  "mapRevision": "pixel-v1304",
-  "exteriorRevision": "pixel-v1304",
+  "mapRevision": "pixel-v1305",
+  "exteriorRevision": "pixel-v1305",
   "sourceShore": {
     "schema": 1,
     "revision": "exterior-v1303",
@@ -35,7 +35,7 @@
   },
   "pixel": {
     "schema": 1,
-    "revision": "pixel-v1304",
+    "revision": "pixel-v1305",
     "grid": [
       8,
       8
@@ -44,37 +44,38 @@
     "texelsPerTile": 64,
     "filter": "nearest",
     "lighting": "vertex-baked terrain light; native 3D geometry",
+    "detailPass": "clustered flora, directional stone relief, deeper cliff crevices, sand ripple accents",
     "files": {
-      "coastal-pixel-floor-v1304.png": {
+      "coastal-pixel-floor-v1305.png": {
         "size": [
           512,
           512
         ],
-        "sha256": "d74ffddf4490a0fd2e3374052d37d831b31a70ed0d5634efb351496394bfeb47",
-        "colors": 32
+        "sha256": "18b6b7695751962528860854516b85c42bd18ebdd7b1ba133c6cac0086ef6617",
+        "colors": 33
       },
-      "coastal-pixel-cliff-v1304.png": {
+      "coastal-pixel-cliff-v1305.png": {
         "size": [
           256,
           256
         ],
-        "sha256": "cb7566b4056ff299c2fb4cb5b8eb40ff91bef37118bb9892f12b190050a90242",
+        "sha256": "5c52a2488dba328cbf6fbcc08f40deff102d4bb5e48b5938da3ddc4aa54416ea",
         "colors": 6
       },
-      "coastal-pixel-sand-v1304.png": {
+      "coastal-pixel-sand-v1305.png": {
         "size": [
           256,
           256
         ],
-        "sha256": "6a62c683194ab32193321c2fd6c9109ab697810b4d392e138133739f865ae34f",
+        "sha256": "25e20329a0c73bffb9f48235d687a71904c235a40dca88189b53f25c6916fb07",
         "colors": 6
       },
-      "coastal-pixel-water-v1304.png": {
+      "coastal-pixel-water-v1305.png": {
         "size": [
           128,
           128
         ],
-        "sha256": "06837494d42753ee9f9835827c64a21f5442163f6182ce1d26a0b116fa0dddf8",
+        "sha256": "d24f6941d64a2abd4d4c9165414f7b68bf5e3c657258b21d0f917c94fda3c45d",
         "colors": 6
       }
     }
