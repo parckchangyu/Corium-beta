@@ -1,0 +1,111 @@
+name: CORIUM licensed Windows Unity build and render QA
+on:
+  push:
+    paths:
+      - request.json
+      - '.github/workflows/unity-local.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corium-local-unity
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: [self-hosted, Windows, X64, corium-unity]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Restore exact source from passed public CI and run licensed Unity
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $repo='parckchangyu/Corium-beta'
+          $request=Get-Content -Raw request.json | ConvertFrom-Json
+          $run=[string]$request.run
+          $revision=[string]$request.revision
+          if ($run -notmatch '^\d+$' -or $revision -notmatch '^[0-9a-f]{40}$') { throw 'Invalid pinned build request' }
+          $gh=Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe'
+          if (!(Test-Path $gh)) { $gh=(Get-Command gh.exe -ErrorAction Stop).Source }
+          $r=& $gh api "repos/$repo/actions/runs/$run" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.head_sha -ne $revision -or $r.conclusion -ne 'success' -or $r.head_branch -ne 'unity-v1300' -or $r.name -ne 'CORIUM Unity U001 native asset and core parity') { throw 'Requested source is not a verified development branch CI run.' }
+          $root=Join-Path $env:RUNNER_TEMP ("corium-u001-"+$env:GITHUB_RUN_ID+"-"+$env:GITHUB_RUN_ATTEMPT)
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $evidence=Join-Path $root 'evidence'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          "CORIUM_WORK=$root" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          $bundle=Join-Path $root 'source'
+          New-Item -ItemType Directory -Path $bundle | Out-Null
+          & $gh run download $run --repo $repo --name corium-u001-unity-source-project --dir $bundle
+          if ($LASTEXITCODE -ne 0) { throw 'Verified source artifact download failed' }
+          $report=Get-Content -Raw (Join-Path $bundle 'package-report.json') | ConvertFrom-Json
+          if ($report.milestone -ne 'U001' -or $report.source_commit -ne '31917d3c159c939d18ce5f3079c9c868c9d88529' -or $report.native_triangles -ne 63516 -or $report.parity -notmatch '^PASS:') { throw 'Source report validation failed' }
+          Expand-Archive -LiteralPath (Join-Path $bundle 'CORIUM-Unity-U001-source.zip') -DestinationPath $root
+          $project=Join-Path $root 'Corium'
+          $resource=Join-Path $project 'Assets\Resources\Corium\Generated'
+          foreach ($name in @('coastal.bytes','painted-floor.png','stage1.json','baseline.json')) {
+            $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $resource $name)).Hash.ToLowerInvariant()
+            if ($sha -ne $report.resources.$name) { throw "Invalid resource digest: $name" }
+          }
+          $editor=Join-Path $env:ProgramFiles 'Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe'
+          if (!(Test-Path $editor)) { throw 'Required installed editor 6000.6.12f1 not found' }
+          $module=Join-Path (Split-Path $editor -Parent) 'Data\PlaybackEngines\WebGLSupport'
+          $prepareLog=Join-Path $root 'prepare.log'
+          $buildLog=Join-Path $root 'web.log'
+          function Run-Unity([string]$method,[string]$log,[bool]$web) {
+            $a=@('-batchmode','-quit','-accept-apiupdate','-projectPath',('"'+$project+'"'),'-executeMethod',$method,'-logFile',('"'+$log+'"'))
+            if ($web) { $a+=@('-buildTarget','WebGL') }
+            $p=Start-Process -FilePath $editor -ArgumentList $a -Wait -PassThru
+            if (Test-Path $log) {
+              Get-Content $log | Select-String -Pattern 'error CS\d+|BuildFailedException|InvalidOperationException|Prepared U001 native map scene|Application will exit with return code|Build succeeded|Build completed|license.*(failed|error)|No valid Unity Editor license' | ForEach-Object { $_.Line.Replace($env:USERPROFILE,'[USERPROFILE]') } | Select-Object -Last 100 | Set-Content (Join-Path $evidence ([IO.Path]::GetFileName($log)))
+            }
+            if ($p.ExitCode -ne 0) { throw "Unity $method failed: exit $($p.ExitCode)" }
+          }
+          Run-Unity 'Corium.Editor.PreparePrototype.Prepare' $prepareLog $false
+          if (!(Test-Path (Join-Path $project 'Assets\Corium\Generated\CoastalU001.unity'))) { throw 'Scene not created' }
+          @{revision=$revision;editor='6000.6.12f1';scenePrepared=$true;webModule=(Test-Path $module);webBuilt=$false} | ConvertTo-Json | Set-Content (Join-Path $evidence 'build-report.json')
+          if (!(Test-Path $module)) { throw 'Web Build Support module is missing from Unity 6000.6.12f1.' }
+          Run-Unity 'Corium.Editor.PreparePrototype.BuildWeb' $buildLog $true
+          $web=Join-Path $project 'Build-U001-Web'
+          if (!(Test-Path (Join-Path $web 'index.html')) -or !(Get-ChildItem (Join-Path $web 'Build') -Filter '*.wasm' -File | Where-Object Length -gt 0 | Select-Object -First 1)) { throw 'No verified Web player output' }
+          @{revision=$revision;editor='6000.6.12f1';scenePrepared=$true;webModule=$true;webBuilt=$true} | ConvertTo-Json | Set-Content (Join-Path $evidence 'build-report.json')
+          "CORIUM_WEB=$web" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "CORIUM_REVISION=$revision" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          'Actual Unity editor and Web build passed.' | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+      - name: Upload Unity Web player
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-unity-web-player
+          path: ${{ env.CORIUM_WEB }}
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
+      - name: Run actual WebGL browser rendering QA
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $qa=Join-Path $env:CORIUM_WORK 'render-qa.py'
+          Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/parckchangyu/Corium-beta/$env:CORIUM_REVISION/tools/unity/render-qa.py" -OutFile $qa
+          python -m venv (Join-Path $env:CORIUM_WORK 'qa-venv')
+          if ($LASTEXITCODE -ne 0) { throw 'Python venv failed' }
+          $py=Join-Path $env:CORIUM_WORK 'qa-venv\Scripts\python.exe'
+          & $py -m pip install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0
+          if ($LASTEXITCODE -ne 0) { throw 'QA dependencies failed' }
+          $env:PLAYWRIGHT_BROWSERS_PATH=Join-Path $env:LOCALAPPDATA 'CORIUM\playwright'
+          & $py -m playwright install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Chromium install failed' }
+          & $py $qa $env:CORIUM_WEB (Join-Path $env:CORIUM_WORK 'evidence')
+          if ($LASTEXITCODE -ne 0) { throw 'WebGL render QA failed' }
+      - name: Upload render evidence and selected error diagnostics
+        if: always() && env.CORIUM_WORK != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-unity-render-evidence
+          path: ${{ env.CORIUM_WORK }}/evidence
+          if-no-files-found: warn
+          retention-days: 7
