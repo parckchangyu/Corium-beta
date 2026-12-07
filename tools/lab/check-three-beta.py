@@ -40,24 +40,47 @@ try:
     skip=page.locator("#cinemaSkip")
     if skip.is_visible():skip.tap()
     page.wait_for_function("()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumThree.state().mode==='three'&&CoriumThree.state().stage===1&&CoriumThree.state().frames>4&&CoriumThree.state().nativeTriangles===63516&&CoriumThree.state().actors>=6&&CoriumThree.state().props===5",timeout=90000)
+    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'coastal-v1301\'",timeout=15000)
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
     report["projection"]=page.evaluate("""()=>{
       const tests=[];const expected=seasonMap(1);
       if(JSON.stringify(expected.mines)!==JSON.stringify(state.mines)||JSON.stringify(expected.obstacles)!==JSON.stringify(state.obstacles))throw Error('simulation map changed');
-      let maxError=0;
+      let maxError=0,maxAreaError=0,maxGridError=0;
       const before=JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles});
       // Render the exact real match in an isolated canvas for all four continuous camera headings.
       const host=document.createElement('div');host.style.cssText='position:fixed;left:-2000px;top:0;width:844px;height:390px;pointer-events:none;';document.body.append(host);const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;';host.append(cv);
-      for(let turn=0;turn<4;turn++){
-        const sc={...state,site:[(4-turn)%4,(6-turn)%4],voyages:[]},e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
+      for(let turn=0;turn<4;turn++)for(const transit of [false,true]){
+        const from=(4-turn)%4,to=(from+3)%4;
+        const sc={...state,site:[transit?to:from,(from+2)%4],voyages:transit?[{from,delta:-1,at:state.elapsed-.6},null]:[]};
+        const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:transit?1.85:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
+        const grid=CoriumThree.gridInfo(),axes={x:new Set(),y:new Set()};
+        if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36)throw Error('8x8 grid cardinality');
+        for(let j=0;j<grid.points.length;j+=2){
+          const a=grid.points[j],b=grid.points[j+1];
+          if(a.z!==0||b.z!==0)throw Error('Grid datum not planar');
+          if(a.x===b.x&&Math.abs(a.y-b.y)===8)axes.x.add(a.x);
+          else if(a.y===b.y&&Math.abs(a.x-b.x)===8)axes.y.add(a.y);
+          else throw Error('Bent or shortened grid line');
+          for(const p of [a,b]){
+            const u=CoriumThree.projected(p.x,p.y,p.z),v=e.plane(p.x,p.y),err=Math.hypot(u.x-v.x,u.y-v.y);
+            maxGridError=Math.max(maxGridError,err);if(err>.001)throw Error('Visible grid and logical plane disagree '+err);
+          }
+        }
+        for(const axis of Object.values(axes))for(let k=0;k<=8;k++)if(!axis.has(k-.5))throw Error('Missing regular line '+k);
         for(let y=0;y<8;y++)for(let x=0;x<8;x++){
           const logical=e.gridPoint(x,y),real=CoriumThree.projected(x,y,0),pick=e.pickGrid(logical.x,logical.y);
           const err=Math.hypot(real.x-logical.x,real.y-logical.y);maxError=Math.max(maxError,err);
           if(err>.001||pick.x!==x||pick.y!==y)throw Error('Native camera projection '+turn+' '+x+','+y+' '+err);
+          const p=e.tileOutline(x,y);let area=0;for(let k=0;k<4;k++){const a=p[k],b=p[(k+1)%4];area+=a.x*b.y-a.y*b.x}
+          const areaError=Math.abs(Math.abs(area)/2-1932*e.scale**2);maxAreaError=Math.max(maxAreaError,areaError);
+          if(areaError>.001)throw Error('Unequal cell area '+x+','+y+' '+areaError);
         }
-        tests.push({turn,cells:64});
+        for(const [x,y] of [[-.6,3],[7.6,3],[3,-.6],[3,7.6]]){
+          const p=e.plane(x,y),hit=e.pickGrid(p.x,p.y);if(hit.x!==-1||hit.y!==-1)throw Error('Exterior picked as board');
+        }
+        tests.push({turn,transit,rotation:e.rotation,cells:64,segments:grid.segments});
       }
       if(before!==JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles}))throw Error('Projection changed match');
       const stages=[];
@@ -69,7 +92,7 @@ try:
         stages.push({stage:n,triangles:s.triangles,props:s.props});
       }
       CoriumThree.release(cv);host.remove();
-      return {tests,maxError,otherStages:stages};
+      return {tests,maxError,maxAreaError,maxGridError,otherStages:stages};
     }""")
     assert page.locator("canvas.corium-three-world").count()==1
     # Return to real input canvas, not the offscreen projection probe.

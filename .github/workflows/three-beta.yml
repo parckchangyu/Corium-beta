@@ -1,5 +1,5 @@
 
-name: CORIUM Three.js v1.300 real browser BETA
+name: CORIUM Three.js v1.301 real browser BETA
 on:
   push:
     branches: [three-v1300]
@@ -43,12 +43,14 @@ jobs:
           npm pack three@0.180.0 --ignore-scripts --registry=https://registry.npmjs.org --json > pack.json
           node --input-type=module -e 'import fs from "node:fs";import {createHash} from "node:crypto";const [m]=JSON.parse(fs.readFileSync("pack.json"));if(m.version!=="0.180.0"||m.filename!=="three-0.180.0.tgz")throw Error("Unexpected Three package");const s="sha512-"+createHash("sha512").update(fs.readFileSync(m.filename)).digest("base64");if(s!==m.integrity)throw Error("Three archive integrity")'
           tar -xzf three-0.180.0.tgz
-      - name: Build the real Three.js player
-        run: node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
-      - name: Install actual browser QA tools
+      - name: Install deterministic map painter and browser QA tools
         run: |
           python3 -m venv "$RUNNER_TEMP/three-qa"
-          "$RUNNER_TEMP/three-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0
+          "$RUNNER_TEMP/three-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0 numpy==2.2.6
+      - name: Build the real Three.js player and continuous coastal floor
+        run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
+      - name: Install Chromium WebGL browser
+        run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium
       - name: Actual WebGL terrain, camera, match and interaction QA
         run: |
