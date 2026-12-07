@@ -1,11 +1,5 @@
 name: CORIUM Unity U001 licensed Web editor build
 on:
-  push:
-    branches: [unity-v1300]
-    paths:
-      - 'unity/Corium/**'
-      - 'tools/unity/render-qa.py'
-      - '.github/workflows/unity-u001-editor.yml'
   workflow_dispatch:
 permissions:
   contents: read

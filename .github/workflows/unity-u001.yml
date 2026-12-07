@@ -95,3 +95,40 @@ jobs:
           path: ${{ runner.temp }}/u001-package
           if-no-files-found: error
           retention-days: 30
+
+  cloud-source:
+    needs: package
+    if: github.ref == 'refs/heads/unity-v1300'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Restore the passed source bundle into a cloud-ready Git snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cloud-source"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-u001-unity-source-project --dir "$RUNNER_TEMP/cloud-source"
+          python3 tools/unity/prepare-cloud-source.py "$RUNNER_TEMP/cloud-source" unity/Corium "$GITHUB_SHA"
+          git add -f unity/Corium/Assets/Resources/Corium/Generated/{stage1.json,baseline.json,coastal.bytes,painted-floor.png}
+          git add -f unity/Corium/CloudSource.json
+          git config user.name 'corium-cloud-source[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          tree="$(git write-tree)"
+          old="$(git ls-remote origin refs/heads/unity-cloud-build | cut -f1)"
+          parents=(-p "$GITHUB_SHA")
+          if [[ -n "$old" ]]; then
+            git fetch origin refs/heads/unity-cloud-build
+            if ! git merge-base --is-ancestor "$old" "$GITHUB_SHA"; then parents+=(-p "$old"); fi
+          fi
+          commit="$(git commit-tree "$tree" "${parents[@]}" -m "Cloud source: verified $GITHUB_SHA")"
+          git push origin "$commit:refs/heads/unity-cloud-build"
+          echo "### Unity Cloud source ready: $commit" >> "$GITHUB_STEP_SUMMARY"
+          echo 'No Unity Cloud build was triggered here; preserve monthly build minutes.' >> "$GITHUB_STEP_SUMMARY"
