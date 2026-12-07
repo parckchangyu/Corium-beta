@@ -1,0 +1,251 @@
+name: CORIUM V022 illustrated tiles and carrier transit
+on:
+  push:
+    branches: [art-coastal-tiles-v022]
+    paths:
+      - '.github/workflows/coastal-tiles-v022.yml'
+      - 'tools/art/blender/coastal-tiles/**'
+      - 'dist/territos/v17/coastal-master-v020.js'
+      - 'dist/territos/v16/world.js'
+      - 'tools/lab/check-coastal-master-v020.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-coastal-tiles-v022
+  cancel-in-progress: true
+jobs:
+  material:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify actual tile source bytes and construct connected 64-cell floor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/v017"
+          mkdir -p "$src" "$RUNNER_TEMP/tiles-art"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47612069193" --jq '.head_sha + " " + .conclusion' | grep -Fx '48a82eed13a51cdd86f53807d5a81a8235479fad success'
+          gh run download 47612069193 --repo "$GITHUB_REPOSITORY" --name corium-coastal-floor-v017-48a82eed13a51cdd86f53807d5a81a8235479fad --dir "$src"
+          python3 -m py_compile tools/art/blender/coastal-tiles/*.py tools/lab/check-coastal-master-v020.py
+          node --check dist/territos/v17/coastal-master-v020.js
+          node --check dist/territos/v16/world.js
+          node --check tools/build-beta-pages.mjs
+          node --test tests/coastal-master-v020.test.mjs
+          python3 -m venv "$RUNNER_TEMP/material-venv"
+          "$RUNNER_TEMP/material-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 numpy==2.2.6
+          "$RUNNER_TEMP/material-venv/bin/python" tools/art/blender/coastal-tiles/make_floor_v022.py tools/art/blender/coastal-tiles/source "$src" "$RUNNER_TEMP/tiles-art"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-v022-painted-material
+          path: ${{ runner.temp }}/tiles-art
+          if-no-files-found: error
+          retention-days: 7
+  render:
+    needs: material
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        quarter: [0, 1, 2, 3]
+    env:
+      BLENDER_VERSION: '4.5.16'
+      QUARTER: ${{ matrix.quarter }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download verified v021 editable original and painted material
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/hd-source"
+          art="$RUNNER_TEMP/tiles-art"
+          mkdir -p "$src" "$art"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47730798739" --jq '.head_sha' | grep -Fx 'd369ef5f5c830d7cfee75eab6c43401df4ccd3ad'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47730798739/jobs" --jq '.jobs[] | select(.name=="terrain (0)") | .conclusion' | grep -Fx success
+          gh run download 47730798739 --repo "$GITHUB_REPOSITORY" --name hd-coast-heading-0 --dir "$src"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-v022-painted-material --dir "$art"
+          test -s "$src/coastal-hd-v021.blend"
+          echo "HD_SOURCE=$src" >> "$GITHUB_ENV"
+          echo "TILE_ART=$art" >> "$GITHUB_ENV"
+      - name: Restore verified Blender archive cache
+        id: blender-cache
+        continue-on-error: true
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/corium-blender-cache
+          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
+      - name: Install pinned Blender with verified mirror fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxi6 libxrender1 libxxf86vm1 libsm6 libice6
+          dir="$RUNNER_TEMP/corium-blender"
+          cache="$RUNNER_TEMP/corium-blender-cache"
+          mkdir -p "$dir/bin" "$cache"
+          cd "$cache"
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verify() {
+            [[ -s "$archive" && -s verified.sha256 ]] &&
+              [[ "$(wc -l < verified.sha256)" -eq 1 ]] &&
+              awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && $2==f && NF==2 {ok=1} END {exit !ok}' verified.sha256 &&
+              sha256sum --check --strict verified.sha256
+          }
+          if verify; then
+            echo "Using previously verified Blender archive from cache"
+          else
+            rm -f "$archive" checksums verified.sha256
+            found=0
+            for url in \
+              https://mirror.blender.org/release/Blender4.5 \
+              https://mirror.clarkson.edu/blender/release/Blender4.5 \
+              https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5 \
+              https://ftp.nluug.nl/graphics/blender/release/Blender4.5 \
+              https://download.blender.org/release/Blender4.5; do
+              echo "Trying Blender release mirror: $url"
+              rm -f "$archive" checksums verified.sha256
+              if ! curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 45 -o checksums "$url/blender-${BLENDER_VERSION}.sha256"; then
+                echo "::warning::Checksum unavailable at $url; trying next mirror"
+                continue
+              fi
+              if ! awk -v f="$archive" 'length($1)==64 && $1 !~ /[^a-fA-F0-9]/ && ($2==f || $2=="*"f) {print $1 "  " f; n++} END {if(n!=1)exit 1}' checksums > verified.sha256; then
+                echo "::warning::Invalid checksum listing at $url; trying next mirror"
+                continue
+              fi
+              if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 1 --connect-timeout 15 --max-time 240 -o "$archive" "$url/$archive" && verify; then
+                echo "Verified Blender archive from $url"
+                found=1
+                break
+              fi
+              echo "::warning::Archive download or SHA256 verification failed at $url; trying next mirror"
+            done
+            rm -f checksums
+            if [[ "$found" != 1 ]]; then
+              echo "::error::All official Blender mirrors failed; no unverified binary will be used"
+              exit 1
+            fi
+          fi
+          tar -xJf "$archive" --strip-components=1 -C "$dir/bin"
+          version=$("$dir/bin/blender" --version)
+          printf '%s\n' "$version"
+          grep -Fq "Blender ${BLENDER_VERSION}" <<< "$version"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
+      - name: Save verified Blender archive for subsequent art runs
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/corium-blender-cache
+          key: corium-art-blender-linux-x64-${{ env.BLENDER_VERSION }}-verified-v1
+      - name: Render four genuine camera headings from the painted original
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/tiles-raw"
+          mkdir -p "$raw"
+          blender --background --disable-autoexec "$HD_SOURCE/coastal-hd-v021.blend" --python-exit-code 1 --python tools/art/blender/coastal-tiles/render_tiles_v022.py -- "$HD_SOURCE" "$TILE_ART" "$raw" "$QUARTER"
+          python3 -m venv "$RUNNER_TEMP/tiles-venv"
+          "$RUNNER_TEMP/tiles-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
+          "$RUNNER_TEMP/tiles-venv/bin/python" tools/art/blender/coastal-tiles/pack_tiles_v022.py "$raw" dist/territos/v17/terrain/coastal-master-v020 "$RUNNER_TEMP/tiles-quarter"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-v022-quarter-${{ matrix.quarter }}
+          path: ${{ runner.temp }}/tiles-quarter
+          if-no-files-found: error
+          retention-days: 7
+  integrate:
+    needs: [material, render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      actions: write
+    env:
+      BASE_SHA: '28ad1e4b15d87c8e62894847e21e8307faf50552'
+      BRANCH: art-coastal-tiles-v022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Assemble exact new tile art, orbit views and preserved old layers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v022-quarters" "$RUNNER_TEMP/v022-art" "$RUNNER_TEMP/v022-qa"
+          for q in 0 1 2 3; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "corium-v022-quarter-$q" --dir "$RUNNER_TEMP/v022-quarters/quarter-$q"
+          done
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-v022-painted-material --dir "$RUNNER_TEMP/v022-art"
+          python3 -m venv "$RUNNER_TEMP/v022-venv"
+          "$RUNNER_TEMP/v022-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 playwright
+          "$RUNNER_TEMP/v022-venv/bin/python" tools/art/blender/coastal-tiles/assemble_tiles_v022.py . "$RUNNER_TEMP/v022-quarters" "$RUNNER_TEMP/v022-art" "$RUNNER_TEMP/v022-qa"
+          npm run build:bump -- small
+          node -e "if(require('./package.json').version!=='1.241.0')process.exit(1)"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("docs/STATUS.md")
+          h,rest=p.read_text().split("\n",1)
+          p.write_text(h+"\n\n## BETA v1.241 · 해안부두 회화형 타일 및 캐리어 이동 그래픽 수정\n\n실제 원화 16종을 연결한 64칸 지면 재질을 적용. 기존 HD 외곽 지형·해변·광산·장애물·식생 모션·전투 좌표와 밸런스 유지. 16방향 원본 재렌더링, 회전 중에도 같은 지형 및 좌표 사용, 로딩 지연 시 마지막 신형 지형 유지. 중간 각도는 22.5도 단위 및 정적 식생이며 실제 아이폰 검수는 별도.\n"+rest)
+          PY
+      - name: Full regression and provenance audit
+        run: |
+          npm test
+          python3 tools/art/audit-assets.py
+      - name: Actual default BETA session, touch geometry, zoom and carrier voyage
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/build-beta-pages.mjs "$RUNNER_TEMP/v022-beta"
+          "$RUNNER_TEMP/v022-venv/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/v022-venv/bin/python" tools/lab/check-coastal-master-v020.py "$RUNNER_TEMP/v022-beta" "$RUNNER_TEMP/v022-qa"
+      - name: Upload real art and game evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-v022-qa-${{ github.sha }}
+          path: ${{ runner.temp }}/v022-qa
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Persist verified art and safely promote to existing BETA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "parckchangyu/Corium-beta"
+          test "$GITHUB_REF" = "refs/heads/$BRANCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" = "$GITHUB_SHA"
+          git add -- dist/territos/v17/terrain/coastal-master-v020 design/asset-provenance.json package.json dist/index.html dist/playtest/index.html tools/lab/admin/index.html tools/lab/admin/login.html tools/lab/kit-download.html tools/lab/server.mjs tools/lab/kit.py dist/territos/battle-v15.js tools/lab/sim.mjs README.md START_HERE.md docs/STATUS.md
+          test -z "$(git diff --name-only)"
+          git -c user.name='CORIUM BETA' -c user.email='corium-dev@users.noreply.github.com' commit -m 'BETA v1.241: verified painted tiles and carrier transit'
+          git push origin "HEAD:refs/heads/$BRANCH"
+          git fetch --no-tags origin main
+          actual="$(git rev-parse FETCH_HEAD)"
+          if [[ "$actual" != "$BASE_SHA" ]]; then
+            echo "::error::main advanced ($actual); verified art branch preserved, no promotion"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$actual" HEAD
+          git push origin HEAD:refs/heads/main
+          promoted="$(git rev-parse HEAD)"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$promoted"
+          gh workflow run pages-player.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "V022 verified and promoted: $promoted; BETA publish dispatched."
