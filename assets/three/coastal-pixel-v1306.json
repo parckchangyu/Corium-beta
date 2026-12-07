@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "pixel-v1305",
+  "revision": "pixel-v1306",
   "grid": [
     8,
     8
@@ -9,33 +9,33 @@
   "texelsPerTile": 64,
   "filter": "nearest",
   "lighting": "vertex-baked terrain light; native 3D geometry",
-  "detailPass": "clustered flora, directional stone relief, deeper cliff crevices, sand ripple accents",
+  "detailPass": "larger flower and rock clusters, readable wind combs, stronger fractured cliff edge lights",
   "files": {
-    "coastal-pixel-floor-v1305.png": {
+    "coastal-pixel-floor-v1306.png": {
       "size": [
         512,
         512
       ],
-      "sha256": "18b6b7695751962528860854516b85c42bd18ebdd7b1ba133c6cac0086ef6617",
+      "sha256": "21153699eb10ae4b56f70a5dfc41c33bf994fa7eeebe54608864e2ad68d1b6ea",
       "colors": 33
     },
-    "coastal-pixel-cliff-v1305.png": {
+    "coastal-pixel-cliff-v1306.png": {
       "size": [
         256,
         256
       ],
-      "sha256": "5c52a2488dba328cbf6fbcc08f40deff102d4bb5e48b5938da3ddc4aa54416ea",
+      "sha256": "0827466f8dd8cd0315e7e2d86964939d964e8f58f53d173340818ef1650ea632",
       "colors": 6
     },
-    "coastal-pixel-sand-v1305.png": {
+    "coastal-pixel-sand-v1306.png": {
       "size": [
         256,
         256
       ],
-      "sha256": "25e20329a0c73bffb9f48235d687a71904c235a40dca88189b53f25c6916fb07",
+      "sha256": "cdd4f1a5b2b93e70ce6d8206aabbf4eec2aa141bcdcc8b65fa7ddbf814c22778",
       "colors": 6
     },
-    "coastal-pixel-water-v1305.png": {
+    "coastal-pixel-water-v1306.png": {
       "size": [
         128,
         128

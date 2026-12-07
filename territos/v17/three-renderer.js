@@ -35,17 +35,17 @@ globalThis.CoriumThree=(()=>{
       if(!preview){
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1305.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1306.png',root).href),
           fetchOk('coastal-tiles-v1302.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-cliff-v1305.png',root).href),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-sand-v1305.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-cliff-v1306.png',root).href),
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-sand-v1306.png',root).href),
           new T.TextureLoader().loadAsync(new URL('coastal-shore-v1303.png',root).href),
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
-          new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1305.png',root).href),
-          fetchOk('coastal-pixel-v1305.json').then(r=>r.json())]);
+          new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
+          fetchOk('coastal-pixel-v1306.json').then(r=>r.json())]);
         if(ext.schema!==1||ext.revision!=='exterior-v1303'||ext.sourceTriangles!==63516||ext.span!==16||ext.seaLevel!==-1.08||ext.distanceRange!==2)throw Error('Coastal exterior provenance');
         exteriorPlan=ext;cliffTexture=cliff;sandTexture=sand;shoreTexture=shore;
-        if(pixel.revision!=='pixel-v1305'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
+        if(pixel.revision!=='pixel-v1306'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
         for(const map of [cliff,sand,tex,water]){map.colorSpace=map===water?T.NoColorSpace:T.SRGBColorSpace;map.wrapS=map.wrapT=map===tex?T.ClampToEdgeWrapping:T.RepeatWrapping;map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapNearestFilter;map.generateMipmaps=true;map.anisotropy=1;map.needsUpdate=true}
         shore.colorSpace=T.NoColorSpace;shore.wrapS=shore.wrapT=T.ClampToEdgeWrapping;shore.generateMipmaps=false;shore.minFilter=shore.magFilter=T.LinearFilter;
         if(plan.schema!==1||plan.revision!=='coastal-v1302'||plan.rows.length!==8||plan.rows.some(r=>r.length!==8)||Object.keys(plan.presets).length!==27||new Set(plan.rows.flat()).size!==27||plan.rows.flat().some(k=>!plan.presets[k]))throw Error('Coastal art catalog');
@@ -200,7 +200,7 @@ globalThis.CoriumThree=(()=>{
       shader.fragmentShader='uniform sampler2D cliffArt,sandArt,fieldArt;varying vec2 vCoastUV,vCoastMix,vCoastXZ;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nvec3 artColor=texture2D(cliffArt,vCoastUV).rgb;\n'+
         (beach?'artColor=mix(artColor,texture2D(sandArt,vCoastXZ*.25).rgb,vCoastMix.x);\nartColor=mix(artColor,texture2D(fieldArt,clamp(vCoastXZ/8.0+.5,.002,.998)).rgb,vCoastMix.y*.94);\n':'')+'diffuseColor.rgb*=artColor;');
     };
-    material.customProgramCacheKey=()=> 'coast-pixel-v1305-'+(beach?'beach':'rock');
+    material.customProgramCacheKey=()=> 'coast-pixel-v1306-'+(beach?'beach':'rock');
     return material;
   }
   function createWater(i,style){
@@ -288,12 +288,73 @@ globalThis.CoriumThree=(()=>{
     if(faction==='black_comet')for(const s of [-1,1]){const tooth=part(g,crystal(),mat(dark),s*.32,.2,1.1,.2,.25,.6);tooth.rotation.z=s*.18}
     return g;
   }
+  // The ship is a native mesh; the old sprite anchor alone did not guarantee
+  // clearance once hull depth and hover height were projected onto the board.
+  const carrierBounds=new Map(),carrierPoseCache=new WeakMap();
+  const COAST_HULL_GAP=.12,COAST_HULL_SCALE=.86;
+  function localShipCorners(faction){
+    if(carrierBounds.has(faction))return carrierBounds.get(faction);
+    const model=shipModel(faction);model.updateMatrixWorld(true);
+    const b=new T.Box3().setFromObject(model,true),corners=[];
+    for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])corners.push(new T.Vector3(x,y,z));
+    carrierBounds.set(faction,corners);return corners;
+  }
+  function convexHull(points){
+    const a=points.slice().sort((p,q)=>p.x-q.x||p.y-q.y);
+    const cross=(o,p,q)=>(p.x-o.x)*(q.y-o.y)-(p.y-o.y)*(q.x-o.x);
+    const half=ps=>{const h=[];for(const p of ps){while(h.length>=2&&cross(h[h.length-2],h[h.length-1],p)<=1e-8)h.pop();h.push(p)}h.pop();return h};
+    return half(a).concat(half(a.slice().reverse()));
+  }
+  function carrierVisual(e,side,p){
+    if(!T||e.stage!==1||e.preview||!e.master)return p;
+    let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
+    if(cached[side])return cached[side];
+    const faction=e.state.teams[side],base=e.plane(p.wx,p.wy),delta=unprojectDelta(e,p.x-base.x,0);
+    const radialX=p.wx-3.5,radialZ=p.wy-3.5,len=Math.hypot(radialX,radialZ)||1;
+    const nx=radialX/len,nz=radialZ/len;
+    const sink=e.state.carrierHP?.[side]<=0?clamp((e.time-e.state.elapsed)/1.15):0;
+    const bob=e.reduced?0:Math.sin(e.time*1.7+side)*.035;
+    const originalY=(base.y-p.y)/e.scale/HEIGHT+.12;
+    // Less excessive hover on the coastal stage, but retain transit lift.
+    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48;
+    let x=radialX+delta.x,z=radialZ+delta.y;
+    const rotation=[sink*.22,Math.atan2(radialX,radialZ)+Math.PI/2,p.roll||0],euler=new T.Euler(...rotation);
+    const corners=localShipCorners(faction).map(v=>v.clone().multiplyScalar(COAST_HULL_SCALE).applyEuler(euler));
+    // Convert the projection of the *entire* bounding volume onto the exact
+    // board datum, using the same inverse projection as tactical picking.
+    const footprint=(x,z)=>corners.map(v=>{
+      const ground=unprojectDelta(e,0,-(y+v.y)*HEIGHT*e.scale);
+      return {x:x+v.x+ground.x,z:z+v.z+ground.y};
+    });
+    let points=footprint(x,z);
+    const ax=Math.sign(nx),az=Math.sign(nz),minX=Math.min(...points.map(v=>v.x*ax)),minZ=Math.min(...points.map(v=>v.z*az));
+    // A square has two possible outward separating axes in each quadrant.
+    // Pick the smallest radial translation that clears either one; this
+    // remains continuous around a corner and requires no camera movement.
+    const dx=Math.abs(nx)>.001?Math.max(0,(4+COAST_HULL_GAP-minX)/Math.abs(nx)):Infinity;
+    const dz=Math.abs(nz)>.001?Math.max(0,(4+COAST_HULL_GAP-minZ)/Math.abs(nz)):Infinity;
+    const push=Math.min(dx,dz);x+=nx*push;z+=nz*push;points=footprint(x,z);
+    const clearance=Math.max(Math.min(...points.map(v=>v.x*ax))-4,Math.min(...points.map(v=>v.z*az))-4);
+    const screen=corners.map(v=>{const q=e.plane(x+v.x+3.5,z+v.z+3.5);return {x:q.x,y:q.y-(y+v.y)*HEIGHT*e.scale}});
+    const hull=convexHull(screen),anchor=e.plane(x+3.5,z+3.5);
+    const pose={...p,logicalWx:p.wx,logicalWy:p.wy,wx:x+3.5,wy:z+3.5,x:anchor.x,y:anchor.y-y*HEIGHT*e.scale,
+      visual:{x,y,z,scale:COAST_HULL_SCALE,rotation,hull,clearance,push,footprint:points,side,faction}};
+    cached[side]=pose;return pose;
+  }
+  function carrierHit(p,x,y){
+    const h=p?.visual?.hull;if(!h||h.length<3)return false;
+    let positive=false,negative=false;
+    for(let j=0;j<h.length;j++){const a=h[j],b=h[(j+1)%h.length],c=(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);if(c>1e-6)positive=true;if(c< -1e-6)negative=true;if(positive&&negative)return false}
+    return true;
+  }
   function ships(i,e,current,time,showcase){
     if(e.preview)return;
     for(let side=0;side<2;side++){
       const faction=current.teams[side];let row=i.ships[side];
       if(!row||row.faction!==faction){if(row)freeObject(row.g);const g=shipModel(faction);i.actors.add(g);row=i.ships[side]={g,faction}}
-      const p=TerritosWorld.pose(e,side),base=e.plane(p.wx,p.wy);
+      const p=TerritosWorld.pose(e,side);row.visual=p.visual||null;
+      if(p.visual){const v=p.visual;row.g.position.set(v.x,v.y,v.z);row.g.rotation.set(...v.rotation);row.g.scale.setScalar(v.scale);continue}
+      row.g.scale.setScalar(1);const base=e.plane(p.wx,p.wy);
       const offset=unprojectDelta(e,p.x-base.x,0),sink=!showcase&&current.carrierHP?.[side]<=0?clamp((time-current.elapsed)/1.15):0;
       row.g.position.set(p.wx-3.5+offset.x,(base.y-p.y)/e.scale/HEIGHT+(p.lift||0)/HEIGHT+.12+(e.reduced?0:Math.sin(time*1.7+side)*.035)-sink*.48,p.wy-3.5+offset.y);
       row.g.rotation.set(sink*.22,Math.atan2(p.wx-3.5,p.wy-3.5)+Math.PI/2,p.roll||0);
@@ -656,14 +717,28 @@ globalThis.CoriumThree=(()=>{
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1305',opacity:COAST_GRID_OPACITY,overlaySegments:i.overlayGridSegments||0};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:COAST_GRID_OPACITY,overlaySegments:i.overlayGridSegments||0};
   }
   function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
-  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1305',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
+  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
+  function carrierInfo(){
+    const i=last;if(!i||i.stage!==1)return [];
+    const e=i.e,rows=[];
+    for(const row of i.ships){
+      const v=row.visual;if(!v)continue;
+      row.g.updateMatrixWorld(true);
+      const p=localShipCorners(row.faction).map(c=>c.clone().applyMatrix4(row.g.matrixWorld));
+      const world=p.map(q=>{const d=unprojectDelta(e,0,-q.y*HEIGHT*e.scale);return {x:q.x+d.x,z:q.z+d.y}});
+      const clearance=Math.max(...[1,-1].flatMap(sign=>[Math.min(...world.map(q=>q.x*sign))-4,Math.min(...world.map(q=>q.z*sign))-4]));
+      const hull=convexHull(p.map(q=>{const a=q.clone().project(i.camera);return {x:(a.x+1)*i.w/2,y:(1-a.y)*i.h/2}}));
+      rows.push({side:v.side,faction:row.faction,clearance,expected:v.clearance,push:v.push,scale:v.scale,hull,center:{x:v.x,y:v.y,z:v.z}});
+    }
+    return rows;
+  }
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo});
 })();

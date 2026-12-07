@@ -171,11 +171,13 @@ const TerritosWorld = (() => {
     const clearance=outer?outer.peak*Math.min(1,travel.power*1.65):0,datum=outer?outer.base:0;
     const fixed=null; // 3D native world anchors, no baked view atlas
     const shown=fixed?{x:fixed.x+(side?1:-1)*89*entering*env.scale,y:fixed.y-22*entering*env.scale}:{x:at.x,y:at.y-(datum+16+22*entering)*env.scale};
-    return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
+    const p={...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
+    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;
   }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
+    if(h.visual)return {x:h.x,y:h.y-5*s}; // adjusted native hull center, no legacy sprite lift
     const faction=e.state.teams[side];
     const {bob,lean}=ShipArt.floating(FactionRegistry.get(faction).carrier.art,side,e.time,h.lift,h.roll,h.reduced);
     const dx=-5*Math.SQRT2*Math.cos(h.yaw),dy=-5*Math.SQRT2*Math.sin(h.yaw)*23/42-21;

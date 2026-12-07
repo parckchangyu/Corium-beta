@@ -1640,7 +1640,7 @@ function localPoint(x,y){
   return selectedTag||selection?.mode?env.pickGrid(x,y):env.pick(x,y);
 }
 function onCarrierHull(x,y,side=0) {
-  const e=viewEnv(),p=TerritosWorld.pose(e,side),dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
+  const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
   const co=Math.cos(p.yaw),si=Math.sin(p.yaw);
   const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
   return Math.abs(length)<96&&Math.abs(width)<23;
