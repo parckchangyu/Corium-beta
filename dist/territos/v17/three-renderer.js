@@ -161,18 +161,19 @@ globalThis.CoriumThree=(()=>{
     const p=group.positions,n=group.normals,idx=group.indices,count=p.length/3;
     const shades=new Float32Array(count*3),artUV=new Float32Array(count*2),mix=new Float32Array(count*2);
     const isBeach=/shore blend/.test(group.name),rocky=coastRockGroup(group.name),green=/grass|meadow|turf|fern|leaf|pine|blade|straw/.test(group.name);
+    const ramp=(a,b,v)=>smooth((v-a)/(b-a));
     const original=new T.Color().setRGB(...group.rgb);
     const tint=green?original.clone().lerp(new T.Color(0x82934f),.24):original;
+    const col=rocky||group.painted?new T.Color(1,1,1):tint;
     for(let k=0;k<count;k++){
       const x=p[k*3],y=p[k*3+1],z=p[k*3+2],nx=n[k*3],ny=n[k*3+1],nz=n[k*3+2];
       const sun=clamp((-nx*.52+ny*.76+nz*.39)*.5+.5);
-      const shade=.53+.48*sun+.13*Math.max(0,ny),wet=rocky?1-smooth(-1.08,-.48,y):0;
+      const shade=.53+.48*sun+.13*Math.max(0,ny),wet=rocky?1-ramp(-1.08,-.48,y):0;
       const scale=(group.painted?.98:1)*shade;
-      const col=rocky||group.painted?new T.Color(1,1,1):tint;
       shades.set([col.r*scale*(1-.29*wet),col.g*scale*(1-.20*wet),col.b*scale*(1-.14*wet)],k*3);
       const slope=Math.abs(ny);
-      const sand=isBeach?smooth(.48,.84,slope)*(1-.82*smooth(.13,.65,y)):0;
-      const join=isBeach?(1-smooth(0,.68,Math.max(Math.abs(x),Math.abs(z))-4))*smooth(.54,.89,slope):0;
+      const sand=isBeach?ramp(.48,.84,slope)*(1-.82*ramp(.13,.65,y)):0;
+      const join=isBeach?(1-ramp(0,.68,Math.max(Math.abs(x),Math.abs(z))-4))*ramp(.54,.89,slope):0;
       mix.set([sand,join],k*2);
     }
     // Select one projection for every actual source triangle. Blender's
