@@ -56,6 +56,15 @@ try:
       }
       return art;
     }""")
+    report["exteriorArt"]=page.evaluate("""()=>{
+      const a=CoriumThree.exteriorInfo();
+      if(!a||a.revision!=='exterior-v1303'||a.sourceTriangles!==63516||a.shoreSize.join(',')!=='512,512'||a.cliffSize.join(',')!=='1024,1024'||a.sandSize.join(',')!=='1024,1024'||a.details.length<8)throw Error('Exterior pack missing '+JSON.stringify(a));
+      for(const r of a.details){
+        const edge=Math.max(Math.abs(r.x),Math.abs(r.z))-r.radius-Math.max(Math.abs(r.ground),Math.abs(r.ground+r.height))*1.54-4;
+        if(Math.min(Math.abs(r.x),Math.abs(r.z))<2.78||edge<.045-1e-6||r.height>.17||r.radius>.16+1e-6)throw Error('Exterior intersects board/frontage '+JSON.stringify(r));
+      }
+      return a;
+    }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
     report["projection"]=page.evaluate("""()=>{
