@@ -739,6 +739,7 @@ const TerritosWorld = (() => {
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
+    e.gridMode=!showcase&&(selectedTag||selection?.mode)?"targeting":"idle";
     const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
     if(!g)return;
     // 2D overlay only: planning marks, paths, numerical labels and UI.
@@ -746,7 +747,7 @@ const TerritosWorld = (() => {
       for(const side of [0,1]){
         const at=dockedSite(current,side);
         if(at==null)continue;
-        const edge=side?'#ff9e7ca1':'#78dfd3c9',wash=side?'#ec8a682d':'#50c4bb37';
+        const focus=!!selectedTag||popup==='carrier';const edge=focus?(side?'#ff9e7ca1':'#78dfd3c9'):(side?'#ff9e7c45':'#78dfd350'),wash=focus?(side?'#ec8a682d':'#50c4bb37'):(side?'#ec8a6809':'#50c4bb0b');
         for(const tile of border(at))tileLine(g,e,tile.x,tile.y,edge,wash);
       }
       if(selectedTag)for(const v of border(current.site[0])){

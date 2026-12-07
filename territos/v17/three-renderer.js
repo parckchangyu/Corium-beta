@@ -246,6 +246,7 @@ globalThis.CoriumThree=(()=>{
     }
   }
   function grid(i,e){
+    i.reliefGridLine=null;
     // The 8x8 tactical datum is independent of visual hill heights.
     // 18 unique, perfectly straight lines share the exact camera and pick plane.
     if(e.stage===1&&e.master){
@@ -262,7 +263,7 @@ globalThis.CoriumThree=(()=>{
       for(const [a,b] of edges)for(let j=0;j<4;j++)for(const t of [j/4,(j+1)/4]){const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t;p.push(u-3.5,gridHeight(u,v,x,y)+.025,v-3.5)}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x263b33,transparent:true,opacity:.56}));line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);
+    const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x263b33,transparent:true,opacity:e.preview?.56:.16,depthWrite:false}));line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.reliefGridLine=line;
   }
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
@@ -277,22 +278,23 @@ globalThis.CoriumThree=(()=>{
   // Geometry is built once per faction, baked into two material batches.
   // The art budget stays small even with hundreds of individually modeled parts.
   const carrierAssets=new Map();
-  const CARRIER_ART_REV='carrier-v1307';
+  const CARRIER_ART_REV='carrier-v1308';
   const carrierStyles={
-    union:{concept:'armored orbital railway',id:'UNION / FRONTIER EXPRESS',pulse:3.1},
-    astra:{concept:'enchanted timber airship',id:'ASTRA / VERDANT ARK',pulse:1.5},
-    black_comet:{concept:'mobile salvage foundry',id:'BLACK COMET / IRON MAW',pulse:4.6}
+    union:{concept:'maglev orbital assault railway',id:'UNION / FRONTIER EXPRESS',pulse:3.1,key:0x59cce9,support:0x397f9c,tech:['split magnetic spine','field couplers','vector nacelles','angular command canopy']},
+    astra:{concept:'biotech timber arcship',id:'ASTRA / VERDANT ARK',pulse:1.5,key:0xa4e69d,support:0x578862,tech:['crystal resonance cage','energy leaf vanes','living rune conduits','levitation nodes']},
+    black_comet:{concept:'asymmetric gravity-forge citadel',id:'BLACK COMET / IRON MAW',pulse:4.6,key:0xe97e70,support:0x9c3e3b,tech:['exposed gravity furnace','salvage mandibles','mismatched thruster arrays','patched heat radiators']}
   };
   function carrierBuilder(){
-    const batches=[{p:[],c:[]},{p:[],c:[]}];let parts=0;
+    const batches=[{p:[],c:[]},{p:[],c:[]}];let parts=0;const paletteCounts=new Map();
     const q=new T.Quaternion(),m=new T.Matrix4(),nm=new T.Matrix3(),v=new T.Vector3(),n=new T.Vector3();
     const zero=[0,0,0],one=[1,1,1],light=new T.Vector3(-.46,.82,.34).normalize();
     function mesh(g,col,pos=zero,scale=one,rot=zero,glow=false){
       const a=g.getAttribute('position'),norm=g.getAttribute('normal'),ix=g.getIndex(),b=batches[glow?1:0],color=new T.Color(col);
+      paletteCounts.set(col,(paletteCounts.get(col)||0)+(ix?ix.count:a.count));
       q.setFromEuler(new T.Euler(...rot));m.compose(new T.Vector3(...pos),q,new T.Vector3(...scale));nm.getNormalMatrix(m);
       for(let j=0;j<(ix?ix.count:a.count);j++){
         const k=ix?ix.getX(j):j;v.fromBufferAttribute(a,k).applyMatrix4(m);n.fromBufferAttribute(norm,k).applyMatrix3(nm).normalize();
-        const sun=Math.max(0,n.dot(light)),shade=glow?1:.62+.38*sun+.11*Math.max(0,n.y);
+        const sun=Math.max(0,n.dot(light)),shade=glow?1:.54+.46*sun+.13*Math.max(0,n.y);
         b.p.push(v.x,v.y,v.z);b.c.push(color.r*shade,color.g*shade,color.b*shade);
       }
       parts++;
@@ -313,9 +315,9 @@ globalThis.CoriumThree=(()=>{
       mesh(torus(),c,[x,y,z],[r,r,r],axis==='x'?[0,Math.PI/2,0]:axis==='y'?[Math.PI/2,0,0]:zero,glow);
     }
     function face(a,b,c,color,glow=false){
-      const dest=batches[glow?1:0],col=new T.Color(color);
+      const dest=batches[glow?1:0],col=new T.Color(color);paletteCounts.set(color,(paletteCounts.get(color)||0)+3);
       const normal=new T.Vector3(...b).sub(new T.Vector3(...a)).cross(new T.Vector3(...c).sub(new T.Vector3(...a))).normalize();
-      const shade=glow?1:.62+.38*Math.max(0,normal.dot(light))+.11*Math.max(0,normal.y);
+      const shade=glow?1:.54+.46*Math.max(0,normal.dot(light))+.13*Math.max(0,normal.y);
       for(const p of [a,b,c]){dest.p.push(...p);dest.c.push(col.r*shade,col.g*shade,col.b*shade)}
     }
     function quad(a,b,c,d,col,glow=false){face(a,b,c,col,glow);face(a,c,d,col,glow)}
@@ -349,230 +351,257 @@ globalThis.CoriumThree=(()=>{
       const geometry=batches.map(b=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('color',new T.Float32BufferAttribute(b.c,3));g.computeBoundingBox();g.computeBoundingSphere();return g});
       const bounds=geometry[0].boundingBox.clone().union(geometry[1].boundingBox),size=bounds.getSize(new T.Vector3());
       if(!Number.isFinite(size.z)||size.z/size.x<2.7||size.z>3.80||size.x>1.35||size.y>1.18)throw Error('Carrier model envelope '+JSON.stringify(size.toArray()));
-      return {geometry,bounds,parts,triangles:geometry.reduce((sum,g)=>sum+g.attributes.position.count/3,0),meta,size:size.toArray()};
+      return {geometry,bounds,parts,triangles:geometry.reduce((sum,g)=>sum+g.attributes.position.count/3,0),meta,size:size.toArray(),keyVertices:paletteCounts.get(meta.key)||0,supportVertices:paletteCounts.get(meta.support)||0,colors:paletteCounts.size};
     }
     return {mesh,block,pipe,tube,rim,face,quad,loft,armor,finish,cyl,cone,torus};
   }
   function buildUnion(B){
-    // Front-line orbital train: locomotive boiler, crew bridge and two
-    // independently articulated-looking armored troop coaches.
-    const {block,pipe,tube,rim,loft,armor,mesh}=B;
-    const steel=0x637d89,top=0x9aafb2,edge=0xb7c9c9,navy=0x243b48,dark=0x172832,brass=0xb49e73,blue=0x78f2fa,glass=0x4b9bab;
-    // Continuous bogie line, but visible gaps separate the three cars.
-    for(const [z,l] of [[1.13,1.16],[-.02,.94],[-1.16,1.08]]){
-      armor(0,-.025,z,.76,.17,l,navy,steel);
-      block(0,-.145,z,.44,.10,l*.78,dark);
+    // An orbital railway, not a steam locomotive. Three long articulated
+    // modules share a sharp split magnetic chassis. Broad navy/cyan armor
+    // reads even when the carrier is only 100 CSS pixels long.
+    const {block,pipe,tube,rim,loft,armor,mesh,face,quad}=B;
+    const key=0x59cce9,blue=0x397f9c,ice=0xc0faff,steel=0x8097a7,ivory=0xc8d4d5,navy=0x263e59,deep=0x142739,gun=0x435666,gold=0xc6aa72;
+    for(const [z,l] of [[1.06,1.35],[-.04,.86],[-1.15,.99]]){
+      armor(0,-.02,z,.76,.18,l,deep,steel);
       for(const side of [-1,1]){
-        block(side*.36,-.055,z,.075,.07,l*.87,edge);
-        for(const dz of [-l*.31,l*.30]){
-          const zz=z+dz;
-          tube(side*.34,-.18,zz,.135,.11,navy,'x');rim(side*.407,-.18,zz,.108,steel,'x');tube(side*.417,-.18,zz,.065,.027,blue,'x',true);
+        // Long split maglev rails, suspended beneath the car bodies.
+        block(side*.32,-.16,z,.21,.16,l*.94,navy);
+        block(side*.422,-.15,z,.035,.086,l*.82,blue);
+        block(side*.443,-.15,z,.016,.045,l*.72,key,undefined,true);
+        for(const zz of [z-l*.28,z+l*.28]){
+          block(side*.33,-.237,zz,.24,.095,.22,gun);
+          block(side*.33,-.290,zz,.15,.035,.14,key,undefined,true);
+          block(side*.33,-.313,zz,.079,.015,.076,ice,undefined,true);
         }
       }
     }
-    for(const z of [.54,-.58]){
-      block(0,-.02,z,.27,.10,.19,dark);block(0,.015,z,.14,.10,.17,brass);
-      for(const side of [-1,1])pipe([side*.25,-.06,z-.10],[side*.25,-.06,z+.10],.035,steel);
+    // Magnetic couplers and luminous gap rings rather than railway buffers.
+    for(const z of [.36,-.62]){
+      block(0,.04,z,.24,.14,.19,deep);
+      for(const zz of [z-.045,z+.045]){rim(0,.04,zz,.144,steel);rim(0,.04,zz,.098,key,'z',true)}
+      for(const side of [-1,1])pipe([side*.25,-.07,z-.105],[side*.25,-.07,z+.105],.026,blue,true);
     }
-    // Round boiler is the visual identifier of a locomotive.
-    tube(0,.245,1.08,.24,.91,navy);
-    tube(0,.245,1.13,.225,.86,steel);
-    for(const z of [.77,1.05,1.34,1.52]){
-      rim(0,.245,z,.241,edge);
-      for(const side of [-1,1])block(side*.226,.247,z,.03,.085,.066,brass);
-    }
-    tube(0,.245,1.56,.219,.08,navy);tube(0,.245,1.615,.177,.055,top);
-    rim(0,.245,1.653,.132,brass);tube(0,.245,1.677,.085,.03,blue,'z',true);
-    // Angular pilot and front buffer lights.
-    loft([[1.40,.365,-.11,.055],[1.72,.38,-.105,.012],[1.83,.20,-.07,.015]],[navy,steel,steel,top,top,steel,steel,navy]);
+    // Sculpted locomotive nose: a stretched wedge with a split central
+    // field intake and raised angular command cockpit. No round boiler.
+    const bow=[[.43,.405,-.045,.41],[.64,.415,-.055,.52],[1.12,.38,-.06,.43],[1.49,.29,-.05,.29],[1.76,.18,-.025,.14],[1.85,.09,-.02,.07]];
+    loft(bow,[deep,gun,navy,blue,ivory,blue,navy,gun]);
     for(const side of [-1,1]){
-      block(side*.24,.02,1.67,.10,.07,.065,brass);block(side*.24,.03,1.71,.057,.044,.025,blue,undefined,true);
-      pipe([side*.27,.05,.73],[side*.29,.05,1.47],.024,edge);
+      const P=[side*.402,.31,.61],Q=[side*.37,.32,1.12],R=[side*.275,.23,1.50],S=[side*.145,.11,1.78];
+      const A=[side*.388,.18,.57],C=[side*.356,.16,1.16],D=[side*.24,.115,1.53];
+      quad(P,A,C,Q,blue);quad(Q,C,D,R,key);face(R,D,S,key);
+      pipe(P,Q,.014,ice,true);pipe(Q,R,.014,key,true);pipe(R,S,.012,key,true);
+      // swept nacelles integrated into the nose silhouette
+      const F=[side*.35,-.08,.76],G=[side*.54,.01,1.03],H=[side*.57,.11,1.37],I=[side*.25,.09,1.71];
+      quad(F,G,H,I,gun);face(G,[side*.55,.18,1.04],H,blue);pipe(G,H,.02,key,true);pipe(H,I,.017,ice,true);
+      block(side*.46,.025,1.04,.13,.13,.37,navy,[0,side*.16,0]);tube(side*.46,.025,.86,.066,.035,key,'z',true);
+      block(side*.24,.04,1.76,.07,.06,.047,key,undefined,true);
     }
-    // Low chimney/dome, and crew cab with windows on both long sides.
-    tube(0,.49,1.28,.09,.18,dark,'y');tube(0,.58,1.28,.12,.045,steel,'y');tube(0,.607,1.28,.063,.015,blue,'y',true);
-    tube(0,.49,.94,.077,.075,brass,'y');
-    armor(0,.28,.60,.69,.40,.38,steel,edge);armor(0,.49,.60,.77,.10,.43,navy,top);
+    // Open central accelerator seam, twin beam lights.
+    loft([[1.17,.10,.34,.43],[1.47,.065,.22,.32],[1.79,.035,.09,.17]],[deep,deep,gun,gun,deep,gun,gun,deep]);
+    pipe([0,.425,1.17],[0,.29,1.48],.022,key,true);pipe([0,.29,1.48],[0,.15,1.79],.019,ice,true);
+    // Cab glass is a wrap-around dark canopy with turquoise panes.
+    loft([[.47,.22,.38,.48],[.58,.31,.42,.61],[.86,.29,.41,.62],[1.04,.22,.36,.53],[1.13,.10,.35,.43]],[deep,navy,deep,blue,navy,blue,deep,navy]);
     for(const side of [-1,1]){
-      block(side*.347,.32,.61,.025,.17,.20,dark);block(side*.36,.34,.61,.013,.115,.15,glass,undefined,true);
-      block(side*.36,.33,.60,.014,.135,.022,edge);block(side*.36,.19,.60,.018,.037,.26,brass);
-      pipe([side*.39,.10,.43],[side*.39,.42,.43],.012,brass);
+      const a=[side*.308,.47,.60],b=[side*.285,.48,.86],c=[side*.213,.42,1.045],d=[side*.23,.535,1.025],e=[side*.29,.58,.86],f=[side*.31,.565,.60];
+      quad(a,b,e,f,0x245e79);quad(b,c,d,e,key,true);pipe(a,f,.011,ivory);pipe(b,e,.012,deep);pipe(f,e,.013,ice,true);
+      pipe([side*.27,.58,.59],[side*.23,.61,.47],.018,steel);
+      block(side*.19,.596,.53,.043,.018,.15,key,undefined,true);
     }
-    // Troop coaches: distinctive rounded armor roofs, actual recessed hatch
-    // panels, armored slit windows and contrasting deployment stripe.
-    for(const [z,l] of [[-.01,.88],[-1.16,1.04]]){
-      armor(0,.245,z,.83,.43,l,steel,top);armor(0,.486,z,.87,.12,l*.94,navy,edge);
+    block(0,.635,.66,.18,.045,.22,ivory);block(0,.66,.66,.095,.018,.18,key,undefined,true);for(const side of [-1,1])block(side*.095,.648,.66,.022,.025,.20,gold);
+    // Two elongated troop modules: angular wedge shoulders, broad blue
+    // insignia panels, readable blast doors with key-colored surrounds.
+    for(const [z,l] of [[-.075,.85],[-1.14,1.02]]){
+      loft([[z-l/2,.33,.015,.35],[z-l*.40,.435,.025,.49],[z+l*.39,.435,.025,.49],[z+l/2,.32,.015,.35]],[deep,gun,blue,ivory,navy,ivory,blue,gun]);
+      armor(0,.486,z,.68,.10,l*.79,navy,steel);
       for(const side of [-1,1]){
-        block(side*.419,.165,z,.026,.105,l*.88,navy);
-        block(side*.427,.187,z,.018,.029,l*.80,brass);
-        for(const j of [-1,0,1]){
-          const zz=z+j*l*.27;
-          block(side*.425,.33,zz,.023,.16,l*.20,dark);
-          block(side*.439,.347,zz,.015,.086,l*.145,glass,undefined,true);
-          block(side*.443,.285,zz,.019,.027,l*.17,edge);
-          block(side*.440,.252,zz,.019,.021,l*.155,steel);
+        block(side*.443,.24,z,.019,.19,l*.82,blue);
+        block(side*.457,.32,z,.013,.060,l*.77,key);
+        block(side*.463,.33,z,.012,.022,l*.71,ice,undefined,true);
+        block(side*.458,.145,z,.024,.125,l*.29,deep);
+        block(side*.477,.15,z,.022,.087,l*.195,steel);
+        block(side*.491,.15,z,.010,.020,l*.17,key,undefined,true);
+        for(const j of [-1,1]){
+          const zz=z+j*l*.30;block(side*.461,.29,zz,.018,.12,l*.18,deep);
+          block(side*.474,.30,zz,.013,.060,l*.11,key,undefined,true);
+          pipe([side*.452,.08,zz-.04],[side*.452,.39,zz-.04],.016,ivory);
+          // bold chevron insignia, integrated into armor not text
+          const x=side*.478;face([x,.205,zz-.050],[x,.265,zz],[x,.205,zz+.050],ivory);
         }
-        block(side*.447,.09,z,.045,.043,.26,navy);
-        block(side*.471,.092,z,.012,.026,.18,blue,undefined,true);
-        for(const zz of [z-l*.43,z+l*.43])pipe([side*.425,.11,zz],[side*.425,.45,zz],.020,top);
+        const a=[side*.42,.44,z-l*.37],b=[side*.43,.40,z+l*.27],c=[side*.29,.55,z+l*.38],d=[side*.29,.55,z-l*.30];
+        quad(a,b,c,d,blue);pipe(c,d,.014,key,true);
       }
-      for(const zz of [z-l*.29,z+l*.29]){block(0,.561,zz,.60,.024,.10,top);for(const x of [-.18,0,.18])block(x,.579,zz,.09,.020,.055,navy)}
-      block(0,.57,z,.31,.05,.24,steel);for(let j=0;j<4;j++)block(0,.604,z-.085+j*.056,.25,.017,.022,dark);
+      block(0,.561,z,.32,.036,l*.64,ivory);
+      for(let j=0;j<3;j++)block(0,.585,z+(j-1)*l*.21,.24,.021,l*.13,navy);
+      block(0,.601,z,.11,.019,l*.61,key,undefined,true);
+      for(const side of [-1,1])block(side*.225,.54,z,.067,.045,l*.59,gun);
     }
-    // Aft maneuvering nozzles and rail-style marker lamps.
+    // Two large aft vector drives, enclosed by angular housings and
+    // visibly luminous field exhausts. They do not look like train wheels.
     for(const side of [-1,1]){
-      tube(side*.22,.05,-1.71,.14,.20,navy);rim(side*.22,.05,-1.81,.122,top);tube(side*.22,.05,-1.827,.078,.018,blue,'z',true);
-      block(side*.32,.30,-1.70,.07,.063,.035,brass);block(side*.32,.30,-1.725,.043,.039,.018,0xe5b172,undefined,true);
+      block(side*.27,.10,-1.67,.28,.24,.23,gun,[0,side*.055,0]);tube(side*.27,.10,-1.775,.118,.12,deep);
+      rim(side*.27,.10,-1.835,.108,ivory);rim(side*.27,.10,-1.848,.074,key,'z',true);
+      tube(side*.27,.10,-1.852,.055,.024,ice,'z',true);
+      block(side*.39,.31,-1.62,.10,.088,.12,blue);block(side*.39,.36,-1.62,.058,.015,.084,key,undefined,true);
     }
   }
   function buildAstra(B){
-    // Curved, tapering timber planks, polished gold ribs and low leaf-like
-    // magical sails. No upright tower or tall mast can obscure the board.
-    const {block,pipe,tube,rim,loft,mesh,face,quad,cone}=B;
-    const bark=0x66452f,wood=0x91613d,wood2=0xad794b,light=0xc79a61,dark=0x493629,gold=0xd7b86b,goldDark=0x9b783c,leaf=0x4a7d57,leafLight=0x80b775,ivory=0xe6d5a0,magic=0xa5f6a7;
-    const profile=[[-1.79,.035,-.05,.24],[-1.52,.29,-.20,.23],[-1.16,.46,-.30,.25],[-.59,.51,-.32,.24],[.20,.52,-.32,.23],[.79,.43,-.26,.27],[1.30,.29,-.15,.33],[1.64,.09,-.05,.43],[1.78,.024,.16,.49]];
-    loft(profile,[dark,bark,wood,wood2,light,wood2,wood,bark]);
-    // Render actual continuous curved plank seams from the cross-section.
-    for(const side of [-1,1])for(let level=0;level<4;level++){
+    // A living timber vessel grown around an ancient resonance engine.
+    // Broad green panels and pale gold ribs are part of the hull itself.
+    const {block,pipe,tube,rim,loft,mesh,face,quad}=B;
+    const key=0xa4e69d,green=0x578862,leaf=0x366d56,deep=0x28483e,jade=0x6bab79,pale=0xd5f8b7,wood=0xa56f47,bark=0x684735,light=0xcfa46d,wood2=0x8c5a3d,ivory=0xe8d9ab,gold=0xdab974,bronze=0xa38347;
+    const profile=[[-1.82,.035,-.025,.25],[-1.55,.30,-.18,.25],[-1.18,.46,-.28,.23],[-.62,.51,-.31,.23],[.20,.52,-.31,.23],[.79,.44,-.24,.29],[1.28,.29,-.13,.36],[1.64,.11,-.025,.45],[1.82,.025,.19,.49]];
+    loft(profile,[bark,wood2,wood,light,wood,light,wood2,bark]);
+    for(const side of [-1,1]){
       for(let j=0;j<profile.length-1;j++){
-        const point=r=>{const [z,w,bot,top]=r,t=.25+level*.18;return [side*w*(t>.78?.88:1.008),bot+(top-bot)*t,z]};
-        pipe(point(profile[j]),point(profile[j+1]),level===3?.012:.008,level===3?goldDark:dark);
+        const a=profile[j],b=profile[j+1],pt=(r,t)=>{const [z,w,bot,top]=r;return [side*w*(t>.8?.84:1.008),bot+(top-bot)*t,z]};
+        for(const t of [.25,.43,.60])pipe(pt(a,t),pt(b,t),.008,bark);
+        const p=pt(a,.67),q=pt(b,.67),r=pt(b,.83),u=pt(a,.83);
+        quad(p,q,r,u,green);pipe(p,q,.013,gold);pipe(u,r,.012,key,true);
       }
     }
+    // Ribs and branch-like swept filigree; actual geometry, no painted
+    // rectangular spaceship overlays.
     for(const [z,w,bot,top] of profile.slice(1,-1)){
       const h=top-bot;
-      const rib=[[-w*.74,top+.012,z],[-w*.99,top-h*.21,z],[-w*.90,bot+h*.25,z],[-w*.54,bot-.005,z],[0,bot-.03,z],[w*.54,bot-.005,z],[w*.90,bot+h*.25,z],[w*.99,top-h*.21,z],[w*.74,top+.012,z]];
-      for(let k=0;k<rib.length-1;k++)pipe(rib[k],rib[k+1],.023,k===0||k===7?gold:goldDark);
+      const r=[[-w*.75,top+.018,z],[-w*.99,top-h*.20,z],[-w*.90,bot+h*.25,z],[-w*.53,bot-.005,z],[0,bot-.03,z],[w*.53,bot-.005,z],[w*.90,bot+h*.25,z],[w*.99,top-h*.20,z],[w*.75,top+.018,z]];
+      for(let k=0;k<r.length-1;k++)pipe(r[k],r[k+1],.021,k===0||k===7?gold:bronze);
     }
-    // Deck laid with narrow wood boards and gold gunwales.
-    for(const [z,w,l] of [[-.99,.56,.43],[-.45,.80,.60],[.19,.81,.62],[.78,.62,.46],[1.19,.39,.33]]){
-      for(let j=-2;j<=2;j++)block(j*w/5,.263+(z>0.8?.035:0),z,w/5-.008,.036,l,((j+4)%2)?wood2:light);
+    // Timber deck and long emerald canopy shaped like a seed pod.
+    for(const [z,w,l] of [[-1.04,.55,.43],[-.48,.79,.59],[.17,.80,.61],[.77,.60,.43],[1.18,.37,.31]]){
+      for(let j=-2;j<=2;j++)block(j*w/5,.259+(z>.8?.05:0),z,w/5-.009,.036,l,j%2?wood:light);
     }
+    loft([[-1.10,.10,.26,.39],[-.92,.29,.26,.52],[-.60,.32,.27,.61],[-.27,.25,.26,.53],[-.05,.10,.27,.40]],[deep,wood2,green,jade,leaf,jade,green,wood2]);
     for(const side of [-1,1]){
-      for(let j=1;j<profile.length-1;j++){
-        const a=profile[j],b=profile[j+1];pipe([side*a[1]*.83,a[3]+.028,a[0]],[side*b[1]*.83,b[3]+.028,b[0]],.023,gold);
+      const z=[-.92,-.66,-.39,-.16];
+      for(let j=0;j<3;j++){
+        const a=[side*(j===2?.25:.30),.31,z[j]],b=[side*(j===0?.31:j===1?.29:.16),.32,z[j+1]],c=[b[0],.45,b[2]],d=[a[0],.49,a[2]];
+        quad(a,b,c,d,deep);quad([a[0]+side*.012,.345,a[2]+.025],[b[0]+side*.012,.345,b[2]-.025],[c[0]+side*.012,.424,c[2]-.025],[d[0]+side*.012,.457,d[2]+.025],key,true);
+        pipe(a,d,.017,gold);pipe(d,c,.014,gold);
       }
-      for(const z of [-.9,-.35,.25,.81]){
-        const width=z>.65?.35:.46;pipe([side*width,.26,z],[side*width,.34,z],.015,goldDark);
+      // Green raised deck inlays reinforce the hull's faction color.
+      block(side*.275,.57,-.59,.05,.026,.35,green,[0,0,side*.14]);
+      // Living circuitry: broad forked veins run along the timber side.
+      for(const z0 of [-.81,.21]){
+        const x=side*.526;
+        const points=[[x,.026,z0-.20],[x,.099,z0-.07],[x,.085,z0+.08],[x,.18,z0+.19]];
+        for(let j=0;j<points.length-1;j++)pipe(points[j],points[j+1],.018,key,true);
+        pipe(points[1],[x,.19,z0-.14],.011,pale,true);
+        mesh(crystal(),key,[x+side*.014,.091,z0+.08],[.032,.056,.052],[0,.38,0],true);
       }
-      // Open side portals; arched wood frame and green illumination.
-      for(const z of [-.64,.34]){
-        block(side*.505,.08,z,.022,.19,.235,dark);block(side*.52,.09,z,.022,.14,.154,leaf);
-        block(side*.537,.09,z,.011,.098,.096,magic,undefined,true);
-        pipe([side*.541,.00,z-.10],[side*.541,.17,z-.10],.015,gold);
-        pipe([side*.541,.17,z-.10],[side*.541,.21,z],.015,gold);
-        pipe([side*.541,.21,z],[side*.541,.17,z+.10],.015,gold);
-        pipe([side*.541,.17,z+.10],[side*.541,.00,z+.10],.015,gold);
-      }
+      // Luminous energy-leaf vanes fan rearwards, held by golden branches.
+      const P=[side*.24,.33,-.10],A=[side*.45,.44,-.59],C=[side*.59,.51,-1.12],D=[side*.37,.35,-1.51],M=[side*.40,.55,-.91];
+      face(P,A,M,green);face(A,C,M,jade);face(C,D,M,leaf);face(D,P,M,deep);
+      face(P,[side*.37,.47,-.52],M,key,true);face(M,[side*.52,.50,-1.03],C,key,true);
+      pipe(P,M,.021,gold);pipe(M,C,.018,gold);pipe(M,D,.014,bronze);pipe(A,C,.016,ivory);
+      for(const end of [[side*.46,.47,-.80],[side*.42,.47,-1.18]])pipe(M,end,.012,key,true);
+      // Floating crystal actuator enclosed in curved levitation hoops.
+      const x=side*.34,actuatorZ=-.97;
+      mesh(crystal(),key,[x,-.20,actuatorZ],[.095,.165,.095],[0,.4,0],true);
+      rim(x,-.13,actuatorZ,.123,gold,'y');rim(x,-.25,actuatorZ,.117,key,'y',true);
+      pipe([side*.47,.055,actuatorZ+.07],[x,-.105,actuatorZ+.07],.025,gold);
+      pipe([side*.47,.055,actuatorZ-.10],[x,-.105,actuatorZ-.10],.025,bronze);
     }
-    // Raised, low ceremonial cabin with curved ribs and translucent-looking
-    // green facets; the sails sweep horizontally to keep the silhouette long.
-    loft([[-.95,.12,.27,.44],[-.82,.28,.26,.50],[-.49,.30,.26,.56],[-.18,.23,.26,.48],[-.08,.09,.27,.40]],[wood,dark,leaf,leafLight,gold,leaf,wood2,wood]);
-    for(const side of [-1,1])for(const z of [-.77,-.52,-.26]){
-      const w=z===-.52?.301:.25;block(side*w,.405,z,.025,.09,.135,leaf);block(side*(w+.014),.419,z,.014,.052,.095,magic,undefined,true);
-      pipe([side*w,.28,z-.07],[side*w,.47,z-.07],.014,gold);
+    // A large faceted energy heart and ribbed cage are the ship's
+    // sci-fantasy focal point, visible from every heading.
+    tube(0,.295,.48,.21,.067,deep,'y');rim(0,.35,.48,.205,gold,'y');rim(0,.38,.48,.163,key,'y',true);
+    mesh(crystal(),key,[0,.48,.48],[.136,.186,.136],[0,.37,0],true);
+    mesh(crystal(),pale,[0,.54,.48],[.068,.13,.068],[0,.37,0],true);
+    for(let j=0;j<6;j++){
+      const a=j*TAU/6,rad=.19,P=[Math.cos(a)*rad,.34,.48+Math.sin(a)*rad],Q=[Math.cos(a)*.157,.52,.48+Math.sin(a)*.157],R=[Math.cos(a)*.057,.668,.48+Math.sin(a)*.057];
+      pipe(P,Q,.021,gold);pipe(Q,R,.015,gold);
     }
-    // Enchanted leaf fins replace aircraft wings and conventional propellers.
+    // Ornamental branching prow and rear field exhaust.
     for(const side of [-1,1]){
-      const A=[side*.24,.37,-.22],B0=[side*.48,.47,-.83],C=[side*.58,.49,-1.19],D=[side*.27,.35,-1.39],M=[side*.40,.54,-.90];
-      face(A,B0,M,leaf);face(B0,C,M,leafLight);face(C,D,M,0x365c49);face(D,A,M,leaf);
-      pipe(A,M,.015,gold);pipe(M,C,.016,gold);pipe(M,D,.012,goldDark);pipe(B0,C,.012,ivory);
-      // Low twin crystal nacelles under the hull, bounded by the hull width.
-      const x=side*.33;mesh(crystal(),magic,[x,-.23,-.97],[.10,.18,.10],[0,.38,0],true);
-      rim(x,-.17,-.97,.116,gold,'y');tube(x,-.30,-.97,.055,.06,leaf,'y',true);
-      for(const z of [-.90,-1.04])pipe([side*.44,-.02,z],[x,-.20,z],.023,goldDark);
+      pipe([side*.19,.35,1.23],[side*.15,.47,1.45],.027,bronze);
+      pipe([side*.15,.47,1.45],[side*.06,.57,1.70],.022,gold);
+      pipe([side*.06,.57,1.70],[0,.60,1.81],.017,gold);
     }
-    // Center rune core and an ornate curling prow: wood + metal, not a
-    // science-fiction carrier chassis with a green repaint.
-    tube(0,.301,.48,.185,.065,dark,'y');rim(0,.348,.48,.172,gold,'y');
-    mesh(crystal(),magic,[0,.47,.48],[.105,.17,.105],[0,.48,0],true);
-    for(const side of [-1,1]){
-      pipe([side*.14,.35,.48],[side*.14,.44,.48],.025,goldDark);
-      pipe([side*.14,.44,.48],[0,.59,.48],.016,gold);
-      pipe([side*.11,.43,1.40],[side*.07,.55,1.64],.025,goldDark);
-      pipe([side*.07,.55,1.64],[0,.59,1.76],.018,gold);
-    }
-    mesh(crystal(),magic,[0,.48,1.68],[.055,.073,.055],[0,.2,0],true);
-    tube(0,-.08,-1.48,.12,.16,goldDark);rim(0,-.08,-1.56,.107,gold);
-    tube(0,-.08,-1.57,.065,.018,magic,'z',true);
+    mesh(crystal(),key,[0,.52,1.68],[.063,.096,.063],[0,.4,0],true);
+    tube(0,-.06,-1.49,.13,.15,deep);rim(0,-.06,-1.59,.11,gold);rim(0,-.06,-1.60,.074,key,'z',true);
+    tube(0,-.06,-1.612,.049,.018,pale,'z',true);
   }
   function buildComet(B){
-    // Long, asymmetrical industrial fortress built from recycled iron
-    // modules. A foundry rather than a second ship silhouette.
-    const {block,pipe,tube,rim,loft,armor,mesh,face,quad,cone}=B;
-    const coal=0x2d2e32,iron=0x4c4a47,rust=0x9c5135,red=0x713731,steel=0x777975,edge=0xa3957c,copper=0xb16f42,black=0x201f24,orange=0xffa14c,hot=0xffd178;
-    armor(0,-.04,0,.89,.17,3.19,coal,iron);
+    // A crooked, repurposed orbital refinery: large red armor zones,
+    // exposed incandescent reactor, asymmetric clamp and mismatched drives.
+    const {block,pipe,tube,rim,loft,armor,mesh,face,quad}=B;
+    const key=0xe97e70,red=0x9c3e3b,blood=0x682d35,coal=0x27272e,iron=0x46434a,gun=0x5e6062,edge=0xa59889,rust=0xa56347,copper=0xb78058,hot=0xffc371,core=0xff8e66,whitehot=0xffe1a0;
+    armor(0,-.045,-.02,.86,.19,3.25,coal,iron);
     for(const side of [-1,1]){
-      block(side*.37,-.125,0,.10,.13,3.20,black);
-      for(let j=0;j<8;j++){
-        const z=-1.40+j*.39;
-        pipe([side*.39,-.09,z],[side*.39,.04,z+.25],.027,steel);
-        block(side*.39,-.09,z,.10,.11,.08,edge);
+      block(side*.36,-.15,-.01,.16,.14,3.05,coal);
+      for(const z of [-1.28,-.70,.67,1.31]){
+        block(side*.39,-.155,z,.15,.16,.26,red);
+        block(side*.468,-.155,z,.018,.081,.18,key);
+        block(side*.39,-.245,z,.12,.036,.15,core,undefined,true);
       }
     }
-    // Three dissimilar modules: forward gripping jaws, central furnace,
-    // rear ramshackle compressor with offset smokestacks.
-    armor(0,.20,1.13,.79,.32,.91,red,steel);
-    block(-.18,.405,1.07,.43,.21,.54,rust,[0,-.06,.05]);
-    block(-.20,.54,1.08,.43,.08,.48,iron,[0,.05,0]);
+    // A front command bunker and two giant magnetic salvage mandibles.
+    loft([[.52,.43,-.025,.41],[.72,.435,.01,.52],[1.24,.36,.00,.45],[1.52,.25,-.035,.23]],[coal,iron,blood,red,gun,red,blood,iron]);
+    block(-.145,.555,.99,.47,.08,.48,red,[0,-.09,.04]);block(-.15,.603,.99,.40,.025,.36,key,[0,-.09,0]);
     for(const side of [-1,1]){
-      block(side*.34,.24,1.32,.16,.20,.62,iron,[0,side*.12,side*.12]);
-      block(side*.36,.37,1.37,.17,.062,.36,rust,[0,-side*.12,0]);
-      pipe([side*.33,.07,1.41],[side*.50,.06,1.70],.064,iron);
-      pipe([side*.50,.06,1.70],[side*.30,-.04,1.83],.047,steel);
-      block(side*.24,.04,1.79,.10,.10,.12,red,[0,side*.36,0]);
-      block(side*.415,.265,1.30,.025,.09,.18,black);
-      for(let j=0;j<3;j++)block(side*.433,.268,1.24+j*.058,.013,.055,.029,orange,undefined,true);
+      block(side*.374,.255,1.03,.038,.18,.36,red,[0,side*.06,side*.045]);
+      block(side*.405,.272,1.03,.024,.073,.29,key,undefined,true);
+      const A=[side*.29,.09,1.29],P=[side*.48,.04,1.55],Q=[side*(side===1?.57:.51),.07,1.70],R=[side*.34,-.02,1.82];
+      pipe(A,P,.082,iron);pipe(P,Q,.074,gun);pipe(Q,R,.055,edge);
+      pipe([side*.34,.23,1.30],[side*.49,.13,1.60],.045,copper);
+      pipe(P,Q,.027,core,true);block(side*.45,.18,1.53,.10,.08,.18,red,[0,side*.31,0]);
+      tube(side*.408,.12,1.27,.078,.07,coal,'x');tube(side*.45,.12,1.27,.045,.024,key,'x',true);
     }
-    // Main pressure vessel / glowing furnace, with broad ring bands.
-    tube(0,.245,.09,.33,.80,coal);tube(0,.245,.10,.30,.75,rust);
-    for(const z of [-.30,-.02,.31,.48]){rim(0,.245,z,.328,iron);rim(0,.245,z+.019,.31,edge)}
+    // Suspended furnace with armored containment ribs and hot inner
+    // surfaces. Break the box silhouette with a wide spherical-ish core.
+    tube(0,.225,.035,.34,.72,coal);tube(0,.225,.04,.302,.67,blood);
+    mesh(sphere(),rust,[0,.235,.06],[.32,.34,.36]);
+    for(const z of [-.32,-.12,.13,.38]){rim(0,.235,z,.335,iron);rim(0,.235,z+.016,.31,red)}
     for(const side of [-1,1]){
-      tube(side*.345,.24,.08,.20,.10,black,'x');
-      rim(side*.405,.24,.08,.168,steel,'x');
-      tube(side*.423,.24,.08,.130,.020,orange,'x',true);
-      for(let j=-2;j<=2;j++)block(side*.44,.24+j*.042,.08,.019,.020,.235,black);
-      block(side*.375,.01,.11,.13,.055,.58,copper);
-      pipe([side*.36,.42,-.34],[side*.36,.51,.16],.043,copper);
-      pipe([side*.36,.51,.16],[side*.26,.49,.42],.043,iron);
-    }
-    block(.11,.57,.10,.36,.07,.50,iron,[0,.09,0]);
-    for(let j=0;j<4;j++)block(.10,.625,-.05+j*.12,.29,.04,.044,edge);
-    // Asymmetric compressor, welded plates, pipes and a pair of low stacks.
-    armor(0,.21,-1.02,.83,.40,1.06,iron,steel);
-    block(.18,.45,-1.04,.43,.20,.72,red,[0,.06,-.08]);block(.19,.58,-1.05,.48,.07,.67,edge,[0,.06,-.04]);
-    block(-.24,.405,-1.15,.30,.12,.62,rust,[0,-.05,.05]);
-    for(const [x,z,h] of [[-.30,-.78,.27],[.27,-1.38,.19]]){
-      tube(x,.54+h/2,z,.082,h,iron,'y');tube(x,.54+h,z,.105,.055,coal,'y');rim(x,.574+h,z,.076,edge,'y');
-      tube(x,.578+h,z,.047,.012,orange,'y',true);
-    }
-    for(const side of [-1,1]){
-      // Welded salvage plates have different lengths, slopes and colors.
-      for(const [j,z] of [-1.44,-1.18,-.88,-.55,.61,.90].entries()){
-        const w=[.23,.17,.19][j%3],col=[rust,steel,red,iron][(j+(side>0?2:0))%4];
-        block(side*.429,.18+(j%2)*.035,z,.075,.21,w,col,[.04*(j%2),.06*(j-3),side*.11]);
-        block(side*.474,.24,z,.024,.026,w*.78,edge);
-        for(const k of [-1,1])tube(side*.477,.16,z+k*w*.33,.014,.018,coal,'x');
+      tube(side*.326,.235,.06,.205,.095,coal,'x');
+      rim(side*.38,.235,.06,.179,edge,'x');rim(side*.408,.235,.06,.143,key,'x',true);
+      tube(side*.429,.235,.06,.115,.016,core,'x',true);
+      tube(side*.442,.235,.06,.064,.012,whitehot,'x',true);
+      for(let j=-2;j<=2;j++)block(side*.453,.235+j*.044,.06,.019,.018,.230,coal);
+      // Distinct heat radiators carry the key red over a substantial surface.
+      block(side*.345,.045,.055,.18,.075,.62,red);
+      for(const z of [-.17,-.02,.14,.29]){
+        block(side*.429,.065,z,.08,.12,.12,iron,[0,side*.10,side*.18]);
+        block(side*.476,.065,z,.014,.072,.088,key);
       }
-      // Side gears/drive wheels: exposed tooth silhouettes and bright hubs.
-      const z=side===1?-1.19:-.68,y=.10,x=side*.465;
-      tube(x,y,z,.147,.11,coal,'x');rim(side*.532,y,z,.135,steel,'x');
-      for(let j=0;j<10;j++){const a=j*TAU/10;block(side*.53,y+Math.cos(a)*.146,z+Math.sin(a)*.146,.058,.058,.055,edge,[a,0,0]);}
-      tube(side*.567,y,z,.059,.029,copper,'x');
-      tube(side*.584,y,z,.034,.012,orange,'x',true);
+      pipe([side*.31,.46,-.30],[side*.37,.52,.03],.042,copper);
+      pipe([side*.37,.52,.03],[side*.24,.46,.40],.042,rust);
     }
-    // Low overhead salvage claw and exposed hydraulic pistons.
-    const elbow=[-.20,.60,.72],tip=[-.50,.43,1.23];
-    pipe([-.18,.37,.48],elbow,.060,iron);pipe(elbow,tip,.055,steel);
-    pipe([-.15,.48,.58],[-.37,.51,1.05],.032,copper);
-    tube(...tip,.075,.12,coal,'x');
-    pipe(tip,[-.56,.26,1.38],.035,edge);pipe(tip,[-.42,.29,1.40],.035,edge);
+    block(.055,.565,.02,.37,.069,.48,coal,[0,.07,0]);
+    for(const z of [-.16,-.035,.09,.22])block(.055,.61,z,.31,.035,.055,red);
+    block(.055,.635,.02,.13,.018,.34,key,undefined,true);
+    // Rear modules are visibly different heights and shapes; the left
+    // salvaged thruster is not a mirrored copy of the right one.
+    armor(0,.20,-1.02,.84,.39,1.10,iron,gun);
+    block(.18,.43,-1.06,.47,.24,.69,blood,[0,.08,-.08]);
+    block(.18,.575,-1.08,.50,.07,.62,red,[0,.08,-.045]);block(.18,.62,-1.08,.39,.019,.49,key,[0,.08,0]);
+    block(-.22,.38,-1.14,.37,.21,.59,iron,[0,-.07,.08]);
+    tube(-.28,.51,-.81,.104,.27,gun,'y');tube(-.28,.663,-.81,.13,.06,red,'y');rim(-.28,.699,-.81,.085,edge,'y');
+    tube(-.28,.708,-.81,.048,.012,core,'y',true);
+    tube(.27,.51,-1.37,.08,.18,coal,'y');tube(.27,.616,-1.37,.108,.052,red,'y');tube(.27,.649,-1.37,.056,.014,key,'y',true);
     for(const side of [-1,1]){
-      tube(side*.24,-.035,-1.57,.156,.28,black);rim(side*.24,-.035,-1.72,.146,iron);
-      tube(side*.24,-.035,-1.74,.095,.037,orange,'z',true);
-      tube(side*.24,-.035,-1.762,.049,.012,hot,'z',true);
-      pipe([side*.31,.36,-.72],[side*.40,.48,-1.34],.038,copper);
+      for(const [j,z] of [-1.43,-1.14,-.88,-.55,.60,.87].entries()){
+        const col=[red,gun,blood,iron][(j+(side>0?2:0))%4],l=[.23,.19,.18][j%3];
+        block(side*.428,.18+(j%2)*.045,z,.082,.22,l,col,[.03*(j%2),.06*(j-3),side*.12]);
+        block(side*.477,.25,z,.018,.038,l*.78,j%2?edge:key);
+        for(const k of [-1,1])block(side*.481,.15,z+k*l*.32,.015,.027,.025,coal);
+      }
+      // Mismatched side gravity assemblies, with coarse readable cogs.
+      const z=side===1?-1.15:-.71,x=side*.463,y=.10;
+      tube(x,y,z,.15,.105,coal,'x');rim(side*.53,y,z,.14,gun,'x');
+      for(let j=0;j<8;j++){const a=j*TAU/8;block(side*.53,y+Math.cos(a)*.148,z+Math.sin(a)*.148,.052,.061,.061,j%2?edge:red,[a,0,0]);}
+      tube(side*.568,y,z,.072,.025,key,'x',true);tube(side*.584,y,z,.034,.009,core,'x',true);
     }
+    // Salvage boom, with a low asymmetric hooked arm and hydraulics.
+    const A=[-.17,.38,.41],P=[-.19,.64,.70],Q=[-.49,.45,1.16];
+    pipe(A,P,.062,red);pipe(P,Q,.060,gun);pipe([-.12,.48,.53],[-.36,.54,1.01],.034,copper);
+    tube(...Q,.075,.12,coal,'x');pipe(Q,[-.56,.25,1.37],.045,edge);pipe(Q,[-.41,.28,1.42],.041,red);
+    // Rear field drives: one large circular nozzle, one compact paired
+    // nozzle. Red striped exhaust shrouds tie the technology to the faction.
+    tube(-.22,.025,-1.66,.171,.24,coal);rim(-.22,.025,-1.79,.155,red);rim(-.22,.025,-1.807,.115,key,'z',true);tube(-.22,.025,-1.818,.071,.020,core,'z',true);
+    for(const y of [-.07,.16]){
+      tube(.25,y,-1.65,.10,.25,gun);rim(.25,y,-1.785,.091,red);tube(.25,y,-1.799,.059,.02,key,'z',true);
+    }
+    for(const side of [-1,1])pipe([side*.31,.35,-.73],[side*.40,.45,-1.38],.037,copper);
   }
   function carrierAsset(faction){
     const id=carrierStyles[faction]?faction:'union';
@@ -987,15 +1016,33 @@ globalThis.CoriumThree=(()=>{
     }
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
-  const COAST_GRID_OPACITY=.58;
-  function drawPixelGrid(g,i,e){
-    // Draw the actual 18 logical line segments at HUD resolution, even when
-    // the 3D scene uses a smaller pixel-art buffer. No rounding individual
-    // tile corners; projection and tap inverse stay identical.
+  const GRID_TONES=Object.freeze({
+    showcase:{inner:.08,outer:.18},
+    idle:{inner:.16,outer:.29},
+    targeting:{inner:.23,outer:.35},
+    action:{inner:.075,outer:.19}
+  });
+  function gridAppearance(e,showcase){
+    const mode=showcase?'showcase':e.gridMode==='targeting'?'targeting':e.state?.phase==='action'?'action':'idle';
+    return {mode,...GRID_TONES[mode]};
+  }
+  function drawPixelGrid(g,i,e,showcase){
+    // Exact 18 datum segments remain. Terrain art is visible during idle and
+    // combat. Only actual legal target tiles receive the existing highlight.
     const a=i.gridLine?.geometry.getAttribute('position');if(!a)return;
-    g.save();g.lineWidth=Math.max(.75,Math.min(1.15,e.scale*.92));g.strokeStyle='rgba(37,49,30,'+COAST_GRID_OPACITY+')';g.beginPath();
-    for(let k=0;k<a.count;k+=2){const p=e.plane(a.getX(k)+3.5,a.getZ(k)+3.5),q=e.plane(a.getX(k+1)+3.5,a.getZ(k+1)+3.5);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y)}
-    g.stroke();g.restore();i.overlayGridSegments=a.count/2;
+    const style=gridAppearance(e,showcase);i.gridAppearance=style;
+    g.save();g.lineWidth=Math.max(.55,Math.min(.83,e.scale*.68));
+    function stroke(outer){
+      g.strokeStyle='rgba(34,44,30,'+(outer?style.outer:style.inner)+')';g.beginPath();
+      for(let k=0;k<a.count;k+=2){
+        const x=a.getX(k),z=a.getZ(k),u=a.getX(k+1),v=a.getZ(k+1);
+        const rim=(x===u&&Math.abs(x)===4)||(z===v&&Math.abs(z)===4);
+        if(rim!==outer)continue;
+        const p=e.plane(x+3.5,z+3.5),q=e.plane(u+3.5,v+3.5);g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);
+      }
+      g.stroke();
+    }
+    stroke(false);stroke(true);g.restore();i.overlayGridSegments=a.count/2;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
@@ -1011,15 +1058,16 @@ globalThis.CoriumThree=(()=>{
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
       i.canvas.style.imageRendering=pixel?'pixelated':'auto';
       setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
+      if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
-      i.e=e;i.current=current;const drawStart=performance.now();i.renderer.render(i.scene,i.camera);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(pixel)drawPixelGrid(g,i,e);else i.overlayGridSegments=0;
+      i.e=e;i.current=current;const drawStart=performance.now();i.renderer.render(i.scene,i.camera);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(pixel)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
   }
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:COAST_GRID_OPACITY,overlaySegments:i.overlayGridSegments||0};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
   }
   function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
   function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
@@ -1037,7 +1085,7 @@ globalThis.CoriumThree=(()=>{
     }
     return rows;
   }
-  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length}]}))}
+  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}

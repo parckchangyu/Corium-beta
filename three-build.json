@@ -1,7 +1,7 @@
 {
-  "source": "b512fb162077509cec6a0324e8d43a669f14c630",
+  "source": "eb6987d15235581047797f38c406e225ef7c3602",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.307",
+  "version": "1.310",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -81,11 +81,23 @@
     }
   },
   "coastalTilePresets": 27,
-  "carrierArtRevision": "carrier-v1307",
+  "gridPresentation": {
+    "idle": 0.16,
+    "targeting": 0.23,
+    "action": 0.075,
+    "showcase": 0.08,
+    "outline": "separate"
+  },
+  "carrierArtRevision": "carrier-v1308",
   "carrierDesigns": {
-    "union": "armored orbital railway",
-    "astra": "enchanted timber airship",
-    "black_comet": "mobile salvage foundry"
+    "union": "maglev orbital assault railway",
+    "astra": "biotech timber arcship",
+    "black_comet": "asymmetric gravity-forge citadel"
+  },
+  "carrierKeyColors": {
+    "union": "#59cce9",
+    "astra": "#a4e69d",
+    "black_comet": "#e97e70"
   },
   "carrierVisualClearance": {
     "stage": 1,
@@ -93,6 +105,7 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "existing v1.241 JS; unchanged",
-  "art": "three independent native carrier designs; map art remains v1.306"
+  "simulation": "existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained",
+  "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
+  "art": "second-pass sculpted science-fantasy faction hulls with registry key colors; map art remains v1.306"
 }
