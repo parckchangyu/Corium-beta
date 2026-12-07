@@ -2291,7 +2291,7 @@ test('all twenty global mission IDs retain unique regional titles and local stag
 
 
 test('coastal balance price update charges the revised Black Comet costs in both seats',()=>{
-  for(const [id,price] of [['B05',235],['B07',190],['B14',175]])for(const side of [0,1]){
+  for(const [id,price] of [['B05',235],['B07',190],['B14',225]])for(const side of [0,1]){
     const r=engine();
     r(`prefFaction='black_comet';deck=['B14','B07','B05','B01','B02'];stage=1;startBase({teams:['black_comet','black_comet'],enemyDeck:deck.slice(),openingFunds:[1000,1000],sites:[0,2],skillSides:[]});
       const id='${id}',side=${side},price=${price},berth=border(state.site[side])[0];
@@ -2303,4 +2303,11 @@ test('coastal balance price update charges the revised Black Comet costs in both
     r('state.withdrawals[side][id]={discount:true}');
     assert.ok(r('deployCost(side,id)===roundEliteCost(price*CFG.redeployRate)'));
   }
+});
+
+
+test('coastal 100k cost review uses the pinned 60-unit price table',()=>{
+  const r=engine();
+  const prices=JSON.parse(r('JSON.stringify(UNITS.map(u=>[u.id,u.cost]))'));
+  assert.deepEqual(prices,[["U01",235],["U02",215],["U03",205],["U04",220],["U05",195],["U06",150],["U07",210],["U08",215],["U09",245],["U10",220],["U11",225],["U12",230],["U13",220],["U14",190],["U15",145],["U16",170],["U17",165],["U18",185],["U19",155],["U20",200],["B01",195],["B02",180],["B03",210],["B04",185],["B05",235],["B06",180],["B07",190],["B08",215],["B09",235],["B10",195],["B11",245],["B12",225],["B13",195],["B14",225],["B15",160],["B16",165],["B17",160],["B18",170],["B19",155],["B20",165],["A01",225],["A02",200],["A03",215],["A04",210],["A05",210],["A06",230],["A07",200],["A08",210],["A09",240],["A10",235],["A11",175],["A12",225],["A13",210],["A14",195],["A15",195],["A16",150],["A17",180],["A18",190],["A19",160],["A20",210]]);
 });
