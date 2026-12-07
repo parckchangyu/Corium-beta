@@ -45,10 +45,10 @@ try:
     skip=page.locator("#cinemaSkip")
     if skip.is_visible():skip.tap()
     page.wait_for_function("()=>typeof state!=='undefined'&&state?.stageId===1&&CoriumThree.state().mode==='three'&&CoriumThree.state().stage===1&&CoriumThree.state().frames>4&&CoriumThree.state().nativeTriangles===63516&&CoriumThree.state().actors>=6&&CoriumThree.state().props===5",timeout=90000)
-    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'pixel-v1304\'&&CoriumThree.gridInfo().overlaySegments===18",timeout=15000)
+    page.wait_for_function("()=>CoriumThree.gridInfo()?.segments===18&&CoriumThree.gridInfo().material===\'pixel-v1305\'&&CoriumThree.gridInfo().overlaySegments===18",timeout=15000)
     report["coastalArt"]=page.evaluate("""()=>{
       const art=CoriumThree.coastInfo(),map=seasonMap(1);
-      if(!art||art.revision!=='coastal-v1302'||art.cells!==64||art.presets!==27||art.texture.join(',')!=='512,512'||art.pixelRevision!=='pixel-v1304'||art.texelsPerTile!==64||!art.nearest||art.mines!==3||art.decor.length<20)throw Error('Coastal art not fully installed');
+      if(!art||art.revision!=='coastal-v1302'||art.cells!==64||art.presets!==27||art.texture.join(',')!=='512,512'||art.pixelRevision!=='pixel-v1305'||art.texelsPerTile!==64||!art.nearest||art.mines!==3||art.decor.length<20)throw Error('Coastal art not fully installed');
       const blocked=new Set([...map.mines,...map.obstacles].map(p=>p.join(',')));
       for(const r of art.decor){
         const [x,y]=r.cell;
@@ -58,7 +58,7 @@ try:
     }""")
     report["exteriorArt"]=page.evaluate("""()=>{
       const a=CoriumThree.exteriorInfo();
-      if(!a||a.revision!=='pixel-v1304'||a.sourceShoreRevision!=='exterior-v1303'||a.sourceTriangles!==63516||a.shoreSize.join(',')!=='512,512'||a.cliffSize.join(',')!=='256,256'||a.sandSize.join(',')!=='256,256'||a.waterSize.join(',')!=='128,128'||a.details.length<8)throw Error('Exterior pack missing '+JSON.stringify(a));
+      if(!a||a.revision!=='pixel-v1305'||a.sourceShoreRevision!=='exterior-v1303'||a.sourceTriangles!==63516||a.shoreSize.join(',')!=='512,512'||a.cliffSize.join(',')!=='256,256'||a.sandSize.join(',')!=='256,256'||a.waterSize.join(',')!=='128,128'||a.details.length<8)throw Error('Exterior pack missing '+JSON.stringify(a));
       for(const r of a.details){
         const edge=Math.max(Math.abs(r.x),Math.abs(r.z))-r.radius-Math.max(Math.abs(r.ground),Math.abs(r.ground+r.height))*1.54-4;
         if(Math.min(Math.abs(r.x),Math.abs(r.z))<2.78||edge<.045-1e-6||r.height>.17||r.radius>.16+1e-6)throw Error('Exterior intersects board/frontage '+JSON.stringify(r));
@@ -85,7 +85,7 @@ try:
         const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:transit?1.85:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
         const grid=CoriumThree.gridInfo(),axes={x:new Set(),y:new Set()};
-        if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36||grid.overlaySegments!==18)throw Error('8x8 grid cardinality');
+        if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36||grid.overlaySegments!==18||grid.opacity!==.58)throw Error('8x8 grid cardinality');
         for(let j=0;j<grid.points.length;j+=2){
           const a=grid.points[j],b=grid.points[j+1];
           if(a.z!==0||b.z!==0)throw Error('Grid datum not planar');
