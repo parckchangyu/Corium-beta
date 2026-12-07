@@ -59,8 +59,9 @@ const TerritosWorld = (() => {
     // Rendering, units and tactical picking all share this projection.
     const center=presentationCenter(fit,sequence,reduced);
     const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
-    const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumCoastalMaster;
+    rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
+    const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
     const surface=master?masterAPI.surface():TerrainRelief.visualSurface?.(number)||null;
     function plane(x,y){
@@ -168,7 +169,7 @@ const TerritosWorld = (() => {
     const entering=env.sequence?.kind==='launch'?1-ease((env.sequence.age-.15)/1.3):0;
     at.x+=(side?1:-1)*89*entering*env.scale;
     const clearance=outer?outer.peak*Math.min(1,travel.power*1.65):0,datum=outer?outer.base:0;
-    const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site);
+    const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site,datum);
     const shown=fixed?{x:fixed.x+(side?1:-1)*89*entering*env.scale,y:fixed.y-22*entering*env.scale}:{x:at.x,y:at.y-(datum+16+22*entering)*env.scale};
     return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};

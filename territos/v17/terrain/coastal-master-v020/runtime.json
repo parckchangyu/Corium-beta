@@ -92,7 +92,7 @@
       "file": "wind-clean-land-00.webp",
       "width": 2240,
       "height": 1600,
-      "sha256": "b3b1390f86551eef43b4204b3612d99305da4b42ab83d570f245c3fe93186310"
+      "sha256": "d362671cc4886cdb8d827f0627cfad90aefbd2b5ac432f382673399cd5186a4b"
     },
     "wind0": {
       "file": "wind-patches-00.webp",
@@ -110,7 +110,7 @@
       "file": "wind-clean-land-01.webp",
       "width": 2240,
       "height": 1600,
-      "sha256": "6d8bf0395ed309d500d2360b5aa0e8749aabdaa1e9096a3ff7e0e08784903587"
+      "sha256": "f7b88c953d885a7186cedb3f678b1fdd327df063aac3b1c1ff208f3223ffd731"
     },
     "wind1": {
       "file": "wind-patches-01.webp",
@@ -128,7 +128,7 @@
       "file": "wind-clean-land-02.webp",
       "width": 2240,
       "height": 1600,
-      "sha256": "fb0261bf23640ea4f36543fd73d03e032121b5c1236902b191b9e979384d6c03"
+      "sha256": "ea5884ff4938ea3c23537603d56072cb81cf4d94ec816de930af560ff80a892b"
     },
     "wind2": {
       "file": "wind-patches-02.webp",
@@ -146,7 +146,7 @@
       "file": "wind-clean-land-03.webp",
       "width": 2240,
       "height": 1600,
-      "sha256": "507f26e3afec0f4acb7e5ff6d9499a1ef1c8e1a3659b920d443f0b9a3617851a"
+      "sha256": "e72090e9f049e9b5cacb09e5e1edeadbce66cf9e9e86d771121f63fc08573b83"
     },
     "wind3": {
       "file": "wind-patches-03.webp",
@@ -177,6 +177,150 @@
       "width": 1536,
       "height": 1024,
       "sha256": "9b6e93205c4b840e3d418b61ac03cfa82d8f9f45bf7b4eb14126d01d063b6324"
+    },
+    "orbitLand1": {
+      "file": "orbit-land-01.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "c78d3f5b585b120f2c438525fe23dbe21c47b23891ae7a8c11f0c7337d9836a5"
+    },
+    "orbitWater1": {
+      "file": "orbit-water-01.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "73f69e5a6837a939d90b6ac100b4d706690f6a782b2ad0d73a0f461221d5a0b1"
+    },
+    "orbitLand2": {
+      "file": "orbit-land-02.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "30d84174e4198a9f80e9cb6cdfa65e52b7adbe034c3b4baeea8ae6d9698d09fd"
+    },
+    "orbitWater2": {
+      "file": "orbit-water-02.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "0c9f2b2b8b29bc1a4dd808808bd38a487d16747b36ae2b58f4182ad286ef5e51"
+    },
+    "orbitLand3": {
+      "file": "orbit-land-03.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "c6ec64692f7631eadfdcd531cfe96e443f200b91a5f5ee99d3ed32d4167f0108"
+    },
+    "orbitWater3": {
+      "file": "orbit-water-03.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "4049fa55cfcb58eb18942a23e8d414b4046f0fcf12531ea4617e855175d1baea"
+    },
+    "orbitLand5": {
+      "file": "orbit-land-05.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "aa859f6819b51413e0e2e033df9c1ed4dc94d8c61362ea34d5efcb35aad410c1"
+    },
+    "orbitWater5": {
+      "file": "orbit-water-05.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "3add06025b6d6d4d54ef49c3b1ca29264a1ed6b2b94550ed42f2d08b0075f00d"
+    },
+    "orbitLand6": {
+      "file": "orbit-land-06.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "7c848afceaf51220974939dcdfda1a7f417af5d058fb511f97c3477945b3967f"
+    },
+    "orbitWater6": {
+      "file": "orbit-water-06.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "254a166c102fe498e94ee879f0d41edf323b550c6594fe35310d3bf2a5193c93"
+    },
+    "orbitLand7": {
+      "file": "orbit-land-07.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "44b7d1f0fe721ba09ac3f3afe354822d54e8b0a3f68aad92dbb70d90606eb1d2"
+    },
+    "orbitWater7": {
+      "file": "orbit-water-07.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "0823b04ed575e36ec6e47c2d9cfcef6dc4f7d4ae40327d586a3db8b58b6cb410"
+    },
+    "orbitLand9": {
+      "file": "orbit-land-09.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "f9d264887867bed7a1a3730f2c3cbd66da28a2ac6c4ecf87d769371785f8c814"
+    },
+    "orbitWater9": {
+      "file": "orbit-water-09.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "e0cd469220870003c5c1c685ae2c1d8f85d85bbd2ac77f28cfe73f7831e51f91"
+    },
+    "orbitLand10": {
+      "file": "orbit-land-10.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "247ce726920c40b256fa2c86d84e7c272bcf2bf931bea6b8a55453323e0842d0"
+    },
+    "orbitWater10": {
+      "file": "orbit-water-10.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "9ebcff38ff09275ebe8cc2d1b7f1aee9b5a1341d0fdd1ad83674682a6348ee3d"
+    },
+    "orbitLand11": {
+      "file": "orbit-land-11.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "721a1644aa1c55900bd7c591fe0bb0d9d5025bd8c7b9d3a2368d09763d27d3f1"
+    },
+    "orbitWater11": {
+      "file": "orbit-water-11.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "e56c91de488ea95b051028d104bd306ca3a669299eece6e30c3eaa7d4dc197a6"
+    },
+    "orbitLand13": {
+      "file": "orbit-land-13.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "dbad0f0736dc0a3b69d214ff8108c0cc12ad53d474245b3ec63f6dfab4cfca40"
+    },
+    "orbitWater13": {
+      "file": "orbit-water-13.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "987c139ed572640c1f2540926a00a74ec932c46e796be447686633e96efd829a"
+    },
+    "orbitLand14": {
+      "file": "orbit-land-14.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "78a9b5bcacc1938f2c2608705921a72bf3e450f3eb9164e0cd05db447914a25d"
+    },
+    "orbitWater14": {
+      "file": "orbit-water-14.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "b5c519dadb3278fe72944e51085da1ca750b108fdc445d054158a24b9f45aff7"
+    },
+    "orbitLand15": {
+      "file": "orbit-land-15.webp",
+      "width": 1680,
+      "height": 1200,
+      "sha256": "d9facd926149bc8968c0586ea7f9e8bd0e90371e64c67c4426b4b6f225654c20"
+    },
+    "orbitWater15": {
+      "file": "orbit-water-15.webp",
+      "width": 840,
+      "height": 600,
+      "sha256": "0ed7676f238d2b0d2da4b5316d8a07d429b5927bcc7bfeb456f6a7df2d74f2bb"
     }
   },
   "views": [
@@ -44731,15 +44875,112 @@
       "kind": "original Blender re-render",
       "source_floor_run": 47612069193,
       "source_rig_run": 47613892040
+    },
+    "tiles": {
+      "generation": "a0af8c4b-95ab-4d87-986a-ed0680466f37",
+      "floor_sha256": "ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849",
+      "connected_floor_size": [
+        1536,
+        1536
+      ],
+      "source_crops": 16,
+      "source_hd_run": 47730798739
     }
   },
-  "compressedBytes": 13825908,
-  "scope": "HD four-heading default BETA Stage 1, visual-only; continuous transit uses existing renderer",
-  "qualityRevision": "hd-v021",
+  "compressedBytes": 17375634,
+  "scope": "Connected painted tile material; four fixed HD views with rooted wind plus twelve genuine intermediate views with static foliage. No old map during loaded Stage 1 travel; 22.5-degree angle steps; preserve gameplay.",
+  "qualityRevision": "tiles-v022",
   "landDensity": 2,
   "renderSize": [
     2240,
     1600
   ],
-  "maxActiveTextureBytes": 35913728
+  "maxActiveTextureBytes": 35913728,
+  "orbitCount": 16,
+  "orbitViews": [
+    {
+      "index": 1,
+      "turn": 0.25,
+      "land": "orbitLand1",
+      "water": "orbitWater1",
+      "staticFoliage": true
+    },
+    {
+      "index": 2,
+      "turn": 0.5,
+      "land": "orbitLand2",
+      "water": "orbitWater2",
+      "staticFoliage": true
+    },
+    {
+      "index": 3,
+      "turn": 0.75,
+      "land": "orbitLand3",
+      "water": "orbitWater3",
+      "staticFoliage": true
+    },
+    {
+      "index": 5,
+      "turn": 1.25,
+      "land": "orbitLand5",
+      "water": "orbitWater5",
+      "staticFoliage": true
+    },
+    {
+      "index": 6,
+      "turn": 1.5,
+      "land": "orbitLand6",
+      "water": "orbitWater6",
+      "staticFoliage": true
+    },
+    {
+      "index": 7,
+      "turn": 1.75,
+      "land": "orbitLand7",
+      "water": "orbitWater7",
+      "staticFoliage": true
+    },
+    {
+      "index": 9,
+      "turn": 2.25,
+      "land": "orbitLand9",
+      "water": "orbitWater9",
+      "staticFoliage": true
+    },
+    {
+      "index": 10,
+      "turn": 2.5,
+      "land": "orbitLand10",
+      "water": "orbitWater10",
+      "staticFoliage": true
+    },
+    {
+      "index": 11,
+      "turn": 2.75,
+      "land": "orbitLand11",
+      "water": "orbitWater11",
+      "staticFoliage": true
+    },
+    {
+      "index": 13,
+      "turn": 3.25,
+      "land": "orbitLand13",
+      "water": "orbitWater13",
+      "staticFoliage": true
+    },
+    {
+      "index": 14,
+      "turn": 3.5,
+      "land": "orbitLand14",
+      "water": "orbitWater14",
+      "staticFoliage": true
+    },
+    {
+      "index": 15,
+      "turn": 3.75,
+      "land": "orbitLand15",
+      "water": "orbitWater15",
+      "staticFoliage": true
+    }
+  ]
 }

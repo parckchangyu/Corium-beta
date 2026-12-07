@@ -1,5 +1,5 @@
 // V021 HD coastal master: true 2240x1600 scenery and 288px prop renders. Presentation only.
-// Fixed-heading art is deliberately never stretched to a fractional camera heading.
+// V022: select one of 16 actual Blender views, never switch to legacy art during carrier travel.
 globalThis.CoriumCoastalMaster=(()=>{
   const ROOT='./territos/v17/terrain/coastal-master-v020/';
   // The BETA-only entry script defaults to master art. Preserve an explicit
@@ -8,7 +8,7 @@ globalThis.CoriumCoastalMaster=(()=>{
   const mod=(x,n)=>(x%n+n)%n,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const tag=i=>String(i).padStart(2,'0'),TAU=Math.PI*2;
-  let data=null,loadState=requested?'loading':'disabled',failure='',images={},stats={frames:0,waterFrame:-1,windFrame:-1,heading:null,props:0,propCells:[]};
+  let data=null,loadState=requested?'loading':'disabled',failure='',images={},stats={frames:0,waterFrame:-1,windFrame:-1,heading:null,props:0,propCells:[],activeView:null,heldFrames:0,transitFrames:0};
   function fixedHeading(rotation){
     const n=Math.round(rotation);return Number.isFinite(rotation)&&Math.abs(rotation-n)<1e-6?mod(n,4):null;
   }
@@ -35,17 +35,33 @@ globalThis.CoriumCoastalMaster=(()=>{
     return Object.freeze({point:plane,tileOutline,segments:(x,y)=>{const p=tileOutline(x,y);return p.map((a,i)=>[a,p[(i+1)%4]])},pick});
   }
   let surface=null;
-  const readyHeadings=new Set(),headingLoads=new Map(),failedHeadings=new Set();
-  const sharedNames=['props','glow','waves'];
-  const headingNames=turn=>['land'+turn,'waterBase'+turn,'wind'+turn];
+  const readyHeadings=new Set(),headingLoads=new Map(),failedHeadings=new Set(),lastUse=new Map();
+  const sharedNames=['props','glow','waves'];let touch=0;
+  const nearestView=rotation=>mod(Math.round(rotation*4),16);
+  const viewRotation=index=>index/4;
+  const headingNames=index=>index%4===0?['land'+index/4,'waterBase'+index/4,'wind'+index/4]:['orbitLand'+index,'orbitWater'+index];
+  const byteSize=name=>{const v=data?.images?.[name];return v?v.width*v.height*4:0};
+  const residentBytes=()=>Object.keys(images).reduce((n,name)=>n+byteSize(name),0);
+  const MAX_RESIDENT=72*1024*1024;
+  const isTransit=(scene,time,reduced)=>!reduced&&scene?.voyages?.some(leg=>leg&&time-leg.at>=0&&time-leg.at<1.2);
+  function trimHeadings(keep){
+    for(const index of [...readyHeadings].sort((a,b)=>(lastUse.get(a)||0)-(lastUse.get(b)||0))){
+      if(readyHeadings.size<=3&&residentBytes()<=MAX_RESIDENT)break;
+      if(index===keep||index===stats.activeView)continue;
+      readyHeadings.delete(index);lastUse.delete(index);
+      for(const name of headingNames(index))delete images[name];
+    }
+  }
   function validate(m){
     if(m.schema!==1||m.grid?.[0]!==8||m.grid?.[1]!==8||m.heights?.length!==8||
        m.heights.some(row=>row.length!==8||row.some(z=>!Number.isFinite(z)||Math.abs(z)>12))||
        m.views?.length!==4||m.props?.heading_count!==8||m.water?.frames!==24||m.wind?.frames!==12||
-       m.qualityRevision!=='hd-v021'||m.landDensity!==2||m.renderSize?.[0]!==2240||m.renderSize?.[1]!==1600||
+       m.qualityRevision!=='tiles-v022'||m.orbitCount!==16||m.orbitViews?.length!==12||m.landDensity!==2||m.renderSize?.[0]!==2240||m.renderSize?.[1]!==1600||
        m.props?.native_scale!==.5||m.water?.frameSize!==256||m.maxActiveTextureBytes>48*1024*1024||
        !Array.from({length:4},(_,i)=>m.images['land'+i]).every(v=>v?.width===2240&&v?.height===1600)||
        !m.views.every(v=>v.windFrames.every(p=>Array.isArray(p)&&p.length>0&&p.length<450))||
+       !m.orbitViews.every(v=>Number.isInteger(v.index)&&v.index%4!==0&&v.index>0&&v.index<16&&m.images['orbitLand'+v.index]?.width===1680&&m.images['orbitLand'+v.index]?.height===1200&&m.images['orbitWater'+v.index]?.width===840&&m.images['orbitWater'+v.index]?.height===600)||
+       new Set(m.orbitViews.map(v=>v.index)).size!==12||
        !m.views.every((v,i)=>v.turn===i&&v.windFrames.length===12&&v.carrierAnchors.length===4))throw Error('Invalid coastal master package');
     return m;
   }
@@ -61,50 +77,64 @@ globalThis.CoriumCoastalMaster=(()=>{
       im.src=ROOT+dim.file+'?sha='+dim.sha256.slice(0,16);
     });
   }
-  function ensureHeading(turn){
-    if(!requested||!data||!Number.isInteger(turn)||turn<0||turn>3)return Promise.resolve(false);
-    if(readyHeadings.has(turn))return Promise.resolve(true);
-    if(failedHeadings.has(turn))return Promise.resolve(false);
-    if(headingLoads.has(turn))return headingLoads.get(turn);
-    const names=headingNames(turn);
+  function ensureView(index){
+    if(!requested||!data||!Number.isInteger(index)||index<0||index>15)return Promise.resolve(false);
+    if(readyHeadings.has(index)){lastUse.set(index,++touch);return Promise.resolve(true)}
+    if(failedHeadings.has(index))return Promise.resolve(false);
+    if(headingLoads.has(index))return headingLoads.get(index);
+    if(headingLoads.size>=2)return Promise.resolve(false);
+    const names=headingNames(index);
     const loading=Promise.all(names.map(loadImage)).then(ims=>{
-      names.forEach((name,i)=>{images[name]=ims[i]});readyHeadings.add(turn);
-      for(const other of [...readyHeadings]){
-        if(other===turn||other===stats.heading)continue;
-        readyHeadings.delete(other);for(const name of headingNames(other))delete images[name];
-      }
-      return true;
+      names.forEach((name,i)=>{images[name]=ims[i]});readyHeadings.add(index);lastUse.set(index,++touch);
+      trimHeadings(index);return true;
     }).catch(error=>{
-      failedHeadings.add(turn);failure=String(error?.message||error);
+      failedHeadings.add(index);failure=String(error?.message||error);
       console.warn('[CORIUM master HD]',failure);return false;
-    }).finally(()=>headingLoads.delete(turn));
-    headingLoads.set(turn,loading);return loading;
+    }).finally(()=>headingLoads.delete(index));
+    headingLoads.set(index,loading);return loading;
   }
+  // Preserve the original public quarter-heading helper used by existing QA.
+  const ensureHeading=turn=>Number.isInteger(turn)&&turn>=0&&turn<4?ensureView(turn*4):Promise.resolve(false);
   function preload(){
     if(!requested)return Promise.resolve(false);
     return fetch(ROOT+'runtime.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('coastal runtime missing');return r.json()}).then(async m=>{
       data=validate(m);surface=surfaceFor(data.heights);
       const shared=await Promise.all(sharedNames.map(loadImage));sharedNames.forEach((name,i)=>images[name]=shared[i]);
-      if(!await ensureHeading(0))throw Error('Initial HD view unavailable');
+      if(!await ensureView(0))throw Error('Initial HD view unavailable');
       loadState='ready';return true;
     }).catch(error=>{failure=String(error?.message||error);loadState='failed';images={};data=null;surface=null;readyHeadings.clear();console.warn('[CORIUM master HD]',failure);return false});
   }
   if(requested)preload();
-  function modeFor(stage,rotation,scene,time,reduced,showcase=false){
-    if(loadState!=='ready'||stage!==1||showcase)return false;
-    const turn=fixedHeading(rotation);
-    if(turn===null||!reduced&&scene?.voyages?.some(leg=>leg&&time-leg.at>=0&&time-leg.at<1.2)){
-      if(Number.isInteger(scene?.site?.[0]))ensureHeading(mod(4-scene.site[0],4));
-      return false;
+  function resolveRotation(stage,rotation,scene,time,reduced,showcase=false){
+    if(loadState!=='ready'||stage!==1||showcase)return rotation;
+    const index=nearestView(rotation);
+    const leg=scene?.voyages?.[0],travelling=!!(leg&&!reduced&&time-leg.at>=0&&time-leg.at<1.2);
+    // Prefetch the first intermediate and destination of a queued own
+    // carrier order during COMMAND. During ACTION, read ahead one view.
+    const order=!travelling&&scene?.events?.find(e=>e.type==='carrier'&&e.side===0&&Number.isInteger(e.site));
+    if(!readyHeadings.has(index))ensureView(index);
+    if(travelling&&readyHeadings.has(index)){
+      const target=nearestView(-scene.site[0]),next=mod(index-Math.sign(leg.delta),16);
+      if(index!==target)ensureView(next);
+    }else if(order&&Number.isInteger(scene.site?.[0])){
+      const from=scene.site[0],delta=mod(order.site-from+2,4)-2;
+      if(delta!==0){ensureView(mod(nearestView(-from)-Math.sign(delta),16));ensureView(nearestView(-order.site))}
     }
-    if(!readyHeadings.has(turn)){ensureHeading(turn);return false}
-    return true;
+    if(readyHeadings.has(index)){lastUse.set(index,++touch);return viewRotation(index)}
+    // A slow fetch or missing orbit image may delay the visual turn, but
+    // it must NEVER switch the stage back to the old renderer/coordinates.
+    const hold=readyHeadings.has(stats.activeView)?stats.activeView:[...readyHeadings][0];
+    if(hold!==undefined){stats.heldFrames++;return viewRotation(hold)}
+    return rotation;
+  }
+  function modeFor(stage,rotation,scene,time,reduced,showcase=false){
+    return loadState==='ready'&&stage===1&&!showcase&&Math.abs(rotation*4-Math.round(rotation*4))<1e-6&&readyHeadings.has(nearestView(rotation));
   }
   function state(){return {requested,status:loadState,failure,activeFrames:stats.frames,heading:stats.heading,
     waterFrame:stats.waterFrame,windFrame:stats.windFrame,propDraws:stats.props,propCells:stats.propCells.slice(),gridCells:64,assetBytes:data?.compressedBytes||0,
-    qualityRevision:data?.qualityRevision||null,landSize:data?.renderSize||null,propRenderSize:data?.props?.source_frame_size||null,loadedHeadings:[...readyHeadings],maxActiveTextureBytes:data?.maxActiveTextureBytes||0,scope:'HD Stage 1 default BETA art at fixed headings; existing renderer in transit and other stages'}}
+    qualityRevision:data?.qualityRevision||null,landSize:data?.renderSize||null,propRenderSize:data?.props?.source_frame_size||null,loadedHeadings:[...readyHeadings],maxActiveTextureBytes:data?.maxActiveTextureBytes||0,orbitCount:data?.orbitCount||0,activeView:stats.activeView,heldFrames:stats.heldFrames,transitFrames:stats.transitFrames,residentTextureBytes:residentBytes(),scope:'16 actual view headings; keep HD art during transit, other stages unchanged'}}
   function phase(time,period,count,reduced){return reduced?0:mod(Math.floor((Number.isFinite(time)?time:0)*1000/period*count),count)}
-  function view(e){return data.views[fixedHeading(e.rotation)]}
+  function view(e){const index=nearestView(e.rotation);return index%4===0?{...data.views[index/4],index,land:'land'+index/4,water:'waterBase'+index/4,wind:'wind'+index/4}:{index,turn:index/4,land:'orbitLand'+index,water:'orbitWater'+index,wind:null}}
   function anchor(e){return e.plane(3.5,3.5)}
   function imageAt(g,im,e){
     const p=anchor(e),s=e.scale;
@@ -121,9 +151,9 @@ globalThis.CoriumCoastalMaster=(()=>{
   function worldAt(e,x,y,z=0){const p=e.plane(x+3.5,y+3.5);return {x:p.x,y:p.y-z*e.scale}}
   function drawBackground(g,w,h,time,e){
     if(!e.master)return false;
-    const v=view(e),turn=v.turn,p=anchor(e),s=e.scale;
+    const v=view(e),p=anchor(e),s=e.scale;
     g.save();g.imageSmoothingEnabled=false;g.fillStyle='#0b4156';g.fillRect(0,0,w,h);
-    imageAt(g,images['waterBase'+turn],e);
+    imageAt(g,images[v.water],e);
     const frame=phase(time,4000,24,e.reduced),T=data.water.frameSize,sx=frame%6*T,sy=Math.floor(frame/6)*T;
     // World-periodic water texture, projected by the same 42:23 affine
     // basis as the board. Bounds are finite even while pinching/panning.
@@ -166,13 +196,13 @@ globalThis.CoriumCoastalMaster=(()=>{
   }
   function drawBase(g,e){
     if(!e.master)return false;
-    const v=view(e),turn=v.turn,p=anchor(e),s=e.scale;
-    const phaseIndex=phase(e.time,4000,12,e.reduced),patches=v.windFrames[phaseIndex];
+    const v=view(e),p=anchor(e),s=e.scale;
+    const phaseIndex=phase(e.time,4000,12,e.reduced),patches=v.wind?v.windFrames[phaseIndex]:[];
     g.save();g.imageSmoothingEnabled=false;
-    imageAt(g,images['land'+turn],e);
-    for(const f of patches)g.drawImage(images['wind'+turn],...hdRect(f.rect,f.offset,data.landDensity,p,s));
+    imageAt(g,images[v.land],e);
+    for(const f of patches)g.drawImage(images[v.wind],...hdRect(f.rect,f.offset,data.landDensity,p,s));
     g.restore();
-    stats.frames++;stats.heading=turn;stats.windFrame=phaseIndex;stats.props=0;stats.propCells=[];return true;
+    stats.frames++;stats.activeView=v.index;stats.heading=v.turn;stats.windFrame=phaseIndex;stats.props=0;stats.propCells=[];if(isTransit(e.state,e.time,e.reduced))stats.transitFrames++;lastUse.set(v.index,++touch);trimHeadings(v.index);return true;
   }
   function drawGrid(g,e){
     if(!e.master)return false;
@@ -187,7 +217,7 @@ globalThis.CoriumCoastalMaster=(()=>{
     const positions=kind==='mine'?e.state.mines:e.state.obstacles;
     const at=positions?.findIndex(p=>p[0]===x&&p[1]===y)??-1;
     const i=at>=0?at:mod(x*17+y*13,3);
-    const key=kind+'-'+tag(i%3),f=data.props.assets[key]?.frames[fixedHeading(e.rotation)*2];
+    const key=kind+'-'+tag(i%3),f=data.props.assets[key]?.frames[mod(Math.round(e.rotation*2),8)];
     return {frame:f,index:i};
   }
   // RegionEnvironment records ALL starting obstacles as rocks, including
@@ -223,10 +253,26 @@ globalThis.CoriumCoastalMaster=(()=>{
     const f=frameFor(e,x,y,'mine').frame;if(!f)return null;
     const p=e.point(x,y);return {x:p.x,y:p.y+f.crown_native_px*e.scale};
   }
-  function carrierAnchor(e,site){
-    if(!e.master||!Number.isInteger(site))return null;
-    const q=view(e).carrierAnchors[mod(site,4)],p=anchor(e);
+  function nominalAnchor(site,rotation,datum=0){
+    const a=site*Math.PI/2,sn=Math.sin(a),cs=Math.cos(a),r=5.15/(Math.abs(sn)**5+Math.abs(cs)**5)**.2;
+    const u=r*sn,v=r*cs,t=rotation*Math.PI/2,c=Math.cos(t),s=Math.sin(t);
+    return [42*(u*(c+s)+v*(s-c)),23*(u*(c-s)+v*(c+s))-datum-16];
+  }
+  function interpolatedAnchor(views,site,rotation,datum=0){
+    const a=Math.floor(site),b=Math.floor(rotation),u=site-a,v=rotation-b;
+    const p=nominalAnchor(site,rotation,datum);
+    // Interpolate only the solved berth correction on top of the actual
+    // rounded-square trajectory. Do not cut across the map at corners.
+    for(const [i,wi] of [[a,1-u],[a+1,u]])for(const [j,wj] of [[b,1-v],[b+1,v]]){
+      const q=views[mod(j,4)].carrierAnchors[mod(i,4)],n=nominalAnchor(i,j,datum),w=wi*wj;
+      p[0]+=(q[0]-n[0])*w;p[1]+=(q[1]-n[1])*w;
+    }
+    return p;
+  }
+  function carrierAnchor(e,site,datum=0){
+    if(!e.master||!Number.isFinite(site))return null;
+    const q=interpolatedAnchor(data.views,site,e.rotation,datum),p=anchor(e);
     return {x:p.x+q[0]*e.scale,y:p.y+q[1]*e.scale};
   }
-  return Object.freeze({requested,modeFor,state,ensureHeading,hdRect,propRect,fixedHeading,heightAt,surfaceFor,regularGrid,usesMasterProp,surface:()=>surface,drawBackground,drawBase,drawGrid,drawProp,crown,carrierAnchor});
+  return Object.freeze({requested,modeFor,resolveRotation,state,ensureHeading,ensureView,nearestView,viewRotation,interpolatedAnchor,hdRect,propRect,fixedHeading,heightAt,surfaceFor,regularGrid,usesMasterProp,surface:()=>surface,drawBackground,drawBase,drawGrid,drawProp,crown,carrierAnchor});
 })();
