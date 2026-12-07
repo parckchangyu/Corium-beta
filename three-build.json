@@ -1,7 +1,7 @@
 {
-  "source": "eb6987d15235581047797f38c406e225ef7c3602",
+  "source": "55ba87e5ccace7e3b59f2e1194ef24b3a856e21b",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.310",
+  "version": "1.311",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -88,6 +88,9 @@
     "showcase": 0.08,
     "outline": "separate"
   },
+  "unitArtRevision": "unit-v1311",
+  "unitArtHash": "3ec77a8e156f66ff68416ef350dc29d0ae151237efa2d2ce80ec5a65abcac94d",
+  "unitArtDesigns": 63,
   "carrierArtRevision": "carrier-v1308",
   "carrierDesigns": {
     "union": "maglev orbital assault railway",
@@ -107,5 +110,14 @@
   },
   "simulation": "existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained",
   "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "second-pass sculpted science-fantasy faction hulls with registry key colors; map art remains v1.306"
+  "art": "63 individually designed native articulated units; model-derived portrait and token pipeline; existing carrier and map art retained",
+  "unitArtAssets": {
+    "revision": "unit-v1311",
+    "elites": 60,
+    "troopers": 3,
+    "portraits": 60,
+    "tokenFaces": 60,
+    "manifestHash": "0ea140a16d79bea36e2d6c2b00e18ab43d0561c73ecc2464483e7dfeb3bcf8cd",
+    "source": "eb6987d15235581047797f38c406e225ef7c3602"
+  }
 }

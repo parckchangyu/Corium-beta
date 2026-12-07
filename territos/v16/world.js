@@ -194,7 +194,7 @@ const TerritosWorld = (() => {
   function returnToken(g,e,u,now){
     const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
-    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp';returnedTokens.set(u.id,im)}
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1311';returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;
     const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
     const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
