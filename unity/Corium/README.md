@@ -1,6 +1,17 @@
 # CORIUM Unity migration — v1.300 target / milestone U001
-Baseline: deployed PixiJS v1.241, commit 31917d3c159c939d18ce5f3079c9c868c9d88529. Existing BETA and PUBLIC untouched. This is a new Unity project, not a released port.
+Baseline: live PixiJS v1.241, commit 31917d3c159c939d18ce5f3079c9c868c9d88529. Existing BETA and PUBLIC untouched. This is a real new source project, not a released port.
 
-Pinned Unity 6.3 LTS 6000.3.30f1 / URP 17.3. Use the same logical 8x8 grid and continuous 3D camera; physics never determines game outcomes. First engine-independent C# slice ports grid, range, LOS, route tie-breaking and heights; actual JS drives reference fixtures, with a standalone .NET 8 verifier. Full combat, mining, skills, AI, progression, save compatibility, multiplayer and UI are still migration work; do not change their rules. Use the actual current source's 3500 goal rather than an earlier design value.
+## U001 scope
+Unity 6.3 LTS 6000.3.30f1 / URP 17.3. Same logical 8x8 grid; actual Blender world geometry and continuous 3D camera. Physics never decides game outcomes. First C# port: grid, basic/skill range, LOS, movement route tie order, heights. The original JS generates reference fixtures; standalone .NET 8 verifier runs against them. The current source's economic goal is 3500, not an earlier design value. Full combat, mining, skills, AI, campaign, unit rigs, save compatibility, multiplayer and production UI remain unported. No new balance rules.
 
-Use the native Blender V022 source and painted material, not the 16 flattened images. A licensed Unity Editor run is necessary before a Web build or iPhone test. Do not publish to existing BETA until parity, performance and device gates pass.
+## Prepare & run
+1. From the U001 GitHub Actions run, obtain 'corium-u001-native-art' and 'corium-u001-baseline'; extract coastal.bytes, painted-floor.png and stage1.json into unity/Corium/Assets/Resources/Corium/Generated/ (not the QA zip itself). Retain export report and SHA evidence.
+2. Open unity/Corium using a legitimately activated Unity Hub / Editor 6000.3.30f1 with Web Build Support. Select CORIUM > Prepare U001 Scene, then Play.
+3. A/B/C/D buttons demonstrate legal adjacent carrier relocation with continuous camera. Select grid cells for the actual ported range-3 footprint. Carrier, mine and obstacle rings are debug markers, not finished assets. No real match can be played in this slice.
+4. Licensed batch-mode Web build: Unity -batchmode -quit -projectPath unity/Corium -buildTarget WebGL -executeMethod Corium.Editor.PreparePrototype.BuildWeb -logFile unity-build.log. The output is a separate development build; never overwrite PixiJS BETA.
+
+## Art and verification
+V022 Blender original source and existing painted floor texture are verified against their workflow hashes. Export uses native evaluated meshes and normals in Unity coordinates. Nonfloor procedural materials are representative diffuse colors in this first pass; wind is static, sea is a flat test surface. Actual material baking, native props/rigs, VFX and mobile polish are separate gates. The Unity editor, scene generation, Web build and iPhone have not been validated until a licensed run produces logs and actual capture. .NET parity only proves the specified slice, not full battle parity.
+
+## Promotion gate
+Keep the separate unity-v1300 branch until core golden replay, campaign/save and full feature parity, art approval, mobile memory/FPS, web boot and device input all pass. Existing 415-test JS suite remains the authoritative reference.
