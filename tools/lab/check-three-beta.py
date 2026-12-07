@@ -28,7 +28,7 @@ try:
     browser=p.chromium.launch(headless=True,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage","--ignore-gpu-blocklist"])
     page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
     page.on("pageerror",lambda e:report["errors"].append(str(e)))
-    page.on("console",lambda m:report["errors"].append(m.text) if "[CORIUM THREE]" in m.text and m.type=="error" else None)
+    page.on("console",lambda m:report["errors"].append(m.text) if m.type=="error" and ("[CORIUM THREE]" in m.text or "THREE.WebGLProgram" in m.text or "Shader Error" in m.text) else None)
     page.on("response",lambda r:report["errors"].append(f"HTTP {r.status} {r.url}") if r.status>=400 and "/assets/three/" in r.url else None)
     page.goto(url,wait_until="load",timeout=90000)
     page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
@@ -48,7 +48,7 @@ try:
       let maxError=0;
       const before=JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles});
       // Render the exact real match in an isolated canvas for all four continuous camera headings.
-      const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:-2000px;width:844px;height:390px;';document.body.append(cv);
+      const host=document.createElement('div');host.style.cssText='position:fixed;left:-2000px;top:0;width:844px;height:390px;pointer-events:none;';document.body.append(host);const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;';host.append(cv);
       for(let turn=0;turn<4;turn++){
         const sc={...state,site:[(4-turn)%4,(6-turn)%4],voyages:[]},e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
@@ -68,9 +68,10 @@ try:
         const s=CoriumThree.state();if(s.stage!==n||s.triangles<100||s.props!==layout.mines.length+layout.obstacles.length)throw Error('Stage geometry '+n);
         stages.push({stage:n,triangles:s.triangles,props:s.props});
       }
-      cv.remove();
+      CoriumThree.release(cv);host.remove();
       return {tests,maxError,otherStages:stages};
     }""")
+    assert page.locator("canvas.corium-three-world").count()==1
     # Return to real input canvas, not the offscreen projection probe.
     page.wait_for_function("()=>CoriumThree.state().stage===1&&CoriumThree.state().directDisplay",timeout=30000)
     before=page.evaluate("()=>CoriumThree.state().frames")
@@ -99,6 +100,30 @@ try:
     frame(page,"coastal-carrier-arrival")
     report["final"]=page.evaluate("()=>({render:CoriumThree.state(),phase:state.phase,round:state.round,resources:state.corium,bridge:PresentationBridge.latest()?.stage})")
     assert report["final"]["render"]["legacyFrames"]==0 and not report["final"]["render"]["pixiLoaded"]
+    # Test real deployment (the unchanged simulation creates a live unit).
+    report["deployment"]=page.evaluate("""()=>{
+      if(state.phase!=='command')commandStart();
+      const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
+      const t=border(state.site[0]).find(t=>deploymentCell(0,t));
+      if(!id||!t||!deployElite(0,id,t))throw Error('Unable to deploy an affordable elite');
+      return {id,x:t.x,y:t.y,captains:state.captains.filter(u=>u.live).length};
+    }""")
+    page.wait_for_function("id=>state.captains.some(u=>u.live&&u.id===id)&&CoriumThree.state().actors===state.captains.filter(u=>u.live).length+state.troops.filter(u=>u.hp>0).length",arg=report["deployment"]["id"],timeout=20000)
+    frame(page,"coastal-elite-deployed")
+    # Use the real encyclopedia and iframe controls, not a mocked demo.
+    page.evaluate("()=>showMenu('skills')")
+    active=page.evaluate("()=>SkillCatalog.entries().find(s=>s.kind==='active'&&s.template==='damage'&&s.holders.length).id")
+    page.locator(f'[data-skill-key="active/{active}"]').first.click()
+    page.wait_for_function("()=>{const w=document.querySelector('#skillFrame')?.contentWindow;return w?.CoriumThree?.state().stage===0&&w.CoriumThree.state().actors>=2&&!document.querySelector('#demoPlay')?.disabled}",timeout=30000)
+    demo=page.locator("#skillFrame").element_handle().content_frame()
+    report["skillBefore"]=demo.evaluate("()=>CoriumThree.state()")
+    demo.locator("canvas.corium-three-world").screenshot(path=out/"skill-demo.png")
+    page.locator("#demoPlay").click()
+    demo.wait_for_function("id=>state.skillMetrics[id]?.casts>0||state.skillCues.length>0",arg=active,timeout=30000)
+    demo.wait_for_function("()=>CoriumThree.state().effects>0",timeout=12000)
+    demo.locator("canvas.corium-three-world").screenshot(path=out/"skill-effect.png")
+    report["skillAfter"]=demo.evaluate("()=>({render:CoriumThree.state(),metrics:state.skillMetrics,cues:state.skillCues.length})")
+    assert report["skillAfter"]["render"]["mode"]=="three" and not report["skillAfter"]["render"]["pixiLoaded"]
     assert not report["errors"],report["errors"]
     browser.close();report["passed"]=True
 except Exception as e:

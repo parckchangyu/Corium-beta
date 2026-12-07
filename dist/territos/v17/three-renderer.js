@@ -183,7 +183,7 @@ globalThis.CoriumThree=(()=>{
       if(!row||row.faction!==faction){if(row)freeObject(row.g);const g=shipModel(faction);i.actors.add(g);row=i.ships[side]={g,faction}}
       const p=TerritosWorld.pose(e,side),base=e.plane(p.wx,p.wy);
       const offset=unprojectDelta(e,p.x-base.x,0),sink=!showcase&&current.carrierHP?.[side]<=0?clamp((time-current.elapsed)/1.15):0;
-      row.g.position.set(p.wx-3.5+offset.x,(base.y-p.y)/e.scale/HEIGHT+.12+(e.reduced?0:Math.sin(time*1.7+side)*.035)-sink*.48,p.wy-3.5+offset.y);
+      row.g.position.set(p.wx-3.5+offset.x,(base.y-p.y)/e.scale/HEIGHT+(p.lift||0)/HEIGHT+.12+(e.reduced?0:Math.sin(time*1.7+side)*.035)-sink*.48,p.wy-3.5+offset.y);
       row.g.rotation.set(sink*.22,Math.atan2(p.wx-3.5,p.wy-3.5)+Math.PI/2,p.roll||0);
     }
   }
@@ -248,7 +248,7 @@ globalThis.CoriumThree=(()=>{
     }
   }
   function props(i,e,current,time){
-    const list=[...(current.mines||[]).map(p=>({kind:'mine',x:p[0],y:p[1]})),...(current.obstacles||[]).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
+    const list=[...(current.mines||[]).map(p=>({kind:'mine',x:p[0],y:p[1]})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
     for(const r of current.environment?.rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
     const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
@@ -282,6 +282,7 @@ globalThis.CoriumThree=(()=>{
     }
     for(const c of current.skillCues||[]){
       const age=time-c.at,t=age/1.05;if(t<0||t>=1||c.effect==='trap'&&c.side&&c.phase!=='impact')continue;
+      if(!Number.isFinite(c.x)||!Number.isFinite(c.y))continue;
       const color=tone(c.side),a=point(c.src?.x??c.x,c.src?.y??c.y,.5),b=point(c.x,c.y,.08),rad=Math.max(.5,Number(c.radius)||.7);
       const type=c.effect||'damage',op=(1-t)*.92;
       if(c.phase==='cast'){pulse(i,a,color,.15+t*.45,op,true);continue}
@@ -298,6 +299,19 @@ globalThis.CoriumThree=(()=>{
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     for(const c of current.environment?.cues||[]){const t=(time-c.at)/.9;if(t>=0&&t<1)pulse(i,point(c.x,c.y,.07),c.type==='pulse'?0xe7b3ff:0xffce92,.3+t*(c.size||1),1-t)}
     for(const u of current.fallen||[]){const t=(time-u.at)/.9;if(t>=0&&t<1){pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);for(let n=0;n<5;n++){const a=n*2.4;spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t)}}}
+    // Visualize persistent barriers, actual mining and cargo receipts, and hull events.
+    for(const key of current.wallCells||[]){const x=key%8,y=Math.floor(key/8);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const m=effect(i,box(),0x91d9ff,.23);if(m){m.position.copy(point(x,y,.36));m.scale.set(.88,.72,.88)}}
+    for(const u of current.troops||[]){
+      if(u.hp<=0)continue;
+      const chip=(time-(u.chippedAt??-10))/.27,unload=(time-(u.unloadedAt??-10))/.42;
+      if(chip>=0&&chip<1&&current.mines?.[u.mine]&&!e.reduced){const [x,y]=current.mines[u.mine];for(let n=0;n<4;n++){const a=n*2.4;const p=point(x+Math.cos(a)*chip*.38,y+Math.sin(a)*chip*.38,.25+Math.sin(chip*Math.PI)*.22);spark(i,p,0xe4b8ff,.045*(1-chip),1-chip)}}
+      if(unload>=0&&unload<1&&i.ships[u.side]){const a=point(u.x,u.y,.3),b=i.ships[u.side].g.position.clone().add(new T.Vector3(0,.25,0));spark(i,a.lerp(b,smooth(unload)).add(new T.Vector3(0,Math.sin(unload*Math.PI)*.35,0)),0xd3a1ff,.075,1-unload*.7)}
+    }
+    for(const side of [0,1]){const ship=i.ships[side]?.g;if(!ship)continue;
+      const hit=current.hullHits?.[side],age=(time-(hit?.at??-10))/.42,p=ship.position.clone().add(new T.Vector3(0,.2,0));
+      if(age>=0&&age<1){pulse(i,p,0xffab70,.4+age*.8,1-age);if(hit?.from)beam(i,point(hit.from.x,hit.from.y,.42),p,0xffcb8e,.025,(1-age)*.7)}
+      if(current.carrierHP?.[side]===0&&current.phase==='ended'){const t=clamp((time-current.elapsed)/.8);for(let n=0;n<10;n++){const a=n*2.4;spark(i,p.clone().add(new T.Vector3(Math.cos(a)*t,Math.sin(t*Math.PI)*.7,Math.sin(a)*t)),0xffbf77,.07*(1-t),1-t)}}
+    }
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
@@ -307,7 +321,7 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
-      if(i.w!==w||i.h!==h||i.ratio!==ratio){i.ratio=Math.min(ratio,2,Math.sqrt(2400000/(w*h)));i.renderer.setPixelRatio(i.ratio);i.renderer.setSize(w,h,false)}
+      if(i.w!==w||i.h!==h||i.requestedRatio!==ratio){i.requestedRatio=ratio;i.ratio=Math.min(ratio,2,Math.sqrt(2400000/(w*h)));i.renderer.setPixelRatio(i.ratio);i.renderer.setSize(w,h,false)}
       setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       i.e=e;i.current=current;i.renderer.render(i.scene,i.camera);i.frames++;
@@ -316,7 +330,8 @@ globalThis.CoriumThree=(()=>{
   }
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
-  function dispose(){for(const i of instances.values()){clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove()}instances.clear();meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();meshes.clear();materials.clear();last=null}
+  function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,dispose,surfaceAPI,load});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load});
 })();
