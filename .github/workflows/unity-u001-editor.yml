@@ -1,0 +1,113 @@
+name: CORIUM Unity U001 licensed Web editor build
+on:
+  push:
+    branches: [unity-v1300]
+    paths:
+      - '.github/workflows/unity-u001-editor.yml'
+      - 'unity/Corium/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-unity-u001-licensed-editor
+  cancel-in-progress: false
+
+jobs:
+  licensed-web:
+    if: github.ref == 'refs/heads/unity-v1300'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Check Personal license configuration (never print credentials)
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository Actions secret: $name"
+              missing=1
+            fi
+          done
+          if (( missing )); then
+            echo '### Unity editor gate blocked: missing Personal license credentials' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo 'Unity license configuration is present; actual activation still requires a successful editor run.'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Restore and verify U001 resources from passed source package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # U001 assets only. Source package has not been executed by Unity.
+          # This artifact expires after 30 days; refresh the source pipeline
+          # and update the pinned run before it expires.
+          run=47746739129
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion' | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.head_sha' | grep -Fx ad9dfbc4fc4c9212fcdfb88ee2cc2f13749572ef
+          mkdir -p "$RUNNER_TEMP/u001-source"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name corium-u001-unity-source-project --dir "$RUNNER_TEMP/u001-source"
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          source=Path(os.environ["RUNNER_TEMP"])/"u001-source"
+          report=json.loads((source/"package-report.json").read_text())
+          assert report["milestone"]=="U001" and report["source_commit"]=="31917d3c159c939d18ce5f3079c9c868c9d88529"
+          assert report["grid"]==[8,8] and report["units"]==60 and report["native_triangles"]==63516
+          assert report["parity"].startswith("PASS:")
+          root=Path("unity/Corium/Assets/Resources/Corium/Generated")
+          root.mkdir(parents=True,exist_ok=True)
+          expected={"coastal.bytes":"57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398","painted-floor.png":"ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849"}
+          with zipfile.ZipFile(source/"CORIUM-Unity-U001-source.zip") as z:
+              for name in ("stage1.json","baseline.json","coastal.bytes","painted-floor.png"):
+                  data=z.read("Corium/Assets/Resources/Corium/Generated/"+name)
+                  digest=hashlib.sha256(data).hexdigest()
+                  assert digest==report["resources"][name]
+                  if name in expected: assert digest==expected[name]
+                  (root/name).write_bytes(data)
+          print("U001 source resources verified; Unity has not run yet.")
+          PY
+      - name: Activate Unity and execute the actual U001 Web build
+        id: unity
+        # GameCI unity-builder v4.8.2; pin the reviewed release, not a moving tag.
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity/Corium
+          unityVersion: '6000.3.30f1'
+          targetPlatform: WebGL
+          buildMethod: Corium.Editor.PreparePrototype.BuildWeb
+          versioning: None
+          chownFilesTo: runner
+      - name: Verify player output exists (not a source archive)
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=""
+          for path in unity/Corium/Build-U001-Web Build-U001-Web; do
+            if [[ -s "$path/index.html" ]]; then out="$path"; break; fi
+          done
+          [[ -n "$out" ]] || { echo "::error::Unity did not produce a Web player"; exit 1; }
+          find "$out/Build" -type f -name '*.wasm' -size +0c -print -quit | grep .
+          mkdir -p "$RUNNER_TEMP/u001-web"
+          cp -a "$out"/. "$RUNNER_TEMP/u001-web/"
+          echo '### Licensed U001 Unity Web player built; browser and device QA still required.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-u001-licensed-web-prototype
+          path: ${{ runner.temp }}/u001-web
+          if-no-files-found: error
+          retention-days: 14
