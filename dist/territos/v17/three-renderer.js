@@ -492,11 +492,11 @@ globalThis.CoriumThree=(()=>{
       pipe(P,M,.021,gold);pipe(M,C,.018,gold);pipe(M,D,.014,bronze);pipe(A,C,.016,ivory);
       for(const end of [[side*.46,.47,-.80],[side*.42,.47,-1.18]])pipe(M,end,.012,key,true);
       // Floating crystal actuator enclosed in curved levitation hoops.
-      const x=side*.34,z=-.97;
-      mesh(crystal(),key,[x,-.20,z],[.095,.165,.095],[0,.4,0],true);
-      rim(x,-.13,z,.123,gold,'y');rim(x,-.25,z,.117,key,'y',true);
-      pipe([side*.47,.055,z+.07],[x,-.105,z+.07],.025,gold);
-      pipe([side*.47,.055,z-.10],[x,-.105,z-.10],.025,bronze);
+      const x=side*.34,actuatorZ=-.97;
+      mesh(crystal(),key,[x,-.20,actuatorZ],[.095,.165,.095],[0,.4,0],true);
+      rim(x,-.13,actuatorZ,.123,gold,'y');rim(x,-.25,actuatorZ,.117,key,'y',true);
+      pipe([side*.47,.055,actuatorZ+.07],[x,-.105,actuatorZ+.07],.025,gold);
+      pipe([side*.47,.055,actuatorZ-.10],[x,-.105,actuatorZ-.10],.025,bronze);
     }
     // A large faceted energy heart and ribbed cage are the ship's
     // sci-fantasy focal point, visible from every heading.

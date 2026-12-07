@@ -1,7 +1,7 @@
 const UNITS = [
   {
     "id": "U01",
-    "name": "조너선 머서",
+    "name": "존 머서",
     "faction": "union",
     "role": "수호",
     "attack_type": "근접",
@@ -26,7 +26,7 @@ const UNITS = [
   },
   {
     "id": "U02",
-    "name": "아다에제 오코예",
+    "name": "아다 오코예",
     "faction": "union",
     "role": "수호",
     "attack_type": "근접",
@@ -76,7 +76,7 @@ const UNITS = [
   },
   {
     "id": "U04",
-    "name": "나디아 만수르",
+    "name": "나디아 누르",
     "faction": "union",
     "role": "수호",
     "attack_type": "사격",
@@ -102,7 +102,7 @@ const UNITS = [
   },
   {
     "id": "U05",
-    "name": "가브리엘 모라이스",
+    "name": "루카스 리마",
     "faction": "union",
     "role": "돌격",
     "attack_type": "근접",
@@ -177,7 +177,7 @@ const UNITS = [
   },
   {
     "id": "U08",
-    "name": "잉그리드 달",
+    "name": "잉가 달",
     "faction": "union",
     "role": "돌격",
     "attack_type": "근접",
@@ -202,7 +202,7 @@ const UNITS = [
   },
   {
     "id": "U09",
-    "name": "클라라 바이스",
+    "name": "클라라 볼프",
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
@@ -227,7 +227,7 @@ const UNITS = [
   },
   {
     "id": "U10",
-    "name": "마테오 바르가스",
+    "name": "마테오 레온",
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
@@ -276,7 +276,7 @@ const UNITS = [
   },
   {
     "id": "U12",
-    "name": "사미르 파루크",
+    "name": "사미르 알리",
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
@@ -301,7 +301,7 @@ const UNITS = [
   },
   {
     "id": "U13",
-    "name": "완지루 은조로게",
+    "name": "니아 키마니",
     "faction": "union",
     "role": "제어",
     "attack_type": "사격",
@@ -328,7 +328,7 @@ const UNITS = [
   },
   {
     "id": "U14",
-    "name": "파리드 라흐마니",
+    "name": "파리드 아민",
     "faction": "union",
     "role": "제어",
     "attack_type": "사격",
@@ -429,7 +429,7 @@ const UNITS = [
   },
   {
     "id": "U18",
-    "name": "엘리야 아사레",
+    "name": "엘리 아사레",
     "faction": "union",
     "role": "지원",
     "attack_type": "사격",
@@ -455,7 +455,7 @@ const UNITS = [
   },
   {
     "id": "U19",
-    "name": "마르타 코발스카",
+    "name": "마르타 노박",
     "faction": "union",
     "role": "지원",
     "attack_type": "사격",
@@ -795,7 +795,7 @@ const UNITS = [
     "mov": 2,
     "spd": 230,
     "defense": 0.1,
-    "cost": 225,
+    "cost": 210,
     "art": "한쪽 팔 전체가 폐발전기 코일로 바뀐 마른 성인 여성 해적. 척추를 따라 금 간 절연체가 삐죽 솟고, 붉은 전원 상자는 검은 테이프로 어설프게 고정되어 있다. 코일 팔을 들어 올리고 남은 손으로 떨리는 손목을 받치는 자세.",
     "personalPassives": [
       "drill"
@@ -847,7 +847,7 @@ const UNITS = [
     "mov": 4,
     "spd": 218,
     "defense": 0.13,
-    "cost": 225,
+    "cost": 245,
     "art": "낮게 웅크린 성인 해적의 다리가 여러 번 접히는 낡은 기계식 지지대로 개조되었다. 허리에는 크기가 다른 붉은 스프링 덫과 깨진 경고등이 매달려 있다. 한 손으로 바닥에 덫을 내려놓고 다른 손에는 짧은 고철 발사기를 든 자세.",
     "personalPassives": [
       "mine"
@@ -1357,7 +1357,7 @@ const UNITS = [
     "mov": 2,
     "spd": 204,
     "defense": 0.14,
-    "cost": 195,
+    "cost": 185,
     "art": "곧고 긴 체형의 성인 여성 엘프형 외계인이다. 이마에서 높게 갈라지는 사슴가지형 뿔과 양팔의 얇은 반투명 목질판으로 날카로운 실루엣을 만들고, 판 단면에는 나무결 층을 드러낸다. 목재 손가락 고리와 굴절판 사이에 녹색 수액막을 펼치며 한 손을 정면으로 뻗는다.",
     "personalPassives": [
       "screen"

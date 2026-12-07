@@ -2290,10 +2290,10 @@ test('all twenty global mission IDs retain unique regional titles and local stag
 });
 
 
-test('coastal balance price update charges the revised Black Comet costs in both seats',()=>{
-  for(const [id,price] of [['B05',235],['B07',190],['B14',225]])for(const side of [0,1]){
+test('coastal balance price update charges revised costs and recall discounts in both seats',()=>{
+  for(const [id,price] of [['B05',235],['B07',190],['B12',210],['B14',245],['A14',185]])for(const side of [0,1]){
     const r=engine();
-    r(`prefFaction='black_comet';deck=['B14','B07','B05','B01','B02'];stage=1;startBase({teams:['black_comet','black_comet'],enemyDeck:deck.slice(),openingFunds:[1000,1000],sites:[0,2],skillSides:[]});
+    r(`prefFaction=unitById('${id}').faction;deck=['${id}',...UNITS.filter(u=>u.faction===prefFaction&&u.id!=='${id}').slice(0,4).map(u=>u.id)];stage=1;startBase({teams:[prefFaction,prefFaction],enemyDeck:deck.slice(),openingFunds:[1000,1000],sites:[0,2],skillSides:[]});
       const id='${id}',side=${side},price=${price},berth=border(state.site[side])[0];
       const hand=side?state.enemyHand:state.hand;hand.splice(0,hand.length,id);
       state.corium[side]=price-1;`);
@@ -2306,8 +2306,19 @@ test('coastal balance price update charges the revised Black Comet costs in both
 });
 
 
-test('coastal 100k cost review uses the pinned 60-unit price table',()=>{
+test('coastal 1M cost review uses the pinned 60-unit price table',()=>{
   const r=engine();
   const prices=JSON.parse(r('JSON.stringify(UNITS.map(u=>[u.id,u.cost]))'));
-  assert.deepEqual(prices,[["U01",235],["U02",215],["U03",205],["U04",220],["U05",195],["U06",150],["U07",210],["U08",215],["U09",245],["U10",220],["U11",225],["U12",230],["U13",220],["U14",190],["U15",145],["U16",170],["U17",165],["U18",185],["U19",155],["U20",200],["B01",195],["B02",180],["B03",210],["B04",185],["B05",235],["B06",180],["B07",190],["B08",215],["B09",235],["B10",195],["B11",245],["B12",225],["B13",195],["B14",225],["B15",160],["B16",165],["B17",160],["B18",170],["B19",155],["B20",165],["A01",225],["A02",200],["A03",215],["A04",210],["A05",210],["A06",230],["A07",200],["A08",210],["A09",240],["A10",235],["A11",175],["A12",225],["A13",210],["A14",195],["A15",195],["A16",150],["A17",180],["A18",190],["A19",160],["A20",210]]);
+  assert.deepEqual(prices,[["U01",235],["U02",215],["U03",205],["U04",220],["U05",195],["U06",150],["U07",210],["U08",215],["U09",245],["U10",220],["U11",225],["U12",230],["U13",220],["U14",190],["U15",145],["U16",170],["U17",165],["U18",185],["U19",155],["U20",200],["B01",195],["B02",180],["B03",210],["B04",185],["B05",235],["B06",180],["B07",190],["B08",215],["B09",235],["B10",195],["B11",245],["B12",210],["B13",195],["B14",245],["B15",160],["B16",165],["B17",160],["B18",170],["B19",155],["B20",165],["A01",225],["A02",200],["A03",215],["A04",210],["A05",210],["A06",230],["A07",200],["A08",210],["A09",240],["A10",235],["A11",175],["A12",225],["A13",210],["A14",185],["A15",195],["A16",150],["A17",180],["A18",190],["A19",160],["A20",210]]);
+});
+
+
+test('Union names fit six characters including spaces and retain stable identities',()=>{
+  const r=engine();
+  const names=JSON.parse(r('JSON.stringify(UNITS.filter(u=>u.faction==="union").map(u=>[u.id,u.name]))'));
+  assert.deepEqual(names,[["U01","존 머서"],["U02","아다 오코예"],["U03","서진혁"],["U04","나디아 누르"],["U05","루카스 리마"],["U06","후지타 나오"],["U07","아르준 메논"],["U08","잉가 달"],["U09","클라라 볼프"],["U10","마테오 레온"],["U11","린 메이전"],["U12","사미르 알리"],["U13","니아 키마니"],["U14","파리드 아민"],["U15","알마 세라노"],["U16","쩐 민득"],["U17","노라 베넷"],["U18","엘리 아사레"],["U19","마르타 노박"],["U20","뤼크 모렐"]]);
+  assert.ok(names.every(([,name])=>Array.from(name).length<=6));
+  assert.equal(new Set(names.map(([,name])=>name)).size,20);
+  assert.match(source('v17/elite-stories.js'),/니아는 수액림/);
+  assert.doesNotMatch(source('v17/elite-stories.js'),/완지루|가브리엘의 충격|잉그리드는|엘리야가 가장/);
 });
