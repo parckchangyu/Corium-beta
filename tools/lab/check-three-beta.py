@@ -70,6 +70,14 @@ try:
       if(r.worldRatio>.67+.0001||r.gridOverlaySegments!==18||cv.style.imageRendering!=='pixelated')throw Error('Pixel world or crisp grid missing');
       return {worldRatio:r.worldRatio,worldPixels:r.bufferPixels,gridOverlay:r.gridOverlaySegments};
     }""")
+    report["carrierArt"]=page.evaluate("""()=>{
+      const m=CoriumThree.carrierArtInfo(),factions=['union','astra','black_comet'];
+      for(const f of factions){
+        const a=m[f];if(!a||a.revision!=='carrier-v1307'||a.parts<100||a.batches!==2||a.aspect<2.7||a.size[2]>3.80||a.size[1]>1.18||a.triangles>18000)throw Error('Carrier art envelope '+JSON.stringify(a));
+      }
+      if(new Set(factions.map(f=>m[f].concept)).size!==3||new Set(factions.map(f=>m[f].triangles)).size!==3)throw Error('Identical carrier models');
+      return m;
+    }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
     report["projection"]=page.evaluate("""()=>{
@@ -86,7 +94,7 @@ try:
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
         const grid=CoriumThree.gridInfo(),axes={x:new Set(),y:new Set()};
         const carriers=CoriumThree.carrierInfo();
-        if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
+        if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86||c.art!=='carrier-v1307'))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
         for(const c of carriers){
           const pose=TerritosWorld.pose(e,c.side),mid={x:c.hull.reduce((sum,p)=>sum+p.x,0)/c.hull.length,y:c.hull.reduce((sum,p)=>sum+p.y,0)/c.hull.length};
           if(!CoriumThree.carrierHit(pose,mid.x,mid.y))throw Error('Carrier hitbox does not follow native hull');
@@ -141,6 +149,21 @@ try:
       CoriumThree.release(cv);host.remove();
       return {tests,maxError,maxAreaError,maxGridError,carrierCases,hullCases:hullCases.length,minCarrierClearance:Math.min(...hullCases),otherStages:stages};
     }""")
+    # Render each faction pair through the real in-game world renderer,
+    # on a visible isolated canvas with the exact Stage 1 battlefield.
+    # These are actual game-engine captures, not generated concept artwork.
+    for faction,opponent in [("union","astra"),("black_comet","union"),("astra","black_comet")]:
+        page.evaluate("""([faction,opponent])=>{
+          const host=document.createElement('div');host.id='carrierArtCapture';host.style.cssText='position:fixed;inset:0;z-index:99999;background:#163e50;pointer-events:none;';document.body.append(host);
+          const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;';host.append(cv);
+          const sc={...state,teams:[faction,opponent],site:[0,2],voyages:[],captains:[],troops:[]};
+          const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
+          if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Carrier native capture');
+          const art=CoriumThree.carrierInfo();if(art.length!==2||art.some(a=>a.clearance<.1199))throw Error('Carrier capture clearance');
+          window.__carrierCapture=cv;
+        }""",[faction,opponent])
+        page.locator("#carrierArtCapture canvas.corium-three-world").screenshot(path=out/("carrier-"+faction+".png"),timeout=45000)
+        page.evaluate("()=>{CoriumThree.release(window.__carrierCapture);document.querySelector('#carrierArtCapture').remove();delete window.__carrierCapture}")
     assert page.locator("canvas.corium-three-world").count()==1
     # Return to real input canvas, not the offscreen projection probe.
     page.wait_for_function("()=>CoriumThree.state().stage===1&&CoriumThree.state().directDisplay",timeout=30000)

@@ -272,20 +272,321 @@ globalThis.CoriumThree=(()=>{
     if(e.stage===1&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
   }
-  function shipModel(faction){
-    const [armor,dark,glow]=fleet[faction]||fleet.union,g=new T.Group();
-    const body=part(g,box(),mat(armor),0,.10,0,1.0,.27,2.45);part(g,box(),mat(dark),0,-.055,0,.82,.13,2.15);
-    for(const s of [-1,1]){
-      const wing=part(g,box(),mat(armor),s*.61,.09,-.16,.48,.13,1.64);wing.rotation.y=s*.16;
-      part(g,box(),mat(dark),s*.55,.16,-.42,.29,.20,1.02);
-      part(g,box(),mat(glow,true),s*.55,.045,-1.0,.25,.09,.18);
-      part(g,box(),mat(glow,true),s*.39,.255,.35,.06,.04,1.28);
+  // CORIUM v1.307: three independent authored native carrier silhouettes.
+  // All models use +Z for the nose and the Z axis for the long hull.
+  // Geometry is built once per faction, baked into two material batches.
+  // The art budget stays small even with hundreds of individually modeled parts.
+  const carrierAssets=new Map();
+  const CARRIER_ART_REV='carrier-v1307';
+  const carrierStyles={
+    union:{concept:'armored orbital railway',id:'UNION / FRONTIER EXPRESS',pulse:3.1},
+    astra:{concept:'enchanted timber airship',id:'ASTRA / VERDANT ARK',pulse:1.5},
+    black_comet:{concept:'mobile salvage foundry',id:'BLACK COMET / IRON MAW',pulse:4.6}
+  };
+  function carrierBuilder(){
+    const batches=[{p:[],c:[]},{p:[],c:[]}];let parts=0;
+    const q=new T.Quaternion(),m=new T.Matrix4(),nm=new T.Matrix3(),v=new T.Vector3(),n=new T.Vector3();
+    const zero=[0,0,0],one=[1,1,1],light=new T.Vector3(-.46,.82,.34).normalize();
+    function mesh(g,col,pos=zero,scale=one,rot=zero,glow=false){
+      const a=g.getAttribute('position'),norm=g.getAttribute('normal'),ix=g.getIndex(),b=batches[glow?1:0],color=new T.Color(col);
+      q.setFromEuler(new T.Euler(...rot));m.compose(new T.Vector3(...pos),q,new T.Vector3(...scale));nm.getNormalMatrix(m);
+      for(let j=0;j<(ix?ix.count:a.count);j++){
+        const k=ix?ix.getX(j):j;v.fromBufferAttribute(a,k).applyMatrix4(m);n.fromBufferAttribute(norm,k).applyMatrix3(nm).normalize();
+        const sun=Math.max(0,n.dot(light)),shade=glow?1:.62+.38*sun+.11*Math.max(0,n.y);
+        b.p.push(v.x,v.y,v.z);b.c.push(color.r*shade,color.g*shade,color.b*shade);
+      }
+      parts++;
     }
-    part(g,box(),mat(dark),0,.29,.35,.52,.20,.92);
-    part(g,box(),mat(glow,true),0,.405,.55,.43,.06,.25);
-    const nose=part(g,crystal(),mat(armor),0,.12,1.13,.48,.19,.43);
-    if(faction==='astra'){for(const s of [-1,1]){const leaf=part(g,crystal(),mat(armor),s*.62,.2,.35,.45,.20,.95);leaf.rotation.y=s*.45}}
-    if(faction==='black_comet')for(const s of [-1,1]){const tooth=part(g,crystal(),mat(dark),s*.32,.2,1.1,.2,.25,.6);tooth.rotation.z=s*.18}
+    function block(x,y,z,w,h,l,c,rot=zero,glow=false){mesh(box(),c,[x,y,z],[w,h,l],rot,glow)}
+    const cyl=()=>geom('carrier-cylinder-10',()=>new T.CylinderGeometry(1,1,1,10,1,false));
+    const cone=()=>geom('carrier-cone-9',()=>new T.ConeGeometry(1,1,9));
+    const torus=()=>geom('carrier-torus-10',()=>new T.TorusGeometry(1,.13,5,12));
+    function pipe(a,b,r,c,glow=false){
+      const start=new T.Vector3(...a),end=new T.Vector3(...b),d=end.clone().sub(start),len=d.length();if(len<1e-5)return;
+      const rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));
+      const at=start.add(end).multiplyScalar(.5);mesh(cyl(),c,at.toArray(),[r,len,r],[rot.x,rot.y,rot.z],glow);
+    }
+    function tube(x,y,z,r,length,c,axis='z',glow=false){
+      mesh(cyl(),c,[x,y,z],[r,length,r],axis==='z'?[Math.PI/2,0,0]:axis==='x'?[0,0,Math.PI/2]:zero,glow);
+    }
+    function rim(x,y,z,r,c,axis='z',glow=false){
+      mesh(torus(),c,[x,y,z],[r,r,r],axis==='x'?[0,Math.PI/2,0]:axis==='y'?[Math.PI/2,0,0]:zero,glow);
+    }
+    function face(a,b,c,color,glow=false){
+      const dest=batches[glow?1:0],col=new T.Color(color);
+      const normal=new T.Vector3(...b).sub(new T.Vector3(...a)).cross(new T.Vector3(...c).sub(new T.Vector3(...a))).normalize();
+      const shade=glow?1:.62+.38*Math.max(0,normal.dot(light))+.11*Math.max(0,normal.y);
+      for(const p of [a,b,c]){dest.p.push(...p);dest.c.push(col.r*shade,col.g*shade,col.b*shade)}
+    }
+    function quad(a,b,c,d,col,glow=false){face(a,b,c,col,glow);face(a,c,d,col,glow)}
+    // Rings along Z, with a bevelled rectangular cross-section. A varying
+    // radius gives real sculpted bow/stern and armored roof profiles.
+    function loft(rings,colors){
+      const ring=r=>{
+        const [z,w,bot,top]=r,h=top-bot;
+        return [[-w*.68,bot,z],[w*.68,bot,z],[w,bot+h*.23,z],[w,top-h*.22,z],[w*.75,top,z],[-w*.75,top,z],[-w,top-h*.22,z],[-w,bot+h*.23,z]];
+      };
+      const rr=rings.map(ring);
+      for(let i=0;i<rr.length-1;i++)for(let j=0;j<8;j++){
+        const k=(j+1)%8;quad(rr[i][j],rr[i][k],rr[i+1][k],rr[i+1][j],colors[j%colors.length]);
+      }
+      for(let i of [0,rr.length-1]){
+        const r=rr[i],center=[0,(rings[i][2]+rings[i][3])*.5,rings[i][0]];
+        for(let j=0;j<8;j++){let k=(j+1)%8;if(i===0)face(center,r[k],r[j],colors[0]);else face(center,r[j],r[k],colors[0]);}
+      }
+      parts++;
+    }
+    function armor(x,y,z,w,h,l,c,edge){
+      // A real bevelled block instead of the original simple cubes.
+      loft([[z-l/2,w*.39,y-h*.34,y+h*.32],[z-l*.43,w/2,y-h/2,y+h/2],[z+l*.43,w/2,y-h/2,y+h/2],[z+l/2,w*.39,y-h*.34,y+h*.32]],[c,c,edge,c,edge,c,edge,c]);
+      if(x!==0){
+        // The helper loft is centered around x=0. Translate only this part.
+        // Caller uses offset armor via the block helper where needed.
+        throw Error('centered armor required');
+      }
+    }
+    function finish(meta){
+      const geometry=batches.map(b=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('color',new T.Float32BufferAttribute(b.c,3));g.computeBoundingBox();g.computeBoundingSphere();return g});
+      const bounds=geometry[0].boundingBox.clone().union(geometry[1].boundingBox),size=bounds.getSize(new T.Vector3());
+      if(!Number.isFinite(size.z)||size.z/size.x<2.7||size.z>3.80||size.x>1.35||size.y>1.18)throw Error('Carrier model envelope '+JSON.stringify(size.toArray()));
+      return {geometry,bounds,parts,triangles:geometry.reduce((sum,g)=>sum+g.attributes.position.count/3,0),meta,size:size.toArray()};
+    }
+    return {mesh,block,pipe,tube,rim,face,quad,loft,armor,finish,cyl,cone,torus};
+  }
+  function buildUnion(B){
+    // Front-line orbital train: locomotive boiler, crew bridge and two
+    // independently articulated-looking armored troop coaches.
+    const {block,pipe,tube,rim,loft,armor,mesh}=B;
+    const steel=0x637d89,top=0x9aafb2,edge=0xb7c9c9,navy=0x243b48,dark=0x172832,brass=0xb49e73,blue=0x78f2fa,glass=0x4b9bab;
+    // Continuous bogie line, but visible gaps separate the three cars.
+    for(const [z,l] of [[1.13,1.16],[-.02,.94],[-1.16,1.08]]){
+      armor(0,-.025,z,.76,.17,l,navy,steel);
+      block(0,-.145,z,.44,.10,l*.78,dark);
+      for(const side of [-1,1]){
+        block(side*.36,-.055,z,.075,.07,l*.87,edge);
+        for(const dz of [-l*.31,l*.30]){
+          const zz=z+dz;
+          tube(side*.34,-.18,zz,.135,.11,navy,'x');rim(side*.407,-.18,zz,.108,steel,'x');tube(side*.417,-.18,zz,.065,.027,blue,'x',true);
+        }
+      }
+    }
+    for(const z of [.54,-.58]){
+      block(0,-.02,z,.27,.10,.19,dark);block(0,.015,z,.14,.10,.17,brass);
+      for(const side of [-1,1])pipe([side*.25,-.06,z-.10],[side*.25,-.06,z+.10],.035,steel);
+    }
+    // Round boiler is the visual identifier of a locomotive.
+    tube(0,.245,1.08,.24,.91,navy);
+    tube(0,.245,1.13,.225,.86,steel);
+    for(const z of [.77,1.05,1.34,1.52]){
+      rim(0,.245,z,.241,edge);
+      for(const side of [-1,1])block(side*.226,.247,z,.03,.085,.066,brass);
+    }
+    tube(0,.245,1.56,.219,.08,navy);tube(0,.245,1.615,.177,.055,top);
+    rim(0,.245,1.653,.132,brass);tube(0,.245,1.677,.085,.03,blue,'z',true);
+    // Angular pilot and front buffer lights.
+    loft([[1.40,.365,-.11,.055],[1.72,.38,-.105,.012],[1.83,.20,-.07,.015]],[navy,steel,steel,top,top,steel,steel,navy]);
+    for(const side of [-1,1]){
+      block(side*.24,.02,1.67,.10,.07,.065,brass);block(side*.24,.03,1.71,.057,.044,.025,blue,undefined,true);
+      pipe([side*.27,.05,.73],[side*.29,.05,1.47],.024,edge);
+    }
+    // Low chimney/dome, and crew cab with windows on both long sides.
+    tube(0,.49,1.28,.09,.18,dark,'y');tube(0,.58,1.28,.12,.045,steel,'y');tube(0,.607,1.28,.063,.015,blue,'y',true);
+    tube(0,.49,.94,.077,.075,brass,'y');
+    armor(0,.28,.60,.69,.40,.38,steel,edge);armor(0,.49,.60,.77,.10,.43,navy,top);
+    for(const side of [-1,1]){
+      block(side*.347,.32,.61,.025,.17,.20,dark);block(side*.36,.34,.61,.013,.115,.15,glass,undefined,true);
+      block(side*.36,.33,.60,.014,.135,.022,edge);block(side*.36,.19,.60,.018,.037,.26,brass);
+      pipe([side*.39,.10,.43],[side*.39,.42,.43],.012,brass);
+    }
+    // Troop coaches: distinctive rounded armor roofs, actual recessed hatch
+    // panels, armored slit windows and contrasting deployment stripe.
+    for(const [z,l] of [[-.01,.88],[-1.16,1.04]]){
+      armor(0,.245,z,.83,.43,l,steel,top);armor(0,.486,z,.87,.12,l*.94,navy,edge);
+      for(const side of [-1,1]){
+        block(side*.419,.165,z,.026,.105,l*.88,navy);
+        block(side*.427,.187,z,.018,.029,l*.80,brass);
+        for(const j of [-1,0,1]){
+          const zz=z+j*l*.27;
+          block(side*.425,.33,zz,.023,.16,l*.20,dark);
+          block(side*.439,.347,zz,.015,.086,l*.145,glass,undefined,true);
+          block(side*.443,.285,zz,.019,.027,l*.17,edge);
+          block(side*.440,.252,zz,.019,.021,l*.155,steel);
+        }
+        block(side*.447,.09,z,.045,.043,.26,navy);
+        block(side*.471,.092,z,.012,.026,.18,blue,undefined,true);
+        for(const zz of [z-l*.43,z+l*.43])pipe([side*.425,.11,zz],[side*.425,.45,zz],.020,top);
+      }
+      for(const zz of [z-l*.29,z+l*.29]){block(0,.561,zz,.60,.024,.10,top);for(const x of [-.18,0,.18])block(x,.579,zz,.09,.020,.055,navy)}
+      block(0,.57,z,.31,.05,.24,steel);for(let j=0;j<4;j++)block(0,.604,z-.085+j*.056,.25,.017,.022,dark);
+    }
+    // Aft maneuvering nozzles and rail-style marker lamps.
+    for(const side of [-1,1]){
+      tube(side*.22,.05,-1.71,.14,.20,navy);rim(side*.22,.05,-1.81,.122,top);tube(side*.22,.05,-1.827,.078,.018,blue,'z',true);
+      block(side*.32,.30,-1.70,.07,.063,.035,brass);block(side*.32,.30,-1.725,.043,.039,.018,0xe5b172,undefined,true);
+    }
+  }
+  function buildAstra(B){
+    // Curved, tapering timber planks, polished gold ribs and low leaf-like
+    // magical sails. No upright tower or tall mast can obscure the board.
+    const {block,pipe,tube,rim,loft,mesh,face,quad,cone}=B;
+    const bark=0x66452f,wood=0x91613d,wood2=0xad794b,light=0xc79a61,dark=0x493629,gold=0xd7b86b,goldDark=0x9b783c,leaf=0x4a7d57,leafLight=0x80b775,ivory=0xe6d5a0,magic=0xa5f6a7;
+    const profile=[[-1.79,.035,-.05,.24],[-1.52,.29,-.20,.23],[-1.16,.46,-.30,.25],[-.59,.51,-.32,.24],[.20,.52,-.32,.23],[.79,.43,-.26,.27],[1.30,.29,-.15,.33],[1.64,.09,-.05,.43],[1.78,.024,.16,.49]];
+    loft(profile,[dark,bark,wood,wood2,light,wood2,wood,bark]);
+    // Render actual continuous curved plank seams from the cross-section.
+    for(const side of [-1,1])for(let level=0;level<4;level++){
+      for(let j=0;j<profile.length-1;j++){
+        const point=r=>{const [z,w,bot,top]=r,t=.25+level*.18;return [side*w*(t>.78?.88:1.008),bot+(top-bot)*t,z]};
+        pipe(point(profile[j]),point(profile[j+1]),level===3?.012:.008,level===3?goldDark:dark);
+      }
+    }
+    for(const [z,w,bot,top] of profile.slice(1,-1)){
+      const h=top-bot;
+      const rib=[[-w*.74,top+.012,z],[-w*.99,top-h*.21,z],[-w*.90,bot+h*.25,z],[-w*.54,bot-.005,z],[0,bot-.03,z],[w*.54,bot-.005,z],[w*.90,bot+h*.25,z],[w*.99,top-h*.21,z],[w*.74,top+.012,z]];
+      for(let k=0;k<rib.length-1;k++)pipe(rib[k],rib[k+1],.023,k===0||k===7?gold:goldDark);
+    }
+    // Deck laid with narrow wood boards and gold gunwales.
+    for(const [z,w,l] of [[-.99,.56,.43],[-.45,.80,.60],[.19,.81,.62],[.78,.62,.46],[1.19,.39,.33]]){
+      for(let j=-2;j<=2;j++)block(j*w/5,.263+(z>0.8?.035:0),z,w/5-.008,.036,l,((j+4)%2)?wood2:light);
+    }
+    for(const side of [-1,1]){
+      for(let j=1;j<profile.length-1;j++){
+        const a=profile[j],b=profile[j+1];pipe([side*a[1]*.83,a[3]+.028,a[0]],[side*b[1]*.83,b[3]+.028,b[0]],.023,gold);
+      }
+      for(const z of [-.9,-.35,.25,.81]){
+        const width=z>.65?.35:.46;pipe([side*width,.26,z],[side*width,.34,z],.015,goldDark);
+      }
+      // Open side portals; arched wood frame and green illumination.
+      for(const z of [-.64,.34]){
+        block(side*.505,.08,z,.022,.19,.235,dark);block(side*.52,.09,z,.022,.14,.154,leaf);
+        block(side*.537,.09,z,.011,.098,.096,magic,undefined,true);
+        pipe([side*.541,.00,z-.10],[side*.541,.17,z-.10],.015,gold);
+        pipe([side*.541,.17,z-.10],[side*.541,.21,z],.015,gold);
+        pipe([side*.541,.21,z],[side*.541,.17,z+.10],.015,gold);
+        pipe([side*.541,.17,z+.10],[side*.541,.00,z+.10],.015,gold);
+      }
+    }
+    // Raised, low ceremonial cabin with curved ribs and translucent-looking
+    // green facets; the sails sweep horizontally to keep the silhouette long.
+    loft([[-.95,.12,.27,.44],[-.82,.28,.26,.50],[-.49,.30,.26,.56],[-.18,.23,.26,.48],[-.08,.09,.27,.40]],[wood,dark,leaf,leafLight,gold,leaf,wood2,wood]);
+    for(const side of [-1,1])for(const z of [-.77,-.52,-.26]){
+      const w=z===-.52?.301:.25;block(side*w,.405,z,.025,.09,.135,leaf);block(side*(w+.014),.419,z,.014,.052,.095,magic,undefined,true);
+      pipe([side*w,.28,z-.07],[side*w,.47,z-.07],.014,gold);
+    }
+    // Enchanted leaf fins replace aircraft wings and conventional propellers.
+    for(const side of [-1,1]){
+      const A=[side*.24,.37,-.22],B0=[side*.48,.47,-.83],C=[side*.58,.49,-1.19],D=[side*.27,.35,-1.39],M=[side*.40,.54,-.90];
+      face(A,B0,M,leaf);face(B0,C,M,leafLight);face(C,D,M,0x365c49);face(D,A,M,leaf);
+      pipe(A,M,.015,gold);pipe(M,C,.016,gold);pipe(M,D,.012,goldDark);pipe(B0,C,.012,ivory);
+      // Low twin crystal nacelles under the hull, bounded by the hull width.
+      const x=side*.33;mesh(crystal(),magic,[x,-.23,-.97],[.10,.18,.10],[0,.38,0],true);
+      rim(x,-.17,-.97,.116,gold,'y');tube(x,-.30,-.97,.055,.06,leaf,'y',true);
+      for(const z of [-.90,-1.04])pipe([side*.44,-.02,z],[x,-.20,z],.023,goldDark);
+    }
+    // Center rune core and an ornate curling prow: wood + metal, not a
+    // science-fiction carrier chassis with a green repaint.
+    tube(0,.301,.48,.185,.065,dark,'y');rim(0,.348,.48,.172,gold,'y');
+    mesh(crystal(),magic,[0,.47,.48],[.105,.17,.105],[0,.48,0],true);
+    for(const side of [-1,1]){
+      pipe([side*.14,.35,.48],[side*.14,.44,.48],.025,goldDark);
+      pipe([side*.14,.44,.48],[0,.59,.48],.016,gold);
+      pipe([side*.11,.43,1.40],[side*.07,.55,1.64],.025,goldDark);
+      pipe([side*.07,.55,1.64],[0,.59,1.76],.018,gold);
+    }
+    mesh(crystal(),magic,[0,.48,1.68],[.055,.073,.055],[0,.2,0],true);
+    tube(0,-.08,-1.48,.12,.16,goldDark);rim(0,-.08,-1.56,.107,gold);
+    tube(0,-.08,-1.57,.065,.018,magic,'z',true);
+  }
+  function buildComet(B){
+    // Long, asymmetrical industrial fortress built from recycled iron
+    // modules. A foundry rather than a second ship silhouette.
+    const {block,pipe,tube,rim,loft,armor,mesh,face,quad,cone}=B;
+    const coal=0x2d2e32,iron=0x4c4a47,rust=0x9c5135,red=0x713731,steel=0x777975,edge=0xa3957c,copper=0xb16f42,black=0x201f24,orange=0xffa14c,hot=0xffd178;
+    armor(0,-.04,0,.89,.17,3.19,coal,iron);
+    for(const side of [-1,1]){
+      block(side*.37,-.125,0,.10,.13,3.20,black);
+      for(let j=0;j<8;j++){
+        const z=-1.40+j*.39;
+        pipe([side*.39,-.09,z],[side*.39,.04,z+.25],.027,steel);
+        block(side*.39,-.09,z,.10,.11,.08,edge);
+      }
+    }
+    // Three dissimilar modules: forward gripping jaws, central furnace,
+    // rear ramshackle compressor with offset smokestacks.
+    armor(0,.20,1.13,.79,.32,.91,red,steel);
+    block(-.18,.405,1.07,.43,.21,.54,rust,[0,-.06,.05]);
+    block(-.20,.54,1.08,.43,.08,.48,iron,[0,.05,0]);
+    for(const side of [-1,1]){
+      block(side*.34,.24,1.32,.16,.20,.62,iron,[0,side*.12,side*.12]);
+      block(side*.36,.37,1.37,.17,.062,.36,rust,[0,-side*.12,0]);
+      pipe([side*.33,.07,1.41],[side*.50,.06,1.70],.064,iron);
+      pipe([side*.50,.06,1.70],[side*.30,-.04,1.83],.047,steel);
+      block(side*.24,.04,1.79,.10,.10,.12,red,[0,side*.36,0]);
+      block(side*.415,.265,1.30,.025,.09,.18,black);
+      for(let j=0;j<3;j++)block(side*.433,.268,1.24+j*.058,.013,.055,.029,orange,undefined,true);
+    }
+    // Main pressure vessel / glowing furnace, with broad ring bands.
+    tube(0,.245,.09,.33,.80,coal);tube(0,.245,.10,.30,.75,rust);
+    for(const z of [-.30,-.02,.31,.48]){rim(0,.245,z,.328,iron);rim(0,.245,z+.019,.31,edge)}
+    for(const side of [-1,1]){
+      tube(side*.345,.24,.08,.20,.10,black,'x');
+      rim(side*.405,.24,.08,.168,steel,'x');
+      tube(side*.423,.24,.08,.130,.020,orange,'x',true);
+      for(let j=-2;j<=2;j++)block(side*.44,.24+j*.042,.08,.019,.020,.235,black);
+      block(side*.375,.01,.11,.13,.055,.58,copper);
+      pipe([side*.36,.42,-.34],[side*.36,.51,.16],.043,copper);
+      pipe([side*.36,.51,.16],[side*.26,.49,.42],.043,iron);
+    }
+    block(.11,.57,.10,.36,.07,.50,iron,[0,.09,0]);
+    for(let j=0;j<4;j++)block(.10,.625,-.05+j*.12,.29,.04,.044,edge);
+    // Asymmetric compressor, welded plates, pipes and a pair of low stacks.
+    armor(0,.21,-1.02,.83,.40,1.06,iron,steel);
+    block(.18,.45,-1.04,.43,.20,.72,red,[0,.06,-.08]);block(.19,.58,-1.05,.48,.07,.67,edge,[0,.06,-.04]);
+    block(-.24,.405,-1.15,.30,.12,.62,rust,[0,-.05,.05]);
+    for(const [x,z,h] of [[-.30,-.78,.27],[.27,-1.38,.19]]){
+      tube(x,.54+h/2,z,.082,h,iron,'y');tube(x,.54+h,z,.105,.055,coal,'y');rim(x,.574+h,z,.076,edge,'y');
+      tube(x,.578+h,z,.047,.012,orange,'y',true);
+    }
+    for(const side of [-1,1]){
+      // Welded salvage plates have different lengths, slopes and colors.
+      for(const [j,z] of [-1.44,-1.18,-.88,-.55,.61,.90].entries()){
+        const w=[.23,.17,.19][j%3],col=[rust,steel,red,iron][(j+(side>0?2:0))%4];
+        block(side*.429,.18+(j%2)*.035,z,.075,.21,w,col,[.04*(j%2),.06*(j-3),side*.11]);
+        block(side*.474,.24,z,.024,.026,w*.78,edge);
+        for(const k of [-1,1])tube(side*.477,.16,z+k*w*.33,.014,.018,coal,'x');
+      }
+      // Side gears/drive wheels: exposed tooth silhouettes and bright hubs.
+      const z=side===1?-1.19:-.68,y=.10,x=side*.465;
+      tube(x,y,z,.147,.11,coal,'x');rim(side*.532,y,z,.135,steel,'x');
+      for(let j=0;j<10;j++){const a=j*TAU/10;block(side*.53,y+Math.cos(a)*.146,z+Math.sin(a)*.146,.058,.058,.055,edge,[a,0,0]);}
+      tube(side*.567,y,z,.059,.029,copper,'x');
+      tube(side*.584,y,z,.034,.012,orange,'x',true);
+    }
+    // Low overhead salvage claw and exposed hydraulic pistons.
+    const elbow=[-.20,.60,.72],tip=[-.50,.43,1.23];
+    pipe([-.18,.37,.48],elbow,.060,iron);pipe(elbow,tip,.055,steel);
+    pipe([-.15,.48,.58],[-.37,.51,1.05],.032,copper);
+    tube(...tip,.075,.12,coal,'x');
+    pipe(tip,[-.56,.26,1.38],.035,edge);pipe(tip,[-.42,.29,1.40],.035,edge);
+    for(const side of [-1,1]){
+      tube(side*.24,-.035,-1.57,.156,.28,black);rim(side*.24,-.035,-1.72,.146,iron);
+      tube(side*.24,-.035,-1.74,.095,.037,orange,'z',true);
+      tube(side*.24,-.035,-1.762,.049,.012,hot,'z',true);
+      pipe([side*.31,.36,-.72],[side*.40,.48,-1.34],.038,copper);
+    }
+  }
+  function carrierAsset(faction){
+    const id=carrierStyles[faction]?faction:'union';
+    if(carrierAssets.has(id))return carrierAssets.get(id);
+    const B=carrierBuilder();
+    ({union:buildUnion,astra:buildAstra,black_comet:buildComet})[id](B);
+    const asset=B.finish(carrierStyles[id]);carrierAssets.set(id,asset);return asset;
+  }
+  function shipModel(faction){
+    const asset=carrierAsset(faction),g=new T.Group();g.name=asset.meta.id;g.userData.carrierArt=CARRIER_ART_REV;
+    const solid=new T.Mesh(asset.geometry[0],new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
+    const glow=new T.Mesh(asset.geometry[1],new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
+    solid.userData.ownMaterial=glow.userData.ownMaterial=true;g.add(solid,glow);
+    g.userData.glow=glow.material;g.userData.pulse=asset.meta.pulse;
     return g;
   }
   // The ship is a native mesh; the old sprite anchor alone did not guarantee
@@ -294,8 +595,7 @@ globalThis.CoriumThree=(()=>{
   const COAST_HULL_GAP=.12,COAST_HULL_SCALE=.86;
   function localShipCorners(faction){
     if(carrierBounds.has(faction))return carrierBounds.get(faction);
-    const model=shipModel(faction);model.updateMatrixWorld(true);
-    const b=new T.Box3().setFromObject(model,true),corners=[];
+    const b=carrierAsset(faction).bounds,corners=[];
     for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])corners.push(new T.Vector3(x,y,z));
     carrierBounds.set(faction,corners);return corners;
   }
@@ -353,6 +653,8 @@ globalThis.CoriumThree=(()=>{
       const faction=current.teams[side];let row=i.ships[side];
       if(!row||row.faction!==faction){if(row)freeObject(row.g);const g=shipModel(faction);i.actors.add(g);row=i.ships[side]={g,faction}}
       const p=TerritosWorld.pose(e,side);row.visual=p.visual||null;
+      const pulse=e.reduced?.92:faction==='black_comet'?.85+.12*Math.sin(time*row.g.userData.pulse+side)+.03*Math.sin(time*12.8):.91+.09*Math.sin(time*row.g.userData.pulse+side);
+      row.g.userData.glow.color.setScalar(clamp(pulse+.08*(p.thrust||0),.7,1));
       if(p.visual){const v=p.visual;row.g.position.set(v.x,v.y,v.z);row.g.rotation.set(...v.rotation);row.g.scale.setScalar(v.scale);continue}
       row.g.scale.setScalar(1);const base=e.plane(p.wx,p.wy);
       const offset=unprojectDelta(e,p.x-base.x,0),sink=!showcase&&current.carrierHP?.[side]<=0?clamp((time-current.elapsed)/1.15):0;
@@ -731,14 +1033,15 @@ globalThis.CoriumThree=(()=>{
       const world=p.map(q=>{const d=unprojectDelta(e,0,-q.y*HEIGHT*e.scale);return {x:q.x+d.x,z:q.z+d.y}});
       const clearance=Math.max(...[1,-1].flatMap(sign=>[Math.min(...world.map(q=>q.x*sign))-4,Math.min(...world.map(q=>q.z*sign))-4]));
       const hull=convexHull(p.map(q=>{const a=q.clone().project(i.camera);return {x:(a.x+1)*i.w/2,y:(1-a.y)*i.h/2}}));
-      rows.push({side:v.side,faction:row.faction,clearance,expected:v.clearance,push:v.push,scale:v.scale,hull,center:{x:v.x,y:v.y,z:v.z}});
+      rows.push({side:v.side,faction:row.faction,art:row.g.userData.carrierArt,clearance,expected:v.clearance,push:v.push,scale:v.scale,hull,center:{x:v.x,y:v.y,z:v.z}});
     }
     return rows;
   }
+  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length}]}))}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
-  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();meshes.clear();materials.clear();last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo});
 })();
