@@ -905,7 +905,7 @@ test('command withdrawal is immediate, makes hand space, and only locks that eli
   run("state.hand=['U01'];const wallet=state.corium[0]");
   assert.ok(run("!deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet"));
   run('commandStart()');
-  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-75"));
+  assert.ok(run("deployElite(0,'U01',border(0)[0])&&state.corium[0]===wallet-70"));
 });
 
 test('action withdrawal uses the current berth and can immediately redeploy during boarding',()=>{
@@ -918,7 +918,7 @@ test('action withdrawal uses the current berth and can immediately redeploy duri
   assert.equal(run("withdrawElite(0,cp)"),false);
   run("state.pause=false");
   assert.ok(run("!withdrawElite(1,cp)&&withdrawElite(0,cp)&&!cp.live&&!state.castQueue.length&&!cp.order&&state.boarders.includes(cp)"));
-  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-75"));
+  assert.ok(run("!deployElite(0,'U01',border(0)[0])&&deployElite(0,'U01',border(1)[0])&&state.corium[0]===paid-70"));
   assert.ok(run('state.boarders.length===0&&state.captains.filter(c=>c.live).length===1'));
 });
 
@@ -2248,7 +2248,7 @@ test('root barrier blocks both teams through the next command and action, expire
   r('commandStart()');assert.ok(r("state.round===11&&state.phase==='command'&&!valid(p.x,p.y)"));
   r("state.phase='action';state.elapsed+=60;SeasonActives.tickZones([])");assert.ok(r('!valid(p.x,p.y)'));
   r('commandStart()');assert.ok(r("state.round===12&&state.phase==='command'&&valid(p.x,p.y)&&!state.zones.length&&!state.wallCells.size"));
-  assert.ok(r("unitById('A01').cost===240&&unitById('A03').mov===2&&unitById('A18').cost===190"));
+  assert.ok(r("unitById('A01').cost===225&&unitById('A03').mov===2&&unitById('A18').cost===190"));
 });
 
 
