@@ -7,6 +7,7 @@ import argparse, hashlib, json, struct
 from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
+from scipy.sparse import coo_matrix, diags
 
 parser=argparse.ArgumentParser()
 parser.add_argument("source",type=Path)
@@ -92,6 +93,36 @@ joint=np.argsort(-W,axis=1,kind="stable")[:,:4]
 weight=np.take_along_axis(W,joint,axis=1)
 assert np.all(weight.sum(axis=1)>0)
 weight/=weight.sum(axis=1,keepdims=True)
+# V2: diffuse joint transitions along the actual welded triangle connectivity,
+# not through space (which would mix nearby but separate armor surfaces).
+# Lock the two-ring rigid hand/equipment interior; preserve the authored poses,
+# original positions, UV seams and topology. All root contact keys below are
+# recomputed using these refined weights.
+_, first, welded = np.unique(p.round(5), axis=0, return_index=True, return_inverse=True)
+wp = p[first]
+initial = np.zeros((len(p), B))
+np.put_along_axis(initial, joint, weight, axis=1)
+base = initial[first]
+edges = np.unique(np.sort(welded[ind][:, [[0,1],[1,2],[2,0]]].reshape(-1,2), axis=1), axis=0)
+edges = edges[edges[:,0] != edges[:,1]]
+a,b = edges.T
+strength = 1 / np.maximum(np.linalg.norm(wp[a]-wp[b],axis=1), .005)
+adj = coo_matrix((np.r_[strength,strength], (np.r_[a,b],np.r_[b,a])), shape=(len(wp),len(wp))).tocsr()
+adj = diags(1/np.maximum(np.asarray(adj.sum(1)).ravel(),1e-12)) @ adj
+dominant = base.argmax(1)
+rigid_hand = (base.max(1)>.999) & np.isin(dominant,[5,8])
+same = (adj @ np.eye(B)[dominant])[np.arange(len(wp)),dominant]
+core = rigid_hand & (same>.999)
+core &= (adj @ core.astype(float))>.999
+refined = base.copy()
+for _ in range(30):
+    refined = .55*refined + .45*(adj @ refined)
+    refined[core] = base[core]
+order = np.argsort(-refined,axis=1,kind="stable")[:,:4]
+values = np.take_along_axis(refined,order,axis=1)
+values /= values.sum(1,keepdims=True)
+joint,weight = order[welded],values[welded]
+assert np.allclose(weight.sum(1),1) and np.allclose(refined[core],base[core])
 # Keep all original buffer bytes (including images and UVs), append rig data.
 blob=bytearray(raw)
 views=j["bufferViews"]; acc=j["accessors"]
@@ -184,5 +215,5 @@ j["buffers"][0]["byteLength"]=len(blob)
 header=json.dumps(j,separators=(",",":"),allow_nan=False).encode();header+=b" "*(-len(header)%4)
 out=struct.pack("<4sIIII",b"glTF",2,28+len(header)+len(blob),len(header),0x4e4f534a)+header+struct.pack("<II",len(blob),0x004e4942)+blob
 args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_bytes(out)
-report=dict(sourceSha256=digest(src),sha256=digest(out),bytes=len(out),triangles=len(ind),vertices=len(p),bones=B,clips=motions,sourceBufferPreserved=True,originalUVsAndMapsPreserved=True,orientation="+X to +Z",height=float(np.ptp(p[:,1])),groundY=float(p[:,1].min()),shieldVertices=int(shield.sum()),batonVertices=int(baton.sum()),weightSumMaxError=float(abs(weight.sum(1)-1).max()),status="candidate: manual armor/weapon weighting needs visual review",approved=False,deployed=False)
+report=dict(sourceSha256=digest(src),sha256=digest(out),bytes=len(out),triangles=len(ind),vertices=len(p),bones=B,clips=motions,sourceBufferPreserved=True,originalUVsAndMapsPreserved=True,orientation="+X to +Z",height=float(np.ptp(p[:,1])),groundY=float(p[:,1].min()),shieldVertices=int(shield.sum()),batonVertices=int(baton.sum()),weightSumMaxError=float(abs(weight.sum(1)-1).max()),weightRefinement="welded triangle adjacency, 30 steps, rigid hand interiors locked",weldedVertices=int(len(wp)),lockedEquipmentCoreVertices=int(core.sum()),status="v2 candidate: visual armor/weapon review pending",approved=False,deployed=False)
 args.output.with_suffix(".json").write_text(json.dumps(report,indent=2)+"\n");print(json.dumps(report))
