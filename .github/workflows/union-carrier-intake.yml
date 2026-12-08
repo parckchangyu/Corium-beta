@@ -1,0 +1,37 @@
+name: CORIUM Union carrier source geometry intake
+on:
+  push:
+    branches: ['art/union-carrier-v1318']
+    paths: ['source-assets/three/carriers/**','tools/art/carrier-intake/**','.github/workflows/union-carrier-intake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Render actual source and inspect geometry
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/review"
+          mkdir -p "$out"
+          cp source-assets/three/carriers/union.glb "$out/"
+          cp tools/art/carrier-intake/intake.html "$out/"
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install pillow==11.3.0 playwright==1.56.0
+          npm install --prefix "$RUNNER_TEMP/npm" --no-audit --no-fund --ignore-scripts three@0.180.0
+          ln -s "$RUNNER_TEMP/npm/node_modules/three" "$out/three"
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/qa/bin/python" tools/art/carrier-intake/intake.py "$out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: union-carrier-intake
+          path: |
+            ${{ runner.temp }}/review/*.json
+            ${{ runner.temp }}/review/*.png
+          retention-days: 14
