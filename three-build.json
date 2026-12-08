@@ -1,7 +1,7 @@
 {
-  "source": "f7ecdb9f0fb20906bb9c7172c93fe5e1887390bd",
+  "source": "10aa8b786b3b6e016965b562678c4c02e7d3e31b",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.315",
+  "version": "1.316",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -92,9 +92,15 @@
   "unitArtHash": "79bfbaaff9a597d19598255c4f36e462b2bcbb71b5a01cadf7a641c983f5ac9c",
   "unitArtDesigns": 63,
   "externalElites": {
-    "candidates": 1,
+    "candidates": 7,
     "approved": [
-      "U01"
+      "U01",
+      "U02",
+      "U03",
+      "U04",
+      "U05",
+      "U06",
+      "U07"
     ]
   },
   "mercerGLB": {
@@ -125,7 +131,7 @@
   },
   "simulation": "existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained",
   "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "Approved Artlist U01 with 15 joints and 13 clips; legacy Mercer GLB retained as fallback; 59 other elites and three workers unchanged",
+  "art": "Owner-approved BETA U01–U07 with 15 joints and 13 clips each; legacy fallbacks retained; 53 other elites and three workers unchanged",
   "signaturePilot": [
     "U01",
     "B08",
