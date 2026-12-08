@@ -1666,14 +1666,13 @@ function frame(now) {
   if (showcase || state.winner!==null) frameRemainder=0;
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
-    frameRemainder+=dt>.25?0:dt;
-    while(frameRemainder+1e-9>=BATTLE_STEP){
+    frameRemainder=CoriumFixedClock.advance(frameRemainder,dt,BATTLE_STEP,(step,remaining)=>{
       const phaseBefore=state.phase,roundBefore=state.round;
-      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
+      frameRemainder=remaining;tick(step);
       globalThis.PresentationBridge?.sync(state,stage);
       if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
-      if(state.winner!==null){frameRemainder=0;break}
-    }
+      return state.winner===null;
+    });
   }
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
   if (showcase || !state.pause || now-lastScenePaint>=80) {

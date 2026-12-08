@@ -2,7 +2,7 @@
 name: CORIUM Three.js canonical BETA
 on:
   push:
-    branches: [main, architecture/three-native, architecture/three-native-phase2]
+    branches: [main, architecture/three-native, architecture/three-native-phase2, architecture/three-native-phase3]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2' || github.ref == 'refs/heads/architecture/three-native-phase3'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -26,7 +26,7 @@ jobs:
           package-manager-cache: false
       - name: Verify original gameplay code, approved roster adjustments and regression tests
         run: |
-          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/factions dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
+          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/territos/factions dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
           node tools/verify-three-battle.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           node tools/verify-three-roster.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           npm test

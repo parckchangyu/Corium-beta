@@ -19,7 +19,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,atob,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/rewards.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/rewards.js','v17/environment.js','v17/combat-art.js','v17/sound.js','core/fixed-clock.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
   // Existing coordinate fixtures are explicitly pinned to A/C. Random-start
   // coverage below exercises all four real placements through the launch path.
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;const realInitialCarrierSites=initialCarrierSites;initialCarrierSites=scenario=>realInitialCarrierSites({...scenario,siteRandom:scenario?.siteRandom??(()=>0)});',ctx);

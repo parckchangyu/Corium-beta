@@ -1,4 +1,4 @@
-# CORIUM — Three.js canonical presentation (phase 1)
+# CORIUM — Three.js canonical presentation (phases 1–3)
 
 2026-12-08. Production baseline: BETA v1.313, source 085dc2c0e705f3176b166f79f9835a187ef2e27e, published Pages 9111317f581423e51f8a1ed10f138e6384a1930d.
 Three.js is the active rendering architecture. Unity is an archived experiment, not a runtime dependency. Preserve the existing game rules, 8x8 logical board, stable roster IDs, saves, balance and PWA identity.
@@ -35,3 +35,11 @@ The common battle controller now calls TerritosWorld.carrierHit(env,x,y,side). B
 A new read-only package audit rejects old Pixi runtime/atlas files and reports actual bytes by asset family, largest files, and candidate legacy art. It writes only to QA evidence, never to the deployable player. No assets are removed by this audit; a candidate is not proof of non-use. Initial network transfer, decode costs, GPU memory and iPhone FPS remain separate measurements.
 
 Phase 2 builds in architecture/three-native-phase2 so phase 1 QA can finish without cancellation. Neither branch is allowed to deploy. Full simulation/DOM separation remains future work; no new gameplay release is claimed.
+
+## Phase 3 — independent fixed-step clock
+
+The 50 ms battle tick already existed before this refactor. Its browser-frame accumulator is now an independent, DOM-free module at dist/territos/core/fixed-clock.js. The browser host still owns pause, orientation, cinematic and visibility checks and interpolation; LAB continues to drive the authoritative tick directly. No tick duration, game time policy, AI decisions, action timings or rules changed. The established >250 ms suspension-gap policy is retained (slow render frames can therefore still slow live game time). This is not server-authoritative multiplayer or a full simulation extraction.
+
+The legacy and native entrypoints share the clock. Skill previews include it, release allowlists include it only for packages whose HTML requests it (historical releases keep their original file set), and browser fixtures load it explicitly. CI normalizes only the two allowed presentation-host edits and checks all remaining battle/entrypoint bytes against the frozen baseline. Unit tests compare exact tick traces, remaining fractional time and terminal handling at multiple refresh rates, irregular seeded streams and suspension boundaries. Existing frame, phase, gameplay and WebGL checks remain required.
+
+Phase 3 is isolated in architecture/three-native-phase3. It does not publish or change the active BETA.

@@ -27,7 +27,7 @@ function fixture(reduced=false){
     state:{round:1,phase:'command',pause:false,winner:null,elapsed:0,carrierHP:[100,100]},
     tick:null
   });
-  vm.runInContext(feedback+'\n'+inputSource+'\n'+frameSource,ctx);
+  vm.runInContext(read('territos/core/fixed-clock.js')+'\n'+feedback+'\n'+inputSource+'\n'+frameSource,ctx);
   vm.runInContext("tick=dt=>{state.elapsed+=dt;if(state.elapsed<.051)state.phase='action';}",ctx);
   const run=expr=>vm.runInContext(expr,ctx);
   return {run,sounds,animations,paints};

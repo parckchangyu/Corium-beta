@@ -1,4 +1,4 @@
-// The frozen battle rules may differ only in this renderer-neutral input adapter.
+// Frozen simulation rules: permit only the carrier input port and fixed-clock host extraction.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -8,5 +8,14 @@ const old="function onCarrierHull(x,y,side=0) {\n  const e=viewEnv(),p=TerritosW
 const replacement="function onCarrierHull(x,y,side=0) {\n  return TerritosWorld.carrierHit(viewEnv(),x,y,side);\n}";
 const source=execFileSync('git',['show',base+':'+file],{encoding:'utf8'});
 assert.equal(source.split(old).length,2,'Original carrier input anchor missing or duplicated');
-assert.equal(readFileSync(file,'utf8'),source.replace(old,replacement),'Unexpected change to authoritative battle rules');
-console.log('Battle rules identical to baseline except renderer-neutral carrier input port');
+const oldClock="    frameRemainder+=dt>.25?0:dt;\n    while(frameRemainder+1e-9>=BATTLE_STEP){\n      const phaseBefore=state.phase,roundBefore=state.round;\n      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);\n      globalThis.PresentationBridge?.sync(state,stage);\n      if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);\n      if(state.winner!==null){frameRemainder=0;break}\n    }";
+const newClock="    frameRemainder=CoriumFixedClock.advance(frameRemainder,dt,BATTLE_STEP,(step,remaining)=>{\n      const phaseBefore=state.phase,roundBefore=state.round;\n      frameRemainder=remaining;tick(step);\n      globalThis.PresentationBridge?.sync(state,stage);\n      if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);\n      return state.winner===null;\n    });";
+assert.equal(source.split(oldClock).length,2,'Original clock anchor missing or duplicated');
+assert.equal(readFileSync(file,'utf8'),source.replace(old,replacement).replace(oldClock,newClock),'Unexpected change to authoritative battle rules');
+const entry='dist/index.html';
+const oldEntry="<script src=\"./territos/battle-v15.js?v=1.239&render=13\"></script>";
+const newEntry="<script src=\"./territos/core/fixed-clock.js?v=1.241\"></script><script src=\"./territos/battle-v15.js?v=1.239&render=13\"></script>";
+const baselineEntry=execFileSync('git',['show',base+':'+entry],{encoding:'utf8'});
+assert.equal(baselineEntry.split(oldEntry).length,2,'Original script anchor missing or duplicated');
+assert.equal(readFileSync(entry,'utf8'),baselineEntry.replace(oldEntry,newEntry),'Unexpected entrypoint changes');
+console.log('Battle rules identical to baseline except two presentation-host adapters');
