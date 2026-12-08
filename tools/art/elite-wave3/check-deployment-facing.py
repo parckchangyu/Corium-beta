@@ -9,6 +9,9 @@ assert site.name=="three-wave3-review" and 0<=start<4
 out.mkdir(parents=True,exist_ok=True)
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
+    def handle(self):
+        try:super().handle()
+        except (BrokenPipeError,ConnectionResetError):pass
 srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(site)))
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 try:
@@ -16,6 +19,7 @@ try:
         browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
         pg=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
         errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
+        pg.on("console",lambda m:errors.append(m.text) if m.type=="error" and any(k in m.text for k in ("[CORIUM THREE]","[CORIUM elite]","THREE.WebGLProgram","Shader Error")) else None)
         delayed=[];cold_checked=False
         # Hold a real approved U20 download until the first deployed frame is rendered.
         # This ensures the legacy-flash regression is not masked by a warmed cache.
@@ -73,7 +77,14 @@ try:
                     diff=math.atan2(math.sin(got["yaw"]-want["yaw"]),math.cos(got["yaw"]-want["yaw"]))
                     assert abs(diff)<1e-6,(stage,want,got)
                     if stage=="first":
-                        assert got["external"] or (not got["visible"] and got["awaitingExternal"]),(stage,"legacy model flash",want,got)
+                        # External metadata is attached only after GLB promotion.
+                        # Pending rows deliberately have no external key. Require
+                        # affirmative pending state AND invisibility, never just a
+                        # missing flag. Ready rows must already be the posed GLB.
+                        if got.get("external") is True:
+                            assert got["visible"] and not got["awaitingExternal"],(stage,"ready model not posed",want,got)
+                        else:
+                            assert got.get("requestedExternal") is True and got.get("modelStatus")=="loading" and got["visible"] is False and got["awaitingExternal"] is True,(stage,"legacy model flash or failed request",want,got)
                         assert abs(got["position"][0]-(want["wx"]-3.5))<1e-5 and abs(got["position"][2]-(want["wy"]-3.5))<1e-5,(stage,want,got)
                     assert got["launchYaw"] is not None and not got["launchReleased"],(stage,want,got)
                     if stage!="first":
@@ -90,14 +101,17 @@ try:
                     pg.wait_for_timeout(50)
                 assert delayed,"Cold U20 request was not intercepted"
                 cold=[a for a in info["first"] if a["id"]=="U20"]
-                assert len(cold)==2 and all(not a.get("external") and not a["visible"] and a["awaitingExternal"] for a in cold),cold
+                assert len(cold)==2 and all(not a.get("external") and a.get("requestedExternal") is True and a.get("modelStatus")=="loading" and a["visible"] is False and a["awaitingExternal"] is True for a in cold),cold
                 # Check more actual frames while the asset is deliberately unavailable.
                 for age in [.10,.30,.60]:
                     rows=pg.evaluate("""([t,age])=>{TerritosWorld.render(c,W,H,state,1,cam,t+age,false,DPR);return CoriumThree.actorInfo().filter(r=>r.id==='U20')}""",[info["t"],age])
-                    assert len(rows)==2 and all(not a["visible"] and a["awaitingExternal"] for a in rows),rows
+                    assert len(rows)==2 and all(not a.get("external") and a.get("modelStatus")=="loading" and a["visible"] is False and a["awaitingExternal"] is True for a in rows),rows
                 for route in delayed:route.continue_()
                 cold_checked=True
-            pg.wait_for_function("""ids=>CoriumThree.actorInfo().filter(r=>ids.includes(r.id)&&r.external).length===2*ids.length""",arg=info["ids"],timeout=90000)
+            pg.wait_for_function("""({ids,t})=>{
+              TerritosWorld.render(c,W,H,state,1,cam,t,false,DPR);
+              return CoriumThree.actorInfo().filter(r=>ids.includes(r.id)&&r.external===true&&r.visible&&!r.awaitingExternal).length===2*ids.length;
+            }""",arg={"ids":info["ids"],"t":info["t"]},timeout=90000)
             for age in [0.0,.12,.29,.57,.58,.70,.9,1.2]:
                 rows=pg.evaluate("""([t,age,ids])=>{
                   TerritosWorld.render(c,W,H,state,1,cam,t+age,false,DPR);
