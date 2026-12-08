@@ -46,7 +46,18 @@ for key in ['HF_TOKEN','HUGGING_FACE_HUB_TOKEN','HUGGINGFACEHUB_API_TOKEN','GH_T
 def write_report():
     (out/'live-generation-report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
 write_report()
-cmd=[sys.executable,str(tool),'--image',str(input_path),'--workspace',str(workspace),'--seed','0','--mesh-simplify','.90','--texture-size','1024']
+# Pinned plugin expects the Gradio 6 keyword 'token', whereas the tested
+# gradio_client 1.14.0 (Gradio 5 family) uses 'hf_token'. This run is
+# anonymous, so omit the optional credential keyword in the temporary copy.
+# The failed previous execution stopped in Client.__init__, before upload.
+raw=tool.read_text()
+old="client = Client(args.space, token=token, verbose=False)"
+assert raw.count(old)==1, 'Unexpected upstream Client contract'
+compat=tool.with_name('img2glb-coriumpilot-anonymous.py')
+compat.write_text(raw.replace(old,"client = Client(args.space, verbose=False)"))
+report['compatibility']={'upstreamSha256':hashlib.sha256(raw.encode()).hexdigest(),'adaptation':'omit unsupported optional auth keyword for anonymous client','previousAttemptReachedProvider':False}
+write_report()
+cmd=[sys.executable,str(compat),'--image',str(input_path),'--workspace',str(workspace),'--seed','0','--mesh-simplify','.90','--texture-size','1024']
 try:
     with (out/'provider.log').open('w') as log:
         run=subprocess.run(cmd,env=env,stdout=log,stderr=subprocess.STDOUT,text=True,timeout=360)

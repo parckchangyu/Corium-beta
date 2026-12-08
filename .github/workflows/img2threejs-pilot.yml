@@ -18,7 +18,7 @@ jobs:
       - name: Install isolated image inference and rendering dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/corium-img2-venv"
-          "$RUNNER_TEMP/corium-img2-venv/bin/pip" install --disable-pip-version-check 'gradio_client>=1.10,<2' 'huggingface_hub>=0.30,<2' Pillow==11.3.0 playwright==1.56.0
+          "$RUNNER_TEMP/corium-img2-venv/bin/pip" install --disable-pip-version-check gradio_client==1.14.0 huggingface_hub==1.33.0 Pillow==11.3.0 playwright==1.56.0
       - name: Generate actual Mercer GLB from existing full-body reference (one anonymous request)
         run: |
           "$RUNNER_TEMP/corium-img2-venv/bin/python" tools/art/mercer-img2glb-pilot.py --tool-home "$RUNNER_TEMP/corium-img2-tools" --evidence "$RUNNER_TEMP/corium-img2-evidence"
