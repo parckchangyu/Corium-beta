@@ -21,7 +21,8 @@ try:
   page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
   errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
   page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("CoriumThree.state().loadState==='ready'")
-  page.locator("#menuElites").click()
+  # On the home screen the navbar is intentionally hidden; use its visible shortcut.
+  page.locator('.homeLinks [data-page="elites"]').click()
   for uid in ["U01","U13","U20","B01"]:
    page.locator(f'[data-elite="{uid}"]').click()
    stage=page.locator("#eliteExhibit");stage.wait_for()
