@@ -4,11 +4,11 @@
   "models": [
     {
       "id": "U01",
-      "sha256": "5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38",
+      "sha256": "fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5",
       "file": "elites/U01.glb",
       "height": 1.05,
       "headBone": "head",
-      "triangles": 19572,
+      "triangles": 19240,
       "bones": 15,
       "clips": [
         "idle",
@@ -25,7 +25,7 @@
         "cast",
         "skill"
       ],
-      "bytes": 5105996,
+      "bytes": 5196764,
       "style": "miniature-3.5"
     },
     {
@@ -182,6 +182,136 @@
         "skill"
       ],
       "bytes": 5110984,
+      "style": "miniature-3.5"
+    },
+    {
+      "id": "U08",
+      "sha256": "fe5b8fc2bb47938fd48b39e9455ae7c3417cacec95446c1c01397309a9ec5cef",
+      "file": "elites/U08.glb",
+      "height": 1.05,
+      "headBone": "head",
+      "triangles": 18760,
+      "bones": 15,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge",
+        "critical",
+        "heal",
+        "death",
+        "deploy",
+        "retreat",
+        "cast",
+        "skill"
+      ],
+      "bytes": 4685900,
+      "style": "miniature-3.5"
+    },
+    {
+      "id": "U09",
+      "sha256": "cd4efb2f3e69c53213701dd412581ca65cb2ac902fa4702c78d77e55e608c0b9",
+      "file": "elites/U09.glb",
+      "height": 1.05,
+      "headBone": "head",
+      "triangles": 19172,
+      "bones": 15,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge",
+        "critical",
+        "heal",
+        "death",
+        "deploy",
+        "retreat",
+        "cast",
+        "skill"
+      ],
+      "bytes": 4917936,
+      "style": "miniature-3.5"
+    },
+    {
+      "id": "U10",
+      "sha256": "67bb83925215eb722c664859c9169a5615bb6202f20291491a7bacdd0e4bba4e",
+      "file": "elites/U10.glb",
+      "height": 1.05,
+      "headBone": "head",
+      "triangles": 19588,
+      "bones": 15,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge",
+        "critical",
+        "heal",
+        "death",
+        "deploy",
+        "retreat",
+        "cast",
+        "skill"
+      ],
+      "bytes": 4772260,
+      "style": "miniature-3.5"
+    },
+    {
+      "id": "U11",
+      "sha256": "100be403e55dcb2bf8a49daf16092bc8e3bec69343af96116bf6e7a1d837d7b4",
+      "file": "elites/U11.glb",
+      "height": 1.05,
+      "headBone": "head",
+      "triangles": 19800,
+      "bones": 15,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge",
+        "critical",
+        "heal",
+        "death",
+        "deploy",
+        "retreat",
+        "cast",
+        "skill"
+      ],
+      "bytes": 4216952,
+      "style": "miniature-3.5"
+    },
+    {
+      "id": "U12",
+      "sha256": "fa2e6b028a1fa49673a07f98b022242c82cd2b3e902b2522557dd120728c139e",
+      "file": "elites/U12.glb",
+      "height": 1.05,
+      "headBone": "head",
+      "triangles": 19228,
+      "bones": 15,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge",
+        "critical",
+        "heal",
+        "death",
+        "deploy",
+        "retreat",
+        "cast",
+        "skill"
+      ],
+      "bytes": 4565416,
       "style": "miniature-3.5"
     }
   ]
