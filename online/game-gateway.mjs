@@ -31,9 +31,10 @@ export function createGameGateway({manager,friends,readAccount,clock=Date.now}){
   try{
    const b=await body(req),uid=ticket.user.id;
    if(req.url==='/v1/ai/start'){
-    if(friends?.busy(uid))throw err(409,'already_in_friend_room');
     if(Object.keys(b).some(k=>!['faction','slot','difficulty','stage'].includes(k)))throw err(400,'invalid_ai_options');
-    return respond(200,manager.start(uid,b,await readAccount(ticket.user)));
+    const account=await readAccount(ticket.user);
+    if(friends?.busy(uid))throw err(409,'already_in_friend_room');
+    return respond(200,manager.start(uid,b,account));
    }
    if(req.url==='/v1/ai/state'){if(Object.keys(b).some(k=>k!=='id'))throw err(400,'invalid_request');return respond(200,manager.state(uid,b.id??null))}
    if(req.url==='/v1/ai/command'){

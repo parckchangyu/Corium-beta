@@ -24,12 +24,12 @@ export function createFriendManager({archiveStore,settleRewards,resolveGrowth,ot
    if((e.level!==1||e.tier!==1)&&!resolveGrowth)throw err(409,'growth_policy_unavailable');
    return {id:e.elite_id,level:e.level,tier:e.tier};
   });
-  return {uid,name:account.profile.display_name,faction:options.faction,deck:growth.map(x=>x.id),growth,ready:false};
+  return {uid,name:account.profile.display_name,faction:options.faction,slot:options.slot,deck:growth.map(x=>x.id),growth,ready:false};
  }
  function status(r,uid){
   const seat=seatOf(r,uid);
   if(seat<0)throw err(404,'room_not_found');
-  const out={id:r.id,state:r.state,seat,stage:r.stage,players:r.players.map(p=>p?{name:p.name,faction:p.faction,growth:copy(p.growth),ready:p.ready}:null),archive:r.archive,reward:r.reward?.status??'pending'};
+  const out={id:r.id,state:r.state,seat,stage:r.stage,players:r.players.map(p=>p?{name:p.name,faction:p.faction,slot:p.slot,growth:copy(p.growth),ready:p.ready}:null),archive:r.archive,reward:r.reward?.status??'pending'};
   if(r.state==='waiting'&&seat===0)out.invite=r.invite;
   if(r.battle)out.view=r.battle.view(seat);
   if(r.reason)out.reason=r.reason;
@@ -83,7 +83,7 @@ export function createFriendManager({archiveStore,settleRewards,resolveGrowth,ot
   if(!archiveStore)throw err(503,'archive_not_configured');sweep();
   const old=find(uid);if(old&&!closed(old))return status(old,uid);
   if(otherBusy(uid))throw err(409,'already_in_battle');
-  if(rooms.size>=capacity)throw err(429,'server_capacity');
+  if([...rooms.values()].filter(r=>!closed(r)||r.state==='completed'&&(r.archive!=='saved'||!r.reward)).length>=capacity||rooms.size>=32)throw err(429,'server_capacity');
   if(options.stage!=null&&(!Number.isInteger(options.stage)||options.stage<1||options.stage>20))throw err(400,'invalid_stage');
   const p=snapshot(uid,options,account);clearPrevious(uid);
   const code=invite();if(!/^[a-f0-9]{24}$/.test(code)||invites.has(hash(code)))throw err(503,'invite_unavailable');
@@ -133,7 +133,7 @@ export function createFriendManager({archiveStore,settleRewards,resolveGrowth,ot
  function leave(uid,id){
   const r=find(uid,id);if(!r)throw err(404,'room_not_found');pump(r,clock());
   if(!closed(r))close(r,r.state==='running'?'aborted':'closed','player_left');
-  const out=status(r,uid);if(!busy(uid))members.delete(uid);return out;
+  const out=status(r,uid);if(!busy(uid))members.delete(uid);if(closed(r)&&!r.saving&&r.players.every(p=>!p||members.get(p.uid)!==r.id))release(r);return out;
  }
  return {create,join,state,ready,command,leave,busy,sweep};
 }

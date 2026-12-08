@@ -1,7 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id),names={union:'연합국',black_comet:'블랙코멧',astra:'아스트라'},levels={easy:'쉬움',normal:'보통',hard:'어려움'};
 let current=null,selected=null,busy=false,stopped=false,seat=0;
-const initialCode=location.hash.slice(1);if(/^[a-f0-9]{24}$/.test(initialCode))$('code').value=initialCode;
+let initialCode=location.hash.slice(1);
+try{if(/^[a-f0-9]{24}$/.test(initialCode))sessionStorage.setItem('corium-beta-invite',initialCode);else initialCode=sessionStorage.getItem('corium-beta-invite')||''}catch{}
+if(/^[a-f0-9]{24}$/.test(initialCode))$('code').value=initialCode;
 if(location.hash)history.replaceState(null,'',location.pathname);
 function options(){return {faction:$('faction').value,slot:Number($('slot').value)}}
 const notice=s=>{$('notice').textContent=s};
@@ -52,9 +54,9 @@ function cell(x,y,e,troops){const mode=$('mode').value,unit=selected;if(e?.side=
 for(const [id,type] of [['guard','guard'],['hull','attack-carrier'],['withdraw','withdraw']])$(id).onclick=()=>{if(selected)command({type,unit:selected})};
 $('produce').onclick=()=>command({type:'produce'});$('ready').onclick=()=>command({type:'ready',value:!current.view.ready[seat]});$('leave').onclick=()=>task(async()=>{if(confirm('진행 중인 대전을 종료할까요?')){show(await api('leave',{id:current.id}));notice('대전 종료')}});
 $('setup').onsubmit=e=>{e.preventDefault();task(async()=>{show(await api('create',{...options(),stage:$('stage').value?Number($('stage').value):null}));notice('초대방 생성')})};
-$('join').onclick=()=>task(async()=>{show(await api('join',{...options(),code:$('code').value.trim().toLowerCase()}));notice('친구 방 참가')});
+$('join').onclick=()=>task(async()=>{show(await api('join',{...options(),code:$('code').value.trim().toLowerCase()}));try{sessionStorage.removeItem('corium-beta-invite')}catch{}notice('친구 방 참가')});
 $('share').onclick=()=>task(async()=>{if(current?.invite){const link=location.origin+'/friend#'+current.invite;try{await navigator.clipboard.writeText(link);notice('초대 링크를 복사했습니다.')}catch{ $('inviteText').textContent=link;notice('링크를 길게 눌러 복사하세요.')}}});
-$('lobbyReady').onclick=()=>task(async()=>{const p=current.players[seat];show(await api('ready',{id:current.id,value:!p.ready,faction:p.faction,slot:Number($('slot').value)}));notice('준비 상태 업데이트')});
+$('lobbyReady').onclick=()=>task(async()=>{const p=current.players[seat];show(await api('ready',{id:current.id,value:!p.ready,faction:p.faction,slot:p.slot}));notice('준비 상태 업데이트')});
 $('lobbyLeave').onclick=()=>task(async()=>{await api('leave',{id:current.id});show({state:'none'});notice('방에서 나왔습니다.')});
 for(let i=1;i<=20;i++)$('stage').add(new Option('스테이지 '+i,i));
 async function poll(){if(stopped)return;if(!busy&&current&&current.id&&(['waiting','lobby','running'].includes(current.state)||current.state==='completed'&&(current.archive!=='saved'||current.reward==='pending')))await task(async()=>show(await api('state',{id:current.id})));setTimeout(poll,300)}

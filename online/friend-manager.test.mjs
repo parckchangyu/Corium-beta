@@ -11,7 +11,7 @@ test('private room and two verified seats share one native battle with hidden pl
  const room=m.create(a,op,x);assert.equal(room.state,'waiting');
  assert.throws(()=>m.join(a,{...op,code:room.invite},x),/same_account/);
  assert.throws(()=>m.state(outsider,room.id),/room_not_found/);
- assert.equal(m.join(b,{...gp,code:room.invite},y).seat,1);
+ const guest=m.join(b,{...gp,code:room.invite},y);assert.equal(guest.seat,1);assert.equal(guest.players[1].slot,1);
  assert.throws(()=>m.join(outsider,{...gp,code:room.invite},acct(outsider,'black_comet',B)),/invite_not_found/);
  assert.equal(m.ready(a,room.id,true,op,x).state,'lobby');
  const s=m.ready(b,room.id,true,gp,y);assert.equal(s.state,'running');
@@ -22,9 +22,14 @@ test('private room and two verified seats share one native battle with hidden pl
  now+=50;assert.equal(m.command(b,room.id,2,{type:'move',unit,cell:{x:2,y:6}},1,'command').command.ok,false);
  assert.equal(m.command(a,room.id,2,{type:'move',unit,cell:{x:2,y:6}},1,'command').command.ok,true);
  assert.equal(Object.hasOwn(m.state(b,room.id).view.elites.find(u=>u.serial===unit),'route'),false);
+ assert.equal(m.state(a).id,room.id);assert.equal(m.state(b).id,room.id);
+ now+=50;assert.equal(m.command(a,room.id,3,{type:'ready',value:true},1,'command').command.ok,true);
+ assert.equal(m.command(b,room.id,2,{type:'ready',value:true},1,'command').command.ok,true);
+ now+=50;m.sweep();assert.equal(m.state(a,room.id).view.phase,'action');
+ assert.throws(()=>m.command(b,room.id,3,{type:'ready',value:true},1,'command'),/phase_changed/);
  for(let i=0;i<50000&&m.state(a,room.id).state==='running';i++){now+=100;m.sweep();m.state(b,room.id)}
  assert.equal(m.state(a,room.id).state,'completed');await new Promise(resolve=>setImmediate(resolve));
- const final=m.state(b,room.id);assert.equal(final.archive,'saved');assert.equal(saves,1);assert.equal(paid,1);assert.deepEqual(record.participants.map(p=>p.userId),[a,b]);assert.equal(record.events.length,3);
+ const final=m.state(b,room.id);assert.equal(final.archive,'saved');assert.equal(saves,1);assert.equal(paid,1);assert.deepEqual(record.participants.map(p=>p.userId),[a,b]);assert.equal(record.events.length,5);
 });
 test('disconnect and leave never become reward-eligible results',()=>{
  let now=0;const m=createFriendManager({clock:()=>now,seed:()=>0,invite:()=> 'b'.repeat(24),archiveStore:{save(){throw Error('unexpected archive')}}});
