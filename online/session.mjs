@@ -16,7 +16,7 @@ async function readBody(req){
 }
 export async function handleSession({req,headers,respond,c,fetchImpl,isConfigured,loadAccount}){
  const action=req.url.slice('/v1/session/'.length);
- if(!['login','signup','restore','logout'].includes(action)||req.method!=='POST')return respond(404,{error:'not_found'});
+ if(!['login','signup','restore','logout','save-squad'].includes(action)||req.method!=='POST')return respond(404,{error:'not_found'});
  if(!c.appOrigin||req.headers.origin!==c.appOrigin)return respond(403,{error:'origin_not_allowed'});
  if(action!=='logout'&&!isConfigured)return respond(503,{error:'database_credentials_missing'});
  const old=readCookie(req);
@@ -38,8 +38,13 @@ export async function handleSession({req,headers,respond,c,fetchImpl,isConfigure
   catch(e){return respond(200,{signedOut:true,serverRevoked:e.status===401})}
  }
  try{
-  let data;
-  if(action==='restore'){
+  let data,mutation;
+  if(action==='save-squad'){
+   const b=await readBody(req);
+   if(!b||Object.keys(b).sort().join(',')!=='elites,expectedUserId,faction,revision,slot'||typeof b.expectedUserId!=='string'||!['union','black_comet','astra'].includes(b.faction)||!Number.isInteger(b.slot)||b.slot<1||b.slot>3||!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>2147483646||!Array.isArray(b.elites)||b.elites.length>5||new Set(b.elites).size!==b.elites.length||b.elites.some(e=>typeof e!=='string'||! /^[UBA][0-9]{2}$/.test(e)))return respond(400,{error:'invalid_squad'});
+   mutation=b;
+  }
+  if(action==='restore'||action==='save-squad'){
    if(!old){headers['Set-Cookie']=clear();return respond(401,{error:'authentication_required'})}
    data=await refresh();
   }else{
@@ -51,12 +56,12 @@ export async function handleSession({req,headers,respond,c,fetchImpl,isConfigure
   if(!validToken(data.access_token)||!validToken(data.refresh_token))return respond(503,{error:'invalid_session_response'});
   // Set the rotated refresh token even if the account query temporarily fails.
   headers['Set-Cookie']=cookie(data.refresh_token);
-  const account=await loadAccount(data.access_token);
+  const account=await loadAccount(data.access_token,mutation);
   return respond(200,{account});
  }catch(e){
-  if(action==='restore'&&e.status===401)headers['Set-Cookie']=clear();
-  const status=[400,401,413,429,503].includes(e.status)?e.status:503;
-  const error=e.code==='email_not_confirmed'?'email_not_confirmed':status===401?'invalid_session':status===429?'rate_limit':status===503?'upstream_unavailable':'invalid_request';
+  if((action==='restore'||action==='save-squad')&&e.status===401)headers['Set-Cookie']=clear();
+  const status=[400,401,409,413,429,503].includes(e.status)?e.status:503;
+  const error=status===409?(e.message==='account_changed'?'account_changed':'revision_conflict'):e.message==='invalid_squad'?'invalid_squad':e.code==='email_not_confirmed'?'email_not_confirmed':status===401?'invalid_session':status===429?'rate_limit':status===503?'upstream_unavailable':'invalid_request';
   return respond(status,{error});
  }
 }

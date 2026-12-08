@@ -1,9 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let busy=false;
+let busy=false,currentAccount=null;
 const message=text=>{$('status').textContent=text};
-function buttons(disabled){for(const id of ['login','signup','reload','logout'])$(id).disabled=disabled}
-function signedOut(){$('account').hidden=true;$('auth').hidden=false;$('password').value='';$('identifier').textContent='';$('name').textContent='';$('roster').replaceChildren()}
+function buttons(disabled){for(const id of ['login','signup','reload','logout','saveSquad','squadFaction','squadSlot'])$(id).disabled=disabled}
+function signedOut(){currentAccount=null;$('squadSeats').replaceChildren();$('account').hidden=true;$('auth').hidden=false;$('password').value='';$('identifier').textContent='';$('name').textContent='';$('roster').replaceChildren()}
 async function json(url,options={}){
  const r=await fetch(url,{...options,cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'same-origin',signal:AbortSignal.timeout(20000)});
  const data=await r.json().catch(()=>({}));
@@ -16,15 +16,39 @@ function session(action,body){
  return navigator.locks?.request?navigator.locks.request('corium-beta-session',run):run();
 }
 function showAccount(data){
+ currentAccount=data;
  $('name').textContent=data.profile.display_name;
  $('identifier').textContent='Player ID: '+data.profile.user_id;
  $('credits').textContent=String(data.wallet?.credits??0);
  $('elites').textContent=String(data.elites.length)+'/60';
  $('clears').textContent=String(data.campaign.filter(x=>x.clears>0).length);
  $('roster').replaceChildren(...data.elites.slice().sort((a,b)=>a.elite_id.localeCompare(b.elite_id)).map(x=>{const li=document.createElement('li');li.textContent=x.elite_id+' Lv.'+x.level;return li}));
- $('auth').hidden=true;$('account').hidden=false;message('클라우드 계정 연결 성공 · 자동 로그인 유지');
+ renderSquad();$('auth').hidden=true;$('account').hidden=false;message('클라우드 계정 연결 성공 · 자동 로그인 유지');
 }
+function renderSquad(){
+ if(!currentAccount)return;
+ const faction=$('squadFaction').value,slot=Number($('squadSlot').value);
+ const prefix={union:'U',black_comet:'B',astra:'A'}[faction];
+ const pool=currentAccount.elites.filter(e=>e.elite_id.startsWith(prefix)).sort((a,b)=>a.elite_id.localeCompare(b.elite_id));
+ const saved=currentAccount.members.filter(e=>e.faction===faction&&e.slot===slot).sort((a,b)=>a.position-b.position);
+ $('squadSeats').replaceChildren(...Array.from({length:5},(_,i)=>{
+  const wrap=document.createElement('div'),label=document.createElement('label'),select=document.createElement('select');
+  select.id='seat'+i;label.htmlFor=select.id;label.textContent=i===0?'캡틴':'엘리트 '+(i+1);
+  select.add(new Option('미편성',''));for(const e of pool)select.add(new Option(e.elite_id+' · Lv.'+e.level,e.elite_id));
+  select.value=saved[i]?.elite_id||'';wrap.append(label,select);return wrap;
+ }));
+}
+$('squadFaction').addEventListener('change',renderSquad);$('squadSlot').addEventListener('change',renderSquad);
+$('saveSquad').addEventListener('click',()=>task(async()=>{
+ if(!currentAccount)return;
+ const faction=$('squadFaction').value,slot=Number($('squadSlot').value),elites=Array.from({length:5},(_,i)=>$('seat'+i).value).filter(Boolean);
+ if(new Set(elites).size!==elites.length){message('같은 엘리트를 두 번 편성할 수 없습니다.');return}
+ const revision=currentAccount.squads.find(s=>s.faction===faction&&s.slot===slot)?.revision??0;
+ try{const result=await session('save-squad',{expectedUserId:currentAccount.profile.user_id,faction,slot,revision,elites});showAccount(result.account);message('클라우드 편성 저장 완료')}
+ catch(e){if(e.status===409){await restore();message('다른 기기의 변경 또는 계정 전환을 감지했습니다. 최신 편성을 불러왔으니 확인 후 다시 저장하세요.')}else if(e.status===401){signedOut();message('다시 로그인하세요.')}else throw e}
+}));
 function errorText(e){
+ if(e.code==='invalid_squad')return '편성할 수 없는 엘리트가 포함되어 있습니다.';
  if(e.status===429)return '요청이 너무 많습니다. 잠시 후 다시 시도하세요.';
  if(e.code==='email_not_confirmed')return '이메일 인증을 완료한 뒤 다시 로그인하세요.';
  if(e.status===400||e.status===401)return '이메일·비밀번호 또는 인증 상태를 확인하세요.';

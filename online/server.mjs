@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {handleSession} from './session.mjs';
 const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']]]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TABLES={profile:'player_profiles',wallet:'player_wallets',elites:'player_elites',squads:'player_squads',members:'squad_members',campaign:'campaign_progress',archive:'player_archive'};
+
 class ApiError extends Error{constructor(status,code){super(code);this.status=status}}
 export function configuration(env=process.env){return {url:env.SUPABASE_URL||'',publishable:env.SUPABASE_PUBLISHABLE_KEY||'',secret:env.SUPABASE_SECRET_KEY||'',origin:env.CORIUM_ALLOWED_ORIGIN||'',appOrigin:env.RENDER_EXTERNAL_URL||env.CORIUM_PUBLIC_ORIGIN||''}}
 export function publicConfigured(c){try{const u=new URL(c.url);return u.protocol==='https:'&&u.hostname.endsWith('.supabase.co')&&u.origin===c.url&&c.publishable.startsWith('sb_publishable_')}catch{return false}}
@@ -26,14 +26,10 @@ export function createApp(c,fetchImpl=fetch){
    return {id:user.id,token};
  }
  async function readAccount(user){
-   const data=Object.fromEntries(await Promise.all(Object.entries(TABLES).map(async ([key,table])=>{
-     const qs=new URLSearchParams({user_id:'eq.'+user.id,select:'*'});
-     const rows=await call('/rest/v1/'+table+'?'+qs,{token:user.token});
-     if(!Array.isArray(rows)||rows.some(r=>r.user_id!==user.id))throw new ApiError(503,'invalid_account_response');
-     return [key,rows];
-   })));
-   if(!data.profile.length)throw new ApiError(404,'account_not_initialized');
-   return {...data,profile:data.profile[0],wallet:data.wallet[0]??null};
+   const data=await call('/rest/v1/rpc/corium_account_snapshot',{token:user.token,method:'POST',body:{}});
+   if(!data?.profile)throw new ApiError(404,'account_not_initialized');
+   if(data.profile.user_id!==user.id||data.wallet?.user_id!==user.id||!['elites','squads','members','campaign','archive'].every(k=>Array.isArray(data[k])&&data[k].every(r=>r.user_id===user.id)))throw new ApiError(503,'invalid_account_response');
+   return data;
  }
  return http.createServer(async(req,res)=>{
    const origin=req.headers.origin;
@@ -61,9 +57,14 @@ export function createApp(c,fetchImpl=fetch){
        return respond(200,{ready:true,database:'reachable'});
      }
      if(req.url.startsWith('/v1/session/')){
-       return await handleSession({req,headers,respond,c,fetchImpl,isConfigured:configured(c),loadAccount:async token=>{
+       return await handleSession({req,headers,respond,c,fetchImpl,isConfigured:configured(c),loadAccount:async (token,mutation)=>{
          const user=await authenticate({headers:{authorization:'Bearer '+token}});
          await call('/rest/v1/rpc/corium_initialize_player',{privileged:true,method:'POST',body:{p_user_id:user.id,p_display_name:'Commander-'+user.id.slice(0,8)}});
+         if(mutation){
+           if(mutation.expectedUserId!==user.id)throw new ApiError(409,'account_changed');
+           const result=await call('/rest/v1/rpc/corium_save_squad',{privileged:true,method:'POST',body:{p_user_id:user.id,p_faction:mutation.faction,p_slot:mutation.slot,p_expected_revision:mutation.revision,p_elite_ids:mutation.elites}});
+           if(!result?.ok)throw new ApiError(result?.error==='revision_conflict'?409:400,result?.error==='revision_conflict'?'revision_conflict':'invalid_squad');
+         }
          return readAccount(user);
        }});
      }

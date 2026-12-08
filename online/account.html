@@ -12,6 +12,11 @@
 </form>
 <section id="account" hidden><div class="section"><span class="eyebrow">COMMANDER</span><h2 id="name"></h2><p id="identifier" class="note"></p></div>
 <div class="stats"><div><span>보급 크레딧</span><strong id="credits">-</strong></div><div><span>보유 엘리트</span><strong id="elites">-</strong></div><div><span>캠페인 클리어</span><strong id="clears">-</strong></div></div>
+<h3>클라우드 스쿼드 편성</h3>
+<label for="squadFaction">세력</label><select id="squadFaction"><option value="union">연합국</option><option value="black_comet">블랙코멧</option><option value="astra">아스트라</option></select>
+<label for="squadSlot">프리셋</label><select id="squadSlot"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+<p class="note">첫 번째 자리는 캡틴입니다. 최대 5기. 편성만 저장되며 재화나 육성 수치는 변경되지 않습니다.</p>
+<div id="squadSeats"></div><button type="button" id="saveSquad">클라우드 편성 저장</button>
 <h3>보유 엘리트</h3><ul id="roster"></ul><button class="secondary" id="reload" type="button">클라우드 기록 새로고침</button><button class="secondary" id="logout" type="button">로그아웃</button></section>
 <footer>테스트 환경 · 계정과 데이터 확인 전용 · 온라인 전투 준비 중</footer>
 </main></body></html>
