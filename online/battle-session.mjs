@@ -9,6 +9,9 @@ function normalizeScenario(input,roster,resolveGrowth){
  if(!input||!['campaign','ai_battle','friend_match','simulation'].includes(input.mode)||!Number.isInteger(input.seed)||input.seed<0||input.seed>4294967295||!Number.isInteger(input.stage)||input.stage<1||input.stage>20)fail();
  const {mode,stage,seed}=input,teams=input.teams,decks=input.decks,sites=input.sites??[seed%4,(seed%4+2)%4];
  if(!Array.isArray(teams)||teams.length!==2||teams.some(f=>!['union','black_comet','astra'].includes(f))||!Array.isArray(decks)||decks.length!==2||!Array.isArray(sites)||sites.length!==2||sites.some(s=>!Number.isInteger(s)||s<0||s>3)||(sites[0]+2)%4!==sites[1])fail();
+ const aiDifficulty=mode==='ai_battle'?(input.aiDifficulty??'normal'):null;
+ const aiStyle=mode==='ai_battle'?(input.aiStyle??'balanced'):null;
+ if(mode==='ai_battle'&&(!['easy','normal','hard'].includes(aiDifficulty)||!['balanced','interdiction'].includes(aiStyle)))fail();
  const byId=new Map(roster.map(u=>[u.id,u]));
  const growth=[],effective=[{},{}];
  for(let seat=0;seat<2;seat++){
@@ -28,7 +31,7 @@ function normalizeScenario(input,roster,resolveGrowth){
    return {id,level:r.level,tier:r.tier};
   }));
  }
- return JSON.parse(JSON.stringify({mode,stage,seed,teams,decks,sites,growth,effective,deckSeeds:[(seed^0x71adbeef)>>>0,(seed^0xc31f1234)>>>0],...(input.economy?{economy:input.economy}:{})}));
+ return JSON.parse(JSON.stringify({mode,stage,seed,teams,decks,sites,growth,effective,aiDifficulty,aiStyle,deckSeeds:[(seed^0x71adbeef)>>>0,(seed^0xc31f1234)>>>0],...(input.economy?{economy:input.economy}:{})}));
 }
 
 // Executed inside one isolated native-engine context. No browser or network I/O.
@@ -36,8 +39,18 @@ function attachBattle(input){
  const scenario=input.scenario, aiSeats=scenario.mode==='simulation'?[0,1]:scenario.mode==='friend_match'?[]:[1];
  const random=seeded(scenario.seed);Math.random=random;
  mute=true;prefFaction=scenario.teams[0];deck=scenario.decks[0].slice();stage=scenario.stage;
- const nativeAI=AIplan;
- AIplan=function(side=1,...args){if(aiSeats.includes(side))return nativeAI(side,...args)};
+ const nativeAI=AIplan,nativeCampaignLevel=campaignLevel;
+ if(scenario.mode==='ai_battle')campaignLevel=()=>({easy:2,normal:6,hard:10}[scenario.aiDifficulty]);
+ AIplan=function(side=1,...args){if(aiSeats.includes(side))return scenario.mode==='ai_battle'?nativeAI(side,scenario.aiStyle==='interdiction'):nativeAI(side,...args)};
+ if(scenario.mode==='ai_battle'){
+  const nativeSkills=SeasonActives.ai;
+  let nextThink=0;
+  SeasonActives.ai=function(){
+   if(state.elapsed+1e-8<nextThink)return;
+   nextThink=state.elapsed+({easy:2.2,normal:1.25,hard:.65}[scenario.aiDifficulty]);
+   return nativeSkills();
+  };
+ }
  const nativeStats=statsFor;
  statsFor=function(id,side){return {...nativeStats(id),...scenario.effective[side]?.[id]}};
  const nativeDeployCost=deployCost;
@@ -46,7 +59,7 @@ function attachBattle(input){
   return base==null?nativeDeployCost(side,id):state.withdrawals[side][id]?.discount?roundEliteCost(roundEliteCost(base)*CFG.redeployRate):roundEliteCost(base);
  };
  // Existing factory must receive the deployment seat to support mirror matches.
- start({mode:scenario.mode==='friend_match'?'duel':scenario.mode,teams:scenario.teams,enemyDeck:scenario.decks[1],sites:scenario.sites,environmentSeed:scenario.seed,deckRandom:scenario.deckSeeds.map(seeded),skillSides:aiSeats,campaignDifficulty:scenario.mode==='campaign',tacticalStudy:true,economy:scenario.economy});
+ start({mode:scenario.mode==='friend_match'?'duel':scenario.mode,teams:scenario.teams,enemyDeck:scenario.decks[1],sites:scenario.sites,environmentSeed:scenario.seed,deckRandom:scenario.deckSeeds.map(seeded),skillSides:aiSeats,campaignDifficulty:scenario.mode==='campaign'||scenario.mode==='ai_battle'&&scenario.aiDifficulty!=='hard',tacticalStudy:true,economy:scenario.economy});
  if(!state||state.captains.length!==0)throw Error('native_start_failed');
  let tickNo=0,history=[],nextSeq=[1,1],last=[null,null],timeline=[];
  const point=p=>({x:p.x,y:p.y});
@@ -137,11 +150,12 @@ function attachBattle(input){
    const out={id:u.id,side:u.side,serial:u.deployment,x:u.x,y:u.y,hp:u.curhp,maxHp:u.hp,atk:u.atk,defense:u.defense,range:u.rng,movement:u.mov,speed:u.spd};
    if(seat===u.side||state.phase!=='command'){
     out.commands=(u.commands||[]).slice();out.route=(u.route||[]).map(point);
+    out.skills=seat===u.side?FieldAbilities.activeList(u).map(s=>({id:s.id,name:s.name,target:s.target})):undefined;
     out.order=u.order?{kind:u.order.kind,structure:u.order.structure,to:u.order.to&&point(u.order.to)}:null;
    }
    return out;
   });
-  return {mode:scenario.mode,stage,phase:state.phase,round:state.round,tick:tickNo,left:Math.max(0,state.left),winner:state.winner,reason:state.endReason??null,sites:state.site.slice(),corium:state.corium.slice(),carrierHP:state.carrierHP.slice(),ready:state.ready.slice(),mines:state.mines.map(p=>p.slice()),obstacles:state.obstacles.map(p=>p.slice()),elites:captains,troopers:state.troops.filter(t=>t.hp>0).map(t=>({side:t.side,serial:t.serial,x:t.x,y:t.y,hp:t.hp,maxHp:t.maxhp,carry:t.carry})),hand:(seat?state.enemyHand:state.hand).slice(),libraryCount:(seat?state.enemyLibrary:state.library).length,mineSelection:state.mineSelection[seat].slice(),upgrades:state.upgrades[seat].slice(),nextSeq:nextSeq[seat]};
+  return {mode:scenario.mode,aiDifficulty:scenario.aiDifficulty,aiStyle:scenario.aiStyle,teams:state.teams.slice(),stage,phase:state.phase,round:state.round,tick:tickNo,left:Math.max(0,state.left),winner:state.winner,reason:state.endReason??null,sites:state.site.slice(),corium:state.corium.slice(),carrierHP:state.carrierHP.slice(),ready:state.ready.slice(),mines:state.mines.map(p=>p.slice()),obstacles:state.obstacles.map(p=>p.slice()),elites:captains,troopers:state.troops.filter(t=>t.hp>0).map(t=>({side:t.side,serial:t.serial,x:t.x,y:t.y,hp:t.hp,maxHp:t.maxhp,carry:t.carry})),hand:(seat?state.enemyHand:state.hand).slice(),libraryCount:(seat?state.enemyLibrary:state.library).length,mineSelection:state.mineSelection[seat].slice(),upgrades:state.upgrades[seat].slice(),nextSeq:nextSeq[seat]};
  }
  // Private checkpoint summary, never sent to a participant. Not a full VM restore image.
  function telemetry(){

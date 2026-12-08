@@ -88,3 +88,5 @@ test('cloud squad save binds verified account and version; rejects forged ids, i
 import './battle-session.test.mjs';
 
 import './match-archive.test.mjs';
+
+import './ai-battle.test.mjs';

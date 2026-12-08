@@ -2,7 +2,10 @@ import http from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {handleSession} from './session.mjs';
-const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']]]);
+import {createAiManager} from './ai-manager.mjs';
+import {createArchiveStore} from './match-archive.mjs';
+import {createGameGateway} from './game-gateway.mjs';
+const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']],['/ai',['ai.html','text/html; charset=utf-8']],['/ai.js',['ai.js','text/javascript; charset=utf-8']],['/ai.css',['ai.css','text/css; charset=utf-8']]]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class ApiError extends Error{constructor(status,code){super(code);this.status=status}}
@@ -31,7 +34,9 @@ export function createApp(c,fetchImpl=fetch){
    if(data.profile.user_id!==user.id||data.wallet?.user_id!==user.id||!['elites','squads','members','campaign','archive'].every(k=>Array.isArray(data[k])&&data[k].every(r=>r.user_id===user.id)))throw new ApiError(503,'invalid_account_response');
    return data;
  }
- return http.createServer(async(req,res)=>{
+ const ai=createAiManager({archiveStore:configured(c)?createArchiveStore({url:c.url,secret:c.secret},fetchImpl):null});
+ const gateway=createGameGateway({manager:ai,readAccount});
+ const server=http.createServer(async(req,res)=>{
    const origin=req.headers.origin;
    const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
    const respond=(status,data)=>{res.writeHead(status,headers);res.end(JSON.stringify(data))};
@@ -56,8 +61,9 @@ export function createApp(c,fetchImpl=fetch){
        if(!Array.isArray(rows)||!rows.length)throw new ApiError(503,'catalog_unavailable');
        return respond(200,{ready:true,database:'reachable'});
      }
+     if(req.url.startsWith('/v1/ai/')){if(!configured(c))return respond(503,{error:'database_credentials_missing'});return await gateway.handle(req,headers,respond,c)}
      if(req.url.startsWith('/v1/session/')){
-       return await handleSession({req,headers,respond,c,fetchImpl,isConfigured:configured(c),loadAccount:async (token,mutation)=>{
+       return await handleSession({req,headers,respond,c,fetchImpl,isConfigured:configured(c),onGameAuthorize:async token=>gateway.authorize(req,headers,await authenticate({headers:{authorization:'Bearer '+token}})),onLogout:()=>gateway.revoke(req,headers),loadAccount:async (token,mutation)=>{
          const user=await authenticate({headers:{authorization:'Bearer '+token}});
          await call('/rest/v1/rpc/corium_initialize_player',{privileged:true,method:'POST',body:{p_user_id:user.id,p_display_name:'Commander-'+user.id.slice(0,8)}});
          if(mutation){
@@ -77,6 +83,8 @@ export function createApp(c,fetchImpl=fetch){
      return respond(200,await readAccount(user));
    }catch(e){return respond(e instanceof ApiError?e.status:500,{error:e instanceof ApiError?e.message:'internal_error'})}
  });
+ const timer=setInterval(()=>ai.sweep(),50);timer.unref();server.on('close',()=>clearInterval(timer));
+ return server;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const server=createApp(configuration());server.requestTimeout=15000;server.headersTimeout=10000;
