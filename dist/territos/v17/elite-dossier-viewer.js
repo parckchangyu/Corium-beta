@@ -69,7 +69,7 @@ export async function mount(host,id){
    v.last=now;v.raf=requestAnimationFrame(render);
   };
   host.dataset.modelState='ready';host.dataset.modelKind=entry?'external':'legacy';host.dataset.modelSha=entry?.sha256||'';
-  status.textContent=entry?'실제 전투 모델':'기존 전투 모델';stage.classList.add('ready');v.raf=requestAnimationFrame(render);
+  status.textContent='';status.hidden=true;stage.classList.add('ready');v.raf=requestAnimationFrame(render);
  }catch(err){if(!v.closed){host.dataset.modelState='failed';status.textContent='모델을 불러오지 못했습니다.';console.warn('[Elite viewer]',err);release(v)}}
 }
 addEventListener('pagehide',close);

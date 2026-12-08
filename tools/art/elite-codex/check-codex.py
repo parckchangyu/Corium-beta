@@ -41,6 +41,12 @@ try:
    page.mouse.move(bounds["x"]+bounds["width"]*.3,bounds["y"]+bounds["height"]*.5);page.mouse.down();page.mouse.move(bounds["x"]+bounds["width"]*.7,bounds["y"]+bounds["height"]*.5,steps=5);page.mouse.up()
    c=float(stage.get_attribute("data-yaw"));assert abs(c-b)>.1,(b,c)
    assert page.locator(".eliteDossier .eliteBust,.eliteDossier .eliteIdentityPair,.eliteDossier img.eliteModelFallback").count()==0
+   assert page.locator(".eliteUnitCode").inner_text()==uid
+   assert page.locator(".eliteFactionLine .eliteOwnership svg").count()==1
+   assert page.locator(".eliteOwnership").get_attribute("aria-label") in ("보유","미보유")
+   assert not page.locator(".eliteOwnership").inner_text().strip()
+   assert not page.locator("[data-model-status]").is_visible()
+   assert page.locator(".eliteTokenDisplay figcaption").count()==0
    page.wait_for_function("document.querySelector('#sheetToken img')?.complete&&document.querySelector('#sheetToken img')?.naturalWidth>0")
    layout=page.evaluate("""()=>{
      const panel=document.querySelector('#menuPanel');panel.scrollTop=0;

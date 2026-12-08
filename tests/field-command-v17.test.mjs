@@ -458,7 +458,7 @@ test('enabled mines divide each side independently, within one worker, after tog
     for(let i=0;i<9;i++)spawnTrooper(0)`);
   assert.ok(r("loads(0).join()==='4,4,4'&&loads(1).join()==='1,1,1'&&miner.mine===old&&miner.progress===3"));
   r('setMineRoute(0,2,false)');assert.ok(r("loads(0).join()==='6,6,0'&&loads(1).join()==='1,1,1'"));
-  r("const loss=activeTroops(0).find(t=>!t.foreman&&t.mine===0);loss.x=loss.y=4;queueHit(null,activeTroops(1)[0],loss,999,'rifle')");
+  r("const loss=activeTroops(0).find(t=>!t.foreman&&t.mine===0),attacker=activeTroops(1).find(t=>!t.foreman);Object.assign(loss,{x:4,y:4});Object.assign(attacker,{x:5,y:4});state.mines=[];state.obstacles=[];queueHit(null,attacker,loss,999,'rifle')");
   assert.ok(r('balanced(0)&&loads(0)[2]===0'));
   r('setMineRoute(0,1,false)');assert.ok(r("loads(0).join()==='11,0,0'"));
   r('setMineRoute(0,2,true);setMineRoute(0,1,true);spawnTrooper(0)');
@@ -551,7 +551,7 @@ test('an unarmed foreman detours around enemies and deposits ore without phasing
 });
 test('one-HP foremen cross, finish mining and recover 30 percent of maximum HP on unloading',()=>{
   const run=engine();
-  run(`start();state.troops=state.troops.filter(t=>t.foreman);const [a,b]=state.troops;
+  run(`start();state.mines=[[2,2],[5,3],[3,5]];state.obstacles=[];state.mineSelection=[[true,false,false],[true,false,false]];state.troops=state.troops.filter(t=>t.foreman);const [a,b]=state.troops;a.mine=b.mine=0;
     Object.assign(a,{x:2,y:5,hp:1,carry:10,mode:'back'});
     Object.assign(b,{x:2,y:6,hp:1,carry:0,mode:'to',mine:0});
     troopStep(a,.72,new Map());troopStep(b,.72,new Map());`);
@@ -962,7 +962,7 @@ test('Cooperation reads all eight adjacent living allied elites, preserves base 
 test('Plunder attributes each simultaneous kill by aggregate damage and stable identity, including an explicit attack',()=>{
   const r=engine();
   r(`start();const pirate=makeCaptain('B01',0,3,1),other=makeCaptain('A01',0,3,0),miner=state.troops.find(t=>t.side===1&&!t.foreman);
-    Object.assign(miner,{x:3,y:3});state.factionBalance.black_comet.cargoRate=1;const process=(list,amount=13)=>{Object.assign(miner,{hp:10,carry:amount,fell:false});const wallet=state.corium[0];
+    Object.assign(miner,{x:3,y:3});state.mines=[];state.obstacles=[];state.factionBalance.black_comet.cargoRate=1;const process=(list,amount=13)=>{Object.assign(miner,{hp:10,carry:amount,fell:false});const wallet=state.corium[0];
       settleHits(list.map(([source,damage])=>({source,target:miner,damage,cue:'hit'})));return state.corium[0]-wallet};
     const shot=(amount)=>{Object.assign(miner,{hp:1,carry:amount,fell:false});const wallet=state.corium[0];
       strikeTrooper(pirate,miner,2);return state.corium[0]-wallet}`);
@@ -970,7 +970,8 @@ test('Plunder attributes each simultaneous kill by aggregate damage and stable i
   assert.equal(r('process([[pirate,7],[other,8]])'),0);
   assert.equal(r('process([[pirate,7],[other,7]])'),0);
   assert.equal(r('process([[other,7],[pirate,7]])'),0);
-  assert.equal(r('process([[state.troops[0],14]])'),0);
+  assert.equal(r('process([[state.troops.find(t=>!t.side&&!t.foreman),14]])'),0);
+  assert.equal(r('process([[state.troops[0],14]])'),0);assert.equal(r('miner.hp'),10);
   assert.equal(r('shot(0)'),0);assert.equal(r('shot(15)'),15);
   r('const money=state.corium[0];strikeTrooper(pirate,miner,100)');
   assert.equal(r('money===state.corium[0]'),true);
@@ -2148,7 +2149,7 @@ test('a move to the friendly base can queue withdrawal as its terminal numbered 
 });
 
 test('withdrawal queue follows the planned base, is cancellable and does not execute a blocked arrival',()=>{
-  const r=engine();r(`start();state.obstacles=[];state.mines=[];state.troops=[];const a=makeCaptain('U01',0,3,6),base={x:3,y:7};state.captains=[a];a.mov=3;state.hand=[]`);
+  const r=engine();r(`start();state.obstacles=[];state.mines=[];state.troops=[];const a=makeCaptain('U01',0,3,6),base={x:3,y:7};state.captains=[a];a.mov=3;state.hand=[];state.library=state.library.filter(id=>id!==a.id)`);
   assert.equal(r('planWithdraw(a)'),false);
   r('planMove(a,base);planWithdraw(a);cancelCommand(a,"withdraw")');assert.ok(r("a.commands.join()==='move'"));
   r('planWithdraw(a);cancelCommand(a,"move")');assert.ok(r('!a.commands.length&&!a.route.length'));

@@ -47,3 +47,11 @@
  .eliteModelTools button{min-height:28px;padding:3px 6px}
 }
 @media(max-width:620px) and (orientation:portrait){.eliteSheet.eliteDossier{grid-template-columns:1fr}.eliteDossier .eliteModelStage{height:clamp(220px,43dvh,360px)}}
+
+/* Dossier label polish: code only, ownership as a compact accessible seal. */
+.eliteModelTop .eliteUnitCode{letter-spacing:.17em;font-weight:700}
+.eliteFactionLine .eliteOwnership{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;width:17px;height:17px;margin-left:2px;border:1px solid #b1d5928c;border-radius:50%;background:#a9d46e18;color:#d6f2a0;vertical-align:middle}
+.eliteFactionLine .eliteOwnership.locked{border-color:#8098a57a;color:#9cabb4;background:#6a829319}
+.eliteOwnership svg{display:block;width:12px;height:12px;stroke-width:2}
+.eliteModelTools [data-model-status][hidden]{display:none!important}
+.eliteDossier .eliteTokenDisplay{align-self:center}
