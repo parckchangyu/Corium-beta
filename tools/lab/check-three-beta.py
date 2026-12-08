@@ -56,6 +56,17 @@ try:
       }
       return art;
     }""")
+    report["pixelActorLayer"]=page.evaluate("""()=>{
+      const p=CoriumThree.pixelLayerInfo();
+      if(!p||p.mode!=='selective-nearest-depth'||p.frames<1||p.scope.join(',')!=='elite,trooper,carrier'||p.terrain||p.ui||p.width>=p.world[0]||p.height>=p.world[1])throw Error('Selective pixel pass '+JSON.stringify(p));
+      const actors=CoriumThree.unitHudInfo();if(actors.length<6)throw Error('Missing troop HUD');
+      for(const h of actors.filter(x=>!x.hidden)){
+        if(h.rect.bottom>h.body.top-3.9)throw Error('HUD intersects actor body '+JSON.stringify(h));
+        if(h.bar&&h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9))throw Error('Icon intersects HP '+JSON.stringify(h));
+        if(h.foreman&&h.bar)throw Error('Foreman should use icon only');
+      }
+      return {pixel:p,actors};
+    }""")
     report["mineArt"]=page.evaluate("""()=>{
       const m=CoriumThree.mineInfo(),large=m.filter(x=>x.tier==='large'),small=m.filter(x=>x.tier==='small');
       if(large.length!==1||small.length!==2||large[0].yield!==20||small.some(x=>x.yield!==10||x.size[1]>=large[0].size[1]*.75||x.meshes>=large[0].meshes)||m.some(x=>x.size[0]>1.02||x.size[2]>1.02))throw Error('Mine model envelope '+JSON.stringify(m));
@@ -243,6 +254,11 @@ try:
       return {id,x:t.x,y:t.y,captains:state.captains.filter(u=>u.live).length};
     }""")
     page.wait_for_function("id=>state.captains.some(u=>u.live&&u.id===id)&&CoriumThree.state().actors===state.captains.filter(u=>u.live).length+state.troops.filter(u=>u.hp>0).length",arg=report["deployment"]["id"],timeout=20000)
+    report["eliteHud"]=page.evaluate("""()=>{
+      const rows=CoriumThree.unitHudInfo().filter(h=>!h.hidden&&h.id==='U01');
+      if(!rows.length||rows.some(h=>!h.bar||h.bar.y+h.bar.height>h.body.top-3.9||h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9)))throw Error('Elite bar intersects real mesh '+JSON.stringify(rows));
+      return rows;
+    }""")
     frame(page,"coastal-elite-deployed")
     # The real deployed elite's command portrait and clickable artifact must
     # point to the rendered asset whose model signature matches its live rig.

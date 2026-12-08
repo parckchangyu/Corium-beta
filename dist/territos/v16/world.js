@@ -251,6 +251,35 @@ const TerritosWorld = (() => {
     g.fillStyle='#b469cb';g.beginPath();g.moveTo(-4,0);g.lineTo(0,-5);g.lineTo(4,-1);g.lineTo(0,4);g.closePath();g.fill();
     g.fillStyle='#ffe1fc';g.fillRect(0,-3,2,3);g.restore();
   }
+  // The native actor provides a projected animated silhouette and one shared
+  // layout for health, commander status, and feedback. No legacy sprite offset.
+  function drawNativeUnitHud(g,u,h,time,trooper){
+    if(h.hidden)return;
+    g.save();g.lineJoin='round';g.lineCap='round';
+    const b=h.bar;
+    if(b){
+      const ratio=v=>Math.max(0,Math.min(1,Number(v)||0));
+      const hp=trooper?ratio(u.hp/u.maxhp):ratio(u.curhp/u.hp);
+      g.fillStyle='#11212beb';g.fillRect(b.x-1.5,b.y-1.5,b.width+3,b.height+3);
+      if(!trooper){g.fillStyle='#e2e9b7';g.fillRect(b.x,b.y,b.width*ratio((u.displayhp??u.curhp)/u.hp),b.height)}
+      g.fillStyle=teamColors[u.side];g.fillRect(b.x,b.y,b.width*hp,b.height);
+    }
+    for(const a of h.icons){
+      g.save();g.translate(a.x,a.y);g.strokeStyle='#17252d';g.fillStyle=a.color;
+      if(a.kind==='crown'){
+        const k=a.size/13;g.scale(k,k);g.beginPath();g.moveTo(-5,-3);g.lineTo(-2,0);g.lineTo(0,-4);g.lineTo(2,0);g.lineTo(5,-3);g.lineTo(4,3);g.lineTo(-4,3);g.closePath();g.lineWidth=2;g.stroke();g.fill();
+      }else if(a.kind==='foreman'){
+        const k=a.size/13;g.scale(k,k);g.beginPath();for(const y of [-2,2]){g.moveTo(-4,y+2);g.lineTo(0,y-2);g.lineTo(4,y+2)}g.lineWidth=3;g.stroke();g.strokeStyle=a.color;g.lineWidth=1.6;g.stroke();
+      }else{
+        g.font='bold '+a.size+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=2.7;g.strokeText(a.text,0,0);g.fillText(a.text,0,0);
+      }
+      g.restore();
+    }
+    if(h.note){
+      const n=h.note;g.font='bold '+n.size+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle=n.color||'#ffe3a2';g.strokeText(n.text,n.x,n.y);g.fillText(n.text,n.x,n.y);
+    }
+    g.restore();
+  }
   function stampUnit(g,e,u,time,trooper,showcase,ownFaction,enemyFaction) {
     const now=time, pose=showcase?u:CombatArt.position(u,now);
     const moving=!showcase && pose.moving;
@@ -346,6 +375,7 @@ const TerritosWorld = (() => {
       if(displaced)g.restore();
       if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
     },drawOverlay(){
+      if(!showcase){const native=globalThis.CoriumThree?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper);return;}}
       if(!showcase){
         const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
         if(note){
@@ -457,7 +487,7 @@ const TerritosWorld = (() => {
     g.save();g.textAlign='center';g.lineJoin='round';g.lineWidth=3;
     g.font='bold '+Math.max(13,15*s)+'px system-ui';
     for(const cp of scene.captains){
-      if(!cp.live||cp.side!==0)continue;
+      if(!cp.live||cp.side!==0||globalThis.CoriumThree?.unitHud?.(cp))continue;
       const age=time-cp.entryAt,pos=CombatArt.position(cp,time);
       const p=!e.reduced&&age>=0&&age<.58&&!cp.strike&&!cp.impact&&cp.stepAt==null
         ?passagePoint(e,cp,time,true,age):e.point(pos.x,pos.y);
@@ -928,8 +958,9 @@ const TerritosWorld = (() => {
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
         const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;
         const p=CombatArt.foot(e,pos.x,pos.y,unit.id?null:unit.lane);
-        let y=p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s-(e.reduced?0:age*17);
-        const x=p.x+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
+        const native=globalThis.CoriumThree?.unitHud?.(unit);
+        let y=(native&&!native.hidden?native.rect.top-4:p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s)-(e.reduced?0:age*17);
+        const x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
         g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
         const size=Math.max(11,(unit.id?14:11)*s);
         g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
