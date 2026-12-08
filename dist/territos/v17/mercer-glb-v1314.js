@@ -2,17 +2,31 @@
 import {createUnitArt as createLegacyUnitArt} from './unit-art-v1313.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-const SIGNATURE='a1a0ac81512bb693', SHA='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000';
+const SIGNATURE='130c86d7c633ad00', SHA='130c86d7c633ad0071b0969689bf2f59fabcbf9b42a4d1a6817208c7d1a9a318';
 const FILE='U01-mercer-face-detail.glb';
 const clips=['idle','walk','attack','guard','hit','dodge'];
 const bounded=(x,n)=>Math.min(Math.max(0,x),Math.max(0,n-0.00001));
+async function verifiedBytes(url){
+  const response=await fetch(url,{cache:'force-cache'});
+  if(!response.ok)throw Error('Mercer GLB HTTP '+response.status);
+  const bytes=await response.arrayBuffer();
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  if(Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('')!==SHA)throw Error('Mercer GLB digest mismatch');
+  return bytes;
+}
+
 export async function loadMercerArt(T,catalog,root=new URL('./',import.meta.url)){
   const legacy=createLegacyUnitArt(T,catalog);
   const url=new URL(FILE,root);url.searchParams.set('sha',SHA);
-  const response=await fetch(url);if(!response.ok)throw Error('Mercer GLB HTTP '+response.status);
-  const bytes=await response.arrayBuffer();
-  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
-  if(actual!==SHA)throw Error('Mercer GLB digest mismatch');
+  // Same-origin skill frames reuse the parent download. GPU objects stay in their renderer.
+  const host=window.frameElement ? window.parent : window;
+  const cache=host.coriumModelDownloads ??= new Map();
+  if(!cache.has(url.href))cache.set(url.href,verifiedBytes(url).catch(error=>{
+    cache.delete(url.href);
+    throw error;
+  }));
+  const shared=await cache.get(url.href);
+  const bytes=shared instanceof ArrayBuffer ? shared : new Uint8Array(shared).slice().buffer;
   const gltf=await new GLTFLoader().parseAsync(bytes,new URL('./',url).href);
   const motions=new Map(gltf.animations.map(c=>[c.name,c]));
   const meshes=[];gltf.scene.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
@@ -48,25 +62,26 @@ export async function loadMercerArt(T,catalog,root=new URL('./',import.meta.url)
     if(m.clip!==name){m.mixer.stopAllAction();m.action=m.mixer.clipAction(c);m.action.reset().setLoop(T.LoopRepeat,Infinity).play();m.clip=name}
     m.mixer.setTime(bounded(t,c.duration));row.g.userData.unitArt.motion=name;
   }
-  function animate(row,u,p,time,reduced,showcase){
+  function animate(row,u,p,time,reduced,showcase,battle){
     if(!row.mercer)return legacy.animate(row,u,p,time,reduced,showcase);
     row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
     const strike=time-(u.strike?.at??-Infinity),hit=time-(u.impact?.at??-Infinity);
-    const guard=u.commands?.[u.actionIndex]==='guard'&&!showcase;
-    // Dodge is selected only by an explicit confirmed evade cue. The damage flash u.dodge is NOT a dodge event.
-    const evade=u.feedback?.text==='완전 회피'?time-u.feedback.at:Infinity;
+    const guard=battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard'&&!showcase;
+    const release=u.deployment==null?null:battle?.skillCues?.findLast(cue=>
+      cue.effect==='evade'&&cue.phase==='release'&&cue.caster===u.deployment&&cue.side===u.side);
+    const evade=time-(release?.at??-Infinity);
     let name='idle',t=time;
     if(!reduced){
       if(evade>=0&&evade<.36){name='dodge';t=evade}
       else if(hit>=0&&hit<.22){name='hit';t=hit}
       else if(strike>=0&&strike<.38){name='attack';t=strike}
       else if(p.moving){name='walk';t=time%.60}
-      else if(guard){name='guard';t=.35}
+      else if(guard){name='guard';t=u.actionAt==null?.35:Math.max(0,battle.time-u.actionAt)}
       else t=time%2.4;
     }else t=0;
     pose(row,name,t);row.cargo.visible=!!u.carry;row.outline.visible=!showcase;
   }
   function disposeRow(row){if(!row.mercer)return;const m=row.mercer;m.mixer.stopAllAction();m.mixer.uncacheRoot(m.scene);m.mesh.skeleton.dispose()}
-  function dispose(){legacy.dispose();source.geometry.dispose();source.material.dispose();map.dispose();source.skeleton.dispose()}
+  function dispose(){legacy.dispose();source.geometry.dispose();source.material.dispose();map.dispose();map.source.data.close?.();source.skeleton.dispose()}
   return {...legacy,instantiate,animate,pose,disposeRow,dispose,info:()=>legacy.info().map(a=>a.id==='U01'?{...mercerInfo()}:a),mercer:meta};
 }

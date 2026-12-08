@@ -177,7 +177,7 @@ try:
             full=decode(page.evaluate('id=>window.unitArtRender(id,"full")',id))
             assert entry['revision']==catalog['revision'] and entry['weapon']==u['design']['weapon'] and entry['gear']==u['design']['gear']
             if id=='U01':
-                assert entry['sourceSha256']=='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000' and entry['triangles']==18718 and entry['bones']==6 and entry['texture']==[1024,1024]
+                assert entry['sourceSha256']=='130c86d7c633ad0071b0969689bf2f59fabcbf9b42a4d1a6817208c7d1a9a318' and entry['triangles']==18718 and entry['bones']==6 and entry['texture']==[1024,1024]
             else:
                 assert 6.35<=entry['anatomy']['headUnits']<=6.9 and .42<=entry['anatomy']['legRatio']<=.44, id
             if id.startswith('T-'):

@@ -714,7 +714,7 @@ globalThis.CoriumThree=(()=>{
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
       row.faced=true;
-      unitArt.animate(row,u,p,time,e.reduced,showcase);
+      unitArt.animate(row,u,p,time,e.reduced,showcase,current);
     }
   }
   // A second, visual-only micro-prop layer. No gameplay registrations,

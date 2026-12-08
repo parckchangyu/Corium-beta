@@ -72,7 +72,7 @@ try:
     }""")
     report["unitArt"]=page.evaluate("""async()=>{
       const designs=CoriumThree.unitArtInfo(),byId=new Map(designs.map(a=>[a.id,a]));
-      if(designs.length!==63||new Set(designs.map(a=>a.signature)).size!==63||designs.some(a=>a.revision!=='unit-v1313'||(a.id==='U01'?a.sourceSha256!=='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000'||a.triangles!==18718||a.bones!==6||a.texture.join(',')!=='1024,1024':a.triangles>14500||a.anatomy.headUnits<6.35||a.anatomy.headUnits>6.9||a.anatomy.legRatio<.42||a.anatomy.legRatio>.44)))throw Error('Native unit design set');
+      if(designs.length!==63||new Set(designs.map(a=>a.signature)).size!==63||designs.some(a=>a.revision!=='unit-v1313'||(a.id==='U01'?a.sourceSha256!=='130c86d7c633ad0071b0969689bf2f59fabcbf9b42a4d1a6817208c7d1a9a318'||a.triangles!==18718||a.bones!==6||a.texture.join(',')!=='1024,1024':a.triangles>14500||a.anatomy.headUnits<6.35||a.anatomy.headUnits>6.9||a.anatomy.legRatio<.42||a.anatomy.legRatio>.44)))throw Error('Native unit design set');
       const assets=await fetch('./assets/three/unit-art-manifest-v1313.json').then(r=>r.json());
       if(!assets.passed||assets.unchangedModels!==60||assets.signaturePilot.join(',')!=='U01,B08,A01'||Object.keys(assets.units).length!==60||Object.keys(assets.troopers).length!==3)throw Error('Unit asset pack missing');
       for(const u of UNITS){
@@ -95,7 +95,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.313 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.314 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:210,B14:245,A14:185};if(UNITS.length!==60||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -194,7 +194,7 @@ try:
       const sc={...state,teams:['union','black_comet'],site:[0,2],voyages:[],captains:units,troops:[],skillCues:[],passiveCues:[],fallen:[],zones:[],damageCues:new Map(),deliveryCues:[]};
       const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.70,dx:0,dy:0},state.elapsed));
       if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,true,[]))throw Error('Signature hero stage render');
-      const rows=CoriumThree.actorInfo();if(rows.length!==3||rows.some(u=>!u.sculpt)||rows.find(u=>u.id==='U01')?.sourceSha256!=='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000')throw Error('Signature hero actor binding');
+      const rows=CoriumThree.actorInfo();if(rows.length!==3||rows.some(u=>!u.sculpt)||rows.find(u=>u.id==='U01')?.sourceSha256!=='130c86d7c633ad0071b0969689bf2f59fabcbf9b42a4d1a6817208c7d1a9a318')throw Error('Signature hero actor binding');
       window.__signatureReview=cv;
     }""")
     page.locator("#signatureReview canvas.corium-three-world").screenshot(path=out/"unit-reboot-stage1.png",timeout=45000)
@@ -231,7 +231,7 @@ try:
     # Test real deployment (the unchanged simulation creates a live unit).
     report["deployment"]=page.evaluate("""()=>{
       if(state.phase!=='command')commandStart();
-      const id=state.hand.find(id=>deployCost(0,id)<=state.corium[0]);
+      const id='U01'; state.hand=[id,...state.hand.filter(other=>other!==id)]; state.corium[0]=Math.max(state.corium[0],deployCost(0,id));
       const t=border(state.site[0]).find(t=>deploymentCell(0,t));
       if(!id||!t||!deployElite(0,id,t))throw Error('Unable to deploy an affordable elite');
       return {id,x:t.x,y:t.y,captains:state.captains.filter(u=>u.live).length};
