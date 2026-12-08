@@ -4,8 +4,12 @@ export async function loadUnionCarrier(T,root){
  const response=await fetch(new URL('carrier-glb-manifest.json',root),{cache:'no-cache'});
  if(response.status===404)return null;
  if(!response.ok)throw Error('Carrier manifest HTTP '+response.status);
- const cfg=await response.json(),spec=cfg.models?.find(x=>x.id==='union');
- if(cfg.schema!==1||!spec||spec.file!=='carriers/union.glb'||!/^[0-9a-f]{64}$/.test(spec.sha256)||!Number.isFinite(spec.yaw)||spec.length<2||spec.length>3.8)throw Error('Union carrier manifest');
+ const cfg=await response.json();
+ if(cfg.schema!==1||!Array.isArray(cfg.models))throw Error('Carrier manifest schema');
+ // An explicit empty registry selects the legacy carrier without a missing-file request.
+ const spec=cfg.models.find(x=>x.id==='union');
+ if(!spec)return null;
+ if(spec.file!=='carriers/union.glb'||!/^[0-9a-f]{64}$/.test(spec.sha256)||!Number.isFinite(spec.yaw)||spec.length<2||spec.length>3.8)throw Error('Union carrier manifest');
  const rr=await fetch(new URL(spec.file+'?sha='+spec.sha256,root));
  if(!rr.ok)throw Error('Carrier GLB HTTP '+rr.status);
  const bytes=await rr.arrayBuffer(),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');

@@ -73,7 +73,10 @@ jobs:
           cp "$m" "$RUNNER_TEMP/actual-elite-glb-manifest.json"
           jq '.models=[]' "$m" > "$m.tmp"
           mv "$m.tmp" "$m"
-          mv "$RUNNER_TEMP/three-player/assets/three/carrier-glb-manifest.json" "$RUNNER_TEMP/actual-carrier-glb-manifest.json"
+          carrier="$RUNNER_TEMP/three-player/assets/three/carrier-glb-manifest.json"
+          cp "$carrier" "$RUNNER_TEMP/actual-carrier-glb-manifest.json"
+          jq '.models=[]' "$carrier" > "$carrier.tmp"
+          mv "$carrier.tmp" "$carrier"
       - name: Verify legacy fallback Mercer GLB, existing unit models and original portrait/token pairs
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1313.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
@@ -97,6 +100,7 @@ jobs:
           m="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           cp "$RUNNER_TEMP/actual-elite-glb-manifest.json" "$m"
           cp "$RUNNER_TEMP/actual-carrier-glb-manifest.json" "$RUNNER_TEMP/three-player/assets/three/carrier-glb-manifest.json"
+          cmp "$RUNNER_TEMP/actual-carrier-glb-manifest.json" "$RUNNER_TEMP/three-player/assets/three/carrier-glb-manifest.json"
           if jq -e '.models | any(.id == "U01")' "$m" >/dev/null; then
             "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-external-elite-events.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/u01-field-evidence" --approved
             cmp "$m" "$RUNNER_TEMP/actual-elite-glb-manifest.json"
