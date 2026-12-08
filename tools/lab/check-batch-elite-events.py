@@ -50,7 +50,12 @@ try:
           function requireMotion(n,side=0){const poses=paint();observations[n]=poses;if(poses[side]!==n)throw Error(n+': '+JSON.stringify(poses));}
           if(!planMove(a,{x:3,y:3})||!planAttack(a,b,b))throw Error('Cannot schedule move/attack');
           const guardScheduled=planGuard(b);
+          if(!guardScheduled)throw Error('Cannot schedule guard on unobstructed test field');
           phaseAction();
+          // Before any tick can trigger an intercept or hit (higher-priority
+          // motion), sample the actual scheduled guard command at phase entry.
+          const phaseEntry=paint();
+          if(phaseEntry[1]==='guard')observations.guard=phaseEntry;
           for(let i=0;i<190&&!observations.attack;i++){
             tick(BATTLE_STEP);
             const poses=paint();
@@ -59,11 +64,8 @@ try:
             if(poses[0]==='attack')observations.attack=poses;
           }
           if(!observations.walk||!observations.attack)throw Error(JSON.stringify(observations));
-          if(guardScheduled&&!observations.guard)throw Error('Scheduled guard missing');
+          if(!observations.guard)throw Error('Scheduled guard missing at phase entry or during action: '+JSON.stringify({phaseEntry,observations,commands:b.commands,actionIndex:b.actionIndex}));
           const clear=()=>{state.elapsed+=1.5;state.phase='action';state.skillCues=[];state.castQueue=[];state.cooldowns={};for(const u of [a,b]){u.stepAt=null;u.strike=null;u.impact=null;u.entryAt=null;u.healedAt=null;u.commands=[];u.route=[];u.order=null;u.mode=null;}};
-          if(!observations.guard){
-            clear();b.commands=['guard'];b.actionIndex=0;b.actionAt=state.time;requireMotion('guard',1);
-          }
           clear();animateStrike(b,a);requireMotion('hit');
           clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
           clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');
@@ -91,7 +93,7 @@ try:
           if(!withdrawElite(0,r))throw Error('Withdrawal command rejected');requireMotion('retreat');
           state.elapsed+=.65;if(CoriumThree.actorInfo().length===0)throw Error('Unexpected empty field');
           const after=paint();if(after.includes('retreat'))throw Error('Retired actor retained');
-          return {observations,after,field:CoriumThree.state(),scope:'actual commands and controlled guard (if not schedulable), prediction/deployment/death presentation cues; temporary C07 grant, roster restored'};
+          return {observations,after,field:CoriumThree.state(),scope:'actual guard sampled at phase entry before intercept/hit; actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant, roster restored'};
         }""".replace("U01",unit))
         pg.screenshot(path=str(out/f"{unit}-field-review.png"))
         data.update(errors=errors,sha256=sha,approved=approved,deployed=False)
