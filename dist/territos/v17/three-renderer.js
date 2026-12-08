@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let T,unitArt,raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
+  let T,unitArt,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
@@ -35,6 +35,9 @@ globalThis.CoriumThree=(()=>{
       const [{loadEliteArt},unitPlan]=await Promise.all([import(new URL('elite-glb-loader-v1.js',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
+        try{const mod=await import(new URL('union-carrier.js',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
+        catch(err){carrierLoadState='fallback';console.warn('[CORIUM UNION CARRIER]',err);}
+
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1306.png',root).href),
@@ -613,6 +616,7 @@ globalThis.CoriumThree=(()=>{
     const asset=B.finish(carrierStyles[id]);carrierAssets.set(id,asset);return asset;
   }
   function shipModel(faction){
+    if(faction==='union'&&externalUnion)return externalUnion.instantiate();
     const asset=carrierAsset(faction),g=new T.Group();g.name=asset.meta.id;g.userData.carrierArt=CARRIER_ART_REV;
     const solid=new T.Mesh(asset.geometry[0],new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
     const glow=new T.Mesh(asset.geometry[1],new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
@@ -626,7 +630,7 @@ globalThis.CoriumThree=(()=>{
   const COAST_HULL_GAP=.12,COAST_HULL_SCALE=.86;
   function localShipCorners(faction){
     if(carrierBounds.has(faction))return carrierBounds.get(faction);
-    const b=carrierAsset(faction).bounds,corners=[];
+    const b=faction==='union'&&externalUnion?externalUnion.bounds:carrierAsset(faction).bounds,corners=[];
     for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])corners.push(new T.Vector3(x,y,z));
     carrierBounds.set(faction,corners);return corners;
   }
@@ -637,19 +641,20 @@ globalThis.CoriumThree=(()=>{
     return half(a).concat(half(a.slice().reverse()));
   }
   function carrierVisual(e,side,p){
-    if(!T||e.stage!==1||e.preview||!e.master)return p;
+    if(!T||e.preview||((e.stage!==1||!e.master)&&!(e.state.teams[side]==='union'&&externalUnion)))return p;
     let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
     if(cached[side])return cached[side];
     const faction=e.state.teams[side],base=e.plane(p.wx,p.wy),delta=unprojectDelta(e,p.x-base.x,0);
     const radialX=p.wx-3.5,radialZ=p.wy-3.5,len=Math.hypot(radialX,radialZ)||1;
     const nx=radialX/len,nz=radialZ/len;
     const sink=e.state.carrierHP?.[side]<=0?clamp((e.time-e.state.elapsed)/1.15):0;
-    const bob=e.reduced?0:Math.sin(e.time*1.7+side)*.035;
+    const flight=faction==='union'&&externalUnion&&unionFlight?unionFlight(e,side,p):null;
+    const bob=e.reduced?0:Math.sin(e.time*(flight?1.45:1.7)+side)*(flight?.phase==='docked'?.024:.035);
     const originalY=(base.y-p.y)/e.scale/HEIGHT+.12;
     // Less excessive hover on the coastal stage, but retain transit lift.
-    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48;
+    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48+(flight?.lift||0);
     let x=radialX+delta.x,z=radialZ+delta.y;
-    const rotation=[sink*.22,Math.atan2(radialX,radialZ)+Math.PI/2,p.roll||0],euler=new T.Euler(...rotation);
+    const rotation=[sink*.22+(flight?.pitch||0),Math.atan2(radialX,radialZ)+Math.PI/2,(p.roll||0)+(flight?.roll||0)],euler=new T.Euler(...rotation);
     const corners=localShipCorners(faction).map(v=>v.clone().multiplyScalar(COAST_HULL_SCALE).applyEuler(euler));
     // Convert the projection of the *entire* bounding volume onto the exact
     // board datum, using the same inverse projection as tactical picking.
@@ -669,7 +674,7 @@ globalThis.CoriumThree=(()=>{
     const screen=corners.map(v=>{const q=e.plane(x+v.x+3.5,z+v.z+3.5);return {x:q.x,y:q.y-(y+v.y)*HEIGHT*e.scale}});
     const hull=convexHull(screen),anchor=e.plane(x+3.5,z+3.5);
     const pose={...p,logicalWx:p.wx,logicalWy:p.wy,wx:x+3.5,wy:z+3.5,x:anchor.x,y:anchor.y-y*HEIGHT*e.scale,
-      visual:{x,y,z,scale:COAST_HULL_SCALE,rotation,hull,clearance,push,footprint:points,side,faction}};
+      visual:{x,y,z,scale:COAST_HULL_SCALE,rotation,hull,clearance,push,footprint:points,side,faction,flight}};
     cached[side]=pose;return pose;
   }
   function carrierHit(p,x,y){
@@ -685,7 +690,7 @@ globalThis.CoriumThree=(()=>{
       if(!row||row.faction!==faction){if(row)freeObject(row.g);const g=shipModel(faction);i.actors.add(g);row=i.ships[side]={g,faction}}
       const p=TerritosWorld.pose(e,side);row.visual=p.visual||null;
       const pulse=e.reduced?.92:faction==='black_comet'?.85+.12*Math.sin(time*row.g.userData.pulse+side)+.03*Math.sin(time*12.8):.91+.09*Math.sin(time*row.g.userData.pulse+side);
-      row.g.userData.glow.color.setScalar(clamp(pulse+.08*(p.thrust||0),.7,1));
+      if(row.g.userData.glow)row.g.userData.glow.color.setScalar(clamp(pulse+.08*(p.thrust||0),.7,1));
       if(p.visual){const v=p.visual;row.g.position.set(v.x,v.y,v.z);row.g.rotation.set(...v.rotation);row.g.scale.setScalar(v.scale);continue}
       row.g.scale.setScalar(1);const base=e.plane(p.wx,p.wy);
       const offset=unprojectDelta(e,p.x-base.x,0),sink=!showcase&&current.carrierHP?.[side]<=0?clamp((time-current.elapsed)/1.15):0;
@@ -722,12 +727,17 @@ globalThis.CoriumThree=(()=>{
       // Do not derive elite launch heading from player/enemy or camera angle.
       if(fieldElite&&!row.spawnFacing&&Number.isFinite(u.entryAt)&&age>=0&&u.stepAt==null&&(!row.faced||age<.70)){
         const h=TerritosWorld.pose(e,u.side),dx=u.x-h.wx,dz=u.y-h.wy;
-        if(Math.hypot(dx,dz)>.001)row.spawnFacing={yaw:Math.atan2(dx,dz),wx:h.wx,wy:h.wy,at:u.entryAt,released:false};
+        const hullTop=h.visual&&faction==='union'&&externalUnion?h.visual.y+externalUnion.bounds.max.y*h.visual.scale:q.y+1.15;
+        const dropHeight=faction==='union'?Math.max(1.38,hullTop-q.y+.14):0;
+        if(Math.hypot(dx,dz)>.001)row.spawnFacing={yaw:Math.atan2(dx,dz),wx:h.wx,wy:h.wy,at:u.entryAt,released:false,dropHeight};
       }
       const heading=row.spawnFacing,launch=fieldElite&&heading&&age>=0&&age<.70&&u.stepAt==null;
       if(launch&&!e.reduced&&age<.58){
-        const t=smooth(age/.58);q.x=(heading.wx-3.5)*(1-t)+q.x*t;q.z=(heading.wy-3.5)*(1-t)+q.z*t;q.y+=Math.sin(t*Math.PI)*.15;
+        const u=clamp(age/.58),t=smooth(u);q.x=(heading.wx-3.5)*(1-t)+q.x*t;q.z=(heading.wy-3.5)*(1-t)+q.z*t;
+        const lift=heading.dropHeight>0?heading.dropHeight*(1-smooth((u-.06)/.94))+.08*Math.sin(Math.PI*u):Math.sin(t*Math.PI)*.15;
+        q.y+=lift;row.g.userData.dropHeight=heading.dropHeight>0?lift:0;
       }
+      if(!launch||e.reduced||age>=.58)row.g.userData.dropHeight=0;
       row.g.position.copy(q);const from=troop?{x:u.ix,y:u.iy}:{x:u.sx,y:u.sy};
       const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
       const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45);
@@ -742,6 +752,7 @@ globalThis.CoriumThree=(()=>{
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
       row.faced=true;
       unitArt.animate(row,u,p,time,e.reduced,showcase,current);
+      if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08);
     }
   }
   // A second, visual-only micro-prop layer. No gameplay registrations,
@@ -1007,6 +1018,57 @@ globalThis.CoriumThree=(()=>{
       if(age>=0&&age<1){pulse(i,p,0xffab70,.4+age*.8,1-age);if(hit?.from)beam(i,point(hit.from.x,hit.from.y,.42),p,0xffcb8e,.025,(1-age)*.7)}
       if(current.carrierHP?.[side]===0&&current.phase==='ended'){const t=clamp((time-current.elapsed)/.8);for(let n=0;n<10;n++){const a=n*2.4;spark(i,p.clone().add(new T.Vector3(Math.cos(a)*t,Math.sin(t*Math.PI)*.7,Math.sin(a)*t)),0xffbf77,.07*(1-t),1-t)}}
     }
+    // Union-specific presentation: the fused hull stays intact. Thruster glow,
+    // braking wash and the fast drop are external, pooled visual effects.
+    if(!e.preview&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+      for(const side of [0,1]){
+        const row=i.ships[side],g=row?.g,v=row?.visual,f=v?.flight;
+        if(!g?.userData.externalCarrier||!f)continue;
+        g.updateMatrixWorld(true);
+        const glow=0x8edfff,thrust=f.thrust||0;
+        if(thrust>.035){
+          // Four rear nozzles from the inspected hull; normalized -Z is aft.
+          for(const x of [-.59,.59])for(const y of [-.18,.12]){
+            const a=g.localToWorld(new T.Vector3(x,y,-1.42)),b=g.localToWorld(new T.Vector3(x,y,-1.63-.55*thrust));
+            beam(i,a,b,glow,.050+.04*thrust,.50+.35*thrust);
+            spark(i,a,0xd7f6ff,.075,.75);
+          }
+        }
+        if(f.phase==='brake'||f.phase==='settle'){
+          const power=f.phase==='brake'?Math.max(.20,thrust):f.settle;
+          for(const x of [-.46,.46])for(const z of [-.75,.75]){
+            const a=g.localToWorld(new T.Vector3(x,-.48,z)),b=a.clone().add(new T.Vector3(0,-.33-.32*power,0));
+            beam(i,a,b,glow,.055,.48*power);
+          }
+          pulse(i,g.position.clone().add(new T.Vector3(0,-.60,0)),glow,.52+.35*(1-power),.32*power);
+        }
+      }
+      for(const [u,row] of i.actorsByUnit){
+        const h=row.spawnFacing,age=time-(u.entryAt??-100);
+        if(!u.id||u.faction!=='union'||!h||!h.dropHeight||u.stepAt!=null||u.live===false||age<0||age>.95)continue;
+        const ground=pos(e,u.x,u.y,.022),a=row.g.position;
+        if(age<.58){
+          const power=clamp(age/.58),lift=row.g.userData.dropHeight||0;
+          pulse(i,ground,0x79cdea,.20+.15*power,.20+.40*power);
+          if(lift>.10&&age>.05){
+            // Pale white-blue wake behind the descending body, not a giant opaque beam.
+            for(const x of [-.12,.12]){
+              const b=a.clone().add(new T.Vector3(x,.60,0)),c=b.clone().add(new T.Vector3(0,.30+.45*power,0));
+              beam(i,b,c,0x9ee7ff,.022,.55*power);
+            }
+            if(age>.30){for(const x of [-.13,.13]){
+              const b=a.clone().add(new T.Vector3(x,.06,0)),c=b.clone().add(new T.Vector3(0,-Math.min(.28,lift),0));
+              beam(i,b,c,0xc5f3ff,.045,.85);
+            }}
+          }
+        }else{
+          const t=clamp((age-.58)/.37),op=1-t;
+          pulse(i,ground,0x9ae8ff,.20+.58*t,.82*op);
+          pulse(i,ground,0xe7f9ff,.10+.31*t,.65*op);
+          for(let j=0;j<7;j++){const angle=j*2.4,r=.13+.46*t;spark(i,ground.clone().add(new T.Vector3(Math.cos(angle)*r,.04+Math.sin(t*Math.PI)*.12,Math.sin(angle)*r)),j%2?0x7d9da8:0xcde8ee,.026+.03*op,.47*op)}
+        }
+      }
+    }
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
   const GRID_TONES=Object.freeze({
@@ -1074,17 +1136,17 @@ globalThis.CoriumThree=(()=>{
       const world=p.map(q=>{const d=unprojectDelta(e,0,-q.y*HEIGHT*e.scale);return {x:q.x+d.x,z:q.z+d.y}});
       const clearance=Math.max(...[1,-1].flatMap(sign=>[Math.min(...world.map(q=>q.x*sign))-4,Math.min(...world.map(q=>q.z*sign))-4]));
       const hull=convexHull(p.map(q=>{const a=q.clone().project(i.camera);return {x:(a.x+1)*i.w/2,y:(1-a.y)*i.h/2}}));
-      rows.push({side:v.side,faction:row.faction,art:row.g.userData.carrierArt,clearance,expected:v.clearance,push:v.push,scale:v.scale,hull,center:{x:v.x,y:v.y,z:v.z}});
+      rows.push({side:v.side,faction:row.faction,art:row.g.userData.carrierArt,sourceSha256:row.g.userData.sourceSha256??null,external:!!row.g.userData.externalCarrier,flight:v.flight,rotation:v.rotation,clearance,expected:v.clearance,push:v.push,scale:v.scale,hull,center:{x:v.x,y:v.y,z:v.z}});
     }
     return rows;
   }
-  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
+  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(f==='union'&&externalUnion)return [f,externalUnion.info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
-  function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,scale:r.scale})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale})):[]}
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);for(const row of i.actorsByUnit.values())unitArt.disposeRow?.(row);i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
-  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo});
 })();
