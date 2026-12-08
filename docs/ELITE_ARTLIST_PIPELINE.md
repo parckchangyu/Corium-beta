@@ -22,3 +22,8 @@
 ## 자동 프롬프트
 `node tools/art/generate-artlist-prompts.mjs U01` 또는 `--all` (60명 JSON, 비용 없음).
 첫 대상 U01 머서, 이후 B08 성깔/A01 아르바녹. 세 유닛 프롬프트는 `design/prompts/artlist-elites/`에 보관. 이전 Blender 모델링 실험 브랜치는 삭제 대신 보존하고 사용 중단.
+
+## 신규 모션 제작 표준 (2026-12-08 확장)
+- 신규 Artlist 엘리트의 후보 GLB는 공통 13 클립 `idle`, `walk`, `attack`, `guard`, `hit`, `dodge`, `critical`, `heal`, `death`, `deploy`, `retreat`, `cast`, `skill`을 제작한다. 병과·무기·스킬별 고유 모션은 이후 추가한다. 기존 v1.314의 6 클립은 구형 호환 규격이며 13 클립 인게임 연결 완료를 뜻하지 않는다.
+- U01 업로드 원본은 `source-assets/three/elites/U01.glb`에서 절대 덮어쓰지 않는다. `tools/art/elite-intake/rig-u01.py`로 별도 후보 GLB를 생성하며 삼각형, UV, 3개 원본 텍스처와 원본 바이너리를 보존하고 +X 정면을 +Z로 보정한다. 15개 관절과 장비 웨이트는 U01의 실제 형상에 맞춘 초기 리깅이며 다른 유닛에 그대로 복제하지 않는다.
+- `.github/workflows/elite-rig-review.yml`은 실제 GLB 13종 움직임·원본 대기 형태·독립 스켈레톤·지면 접촉·변형을 검수하고 결과물을 제공한다. 외형 승인 및 실제 13종 이벤트 연결, 캐릭터별 모션 검수, 모바일 성능 확인을 마치기 전에는 승인 목록/main/배포를 변경하지 않는다. 기존 원본·후처리본의 별도 보관 및 승인 해시 규격은 최종 통합 시 갱신한다.
