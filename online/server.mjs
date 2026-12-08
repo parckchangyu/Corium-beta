@@ -1,10 +1,13 @@
 import http from 'node:http';
 import {pathToFileURL} from 'node:url';
+import {readFileSync} from 'node:fs';
+const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']]]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABLES={profile:'player_profiles',wallet:'player_wallets',elites:'player_elites',squads:'player_squads',members:'squad_members',campaign:'campaign_progress',archive:'player_archive'};
 class ApiError extends Error{constructor(status,code){super(code);this.status=status}}
-export function configuration(env=process.env){return {url:env.SUPABASE_URL||'',publishable:env.SUPABASE_PUBLISHABLE_KEY||'',secret:env.SUPABASE_SECRET_KEY||'',origin:env.CORIUM_ALLOWED_ORIGIN||''}}
-export function configured(c){try{const u=new URL(c.url);return u.protocol==='https:'&&u.hostname.endsWith('.supabase.co')&&u.origin===c.url&&c.publishable.startsWith('sb_publishable_')&&c.secret.startsWith('sb_secret_')}catch{return false}}
+export function configuration(env=process.env){return {url:env.SUPABASE_URL||'',publishable:env.SUPABASE_PUBLISHABLE_KEY||'',secret:env.SUPABASE_SECRET_KEY||'',origin:env.CORIUM_ALLOWED_ORIGIN||'',appOrigin:env.RENDER_EXTERNAL_URL||env.CORIUM_PUBLIC_ORIGIN||''}}
+export function publicConfigured(c){try{const u=new URL(c.url);return u.protocol==='https:'&&u.hostname.endsWith('.supabase.co')&&u.origin===c.url&&c.publishable.startsWith('sb_publishable_')}catch{return false}}
+export function configured(c){return publicConfigured(c)&&c.secret.startsWith('sb_secret_')}
 export function createApp(c,fetchImpl=fetch){
  async function call(path,{token,privileged=false,method='GET',body}={}){
    const headers={apikey:privileged?c.secret:c.publishable,Accept:'application/json'};
@@ -36,9 +39,19 @@ export function createApp(c,fetchImpl=fetch){
    const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
    const respond=(status,data)=>{res.writeHead(status,headers);res.end(JSON.stringify(data))};
    try{
-     if(origin&&origin===c.origin){headers['Access-Control-Allow-Origin']=c.origin;headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS';headers['Access-Control-Allow-Headers']='Authorization, Content-Type'}
+     if(origin&&(origin===c.origin||origin===c.appOrigin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS';headers['Access-Control-Allow-Headers']='Authorization, Content-Type'}
      else if(origin&&req.url!=='/healthz'&&req.url!=='/readyz')return respond(403,{error:'origin_not_allowed'});
-     if(req.method==='OPTIONS'&&origin===c.origin&&origin){res.writeHead(204,headers);return res.end()}
+     if(req.method==='OPTIONS'&&origin&&(origin===c.origin||origin===c.appOrigin)){res.writeHead(204,headers);return res.end()}
+     if(req.method==='GET'&&(req.url==='/'||assets.has(req.url))){
+       const [file,type]=assets.get(req.url==='/'?'/account':req.url);
+       const connect=publicConfigured(c)?' '+c.url:'';
+       const assetHeaders={...headers,'Content-Type':type,'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'"+connect+"; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"};
+       res.writeHead(200,assetHeaders);return res.end(readFileSync(new URL(file,import.meta.url)));
+     }
+     if(req.method==='GET'&&req.url==='/v1/public-config'){
+       if(!publicConfigured(c))return respond(503,{error:'public_config_missing'});
+       return respond(200,{url:c.url,publishable:c.publishable});
+     }
      if(req.method==='GET'&&req.url==='/healthz')return respond(200,{service:'corium-online-beta',status:'alive',stage:'foundation'});
      if(req.method==='GET'&&req.url==='/readyz'){
        if(!configured(c))return respond(503,{ready:false,reason:'database_credentials_missing'});
