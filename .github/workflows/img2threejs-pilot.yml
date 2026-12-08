@@ -1,0 +1,25 @@
+name: CORIUM image-to-3D art pilot (no deployment)
+on:
+  push:
+    branches: ['art/img2threejs-pilot']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install-and-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned upstream development sources and probe Mercer portrait offline
+        run: python3 tools/art/bootstrap-img2threejs.py --tool-home "$RUNNER_TEMP/corium-img2-tools" --evidence "$RUNNER_TEMP/corium-img2-evidence"
+      - name: Upload actual installation and input-probe evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-img2threejs-installation
+          path: ${{ runner.temp }}/corium-img2-evidence
+          if-no-files-found: warn
+          retention-days: 14

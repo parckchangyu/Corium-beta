@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "base": {
+    "repo": "img2threejs/img2threejs",
+    "commit": "0c0c49bc168e648dbaf9c8c080474de0b3a941b6"
+  },
+  "harness": {
+    "repo": "img2threejs/img2",
+    "commit": "76c6fd99912e4964c6df55dcfa25305eeb3db020"
+  },
+  "img2glb": {
+    "repo": "img2threejs/plugin-img2glb",
+    "commit": "6f7b62a26ca7025a373f1579876ce8e8fff5bb00"
+  },
+  "character": {
+    "repo": "img2threejs/plugin-character",
+    "commit": "377ddf870e64d976eafaa94920f7b94db6628a0c"
+  }
+}
