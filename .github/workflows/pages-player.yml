@@ -199,7 +199,12 @@ jobs:
           printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           test "$(jq -r '[.models[].id]|sort|join(",")' "$manifest")" = 'U01,U02,U03,U04,U05,U06,U07'
-          while IFS=          rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
+          for unit in U01 U02 U03 U04 U05 U06 U07; do
+            digest=$(jq -r --arg unit "$unit" '.models[]|select(.id==$unit)|.sha256' "$manifest")
+            printf '%s  %s\n' "$digest" "$RUNNER_TEMP/three-player/assets/three/elites/$unit.glb" | sha256sum -c -
+          done
+          cd pages
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
           git config user.name 'CORIUM BETA'
           git config user.email 'corium-dev@users.noreply.github.com'
           git add -A
@@ -238,48 +243,6 @@ jobs:
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
                 echo "### Live Three.js BETA: $base/ (U01–U07 exact GLBs verified)" >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-            fi
-            sleep 5
-          done
-          gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '{status,commit,error}' || true
-          exit 1
-\t' read -r id digest; do
-            printf '%s  %s\n' "$digest" "$RUNNER_TEMP/three-player/assets/three/elites/$id.glb" | sha256sum -c -
-          done < <(jq -r '.models[] | [.id,.sha256] | @tsv' "$manifest")
-          cd pages
-          rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
-          git config user.name 'CORIUM BETA'
-          git config user.email 'corium-dev@users.noreply.github.com'
-          git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "Three BETA canonical from $GITHUB_SHA"
-            git push origin HEAD:gh-pages
-          fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
-          base="https://parckchangyu.github.io/Corium-beta"
-          for attempt in $(seq 1 120); do
-            if curl -fsS --max-time 8 "$base/three-build.json?rev=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then
-              if curl -fsS --max-time 8 "$base/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-index.html" &&
-                 cmp -s "$RUNNER_TEMP/live-index.html" "$RUNNER_TEMP/three-player/index.html" &&
-                 curl -fsS --max-time 8 "$base/territos/v17/three-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-three.js" &&
-                 cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js" &&
-                 curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1313.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
-                 cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1313.json" &&
-                 curl -fsS --max-time 8 "$base/assets/three/U01-mercer-face-detail.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-mercer.glb" &&
-                 cmp -s "$RUNNER_TEMP/live-mercer.glb" "$RUNNER_TEMP/three-player/assets/three/U01-mercer-face-detail.glb" &&
-                 curl -fsS --max-time 8 "$base/assets/three/elite-glb-manifest.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-elite-manifest.json" &&
-                 cmp -s "$RUNNER_TEMP/live-elite-manifest.json" "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json" &&
-                 curl -fsS --max-time 8 "$base/assets/three/elites/U01.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-u01.glb" &&
-                 cmp -s "$RUNNER_TEMP/live-u01.glb" "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" &&
-                 curl -fsS --max-time 8 "$base/territos/v17/portraits/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-portrait.webp" &&
-                 cmp -s "$RUNNER_TEMP/live-unit-portrait.webp" "$RUNNER_TEMP/three-player/territos/v17/portraits/U01.webp" &&
-                 curl -fsS --max-time 8 "$base/territos/v17/tokens/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-token.webp" &&
-                 cmp -s "$RUNNER_TEMP/live-unit-token.webp" "$RUNNER_TEMP/three-player/territos/v17/tokens/U01.webp" &&
-                 curl -fsS --max-time 8 "$base/three-beta/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-alias.html" &&
-                 cmp -s "$RUNNER_TEMP/live-alias.html" "$RUNNER_TEMP/three-player/three-beta/index.html"; then
-                echo "### Live Three.js BETA: $base/" >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi
