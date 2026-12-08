@@ -51,11 +51,12 @@ export async function handleSession({req,headers,respond,c,fetchImpl,isConfigure
    const body=await readBody(req);
    if(!body||typeof body.email!=='string'||typeof body.password!=='string'||body.email.length>254||body.password.length<8||body.password.length>128||!body.email.includes('@'))return respond(400,{error:'invalid_credentials'});
    data=await auth(action==='login'?'token?grant_type=password':'signup',{email:body.email.trim(),password:body.password});
-   if(action==='signup'&&!data.access_token){headers['Set-Cookie']=clear();return respond(200,{confirmationRequired:true})}
+   if(action==='signup'&&!data.access_token){headers['Set-Cookie']=clear();onLogout?.();return respond(200,{confirmationRequired:true})}
   }
   if(!validToken(data.access_token)||!validToken(data.refresh_token))return respond(503,{error:'invalid_session_response'});
   // Set the rotated refresh token even if the account query temporarily fails.
   headers['Set-Cookie']=cookie(data.refresh_token);
+  if(action==='login'||action==='signup')onLogout?.();
   if(action==='game-authorize')return respond(200,await onGameAuthorize(data.access_token));
   const account=await loadAccount(data.access_token,mutation);
   return respond(200,{account});

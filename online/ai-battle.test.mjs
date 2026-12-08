@@ -28,10 +28,15 @@ test('authoritative match manager locks account, server time and archival comple
  assert.throws(()=>m.state(other,a.id),/match_not_found/);
  assert.equal(m.start(uid,opts,account).id,a.id);
  assert.equal(m.state(uid,a.id).view.tick,0);
+ const site=a.view.sites[0],berths=Array.from({length:4},(_,i)=>{const j=i+2;return site===0?{x:j,y:7}:site===1?{x:7,y:j}:site===2?{x:j,y:0}:{x:0,y:j}});
+ const affordable=a.view.hand.filter(id=>readRoster().find(u=>u.id===id).cost<=a.view.corium[0]);
+ let result;
+ for(const eliteId of affordable){for(const cell of berths){now+=50;result=m.command(uid,a.id,1,{type:'deploy',eliteId,cell});if(result.command.ok)break}if(result?.command.ok)break}
+ assert.equal(result?.command.ok,true);
  for(let i=0;i<100000&&m.state(uid,a.id).state==='running';i++){now+=50;m.sweep()}
  assert.equal(m.state(uid,a.id).state,'completed');
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(writes,1);assert.equal(record.source,'live');assert.equal(record.participants[0].userId,uid);assert.equal(record.participants[1].aiDifficulty,'normal');
+ assert.equal(writes,1);assert.equal(record.source,'live');assert.equal(record.participants[0].userId,uid);assert.equal(record.participants[1].aiDifficulty,'normal');assert.equal(record.events.length,1);
  assert.equal(m.state(uid,a.id).archive,'saved');
 });
 test('disconnect does not fabricate a match result or payout',()=>{

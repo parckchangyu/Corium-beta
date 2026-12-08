@@ -16,8 +16,9 @@ function show(data){
  if(!v.elites.some(u=>u.side===0&&u.serial===selected))selected=null;
  $('meta').textContent=names[v.teams[0]]+' vs '+names[v.teams[1]]+' · '+levels[v.aiDifficulty]+' · 전장 '+v.stage+'\nROUND '+v.round+' / '+v.phase+' '+Math.ceil(v.left)+'초\n코리움 '+v.corium.join(' : ')+' · 캐리어 '+v.carrierHP.map(Math.ceil).join(' : ');
  const mine=(x,y)=>v.mines.some(p=>p[0]===x&&p[1]===y),rock=(x,y)=>v.obstacles.some(p=>p[0]===x&&p[1]===y);
+ const dock=(site,x,y)=>site===0?y===7&&x>=2&&x<=5:site===1?x===7&&y>=2&&y<=5:site===2?y===0&&x>=2&&x<=5:x===0&&y>=2&&y<=5;
  const nodes=[];
- for(let y=0;y<8;y++)for(let x=0;x<8;x++){const b=document.createElement('button'),e=v.elites.find(u=>u.x===x&&u.y===y),troops=v.troopers.filter(u=>u.x===x&&u.y===y);b.type='button';b.textContent=e?e.id+'\n'+Math.ceil(e.hp):mine(x,y)?'광산':rock(x,y)?'■':troops.length?'T'+troops.length:'';b.className=e?(e.side===0?'home':'enemy')+(e.serial===selected?' selected':''):mine(x,y)?'mine':rock(x,y)?'rock':'';b.setAttribute('aria-label',x+','+y+' '+b.textContent);b.disabled=data.state!=='running';b.onclick=()=>cell(x,y,e,troops);nodes.push(b)}
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){const b=document.createElement('button'),e=v.elites.find(u=>u.x===x&&u.y===y),troops=v.troopers.filter(u=>u.x===x&&u.y===y);b.type='button';b.textContent=e?e.id+'\n'+Math.ceil(e.hp):mine(x,y)?'광산':rock(x,y)?'■':troops.length?'T'+troops.length:'';b.className=e?(e.side===0?'home':'enemy')+(e.serial===selected?' selected':''):mine(x,y)?'mine':rock(x,y)?'rock':'';if(dock(v.sites[0],x,y))b.classList.add('dock-own');if(dock(v.sites[1],x,y))b.classList.add('dock-enemy');b.setAttribute('aria-label',x+','+y+' '+b.textContent+(dock(v.sites[0],x,y)?' 아군 정박지':''));b.disabled=data.state!=='running';b.onclick=()=>cell(x,y,e,troops);nodes.push(b)}
  $('board').replaceChildren(...nodes);
  refreshOptions($('deploy'),[['출격 선택',''],...v.hand.map(id=>[id,id])]);
  const own=v.elites.find(u=>u.serial===selected&&u.side===0);
