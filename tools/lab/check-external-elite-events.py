@@ -59,8 +59,15 @@ try:
           clear();animateStrike(b,a);requireMotion('hit');
           clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
           clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');
-          clear();if(!FieldAbilities.request(0,a,a,'C07'))throw Error('C07 cast');requireMotion('cast');
-          state.elapsed+=.16;FieldAbilities.flush([]);requireMotion('skill');
+          // U01's real roster has only C09. Temporarily equip a generic cast/release
+          // fixture on this in-memory review actor, never in the roster or saves.
+          clear();const originalSkills=a.activeSkills;
+          a.activeSkills=[...originalSkills,'C07'];
+          try{
+            if(!FieldAbilities.request(0,a,a,'C07'))throw Error('C07 fixture cast '+JSON.stringify(FieldAbilities.status(a,'C07')));
+            requireMotion('cast');
+            state.elapsed+=.16;FieldAbilities.flush([]);requireMotion('skill');
+          }finally{a.activeSkills=originalSkills;}
           clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('union').find(u=>u.activeSkills?.includes('C06'));
           if(!spec)throw Error('No union medic');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
@@ -76,7 +83,7 @@ try:
           if(!withdrawElite(0,r))throw Error('Withdrawal command rejected');requireMotion('retreat');
           state.elapsed+=.65;if(CoriumThree.actorInfo().length===0)throw Error('Unexpected empty field');
           const after=paint();if(after.includes('retreat'))throw Error('Retired actor retained');
-          return {observations,after,field:CoriumThree.state(),scope:'actual commands and controlled prediction/deployment/death presentation cues'};
+          return {observations,after,field:CoriumThree.state(),scope:'actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant to test generic cast/skill on U01, roster restored'};
         }""")
         pg.screenshot(path=str(out/"U01-field-review.png"))
         pg.evaluate("showMenu('skills')")
