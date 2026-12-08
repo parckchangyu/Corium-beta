@@ -716,14 +716,28 @@ globalThis.CoriumThree=(()=>{
         if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
         row.g.position.copy(q);unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
       }
-      const age=time-(u.entryAt??-100);
-      if(!e.preview&&!troop&&!showcase&&!e.reduced&&age>=0&&age<.58&&u.stepAt==null){
-        const h=TerritosWorld.pose(e,u.side),t=smooth(age/.58);q.x=(h.wx-3.5)*(1-t)+q.x*t;q.z=(h.wy-3.5)*(1-t)+q.z*t;q.y+=Math.sin(t*Math.PI)*.15;
+      const age=time-(u.entryAt??-100),fieldElite=!e.preview&&!troop&&!showcase;
+      // Latch the actual outbound vector once per deployment. +Z is the
+      // normalized model front; world X/Z correspond to grid x/y.
+      // Do not derive elite launch heading from player/enemy or camera angle.
+      if(fieldElite&&!row.spawnFacing&&Number.isFinite(u.entryAt)&&age>=0&&u.stepAt==null&&(!row.faced||age<.70)){
+        const h=TerritosWorld.pose(e,u.side),dx=u.x-h.wx,dz=u.y-h.wy;
+        if(Math.hypot(dx,dz)>.001)row.spawnFacing={yaw:Math.atan2(dx,dz),wx:h.wx,wy:h.wy,at:u.entryAt,released:false};
+      }
+      const heading=row.spawnFacing,launch=fieldElite&&heading&&age>=0&&age<.70&&u.stepAt==null;
+      if(launch&&!e.reduced&&age<.58){
+        const t=smooth(age/.58);q.x=(heading.wx-3.5)*(1-t)+q.x*t;q.z=(heading.wy-3.5)*(1-t)+q.z*t;q.y+=Math.sin(t*Math.PI)*.15;
       }
       row.g.position.copy(q);const from=troop?{x:u.ix,y:u.iy}:{x:u.sx,y:u.sy};
-      let aim=u.strike&&time-u.strike.at<.45?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
+      const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45);
+      let aim=strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
       if(troop&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
-      if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const dx=aim.x-(p.moving?p.x:u.x),dz=aim.y-(p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
+      // Hold the landing yaw through idle/queued commands, including late GLB
+      // promotion. Release only for an actual movement or attack after launch.
+      if(fieldElite&&heading&&!launch&&(p.moving||strike||windup))heading.released=true;
+      if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
+      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const dx=aim.x-(p.moving?p.x:u.x),dz=aim.y-(p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
       row.faced=true;
@@ -1066,7 +1080,7 @@ globalThis.CoriumThree=(()=>{
   }
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
-  function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,cargo:r.cargo.visible,position:r.g.position.toArray(),scale:r.scale})):[]}
+  function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,scale:r.scale})):[]}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);for(const row of i.actorsByUnit.values())unitArt.disposeRow?.(row);i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
