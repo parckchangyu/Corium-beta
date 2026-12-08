@@ -137,7 +137,7 @@ await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld
 // from using a cached pre-redesign portrait or token face.
 // Output-only presentation metadata. Preserve all authoritative source files and
 // all damage, position, phase, resource and targeting calculations.
-await patch('territos/battle-v15.js',s=>one(s,'duration,melee:kind===\'근접\'};','duration,melee:kind===\'근접\',result};'));
+await patch('territos/battle-v15.js',s=>one(s,"duration,melee:kind==='근접'};","duration,melee:kind==='근접',result};"));
 await patch('territos/factions/actives.js',s=>one(s,"...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id","...(phase==='release'?{label:s.name}:{}),caster:u.deployment,id:s.id"));
 await patch('territos/factions/abilities.js',s=>one(s,'if(t.id)t.curhp+=actual;else t.hp+=actual;','if(t.id)t.curhp+=actual;else t.hp+=actual;if(actual>0)t.healedAt=state.elapsed;'));
 await patch('territos/factions/astra.js',s=>one(s,"if(amount>0){u.curhp+=amount;FieldAbilities.cue('resonance',u,amount)}","if(amount>0){u.curhp+=amount;u.healedAt=state.elapsed;FieldAbilities.cue('resonance',u,amount)}"));
