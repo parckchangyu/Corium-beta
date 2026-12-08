@@ -67,7 +67,7 @@ const SkillBook=(()=>{
         read.textContent=message;run.disabled=['playing','unavailable'].includes(phase);reset.disabled=phase==='unavailable';
         run.textContent=phase==='done'?'다시 보기':s.kind==='active'?'시연하기':'발동 시연';
       };
-      demo.mount({id:s.id,kind:s.kind,template:s.template,holder:s.holders[0]?.id,description:s.description,
+      demo.mount({id:s.id,kind:s.kind,template:s.template,holder:(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id,description:s.description,
         landscape:window.matchMedia('(orientation: landscape)'),preferences:{...profileData.menuPrefs},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
       run.onclick=()=>demo.play();reset.onclick=()=>demo.reset();
     };

@@ -1,7 +1,7 @@
 {
-  "source": "085dc2c0e705f3176b166f79f9835a187ef2e27e",
+  "source": "91cbd7290211028d8ad340ec753d27b61939be2d",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.313",
+  "version": "1.314",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -91,6 +91,14 @@
   "unitArtRevision": "unit-v1313",
   "unitArtHash": "79bfbaaff9a597d19598255c4f36e462b2bcbb71b5a01cadf7a641c983f5ac9c",
   "unitArtDesigns": 63,
+  "mercerGLB": {
+    "sha256": "cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d",
+    "bytes": 1642660,
+    "unit": "U01",
+    "triangles": 18718,
+    "bones": 6,
+    "texture": 1024
+  },
   "carrierArtRevision": "carrier-v1308",
   "carrierDesigns": {
     "union": "maglev orbital assault railway",
@@ -110,7 +118,7 @@
   },
   "simulation": "existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained",
   "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "three independently sculpted signature pilot heroes; 60 remaining models exactly preserved; original illustrated portrait/token art retained",
+  "art": "U01 reviewed Rodin mesh with six-joint field rig; 59 elites and three workers retain v1.313 geometry",
   "signaturePilot": [
     "U01",
     "B08",
@@ -124,7 +132,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "6112ef177fa3aab4eae33d72a3f7b568f84d37d8c381009b5e09202729aab793",
+    "manifestHash": "089d2b2d2ca64650abb168b1c13bd75ce8d214d7e2d78c8466f35c88847e6bbb",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "illustrated-original",
     "tokenStyle": "original-portrait-relief",

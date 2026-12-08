@@ -11,11 +11,11 @@
       "role": "수호",
       "weapon": "shield",
       "gear": "shield",
-      "signature": "c3d6b740",
-      "triangles": 4384,
+      "signature": "cac8e01ca31020bd",
+      "triangles": 18718,
       "parts": 939,
       "revision": "unit-v1313",
-      "sculpt": "bastion-shield-exosuit",
+      "sculpt": "approved-glb-mercer-face-detail",
       "skillIds": [
         "C09"
       ],
@@ -28,13 +28,22 @@
         "spd": 124,
         "cost": 235
       },
-      "anatomy": {
-        "headScale": 0.62,
-        "headHeight": 0.151,
-        "adultHeight": 1.007,
-        "legRatio": 0.435,
-        "headUnits": 6.66887417218543
-      },
+      "sourceSha256": "cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d",
+      "bones": 6,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge"
+      ],
+      "texture": [
+        1024,
+        1024
+      ],
+      "height": 1.0499999189376832,
+      "anatomy": null,
       "portrait": "territos/v17/portraits/U01.webp",
       "token": "territos/v17/tokens/U01.webp",
       "portraitHash": "c766bafd4a6236cabf1df5586fce1c20b63fcec0016eccff4fe63d79a6a5ddc8",
@@ -2397,6 +2406,14 @@
     "union": "7361deb7771b57d90a3e562168446dea6f0551e55c6ff6355cdc3f169a231524",
     "black_comet": "98264e01d4eabe1bc53a3b263a9b7b38ce8f02f93b8f6e2c9a2e2e44148d0f30",
     "astra": "0aafb3eb557dde231f9928e022580d5dcc48f0a146e2a9c9348b8ff6bb872b3b"
+  },
+  "mercerMotions": {
+    "idle": true,
+    "walk": true,
+    "attack": true,
+    "guard": true,
+    "hit": true,
+    "dodge": true
   },
   "unchangedModels": 60,
   "signaturePilot": [
