@@ -1,0 +1,2290 @@
+{
+  "schema": 1,
+  "revision": "unit-v1313",
+  "source": "eb6987d15235581047797f38c406e225ef7c3602",
+  "units": [
+    {
+      "id": "U01",
+      "name": "존 머서",
+      "faction": "union",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 420,
+        "atk": 72,
+        "defense": 0.336,
+        "rng": 1,
+        "mov": 2,
+        "spd": 124,
+        "cost": 235
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "brace"
+      ],
+      "brief": "짙은 파랑 규격 중장갑을 입은 48세의 거구 남성 병사. 밝고 따뜻한 피부, 회녹색 눈, 회갈색 짧은 머리와 수염을 가진 인물이며 헬멧의 좁은 창과 열린 턱 부분에서 얼굴 일부가 보인다. 대형 직사각 방패와 낮게 벌린 다리로 단단한 실루엣을 만들고, 배선과 식별 번호는 정돈된 군용 규격으로 표현한다.",
+      "specialty": "방패 교두보",
+      "design": {
+        "height": 1.04,
+        "width": 1.27,
+        "skin": "d2a082",
+        "hair": "766353",
+        "head": "heavy",
+        "weapon": "shield",
+        "gear": "shield",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "U02",
+      "name": "아다 오코예",
+      "faction": "union",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 350,
+        "atk": 66,
+        "defense": 0.264,
+        "rng": 1,
+        "mov": 3,
+        "spd": 152,
+        "cost": 215
+      },
+      "skills": [
+        "C09",
+        "C07",
+        "FU02"
+      ],
+      "passives": [
+        "shell"
+      ],
+      "brief": "파란 군용 장갑과 정돈된 검정 내피를 착용한 33세의 탄탄한 여성 병사. 깊은 갈색 피부와 짧은 검은 곱슬머리, 짙은 갈색 눈이 개방형 헬멧 사이로 드러난다. 넓은 전완 방호 투사기를 아군 쪽으로 겨누고 장비는 기능에 따라 배치한 정식 보급품으로 표현한다.",
+      "specialty": "기동 호위",
+      "design": {
+        "height": 0.99,
+        "width": 1.07,
+        "skin": "81513a",
+        "hair": "251f21",
+        "head": "open",
+        "weapon": "projector",
+        "gear": "barrier",
+        "feature": "curls",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U03",
+      "name": "서진혁",
+      "faction": "union",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 380,
+        "atk": 86,
+        "defense": 0.304,
+        "rng": 1,
+        "mov": 2,
+        "spd": 176,
+        "cost": 205
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [],
+      "brief": "두꺼운 파란 목 보호대와 사각 팔 장갑을 갖춘 55세의 한국 출신 남성 병사. 햇볕에 그을린 피부와 회색이 섞인 짧은 검은 머리, 짙은 갈색 눈을 가진 얼굴을 헬멧 없이 보여준다. 낮고 단단한 자세로 양손 제압봉을 들고 가슴과 허벅지에는 동일 규격의 군용 잠금장치를 반복한다.",
+      "specialty": "근접 순찰",
+      "design": {
+        "height": 0.99,
+        "width": 1.18,
+        "skin": "bd9069",
+        "hair": "5e5c59",
+        "head": "bare",
+        "weapon": "baton",
+        "gear": "collar",
+        "feature": "short",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "U04",
+      "name": "나디아 누르",
+      "faction": "union",
+      "role": "수호",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 370,
+        "atk": 78,
+        "defense": 0.24,
+        "rng": 2,
+        "mov": 2,
+        "spd": 136,
+        "cost": 220
+      },
+      "skills": [
+        "C09",
+        "FU02"
+      ],
+      "passives": [
+        "shell"
+      ],
+      "brief": "파란색과 짙은 회색 방폭 장갑을 입은 키 큰 37세 여성 병사. 투명한 헬멧 앞면으로 밝은 올리브빛 피부와 짧은 검은 곱슬머리, 갈녹색 눈이 보인다. 등의 규격 방열판은 부채꼴 실루엣을 만들고 한 손의 방호 투사기를 바닥으로 향하게 한다.",
+      "specialty": "방폭 전초",
+      "design": {
+        "height": 1.13,
+        "width": 1.02,
+        "skin": "c7a07b",
+        "hair": "2c2426",
+        "head": "visor",
+        "weapon": "projector",
+        "gear": "radiator",
+        "feature": "curls",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U05",
+      "name": "루카스 리마",
+      "faction": "union",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 270,
+        "atk": 133,
+        "defense": 0.144,
+        "rng": 1,
+        "mov": 3,
+        "spd": 230,
+        "cost": 195
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "drill"
+      ],
+      "brief": "파란 돌파 장갑을 입은 29세의 근육질 남성 병사. 따뜻한 갈색 피부와 짧은 검은 곱슬머리, 갈색 눈을 가진 인물로 부분 개방한 바이저에서 얼굴 일부가 드러난다. 오른쪽 전완의 긴 군용 충격 주먹과 반대손의 작은 방패를 앞으로 밀며 정식 보급 장비의 단단한 연결 구조를 보여준다.",
+      "specialty": "대장갑 돌파",
+      "design": {
+        "height": 1.02,
+        "width": 1.16,
+        "skin": "ab704e",
+        "hair": "332b29",
+        "head": "open",
+        "weapon": "fist",
+        "gear": "buckler",
+        "feature": "curls",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U06",
+      "name": "후지타 나오",
+      "faction": "union",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 190,
+        "atk": 106,
+        "defense": 0.096,
+        "rng": 1,
+        "mov": 4,
+        "spd": 278,
+        "cost": 150
+      },
+      "skills": [
+        "C09",
+        "C03"
+      ],
+      "passives": [],
+      "brief": "밝은 파란 장갑 조각을 경량 군복 위에 착용한 26세의 작은 여성 정찰 병사. 밝은 베이지색 피부와 짧은 검은 직모, 짙은 갈색 눈이 낮은 개방형 헬멧 아래 보인다. 몸 가까이 쌍날을 역수로 들고 표준 파우치와 매끈한 군용 연결부를 사용한다.",
+      "specialty": "쌍날 정찰",
+      "design": {
+        "height": 0.91,
+        "width": 0.82,
+        "skin": "dfb394",
+        "hair": "28242b",
+        "head": "open",
+        "weapon": "twin",
+        "gear": "thruster",
+        "feature": "bob",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U07",
+      "name": "아르준 메논",
+      "faction": "union",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 295,
+        "atk": 123,
+        "defense": 0.152,
+        "rng": 1,
+        "mov": 3,
+        "spd": 170,
+        "cost": 210
+      },
+      "skills": [
+        "C09",
+        "C01"
+      ],
+      "passives": [
+        "charge"
+      ],
+      "brief": "작은 키와 단단한 하체를 가진 31세 남성이 파란 군용 추진 부츠와 무릎 장갑을 착용한다. 중간 갈색 피부, 짧은 검은 머리와 콧수염, 짙은 갈색 눈이 개방형 헬멧 아래 드러난다. 굵은 해머를 양손으로 들고 착지 직후의 낮은 자세를 취하며 하체 노즐은 규격 부품으로 정돈한다.",
+      "specialty": "해머 돌입",
+      "design": {
+        "height": 0.92,
+        "width": 1.14,
+        "skin": "a8794f",
+        "hair": "2e2725",
+        "head": "open",
+        "weapon": "hammer",
+        "gear": "boostboots",
+        "feature": "mustache",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U08",
+      "name": "잉가 달",
+      "faction": "union",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 275,
+        "atk": 108,
+        "defense": 0.184,
+        "rng": 2,
+        "mov": 2,
+        "spd": 208,
+        "cost": 215
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "linked"
+      ],
+      "brief": "파란 흉부 장갑과 규격 다리 보호대를 착용한 34세의 장신 여성 군인. 주근깨가 있는 밝은 피부와 녹색 눈, 뒤로 단정하게 묶은 붉은 금발을 드러낸다. 긴 군용 장창을 몸 옆에 세우고 연결부와 손목 단말에 동일한 보급 규격을 반복한다.",
+      "specialty": "장창 제대",
+      "design": {
+        "height": 1.14,
+        "width": 0.94,
+        "skin": "e3b18c",
+        "hair": "ad6746",
+        "head": "bare",
+        "weapon": "spear",
+        "gear": "pouches",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U09",
+      "name": "클라라 볼프",
+      "faction": "union",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 175,
+        "atk": 136,
+        "defense": 0.072,
+        "rng": 4,
+        "mov": 2,
+        "spd": 146,
+        "cost": 245
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "sight"
+      ],
+      "brief": "몸에 맞는 파란 경량 장갑을 입은 32세의 마른 여성 사수. 밝고 따뜻한 피부와 짙은 갈색 머리, 회색 눈을 가진 얼굴에 작은 군용 관측 렌즈를 배치한다. 긴 정밀 소총을 낮게 견착하고 머리는 낮게 묶어 장비와 간섭하지 않게 하며 정밀 가공된 군용 지지대를 사용한다.",
+      "specialty": "정밀 저격",
+      "design": {
+        "height": 1.08,
+        "width": 0.82,
+        "skin": "d4a07d",
+        "hair": "4a3431",
+        "head": "optic",
+        "weapon": "sniper",
+        "gear": "scope",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U10",
+      "name": "마테오 레온",
+      "faction": "union",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 280,
+        "atk": 118,
+        "defense": 0.176,
+        "rng": 2,
+        "mov": 2,
+        "spd": 256,
+        "cost": 220
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [],
+      "brief": "넓은 어깨와 굵은 몸통을 가진 42세 남성이 파란 중화기 장갑을 입는다. 중간 밝기의 갈색 피부와 짧은 검은 곱슬머리, 단정한 수염을 가진 얼굴에 자신 있는 미소를 준다. 두꺼운 기관총을 수평으로 받치고 급탄 통로와 큰 허리 지지대는 덮개가 맞물리는 규격 장비로 표현한다.",
+      "specialty": "기관총 호송",
+      "design": {
+        "height": 1.08,
+        "width": 1.22,
+        "skin": "a87152",
+        "hair": "272529",
+        "head": "bare",
+        "weapon": "minigun",
+        "gear": "ammo",
+        "feature": "beard",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U11",
+      "name": "린 메이전",
+      "faction": "union",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 210,
+        "atk": 162,
+        "defense": 0.112,
+        "rng": 3,
+        "mov": 1,
+        "spd": 114,
+        "cost": 225
+      },
+      "skills": [
+        "C09",
+        "C02"
+      ],
+      "passives": [
+        "sight"
+      ],
+      "brief": "작고 단단한 체형의 64세 여성 포격수가 파란 정규군 장비를 착용한다. 따뜻한 베이지색 피부와 짧은 회색 머리, 짙은 갈색 눈, 자연스러운 얼굴 주름을 드러낸다. 높은 단일 곡사포를 등 뒤에 배치하고 양손의 조준 단말과 정밀 군용 허리 프레임으로 장비를 제어한다.",
+      "specialty": "고정 곡사포",
+      "design": {
+        "height": 0.91,
+        "width": 1.02,
+        "skin": "c9a281",
+        "hair": "a7a8a3",
+        "head": "bare",
+        "weapon": "mortar",
+        "gear": "mortar",
+        "feature": "short",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "U12",
+      "name": "사미르 알리",
+      "faction": "union",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 190,
+        "atk": 150,
+        "defense": 0.088,
+        "rng": 3,
+        "mov": 2,
+        "spd": 176,
+        "cost": 230
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "drill"
+      ],
+      "brief": "파란 표준 전투복과 얇은 흉부 장갑을 착용한 30세의 장신 남성 병사. 중간 밝기의 올리브빛 피부와 짧은 검은 곱슬머리, 짙은 갈색 눈이 투명 바이저 너머로 보인다. 세로형 밀폐 축전 배낭과 넓고 납작한 광학 총열을 대비시키고 청색 표시등과 정돈된 연결부를 반복한다.",
+      "specialty": "장갑 정밀 사격",
+      "design": {
+        "height": 1.13,
+        "width": 0.86,
+        "skin": "ba9879",
+        "hair": "30292b",
+        "head": "visor",
+        "weapon": "railgun",
+        "gear": "battery",
+        "feature": "curls",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U13",
+      "name": "니아 키마니",
+      "faction": "union",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 215,
+        "atk": 91,
+        "defense": 0.096,
+        "rng": 3,
+        "mov": 3,
+        "spd": 186,
+        "cost": 220
+      },
+      "skills": [
+        "C09",
+        "FU01",
+        "SU01"
+      ],
+      "passives": [
+        "linked"
+      ],
+      "brief": "파란 관측 장비를 착용한 35세의 가는 체형 여성 병사. 깊고 따뜻한 갈색 피부와 가늘게 땋아 뒤로 모은 검은 머리를 보여주고 한쪽 눈에 큰 군용 관측 렌즈를 배치한다. 얇은 어깨 관측 장대와 앞으로 든 표적 지시기를 강조하고 케이블은 군용 장비 홈 안에 정돈한다.",
+      "specialty": "전방 관측",
+      "design": {
+        "height": 1.09,
+        "width": 0.86,
+        "skin": "805238",
+        "hair": "2c252a",
+        "head": "optic",
+        "weapon": "designator",
+        "gear": "antenna",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U14",
+      "name": "파리드 아민",
+      "faction": "union",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 295,
+        "atk": 89,
+        "defense": 0.2,
+        "rng": 2,
+        "mov": 2,
+        "spd": 156,
+        "cost": 190
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "drill",
+        "shell"
+      ],
+      "brief": "넓고 단단한 체형의 46세 남성이 두꺼운 파란 작업 장갑과 정규군 흉부 장갑을 입는다. 중간 밝기의 올리브빛 피부와 회색이 섞인 짧은 검은 머리 및 수염, 갈색 눈이 개방형 보호모 아래 드러난다. 어깨의 U자형 코일과 양손의 자기 소거기를 크게 배치하고 배선은 밀폐된 군용 덮개로 정리한다.",
+      "specialty": "중장갑 대치",
+      "design": {
+        "height": 1.02,
+        "width": 1.17,
+        "skin": "b58f70",
+        "hair": "65615c",
+        "head": "open",
+        "weapon": "magnet",
+        "gear": "coil",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "U15",
+      "name": "알마 세라노",
+      "faction": "union",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 190,
+        "atk": 84,
+        "defense": 0.08,
+        "rng": 3,
+        "mov": 3,
+        "spd": 218,
+        "cost": 145
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [],
+      "brief": "작은 체형의 25세 여성이 파란 전자전 병과 군복을 입는다. 따뜻한 중간 베이지색 피부와 짧은 검은 웨이브 머리, 갈색 눈을 보여주고 얇은 군용 헤드셋을 착용한다. 등에서 대각선으로 벌어지는 규격 안테나를 크게 배치하고 가슴 앞의 단말을 조작하는 자세로 표현한다.",
+      "specialty": "통신 정찰",
+      "design": {
+        "height": 0.88,
+        "width": 0.82,
+        "skin": "bb8f6c",
+        "hair": "25242b",
+        "head": "headset",
+        "weapon": "terminal",
+        "gear": "antenna",
+        "feature": "bob",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U16",
+      "name": "쩐 민득",
+      "faction": "union",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 235,
+        "atk": 96,
+        "defense": 0.136,
+        "rng": 2,
+        "mov": 3,
+        "spd": 198,
+        "cost": 170
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "mine"
+      ],
+      "brief": "마른 체형의 28세 남성 공병이 파란 정규군 장비를 입고 낮게 몸을 숙인다. 햇볕에 그을린 따뜻한 피부와 짧은 검은 직모, 짙은 갈색 눈이 작은 개방형 헬멧 아래 보인다. 넓은 바닥 탐지기와 납작한 허리 장비함으로 하단 실루엣을 만들고 짧은 카빈을 몸 가까이 고정한다.",
+      "specialty": "광산 공병",
+      "design": {
+        "height": 0.96,
+        "width": 0.86,
+        "skin": "b38a64",
+        "hair": "28262a",
+        "head": "open",
+        "weapon": "detector",
+        "gear": "scanner",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U17",
+      "name": "노라 베넷",
+      "faction": "union",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 205,
+        "atk": 61,
+        "defense": 0.12,
+        "rng": 2,
+        "mov": 3,
+        "spd": 196,
+        "cost": 165
+      },
+      "skills": [
+        "C09",
+        "C06",
+        "SU02"
+      ],
+      "passives": [
+        "workshop"
+      ],
+      "brief": "작은 체형의 30세 여성 의무병이 파란 군용 장갑과 밝은 회색 의료 장비를 착용한다. 중간 정도의 짙은 갈색 피부와 촘촘한 검은 곱슬머리를 뒤로 묶은 모습, 갈색 눈을 맨얼굴로 보여준다. 의료 배낭과 전완 회복 도구를 크게 배치하고 무릎을 살짝 굽혀 아군에게 집중하는 자세를 취한다.",
+      "specialty": "야전 의무",
+      "design": {
+        "height": 0.92,
+        "width": 0.88,
+        "skin": "976648",
+        "hair": "27232b",
+        "head": "bare",
+        "weapon": "medtool",
+        "gear": "medic",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "U18",
+      "name": "엘리 아사레",
+      "faction": "union",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 250,
+        "atk": 73,
+        "defense": 0.168,
+        "rng": 2,
+        "mov": 2,
+        "spd": 166,
+        "cost": 185
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "screen",
+        "linked"
+      ],
+      "brief": "마른 체형의 45세 남성이 파란 정규군 기술 장갑을 착용한다. 깊고 짙은 갈색 피부와 촘촘한 짧은 검은 머리, 회색이 섞인 수염을 열린 헬멧 아래 보여준다. 높은 세로형 축전 배낭과 짧은 보호막 투사기를 대비시키고 전력 연결부는 굵지만 깔끔하게 밀폐된 군용 부품으로 정리한다.",
+      "specialty": "전력 엄호",
+      "design": {
+        "height": 1.07,
+        "width": 0.91,
+        "skin": "704532",
+        "hair": "6b645f",
+        "head": "open",
+        "weapon": "projector",
+        "gear": "battery",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "U19",
+      "name": "마르타 노박",
+      "faction": "union",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 270,
+        "atk": 71,
+        "defense": 0.192,
+        "rng": 2,
+        "mov": 2,
+        "spd": 182,
+        "cost": 155
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "workshop"
+      ],
+      "brief": "단단하고 넓은 체형의 51세 여성이 파란 군용 작업 장갑과 공구 허리띠를 착용한다. 밝고 따뜻한 피부와 짧은 회색 머리, 파란 눈을 맨얼굴로 드러낸다. 등의 접이식 작업 팔과 손의 진단 단말은 동일한 보급 체계의 규격 정비 장비로 표현한다.",
+      "specialty": "광산 정비",
+      "design": {
+        "height": 0.94,
+        "width": 1.13,
+        "skin": "d8a786",
+        "hair": "aaa9a0",
+        "head": "bare",
+        "weapon": "terminal",
+        "gear": "repair",
+        "feature": "short",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "U20",
+      "name": "뤼크 모렐",
+      "faction": "union",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 235,
+        "atk": 99,
+        "defense": 0.152,
+        "rng": 2,
+        "mov": 3,
+        "spd": 216,
+        "cost": 200
+      },
+      "skills": [
+        "C09",
+        "FU01"
+      ],
+      "passives": [
+        "linked"
+      ],
+      "brief": "곧은 자세의 54세 남성 장교가 파란 지휘 장갑 위에 짧고 각진 군용 코트를 입는다. 밝은 올리브빛 피부와 뒤로 정돈한 회갈색 머리, 회갈색 눈, 면도한 얼굴을 드러낸다. 한 손으로 지휘 단말을 확인하고 다른 손에 정밀 권총을 낮게 들며 독자적인 단순 군용 표식을 사용한다.",
+      "specialty": "전방 지휘",
+      "design": {
+        "height": 1.09,
+        "width": 0.98,
+        "skin": "c7a483",
+        "hair": "756b5c",
+        "head": "officer",
+        "weapon": "pistol",
+        "gear": "coat",
+        "feature": "short",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B01",
+      "name": "통뼈",
+      "faction": "black_comet",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 485,
+        "atk": 115,
+        "defense": 0.35,
+        "rng": 1,
+        "mov": 2,
+        "spd": 138,
+        "cost": 195
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "brace"
+      ],
+      "brief": "파손된 우주선 해치를 왼팔에 용접한 낮고 다부진 성인 남성 해적. 붉은 덧칠 아래 연합군 장비의 파란 도장이 드문드문 남아 있고 무릎 유압관이 노출되어 있다. 방패를 비스듬히 세운 채 곤봉을 뒤로 당긴 자세.",
+      "specialty": "해치 방패",
+      "design": {
+        "height": 0.94,
+        "width": 1.3,
+        "skin": "b18361",
+        "hair": "55392e",
+        "head": "bare",
+        "weapon": "scrapshield",
+        "gear": "pistons",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B02",
+      "name": "누더기",
+      "faction": "black_comet",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 395,
+        "atk": 87,
+        "defense": 0.31,
+        "rng": 1,
+        "mov": 3,
+        "spd": 144,
+        "cost": 180
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "rage"
+      ],
+      "brief": "큰 체격의 중년 여성 해적이 크기도 형태도 다른 연합군 폐장갑을 겹겹이 묶어 입었다. 빨간 천과 끊어진 안전벨트가 틈을 묶고, 한쪽 어깨 뒤로 낡은 견인 릴이 솟아 있다. 기계 손으로 케이블을 쥔 호위 자세.",
+      "specialty": "고철 호위",
+      "design": {
+        "height": 1.04,
+        "width": 1.32,
+        "skin": "a87d59",
+        "hair": "4c3631",
+        "head": "scrap",
+        "weapon": "claw",
+        "gear": "winch",
+        "feature": "braids",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B03",
+      "name": "콧김",
+      "faction": "black_comet",
+      "role": "수호",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 440,
+        "atk": 119,
+        "defense": 0.25,
+        "rng": 2,
+        "mov": 2,
+        "spd": 162,
+        "cost": 210
+      },
+      "skills": [
+        "C09",
+        "C08"
+      ],
+      "passives": [
+        "mine"
+      ],
+      "brief": "붉은 폐보일러를 등에 짊어진 구부정한 노년 해적, 한쪽 종아리는 난방 배관으로 개조되어 있다. 길이가 다른 배기관과 누런 보온재가 어설프게 튀어나오고 얼굴에는 낡은 용접 안경을 썼으며 목깃의 배기관에서 김이 샌다. 배관 지팡이를 짚으며 반대 손의 작은 패널을 펼치는 자세.",
+      "specialty": "보일러 거점",
+      "design": {
+        "height": 0.97,
+        "width": 1.12,
+        "skin": "bc9b7d",
+        "hair": "a99c83",
+        "head": "goggles",
+        "weapon": "staff",
+        "gear": "boiler",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B04",
+      "name": "큰입",
+      "faction": "black_comet",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 400,
+        "atk": 127,
+        "defense": 0.29,
+        "rng": 1,
+        "mov": 3,
+        "spd": 190,
+        "cost": 185
+      },
+      "skills": [
+        "C09",
+        "C04"
+      ],
+      "passives": [],
+      "brief": "넓은 턱 보조장치와 굵은 기계 목을 가진 성인 해적이 붉은 경고등을 단 확성기를 어깨에 멨다. 한쪽 팔은 노획한 군용 팔 장갑을 철사로 묶은 형태이며 장비 곳곳에 눌린 철판과 낙서가 보인다. 충격봉으로 바닥을 짚고 상체를 앞으로 내민 자세.",
+      "specialty": "충격봉 선봉",
+      "design": {
+        "height": 1.02,
+        "width": 1.25,
+        "skin": "bc8f70",
+        "hair": "45342f",
+        "head": "jaw",
+        "weapon": "baton",
+        "gear": "speaker",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B05",
+      "name": "왕손",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 350,
+        "atk": 164,
+        "defense": 0.16,
+        "rng": 1,
+        "mov": 3,
+        "spd": 204,
+        "cost": 235
+      },
+      "skills": [
+        "C09",
+        "C01"
+      ],
+      "passives": [
+        "drill",
+        "finish"
+      ],
+      "brief": "굵은 리벳 기계를 오른팔에 붙인 건장한 여성 해적, 허리는 녹슨 보조 프레임으로 받쳐져 있다. 몸에는 작은 붉은 장갑판만 남기고 팔에는 노획한 연합군 부품의 각진 형상이 드러난다. 거대한 기계팔을 아래에서 들어 올리는 공격 준비 자세.",
+      "specialty": "리벳 파쇄",
+      "design": {
+        "height": 1.04,
+        "width": 1.17,
+        "skin": "bd8a68",
+        "hair": "522f2a",
+        "head": "scrap",
+        "weapon": "rivet",
+        "gear": "frame",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B06",
+      "name": "히죽",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 270,
+        "atk": 143,
+        "defense": 0.08,
+        "rng": 1,
+        "mov": 4,
+        "spd": 284,
+        "cost": 180
+      },
+      "skills": [
+        "C09",
+        "C03"
+      ],
+      "passives": [
+        "lone"
+      ],
+      "brief": "팔다리가 길고 마른 성인 해적의 두 팔에 서로 다른 폐유압 가위가 붙어 있다. 붉은 테이프와 노출된 배선이 얇은 역관절 다리를 감싸고, 녹슨 가위 날에는 오래된 군용 일련번호 조각이 남았다. 한쪽 입꼬리를 올린 채 가위를 열어 X자 윤곽을 만드는 낮은 자세.",
+      "specialty": "가위 기습",
+      "design": {
+        "height": 1.06,
+        "width": 0.76,
+        "skin": "c5a07b",
+        "hair": "7e4b35",
+        "head": "bare",
+        "weapon": "shears",
+        "gear": "spiderlegs",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B07",
+      "name": "장다리",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 290,
+        "atk": 138,
+        "defense": 0.14,
+        "rng": 2,
+        "mov": 3,
+        "spd": 242,
+        "cost": 190
+      },
+      "skills": [
+        "C09",
+        "FB01"
+      ],
+      "passives": [
+        "cargo"
+      ],
+      "brief": "폐착륙장치로 만든 길고 뾰족한 기계 다리를 가진 성인 여성 해적, 상체는 가벼운 붉은 천과 폐흉갑으로 감쌌다. 다리의 서로 다른 유압통과 덜렁이는 호스가 어설픈 개조 흔적을 드러낸다. 말뚝 다리를 넓게 벌리고 짧은 창을 낮춰 요격하는 자세.",
+      "specialty": "말뚝 창 요격",
+      "design": {
+        "height": 1.18,
+        "width": 0.81,
+        "skin": "a77c57",
+        "hair": "392f2b",
+        "head": "scrap",
+        "weapon": "spear",
+        "gear": "stiltlegs",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B08",
+      "name": "성깔",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 350,
+        "atk": 181,
+        "defense": 0.12,
+        "rng": 1,
+        "mov": 3,
+        "spd": 180,
+        "cost": 215
+      },
+      "skills": [
+        "C09",
+        "SB01"
+      ],
+      "passives": [
+        "rage",
+        "charge"
+      ],
+      "brief": "작은 체구의 성인 해적 양팔에 몸통만 한 폐엔진 피스톤이 붙었다. 붉은 방열 천과 임시 클램프가 금 간 엔진을 묶고, 검게 그을린 노즐의 크기가 제각각이다. 한쪽 주먹을 뒤로 크게 당겨 다음 일격을 준비하는 자세.",
+      "specialty": "피스톤 돌파",
+      "design": {
+        "height": 0.88,
+        "width": 1.16,
+        "skin": "ad7e5b",
+        "hair": "4c392d",
+        "head": "goggles",
+        "weapon": "piston",
+        "gear": "engine",
+        "feature": "curls",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B09",
+      "name": "돌부처",
+      "faction": "black_comet",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 200,
+        "atk": 182,
+        "defense": 0.07,
+        "rng": 4,
+        "mov": 1,
+        "spd": 122,
+        "cost": 235
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "sight",
+        "lone"
+      ],
+      "brief": "길게 용접한 장총을 오른팔 대신 단 마른 중년 해적이 낮은 기계 무릎 받침으로 몸을 지탱한다. 붉은 헝겊이 총열 중간을 감싸고 깨진 조준경에는 다른 기종의 렌즈가 덧붙어 있다. 한쪽 눈을 조준경에 붙인 비대칭 저격 자세.",
+      "specialty": "고철 장총",
+      "design": {
+        "height": 1.04,
+        "width": 0.78,
+        "skin": "b79270",
+        "hair": "45332c",
+        "head": "optic",
+        "weapon": "scrapsniper",
+        "gear": "brace",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B10",
+      "name": "납작코",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 330,
+        "atk": 190,
+        "defense": 0.16,
+        "rng": 1,
+        "mov": 3,
+        "spd": 236,
+        "cost": 195
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [],
+      "brief": "낮고 넓은 체형에 납작한 콧등을 가진 성인 여성 해적이 짧은 산탄 장치를 양팔에 덧대었다. 빨간 방탄 조끼는 군용 조끼를 잘라 묶은 모양이며 팔꿈치 급탄통에는 못과 금속 조각이 가득하다. 발을 넓게 벌리고 두 총구를 앞쪽으로 모은 자세.",
+      "specialty": "밀착 산탄",
+      "design": {
+        "height": 0.89,
+        "width": 1.22,
+        "skin": "b88161",
+        "hair": "6b3e32",
+        "head": "jaw",
+        "weapon": "shotguns",
+        "gear": "ammo",
+        "feature": "bob",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B11",
+      "name": "뻥쟁이",
+      "faction": "black_comet",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 320,
+        "atk": 215,
+        "defense": 0.19,
+        "rng": 3,
+        "mov": 1,
+        "spd": 108,
+        "cost": 245
+      },
+      "skills": [
+        "C09",
+        "FB02"
+      ],
+      "passives": [],
+      "brief": "통통한 체격의 중년 해적이 허리에 노획한 반동 프레임을 두르고 등에 짧고 굵은 폐함포를 얹었다. 빨간 깡통 탄통이 옆으로 매달리고, 접합부마다 철사와 용접 자국이 보인다. 기계 다리를 벌려 포격 반동을 버티는 자세.",
+      "specialty": "폐함포 포대",
+      "design": {
+        "height": 1.02,
+        "width": 1.27,
+        "skin": "c49773",
+        "hair": "91806b",
+        "head": "goggles",
+        "weapon": "mortar",
+        "gear": "scrapcannon",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B12",
+      "name": "까칠",
+      "faction": "black_comet",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 245,
+        "atk": 155,
+        "defense": 0.1,
+        "rng": 3,
+        "mov": 2,
+        "spd": 230,
+        "cost": 210
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "drill"
+      ],
+      "brief": "한쪽 팔 전체가 폐발전기 코일로 바뀐 마른 성인 여성 해적. 척추를 따라 금 간 절연체가 삐죽 솟고, 붉은 전원 상자는 검은 테이프로 어설프게 고정되어 있다. 코일 팔을 들어 올리고 남은 손으로 떨리는 손목을 받치는 자세.",
+      "specialty": "코일 방전",
+      "design": {
+        "height": 1.08,
+        "width": 0.83,
+        "skin": "bc9271",
+        "hair": "453630",
+        "head": "scrap",
+        "weapon": "coilgun",
+        "gear": "coil",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B13",
+      "name": "거머리",
+      "faction": "black_comet",
+      "role": "제어",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 370,
+        "atk": 128,
+        "defense": 0.21,
+        "rng": 2,
+        "mov": 2,
+        "spd": 188,
+        "cost": 195
+      },
+      "skills": [
+        "C09",
+        "FB01"
+      ],
+      "passives": [
+        "cargo",
+        "brace"
+      ],
+      "brief": "긴 크레인형 기계팔을 단 구부정한 해적이 짧은 군용 의족으로 균형을 잡는다. 팔꿈치의 붉은 견인 릴과 녹슨 갈고리에는 뜯겨 나온 화물 표식이 붙어 있다. 케이블을 느슨하게 늘어뜨린 채 갈고리를 앞으로 내미는 자세.",
+      "specialty": "견인 갈고리",
+      "design": {
+        "height": 0.96,
+        "width": 1.01,
+        "skin": "ba946f",
+        "hair": "73553e",
+        "head": "jaw",
+        "weapon": "hook",
+        "gear": "winch",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B14",
+      "name": "잔챙이",
+      "faction": "black_comet",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 235,
+        "atk": 98,
+        "defense": 0.13,
+        "rng": 2,
+        "mov": 4,
+        "spd": 218,
+        "cost": 245
+      },
+      "skills": [
+        "C09",
+        "FB02",
+        "SB02"
+      ],
+      "passives": [
+        "mine"
+      ],
+      "brief": "낮게 웅크린 성인 해적의 다리가 여러 번 접히는 낡은 기계식 지지대로 개조되었다. 허리에는 크기가 다른 붉은 스프링 덫과 깨진 경고등이 매달려 있다. 한 손으로 바닥에 덫을 내려놓고 다른 손에는 짧은 고철 발사기를 든 자세.",
+      "specialty": "고물 덫 경계",
+      "design": {
+        "height": 0.86,
+        "width": 0.97,
+        "skin": "b18b6d",
+        "hair": "523930",
+        "head": "goggles",
+        "weapon": "trap",
+        "gear": "spiderlegs",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B15",
+      "name": "입방정",
+      "faction": "black_comet",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 260,
+        "atk": 112,
+        "defense": 0.15,
+        "rng": 3,
+        "mov": 3,
+        "spd": 190,
+        "cost": 160
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "cargo"
+      ],
+      "brief": "낡은 무전기를 가슴에 층층이 묶은 성인 여성 해적의 귀 뒤로 노출 배선이 연결되어 있다. 머리 뒤의 안테나는 길이가 제각각이고 붉은 송신기에는 깨진 다이얼과 테이프가 덕지덕지 붙었다. 손가락 개조 단자로 다이얼을 돌리는 자세.",
+      "specialty": "도청 추격",
+      "design": {
+        "height": 0.94,
+        "width": 0.91,
+        "skin": "9e7055",
+        "hair": "442c31",
+        "head": "headset",
+        "weapon": "radio",
+        "gear": "radio",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B16",
+      "name": "뺀질이",
+      "faction": "black_comet",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 220,
+        "atk": 139,
+        "defense": 0.08,
+        "rng": 3,
+        "mov": 3,
+        "spd": 160,
+        "cost": 165
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "finish"
+      ],
+      "brief": "서로 다른 노획 조준경을 한쪽 눈 주변에 겹쳐 단 마른 노년 해적. 붉은 조사기와 긁힌 군용 렌즈는 철사로 묶였으며 어깨의 관측 거치대가 고개 위로 삐져나온다. 렌즈 머리를 기울이고 손목 사격 장치를 낮게 겨눈 자세.",
+      "specialty": "약점 조준",
+      "design": {
+        "height": 0.98,
+        "width": 0.83,
+        "skin": "c3a485",
+        "hair": "a49480",
+        "head": "optic",
+        "weapon": "pistol",
+        "gear": "scope",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B17",
+      "name": "잔소리",
+      "faction": "black_comet",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 300,
+        "atk": 86,
+        "defense": 0.19,
+        "rng": 2,
+        "mov": 3,
+        "spd": 184,
+        "cost": 160
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "workshop"
+      ],
+      "brief": "작은 체구의 노년 여성 해적이 등에 길이가 다른 폐정비 공구팔을 달았다. 붉은 작업 조끼에 응급 상자와 녹슨 볼트 통이 주렁주렁 매달리고 손목에는 직접 만든 못 발사기가 붙어 있다. 한 손으로 수리 토치를 들고 다른 손으로 붕대를 꺼내는 자세.",
+      "specialty": "야전 수리",
+      "design": {
+        "height": 0.86,
+        "width": 1.01,
+        "skin": "b89376",
+        "hair": "a69c8d",
+        "head": "goggles",
+        "weapon": "repairtool",
+        "gear": "repair",
+        "feature": "bob",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "B18",
+      "name": "약팔이",
+      "faction": "black_comet",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 280,
+        "atk": 101,
+        "defense": 0.13,
+        "rng": 2,
+        "mov": 3,
+        "spd": 220,
+        "cost": 170
+      },
+      "skills": [
+        "C09",
+        "C05"
+      ],
+      "passives": [
+        "rage"
+      ],
+      "brief": "키가 큰 성인 해적의 등에 폐의무 수액 거치대와 산업 펌프가 비뚤게 결합되어 있다. 붉은 관은 기계 팔의 주입 단자에 연결되고 병과 펌프는 헝겊과 철사로 고정되어 있다. 한 손으로 다트 장치를 들고 다른 기계 손으로 관의 밸브를 조절하는 자세.",
+      "specialty": "수액 다트",
+      "design": {
+        "height": 1.16,
+        "width": 0.91,
+        "skin": "ac8d6b",
+        "hair": "463c32",
+        "head": "scrap",
+        "weapon": "dart",
+        "gear": "pump",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B19",
+      "name": "딴죽",
+      "faction": "black_comet",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 240,
+        "atk": 110,
+        "defense": 0.14,
+        "rng": 3,
+        "mov": 2,
+        "spd": 202,
+        "cost": 155
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "screen"
+      ],
+      "brief": "긴 개조 단자 손가락을 가진 성인 여성 해적이 깨진 군용 진단 단말기를 가슴 앞에 멨다. 붉은 낙서와 수리 테이프가 단말기를 덮고, 한쪽 팔에는 서로 다른 규격의 손목 부품이 이어져 있다. 화면을 비스듬히 들고 손가락 단자를 뻗는 자세.",
+      "specialty": "단말 엄호",
+      "design": {
+        "height": 1.02,
+        "width": 0.86,
+        "skin": "b58e6e",
+        "hair": "3f2d28",
+        "head": "optic",
+        "weapon": "terminal",
+        "gear": "scanner",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "B20",
+      "name": "짠돌이",
+      "faction": "black_comet",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 345,
+        "atk": 108,
+        "defense": 0.22,
+        "rng": 2,
+        "mov": 2,
+        "spd": 142,
+        "cost": 165
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "linked",
+        "workshop"
+      ],
+      "brief": "마른 성인 해적의 허리 양쪽에 찌그러진 폐배터리가 달리고 한쪽 팔은 굵은 전원 집게로 바뀌었다. 붉은 케이블과 타버린 절연 테이프가 몸을 감싸고 배터리 덮개 아래 낡은 연합군 부품이 보인다. 몸을 기울여 무거운 배터리를 버티며 집게 팔을 들어 올린 자세.",
+      "specialty": "배터리 중계",
+      "design": {
+        "height": 1.03,
+        "width": 1.03,
+        "skin": "9e795b",
+        "hair": "674737",
+        "head": "scrap",
+        "weapon": "claw",
+        "gear": "battery",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A01",
+      "name": "아르바녹",
+      "faction": "astra",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 480,
+        "atk": 66.5,
+        "defense": 0.37,
+        "rng": 1,
+        "mov": 2,
+        "spd": 124,
+        "cost": 225
+      },
+      "skills": [
+        "C09",
+        "FA02"
+      ],
+      "passives": [
+        "root"
+      ],
+      "brief": "건장한 중년 남성 엘프형 외계인으로, 이마 앞부분에서 굵은 사슴가지형 뿔이 부채처럼 뻗는다. 두꺼운 흑갈색 수피판을 겹친 중장갑과 세로로 긴 목재 방패를 구조의 중심으로 삼고, 나무결과 틈의 녹색 수액빛을 선명하게 표현한다. 얼굴과 손의 피부는 드러내고 방패를 바닥에 댄 묵직한 자세를 취한다.",
+      "specialty": "성채 착근",
+      "design": {
+        "height": 1.06,
+        "width": 1.26,
+        "skin": "b6916b",
+        "hair": "5a5942",
+        "head": "antlerfan",
+        "weapon": "shield",
+        "gear": "rootarmor",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "A02",
+      "name": "베실리아",
+      "faction": "astra",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 400,
+        "atk": 83,
+        "defense": 0.28,
+        "rng": 1,
+        "mov": 3,
+        "spd": 160,
+        "cost": 200
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "mine"
+      ],
+      "brief": "키가 작고 어깨와 팔이 단단한 여성 엘프형 외계인이다. 이마의 짧고 촘촘한 사슴가지형 뿔과 양팔의 넓은 반월형 목질 완갑을 강조하며, 밝은 수피가 여러 층으로 포개진 단면을 보여준다. 양손을 바깥으로 펴 녹색 장막을 펼치고 짙은 목질 섬유 하의를 입힌다.",
+      "specialty": "반월 장막",
+      "design": {
+        "height": 0.9,
+        "width": 1.13,
+        "skin": "d1a37d",
+        "hair": "7a7354",
+        "head": "antlercrown",
+        "weapon": "bracelets",
+        "gear": "barrier",
+        "feature": "bob",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A03",
+      "name": "오르사네온",
+      "faction": "astra",
+      "role": "수호",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 450,
+        "atk": 115,
+        "defense": 0.23,
+        "rng": 3,
+        "mov": 2,
+        "spd": 140,
+        "cost": 215
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [],
+      "brief": "매우 큰 키의 노년 남성 엘프형 외계인으로, 이마에서 위로 갈라지는 긴 사슴가지형 뿔을 갖는다. 세로 나무결이 드러난 목질 장갑과 등 뒤의 큰 나이테 환판으로 기둥 같은 실루엣을 만든다. 녹색 공명핵을 품은 가지형 방사기를 비스듬히 짚고, 긴 로브 대신 분할된 목질 섬유 패널을 착용한다.",
+      "specialty": "수피 방사기",
+      "design": {
+        "height": 1.19,
+        "width": 1.04,
+        "skin": "bca38c",
+        "hair": "b9b39b",
+        "head": "antlertall",
+        "weapon": "radiator",
+        "gear": "halo",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "A04",
+      "name": "세르카엘",
+      "faction": "astra",
+      "role": "수호",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 430,
+        "atk": 110,
+        "defense": 0.27,
+        "rng": 1,
+        "mov": 3,
+        "spd": 180,
+        "cost": 210
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "medic"
+      ],
+      "brief": "긴 팔다리의 성인 여성 엘프형 외계인이다. 이마 앞부분의 사슴가지형 뿔이 옆으로 넓게 퍼지고, 허리의 목질 고리에서 유연한 뿌리 연결선이 손목까지 이어진다. 목재 곡검을 낮게 든 채 다른 손으로 동료를 감싸며, 녹색 수액빛과 살아 있는 얼굴 피부를 함께 보여준다.",
+      "specialty": "곡검 호위",
+      "design": {
+        "height": 1.1,
+        "width": 0.93,
+        "skin": "d6ad89",
+        "hair": "514a37",
+        "head": "antlerwide",
+        "weapon": "curvedblade",
+        "gear": "rootcable",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A05",
+      "name": "루네비르",
+      "faction": "astra",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 275,
+        "atk": 148,
+        "defense": 0.14,
+        "rng": 1,
+        "mov": 4,
+        "spd": 262,
+        "cost": 210
+      },
+      "skills": [
+        "C09",
+        "SA01"
+      ],
+      "passives": [
+        "finish"
+      ],
+      "brief": "가벼운 근육질의 젊은 여성 엘프형 외계인으로, 이마에서 뒤로 흐르는 날렵한 사슴가지형 뿔을 갖는다. 몸에 맞게 포갠 짙은 목질 섬유 경갑과 길이가 다른 단단한 가지 쌍검을 사용하고, 검의 결에서 녹색 광날이 흐르게 한다. 한쪽 무릎을 낮추고 허리를 비튼 결투 자세로 표현한다.",
+      "specialty": "잔향 결투",
+      "design": {
+        "height": 0.96,
+        "width": 0.85,
+        "skin": "c29a76",
+        "hair": "73744b",
+        "head": "antlerswept",
+        "weapon": "twin",
+        "gear": "leafmantle",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A06",
+      "name": "타르마에스",
+      "faction": "astra",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 310,
+        "atk": 143,
+        "defense": 0.17,
+        "rng": 2,
+        "mov": 3,
+        "spd": 196,
+        "cost": 230
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "lone"
+      ],
+      "brief": "매우 큰 키에 마른 근육을 가진 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔을 세로로 길게 뻗게 하고, 밝은 심재 장창과 가지처럼 갈라진 창촉을 몸과 나란히 세운다. 드러난 어깨 아래에 목질 흉갑과 정강이판을 두고 창 끝에서 녹색 빛을 모아 긴 실루엣을 강조한다.",
+      "specialty": "심재 장창",
+      "design": {
+        "height": 1.2,
+        "width": 0.88,
+        "skin": "bb926f",
+        "hair": "66553d",
+        "head": "antlertall",
+        "weapon": "spear",
+        "gear": "leafmantle",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A07",
+      "name": "이브락",
+      "faction": "astra",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 380,
+        "atk": 157,
+        "defense": 0.24,
+        "rng": 1,
+        "mov": 2,
+        "spd": 170,
+        "cost": 200
+      },
+      "skills": [
+        "C09",
+        "C04"
+      ],
+      "passives": [
+        "rage"
+      ],
+      "brief": "키가 작고 몸통과 팔이 두꺼운 성인 남성 엘프형 외계인이다. 이마의 짧고 굵은 사슴가지형 뿔과 거대한 옹이 권갑을 강조하고, 권갑 안쪽에 꼬인 뿌리 완충층을 보이게 한다. 갈라진 수피 사이로 녹색 공명이 울리며 양발을 넓게 벌린 권투 자세를 취한다.",
+      "specialty": "옹이 권갑",
+      "design": {
+        "height": 0.87,
+        "width": 1.27,
+        "skin": "ac805d",
+        "hair": "574837",
+        "head": "antlercrown",
+        "weapon": "knotfist",
+        "gear": "rootarmor",
+        "feature": "beard",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A08",
+      "name": "나이세라",
+      "faction": "astra",
+      "role": "돌격",
+      "attack_type": "근접",
+      "stats": {
+        "hp": 330,
+        "atk": 130,
+        "defense": 0.19,
+        "rng": 2,
+        "mov": 2,
+        "spd": 232,
+        "cost": 210
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "linked"
+      ],
+      "brief": "어깨가 넓고 허리가 유연한 성인 여성 엘프형 외계인이다. 이마에서 비대칭으로 갈라지는 사슴가지형 뿔과 굽은 가지로 짠 대형 반월 장병기를 사용하며, 날틀 가장자리에 녹색 빛을 모은다. 수피 겹편 갑주와 짧은 목질 섬유 망토를 입고 장병기를 옆으로 휘두르기 직전의 자세를 취한다.",
+      "specialty": "가지 장병기",
+      "design": {
+        "height": 1.04,
+        "width": 1.03,
+        "skin": "c39b78",
+        "hair": "756f49",
+        "head": "antlerasym",
+        "weapon": "halberd",
+        "gear": "cape",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A09",
+      "name": "엘루미안",
+      "faction": "astra",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 225,
+        "atk": 154,
+        "defense": 0.11,
+        "rng": 4,
+        "mov": 2,
+        "spd": 198,
+        "cost": 240
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "sight"
+      ],
+      "brief": "길고 곧은 팔다리의 성인 여성 엘프형 외계인이다. 이마에 좁고 길게 갈라지는 사슴뿔을 두고, 매끈한 가지를 여러 겹 휜 큰 활대와 한쪽 눈의 수액 조준막을 배치한다. 짙은 목질 섬유 전투복을 입힌 뒤 녹색 광시위를 당긴 옆선 자세로 표현한다.",
+      "specialty": "광시위 사수",
+      "design": {
+        "height": 1.14,
+        "width": 0.82,
+        "skin": "d0ae89",
+        "hair": "716a46",
+        "head": "antlertall",
+        "weapon": "bow",
+        "gear": "scope",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A10",
+      "name": "바르카논",
+      "faction": "astra",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 360,
+        "atk": 187,
+        "defense": 0.24,
+        "rng": 3,
+        "mov": 1,
+        "spd": 114,
+        "cost": 235
+      },
+      "skills": [
+        "C09",
+        "C02"
+      ],
+      "passives": [],
+      "brief": "육중한 체격의 남성 엘프형 외계인으로, 이마에서 낮고 넓게 퍼지는 굵은 사슴가지형 뿔을 갖는다. 등에서 한쪽 어깨 위로 뻗는 거대한 중공 가지 포신과 수피 받침대를 장비 구조의 중심으로 삼고, 포신의 녹색 공명핵이 나무결을 따라 빛나게 한다. 몸의 중장갑도 두꺼운 수피판으로 구성해 큰 목재 병기를 짊어진 인상을 준다.",
+      "specialty": "수피 중포",
+      "design": {
+        "height": 1.06,
+        "width": 1.29,
+        "skin": "a97e5b",
+        "hair": "4f4e37",
+        "head": "antlerwide",
+        "weapon": "mortar",
+        "gear": "woodcannon",
+        "feature": "beard",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A11",
+      "name": "시아레트",
+      "faction": "astra",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 240,
+        "atk": 135,
+        "defense": 0.14,
+        "rng": 2,
+        "mov": 3,
+        "spd": 244,
+        "cost": 175
+      },
+      "skills": [
+        "C09",
+        "SA02"
+      ],
+      "passives": [
+        "finish"
+      ],
+      "brief": "키가 작고 날렵한 젊은 남성 엘프형 외계인이다. 이마에 촘촘한 작은 사슴가지형 뿔을 두고, 양손 사이에 층상 수피 테두리를 가진 크고 작은 나이테 원반을 겹쳐 든다. 짧은 목질 섬유 재킷과 가벼운 하체 장비를 입히며, 원반 홈의 녹색 광륜을 통해 둥근 실루엣을 강조한다.",
+      "specialty": "분광 원반",
+      "design": {
+        "height": 0.88,
+        "width": 0.87,
+        "skin": "c49c76",
+        "hair": "6c6244",
+        "head": "antlercrown",
+        "weapon": "disc",
+        "gear": "leafmantle",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A12",
+      "name": "노르에실",
+      "faction": "astra",
+      "role": "화력",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 250,
+        "atk": 170,
+        "defense": 0.12,
+        "rng": 3,
+        "mov": 2,
+        "spd": 156,
+        "cost": 225
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "lone",
+        "drill"
+      ],
+      "brief": "긴 팔다리의 성인 여성 엘프형 외계인으로, 이마의 사슴가지형 뿔이 앞쪽으로 완만하게 굽는다. 가슴 높이로 든 긴 심재 투사창에 가지 마디가 여러 겹의 수액 렌즈를 붙잡도록 만들고, 렌즈마다 녹색 빛이 모이게 한다. 얇은 목질 어깨틀과 몸에 맞는 섬유 전투복으로 정밀 장비 사용자의 인상을 준다.",
+      "specialty": "심재 관통",
+      "design": {
+        "height": 1.14,
+        "width": 0.86,
+        "skin": "d6ae8a",
+        "hair": "5e6346",
+        "head": "antlerswept",
+        "weapon": "lance",
+        "gear": "lens",
+        "feature": "braids",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A13",
+      "name": "메르바인",
+      "faction": "astra",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 285,
+        "atk": 103,
+        "defense": 0.21,
+        "rng": 2,
+        "mov": 3,
+        "spd": 178,
+        "cost": 210
+      },
+      "skills": [
+        "C09",
+        "C05",
+        "FA02"
+      ],
+      "passives": [
+        "mine",
+        "root"
+      ],
+      "brief": "등을 약간 숙인 중년 엘프형 외계인으로, 이마에서 촘촘하게 얽힌 사슴가지형 뿔을 갖는다. 허리의 여러 뿌리 다발 끝에 녹색 수액을 품은 옹이추를 달고 손의 목질 매듭 제어구로 연결한다. 짧은 수피 상의와 넓은 섬유 바지로 낮고 복잡한 장비 실루엣을 만든다.",
+      "specialty": "뿌리 광맥지기",
+      "design": {
+        "height": 0.99,
+        "width": 1.09,
+        "skin": "b18b69",
+        "hair": "68563c",
+        "head": "antlerfan",
+        "weapon": "rootstaff",
+        "gear": "rootpods",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "A14",
+      "name": "에사리엘",
+      "faction": "astra",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 260,
+        "atk": 105,
+        "defense": 0.14,
+        "rng": 3,
+        "mov": 2,
+        "spd": 204,
+        "cost": 185
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "screen"
+      ],
+      "brief": "곧고 긴 체형의 성인 여성 엘프형 외계인이다. 이마에서 높게 갈라지는 사슴가지형 뿔과 양팔의 얇은 반투명 목질판으로 날카로운 실루엣을 만들고, 판 단면에는 나무결 층을 드러낸다. 목재 손가락 고리와 굴절판 사이에 녹색 수액막을 펼치며 한 손을 정면으로 뻗는다.",
+      "specialty": "굴절판 엄호",
+      "design": {
+        "height": 1.11,
+        "width": 0.89,
+        "skin": "d4ad8d",
+        "hair": "888164",
+        "head": "antlertall",
+        "weapon": "prism",
+        "gear": "barrier",
+        "feature": "pony",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A15",
+      "name": "카르에바",
+      "faction": "astra",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 360,
+        "atk": 111,
+        "defense": 0.24,
+        "rng": 2,
+        "mov": 2,
+        "spd": 150,
+        "cost": 195
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [
+        "mine"
+      ],
+      "brief": "상체가 넓고 하체가 짧은 성인 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔은 왕관처럼 여러 갈래로 갈라지고, 등에는 원목을 휘어 만든 한쪽이 열린 큰 고리를 고정한다. 나이테가 드러난 고리 안쪽에 녹색 빛을 흐르게 하고 짧은 가지 조율봉을 앞으로 내민다.",
+      "specialty": "나이테 거점",
+      "design": {
+        "height": 0.94,
+        "width": 1.22,
+        "skin": "b39a7b",
+        "hair": "665b45",
+        "head": "antlercrown",
+        "weapon": "staff",
+        "gear": "halo",
+        "feature": "beard",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A16",
+      "name": "로에니크",
+      "faction": "astra",
+      "role": "제어",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 230,
+        "atk": 119,
+        "defense": 0.1,
+        "rng": 3,
+        "mov": 3,
+        "spd": 226,
+        "cost": 150
+      },
+      "skills": [
+        "C09"
+      ],
+      "passives": [],
+      "brief": "가벼운 하체와 긴 상체를 가진 젊은 엘프형 외계인이다. 이마의 낮은 사슴가지형 뿔 아래에 얇은 수피 계측판을 두고, 결이 갈라진 공명봉 두 개를 사선으로 교차해 든다. 짧은 목질 갑주와 긴 허리 섬유 장비에 녹색 진동선을 더해 X자 실루엣을 강조한다.",
+      "specialty": "계측 정찰",
+      "design": {
+        "height": 0.91,
+        "width": 0.82,
+        "skin": "c39d78",
+        "hair": "83734d",
+        "head": "antlercrown",
+        "weapon": "dualstaff",
+        "gear": "leafmantle",
+        "feature": "short",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A17",
+      "name": "아일메라",
+      "faction": "astra",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 245,
+        "atk": 76,
+        "defense": 0.16,
+        "rng": 2,
+        "mov": 3,
+        "spd": 172,
+        "cost": 180
+      },
+      "skills": [
+        "C09",
+        "C06",
+        "FA01"
+      ],
+      "passives": [
+        "root"
+      ],
+      "brief": "둥글고 단단한 체형의 중년 여성 엘프형 외계인으로, 이마에서 균형 있게 갈라진 사슴가지형 뿔을 갖는다. 가슴 앞에서 씨방 모양 목질 껍질이 감싼 타원형 회복핵을 두 손으로 들고, 틈의 녹색 수액빛이 얼굴과 뿔에 은은하게 닿도록 한다. 짧은 목질 섬유 케이프와 실용적인 바지를 입힌다.",
+      "specialty": "광맥 치료사",
+      "design": {
+        "height": 0.93,
+        "width": 1.09,
+        "skin": "d0a585",
+        "hair": "827351",
+        "head": "antlerfan",
+        "weapon": "seed",
+        "gear": "cape",
+        "feature": "braids",
+        "ageDetail": true
+      }
+    },
+    {
+      "id": "A18",
+      "name": "벨루가스",
+      "faction": "astra",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 390,
+        "atk": 85,
+        "defense": 0.27,
+        "rng": 2,
+        "mov": 2,
+        "spd": 130,
+        "cost": 190
+      },
+      "skills": [
+        "C09",
+        "C07"
+      ],
+      "passives": [
+        "screen",
+        "workshop"
+      ],
+      "brief": "넓은 등과 굵은 팔을 가진 성인 남성 엘프형 외계인이다. 이마에서 여러 짧은 가지로 갈라지는 굵은 사슴뿔을 유지하고, 양손의 커다란 뿌리 격자 직조판을 좌우로 펼친다. 목질 섬유가 격자 사이를 잇고 그 위로 녹색 장막이 여러 겹 형성되며, 작업복처럼 정돈된 섬유 전투복을 입힌다.",
+      "specialty": "수피 직조",
+      "design": {
+        "height": 1.03,
+        "width": 1.22,
+        "skin": "b28a68",
+        "hair": "655640",
+        "head": "antlerwide",
+        "weapon": "lattice",
+        "gear": "rootarmor",
+        "feature": "beard",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A19",
+      "name": "이오베나",
+      "faction": "astra",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 255,
+        "atk": 99,
+        "defense": 0.13,
+        "rng": 2,
+        "mov": 3,
+        "spd": 224,
+        "cost": 160
+      },
+      "skills": [
+        "C09",
+        "FA01"
+      ],
+      "passives": [
+        "workshop"
+      ],
+      "brief": "키가 작고 단정한 성인 여성 엘프형 외계인이다. 이마의 섬세한 사슴가지형 뿔이 앞쪽으로 갈라지고 한쪽 어깨에는 길이가 다른 속 빈 가지관을 묶어 단다. 목재 손목 조율구를 만지며 관의 마디 사이로 일정한 녹색 파장을 내보내고 짧은 섬유 상의와 분할 수피 하체 장비를 착용한다.",
+      "specialty": "운반대 조율",
+      "design": {
+        "height": 0.88,
+        "width": 0.86,
+        "skin": "d3ae8c",
+        "hair": "8c7b54",
+        "head": "antlerswept",
+        "weapon": "tuner",
+        "gear": "pipes",
+        "feature": "bob",
+        "ageDetail": false
+      }
+    },
+    {
+      "id": "A20",
+      "name": "테라비온",
+      "faction": "astra",
+      "role": "지원",
+      "attack_type": "사격",
+      "stats": {
+        "hp": 320,
+        "atk": 121,
+        "defense": 0.2,
+        "rng": 3,
+        "mov": 2,
+        "spd": 180,
+        "cost": 210
+      },
+      "skills": [
+        "C09",
+        "C08"
+      ],
+      "passives": [
+        "linked"
+      ],
+      "brief": "긴 팔다리의 장년 남성 엘프형 외계인으로, 이마에서 높고 넓게 갈라지는 사슴가지형 뿔을 갖는다. 길이가 다른 목재 조율봉을 양손에 들고 허리 뒤에 부채처럼 벌어진 가지 증폭판을 배치한다. 정돈된 목질 섬유 전투복과 수피 견갑의 결에 녹색 빛이 흐르며 한 팔을 높게 든 지휘 자세를 취한다.",
+      "specialty": "합주 지휘",
+      "design": {
+        "height": 1.12,
+        "width": 0.96,
+        "skin": "c09d7d",
+        "hair": "71694c",
+        "head": "antlerwide",
+        "weapon": "dualstaff",
+        "gear": "branchfan",
+        "feature": "beard",
+        "ageDetail": true
+      }
+    }
+  ],
+  "palettes": {
+    "union": {
+      "key": "59cce9",
+      "armor": "344d78",
+      "dark": "202e3e",
+      "trim": "a7b8bd",
+      "support": "304358",
+      "material": "standard military alloy"
+    },
+    "black_comet": {
+      "key": "e97e70",
+      "armor": "863934",
+      "dark": "29282c",
+      "trim": "ae8a6e",
+      "support": "595759",
+      "material": "salvaged iron, copper and exposed mechanics"
+    },
+    "astra": {
+      "key": "a4e69d",
+      "armor": "826043",
+      "dark": "354c3c",
+      "trim": "c9a66d",
+      "support": "456c48",
+      "material": "layered living bark, sap circuitry and crystal"
+    }
+  },
+  "troopers": [
+    {
+      "id": "T-union",
+      "name": "연합군 트루퍼",
+      "faction": "union",
+      "role": "트루퍼",
+      "design": {
+        "height": 0.96,
+        "width": 1,
+        "skin": "be9476",
+        "hair": "40352c",
+        "head": "sealed",
+        "weapon": "miningcutter",
+        "gear": "orepack",
+        "feature": "short"
+      }
+    },
+    {
+      "id": "T-black_comet",
+      "name": "블랙코멧 트루퍼",
+      "faction": "black_comet",
+      "role": "트루퍼",
+      "design": {
+        "height": 0.86,
+        "width": 1.18,
+        "skin": "b08867",
+        "hair": "48352a",
+        "head": "scrap",
+        "weapon": "salvageclaw",
+        "gear": "scrapbasket",
+        "feature": "jaw"
+      }
+    },
+    {
+      "id": "T-astra",
+      "name": "아스트라 트루퍼",
+      "faction": "astra",
+      "role": "트루퍼",
+      "design": {
+        "height": 0.93,
+        "width": 0.86,
+        "skin": "b0c3a3",
+        "hair": "635d3c",
+        "head": "antlercrown",
+        "weapon": "rootdrill",
+        "gear": "seedpod",
+        "feature": "short"
+      }
+    }
+  ],
+  "contract": {
+    "portrait": "original illustrated portrait, stable ID; reference for mature model; never simplified mesh render",
+    "token": "original engraved illustrated portrait on matching faction artifact",
+    "coordinate": "+Z front, foot origin",
+    "rig": [
+      "torso",
+      "head",
+      "arm-L",
+      "arm-R",
+      "leg-L",
+      "leg-R"
+    ],
+    "render": "vertex-lit faceted 3D, shared batched meshes, no simulation writes",
+    "proportion": "adult tactical proportions, 6.4-6.8 anatomical heads, longer thighs/shins",
+    "signaturePrototypeIDs": [
+      "U01",
+      "B08",
+      "A01"
+    ],
+    "signaturePrototype": "Three bespoke sculptures, independent profiles and stance; remaining model geometry unchanged.",
+    "unchangedSignatures": {
+      "U02": "937d7bc9",
+      "U03": "6259fe1c",
+      "U04": "335c65e8",
+      "U05": "b0bcc10a",
+      "U06": "9429a885",
+      "U07": "09361ca7",
+      "U08": "c9a15e6c",
+      "U09": "06a8301c",
+      "U10": "5693c1b5",
+      "U11": "d91db7fb",
+      "U12": "476366ec",
+      "U13": "30000110",
+      "U14": "c0d222c2",
+      "U15": "f14d9d14",
+      "U16": "9c20fcc5",
+      "U17": "c3e05faa",
+      "U18": "3db7289a",
+      "U19": "a79399aa",
+      "U20": "e5857f15",
+      "B01": "249a77a3",
+      "B02": "0a125eb5",
+      "B03": "ea25a596",
+      "B04": "4d507f14",
+      "B05": "9c0454da",
+      "B06": "b9eb5962",
+      "B07": "36478c16",
+      "B09": "ddfccbd9",
+      "B10": "9fda0a04",
+      "B11": "2ebae0a8",
+      "B12": "e5ffcc86",
+      "B13": "47a03174",
+      "B14": "bab2412d",
+      "B15": "d6f0fe67",
+      "B16": "ca355490",
+      "B17": "c754357f",
+      "B18": "8b1275cf",
+      "B19": "a96c056f",
+      "B20": "79bf2fde",
+      "A02": "c7f64c0c",
+      "A03": "49cfe4f3",
+      "A04": "c68486dc",
+      "A05": "01b54b3d",
+      "A06": "30f8bfc1",
+      "A07": "8928ace0",
+      "A08": "26423b94",
+      "A09": "45f420f7",
+      "A10": "821627d2",
+      "A11": "d1c7f1a5",
+      "A12": "1eb68c7f",
+      "A13": "004b97e7",
+      "A14": "08079d70",
+      "A15": "84c73037",
+      "A16": "0254f49e",
+      "A17": "9efe4530",
+      "A18": "a3208642",
+      "A19": "54d13e1f",
+      "A20": "5790b433",
+      "T-union": "dd48f79b",
+      "T-black_comet": "0194dcc7",
+      "T-astra": "e6ecf0d5"
+    }
+  }
+}
