@@ -1,6 +1,6 @@
 // Build the canonical Three.js BETA using the exact released game logic and save formats.
-// The PUBLIC release pipeline remains untouched. This is a build-time source adapter,
-// not a Pixi compatibility renderer: the emitted app never loads Pixi.
+// The PUBLIC release pipeline remains untouched. Three.js world and skill-preview sources
+// are maintained directly; only the shared legacy entrypoint and compatibility seams are adapted.
 import {execFileSync} from 'node:child_process';
 import {readFile,writeFile,cp,mkdir,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -24,9 +24,8 @@ const m=JSON.parse(stage),b=JSON.parse(await readFile('dist/territos/v17/terrain
 assert.equal(m.sourceCommit,baseline);assert.equal(m.version,'1.241.0');assert.deepEqual(m.heights,b.heights.flat());
 const pkg=JSON.parse(await readFile(path.join(vendor,'package.json')));
 assert.equal(pkg.name,'three');assert.equal(pkg.version,'0.180.0');assert.equal(pkg.license,'MIT');
-execFileSync(process.execPath,['tools/build-beta-pages.mjs',output],{stdio:'inherit',env:process.env});
+execFileSync(process.execPath,['tools/build-beta-pages.mjs',output,'--renderer=three'],{stdio:'inherit',env:process.env});
 function one(s,a,b){const at=s.indexOf(a);assert(at>=0,'Adapter anchor missing: '+a.slice(0,120));assert(s.indexOf(a,at+a.length)===-1,'Adapter anchor duplicated: '+a.slice(0,120));return s.slice(0,at)+b+s.slice(at+a.length)}
-function span(s,a,b,insert){const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,'Adapter section missing '+a+' / '+b);return s.slice(0,i)+insert+s.slice(j)}
 async function patch(file,fn){const p=asset(file),s=await readFile(p,'utf8'),out=fn(s);assert(out!==s,'No adapter change '+file);await writeFile(p,out)}
 await mkdir(asset('assets/three'),{recursive:true});
 for(const n of ['three.module.min.js','three.core.min.js'])await cp(path.join(vendor,'build',n),asset('assets/three',n));
@@ -63,7 +62,7 @@ await cp('dist/territos/v17/unit-art-v1313.js',asset('assets/three','unit-art-v1
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
-  const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
+  const remove=['pixi-compositor','pixi-vfx','pixi-map'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
   s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.313"></script><script src="./territos/v16/world.js');
   s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.313"></head>');
@@ -74,48 +73,9 @@ await patch('index.html',s=>{
   assert(!/<script[^>]+(?:pixi-|coastal-master-v020)/i.test(s));
   return s;
 });
-await patch('territos/v16/world.js',s=>{
-  s=one(s,'masterAPI=globalThis.CoriumCoastalMaster;','masterAPI=globalThis.CoriumThree?.surfaceAPI;');
-  s=one(s,'const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site,datum);','const fixed=null; // 3D native world anchors, no baked view atlas');
-  s=one(s,'return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,','const p={...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,');
-  s=one(s,'thrust:travel.power,reduced:env.reduced,siteGround:!!outer};','thrust:travel.power,reduced:env.reduced,siteGround:!!outer};\n    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;');
-  s=one(s,'const h=pose(e,side),s=e.scale;','const h=pose(e,side),s=e.scale;\n    if(h.visual)return {x:h.x,y:h.y-5*s}; // adjusted native hull center, no legacy sprite lift');
-  s=one(s,'const crown=TerrainArt.mineCrown(e,...tile);','const crown=e.point(...tile);crown.y-=30*e.scale;');
-  s=span(s,'  function render(input,w,h,scene,number,cam,time,showcase,resolution) {','  function paintWorld(',[
-    '  function render(input,w,h,scene,number,cam,time,showcase,resolution) {',
-    '    if(!(w>1&&h>1))return;',
-    '    const ratio=resolution??1;',
-    '    const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;',
-    '    paintWorld(input,w,h,scene,number,cam,time,showcase,presentation,ratio);',
-    '  }',''
-  ].join('\n'));
-  s=one(s,'function paintWorld(g,w,h,scene,number,cam,time,showcase,presentation=null) {','function paintWorld(input,w,h,scene,number,cam,time,showcase,presentation=null,ratio=1) {');
-  s=span(s,'    TerrainArt.ocean(g,w,h,time,number,terrain);','    if(!showcase){\n      for(const side of [0,1]){',[
-    '    e.gridMode=!showcase&&(selectedTag||selection?.mode)?"targeting":"idle";',
-    '    const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);',
-    '    if(!g)return;',
-    '    // 2D overlay only: planning marks, paths, numerical labels and UI.',
-    ''
-  ].join('\n'));
-  // The map art remains visible beneath inactive berth markers; active targeting is unchanged.
-  s=one(s,"const edge=side?'#ff9e7ca1':'#78dfd3c9',wash=side?'#ec8a682d':'#50c4bb37';","const focus=!!selectedTag||popup==='carrier';const edge=focus?(side?'#ff9e7ca1':'#78dfd3c9'):(side?'#ff9e7c45':'#78dfd350'),wash=focus?(side?'#ec8a682d':'#50c4bb37'):(side?'#ec8a6809':'#50c4bb0b');");
-  s=one(s,"g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();","g.save();g.strokeStyle='#f3e5b4';g.lineWidth=2*s;g.beginPath();g.arc(p.x,p.y,8*s,0,Math.PI*2);g.stroke();g.restore();");
-  s=span(s,'    const objects=[];\n    if(!showcase&&typeof SignatureFX','    if(!showcase){\n      if(popup===',[
-    '    // Existing overlay calculations are retained, but their legacy sprite draw methods are never called.',
-    '    const objects=[...current.captains.filter(u=>u.live).map(u=>stampUnit(g,e,u,time,false,showcase,own,enemy)),...current.troops.filter(u=>u.hp>0).map(u=>stampUnit(g,e,u,time,true,showcase,own,enemy))];',
-    '    if(!showcase)formationArt(g,e,current,time);',
-    ''
-  ].join('\n'));
-  s=span(s,"      for(const cp of current.boarders||[])returnToken(g,e,cp,time);","      for(const object of objects)object.drawOverlay?.();",[
-    '      for(const cp of current.boarders||[])returnToken(g,e,cp,time); // UI token transition',
-    '      passiveLabels(g,e,current.passiveCues||[],time);',
-    '      deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);',
-    ''
-  ].join('\n'));
-  s=one(s,'      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);','      // Environment effects are native 3D meshes in CoriumThree.');
-  s=one(s,'g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);','g.globalAlpha=1;shadeEdges(g,w,h);');
-  return s;
-});
+// These are the exact v1.313 deployed native presentation sources, now maintained directly.
+// Copy to the established runtime URLs to preserve browser/save compatibility.
+await cp('dist/territos/three-player/world.js',asset('territos/v16/world.js'));
 // Keep baseline battle source intact. Only the emitted presentation hitbox
 // follows the actual 3D carrier hull; gameplay commands and simulation are unchanged.
 await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld.pose(e,side),dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;','const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;'));
@@ -123,24 +83,8 @@ await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld
 // from using a cached pre-redesign portrait or token face.
 await patch('territos/v16/portraits.js',s=>one(s,"u.id+'.webp'","u.id+'.webp?v=1313'"));
 await patch('territos/v17/shell.js',s=>one(s,"visuals.back:u.id+'.webp'","visuals.back:u.id+'.webp?v=1313'"));
-await patch('territos/v16/world.js',s=>one(s,"'./territos/v17/tokens/'+u.id+'.webp'","'./territos/v17/tokens/'+u.id+'.webp?v=1313'"));
 await patch('territos/v17/skill-book.js',s=>one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures'));
-await patch('territos/v17/skill-demo.js',s=>{
-  s=span(s,'  function paint(){','  function projection(',[
-    '  function paint(){',
-    '    const width=c.clientWidth,height=c.clientHeight;if(!width||!height||!state)return;',
-    '    paintScene(width,height,Math.min(devicePixelRatio||1,2));',
-    '  }',''
-  ].join('\n'));
-  s=one(s,"  function paintScene(g,width,height){\n    g.fillStyle='#10232c';g.fillRect(0,0,width,height);","  function paintScene(width,height,dpr){");
-  s=one(s,"    const e={preview:true,point:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};","    const e={preview:true,stage:0,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};\n    const g=CoriumThree.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;");
-  s=one(s,"evade?'#426357':aim?'#685e42':dock||mine?'#524961':area?'#3f5146':range?'#23404a':'#1a303a'","evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00'");
-  s=span(s,"    if(typeof SignatureFX!=='undefined')SignatureFX.field(g,e,state,time,objects);","    for(const object of objects)object.drawOverlay?.();","    // The 5×5 miniature uses the same Three.js model, motion and effect pipeline.\n");
-  s=span(s,'    const art=all().map(u=>u.id?EliteMotion.preload','  function resume(){','  }\n');
-  s=one(s,"addEventListener('corium-pixi-ready'","addEventListener('corium-three-ready'");
-  s=one(s,'globalThis.CoriumPixi?.dispose();','globalThis.CoriumThree?.dispose();');
-  return s;
-});
+await cp('dist/territos/three-player/skill-demo.js',asset('territos/v17/skill-demo.js'));
 await patch('territos/v17/tactics.js',s=>one(s,"const view=globalThis.CoriumPixi?.grainStatus?.();","const view=null; // native 3D geometry replaces baked coastal grain sizes"));
 // Retain the installed BETA PWA's original identity, scope, icons and save keys.
 const manifest=JSON.parse(await readFile(asset('assets/identity/beta/manifest.webmanifest'),'utf8'));

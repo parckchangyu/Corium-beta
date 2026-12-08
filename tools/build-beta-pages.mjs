@@ -16,6 +16,8 @@ await ensureNativeArt();
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const dist=path.join(repo,'dist'), output=path.resolve(process.argv[2] || 'build/beta-pages');
+const renderer=process.argv[3]||'--renderer=pixi';
+if(!['--renderer=pixi','--renderer=three'].includes(renderer))throw Error('Unsupported BETA renderer '+renderer);
 const temp=await mkdtemp(path.join(tmpdir(),'corium-pages-'));
 const snapshot=JSON.parse(await readFile(path.join(repo,'infra/beta/balance.json'),'utf8'));
 const units=snapshot.units || catalog(await readFile(path.join(dist,'territos/captains.js'),'utf8')).units;
@@ -67,7 +69,8 @@ try {
       await installExact('assets/audio/ambience/'+name+'.wav',null,'regional-ambience-v1236');
   }
   const masterScript='territos/v17/coastal-master-v020.js';
-  if(sourceHTML.includes(masterScript)){
+  // Three.js uses the tracked native geometry, never the legacy 16-view coastal atlas.
+  if(renderer==='--renderer=pixi'&&sourceHTML.includes(masterScript)){
     const root='territos/v17/terrain/coastal-master-v020/';
     const manifest=JSON.parse(await readFile(path.join(dist,root+'runtime.json'),'utf8'));
     const expected=['coastal-props.webp','corium-glow.webp','water-waves.webp',...Array.from({length:4},(_,i)=>{
