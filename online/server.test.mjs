@@ -86,3 +86,5 @@ test('cloud squad save binds verified account and version; rejects forged ids, i
 
 // Include native online-engine regression tests in the existing Render build gate.
 import './battle-session.test.mjs';
+
+import './match-archive.test.mjs';

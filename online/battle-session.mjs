@@ -48,7 +48,7 @@ function attachBattle(input){
  // Existing factory must receive the deployment seat to support mirror matches.
  start({mode:scenario.mode==='friend_match'?'duel':scenario.mode,teams:scenario.teams,enemyDeck:scenario.decks[1],sites:scenario.sites,environmentSeed:scenario.seed,deckRandom:scenario.deckSeeds.map(seeded),skillSides:aiSeats,campaignDifficulty:scenario.mode==='campaign',tacticalStudy:true,economy:scenario.economy});
  if(!state||state.captains.length!==0)throw Error('native_start_failed');
- let tickNo=0,history=[],nextSeq=[1,1],last=[null,null];
+ let tickNo=0,history=[],nextSeq=[1,1],last=[null,null],timeline=[];
  const point=p=>({x:p.x,y:p.y});
  const cell=p=>p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<8&&p.y>=0&&p.y<8;
  const own=(seat,serial)=>state.captains.find(c=>c.live&&c.side===seat&&c.deployment===serial);
@@ -111,17 +111,23 @@ function attachBattle(input){
   const serialized=JSON.stringify(c);
   if(seq===nextSeq[seat]-1&&last[seat]?.serialized===serialized)return {...last[seat].result,duplicate:true};
   if(seq!==nextSeq[seat])return {ok:false,error:'sequence_conflict',expected:nextSeq[seat]};
+  const round=state.round,phase=state.phase;
   if(!command(seat,c))return {ok:false,error:'illegal_command',expected:nextSeq[seat]};
   const result={ok:true,seq,tick:tickNo,expected:++nextSeq[seat]};
-  history.push({tick:tickNo,seat,seq,command:JSON.parse(serialized)});
+  history.push({tick:tickNo,seat,seq,round,phase,command:JSON.parse(serialized)});
   last[seat]={serialized,result};return {...result};
  }
+ function sample(){
+  timeline.push({tick:tickNo,round:state.round,phase:state.phase,corium:state.corium.slice(),carrierHP:state.carrierHP.slice(),deposits:state.deposits.slice(),spent:state.coriumSpent.slice(),liveElites:[0,1].map(s=>state.captains.filter(u=>u.side===s&&u.live).length),liveTroopers:[0,1].map(s=>state.troops.filter(u=>u.side===s&&u.hp>0).length)});
+ }
+ sample();
  function advance(steps=1){
   if(!Number.isInteger(steps)||steps<1||steps>1200)throw Error('invalid_steps');
   for(let i=0;i<steps&&state.winner===null;i++){
    // The native engine invokes seat 1; simulations also need seat 0.
    if(aiSeats.includes(0)&&state.phase==='command'&&state.left<26&&!state.ready[0])AIplan(0);
-   tick(BATTLE_STEP);tickNo++;
+   const phase=state.phase,round=state.round;tick(BATTLE_STEP);tickNo++;
+   if(state.phase!==phase||state.round!==round)sample();
   }
   return {tick:tickNo,phase:state.phase,round:state.round,winner:state.winner};
  }
@@ -138,10 +144,13 @@ function attachBattle(input){
   return {mode:scenario.mode,stage,phase:state.phase,round:state.round,tick:tickNo,left:Math.max(0,state.left),winner:state.winner,reason:state.endReason??null,sites:state.site.slice(),corium:state.corium.slice(),carrierHP:state.carrierHP.slice(),ready:state.ready.slice(),mines:state.mines.map(p=>p.slice()),obstacles:state.obstacles.map(p=>p.slice()),elites:captains,troopers:state.troops.filter(t=>t.hp>0).map(t=>({side:t.side,serial:t.serial,x:t.x,y:t.y,hp:t.hp,maxHp:t.maxhp,carry:t.carry})),hand:(seat?state.enemyHand:state.hand).slice(),libraryCount:(seat?state.enemyLibrary:state.library).length,mineSelection:state.mineSelection[seat].slice(),upgrades:state.upgrades[seat].slice(),nextSeq:nextSeq[seat]};
  }
  // Private checkpoint summary, never sent to a participant. Not a full VM restore image.
- function checkpoint(){
-  return {tick:tickNo,views:[view(0),view(1)],libraries:[state.library.slice(),state.enemyLibrary.slice()],cooldowns:state.cooldowns,events:state.events,environment:{seed:state.environment.seed,current:state.environment.current,rocks:state.environment.rocks.map(r=>[r.x,r.y,r.hp])},skills:state.skillMetrics,passives:state.passiveMetrics,deposits:state.deposits,spent:state.coriumSpent};
+ function telemetry(){
+  return {timeline,players:[0,1].map(seat=>({deployed:[...new Set(state.captains.filter(u=>u.side===seat).map(u=>u.id))].sort(),deployments:state.captains.filter(u=>u.side===seat).length,corium:state.corium[seat],carrierHP:state.carrierHP[seat],deposits:state.deposits[seat],spent:state.coriumSpent[seat],acceptedCommands:history.filter(e=>e.seat===seat).length})),skills:state.skillMetrics,passives:state.passiveMetrics,lostCargo:state.lostCargo};
  }
- return {apply,advance,view,checkpoint,history:()=>history.map(e=>JSON.parse(JSON.stringify(e))),result:()=>({winner:state.winner===2?null:state.winner,complete:state.winner!==null,reason:state.endReason??null,tick:tickNo,round:state.round,corium:state.corium.slice(),carrierHP:state.carrierHP.slice()})};
+ function checkpoint(){
+  return {tick:tickNo,views:[view(0),view(1)],libraries:[state.library.slice(),state.enemyLibrary.slice()],cooldowns:state.cooldowns,events:state.events,environment:{seed:state.environment.seed,current:state.environment.current,rocks:state.environment.rocks.map(r=>[r.x,r.y,r.hp])},skills:state.skillMetrics,passives:state.passiveMetrics,deposits:state.deposits,spent:state.coriumSpent,telemetry:telemetry()};
+ }
+ return {apply,advance,view,checkpoint,telemetry,history:()=>history.map(e=>JSON.parse(JSON.stringify(e))),result:()=>({winner:state.winner===2?null:state.winner,complete:state.winner!==null,reason:state.endReason??null,tick:tickNo,round:state.round,corium:state.corium.slice(),carrierHP:state.carrierHP.slice()})};
 }
 
 const patchNative=(src)=>{
@@ -169,6 +178,7 @@ export function createBattleSession(input,{engineDir=shippedDist,resolveGrowth}=
    view:seat=>clone(core.view(seat)),
    result:()=>clone(core.result()),
    history:()=>clone(core.history()),
+   telemetry:()=>clone(core.telemetry()),
    checkpoint:()=>{const data=clone(core.checkpoint());return {data,hash:digest(data)}},
    replayRecord:()=>({scenario:clone(scenario),engineVersion,balanceVersion,tick:core.result().tick,events:clone(core.history()),checkpointHash:digest(clone(core.checkpoint()))})
  };

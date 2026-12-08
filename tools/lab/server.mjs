@@ -6,6 +6,7 @@ import {randomUUID,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {copyFileSync,readFileSync,writeFileSync,existsSync,mkdirSync,renameSync,rmSync,statSync,openSync,closeSync,createReadStream} from 'node:fs';
 import {hashValue,readFactions} from './sim.mjs';
+import {readLiveSummary} from './live-data.mjs';
 import {LabStore,catalog,check,stats,json} from './store.mjs';
 import {stageRelease,publishRelease,runReleaseChecks} from '../release.mjs';
 
@@ -243,6 +244,7 @@ const server=http.createServer(async(req,res)=>{
     const action=route.slice(5);
     if(req.method==='GET'){
       if(action==='state')return reply(res,200,state());
+      if(action==='human-data')return reply(res,200,await readLiveSummary({source:u.searchParams.get('source')||'live',mode:u.searchParams.get('mode')||null,balance:u.searchParams.get('balance')||null,since:u.searchParams.get('since')||null}));
       if(action==='live'){const s=store.get();return reply(res,200,{build:s.build,balanceVersion:s.beta,playUrl:playUrl(s)})}
       if(action==='compare')return reply(res,200,compare(u.searchParams.get('from'),u.searchParams.get('to')));
       if(action==='job'){const j=store.job(u.searchParams.get('id')),r=json(path.join(jobDir(j.id),'results.json'));if(r?.candidate)r.candidate=mini(r.candidate);return reply(res,200,{...jobStatus(j),result:r})}

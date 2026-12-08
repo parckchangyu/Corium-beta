@@ -176,3 +176,27 @@ click('approve',async()=>{if(confirm('이 빌드의 자동 테스트를 실행�
 click('publish',async()=>{if(confirm('승인한 빌드 '+short(state.approval.id)+'를 실제 PUBLIC에 공개할까요?'))await act('publish',{id:state.approval.id})});
 click('rollback',async()=>{if(confirm('PUBLIC을 선택한 안정판으로 되돌릴까요?'))await act('rollback',{id:$('stable').value})});
 run(()=>refresh(true));setInterval(()=>{if(!document.hidden&&!working&&state)run(()=>refresh())},3500);
+
+const modeNames={campaign:'캠페인',ai_battle:'AI 대전',friend_match:'친구대전',simulation:'시뮬레이션'};
+const sourceNames={live:'실제 유저',simulation:'AI 시뮬레이션',qa:'개발 QA'};
+const groupKey=r=>[r.mode,r.engine_version,r.balance_version];
+const groupLabel=r=>[modeNames[r.mode]||r.mode,r.engine_version,r.balance_version];
+function showHumanData(data){
+ const host=$('humanResults');host.replaceChildren();
+ host.append(elm('h3',sourceNames[data.source]+' · '+data.matches+'경기 / 실제 계정 '+data.distinct_players+'명'));
+ if(!data.matches){host.append(elm('p','수집된 해당 출처의 경기가 아직 없습니다.'));return}
+ const sets=[
+ ['경기 통계',data.groups,['모드','엔진 해시','밸런스 해시','경기 수','평균 초','평균 라운드','경제 종료','캐리어 종료','무승부'],r=>[...groupLabel(r),r.matches,(Number(r.avg_duration_ms)/1000).toFixed(1),r.avg_rounds,r.economic_wins,r.carrier_ends,r.draws]],
+ ['세력별 전적',data.factions,['모드','엔진 해시','밸런스 해시','조작 주체','세력','표본','승','패','무','승률'],r=>[...groupLabel(r),r.actor_type,tr(r.faction),r.appearances,r.wins,r.losses,r.draws,pct(r.wins/r.appearances)]],
+ ['엘리트 편성 및 출격',data.units,['모드','엔진 해시','밸런스 해시','조작 주체','엘리트','레벨','승급','편성','출격 경기','편성 승률'],r=>[...groupLabel(r),r.actor_type,r.elite_id,r.level,r.tier,r.picks,r.deployed_matches,pct(r.wins/r.picks)]],
+ ['전장',data.maps,['모드','엔진 해시','밸런스 해시','스테이지','경기','평균 초'],r=>[...groupLabel(r),r.stage_id,r.matches,(Number(r.avg_duration_ms)/1000).toFixed(1)]],
+ ['인간 좌석의 수락된 명령',data.commands,['모드','엔진 해시','밸런스 해시','명령','횟수','경기 수'],r=>[...groupLabel(r),r.event_type,r.uses,r.matches]]
+ ];
+ for(const [title,rows,head,make] of sets){host.append(elm('h3',title));if(rows.length)host.append(table(head,rows.map(make)));else host.append(elm('p','기록 없음'))}
+}
+$('humanFilter').onsubmit=event=>{event.preventDefault();run(async()=>{
+ const qs=new URLSearchParams([...new FormData(event.target)].filter(([,v])=>v));
+ $('humanStatus').textContent='조회 중';$('humanResults').replaceChildren();
+ try{const data=await api('human-data?'+qs);showHumanData(data);$('humanStatus').textContent='조회 완료'}
+ catch(e){$('humanStatus').textContent=e.message;throw e}
+})};
