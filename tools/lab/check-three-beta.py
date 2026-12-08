@@ -56,6 +56,11 @@ try:
       }
       return art;
     }""")
+    report["mineArt"]=page.evaluate("""()=>{
+      const m=CoriumThree.mineInfo(),large=m.filter(x=>x.tier==='large'),small=m.filter(x=>x.tier==='small');
+      if(large.length!==1||small.length!==2||large[0].yield!==20||small.some(x=>x.yield!==10||x.size[1]>=large[0].size[1]*.75||x.meshes>=large[0].meshes)||m.some(x=>x.size[0]>1.02||x.size[2]>1.02))throw Error('Mine model envelope '+JSON.stringify(m));
+      return m;
+    }""")
     report["exteriorArt"]=page.evaluate("""()=>{
       const a=CoriumThree.exteriorInfo();
       if(!a||a.revision!=='pixel-v1306'||a.sourceShoreRevision!=='exterior-v1303'||a.sourceTriangles!==63516||a.shoreSize.join(',')!=='512,512'||a.cliffSize.join(',')!=='256,256'||a.sandSize.join(',')!=='256,256'||a.waterSize.join(',')!=='128,128'||a.details.length<8)throw Error('Exterior pack missing '+JSON.stringify(a));
@@ -77,7 +82,7 @@ try:
       if(!assets.passed||assets.unchangedModels!==60||assets.signaturePilot.join(',')!=='U01,B08,A01'||Object.keys(assets.units).length!==60||Object.keys(assets.troopers).length!==3)throw Error('Unit asset pack missing');
       for(const u of UNITS){
         const a=byId.get(u.id),b=assets.units[u.id];
-        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||JSON.stringify(a.skillIds)!==JSON.stringify(u.activeSkills)||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1319')||!tokenUrl(u).endsWith(u.id+'.webp?v=1319'))throw Error('Unit art/data mismatch '+u.id);
+        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||JSON.stringify(a.skillIds)!==JSON.stringify(u.activeSkills)||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1320')||!tokenUrl(u).endsWith(u.id+'.webp?v=1320'))throw Error('Unit art/data mismatch '+u.id);
       }
       const plan=await fetch('./assets/three/unit-art-v1313.json').then(r=>r.json());
       for(const [id,sig] of Object.entries(plan.contract.unchangedSignatures)){if(byId.get(id)?.signature!==sig)throw Error('Non-pilot model changed '+id)}
@@ -95,7 +100,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.319 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.320 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:210,B14:245,A14:185};if(UNITS.length!==60||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -165,7 +170,8 @@ try:
         const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,n,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Stage render '+n);
         const s=CoriumThree.state();if(s.stage!==n||s.triangles<100||s.props!==layout.mines.length+layout.obstacles.length)throw Error('Stage geometry '+n);
-        stages.push({stage:n,triangles:s.triangles,props:s.props});
+        const ore=CoriumThree.mineInfo();if(ore.filter(m=>m.yield===20).length!==1||ore.filter(m=>m.yield===10).length!==2)throw Error('Regional mine art '+n);
+        stages.push({stage:n,triangles:s.triangles,props:s.props,mines:ore});
       }
       CoriumThree.release(cv);host.remove();
       return {tests,maxError,maxAreaError,maxGridError,carrierCases,gridModes,hullCases:hullCases.length,minCarrierClearance:Math.min(...hullCases),otherStages:stages};
@@ -242,10 +248,10 @@ try:
     # point to the rendered asset whose model signature matches its live rig.
     deployed=report["deployment"]["id"]
     page.evaluate("id=>showCaptain(state.captains.find(u=>u.live&&u.side===0&&u.id===id))",deployed)
-    page.wait_for_function("id=>{const i=document.querySelector('.commandPortrait img');return i?.complete&&i.naturalWidth===256&&i.src.includes(id+'.webp?v=1319')}",arg=deployed,timeout=15000)
+    page.wait_for_function("id=>{const i=document.querySelector('.commandPortrait img');return i?.complete&&i.naturalWidth===256&&i.src.includes(id+'.webp?v=1320')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-command-portrait.png")
     page.locator(".commandPortrait").click()
-    page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1319')}",arg=deployed,timeout=15000)
+    page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1320')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-token-inspect.png")
     report["unitLinks"]=page.evaluate("id=>({id,portrait:PortraitArt.url(id),token:tokenUrl(unitById(id)),live:CoriumThree.actorInfo().find(r=>r.id===id&&r.side===0)})",deployed)
     page.evaluate("()=>{closeToken();hidePanels()}")

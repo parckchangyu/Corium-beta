@@ -923,49 +923,63 @@ globalThis.CoriumThree=(()=>{
       a.setXYZ(k,x*f,y*f,z*f);
     }g.computeVertexNormals();return g;
   }
+  // Rich and regular deposits are deliberately distinct meshes with the same one-cell collision.
+  function mineModel(g,e,p){
+    const big=p.rich===true,seed=p.x*17+p.y*43;
+    g.userData.mineTier=big?'large':'small';g.userData.mineYield=big?20:10;
+    if(e.stage===1&&coastPlan){g.userData.coastMine=true;coastContact(g,e,p,big?.49:.36)}
+    const rgeo=geom('coastal-faceted-rock',coastRockGeometry),cg=geom('coastal-prism',coastCrystalGeometry);
+    const palette=[0x51455e,0x71637a,0x46394f,0x87758d];
+    // Large has its own mineral foundation, tall central spire and radiating crystals.
+    const count=big?8:4,rr=big?.29:.17;
+    for(let j=0;j<count;j++){
+      const a=j*TAU/count+seed*.4,r=rr*(.78+.19*artRand(seed,j));
+      const rock=part(g,rgeo,mat(palette[j%4]),Math.cos(a)*r,.055,Math.sin(a)*r,big?.125:.10,big?.10:.064,big?.12:.088);
+      rock.rotation.set(.13,a,.12);
+    }
+    part(g,rgeo,mat(0x51495e),0,big?.08:.05,0,big?.32:.21,big?.13:.075,big?.31:.20);
+    const key=big?'rich-prism':'regular-prism';
+    if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:big?.29:.43,metalness:.12,emissive:big?0x9360de:0x563486,emissiveIntensity:big?.32:.13}));
+    const cm=materials.get(key),n=big?9:3;
+    for(let j=0;j<n;j++){
+      const a=j*2.399963+seed*.1,r=j===0?0:big?(j<5?.17:.29):.12;
+      const h=big?(j===0?.77:j<5?.48+.09*artRand(seed,j):.25+.07*artRand(seed,j)):(j===0?.35:.17+.07*artRand(seed,j));
+      const w=big?(j===0?.15:j<5?.10:.065):(j===0?.09:.055);
+      const o=part(g,cg,cm,Math.cos(a)*r,big?.10:.065,Math.sin(a)*r,w,h,w*.92);
+      o.rotation.set(Math.sin(a)*(j===0?.06:.24),a,Math.cos(a)*(j===0?.06:.22));
+    }
+    if(big){
+      // Bright ore seams on the base; no oversized opaque effect and no extra cell.
+      for(let j=0;j<5;j++){const a=j*TAU/5;const o=part(g,box(),mat(0xa475df,true),Math.cos(a)*.20,.13,Math.sin(a)*.20,.13,.012,.025);o.rotation.y=-a}
+    }
+    g.updateMatrixWorld(true);
+    const b=new T.Box3().setFromObject(g,true),s=b.getSize(new T.Vector3());
+    g.userData.mineHeight=s.y;g.userData.mineSize=[s.x,s.y,s.z];
+  }
   function coastProp(g,e,p){
     coastContact(g,e,p,.48);
-    const seed=p.x*17+p.y*43;
-    const rgeo=geom('coastal-faceted-rock',coastRockGeometry);
-    if(p.kind==='mine'){
-      const palette=[0x66586c,0x81727e,0x4d4756,0x968481];
-      for(let j=0;j<7;j++){
-        const a=j*TAU/7+seed*.4,r=.18+.055*artRand(seed,j);
-        const o=part(g,rgeo,mat(palette[j%4]),Math.cos(a)*r,.07,Math.sin(a)*r,.13,.096,.105);o.rotation.set(.19,a,.12);
-      }
-      part(g,rgeo,mat(0x51495e),0,.07,0,.28,.105,.26);
-      const cg=geom('coastal-prism',coastCrystalGeometry);
-      if(!materials.has('coastal-prism'))materials.set('coastal-prism',new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.39,metalness:.10,emissive:0x563486,emissiveIntensity:.13}));
-      const cm=materials.get('coastal-prism');
-      for(let j=0;j<7;j++){
-        const a=j*2.399963+seed*.1,r=j===0?0:j<4?.15:.23,hh=j===0?.53:j<4?.35+.09*artRand(seed,j):.16+.095*artRand(seed,j);
-        const o=part(g,cg,cm,Math.cos(a)*r,.078,Math.sin(a)*r,j===0?.115:j<4?.081:.052,hh,j===0?.106:j<4?.075:.05);
-        o.rotation.set(Math.sin(a)*.22,a,Math.cos(a)*.21);
-      }
-      g.userData.coastMine=true;
-    }else{
-      const palette=[0x887964,0x9e9179,0xb5a28a,0x72695d];
-      const main=part(g,rgeo,mat(palette[seed%4]),-.045,.20,.02,.31,.29,.28);main.rotation.set(.17,seed*.31,-.17);
-      const second=part(g,rgeo,mat(palette[(seed+1)%4]),.20,.13,.06,.19,.18,.18);second.rotation.y=seed*.27+.3;
-      for(let j=0;j<3;j++){const a=j*2.4+seed,rr=.27;const o=part(g,rgeo,mat(palette[(seed+j+2)%4]),Math.cos(a)*rr,.055,Math.sin(a)*rr,.08,.064,.072);o.rotation.y=a}
-    }
+    const seed=p.x*17+p.y*43,rgeo=geom('coastal-faceted-rock',coastRockGeometry);
+    const palette=[0x887964,0x9e9179,0x4d6753,0xb5a28a];
+    const main=part(g,rgeo,mat(palette[seed%4]),-.045,.20,.02,.31,.29,.28);main.rotation.set(.17,seed*.31,-.17);
+    const second=part(g,rgeo,mat(palette[(seed+1)%4]),.20,.13,.06,.19,.18,.18);second.rotation.y=seed*.27+.3;
+    for(let j=0;j<3;j++){const a=j*2.4+seed,rr=.27;const o=part(g,rgeo,mat(palette[(seed+j+2)%4]),Math.cos(a)*rr,.055,Math.sin(a)*rr,.08,.064,.072);o.rotation.y=a}
   }
   function props(i,e,current,time){
-    const list=[...(current.mines||[]).map(p=>({kind:'mine',x:p[0],y:p[1]})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
+    const list=[...(current.mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
     for(const r of current.environment?.rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
     const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
       if(e.stage===1&&coastPlan)coastScatter(i,e,current);
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
+        if(p.kind==='mine'){mineModel(g,e,p);continue}
         if(e.stage===1&&coastPlan){coastProp(g,e,p);continue}
-        if(p.kind==='mine'){
-          part(g,rock(),mat(0x51455a),0,.09,0,.37,.13,.34);
-          for(let n=0;n<5;n++){const a=n*2.4,r=n?.20:0;const c=part(g,crystal(),mat(n%2?0xc8a0f4:0x9a55e8,true),Math.cos(a)*r,.20+(n?0:.12),Math.sin(a)*r,.11,n?.25:.38,.11);c.rotation.z=Math.sin(a)*.26}
-        }else{for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}}
+        for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}
       }
     }
-    if(e.stage===1&&coastPlan){const m=materials.get('coastal-prism');if(m)m.emissiveIntensity=e.reduced?.13:.13+.07*(.5+.5*Math.sin(time*1.7));}
-    else i.props.children.forEach((g,n)=>{if(list[n]?.kind==='mine')g.children.forEach((m,j)=>{if(j)m.rotation.y=e.reduced?0:time*.42+j})});
+    for(const [key,base,amp] of [['rich-prism',.32,.13],['regular-prism',.13,.035]]){
+      const m=materials.get(key);if(m)m.emissiveIntensity=base+(e.reduced?0:amp*(.5+.5*Math.sin(time*1.7)));
+    }
   }
+  function mineInfo(){return (last?.props.children||[]).filter(g=>g.userData.mineTier).map(g=>({name:g.name,tier:g.userData.mineTier,yield:g.userData.mineYield,size:g.userData.mineSize,meshes:g.children.length}));}
   function effect(i,g,color,opacity){
     if(i.used>=220)return null;let m=i.effects[i.used++];
     if(!m){m=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}));i.fx.add(m);i.effects.push(m)}
@@ -1149,5 +1163,5 @@ globalThis.CoriumThree=(()=>{
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);for(const row of i.actorsByUnit.values())unitArt.disposeRow?.(row);i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo});
 })();

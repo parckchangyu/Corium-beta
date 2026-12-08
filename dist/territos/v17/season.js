@@ -1,6 +1,6 @@
 // Stable global stage IDs are kept for saves, rewards, and archived operations. Only labels are regional.
 const SECTORS = [
-  {name:'해안 부두',terrain:'quay',mechanic:'none',music:'violet-tide',latin:'COASTAL DOCKS',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요'},
+  {name:'해안 부두',terrain:'quay',mechanic:'none',music:'violet-tide',latin:'COASTAL DOCKS',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요'},
   {name:'적철 채석장',terrain:'quarry',mechanic:'rockfall',music:'oxide-freight',latin:'FERRIC QUARRY',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'불안정한 암반에서 낙석이 발생합니다 엘리트로 암석을 부수거나 우회하세요'},
   {name:'수액림',terrain:'grove',mechanic:'vein',music:'sapwood-echo',latin:'SAPWOOD GROVE',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'수액을 따라 공명이 세 광산을 순환합니다 다음 광맥으로 수송대를 보내세요'},
   {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'분지 아래에서 낯선 맥동이 감지됩니다 액션이 끝나기 전에 위험 구역을 벗어나세요'}
@@ -15,13 +15,32 @@ const missionTitle=n=>sectorFor(n).name+' · '+missionName(n);
 const padded=n=>String(n).padStart(2,'0');
 const legacyMissions=[1,2,3,6,8,9,11,13,15,20];
 const regionRules={rockfall:{period:3,count:1,hits:3,max:7},vein:{period:3,multiplier:2},pulse:{period:3,size:2,damage:30}};
-const districtMines=[
-  [[2,2],[5,3],[3,5]],null,[[2,2],[4,4],[5,5]],[[3,2],[5,4],[2,5]]
+// Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.
+ // No rotation or relocation when a carrier changes berth or the start is randomized.
+const stageMines=[
+  [[3,3],[4,2],[3,5]],
+  [[4,3],[3,2],[4,5]],
+  [[3,4],[4,2],[4,5]],
+  [[3,4],[2,2],[5,5]],
+  [[3,3],[4,2],[3,5]],
+  [[4,3],[3,2],[3,5]],
+  [[4,4],[3,2],[3,5]],
+  [[3,4],[4,2],[4,5]],
+  [[3,3],[4,2],[4,5]],
+  [[4,3],[3,2],[3,5]],
+  [[3,4],[4,2],[3,5]],
+  [[3,3],[4,2],[2,5]],
+  [[3,3],[2,2],[5,5]],
+  [[4,3],[3,2],[3,5]],
+  [[4,4],[4,2],[3,5]],
+  [[3,4],[4,2],[4,5]],
+  [[3,4],[4,2],[4,5]],
+  [[4,3],[3,2],[4,5]],
+  [[4,4],[3,2],[3,5]],
+  [[3,4],[4,2],[4,5]]
 ];
-const quarryMines=[
-  [[2,2],[5,3],[3,5]],[[4,2],[2,4],[5,5]],[[2,3],[4,4],[5,3]],
-  [[2,5],[3,2],[5,4]],[[3,5],[4,2],[5,5]]
-];
+function coriumMineYield(index){return index===0?20:10}
+function coriumMineName(index){return (index===0?'대형':'소형')+' 광산 '+(index+1)}
 // Paired cover and short breaks in each lane preserve approach and return paths.
 const stageObstacles=[
   [[1,3],[6,4]],
@@ -42,8 +61,7 @@ const stageObstacles=[
   [[2,3],[5,5]]
 ];
 function seasonMap(n){
-  const region=Math.floor((n-1)/5);
-  const mines=districtMines[region]||quarryMines[(n-1)%5];
+  const mines=stageMines[n-1];
   return {mines:mines.map(p=>p.slice()),obstacles:stageObstacles[n-1].map(p=>p.slice())};
 }
 function campaignFaction(stage){

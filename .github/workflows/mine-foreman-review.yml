@@ -1,0 +1,21 @@
+name: CORIUM v1.320 fixed mines and foreman regression
+on:
+  push:
+    branches: ['balance/mines-foreman-v1320']
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node tools/verify-opening-rule.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529 && node tools/verify-mine-foreman.mjs 36ecaad6b8a6c8c13a8adf415b41082724ec68cb
+      - run: npm test

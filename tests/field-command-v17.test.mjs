@@ -82,7 +82,7 @@ test('duplicate deployment input cannot double-charge the same hand token',()=>{
 
 test('regional mechanics share the same haul value and return speed',()=>{
   const run=engine();
-  for(const [n,load] of [[1,10],[6,10],[11,10],[16,10]]){
+  for(const [n,load] of [[1,20],[6,20],[11,20],[16,20]]){
     run('stage='+n+';start();state.troops=[];state.mineSelection[0].fill(true);globalThis.hauler={side:0,hp:100,x:4,y:4,mine:0,mode:"mining",progress:4.99,move:0,variant:0}');
     run('troopStep(hauler,.02)');assert.equal(run('hauler.carry'),load);
     run('troopStep(hauler,.75)');assert.equal(run('hauler.move===.75'),load===15);
@@ -323,7 +323,7 @@ test('one trooper work cycle sounds its contact, lift, first laden step and depo
     return JSON.stringify({cues: cues.filter(k=>['mineHit','pickup','haul','deposit'].includes(k)),
       amount:state.corium[t.side]-before,carrying:t.carry});
   })()`);
-  assert.deepEqual(JSON.parse(result),{cues:[...Array(5).fill('mineHit'),'pickup','haul','deposit'],amount:50,carrying:0});
+  assert.deepEqual(JSON.parse(result),{cues:[...Array(5).fill('mineHit'),'pickup','haul','deposit'],amount:10,carrying:0});
 });
 
 test('all 60 front faces show only artwork and the hand caption quotes the current battle price after the name',()=>{
@@ -434,7 +434,7 @@ test('elapsed time never replaces casualties when only the foremen and 49 ore re
   assert.equal(run('state.spawns.join()'),'3,3');
   run('state.troops.forEach(t=>{t.x=t.y=4;damageTrooper(t,9999)});for(let i=0;i<2400;i++){state.ready[1]=true;tick(.05)}');
   assert.equal(run('state.spawns.join()'),'3,3');
-  assert.ok(run('state.troops.length===2 && state.troops.every(t=>t.foreman&&t.hp===1) && state.corium.every(n=>n===49) && !produceTrooper(0)'));
+  assert.ok(run('state.troops.length===2 && state.troops.every(t=>t.foreman&&t.hp===t.maxhp) && state.corium.every(n=>n===49) && !produceTrooper(0)'));
 });
 test('delivery heals upgraded HP once and loaded miners return even with all routes closed',()=>{
   const run=engine();run(`start();applyTrooperUpgrade(0,0);const t=activeTroops(0)[1];
@@ -520,7 +520,7 @@ test('the first starting miner on each side survives troop hits with cargo intac
       Object.assign(chief,{x:2,y:3,hp:2,carry:10});Object.assign(attacker,{x:3,y:3});state.mines=[];state.obstacles=[];state.captains=[elite];
       troopAttack(attacker,chief);resolveTrooperHits(new Map([[elite,[chief]]]));
     })()`);
-    assert.ok(run(`activeTroops(${side})[0].hp===1 && activeTroops(${side})[0].carry===10 && !state.fallen.length`));
+    assert.ok(run(`activeTroops(${side})[0].hp===2 && activeTroops(${side})[0].carry===10 && !state.fallen.length`));
     run(`state.troops.find(t=>t.side===${side}&&!t.foreman).hp=0`);
     assert.ok(run(`produceTrooper(${side}) && !state.troops.at(-1).foreman && state.corium[${side}]===250`));
   }
@@ -534,8 +534,8 @@ test('foremen on both sides work alongside enemies without attacking',()=>{
       Object.assign(chief,{mode:'mining',mine:0,x:2,y:3,progress:4.98});Object.assign(foe,{x:1,y:3});
       const enemyHP=foe.hp,hp=chief.hp;troopStep(chief,.05,new Map());troopAttack(chief,foe);
       resolveTrooperHits(new Map([[guard,[chief]]]));`);
-    assert.ok(r("chief.mode==='back'&&chief.carry===50&&foe.hp===enemyHP&&guard.curhp===guard.hp&&chief.hp===hp&&!chief.strike"));
-    r("troopAttack(foe,chief)");assert.ok(r('chief.hp<hp&&foe.hp===enemyHP'));
+    assert.ok(r("chief.mode==='back'&&chief.carry===20&&foe.hp===enemyHP&&guard.curhp===guard.hp&&chief.hp===hp&&!chief.strike"));
+    r("troopAttack(foe,chief)");assert.ok(r('chief.hp===hp&&foe.hp===enemyHP'));
   }
 });
 test('an unarmed foreman detours around enemies and deposits ore without phasing through them',()=>{
@@ -559,7 +559,7 @@ test('one-HP foremen cross, finish mining and recover 30 percent of maximum HP o
   run('troopStep(a,.72,new Map());troopStep(a,.72,new Map())');
   assert.ok(run("a.hp===1+a.maxhp*.3&&a.mode==='to'&&state.corium[0]===310"));
   run("Object.assign(a,{x:2,y:3,hp:1,mode:'mining',progress:4.98});Object.assign(b,{x:3,y:3,hp:1});troopStep(a,.05,new Map())");
-  assert.ok(run("a.carry===50&&a.mode==='back'"));
+  assert.ok(run("a.carry===coriumMineYield(a.mine)&&a.mode==='back'"));
 });
 
 function setupOrders() {
@@ -1222,12 +1222,13 @@ test('an offensive active can target a docked elite and its drain and damage use
     state.elapsed+=1;const hits=[];FieldAbilities.flush(hits);const raw=hits[0].damage,hp=t.curhp,own=u.curhp;settleHits(hits)`);
   assert.ok(r('Math.abs(hp-t.curhp-raw*.5)<1e-7&&Math.abs(u.curhp-own-raw*.25)<1e-7'));
 });
-test('foremen mine and deposit exactly fifty in all four sectors; ordinary ore and healing use their own rules',()=>{
-  for(const stage of [1,6,11,20]){
-    const r=engine();r(`stage=${stage};start();const chief=state.troops[0],crew=state.troops[1];
-      state.troops=[chief,crew];state.captains=[];for(const t of state.troops){Object.assign(t,{mode:'mining',progress:4.99});troopStep(t,.05)}
-      Object.assign(chief,border(0)[0],{hp:1});troopStep(chief,1);const cue=state.deliveryCues.at(-1)`);
-    assert.ok(r(`crew.carry===10&&chief.carry===0&&cue.amount===50&&state.corium[0]===350&&chief.hp===11.5`));
+test('ordinary troopers and foremen carry exactly ten at small deposits and twenty at large deposits in every sector',()=>{
+  for(const stage of [1,6,11,16,20])for(const index of [0,1,2]){
+    const r=engine();r(`stage=${stage};start();const chief=state.troops[0],crew=state.troops[1];state.captains=[];state.troops=[chief,crew];state.mineSelection[0].fill(true);for(const t of state.troops){Object.assign(t,{mine:${index},mode:'mining',progress:4.999});troopStep(t,.05)}`);
+    const value=index===0?20:10;
+    assert.ok(r(`crew.carry===${value}&&chief.carry===${value}`));
+    r('Object.assign(chief,border(0)[0],{hp:1});troopStep(chief,1);const cue=state.deliveryCues.at(-1)');
+    assert.ok(r(`chief.carry===0&&cue.amount===${value}&&state.corium[0]===300+${value}&&chief.hp===11.5`));
   }
 });
 test('50th action settles before score adjudication, draws grant no progression, and an earlier ore goal wins immediately',()=>{
@@ -2335,4 +2336,27 @@ test('Union names fit six characters including spaces and retain stable identiti
   assert.equal(new Set(names.map(([,name])=>name)).size,20);
   assert.match(source('v17/elite-stories.js'),/니아는 수액림/);
   assert.doesNotMatch(source('v17/elite-stories.js'),/완지루|가브리엘의 충격|잉그리드는|엘리야가 가장/);
+});
+
+test('fixed central large deposit and A/C small deposits are reachable and independent of randomized opposite starts',()=>{
+  const r=engine();
+  for(let n=1;n<=20;n++)for(let site=0;site<4;site++){
+    r(`stage=${n};start({siteRandom:()=>${(site+.5)/4},environmentSeed:391})`);
+    assert.ok(r(`(()=>{const m=seasonMap(stage);const [big,c,a]=m.mines;if(![3,4].includes(big[0])||![3,4].includes(big[1])||c[1]>2||a[1]<5||new Set(m.mines.map(v=>v.join())).size!==3)return false;if(JSON.stringify(m.mines)!==JSON.stringify(state.mines)||!RegionEnvironment.connected(m.mines,m.obstacles))return false;const save=state.site.slice();const ds=[];for(let s=0;s<4;s++){state.site[0]=s;ds.push(mineDistancesFromDock(0))}state.site=save;return ds[0][2]===Math.min(...ds[0])&&ds[2][1]===Math.min(...ds[2])&&Math.min(...ds[1].slice(1))>ds[0][2]&&Math.min(...ds[3].slice(1))>ds[2][1]&&Math.abs(Math.min(...ds[0])-Math.min(...ds[2]))<=1&&Math.abs(Math.min(...ds[1])-Math.min(...ds[3]))<=1})()`),'stage '+n+' site '+site);
+  }
+});
+test('foremen cannot receive enemy combat damage or obstruct regular workers, and never consume a targeted attack',()=>{
+  const r=tacticalBoard();
+  r(`state.mines=[];state.obstacles=[];a.x=2;a.y=3;a.rng=2;b.x=3;b.y=3;
+    const chief={side:1,x:3,y:3,hp:35,maxhp:35,carry:20,foreman:true,serial:0};
+    const crew={side:1,x:3,y:3,hp:35,maxhp:35,carry:10,foreman:false,serial:1};
+    const hits=[];state.troops=[chief,crew];
+    if(!planAttack(a,b,b)||resolveTile(a).target!==b)throw Error('foreman consumed elite aim');
+    b.live=false;const to=tilePosition(chief);
+    if(!planAttack(a,to)||resolveTile(a).target!==crew)throw Error('foreman consumed worker aim');
+    state.troops=[chief];if(!planAttack(a,to)||resolveTile(a).result!=='miss'||planAttack(a,to,chief))throw Error('foreman consumed prediction tile');
+    const ally={side:0,x:2,y:3,hp:35,foreman:false,serial:2};
+    troopAttack(ally,chief,hits);queueHit(hits,a,chief,999,'shot');damageTrooper(chief,999);settleHits([{source:a,target:chief,damage:999,cue:'shot'}]);
+  `);
+  assert.ok(r("chief.hp===35&&chief.carry===20&&!chief.impact&&!state.damageCues.has(chief)&&hits.length===0&&!canHoldTrooperContact(chief)"));
 });
