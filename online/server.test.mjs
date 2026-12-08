@@ -20,3 +20,37 @@ test('account preview serves restrictive CSP and exposes only publishable settin
   assert.equal((await fetch(url+'/v1/account/bootstrap',{method:'POST',headers:{Origin:cfg.appOrigin}})).status,401);
  });
 });
+
+test('same-origin login, cookie restoration, rotation and logout without exposing tokens',async()=>{
+ const cfg={...c,appOrigin:'https://corium-preview.test'};
+ const requests=[];
+ await run(cfg,async(url,opts)=>{
+  const u=new URL(url);requests.push(u.pathname+u.search);
+  if(u.pathname==='/auth/v1/token'){
+   const b=JSON.parse(opts.body);if(u.search.includes('password')){assert.equal(b.email,'qa@example.test');return Response.json({access_token:'access.one',refresh_token:'refresh-one'})}
+   assert.ok(['refresh-one','refresh-two'].includes(b.refresh_token));return Response.json({access_token:'access.two',refresh_token:'refresh-two'});
+  }
+  if(u.pathname==='/auth/v1/logout')return new Response(null,{status:204});
+  if(u.pathname==='/auth/v1/user')return Response.json({id:user});
+  if(u.pathname.endsWith('/rpc/corium_initialize_player'))return Response.json(true);
+  return Response.json([{user_id:user}]);
+ },async url=>{
+  const post=(action,body,cookie,origin=cfg.appOrigin)=>fetch(url+'/v1/session/'+action,{method:'POST',headers:{Origin:origin,...(body?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{})},body:body?JSON.stringify(body):undefined});
+  const missing=await post('restore');assert.equal(missing.status,401);assert.equal(requests.length,0);
+  assert.equal((await post('restore',null,null,'https://evil.test')).status,403);
+  const login=await post('login',{email:'qa@example.test',password:'testpassword'});
+  assert.equal(login.status,200);const raw=await login.text();assert.ok(!raw.includes('refresh-one')&&!raw.includes('access.one'));assert.equal(JSON.parse(raw).account.profile.user_id,user);
+  const set=login.headers.get('set-cookie');assert.match(set,/__Host-corium-refresh=refresh-one/);for(const x of ['HttpOnly','Secure','SameSite=Strict','Path=/','Max-Age=31536000'])assert.ok(set.includes(x));
+  const restored=await post('restore',null,set.split(';')[0]);assert.equal(restored.status,200);assert.match(restored.headers.get('set-cookie'),/refresh-two/);
+  const logout=await post('logout',null,'__Host-corium-refresh=refresh-two');assert.equal(logout.status,200);assert.match(logout.headers.get('set-cookie'),/Max-Age=0/);assert.equal((await logout.json()).serverRevoked,true);
+ });
+});
+test('temporary refresh failure retains cookie; invalid refresh clears it; unconfirmed signup creates no session',async()=>{
+ const cfg={...c,appOrigin:'https://corium-preview.test'};let mode='down';
+ await run(cfg,async()=>mode==='down'?new Response('{}',{status:503}):mode==='expired'?new Response('{}',{status:400}):Response.json({user:{id:user}}),async url=>{
+  const req=(action,body)=>fetch(url+'/v1/session/'+action,{method:'POST',headers:{Origin:cfg.appOrigin,Cookie:'__Host-corium-refresh=old-token',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  let r=await req('restore');assert.equal(r.status,503);assert.equal(r.headers.get('set-cookie'),null);
+  mode='expired';r=await req('restore');assert.equal(r.status,401);assert.match(r.headers.get('set-cookie'),/Max-Age=0/);
+  mode='signup';r=await req('signup',{email:'qa@example.test',password:'testpassword'});assert.equal(r.status,200);assert.equal((await r.json()).confirmationRequired,true);
+ });
+});

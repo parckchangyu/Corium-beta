@@ -1,6 +1,7 @@
 import http from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {readFileSync} from 'node:fs';
+import {handleSession} from './session.mjs';
 const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']]]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABLES={profile:'player_profiles',wallet:'player_wallets',elites:'player_elites',squads:'player_squads',members:'squad_members',campaign:'campaign_progress',archive:'player_archive'};
@@ -58,6 +59,13 @@ export function createApp(c,fetchImpl=fetch){
        const rows=await call('/rest/v1/elite_catalog?select=elite_id&limit=1',{privileged:true});
        if(!Array.isArray(rows)||!rows.length)throw new ApiError(503,'catalog_unavailable');
        return respond(200,{ready:true,database:'reachable'});
+     }
+     if(req.url.startsWith('/v1/session/')){
+       return await handleSession({req,headers,respond,c,fetchImpl,isConfigured:configured(c),loadAccount:async token=>{
+         const user=await authenticate({headers:{authorization:'Bearer '+token}});
+         await call('/rest/v1/rpc/corium_initialize_player',{privileged:true,method:'POST',body:{p_user_id:user.id,p_display_name:'Commander-'+user.id.slice(0,8)}});
+         return readAccount(user);
+       }});
      }
      const bootstrap=req.method==='POST'&&req.url==='/v1/account/bootstrap',read=req.method==='GET'&&req.url==='/v1/account';
      if(!bootstrap&&!read)return respond(404,{error:'not_found'});
