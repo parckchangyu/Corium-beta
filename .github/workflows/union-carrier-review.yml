@@ -1,0 +1,48 @@
+name: CORIUM Union carrier and assault drop real player review
+on:
+  push:
+    branches: ['art/union-carrier-v1318']
+    paths: ['dist/territos/v17/three-renderer.js','dist/territos/v17/union-carrier.js','tools/art/carrier-intake/check-player.py','.github/workflows/union-carrier-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: union-carrier-review
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Assemble real twenty-model candidate player with Union carrier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/carrier-player"
+          gh run download 48041506384 --repo "$GITHUB_REPOSITORY" --name wave3-isolated-player --dir "$review"
+          mkdir -p "$review/assets/three/carriers"
+          cp dist/territos/v17/three-renderer.js "$review/territos/v17/three-renderer.js"
+          cp dist/territos/v17/union-carrier.js "$review/assets/three/union-carrier.js"
+          cp source-assets/three/carriers/manifest.json "$review/assets/three/carrier-glb-manifest.json"
+          cp source-assets/three/carriers/union.glb "$review/assets/three/carriers/"
+          printf '%s  %s\n' '315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0' "$review/assets/three/carriers/union.glb" | sha256sum -c -
+          node --check "$review/territos/v17/three-renderer.js"
+          node --check "$review/assets/three/union-carrier.js"
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install --disable-pip-version-check playwright==1.56.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+      - name: Verify voyage clearance, dock settle and airborne deploy facing
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" tools/art/carrier-intake/check-player.py "$RUNNER_TEMP/carrier-player" "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: union-carrier-field-review
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn
+          retention-days: 14
