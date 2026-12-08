@@ -1,0 +1,40 @@
+name: Prepare Mercer art reference (no deployment)
+on:
+  push:
+    branches: ['art/mercer-reference']
+    paths: ['.github/workflows/mercer-reference.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Extract original full-body art without replacing game assets
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mercer-reference"
+          "$RUNNER_TEMP/mercer-reference/bin/pip" install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/mercer-reference/bin/python" - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source=Image.open('dist/territos/v17/figures/U.webp').convert('RGBA')
+          assert source.size==(480,600)
+          crop=source.crop((0,0,120,120))
+          box=crop.getchannel('A').getbbox()
+          assert box==(38,2,120,119),box
+          crop=crop.crop(box)
+          w,h=crop.size
+          big=crop.resize((round(w*576/h),576),Image.Resampling.LANCZOS)
+          ref=Image.new('RGBA',(640,640),(0,0,0,0))
+          ref.alpha_composite(big,((640-big.width)//2,32))
+          path=Path('source-assets/art-pilot/U01-reference.png')
+          path.parent.mkdir(parents=True,exist_ok=True)
+          ref.save(path)
+          print(path, ref.size)
+          PY
+          git config user.name 'corium-art-pilot'
+          git config user.email 'corium-art-pilot@users.noreply.github.com'
+          git add source-assets/art-pilot/U01-reference.png
+          git commit -m 'Art reference: extract original U01 full-body source pixels'
+          git push origin HEAD:refs/heads/art/mercer-reference
