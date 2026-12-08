@@ -1,0 +1,58 @@
+name: CORIUM v1.318 model-matched identities and 360 dossier QA
+on:
+  push:
+    branches: ['art/elite-codex-v1318']
+    paths: ['tools/art/elite-codex/**','dist/territos/v17/elite-dossier*','dist/territos/v17/expedition.js','.github/workflows/elite-codex-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-elite-codex
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download validated twenty-model player
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 48041506384 --repo "$GITHUB_REPOSITORY" --name wave3-isolated-player --dir "$RUNNER_TEMP/codex-player"
+          test "$(jq '.models|length' "$RUNNER_TEMP/codex-player/assets/three/elite-glb-manifest.json")" = 20
+          cp dist/territos/v17/elite-dossier* dist/territos/v17/expedition.js "$RUNNER_TEMP/codex-player/territos/v17/"
+          python3 - "$RUNNER_TEMP/codex-player" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])/"index.html";s=p.read_text()
+          anchor='<script src="./territos/v17/expedition.js'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'<script src="./territos/v17/elite-dossier-loader.js"></script>'+anchor)
+          s=s.replace('</head>','<link rel="stylesheet" href="./territos/v17/elite-dossier.css"></head>')
+          p.write_text(s)
+          PY
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install --disable-pip-version-check numpy==2.2.6 pillow==11.3.0 playwright==1.56.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+      - name: Render real model portraits and matching token reliefs
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" tools/art/elite-codex/render-identities.py "$RUNNER_TEMP/codex-player" "$RUNNER_TEMP/evidence"
+      - name: Verify actual detail menu, 360 orbit and cleanup
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" tools/art/elite-codex/check-codex.py "$RUNNER_TEMP/codex-player" "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: elite-codex-review
+          path: |
+            ${{ runner.temp }}/evidence/
+            ${{ runner.temp }}/codex-player/assets/three/elite-identity-manifest.json
+            ${{ runner.temp }}/codex-player/territos/v17/portraits/U*.webp
+            ${{ runner.temp }}/codex-player/territos/v17/tokens/U*.webp
+          if-no-files-found: warn
+          retention-days: 14
