@@ -1,0 +1,48 @@
+name: CORIUM v1.317 wave 2 source geometry review
+on:
+  push:
+    branches: ['art/elite-wave2-v1317']
+    paths: ['tools/art/elite-wave2/**','source-assets/three/elite-wave2-intake/**','.github/workflows/elite-wave2-intake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: [U01-redesign,U08,U09,U10,U11,U12]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned QA dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/intake"
+          "$RUNNER_TEMP/intake/bin/pip" install numpy==2.2.6 pillow==11.3.0 playwright==1.56.0
+          npm install --prefix "$RUNNER_TEMP/npm" --no-audit --no-fund --ignore-scripts three@0.180.0
+          "$RUNNER_TEMP/intake/bin/python" -m playwright install --with-deps chromium
+      - name: Inspect actual uploaded GLB and eight view renders
+        env:
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/review"
+          mkdir -p "$out"
+          cp "source-assets/three/elite-wave2-intake/$UNIT.glb" "$out/source.glb"
+          cp tools/art/elite-wave2/intake.html "$out/intake.html"
+          ln -s "$RUNNER_TEMP/npm/node_modules/three" "$out/three"
+          "$RUNNER_TEMP/intake/bin/python" tools/art/elite-wave2/intake.py "$out"
+          git diff --exit-code -- source-assets
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.unit }}-wave2-intake
+          path: |
+            ${{ runner.temp }}/review/*.json
+            ${{ runner.temp }}/review/*.png
+            ${{ runner.temp }}/review/*.npz
+          if-no-files-found: warn
+          retention-days: 14
