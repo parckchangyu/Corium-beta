@@ -83,11 +83,25 @@ jobs:
           grep -Fq "Blender ${BLENDER_VERSION}" <<< "$version"
           echo "$dir/bin" >> "$GITHUB_PATH"
           echo "OUT=$RUNNER_TEMP/corium-blender-art" >> "$GITHUB_ENV"
+      - name: Fetch pinned CC0 anatomical base and male morph targets
+        run: |
+          set -euo pipefail
+          mh="$RUNNER_TEMP/makehuman"
+          mkdir -p "$mh"
+          base="https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
+          curl --fail --silent --show-error --retry 2 --max-time 90 "$base/makehuman/data/3dobjs/base.obj" -o "$mh/base.obj"
+          curl --fail --silent --show-error --retry 2 --max-time 90 "$base/LICENSE.ASSETS.md" -o "$mh/LICENSE.ASSETS.md"
+          for target in caucasian-male-young caucasian-male-old universal-male-young-maxmuscle-averageweight universal-male-young-averagemuscle-maxweight; do
+            curl --fail --silent --show-error --retry 2 --max-time 90 "$base/makehuman/data/targets/macrodetails/$target.target" -o "$mh/$target.target"
+          done
+          test "$(git hash-object "$mh/base.obj")" = d26635e9326e3cca30778fd7b9c00062b03cce09
+          grep -qi 'CC0' "$mh/LICENSE.ASSETS.md"
+          echo "MH=$mh" >> "$GITHUB_ENV"
       - name: Generate independent sculpt, export GLB and render actual files
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
-          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/mercer/sculpt.py -- "$OUT" "$GITHUB_WORKSPACE/source-assets/three/U01-mercer-face-detail.glb"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/art/blender/mercer/sculpt-v2.py -- "$OUT" "$GITHUB_WORKSPACE/source-assets/three/U01-mercer-face-detail.glb" "$MH" "$GITHUB_WORKSPACE/dist/territos/v17/portraits/U01.webp"
       - name: Compose comparison
         run: |
           python3 -m venv "$RUNNER_TEMP/mercer-qa"
@@ -96,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mercer-blender-sculpt-review
+          name: mercer-blender-sculpt-v2-review
           path: ${{ runner.temp }}/corium-blender-art
           if-no-files-found: error
           retention-days: 14

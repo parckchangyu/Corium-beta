@@ -1,0 +1,3 @@
+# Mercer independent sculpt v2
+
+Source anatomical mesh, UVs, and morphs: MakeHuman Community, CC0-1.0, pinned commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482 (https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md). Original U01 portrait is the project's texture reference. Independent geometry, armor and facial/armor texture construction; Artlist benchmark imported only after candidate export for equal-height A/B review. Not approved for gameplay, unrigged, no deployment or Artlist credit use. Output .blend, GLB, UV textures, report and actual render PNGs are workflow artifacts.
