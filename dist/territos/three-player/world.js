@@ -175,6 +175,15 @@ const TerritosWorld = (() => {
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
     return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;
   }
+  // Presentation-space hit testing belongs to the active world, not the simulation.
+  function carrierHit(e,x,y,side=0) {
+    const p=pose(e,side);
+    if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);
+    const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
+    const co=Math.cos(p.yaw),si=Math.sin(p.yaw);
+    const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
+    return Math.abs(length)<96&&Math.abs(width)<23;
+  }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
     if(h.visual)return {x:h.x,y:h.y-5*s}; // adjusted native hull center, no legacy sprite lift
@@ -894,5 +903,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;shadeEdges(g,w,h);
     }
   }
-  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,carrierHit,hatchPoint,passagePoint,render};
 })();

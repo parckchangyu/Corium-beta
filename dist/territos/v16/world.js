@@ -174,6 +174,14 @@ const TerritosWorld = (() => {
     return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,
       face:Math.cos(yaw)>=0?1:-1,lift:travel.lift+clearance,roll:travel.roll,thrust:travel.power,reduced:env.reduced,siteGround:!!outer};
   }
+  // Presentation-space hit testing belongs to the active world, not the simulation.
+  function carrierHit(e,x,y,side=0) {
+    const p=pose(e,side);
+    const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;
+    const co=Math.cos(p.yaw),si=Math.sin(p.yaw);
+    const length=(dx*co+dy*si)/Math.SQRT2,width=(-dx*si+dy*co)/Math.SQRT2;
+    return Math.abs(length)<96&&Math.abs(width)<23;
+  }
   function hatchPoint(e,side) {
     const h=pose(e,side),s=e.scale;
     const faction=e.state.teams[side];
@@ -949,5 +957,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }
-  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,carrierHit,hatchPoint,passagePoint,render};
 })();

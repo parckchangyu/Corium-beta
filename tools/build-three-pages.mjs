@@ -76,9 +76,7 @@ await patch('index.html',s=>{
 // These are the exact v1.313 deployed native presentation sources, now maintained directly.
 // Copy to the established runtime URLs to preserve browser/save compatibility.
 await cp('dist/territos/three-player/world.js',asset('territos/v16/world.js'));
-// Keep baseline battle source intact. Only the emitted presentation hitbox
-// follows the actual 3D carrier hull; gameplay commands and simulation are unchanged.
-await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld.pose(e,side),dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;','const e=viewEnv(),p=TerritosWorld.pose(e,side);if(p.visual)return globalThis.CoriumThree.carrierHit(p,x,y);const dx=(x-p.x)/e.scale,dy=((y-p.y)/e.scale+14+p.lift)*42/23;'));
+// The common battle controller now calls the active world's carrierHit port directly.
 // Stable ID filenames remain intact; the query prevents an installed BETA
 // from using a cached pre-redesign portrait or token face.
 await patch('territos/v16/portraits.js',s=>one(s,"u.id+'.webp'","u.id+'.webp?v=1313'"));

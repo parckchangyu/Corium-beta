@@ -2,7 +2,7 @@
 name: CORIUM Three.js canonical BETA
 on:
   push:
-    branches: [main, architecture/three-native]
+    branches: [main, architecture/three-native, architecture/three-native-phase2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -26,7 +26,8 @@ jobs:
           package-manager-cache: false
       - name: Verify original gameplay code, approved roster adjustments and regression tests
         run: |
-          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/battle-v15.js dist/territos/factions dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
+          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/factions dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
+          node tools/verify-three-battle.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           node tools/verify-three-roster.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           npm test
       - name: Verify the permanently tracked Blender native meshes and source grid
@@ -50,6 +51,8 @@ jobs:
           "$RUNNER_TEMP/three-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
       - name: Build the real Three.js player and continuous coastal floor
         run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
+      - name: Audit actual Three.js package bytes and legacy asset candidates
+        run: node tools/audit-three-package.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence/three-package-audit.json"
       - name: Install Chromium WebGL browser
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium

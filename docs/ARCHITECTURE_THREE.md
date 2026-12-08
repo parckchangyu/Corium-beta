@@ -20,10 +20,18 @@ The two new presentation files start as the exact deployed v1.313 source blobs (
 
 ## Scope / compatibility
 
-This change deliberately does not modify gameplay source, the balance snapshot, renderer geometry, art, audio, saves, package version or the existing PUBLIC pipeline. It is a build/source ownership refactor, not a new game release. The HTML adapter, small carrier-hitbox adapter, cache-busting and tactics compatibility seam still exist. The legacy source package and regression fixtures still require Pixi. The native world still contains legacy fallback helpers; remove them only after reachability and browser tests. Do not infer a mobile FPS or download improvement from this refactor.
+This change deliberately does not modify gameplay source, the balance snapshot, renderer geometry, art, audio, saves, package version or the existing PUBLIC pipeline. It is a build/source ownership refactor, not a new game release. At phase 1 the HTML adapter, small carrier-hitbox adapter, cache-busting and tactics compatibility seam still exist. The legacy source package and regression fixtures still require Pixi. The native world still contains legacy fallback helpers; remove them only after reachability and browser tests. Do not infer a mobile FPS or download improvement from this refactor.
 
 ## Verification and next gates
 
 The architecture/three-native branch runs the existing native build, roster/balance guard, unit-art QA, WebGL interaction and projection checks. Only main may publish. Compare the built player to the v1.313 baseline; check the real iPhone Safari/PWA separately. Merge only with passing browser QA and after reconciling concurrent art changes. Do not use the old version bump script to advance the frozen engine version: decouple game build metadata from engine and art revisions first.
 
 Next: move remaining small compatibility seams into explicit interfaces; extract pure battle state/tick/RNG from DOM/audio/global coupling using seeded replay parity; measure actual asset loading and memory, prune only verified-unused assets; unify source-of-truth packaging and PUBLIC promotion after approval. No Unity or Pixi deletion from history is required for the native runtime.
+
+## Phase 2 — presentation input port and measurable package inventory
+
+The common battle controller now calls TerritosWorld.carrierHit(env,x,y,side). Both active Three and legacy worlds implement this interface: the legacy rectangle calculation is unchanged, and the native world delegates to its actual projected hull when present. No build-time rewriting of battle-v15.js remains. CI compares every byte of the battle source with the frozen baseline except this one presentation input delegation, and retains the other gameplay and roster guards. The engine fingerprint changes because the source changed; historical research snapshots remain immutable. Tests cover legacy equivalent hit results, native delegation, and actual browser carrier/tile overlap at each heading.
+
+A new read-only package audit rejects old Pixi runtime/atlas files and reports actual bytes by asset family, largest files, and candidate legacy art. It writes only to QA evidence, never to the deployable player. No assets are removed by this audit; a candidate is not proof of non-use. Initial network transfer, decode costs, GPU memory and iPhone FPS remain separate measurements.
+
+Phase 2 builds in architecture/three-native-phase2 so phase 1 QA can finish without cancellation. Neither branch is allowed to deploy. Full simulation/DOM separation remains future work; no new gameplay release is claimed.

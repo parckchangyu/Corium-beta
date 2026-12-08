@@ -114,8 +114,8 @@ try:
         if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86||c.art!=='carrier-v1308'))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
         for(const c of carriers){
           const pose=TerritosWorld.pose(e,c.side),mid={x:c.hull.reduce((sum,p)=>sum+p.x,0)/c.hull.length,y:c.hull.reduce((sum,p)=>sum+p.y,0)/c.hull.length};
-          if(!CoriumThree.carrierHit(pose,mid.x,mid.y))throw Error('Carrier hitbox does not follow native hull');
-          for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=e.gridPoint(x,y);if(CoriumThree.carrierHit(pose,p.x,p.y))throw Error('Carrier steals a tile tap')}
+          if(!CoriumThree.carrierHit(pose,mid.x,mid.y)||!TerritosWorld.carrierHit(e,mid.x,mid.y,c.side))throw Error('Carrier hitbox does not follow native hull');
+          for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=e.gridPoint(x,y);if(CoriumThree.carrierHit(pose,p.x,p.y)||TerritosWorld.carrierHit(e,p.x,p.y,c.side))throw Error('Carrier steals a tile tap')}
         }
         carrierCases.push({turn,transit,carriers:carriers.map(c=>({side:c.side,faction:c.faction,clearance:c.clearance,push:c.push}))});
         if(!grid||grid.cells!==64||grid.segments!==18||grid.points.length!==36||grid.overlaySegments!==18||!(grid.opacity<=.23&&grid.outerOpacity<=.35&&grid.opacity>0))throw Error('8x8 grid cardinality');
