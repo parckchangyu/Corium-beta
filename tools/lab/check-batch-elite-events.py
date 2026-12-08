@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 site,out=map(lambda p:Path(p).resolve(),sys.argv[1:3])
 out.mkdir(parents=True,exist_ok=True)
 unit=sys.argv[3]
-assert unit in {f"U{i:02d}" for i in range(2,8)}
+assert unit in {f"U{i:02d}" for i in range(1,13)}
 assert site.name=="three-batch-review", "Candidate QA must use disposable player"
 manifest=site/"assets/three/elite-glb-manifest.json"
 cfg=json.loads(manifest.read_text())

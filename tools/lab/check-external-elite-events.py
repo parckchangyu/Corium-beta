@@ -15,8 +15,8 @@ glb=site/"assets/three/elites/U01.glb"
 sha=hashlib.sha256(glb.read_bytes()).hexdigest()
 if approved:
     model=next(m for m in cfg["models"] if m["id"]=="U01")
-    assert sha==model["sha256"]=="5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38"
-    assert model["bones"]==15 and len(model["clips"])==13 and model["triangles"]==19572
+    assert sha==model["sha256"]=="fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5"
+    assert model["bones"]==15 and len(model["clips"])==13 and model["triangles"]==19240
 else:
     assert cfg["models"]==[], "Do not replace approved assets in review"
     rig=json.loads(glb.with_suffix(".json").read_text())

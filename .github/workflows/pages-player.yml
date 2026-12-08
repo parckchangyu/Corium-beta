@@ -50,16 +50,15 @@ jobs:
       - name: Reproduce the approved rig without modifying the original GLB
         run: |
           set -euo pipefail
-          if jq -e '.approved | any(.id == "U01")' source-assets/three/elites/approvals.json >/dev/null; then
-            "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-u01.py source-assets/three/elites/U01.glb source-assets/three/elites/rigged/U01.glb
-            printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' source-assets/three/elites/rigged/U01.glb | sha256sum -c -
-          fi
-          for unit in U02 U03 U04 U05 U06 U07; do
-            if jq -e --arg unit "$unit" '.approved | any(.id == $unit)' source-assets/three/elites/approvals.json >/dev/null; then
-              "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-batch.py "source-assets/three/elites/$unit.glb" "source-assets/three/elites/rigged/$unit.glb"
-              digest=$(jq -r --arg unit "$unit" '.approved[] | select(.id == $unit) | .sha256' source-assets/three/elites/approvals.json)
-              printf '%s  %s\n' "$digest" "source-assets/three/elites/rigged/$unit.glb" | sha256sum -c -
-            fi
+          for unit in U01 U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12; do
+            jq -e --arg unit "$unit" '.approved | any(.id == $unit)' source-assets/three/elites/approvals.json >/dev/null
+            case "$unit" in
+              U01|U08|U09|U10|U11|U12) generator=tools/art/elite-wave2/rig-wave2.py ;;
+              *) generator=tools/art/elite-intake/rig-batch.py ;;
+            esac
+            "$RUNNER_TEMP/three-qa/bin/python" "$generator" "source-assets/three/elites/$unit.glb" "source-assets/three/elites/rigged/$unit.glb"
+            digest=$(jq -r --arg unit "$unit" '.approved[] | select(.id == $unit) | .sha256' source-assets/three/elites/approvals.json)
+            printf '%s  %s\n' "$digest" "source-assets/three/elites/rigged/$unit.glb" | sha256sum -c -
           done
       - name: Build the real Three.js player and continuous coastal floor
         run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
@@ -136,7 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unit: [U02,U03,U04,U05,U06,U07]
+        unit: [U01,U02,U03,U04,U05,U06,U07,U08,U09,U10,U11,U12]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -153,7 +152,11 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/field-qa"
           "$RUNNER_TEMP/field-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 numpy==2.2.6 scipy==1.15.3
           "$RUNNER_TEMP/field-qa/bin/python" -m playwright install --with-deps chromium
-          "$RUNNER_TEMP/field-qa/bin/python" tools/art/elite-intake/rig-batch.py "source-assets/three/elites/$UNIT.glb" "$RUNNER_TEMP/verified.glb"
+          case "$UNIT" in
+            U01|U08|U09|U10|U11|U12) generator=tools/art/elite-wave2/rig-wave2.py ;;
+            *) generator=tools/art/elite-intake/rig-batch.py ;;
+          esac
+          "$RUNNER_TEMP/field-qa/bin/python" "$generator" "source-assets/three/elites/$UNIT.glb" "$RUNNER_TEMP/verified.glb"
           cmp "$RUNNER_TEMP/verified.glb" "$review/assets/three/elites/$UNIT.glb"
           cp "$RUNNER_TEMP/verified.json" "$review/assets/three/elites/$UNIT.json"
           cp "$review/assets/three/elite-glb-manifest.json" "$RUNNER_TEMP/manifest.json"
@@ -166,8 +169,44 @@ jobs:
           path: ${{ runner.temp }}/release-field-evidence
           if-no-files-found: warn
           retention-days: 14
+  release-facing-review:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check all twelve real release models at every docking site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ matrix.site }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-wave2-review"
+          mkdir -p "$review"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
+          test "$(jq -r .version "$review/three-build.json")" = '1.317'
+          test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
+          test "$(jq -r '.models|length' "$review/assets/three/elite-glb-manifest.json")" = 12
+          python3 -m venv "$RUNNER_TEMP/facing"
+          "$RUNNER_TEMP/facing/bin/pip" install --disable-pip-version-check playwright==1.56.0
+          "$RUNNER_TEMP/facing/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/facing/bin/python" tools/art/elite-wave2/check-deployment-facing.py "$review" "$RUNNER_TEMP/facing-evidence" "$SITE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: release-site-${{ matrix.site }}-facing
+          path: ${{ runner.temp }}/facing-evidence
+          if-no-files-found: warn
+          retention-days: 14
   publish-beta:
-    needs: [build, release-field-review]
+    needs: [build, release-field-review, release-facing-review]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -194,12 +233,12 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.316'
-          test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38'
-          printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.317'
+          test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5'
+          printf '%s  %s\n' 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
-          test "$(jq -r '[.models[].id]|sort|join(",")' "$manifest")" = 'U01,U02,U03,U04,U05,U06,U07'
-          for unit in U01 U02 U03 U04 U05 U06 U07; do
+          test "$(jq -r '[.models[].id]|sort|join(",")' "$manifest")" = 'U01,U02,U03,U04,U05,U06,U07,U08,U09,U10,U11,U12'
+          for unit in U01 U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12; do
             digest=$(jq -r --arg unit "$unit" '.models[]|select(.id==$unit)|.sha256' "$manifest")
             printf '%s  %s\n' "$digest" "$RUNNER_TEMP/three-player/assets/three/elites/$unit.glb" | sha256sum -c -
           done
@@ -235,14 +274,14 @@ jobs:
                  curl -fsS --max-time 8 "$base/three-beta/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-alias.html" &&
                  cmp -s "$RUNNER_TEMP/live-alias.html" "$RUNNER_TEMP/three-player/three-beta/index.html"; then
                 all_match=true
-                for unit in U02 U03 U04 U05 U06 U07; do
+                for unit in U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12; do
                   if ! curl -fsS --max-time 20 "$base/assets/three/elites/$unit.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$unit.glb" || ! cmp -s "$RUNNER_TEMP/live-$unit.glb" "$RUNNER_TEMP/three-player/assets/three/elites/$unit.glb"; then
                     all_match=false
                     break
                   fi
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                echo "### Live Three.js BETA: $base/ (U01–U07 exact GLBs verified)" >> "$GITHUB_STEP_SUMMARY"
+                echo "### Live Three.js BETA: $base/ (U01–U12 exact GLBs verified)" >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi
