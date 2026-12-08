@@ -121,6 +121,46 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+  candidate-field-review:
+    needs: build
+    if: github.ref == 'refs/heads/art/elite-artlist-pipeline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: [U02,U03,U04,U05,U06,U07]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download isolated player and generate exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-batch-review"
+          mkdir -p "$review"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
+          python3 -m venv "$RUNNER_TEMP/field-qa"
+          "$RUNNER_TEMP/field-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 numpy==2.2.6 scipy==1.15.3
+          "$RUNNER_TEMP/field-qa/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/field-qa/bin/python" tools/art/elite-intake/rig-batch.py "source-assets/three/elites/$UNIT.glb" "$review/assets/three/elites/$UNIT.glb"
+          cp "$review/assets/three/elite-glb-manifest.json" "$RUNNER_TEMP/approved-manifest.json"
+      - name: Check all 13 battle motion events on disposable player
+        env:
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/field-qa/bin/python" tools/lab/check-batch-elite-events.py "$RUNNER_TEMP/three-batch-review" "$RUNNER_TEMP/batch-field-evidence" "$UNIT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.unit }}-candidate-field-evidence
+          path: ${{ runner.temp }}/batch-field-evidence
+          if-no-files-found: warn
+          retention-days: 14
   publish-beta:
     needs: build
     if: github.ref == 'refs/heads/main'
