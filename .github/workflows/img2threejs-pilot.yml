@@ -8,18 +8,36 @@ permissions:
 jobs:
   install-and-probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Install pinned upstream development sources and probe Mercer portrait offline
         run: python3 tools/art/bootstrap-img2threejs.py --tool-home "$RUNNER_TEMP/corium-img2-tools" --evidence "$RUNNER_TEMP/corium-img2-evidence"
+      - name: Install isolated image inference and rendering dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/corium-img2-venv"
+          "$RUNNER_TEMP/corium-img2-venv/bin/pip" install --disable-pip-version-check 'gradio_client>=1.10,<2' 'huggingface_hub>=0.30,<2' Pillow==11.3.0 playwright==1.56.0
+      - name: Generate actual Mercer GLB from existing full-body reference (one anonymous request)
+        run: |
+          "$RUNNER_TEMP/corium-img2-venv/bin/python" tools/art/mercer-img2glb-pilot.py --tool-home "$RUNNER_TEMP/corium-img2-tools" --evidence "$RUNNER_TEMP/corium-img2-evidence"
+      - name: Vendor Three.js r180 for actual GLB preview
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/img2-three"
+          cd "$RUNNER_TEMP/img2-three"
+          npm pack three@0.180.0 --ignore-scripts --registry=https://registry.npmjs.org --json > pack.json
+          tar -xzf three-0.180.0.tgz
+      - name: Render generated GLB from multiple views at native and pixel resolutions
+        run: |
+          "$RUNNER_TEMP/corium-img2-venv/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/corium-img2-venv/bin/python" tools/art/render-mercer-glb.py "$RUNNER_TEMP/corium-img2-evidence" "$RUNNER_TEMP/img2-three/package" "$RUNNER_TEMP/img2-preview"
       - name: Upload actual installation and input-probe evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: corium-img2threejs-installation
+          name: corium-img2threejs-mercer-live
           path: ${{ runner.temp }}/corium-img2-evidence
           if-no-files-found: warn
           retention-days: 14
