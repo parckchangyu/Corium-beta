@@ -10,8 +10,9 @@ export function assetPath(pathname,root=ROOT){
  if(!/^\/game\/(assets|territos)\/[a-zA-Z0-9_./-]+$/.test(pathname))return null;
  const parts=pathname.slice('/game/'.length).split('/');
  if(parts.some(x=>!x||x==='.'||x==='..'||x.startsWith('.')))return null;
- const file=path.resolve(root,...parts),ext=path.extname(file);
- if(!Object.hasOwn(MIME,ext)||!file.startsWith(path.resolve(root)+path.sep))return null;
+ let canonicalRoot;try{canonicalRoot=realpathSync(root)}catch{return null}
+ const file=path.resolve(canonicalRoot,...parts),ext=path.extname(file);
+ if(!Object.hasOwn(MIME,ext)||!file.startsWith(canonicalRoot+path.sep))return null;
  try{const actual=realpathSync(file);if(actual!==file||!statSync(actual).isFile())return null;return {file:actual,type:MIME[ext]}}catch{return null}
 }
 export function servePlayer(req,res,identity,{root=ROOT}={}){

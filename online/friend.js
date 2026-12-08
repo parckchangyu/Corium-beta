@@ -61,4 +61,4 @@ $('lobbyLeave').onclick=()=>task(async()=>{await api('leave',{id:current.id});sh
 for(let i=1;i<=20;i++)$('stage').add(new Option('스테이지 '+i,i));
 async function poll(){if(stopped)return;if(!busy&&current&&current.id&&(['waiting','lobby','running'].includes(current.state)||current.state==='completed'&&(current.archive!=='saved'||current.reward==='pending')))await task(async()=>show(await api('state',{id:current.id})));setTimeout(poll,300)}
 window.addEventListener('pagehide',()=>{stopped=true});window.addEventListener('pageshow',e=>{if(e.persisted){stopped=false;poll()}});
-(async()=>{await task(async()=>{await authorize();show(await api('state',{}));notice('계정 연결 완료 · 방 만들기 또는 초대 코드 참가')});poll()})();
+(async()=>{await task(async()=>{try{await authorize()}catch(e){if(e.status===401){location.replace('/account?next=friend');return}throw e}show(await api('state',{}));notice('계정 연결 완료 · 방 만들기 또는 초대 코드 참가')});poll()})();

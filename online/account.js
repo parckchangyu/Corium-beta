@@ -1,7 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const returnMode=new URLSearchParams(location.search).get('next');
-const returnPath={game:'/launch',ai:'/ai',friend:'/friend'}[returnMode]||null;
+const returnPaths={game:'/launch',ai:'/ai',friend:'/friend'};
+const returnPath=Object.hasOwn(returnPaths,returnMode)?returnPaths[returnMode]:null;
 let busy=false,currentAccount=null;
 const message=text=>{$('status').textContent=text};
 function buttons(disabled){for(const id of ['login','signup','reload','logout','saveSquad','squadFaction','squadSlot'])$(id).disabled=disabled}

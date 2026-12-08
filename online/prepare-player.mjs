@@ -36,7 +36,7 @@ export async function prepareOnlinePlayer(){
   await writeFile(path.join(out,'online-build.json'),JSON.stringify(PIN)+'\n');
   // Only remove an earlier generated player, never an arbitrary directory.
   try{const marker=JSON.parse(await readFile(path.join(playerRoot,'online-build.json'),'utf8'));assert.equal(marker.source,PIN.source);await rm(playerRoot,{recursive:true,force:true})}catch(e){if(e.code!=='ENOENT')throw e}
-  await rename(out,playerRoot);
+  try{await rename(out,playerRoot)}catch(e){if(e.code!=='EXDEV')throw e;await cp(out,playerRoot,{recursive:true,force:false,errorOnExist:true});}
   console.log('Verified online Three.js player prepared',PIN.pages);
   return PIN;
  }finally{await rm(temporary,{recursive:true,force:true})}

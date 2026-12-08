@@ -42,4 +42,4 @@ $('setup').onsubmit=e=>{e.preventDefault();task(async()=>{show(await api('start'
 for(let i=1;i<=20;i++)$('stage').add(new Option('스테이지 '+i,i));
 async function poll(){if(stopped)return;if(!busy&&current&&(current.state==='running'||current.archive==='pending'||current.archive==='saving'||current.archive==='retry'))await task(async()=>show(await api('state',{id:current.id})));setTimeout(poll,500)}
 window.addEventListener('pagehide',()=>{stopped=true});window.addEventListener('pageshow',e=>{if(e.persisted){stopped=false;poll()}});
-(async()=>{await task(async()=>{await authorize();show(await api('state',{}));notice('계정 연결 완료')});poll()})();
+(async()=>{await task(async()=>{try{await authorize()}catch(e){if(e.status===401){location.replace('/account?next=ai');return}throw e}show(await api('state',{}));notice('계정 연결 완료')});poll()})();

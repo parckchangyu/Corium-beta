@@ -16,6 +16,7 @@ export function patchPlayer(files){
  }
  // The old transfer importer is omitted. Neither local rewards nor old saves become cloud progress.
  f['territos/v17/skill-book.js']=once(f['territos/v17/skill-book.js'],"'corium-skill-revisions-'+new URL(document.baseURI).pathname","'online-practice-skill-'+document.documentElement.dataset.onlinePlayer+new URL(document.baseURI).pathname");
+ f['territos/v17/skill-book.js']=once(f['territos/v17/skill-book.js'],'<script>globalThis.CORIUM_SKILL_PREVIEW=true<\\/script>','<script src="/online-skill-preview.js"><\\/script>');
  f['territos/v17/expedition.js']=once(f['territos/v17/expedition.js'],'싱글 플레이</button><button id="friends"','캠페인 (연습)</button><button id="onlineAi" type="button">AI 대전</button><button id="friends"');
  f['territos/v17/expedition.js']=once(f['territos/v17/expedition.js'],"    $('friends').onclick=()=>{if(!friends){friendsScreen();$('friends').focus({preventScroll:true});uiSound('open')}};","    $('friends').onclick=()=>location.assign('/friend');\n    $('onlineAi').onclick=()=>location.assign('/ai');");
  f['territos/v17/expedition.js']=once(f['territos/v17/expedition.js'],"<p class=\"storySmall\">초대 링크로 함께하는 1:1 대전은 준비 중입니다</p>","<p class=\"storySmall\">친구대전은 서버 검증 화면에서 진행됩니다.</p>");
