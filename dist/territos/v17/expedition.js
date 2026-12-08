@@ -14,8 +14,8 @@ const Expedition=(()=>{
   let sheetOrigin=null;
   function openElite(id,back){selected=id;sheetOrigin=back;showMenu('elites')}
   function rememberElite(){
-    const id=selected,origin=sheetOrigin,scroll=pane.scrollTop,opened=pane.querySelector('.sheetStats')?.open;
-    return ()=>{openElite(id,origin);if(opened)pane.querySelector('.sheetStats').open=true;pane.scrollTop=scroll};
+    const id=selected,origin=sheetOrigin,scroll=pane.scrollTop,key=document.activeElement?.dataset?.skillKey;
+    return ()=>{openElite(id,origin);pane.scrollTop=scroll;if(key)[...pane.querySelectorAll('#eliteSkillLinks [data-skill-key]')].find(b=>b.dataset.skillKey===key)?.focus({preventScroll:true})};
   }
   const season=()=>available().find(s=>s.id===currentSeason)||available()[0];
   const publicUnits=()=>FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id));
@@ -51,25 +51,27 @@ const Expedition=(()=>{
     if(u){
       const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
       pane.innerHTML=`<div class="eliteSheet eliteDossier ${owned(u)?'':'unowned'}"><section class="eliteExhibit" id="eliteExhibit" aria-label="${u.name} 3D 모델">
-<div class="eliteModelStage" data-model-stage><div class="eliteModelTop"><span class="sectionCode eliteUnitCode">${u.id}</span><span class="eliteOrbitHint">360° · 드래그</span></div><div class="eliteModelFallback" aria-hidden="true">3D MODEL</div></div>
+<div class="eliteModelStage" data-model-stage><div class="eliteModelTop"><div class="eliteModelIdentity"><button type="button" id="sheetBack" class="eliteBack" aria-label="뒤로 가기" title="뒤로 가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><span class="sectionCode eliteUnitCode">${u.id}</span></div><span class="eliteOrbitHint">360° · 드래그</span></div><div class="eliteModelFallback" aria-hidden="true">3D MODEL</div></div>
 <div class="eliteModelTools"><button type="button" data-model-left aria-label="왼쪽으로 회전">◀</button><button type="button" data-model-reset>정면</button><button type="button" data-model-right aria-label="오른쪽으로 회전">▶</button><button type="button" data-model-auto aria-pressed="false">자동 회전</button><small data-model-status role="status">모델 불러오는 중</small></div>
 </section>
 <article class="eliteDossierRead">
 <header class="eliteDossierHeader"><div class="eliteNameBlock"><div class="eliteFactionLine">${f.n} · ${u.role} <span class="eliteOwnership ${owned(u)?'owned':'locked'}" role="img" aria-label="${owned(u)?'보유':'미보유'}" title="${owned(u)?'보유':'미보유'}">${icon(owned(u)?'check':'lock')}</span></div><h2>${u.name}</h2><div class="eliteHeaderNumbers"><span>소환 <b class="eliteCorium">◆ ${u.cost}</b></span><span>레벨 <b>${g.level}<small>/${g.maxLevel}</small></b></span></div></div><figure class="eliteTokenDisplay"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}</button></figure></header>
 <div class="fragmentRead eliteDossierProgress"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div>
 <dl class="eliteQuickStats" aria-label="기본 능력치">${[['체력',u.hp],['공격',u.atk],['방어',Number((u.defense*100).toFixed(2))+'%'],['공속',displayAttackSpeed(u.spd)],['사거리',u.rng],['이동',u.mov]].map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')}</dl>
-<div class="eliteDossierActions expActions"><button id="sheetBack">목록</button><button id="sheetSource">획득 경로</button><button id="sheetGrow" aria-expanded="false">성장</button><button id="sheetLore">세력 기록</button></div>
+<section class="eliteSkillSection" aria-label="보유 스킬"><h3>보유 스킬</h3><div class="skillLinks" id="eliteSkillLinks"></div></section>
+<div class="eliteDossierActions expActions"><button type="button" id="sheetGrow" aria-expanded="false" aria-controls="growState">${icon('stats')}성장</button><button type="button" id="sheetInfo" aria-haspopup="dialog">${icon('info')}정보</button></div>
 <p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p>
-<details class="sheetStats eliteDossierDetails"><summary>보유 능력</summary><div class="skillLinks" id="eliteSkillLinks"></div></details>
-<details class="eliteDossierDetails eliteDossierLore"><summary>인물 기록</summary><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p></details>
+<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p></dialog>
 </article></div>`;
       SkillBook.links(u);
       if(globalThis.EliteDossier)EliteDossier.mount($("eliteExhibit"),u.id);
-      $('sheetSource').onclick=()=>RewardUI.acquisition(u,rememberElite());
       $('sheetToken').onclick=()=>inspectToken(u.id);
-      $('sheetBack').textContent=sheetOrigin?'뒤로':'목록';
       $('sheetBack').onclick=()=>{if(sheetOrigin){const back=sheetOrigin;sheetOrigin=null;selected=null;back();return}selected=null;elites();pane.scrollTop=collectionScroll};
-      $('sheetLore').onclick=()=>{returnTo=u.id;archiveTab='factions';archiveRecord=f.id;showMenu('archive')};
+      const info=$('eliteInfoDialog');
+      $('sheetInfo').onclick=()=>{uiSound('open');if(!info.open)info.showModal()};
+      $('eliteInfoClose').onclick=()=>{uiSound('close');info.close()};
+      info.addEventListener('click',e=>{if(e.target===info){const b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}});
+      info.addEventListener('close',()=>{$('sheetInfo')?.focus({preventScroll:true})});
       $('sheetGrow').onclick=()=>{const text=$('growState');text.hidden=!text.hidden;$('sheetGrow').setAttribute('aria-expanded',String(!text.hidden))};
       return;
     }

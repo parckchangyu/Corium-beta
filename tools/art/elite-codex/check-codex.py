@@ -47,11 +47,21 @@ try:
    assert not page.locator(".eliteOwnership").inner_text().strip()
    assert not page.locator("[data-model-status]").is_visible()
    assert page.locator(".eliteTokenDisplay figcaption").count()==0
+   assert page.locator("#sheetSource,#sheetLore,.eliteDossier details").count()==0
+   assert page.locator("#sheetBack").get_attribute("aria-label")=="뒤로 가기"
+   assert page.locator(".eliteModelIdentity #sheetBack").count()==1
+   assert page.locator(".eliteDossierActions button").all_inner_texts()==["성장","정보"]
+   expected_skills=page.evaluate("id=>SkillCatalog.entries().filter(s=>s.holders.some(u=>u.id===id)).map(s=>({key:s.kind+'/'+s.id,name:s.name,kind:s.kind}))",uid)
+   buttons=page.locator("#eliteSkillLinks [data-skill-key]")
+   assert buttons.count()==len(expected_skills)
+   assert set(buttons.evaluate_all("bs=>bs.map(b=>b.dataset.skillKey)"))=={s["key"] for s in expected_skills}
+   assert buttons.locator("svg").count()==len(expected_skills)
+   assert buttons.evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().height>0)")
    page.wait_for_function("document.querySelector('#sheetToken img')?.complete&&document.querySelector('#sheetToken img')?.naturalWidth>0")
    layout=page.evaluate("""()=>{
      const panel=document.querySelector('#menuPanel');panel.scrollTop=0;
      const bound=panel.getBoundingClientRect(),box=sel=>document.querySelector(sel).getBoundingClientRect();
-     const rects=Object.fromEntries(['.eliteModelStage','.eliteModelTools','.eliteDossierHeader','#sheetToken','.eliteQuickStats','.eliteDossierActions'].map(sel=>{const q=box(sel);return [sel,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height}]}));
+     const rects=Object.fromEntries(['.eliteModelStage','.eliteModelTools','.eliteDossierHeader','#sheetToken','.eliteQuickStats','.eliteSkillSection','.eliteDossierActions','#sheetBack'].map(sel=>{const q=box(sel);return [sel,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height}]}));
      for(const [k,q] of Object.entries(rects))if(q.left<bound.left-2||q.right>bound.right+2||q.top<bound.top-2||q.bottom>bound.bottom+3)throw Error('Dossier clipped '+k+' '+JSON.stringify({q,bound}));
      if(rects['.eliteModelStage'].height<150||rects['.eliteModelStage'].right>rects['.eliteDossierHeader'].left+1)throw Error('Dossier model/info collision');
      if(document.querySelectorAll('.eliteQuickStats>div').length!==6)throw Error('Missing basic stats');
@@ -61,8 +71,27 @@ try:
    page.wait_for_function("document.querySelector('#recruitOverlay')?.classList.contains('open')")
    page.evaluate("closeToken()")
    page.wait_for_function("!document.querySelector('#recruitOverlay').classList.contains('open')")
+   page.locator("#sheetInfo").click()
+   assert page.locator("#eliteInfoDialog").evaluate("d=>d.open")
+   assert page.locator("#eliteInfoDialog p").inner_text().strip()
+   page.locator("#eliteInfoClose").click()
+   assert not page.locator("#eliteInfoDialog").evaluate("d=>d.open")
+   page.locator("#sheetGrow").click();assert page.locator("#growState").is_visible()
+   page.locator("#sheetGrow").click();assert not page.locator("#growState").is_visible()
    page.screenshot(path=str(out/f"{uid}-dossier.png"))
-   report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"portraitInDossier":False,"token":True,"layout":layout}
+   linked=[]
+   if uid=="U04":
+    for kind_key in ("active","passive"):
+     entry=next((s for s in expected_skills if s["kind"]==kind_key),None)
+     if not entry:continue
+     page.locator(f'#eliteSkillLinks [data-skill-key="{entry["key"]}"]').click()
+     page.wait_for_function("document.querySelector('#main')?.dataset.screen==='skills'")
+     assert entry["name"] in page.locator(".bookDetail h2").inner_text()
+     page.locator("#bookBack").click()
+     page.wait_for_function("document.querySelector('#eliteExhibit')?.dataset.modelState==='ready'",timeout=90000)
+     assert page.locator(".eliteUnitCode").inner_text()==uid
+     linked.append(entry["key"])
+   report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"portraitInDossier":False,"token":True,"layout":layout,"skills":expected_skills,"linked":linked,"info":True}
    page.locator("#sheetBack").click();assert page.locator("#eliteExhibit canvas").count()==0
   assert not errors,errors;browser.close()
  report["passed"]=True
