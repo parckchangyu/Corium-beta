@@ -14,3 +14,6 @@ The Render service serves /account and / at its own origin. It does not serve or
 
 ## Cloud squad sync
 Authenticated snapshots are now read atomically using invoker/RLS RPC. The isolated account preview supports three presets per faction, up to five owned same-faction unique elites, preserving order. Server-only save RPC checks the expected revision and updates the entire roster transactionally. On conflict reload rather than overwrite. No trust is placed in local credits, levels or prior campaign completion. Existing game profile migration and authoritative gameplay writes remain separate future tasks. The snapshot/save endpoints must not be used by the legacy gameplay client to award itself progress.
+
+## Server-native battle foundation
+See [BATTLE_ENGINE.md](BATTLE_ENGINE.md). Run node --test online/battle-session.test.mjs independently of the HTTP service. No gameplay endpoint is exposed yet.
