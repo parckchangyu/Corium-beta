@@ -72,7 +72,7 @@ try:
     }""")
     report["unitArt"]=page.evaluate("""async()=>{
       const designs=CoriumThree.unitArtInfo(),byId=new Map(designs.map(a=>[a.id,a]));
-      if(designs.length!==63||new Set(designs.map(a=>a.signature)).size!==63||designs.some(a=>a.revision!=='unit-v1313'||a.triangles>14500||a.anatomy.headUnits<6.35||a.anatomy.headUnits>6.9||a.anatomy.legRatio<.42||a.anatomy.legRatio>.44))throw Error('Native unit design set');
+      if(designs.length!==63||new Set(designs.map(a=>a.signature)).size!==63||designs.some(a=>a.revision!=='unit-v1313'||(a.id==='U01'?a.sourceSha256!=='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000'||a.triangles!==18718||a.bones!==6||a.texture.join(',')!=='1024,1024':a.triangles>14500||a.anatomy.headUnits<6.35||a.anatomy.headUnits>6.9||a.anatomy.legRatio<.42||a.anatomy.legRatio>.44)))throw Error('Native unit design set');
       const assets=await fetch('./assets/three/unit-art-manifest-v1313.json').then(r=>r.json());
       if(!assets.passed||assets.unchangedModels!==60||assets.signaturePilot.join(',')!=='U01,B08,A01'||Object.keys(assets.units).length!==60||Object.keys(assets.troopers).length!==3)throw Error('Unit asset pack missing');
       for(const u of UNITS){
@@ -194,7 +194,7 @@ try:
       const sc={...state,teams:['union','black_comet'],site:[0,2],voyages:[],captains:units,troops:[],skillCues:[],passiveCues:[],fallen:[],zones:[],damageCues:new Map(),deliveryCues:[]};
       const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:1.70,dx:0,dy:0},state.elapsed));
       if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,true,[]))throw Error('Signature hero stage render');
-      const rows=CoriumThree.actorInfo();if(rows.length!==3||rows.some(u=>!u.sculpt))throw Error('Signature hero actor binding');
+      const rows=CoriumThree.actorInfo();if(rows.length!==3||rows.some(u=>!u.sculpt)||rows.find(u=>u.id==='U01')?.sourceSha256!=='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000')throw Error('Signature hero actor binding');
       window.__signatureReview=cv;
     }""")
     page.locator("#signatureReview canvas.corium-three-world").screenshot(path=out/"unit-reboot-stage1.png",timeout=45000)

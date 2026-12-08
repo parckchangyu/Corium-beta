@@ -30,9 +30,9 @@ html=root/'_unit-art-build-preview.html'
 html.write_text("""<!doctype html><meta charset="utf-8"><canvas id="preview"></canvas>
 <script type="module">
 import * as T from './assets/three/three.module.min.js';
-import {createUnitArt} from './assets/three/unit-art-v1313.js';
+import {loadMercerArt} from './assets/three/mercer-glb-v1314.js';
 const catalog=await fetch('./assets/three/unit-art-v1313.json').then(r=>r.json());
-const art=createUnitArt(T,catalog);
+const art=await loadMercerArt(T,catalog);
 const {createUnitArt:previousFactory}=await import('./assets/three/_comparison-v1312.js');
 const previousArt=previousFactory(T,await fetch('./assets/three/_comparison-v1312.json').then(r=>r.json()));
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#preview'),alpha:true,antialias:false,preserveDrawingBuffer:true});
@@ -60,10 +60,26 @@ window.unitArtRender=(id,mode,old=false,angle=0)=>{
   cam.left=cam.bottom=-half;cam.right=cam.top=half;const direction=new T.Vector3(1.43,mode==='bust'?.80:1.42,2.75).applyAxisAngle(new T.Vector3(0,1,0),angle);cam.position.copy(focus).add(direction);cam.lookAt(focus);cam.updateProjectionMatrix();
   renderer.render(scene,cam);
   const data=renderer.domElement.toDataURL('image/png').split(',')[1];
-  scene.remove(row.g);row.g.traverse(o=>{if(o.userData.ownMaterial)o.material.dispose()});
+  selected.disposeRow?.(row);scene.remove(row.g);row.g.traverse(o=>{if(o.userData.ownMaterial)o.material.dispose()});
   return data;
 };
-window.unitArtInfo=()=>art.info();window.unitArtReady=true;
+window.unitArtInfo=()=>art.info();
+window.mercerMotionQA=()=>{
+  const a=art.instantiate('U01',0),b=art.instantiate('U01',1);
+  const mesh=a.mercer.mesh,other=b.mercer.mesh;
+  if(mesh.skeleton===other.skeleton||mesh.geometry!==other.geometry||mesh.material!==other.material)throw Error('Mercer instances');
+  const evidence={};
+  for(const name of art.mercer.clips){
+    art.pose(a,name,0);a.g.updateMatrixWorld(true);const start=mesh.skeleton.bones.map(x=>x.quaternion.toArray()).flat();
+    art.pose(a,name,name==='idle'?.6:name==='walk'?.15:name==='guard'?.12:name==='attack'?.19:name==='hit'?.08:.1);
+    a.g.updateMatrixWorld(true);const end=mesh.skeleton.bones.map(x=>x.quaternion.toArray()).flat();
+    if(!end.every(Number.isFinite)||!start.some((x,i)=>Math.abs(x-end[i])>1e-4))throw Error('Mercer motion '+name);
+    const box=new T.Box3().setFromObject(a.body,true);if(!Number.isFinite(box.max.y)||box.max.y-box.min.y>1.5)throw Error('Mercer motion bounds '+name);
+    evidence[name]=true;
+  }
+  for(const row of [a,b]){art.disposeRow(row);row.g.traverse(o=>{if(o.userData.ownMaterial)o.material.dispose()})}
+  return evidence;
+};window.unitArtReady=true;
 </script>""",encoding='utf8')
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
@@ -149,6 +165,7 @@ try:
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(url,wait_until='load');page.wait_for_function('()=>window.unitArtReady',timeout=60000)
         info=page.evaluate('()=>window.unitArtInfo()')
+        report['mercerMotions']=page.evaluate('()=>window.mercerMotionQA()')
         assert len(info)==63 and len({r['signature'] for r in info})==63
         info_by={r['id']:r for r in info};
         assert all(info_by[uid]['signature']==sig for uid,sig in catalog['contract']['unchangedSignatures'].items())
@@ -159,7 +176,10 @@ try:
             id=u['id'];f=u['faction'];entry=info_by[id]
             full=decode(page.evaluate('id=>window.unitArtRender(id,"full")',id))
             assert entry['revision']==catalog['revision'] and entry['weapon']==u['design']['weapon'] and entry['gear']==u['design']['gear']
-            assert 6.35<=entry['anatomy']['headUnits']<=6.9 and .42<=entry['anatomy']['legRatio']<=.44, id
+            if id=='U01':
+                assert entry['sourceSha256']=='a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000' and entry['triangles']==18718 and entry['bones']==6 and entry['texture']==[1024,1024]
+            else:
+                assert 6.35<=entry['anatomy']['headUnits']<=6.9 and .42<=entry['anatomy']['legRatio']<=.44, id
             if id.startswith('T-'):
                 bust=decode(page.evaluate('id=>window.unitArtRender(id,"bust")',id))
                 face=background(f,bust)
@@ -191,11 +211,11 @@ try:
             big=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',20)
         except OSError:
             font=big=ImageFont.load_default()
-        cd.text((18,12),'CORIUM / SIGNATURE HERO PILOT   v1.313',font=big,fill=(230,235,239))
+        cd.text((18,12),'CORIUM / MERCER GLB PILOT   v1.314',font=big,fill=(230,235,239))
         for j,(uid,label) in enumerate(pilot):
             x=j*384
             cd.text((x+14,47),label,font=font,fill=(197,218,218))
-            for k,(old,angle,caption) in enumerate([(True,0,'V1.312 / BEFORE'),(False,0,'V1.313 / REBUILT'),(False,math.pi,'REBUILT / REAR'),(False,math.pi/2,'REBUILT / SIDE')]):
+            for k,(old,angle,caption) in enumerate([(True,0,'V1.312 / BEFORE'),(False,0,'V1.314 / PILOT'),(False,math.pi,'REBUILT / REAR'),(False,math.pi/2,'REBUILT / SIDE')]):
                 raw=decode(page.evaluate('([id,old,angle])=>window.unitArtRender(id,"comparison",old,angle)',[uid,old,angle]))
                 bg=Image.new('RGBA',(192,192),(38,48,54,255));bg.alpha_composite(raw)
                 xx=x+(k%2)*192;yy=74+(k//2)*204

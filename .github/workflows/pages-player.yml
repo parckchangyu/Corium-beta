@@ -53,7 +53,7 @@ jobs:
       - name: Install Chromium WebGL browser
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium
-      - name: Verify 3 bespoke hero sculptures, 60 unchanged models and original portrait/token pairs
+      - name: Verify approved Mercer GLB, six motion clips, existing unit models and original portrait/token pairs
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1313.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
       - name: Actual WebGL terrain, camera, match and interaction QA
@@ -122,6 +122,8 @@ jobs:
                  cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js" &&
                  curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1313.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
                  cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1313.json" &&
+                 curl -fsS --max-time 8 "$base/assets/three/U01-mercer-face-detail.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-mercer.glb" &&
+                 cmp -s "$RUNNER_TEMP/live-mercer.glb" "$RUNNER_TEMP/three-player/assets/three/U01-mercer-face-detail.glb" &&
                  curl -fsS --max-time 8 "$base/territos/v17/portraits/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-portrait.webp" &&
                  cmp -s "$RUNNER_TEMP/live-unit-portrait.webp" "$RUNNER_TEMP/three-player/territos/v17/portraits/U01.webp" &&
                  curl -fsS --max-time 8 "$base/territos/v17/tokens/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-token.webp" &&

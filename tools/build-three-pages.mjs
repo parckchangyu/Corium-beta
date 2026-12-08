@@ -60,14 +60,24 @@ for(const u of roster){const d=unitPlan.units.find(x=>x.id===u.id);assert(d,'Mis
 const unitArtHash=sha(unitArtBytes);
 await writeFile(asset('assets/three','unit-art-v1313.json'),unitArtBytes);
 await cp('dist/territos/v17/unit-art-v1313.js',asset('assets/three','unit-art-v1313.js'));
+const mercerSource=await readFile('source-assets/three/U01-mercer-face-detail.glb');
+assert.equal(sha(mercerSource),'a1a0ac81512bb6935744fe8629b98fa4bea5442b8050e9e039b2f30606c93000','Approved Mercer GLB missing or altered');
+await writeFile(asset('assets/three','U01-mercer-face-detail.glb'),mercerSource);
+await cp('dist/territos/v17/mercer-glb-v1314.js',asset('assets/three','mercer-glb-v1314.js'));
+for(const name of ['loaders/GLTFLoader.js','utils/BufferGeometryUtils.js','utils/SkeletonUtils.js']){
+  const dest=asset('assets/three','examples/jsm',name);
+  await mkdir(path.dirname(dest),{recursive:true});
+  const code=await readFile(path.join(vendor,'examples/jsm',name),'utf8');
+  await writeFile(dest,code.replace(/from\s+(['"])three\1/g,"from '../../../three.module.min.js'"));
+}
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
   const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
-  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.313"></script><script src="./territos/v16/world.js');
-  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.313"></head>');
-  s=s.replace(/v1\.241/g,'v1.313').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.313 · BETA</span>');
+  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.314"></script><script src="./territos/v16/world.js');
+  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.314"></head>');
+  s=s.replace(/v1\.241/g,'v1.314').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.314 · BETA</span>');
   // The old home-screen app shares these root URLs. Never reuse cached Pixi scripts.
   s=s.replace(/<script\b[^>]*\bsrc="\.\/[^"]+"[^>]*>|<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/[^"]+"[^>]*>/g,tag=>tag.replace(/((?:src|href)=")([^"]+)"/,(_,prefix,url)=>prefix+url+(url.includes('?')?'&':'?')+'rev='+revision+'"'));
   // No old runtime Pixi loader or legacy pre-rendered coastal camera atlas.
@@ -158,6 +168,6 @@ for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
 // Keep preexisting UI/menu assets and data until their visual redesign is approved.
-await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.313',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1313',unitArtHash,unitArtDesigns:63,carrierArtRevision:'carrier-v1308',carrierDesigns:{union:'maglev orbital assault railway',astra:'biotech timber arcship',black_comet:'asymmetric gravity-forge citadel'},carrierKeyColors:{union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained',balanceRevision:'3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279',art:'three independently sculpted signature pilot heroes; 60 remaining models exactly preserved; original illustrated portrait/token art retained',signaturePilot:['U01','B08','A01'],portraitStyle:'illustrated-original',tokenStyle:'original-portrait-relief'},null,2)+'\n');
-for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js','territos/v16/portraits.js','territos/v17/shell.js','assets/three/unit-art-v1313.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.314',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1313',unitArtHash,unitArtDesigns:63,mercerGLB:{sha256:sha(mercerSource),bytes:mercerSource.length,unit:'U01',triangles:18718,bones:6,texture:1024},carrierArtRevision:'carrier-v1308',carrierDesigns:{union:'maglev orbital assault railway',astra:'biotech timber arcship',black_comet:'asymmetric gravity-forge citadel'},carrierKeyColors:{union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained',balanceRevision:'3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279',art:'three independently sculpted signature pilot heroes; 60 remaining models exactly preserved; original illustrated portrait/token art retained',signaturePilot:['U01','B08','A01'],portraitStyle:'illustrated-original',tokenStyle:'original-portrait-relief'},null,2)+'\n');
+for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js','territos/v16/portraits.js','territos/v17/shell.js','assets/three/unit-art-v1313.js','assets/three/mercer-glb-v1314.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);
