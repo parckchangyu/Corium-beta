@@ -86,10 +86,24 @@ try:
           return {observations,after,field:CoriumThree.state(),scope:'actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant to test generic cast/skill on U01, roster restored'};
         }""")
         pg.screenshot(path=str(out/"U01-field-review.png"))
+        data.update(errors=errors,sha256=sha,approved=False,deployed=False)
+        (out/"U01-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
+        print("Field motions:",json.dumps(data["observations"],ensure_ascii=False),flush=True)
         pg.evaluate("showMenu('skills')")
         pg.locator('[data-skill-key="active/C09"]').first.click()
-        pg.wait_for_function("document.querySelector('#skillFrame')?.contentWindow?.CoriumThree?.actorInfo().some(a=>a.id==='U01'&&a.external)",timeout=90000)
-        frame=pg.locator("#skillFrame").element_handle().content_frame()
+        try:
+            pg.wait_for_function("""()=>{
+              const t=document.querySelector('#skillFrame')?.contentWindow?.CoriumThree;
+              return t&&(t.actorInfo().some(a=>a.id==='U01'&&a.external)||t.state().externalElites?.U01?.status==='failed'||t.state().mode==='failed');
+            }""",timeout=45000)
+        finally:
+            pg.screenshot(path=str(out/"U01-skill-book-review.png"))
+            frame=pg.locator("#skillFrame").element_handle().content_frame()
+            if frame:
+                diag=frame.evaluate("({state:globalThis.CoriumThree?.state(),actors:globalThis.CoriumThree?.actorInfo(),cache:!!parent.coriumModelDownloads})")
+                (out/"U01-skill-book-diagnostics.json").write_text(json.dumps(diag,ensure_ascii=False,indent=2))
+                print("Skill frame:",json.dumps(diag,ensure_ascii=False),flush=True)
+        assert frame and frame.evaluate("CoriumThree.actorInfo().some(a=>a.id==='U01'&&a.external)"), "External U01 skill preview did not promote"
         data["skillActors"]=frame.evaluate("CoriumThree.actorInfo().map(a=>[a.id,a.sourceSha256,a.motion])")
         pg.screenshot(path=str(out/"U01-skill-book-review.png"))
         data.update(errors=errors,sha256=sha,approved=False,deployed=False)

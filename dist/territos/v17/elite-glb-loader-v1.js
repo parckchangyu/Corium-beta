@@ -37,7 +37,11 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    rec.promise=(async()=>{
      const url=new URL(spec.file,root);url.searchParams.set('sha',spec.sha256);
      if(!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
-     const bytes=await bytesCache.get(url.href),a=await new GLTFLoader().parseAsync(bytes.slice(0),new URL('./',url).href);
+     const shared=await bytesCache.get(url.href);
+     // The skill book is a different JS realm. GLTFLoader checks instanceof
+     // ArrayBuffer, so parent-realm buffers must be copied into this realm.
+     const bytes=shared instanceof ArrayBuffer?shared.slice(0):new Uint8Array(shared).slice().buffer;
+     const a=await new GLTFLoader().parseAsync(bytes,new URL('./',url).href);
      try{
        const meshes=[],motions=new Map(a.animations.map(c=>[c.name,c]));
        a.scene.traverse(x=>{if(x.isMesh){for(const m of Array.isArray(x.material)?x.material:[x.material])prepareMiniatureMaterial(T,m);if(x.isSkinnedMesh){meshes.push(x);x.frustumCulled=false;}}});

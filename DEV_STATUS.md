@@ -24,3 +24,5 @@
 - 13클립 선택기, output-only 전투 시각 cue 어댑터, 사망/철수 렌더 snapshot 및 schema 2 원본/리깅 분리 승인 게이트를 작업 브랜치에 준비. 원본 전투 소스는 변경하지 않음. 빈 승인 목록 유지. 새 코드의 CI와 실제 후보 게임 플레이 검수는 별도 확인 필요.
 
 - 별도 인게임 검수: canonical build의 일반 회귀 검사와 기존 playable artifact 업로드 뒤, art 브랜치에서만 임시 복제 플레이어에 U01 후보를 로드. 실제 명령/스킬 및 제어된 예측·출격·사망 큐를 사용하여 13종 연결, 철수 시각 수명, 5×5 스킬 도감을 확인한다. 후보 플레이어는 업로드/배포하지 않는다. 실행 결과 확인 전 완료로 표기하지 않는다.
+
+- 2026-12-08 16:15 KST: run 48008087596 reached skill-book check after all 13 field assertions succeeded; skill preview promotion timed out. Correct cross-realm ArrayBuffer copy in external loader (likely cause, awaiting rerun); persist field evidence and skill iframe diagnostics independently. No deployment or approval changes.
