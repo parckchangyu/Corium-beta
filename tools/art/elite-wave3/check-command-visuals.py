@@ -37,7 +37,7 @@ try:
     selection=b;b.mode='move';pointer.preview=null;cam={...defaultBattleCamera(),zoom:1.42,dx:0,dy:0};
     TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
   }""")
-  page.wait_for_function("CoriumThree.commandArtInfo()?.ghosts.some(g=>g.id==='U01'&&g.visible&&g.external&&g.styled)",timeout=90000)
+  page.wait_for_function("""()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);const a=CoriumThree.commandArtInfo();return a?.ghosts.some(g=>g.id==='U01'&&g.visible&&g.external&&g.styled)&&a.selected.some(s=>s.id==='U04'&&s.materialMeshes>0)}""",timeout=90000)
   def snapshot():
    return page.evaluate("""()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return {art:CoriumThree.commandArtInfo(),orders:TerritosWorld.commandVisualInfo(),actors:CoriumThree.actorInfo(),pixel:CoriumThree.pixelLayerInfo(),mode:CoriumThree.state().mode}}""")
   data=snapshot();report["otherSelected"]=data

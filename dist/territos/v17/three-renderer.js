@@ -81,7 +81,7 @@ globalThis.CoriumThree=(()=>{
   const cylinder=()=>geom('cylinder',()=>new T.CylinderGeometry(1,1,1,9)),ring=()=>geom('ring',()=>new T.TorusGeometry(1,.045,5,32));
   function mat(color,emissive=false){const key=color+'/'+emissive;if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness:.76,metalness:emissive?.18:.24,emissive:emissive?color:0,emissiveIntensity:emissive?.65:0}));return materials.get(key)}
   function part(parent,g,m,x,y,z,sx,sy,sz){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-  function freeObject(o){const gs=new Set(),ms=new Set();o.traverse(x=>{if(x.userData.ownGeometry&&x.geometry)gs.add(x.geometry);if(x.userData.ownMaterial&&x.material)ms.add(x.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());o.removeFromParent()}
+  function freeObject(o){const gs=new Set(),ms=new Set();o.traverse(x=>{if(x.userData.ownGeometry&&x.geometry)gs.add(x.geometry);if(x.userData.ownMaterial&&x.material)for(const m of Array.isArray(x.material)?x.material:[x.material])ms.add(m)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());o.removeFromParent()}
   function ownMesh(group,g,m){const o=new T.Mesh(g,m);o.userData.ownGeometry=true;o.userData.ownMaterial=true;o.receiveShadow=true;group.add(o);return o}
   function setCamera(i,e,w,h){
     const a=(e.rotation||0)*Math.PI/2,co=Math.cos(a),si=Math.sin(a),k=PIX*e.scale,p=(e.plane||e.point)(3.5,3.5);
@@ -1138,7 +1138,7 @@ globalThis.CoriumThree=(()=>{
             };
             copy.customProgramCacheKey=()=>copy.type+'-corium-selected-v1320';
           }
-          copy.needsUpdate=true;return copy;
+          styledActorMaterials.add(copy);copy.needsUpdate=true;return copy;
         });
         mesh.material=Array.isArray(original)?clones:clones[0];row.selectionStyle.push({mesh,original,clones});
       });
