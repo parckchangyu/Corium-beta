@@ -1,0 +1,3 @@
+# Coastal playable map GLB intake
+
+Upload `stage-01.glb` here for the Stage 1 playable terrain pilot. Keep the original 8×8 square playable footprint, Y-up, all four A/B/C/D access edges unobstructed. Do not bake grid lines, mines, gameplay obstacles, carriers, or water into the playable terrain. Fine decorative ground details and smooth relief are welcome. Keep nonplayable surroundings separate. The existing authoritative grid, terrain heights, movement, mining, collision, and spawn coordinates remain intact until the candidate is verified against them. Original GLB textures must be embedded. Intake only; no automatic deployment.
