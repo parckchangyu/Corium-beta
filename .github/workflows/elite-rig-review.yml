@@ -1,0 +1,56 @@
+name: CORIUM U01 Tripo rig and 13-motion review (no deployment)
+on:
+  push:
+    branches: ['art/elite-artlist-pipeline']
+    paths: ['tools/art/elite-intake/rig-*','source-assets/three/elites/U01.glb','.github/workflows/elite-rig-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corium-u01-rig-review
+  cancel-in-progress: true
+jobs:
+  rig-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install deterministic mesh and QA dependencies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/rig-qa"
+          "$RUNNER_TEMP/rig-qa/bin/pip" install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3 pillow==11.3.0 playwright==1.56.0
+          npm install --prefix "$RUNNER_TEMP/rig-npm" --no-audit --no-fund --ignore-scripts three@0.180.0
+          "$RUNNER_TEMP/rig-qa/bin/python" -m playwright install --with-deps chromium
+      - name: Generate 15-joint 13-clip candidate without altering uploaded GLB
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/u01-rig-review"
+          mkdir -p "$out"
+          echo "OUT=$out" >> "$GITHUB_ENV"
+          cp source-assets/three/elites/U01.glb "$out/source.glb"
+          "$RUNNER_TEMP/rig-qa/bin/python" tools/art/elite-intake/rig-u01.py "$out/source.glb" "$out/rigged.glb"
+          test "$(git hash-object source-assets/three/elites/U01.glb)" = 505d03c63c55d48518289700c98bb3e24162bce9
+      - name: Actual WebGL 13 motion, independent skeleton and source parity QA
+        run: |
+          set -euo pipefail
+          cp tools/art/elite-intake/rig-review.html "$OUT/rig-review.html"
+          ln -s "$RUNNER_TEMP/rig-npm/node_modules/three" "$OUT/three"
+          "$RUNNER_TEMP/rig-qa/bin/python" tools/art/elite-intake/rig-review.py "$OUT"
+          rm "$OUT/three"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: U01-13-motion-review
+          path: |
+            ${{ runner.temp }}/u01-rig-review/*.glb
+            ${{ runner.temp }}/u01-rig-review/*.json
+            ${{ runner.temp }}/u01-rig-review/*.png
+          if-no-files-found: warn
+          retention-days: 14
