@@ -50,7 +50,7 @@ jobs:
       - name: Reproduce the approved rig without modifying the original GLB
         run: |
           set -euo pipefail
-          for unit in U01 U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20 U13 U14 U15 U16 U17 U18 U19 U20; do
+          for unit in U01 U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20; do
             jq -e --arg unit "$unit" '.approved | any(.id == $unit)' source-assets/three/elites/approvals.json >/dev/null
             case "$unit" in
               U13|U14|U15|U16|U17|U18|U19|U20) generator=tools/art/elite-wave3/rig-wave3.py ;;
@@ -259,7 +259,7 @@ jobs:
           printf '%s  %s\n' 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           test "$(jq -r '[.models[].id]|sort|join(",")' "$manifest")" = 'U01,U02,U03,U04,U05,U06,U07,U08,U09,U10,U11,U12,U13,U14,U15,U16,U17,U18,U19,U20'
-          for unit in U01 U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20 U13 U14 U15 U16 U17 U18 U19 U20; do
+          for unit in U01 U02 U03 U04 U05 U06 U07 U08 U09 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20; do
             digest=$(jq -r --arg unit "$unit" '.models[]|select(.id==$unit)|.sha256' "$manifest")
             printf '%s  %s\n' "$digest" "$RUNNER_TEMP/three-player/assets/three/elites/$unit.glb" | sha256sum -c -
           done
