@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "style": "miniature-3.5",
+  "models": [
+    {
+      "id": "U01",
+      "sha256": "5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38",
+      "file": "elites/U01.glb",
+      "height": 1.05,
+      "headBone": "head",
+      "triangles": 19572,
+      "bones": 15,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge",
+        "critical",
+        "heal",
+        "death",
+        "deploy",
+        "retreat",
+        "cast",
+        "skill"
+      ],
+      "bytes": 5105996,
+      "style": "miniature-3.5"
+    }
+  ]
+}

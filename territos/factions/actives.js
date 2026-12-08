@@ -72,7 +72,7 @@ const SeasonActives=(()=>{
   function row(s){return state.skillMetrics[s.id]??={casts:0,failed:0,damage:0,healing:0,absorbed:0,prevented:0,controlSeconds:0,moves:0,crewKills:0,cargoLost:0}}
   function feedback(u,t,s,phase,instant=false){
     const cues=state.skillCues;if(cues.length>=30)cues.shift();
-    const cue={...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
+    const cue={...(phase==='release'?{label:s.name}:{}),caster:u.deployment,id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
     cues.push(cue);
     if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;
     if(!(s.effect==='trap'&&u.side&&phase!=='impact')){

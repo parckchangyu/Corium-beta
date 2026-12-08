@@ -195,7 +195,7 @@ const EliteTraits=(()=>{
       pool.sort((a,b)=>fraction(a)-fraction(b)||FieldAbilities.key(a).localeCompare(FieldAbilities.key(b)));
       const t=pool[0];if(!t)return;
       const actual=FieldAbilities.recoveryAmount(t,amount);
-      if(t.id)t.curhp+=actual;else t.hp+=actual;
+      if(t.id)t.curhp+=actual;else t.hp+=actual;if(actual>0)t.healedAt=state.elapsed;
       FieldAbilities.cue(id,u,actual,t);
     }}});
   }

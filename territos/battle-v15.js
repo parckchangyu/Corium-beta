@@ -1039,7 +1039,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null) {
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
   const a=CombatArt.position(source,now),b=aim||CombatArt.position(target,now);
-  source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접'};
+  source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result};
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),

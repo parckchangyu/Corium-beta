@@ -32,8 +32,8 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadMercerArt},unitPlan]=await Promise.all([import(new URL('mercer-glb-v1314.js',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
-      unitArt=await loadMercerArt(T,unitPlan,root);
+      const [{loadEliteArt},unitPlan]=await Promise.all([import(new URL('elite-glb-loader-v1.js',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
+      unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
@@ -270,7 +270,7 @@ globalThis.CoriumThree=(()=>{
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
     if(i.stage===e.stage)return;
-    clearGroup(i.ground);clearGroup(i.props);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;
+    clearGroup(i.ground);clearGroup(i.props);for(const row of i.actorsByUnit.values())unitArt.disposeRow?.(row);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
     if(e.stage===1&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
@@ -697,12 +697,25 @@ globalThis.CoriumThree=(()=>{
     return unitArt.instantiate(u.id||('T-'+faction),u.side||0);
   }
   function actors(i,e,current,time,showcase){
-    const live=[...(current.captains||[]).filter(u=>u.live!==false),...(current.troops||[]).filter(u=>u.hp>0)],keep=new Set(live);
+    const live=[...(current.captains||[]).filter(u=>u.live!==false),...(current.troops||[]).filter(u=>u.hp>0)],terminal=new Map();
+    // Only approved/loaded external models get terminal actors; these snapshots
+    // do not enter the battle entity list, targeting, collision or victory logic.
+    const statuses=unitArt.externalStatus?.()||{};
+    if(!e.reduced){
+      for(const u of current.fallen||[])if(u.id&&statuses[u.id]?.status==='ready'&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){terminal.set(u,{name:'death',at:u.at});live.push(u)}
+      for(const u of current.boarders||[])if(u.id&&statuses[u.id]?.status==='ready'&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
+    }
+    const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
       const faction=u.faction||current.teams[u.side],troop=!u.id;
       let row=i.actorsByUnit.get(u);if(!row){row=actorModel(u,faction);i.actorsByUnit.set(u,row);i.actors.add(row.g)}
-      const p=showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      if(exit){
+        if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side),t=smooth(clamp((time-exit.at)/.58));q.x+=(h.wx-3.5-q.x)*t;q.z+=(h.wy-3.5-q.z)*t;q.y+=Math.sin(t*Math.PI)*.15;}
+        if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
+        row.g.position.copy(q);unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
+      }
       const age=time-(u.entryAt??-100);
       if(!e.preview&&!troop&&!showcase&&!e.reduced&&age>=0&&age<.58&&u.stepAt==null){
         const h=TerritosWorld.pose(e,u.side),t=smooth(age/.58);q.x=(h.wx-3.5)*(1-t)+q.x*t;q.z=(h.wy-3.5)*(1-t)+q.z*t;q.y+=Math.sin(t*Math.PI)*.15;
@@ -1054,7 +1067,7 @@ globalThis.CoriumThree=(()=>{
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,cargo:r.cargo.visible,position:r.g.position.toArray(),scale:r.scale})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);for(const row of i.actorsByUnit.values())unitArt.disposeRow?.(row);i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}

@@ -44,6 +44,6 @@ FieldAbilities.registerPassive({
     if(!u.live||u.curhp<=0||u.lastResonance===state.round)return;
     u.lastResonance=state.round;
     const amount=FieldAbilities.recoveryAmount(u,u.hp*FieldAbilities.settings(u).healRate);
-    if(amount>0){u.curhp+=amount;FieldAbilities.cue('resonance',u,amount)}
+    if(amount>0){u.curhp+=amount;u.healedAt=state.elapsed;FieldAbilities.cue('resonance',u,amount)}
   }}
 });
