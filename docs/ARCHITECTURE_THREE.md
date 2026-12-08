@@ -1,4 +1,4 @@
-# CORIUM — Three.js canonical presentation (phases 1–4)
+# CORIUM — Three.js canonical presentation (phases 1–5)
 
 2026-12-08. Production baseline: BETA v1.313, source 085dc2c0e705f3176b166f79f9835a187ef2e27e, published Pages 9111317f581423e51f8a1ed10f138e6384a1930d.
 Three.js is the active rendering architecture. Unity is an archived experiment, not a runtime dependency. Preserve the existing game rules, 8x8 logical board, stable roster IDs, saves, balance and PWA identity.
@@ -51,3 +51,11 @@ Extract the initial battle-state literal into createInitialBattleState with expl
 A match may supply randomSeed (unsigned 32-bit) or a random function. The seeded generator matches the existing LAB algorithm. Explicit sites, siteRandom, deckRandom and environmentSeed continue to take precedence for their respective domains. The initial site, opening token shuffles, fallback environment seed and later token replacement use the match source when supplied. A WeakMap keyed by the match holds the function outside snapshots. Legacy unseeded launches and the current LAB driver preserve their ambient-random behavior; LAB's sim.mjs and worker.mjs are unchanged to avoid invalidating historical job fingerprints. Region-specific and visual random mechanisms are unchanged. The explicit RNG is not yet a serializable mid-match replay cursor, and the rest of the simulation still has global state.
 
 CI compares eight seeded matches in both seats across the four region types against the phase-3 source, using the same LAB controller, exact roster and economy; it compares full results and checkpoints, not merely win/loss. Tests exercise explicit seeded initialization with ambient randomness disabled, explicit domain overrides and fresh match-state ownership. The strict baseline guard accepts only the enumerated source transformations; gameplay tick code remains intact. This branch does not deploy.
+
+## Phase 5 — exact Pixi-only package pruning
+
+The published v1.313 tree (9111317f581423e51f8a1ed10f138e6384a1930d) contains 39 provably renderer-specific images: 36 baked carrier/berth damage frames used only when ShipArt draws into a CoriumPixi recording context, and 3 Pixi terrain atlas images from the Pixi release list. Their existing combined size is 33,933,718 bytes out of 118,484,593 bytes. The same file set minus these assets would be 84,550,875 bytes (28.64% smaller). These are baseline tree sizes, not measured new output or network transfer.
+
+The Three builder prunes only these exact paths from its generated BETA package after the original rights-checked staging. Source art, legacy PUBLIC/LAB assets and backups remain intact. It removes the eager HTML preload of the old berth sheet, but retains that actual sheet and the other original sprites for compatibility. It does not modify geometry, textures used by Three, portraits, tokens, audio, saves or rules. Remaining legacy candidates are not removed without evidence.
+
+The build records removed sizes and SHA-256 hashes in three-build.json. Package audit checks absence and exact totals, tests verify preservation of unrelated files and preflight rejection, and the browser QA monitors requests for any omitted asset, including the skill iframe. Actual fresh-build size, request timing, memory and phone FPS are separate measurements. Phase 5 does not deploy.

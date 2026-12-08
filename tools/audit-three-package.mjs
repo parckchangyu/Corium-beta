@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readdir,stat,readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import {legacyThreeAssets} from './prune-three-assets.mjs';
 const [input,out]=process.argv.slice(2);
 if(!input||!out)throw Error('Usage: audit-three-package.mjs PLAYER_DIR REPORT_JSON');
 const root=path.resolve(input),report=path.resolve(out);
@@ -33,11 +34,20 @@ const html=await readFile(path.join(root,'index.html'),'utf8');
 assert.doesNotMatch(html,/<script[^>]+(?:pixi-|coastal-master-v020)/i);
 const manifest=JSON.parse(await readFile(path.join(root,'three-build.json'),'utf8'));
 assert.equal(manifest.renderer,'three');
+const prune=manifest.assetPruning;
+assert.equal(prune.policy,'pixi-only-v1');
+assert.equal(prune.count,legacyThreeAssets.length);
+assert.deepEqual(prune.removed.map(r=>r.file),legacyThreeAssets);
+assert.equal(prune.bytes,prune.removed.reduce((s,r)=>s+r.bytes,0));
+assert.ok(prune.removed.every(r=>Number.isInteger(r.bytes)&&r.bytes>0&&/^[a-f0-9]{64}$/.test(r.sha256)));
+const omitted=new Set(legacyThreeAssets);
+assert.deepEqual(rows.filter(r=>omitted.has(r.file)),[],'Excluded Pixi artwork still in player');
+assert.doesNotMatch(html,/<link[^>]+rel="preload"[^>]+berths\.webp/);
 const groups={};
 for(const row of rows){
   const g=groups[group(row.file)]??={files:0,bytes:0};g.files++;g.bytes+=row.bytes;
 }
-const data={source:manifest.source,version:manifest.version,files:rows.length,bytes:rows.reduce((sum,r)=>sum+r.bytes,0),groups,largest:[...rows].sort((a,b)=>b.bytes-a.bytes||a.file.localeCompare(b.file)).slice(0,25),reviewCandidates:rows.filter(r=>group(r.file).endsWith('Review')),limitations:'These are uncompressed package bytes, not initial network transfer, peak memory or measured FPS. Review candidates are not proven unused.'};
+const data={source:manifest.source,version:manifest.version,files:rows.length,bytes:rows.reduce((sum,r)=>sum+r.bytes,0),groups,assetPruning:prune,largest:[...rows].sort((a,b)=>b.bytes-a.bytes||a.file.localeCompare(b.file)).slice(0,25),reviewCandidates:rows.filter(r=>group(r.file).endsWith('Review')),limitations:'These are uncompressed package bytes, not initial network transfer, peak memory or measured FPS. Review candidates are not proven unused.'};
 await mkdir(path.dirname(report),{recursive:true});
 await writeFile(report,JSON.stringify(data,null,2)+'\n');
-console.log(JSON.stringify({files:data.files,bytes:data.bytes,groups:data.groups},null,2));
+console.log(JSON.stringify({files:data.files,bytes:data.bytes,removedBytes:prune.bytes,removedFiles:prune.count,groups:data.groups},null,2));

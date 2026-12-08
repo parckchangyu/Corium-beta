@@ -6,6 +6,7 @@ import {readFile,writeFile,cp,mkdir,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {pruneThreeAssets} from './prune-three-assets.mjs';
 const output=path.resolve(process.argv[2]||'build/three-beta');
 const native=path.resolve(process.argv[3]||'');
 const vendor=path.resolve(process.argv[4]||'');
@@ -62,6 +63,8 @@ await cp('dist/territos/v17/unit-art-v1313.js',asset('assets/three','unit-art-v1
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
+  // The old berth sheet is not the native 3D carrier; avoid its eager fetch.
+  s=one(s,'<link rel="preload" as="image" href="./territos/v17/figures/berths.webp">','');
   const remove=['pixi-compositor','pixi-vfx','pixi-map'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
   s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.313"></script><script src="./territos/v16/world.js');
@@ -99,7 +102,9 @@ await writeFile(asset('three-beta/transfer.html'),redirect('../transfer.html'));
 for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master-v020.js'])await rm(asset('territos/v17',n),{force:true});
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
-// Keep preexisting UI/menu assets and data until their visual redesign is approved.
-await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.313',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1313',unitArtHash,unitArtDesigns:63,carrierArtRevision:'carrier-v1308',carrierDesigns:{union:'maglev orbital assault railway',astra:'biotech timber arcship',black_comet:'asymmetric gravity-forge citadel'},carrierKeyColors:{union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained',balanceRevision:'3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279',art:'three independently sculpted signature pilot heroes; 60 remaining models exactly preserved; original illustrated portrait/token art retained',signaturePilot:['U01','B08','A01'],portraitStyle:'illustrated-original',tokenStyle:'original-portrait-relief'},null,2)+'\n');
+// Remove only explicitly audited Pixi-only images from this generated package.
+const assetPruning=await pruneThreeAssets(output);
+// Keep all other existing UI/menu assets, original sprites and data.
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.313',renderer:'three',three:'0.180.0',assetPruning,nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1313',unitArtHash,unitArtDesigns:63,carrierArtRevision:'carrier-v1308',carrierDesigns:{union:'maglev orbital assault railway',astra:'biotech timber arcship',black_comet:'asymmetric gravity-forge citadel'},carrierKeyColors:{union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained',balanceRevision:'3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279',art:'three independently sculpted signature pilot heroes; 60 remaining models exactly preserved; original illustrated portrait/token art retained',signaturePilot:['U01','B08','A01'],portraitStyle:'illustrated-original',tokenStyle:'original-portrait-relief'},null,2)+'\n');
 for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js','territos/v16/portraits.js','territos/v17/shell.js','assets/three/unit-art-v1313.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);

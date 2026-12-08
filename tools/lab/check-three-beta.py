@@ -6,6 +6,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 from PIL import Image,ImageStat
 import sys,json
+from urllib.parse import urlsplit,unquote
 root,out=map(Path,sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -13,6 +14,16 @@ server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root.reso
 Thread(target=server.serve_forever,daemon=True).start()
 url=f"http://127.0.0.1:{server.server_port}/"
 report={"passed":False,"errors":[],"frames":[]}
+pruning=json.loads((root/"three-build.json").read_text(encoding="utf8"))["assetPruning"]
+omitted={r["file"] for r in pruning["removed"]}
+assert len(omitted)==pruning["count"]==39
+assert all(not (root/f).exists() for f in omitted)
+report["assetPruning"]={"count":len(omitted),"bytes":pruning["bytes"],"unexpectedRequests":[]}
+def check_removed_request(request):
+    name=unquote(urlsplit(request.url).path).lstrip("/")
+    if name in omitted:
+        report["assetPruning"]["unexpectedRequests"].append(name)
+        report["errors"].append("Request for excluded Pixi asset: "+name)
 def frame(page,name):
     fn=out/(name+".png")
     page.locator("canvas.corium-three-world").first.screenshot(path=str(fn),timeout=45000)
@@ -28,6 +39,7 @@ try:
     browser=p.chromium.launch(headless=True,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage","--ignore-gpu-blocklist"])
     page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
     page.on("pageerror",lambda e:report["errors"].append(str(e)))
+    page.on("request",check_removed_request)
     page.on("console",lambda m:report["errors"].append(m.text) if m.type=="error" and ("[CORIUM THREE]" in m.text or "THREE.WebGLProgram" in m.text or "Shader Error" in m.text) else None)
     page.on("response",lambda r:report["errors"].append(f"HTTP {r.status} {r.url}") if r.status>=400 and "/assets/three/" in r.url else None)
     alias=browser.new_page()
@@ -264,6 +276,7 @@ try:
     demo.locator("canvas.corium-three-world").screenshot(path=out/"skill-effect.png")
     report["skillAfter"]=demo.evaluate("()=>({render:CoriumThree.state(),metrics:state.skillMetrics,cues:state.skillCues.length})")
     assert report["skillAfter"]["render"]["mode"]=="three" and not report["skillAfter"]["render"]["pixiLoaded"]
+    assert not report["assetPruning"]["unexpectedRequests"],report["assetPruning"]
     assert not report["errors"],report["errors"]
     browser.close();report["passed"]=True
 except Exception as e:

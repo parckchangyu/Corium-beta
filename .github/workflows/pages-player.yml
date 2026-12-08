@@ -2,7 +2,7 @@
 name: CORIUM Three.js canonical BETA
 on:
   push:
-    branches: [main, architecture/three-native, architecture/three-native-phase2, architecture/three-native-phase3, architecture/three-native-phase4]
+    branches: [main, architecture/three-native, architecture/three-native-phase2, architecture/three-native-phase3, architecture/three-native-phase4, architecture/three-native-phase5]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2' || github.ref == 'refs/heads/architecture/three-native-phase3' || github.ref == 'refs/heads/architecture/three-native-phase4'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2' || github.ref == 'refs/heads/architecture/three-native-phase3' || github.ref == 'refs/heads/architecture/three-native-phase4' || github.ref == 'refs/heads/architecture/three-native-phase5'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
