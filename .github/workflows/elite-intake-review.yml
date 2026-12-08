@@ -1,0 +1,50 @@
+name: CORIUM external elite U01 intake review (no deployment)
+on:
+  push:
+    branches: ['art/elite-artlist-pipeline']
+    paths: ['source-assets/three/elites/U01.glb','tools/art/review-artlist-glb.mjs','tools/art/elite-intake/**','.github/workflows/elite-intake-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corium-elite-intake-review
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify input and normalize without changing binary geometry or textures
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/elite-intake"
+          mkdir -p "$out"
+          test "$(git hash-object source-assets/three/elites/U01.glb)" = 505d03c63c55d48518289700c98bb3e24162bce9
+          node tools/art/review-artlist-glb.mjs source-assets/three/elites/U01.glb "$out"
+          cp source-assets/three/U01-mercer-face-detail.glb "$out/previous.glb"
+          echo "OUT=$out" >> "$GITHUB_ENV"
+      - name: Actual WebGL model comparison and normalized pixel parity
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/intake-npm" --no-audit --no-fund --ignore-scripts three@0.180.0
+          python3 -m venv "$RUNNER_TEMP/intake-qa"
+          "$RUNNER_TEMP/intake-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0 numpy==2.2.6
+          "$RUNNER_TEMP/intake-qa/bin/python" -m playwright install --with-deps chromium
+          cp tools/art/elite-intake/review.html "$OUT/intake-review.html"
+          ln -s "$RUNNER_TEMP/intake-npm/node_modules/three" "$OUT/three"
+          "$RUNNER_TEMP/intake-qa/bin/python" tools/art/elite-intake/review.py "$OUT"
+          rm "$OUT/three"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: U01-artlist-intake-review
+          path: ${{ runner.temp }}/elite-intake
+          if-no-files-found: warn
+          retention-days: 14

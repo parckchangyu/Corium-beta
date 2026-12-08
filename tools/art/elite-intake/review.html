@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><canvas></canvas><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const loader=new GLTFLoader(),names=['source','normalized','previous'];
+const models=Object.fromEntries(await Promise.all(names.map(async n=>[n,await loader.loadAsync(n+'.glb')])));
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),alpha:true,antialias:false,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.setClearColor(0,0);
+const scene=new T.Scene(),hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLight(0xfff3dc,2.65),rim=new T.DirectionalLight(0x97b8ef,.65);
+key.position.set(-6,12,8);rim.position.set(5,5,-8);scene.add(hemi,key,rim);
+const camera=new T.OrthographicCamera(-.7,.7,.7,-.7,.01,50);
+const info={};for(const name of names){const g=models[name].scene;g.updateMatrixWorld(true);const b=new T.Box3().setFromObject(g,true);info[name]={min:b.min.toArray(),max:b.max.toArray(),height:b.max.y-b.min.y,materials:[],clips:models[name].animations.map(c=>c.name)};g.traverse(o=>{if(o.isMesh){for(const m of Array.isArray(o.material)?o.material:[o.material]){info[name].materials.push({type:m.type,texture:m.map?[m.map.image.width,m.map.image.height]:null,normal:m.normalMap?[m.normalMap.image.width,m.normalMap.image.height]:null,roughness:m.roughness,metalness:m.metalness});if(m.map){m.map.magFilter=T.NearestFilter;m.map.minFilter=T.NearestMipmapNearestFilter;m.map.generateMipmaps=true;m.map.needsUpdate=true;}}}});}
+window.modelInfo=info;
+window.render=(name,angle,res,face=false,polish=true)=>{
+ const g=models[name].scene,f=info[name],s=1.05/f.height,group=new T.Group();group.add(g);group.scale.setScalar(s);group.position.set(-(f.min[0]+f.max[0])*s/2,-f.min[1]*s,-(f.min[2]+f.max[2])*s/2);scene.add(group);
+ g.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m.isMeshStandardMaterial){m.roughness=polish?.70:1;m.metalness=polish?.30:1;}});
+ const a=angle*Math.PI/180,center=new T.Vector3(0,face?.85:.525,0),extent=face?.54:1.42;
+ camera.left=camera.bottom=-extent/2;camera.right=camera.top=extent/2;camera.position.copy(center).add(new T.Vector3(Math.sin(a)*3,face?.18:angle%90===0?.12:1.72,Math.cos(a)*3));camera.lookAt(center);camera.updateProjectionMatrix();renderer.setSize(res,res,false);renderer.render(scene,camera);const result=renderer.domElement.toDataURL('image/png').split(',')[1];scene.remove(group);group.remove(g);return result;
+};
+window.ready=true;
+</script>
