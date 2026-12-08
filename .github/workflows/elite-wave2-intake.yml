@@ -2,7 +2,7 @@ name: CORIUM v1.317 wave 2 source geometry review
 on:
   push:
     branches: ['art/elite-wave2-v1317']
-    paths: ['tools/art/elite-wave2/**','source-assets/three/elite-wave2-intake/**','.github/workflows/elite-wave2-intake.yml']
+    paths: ['tools/art/elite-wave2/intake.*','source-assets/three/elite-wave2-intake/**','.github/workflows/elite-wave2-intake.yml']
   workflow_dispatch:
 permissions:
   contents: read
