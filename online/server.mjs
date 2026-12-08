@@ -1,0 +1,62 @@
+import http from 'node:http';
+import {pathToFileURL} from 'node:url';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TABLES={profile:'player_profiles',wallet:'player_wallets',elites:'player_elites',squads:'player_squads',members:'squad_members',campaign:'campaign_progress',archive:'player_archive'};
+class ApiError extends Error{constructor(status,code){super(code);this.status=status}}
+export function configuration(env=process.env){return {url:env.SUPABASE_URL||'',publishable:env.SUPABASE_PUBLISHABLE_KEY||'',secret:env.SUPABASE_SECRET_KEY||'',origin:env.CORIUM_ALLOWED_ORIGIN||''}}
+export function configured(c){try{const u=new URL(c.url);return u.protocol==='https:'&&u.hostname.endsWith('.supabase.co')&&u.origin===c.url&&c.publishable.startsWith('sb_publishable_')&&c.secret.startsWith('sb_secret_')}catch{return false}}
+export function createApp(c,fetchImpl=fetch){
+ async function call(path,{token,privileged=false,method='GET',body}={}){
+   const headers={apikey:privileged?c.secret:c.publishable,Accept:'application/json'};
+   if(token)headers.Authorization='Bearer '+token;
+   if(body!==undefined)headers['Content-Type']='application/json';
+   let r;try{r=await fetchImpl(c.url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(8000),redirect:'error'})}catch{throw new ApiError(503,'upstream_unavailable')}
+   if(!r.ok){if(path==='/auth/v1/user'&&[400,401,403].includes(r.status))throw new ApiError(401,'invalid_session');throw new ApiError(503,'upstream_unavailable')}
+   try{return await r.json()}catch{throw new ApiError(503,'invalid_upstream_response')}
+ }
+ async function authenticate(req){
+   const token=/^Bearer ([^\s]+)$/.exec(req.headers.authorization||'')?.[1];
+   if(!token||token.length>8192)throw new ApiError(401,'authentication_required');
+   const user=await call('/auth/v1/user',{token});
+   if(!UUID.test(user?.id||'')||user.is_anonymous===true)throw new ApiError(401,'invalid_session');
+   return {id:user.id,token};
+ }
+ async function readAccount(user){
+   const data=Object.fromEntries(await Promise.all(Object.entries(TABLES).map(async ([key,table])=>{
+     const qs=new URLSearchParams({user_id:'eq.'+user.id,select:'*'});
+     const rows=await call('/rest/v1/'+table+'?'+qs,{token:user.token});
+     if(!Array.isArray(rows)||rows.some(r=>r.user_id!==user.id))throw new ApiError(503,'invalid_account_response');
+     return [key,rows];
+   })));
+   if(!data.profile.length)throw new ApiError(404,'account_not_initialized');
+   return {...data,profile:data.profile[0],wallet:data.wallet[0]??null};
+ }
+ return http.createServer(async(req,res)=>{
+   const origin=req.headers.origin;
+   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
+   const respond=(status,data)=>{res.writeHead(status,headers);res.end(JSON.stringify(data))};
+   try{
+     if(origin&&origin===c.origin){headers['Access-Control-Allow-Origin']=c.origin;headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS';headers['Access-Control-Allow-Headers']='Authorization, Content-Type'}
+     else if(origin&&req.url!=='/healthz'&&req.url!=='/readyz')return respond(403,{error:'origin_not_allowed'});
+     if(req.method==='OPTIONS'&&origin===c.origin&&origin){res.writeHead(204,headers);return res.end()}
+     if(req.method==='GET'&&req.url==='/healthz')return respond(200,{service:'corium-online-beta',status:'alive',stage:'foundation'});
+     if(req.method==='GET'&&req.url==='/readyz'){
+       if(!configured(c))return respond(503,{ready:false,reason:'database_credentials_missing'});
+       const rows=await call('/rest/v1/elite_catalog?select=elite_id&limit=1',{privileged:true});
+       if(!Array.isArray(rows)||!rows.length)throw new ApiError(503,'catalog_unavailable');
+       return respond(200,{ready:true,database:'reachable'});
+     }
+     const bootstrap=req.method==='POST'&&req.url==='/v1/account/bootstrap',read=req.method==='GET'&&req.url==='/v1/account';
+     if(!bootstrap&&!read)return respond(404,{error:'not_found'});
+     if(!configured(c))return respond(503,{error:'database_credentials_missing'});
+     if(bootstrap&&(req.headers['transfer-encoding']||Number(req.headers['content-length']||0)!==0))return respond(400,{error:'body_not_allowed'});
+     const user=await authenticate(req);
+     if(bootstrap)await call('/rest/v1/rpc/corium_initialize_player',{privileged:true,method:'POST',body:{p_user_id:user.id,p_display_name:'Commander-'+user.id.slice(0,8)}});
+     return respond(200,await readAccount(user));
+   }catch(e){return respond(e instanceof ApiError?e.status:500,{error:e instanceof ApiError?e.message:'internal_error'})}
+ });
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const server=createApp(configuration());server.requestTimeout=15000;server.headersTimeout=10000;
+ server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('CORIUM online foundation listening'));
+}
