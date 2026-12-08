@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "blender": "4.5.16",
+  "three": "0.180.0",
+  "gltfTransform": "4.5.1",
+  "approvalRequired": true,
+  "publish": false,
+  "axes": {
+    "blender": "Z up, -Y forward",
+    "gltf": "Y up, +Z forward",
+    "pivot": "feet / ground, XZ centered"
+  },
+  "categories": {
+    "elite": {
+      "triangles": [
+        10000,
+        20000
+      ],
+      "texture": 1024,
+      "clips": [
+        "idle",
+        "walk",
+        "attack",
+        "guard",
+        "hit",
+        "dodge"
+      ]
+    },
+    "trooper": {
+      "triangles": [
+        1500,
+        3000
+      ],
+      "texture": 512
+    },
+    "carrier": {
+      "triangles": [
+        15000,
+        30000
+      ],
+      "texture": 1024
+    },
+    "prop": {
+      "triangles": [
+        300,
+        2000
+      ],
+      "texture": 512
+    }
+  },
+  "quality": {
+    "renderSizes": [
+      256,
+      56
+    ],
+    "angles": [
+      0,
+      45,
+      90,
+      135,
+      180,
+      225,
+      270,
+      315
+    ],
+    "minSilhouetteIoU": 0.97,
+    "maxMeanRGBAError": 0.025
+  },
+  "notes": "Budgets are review targets, not global caps. No destructive resize or decimation of approved source; compare actual rendered GLB before promotion."
+}

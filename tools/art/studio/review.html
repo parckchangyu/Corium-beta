@@ -1,0 +1,32 @@
+<!DOCTYPE html><meta charset="utf-8"><canvas></canvas>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const names=['source','lossless','meshopt'];
+const assets=Object.fromEntries(await Promise.all(names.map(async n=>[n,await loader.loadAsync(n+'.glb')])));
+const r=new T.WebGLRenderer({canvas:document.querySelector('canvas'),alpha:true,antialias:false,preserveDrawingBuffer:true});
+r.outputColorSpace=T.SRGBColorSpace;r.setClearColor(0,0);r.setPixelRatio(1);
+const bounds=new T.Box3().setFromObject(assets.source.scene,true),center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3()),scale=Math.max(size.y,Math.hypot(size.x,size.z))*1.28;
+const scene=new T.Scene();scene.add(new T.HemisphereLight(0xffffff,0x657080,2));
+const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(-3,5,4);scene.add(sun);
+const camera=new T.OrthographicCamera(-scale/2,scale/2,scale/2,-scale/2,.01,40);
+function pixelTextures(o){o.traverse(m=>{if(m.isMesh){for(const mat of Array.isArray(m.material)?m.material:[m.material])if(mat.map){mat.map.magFilter=T.NearestFilter;mat.map.minFilter=T.NearestFilter;mat.map.needsUpdate=true;}}});}
+window.snapshot=(asset,angle,res,clip,phase)=>{
+ const a=assets[asset],o=clone(a.scene);pixelTextures(o);scene.add(o);
+ const mixer=new T.AnimationMixer(o);
+ if(clip){const c=a.animations.find(x=>x.name===clip);if(!c)throw Error('Missing clip '+clip);mixer.clipAction(c).play();mixer.setTime(Math.min(c.duration-.0001,c.duration*phase));}
+ const q=angle*Math.PI/180;camera.position.copy(center).add(new T.Vector3(Math.sin(q)*3,2.0,Math.cos(q)*3));camera.lookAt(center);camera.updateProjectionMatrix();
+ r.setSize(res,res,false);r.render(scene,camera);const data=r.domElement.toDataURL('image/png').split(',')[1];scene.remove(o);mixer.stopAllAction();mixer.uncacheRoot(o);o.traverse(x=>{if(x.isSkinnedMesh)x.skeleton.dispose();});return data;
+};
+window.checkIndependent=(name)=>{
+ const a=assets[name],o=clone(a.scene),p=clone(a.scene);const get=root=>{let x=null;root.traverse(v=>{if(v.isSkinnedMesh)x=v});return x};
+ const m=get(o),n=get(p);if(!m||!n||m.skeleton===n.skeleton)return false;
+ const old=n.skeleton.bones[0].quaternion.clone();m.skeleton.bones[0].rotateX(.35);
+ const ok=n.skeleton.bones[0].quaternion.equals(old);m.skeleton.dispose();n.skeleton.dispose();return ok;
+};
+window.ready=true;
+</script>
