@@ -1,0 +1,73 @@
+name: CORIUM v1.317 wave 2 actual battle candidate QA
+on:
+  push:
+    branches: ['art/elite-wave2-v1317']
+    paths: ['tools/art/elite-wave2/check-field.py','.github/workflows/elite-wave2-field.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  field:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: U01-redesign
+            unit: U01
+          - source: U08
+            unit: U08
+          - source: U09
+            unit: U09
+          - source: U10
+            unit: U10
+          - source: U11
+            unit: U11
+          - source: U12
+            unit: U12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Retrieve verified v1.316 player and exact wave 2 candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ matrix.source }}
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-wave2-review"
+          candidate="$RUNNER_TEMP/candidate"
+          mkdir -p "$review" "$candidate"
+          gh run download 48020954454 --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
+          gh run download 48033956988 --repo "$GITHUB_REPOSITORY" --name "$SOURCE-wave2-rig" --dir "$candidate"
+          test "$(jq -r .version "$review/three-build.json")" = '1.316'
+          test "$(jq -r .source "$review/three-build.json")" = '10aa8b786b3b6e016965b562678c4c02e7d3e31b'
+          test "$(jq -r .mechanicalPass "$candidate/rig-render-report.json")" = true
+          test "$(jq -r '.warnings|length' "$candidate/rig-render-report.json")" = 0
+          printf '%s  %s\n' "$(jq -r .sourceSha256 "$candidate/rigged.json")" "source-assets/three/elite-wave2-intake/$SOURCE.glb" | sha256sum -c -
+          printf '%s  %s\n' "$(jq -r .sha256 "$candidate/rigged.json")" "$candidate/rigged.glb" | sha256sum -c -
+          if [ "$UNIT" = U01 ]; then
+            printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' "$review/assets/three/elites/U01.glb" | sha256sum -c -
+          fi
+          cp "$candidate/rigged.glb" "$review/assets/three/elites/$UNIT.glb"
+          cp "$candidate/rigged.json" "$review/assets/three/elites/$UNIT.json"
+          python3 -m venv "$RUNNER_TEMP/field-qa"
+          "$RUNNER_TEMP/field-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0
+          "$RUNNER_TEMP/field-qa/bin/python" -m playwright install --with-deps chromium
+      - name: Check all 13 motion events on isolated actual player
+        env:
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/field-qa/bin/python" tools/art/elite-wave2/check-field.py "$RUNNER_TEMP/three-wave2-review" "$RUNNER_TEMP/evidence" "$UNIT"
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.unit }}-wave2-field-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+          retention-days: 14
