@@ -90,3 +90,5 @@ import './battle-session.test.mjs';
 import './match-archive.test.mjs';
 
 import './ai-battle.test.mjs';
+
+import './friend-manager.test.mjs';

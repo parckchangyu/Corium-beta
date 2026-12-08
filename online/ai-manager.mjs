@@ -70,5 +70,6 @@ export function createAiManager({archiveStore,resolveGrowth,clock=()=>performanc
  function leave(userId,id){
   const g=owned(userId,id);pump(g,clock());if(!g.battle.result().complete&&!g.aborted)abort(g,'player_left');return status(g);
  }
- return {start,state,command,leave,sweep};
+ function busy(uid){const g=games.get(uid);return !!g&&!g.aborted&&(!g.battle.result().complete||g.archive!=='saved')}
+ return {start,state,command,leave,sweep,busy};
 }
