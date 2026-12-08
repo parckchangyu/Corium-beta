@@ -40,18 +40,24 @@ try:
               const expected=[];
               state.pause=false;
               for(const side of [0,1]){
-                const dock=state.site[side],carrier=TerritosWorld.pose(viewEnv(),side);
-                // The packaged native renderer moves the carrier outward for
-                // hull clearance. Use the real rendered anchor, not base radius.
-                const {wx,wy}=carrier;
+                const dock=state.site[side];
                 for(let k=0;k<3;k++){
                   const id=ids[k],cell=border(dock)[(k+group)%4];
                   if(!deployElite(side,id,cell))throw Error('Real deploy rejected '+JSON.stringify({id,side,dock,cell}));
-                  expected.push({id,side,dock,cell,wx,wy,yaw:Math.atan2(cell.x-wx,cell.y-wy)});
+                  expected.push({id,side,dock,cell});
                 }
               }
               state.pause=true;
               draw(t);
+              // Independently read the actual carrier hull center from the
+              // same rendered frame; bob and clearance depend on frame time.
+              const carriers=CoriumThree.carrierInfo();
+              for(const want of expected){
+                const carrier=carriers.find(p=>p.side===want.side);
+                if(!carrier)throw Error('Rendered carrier missing');
+                want.wx=carrier.center.x+3.5;want.wy=carrier.center.z+3.5;
+                want.yaw=Math.atan2(want.cell.x-want.wx,want.cell.y-want.wy);
+              }
               return {expected,first:CoriumThree.actorInfo().filter(r=>ids.includes(r.id)),t,ids};
             }""",[start,group])
             # Capture the exact first frame (possibly fallback), then wait for actual GLB promotion.
@@ -65,7 +71,13 @@ try:
                     if stage=="first":
                         assert abs(got["position"][0]-(want["wx"]-3.5))<1e-5 and abs(got["position"][2]-(want["wy"]-3.5))<1e-5,(stage,want,got)
                     assert got["launchYaw"] is not None and not got["launchReleased"],(stage,want,got)
-                    if stage!="first":assert got["external"],(stage,want,got)
+                    if stage!="first":
+                        assert got["external"],(stage,want,got)
+                        age=float(stage)
+                        f=min(1,max(0,age/.58));f=f*f*(3-2*f)
+                        px=want["wx"]-3.5+(want["cell"]["x"]-want["wx"])*f
+                        pz=want["wy"]-3.5+(want["cell"]["y"]-want["wy"])*f
+                        assert abs(got["position"][0]-px)<1e-5 and abs(got["position"][2]-pz)<1e-5,(stage,want,got)
             check(info["first"],info["expected"],"first")
             pg.wait_for_function("""ids=>CoriumThree.actorInfo().filter(r=>ids.includes(r.id)&&r.external).length===6""",arg=info["ids"],timeout=90000)
             for age in [0.0,.12,.29,.57,.58,.70,.9,1.2]:
