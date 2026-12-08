@@ -2,7 +2,7 @@
 import {createUnitArt as createLegacyUnitArt} from './unit-art-v1313.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-const SIGNATURE='130c86d7c633ad00', SHA='130c86d7c633ad0071b0969689bf2f59fabcbf9b42a4d1a6817208c7d1a9a318';
+const SIGNATURE='cac8e01ca31020bd', SHA='cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d';
 const FILE='U01-mercer-face-detail.glb';
 const clips=['idle','walk','attack','guard','hit','dodge'];
 const bounded=(x,n)=>Math.min(Math.max(0,x),Math.max(0,n-0.00001));

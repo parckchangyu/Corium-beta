@@ -61,7 +61,7 @@ const unitArtHash=sha(unitArtBytes);
 await writeFile(asset('assets/three','unit-art-v1313.json'),unitArtBytes);
 await cp('dist/territos/v17/unit-art-v1313.js',asset('assets/three','unit-art-v1313.js'));
 const mercerSource=await readFile('source-assets/three/U01-mercer-face-detail.glb');
-assert.equal(sha(mercerSource),'130c86d7c633ad0071b0969689bf2f59fabcbf9b42a4d1a6817208c7d1a9a318','Approved Mercer GLB missing or altered');
+assert.equal(sha(mercerSource),'cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d','Approved Mercer GLB missing or altered');
 await writeFile(asset('assets/three','U01-mercer-face-detail.glb'),mercerSource);
 await cp('dist/territos/v17/mercer-glb-v1314.js',asset('assets/three','mercer-glb-v1314.js'));
 for(const name of ['loaders/GLTFLoader.js','utils/BufferGeometryUtils.js','utils/SkeletonUtils.js']){
@@ -134,7 +134,11 @@ await patch('territos/battle-v15.js',s=>one(s,'const e=viewEnv(),p=TerritosWorld
 await patch('territos/v16/portraits.js',s=>one(s,"u.id+'.webp'","u.id+'.webp?v=1313'"));
 await patch('territos/v17/shell.js',s=>one(s,"visuals.back:u.id+'.webp'","visuals.back:u.id+'.webp?v=1313'"));
 await patch('territos/v16/world.js',s=>one(s,"'./territos/v17/tokens/'+u.id+'.webp'","'./territos/v17/tokens/'+u.id+'.webp?v=1313'"));
-await patch('territos/v17/skill-book.js',s=>one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures'));
+await patch('territos/v17/skill-book.js',s=>{
+  s=one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures');
+  // All 60 elites share C09. Show the U01 pilot in the emergency evade demonstration.
+  return one(s,'holder:s.holders[0]?.id',"holder:(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id");
+});
 await patch('territos/v17/skill-demo.js',s=>{
   s=span(s,'  function paint(){','  function projection(',[
     '  function paint(){',

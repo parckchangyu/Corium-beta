@@ -58,6 +58,9 @@ jobs:
       - name: Actual WebGL terrain, camera, match and interaction QA
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-three-beta.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
+      - name: Verify Mercer field commands, C09 encyclopedia and shared download
+        run: |
+          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-mercer-events.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
       - name: Upload browser render evidence even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

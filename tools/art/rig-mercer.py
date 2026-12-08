@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 parser = argparse.ArgumentParser()
 parser.add_argument("original", type=Path)
@@ -118,27 +118,31 @@ animations = []
 def motion(name, times, factors, angles):
     time = accessor(times,"<f4",5126,"SCALAR",True)
     samplers, channels = [], []
-    rotations = np.tile(np.eye(3), (len(times), 6, 1, 1))
+    ground_times = np.unique(np.r_[times, np.linspace(0, times[-1], int(np.ceil(times[-1]*90))+1)])
+    ground_input = accessor(ground_times,"<f4",5126,"SCALAR",True)
+    rotations = np.tile(np.eye(3), (len(ground_times), 6, 1, 1))
     for joint, xyz in angles.items():
         rotation = Rotation.from_euler("xyz", np.outer(factors, xyz), degrees=True)
-        rotations[:,joint] = rotation.as_matrix()
+        rotations[:,joint] = Slerp(times, rotation)(ground_times).as_matrix()
         index = accessor(rotation.as_quat(),"<f4",5126,"VEC4")
         channels.append(dict(sampler=len(samplers),target=dict(node=joint+1,path="rotation")))
         samplers.append(dict(input=time,output=index,interpolation="LINEAR"))
     # Compute sole contact from the weighted vertices at authored key poses.
     root_keys = []
+    sole = y < .15
+    feet = pos[sole]
     for matrices in rotations:
-        deformed = np.zeros_like(pos)
+        deformed = np.zeros_like(feet)
         for lane in range(4):
-            joint = joints[:,lane]
-            p = (matrices[joint] @ (pos-pivots[joint])[:,:,None]).squeeze(2) + pivots[joint]
+            joint = joints[sole,lane]
+            p = (matrices[joint] @ (feet-pivots[joint])[:,:,None]).squeeze(2) + pivots[joint]
             child = joint != 0
             p[child] = (p[child]-pivots[0]) @ matrices[0].T+pivots[0]
-            deformed += p*weights[:,lane,None]
+            deformed += p*weights[sole,lane,None]
         root_keys.append(pivots[0]-[0,deformed[:,1].min(),0])
     key = accessor(root_keys,"<f4",5126,"VEC3")
     channels.append(dict(sampler=len(samplers),target=dict(node=1,path="translation")))
-    samplers.append(dict(input=time,output=key,interpolation="LINEAR"))
+    samplers.append(dict(input=ground_input,output=key,interpolation="LINEAR"))
     animations.append(dict(name=name,samplers=samplers,channels=channels))
 
 
