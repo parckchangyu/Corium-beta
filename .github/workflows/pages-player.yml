@@ -77,6 +77,23 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+      - name: Test unapproved 13-motion U01 in an isolated player (art branch only)
+        if: github.ref == 'refs/heads/art/elite-artlist-pipeline'
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-u01-review"
+          cp -a "$RUNNER_TEMP/three-player" "$review"
+          mkdir -p "$review/assets/three/elites"
+          "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-u01.py source-assets/three/elites/U01.glb "$review/assets/three/elites/U01.glb"
+          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-external-elite-events.py "$review" "$RUNNER_TEMP/u01-field-evidence"
+      - name: Upload candidate field review evidence (never deployable player)
+        if: always() && github.ref == 'refs/heads/art/elite-artlist-pipeline'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: U01-external-13-motion-field-review
+          path: ${{ runner.temp }}/u01-field-evidence
+          if-no-files-found: ignore
+          retention-days: 14
   publish-beta:
     needs: build
     if: github.ref == 'refs/heads/main'

@@ -1,0 +1,93 @@
+"""Review the candidate in a disposable Three.js player. Never use this on a deploy tree."""
+import json,sys,hashlib
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+site,out=map(lambda p:Path(p).resolve(),sys.argv[1:3])
+out.mkdir(parents=True,exist_ok=True)
+assert site.name=="three-u01-review", "Use isolated review copy only"
+manifest=site/"assets/three/elite-glb-manifest.json"
+cfg=json.loads(manifest.read_text())
+assert cfg["models"]==[], "Do not replace approved assets in review"
+glb=site/"assets/three/elites/U01.glb"
+rig=json.loads(glb.with_suffix(".json").read_text())
+sha=hashlib.sha256(glb.read_bytes()).hexdigest()
+assert rig["sha256"]==sha and rig["bones"]==15 and not rig["approved"] and not rig["deployed"]
+cfg["models"]=[dict(id="U01",file="elites/U01.glb",sha256=sha,height=1.05,headBone="head",triangles=rig["triangles"],bones=15,clips=[c["name"] for c in rig["clips"]],bytes=glb.stat().st_size,style="miniature-3.5")]
+manifest.write_text(json.dumps(cfg))
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(site)))
+Thread(target=srv.serve_forever,daemon=True).start()
+try:
+    with sync_playwright() as pw:
+        br=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        pg=br.new_page(viewport={"width":844,"height":390},device_scale_factor=1)
+        errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
+        pg.goto(f"http://127.0.0.1:{srv.server_port}/")
+        pg.wait_for_function("CoriumThree.state().loadState==='ready'")
+        pg.locator("#homeStart").click()
+        if pg.locator('[data-stage="1"]').is_visible():pg.locator('[data-stage="1"]').click()
+        pg.locator("#go").click()
+        if pg.locator("#cinemaSkip").is_visible():pg.locator("#cinemaSkip").click()
+        pg.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3")
+        pg.evaluate("""()=>{
+          state.obstacles=[];state.mines=[];state.troops=[];state.ready=[false,false];state.phase='command';state.site=[0,2];state.events=[];
+          const a=makeCaptain('U01',0,2,3), b=makeCaptain('U01',1,4,3);
+          state.captains=[a,b];state.formationDirty=true;
+          TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
+        }""")
+        pg.wait_for_function("CoriumThree.state().externalElites.U01?.status==='ready' && CoriumThree.actorInfo().filter(r=>r.id==='U01'&&r.external).length===2",timeout=90000)
+        data=pg.evaluate("""()=>{
+          const [a,b]=state.captains;
+          const paint=()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return CoriumThree.actorInfo().filter(r=>r.id==='U01'&&r.external).sort((a,b)=>a.side-b.side).map(r=>r.motion)};
+          const observations={idle:paint()};
+          function requireMotion(n,side=0){const poses=paint();observations[n]=poses;if(poses[side]!==n)throw Error(n+': '+JSON.stringify(poses));}
+          if(!planMove(a,{x:3,y:3})||!planAttack(a,b,b)||!planGuard(b))throw Error('Cannot schedule commands');
+          phaseAction();
+          for(let i=0;i<190&&!observations.attack;i++){
+            tick(BATTLE_STEP);
+            const poses=paint();
+            if(poses[0]==='walk')observations.walk=poses;
+            if(poses[1]==='guard')observations.guard=poses;
+            if(poses[0]==='attack')observations.attack=poses;
+          }
+          if(!observations.walk||!observations.attack||!observations.guard)throw Error(JSON.stringify(observations));
+          const clear=()=>{state.elapsed+=1.5;state.phase='action';state.skillCues=[];state.castQueue=[];state.cooldowns={};for(const u of [a,b]){u.stepAt=null;u.strike=null;u.impact=null;u.entryAt=null;u.healedAt=null;u.commands=[];u.route=[];u.order=null;u.mode=null;}};
+          clear();animateStrike(b,a);requireMotion('hit');
+          clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
+          clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');
+          clear();if(!FieldAbilities.request(0,a,a,'C07'))throw Error('C07 cast');requireMotion('cast');
+          state.elapsed+=.16;FieldAbilities.flush([]);requireMotion('skill');
+          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('union').find(u=>u.activeSkills?.includes('C06'));
+          if(!spec)throw Error('No union medic');
+          const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
+          if(!FieldAbilities.playerSkill(0,medic,a,'C06'))throw Error('C06');requireMotion('heal');
+          clear();a.entryAt=state.elapsed;requireMotion('deploy');
+          // Controlled terminal snapshots: observe actual renderer lifetimes
+          // independently of an entire match's damage and recall eligibility.
+          clear();a.live=false;a.curhp=0;leaveBody(a,b);requireMotion('death');
+          state.elapsed+=1.5;paint();
+          state.captains=state.captains.filter(u=>u!==a);
+          const cell=border(state.site[0])[1],r=makeCaptain('U01',0,cell.x,cell.y);
+          state.captains.push(r);state.phase='action';state.ready=[false,false];
+          if(!withdrawElite(0,r))throw Error('Withdrawal command rejected');requireMotion('retreat');
+          state.elapsed+=.65;if(CoriumThree.actorInfo().length===0)throw Error('Unexpected empty field');
+          const after=paint();if(after.includes('retreat'))throw Error('Retired actor retained');
+          return {observations,after,field:CoriumThree.state(),scope:'actual commands and controlled prediction/deployment/death presentation cues'};
+        }""")
+        pg.screenshot(path=str(out/"U01-field-review.png"))
+        pg.evaluate("showMenu('skills')")
+        pg.locator('[data-skill-key="active/C09"]').first.click()
+        pg.wait_for_function("document.querySelector('#skillFrame')?.contentWindow?.CoriumThree?.actorInfo().some(a=>a.id==='U01'&&a.external)",timeout=90000)
+        frame=pg.locator("#skillFrame").element_handle().content_frame()
+        data["skillActors"]=frame.evaluate("CoriumThree.actorInfo().map(a=>[a.id,a.sourceSha256,a.motion])")
+        pg.screenshot(path=str(out/"U01-skill-book-review.png"))
+        data.update(errors=errors,sha256=sha,approved=False,deployed=False)
+        (out/"U01-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
+        print(json.dumps(data,ensure_ascii=False))
+        assert not errors,errors
+        br.close()
+finally:srv.shutdown()
