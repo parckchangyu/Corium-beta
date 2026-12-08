@@ -40,8 +40,10 @@ try:
               const expected=[];
               state.pause=false;
               for(const side of [0,1]){
-                const dock=state.site[side],angle=dock*Math.PI/2;
-                const wx=3.5+5.15*Math.sin(angle),wy=3.5+5.15*Math.cos(angle);
+                const dock=state.site[side],carrier=TerritosWorld.pose(viewEnv(),side);
+                // The packaged native renderer moves the carrier outward for
+                // hull clearance. Use the real rendered anchor, not base radius.
+                const {wx,wy}=carrier;
                 for(let k=0;k<3;k++){
                   const id=ids[k],cell=border(dock)[(k+group)%4];
                   if(!deployElite(side,id,cell))throw Error('Real deploy rejected '+JSON.stringify({id,side,dock,cell}));
@@ -60,6 +62,8 @@ try:
                     got=next(r for r in rows if r["id"]==want["id"] and r["side"]==want["side"])
                     diff=math.atan2(math.sin(got["yaw"]-want["yaw"]),math.cos(got["yaw"]-want["yaw"]))
                     assert abs(diff)<1e-6,(stage,want,got)
+                    if stage=="first":
+                        assert abs(got["position"][0]-(want["wx"]-3.5))<1e-5 and abs(got["position"][2]-(want["wy"]-3.5))<1e-5,(stage,want,got)
                     assert got["launchYaw"] is not None and not got["launchReleased"],(stage,want,got)
                     if stage!="first":assert got["external"],(stage,want,got)
             check(info["first"],info["expected"],"first")
