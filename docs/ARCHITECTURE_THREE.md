@@ -1,4 +1,4 @@
-# CORIUM — Three.js canonical presentation (phases 1–5)
+# CORIUM — Three.js canonical presentation (phases 1–6)
 
 2026-12-08. Production baseline: BETA v1.313, source 085dc2c0e705f3176b166f79f9835a187ef2e27e, published Pages 9111317f581423e51f8a1ed10f138e6384a1930d.
 Three.js is the active rendering architecture. Unity is an archived experiment, not a runtime dependency. Preserve the existing game rules, 8x8 logical board, stable roster IDs, saves, balance and PWA identity.
@@ -59,3 +59,9 @@ The published v1.313 tree (9111317f581423e51f8a1ed10f138e6384a1930d) contains 39
 The Three builder prunes only these exact paths from its generated BETA package after the original rights-checked staging. Source art, legacy PUBLIC/LAB assets and backups remain intact. It removes the eager HTML preload of the old berth sheet, but retains that actual sheet and the other original sprites for compatibility. It does not modify geometry, textures used by Three, portraits, tokens, audio, saves or rules. Remaining legacy candidates are not removed without evidence.
 
 The build records removed sizes and SHA-256 hashes in three-build.json. Package audit checks absence and exact totals, tests verify preservation of unrelated files and preflight rejection, and the browser QA monitors requests for any omitted asset, including the skill iframe. Actual fresh-build size, request timing, memory and phone FPS are separate measurements. Phase 5 does not deploy.
+
+## Phase 6 — quality-preserving render efficiency and lifetime
+
+Keep the original 3D geometry, art, pixel density, effect counts, tactical projection and simulation. Cache exact camera projection parameters and actual drawing-buffer dimensions; identical frames no longer rebuild projection matrices, resize the renderer, or rewrite the canvas image-rendering style. No quantization of camera movement. Freeze local/world matrices for static ground and coastal prop trees after construction; dynamic actors, carriers and inland rotating props remain animated. On release, explicitly dispose instanced meshes' extra buffers, detach context callbacks, dispose effects and renderer, and request WebGL context loss for discarded canvases. Context restoration invalidates cached projection and buffer settings. Report diagnostic counts and renderer resource counts, not estimated memory bytes.
+
+A same-runner Chromium/SwiftShader benchmark loads the phase-5 renderer and the optimized renderer into separate contexts of the identical staged player. It checks identical pixel hashes for both a steady scene and changed camera/size, equal draw calls/triangles/backing resolution, correct camera invalidation, resource-release counters, and reports fixed-frame timings. It does not claim reduced draw calls or physical iPhone FPS, memory, heat or battery life. The timing comparison is recorded rather than gated on an arbitrary improvement threshold. Existing browser QA and deterministic match parity remain required. Phase 6 is isolated and does not publish.

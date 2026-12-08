@@ -9,6 +9,7 @@ globalThis.CoriumThree=(()=>{
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
   let T,unitArt,raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
+  const counters={instancesCreated:0,instancesReleased:0,instanceBuffersDisposed:0,contextReleaseAttempts:0,staticNodesFrozen:0};
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
     const bytes=n=>new Uint8Array(buffer,take(n),n),text=n=>new TextDecoder().decode(bytes(n));
@@ -78,13 +79,31 @@ globalThis.CoriumThree=(()=>{
   const cylinder=()=>geom('cylinder',()=>new T.CylinderGeometry(1,1,1,9)),ring=()=>geom('ring',()=>new T.TorusGeometry(1,.045,5,32));
   function mat(color,emissive=false){const key=color+'/'+emissive;if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness:.76,metalness:emissive?.18:.24,emissive:emissive?color:0,emissiveIntensity:emissive?.65:0}));return materials.get(key)}
   function part(parent,g,m,x,y,z,sx,sy,sz){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-  function freeObject(o){const gs=new Set(),ms=new Set();o.traverse(x=>{if(x.userData.ownGeometry&&x.geometry)gs.add(x.geometry);if(x.userData.ownMaterial&&x.material)ms.add(x.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());o.removeFromParent()}
+  function freeObject(o){
+    const gs=new Set(),ms=new Set();
+    o.traverse(x=>{
+      // InstancedMesh owns extra GPU instanceMatrix/instanceColor buffers.
+      if(x.isInstancedMesh){x.dispose();counters.instanceBuffersDisposed++;}
+      if(x.userData.ownGeometry&&x.geometry)gs.add(x.geometry);
+      if(x.userData.ownMaterial&&x.material)ms.add(x.material);
+    });
+    gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());o.removeFromParent();
+  }
+  function freezeStaticTree(root){
+    // Ground and coastal props have identity/static parents. Material uniforms
+    // may animate independently; no position, rotation or scale is animated.
+    root.updateMatrixWorld(true);
+    root.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;counters.staticNodesFrozen++});
+  }
   function ownMesh(group,g,m){const o=new T.Mesh(g,m);o.userData.ownGeometry=true;o.userData.ownMaterial=true;o.receiveShadow=true;group.add(o);return o}
   function setCamera(i,e,w,h){
-    const a=(e.rotation||0)*Math.PI/2,co=Math.cos(a),si=Math.sin(a),k=PIX*e.scale,p=(e.plane||e.point)(3.5,3.5);
+    const a=(e.rotation||0)*Math.PI/2,k=PIX*e.scale,p=(e.plane||e.point)(3.5,3.5),old=i.cameraKey;
+    // Exact comparison: never quantize a moving/pinching/shaking camera.
+    if(old&&old.a===a&&old.k===k&&old.x===p.x&&old.y===p.y&&old.w===w&&old.h===h)return;
+    const co=Math.cos(a),si=Math.sin(a);
     const cam=i.camera;cam.position.set((co-si)/Math.SQRT2*Math.cos(EL)*30,Math.sin(EL)*30,(co+si)/Math.SQRT2*Math.cos(EL)*30);
     cam.lookAt(0,0,0);cam.left=-p.x/k;cam.right=(w-p.x)/k;cam.top=p.y/k;cam.bottom=-(h-p.y)/k;cam.updateProjectionMatrix();cam.updateMatrixWorld();
-    i.w=w;i.h=h;
+    i.w=w;i.h=h;i.cameraKey={a,k,x:p.x,y:p.y,w,h};i.cameraUpdates++;
   }
   function height(e,x,y){return e.preview?0:(e.surface?.standingHeight(x,y)||0)/HEIGHT}
   function pos(e,x,y,lift=0){return new T.Vector3(x-3.5,height(e,x,y)+lift,y-3.5)}
@@ -108,11 +127,13 @@ globalThis.CoriumThree=(()=>{
     const key=new T.DirectionalLight(0xfff3dc,2.65);key.position.set(-6,12,8);scene.add(key);
     const rim=new T.DirectionalLight(0x97b8ef,.65);rim.position.set(5,5,-8);scene.add(rim);
     const camera=new T.OrthographicCamera(-10,10,10,-10,.1,150);
-    const i={canvas,input,renderer,scene,camera,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
+    const i={canvas,input,renderer,scene,camera,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0,bufferW:0,bufferH:0,cameraKey:null,cameraUpdates:0,surfaceResizes:0,pixelArt:null};
     scene.add(i.ground,i.actors,i.props,i.fx);
-    canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();i.lost=true;problem='WebGL context lost';});
-    canvas.addEventListener('webglcontextrestored',()=>{i.lost=false;problem='';});
-    instances.set(input,i);return i;
+    i.onLost=ev=>{ev.preventDefault();i.lost=true;problem='WebGL context lost'};
+    i.onRestored=()=>{i.lost=false;problem='';i.cameraKey=null;i.bufferW=i.bufferH=i.ratio=0};
+    canvas.addEventListener('webglcontextlost',i.onLost);
+    canvas.addEventListener('webglcontextrestored',i.onRestored);
+    instances.set(input,i);counters.instancesCreated++;return i;
   }
   // Use the real Blender mesh and preserve every position and triangle.
   // Only shade moderate angles more smoothly; deep rock fractures remain crisp.
@@ -274,6 +295,7 @@ globalThis.CoriumThree=(()=>{
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
     if(e.stage===1&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
+    freezeStaticTree(i.ground);
   }
   // CORIUM v1.307: three independent authored native carrier silhouettes.
   // All models use +Z for the nose and the Z axis for the long hull.
@@ -801,6 +823,7 @@ globalThis.CoriumThree=(()=>{
     coastInstances(g,'Interior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),pebbles);
     coastInstances(g,'Exterior pebbles',new T.IcosahedronGeometry(1,0),stoneMat(),edgeStones);
     coastInstances(g,'Small shells',new T.SphereGeometry(1,7,4),stoneMat(),shells);
+    freezeStaticTree(g);
     i.coastDecorInfo=records;i.coastExteriorCount=edgeGrass.length+edgeStones.length;
   }
   // Additional sediment ledges and tide debris are noninteractive geometry.
@@ -918,7 +941,7 @@ globalThis.CoriumThree=(()=>{
     const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
       if(e.stage===1&&coastPlan)coastScatter(i,e,current);
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
-        if(e.stage===1&&coastPlan){coastProp(g,e,p);continue}
+        if(e.stage===1&&coastPlan){coastProp(g,e,p);freezeStaticTree(g);continue}
         if(p.kind==='mine'){
           part(g,rock(),mat(0x51455a),0,.09,0,.37,.13,.34);
           for(let n=0;n<5;n++){const a=n*2.4,r=n?.20:0;const c=part(g,crystal(),mat(n%2?0xc8a0f4:0x9a55e8,true),Math.cos(a)*r,.20+(n?0:.12),Math.sin(a)*r,.11,n?.25:.38,.11);c.rotation.z=Math.sin(a)*.26}
@@ -1021,8 +1044,11 @@ globalThis.CoriumThree=(()=>{
       // A controlled pixel canvas reduces GPU fill by about 56% at DPR 1.
       // UI, touch positions, and tactical grid use the independent full-size canvas.
       const artRatio=pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,2,Math.sqrt(2400000/(w*h)));
-      if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
-      i.canvas.style.imageRendering=pixel?'pixelated':'auto';
+      if(i.bufferW!==w||i.bufferH!==h||i.ratio!==artRatio){
+        if(i.ratio!==artRatio)i.renderer.setPixelRatio(artRatio);
+        i.renderer.setSize(w,h,false);i.bufferW=w;i.bufferH=h;i.ratio=artRatio;i.surfaceResizes++;
+      }
+      if(i.pixelArt!==pixel){i.canvas.style.imageRendering=pixel?'pixelated':'auto';i.pixelArt=pixel}
       setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
@@ -1056,8 +1082,28 @@ globalThis.CoriumThree=(()=>{
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,cargo:r.cargo.visible,position:r.g.position.toArray(),scale:r.scale})):[]}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
-  function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
+  function diagnostics(){
+    const i=last;
+    return {...counters,activeInstances:instances.size,cameraUpdates:i?.cameraUpdates||0,surfaceResizes:i?.surfaceResizes||0,
+      geometries:i?.renderer.info.memory.geometries||0,textures:i?.renderer.info.memory.textures||0};
+  }
+  function release(input){
+    const i=instances.get(input);if(!i)return;
+    clearGroup(i.ground);clearGroup(i.actors);clearGroup(i.props);
+    for(const o of i.effects){o.material.dispose();o.removeFromParent()}
+    i.effects.length=0;i.actorsByUnit.clear();i.ships.length=0;
+    // Detach application callbacks before intentionally releasing a context.
+    i.canvas.removeEventListener('webglcontextlost',i.onLost);
+    i.canvas.removeEventListener('webglcontextrestored',i.onRestored);
+    i.renderer.dispose();
+    if(!i.lost&&typeof i.renderer.forceContextLoss==='function'){
+      i.renderer.forceContextLoss();counters.contextReleaseAttempts++;
+    }
+    i.canvas.remove();instances.delete(input);counters.instancesReleased++;
+    if(last===i)last=null;
+    if(problem==='WebGL context lost'&&![...instances.values()].some(x=>x.lost))problem='';
+  }
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo});
+  return Object.freeze({begin,state,diagnostics,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo});
 })();
