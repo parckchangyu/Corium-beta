@@ -185,14 +185,15 @@ export function driveMatch(options) {
         for(const cp of elites().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,true);
         if(!elites().length&&available.length){state.ready[side]=true;return}
       }
-      if(options.investment==='bank'){
+      const investment=options.investments?.[side]??options.investment;
+      if(investment==='bank'){
         // A lean opening stops spending once ore starts to accumulate.
         if(crew()<3||state.round<=3&&crew()<5)produceTrooper(side);
         if(state.round<=6&&up[1]<2&&funds()>=troopUpgradePrice(side,1)+recruit)applyTrooperUpgrade(side,1);
         if(state.round<=5&&up[0]<1&&funds()>=troopUpgradePrice(side,0)+recruit)applyTrooperUpgrade(side,0);
         state.ready[side]=true;return;
       }
-      const military=options.investment==='combat',maxCrew=military?8:10;
+      const military=investment==='combat',maxCrew=military?8:10;
       if(funds()<CFG.goal*.70){
         if(crew()<Math.min(5,troopCapacity(side)))produceTrooper(side);
         const levels=military?[4,2]:[2,4];
@@ -204,12 +205,13 @@ export function driveMatch(options) {
       state.ready[side]=true;
     }
     function pickOrders(side){
+      const policy=options.policies?.[side]??options.policy;
       if(options.commanders&&options.commanders[side]!=='campaign'){economicOrders(side,options.commanders[side]);return}
       if(typeof orderEliteAI==='function'){
-        AIplan(side,options.policy!=='campaign-ai');return;
+        AIplan(side,policy!=='campaign-ai');return;
       }
       AIplan(side);
-      if(options.policy==='campaign-ai')return;
+      if(policy==='campaign-ai')return;
       // Supply interdiction is a second scripted play style, issuing the same legal orders as a touch user.
       const friend=state.captains.filter(c=>c.live&&c.side===side),foes=state.captains.filter(c=>c.live&&c.side!==side);
       for(const c of friend){
