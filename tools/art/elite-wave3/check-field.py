@@ -83,6 +83,10 @@ try:
           if(!spec)throw Error('No union medic');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
           if(!FieldAbilities.playerSkill(0,medic,a,'C06'))throw Error('C06');requireMotion('heal');
+          // U17 is itself the C06 medic. Remove the temporary helper after
+          // observing the real heal so terminal checks identify only the two
+          // original test actors rather than a third same-ID friendly actor.
+          state.captains=state.captains.filter(u=>u!==medic);paint();
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
           // Controlled terminal snapshots: observe actual renderer lifetimes
           // independently of an entire match's damage and recall eligibility.
