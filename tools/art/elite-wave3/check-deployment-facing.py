@@ -16,6 +16,10 @@ try:
         browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
         pg=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
         errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
+        delayed=[];cold_checked=False
+        # Hold a real approved U20 download until the first deployed frame is rendered.
+        # This ensures the legacy-flash regression is not masked by a warmed cache.
+        pg.route("**/assets/three/elites/U20.glb*",lambda route:delayed.append(route))
         pg.goto(f"http://127.0.0.1:{srv.server_port}/")
         pg.wait_for_function("CoriumThree.state().loadState==='ready'")
         pg.locator("#homeStart").click()
@@ -80,6 +84,19 @@ try:
                         pz=want["wy"]-3.5+(want["cell"]["y"]-want["wy"])*f
                         assert abs(got["position"][0]-px)<1e-5 and abs(got["position"][2]-pz)<1e-5,(stage,want,got)
             check(info["first"],info["expected"],"first")
+            if "U20" in info["ids"]:
+                for _ in range(100):
+                    if delayed:break
+                    pg.wait_for_timeout(50)
+                assert delayed,"Cold U20 request was not intercepted"
+                cold=[a for a in info["first"] if a["id"]=="U20"]
+                assert len(cold)==2 and all(not a.get("external") and not a["visible"] and a["awaitingExternal"] for a in cold),cold
+                # Check more actual frames while the asset is deliberately unavailable.
+                for age in [.10,.30,.60]:
+                    rows=pg.evaluate("""([t,age])=>{TerritosWorld.render(c,W,H,state,1,cam,t+age,false,DPR);return CoriumThree.actorInfo().filter(r=>r.id==='U20')}""",[info["t"],age])
+                    assert len(rows)==2 and all(not a["visible"] and a["awaitingExternal"] for a in rows),rows
+                for route in delayed:route.continue_()
+                cold_checked=True
             pg.wait_for_function("""ids=>CoriumThree.actorInfo().filter(r=>ids.includes(r.id)&&r.external).length===2*ids.length""",arg=info["ids"],timeout=90000)
             for age in [0.0,.12,.29,.57,.58,.70,.9,1.2]:
                 rows=pg.evaluate("""([t,age,ids])=>{
@@ -105,8 +122,9 @@ try:
             assert abs(math.atan2(math.sin(turn["active"]["yaw"]-turn["expected"]),math.cos(turn["active"]["yaw"]-turn["expected"])))<1e-6,turn
             records.append({"group":group,"turn":turn})
             pg.screenshot(path=str(out/f"site-{start}-group-{group}.png"))
+        assert cold_checked,"No forced cold-load coverage"
         assert not errors,errors
-        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":40,"samples":320,"records":records,"browserErrors":errors,"legacyFlashFrames":0,"deployed":False},indent=2))
+        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":40,"samples":320,"records":records,"browserErrors":errors,"legacyFlashFrames":0,"forcedColdU20":cold_checked,"deployed":False},indent=2))
         print(f"site {start}: 40 actual elite deployments; 320 facing samples; queued/active turn handoff verified")
         browser.close()
 finally:srv.shutdown()
