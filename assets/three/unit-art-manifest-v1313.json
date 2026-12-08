@@ -1,5 +1,5 @@
 {
-  "revision": "unit-v1312",
+  "revision": "unit-v1313",
   "source": "eb6987d15235581047797f38c406e225ef7c3602",
   "render": "actual Three.js native geometry",
   "passed": true,
@@ -11,10 +11,11 @@
       "role": "수호",
       "weapon": "shield",
       "gear": "shield",
-      "signature": "64868692",
-      "triangles": 5348,
-      "parts": 118,
-      "revision": "unit-v1312",
+      "signature": "c3d6b740",
+      "triangles": 4384,
+      "parts": 939,
+      "revision": "unit-v1313",
+      "sculpt": "bastion-shield-exosuit",
       "skillIds": [
         "C09"
       ],
@@ -28,11 +29,11 @@
         "cost": 235
       },
       "anatomy": {
-        "headScale": 0.64,
-        "headHeight": 0.15616,
-        "adultHeight": 1.00752,
-        "legRatio": 0.4287756074321105,
-        "headUnits": 6.451844262295082
+        "headScale": 0.62,
+        "headHeight": 0.151,
+        "adultHeight": 1.007,
+        "legRatio": 0.435,
+        "headUnits": 6.66887417218543
       },
       "portrait": "territos/v17/portraits/U01.webp",
       "token": "territos/v17/tokens/U01.webp",
@@ -51,7 +52,8 @@
       "signature": "937d7bc9",
       "triangles": 5500,
       "parts": 113,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C07",
@@ -90,7 +92,8 @@
       "signature": "6259fe1c",
       "triangles": 4688,
       "parts": 102,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -127,7 +130,8 @@
       "signature": "335c65e8",
       "triangles": 5796,
       "parts": 124,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FU02"
@@ -165,7 +169,8 @@
       "signature": "b0bcc10a",
       "triangles": 5712,
       "parts": 121,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -202,7 +207,8 @@
       "signature": "9429a885",
       "triangles": 5060,
       "parts": 111,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C03"
@@ -240,7 +246,8 @@
       "signature": "09361ca7",
       "triangles": 5192,
       "parts": 116,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C01"
@@ -278,7 +285,8 @@
       "signature": "c9a15e6c",
       "triangles": 4725,
       "parts": 101,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -315,7 +323,8 @@
       "signature": "06a8301c",
       "triangles": 5248,
       "parts": 112,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -352,7 +361,8 @@
       "signature": "5693c1b5",
       "triangles": 5308,
       "parts": 115,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -389,7 +399,8 @@
       "signature": "d91db7fb",
       "triangles": 4960,
       "parts": 113,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C02"
@@ -427,7 +438,8 @@
       "signature": "476366ec",
       "triangles": 5740,
       "parts": 121,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -464,7 +476,8 @@
       "signature": "30000110",
       "triangles": 5696,
       "parts": 118,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FU01",
@@ -503,7 +516,8 @@
       "signature": "c0d222c2",
       "triangles": 5296,
       "parts": 115,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -540,7 +554,8 @@
       "signature": "f14d9d14",
       "triangles": 5280,
       "parts": 113,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -577,7 +592,8 @@
       "signature": "9c20fcc5",
       "triangles": 5192,
       "parts": 110,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -614,7 +630,8 @@
       "signature": "c3e05faa",
       "triangles": 5480,
       "parts": 118,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C06",
@@ -653,7 +670,8 @@
       "signature": "3db7289a",
       "triangles": 5280,
       "parts": 118,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -690,7 +708,8 @@
       "signature": "a79399aa",
       "triangles": 4960,
       "parts": 113,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -727,7 +746,8 @@
       "signature": "e5857f15",
       "triangles": 5028,
       "parts": 116,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FU01"
@@ -765,7 +785,8 @@
       "signature": "249a77a3",
       "triangles": 4936,
       "parts": 107,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -802,7 +823,8 @@
       "signature": "0a125eb5",
       "triangles": 6012,
       "parts": 129,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -839,7 +861,8 @@
       "signature": "ea25a596",
       "triangles": 5384,
       "parts": 122,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C08"
@@ -877,7 +900,8 @@
       "signature": "4d507f14",
       "triangles": 4900,
       "parts": 105,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C04"
@@ -915,7 +939,8 @@
       "signature": "9c0454da",
       "triangles": 5504,
       "parts": 121,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C01"
@@ -953,7 +978,8 @@
       "signature": "b9eb5962",
       "triangles": 5348,
       "parts": 119,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C03"
@@ -991,7 +1017,8 @@
       "signature": "36478c16",
       "triangles": 5937,
       "parts": 127,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FB01"
@@ -1026,10 +1053,11 @@
       "role": "돌격",
       "weapon": "piston",
       "gear": "engine",
-      "signature": "d573c1cb",
-      "triangles": 6100,
-      "parts": 134,
-      "revision": "unit-v1312",
+      "signature": "bbd633c8",
+      "triangles": 5184,
+      "parts": 420,
+      "revision": "unit-v1313",
+      "sculpt": "asymmetric-twin-reactor-brawler",
       "skillIds": [
         "C09",
         "SB01"
@@ -1045,10 +1073,10 @@
       },
       "anatomy": {
         "headScale": 0.61,
-        "headHeight": 0.14884,
-        "adultHeight": 1.00323,
-        "legRatio": 0.43060913250201843,
-        "headUnits": 6.7403251814028495
+        "headHeight": 0.149,
+        "adultHeight": 1.001,
+        "legRatio": 0.43,
+        "headUnits": 6.718120805369127
       },
       "portrait": "territos/v17/portraits/B08.webp",
       "token": "territos/v17/tokens/B08.webp",
@@ -1067,7 +1095,8 @@
       "signature": "ddfccbd9",
       "triangles": 5268,
       "parts": 116,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1104,7 +1133,8 @@
       "signature": "9fda0a04",
       "triangles": 5584,
       "parts": 119,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1141,7 +1171,8 @@
       "signature": "2ebae0a8",
       "triangles": 5540,
       "parts": 126,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FB02"
@@ -1179,7 +1210,8 @@
       "signature": "e5ffcc86",
       "triangles": 5732,
       "parts": 119,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1216,7 +1248,8 @@
       "signature": "47a03174",
       "triangles": 5112,
       "parts": 108,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FB01"
@@ -1254,7 +1287,8 @@
       "signature": "bab2412d",
       "triangles": 5512,
       "parts": 122,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FB02",
@@ -1293,7 +1327,8 @@
       "signature": "d6f0fe67",
       "triangles": 5944,
       "parts": 124,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1330,7 +1365,8 @@
       "signature": "ca355490",
       "triangles": 5428,
       "parts": 118,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1367,7 +1403,8 @@
       "signature": "c754357f",
       "triangles": 5384,
       "parts": 120,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1404,7 +1441,8 @@
       "signature": "8b1275cf",
       "triangles": 5332,
       "parts": 118,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C05"
@@ -1442,7 +1480,8 @@
       "signature": "a96c056f",
       "triangles": 5448,
       "parts": 118,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1479,7 +1518,8 @@
       "signature": "79bf2fde",
       "triangles": 5396,
       "parts": 120,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1513,10 +1553,11 @@
       "role": "수호",
       "weapon": "shield",
       "gear": "rootarmor",
-      "signature": "f9e187b7",
-      "triangles": 5884,
-      "parts": 140,
-      "revision": "unit-v1312",
+      "signature": "b6ff80da",
+      "triangles": 6612,
+      "parts": 1135,
+      "revision": "unit-v1313",
+      "sculpt": "living-bark-root-bulwark",
       "skillIds": [
         "C09",
         "FA02"
@@ -1531,11 +1572,11 @@
         "cost": 225
       },
       "anatomy": {
-        "headScale": 0.64,
-        "headHeight": 0.15616,
-        "adultHeight": 1.00752,
-        "legRatio": 0.4287756074321105,
-        "headUnits": 6.451844262295082
+        "headScale": 0.62,
+        "headHeight": 0.151,
+        "adultHeight": 1.014,
+        "legRatio": 0.44,
+        "headUnits": 6.71523178807947
       },
       "portrait": "territos/v17/portraits/A01.webp",
       "token": "territos/v17/tokens/A01.webp",
@@ -1554,7 +1595,8 @@
       "signature": "c7f64c0c",
       "triangles": 5712,
       "parts": 131,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1591,7 +1633,8 @@
       "signature": "49cfe4f3",
       "triangles": 5680,
       "parts": 130,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1628,7 +1671,8 @@
       "signature": "c68486dc",
       "triangles": 5970,
       "parts": 132,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1665,7 +1709,8 @@
       "signature": "01b54b3d",
       "triangles": 5556,
       "parts": 132,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "SA01"
@@ -1703,7 +1748,8 @@
       "signature": "30f8bfc1",
       "triangles": 5361,
       "parts": 125,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1740,7 +1786,8 @@
       "signature": "8928ace0",
       "triangles": 5996,
       "parts": 145,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C04"
@@ -1778,7 +1825,8 @@
       "signature": "26423b94",
       "triangles": 5446,
       "parts": 129,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1815,7 +1863,8 @@
       "signature": "45f420f7",
       "triangles": 6144,
       "parts": 134,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1852,7 +1901,8 @@
       "signature": "821627d2",
       "triangles": 5816,
       "parts": 138,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C02"
@@ -1890,7 +1940,8 @@
       "signature": "d1c7f1a5",
       "triangles": 5504,
       "parts": 127,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "SA02"
@@ -1928,7 +1979,8 @@
       "signature": "1eb68c7f",
       "triangles": 6188,
       "parts": 135,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -1965,7 +2017,8 @@
       "signature": "004b97e7",
       "triangles": 5652,
       "parts": 134,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C05",
@@ -2004,7 +2057,8 @@
       "signature": "08079d70",
       "triangles": 5744,
       "parts": 132,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -2041,7 +2095,8 @@
       "signature": "84c73037",
       "triangles": 5612,
       "parts": 129,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -2078,7 +2133,8 @@
       "signature": "0254f49e",
       "triangles": 5408,
       "parts": 127,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09"
       ],
@@ -2115,7 +2171,8 @@
       "signature": "9efe4530",
       "triangles": 6028,
       "parts": 139,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C06",
@@ -2154,7 +2211,8 @@
       "signature": "a3208642",
       "triangles": 6028,
       "parts": 143,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C07"
@@ -2192,7 +2250,8 @@
       "signature": "54d13e1f",
       "triangles": 5528,
       "parts": 128,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "FA01"
@@ -2230,7 +2289,8 @@
       "signature": "5790b433",
       "triangles": 5736,
       "parts": 139,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [
         "C09",
         "C08"
@@ -2270,7 +2330,8 @@
       "signature": "dd48f79b",
       "triangles": 5204,
       "parts": 114,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [],
       "stats": null,
       "anatomy": {
@@ -2293,7 +2354,8 @@
       "signature": "0194dcc7",
       "triangles": 5340,
       "parts": 117,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [],
       "stats": null,
       "anatomy": {
@@ -2316,7 +2378,8 @@
       "signature": "e6ecf0d5",
       "triangles": 5528,
       "parts": 128,
-      "revision": "unit-v1312",
+      "revision": "unit-v1313",
+      "sculpt": null,
       "skillIds": [],
       "stats": null,
       "anatomy": {
@@ -2334,5 +2397,11 @@
     "union": "7361deb7771b57d90a3e562168446dea6f0551e55c6ff6355cdc3f169a231524",
     "black_comet": "98264e01d4eabe1bc53a3b263a9b7b38ce8f02f93b8f6e2c9a2e2e44148d0f30",
     "astra": "0aafb3eb557dde231f9928e022580d5dcc48f0a146e2a9c9348b8ff6bb872b3b"
-  }
+  },
+  "unchangedModels": 60,
+  "signaturePilot": [
+    "U01",
+    "B08",
+    "A01"
+  ]
 }

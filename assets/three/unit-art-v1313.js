@@ -1,8 +1,8 @@
-// CORIUM unit art v1.312. Mature tactical proportions; original illustrated portrait is the reference.
+// CORIUM unit art v1.313. Mature tactical proportions; original illustrated portrait is the reference.
 // Geometry is authored in a common foot-origin rig, front = +Z, Y = up.
 // Build one vertex-lit mesh per bone; no per-part draw calls, no random variants.
 export function createUnitArt(T,catalog){
-  if(catalog?.revision!=='unit-v1312'||catalog.units.length!==60||catalog.troopers.length!==3)throw Error('Unit art catalog');
+  if(catalog?.revision!=='unit-v1313'||catalog.units.length!==60||catalog.troopers.length!==3)throw Error('Unit art catalog');
   const all=[...catalog.units,...catalog.troopers],byId=new Map(all.map(u=>[u.id,u])),cache=new Map(),geometries=new Map(),mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
   const keyFor=f=>catalog.palettes[f]||catalog.palettes.union;
   const color=h=>Number.parseInt(h,16);
@@ -271,9 +271,278 @@ export function createUnitArt(T,catalog){
     if(g==='medic')return ['terminal',w];
     return ['',w];
   }
+  // Three bespoke hero sculptures. This path deliberately does NOT call
+  // the parametric torso, head, limb, gear or weapon constructors.
+  const signatureIDs=new Set(['U01','B08','A01']);
+  function signatureSculpt(u){
+    const body=batch(),head=batch(),arms=[batch(),batch()],legs=[batch(),batch()];
+    const P=palette(u),id=u.id;
+    // Eight-sided profile sections define the actual silhouettes, not an
+    // assembly of boxes. The vertices may have different radii and centers.
+    function loft(B,sections,colors){
+      const profile=([y,x,z,w,d])=>[[-.65,-1],[.65,-1],[1,-.58],[1,.58],[.65,1],[-.65,1],[-1,.58],[-1,-.58]].map(([a,b])=>[x+a*w,y,z+b*d]);
+      const rr=sections.map(profile);
+      for(let j=0;j<rr.length-1;j++)for(let k=0;k<8;k++){
+        const n=(k+1)%8;B.quad(rr[j][k],rr[j+1][k],rr[j+1][n],rr[j][n],colors[k%colors.length]);
+      }
+      for(const j of [0,rr.length-1]){
+        const [y,x,z]=sections[j];
+        for(let k=0;k<8;k++){const n=(k+1)%8;B.tri([x,y,z],rr[j][k],rr[j][n],colors[j?4:0]??colors[0]);}
+      }
+    }
+    // Sculpted shield face with bevelled perimeter and deep side wall.
+    function shield(B,polygon,cx,cy,z,depth,face,edge,dark){
+      const outer=polygon.map(([x,y])=>[cx+x,cy+y,z]);
+      const inner=polygon.map(([x,y])=>[cx+x*.89,cy+y*.94,z+depth*.42]);
+      const rear=polygon.map(([x,y])=>[cx+x*.90,cy+y*.96,z-depth*.67]);
+      for(let j=0;j<polygon.length;j++){
+        const k=(j+1)%polygon.length;
+        B.quad(rear[j],rear[k],outer[k],outer[j],dark);
+        B.quad(outer[j],outer[k],inner[k],inner[j],edge);
+        B.tri([cx,cy,z+depth*.48],inner[j],inner[k],face);
+        B.tri([cx,cy,z-depth*.68],rear[k],rear[j],dark);
+      }
+    }
+    function face(B,style,skin,hair){
+      // Mature face, high cheekbones, deep-set eyes and individual jaw.
+      // This is intentionally small in the field model; the illustrated
+      // original portrait is the UI source, not this mesh.
+      const dark=tone(skin,.63),light=tone(skin,1.14),mid=tone(skin,.87);
+      const jaw=style==='comet'?.047:style==='astra'?.049:.057;
+      loft(B,[[-.075,0,.006,jaw,.037],[-.044,0,.007,.064,.052],[.017,0,.001,.065,.057],[.061,0,-.007,.055,.049],[.079,0,-.01,.033,.033]],[dark,dark,mid,skin,light,skin,mid,dark]);
+      for(const side of [-1,1]){
+        B.plate(side*.039,.008,.051,.044,.025,.018,mid,[0,side*.15,side*.14]);
+        B.box(side*.028,.029,.059,.036,.008,.008,0x332b26);
+        B.box(side*.028,.029,.065,.019,.004,.003,0xb3b6a4);
+        B.box(side*.029,.040,.062,.039,.008,.008,hair,[0,0,side*.17]);
+      }
+      B.plate(0,.007,.061,.019,.036,.022,light,[.08,0,0]);
+      B.box(0,-.039,.055,.033,.005,.005,dark);
+      if(style!=='comet'){
+        loft(B,[[-.082,0,.022,.027,.029],[-.061,0,.027,.049,.035],[-.040,0,.016,.054,.040]], [hair,hair,hair,hair,tone(hair,1.35),hair,hair,hair]);
+        B.box(0,-.027,.063,.040,.012,.006,hair);
+        for(const side of [-1,1])B.rod([side*.052,-.025,.019],[side*.037,-.068,.050],.013,tone(hair,1.24));
+      }
+    }
+    let origins,neckY,pose,anatomy,tag;
+    if(id==='U01'){
+      tag='bastion-shield-exosuit';
+      const navy=0x2d416c,blue=0x455b8e,top=0x677da0,steel=0xa3adbb,black=0x252a34,key=0x59cce9,gold=0xbfa373;
+      neckY=.923;origins=[{arm:[-.247,.742,.015],leg:[-.117,.438,.025]},{arm:[.247,.742,-.005],leg:[.117,.438,-.025]}];
+      pose={lean:.034,twist:-.055,arms:[[-.28,-.12,.12],[-.35,.10,-.06]],legs:[[-.10,-.08,.075],[.13,.08,-.075]],stride:.23,attack:1.02};
+      anatomy={headScale:.62,headHeight:.151,adultHeight:1.007,legRatio:.435};
+      // Massive armored collar, tapered waist and wedge breastplate.
+      loft(body,[[.405,0,0,.128,.082],[.492,0,-.003,.142,.111],[.593,0,.001,.192,.129],[.713,0,-.005,.204,.127],[.789,0,-.004,.116,.082]],[black,black,navy,blue,navy,top,blue,black]);
+      loft(body,[[.517,0,.063,.12,.041],[.60,0,.080,.177,.078],[.728,0,.072,.181,.081],[.766,0,.054,.106,.064]],[black,navy,navy,top,blue,top,navy,black]);
+      body.quad([-.173,.713,.119],[-.142,.623,.163],[-.021,.588,.169],[-.025,.731,.156],blue);
+      body.quad([.173,.713,.119],[.142,.623,.163],[.021,.588,.169],[.025,.731,.156],navy);
+      body.rod([-.168,.713,.125],[-.027,.733,.157],.009,steel);body.rod([.027,.733,.157],[.168,.713,.125],.009,top);
+      body.plate(0,.589,.147,.16,.05,.032,black);body.box(0,.591,.169,.091,.014,.012,steel);
+      body.box(-.119,.671,.159,.040,.025,.012,gold);body.box(-.119,.680,.167,.021,.010,.008,key,undefined,true);
+      body.plate(0,.812,0,.226,.096,.195,navy);body.plate(0,.866,0,.126,.105,.111,black);
+      for(const s of [-1,1]){
+        body.plate(s*.105,.778,-.048,.12,.103,.157,blue,[0,0,s*.23]);
+        body.rod([s*.142,.522,-.032],[s*.12,.651,-.094],.022,black);
+        body.plate(s*.144,.456,-.015,.095,.112,.154,navy,[0,0,s*.15]);
+        body.box(s*.142,.472,.067,.047,.021,.012,steel);
+        body.plate(s*.09,.658,-.178,.125,.25,.15,navy);body.plate(s*.09,.747,-.214,.102,.087,.073,blue);
+        body.box(s*.09,.651,-.261,.061,.018,.012,key,undefined,true);
+      }
+      body.plate(0,.475,.082,.244,.072,.071,black);body.plate(0,.474,.123,.092,.052,.021,steel);body.box(0,.474,.137,.035,.021,.009,gold);
+      face(head,'union',P.skin,P.hair);
+      // Armored helmet with open lower face, not a toy visor sphere.
+      loft(head,[[.022,0,-.012,.079,.062],[.059,0,-.013,.089,.071],[.091,0,-.022,.073,.058],[.107,0,-.021,.037,.034]],[navy,navy,blue,blue,top,top,blue,navy]);
+      head.plate(0,.047,.055,.161,.034,.042,black);head.plate(0,.071,.067,.158,.020,.030,steel);
+      for(const s of [-1,1]){
+        head.plate(s*.073,-.012,-.005,.047,.118,.126,navy,[0,0,s*.12]);
+        head.plate(s*.091,.022,.028,.017,.038,.075,blue);
+        head.box(s*.101,.023,.037,.009,.023,.044,gold);
+      }
+      for(let j=0;j<2;j++){
+        const A=arms[j],L=legs[j],s=j?1:-1;
+        // Layered pauldrons read as big angled military plates.
+        loft(A,[[-.172,0,.006,.052,.058],[-.096,s*.012,0,.085,.087],[.015,s*.022,-.011,.111,.104],[.074,s*.002,-.012,.078,.077]],[black,navy,navy,blue,top,blue,navy,black]);
+        A.plate(s*.037,-.030,.067,.13,.087,.075,blue,[.10,0,s*.20]);
+        A.rod([s*.075,.020,.057],[s*.078,-.066,.067],.011,steel);
+        A.plate(0,-.184,.003,.111,.081,.112,black);
+        loft(A,[[-.324,0,.012,.054,.056],[-.27,s*.010,.014,.074,.075],[-.193,0,.013,.069,.071]],[black,navy,navy,blue,top,blue,navy,black]);
+        A.plate(0,-.327,.042,.087,.068,.084,black);
+        A.box(0,-.25,.094,.065,.032,.016,steel);A.box(0,-.25,.105,.035,.012,.009,key,undefined,true);
+        // Heavy, tapered thighs and wedge boots.
+        loft(L,[[-.206,0,.007,.059,.052],[-.109,s*.014,-.002,.077,.071],[-.012,0,-.005,.083,.073]],[black,navy,blue,navy,top,blue,navy,black]);
+        L.plate(0,-.18,.075,.098,.082,.041,blue,[.10,0,0]);L.plate(0,-.215,.066,.103,.067,.048,steel);
+        loft(L,[[-.388,0,.018,.076,.071],[-.323,0,.010,.079,.077],[-.235,0,.004,.064,.061]],[black,navy,navy,blue,top,blue,navy,black]);
+        L.plate(0,-.303,.083,.094,.124,.043,navy,[.10,0,0]);L.box(0,-.273,.108,.049,.016,.012,key,undefined,true);
+        L.plate(0,-.394,.049,.149,.076,.21,navy);L.plate(0,-.426,.049,.148,.023,.222,black);L.box(0,-.381,.132,.101,.018,.022,steel);
+      }
+      // The shield occupies roughly half of his height and is the primary
+      // silhouette from the real isometric game camera.
+      const A=arms[0],poly=[[-.152,-.262],[.134,-.262],[.180,-.214],[.180,.224],[.120,.288],[-.113,.288],[-.173,.233],[-.173,-.211]];
+      shield(A,poly,-.012,-.172,.184,.083,navy,steel,black);
+      shield(A,poly.map(([x,y])=>[x*.76,y*.82]),-.012,-.172,.232,.025,0x52688f,0x8194ae,navy);
+      A.plate(-.012,-.172,.253,.098,.349,.026,navy);
+      A.box(-.012,-.094,.271,.041,.068,.012,key,undefined,true);
+      A.box(-.012,-.046,.271,.041,.013,.012,gold);A.box(-.012,-.292,.269,.066,.019,.009,steel);
+      for(const x of [-.125,.105])for(const y of [-.374,.063])A.plate(x,y,.239,.027,.027,.018,steel);
+      for(const y of [-.245,-.182,-.119])A.box(.099,y,.263,.028,.015,.008,black);
+      arms[1].rod([0,-.345,.035],[0,-.345,.300],.037,black);arms[1].plate(0,-.345,.244,.081,.077,.15,navy);arms[1].disc(0,-.345,.322,.039,.032,steel);arms[1].box(0,-.301,.244,.045,.014,.068,key,undefined,true);
+    }else if(id==='B08'){
+      tag='asymmetric-twin-reactor-brawler';
+      const red=0x8b3934,cloth=0x9f4940,coal=0x2c2a2b,iron=0x595756,rust=0x8f6547,bronze=0xb28b5c,hot=0xe97e70,heat=0xffb477;
+      neckY=.913;origins=[{arm:[-.190,.714,.053],leg:[-.100,.430,.060]},{arm:[.205,.724,-.043],leg:[.100,.430,-.055]}];
+      pose={lean:.105,twist:.115,arms:[[-.82,-.30,.16],[-.16,.30,-.22]],legs:[[-.14,-.10,.055],[.18,.12,-.07]],stride:.28,attack:1.18};
+      anatomy={headScale:.61,headHeight:.149,adultHeight:1.001,legRatio:.43};
+      // Human torso in a torn pressure harness, not a standard armored body.
+      loft(body,[[.406,0,-.005,.096,.067],[.49,0,.009,.117,.086],[.601,0,.001,.149,.101],[.733,0,-.006,.159,.096],[.789,0,-.013,.081,.069]],[coal,coal,rust,cloth,red,cloth,rust,coal]);
+      loft(body,[[.518,0,.046,.085,.044],[.632,0,.054,.116,.060],[.733,0,.023,.100,.064]],[coal,rust,red,P.skin,P.skin,P.skin,rust,coal]);
+      body.plate(-.100,.646,.080,.13,.155,.073,red,[0,0,-.21]);
+      body.quad([-.152,.738,.074],[-.113,.758,.074],[.080,.562,.124],[.046,.548,.125],0x40312b);
+      body.plate(.10,.647,.072,.125,.139,.061,coal,[0,0,.18]);
+      body.plate(.111,.621,.116,.093,.090,.033,rust,[0,0,.20]);
+      body.plate(0,.469,.057,.21,.078,.091,coal);body.plate(.023,.477,.111,.078,.048,.025,bronze);
+      for(const s of [-1,1]){
+        body.plate(s*.096,.439,.011,.103,.105,.141,rust,[0,0,s*.20]);body.box(s*.10,.465,.087,.039,.022,.014,bronze);
+        body.rod([s*.079,.53,-.11],[s*.14,.69,-.133],.027,coal);body.rod([s*.14,.69,-.133],[s*.17,.705,-.030],.023,bronze);
+      }
+      // Staggered, salvaged twin engine pack and red scarf.
+      body.disc(-.091,.645,-.170,.082,.288,iron,'y');body.disc(-.091,.765,-.17,.091,.037,rust,'y');
+      body.disc(.078,.605,-.166,.072,.236,coal,'y');body.disc(.078,.718,-.166,.081,.04,bronze,'y');
+      body.disc(-.091,.790,-.17,.057,.019,heat,'y',true);body.disc(.078,.744,-.166,.044,.019,hot,'y',true);
+      body.rod([-.091,.75,-.18],[-.17,.78,-.08],.031,rust);body.rod([.078,.71,-.18],[.185,.70,-.051],.027,bronze);
+      body.plate(0,.798,.003,.166,.061,.141,cloth,[0,0,.13]);
+      body.tri([-.073,.789,-.07],[-.144,.65,-.145],[-.037,.681,-.12],red);
+      body.tri([-.073,.789,-.07],[-.037,.681,-.12],[.062,.77,-.08],cloth);
+      body.plate(0,.853,0,.105,.116,.087,P.skin);
+      face(head,'comet',P.skin,0x49362c);
+      // Wild hair and goggles pushed onto the brow, exposed adult face.
+      for(let j=0;j<8;j++){
+        const angle=j*Math.PI/4;
+        head.sphere(Math.cos(angle)*.053,.055+(j%3)*.013,-.013+Math.sin(angle)*.041,.025,.034,.026,0x48372b,[.08*j,0,.23*Math.cos(angle)]);
+      }
+      head.rod([-.061,.067,-.025],[.061,.057,.050],.012,red);
+      for(const s of [-1,1]){head.disc(s*.035,.074,.048,.031,.027,bronze);head.disc(s*.035,.074,.064,.021,.010,coal);head.box(s*.035,.081,.071,.020,.005,.005,0xc3a277);}
+      for(let j=0;j<2;j++){
+        const A=arms[j],L=legs[j],s=j?1:-1;
+        A.sphere(0,-.023,0,.060,.069,.064,P.skin);
+        A.plate(s*.025,-.015,-.013,.12,.12,.132,j?red:iron,[0,0,s*.19]);
+        A.rod([0,-.054,0],[0,-.169,.01],.046,P.skin);A.plate(0,-.163,.013,.102,.073,.103,coal);
+        // Two actual large reciprocating engine cylinders. Different
+        // diameter, collar layout, nozzle and pipes on each side.
+        const r=j?.108:.127,zz=j?.157:.188,yy=-.225;
+        A.disc(0,yy,zz-.105,r*.91,.18,coal);
+        A.disc(0,yy,zz,r,.202,j?iron:rust);
+        for(const z of [zz-.093,zz-.028,zz+.066]){A.disc(0,yy,z,r*1.04,.031,j?bronze:iron);A.ring(0,yy,z+.019,r*.84,j?rust:bronze);}
+        A.disc(0,yy,zz+.114,r*.88,.067,coal);
+        A.ring(0,yy,zz+.153,r*.76,bronze);A.disc(0,yy,zz+.157,r*.48,.017,j?hot:heat,'z',true);
+        for(let k=0;k<4;k++){const a=k*Math.PI/2;A.box(Math.cos(a)*r,yy+Math.sin(a)*r,zz+.037,.041,.043,.061,red,[0,0,a]);}
+        A.rod([s*.055,-.08,-.02],[s*.112,-.19,.045],.025,bronze);
+        A.rod([s*.112,-.19,.045],[s*(r+.006),yy,zz+.07],.021,coal);
+        A.plate(-s*.041,-.11,.077,.069,.115,.065,cloth,[0,0,s*.20]);
+        A.box(0,yy+r+.008,zz,.061,.017,.073,hot,undefined,true);
+        loft(L,[[-.203,0,.005,.049,.052],[-.105,s*.01,0,.068,.061],[-.005,0,0,.069,.068]],[coal,coal,rust,cloth,coal,red,rust,coal]);
+        L.plate(s*.01,-.13,.062,.084,.104,.052,j?red:iron,[0,0,s*.17]);
+        L.sphere(0,-.212,.012,.046,.047,.052,iron);
+        L.rod([0,-.235,.012],[s*.023,-.365,.019],.046,coal);
+        L.rod([s*.045,-.219,-.025],[s*.060,-.375,.016],.024,bronze);
+        L.plate(0,-.293,.052,.108,.137,.082,j?iron:rust,[0,0,s*.09]);
+        L.plate(0,-.392,.05,.129,.077,.190,coal);L.plate(0,-.421,.05,.134,.022,.202,iron);
+        L.box(0,-.296,.098,.045,.027,.012,red);L.box(0,-.379,.129,.078,.018,.013,bronze);
+      }
+    }else{
+      tag='living-bark-root-bulwark';
+      const bark=0x59442e,wood=0x896640,edge=0xc9a66d,heart=0x3b4330,moss=0x647f40,green=0xa4e69d,light=0xcfe6a3;
+      neckY=.927;origins=[{arm:[-.219,.744,.023],leg:[-.104,.447,.040]},{arm:[.223,.758,-.017],leg:[.104,.447,-.040]}];
+      pose={lean:.022,twist:-.10,arms:[[-.19,-.11,.13],[-.41,.11,-.14]],legs:[[-.08,-.07,.060],[.08,.07,-.06]],stride:.21,attack:1.05};
+      anatomy={headScale:.62,headHeight:.151,adultHeight:1.014,legRatio:.44};
+      // Root-and-bark armor follows a broad, tapered organic breastplate.
+      loft(body,[[.408,0,0,.117,.079],[.49,0,0,.135,.096],[.61,0,0,.181,.116],[.736,0,-.006,.194,.111],[.807,0,-.003,.099,.076]],[heart,bark,bark,wood,wood,edge,bark,heart]);
+      // Individually sculpted overlapping irregular bark blades. Each is
+      // tapered, not a cuboid plate. Strong grain ribs and clustered moss.
+      function barkScale(B,x,y,z,w,h,col,sg=1){
+        const a=[x-w*.55,y+h*.33,z],b=[x+w*.47,y+h*.50,z-.014],c=[x+w*.49,y-h*.12,z+.035],d=[x+sg*w*.19,y-h*.55,z+.052],e=[x-w*.47,y-h*.22,z+.03],m=[x,y,z+.063];
+        B.tri(a,b,m,col);B.tri(b,c,m,tone(col,.86));B.tri(c,d,m,tone(col,.72));B.tri(d,e,m,tone(col,.76));B.tri(e,a,m,tone(col,1.10));
+        B.rod([x-sg*w*.16,y+h*.27,z+.027],[x+sg*w*.07,y-h*.40,z+.058],.008,bark);
+        B.rod(a,e,.008,edge);
+      }
+      for(const side of [-1,1]){
+        for(let j=0;j<3;j++)barkScale(body,side*(.065+j*.014),.57+j*.066,.100+j*.001,.151,.144,j%2?wood:0x9e794e,side);
+        barkScale(body,side*.133,.755,.009,.153,.142,wood,side);
+        body.rod([side*.052,.745,.128],[side*.108,.671,.171],.018,moss);
+        body.rod([side*.108,.671,.171],[side*.028,.532,.134],.011,green,true);
+        for(let j=0;j<4;j++)body.sphere(side*(.108+j*.019),.754+.009*(j%2),.035-j*.018,.030,.022,.034,j%2?moss:0x82944c);
+        body.rod([side*.092,.49,-.083],[side*.16,.70,-.137],.027,bark);
+        body.rod([side*.16,.70,-.137],[side*.098,.804,-.06],.023,wood);
+        body.crystal(side*.126,.671,-.147,.044,.077,.034,green,[.3,0,side*.16]);
+        barkScale(body,side*.112,.449,.03,.113,.13,bark,side);
+      }
+      body.crystal(0,.622,.184,.040,.061,.028,green,[0,.32,0]);
+      body.plate(0,.474,.075,.218,.067,.058,heart);body.rod([-.096,.474,.108],[.096,.474,.108],.014,wood);
+      body.plate(0,.854,-.004,.105,.105,.103,P.skin);
+      face(head,'astra',P.skin,0x554031);
+      for(const side of [-1,1]){
+        head.tri([side*.054,.024,-.015],[side*.136,.065,-.025],[side*.060,-.021,-.016],P.skin);
+        head.rod([side*.046,.065,-.034],[side*.065,.007,-.057],.028,0x493b2c);
+        const A=[side*.049,.054,-.006],B=[side*.092,.113,-.016],C=[side*.174,.158,-.029],D=[side*.238,.211,-.033],E=[side*.286,.256,-.039];
+        head.rod(A,B,.026,bark);head.rod(B,C,.022,wood);head.rod(C,D,.017,edge);head.rod(D,E,.010,edge);
+        head.rod(B,[side*.104,.191,.003],.016,wood);head.rod([side*.104,.191,.003],[side*.081,.234,.013],.009,edge);
+        head.rod(C,[side*.174,.233,-.007],.014,edge);head.rod([side*.174,.233,-.007],[side*.199,.263,-.008],.008,edge);
+        head.rod(D,[side*.266,.203,.015],.009,wood);
+      }
+      head.sphere(0,.061,-.024,.060,.033,.051,0x554031);
+      head.plate(0,.058,.051,.072,.023,.017,bark);head.crystal(0,.071,.059,.018,.028,.012,green,[0,.2,0]);
+      for(let j=0;j<2;j++){
+        const A=arms[j],L=legs[j],s=j?1:-1;
+        A.rod([0,-.008,-.006],[0,-.172,.01],.061,heart);
+        for(let k=0;k<3;k++)barkScale(A,s*.026,-.012-k*.041,.009+k*.021,.144-k*.012,.121, k===1?wood:0x9b784e,s);
+        A.sphere(0,-.175,.008,.045,.049,.05,heart);
+        loft(A,[[-.319,0,.008,.050,.049],[-.262,s*.012,.01,.076,.069],[-.195,0,.005,.064,.06]],[heart,bark,bark,wood,edge,wood,bark,heart]);
+        barkScale(A,0,-.240,.062,.103,.118,wood,s);
+        A.rod([s*.03,-.195,.072],[-s*.02,-.301,.078],.010,green,true);A.plate(0,-.328,.034,.079,.067,.080,P.skin);
+        loft(L,[[-.205,0,.005,.055,.05],[-.11,s*.012,0,.074,.066],[-.005,0,-.005,.080,.069]],[heart,bark,wood,bark,edge,wood,bark,heart]);
+        barkScale(L,0,-.107,.065,.119,.163,wood,s);
+        L.sphere(0,-.212,.014,.050,.05,.053,bark);L.plate(0,-.207,.061,.087,.075,.034,edge);
+        loft(L,[[-.402,0,.025,.066,.061],[-.32,0,.010,.072,.074],[-.239,0,.003,.054,.053]],[heart,bark,bark,wood,edge,wood,bark,heart]);
+        barkScale(L,0,-.308,.064,.103,.156,wood,s);
+        L.rod([s*.036,-.238,.070],[-s*.023,-.366,.085],.009,green,true);
+        L.plate(0,-.405,.054,.126,.077,.183,bark);L.rod([-s*.024,-.405,.081],[s*.04,-.423,.14],.015,wood);
+      }
+      // A gnarled vertical oak shield with irregular pointed grain profile.
+      // Not a recolor of the Union rectangular shield.
+      const A=arms[0],poly=[[-.120,-.281],[.014,-.335],[.129,-.266],[.179,-.107],[.177,.096],[.109,.259],[.001,.323],[-.116,.253],[-.178,.100],[-.176,-.092]];
+      shield(A,poly,-.018,-.160,.178,.089,bark,wood,heart);
+      for(let j=0;j<5;j++){
+        const x=-.018+(j-2)*.057,hh=[.40,.52,.59,.52,.40][j];
+        loft(A,[[-.160-hh/2,x,.224,.022,.022],[-.16-hh*.18,x+(j%2?.008:-.005),.235,.029,.032],[-.16+hh*.23,x-.008,.233,.029,.031],[-.16+hh/2,x+.005,.216,.019,.02]],[bark,wood,wood,edge,j%2?wood:0xa58251,edge,wood,bark]);
+        A.rod([x-.014,-.16-hh*.40,.253],[x+.01,-.16-hh*.03,.267],.008,bark);
+        A.rod([x+.01,-.16-hh*.03,.267],[x-.005,-.16+hh*.38,.255],.006,edge);
+      }
+      const a=[-.035,-.402,.264],b=[-.006,-.255,.277],c=[-.039,-.156,.280],d=[.024,.037,.270],e=[.003,.123,.253];
+      for(const [x,y] of [[a,b],[b,c],[c,d],[d,e]]){A.rod(x,y,.019,bark);A.rod(x.map((v,k)=>k===2?v+.01:v),y.map((v,k)=>k===2?v+.01:v),.010,green,true);}
+      A.rod(c,[-.107,-.051,.262],.009,green,true);A.rod(d,[.111,.073,.25],.009,green,true);
+      for(let j=0;j<4;j++)A.sphere(-.112+j*.046,.104+.014*(j%2),.22,.034,.022,.030,moss);
+      arms[1].rod([0,-.342,.018],[0,-.342,.227],.038,bark);arms[1].rod([0,-.342,.227],[.05,-.32,.318],.032,wood);arms[1].crystal(.05,-.32,.318,.027,.038,.037,green);
+    }
+    return {u,parts:[body.finish(),head.finish(),...arms.map(x=>x.finish()),...legs.map(x=>x.finish())],origins,scale:[1,u.design.height,1],weapon:u.design.weapon,mass:id==='B08'?1.04:1.27,trooper:false,neckY,anatomy,signaturePose:pose,sculpt:tag};
+  }
+  function sculptPose(row,time,move,strike,reduced){
+    const a=row.art,p=a.signaturePose;
+    const wave=reduced?0:Math.sin(time*(a.u.id==='B08'?13:10));
+    const step=move?wave*p.stride:0;
+    row.body.rotation.x=p.lean+(move?.03:0)+(a.u.id==='B08'?strike*.13:0);
+    row.body.rotation.z=p.twist*(move?.35:1);
+    row.body.position.y=move?Math.abs(wave)*.011:0;
+    row.head.rotation.y=a.u.id==='B08'?-.10:.04;
+    for(let j=0;j<2;j++){
+      const l=row.limbs[j],s=l.s;
+      const arm=p.arms[j],leg=p.legs[j];
+      l.arm.rotation.set(arm[0]-s*step*.55-(j===1||a.u.id==='B08'?strike*p.attack:0),arm[1],arm[2]);
+      l.leg.rotation.set(leg[0]+s*step,leg[1],leg[2]);
+    }
+  }
   function asset(id){
     if(cache.has(id))return cache.get(id);
     const u=byId.get(id);if(!u)throw Error('Unknown unit art '+id);
+    if(signatureIDs.has(id))return finishModel(id,signatureSculpt(u));
     const d=u.design,P=palette(u),trooper=id.startsWith('T-'),F=u.faction,as=F==='astra',bc=F==='black_comet',guard=u.role==='수호',W=d.width;
     // Actual defense and HP influence plate thickness in addition to the
     // bespoke body proportions. No changes to authoritative battle values.
@@ -363,6 +632,9 @@ export function createUnitArt(T,catalog){
       origins.push({arm:[s*.202*W,shoulderY,0],leg:[s*.095*W,hipY,0]});
     }
     const model={u,parts:[body.finish(),head.finish(),...arms.map(a=>a.finish()),...legs.map(a=>a.finish())],origins,scale:[1,d.height,1],weapon:d.weapon,mass,trooper,neckY,anatomy:{headScale,headHeight:.244*headScale,adultHeight:neckY+.143*headScale,legRatio:hipY/(neckY+.143*headScale)}};
+    return finishModel(id,model);
+  }
+  function finishModel(id,model){
     model.triangles=model.parts.reduce((sum,g)=>sum+g.triangles,0);
     model.partCount=model.parts.reduce((sum,g)=>sum+g.parts,0);
     // Geometry identity is based on actual vertex/face colors, not only the ID.
@@ -373,7 +645,7 @@ export function createUnitArt(T,catalog){
   }
   function instantiate(id,side=0){
     const a=asset(id),u=a.u,P=palette(u),g=new T.Group(),body=new T.Group(),head=new T.Group(),limbs=[];
-    g.name=id+' / '+u.name;g.userData.unitArt={id,revision:catalog.revision,signature:a.signature,weapon:a.weapon,gear:u.design.gear,triangles:a.triangles};g.add(body);
+    g.name=id+' / '+u.name;g.userData.unitArt={id,revision:catalog.revision,signature:a.signature,weapon:a.weapon,gear:u.design.gear,triangles:a.triangles,sculpt:a.sculpt||null};g.add(body);
     const mesh=j=>new T.Mesh(a.parts[j].g,mat);body.add(mesh(0));head.position.set(0,a.neckY,0);head.add(mesh(1));body.add(head);
     for(let j=0;j<2;j++){const arm=new T.Group(),leg=new T.Group();arm.position.set(...a.origins[j].arm);leg.position.set(...a.origins[j].leg);arm.add(mesh(2+j));leg.add(mesh(4+j));body.add(arm,leg);limbs.push({arm,leg,s:j===0?-1:1});}
     body.scale.y=a.scale[1];
@@ -405,10 +677,11 @@ export function createUnitArt(T,catalog){
       l.arm.rotation.x=rest-l.s*stride*.68+((dual||l.s===1)?-strike*(row.melee?1.24:.48)-mining:0);
       if(!p.moving&&!reduced&&a.trooper&&u.mode==='mining'&&F==='astra')l.arm.rotation.z+=l.s*mining*.20;
     }
+    if(a.signaturePose)sculptPose(row,time,p.moving,strike,reduced);
     row.cargo.visible=!!u.carry;row.outline.visible=!showcase;
   }
   function info(){
-    return all.map(u=>{const a=asset(u.id);return {id:u.id,faction:u.faction,name:u.name,role:u.role,weapon:a.weapon,gear:u.design.gear,signature:a.signature,triangles:a.triangles,parts:a.partCount,revision:catalog.revision,skillIds:u.skills||[],stats:u.stats||null,anatomy:{...a.anatomy,headUnits:a.anatomy.adultHeight/a.anatomy.headHeight}}});
+    return all.map(u=>{const a=asset(u.id);return {id:u.id,faction:u.faction,name:u.name,role:u.role,weapon:a.weapon,gear:u.design.gear,signature:a.signature,triangles:a.triangles,parts:a.partCount,revision:catalog.revision,sculpt:a.sculpt||null,skillIds:u.skills||[],stats:u.stats||null,anatomy:{...a.anatomy,headUnits:a.anatomy.adultHeight/a.anatomy.headHeight}}});
   }
   function dispose(){for(const a of cache.values())for(const b of a.parts)b.g.dispose();for(const g of geometries.values())g.dispose();mat.dispose();cache.clear();geometries.clear()}
   return {instantiate,animate,info,dispose,revision:catalog.revision,asset,byId};

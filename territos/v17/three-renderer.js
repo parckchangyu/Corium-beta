@@ -32,7 +32,7 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{createUnitArt},unitPlan]=await Promise.all([import(new URL('unit-art-v1312.js',root).href),fetchOk('unit-art-v1312.json').then(r=>r.json())]);
+      const [{createUnitArt},unitPlan]=await Promise.all([import(new URL('unit-art-v1313.js',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
       unitArt=createUnitArt(T,unitPlan);
       if(!preview){
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
