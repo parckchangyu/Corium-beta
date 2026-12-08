@@ -31,7 +31,7 @@ def read_accessor(index,dtype,width):
     return np.frombuffer(view(a["bufferView"]),dtype=dtype,count=a["count"]*width,offset=a.get("byteOffset",0)).reshape(-1,width).copy()
 p=read_accessor(prim["attributes"]["POSITION"],"<f4",3)
 norm=read_accessor(prim["attributes"]["NORMAL"],"<f4",3)
-ind=read_accessor(prim["indices"],"<u4",3)
+ind=read_accessor(prim["indices"],"<u4",1).reshape(-1,3)
 assert len(ind)==19572 and len(p)==12518
 # Proper rotation (determinant +1), uniform scale and ground alignment only.
 p=p[:,[2,1,0]]*[-1,1,1]
