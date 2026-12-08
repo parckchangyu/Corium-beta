@@ -6,7 +6,7 @@ import {createBattleSession} from './battle-session.mjs';
 import {makeArchive} from './match-archive.mjs';
 import {aiScenario} from './ai-opponent.mjs';
 const err=(status,message)=>Object.assign(new Error(message),{status});
-export function createAiManager({archiveStore,resolveGrowth,clock=()=>performance.now(),seed=()=>randomBytes(4).readUInt32LE(),uuid=randomUUID,roster=readRoster(),factory=createBattleSession,capacity=4}={}){
+export function createAiManager({archiveStore,resolveGrowth,economy,clock=()=>performance.now(),seed=()=>randomBytes(4).readUInt32LE(),uuid=randomUUID,roster=readRoster(),factory=createBattleSession,capacity=4}={}){
  const games=new Map();
  const abort=(g,reason)=>{g.aborted=reason;g.closedAt=clock()};
  function status(g){
@@ -48,7 +48,7 @@ export function createAiManager({archiveStore,resolveGrowth,clock=()=>performanc
   if(old?.saving||old&&old.battle.result().complete&&old.archive!=='saved'&&!old.aborted)throw err(409,'previous_archive_pending');
   if(!old&&games.size>=capacity)throw err(429,'server_capacity');
   let scenario,battle;
-  try{scenario=aiScenario(options,account,roster,seed());battle=factory(scenario,{resolveGrowth})}
+  try{scenario=aiScenario(options,account,roster,seed());if(economy)scenario.economy=economy;battle=factory(scenario,{resolveGrowth})}
   catch(e){throw err(e.message==='growth_policy_unavailable'?409:400,e.message==='growth_policy_unavailable'?e.message:'invalid_ai_squad')}
   const now=clock(),g={id:uuid(),userId,difficulty:options.difficulty,battle,lastTick:now,lastSeen:now,archive:'pending',retryAt:0,retries:0,saving:false};
   games.set(userId,g);return status(g);

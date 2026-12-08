@@ -45,7 +45,7 @@ function show(data){
 }
 async function task(fn){if(busy)return;busy=true;try{await fn()}catch(e){notice(e.message==='growth_policy_unavailable'?'육성 공식 연결이 필요합니다.':e.status===401?'계정 페이지에서 로그인해 주세요.':e.message==='database_credentials_missing'?'서버 DB 인증키 설정이 필요합니다.':'요청 실패: '+e.message)}finally{busy=false}}
 async function command(c){if(!current||current.state!=='running')return;await task(async()=>{const d=await api('command',{id:current.id,seq:current.view.nextSeq,round:current.view.round,phase:current.view.phase,command:c});show(d);notice(d.command.ok?'명령 수락':'명령 거부: '+d.command.error)})}
-function cell(x,y,e,troops){const mode=$('mode').value,unit=selected;if(e?.side===0&&mode!=='skill'){selected=e.serial;show(current);return}
+function cell(x,y,e,troops){const mode=$('mode').value,unit=selected;if(e?.side===seat&&mode!=='skill'){selected=e.serial;show(current);return}
  if(mode==='deploy'){const eliteId=$('deploy').value;if(eliteId)command({type:'deploy',eliteId,cell:{x,y}});return}
  if(!unit)return;
  if(mode==='skill'){const own=current.view.elites.find(u=>u.serial===unit),s=own?.skills?.find(s=>s.id===$('skill').value);if(!s)return;const c={type:'skill',unit,skill:s.id};if(s.target==='area'||s.target==='tile')c.cell={x,y};else if(s.target!=='self'){const t=e||troops.find(t=>!t.foreman&&(t.side===seat)===(s.target==='ally'));if(!t)return;c.target=e?{kind:'elite',serial:e.serial}:{kind:'trooper',seat:t.side,serial:t.serial}}command(c);return}

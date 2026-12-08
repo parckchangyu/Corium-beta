@@ -8,7 +8,7 @@ const err=(status,message)=>Object.assign(new Error(message),{status});
 const factions=['union','black_comet','astra'];
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const copy=x=>JSON.parse(JSON.stringify(x));
-export function createFriendManager({archiveStore,settleRewards,resolveGrowth,otherBusy=()=>false,clock=()=>performance.now(),seed=()=>randomBytes(4).readUInt32LE(),uuid=randomUUID,invite=()=>randomBytes(12).toString('hex'),roster=readRoster(),factory=createBattleSession,capacity=4}={}){
+export function createFriendManager({archiveStore,settleRewards,resolveGrowth,economy,otherBusy=()=>false,clock=()=>performance.now(),seed=()=>randomBytes(4).readUInt32LE(),uuid=randomUUID,invite=()=>randomBytes(12).toString('hex'),roster=readRoster(),factory=createBattleSession,capacity=4}={}){
  const rooms=new Map(),members=new Map(),invites=new Map();
  const catalog=new Map(roster.map(u=>[u.id,u]));
  const find=(uid,id=null)=>{const r=rooms.get(members.get(uid));if(id&&r?.id!==id)throw err(404,'room_not_found');return r};
@@ -115,6 +115,7 @@ export function createFriendManager({archiveStore,settleRewards,resolveGrowth,ot
   if(r.players.every(p=>p.ready)){
    const site=r.seed%4;
    const scenario={mode:'friend_match',seed:r.seed,stage:r.stage,teams:r.players.map(p=>p.faction),decks:r.players.map(p=>p.deck),growth:r.players.map(p=>p.growth),sites:[site,(site+2)%4]};
+   if(economy)scenario.economy=economy;
    try{r.battle=factory(scenario,{resolveGrowth})}catch(e){r.players.forEach(p=>p.ready=false);throw err(409,e.message==='growth_policy_unavailable'?e.message:'engine_start_failed')}
    r.state='running';r.lastTick=now;r.lastSeen=[now,now];r.lastCommandAt=[-Infinity,-Infinity];
   }

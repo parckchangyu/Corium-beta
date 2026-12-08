@@ -24,12 +24,17 @@ export function createGameGateway({manager,friends,readAccount,clock=Date.now}){
   let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>4096)throw err(413,'request_too_large');chunks.push(c)}
   try{const b=JSON.parse(Buffer.concat(chunks).toString());if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{throw err(400,'invalid_request')}
  }
+ function identity(req){clean();const raw=rawCookie(req),ticket=raw&&tickets.get(hash(raw));return ticket?{id:ticket.user.id}:null}
  async function handle(req,headers,respond,c){
   if(req.method!=='POST'||!c.appOrigin||req.headers.origin!==c.appOrigin)return respond(403,{error:'origin_not_allowed'});
   clean();const raw=rawCookie(req),ticket=raw&&tickets.get(hash(raw));
   if(!ticket)return respond(401,{error:'game_authorization_required'});
   try{
    const b=await body(req),uid=ticket.user.id;
+   if(req.url==='/v1/game/account'){
+    if(Object.keys(b).join(',')!=='expectedUserId'||b.expectedUserId!==uid)throw err(409,'account_changed');
+    return respond(200,await readAccount(ticket.user));
+   }
    if(req.url==='/v1/ai/start'){
     if(Object.keys(b).some(k=>!['faction','slot','difficulty','stage'].includes(k)))throw err(400,'invalid_ai_options');
     const account=await readAccount(ticket.user);
@@ -55,5 +60,5 @@ export function createGameGateway({manager,friends,readAccount,clock=Date.now}){
    return respond(404,{error:'not_found'});
   }catch(e){return respond([400,401,403,404,409,413,429,503].includes(e.status)?e.status:500,{error:e.status?e.message:'game_error'})}
  }
- return {authorize,revoke,handle};
+ return {authorize,revoke,handle,identity};
 }

@@ -92,3 +92,5 @@ import './match-archive.test.mjs';
 import './ai-battle.test.mjs';
 
 import './friend-manager.test.mjs';
+
+import './player-integration.test.mjs';

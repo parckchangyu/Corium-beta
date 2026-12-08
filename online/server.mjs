@@ -6,7 +6,9 @@ import {createAiManager} from './ai-manager.mjs';
 import {createFriendManager} from './friend-manager.mjs';
 import {createArchiveStore} from './match-archive.mjs';
 import {createGameGateway} from './game-gateway.mjs';
-const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']],['/ai',['ai.html','text/html; charset=utf-8']],['/ai.js',['ai.js','text/javascript; charset=utf-8']],['/ai.css',['ai.css','text/css; charset=utf-8']],['/friend',['friend.html','text/html; charset=utf-8']],['/friend.js',['friend.js','text/javascript; charset=utf-8']]]);
+import {servePlayer,playerAvailable} from './player-delivery.mjs';
+import {PIN} from './player-transform.mjs';
+const assets=new Map([['/account',['account.html','text/html; charset=utf-8']],['/account.css',['account.css','text/css; charset=utf-8']],['/account.js',['account.js','text/javascript; charset=utf-8']],['/ai',['ai.html','text/html; charset=utf-8']],['/ai.js',['ai.js','text/javascript; charset=utf-8']],['/ai.css',['ai.css','text/css; charset=utf-8']],['/friend',['friend.html','text/html; charset=utf-8']],['/friend.js',['friend.js','text/javascript; charset=utf-8']],['/launch',['launch.html','text/html; charset=utf-8']],['/launch.js',['launch.js','text/javascript; charset=utf-8']],['/online-menu.js',['online-menu.js','text/javascript; charset=utf-8']],['/online-menu.css',['online-menu.css','text/css; charset=utf-8']],['/online.webmanifest',['online.webmanifest','application/manifest+json']]]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class ApiError extends Error{constructor(status,code){super(code);this.status=status}}
@@ -36,8 +38,10 @@ export function createApp(c,fetchImpl=fetch){
    return data;
  }
  const archiveStore=configured(c)?createArchiveStore({url:c.url,secret:c.secret},fetchImpl):null;
- const ai=createAiManager({archiveStore});
- const friends=createFriendManager({archiveStore,otherBusy:uid=>ai.busy(uid),settleRewards:async id=>call('/rest/v1/rpc/corium_settle_friend_rewards',{privileged:true,method:'POST',body:{p_match_id:id}})});
+ const snapshot=JSON.parse(readFileSync(new URL('../infra/beta/balance.json',import.meta.url),'utf8'));
+ if(snapshot.version!==PIN.balance)throw Error('online balance pin mismatch');
+ const ai=createAiManager({archiveStore,economy:snapshot.economy});
+ const friends=createFriendManager({archiveStore,economy:snapshot.economy,otherBusy:uid=>ai.busy(uid),settleRewards:async id=>call('/rest/v1/rpc/corium_settle_friend_rewards',{privileged:true,method:'POST',body:{p_match_id:id}})});
  const gateway=createGameGateway({manager:ai,friends,readAccount});
  const server=http.createServer(async(req,res)=>{
    const origin=req.headers.origin;
@@ -47,10 +51,13 @@ export function createApp(c,fetchImpl=fetch){
      if(origin&&(origin===c.origin||origin===c.appOrigin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS';headers['Access-Control-Allow-Headers']='Authorization, Content-Type'}
      else if(origin&&req.url!=='/healthz'&&req.url!=='/readyz')return respond(403,{error:'origin_not_allowed'});
      if(req.method==='OPTIONS'&&origin&&(origin===c.origin||origin===c.appOrigin)){res.writeHead(204,headers);return res.end()}
-     if(req.method==='GET'&&(req.url==='/'||assets.has(req.url))){
-       const [file,type]=assets.get(req.url==='/'?'/account':req.url);
+     const pathname=req.url.split('?')[0];
+     if(servePlayer(req,res,gateway.identity(req)))return;
+     if(req.method==='GET'&&pathname==='/v1/player-build')return respond(200,{available:playerAvailable(),...PIN});
+     if(req.method==='GET'&&(pathname==='/'||assets.has(pathname))){
+       const [file,type]=assets.get(pathname==='/'?'/launch':pathname);
        const connect=publicConfigured(c)?' '+c.url:'';
-       const assetHeaders={...headers,'Content-Type':type,'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'"+connect+"; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"};
+       const assetHeaders={...headers,'Content-Type':type,'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'"+connect+"; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"};
        res.writeHead(200,assetHeaders);return res.end(readFileSync(new URL(file,import.meta.url)));
      }
      if(req.method==='GET'&&req.url==='/v1/public-config'){
@@ -64,7 +71,7 @@ export function createApp(c,fetchImpl=fetch){
        if(!Array.isArray(rows)||!rows.length)throw new ApiError(503,'catalog_unavailable');
        return respond(200,{ready:true,database:'reachable'});
      }
-     if(req.url.startsWith('/v1/ai/')||req.url.startsWith('/v1/friend/')){if(!configured(c))return respond(503,{error:'database_credentials_missing'});return await gateway.handle(req,headers,respond,c)}
+     if(req.url.startsWith('/v1/ai/')||req.url.startsWith('/v1/friend/')||req.url==='/v1/game/account'){if(!configured(c))return respond(503,{error:'database_credentials_missing'});return await gateway.handle(req,headers,respond,c)}
      if(req.url.startsWith('/v1/session/')){
        return await handleSession({req,headers,respond,c,fetchImpl,isConfigured:configured(c),onGameAuthorize:async token=>gateway.authorize(req,headers,await authenticate({headers:{authorization:'Bearer '+token}})),onLogout:()=>gateway.revoke(req,headers),loadAccount:async (token,mutation)=>{
          const user=await authenticate({headers:{authorization:'Bearer '+token}});

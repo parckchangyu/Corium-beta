@@ -1,0 +1,25 @@
+{
+  "id": "/online-beta",
+  "name": "CORIUM ONLINE BETA",
+  "short_name": "CORIUM ONLINE",
+  "lang": "ko",
+  "display": "standalone",
+  "start_url": "/launch",
+  "scope": "/",
+  "background_color": "#071521",
+  "theme_color": "#071521",
+  "icons": [
+    {
+      "src": "/game/assets/identity/beta/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/game/assets/identity/beta/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

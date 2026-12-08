@@ -1,5 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const returnMode=new URLSearchParams(location.search).get('next');
+const returnPath={game:'/launch',ai:'/ai',friend:'/friend'}[returnMode]||null;
 let busy=false,currentAccount=null;
 const message=text=>{$('status').textContent=text};
 function buttons(disabled){for(const id of ['login','signup','reload','logout','saveSquad','squadFaction','squadSlot'])$(id).disabled=disabled}
@@ -17,6 +19,7 @@ function session(action,body){
 }
 function showAccount(data){
  currentAccount=data;
+ if(returnPath){location.replace(returnPath);return}
  $('name').textContent=data.profile.display_name;
  $('identifier').textContent='Player ID: '+data.profile.user_id;
  $('credits').textContent=String(data.wallet?.credits??0);
@@ -77,7 +80,7 @@ $('logout').addEventListener('click',()=>task(async()=>{
  message(data.serverRevoked?'로그아웃되었습니다.':'이 기기에서 로그아웃했습니다. 서버 세션 종료는 확인되지 않았습니다.');
 }));
 (async()=>{
- if(location.hash||location.search)history.replaceState(null,'',location.pathname);
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search);
  try{await json('/readyz');await restore()}
  catch{message('계정 서버에 연결할 수 없습니다. 잠시 후 새로고침하세요. 로그인 화면은 연결 확인 후 표시됩니다.')}
 })();
