@@ -270,7 +270,7 @@ globalThis.CoriumThree=(()=>{
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
     if(i.stage===e.stage)return;
-    clearGroup(i.ground);clearGroup(i.props);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;
+    clearGroup(i.ground);clearGroup(i.props);for(const row of i.actorsByUnit.values())unitArt.disposeRow?.(row);clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
     if(e.stage===1&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
@@ -697,12 +697,25 @@ globalThis.CoriumThree=(()=>{
     return unitArt.instantiate(u.id||('T-'+faction),u.side||0);
   }
   function actors(i,e,current,time,showcase){
-    const live=[...(current.captains||[]).filter(u=>u.live!==false),...(current.troops||[]).filter(u=>u.hp>0)],keep=new Set(live);
+    const live=[...(current.captains||[]).filter(u=>u.live!==false),...(current.troops||[]).filter(u=>u.hp>0)],terminal=new Map();
+    // Only approved/loaded external models get terminal actors; these snapshots
+    // do not enter the battle entity list, targeting, collision or victory logic.
+    const statuses=unitArt.externalStatus?.()||{};
+    if(!e.reduced){
+      for(const u of current.fallen||[])if(u.id&&statuses[u.id]?.status==='ready'&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){terminal.set(u,{name:'death',at:u.at});live.push(u)}
+      for(const u of current.boarders||[])if(u.id&&statuses[u.id]?.status==='ready'&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
+    }
+    const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
       const faction=u.faction||current.teams[u.side],troop=!u.id;
       let row=i.actorsByUnit.get(u);if(!row){row=actorModel(u,faction);i.actorsByUnit.set(u,row);i.actors.add(row.g)}
-      const p=showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      if(exit){
+        if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side),t=smooth(clamp((time-exit.at)/.58));q.x+=(h.wx-3.5-q.x)*t;q.z+=(h.wy-3.5-q.z)*t;q.y+=Math.sin(t*Math.PI)*.15;}
+        if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
+        row.g.position.copy(q);unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
+      }
       const age=time-(u.entryAt??-100);
       if(!e.preview&&!troop&&!showcase&&!e.reduced&&age>=0&&age<.58&&u.stepAt==null){
         const h=TerritosWorld.pose(e,u.side),t=smooth(age/.58);q.x=(h.wx-3.5)*(1-t)+q.x*t;q.z=(h.wy-3.5)*(1-t)+q.z*t;q.y+=Math.sin(t*Math.PI)*.15;

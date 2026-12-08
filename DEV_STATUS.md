@@ -18,3 +18,7 @@
 4. 이후 U02 제작 후보를 진행할 때도 동일한 3.5등신 Artlist 2단계 표준을 사용한다. 개별 역할과 장비는 최신 roster 기준. U01 웨이트 마스크를 다른 유닛에 복사하지 않는다.
 
 제작 규칙: [docs/ELITE_ARTLIST_PIPELINE.md](docs/ELITE_ARTLIST_PIPELINE.md), [AGENTS.md](AGENTS.md).
+
+## 2차 WebGL 검수 완료 / 이벤트 연동 후보
+- [run 48004942026](https://github.com/parckchangyu/Corium-beta/actions/runs/48004942026) 성공, 13종 WebGL 클립 검증, 8방향 rest IoU 1.0, 경고 및 브라우저 오류 0건. 후보 sha256 5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38, 5,105,996 bytes. Artifact 16143755120. 사용자 최종 승인/모바일 검수는 미완료.
+- 13클립 선택기, output-only 전투 시각 cue 어댑터, 사망/철수 렌더 snapshot 및 schema 2 원본/리깅 분리 승인 게이트를 작업 브랜치에 준비. 원본 전투 소스는 변경하지 않음. 빈 승인 목록 유지. 새 코드의 CI와 실제 후보 게임 플레이 검수는 별도 확인 필요.

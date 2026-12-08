@@ -13,8 +13,8 @@
 
 ## 파일과 후처리
 - 승인 원본과 수정본의 해시·제작 도구·권리·승인 기록을 분리한다. 원본 참고 이미지 `design/references/elite-fullbody/<ID>.png`, 통합 후보 `source-assets/three/elites/<ID>.glb`. 공개 저장소에는 이용/배포 권리가 확인된 파일만 넣는다. 임시 서명 URL/토큰을 커밋하지 않는다.
-- bpy는 기존 GLB 원점·정렬·스케일·폴리곤/텍스처 경량화 및 기존 메시의 리깅/모션 후처리 전용. 인체·갑옷 신규 모델링이나 조형 재설계 금지. glTF 좌표 Y-up, +Z 전방, 발 원점. 정적 모델은 검수용만; 전투 모델에는 실제 스킨과 idle/walk/attack/guard/hit/dodge 클립 필요.
-- 새 GLB는 빌드 인벤토리가 찾지만, 승인 목록에 넣기 전에는 플레이어에 복사하지 않는다. `source-assets/three/elites/approvals.json`의 승인 항목: id, sha256, provider=Artlist, model=Tripo H3.1, quality=low/medium, style=miniature-3.5, reference=design/references/elite-fullbody/<ID>.png, referenceSha256, rights=confirmed, approvedBy=owner, approvedAt(ISO date), height(월드 단위, 실제 GLB 높이), headBone(정확한 노드 이름). 파일과 참조 SHA-256 일치, 6 클립과 스킨, 내부 이미지/버퍼 검증이 필요하다. 사용자의 외형/전투 적용 승인 없는 항목은 추가하지 않는다.
+- bpy는 기존 GLB 원점·정렬·스케일·폴리곤/텍스처 경량화 및 기존 메시의 리깅/모션 후처리 전용. 인체·갑옷 신규 모델링이나 조형 재설계 금지. glTF 좌표 Y-up, +Z 전방, 발 원점. 정적 모델은 검수용만; 전투 모델에는 실제 스킨과 아래 공통 13클립 필요.
+- 새 GLB는 빌드 인벤토리가 찾지만, 승인 목록에 넣기 전에는 플레이어에 복사하지 않는다. `source-assets/three/elites/approvals.json`의 승인 항목: id, sourceSha256(불변 원본), sha256(리깅 결과), provider=Artlist, model=Tripo H3.1, quality=low/medium, style=miniature-3.5, reference=design/references/elite-fullbody/<ID>.png, referenceSha256, rights=confirmed, approvedBy=owner, approvedAt(ISO date), height(월드 단위, 실제 GLB 높이), headBone(정확한 노드 이름). 파일과 참조 SHA-256 일치, 13 클립과 스킨, 내부 이미지/버퍼 검증이 필요하다. 사용자의 외형/전투 적용 승인 없는 항목은 추가하지 않는다.
 - Three.js ID별 승인 GLB 로더는 지연 로드, URL+해시 캐시, 독립 스켈레톤 복제, 기존 전투 이벤트만 사용한다. 승인 모델에 오류가 생기면 기존 모델을 유지하고 상태에 오류를 표시한다. 1.314 머서 및 기존 59개 모델은 개별 교체까지 보존. 런타임에서 Artlist API 호출 금지.
 - PBR roughness scalar .65~.75(기본 .70), 기존 baseColor/UV/roughness map 보존, 과도한 금속성 억제, NearestFilter. 이미 구워진 unlit은 강제 PBR 변환 금지. 기존 rim directional light 사용, 새 모델에 가벼운 접촉 그림자. 8x8 지형, 전투 로직, 캐리어, 트루퍼, 초상/토큰/저장 변경 금지.
 - 실제 GLB 8방향 및 56px 도트, 발 접지/무기 결합, 복수 인스턴스, 실제 전장 및 스킬 도감, 로드/해제/성능을 QA. 미승인 후보로 main을 변경하거나 배포하지 않는다. 실제 iPhone 결과는 브라우저 테스트와 구분한다.
@@ -26,4 +26,4 @@
 ## 신규 모션 제작 표준 (2026-12-08 확장)
 - 신규 Artlist 엘리트의 후보 GLB는 공통 13 클립 `idle`, `walk`, `attack`, `guard`, `hit`, `dodge`, `critical`, `heal`, `death`, `deploy`, `retreat`, `cast`, `skill`을 제작한다. 병과·무기·스킬별 고유 모션은 이후 추가한다. 기존 v1.314의 6 클립은 구형 호환 규격이며 13 클립 인게임 연결 완료를 뜻하지 않는다.
 - U01 업로드 원본은 `source-assets/three/elites/U01.glb`에서 절대 덮어쓰지 않는다. `tools/art/elite-intake/rig-u01.py`로 별도 후보 GLB를 생성하며 삼각형, UV, 3개 원본 텍스처와 원본 바이너리를 보존하고 +X 정면을 +Z로 보정한다. 15개 관절과 장비 웨이트는 U01의 실제 형상에 맞춘 초기 리깅이며 다른 유닛에 그대로 복제하지 않는다.
-- `.github/workflows/elite-rig-review.yml`은 실제 GLB 13종 움직임·원본 대기 형태·독립 스켈레톤·지면 접촉·변형을 검수하고 결과물을 제공한다. 외형 승인 및 실제 13종 이벤트 연결, 캐릭터별 모션 검수, 모바일 성능 확인을 마치기 전에는 승인 목록/main/배포를 변경하지 않는다. 기존 원본·후처리본의 별도 보관 및 승인 해시 규격은 최종 통합 시 갱신한다.
+- `.github/workflows/elite-rig-review.yml`은 실제 GLB 13종 움직임·원본 대기 형태·독립 스켈레톤·지면 접촉·변형을 검수하고 결과물을 제공한다. 외형 승인 및 실제 13종 이벤트 연결, 캐릭터별 모션 검수, 모바일 성능 확인을 마치기 전에는 승인 목록/main/배포를 변경하지 않는다. 기존 원본은 `elites/<ID>.glb`, 승인 후보는 `elites/rigged/<ID>.glb`로 분리하며 schema 2 승인 목록은 원본/리깅/레퍼런스 각각의 SHA-256을 검증한다.

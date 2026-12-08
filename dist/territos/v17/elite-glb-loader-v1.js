@@ -2,7 +2,7 @@
 import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-const CLIPS=['idle','walk','attack','guard','hit','dodge'];
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js';
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){
@@ -59,7 +59,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    for(const child of [...row.body.children])if(child!==row.cargo)row.body.remove(child);
    row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
    const shadow=new T.Mesh(geometry,shadowMat);shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
-   row.external={scene,skins,shadow,mixer:new T.AnimationMixer(scene),motions:rec.motions,name:null};
+   row.external={scene,skins,shadow,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.g.userData.unitArt=meta(id);
  }
  function instantiate(id,side=0){
@@ -73,16 +73,14 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  function pose(row,name,t){
    if(!row.external)return base.pose?.(row,name,t);
    const x=row.external,c=x.motions.get(name);if(!c)throw Error('Missing elite motion '+name);
-   if(x.name!==name){x.mixer.stopAllAction();x.mixer.clipAction(c).reset().play();x.name=name;}
+   if(x.name!==name){x.mixer.stopAllAction();x.mixer.clipAction(c).reset().setLoop(T.LoopOnce,1).play();x.name=name;}
    x.mixer.setTime(clipTime(t,c.duration));row.g.userData.unitArt.motion=name;
  }
- function animate(row,u,p,time,reduced,showcase,battle){
+ function animate(row,u,p,time,reduced,showcase,battle,terminal=null){
    if(!row.external)return base.animate(row,u,p,time,reduced,showcase,battle);
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
-   const strike=time-(u.strike?.at??-Infinity),hit=time-(u.impact?.at??-Infinity),guard=battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard'&&!showcase;
-   const evade=time-((u.deployment==null?null:battle?.skillCues?.findLast(c=>c.effect==='evade'&&c.phase==='release'&&c.caster===u.deployment&&c.side===u.side))?.at??-Infinity);
-   let name='idle',t=0;if(!reduced){if(evade>=0&&evade<.36){name='dodge';t=evade;}else if(hit>=0&&hit<.22){name='hit';t=hit;}else if(strike>=0&&strike<.38){name='attack';t=strike;}else if(p.moving){name='walk';t=time%row.external.motions.get('walk').duration;}else if(guard){name='guard';t=.35;}else t=time%row.external.motions.get('idle').duration;}
-   pose(row,name,t);row.cargo.visible=!!u.carry;row.outline.visible=!showcase;
+   const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
+   pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
  }
  function disposeRow(row){
    row._retired=true;if(!row.external)return base.disposeRow?.(row);
