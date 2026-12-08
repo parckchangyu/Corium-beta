@@ -2322,3 +2322,42 @@ test('Union names fit six characters including spaces and retain stable identiti
   assert.match(source('v17/elite-stories.js'),/니아는 수액림/);
   assert.doesNotMatch(source('v17/elite-stories.js'),/완지루|가브리엘의 충격|잉그리드는|엘리야가 가장/);
 });
+
+test('match-local seeded initialization and token replacement do not use ambient randomness',()=>{
+  const run=engine();
+  run(`initialCarrierSites=realInitialCarrierSites;
+    function uiSound(){}
+    Math.random=()=>{throw Error('ambient RNG accessed by explicit match seed')};`);
+  const trace=seed=>run(`(()=>{
+    startBase({randomSeed:${seed},openingFunds:[2000,2000]});
+    const opening=JSON.stringify([state.site,state.hand,state.library,state.enemyHand,state.enemyLibrary,state.environment.seed]);
+    if(!shuffleFieldHand())throw Error('shuffle failed');
+    return JSON.stringify([opening,state.hand,state.library,state.corium]);
+  })()`);
+  const a=trace(913721),b=trace(913721);
+  assert.equal(a,b);
+  assert.notEqual(a,trace(913722));
+  // Explicit domain overrides outrank a shared random source; no draw is needed.
+  run(`startBase({random:()=>{throw Error('overridden RNG called')},sites:[2,0],
+    deckRandom:[()=>0,()=>0],environmentSeed:42});`);
+  assert.equal(run('state.site.join()'),'2,0');
+  assert.equal(run('state.environment.seed'),42);
+  assert.equal(run('createBattleRandom(0)()===createBattleRandom(0)()'),true);
+  assert.throws(()=>run('createBattleRandom(-1)'),/unsigned 32-bit/);
+  assert.throws(()=>run('resolveBattleRandom({random:3})'),/function/);
+});
+test('match initialization creates fresh mutable state and keeps explicit roster and economy inputs',()=>{
+  const run=engine();
+  run(`startBase({randomSeed:71});
+    const firstMatch=state;
+    firstMatch.upgrades[0][0]=9;
+    firstMatch.damageCues.set('old',{amount:99});
+    firstMatch.economy.carrierHP=12;
+    startBase({randomSeed:71});`);
+  assert.equal(run('state===firstMatch'),false);
+  assert.equal(run('state.upgrades[0][0]'),0);
+  assert.equal(run('state.damageCues.size'),0);
+  assert.equal(run('state.economy.carrierHP===12'),false);
+  assert.equal(run('state.wallCells===firstMatch.wallCells'),false);
+  assert.equal(run('state.hand===firstMatch.hand'),false);
+});

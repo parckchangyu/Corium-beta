@@ -2,7 +2,7 @@
 name: CORIUM Three.js canonical BETA
 on:
   push:
-    branches: [main, architecture/three-native, architecture/three-native-phase2, architecture/three-native-phase3]
+    branches: [main, architecture/three-native, architecture/three-native-phase2, architecture/three-native-phase3, architecture/three-native-phase4]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2' || github.ref == 'refs/heads/architecture/three-native-phase3'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/three-native' || github.ref == 'refs/heads/architecture/three-native-phase2' || github.ref == 'refs/heads/architecture/three-native-phase3' || github.ref == 'refs/heads/architecture/three-native-phase4'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -30,6 +30,8 @@ jobs:
           node tools/verify-three-battle.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           node tools/verify-three-roster.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           npm test
+      - name: Compare seeded matches against the previous battle engine in all four regions
+        run: node tools/lab/check-match-init-parity.mjs 66fffeb110b4b1a61024ac9ec8bde609d517c297 "$RUNNER_TEMP/three-evidence/match-init-parity.json"
       - name: Verify the permanently tracked Blender native meshes and source grid
         run: |
           set -euo pipefail
