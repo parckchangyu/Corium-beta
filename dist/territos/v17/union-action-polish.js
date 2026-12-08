@@ -894,6 +894,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  return result();
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
+const footIndexCache=new WeakMap();
 export function makePoseRig(T,scene,motions,id){
  if(!UNION_MOTION[id])return null;
  const nodes=new Map();scene.traverse(o=>{if(o.isBone)nodes.set(o.name,o)});
@@ -908,11 +909,13 @@ export function makePoseRig(T,scene,motions,id){
    });samplers.set(name,tracks);
  }
  const feet=[];
- scene.traverse(m=>{if(!m.isSkinnedMesh)return;const p=m.geometry.attributes.position,low=[];for(let j=0;j<p.count;j++)if(p.getY(j)<.16)low.push(j);
-   const step=Math.max(1,Math.floor(low.length/110));feet.push({mesh:m,ids:low.filter((_,i)=>i%step===0)})});
+ scene.traverse(m=>{if(!m.isSkinnedMesh)return;let ids=footIndexCache.get(m.geometry);
+   if(!ids){const p=m.geometry.attributes.position,low=[];for(let j=0;j<p.count;j++)if(p.getY(j)<.16)low.push(j);
+     const step=Math.max(1,Math.ceil(low.length/96));ids=low.filter((_,i)=>i%step===0);footIndexCache.set(m.geometry,ids)}
+   feet.push({mesh:m,ids})});
  return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
 }
-function updateWorld(row){row.g.updateWorldMatrix(true,true);row.g.updateMatrixWorld(true)}
+function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
 function floorOf(row,r){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
  for(const {mesh,ids} of r.feet)for(const j of ids){
@@ -932,7 +935,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const baseline=plan.ground?floorOf(row,r):null;
  for(const [k,b] of r.nodes){
    const a=r.rest.get(k);
-   if(plan.weight!==1){r.delta.copy(a.q).invert().multiply(b.quaternion).normalize();if(plan.weight<1)b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));else b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));b.quaternion.normalize()}
+   if(plan.weight!==1){r.delta.copy(a.q).invert().multiply(b.quaternion).normalize();b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));b.quaternion.normalize()}
    const v=plan.offsets[k];if(v){r.euler.set(v[0]*Math.PI/180,v[1]*Math.PI/180,v[2]*Math.PI/180,'XYZ');r.delta.setFromEuler(r.euler);b.quaternion.multiply(r.delta).normalize()}
  }
  let blend=1;

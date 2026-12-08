@@ -142,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1320-identity-and-carrier-evidence
+          name: v1321-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -222,7 +222,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.320'
+          test "$(jq -r .version "$review/three-build.json")" = '1.321'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           test "$(jq -r '.models|length' "$review/assets/three/elite-glb-manifest.json")" = 20
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -264,7 +264,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.320'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.321'
           test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5'
           printf '%s  %s\n' 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
@@ -315,7 +315,7 @@ jobs:
                   fi
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                for file in assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
+                for file in assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
                   if ! curl -fsS --max-time 20 "$base/$file?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-verified" || ! cmp -s "$RUNNER_TEMP/live-verified" "$RUNNER_TEMP/three-player/$file"; then
                     all_match=false
                     break
