@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,mkdtemp,mkdir,writeFile,readdir,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {makePrompts} from '../tools/art/generate-artlist-prompts.mjs';
+import {inspectGlb,checkApproval,stageEliteAssets,validId} from '../tools/art/elite-glb-registry.mjs';
+const json=async p=>JSON.parse(await readFile(p,'utf8'));
+const catalog=await json('source-assets/three/unit-art-v1313.json'),design=await json('design/CORIUM_design_data_v03.json');
+const b=await readFile('source-assets/three/U01-mercer-face-detail.glb');
+const hash=x=>createHash('sha256').update(x).digest('hex');
+test('60 stable prompt IDs, pilot equipment preserved',()=>{const rows=makePrompts(catalog,design);assert.equal(rows.length,60);assert.equal(new Set(rows.map(x=>x.id)).size,60);assert.match(rows.find(x=>x.id==='U01').prompt2D,/shield.*baton/i);assert.match(rows.find(x=>x.id==='B08').prompt2D,/piston/i);assert.match(rows.find(x=>x.id==='A01').prompt2D,/antlers/i);assert(rows.every(x=>/3\.5/.test(x.prompt2D)&&x.model3D==='Tripo H3.1'&&validId(x.id)));});
+test('GLB introspection and digest/approval contract using existing Mercer as fixture only',()=>{const x=inspectGlb(b);assert.equal(x.triangles,18718);const ref=Buffer.from('fixture');const a={id:'U01',sha256:hash(b),provider:'Artlist',model:'Tripo H3.1',quality:'medium',style:'miniature-3.5',reference:'design/references/elite-fullbody/U01.png',referenceSha256:hash(ref),rights:'confirmed',approvedBy:'owner',approvedAt:'2026-12-08T00:00:00Z',height:1.05,headBone:'head'};assert.equal(checkApproval(a,b,ref).id,'U01');assert.throws(()=>checkApproval({...a,sha256:'0'.repeat(64)},b,ref));assert.throws(()=>checkApproval({...a,rights:'unknown'},b,ref));assert.throws(()=>inspectGlb(Buffer.from('not a glb')));});
+test('unapproved candidate is detected, never copied into runtime',async()=>{const root=await mkdtemp(path.join(tmpdir(),'corium-intake-')),dir=path.join(root,'source-assets/three/elites'),out=path.join(root,'output');try{await mkdir(dir,{recursive:true});await writeFile(path.join(dir,'U01.glb'),b);await writeFile(path.join(dir,'approvals.json'),JSON.stringify({schema:1,style:'miniature-3.5',approved:[]}));assert.deepEqual(await stageEliteAssets(root,out,catalog),{candidates:1,approved:[]});assert.deepEqual(await readdir(path.join(out,'elites')),[]);assert.deepEqual((await json(path.join(out,'elite-glb-manifest.json'))).models,[]);}finally{await rm(root,{recursive:true,force:true});}});

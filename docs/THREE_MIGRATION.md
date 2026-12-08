@@ -54,3 +54,7 @@ U01 only: approved face-detail GLB, SHA-256 a1a0ac81512bb6935744fe8629b98fa4bea5
 The previous candidate digest above identified a separately processed GLB which was never committed. On December 8 the owner reviewed the actual Rodin WebGL views and approved proceeding from that source. Artlist generation 01a2536d-35a3-7e5b-bead-2e8be94bac21, original SHA-256 fe27fe3c4a9fb1487eb15b59eea3e86e801a266b683b50f5ab7cf1c5d20cad11. The static source contains 18,718 triangles, three maps and no skin or clips.
 
 Rebuild with `python3 tools/art/rig-mercer.py INPUT.glb source-assets/three/U01-mercer-face-detail.glb`. The script verifies the source digest, reuses the UVs and geometry, downsamples and sharpens the albedo, grounds the 1.05-unit figure, binds the disconnected shield to its gauntlet and writes six clips. Final GLB SHA-256 cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d. The renderer, build and WebGL QA pin this revision. Keep the source-byte and output-byte checks when reusing this pipeline for future portrait-derived assets.
+
+
+## Artlist miniature pipeline (2026-12-08)
+New elite assets use the [Artlist two-stage standard](ELITE_ARTLIST_PIPELINE.md), not procedural character sculpture. Keep the released Mercer pilot and legacy models until per-ID approval. The general loader reads a build-validated manifest, preserves the existing simulation, and lazily replaces approved IDs only. No new model or release is implied by this infrastructure branch.

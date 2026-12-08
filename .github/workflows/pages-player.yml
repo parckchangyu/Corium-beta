@@ -2,7 +2,7 @@
 name: CORIUM Three.js canonical BETA
 on:
   push:
-    branches: [main, 'art/mercer-glb-v1314']
+    branches: [main, 'art/mercer-glb-v1314', 'art/elite-artlist-pipeline']
   workflow_dispatch:
 permissions:
   contents: read

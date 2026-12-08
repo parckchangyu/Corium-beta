@@ -1,5 +1,7 @@
 # CORIUM BETA v1.311 — unit art bible
 
+**Historical only:** superseded for new elite geometry and portraits by [Artlist miniature standard](../docs/ELITE_ARTLIST_PIPELINE.md). Preserve existing illustrated portraits/tokens; no new procedural elite geometry.
+
 The v1.310 roster is the authority: 60 elite IDs, their renamed display names, attack type, roles, exact stats, personal passives, active skills and Korean art briefs. Do not alter balance, IDs, unlocks or PWA storage. The catalog maps every ID individually to authored proportions, face/hair/head equipment, weapon and signature back/side equipment. HP and defense affect armor mass; weapon and skills affect silhouette, equipment and visual action only. No rarity system is introduced.
 
 - UNION (#59CCE9): disciplined navy/cobalt standardized armor with bright cyan ID strips, military tools, varied human face shapes and equipment. Heavy shield, lightweight twin blades, gunner, engineering and support silhouettes differ visibly.

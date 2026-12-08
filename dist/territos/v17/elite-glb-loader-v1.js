@@ -1,0 +1,94 @@
+// Approved external miniature GLBs only. Existing art remains available as compatibility fallback.
+import {loadMercerArt} from './mercer-glb-v1314.js';
+import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
+import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
+const CLIPS=['idle','walk','attack','guard','hit','dodge'];
+const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
+const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
+export function prepareMiniatureMaterial(T,m){
+ // Preserve the supplied texture and baked illumination. MeshBasic/unlit does not become PBR.
+ if(m.isMeshStandardMaterial){m.roughness=.70;m.metalness=Math.min(m.metalness??0,.30);}
+ if(m.map){m.map.magFilter=T.NearestFilter;m.map.minFilter=T.NearestMipmapNearestFilter;m.map.generateMipmaps=true;m.map.anisotropy=1;m.map.needsUpdate=true;}
+ m.needsUpdate=true;
+ return m;
+}
+export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url)){
+ const base=await loadMercerArt(T,catalog,root),r=await fetch(new URL('elite-glb-manifest.json',root),{cache:'no-cache'});
+ if(!r.ok)throw Error('Elite manifest HTTP '+r.status);
+ const manifest=await r.json(),known=new Set(catalog.units.map(u=>u.id));
+ if(manifest.schema!==1||manifest.style!=='miniature-3.5'||!Array.isArray(manifest.models))throw Error('Elite manifest contract');
+ const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
+ for(const m of manifest.models){
+   if(!safeId(m.id)||!known.has(m.id)||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
+   entries.set(m.id,m);
+ }
+ const host=globalThis.frameElement?globalThis.parent:globalThis,bytesCache=host.coriumModelDownloads??=new Map();
+ const geometry=new T.PlaneGeometry(.60,.60);geometry.rotateX(-Math.PI/2);
+ const shadowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;void main(){float a=1.-smoothstep(.08,.50,length(q-.5));gl_FragColor=vec4(.025,.033,.045,a*.30);}'});
+ function releaseAsset(a){
+   const geos=new Set(),mats=new Set(),tex=new Set(),skins=new Set();
+   a.scene.traverse(x=>{if(x.isMesh){geos.add(x.geometry);for(const m of Array.isArray(x.material)?x.material:[x.material]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)tex.add(v);}if(x.isSkinnedMesh)skins.add(x.skeleton);}});
+   for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of tex){t.dispose();t.source?.data?.close?.();}for(const s of skins)s.dispose();
+ }
+ function request(id){
+   const spec=entries.get(id);if(!spec)return Promise.resolve(null);
+   if(records.has(id))return records.get(id).promise;
+   const rec={status:'loading',asset:null,error:null};records.set(id,rec);
+   rec.promise=(async()=>{
+     const url=new URL(spec.file,root);url.searchParams.set('sha',spec.sha256);
+     if(!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
+     const bytes=await bytesCache.get(url.href),a=await new GLTFLoader().parseAsync(bytes.slice(0),new URL('./',url).href);
+     try{
+       const meshes=[],motions=new Map(a.animations.map(c=>[c.name,c]));
+       a.scene.traverse(x=>{if(x.isMesh){for(const m of Array.isArray(x.material)?x.material:[x.material])prepareMiniatureMaterial(T,m);if(x.isSkinnedMesh){meshes.push(x);x.frustumCulled=false;}}});
+       if(!meshes.length||!a.scene.getObjectByName(spec.headBone)||CLIPS.some(n=>!motions.has(n)||motions.get(n).duration<=0))throw Error('Rig/clip mismatch '+id);
+       a.scene.updateMatrixWorld(true);const b=new T.Box3().setFromObject(a.scene,true),size=b.getSize(new T.Vector3());
+       if(!Number.isFinite(size.y)||Math.abs(b.min.y)>.04||Math.abs(size.y-spec.height)>.04)throw Error('Normalized bounds '+id);
+       if(ended){releaseAsset(a);return null;}rec.asset=a;rec.motions=motions;rec.status='ready';return rec;
+     }catch(e){releaseAsset(a);throw e;}
+   })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
+   return rec.promise;
+ }
+ function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:'artlist-miniature-3.5',anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
+ function promote(row,id,rec){
+   if(ended||row._retired||!rec?.asset||row.external)return;
+   const scene=cloneSkeleton(rec.asset.scene),head=scene.getObjectByName(entries.get(id).headBone);
+   const skins=[];scene.traverse(x=>{if(x.isSkinnedMesh){skins.push(x.skeleton);x.frustumCulled=false;}});
+   if(!head||!skins.length)return;
+   base.disposeRow?.(row);row.mercer=null;
+   for(const child of [...row.body.children])if(child!==row.cargo)row.body.remove(child);
+   row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
+   const shadow=new T.Mesh(geometry,shadowMat);shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
+   row.external={scene,skins,shadow,mixer:new T.AnimationMixer(scene),motions:rec.motions,name:null};
+   row.g.userData.unitArt=meta(id);
+ }
+ function instantiate(id,side=0){
+   const row=base.instantiate(id,side);if(!entries.has(id))return row;
+   row.g.userData.unitArt={...row.g.userData.unitArt,requestedExternal:true,modelStatus:'loading'};
+   const rec=records.get(id);
+   if(rec?.status==='ready')promote(row,id,rec);
+   else request(id).then(x=>{if(row._retired||ended)return;if(x)promote(row,id,x);else row.g.userData.unitArt.modelStatus='failed';});
+   return row;
+ }
+ function pose(row,name,t){
+   if(!row.external)return base.pose?.(row,name,t);
+   const x=row.external,c=x.motions.get(name);if(!c)throw Error('Missing elite motion '+name);
+   if(x.name!==name){x.mixer.stopAllAction();x.mixer.clipAction(c).reset().play();x.name=name;}
+   x.mixer.setTime(clipTime(t,c.duration));row.g.userData.unitArt.motion=name;
+ }
+ function animate(row,u,p,time,reduced,showcase,battle){
+   if(!row.external)return base.animate(row,u,p,time,reduced,showcase,battle);
+   row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
+   const strike=time-(u.strike?.at??-Infinity),hit=time-(u.impact?.at??-Infinity),guard=battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard'&&!showcase;
+   const evade=time-((u.deployment==null?null:battle?.skillCues?.findLast(c=>c.effect==='evade'&&c.phase==='release'&&c.caster===u.deployment&&c.side===u.side))?.at??-Infinity);
+   let name='idle',t=0;if(!reduced){if(evade>=0&&evade<.36){name='dodge';t=evade;}else if(hit>=0&&hit<.22){name='hit';t=hit;}else if(strike>=0&&strike<.38){name='attack';t=strike;}else if(p.moving){name='walk';t=time%row.external.motions.get('walk').duration;}else if(guard){name='guard';t=.35;}else t=time%row.external.motions.get('idle').duration;}
+   pose(row,name,t);row.cargo.visible=!!u.carry;row.outline.visible=!showcase;
+ }
+ function disposeRow(row){
+   row._retired=true;if(!row.external)return base.disposeRow?.(row);
+   const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();x.shadow.removeFromParent();row.external=null;
+ }
+ function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}
+ function info(){return [...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}
+ return {...base,instantiate,animate,pose,disposeRow,dispose,info,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
+}
