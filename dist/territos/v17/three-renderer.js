@@ -32,10 +32,10 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan]=await Promise.all([import(new URL('elite-glb-loader-v1.js',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
+      const [{loadEliteArt},unitPlan]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=1319',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
+        try{const mod=await import(new URL('union-carrier.js?v=1319',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM UNION CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
@@ -1107,11 +1107,12 @@ globalThis.CoriumThree=(()=>{
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
       const pixel=e.stage===1&&!e.preview;
-      // A controlled pixel canvas reduces GPU fill by about 56% at DPR 1.
-      // UI, touch positions, and tactical grid use the independent full-size canvas.
-      const artRatio=pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,2,Math.sqrt(2400000/(w*h)));
+      // Keep hand-authored terrain texels, not a low-resolution whole-frame upscale.
+      // Auto uses a Retina-aware pixel budget. Low keeps the older coast optimization.
+      const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
+      const artRatio=low?(pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,1)):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
-      i.canvas.style.imageRendering=pixel?'pixelated':'auto';
+      i.canvas.style.imageRendering=low&&pixel?'pixelated':'auto';
       setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);

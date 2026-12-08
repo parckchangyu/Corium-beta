@@ -54,11 +54,9 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
   state.coriumSpent=[0,0];state.plundered=[0,0];
-  // The first seat of each saved squad belongs to its captain.
+  // Captain identity stays in squadIds[side][0]; all five cards share the opening shuffle.
   for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
-    const otherMembers=pile.splice(1);
-    shuffle(otherMembers,scenario.deckRandom?.[side]);
-    pile.push(...otherMembers);
+    shuffle(pile,scenario.deckRandom?.[side]);
   }
   const hull=state.economy.carrierHP??1600;
   state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];state.hullImpacts=[[],[]];state.hullLossRemainder=[0,0];state.hullOreLost=[0,0];

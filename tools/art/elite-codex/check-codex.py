@@ -23,7 +23,7 @@ try:
   page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("CoriumThree.state().loadState==='ready'")
   # On the home screen the navbar is intentionally hidden; use its visible shortcut.
   page.locator('.homeLinks [data-page="elites"]').click()
-  for uid in ["U01","U13","U20","B01"]:
+  for uid in ["U04","U01","U13","U20","B01"]:
    page.locator(f'[data-elite="{uid}"]').click()
    stage=page.locator("#eliteExhibit");stage.wait_for()
    page.wait_for_function("document.querySelector('#eliteExhibit')?.dataset.modelState==='ready'",timeout=90000)
@@ -40,10 +40,23 @@ try:
    canvas=stage.locator("canvas");bounds=canvas.bounding_box()
    page.mouse.move(bounds["x"]+bounds["width"]*.3,bounds["y"]+bounds["height"]*.5);page.mouse.down();page.mouse.move(bounds["x"]+bounds["width"]*.7,bounds["y"]+bounds["height"]*.5,steps=5);page.mouse.up()
    c=float(stage.get_attribute("data-yaw"));assert abs(c-b)>.1,(b,c)
-   assert stage.locator(".eliteBust").evaluate("im=>im.complete&&im.naturalWidth>0")
-   assert stage.locator("#sheetToken img").evaluate("im=>im.complete&&im.naturalWidth>0")
+   assert page.locator(".eliteDossier .eliteBust,.eliteDossier .eliteIdentityPair,.eliteDossier img.eliteModelFallback").count()==0
+   page.wait_for_function("document.querySelector('#sheetToken img')?.complete&&document.querySelector('#sheetToken img')?.naturalWidth>0")
+   layout=page.evaluate("""()=>{
+     const panel=document.querySelector('#menuPanel');panel.scrollTop=0;
+     const bound=panel.getBoundingClientRect(),box=sel=>document.querySelector(sel).getBoundingClientRect();
+     const rects=Object.fromEntries(['.eliteModelStage','.eliteModelTools','.eliteDossierHeader','#sheetToken','.eliteQuickStats','.eliteDossierActions'].map(sel=>{const q=box(sel);return [sel,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height}]}));
+     for(const [k,q] of Object.entries(rects))if(q.left<bound.left-2||q.right>bound.right+2||q.top<bound.top-2||q.bottom>bound.bottom+3)throw Error('Dossier clipped '+k+' '+JSON.stringify({q,bound}));
+     if(rects['.eliteModelStage'].height<150||rects['.eliteModelStage'].right>rects['.eliteDossierHeader'].left+1)throw Error('Dossier model/info collision');
+     if(document.querySelectorAll('.eliteQuickStats>div').length!==6)throw Error('Missing basic stats');
+     return rects;
+   }""")
+   page.locator("#sheetToken").click()
+   page.wait_for_function("document.querySelector('#recruitOverlay')?.classList.contains('open')")
+   page.evaluate("closeToken()")
+   page.wait_for_function("!document.querySelector('#recruitOverlay').classList.contains('open')")
    page.screenshot(path=str(out/f"{uid}-dossier.png"))
-   report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"portrait":True,"token":True}
+   report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"portraitInDossier":False,"token":True,"layout":layout}
    page.locator("#sheetBack").click();assert page.locator("#eliteExhibit canvas").count()==0
   assert not errors,errors;browser.close()
  report["passed"]=True

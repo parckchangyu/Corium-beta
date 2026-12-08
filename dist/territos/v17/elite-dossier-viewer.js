@@ -1,6 +1,6 @@
 // Elite dossier: actual field models, never a second character mesh.
 import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js';
+import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?v=1319';
 const root=new URL('../../assets/three/',import.meta.url);
 let current=null;
 const tau=2*Math.PI,initial=.32;
@@ -22,7 +22,7 @@ export async function mount(host,id){
  v.observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  host.querySelector('[data-model-left]').onclick=()=>{v.auto=false;v.yaw-=Math.PI/4;update()};
  host.querySelector('[data-model-right]').onclick=()=>{v.auto=false;v.yaw+=Math.PI/4;update()};
- host.querySelector('[data-model-reset]').onclick=()=>{v.auto=false;v.yaw=initial;update()};
+ host.querySelector('[data-model-reset]').onclick=()=>{v.auto=false;v.yaw=0;update()};
  host.querySelector('[data-model-auto]').onclick=()=>{v.auto=!v.auto;update()};
  update();
  try{
@@ -43,14 +43,16 @@ export async function mount(host,id){
   if(!Number.isFinite(size.y)||size.y<=0)throw Error('Invalid model bounds');
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});v.renderer=renderer;v.canvas=renderer.domElement;
   renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));v.canvas.setAttribute('aria-label',id+' 360도 모델');v.canvas.tabIndex=0;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));v.canvas.setAttribute('aria-label',id+' 360도 모델');v.canvas.tabIndex=0;
   stage.appendChild(v.canvas);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,50);
   const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLight(0xfff3dc,2.65),rim=new T.DirectionalLight(0x97b8ef,.65);
   key.position.set(-6,12,8);rim.position.set(5,5,-8);scene.add(hemi,key,rim,row.g);
-  const radius=Math.max(size.y*.64,Math.hypot(size.x,size.z)*.64,.42);
+  const orbitTilt=Math.atan2(.65,2.9),widthEnvelope=Math.hypot(size.x,size.z);
+  // Fit the complete rotating silhouette, not the widest square canvas.
   function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),a=w/h;
-   const half=radius/Math.min(a,1);camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
+   const half=Math.max(.36,(size.y*Math.cos(orbitTilt)+widthEnvelope*Math.sin(orbitTilt))*.58,widthEnvelope*.58/a);
+   camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
   v.resize=new ResizeObserver(resize);v.resize.observe(stage);resize();
   v.canvas.addEventListener('pointerdown',e=>{v.auto=false;v.drag={x:e.clientX,yaw:v.yaw};v.canvas.setPointerCapture(e.pointerId);update()});
   v.canvas.addEventListener('pointermove',e=>{if(!v.drag)return;v.yaw=v.drag.yaw+(e.clientX-v.drag.x)*.014;update()});
@@ -61,13 +63,13 @@ export async function mount(host,id){
    if(!document.hidden){
     const dt=Math.min(.05,(now-(v.last||now))/1000);
     if(v.auto){v.yaw=(v.yaw+dt*.48)%tau;update()}
-    camera.position.copy(center).add(new T.Vector3(2.9*Math.sin(v.yaw),.9,2.9*Math.cos(v.yaw)));camera.lookAt(center);
+    camera.position.copy(center).add(new T.Vector3(2.9*Math.sin(v.yaw),.65,2.9*Math.cos(v.yaw)));camera.lookAt(center);
     renderer.render(scene,camera);
    }
    v.last=now;v.raf=requestAnimationFrame(render);
   };
   host.dataset.modelState='ready';host.dataset.modelKind=entry?'external':'legacy';host.dataset.modelSha=entry?.sha256||'';
-  status.textContent=entry?'실제 전투 모델 · 360°':'기존 전투 모델 · 360°';stage.classList.add('ready');v.raf=requestAnimationFrame(render);
- }catch(err){if(!v.closed){host.dataset.modelState='failed';status.textContent='모델을 불러오지 못했습니다. 포트레이트는 계속 확인할 수 있습니다.';console.warn('[Elite viewer]',err);release(v)}}
+  status.textContent=entry?'실제 전투 모델':'기존 전투 모델';stage.classList.add('ready');v.raf=requestAnimationFrame(render);
+ }catch(err){if(!v.closed){host.dataset.modelState='failed';status.textContent='모델을 불러오지 못했습니다.';console.warn('[Elite viewer]',err);release(v)}}
 }
 addEventListener('pagehide',close);

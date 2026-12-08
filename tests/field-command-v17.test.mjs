@@ -1834,14 +1834,28 @@ test('both seats launch with five distinct squad members across factions and mat
   }
 });
 
-test('the five-seat captain survives squad switches and occupies one normal opening token on both sides',()=>{
+test('captain identity survives squad switches but every five-seat opening pair is equally eligible',()=>{
   const db=storage(),session=storage(),r=engine(db,session);
   assert.ok(r("selectSquadCaptain('U17')&&!selectSquadCaptain('U02')&&deck.join()==='U17,U06,U10,U15,U01'"));
   r("selectPreset(2);selectSquadCaptain('U15');selectPreset(1)");
   const boot=engine(db,session);
-  for(const mode of ['campaign','duel'])for(const n of [1,20])for(const random of [0,.35,.99]){
-    boot(`stage=${n};start({mode:'${mode}',enemyDeck:['A12','A01','A07','A11','A17'],deckRandom:[()=>${random},()=>${random}]})`);
-    assert.ok(boot("state.hand[0]==='U17'&&state.enemyHand[0]==='A12'&&state.captains.length===0&&state.hand.length===2&&state.enemyHand.length===2&&state.library.length===3"));
+  for(const mode of ['campaign','duel'])for(const n of [1,20]){
+    const pairCounts=[new Map(),new Map()],captainDraws=[0,0];
+    // Exhaust every equally likely branch of Fisher-Yates, 5! permutations.
+    for(let j4=0;j4<5;j4++)for(let j3=0;j3<4;j3++)for(let j2=0;j2<3;j2++)for(let j1=0;j1<2;j1++){
+      const rolls=[(j4+.5)/5,(j3+.5)/4,(j2+.5)/3,(j1+.5)/2];
+      boot(`stage=${n};start({mode:'${mode}',openingFunds:[2000,2000],enemyDeck:['A12','A01','A07','A11','A17'],deckRandom:[(()=>{const a=${JSON.stringify(rolls)};return ()=>a.shift()})(),(()=>{const a=${JSON.stringify(rolls)};return ()=>a.shift()})()]})`);
+      const s=JSON.parse(boot('JSON.stringify({hands:[state.hand,state.enemyHand],libraries:[state.library,state.enemyLibrary],squads:state.squadIds,live:state.captains.length})'));
+      assert.equal(s.live,0);assert.equal(s.squads[0][0],'U17');assert.equal(s.squads[1][0],'A12');
+      for(const side of [0,1]){
+        assert.equal(s.hands[side].length,2);assert.equal(s.libraries[side].length,3);
+        assert.deepEqual([...s.hands[side],...s.libraries[side]].sort(),[...s.squads[side]].sort());
+        const key=s.hands[side].slice().sort().join(',');pairCounts[side].set(key,(pairCounts[side].get(key)||0)+1);
+        captainDraws[side]+=Number(s.hands[side].includes(s.squads[side][0]));
+      }
+    }
+    for(const count of pairCounts){assert.equal(count.size,10);assert.ok([...count.values()].every(n=>n===12))}
+    assert.deepEqual(captainDraws,[48,48]);
   }
   boot("selectPreset(2)");assert.equal(boot("deck[0]"),'U15');
 });
@@ -1977,7 +1991,7 @@ test('evasion revalidates occupancy, bounds, control and orientation and preserv
 });
 test('a deployed captain can die in either seat or simultaneously without ending the battle',()=>{
   for(const side of [0,1,2]){
-    const r=engine();r(`startBase({mode:'duel',openingFunds:[1700,1700]});state.troops=[];state.obstacles=[];state.mines=[];
+    const r=engine();r(`startBase({mode:'duel',openingFunds:[1700,1700],deckRandom:[()=>.999,()=>.999]});state.troops=[];state.obstacles=[];state.mines=[];
       const captain=(s)=>{const id=state.squadIds[s][0];deployElite(s,id,border(state.site[s])[0]);return state.captains.at(-1)};
       const a=captain(0),b=captain(1);a.x=3;a.y=3;b.x=4;b.y=3;const hit=(s,t)=>({source:s,target:t,damage:9999,cue:'shot'});
       const member=makeCaptain('B11',0,2,3);state.captains.push(member);settleHits([hit(b,member)])`);
@@ -1988,7 +2002,7 @@ test('a deployed captain can die in either seat or simultaneously without ending
     const clock=r('state.elapsed');r('tick(.05)');assert.ok(r('state.elapsed')>clock);
     assert.equal(r('state.winner'),null);
   }
-  const r=engine();r("startBase({openingFunds:[1600,1600]});const id=state.squadIds[0][0];deployElite(0,id,border(0)[0]);const a=state.captains.at(-1)");
+  const r=engine();r("startBase({openingFunds:[1600,1600],deckRandom:[()=>.999,()=>.999]});const id=state.squadIds[0][0];deployElite(0,id,border(0)[0]);const a=state.captains.at(-1)");
   assert.ok(r("withdrawElite(0,a)&&state.winner===null&&!state.captainLoss"));
 });
 test('two evaders cannot claim one tile and stepping into a live mine still settles damage',()=>{
@@ -2006,7 +2020,7 @@ test('a reacting captain with a finished command uses the same manual rule to le
   r('state.elapsed+=1;SeasonActives.ai()');assert.equal(r('state.skillMetrics.C09.casts'),1);
 });
 test('a lethal basin pulse can kill both captains without preventing the next command',()=>{
-  const r=engine();r(`stage=16;startBase({openingFunds:[1200,1200]});state.troops=[];state.mines=[];state.obstacles=[];
+  const r=engine();r(`stage=16;startBase({openingFunds:[1200,1200],deckRandom:[()=>.999,()=>.999]});state.troops=[];state.mines=[];state.obstacles=[];
     for(const side of [0,1]){deployElite(side,state.squadIds[side][0],border(state.site[side])[0]);
       Object.assign(state.captains.at(-1),{x:3+side,y:3,curhp:1,personalPassives:[]})}
     state.skillSides=[];phaseAction();state.environment.warning={x:3,y:3,size:2};state.time=15;tick(.05)`);

@@ -25,8 +25,9 @@ jobs:
           package-manager-cache: false
       - name: Verify original gameplay code, approved roster adjustments and regression tests
         run: |
-          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/battle-v15.js dist/territos/factions dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
+          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/factions dist/territos/v17/season.js dist/territos/v17/tactics.js tools/lab/sim.mjs
           node tools/verify-three-roster.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
+          node tools/verify-opening-rule.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           npm test
       - name: Verify the permanently tracked Blender native meshes and source grid
         run: |
@@ -137,7 +138,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1318-identity-and-carrier-evidence
+          name: v1319-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -216,7 +217,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.318'
+          test "$(jq -r .version "$review/three-build.json")" = '1.319'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           test "$(jq -r '.models|length' "$review/assets/three/elite-glb-manifest.json")" = 20
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -258,7 +259,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.318'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.319'
           test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5'
           printf '%s  %s\n' 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
