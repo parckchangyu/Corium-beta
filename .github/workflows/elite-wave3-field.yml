@@ -1,0 +1,109 @@
+name: CORIUM v1.318 wave 3 field and all-20 heading QA
+on:
+  push:
+    branches: ['art/elite-wave3-v1318']
+    paths: ['tools/art/elite-wave3/check-*.py','tools/art/elite-wave3/prepare-player.py','.github/workflows/elite-wave3-field.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corium-wave3-field
+  cancel-in-progress: true
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require successful wave 3 rig and v1.317 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run watch 48040085501 --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
+          gh run watch 48039215518 --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
+      - name: Assemble exact verified player and isolated new candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-wave3-review"
+          mkdir -p "$review" "$RUNNER_TEMP/candidates"
+          gh run download 48039215518 --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
+          test "$(jq -r .version "$review/three-build.json")" = '1.317'
+          test "$(jq -r .source "$review/three-build.json")" = '3a108c62190667e1aad1e16ddfa702653ef021b3'
+          for unit in U13 U14 U15 U16 U17 U18 U19 U20; do
+            gh run download 48040085501 --repo "$GITHUB_REPOSITORY" --name "$unit-wave3-rig" --dir "$RUNNER_TEMP/candidates/$unit"
+          done
+          python3 tools/art/elite-wave3/prepare-player.py "$review" "$RUNNER_TEMP/candidates" source-assets/three/elite-wave3-intake
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wave3-isolated-player
+          path: ${{ runner.temp }}/three-wave3-review/
+          include-hidden-files: true
+          retention-days: 14
+  field:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: [U13,U14,U15,U16,U17,U18,U19,U20]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify real battle events on candidate player
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-wave3-review"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name wave3-isolated-player --dir "$review"
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install --disable-pip-version-check playwright==1.56.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/qa/bin/python" tools/art/elite-wave3/check-field.py "$review" "$RUNNER_TEMP/evidence" "$UNIT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.unit }}-wave3-field-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+          retention-days: 14
+  facing:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify 20 elite models across all random opposing carrier positions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ matrix.site }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-wave3-review"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name wave3-isolated-player --dir "$review"
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install --disable-pip-version-check playwright==1.56.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/qa/bin/python" tools/art/elite-wave3/check-deployment-facing.py "$review" "$RUNNER_TEMP/evidence" "$SITE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wave3-site-${{ matrix.site }}-facing
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+          retention-days: 14
