@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 site,out=map(lambda p:Path(p).resolve(),sys.argv[1:3])
 out.mkdir(parents=True,exist_ok=True)
 unit=sys.argv[3]
-assert unit in {f"U{i:02d}" for i in range(1,13)}
+assert unit in {f"U{i:02d}" for i in range(1,21)}
 assert site.name=="three-batch-review", "Candidate QA must use disposable player"
 manifest=site/"assets/three/elite-glb-manifest.json"
 cfg=json.loads(manifest.read_text())
@@ -86,6 +86,7 @@ try:
           if(!spec)throw Error('No union medic');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
           if(!FieldAbilities.playerSkill(0,medic,a,'C06'))throw Error('C06');requireMotion('heal');
+          state.captains=state.captains.filter(u=>u!==medic);paint();
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
           // Controlled terminal snapshots: observe actual renderer lifetimes
           // independently of an entire match's damage and recall eligibility.

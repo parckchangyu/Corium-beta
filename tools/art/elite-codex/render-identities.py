@@ -1,0 +1,88 @@
+"""Render face portraits and faction tokens from exact approved GLBs; no generative redraw."""
+import sys,json,base64,hashlib,threading
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from io import BytesIO
+import numpy as np
+from PIL import Image,ImageOps,ImageDraw,ImageChops,ImageFilter,ImageFont
+from playwright.sync_api import sync_playwright
+root,out=map(lambda p:Path(p).resolve(),sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
+asset=root/"assets/three";manifest=json.loads((asset/"elite-glb-manifest.json").read_text());entries=manifest["models"]
+assert len(entries)==20 and {m["id"] for m in entries}=={f"U{i:02d}" for i in range(1,21)}
+portraits=root/"territos/v17/portraits";compat=root/"territos/v16/portraits";tokens=root/"territos/v17/tokens"
+compat.mkdir(parents=True,exist_ok=True)
+sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+protected={p:sha(p) for d in (portraits,tokens) for p in d.glob("*.webp") if p.stem not in {m["id"] for m in entries}}
+back=Image.open(tokens/"union-back.webp").convert("RGBA")
+preview=root/"_elite-identity-build.html";preview.write_text((Path(__file__).parent/"identity-render.html").read_text(),encoding="utf8")
+class Quiet(SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+ def handle(self):
+  try:super().handle()
+  except (ConnectionResetError,BrokenPipeError):pass
+server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root)));threading.Thread(target=server.serve_forever,daemon=True).start()
+def decode(s):
+ im=Image.open(BytesIO(base64.b64decode(s))).convert("RGBA")
+ assert im.size==(512,512) and im.getchannel("A").getbbox()
+ assert np.count_nonzero(np.asarray(im.getchannel("A")))>10000
+ return im
+def portrait(raw):
+ y,x=np.mgrid[:512,:512];t=np.clip(1-np.sqrt(((x-256)/350)**2+((y-196)/365)**2),0,1)
+ a=(np.array([10,22,36])*(1-t[...,None])+np.array([43,84,109])*t[...,None]).astype(np.uint8)
+ b=Image.fromarray(a,"RGB").convert("RGBA")
+ shadow=Image.new("RGBA",raw.size,(4,8,12,0));shadow.putalpha(raw.getchannel("A").filter(ImageFilter.GaussianBlur(5)).point(lambda n:int(n*.55)))
+ b.alpha_composite(shadow,(5,5));b.alpha_composite(raw)
+ d=ImageDraw.Draw(b);d.line([(18,56),(18,18),(56,18)],fill=(89,204,233),width=2);d.line([(456,494),(494,494),(494,456)],fill=(89,204,233),width=2)
+ return b.convert("RGB").resize((256,256),Image.Resampling.LANCZOS)
+def token(raw):
+ template=ImageOps.mirror(back).resize((448,448),Image.Resampling.LANCZOS)
+ mask=Image.new("L",(448,448));ImageDraw.Draw(mask).polygon([(130,152),(162,150),(177,134),(181,114),(282,114),(317,146),(317,347),(280,380),(161,380),(130,349)],fill=255)
+ src=raw.resize((267,267),Image.Resampling.LANCZOS)
+ lum=ImageOps.autocontrast(ImageOps.grayscale(src),cutoff=1)
+ tinted=ImageOps.colorize(lum,"#162c3d","#d1e7e6",mid="#8ba8b4").convert("RGBA");tinted.putalpha(src.getchannel("A"))
+ relief=Image.new("RGBA",template.size);relief.alpha_composite(tinted,(90,115))
+ alpha=ImageChops.multiply(relief.getchannel("A"),mask);relief.putalpha(alpha)
+ shadow=Image.new("RGBA",template.size,(8,9,7,0));shadow.putalpha(alpha.filter(ImageFilter.MaxFilter(3)).point(lambda v:int(v*.42)))
+ template.alpha_composite(shadow,(1,2));template.alpha_composite(relief);return template
+report={"schema":1,"render":"actual approved GLB geometry, source-preserving texture; no AI redraw","units":{},"passed":False}
+sheet=Image.new("RGB",(1200,1250),(17,28,38));d=ImageDraw.Draw(sheet);font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",16)
+try:
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+  page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+  page.goto(f"http://127.0.0.1:{server.server_port}/{preview.name}");page.wait_for_function("window.ready===true",timeout=90000)
+  for index,e in enumerate(sorted(entries,key=lambda m:m["id"])):
+   uid=e["id"];r=page.evaluate("id=>capture(id)",uid);assert r["sha256"]==e["sha256"]
+   raw=decode(r["portrait"]);full=decode(r["full"]);face=portrait(raw);tok=token(raw)
+   pp=portraits/(uid+".webp");tp=tokens/(uid+".webp");face.save(pp,"WEBP",quality=95,method=6);tok.save(tp,"WEBP",lossless=True,method=5)
+   (compat/(uid+".webp")).write_bytes(pp.read_bytes())
+   assert face.size==(256,256) and tok.size==(448,448)
+   report["units"][uid]={"modelSha256":r["sha256"],"portraitSha256":sha(pp),"tokenSha256":sha(tp),"head":r["head"],"bounds":r["bounds"]}
+   x=(index%4)*300;y=(index//4)*250;d.rectangle((x+4,y+4,x+296,y+246),fill=(26,42,54))
+   d.text((x+10,y+10),uid,font=font,fill=(214,230,239))
+   full=full.resize((145,145),Image.Resampling.LANCZOS);sheet.paste(full,(x+4,y+42),full)
+   sheet.paste(face.resize((112,112),Image.Resampling.LANCZOS),(x+155,y+24))
+   tok=tok.resize((103,103),Image.Resampling.LANCZOS);sheet.paste(tok,(x+158,y+139),tok)
+  assert not errors,errors;browser.close()
+ assert all(sha(p)==v for p,v in protected.items()),"Changed non-wave3 identity assets"
+ assert len({v["portraitSha256"] for v in report["units"].values()})==20
+ assert len({v["tokenSha256"] for v in report["units"].values()})==20
+ report["passed"]=True;sheet.save(out/"union-20-model-portrait-token.png")
+ (asset/"elite-identity-manifest.json").write_text(json.dumps(report,indent=2)+"\n")
+ # Refresh art provenance if the compatibility render already produced a report.
+ p=asset/"unit-art-manifest-v1313.json"
+ if p.exists():
+  art=json.loads(p.read_text())
+  for uid,r in report["units"].items():
+   art["units"][uid].update(portraitHash=r["portraitSha256"],tokenHash=r["tokenSha256"],portraitStyle="actual-glb-bust",tokenStyle="actual-glb-relief",identityModelSha256=r["modelSha256"])
+  p.write_text(json.dumps(art,ensure_ascii=False,indent=2)+"\n")
+ build=root/"three-build.json"
+ if build.exists():
+  j=json.loads(build.read_text());j["portraitStyle"]="actual-glb-bust for Union U01-U20; legacy elsewhere";j["tokenStyle"]="actual-glb-relief for Union U01-U20; legacy elsewhere";j["eliteIdentityManifestHash"]=sha(asset/"elite-identity-manifest.json")
+  if "unitArtAssets" in j and p.exists():j["unitArtAssets"].update(manifestHash=sha(p),portraitStyle=j["portraitStyle"],tokenStyle=j["tokenStyle"])
+  build.write_text(json.dumps(j,ensure_ascii=False,indent=2)+"\n")
+finally:
+ server.shutdown();preview.unlink(missing_ok=True)
+ (out/"identity-render-report.json").write_text(json.dumps(report,indent=2)+"\n")
+print("20 model-matched portraits and token faces rendered; other factions and token backs preserved")
