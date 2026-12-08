@@ -43,7 +43,7 @@ function attachBattle(input){
  const nativeDeployCost=deployCost;
  deployCost=function(side,id){
   const base=scenario.effective[side]?.[id]?.cost;
-  return base==null?nativeDeployCost(side,id):state.withdrawals[side][id]?.discount?roundEliteCost(base*CFG.redeployRate):base;
+  return base==null?nativeDeployCost(side,id):state.withdrawals[side][id]?.discount?roundEliteCost(roundEliteCost(base)*CFG.redeployRate):roundEliteCost(base);
  };
  // Existing factory must receive the deployment seat to support mirror matches.
  start({mode:scenario.mode==='friend_match'?'duel':scenario.mode,teams:scenario.teams,enemyDeck:scenario.decks[1],sites:scenario.sites,environmentSeed:scenario.seed,deckRandom:scenario.deckSeeds.map(seeded),skillSides:aiSeats,campaignDifficulty:scenario.mode==='campaign',tacticalStudy:true,economy:scenario.economy});
@@ -90,9 +90,24 @@ function attachBattle(input){
    default:return false;
   }
  }
+ function canonicalCommand(c){
+  if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.type!=='string')return null;
+  const fieldSets={ready:['value'],deploy:['eliteId','cell'],produce:[],upgrade:['index'],mine:['index','enabled'],move:['unit','cell'],attack:['unit','cell'],'attack-carrier':['unit'],guard:['unit'],withdraw:['unit'],cancel:['unit','command'],skill:['unit','skill','cell','target']};
+  if(!Object.hasOwn(fieldSets,c.type)||Object.keys(c).some(k=>k!=='type'&&!fieldSets[c.type].includes(k)))return null;
+  if(Object.hasOwn(c,'cell')&&(!cell(c.cell)||Object.keys(c.cell).sort().join(',')!=='x,y'))return null;
+  if(Object.hasOwn(c,'unit')&&(!Number.isSafeInteger(c.unit)||c.unit<=0))return null;
+  if(Object.hasOwn(c,'target')){
+   const t=c.target;
+   if(!t||!Number.isSafeInteger(t.serial)||t.serial<0||!(t.kind==='elite'&&Object.keys(t).sort().join(',')==='kind,serial'||t.kind==='trooper'&&[0,1].includes(t.seat)&&Object.keys(t).sort().join(',')==='kind,seat,serial'))return null;
+  }
+  const out={type:c.type};
+  for(const k of fieldSets[c.type])if(Object.hasOwn(c,k))out[k]=k==='cell'?point(c.cell):k==='target'?(c.target.kind==='elite'?{kind:'elite',serial:c.target.serial}:{kind:'trooper',seat:c.target.seat,serial:c.target.serial}):c[k];
+  return out;
+ }
  function apply(seat,seq,c){
   if(![0,1].includes(seat)||aiSeats.includes(seat))return {ok:false,error:'invalid_seat'};
   if(!Number.isSafeInteger(seq)||seq<1)return {ok:false,error:'invalid_sequence'};
+  c=canonicalCommand(c);if(!c)return {ok:false,error:'invalid_command_shape'};
   const serialized=JSON.stringify(c);
   if(seq===nextSeq[seat]-1&&last[seat]?.serialized===serialized)return {...last[seat].result,duplicate:true};
   if(seq!==nextSeq[seat])return {ok:false,error:'sequence_conflict',expected:nextSeq[seat]};
@@ -140,7 +155,7 @@ const patchNative=(src)=>{
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function createBattleSession(input,{engineDir=shippedDist,resolveGrowth}={}){
  const roster=readRoster(engineDir),scenario=normalizeScenario(input,roster,resolveGrowth);
- const engineVersion=engineSignature(engineDir),balanceVersion=digest({roster,economy:scenario.economy??null});
+ const engineVersion=digest({native:engineSignature(engineDir),adapter:attachBattle.toString(),normalizer:normalizeScenario.toString(),patch:patchNative.toString()}),balanceVersion=digest({roster,economy:scenario.economy??null});
  const native=patchNative(engineFiles.map(file=>readFileSync(path.join(engineDir,file),'utf8')).join('\n;\n'));
  const code=`(function(input){const UNITS=JSON.parse(input.units);function renderMenu(){} function updateHUD(){} function uiSound(){} const globalThis={CORIUM_RELEASE:input.release};${seeded.toString()}\n${native}\n${attachBattle.toString()}\nreturn attachBattle(input);})`;
  const el={classList:{add(){},remove(){}},addEventListener(){},getContext(){return {}},style:{}};
@@ -154,6 +169,21 @@ export function createBattleSession(input,{engineDir=shippedDist,resolveGrowth}=
    view:seat=>clone(core.view(seat)),
    result:()=>clone(core.result()),
    history:()=>clone(core.history()),
-   checkpoint:()=>{const data=clone(core.checkpoint());return {data,hash:digest(data)}}
+   checkpoint:()=>{const data=clone(core.checkpoint());return {data,hash:digest(data)}},
+   replayRecord:()=>({scenario:clone(scenario),engineVersion,balanceVersion,tick:core.result().tick,events:clone(core.history()),checkpointHash:digest(clone(core.checkpoint()))})
  };
+}
+
+// Only trusted, archived records may be replayed. Never accept this as a public command.
+export function replayBattle(record,{engineDir=shippedDist}={}){
+ const {scenario,events,tick,engineVersion,balanceVersion,checkpointHash}=record;
+ if(!Number.isSafeInteger(tick)||tick<0||tick>100000||!Array.isArray(events)||events.length>100000)throw Error('invalid_replay');
+ const battle=createBattleSession(scenario,{engineDir,resolveGrowth:(unit,growth,seat)=>scenario.effective[seat][unit.id]});
+ if(battle.engineVersion!==engineVersion||battle.balanceVersion!==balanceVersion)throw Error('replay_version_mismatch');
+ let at=0;
+ const advanceTo=goal=>{if(!Number.isSafeInteger(goal)||goal<at||goal>tick)throw Error('invalid_replay_tick');while(at<goal){const next=Math.min(1200,goal-at);const result=battle.advance(next);if(result.tick!==at+next)throw Error('replay_finished_early');at=result.tick}};
+ for(const e of events){advanceTo(e.tick);if(!battle.apply(e.seat,e.seq,e.command).ok)throw Error('replay_command_rejected')}
+ advanceTo(tick);
+ if(battle.checkpoint().hash!==checkpointHash)throw Error('replay_checkpoint_mismatch');
+ return battle;
 }
