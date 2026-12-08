@@ -37,7 +37,7 @@ try:
     selection=b;b.mode='move';pointer.preview=null;cam={...defaultBattleCamera(),zoom:1.42,dx:0,dy:0};
     TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
   }""")
-  page.wait_for_function("""()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);const a=CoriumThree.commandArtInfo();return a?.ghosts.some(g=>g.id==='U01'&&g.visible&&g.external&&g.styled)&&a.selected.some(s=>s.id==='U04'&&s.materialMeshes>0)}""",timeout=90000)
+  page.wait_for_function("""()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);const a=CoriumThree.commandArtInfo();return a?.ghosts.some(g=>g.id==='U01'&&g.visible&&g.external&&g.styled)&&a.selected.some(s=>s.id==='U04'&&s.materialMeshes===0&&s.outlineOnly&&CoriumThree.pixelLayerInfo()?.outlined===1)}""",timeout=90000)
   def snapshot():
    return page.evaluate("""()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return {art:CoriumThree.commandArtInfo(),orders:TerritosWorld.commandVisualInfo(),actors:CoriumThree.actorInfo(),pixel:CoriumThree.pixelLayerInfo(),mode:CoriumThree.state().mode}}""")
   data=snapshot();report["otherSelected"]=data
@@ -50,7 +50,7 @@ try:
   assert len(data["art"]["ghosts"])==1
   ghost=data["art"]["ghosts"][0];assert ghost["destination"]=={"x":2,"y":4} and ghost["opacity"]==.30 and ghost["visible"] and ghost["external"]
   assert ghost["signature"]==next(m["sha256"][:16] for m in manifest["models"] if m["id"]=="U01")
-  assert len(data["art"]["selected"])==1 and data["art"]["selected"][0]["id"]=="U04" and data["art"]["selected"][0]["materialMeshes"]>0
+  assert len(data["art"]["selected"])==1 and data["art"]["selected"][0]["id"]=="U04" and data["art"]["selected"][0]["materialMeshes"]==0 and data["art"]["selected"][0]["outlineOnly"] and data["pixel"]["outlined"]==1
   assert len(data["actors"])==3,"Ghost must not enter the real actor map"
   page.screenshot(path=str(out/"command-other-selected.png"))
   page.evaluate("()=>{selection.mode=null;selection=state.captains[0];selection.mode='attack';pointer.preview=null;}")
@@ -60,8 +60,8 @@ try:
   page.screenshot(path=str(out/"command-owner-selected.png"))
   page.evaluate("()=>{state.pause=false;cancelCommand(state.captains[0],'move');cancelCommand(state.captains[0],'attack');state.pause=true;selection.mode=null;selection=null;}")
   data=snapshot();report["cancelled"]=data
-  assert not data["art"]["ghosts"] and not data["art"]["selected"] and not data["orders"]["attackLines"] and not data["orders"]["moveLines"]
+  assert not data["art"]["ghosts"] and not data["art"]["selected"] and not data["orders"]["attackLines"] and not data["orders"]["moveLines"] and data["pixel"]["outlined"]==0
   assert not errors,errors;report["passed"]=True;browser.close()
 finally:
  srv.shutdown();(out/"command-art-report.json").write_text(json.dumps(report,indent=2)+"\n")
-print("Actual GLB ghost, line-only reservations, selected-body material and cancellation verified")
+print("Actual GLB ghost, line-only reservations, outline-only selection and cancellation verified")

@@ -58,7 +58,7 @@ try:
     }""")
     report["pixelActorLayer"]=page.evaluate("""()=>{
       const p=CoriumThree.pixelLayerInfo();
-      if(!p||p.mode!=='selective-nearest-depth'||p.frames<1||p.scope.join(',')!=='elite,trooper,carrier'||p.terrain||p.ui||p.width>=p.world[0]||p.height>=p.world[1])throw Error('Selective pixel pass '+JSON.stringify(p));
+      if(!p||p.mode!=='selective-nearest-depth'||p.frames<1||p.scope.join(',')!=='elite,trooper,carrier'||p.terrain||p.ui||p.width>=p.world[0]||p.height>=p.world[1]||p.ratio<.85||p.ratio>.89||p.luminanceBands!==20||p.selectionStyle!=='silhouette-only')throw Error('Selective pixel pass '+JSON.stringify(p));
       const actors=CoriumThree.unitHudInfo();if(actors.length<6)throw Error('Missing troop HUD');
       for(const h of actors.filter(x=>!x.hidden)){
         if(h.rect.bottom>h.body.top-3.9)throw Error('HUD intersects actor body '+JSON.stringify(h));

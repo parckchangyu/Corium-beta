@@ -1119,36 +1119,15 @@ globalThis.CoriumThree=(()=>{
   }
   // Per-actor selection materials: the rest of the faction and the GLB
   // source material remain untouched. No new geometry or gameplay state.
-  function clearModelSelection(row){
-    if(!row.selectionStyle)return;
-    for(const item of row.selectionStyle){item.mesh.material=item.original;for(const m of item.clones)m.dispose()}
-    row.selectionStyle=null;
-  }
+  // Selection is a separate screen-space silhouette; never tint the body.
+  function clearModelSelection(row){row.selected=false;}
   function updateModelSelection(row,on,side){
-    if(on&&!row.selectionStyle){
-      row.selectionStyle=[];
-      row.body.traverseVisible(mesh=>{
-        if(!mesh.isMesh||mesh===row.cargo)return;
-        const original=mesh.material,clones=(Array.isArray(original)?original:[original]).map(m=>{
-          const copy=m.clone();
-          if(copy.isMeshBasicMaterial||copy.isMeshStandardMaterial){
-            copy.onBeforeCompile=shader=>{
-              const rim=copy.isMeshStandardMaterial?'float coriumRim=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),2.0);outgoingLight+=vec3(0.19,0.30,0.065)*coriumRim;':'';
-              shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight*1.28,vec3(0.56,0.86,0.31),0.20);'+rim+'\n#include <opaque_fragment>');
-            };
-            copy.customProgramCacheKey=()=>copy.type+'-corium-selected-v1320';
-          }
-          styledActorMaterials.add(copy);copy.needsUpdate=true;return copy;
-        });
-        mesh.material=Array.isArray(original)?clones:clones[0];row.selectionStyle.push({mesh,original,clones});
-      });
-    }else if(!on)clearModelSelection(row);
-    if(row.outline){
-      row.outline.material.color.setHex(on?0xdcffa5:side?0xff9178:0x7ce6ef);
-      row.outline.material.opacity=on?.96:.72;
-      row.outline.scale.set(on?.30:.205,on?.30:.205,.060);
-    }
     row.selected=!!on;
+    if(row.outline){
+      row.outline.material.color.setHex(side?0xff9178:0x7ce6ef);
+      row.outline.material.opacity=.72;
+      row.outline.scale.set(.205,.205,.060);
+    }
   }
   function disposeGhost(row){unitArt.disposeRow?.(row);freeObject(row.g);}
   function clearPlanGhosts(i){for(const row of i.planGhosts.values())disposeGhost(row);i.planGhosts.clear();}
@@ -1189,7 +1168,7 @@ globalThis.CoriumThree=(()=>{
   }
   function commandArtInfo(){
     const i=last;if(!i)return null;
-    return {selected:[...i.actorsByUnit].filter(([u,row])=>row.selected).map(([u,row])=>({id:u.id,side:u.side,materialMeshes:row.selectionStyle?.length||0,visible:row.g.visible})),
+    return {selected:[...i.actorsByUnit].filter(([u,row])=>row.selected).map(([u,row])=>({id:u.id,side:u.side,materialMeshes:0,outlineOnly:true,visible:row.g.visible})),
       ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:.30}))};
   }
   // Field-only pixel art. Terrain/UI remain at the normal Retina-aware resolution.
@@ -1202,17 +1181,17 @@ globalThis.CoriumThree=(()=>{
       for(const m of Array.isArray(o.material)?o.material:[o.material]){
         if(!m?.isMeshStandardMaterial||styledActorMaterials.has(m))continue;
         styledActorMaterials.add(m);
-        m.roughness=Math.max(.88,m.roughness??.88);m.metalness=Math.min(.08,m.metalness??0);
-        if(m.normalScale)m.normalScale.multiplyScalar(.72);
+        m.roughness=Math.max(.81,m.roughness??.81);m.metalness=Math.min(.12,m.metalness??0);
+        if(m.normalScale)m.normalScale.multiplyScalar(.86);
         m.needsUpdate=true;
       }
     });
   }
   function actorPixelPass(i,w,h){
     const r=i.renderer,scene=i.scene,cam=i.camera,groups=[i.ground,i.props,i.actors,i.fx];
-    // One screen-space texel is roughly 1.6 CSS px; larger hulls therefore
-    // have finer relative detail than a miniature. Do not downsample the map.
-    const ratio=Math.min(i.ratio,.62),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+    // Finer miniature texels (~1.14 CSS px) preserve texture and equipment
+    // detail. Only actors/carriers use this target; terrain stays full-res.
+    const ratio=Math.min(i.ratio*.94,.88),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
     if(!i.pixelPass){
       const type=r.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
       const target=new T.WebGLRenderTarget(pw,ph,{type,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,stencilBuffer:false,generateMipmaps:false});
@@ -1220,24 +1199,47 @@ globalThis.CoriumThree=(()=>{
       target.depthTexture=new T.DepthTexture(pw,ph,T.UnsignedIntType);
       target.depthTexture.minFilter=target.depthTexture.magFilter=T.NearestFilter;
       const depthOnly=new T.MeshBasicMaterial({colorWrite:false,depthWrite:true,side:T.DoubleSide,toneMapped:false});
-      const material=new T.ShaderMaterial({uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture}},transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:true,toneMapped:true,
+      const mask=new T.WebGLRenderTarget(pw,ph,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,generateMipmaps:false});
+      mask.depthTexture=new T.DepthTexture(pw,ph,T.UnsignedIntType);
+      mask.depthTexture.minFilter=mask.depthTexture.magFilter=T.NearestFilter;
+      const maskMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,toneMapped:false});
+      const material=new T.ShaderMaterial({uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},selectionMap:{value:mask.texture},selectionDepth:{value:mask.depthTexture},selectionEnabled:{value:0},texel:{value:new T.Vector2(1/pw,1/ph)}},transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:true,toneMapped:true,
         vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
-        fragmentShader:`varying vec2 vUv;uniform sampler2D colorMap;uniform sampler2D depthMap;
+        fragmentShader:`varying vec2 vUv;
+          uniform sampler2D colorMap,depthMap,selectionMap,selectionDepth;
+          uniform float selectionEnabled;uniform vec2 texel;
+          float selectedAt(vec2 p){
+            p=clamp(p,texel*.5,vec2(1.)-texel*.5);
+            return step(.5,texture2D(selectionMap,p).a)*step(texture2D(selectionDepth,p).r,texture2D(depthMap,p).r+0.00008);
+          }
           void main(){
-            vec4 c=texture2D(colorMap,vUv);if(c.a<0.01)discard;
+            vec4 c=texture2D(colorMap,vUv);float depth=texture2D(depthMap,vUv).r;
+            // The body pixels themselves are never modified for selection.
+            // Only the one-texel exterior of the visible silhouette is drawn.
+            if(selectionEnabled>.5&&selectedAt(vUv)<.5){
+              float edge=0.;float z=1.;
+              for(int j=0;j<4;j++){
+                vec2 dir=j==0?vec2(1.,0.):j==1?vec2(-1.,0.):j==2?vec2(0.,1.):vec2(0.,-1.);
+                vec2 uv=clamp(vUv+dir*texel,texel*.5,vec2(1.)-texel*.5);
+                float hit=selectedAt(uv),sd=texture2D(selectionDepth,uv).r;
+                if(hit>.5&&sd<=depth+0.00012){edge=1.;z=min(z,sd);}
+              }
+              if(edge>.5){gl_FragColor=vec4(.83,.98,.61,1.);gl_FragDepth=z;return;}
+            }
+            if(c.a<0.01)discard;
             gl_FragColor=vec4(c.rgb/max(c.a,0.01),c.a);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
             float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
-            float band=floor(lum*13.0+0.5)/13.0;
-            gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*0.75),0.0,1.0);
-            gl_FragDepth=texture2D(depthMap,vUv).r;
+            float band=floor(lum*20.0+0.5)/20.0;
+            gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*0.52),0.0,1.0);
+            gl_FragDepth=depth;
           }`});
       const quad=new T.Mesh(new T.PlaneGeometry(2,2),material),composite=new T.Scene();quad.frustumCulled=false;composite.add(quad);
-      i.pixelPass={target,depthOnly,material,quad,composite,camera:new T.Camera(),width:pw,height:ph,ratio,frames:0};
+      i.pixelPass={target,depthOnly,mask,maskMaterial,material,quad,composite,camera:new T.Camera(),width:pw,height:ph,ratio,frames:0,outlined:0};
     }
     const pp=i.pixelPass;
-    if(pp.width!==pw||pp.height!==ph){pp.target.setSize(pw,ph);pp.width=pw;pp.height=ph;}
+    if(pp.width!==pw||pp.height!==ph){pp.target.setSize(pw,ph);pp.mask.setSize(pw,ph);pp.material.uniforms.texel.value.set(1/pw,1/ph);pp.width=pw;pp.height=ph;}
     pp.ratio=ratio;
     const original={background:scene.background,override:scene.overrideMaterial,target:r.getRenderTarget(),autoClear:r.autoClear,clear:r.getClearColor(new T.Color()),alpha:r.getClearAlpha(),visible:groups.map(g=>g.visible)};
     const visibility=(a,b,c,d)=>{[a,b,c,d].forEach((v,j)=>groups[j].visible=original.visible[j]&&v)};
@@ -1261,6 +1263,16 @@ globalThis.CoriumThree=(()=>{
       r.render(scene,cam);restoreHidden();scene.overrideMaterial=original.override;
       visibility(false,false,true,false);
       r.render(scene,cam);
+      const chosen=[...i.actorsByUnit.values()].find(row=>row.selected&&row.g.visible);
+      pp.material.uniforms.selectionEnabled.value=chosen?1:0;pp.outlined=0;
+      if(chosen){
+        r.setRenderTarget(pp.mask);r.clear(true,true,true);
+        for(const obj of i.actors.children)if(obj!==chosen.g&&obj.visible){hidden.push(obj);obj.visible=false;}
+        for(const obj of chosen.g.children)if(obj!==chosen.body&&obj.visible){hidden.push(obj);obj.visible=false;}
+        if(chosen.cargo?.visible){hidden.push(chosen.cargo);chosen.cargo.visible=false;}
+        try{scene.overrideMaterial=pp.maskMaterial;r.render(scene,cam);pp.outlined=1;}
+        finally{scene.overrideMaterial=original.override;restoreHidden();}
+      }
       r.setRenderTarget(null);
       // AlwaysDepth writes sampled miniature depth only where its alpha is
       // nonzero. Thus the following effects respect actor and terrain depth.
@@ -1274,7 +1286,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
-    p.target.dispose();p.target.depthTexture?.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
+    p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
   // A conservative bound of each skinned vertex in each influencing bone's
   // bind space. The convex combination of the transformed points is contained
@@ -1371,7 +1383,7 @@ globalThis.CoriumThree=(()=>{
   function unitHud(u){return last?.unitHud?.get(u)||null}
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
-    const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
+    const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:20,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
