@@ -1,7 +1,7 @@
 {
-  "source": "36ecaad6b8a6c8c13a8adf415b41082724ec68cb",
+  "source": "7132735ad2dfab19f67a26ca1f698e3b9fc01984",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.319",
+  "version": "1.320",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -142,9 +142,9 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "v1.241 engine with full opening shuffle; approved deployment prices and Union names retained",
+  "simulation": "v1.241 engine with full opening shuffle, fixed rich/small deposits and noncombatant foremen; approved deployment prices and Union names retained",
   "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged; larger portrait-free dossier, HD field and unforced opening captain",
+  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost and selected-model highlights",
   "signaturePilot": [
     "U01",
     "B08",

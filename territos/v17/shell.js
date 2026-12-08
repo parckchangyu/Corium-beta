@@ -39,7 +39,7 @@ swap:'<path d="M3 8h16l-4-4m6 12H5l4 4"/>',
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
-const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back:u.id+'.webp?v=1319');
+const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back:u.id+'.webp?v=1320');
 
 const pane=$('menuPanel');
 function toggleAudio(){mute=!mute;sound=!mute;save();syncSoundPreference();renderMenu()}
@@ -268,6 +268,7 @@ function showBattleReport(pane){
 }
 
 function renderMenu(keepDeckPosition=false){
+  globalThis.CoriumThree?.prefetchElites?.(deck.slice());
   const sameDeck=keepDeckPosition===true&&menu==='deck';
   const scroll=sameDeck?pane.scrollTop:0;
   const factsOpen=sameDeck&&pane.querySelector('.formationFacts')?.open;

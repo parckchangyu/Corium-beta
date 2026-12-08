@@ -47,3 +47,44 @@
  .eliteModelTools button{min-height:28px;padding:3px 6px}
 }
 @media(max-width:620px) and (orientation:portrait){.eliteSheet.eliteDossier{grid-template-columns:1fr}.eliteDossier .eliteModelStage{height:clamp(220px,43dvh,360px)}}
+
+/* Dossier label polish: code only, ownership as a compact accessible seal. */
+.eliteModelTop .eliteUnitCode{letter-spacing:.17em;font-weight:700}
+.eliteFactionLine .eliteOwnership{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;width:17px;height:17px;margin-left:2px;border:1px solid #b1d5928c;border-radius:50%;background:#a9d46e18;color:#d6f2a0;vertical-align:middle}
+.eliteFactionLine .eliteOwnership.locked{border-color:#8098a57a;color:#9cabb4;background:#6a829319}
+.eliteOwnership svg{display:block;width:12px;height:12px;stroke-width:2}
+.eliteModelTools [data-model-status][hidden]{display:none!important}
+.eliteDossier .eliteTokenDisplay{align-self:center}
+
+/* Minimal dossier navigation and immediately visible active/passive skill cards. */
+.eliteModelIdentity{display:flex;align-items:center;gap:9px;min-width:0}
+.eliteModelTop .eliteBack{pointer-events:auto;display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:1px solid #90afbd66;border-radius:5px;background:#102631df;color:var(--snow)}
+.eliteBack svg{width:18px;height:18px}
+.eliteSkillSection{min-width:0;padding-top:3px}
+.eliteSkillSection h3{font-size:11px;font-weight:600;color:var(--fog);margin:0 0 5px}
+.eliteDossier .eliteSkillSection .skillLinks{display:flex;flex-wrap:wrap;gap:5px;align-items:start}
+.eliteDossier #eliteSkillLinks .eliteSkillIcon{display:grid;justify-items:center;align-content:start;gap:3px;flex:0 0 auto;width:clamp(43px,6.8vw,70px);padding:3px 1px;background:none;border:0;border-radius:4px;color:var(--snow);font-size:10px;line-height:1.16;min-width:0}
+.eliteSkillIcon i{display:grid;place-items:center;width:clamp(30px,7.8dvh,48px);aspect-ratio:1;border:1px solid #75adc6a6;border-radius:5px;background:linear-gradient(145deg,#244d62,#142d41);color:#bbecff;font-style:normal}
+.eliteSkillIcon.passive i{border-color:#afd69490;background:linear-gradient(145deg,#304a38,#20352e);color:#d8efab}
+.eliteDossier #eliteSkillLinks .eliteSkillIcon svg{width:56%;height:56%}
+.eliteDossier #eliteSkillLinks .eliteSkillIcon b{font-size:10px;font-weight:550;line-height:1.16;overflow-wrap:anywhere;text-align:center;max-width:100%}
+.eliteSkillIcon:focus-visible,.eliteBack:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.eliteDossier .eliteDossierActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:2px}
+.eliteDossierActions button{display:flex;align-items:center;justify-content:center;gap:6px}
+.eliteDossierActions svg{width:14px;height:14px}
+.eliteInfoDialog{color:var(--snow,#eef4f5);background:#112733;border:1px solid #78939d77;border-radius:9px;padding:18px;max-width:min(480px,86vw);max-height:80dvh;width:420px;overflow:auto;box-shadow:0 14px 48px #0008}
+.eliteInfoDialog::backdrop{background:#06111bb0;backdrop-filter:blur(3px)}
+.eliteInfoDialog header{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #78939d44;padding-bottom:8px}
+.eliteInfoDialog h3{font-size:18px;margin:3px 0 0}
+.eliteInfoDialog header button{width:30px;height:30px;display:grid;place-items:center;padding:0}
+.eliteInfoDialog header svg{width:16px;height:16px}
+.eliteDossier .eliteInfoDialog p{font-size:13px;line-height:1.65;margin:12px 0 0}
+@media(max-height:430px) and (orientation:landscape){
+ .eliteModelTop .eliteBack{width:28px;height:28px}
+ .eliteSkillSection{padding-top:1px}
+ .eliteSkillSection h3{margin-bottom:3px;font-size:10px}
+ .eliteDossier #eliteSkillLinks .eliteSkillIcon{padding-block:1px;gap:2px}
+ .eliteDossier #eliteSkillLinks .eliteSkillIcon b{font-size:9px}
+ .eliteDossier .eliteSkillSection .skillLinks{gap:3px}
+ .eliteDossier .eliteDossierActions{margin-top:0}
+}

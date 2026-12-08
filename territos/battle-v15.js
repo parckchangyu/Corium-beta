@@ -925,14 +925,14 @@ function foremanDistances(t,goals){
   return buildOreDistances(goals,occupied);
 }
 function canHoldTrooperContact(t){
-  // A foreman at the survival floor yields the lane so opponents can finish their routes.
-  return t.hp>(t.foreman?1:0);
+  // Mining-only foremen never intercept, obstruct or attract combat.
+  return !t.foreman&&t.hp>0;
 }
 function trooperCanReach(from,to){
   return dist(from,to)===1&&lineOfSight(from,to);
 }
 function damageTrooper(t,amount){
-  if(t.hp>0&&!baseImmune(t))t.hp=Math.max(t.foreman?1:0,t.hp-amount);
+  if(!t.foreman&&t.hp>0&&!baseImmune(t))t.hp=Math.max(0,t.hp-amount);
 }
 const DELIVERY_CUE_SECONDS=.9;
 function countMineWorkers(){
@@ -970,7 +970,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=t.foreman?50:10;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+      t.carry=coriumMineYield(t.mine);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -1058,7 +1058,7 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
-  if(source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
+  if(source.foreman||target.foreman||source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
   const hit={source,target,potential:rawPower,cue,counter};
   hit.damage=FieldAbilities.impact(source,target,damage,hit);
   if(hits)hits.push(hit);else settleHits([hit]);
@@ -1076,12 +1076,12 @@ function settleHits(hits){
   for(const hit of hits){
     const {source,target,cue,counter}=hit;
     let group=groups.get(target);
-    if(baseImmune(target)||target.fell||(target.id?!target.live:target.hp<=0))continue;
+    if(source.foreman||target.foreman||baseImmune(target)||target.fell||(target.id?!target.live:target.hp<=0))continue;
     if(!group){group=[];groups.set(target,group)}
     hit.potential??=hit.damage;
     if(target.id&&berthProtection(target))hit.damage*=.5;
     SeasonActives.mitigation(hit);group.push(hit);
-    if(hit.damage>0&&(target.id||!target.foreman||target.hp>1)){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
+    if(hit.damage>0){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
       else {animateStrike(source,target,counter,hit.aim,hit.result);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
   }
   for(const [target,group] of groups){
@@ -1141,7 +1141,7 @@ function contactElite(t,elite,batch,hits){
 }
 function trooperAttackPower(base){return base*state.economy.trooperCombat.attackPercent/100}
 function troopAttack(t,enemy,hits){
-  if(t.foreman||!trooperCanReach(t,enemy))return;
+  if(t.foreman||enemy.foreman||!trooperCanReach(t,enemy))return;
   if(enemy.id){contactElite(t,enemy,null,hits);return}
   const damage=trooperAttackPower(18+state.upgrades[t.side][0]*2)*(1-Math.min(.65,state.upgrades[enemy.side][0]*.02));
   queueHit(hits,t,enemy,damage,'rifle');
@@ -1237,14 +1237,14 @@ function tacticalFeedback(cp,result,to){
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
 function roleImpact(source,target,power,hits,meta){
-  if(power<=0||baseImmune(target))return;
+  if(source.foreman||target.foreman||power<=0||baseImmune(target))return;
   const start=hits.length;
   if(target.id)queueHit(hits,source,target,power*(1-FieldAbilities.stat(target,'defense')),source.id&&source.attack_type==='근접'?'slash':source.id?'shot':'rifle',false,power);
   else strikeTrooper(source,target,power,hits);
   if(hits.length>start)Object.assign(hits[start],meta);
 }
 function normalImpact(source,target,power,hits,meta){
-  if(baseImmune(target))return;
+  if(source.foreman||target.foreman||baseImmune(target))return;
   const ward=RolePassives.protector(target,source);
   if(!ward){roleImpact(source,target,power,hits,meta);return}
   const share=RolePassives.settings().sacrifice;
@@ -1730,15 +1730,13 @@ function handleTap(x,y) {
       if(!planHullAttack(unit)){rejectAction('적 캐리어 정박지가 사거리 또는 시야 밖입니다');return}
       finishTargeting(unit);return;
     }
-    const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0);
+    const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0&&!t.foreman);
     const tapped=enemyTroops.map(t=>{
       const pos=CombatArt.position(t,env.time),p=CombatArt.foot(env,pos.x,pos.y,t.lane);
       const dx=(x-p.x)/(9*env.scale),dy=(y-p.y+11*env.scale)/(14*env.scale);
       return {t,d:dx*dx+dy*dy};
     }).filter(hit=>hit.d<=1).sort((a,b)=>a.d-b.d)[0];
-    const aimed=tapped?.t||tile;
-    const target=cp?.side===1?cp:foeAt(unit,aimed);
-    if(!target&&(tapped?.t.foreman||enemyTroops.some(t=>t.foreman&&!dist(t,tile)))){rejectAction('대장 트루퍼는 공격 대상으로 지정할 수 없습니다');return}
+    const target=cp?.side===1?cp:foeAt(unit,tile)|| (tapped?foeAt(unit,tapped.t):null);
     if(!planAttack(unit,tile,target)){
       rejectAction('주황색 공격 범위에서 선택하세요');return;
     }

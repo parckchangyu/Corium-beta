@@ -194,7 +194,7 @@ const TerritosWorld = (() => {
   function returnToken(g,e,u,now){
     const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
-    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1319';returnedTokens.set(u.id,im)}
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1320';returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;
     const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
     const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
@@ -223,13 +223,13 @@ const TerritosWorld = (() => {
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
   function mineMarker(g,e,tile,index,enabled) {
-    const crown=e.point(...tile);crown.y-=30*e.scale;
+    const crown=e.point(...tile);crown.y-=(index===0?49:24)*e.scale;
     const fontSize=Math.max(9,Math.min(11,Math.round(8*e.scale)));
     g.save();g.translate(crown.x,crown.y-4);
     g.font='700 '+fontSize+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';
-    const label=String(index+1);
+    const label=index===0?'1 ×2':String(index+1);
     g.lineWidth=2.5;g.lineJoin='round';g.strokeStyle='#252032';g.strokeText(label,0,0);
-    g.fillStyle=enabled?'#fff3ff':'#aeb4bc';g.fillText(label,0,0);g.restore();
+    g.fillStyle=index===0?'#e6bfff':enabled?'#fff3ff':'#aeb4bc';g.fillText(label,0,0);g.restore();
   }
   function rockChips(g,p,tip,scale,dir,age){
     if(!(age>=0&&age<.27))return;
@@ -252,6 +252,35 @@ const TerritosWorld = (() => {
     if(globalThis.CoriumPixi?.drawLocalVfx(g,'ore-transfer',{age},age)){g.restore();return}
     g.fillStyle='#b469cb';g.beginPath();g.moveTo(-4,0);g.lineTo(0,-5);g.lineTo(4,-1);g.lineTo(0,4);g.closePath();g.fill();
     g.fillStyle='#ffe1fc';g.fillRect(0,-3,2,3);g.restore();
+  }
+  // The native actor provides a projected animated silhouette and one shared
+  // layout for health, commander status, and feedback. No legacy sprite offset.
+  function drawNativeUnitHud(g,u,h,time,trooper){
+    if(h.hidden)return;
+    g.save();g.lineJoin='round';g.lineCap='round';
+    const b=h.bar;
+    if(b){
+      const ratio=v=>Math.max(0,Math.min(1,Number(v)||0));
+      const hp=trooper?ratio(u.hp/u.maxhp):ratio(u.curhp/u.hp);
+      g.fillStyle='#11212beb';g.fillRect(b.x-1.5,b.y-1.5,b.width+3,b.height+3);
+      if(!trooper){g.fillStyle='#e2e9b7';g.fillRect(b.x,b.y,b.width*ratio((u.displayhp??u.curhp)/u.hp),b.height)}
+      g.fillStyle=teamColors[u.side];g.fillRect(b.x,b.y,b.width*hp,b.height);
+    }
+    for(const a of h.icons){
+      g.save();g.translate(a.x,a.y);g.strokeStyle='#17252d';g.fillStyle=a.color;
+      if(a.kind==='crown'){
+        const k=a.size/13;g.scale(k,k);g.beginPath();g.moveTo(-5,-3);g.lineTo(-2,0);g.lineTo(0,-4);g.lineTo(2,0);g.lineTo(5,-3);g.lineTo(4,3);g.lineTo(-4,3);g.closePath();g.lineWidth=2;g.stroke();g.fill();
+      }else if(a.kind==='foreman'){
+        const k=a.size/13;g.scale(k,k);g.beginPath();for(const y of [-2,2]){g.moveTo(-4,y+2);g.lineTo(0,y-2);g.lineTo(4,y+2)}g.lineWidth=3;g.stroke();g.strokeStyle=a.color;g.lineWidth=1.6;g.stroke();
+      }else{
+        g.font='bold '+a.size+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=2.7;g.strokeText(a.text,0,0);g.fillText(a.text,0,0);
+      }
+      g.restore();
+    }
+    if(h.note){
+      const n=h.note;g.font='bold '+n.size+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle=n.color||'#ffe3a2';g.strokeText(n.text,n.x,n.y);g.fillText(n.text,n.x,n.y);
+    }
+    g.restore();
   }
   function stampUnit(g,e,u,time,trooper,showcase,ownFaction,enemyFaction) {
     const now=time, pose=showcase?u:CombatArt.position(u,now);
@@ -348,6 +377,7 @@ const TerritosWorld = (() => {
       if(displaced)g.restore();
       if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
     },drawOverlay(){
+      if(!showcase){const native=globalThis.CoriumThree?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper);return;}}
       if(!showcase){
         const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
         if(note){
@@ -459,7 +489,7 @@ const TerritosWorld = (() => {
     g.save();g.textAlign='center';g.lineJoin='round';g.lineWidth=3;
     g.font='bold '+Math.max(13,15*s)+'px system-ui';
     for(const cp of scene.captains){
-      if(!cp.live||cp.side!==0)continue;
+      if(!cp.live||cp.side!==0||globalThis.CoriumThree?.unitHud?.(cp))continue;
       const age=time-cp.entryAt,pos=CombatArt.position(cp,time);
       const p=!e.reduced&&age>=0&&age<.58&&!cp.strike&&!cp.impact&&cp.stepAt==null
         ?passagePoint(e,cp,time,true,age):e.point(pos.x,pos.y);
@@ -696,6 +726,20 @@ const TerritosWorld = (() => {
     }
     return moveOverlay;
   }
+  // One shared movement preview for route lines and the native 3D ghost.
+  // A saved command never contributes to the available-range tile fills.
+  function plannedMoveVisuals(scene,showcase){
+    const routes=new Map();if(showcase||scene.phase!=='command')return routes;
+    const preview=scene===state&&selection?.live&&!selection.side&&selection.mode==='move'&&pointer.preview
+      ?moveHighlights(selection).routes.get(cellKey(pointer.preview)):null;
+    for(const cp of scene.captains){
+      if(!cp.live||cp.side!==0)continue;
+      const route=cp===selection&&preview?preview:cp.commands?.includes('move')?cp.route:[];
+      if(route?.length)routes.set(cp,route);
+    }
+    return routes;
+  }
+  let commandVisualReport=null;
   function outcomeArt(g,e){
     const reel=e.sequence;if(reel?.kind!=='result'||e.reduced)return;
     const scene=e.state,t=reel.age,s=e.scale;
@@ -739,6 +783,8 @@ const TerritosWorld = (() => {
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
+    e.plannedMoves=plannedMoveVisuals(current,showcase);
+    commandVisualReport={moveLines:[],attackLines:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||null:null};
     e.gridMode=!showcase&&(selectedTag||selection?.mode)?"targeting":"idle";
     const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
     if(!g)return;
@@ -765,7 +811,6 @@ const TerritosWorld = (() => {
         }
       }
       const planning=current.phase==='command'&&selection?.live&&!selection.side;
-      let preview;
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
         const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
@@ -789,13 +834,11 @@ const TerritosWorld = (() => {
         for(const path of routes.values())if(path.length){
           const to=path.at(-1);tileLine(g,e,to.x,to.y,'#6cc2ffce','#348dff49');
         }
-        if(pointer.preview)preview=routes.get(cellKey(pointer.preview));
         for(const [x,y] of [...current.mines,...current.obstacles]){
           if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
       }else if(planning&&selection.mode==='attack'){
         const {origin,cells,rocks}=attackPreview(selection);
-        if(!inHomeBerth(selection,origin))tileLine(g,e,origin.x,origin.y,'#fff2c7','#ffcb6d22');
         for(const rock of rocks)tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
         for(const {x,y} of cells){
           if(x!==origin.x||y!==origin.y)tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
@@ -803,12 +846,13 @@ const TerritosWorld = (() => {
       }
       if(current.phase==='command')for(const cp of current.captains){
         if(!cp.live||cp.side!==0)continue;
-        const route=cp===selection&&preview?preview:cp.commands?.includes('move')?cp.route:[],origin=route.at(-1)||cp;
+        const route=e.plannedMoves.get(cp)||[],origin=route.at(-1)||cp,focused=cp===selection;
+        if(route.length)commandVisualReport.moveLines.push({id:cp.id,side:cp.side,from:{x:cp.x,y:cp.y},to:{x:origin.x,y:origin.y},segments:route.length,focused});
         let previous=cp;
         for(const tile of route){
           const a=e.gridPoint(previous.x,previous.y),b=e.gridPoint(tile.x,tile.y);
           const angle=Math.atan2(b.y-a.y,b.x-a.x);
-          g.save();g.strokeStyle='#e1edb5';g.lineWidth=1.5*s;
+          g.save();g.strokeStyle=focused?'#e5f5b4':'#a9c9b7';g.globalAlpha=focused?.96:.60;g.lineWidth=Math.max(1,1.45*s);
           g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
           g.translate((a.x+b.x)/2,(a.y+b.y)/2);g.rotate(angle);
           g.beginPath();g.moveTo(-3*s,-3*s);g.lineTo(s,0);g.lineTo(-3*s,3*s);g.stroke();g.restore();
@@ -824,18 +868,18 @@ const TerritosWorld = (() => {
               g.strokeText('!',p.x+8*s,p.y-(end?5:2)*s);g.fillText('!',p.x+8*s,p.y-(end?5:2)*s);g.restore();
             }
           }
-          const p=e.gridPoint(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
-          g.save();g.strokeStyle='#f3e5b4';g.lineWidth=2*s;g.beginPath();g.arc(p.x,p.y,8*s,0,Math.PI*2);g.stroke();g.restore();
+          // No reserved destination tile border/fill. Native uses the actual
+          // approved miniature as a translucent ghost; the legacy player can
+          // still render its own existing illustration.
+          const p=e.point(origin.x,origin.y);
+          // Native translucent destination model is drawn by CoriumThree.
         }
-        if(cp.order?.kind==='guard'&&selection===cp){
-          for(const tile of attackCells(cp,1))if(dist(cp,tile))tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
-        }
-        const target=cp.order?.to;
+        const target=cp.order?.kind==='attack'?cp.order.to:null;
         if(!target)continue;
         const from=attackOrigin(cp),a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
-        g.save();g.strokeStyle='#ff996f';g.setLineDash([4*s,4*s]);g.lineWidth=1.7*s;
+        commandVisualReport.attackLines.push({id:cp.id,side:cp.side,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},focused});
+        g.save();g.strokeStyle='#ffac83';g.globalAlpha=focused?.96:.62;g.setLineDash([4*s,3*s]);g.lineWidth=Math.max(1,1.45*s);
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
-        tileLine(g,e,target.x,target.y,'#ff996f','#d86e443d');
       }
     }
     if(!showcase){
@@ -873,8 +917,9 @@ const TerritosWorld = (() => {
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
         const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;
         const p=CombatArt.foot(e,pos.x,pos.y,unit.id?null:unit.lane);
-        let y=p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s-(e.reduced?0:age*17);
-        const x=p.x+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
+        const native=globalThis.CoriumThree?.unitHud?.(unit);
+        let y=(native&&!native.hidden?native.rect.top-4:p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s)-(e.reduced?0:age*17);
+        const x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
         g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
         const size=Math.max(11,(unit.id?14:11)*s);
         g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
@@ -894,5 +939,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;shadeEdges(g,w,h);
     }
   }
-  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render,commandVisualInfo:()=>commandVisualReport};
 })();
