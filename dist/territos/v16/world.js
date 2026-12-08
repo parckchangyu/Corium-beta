@@ -724,6 +724,20 @@ const TerritosWorld = (() => {
     }
     return moveOverlay;
   }
+  // One shared movement preview for route lines and the native 3D ghost.
+  // A saved command never contributes to the available-range tile fills.
+  function plannedMoveVisuals(scene,showcase){
+    const routes=new Map();if(showcase||scene.phase!=='command')return routes;
+    const preview=scene===state&&selection?.live&&!selection.side&&selection.mode==='move'&&pointer.preview
+      ?moveHighlights(selection).routes.get(cellKey(pointer.preview)):null;
+    for(const cp of scene.captains){
+      if(!cp.live||cp.side!==0)continue;
+      const route=cp===selection&&preview?preview:cp.commands?.includes('move')?cp.route:[];
+      if(route?.length)routes.set(cp,route);
+    }
+    return routes;
+  }
+  let commandVisualReport=null;
   function outcomeArt(g,e){
     const reel=e.sequence;if(reel?.kind!=='result'||e.reduced)return;
     const scene=e.state,t=reel.age,s=e.scale;
@@ -774,6 +788,8 @@ const TerritosWorld = (() => {
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
+    e.plannedMoves=plannedMoveVisuals(current,showcase);
+    commandVisualReport={moveLines:[],attackLines:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||null:null};
     TerrainArt.ocean(g,w,h,time,number,terrain);
     if(!terrain.master&&sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
@@ -815,7 +831,6 @@ const TerritosWorld = (() => {
         }
       }
       const planning=current.phase==='command'&&selection?.live&&!selection.side;
-      let preview;
       if(selection?.mode==='skill'){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
         const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
@@ -839,13 +854,11 @@ const TerritosWorld = (() => {
         for(const path of routes.values())if(path.length){
           const to=path.at(-1);tileLine(g,e,to.x,to.y,'#6cc2ffce','#348dff49');
         }
-        if(pointer.preview)preview=routes.get(cellKey(pointer.preview));
         for(const [x,y] of [...current.mines,...current.obstacles]){
           if(dist(selection,{x,y})<=FieldAbilities.stat(selection,'mov'))tileLine(g,e,x,y,'#b37f7975','#73362b21');
         }
       }else if(planning&&selection.mode==='attack'){
         const {origin,cells,rocks}=attackPreview(selection);
-        if(!inHomeBerth(selection,origin))tileLine(g,e,origin.x,origin.y,'#fff2c7','#ffcb6d22');
         for(const rock of rocks)tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
         for(const {x,y} of cells){
           if(x!==origin.x||y!==origin.y)tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
@@ -853,12 +866,13 @@ const TerritosWorld = (() => {
       }
       if(current.phase==='command')for(const cp of current.captains){
         if(!cp.live||cp.side!==0)continue;
-        const route=cp===selection&&preview?preview:cp.commands?.includes('move')?cp.route:[],origin=route.at(-1)||cp;
+        const route=e.plannedMoves.get(cp)||[],origin=route.at(-1)||cp,focused=cp===selection;
+        if(route.length)commandVisualReport.moveLines.push({id:cp.id,side:cp.side,from:{x:cp.x,y:cp.y},to:{x:origin.x,y:origin.y},segments:route.length,focused});
         let previous=cp;
         for(const tile of route){
           const a=e.gridPoint(previous.x,previous.y),b=e.gridPoint(tile.x,tile.y);
           const angle=Math.atan2(b.y-a.y,b.x-a.x);
-          g.save();g.strokeStyle='#e1edb5';g.lineWidth=1.5*s;
+          g.save();g.strokeStyle=focused?'#e5f5b4':'#a9c9b7';g.globalAlpha=focused?.96:.60;g.lineWidth=Math.max(1,1.45*s);
           g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
           g.translate((a.x+b.x)/2,(a.y+b.y)/2);g.rotate(angle);
           g.beginPath();g.moveTo(-3*s,-3*s);g.lineTo(s,0);g.lineTo(-3*s,3*s);g.stroke();g.restore();
@@ -874,18 +888,18 @@ const TerritosWorld = (() => {
               g.strokeText('!',p.x+8*s,p.y-(end?5:2)*s);g.fillText('!',p.x+8*s,p.y-(end?5:2)*s);g.restore();
             }
           }
-          const p=e.gridPoint(origin.x,origin.y);tileLine(g,e,origin.x,origin.y,'#e9d9a3','#d4bb7930');
-          g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();
+          // No reserved destination tile border/fill. Native uses the actual
+          // approved miniature as a translucent ghost; the legacy player can
+          // still render its own existing illustration.
+          const p=e.point(origin.x,origin.y);
+          if(!globalThis.CoriumThree){g.save();g.globalAlpha=.38;FigureArt.draw(g,{...p,scale:s,unit:cp,faction:cp.faction,facing:1,time});g.restore();}
         }
-        if(cp.order?.kind==='guard'&&selection===cp){
-          for(const tile of attackCells(cp,1))if(dist(cp,tile))tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
-        }
-        const target=cp.order?.to;
+        const target=cp.order?.kind==='attack'?cp.order.to:null;
         if(!target)continue;
         const from=attackOrigin(cp),a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
-        g.save();g.strokeStyle='#ff996f';g.setLineDash([4*s,4*s]);g.lineWidth=1.7*s;
+        commandVisualReport.attackLines.push({id:cp.id,side:cp.side,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},focused});
+        g.save();g.strokeStyle='#ffac83';g.globalAlpha=focused?.96:.62;g.setLineDash([4*s,3*s]);g.lineWidth=Math.max(1,1.45*s);
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
-        tileLine(g,e,target.x,target.y,'#ff996f','#d86e443d');
       }
     }
     if(!showcase){
@@ -980,5 +994,5 @@ const TerritosWorld = (() => {
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }
-  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render};
+  return {tacticalView,stampUnit,skillArt,passiveArt,tileLine,camera,presentationZoom,presentationCenter,anglePoint,envFor,pose,hatchPoint,passagePoint,render,commandVisualInfo:()=>commandVisualReport};
 })();

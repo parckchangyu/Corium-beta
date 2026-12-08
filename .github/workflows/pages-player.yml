@@ -136,6 +136,9 @@ jobs:
       - name: Verify actual Union carrier flight, docking and assault drop
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/art/carrier-intake/check-player.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/carrier-evidence"
+      - name: Verify selected-body highlighting and line-only reservations
+        run: |
+          "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-wave3/check-command-visuals.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/command-evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -143,6 +146,7 @@ jobs:
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
+            ${{ runner.temp }}/command-evidence/
           if-no-files-found: warn
           retention-days: 14
       - name: Upload verified playable BETA

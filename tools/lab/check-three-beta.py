@@ -254,6 +254,7 @@ try:
       return {id,x:t.x,y:t.y,captains:state.captains.filter(u=>u.live).length};
     }""")
     page.wait_for_function("id=>state.captains.some(u=>u.live&&u.id===id)&&CoriumThree.state().actors===state.captains.filter(u=>u.live).length+state.troops.filter(u=>u.hp>0).length",arg=report["deployment"]["id"],timeout=20000)
+    page.wait_for_function("CoriumThree.unitHudInfo().some(h=>h.id==='U01'&&!h.hidden&&h.bar)",timeout=20000)
     report["eliteHud"]=page.evaluate("""()=>{
       const rows=CoriumThree.unitHudInfo().filter(h=>!h.hidden&&h.id==='U01');
       if(!rows.length||rows.some(h=>!h.bar||h.bar.y+h.bar.height>h.body.top-3.9||h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9)))throw Error('Elite bar intersects real mesh '+JSON.stringify(rows));

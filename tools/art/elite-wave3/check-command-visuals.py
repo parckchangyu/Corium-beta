@@ -1,0 +1,67 @@
+"""Check real approved GLB movement ghosts, selection and saved attack lines on the field."""
+import json,sys,threading
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+root,out=map(lambda p:Path(p).resolve(),sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
+manifest=json.loads((root/"assets/three/elite-glb-manifest.json").read_text())
+class Quiet(SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+ def handle(self):
+  try:super().handle()
+  except (ConnectionResetError,BrokenPipeError):pass
+srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root)));threading.Thread(target=srv.serve_forever,daemon=True).start()
+report={"passed":False}
+try:
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+  page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
+  errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+  page.on("console",lambda m:errors.append(m.text) if m.type=="error" and ("[CORIUM THREE]" in m.text or "THREE.WebGLProgram" in m.text or "Shader Error" in m.text) else None)
+  page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("CoriumThree.state().loadState==='ready'")
+  page.locator("#homeStart").click()
+  if page.locator('[data-stage="1"]').is_visible():page.locator('[data-stage="1"]').click()
+  page.locator("#go").click()
+  if page.locator("#cinemaSkip").is_visible():page.locator("#cinemaSkip").click()
+  page.wait_for_function("CoriumThree.state().stage===1&&CoriumThree.state().frames>3")
+  page.evaluate("""()=>{
+    state.pause=true;state.phase='command';state.ready=[false,false];state.teams=['union','union'];state.site=[0,2];state.voyages=[null,null];
+    state.mines=[];state.obstacles=[];state.wallCells=new Set();state.troops=[];state.fallen=[];state.boarders=[];
+    state.captains=[makeCaptain('U01',0,2,5),makeCaptain('U04',0,4,5),makeCaptain('U06',1,4,2)];
+    state.squadIds=[['U01','U04'],['U06']];state.elapsed=10;state.time=0;
+    const [a,b,foe]=state.captains;a.rng=2;a.mov=3;b.rng=2;b.mov=3;
+    state.pause=false;
+    if(!planMove(a,{x:2,y:4})||!planAttack(a,{x:2,y:3}))throw Error('Real reservation rejected');
+    state.pause=true;
+    selection=b;b.mode='move';pointer.preview=null;cam={...defaultBattleCamera(),zoom:1.42,dx:0,dy:0};
+    TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
+  }""")
+  page.wait_for_function("CoriumThree.commandArtInfo()?.ghosts.some(g=>g.id==='U01'&&g.visible&&g.external&&g.styled)",timeout=90000)
+  def snapshot():
+   return page.evaluate("""()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return {art:CoriumThree.commandArtInfo(),orders:TerritosWorld.commandVisualInfo(),actors:CoriumThree.actorInfo(),pixel:CoriumThree.pixelLayerInfo(),mode:CoriumThree.state().mode}}""")
+  data=snapshot();report["otherSelected"]=data
+  assert data["mode"]=="three"
+  assert data["orders"]["rangeMode"]=="move"
+  assert data["orders"]["destinationTileFills"]==data["orders"]["attackTileFills"]==0
+  assert len(data["orders"]["moveLines"])==len(data["orders"]["attackLines"])==1
+  assert data["orders"]["moveLines"][0]["id"]==data["orders"]["attackLines"][0]["id"]=="U01"
+  assert data["orders"]["attackLines"][0]["from"]=={"x":2,"y":4} and data["orders"]["attackLines"][0]["to"]=={"x":2,"y":3}
+  assert len(data["art"]["ghosts"])==1
+  ghost=data["art"]["ghosts"][0];assert ghost["destination"]=={"x":2,"y":4} and ghost["opacity"]==.30 and ghost["visible"] and ghost["external"]
+  assert ghost["signature"]==next(m["sha256"][:16] for m in manifest["models"] if m["id"]=="U01")
+  assert len(data["art"]["selected"])==1 and data["art"]["selected"][0]["id"]=="U04" and data["art"]["selected"][0]["materialMeshes"]>0
+  assert len(data["actors"])==3,"Ghost must not enter the real actor map"
+  page.screenshot(path=str(out/"command-other-selected.png"))
+  page.evaluate("()=>{selection.mode=null;selection=state.captains[0];selection.mode='attack';pointer.preview=null;}")
+  data=snapshot();report["ownerSelected"]=data
+  assert [r["id"] for r in data["art"]["selected"]]==["U01"] and data["orders"]["rangeMode"]=="attack"
+  assert data["art"]["ghosts"][0]["destination"]=={"x":2,"y":4}
+  page.screenshot(path=str(out/"command-owner-selected.png"))
+  page.evaluate("()=>{state.pause=false;cancelCommand(state.captains[0],'move');cancelCommand(state.captains[0],'attack');state.pause=true;selection.mode=null;selection=null;}")
+  data=snapshot();report["cancelled"]=data
+  assert not data["art"]["ghosts"] and not data["art"]["selected"] and not data["orders"]["attackLines"] and not data["orders"]["moveLines"]
+  assert not errors,errors;report["passed"]=True;browser.close()
+finally:
+ srv.shutdown();(out/"command-art-report.json").write_text(json.dumps(report,indent=2)+"\n")
+print("Actual GLB ghost, line-only reservations, selected-body material and cancellation verified")
