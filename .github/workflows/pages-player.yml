@@ -47,12 +47,26 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/three-qa"
           "$RUNNER_TEMP/three-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
+      - name: Reproduce the approved rig without modifying the original GLB
+        run: |
+          set -euo pipefail
+          if jq -e '.approved | any(.id == "U01")' source-assets/three/elites/approvals.json >/dev/null; then
+            "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-u01.py source-assets/three/elites/U01.glb source-assets/three/elites/rigged/U01.glb
+            printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' source-assets/three/elites/rigged/U01.glb | sha256sum -c -
+          fi
       - name: Build the real Three.js player and continuous coastal floor
         run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
       - name: Install Chromium WebGL browser
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium
-      - name: Verify approved Mercer GLB, six motion clips, existing unit models and original portrait/token pairs
+      - name: Isolate the legacy fallback manifest for compatibility regression
+        run: |
+          set -euo pipefail
+          m="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
+          cp "$m" "$RUNNER_TEMP/actual-elite-glb-manifest.json"
+          jq '.models=[]' "$m" > "$m.tmp"
+          mv "$m.tmp" "$m"
+      - name: Verify legacy fallback Mercer GLB, existing unit models and original portrait/token pairs
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1313.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
       - name: Actual WebGL terrain, camera, match and interaction QA
@@ -69,6 +83,36 @@ jobs:
           path: ${{ runner.temp }}/three-evidence
           if-no-files-found: ignore
           retention-days: 14
+      - name: Restore the exact approved manifest and test actual release player
+        run: |
+          set -euo pipefail
+          m="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
+          cp "$RUNNER_TEMP/actual-elite-glb-manifest.json" "$m"
+          if jq -e '.models | any(.id == "U01")' "$m" >/dev/null; then
+            "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-external-elite-events.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/u01-field-evidence" --approved
+            cmp "$m" "$RUNNER_TEMP/actual-elite-glb-manifest.json"
+          elif [ "$GITHUB_REF" = 'refs/heads/main' ]; then
+            echo 'Missing approved U01 release model' >&2
+            exit 1
+          fi
+      - name: Test unapproved 13-motion U01 in an isolated player (art branch only)
+        if: github.ref == 'refs/heads/art/elite-artlist-pipeline'
+        run: |
+          set -euo pipefail
+          if jq -e '.models | any(.id == "U01")' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json" >/dev/null; then exit 0; fi
+          review="$RUNNER_TEMP/three-u01-review"
+          cp -a "$RUNNER_TEMP/three-player" "$review"
+          mkdir -p "$review/assets/three/elites"
+          "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-u01.py source-assets/three/elites/U01.glb "$review/assets/three/elites/U01.glb"
+          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-external-elite-events.py "$review" "$RUNNER_TEMP/u01-field-evidence"
+      - name: Upload candidate field review evidence (never deployable player)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: U01-external-13-motion-field-review
+          path: ${{ runner.temp }}/u01-field-evidence
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload verified playable BETA
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -76,23 +120,6 @@ jobs:
           path: ${{ runner.temp }}/three-player
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 14
-      - name: Test unapproved 13-motion U01 in an isolated player (art branch only)
-        if: github.ref == 'refs/heads/art/elite-artlist-pipeline'
-        run: |
-          set -euo pipefail
-          review="$RUNNER_TEMP/three-u01-review"
-          cp -a "$RUNNER_TEMP/three-player" "$review"
-          mkdir -p "$review/assets/three/elites"
-          "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-u01.py source-assets/three/elites/U01.glb "$review/assets/three/elites/U01.glb"
-          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-external-elite-events.py "$review" "$RUNNER_TEMP/u01-field-evidence"
-      - name: Upload candidate field review evidence (never deployable player)
-        if: always() && github.ref == 'refs/heads/art/elite-artlist-pipeline'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: U01-external-13-motion-field-review
-          path: ${{ runner.temp }}/u01-field-evidence
-          if-no-files-found: ignore
           retention-days: 14
   publish-beta:
     needs: build
@@ -122,6 +149,9 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.315'
+          test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38'
+          printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           cd pages
           rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
           git config user.name 'CORIUM BETA'
@@ -143,6 +173,10 @@ jobs:
                  cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1313.json" &&
                  curl -fsS --max-time 8 "$base/assets/three/U01-mercer-face-detail.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-mercer.glb" &&
                  cmp -s "$RUNNER_TEMP/live-mercer.glb" "$RUNNER_TEMP/three-player/assets/three/U01-mercer-face-detail.glb" &&
+                 curl -fsS --max-time 8 "$base/assets/three/elite-glb-manifest.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-elite-manifest.json" &&
+                 cmp -s "$RUNNER_TEMP/live-elite-manifest.json" "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json" &&
+                 curl -fsS --max-time 8 "$base/assets/three/elites/U01.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-u01.glb" &&
+                 cmp -s "$RUNNER_TEMP/live-u01.glb" "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" &&
                  curl -fsS --max-time 8 "$base/territos/v17/portraits/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-portrait.webp" &&
                  cmp -s "$RUNNER_TEMP/live-unit-portrait.webp" "$RUNNER_TEMP/three-player/territos/v17/portraits/U01.webp" &&
                  curl -fsS --max-time 8 "$base/territos/v17/tokens/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-token.webp" &&

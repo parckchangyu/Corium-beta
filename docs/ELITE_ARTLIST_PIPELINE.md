@@ -27,3 +27,7 @@
 - 신규 Artlist 엘리트의 후보 GLB는 공통 13 클립 `idle`, `walk`, `attack`, `guard`, `hit`, `dodge`, `critical`, `heal`, `death`, `deploy`, `retreat`, `cast`, `skill`을 제작한다. 병과·무기·스킬별 고유 모션은 이후 추가한다. 기존 v1.314의 6 클립은 구형 호환 규격이며 13 클립 인게임 연결 완료를 뜻하지 않는다.
 - U01 업로드 원본은 `source-assets/three/elites/U01.glb`에서 절대 덮어쓰지 않는다. `tools/art/elite-intake/rig-u01.py`로 별도 후보 GLB를 생성하며 삼각형, UV, 3개 원본 텍스처와 원본 바이너리를 보존하고 +X 정면을 +Z로 보정한다. 15개 관절과 장비 웨이트는 U01의 실제 형상에 맞춘 초기 리깅이며 다른 유닛에 그대로 복제하지 않는다.
 - `.github/workflows/elite-rig-review.yml`은 실제 GLB 13종 움직임·원본 대기 형태·독립 스켈레톤·지면 접촉·변형을 검수하고 결과물을 제공한다. 외형 승인 및 실제 13종 이벤트 연결, 캐릭터별 모션 검수, 모바일 성능 확인을 마치기 전에는 승인 목록/main/배포를 변경하지 않는다. 기존 원본은 `elites/<ID>.glb`, 승인 후보는 `elites/rigged/<ID>.glb`로 분리하며 schema 2 승인 목록은 원본/리깅/레퍼런스 각각의 SHA-256을 검증한다.
+
+## U01 기존 사용자 제공 GLB의 BETA 승인 (2026-12-08)
+- 사용자가 통합 QA 성공 보고 후 직접 BETA 배포를 지시했다. 최초 생성 입력 PNG와 정확한 프리셋은 미확보이므로 U01에 한하여 원본 GLB 해시를 외형 기준으로 하고 `owner-supplied-glb`, `quality: unverified`, `owner-authorized-beta`로 기록한다. Artlist의 [AI 출력 권리 안내](https://help.artlist.io/hc/en-us/articles/29490991524253-Understanding-Artlist-s-license) 확인; 사용자 직접 생성·제공 자료와 승인에 근거하며 원본 입력의 개별 권리 확인을 대신하지 않는다. 다른 유닛의 PNG/프리셋 요건에는 영향 없음. PUBLIC 승격 권한이 아님.
+- 원본과 정확히 재현된 리깅 후보를 분리하고 빌드에서 승인된 SHA-256을 강제한다. 기존 6클립 모델/나머지 유닛/초상·토큰/게임판정 유지. 검수 성공 run 48009370831; 실기기 iPhone은 사용자 BETA 테스트 항목으로 남김. 배포 성공은 Pages HTTPS 파일 일치 확인 뒤 기록한다.

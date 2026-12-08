@@ -26,3 +26,6 @@
 - 별도 인게임 검수: canonical build의 일반 회귀 검사와 기존 playable artifact 업로드 뒤, art 브랜치에서만 임시 복제 플레이어에 U01 후보를 로드. 실제 명령/스킬 및 제어된 예측·출격·사망 큐를 사용하여 13종 연결, 철수 시각 수명, 5×5 스킬 도감을 확인한다. 후보 플레이어는 업로드/배포하지 않는다. 실행 결과 확인 전 완료로 표기하지 않는다.
 
 - 2026-12-08 16:15 KST: run 48008087596 reached skill-book check after all 13 field assertions succeeded; skill preview promotion timed out. Correct cross-realm ArrayBuffer copy in external loader (likely cause, awaiting rerun); persist field evidence and skill iframe diagnostics independently. No deployment or approval changes.
+
+## v1.315 BETA release authorization
+- Owner requested deployment after [all automated integration tests passed](https://github.com/parckchangyu/Corium-beta/actions/runs/48009370831). All 13 field events, C09 skill iframe, browser errors zero. Candidate SHA-256 5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38. User-supplied original GLB is the approved reference; 2D input and exact preset unverified. No PUBLIC release; physical iPhone QA pending. Main release CI must regenerate exact candidate, pass legacy compatibility and approved-player 13-motion QA, then verify actual HTTPS asset bytes. Do not report deployment complete before publish-beta succeeds.

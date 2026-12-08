@@ -1,5 +1,27 @@
 {
   "schema": 2,
   "style": "miniature-3.5",
-  "approved": []
+  "approved": [
+    {
+      "id": "U01",
+      "sourceSha256": "c8d9f4fb3d8bb9101a513cc0b4ba514d3d06763890336b12e3019ee1ed465057",
+      "sha256": "5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38",
+      "provider": "Artlist",
+      "model": "Tripo H3.1",
+      "quality": "unverified",
+      "style": "miniature-3.5",
+      "reference": "source-assets/three/elites/U01.glb",
+      "referenceKind": "owner-supplied-glb",
+      "referenceSha256": "c8d9f4fb3d8bb9101a513cc0b4ba514d3d06763890336b12e3019ee1ed465057",
+      "rights": "owner-authorized-beta",
+      "rightsEvidence": "Owner-supplied AI-generated GLB; owner explicitly requested BETA release after QA; Artlist AI-output terms reviewed. Exact original 2D input and individual generation preset unavailable.",
+      "approvalScope": "beta",
+      "approvedBy": "owner",
+      "approvedAt": "2026-12-08",
+      "height": 1.05,
+      "headBone": "head",
+      "qaRun": 48009370831,
+      "physicalIPhoneQA": "pending"
+    }
+  ]
 }

@@ -7,16 +7,22 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 site,out=map(lambda p:Path(p).resolve(),sys.argv[1:3])
 out.mkdir(parents=True,exist_ok=True)
-assert site.name=="three-u01-review", "Use isolated review copy only"
+approved="--approved" in sys.argv[3:]
+assert site.name==("three-player" if approved else "three-u01-review"), "Use the correct review or release directory"
 manifest=site/"assets/three/elite-glb-manifest.json"
 cfg=json.loads(manifest.read_text())
-assert cfg["models"]==[], "Do not replace approved assets in review"
 glb=site/"assets/three/elites/U01.glb"
-rig=json.loads(glb.with_suffix(".json").read_text())
 sha=hashlib.sha256(glb.read_bytes()).hexdigest()
-assert rig["sha256"]==sha and rig["bones"]==15 and not rig["approved"] and not rig["deployed"]
-cfg["models"]=[dict(id="U01",file="elites/U01.glb",sha256=sha,height=1.05,headBone="head",triangles=rig["triangles"],bones=15,clips=[c["name"] for c in rig["clips"]],bytes=glb.stat().st_size,style="miniature-3.5")]
-manifest.write_text(json.dumps(cfg))
+if approved:
+    model=next(m for m in cfg["models"] if m["id"]=="U01")
+    assert sha==model["sha256"]=="5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38"
+    assert model["bones"]==15 and len(model["clips"])==13 and model["triangles"]==19572
+else:
+    assert cfg["models"]==[], "Do not replace approved assets in review"
+    rig=json.loads(glb.with_suffix(".json").read_text())
+    assert rig["sha256"]==sha and rig["bones"]==15 and not rig["approved"] and not rig["deployed"]
+    cfg["models"]=[dict(id="U01",file="elites/U01.glb",sha256=sha,height=1.05,headBone="head",triangles=rig["triangles"],bones=15,clips=[c["name"] for c in rig["clips"]],bytes=glb.stat().st_size,style="miniature-3.5")]
+    manifest.write_text(json.dumps(cfg))
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(site)))
@@ -24,7 +30,7 @@ Thread(target=srv.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as pw:
         br=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
-        pg=br.new_page(viewport={"width":844,"height":390},device_scale_factor=1)
+        pg=br.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=approved,is_mobile=approved)
         errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
         pg.goto(f"http://127.0.0.1:{srv.server_port}/")
         pg.wait_for_function("CoriumThree.state().loadState==='ready'")
@@ -86,7 +92,7 @@ try:
           return {observations,after,field:CoriumThree.state(),scope:'actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant to test generic cast/skill on U01, roster restored'};
         }""")
         pg.screenshot(path=str(out/"U01-field-review.png"))
-        data.update(errors=errors,sha256=sha,approved=False,deployed=False)
+        data.update(errors=errors,sha256=sha,approved=approved,deployed=False)
         (out/"U01-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
         print("Field motions:",json.dumps(data["observations"],ensure_ascii=False),flush=True)
         pg.evaluate("showMenu('skills')")
@@ -106,7 +112,7 @@ try:
         assert frame and frame.evaluate("CoriumThree.actorInfo().some(a=>a.id==='U01'&&a.external)"), "External U01 skill preview did not promote"
         data["skillActors"]=frame.evaluate("CoriumThree.actorInfo().map(a=>[a.id,a.sourceSha256,a.motion])")
         pg.screenshot(path=str(out/"U01-skill-book-review.png"))
-        data.update(errors=errors,sha256=sha,approved=False,deployed=False)
+        data.update(errors=errors,sha256=sha,approved=approved,deployed=False)
         (out/"U01-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
         print(json.dumps(data,ensure_ascii=False))
         assert not errors,errors
