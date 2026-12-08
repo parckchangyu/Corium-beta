@@ -1,0 +1,307 @@
+{
+  "schema": 1,
+  "render": "actual approved GLB geometry, source-preserving texture; no AI redraw",
+  "units": {
+    "U01": {
+      "modelSha256": "fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5",
+      "portraitSha256": "93bb9c3623ae0d2b2da53ea1cd6922325db9277110a3b400607577677d7c05d9",
+      "tokenSha256": "a6b87948314289de2dbef2d3b8096624cadca3480634ec0179839350d2ed37d7",
+      "head": [
+        0,
+        0.82,
+        -0.035
+      ],
+      "bounds": [
+        0.7784110923864618,
+        1.0499999333038044,
+        0.5987756231427193
+      ]
+    },
+    "U02": {
+      "modelSha256": "41f94272461e04ad3c81c5e3f11aef770660c9ad1453ffe413eea1523ff521f2",
+      "portraitSha256": "f111d85fcaa4add62c1c238ab301f3d39f2cb1955d82005d0bfad0d9b7a9358e",
+      "tokenSha256": "70bb669e00a24d0120407a899397359f47921e35f03ae64ab45b2e832c0898c6",
+      "head": [
+        0,
+        0.81,
+        -0.075
+      ],
+      "bounds": [
+        0.732550215529939,
+        1.049999953278323,
+        0.5506730664370596
+      ]
+    },
+    "U03": {
+      "modelSha256": "5e48626b6acbbe0d331d658de7e9e11779a29f06a118e2c34296293102b05eca",
+      "portraitSha256": "25313578b6421df99a26c50c73d05fe8e0d42bd55912a0c99fce408d1c7541a5",
+      "tokenSha256": "0c9700247f506967fe786675cd5e5ed9f3b0f2a60d7ec51c24638877ebafb0b6",
+      "head": [
+        0,
+        0.81,
+        -0.075
+      ],
+      "bounds": [
+        0.7716838742862115,
+        1.0499999541689011,
+        0.635511873345133
+      ]
+    },
+    "U04": {
+      "modelSha256": "25d10372dbc6be5a823fa474c5ddaaa3cfb9cbddc8ed315d6c9393fbfa5d35bd",
+      "portraitSha256": "9cd63f6d84dd0be9df2c86c02125b7363980ab711d120434c36b5226a0af9573",
+      "tokenSha256": "ec81e40c2fc2a30bd86488ec20597c39161a2c95b04cd0b7c9f291cb7b25f235",
+      "head": [
+        0,
+        0.81,
+        -0.075
+      ],
+      "bounds": [
+        0.702221632980645,
+        1.04999995213856,
+        0.4584876048543275
+      ]
+    },
+    "U05": {
+      "modelSha256": "27b5bd46bcbb3b86045a1bf55782408d173dca551ebbce229ae9af6d2782be91",
+      "portraitSha256": "87d6284a95d79d2db573b95cd170515e3bf5464d3288fef2e624e6d0e050cac1",
+      "tokenSha256": "b162c264c63b232d19271f41fedf36132bfb43a065cfb79a6ab0e0e140af5245",
+      "head": [
+        0,
+        0.81,
+        -0.075
+      ],
+      "bounds": [
+        0.7527619579062819,
+        1.0499999667637063,
+        0.4899060943293548
+      ]
+    },
+    "U06": {
+      "modelSha256": "42c328f4e0d0d130bafcdd5136d25d7b17eb353be38a13488a2f153e23f7d268",
+      "portraitSha256": "3008db6ce93aca257102416ce8b86ace36c38f33872983b315eb5b6aaf1415d9",
+      "tokenSha256": "9681f4aa21213f4d4f118c6c90343a8c8f56e973822c6bf5718729cbe1fa15dd",
+      "head": [
+        0,
+        0.81,
+        -0.075
+      ],
+      "bounds": [
+        0.7458490645885467,
+        1.0499999427752076,
+        0.28423255819797394
+      ]
+    },
+    "U07": {
+      "modelSha256": "f08d5a952ce6962c81f83afd2b168ed9d25a0a4c7cf5b7d8e526c7512b04dbd3",
+      "portraitSha256": "7bd87937825954f4c0de207b0fd8ca9f72b46f101233e49bfbc99b931275dbcf",
+      "tokenSha256": "c5ce58a8676299c55bc07ba990353204cfa2ae2bf53a8f97b1bcddf64e7fde4b",
+      "head": [
+        0,
+        0.81,
+        -0.075
+      ],
+      "bounds": [
+        0.7588210701942444,
+        1.049999926514606,
+        0.6986792739512493
+      ]
+    },
+    "U08": {
+      "modelSha256": "fe5b8fc2bb47938fd48b39e9455ae7c3417cacec95446c1c01397309a9ec5cef",
+      "portraitSha256": "40a26895912bbce3c305f32fccb24891b561eb18114c67835b194b188af9c654",
+      "tokenSha256": "b505c66d6f22b1aaafe19ea829cfbbda2e19167fd1260298e86a03616d50b4db",
+      "head": [
+        0.02,
+        0.75,
+        -0.0225
+      ],
+      "bounds": [
+        0.5969655027713445,
+        1.0499999529123307,
+        0.35441344301373146
+      ]
+    },
+    "U09": {
+      "modelSha256": "cd4efb2f3e69c53213701dd412581ca65cb2ac902fa4702c78d77e55e608c0b9",
+      "portraitSha256": "d32084062f53399fe9a18ee5e3713f8d6785213269ac91236bdd409a3eeeb0f4",
+      "tokenSha256": "250835c8045e4dbf0398efc9e79016c4d13ecd962a23a67648cc852590cc738e",
+      "head": [
+        0,
+        0.82,
+        -0.0275
+      ],
+      "bounds": [
+        0.6014307197814643,
+        1.049999938981263,
+        0.5561808346211911
+      ]
+    },
+    "U10": {
+      "modelSha256": "67bb83925215eb722c664859c9169a5615bb6202f20291491a7bacdd0e4bba4e",
+      "portraitSha256": "48a914fffaa6204cdd616c85d941a37d2e2a25224d9ea7396518ff1e67c89587",
+      "tokenSha256": "7d71200265d43b690eecf5ee1073bba44c29c223b7475cbcc9c2f79fb3bccc3a",
+      "head": [
+        0.005,
+        0.82,
+        -0.035
+      ],
+      "bounds": [
+        0.694453768971744,
+        1.0499999906375206,
+        0.7490148544311523
+      ]
+    },
+    "U11": {
+      "modelSha256": "100be403e55dcb2bf8a49daf16092bc8e3bec69343af96116bf6e7a1d837d7b4",
+      "portraitSha256": "c8d532402b5fd8b672a97b51b385574dc75ae0b3c72e016dce2b162095c65e1a",
+      "tokenSha256": "bb8a9c22c821a11b96d5ec09342726d3e54fec949853a140d922d27092507f05",
+      "head": [
+        0,
+        0.81,
+        0.0175
+      ],
+      "bounds": [
+        0.5789641840264528,
+        1.0499999719798525,
+        0.8386082053184509
+      ]
+    },
+    "U12": {
+      "modelSha256": "fa2e6b028a1fa49673a07f98b022242c82cd2b3e902b2522557dd120728c139e",
+      "portraitSha256": "2d9746e66d90bf6195ef0c181645b3af64a8c5bf7726b5f2d21acd1b8c2f3bb7",
+      "tokenSha256": "5af040967cb108d3a7e7282b852383f7a618ff9ac4bca5a76fb4a85d2051a016",
+      "head": [
+        -0.02,
+        0.82,
+        -0.0175
+      ],
+      "bounds": [
+        0.6208960452536727,
+        1.04999998152256,
+        0.4513322114944458
+      ]
+    },
+    "U13": {
+      "modelSha256": "0417530c70027161be6e1b957a650628a6a0cb588dc88164e447c11786f3357c",
+      "portraitSha256": "af5706ac3de925f85089c71865d0bd07b43fd541087acdc58f127a7dd32df9c9",
+      "tokenSha256": "2c3bba09ad75affe0ac841f61209f3423433e3228501a1f5b201610cd8e9707d",
+      "head": [
+        0.015,
+        0.82,
+        -0.0175
+      ],
+      "bounds": [
+        0.46563521664465446,
+        1.0499999642372102,
+        0.33323546689676636
+      ]
+    },
+    "U14": {
+      "modelSha256": "9e0d12fda8d55e47112910ded5347349562035ef0b5029f830d63bc7627d002a",
+      "portraitSha256": "f47cbf165fe798af3cce275320db6014177a729d234bdb7e65882aa5c8c08d40",
+      "tokenSha256": "95daf249a38eb89aa8ede33c55ce3c2d5b4ea773b102153e6c4a0dec2f0bc64a",
+      "head": [
+        0.005,
+        0.78,
+        -0.03
+      ],
+      "bounds": [
+        0.6807346343994141,
+        1.0499999287732342,
+        0.5244997143745422
+      ]
+    },
+    "U15": {
+      "modelSha256": "d0e742cdf8c306f1fd3bfc9d5ac103d27283670cd2d77d24fa9163e8027de602",
+      "portraitSha256": "5523376eeedf945bdc5f24f84c30001d59e534385a4cbdb24ebad24343ef7ad1",
+      "tokenSha256": "3654825080414fd6023435896fb93d08bf0cc2296965be04c038b11b91818e33",
+      "head": [
+        0.008,
+        0.82,
+        -0.0025
+      ],
+      "bounds": [
+        0.4867855975851416,
+        1.0499999669201614,
+        0.41100892508583575
+      ]
+    },
+    "U16": {
+      "modelSha256": "b9500a1d8f254bc3368cc9d4cb4e8b686b8c78915df6dc54497e900ed8898693",
+      "portraitSha256": "2f75f577a1c8d8e15e8b13d30ef4891e8b29738c2d93fc5e3276608cd9f43df8",
+      "tokenSha256": "4efd5e7c445352f2cec4aa84ad67f9ad73bd2bf9ef2833b1e60c5443eb123704",
+      "head": [
+        -0.015,
+        0.84,
+        -0.03
+      ],
+      "bounds": [
+        0.6422100165858865,
+        1.0499999713406991,
+        0.5413177587091922
+      ]
+    },
+    "U17": {
+      "modelSha256": "16c0e7afa80af520dd60415a6679554e0cc1be30f2f61bf1ca2d4a89b2935702",
+      "portraitSha256": "3ba23ddaaa8d7822ecb2e5f32a8823a8e9f47d27b2051e693ec1e33dfbac8df0",
+      "tokenSha256": "d12c7279b466674055cb1d3c7a8d3426771786f488ef645b47acf05bfc730d89",
+      "head": [
+        -0.015,
+        0.82,
+        0
+      ],
+      "bounds": [
+        0.5640842276545336,
+        1.0499999624472474,
+        0.3681577747418876
+      ]
+    },
+    "U18": {
+      "modelSha256": "eb7d1d664dcc678c115c2993debe3a748050e94a35240d35a9d1a3b355e8aa6a",
+      "portraitSha256": "0e92e5088b3d1cbcf603c985d81b123626a0192ef14cf11c74cb384fc68b3fca",
+      "tokenSha256": "278bb64d1283bc078053eee926ec46c789c358c5da347ee46a9ac2fa5794d687",
+      "head": [
+        0,
+        0.84,
+        -0.0075
+      ],
+      "bounds": [
+        0.6555624031415115,
+        1.0499999536784683,
+        0.42136777013683496
+      ]
+    },
+    "U19": {
+      "modelSha256": "2244ad8e14911d33fc0c269a45e390eddef0ebb3afcf3d72890b198980bf0169",
+      "portraitSha256": "6b9a7ec5f84d6a396c8e3bff0c13c6449384e9b2cb6cd176826f4c0390ee5486",
+      "tokenSha256": "026e8a7bdc44d6c276ef08101e538b8b9a01ba8651107d989a964cab2f7310d3",
+      "head": [
+        0,
+        0.79,
+        0.0125
+      ],
+      "bounds": [
+        0.5500686166286468,
+        1.0499999696006364,
+        0.48930787755548955
+      ]
+    },
+    "U20": {
+      "modelSha256": "fcbde0162511c52cfda1e7020addd4a33abbbb32b31e81127ea4e78d1e42d9bb",
+      "portraitSha256": "c53aaf5dd5b0eb968186110797df4c08df70606b561023a853f2f13c8024ac37",
+      "tokenSha256": "69c2a2881584d50391d557ce12e9ec08e21c7b5557a8b5b33ab6d742dcd2e5da",
+      "head": [
+        0.015,
+        0.82,
+        -0.0075
+      ],
+      "bounds": [
+        0.5566612984954493,
+        1.0499999383108307,
+        0.4394728532806039
+      ]
+    }
+  },
+  "passed": true
+}

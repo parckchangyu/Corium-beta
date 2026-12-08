@@ -1,0 +1,19 @@
+/* Dossier: live 3D exhibit + the two identity assets, responsive landscape. */
+.eliteSheet.eliteDossier{grid-template-columns:minmax(180px,1.05fr) minmax(160px,1fr);gap:clamp(10px,2vw,25px);align-items:start}
+.eliteDossier .eliteExhibit{min-width:0;display:grid;gap:7px}
+.eliteDossier .eliteModelStage{position:relative;height:clamp(150px,43dvh,360px);min-height:140px;overflow:hidden;border:1px solid #8298a74d;border-radius:8px;background:radial-gradient(ellipse at 50% 40%,#284351,#10232d 68%,#0d1c25)}
+.eliteDossier .eliteModelStage::after{content:"";position:absolute;left:14%;right:14%;bottom:9%;height:12%;border:1px dashed #7db4c450;border-radius:50%;pointer-events:none}
+.eliteModelStage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;z-index:1}
+.eliteModelStage canvas:active{cursor:grabbing}
+.eliteModelStage .eliteModelFallback{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain;opacity:.65}
+.eliteModelStage.ready .eliteModelFallback{display:none}
+.eliteModelTools{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.eliteModelTools button{min-height:26px;padding:3px 8px;font-size:11px}
+.eliteModelTools small{font-size:10px;color:var(--fog);flex:1;min-width:75px}
+.eliteIdentityPair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eliteIdentityPair figure{margin:0;min-width:0;text-align:center;font-size:10px;color:var(--fog)}
+.eliteIdentityPair .eliteBust,.eliteDossier .eliteIdentityPair .sheetToken{height:clamp(62px,17dvh,118px);width:100%;object-fit:contain;display:block}
+.eliteDossier .eliteIdentityPair .sheetToken .tokenFront{height:100%;width:100%}
+.eliteIdentityPair .sheetToken .ownershipMark{right:12%;bottom:5%}
+.eliteDossier article{min-width:0}
+@media(max-width:620px) and (orientation:portrait){.eliteSheet.eliteDossier{grid-template-columns:1fr}}

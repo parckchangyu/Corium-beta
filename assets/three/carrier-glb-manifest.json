@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "id": "union",
+      "file": "carriers/union.glb",
+      "sha256": "315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0",
+      "bytes": 3864948,
+      "triangles": 18066,
+      "sourceFront": "+X",
+      "yaw": -1.5707963267948966,
+      "length": 3.05,
+      "source": "owner-provided Tripo GLB",
+      "scope": "beta",
+      "intakeRun": 48043626827,
+      "qaRun": 48044512726,
+      "rights": "owner-authorized-beta",
+      "physicalIPhoneQA": "pending"
+    }
+  ]
+}

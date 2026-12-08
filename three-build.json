@@ -1,7 +1,7 @@
 {
-  "source": "3a108c62190667e1aad1e16ddfa702653ef021b3",
+  "source": "7f7ee71ac9de2e25b46c3f2c91c5f4d652edeee6",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.317",
+  "version": "1.318",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -92,7 +92,7 @@
   "unitArtHash": "79bfbaaff9a597d19598255c4f36e462b2bcbb71b5a01cadf7a641c983f5ac9c",
   "unitArtDesigns": 63,
   "externalElites": {
-    "candidates": 12,
+    "candidates": 20,
     "approved": [
       "U01",
       "U02",
@@ -105,7 +105,15 @@
       "U09",
       "U10",
       "U11",
-      "U12"
+      "U12",
+      "U13",
+      "U14",
+      "U15",
+      "U16",
+      "U17",
+      "U18",
+      "U19",
+      "U20"
     ]
   },
   "mercerGLB": {
@@ -117,9 +125,9 @@
     "bones": 6,
     "texture": 1024
   },
-  "carrierArtRevision": "carrier-v1308",
+  "carrierArtRevision": "carrier-union-glb-v1 + carrier-v1308 fallbacks",
   "carrierDesigns": {
-    "union": "maglev orbital assault railway",
+    "union": "Union assault dropship",
     "astra": "biotech timber arcship",
     "black_comet": "asymmetric gravity-forge citadel"
   },
@@ -136,29 +144,30 @@
   },
   "simulation": "existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained",
   "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "Owner-approved BETA U01–U12 with 15 joints and 13 clips each; redesigned U01 and five new elites; stable carrier-to-berth launch heading; 48 other elites and three workers unchanged",
+  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged",
   "signaturePilot": [
     "U01",
     "B08",
     "A01"
   ],
-  "portraitStyle": "illustrated-original",
-  "tokenStyle": "original-portrait-relief",
+  "portraitStyle": "actual-glb-bust for Union U01-U20; legacy elsewhere",
+  "tokenStyle": "actual-glb-relief for Union U01-U20; legacy elsewhere",
   "unitArtAssets": {
     "revision": "unit-v1313",
     "elites": 60,
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "089d2b2d2ca64650abb168b1c13bd75ce8d214d7e2d78c8466f35c88847e6bbb",
+    "manifestHash": "d4ad440b08b08907a27484b19b02ca04f777fac02d0b6326f4a2be2719f6d501",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
-    "portraitStyle": "illustrated-original",
-    "tokenStyle": "original-portrait-relief",
+    "portraitStyle": "actual-glb-bust for Union U01-U20; legacy elsewhere",
+    "tokenStyle": "actual-glb-relief for Union U01-U20; legacy elsewhere",
     "signaturePilot": [
       "U01",
       "B08",
       "A01"
     ],
     "unchangedModels": 60
-  }
+  },
+  "eliteIdentityManifestHash": "10e4dbc3c7839f164293ea8498515689bee9870a2d80aa0e18f42527b85de1c5"
 }

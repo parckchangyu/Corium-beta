@@ -1,6 +1,6 @@
 // Portrait identities deliberately follow stable catalog IDs, even if a captain is renamed.
 const PortraitArt = (() => {
-  const portraits=new Map(UNITS.map(u=>[u.id,'./territos/v17/portraits/'+u.id+'.webp?v=1313']));
+  const portraits=new Map(UNITS.map(u=>[u.id,'./territos/v17/portraits/'+u.id+'.webp?v=1318']));
   function url(id) {
     return portraits.get(id) || '';
   }
