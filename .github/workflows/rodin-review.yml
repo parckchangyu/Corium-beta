@@ -1,0 +1,51 @@
+name: CORIUM Rodin generated asset review (no deployment)
+on:
+  push:
+    branches: ['art/img2threejs-pilot']
+    paths: ['.github/workflows/rodin-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Retrieve generated GLB from unsigned asset path
+        run: python3 tools/art/retrieve-rodin.py "$RUNNER_TEMP/rodin-evidence" 'https://cms-toolkit-artifacts.artlist.io/content/-i-m-a-g-e_-t-o_3-d-v1/model3d__3/-i-m-a-g-e_-t-o_3-d-glb-613206e4-27f5-4b31-8649-d04e2eb71209.glb'
+      - name: Prepare original illustration and full body reference
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rodin-venv"
+          "$RUNNER_TEMP/rodin-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0 playwright==1.56.0
+          "$RUNNER_TEMP/rodin-venv/bin/python" - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import os
+          out=Path(os.environ['RUNNER_TEMP'])/'rodin-evidence/references';out.mkdir(parents=True,exist_ok=True)
+          sprite=Image.open('dist/territos/v17/figures/U.webp').convert('RGBA').crop((0,0,120,120))
+          sprite=sprite.crop(sprite.getchannel('A').getbbox())
+          w,h=sprite.size
+          big=sprite.resize((round(w*576/h),576),Image.Resampling.LANCZOS)
+          ref=Image.new('RGBA',(640,640),(0,0,0,0));ref.alpha_composite(big,((640-big.width)//2,32));ref.save(out/'U01-mercer.png')
+          Image.open('dist/territos/v17/portraits/U01.webp').convert('RGB').save(out/'U01-portrait.png')
+          PY
+      - name: Inspect actual model with Three.js r180
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rodin-three"
+          cd "$RUNNER_TEMP/rodin-three"
+          npm pack three@0.180.0 --ignore-scripts --registry=https://registry.npmjs.org --json > pack.json
+          tar -xzf three-0.180.0.tgz
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/rodin-venv/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/rodin-venv/bin/python" tools/art/render-rodin-glb.py "$RUNNER_TEMP/rodin-evidence" "$RUNNER_TEMP/rodin-three/package" "$RUNNER_TEMP/rodin-preview"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corium-rodin-model-review
+          path: ${{ runner.temp }}/rodin-evidence
+          if-no-files-found: warn
+          retention-days: 14
