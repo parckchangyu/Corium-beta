@@ -3,6 +3,7 @@ import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?v=1321';
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){
@@ -64,6 +65,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
    const shadow=new T.Mesh(geometry,shadowMat);shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
    row.external={scene,skins,shadow,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
  function instantiate(id,side=0){
@@ -90,7 +92,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
-   pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
+   if(!applyPolishedPose(T,row,u,p,time,battle,motion,{reduced,showcase,terminal}))pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
    // Reveal only after the approved mesh has its current authoritative pose.
    row.awaitingExternal=false;row.g.visible=true;
  }

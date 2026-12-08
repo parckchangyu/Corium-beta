@@ -1,0 +1,952 @@
+// Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
+// No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
+export const POLISH_REV='union-action-v1321';
+const rows={
+  "U01": [
+    "shield-vanguard",
+    [
+      "shield-bash",
+      "short-drive",
+      "shield-sweep"
+    ],
+    [
+      [
+        10,
+        10,
+        -3,
+        -7
+      ],
+      [
+        12,
+        -6,
+        2,
+        -9
+      ],
+      [
+        7,
+        17,
+        4,
+        -5
+      ]
+    ],
+    [
+      0.55,
+      0.32
+    ],
+    1.05,
+    0.85,
+    [
+      6,
+      -5,
+      2
+    ],
+    "brace",
+    0.47
+  ],
+  "U02": [
+    "barrier-guard",
+    [
+      "barrier-push",
+      "guard-jab",
+      "angled-repulse"
+    ],
+    [
+      [
+        8,
+        7,
+        2,
+        -8
+      ],
+      [
+        10,
+        -5,
+        -3,
+        -5
+      ],
+      [
+        6,
+        12,
+        3,
+        -7
+      ]
+    ],
+    [
+      0.42,
+      0.28
+    ],
+    0.9,
+    0.9,
+    [
+      5,
+      -4,
+      2
+    ],
+    "project",
+    0.43
+  ],
+  "U03": [
+    "baton-enforcer",
+    [
+      "baton-cross",
+      "baton-jab",
+      "baton-return"
+    ],
+    [
+      [
+        8,
+        16,
+        -3,
+        -10
+      ],
+      [
+        11,
+        -5,
+        1,
+        -12
+      ],
+      [
+        5,
+        -15,
+        4,
+        -8
+      ]
+    ],
+    [
+      0.7,
+      0.26
+    ],
+    0.94,
+    0.93,
+    [
+      6,
+      -4,
+      1
+    ],
+    "sweep",
+    0.45
+  ],
+  "U04": [
+    "shield-pistol",
+    [
+      "covered-shot",
+      "lean-shot",
+      "brace-shot"
+    ],
+    [
+      [
+        -8,
+        3,
+        0,
+        -7
+      ],
+      [
+        -5,
+        -7,
+        4,
+        -9
+      ],
+      [
+        -10,
+        1,
+        -3,
+        -5
+      ]
+    ],
+    [
+      0.5,
+      0.18
+    ],
+    0.82,
+    1,
+    [
+      5,
+      -3,
+      1
+    ],
+    "project",
+    0.45
+  ],
+  "U05": [
+    "gauntlet-brawler",
+    [
+      "straight-punch",
+      "cross-punch",
+      "body-hook"
+    ],
+    [
+      [
+        14,
+        7,
+        -3,
+        -10
+      ],
+      [
+        10,
+        -16,
+        2,
+        -7
+      ],
+      [
+        9,
+        19,
+        5,
+        -9
+      ]
+    ],
+    [
+      0.65,
+      0.6
+    ],
+    1.1,
+    1.08,
+    [
+      4,
+      2,
+      0
+    ],
+    "drive",
+    0.45
+  ],
+  "U06": [
+    "twin-blade",
+    [
+      "right-cut",
+      "left-cut",
+      "cross-cut"
+    ],
+    [
+      [
+        7,
+        18,
+        -4,
+        -11
+      ],
+      [
+        8,
+        -18,
+        4,
+        8
+      ],
+      [
+        13,
+        4,
+        -2,
+        -10
+      ]
+    ],
+    [
+      0.75,
+      0.75
+    ],
+    0.75,
+    1.23,
+    [
+      3,
+      -2,
+      2
+    ],
+    "sweep",
+    0.45
+  ],
+  "U07": [
+    "two-hand-hammer",
+    [
+      "hammer-slam",
+      "hammer-swing",
+      "hammer-drive"
+    ],
+    [
+      [
+        18,
+        3,
+        -2,
+        0
+      ],
+      [
+        9,
+        22,
+        4,
+        0
+      ],
+      [
+        14,
+        -12,
+        -4,
+        0
+      ]
+    ],
+    [
+      0,
+      0
+    ],
+    1.3,
+    0.75,
+    [
+      7,
+      -3,
+      0
+    ],
+    "drive",
+    0.45
+  ],
+  "U08": [
+    "long-spear",
+    [
+      "spear-thrust",
+      "low-thrust",
+      "return-thrust"
+    ],
+    [
+      [
+        11,
+        4,
+        -1,
+        0
+      ],
+      [
+        16,
+        -6,
+        3,
+        0
+      ],
+      [
+        8,
+        10,
+        -3,
+        0
+      ]
+    ],
+    [
+      0.1,
+      0.28
+    ],
+    0.86,
+    1.05,
+    [
+      3,
+      -4,
+      1
+    ],
+    "drive",
+    0.48
+  ],
+  "U09": [
+    "precision-rifle",
+    [
+      "aimed-shot",
+      "braced-shot",
+      "tracking-shot"
+    ],
+    [
+      [
+        -10,
+        1,
+        0,
+        0
+      ],
+      [
+        -7,
+        -3,
+        2,
+        0
+      ],
+      [
+        -9,
+        7,
+        -2,
+        0
+      ]
+    ],
+    [
+      0,
+      0.22
+    ],
+    0.78,
+    0.86,
+    [
+      3,
+      0,
+      0
+    ],
+    "aim",
+    0.42
+  ],
+  "U10": [
+    "rotary-gunner",
+    [
+      "rotary-burst",
+      "hip-burst",
+      "braced-burst"
+    ],
+    [
+      [
+        -7,
+        2,
+        1,
+        0
+      ],
+      [
+        -4,
+        -9,
+        -3,
+        0
+      ],
+      [
+        -9,
+        4,
+        3,
+        0
+      ]
+    ],
+    [
+      0,
+      0
+    ],
+    1.28,
+    0.72,
+    [
+      7,
+      0,
+      0
+    ],
+    "aim",
+    0.37
+  ],
+  "U11": [
+    "mortar-crew",
+    [
+      "mortar-launch",
+      "low-brace-launch",
+      "offset-launch"
+    ],
+    [
+      [
+        -13,
+        2,
+        0,
+        0
+      ],
+      [
+        -10,
+        -5,
+        3,
+        0
+      ],
+      [
+        -16,
+        5,
+        -2,
+        0
+      ]
+    ],
+    [
+      0,
+      0
+    ],
+    1.18,
+    0.75,
+    [
+      8,
+      0,
+      0
+    ],
+    "launch",
+    0.43
+  ],
+  "U12": [
+    "railgunner",
+    [
+      "charged-shot",
+      "brace-discharge",
+      "tracking-discharge"
+    ],
+    [
+      [
+        -13,
+        4,
+        0,
+        0
+      ],
+      [
+        -10,
+        -5,
+        2,
+        0
+      ],
+      [
+        -11,
+        9,
+        -3,
+        0
+      ]
+    ],
+    [
+      0,
+      0
+    ],
+    1.1,
+    0.84,
+    [
+      6,
+      -2,
+      0
+    ],
+    "aim",
+    0.44
+  ],
+  "U13": [
+    "target-designator",
+    [
+      "mark-target",
+      "scan-sweep",
+      "pulse-marker"
+    ],
+    [
+      [
+        -4,
+        8,
+        0,
+        -7
+      ],
+      [
+        4,
+        -12,
+        2,
+        -6
+      ],
+      [
+        -7,
+        3,
+        -2,
+        -9
+      ]
+    ],
+    [
+      0.42,
+      0.35
+    ],
+    0.7,
+    1.08,
+    [
+      3,
+      -4,
+      0
+    ],
+    "command",
+    0.44
+  ],
+  "U14": [
+    "magnetic-coil",
+    [
+      "coil-pulse",
+      "field-sweep",
+      "coil-discharge"
+    ],
+    [
+      [
+        -12,
+        4,
+        0,
+        0
+      ],
+      [
+        -7,
+        -14,
+        3,
+        0
+      ],
+      [
+        -10,
+        11,
+        -3,
+        0
+      ]
+    ],
+    [
+      0,
+      0
+    ],
+    1.22,
+    0.75,
+    [
+      7,
+      -3,
+      0
+    ],
+    "project",
+    0.45
+  ],
+  "U15": [
+    "electronic-warfare",
+    [
+      "terminal-command",
+      "signal-sweep",
+      "signal-burst"
+    ],
+    [
+      [
+        3,
+        8,
+        -2,
+        -5
+      ],
+      [
+        5,
+        -11,
+        2,
+        6
+      ],
+      [
+        -5,
+        3,
+        0,
+        -7
+      ]
+    ],
+    [
+      0.32,
+      0.4
+    ],
+    0.68,
+    1.13,
+    [
+      4,
+      -2,
+      0
+    ],
+    "command",
+    0.46
+  ],
+  "U16": [
+    "scanner-carbine",
+    [
+      "carbine-shot",
+      "side-shot",
+      "scanning-shot"
+    ],
+    [
+      [
+        -8,
+        3,
+        0,
+        -6
+      ],
+      [
+        -5,
+        -8,
+        2,
+        -5
+      ],
+      [
+        -6,
+        9,
+        -3,
+        -7
+      ]
+    ],
+    [
+      0.34,
+      0.24
+    ],
+    0.76,
+    1.07,
+    [
+      5,
+      -3,
+      0
+    ],
+    "aim",
+    0.44
+  ],
+  "U17": [
+    "combat-medic",
+    [
+      "medtool-pulse",
+      "side-pulse",
+      "braced-pulse"
+    ],
+    [
+      [
+        -4,
+        5,
+        0,
+        6
+      ],
+      [
+        -3,
+        -9,
+        3,
+        8
+      ],
+      [
+        -7,
+        2,
+        -2,
+        5
+      ]
+    ],
+    [
+      0.24,
+      0.44
+    ],
+    0.72,
+    1.03,
+    [
+      4,
+      -3,
+      0
+    ],
+    "aid",
+    0.46
+  ],
+  "U18": [
+    "shield-projector",
+    [
+      "projector-pulse",
+      "field-sweep",
+      "focused-pulse"
+    ],
+    [
+      [
+        -8,
+        3,
+        0,
+        -8
+      ],
+      [
+        -5,
+        -10,
+        3,
+        -6
+      ],
+      [
+        -10,
+        7,
+        -2,
+        -7
+      ]
+    ],
+    [
+      0.42,
+      0.24
+    ],
+    0.89,
+    0.9,
+    [
+      6,
+      -3,
+      0
+    ],
+    "project",
+    0.45
+  ],
+  "U19": [
+    "field-engineer",
+    [
+      "repair-tool-pulse",
+      "control-sweep",
+      "tool-discharge"
+    ],
+    [
+      [
+        -5,
+        7,
+        0,
+        -5
+      ],
+      [
+        3,
+        -12,
+        3,
+        -4
+      ],
+      [
+        -8,
+        5,
+        -2,
+        -7
+      ]
+    ],
+    [
+      0.32,
+      0.26
+    ],
+    1.08,
+    0.84,
+    [
+      6,
+      -2,
+      0
+    ],
+    "command",
+    0.45
+  ],
+  "U20": [
+    "officer-pistol",
+    [
+      "officer-shot",
+      "snap-shot",
+      "covered-shot"
+    ],
+    [
+      [
+        -8,
+        2,
+        0,
+        -9
+      ],
+      [
+        -5,
+        -10,
+        2,
+        -8
+      ],
+      [
+        -10,
+        7,
+        -2,
+        -7
+      ]
+    ],
+    [
+      0.45,
+      0.2
+    ],
+    0.72,
+    1.02,
+    [
+      4,
+      -3,
+      0
+    ],
+    "command",
+    0.41
+  ]
+};
+export const UNION_MOTION=Object.freeze(Object.fromEntries(Object.entries(rows).map(([id,[style,variants,beats,arms,weight,stride,guard,skill,contact]])=>[id,{style,variants,beats,arms,weight,stride,guard,skill,contact}])));
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
+const age=(n,t)=>Number.isFinite(t)?n-t:Infinity;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const zero=[0,0,0,0];
+function beat(keys,t){
+ for(let i=1;i<keys.length;i++)if(t<=keys[i][0])return keys[i-1][1].map((v,j)=>lerp(v,keys[i][1][j],smooth((t-keys[i-1][0])/(keys[i][0]-keys[i-1][0]))));
+ return keys.at(-1)[1];
+}
+export function motionMemory(){return {lastStrike:null,index:-1,time:null}}
+export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
+ const c=UNION_MOTION[id];if(!c)return null;
+ const rewind=memory.time!==null&&now<memory.time-1e-7;
+ if(rewind){memory.lastStrike=null;memory.index=-1}
+ memory.time=now;
+ const strike=u.strike,elapsed=age(now,strike?.at);
+ if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.lastStrike=strike.at;memory.index=(memory.index+1)%3}
+ const name=motion.name,d=durations[name]||1,progress=clamp(motion.time/d);
+ let idx=Math.max(0,memory.index),clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
+ const offsets={},set=(k,x,y=0,z=0)=>offsets[k]=[x,y,z];
+ const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,effect,rewind});
+ if(options.reduced||options.showcase){blend=0;ground=false;return result()}
+ const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
+ if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
+   idx=(memory.index+1)%3;variant=c.variants[idx];clip='attack';phase='windup';
+   const q=smooth(wa/wd),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.88*q;
+   set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
+   set('pelvis',-v[0]*.13*q,-v[1]*.18*q);weight=.83;blend=.075;
+ }else if(name==='attack'||name==='critical'){
+   variant=c.variants[idx];const critical=name==='critical',k=critical?1.23:1;
+   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22)),q=clamp(elapsed/span);
+   // Contact pose starts at the real impact timestamp. Subsequent hits
+   // restart the next authored variant instead of inventing a new strike.
+   t=d*lerp(critical?.46:c.contact,1,smooth(q));phase=q<.22?'impact':q<.68?'follow-through':'recover';
+   const a=c.beats[idx].map(v=>v*k),v=beat([[0,a],[.24,a.map(n=>n*.63)],[.58,[-a[0]*.18,-a[1]*.2,a[2]*.18,-a[3]*.15]],[1,zero]],q);
+   set('chest',v[0],v[1],v[2]);set('pelvis',v[0]*.32,v[1]*.34,-v[2]*.30);set('head',-v[0]*.32,-v[1]*.25);
+   set('right_upper_arm',v[3]*c.arms[0],v[1]*.22*c.arms[0],-v[2]*.30*c.arms[0]);
+   set('left_upper_arm',-v[3]*c.arms[1]*(id==='U06'||id==='U17'?1:.36),-v[1]*.14*c.arms[1],v[2]*.20*c.arms[1]);
+   const knee=Math.abs(v[0])*.30*c.weight;set('right_thigh',-knee);set('left_thigh',-knee*.75);set('right_shin',knee*1.6);set('left_shin',knee*1.3);
+   weight=critical?.80:.84;blend=.045;
+ }else if(name==='walk'){
+   const step=Math.sin(2*Math.PI*progress),rise=Math.abs(step);
+   weight=c.stride;set('chest',c.weight*2.6*rise,step*2.4/c.weight,-step*1.4);set('pelvis',0,step*1.6,step);set('head',-2*rise,-step*1.2);
+ }else if(name==='idle'){
+   const a=2*Math.PI*progress,b=c.guard;
+   set('chest',b[0]*.36+Math.sin(a)*1.7,b[1]*.26,b[2]*.30);set('head',-b[0]*.20,Math.sin(a+Number(id.slice(1))*.3)*2.5);set('pelvis',b[0]*.12);weight=.75;
+ }else if(name==='guard'){
+   const a=smooth(progress*2.4),b=c.guard;set('chest',b[0]*a,b[1]*a,b[2]*a);set('pelvis',b[0]*.33*a);set('head',-b[0]*.35*a);weight=.68;
+ }else if(name==='hit'){
+   const rx=(u.impact?.sx??u.x)-u.x,rz=(u.impact?.sy??u.y)-u.y;
+   const yaw=Number.isFinite(p.yaw)?p.yaw:0,dx=rx*Math.cos(yaw)-rz*Math.sin(yaw),dz=rx*Math.sin(yaw)+rz*Math.cos(yaw),len=Math.hypot(dx,dz)||1;
+   const force=(1-smooth(progress))/Math.sqrt(c.weight);
+   set('chest',-dz/len*9*force,dx/len*4*force,-dx/len*9*force);set('head',-dz/len*5*force,0,-dx/len*4*force);set('pelvis',-dz/len*3*force,0,-dx/len*2*force);weight=.6;blend=.04;
+ }else if(name==='cast'||name==='skill'){
+   const cue=(battle?.skillCues||[]).findLast(k=>k.caster===u.deployment&&k.side===u.side&&k.at<=now&&k.phase===(name==='cast'?'cast':'release'));
+   effect=cue?.effect||c.skill;const charge=name==='cast'?smooth(progress):1-smooth(progress),fire=name==='skill'?Math.sin(Math.PI*Math.min(1,progress+.16)):0;
+   const kind=['heal','grove'].includes(effect)?'aid':['shield','cover','wall'].includes(effect)?'project':['orbital','bomb'].includes(effect)?'launch':['damage','burst','push'].includes(effect)?'drive':['mark','bind'].includes(effect)?'command':c.skill;
+   if(kind==='aid'){set('chest',4*charge-5*fire);set('head',6*charge-4*fire);set('left_forearm',-7*c.arms[1]*charge)}
+   else if(kind==='project'){set('chest',4*charge-8*fire,3*fire);set('pelvis',3*charge);set('right_upper_arm',-9*c.arms[0]*fire)}
+   else if(kind==='launch'){set('chest',6*charge-12*fire);set('head',-5*charge+6*fire)}
+   else if(kind==='command'){set('chest',3*charge,7*fire);set('head',6*charge,-4*fire);set('right_forearm',-8*c.arms[0]*charge)}
+   else{set('chest',-4*charge+8*fire,7*fire);set('pelvis',3*fire,3*fire);set('right_upper_arm',-8*c.arms[0]*fire)}
+   weight=.80;blend=.075;
+ }else if(name==='death'){
+   t=d*Math.pow(progress,c.weight>1?1.12:c.weight<.8?.86:1);ground=false;blend=0;
+ }else if(['deploy','retreat','dodge','heal'].includes(name)){
+   const a=Math.sin(Math.PI*progress);set('chest',name==='deploy'?4*c.weight*a:name==='heal'?-3*a:2*a);weight=.92;blend=name==='deploy'?0:.08;
+ }
+ return result();
+}
+// Actual bone poses, evaluated on each instance. Never mutate shared clips.
+export function makePoseRig(T,scene,motions,id){
+ if(!UNION_MOTION[id])return null;
+ const nodes=new Map();scene.traverse(o=>{if(o.isBone)nodes.set(o.name,o)});
+ if(nodes.size!==15)throw Error('Polish joint count '+id);
+ const rest=new Map([...nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]));
+ const samplers=new Map();
+ for(const [name,clip] of motions){
+   const tracks=clip.tracks.map(tr=>{
+     const i=tr.name.lastIndexOf('.'),node=nodes.get(tr.name.slice(0,i)),prop=tr.name.slice(i+1);
+     if(!node||!['quaternion','position','scale'].includes(prop))throw Error('Polish track '+id+'/'+tr.name);
+     return {node,prop,sample:tr.createInterpolant(new Float32Array(tr.getValueSize()))};
+   });samplers.set(name,tracks);
+ }
+ const feet=[];
+ scene.traverse(m=>{if(!m.isSkinnedMesh)return;const p=m.geometry.attributes.position,low=[];for(let j=0;j<p.count;j++)if(p.getY(j)<.16)low.push(j);
+   const step=Math.max(1,Math.floor(low.length/110));feet.push({mesh:m,ids:low.filter((_,i)=>i%step===0)})});
+ return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
+}
+function updateWorld(row){row.g.updateWorldMatrix(true,true);row.g.updateMatrixWorld(true)}
+function floorOf(row,r){
+ updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
+ for(const {mesh,ids} of r.feet)for(const j of ids){
+   mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
+ }
+ return y;
+}
+export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
+ const r=row.external.polish;if(!r)return false;
+ const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
+ const key=plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
+ if(rewind||options.reduced||options.showcase||options.terminal)r.transition=null;
+ else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
+ r.key=key;r.time=now;
+ for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
+ for(const tr of r.samplers.get(plan.clip)||[]){const v=tr.sample.evaluate(Math.max(0,plan.t));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize()}
+ const baseline=plan.ground?floorOf(row,r):null;
+ for(const [k,b] of r.nodes){
+   const a=r.rest.get(k);
+   if(plan.weight!==1){r.delta.copy(a.q).invert().multiply(b.quaternion).normalize();if(plan.weight<1)b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));else b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));b.quaternion.normalize()}
+   const v=plan.offsets[k];if(v){r.euler.set(v[0]*Math.PI/180,v[1]*Math.PI/180,v[2]*Math.PI/180,'XYZ');r.delta.setFromEuler(r.euler);b.quaternion.multiply(r.delta).normalize()}
+ }
+ let blend=1;
+ if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact')blend=Math.max(.80,blend);
+   for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.copy(a.q.clone().slerp(b.quaternion,blend));b.position.copy(a.p.clone().lerp(b.position,blend));b.scale.copy(a.s.clone().lerp(b.scale,blend))}
+   if(blend>=1)r.transition=null;
+ }
+ let correction=0;
+ if(plan.ground&&Number.isFinite(baseline)){
+   const y=floorOf(row,r);if(Number.isFinite(y)){correction=clamp(baseline-y,-.17,.17);r.nodes.get('pelvis').position.y+=correction}
+ }
+ updateWorld(row);
+ const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
+ row.g.userData.unitArt.motion=motion.name;
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,variant:plan.variant,phase:plan.phase,clip:plan.clip,blend,groundCorrection:correction,signature};
+ return true;
+}

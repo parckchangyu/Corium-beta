@@ -70,6 +70,16 @@ try:
           if(!observations.walk||!observations.attack)throw Error(JSON.stringify(observations));
           if(!observations.guard)throw Error('Scheduled guard missing at phase entry or during action: '+JSON.stringify({phaseEntry,observations,commands:b.commands,actionIndex:b.actionIndex}));
           const clear=()=>{state.elapsed+=1.5;state.phase='action';state.skillCues=[];state.castQueue=[];state.cooldowns={};for(const u of [a,b]){u.stepAt=null;u.strike=null;u.impact=null;u.entryAt=null;u.healedAt=null;u.commands=[];u.route=[];u.order=null;u.mode=null;}};
+          const polished=[];
+          // Three consecutive real impact cues per unit must use three distinct
+          // authored variants and actual different bone rotations.
+          for(let i=0;i<3;i++){
+            clear();a.windup=null;animateStrike(a,b,false,null,'hit');requireMotion('attack');
+            const r=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.side===0),m=r.motionPolish;
+            if(!m||m.revision!=='union-action-v1321'||m.phase!=='impact'||!m.variant||!m.signature.every(Number.isFinite)||Math.abs(m.groundCorrection)>.17001)throw Error('Motion polish '+JSON.stringify(r));
+            polished.push(m);
+          }
+          if(new Set(polished.map(m=>m.variant)).size!==3||new Set(polished.map(m=>JSON.stringify(m.signature))).size!==3)throw Error('Repeated attack '+JSON.stringify(polished));
           clear();animateStrike(b,a);requireMotion('hit');
           clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
           clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');
@@ -98,7 +108,7 @@ try:
           if(!withdrawElite(0,r))throw Error('Withdrawal command rejected');requireMotion('retreat');
           state.elapsed+=.65;if(CoriumThree.actorInfo().length===0)throw Error('Unexpected empty field');
           const after=paint();if(after.includes('retreat'))throw Error('Retired actor retained');
-          return {observations,after,field:CoriumThree.state(),scope:'actual guard sampled at phase entry before intercept/hit; actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant, roster restored'};
+          return {observations,polished,after,field:CoriumThree.state(),scope:'actual guard sampled at phase entry before intercept/hit; actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant, roster restored'};
         }""".replace("U01",unit))
         pg.screenshot(path=str(out/f"{unit}-field-review.png"))
         data.update(errors=errors,sha256=sha,approved=approved,deployed=False)
