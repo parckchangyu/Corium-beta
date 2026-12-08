@@ -1,0 +1,95 @@
+"""Actual deployment heading regression: every site, both sides, all U01-U12."""
+import sys, json, threading
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+site,out,start=Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve(),int(sys.argv[3])
+assert site.name=="three-wave2-review" and 0<=start<4
+out.mkdir(parents=True,exist_ok=True)
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(site)))
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+try:
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+        pg=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
+        errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
+        pg.goto(f"http://127.0.0.1:{srv.server_port}/")
+        pg.wait_for_function("CoriumThree.state().loadState==='ready'")
+        pg.locator("#homeStart").click()
+        if pg.locator('[data-stage="1"]').is_visible():pg.locator('[data-stage="1"]').click()
+        pg.locator("#go").click()
+        if pg.locator("#cinemaSkip").is_visible():pg.locator("#cinemaSkip").click()
+        pg.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3")
+        records=[]
+        for group in range(4):
+            info=pg.evaluate("""([home,group])=>{
+              const ids=Array.from({length:3},(_,n)=>'U'+String(group*3+n+1).padStart(2,'0'));
+              state.pause=true;state.phase='command';state.ready=[false,false];
+              state.teams=['union','union'];state.site=[home,(home+2)%4];
+              state.voyages=[null,null];state.carrierOrder=[null,null];state.obstacles=[];state.mines=[];
+              state.wallCells=new Set();state.troops=[];state.captains=[];state.fallen=[];state.boarders=[];
+              state.redeployRound=[{},{}];state.withdrawals=[{},{}];state.corium=[100000,100000];
+              state.squadIds=[ids.slice(),ids.slice()];state.hand=ids.slice();state.enemyHand=ids.slice();
+              state.elapsed=10+group*2;state.time=state.elapsed;
+              const t=state.elapsed;
+              const draw=at=>TerritosWorld.render(c,W,H,state,1,cam,at,false,DPR);
+              draw(t);
+              const expected=[];
+              state.pause=false;
+              for(const side of [0,1]){
+                const dock=state.site[side],angle=dock*Math.PI/2;
+                const wx=3.5+5.15*Math.sin(angle),wy=3.5+5.15*Math.cos(angle);
+                for(let k=0;k<3;k++){
+                  const id=ids[k],cell=border(dock)[(k+group)%4];
+                  if(!deployElite(side,id,cell))throw Error('Real deploy rejected '+JSON.stringify({id,side,dock,cell}));
+                  expected.push({id,side,dock,cell,wx,wy,yaw:Math.atan2(cell.x-wx,cell.y-wy)});
+                }
+              }
+              state.pause=true;
+              draw(t);
+              return {expected,first:CoriumThree.actorInfo().filter(r=>ids.includes(r.id)),t,ids};
+            }""",[start,group])
+            # Capture the exact first frame (possibly fallback), then wait for actual GLB promotion.
+            def check(rows,expected,stage):
+                import math
+                assert len(rows)==6,(stage,len(rows))
+                for want in expected:
+                    got=next(r for r in rows if r["id"]==want["id"] and r["side"]==want["side"])
+                    diff=math.atan2(math.sin(got["yaw"]-want["yaw"]),math.cos(got["yaw"]-want["yaw"]))
+                    assert abs(diff)<1e-6,(stage,want,got)
+                    assert got["launchYaw"] is not None and not got["launchReleased"],(stage,want,got)
+                    if stage!="first":assert got["external"],(stage,want,got)
+            check(info["first"],info["expected"],"first")
+            pg.wait_for_function("""ids=>CoriumThree.actorInfo().filter(r=>ids.includes(r.id)&&r.external).length===6""",arg=info["ids"],timeout=90000)
+            for age in [0.0,.12,.29,.57,.58,.70,.9,1.2]:
+                rows=pg.evaluate("""([t,age,ids])=>{
+                  TerritosWorld.render(c,W,H,state,1,cam,t+age,false,DPR);
+                  return CoriumThree.actorInfo().filter(r=>ids.includes(r.id));
+                }""",[info["t"],age,info["ids"]])
+                check(rows,info["expected"],str(age))
+                records.append({"group":group,"age":age,"actors":rows,"expected":info["expected"]})
+            # Verify a queued order cannot turn a freshly landed unit before
+            # actual movement, and a real strike cue releases the facing lock.
+            turn=pg.evaluate("""([t,ids])=>{
+              const a=state.captains.find(u=>u.side===0),target={x:7-a.x,y:7-a.y};
+              a.order={kind:'attack',to:target};
+              TerritosWorld.render(c,W,H,state,1,cam,t+1.25,false,DPR);
+              const queued=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.side===0);
+              a.strike={at:t+1.3,tx:target.x,ty:target.y,duration:.38};
+              TerritosWorld.render(c,W,H,state,1,cam,t+1.31,false,DPR);
+              const active=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.side===0);
+              return {queued,active,expected:Math.atan2(target.x-a.x,target.y-a.y)};
+            }""",[info["t"],info["ids"]])
+            import math
+            assert not turn["queued"]["launchReleased"] and turn["active"]["launchReleased"],turn
+            assert abs(math.atan2(math.sin(turn["active"]["yaw"]-turn["expected"]),math.cos(turn["active"]["yaw"]-turn["expected"])))<1e-6,turn
+            records.append({"group":group,"turn":turn})
+            pg.screenshot(path=str(out/f"site-{start}-group-{group}.png"))
+        assert not errors,errors
+        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":24,"samples":192,"records":records,"browserErrors":errors,"deployed":False},indent=2))
+        print(f"site {start}: 24 actual elite deployments; 192 facing samples; queued/active turn handoff verified")
+        browser.close()
+finally:srv.shutdown()

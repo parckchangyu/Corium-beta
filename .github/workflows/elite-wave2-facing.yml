@@ -1,0 +1,73 @@
+name: CORIUM v1.317 deployment facing regression
+on:
+  push:
+    branches: ['art/elite-wave2-v1317']
+    paths: ['tools/art/elite-wave2/check-deployment-facing.py','dist/territos/v17/three-renderer.js','.github/workflows/elite-wave2-facing.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  facing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare isolated player and exact verified model candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-wave2-review"
+          mkdir -p "$review"
+          gh run download 48020954454 --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
+          test "$(jq -r .version "$review/three-build.json")" = '1.316'
+          test "$(jq -r .source "$review/three-build.json")" = '10aa8b786b3b6e016965b562678c4c02e7d3e31b'
+          cp dist/territos/v17/three-renderer.js "$review/territos/v17/three-renderer.js"
+          for src in U01-redesign U08 U09 U10 U11 U12; do
+            unit=${src%%-*}
+            candidate="$RUNNER_TEMP/$src"
+            mkdir -p "$candidate"
+            gh run download 48033956988 --repo "$GITHUB_REPOSITORY" --name "$src-wave2-rig" --dir "$candidate"
+            test "$(jq -r '.mechanicalPass' "$candidate/rig-render-report.json")" = true
+            test "$(jq -r '.warnings|length' "$candidate/rig-render-report.json")" = 0
+            printf '%s  %s\n' "$(jq -r .sha256 "$candidate/rigged.json")" "$candidate/rigged.glb" | sha256sum -c -
+            cp "$candidate/rigged.glb" "$review/assets/three/elites/$unit.glb"
+            cp "$candidate/rigged.json" "$review/assets/three/elites/$unit.json"
+          done
+          python3 - "$review" <<'PY'
+          import json,sys,hashlib
+          from pathlib import Path
+          root=Path(sys.argv[1])/"assets/three"
+          p=root/"elite-glb-manifest.json"
+          cfg=json.loads(p.read_text())
+          for unit in ["U01","U08","U09","U10","U11","U12"]:
+              glb=root/f"elites/{unit}.glb"
+              r=json.loads(glb.with_suffix(".json").read_text())
+              assert hashlib.sha256(glb.read_bytes()).hexdigest()==r["sha256"]
+              cfg["models"]=[m for m in cfg["models"] if m["id"]!=unit]
+              cfg["models"].append(dict(id=unit,file=f"elites/{unit}.glb",sha256=r["sha256"],height=1.05,headBone="head",triangles=r["triangles"],bones=15,clips=[c["name"] for c in r["clips"]],bytes=glb.stat().st_size,style="miniature-3.5"))
+          assert len(cfg["models"])==12
+          p.write_text(json.dumps(cfg))
+          PY
+          python3 -m venv "$RUNNER_TEMP/field-qa"
+          "$RUNNER_TEMP/field-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0
+          "$RUNNER_TEMP/field-qa/bin/python" -m playwright install --with-deps chromium
+      - name: Check deployment facing on real player
+        env:
+          SITE: ${{ matrix.site }}
+        run: |
+          "$RUNNER_TEMP/field-qa/bin/python" tools/art/elite-wave2/check-deployment-facing.py "$RUNNER_TEMP/three-wave2-review" "$RUNNER_TEMP/evidence" "$SITE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: site-${{ matrix.site }}-deployment-facing
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+          retention-days: 14
