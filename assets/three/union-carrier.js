@@ -23,7 +23,7 @@ export async function loadUnionCarrier(T,root){
  const bounds=new T.Box3().setFromObject(model,true),extent=bounds.getSize(new T.Vector3());
  let triangles=0,meshCount=0,hasBase=false;const geos=new Set(),mats=new Set(),textures=new Set();
  model.traverse(o=>{if(!o.isMesh)return;meshCount++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;geos.add(o.geometry);
-  for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);hasBase||=!!m.map;for(const t of Object.values(m))if(t?.isTexture)textures.add(t);if(m.map){m.map.magFilter=T.NearestFilter;m.map.minFilter=T.NearestMipmapNearestFilter;m.map.generateMipmaps=true;m.map.needsUpdate=true}m.needsUpdate=true}
+  for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);hasBase||=!!m.map;for(const t of Object.values(m))if(t?.isTexture)textures.add(t);for(const t of Object.values(m))if(t?.isTexture&&!t.isCompressedTexture){t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;}m.needsUpdate=true}
  });
  if(triangles!==spec.triangles||!hasBase||gltf.animations.length||meshCount!==1)throw Error('Unexpected Union carrier topology');
  const info={revision:'carrier-union-glb-v1',concept:'Union assault dropship',name:'UNION / ASSAULT CARRIER',sourceSha256:digest,external:true,triangles,meshes:meshCount,size:extent.toArray(),sourceFront:spec.sourceFront,front:'+Z',textureCount:textures.size,keyColor:'#59cce9',animation:'rigid-flight+dock+assault-drop'};

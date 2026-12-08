@@ -8,7 +8,7 @@ const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){
  // Preserve the supplied texture and baked illumination. MeshBasic/unlit does not become PBR.
  if(m.isMeshStandardMaterial){m.roughness=.70;m.metalness=Math.min(m.metalness??0,.30);}
- if(m.map){m.map.magFilter=T.NearestFilter;m.map.minFilter=T.NearestMipmapNearestFilter;m.map.generateMipmaps=true;m.map.anisotropy=1;m.map.needsUpdate=true;}
+ for(const t of Object.values(m))if(t?.isTexture&&!t.isCompressedTexture){t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;}
  m.needsUpdate=true;
  return m;
 }

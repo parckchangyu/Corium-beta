@@ -1,7 +1,7 @@
 {
-  "source": "7f7ee71ac9de2e25b46c3f2c91c5f4d652edeee6",
+  "source": "36ecaad6b8a6c8c13a8adf415b41082724ec68cb",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.318",
+  "version": "1.319",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -142,9 +142,9 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "existing v1.241 JS engine; approved v1.309 deployment prices and Union names retained",
+  "simulation": "v1.241 engine with full opening shuffle; approved deployment prices and Union names retained",
   "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged",
+  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged; larger portrait-free dossier, HD field and unforced opening captain",
   "signaturePilot": [
     "U01",
     "B08",
@@ -158,7 +158,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "d4ad440b08b08907a27484b19b02ca04f777fac02d0b6326f4a2be2719f6d501",
+    "manifestHash": "e7773cbcc594a28bf3223f6468eebd932938374821f9b4ceacb17b3019e8bd88",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust for Union U01-U20; legacy elsewhere",
     "tokenStyle": "actual-glb-relief for Union U01-U20; legacy elsewhere",
@@ -169,5 +169,5 @@
     ],
     "unchangedModels": 60
   },
-  "eliteIdentityManifestHash": "10e4dbc3c7839f164293ea8498515689bee9870a2d80aa0e18f42527b85de1c5"
+  "eliteIdentityManifestHash": "1cc210cd2f55d3539b3ffef5435a2e2e1796ab35597f31b956c310458d5bad8e"
 }
