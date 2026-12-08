@@ -60,7 +60,7 @@ try:
               }
               return {expected,first:CoriumThree.actorInfo().filter(r=>ids.includes(r.id)),t,ids};
             }""",[start,group])
-            # Capture the exact first frame (possibly fallback), then wait for actual GLB promotion.
+            # On the exact first frame, an approved elite is either the true GLB or fully hidden. No legacy flash.
             def check(rows,expected,stage):
                 import math
                 assert len(rows)==len(expected),(stage,len(rows))
@@ -69,10 +69,11 @@ try:
                     diff=math.atan2(math.sin(got["yaw"]-want["yaw"]),math.cos(got["yaw"]-want["yaw"]))
                     assert abs(diff)<1e-6,(stage,want,got)
                     if stage=="first":
+                        assert got["external"] or (not got["visible"] and got["awaitingExternal"]),(stage,"legacy model flash",want,got)
                         assert abs(got["position"][0]-(want["wx"]-3.5))<1e-5 and abs(got["position"][2]-(want["wy"]-3.5))<1e-5,(stage,want,got)
                     assert got["launchYaw"] is not None and not got["launchReleased"],(stage,want,got)
                     if stage!="first":
-                        assert got["external"],(stage,want,got)
+                        assert got["external"] and got["visible"] and not got["awaitingExternal"],(stage,want,got)
                         age=float(stage)
                         f=min(1,max(0,age/.58));f=f*f*(3-2*f)
                         px=want["wx"]-3.5+(want["cell"]["x"]-want["wx"])*f
@@ -105,7 +106,7 @@ try:
             records.append({"group":group,"turn":turn})
             pg.screenshot(path=str(out/f"site-{start}-group-{group}.png"))
         assert not errors,errors
-        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":40,"samples":320,"records":records,"browserErrors":errors,"deployed":False},indent=2))
+        (out/"deployment-heading-report.json").write_text(json.dumps({"site":start,"deployments":40,"samples":320,"records":records,"browserErrors":errors,"legacyFlashFrames":0,"deployed":False},indent=2))
         print(f"site {start}: 40 actual elite deployments; 320 facing samples; queued/active turn handoff verified")
         browser.close()
 finally:srv.shutdown()

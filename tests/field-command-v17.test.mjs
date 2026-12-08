@@ -458,7 +458,7 @@ test('enabled mines divide each side independently, within one worker, after tog
     for(let i=0;i<9;i++)spawnTrooper(0)`);
   assert.ok(r("loads(0).join()==='4,4,4'&&loads(1).join()==='1,1,1'&&miner.mine===old&&miner.progress===3"));
   r('setMineRoute(0,2,false)');assert.ok(r("loads(0).join()==='6,6,0'&&loads(1).join()==='1,1,1'"));
-  r("const loss=activeTroops(0).find(t=>!t.foreman&&t.mine===0),attacker=activeTroops(1).find(t=>!t.foreman);Object.assign(loss,{x:4,y:4});Object.assign(attacker,{x:5,y:4});state.mines=[];state.obstacles=[];queueHit(null,attacker,loss,999,'rifle')");
+  r("const loss=activeTroops(0).find(t=>!t.foreman&&t.mine===0),attacker=activeTroops(1).find(t=>!t.foreman);Object.assign(loss,{x:4,y:4});Object.assign(attacker,{x:5,y:4});queueHit(null,attacker,loss,999,'rifle')");
   assert.ok(r('balanced(0)&&loads(0)[2]===0'));
   r('setMineRoute(0,1,false)');assert.ok(r("loads(0).join()==='11,0,0'"));
   r('setMineRoute(0,2,true);setMineRoute(0,1,true);spawnTrooper(0)');

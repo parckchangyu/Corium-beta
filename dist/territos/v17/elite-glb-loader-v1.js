@@ -1,4 +1,4 @@
-// Approved external miniature GLBs only. Existing art remains available as compatibility fallback.
+// Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
 import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
@@ -68,6 +68,9 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  }
  function instantiate(id,side=0){
    const row=base.instantiate(id,side);if(!entries.has(id))return row;
+   // Hide the entire placeholder before it can be attached to a rendered scene.
+   // Keep the actor root (and its tactical pose) alive so deployment is unchanged.
+   row.g.visible=false;row.awaitingExternal=true;
    row.g.userData.unitArt={...row.g.userData.unitArt,requestedExternal:true,modelStatus:'loading'};
    const rec=records.get(id);
    if(rec?.status==='ready')promote(row,id,rec);
@@ -81,10 +84,15 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    x.mixer.setTime(clipTime(t,c.duration));row.g.userData.unitArt.motion=name;
  }
  function animate(row,u,p,time,reduced,showcase,battle,terminal=null){
-   if(!row.external)return base.animate(row,u,p,time,reduced,showcase,battle);
+   if(!row.external){
+     if(row.awaitingExternal){row.g.visible=false;return;}
+     return base.animate(row,u,p,time,reduced,showcase,battle);
+   }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
    pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
+   // Reveal only after the approved mesh has its current authoritative pose.
+   row.awaitingExternal=false;row.g.visible=true;
  }
  function disposeRow(row){
    row._retired=true;if(!row.external)return base.disposeRow?.(row);
@@ -92,5 +100,19 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  }
  function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}
  function info(){return [...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}
- return {...base,instantiate,animate,pose,disposeRow,dispose,info,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
+ // Warm the opening hand and the remaining squad without blocking the game loop.
+ // Two background requests at a time; explicitly deployed units still get immediate priority.
+ let warming=0;const warmQueue=new Set();
+ function drainWarm(){
+   while(!ended&&warming<2&&warmQueue.size){
+     const id=warmQueue.values().next().value;warmQueue.delete(id);
+     if(!entries.has(id)||records.has(id))continue;
+     warming++;request(id).finally(()=>{warming--;drainWarm()});
+   }
+ }
+ function prefetch(ids){
+   for(const id of ids||[])if(entries.has(id)&&!records.has(id))warmQueue.add(id);
+   drainWarm();
+ }
+ return {...base,instantiate,animate,pose,disposeRow,dispose,info,prefetch,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
 }
