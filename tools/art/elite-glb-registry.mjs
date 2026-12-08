@@ -18,12 +18,13 @@ export function inspectGlb(b){
  return {json:j,triangles,clips:(j.animations||[]).map(a=>a.name),bones:(j.skins||[]).reduce((n,s)=>n+s.joints.length,0)};
 }
 export function checkApproval(a,b,ref,source){
- // U01 is the one historical owner-supplied original without a recoverable 2D
- // input. The user's explicit BETA release authorization is scoped to these exact hashes.
- const supplied=a.id==='U01'&&a.approvalScope==='beta'&&a.referenceKind==='owner-supplied-glb'&&a.sourceSha256==='c8d9f4fb3d8bb9101a513cc0b4ba514d3d06763890336b12e3019ee1ed465057'&&a.sha256==='5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38';
+ // Exact owner-authorized BETA intake only. No generic exception for future models.
+ const authorized={"U01":["c8d9f4fb3d8bb9101a513cc0b4ba514d3d06763890336b12e3019ee1ed465057","5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38"],"U02":["20abd445634b4ad4608640a86c9bca2ca3c7f7954c4ff84c833951820ba30c2f","41f94272461e04ad3c81c5e3f11aef770660c9ad1453ffe413eea1523ff521f2"],"U03":["7020c9620790e526f8b78ca1a71a21f5cb08fb018802afdb4c71030f294ef0fd","5e48626b6acbbe0d331d658de7e9e11779a29f06a118e2c34296293102b05eca"],"U04":["e214ff3fda3dd8c2fd09c5e686bcd863a74502a0e94c816486b08841df700733","25d10372dbc6be5a823fa474c5ddaaa3cfb9cbddc8ed315d6c9393fbfa5d35bd"],"U05":["7f1fd5f1e99f75b10eb61fa5539fb296f0cc6c8e0c8a3c976a1cd2a18b014d36","27b5bd46bcbb3b86045a1bf55782408d173dca551ebbce229ae9af6d2782be91"],"U06":["d1124a563461394b438125a6be71fccb4072a2222706204ff7b9b0e9b9c879d1","42c328f4e0d0d130bafcdd5136d25d7b17eb353be38a13488a2f153e23f7d268"],"U07":["8551d97b30569f7446b7a918825b2622dc9ee6092dc7b10c6791e2b8c5bf5ab0","f08d5a952ce6962c81f83afd2b168ed9d25a0a4c7cf5b7d8e526c7512b04dbd3"]};
+ const pin=authorized[a.id];
+ const supplied=!!pin&&a.approvalScope==='beta'&&a.referenceKind==='owner-supplied-glb'&&a.sourceSha256===pin[0]&&a.sha256===pin[1];
  requireThat(validId(a.id)&&a.provider==='Artlist'&&a.model==='Tripo H3.1'&&(['low','medium'].includes(a.quality)||(supplied&&a.quality==='unverified'))&&a.style==='miniature-3.5','Invalid art approval');
  requireThat((a.rights==='confirmed'||(supplied&&a.rights==='owner-authorized-beta'&&!!a.rightsEvidence))&&a.approvedBy==='owner'&&typeof a.approvedAt==='string'&&Number.isFinite(Date.parse(a.approvedAt)),'Owner approval / rights required');
- requireThat((a.reference==='design/references/elite-fullbody/'+a.id+'.png'||(supplied&&a.reference==='source-assets/three/elites/U01.glb'&&a.referenceSha256===a.sourceSha256))&&hash(ref)===a.referenceSha256,'Reference digest mismatch '+a.id);
+ requireThat((a.reference==='design/references/elite-fullbody/'+a.id+'.png'||(supplied&&a.reference==='source-assets/three/elites/'+a.id+'.glb'&&a.referenceSha256===a.sourceSha256))&&hash(ref)===a.referenceSha256,'Reference digest mismatch '+a.id);
  requireThat(hash(b)===a.sha256,'GLB digest mismatch '+a.id);
  requireThat(source&&hash(source)===a.sourceSha256&&a.sourceSha256!==a.sha256,'Original intake digest mismatch '+a.id);
  requireThat(Number.isFinite(a.height)&&a.height>=.4&&a.height<=1.8&&typeof a.headBone==='string'&&a.headBone.length>0,'Invalid normalized height/head');

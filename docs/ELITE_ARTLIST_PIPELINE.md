@@ -31,3 +31,7 @@
 ## U01 기존 사용자 제공 GLB의 BETA 승인 (2026-12-08)
 - 사용자가 통합 QA 성공 보고 후 직접 BETA 배포를 지시했다. 최초 생성 입력 PNG와 정확한 프리셋은 미확보이므로 U01에 한하여 원본 GLB 해시를 외형 기준으로 하고 `owner-supplied-glb`, `quality: unverified`, `owner-authorized-beta`로 기록한다. Artlist의 [AI 출력 권리 안내](https://help.artlist.io/hc/en-us/articles/29490991524253-Understanding-Artlist-s-license) 확인; 사용자 직접 생성·제공 자료와 승인에 근거하며 원본 입력의 개별 권리 확인을 대신하지 않는다. 다른 유닛의 PNG/프리셋 요건에는 영향 없음. PUBLIC 승격 권한이 아님.
 - 원본과 정확히 재현된 리깅 후보를 분리하고 빌드에서 승인된 SHA-256을 강제한다. 기존 6클립 모델/나머지 유닛/초상·토큰/게임판정 유지. 검수 성공 run 48009370831; 실기기 iPhone은 사용자 BETA 테스트 항목으로 남김. 배포 성공은 Pages HTTPS 파일 일치 확인 뒤 기록한다.
+
+## v1.316 BETA — U02–U07
+- Owner directed BETA integration after all six field reviews passed (48017956590); 2nd-pass WebGL rig evidence 48016427000. Exact source and rig SHA-256 pairs pinned in registry and approvals. No new Artlist generation or credit spend. Original 2D files/preset/individual generation rights evidence are not recovered; owner-authorized BETA scope only, no independently confirmed rights or PUBLIC promotion. Physical iPhone QA pending.
+- Canonical Three.js release label v1.316 (legacy engine baseline and source package 1.241 unchanged). Rebuild exact rigged GLBs, retain original UV/maps and fallback. Six separate release player 13-motion checks gate Pages publish. Existing roster, portraits, tokens, terrain, profiles and battle rules unchanged.

@@ -54,6 +54,13 @@ jobs:
             "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-u01.py source-assets/three/elites/U01.glb source-assets/three/elites/rigged/U01.glb
             printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' source-assets/three/elites/rigged/U01.glb | sha256sum -c -
           fi
+          for unit in U02 U03 U04 U05 U06 U07; do
+            if jq -e --arg unit "$unit" '.approved | any(.id == $unit)' source-assets/three/elites/approvals.json >/dev/null; then
+              "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-intake/rig-batch.py "source-assets/three/elites/$unit.glb" "source-assets/three/elites/rigged/$unit.glb"
+              digest=$(jq -r --arg unit "$unit" '.approved[] | select(.id == $unit) | .sha256' source-assets/three/elites/approvals.json)
+              printf '%s  %s\n' "$digest" "source-assets/three/elites/rigged/$unit.glb" | sha256sum -c -
+            fi
+          done
       - name: Build the real Three.js player and continuous coastal floor
         run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
       - name: Install Chromium WebGL browser
@@ -121,8 +128,46 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
-  publish-beta:
+  release-field-review:
     needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: [U02,U03,U04,U05,U06,U07]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify packaged model and 13 real player motion events
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNIT: ${{ matrix.unit }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/three-batch-review"
+          mkdir -p "$review"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
+          python3 -m venv "$RUNNER_TEMP/field-qa"
+          "$RUNNER_TEMP/field-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 numpy==2.2.6 scipy==1.15.3
+          "$RUNNER_TEMP/field-qa/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/field-qa/bin/python" tools/art/elite-intake/rig-batch.py "source-assets/three/elites/$UNIT.glb" "$RUNNER_TEMP/verified.glb"
+          cmp "$RUNNER_TEMP/verified.glb" "$review/assets/three/elites/$UNIT.glb"
+          cp "$RUNNER_TEMP/verified.json" "$review/assets/three/elites/$UNIT.json"
+          cp "$review/assets/three/elite-glb-manifest.json" "$RUNNER_TEMP/manifest.json"
+          "$RUNNER_TEMP/field-qa/bin/python" tools/lab/check-batch-elite-events.py "$review" "$RUNNER_TEMP/release-field-evidence" "$UNIT" --approved
+          cmp "$RUNNER_TEMP/manifest.json" "$review/assets/three/elite-glb-manifest.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.unit }}-release-field-evidence
+          path: ${{ runner.temp }}/release-field-evidence
+          if-no-files-found: warn
+          retention-days: 14
+  publish-beta:
+    needs: [build, release-field-review]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -149,9 +194,60 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.315'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.316'
           test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38'
           printf '%s  %s\n' '5dc7779bc28a84ed94b12f819d6ecd8e203365b3c392cdb463ef582481bdcd38' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
+          manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
+          test "$(jq -r '[.models[].id]|sort|join(",")' "$manifest")" = 'U01,U02,U03,U04,U05,U06,U07'
+          while IFS=          rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
+          git config user.name 'CORIUM BETA'
+          git config user.email 'corium-dev@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Three BETA canonical from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          base="https://parckchangyu.github.io/Corium-beta"
+          for attempt in $(seq 1 120); do
+            if curl -fsS --max-time 8 "$base/three-build.json?rev=$GITHUB_SHA&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" '.source == $sha' >/dev/null; then
+              if curl -fsS --max-time 8 "$base/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-index.html" &&
+                 cmp -s "$RUNNER_TEMP/live-index.html" "$RUNNER_TEMP/three-player/index.html" &&
+                 curl -fsS --max-time 8 "$base/territos/v17/three-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-three.js" &&
+                 cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js" &&
+                 curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1313.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
+                 cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1313.json" &&
+                 curl -fsS --max-time 8 "$base/assets/three/U01-mercer-face-detail.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-mercer.glb" &&
+                 cmp -s "$RUNNER_TEMP/live-mercer.glb" "$RUNNER_TEMP/three-player/assets/three/U01-mercer-face-detail.glb" &&
+                 curl -fsS --max-time 8 "$base/assets/three/elite-glb-manifest.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-elite-manifest.json" &&
+                 cmp -s "$RUNNER_TEMP/live-elite-manifest.json" "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json" &&
+                 curl -fsS --max-time 8 "$base/assets/three/elites/U01.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-u01.glb" &&
+                 cmp -s "$RUNNER_TEMP/live-u01.glb" "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" &&
+                 curl -fsS --max-time 8 "$base/territos/v17/portraits/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-portrait.webp" &&
+                 cmp -s "$RUNNER_TEMP/live-unit-portrait.webp" "$RUNNER_TEMP/three-player/territos/v17/portraits/U01.webp" &&
+                 curl -fsS --max-time 8 "$base/territos/v17/tokens/U01.webp?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-token.webp" &&
+                 cmp -s "$RUNNER_TEMP/live-unit-token.webp" "$RUNNER_TEMP/three-player/territos/v17/tokens/U01.webp" &&
+                 curl -fsS --max-time 8 "$base/three-beta/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-alias.html" &&
+                 cmp -s "$RUNNER_TEMP/live-alias.html" "$RUNNER_TEMP/three-player/three-beta/index.html"; then
+                all_match=true
+                for unit in U02 U03 U04 U05 U06 U07; do
+                  if ! curl -fsS --max-time 20 "$base/assets/three/elites/$unit.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$unit.glb" || ! cmp -s "$RUNNER_TEMP/live-$unit.glb" "$RUNNER_TEMP/three-player/assets/three/elites/$unit.glb"; then
+                    all_match=false
+                    break
+                  fi
+                done
+                if [ "$all_match" != true ]; then sleep 5; continue; fi
+                echo "### Live Three.js BETA: $base/ (U01–U07 exact GLBs verified)" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '{status,commit,error}' || true
+          exit 1
+\t' read -r id digest; do
+            printf '%s  %s\n' "$digest" "$RUNNER_TEMP/three-player/assets/three/elites/$id.glb" | sha256sum -c -
+          done < <(jq -r '.models[] | [.id,.sha256] | @tsv' "$manifest")
           cd pages
           rsync -a --delete --exclude=.git "$RUNNER_TEMP/three-player/" ./
           git config user.name 'CORIUM BETA'
