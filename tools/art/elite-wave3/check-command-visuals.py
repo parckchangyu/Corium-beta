@@ -61,6 +61,15 @@ try:
   page.evaluate("()=>{state.pause=false;cancelCommand(state.captains[0],'move');cancelCommand(state.captains[0],'attack');state.pause=true;selection.mode=null;selection=null;}")
   data=snapshot();report["cancelled"]=data
   assert not data["art"]["ghosts"] and not data["art"]["selected"] and not data["orders"]["attackLines"] and not data["orders"]["moveLines"] and data["pixel"]["outlined"]==0
+  page.evaluate("""()=>{state.pause=false;const a=state.captains[0];if(!planGuard(a))throw Error('Guard rejected');state.pause=true;selection=a;selection.mode=null}""")
+  data=snapshot();report["guardSelected"]=data
+  assert data["orders"]["rangeMode"]=="guard" and len(data["orders"]["guardCells"])==8
+  assert all(max(abs(c["x"]-2),abs(c["y"]-5))==1 for c in data["orders"]["guardCells"])
+  page.screenshot(path=str(out/"guard-selected.png"))
+  page.evaluate("()=>{selection=state.captains[1];selection.mode=null}")
+  data=snapshot();report["guardNotSelected"]=data
+  assert not data["orders"]["guardCells"] and data["orders"]["rangeMode"] is None
+  assert page.evaluate("state.captains[0].order.kind==='guard'")
   assert not errors,errors;report["passed"]=True;browser.close()
 finally:
  srv.shutdown();(out/"command-art-report.json").write_text(json.dumps(report,indent=2)+"\n")

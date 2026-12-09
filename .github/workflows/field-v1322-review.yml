@@ -1,0 +1,24 @@
+name: CORIUM v1.322 field rules regression
+on:
+  push:
+    branches: ['rules/field-v1322']
+permissions:
+  contents: read
+concurrency:
+  group: field-v1322-review
+  cancel-in-progress: true
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node tools/verify-mine-foreman.mjs 36ecaad6b8a6c8c13a8adf415b41082724ec68cb
+      - run: npm test
