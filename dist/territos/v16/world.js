@@ -789,7 +789,7 @@ const TerritosWorld = (() => {
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
     e.plannedMoves=plannedMoveVisuals(current,showcase);
-    commandVisualReport={moveLines:[],attackLines:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||null:null};
+    commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};
     TerrainArt.ocean(g,w,h,time,number,terrain);
     if(!terrain.master&&sectorFor(number).terrain==='quay'&&!globalThis.CoriumPixi?.active()){Landform.shallows(g,terrain);Landform.foam(g,terrain,time)}
     const ships=[0,1].map(side=>{
@@ -862,6 +862,13 @@ const TerritosWorld = (() => {
         for(const rock of rocks)tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
         for(const {x,y} of cells){
           if(x!==origin.x||y!==origin.y)tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
+        }
+      }else if(planning&&selection.order?.kind==='guard'&&!selection.mode){
+        // Only the current selection owns a range overlay. A saved guard
+        // command on another elite is represented by its status icon alone.
+        for(const tile of guardPreview(selection)){
+          tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
+          commandVisualReport.guardCells.push({x:tile.x,y:tile.y});
         }
       }
       if(current.phase==='command')for(const cp of current.captains){
