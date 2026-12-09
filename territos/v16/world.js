@@ -194,7 +194,7 @@ const TerritosWorld = (() => {
   function returnToken(g,e,u,now){
     const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
-    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1320';returnedTokens.set(u.id,im)}
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1321';returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;
     const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
     const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
@@ -227,7 +227,7 @@ const TerritosWorld = (() => {
     const fontSize=Math.max(9,Math.min(11,Math.round(8*e.scale)));
     g.save();g.translate(crown.x,crown.y-4);
     g.font='700 '+fontSize+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';
-    const label=index===0?'1 ×2':String(index+1);
+    const label=String(index+1);
     g.lineWidth=2.5;g.lineJoin='round';g.strokeStyle='#252032';g.strokeText(label,0,0);
     g.fillStyle=index===0?'#e6bfff':enabled?'#fff3ff':'#aeb4bc';g.fillText(label,0,0);g.restore();
   }

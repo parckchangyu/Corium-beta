@@ -1,7 +1,7 @@
 {
-  "source": "7132735ad2dfab19f67a26ca1f698e3b9fc01984",
+  "source": "03492765a3d0569ea3ddfeb8d229db8453e08310",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.320",
+  "version": "1.321",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -89,7 +89,7 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "79bfbaaff9a597d19598255c4f36e462b2bcbb71b5a01cadf7a641c983f5ac9c",
+  "unitArtHash": "e57c002f26954d3cd1545909fe37a4b838ae451308e60e9171cb2dd75375b0a7",
   "unitArtDesigns": 63,
   "externalElites": {
     "candidates": 20,
@@ -143,8 +143,8 @@
     "hitbox": "projected native hull"
   },
   "simulation": "v1.241 engine with full opening shuffle, fixed rich/small deposits and noncombatant foremen; approved deployment prices and Union names retained",
-  "balanceRevision": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
-  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost and selected-model highlights",
+  "balanceRevision": "1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca",
+  "art": "Owner-authorized BETA U01–U20, 260 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; forty other elite models unchanged; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; finer pixel actor/carrier layer and outline-only selection",
   "signaturePilot": [
     "U01",
     "B08",
@@ -158,7 +158,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "e7773cbcc594a28bf3223f6468eebd932938374821f9b4ceacb17b3019e8bd88",
+    "manifestHash": "b01ce3b8b46d9e8aacb3bf91bbad7460f25db10bc14d402446ed17896677deb8",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust for Union U01-U20; legacy elsewhere",
     "tokenStyle": "actual-glb-relief for Union U01-U20; legacy elsewhere",

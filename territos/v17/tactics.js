@@ -322,7 +322,7 @@ function renderCarrier(){
   const tabs='<div class="carrierTabs">'+[['ops','운용'],['up','강화']].map(([id,name])=>
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
-  const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움" class="${i===0?'richMine':''}">${icon('mine')}${i+1}${i===0?' ×2':''}<small data-assigned></small></button>`).join('');
+  const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움" class="${i===0?'richMine':''}">${icon('mine')}${i+1}<small data-assigned></small></button>`).join('');
   const tools=ops?recruit+`<div class="actionSet"><small>채굴 경로 · 균등 배정</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
