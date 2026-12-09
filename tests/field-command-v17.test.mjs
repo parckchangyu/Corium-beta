@@ -1273,7 +1273,7 @@ test('sacrifice splits one basic hit before recipient armor and never transfers 
   r("state.economy.rolePassives.sacrifice=.5;const k=[];normalImpact(a,b,100,k,{});roleImpact(a,b,25,k,{spread:true});settleHits(k)");
   assert.ok(r("base-g.curhp===75&&b.hp-b.curhp===75&&k.length===3"));
 });
-test('sacrifice checks the attacker’s live range and sight to both units for every hit',()=>{
+test('sacrifice checks elite attack range and sight, and rejects crew attacks before damage redirection',()=>{
   for(const trooper of [false,true]){
     const r=tacticalBoard();
     r(`a.x=2;a.y=3;a.rng=1;b.x=3;b.y=3;b.role='지원';b.personalPassives=[];
@@ -1282,11 +1282,18 @@ test('sacrifice checks the attacker’s live range and sight to both units for e
       state.captains.push(guard);
       const shoot=()=>{state.elapsed+=.05;const hits=[];
         normalImpact(source,b,10,hits,{aim:tilePosition(b)});settleHits(hits);return hits[0]};`);
-    assert.ok(r("shoot().target===b&&b.curhp===b.hp-10&&guard.curhp===guard.hp"));
-    r('guard.x=3;guard.y=4;');
-    if(trooper)assert.ok(r('shoot().target===b'));
-    if(trooper)r('guard.x=2;guard.y=4');
-    assert.ok(r('const h=shoot();h.target===guard&&h.aim.x===guard.x&&h.aim.y===guard.y&&state.damageCues.get(b).protected'));
+    if(trooper){
+      // Crew strikes cannot reach elites at all, including before sacrifice.
+      assert.ok(r("shoot()===undefined&&b.curhp===b.hp&&guard.curhp===guard.hp"));
+      r('guard.x=3;guard.y=4;');
+      assert.ok(r("shoot()===undefined&&b.curhp===b.hp&&guard.curhp===guard.hp"));
+      r('guard.x=2;guard.y=4');
+      assert.ok(r("shoot()===undefined&&b.curhp===b.hp&&guard.curhp===guard.hp&&!state.damageCues.has(b)&&!state.damageCues.has(guard)"));
+    }else{
+      assert.ok(r("shoot().target===b&&b.curhp===b.hp-10&&guard.curhp===guard.hp"));
+      r('guard.x=3;guard.y=4;');
+      assert.ok(r('const h=shoot();h.target===guard&&h.aim.x===guard.x&&h.aim.y===guard.y&&state.damageCues.get(b).protected'));
+    }
   }
   const r=tacticalBoard();r(`a.x=1;a.y=2;a.rng=3;b.x=4;b.y=2;b.role='지원';
     const g=makeCaptain('A02',1,4,3);state.captains.push(g);state.obstacles=[[3,3]]`);
