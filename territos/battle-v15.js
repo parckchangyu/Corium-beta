@@ -323,6 +323,8 @@ function basicAttackInRange(origin,target,range){
   return Math.max(dx,dy)<=range&&(range<=2||dx===0||dy===0);
 }
 function basicAttackCells(origin,range){return attackCells(origin,range).filter(p=>basicAttackInRange(origin,p,range))}
+// A selected guard command previews precisely its eight-way line-of-sight footprint.
+function guardPreview(cp){return !cp?.live||inHomeBerth(cp)?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
 // A single attack origin, derived only from orders committed before the attack slot.
 function attackOrigin(cp){return plannedOrigin(cp,'attack')}
 function attackPreview(cp){
@@ -638,16 +640,16 @@ function AIplan(side=1,interdict=false) {
   }
   state.ready[side]=true;
 }
-// Derive exchanges from the final command board, after either player can edit orders.
+// Only a one-step move into an initially adjacent stationary ally can create a reciprocal exchange.
 function assignAlliedExchanges(){
   const fleet=state.captains.filter(cp=>cp.live);
   const stationary=new Map(fleet.filter(cp=>!cp.route.length).map(cp=>[cellKey(cp),cp]));
   const receivers=new Set();
   for(const mover of fleet.filter(cp=>cp.route.length).sort((a,b)=>a.id.localeCompare(b.id))){
     const goal=cellKey(mover.route.at(-1)),ally=stationary.get(goal);
-    if(!ally||ally.side!==mover.side)continue;
+    if(!ally||ally.side!==mover.side||mover.route.length!==1||dist(mover,ally)!==1)continue;
     if(fleet.some(cp=>cp!==mover&&cp.side===mover.side&&cp.route.length&&cellKey(cp.route.at(-1))===goal))continue;
-    ally.route=[tilePosition(mover),...mover.route.slice(0,-1)].reverse();
+    ally.route=[tilePosition(mover)];
     ally.exchangeLeader=mover;receivers.add(ally);
   }
   return receivers;
@@ -679,7 +681,7 @@ function scheduleAlliedMoves(fleet){
       for(let i=0;i<units.length&&ok;i++){
         if(!(mask&(1<<i)))continue;
         const cell=paths[i][++next[i]],occupant=here.indexOf(cell);
-        const exchange=occupant>=0&&(mask&(1<<occupant))&&paths[occupant][pos[occupant]+1]===here[i];
+        const exchange=occupant>=0&&paths[i].length===2&&paths[occupant].length===2&&pos[i]===0&&pos[occupant]===0&&(mask&(1<<occupant))&&paths[occupant][1]===here[i];
         ok=cell!=null&&!stationary.has(cell)&&!targets.has(cell)&&(occupant<0||exchange);
         targets.add(cell);score++;
       }
@@ -783,6 +785,22 @@ function repairRoute(cp,occupied){
   }
   return best.path;
 }
+// No inverse path is generated for a distant mover. Reserve one legal
+// adjacent displacement at the moment of collision, not at planning time.
+function directAlliedExchange(a,b){
+  return a.side===b.side&&dist(a,b)===1&&a.route.length===1&&b.route.length===1&&
+    a.motion.actual.length===0&&b.motion.actual.length===0&&
+    dist(a.motion.start,b.motion.start)===1&&
+    cellKey(a.motion.goal)===cellKey(b.motion.start)&&cellKey(b.motion.goal)===cellKey(a.motion.start);
+}
+function alliedPushCell(mover,holder,occupied,claims,reserved){
+  const dx=holder.x-mover.x,dy=holder.y-mover.y;
+  // Try the two perpendicular cells, then forward. Never send the holder
+  // backward into the entering unit's cell (that would be another swap).
+  const cells=[{x:holder.x-dy,y:holder.y+dx},{x:holder.x+dy,y:holder.y-dx},{x:holder.x+dx,y:holder.y+dy}];
+  if(holder.side===1)[cells[0],cells[1]]=[cells[1],cells[0]];
+  return cells.find(p=>valid(p.x,p.y)&&!occupied.has(cellKey(p))&&!claims.has(cellKey(p))&&!reserved.has(cellKey(p)))||null;
+}
 function stepElites(movers,clock=state.elapsed){
   const live=state.captains.filter(c=>c.live);
   const occupied=new Map(live.map(c=>[cellKey(c),c])),intents=new Map(),claims=new Map();
@@ -804,17 +822,30 @@ function stepElites(movers,clock=state.elapsed){
     claims.get(key).push(intent);
   }
   // Classify every request against the same pre-step board before changing any position.
-  const accepted=[],blocked=[];
-  for(const intent of intents.values()){
+  const accepted=[],blocked=[],pushed=new Map(),reserved=new Set();
+  for(const intent of [...intents.values()].sort((a,b)=>a.cp.id.localeCompare(b.cp.id)||a.cp.side-b.cp.side)){
     const {cp,next,key}=intent,group=claims.get(key),holder=occupied.get(key);
     const opposed=group.some(i=>i.cp.side!==cp.side);
     const exchange=holder?.side===cp.side&&valid(cp.x,cp.y)&&intents.get(holder)?.key===cellKey(cp)&&
-      group.length===1&&claims.get(cellKey(cp))?.length===1;
+      group.length===1&&claims.get(cellKey(cp))?.length===1&&directAlliedExchange(cp,holder);
     const rank=i=>dist(i.cp.motion.moveStart||i.cp.motion.start,i.next);
     const nearest=opposed?group.filter(i=>rank(i)===Math.min(...group.map(rank))):group;
     const tiedAcrossSides=nearest.some(i=>i.cp.side!==nearest[0].cp.side);
     const winner=tiedAcrossSides?null:nearest.reduce((a,b)=>a.cp.id<b.cp.id?a:b);
     const terrain=!valid(next.x,next.y)||dist(cp,next)!==1;
+    // An allied endpoint occupied by a genuinely stationary ally may be
+    // entered by displacing that ally one adjacent cell. For a distant
+    // head-on crossing, stable identity resolves which unit yields a cell.
+    // Already-arrived movers keep their contested destination.
+    if(!terrain&&!opposed&&winner===intent&&holder?.side===cp.side&&!exchange&&!pushed.has(cp)&&!pushed.has(holder)&&
+      !SeasonActives.current(holder,'bind')&&!(clock+1e-8<holder.stepAt+holder.stepDuration)){
+      const reciprocal=intents.get(holder)?.key===cellKey(cp)&&group.length===1&&claims.get(cellKey(cp))?.length===1;
+      const stationary=!intents.has(holder)&&!(holder.route?.length)&&(!holder.motion||holder.motion.status==='done')&&cellKey(cp.motion.goal)===key;
+      if(stationary||(reciprocal&&cp.id.localeCompare(holder.id)<0)){
+        const to=alliedPushCell(cp,holder,occupied,claims,reserved);
+        if(to){pushed.set(holder,{to,mover:cp});reserved.add(cellKey(to));accepted.push({...intent,exchange:false});continue}
+      }
+    }
     if(terrain||winner!==intent||(holder&&!exchange)){
       const wait=!terrain&&!opposed&&((winner&&winner!==intent&&cellKey(winner.cp.motion.goal)!==key)||
         (holder?.side===cp.side&&holder.motion?.path.length&&cellKey(holder.motion.goal)!==key));
@@ -822,6 +853,7 @@ function stepElites(movers,clock=state.elapsed){
     }else accepted.push({...intent,exchange});
   }
   for(const {cp,key,wait,opposed,illegal} of blocked){
+    if(pushed.has(cp))continue;
     const m=cp.motion;m.contacts++;
     if(wait&&m.waits++<2){m.status='waiting';motionNote(cp,'이동 대기');retry=true;continue}
     if(opposed)m.banned.add(cellKey(cp)*64+key);
@@ -834,7 +866,21 @@ function stepElites(movers,clock=state.elapsed){
   }
   if(retry)state.repairing=true;
   const interval=state.repairing?Math.min(.30/eliteMovePace,state.stepTime):state.stepTime;
+  // Commit displacement first, then the incoming step on the same board.
+  // A pushed unit spends no reserved movement point and never teleports.
+  for(const [holder,{to,mover}] of pushed){
+    const from=tilePosition(holder);
+    if(holder.motion){
+      (holder.motion.forcedSteps??=[]).push({from,to:tilePosition(to),by:mover.id,at:clock});
+      if(holder.motion.status!=='done')stopMotion(holder,'충돌 밀림');
+    }
+    holder.passing=false;holder.stepAt=clock;holder.stepDuration=interval;holder.sx=from.x;holder.sy=from.y;
+    holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;
+    holder.locomotion={at:clock,entry:false,exit:false,index:0};state.formationDirty=true;
+    motionNote(holder,'충돌 밀림');queueMotionCue(interval*.50,'step',holder,holder.side);
+  }
   for(const {cp,next,exchange} of accepted){
+    if(pushed.has(cp))continue;
     const m=cp.motion;
     const prior=cp.locomotion,previousEnd=cp.stepAt+cp.stepDuration;
     const entry=Boolean(m.actual.length&&prior?.at===cp.stepAt&&prior.exit&&clock+1e-8>=previousEnd&&clock-previousEnd<=BATTLE_STEP+1e-8);
@@ -953,12 +999,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
   if(t.mode==='mining'){
     const attacker=!t.foreman&&state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
     if(attacker){troopAttack(t,attacker,hits);return}
-    const enemyElite=state.phase==='action'&&!t.foreman&&state.captains.find(u=>u.live&&u.side!==t.side&&trooperCanReach(t,u));
-    if(enemyElite){
-      t.move+=dt;
-      if(t.move>=.72){t.move-=.72;contactElite(t,enemyElite,eliteHits,hits)}
-      return;
-    }
+    // Enemy elites never interrupt mining by mere proximity.
     const old=t.progress;
     const others=Math.max(0,(workers||countMineWorkers())[t.mine]-1);
     const timeFactor=1+others*state.economy.mineCrowdingPercent/100;
@@ -1002,17 +1043,11 @@ function troopStep(t,dt,eliteHits,hits,workers){
   if(!next)return;
   if(!t.foreman){
     const enemies=state.troops.filter(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
-    const elites=state.phase==='action'?state.captains.filter(e=>e.live&&e.side!==t.side&&trooperCanReach(t,e)):[];
     const blockingTrooper=enemies.find(e=>cellKey(e)===cellKey(next));
-    const blockingElite=elites.find(e=>cellKey(e)===cellKey(next));
-    const foe=blockingTrooper||blockingElite||enemies[0]||elites[0];
-    if(foe){
-      if(foe.id)contactElite(t,foe,eliteHits,hits);
-      else troopAttack(t,foe,hits);
-      return;
-    }
-    // During planning the crew keeps working, but cannot attack or cross a hostile elite.
-    if(state.phase==='command'&&state.captains.some(u=>u.live&&u.side!==t.side&&!dist(u,next))){
+    const foe=blockingTrooper||enemies[0];
+    if(foe){troopAttack(t,foe,hits);return}
+    // In both phases, route around hostile elites rather than attack them.
+    if(state.captains.some(u=>u.live&&u.side!==t.side&&!dist(u,next))){
       const occupied=new Set(state.captains.filter(u=>u.live&&u.side!==t.side).map(cellKey));
       occupied.delete(cellKey(t));
       const detour=buildOreDistances(goals,occupied),cost=detour[cellKey(t)];
@@ -1058,7 +1093,7 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
-  if(source.foreman||target.foreman||source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
+  if(source.foreman||target.foreman||!source.id&&target.id||source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
   const hit={source,target,potential:rawPower,cue,counter};
   hit.damage=FieldAbilities.impact(source,target,damage,hit);
   if(hits)hits.push(hit);else settleHits([hit]);
@@ -1076,7 +1111,7 @@ function settleHits(hits){
   for(const hit of hits){
     const {source,target,cue,counter}=hit;
     let group=groups.get(target);
-    if(source.foreman||target.foreman||baseImmune(target)||target.fell||(target.id?!target.live:target.hp<=0))continue;
+    if(source.foreman||target.foreman||!source.id&&target.id||baseImmune(target)||target.fell||(target.id?!target.live:target.hp<=0))continue;
     if(!group){group=[];groups.set(target,group)}
     hit.potential??=hit.damage;
     if(target.id&&berthProtection(target))hit.damage*=.5;
@@ -1132,17 +1167,11 @@ function settleHits(hits){
   }
   for(const side of lostCrew)distributeTroopers(side);
 }
-function contactElite(t,elite,batch,hits){
-  if(state.phase!=='action')return;
-  const land=batch||new Map();
-  if(!land.has(elite))land.set(elite,[]);
-  land.get(elite).push(t);
-  if(!batch)resolveTrooperHits(land,hits);
-}
+// Legacy entry point retained for simulation/test callers; troopers cannot damage elites.
+function contactElite(t,elite,batch,hits){return false}
 function trooperAttackPower(base){return base*state.economy.trooperCombat.attackPercent/100}
 function troopAttack(t,enemy,hits){
-  if(t.foreman||enemy.foreman||!trooperCanReach(t,enemy))return;
-  if(enemy.id){contactElite(t,enemy,null,hits);return}
+  if(t.foreman||enemy.foreman||enemy.id||!trooperCanReach(t,enemy))return;
   const damage=trooperAttackPower(18+state.upgrades[t.side][0]*2)*(1-Math.min(.65,state.upgrades[enemy.side][0]*.02));
   queueHit(hits,t,enemy,damage,'rifle');
 }
@@ -1150,20 +1179,8 @@ function strikeTrooper(elite,trooper,power,hits){
   const armor=Math.min(.6,state.upgrades[trooper.side][0]*.02);
   queueHit(hits,elite,trooper,power*(1-armor)*state.economy.trooperCombat.eliteDamageTakenPercent/100,elite.attack_type==='근접'?'slash':'shot');
 }
-function resolveTrooperHits(eliteHits,batch){
-  // Trooper contact is autonomous only in action. Elites never generate an
-  // automatic return shot: use an ordered attack, overwatch, or an active skill.
-  if(state.phase!=='action')return;
-  const hits=batch||[];
-  for(const [elite,attackers] of eliteHits){
-    if(!elite.live)continue;
-    for(const t of attackers){
-      if(t.hp<=0||t.foreman||t.side===elite.side||!trooperCanReach(t,elite))continue;
-      normalImpact(t,elite,trooperAttackPower(state.economy.trooperCombat.contactDamage),hits,{});
-    }
-  }
-  if(!batch)settleHits(hits);
-}
+// Never settle trooper-to-elite contact, even if a caller supplies an old batch.
+function resolveTrooperHits(eliteHits,batch){return false}
 let effectSeed=8542;
 function effectRandom(){
   effectSeed=(Math.imul(effectSeed,1664525)+1013904223)>>>0;
@@ -1237,14 +1254,14 @@ function tacticalFeedback(cp,result,to){
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
 function roleImpact(source,target,power,hits,meta){
-  if(source.foreman||target.foreman||power<=0||baseImmune(target))return;
+  if(source.foreman||target.foreman||!source.id&&target.id||power<=0||baseImmune(target))return;
   const start=hits.length;
   if(target.id)queueHit(hits,source,target,power*(1-FieldAbilities.stat(target,'defense')),source.id&&source.attack_type==='근접'?'slash':source.id?'shot':'rifle',false,power);
   else strikeTrooper(source,target,power,hits);
   if(hits.length>start)Object.assign(hits[start],meta);
 }
 function normalImpact(source,target,power,hits,meta){
-  if(source.foreman||target.foreman||baseImmune(target))return;
+  if(source.foreman||target.foreman||!source.id&&target.id||baseImmune(target))return;
   const ward=RolePassives.protector(target,source);
   if(!ward){roleImpact(source,target,power,hits,meta);return}
   const share=RolePassives.settings().sacrifice;

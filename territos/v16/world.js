@@ -194,7 +194,7 @@ const TerritosWorld = (() => {
   function returnToken(g,e,u,now){
     const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
-    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1321';returnedTokens.set(u.id,im)}
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1322';returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;
     const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
     const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
@@ -784,8 +784,8 @@ const TerritosWorld = (() => {
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
     e.plannedMoves=plannedMoveVisuals(current,showcase);
-    commandVisualReport={moveLines:[],attackLines:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||null:null};
-    e.gridMode=!showcase&&(selectedTag||selection?.mode)?"targeting":"idle";
+    commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};
+    e.gridMode=!showcase&&(selectedTag||selection?.mode||(current.phase==="command"&&selection?.order?.kind==="guard"))?"targeting":"idle";
     const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
     if(!g)return;
     // 2D overlay only: planning marks, paths, numerical labels and UI.
@@ -842,6 +842,13 @@ const TerritosWorld = (() => {
         for(const rock of rocks)tileLine(g,e,rock.x,rock.y,'#ffe4ad','#ffc16b57');
         for(const {x,y} of cells){
           if(x!==origin.x||y!==origin.y)tileLine(g,e,x,y,'#ffad69ce','#f37c3638');
+        }
+      }else if(planning&&selection.order?.kind==='guard'&&!selection.mode){
+        // Only the current selection owns a range overlay. A saved guard
+        // command on another elite is represented by its status icon alone.
+        for(const tile of guardPreview(selection)){
+          tileLine(g,e,tile.x,tile.y,'#82e8a8','#46ba803b');
+          commandVisualReport.guardCells.push({x:tile.x,y:tile.y});
         }
       }
       if(current.phase==='command')for(const cp of current.captains){
