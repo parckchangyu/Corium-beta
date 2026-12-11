@@ -25,14 +25,16 @@ function statusPage(data) {
     '| ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |', '|---|---|---|---|---|', ...rows, ''].join('\n');
 }
 
-function checkApprovedProportion(unit) {
+function checkApprovedProportion(unit, proportion) {
+  assert.equal(proportion.target, 5);
+  assert.equal(proportion.tolerance, 0.1);
   const review = unit.concept.review;
   const {crown, chin, sole} = review?.landmarksY ?? {};
   assert([crown, chin, sole].every(Number.isFinite) && crown < chin && chin < sole,
     unit.id + ': record anatomical crown, chin and sole on the same vertical scale');
   const heads = (sole - crown) / (chin - crown);
-  assert(heads >= 3.9 && heads <= 4.1 && review.proportionWithinTolerance === true,
-    unit.id + ': approved V3 artwork must meet the four-head specification');
+  assert(heads >= proportion.target - proportion.tolerance && heads <= proportion.target + proportion.tolerance && review.proportionWithinTolerance === true,
+    unit.id + ': approved V3 artwork must meet the five-head specification');
 }
 
 async function check(base) {
@@ -40,7 +42,7 @@ async function check(base) {
   const matrix = JSON.parse(await readFile(path.join(base, prefix, 'manifests/design-matrix.json'), 'utf8'));
   const rosterSource = await readFile(path.join(base, 'dist/territos/captains.js'), 'utf8');
   const roster = JSON.parse(rosterSource.slice(rosterSource.indexOf('['), rosterSource.indexOf('];') + 1));
-  assert.equal(data.proportion.target, 4);
+  assert.equal(data.proportion.target, 5);
   assert.equal(data.units.length, 60);
   assert.equal(new Set(data.units.map(u => u.id)).size, 60);
   assert.deepEqual(matrix.units.map(u => u.id), data.units.map(u => u.id));
@@ -53,7 +55,7 @@ async function check(base) {
     if (unit.concept.approvedGenerationId) {
       assert.equal(unit.concept.generationId, unit.concept.approvedGenerationId);
       assert(unit.concept.approvedAt);
-      checkApprovedProportion(unit);
+      checkApprovedProportion(unit, data.proportion);
     }
     if (unit.model.generationId) {
       assert(unit.concept.approvedGenerationId);
@@ -133,7 +135,7 @@ async function upload(id, generationId, input) {
     const data = await readLedger(base);
     const unit = data.units.find(u => u.id === id);
     assert(unit?.model.generated && unit.concept.approvedAt, 'Missing approved concept or completed model');
-    checkApprovedProportion(unit);
+    checkApprovedProportion(unit, data.proportion);
     const model = unit.model;
     assert(unit.concept.approvedGenerationId && model.sourceGenerationId === unit.concept.approvedGenerationId);
     assert.equal(model.generationId, generationId, 'Different Artlist output');

@@ -17,7 +17,7 @@
     ]
   },
   "proportion": {
-    "target": 4,
+    "target": 5,
     "tolerance": 0.1,
     "styleReferenceUnitId": null,
     "styleReferenceGenerationId": null
@@ -29,24 +29,25 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
+        "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
         "sha256": null,
         "review": {
-          "bodyHeadsEstimate": 4.0,
+          "targetHeads": 5,
+          "bodyHeadsEstimate": 5.007,
           "landmarksY": {
-            "crown": 82,
-            "chin": 247,
-            "sole": 742
+            "crown": 111,
+            "chin": 252,
+            "sole": 817
           },
           "measurement": "600×900 전신 검수본에서 머리 윗볼륨을 제외한 추정 정수리와 짧은 수염 안쪽의 추정 턱, 가까운 발의 바닥을 표시해 측정했다.",
           "proportionWithinTolerance": true,
-          "notes": "4.00등신 추정. 넓은 사각 턱, 맨머리 회갈색 헤어, 군번줄, 방패, 전투봉과 양발이 원화에서 확인된다. 사용자 원화 컨펌 대기.",
-          "candidateSha256": "3fcc6bc7bf59d2c6caf9b230875e277ab78234d29deef1c8279c37308744c578",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-06.jpg",
-          "previewSha256": "825b8464423658cb97c9076d65d6a83d321d4ba79a28f850c82e2235a4c3a40a"
+          "notes": "맨머리와 원래 장비를 유지한 5등신 시안. 5.01등신 추정, 원화 컨펌 대기.",
+          "candidateSha256": "062104a3c460aaabf988b833988381c4c91f37a4f3b2064a6ce9129e4c14b9ef",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-07.jpg",
+          "previewSha256": "3fdd72205cd4b9656789fa9ad684948af94f856ec30e67e9d1638f7df53c87d4"
         }
       },
       "model": {
@@ -84,7 +85,8 @@
             "notes": "전신과 장비가 들어오고 기존 초상의 얼굴, 방패·전투봉·식별광이 읽힌다. 4등신 시리즈 기준으로는 재작업 권고. 사용자 미결정.",
             "candidateSha256": "b7867e60690c90eeeadbe3d9283db1856a4565e9f2eb0da3933d57b2a8cd8cb8",
             "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-01.jpg",
-            "previewSha256": "ca7bd5c0845a4d3dcca25a66b0a6b24156a90c4e713f697dea24116be11094e7"
+            "previewSha256": "ca7bd5c0845a4d3dcca25a66b0a6b24156a90c4e713f697dea24116be11094e7",
+            "targetHeads": 4
           }
         },
         {
@@ -103,7 +105,8 @@
             "notes": "맨머리, 짧은 회갈색 사이드파트, 관자놀이 새치와 단정한 수염 확인. 얼굴과 양 장비가 보인다. 4등신 비율은 재수정 대상. 사용자 컨펌 대기.",
             "candidateSha256": "37aeb92833176c90601fe9a51820d8e2421de517a64a0044df4139e49dd8477e",
             "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-02.jpg",
-            "previewSha256": "81343706987a13b03263727f8215d41dcbee009210f15bede5d85c33aeb2c36e"
+            "previewSha256": "81343706987a13b03263727f8215d41dcbee009210f15bede5d85c33aeb2c36e",
+            "targetHeads": 4
           }
         },
         {
@@ -127,7 +130,8 @@
             "notes": "맨머리와 장비는 일치하나 몸이 길어 턱 아래 길이를 줄여 재수정했다.",
             "candidateSha256": "6acc9a9afabe6f1d7dab020d8df786f053bfa64d18b9d2f38ed39e39092af46c",
             "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-03.jpg",
-            "previewSha256": "efcbfb446590e6e4140aaa22dcdacffe66195aff42e9d8891a041d900cd3ebe4"
+            "previewSha256": "efcbfb446590e6e4140aaa22dcdacffe66195aff42e9d8891a041d900cd3ebe4",
+            "targetHeads": 4
           }
         },
         {
@@ -151,7 +155,8 @@
             "notes": "몸을 줄인 결과 약 3.91등신. 4.00 목표에 맞춰 정강이 길이를 한 번 더 조정했다.",
             "candidateSha256": "bca2e9d26de19662985cce3871a62c9a8021bc7b37a17109ae39e7777bdd408a",
             "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-04.jpg",
-            "previewSha256": "d3f3dd5e0ec318cc4c7d45298c74c621cf8f8a492d7326c08f1496dadf10feba"
+            "previewSha256": "d3f3dd5e0ec318cc4c7d45298c74c621cf8f8a492d7326c08f1496dadf10feba",
+            "targetHeads": 4
           }
         },
         {
@@ -175,13 +180,39 @@
             "notes": "근접 시안. 4.00 기준의 발 위치를 더 정밀하게 맞추기 위해 비율 참조 레이아웃 작성.",
             "candidateSha256": "2ad3afc503eb0ba82e3118eef7ca5f9007bc2555dfb7a7b3794265bef3635e88",
             "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-05.jpg",
-            "previewSha256": "962868992a64e377e8d2233c1ab6e93e731a5b4a9fee8b348328c837a88f62a3"
+            "previewSha256": "962868992a64e377e8d2233c1ab6e93e731a5b4a9fee8b348328c837a88f62a3",
+            "targetHeads": 4
           }
         },
         {
           "stage": "2D_WIP",
           "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
           "inputGenerationId": "01a26307-5751-7806-9f30-4350edb00d46",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "bodyHeadsEstimate": 4.0,
+            "landmarksY": {
+              "crown": 82,
+              "chin": 247,
+              "sole": 742
+            },
+            "measurement": "600×900 전신 검수본에서 머리 윗볼륨을 제외한 추정 정수리와 짧은 수염 안쪽의 추정 턱, 가까운 발의 바닥을 표시해 측정했다.",
+            "proportionWithinTolerance": true,
+            "notes": "4.00등신 추정. 넓은 사각 턱, 맨머리 회갈색 헤어, 군번줄, 방패, 전투봉과 양발이 원화에서 확인된다. 사용자 원화 컨펌 대기.",
+            "candidateSha256": "3fcc6bc7bf59d2c6caf9b230875e277ab78234d29deef1c8279c37308744c578",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-06.jpg",
+            "previewSha256": "825b8464423658cb97c9076d65d6a83d321d4ba79a28f850c82e2235a4c3a40a",
+            "targetHeads": 4
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc",
+          "inputGenerationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
           "provider": "Artlist",
           "model": "Gemini Nano Banana 3",
           "status": "completed",

@@ -4,10 +4,10 @@
   "artlistRequest": {
     "input": [
       {
-        "assetId": "39f13c6b-9ef9-4f83-8638-73101c7ee064"
+        "assetId": "8ff2c31f-59d7-4181-85e2-a8ca150bfb99"
       },
       {
-        "generationId": "01a26307-5751-7806-9f30-4350edb00d46"
+        "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc"
       }
     ],
     "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
@@ -18,11 +18,11 @@
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Finish the studio miniature in the FIRST reference. Its fitted four-head layout is locked: exactly copy the first reference's camera position and the positions of head, knees and boot soles. The second reference identifies the original Mercer paint and armor detail only. Restore surface shading and painterly detail along both greaves to match the original. Use the silhouette and height of the FIRST reference throughout. Leave face, bare hair, armor, shield, baton, limb lengths and surrounding margins of the first layout identically positioned. Deliver the single full-body portrait on the neutral studio background."
+    "prompt": "Finish the single full-body John Mercer miniature in reference ONE. Use its calibrated FIVE-head anatomical proportions exactly; lock that reference's head, chin, shoulders, hips, knees, feet, camera scale and margins. At the 600 by 900 preview scale, skull crown around y111, chin y252 and soles y816 mark one anatomical head of 141 and a full height of 705 pixels. Preserve the proportions of the FIRST layout. Reference TWO is the previous edition, for sculpt/paint detail and identity only. Blend and refine the hairline, collar and shoulder shading, preserving the same mature uncovered gray-brown hairstyle, trimmed beard, face, standard navy Union armor and dog tag, shield and baton. Match neutral studio lighting, full body and gear. Clean single-view artwork with no text, labels or guides."
   },
   "estimateCredits": 125,
-  "spentCredits": 750,
-  "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
+  "spentCredits": 875,
+  "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc",
   "priorRequests": [
     {
       "artlistRequest": {
@@ -117,6 +117,29 @@
         "prompt": "Subtle final proportion correction to this exact image: extend the lower legs inside the navy greaves just slightly, preserving the rest of the character above the knees exactly. On a 600 by 900 preview the nearest boot sole is now at y727: move it down 15 pixels to y742, moving both boots equally with their ground contact and shadow. Lock the camera, head and hair position, hips, knees, armor, shield, baton and background framing. The target is 4.00 bare anatomical head heights from the skull crown to the standing boot sole. Preserve the same miniature entirely otherwise."
       },
       "generationId": "01a26307-5751-7806-9f30-4350edb00d46",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "input": [
+          {
+            "assetId": "39f13c6b-9ef9-4f83-8638-73101c7ee064"
+          },
+          {
+            "generationId": "01a26307-5751-7806-9f30-4350edb00d46"
+          }
+        ],
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Finish the studio miniature in the FIRST reference. Its fitted four-head layout is locked: exactly copy the first reference's camera position and the positions of head, knees and boot soles. The second reference identifies the original Mercer paint and armor detail only. Restore surface shading and painterly detail along both greaves to match the original. Use the silhouette and height of the FIRST reference throughout. Leave face, bare hair, armor, shield, baton, limb lengths and surrounding margins of the first layout identically positioned. Deliver the single full-body portrait on the neutral studio background."
+      },
+      "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
       "credits": 125
     }
   ]
