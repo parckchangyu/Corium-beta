@@ -1131,13 +1131,28 @@
       "id": "U10",
       "name": "마테오 레온",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a263b4-1d6a-76f6-bc7a-d9560bc25e05",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 111,
+            "chin": 253,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 4.986,
+          "measurement": "600×900 검수본에서 노출된 정수리, 짧은 수염 안쪽의 추정 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "ffbdda8d46718e5c506b1160f030c2aaf657dd6db09c856c7832a769b25baa1e",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U10-review-03.jpg",
+          "previewSha256": "c89fe3ef5e8f1759905df9ad9862f40f18f5b6003eb2b8e8a0309bde7dae202f",
+          "notes": "민머리와 짧게 다듬은 검은 수염, 폐쇄형 급탄부, 탄약 배낭, 넓은 허리 지지대를 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1158,7 +1173,83 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263b1-81af-749b-ad74-8ab3a3b24182",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 114,
+              "chin": 251,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.146,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 수염 안쪽 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "d590c041852e8ac1735294168bf47da267096c1958fb7ee7156ef22f7a571ed3",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U10-review-01.jpg",
+            "previewSha256": "bb1356a86c11594d179af6ded4203061c74337d061b04de99bf14ae42b6ee0ea",
+            "notes": "원본 인상과 무기를 확인했다. 비율, 급탄부 덮개, 배낭 실루엣을 조정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263b3-12ea-743a-b1ad-b7c4c8b5a515",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 253,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.958,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 수염 안쪽 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "77a61a020f74578caea9c7e542e75ceb30d2331203696d4d5d74641c6f2d757f",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U10-review-02.jpg",
+            "previewSha256": "f08cc97a8244f9bdf2203950755907925cd83b814397b7aa0ecee1874742a2ae",
+            "notes": "급탄부 덮개, 탄약 배낭과 지지대를 확인했다. 사용자 요청으로 민머리 수정에 들어갔다."
+          },
+          "inputGenerationId": "01a263b1-81af-749b-ad74-8ab3a3b24182"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263b4-1d6a-76f6-bc7a-d9560bc25e05",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 111,
+              "chin": 253,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.986,
+            "measurement": "600×900 검수본에서 노출된 정수리, 짧은 수염 안쪽의 추정 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "ffbdda8d46718e5c506b1160f030c2aaf657dd6db09c856c7832a769b25baa1e",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U10-review-03.jpg",
+            "previewSha256": "c89fe3ef5e8f1759905df9ad9862f40f18f5b6003eb2b8e8a0309bde7dae202f",
+            "notes": "민머리와 짧게 다듬은 검은 수염, 폐쇄형 급탄부, 탄약 배낭, 넓은 허리 지지대를 확인했다."
+          },
+          "inputGenerationId": "01a263b3-12ea-743a-b1ad-b7c4c8b5a515"
+        }
+      ]
     },
     {
       "id": "U11",

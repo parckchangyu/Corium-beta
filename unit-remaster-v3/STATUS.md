@@ -13,7 +13,7 @@
 | U07 | 아르준 메논 | CONCEPT_APPROVED | 01a2639e-e1ed-7351-a904-f8fd0bdbe843 | — |
 | U08 | 잉가 달 | CONCEPT_APPROVED | 01a263a8-bb5c-72f4-990e-7aabd8cb540e | — |
 | U09 | 클라라 볼프 | CONCEPT_APPROVED | 01a263ad-cec3-7082-bc9a-5eb408758688 | — |
-| U10 | 마테오 레온 | NOT_STARTED | — | — |
+| U10 | 마테오 레온 | CONCEPT_REVIEW | — | — |
 | U11 | 린 메이전 | NOT_STARTED | — | — |
 | U12 | 사미르 알리 | NOT_STARTED | — | — |
 | U13 | 니아 키마니 | NOT_STARTED | — | — |

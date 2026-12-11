@@ -1,0 +1,64 @@
+{
+  "unitId": "U10",
+  "referencePath": "dist/territos/v17/portraits/U10.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a263b3-12ea-743a-b1ad-b7c4c8b5a515"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Make Mateo completely BALD. Remove every curl on the crown, temples and sides; naturally smooth clean-shaven brown scalp continuous with forehead, with the anatomical skull crown sitting just beneath the previous short curls. Keep his black squared, neatly trimmed full beard, eyebrows and warm smiling Colombian face intact. Preserve exact five-head anatomy, head and jaw size, lower body, both hands, backpack, covered game prop, waist support, lighting, flat floor and framing. This is only a hairstyle change."
+  },
+  "generationId": "01a263b4-1d6a-76f6-bc7a-d9560bc25e05",
+  "spentCredits": 375,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "e075c62b-e0d1-42b6-a233-7ee39afaf094"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create one full-body CORIUM Union miniature: U10 Mateo León, a 42-year-old Colombian convoy escort. Reference ONE sets the EXACT FIVE-HEAD anatomical proportion, size, hand-painted surface detail, Union navy coloring and grey ground. Reference TWO gives Mateo's original distinctive face. Make his head a full one fifth of his height from anatomical scalp to boot sole; in a 600×900 preview scalp beneath curls at y=106, underside of actual jaw at y=249, front boot sole y=821. Mature friendly, unhurried, warm eyes; medium brown skin, dark brown eyes, neatly squared short full beard; short dense black curls rounded evenly at the temples, NO skin fade, distinctly different from a crest of high forward curls. Absolutely bare head. Broad shoulders, thick torso, sturdy stocky proportions. Build an unmistakable convoy-support silhouette: navy padded upper-body vest with broad horizontal ribbed chest plate, brass patrol-buckle straps, small cyan Union bars and metal dog tag; wide padded waist support, standard boxy ammunition pack visibly projecting on one side, chunky fictional squad-support machine gun of a distinct readable horizontal silhouette supported low across the waist in BOTH hands. Closed feed housing, integrated blocky ammunition case with a small patch of worn paint where he drums the marching beat. The weapon is a stylized game prop, character portrait only. Strong full-body shape, gear doesn't cover face, spare hand details visible; relaxed low-ready stance. Match one near-frontal three-quarter view, matte painted sculpted style, warm subtle highlights, plain flat grey floor, both boots standing on the same studio floor, NO pedestal or plinth, no labels no layout graphics."
+      },
+      "generationId": "01a263b1-81af-749b-ad74-8ab3a3b24182",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "assetId": "830376a6-ac15-40fe-95c9-a69f920173d9"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Use this proportion-corrected full-body studio illustration as the exact layout. Keep his friendly middle-aged face, short rounded curls, neatly trimmed square beard, hand placement, helmet-free head, floor under the boots, and camera. Change only visual costume details for the convoy role. Show a chunky navy canvas ammunition backpack clearly around the silhouette, with a broad box-shaped upper corner peeking to the side beyond his viewer-left shoulder and below the elbow; weathered brass clasps, a visible thick padded waist support. Cover the small exposed gold rounds on the fictional game prop with an opaque worn navy cover; paint a little rubbed brass patch on the attached box where his fingers tap time. Give the visible top of his broad chest guard two simple horizontal ribs. Keep its reference scale, skull and chin height exactly as shown; toes on the existing flat grey studio floor. Clean original single game character, no plinth, no text."
+      },
+      "generationId": "01a263b3-12ea-743a-b1ad-b7c4c8b5a515",
+      "credits": 125
+    }
+  ]
+}
