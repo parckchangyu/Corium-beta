@@ -326,7 +326,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a26375-e499-7de7-88e8-185da6cf8af3",
+        "generationId": "01a2637c-2c97-74f2-b824-69d4a4bfcfbc",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -334,17 +334,17 @@
         "review": {
           "targetHeads": 5,
           "landmarksY": {
-            "crown": 111,
-            "chin": 251,
+            "crown": 110,
+            "chin": 250,
             "sole": 819
           },
-          "bodyHeadsEstimate": 5.057,
-          "measurement": "600×900 검수본에서 올려 세운 머리카락 안쪽의 정수리, 턱 아래, 앞쪽 군화의 발바닥을 재었다.",
+          "bodyHeadsEstimate": 5.064,
+          "measurement": "600×900 검수본에서 머리카락 안쪽 정수리, 턱 아래, 앞쪽 군화 밑창까지의 세로 거리를 재었다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "f832bac8afa34cc4c926dad3d95c4264cf2693aa9d74faae050aa8afa81cd5cc",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U03-review-01.jpg",
-          "previewSha256": "7940785be8b2b8efe981aa8cb415e53a4e770b2b378fee324c72d2b99713e67d",
-          "notes": "드러난 이마와 짧은 흑발, 넓은 목 보호대, 각진 양팔 장갑, 양손에 든 제압봉, 가슴 경고 단말을 확인했다."
+          "candidateSha256": "b33eb4b1933f6fb1b650c43a4b6e1f3aa311a22a16e7567e5d6945c1ee23b347",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U03-review-02.jpg",
+          "previewSha256": "f67c03c642fd19980cb8517d7ee1db23df1158654de403f8a1da28ca05949b74",
+          "notes": "33세 설정 수정본. 이마를 드러낸 짧은 흑발과 맨얼굴, 팔 보호대, 양손 제압봉, 가슴 경고 단말을 확인했다."
         }
       },
       "model": {
@@ -391,6 +391,31 @@
             "notes": "드러난 이마와 짧은 흑발, 넓은 목 보호대, 각진 양팔 장갑, 양손에 든 제압봉, 가슴 경고 단말을 확인했다."
           },
           "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2637c-2c97-74f2-b824-69d4a4bfcfbc",
+          "inputGenerationId": "01a26375-e499-7de7-88e8-185da6cf8af3",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 250,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 머리카락 안쪽 정수리, 턱 아래, 앞쪽 군화 밑창까지의 세로 거리를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "b33eb4b1933f6fb1b650c43a4b6e1f3aa311a22a16e7567e5d6945c1ee23b347",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U03-review-02.jpg",
+            "previewSha256": "f67c03c642fd19980cb8517d7ee1db23df1158654de403f8a1da28ca05949b74",
+            "notes": "33세 설정 수정본. 이마를 드러낸 짧은 흑발과 맨얼굴, 팔 보호대, 양손 제압봉, 가슴 경고 단말을 확인했다."
+          }
         }
       ]
     },

@@ -6,22 +6,41 @@
     "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
     "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
     "modelGroupId": 686,
-    "input": [
-      {
-        "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
-      },
-      {
-        "assetId": "f072d300-9823-4eb7-96a4-91479abe850f"
-      }
-    ],
+    "input": {
+      "generationId": "01a26375-e499-7de7-88e8-185da6cf8af3"
+    },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "CORIUM U03 Seo Jin-hyeok, Korean male harbor marshal. Create ONE clean, beautifully painted miniature wargame figure, full body, on the same simple ground and background. FIRST image is the exact camera, uniform faction colours, badge, brushwork, and anatomical registration template ONLY. Keep identical scale: on 600×900 canvas anatomical scalp crown y=110, chin y=251, sole y=815, giving exactly FIVE heads tall. The head alone occupies one fifth of the figure height. SECOND image is the legacy Korean facial identity and temper. He is a fit, alert 55-year-old with sun-tanned skin, clear cheek planes, dark brown eyes, a broad calm face and thick neck. Bare head, stiff short upswept cropped black hair, subtly salt-and-pepper temples, visible forehead, no helmet. Build a recognizable harbor patrol silhouette: low center of gravity, broad padded collar, battered angular bracers on BOTH forearms, left bracer with compact flat shield plate, a clearly visible small worn three-tone warning terminal low on his chest. Only ONE contact-control baton, held horizontally low across his body with both hands clearly on its grip, tip projecting to one side. Compact, disciplined stance with modest arm separation. Patrol gear, muted navy, teal and bone-ivory Union insignia consistent with reference; lighter shoulders than the first image. Clean straight-on three-quarter view, crisp hand-painted materials, boots fully visible, no plinth, no text, no measurement guides, no panels."
+    "prompt": "Edit only Seo Jin-hyeok’s face and hair so he clearly reads as a 33-year-old Korean man, a young, alert harbor guard. Preserve his Korean identity, tan skin, dark brown eyes, broad cheekbones, thick neck and clean-shaven jaw. Give him a relaxed, focused brow, naturally smooth forehead and under-eyes, youthful cheek volume, and dense jet-black cropped hair brushed up off the forehead with solid black temples. Keep head size, scalp crown, chin, eye line and all body proportions anchored exactly. Keep absolutely everything else in the approved visual style identical to this image, including both hands on the baton, uniform, chest terminal, pose, boots, framing, light and background."
   },
-  "generationId": "01a26375-e499-7de7-88e8-185da6cf8af3",
-  "spentCredits": 125,
-  "priorRequests": []
+  "generationId": "01a2637c-2c97-74f2-b824-69d4a4bfcfbc",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "f072d300-9823-4eb7-96a4-91479abe850f"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "CORIUM U03 Seo Jin-hyeok, Korean male harbor marshal. Create ONE clean, beautifully painted miniature wargame figure, full body, on the same simple ground and background. FIRST image is the exact camera, uniform faction colours, badge, brushwork, and anatomical registration template ONLY. Keep identical scale: on 600×900 canvas anatomical scalp crown y=110, chin y=251, sole y=815, giving exactly FIVE heads tall. The head alone occupies one fifth of the figure height. SECOND image is the legacy Korean facial identity and temper. He is a fit, alert 55-year-old with sun-tanned skin, clear cheek planes, dark brown eyes, a broad calm face and thick neck. Bare head, stiff short upswept cropped black hair, subtly salt-and-pepper temples, visible forehead, no helmet. Build a recognizable harbor patrol silhouette: low center of gravity, broad padded collar, battered angular bracers on BOTH forearms, left bracer with compact flat shield plate, a clearly visible small worn three-tone warning terminal low on his chest. Only ONE contact-control baton, held horizontally low across his body with both hands clearly on its grip, tip projecting to one side. Compact, disciplined stance with modest arm separation. Patrol gear, muted navy, teal and bone-ivory Union insignia consistent with reference; lighter shoulders than the first image. Clean straight-on three-quarter view, crisp hand-painted materials, boots fully visible, no plinth, no text, no measurement guides, no panels."
+      },
+      "generationId": "01a26375-e499-7de7-88e8-185da6cf8af3",
+      "credits": 125
+    }
+  ]
 }
