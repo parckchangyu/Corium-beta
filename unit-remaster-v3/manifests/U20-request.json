@@ -1,0 +1,27 @@
+{
+  "unitId": "U20",
+  "referencePath": "dist/territos/v17/portraits/U20.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": [
+      {
+        "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+      },
+      {
+        "assetId": "4b247e99-52d7-4941-ba2f-68399635cbb2"
+      }
+    ],
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "One painted tabletop miniature of CORIUM U20 Luc Morel, 43-year-old French Union forward command officer. FIRST reference sets the compact 5-head anatomy, hands/boots, painted surfaces, cobalt/navy Union livery with cyan insignia, diffuse studio light and neutral gray floor. SECOND reference provides Luc's facial identity only. Luc is clean shaven with a clear jaw, hazel-grey eyes, light olive skin, deep brown brushed-back hair with slim silver streaks at the temples, his high forehead exposed, thin comb grooves. In his early forties, attentive, steady. Lean, upright carriage in a short angular officer's field coat with a muted light blue-grey front, deep cobalt squared shoulders, restrained teal trim and small Union badge, silver dog tag, contrast warm brown utility leather. Command first: a rugged physical flip-up wrist dispatch terminal, left forearm gently raised, he glances over it to his squad. His other gloved hand loosely carries a compact sci-fi service sidearm lowered by the outer thigh. A slim, rectangular radio pack with one short aerial peeks out behind a shoulder. Painted metal, practical cloth, restrained worn edges, articulated limbs, clear negative space. Entire bare head and boots in view, near frontal mild three-quarter, light natural A stance. EXACTLY FIVE anatomical heads tall. At 600x900 preview, bare scalp crown y=108, chin y=250, bottom of nearer boot y=818. Head height 142, crown to soles 710; preserve this chunky miniature anatomy. Do not shrink head or elongate shins. No headwear, medals array, long cape, rifle, floating graphics, FX trails, scenic base, labels, or text."
+  },
+  "generationId": "01a26495-92f4-7684-b403-238b0e94d2f8",
+  "spentCredits": 125,
+  "priorRequests": []
+}

@@ -2222,13 +2222,13 @@
       "id": "U19",
       "name": "마르타 노박",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26487-6ecd-741a-8e4d-af2a49c141d2",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26487-6ecd-741a-8e4d-af2a49c141d2",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U19_마르타 노박.jpg",
+        "sha256": "60aeacbc4523965840d3e0a03dd9740767873c759142d55874babafedf44c1af",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -2321,13 +2321,28 @@
       "id": "U20",
       "name": "뤼크 모렐",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a26495-92f4-7684-b403-238b0e94d2f8",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 110,
+            "chin": 251,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.028,
+          "measurement": "600×900 검수본에서 뒤로 빗은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "e10afb3a5d81bb129893eed5999d8e16038e98b5f35dc32d59429b4ad34e6a89",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U20-review-01.jpg",
+          "previewSha256": "8d24ec248e3f98d261f9f434a550cd9f1a703d199ceddec86bd469f610f169f2",
+          "notes": "이마를 드러내고 뒤로 빗은 짙은 갈색 머리와 관자놀이의 은빛, 면도한 턱, 짧은 회청색 지휘 코트, 한 손목의 접이식 단말, 반대 손에 내린 권총, 배낭 무전 안테나를 확인했다. 빗어 올린 머리 안쪽으로 정수리를 추정했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -2348,7 +2363,33 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26495-92f4-7684-b403-238b0e94d2f8",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 251,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.028,
+            "measurement": "600×900 검수본에서 뒤로 빗은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "e10afb3a5d81bb129893eed5999d8e16038e98b5f35dc32d59429b4ad34e6a89",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U20-review-01.jpg",
+            "previewSha256": "8d24ec248e3f98d261f9f434a550cd9f1a703d199ceddec86bd469f610f169f2",
+            "notes": "이마를 드러내고 뒤로 빗은 짙은 갈색 머리와 관자놀이의 은빛, 면도한 턱, 짧은 회청색 지휘 코트, 한 손목의 접이식 단말, 반대 손에 내린 권총, 배낭 무전 안테나를 확인했다. 빗어 올린 머리 안쪽으로 정수리를 추정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        }
+      ]
     },
     {
       "id": "B01",
