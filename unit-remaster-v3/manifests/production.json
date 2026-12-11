@@ -29,19 +29,19 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
+        "generationId": "01a26300-05d3-7549-9351-3016094347a3",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
         "sha256": null,
         "review": {
-          "bodyHeadsEstimate": 5.4,
-          "measurement": "600×900 검수본에서 헬멧 안쪽 추정 정수리 y≈126, 턱 y≈253, 가까운 발바닥 y≈813. 턱과 정수리의 실제 위치는 수염과 헬멧으로 일부 가려져 있다.",
+          "bodyHeadsEstimate": 5.5,
+          "measurement": "600×900 미리보기에서 모발 부피 제외 추정 정수리 y≈127, 수염 안쪽 턱 y≈252, 가까운 발바닥 y≈815. (815−127)/(252−127)≈5.5.",
           "proportionWithinTolerance": false,
-          "notes": "전신과 장비가 들어오고 기존 초상의 얼굴, 방패·전투봉·식별광이 읽힌다. 4등신 시리즈 기준으로는 재작업 권고. 사용자 미결정.",
-          "candidateSha256": "b7867e60690c90eeeadbe3d9283db1856a4565e9f2eb0da3933d57b2a8cd8cb8",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-01.jpg",
-          "previewSha256": "ca7bd5c0845a4d3dcca25a66b0a6b24156a90c4e713f697dea24116be11094e7"
+          "notes": "맨머리, 짧은 회갈색 사이드파트, 관자놀이 새치와 단정한 수염 확인. 얼굴과 양 장비가 보인다. 4등신 비율은 재수정 대상. 사용자 컨펌 대기.",
+          "candidateSha256": "37aeb92833176c90601fe9a51820d8e2421de517a64a0044df4139e49dd8477e",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-02.jpg",
+          "previewSha256": "81343706987a13b03263727f8215d41dcbee009210f15bede5d85c33aeb2c36e"
         }
       },
       "model": {
@@ -67,6 +67,25 @@
         {
           "stage": "2D_WIP",
           "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "bodyHeadsEstimate": 5.4,
+            "measurement": "600×900 검수본에서 헬멧 안쪽 추정 정수리 y≈126, 턱 y≈253, 가까운 발바닥 y≈813. 턱과 정수리의 실제 위치는 수염과 헬멧으로 일부 가려져 있다.",
+            "proportionWithinTolerance": false,
+            "notes": "전신과 장비가 들어오고 기존 초상의 얼굴, 방패·전투봉·식별광이 읽힌다. 4등신 시리즈 기준으로는 재작업 권고. 사용자 미결정.",
+            "candidateSha256": "b7867e60690c90eeeadbe3d9283db1856a4565e9f2eb0da3933d57b2a8cd8cb8",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-01.jpg",
+            "previewSha256": "ca7bd5c0845a4d3dcca25a66b0a6b24156a90c4e713f697dea24116be11094e7"
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26300-05d3-7549-9351-3016094347a3",
+          "inputGenerationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
           "provider": "Artlist",
           "model": "Gemini Nano Banana 3",
           "status": "completed",
