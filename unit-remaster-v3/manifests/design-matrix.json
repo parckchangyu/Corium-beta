@@ -1,0 +1,2221 @@
+{
+  "sourceCommit": "2ae0b913e2b83f9a41ac8fd72387eb0f3628d3c9",
+  "betaBuild": "1.322",
+  "sources": {
+    "game": "dist/territos/captains.js",
+    "individualDesign": "design/CORIUM_design_data_v03.json",
+    "story": "dist/territos/v17/elite-stories.js",
+    "factions": "dist/territos/factions/",
+    "renderBuild": "tools/build-three-pages.mjs"
+  },
+  "factions": {
+    "union": {
+      "keyColor": "#59CCE9",
+      "token": "군번줄",
+      "passive": "cooperation"
+    },
+    "astra": {
+      "keyColor": "#A4E69D",
+      "token": "나뭇잎",
+      "passive": "resonance"
+    },
+    "black_comet": {
+      "keyColor": "#E97E70",
+      "token": "고철 해적 주화",
+      "passive": "plunder"
+    }
+  },
+  "rolePassives": {
+    "수호": "sacrifice",
+    "돌격": "pursuit",
+    "화력": "splash",
+    "제어": "suppression",
+    "지원": "aid"
+  },
+  "units": [
+    {
+      "id": "U01",
+      "name": "존 머서",
+      "faction": "union",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 420,
+        "atk": 72,
+        "spd": 124,
+        "defense": 0.336,
+        "mov": 2,
+        "cost": 235
+      },
+      "personalPassives": [
+        "brace"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "방패 교두보",
+      "tactics": "좁은 길을 먼저 점거해 뒤쪽 사수를 지킨다",
+      "age": 48,
+      "culturalBackground": "미국 출신, 아일랜드계 미국인 가정에서 성장한 가상 인물.",
+      "characterBrief": "48세 남성. 밝고 따뜻한 피부톤, 짧은 회갈색 머리와 단정한 수염, 회녹색 눈. 넓은 어깨와 큰 몸집.",
+      "fieldStory": [
+        "머서의 방패 안쪽에는 부두의 물때가 연필로 적혀 있다",
+        "첫 상륙 날 물이 차오르자 그 방패를 발판으로 내줬다",
+        "마지막 트루퍼의 젖은 발자국은 아직 닦지 않았다"
+      ],
+      "weapon": "규격 중장갑, 팔에 고정된 대형 방패, 방패 아래로 내미는 짧은 전투봉.",
+      "silhouette": "큰 사각 방패와 넓은 어깨가 상체를 하나의 직사각형으로 만드는 거구의 중년 남성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "방패 아랫모서리의 작은 군화 자국, 넓은 사각 턱, 열린 턱 보호대"
+    },
+    {
+      "id": "U02",
+      "name": "아다 오코예",
+      "faction": "union",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 350,
+        "atk": 66,
+        "spd": 152,
+        "defense": 0.264,
+        "mov": 3,
+        "cost": 215
+      },
+      "personalPassives": [
+        "shell"
+      ],
+      "activeSkills": [
+        "C09",
+        "C07",
+        "FU02"
+      ],
+      "specialty": "기동 호위",
+      "tactics": "운반대와 같은 길로 전진해 엄호막을 씌운다",
+      "age": 33,
+      "culturalBackground": "나이지리아 출신, 이그보 문화권 가정에서 성장한 가상 인물.",
+      "characterBrief": "33세 여성. 깊은 갈색 피부, 짧고 촘촘하게 곱슬거리는 검은 머리, 짙은 갈색 눈. 탄탄한 운동선수 체형.",
+      "fieldStory": [
+        "오코예는 부두의 비상등을 두 번씩 점멸시킨다",
+        "첫 안갯속에서 길 잃은 운반병과 그 신호로 서로를 찾았다",
+        "이제 짐을 내려놓은 대원들도 손전등을 두 번 깜박인다"
+      ],
+      "weapon": "전완 방호 투사기, 소형 전투 방패, 짧은 규격 충격봉.",
+      "silhouette": "한쪽 팔의 넓은 방호 장비와 짧은 옆구리 장갑이 두드러지는 탄탄한 체형의 여성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "드러난 짧은 코일 머리, 손등 밖으로 뻗은 방호 투사기"
+    },
+    {
+      "id": "U03",
+      "name": "서진혁",
+      "faction": "union",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 380,
+        "atk": 86,
+        "spd": 176,
+        "defense": 0.304,
+        "mov": 2,
+        "cost": 205
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "근접 순찰",
+      "tactics": "초반에 제압봉을 광산 입구에 세워 반복 접촉을 받는다",
+      "age": 55,
+      "culturalBackground": "한국 출신, 한국어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "55세 남성. 햇볕에 그을린 중간 밝기의 피부, 회색이 섞인 짧은 검은 머리, 짙은 갈색 눈. 짧고 굵은 목과 낮고 단단한 체형.",
+      "fieldStory": [
+        "진혁의 가슴 단말에는 제압 경고음이 세 종류 들어 있다",
+        "해안 창고가 무너진 밤, 그중 가장 낮은 소리로 생존자를 불렀다",
+        "부두 사람들은 그 소리를 들으면 문부터 열어 준다"
+      ],
+      "weapon": "헌병형 강화 장갑, 양손 제압봉, 경고 신호를 보내는 가슴 단말.",
+      "silhouette": "짧고 두꺼운 목 보호대와 커다란 양팔 장갑이 돋보이는 낮은 중심의 노련한 남성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "넓은 목 보호대, 눈썹 위로 드러난 이마, 낮은 가슴 단말"
+    },
+    {
+      "id": "U04",
+      "name": "나디아 누르",
+      "faction": "union",
+      "role": "수호",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 370,
+        "atk": 78,
+        "spd": 136,
+        "defense": 0.24,
+        "mov": 2,
+        "cost": 220
+      },
+      "personalPassives": [
+        "shell"
+      ],
+      "activeSkills": [
+        "C09",
+        "FU02"
+      ],
+      "specialty": "방폭 전초",
+      "tactics": "방열판을 앞세워 원거리 적과 광산 사이에 선다",
+      "age": 37,
+      "culturalBackground": "레바논 출신, 아랍어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "37세 여성. 밝은 올리브빛 피부, 짧고 물결치는 검은 머리, 갈색에 녹색이 섞인 눈. 키가 크고 튼튼한 체형.",
+      "fieldStory": [
+        "나디아가 적철 채석장에서 맨 먼저 그린 것은 탈출로였다",
+        "분진에 바닥 선이 묻히자 손목 투사기로 다시 그렸다",
+        "지금도 지도 귀퉁이에는 막내가 건넨 분필 한 토막이 끼워져 있다"
+      ],
+      "weapon": "방폭 장갑, 등 방열판, 지면에 방호 신호를 비추는 투사기, 짧은 방어용 총기.",
+      "silhouette": "등의 부채꼴 방열판과 둥근 흉부 보호대가 조합된 키 큰 여성 중장갑 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "투명 바이저 안의 짧은 컬, 부채꼴 방열판"
+    },
+    {
+      "id": "U05",
+      "name": "루카스 리마",
+      "faction": "union",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 270,
+        "atk": 133,
+        "spd": 230,
+        "defense": 0.144,
+        "mov": 3,
+        "cost": 195
+      },
+      "personalPassives": [
+        "drill"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "대장갑 돌파",
+      "tactics": "충격 주먹으로 수호의 두꺼운 장갑을 공략한다",
+      "age": 29,
+      "culturalBackground": "브라질 출신, 포르투갈어를 사용하는 아프리카계 브라질인 가정에서 성장한 가상 인물.",
+      "characterBrief": "29세 남성. 따뜻한 갈색 피부, 옆머리를 짧게 정리한 검은 곱슬머리, 갈색 눈. 두꺼운 팔과 넓은 가슴의 근육질 체형.",
+      "fieldStory": [
+        "루카스의 충격 주먹에는 작은 손바닥 자국이 있다",
+        "해안 작업반 막내가 짓눌린 해치 너머에서 남긴 것이다",
+        "새 장갑이 보급돼도 그는 왼손만큼은 바꾸지 않는다"
+      ],
+      "weapon": "군용 충격 주먹, 소형 보조 방패, 관절을 덮는 규격 돌파 장갑.",
+      "silhouette": "오른손의 긴 직선형 충격 주먹과 두꺼운 전완 장갑이 강조된 근육질 남성 돌파 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "관자놀이를 짧게 정리한 컬과 한쪽에 치우친 충격 주먹"
+    },
+    {
+      "id": "U06",
+      "name": "후지타 나오",
+      "faction": "union",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 190,
+        "atk": 106,
+        "spd": 278,
+        "defense": 0.096,
+        "mov": 4,
+        "cost": 150
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09",
+        "C03"
+      ],
+      "specialty": "쌍날 정찰",
+      "tactics": "값싼 출격과 긴 이동으로 빈 광산을 선점한다",
+      "age": 26,
+      "culturalBackground": "일본 출신, 일본어를 사용하는 가정에서 성장한 가상 인물. 이름은 성·이름 순서로 표기.",
+      "characterBrief": "26세 여성. 밝은 베이지색 피부, 턱선 위로 짧게 자른 검은 직모, 짙은 갈색 눈. 작은 키와 가볍고 날렵한 체형.",
+      "fieldStory": [
+        "나오는 첫 원정 때 절연 단검으로 엉킨 구조선을 잘랐다",
+        "선 끝에 달린 작은 방울 덕에 안갯속에서도 사람을 찾았다",
+        "지금 그 방울은 캐리어 의무실 문에 매달려 있다"
+      ],
+      "weapon": "규격 경량 전투복, 절연 단검, 회복 장비를 방해하는 소형 접촉 단말.",
+      "silhouette": "가벼운 어깨 장갑과 역수로 쥔 짧은 쌍날이 특징인 작고 날렵한 여성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "귀를 덮는 짧은 직모와 허리 옆으로 빠진 절연 단검"
+    },
+    {
+      "id": "U07",
+      "name": "아르준 메논",
+      "faction": "union",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 295,
+        "atk": 123,
+        "spd": 170,
+        "defense": 0.152,
+        "mov": 3,
+        "cost": 210
+      },
+      "personalPassives": [
+        "charge"
+      ],
+      "activeSkills": [
+        "C09",
+        "C01"
+      ],
+      "specialty": "해머 돌입",
+      "tactics": "두 칸 이상 달릴 통로를 잡고 사선 밖에서 돌입한다",
+      "age": 31,
+      "culturalBackground": "인도 출신, 케랄라의 말라얄람어 문화권 가정에서 성장한 가상 인물.",
+      "characterBrief": "31세 남성. 중간 갈색 피부, 두껍고 짧은 검은 머리, 짧게 정리한 콧수염, 짙은 갈색 눈. 작은 키와 단단한 하체.",
+      "fieldStory": [
+        "메논은 상륙 첫날 젖은 철판에 추진 부츠를 잘못 디뎠다",
+        "부두 아래에서 건진 것은 잃어버린 해머와 보랏빛 원석 하나",
+        "그 돌은 지금도 원정대 식당에서 냅킨을 눌러 준다"
+      ],
+      "weapon": "정식 보급 추진 부츠, 소형 충격 해머, 열 차폐 무릎 장갑.",
+      "silhouette": "두꺼운 종아리 추진 장비와 짧은 양손 해머가 하체 중심의 실루엣을 만드는 작은 키의 남성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "가느다란 콧수염과 두툼한 발목 추진 부츠"
+    },
+    {
+      "id": "U08",
+      "name": "잉가 달",
+      "faction": "union",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 2,
+      "stats": {
+        "hp": 275,
+        "atk": 108,
+        "spd": 208,
+        "defense": 0.184,
+        "mov": 2,
+        "cost": 215
+      },
+      "personalPassives": [
+        "linked"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "장창 제대",
+      "tactics": "방패병 옆 두 번째 줄에서 장창으로 협공한다",
+      "age": 34,
+      "culturalBackground": "노르웨이 출신, 노르웨이어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "34세 여성. 주근깨가 조금 있는 밝은 피부, 붉은빛이 도는 금발, 녹색 눈. 긴 팔다리와 장신의 날렵한 체형.",
+      "fieldStory": [
+        "잉가는 접이식 창대에 수위를 한 줄씩 새긴다",
+        "해안 부두의 감시초소에 고립된 작업반이 그 눈금을 보고 돌아왔다",
+        "가장 높은 자국 옆에는 그날 돌아온 여섯 명의 이름이 있다"
+      ],
+      "weapon": "접이식 군용 장창, 가벼운 흉부 장갑, 창끝 방출기를 제어하는 손목 단말.",
+      "silhouette": "긴 창과 높은 어깨선이 세로 길이를 강조하는 긴 팔다리의 장신 여성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "길게 묶은 붉은 금발과 한 자루 장창"
+    },
+    {
+      "id": "U09",
+      "name": "클라라 볼프",
+      "faction": "union",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 4,
+      "stats": {
+        "hp": 175,
+        "atk": 136,
+        "spd": 146,
+        "defense": 0.072,
+        "mov": 2,
+        "cost": 245
+      },
+      "personalPassives": [
+        "sight"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "정밀 저격",
+      "tactics": "수송로 건너편에서 긴 직선 총열의 사거리를 살린다",
+      "age": 32,
+      "culturalBackground": "독일 출신, 독일어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "32세 여성. 밝고 따뜻한 피부톤, 뒤로 낮게 묶은 짙은 갈색 직모, 회색 눈. 마른 체형과 좁은 어깨.",
+      "fieldStory": [
+        "클라라의 관측 일지 첫 장에는 빈 부두가 그려져 있다",
+        "같은 자리에서 매일 아침 첫 운반차를 다시 그렸다",
+        "떠나는 날에는 어느 창문에 불이 켜졌는지도 기억하고 싶었다"
+      ],
+      "weapon": "긴 군용 정밀 소총, 접이식 지지대, 작은 관측 렌즈가 달린 헬멧.",
+      "silhouette": "몸보다 길어 보이는 정밀 소총과 낮은 견착 자세가 특징인 마른 체형의 여성 사수.",
+      "nicknameOrigin": null,
+      "v3Design": "짙은 갈색 머리와 작은 단안 렌즈, 길고 가는 소총"
+    },
+    {
+      "id": "U10",
+      "name": "마테오 레온",
+      "faction": "union",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 280,
+        "atk": 118,
+        "spd": 256,
+        "defense": 0.176,
+        "mov": 2,
+        "cost": 220
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "기관총 호송",
+      "tactics": "운반대 옆에서 빠른 반격으로 트루퍼 교전을 정리한다",
+      "age": 42,
+      "culturalBackground": "콜롬비아 출신, 스페인어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "42세 남성. 중간 밝기의 갈색 피부, 짧고 굵은 검은 곱슬머리, 단정한 짧은 수염, 짙은 갈색 눈. 넓은 어깨와 굵은 몸통.",
+      "fieldStory": [
+        "마테오는 중기관총 탄약함을 두드려 행군 박자를 잡는다",
+        "적철 고갯길에서 지친 운반병들이 거기에 발을 맞췄다",
+        "귀환길 마지막 소절만은 늘 가장 뒤의 대원이 친다"
+      ],
+      "weapon": "폐쇄형 급탄 장치가 달린 중기관총, 규격 탄약 배낭, 큰 허리 지지대.",
+      "silhouette": "넓은 배와 어깨, 양손으로 받치는 두꺼운 기관총이 수평으로 긴 실루엣을 만드는 중년 남성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "촘촘한 검은 컬, 각진 수염선과 넓은 급탄 배낭"
+    },
+    {
+      "id": "U11",
+      "name": "린 메이전",
+      "faction": "union",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 210,
+        "atk": 162,
+        "spd": 114,
+        "defense": 0.112,
+        "mov": 1,
+        "cost": 225
+      },
+      "personalPassives": [
+        "sight"
+      ],
+      "activeSkills": [
+        "C09",
+        "C02"
+      ],
+      "specialty": "고정 곡사포",
+      "tactics": "광산 세 칸 밖에 포대를 미리 자리 잡힌다",
+      "age": 35,
+      "culturalBackground": "대만 출신, 만다린과 대만어를 사용하는 가정에서 성장한 가상 인물. 이름은 성·이름 순서로 표기.",
+      "characterBrief": "35세 여성. 따뜻한 베이지색 피부, 짧고 짙은 흑갈색의 가르마 머리, 짙은 갈색 눈. 작은 키와 단단한 체형, 차분하고 노련한 인상.",
+      "fieldStory": [
+        "메이전의 포격 지도에는 동그라미 하나가 비어 있다",
+        "적철 채석장 갱도 밑에서 교대반의 노랫소리가 들리던 자리다",
+        "사람들이 철수한 뒤에도 그는 그 칸만큼은 비워 두었다"
+      ],
+      "weapon": "등에 장착한 군용 곡사포, 양손 조준 단말, 포격 반동을 받치는 허리 프레임.",
+      "silhouette": "등 위로 높게 솟은 단일 포신과 작고 단단한 몸이 대비되는 35세 여성 포격수.",
+      "nicknameOrigin": null,
+      "v3Design": "짧은 흑갈색 가르마, 노련한 눈매와 등 위의 단일 포신"
+    },
+    {
+      "id": "U12",
+      "name": "사미르 알리",
+      "faction": "union",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 190,
+        "atk": 150,
+        "spd": 176,
+        "defense": 0.088,
+        "mov": 2,
+        "cost": 230
+      },
+      "personalPassives": [
+        "drill"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "장갑 정밀 사격",
+      "tactics": "전열 너머의 중장갑 엘리트를 우선 조준한다",
+      "age": 30,
+      "culturalBackground": "이집트 출신, 아랍어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "30세 남성. 중간 밝기의 올리브빛 피부, 짧은 검은 곱슬머리, 짙은 갈색 눈. 키가 크고 가는 체형.",
+      "fieldStory": [
+        "사미르는 채석장 야간 근무 때 집광 렌즈로 별을 본다",
+        "코리움 분진이 낀 날엔 별 하나가 셋으로 보인다",
+        "그는 그런 밤마다 가족에게 보낼 엽서에 별을 셋 그린다"
+      ],
+      "weapon": "군용 집광 소총, 밀폐 축전 배낭, 투명한 눈 보호 바이저.",
+      "silhouette": "세로로 긴 축전 배낭과 평평하고 넓은 광학 총열이 대비되는 장신의 마른 남성 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "투명 바이저와 세로 집광 렌즈, 길쭉한 상체"
+    },
+    {
+      "id": "U13",
+      "name": "니아 키마니",
+      "faction": "union",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 215,
+        "atk": 91,
+        "spd": 186,
+        "defense": 0.096,
+        "mov": 3,
+        "cost": 220
+      },
+      "personalPassives": [
+        "linked"
+      ],
+      "activeSkills": [
+        "C09",
+        "FU01",
+        "SU01"
+      ],
+      "specialty": "전방 관측",
+      "tactics": "높은 기동으로 사수 옆을 잡아 교차 조준을 유지한다",
+      "age": 35,
+      "culturalBackground": "케냐 출신, 키쿠유 문화권 가정에서 성장한 가상 인물.",
+      "characterBrief": "35세 여성. 깊고 따뜻한 갈색 피부, 가늘게 땋아 뒤로 모은 검은 머리, 짙은 갈색 눈. 가는 체형과 곧은 자세.",
+      "fieldStory": [
+        "니아는 수액림 초입에 꽂은 관측 장대를 매일 확인한다",
+        "어느 아침 목재 눈금 사이에 연둣빛 싹이 돋았다",
+        "그날부터 일지에는 바람과 시야 아래에 잎의 수도 들어간다"
+      ],
+      "weapon": "표적 지시기, 관측 장대, 소형 규격 카빈, 손목 데이터 단말.",
+      "silhouette": "어깨 위의 가는 관측 장대와 한쪽 눈의 큰 렌즈가 눈에 띄는 가는 체형의 여성 관측 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "가늘게 땋아 모은 머리와 접힌 관측 장대"
+    },
+    {
+      "id": "U14",
+      "name": "파리드 아민",
+      "faction": "union",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 295,
+        "atk": 89,
+        "spd": 156,
+        "defense": 0.2,
+        "mov": 2,
+        "cost": 190
+      },
+      "personalPassives": [
+        "drill",
+        "shell"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "중장갑 대치",
+      "tactics": "코일의 파쇄력과 원거리 장갑으로 중거리 수호를 압박한다",
+      "age": 46,
+      "culturalBackground": "이란 출신, 페르시아어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "46세 남성. 중간 밝기의 올리브빛 피부, 회색이 섞인 짧은 검은 머리와 짧은 수염, 갈색 눈. 넓고 단단한 체형.",
+      "fieldStory": [
+        "파리드의 어깨 코일이 수액림 초입에서 처음으로 노래했다",
+        "전원을 끊고도 소리가 남자 정비반을 불러 함께 들었다",
+        "원정대의 첫 공명 기록 끝에는 셋이 웃는 소리가 섞여 있다"
+      ],
+      "weapon": "군용 자기 소거기, 어깨 코일, 짧은 방어용 권총, 밀폐형 전력 연결부.",
+      "silhouette": "양 어깨에 솟은 U자형 장치와 두꺼운 작업 장갑이 특징인 넓은 체형의 중년 남성 기술 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "회색이 밴 수염, 두꺼운 작업 장갑과 한쪽 어깨 코일"
+    },
+    {
+      "id": "U15",
+      "name": "알마 세라노",
+      "faction": "union",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 190,
+        "atk": 84,
+        "spd": 218,
+        "defense": 0.08,
+        "mov": 3,
+        "cost": 145
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "통신 정찰",
+      "tactics": "저비용으로 빈 전선의 사격 각을 확보한다",
+      "age": 25,
+      "culturalBackground": "멕시코 출신, 스페인어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "25세 여성. 따뜻한 중간 베이지색 피부, 귀 위로 짧게 정리한 검은 웨이브 머리, 갈색 눈. 작은 키와 가벼운 체형.",
+      "fieldStory": [
+        "알마는 해안 중계소에서 잡힌 낯선 전파를 모아 둔다",
+        "해적의 욕설과 아스트라의 합창 사이로 조난 호출이 들린 적이 있다",
+        "그 뒤로는 교대가 끝나도 마지막 주파수까지 듣는다"
+      ],
+      "weapon": "밀폐형 전파 교란 배낭, 표준 안테나, 작은 전자전 단말, 소형 총기.",
+      "silhouette": "대각선으로 벌어진 통신 안테나와 작은 몸이 대비되는 젊은 여성 전자전 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "짧은 웨이브 아래 드러난 헤드셋, 키가 다른 통신 안테나"
+    },
+    {
+      "id": "U16",
+      "name": "쩐 민득",
+      "faction": "union",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 235,
+        "atk": 96,
+        "spd": 198,
+        "defense": 0.136,
+        "mov": 3,
+        "cost": 170
+      },
+      "personalPassives": [
+        "mine"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "광산 공병",
+      "tactics": "탐지기를 광산 가장자리에 놓고 채굴로를 엄호한다",
+      "age": 28,
+      "culturalBackground": "베트남 출신, 베트남어를 사용하는 가정에서 성장한 가상 인물. 이름은 성·중간 이름·이름 순서로 표기.",
+      "characterBrief": "28세 남성. 햇볕에 그을린 따뜻한 피부톤, 짧은 검은 직모, 짙은 갈색 눈. 마른 체형과 좁은 허리.",
+      "fieldStory": [
+        "민득은 부두에 처음 내린 날 빈 장비함부터 두드려 봤다",
+        "널빤지 밑의 빈 공간마다 울림이 달라 지도에 점을 찍었다",
+        "그 점들을 이은 길로 첫 코리움 수레가 무사히 건넜다"
+      ],
+      "weapon": "군용 바닥 탐지기, 가상 표식 투사기, 짧은 카빈, 규격 공병 장비함.",
+      "silhouette": "넓은 바닥 탐지기와 허리 양쪽의 납작한 장비함이 특징인 낮은 자세의 마른 남성 공병.",
+      "nicknameOrigin": null,
+      "v3Design": "곧은 검은 앞머리와 작은 바닥 탐지 헤드"
+    },
+    {
+      "id": "U17",
+      "name": "노라 베넷",
+      "faction": "union",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 205,
+        "atk": 61,
+        "spd": 196,
+        "defense": 0.12,
+        "mov": 3,
+        "cost": 165
+      },
+      "personalPassives": [
+        "workshop"
+      ],
+      "activeSkills": [
+        "C09",
+        "C06",
+        "SU02"
+      ],
+      "specialty": "야전 의무",
+      "tactics": "손상된 전열 옆에서 라운드를 마쳐 동료를 회복시킨다",
+      "age": 30,
+      "culturalBackground": "캐나다 출신, 영어를 사용하는 카리브계 캐나다인 가정에서 성장한 가상 인물.",
+      "characterBrief": "30세 여성. 중간 정도의 짙은 갈색 피부, 작은 곱슬이 촘촘한 검은 머리를 뒤로 묶은 스타일, 갈색 눈. 작은 키와 단정한 체형.",
+      "fieldStory": [
+        "노라의 의료 배낭에는 이름 없는 금속 컵이 셋 있다",
+        "첫 상륙 때 다친 세 진영의 광부가 같은 들것 곁에 놓고 갔다",
+        "노라는 다음에 주인을 만나면 따뜻한 물부터 따를 생각이다"
+      ],
+      "weapon": "군용 회복 도구, 규격 의료 배낭, 얇은 방호 장갑, 자기 방어용 권총.",
+      "silhouette": "단단한 의료 배낭과 전완의 회복 도구가 특징인 작은 체형의 여성 전투 의무병.",
+      "nicknameOrigin": null,
+      "v3Design": "뒤로 묶은 촘촘한 곱슬머리, 연회색 의료 배낭"
+    },
+    {
+      "id": "U18",
+      "name": "엘리 아사레",
+      "faction": "union",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 250,
+        "atk": 73,
+        "spd": 166,
+        "defense": 0.168,
+        "mov": 2,
+        "cost": 185
+      },
+      "personalPassives": [
+        "screen",
+        "linked"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "전력 엄호",
+      "tactics": "축전기를 밀집 진형 중앙에 놓아 엄호와 협공을 겸한다",
+      "age": 45,
+      "culturalBackground": "가나 출신, 아칸 문화권 가정에서 성장한 가상 인물.",
+      "characterBrief": "45세 남성. 깊고 짙은 갈색 피부, 짧고 촘촘한 검은 곱슬머리와 회색이 섞인 짧은 수염, 짙은 갈색 눈. 마른 체형.",
+      "fieldStory": [
+        "엘리가 가장 아끼는 전지는 충전 표시등이 고장 났다",
+        "정전된 부두에서 그 전지 하나로 밤새 귀환등을 켰다",
+        "지금도 교대 전에 손바닥으로 온기를 재는 게 그의 버릇이다"
+      ],
+      "weapon": "군용 축전 배낭, 단일 보호막 투사기, 규격 전력 연결 장갑, 소형 카빈.",
+      "silhouette": "키보다 높게 솟은 세로형 전력 배낭과 짧은 방호 투사기가 대비되는 마른 중년 남성 기술 병사.",
+      "nicknameOrigin": null,
+      "v3Design": "회색이 섞인 수염과 세로 배터리 한 개"
+    },
+    {
+      "id": "U19",
+      "name": "마르타 노박",
+      "faction": "union",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 270,
+        "atk": 71,
+        "spd": 182,
+        "defense": 0.192,
+        "mov": 2,
+        "cost": 155
+      },
+      "personalPassives": [
+        "workshop"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "광산 정비",
+      "tactics": "장비 팔의 정비 범위에 채굴 트루퍼가 남게 움직인다",
+      "age": 51,
+      "culturalBackground": "폴란드 출신, 폴란드어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "51세 여성. 밝고 따뜻한 피부톤, 옆머리를 짧게 정리한 회색 머리, 파란 눈. 단단하고 넓은 체형.",
+      "fieldStory": [
+        "마르타의 공구함에는 규격에 없는 나사가 한 줌 있다",
+        "수송기가 멎은 밤에 해적 정비공이 부두 너머로 던져 준 것이다",
+        "그는 다음에 돌려줄 몫까지 하나씩 깎아 둔다"
+      ],
+      "weapon": "표준 진단 단말, 군용 접이식 작업 팔, 규격 공구함, 작은 자기 방어용 총기.",
+      "silhouette": "커다란 접이식 작업 팔과 넓은 공구 허리띠를 갖춘 단단한 체형의 노련한 여성 정비병.",
+      "nicknameOrigin": null,
+      "v3Design": "짧은 회색 머리, 넓은 손과 접힌 정비 팔"
+    },
+    {
+      "id": "U20",
+      "name": "뤼크 모렐",
+      "faction": "union",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 235,
+        "atk": 99,
+        "spd": 216,
+        "defense": 0.152,
+        "mov": 3,
+        "cost": 200
+      },
+      "personalPassives": [
+        "linked"
+      ],
+      "activeSkills": [
+        "C09",
+        "FU01"
+      ],
+      "specialty": "전방 지휘",
+      "tactics": "전열과 한 칸 거리를 두고 사격하며 부상자를 돌본다",
+      "age": 54,
+      "culturalBackground": "프랑스 출신, 프랑스어를 사용하는 가정에서 성장한 가상 인물.",
+      "characterBrief": "54세 남성. 밝은 올리브빛 피부, 회색이 섞인 짙은 갈색 머리를 뒤로 정돈한 스타일, 회갈색 눈. 곧고 단단한 체형, 면도한 얼굴.",
+      "fieldStory": [
+        "모렐은 행성핵 분지 진입 명령을 손으로 한 번 더 썼다",
+        "서명란 아래엔 측량병이 부탁한 귀환 시각도 적었다",
+        "작전이 밀리면 사령부보다 그 측량병에게 먼저 알린다"
+      ],
+      "weapon": "규격 지휘 장갑, 손목 지휘 단말, 통신 배낭, 정밀 권총.",
+      "silhouette": "짧은 군용 코트와 높은 지휘 단말이 특징인 곧은 자세의 중년 남성 장교.",
+      "nicknameOrigin": null,
+      "v3Design": "뒤로 넘긴 회갈색 머리, 면도한 턱과 짧은 각진 지휘 코트"
+    },
+    {
+      "id": "B01",
+      "name": "통뼈",
+      "faction": "black_comet",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 485,
+        "atk": 115,
+        "spd": 138,
+        "defense": 0.35,
+        "mov": 2,
+        "cost": 195
+      },
+      "personalPassives": [
+        "brace"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "해치 방패",
+      "tactics": "초반 좁은 통로에 비스듬히 서서 근접 타격을 받아낸다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "파손된 우주선 해치를 왼팔에 용접한 낮고 다부진 성인 남성 해적. 붉은 덧칠 아래 연합군 장비의 파란 도장이 드문드문 남아 있고 무릎 유압관이 노출되어 있다. 방패를 비스듬히 세운 채 곤봉을 뒤로 당긴 자세.",
+      "fieldStory": [
+        "통뼈의 방패는 블랙코멧 첫 배의 식당 해치였다",
+        "가라앉던 배에서 떼어 낼 때 오늘의 수프 메뉴도 딸려 왔다",
+        "부두에서 배가 고프면 선원들은 아직도 그 글씨부터 읽는다"
+      ],
+      "weapon": "붉은 페인트가 벗겨진 폐해치 방패, 절단된 군용 곤봉, 노출 유압 다리.",
+      "silhouette": "짧고 두꺼운 몸통보다 커다란 우주선 해치가 왼쪽 기계팔을 대신한다.",
+      "nicknameOrigin": "덩치보다도 단단한 몸집으로 문짝 방패를 버티며, 얻어맞고도 꿈쩍하지 않아 붙은 별명.",
+      "v3Design": "바짝 깎은 납작머리, 굵은 목과 둥근 해치 경첩"
+    },
+    {
+      "id": "B02",
+      "name": "누더기",
+      "faction": "black_comet",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 395,
+        "atk": 87,
+        "spd": 144,
+        "defense": 0.31,
+        "mov": 3,
+        "cost": 180
+      },
+      "personalPassives": [
+        "rage"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "고철 호위",
+      "tactics": "폐장갑 케이블로 돌아오는 운반대를 따라간다",
+      "age": "중년",
+      "culturalBackground": null,
+      "characterBrief": "큰 체격의 중년 여성 해적이 크기도 형태도 다른 연합군 폐장갑을 겹겹이 묶어 입었다. 빨간 천과 끊어진 안전벨트가 틈을 묶고, 한쪽 어깨 뒤로 낡은 견인 릴이 솟아 있다. 기계 손으로 케이블을 쥔 호위 자세.",
+      "fieldStory": [
+        "누더기는 전리품 경매에서 흉갑 반쪽씩을 따로 샀다",
+        "두 조각에 같은 이름이 긁혀 있어 결국 한 벌로 이었다",
+        "테리토스에선 그 이름의 주인에게 술 한잔을 빚진 셈 친다"
+      ],
+      "weapon": "볼트로 연결한 폐군용 흉갑, 아군에 연결하는 완충 케이블, 짧은 쇠사슬 철퇴.",
+      "silhouette": "키가 큰 몸에 서로 다른 규격의 장갑판이 겹쳐져 있고 등에는 커다란 견인 릴이 달렸다.",
+      "nicknameOrigin": "크기도 색도 다른 폐장갑을 옷 깁듯 덧붙여 온몸이 누더기처럼 보여 붙은 별명.",
+      "v3Design": "큰 옆가르마로 넘긴 굵은 땋은 머리, 기운 천의 사선"
+    },
+    {
+      "id": "B03",
+      "name": "콧김",
+      "faction": "black_comet",
+      "role": "수호",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 440,
+        "atk": 119,
+        "spd": 162,
+        "defense": 0.25,
+        "mov": 2,
+        "cost": 210
+      },
+      "personalPassives": [
+        "mine"
+      ],
+      "activeSkills": [
+        "C09",
+        "C08"
+      ],
+      "specialty": "보일러 거점",
+      "tactics": "광산 옆에서 방열 포격으로 출입구를 누른다",
+      "age": "노년",
+      "culturalBackground": null,
+      "characterBrief": "붉은 폐보일러를 등에 짊어진 구부정한 노년 해적, 한쪽 종아리는 난방 배관으로 개조되어 있다. 길이가 다른 배기관과 누런 보온재가 어설프게 튀어나오고 얼굴에는 낡은 용접 안경을 썼으며 목깃의 배기관에서 김이 샌다. 배관 지팡이를 짚으며 반대 손의 작은 패널을 펼치는 자세.",
+      "fieldStory": [
+        "콧김의 폐보일러에서는 젖은 장갑이 가장 빨리 마른다",
+        "해안에 상륙하자 선원들이 빨랫줄부터 등에 걸었다",
+        "화가 난다면서도 마지막 양말이 마를 때까지 불을 줄이지 않는다"
+      ],
+      "weapon": "폐보일러 배낭, 잘린 배관 지팡이, 손바닥에 붙인 방열 패널 발사기.",
+      "silhouette": "작은 머리 뒤로 긴 배기관이 솟고 둥근 폐보일러가 등을 크게 부풀린다.",
+      "nicknameOrigin": "못마땅한 일이 생기면 코웃음을 치고, 그때마다 목깃의 폐배기관에서 김이 새어 붙은 별명.",
+      "v3Design": "남은 백발을 뒤로 묶고 두꺼운 용접 안경 아래 깊은 팔자주름"
+    },
+    {
+      "id": "B04",
+      "name": "큰입",
+      "faction": "black_comet",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 400,
+        "atk": 127,
+        "spd": 190,
+        "defense": 0.29,
+        "mov": 3,
+        "cost": 185
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09",
+        "C04"
+      ],
+      "specialty": "충격봉 선봉",
+      "tactics": "수송로 두 갈래 사이에서 공격을 받아내며 방향을 전환한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "넓은 턱 보조장치와 굵은 기계 목을 가진 성인 해적이 붉은 경고등을 단 확성기를 어깨에 멨다. 한쪽 팔은 노획한 군용 팔 장갑을 철사로 묶은 형태이며 장비 곳곳에 눌린 철판과 낙서가 보인다. 충격봉으로 바닥을 짚고 상체를 앞으로 내민 자세.",
+      "fieldStory": [
+        "큰입이 가져온 확성기는 원래 부두의 분실물 방송용이었다",
+        "코리움을 턴 날에도 잃어버린 물건 목록부터 읽는다",
+        "한번은 자기 의치가 목록에 올라 한참 동안 말을 못 했다"
+      ],
+      "weapon": "폐군용 방송 확성기, 유압 목 보조기, 짧고 두꺼운 충격봉.",
+      "silhouette": "어깨에 나팔형 확성기가 두드러지고 넓은 턱 보조장치와 굵은 기계 목이 연결된다.",
+      "nicknameOrigin": "덩치보다 큰소리부터 내며, 개조한 턱과 확성기로 동료 몫까지 떠들어 붙은 별명.",
+      "v3Design": "짧게 세운 머리와 노출된 넓은 턱 경첩"
+    },
+    {
+      "id": "B05",
+      "name": "왕손",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 350,
+        "atk": 164,
+        "spd": 204,
+        "defense": 0.16,
+        "mov": 3,
+        "cost": 235
+      },
+      "personalPassives": [
+        "drill",
+        "finish"
+      ],
+      "activeSkills": [
+        "C09",
+        "C01"
+      ],
+      "specialty": "리벳 파쇄",
+      "tactics": "장갑이 두꺼운 부상자를 골라 기계팔로 끝낸다",
+      "age": null,
+      "culturalBackground": null,
+      "characterBrief": "굵은 리벳 기계를 오른팔에 붙인 건장한 여성 해적, 허리는 녹슨 보조 프레임으로 받쳐져 있다. 몸에는 작은 붉은 장갑판만 남기고 팔에는 노획한 연합군 부품의 각진 형상이 드러난다. 거대한 기계팔을 아래에서 들어 올리는 공격 준비 자세.",
+      "fieldStory": [
+        "왕손은 약탈한 화물마다 작은 리벳 하나를 남긴다",
+        "첫 노획선의 이름을 잊은 뒤 생긴 버릇이다",
+        "이번 해안 창고에는 선명하게 ‘테리토스 첫 월급’이라고 박았다"
+      ],
+      "weapon": "폐조선소 리벳 박기 장치, 볼트 탄띠, 기계 허리 지지대.",
+      "silhouette": "한쪽 팔에 몸통만큼 굵은 공업용 리벳 장치가 붙고 반대쪽은 가느다란 보조팔이다.",
+      "nicknameOrigin": "남의 머리보다 큰 리벳 기계손으로 장갑을 움켜쥐고 뜯어내 붙은 별명.",
+      "v3Design": "높이 묶은 곱슬번과 리벳 도구에 반복된 손바닥 마모"
+    },
+    {
+      "id": "B06",
+      "name": "히죽",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 270,
+        "atk": 143,
+        "spd": 284,
+        "defense": 0.08,
+        "mov": 4,
+        "cost": 180
+      },
+      "personalPassives": [
+        "lone"
+      ],
+      "activeSkills": [
+        "C09",
+        "C03"
+      ],
+      "specialty": "가위 기습",
+      "tactics": "본대와 다른 길에서 혼자 경량 트루퍼를 노린다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "팔다리가 길고 마른 성인 해적의 두 팔에 서로 다른 폐유압 가위가 붙어 있다. 붉은 테이프와 노출된 배선이 얇은 역관절 다리를 감싸고, 녹슨 가위 날에는 오래된 군용 일련번호 조각이 남았다. 한쪽 입꼬리를 올린 채 가위를 열어 X자 윤곽을 만드는 낮은 자세.",
+      "fieldStory": [
+        "히죽의 유압 가위 손잡이에는 낡은 노란 리본이 감겨 있다",
+        "약탈하려던 수레에서 짐에 깔린 해적 꼬마를 먼저 꺼낸 날 받았다",
+        "누가 물어보면 남는 전선이라며 말을 돌린다"
+      ],
+      "weapon": "해체용 유압 가위, 얇은 역관절 보조 다리, 테이프로 감은 배터리.",
+      "silhouette": "가늘고 긴 몸과 팔 끝의 거대한 비대칭 절단 가위가 X자 실루엣을 만든다.",
+      "nicknameOrigin": "싸움이 붙어도 한쪽 입꼬리만 올린 채 히죽 웃으며 절단 가위를 벌려 붙은 별명.",
+      "v3Design": "한쪽 눈썹을 덮는 앞머리, 비뚤어진 입꼬리와 길이가 다른 두 가위"
+    },
+    {
+      "id": "B07",
+      "name": "장다리",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 2,
+      "stats": {
+        "hp": 290,
+        "atk": 138,
+        "spd": 242,
+        "defense": 0.14,
+        "mov": 3,
+        "cost": 190
+      },
+      "personalPassives": [
+        "cargo"
+      ],
+      "activeSkills": [
+        "C09",
+        "FB01"
+      ],
+      "specialty": "말뚝 창 요격",
+      "tactics": "두 칸 거리에서 돌아오는 적 운반대를 노린다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "폐착륙장치로 만든 길고 뾰족한 기계 다리를 가진 성인 여성 해적, 상체는 가벼운 붉은 천과 폐흉갑으로 감쌌다. 다리의 서로 다른 유압통과 덜렁이는 호스가 어설픈 개조 흔적을 드러낸다. 말뚝 다리를 넓게 벌리고 짧은 창을 낮춰 요격하는 자세.",
+      "fieldStory": [
+        "장다리는 부두가 잠겨도 착륙장치 다리로 성큼 건넌다",
+        "첫 만조 때 짐 대신 세 동료를 업고 와 몫이 비었다",
+        "그 뒤로 선원들은 가장 높은 선반에 그의 술병을 남겨 둔다"
+      ],
+      "weapon": "폐착륙장치로 만든 말뚝 다리, 짧은 군용 창날, 붉은 무릎 완충통.",
+      "silhouette": "몸보다 긴 말뚝형 기계 다리와 짧은 창이 세 갈래로 뻗어 있다.",
+      "nicknameOrigin": "폐착륙장치로 늘린 긴 기계 다리로 남들 머리 위에서 주변을 훑어 붙은 별명.",
+      "v3Design": "머리끈 두 개로 묶은 가는 꼬리와 높은 착륙장치 무릎"
+    },
+    {
+      "id": "B08",
+      "name": "성깔",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 350,
+        "atk": 181,
+        "spd": 180,
+        "defense": 0.12,
+        "mov": 3,
+        "cost": 215
+      },
+      "personalPassives": [
+        "rage",
+        "charge"
+      ],
+      "activeSkills": [
+        "C09",
+        "SB01"
+      ],
+      "specialty": "피스톤 돌파",
+      "tactics": "전투 중 손상된 상태에서 긴 돌입로를 확보한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "작은 체구의 성인 해적 양팔에 몸통만 한 폐엔진 피스톤이 붙었다. 붉은 방열 천과 임시 클램프가 금 간 엔진을 묶고, 검게 그을린 노즐의 크기가 제각각이다. 한쪽 주먹을 뒤로 크게 당겨 다음 일격을 준비하는 자세.",
+      "fieldStory": [
+        "성깔의 피스톤 주먹은 추운 적철 갱도에서 자꾸 멎었다",
+        "신참 하나가 자기 목도리를 찢어 관절에 감아 줬다",
+        "지금도 그 붉은 천을 빨 때만큼은 욕 한마디 안 한다"
+      ],
+      "weapon": "폐엔진 피스톤 주먹, 갈라진 연료통 모양 보조 전원, 붉은 방열 천.",
+      "silhouette": "작은 체격에 거대한 엔진 주먹 두 개와 어긋난 배기 노즐이 달려 있다.",
+      "nicknameOrigin": "말이 끝나기도 전에 발끈하며, 성질을 낼수록 개조 주먹의 엔진까지 달아올라 붙은 별명.",
+      "v3Design": "그을린 짧은 적갈색 잔머리와 낮은 이마, 한 쌍의 큰 피스톤"
+    },
+    {
+      "id": "B09",
+      "name": "돌부처",
+      "faction": "black_comet",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 4,
+      "stats": {
+        "hp": 200,
+        "atk": 182,
+        "spd": 122,
+        "defense": 0.07,
+        "mov": 1,
+        "cost": 235
+      },
+      "personalPassives": [
+        "sight",
+        "lone"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "고철 장총",
+      "tactics": "측면 먼 거리에 단독 저격 위치를 먼저 잡는다",
+      "age": "중년",
+      "culturalBackground": null,
+      "characterBrief": "길게 용접한 장총을 오른팔 대신 단 마른 중년 해적이 낮은 기계 무릎 받침으로 몸을 지탱한다. 붉은 헝겊이 총열 중간을 감싸고 깨진 조준경에는 다른 기종의 렌즈가 덧붙어 있다. 한쪽 눈을 조준경에 붙인 비대칭 저격 자세.",
+      "fieldStory": [
+        "돌부처의 깨진 조준경에는 보랏빛 점이 두 개 보인다",
+        "하나는 광산이고 다른 하나는 유리에 박힌 원석 조각이다",
+        "어느 쪽이 진짜냐고 물으면 조용히 한쪽 눈부터 감겨 준다"
+      ],
+      "weapon": "세 부품을 용접한 장총, 깨진 군용 조준경, 기계 무릎 삼각 받침.",
+      "silhouette": "길게 이어 붙인 총열이 한쪽 팔을 대신하고 접이식 다리 받침이 몸을 낮춘다.",
+      "nicknameOrigin": "총을 겨눈 자리에서는 누가 말을 걸어도 대꾸 없이 오래 버티고 있어 붙은 별명.",
+      "v3Design": "짧은 잿빛 구레나룻, 움직임이 적은 눈썹과 무릎 받침"
+    },
+    {
+      "id": "B10",
+      "name": "납작코",
+      "faction": "black_comet",
+      "role": "돌격",
+      "attackType": "사격",
+      "range": 1,
+      "stats": {
+        "hp": 330,
+        "atk": 190,
+        "spd": 236,
+        "defense": 0.16,
+        "mov": 3,
+        "cost": 195
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "밀착 산탄",
+      "tactics": "짧은 총구 두 개로 전열 틈을 파고들어 반격한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "낮고 넓은 체형에 납작한 콧등을 가진 성인 여성 해적이 짧은 산탄 장치를 양팔에 덧대었다. 빨간 방탄 조끼는 군용 조끼를 잘라 묶은 모양이며 팔꿈치 급탄통에는 못과 금속 조각이 가득하다. 발을 넓게 벌리고 두 총구를 앞쪽으로 모은 자세.",
+      "fieldStory": [
+        "납작코는 입항할 때마다 창고 문 높이를 자기 코로 잰다",
+        "해안 첫 약탈 때 짐을 든 채 문틀에 부딪힌 탓이다",
+        "테리토스의 낮은 문마다 그의 붉은 페인트가 묻어 있다"
+      ],
+      "weapon": "폐진압용 산탄 장치, 용접한 팔꿈치 급탄통, 붉은 방탄 조끼 조각.",
+      "silhouette": "넓은 어깨와 낮은 자세, 가슴 옆으로 벌어진 짧은 산탄 총구가 특징이다.",
+      "nicknameOrigin": "넓고 낮은 콧등과 상대 코앞까지 총구를 들이미는 거친 버릇 때문에 붙은 별명.",
+      "v3Design": "둥근 흑발 단발과 넓은 콧등, 팔꿈치 바깥의 급탄통"
+    },
+    {
+      "id": "B11",
+      "name": "뻥쟁이",
+      "faction": "black_comet",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 320,
+        "atk": 215,
+        "spd": 108,
+        "defense": 0.19,
+        "mov": 1,
+        "cost": 245
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09",
+        "FB02"
+      ],
+      "specialty": "폐함포 포대",
+      "tactics": "긴 포격로가 열리는 위치에서 교전을 시작한다",
+      "age": "중년",
+      "culturalBackground": null,
+      "characterBrief": "통통한 체격의 중년 해적이 허리에 노획한 반동 프레임을 두르고 등에 짧고 굵은 폐함포를 얹었다. 빨간 깡통 탄통이 옆으로 매달리고, 접합부마다 철사와 용접 자국이 보인다. 기계 다리를 벌려 포격 반동을 버티는 자세.",
+      "fieldStory": [
+        "뻥쟁이는 등에 진 폐함포로 달을 맞혔다고 떠벌린다",
+        "적철 절벽에 난 구멍이 증거라며 신참에게 입장료도 받았다",
+        "정작 그 돈은 굴착 사고로 닫힌 선술집을 고치는 데 다 썼다"
+      ],
+      "weapon": "폐함포를 줄인 등짐 박격포, 붉은 깡통 탄통, 허리 반동 지지 프레임.",
+      "silhouette": "둥근 등에 거대한 짧은 포신이 얹혀 있고 다리는 벌어진 기계 받침대처럼 보인다.",
+      "nicknameOrigin": "자기 포격 무용담을 늘어놓을 때마다 터뜨린 적선의 규모가 커져 붙은 별명.",
+      "v3Design": "옆으로 뻗친 풍성한 머리, 과장되게 올라간 눈썹과 깡통 탄통"
+    },
+    {
+      "id": "B12",
+      "name": "까칠",
+      "faction": "black_comet",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 245,
+        "atk": 155,
+        "spd": 230,
+        "defense": 0.1,
+        "mov": 2,
+        "cost": 210
+      },
+      "personalPassives": [
+        "drill"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "코일 방전",
+      "tactics": "중장갑에 사격을 모으고 전열 뒤에서 쏜다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "한쪽 팔 전체가 폐발전기 코일로 바뀐 마른 성인 여성 해적. 척추를 따라 금 간 절연체가 삐죽 솟고, 붉은 전원 상자는 검은 테이프로 어설프게 고정되어 있다. 코일 팔을 들어 올리고 남은 손으로 떨리는 손목을 받치는 자세.",
+      "fieldStory": [
+        "까칠의 코일 팔은 습기를 먹으면 휘파람 소리를 낸다",
+        "만조의 안갯속에서 흩어진 선원들이 그 소리를 따라왔다",
+        "절연체를 새것으로 바꾼 뒤에도 출항 때면 입으로 한번 분다"
+      ],
+      "weapon": "폐발전기 코일 팔, 금 간 절연체, 테이프로 묶은 붉은 전원 상자.",
+      "silhouette": "가느다란 몸에 큰 코일 팔이 매달리고 척추를 따라 절연체와 안테나가 솟는다.",
+      "nicknameOrigin": "말끝마다 날을 세우고, 가까이 다가가면 노출된 코일에서도 불꽃이 튀어 붙은 별명.",
+      "v3Design": "가느다란 백금색 비대칭 숏컷과 한쪽 코일 팔"
+    },
+    {
+      "id": "B13",
+      "name": "거머리",
+      "faction": "black_comet",
+      "role": "제어",
+      "attackType": "근접",
+      "range": 2,
+      "stats": {
+        "hp": 370,
+        "atk": 128,
+        "spd": 188,
+        "defense": 0.21,
+        "mov": 2,
+        "cost": 195
+      },
+      "personalPassives": [
+        "cargo",
+        "brace"
+      ],
+      "activeSkills": [
+        "C09",
+        "FB01"
+      ],
+      "specialty": "견인 갈고리",
+      "tactics": "갈고리 사거리 안으로 지나는 운반대를 노린다",
+      "age": null,
+      "culturalBackground": null,
+      "characterBrief": "긴 크레인형 기계팔을 단 구부정한 해적이 짧은 군용 의족으로 균형을 잡는다. 팔꿈치의 붉은 견인 릴과 녹슨 갈고리에는 뜯겨 나온 화물 표식이 붙어 있다. 케이블을 느슨하게 늘어뜨린 채 갈고리를 앞으로 내미는 자세.",
+      "fieldStory": [
+        "거머리는 남의 화물 꼬리표까지 챙기는 견인수다",
+        "첫 보랏빛 짐에는 연합군 광부의 점심가방이 딸려 왔다",
+        "빈 가방에 해적 주화 하나를 넣어 다음 수레에 걸어 놓았다"
+      ],
+      "weapon": "폐화물 견인 케이블, 갈고리 팔, 덜컹이는 군용 의족.",
+      "silhouette": "길게 꺾인 크레인 팔과 짧은 기계 의족이 몸의 좌우 균형을 깨뜨린다.",
+      "nicknameOrigin": "한번 점찍은 상대에게 케이블을 걸고 끝까지 들러붙는 끈질긴 버릇 때문에 붙은 별명.",
+      "v3Design": "귀 뒤에 붙여 땋은 머리, 늘어진 한쪽 어깨와 견인 릴"
+    },
+    {
+      "id": "B14",
+      "name": "잔챙이",
+      "faction": "black_comet",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 235,
+        "atk": 98,
+        "spd": 218,
+        "defense": 0.13,
+        "mov": 4,
+        "cost": 245
+      },
+      "personalPassives": [
+        "mine"
+      ],
+      "activeSkills": [
+        "C09",
+        "FB02",
+        "SB02"
+      ],
+      "specialty": "고물 덫 경계",
+      "tactics": "먼저 광산 옆에 도착해 낮은 비용으로 교전을 연다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "낮게 웅크린 성인 해적의 다리가 여러 번 접히는 낡은 기계식 지지대로 개조되었다. 허리에는 크기가 다른 붉은 스프링 덫과 깨진 경고등이 매달려 있다. 한 손으로 바닥에 덫을 내려놓고 다른 손에는 짧은 고철 발사기를 든 자세.",
+      "fieldStory": [
+        "잔챙이의 붉은 경고등은 원래 폐선 구명정에서 떼 왔다",
+        "수액림에서 길 잃은 날 나뭇가지마다 하나씩 매달았다",
+        "그 길을 먼저 찾아 돌아온 건 실종된 연합군 운반병이었다"
+      ],
+      "weapon": "스프링식 폐덫, 붉은 경고등, 짧은 고철 발사기.",
+      "silhouette": "낮게 웅크린 몸과 길게 접히는 기계 다리, 허리에서 늘어진 함정 집게가 특징이다.",
+      "nicknameOrigin": "큰소리치는 동료들 틈에서 몸을 낮추고 자잘한 덫과 잔꾀로 제 몫을 챙겨 붙은 별명.",
+      "v3Design": "짧은 일자 앞머리와 빠르게 주변을 살피는 눈매, 허리 덫"
+    },
+    {
+      "id": "B15",
+      "name": "입방정",
+      "faction": "black_comet",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 260,
+        "atk": 112,
+        "spd": 190,
+        "defense": 0.15,
+        "mov": 3,
+        "cost": 160
+      },
+      "personalPassives": [
+        "cargo"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "도청 추격",
+      "tactics": "기동하면서 수송로에 사격을 집중한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "낡은 무전기를 가슴에 층층이 묶은 성인 여성 해적의 귀 뒤로 노출 배선이 연결되어 있다. 머리 뒤의 안테나는 길이가 제각각이고 붉은 송신기에는 깨진 다이얼과 테이프가 덕지덕지 붙었다. 손가락 개조 단자로 다이얼을 돌리는 자세.",
+      "fieldStory": [
+        "입방정은 무전기마다 제각각 다른 이름을 붙인다",
+        "해안 중계소를 털다가 아무도 답하지 않는 채널을 발견했다",
+        "그 채널에는 하루에 한 번 오늘 먹은 저녁 이야기를 보낸다"
+      ],
+      "weapon": "폐군용 무전기 묶음, 귀 뒤의 통신 개조 단자, 붉은 간섭 송신기.",
+      "silhouette": "머리 뒤로 무전기 안테나가 부채처럼 퍼지고 가슴의 낡은 방송기가 턱까지 올라온다.",
+      "nicknameOrigin": "무전기를 잡으면 쓸데없는 말까지 끊임없이 보태며 통신 채널을 시끄럽게 만들어 붙은 별명.",
+      "v3Design": "높이 올린 주홍 스카프에 귀 뒤 통신 단자, 겹쳐 묶은 무전기"
+    },
+    {
+      "id": "B16",
+      "name": "뺀질이",
+      "faction": "black_comet",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 220,
+        "atk": 139,
+        "spd": 160,
+        "defense": 0.08,
+        "mov": 3,
+        "cost": 165
+      },
+      "personalPassives": [
+        "finish"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "약점 조준",
+      "tactics": "아군이 체력을 깎은 적을 측면 조준경으로 정리한다",
+      "age": "노년",
+      "culturalBackground": null,
+      "characterBrief": "서로 다른 노획 조준경을 한쪽 눈 주변에 겹쳐 단 마른 노년 해적. 붉은 조사기와 긁힌 군용 렌즈는 철사로 묶였으며 어깨의 관측 거치대가 고개 위로 삐져나온다. 렌즈 머리를 기울이고 손목 사격 장치를 낮게 겨눈 자세.",
+      "fieldStory": [
+        "뺀질이의 개조 눈에는 서로 다른 배의 조준경이 박혀 있다",
+        "한쪽은 코리움에, 한쪽은 반짝이는 병뚜껑에 더 잘 맞는다",
+        "그의 전리품 자루를 열면 어느 눈으로 근무했는지 금세 안다"
+      ],
+      "weapon": "서로 다른 노획 조준경을 이은 개조 눈, 붉은 조사기, 손목 소형 사격 장치.",
+      "silhouette": "작은 머리에 과도하게 큰 렌즈 장치가 붙고 한쪽 어깨에는 접힌 관측 거치대가 솟는다.",
+      "nicknameOrigin": "자기는 맞을 자리를 슬쩍 피하면서 동료에게 공격할 표적을 능청스럽게 찍어줘 붙은 별명.",
+      "v3Design": "성긴 은발을 옆으로 넘기고 한쪽 눈에 포개진 렌즈"
+    },
+    {
+      "id": "B17",
+      "name": "잔소리",
+      "faction": "black_comet",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 300,
+        "atk": 86,
+        "spd": 184,
+        "defense": 0.19,
+        "mov": 3,
+        "cost": 160
+      },
+      "personalPassives": [
+        "workshop"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "야전 수리",
+      "tactics": "광산 뒤에서 공구팔로 살아 돌아온 트루퍼를 수리한다",
+      "age": "노년",
+      "culturalBackground": null,
+      "characterBrief": "작은 체구의 노년 여성 해적이 등에 길이가 다른 폐정비 공구팔을 달았다. 붉은 작업 조끼에 응급 상자와 녹슨 볼트 통이 주렁주렁 매달리고 손목에는 직접 만든 못 발사기가 붙어 있다. 한 손으로 수리 토치를 들고 다른 손으로 붕대를 꺼내는 자세.",
+      "fieldStory": [
+        "잔소리는 수리 토치 옆에 응급 약상자를 단단히 묶어 뒀다",
+        "테리토스에선 누가 다치면 으레 장비부터 내밀기 때문이다",
+        "그럴 때마다 토치를 끄고 먼저 앉으라고 호통을 친다"
+      ],
+      "weapon": "폐정비 보조팔, 응급 처치 상자, 붉은 수리 토치, 짧은 못 발사기.",
+      "silhouette": "작은 체구 뒤로 길이가 다른 보조 공구팔이 뻗고 허리에 상자들이 빽빽하게 달렸다.",
+      "nicknameOrigin": "동료를 수리하고 치료하는 내내 장비를 험하게 쓴다며 구박을 멈추지 않아 붙은 별명.",
+      "v3Design": "짧고 둥근 회색 파마와 등에 길이가 다른 공구팔"
+    },
+    {
+      "id": "B18",
+      "name": "약팔이",
+      "faction": "black_comet",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 280,
+        "atk": 101,
+        "spd": 220,
+        "defense": 0.13,
+        "mov": 3,
+        "cost": 170
+      },
+      "personalPassives": [
+        "rage"
+      ],
+      "activeSkills": [
+        "C09",
+        "C05"
+      ],
+      "specialty": "수액 다트",
+      "tactics": "돌격대 한 칸 뒤에서 응급 처치 후 부상 시 응사한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "키가 큰 성인 해적의 등에 폐의무 수액 거치대와 산업 펌프가 비뚤게 결합되어 있다. 붉은 관은 기계 팔의 주입 단자에 연결되고 병과 펌프는 헝겊과 철사로 고정되어 있다. 한 손으로 다트 장치를 들고 다른 기계 손으로 관의 밸브를 조절하는 자세.",
+      "fieldStory": [
+        "약팔이는 채석장 물에 이름을 붙여 선원들에게 팔았다",
+        "그 물로 열을 내린 신참이 첫 월급을 들고 찾아왔다",
+        "그날 이후 의무실 문에는 ‘신참은 외상’이라는 낙서가 붙었다"
+      ],
+      "weapon": "폐의무 장비와 산업 펌프를 합친 주입 장치, 붉은 액체 관, 짧은 압축 다트 장치.",
+      "silhouette": "가늘고 긴 몸 위로 여러 수액통 모양의 개조 전원병이 높게 매달려 있다.",
+      "nicknameOrigin": "정체 모를 배합액도 좋은 물건이라며 능청스럽게 권하고 위험한 설명은 얼버무려 붙은 별명.",
+      "v3Design": "턱까지 내려오는 매끈한 가르마와 느긋한 눈매, 비대칭 수액 거치대"
+    },
+    {
+      "id": "B19",
+      "name": "딴죽",
+      "faction": "black_comet",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 240,
+        "atk": 110,
+        "spd": 202,
+        "defense": 0.14,
+        "mov": 2,
+        "cost": 155
+      },
+      "personalPassives": [
+        "screen"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "단말 엄호",
+      "tactics": "운반대와 후열 사이에서 엄호를 제공하고 멀리 사격한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "긴 개조 단자 손가락을 가진 성인 여성 해적이 깨진 군용 진단 단말기를 가슴 앞에 멨다. 붉은 낙서와 수리 테이프가 단말기를 덮고, 한쪽 팔에는 서로 다른 규격의 손목 부품이 이어져 있다. 화면을 비스듬히 들고 손가락 단자를 뻗는 자세.",
+      "fieldStory": [
+        "딴죽의 손가락 단자는 오래된 부두 장부도 읽어 낸다",
+        "첫 광산의 채굴량을 고치려다 미지급 임금 목록을 발견했다",
+        "그날 밤 선장 몫의 주화 몇 닢이 엉뚱한 침상 밑에서 나왔다"
+      ],
+      "weapon": "폐군용 진단 단말기, 유선 단자 손가락, 붉은 낙서가 덮인 소형 사격 장치.",
+      "silhouette": "한쪽 손의 긴 단자 손가락과 몸 앞에 걸친 깨진 단말기가 납작한 삼각 윤곽을 만든다.",
+      "nicknameOrigin": "남의 장비만 보면 설정이 틀렸다며 끼어들어 단말기를 뜯어고치는 버릇 때문에 붙은 별명.",
+      "v3Design": "귀밑으로 모아 묶은 두 가닥, 의심 많은 눈매와 긴 단자 손가락"
+    },
+    {
+      "id": "B20",
+      "name": "짠돌이",
+      "faction": "black_comet",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 345,
+        "atk": 108,
+        "spd": 142,
+        "defense": 0.22,
+        "mov": 2,
+        "cost": 165
+      },
+      "personalPassives": [
+        "linked",
+        "workshop"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "배터리 중계",
+      "tactics": "정비가 필요한 채굴대와 아군 사수가 겹치는 곳에 선다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "마른 성인 해적의 허리 양쪽에 찌그러진 폐배터리가 달리고 한쪽 팔은 굵은 전원 집게로 바뀌었다. 붉은 케이블과 타버린 절연 테이프가 몸을 감싸고 배터리 덮개 아래 낡은 연합군 부품이 보인다. 몸을 기울여 무거운 배터리를 버티며 집게 팔을 들어 올린 자세.",
+      "fieldStory": [
+        "짠돌이는 못 하나도 장부에 적지만 귀환등 전지만은 그냥 준다",
+        "불 꺼진 부두에서 자기 배가 떠나는 걸 본 적이 있다",
+        "행성핵으로 향하는 마지막 수레에도 전지를 하나 더 얹었다"
+      ],
+      "weapon": "찌그러진 보조 배터리, 붉은 충전 케이블, 전원 증폭 단자, 짧은 전기 발사기.",
+      "silhouette": "좁은 몸통 옆으로 거대한 폐배터리가 달리고 긴 케이블 집게가 꼬리처럼 늘어진다.",
+      "nicknameOrigin": "다 닳은 폐배터리조차 전하가 남았다며 버리지 않고 끝까지 짜내 써서 붙은 별명.",
+      "v3Design": "낡은 천 밴드로 누른 가는 머리와 오므린 입술, 찌그러진 배터리 한 쌍"
+    },
+    {
+      "id": "A01",
+      "name": "아르바녹",
+      "faction": "astra",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 480,
+        "atk": 66.5,
+        "spd": 124,
+        "defense": 0.37,
+        "mov": 2,
+        "cost": 225
+      },
+      "personalPassives": [
+        "root"
+      ],
+      "activeSkills": [
+        "C09",
+        "FA02"
+      ],
+      "specialty": "성채 착근",
+      "tactics": "광산 입구에 방패를 뿌리내려 반복 교전을 받는다",
+      "age": "중년",
+      "culturalBackground": null,
+      "characterBrief": "건장한 중년 남성 엘프형 외계인으로, 이마 앞부분에서 굵은 사슴가지형 뿔이 부채처럼 뻗는다. 두꺼운 흑갈색 수피판을 겹친 중장갑과 세로로 긴 목재 방패를 구조의 중심으로 삼고, 나무결과 틈의 녹색 수액빛을 선명하게 표현한다. 얼굴과 손의 피부는 드러내고 방패를 바닥에 댄 묵직한 자세를 취한다.",
+      "fieldStory": [
+        "아르바녹의 심재 방패에는 고향 숲의 마지막 겨울이 새겨져 있다",
+        "테리토스 첫 광맥 앞에서 나이테 하나가 가늘게 벌어졌다",
+        "그 틈으로 들어온 보랏빛을 아직 누구에게도 깎게 하지 않았다"
+      ],
+      "weapon": "맞물린 수피 판금 중장갑과 나이테 단면이 보이는 대형 심재 방패. 목질 섬유끈으로 결속하고 틈에는 녹색 수액빛이 흐른다.",
+      "silhouette": "넓은 어깨와 짧은 하체를 두꺼운 수피 층갑이 감싸고, 이마의 부채꼴 사슴뿔과 세로로 긴 목재 방패가 육중한 윤곽을 만든다.",
+      "nicknameOrigin": null,
+      "v3Design": "넓은 이마 위로 부채처럼 벌어진 굵은 전방 뿔, 방패 중앙의 세로 공명핵"
+    },
+    {
+      "id": "A02",
+      "name": "베실리아",
+      "faction": "astra",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 400,
+        "atk": 83,
+        "spd": 160,
+        "defense": 0.28,
+        "mov": 3,
+        "cost": 200
+      },
+      "personalPassives": [
+        "mine"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "반월 장막",
+      "tactics": "수피 장막으로 전진하는 운반대 옆을 지킨다",
+      "age": null,
+      "culturalBackground": null,
+      "characterBrief": "키가 작고 어깨와 팔이 단단한 여성 엘프형 외계인이다. 이마의 짧고 촘촘한 사슴가지형 뿔과 양팔의 넓은 반월형 목질 완갑을 강조하며, 밝은 수피가 여러 층으로 포개진 단면을 보여준다. 양손을 바깥으로 펴 녹색 장막을 펼치고 짙은 목질 섬유 하의를 입힌다.",
+      "fieldStory": [
+        "베실리아는 밀물이 빠진 뒤 반월 완갑에 고인 물을 맛본다",
+        "첫 상륙지의 짠물에서 고향 수액과 닮은 단맛이 났다",
+        "원정대가 깊은 숲으로 떠난 뒤에도 그 물 한 병을 지니고 간다"
+      ],
+      "weapon": "여러 겹의 밝은 수피를 휘어 만든 반월 완갑과 얇은 목재 흉갑. 손바닥 가장자리의 목질 틀에서 녹색 수액막이 펼쳐진다.",
+      "silhouette": "낮은 중심의 단단한 체형, 이마의 짧고 촘촘한 사슴뿔, 양팔을 크게 감싼 반월형 목질 완갑.",
+      "nicknameOrigin": null,
+      "v3Design": "짧고 촘촘한 뿔과 귀밑 단발, 팔별로 분리된 반월 결계 완갑"
+    },
+    {
+      "id": "A03",
+      "name": "오르사네온",
+      "faction": "astra",
+      "role": "수호",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 450,
+        "atk": 115,
+        "spd": 140,
+        "defense": 0.23,
+        "mov": 2,
+        "cost": 215
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "수피 방사기",
+      "tactics": "전선이 모이는 광산을 멀리서 지키며 공명을 누적한다",
+      "age": "노년",
+      "culturalBackground": null,
+      "characterBrief": "매우 큰 키의 노년 남성 엘프형 외계인으로, 이마에서 위로 갈라지는 긴 사슴가지형 뿔을 갖는다. 세로 나무결이 드러난 목질 장갑과 등 뒤의 큰 나이테 환판으로 기둥 같은 실루엣을 만든다. 녹색 공명핵을 품은 가지형 방사기를 비스듬히 짚고, 긴 로브 대신 분할된 목질 섬유 패널을 착용한다.",
+      "fieldStory": [
+        "오르사네온은 깊은 갱도에서 속 빈 지팡이를 땅에 대고 잔다",
+        "첫날 밤 환판이 세 번 울리자 그 소리를 고향에 보냈다",
+        "답장은 한 음뿐이었지만 그는 며칠이고 따라 불렀다"
+      ],
+      "weapon": "굽은 가지 등틀에 고정한 나이테 환판과 속이 빈 심재 지팡이형 방사기. 환판 중앙의 녹색 공명핵이 장막을 투사한다.",
+      "silhouette": "매우 큰 키와 기둥 같은 몸을 세로 목질 장갑이 감싸며, 높은 이마 사슴뿔과 등 뒤의 큰 나이테 환판이 이어진다.",
+      "nicknameOrigin": null,
+      "v3Design": "수직으로 자란 긴 뿔과 흰 묶음머리, 등 뒤 원형 장막 촉매"
+    },
+    {
+      "id": "A04",
+      "name": "세르카엘",
+      "faction": "astra",
+      "role": "수호",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 430,
+        "atk": 110,
+        "spd": 180,
+        "defense": 0.27,
+        "mov": 3,
+        "cost": 210
+      },
+      "personalPassives": [
+        "medic"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "전투망치 호위",
+      "tactics": "부상자가 있는 쪽으로 붙어 전투망치와 방호 완갑으로 전선을 유지한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "넓고 단단한 어깨와 상체를 가진 성인 여성 엘프형 외계인이다. 이마의 사슴가지형 뿔은 옆으로 넓게 퍼지고 짙은 갈색 머리는 길게 땋는다. 아이보리와 딥그린 직물 위에 부분 방호 장갑을 착용하고, 오른손에 압축 심재 한손 전투망치를 낮게 든다. 왼팔에는 넓고 강화된 방호 완갑을 착용하며 허리의 목질 공명 고리에서 손목까지 이어지는 물리적 뿌리 연결선을 유지한다. 자연스럽고 안정적인 대기 자세, 아스트라 공통 심볼과 고체 녹색 공명 소재를 적용하며 투사 이펙트와 추가 무장은 넣지 않는다.",
+      "fieldStory": [
+        "세르카엘의 뿌리 고리는 원래 두 그루 사이를 잇던 가지였다",
+        "수액림에서 그와 같은 매듭을 땅속에서 발견했다",
+        "그 뒤로 그가 걷는 길은 행군 지도보다 오래된 뿌리를 따른다"
+      ],
+      "weapon": "압축 심재 한손 전투망치, 반대쪽 팔의 강화 방호 완갑, 허리와 손목을 잇는 뿌리 다발 공명 고리. 직물 중심 의상과 부분 방호 장갑에 녹색 공명 소재를 적용한다. 별도 방패나 추가 무장은 없다.",
+      "silhouette": "단단한 어깨와 안정적인 체형, 이마에서 옆으로 넓게 뻗은 사슴뿔, 한손 전투망치와 넓은 방호 완갑, 허리와 손목을 잇는 뿌리 고리.",
+      "nicknameOrigin": null,
+      "v3Design": "옆으로 넓은 뿔과 긴 갈색 땋은 머리, 한손 망치와 왼팔 완갑"
+    },
+    {
+      "id": "A05",
+      "name": "루네비르",
+      "faction": "astra",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 275,
+        "atk": 148,
+        "spd": 262,
+        "defense": 0.14,
+        "mov": 4,
+        "cost": 210
+      },
+      "personalPassives": [
+        "finish"
+      ],
+      "activeSkills": [
+        "C09",
+        "SA01"
+      ],
+      "specialty": "잔향 결투",
+      "tactics": "전선 밖으로 빠지는 부상자를 쌍날로 마무리한다",
+      "age": "젊은",
+      "culturalBackground": null,
+      "characterBrief": "가벼운 근육질의 젊은 여성 엘프형 외계인으로, 이마에서 뒤로 흐르는 날렵한 사슴가지형 뿔을 갖는다. 몸에 맞게 포갠 짙은 목질 섬유 경갑과 길이가 다른 단단한 가지 쌍검을 사용하고, 검의 결에서 녹색 광날이 흐르게 한다. 한쪽 무릎을 낮추고 허리를 비튼 결투 자세로 표현한다.",
+      "fieldStory": [
+        "루네비르의 두 검은 한 가지가 폭풍에 갈라져 생겼다",
+        "한쪽을 테리토스 땅에 꽂으면 다른 쪽이 미세하게 떤다",
+        "밤 보초가 지루한 날엔 그 떨림으로 동료에게 몰래 인사한다"
+      ],
+      "weapon": "압축 목질 섬유 경갑과 길이가 다른 가지 쌍검. 검의 갈라진 결 사이로 녹색 수액 광날이 드러난다.",
+      "silhouette": "단거리 선수 같은 가벼운 체형, 뒤로 흐르는 이마 사슴뿔, 길이가 다른 두 가지형 검이 벌어진 윤곽.",
+      "nicknameOrigin": null,
+      "v3Design": "뒤로 누운 유선형 뿔, 짧은 층진 머리와 길이가 다른 쌍검"
+    },
+    {
+      "id": "A06",
+      "name": "타르마에스",
+      "faction": "astra",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 2,
+      "stats": {
+        "hp": 310,
+        "atk": 143,
+        "spd": 196,
+        "defense": 0.17,
+        "mov": 3,
+        "cost": 230
+      },
+      "personalPassives": [
+        "lone"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "심재 장창",
+      "tactics": "고립된 측면에서 두 칸 사거리로 길을 끊는다",
+      "age": null,
+      "culturalBackground": null,
+      "characterBrief": "매우 큰 키에 마른 근육을 가진 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔을 세로로 길게 뻗게 하고, 밝은 심재 장창과 가지처럼 갈라진 창촉을 몸과 나란히 세운다. 드러난 어깨 아래에 목질 흉갑과 정강이판을 두고 창 끝에서 녹색 빛을 모아 긴 실루엣을 강조한다.",
+      "fieldStory": [
+        "타르마에스는 해안 부두 틈에 끼인 씨앗을 창끝으로 건져 냈다",
+        "적철 흙에서는 싹이 트지 않아 지금도 창자루 홈에 품고 있다",
+        "수액림에 닿으면 가장 햇볕 좋은 자리를 내줄 작정이다"
+      ],
+      "weapon": "밝은 심재로 만든 장창과 여러 갈래 가지 촉. 흉갑과 정강이판은 세로결 목재이며 창 끝의 녹색 공명핵이 관통 파장을 낸다.",
+      "silhouette": "높고 마른 체형, 이마의 세로로 긴 사슴뿔, 몸보다 긴 심재 장창이 만드는 수직 윤곽.",
+      "nicknameOrigin": null,
+      "v3Design": "좁게 위로 솟는 뿔, 길게 내린 머리 한 가닥과 세 갈래 창끝"
+    },
+    {
+      "id": "A07",
+      "name": "이브락",
+      "faction": "astra",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 1,
+      "stats": {
+        "hp": 380,
+        "atk": 157,
+        "spd": 170,
+        "defense": 0.24,
+        "mov": 2,
+        "cost": 200
+      },
+      "personalPassives": [
+        "rage"
+      ],
+      "activeSkills": [
+        "C09",
+        "C04"
+      ],
+      "specialty": "옹이 권갑",
+      "tactics": "반격을 받으며 광산 근처의 근접전을 오래 지속한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "키가 작고 몸통과 팔이 두꺼운 성인 남성 엘프형 외계인이다. 이마의 짧고 굵은 사슴가지형 뿔과 거대한 옹이 권갑을 강조하고, 권갑 안쪽에 꼬인 뿌리 완충층을 보이게 한다. 갈라진 수피 사이로 녹색 공명이 울리며 양발을 넓게 벌린 권투 자세를 취한다.",
+      "fieldStory": [
+        "이브락은 옹이 권갑으로 커다란 나무의 속을 두드려 듣는다",
+        "채석장 벽이 빈 소리를 내던 날, 곡괭이 소리도 함께 들렸다",
+        "벽 너머 광부와 두드려 주고받은 인사가 둘만의 노래가 됐다"
+      ],
+      "weapon": "큰 옹이를 깎아 만든 공명 권갑과 뿌리 다발 완충층. 발목은 수피 장갑으로 고정하고 권갑의 갈라진 틈에 녹색 빛을 품는다.",
+      "silhouette": "작고 두꺼운 몸통과 전완, 낮고 단단한 이마 사슴뿔, 양주먹을 크게 부풀리는 옹이 권갑.",
+      "nicknameOrigin": null,
+      "v3Design": "낮고 굵은 두 뿔과 드러난 앞이마, 둥근 공명 권갑"
+    },
+    {
+      "id": "A08",
+      "name": "나이세라",
+      "faction": "astra",
+      "role": "돌격",
+      "attackType": "근접",
+      "range": 2,
+      "stats": {
+        "hp": 330,
+        "atk": 130,
+        "spd": 232,
+        "defense": 0.19,
+        "mov": 2,
+        "cost": 210
+      },
+      "personalPassives": [
+        "linked"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "가지 장병기",
+      "tactics": "동료와 한 칸 간격으로 적을 압박해 협공한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "어깨가 넓고 허리가 유연한 성인 여성 엘프형 외계인이다. 이마에서 비대칭으로 갈라지는 사슴가지형 뿔과 굽은 가지로 짠 대형 반월 장병기를 사용하며, 날틀 가장자리에 녹색 빛을 모은다. 수피 겹편 갑주와 짧은 목질 섬유 망토를 입고 장병기를 옆으로 휘두르기 직전의 자세를 취한다.",
+      "fieldStory": [
+        "나이세라는 밀물에 떠밀린 가지를 골라 장병기 손잡이를 고친다",
+        "그중 하나에 연합군 구조선의 푸른 끈이 묶여 있었다",
+        "다음 안개가 오면 길을 묻는 이에게 그 끈을 건넬 생각이다"
+      ],
+      "weapon": "굽은 굵은 가지에 반월형 목질 날틀을 연결한 장병기. 녹색 수액광이 날 가장자리를 채우고 수피 겹편 갑주가 몸을 감싼다.",
+      "silhouette": "넓은 어깨와 유연한 허리, 높이가 다른 이마 사슴뿔, 큰 반월형 목질 장병기가 그리는 넓은 곡선.",
+      "nicknameOrigin": null,
+      "v3Design": "좌우 길이가 다른 뿔과 한쪽 귀 뒤로 넘긴 머리, 반월 장병기"
+    },
+    {
+      "id": "A09",
+      "name": "엘루미안",
+      "faction": "astra",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 4,
+      "stats": {
+        "hp": 225,
+        "atk": 154,
+        "spd": 198,
+        "defense": 0.11,
+        "mov": 2,
+        "cost": 240
+      },
+      "personalPassives": [
+        "sight"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "광시위 사수",
+      "tactics": "먼 길목을 지키며 전선을 넘어 운반대를 겨눈다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "길고 곧은 팔다리의 성인 여성 엘프형 외계인이다. 이마에 좁고 길게 갈라지는 사슴뿔을 두고, 매끈한 가지를 여러 겹 휜 큰 활대와 한쪽 눈의 수액 조준막을 배치한다. 짙은 목질 섬유 전투복을 입힌 뒤 녹색 광시위를 당긴 옆선 자세로 표현한다.",
+      "fieldStory": [
+        "엘루미안은 활시위를 켜기 전에 수액 렌즈로 광산을 오래 본다",
+        "먼 보랏빛 속에 숲의 새가 처음 둥지를 틀던 날을 봤다",
+        "그 둥지의 위치만은 원정대의 어느 지도에도 옮기지 않았다"
+      ],
+      "weapon": "곡선 가지를 겹쳐 만든 활대와 녹색 광시위. 한쪽 눈 앞의 얇은 수액막을 작은 목질 틀이 지지한다.",
+      "silhouette": "길고 곧은 활잡이 체형, 이마의 좁고 긴 사슴뿔, 세로로 크게 휜 가지 활.",
+      "nicknameOrigin": null,
+      "v3Design": "길고 폭이 좁은 뿔, 뒤통수에 묶은 머리와 한쪽 눈의 조준막"
+    },
+    {
+      "id": "A10",
+      "name": "바르카논",
+      "faction": "astra",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 360,
+        "atk": 187,
+        "spd": 114,
+        "defense": 0.24,
+        "mov": 1,
+        "cost": 235
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09",
+        "C02"
+      ],
+      "specialty": "수피 중포",
+      "tactics": "중장갑 포대를 길목에 미리 올리고 공명 회복을 받는다",
+      "age": null,
+      "culturalBackground": null,
+      "characterBrief": "육중한 체격의 남성 엘프형 외계인으로, 이마에서 낮고 넓게 퍼지는 굵은 사슴가지형 뿔을 갖는다. 등에서 한쪽 어깨 위로 뻗는 거대한 중공 가지 포신과 수피 받침대를 장비 구조의 중심으로 삼고, 포신의 녹색 공명핵이 나무결을 따라 빛나게 한다. 몸의 중장갑도 두꺼운 수피판으로 구성해 큰 목재 병기를 짊어진 인상을 준다.",
+      "fieldStory": [
+        "바르카논의 거대한 가지 포신에는 마디마다 다른 숨소리가 난다",
+        "해안 안개 속에서 길을 잃은 배가 낮은 울림에 답해 왔다",
+        "그날부터 출항을 알리는 첫 음은 늘 바르카논의 몫이다"
+      ],
+      "weapon": "속이 빈 거대 가지를 여러 마디 이어 만든 방사포와 두꺼운 수피 지지대. 포신 뿌리의 옹이형 녹색 공명핵을 양손 목질 고리로 제어한다.",
+      "silhouette": "넓고 육중한 몸, 낮게 퍼지는 이마 사슴뿔, 등에서 어깨 위까지 걸친 거대한 가지 포신.",
+      "nicknameOrigin": null,
+      "v3Design": "낮고 옆으로 넓은 굵은 뿔, 짧은 갈기와 어깨 너머 중공 포신"
+    },
+    {
+      "id": "A11",
+      "name": "시아레트",
+      "faction": "astra",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 240,
+        "atk": 135,
+        "spd": 244,
+        "defense": 0.14,
+        "mov": 3,
+        "cost": 175
+      },
+      "personalPassives": [
+        "finish"
+      ],
+      "activeSkills": [
+        "C09",
+        "SA02"
+      ],
+      "specialty": "분광 원반",
+      "tactics": "기동하면서 체력이 빠진 트루퍼를 연달아 노린다",
+      "age": "젊은",
+      "culturalBackground": null,
+      "characterBrief": "키가 작고 날렵한 젊은 남성 엘프형 외계인이다. 이마에 촘촘한 작은 사슴가지형 뿔을 두고, 양손 사이에 층상 수피 테두리를 가진 크고 작은 나이테 원반을 겹쳐 든다. 짧은 목질 섬유 재킷과 가벼운 하체 장비를 입히며, 원반 홈의 녹색 광륜을 통해 둥근 실루엣을 강조한다.",
+      "fieldStory": [
+        "시아레트는 채석장에서 깨진 원반 하나를 다시 이어 붙였다",
+        "벌어진 나이테를 메운 보랏빛 가루가 밤마다 둥글게 돈다",
+        "고향 아이에게 보낼 그림을 그릴 때 그 원을 달로 쓴다"
+      ],
+      "weapon": "나이테를 따라 절삭한 중첩 목재 원반과 짧은 심재 손잡이. 원반의 홈에 녹색 수액빛이 돌아 광륜을 투사한다.",
+      "silhouette": "작고 가벼운 체형, 이마의 촘촘한 사슴뿔, 두 손 사이에서 겹쳐지는 크고 작은 나이테 원반.",
+      "nicknameOrigin": null,
+      "v3Design": "잘게 갈라진 낮은 뿔과 가벼운 짧은 머리, 크기가 다른 두 원반"
+    },
+    {
+      "id": "A12",
+      "name": "노르에실",
+      "faction": "astra",
+      "role": "화력",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 250,
+        "atk": 170,
+        "spd": 156,
+        "defense": 0.12,
+        "mov": 2,
+        "cost": 225
+      },
+      "personalPassives": [
+        "lone",
+        "drill"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "심재 관통",
+      "tactics": "전열과 떨어져 적의 중장갑 측면에 화력을 모은다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "긴 팔다리의 성인 여성 엘프형 외계인으로, 이마의 사슴가지형 뿔이 앞쪽으로 완만하게 굽는다. 가슴 높이로 든 긴 심재 투사창에 가지 마디가 여러 겹의 수액 렌즈를 붙잡도록 만들고, 렌즈마다 녹색 빛이 모이게 한다. 얇은 목질 어깨틀과 몸에 맞는 섬유 전투복으로 정밀 장비 사용자의 인상을 준다.",
+      "fieldStory": [
+        "노르에실은 수액 렌즈를 지나온 빛을 흰 수피에 받아 둔다",
+        "행성핵 쪽에서만 한 줄이 늘 어긋났다",
+        "그 작은 어긋남을 따라가 보고 싶어서 마지막 원정에 자원했다"
+      ],
+      "weapon": "긴 심재 중심축에 가지 마디와 반투명 수액 렌즈를 연속 배치한 광선 투사창. 얇은 목질 어깨틀로 지지한다.",
+      "silhouette": "가늘고 긴 체형, 앞쪽으로 굽는 이마 사슴뿔, 몸을 따라 길게 뻗은 심재 투사창.",
+      "nicknameOrigin": null,
+      "v3Design": "앞으로 완만히 굽은 뿔과 낮게 묶은 긴 머리, 렌즈가 이어진 투사창"
+    },
+    {
+      "id": "A13",
+      "name": "메르바인",
+      "faction": "astra",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 285,
+        "atk": 103,
+        "spd": 178,
+        "defense": 0.21,
+        "mov": 3,
+        "cost": 210
+      },
+      "personalPassives": [
+        "mine",
+        "root"
+      ],
+      "activeSkills": [
+        "C09",
+        "C05",
+        "FA02"
+      ],
+      "specialty": "뿌리 광맥지기",
+      "tactics": "광산 옆 타일을 지키며 피해와 회복을 함께 얻는다",
+      "age": "중년",
+      "culturalBackground": null,
+      "characterBrief": "등을 약간 숙인 중년 엘프형 외계인으로, 이마에서 촘촘하게 얽힌 사슴가지형 뿔을 갖는다. 허리의 여러 뿌리 다발 끝에 녹색 수액을 품은 옹이추를 달고 손의 목질 매듭 제어구로 연결한다. 짧은 수피 상의와 넓은 섬유 바지로 낮고 복잡한 장비 실루엣을 만든다.",
+      "fieldStory": [
+        "메르바인은 뿌리 끝 옹이추로 땅속 물길의 매듭을 읽는다",
+        "코리움을 퍼낸 자리에 옹이추가 하룻밤 꼬박 멎어 있었다",
+        "다음 날 원정대는 그 자리에 물을 돌려놓는 도랑을 냈다"
+      ],
+      "weapon": "뿌리 다발 끝에 작은 옹이추를 매단 공명 장비와 목질 매듭 제어구. 녹색 수액빛이 뿌리 연결선을 따라 이동한다.",
+      "silhouette": "낮게 숙인 중간 체형, 이마의 촘촘하게 얽힌 사슴뿔, 허리에서 여러 길이로 늘어진 뿌리 장비.",
+      "nicknameOrigin": null,
+      "v3Design": "뿌리처럼 얽힌 촘촘한 뿔과 느슨한 매듭머리, 허리 옆 옹이추"
+    },
+    {
+      "id": "A14",
+      "name": "에사리엘",
+      "faction": "astra",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 260,
+        "atk": 105,
+        "spd": 204,
+        "defense": 0.14,
+        "mov": 2,
+        "cost": 185
+      },
+      "personalPassives": [
+        "screen"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "굴절판 엄호",
+      "tactics": "아군 사수 옆에서 먼 공격에 응사하며 보호한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "곧고 긴 체형의 성인 여성 엘프형 외계인이다. 이마에서 높게 갈라지는 사슴가지형 뿔과 양팔의 얇은 반투명 목질판으로 날카로운 실루엣을 만들고, 판 단면에는 나무결 층을 드러낸다. 목재 손가락 고리와 굴절판 사이에 녹색 수액막을 펼치며 한 손을 정면으로 뻗는다.",
+      "fieldStory": [
+        "에사리엘의 굴절판에 비친 테리토스의 바다는 두 빛깔이다",
+        "한쪽은 원래 물빛이고 다른 한쪽은 물속 광맥의 그림자다",
+        "해안의 마지막 밤, 두 빛이 겹친 곳에 작은 조개를 놓고 왔다"
+      ],
+      "weapon": "층상 수피 완갑에서 길게 뻗는 반투명 목질 굴절판과 목재 손가락 고리. 판 사이의 녹색 수액막이 빛을 꺾는다.",
+      "silhouette": "날카롭고 곧은 체형, 이마의 높은 사슴뿔, 양팔을 따라 길게 뻗은 얇은 목질판.",
+      "nicknameOrigin": null,
+      "v3Design": "위로 갈라진 가는 뿔과 반듯한 중단발, 반투명 전완 굴절판"
+    },
+    {
+      "id": "A15",
+      "name": "카르에바",
+      "faction": "astra",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 360,
+        "atk": 111,
+        "spd": 150,
+        "defense": 0.24,
+        "mov": 2,
+        "cost": 195
+      },
+      "personalPassives": [
+        "mine"
+      ],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "나이테 거점",
+      "tactics": "광산 옆에서 조율봉으로 교전 지역을 압박한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "상체가 넓고 하체가 짧은 성인 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔은 왕관처럼 여러 갈래로 갈라지고, 등에는 원목을 휘어 만든 한쪽이 열린 큰 고리를 고정한다. 나이테가 드러난 고리 안쪽에 녹색 빛을 흐르게 하고 짧은 가지 조율봉을 앞으로 내민다.",
+      "fieldStory": [
+        "카르에바는 열린 등 고리에 새로 들은 음을 한 겹씩 새긴다",
+        "수액림에서는 아무리 기다려도 마지막 음이 돌아오지 않았다",
+        "비워 둔 나이테 한 칸을 채우려고 행성핵으로 향한다"
+      ],
+      "weapon": "굽은 원목을 연결한 열린 고리형 등틀과 짧은 가지 조율봉. 고리의 노출된 나이테를 따라 녹색 공명빛이 돈다.",
+      "silhouette": "짧은 하체와 넓은 상체, 이마의 왕관형 사슴뿔, 몸을 둘러싼 한쪽이 열린 두꺼운 목재 고리.",
+      "nicknameOrigin": null,
+      "v3Design": "왕관형 뿔과 둥글게 다듬은 짧은 머리, 한쪽 열린 등 고리"
+    },
+    {
+      "id": "A16",
+      "name": "로에니크",
+      "faction": "astra",
+      "role": "제어",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 230,
+        "atk": 119,
+        "spd": 226,
+        "defense": 0.1,
+        "mov": 3,
+        "cost": 150
+      },
+      "personalPassives": [],
+      "activeSkills": [
+        "C09"
+      ],
+      "specialty": "계측 정찰",
+      "tactics": "값싼 기동 사수로 전투 초반 가장 먼 노선을 선점한다",
+      "age": "젊은",
+      "culturalBackground": null,
+      "characterBrief": "가벼운 하체와 긴 상체를 가진 젊은 엘프형 외계인이다. 이마의 낮은 사슴가지형 뿔 아래에 얇은 수피 계측판을 두고, 결이 갈라진 공명봉 두 개를 사선으로 교차해 든다. 짧은 목질 갑주와 긴 허리 섬유 장비에 녹색 진동선을 더해 X자 실루엣을 강조한다.",
+      "fieldStory": [
+        "로에니크는 쌍가지 봉을 번갈아 두드려 땅의 대답을 듣는다",
+        "어느 날 한쪽 봉에만 광부들의 작업 박자가 되돌아왔다",
+        "그는 그 박자를 외워 다음 교대에 직접 맞춰 두드려 줬다"
+      ],
+      "weapon": "속을 비우고 결을 갈라 만든 쌍가지 공명봉과 박리 수피 안면 계측판. 녹색 수액선이 봉의 홈을 따라 진동한다.",
+      "silhouette": "길쭉한 상체와 가벼운 다리, 낮게 갈라진 이마 사슴뿔, X자로 교차하는 두 가지 공명봉.",
+      "nicknameOrigin": null,
+      "v3Design": "이마 가까이 누운 낮은 뿔, 비스듬한 측두 머리와 쌍가지 봉"
+    },
+    {
+      "id": "A17",
+      "name": "아일메라",
+      "faction": "astra",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 245,
+        "atk": 76,
+        "spd": 172,
+        "defense": 0.16,
+        "mov": 3,
+        "cost": 180
+      },
+      "personalPassives": [
+        "root"
+      ],
+      "activeSkills": [
+        "C09",
+        "C06",
+        "FA01"
+      ],
+      "specialty": "광맥 치료사",
+      "tactics": "광산 옆에 부상한 전열을 두고 서로 회복 시간을 번다",
+      "age": "중년",
+      "culturalBackground": null,
+      "characterBrief": "둥글고 단단한 체형의 중년 여성 엘프형 외계인으로, 이마에서 균형 있게 갈라진 사슴가지형 뿔을 갖는다. 가슴 앞에서 씨방 모양 목질 껍질이 감싼 타원형 회복핵을 두 손으로 들고, 틈의 녹색 수액빛이 얼굴과 뿔에 은은하게 닿도록 한다. 짧은 목질 섬유 케이프와 실용적인 바지를 입힌다.",
+      "fieldStory": [
+        "아일메라는 첫 상륙지에서 주운 새싹을 회복핵 곁에 심었다",
+        "캐리어가 적철 절벽을 넘을 때마다 잎이 한 장씩 늘었다",
+        "원정대의 달력은 이제 그의 어깨에서 자라고 있다"
+      ],
+      "weapon": "씨방처럼 목질 껍질이 겹친 타원형 회복핵 보관구와 짧은 섬유 케이프. 내부에 녹색 수액빛을 품는다.",
+      "silhouette": "부드럽고 둥근 체형, 균형 있게 갈라진 이마 사슴뿔, 가슴 앞에서 두 손으로 감싸는 타원형 목질 장비.",
+      "nicknameOrigin": null,
+      "v3Design": "좌우가 균형 잡힌 둥근 뿔, 낮게 감은 번과 씨방 모양 회복핵"
+    },
+    {
+      "id": "A18",
+      "name": "벨루가스",
+      "faction": "astra",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 390,
+        "atk": 85,
+        "spd": 130,
+        "defense": 0.27,
+        "mov": 2,
+        "cost": 190
+      },
+      "personalPassives": [
+        "screen",
+        "workshop"
+      ],
+      "activeSkills": [
+        "C09",
+        "C07"
+      ],
+      "specialty": "수피 직조",
+      "tactics": "장막과 트루퍼 회복으로 밀집 채굴대를 유지한다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "넓은 등과 굵은 팔을 가진 성인 남성 엘프형 외계인이다. 이마에서 여러 짧은 가지로 갈라지는 굵은 사슴뿔을 유지하고, 양손의 커다란 뿌리 격자 직조판을 좌우로 펼친다. 목질 섬유가 격자 사이를 잇고 그 위로 녹색 장막이 여러 겹 형성되며, 작업복처럼 정돈된 섬유 전투복을 입힌다.",
+      "fieldStory": [
+        "벨루가스는 낡은 직조판의 빈칸을 동료들이 준 뿌리로 메운다",
+        "수액림에서 구조한 해적이 붉은 케이블 한 가닥을 건넸다",
+        "초록빛 사이로 비치는 그 한 줄을 그는 제일 마음에 들어 한다"
+      ],
+      "weapon": "꼬인 뿌리를 격자로 짠 보호막 직조판과 갈라진 가지 등골격. 격자 사이 목질 섬유가 녹색 빛의 층을 짠다.",
+      "silhouette": "넓은 등과 굵은 팔, 이마의 여러 짧은 사슴뿔 가지, 양옆으로 펼친 큰 뿌리 격자판.",
+      "nicknameOrigin": null,
+      "v3Design": "기부가 굵고 끝이 잘게 갈라진 뿔, 짧은 곱슬머리와 넓은 직조판"
+    },
+    {
+      "id": "A19",
+      "name": "이오베나",
+      "faction": "astra",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 2,
+      "stats": {
+        "hp": 255,
+        "atk": 99,
+        "spd": 224,
+        "defense": 0.13,
+        "mov": 3,
+        "cost": 160
+      },
+      "personalPassives": [
+        "workshop"
+      ],
+      "activeSkills": [
+        "C09",
+        "FA01"
+      ],
+      "specialty": "운반대 조율",
+      "tactics": "채굴로를 따라 이동해 다친 트루퍼를 돌본다",
+      "age": "성인",
+      "culturalBackground": null,
+      "characterBrief": "키가 작고 단정한 성인 여성 엘프형 외계인이다. 이마의 섬세한 사슴가지형 뿔이 앞쪽으로 갈라지고 한쪽 어깨에는 길이가 다른 속 빈 가지관을 묶어 단다. 목재 손목 조율구를 만지며 관의 마디 사이로 일정한 녹색 파장을 내보내고 짧은 섬유 상의와 분할 수피 하체 장비를 착용한다.",
+      "fieldStory": [
+        "이오베나의 가지관은 고향에서 부르던 합창의 음을 간직한다",
+        "수액림 깊은 곳에서 처음 듣는 목소리가 그 화음에 끼어들었다",
+        "귀환 연주에는 그 낯선 목소리를 위한 한 박자가 비어 있다"
+      ],
+      "weapon": "길이가 다른 속 빈 가지관을 묶은 공명 장비와 목재 손목 조율구. 가지 마디마다 녹색 수액선이 얇게 흐른다.",
+      "silhouette": "작고 반듯한 체형, 앞쪽으로 섬세하게 갈라진 이마 사슴뿔, 한쪽 어깨 위의 가지관 다발.",
+      "nicknameOrigin": null,
+      "v3Design": "앞쪽으로 섬세하게 나뉜 뿔, 얇은 앞머리와 음높이가 다른 가지관"
+    },
+    {
+      "id": "A20",
+      "name": "테라비온",
+      "faction": "astra",
+      "role": "지원",
+      "attackType": "사격",
+      "range": 3,
+      "stats": {
+        "hp": 320,
+        "atk": 121,
+        "spd": 180,
+        "defense": 0.2,
+        "mov": 2,
+        "cost": 210
+      },
+      "personalPassives": [
+        "linked"
+      ],
+      "activeSkills": [
+        "C09",
+        "C08"
+      ],
+      "specialty": "합주 지휘",
+      "tactics": "후열에 머물며 전열의 체력과 사격 리듬을 유지한다",
+      "age": "장년",
+      "culturalBackground": null,
+      "characterBrief": "긴 팔다리의 장년 남성 엘프형 외계인으로, 이마에서 높고 넓게 갈라지는 사슴가지형 뿔을 갖는다. 길이가 다른 목재 조율봉을 양손에 들고 허리 뒤에 부채처럼 벌어진 가지 증폭판을 배치한다. 정돈된 목질 섬유 전투복과 수피 견갑의 결에 녹색 빛이 흐르며 한 팔을 높게 든 지휘 자세를 취한다.",
+      "fieldStory": [
+        "테라비온은 행성핵 앞에서 지휘봉을 드는 대신 땅에 내려놓았다",
+        "테리토스의 낮은 울림이 원정대의 발밑을 한 바퀴 돌았다",
+        "다음 박자를 시작한 것은 그의 손이 아니라 막내의 발끝이었다"
+      ],
+      "weapon": "긴 심재 지휘봉과 짧은 가지 공명봉, 갈라진 가지를 부채처럼 벌린 허리 증폭판. 나무결 사이로 녹색 공명빛이 흐른다.",
+      "silhouette": "가늘고 긴 지휘자 체형, 높고 넓은 이마 사슴뿔, 길이가 다른 조율봉과 허리 뒤의 부채형 가지판.",
+      "nicknameOrigin": null,
+      "v3Design": "높고 넓은 뿔, 길게 넘긴 머리와 부채꼴 등 증폭판"
+    }
+  ]
+}

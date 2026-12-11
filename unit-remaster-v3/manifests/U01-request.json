@@ -1,0 +1,20 @@
+{
+  "unitId": "U01",
+  "referencePath": "dist/territos/v17/portraits/U01.webp",
+  "artlistRequest": {
+    "modelGroupId": 686,
+    "input": {
+      "assetId": "3e3753ca-ac15-4e12-8429-5e7905a26889"
+    },
+    "prompt": "Create a single centered studio full-body art master for the CORIUM tabletop wargame miniature, U01 John Mercer. Use the reference portrait for his face, weathered open-jaw helmet, beard and navy armor identity. Show this 48-year-old broad Irish-American veteran in relaxed upright narrow A-pose, feet level and a little apart, adult square jaw, short gray-brown beard and hair and grey-green eyes. His anatomical crown-to-sole height is exactly FOUR crown-to-chin head heights: chin at one quarter from crown, crotch near halfway, knees about three quarters. Exclude the close-fitting helmet rim and sole thickness when constructing head and maintain the four-head body; compact adult miniature proportions, distinct shortened limbs, sculptural matte hand-painted precision, no pixelation. Use a near-frontal orthographic view, camera level, very slight three-quarter turn. Dark navy plate over charcoal cloth, steel edge wear, cyan #59CCE9 ID strips, a small rectangular metal Union dog tag on chest. The broad rectangular infantry shield on his left forearm sits outside his torso to his left, clear of face and boots; a small arc of dock boot scuffs near one bottom corner. Right hand loosely holds one short compact military baton, angled away from thigh and clearly visible. Keep face, shoulders, both elbows, hands and feet identifiable and shield silhouette entire. Uniform neutral gray studio backdrop with even soft light, full figure and gear in frame with clear margins. One view, no stand, no typography, ruler, labels, grid, insignia invention, watermark, FX or scenery.",
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107"
+  },
+  "estimateCredits": 125,
+  "spentCredits": 0
+}

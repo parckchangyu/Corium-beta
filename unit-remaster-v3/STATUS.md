@@ -1,0 +1,66 @@
+# 유닛 V3 제작 현황
+
+전체 60종 · 원화 승인 0종 · GLB 업로드 0종
+
+| ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
+|---|---|---|---|---|
+| U01 | 존 머서 | CONCEPT_IN_PROGRESS | — | — |
+| U02 | 아다 오코예 | NOT_STARTED | — | — |
+| U03 | 서진혁 | NOT_STARTED | — | — |
+| U04 | 나디아 누르 | NOT_STARTED | — | — |
+| U05 | 루카스 리마 | NOT_STARTED | — | — |
+| U06 | 후지타 나오 | NOT_STARTED | — | — |
+| U07 | 아르준 메논 | NOT_STARTED | — | — |
+| U08 | 잉가 달 | NOT_STARTED | — | — |
+| U09 | 클라라 볼프 | NOT_STARTED | — | — |
+| U10 | 마테오 레온 | NOT_STARTED | — | — |
+| U11 | 린 메이전 | NOT_STARTED | — | — |
+| U12 | 사미르 알리 | NOT_STARTED | — | — |
+| U13 | 니아 키마니 | NOT_STARTED | — | — |
+| U14 | 파리드 아민 | NOT_STARTED | — | — |
+| U15 | 알마 세라노 | NOT_STARTED | — | — |
+| U16 | 쩐 민득 | NOT_STARTED | — | — |
+| U17 | 노라 베넷 | NOT_STARTED | — | — |
+| U18 | 엘리 아사레 | NOT_STARTED | — | — |
+| U19 | 마르타 노박 | NOT_STARTED | — | — |
+| U20 | 뤼크 모렐 | NOT_STARTED | — | — |
+| B01 | 통뼈 | NOT_STARTED | — | — |
+| B02 | 누더기 | NOT_STARTED | — | — |
+| B03 | 콧김 | NOT_STARTED | — | — |
+| B04 | 큰입 | NOT_STARTED | — | — |
+| B05 | 왕손 | NOT_STARTED | — | — |
+| B06 | 히죽 | NOT_STARTED | — | — |
+| B07 | 장다리 | NOT_STARTED | — | — |
+| B08 | 성깔 | NOT_STARTED | — | — |
+| B09 | 돌부처 | NOT_STARTED | — | — |
+| B10 | 납작코 | NOT_STARTED | — | — |
+| B11 | 뻥쟁이 | NOT_STARTED | — | — |
+| B12 | 까칠 | NOT_STARTED | — | — |
+| B13 | 거머리 | NOT_STARTED | — | — |
+| B14 | 잔챙이 | NOT_STARTED | — | — |
+| B15 | 입방정 | NOT_STARTED | — | — |
+| B16 | 뺀질이 | NOT_STARTED | — | — |
+| B17 | 잔소리 | NOT_STARTED | — | — |
+| B18 | 약팔이 | NOT_STARTED | — | — |
+| B19 | 딴죽 | NOT_STARTED | — | — |
+| B20 | 짠돌이 | NOT_STARTED | — | — |
+| A01 | 아르바녹 | NOT_STARTED | — | — |
+| A02 | 베실리아 | NOT_STARTED | — | — |
+| A03 | 오르사네온 | NOT_STARTED | — | — |
+| A04 | 세르카엘 | NOT_STARTED | — | — |
+| A05 | 루네비르 | NOT_STARTED | — | — |
+| A06 | 타르마에스 | NOT_STARTED | — | — |
+| A07 | 이브락 | NOT_STARTED | — | — |
+| A08 | 나이세라 | NOT_STARTED | — | — |
+| A09 | 엘루미안 | NOT_STARTED | — | — |
+| A10 | 바르카논 | NOT_STARTED | — | — |
+| A11 | 시아레트 | NOT_STARTED | — | — |
+| A12 | 노르에실 | NOT_STARTED | — | — |
+| A13 | 메르바인 | NOT_STARTED | — | — |
+| A14 | 에사리엘 | NOT_STARTED | — | — |
+| A15 | 카르에바 | NOT_STARTED | — | — |
+| A16 | 로에니크 | NOT_STARTED | — | — |
+| A17 | 아일메라 | NOT_STARTED | — | — |
+| A18 | 벨루가스 | NOT_STARTED | — | — |
+| A19 | 이오베나 | NOT_STARTED | — | — |
+| A20 | 테라비온 | NOT_STARTED | — | — |
