@@ -27,13 +27,22 @@
       "id": "U01",
       "name": "존 머서",
       "faction": "union",
-      "state": "CONCEPT_IN_PROGRESS",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "bodyHeadsEstimate": 5.4,
+          "measurement": "600×900 검수본에서 헬멧 안쪽 추정 정수리 y≈126, 턱 y≈253, 가까운 발바닥 y≈813. 턱과 정수리의 실제 위치는 수염과 헬멧으로 일부 가려져 있다.",
+          "proportionWithinTolerance": false,
+          "notes": "전신과 장비가 들어오고 기존 초상의 얼굴, 방패·전투봉·식별광이 읽힌다. 4등신 시리즈 기준으로는 재작업 권고. 사용자 미결정.",
+          "candidateSha256": "b7867e60690c90eeeadbe3d9283db1856a4565e9f2eb0da3933d57b2a8cd8cb8",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-01.jpg",
+          "previewSha256": "ca7bd5c0845a4d3dcca25a66b0a6b24156a90c4e713f697dea24116be11094e7"
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -54,7 +63,17 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11"
+        }
+      ]
     },
     {
       "id": "U02",

@@ -34,3 +34,9 @@ node unit-remaster-v3/tools/intake.mjs upload U01 MODEL_GENERATION /tmp/approved
 초기 원본은 제작용이다. 기준 시점 저장소 API가 보고한 크기는 406744 KB이다. 첫 실제 GLB 수령 후 원본·리깅본과 배포 패키지를 각각 재서 60종의 예상 크기를 산정한다. 일반 Git의 단일 파일 제한은 100 MiB, Pages의 게시 사이트 제한은 1 GB다. 한도를 넘기는 원본은 별도 대용량 보관소에 보존하고 배포에는 최적화본만 포함한다.
 
 [GitHub 파일 크기 안내](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github) · [GitHub Pages 사용 한도](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+## 원화 컨펌 카드
+
+2026-12-11부터 V3 원화 생성·수정 비용은 사용자가 일괄 승인했다. 실제 과금은 각 시도별로 기록한다. 사용자에게 원화 한 장과 현재 베타의 ID·표시 이름·세력·병과·사거리·스탯·액티브·개인/병과/세력 패시브를 함께 제시한다. 기존 인물 설정과 원화에서 보이는 특징, 4등신 실측 또는 추정 여부도 표시한다. 사용자가 컨펌·수정·재제작을 결정한다.
+
+[연구소 점수](manifests/lab-scores.json)는 v1.313 해안 부두 1의 100만 경기 원본 요약에서 추출했다. 편성 팀의 승리는 1점, 무승부는 0.5점으로 세어 100점으로 환산한다. 편성 횟수와 세력 내 순위를 함께 표기한다. 현재 베타 설정과 실측 빌드가 다르면 각각 표기하고, 더 최신의 검증된 유닛 연구 결과가 생기면 해당 결과를 우선한다.

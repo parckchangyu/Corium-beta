@@ -1,0 +1,620 @@
+{
+  "runURL": "https://github.com/parckchangyu/Corium-beta/actions/runs/47976098381",
+  "artifactId": 16157646828,
+  "artifactSha256": "c1da010b31a909a515b274df51e778bef4184193c9a7b053638a1fcdb7e52a12",
+  "source": "085dc2c0e705f3176b166f79f9835a187ef2e27e",
+  "balance": "3ee67c68b8cf0439489a1f31c22c8146e5d3bb2a7ca5719072dbbe178cc0a279",
+  "betaBuild": "1.313",
+  "games": 1000000,
+  "scenarioPairs": 500000,
+  "stage": "해안 부두 1",
+  "sites": [
+    "A",
+    "C"
+  ],
+  "commandSeconds": 30,
+  "includesMirror": true,
+  "metric": "편성된 팀의 (승 + 0.5 × 무승부) / 편성 횟수 × 100. 세력 순위는 같은 세력 20종을 반올림 전 편성 점수로 정렬한다.",
+  "units": {
+    "A01": {
+      "deckAppearances": 166634,
+      "wins": 80294,
+      "losses": 86313,
+      "draws": 27,
+      "deckScorePercent": 48.1939,
+      "factionRank": 20,
+      "deployments": 41806,
+      "damagePerDeployment": 12.85
+    },
+    "A02": {
+      "deckAppearances": 166598,
+      "wins": 81620,
+      "losses": 84963,
+      "draws": 15,
+      "deckScorePercent": 48.9967,
+      "factionRank": 11,
+      "deployments": 75577,
+      "damagePerDeployment": 28.05
+    },
+    "A03": {
+      "deckAppearances": 166738,
+      "wins": 81150,
+      "losses": 85565,
+      "draws": 23,
+      "deckScorePercent": 48.6761,
+      "factionRank": 15,
+      "deployments": 49144,
+      "damagePerDeployment": 30.7
+    },
+    "A04": {
+      "deckAppearances": 166778,
+      "wins": 81995,
+      "losses": 84764,
+      "draws": 19,
+      "deckScorePercent": 49.1699,
+      "factionRank": 9,
+      "deployments": 69142,
+      "damagePerDeployment": 74.51
+    },
+    "A05": {
+      "deckAppearances": 166690,
+      "wins": 84674,
+      "losses": 82000,
+      "draws": 16,
+      "deckScorePercent": 50.8021,
+      "factionRank": 2,
+      "deployments": 64979,
+      "damagePerDeployment": 288.29
+    },
+    "A06": {
+      "deckAppearances": 166712,
+      "wins": 82563,
+      "losses": 84131,
+      "draws": 18,
+      "deckScorePercent": 49.5297,
+      "factionRank": 7,
+      "deployments": 30121,
+      "damagePerDeployment": 246.04
+    },
+    "A07": {
+      "deckAppearances": 166712,
+      "wins": 81720,
+      "losses": 84978,
+      "draws": 14,
+      "deckScorePercent": 49.0229,
+      "factionRank": 10,
+      "deployments": 73277,
+      "damagePerDeployment": 47.26
+    },
+    "A08": {
+      "deckAppearances": 166658,
+      "wins": 81412,
+      "losses": 85218,
+      "draws": 28,
+      "deckScorePercent": 48.8581,
+      "factionRank": 12,
+      "deployments": 63456,
+      "damagePerDeployment": 86.25
+    },
+    "A09": {
+      "deckAppearances": 166662,
+      "wins": 80559,
+      "losses": 86085,
+      "draws": 18,
+      "deckScorePercent": 48.3422,
+      "factionRank": 19,
+      "deployments": 15777,
+      "damagePerDeployment": 44.14
+    },
+    "A10": {
+      "deckAppearances": 166566,
+      "wins": 81334,
+      "losses": 85205,
+      "draws": 27,
+      "deckScorePercent": 48.838,
+      "factionRank": 13,
+      "deployments": 22502,
+      "damagePerDeployment": 59.83
+    },
+    "A11": {
+      "deckAppearances": 166660,
+      "wins": 83062,
+      "losses": 83573,
+      "draws": 25,
+      "deckScorePercent": 49.8467,
+      "factionRank": 5,
+      "deployments": 82981,
+      "damagePerDeployment": 162.56
+    },
+    "A12": {
+      "deckAppearances": 166706,
+      "wins": 80635,
+      "losses": 86046,
+      "draws": 25,
+      "deckScorePercent": 48.3771,
+      "factionRank": 18,
+      "deployments": 35431,
+      "damagePerDeployment": 63.64
+    },
+    "A13": {
+      "deckAppearances": 166608,
+      "wins": 83384,
+      "losses": 83205,
+      "draws": 19,
+      "deckScorePercent": 50.0537,
+      "factionRank": 3,
+      "deployments": 57879,
+      "damagePerDeployment": 164.99
+    },
+    "A14": {
+      "deckAppearances": 166602,
+      "wins": 80594,
+      "losses": 85985,
+      "draws": 23,
+      "deckScorePercent": 48.3821,
+      "factionRank": 17,
+      "deployments": 83125,
+      "damagePerDeployment": 27.87
+    },
+    "A15": {
+      "deckAppearances": 166686,
+      "wins": 82286,
+      "losses": 84375,
+      "draws": 25,
+      "deckScorePercent": 49.3734,
+      "factionRank": 8,
+      "deployments": 78838,
+      "damagePerDeployment": 143.44
+    },
+    "A16": {
+      "deckAppearances": 166654,
+      "wins": 82609,
+      "losses": 84024,
+      "draws": 21,
+      "deckScorePercent": 49.5755,
+      "factionRank": 6,
+      "deployments": 84996,
+      "damagePerDeployment": 53.65
+    },
+    "A17": {
+      "deckAppearances": 166656,
+      "wins": 83270,
+      "losses": 83366,
+      "draws": 20,
+      "deckScorePercent": 49.9712,
+      "factionRank": 4,
+      "deployments": 84243,
+      "damagePerDeployment": 50.34
+    },
+    "A18": {
+      "deckAppearances": 166650,
+      "wins": 81135,
+      "losses": 85494,
+      "draws": 21,
+      "deckScorePercent": 48.6922,
+      "factionRank": 14,
+      "deployments": 80542,
+      "damagePerDeployment": 32.59
+    },
+    "A19": {
+      "deckAppearances": 166652,
+      "wins": 84672,
+      "losses": 81962,
+      "draws": 18,
+      "deckScorePercent": 50.8131,
+      "factionRank": 1,
+      "deployments": 85391,
+      "damagePerDeployment": 67.44
+    },
+    "A20": {
+      "deckAppearances": 166708,
+      "wins": 81122,
+      "losses": 85563,
+      "draws": 23,
+      "deckScorePercent": 48.668,
+      "factionRank": 16,
+      "deployments": 54002,
+      "damagePerDeployment": 27.73
+    },
+    "B01": {
+      "deckAppearances": 166716,
+      "wins": 84618,
+      "losses": 82079,
+      "draws": 19,
+      "deckScorePercent": 50.7615,
+      "factionRank": 11,
+      "deployments": 72898,
+      "damagePerDeployment": 25.8
+    },
+    "B02": {
+      "deckAppearances": 166696,
+      "wins": 85116,
+      "losses": 81551,
+      "draws": 29,
+      "deckScorePercent": 51.0693,
+      "factionRank": 8,
+      "deployments": 84089,
+      "damagePerDeployment": 31.98
+    },
+    "B03": {
+      "deckAppearances": 166658,
+      "wins": 83936,
+      "losses": 82706,
+      "draws": 16,
+      "deckScorePercent": 50.369,
+      "factionRank": 15,
+      "deployments": 58070,
+      "damagePerDeployment": 87.88
+    },
+    "B04": {
+      "deckAppearances": 166646,
+      "wins": 84808,
+      "losses": 81799,
+      "draws": 39,
+      "deckScorePercent": 50.9028,
+      "factionRank": 10,
+      "deployments": 80314,
+      "damagePerDeployment": 44.4
+    },
+    "B05": {
+      "deckAppearances": 166588,
+      "wins": 86194,
+      "losses": 80379,
+      "draws": 15,
+      "deckScorePercent": 51.7453,
+      "factionRank": 6,
+      "deployments": 39882,
+      "damagePerDeployment": 277.87
+    },
+    "B06": {
+      "deckAppearances": 166646,
+      "wins": 88885,
+      "losses": 77750,
+      "draws": 11,
+      "deckScorePercent": 53.3409,
+      "factionRank": 1,
+      "deployments": 77855,
+      "damagePerDeployment": 213.01
+    },
+    "B07": {
+      "deckAppearances": 166680,
+      "wins": 84054,
+      "losses": 82616,
+      "draws": 10,
+      "deckScorePercent": 50.4314,
+      "factionRank": 14,
+      "deployments": 74535,
+      "damagePerDeployment": 140.25
+    },
+    "B08": {
+      "deckAppearances": 166702,
+      "wins": 85100,
+      "losses": 81576,
+      "draws": 26,
+      "deckScorePercent": 51.057,
+      "factionRank": 9,
+      "deployments": 45414,
+      "damagePerDeployment": 127.23
+    },
+    "B09": {
+      "deckAppearances": 166674,
+      "wins": 83084,
+      "losses": 83568,
+      "draws": 22,
+      "deckScorePercent": 49.8548,
+      "factionRank": 19,
+      "deployments": 34789,
+      "damagePerDeployment": 18.88
+    },
+    "B10": {
+      "deckAppearances": 166688,
+      "wins": 83872,
+      "losses": 82793,
+      "draws": 23,
+      "deckScorePercent": 50.3237,
+      "factionRank": 16,
+      "deployments": 67668,
+      "damagePerDeployment": 77.87
+    },
+    "B11": {
+      "deckAppearances": 166636,
+      "wins": 83394,
+      "losses": 83208,
+      "draws": 34,
+      "deckScorePercent": 50.0558,
+      "factionRank": 18,
+      "deployments": 26648,
+      "damagePerDeployment": 74.76
+    },
+    "B12": {
+      "deckAppearances": 166628,
+      "wins": 82919,
+      "losses": 83695,
+      "draws": 14,
+      "deckScorePercent": 49.7671,
+      "factionRank": 20,
+      "deployments": 52246,
+      "damagePerDeployment": 45.47
+    },
+    "B13": {
+      "deckAppearances": 166588,
+      "wins": 84468,
+      "losses": 82094,
+      "draws": 26,
+      "deckScorePercent": 50.7125,
+      "factionRank": 12,
+      "deployments": 62556,
+      "damagePerDeployment": 108.89
+    },
+    "B14": {
+      "deckAppearances": 166658,
+      "wins": 88188,
+      "losses": 78443,
+      "draws": 27,
+      "deckScorePercent": 52.9237,
+      "factionRank": 3,
+      "deployments": 18598,
+      "damagePerDeployment": 557.28
+    },
+    "B15": {
+      "deckAppearances": 166712,
+      "wins": 84290,
+      "losses": 82410,
+      "draws": 12,
+      "deckScorePercent": 50.5638,
+      "factionRank": 13,
+      "deployments": 90194,
+      "damagePerDeployment": 58.05
+    },
+    "B16": {
+      "deckAppearances": 166696,
+      "wins": 83477,
+      "losses": 83194,
+      "draws": 25,
+      "deckScorePercent": 50.0849,
+      "factionRank": 17,
+      "deployments": 88448,
+      "damagePerDeployment": 50.02
+    },
+    "B17": {
+      "deckAppearances": 166712,
+      "wins": 88283,
+      "losses": 78402,
+      "draws": 27,
+      "deckScorePercent": 52.9635,
+      "factionRank": 2,
+      "deployments": 88038,
+      "damagePerDeployment": 132.61
+    },
+    "B18": {
+      "deckAppearances": 166724,
+      "wins": 85408,
+      "losses": 81289,
+      "draws": 27,
+      "deckScorePercent": 51.2353,
+      "factionRank": 7,
+      "deployments": 86643,
+      "damagePerDeployment": 87.6
+    },
+    "B19": {
+      "deckAppearances": 166584,
+      "wins": 86402,
+      "losses": 80155,
+      "draws": 27,
+      "deckScorePercent": 51.875,
+      "factionRank": 5,
+      "deployments": 91353,
+      "damagePerDeployment": 19.75
+    },
+    "B20": {
+      "deckAppearances": 166708,
+      "wins": 86804,
+      "losses": 79883,
+      "draws": 21,
+      "deckScorePercent": 52.0758,
+      "factionRank": 4,
+      "deployments": 88036,
+      "damagePerDeployment": 52.15
+    },
+    "U01": {
+      "deckAppearances": 166644,
+      "wins": 81870,
+      "losses": 84752,
+      "draws": 22,
+      "deckScorePercent": 49.1353,
+      "factionRank": 10,
+      "deployments": 26446,
+      "damagePerDeployment": 18.93
+    },
+    "U02": {
+      "deckAppearances": 166608,
+      "wins": 81478,
+      "losses": 85117,
+      "draws": 13,
+      "deckScorePercent": 48.9079,
+      "factionRank": 14,
+      "deployments": 66447,
+      "damagePerDeployment": 43.82
+    },
+    "U03": {
+      "deckAppearances": 166592,
+      "wins": 80925,
+      "losses": 85644,
+      "draws": 23,
+      "deckScorePercent": 48.5837,
+      "factionRank": 19,
+      "deployments": 73859,
+      "damagePerDeployment": 20.92
+    },
+    "U04": {
+      "deckAppearances": 166650,
+      "wins": 81480,
+      "losses": 85155,
+      "draws": 15,
+      "deckScorePercent": 48.8974,
+      "factionRank": 15,
+      "deployments": 57562,
+      "damagePerDeployment": 36.32
+    },
+    "U05": {
+      "deckAppearances": 166680,
+      "wins": 83560,
+      "losses": 83103,
+      "draws": 17,
+      "deckScorePercent": 50.1371,
+      "factionRank": 6,
+      "deployments": 79091,
+      "damagePerDeployment": 87.87
+    },
+    "U06": {
+      "deckAppearances": 166656,
+      "wins": 79534,
+      "losses": 87110,
+      "draws": 12,
+      "deckScorePercent": 47.7271,
+      "factionRank": 20,
+      "deployments": 85375,
+      "damagePerDeployment": 103.02
+    },
+    "U07": {
+      "deckAppearances": 166590,
+      "wins": 86067,
+      "losses": 80505,
+      "draws": 18,
+      "deckScorePercent": 51.6694,
+      "factionRank": 2,
+      "deployments": 69319,
+      "damagePerDeployment": 212.86
+    },
+    "U08": {
+      "deckAppearances": 166736,
+      "wins": 81246,
+      "losses": 85478,
+      "draws": 12,
+      "deckScorePercent": 48.7309,
+      "factionRank": 18,
+      "deployments": 62463,
+      "damagePerDeployment": 91.22
+    },
+    "U09": {
+      "deckAppearances": 166658,
+      "wins": 81444,
+      "losses": 85204,
+      "draws": 10,
+      "deckScorePercent": 48.8719,
+      "factionRank": 16,
+      "deployments": 19536,
+      "damagePerDeployment": 23.76
+    },
+    "U10": {
+      "deckAppearances": 166678,
+      "wins": 81407,
+      "losses": 85249,
+      "draws": 22,
+      "deckScorePercent": 48.8475,
+      "factionRank": 17,
+      "deployments": 50949,
+      "damagePerDeployment": 118.57
+    },
+    "U11": {
+      "deckAppearances": 166648,
+      "wins": 82427,
+      "losses": 84213,
+      "draws": 8,
+      "deckScorePercent": 49.4641,
+      "factionRank": 9,
+      "deployments": 40476,
+      "damagePerDeployment": 40.43
+    },
+    "U12": {
+      "deckAppearances": 166730,
+      "wins": 81835,
+      "losses": 84877,
+      "draws": 18,
+      "deckScorePercent": 49.0877,
+      "factionRank": 11,
+      "deployments": 32345,
+      "damagePerDeployment": 31.84
+    },
+    "U13": {
+      "deckAppearances": 166620,
+      "wins": 88592,
+      "losses": 78006,
+      "draws": 22,
+      "deckScorePercent": 53.1767,
+      "factionRank": 1,
+      "deployments": 45923,
+      "damagePerDeployment": 240.72
+    },
+    "U14": {
+      "deckAppearances": 166748,
+      "wins": 81546,
+      "losses": 85182,
+      "draws": 20,
+      "deckScorePercent": 48.9097,
+      "factionRank": 13,
+      "deployments": 82732,
+      "damagePerDeployment": 77.27
+    },
+    "U15": {
+      "deckAppearances": 166576,
+      "wins": 83144,
+      "losses": 83407,
+      "draws": 25,
+      "deckScorePercent": 49.9211,
+      "factionRank": 7,
+      "deployments": 89347,
+      "damagePerDeployment": 26.73
+    },
+    "U16": {
+      "deckAppearances": 166756,
+      "wins": 84781,
+      "losses": 81955,
+      "draws": 20,
+      "deckScorePercent": 50.8473,
+      "factionRank": 4,
+      "deployments": 86717,
+      "damagePerDeployment": 129.23
+    },
+    "U17": {
+      "deckAppearances": 166652,
+      "wins": 84576,
+      "losses": 82062,
+      "draws": 14,
+      "deckScorePercent": 50.7543,
+      "factionRank": 5,
+      "deployments": 87408,
+      "damagePerDeployment": 41.8
+    },
+    "U18": {
+      "deckAppearances": 166686,
+      "wins": 83143,
+      "losses": 83528,
+      "draws": 15,
+      "deckScorePercent": 49.8845,
+      "factionRank": 8,
+      "deployments": 84753,
+      "damagePerDeployment": 32.57
+    },
+    "U19": {
+      "deckAppearances": 166728,
+      "wins": 85256,
+      "losses": 81447,
+      "draws": 25,
+      "deckScorePercent": 51.1423,
+      "factionRank": 3,
+      "deployments": 89730,
+      "damagePerDeployment": 30.89
+    },
+    "U20": {
+      "deckAppearances": 166694,
+      "wins": 81689,
+      "losses": 84991,
+      "draws": 14,
+      "deckScorePercent": 49.0096,
+      "factionRank": 12,
+      "deployments": 75929,
+      "damagePerDeployment": 70.98
+    }
+  }
+}

@@ -4,7 +4,7 @@
 
 | ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
 |---|---|---|---|---|
-| U01 | 존 머서 | CONCEPT_IN_PROGRESS | — | — |
+| U01 | 존 머서 | CONCEPT_REVIEW | — | — |
 | U02 | 아다 오코예 | NOT_STARTED | — | — |
 | U03 | 서진혁 | NOT_STARTED | — | — |
 | U04 | 나디아 누르 | NOT_STARTED | — | — |
