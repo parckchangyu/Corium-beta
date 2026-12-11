@@ -1453,13 +1453,28 @@
       "id": "U13",
       "name": "니아 키마니",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a263c6-019d-72fe-bee5-756903e673f8",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 106,
+            "chin": 249,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 4.986,
+          "measurement": "600×900 검수본에서 땋은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "b74557beb4f25a7b0a7855ae58b1e3be08f88adcf27f91226074a83225f38cd6",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U13-review-02.jpg",
+          "previewSha256": "1c523292109df3aaf0f1fe265bbc56e688ddc438eb538f179a832a4e15c8ce7c",
+          "notes": "가늘게 땋아 뒤로 모은 머리와 늘어진 땋은 끝, 한쪽 눈의 관측 렌즈, 잎이 달린 관측 장대, 표적 지시기, 손목 단말과 카빈을 확인했다. 장대는 신장에 포함하지 않았다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1480,7 +1495,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263c4-6dfd-7543-ab09-8ce703d6bbe4",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 109,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.259,
+            "measurement": "600×900 검수본에서 땋은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "4b40dfd74dfe866a5457da5decbb38da72c31c700ce0b7e8987c9b0e6f09fd21",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U13-review-01.jpg",
+            "previewSha256": "f0f23a308e1e17fc620d04fe2e3c3e3cfeb2cdf55d645101c6403ef844475b9c",
+            "notes": "단안 관측 렌즈, 표적 지시기와 장대를 확인했다. 인물 비율과 땋은 머리의 굵기를 조정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263c6-019d-72fe-bee5-756903e673f8",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 106,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.986,
+            "measurement": "600×900 검수본에서 땋은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "b74557beb4f25a7b0a7855ae58b1e3be08f88adcf27f91226074a83225f38cd6",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U13-review-02.jpg",
+            "previewSha256": "1c523292109df3aaf0f1fe265bbc56e688ddc438eb538f179a832a4e15c8ce7c",
+            "notes": "가늘게 땋아 뒤로 모은 머리와 늘어진 땋은 끝, 한쪽 눈의 관측 렌즈, 잎이 달린 관측 장대, 표적 지시기, 손목 단말과 카빈을 확인했다. 장대는 신장에 포함하지 않았다."
+          },
+          "inputGenerationId": "01a263c4-6dfd-7543-ab09-8ce703d6bbe4"
+        }
+      ]
     },
     {
       "id": "U14",
