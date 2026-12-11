@@ -1255,13 +1255,13 @@
       "id": "U11",
       "name": "린 메이전",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a263b9-c0f6-7ba9-919d-27bc05d7163e",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a263b9-c0f6-7ba9-919d-27bc05d7163e",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U11_린 메이전.jpg",
+        "sha256": "77dca3f87cf318110454b6e501c67f86bd32c545a9b9281cdeadc395eba72837",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
