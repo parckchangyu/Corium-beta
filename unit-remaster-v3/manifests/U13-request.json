@@ -7,17 +7,17 @@
     "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
     "modelGroupId": 686,
     "input": {
-      "assetId": "5bec615c-3e68-4fc1-ad54-f3a32362b2e9"
+      "generationId": "01a263c6-019d-72fe-bee5-756903e673f8"
     },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Use this exact five-head full-body character layout and camera registration. Give Nia many narrower tightly braided rows that continue into a tied braided tail visible along her neck. Keep her bare head, clear uncovered eye, single cyan monocle, and identity with deep warm skin and an observant expression. Slim the bulk of her upper torso slightly by replacing the heavy layered shoulder plates with low-profile scout caps. Preserve the folded observation staff with its pale green leaf, add small height ticks to its side, the handheld designator, wrist screen, slung compact carbine, faction stripes, and grey studio ground. Honor the exact position of scalp, chin and boot soles shown. Both boots on the flat background floor, one clean three-quarter whole figure, no pedestal, diagram or writing."
+    "prompt": "Edit Nia's arms, hands and carried props only. The small carbine looks awkwardly suspended below one wrist. Show her calmly carrying the ONE compact fictional carbine with BOTH hands in a supported, relaxed pose across the lower waist, at a gentle downward diagonal beside the body. Bring both elbows softly in. One hand naturally wraps its existing rear grip and the other visibly cradles the forward body from underneath, wrists in line with forearms, full readable joints with clear contact, weight and no fused hands. She is idle between observations, nothing aimed. Relocate the existing handheld target-designator box into a small clipped holster on her chest strap, leaving the optical front visibly identifiable; preserve her visible wrist data pad. Keep everything else including facial identity, thin braids, single cyan eyepiece, leafy observation pole, faction armor, body proportions, crown/chin/boots, lighting, framing, clean flat floor and background unchanged. One clean full-body game portrait."
   },
-  "generationId": "01a263c6-019d-72fe-bee5-756903e673f8",
-  "spentCredits": 250,
+  "generationId": "01a263c7-5dcb-7fe8-b509-c8c24798d304",
+  "spentCredits": 375,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -40,6 +40,24 @@
         "prompt": "Paint a single full-body CORIUM Union tabletop miniature, U13 Nia Kimani, a slender 35-year-old Kenyan woman from a Kikuyu family. Reference ONE supplies exact FIVE-head anatomy, camera, hand-painted materials, Union navy palette and flat grey studio floor ONLY. Reference TWO supplies original facial identity. Deep warm brown skin, dark brown eyes, upright alert posture, thoughtful mature expression. Bare head: many delicate black braids following visible rows over her scalp and temples, collected neatly behind her head in a low tied braided ponytail visible at the side of the neck. No helmet, cap, headbands or top straps. The forward observer has a large translucent cyan optical monocle at ONE eye only held by a tiny ear clip; the other eye, eyebrows, and hair are clear. Very different silhouette from a heavy soldier: narrow sleeveless navy field vest over fitted sleeves, short split scout tunic, light knees and boots, tiny three cyan Union bars. A thin telescoping observation staff folded along her pack rising modestly above one shoulder with a discreet etched height scale; a small pale-green leaf charm by its holder. Include a palm-sized survey designator held low, a visible wrist data pad on opposite wrist, and one compact fictional carbine slung low beside a hip. Distinguish instruments by outlines, no need for hyperdetail. Complete body, hands, boots, and staff in frame; neutral relaxed low A stance. FIVE anatomical head lengths: on a 600x900 view crown immediately under the braids y=105, underside of chin y=248, near sole y=820, excluding accessory and braids from the measurement. Keep the head generously one fifth of the whole body. Soft even lighting, single three-quarter almost frontal full body, both boots directly on matte grey ground, no plinth or labels."
       },
       "generationId": "01a263c4-6dfd-7543-ab09-8ce703d6bbe4",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "assetId": "5bec615c-3e68-4fc1-ad54-f3a32362b2e9"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Use this exact five-head full-body character layout and camera registration. Give Nia many narrower tightly braided rows that continue into a tied braided tail visible along her neck. Keep her bare head, clear uncovered eye, single cyan monocle, and identity with deep warm skin and an observant expression. Slim the bulk of her upper torso slightly by replacing the heavy layered shoulder plates with low-profile scout caps. Preserve the folded observation staff with its pale green leaf, add small height ticks to its side, the handheld designator, wrist screen, slung compact carbine, faction stripes, and grey studio ground. Honor the exact position of scalp, chin and boot soles shown. Both boots on the flat background floor, one clean three-quarter whole figure, no pedestal, diagram or writing."
+      },
+      "generationId": "01a263c6-019d-72fe-bee5-756903e673f8",
       "credits": 125
     }
   ]

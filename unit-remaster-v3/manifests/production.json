@@ -1455,7 +1455,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a263c6-019d-72fe-bee5-756903e673f8",
+        "generationId": "01a263c7-5dcb-7fe8-b509-c8c24798d304",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -1468,12 +1468,12 @@
             "sole": 819
           },
           "bodyHeadsEstimate": 4.986,
-          "measurement": "600×900 검수본에서 땋은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "measurement": "600×900 검수본에서 땋은 머리 안쪽의 정수리와 턱 아래, 앞쪽 군화 밑창까지 측정했다. 장대는 신장에서 제외했다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "b74557beb4f25a7b0a7855ae58b1e3be08f88adcf27f91226074a83225f38cd6",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U13-review-02.jpg",
-          "previewSha256": "1c523292109df3aaf0f1fe265bbc56e688ddc438eb538f179a832a4e15c8ce7c",
-          "notes": "가늘게 땋아 뒤로 모은 머리와 늘어진 땋은 끝, 한쪽 눈의 관측 렌즈, 잎이 달린 관측 장대, 표적 지시기, 손목 단말과 카빈을 확인했다. 장대는 신장에 포함하지 않았다."
+          "candidateSha256": "493bc8c30d425fc2b693576b2154823fd327b84e7e776ad86d65c6cc17f75b1b",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U13-review-03.jpg",
+          "previewSha256": "1c1dc94973730266ad0105a47c8362f3c62e46c282573818a8d0531f3cce3f64",
+          "notes": "양손이 카빈에 닿아 허리 앞에서 무게를 받치는 대기 자세를 확인했다. 표적 지시기는 가슴끈에 걸고 손목 단말, 단안 관측 렌즈, 땋은 머리, 잎 달린 관측 장대를 유지했다."
         }
       },
       "model": {
@@ -1545,6 +1545,31 @@
             "notes": "가늘게 땋아 뒤로 모은 머리와 늘어진 땋은 끝, 한쪽 눈의 관측 렌즈, 잎이 달린 관측 장대, 표적 지시기, 손목 단말과 카빈을 확인했다. 장대는 신장에 포함하지 않았다."
           },
           "inputGenerationId": "01a263c4-6dfd-7543-ab09-8ce703d6bbe4"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263c7-5dcb-7fe8-b509-c8c24798d304",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a263c6-019d-72fe-bee5-756903e673f8",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 106,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.986,
+            "measurement": "600×900 검수본에서 땋은 머리 안쪽의 정수리와 턱 아래, 앞쪽 군화 밑창까지 측정했다. 장대는 신장에서 제외했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "493bc8c30d425fc2b693576b2154823fd327b84e7e776ad86d65c6cc17f75b1b",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U13-review-03.jpg",
+            "previewSha256": "1c1dc94973730266ad0105a47c8362f3c62e46c282573818a8d0531f3cce3f64",
+            "notes": "양손이 카빈에 닿아 허리 앞에서 무게를 받치는 대기 자세를 확인했다. 표적 지시기는 가슴끈에 걸고 손목 단말, 단안 관측 렌즈, 땋은 머리, 잎 달린 관측 장대를 유지했다."
+          }
         }
       ]
     },
