@@ -7,17 +7,17 @@
     "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
     "modelGroupId": 686,
     "input": {
-      "generationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399"
+      "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86"
     },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Refine Menon into the compact 31-year-old propulsion-boot assault specialist. Thin the heavy moustache into a neat narrow line and soften his brow while preserving his facial identity and diagonal side part. Replace the large layered shoulder plates and deep chest plates with a cropped navy utility jacket with a diagonal amber safety strap, low-profile shoulder patches and slim breast harness. Remove the literal U07 text, leave small cyan Union stripes and his dog tag. Make the legs conspicuously bottom-heavy: broad, chunky paired vented thrust pods mounted low outside each ankle wrapping the boots, and layered heat shields on the knees, both pods clearly shown. Shorten the hammer handle to a compact two-hand length, bring both hands closer together with a natural low diagonal hold. Keep the hammer head modest. Preserve exact crown, chin, boots, five-head body scale, camera, lighting, finish and background. Single clean full body portrait."
+    "prompt": "Redesign MENON'S BODY ARMOR from this exact portrait. His distinctive role is a compact mobile hammer vanguard with rocket boots. The plain cloth chest should become a striking, fitted navy and gunmetal armored cuirass: a bold broad diagonal stepped ridge across the chest made from three overlapping asymmetrical steel plates like the tiled heat shields of his knees. It should visibly read as a cohesive sculpted breastplate with one swept back shoulder cap on his leading shoulder, a little more open and slim on his hammer-side shoulder; dark ribbed undersuit should show at armpits, elbows, lower waist. Carry the diagonal plate profile through a split short waist guard and matching angular knee shields. Restrained brass edge wear, a slim amber diagonal highlight and unmistakable three small cyan Union bars. Purposeful powerful silhouette on thumbnail scale, individual tactile brush-painted materials. Sustain the established Union miniature design, resisting generic massive symmetric shoulder armor. Keep his face, bare side-parted hair and moustache, the original black gloves naturally on his two-hand hammer, his boot thrust pods, stance, exact five-head body proportions, framing, light and grey backdrop. One full-body image and no added text."
   },
-  "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
-  "spentCredits": 250,
+  "generationId": "01a2639e-e1ed-7351-a904-f8fd0bdbe843",
+  "spentCredits": 500,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -40,6 +40,42 @@
         "prompt": "Create one new game-art figure for CORIUM: Arjun Menon, U07, a short, sturdy 31-year-old Indian man from Kerala. Reference ONE is the strict five-head body proportions, camera, matte painted miniature art direction, Union palette and neutral studio backdrop only. Reference TWO is Menon's original facial identity. Medium brown skin, deep brown eyes, neat fine short moustache, clean-shaven cheeks, thick short straight black hair combed in a definite diagonal side part. Fully bare head, no helmet, cap or headgear. Distinct weight and power in hips, thighs, calves and big fictional propulsion boots. Build individual outline around the lower body: cropped blue patrol jacket and compact torso harness, little shoulder armor, sturdy insulated knee shields, conspicuously broad ankle-mounted paired thrust housings with rearward vents and tiny cyan indicator strips. Both hands grip one short-handled small chunky blunt impact hammer held low near his waist at a gentle diagonal, away from thighs for clean silhouette, single compact head, no blade. Ensure both foot propulsion units and knee shields remain entirely visible. Comfortable upright idle stance, alert young adult, relaxed face, modest arm separation. Retain the faction navy, gunmetal, blue-cyan badge and metal dog tag; imagine a port assault trooper in the same lineup, individual outfit. Match reference ONE's five-head proportions precisely: in a 600 by 900 view, anatomical crown beneath hair at y=110, underside of chin y=252, nearest sole y=820; head height = 142px, total figure height = 710px. Large head, compact limbs without caricaturing his face. Clean full-body studio miniature on grey ground, nearly frontal mild three-quarter, one figure only, no graphics, labels or plinth."
       },
       "generationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Refine Menon into the compact 31-year-old propulsion-boot assault specialist. Thin the heavy moustache into a neat narrow line and soften his brow while preserving his facial identity and diagonal side part. Replace the large layered shoulder plates and deep chest plates with a cropped navy utility jacket with a diagonal amber safety strap, low-profile shoulder patches and slim breast harness. Remove the literal U07 text, leave small cyan Union stripes and his dog tag. Make the legs conspicuously bottom-heavy: broad, chunky paired vented thrust pods mounted low outside each ankle wrapping the boots, and layered heat shields on the knees, both pods clearly shown. Shorten the hammer handle to a compact two-hand length, bring both hands closer together with a natural low diagonal hold. Keep the hammer head modest. Preserve exact crown, chin, boots, five-head body scale, camera, lighting, finish and background. Single clean full body portrait."
+      },
+      "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Redesign ONLY the two plain black gloves gripping Menon’s hammer. Make them distinctive Union impact gauntlets: clearly visible overlapping stepped gunmetal-blue plates across the back of each hand, shaped like his heat-shield knee plates, with a narrow worn brass bevel and a fine cyan inlay. Give the wrist nearest the hammer head a slightly wider half-cuff; the hand at the pommel has a low profile. Small articulated plates over the knuckles, exposed black leather flex joints and dark leather palms, five fingers individually readable, natural grip. Strong crafted miniature detail even when seen small. Keep exactly the current hand positions, hammer, skin, clothes, boots, five-head anatomy, composition, lighting and painted rendering everywhere else."
+      },
+      "generationId": "01a2639e-5a98-7884-a6e4-eb5197cac112",
       "credits": 125
     }
   ]

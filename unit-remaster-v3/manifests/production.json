@@ -722,7 +722,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
+        "generationId": "01a2639e-e1ed-7351-a904-f8fd0bdbe843",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -735,12 +735,12 @@
             "sole": 820
           },
           "bodyHeadsEstimate": 5.05,
-          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 부츠 밑창의 세로 위치를 재었다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "fc40eb4f79f69db88b07fcb9e1722504e898bf8f2f6621b0fcc47f75108a2bfd",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U07-review-02.jpg",
-          "previewSha256": "f0642625d8f0e3f32249ed96dfc05cec94207e602e6dc83a5417a16732b5be27",
-          "notes": "사선 가르마와 콧수염, 경량 상의, 양손 해머, 방열 무릎 장갑과 발목 추진 장비를 확인했다."
+          "candidateSha256": "eebc12f6490e20c87f15b4f4a331c70258ae430ae89fb6bd8697b7937244deae",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U07-review-04.jpg",
+          "previewSha256": "b778acc969db04f45cb10f6d36287c067b8382b1f810b974097697fb8895cb3a",
+          "notes": "사선으로 겹친 남색 흉갑, 황동색 이음선, 청록색 표식, 비대칭 견갑, 분절 복부와 허리 보호대를 확인했다. 인물, 양손 해머, 하체 추진 장비도 확인했다."
         }
       },
       "model": {
@@ -812,6 +812,45 @@
             "notes": "사선 가르마와 콧수염, 경량 상의, 양손 해머, 방열 무릎 장갑과 발목 추진 장비를 확인했다."
           },
           "inputGenerationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399"
+        },
+        {
+          "stage": "2D_WIP",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "date": "2026-12-11",
+          "inputGenerationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
+          "generationId": "01a2639e-5a98-7884-a6e4-eb5197cac112",
+          "credits": 125,
+          "review": {
+            "notes": "장갑으로 해석한 시안. 사용자가 갑옷을 뜻했다고 정정하여 이전 전신 원화에서 갑옷 수정본을 제작했다.",
+            "superseded": true
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "date": "2026-12-11",
+          "inputGenerationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
+          "generationId": "01a2639e-e1ed-7351-a904-f8fd0bdbe843",
+          "credits": 125,
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.05,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 부츠 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "eebc12f6490e20c87f15b4f4a331c70258ae430ae89fb6bd8697b7937244deae",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U07-review-04.jpg",
+            "previewSha256": "b778acc969db04f45cb10f6d36287c067b8382b1f810b974097697fb8895cb3a",
+            "notes": "사선으로 겹친 남색 흉갑, 황동색 이음선, 청록색 표식, 비대칭 견갑, 분절 복부와 허리 보호대를 확인했다. 인물, 양손 해머, 하체 추진 장비도 확인했다."
+          }
         }
       ]
     },
