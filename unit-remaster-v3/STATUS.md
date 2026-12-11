@@ -1,13 +1,13 @@
 # 유닛 V3 제작 현황
 
-전체 60종 · 원화 승인 3종 · GLB 업로드 0종
+전체 60종 · 원화 승인 4종 · GLB 업로드 0종
 
 | ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
 |---|---|---|---|---|
 | U01 | 존 머서 | CONCEPT_APPROVED | 01a2631c-7425-7ce9-8e73-22ad4e7137bc | — |
 | U02 | 아다 오코예 | CONCEPT_APPROVED | 01a2634a-d9bb-7c8a-b392-8f61a6ee7460 | — |
 | U03 | 서진혁 | CONCEPT_APPROVED | 01a2637c-2c97-74f2-b824-69d4a4bfcfbc | — |
-| U04 | 나디아 누르 | CONCEPT_REVIEW | — | — |
+| U04 | 나디아 누르 | CONCEPT_APPROVED | 01a2638c-9df8-7ec5-bf6e-6b765245733b | — |
 | U05 | 루카스 리마 | NOT_STARTED | — | — |
 | U06 | 후지타 나오 | NOT_STARTED | — | — |
 | U07 | 아르준 메논 | NOT_STARTED | — | — |

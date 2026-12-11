@@ -423,13 +423,13 @@
       "id": "U04",
       "name": "나디아 누르",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a2638c-9df8-7ec5-bf6e-6b765245733b",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a2638c-9df8-7ec5-bf6e-6b765245733b",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U04_나디아 누르.jpg",
+        "sha256": "77851b3692df181ade4536ffd96310587f8555716a4c7b762560dbb477b2c874",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
