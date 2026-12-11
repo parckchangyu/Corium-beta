@@ -1,0 +1,74 @@
+{
+  "unitId": "U08",
+  "referencePath": "dist/territos/v17/portraits/U08.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": [
+      {
+        "assetId": "77185266-d0e7-41c2-b352-a188ab777001"
+      },
+      {
+        "generationId": "01a263a6-c554-7eb4-b79f-42dd867101fd"
+      }
+    ],
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Make a polished clean full-body copy of the FIRST input at its exact anatomical proportions. FIRST is the authoritative precise shape and framing. Match skull, chin, collar, belt and feet with that first layout. Use SECOND image for matte painted textures and subtle brush color only. Preserve the woman, waist-length ponytail, single spear and every detail of the uniform and backdrop. No other change, overlays or writing."
+  },
+  "generationId": "01a263a8-bb5c-72f4-990e-7aabd8cb540e",
+  "spentCredits": 375,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "5951c886-553c-4c54-996e-b4623684052f"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "One new painted CORIUM Union miniature: U08 Inga Dahl, a 34-year-old Norwegian female formation lancer. Use reference ONE for precise five-head miniature anatomy, character scale, camera, paint, common faction colors and matte grey studio setting only. Use reference TWO for her original facial identity only. Fair lightly freckled skin, green eyes, copper-strawberry blonde hair, bare head, high tied LONG ponytail reaching past shoulder blades, clearly visible draped outward to one side and down her back. Calm watchful intelligent expression, confident straight posture, long lean limbs with well-proportioned large head, angular shoulders. Use EXACTLY five heads including BOTH soles (on a 600x900 review canvas anatomical scalp crown under hair y=109, chin y=251, front sole y=819). The high hair tie and ponytail do not add to anatomical height. Unique light Union lancer uniform: slim navy layered cuirass with a high shoulder line, small tapered pauldrons, cyan service stripes, flexible segmented hip guards and fitted riding-style boots. Make the role legible: exactly ONE collapsible long military lance carried vertical to slightly slanted beside the body, entire tip and capped grounded butt visible with the shaft clear of the face. Restrained sci-fantasy spear tip with a blue emitter; the ONLY tip is at the top. Small faint horizontal tide marks etched into the shaft, wrist terminal on free arm, dog tag. One hand naturally grips the lance at waist, other relaxed. No shield, drawn blade, extra weapon, spare pole or flag. Natural low A pose with visible hand separation, almost front-on subtle three-quarter view, full character and full lance uncropped, proportions and paint finish of the graded lineup, no pedestal, captions or rulers."
+      },
+      "generationId": "01a263a5-35e7-784e-963d-9f551ad32fb4",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "assetId": "ed8ab6d6-ce03-4cbc-8dc0-cfc5ab9f1b01"
+          },
+          {
+            "generationId": "01a263a5-35e7-784e-963d-9f551ad32fb4"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Render the FIRST image's exact five-head landmark layout as the definitive geometry: match scalp, chin, collar and soles at the same pixel locations as the FIRST input (approx crown y=105, chin y=248, sole y=820 at 600x900). SECOND input is only for Inga's identity, paint finish and colors. In particular give her a very long flowing copper-blonde high ponytail that falls behind her right shoulder down to her WAIST, left of body in the picture; must be plainly visible beside her torso and distinct from the upright pole. Carry exactly ONE spear in its current placement, entire tip to butt visible. Streamline and lighten her torso and shoulders into the distinctive elegant lancer silhouette: narrow blue high-line shoulder caps, a fitted smooth blue breastplate with a narrow raised vertical rib and long split dark cloth hip panels, leaner greaves. No heavy stacked shoulder pauldrons. Keep green eyes, freckles, blue Union insignia, wrist terminal, natural stance, framing and studio lighting; no text or marks on the backdrop."
+      },
+      "generationId": "01a263a6-c554-7eb4-b79f-42dd867101fd",
+      "credits": 125
+    }
+  ]
+}

@@ -858,13 +858,28 @@
       "id": "U08",
       "name": "잉가 달",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_APPROVED",
       "concept": {
-        "generationId": null,
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null
+        "generationId": "01a263a8-bb5c-72f4-990e-7aabd8cb540e",
+        "approvedGenerationId": "01a263a8-bb5c-72f4-990e-7aabd8cb540e",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U08_잉가 달.jpg",
+        "sha256": "61f092210efb0804d3b037b4e08f61eacae4a102f3a45c0049c39fc7055ac3aa",
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 106,
+            "chin": 247,
+            "sole": 820
+          },
+          "bodyHeadsEstimate": 5.064,
+          "measurement": "600×900 검수본에서 높게 묶은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "61f092210efb0804d3b037b4e08f61eacae4a102f3a45c0049c39fc7055ac3aa",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U08-review-03.jpg",
+          "previewSha256": "eacea087541700c03ef69d0459d79ebc9a2b4419917bc7edce6808c96d2b72d6",
+          "notes": "묶은 부분을 제외한 정수리 기준으로 확인했다. 허리까지 내려오는 붉은 금발, 접이식 장창 한 자루와 손목 단말을 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -885,7 +900,83 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263a5-35e7-784e-963d-9f551ad32fb4",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 111,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.323,
+            "measurement": "600×900 검수본에서 높게 묶은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "541d74db5cc396dee1d484202cc9ceff817cea35978e886a5e16026fbf781fd4",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U08-review-01.jpg",
+            "previewSha256": "8b22e45ef3c35f3d1fa5e7b2eb8486c5cc0e32f5a4e6f424be02c52f5d5d3586",
+            "notes": "창 한 자루와 인물 설정을 확인했다. 머리 비율과 포니테일 길이를 조정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263a6-c554-7eb4-b79f-42dd867101fd",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 246,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.159,
+            "measurement": "600×900 검수본에서 높게 묶은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "0478ae6c218e08763f8dee4c72c981294aa04130da3845f8cf277dace3385cfa",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U08-review-02.jpg",
+            "previewSha256": "aafb9ad2b4a5243260c0cac6508b1a2cfaea55daa0325c5c73273d994ee64641",
+            "notes": "허리까지 내려오는 포니테일, 장창과 손목 단말을 확인했다. 5등신 기준에 더 가깝게 조정했다."
+          },
+          "inputGenerationId": "01a263a5-35e7-784e-963d-9f551ad32fb4"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263a8-bb5c-72f4-990e-7aabd8cb540e",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 106,
+              "chin": 247,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 높게 묶은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "61f092210efb0804d3b037b4e08f61eacae4a102f3a45c0049c39fc7055ac3aa",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U08-review-03.jpg",
+            "previewSha256": "eacea087541700c03ef69d0459d79ebc9a2b4419917bc7edce6808c96d2b72d6",
+            "notes": "묶은 부분을 제외한 정수리 기준으로 확인했다. 허리까지 내려오는 붉은 금발, 접이식 장창 한 자루와 손목 단말을 확인했다."
+          },
+          "inputGenerationId": "01a263a6-c554-7eb4-b79f-42dd867101fd"
+        }
+      ]
     },
     {
       "id": "U09",
