@@ -225,13 +225,13 @@
       "id": "U02",
       "name": "아다 오코예",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a2634a-d9bb-7c8a-b392-8f61a6ee7460",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a2634a-d9bb-7c8a-b392-8f61a6ee7460",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U02_아다 오코예.jpg",
+        "sha256": "2681c342a8546e4fe8e4ade072e1f0adfb4f2b453ebfeda32cfce89d5e7c6041",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
