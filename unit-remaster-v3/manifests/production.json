@@ -646,13 +646,13 @@
       "id": "U06",
       "name": "후지타 나오",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26397-0705-70b4-8fb6-f2a61822da58",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26397-0705-70b4-8fb6-f2a61822da58",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U06_후지타 나오.jpg",
+        "sha256": "9de98681abe814fb66d735d9be2fc3eb907dc0cf0e08b2ab43635b4c6b7c333b",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
