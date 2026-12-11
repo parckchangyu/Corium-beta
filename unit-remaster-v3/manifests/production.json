@@ -1131,13 +1131,13 @@
       "id": "U10",
       "name": "마테오 레온",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a263b4-1d6a-76f6-bc7a-d9560bc25e05",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a263b4-1d6a-76f6-bc7a-d9560bc25e05",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U10_마테오 레온.jpg",
+        "sha256": "ffbdda8d46718e5c506b1160f030c2aaf657dd6db09c856c7832a769b25baa1e",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
