@@ -19,21 +19,21 @@
   "proportion": {
     "target": 5,
     "tolerance": 0.1,
-    "styleReferenceUnitId": null,
-    "styleReferenceGenerationId": null
+    "styleReferenceUnitId": "U01",
+    "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
   },
   "units": [
     {
       "id": "U01",
       "name": "존 머서",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U01_존 머서.jpg",
+        "sha256": "062104a3c460aaabf988b833988381c4c91f37a4f3b2064a6ce9129e4c14b9ef",
         "review": {
           "targetHeads": 5,
           "bodyHeadsEstimate": 5.007,
