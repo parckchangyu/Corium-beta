@@ -55,6 +55,8 @@ const SeasonActives=(()=>{
   function legal(u,t,s){
     if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
+    if(['swap','evac','push','pull'].includes(s.effect)&&RolePassives.suppressed(t))return false;
+    if(['swap','evade','dash'].includes(s.effect)&&RolePassives.suppressed(u))return false;
     switch(s.effect){
       case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
       case 'dash':return dashPath(u,t);

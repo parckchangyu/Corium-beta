@@ -241,7 +241,7 @@ function movementRoutes(cp,allowFriendlyTransit=true){
   const enemies=new Set(),occupied=new Set();
   for(const u of state.captains){
     if(!u.live||u===cp)continue;
-    if(u.side!==cp.side){enemies.add(cellKey(u));occupied.add(cellKey(u))}
+    if(u.side!==cp.side||RolePassives.suppressed(u)){enemies.add(cellKey(u));occupied.add(cellKey(u))}
     else if(!u.route.length)occupied.add(cellKey(u));
   }
   const routes=reachable(occupied);
@@ -647,7 +647,7 @@ function assignAlliedExchanges(){
   const receivers=new Set();
   for(const mover of fleet.filter(cp=>cp.route.length).sort((a,b)=>a.id.localeCompare(b.id))){
     const goal=cellKey(mover.route.at(-1)),ally=stationary.get(goal);
-    if(!ally||ally.side!==mover.side||mover.route.length!==1||dist(mover,ally)!==1)continue;
+    if(!ally||ally.side!==mover.side||RolePassives.suppressed(ally)||mover.route.length!==1||dist(mover,ally)!==1)continue;
     if(fleet.some(cp=>cp!==mover&&cp.side===mover.side&&cp.route.length&&cellKey(cp.route.at(-1))===goal))continue;
     ally.route=[tilePosition(mover)];
     ally.exchangeLeader=mover;receivers.add(ally);
@@ -838,7 +838,7 @@ function stepElites(movers,clock=state.elapsed){
     // head-on crossing, stable identity resolves which unit yields a cell.
     // Already-arrived movers keep their contested destination.
     if(!terrain&&!opposed&&winner===intent&&holder?.side===cp.side&&!exchange&&!pushed.has(cp)&&!pushed.has(holder)&&
-      !SeasonActives.current(holder,'bind')&&!(clock+1e-8<holder.stepAt+holder.stepDuration)){
+      !RolePassives.suppressed(holder)&&!SeasonActives.current(holder,'bind')&&!(clock+1e-8<holder.stepAt+holder.stepDuration)){
       const reciprocal=intents.get(holder)?.key===cellKey(cp)&&group.length===1&&claims.get(cellKey(cp))?.length===1;
       const stationary=!intents.has(holder)&&!(holder.route?.length)&&(!holder.motion||holder.motion.status==='done')&&cellKey(cp.motion.goal)===key;
       if(stationary||(reciprocal&&cp.id.localeCompare(holder.id)<0)){
@@ -1283,7 +1283,7 @@ function orderedStrike(cp,outcome,to,hits,power){
   power*=state.economy.tactics[result];
   if(power<=0)return;
   if(result==='hit'||result==='predicted'||result==='graze'){
-    normalImpact(cp,target,power,hits,{result,aim:to,suppress:cp.role==='제어'&&result!=='graze',pursuing:!!cp.pursuitAim});
+    normalImpact(cp,target,power,hits,{result,aim:to,suppress:cp.role==='제어'&&result==='predicted'&&state.economy.tactics.predicted>1,pursuing:!!cp.pursuitAim});
     if(cp.role==='화력'&&result!=='graze'&&RolePassives.settings().splash>0){
       const other=RolePassives.splashTarget(cp,target);
       if(other)roleImpact(cp,other,(result==='predicted'&&!other.id?ordinaryPower:power)*RolePassives.settings().splash,hits,{spread:true,aim:tilePosition(other)});

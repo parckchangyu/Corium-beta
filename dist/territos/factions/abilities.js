@@ -105,6 +105,7 @@ const FieldAbilities = (() => {
       const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(cd.round+.5-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
+    if(['evade','dash','swap'].includes(s.effect)&&RolePassives.suppressed(u))return {name:'PHASE LOCKED'};
     if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
     if(inHomeBerth(u,origin)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
