@@ -1577,13 +1577,13 @@
       "id": "U14",
       "name": "파리드 아민",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a263e8-6019-7af3-8549-b07a7a295a53",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a263e8-6019-7af3-8549-b07a7a295a53",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U14_파리드 아민.jpg",
+        "sha256": "800c5999b16c29bcd244e2ddcf08338057ecc2d8b1d547c9bf498c6ec1fedef3",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -1726,13 +1726,28 @@
       "id": "U15",
       "name": "알마 세라노",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a26450-2877-7afc-8043-ed568b5125fa",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 107,
+            "chin": 247,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.086,
+          "measurement": "600×900 검수본에서 검은 웨이브 아래의 정수리, 턱 아래, 앞쪽 군화 밑창을 같은 세로축에서 추정했다. 머리칼의 볼륨과 안테나는 키에 포함하지 않았다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "d05cd47a396535611ffd1c84f0b05924a57e06b2a40a08f34a032dd17fc96925",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U15-review-02.jpg",
+          "previewSha256": "442e459528b79c0cea2b06207d1a446b69c4734d70f2a17dc1a792b5a9b4861b",
+          "notes": "귀가 보이는 짧은 검은 웨이브, 작은 이어피스, 전자전 단말과 군번줄을 확인했다. 등 뒤에서 짧은 안테나와 노란 끝이 달린 긴 안테나가 비스듬히 갈라진다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1753,7 +1768,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2644f-0f3a-7212-9bb2-7bab5a8c7759",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 107,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.086,
+            "measurement": "600×900 검수본에서 검은 웨이브 아래의 정수리, 턱 아래, 앞쪽 군화 밑창을 같은 세로축에서 추정했다. 머리칼의 볼륨과 안테나는 키에 포함하지 않았다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "d64233d8f10dcf210b2053b7a1907bce963aaedab436ac8a84f8790f7129ab9a",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U15-review-01.jpg",
+            "previewSha256": "b23f900211b02f2127d089ccceb6f5a430b14bd6710cea9393169a319ede7674",
+            "notes": "짧은 검은 웨이브와 이어피스, 손에 든 단말을 확인했다. 등 뒤 안테나 두 개가 비슷한 길이여서 원거리에서도 길이 차이가 보이도록 수정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26450-2877-7afc-8043-ed568b5125fa",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 107,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.086,
+            "measurement": "600×900 검수본에서 검은 웨이브 아래의 정수리, 턱 아래, 앞쪽 군화 밑창을 같은 세로축에서 추정했다. 머리칼의 볼륨과 안테나는 키에 포함하지 않았다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "d05cd47a396535611ffd1c84f0b05924a57e06b2a40a08f34a032dd17fc96925",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U15-review-02.jpg",
+            "previewSha256": "442e459528b79c0cea2b06207d1a446b69c4734d70f2a17dc1a792b5a9b4861b",
+            "notes": "귀가 보이는 짧은 검은 웨이브, 작은 이어피스, 전자전 단말과 군번줄을 확인했다. 등 뒤에서 짧은 안테나와 노란 끝이 달린 긴 안테나가 비스듬히 갈라진다."
+          },
+          "inputGenerationId": "01a2644f-0f3a-7212-9bb2-7bab5a8c7759"
+        }
+      ]
     },
     {
       "id": "U16",

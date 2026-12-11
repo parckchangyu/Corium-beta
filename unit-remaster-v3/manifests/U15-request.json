@@ -1,0 +1,46 @@
+{
+  "unitId": "U15",
+  "referencePath": "dist/territos/v17/portraits/U15.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a2644f-0f3a-7212-9bb2-7bab5a8c7759"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Finish this SAME Alma Serrano 25-year-old petite adult communications scout figure. Keep her face, short ear-length black wavy hair with a small outward flick, exposed in-ear earpiece, pose, head and body dimensions, boots placement, matte studio framing and exactly five-head height identical. Make the two backpack antennae clearly different in length and silhouette for a signal scout: on the viewer's RIGHT, extend a SLENDER flexible tapered graphite aerial well above her head, bending slightly outward to an isolated tiny amber tip, on the viewer's LEFT drastically shorten the existing antenna into a stubby straight dark whip ending below ear height with a small insulating ring at its base. Keep both visibly connected to one compact sealed radio pack. Make her Union issue navy jacket light and practical for scouting: remove the layered heavy shoulder pads in favor of one slim blue shoulder cap on each side, and replace the bulky protruding breastplate with flat close-fitting blue panels over navy canvas. Preserve the small visible bright cyan Union mark and dog tag, black belt, secured sidearm and terminal in hand. Legs and boots in place. One full-body hand-painted wargame miniature, plain grey studio ground, no lettering or labels. No violence, no firing."
+  },
+  "generationId": "01a26450-2877-7afc-8043-ed568b5125fa",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "4acb3cc2-117f-4bf5-9530-1846a2adda81"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create the studio full-body painted wargame miniature portrait of U15 Alma Serrano, an adult 25-year-old Mexican female signal reconnaissance specialist, in CORIUM's Union army. First reference sets the 5-head anatomy, scale, hand-painted collectible material, blue faction palette, armor language and neutral grey studio. Second reference sets Alma's identity and skin tone. Petite, light and quick on her feet, warm medium beige skin, brown alert eyes, ear-length short BLACK wavy pixie with an outward flick, one ear clearly exposed with a tiny communications earpiece. Entire head bare and hair artwork in focus. A sealed compact radio backpack has TWO slim unequal-length antennae fanning diagonally above her shoulders, visibly attached at the backpack, creating an asymmetric V against plain grey. Light navy field jacket, small steel-blue chest plate, cyan Union stripe and metal dog tag, simple soft knee guards and ankle boots. She holds a small rectangular electronic signal terminal in one gloved hand at waist height and calmly checks the screen, three-quarter front with face fully visible. Compact standard scout sidearm neatly secured in its holster at the other hip. Quiet listening expression, natural standing pose with elbows slightly away from the body, arms not crossed. No helmet, headband, full headset, hood, heavy armor, big rifles, captions, plinth or action effects. Match the approved reference's head scale and the anatomical FIVE HEAD proportion exactly, crown to chin precisely one fifth of the skull-to-sole height. On 600×900 frame target crown y=105, chin y=248, boots y=820; count body and skull only, exclude antennas/hair. Keep the boots fully in frame, soft studio shadow. One character only."
+      },
+      "generationId": "01a2644f-0f3a-7212-9bb2-7bab5a8c7759",
+      "credits": 125
+    }
+  ]
+}
