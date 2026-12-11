@@ -1,0 +1,27 @@
+{
+  "unitId": "U06",
+  "referencePath": "dist/territos/v17/portraits/U06.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": [
+      {
+        "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+      },
+      {
+        "assetId": "e0b46f82-83a3-4044-aec0-82e8aab8a01b"
+      }
+    ],
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Create exactly one new CORIUM Union miniature: U06 Fujita Nao. Reference ONE is the five-head anatomical scale, camera, painterly miniature detail, palette and neutral studio setting ONLY. Reference TWO is the character's original Japanese face. Rebuild the outfit specifically as a lightweight mobility scout. Adult 26-year-old Japanese woman, light beige skin, dark brown eyes, thoughtful alert face. Bare hair, no headgear: distinct straight black micro-bob ending above jaw, clean horizontal lower edge, one side tucked behind her ear, other side swings across her cheek. Petite, wiry and fleet, narrow shoulders, clearly visible elbows and knees and slim boots; large well-proportioned head with compact stylised limbs exactly five anatomical heads high: on 600×900 canvas anatomical scalp crown y=110, chin y=252, nearest boot sole y=820. Cranial crown excludes hair. Torso wears a light slate navy utility jacket with short asymmetric closure and small light shoulder guards; thin split scouting overskirt or soft utility hip panels, trim canvas trousers, articulated low-profile guards. Muted cyan Union bars on jacket and a small metal dog tag. Make both hands read unmistakably: exactly two short fully-visible blunt-tipped fantasy insulated rescue daggers, one reverse-gripped at each hip, tips angled down and outside the silhouette, small teal insulated grips. Small contact terminal visible on outer wrist. Show a calm open low A stance with slight asymmetry and weight on one leg; clear separation between both hands and thighs. Same reference paintwork and neutral grey backdrop; modest three-quarter almost frontal single full body. No framing, text, face inset, plinth or ground markings."
+  },
+  "generationId": "01a26397-0705-70b4-8fb6-f2a61822da58",
+  "spentCredits": 125,
+  "priorRequests": []
+}

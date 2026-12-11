@@ -646,13 +646,28 @@
       "id": "U06",
       "name": "후지타 나오",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a26397-0705-70b4-8fb6-f2a61822da58",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 108,
+            "chin": 248,
+            "sole": 818
+          },
+          "bodyHeadsEstimate": 5.071,
+          "measurement": "600×900 검수본에서 단발머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "9de98681abe814fb66d735d9be2fc3eb907dc0cf0e08b2ab43635b4c6b7c333b",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U06-review-01.jpg",
+          "previewSha256": "a0d29427bbd1fb67f46fafa9ef9fc9fb29cb56af0d4e0e5a03720a9d711298a0",
+          "notes": "한쪽 귀가 드러난 검은 직모 단발, 경량 정찰복, 양손의 짧은 절연 단검, 손목 단말을 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -673,7 +688,33 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26397-0705-70b4-8fb6-f2a61822da58",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 248,
+              "sole": 818
+            },
+            "bodyHeadsEstimate": 5.071,
+            "measurement": "600×900 검수본에서 단발머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "9de98681abe814fb66d735d9be2fc3eb907dc0cf0e08b2ab43635b4c6b7c333b",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U06-review-01.jpg",
+            "previewSha256": "a0d29427bbd1fb67f46fafa9ef9fc9fb29cb56af0d4e0e5a03720a9d711298a0",
+            "notes": "한쪽 귀가 드러난 검은 직모 단발, 경량 정찰복, 양손의 짧은 절연 단검, 손목 단말을 확인했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        }
+      ]
     },
     {
       "id": "U07",

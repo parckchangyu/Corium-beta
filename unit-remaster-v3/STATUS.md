@@ -9,7 +9,7 @@
 | U03 | 서진혁 | CONCEPT_APPROVED | 01a2637c-2c97-74f2-b824-69d4a4bfcfbc | — |
 | U04 | 나디아 누르 | CONCEPT_APPROVED | 01a2638c-9df8-7ec5-bf6e-6b765245733b | — |
 | U05 | 루카스 리마 | CONCEPT_APPROVED | 01a26392-6495-7ea0-8e57-9afb1b3977f3 | — |
-| U06 | 후지타 나오 | NOT_STARTED | — | — |
+| U06 | 후지타 나오 | CONCEPT_REVIEW | — | — |
 | U07 | 아르준 메논 | NOT_STARTED | — | — |
 | U08 | 잉가 달 | NOT_STARTED | — | — |
 | U09 | 클라라 볼프 | NOT_STARTED | — | — |
