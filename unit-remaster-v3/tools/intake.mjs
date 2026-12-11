@@ -25,6 +25,16 @@ function statusPage(data) {
     '| ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |', '|---|---|---|---|---|', ...rows, ''].join('\n');
 }
 
+function checkApprovedProportion(unit) {
+  const review = unit.concept.review;
+  const {crown, chin, sole} = review?.landmarksY ?? {};
+  assert([crown, chin, sole].every(Number.isFinite) && crown < chin && chin < sole,
+    unit.id + ': record anatomical crown, chin and sole on the same vertical scale');
+  const heads = (sole - crown) / (chin - crown);
+  assert(heads >= 3.9 && heads <= 4.1 && review.proportionWithinTolerance === true,
+    unit.id + ': approved V3 artwork must meet the four-head specification');
+}
+
 async function check(base) {
   const data = await readLedger(base);
   const matrix = JSON.parse(await readFile(path.join(base, prefix, 'manifests/design-matrix.json'), 'utf8'));
@@ -43,6 +53,7 @@ async function check(base) {
     if (unit.concept.approvedGenerationId) {
       assert.equal(unit.concept.generationId, unit.concept.approvedGenerationId);
       assert(unit.concept.approvedAt);
+      checkApprovedProportion(unit);
     }
     if (unit.model.generationId) {
       assert(unit.concept.approvedGenerationId);
@@ -122,6 +133,7 @@ async function upload(id, generationId, input) {
     const data = await readLedger(base);
     const unit = data.units.find(u => u.id === id);
     assert(unit?.model.generated && unit.concept.approvedAt, 'Missing approved concept or completed model');
+    checkApprovedProportion(unit);
     const model = unit.model;
     assert(unit.concept.approvedGenerationId && model.sourceGenerationId === unit.concept.approvedGenerationId);
     assert.equal(model.generationId, generationId, 'Different Artlist output');

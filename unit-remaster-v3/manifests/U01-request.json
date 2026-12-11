@@ -2,9 +2,14 @@
   "unitId": "U01",
   "referencePath": "dist/territos/v17/portraits/U01.webp",
   "artlistRequest": {
-    "input": {
-      "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8"
-    },
+    "input": [
+      {
+        "assetId": "39f13c6b-9ef9-4f83-8638-73101c7ee064"
+      },
+      {
+        "generationId": "01a26307-5751-7806-9f30-4350edb00d46"
+      }
+    ],
     "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
     "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
     "modelGroupId": 686,
@@ -13,11 +18,11 @@
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Edit this same full-body Mercer miniature. Remove the helmet and all headgear completely. Show a full visible mature, slightly receding hairline, short gray-brown hair neatly side-swept with textured waves and silver at the temples, clearly separate from his existing trimmed beard. Restore the required exact four-head miniature proportions: the anatomical crown-to-chin head should fill one quarter of his crown-to-sole standing height. Enlarge the bare head relative to the body and shorten his limbs to reach this. Preserve his recognizably identical face, age, original paint style, navy armor, dog tag, shield, baton, full-body stance, lens, lighting and neutral backdrop."
+    "prompt": "Finish the studio miniature in the FIRST reference. Its fitted four-head layout is locked: exactly copy the first reference's camera position and the positions of head, knees and boot soles. The second reference identifies the original Mercer paint and armor detail only. Restore surface shading and painterly detail along both greaves to match the original. Use the silhouette and height of the FIRST reference throughout. Leave face, bare hair, armor, shield, baton, limb lengths and surrounding margins of the first layout identically positioned. Deliver the single full-body portrait on the neutral studio background."
   },
   "estimateCredits": 125,
-  "spentCredits": 250,
-  "generationId": "01a26300-05d3-7549-9351-3016094347a3",
+  "spentCredits": 750,
+  "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
   "priorRequests": [
     {
       "artlistRequest": {
@@ -35,6 +40,83 @@
         "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107"
       },
       "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "input": {
+          "generationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8"
+        },
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Edit this same full-body Mercer miniature. Remove the helmet and all headgear completely. Show a full visible mature, slightly receding hairline, short gray-brown hair neatly side-swept with textured waves and silver at the temples, clearly separate from his existing trimmed beard. Restore the required exact four-head miniature proportions: the anatomical crown-to-chin head should fill one quarter of his crown-to-sole standing height. Enlarge the bare head relative to the body and shorten his limbs to reach this. Preserve his recognizably identical face, age, original paint style, navy armor, dog tag, shield, baton, full-body stance, lens, lighting and neutral backdrop."
+      },
+      "generationId": "01a26300-05d3-7549-9351-3016094347a3",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "input": [
+          {
+            "assetId": "4f6c6bf2-f64b-4674-afd5-e178f4f2d063"
+          },
+          {
+            "generationId": "01a26300-05d3-7549-9351-3016094347a3"
+          }
+        ],
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Use image ONE as a strict body template, and image TWO only for John Mercer's face, hair, beard, navy armor, rectangular shield, baton, lighting and paint. Fit Mercer onto the compact adult miniature in the first image. At this new scale his bare anatomical head is one full quarter of his standing height. Crown at guide 0, bottom of chin at 1, hips at 2, knees at 3, boot soles at 4. Trace the head size and short legs of the first guide; visibly enlarge the head and compress the armored body compared to the second photo. Preserve uncovered side-swept gray-brown hair and his recognizable 48-year-old face. Output only the fully painted miniature, same gray studio background, full body and gear. Omit all guide marks, lines and numbers."
+      },
+      "generationId": "01a26305-07ad-79e1-98c2-f7611e0690f3",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "input": {
+          "generationId": "01a26305-07ad-79e1-98c2-f7611e0690f3"
+        },
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "One precise correction to this rendered miniature: keep the existing bare head, face, hair and beard at their present size. Squat its armored body from the neck down, shortening torso, arms and both legs vertically by about 13% so the soles come closer to the chin. Maintain breadth, pose and natural sculpted anatomy. At a 600×900 preview, its current anatomical skull crown is near y82, actual chin inside the beard y247 and soles y815. For exactly 4.00 anatomical heads, target crown y82, chin y247 and soles y742. The entire distance below the chin must be exactly 3 times the bare anatomical head height. Match those proportions even if framing shifts. Keep the same full painted figure, recognizable adult face, armor, equipment, shield, baton and gray backdrop. No marks or text."
+      },
+      "generationId": "01a26306-22af-799e-80da-9abd16c952b3",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "input": {
+          "generationId": "01a26306-22af-799e-80da-9abd16c952b3"
+        },
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Subtle final proportion correction to this exact image: extend the lower legs inside the navy greaves just slightly, preserving the rest of the character above the knees exactly. On a 600 by 900 preview the nearest boot sole is now at y727: move it down 15 pixels to y742, moving both boots equally with their ground contact and shadow. Lock the camera, head and hair position, hips, knees, armor, shield, baton and background framing. The target is 4.00 bare anatomical head heights from the skull crown to the standing boot sole. Preserve the same miniature entirely otherwise."
+      },
+      "generationId": "01a26307-5751-7806-9f30-4350edb00d46",
       "credits": 125
     }
   ]

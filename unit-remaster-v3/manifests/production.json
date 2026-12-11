@@ -29,19 +29,24 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a26300-05d3-7549-9351-3016094347a3",
+        "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
         "sha256": null,
         "review": {
-          "bodyHeadsEstimate": 5.5,
-          "measurement": "600×900 미리보기에서 모발 부피 제외 추정 정수리 y≈127, 수염 안쪽 턱 y≈252, 가까운 발바닥 y≈815. (815−127)/(252−127)≈5.5.",
-          "proportionWithinTolerance": false,
-          "notes": "맨머리, 짧은 회갈색 사이드파트, 관자놀이 새치와 단정한 수염 확인. 얼굴과 양 장비가 보인다. 4등신 비율은 재수정 대상. 사용자 컨펌 대기.",
-          "candidateSha256": "37aeb92833176c90601fe9a51820d8e2421de517a64a0044df4139e49dd8477e",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-02.jpg",
-          "previewSha256": "81343706987a13b03263727f8215d41dcbee009210f15bede5d85c33aeb2c36e"
+          "bodyHeadsEstimate": 4.0,
+          "landmarksY": {
+            "crown": 82,
+            "chin": 247,
+            "sole": 742
+          },
+          "measurement": "600×900 전신 검수본에서 머리 윗볼륨을 제외한 추정 정수리와 짧은 수염 안쪽의 추정 턱, 가까운 발의 바닥을 표시해 측정했다.",
+          "proportionWithinTolerance": true,
+          "notes": "4.00등신 추정. 넓은 사각 턱, 맨머리 회갈색 헤어, 군번줄, 방패, 전투봉과 양발이 원화에서 확인된다. 사용자 원화 컨펌 대기.",
+          "candidateSha256": "3fcc6bc7bf59d2c6caf9b230875e277ab78234d29deef1c8279c37308744c578",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-06.jpg",
+          "previewSha256": "825b8464423658cb97c9076d65d6a83d321d4ba79a28f850c82e2235a4c3a40a"
         }
       },
       "model": {
@@ -86,6 +91,97 @@
           "stage": "2D_WIP",
           "generationId": "01a26300-05d3-7549-9351-3016094347a3",
           "inputGenerationId": "01a262d3-ef97-79d7-953f-c5654b0bdfe8",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "bodyHeadsEstimate": 5.5,
+            "measurement": "600×900 미리보기에서 모발 부피 제외 추정 정수리 y≈127, 수염 안쪽 턱 y≈252, 가까운 발바닥 y≈815. (815−127)/(252−127)≈5.5.",
+            "proportionWithinTolerance": false,
+            "notes": "맨머리, 짧은 회갈색 사이드파트, 관자놀이 새치와 단정한 수염 확인. 얼굴과 양 장비가 보인다. 4등신 비율은 재수정 대상. 사용자 컨펌 대기.",
+            "candidateSha256": "37aeb92833176c90601fe9a51820d8e2421de517a64a0044df4139e49dd8477e",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-02.jpg",
+            "previewSha256": "81343706987a13b03263727f8215d41dcbee009210f15bede5d85c33aeb2c36e"
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26305-07ad-79e1-98c2-f7611e0690f3",
+          "inputGenerationId": "01a26300-05d3-7549-9351-3016094347a3",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "bodyHeadsEstimate": 4.442,
+            "landmarksY": {
+              "crown": 82,
+              "chin": 247,
+              "sole": 815
+            },
+            "measurement": "600×900 전신 검수본에서 머리 윗볼륨을 제외한 추정 정수리와 짧은 수염 안쪽의 추정 턱, 가까운 발의 바닥을 표시해 측정했다.",
+            "proportionWithinTolerance": false,
+            "notes": "맨머리와 장비는 일치하나 몸이 길어 턱 아래 길이를 줄여 재수정했다.",
+            "candidateSha256": "6acc9a9afabe6f1d7dab020d8df786f053bfa64d18b9d2f38ed39e39092af46c",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-03.jpg",
+            "previewSha256": "efcbfb446590e6e4140aaa22dcdacffe66195aff42e9d8891a041d900cd3ebe4"
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26306-22af-799e-80da-9abd16c952b3",
+          "inputGenerationId": "01a26305-07ad-79e1-98c2-f7611e0690f3",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "bodyHeadsEstimate": 3.909,
+            "landmarksY": {
+              "crown": 82,
+              "chin": 247,
+              "sole": 727
+            },
+            "measurement": "600×900 전신 검수본에서 머리 윗볼륨을 제외한 추정 정수리와 짧은 수염 안쪽의 추정 턱, 가까운 발의 바닥을 표시해 측정했다.",
+            "proportionWithinTolerance": true,
+            "notes": "몸을 줄인 결과 약 3.91등신. 4.00 목표에 맞춰 정강이 길이를 한 번 더 조정했다.",
+            "candidateSha256": "bca2e9d26de19662985cce3871a62c9a8021bc7b37a17109ae39e7777bdd408a",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-04.jpg",
+            "previewSha256": "d3f3dd5e0ec318cc4c7d45298c74c621cf8f8a492d7326c08f1496dadf10feba"
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26307-5751-7806-9f30-4350edb00d46",
+          "inputGenerationId": "01a26306-22af-799e-80da-9abd16c952b3",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "bodyHeadsEstimate": 3.921,
+            "landmarksY": {
+              "crown": 82,
+              "chin": 247,
+              "sole": 729
+            },
+            "measurement": "600×900 전신 검수본에서 머리 윗볼륨을 제외한 추정 정수리와 짧은 수염 안쪽의 추정 턱, 가까운 발의 바닥을 표시해 측정했다.",
+            "proportionWithinTolerance": true,
+            "notes": "근접 시안. 4.00 기준의 발 위치를 더 정밀하게 맞추기 위해 비율 참조 레이아웃 작성.",
+            "candidateSha256": "2ad3afc503eb0ba82e3118eef7ca5f9007bc2555dfb7a7b3794265bef3635e88",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U01-review-05.jpg",
+            "previewSha256": "962868992a64e377e8d2233c1ab6e93e731a5b4a9fee8b348328c837a88f62a3"
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26309-23a0-7570-86cf-8e17bc956adc",
+          "inputGenerationId": "01a26307-5751-7806-9f30-4350edb00d46",
           "provider": "Artlist",
           "model": "Gemini Nano Banana 3",
           "status": "completed",
