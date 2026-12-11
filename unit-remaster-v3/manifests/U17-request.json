@@ -6,18 +6,18 @@
     "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
     "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
     "modelGroupId": 686,
-    "input": {
-      "generationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe"
-    },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Single targeted proportional correction to this very same painted figure of Nora with her natural tight curly low puff and the rectangular grey pack with cyan medic cross. To fit the shared five-head lineup, magnify the entire head (her actual face and skull together, including ears, jaw, eyes and hair) by EXACTLY 4 percent around the base of her neck. The chin stays at the same level above the collar, the skull crown now rises about 6 pixels on a 600x900 print, and the face becomes corresponding slightly wider, to be clearly visible in play. Equivalent visual guide on 600x900: keep chin bottom at y=244, move actual skull crown to y=100, keep lowest sole y=819. Do not add height just to hair. Preserve her Caribbean Canadian adult identity, natural fine coily hair gathered in one short rounded low puff, age 30, slight three-quarter gaze. KEEP everything below the collar and the frame exactly intact: same grey background, natural contact shadow, boots, low warm light, blue field medic uniform, mounted forearm scanner with gloved fingertip, backpack marking, dog tag, metal field cup, no external effects. Same quiet studio, match reference finish, one full-body collectible, with head slightly larger."
+    "input": {
+      "generationId": "01a26477-e078-72a7-b3bc-303e1742d116"
+    },
+    "prompt": "Repaint only two local material regions on this Nora Bennett tabletop miniature, for an easily distinguishable colorway. 1. All exposed face, ears and neck: a noticeably LIGHT neutral golden-beige complexion, like light sand with a muted olive undertone. A clear two-shade lift from this reference must be visible even at thumbnail scale. Choose a cool beige midtone around #D1AA8E for the broad cheek planes, soft mauve-brown shadows rather than dark orange, soft ivory highlights. Natural warm flush in the lips. Retain her same Caribbean Canadian identity, beautiful recognizable brown eyes, expression and facial structure exactly. 2. Repaint ALL her tightly coiled swept-back hair and low round puff a distinctly visible CHESTNUT brown, with copper-brown strands catching light across the crown and puff rather than nearly black; base approx #684332 with warm chestnut midlights #88583B. Keep the same puff silhouette. Keep the white medic shoulder cap with cyan cross, ivory backpack, metal cup, neutral grey surroundings, blue armor and pose exactly as they appear, no global exposure lift. Rest of figure untouched. Natural hand-painted gradients, no washed out skin, still clear dark brows and lashes. Full unhelmeted female field medic, exactly same 5-head anatomy, framing and scale. No text, no external effects."
   },
-  "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
-  "spentCredits": 375,
+  "generationId": "01a26479-02e3-76ce-93c7-5335ca64eecb",
+  "spentCredits": 625,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -58,6 +58,42 @@
         "prompt": "Refine this exact Nora Bennett medic collectible while keeping her identity, clear face, hands operating the forearm medical scanner, boots, grey medic backpack, cyan shoulder markings and grey studio. Replace the braided rows with NATURAL fine tight afro curls smoothed gently back and tied in ONE small, round, soft coily puff above the nape. The top must be close-fitting fine coily hair, no cornrows, no long thick strands, no divided braids across the skull. Side silhouette of the low puff clearly visible. Enlarge the ANATOMICAL HEAD itself about 6 percent vertically, with the skull crown anchored and her chin moved down slightly, maintaining natural proportions, warm mature adult 30-year-old face. We are locking her to 5.00 anatomical heads tall (exclude hair). At a 600×900 scale aim actual scalp crown y=109, chin y=251, front boot sole y=819. Retain full-body height, boot placement, petite build and grey studio framing. Make the visible side of her light-grey rescue backpack readable at thumbnail scale with a single CYAN medical plus marking on its ivory panel, and keep the small metal cup at her belt. Realistic painted wargame mini, refined forms, no new floating objects, no VFX, no writing, no base."
       },
       "generationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Single targeted proportional correction to this very same painted figure of Nora with her natural tight curly low puff and the rectangular grey pack with cyan medic cross. To fit the shared five-head lineup, magnify the entire head (her actual face and skull together, including ears, jaw, eyes and hair) by EXACTLY 4 percent around the base of her neck. The chin stays at the same level above the collar, the skull crown now rises about 6 pixels on a 600x900 print, and the face becomes corresponding slightly wider, to be clearly visible in play. Equivalent visual guide on 600x900: keep chin bottom at y=244, move actual skull crown to y=100, keep lowest sole y=819. Do not add height just to hair. Preserve her Caribbean Canadian adult identity, natural fine coily hair gathered in one short rounded low puff, age 30, slight three-quarter gaze. KEEP everything below the collar and the frame exactly intact: same grey background, natural contact shadow, boots, low warm light, blue field medic uniform, mounted forearm scanner with gloved fingertip, backpack marking, dog tag, metal field cup, no external effects. Same quiet studio, match reference finish, one full-body collectible, with head slightly larger."
+      },
+      "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "input": {
+          "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2"
+        },
+        "prompt": "Edit this exact single full-body hand-painted CORIUM tabletop miniature. Nora Bennett remains the same 30-year-old Caribbean Canadian field medic with her recognisable features, brown eyes, composed expression and small frame. Art direction change for a more distinct readable palette at game thumbnail scale: repaint the FACE, ears and neck a distinctly lighter medium-light neutral brown, a muted beige-brown midtone with natural soft rosy-neutral cheek and lip color, clear gentle midtones across forehead and jaw rather than a uniform deep russet or orange tan. Give the tight natural coils and low, round curly puff a rich unmistakable dark chestnut brown with softly visible chestnut highlights, distinct from a black mass. Keep the bare head and the puff visible, no helmet. Make a large matte pearl-grey/off-white MEDIC shoulder plate on the near shoulder to the viewer's left, with a simple small cyan medical plus. Pair it with a pale grey raised insert near the same collar; the opposing shoulder and chest stay predominantly worn Union navy and blue with cyan marking and dog tag. The cool pale shoulder immediately frames the face above the navy body, visibly identifying a Union medic. Keep lighting and neutral grey background at their previous exposure so it's her painted palette specifically that changes. Her natural facial structure, whole head and body size, neutral standing pose, both hands using the ivory forearm treatment device, large light grey medic backpack, metal field cup, boots and other equipment should match the approved composition exactly. Fixed five-head anatomical miniature proportions: scalp crown, jaw and front sole at the same pixel heights (103,247,819 on a 600x900 preview). Everything physically sculpted on model, plain floor and soft shadow, no external FX, no base, text, extra people or panels. Full body, same 2:3 frame."
+      },
+      "generationId": "01a26477-e078-72a7-b3bc-303e1742d116",
       "credits": 125
     }
   ]

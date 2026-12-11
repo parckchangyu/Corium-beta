@@ -1976,7 +1976,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
+        "generationId": "01a26479-02e3-76ce-93c7-5335ca64eecb",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -1991,10 +1991,10 @@
           "bodyHeadsEstimate": 4.972,
           "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "4c07c217f437ada6036f85100d4a50e06b8db5581b7bb5c41831c95b64231c93",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-03.jpg",
-          "previewSha256": "678bd206b6d0a54794e7f90f741b6facfdb5007419b849b0f253389c9fc5113d",
-          "notes": "머리 뒤의 둥근 곱슬 퍼프, 헬멧 없는 얼굴, 연회색 의료 배낭과 청록색 의료 표식, 전완의 회복 단말을 누르는 손, 허리의 금속 컵을 확인했다."
+          "candidateSha256": "6f854befe9ab7314a40faebd5f494f38c979f9b7a5beb1cb568e6fe12cc975fb",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-05.jpg",
+          "previewSha256": "6831e8807bcecdc2065105d451fafadd7bfb55ec0c5bfca1e1228ef937d229f7",
+          "notes": "볼과 이마에 밝은 베이지 브라운이 보이고, 낮은 곱슬 퍼프에서 밤색 결이 읽힌다. 아이보리색 한쪽 견갑의 청록 의료 십자가, 연회색 배낭, 손목 단말, 작은 금속 컵, 5등신 비율을 확인했다."
         }
       },
       "model": {
@@ -2091,6 +2091,56 @@
             "notes": "머리 뒤의 둥근 곱슬 퍼프, 헬멧 없는 얼굴, 연회색 의료 배낭과 청록색 의료 표식, 전완의 회복 단말을 누르는 손, 허리의 금속 컵을 확인했다."
           },
           "inputGenerationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26477-e078-72a7-b3bc-303e1742d116",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 103,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.972,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "868daea9e69044024880b57ad8e38f33443e3a550e10ec9308245c29f8700627",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-04.jpg",
+            "previewSha256": "832daeddc32ae4ab8cfed7acd53610ed45dd98c8e92e0c034cd5dddea806d9c3",
+            "notes": "얼굴색과 머리색을 조금 밝히고 한쪽 견갑에 청록색 의료 십자가를 넣었다. 축소 시 색 차이가 더 보이도록 한 번 더 조정했다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26479-02e3-76ce-93c7-5335ca64eecb",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a26477-e078-72a7-b3bc-303e1742d116",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 103,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.972,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "6f854befe9ab7314a40faebd5f494f38c979f9b7a5beb1cb568e6fe12cc975fb",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-05.jpg",
+            "previewSha256": "6831e8807bcecdc2065105d451fafadd7bfb55ec0c5bfca1e1228ef937d229f7",
+            "notes": "볼과 이마에 밝은 베이지 브라운이 보이고, 낮은 곱슬 퍼프에서 밤색 결이 읽힌다. 아이보리색 한쪽 견갑의 청록 의료 십자가, 연회색 배낭, 손목 단말, 작은 금속 컵, 5등신 비율을 확인했다."
+          }
         }
       ]
     },
