@@ -1,6 +1,6 @@
 # 유닛 V3 제작 현황
 
-전체 60종 · 원화 승인 11종 · GLB 업로드 0종
+전체 60종 · 원화 승인 12종 · GLB 업로드 0종
 
 | ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 | U09 | 클라라 볼프 | CONCEPT_APPROVED | 01a263ad-cec3-7082-bc9a-5eb408758688 | — |
 | U10 | 마테오 레온 | CONCEPT_APPROVED | 01a263b4-1d6a-76f6-bc7a-d9560bc25e05 | — |
 | U11 | 린 메이전 | CONCEPT_APPROVED | 01a263b9-c0f6-7ba9-919d-27bc05d7163e | — |
-| U12 | 사미르 알리 | CONCEPT_REVIEW | — | — |
+| U12 | 사미르 알리 | CONCEPT_APPROVED | 01a263bf-6a83-7ae2-afc4-921a295a0f11 | — |
 | U13 | 니아 키마니 | NOT_STARTED | — | — |
 | U14 | 파리드 아민 | NOT_STARTED | — | — |
 | U15 | 알마 세라노 | NOT_STARTED | — | — |

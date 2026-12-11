@@ -1354,13 +1354,13 @@
       "id": "U12",
       "name": "사미르 알리",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a263bf-6a83-7ae2-afc4-921a295a0f11",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a263bf-6a83-7ae2-afc4-921a295a0f11",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U12_사미르 알리.jpg",
+        "sha256": "698dd4292b3a2c7ff2a23c3a3b0f11e14cc7effc056b9d327b976558078c47ac",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
