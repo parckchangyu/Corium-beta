@@ -720,13 +720,28 @@
       "id": "U07",
       "name": "아르준 메논",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 108,
+            "chin": 249,
+            "sole": 820
+          },
+          "bodyHeadsEstimate": 5.05,
+          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "fc40eb4f79f69db88b07fcb9e1722504e898bf8f2f6621b0fcc47f75108a2bfd",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U07-review-02.jpg",
+          "previewSha256": "f0642625d8f0e3f32249ed96dfc05cec94207e602e6dc83a5417a16732b5be27",
+          "notes": "사선 가르마와 콧수염, 경량 상의, 양손 해머, 방열 무릎 장갑과 발목 추진 장비를 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -747,7 +762,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.043,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "5840a9410bb771dd2857c410df44962a599c0b666eed250c44af80be62ce0bee",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U07-review-01.jpg",
+            "previewSha256": "3a9c509308c7cdb4c529b1b046cb42d817f68a42d99c64afc870f887844680c1",
+            "notes": "비율을 확인했다. 하체 중심으로 보이도록 어깨 장갑을 줄이고 발목 추진부를 강조하는 수정을 요청했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.05,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "fc40eb4f79f69db88b07fcb9e1722504e898bf8f2f6621b0fcc47f75108a2bfd",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U07-review-02.jpg",
+            "previewSha256": "f0642625d8f0e3f32249ed96dfc05cec94207e602e6dc83a5417a16732b5be27",
+            "notes": "사선 가르마와 콧수염, 경량 상의, 양손 해머, 방열 무릎 장갑과 발목 추진 장비를 확인했다."
+          },
+          "inputGenerationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399"
+        }
+      ]
     },
     {
       "id": "U08",

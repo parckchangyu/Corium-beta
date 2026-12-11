@@ -1,0 +1,46 @@
+{
+  "unitId": "U07",
+  "referencePath": "dist/territos/v17/portraits/U07.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Refine Menon into the compact 31-year-old propulsion-boot assault specialist. Thin the heavy moustache into a neat narrow line and soften his brow while preserving his facial identity and diagonal side part. Replace the large layered shoulder plates and deep chest plates with a cropped navy utility jacket with a diagonal amber safety strap, low-profile shoulder patches and slim breast harness. Remove the literal U07 text, leave small cyan Union stripes and his dog tag. Make the legs conspicuously bottom-heavy: broad, chunky paired vented thrust pods mounted low outside each ankle wrapping the boots, and layered heat shields on the knees, both pods clearly shown. Shorten the hammer handle to a compact two-hand length, bring both hands closer together with a natural low diagonal hold. Keep the hammer head modest. Preserve exact crown, chin, boots, five-head body scale, camera, lighting, finish and background. Single clean full body portrait."
+  },
+  "generationId": "01a2639b-b0a3-7963-b3e8-198f8f90bd86",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "eaf4f9c1-8860-4f42-8280-f82c73490132"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create one new game-art figure for CORIUM: Arjun Menon, U07, a short, sturdy 31-year-old Indian man from Kerala. Reference ONE is the strict five-head body proportions, camera, matte painted miniature art direction, Union palette and neutral studio backdrop only. Reference TWO is Menon's original facial identity. Medium brown skin, deep brown eyes, neat fine short moustache, clean-shaven cheeks, thick short straight black hair combed in a definite diagonal side part. Fully bare head, no helmet, cap or headgear. Distinct weight and power in hips, thighs, calves and big fictional propulsion boots. Build individual outline around the lower body: cropped blue patrol jacket and compact torso harness, little shoulder armor, sturdy insulated knee shields, conspicuously broad ankle-mounted paired thrust housings with rearward vents and tiny cyan indicator strips. Both hands grip one short-handled small chunky blunt impact hammer held low near his waist at a gentle diagonal, away from thighs for clean silhouette, single compact head, no blade. Ensure both foot propulsion units and knee shields remain entirely visible. Comfortable upright idle stance, alert young adult, relaxed face, modest arm separation. Retain the faction navy, gunmetal, blue-cyan badge and metal dog tag; imagine a port assault trooper in the same lineup, individual outfit. Match reference ONE's five-head proportions precisely: in a 600 by 900 view, anatomical crown beneath hair at y=110, underside of chin y=252, nearest sole y=820; head height = 142px, total figure height = 710px. Large head, compact limbs without caricaturing his face. Clean full-body studio miniature on grey ground, nearly frontal mild three-quarter, one figure only, no graphics, labels or plinth."
+      },
+      "generationId": "01a2639a-ad25-7a31-85dd-ce06b2f65399",
+      "credits": 125
+    }
+  ]
+}
