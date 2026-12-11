@@ -1453,13 +1453,13 @@
       "id": "U13",
       "name": "니아 키마니",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a263c7-5dcb-7fe8-b509-c8c24798d304",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a263c7-5dcb-7fe8-b509-c8c24798d304",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U13_니아 키마니.jpg",
+        "sha256": "493bc8c30d425fc2b693576b2154823fd327b84e7e776ad86d65c6cc17f75b1b",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
