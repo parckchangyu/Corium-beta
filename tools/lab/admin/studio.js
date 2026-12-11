@@ -51,7 +51,7 @@ $('tacticsForm').onsubmit=event=>{
   for(const input of $('tacticsInputs').querySelectorAll('input'))economy.tactics[input.name]=input.valueAsNumber/(input.name.startsWith('guard')?1:100);
   run(()=>act('economy',{economy},currentEditRev));
 };
-const roleLabels={sacrifice:'희생 · 이전 비율 (%)',splash:'확산 · 추가 피해 (%)',suppression:'제압 · 이동 감소 (칸)',aid:'구호 · 최대 체력 (%)'};
+const roleLabels={sacrifice:'희생 · 이전 비율 (%)',splash:'확산 · 추가 피해 (%)',suppression:'제압 · 예측 치명타 이동 봉쇄',aid:'구호 · 최대 체력 (%)'};
 const regionFields=[
   ['carrierHP','캐리어 내구도',100,20000],['rockfall.period','낙석 주기',1,30],['rockfall.count','주기당 낙석',1,7],['rockfall.hits','장애물 파괴에 필요한 공격 횟수',1,30],['rockfall.max','최대 암석',1,7],
   ['vein.period','광맥 주기',1,30],['vein.multiplier','채굴 배율',1,5],['pulse.period','맥동 주기',1,30],['pulse.size','맥동 한 변',1,4],['pulse.damage','맥동 피해',1,500]
@@ -75,15 +75,16 @@ $('regionForm').onsubmit=event=>{
 };
 function renderRoles(){
   const labels=Object.entries(state.labEconomy.rolePassives||{}).map(([k,v])=>{
-    const step=k==='suppression',input=elm('input'),label=elm('label',roleLabels[k]);
-    Object.assign(input,{type:'number',name:k,min:0,max:step?3:100,step:step?'1':'any',value:v*(step?1:100),required:true});
+    const input=elm('input'),label=elm('label',roleLabels[k]);
+    if(k==='suppression')Object.assign(input,{type:'checkbox',name:k,checked:v>0});
+    else Object.assign(input,{type:'number',name:k,min:0,max:100,step:'any',value:v*100,required:true});
     label.append(input);return label;
   });
   $('roleInputs').replaceChildren(...labels);
 }
 $('roleForm').onsubmit=event=>{
   event.preventDefault();const economy=structuredClone(state.labEconomy);
-  for(const input of $('roleInputs').querySelectorAll('input'))economy.rolePassives[input.name]=input.valueAsNumber/(input.name==='suppression'?1:100);
+  for(const input of $('roleInputs').querySelectorAll('input'))economy.rolePassives[input.name]=input.type==='checkbox'?Number(input.checked):input.valueAsNumber/100;
   run(()=>act('economy',{economy},currentEditRev));
 };
 const skillFields={range:'사거리',radius:'범위',power:'효과 계수',duration:'지속 · 초',castTime:'시전 · 초',cooldownRounds:'쿨타임 · 라운드'};

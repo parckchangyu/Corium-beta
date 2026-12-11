@@ -25,7 +25,13 @@ jobs:
           package-manager-cache: false
       - name: Verify original gameplay code, approved roster adjustments and regression tests
         run: |
-          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/factions tools/lab/sim.mjs
+          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/factions tools/lab/sim.mjs ':!dist/territos/factions/roles.js' ':!dist/territos/factions/actives.js' ':!dist/territos/factions/abilities.js'
+          # Keep the reviewed critical-suppression modules pinned alongside the frozen sources.
+          sha256sum -c <<'SUMS'
+          aed84265048fef15a5f307657c26ac8b2e40ece0c13e4cf00c81fa7b146aa64b  dist/territos/factions/roles.js
+          873050cee635d8c2eee1a1492b788c44e530297189481ddb0a18c05e83f704e8  dist/territos/factions/actives.js
+          40cea339f9777434c3ffa33454c32fd4cafe4338967590565369d5868487f488  dist/territos/factions/abilities.js
+          SUMS
           node tools/verify-three-roster.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           node tools/verify-opening-rule.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
           node tools/verify-mine-foreman.mjs 36ecaad6b8a6c8c13a8adf415b41082724ec68cb
@@ -222,7 +228,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.322'
+          test "$(jq -r .version "$review/three-build.json")" = '1.323'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           test "$(jq -r '.models|length' "$review/assets/three/elite-glb-manifest.json")" = 20
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -264,7 +270,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.322'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.323'
           test "$(jq -r '.models[]|select(.id=="U01")|.sha256' "$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json")" = 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5'
           printf '%s  %s\n' 'fa3f5c4a920879c89e4241396b7d21c07f6abac608b0fb73be30f701d06862b5' "$RUNNER_TEMP/three-player/assets/three/elites/U01.glb" | sha256sum -c -
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"

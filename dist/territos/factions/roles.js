@@ -28,7 +28,7 @@ const RolePassives=(()=>{
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
     describe:(_faction,_unit,values=settings())=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(values.splash)+'를 가합니다'});
   register('제어',{id:'suppression',name:'제압',icon:'stats',sfx:'tag',
-    describe:(_faction,_unit,values=settings())=>'직접 명중한 적 엘리트는 다음 액션 한 번 이동력이 '+values.suppression+' 감소합니다 중첩되지 않으며 최소 1칸입니다'});
+    describe:()=>'예측 치명타를 받은 적 엘리트는 다음 액션 페이즈 동안 이동할 수 없습니다. 같은 라운드에는 중첩되지 않습니다.'});
   register('지원',{id:'aid',name:'구호',icon:'sprout',sfx:'recharge',
     describe:(_faction,_unit,values=settings())=>'액션 종료 시 인접 8칸에서 체력 비율이 가장 낮은 다른 아군 엘리트 하나에게 최대 체력의 '+pct(values.aid)+'를 회복합니다',
     events:{actionEnd(u){
@@ -66,16 +66,19 @@ const RolePassives=(()=>{
     if(hit.protecting){FieldAbilities.cue('sacrifice',target,actual,target,hit.protecting);metric('protectedRaw',hit.protectedRaw*actual/hit.damage)}
     if(hit.spread)FieldAbilities.cue('splash',source,actual,target);
     if(hit.pursuing){metric('pursuitDamage',actual);metric('pursuitHits',1)}
-    if(hit.suppress&&target.id&&target.live&&target.curhp>0&&target.suppressedRound!==state.round+1&&settings().suppression>0){
-      target.suppressedRound=state.round+1;FieldAbilities.cue('suppression',source,settings().suppression,target);
+    if(hit.suppress&&!hit.protecting&&target.id&&target.live&&target.curhp>0&&target.suppressedRound!==state.round+1&&settings().suppression>0){
+      target.suppressedRound=state.round+1;FieldAbilities.cue('suppression',source,1,target);
     }
   }
-  function movement(u,base,sources){
-    if((u.suppressedRound!==state.round&&u.suppressionActive!==state.round)||base<=1)return base;
-    const value=Math.max(1,base-settings().suppression);
-    if(sources&&value!==base)sources.push({id:'suppression',delta:value-base});
-    return value;
+  function suppressed(u){
+    const round=typeof state==='undefined'?null:state?.round;
+    return Number.isInteger(round)&&(u.suppressedRound===round||u.suppressionActive===round);
   }
-  return {get:role=>byRole.get(role),byRole,settings,metric,protector,pursuit,confirmed,movement,
+  function movement(u,base,sources){
+    if(!suppressed(u))return base;
+    if(sources&&base)sources.push({id:'suppression',delta:-base});
+    return 0;
+  }
+  return {get:role=>byRole.get(role),byRole,settings,metric,protector,pursuit,confirmed,movement,suppressed,
     splashTarget:(u,target)=>nearbyTarget(u,target,1,target,true)};
 })();

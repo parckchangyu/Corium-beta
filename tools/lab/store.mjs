@@ -153,7 +153,7 @@ export class LabStore {
         const rolePassives=e.rolePassives??this.economy(s.lab)?.rolePassives??this.defaultEconomy.rolePassives;
         if(this.defaultEconomy.rolePassives)check(rolePassives&&Object.keys(rolePassives).length===4&&
           ['sacrifice','splash','aid'].every(k=>Number.isFinite(rolePassives[k])&&rolePassives[k]>=0&&rolePassives[k]<=1)&&
-          integer(rolePassives.suppression,0,3),'병과 비율은 0~100%, 제압 이동량은 0~3칸입니다.');
+          integer(rolePassives.suppression,0,3),'병과 비율은 0~100%, 제압 설정은 0(꺼짐) 또는 양수(켜짐, 기존 값 1~3)입니다.');
         const skillDefaults=this.defaultEconomy.skills;
         const skills=e.skills??this.economy(s.lab)?.skills??skillDefaults;
         if(skillDefaults){

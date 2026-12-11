@@ -1102,7 +1102,7 @@ test('troopers entering an empty aimed tile receive ordinary damage and never th
   const r=tacticalBoard();
   r('b.x=7;b.y=7;a.role="제어";const t={side:1,serial:1,x:5,y:3,hp:1000,maxhp:1000,carry:10};state.troops=[t];planAttack(a,{x:4,y:3});t.x=4');
   assert.equal(r('fire()'),'hit');
-  assert.ok(r("a.feedback.text==='명중'&&Math.abs(1000-t.hp-140/6)<1e-8"));
+  assert.ok(r("a.feedback.text==='명중'&&!t.suppressedRound&&Math.abs(1000-t.hp-140/6)<1e-8"));
 });
 
 test('a predicted elite critical does not double collateral firepower damage to an adjacent trooper',()=>{
@@ -1330,13 +1330,40 @@ test('one splash is armored and credited to its gunner, with no repeats, friendl
   const r=tacticalBoard();r("a.role='화력';b.role='돌격';const t=makeCaptain('B07',1,5,3);t.personalPassives=[];t.defense=.5;const ally=makeCaptain('U19',0,3,3);state.captains.push(t,ally);const hp=t.curhp;aim();phaseAction();const h=[];orderedStrike(a,{result:'hit',target:b},b,h,100);settleHits(h)");
   assert.ok(r("h.length===2&&b.hp-b.curhp===100&&hp-t.curhp===12.5&&ally.hp===ally.curhp&&state.passiveMetrics.splash.total===12.5"));
 });
-test('suppression costs one tile next round only, refreshes without stacking, and aid measures missing HP once',()=>{
-  const r=tacticalBoard();r("a.role='제어';b.role='돌격';b.mov=3;aim();phaseAction();const h=[];for(let k=0;k<2;k++)orderedStrike(a,{result:'hit',target:b},b,h,10);settleHits(h)");
-  assert.ok(r("FieldAbilities.stat(b,'mov')===3&&state.passiveMetrics.suppression.count===1"));
-  r("commandStart()");assert.ok(r("FieldAbilities.stat(b,'mov')===2"));
-  r("b.suppressedRound=state.round+1");assert.ok(r("FieldAbilities.stat(b,'mov')===2"));
-  r("commandStart();commandStart();a.role='지원';const friend=makeCaptain('U05',0,2,3);friend.curhp=friend.hp-7;state.captains.push(friend);FieldAbilities.emit('actionEnd',a);friend.curhp-=1;FieldAbilities.emit('actionEnd',a)");
-  assert.ok(r("FieldAbilities.stat(b,'mov')===3&&friend.curhp===friend.hp-1&&state.passiveMetrics.aid.total===7"));
+test('only a control elite prediction critical can suppress the struck elite',()=>{
+  for(const [role,multiplier,predicted,locked] of [
+    ['제어',2,false,false],['제어',1,true,false],['화력',2,true,false],['제어',2,true,true]
+  ]){
+    const r=tacticalBoard();
+    r(`a.role='${role}';state.economy.tactics.predicted=${multiplier};b.role='돌격';
+      if(${predicted})b.x=5;planAttack(a,{x:4,y:3});b.x=4;fire()`);
+    assert.equal(r('b.suppressedRound===state.round+1'),locked);
+  }
+});
+test('suppression immobilizes even a one-tile mover for the next action only',()=>{
+  const r=tacticalBoard();r(`a.role='제어';b.mov=1;b.x=5;planAttack(a,{x:4,y:3});b.x=4;fire();
+    const h=[];orderedStrike(a,{result:'predicted',target:b},b,h,10);settleHits(h)`);
+  assert.ok(r("FieldAbilities.stat(b,'mov')===1&&state.passiveMetrics.suppression.count===1"));
+  r("commandStart();b.activeSkills=['C09','C03','C07']");
+  assert.ok(r("FieldAbilities.stat(b,'mov')===0&&movementRoutes(b).size===1&&!planMove(b,{x:5,y:3})"));
+  r("phaseAction()");
+  assert.ok(r("!FieldAbilities.playerSkill(1,b,{x:5,y:3},'C09')&&!FieldAbilities.playerSkill(1,b,{x:5,y:3},'C03')"));
+  assert.ok(r("FieldAbilities.playerSkill(1,b,b,'C07')"));
+  r("commandStart();phaseAction()");
+  assert.ok(r("FieldAbilities.stat(b,'mov')===1&&FieldAbilities.playerSkill(1,b,{x:5,y:3},'C09')"));
+});
+test('adjacent allies cannot displace a suppressed elite and later criticals can renew the lock',()=>{
+  const r=tacticalBoard();r(`a.role='제어';b.mov=3;b.suppressedRound=state.round+1;commandStart();
+    const ally=makeCaptain('B07',1,5,3);state.captains.push(ally);
+    aim();const plannedIntoSuppressed=planMove(ally,b);ally.route=[tilePosition(b)];phaseAction();stepElites([ally]);
+    const h=[];orderedStrike(a,{result:'predicted',target:b},b,h,10);settleHits(h)`);
+  assert.ok(r("!plannedIntoSuppressed&&b.x===4&&b.y===3&&!b.exchangeLeader&&FieldAbilities.stat(b,'mov')===0"));
+  r("commandStart()");assert.equal(r("FieldAbilities.stat(b,'mov')"),0);
+  r("commandStart()");assert.equal(r("FieldAbilities.stat(b,'mov')"),3);
+});
+test('aid measures missing HP once',()=>{
+  const r=tacticalBoard();r("a.role='지원';const friend=makeCaptain('U05',0,2,3);friend.curhp=friend.hp-7;state.captains.push(friend);FieldAbilities.emit('actionEnd',a);friend.curhp-=1;FieldAbilities.emit('actionEnd',a)");
+  assert.ok(r("friend.curhp===friend.hp-1&&state.passiveMetrics.aid.total===7"));
 });
 test('elite prices in the roster, both hands and recalls use five-corium increments',()=>{
   const r=engine();r('startBase()');

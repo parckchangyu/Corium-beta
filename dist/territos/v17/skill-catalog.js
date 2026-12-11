@@ -10,7 +10,7 @@ const SkillCatalog=(()=>{
     sacrifice:['Sacrifice','방어','보호할 아군과 수호병 모두 적의 사거리 안에 두세요'],
     pursuit:['Pursuit','공격','첫 표적 뒤에 잔여 타격이 닿을 적을 남겨 두세요'],
     splash:['Splash','공격','적 두 기가 붙어 있을 때 사용하세요'],
-    suppression:['Suppression','제어','다음 액션에 거리를 좁히려는 적을 노리세요'],
+    suppression:['Suppression','제어','적 엘리트가 진입할 빈칸을 예측해 사격하세요'],
     aid:['Relief','회복','부상당한 아군 곁에서 액션을 마치세요'],
     cooperation:['Cooperation','강화 방어','아군 엘리트와 인접하게 전선을 세우세요'],
     plunder:['Plunder','공격','광산에서 캐리어로 복귀하는 운반병을 노리세요'],
