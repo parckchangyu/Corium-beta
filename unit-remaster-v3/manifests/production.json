@@ -1825,13 +1825,13 @@
       "id": "U16",
       "name": "쩐 민득",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26461-97cf-7a50-a461-71aeb2f64d10",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26461-97cf-7a50-a461-71aeb2f64d10",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U16_쩐 민득.jpg",
+        "sha256": "a679937d6bd63fb00a4d3e7f4c1a728751a61f9b4941fb180f13c50c36c91449",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -1974,13 +1974,28 @@
       "id": "U17",
       "name": "노라 베넷",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 103,
+            "chin": 247,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 4.972,
+          "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "4c07c217f437ada6036f85100d4a50e06b8db5581b7bb5c41831c95b64231c93",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-03.jpg",
+          "previewSha256": "678bd206b6d0a54794e7f90f741b6facfdb5007419b849b0f253389c9fc5113d",
+          "notes": "머리 뒤의 둥근 곱슬 퍼프, 헬멧 없는 얼굴, 연회색 의료 배낭과 청록색 의료 표식, 전완의 회복 단말을 누르는 손, 허리의 금속 컵을 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -2001,7 +2016,83 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2646d-03da-7726-994d-55d3b09baf93",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.356,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "fe6c5c9127fbd3990fbd4d0c4df812bbc31bfe61e6d69002be620b2bd52ddea4",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-01.jpg",
+            "previewSha256": "dcd1897b7020ad5c41a275703e6f3dca4432e871eb6246b2313e2a26ee260069",
+            "notes": "전완 회복 단말과 의무 배낭을 확인했다. 땋은 머리를 기존 설정의 촘촘한 자연 곱슬 퍼프로 수정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 106,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.167,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "621c3c80a52a5700b5f3a0c476511868739f30302ad76b979dd0976f8483daaa",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-02.jpg",
+            "previewSha256": "973633fffcfcdd2c851d1b1f20bbf9f4433c5d6a1b86374d9048625a9697cf14",
+            "notes": "목덜미 위의 낮은 퍼프와 배낭의 청록색 의료 표식을 확인했다. 신체 비율을 맞추려고 머리 크기를 한 번 더 조정했다."
+          },
+          "inputGenerationId": "01a2646d-03da-7726-994d-55d3b09baf93"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 103,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 4.972,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "4c07c217f437ada6036f85100d4a50e06b8db5581b7bb5c41831c95b64231c93",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U17-review-03.jpg",
+            "previewSha256": "678bd206b6d0a54794e7f90f741b6facfdb5007419b849b0f253389c9fc5113d",
+            "notes": "머리 뒤의 둥근 곱슬 퍼프, 헬멧 없는 얼굴, 연회색 의료 배낭과 청록색 의료 표식, 전완의 회복 단말을 누르는 손, 허리의 금속 컵을 확인했다."
+          },
+          "inputGenerationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe"
+        }
+      ]
     },
     {
       "id": "U18",

@@ -1,0 +1,64 @@
+{
+  "unitId": "U17",
+  "referencePath": "dist/territos/v17/portraits/U17.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Single targeted proportional correction to this very same painted figure of Nora with her natural tight curly low puff and the rectangular grey pack with cyan medic cross. To fit the shared five-head lineup, magnify the entire head (her actual face and skull together, including ears, jaw, eyes and hair) by EXACTLY 4 percent around the base of her neck. The chin stays at the same level above the collar, the skull crown now rises about 6 pixels on a 600x900 print, and the face becomes corresponding slightly wider, to be clearly visible in play. Equivalent visual guide on 600x900: keep chin bottom at y=244, move actual skull crown to y=100, keep lowest sole y=819. Do not add height just to hair. Preserve her Caribbean Canadian adult identity, natural fine coily hair gathered in one short rounded low puff, age 30, slight three-quarter gaze. KEEP everything below the collar and the frame exactly intact: same grey background, natural contact shadow, boots, low warm light, blue field medic uniform, mounted forearm scanner with gloved fingertip, backpack marking, dog tag, metal field cup, no external effects. Same quiet studio, match reference finish, one full-body collectible, with head slightly larger."
+  },
+  "generationId": "01a26470-62a5-7cf3-b68b-0145587250b2",
+  "spentCredits": 375,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "0a546c2d-4c70-4af1-a6bf-372945900da2"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create CORIUM U17 Nora Bennett, one whole hand-painted tabletop miniature matching the FIRST image's EXACT five-head anatomy, sculpt finish, grey backdrop and Union-blue military uniform ensemble. SECOND reference is Nora's original portrait for identity, warm medium-dark brown skin, eyes, face and color only. She is a petite 30-year-old Caribbean Canadian woman and field medic. Heritage expressed through her specific warm, intelligent face; calm unforced expression. Distinctive natural black tightly coiled hair swept back and gathered into ONE compact round curly puff just above the nape, clearly visible beyond her head silhouette on one side in the near-front three-quarter view. Uncovered head, ears visible, no helmet, hat, headband or headset. Slim navy field medic jacket with flat worn cobalt armor panels, metal dog tag and cyan Union insignia. A large cool LIGHT GREY rectangular medic backpack with recognizable latches, ivory band, cyan medical mark and folded rescue sling secured along one edge, visible beyond her shoulders on one side. A compact white-and-blue, softly rounded portable treatment unit with an inset monitor is mounted to ONE forearm, clearly shown in front of the body; the other gloved hand lightly adjusts a control on its housing with elbows relaxed. Make the medical equipment visually dominant. Compact personal sidearm holstered, small metal field cup on strap if it fits. Resting pose, approachable, weight on both feet. Her skull crown to chin should measure one fifth of skull-to-front-boot height, NOT including hair puff. Use the reference's geometry faithfully: in a 600x900 portrait the estimated skull crown is y=105, underside of chin y=248 and lowest boot sole y=820. Hair shape is sculpted outside the bare skull. Natural adult face with miniature proportions and light, capable build. Full boots, no pedestal or floor props, plain continuous matte grey studio, soft contact shadow. All details including equipment and hair physically part of the model, no VFX or particles, no captions."
+      },
+      "generationId": "01a2646d-03da-7726-994d-55d3b09baf93",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2646d-03da-7726-994d-55d3b09baf93"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Refine this exact Nora Bennett medic collectible while keeping her identity, clear face, hands operating the forearm medical scanner, boots, grey medic backpack, cyan shoulder markings and grey studio. Replace the braided rows with NATURAL fine tight afro curls smoothed gently back and tied in ONE small, round, soft coily puff above the nape. The top must be close-fitting fine coily hair, no cornrows, no long thick strands, no divided braids across the skull. Side silhouette of the low puff clearly visible. Enlarge the ANATOMICAL HEAD itself about 6 percent vertically, with the skull crown anchored and her chin moved down slightly, maintaining natural proportions, warm mature adult 30-year-old face. We are locking her to 5.00 anatomical heads tall (exclude hair). At a 600×900 scale aim actual scalp crown y=109, chin y=251, front boot sole y=819. Retain full-body height, boot placement, petite build and grey studio framing. Make the visible side of her light-grey rescue backpack readable at thumbnail scale with a single CYAN medical plus marking on its ivory panel, and keep the small metal cup at her belt. Realistic painted wargame mini, refined forms, no new floating objects, no VFX, no writing, no base."
+      },
+      "generationId": "01a2646f-14fe-7e0d-bf4a-f3862ee9c8fe",
+      "credits": 125
+    }
+  ]
+}
