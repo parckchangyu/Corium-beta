@@ -324,13 +324,13 @@
       "id": "U03",
       "name": "서진혁",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a2637c-2c97-74f2-b824-69d4a4bfcfbc",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a2637c-2c97-74f2-b824-69d4a4bfcfbc",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U03_서진혁.jpg",
+        "sha256": "b33eb4b1933f6fb1b650c43a4b6e1f3aa311a22a16e7567e5d6945c1ee23b347",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
