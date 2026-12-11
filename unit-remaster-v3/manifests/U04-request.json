@@ -1,0 +1,69 @@
+{
+  "unitId": "U04",
+  "referencePath": "dist/territos/v17/portraits/U04.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": [
+      {
+        "assetId": "25027cad-7e23-4c9c-894d-8e4b1b2024f2"
+      },
+      {
+        "generationId": "01a2638b-3376-7022-824a-bd9e4039047a"
+      }
+    ],
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Match the FIRST image's exact pixel placement and five-head anatomy: its hair outline, scalp, chin, collar, pelvis and feet must register exactly over that first layout. Do not use the second image for proportions; the SECOND image is only for the final paint, surface finish and color. Finish the first layout as the single clean studio miniature portrait. Preserve Nadia’s features, S curl, fan radiator, wrist projector, short sidearm, armor and backdrop. Exact same crop, no labels or rulers."
+  },
+  "generationId": "01a2638c-9df8-7ec5-bf6e-6b765245733b",
+  "spentCredits": 375,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "c8c53e4e-c21f-4520-9fc4-7226d49229ad"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create one full-body CORIUM Union miniature of Nadia Nour, U04. Use reference ONE for precise FIVE-head anatomy, camera/framing, hand-painted navy and gunmetal armor surface, blue insignia and grey studio background only. Use reference TWO for Nadia's facial identity only. In a 600x900 view preserve the first reference's exact overall crown/chin/near sole registration at y=110, 251, 816; crown to chin is one fifth of crown to soles, excluding hairstyle, do not elongate the legs. A tall robust 37-year-old Lebanese woman, light olive skin, hazel green-brown eyes, angular cheekbones, determined and observant. BARE HEAD: short glossy black waves cut above both ears with one distinct soft S curl on one side of the exposed forehead. No helmet or headgear anywhere. Her outline is distinctive: across her upper back is a single fan-shaped cooling radiator, three to five thick blunt cooling fins fanning OUT to the sides behind her shoulders, below the head, industrial and compact. Rounded convex bomb-suit breastplate, insulated shoulder flanges and short overlapping blast apron. Right hand carries one short simple science-fantasy defense sidearm pointed down, other forearm has a small cyan projector lens that marks evacuation routes. Simple readable shapes, not a long gun; make the back radiator, hair and wrist lens clearly visible. Small cyan Union rank bars, modest metal dog tag. Natural low A-pose with clear space between arms and torso, full uncluttered near-frontal mild three-quarter view, one subject on grey floor at reference scale, head and both boots visible. No captions, frames, cutaways, diagrams or measurement graphics."
+      },
+      "generationId": "01a2638a-0394-7247-bb32-f36b6762dae4",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2638a-0394-7247-bb32-f36b6762dae4"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Fine-tune Nadia’s miniature proportions and the bomb-disposal armor only. Enlarge her entire head (including face and short waves) about 5% with the crown pinned in place; lower her chin by about seven pixels on a 600×900 preview while keeping boots fixed. At that scale aim for anatomical scalp crown y=112, chin y=253, boots y=818, exactly five head lengths. For her distinctive bomb suit, replace the rectangular bars behind her shoulders with a compact single FAN of broad overlapping ribbed blue-metal heat-sink vanes sharing a rounded hub behind the neck; the vanes should read as a radiator, safely below her head. Add a short two-panel blast apron over the upper thighs. Preserve her face, identity, hair curl, head uncovered, paint, palette, hands, simple pistol, wrist projector, dog tag, studio lighting, pose and framing; one clean figure."
+      },
+      "generationId": "01a2638b-3376-7022-824a-bd9e4039047a",
+      "credits": 125
+    }
+  ]
+}

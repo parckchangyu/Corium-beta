@@ -423,13 +423,28 @@
       "id": "U04",
       "name": "나디아 누르",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a2638c-9df8-7ec5-bf6e-6b765245733b",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 109,
+            "chin": 249,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.071,
+          "measurement": "600×900 검수본에서 웨이브 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "77851b3692df181ade4536ffd96310587f8555716a4c7b762560dbb477b2c874",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U04-review-03.jpg",
+          "previewSha256": "e0ac38fb3fb89e3bea2ba3e73e1cc44a512fb2418d2f31fdf02c1c2d80e15ac9",
+          "notes": "맨머리의 짧은 검은 S컬, 부채꼴 방열판, 손목 투사기와 짧은 사격 무기를 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -450,7 +465,83 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2638a-0394-7247-bb32-f36b6762dae4",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.237,
+            "measurement": "600×900 검수본에서 웨이브 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "751d7ececb99282a23a017bc8cfee153d491d9020622af41f05d5b66bd9ba8e2",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U04-review-01.jpg",
+            "previewSha256": "d2632c2c02729a8c53a3b6531382ddd6be18928d324595ee92aed01ae6ef3106",
+            "notes": "정수리 기준 5등신 범위를 넘어 머리 비율을 다시 요청했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2638b-3376-7022-824a-bd9e4039047a",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.237,
+            "measurement": "600×900 검수본에서 웨이브 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "4b0d596f55c89ec87a1630034c8fa256278e8975d013a5570d28f82de9719451",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U04-review-02.jpg",
+            "previewSha256": "0d76d1873e6ef1e284274580756bf456808958ad1c152e03d333534be79d2b68",
+            "notes": "부채꼴 방열판과 짧은 방폭 앞가리개를 확인했다. 머리 비율 보정을 위해 위치 기준도를 사용했다."
+          },
+          "inputGenerationId": "01a2638a-0394-7247-bb32-f36b6762dae4"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2638c-9df8-7ec5-bf6e-6b765245733b",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 109,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.071,
+            "measurement": "600×900 검수본에서 웨이브 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "77851b3692df181ade4536ffd96310587f8555716a4c7b762560dbb477b2c874",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U04-review-03.jpg",
+            "previewSha256": "e0ac38fb3fb89e3bea2ba3e73e1cc44a512fb2418d2f31fdf02c1c2d80e15ac9",
+            "notes": "맨머리의 짧은 검은 S컬, 부채꼴 방열판, 손목 투사기와 짧은 사격 무기를 확인했다."
+          },
+          "inputGenerationId": "01a2638b-3376-7022-824a-bd9e4039047a"
+        }
+      ]
     },
     {
       "id": "U05",
