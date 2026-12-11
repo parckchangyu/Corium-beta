@@ -5,7 +5,7 @@
 | ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
 |---|---|---|---|---|
 | U01 | 존 머서 | CONCEPT_APPROVED | 01a2631c-7425-7ce9-8e73-22ad4e7137bc | — |
-| U02 | 아다 오코예 | NOT_STARTED | — | — |
+| U02 | 아다 오코예 | CONCEPT_REVIEW | — | — |
 | U03 | 서진혁 | NOT_STARTED | — | — |
 | U04 | 나디아 누르 | NOT_STARTED | — | — |
 | U05 | 루카스 리마 | NOT_STARTED | — | — |

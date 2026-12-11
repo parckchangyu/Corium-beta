@@ -225,13 +225,28 @@
       "id": "U02",
       "name": "아다 오코예",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a2634a-d9bb-7c8a-b392-8f61a6ee7460",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 104,
+            "chin": 247,
+            "sole": 817
+          },
+          "bodyHeadsEstimate": 4.986,
+          "measurement": "600×900 검수본에서 촘촘한 코일 머리 안쪽 추정 정수리, 턱 아래, 가까운 발의 바닥을 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "2681c342a8546e4fe8e4ade072e1f0adfb4f2b453ebfeda32cfce89d5e7c6041",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U02-review-02.jpg",
+          "previewSha256": "f5525754eab511939a5fed93c4f0198b14888ecc8dcfc4d44359e7dce1ac4fbb",
+          "notes": "왼팔 소형 방패 일체형 방호 투사기, 오른손 충격봉, 맨머리와 짧은 곱슬을 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -252,7 +267,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26349-b292-7c37-893e-334133953ae6",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 104,
+              "chin": 247,
+              "sole": 817
+            },
+            "bodyHeadsEstimate": 4.986,
+            "measurement": "600×900 검수본에서 촘촘한 코일 머리 안쪽 추정 정수리, 턱 아래, 가까운 발의 바닥을 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "fab96fb11bf36104008ba69bc65ab641ec7553e1ee9fd071d2e3c5bb22540926",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U02-review-01.jpg",
+            "previewSha256": "f565ec62f259e70d09fb255ee98e50a0af3e5c348e6320a6a5590cb46564ef27",
+            "notes": "머서와 비슷해 보이는 중장갑을 줄이고 기동 호위용 장비가 보이도록 수정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2634a-d9bb-7c8a-b392-8f61a6ee7460",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 104,
+              "chin": 247,
+              "sole": 817
+            },
+            "bodyHeadsEstimate": 4.986,
+            "measurement": "600×900 검수본에서 촘촘한 코일 머리 안쪽 추정 정수리, 턱 아래, 가까운 발의 바닥을 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "2681c342a8546e4fe8e4ade072e1f0adfb4f2b453ebfeda32cfce89d5e7c6041",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U02-review-02.jpg",
+            "previewSha256": "f5525754eab511939a5fed93c4f0198b14888ecc8dcfc4d44359e7dce1ac4fbb",
+            "notes": "왼팔 소형 방패 일체형 방호 투사기, 오른손 충격봉, 맨머리와 짧은 곱슬을 확인했다."
+          },
+          "inputGenerationId": "01a26349-b292-7c37-893e-334133953ae6"
+        }
+      ]
     },
     {
       "id": "U03",

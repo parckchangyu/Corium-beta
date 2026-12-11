@@ -1,0 +1,46 @@
+{
+  "unitId": "U02",
+  "referencePath": "dist/territos/v17/portraits/U02.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a26349-b292-7c37-893e-334133953ae6"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Refine only Ada's armor and left forearm equipment to match her mobile escort role. Give her compact single-layer curved shoulder caps, shorter split hip plates above flexible dark thigh fabric, and slimmer articulated greaves; let her athletic frame read clearly. Replace the long upright shield with a compact horizontal oval buckler strapped lengthwise directly on her left forearm, integrated into a broad forearm projector with a small front-facing amber emitter and two small cyan escort-signal lamps on the rim. Show the whole rectangular projector housing. Keep her existing face, short bare black coils, deep brown skin, five-head anatomy, all joints and feet at the same positions, belt dog tag, navy and gunmetal faction colors, right-hand shock baton, camera, paint and studio lighting. Single full body image."
+  },
+  "generationId": "01a2634a-d9bb-7c8a-b392-8f61a6ee7460",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "b2be3cf0-0ddc-44e0-8f53-6550e1b76518"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create the next CORIUM Union miniature in the same studio lineup. Reference ONE gives the exact five-head anatomical body proportions, camera framing, navy painted armor materials and gray backdrop. Reference TWO identifies Ada Okoye's face and her forearm projector; remove its headgear. Show ONLY Ada Okoye, a 33-year-old Nigerian Igbo woman with deep brown skin, deep brown eyes, the focused brows of reference two, and a close rounded halo of short tight black coils. Show the hair and ears fully bare. Athletic mobile escort, compact fitted torso armor and short overlapping hip plates for agile movement. Broad low shield projector attached flush to the left forearm, integrated compact buckler and an amber emitter visible on the front, two small cyan signaling lamps; right hand carries one short standard shock baton. No tall riot shield. Distinctly feminine mature identity and build, visibly distinct from the male reference. Navy and gunmetal with cyan Union ID strips and a dog tag. Reproduce the first reference's crown, chin and boot sole levels (roughly y111, 252 and 817 on the 600x900 preview): 5 head heights from anatomical crown to sole, excluding hair. Near-frontal upright relaxed narrow A-pose with all arms, hands, feet, weapon and equipment visible. Detailed matte hand-painted wargame sculpt, uniform soft studio light, neutral gray ground, full figure centered, no words, pedestal, FX, or other figures."
+      },
+      "generationId": "01a26349-b292-7c37-893e-334133953ae6",
+      "credits": 125
+    }
+  ]
+}
