@@ -1,0 +1,87 @@
+{
+  "unitId": "U09",
+  "referencePath": "dist/territos/v17/portraits/U09.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a263ad-1943-71d8-8b97-22c8021a62ab"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Remove the round display base beneath Clara's boots. Replace only that disc with a continuation of the existing flat grey studio floor and a soft contact shadow at each sole. Her boots stand directly on the grey floor. Keep all pixels of the figure, exact head and body proportions, boot locations, rifle, crop, paint and backdrop identical."
+  },
+  "generationId": "01a263ad-cec3-7082-bc9a-5eb408758688",
+  "spentCredits": 500,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "c6fea6ca-15df-4f5a-9327-8774e4a75dbd"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create CORIUM Union character U09 Clara Wolf as a single full-body hand-painted tabletop game miniature. The first reference is for exact FIVE-head scale, camera, matte materials, blue faction palette, lighting and neutral grey studio floor only. The second reference is her original facial identity. She is a 32-year-old German woman, warm fair skin, grey eyes, slim build and narrow shoulders. Bare head and completely visible hair: neat center part in dark chocolate brown straight hair gathered at the NAPE into a modest low ponytail, a few straight locks visible beside jaw. No helmet, cap, goggles or head wrap. Quiet observant expression. Distinct light marksman's uniform: narrow overlapping navy chest guard, a short asymmetrical field cape that clears the hair and hands, slim flexible trousers, light boots, cyan Union stripes. A small worn observation notebook in a hip pocket. She carries a single long fictional futuristic precision rifle, tiny observation optic on the rifle, a folded stand shown as one compact attached shape, graceful long straight profile. Carry it low at rest across her side; show both hands and complete ends of the prop. Focus on whole figure design and painted materials. One mild three-quarter near-frontal view on plain grey. Keep compact limbs and enlarged head as in reference: at 600x900 scale anatomical crown about y=108, chin y=250, near boot sole y=818. Head without hair is one-fifth of standing height, so the human skull must be 142 pixels crown to chin. No graphics, text, extra character, pedestal or alternate views."
+      },
+      "generationId": "01a263aa-678d-7a4d-a5dc-b13a087f9736",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "assetId": "7d9a72d9-11de-479d-81a2-9e26c2f33827"
+          },
+          {
+            "generationId": "01a263aa-678d-7a4d-a5dc-b13a087f9736"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Refine only Clara's anatomy to a FIVE-HEAD miniature. Use first input as the anatomy and framing template, and second only for painted finish. In the 600x900 view aim for the scalp beneath her center part y=104 and underside of chin y=247, while preserving sole y=819. Her anatomical head should be 1/5 whole figure height. Preserve her exact face, low ponytail, asymmetric cape, single fictional precision rifle and studio pose and materials; no graphics or rulers."
+      },
+      "generationId": "01a263ab-b95b-772b-b3df-497b452ee03f",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "assetId": "48e830b7-24b7-477a-bc7c-0865f1d818dd"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Cleanly render this single exact five-head character layout as the final painted miniature. Trace the full silhouette and existing pixel registration faithfully: head, hair, face, shoulders, center, feet and weapon remain exactly the size and position shown. Keep the smooth grey backdrop and existing surface treatment. No redesign, text or added elements."
+      },
+      "generationId": "01a263ad-1943-71d8-8b97-22c8021a62ab",
+      "credits": 125
+    }
+  ]
+}

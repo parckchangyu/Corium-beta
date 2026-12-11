@@ -982,13 +982,28 @@
       "id": "U09",
       "name": "클라라 볼프",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a263ad-cec3-7082-bc9a-5eb408758688",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 104,
+            "chin": 247,
+            "sole": 820
+          },
+          "bodyHeadsEstimate": 5.007,
+          "measurement": "600×900 검수본에서 가운데 가르마 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "04c713d96610212d82946671c373b12bd3872a21d89e5c2c941cc623474784bd",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U09-review-04.jpg",
+          "previewSha256": "224379f83e235087231741c7f22d94340b6591771acc70b04c12c93879adc811",
+          "notes": "가운데 가르마와 낮게 묶은 짙은 갈색 머리, 소형 관측 렌즈가 달린 긴 소총, 받침대 없는 양쪽 군화와 배경을 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1009,7 +1024,108 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263aa-678d-7a4d-a5dc-b13a087f9736",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 107,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.197,
+            "measurement": "600×900 검수본에서 가운데 가르마 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "21e4fb273fe0ea02f35a89dbe943b48cb1cb3b6b65469a47b7d3962453213bea",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U09-review-01.jpg",
+            "previewSha256": "edbbf3a319627931399c366fd9f35d283e99d193f8523974826e17bd7c8839c6",
+            "notes": "낮게 묶은 짙은 갈색 머리와 정밀 소총을 확인했다. 머리 비율을 조정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263ab-b95b-772b-b3df-497b452ee03f",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 107,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.197,
+            "measurement": "600×900 검수본에서 가운데 가르마 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "ce0d2b0f9fa1f3286a270d28afbf3074de995a85ffd6b635984213f63dc49240",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U09-review-02.jpg",
+            "previewSha256": "02eeff52c77f8e60702e2c11d971beb4352e0db847448c3485b8f1e05d1166dd",
+            "notes": "첫 보정에서 정수리와 턱 사이의 비율 변화가 작아 별도 위치 기준도를 반영했다."
+          },
+          "inputGenerationId": "01a263aa-678d-7a4d-a5dc-b13a087f9736"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263ad-1943-71d8-8b97-22c8021a62ab",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 104,
+              "chin": 247,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.007,
+            "measurement": "600×900 검수본에서 가운데 가르마 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "7a310fb1b1ebe362057f912da802718f1ad0c90907b189b57cc796c9f8bace42",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U09-review-03.jpg",
+            "previewSha256": "ed52b63be8fcd29f3cdd9d5bf030048a94eec0ae47c111273f6fe848aa00f45d",
+            "notes": "5등신 비율이 기준 안에 들어왔다. 바닥에 생성된 받침대 제거를 요청했다."
+          },
+          "inputGenerationId": "01a263ab-b95b-772b-b3df-497b452ee03f"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263ad-cec3-7082-bc9a-5eb408758688",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 104,
+              "chin": 247,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.007,
+            "measurement": "600×900 검수본에서 가운데 가르마 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "04c713d96610212d82946671c373b12bd3872a21d89e5c2c941cc623474784bd",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U09-review-04.jpg",
+            "previewSha256": "224379f83e235087231741c7f22d94340b6591771acc70b04c12c93879adc811",
+            "notes": "가운데 가르마와 낮게 묶은 짙은 갈색 머리, 소형 관측 렌즈가 달린 긴 소총, 받침대 없는 양쪽 군화와 배경을 확인했다."
+          },
+          "inputGenerationId": "01a263ad-1943-71d8-8b97-22c8021a62ab"
+        }
+      ]
     },
     {
       "id": "U10",
