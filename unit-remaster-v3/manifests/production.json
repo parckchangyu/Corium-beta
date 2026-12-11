@@ -2148,13 +2148,13 @@
       "id": "U18",
       "name": "엘리 아사레",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a2647e-91a6-7873-b083-c4a94bb4753d",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a2647e-91a6-7873-b083-c4a94bb4753d",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U18_엘리 아사레.jpg",
+        "sha256": "1c436bd191b84ab6f204d4f7f520e85ac245bf07d12bb4b0e3bf1b09e22e7379",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -2222,13 +2222,28 @@
       "id": "U19",
       "name": "마르타 노박",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a26484-dec5-7936-83be-d25d1cc16fe0",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 106,
+            "chin": 247,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.057,
+          "measurement": "600×900 검수본에서 픽시컷 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "80875fdb1c10bde8bd1137e70f07482d425368aacb0448b6ca069a5ca1fb73d5",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U19-review-01.jpg",
+          "previewSha256": "a00c0e2d79ada6332599aaad332956c692228107424d28b03f5ca36053a4a4c6",
+          "notes": "은회색 픽시컷의 짧은 옆머리와 층진 윗머리, 한쪽 어깨 위로 접은 집게형 작업 팔, 양손 진단 단말, 가슴에 꽂은 스패너를 확인했다. 정수리는 머리카락 안쪽으로 추정하고 작업 팔은 신장에서 제외했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -2249,7 +2264,33 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26484-dec5-7936-83be-d25d1cc16fe0",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 106,
+              "chin": 247,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.057,
+            "measurement": "600×900 검수본에서 픽시컷 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "80875fdb1c10bde8bd1137e70f07482d425368aacb0448b6ca069a5ca1fb73d5",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U19-review-01.jpg",
+            "previewSha256": "a00c0e2d79ada6332599aaad332956c692228107424d28b03f5ca36053a4a4c6",
+            "notes": "은회색 픽시컷의 짧은 옆머리와 층진 윗머리, 한쪽 어깨 위로 접은 집게형 작업 팔, 양손 진단 단말, 가슴에 꽂은 스패너를 확인했다. 정수리는 머리카락 안쪽으로 추정하고 작업 팔은 신장에서 제외했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        }
+      ]
     },
     {
       "id": "U20",
