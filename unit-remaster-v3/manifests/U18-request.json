@@ -1,0 +1,27 @@
+{
+  "unitId": "U18",
+  "referencePath": "dist/territos/v17/portraits/U18.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": [
+      {
+        "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+      },
+      {
+        "assetId": "201fbca1-d8cc-4c96-a923-10cdd3275339"
+      }
+    ],
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "CORIUM U18 Eli Asare full body painted wargame miniature. Reference one sets EXACT FIVE anatomical heads body height, Union livery, neutral grey studio. Second gives face identity. Slim wiry 45-year-old Ghanaian man of Akan background, deep rich brown skin, very closely clipped fine black coils exposing full scalp outline, distinct closely trimmed SILVER-grey beard around mouth and chin, thoughtful dark eyes. Bare head no helmet. Proud upright stance. A single narrow tall vertical navy battery pack rises above one shoulder, recessed teal charge indicator, strong silhouette. One palm lightly checks the battery module at shoulder height, other hand carries a short broad shield projector low at hip, compact carbine slung. Heavy power service gloves, light Union blue armor over worn grey-blue utility jacket, cyan insignia and metal dog tag. No actual energy shields, glowing trails, FX or ground props. Full boots, natural hand positions, hand-painted resin, one person only. Body anatomical skull crown to chin exactly a fifth of skull to nearer sole; landmarks on a 600x900 frame: scalp y=105, jaw y=248, nearer boot sole y=820. Plain studio, no stand, no letters."
+  },
+  "generationId": "01a2647e-91a6-7873-b083-c4a94bb4753d",
+  "spentCredits": 125,
+  "priorRequests": []
+}

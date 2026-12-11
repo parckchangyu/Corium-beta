@@ -1974,13 +1974,13 @@
       "id": "U17",
       "name": "노라 베넷",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26479-02e3-76ce-93c7-5335ca64eecb",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26479-02e3-76ce-93c7-5335ca64eecb",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U17_노라 베넷.jpg",
+        "sha256": "6f854befe9ab7314a40faebd5f494f38c979f9b7a5beb1cb568e6fe12cc975fb",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -2148,13 +2148,28 @@
       "id": "U18",
       "name": "엘리 아사레",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a2647e-91a6-7873-b083-c4a94bb4753d",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 110,
+            "chin": 251,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.028,
+          "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "1c436bd191b84ab6f204d4f7f520e85ac245bf07d12bb4b0e3bf1b09e22e7379",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U18-review-01.jpg",
+          "previewSha256": "4a7d9cbbfef208140e545f2547e5a0379d5cc8f74d00c7c4ee48361def095d28",
+          "notes": "짧게 깎은 잔곱슬과 회색 수염, 어깨 위로 솟은 세로 축전기 하나, 허리 옆의 보호막 투사기와 멜빵에 걸린 카빈을 확인했다. 정수리와 턱은 잔곱슬과 수염 안쪽으로 추정했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -2175,7 +2190,33 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2647e-91a6-7873-b083-c4a94bb4753d",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 251,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.028,
+            "measurement": "600×900 검수본에서 곱슬머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "1c436bd191b84ab6f204d4f7f520e85ac245bf07d12bb4b0e3bf1b09e22e7379",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U18-review-01.jpg",
+            "previewSha256": "4a7d9cbbfef208140e545f2547e5a0379d5cc8f74d00c7c4ee48361def095d28",
+            "notes": "짧게 깎은 잔곱슬과 회색 수염, 어깨 위로 솟은 세로 축전기 하나, 허리 옆의 보호막 투사기와 멜빵에 걸린 카빈을 확인했다. 정수리와 턱은 잔곱슬과 수염 안쪽으로 추정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        }
+      ]
     },
     {
       "id": "U19",
