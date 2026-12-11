@@ -1577,13 +1577,28 @@
       "id": "U14",
       "name": "파리드 아민",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a263d2-908b-7ebc-a209-8545eb5e7cec",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 110,
+            "chin": 250,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.064,
+          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 수염 안쪽 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "66b7d187dd48c65915f1df98de2d6abda6230a0beddef5fd3ebc8c1e94a7307c",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-02.jpg",
+          "previewSha256": "e862bcdbe9d9fc01c36ebc80d91a9e7076add8e48466f18cc5f4b780d47283a7",
+          "notes": "거칠게 자른 짧은 반백 머리, 회색 섞인 수염, 한쪽 어깨의 U자 코일, 두꺼운 장갑으로 받친 자기 소거기와 허리 권총집을 확인했다. 코일은 키에 포함하지 않았다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1604,7 +1619,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263d1-3634-7d0c-9a75-8c20d3d59da2",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 111,
+              "chin": 250,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.094,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 수염 안쪽 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "b2a4bed6badaf2971b5846da4e818166de78be0ddf0428e3b9eb26415e959051",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-01.jpg",
+            "previewSha256": "2d01ca40690e93f2dc579a5b9b109fc3fca13716d87cb30724882e67b8ccfe79",
+            "notes": "양손 작업 장갑과 자기 소거기를 확인했다. 호스처럼 보이는 어깨 장치를 양 끝이 열린 U자 코일로 수정하고 머리를 더 짧게 다듬었다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263d2-908b-7ebc-a209-8545eb5e7cec",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 250,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 수염 안쪽 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "66b7d187dd48c65915f1df98de2d6abda6230a0beddef5fd3ebc8c1e94a7307c",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-02.jpg",
+            "previewSha256": "e862bcdbe9d9fc01c36ebc80d91a9e7076add8e48466f18cc5f4b780d47283a7",
+            "notes": "거칠게 자른 짧은 반백 머리, 회색 섞인 수염, 한쪽 어깨의 U자 코일, 두꺼운 장갑으로 받친 자기 소거기와 허리 권총집을 확인했다. 코일은 키에 포함하지 않았다."
+          },
+          "inputGenerationId": "01a263d1-3634-7d0c-9a75-8c20d3d59da2"
+        }
+      ]
     },
     {
       "id": "U15",

@@ -1,0 +1,46 @@
+{
+  "unitId": "U14",
+  "referencePath": "dist/territos/v17/portraits/U14.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a263d1-3634-7d0c-9a75-8c20d3d59da2"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Refine Farid's personality and the visual identity of his equipment. Replace the curved copper hose over his shoulder with ONE unmistakable rigid open-topped U-shaped electromagnetic game prop: two short squared navy uprights joined by a curved bottom, amber copper bands low on the casing and cool cyan inner tips. Like a large horseshoe standing on a shoulder bracket, top clearly open to the grey background. Give the handheld square unit a readable flat face with the same cyan U insignia and a small analog-style amber gauge; lower it a little for a comfortable waist-height two-handed hold. Shorten and roughen the combed-back hairstyle to a low, broadly cropped salt-and-pepper crew cut, with some uneven grey texture across the top; keep his short grey beard, mature olive face, bare head and natural expression. Keep face size, skull crown, chin, boots, steady five-head body proportions, faction armor and flat grey stage. One full body, no pedestal or lettering."
+  },
+  "generationId": "01a263d2-908b-7ebc-a209-8545eb5e7cec",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "27058b37-472c-4d56-80b8-0f7b40d962f6"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Make one clean full-body miniature of U14 Farid Amin for CORIUM. FIRST reference anchors the exactly five-head-tall anatomy, hand-painted finish, Union colors, scale and flat grey studio floor. SECOND reference identifies Farid's original face. 46-year-old Iranian male field technician with a broad solid build, medium olive skin, brown eyes, roughly cropped short salt-and-pepper hair with a low flat-topped silhouette, grey threaded through a short beard. No helmet or headgear, show his salt-and-pepper temples clearly. Warm, quietly amused eyes. The technician carries one chunky FICTIONAL magnetic nullifier device as a sculpted square instrument, single big U-shaped open horseshoe coil arch on ONE shoulder with its own contained blue glow, simpler low insulated cap and bracket opposite. Chunky dark protective work gloves, a securely holstered small sidearm on his belt, broad slightly worn navy insulated work jacket with blue plate inserts, a small service tag, cyan Union bars. Let the main device rest at belt height supported naturally by both hands, do not cover the face. His silhouette should be clear at thumbnail scale: one bright U-shaped shoulder coil against the grey and broad worker's gloves. Closed power housing on back, no exposed electronics, engineering diagrams or captions. A compact five-head body: on a 600x900 composition scalp crown y=105, chin y=248, front sole y=820. Keep his anatomical head a FULL fifth of his body excluding the short hair, beard and shoulder equipment. Reference scale and mature face, one frontal slight 3/4 studio view, soft clean flat grey ground beneath BOTH boots, no pedestal or stand, one subject."
+      },
+      "generationId": "01a263d1-3634-7d0c-9a75-8c20d3d59da2",
+      "credits": 125
+    }
+  ]
+}

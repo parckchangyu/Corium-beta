@@ -17,7 +17,7 @@
 | U11 | 린 메이전 | CONCEPT_APPROVED | 01a263b9-c0f6-7ba9-919d-27bc05d7163e | — |
 | U12 | 사미르 알리 | CONCEPT_APPROVED | 01a263bf-6a83-7ae2-afc4-921a295a0f11 | — |
 | U13 | 니아 키마니 | CONCEPT_APPROVED | 01a263c7-5dcb-7fe8-b509-c8c24798d304 | — |
-| U14 | 파리드 아민 | NOT_STARTED | — | — |
+| U14 | 파리드 아민 | CONCEPT_REVIEW | — | — |
 | U15 | 알마 세라노 | NOT_STARTED | — | — |
 | U16 | 쩐 민득 | NOT_STARTED | — | — |
 | U17 | 노라 베넷 | NOT_STARTED | — | — |
