@@ -2224,7 +2224,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a26484-dec5-7936-83be-d25d1cc16fe0",
+        "generationId": "01a26487-6ecd-741a-8e4d-af2a49c141d2",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -2232,17 +2232,17 @@
         "review": {
           "targetHeads": 5,
           "landmarksY": {
-            "crown": 106,
-            "chin": 247,
+            "crown": 105,
+            "chin": 246,
             "sole": 819
           },
-          "bodyHeadsEstimate": 5.057,
+          "bodyHeadsEstimate": 5.064,
           "measurement": "600×900 검수본에서 픽시컷 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "80875fdb1c10bde8bd1137e70f07482d425368aacb0448b6ca069a5ca1fb73d5",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U19-review-01.jpg",
-          "previewSha256": "a00c0e2d79ada6332599aaad332956c692228107424d28b03f5ca36053a4a4c6",
-          "notes": "은회색 픽시컷의 짧은 옆머리와 층진 윗머리, 한쪽 어깨 위로 접은 집게형 작업 팔, 양손 진단 단말, 가슴에 꽂은 스패너를 확인했다. 정수리는 머리카락 안쪽으로 추정하고 작업 팔은 신장에서 제외했다."
+          "candidateSha256": "60aeacbc4523965840d3e0a03dd9740767873c759142d55874babafedf44c1af",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U19-review-02.jpg",
+          "previewSha256": "21a2529609fb0b33cea396b246ba81e494215dbc6a537a756d23926bbad3f31e",
+          "notes": "29세 설정에 맞춰 눈가와 볼, 턱선을 수정했다. 옆머리를 짧게 친 은회색 염색 픽시컷, 파란 눈, 단단한 체형, 어깨의 접이식 정비 팔과 양손 진단 단말을 확인했다. 머리카락을 제외한 정수리는 추정값이다."
         }
       },
       "model": {
@@ -2289,6 +2289,31 @@
             "notes": "은회색 픽시컷의 짧은 옆머리와 층진 윗머리, 한쪽 어깨 위로 접은 집게형 작업 팔, 양손 진단 단말, 가슴에 꽂은 스패너를 확인했다. 정수리는 머리카락 안쪽으로 추정하고 작업 팔은 신장에서 제외했다."
           },
           "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26487-6ecd-741a-8e4d-af2a49c141d2",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a26484-dec5-7936-83be-d25d1cc16fe0",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 105,
+              "chin": 246,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 픽시컷 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "60aeacbc4523965840d3e0a03dd9740767873c759142d55874babafedf44c1af",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U19-review-02.jpg",
+            "previewSha256": "21a2529609fb0b33cea396b246ba81e494215dbc6a537a756d23926bbad3f31e",
+            "notes": "29세 설정에 맞춰 눈가와 볼, 턱선을 수정했다. 옆머리를 짧게 친 은회색 염색 픽시컷, 파란 눈, 단단한 체형, 어깨의 접이식 정비 팔과 양손 진단 단말을 확인했다. 머리카락을 제외한 정수리는 추정값이다."
+          }
         }
       ]
     },
