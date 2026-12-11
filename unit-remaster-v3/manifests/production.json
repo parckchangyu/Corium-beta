@@ -1255,13 +1255,28 @@
       "id": "U11",
       "name": "린 메이전",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a263b9-c0f6-7ba9-919d-27bc05d7163e",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 105,
+            "chin": 248,
+            "sole": 820
+          },
+          "bodyHeadsEstimate": 5.0,
+          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "77dca3f87cf318110454b6e501c67f86bd32c545a9b9281cdeadc395eba72837",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U11-review-02.jpg",
+          "previewSha256": "0100b1158a615c5bcfdc26ae66b9138c5a7b2087449350d3a5e0e21622b4f6cb",
+          "notes": "짧은 흑갈색 가르마와 맨머리, 양손 조준 단말, 등 위의 단일 포신, 허리 프레임과 받침대 없는 양발을 확인했다. 포신 높이는 비율 산정에서 제외했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1282,7 +1297,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263b8-3252-78bb-b51e-452f8c489d8b",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 109,
+              "chin": 244,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.259,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": false,
+            "candidateSha256": "a5822f7ae5e6ea5850e650005b280452698c0bef5dfe6e667d000e24ba7fe0b0",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U11-review-01.jpg",
+            "previewSha256": "19d06af82b2dbf8cb492c0d2956b5f993958e8f0d76b249117e452f75deeeeae",
+            "notes": "짧은 가르마와 단일 등 포신, 양손 단말을 확인했다. 머리 비율과 허리 프레임의 실루엣을 조정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263b9-c0f6-7ba9-919d-27bc05d7163e",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 105,
+              "chin": 248,
+              "sole": 820
+            },
+            "bodyHeadsEstimate": 5.0,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "77dca3f87cf318110454b6e501c67f86bd32c545a9b9281cdeadc395eba72837",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U11-review-02.jpg",
+            "previewSha256": "0100b1158a615c5bcfdc26ae66b9138c5a7b2087449350d3a5e0e21622b4f6cb",
+            "notes": "짧은 흑갈색 가르마와 맨머리, 양손 조준 단말, 등 위의 단일 포신, 허리 프레임과 받침대 없는 양발을 확인했다. 포신 높이는 비율 산정에서 제외했다."
+          },
+          "inputGenerationId": "01a263b8-3252-78bb-b51e-452f8c489d8b"
+        }
+      ]
     },
     {
       "id": "U12",

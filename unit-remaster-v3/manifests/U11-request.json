@@ -1,0 +1,46 @@
+{
+  "unitId": "U11",
+  "referencePath": "dist/territos/v17/portraits/U11.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "assetId": "233ec194-4f89-4881-a0ac-99ec0060f9a4"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Keep the five-head geometry in this exact layout. Match face, hair, chin, boots and joints to the same positions in the input. She is a 35-year-old Taiwanese character with a cropped dark side-part, exactly one field artillery tube on her back and a two-hand control slate. Give her hip support a distinct broad squared integral band behind the belt pouches, a few small cyan Union markings. Preserve her features, single tube, pose and painted materials. Plain flat continuous grey studio floor directly underneath the feet; preserve the original grey background. No platform, no pedestal, no base, no text, no diagrams. One full-body front three-quarter illustration."
+  },
+  "generationId": "01a263b9-c0f6-7ba9-919d-27bc05d7163e",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "8f734370-d201-42bb-a70a-ddc3b7228939"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Create one clean full-body painted CORIUM Union tabletop game character U11 Lin Meizhen, a 35-year-old Taiwanese woman. FIRST image gives precise FIVE-head anatomical scale, lineup camera, grey studio floor, painted materials and navy faction colors only. SECOND gives her original identity; where the reference differs, use the canonical age 35 with the appearance below. Calm steady dark brown eyes, warm beige skin, compact sturdy build. Bare head. Distinct cropped dark brown-black hair above both ears with a clear off-centre side part, one thin tapered lock brushed across the forehead; short side and nape, no bob, bun, long hair, helmet or headset. Quiet experienced demeanor, adult facial planes, natural skin. Her fixed artillery role reads through the asymmetric outline of ONE single stylized science-fiction cannon tube fitted to her BACK field pack, extending well above her right shoulder, angled slightly outboard so it clears her face; whole top and bottom of the figure fit within the picture. Character art only. Both hands visibly hold a small rugged map control slate at lower chest, with a few muted map symbols. Wide armored belt frame around her hips, compact angular breastplate and small layered shoulder protection, cool navy, gunmetal and restrained cyan Union rank bars. No other weapon or detached barrel. Rounded shoulders, steady grounded stance. Make her head a FULL fifth of the figure height: in a 600x900 preview anatomical crown beneath short hair y=105, chin y=249, nearest boot sole y=819. That means 144 pixels of head, 714 of standing height; ignore the back tube when measuring height. Matte painted miniature, restrained near-front three-quarter view, neutral grey flat floor directly under both boots, no circular pedestal, lettering, borders or multiple views."
+      },
+      "generationId": "01a263b8-3252-78bb-b51e-452f8c489d8b",
+      "credits": 125
+    }
+  ]
+}
