@@ -1,6 +1,6 @@
 # 유닛 V3 제작 현황
 
-전체 60종 · 원화 승인 19종 · GLB 업로드 0종
+전체 60종 · 원화 승인 20종 · GLB 업로드 0종
 
 | ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
 |---|---|---|---|---|
@@ -23,8 +23,8 @@
 | U17 | 노라 베넷 | CONCEPT_APPROVED | 01a26479-02e3-76ce-93c7-5335ca64eecb | — |
 | U18 | 엘리 아사레 | CONCEPT_APPROVED | 01a2647e-91a6-7873-b083-c4a94bb4753d | — |
 | U19 | 마르타 노박 | CONCEPT_APPROVED | 01a26487-6ecd-741a-8e4d-af2a49c141d2 | — |
-| U20 | 뤼크 모렐 | CONCEPT_REVIEW | — | — |
-| B01 | 통뼈 | NOT_STARTED | — | — |
+| U20 | 뤼크 모렐 | CONCEPT_APPROVED | 01a26495-92f4-7684-b403-238b0e94d2f8 | — |
+| B01 | 통뼈 | CONCEPT_REVIEW | — | — |
 | B02 | 누더기 | NOT_STARTED | — | — |
 | B03 | 콧김 | NOT_STARTED | — | — |
 | B04 | 큰입 | NOT_STARTED | — | — |

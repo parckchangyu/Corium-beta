@@ -2321,13 +2321,13 @@
       "id": "U20",
       "name": "뤼크 모렐",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26495-92f4-7684-b403-238b0e94d2f8",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26495-92f4-7684-b403-238b0e94d2f8",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U20_뤼크 모렐.jpg",
+        "sha256": "e10afb3a5d81bb129893eed5999d8e16038e98b5f35dc32d59429b4ad34e6a89",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -2395,13 +2395,28 @@
       "id": "B01",
       "name": "통뼈",
       "faction": "black_comet",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 112,
+            "chin": 252,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.05,
+          "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "3803f558ffa7b627c17fbb0551910aaae815c549ac226f4a9860a4ae5bde6286",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-02.jpg",
+          "previewSha256": "dfb84d7f67b6883edc773c767b87a4fa9a44143a1ca1853ae4b8e7691de56703",
+          "notes": "짧은 머리·턱수염 안쪽 기준 추정. 걷어 올린 작업복 소매와 한쪽 어깨 장갑, 가죽띠, 밸브와 경첩이 보이는 왼팔 해치, 무릎 옆 유압관, 허리의 고철 주화를 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -2422,7 +2437,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2649d-4a0d-7bcb-914f-1b7658984848",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.05,
+            "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "7a00a6b6d00530c18aa3fe1e59169850b6ff961f981ecb821c6e14e53b00b300",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-01.jpg",
+            "previewSha256": "38d8a67ed2cebef4af037d78c755741b1c6ea79475b719defe08095a52942fa1",
+            "notes": "짧은 납작머리와 왼팔 해치, 곤봉, 허리의 주화를 확인했다. 양쪽 어깨가 같은 군용 장갑이고 선박 부품의 비대칭성이 약해 작업복과 유압 장치를 보완하는 수정안을 요청했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.05,
+            "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "3803f558ffa7b627c17fbb0551910aaae815c549ac226f4a9860a4ae5bde6286",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-02.jpg",
+            "previewSha256": "dfb84d7f67b6883edc773c767b87a4fa9a44143a1ca1853ae4b8e7691de56703",
+            "notes": "짧은 머리·턱수염 안쪽 기준 추정. 걷어 올린 작업복 소매와 한쪽 어깨 장갑, 가죽띠, 밸브와 경첩이 보이는 왼팔 해치, 무릎 옆 유압관, 허리의 고철 주화를 확인했다."
+          },
+          "inputGenerationId": "01a2649d-4a0d-7bcb-914f-1b7658984848"
+        }
+      ]
     },
     {
       "id": "B02",
