@@ -720,13 +720,13 @@
       "id": "U07",
       "name": "아르준 메논",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a2639e-e1ed-7351-a904-f8fd0bdbe843",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a2639e-e1ed-7351-a904-f8fd0bdbe843",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U07_아르준 메논.jpg",
+        "sha256": "eebc12f6490e20c87f15b4f4a331c70258ae430ae89fb6bd8697b7937244deae",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
