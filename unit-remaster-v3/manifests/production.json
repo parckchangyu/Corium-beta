@@ -547,13 +547,13 @@
       "id": "U05",
       "name": "루카스 리마",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26392-6495-7ea0-8e57-9afb1b3977f3",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26392-6495-7ea0-8e57-9afb1b3977f3",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U05_루카스 리마.jpg",
+        "sha256": "deab33595c3ea12a655389bddfd7ce49baff153848d0a5866c9af8b09fbf72ab",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
