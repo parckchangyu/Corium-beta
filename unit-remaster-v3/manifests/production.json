@@ -2397,7 +2397,7 @@
       "faction": "black_comet",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7",
+        "generationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -2412,10 +2412,10 @@
           "bodyHeadsEstimate": 5.064,
           "measurement": "600×900 검수본에서 짧게 친 머리 안쪽 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "97ff9bb175d41a049852073995763c3d0a0b5d6e2cdef0fdf7ae78d9487746b4",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-05.jpg",
-          "previewSha256": "55b4c79aa8794d7b74b7c9cab04068c74d61c260fddf9ae662e1a26531570c19",
-          "notes": "의수 어깨의 파랑·주황색 철판과 팔을 감은 천, 의족의 비대칭 노란 크레인 지지대와 가는 유압봉, 뭉툭한 고철 발판이 보인다. 소매와 무릎이 크게 뚫린 작업복, 가슴 덧천의 성긴 바느질, 식당 해치 방패와 의안을 확인했다."
+          "candidateSha256": "10815e33fb54c772980d9aecb5321e50dac8698db466b0a198bf74d1ed3b5788",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-06.jpg",
+          "previewSha256": "7967b9d11ad4b1c09e2a9c8d9796dc5d79c32b9fb810149f615ca1abaf74b258",
+          "notes": "오른손은 빈손이며, 왼팔 의수 끝에서 도장이 다른 두 집게턱이 벌어져 배경이 보인다. 판형 방패와 곤봉이 제거된 것을 확인했다. 의안과 노란 부품 의족, 헤진 작업복이 보인다."
         }
       },
       "model": {
@@ -2561,6 +2561,31 @@
             "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-05.jpg",
             "previewSha256": "55b4c79aa8794d7b74b7c9cab04068c74d61c260fddf9ae662e1a26531570c19",
             "notes": "의수 어깨의 파랑·주황색 철판과 팔을 감은 천, 의족의 비대칭 노란 크레인 지지대와 가는 유압봉, 뭉툭한 고철 발판이 보인다. 소매와 무릎이 크게 뚫린 작업복, 가슴 덧천의 성긴 바느질, 식당 해치 방패와 의안을 확인했다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 821
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 짧게 친 머리 안쪽 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "10815e33fb54c772980d9aecb5321e50dac8698db466b0a198bf74d1ed3b5788",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-06.jpg",
+            "previewSha256": "7967b9d11ad4b1c09e2a9c8d9796dc5d79c32b9fb810149f615ca1abaf74b258",
+            "notes": "오른손은 빈손이며, 왼팔 의수 끝에서 도장이 다른 두 집게턱이 벌어져 배경이 보인다. 판형 방패와 곤봉이 제거된 것을 확인했다. 의안과 노란 부품 의족, 헤진 작업복이 보인다."
           }
         }
       ]
