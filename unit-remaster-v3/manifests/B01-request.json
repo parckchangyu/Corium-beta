@@ -8,17 +8,17 @@
     "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
     "modelGroupId": 686,
     "input": {
-      "generationId": "01a2649d-4a0d-7bcb-914f-1b7658984848"
+      "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf"
     },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Strengthen Tongppyeo's scrap-pirate identity in this figure. Widen the LEFT arm door toward the outer edge until it reads as a broad oval-rectangle salvaged MESS-HALL HATCH, with chunky projecting hinges and a big inset wheel, held slightly angled, fully in frame. The inner edge stays put so the head and chest stay visible. On the baton side replace the layered shoulder pauldron with a rolled-up coarse tan canvas work sleeve, heavily built exposed forearm with an old tattoo, a short glove; diagonal dark leather harness over a worn canvas torso with one patch of riveted salvage plate. One salvaged knee has a clearly visible chunky hydraulic strut and hose. Give the face a broader flattened nose and broad, short jaw with one crooked eyebrow, preserving the cropped dark flat top. Keep the other side in rusty red armor with chipped blue underpaint, the belt coin, two feet, head scale, fixed exactly five-head anatomy (scalp y110, chin y252, boot y819 at 600×900), light and painted miniature finish identical. Keep the head-to-boot height and camera. One full body."
+    "prompt": "Visibly rebuild Tongppyeo as a rugged cyberpunk cyborg whose salvaged cyberware actually replaces parts of his body. On the shield side (his LEFT, viewer's right), remove the sleeve and all flesh from shoulder to wrist: an exposed inset rotary shoulder socket, an open-frame industrial upper arm with negative space, heavy elbow servo and piston forearm mounted directly into the ship hatch, no human hand. Turn the hatch slightly outward so you see that entire mechanical arm in silhouette. On his RIGHT leg (viewer’s left, baton side), the trouser leg ends at mid-thigh in a clean fitted socket: from there down a complete prosthetic, with an open knee bearing and twin steel shin struts and a broad split mechanical foot planted on the ground; no knee pad, boot, or natural leg inside. Integrate a single small amber cybernetic ocular lens directly in his left brow/temple with a flush inset metal cheek plate, no goggles. Distinct well-maintained skin-to-metal seams. Scrap brass, graphite and old steel, small amber indicators, rusty red salvage paint. Keep the tattooed human baton arm, other natural leg, recognizable face and haircut, galley door shield, belt coin, exact five-head proportions and original full-body painted miniature style, pose and grey studio framing. No blood or floating FX."
   },
-  "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
-  "spentCredits": 250,
+  "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
+  "spentCredits": 375,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -44,6 +44,24 @@
         "prompt": "One full-body hand-painted science-fantasy tabletop figure. CORIUM Black Comet B01, Tongppyeo, a tough adult male scrap pirate who protects his crewmates. FIRST reference gives only camera, five-head anatomy, same contact shadow, neutral grey studio and painted sculpt finish; leave behind its uniform, facial features, and Union insignia. SECOND is this pirate's original portrait: its squarish weathered face, short rough dark cropped flat-top, heavy brow, dark stubble, warm tan and old nicks; not elderly. THIRD is a faction scrap coin: use its exact circular brass toothed rim, three chipped red arcs and solid bronze center as a keeper on a leather belt. Design the character around the salvaged mess-hall hatch from his pirate ship: an unmistakable chunky rounded rectangular pressure door on the figure's LEFT forearm, broad exposed offset barrel hinges, little circular recessed hatch wheel and blank worn menu plate, old red paint rubbed through to a few cobalt salvage patches. Show the door at a slight angle, outboard, around torso height; keep the face, coin, knee and both feet readable. Other hand loosely grips his single short scuffed blunt baton, low and pulled back. Thick neck, compact broad shoulders, low balanced stance; mismatched brick-red and muted coral salvage armor, canvas and rust leather straps, exposed knee hydraulics. Shape language of a working ship, a few large purposeful shapes. Distinct from orderly military shields. Bare head, no skull costumes, no text, no FX, no base. Fixed exactly 5 anatomical heads in height. Frame like first reference: a 600x900 image with estimated scalp crown y108, chin y250, nearer boot sole y818; one unusually prominent 142-pixel head, not adult realism. Front-facing mild three quarter, no foreshortening, relaxed naturally spaced feet planted, diffuse grey studio ground. Leave breathing room all around."
       },
       "generationId": "01a2649d-4a0d-7bcb-914f-1b7658984848",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2649d-4a0d-7bcb-914f-1b7658984848"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Strengthen Tongppyeo's scrap-pirate identity in this figure. Widen the LEFT arm door toward the outer edge until it reads as a broad oval-rectangle salvaged MESS-HALL HATCH, with chunky projecting hinges and a big inset wheel, held slightly angled, fully in frame. The inner edge stays put so the head and chest stay visible. On the baton side replace the layered shoulder pauldron with a rolled-up coarse tan canvas work sleeve, heavily built exposed forearm with an old tattoo, a short glove; diagonal dark leather harness over a worn canvas torso with one patch of riveted salvage plate. One salvaged knee has a clearly visible chunky hydraulic strut and hose. Give the face a broader flattened nose and broad, short jaw with one crooked eyebrow, preserving the cropped dark flat top. Keep the other side in rusty red armor with chipped blue underpaint, the belt coin, two feet, head scale, fixed exactly five-head anatomy (scalp y110, chin y252, boot y819 at 600×900), light and painted miniature finish identical. Keep the head-to-boot height and camera. One full body."
+      },
+      "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
       "credits": 125
     }
   ]

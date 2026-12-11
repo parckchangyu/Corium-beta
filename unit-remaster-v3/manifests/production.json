@@ -2397,7 +2397,7 @@
       "faction": "black_comet",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
+        "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -2407,15 +2407,15 @@
           "landmarksY": {
             "crown": 112,
             "chin": 252,
-            "sole": 819
+            "sole": 821
           },
-          "bodyHeadsEstimate": 5.05,
-          "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "bodyHeadsEstimate": 5.064,
+          "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 정수리와 턱 끝을 추정하고, 앞쪽 오른발 의족의 바닥까지 측정했다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "3803f558ffa7b627c17fbb0551910aaae815c549ac226f4a9860a4ae5bde6286",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-02.jpg",
-          "previewSha256": "dfb84d7f67b6883edc773c767b87a4fa9a44143a1ca1853ae4b8e7691de56703",
-          "notes": "짧은 머리·턱수염 안쪽 기준 추정. 걷어 올린 작업복 소매와 한쪽 어깨 장갑, 가죽띠, 밸브와 경첩이 보이는 왼팔 해치, 무릎 옆 유압관, 허리의 고철 주화를 확인했다."
+          "candidateSha256": "f9bfd77d58511ddaaabdb2ca7cad71a4a5ab07fac6cfae5a5a25cbb2cfd00c92",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-03.jpg",
+          "previewSha256": "8fee0523a7d8b8121aaf5dc07a6fd2fdcd29b3e8e6db06a48aa9f226b44f4457",
+          "notes": "왼쪽의 매입형 호박색 의안, 방패 뒤로 보이는 기계 어깨와 팔꿈치, 오른쪽 허벅지 소켓과 열린 유압 무릎, 두 갈래 금속발이 보인다. 곤봉 쪽 오른팔과 반대쪽 다리는 사람의 실루엣을 유지한다."
         }
       },
       "model": {
@@ -2487,6 +2487,31 @@
             "notes": "짧은 머리·턱수염 안쪽 기준 추정. 걷어 올린 작업복 소매와 한쪽 어깨 장갑, 가죽띠, 밸브와 경첩이 보이는 왼팔 해치, 무릎 옆 유압관, 허리의 고철 주화를 확인했다."
           },
           "inputGenerationId": "01a2649d-4a0d-7bcb-914f-1b7658984848"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 821
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 정수리와 턱 끝을 추정하고, 앞쪽 오른발 의족의 바닥까지 측정했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "f9bfd77d58511ddaaabdb2ca7cad71a4a5ab07fac6cfae5a5a25cbb2cfd00c92",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-03.jpg",
+            "previewSha256": "8fee0523a7d8b8121aaf5dc07a6fd2fdcd29b3e8e6db06a48aa9f226b44f4457",
+            "notes": "왼쪽의 매입형 호박색 의안, 방패 뒤로 보이는 기계 어깨와 팔꿈치, 오른쪽 허벅지 소켓과 열린 유압 무릎, 두 갈래 금속발이 보인다. 곤봉 쪽 오른팔과 반대쪽 다리는 사람의 실루엣을 유지한다."
+          }
         }
       ]
     },
