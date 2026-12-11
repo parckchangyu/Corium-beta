@@ -547,13 +547,28 @@
       "id": "U05",
       "name": "루카스 리마",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a26392-6495-7ea0-8e57-9afb1b3977f3",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 111,
+            "chin": 251,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.057,
+          "measurement": "600×900 검수본에서 컬 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "deab33595c3ea12a655389bddfd7ce49baff153848d0a5866c9af8b09fbf72ab",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U05-review-02.jpg",
+          "previewSha256": "56009033f456e5e357d526ca13fa466feac40b25957da4b203dd82e2c4c574e1",
+          "notes": "맨머리 페이드와 앞쪽 컬, 드러난 상완, 오른손 충격 주먹, 작은 손도장이 찍힌 왼팔 보조 방패를 확인했다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -574,7 +589,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26391-3eb0-7357-94e5-df3bd55c1688",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 111,
+              "chin": 251,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.057,
+            "measurement": "600×900 검수본에서 컬 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "6994bd5995f84fda44dc421096427e96c3719fb53da2e55cc0213e0e6df9d1bd",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U05-review-01.jpg",
+            "previewSha256": "bc3d99e10b19d0709a77c8830b6a1bfec177a803ec92674e8fa65b4d8301e196",
+            "notes": "비율을 확인하고 장갑과 어깨 실루엣을 경량 돌격 병과에 맞춰 조정했다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26392-6495-7ea0-8e57-9afb1b3977f3",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 111,
+              "chin": 251,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.057,
+            "measurement": "600×900 검수본에서 컬 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "deab33595c3ea12a655389bddfd7ce49baff153848d0a5866c9af8b09fbf72ab",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U05-review-02.jpg",
+            "previewSha256": "56009033f456e5e357d526ca13fa466feac40b25957da4b203dd82e2c4c574e1",
+            "notes": "맨머리 페이드와 앞쪽 컬, 드러난 상완, 오른손 충격 주먹, 작은 손도장이 찍힌 왼팔 보조 방패를 확인했다."
+          },
+          "inputGenerationId": "01a26391-3eb0-7357-94e5-df3bd55c1688"
+        }
+      ]
     },
     {
       "id": "U06",

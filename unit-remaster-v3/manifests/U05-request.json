@@ -1,0 +1,46 @@
+{
+  "unitId": "U05",
+  "referencePath": "dist/territos/v17/portraits/U05.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a26391-3eb0-7357-94e5-df3bd55c1688"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Art-direct only the assault kit and expression on Lucas. This is a fast 29-year-old front-line brawler, not a guard in the standard heavy uniform. Remove the oversized layered pauldrons on BOTH shoulders, expose his muscular brown upper arms between a sleeveless charcoal compression top and his gauntlets, simplify the armored vest to a short navy angular chest plate with crossed fabric webbing, and show flexible dark trouser thighs above light knee guards. Make his RIGHT blunt impact fist (on viewer left) about twice as broad as his bare hand, one recognizably oversized rectangular powered knuckle block. Keep his left hand's small shield and its palm print. Ease the brow and give him a slight confident smile to read as a young adult. Absolutely preserve body landmarks, scalp, chin, boots, bare forward curls and fade, skin tone, stance, studio framing and Union palette. Same painted miniature style, single full-body view."
+  },
+  "generationId": "01a26392-6495-7ea0-8e57-9afb1b3977f3",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "9c76e571-457c-43b9-807a-913385b3f273"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "New CORIUM Union subject U05 Lucas Lima, one single clean full-body miniature. FIRST image fixes exactly the five-head anatomy, individual painted-brush details, reference scale, neutral grey studio setting and mild straight-on 3/4 camera. SECOND image is Lucas's original facial identity. Keep his head LARGE as in the first reference: on a 600x900 canvas crown of skull (beneath hair) y=110, underside of chin y=252, both boot soles at approx y=818. Exactly five head units measured from anatomical scalp to boot sole. Give him an original advancing infantry silhouette with slightly flexed knees, natural low A pose and hands clear of his thighs. He is a 29-year-old Afro-Brazilian man with warm brown skin, brown eyes, clean shaven strong cheeks, a broad muscular chest and particularly powerful arms. Bare head, dark coarse tight-to-medium curls clustered forward over forehead, precise close-faded sides, distinct short higher curl crest. A confident slight half smile, resolute but approachable. Asymmetric fantasy heavy punching GAUNTLET integrated around his RIGHT fist (viewer LEFT), a single broad blunt squared knuckle and long straight external rectangular armor from knuckles over forearm, no barrel or blade. The other forearm wears a small angled secondary shield over a visibly older glove; add one tiny faded ochre rescue handprint on its outer face. For once read the sculpture primarily through its unequal HANDS and muscular arms, compact open-shoulder assault armor and short cropped waist armor, mobile legs, three Union cyan bars and military dog tag. Faction navy-gunmetal uniform and teal markings from first reference but different breastplate, shoulders and silhouette. Boots and gear fully in frame, bare hair clear. One view, soft even studio light, no lettering or rulers, no base."
+      },
+      "generationId": "01a26391-3eb0-7357-94e5-df3bd55c1688",
+      "credits": 125
+    }
+  ]
+}
