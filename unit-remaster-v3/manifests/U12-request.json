@@ -1,0 +1,46 @@
+{
+  "unitId": "U12",
+  "referencePath": "dist/territos/v17/portraits/U12.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "assetId": "90cfb92b-b8b2-4414-a4cf-5730d289f80d"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Keep this exact five-head body geometry and pose for Samir. Tailor the torso and shoulders of his uniform to his lean build: replace bulky stacked upper arm plates with small fitted shoulder caps, a slender navy field coat with narrow vertical seams, light waist belt instead of thick torso armor. Keep his tall slim capacitor pack visible past the shoulder. Give his low-held single fantasy prism rifle a clear broad flat front housing with a rectangular inset of rich turquoise optical glass, distinctly a light-collecting lens in the body of the prop. Preserve the small star-marked card on the chest, his original Egyptian face, clear eye-level glasses, short dark forward curls, actual skull height and chin location exactly as pictured, footwear and paintwork. One clean full body on the same flat grey studio ground, both soles directly on that floor; no plinth, captions, diagram, or other props."
+  },
+  "generationId": "01a263bf-6a83-7ae2-afc4-921a295a0f11",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "31f7adeb-f091-4036-9656-9356008f383c"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "One new CORIUM Union full-body tabletop game miniature, U12 Samir Ali, a slender 30-year-old Egyptian man with medium olive skin, dark brown eyes and a quiet curious face. Use FIRST reference strictly for painted materials, five-head human scale, faction navy/cyan, grey studio ground and camera; SECOND for Samir's original facial identity. Skin, no facial hair; short black curls swept forward into a soft triangular group of curls, lower sides softly tapered rather than a hard undercut; no hat or helmet, top and sides fully exposed. Thin transparent protective glasses only at eye level: both brown eyes plainly visible. A lightweight navy optics-corps coat, narrow shoulders, visibly trim waist, tall narrow sealed capacitor pack just beyond one shoulder and hip, tiny cyan charge marks, not bulky. One fictional light-collecting rifle, a broad FLAT dark optical housing with one inset luminous glass prism giving a warm aqua refraction, visibly different from a conventional rifle. Carry it low, safely at rest in both hands. A small postcard corner with three star marks tucked by a chest strap subtly references his habit of sketching stars for his family. One upright lean silhouette, long torso relative to hip, low relaxed arms, slim blue shins and boots. Precisely FIVE head lengths from skull top below the curls to boot soles: on a 600x900 preview target y=106 crown, y=249 chin, y=821 near boot sole. Keep the head generously scaled to a full fifth of his height. Hand-painted miniature studio, near-frontal 3/4 full body; both soles on existing plain flat grey floor, no pedestal, no text or diagrams, single character."
+      },
+      "generationId": "01a263bd-d488-7cde-86e6-ee19a162403f",
+      "credits": 125
+    }
+  ]
+}
