@@ -8,17 +8,17 @@
     "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
     "modelGroupId": 686,
     "input": {
-      "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf"
+      "generationId": "01a264a5-e3cc-7550-9d3d-01c5427b40c7"
     },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Visibly rebuild Tongppyeo as a rugged cyberpunk cyborg whose salvaged cyberware actually replaces parts of his body. On the shield side (his LEFT, viewer's right), remove the sleeve and all flesh from shoulder to wrist: an exposed inset rotary shoulder socket, an open-frame industrial upper arm with negative space, heavy elbow servo and piston forearm mounted directly into the ship hatch, no human hand. Turn the hatch slightly outward so you see that entire mechanical arm in silhouette. On his RIGHT leg (viewer’s left, baton side), the trouser leg ends at mid-thigh in a clean fitted socket: from there down a complete prosthetic, with an open knee bearing and twin steel shin struts and a broad split mechanical foot planted on the ground; no knee pad, boot, or natural leg inside. Integrate a single small amber cybernetic ocular lens directly in his left brow/temple with a flush inset metal cheek plate, no goggles. Distinct well-maintained skin-to-metal seams. Scrap brass, graphite and old steel, small amber indicators, rusty red salvage paint. Keep the tattooed human baton arm, other natural leg, recognizable face and haircut, galley door shield, belt coin, exact five-head proportions and original full-body painted miniature style, pose and grey studio framing. No blood or floating FX."
+    "prompt": "Edit ONLY the cyborg metal parts so they look hacked together by a broke shipbreaker. Give the exposed mechanical shin a striking asymmetric silhouette: one wide, bent, chipped mustard-yellow crane bracket forms its outer load-bearing strut, while its inner strut is a skinny bare black hydraulic rod; the two meet a battered salvaged steel-toed foot in a crooked, chunky weld. The shoulder joint behind the shield has a visibly different faded blue salvaged flange, one bent rust-orange repair plate with uneven bolts, one short cable bound with dirty cloth. Use just those distinct mismatched donor parts, clearly readable at small scale; bare mechanical knee gap and physical prostheses remain. Keep the ragged holes, sackcloth patch and stitches, eye implant, face, hatch, pose, exact anatomical landmarks, hand-painted miniature light and frame identical."
   },
-  "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
-  "spentCredits": 375,
+  "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7",
+  "spentCredits": 625,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -62,6 +62,42 @@
         "prompt": "Strengthen Tongppyeo's scrap-pirate identity in this figure. Widen the LEFT arm door toward the outer edge until it reads as a broad oval-rectangle salvaged MESS-HALL HATCH, with chunky projecting hinges and a big inset wheel, held slightly angled, fully in frame. The inner edge stays put so the head and chest stay visible. On the baton side replace the layered shoulder pauldron with a rolled-up coarse tan canvas work sleeve, heavily built exposed forearm with an old tattoo, a short glove; diagonal dark leather harness over a worn canvas torso with one patch of riveted salvage plate. One salvaged knee has a clearly visible chunky hydraulic strut and hose. Give the face a broader flattened nose and broad, short jaw with one crooked eyebrow, preserving the cropped dark flat top. Keep the other side in rusty red armor with chipped blue underpaint, the belt coin, two feet, head scale, fixed exactly five-head anatomy (scalp y110, chin y252, boot y819 at 600×900), light and painted miniature finish identical. Keep the head-to-boot height and camera. One full body."
       },
       "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2649e-a808-7a56-b8da-ed0751e07acf"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Visibly rebuild Tongppyeo as a rugged cyberpunk cyborg whose salvaged cyberware actually replaces parts of his body. On the shield side (his LEFT, viewer's right), remove the sleeve and all flesh from shoulder to wrist: an exposed inset rotary shoulder socket, an open-frame industrial upper arm with negative space, heavy elbow servo and piston forearm mounted directly into the ship hatch, no human hand. Turn the hatch slightly outward so you see that entire mechanical arm in silhouette. On his RIGHT leg (viewer’s left, baton side), the trouser leg ends at mid-thigh in a clean fitted socket: from there down a complete prosthetic, with an open knee bearing and twin steel shin struts and a broad split mechanical foot planted on the ground; no knee pad, boot, or natural leg inside. Integrate a single small amber cybernetic ocular lens directly in his left brow/temple with a flush inset metal cheek plate, no goggles. Distinct well-maintained skin-to-metal seams. Scrap brass, graphite and old steel, small amber indicators, rusty red salvage paint. Keep the tattooed human baton arm, other natural leg, recognizable face and haircut, galley door shield, belt coin, exact five-head proportions and original full-body painted miniature style, pose and grey studio framing. No blood or floating FX."
+      },
+      "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Make this same cyberpunk pirate genuinely destitute and jury-rigged from disparate shipwreck scrap. Make the change obvious even at thumbnail size. Strip away most matching red chest armor and tidy leather harnesses to expose a filthy faded ochre canvas workshirt with a big ragged actual opening through the natural sleeve, torn side seam, unravelled threads and one coarse hand-sewn patch. Oversized stained work trousers with a big knee hole on the natural leg; an irregular frayed stump of fabric hangs above his prosthetic socket. Reduce neat military pouches; the tarnished faction coin stays. The shoulder/arm prosthesis and opposite leg prosthesis should look crudely spliced from DIFFERENT salvaged shipyard parts: lopsided mismatched steel angle plates, visible irregular weld beads, oversized mismatched bolts, a single taped elbow loom, worn oily articulated knee with a scrap-metal foot. Let individual repairs read as distinct shapes. On the galley hatch shield show huge brush-painted faded red islands over dull metal, a crooked patch plate and one contrasting faded old blue part. Streak grime naturally in folds and around joints. Preserve the recognizable face, implanted amber left eye, cropped hair, tattooed human arm, pose, handedness, ship hatch, baton and five-head miniature stature, camera, gray studio and hand-painted game-figure finish. No text, scene, particle FX, injuries or gore."
+      },
+      "generationId": "01a264a5-e3cc-7550-9d3d-01c5427b40c7",
       "credits": 125
     }
   ]

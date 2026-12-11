@@ -2397,7 +2397,7 @@
       "faction": "black_comet",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
+        "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -2410,12 +2410,12 @@
             "sole": 821
           },
           "bodyHeadsEstimate": 5.064,
-          "measurement": "600×900 검수본에서 짧게 친 머리 안쪽의 정수리와 턱 끝을 추정하고, 앞쪽 오른발 의족의 바닥까지 측정했다.",
+          "measurement": "600×900 검수본에서 짧게 친 머리 안쪽 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "f9bfd77d58511ddaaabdb2ca7cad71a4a5ab07fac6cfae5a5a25cbb2cfd00c92",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-03.jpg",
-          "previewSha256": "8fee0523a7d8b8121aaf5dc07a6fd2fdcd29b3e8e6db06a48aa9f226b44f4457",
-          "notes": "왼쪽의 매입형 호박색 의안, 방패 뒤로 보이는 기계 어깨와 팔꿈치, 오른쪽 허벅지 소켓과 열린 유압 무릎, 두 갈래 금속발이 보인다. 곤봉 쪽 오른팔과 반대쪽 다리는 사람의 실루엣을 유지한다."
+          "candidateSha256": "97ff9bb175d41a049852073995763c3d0a0b5d6e2cdef0fdf7ae78d9487746b4",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-05.jpg",
+          "previewSha256": "55b4c79aa8794d7b74b7c9cab04068c74d61c260fddf9ae662e1a26531570c19",
+          "notes": "의수 어깨의 파랑·주황색 철판과 팔을 감은 천, 의족의 비대칭 노란 크레인 지지대와 가는 유압봉, 뭉툭한 고철 발판이 보인다. 소매와 무릎이 크게 뚫린 작업복, 가슴 덧천의 성긴 바느질, 식당 해치 방패와 의안을 확인했다."
         }
       },
       "model": {
@@ -2511,6 +2511,56 @@
             "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-03.jpg",
             "previewSha256": "8fee0523a7d8b8121aaf5dc07a6fd2fdcd29b3e8e6db06a48aa9f226b44f4457",
             "notes": "왼쪽의 매입형 호박색 의안, 방패 뒤로 보이는 기계 어깨와 팔꿈치, 오른쪽 허벅지 소켓과 열린 유압 무릎, 두 갈래 금속발이 보인다. 곤봉 쪽 오른팔과 반대쪽 다리는 사람의 실루엣을 유지한다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a264a5-e3cc-7550-9d3d-01c5427b40c7",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a264a1-f082-796c-adc5-b5c55946dabf",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 821
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 짧게 친 머리 안쪽 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "5157626f71831fe15227a45ef79672295e5190dde1cfbf37be0132d3ec9aa7fb",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-04.jpg",
+            "previewSha256": "d241202c848ba6f175e232868f3d23bc33e35c0b64d6ceb9a7f0f20afa8c120e",
+            "notes": "오른쪽 소매의 큰 구멍, 가슴에 손으로 시친 덧천, 해진 바짓단과 무릎 구멍, 낡은 끈 허리띠를 확인했다. 의족의 두 지지대가 여전히 같은 세트처럼 보여 노란 크레인 부품과 가는 유압봉으로 다시 수정했다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a264a5-e3cc-7550-9d3d-01c5427b40c7",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 821
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 짧게 친 머리 안쪽 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "97ff9bb175d41a049852073995763c3d0a0b5d6e2cdef0fdf7ae78d9487746b4",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-05.jpg",
+            "previewSha256": "55b4c79aa8794d7b74b7c9cab04068c74d61c260fddf9ae662e1a26531570c19",
+            "notes": "의수 어깨의 파랑·주황색 철판과 팔을 감은 천, 의족의 비대칭 노란 크레인 지지대와 가는 유압봉, 뭉툭한 고철 발판이 보인다. 소매와 무릎이 크게 뚫린 작업복, 가슴 덧천의 성긴 바느질, 식당 해치 방패와 의안을 확인했다."
           }
         }
       ]
