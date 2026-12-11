@@ -7,17 +7,17 @@
     "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
     "modelGroupId": 686,
     "input": {
-      "generationId": "01a2645a-66c7-7692-8095-77fd14cd5729"
+      "generationId": "01a26460-3606-7bc8-ace2-83742ed99e7d"
     },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Polish this specific painted game miniature of young CORIUM surveyor Minh Đức. Give him a distinctive NEAT STRAIGHT horizontal black fringe: a clean short blunt dark hairline across the upper forehead, with soft straight individual hairs, trimmed sides and soft black sheen; remove the triangular spiky bangs. He is a lean wiry Vietnamese young adult; slim down his bulky shoulder armor and sleeves to compact one-layer cobalt work caps, bring out his narrow waist and agile outline. Give him a practical navy fabric front with a single fitted blue protective chest plate, two slim hip survey cases, visible cyan Union insignia and metal dog tag. Preserve his face and body height, skull crown, chin and boots exactly; he is anatomically five heads tall. Keep his equipment familiar. Extend the wand slightly and angle the small flattened oval scanner head down to the floor at the level of the soles, off to one side of the boots, its flat face parallel to ground, with a subtle cyan status dot. Keep his single comfortable grip, his free hand loosely resting, the secured slung compact carbine stock visible behind his shoulder, small marker projector on belt. Bare head, nearly frontal standing stance, ground shadow, studio full body with enough clear grey around ALL the equipment, one figure. No pedestal, no labels."
+    "prompt": "Clean production character model sheet, precisely match this SAME energy resonator and miniature. Remove absolutely ALL external VFX. Restore a completely unbroken uniform matte grey studio floor throughout, especially around and between both boots and under the weapon: erase any Corium vein, mineral shard, spark, particles, flowing lines, filaments, trails, glow on the floor, atmospheric haze and beams. Between the weapon and the floor there is only empty clear grey background. Keep the visual story entirely as physical features OF the prop: intact navy-blue resonator housing, a captive faceted deep teal crystal visibly mounted INSIDE the central chamber, cyan insets and two shaped front prongs. An emitter recess can contain a fixed cyan lens inset INSIDE its frame, with NO floating bead or any light outside the silhouette. The ore in the core has rich cyan color and a little internal light only; neutral grey studio lights on clothes/floor. No physically emitted electricity or wisps anywhere around the body, including the muzzle. Keep the exact same stance, hand placement, face, haircut, five-head anatomy, body dimensions, boots and framing as the input. The clean one-piece surveyor's fantasy emitter in both hands is the hero of the figure, with visible crystal containment and pulse aperture, ready but idle. One full body on plain studio grey, no text."
   },
-  "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
-  "spentCredits": 250,
+  "generationId": "01a26461-97cf-7a50-a461-71aeb2f64d10",
+  "spentCredits": 500,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -40,6 +40,42 @@
         "prompt": "Paint ONE full body studio wargame miniature of CORIUM Union U16 Trần Minh Đức, a 28-year-old Vietnamese man who surveys Corium mineral seams and maps safe cart routes. The FIRST reference is the master of the exact 5.0-head-tall anatomy, Union colors, hand-painted resin detailing and grey studio ground. The SECOND is his original face / color reference. Slender build, narrow waist, warm sun-tanned skin, kind focussed dark brown eyes, a clean-shaven young adult face, short straight black hair with a straight blunt fringe and neat short sides. Entirely bare head. Distinctive working silhouette: one hand comfortably holds a long industrial ground-survey wand with a compact, wide flat oval mineral scanner head hovering just over the grey floor OUTSIDE his boots. A fictional cyan marker projector with shuttered lens on belt, matching flat rectangular survey cases on each hip, small carbine secured by sling across his back as secondary equipment. Let the free gloved hand rest naturally by the other case. Muted navy canvas engineer's work uniform, fitted narrow blue protective panels, sleeves rolled to forearms, cyan Union stripe emblem, small dog tag, scuffed work boots. Knees slightly soft, calm almost frontal standing pose with shoulders level and both heels down; look at the ground he is scanning, face nearly level and readable. Art needs to show the restrained young surveyor, his hair and the sensor's silhouette in a thumbnail. Anatomical crown to bottom of chin MUST be a FULL one fifth of crown to nearest sole, identical head scale to FIRST reference. At 600x900 preview place skull crown at y=105, chin bottom at y=248, lower sole at y=820 (head 143 px, body 715 px). Gray studio, subtle shadow, boots entirely in frame, softly lit, no base, no captions, no scenery. Stylized painted figurine only."
       },
       "generationId": "01a2645a-66c7-7692-8095-77fd14cd5729",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2645a-66c7-7692-8095-77fd14cd5729"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Polish this specific painted game miniature of young CORIUM surveyor Minh Đức. Give him a distinctive NEAT STRAIGHT horizontal black fringe: a clean short blunt dark hairline across the upper forehead, with soft straight individual hairs, trimmed sides and soft black sheen; remove the triangular spiky bangs. He is a lean wiry Vietnamese young adult; slim down his bulky shoulder armor and sleeves to compact one-layer cobalt work caps, bring out his narrow waist and agile outline. Give him a practical navy fabric front with a single fitted blue protective chest plate, two slim hip survey cases, visible cyan Union insignia and metal dog tag. Preserve his face and body height, skull crown, chin and boots exactly; he is anatomically five heads tall. Keep his equipment familiar. Extend the wand slightly and angle the small flattened oval scanner head down to the floor at the level of the soles, off to one side of the boots, its flat face parallel to ground, with a subtle cyan status dot. Keep his single comfortable grip, his free hand loosely resting, the secured slung compact carbine stock visible behind his shoulder, small marker projector on belt. Bare head, nearly frontal standing stance, ground shadow, studio full body with enough clear grey around ALL the equipment, one figure. No pedestal, no labels."
+      },
+      "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Edit this exact CORIUM game character miniature. Focus on ONE visually legible FANTASY prop: a Corium vein resonator that DRINKS energy from mineral veins and can project the gathered light. Replace the metal-detector wand AND the carbine on his back with this single resonator. Put it naturally across his lower torso in both hands in an easy resting pose, angled diagonally downward into the OPEN grey area on the viewer's LEFT, well away from his face. One hand holds the rear handle and the other supports the middle, hands fully connected. The visual focus is a captive faceted teal CRYSTAL full of light, visible in a wide open window at the middle of the Union navy enamel body. The front is a sci-fi open C-shaped fork with two broad navy prongs framing a small suspended bead of bright teal light, as if ready to release a mineral-energy pulse. On the underside a distinct small circular intake glows with a matching cyan ring. A very small visible broken mineral seam flush with the floor to the LEFT of his boot supplies a narrow curved thread of teal spark motes. A few motes and thin wisps RISE from the seam toward the intake (hanging beneath the body), while the opening of the forward fork faces sideways down-left, separate from that thread. Convey source, absorbed charge and exit with this simple design. It reads as a single robust sci-fi mining tool repurposed for his fictional game role, a sculpted hand-painted hard surface piece with weathered blue shell and inset ore crystal. Avoid a standard modern gun silhouette, loose hose or dangling wand, beam fired at the floor, a second slung weapon, elaborate spell-effects or full scenic base. Absolutely retain Minh Duc's 28-year-old Vietnamese face, neat straight blunt black fringe, bare head, gaze, stance, human proportions and height, dog tag, cyan Union insignia, slim blue armor, navy rolled sleeves, work boots, flat hip survey cases. Preserve anatomy, boot positions and head size EXACTLY, same five-head-tall proportions from the input, in the 600×900 review head crown y=108, chin y=249, sole y=819. One full-body hero concept, same grey studio, soft light, plain background, no titles, no text, no arrows, no enemies."
+      },
+      "generationId": "01a26460-3606-7bc8-ace2-83742ed99e7d",
       "credits": 125
     }
   ]

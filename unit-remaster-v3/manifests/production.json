@@ -1827,7 +1827,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
+        "generationId": "01a26461-97cf-7a50-a461-71aeb2f64d10",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -1842,10 +1842,10 @@
           "bodyHeadsEstimate": 5.043,
           "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "4398a22c949be40492767372c07f5d1935bddaf14c38672ca6c97baa2e81f374",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-02.jpg",
-          "previewSha256": "98d65256e0809961e44106052a3666a6ded3a5994465dd823fd244bdcbd2efca",
-          "notes": "짧은 검은 직모의 반듯한 앞머리와 옆머리, 소매를 걷은 남색 작업복, 가슴과 어깨의 청록색 표식이 보인다. 바닥 탐지판은 군화 옆으로 떨어져 있으며, 허리의 장비함 및 등에 멘 카빈과 겹치지 않는다."
+          "candidateSha256": "a679937d6bd63fb00a4d3e7f4c1a728751a61f9b4941fb180f13c50c36c91449",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-04.jpg",
+          "previewSha256": "a368b77a31ea3b3ba13b1c26360d8d7f6b7a1c5e1667b39c94218faaf1d8d4ba",
+          "notes": "광맥 공명기의 본체 안에 고정된 청록색 결정, 하부 흡수구와 앞쪽 방출구를 확인했다. 바닥 광맥·외부 에너지선·부유 입자·발사광을 제거했다."
         }
       },
       "model": {
@@ -1917,6 +1917,56 @@
             "notes": "짧은 검은 직모의 반듯한 앞머리와 옆머리, 소매를 걷은 남색 작업복, 가슴과 어깨의 청록색 표식이 보인다. 바닥 탐지판은 군화 옆으로 떨어져 있으며, 허리의 장비함 및 등에 멘 카빈과 겹치지 않는다."
           },
           "inputGenerationId": "01a2645a-66c7-7692-8095-77fd14cd5729"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26460-3606-7bc8-ace2-83742ed99e7d",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.043,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "5cca6727e9f0fc960f85ca561c8fedd7be97d9487856965302c865f8955fb900",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-03.jpg",
+            "previewSha256": "36687d2a0e4146fb9b7cc711d458205184b551e6109ce035f0ef27e293c98e06",
+            "notes": "청록색 결정 수납창과 열린 방출구를 가진 양손 광맥 공명기. 바닥 광맥에서 이어지는 외부 FX가 보인다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26461-97cf-7a50-a461-71aeb2f64d10",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a26460-3606-7bc8-ace2-83742ed99e7d",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.043,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "a679937d6bd63fb00a4d3e7f4c1a728751a61f9b4941fb180f13c50c36c91449",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-04.jpg",
+            "previewSha256": "a368b77a31ea3b3ba13b1c26360d8d7f6b7a1c5e1667b39c94218faaf1d8d4ba",
+            "notes": "광맥 공명기의 본체 안에 고정된 청록색 결정, 하부 흡수구와 앞쪽 방출구를 확인했다. 바닥 광맥·외부 에너지선·부유 입자·발사광을 제거했다."
+          }
         }
       ]
     },
