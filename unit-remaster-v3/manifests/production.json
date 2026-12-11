@@ -982,13 +982,13 @@
       "id": "U09",
       "name": "클라라 볼프",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a263ad-cec3-7082-bc9a-5eb408758688",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a263ad-cec3-7082-bc9a-5eb408758688",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U09_클라라 볼프.jpg",
+        "sha256": "04c713d96610212d82946671c373b12bd3872a21d89e5c2c941cc623474784bd",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
