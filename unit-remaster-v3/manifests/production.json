@@ -1726,13 +1726,13 @@
       "id": "U15",
       "name": "알마 세라노",
       "faction": "union",
-      "state": "CONCEPT_REVIEW",
+      "state": "CONCEPT_APPROVED",
       "concept": {
         "generationId": "01a26450-2877-7afc-8043-ed568b5125fa",
-        "approvedGenerationId": null,
-        "approvedAt": null,
-        "path": null,
-        "sha256": null,
+        "approvedGenerationId": "01a26450-2877-7afc-8043-ed568b5125fa",
+        "approvedAt": "2026-12-11",
+        "path": "unit-remaster-v3/01_Concept/UNION/2D_U15_알마 세라노.jpg",
+        "sha256": "d05cd47a396535611ffd1c84f0b05924a57e06b2a40a08f34a032dd17fc96925",
         "review": {
           "targetHeads": 5,
           "landmarksY": {
@@ -1825,13 +1825,28 @@
       "id": "U16",
       "name": "쩐 민득",
       "faction": "union",
-      "state": "NOT_STARTED",
+      "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": null,
+        "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
-        "sha256": null
+        "sha256": null,
+        "review": {
+          "targetHeads": 5,
+          "landmarksY": {
+            "crown": 108,
+            "chin": 249,
+            "sole": 819
+          },
+          "bodyHeadsEstimate": 5.043,
+          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "proportionWithinTolerance": true,
+          "candidateSha256": "4398a22c949be40492767372c07f5d1935bddaf14c38672ca6c97baa2e81f374",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-02.jpg",
+          "previewSha256": "98d65256e0809961e44106052a3666a6ded3a5994465dd823fd244bdcbd2efca",
+          "notes": "짧은 검은 직모의 반듯한 앞머리와 옆머리, 소매를 걷은 남색 작업복, 가슴과 어깨의 청록색 표식이 보인다. 바닥 탐지판은 군화 옆으로 떨어져 있으며, 허리의 장비함 및 등에 멘 카빈과 겹치지 않는다."
+        }
       },
       "model": {
         "sourceGenerationId": null,
@@ -1852,7 +1867,58 @@
       "qa": null,
       "deployed": false,
       "failure": null,
-      "attempts": []
+      "attempts": [
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2645a-66c7-7692-8095-77fd14cd5729",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.043,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "ecad2518f1cea52e71122a091ba4c6815017e6a3ed98622f5111323d38f48c91",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-01.jpg",
+            "previewSha256": "0bb4c132859830d5c2e99a870ffd62b8fd6306344803735cd9d371e8885cb062",
+            "notes": "카빈을 등에 메고 한 손으로 납작한 광맥 탐지기를 드는 자세, 양쪽 장비함과 허리의 표식 투사기를 확인했다. 뾰족하게 갈라진 앞머리와 두꺼운 어깨 장갑을 다듬었다."
+          },
+          "styleReferenceGenerationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 108,
+              "chin": 249,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.043,
+            "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "4398a22c949be40492767372c07f5d1935bddaf14c38672ca6c97baa2e81f374",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U16-review-02.jpg",
+            "previewSha256": "98d65256e0809961e44106052a3666a6ded3a5994465dd823fd244bdcbd2efca",
+            "notes": "짧은 검은 직모의 반듯한 앞머리와 옆머리, 소매를 걷은 남색 작업복, 가슴과 어깨의 청록색 표식이 보인다. 바닥 탐지판은 군화 옆으로 떨어져 있으며, 허리의 장비함 및 등에 멘 카빈과 겹치지 않는다."
+          },
+          "inputGenerationId": "01a2645a-66c7-7692-8095-77fd14cd5729"
+        }
+      ]
     },
     {
       "id": "U17",

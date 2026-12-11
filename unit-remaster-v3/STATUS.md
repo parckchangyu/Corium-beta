@@ -1,6 +1,6 @@
 # 유닛 V3 제작 현황
 
-전체 60종 · 원화 승인 14종 · GLB 업로드 0종
+전체 60종 · 원화 승인 15종 · GLB 업로드 0종
 
 | ID | 이름 | 제작 상태 | 승인 원화 ID | 3D 생성 ID |
 |---|---|---|---|---|
@@ -18,8 +18,8 @@
 | U12 | 사미르 알리 | CONCEPT_APPROVED | 01a263bf-6a83-7ae2-afc4-921a295a0f11 | — |
 | U13 | 니아 키마니 | CONCEPT_APPROVED | 01a263c7-5dcb-7fe8-b509-c8c24798d304 | — |
 | U14 | 파리드 아민 | CONCEPT_APPROVED | 01a263e8-6019-7af3-8549-b07a7a295a53 | — |
-| U15 | 알마 세라노 | CONCEPT_REVIEW | — | — |
-| U16 | 쩐 민득 | NOT_STARTED | — | — |
+| U15 | 알마 세라노 | CONCEPT_APPROVED | 01a26450-2877-7afc-8043-ed568b5125fa | — |
+| U16 | 쩐 민득 | CONCEPT_REVIEW | — | — |
 | U17 | 노라 베넷 | NOT_STARTED | — | — |
 | U18 | 엘리 아사레 | NOT_STARTED | — | — |
 | U19 | 마르타 노박 | NOT_STARTED | — | — |

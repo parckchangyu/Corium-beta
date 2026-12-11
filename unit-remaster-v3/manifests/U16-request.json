@@ -1,0 +1,46 @@
+{
+  "unitId": "U16",
+  "referencePath": "dist/territos/v17/portraits/U16.webp",
+  "styleReferenceUnitId": "U01",
+  "artlistRequest": {
+    "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+    "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+    "modelGroupId": 686,
+    "input": {
+      "generationId": "01a2645a-66c7-7692-8095-77fd14cd5729"
+    },
+    "settings": {
+      "aspect_ratio": "2:3",
+      "quality": "2K",
+      "num_images": 1
+    },
+    "prompt": "Polish this specific painted game miniature of young CORIUM surveyor Minh Đức. Give him a distinctive NEAT STRAIGHT horizontal black fringe: a clean short blunt dark hairline across the upper forehead, with soft straight individual hairs, trimmed sides and soft black sheen; remove the triangular spiky bangs. He is a lean wiry Vietnamese young adult; slim down his bulky shoulder armor and sleeves to compact one-layer cobalt work caps, bring out his narrow waist and agile outline. Give him a practical navy fabric front with a single fitted blue protective chest plate, two slim hip survey cases, visible cyan Union insignia and metal dog tag. Preserve his face and body height, skull crown, chin and boots exactly; he is anatomically five heads tall. Keep his equipment familiar. Extend the wand slightly and angle the small flattened oval scanner head down to the floor at the level of the soles, off to one side of the boots, its flat face parallel to ground, with a subtle cyan status dot. Keep his single comfortable grip, his free hand loosely resting, the secured slung compact carbine stock visible behind his shoulder, small marker projector on belt. Bare head, nearly frontal standing stance, ground shadow, studio full body with enough clear grey around ALL the equipment, one figure. No pedestal, no labels."
+  },
+  "generationId": "01a2645b-c8da-71cb-adf0-8072e36f6e77",
+  "spentCredits": 250,
+  "priorRequests": [
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-d4aa-751b-a03c-ff6ff39b2107",
+        "modelGroupId": 686,
+        "input": [
+          {
+            "generationId": "01a2631c-7425-7ce9-8e73-22ad4e7137bc"
+          },
+          {
+            "assetId": "11040225-3638-4988-9603-d588e0f0f9e7"
+          }
+        ],
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Paint ONE full body studio wargame miniature of CORIUM Union U16 Trần Minh Đức, a 28-year-old Vietnamese man who surveys Corium mineral seams and maps safe cart routes. The FIRST reference is the master of the exact 5.0-head-tall anatomy, Union colors, hand-painted resin detailing and grey studio ground. The SECOND is his original face / color reference. Slender build, narrow waist, warm sun-tanned skin, kind focussed dark brown eyes, a clean-shaven young adult face, short straight black hair with a straight blunt fringe and neat short sides. Entirely bare head. Distinctive working silhouette: one hand comfortably holds a long industrial ground-survey wand with a compact, wide flat oval mineral scanner head hovering just over the grey floor OUTSIDE his boots. A fictional cyan marker projector with shuttered lens on belt, matching flat rectangular survey cases on each hip, small carbine secured by sling across his back as secondary equipment. Let the free gloved hand rest naturally by the other case. Muted navy canvas engineer's work uniform, fitted narrow blue protective panels, sleeves rolled to forearms, cyan Union stripe emblem, small dog tag, scuffed work boots. Knees slightly soft, calm almost frontal standing pose with shoulders level and both heels down; look at the ground he is scanning, face nearly level and readable. Art needs to show the restrained young surveyor, his hair and the sensor's silhouette in a thumbnail. Anatomical crown to bottom of chin MUST be a FULL one fifth of crown to nearest sole, identical head scale to FIRST reference. At 600x900 preview place skull crown at y=105, chin bottom at y=248, lower sole at y=820 (head 143 px, body 715 px). Gray studio, subtle shadow, boots entirely in frame, softly lit, no base, no captions, no scenery. Stylized painted figurine only."
+      },
+      "generationId": "01a2645a-66c7-7692-8095-77fd14cd5729",
+      "credits": 125
+    }
+  ]
+}
