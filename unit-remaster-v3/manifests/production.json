@@ -1579,7 +1579,7 @@
       "faction": "union",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a263d2-908b-7ebc-a209-8545eb5e7cec",
+        "generationId": "01a263e8-6019-7af3-8549-b07a7a295a53",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -1592,12 +1592,12 @@
             "sole": 819
           },
           "bodyHeadsEstimate": 5.064,
-          "measurement": "600×900 검수본에서 짧은 머리 안쪽의 추정 정수리, 수염 안쪽 턱 아래, 앞쪽 군화 밑창의 세로 위치를 재었다.",
+          "measurement": "600×900 검수본에서 머리카락 아래의 정수리, 수염 안쪽의 턱 끝, 앞쪽 군화 밑창의 세로 좌표를 눈으로 추정했다. 포니테일과 어깨 코일은 신장에서 제외했다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "66b7d187dd48c65915f1df98de2d6abda6230a0beddef5fd3ebc8c1e94a7307c",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-02.jpg",
-          "previewSha256": "e862bcdbe9d9fc01c36ebc80d91a9e7076add8e48466f18cc5f4b780d47283a7",
-          "notes": "거칠게 자른 짧은 반백 머리, 회색 섞인 수염, 한쪽 어깨의 U자 코일, 두꺼운 장갑으로 받친 자기 소거기와 허리 권총집을 확인했다. 코일은 키에 포함하지 않았다."
+          "candidateSha256": "800c5999b16c29bcd244e2ddcf08338057ecc2d8b1d547c9bf498c6ec1fedef3",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-04.jpg",
+          "previewSha256": "2d4483208f611f9eff1e3a5ac72b6083499888d302a12eacb2fa50212120c347",
+          "notes": "반백 포니테일이 귀 뒤에서 어깨 앞으로 넘어와 푸른 흉갑 위까지 내려온다. 묶음과 은빛 결, 짧은 수염, U자 어깨 코일, 양손 자기 소거기가 전신에서도 보인다."
         }
       },
       "model": {
@@ -1669,6 +1669,56 @@
             "notes": "거칠게 자른 짧은 반백 머리, 회색 섞인 수염, 한쪽 어깨의 U자 코일, 두꺼운 장갑으로 받친 자기 소거기와 허리 권총집을 확인했다. 코일은 키에 포함하지 않았다."
           },
           "inputGenerationId": "01a263d1-3634-7d0c-9a75-8c20d3d59da2"
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263e5-ba7d-76bc-9752-d0b7f6804ce7",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a263d2-908b-7ebc-a209-8545eb5e7cec",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 250,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 머리카락 아래의 정수리, 수염 안쪽의 턱 끝, 앞쪽 군화 밑창의 세로 좌표를 눈으로 추정했다. 포니테일과 어깨 코일은 신장에서 제외했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "a978462d5c02330a382d849f89f5e24447c80cd145174d0c5009ed6fb769344f",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-03.jpg",
+            "previewSha256": "76868f27f57dbc971286a7077a4a7ac1a3610b4f5ff85117e10aa30674d1d8ab",
+            "notes": "낮게 묶은 반백 머리가 귀 뒤로 보이지만 끝부분은 어깨에 가려진다. 전신에서 더 잘 보이도록 다음 시안에서 길이와 방향을 조정했다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a263e8-6019-7af3-8549-b07a7a295a53",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-11",
+          "inputGenerationId": "01a263e5-ba7d-76bc-9752-d0b7f6804ce7",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 110,
+              "chin": 250,
+              "sole": 819
+            },
+            "bodyHeadsEstimate": 5.064,
+            "measurement": "600×900 검수본에서 머리카락 아래의 정수리, 수염 안쪽의 턱 끝, 앞쪽 군화 밑창의 세로 좌표를 눈으로 추정했다. 포니테일과 어깨 코일은 신장에서 제외했다.",
+            "proportionWithinTolerance": true,
+            "candidateSha256": "800c5999b16c29bcd244e2ddcf08338057ecc2d8b1d547c9bf498c6ec1fedef3",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/UNION/U14-review-04.jpg",
+            "previewSha256": "2d4483208f611f9eff1e3a5ac72b6083499888d302a12eacb2fa50212120c347",
+            "notes": "반백 포니테일이 귀 뒤에서 어깨 앞으로 넘어와 푸른 흉갑 위까지 내려온다. 묶음과 은빛 결, 짧은 수염, U자 어깨 코일, 양손 자기 소거기가 전신에서도 보인다."
+          }
         }
       ]
     },
