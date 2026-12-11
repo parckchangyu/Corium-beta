@@ -67,6 +67,11 @@ globalThis.SkillDemo=(()=>{
         enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?5:t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
         target=enemy;
       }else target=ally||actor;
+      if(t==='suppression'){
+        enemy.y=4;
+        actor.order={kind:'attack',to:point(3,5),occupied:false};
+        route(enemy,[actor.order.to]);schedule(.65,()=>stepElites([enemy]));
+      }
       if(t==='splash')foe(3,4,'U07');
       if(t==='pursuit')foe(actor.rng>=2?4:3,actor.rng>=2?5:4,'U07');
       if(t==='finish'||t==='pursuit')enemy.curhp=t==='pursuit'?1:Math.ceil(enemy.hp*.35);
@@ -92,7 +97,11 @@ globalThis.SkillDemo=(()=>{
     }
     if(['screen','sacrifice','brace','shell'].includes(t)){strike(enemy,ally||actor);return}
     if(t==='pursuit')actor.pursuitMark=enemy;
-    strike(actor,enemy);
+    if(t==='suppression'){
+      const hits=[];
+      orderedStrike(actor,resolveTile(actor),actor.order.to,hits,volleyPower(actor,attackCount(actor)));
+      settleHits(hits);
+    }else strike(actor,enemy);
     if(t==='pursuit')schedule(state.elapsed+.4,()=>{RolePassives.pursuit(actor);if(actor.pursuitMark!==enemy)strike(actor,actor.pursuitMark)});
     if(t==='suppression'&&enemy.suppressedRound){
       schedule(state.elapsed+.55,()=>{state.round++;result='다음 액션 이동력 '+enemy.mov+' → '+FieldAbilities.stat(enemy,'mov')});
