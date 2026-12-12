@@ -7,7 +7,12 @@ from playwright.sync_api import sync_playwright
 root,out=map(lambda p:Path(p).resolve(),sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
 manifest=json.loads((root/"assets/three/elite-glb-manifest.json").read_text())
 identity=json.loads((root/"assets/three/elite-identity-manifest.json").read_text())
-assert identity["passed"] and len(identity["units"])==20
+full=manifest.get("style")=="miniature-5"
+expected_ids={f"{p}{i:02d}" for p in ("UBA" if full else "U") for i in range(1,21)}
+assert identity["passed"] and set(identity["units"])==expected_ids
+assert len(manifest["models"])==len(expected_ids) and {m["id"] for m in manifest["models"]}==expected_ids
+for m in manifest["models"]:
+ assert m["sha256"]==identity["units"][m["id"]]["modelSha256"]
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
  def handle(self):
@@ -23,7 +28,7 @@ try:
   page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("CoriumThree.state().loadState==='ready'")
   # On the home screen the navbar is intentionally hidden; use its visible shortcut.
   page.locator('.homeLinks [data-page="elites"]').click()
-  for uid in ["U04","U01","U13","U20","B01"]:
+  for uid in (sorted(expected_ids) if full else ["U04","U01","U13","U20","B01"]):
    page.locator(f'[data-elite="{uid}"]').click()
    stage=page.locator("#eliteExhibit");stage.wait_for()
    page.wait_for_function("document.querySelector('#eliteExhibit')?.dataset.modelState==='ready'",timeout=90000)

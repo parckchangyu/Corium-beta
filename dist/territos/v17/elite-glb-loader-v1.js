@@ -18,10 +18,13 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  const base=await loadMercerArt(T,catalog,root),r=await fetch(new URL('elite-glb-manifest.json',root),{cache:'no-cache'});
  if(!r.ok)throw Error('Elite manifest HTTP '+r.status);
  const manifest=await r.json(),known=new Set(catalog.units.map(u=>u.id));
- if(manifest.schema!==1||manifest.style!=='miniature-3.5'||!Array.isArray(manifest.models))throw Error('Elite manifest contract');
+ if(manifest.schema!==1||!['miniature-3.5','miniature-5'].includes(manifest.style)||!Array.isArray(manifest.models))throw Error('Elite manifest contract');
+ const v4=manifest.style==='miniature-5';
+ if(v4&&(known.size!==60||manifest.models.length!==60||new Set(manifest.models.map(m=>m.sha256)).size!==60))throw Error('Incomplete five-head roster');
  const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
  for(const m of manifest.models){
    if(!safeId(m.id)||!known.has(m.id)||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
+   if(v4&&(m.style!==manifest.style||m.bones!==15))throw Error('Mismatched V4 model '+m.id);
    entries.set(m.id,m);
  }
  const host=globalThis.frameElement?globalThis.parent:globalThis,bytesCache=host.coriumModelDownloads??=new Map();
@@ -55,7 +58,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
    return rec.promise;
  }
- function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:'artlist-miniature-3.5',anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
+ function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:'artlist-'+manifest.style,anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
  function promote(row,id,rec){
    if(ended||row._retired||!rec?.asset||row.external)return;
    const scene=cloneSkeleton(rec.asset.scene),head=scene.getObjectByName(entries.get(id).headBone);

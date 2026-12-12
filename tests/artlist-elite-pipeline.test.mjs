@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {makePrompts} from '../tools/art/generate-artlist-prompts.mjs';
-import {inspectGlb,checkApproval,stageEliteAssets,validId,CLIPS} from '../tools/art/elite-glb-registry.mjs';
+import {validateGeneration,inspectGlb,checkApproval,stageEliteAssets,validId,CLIPS} from '../tools/art/elite-glb-registry.mjs';
 const json=async p=>JSON.parse(await readFile(p,'utf8'));
 const catalog=await json('source-assets/three/unit-art-v1313.json'),design=await json('design/CORIUM_design_data_v03.json');
 const b=await readFile('source-assets/three/U01-mercer-face-detail.glb');
@@ -15,3 +15,17 @@ test('GLB approval requires 13 clips and separate original digest; legacy six cl
 test('unapproved candidate is detected, never copied into runtime',async()=>{const root=await mkdtemp(path.join(tmpdir(),'corium-intake-')),dir=path.join(root,'source-assets/three/elites'),out=path.join(root,'output');try{await mkdir(dir,{recursive:true});await writeFile(path.join(dir,'U01.glb'),b);await writeFile(path.join(dir,'approvals.json'),JSON.stringify({schema:2,style:'miniature-3.5',approved:[]}));assert.deepEqual(await stageEliteAssets(root,out,catalog),{candidates:1,approved:[]});assert.deepEqual(await readdir(path.join(out,'elites')),[]);assert.deepEqual((await json(path.join(out,'elite-glb-manifest.json'))).models,[]);}finally{await rm(root,{recursive:true,force:true});}});
 
 test('historical owner-supplied exception cannot authorize other models or unrelated hashes',()=>{const a={id:'U02',provider:'Artlist',model:'Tripo H3.1',quality:'unverified',style:'miniature-3.5',referenceKind:'owner-supplied-glb',approvalScope:'beta',rights:'owner-authorized-beta',approvedBy:'owner'};assert.throws(()=>checkApproval(a,b,Buffer.from('x'),Buffer.from('x')),/Invalid art approval/);});
+
+test('five-head generation rejects incomplete, mixed or recycled model inventories',()=>{
+ const ids=new Set(catalog.units.map(u=>u.id)),style='miniature-5';
+ const approved=[...ids].map(id=>({id,style,reference:'design/references/elite-fullbody/'+id+'.png',
+  sourceSha256:hash('input/'+id),referenceSha256:hash('reference/'+id),sha256:hash('model/'+id)}));
+ const verify=rows=>validateGeneration({schema:3,style,approved:rows},ids);
+ verify(approved);
+ assert.throws(()=>verify(approved.slice(0,59)),/all 60/);
+ for(const field of ['id','sourceSha256','sha256','referenceSha256']){
+  assert.throws(()=>verify([{...approved[0],[field]:approved[1][field]},...approved.slice(1)]),/Duplicate/);
+ }
+ assert.throws(()=>verify([{...approved[0],style:'miniature-3.5'},...approved.slice(1)]),/mixed generation/);
+ assert.throws(()=>verify([{...approved[0],reference:'source-assets/three/elites/U01.glb'},...approved.slice(1)]),/Missing full-body/);
+});

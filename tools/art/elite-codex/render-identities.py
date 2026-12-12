@@ -9,7 +9,7 @@ from PIL import Image,ImageOps,ImageDraw,ImageChops,ImageFilter,ImageFont
 from playwright.sync_api import sync_playwright
 root,out=map(lambda p:Path(p).resolve(),sys.argv[1:3]);out.mkdir(parents=True,exist_ok=True)
 asset=root/"assets/three";manifest=json.loads((asset/"elite-glb-manifest.json").read_text());entries=manifest["models"]
-full_roster="--full-roster" in sys.argv[3:]
+full_roster=manifest.get("style")=="miniature-5" or "--full-roster" in sys.argv[3:]
 prefixes="UBA" if full_roster else "U"
 expected={f"{prefix}{i:02d}" for prefix in prefixes for i in range(1,21)}
 assert len(entries)==len(expected) and {m["id"] for m in entries}==expected
