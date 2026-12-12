@@ -2397,7 +2397,7 @@
       "faction": "black_comet",
       "state": "CONCEPT_REVIEW",
       "concept": {
-        "generationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd",
+        "generationId": "01a26a8e-0c34-7361-b37f-5e1657081181",
         "approvedGenerationId": null,
         "approvedAt": null,
         "path": null,
@@ -2410,12 +2410,12 @@
             "sole": 821
           },
           "bodyHeadsEstimate": 5.064,
-          "measurement": "600×900 검수본에서 짧게 친 머리 안쪽 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
           "proportionWithinTolerance": true,
-          "candidateSha256": "10815e33fb54c772980d9aecb5321e50dac8698db466b0a198bf74d1ed3b5788",
-          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-06.jpg",
-          "previewSha256": "7967b9d11ad4b1c09e2a9c8d9796dc5d79c32b9fb810149f615ca1abaf74b258",
-          "notes": "오른손은 빈손이며, 왼팔 의수 끝에서 도장이 다른 두 집게턱이 벌어져 배경이 보인다. 판형 방패와 곤봉이 제거된 것을 확인했다. 의안과 노란 부품 의족, 헤진 작업복이 보인다."
+          "measurement": "600×900 검수본의 두건 위로 드러난 짧은 머리 안쪽에서 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
+          "candidateSha256": "1f2d77991ddc2f42bcd5bc4dd6a098d4043e2de44274979dd23b74aec318e042",
+          "previewSha256": "cc3502cd2a372a80bdb60a7ca1326200d885dbdb7adb690a292b90ff00d5b037",
+          "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-07.jpg",
+          "notes": "빛바랜 붉은 두건을 오른쪽 귀 뒤에 묶어 두 끝을 드러냈다. 황동 귀고리, 밧줄 매듭, 해진 붉은 허리띠와 해골 아래 스패너 두 개가 교차하는 주화를 확인했다. 호박색 의안, 열린 집게팔, 빈 오른손과 노란 고철 의족이 보인다."
         }
       },
       "model": {
@@ -2586,6 +2586,31 @@
             "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-06.jpg",
             "previewSha256": "7967b9d11ad4b1c09e2a9c8d9796dc5d79c32b9fb810149f615ca1abaf74b258",
             "notes": "오른손은 빈손이며, 왼팔 의수 끝에서 도장이 다른 두 집게턱이 벌어져 배경이 보인다. 판형 방패와 곤봉이 제거된 것을 확인했다. 의안과 노란 부품 의족, 헤진 작업복이 보인다."
+          }
+        },
+        {
+          "stage": "2D_WIP",
+          "generationId": "01a26a8e-0c34-7361-b37f-5e1657081181",
+          "provider": "Artlist",
+          "model": "Gemini Nano Banana 3",
+          "status": "completed",
+          "credits": 125,
+          "date": "2026-12-12",
+          "inputGenerationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd",
+          "review": {
+            "targetHeads": 5,
+            "landmarksY": {
+              "crown": 112,
+              "chin": 252,
+              "sole": 821
+            },
+            "bodyHeadsEstimate": 5.064,
+            "proportionWithinTolerance": true,
+            "measurement": "600×900 검수본의 두건 위로 드러난 짧은 머리 안쪽에서 정수리와 턱 끝을 추정하고, 오른쪽 금속발의 밑면까지 측정했다.",
+            "candidateSha256": "1f2d77991ddc2f42bcd5bc4dd6a098d4043e2de44274979dd23b74aec318e042",
+            "previewSha256": "cc3502cd2a372a80bdb60a7ca1326200d885dbdb7adb690a292b90ff00d5b037",
+            "previewPath": "unit-remaster-v3/01_Concept/WIP/BLACKCOMET/B01-review-07.jpg",
+            "notes": "빛바랜 붉은 두건을 오른쪽 귀 뒤에 묶어 두 끝을 드러냈다. 황동 귀고리, 밧줄 매듭, 해진 붉은 허리띠와 해골 아래 스패너 두 개가 교차하는 주화를 확인했다. 호박색 의안, 열린 집게팔, 빈 오른손과 노란 고철 의족이 보인다."
           }
         }
       ]

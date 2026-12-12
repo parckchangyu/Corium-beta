@@ -8,17 +8,17 @@
     "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
     "modelGroupId": 686,
     "input": {
-      "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7"
+      "generationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd"
     },
     "settings": {
       "aspect_ratio": "2:3",
       "quality": "2K",
       "num_images": 1
     },
-    "prompt": "Change only his equipment silhouette and hand pose. COMPLETELY REMOVE the door shield and the baton. Leave his natural right hand on the VIEWER'S LEFT plainly EMPTY, fingers loose and open. On the VIEWER'S RIGHT the mechanical LEFT forearm itself ends in an oversized chunky industrial C-shaped salvage cargo gripper. Two thick, blunt CURVED OPPOSING crane jaws with worn flat gripping pads face each other across a BIG open gap of grey background, clearly visible at thumbnail scale. One jaw is short and chipped red salvage steel, the other longer bare iron. The attachment is a forearm prosthesis replacing his left hand, no human fingers on that side. Hold it low and slightly outboard, jaws partly open and shown in profile, fully within frame. A small rusted galley-door hinge forms its pivot, with a small faded metal menu tag beside it, no lettering. Distinct silhouette of a shipyard clamp, no handheld object, no large flat plates, no shield, clubs, blades, staffs, guns or spikes. Keep the filthy torn patched shirt, planted yellow crane-leg prosthesis, belt coin, amber cyber-eye, recognizable face/hair, anatomy, exact five-head miniature proportions, camera, lighting, grey studio and hand-painted rendering identical. One full-body image with everything in frame."
+    "prompt": "Make this same scrapyard cyborg read unmistakably as a weather-beaten pirate from a wrecking crew. Add a broad sun-bleached oxblood-red pirate bandana tied just behind the visible ear on viewer’s left, two ragged short tails sweeping out to the side, a little cropped dark hair visible above, and one chunky worn brass hoop earring. Keep the amber bionic eye fully visible. On the waist add a tattered faded red sash tucked under the belt with a short sailor's rope knot at the hip. Emboss the existing round scrap coin buckle with a bold simple battered pirate skull over crossed wrenches. Keep the distressed hand-patched clothes and the rest identical, especially the recognizable face, empty human hand, open cargo-gripper prosthesis, yellow salvaged mechanical leg, original five-head proportions, stance, framing and studio background. No extra props, text or FX."
   },
-  "generationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd",
-  "spentCredits": 750,
+  "generationId": "01a26a8e-0c34-7361-b37f-5e1657081181",
+  "spentCredits": 875,
   "priorRequests": [
     {
       "artlistRequest": {
@@ -116,6 +116,24 @@
         "prompt": "Edit ONLY the cyborg metal parts so they look hacked together by a broke shipbreaker. Give the exposed mechanical shin a striking asymmetric silhouette: one wide, bent, chipped mustard-yellow crane bracket forms its outer load-bearing strut, while its inner strut is a skinny bare black hydraulic rod; the two meet a battered salvaged steel-toed foot in a crooked, chunky weld. The shoulder joint behind the shield has a visibly different faded blue salvaged flange, one bent rust-orange repair plate with uneven bolts, one short cable bound with dirty cloth. Use just those distinct mismatched donor parts, clearly readable at small scale; bare mechanical knee gap and physical prostheses remain. Keep the ragged holes, sackcloth patch and stitches, eye implant, face, hatch, pose, exact anatomical landmarks, hand-painted miniature light and frame identical."
       },
       "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7",
+      "credits": 125
+    },
+    {
+      "artlistRequest": {
+        "projectId": "01a262c7-4652-7b58-af72-a96c3fa1b298",
+        "folderId": "01a262c7-e560-7275-9fbe-57556e582186",
+        "modelGroupId": 686,
+        "input": {
+          "generationId": "01a264a6-e75f-780f-9a2b-980b8169ddd7"
+        },
+        "settings": {
+          "aspect_ratio": "2:3",
+          "quality": "2K",
+          "num_images": 1
+        },
+        "prompt": "Change only his equipment silhouette and hand pose. COMPLETELY REMOVE the door shield and the baton. Leave his natural right hand on the VIEWER'S LEFT plainly EMPTY, fingers loose and open. On the VIEWER'S RIGHT the mechanical LEFT forearm itself ends in an oversized chunky industrial C-shaped salvage cargo gripper. Two thick, blunt CURVED OPPOSING crane jaws with worn flat gripping pads face each other across a BIG open gap of grey background, clearly visible at thumbnail scale. One jaw is short and chipped red salvage steel, the other longer bare iron. The attachment is a forearm prosthesis replacing his left hand, no human fingers on that side. Hold it low and slightly outboard, jaws partly open and shown in profile, fully within frame. A small rusted galley-door hinge forms its pivot, with a small faded metal menu tag beside it, no lettering. Distinct silhouette of a shipyard clamp, no handheld object, no large flat plates, no shield, clubs, blades, staffs, guns or spikes. Keep the filthy torn patched shirt, planted yellow crane-leg prosthesis, belt coin, amber cyber-eye, recognizable face/hair, anatomy, exact five-head miniature proportions, camera, lighting, grey studio and hand-painted rendering identical. One full-body image with everything in frame."
+      },
+      "generationId": "01a264ab-a0b5-75bb-af15-f085ff8e2dcd",
       "credits": 125
     }
   ]
