@@ -1,9 +1,10 @@
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
 import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?v=1321';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?v=roster4';
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){
@@ -69,7 +70,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    row.g.userData.unitArt=meta(id);
  }
  function instantiate(id,side=0){
-   const row=base.instantiate(id,side);if(!entries.has(id))return row;
+   const row=base.instantiate(id,side);if(!entries.has(id)){createPack(T,row);return row}
    // Hide the entire placeholder before it can be attached to a rendered scene.
    // Keep the actor root (and its tactical pose) alive so deployment is unchanged.
    row.g.visible=false;row.awaitingExternal=true;
@@ -88,7 +89,10 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  function animate(row,u,p,time,reduced,showcase,battle,terminal=null){
    if(!row.external){
      if(row.awaitingExternal){row.g.visible=false;return;}
-     return base.animate(row,u,p,time,reduced,showcase,battle);
+     prepareFieldPose(row);
+     base.animate(row,u,p,time,reduced,showcase,battle);
+     finishFieldPose(row,u,p,time,battle,{reduced,showcase,terminal});
+     return;
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});

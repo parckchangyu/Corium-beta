@@ -2208,6 +2208,9 @@ test('withdrawal queue follows the planned base, is cancellable and does not exe
 
 test('a queued withdrawal does not bypass carrier relocation, lethal damage or existing recall cooldown',()=>{
   const r=engine();r(`start();state.obstacles=[];state.mines=[];state.troops=[];const a=makeCaptain('U01',0,3,6);a.mov=3;state.captains=[a];state.hand=[];
+    // This fixture places U01 manually. A second U01 in the randomized
+    // draw pile can enter the hand at round end without any withdrawal.
+    state.library=state.library.filter(id=>id!==a.id);
     planMove(a,{x:3,y:7});state.withdrawals[0][a.id]={nextRound:state.round+2};`);
   assert.equal(r('planWithdraw(a)'),false);
   r('delete state.withdrawals[0][a.id];planWithdraw(a);state.events.push({type:"carrier",side:0,site:1});phaseAction();for(let i=0;i<100&&state.phase==="action";i++)tick(.05)');

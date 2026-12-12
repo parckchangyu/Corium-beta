@@ -1,0 +1,116 @@
+<!doctype html><html lang="ko"><meta charset="UTF-8">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121c;color:#e9f4fc;font:16px 'Noto Sans CJK KR',sans-serif}
+main{width:1080px;height:608px;padding:29px 36px;display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;justify-content:space-between}
+header{height:60px;font-weight:700}strong{font:900 25px Arial;letter-spacing:4px;color:#d5f25d}header span{letter-spacing:1px;color:#c0d1dd}
+#view{width:1008px;height:338px;image-rendering:pixelated;position:absolute;top:111px;left:36px}
+section{display:grid;grid-template-columns:repeat(3,1fr);height:437px;margin:6px 0 18px;gap:9px}
+article{background:radial-gradient(ellipse at 50% 43%,#23354a,#122131 82%);border-top:3px solid var(--c);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:20px 0 22px}
+article b{color:var(--c);font-size:15px;letter-spacing:2px}h2{font-size:25px;margin:0;line-height:1.12;text-align:center}small{display:block;color:#b5cbdc;font-size:15px;font-weight:500;margin:10px 0 0}
+footer{color:#a3b5c4;font-size:15px}#index{color:#d5f25d;font:bold 16px monospace}#bar{width:100%;height:3px;background:#283847;margin-top:14px}#fill{height:100%;background:#c2eb6a;transform-origin:left}
+</style>
+<main><header><strong>CORIUM</strong><span>전투 동작 검수　 /　 <span id="chapter"></span></span></header>
+<section></section><canvas id="view"></canvas>
+<footer><span>베타 1.323 기존 모델로 시연한 새 동작　·　제작 중인 5등신 원화와 별도</span><span id="index"></span></footer>
+<div id="bar"><div id="fill"></div></div></main>
+<script type="module">
+import * as T from './assets/three/three.module.min.js';
+import {loadEliteArt} from './assets/three/elite-glb-loader-v1.js';
+import {drawSkill} from './assets/three/skill-art.js';
+const root=new URL('./assets/three/',location.href);
+const data=await fetch(new URL('unit-art-v1313.json',root)).then(r=>r.json());
+const art=await loadEliteArt(T,data,root);
+const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,preserveDrawingBuffer:true});
+renderer.setSize(504,169,false);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+const scene=new T.Scene(),cam=new T.OrthographicCamera(-3.15,3.15,1.056,-1.056,.02,35);
+cam.position.set(0,3,8);cam.lookAt(0,.51,0);
+const key=new T.DirectionalLight(0xffefcc,2.25),rim=new T.DirectionalLight(0xa6ccff,1.9);
+key.position.set(-3,6,3);rim.position.set(2,4,-6);scene.add(key,rim,new T.HemisphereLight(0xcce6ff,0x716879,2.2));
+const colors=[0x75dbfc,0xff9e72,0x93e6ba];
+const disc=new T.CylinderGeometry(.69,.73,.09,12),edge=new T.TorusGeometry(.63,.009,4,48);
+for(let j=0;j<3;j++){
+ const x=(j-1)*2.1,base=new T.Mesh(disc,new T.MeshStandardMaterial({color:0x263a48,roughness:.66}));base.position.set(x,-.051,0);
+ const trim=new T.Mesh(edge,new T.MeshBasicMaterial({color:colors[j],transparent:true,opacity:.62}));
+ trim.position.set(x,.001,0);trim.rotation.x=-Math.PI/2;scene.add(base,trim);
+}
+const effects=new T.Group(),ring=new T.TorusGeometry(1,.041,4,42),bar=new T.CylinderGeometry(1,1,1,6),crystal=new T.OctahedronGeometry(1);scene.add(effects);
+const effect=(g,p,c,op)=>{
+ const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending}));
+ m.position.copy(p);effects.add(m);return m;
+};
+const brush={particles:true,
+ point:(x,z,y)=>new T.Vector3(x,y,z),
+ pulse:(p,c,r,o,v)=>{const m=effect(ring,p,c,o);m.scale.setScalar(r);if(!v)m.rotation.x=-Math.PI/2},
+ spark:(p,c,r,o)=>effect(crystal,p,c,o).scale.setScalar(r),
+ beam:(p,b,c,r,o)=>{const d=b.clone().sub(p);if(d.length()<.001)return;const m=effect(bar,p.clone().lerp(b,.5),c,o);m.scale.set(r,d.length(),r);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())}
+};
+const actors=new Map();
+async function obtain(id){
+ if(!actors.has(id)){
+   if(art.externalEntries().some(x=>x.id===id)&&!await art.whenReady(id))throw Error('Loading '+id);
+   const row=art.instantiate(id,0);actors.set(id,row);scene.add(row.g);
+ }
+ return actors.get(id);
+}
+async function verify(){
+ const poses={},ids=art.info().map(e=>e.id);
+ for(const id of ids){
+  const row=await obtain(id),u={id,side:0,deployment:1,x:1,y:1,serial:1},p={x:1,y:1},b={phase:'action',economy:{tactics:{predicted:2}},time:0};
+  row.g.visible=false;
+  const play=(time,moving=false,terminal=null)=>{
+   art.animate(row,u,{...p,moving},time,false,false,b,terminal);
+   row.g.updateMatrixWorld(true);
+   row.g.traverse(o=>{if(!o.matrixWorld.elements.every(Number.isFinite))throw Error('Transform '+id)});
+   const m=row.g.userData.unitArt.motion;
+   if(!m)throw Error('No pose '+id);
+   (poses[id]??=[]).push(m);
+  };
+  play(2);play(3,true);
+  if(id.startsWith('T-')){u.mode='mining';play(4);u.mode='to';u.carry=1;play(5,true);continue}
+  u.commands=['guard'];u.actionIndex=0;play(4);
+  u.strike={at:5};play(5.04);u.strike={at:6,result:'predicted'};play(6.04);
+  u.impact={at:7,sx:2,sy:3};play(7.1);u.healedAt=8;play(8.1);u.entryAt=9;play(9.1);
+  b.skillCues=[{id:'C07',side:0,phase:'cast',src:{x:1,y:1},at:10}];b.castQueue=[{id:'C07',unit:u,at:10.2}];play(10.1);
+  b.skillCues=[{id:'C07',side:0,phase:'release',effect:'shield',caster:1,at:11}];play(11.1);
+  b.skillCues=[{id:'C09',side:0,phase:'release',effect:'evade',caster:1,at:12}];play(12.1);
+  play(13.1,false,{name:'death',at:13});play(14.1,false,{name:'retreat',at:14});
+ }
+ return poses;
+}
+let pending=[];
+window.testAll=verify;
+window.selectPage=async({units,title,page,total})=>{
+ for(const row of actors.values())row.g.visible=false;
+ pending=await Promise.all(units.map(async u=>({...u,row:await obtain(u.id)})));
+ document.querySelector('#chapter').textContent=title;
+ document.querySelector('#index').textContent=String(page+1).padStart(2,'0')+' / '+String(total).padStart(2,'0');
+ document.querySelector('section').innerHTML=units.map((u,j)=>'<article style="--c:#'+colors[j].toString(16)+'"><b>'+u.id+'　'+u.name+'</b><h2>'+u.label+'<small>'+u.detail+'</small></h2></article>').join('');
+};
+window.frame=progress=>{
+ for(const m of effects.children)m.material.dispose();effects.clear();
+ document.querySelector('#fill').style.transform='scaleX('+progress+')';
+ const time=progress*2.18;
+ pending.forEach(({row,id,skill,effect,cast,delay},j)=>{
+   const x=(j-1)*2.1,troop=id.startsWith('T-'),move=troop&&time>1.13;
+   const u={id,side:0,deployment:j+1,x,y:0,serial:j,mode:move?'to':'mining',carry:move?1:0};
+   const p={x,y:0,moving:move},battle={phase:'action',economy:{tactics:{predicted:2}},time,skillCues:[],castQueue:[]};
+   row.g.position.set(x,0,0);row.g.rotation.y=troop?2.36+.69*Math.sin(progress*4):.50;
+   if(troop)row.g.scale.setScalar(.98);
+   if(skill){
+     const at=.55,fire=at+cast;
+     const cue={id:skill,effect,side:0,x:x+.18,y:.22,src:{x,y:0},radius:.72};
+     if(time>=at&&time<fire){battle.skillCues.push({...cue,phase:'cast',at});battle.castQueue.push({id:skill,unit:u,at:fire})}
+     if(time>=fire)battle.skillCues.push({...cue,phase:'release',caster:j+1,at:fire});
+     if(delay!=null&&time>=fire+delay)battle.skillCues.push({...cue,phase:'impact',at:fire+delay});
+     for(const c of battle.skillCues)drawSkill(c,time-c.at,{...brush,color:colors[j]});
+   }else if(!troop){
+     const at=time<1.32?.62:1.46;u.windup={at:at-.23,duration:.23};
+     if(time>=at)u.strike={at,duration:.34,result:at>1?'predicted':'hit'};
+   }
+   art.animate(row,u,p,time,false,false,battle);row.g.visible=true;row.outline.visible=false;
+ });
+ renderer.render(scene,cam);
+};
+window.ready=true;
+</script></html>

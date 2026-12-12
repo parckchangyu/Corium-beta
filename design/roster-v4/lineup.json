@@ -1,0 +1,588 @@
+{
+  "revision": 4,
+  "headRatio": 5,
+  "units": [
+    {
+      "id": "U01",
+      "name": "존 머서",
+      "design": "Stormwall captain, 38, square jaw, ash-brown swept crew cut, clipped beard, tall blue impact shield with clear white corner, amber rescue tether.",
+      "concept": "흰 모서리를 댄 청색 대형 방패와 주황 구조줄. 회갈색 크루컷과 짧은 수염이 각진 턱을 드러낸다.",
+      "age": 38
+    },
+    {
+      "id": "U02",
+      "name": "아다 오코예",
+      "design": "Black woman, 33, coiled sculptural high top, twin fan-like forearm emitters, broad bare shoulders, ceramic blue waist plates.",
+      "concept": "곱슬을 빗어 세운 높은 머리와 드러난 어깨. 양팔의 부채꼴 방호기가 몸 바깥으로 열리며 넓은 윤곽을 만든다.",
+      "age": 33
+    },
+    {
+      "id": "U03",
+      "name": "서진혁",
+      "design": "Korean man, 33, swept black pompadour and cut brow, high gorget, asymmetric riot gauntlets with inset red emergency bar.",
+      "concept": "눈썹에 난 흉터와 이마를 드러낸 흑발. 목을 감싼 높은 깃 아래 붉은 경광띠를 넣은 비대칭 완갑을 건다.",
+      "age": 33
+    },
+    {
+      "id": "U04",
+      "name": "나디아 누르",
+      "design": "Olive-skinned woman, 37, short S-shaped black waves, fanned heat sink behind shoulders, compact low slung pulse carbine.",
+      "concept": "짧은 물결 머리 아래로 방열판이 부채처럼 솟는다. 장비를 허리 낮게 걸어 시선을 열어 둔다.",
+      "age": 37
+    },
+    {
+      "id": "U05",
+      "name": "루카스 리마",
+      "design": "Brazilian man, 29, golden tan, sides shaved dark curls, oversized single breach fist, contrasting white light shoulder.",
+      "concept": "양옆을 민 짙은 곱슬머리. 한쪽의 거대한 돌파용 주먹과 반대쪽 가벼운 백색 견갑이 짝을 이룬다.",
+      "age": 29
+    },
+    {
+      "id": "U06",
+      "name": "후지타 나오",
+      "design": "Japanese woman, 26, blunt ink bob and long bangs, cropped bomber jacket, teal utility straps, single insulated short blade pointed down.",
+      "concept": "앞머리가 긴 칼단발과 짧은 항공 점퍼. 청록색 끈 아래로 절연 단검 하나가 내려온다.",
+      "age": 26
+    },
+    {
+      "id": "U07",
+      "name": "아르준 메논",
+      "design": "South Asian man, 31, wavy brushed hair, narrow moustache, indigo plate vest, large turbine boots, small shock hammer.",
+      "concept": "얇은 콧수염과 뒤로 빗은 웨이브. 남색 장갑에 큼직한 터빈 부츠와 작은 충격 망치를 맞춘다.",
+      "age": 31
+    },
+    {
+      "id": "U08",
+      "name": "잉가 달",
+      "design": "Nordic woman, 34, freckles, strawberry-blond long knotted plait, cream chest plate, single vertical slim lance, blue split tassets.",
+      "concept": "주근깨와 길게 매듭지은 딸기빛 금발. 크림색 흉갑 양옆으로 푸른 갑주 자락이 갈라지고 창 하나가 수직으로 선다.",
+      "age": 34
+    },
+    {
+      "id": "U09",
+      "name": "클라라 볼프",
+      "design": "Sharp grey-eyed woman, 32, long espresso low ponytail, short ash-blue scout mantle, slim vertical precision rifle by her side.",
+      "concept": "회색 눈에 낮은 갈색 포니테일. 짧은 정찰 망토와 몸 옆에 기댄 긴 장비의 길이 차로 구별한다.",
+      "age": 32
+    },
+    {
+      "id": "U10",
+      "name": "마테오 레온",
+      "design": "Bald brown man, 34, crisp black boxed beard, wide drum backpack, blue reinforced flak vest, compact heavy rotary blaster carried low.",
+      "concept": "삭발에 칼같이 다듬은 검은 수염. 둥근 등짐과 각진 방호복이 겹쳐 보이도록 장비를 낮게 든다.",
+      "age": 34
+    },
+    {
+      "id": "U11",
+      "name": "린 메이전",
+      "design": "Chinese woman, 35, sharp side-part crop, white hip braces, one short forward-curving mortar tube on harness, aiming pad.",
+      "concept": "날카로운 옆가르마와 흰 허리 지지대. 어깨 너머로 짧은 곡선형 발사관이 하나 솟고 손에는 조준 패드가 남는다.",
+      "age": 35
+    },
+    {
+      "id": "U12",
+      "name": "사미르 알리",
+      "design": "Olive man, 30, black curly halo, clear optics, slim tall torso with two contrasting panels, elongated lens emitter.",
+      "concept": "둥글게 부푼 검은 곱슬머리와 투명 안경. 가는 상체에 명암이 다른 패널 두 개와 길쭉한 렌즈를 붙인다.",
+      "age": 30
+    },
+    {
+      "id": "U13",
+      "name": "니아 키마니",
+      "design": "Dark-skinned woman, 35, elegant braided topknot, single folded targeting mast, angular pale aqua forearm scanner.",
+      "concept": "높게 틀어 올린 땋은 머리. 한쪽에 접힌 관측 마스트와 옅은 물빛의 각진 팔 스캐너를 단다.",
+      "age": 35
+    },
+    {
+      "id": "U14",
+      "name": "파리드 아민",
+      "design": "Persian man, 37, silver streak ponytail, neat trimmed beard, copper coil on one shoulder, massive insulated blue work gloves.",
+      "concept": "한 줄 은발을 섞은 포니테일과 정돈한 수염. 구리 코일을 어깨 한쪽에 메고 두툼한 청색 절연 장갑을 낀다.",
+      "age": 37
+    },
+    {
+      "id": "U15",
+      "name": "알마 세라노",
+      "design": "Latina woman, 25, swept wavy undercut, one small receiver, unequal antenna pair, squat coral signal box framed in navy.",
+      "concept": "옆으로 넘긴 웨이브 언더컷. 길이가 다른 안테나 둘과 산호색 신호함이 짙은 남색 옷 위에 뜬다.",
+      "age": 25
+    },
+    {
+      "id": "U16",
+      "name": "쩐 민득",
+      "design": "Vietnamese man, 28, straight cropped fringe, white harness, mineral resonator with enclosed turquoise octagonal corium chamber.",
+      "concept": "반듯한 앞머리와 흰색 멜빵. 팔각형 공명기 안에 청록 코리움을 가두고 외부 광선은 그리지 않는다.",
+      "age": 28
+    },
+    {
+      "id": "U17",
+      "name": "노라 베넷",
+      "design": "Warm beige-brown woman, 30, chestnut curls in huge high puff, single ivory medical pauldron, mint cross, compact grey med pack.",
+      "concept": "밤색 곱슬머리를 높게 묶어 크게 부풀린다. 상아색 의료 견갑 한쪽에 민트색 십자와 작은 회색 구급낭을 배치한다.",
+      "age": 30
+    },
+    {
+      "id": "U18",
+      "name": "엘리 아사레",
+      "design": "Ghanaian man, 39, tight curls, short greyed beard, one tall orange battery, broad blue overalls, round emitter gauntlet.",
+      "concept": "짧은 곱슬머리와 희끗한 수염. 푸른 작업복 위로 높다란 주황색 전지 하나가 솟고 원형 방출기를 팔에 낀다.",
+      "age": 39
+    },
+    {
+      "id": "U19",
+      "name": "마르타 노박",
+      "design": "Polish woman, 29, asymmetric dyed silver pixie, muscular, scuffed blue coveralls, one folded repair gripper over shoulder, hip wrench.",
+      "concept": "은색 비대칭 픽시컷. 긁힌 작업복과 허리 렌치, 어깨 너머로 접은 정비 집게로 현장 기술자의 인상을 준다.",
+      "age": 29
+    },
+    {
+      "id": "U20",
+      "name": "뤼크 모렐",
+      "design": "French commander, 43, dark slick hair with silver temples, clean shaven, angular light-blue officer half-coat, radio, raised wrist display.",
+      "concept": "관자놀이가 센 올백과 면도한 턱. 반쪽짜리 하늘색 장교 코트와 손목 지휘 단말을 전면에 둔다.",
+      "age": 43
+    },
+    {
+      "id": "B01",
+      "name": "통뼈",
+      "design": "Stocky deck boss with red bandana, amber eye implant, massive open industrial claw replacing left arm, opposite yellow crane leg, torn ochre tunic.",
+      "concept": "붉은 두건을 쓴 갑판장. 왼팔은 화물 집게, 오른다리는 노란 폐크레인 의족이다. 찢긴 황토색 옷과 호박색 의안, 빈 오른손을 남긴다.",
+      "age": "성인"
+    },
+    {
+      "id": "B02",
+      "name": "누더기",
+      "design": "Brawny woman with thick sweeping braid, quilted hull fragments in different colours, one exposed spring shoulder, slashed sailcloth.",
+      "concept": "굵은 머리채를 어깨 뒤로 넘긴다. 누빈 선체 조각을 걸치고 찢어진 돛천 틈으로 스프링 어깨를 노출한다.",
+      "age": "중년"
+    },
+    {
+      "id": "B03",
+      "name": "콧김",
+      "design": "Hunched silver topknot stoker with smoked goggles on brow, hissing red boiler tank, single brass prosthetic pipe leg, tattered plaid.",
+      "concept": "은발 상투와 그을린 고글. 휜 등 위의 보일러와 놋쇠 배관 의족 사이로 체크무늬 누더기가 삐져나온다.",
+      "age": "노년"
+    },
+    {
+      "id": "B04",
+      "name": "큰입",
+      "design": "Bellowing cropped haired man, wide prosthetic jaw, bolted mechanical neck, salvage loudspeaker on one shoulder, distressed orange apron.",
+      "concept": "고함치는 얼굴 절반을 낡은 의턱으로 바꾼다. 한쪽 어깨에 확성기를 얹고 구멍 난 주황 앞치마를 두른다.",
+      "age": "성인"
+    },
+    {
+      "id": "B05",
+      "name": "왕손",
+      "design": "Curly high bun woman, extremely strong waist, metal rib brace and ONE immense shipyard rivet fist, belt of brass studs.",
+      "concept": "곱슬 똥머리와 굵은 허리. 갈비뼈 보조대에 조선소 리벳 주먹 하나와 황동 징 허리띠를 맞춘다.",
+      "age": null
+    },
+    {
+      "id": "B06",
+      "name": "히죽",
+      "design": "Lanky sly woman with shaggy uneven bangs, crooked grin, mismatched old hydraulic shearing arms, slim reverse-jointed legs.",
+      "concept": "들쭉날쭉한 앞머리와 비뚤어진 웃음. 양팔은 서로 다른 해체 가위, 다리는 가는 역관절 보조기로 잇는다.",
+      "age": "성인"
+    },
+    {
+      "id": "B07",
+      "name": "장다리",
+      "design": "Female acrobat with thin long double tied tail, landing-gear stilt legs with red ribbons, upright short boarding pike.",
+      "concept": "가늘고 긴 양갈래 머리. 착륙장치로 개조한 다리에 붉은 천을 매고 짧은 승선용 창을 든다.",
+      "age": "성인"
+    },
+    {
+      "id": "B08",
+      "name": "성깔",
+      "design": "Compact man, angry red bristles and low brow, two enormous salvaged engine piston forearms, faded red neckerchief.",
+      "concept": "붉은 솔머리와 낮은 눈썹. 양쪽 팔꿈치 아래를 커다란 폐엔진 피스톤으로 바꾸고 색이 바랜 붉은 목수건을 맨다.",
+      "age": "성인"
+    },
+    {
+      "id": "B09",
+      "name": "돌부처",
+      "design": "Lean grey sideburned man, impassive face, long narrow salvaged sharpshooter prosthetic, tripod knee, dirty white sash.",
+      "concept": "회색 구레나룻과 무표정한 얼굴. 가늘고 긴 장비 아래 세 갈래 무릎 받침과 때 탄 흰 띠가 보인다.",
+      "age": "중년"
+    },
+    {
+      "id": "B10",
+      "name": "납작코",
+      "design": "Broad dark bobbed woman with flat nose, compact elbow drum and twin stub blasters, thick patched black leather vest.",
+      "concept": "검은 단발과 낮은 코. 기운 가죽 조끼에 팔꿈치 드럼과 짧은 장비 한 쌍을 붙인다.",
+      "age": "성인"
+    },
+    {
+      "id": "B11",
+      "name": "뻥쟁이",
+      "design": "Round loud storyteller, inflated side hair, one short rusty deck mortar over shoulder, tin drum hip satchel, gold front tooth.",
+      "concept": "양옆으로 부푼 머리와 금니 하나. 짧고 굵은 등짐과 허리에 두른 양철통이 걸을 때 서로 다른 박자로 흔들린다.",
+      "age": "중년"
+    },
+    {
+      "id": "B12",
+      "name": "까칠",
+      "design": "Slender woman with asymmetric platinum chop, entire arm a crooked copper dynamo coil, torn teal scarf, cracked insulators.",
+      "concept": "비대칭 백금발. 팔 하나를 낡은 코일로 통째로 교체하고 갈라진 절연체와 찢긴 청록 머플러를 두른다.",
+      "age": "성인"
+    },
+    {
+      "id": "B13",
+      "name": "거머리",
+      "design": "Stooped deckhand, tight braids behind ear, slack shoulder, looping worn tow line and hooked salvage reel, small mismatched peg.",
+      "concept": "귀 뒤로 붙여 땋은 머리와 처진 어깨. 감긴 견인줄과 갈고리 릴 아래에 길이가 다른 의족을 단다.",
+      "age": null
+    },
+    {
+      "id": "B14",
+      "name": "잔챙이",
+      "design": "Short wiry young adult with precise bowl fringe, hunched posture, red trap cans, broken folding spring legs.",
+      "concept": "반듯한 바가지 앞머리. 허리를 잔뜩 구부린 채 붉은 덫 깡통을 메고 양쪽 다리에 고장 난 접이식 스프링을 단다.",
+      "age": "성인"
+    },
+    {
+      "id": "B15",
+      "name": "입방정",
+      "design": "Young copper-haired woman, high vermilion scarf tied over mouth, crooked tower of radios, behind-ear comm jack.",
+      "concept": "구리색 머리와 높게 매듭지은 빨간 스카프. 귀 뒤의 접속 단자와 비스듬하게 쌓인 무전기가 이어진다.",
+      "age": "성인"
+    },
+    {
+      "id": "B16",
+      "name": "뺀질이",
+      "design": "Old con artist with swept wispy silver hair and a telescoping brass eye cluster, narrow rust surveying arm, patched coat.",
+      "concept": "바람에 날리는 은발과 낡은 광학 의안. 기운 코트 밖으로 빼빼 마른 측량용 고철 팔을 내민다.",
+      "age": "노년"
+    },
+    {
+      "id": "B17",
+      "name": "잔소리",
+      "design": "Grey permed grandmother ship medic, apricot paisley bandana, two mismatched auxiliary repair spanners, old medical satchel.",
+      "concept": "회색 파마머리의 선의. 크기가 다른 두 정비 보조팔과 낡은 왕진 가방, 살구색 무늬 천을 걸친다.",
+      "age": "노년"
+    },
+    {
+      "id": "B18",
+      "name": "약팔이",
+      "design": "Tall slick jaw-length hair, confident broker with mismatched bottle rack on back and a bent amber glass infusion hand.",
+      "concept": "턱선에 붙는 매끈한 머리와 자신만만한 표정. 제각각인 병을 등에 꽂고 손을 휘어진 호박색 주입기로 교체한다.",
+      "age": "성인"
+    },
+    {
+      "id": "B19",
+      "name": "딴죽",
+      "design": "Woman with twin bunches below ears and skeptical gaze, terminal fingers, broken screen strapped to chest, plum rag cape.",
+      "concept": "귀 밑에서 묶은 양갈래 머리와 의심스런 눈매. 고장 난 진단 화면을 가슴에 동여매고 자두색 천을 걸친다.",
+      "age": "성인"
+    },
+    {
+      "id": "B20",
+      "name": "짠돌이",
+      "design": "Gaunt quartermaster with wispy hair held in cloth, crooked grin, two crushed cylindrical batteries strapped to waist and a cable arm.",
+      "concept": "천으로 묶은 성긴 머리와 비뚤어진 미소. 찌그러진 전지 두 개를 허리에 달고 케이블로 엮은 의수를 쓴다.",
+      "age": "성인"
+    },
+    {
+      "id": "A01",
+      "name": "아르바녹",
+      "design": "Broad male warden with fan of thick short forward tines, black braid and great split heartwood gate bracer with emerald core.",
+      "concept": "짧고 두꺼운 뿔이 앞쪽으로 부채처럼 퍼진다. 검은 땋은 머리와 에메랄드 핵을 품은 문짝형 분할 완갑을 맞춘다.",
+      "age": "중년"
+    },
+    {
+      "id": "A02",
+      "name": "베실리아",
+      "design": "Compact woman, ivory bob, short dense antlers, two separated half moon barrier bracers, sage quilted tunic.",
+      "concept": "상아색 단발에 낮고 촘촘한 뿔. 양팔의 분리된 반달형 방호구가 세이지색 누비옷 위에서 한 쌍을 이룬다.",
+      "age": null
+    },
+    {
+      "id": "A03",
+      "name": "오르사네온",
+      "design": "Elder male, high silver knot, long vertical antlers, pierced circular wood-halo on back, hollow wood cane.",
+      "concept": "은발 상투 양옆으로 수직 뿔이 길게 솟는다. 구멍이 난 원형 등틀과 속이 빈 심재 지팡이를 쓴다.",
+      "age": "노년"
+    },
+    {
+      "id": "A04",
+      "name": "세르카엘",
+      "design": "Strong woman with wide side-fork antlers, long umber braid, one blunt amberwood hammer, protective forearm shell.",
+      "concept": "옆으로 갈라진 넓은 뿔과 긴 갈색 머리. 한 손에 호박색 심재 망치 하나를 들고 반대쪽에는 팔 보호대를 댄다.",
+      "age": "성인"
+    },
+    {
+      "id": "A05",
+      "name": "루네비르",
+      "design": "Young woman with long swept-back fork horns, wine layered shag, two short unequal branch sabers and fitted leaf silk.",
+      "concept": "뒤로 길게 뻗은 뿔과 와인색 샤기컷. 몸에 붙는 잎 비단 위로 길이가 다른 쌍검이 비스듬히 교차한다.",
+      "age": "젊은"
+    },
+    {
+      "id": "A06",
+      "name": "타르마에스",
+      "design": "Slim male, narrow vertical antlers, black sidelock, single vertical trident-like reed lance, pale yellow split coat.",
+      "concept": "좁고 곧은 뿔과 검은 옆머리. 옅은 노랑 겉옷이 갈라지는 선을 따라 갈대 장창이 똑바로 선다.",
+      "age": null
+    },
+    {
+      "id": "A07",
+      "name": "이브락",
+      "design": "Barrel chested male, low thick antlers and wide forehead, two bulbous amber knot gauntlets, emerald sash.",
+      "concept": "낮고 굵은 뿔과 넓은 이마. 에메랄드색 허리띠 양쪽으로 호박빛 옹이 권갑이 둥글게 튀어나온다.",
+      "age": "성인"
+    },
+    {
+      "id": "A08",
+      "name": "나이세라",
+      "design": "Wide-shouldered woman with mismatched antler lengths, white side-swept hair, crescent staff, fitted violet green weaves.",
+      "concept": "길이가 다른 뿔과 넓은 어깨. 보랏빛과 녹색을 섞은 직물 위에 커다란 초승달 장병기를 세운다.",
+      "age": "성인"
+    },
+    {
+      "id": "A09",
+      "name": "엘루미안",
+      "design": "Regal female archer with narrow multi-fork antlers rising high, deep plum braided ponytail, pale curved longbow held upright.",
+      "concept": "잘게 갈라진 좁은 뿔과 자주색 땋은 포니테일. 옅은 색 활대가 긴 호를 그린다.",
+      "age": "성인"
+    },
+    {
+      "id": "A10",
+      "name": "바르카논",
+      "design": "Massive man with broad low tines and golden mane, large hollow gourd-shaped bark cannon over one shoulder.",
+      "concept": "낮고 넓은 뿔과 금색 갈기. 어깨에 속을 비운 조롱박형 방사기를 얹어 둥근 질량을 강조한다.",
+      "age": null
+    },
+    {
+      "id": "A11",
+      "name": "시아레트",
+      "design": "Small agile adult man, fine low branching tines, pale blond cropped hair, paired sculpted ring discs and yellow leaf wrap.",
+      "concept": "낮고 섬세한 잔가지 뿔과 짧은 금발. 노란 잎 두름옷 옆에 얇은 나이테 원반 한 쌍을 건다.",
+      "age": "젊은"
+    },
+    {
+      "id": "A12",
+      "name": "노르에실",
+      "design": "Tall woman, gently forward deer tines, long braided low knot, shoulder-borne resin lens projector and deep teal flowing silk.",
+      "concept": "살짝 앞을 향한 뿔과 목 아래 땋아 올린 매듭. 짙은 청록 비단 위로 수액 렌즈가 박힌 장비를 멘다.",
+      "age": "성인"
+    },
+    {
+      "id": "A13",
+      "name": "메르바인",
+      "design": "Bent ash-haired male with interwoven antlers, loose side knot, knotted seed weight on a curled root rod, olive cape.",
+      "concept": "서로 얽힌 뿔과 잿빛 머리. 올리브색 망토 아래로 휘어진 뿌리 끝에 매단 씨앗 추가 내려온다.",
+      "age": "중년"
+    },
+    {
+      "id": "A14",
+      "name": "에사리엘",
+      "design": "Long slim woman with white antlers split high, straight collarbone-length black cut, translucent jade prism bracers.",
+      "concept": "높게 갈라진 흰 뿔과 쇄골까지 곧게 자른 흑발. 팔의 옥빛 반투명 굴절판이 빛을 받는다.",
+      "age": "성인"
+    },
+    {
+      "id": "A15",
+      "name": "카르에바",
+      "design": "Broad older man with crown tines and tightly cropped hair, broken circular ring on back, sap tuning baton, burgundy skirt.",
+      "concept": "왕관 같은 뿔과 짧게 깎은 머리. 등 뒤의 열린 고리와 수액 조율봉을 버건디색 긴 하의로 받친다.",
+      "age": "성인"
+    },
+    {
+      "id": "A16",
+      "name": "로에니크",
+      "design": "Androgynous adult, low forehead prongs, teal diagonal pixie, fork-shaped tuning wand, pale draped sleeves.",
+      "concept": "이마를 따라 낮게 뻗은 뿔. 사선으로 빗은 청록 머리와 두 갈래 조율봉, 손목에서 흐르는 밝은 소매를 쓴다.",
+      "age": "젊은"
+    },
+    {
+      "id": "A17",
+      "name": "아일메라",
+      "design": "Curvy woman, symmetrical rounded antlers, low cinnamon bun, cradle-shaped seedpod healer's focus, ivory layered wrap.",
+      "concept": "둥근 대칭 뿔과 낮게 묶은 계피색 머리. 상아색 천 여러 겹으로 요람 같은 씨방을 감싼다.",
+      "age": "중년"
+    },
+    {
+      "id": "A18",
+      "name": "벨루가스",
+      "design": "Broad man with many small forks and dark curls, woven lattice panel on back and thick plaited sleeve.",
+      "concept": "잘게 여러 번 갈라지는 뿔과 진한 곱슬머리. 등을 채운 직조 격자와 굵게 땋은 한쪽 소매를 맞춘다.",
+      "age": "성인"
+    },
+    {
+      "id": "A19",
+      "name": "이오베나",
+      "design": "Petite woman, small forward sweeping horns, feathery pink bangs, unequal golden reed pipes on her shoulder, light green ribbons.",
+      "concept": "앞으로 쏠린 작은 뿔과 깃처럼 가벼운 머리. 길이가 다른 황금 갈대 관과 연두색 리본을 어깨에 얹는다.",
+      "age": "성인"
+    },
+    {
+      "id": "A20",
+      "name": "테라비온",
+      "design": "Elder male conductor with high spreading deer antlers, long straight silver hair, fan amplifier on back, vertical green resin baton.",
+      "concept": "높이 퍼지는 사슴뿔과 부채꼴 등 증폭판을 위아래로 맞춘다. 녹색 수액 지휘봉을 수직으로 든다.",
+      "age": "장년"
+    }
+  ],
+  "sheets": [
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nUnion expedition veterans. Distinct bare heads, face shapes and builds. No helmets or hats. Standardized naval blue, cobalt, porcelain inserts, crisp cyan twin chevrons and hanging metal dog tags.\nIn strict left to right order:\n1. Stormwall captain, 38, square jaw, ash-brown swept crew cut, clipped beard, tall blue impact shield with clear white corner, amber rescue tether.\n2. Black woman, 33, coiled sculptural high top, twin fan-like forearm emitters, broad bare shoulders, ceramic blue waist plates.\n3. Korean man, 33, swept black pompadour and cut brow, high gorget, asymmetric riot gauntlets with inset red emergency bar.\n4. Olive-skinned woman, 37, short S-shaped black waves, fanned heat sink behind shoulders, compact low slung pulse carbine."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nUnion expedition veterans. Distinct bare heads, face shapes and builds. No helmets or hats. Standardized naval blue, cobalt, porcelain inserts, crisp cyan twin chevrons and hanging metal dog tags.\nIn strict left to right order:\n1. Brazilian man, 29, golden tan, sides shaved dark curls, oversized single breach fist, contrasting white light shoulder.\n2. Japanese woman, 26, blunt ink bob and long bangs, cropped bomber jacket, teal utility straps, single insulated short blade pointed down.\n3. South Asian man, 31, wavy brushed hair, narrow moustache, indigo plate vest, large turbine boots, small shock hammer.\n4. Nordic woman, 34, freckles, strawberry-blond long knotted plait, cream chest plate, single vertical slim lance, blue split tassets."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nUnion expedition veterans. Distinct bare heads, face shapes and builds. No helmets or hats. Standardized naval blue, cobalt, porcelain inserts, crisp cyan twin chevrons and hanging metal dog tags.\nIn strict left to right order:\n1. Sharp grey-eyed woman, 32, long espresso low ponytail, short ash-blue scout mantle, slim vertical precision rifle by her side.\n2. Bald brown man, 34, crisp black boxed beard, wide drum backpack, blue reinforced flak vest, compact heavy rotary blaster carried low.\n3. Chinese woman, 35, sharp side-part crop, white hip braces, one short forward-curving mortar tube on harness, aiming pad.\n4. Olive man, 30, black curly halo, clear optics, slim tall torso with two contrasting panels, elongated lens emitter."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nUnion expedition veterans. Distinct bare heads, face shapes and builds. No helmets or hats. Standardized naval blue, cobalt, porcelain inserts, crisp cyan twin chevrons and hanging metal dog tags.\nIn strict left to right order:\n1. Dark-skinned woman, 35, elegant braided topknot, single folded targeting mast, angular pale aqua forearm scanner.\n2. Persian man, 37, silver streak ponytail, neat trimmed beard, copper coil on one shoulder, massive insulated blue work gloves.\n3. Latina woman, 25, swept wavy undercut, one small receiver, unequal antenna pair, squat coral signal box framed in navy.\n4. Vietnamese man, 28, straight cropped fringe, white harness, mineral resonator with enclosed turquoise octagonal corium chamber."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nUnion expedition veterans. Distinct bare heads, face shapes and builds. No helmets or hats. Standardized naval blue, cobalt, porcelain inserts, crisp cyan twin chevrons and hanging metal dog tags.\nIn strict left to right order:\n1. Warm beige-brown woman, 30, chestnut curls in huge high puff, single ivory medical pauldron, mint cross, compact grey med pack.\n2. Ghanaian man, 39, tight curls, short greyed beard, one tall orange battery, broad blue overalls, round emitter gauntlet.\n3. Polish woman, 29, asymmetric dyed silver pixie, muscular, scuffed blue coveralls, one folded repair gripper over shoulder, hip wrench.\n4. French commander, 43, dark slick hair with silver temples, clean shaven, angular light-blue officer half-coat, radio, raised wrist display."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nBlack Comet shipwreck space pirates. Threatening, asymmetrical cyborg bodies with true exposed prosthetics, vivid worn reds, brass hoop earrings, frayed salt-stained sailcloth, spliced machinery, rope, a tarnished skull coin. Each an unmistakable individual, different hair and facial shapes.\nIn strict left to right order:\n1. Stocky deck boss with red bandana, amber eye implant, massive open industrial claw replacing left arm, opposite yellow crane leg, torn ochre tunic.\n2. Brawny woman with thick sweeping braid, quilted hull fragments in different colours, one exposed spring shoulder, slashed sailcloth.\n3. Hunched silver topknot stoker with smoked goggles on brow, hissing red boiler tank, single brass prosthetic pipe leg, tattered plaid.\n4. Bellowing cropped haired man, wide prosthetic jaw, bolted mechanical neck, salvage loudspeaker on one shoulder, distressed orange apron."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nBlack Comet shipwreck space pirates. Threatening, asymmetrical cyborg bodies with true exposed prosthetics, vivid worn reds, brass hoop earrings, frayed salt-stained sailcloth, spliced machinery, rope, a tarnished skull coin. Each an unmistakable individual, different hair and facial shapes.\nIn strict left to right order:\n1. Curly high bun woman, extremely strong waist, metal rib brace and ONE immense shipyard rivet fist, belt of brass studs.\n2. Lanky sly woman with shaggy uneven bangs, crooked grin, mismatched old hydraulic shearing arms, slim reverse-jointed legs.\n3. Female acrobat with thin long double tied tail, landing-gear stilt legs with red ribbons, upright short boarding pike.\n4. Compact man, angry red bristles and low brow, two enormous salvaged engine piston forearms, faded red neckerchief."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nBlack Comet shipwreck space pirates. Threatening, asymmetrical cyborg bodies with true exposed prosthetics, vivid worn reds, brass hoop earrings, frayed salt-stained sailcloth, spliced machinery, rope, a tarnished skull coin. Each an unmistakable individual, different hair and facial shapes.\nIn strict left to right order:\n1. Lean grey sideburned man, impassive face, long narrow salvaged sharpshooter prosthetic, tripod knee, dirty white sash.\n2. Broad dark bobbed woman with flat nose, compact elbow drum and twin stub blasters, thick patched black leather vest.\n3. Round loud storyteller, inflated side hair, one short rusty deck mortar over shoulder, tin drum hip satchel, gold front tooth.\n4. Slender woman with asymmetric platinum chop, entire arm a crooked copper dynamo coil, torn teal scarf, cracked insulators."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nBlack Comet shipwreck space pirates. Threatening, asymmetrical cyborg bodies with true exposed prosthetics, vivid worn reds, brass hoop earrings, frayed salt-stained sailcloth, spliced machinery, rope, a tarnished skull coin. Each an unmistakable individual, different hair and facial shapes.\nIn strict left to right order:\n1. Stooped deckhand, tight braids behind ear, slack shoulder, looping worn tow line and hooked salvage reel, small mismatched peg.\n2. Short wiry young adult with precise bowl fringe, hunched posture, red trap cans, broken folding spring legs.\n3. Young copper-haired woman, high vermilion scarf tied over mouth, crooked tower of radios, behind-ear comm jack.\n4. Old con artist with swept wispy silver hair and a telescoping brass eye cluster, narrow rust surveying arm, patched coat."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nBlack Comet shipwreck space pirates. Threatening, asymmetrical cyborg bodies with true exposed prosthetics, vivid worn reds, brass hoop earrings, frayed salt-stained sailcloth, spliced machinery, rope, a tarnished skull coin. Each an unmistakable individual, different hair and facial shapes.\nIn strict left to right order:\n1. Grey permed grandmother ship medic, apricot paisley bandana, two mismatched auxiliary repair spanners, old medical satchel.\n2. Tall slick jaw-length hair, confident broker with mismatched bottle rack on back and a bent amber glass infusion hand.\n3. Woman with twin bunches below ears and skeptical gaze, terminal fingers, broken screen strapped to chest, plum rag cape.\n4. Gaunt quartermaster with wispy hair held in cloth, crooked grin, two crushed cylindrical batteries strapped to waist and a cable arm."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nAstra alien forest elves with beautifully visible humanoid faces, pointed ears and DIFFERENT paired branching stag antlers growing from the forehead on EVERY figure. Warm living skin and expressive eyes. Flowing leaf textiles, ivory bark lamellar accents, jade sap inlays, bronze leaf badge. No tree people.\nIn strict left to right order:\n1. Broad male warden with fan of thick short forward tines, black braid and great split heartwood gate bracer with emerald core.\n2. Compact woman, ivory bob, short dense antlers, two separated half moon barrier bracers, sage quilted tunic.\n3. Elder male, high silver knot, long vertical antlers, pierced circular wood-halo on back, hollow wood cane.\n4. Strong woman with wide side-fork antlers, long umber braid, one blunt amberwood hammer, protective forearm shell."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nAstra alien forest elves with beautifully visible humanoid faces, pointed ears and DIFFERENT paired branching stag antlers growing from the forehead on EVERY figure. Warm living skin and expressive eyes. Flowing leaf textiles, ivory bark lamellar accents, jade sap inlays, bronze leaf badge. No tree people.\nIn strict left to right order:\n1. Young woman with long swept-back fork horns, wine layered shag, two short unequal branch sabers and fitted leaf silk.\n2. Slim male, narrow vertical antlers, black sidelock, single vertical trident-like reed lance, pale yellow split coat.\n3. Barrel chested male, low thick antlers and wide forehead, two bulbous amber knot gauntlets, emerald sash.\n4. Wide-shouldered woman with mismatched antler lengths, white side-swept hair, crescent staff, fitted violet green weaves."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nAstra alien forest elves with beautifully visible humanoid faces, pointed ears and DIFFERENT paired branching stag antlers growing from the forehead on EVERY figure. Warm living skin and expressive eyes. Flowing leaf textiles, ivory bark lamellar accents, jade sap inlays, bronze leaf badge. No tree people.\nIn strict left to right order:\n1. Regal female archer with narrow multi-fork antlers rising high, deep plum braided ponytail, pale curved longbow held upright.\n2. Massive man with broad low tines and golden mane, large hollow gourd-shaped bark cannon over one shoulder.\n3. Small agile adult man, fine low branching tines, pale blond cropped hair, paired sculpted ring discs and yellow leaf wrap.\n4. Tall woman, gently forward deer tines, long braided low knot, shoulder-borne resin lens projector and deep teal flowing silk."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nAstra alien forest elves with beautifully visible humanoid faces, pointed ears and DIFFERENT paired branching stag antlers growing from the forehead on EVERY figure. Warm living skin and expressive eyes. Flowing leaf textiles, ivory bark lamellar accents, jade sap inlays, bronze leaf badge. No tree people.\nIn strict left to right order:\n1. Bent ash-haired male with interwoven antlers, loose side knot, knotted seed weight on a curled root rod, olive cape.\n2. Long slim woman with white antlers split high, straight collarbone-length black cut, translucent jade prism bracers.\n3. Broad older man with crown tines and tightly cropped hair, broken circular ring on back, sap tuning baton, burgundy skirt.\n4. Androgynous adult, low forehead prongs, teal diagonal pixie, fork-shaped tuning wand, pale draped sleeves."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "A precise studio lineup of FOUR separate, finely hand-painted, premium sci-fi tactical RPG miniatures. Each character an adult EXACTLY FIVE HEADS TALL (face/head height one fifth of body height excluding horns), expressive oversized face, broad hands and sturdy legs. A single horizontal row with equal widths, character centers at 12.5%, 37.5%, 62.5%, 87.5%. Keep every character fully in their own quarter with clear broad vertical gaps, entire prop and boots in frame. Matched scale, planted separated feet, front view, relaxed natural slight A stance, arms off torso, props vertical and outside torso silhouettes. Soft key from upper left, sculpted tactile detail and careful chipped edge highlights, rich painterly material breakup, readable graphic color blocking, orthographic eye level, flat plain neutral medium grey seamless studio background. No bases, frames, lines, writing, labels, floor shadows, floating particles or FX.\nAstra alien forest elves with beautifully visible humanoid faces, pointed ears and DIFFERENT paired branching stag antlers growing from the forehead on EVERY figure. Warm living skin and expressive eyes. Flowing leaf textiles, ivory bark lamellar accents, jade sap inlays, bronze leaf badge. No tree people.\nIn strict left to right order:\n1. Curvy woman, symmetrical rounded antlers, low cinnamon bun, cradle-shaped seedpod healer's focus, ivory layered wrap.\n2. Broad man with many small forks and dark curls, woven lattice panel on back and thick plaited sleeve.\n3. Petite woman, small forward sweeping horns, feathery pink bangs, unequal golden reed pipes on her shoulder, light green ribbons.\n4. Elder male conductor with high spreading deer antlers, long straight silver hair, fan amplifier on back, vertical green resin baton."
+    },
+    {
+      "type": "image",
+      "modelGroupId": 686,
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "4K",
+        "num_images": 1
+      },
+      "prompt": "Exactly THREE separate premium hand-painted sci-fi game miniatures in one horizontal row on flat neutral grey studio. Three different adult mine workers for a tactical game, 5-head proportions, extra clear silhouettes, backpack cargo rack, hands separated, feet apart, orthographic straight front, no contact, neither overlaps the next. Each centered in a separate third of the frame. One left: Union blue clean navy pressure overalls, short copper hair uncovered, cyan twin chevrons on square shoulder plate, bright ivory square freight backpack, small mining tool. Middle: Black Comet scrapyard pirate with red bandana, copper prosthetic loader arm, asymmetrical red barrel cargo frame and rusty bolt-on metal knee, torn tan shirt, pirate coin. Right: Astra alien elf, youthful adult humanoid face with pointed ears, small branching stag antlers, jade wrapped fabric, leaf symbol, open bulb-shaped woven seed carrier, forked resin tuning rod. Detailed tactile brushwork, same key light upper left. Bare floor, no bases, FX, text, borders or cutoffs."
+    }
+  ]
+}

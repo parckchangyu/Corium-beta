@@ -7,21 +7,26 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  const active=(name,at)=>{const t=elapsed(now,at);return d(name)>0&&t>=0&&t<d(name)?clip(name,t):null};
  if(terminal)return clip(terminal.name,reduced?d(terminal.name):elapsed(now,terminal.at));
  if(reduced)return clip('idle',0);
- const cues=u.deployment==null?[]:(battle?.skillCues||[]).filter(c=>c.caster===u.deployment&&c.side===u.side&&c.at<=now);
- const release=cues.findLast(c=>c.phase==='release');
- const casting=(battle?.castQueue||[]).findLast(c=>c.unit===u&&c.at>=now);
- const cast=cues.findLast(c=>c.phase==='cast');
+ const cues=battle?.skillCues||[];
+ const visible=c=>!u.side||showcase||c.id!=='SB02'&&c.effect!=='trap';
+ const release=cues.findLast(c=>visible(c)&&c.phase==='release'&&c.at<=now&&c.side===u.side&&
+   (c.caster!=null?c.caster===u.deployment:showcase&&c.src?.x===u.x&&c.src?.y===u.y));
+ const casting=battle?.castQueue?.findLast(c=>visible(c)&&c.unit===u&&c.at>=now);
+ // The simulation stamps deployment IDs only on release. Casts carry a
+ // source tile and a queue entry with the actual unit reference.
+ const cast=casting&&cues.findLast(c=>c.phase==='cast'&&c.side===u.side&&c.at<=now&&c.id===casting.id&&
+   (c.caster!=null?c.caster===u.deployment:c.src?.x===u.x&&c.src?.y===u.y));
+ const tagged=(m,c)=>({...m,skillId:c.id,effect:c.effect,startedAt:c.at});
+ if(cast&&(!release||cast.at>release.at)){
+   const span=Math.max(.001,casting.at-cast.at);
+   return tagged(clip('cast',elapsed(now,cast.at)/span*d('cast')),cast);
+ }
  const dodge=release?.effect==='evade'?active('dodge',release.at):null;
- if(dodge)return dodge;
- // Actual hit wins over an ordinary attack, but a confirmed critical/skill
- // must remain visible on the source during simultaneous exchanges.
+ if(dodge)return tagged(dodge,release);
  const critical=u.strike?.result==='predicted'&&(battle?.economy?.tactics?.predicted??1)>1?active('critical',u.strike.at):null;
  const skill=release&&release.effect!=='evade'?active('skill',release.at):null;
- if(critical||skill)return critical||skill;
- if(casting&&cast&&cast.id===casting.id){
-   const span=Math.max(.001,casting.at-cast.at);
-   return clip('cast',Math.max(0,elapsed(now,cast.at))/span*d('cast'));
- }
+ if(skill&&(!critical||release.at>=u.strike.at))return tagged(skill,release);
+ if(critical)return critical;
  const hit=active('hit',u.impact?.at),attack=active('attack',u.strike?.at);
  if(hit||attack)return hit||attack;
  const heal=active('heal',u.healedAt);if(heal)return heal;
