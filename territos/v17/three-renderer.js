@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let T,unitArt,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
+  let T,unitArt,drawSkill,drawPassive,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
@@ -32,7 +32,8 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=1322',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json())]);
+      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster4',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
+      drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1322',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
@@ -706,12 +707,12 @@ globalThis.CoriumThree=(()=>{
       unitArt.prefetch?.([...(current.hand||[]),...(current.enemyHand||[]),...(current.squadIds||[]).flat()]);
     }
     const live=[...(current.captains||[]).filter(u=>u.live!==false),...(current.troops||[]).filter(u=>u.hp>0)],terminal=new Map();
-    // Only approved/loaded external models get terminal actors; these snapshots
+    // Loaded models and native actors may play exits; these snapshots
     // do not enter the battle entity list, targeting, collision or victory logic.
     const statuses=unitArt.externalStatus?.()||{};
     if(!e.reduced){
-      for(const u of current.fallen||[])if(u.id&&statuses[u.id]?.status==='ready'&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){terminal.set(u,{name:'death',at:u.at});live.push(u)}
-      for(const u of current.boarders||[])if(u.id&&statuses[u.id]?.status==='ready'&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
+      for(const u of current.fallen||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){terminal.set(u,{name:'death',at:u.at});live.push(u)}
+      for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
     const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
@@ -746,6 +747,15 @@ globalThis.CoriumThree=(()=>{
       const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
       const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45);
       let aim=strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      // Aim only at the active cast/release. Never expose a hidden mine's target.
+      if(!troop&&!e.reduced){
+        const pending=current.castQueue?.findLast(c=>c.unit===u&&c.at>=time);
+        const recent=current.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.caster!=null&&c.caster===u.deployment&&c.at<=time&&time-c.at<.32);
+        const target=pending?.id==='SB02'&&u.side?null:pending?.target??recent;
+        if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
+          aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
+        }
+      }
       if(troop&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
       // Hold the landing yaw through idle/queued commands, including late GLB
       // promotion. Release only for an actual movement or attack after launch.
@@ -1004,21 +1014,15 @@ globalThis.CoriumThree=(()=>{
       else {const end=a.clone().lerp(b,clamp(t*3));beam(i,a.clone().lerp(end,Math.max(0,t-.22)),end,color,.024*(1-t*.7),.88*(1-t))}
       pulse(i,b,color,.12+.34*t,(1-t)*.7,true);
     }
-    for(const c of current.skillCues||[]){
-      const age=time-c.at,t=age/1.05;if(t<0||t>=1||c.effect==='trap'&&c.side&&c.phase!=='impact')continue;
-      if(!Number.isFinite(c.x)||!Number.isFinite(c.y))continue;
-      const color=tone(c.side),a=point(c.src?.x??c.x,c.src?.y??c.y,.5),b=point(c.x,c.y,.08),rad=Math.max(.5,Number(c.radius)||.7);
-      const type=c.effect||'damage',op=(1-t)*.92;
-      if(c.phase==='cast'){pulse(i,a,color,.15+t*.45,op,true);continue}
-      if(['dash','evade','push','pull','swap','evac'].includes(type)){beam(i,a,b.clone().add(new T.Vector3(0,.3,0)),color,.06*(1-t)+.01,op);pulse(i,b,color,.15+t*.55,op)}
-      else if(['orbital','bomb','burst'].includes(type)){beam(i,b.clone().add(new T.Vector3(0,3*(1-t)+.4,0)),b,color,.11*(1-t)+.02,op);pulse(i,b,color,.2+rad*t,op);pulse(i,b.clone().add(new T.Vector3(0,.18,0)),0xffedbd,.1+rad*t*.72,op)}
-      else if(['heal','grove','boost','shield','cover','overdrive'].includes(type)){const green=type==='heal'||type==='grove'?0x9affae:color;pulse(i,b,green,.28+rad*t*.8,op);for(let n=0;n<5;n++){const a=n*TAU/5; spark(i,b.clone().add(new T.Vector3(Math.cos(a)*.28,t*.85,Math.sin(a)*.28)),green,.065*(1-t),op)}}
-      else if(['wall','bind','trap','mark'].includes(type)){pulse(i,b,color,rad*.65,op);for(let n=0;n<4;n++){const a=n*TAU/4;beam(i,b.clone().add(new T.Vector3(Math.cos(a)*.45,0,Math.sin(a)*.45)),b.clone().add(new T.Vector3(Math.cos(a)*.45,.65*(1-t),Math.sin(a)*.45)),color,.025,op)}}
-      else {beam(i,a,b.clone().add(new T.Vector3(0,.25,0)),color,.045*(1-t)+.01,op);pulse(i,b,color,.2+rad*t,op)}
-      if(!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false)for(let n=0;n<7;n++){const a=n*2.4+(c.at||0),r=.1+t*rad;spark(i,b.clone().add(new T.Vector3(Math.cos(a)*r,Math.sin(t*Math.PI)*(.25+n*.045),Math.sin(a)*r)),color,.045*(1-t),op)}
+    if(current.skillCues?.length||current.passiveCues?.length){
+      const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+        pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
+      for(const c of current.skillCues||[]){
+        paint.color=tone(c.side);drawSkill(c,time-c.at,paint);
+      }
+      for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
     for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
-    for(const c of current.passiveCues||[]){const t=(time-c.at)/.9;if(t>=0&&t<1&&Number.isFinite(c.x))pulse(i,point(c.x,c.y,.32+t*.4),c.type==='plunder'?0xe1a5ff:0xa8ffc0,.18+.32*t,(1-t)*.65,true)}
     for(const [u,c] of current.damageCues||[]){const t=(time-c.at)/.48;if(t>=0&&t<1&&Number.isFinite(u.x))pulse(i,point(u.x,u.y,.36),0xffba91,.15+.27*t,(1-t)*.68,true)}
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     for(const c of current.environment?.cues||[]){const t=(time-c.at)/.9;if(t>=0&&t<1)pulse(i,point(c.x,c.y,.07),c.type==='pulse'?0xe7b3ff:0xffce92,.3+t*(c.size||1),1-t)}

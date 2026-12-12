@@ -1,6 +1,7 @@
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
+import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
 const rows={
   "U01": [
     "shield-vanguard",
@@ -824,6 +825,7 @@ const rows={
   ]
 };
 export const UNION_MOTION=Object.freeze(Object.fromEntries(Object.entries(rows).map(([id,[style,variants,beats,arms,weight,stride,guard,skill,contact]])=>[id,{style,variants,beats,arms,weight,stride,guard,skill,contact}])));
+export const ROSTER_MOTION=Object.freeze({...UNION_MOTION,...FIELD_MOTION});
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
 const age=(n,t)=>Number.isFinite(t)?n-t:Infinity;
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -834,7 +836,7 @@ function beat(keys,t){
 }
 export function motionMemory(){return {lastStrike:null,index:-1,time:null}}
 export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
- const c=UNION_MOTION[id];if(!c)return null;
+ const c=ROSTER_MOTION[id];if(!c)return null;
  const rewind=memory.time!==null&&now<memory.time-1e-7;
  if(rewind){memory.lastStrike=null;memory.index=-1}
  memory.time=now;
@@ -844,7 +846,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  let idx=Math.max(0,memory.index),clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
  const offsets={},set=(k,x,y=0,z=0)=>offsets[k]=[x,y,z];
  const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,effect,rewind});
- if(options.reduced||options.showcase){blend=0;ground=false;return result()}
+ if(options.reduced||(options.showcase&&!motion.skillId)){blend=0;ground=false;return result()}
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
  if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
    idx=(memory.index+1)%3;variant=c.variants[idx];clip='attack';phase='windup';
@@ -876,16 +878,19 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    const yaw=Number.isFinite(p.yaw)?p.yaw:0,dx=rx*Math.cos(yaw)-rz*Math.sin(yaw),dz=rx*Math.sin(yaw)+rz*Math.cos(yaw),len=Math.hypot(dx,dz)||1;
    const force=(1-smooth(progress))/Math.sqrt(c.weight);
    set('chest',-dz/len*9*force,dx/len*4*force,-dx/len*9*force);set('head',-dz/len*5*force,0,-dx/len*4*force);set('pelvis',-dz/len*3*force,0,-dx/len*2*force);weight=.6;blend=.04;
- }else if(name==='cast'||name==='skill'){
-   const cue=(battle?.skillCues||[]).findLast(k=>k.caster===u.deployment&&k.side===u.side&&k.at<=now&&k.phase===(name==='cast'?'cast':'release'));
-   effect=cue?.effect||c.skill;const charge=name==='cast'?smooth(progress):1-smooth(progress),fire=name==='skill'?Math.sin(Math.PI*Math.min(1,progress+.16)):0;
-   const kind=['heal','grove'].includes(effect)?'aid':['shield','cover','wall'].includes(effect)?'project':['orbital','bomb'].includes(effect)?'launch':['damage','burst','push'].includes(effect)?'drive':['mark','bind'].includes(effect)?'command':c.skill;
-   if(kind==='aid'){set('chest',4*charge-5*fire);set('head',6*charge-4*fire);set('left_forearm',-7*c.arms[1]*charge)}
-   else if(kind==='project'){set('chest',4*charge-8*fire,3*fire);set('pelvis',3*charge);set('right_upper_arm',-9*c.arms[0]*fire)}
-   else if(kind==='launch'){set('chest',6*charge-12*fire);set('head',-5*charge+6*fire)}
-   else if(kind==='command'){set('chest',3*charge,7*fire);set('head',6*charge,-4*fire);set('right_forearm',-8*c.arms[0]*charge)}
-   else{set('chest',-4*charge+8*fire,7*fire);set('pelvis',3*fire,3*fire);set('right_upper_arm',-8*c.arms[0]*fire)}
-   weight=.80;blend=.075;
+ }else if(name==='cast'||name==='skill'||name==='dodge'&&motion.skillId){
+   const casting=name==='cast';
+   effect=motion.effect||c.skill;
+   variant=poseSkill(motion.skillId,casting,progress,c,set);
+   if(variant){
+     phase=casting?'gather':progress<.18?'release':progress<.56?'follow-through':'recover';
+     weight=name==='dodge'?.94:.61;blend=casting?.045:.038;
+   }else {
+     const amount=casting?smooth(progress):1-smooth(progress);
+     set('chest',(casting?-4:8)*amount,7*amount);
+     set('pelvis',3*amount,3*amount);set('right_upper_arm',-8*c.arms[0]*amount);
+     weight=.8;blend=.075;
+   }
  }else if(name==='death'){
    t=d*Math.pow(progress,c.weight>1?1.12:c.weight<.8?.86:1);ground=false;blend=0;
  }else if(['deploy','retreat','dodge','heal'].includes(name)){
@@ -896,7 +901,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
 const footIndexCache=new WeakMap();
 export function makePoseRig(T,scene,motions,id){
- if(!UNION_MOTION[id])return null;
+ if(!ROSTER_MOTION[id])return null;
  const nodes=new Map();scene.traverse(o=>{if(o.isBone)nodes.set(o.name,o)});
  if(nodes.size!==15)throw Error('Polish joint count '+id);
  const rest=new Map([...nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]));
@@ -926,7 +931,7 @@ function floorOf(row,r){
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
- const key=plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
+ const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
  if(rewind||options.reduced||options.showcase||options.terminal)r.transition=null;
  else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
  r.key=key;r.time=now;
@@ -950,6 +955,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  updateWorld(row);
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,variant:plan.variant,phase:plan.phase,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }
