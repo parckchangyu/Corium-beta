@@ -65,6 +65,7 @@ const mercerSource=await readFile('source-assets/three/U01-mercer-face-detail.gl
 assert.equal(sha(mercerSource),'cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d','Approved Mercer GLB missing or altered');
 await writeFile(asset('assets/three','U01-mercer-face-detail.glb'),mercerSource);
 await cp('dist/territos/v17/mercer-glb-v1314.js',asset('assets/three','mercer-glb-v1314.js'));
+await cp('dist/territos/v17/crew-motion.js',asset('assets/three','crew-motion.js'));
 await cp('dist/territos/v17/elite-glb-loader-v1.js',asset('assets/three','elite-glb-loader-v1.js'));
 await cp('dist/territos/v17/elite-motion-events.js',asset('assets/three','elite-motion-events.js'));
 for(const file of ['combat-choreography.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));

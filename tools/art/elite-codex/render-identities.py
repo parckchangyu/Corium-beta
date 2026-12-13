@@ -1,5 +1,5 @@
 """Render face portraits and faction tokens from exact approved GLBs; no generative redraw."""
-import sys,json,base64,hashlib,threading
+import os,sys,json,base64,hashlib,threading
 from pathlib import Path
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
@@ -66,11 +66,11 @@ def token(raw,prefix):
  template.alpha_composite(shadow,(1,2));template.alpha_composite(relief)
  if prefix!="U":template.putalpha(outline)
  return template
-report={"schema":1,"render":"actual approved GLB geometry, source-preserving texture; no AI redraw","units":{},"passed":False}
+report={"schema":1,"render":"review GLBs" if manifest.get("reviewOnly") else "actual approved GLB geometry, source-preserving texture; no AI redraw","units":{},"passed":False}
 sheet=Image.new("RGB",(1200,1250*len(prefixes)),(17,28,38));d=ImageDraw.Draw(sheet);font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",16)
 try:
  with sync_playwright() as pw:
-  browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+  browser=pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
   page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
   page.goto(f"http://127.0.0.1:{server.server_port}/{preview.name}");page.wait_for_function("window.ready===true",timeout=90000)
   for index,e in enumerate(sorted(entries,key=lambda m:m["id"])):

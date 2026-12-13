@@ -1,5 +1,5 @@
 """Real menu QA: locked and owned dossiers, real GLBs, rotation, token and cleanup."""
-import sys,json,threading
+import os,sys,json,threading
 from pathlib import Path
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
@@ -22,7 +22,7 @@ srv=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root)));thre
 report={"passed":False,"units":{}}
 try:
  with sync_playwright() as pw:
-  browser=pw.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
+  browser=pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"])
   page=browser.new_page(viewport={"width":844,"height":390},device_scale_factor=1,has_touch=True,is_mobile=True)
   errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
   page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("CoriumThree.state().loadState==='ready'")

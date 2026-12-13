@@ -12,7 +12,7 @@ footer{color:#a3b5c4;font-size:15px}#index{color:#d5f25d;font:bold 16px monospac
 </style>
 <main><header><strong>CORIUM</strong><span>전투 동작 검수　 /　 <span id="chapter"></span></span></header>
 <section></section><canvas id="view"></canvas>
-<footer><span>베타 1.323 기존 모델로 시연한 새 동작　·　제작 중인 5등신 원화와 별도</span><span id="index"></span></footer>
+<footer><span>기존 베타 모델　·　전투 동작 검수</span><span id="index"></span></footer>
 <div id="bar"><div id="fill"></div></div></main>
 <script type="module">
 import * as T from './assets/three/three.module.min.js';
@@ -21,6 +21,9 @@ import {drawSkill} from './assets/three/skill-art.js';
 const root=new URL('./assets/three/',location.href);
 const data=await fetch(new URL('unit-art-v1313.json',root)).then(r=>r.json());
 const art=await loadEliteArt(T,data,root);
+const entries=art.externalEntries();
+const remastered=entries.length===63&&entries.every(e=>e.style==='miniature-5');
+if(remastered)document.querySelector('footer span').textContent='시즌 1　 /　5등신 리뉴얼　·　베타 적용 전 검수용';
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,preserveDrawingBuffer:true});
 renderer.setSize(504,169,false);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-3.15,3.15,1.056,-1.056,.02,35);
@@ -57,6 +60,7 @@ async function verify(){
  const poses={},ids=art.info().map(e=>e.id);
  for(const id of ids){
   const row=await obtain(id),u={id,side:0,deployment:1,x:1,y:1,serial:1},p={x:1,y:1},b={phase:'action',economy:{tactics:{predicted:2}},time:0};
+  if(remastered&&(!row.external||row.g.userData.unitArt.sourceSha256!==entries.find(m=>m.id===id)?.sha256))throw Error('Model mismatch '+id);
   row.g.visible=false;
   const play=(time,moving=false,terminal=null)=>{
    art.animate(row,u,{...p,moving},time,false,false,b,terminal);

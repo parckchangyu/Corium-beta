@@ -1,4 +1,5 @@
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
+import {crewEntries,poseCrew} from './crew-motion.js';
 import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
 import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
@@ -22,8 +23,9 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  const v4=manifest.style==='miniature-5';
  if(v4&&(known.size!==60||manifest.models.length!==60||new Set(manifest.models.map(m=>m.sha256)).size!==60))throw Error('Incomplete five-head roster');
  const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
- for(const m of manifest.models){
-   if(!safeId(m.id)||!known.has(m.id)||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
+ const crews=crewEntries(manifest,catalog);
+ for(const m of [...manifest.models,...crews]){
+   if((!crews.includes(m)&&(!safeId(m.id)||!known.has(m.id)))||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
    if(v4&&(m.style!==manifest.style||m.bones!==15))throw Error('Mismatched V4 model '+m.id);
    entries.set(m.id,m);
  }
@@ -98,6 +100,12 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      return;
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
+   if(row.art.trooper){
+     poseCrew(row,u,p,time,reduced,terminal,pose);
+     row.outline.visible=!terminal&&!showcase;
+     row.awaitingExternal=false;row.g.visible=true;
+     return;
+   }
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
    if(!applyPolishedPose(T,row,u,p,time,battle,motion,{reduced,showcase,terminal}))pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
    // Reveal only after the approved mesh has its current authoritative pose.
