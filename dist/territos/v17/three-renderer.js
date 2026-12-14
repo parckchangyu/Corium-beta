@@ -50,7 +50,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=s1-1',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7',root).href)]);
         regional=art;
         if(ext.schema!==1||ext.revision!=='exterior-v1303'||ext.sourceTriangles!==63516||ext.span!==16||ext.seaLevel!==-1.08||ext.distanceRange!==2)throw Error('Coastal exterior provenance');
         exteriorPlan=ext;cliffTexture=cliff;sandTexture=sand;shoreTexture=shore;

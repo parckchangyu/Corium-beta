@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {surface,events,animateProps} from '../dist/territos/v17/region-art.mjs';
+import {surface,events,animateProps,groveProfile,grovePlants} from '../dist/territos/v17/region-art.mjs';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url));
 const dir='dist/territos/v17/';
@@ -80,5 +80,41 @@ test('Falling rock respects the .32s landing and reduced motion, damage changes 
   for(const age of [-.1,.1,.4,1.33]){
     const {list,fx}=paint();events({}, {},scene,4+age,fx);
     assert.equal(list.length,age<0||age>=1.2?0:age<.32?1:11);
+  }
+});
+
+test('Grove art uses 64 unique continuous patches, no per-tile lips or clipped slopes',()=>{
+  const tiles=new Set(),grid=[];
+  for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+    const tile=Array.from({length:13},(_,v)=>Array.from({length:13},(_,u)=>{
+      const {cover,lift}=groveProfile(col-4+u/12,row-4+v/12);
+      return [cover.toFixed(6),lift.toFixed(6)];
+    }));
+    if(col)assert.deepEqual(tile.map(line=>line[0]),grid.at(-1).map(line=>line[12]));
+    if(row)assert.deepEqual(tile[0],grid[row*8+col-8][12]);
+    grid.push(tile);tiles.add(JSON.stringify(tile));
+  }
+  assert.equal(tiles.size,64);
+  for(let stage=11;stage<=15;stage++){
+    const {height}=surface(stage);
+    const h=Array.from({length:97},(_,j)=>Array.from({length:97},(_,i)=>height(i/12-.5,j/12-.5)));
+    for(let i=0;i<=96;i++)for(let j=0;j<=96;j++){
+      if(Math.min(i,j,96-i,96-j)<=6)assert.equal(h[j][i],0);
+      if(!i||!j)continue;
+      const b=h[j-1][i],c=h[j][i-1],d=h[j][i];
+      assert.ok(Math.hypot(b-d,c-d)*12<Math.SQRT2*23);
+    }
+    const {positions,bend,shadows,indices}=grovePlants(surface(stage));
+    assert.ok(bend.length<65536&&indices.length%3===0);
+    assert.ok(indices.every(k=>k>=0&&k<bend.length));
+    assert.ok(shadows.length>0&&positions.every(Number.isFinite));
+    let tips=0;
+    for(let k=0;k<bend.length;k++){
+      const x=positions[k*3],y=positions[k*3+1],z=positions[k*3+2];
+      const foot=height(x+3.5,z+3.5)/(42*Math.SQRT2*Math.cos(Math.asin(23/42)));
+      if(!bend[k])assert.ok(Math.abs(y-foot+.014)<1e-7);
+      if(y-foot>.085)tips++;
+    }
+    assert.ok(tips>shadows.length);
   }
 });

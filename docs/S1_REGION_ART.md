@@ -6,14 +6,16 @@
 | --- | --- | --- |
 | 1–5 해안부두 | 기존 coastal.bytes와 pixel-v1306 재질 | 63,516개 삼각형 지형, 포말과 물러나는 파도. 기존 1–5 공용 경로를 유지한다. |
 | 6–10 적철 채석장 | Ferric-Quarry.blend V09 | 산맥의 먼지, 착지점 표시, 낙하와 파편, 남은 내구도에 따른 균열 |
-| 11–15 수액림 | Sapwood-Grove.blend V04 | 이어지는 숲과 수액의 발광, 그루터기와 뿌리, 두 광산의 공명 이동 |
+| 11–15 수액림 | CORIUM-Grove-V06.blend + V07 색보정 | 흙과 이끼가 이어지는 64칸, 바람에 흔들리는 풀과 양치식물, 두 광산의 공명 이동 |
 | 16–20 행성핵 분지 | Core-Basin.blend V01 | 용암의 밝기 변화와 불티, 현무암 기둥, 위험 구역 모서리와 실제 범위의 방출 |
 
 ## 제작 및 런타임
 
 기존 CORIUM용으로 제작한 Blender 4.3.2 장면 및 아트 타일을 재사용했다. 추가 외부 모델, 생성 프롬프트 또는 유료 에셋은 없다. 광산과 장애물은 게임 상태에서 읽는다. 원본의 06 검수 컬렉션을 렌더에서 제외하고 숲의 광산 발광도 비운다. 편집본은 기존 CORIUM-Quarry-V09-Blender.zip, CORIUM-Grove-V04-Blender.zip, CORIUM-Core-V01-Blender.zip에 있다.
 
-편집본을 풀어 아래 명령에 각 blend 파일 경로를 지정한다. Blender, ImageMagick의 convert 및 Pillow가 필요하다. 일반 게임 빌드는 이미 생성된 WebP를 복사하므로 이 작업은 장면을 바꿨을 때만 필요하다.
+수액림은 V04 원본 또는 바닥을 편집한 CORIUM-Grove-V06.blend에서 다시 구울 수 있다. 게임과 Blender가 같은 높이 정보를 읽는다. V07에서는 나무의 보랏빛을 줄이고 이끼 그늘과 잎 끝에 옅은 보랏빛을 더한다. 바람에 움직이는 풀은 게임에서 그린다.
+
+편집본을 풀어 아래 명령에 각 blend 파일 경로를 지정한다. Blender, Node.js, ImageMagick의 convert 및 Pillow가 필요하다. 일반 게임 빌드는 이미 생성된 WebP를 복사하므로 이 작업은 장면을 바꿨을 때만 필요하다.
 
 ```sh
 out="$PWD/source-assets/three/regions"
