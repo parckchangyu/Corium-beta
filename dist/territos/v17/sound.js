@@ -154,6 +154,105 @@ const FieldSound = (() => {
       ...notes[trail].map(([a,b,t,d=0])=>[a*speed,b*speed,t/speed,d+delay])];
     if(kind.startsWith('receive/')){background.add(kind);workGap[kind]=.075}
   }
+  // Original short field effects rendered offline by tools/sound/field_foley.py.
+  // Only one additional Howl is decoded, regardless of the number of variants.
+  const fieldIndex={"body":[[0,327],[412,327],[824,327],[1236,327]],"plate":[[1648,383],[2116,383],[2584,383]],"cut":[[3052,314],[3451,314],[3850,314]],"crack":[[4249,387],[4721,387],[5193,387]],"cloth":[[5665,309],[6059,309]],"sweep":[[6453,490]],"rise":[[7028,253]],"latch":[[7366,400],[7851,400]],"links":[[8336,440]],"rock":[[8861,571],[9517,571]],"bark":[[10173,518]],"leaves":[[10776,660]],"choir":[[11521,926]],"bronze":[[12532,1180]],"jet":[[13797,1330]],"engine":[[15212,848]],"blast":[[16145,1280]],"rumble":[[17510,1136]]};
+  const fieldSprites={},fieldMix=Object.create(null);
+  for(const [id,rows] of Object.entries(fieldIndex)){
+    rows.forEach((pair,n)=>{fieldSprites[id+'/'+n]=pair});
+  }
+  const dress=(key,main,rate,gain,tail,speed,level,delay)=>{
+    // Match original integrated loudness on the shared 11-second sequence.
+    const trim=.57;
+    fieldMix[key]=[main,rate,gain*trim,tail,speed,(level||0)*trim,delay];
+  };
+  const skillMaterials={
+    // wind, release, contact, decay, rate
+    C01:['cloth','cut','body','rock',.88],C03:['cloth','sweep','body','cloth',1.14],
+    C04:['cut','body','rock','sweep',.95],C05:['links','latch','plate','links',1.07],
+    C07:['rise','plate','plate','rumble',.87],C08:['cloth','engine','body','crack',1.12],
+    FU01:['latch','cut','crack','latch',1.12],FU02:['rise','plate','body','latch',.94],
+    FB01:['links','cut','latch','links',.93],FB02:['latch','sweep','blast','rock',1.12],
+    FA01:['leaves','bark','choir','leaves',1.08],FA02:['bark','rock','bark','leaves',.9],
+    SU01:['rise','jet','blast','rumble',.93],SU02:['latch','jet','engine','sweep',1.14],
+    SB01:['latch','engine','crack','links',.84],SB02:['cloth','latch','blast','links',1.19],
+    SA01:['leaves','sweep','bark','choir',.86],SA02:['choir','leaves','sweep','choir',1.12],
+    FM01:['cloth','plate','body','bronze',1.10],FM02:['latch','sweep','plate','crack',.91],
+    SM01:['rise','latch','plate','bronze',.94],SM02:['plate','sweep','bronze','rumble',.85]
+  };
+  for(const [id,[wind,launch,hit,tail,rate]] of Object.entries(skillMaterials)){
+    const delayed=['SU01','FB02','SB02','SM02'].includes(id);
+    const direct=id==='C01'||id==='SA01';
+    const cue=(phase,...args)=>dress('cin/'+id+'/'+phase,...args);
+    cue('cast',wind,rate,.29);
+    // For delayed and direct damage, reserve the weight for a resolved hit.
+    cue('release',launch,rate,delayed||direct?.42:.61,delayed||direct?'cloth':tail,rate*.97,.25,.041);
+    cue('impact',hit,rate,.83,tail,rate*.91,.46,.067);
+    cue('contact',delayed?'plate':hit,rate,.38);
+    cue('heal','leaves',1.04,.28);
+    cue('end',tail,rate,.22);
+  }
+  const houses={
+    union:['cloth','latch','jet','plate'],black_comet:['cut','links','engine','rock'],
+    astra:['leaves','cloth','choir','bark'],monarch:['sweep','plate','bronze','latch']
+  };
+  for(const [f,[pass,step,returning,fall]] of Object.entries(houses)){
+    for(const [size,rate] of [['heavy',.86],['light',1.12]]){
+      dress('cin/C09/'+f+'/'+size,pass,rate,.48,step,rate,.29,.116);
+    }
+    dress('return/'+f,returning,1.17,.41,pass,.97,.26,.109);
+    dress('fall/'+f,fall,.86,.53,'body',.84,.38,.083);
+  }
+  for(const [key,recipe] of Object.entries({
+    'ultimate/union':['engine',.83,.64,'latch',.82,.51,.192],
+    'ultimate/flyby':['jet',.94,.72,'sweep',.89,.45,.317],
+    'ultimate/impact':['blast',.91,.89,'rumble',.88,.51,.089],
+    'ultimate/black_comet':['links',.87,.66,'engine',.89,.53,.107],
+    'ultimate/crush':['plate',.78,.83,'rock',.81,.67,.076],
+    'ultimate/astra':['choir',.84,.62,'leaves',.82,.55,.103],
+    'ultimate/gate':['sweep',.82,.61,'choir',1.18,.44,.112],
+    'ultimate/monarch':['bronze',.85,.72,'rumble',.97,.42,.082],
+    'ultimate/lock':['latch',.86,.73,'plate',.79,.48,.102],
+    'receive/intercept':['plate',1.09,.28,'cloth',1.15,.16,.045],
+    'receive/graze':['cut',1.18,.35,'plate',1.11,.15,.039],
+    'receive/hit':['body',1,.57,'plate',.94,.23,.041],
+    'receive/predicted':['body',.82,.81,'rock',.88,.53,.064],
+    shot:['crack',.89,.44],rifle:['crack',1.14,.25],slash:['cut',.99,.42],
+    blast:['blast',1.10,.59],shield:['plate',.93,.46],impact:['body',.87,.47],
+    hit:['body',1,.45],fall:['rock',.90,.42],contact:['body',1.12,.32],
+    predicted:['body',.82,.52],armorHit:['plate',.91,.27],step:['cloth',1.10,.14],
+    guardShot:['crack',1.08,.31],guardBlade:['cut',1.09,.33],deploy:['engine',1.16,.40],
+    withdraw:['sweep',1,.34],landing:['body',.86,.42],boarding:['latch',.98,.34],
+    launch:['engine',.89,.48],thrust:['jet',1.12,.28],departure:['engine',1.05,.37],
+    docking:['latch',.76,.46],sinking:['blast',.79,.68,'rock',.76,.43,.104],
+    plunder:['links',1.12,.25],resonance:['leaves',1.04,.25],recharge:['latch',1,.22],
+    rockfall:['rumble',1.13,.38],rockBreak:['rock',.89,.5],corePulse:['rumble',.8,.48],
+    vein:['leaves',.92,.33],arming:['latch',.95,.25],absorb:['sweep',1.11,.22]
+  }))dress(key,...recipe);
+  for(const [name,[,rate]] of Object.entries(weapons)){
+    const material=({shield:'plate',field:'engine',baton:'body',optic:'crack',fist:'body',twin:'cut',
+      hammer:'rock',spear:'cut',scope:'crack',auto:'crack',cannon:'blast',aim:'latch',coil:'crack',
+      rifle:'crack',tool:'plate',pistol:'crack',hook:'links',dart:'cut',living:'bark',blade:'cut',
+      bow:'cloth',disc:'plate',vine:'leaves'})[name]||'body';
+    for(const guard of [false,true])dress((guard?'guard/':'weapon/')+name,material,.73+.26*rate,guard?.32:.43);
+  }
+  for(const [name,clip] of Object.entries(passiveClips)){
+    const sample=({tag:'latch',coin:'links',leaf:'leaves',fall:'rock',hit:'body',slash:'cut',deploy:'engine',select:'cloth',mineHit:'plate'})[clip];
+    dress('passive/'+name,sample,1,.18);
+  }
+  let fieldBank=null,fieldFailedAt=-Infinity;
+  function prepareField(){
+    if(fieldBank||now()-fieldFailedAt<30)return;
+    const howl=new Howl({src:[root+'sfx/field-foley.mp3'],format:['mp3'],sprite:fieldSprites,
+      volume:0,preload:true,pool:12,onplayerror:id=>{errors++;finishLayer(howl,id)},
+      onloaderror:()=>{if(fieldBank===howl){fieldBank=null;fieldFailedAt=now();errors++;howl.unload()}}});
+    fieldBank=howl;
+  }
+  function fieldSprite(name){
+    const key='field/'+name,n=variation.get(key)||0;
+    variation.set(key,(n+1)%fieldIndex[name].length);
+    return name+'/'+n;
+  }
   const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
     if(phaseSwitch(kind))return 4;
@@ -161,6 +260,8 @@ const FieldSound = (() => {
     if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
     if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
     if(kind.startsWith('cin/'))return 2;
+    if(kind==='receive/predicted')return 3;
+    if(kind.startsWith('receive/'))return 2;
     if(background.has(kind)||kind.startsWith('guard/'))return 0;
     return battle?1:2;
   }
@@ -351,7 +452,7 @@ const FieldSound = (() => {
   }
   function prepare(){
     if(!allowed()||mute)return;
-    try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
+    try{makeBank();prepareField();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
   }
   function contextChanged(){
     const ctx=watchedContext;if(!ctx||ctx!==Howler.ctx)return;
@@ -409,13 +510,14 @@ const FieldSound = (() => {
   }
   function play(kind,position=0){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
-    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!['passive/sacrifice','passive/aid'].includes(kind);
+    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
     const rank=priority(kind,battle),sp=spatial(position,rank);
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
-    let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
+    const field=fieldBank?.state()==='loaded'?fieldMix[kind]:null;
+    let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
       if(phaseSwitch(kind)){
         source=phaseBank;clip=kind;
@@ -474,7 +576,7 @@ const FieldSound = (() => {
       howl.stereo?.(sp.pan,id);
       played++;if(custom)customPlayed++;
     }
-    const tail=source===bank?tails[kind]:null,warm=[];
+    const tail=field?(field[3]?field.slice(3):null):source===bank?tails[kind]:null,warm=[];
     const schedule=(slot,fallbackLayer)=>{
       const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
       if(!item&&!fallbackLayer)return;
@@ -491,9 +593,10 @@ const FieldSound = (() => {
       },delay);
       voice.timers.add(timer);
     };
-    schedule('tail',tail?{howl:source,sprite:sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
+    schedule('tail',tail?{howl:source,sprite:field?fieldSprite(tail[0]):sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
     schedule('accent',null);
     if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
+    else if(field)layer(source,clip,field[1],field[2]);
     else layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
     if(active.has(voice))for(const id of warm)customSource(id);
     doneIfIdle();
@@ -505,7 +608,7 @@ const FieldSound = (() => {
     FieldMusic.refreshLevels();FieldAmbience.refreshLevels();
   }
   function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
-    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
+    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',fieldBank:fieldBank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
   return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();
 // Regional diegetic ambience is an independent game-sound channel, not music.
@@ -622,7 +725,7 @@ const FieldMusic=(()=>{
     const focus=globalThis.CoriumDirection?.frame(phaseMatch);
     // Let the low pulse build before a collision, clear the impact transient,
     // and bring it back under the decay. Never bypass music volume or ducking.
-    const pressure=focus?(.77+.65*focus.heat+.19*focus.incoming)*(1-.62*focus.peak):1;
+    const pressure=focus?(.77+.65*focus.heat+.19*focus.incoming)*(1-.62*(focus.decay??focus.peak))*(.53+.47*(focus.release??1)):1;
     tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity*pressure),tension.id);
   }
   let lastPressure=-Infinity;

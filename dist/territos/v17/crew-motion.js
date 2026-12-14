@@ -242,3 +242,35 @@ export function transferBeat(u,t,reduced,terminal){
  return {phase:loaded?'load':'unload',q:f,settle,
     bend:settle*(loaded?1:-.69),lock:Math.sin(Math.PI*2*f)*settle};
 }
+
+// Group actual steps by destination and undirected edge, never by future
+// routes. A right-hand pass separates opposing streams. Endpoints stay fixed.
+export function crewTraffic(units,time){
+ const tiles=new Map(),edges=new Map(),offsets=new Map();
+ for(const u of units){
+   if(u.hp<=0||u.mode==='mining'||!Number.isFinite(u.stepAt))continue;
+   const progress=(time-u.stepAt)/(u.stepDuration||.47);
+   if(!(progress>0&&progress<1))continue;
+   const dx=u.x-u.ix,dy=u.y-u.iy,length=Math.hypot(dx,dy);
+   if(!(length>0))continue;
+   const from=u.ix+8*u.iy,to=u.x+8*u.y;
+   const key=Math.min(from,to)*64+Math.max(from,to);
+   const row={u,dx:dx/length,dy:dy/length,progress,from,to,key};
+   if(!tiles.has(to))tiles.set(to,[]);
+   tiles.get(to).push(row);
+   edges.set(key,(edges.get(key)||0)|(from<to?1:2));
+ }
+ for(const group of tiles.values()){
+   group.sort((a,b)=>a.u.side-b.u.side||a.u.serial-b.u.serial);
+   for(let n=0;n<group.length;n++){
+     const {u,dx,dy,progress,key}=group[n];
+     const crossing=edges.get(key)===3;
+     if(!crossing&&group.length===1)continue;
+     const slot=group.length===1?0:2*n/(group.length-1)-1;
+     const arc=Math.sin(Math.PI*progress)**2;
+     const lane=arc*(crossing?.085+.035*slot:.112*slot);
+     offsets.set(u,{x:-dy*lane,y:dx*lane});
+   }
+ }
+ return offsets;
+}

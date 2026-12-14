@@ -1,3 +1,4 @@
+export {crewTraffic} from './crew-motion.js';
 export {makeSquire,poseSquire} from './monarch-squire.js';
 import {finishField} from './field-finish.js';
 export {returnPath} from './field-finish.js';
@@ -18,7 +19,9 @@ function atmosphere(T,name){
  const material=new T.ShaderMaterial({
    uniforms:{tint:{value:new T.Color(lights[name])},haze:{value:smoke?1:0}},
    transparent:true,depthWrite:false,depthTest:true,toneMapped:false,
-   blending:smoke?T.NormalBlending:T.AdditiveBlending,
+   blending:smoke?T.NormalBlending:T.CustomBlending,
+   blendSrc:T.SrcAlphaFactor,blendDst:T.OneFactor,
+   blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
    vertexShader:`
      varying vec2 uvLocal;
      varying float alpha;

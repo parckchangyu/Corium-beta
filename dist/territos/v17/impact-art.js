@@ -220,3 +220,60 @@ export function drawImpacts(state,time,paint,put,actors){
     }
   }
 }
+
+// Pair the defender's existing contact with the resistance felt at the
+// attacker's shoulder. Source and target read the same resolved event clock.
+const idiom={
+ U:{load:5,turn:3,side:0,recover:.64,guard:4},     // short, square stance
+ B:{load:10,turn:13,side:6,recover:.87,guard:1},  // follow the lead shoulder
+ A:{load:2,turn:9,side:-5,recover:.94,guard:-3},  // turn out and unwind
+ M:{load:7,turn:2,side:0,recover:.76,guard:6}     // lock, then release
+};
+export function exchangePose(id,u,plan,time,progress,previous){
+ const style=idiom[id[0]];
+ if(!style)return;
+ const {offsets,delivery:v,name,phase}=plan;
+ const add=(key,x,y=0,z=0)=>{
+   const a=offsets[key]??=[0,0,0];
+   a[0]+=x;a[1]+=y;a[2]+=z;
+ };
+ const planted=!!v?.brace,hand=v?.hand<0?-1:1;
+ const machine=id[0]==='M',wind=phase==='windup';
+ const attack=name==='attack'||name==='critical';
+ if(wind||attack){
+   const strike=u.strike;
+   const age=time-strike?.at;
+   // Continuous recovery into the next preparation, even after a dropped frame.
+   const gap=wind?u.windup?.at-strike?.at:strike?.at-previous;
+   const carry=Number.isFinite(gap)&&gap>0?1-smooth((gap-.12)/.38):0;
+   const prep=wind?smooth(progress):0;
+   const follow=attack?smooth((progress-.045)/.26)*(1-smooth((progress-.34)/(style.recover-.34))):0;
+   const lock=machine&&attack?1-smooth((progress-.16)/.21):0;
+   const resistance=({intercept:.82,graze:-.47,hit:.54,predicted:1})[strike?.result]??0;
+   const shock=attack&&age>=0?(1-smooth((age-.018)/.124))*resistance:0;
+   const force=(v?.shot?.57:1)*(planted?.48:1);
+   const tuck=force*(follow-.68*prep+carry*(wind?1-prep:0)*.48);
+   add('chest',style.load*tuck-6*shock+2*lock,hand*(style.turn*tuck-4*shock),hand*style.side*tuck);
+   add('head',-style.load*tuck*.56+3*shock,-hand*style.turn*tuck*.7);
+   if(!planted){
+     add('pelvis',2*shock+2*follow,hand*style.turn*tuck*.23);
+     const rear=hand>0?'right_':'left_';
+     add(rear+'thigh',-4*follow);add(rear+'shin',6*follow);add(rear+'foot',-2*follow);
+   }
+   plan.exchange={shock,carry,follow};
+ }
+ // Exhaustion is a continuous visual state. No HP thresholds in the rules.
+ if(!wind&&['walk','idle','guard'].includes(name)){
+   const strain=u.hp>0&&Number.isFinite(u.curhp)?smooth((.55-u.curhp/u.hp)/.43):0;
+   const breath=machine?0:(plan.rest?.air??.5)-.5;
+   const lean=(name==='walk'?.56:1)*(planted?.48:1);
+   const sag=machine?strain*5:strain*(8-5*breath);
+   add('chest',lean*(style.guard+sag),0,lean*style.side*.45);
+   add('head',lean*(strain*(machine?9:3)-style.guard*.66),0,-lean*style.side*.27);
+   if(!planted){
+     add('pelvis',strain*2);
+     add('left_upper_arm',strain*4);add('right_upper_arm',strain*3);
+   }
+   plan.strain=strain;
+ }
+}

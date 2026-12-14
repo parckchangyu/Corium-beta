@@ -81,6 +81,8 @@ try:
                 print(id,t,d,flush=True)
                 results.append([id,t,d])
                 page.screenshot(path=out/f'{id}-{t}.png')
+                fx = page.evaluate("CoriumThree.pixelLayerInfo().effects")
+                assert fx['active'] and fx['depth'] and fx['bands'] == 20, (id, t, fx)
                 if not d['parts'].get(model):errors.append(f'Missing {model} at {t}')
                 if t<.4 and not any(k[2]=='command-'+id[0] for k in d['actors']):errors.append(f'Missing gesture {id}')
                 if house=='union' and t<2:

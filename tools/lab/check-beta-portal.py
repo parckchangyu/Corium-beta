@@ -108,13 +108,49 @@ def login(p,name,action):
     assert p.locator('#main video').count()==0
     assert not p.evaluate("""performance.getEntriesByType('resource').some(e=>e.name.includes('.mp4')&&!e.name.includes('corium-intro.mp4'))""")
     assert not p.get_by_text('AI 연구소',exact=True).first.is_visible()
+    assert not p.locator('#labToggle').is_visible()
+    assert p.locator('#commanderBar').is_visible()
+    assert p.locator('#creditReadout').is_visible()
 def unlock(p):
     p.evaluate("showMenu('settings')")
     p.locator('#practiceCode').fill(pin);p.locator('#masterBtn').click()
 def screen(p,s):
     p.screenshot(path=out/(s+'.png'))
+def headquarters(p):
+    names=['작전 선택','전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
+    assert p.locator('#homeStart').inner_text().strip()==names[0]
+    assert p.locator('.homeLinks button').all_inner_texts()==names[1:]
+    p.locator('.homeLinks [data-page="archive"]').click()
+    assert p.locator('.menuLeft button:visible').all_inner_texts()==names
+    assert p.locator('[data-archive="rules"]').get_attribute('aria-pressed')=='true'
+    p.locator('[data-archive="universe"]').click()
+    assert "네 세력은 같은 순간" in p.locator('#archiveBody').inner_text()
+    p.locator('#menuElites').click()
+    for team in ['union','black_comet','astra','monarch']:
+        p.locator(f'[data-house-tab="{team}"]').click()
+        p.locator('#eliteQuery').fill('01')
+        p.locator('.readFaction').click()
+        assert p.locator('.hqReader').get_attribute('data-house')==team
+        assert p.locator('.hqReader .houseCrest path').get_attribute('d')==p.locator('.houseHero .houseCrest path').get_attribute('d')
+        for n,name in enumerate(['기원','문명','신념','출항','도착','교전']):
+            p.locator('.hqReader nav button').nth(n).click()
+            p.wait_for_function("document.querySelector('.hqScene').naturalWidth===640")
+            assert p.locator('.hqKicker b').inner_text()==name
+            assert p.locator('.hqReader article').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            if n==5:
+                screen(p,'record-'+team)
+        p.keyboard.press('Escape')
+        assert p.locator('.hqReader').count()==0 or not p.locator('.hqReader').is_visible()
+        assert p.locator('#eliteQuery').input_value()=='01'
+        p.locator('#eliteQuery').fill('')
+    p.locator('#menuArchive').click()
+    assert p.locator('[data-archive="rules"]').get_attribute('aria-pressed')=='true'
+    for key in ['Deck','Skills','Shop','Settings']:
+        p.locator('#menu'+key).click()
+        assert p.locator('#menu'+key).get_attribute('aria-current')=='page'
+    p.locator('#homeLink').click()
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
+    browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     p=device();screen(p,'login');login(p,'pilot','signup')
     p.wait_for_timeout(1100)
     p.evaluate('async()=>{stage=6;await storeProfile()}')
@@ -132,10 +168,10 @@ with sync_playwright() as pw:
     p.locator('.accountLink').click();p.locator('#syncAccount').click();p.locator('#keepCloud').click()
     p.wait_for_function('()=>stage===11')
     q.context.close()
-    unlock(p);p.get_by_text('AI 연구소',exact=True).first.wait_for()
+    unlock(p);p.locator('#labToggle').wait_for()
     assert p.evaluate('profileData.master')
     p.reload(wait_until='domcontentloaded')
-    p.get_by_text('AI 연구소',exact=True).first.wait_for()
+    p.locator('#labToggle').wait_for()
     assert p.evaluate('profileData.master')
     p.evaluate("showMenu('home')")
     for width,height in [(874,402),(844,390),(667,375),(568,320)]:
@@ -145,19 +181,30 @@ with sync_playwright() as pw:
         assert all(x[0]>=-1 and x[1]<=width+1 for x in boxes),boxes
         assert p.evaluate("Array.from(document.querySelectorAll('.labLink:not(.accountLink)')).every(x=>x.clientWidth>=x.scrollWidth)")
         controls=p.locator('.mastEnd .labLink:visible')
-        assert controls.count()==3
+        assert controls.count()==1
+        assert p.locator('#labToggle').is_visible()
+        assert p.locator('.mastEnd a').count()==0
+        assert p.locator('#commanderXP').inner_text().endswith(' XP')
+        assert p.locator('#commanderBar').evaluate('b=>b.value===levelState().amount&&b.max===levelState().cost')
+        assert p.locator('.homeLinks button').all_inner_texts()==['전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
+        assert p.locator('.homeLinks button').evaluate_all('bs=>bs.every(b=>b.getBoundingClientRect().right<=innerWidth)')
+        assert p.locator('#labChoices').is_hidden()
         assert controls.evaluate_all("""buttons=>buttons.every(b=>{
           const face=getComputedStyle(b,'::before'),rect=b.getBoundingClientRect();
           return rect.height>=30&&parseFloat(face.height)<=24&&parseFloat(getComputedStyle(b).fontSize)<=11&&
             document.elementFromPoint(rect.left+rect.width/2,rect.top+2)===b;
         })""")
     p.set_viewport_size({'width':844,'height':390})
+    headquarters(p)
+    p.locator('#labToggle').click()
+    assert p.locator('#labChoices button:visible').count()==2
     p.get_by_text('AI 연구소',exact=True).first.click()
     p.wait_for_function("document.querySelectorAll('#labFactions strong').length===4")
     assert p.locator('#labFactions strong').count()==4
     assert '80기' in p.locator('#labRoster').inner_text()
     p.locator('#fitModel').click();p.get_by_text('검증 결과와 가중치를 저장했어요.').wait_for();screen(p,'ai')
     p.locator('#labClose').click()
+    p.locator('#labToggle').click()
     p.get_by_text('밸런스 연구소',exact=True).first.click()
     p.wait_for_function("document.querySelectorAll('#labUnit option').length===80")
     assert p.locator('#labUnit option').count()==80
@@ -175,6 +222,7 @@ with sync_playwright() as pw:
     assert p.locator('.mastEnd .labLink:visible').count()==1
     p.wait_for_function("()=>!document.querySelector('#masterBtn').disabled && !profileData.master")
     assert 'masterKey' not in accounts['pilot']
+    assert not p.locator('#labToggle').is_visible()
     p.reload(wait_until='domcontentloaded');p.locator('.accountLink').wait_for()
     assert p.locator('.mastEnd .labLink:visible').count()==1
     p.evaluate("showMenu('settings')")
@@ -185,6 +233,7 @@ with sync_playwright() as pw:
     assert p.locator('.accountLink').inner_text()=='legacy'
     p.locator('.accountLink').click()
     assert not p.locator('#useData').count()
+    assert p.locator('.coriumPanel a[href$="transfer.html"]').is_visible()
     p.locator('#stopSession').click()
     p.locator('#betaCredentials').wait_for()
     login(p,'tester','signup');assert p.evaluate('stage')==1

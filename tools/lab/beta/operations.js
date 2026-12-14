@@ -5,11 +5,13 @@ const accessStage=n=>profileData.master||CampaignRewards.allowed(profileData,pre
 const completedStage=n=>CampaignRewards.done(profileData,prefFaction,n);
 const levelState=()=>CampaignRewards.level(profileData.rewardBook.xp);
 function showLevel(){
-  const {lv,amount,cost}=levelState(),track=document.querySelector('.seasonTrack');
-  if(!track)return;
-  const info=track.querySelector('small');
-  if(info)info.textContent='지휘관 Lv.'+lv+'　'+amount+' / '+cost+' XP';
-  track.title='다음 레벨 보상 '+CampaignRewards.bonus(lv+1)+' 골드';
+  const {lv,amount,cost}=levelState(),bar=$('commanderBar');
+  $('commanderLv').textContent='Lv. '+lv;
+  $('commanderXP').textContent=amount+' / '+cost+' XP';
+  bar.max=cost;
+  bar.value=amount;
+  bar.setAttribute('aria-valuetext',amount+' / '+cost+' XP');
+  $('commanderProgress').title='다음 레벨 보상 '+CampaignRewards.bonus(lv+1)+' 골드';
 }
 function launchCampaign(){
   if(!accessStage(stage)||!canLaunch())return;

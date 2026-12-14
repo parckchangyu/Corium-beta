@@ -263,6 +263,21 @@ function handling(row,u,base,t,key,paint,put,detail){
    tone(put,palette[key][0],q,.172,beat(f,.29,.81,1));
  }
 }
+// One small surface accent following the moving feet, or the downwash
+// under a Monarch drone. Existing instance buffers are shared across crews.
+export function wake(u,base,time,region,put){
+ const t=(time-u.stepAt)/(u.stepDuration||.47);
+ if(!Number.isFinite(u.stepAt)||!(t>0&&t<1)||u.mode==='mining'||u.hp<=0)return false;
+ const heading=Math.atan2(u.x-u.ix,u.y-u.iy);
+ const f=(t*2)%1,amp=sin(PI*f)*(u.carry?1:.69),sign=t>.5?1:-1;
+ const q=ring(ring(base,heading,-.067-.21*f,.041+.082*amp),heading+sign*PI/2,.071);
+ if(region===0)put('veil',q,[.095,.061,amp*.57]);
+ else if(region===1)put('rock',q,.036*amp,heading,6*f);
+ else if(region===2)put('leafChip',q,.05*amp,heading+f*1.7,3*f);
+ else if(region===3)put('cinderChip',q,.04*amp,heading,5*f);
+ else return false;
+ return true;
+}
 export function finishField(state,time,paint,actors,put){
  const detail=paint.particles&&!paint.reduced;
  for(const c of state.ultimateCues||[]){
@@ -273,6 +288,7 @@ export function finishField(state,time,paint,actors,put){
    else if(c.faction==='astra')recall(c,age,paint,put,detail);
  }
  if(detail)contactAccents(state,time,paint,put);
+ let wakes=0;
  for(const [u,row] of actors||[]){
    if(!row.g?.visible||!row.g.position)continue;
    const base=row.g.position,key=u.faction||state.teams?.[u.side]||houses[u.id?.[0]];
@@ -291,6 +307,9 @@ export function finishField(state,time,paint,actors,put){
      footwork(row,u,base,time,paint,put);
      const age=time-(u.healedAt??Infinity);
      if(age>=0&&age<.73)renewal(base,age,key,put,detail);
-   }else handling(row,u,base,time,key,paint,put,detail);
+   }else{
+     handling(row,u,base,time,key,paint,put,detail);
+     if(detail&&wakes<10&&wake(u,base,time,paint.region,put))wakes++;
+   }
  }
 }

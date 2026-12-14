@@ -78,6 +78,9 @@ try:
             }""", key)
             print(key, frame, flush=True)
             assert frame.get(shape), (key,shape,frame)
+            pixel = page.evaluate("CoriumThree.pixelLayerInfo()")
+            fx = pixel['effects']
+            assert fx['active'] and fx['depth'] and fx['ratio'] == pixel['ratio'] and fx['bands'] == 20, (key, pixel)
             results.append([key,frame])
             if key in ('FA02','FU01','FB02','SU01','SM02','C07'):
                 page.locator('canvas.corium-three-world').first.screenshot(path=out/f'{key}.png',timeout=90000)

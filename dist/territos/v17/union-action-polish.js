@@ -1,5 +1,5 @@
 import {supportVertices} from './final-pose.js';
-import {contactPose,layerContact} from './impact-art.js';
+import {contactPose,layerContact,exchangePose} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
@@ -855,10 +855,10 @@ export function attackBeat(index,elapsed,span,critical,weight=1){
 export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
  const c=ROSTER_MOTION[id];if(!c)return null;
  const rewind=memory.time!==null&&now<memory.time-1e-7;
- if(rewind){memory.lastStrike=null;memory.index=-1}
+ if(rewind){memory.previousStrike=null;memory.lastStrike=null;memory.index=-1}
  memory.time=now;
  const strike=u.strike,elapsed=age(now,strike?.at);
- if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.lastStrike=strike.at;memory.index=(memory.index+1)%4}
+ if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.previousStrike=memory.lastStrike;memory.lastStrike=strike.at;memory.index=(memory.index+1)%4}
  const name=motion.name,d=durations[name]||1,progress=clamp(motion.time/d);
  let shift=[0,0],bodyTime=progress;
  let step=Math.max(0,memory.index),idx=step%3,clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
@@ -947,6 +947,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
  lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,motion.startedAt==null?options:{...options,releasedAt:motion.startedAt});
+ if(!options.terminal&&!motion.skillId)exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
  }
@@ -1050,7 +1051,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  deliver(T,r,plan.delivery);
  let blend=1;
  if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
-   for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.copy(a.q.clone().slerp(b.quaternion,blend));b.position.copy(a.p.clone().lerp(b.position,blend));b.scale.copy(a.s.clone().lerp(b.scale,blend))}
+   for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.slerp(a.q,1-blend);b.position.lerp(a.p,1-blend);b.scale.lerp(a.s,1-blend)}
    if(blend>=1)r.transition=null;
  }
  let correction=0;
@@ -1084,6 +1085,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

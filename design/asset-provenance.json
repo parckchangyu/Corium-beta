@@ -460,6 +460,15 @@
       "use": "베타는 황동색 BETA 각인, 공개용은 청백색. iOS 및 웹 설치 아이콘"
     },
     {
+      "id": "field-foley",
+      "files": ["dist/assets/audio/sfx/field-foley.mp3"],
+      "sha256": {"dist/assets/audio/sfx/field-foley.mp3": "a90e46e08deea25087919c588294833033db3bfef641fc3a79fe30e4d6f14965"},
+      "source": "tools/sound/field_foley.py",
+      "rights": "CORIUM 자체 제작 절차 음향. 외부 음원 및 샘플 사용 없음.",
+      "prompt": null,
+      "use": "전투 타격, 이동, 피격, 액티브와 캡틴 필살기"
+    },
+    {
       "id": "sampled-fx",
       "files": [
         "dist/assets/audio/corium-cues.mp3"

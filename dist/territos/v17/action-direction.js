@@ -95,7 +95,13 @@ globalThis.CoriumDirection=(()=>{
     const approach=(v,b,k)=>mix(v,b,1-Math.exp(-dt*k));
     const age=Math.max(time-s.since,scene.time||0);
     const start=gate(age,0,.23,.96);
-    const ending=scene.left>0?ease(scene.left/.44):1;
+    const ending=Number.isFinite(scene.left)?ease(scene.left/.79):1;
+    // A broad exchange needs a wider frame, especially across opposite
+    // corners. Smooth the split as weaker flashes expire.
+    const spread=lead&&second?clamp((near(lead,second)-1.65)/2.8):0;
+    s.spread=approach(s.spread||0,spread,spread?12:4);
+    s.release=ending;
+    s.decay=Math.max(peak,(s.decay||0)*Math.exp(-dt*5));
     s.time=time;s.second=second;
     if(lead){
       const keep=s.lead&&time<s.hold&&near(lead,s.lead)>1.65&&lead.rank<s.lead.rank*1.27;
@@ -119,18 +125,19 @@ globalThis.CoriumDirection=(()=>{
     if(locked||s.manual||dt===0)return;
     const flying=scene.voyages?.some(v=>v&&time>=v.at&&time-v.at<1.2);
     const cue=s.lead;
-    const split=s.second&&cue?clamp((near(cue,s.second)-1.65)/2.8):0;
+    const split=s.spread;
     const attention=cue&&s.second?middle(cue,s.second,.4):cue;
     const turn=(4-(scene.site?.[0]||0))*Math.PI/2;
     const a=Math.sin(turn),b=Math.cos(turn);
     const u=attention?attention.x-3.5:0,v=attention?attention.y-3.5:0;
     const fx=clamp((u*(b+a)+v*(a-b))/6,-1,1);
     const fy=clamp((u*(b-a)+v*(b+a))/6,-1,1);
-    const effort=flying?0:s.energy*ending*(1-.58*split);
+    const effort=flying?0:s.energy*ending*(1-.74*split);
     const zoom=1+(.061+.046*incoming+.034*peak)*effort;
-    s.scale=approach(s.scale,zoom,zoom>s.scale?6.2:4.2);
-    s.x=approach(s.x,-fx*effort*Math.min(w*.047,h*.082),4.7);
-    s.y=approach(s.y,-fy*effort*h*.049,4.7);
+    const release=(1-ending)*9;
+    s.scale=approach(s.scale,zoom,zoom>s.scale?6.2:4.2+release);
+    s.x=approach(s.x,-fx*effort*Math.min(w*.047,h*.082),4.7+release);
+    s.y=approach(s.y,-fy*effort*h*.049,4.7+release);
   }
   function view(scene,cam,base){
     const s=shots.get(scene);

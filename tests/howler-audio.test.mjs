@@ -58,6 +58,7 @@ test('Howler cue bank preserves sprite geometry, pan, pitch, volume and cancella
   const f=fixture(),{sound}=f.api;assert.equal(sound.play('deploy'),false);
   await sound.unlock();
   const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3')).destroyed=true; // verify legacy fallback before decoding
   assert.ok(bank.options.sprite['mineHit/2'][1]>300);
   assert.equal(sound.play('cin/C01/release',.95),true);
   const first=[...bank.ids.values()][0];
@@ -116,7 +117,7 @@ test('camera-space pan and distance are bounded; elite priority keeps distant cu
   assert.ok(sound.spatial({x:1600,y:-100,width:800,height:400},5).gain>=.72);
   assert.equal(sound.spatial(.4).gain,1);assert.equal(sound.spatial(null).world,false);
   await sound.unlock();sound.play('hit',{x:80,y:150,width:800,height:400});
-  const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
   const row=[...bank.ids.values()].at(-1);
   assert.equal(row.pan,left.pan);assert.ok(row.volume<.85);assert.equal(sound.status().lastSpatial.world,true);
 });
@@ -257,7 +258,7 @@ test('the two real phase switches are preloaded, distinct and respect mute and g
 test('Captain signals, exits, receipts and evasions schedule distinct cancellable sounds',async()=>{
   const f=fixture(),{sound}=f.api;
   await sound.unlock();
-  const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
   const houses=['union','black_comet','astra','monarch'];
   const keys=[...houses.flatMap(h=>['ultimate/'+h,'return/'+h,'fall/'+h,'cin/C09/'+h+'/heavy','cin/C09/'+h+'/light']),
     'ultimate/impact','ultimate/flyby','ultimate/crush','ultimate/gate','ultimate/lock',...['intercept','graze','hit','predicted'].map(x=>'receive/'+x)];
@@ -282,4 +283,37 @@ test('Captain signals, exits, receipts and evasions schedule distinct cancellabl
   const count=bank.ids.size;
   sound.silence();f.advance(420);
   assert.equal(bank.ids.size,count);
+});
+
+test('Field sprite covers 23 actives, reserves blast for impact and rotates four contact takes',async()=>{
+  const f=fixture(),{sound}=f.api;
+  await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const table=bank.options.sprite;
+  assert.equal(Object.keys(table).length,30);
+  let end=0;
+  for(const [offset,len] of Object.values(table)){
+    assert.ok(offset>=end&&len>0);
+    end=offset+len;
+  }
+  const fire=key=>{
+    sound.silence();const previous=bank.ids.size;
+    assert.ok(sound.play(key,.24),key);f.advance(400);
+    const layers=[...bank.ids.values()].slice(previous);
+    assert.ok(layers.length>0&&layers.every(l=>table[l.sprite]&&l.pan===.24&&l.volume>0),key);
+    return layers[0].sprite;
+  };
+  const ids=['C01','C03','C04','C05','C07','C08',...['FU','FB','FA','FM','SU','SB','SA','SM'].flatMap(x=>[x+'01',x+'02'])];
+  for(const id of ids){
+    for(const phase of ['cast','release','impact','contact','heal','end']){
+      const clip=fire('cin/'+id+'/'+phase);
+      if(['SU01','FB02','SB02'].includes(id))assert.equal(clip.startsWith('blast/'),phase==='impact');
+    }
+  }
+  fire('cin/C09/union/heavy');
+  assert.equal(new Set(Array.from({length:4},()=>fire('receive/hit'))).size,4);
+  sound.silence();
+  for(const k of ['mineHit','pickup','haul','passive/linked'])assert.ok(sound.play(k));
+  assert.ok(sound.play('receive/predicted'));sound.silence();f.advance(2000);
+  assert.equal(sound.status().activeLayers,0);
 });

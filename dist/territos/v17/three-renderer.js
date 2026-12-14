@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
+  let regional,crewTraffic,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -34,7 +34,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href)]);
-      ({createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      ({crewTraffic,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1413',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
@@ -803,6 +803,7 @@ globalThis.CoriumThree=(()=>{
       }
       for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
+    const traffic=!e.reduced&&!showcase&&current.troops?.length>1?crewTraffic(current.troops,time):null;
     const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
@@ -815,6 +816,11 @@ globalThis.CoriumThree=(()=>{
         i.actorsByUnit.set(u,row);i.actors.add(row.g);
       }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      const pass=troop&&!exit&&traffic?.get(u);
+      if(pass){
+        q.x+=pass.x;q.z+=pass.y;
+        q.y=height(e,q.x+3.5,q.z+3.5);
+      }
       if(row.appearance){row.body.scale.setScalar(1);row.body.rotation.z=0;row.appearance=null}
       row.exit=exit;
       if(exit){
@@ -1167,7 +1173,7 @@ globalThis.CoriumThree=(()=>{
   function mineInfo(){return (last?.props.children||[]).filter(g=>g.userData.mineTier).map(g=>({name:g.name,tier:g.userData.mineTier,yield:g.userData.mineYield,size:g.userData.mineSize,meshes:g.children.length}));}
   function effect(i,g,color,opacity){
     if(i.used>=220)return null;let m=i.effects[i.used++];
-    if(!m){m=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}));i.fx.add(m);i.effects.push(m)}
+    if(!m){m=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}));i.fx.add(m);i.effects.push(m)}
     m.geometry=g;m.material.color.set(color);m.material.opacity=clamp(opacity);m.visible=true;m.rotation.set(0,0,0);m.scale.set(1,1,1);return m;
   }
   function pulse(i,p,color,r,opacity,vertical=false){const m=effect(i,ring(),color,opacity);if(!m)return;m.position.copy(p);m.scale.setScalar(Math.max(.035,r));if(!vertical)m.rotation.x=Math.PI/2}
@@ -1179,7 +1185,7 @@ globalThis.CoriumThree=(()=>{
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     // Catch light on the actor's moving gauntlet before contact. Never
     // sketch the order, aim line or a target that has not been revealed.
@@ -1531,6 +1537,49 @@ globalThis.CoriumThree=(()=>{
       }
     });
   }
+  // Resolve the world effects on the same grid as the miniatures. By now the
+  // actor color is on screen, so reuse its attachment AND its terrain depth.
+  // Keep the crew silhouette and the independent HUD at their original sizes.
+  function pixelEffects(i,pp,refine){
+    pp.fxActive=i.fx.children.some(m=>m.visible);
+    if(!pp.fxActive)return;
+    const r=i.renderer;
+    if(!pp.fxScene){
+      const material=new T.ShaderMaterial({
+        transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,
+        uniforms:{colorMap:{value:pp.target.texture}},
+        vertexShader:pp.material.vertexShader,
+        fragmentShader:`varying vec2 vUv;
+          uniform sampler2D colorMap;
+          void main(){
+            vec4 raw=texture2D(colorMap,vUv);
+            float light=max(max(raw.r,raw.g),raw.b);
+            if(max(raw.a,light)<.001)discard;
+            // The stored RGB is already premultiplied. Pure emission has
+            // zero coverage and must add light without erasing the backdrop.
+            float coverage=max(raw.a,min(1.,sqrt(light)));
+            gl_FragColor=vec4(raw.rgb/max(.001,coverage),1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            ${miniatureStyle.shader}
+            gl_FragColor=vec4(gl_FragColor.rgb*coverage,raw.a);
+          }`
+      });
+      const quad=new T.Mesh(pp.quad.geometry,material);
+      quad.frustumCulled=false;pp.fxScene=new T.Scene();pp.fxScene.add(quad);
+      pp.fxMaterial=material;
+    }
+    r.setRenderTarget(pp.target);
+    r.clear(true,false,false);
+    if(refine){
+      const m=pp.crew.material;
+      m.colorWrite=false;
+      try{r.render(pp.crew.scene,pp.camera)}finally{m.colorWrite=true}
+    }
+    r.render(i.scene,i.camera);
+    r.setRenderTarget(null);
+    r.render(pp.fxScene,pp.camera);
+  }
   function actorPixelPass(i,w,h){
     const r=i.renderer,scene=i.scene,cam=i.camera,groups=[i.ground,i.props,i.actors,i.fx];
     const ratio=miniatureStyle.ratio(i.ratio),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
@@ -1645,7 +1694,7 @@ globalThis.CoriumThree=(()=>{
         drawCrew(i,pp,w,h,crewRatio);restoreHidden();
       }
       visibility(false,false,false,true);
-      r.render(scene,cam);pp.frames++;
+      pixelEffects(i,pp,refine);pp.frames++;
     }finally{
       restoreHidden();scene.background=original.background;scene.overrideMaterial=original.override;
       groups.forEach((g,j)=>g.visible=original.visible[j]);r.setClearColor(original.clear,original.alpha);r.setRenderTarget(original.target);r.autoClear=original.autoClear;r.info.autoReset=true;
@@ -1653,7 +1702,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
-    p.crew?.target.dispose();p.crew?.material.dispose();
+    p.fxMaterial?.dispose();p.crew?.target.dispose();p.crew?.material.dispose();
     p.landscape?.texture.dispose();p.landscape?.material.dispose();
     p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
@@ -1768,7 +1817,7 @@ globalThis.CoriumThree=(()=>{
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
     const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:miniatureStyle.bands,strength:miniatureStyle.strength,
-      trooperRatio:p.crewRatio,
+      trooperRatio:p.crewRatio,effects:{active:p.fxActive,ratio:p.ratio,bands:miniatureStyle.bands,depth:true},
       landscape:p.landscape?{block:2,strength:p.landscape.material.uniforms.mixAmount.value}:null,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
