@@ -1,11 +1,26 @@
 // Starter-only campaign benchmark. Each player faction sees its actual story
 // opponent. Pair identical inputs across engine variants, not across factions.
-import {readFileSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {appendFileSync,cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {join,resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads';
 import {simulate,scenarioFor,readRoster,readEconomy,readDeckSize,matchupsFor,engineSignature,hashValue} from './sim.mjs';
+
+// Replay a player's first legal route switch in the worker, after normal
+// spawning. Never change the study directory, live initial routes or the AI.
+function routeFixture(dir,root,opening){
+  cpSync(dir,root,{recursive:true,filter:name=>!name.includes('/assets/')});
+  assert.equal(engineSignature(root),engineSignature(dir));
+  appendFileSync(join(root,'territos/battle-v15.js'),`
+function startBase(options){
+  start(options);
+  setMineRoute(0,0,true);
+  ${opening==='central'?'for(const i of [1,2])setMineRoute(0,i,false);':''}
+}
+`);
+}
 
 function schedule(dir,partition,control,seed){
   const units=readRoster(dir),economy=readEconomy(dir),deckSize=readDeckSize(dir);
@@ -46,6 +61,7 @@ function schedule(dir,partition,control,seed){
 function compare(beforePath,afterPath){
   const [before,after]=[beforePath,afterPath].map(p=>JSON.parse(readFileSync(p,'utf8')));
   for(const key of ['part','strategy','seed','inputs'])assert.equal(before[key],after[key],key);
+  assert.equal(before.opening??'local',after.opening??'local');
   assert.equal(before.rows.length,640);assert.equal(after.rows.length,640);
   const games=after.rows.map((row,i)=>{
     const baseline=before.rows[i];
@@ -85,24 +101,33 @@ if(!isMainThread){
 }else if(process.argv[2]==='compare'){
   compare(process.argv[3],process.argv[4]);
 }else{
-  const [root,output,part='train',strategy='bank',w='4',key='214404']=process.argv.slice(2);
+  const [root,output,part='train',strategy='bank',w='4',key='214404',opening='local']=process.argv.slice(2);
   const workers=Number(w),seed=Number(key);
-  if(!root||!output||!['train','holdout'].includes(part)||!['bank','crew','combat'].includes(strategy)||
+  if(!root||!output||!['local','central','split'].includes(opening)||!['train','holdout'].includes(part)||!['bank','crew','combat'].includes(strategy)||
     !Number.isInteger(workers)||workers<1||workers>8||!Number.isSafeInteger(seed))
-    throw Error('node tools/lab/season-curve.mjs STUDY_DIR OUTPUT.json [train|holdout] [bank|crew|combat] [1-8] [seed]');
+    throw Error('node tools/lab/season-curve.mjs STUDY_DIR OUTPUT.json [train|holdout] [bank|crew|combat] [1-8] [seed] [local|central|split]');
   const dir=resolve(root),engine=engineSignature(dir),{tasks,units}=schedule(dir,part,strategy,seed);
-  const rows=[];
-  await Promise.all(Array.from({length:workers},(_,i)=>new Promise((ok,fail)=>{
-    const batch=tasks.filter((_,j)=>j%workers===i);
-    const worker=new Worker(new URL(import.meta.url),{workerData:{dir,units,batch}});
-    worker.on('message',row=>{rows.push(row);if(rows.length%80===0)console.error(rows.length+'/'+tasks.length)});
-    worker.on('error',fail);worker.on('exit',n=>n?fail(Error('Worker exit '+n)):ok());
-  })));
+  const rows=[],fixture=opening==='local'?null:mkdtempSync(join(tmpdir(),'corium-route-'));
+  let fixtureEngine;
+  try{
+    if(fixture)routeFixture(dir,fixture,opening);
+    const root=fixture??dir;
+    fixtureEngine=engineSignature(root);
+    await Promise.all(Array.from({length:workers},(_,i)=>new Promise((ok,fail)=>{
+      const batch=tasks.filter((_,j)=>j%workers===i);
+      const worker=new Worker(new URL(import.meta.url),{workerData:{dir:root,units,batch}});
+      worker.on('message',row=>{rows.push(row);if(rows.length%80===0)console.error(rows.length+'/'+tasks.length)});
+      worker.on('error',fail);worker.on('exit',n=>n?fail(Error('Worker exit '+n)):ok());
+    })));
+    assert.equal(engineSignature(root),fixtureEngine);
+  }finally{
+    if(fixture)rmSync(fixture,{recursive:true,force:true});
+  }
   if(rows.length!==tasks.length||engineSignature(dir)!==engine)throw Error('Incomplete or modified snapshot');
   rows.sort((a,b)=>a.pair-b.pair||a.stage-b.stage);
   const inputs=hashValue([tasks,units]);
   if(rows.some(r=>!['win','loss','draw'].includes(r.outcome)))throw Error('Unresolved game');
-  writeFileSync(output,JSON.stringify({part,strategy,seed,engine,inputs,rows})+'\n');
+  writeFileSync(output,JSON.stringify({part,strategy,opening,seed,engine,fixtureEngine,inputs,rows})+'\n');
   for(let m=1;m<=5;m++){
     const a=rows.filter(r=>(r.stage-1)%5===m-1);
     console.log('STAGE',m,a.filter(r=>r.outcome==='win').length,'/',a.length);

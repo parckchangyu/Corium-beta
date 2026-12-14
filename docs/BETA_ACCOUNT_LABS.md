@@ -1,4 +1,4 @@
-# CORIUM Three.js BETA v1.406
+# CORIUM Three.js BETA v1.407
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
@@ -20,6 +20,8 @@ AI 대전 시작 시 서버가 학습용 시뮬레이션 480판의 양측 운영
 서버의 7→10→6→4 신경망을 매번 다시 학습해 초반 1~5R, 중반 6~12R, 후반 13R 이후의 확률을 계산한다. 개인 식별자와 원시 기록은 플레이어에게 반환하지 않는다. 사용자 기록이 없을 때는 연구소 표본을 전부 사용한다. 최근 30일 동의 경기 1,000건 중 계정당 최대 8경기를 반영하고 계정 간 비중을 동일하게 맞춘다. 유저 쪽 명목 비중은 min(60%, 인원/(인원+5)) × min(1, 경기 수/15), 실전 AI는 그 1/4이다. 나머지는 연구소 표본이다. 승리 쪽 1.35, 패배 쪽 0.65를 적용하므로 화면 비중은 가중 전 값이다. 연구소 표본이 항상 25% 이상 남는다. 모든 전략에 탐색 확률을 부여하고 직전과 같은 초반 선택 확률은 줄인다.
 
 진행 중인 게임의 전략은 재학습으로 덮어쓰지 않는다. 기본 AI의 위험 대응, 일반 비용과 합법적인 명령 처리를 유지한다. 서비스 응답이 늦으면 기본 전략으로 진행하고 이를 안내한다. 패치 저장과 4라운드 승패 예측 훈련은 운영자가 직접 실행한다. 후자는 전술 선택에 사용하지 않는다. 이 모델이 사람을 상대로 강해졌다는 검증 결과는 아직 없다.
+
+캠페인은 [스테이지별 작전 설계](S1_CAMPAIGN_DIFFICULTY.md)와 [중앙 광산 대응](S1_CENTRAL_MINE.md)을 따른다. 실제로 동시에 채굴하는 트루퍼가 중앙에 2기 이상 있을 때 적이 이를 확인한다. 플레이어가 선택한 수송로나 이동 예약만으로 대응하지 않는다.
 
 ## 시즌 1 원정과 성장
 
@@ -65,7 +67,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.406 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.407 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 

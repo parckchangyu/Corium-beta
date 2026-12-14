@@ -4,10 +4,12 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 function setup(stage,round=1){
-  const state={captains:[],round,stageId:stage,environment:{kind:['none','rockfall','vein','pulse'][Math.floor((stage-1)/5)],rules:{period:3}},
+  const state={captains:[],troops:[],round,stageId:stage,environment:{kind:['none','rockfall','vein','pulse'][Math.floor((stage-1)/5)],rules:{period:3}},
     mineSelection:[[],[false,true,false]],mineFaces:[[{x:0}],[{x:1}],[{x:2}]]};
   const script=readFileSync(new URL('../tools/lab/beta/story-orders.js',import.meta.url),'utf8');
   const rules=runInNewContext(script+';StoryOrders',{state,campaignSeat:side=>side===1&&!state.duel,missionNumber:n=>(n-1)%5+1,
+    activeTroops:side=>state.troops.filter(t=>t.side===side&&t.hp>0),
+    setMineRoute:(side,i,on)=>{state.mineSelection[side][i]=on},
     RegionEnvironment:{inside:t=>t.x===0}});
   const plan=(mode='contest',distance=1)=>({mode,target:2,profile:rules.profile({level:[1,3,5,7,10][(stage-1)%5]}),
     route:[0,1,2].map(i=>({i,distance:i===0?2:distance,blocked:false}))});
@@ -104,4 +106,42 @@ test('all 20 stages show distinct tactical cues and correctly announce flank tim
     }
   }
   assert.equal(cues.size,20);
+});
+test('respond to visible miners only, keep local supply and forget a stale push',()=>{
+  const {state,plan,rules}=setup(5,4);
+  const miner={side:0,hp:35,mine:0,mode:'mining'};
+  state.troops=[miner,{...miner,mode:'to'},{...miner,hp:0},{...miner,mine:1},{...miner,side:1}];
+  assert.equal(rules.orders(plan()).pressure,undefined);
+  state.troops[1].mode='mining';
+  const response=rules.orders(plan());
+  assert.ok(response.pressure&&response.central);
+  assert.equal(response.profile.crew,6);
+  assert.equal(response.profile.escorts,3);
+  assert.deepEqual(state.mineSelection[1],[true,true,false]);
+  assert.equal(rules.canReroute(response),false);
+  state.troops=[];
+  state.round=8;
+  assert.equal(rules.orders(plan()).pressure,true);
+  state.round=9;
+  assert.equal(rules.orders(plan()).pressure,undefined);
+});
+test('central reaction respects difficulty, blocked cells, home defense and arena',()=>{
+  for(const [stage,round] of [[1,6],[2,6],[3,6],[4,8],[5,4]]){
+    const {state,plan,rules}=setup(stage,round);
+    state.troops=[1,2].map(()=>({side:0,hp:35,mine:0,mode:'mining'}));
+    for(const mode of ['defend','bank'])assert.equal(rules.orders(plan(mode)).pressure,undefined);
+    state.rival={};
+    assert.equal(rules.orders(plan()).pressure,undefined);
+    state.rival=null;
+    const held=plan();held.route[0].blocked=true;
+    assert.equal(rules.orders(held).central,undefined);
+    state.round=round-1;
+    assert.equal(rules.orders(plan()).central,undefined);
+    state.round=round;
+    const ordered=rules.orders(plan());
+    assert.equal(!!ordered.pressure,stage>1);
+    assert.equal(!!ordered.central,stage>=4);
+    assert.equal(ordered.profile.crew,Math.max(3,stage+1));
+    assert.equal(rules.orders(plan('raid')).mode,'raid');
+  }
 });

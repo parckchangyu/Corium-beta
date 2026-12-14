@@ -30,7 +30,12 @@ export async function integrate(read,write,local){
     s=one(s,'const plan=assessCampaign(),{profile,mode}=plan;',
       'const plan=StoryOrders.orders(assessCampaign()),{profile,mode}=plan;');
     s=one(s,'const lastReserve=profile.level===3','const lastReserve=!profile.mission&&profile.level===3');
-    s=one(s,'if(profile.level>=7&&count>=3','if(!profile.mission&&profile.level>=7&&count>=3');
+    s=one(s,'if(profile.level>=7&&count>=3',
+      'if((!profile.mission&&profile.level>=7||plan.pressure&&profile.level>=5)&&count>=3');
+    s=one(s,'if(target && (!attack || (interdict||strategy.cargo)&&target.carry)){',
+      'if(target && (plan?.pressure || !attack || (interdict||strategy.cargo)&&target.carry)){');
+    s=one(s,'score+=target.carry?4+(strategy.cargo||0):2;',
+      'score+=plan?.pressure?(target.carry?16:12):target.carry?4+(strategy.cargo||0):2;');
     s=one(s,`  for(const cp of active().sort((a,b)=>a.id.localeCompare(b.id)))
     orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,plan);`,
       `  for(const [index,cp] of active().sort((a,b)=>a.id.localeCompare(b.id)).entries())

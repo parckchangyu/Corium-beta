@@ -35,10 +35,30 @@ const StoryOrders=(()=>{
   const nearby=plan=>plan.route.some(lane=>lane.i!==0&&lane.distance<=1);
   function canReroute(plan){
     const {mission}=plan.profile;
-    if(mission<3)return false;
+    if(mission<3||plan.central)return false;
     const short=nearby(plan);
     const step=schedule(mission);
     return state.round>=(short?step.near:step.far);
+  }
+  // Observe work already in progress, not a route switch, destination or order.
+  // Four further command windows cover an ordinary return trip. Observation
+  // belongs to this battle only. Normal schedules resume after it expires.
+  function contestCenter(plan){
+    const m=plan.profile.mission,round=state.round;
+    if(m<2||plan.mode==='bank'||plan.mode==='defend')return;
+    const miners=activeTroops(0).filter(t=>t.mode==='mining'&&t.mine===0);
+    if(miners.length>=2)state.centralWatch=round+4;
+    if(!state.centralWatch||state.centralWatch<round)return;
+    const lane=plan.route.find(l=>l.i===0);
+    if(!lane)return;
+    plan.pressure=true;
+    if(plan.mode!=='raid'){plan.mode='contest';plan.target=0}
+    // Use ordinary paid deployment slots. Keep the initial small mine open.
+    plan.profile.crew=m+1;
+    if(m===5&&round>=4&&plan.mode!=='raid')plan.profile.escorts=3;
+    if(m<4||lane.blocked||round<(m===4?8:4))return;
+    setMineRoute(1,0,true);
+    plan.central=true;
   }
   function orders(plan){
     const {mission}=plan.profile;
@@ -47,14 +67,15 @@ const StoryOrders=(()=>{
       const home=state.mineSelection[1];
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
     }
+    contestCenter(plan);
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
       if(state.round>=(mission===1?10:7)&&!state.captains.some(u=>u.side===0&&u.live))plan.mode='raid';
       return plan;
     }
     const {expand}=schedule(mission);
-    if(expand&&state.round>=expand&&nearby(plan))plan.profile.crew=4;
-    if(plan.mode!=='contest')return plan;
+    if(!plan.pressure&&expand&&state.round>=expand&&nearby(plan))plan.profile.crew=4;
+    if(plan.mode!=='contest'||plan.central)return plan;
     // Only public terrain and occupied cells inform the escort objective.
     const {environment:env,round}=state;
     if(env.kind==='none'&&mission===3)plan.target=0;
