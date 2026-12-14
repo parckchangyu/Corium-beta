@@ -48,8 +48,10 @@ def decode(s):
 # identity hashes and the source GLB artwork independent of display density.
 def dot(im,n):
  return im.resize((n,n),Image.Resampling.LANCZOS).resize(im.size,Image.Resampling.NEAREST)
+# A 448 px face has roughly three display pixels per dot.
+TOKEN_GRID=149
 def press(path):
- with Image.open(path) as image: tok=dot(image.convert("RGBA"),112)
+ with Image.open(path) as image: tok=dot(image.convert("RGBA"),TOKEN_GRID)
  tok.save(path,"WEBP",lossless=True,method=5)
  return tok
 def portrait(raw,prefix):
@@ -128,7 +130,7 @@ try:
  if full_roster:
   for p in tokens.glob("*-back.webp"):press(p)
   report["monarchBackSha256"]=sha(tokens/"monarch-back.webp")
-  report["dotPixels"]={"portraits":64,"tokens":112}
+  report["dotPixels"]={"portraits":64,"tokens":TOKEN_GRID}
  assert len({v["portraitSha256"] for v in report["units"].values()})==len(expected)
  assert len({v["tokenSha256"] for v in report["units"].values()})==len(expected)
  report["passed"]=True;sheet.save(out/("roster-60-model-portrait-token.png" if full_roster else "union-20-model-portrait-token.png"))
