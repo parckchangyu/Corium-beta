@@ -12,14 +12,18 @@ function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
 function tokenFront(u){
   return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"></span>`;
 }
+function isOnboardCaptain(id){return state.commanders[0].id===id}
+function captainBadge(id){
+  return isOnboardCaptain(id)?'<span class="onboardCaptain" aria-hidden="true">'+icon('crown')+'</span>':'';
+}
 function handToken(u,index){
   const cost=deployCost(0,u.id),waiting=!canRedeploy(0,u.id);
   const angle=(index-(state.hand.length-1)/2)*7;
   return `<div class="inHand" style="--angle:${angle}deg">
     <button type="button" class="handToken" data-deploy="${u.id}" data-waiting="${waiting}" aria-haspopup="dialog"
-      aria-label="${u.name}, 출격 비용 ${cost} 코리움. 탭하여 자세히 보기${waiting?', 다음 커맨드부터 출격':', 전장으로 끌어서 출격'}">
+      aria-label="${isOnboardCaptain(u.id)?"캡틴 · ":""}${u.name}, 출격 비용 ${cost} 코리움. 탭하여 자세히 보기${waiting?', 다음 커맨드부터 출격':', 전장으로 끌어서 출격'}">
       ${tokenFront(u)}
-      <span class="handCaption"><span class="handName">${u.name}</span><span class="handCost"><i aria-hidden="true"></i>${cost}</span></span>
+      <span class="handCaption"><span class="handName">${captainBadge(u.id)}${u.name}</span><span class="handCost"><i aria-hidden="true"></i>${cost}</span></span>
       ${waiting?'<span class="redeployWait">다음 커맨드</span>':''}
     </button></div>`;
 }
@@ -50,7 +54,7 @@ function inspectToken(id,acquisition=null){
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
     ${back&&!skill&&EliteStories[u.id]?`<p class="eliteStory">${EliteStories[u.id].map(line=>`<span>${line}</span>`).join('')}</p>`:''}
     ${skill?`<div class="skillNote">${skill.startsWith('passive-')?passiveRows(u,skill.slice(8)):activeDescription(u,skill)}</div>`:''}
-    ${seen?`<p class="found">${seen.duplicate?('중복 확보'+(seen.refund?' · ◇'+seen.refund+' 환급':'')):'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
+    ${seen?`<p class="found">${(seen.practice?'연습 · ':'')+(seen.duplicate?'조각 +'+seen.fragments:'신규 엘리트 확보')} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
     <button id="inspectClose" class="closeInspect" aria-label="${acquisition?'모집 결과 닫기':'상세 닫기'}">${icon('cancel')}</button></section>`;
     $('flipToken').onclick=()=>{
@@ -168,12 +172,12 @@ function syncManifest(){
     const id=button.dataset.unit,dead=manifestFallen(0,id);
     if(button.dataset.fallen===String(dead))continue;
     button.dataset.fallen=String(dead);
-    button.setAttribute('aria-label',unitById(id).name+(dead?' · 전사':''));
+    button.setAttribute('aria-label',(isOnboardCaptain(id)?'캡틴 · ':'')+unitById(id).name+(dead?' · 전사':''));
   }
 }
 function showManifest(){
   hidePanels();uiSound('open');popup='manifest';const m=$('modal');m.className='open manifest';Feedback.open(m);
-  m.innerHTML=`<div class="manifestHeader"><h3>탑승 명단</h3><button data-close aria-label="명단 닫기">×</button></div><div class="manifestList">${state.squadIds[0].map(id=>`<button data-unit="${id}"><img src="${PortraitArt.url(id)}" alt=""><b>${unitById(id).name}</b></button>`).join('')}</div>`;
+  m.innerHTML=`<div class="manifestHeader"><h3>탑승 명단</h3><button data-close aria-label="명단 닫기">×</button></div><div class="manifestList">${state.squadIds[0].map(id=>`<button data-unit="${id}"><img src="${PortraitArt.url(id)}" alt=""><b>${captainBadge(id)}${unitById(id).name}</b></button>`).join('')}</div>`;
   syncManifest();
   m.querySelector('[data-close]').onclick=hidePanels;m.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>inspectToken(b.dataset.unit));
 }
@@ -184,10 +188,10 @@ function slotConditions(u){
   if(u.live&&['command','action'].includes(state.phase)&&u.order?.kind==='guard'){
     effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'});
   }
-  if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'link',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
+  if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'skill-cooperation',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
   if(u.suppressedRound===state.round||u.suppressedRound===state.round+1||u.suppressionActive===state.round)
-    effects.push({id:'suppression',name:'제압',icon:'lock',debuff:true,detail:RolePassives.get('제어').describe()});
+    effects.push({id:'suppression',name:'제압',icon:'skill-suppression',debuff:true,detail:RolePassives.get('제어').describe()});
   for(const kind of Object.keys(u.activeEffects||{})){
     const active=SeasonActives.current(u,kind);if(!active||kind==='shield'&&active.strength<=0)continue;
     const rule=SeasonActives.entries.get(active.id)?.rule;if(!rule)continue;
@@ -226,16 +230,16 @@ function updateSlots(){
   const marks=CaptainHUD.mark;
   const indicators=list.map(slotConditions);
   const health=u=>u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
-  const key=list.map((u,i)=>[u.id,u.deployment,marks(u),Math.ceil(u.curhp),health(u),indicators[i].map(e=>e.id+e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
+  const key=list.map((u,i)=>[u.id,u.deployment,marks(u),health(u),indicators[i].map(e=>e.id+e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
   const fresh=slotState!==state;slotState=state;
   if(!fresh&&lastSlots===key){refreshSlotEffect();return}lastSlots=key;
   const left=$('left');
   if(!left.querySelector('.slotWrap'))left.innerHTML='<small>출격</small>'+[0,1,2].map(i=>'<div class="slotWrap"><button data-slot="'+i+'"></button><div class="slotEffects"></div></div>').join('');
   for(const b of left.querySelectorAll('[data-slot]')){
-    const i=Number(b.dataset.slot),u=list[i],sig=u?[u.id,u.deployment,marks(u),Math.ceil(u.curhp),health(u),selection===u,...indicators[i].map(e=>e.id+e.name),state.phase,hasFieldOrder(u)].join('|'):'empty';
+    const i=Number(b.dataset.slot),u=list[i],sig=u?[u.id,u.deployment,marks(u),health(u),selection===u,...indicators[i].map(e=>e.id+e.name),state.phase,hasFieldOrder(u)].join('|'):'empty';
     if(!fresh&&b.dataset.content===sig)continue;
     b.dataset.content=sig;
-    const markup=`<button data-slot="${i}" data-slot-health="${u?health(u):'empty'}" aria-label="${u?u.name+' 선택'+(health(u)==='critical'?' · 위급':health(u)==='warning'?' · 주의':'')+indicators[i].map(e=>' · '+e.name).join('')+(state.phase==='command'?(hasFieldOrder(u)?' · 명령 예약됨':' · 명령 미지정'):''):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span class="slotHP">${health(u)==='critical'?'‼ ':health(u)==='warning'?'! ':''}${Math.ceil(u.curhp)}</span>`:'<b>＋</b>'}</button>`;
+    const markup=`<button data-slot="${i}" data-slot-health="${u?health(u):'empty'}" aria-label="${u?u.name+' 선택'+(health(u)==='critical'?' · 위급':health(u)==='warning'?' · 주의':'')+indicators[i].map(e=>' · '+e.name).join('')+(state.phase==='command'?(hasFieldOrder(u)?' · 명령 예약됨':' · 명령 미지정'):''):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i>`:'<b>＋</b>'}</button>`;
     const template=document.createElement('template');template.innerHTML=markup;
     const next=template.content.firstElementChild;
     b.className=next.className;b.setAttribute('aria-label',next.getAttribute('aria-label'));
@@ -350,7 +354,7 @@ function renderCarrier(){
   const modal=$('modal');modal.classList.add('carrierDock');
   modal.insertAdjacentHTML('beforeend','<button class="cmdClose" aria-label="캐리어 명령 닫기">×</button>');
   modal.lastElementChild.onclick=hidePanels;
-  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 · 공격 면역 · 채굴 전담</small>');
+  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 전사 시 즉시 재생산</small>');
   if(ops&&state.phase==='command')modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small class="berthTip">빈 부두 탭 · 이동 예약</small>');
   for(const button of modal.querySelectorAll('[data-carrier-page]'))button.onclick=()=>{
     carrierPage=button.dataset.carrierPage;uiSound('open');renderCarrier();
@@ -649,27 +653,27 @@ requestAnimationFrame(frame);
 // Input and drawing stay outside the deterministic combat worker.
 const CaptainHUD=(()=>{
   const mark=u=>state.phase==='command'?(hasFieldOrder(u)?'✓':'미지정'):'';
-  const identity=u=>[u.side?'적군':null,CaptainOrders.owner(u)?'캡틴':u.side?null:'아군',!u.side&&mark(u)].filter(Boolean).join(' · ');
+  const identity=u=>(u.side?'적군':'아군')+' · '+u.role;
   const special=u=>CaptainOrders.specials[u.faction];
   function effects(u,out){
     if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
     // The speed bonus is a faction passive, outside SeasonActives.current().
     const inherited=u.faction==='monarch'?Succession.speed(u):0;
-    if(inherited>0)out.push({id:'succession',name:'계승',icon:'speed',
+    if(inherited>0)out.push({id:'succession',name:'계승',icon:'skill-succession',
       detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
-    if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'crown',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
-    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:'crown',detail:'액션 시작 시 발동'});
+    if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'skill-monarch',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
+    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:special(u).icon,detail:'액션 시작 시 발동'});
   }
   function info(u){
     const s=special(u);
-    return `<strong>${s.name}</strong><p>${s.text}</p><small>출격한 캡틴 · 10라운드부터 전투당 1회</small>`;
+    return `<strong>${s.name}</strong><p>${s.text}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
   }
   function action(u){
     if(!u.live||!CaptainOrders.owner(u))return '';
     const s=special(u);
-    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${s.text}"><i>${icon('crown')}<b></b></i><span>${s.name}</span></button>`;
+    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${s.text}"><span class="ultimateCount" hidden></span><i>${icon(s.icon)}</i><span>${s.name}</span></button>`;
   }
   function sync(u,modal){
     const tag=modal.querySelector('.commandName small'),caption=identity(u);
@@ -677,9 +681,11 @@ const CaptainHUD=(()=>{
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
     const r=CaptainOrders.owner(u);
     const status=r.spent?'spent':state.round<CaptainOrders.unlock?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
-    const note=({locked:'10R',queued:'예약',spent:CaptainOrders.remaining(u)?CaptainOrders.remaining(u)+'R':'사용함'})[status]||'';
-    if(b.dataset.status===status&&b.querySelector('b').textContent===note)return;
-    b.dataset.status=status;b.querySelector('b').textContent=note;
+    const note=({locked:'R'+(CaptainOrders.unlock-state.round),queued:'예약',spent:'사용함'})[status]||'';
+    const counter=b.querySelector('.ultimateCount'),disabled=!!u.side||!CaptainOrders.available(u);
+    if(b.dataset.status===status&&counter.textContent===note&&b.disabled===disabled)return;
+    b.dataset.status=status;b.disabled=disabled;
+    counter.hidden=!note;counter.textContent=note;
     b.setAttribute('aria-pressed',String(status==='queued'));
     b.setAttribute('aria-label',[special(u).name,note].filter(Boolean).join(' · '));
   }

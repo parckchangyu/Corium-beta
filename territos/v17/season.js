@@ -77,7 +77,7 @@ function campaignFaction(stage){
 function defaultTrooperEconomy() {
   return {
     ...(typeof SeasonActives!=='undefined'?{skills:SeasonActives.defaults()}:{}),
-    recruitCost:50,carrierHP:1600,environment:JSON.parse(JSON.stringify(regionRules)),
+    recruitCost:50,carrierHP:800,environment:JSON.parse(JSON.stringify(regionRules)),
     mineCrowdingPercent:10,
     deliveryHealPercent:30,
     trooperCombat:{hpPerLevel:3,contactDamage:16,eliteDamageTakenPercent:100,attackPercent:60},

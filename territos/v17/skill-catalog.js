@@ -126,12 +126,12 @@ const SkillCatalog=(()=>{
     return factions.map(factionId=>{
       const s=CaptainOrders.specials[factionId],[english,tags,tactic]=meta[factionId];
       return {kind:'ultimate',id:factionId,category:'캡틴',template:'captain',factionId,
-        name:s.name,description:s.text,icon:'crown',english,tags:tags.split(' '),tactic,
+        name:s.name,description:s.text,icon:s.icon,english,tags:tags.split(' '),tactic,
         holders:units.filter(u=>u.faction===factionId),history:[]};
     }).filter(s=>s.holders.length);
   }
   function facts(s){
-    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · 10라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];
+    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · '+CaptainOrders.unlock+'라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];
     if(s.kind==='passive')return [];
     const list=[['대상',targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
     if(s.radius)list.push(['효과 반경',s.radius+'칸']);

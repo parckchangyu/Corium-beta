@@ -15,7 +15,7 @@ const RolePassives=(()=>{
     const data=state.tacticalStats.roles??={};data[name]=(data[name]||0)+amount;
   }
   function enemies(source){
-    return [...state.captains,...state.troops].filter(t=>t.side!==source.side&&!t.foreman&&targetAlive(t)&&!baseImmune(t));
+    return [...state.captains,...state.troops].filter(t=>t.side!==source.side&&targetAlive(t)&&!baseImmune(t));
   }
   function nearbyTarget(source,origin,radius,exclude,fromSource,basic=false){
     return enemies(source).filter(t=>t!==exclude&&(basic?basicAttackInRange(origin,t,radius):attackDistance(origin,t)<=radius)&&lineOfSight(origin,t)&&(!fromSource||lineOfSight(source,t)))

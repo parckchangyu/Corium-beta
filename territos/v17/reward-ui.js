@@ -53,11 +53,11 @@ const RewardUI=(()=>{
     restore=origin;showMenu('shop');
     const button=pane.querySelector('[data-pack="'+faction+'"][data-count="1"]');
     const card=button?.closest('section');card?.classList.add('featuredSupply');
-    card?.scrollIntoView({block:'nearest'});card?.querySelector('summary')?.focus({preventScroll:true});
+    card?.scrollIntoView({block:'nearest'});card?.querySelector('[data-pack]')?.focus({preventScroll:true});
   }
   function routeLabel(u){
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
-    if(kind==='starter')return fleet+' 기본 편성';
+    if(kind==='starter')return fleet+' 기본 편성 · 보급';
     if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리';
     return fleet+' 보급 또는 혼합 보급';
   }

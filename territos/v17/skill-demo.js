@@ -32,7 +32,7 @@ function captainScenario(){
   actor.x=2;actor.y=5;
   enemy=unit('U02',1,4,5);
   const faction=actor.faction;
-  state.round=10;
+  state.round=CaptainOrders.unlock;
   Object.assign(state,{squadIds:[[actor.id],[enemy.id]],boarders:[],hatchAt:[0,0],
     hand:[],enemyHand:[],library:[],enemyLibrary:[],redeployRound:[{},{}],ready:[false,false],
     corium:[100,1000],skillSides:[]});
@@ -55,12 +55,12 @@ function captainScenario(){
   releaseAt=.85;end=faction==='union'?4.2:faction==='monarch'?5.2:3.15;
 }
 function captainResult(){
-  if(!attempted)return spec.name+' · 10라운드';
+  if(!attempted)return spec.name+' · '+CaptainOrders.unlock+'라운드';
   const left=CaptainOrders.remaining(actor);
   switch(actor.faction){
     case 'union':return state.wings.length?'폭격까지 '+(state.wings[0].at-state.elapsed).toFixed(1)+'초':'V자 3칸 폭격 · 아군도 피해를 받습니다';
     case 'black_comet':return '적 코리움 1,000 → '+state.corium[1]+' · 아군 코리움 '+state.corium[0];
-    case 'astra':return '적군 전원 귀환 · 다음 라운드부터 무료 재출격';
+    case 'astra':return '적군 전원 귀환 · 다음 라운드부터 기본 비용으로 재출격';
     case 'monarch':return left?'강화 '+left+'R · 체력 '+actor.hp+' · 공격력 '+number(FieldAbilities.stat(actor,'atk'))+' · 방어력 '+number(100*FieldAbilities.stat(actor,'defense'))+'%':'강화 종료 · 체력 '+actor.hp;
   }
 }

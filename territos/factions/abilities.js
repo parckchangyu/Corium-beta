@@ -54,11 +54,11 @@ const FieldAbilities = (() => {
     state.passiveCues.push({type,at:state.elapsed,x:from.x,y:from.y,unit:u,amount,...(protectedUnit?{protectedAt:tilePosition(protectedUnit)}:{}),label:personal?passives.get(type).name:null});
     audio('passive/'+type,u);
   }
-  function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p})}
+  function registerPassive(p){if(!p.id||passives.has(p.id))throw Error('Duplicate passive');passives.set(p.id,{enabled:true,scope:'faction',...p,icon:'skill-'+p.id})}
   function registerSkill(s){
     if(!s.id||skills.has(s.id)||!Number.isInteger(s.cooldownRounds)||s.cooldownRounds<1||
       !['self','ally','enemy','tile','area'].includes(s.target)||typeof s.apply!=='function')throw Error('Invalid skill');
-    skills.set(s.id,s);
+    s.icon='skill-'+s.id;skills.set(s.id,s);
   }
   const activeList=u=>[...new Set([...(u.activeSkills||[]),u.skillId].filter(Boolean))].map(id=>skills.get(id)).filter(Boolean);
   function skillFor(u,id){
@@ -69,7 +69,7 @@ const FieldAbilities = (() => {
   function impact(source,target,base,hit){
     if(!state?.captains)return base;
     let damage=base;
-    const available=target.id?target.curhp:Math.max(0,target.hp-(target.foreman?1:0));
+    const available=target.id?target.curhp:Math.max(0,target.hp);
     function apply(owner,id,rule){
       if(!rule)return;
       const multiplier=rule(owner,source,target);
@@ -120,7 +120,7 @@ const FieldAbilities = (() => {
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
     const caster=origin===u?u:{...u,x:origin.x,y:origin.y};
     const at=target===u?caster:target;
-    if(s.target==='enemy'&&(target?.foreman||!target||!lineOfSight(caster,at)))return false;
+    if(s.target==='enemy'&&(!target||!lineOfSight(caster,at)))return false;
     if(s.target==='self'&&target!==u)return false;
     if(s.target==='ally'||s.target==='enemy'){
       if(!target||!state.captains.includes(target)&&!state.troops.includes(target)||

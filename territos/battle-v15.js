@@ -9,7 +9,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const SKILL_RESPONSE_SECONDS=3;
-const CFG={command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -65,8 +65,8 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
     shuffle(pile,scenario.deckRandom?.[side]);
   }
-  const hull=state.economy.carrierHP??1600;
-  state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];state.hullImpacts=[[],[]];state.hullLossRemainder=[0,0];state.hullOreLost=[0,0];
+  const hull=state.economy.carrierHP??800;
+  state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];state.hullImpacts=[[],[]];
   state.mineFaces=mineWorkTiles(state.mines,stage);
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy,state.obstacles);
   RegionEnvironment.begin();
@@ -217,6 +217,17 @@ function spawnTrooper(side,foreman=false){
   distributeTroopers(side);
   return true;
 }
+function replenishCrew(lostSides){
+  if(!lostSides.size)return;
+  const deadChiefs=new Set(state.troops.filter(t=>t.foreman&&t.hp<=0).map(t=>t.side));
+  state.troops=state.troops.filter(t=>t.hp>0);
+  for(const side of lostSides){
+    if(deadChiefs.has(side)&&state.carrierHP[side]>0&&!activeTroops(side).some(t=>t.foreman)
+      &&spawnTrooper(side,true))continue;
+    distributeTroopers(side);
+  }
+  if(state.mineWorkers)countMineWorkers();
+}
 function produceTrooper(side){
   if(!canManageField()||state.corium[side]<state.economy.recruitCost||!spawnTrooper(side))return false;
   spendCorium(side,state.economy.recruitCost);
@@ -248,11 +259,7 @@ function spendCorium(side,amount){
   state.corium[side]-=amount;
   state.coriumSpent[side]+=amount;
 }
-function deployCost(side,id){
-  if(state.commanders?.[side]?.returns[id])return 0;
-  const base=unitById(id).cost;
-  return state.withdrawals[side][id]?.discount?roundEliteCost(base*CFG.redeployRate):base;
-}
+function deployCost(side,id){return unitById(id).cost}
 function recallRemaining(cp){return Math.max(0,(state.withdrawals[cp.side][cp.id]?.nextRound||0)-state.round)}
 function deploymentCell(side,t){
   return isBaseCell(side,t) &&
@@ -267,7 +274,6 @@ function deployElite(side,id,t){
   const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
   if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
 cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);
-  if(state.withdrawals[side][id])state.withdrawals[side][id].discount=false;
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
@@ -413,7 +419,7 @@ function foeAt(cp,to){
   if(elite)return elite;
   let choice=null;
   for(const t of state.troops){
-    if(t.hp<=0||t.foreman||t.side===cp.side||dist(t,to))continue;
+    if(t.hp<=0||t.side===cp.side||dist(t,to))continue;
     if(!choice||t.carry>choice.carry||t.carry===choice.carry&&t.serial<choice.serial)choice=t;
   }
   return choice;
@@ -435,7 +441,7 @@ function planHullAttack(cp){
   return true;
 }
 function planAttack(cp,tile,target=null){
-  if(!canPlan(cp)||target&&(target.foreman||!targetAlive(target)||target.side===cp.side))return false;
+  if(!canPlan(cp)||target&&(!targetAlive(target)||target.side===cp.side))return false;
   const to=tilePosition(target||tile),origin=attackOrigin(cp);
   const rock=!target&&RegionEnvironment.rockAt(to);
   if(inHomeBerth(cp,origin)||!basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))||!lineOfSight(origin,to,!!rock,null,cp))return false;
@@ -496,7 +502,7 @@ function withdrawElite(side,cp){
   const hand=side===0?state.hand:state.enemyHand,library=side===0?state.library:state.enemyLibrary;
   if(hand.length>=3)library.unshift(hand.shift());
   hand.push(cp.id);
-  state.withdrawals[side][cp.id]={discount:true,nextRound:state.round+CFG.recallRounds};
+  state.withdrawals[side][cp.id]={nextRound:state.round+CFG.recallRounds};
   if(state.phase==='command')state.redeployRound[side][cp.id]=state.round+1;
   cp.live=false;cp.route=[];cp.order=null;cp.mode=null;cp.windup=null;
   cp.ultimatePlan=null;
@@ -580,7 +586,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   const range=FieldAbilities.stat(cp,'rng');
   const strategy=state.strategies[cp.faction];
   const opponents=state.captains.filter(u=>u.live&&u.side!==cp.side);
-  const miners=state.troops.filter(t=>t.hp>0&&!t.foreman&&t.side!==cp.side&&!baseImmune(t));
+  const miners=state.troops.filter(t=>t.hp>0&&t.side!==cp.side&&!baseImmune(t));
   const allies=activeTroops(cp.side);
   const objective=plan?.mode==='contest'&&plan.target!==null?plan.target:plan?.route[0]?.i;
   const mine=state.mines[objective??state.environment.current??(cp.faction==='union'&&state.captains.some(u=>u.live&&u!==cp&&u.side===cp.side)?0:null)??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
@@ -1117,17 +1123,12 @@ function stepElites(movers,clock=state.elapsed){
     cp.nextMoveAt=!intents.has(cp)&&Number.isFinite(end)&&clock+1e-8<end?end:clock+interval;
   }
 }
-// Split volleys and a single blow of the same effective strength spill the same stock.
 function damageCarrier(source,side,power){
   const actual=Math.max(0,Math.min(state.carrierHP[side],power));
   if(!actual)return;
   state.carrierHP[side]-=actual;source.damageDealt=(source.damageDealt||0)+actual;
-  const accrued=state.hullLossRemainder[side]+actual*.25;
-  const whole=Math.floor(accrued+1e-9),lost=Math.min(state.corium[side],whole);
-  state.corium[side]-=lost;state.hullOreLost[side]+=lost;
-  state.hullLossRemainder[side]=state.corium[side]>0?Math.max(0,accrued-whole):0;
   const serial=(state.hullHits[side]?.serial||0)+1;
-  const hit={at:state.elapsed,amount:actual,lost,serial,from:tilePosition(source)};
+  const hit={at:state.elapsed,amount:actual,lost:0,serial,from:tilePosition(source)};
   state.hullHits[side]=hit;
   const impacts=state.hullImpacts[side];
   if(impacts.length>=16)impacts.shift();
@@ -1174,22 +1175,14 @@ function buildOreDistances(goals,occupied){
   }
   return d;
 }
-function foremanDistances(t,goals){
-  const occupied=new Set();
-  for(const other of state.troops)if(other.side!==t.side&&canHoldTrooperContact(other))occupied.add(cellKey(other));
-  for(const elite of state.captains)if(elite.side!==t.side&&elite.live)occupied.add(cellKey(elite));
-  occupied.delete(cellKey(t));
-  return buildOreDistances(goals,occupied);
-}
 function canHoldTrooperContact(t){
-  // Mining-only foremen never intercept, obstruct or attract combat.
-  return !t.foreman&&t.hp>0;
+  return t.hp>0;
 }
 function trooperCanReach(from,to){
   return dist(from,to)===1&&lineOfSight(from,to);
 }
 function damageTrooper(t,amount){
-  if(!t.foreman&&t.hp>0&&!baseImmune(t))t.hp=Math.max(0,t.hp-amount);
+  if(t.hp>0&&!baseImmune(t))t.hp=Math.max(0,t.hp-amount);
 }
 const DELIVERY_CUE_SECONDS=.9;
 // A marked cell belongs to one side at a time. Allied workers share it
@@ -1204,7 +1197,6 @@ function miningBlocked(t,p){
 }
 function rivalAtFace(t,p,includeArrivals=false){
   // A team landing on the cell reserves it through the arrival animation.
-  // A displaced foreman cannot hold it against an occupying enemy elite.
   return state.troops.some(u=>u.side!==t.side&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&
     u.x===p.x&&u.y===p.y&&(u.mode==='mining'||includeArrivals&&u.face===cellKey(p))&&!miningBlocked(u,p));
 }
@@ -1223,7 +1215,7 @@ function mineDestination(t){
     const key=cellKey(p),distance=oreDistance('face'+key,[p])[cellKey(t)];
     if(distance<0)continue;
     if(rivalAtFace(t,p,true)){
-      // Regular crews may still contest a mine when neither face is free.
+      // Crews may still contest a mine when neither face is free.
       if(distance<approach){approach=distance;contested=p}
       continue;
     }
@@ -1250,6 +1242,8 @@ function mineDestination(t){
   if(busy.assigned>=3)return spare.p;
   return (current||busy).p;
 }
+const TROOP_CONTACT_SECONDS=.72;
+const TROOP_STEP_SECONDS=2*TROOP_CONTACT_SECONDS;
 function troopStep(t,dt,eliteHits,hits){
   if(t.returnedRound===state.round)return;
   if(t.hp<=0)return;
@@ -1265,7 +1259,7 @@ function troopStep(t,dt,eliteHits,hits){
     if(!miningCellAt(t)||miningBlocked(t,t)||rivalAtFace(t,t)){
       t.mode='to';t.progress=0;t.face=null;delete t.chippedAt;return;
     }
-    const attacker=!t.foreman&&state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
+    const attacker=state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
     if(attacker){troopAttack(t,attacker,hits);return}
     // Enemy elites never interrupt mining by mere proximity.
     const old=t.progress;
@@ -1286,10 +1280,12 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
     return;
   }
   if(SeasonActives.current(t,'bind'))return;
+  const speed=TROOP_STEP_SECONDS,previous=t.move;
   t.move+=dt;
-  const speed=.72;
-  if(t.move<speed)return;
-  t.move-=speed;
+  const stepReady=t.move+1e-9>=speed;
+  if(stepReady)t.move=Math.max(0,t.move-speed);
+  else if(previous+1e-9>=TROOP_CONTACT_SECONDS||t.move+1e-9<TROOP_CONTACT_SECONDS||
+    !state.troops.some(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e)))return;
   const returning=t.mode==='back';
   const access=returning?null:mineDestination(t);
   if(!returning){
@@ -1297,9 +1293,10 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
     t.face=cellKey(access);
   }
   const goals=returning?docks:[access];
-  const distances=t.foreman?foremanDistances(t,goals):oreDistance(returning?'dock'+state.site[t.side]:'face'+t.face,goals);
+  const distances=oreDistance(returning?'dock'+state.site[t.side]:'face'+t.face,goals);
   const current=distances[t.y*8+t.x];
   if(current===0){
+    if(!stepReady)return;
     if(returning){
       if(t.carry>0){
         state.deliveryCues.push({at:state.elapsed,x:t.x,y:t.y,lane:t.lane,amount:t.carry});
@@ -1324,11 +1321,15 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
   if(current<1)return;
   let next=neighbors(t.x,t.y).find(p=>p.x>=0&&p.x<8&&p.y>=0&&p.y<8&&distances[p.y*8+p.x]===current-1);
   if(!next)return;
-  if(!t.foreman){
+  {
     const enemies=state.troops.filter(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
     const blockingTrooper=enemies.find(e=>cellKey(e)===cellKey(next));
     const foe=blockingTrooper||enemies[0];
-    if(foe){troopAttack(t,foe,hits);return}
+    if(foe){
+      if(!stepReady)t.move=Math.max(0,t.move-TROOP_CONTACT_SECONDS);
+      troopAttack(t,foe,hits);return;
+    }
+    if(!stepReady)return;
     // In both phases, route around hostile elites rather than attack them.
     if(state.captains.some(u=>u.live&&u.side!==t.side&&!dist(u,next))){
       const occupied=new Set(state.captains.filter(u=>u.live&&u.side!==t.side).map(cellKey));
@@ -1378,7 +1379,7 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
-  if(source.foreman||target.foreman||!source.id&&target.id||source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
+  if(!source.id&&target.id||source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
   const hit={source,target,potential:rawPower,cue,counter};
   hit.damage=FieldAbilities.impact(source,target,damage,hit);
   if(hits)hits.push(hit);else settleHits([hit]);
@@ -1396,7 +1397,7 @@ function settleHits(hits){
   for(const hit of hits){
     const {source,target,cue,counter}=hit;
     let group=groups.get(target);
-    if(source.foreman||target.foreman||!source.id&&target.id||(!hit.steelwing&&baseImmune(target))||target.fell||(target.id?!target.live:target.hp<=0))continue;
+    if(!source.id&&target.id||(!hit.steelwing&&baseImmune(target))||target.fell||(target.id?!target.live:target.hp<=0))continue;
     if(!group){group=[];groups.set(target,group)}
     hit.potential??=hit.damage;
     if(hit.steelwing){group.push(hit);continue}
@@ -1471,13 +1472,13 @@ function settleHits(hits){
     if(source.side!==target.side)FieldAbilities.emit('kill',source,target);
     if(!target.id){state.lostCargo+=Math.max(0,target.carry-(state.corium[source.side]-before));target.carry=0}
   }
-  for(const side of lostCrew)distributeTroopers(side);
+  replenishCrew(lostCrew);
 }
 // Legacy entry point retained for simulation/test callers; troopers cannot damage elites.
 function contactElite(t,elite,batch,hits){return false}
 function trooperAttackPower(base){return base*state.economy.trooperCombat.attackPercent/100}
 function troopAttack(t,enemy,hits){
-  if(t.foreman||enemy.foreman||enemy.id||!trooperCanReach(t,enemy))return;
+  if(enemy.id||!trooperCanReach(t,enemy))return;
   const damage=trooperAttackPower(18+state.upgrades[t.side][0]*2)*(1-Math.min(.65,state.upgrades[enemy.side][0]*.02));
   queueHit(hits,t,enemy,damage,'rifle');
 }
@@ -1562,14 +1563,14 @@ function tacticalFeedback(cp,result,to){
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
 function roleImpact(source,target,power,hits,meta){
-  if(source.foreman||target.foreman||!source.id&&target.id||power<=0||baseImmune(target))return;
+  if(!source.id&&target.id||power<=0||baseImmune(target))return;
   const start=hits.length;
   if(target.id)queueHit(hits,source,target,power*(1-FieldAbilities.stat(target,'defense')),source.id&&source.attack_type==='근접'?'slash':source.id?'shot':'rifle',false,power);
   else strikeTrooper(source,target,power,hits);
   if(hits.length>start)Object.assign(hits[start],meta);
 }
 function normalImpact(source,target,power,hits,meta){
-  if(source.foreman||target.foreman||!source.id&&target.id||baseImmune(target))return;
+  if(!source.id&&target.id||baseImmune(target))return;
   const ward=RolePassives.protector(target,source);
   if(!ward){roleImpact(source,target,power,hits,meta);return}
   const share=RolePassives.settings().sacrifice;
@@ -1609,7 +1610,7 @@ function orderedStrike(cp,outcome,to,hits,power){
 function findGuardTarget(cp){
   if(inHomeBerth(cp))return null;
   const radius=1; // fixed adjacent eight cells, independent of weapon range
-  const eligible=u=>u&&u.side!==cp.side&&!u.foreman&&targetAlive(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
+  const eligible=u=>u&&u.side!==cp.side&&targetAlive(u)&&attackDistance(cp,u)>=1&&attackDistance(cp,u)<=radius&&lineOfSight(cp,u);
   if(eligible(cp.guardFocus))return cp.guardFocus;
   const rank=u=>u.id?0:u.carry>0?1:2;
   let best=null;
@@ -1642,7 +1643,7 @@ function inboundElite(cp,aim){
 function crewCanReach(cp,to){
   const seconds=Math.max(0,(cp.actionAt??state.time)+volleyWindow-state.time);
   for(const t of state.troops){
-    if(t.foreman||t.side===cp.side||t.hp<=0||dist(t,to)>1+seconds/.72)continue;
+    if(t.side===cp.side||t.hp<=0||dist(t,to)>1+seconds/TROOP_STEP_SECONDS)continue;
     let at=t,mode=t.mode,remaining=seconds+t.move;
     for(let step=0;step<25&&remaining>=0;step++){
       if(!dist(at,to))return true;
@@ -1651,7 +1652,7 @@ function crewCanReach(cp,to){
       if(!returning&&(!mine||!state.mineSelection[t.side][t.mine]))break;
       const field=returning?oreDistance('dock'+state.site[t.side],border(state.site[t.side])):oreDistance('mine'+t.mine,neighbors(...mine));
       const d=field[cellKey(at)];
-      remaining-=.72;
+      remaining-=TROOP_STEP_SECONDS;
       if(d<0)break;
       if(!d){mode=returning?'to':'mining';continue}
       if(state.captains.some(u=>u.side!==t.side&&u.live&&trooperCanReach(at,u))||
@@ -2101,7 +2102,7 @@ function handleTap(x,y) {
       if(!planHullAttack(unit)){rejectAction('적 캐리어 정박지가 사거리 또는 시야 밖입니다');return}
       finishTargeting(unit);return;
     }
-    const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0&&!t.foreman);
+    const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0);
     const tapped=enemyTroops.map(t=>{
       const pos=CombatArt.position(t,env.time),p=CombatArt.foot(env,pos.x,pos.y,t.lane);
       const dx=(x-p.x)/(9*env.scale),dy=(y-p.y+11*env.scale)/(14*env.scale);
@@ -2399,12 +2400,12 @@ const FieldStudy=(()=>{
 // Executed in both the packaged battle and the simulation worker.
 // The charge is a property of a side in a single match, never a roster stat.
 const CaptainOrders=(()=>{
-  const unlock=10, flight=2, reign=3;
+  const unlock=11, flight=2, reign=3;
   const specials={
-    union:{name:'스틸윙',icon:'wing',text:'지정한 V자 3칸에 2초 뒤 폭격이 떨어진다. 피아 구분 없이 해당 칸의 엘리트와 일반 트루퍼가 즉사한다.'},
-    black_comet:{name:'깡통따기',icon:'comet',text:'상대가 보유한 코리움의 25%를 없앤다. 사라진 코리움은 가져올 수 없다.'},
-    astra:{name:'레보카 옴네르',icon:'sprout',text:'적군의 명령을 끊고 전원을 캐리어로 돌려보낸다. 엘리트는 체력을 유지하고 다음 라운드부터 무료로 다시 출격한다.'},
-    monarch:{name:'M00.EXE',icon:'crown',text:'사용 라운드를 포함해 3라운드 동안 캡틴의 체력과 기본 공격력, 기본 방어력이 각각 200% 증가한다.'}
+    union:{name:'스틸윙',icon:'skill-union',text:'지정한 V자 3칸에 2초 뒤 폭격이 떨어진다. 피아 구분 없이 해당 칸의 엘리트와 트루퍼가 즉사한다.'},
+    black_comet:{name:'깡통따기',icon:'skill-black_comet',text:'상대가 보유한 코리움의 25%를 없앤다. 사라진 코리움은 가져올 수 없다.'},
+    astra:{name:'레보카 옴네르',icon:'skill-astra',text:'적군의 명령을 끊고 전원을 캐리어로 돌려보낸다. 엘리트는 체력을 유지하고 다음 라운드부터 기본 비용으로 다시 출격한다.'},
+    monarch:{name:'M00.EXE',icon:'skill-monarch',text:'사용 라운드를 포함해 3라운드 동안 캡틴의 체력과 기본 공격력, 기본 방어력이 각각 200% 증가한다.'}
   };
   function init(){
     state.commanders=state.squadIds.map(ids=>({id:ids[0],spent:false,until:0,returns:{},castRound:null}));
@@ -2522,7 +2523,7 @@ const CaptainOrders=(()=>{
         r.until=state.round+reign;transform(u,true);cue(u,'3라운드 강화');break;
     }
   }
-  function targets(){return [...state.captains.filter(v=>v.live),...state.troops.filter(t=>t.hp>0&&!t.foreman)]}
+  function targets(){return [...state.captains.filter(v=>v.live),...state.troops.filter(t=>t.hp>0)]}
   function impact({source,tiles}){
     const hits=targets().filter(t=>tiles.some(p=>p.x===t.x&&p.y===t.y)).map(target=>({
       source,target,steelwing:true,damage:target.id?target.curhp:target.hp

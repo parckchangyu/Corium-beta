@@ -1,7 +1,7 @@
 {
-  "source": "1fb4e5527bb25d786bcd0418907d41aa8c546128",
+  "source": "769b2b83aaecb0c69f053f2ff21798381783a546",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.418",
+  "version": "1.419",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -212,7 +212,7 @@
     "hitbox": "projected native hull"
   },
   "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
-  "balanceRevision": "e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4",
+  "balanceRevision": "1ca80ceabcea0ec755c4a6643cd2a72412905988ae5f7ad4ab07db37706224a8",
   "art": "80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [
     "U01",
@@ -231,7 +231,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "f455f0c1bbd1d2c1b6ec084349b40b3e504aaf15df404e8b3f0500940f3a06a8",
+    "manifestHash": "a1b3bd1c34e67dce367a876834bbfc74086067755ae09292a7c9f6539fe3e5e8",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",
@@ -242,9 +242,9 @@
     ],
     "unchangedModels": 60
   },
-  "eliteIdentityManifestHash": "9741d6a3808dc699b1ed18fafeadab63d770cd604e055217aad3cd32c8aa0920",
+  "eliteIdentityManifestHash": "bf06ef213cd7209635f857bf688df35d645487c0406598e7d0fc0ad699534127",
   "dotPixels": {
     "portraits": 64,
-    "tokens": 149
+    "tokens": 224
   }
 }

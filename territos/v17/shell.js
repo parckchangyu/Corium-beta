@@ -36,10 +36,11 @@ swap:'<path d="M3 8h16l-4-4m6 12H5l4 4"/>',
  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',pin:'<circle cx="12" cy="12" r="6"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>',
  lock:'<path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-11v1"/>',play:'<path fill="currentColor" stroke="none" d="m6 3 15 9-15 9z"/>',check:'<path d="m3 12 6 6L21 5"/>'
 };
+Object.assign(symbols,{"skill-sight":"<path d=\"M2 12Q12 0 22 12Q12 24 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 2v3m0 14v3\"/>","skill-succession":"<path d=\"M4 18l8-6 8 6M4 12l8-6 8 6M12 2v3m0 11v6\"/>","skill-resonance":"<path d=\"M12 7l3 5-3 5-3-5ZM6 6q-6 6 0 12M18 6q6 6 0 12M8 9q-3 3 0 6m8-6q3 3 0 6\"/>","skill-mine":"<path d=\"M3 20l3-9 4 6 4-11 4 9 3-2v7ZM2 6h4M4 4v4M18 2h3m-1.5-1.5v3\"/>","skill-root":"<path d=\"M12 12Q3 12 3 3q9 0 9 9ZM12 12q0-9 9-9 0 9-9 9Zm0 0v9m0-6-6 2-3 4m9-6 6 2 3 4M8 20l4-3 4 3\"/>","skill-linked":"<path d=\"M2 3h6M5 3v5M16 3h6m-3 0v5M5 5l14 14M19 5 5 19m-3-3v6h6m8 0h6v-6\"/>","skill-aid":"<path d=\"M10 2h4v3h3v4h-3v3h-4V9H7V5h3ZM2 16l5-2 6 2h5l3-2q1 2-1 4l-7 3H8l-6-2\"/>","skill-lone":"<path d=\"M3 15 6 6l6-4 6 4 3 9-5 6-4-2-4 2ZM7 12l3 1m7-1-3 1m-2 3v2\"/>","skill-charge":"<path d=\"M2 10h5L4 6l10 6-10 6 3-4H2M12 3l4 5 5-2-2 6 2 6-5-2-4 5\"/>","skill-plunder":"<path d=\"M4 10a8 7 0 1 1 16 0l-1 5-3 1v5H8v-5l-3-1ZM8 10l2 2m6-2-2 2m-4 6v3m4-3v3\"/>","skill-screen":"<path d=\"M2 17v-4a10 10 0 1 1 20 0v4M5 17v-4a7 7 0 1 1 14 0v4M2 20h20m-10-9v5m-3-2.5h6\"/>","skill-rage":"<path d=\"M5 17a8 8 0 1 1 13 0M2 13l3 4 4-3M14 6 9 13h4l-3 9 7-11h-5z\"/>","skill-shell":"<path d=\"M4 4h14l3 4-3 4H4l-2-4ZM4 12l-2 4 3 4h13l3-4-3-4M7 8h1m7 8h1\"/>","skill-medic":"<path d=\"M3 8h18v13H3ZM8 8V4h8v4M12 11v7m-3.5-3.5h7\"/>","skill-drill":"<path d=\"M3 2h18v5H3ZM6 7l6 11 6-11M7 11l10-2M3 16l4 5h2m6 0h2l4-5\"/>","skill-suppression":"<path d=\"M4 3h16M5 7v5l7 5 7-5V7l-7 5ZM4 21h16\"/>","skill-cooperation":"<path d=\"M10 7l2-2a5 5 0 0 1 7 7l-3 3M8 9l-3 3a5 5 0 1 0 7 7l2-2M8 16l8-8\"/>","skill-sacrifice":"<path d=\"M12 2 3 5v6q0 7 9 11 9-4 9-11V5ZM12 7v10M8 11h8\"/>","skill-pursuit":"<path d=\"M3 17l7-7-4-4h12v12l-4-4-7 7M2 11l3-3M14 22l4-4\"/>","skill-splash":"<path d=\"M12 5v14M5 12h14M4 4l4 4M16 16l4 4M4 20l4-4M16 8l4-4M9 2h6M9 22h6\"/>","skill-brace":"<path d=\"M4 3 2 12l2 9M10 3l-2 9 2 9M22 12H13m4-4-4 4 4 4\"/>","skill-cargo":"<path d=\"M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7 5l9 5v4\"/>","skill-finish":"<path d=\"M2 9V3h6m8 0h6v6M2 15v6h6m8 0h6v-6M14 6l-5 7h5l-4 5\"/>","skill-workshop":"<path d=\"M14 4a6 6 0 0 0-6 8L2 18l4 4 6-6a6 6 0 0 0 8-7l-4 4-4-4 4-5Z\"/>","skill-C01":"<path d=\"M3 16l8-8-2-2 4-4 9 9-4 4-2-2-8 8ZM4 4l2 2m-4 4h3m13 8 3 3\"/>","skill-C03":"<path d=\"M3 5l7 7-7 7m9-14 7 7-7 7M2 12h3\"/>","skill-C04":"<path d=\"M2 12h14l-6-6m6 6-6 6M21 3v18M2 8h3M2 16h3\"/>","skill-C05":"<path d=\"M7 10V7a5 5 0 1 1 10 0v3M4 10h16v12H4ZM12 14v4\"/>","skill-C07":"<path d=\"M12 2 3 6v6q1 6 9 10 8-4 9-10V6ZM12 6 7 8v4q1 3 5 6 4-3 5-6V8Z\"/>","skill-C08":"<path d=\"M11 2q6 4 5 10l4-4q5 12-8 14Q0 21 5 8l4 4q4-4 2-10ZM12 15l-3 5m3-5 3 5\"/>","skill-C09":"<path d=\"M2 14 13 3M5 20 21 4M13 21l9-9\"/>","skill-FU01":"<path d=\"M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M2 12h6m8 0h6M12 2v6m0 8v6m0-10h.1\"/>","skill-FU02":"<path d=\"M2 10l10-7 10 7M5 13l7-5 7 5M5 17v4m7-8v8m7-4v4\"/>","skill-FB01":"<path d=\"M13 2v3m3 3a3 3 0 1 1-6 0 3 3 0 1 1 6 0m-3 3v4a6 6 0 1 1-12 0v-3l5 4M19 3h3m-1 4h2\"/>","skill-FB02":"<path d=\"M15 14a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM11 7l3-3 3 3-3 3M16 5l3-3m0 6 3 2M5 15l3-4v6l3-4\"/>","skill-FA01":"<path d=\"M12 21V9M12 14Q2 14 2 4q10 0 10 10Zm0-4q1-8 10-8-1 8-10 8ZM6 21h12m0-8v6m-3-3h6\"/>","skill-FA02":"<path d=\"M2 21h20M5 21 3 7l5 6 4-11 4 11 5-6-2 14M8 21l4-6 4 6\"/>","skill-SU01":"<path d=\"M7 4a6 6 0 0 1 10 0M12 5l-2 10h4ZM5 10l-3 6m17-6 3 6M2 21l4-3h12l4 3\"/>","skill-SU02":"<path d=\"M3 12 12 3l9 9m-3-3v12H6V9m6 2v7m-3-3h6\"/>","skill-SB01":"<path d=\"M4 19a10 10 0 1 1 16 0M12 6v2M5 10l2 1m10 0 2-1M12 16l6-7M3 20h18\"/>","skill-SB02":"<path d=\"M3 18a9 6 0 0 1 18 0ZM2 21h20M12 2v6M2 6l4 4m16-4-4 4M9 16h6\"/>","skill-SA01":"<path d=\"M12 2Q4 12 4 15a8 7 0 0 0 16 0Q20 12 12 2ZM8 15h8m-4 0 3-3m-3 3 3 3\"/>","skill-SA02":"<path d=\"M3 8h17l-5-5m5 5-5 5M21 16H4l5 5m-5-5 5-5\"/>","skill-FM01":"<path d=\"M5 22V3l14 2v10l-14-3M2 22h7M12 6l-2 3 3 2 2-3Z\"/>","skill-FM02":"<path d=\"M4 20 17 7M2 16l6 6M12 7l10-5-5 10-6 1ZM2 9l5-5m8 18 5-5\"/>","skill-SM01":"<path d=\"M2 6l6-3 6 3v5q0 6-6 9-6-3-6-9ZM14 5l2-1 6 3v5q0 6-6 9l-3-2\"/>","skill-SM02":"<path d=\"M2 18h20l-3-4v-4a7 7 0 0 0-14 0v4ZM10 21h4M12 1v2M2 4l-1 3m21-3 1 3\"/>","skill-union":"<path d=\"M12 2l2 3v4l8 5v3l-8-3v4l2 2v2l-4-1-4 1v-2l2-2v-4l-8 3v-3l8-5V5Z\"/>","skill-black_comet":"<path d=\"M3 9h18v10l-9 3-9-3ZM3 9l14-7 2 3-8 4M9 13l6 5m0-5-6 5\"/>","skill-astra":"<path d=\"M5 12a8 8 0 1 0 3-6L3 10M3 4v6h6M13 8l3 5-3 4-3-4Z\"/>","skill-monarch":"<path d=\"M12 2l8 5v10l-8 5-8-5V7ZM8 15l4-7 4 7M8 19l4-7 4 7\"/>"});
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
-const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back+'?v=1416':u.id+'.webp?v=1416');
+const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back+'?v=1419':u.id+'.webp?v=1419');
 
 const pane=$('menuPanel');
 function toggleAudio(){mute=!mute;sound=!mute;save();syncSoundPreference();renderMenu()}
@@ -250,7 +251,7 @@ function deckScreen(){
     i===0?`<div class="vacantSeat vacantCaptain">${icon('crown')} 캡틴</div>`:'<div class="vacantSeat">빈 탑승석</div>');
   pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>스쿼드 편성</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>스쿼드</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-label="${squadNames[n-1]} 스쿼드" title="${squadNames[n-1]}" aria-pressed="${activePreset===n}">${squadCodes[n-1]}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
-  ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name} · 10R</small></h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
+  ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name}</small></h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
   <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
   pane.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>selectPreset(+b.dataset.p));
@@ -266,11 +267,48 @@ function deckScreen(){
   $('formationCollection').onclick=()=>Expedition.collectionFor(prefFaction);
   $('autoFill').onclick=async()=>{const candidates=pool.filter(u=>owned.includes(u.id)).map(u=>u.id);deck=(candidates.includes(captain)?[captain,...candidates.filter(id=>id!==captain)]:candidates).slice(0,DECK_SIZE);const saved=await savePreset();renderMenu(true);if(saved){Feedback.enter(pane.querySelector('.boardedGrid'));uiSound('formation')}else rejectAction('편성을 저장할 수 없습니다')};
 }
+let lastSupplyOffset=0;
 function shopScreen(){
-  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급고</h2><p class="storySmall">골드로 미보유 엘리트를 모집합니다. 기본·작전 전용은 제외됩니다.</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10" ${units.length<10?'disabled':''}>10회 · ◇ ${price*10}</button><details><summary>첫 모집 확률 · ${(100/units.length).toFixed(2)}%</summary><p>${units.map(u=>u.name).join(' · ')}</p></details></section>`).join('')}</div><p class="storySmall">${Supply.pools().length?'균등 확률 · 모집한 엘리트는 다음 추첨에서 제외됩니다.':'보급으로 얻을 수 있는 엘리트를 모두 모았습니다.'}</p>`;
+  const pools=Supply.pools();
+  pane.innerHTML=`<div class="supplyBay">
+    <header><h2>보급고</h2>
+      <div class="supplyScroll" hidden><button type="button" aria-label="이전 상품">‹</button><button type="button" aria-label="다음 상품">›</button></div>
+    </header>
+    ${pools.length?`<div class="packs" tabindex="0" role="region" aria-label="모집 상품">
+    ${pools.map(({id,name,unitCost,units,art})=>`<section>
+      <div class="packArt"><img draggable="false" src="${id==='mixed'?'./territos/v17/hq/supply-crate.webp':tokenUrl(unitById(art[0]))}" alt=""></div>
+      <h3>${name}</h3><small>${id==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small>
+      <button type="button" data-pack="${id}" data-count="1">1회 · ◇ ${unitCost}</button>
+      <button type="button" data-pack="${id}" data-count="10">10회 · ◇ ${unitCost*10}</button>
+    </section>`).join('')}</div>`:'<p>모집할 수 있는 엘리트가 없습니다.</p>'}
+  </div>`;
   RewardUI.returnButton();
-  pane.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>packOffer(b.dataset.pack,+b.dataset.count));
+  const track=pane.querySelector('.packs');
+  if(!track)return;
+  const controls=pane.querySelector('.supplyScroll'),[prev,next]=controls.children;
+  const sync=()=>{
+    const max=track.scrollWidth-track.clientWidth;
+    controls.hidden=max<2;
+    prev.disabled=track.scrollLeft<2;
+    next.disabled=track.scrollLeft>=max-2;
+    lastSupplyOffset=track.scrollLeft;
+  };
+  const step=delta=>track.scrollBy({left:delta*(track.children[1].offsetLeft-track.children[0].offsetLeft),behavior:Feedback.reduced()?'instant':'smooth'});
+  prev.onclick=()=>step(-1);next.onclick=()=>step(1);
+  track.addEventListener('scroll',sync,{passive:true});
+  track.addEventListener('wheel',e=>{
+    if(!e.ctrlKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+      e.preventDefault();track.scrollLeft+=e.deltaY*(e.deltaMode?40:1);
+    }
+  },{passive:false});
+  track.onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+  };
+  track.scrollLeft=lastSupplyOffset;sync();
+  new ResizeObserver(()=>{if(track.isConnected)sync()}).observe(track);
+  track.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>packOffer(b.dataset.pack,+b.dataset.count));
 }
+
 function settingsScreen(){
   const hasOld=Object.entries(profileDb).some(([key,a])=>key!==LOCAL_COMMAND&&a?.hash);
   pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>게임음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
@@ -324,7 +362,7 @@ function battleSummary(match,viewSide=match.viewSide||0){
         cost:sum('deploymentCost'),dealt:sum('damageDealt'),taken:sum('damageTaken'),blocked:sum('damageBlocked'),kills:sum('eliteKills')};
     });
     return {side,roster,faction:FactionRegistry.get(match.teams[side]).n,ore:match.corium[side],
-      earned:match.deposits[side]+match.plundered[side],rich:match.richDeposits?.[side]||0,spent:match.coriumSpent[side],spilled:match.hullOreLost?.[side]||0,hull:match.carrierHP[side],
+      earned:match.deposits[side]+match.plundered[side],rich:match.richDeposits?.[side]||0,spent:match.coriumSpent[side],hull:match.carrierHP[side],
       deployed:roster.filter(r=>r.count).length,lost:roster.reduce((n,r)=>n+r.deaths,0)};
   });
   const win=match.winner===viewSide,tie=match.winner===2,duel=match.matchMode==='duel';
@@ -346,7 +384,7 @@ function openBattleReport(){
   layer.close();showMenu('result');
   const title=pane.querySelector('.battleReport h2');
   title.tabIndex=-1;title.focus({preventScroll:true});
-  if(state.archiveRecorded){state.archiveRecorded=false;toast('전술 교범에 작전 기록이 추가됐습니다')}
+  if(state.archiveRecorded){state.archiveRecorded=false;toast('작전 기록이 저장됐습니다')}
 }
 $('outcomeLayer').onclick=openBattleReport;
 $('outcomeLayer').oncancel=event=>{event.preventDefault();openBattleReport()};
@@ -359,7 +397,7 @@ function showBattleReport(pane){
   const note=report.tie?'최종 보유량과 캐리어 상태를 확인하세요':
     state.endReason==='carrier-destroyed'?(report.win?'적 캐리어 격침으로 승리':'캐리어가 격침됐어요. 다음에는 기지 앞에 경계를 배치해 보세요.'):
     `${report.win?'아군':'적군'}이 코리움 ${number(gap)} 우세`+(report.win?'':home.rich<away.rich?' · 중앙 광산 수송로를 확보해 보세요.':home.spent>away.spent?' · 후반 출격 비용을 아껴 보세요.':' · 적 수송로를 견제해 보세요.');
-  const rows=[['확보한 코리움','earned'],['그중 중앙 광산','rich'],['사용한 코리움','spent'],['캐리어 피격 유실','spilled'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
+  const rows=[['확보한 코리움','earned'],['그중 중앙 광산','rich'],['사용한 코리움','spent'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
   pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':state.rival?'AI 대전 · '+[...new Set(state.rival.picks.slice(0,FieldStudy.period(state.round)+1))].map(i=>FieldStudy.labels[i]).join(' → '):missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.rival?'<button class="primary" id="againAI">다시 대전</button>':!report.duel&&!report.win?'<button class="primary" id="retryStage">재도전</button>':''}${state.receipt?`<button id="editSquad">스쿼드 변경</button>${report.win&&!state.rival&&missionNumber(state.stageId)<5?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="${report.win||report.duel?'primary':'secondary'}" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>

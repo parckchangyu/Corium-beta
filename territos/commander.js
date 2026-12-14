@@ -1,3 +1,26 @@
+// A duplicate is credited inside the same transaction as the draw. Check
+// the persisted level again on UP so a stale screen cannot spend twice.
+const EliteGrowth=(()=>{
+  const cap=30;
+  const required=level=>level<cap?level:null;
+  function status(data,id){
+    const {tier=1,level=1,fragments=0}=data.growth[id]||{};
+    const cost=required(level);
+    return {tier,level,maxLevel:cap,fragments,cost,ready:cost!==null&&fragments>=cost};
+  }
+  function credit(data,id){
+    const {tier,level,fragments}=status(data,id);
+    data.growth[id]={tier,level,fragments:fragments+1};
+  }
+  function advance(data,unit,expected){
+    const {tier,level,fragments,cost,ready}=status(data,unit.id);
+    if(!ready||expected!==level||!data.owned[unit.faction]?.includes(unit.id))return false;
+    data.growth[unit.id]={tier,level:level+1,fragments:fragments-cost};
+    return true;
+  }
+  return {status,credit,advance};
+})();
+
 // CORIUM v0.15 extension: browser-local profiles, recruiting, bottom command dock.
 const PROFILE_DB='beta_corium_profiles_v15', SESSION_KEY='beta_corium_session_v15';
 const progressVersion=3;
@@ -17,7 +40,7 @@ function cleanExpedition(data={}){
       read:clean(record.read,k=>typeof k==='string'&&/^[a-z0-9-]{1,45}$/.test(k))};
   }
   const growth={};
-  for(const [id,v] of Object.entries(data.growth||{}))if(UNITS.some(u=>u.id===id)&&v&&Number.isInteger(v.level)&&v.level>=1&&v.level<=30&&Number.isInteger(v.tier)&&v.tier>=1&&v.tier<=5)growth[id]={tier:v.tier,level:v.level};
+  for(const [id,v] of Object.entries(data.growth||{}))if(UNITS.some(u=>u.id===id)&&v&&Number.isInteger(v.level)&&v.level>=1&&v.level<=30&&Number.isInteger(v.tier)&&v.tier>=1&&v.tier<=5)growth[id]={tier:v.tier,level:v.level,...(Number.isSafeInteger(v.fragments)&&v.fragments>=0?{fragments:v.fragments}:{})};
   const old=(data.progressVersion||1)<3;
   const mapped=n=>legacyMissions[n-1];
   const bound=(n,max)=>Number.isInteger(n)?Math.max(1,Math.min(max,n)):1;
@@ -120,7 +143,7 @@ function profileWrite(name,edit){
 function applySaved(data,name){
   if(name!==activeProfile)return;
   // Keep any settings/formation edits made while waiting for the storage lock.
-  for(const key of ['credits','owned','rewardBook','journal','unlocked']){
+  for(const key of ['credits','owned','rewardBook','journal','unlocked','growth']){
     if(sameData(profileData[key],profileBaseline[key])){
       profileData[key]=copyData(data[key]);profileBaseline[key]=copyData(data[key]);
     }
@@ -250,10 +273,9 @@ async function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);
 }
 // Only released factions enter recruitment. An optional recruitment flag excludes a released display-only package.
 const Supply={
-  duplicateCredit:40,
   pools(){
     const factions=FactionRegistry.active().filter(f=>f.recruitable!==false);
-    const recruitable=f=>FactionRegistry.roster(f.id).filter(u=>CampaignRewards.policy.get(u.id)?.kind==='pack'&&(profileData.master||!profileData.owned[f.id].includes(u.id)));
+    const recruitable=f=>FactionRegistry.roster(f.id).filter(u=>['starter','pack'].includes(CampaignRewards.policy.get(u.id)?.kind));
     const units=factions.flatMap(recruitable);
     return [
       {id:'mixed',name:'혼합 보급',unitCost:80,units,art:factions.flatMap(f=>recruitable(f).slice(0,1).map(u=>u.id))},
@@ -274,15 +296,15 @@ function economicChange(name,epoch,change,attemptId){
 function drawPack(data,pool,quantity,practice=false){
   if(![1,10].includes(quantity)||!pool?.units.length)return null;
   const total=pool.unitCost*quantity;
-  const available=pool.units.filter(u=>practice||!data.owned[u.faction].includes(u.id));
-  if(available.length<quantity||(!practice&&data.credits<total))return null;
+  if(!practice&&data.credits<total)return null;
   if(!practice)data.credits-=total;
   const results=[];
   for(let n=0;n<quantity;n++){
-    const u=available.splice(Math.floor(Math.random()*available.length),1)[0],ids=data.owned[u.faction];
-    const duplicate=ids.includes(u.id),refund=duplicate&&!practice?Supply.duplicateCredit:0;
+    const u=pool.units[Math.floor(Math.random()*pool.units.length)],ids=data.owned[u.faction];
+    const duplicate=ids.includes(u.id);
     if(!duplicate)ids.push(u.id);
-    data.credits+=refund;results.push({id:u.id,duplicate,refund});
+    else EliteGrowth.credit(data,u.id);
+    results.push({id:u.id,duplicate,practice,fragments:duplicate?1:0});
   }
   return results;
 }

@@ -39,9 +39,9 @@ FactionRegistry.register({
 });
 FieldAbilities.registerPassive({
   id:'plunder',name:'약탈',icon:'loot',
-  describe:s=>'적 일반 트루퍼 처치 시 빈손이면 3코리움을 얻고, 운반 중이면 적재량의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다',
+  describe:s=>'적 트루퍼 처치 시 빈손이면 3코리움을 얻고, 운반 중이면 적재량의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다',
   events:{kill(killer,victim){
-    if(victim.id||victim.side===killer.side||victim.foreman)return;
+    if(victim.id||victim.side===killer.side)return;
     const amount=victim.carry?victim.carry*FieldAbilities.settings(killer).cargoRate:3;
     if(!amount)return;
     state.corium[killer.side]+=amount;

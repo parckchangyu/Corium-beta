@@ -82,7 +82,7 @@ const RegionEnvironment=(()=>{
     for(const u of [...state.captains,...state.troops]){
       if(!targetAlive(u)||!inside(u,area))continue;
       const key=u.id?'curhp':'hp',before=u[key];
-      u[key]=Math.max(u.foreman?1:0,before-env.rules.damage);
+      u[key]=Math.max(0,before-env.rules.damage);
       if(before===u[key])continue;
       u.impact={at:state.elapsed,sx:center.x,sy:center.y};
       damageReceipt(u).amount+=before-u[key];
@@ -92,7 +92,7 @@ const RegionEnvironment=(()=>{
       u.removedAt=state.elapsed;leaveBody(u,center);
       if(state.report)state.report[u.side?'kills':'losses']++;
     }
-    for(const side of lost)distributeTroopers(side);
+    replenishCrew(lost);
     state.troops=state.troops.filter(u=>u.hp>0);
   }
   const rockAt=p=>state.environment?.rocks.find(r=>r.x===p.x&&r.y===p.y);

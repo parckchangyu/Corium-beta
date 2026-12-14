@@ -961,7 +961,7 @@ globalThis.CoriumThree=(()=>{
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
         }
       }
-      const firing=troop&&!u.foreman&&strike&&time-u.strike.at<(u.strike.duration??.19);
+      const firing=troop&&strike&&time-u.strike.at<(u.strike.duration??.19);
       if(troop&&!firing&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
       // Hold the landing yaw through idle/queued commands, including late GLB
       // promotion. Release only for an actual movement or attack after launch.
@@ -1731,8 +1731,8 @@ globalThis.CoriumThree=(()=>{
       const body=actorScreenBounds(i,row,vp);if(!body){hud.set(u,{hidden:true});continue}
       if(body.right<0||body.left>i.w||body.bottom<0||body.top>i.h){hud.set(u,{hidden:true});continue}
       const troop=!u.id,chief=troop&&u.foreman,sc=e.scale,icons=[];
-      const barWidth=chief?0:clampPx((troop?11:25)*sc,troop?13:27,troop?31:66);
-      const barHeight=chief?0:clampPx((troop?1.65:2.8)*sc,troop?2:3,troop?3.5:5.5);
+      const barWidth=clampPx((troop?11:25)*sc,troop?13:27,troop?31:66);
+      const barHeight=clampPx((troop?1.65:2.8)*sc,troop?2:3,troop?3.5:5.5);
       if(chief)icons.push({kind:'foreman',color:'#ffe1a0'});
       if(!troop){
         if(current.squadIds?.[u.side]?.[0]===u.id)icons.push({kind:'crown',color:'#ffce6c'});
@@ -1763,7 +1763,7 @@ globalThis.CoriumThree=(()=>{
         if(!best||cost<best.cost)best={x,rect,cost};
       }
       const {x,rect}=best;occupied.push(rect);
-      const bar=a.chief?null:{x:x-a.barWidth/2,y:rect.bottom-a.barHeight-2,width:a.barWidth,height:a.barHeight};
+      const bar={x:x-a.barWidth/2,y:rect.bottom-a.barHeight-2,width:a.barWidth,height:a.barHeight};
       const iconBottom=bar?bar.y-a.gap:rect.bottom-2,iconY=iconBottom-a.iconSize/2;
       const icons=a.icons.map((it,j)=>({...it,x:x-a.iconW/2+a.iconSize/2+j*(a.iconSize+3),y:iconY,size:a.iconSize}));
       hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons,note:a.note?{...a.note,x,y:rect.top+a.noteSize+1,size:a.noteSize}:null});

@@ -126,7 +126,7 @@ const SeasonActives=(()=>{
   }
   function current(t,kind){const e=t.activeEffects?.[kind];return e&&active(e)?e:null}
   function deal(u,t,s,hits,origin=u){
-    if(t.foreman||baseImmune(t)||!lineOfSight(origin,t))return;
+    if(baseImmune(t)||!lineOfSight(origin,t))return;
     const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
     const power=raw*(1-armor)*(t.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
     const hit={source:u,target:t,potential:raw,cue:s.sfx,skill:s.id};
@@ -183,7 +183,7 @@ const SeasonActives=(()=>{
     state.zones=state.zones.filter(z=>{
       const expired=z.expiresRound!=null?state.round>=z.expiresRound:state.elapsed+1e-8>=z.until;
       if(z.effect==='grove'&&state.elapsed+1e-8>=z.next){pulse(z,hits);z.next++}
-      if(z.effect==='trap'&&!expired&&living().some(t=>!t.foreman&&t.side!==z.source.side&&!dist(t,z)&&!baseImmune(t))){pulse(z,hits);return false}
+      if(z.effect==='trap'&&!expired&&living().some(t=>t.side!==z.source.side&&!dist(t,z)&&!baseImmune(t))){pulse(z,hits);return false}
       if(expired){
         if(z.effect==='wall')removeWall(z);
         else if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
@@ -204,7 +204,7 @@ const SeasonActives=(()=>{
     if(actual>0&&typeof SignatureFX!=='undefined')SignatureFX.directHit?.(state,s.id,hit.source,hit.target,actual);
     if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s,hit.target);
   }
-  function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&!v.foreman&&(s.effect==='grove'||!baseImmune(v)))}
+  function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&(s.effect==='grove'||!baseImmune(v)))}
   function score(u,s,t,enemies){
     const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
     const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&lineOfSight(v,p):trooperCanReach(v,p)).length;
@@ -232,7 +232,7 @@ const SeasonActives=(()=>{
   function targetAt(u,s,p,body){
     if(s.target==='self')return u;
     if(s.target==='area'||s.target==='tile')return p;
-    return [body,...living().filter(v=>!dist(v,p))].find(v=>v&&((v.side===u.side)===(s.target==='ally'))&&!v.foreman);
+    return [body,...living().filter(v=>!dist(v,p))].find(v=>v&&((v.side===u.side)===(s.target==='ally')));
   }
   function evadeDanger(u,p,enemies){
     let danger=state.environment?.warning&&RegionEnvironment.inside(p,state.environment.warning)?5:0;
@@ -264,7 +264,7 @@ const SeasonActives=(()=>{
     if(state.elapsed<(state.nextSkillThink||0))return;state.nextSkillThink=state.elapsed+.65;
     for(const u of state.captains){
       if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
-      const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
+      const enemies=living().filter(v=>v.side!==u.side);
       if(u.activeSkills.includes('C09'))react(u,enemies);
       if(u.commandComplete)continue;
       // Slot order is for display. Check a situational faction skill before a repeatable self buff.
