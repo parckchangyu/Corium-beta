@@ -1,36 +1,8 @@
+import {transferBeat} from './crew-motion.js';
 // T-monarch / 시종. Local +Z is the prow. The hull, engine nacelles, sensor,
 // clamps and ore have independent pivots. Small engraved panels share a draw.
-import {crewReaction} from './crew-motion.js';
-
-function restCycle(id,u,time){
- const seed=(u.serial??u.deployment??0)*.371+(u.side||0)*.527+
-   (parseInt(id.slice(1),10)||id.length)*.618+id.charCodeAt(0)*.139;
- const loop=x=>x-Math.floor(x);
- const cycle=time/(3.04+loop(seed*.61)*1.15)+seed;
- const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
- const breath=f=>ease(f/.36)-ease((f-.412)/.51);
- const pulse=(t,a,b,c)=>ease((t-a)/(b-a))-ease((t-b)/(c-b));
- const f=loop(cycle),scan=loop(cycle*.472+seed*.25);
- const look=(ease((scan-.14)/.083)-ease((scan-.32)/.14))-
-   .61*(ease((scan-.69)/.047)-ease((scan-.79)/.09));
- return {air:breath(f),late:breath(loop(cycle-.052)),look,
-   drift:Math.sin(2*Math.PI*scan),core:pulse(f,.02,.21,.68),
-   lens:pulse(f,.42,.50,.66)+.57*pulse(f,.71,.755,.85)};
-}
-
-function mineBeat(u,time,battle){
- const progress=Number.isFinite(u.progress)
-   ?u.progress+Math.max(0,time-(battle?.elapsed??time))*(u.workRate||0):time;
- const cycles=battle?.cycles??(progress+((u.variant||0)%3)*.12);
- const phase=cycles-Math.floor(cycles),i=(Math.floor(cycles)+(u.serial||0))%4;
- const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
- const c=battle?.contact??.64,peak=[.35,.41,.28,.38][i];
- const draw=ease(phase/peak)*(1-ease((phase-peak)/(c-peak)));
- const hit=ease((phase-peak)/(c-peak))*(1-ease((phase-c-.028)/(.972-c)));
- const pull=Math.sin(Math.PI*Math.min(1,Math.max(0,(phase-c)/(1-c))));
- return {phase,i,draw,hit,pull};
-}
-
+import {contactPose} from './impact-art.js';
+import {restCycle,crewReaction,mineBeat} from './crew-motion.js';
 const pi=Math.PI,sin=Math.sin,cos=Math.cos;
 const steel=0x8795aa,silver=0xcdced1,white=0xede9dc,ink=0x162033,
   navy=0x304668,edge=0x596a7d,brass=0x96602f,gold=0xdaad5f,sun=0xffe3a2;
@@ -187,13 +159,6 @@ export function makeSquire(T,row,side){
   if(!cache)patterns.set(T,cache=[]);
   const parts=cache[side]??=forge(T,side?0xff937a:0x7aedff);
   const s=row.squire={wings:[],clamps:[]};
-  if(row.monarch){
-    const shadow=new T.Mesh(new T.CircleGeometry(.27,18),
-    new T.MeshBasicMaterial({color:0x171323,transparent:true,opacity:.23,depthWrite:false}));
-  shadow.rotation.x=-pi*.5;shadow.position.y=.012;shadow.scale.y=.79;
-  Object.assign(shadow.userData,{ownGeometry:true,ownMaterial:true});
-    row.g.add(shadow);
-  }
   const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.28,roughness:.4});
   const lens=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   let triangles=0;
@@ -224,7 +189,9 @@ export function poseSquire(row,u,p,time,reduced,exit){
   const drive=flying&&!reduced?(loaded?.72:1):0,drift=cos(phase*.67)*drive;
   const braking=drive*Math.max(0,((p.progress??0)-.71)/.29)**2;
   const shock=reacting?sin(pi*reacting.progress):0;
-  const knock=motion==='hit'?shock:0,bump=motion==='attack'?shock:0;
+  const contact=!reduced&&!exit?contactPose(u,time,row.g.rotation.y,1,true):null;
+  info.reaction=contact?.result;info.responseIndex=contact?.take;
+  const knock=contact?0:motion==='hit'?shock:0,bump=motion==='attack'?shock:0;
   const roll=bank*(draw-.25*hit)+.12*drift+.31*knock;
   body.position.set(.016*drift,.365+.023*hover+.072*lift*draw-.047*hit-.026*loaded+.015*drive,.091*hit-.045*draw-.062*knock+.049*bump);
   body.rotation.set(.176*drive-.25*braking+.19*hit-.15*draw-.087*pull-.25*knock+.17*bump,
@@ -238,75 +205,38 @@ export function poseSquire(row,u,p,time,reduced,exit){
     wing.position.x=sign*(.135+.028*draw-.023*drive+.016*hit);
     s.clamps[j].rotation.z=sign*((loaded?.13:.46)-.59*draw-.24*pull);
   }
+  if(contact){
+    const {pitch,turn,roll,shift,bend}=contact;
+    body.position.x+=shift[0];body.position.z+=shift[1];
+    body.position.y-=bend*.0023;
+    body.rotation.x+=pitch*.013;body.rotation.y+=turn*.019;body.rotation.z+=roll*.018;
+    for(const [j,wing] of s.wings.entries()){
+      wing.rotation.z+=(j?-1:1)*(bend*.013+Math.abs(turn)*.009)-roll*.01;
+      wing.rotation.x-=pitch*.009;
+    }
+  }
   cargo.visible=loaded&&!exit;
-  cargo.rotation.z=-roll*.21;
+  // The mounted crystal trails the hull, then the clamps take up the load.
+  const sway=contact&&loaded?sin(pi*contact.t)*(.025*contact.turn-.016*contact.roll):0;
+  cargo.rotation.z=-roll*.21-.44*sway;
   cargo.position.y=loaded&&!reduced?.005*hover:0;
+  const transfer=transferBeat(u,time,reduced,exit);
+  info.transfer=transfer?.phase;
+  cargo.position.z=0;
+  if(transfer){
+    const {q,settle,lock,bend}=transfer;
+    // Counter-roll before the claws close. A second catch damps the load.
+    const damp=sin(4*pi*q)*(1-q)*settle,bankSign=(u.serial||0)%2?1:-1;
+    body.rotation.z+=bankSign*.12*damp;
+    if(loaded)cargo.rotation.z-=bankSign*.29*damp;
+    if(loaded){cargo.position.y+=.18*(1-q)**2;cargo.position.z+=.31*(1-q)**3}
+    body.position.y-=.057*bend;body.rotation.x+=.137*lock;
+    for(const [j,c] of s.clamps.entries()){
+      const sign=j?-1:1;
+      c.rotation.z+=sign*(loaded?.49*(1-q)**2:.46*settle);
+      s.wings[j].rotation.z-=sign*(.23*settle+.11*damp);
+      s.wings[j].position.x+=sign*.029*settle;
+    }
+  }
   info.motion=motion;info.mineVariant=mining?i:null;
-}
-
-// The live tool sits beside the hull so extending it cannot move the health bar.
-// All transforms are local to this shuttle, even if several share a mining cell.
-function equipment(T,row){
-  const mount=new T.Group(),head=new T.Group();
-  row.g.add(mount);mount.add(head);
-  function part(parent,geometry,color,lit=false){
-    const material=lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,metalness:.34,roughness:.45});
-    const mesh=new T.Mesh(geometry,material);
-    Object.assign(mesh.userData,{ownGeometry:true,ownMaterial:true});
-    parent.add(mesh);return mesh;
-  }
-  const barrel=(parent,z,r,h,c)=>{
-    const mesh=part(parent,new T.CylinderGeometry(r,r,h,10),c);
-    mesh.position.z=z;mesh.rotation.x=pi*.5;return mesh;
-  };
-  barrel(mount,.048,.051,.105,navy);barrel(mount,.076,.054,.022,gold);
-  barrel(mount,.096,.052,.013,silver);
-  const slider=barrel(mount,0,.03,1,steel);
-  const rail=part(mount,new T.BoxGeometry(.014,.01,1),0x89eeff,true);
-  rail.position.y=.029;
-  barrel(head,-.134,.044,.035,brass);
-  barrel(head,-.118,.051,.014,gold);
-  const core=part(head,new T.OctahedronGeometry(.045),0xffd274,true);
-  core.position.z=-.058;core.scale.z=1.26;
-  for(let j=0;j<4;j++){
-    const a=j*pi*.5;
-    const tine=part(head,new T.TubeGeometry(new T.CatmullRomCurve3(
-      [[.035,-.12],[.062,-.087],[.057,-.045],[.016,-.009]].map(([r,z])=>new T.Vector3(r*cos(a),r*sin(a),z))
-    ),7,.011,5,false),j%2?gold:white);
-    tine.name='Crown';
-  }
-  return {mount,head,slider,rail,ray:new T.Raycaster()};
-}
-
-export function workSquire(T,row,u,time,vein){
-  const s=row.squire,info=row.g.userData.unitArt;
-  if(s.tool)s.tool.mount.visible=false;
-  info.toolExtended=false;
-  if(!vein||info.motion!=='mine'||!row.mineClock)return;
-  const {mount,head,slider,rail,ray}=s.tool??=equipment(T,row);
-  const {i,draw,hit,pull}=mineBeat(u,time,row.mineClock);
-  const start=s.socket.getWorldPosition(new T.Vector3()),big=vein.userData.mineTier==='large';
-  vein.updateWorldMatrix(true,true);
-  const target=vein.getWorldPosition(new T.Vector3());
-  target.y+=(big?.32:.19)+[0,-.025,.042,.019][i];
-  ray.set(start,target.sub(start).normalize());
-  const mark=ray.intersectObjects(vein.children.filter(o=>o.userData.vein),false)[0]?.point;
-  if(!mark)return;
-  const dir=mark.sub(start),gap=dir.length();
-  if(gap<.001)return;
-  const across=new T.Vector3(dir.z,0,-dir.x).normalize();
-  dir.multiplyScalar(hit+(1-hit)*Math.min(.8,.265/gap));
-  dir.addScaledVector(across,([-.079,.096,.012,-.107][i]*draw+.055*pull)*(1-hit));
-  dir.y+=(draw*[.138,.052,.216,.085][i]-.046*pull)*(1-hit);
-  const local=row.g.worldToLocal(start.clone().add(dir));
-  row.g.worldToLocal(start);local.sub(start);
-  const length=local.length(),k=Math.min(1,length/.32);
-  if(k<.01)return;
-  mount.position.copy(start);mount.scale.setScalar(k);
-  mount.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),local.normalize());
-  head.position.z=length/k;head.rotation.z=row.mineClock.cycles*7;
-  const span=head.position.z-.184;
-  slider.scale.y=rail.scale.z=span;
-  slider.position.z=rail.position.z=.064+span/2;
-  mount.visible=info.toolExtended=true;
 }

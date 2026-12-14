@@ -1,12 +1,26 @@
+import {hitSpan} from './impact-art.js';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
+// A fractional windup can end between 50 ms battle steps. Wait at most
+// one step for the simulation to clear the cue or stamp the next strike.
+export function preparing(u,now){
+ const w=u.windup,age=elapsed(now,w?.at);
+ return age>=0&&age<(w?.duration??.18)+.05&&!(u.strike?.at>=w.at&&u.strike.at<=now);
+}
+// Only the local player's plans are visible before action begins.
+export function guarding(u,p,battle){
+ if(p.moving||u.live===false)return false;
+ if(battle?.phase==='command')return u.side===0&&u.order?.kind==='guard';
+ return battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard';
+}
 export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showcase=false,terminal=null}={}){
  const d=name=>durations[name]||0;
  const clip=(name,t)=>({name,time:Math.min(Math.max(0,t),Math.max(0,d(name)-.00001))});
  const active=(name,at)=>{const t=elapsed(now,at);return d(name)>0&&t>=0&&t<d(name)?clip(name,t):null};
  if(terminal)return clip(terminal.name,reduced?d(terminal.name):elapsed(now,terminal.at));
- if(reduced)return clip('idle',0);
+ const watching=!showcase&&guarding(u,p,battle);
+ if(reduced)return watching?clip('guard',d('guard')):clip('idle',0);
  const cues=battle?.skillCues||[];
  const visible=c=>!u.side||showcase||c.id!=='SB02'&&c.effect!=='trap';
  const release=cues.findLast(c=>visible(c)&&c.phase==='release'&&c.at<=now&&c.side===u.side&&
@@ -25,14 +39,34 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  if(dodge)return tagged(dodge,release);
  const critical=u.strike?.result==='predicted'&&(battle?.economy?.tactics?.predicted??1)>1?active('critical',u.strike.at):null;
  const skill=release&&release.effect!=='evade'?active('skill',release.at):null;
- if(skill&&(!critical||release.at>=u.strike.at))return tagged(skill,release);
+ const attack=active('attack',u.strike?.at);
+ const newer=(critical||Number.isInteger(u.strike?.beat))&&u.strike.at<=now&&u.strike.at>release?.at;
+ if(skill&&!newer)return tagged(skill,release);
  if(critical)return critical;
- const hit=active('hit',u.impact?.at),attack=active('attack',u.strike?.at);
+ const ageHit=elapsed(now,u.impact?.at),span=u.impact?.result?hitSpan(u.impact):d('hit');
+ const hit=d('hit')>0&&ageHit>=0&&ageHit<span?clip('hit',d('hit')*ageHit/span):null;
+ // An overlapping hit can bend the upper body without recycling the feet.
+ // Do not leave a strike active once its own recovery clip has ended.
+ if(attack&&u.impact?.result){
+   const overlap=u.impact.at-u.strike.at;
+   const recovery=Math.max(.2,u.strike.duration||.30)*1.22;
+   if(overlap<=0||!p.moving&&(overlap<recovery||u.strike.finishing))return attack;
+ }
+ // Recoil is still layered on the torso during a visible preparation.
+ if(hit&&u.impact?.result&&!p.moving&&preparing(u,now))return clip('idle',0);
+ // Preserve the current footfall when a moving unit takes contact.
+ if(hit&&u.impact?.result&&p.moving&&d('walk'))return clip('walk',now%d('walk'));
  if(hit||attack)return hit||attack;
  const heal=active('heal',u.healedAt);if(heal)return heal;
- const deploy=!showcase&&!p.moving?active('deploy',u.entryAt):null;if(deploy)return deploy;
+ if(!showcase&&!p.moving&&u.stepAt==null){
+   const age=elapsed(now,u.entryAt);
+   // Secondary compression, hinges and recovery use the same battle clock.
+   // An order, strike or hit always takes precedence over the entrance.
+   const duration=u.id?.[0]==='M'?1.19:u.id?.[0]==='U'?1.14:d('deploy');
+   if(d('deploy')&&age>=0&&age<duration&&(!watching||age<.58))return clip('deploy',age);
+ }
  if(p.moving)return clip('walk',now%d('walk'));
- if(!showcase&&battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard'){
+ if(watching){
    const age=Number.isFinite(u.actionAt)?Math.max(0,(battle.time??0)-u.actionAt):d('guard');
    return clip('guard',age);
  }

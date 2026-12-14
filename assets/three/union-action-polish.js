@@ -1,6 +1,14 @@
+import {supportVertices} from './final-pose.js';
+import {contactPose,layerContact,exchangePose} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
+import {restCycle} from './crew-motion.js';
+import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
+import {guarding,preparing} from './elite-motion-events.js';
+import {fitMotion,deliver,braceGuard} from './armament.js';
+import {lifeMotion} from './life-motion.js';
+import {stageBody,finishMotion} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
 const rows={
   "U01": [
@@ -835,56 +843,95 @@ function beat(keys,t){
  return keys.at(-1)[1];
 }
 export function motionMemory(){return {lastStrike:null,index:-1,time:null}}
+// Hold only the attacking rig at its contact pose. The battle, target,
+// commands and nearby actors keep running on their own clocks.
+export function attackBeat(index,elapsed,span,critical,weight=1){
+ const n=index&3;
+ const stop=Math.min(span*.23,(critical?.061:[.027,.014,.033,.045][n])*clamp(weight,.82,1.15));
+ const q=clamp((elapsed-stop)/Math.max(.001,span-stop));
+ const release=critical?.44:[.36,.27,.47,.42][n];
+ // The quick second release and delayed third follow-through read as a phrase.
+ return q<release?.54*(q/release):.54+.46*(q-release)/(1-release);
+}
 export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
  const c=ROSTER_MOTION[id];if(!c)return null;
  const rewind=memory.time!==null&&now<memory.time-1e-7;
- if(rewind){memory.lastStrike=null;memory.index=-1}
+ if(rewind){memory.previousStrike=null;memory.lastStrike=null;memory.index=-1}
  memory.time=now;
  const strike=u.strike,elapsed=age(now,strike?.at);
- if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.lastStrike=strike.at;memory.index=(memory.index+1)%3}
+ if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){
+   memory.previousStrike=strike.interval>0?strike.at-strike.interval:memory.lastStrike;
+   memory.lastStrike=strike.at;
+   memory.index=Number.isInteger(strike.beat)?strike.beat%4:(memory.index+1)%4;
+ }
  const name=motion.name,d=durations[name]||1,progress=clamp(motion.time/d);
- let idx=Math.max(0,memory.index),clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
+ let shift=[0,0],bodyTime=progress;
+ let step=Math.max(0,memory.index),idx=step%3,clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
  const offsets={},set=(k,x,y=0,z=0)=>offsets[k]=[x,y,z];
- const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,effect,rewind});
- if(options.reduced||(options.showcase&&!motion.skillId)){blend=0;ground=false;return result()}
+ const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,shift,effect,rewind});
+ if(options.reduced||(options.showcase&&!motion.skillId&&name!=='hit')){
+   blend=0;ground=false;
+   const plan=result();
+   if(options.reduced&&!options.showcase&&name==='guard'){
+     braceGuard(id,plan,c,0,true);plan.blend=0;plan.ground=true;
+   }
+   return plan;
+ }
+ const style=bodyStyle(u.role);
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
- if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
-   idx=(memory.index+1)%3;variant=c.variants[idx];clip='attack';phase='windup';
-   const q=smooth(wa/wd),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.88*q;
+ // A three-beat weight transfer crosses four authored stances. It changes
+ // recovery and preparation only, never the scheduled instant of contact.
+ const winding=!options.terminal&&['idle','guard','attack','critical'].includes(name)&&preparing(u,now);
+ // A standalone preview can supply preparation and contact separately.
+ // Keep its next pose in sequence when there is no battle stamp to read.
+ const linked=winding&&elapsed>=wa;
+ const next=Number.isInteger(strike?.beat)?(linked?(strike.beat+1)%12:0):(memory.index+1)%4;
+ const count=winding?next:(strike?.beat??step);
+ const accent=strike?.finishing&&!winding?'finish':['plant','check','drive'][count%3];
+ if(winding){
+   step=count%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
+   const anticipation=clamp(wa/wd);
+   const gather=clamp([.47,.31,.57,.64][step]+style.gather+(accent==='drive'?.11:accent==='check'?-.12:0),.13,.86);
+   bodyTime=anticipation<gather?.69*smooth(anticipation/gather):.69+.31*smooth((anticipation-gather)/(1-gather));
+   const q=smooth(bodyTime),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.84*q;
    set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
    set('pelvis',-v[0]*.13*q,-v[1]*.18*q);weight=.83;blend=.075;
  }else if(name==='attack'||name==='critical'){
    variant=c.variants[idx];const critical=name==='critical',k=critical?1.23:1;
-   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22)),q=clamp(elapsed/span);
+   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22));
+   const hold=accent==='finish'?Math.min(.055,span*.16):0;
+   const q=releaseTime(attackBeat(step,Math.max(0,elapsed-hold),span-hold,critical,c.weight),style);
    // Contact pose starts at the real impact timestamp. Subsequent hits
    // restart the next authored variant instead of inventing a new strike.
+   bodyTime=q;
    t=d*lerp(critical?.46:c.contact,1,smooth(q));phase=q<.22?'impact':q<.68?'follow-through':'recover';
    const a=c.beats[idx].map(v=>v*k),v=beat([[0,a],[.24,a.map(n=>n*.63)],[.58,[-a[0]*.18,-a[1]*.2,a[2]*.18,-a[3]*.15]],[1,zero]],q);
    set('chest',v[0],v[1],v[2]);set('pelvis',v[0]*.32,v[1]*.34,-v[2]*.30);set('head',-v[0]*.32,-v[1]*.25);
    set('right_upper_arm',v[3]*c.arms[0],v[1]*.22*c.arms[0],-v[2]*.30*c.arms[0]);
    set('left_upper_arm',-v[3]*c.arms[1]*(id==='U06'||id==='U17'?1:.36),-v[1]*.14*c.arms[1],v[2]*.20*c.arms[1]);
    const knee=Math.abs(v[0])*.30*c.weight;set('right_thigh',-knee);set('left_thigh',-knee*.75);set('right_shin',knee*1.6);set('left_shin',knee*1.3);
-   weight=critical?.80:.84;blend=.045;
+   weight=critical?.80:.84;blend=.035;
  }else if(name==='walk'){
    const step=Math.sin(2*Math.PI*progress),rise=Math.abs(step);
    weight=c.stride;set('chest',c.weight*2.6*rise,step*2.4/c.weight,-step*1.4);set('pelvis',0,step*1.6,step);set('head',-2*rise,-step*1.2);
  }else if(name==='idle'){
-   const a=2*Math.PI*progress,b=c.guard;
-   set('chest',b[0]*.36+Math.sin(a)*1.7,b[1]*.26,b[2]*.30);set('head',-b[0]*.20,Math.sin(a+Number(id.slice(1))*.3)*2.5);set('pelvis',b[0]*.12);weight=.75;
- }else if(name==='guard'){
-   const a=smooth(progress*2.4),b=c.guard;set('chest',b[0]*a,b[1]*a,b[2]*a);set('pelvis',b[0]*.33*a);set('head',-b[0]*.35*a);weight=.68;
+   const rest=restCycle(id,u,now),machine=id[0]==='M';
+   // Decouple the breath from the source loop and suppress organic bob
+   // on mechanical rigs. Keep the lead foot and the stance profile.
+   t=0;bodyTime=0;
+   const a=machine?0:(rest.air-.5)*Math.PI,b=c.guard;
+   set('chest',b[0]*.36+Math.sin(a)*1.7,b[1]*.26,b[2]*.30);set('head',-b[0]*.20,Math.sin(a+b[1]*.07)*2.5);set('pelvis',b[0]*.12);weight=.75;
+
  }else if(name==='hit'){
-   const rx=(u.impact?.sx??u.x)-u.x,rz=(u.impact?.sy??u.y)-u.y;
-   const yaw=Number.isFinite(p.yaw)?p.yaw:0,dx=rx*Math.cos(yaw)-rz*Math.sin(yaw),dz=rx*Math.sin(yaw)+rz*Math.cos(yaw),len=Math.hypot(dx,dz)||1;
-   const force=(1-smooth(progress))/Math.sqrt(c.weight);
-   set('chest',-dz/len*9*force,dx/len*4*force,-dx/len*9*force);set('head',-dz/len*5*force,0,-dx/len*4*force);set('pelvis',-dz/len*3*force,0,-dx/len*2*force);weight=.6;blend=.04;
+   // Build recoil from the bind pose, without a second generic stagger.
+   weight=0;blend=.022;
  }else if(name==='cast'||name==='skill'||name==='dodge'&&motion.skillId){
    const casting=name==='cast';
    effect=motion.effect||c.skill;
-   variant=poseSkill(motion.skillId,casting,progress,c,set);
+   variant=poseSkill(motion.skillId,casting,progress,c,set,v=>{shift=v});
    if(variant){
      phase=casting?'gather':progress<.18?'release':progress<.56?'follow-through':'recover';
-     weight=name==='dodge'?.94:.61;blend=casting?.045:.038;
+     weight=0;blend=casting?.034:.026;
    }else {
      const amount=casting?smooth(progress):1-smooth(progress);
      set('chest',(casting?-4:8)*amount,7*amount);
@@ -897,18 +944,35 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    const a=Math.sin(Math.PI*progress);set('chest',name==='deploy'?4*c.weight*a:name==='heal'?-3*a:2*a);weight=.92;blend=name==='deploy'?0:.08;
  }
  // Distinguish the new front line from the two-handed sighting stance.
- if(id==='U14'&&(phase==='guard'||phase==='idle')){
+ if(id==='U14'&&phase==='idle'){
    const [x,y,z]=offsets.chest;
    set('chest',x+3,y-8,z-3); // Keep both hands attached to the joined model.
  }
- if(id==='U18'&&(phase==='guard'||phase==='idle')){
-   const strength=name==='guard'?1:.43;
+ if(id==='U18'&&phase==='idle'){
+   const strength=.43;
    set('left_upper_arm',-20*strength,-9*strength,7*strength);
    set('left_forearm',-17*strength,0,4*strength);
  }
- if(id==='U13'&&phase==='guard')set('right_upper_arm',-17,5,-3);
  if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
- return result();
+ const plan=result();
+ if(!motion.skillId&&phase!=='guard')stageBody(id,c,plan,bodyTime,name==='critical');
+ fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step);
+ if(!options.showcase&&!options.terminal&&(phase==='guard'||(
+    ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
+   braceGuard(id,plan,c,now);
+ }
+ if(phase==='idle')plan.rest=restCycle(id,u,now);
+ finishMotion(id,plan,motion,bodyTime,now);
+ lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,motion.startedAt==null?options:{...options,releasedAt:motion.startedAt});
+ if(!options.terminal&&!motion.skillId){
+   if(plan.delivery?.attack)plan.rhythm=accent;
+   exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
+   transfer(plan,u,style);
+ }
+ if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
+   layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
+ }
+ return plan;
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
 const footIndexCache=new WeakMap();
@@ -926,16 +990,27 @@ export function makePoseRig(T,scene,motions,id){
    });samplers.set(name,tracks);
  }
  const feet=[];
- scene.traverse(m=>{if(!m.isSkinnedMesh)return;let ids=footIndexCache.get(m.geometry);
-   if(!ids){const p=m.geometry.attributes.position,low=[];for(let j=0;j<p.count;j++)if(p.getY(j)<.16)low.push(j);
-     const step=Math.max(1,Math.ceil(low.length/96));ids=low.filter((_,i)=>i%step===0);footIndexCache.set(m.geometry,ids)}
-   feet.push({mesh:m,ids})});
+ scene.traverse(m=>{if(!m.isSkinnedMesh)return;let sample=footIndexCache.get(m.geometry);
+   if(!sample){
+     // A long staff, a shield edge or a hem can sit below a crouching boot.
+     // Only vertices bound to the feet can raise a braced unit off the ground.
+     const {position:p,skinIndex:bones,skinWeight:weights}=m.geometry.attributes;
+     const low=[],boots=[],isFoot=m.skeleton.bones.map(b=>b.name.endsWith('_foot'));
+     for(let j=0;j<p.count;j++)if(p.getY(j)<.16){
+       low.push(j);
+       for(let k=4*j;k<4*j+4;k++)if(isFoot[bones.array[k]]&&weights.array[k]>.65){boots.push(j);break}
+     }
+     const stride=(a,n=96)=>{const step=Math.max(1,Math.ceil(a.length/n));return a.filter((_,i)=>i%step===0)};
+     sample={support:supportVertices(m.geometry,m.skeleton.bones),ids:stride(low),landing:id[0]==='M'?stride(low,384):null,soles:stride(boots.length?boots:low)};
+     footIndexCache.set(m.geometry,sample);
+   }
+   feet.push({mesh:m,...sample})});
  return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
 }
 function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
-function floorOf(row,r){
+function floorOf(row,r,planted=false,landing=false,fall=false){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
- for(const {mesh,ids} of r.feet)for(const j of ids){
+ for(const {mesh,ids,soles,landing:contact,support} of r.feet)for(const j of fall?support:landing&&contact?contact:planted?soles:ids){
    mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
  }
  return y;
@@ -943,30 +1018,81 @@ function floorOf(row,r){
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
+ // A short, local advance closes the gap between two adjacent models.
+ // Blend it with the pelvis, so an interrupt never teleports the rear foot.
  const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
- if(rewind||options.reduced||options.showcase||options.terminal)r.transition=null;
- else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
- r.key=key;r.time=now;
+ if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
+ if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
+ if(rewind||options.reduced||options.showcase)r.transition=null;
+ else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,planted:r.planted,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
+ r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
  for(const tr of r.samplers.get(plan.clip)||[]){const v=tr.sample.evaluate(Math.max(0,plan.t));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize()}
- const baseline=plan.ground?floorOf(row,r):null;
+ // Dedicated skill poses own their neutral frame, including the pelvis.
+ const hip=r.nodes.get('pelvis');
+ if(plan.weight===0)hip.position.copy(r.rest.get('pelvis').p);
+ const baseline=plan.ground?(plan.weight===0?0:floorOf(row,r)):null;
  for(const [k,b] of r.nodes){
    const a=r.rest.get(k);
    if(plan.weight!==1){r.delta.copy(a.q).invert().multiply(b.quaternion).normalize();b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));b.quaternion.normalize()}
    const v=plan.offsets[k];if(v){r.euler.set(v[0]*Math.PI/180,v[1]*Math.PI/180,v[2]*Math.PI/180,'XYZ');r.delta.setFromEuler(r.euler);b.quaternion.multiply(r.delta).normalize()}
  }
+ if(plan.linked){
+   const {limb,pose,amount}=plan.linked;
+   for(const [i,part] of ['upper_arm','forearm','hand'].entries()){
+     const b=r.nodes.get(limb+'_'+part);
+     r.euler.setFromQuaternion(b.quaternion,'XYZ');
+     r.euler.x=lerp(r.euler.x,pose[i]*Math.PI/180,amount);
+     b.quaternion.setFromEuler(r.euler);
+   }
+ }
+ if(plan.rest&&r.id[0]!=='M'){
+   const {air,late}=plan.rest;
+   const chest=r.nodes.get('chest');
+   chest.position.y+=.011*air;
+   chest.scale.x*=1+.012*air;chest.scale.z*=1+.024*air;
+   for(const l of ['left_','right_'])r.nodes.get(l+'upper_arm').position.y+=.006*late;
+ }
+ hip.position.x+=plan.shift[0];hip.position.z+=plan.shift[1];
+ const v=plan.delivery;
+ if(plan.balance)hip.position.z+=plan.balance.travel;
+ deliver(T,r,v,plan.balance);
  let blend=1;
- if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact')blend=Math.max(.80,blend);
-   for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.copy(a.q.clone().slerp(b.quaternion,blend));b.position.copy(a.p.clone().lerp(b.position,blend));b.scale.copy(a.s.clone().lerp(b.scale,blend))}
+ if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
+   for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.slerp(a.q,1-blend);b.position.lerp(a.p,1-blend);b.scale.lerp(a.s,1-blend)}
    if(blend>=1)r.transition=null;
  }
  let correction=0;
- if(plan.ground&&Number.isFinite(baseline)){
-   const y=floorOf(row,r);if(Number.isFinite(y)){correction=clamp(baseline-y,-.17,.17);r.nodes.get('pelvis').position.y+=correction}
+ if(plan.collapse){
+   const low=floorOf(row,r,false,false,true);
+   if(Number.isFinite(low)){
+     const settle=smooth((motion.time-.025)/.095);
+     // A boot or a long hem can point below a seated pelvis. Seat the
+     // trunk before allowing a trailing tip to raise the whole silhouette.
+     const cap=plan.collapse==='kneel'||plan.collapse==='shutdown'?.235:.135;
+     const ceiling=lerp(.52,cap,plan.settle);
+     correction=clamp(Math.min(.003-low,ceiling-hip.position.y),-.49,.13)*settle;
+     hip.position.y+=correction;
+   }
+ }else if(plan.ground&&Number.isFinite(baseline)){
+   const folding=plan.delivery?.fold!=null;
+   const y=floorOf(row,r,r.planted||r.transition?.planted||!!v?.attack,folding);
+   if(Number.isFinite(y)){
+     const travel=folding?.46:.17;
+     correction=clamp(baseline-y,-travel,travel);
+     hip.position.y+=correction;
+   }
  }
  updateWorld(row);
+ const shadow=row.external.shadow;
+ if(shadow){
+   const origin=r.rest.get('pelvis').p;
+   shadow.scale.set(1+(plan.settle||0)*.38,1+(plan.settle||0)*.52,1);
+   shadow.position.z=.76*(hip.position.z-origin.z);
+   shadow.position.x=.76*(hip.position.x-origin.x);
+ }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,balance:plan.balance,focus:plan.focus,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

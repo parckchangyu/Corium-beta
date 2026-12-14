@@ -281,7 +281,7 @@ cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
-  audio('deploy',cp);queueMotionCue(.45,'landing',cp,side,'deploy');
+  audio('deploy',cp);queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');
   if(side===0){hidePanels();toast(cp.name+' 출격');updateHUD()}
   return true;
 }
@@ -513,7 +513,7 @@ function withdrawElite(side,cp){
   cp.removedAt=cp.boardAt=state.elapsed;
   state.formationDirty=true;state.boarders.push(cp);state.hatchAt[side]=state.elapsed;
   state.castQueue=state.castQueue.filter(r=>r.unit!==cp&&r.target!==cp);
-  audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);
+  audio('return/'+cp.faction,cp);queueMotionCue(.53,'boarding',cp,side);
   return true;
 }
 // Individual regions can be entered in any order. Only the AI-controlled
@@ -1357,12 +1357,23 @@ function weaponCue(source,fallback,guard=false){
   const type=source.id&&typeof EliteWeapons!=='undefined'&&EliteWeapons.type(source.id);
   return type?(guard?'guard/':'weapon/')+type:guard?(fallback==='slash'?'guardBlade':'guardShot'):fallback;
 }
+// Presentation history only. Do not include cadence in saves or game stats.
+const contactHistory=new WeakMap();
 function animateStrike(source,target,counter=false,aim=null,result=null,spread=false) {
   const now=state.elapsed, kind=source.attack_type || '사격';
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
   const a=CombatArt.position(source,now),b=aim||CombatArt.position(target,now);
-  if(!spread||source.strike?.at!==now)source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result};
+  if(!spread||source.strike?.at!==now){
+    // Stamp the public strike once. A dropped render frame or a second
+    // recipient of the same hit cannot advance the animation sequence.
+    const prev=source.strike,gap=now-prev?.at;
+    // Slow attacks still rotate through all stances. Only recovery uses
+    // the elapsed interval to decide how much momentum carries over.
+    const beat=gap===0?prev.beat:gap>0?((prev.beat||0)+1)%12:0;
+    source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result,
+      beat:beat??0,interval:gap===0?prev.interval:gap>0?gap:null};
+  }
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
@@ -1375,11 +1386,15 @@ function leaveBody(unit,source) {
   unit.fell=true;
   const pos=CombatArt.position(unit,state.elapsed),from=CombatArt.position(source,state.elapsed);
   state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,
+    lastHit:unit.impact?.at===state.elapsed?{...unit.impact}:null,serial:unit.serial,
     duration:unit.id?4.2:3.2,hold:unit.id?2.05:1.4,id:unit.id,side:unit.side,
     role:unit.role,attack_type:unit.attack_type,faction:factionOf(unit),
     variant:unit.variant,lane:unit.id?null:(unit.lane??unit.variant)});
   vfx('death',pos.x,pos.y,unit.side);
-  queueMotionCue(.38,'fall',pos,unit.side);
+  if(unit.id){
+    audio('finish/'+factionOf(unit),pos);
+    queueMotionCue(.50,'settle/'+factionOf(unit),pos,unit.side);
+  }else queueMotionCue(.23,'fall/'+factionOf(unit),pos,unit.side);
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
@@ -1441,6 +1456,22 @@ function settleHits(hits){
         // Same-tick crossfire may contain several different outcomes.
         const parts=receipt.parts??={};
         parts[kind]=(parts[kind]||0)+actual;
+        // Keep the resolved category, even for a fatal hit. A secondary
+        // splash or a trooper hit never inherits a prediction bonus.
+        const contacts=receipt.contacts??={};
+        let beat=contactHistory.get(target);
+        if(!beat||beat.at!==receipt.at){
+          beat={at:receipt.at,take:beat&&beat.at<receipt.at?(beat.take+1)%4:0};
+          contactHistory.set(target,beat);
+        }
+        const rank={intercept:1,graze:2,hit:3,predicted:4};
+        if(!contacts[kind]||contacts[kind].loss<actual){
+          const pos=CombatArt.position(hit.source,state.elapsed);
+          contacts[kind]={at:receipt.at,take:beat.take,result:kind,sx:pos.x,sy:pos.y,x:receipt.x,y:receipt.y,
+            lane:target.id?null:(target.lane??target.variant),loss:actual};
+        }
+        // All parts keep their VFX. One body plays the strongest reaction.
+        target.impact=Object.values(contacts).reduce((a,b)=>rank[b.result]>rank[a.result]?b:a);
       }
       if(lost>0&&!hit.steelwing){RolePassives.confirmed(hit,actual);SeasonActives.confirmed(hit,actual)}
     }
@@ -1453,7 +1484,7 @@ function settleHits(hits){
       else if(receipt.critical)delete receipt.critical;
       receipt.amount+=directLoss;
     }
-    if(lost>0&&target.id)audio(berthProtection(target)?'armorHit':'contact',target);
+    if(lost>0&&target.id)audio(berthProtection(target)?'armorHit':'receive/'+(target.impact?.at===state.elapsed?target.impact.result||'hit':'hit'),target);
     if(lost>0&&state.tacticalStats&&state.phase==='action'){
       state.tacticalStats.damage+=lost;
   if(state.tacticalStats){for(const h of group)if(h.source.id&&h.source.side!==target.side)state.tacticalStats.sides[h.source.side].damage[state.round<=5?0:state.round<=15?1:2]+=lost*h.damage/damage;}
@@ -1469,6 +1500,10 @@ function settleHits(hits){
     target.removedAt=state.elapsed;
   if(state.tacticalStats){const a=state.tacticalStats.sides;if(target.id)a[target.side].deaths++;else if(source.side!==target.side)a[source.side].crewKills++;}
 
+    // Only prolong a pose for a resolved direct strike by this attacker.
+    if(target.id&&source.id&&source.strike?.at===state.elapsed&&
+       group.some(h=>h.source===source&&h.damage>0&&!h.spread&&!h.skill&&!h.steelwing&&!h.protecting))
+      source.strike.finishing=true;
     leaveBody(target,source);
     if(state.report)state.report[target.side?'kills':'losses']++;
     const skillKill=group.find(h=>h.source===source&&h.skill&&h.damage>0);
@@ -2130,6 +2165,8 @@ if(!globalThis.CORIUM_SKILL_PREVIEW){
 // joins, neither release can fall through to a tap or a targeted skill.
 const fingers=new Map();
 let gesture=null;
+// Keep pointer ownership inside the input block, including captured touches.
+globalThis.CoriumFieldBusy=()=>!!(down||gesture||fingers.size||pointer.active||selection?.mode||selectedTag||(popup&&state?.phase!=='command'));
 function clearFieldContact(){
   down=null;pointer.active=false;pointer.preview=null;
 }
@@ -2468,8 +2505,16 @@ const CaptainOrders=(()=>{
     return null;
   }
   function cue(u,detail,tiles=[]){
-    state.ultimateCues.push({at:state.elapsed,side:u.side,faction:u.faction,detail,tiles,x:u.x,y:u.y});
-    audio(u.faction==='union'?'arming':'skill',u);
+    const rival=u.faction==='black_comet'?state.captains.find(v=>v.live&&v.side!==u.side):null;
+    state.ultimateCues.push({at:state.elapsed,side:u.side,faction:u.faction,detail,tiles,x:u.x,y:u.y,
+      owner:u.id,caster:u.deployment,bank:rival?{x:rival.x,y:rival.y}:null});
+    audio('ultimate/'+u.faction,u);
+    // The extra beat is positional and runs on the pausable game clock.
+    if(typeof queueMotionCue==='function'&&state.motionCues){
+      const [delay,tag]=({union:[1.12,'flyby'],black_comet:[.37,'crush'],astra:[.58,'gate'],monarch:[.495,'lock']})[u.faction];
+      const point=u.faction==='union'?tiles[0]:u.faction==='black_comet'?rival:u;
+      queueMotionCue(delay,'ultimate/'+tag,{x:point?.x??u.x,y:point?.y??u.y},u.side);
+    }
   }
   function recall(side){
     const victims=state.captains.filter(v=>v.live&&v.side===side);
@@ -2484,7 +2529,7 @@ const CaptainOrders=(()=>{
       const hand=side?state.enemyHand:state.hand,lib=side?state.enemyLibrary:state.library;
       if(hand.length>=3)lib.unshift(hand.shift());
       hand.push(u.id);
-      Object.assign(u,{live:false,removedAt:state.elapsed,boardAt:state.elapsed,route:[],order:null,
+      Object.assign(u,{live:false,recalledAt:state.elapsed,removedAt:state.elapsed,boardAt:state.elapsed,route:[],order:null,
         commands:[],mode:null,windup:null,moving:false,ultimatePlan:null,skillTargets:{},exchangeLeader:null});
       state.boarders.push(u);
     }
@@ -2498,7 +2543,7 @@ const CaptainOrders=(()=>{
         stepAt:null,workRate:0,returnedRound:state.round,strike:null});
       delete t.chippedAt;
     }
-    return points;
+    return points.map((m,j)=>({...m,to:{x:docks[j%docks.length].x,y:docks[j%docks.length].y}}));
   }
   function issue(u,p){
     if(!available(u))return false;
@@ -2537,7 +2582,7 @@ const CaptainOrders=(()=>{
     }));
     if(hits.length)settleHits(hits);
     for(const p of tiles)vfx('hit',p.x,p.y,source.side);
-    audio('blast',tiles[0]);
+    audio('ultimate/impact',tiles[0]);
   }
   function tick(){
     if(!state.wings)return;

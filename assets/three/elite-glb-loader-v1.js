@@ -1,3 +1,4 @@
+import {isolateFootWeights} from './elite-performance.js';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
 import {crewEntries,poseCrew,crewReaction} from './crew-motion.js';
 import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
@@ -6,7 +7,7 @@ import {createUnitArt} from './unit-art-v1313.js?v=1401';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?v=roster4';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?v=performance1';
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){
@@ -42,7 +43,8 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(v4&&(m.style!==manifest.style||m.bones!==15))throw Error('Mismatched V4 model '+m.id);
    entries.set(m.id,m);
  }
- const host=globalThis.frameElement?globalThis.parent:globalThis,bytesCache=host.coriumModelDownloads??=new Map();
+ // Never retain a child frame's fetch promises in the persistent player.
+ const bytesCache=globalThis.coriumModelDownloads??=new Map();
  const geometry=new T.PlaneGeometry(.60,.60);geometry.rotateX(-Math.PI/2);
  const shadowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;void main(){float a=1.-smoothstep(.08,.50,length(q-.5));gl_FragColor=vec4(.025,.033,.045,a*.30);}'});
  function releaseAsset(a){
@@ -56,8 +58,9 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    const rec={status:'loading',asset:null,error:null};records.set(id,rec);
    rec.promise=(async()=>{
      const url=new URL(spec.file,root);url.searchParams.set('sha',spec.sha256);
-     if(!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
-     const shared=await bytesCache.get(url.href);
+     const parentCopy=globalThis.frameElement&&globalThis.parent.coriumModelDownloads?.get(url.href);
+     if(!parentCopy&&!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
+     const shared=await (parentCopy||bytesCache.get(url.href));
      // The skill book is a different JS realm. GLTFLoader checks instanceof
      // ArrayBuffer, so parent-realm buffers must be copied into this realm.
      const bytes=shared instanceof ArrayBuffer?shared.slice(0):new Uint8Array(shared).slice().buffer;
@@ -68,6 +71,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
        if(!meshes.length||!a.scene.getObjectByName(spec.headBone)||CLIPS.some(n=>!motions.has(n)||motions.get(n).duration<=0))throw Error('Rig/clip mismatch '+id);
        a.scene.updateMatrixWorld(true);const b=new T.Box3().setFromObject(a.scene,true),size=b.getSize(new T.Vector3());
        if(!Number.isFinite(size.y)||Math.abs(b.min.y)>.04||Math.abs(size.y-spec.height)>.04)throw Error('Normalized bounds '+id);
+       if(v4)for(const g of new Set(meshes.map(m=>m.geometry)))isolateFootWeights(g);
        if(ended){releaseAsset(a);return null;}rec.asset=a;rec.motions=motions;rec.status='ready';return rec;
      }catch(e){releaseAsset(a);throw e;}
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
@@ -83,7 +87,31 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    for(const child of [...row.body.children])if(child!==row.cargo)row.body.remove(child);
    row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
    const shadow=new T.Mesh(geometry,shadowMat);shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
-   row.external={scene,skins,shadow,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   // A screen-door fade keeps the low-resolution depth buffer accurate.
+   // Compile it with the rig so the first elimination has no shader stall.
+   // Never edit the cached GLB material or another deployment's uniforms.
+   const dissolve={value:0},materials=new Map();
+   function owned(src){
+     if(materials.has(src))return materials.get(src);
+     const m=src.clone();
+     m.onBeforeCompile=shader=>{
+       shader.uniforms.collapseFade=dissolve;
+       shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
+         '#include <alphatest_fragment>',
+         `#include <alphatest_fragment>
+          if(collapseFade>0.0){
+            vec2 cell=floor(gl_FragCoord.xy);
+            float threshold=fract(52.982 * fract(dot(cell,vec2(.06711056,.00583715))));
+            if(threshold<collapseFade)discard;
+          }`);
+     };
+     materials.set(src,m);
+     return m;
+   }
+   if(!row.art.trooper)scene.traverse(x=>{
+     if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
+   });
+   row.external={scene,skins,shadow,dissolve,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
@@ -113,8 +141,9 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    const decorate=source=>{
      if(materials.has(source))return materials.get(source);
      const m=source.clone();
-     m.customProgramCacheKey=()=> 'corium-promotion-v1';
+     m.customProgramCacheKey=()=> 'corium-promotion-fade-v1';
      m.onBeforeCompile=shader=>{
+       source.onBeforeCompile(shader);
        shader.uniforms.houseColor={value:accent};
        shader.fragmentShader='uniform vec3 houseColor;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
          #include <map_fragment>
@@ -153,21 +182,27 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
    if(row.art.trooper){
-     poseCrew(row,u,p,time,reduced,terminal,pose);
+     poseCrew(row,u,p,time,reduced,terminal,pose,row.mineClock);
      row.outline.visible=!terminal&&!showcase;
      row.awaitingExternal=false;row.g.visible=true;
      return;
    }
    if(u.promoted&&!row.external.regalia)dressUniform(row,u.id);
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
+   const age=terminal?.name==='death'&&!reduced?time-terminal.at:0;
+   const out=Math.min(1,Math.max(0,(age-.84)/.34));
+   row.external.dissolve.value=out*out*(3-2*out);
    if(!applyPolishedPose(T,row,u,p,time,battle,motion,{reduced,showcase,terminal}))pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
+   if(out>0)row.external.shadow.scale.multiplyScalar(1-row.external.dissolve.value);
    // Reveal only after the approved mesh has its current authoritative pose.
    row.awaitingExternal=false;row.g.visible=true;
  }
  function disposeRow(row){
    row._retired=true;if(!row.external)return base.disposeRow?.(row);
    row.external.regalia?.forEach(material=>material.dispose());
-   const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();x.shadow.removeFromParent();row.external=null;
+   const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();
+   for(const material of x.materials.values())material.dispose();
+   x.shadow.removeFromParent();row.external=null;
  }
  function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}
  function info(){return [...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}

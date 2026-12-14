@@ -1,43 +1,82 @@
-// Presentation only. Each skill uses a hand-authored gather, release and
-// follow-through pose. Angles in degrees: pitch, twist, lean, main & off-hand
-// reach, shoulder spread, knee bend, head pitch. Preserve fused grips via arms.
+// Pitch, yaw, bank, main/off shoulder, spread, leg load, head tilt.
+// The visual phrases are sampled on the real cast/release clocks. A cue
+// never schedules a second attack. All seven common actions use one rig-space
+// score regardless of faction, with grip locks for welded props.
 export const SKILL_POSES=Object.freeze({
- C01:['hammer-drop',.28,[-12,-16, 5,-33,-11, 6, 6,-6],[16, 16,-8,-12,-13, 2,16,-4],[10,11,-4, 5, -5, 1,10,-6]],
- C03:['low-launch',.32,[18,-12,4,17,-17,4,17,-9],[16,11,-6,23,-24,7,9,-10],[4,7,-4,9,-8,9,11,-3]],
- C04:['shoulder-check',.25,[12,17,-7,-14,11,3,15,-4],[-3,-18,6,-30,-22,7,11,5],[6,-12,3,-18,-12,10,6,-1]],
- C05:['cinch',.35,[-4,-11,2,-14,-11,22,4,1],[6,9,-4,-29,-26,-4,8,-3],[-3,-5,3,-11,-12,-6,3,0]],
- C07:['unfold',.43,[9,4,-3,-9,-10,-6,11,4],[-8,-4,2,-27,-30,23,4,-7],[-3,-2,1,-19,-21,17,6,-2]],
- C08:['rally',.26,[5,11,-5,0,-16,3,8,6],[-13,-7,6,-48,-7,11,1,-10],[-6,-4,2,-34,6,14,4,-4]],
- C09:['slip-step',.48,[7,0,0,4,0,3,8,0],[16,-21,14,14,-17,5,16,-8],[9,13,-8,-19,15,12,11,-6]],
- FU01:['sight-lock',.45,[1,-14,5,-16,-9,0,5,-1],[5,8,-2,-35,-10,1,5,-3],[4,6,-1,-27,-5,1,4,-2]],
- FU02:['brace-formation',.55,[10,-7,0,-17,-11,-4,12,4],[6,0,0,-12,-12,25,16,-4],[4,0,0,-8,-8,21,12,-2]],
- FB01:['winch',.37,[5,-19,7,17,-24,8,10,-4],[12,17,-6,-32,-18,2,12,-5],[-14,-16,7,22,11,6,14,3]],
- FB02:['deck-toss',.30,[-9,-22,12,30,-24,13,11,-8],[15,21,-11,-40,15,7,13,-6],[11,17,-8,-13,11,6,10,2]],
- FA01:['sow',.56,[11,17,-7,8,-16,3,12,7],[-6,-12,4,-23,-28,17,4,-8],[-4,-5,2,-15,-24,23,2,-5]],
- FA02:['raise-roots',.40,[19,0,0,7,7,8,18,9],[-11,0,0,-42,-42,10,3,-10],[-6,0,0,-32,-32,14,2,-6]],
- SU01:['sky-command',.22,[-7,-6,3,-48,-7,9,4,-10],[10,12,-4,-25,-13,3,10,-2],[8,8,-2,-12,-7,4,7,2]],
- SU02:['recall',.40,[3,16,-3,-27,-9,13,6,0],[-5,-11,5,-17,-34,-4,8,-3],[6,-5,4,-6,-16,-5,8,4]],
- SB01:['engine-kick',.33,[16,5,7,-14,-18,-4,14,10],[-16,-7,-6,18,17,25,6,-12],[10,9,3,-6,5,17,11,-3]],
- SB02:['set-snare',.47,[12,-14,6,8,-11,6,16,9],[17,14,-8,-16,-6,2,19,5],[8,10,-5,-7,3,8,14,2]],
- SA01:['draw-breath',.50,[12,6,-2,-28,-19,14,9,3],[-8,-9,2,-24,-27,-5,4,-6],[-12,-3,2,-7,-8,-5,3,-8]],
- SA02:['cross-weave',.45,[3,-23,-9,-20,12,18,7,-2],[-5,24,9,7,-27,-3,8,1],[2,12,6,-14,-12,20,6,-2]]
+ C01:['hammer-drop',.22,[-16,-26, 10,-126,-58, 15,32,-8],[21, 17,-10,-104,-29, 10,32,-14],[28, 26,-8,-45, 7, 8,25,-15]],
+ C03:['low-launch',.29,[ 24,-20,  6, 30,-53, 10,34,-15],[26, 13, -9, 32,-56,13,16,-15],[12,-18,  8,-43, 13, 9,25, -7]],
+ C04:['shoulder-check',.19,[14, 33, -8,-24,-37,-10,31,-6],[16,-31, 9,-42,-70,12,21,-11],[6,-21,6,-25,-40,21,26,-5]],
+ C05:['cinch',.37,[-6,-17,3,-41,-45, 50, 9, -4],[13,11,-5,-61,-64,-19,23,-8],[-16,-8, 4, -8,-12, -5,28, 8]],
+ C07:['unfold',.44,[16, 6, -5,-33,-37,-21,32,8],[-11,-4, 2,-53,-56,52, 7,-9],[-4,-2,1,-26,-31,39,14,-4]],
+ C08:['rally',.27,[18, 16,-8,14,-13, 5,34,10],[-18,-14, 7,-115, 11,18,4,-13],[-8,-8,6,-70,16,28,12,-6]],
+ C09:['slip-step',.42,[0,0,0,0,0,0,0,0],[22,-34,23,21,-41,8,30,-15],[10,23,-16,-41,24,19,20,-8]],
+ FU01:['sight-lock',.40,[ 6,-23,7,-26,-51,-9,18,-5],[10,-5,2,-83,-18,3,19,-7],[5,9,-3,-57,-8,7,16,-4]],
+ FU02:['brace-formation',.48,[14, 0,0,-34,-31,-15,34,5],[10,0,0,-12,-12,54,29,-6],[5,0,0,-8,-8,32,24,-4]],
+ FB01:['winch',.39,[6,-32,11,27,-46,10,18,-7],[21,21,-15,-79,18,7,14,-12],[-22,-31,10,15,-36,13,31,11]],
+ FB02:['deck-toss',.29,[-15,-37,17,48,-48,25,23,-9],[24,29,-13,-68,18,8,15,-13],[22,34,-6,-14,19,7,18,-12]],
+ FA01:['sow',.54,[19,24,-13,8,-29,4,25,9],[-10,-17,7,-48,-52,32,7,-11],[-6,-21,9,-21,-25,46,11,-7]],
+ FA02:['raise-roots',.39,[28,0,0,-8,-8,8,32,16],[-18,0,0,-99,-99,16,5,-15],[-8,0,0,-58,-58,31,10,-9]],
+ SU01:['sky-command',.23,[-11,-12,5,-120,-12,12,6,-15],[14,21,-12,-62,9,8,23,-9],[10,17,-4,-15,0,7,14,-7]],
+ SU02:['recall',.44,[6,23,-6,-44,-16,24,9,1],[-9,-19,8,-10,-69,10,20,6],[11,-12,3,-28,-36,-14,24,-5]],
+ SB01:['engine-kick',.30,[23,9,7,-12,-23,-7,29,12],[-23,-13,-8,26,28,39,7,-14],[17,13,9,-12,12,25,28,-11]],
+ SB02:['set-snare',.46,[16,-23,10,12,-29,6,29,14],[29,14,-12,-30,-13,7,36,14],[13,9,2,-8,9,9,25,-7]],
+ SA01:['draw-breath',.47,[16,11,-5,-49,-53,15,16,8],[-13,-12,5,-40,-45,-12,11,-9],[-18,-5,4,-9,-11,-6,6,-12]],
+ SA02:['cross-weave',.43,[5,-38,-14,-42,17,32,13,6],[-8,36,12,16,-48,-6,9,-8],[5,22,7,-19,-32,27,18,-4]],
+ FM01:['plant-standard',.30,[-10,-18,6,-108,-30,6,12,-14],[19,9,-9,-29,-38,11,31,-8],[10,4,0,-28,-16,6,23,-8]],
+ FM02:['successor-drive',.33,[23,22,-7,-34,26,8,35,-12],[21,-18,6,-74,16,6,17,-14],[9,11,-3,-28,-18,16,29,-7]],
+ SM01:['oath-salute',.48,[9,13,-3,-22,-31,-17,23,11],[-4,-16,3,-21,-71,21,13,-5],[4,-13,1,-17,-43,9,18,-2]],
+ SM02:['toll',.31,[-14,0,0,-81,-81,32,10,-12],[22,0,0,-36,-36,-14,35,7],[11,0,0,7,7,38,24,-8]]
 });
-export function poseSkill(key,casting,t,c,set){
+// Sagittal travel in cm, lateral cut in cm and front shin angle at the three beats.
+const base={
+ C01:[[-6,-3,-9],[10,3,19],[6,4,14]],C03:[[-5,-2,-10],[10,1,16],[3,-1,-12]],
+ C04:[[-6,4,-12],[11,-3,18],[4,-1,11]],C05:[[3,0,8],[7,1,16],[-7,-2,-11]],
+ C07:[[-2,0,2],[1,0,0],[0,0,0]],C08:[[-4,-2,-7],[3,2,8],[1,1,6]],
+ C09:[[0,0,0],[-5,5,17],[2,-5,-14]],
+ FU01:[[0,-3,5],[4,2,8],[2,2,7]],FU02:[[0,0,1],[-2,0,1],[-1,0,0]],
+ FB01:[[-5,-4,-8],[9,4,18],[-9,-3,-13]],FB02:[[-7,-3,-9],[8,4,16],[4,3,11]],
+ FA01:[[3,4,8],[0,-2,1],[-1,-4,-5]],FA02:[[5,0,0],[-3,0,0],[0,0,0]],
+ SU01:[[-3,2,-5],[6,-1,12],[3,0,8]],SU02:[[2,3,7],[-5,-2,-8],[4,0,9]],
+ SB01:[[3,2,5],[-6,-3,-9],[5,3,10]],SB02:[[4,-3,12],[8,3,15],[2,0,6]],
+ SA01:[[6,0,9],[-5,-2,-8],[-3,0,-5]],SA02:[[1,-5,-8],[1,5,11],[0,2,5]],
+ FM01:[[-4,-1,-6],[6,2,13],[3,0,7]],FM02:[[-6,3,-12],[10,-3,19],[3,0,-8]],
+ SM01:[[-2,0,-4],[2,-2,6],[0,0,4]],SM02:[[-3,0,0],[5,0,1],[2,0,0]]
+};
+const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+const lerp=(a,b,t)=>a+(b-a)*ease(t);
+export function poseSkill(key,casting,t,c,set,shift=()=>{}){
  const data=SKILL_POSES[key];
  if(!data)return null;
  const [style,peak,load,fire,follow]=data;
- const smooth=v=>v*v*(3-2*v),q=casting?smooth(t):t<peak?smooth(t/peak):smooth((t-peak)/(1-peak));
- const v=casting?load.map(x=>x*q):t<peak?fire.map((x,i)=>x+(follow[i]-x)*q):follow.map(x=>x*(1-q));
- const [pitch,yaw,lean,main,off,spread,knee,nod]=v,kg=Math.sqrt(c.weight);
- const twist=yaw/kg;
- set('pelvis',pitch*.27,twist*.29,-lean*.26);
- set('chest',pitch/kg,twist,lean);
- set('head',nod,-twist*.38,-lean*.28);
- for(const [side,reach,sign,grip] of [['right',main,1,c.arms[0]],['left',off,-1,c.arms[1]]]){
-   set(side+'_upper_arm',reach*grip,twist*.23*grip,sign*spread*grip);
-   set(side+'_forearm',Math.min(0,reach*.37)*grip);
-   const bend=knee*(.78+sign*lean*.012);
-   set(side+'_thigh',-bend);set(side+'_shin',bend*1.55);set(side+'_foot',-bend*.55);
+ // Hips initiate the load. The shoulders pass through it, then wrists finish
+ // the phrase. Contact is read directly from the release, even at low FPS.
+ function track(a,b,d,lag=0){
+   if(casting){
+     const q=(t-lag)/(1-lag);
+     return q<.78?lerp(0,a,q/.78):lerp(a,b,.83*(q-.78)/.22);
+   }
+   const p=peak+lag*.46;
+   if(t<=p)return lerp(b,d,(t-.045)/(p-.045));
+   const arrest=p+(1-p)*.72;
+   return t<arrest?lerp(d,-.09*d,(t-p)/(arrest-p)):lerp(-.09*d,0,(t-arrest)/(1-arrest));
+ }
+ const [pitch,yaw,bank,right,left,spread,bend,nod]=load.map((v,i)=>track(v,fire[i],follow[i],[.03,.03,.04,.09,.09,.10,0,.13][i]));
+ const [z,x,step]=base[key][0].map((v,i)=>track(v,base[key][1][i],base[key][2][i]));
+ shift([x*.01,z*.01]);
+ set('pelvis',pitch*.29,yaw*.35,-bank*.23);
+ set('chest',pitch*.86,yaw*.76,bank);
+ set('head',nod,-yaw*.54,-bank*.36);
+ for(const [side,reach,sign,g] of [['right',right,1,c.arms[0]],['left',left,-1,c.arms[1]]]){
+   const grip=g===0?.42:.88;
+   const fold=track(-28,-9,-24,.12);
+   const elbow=key==='C05'?track(-8,-3,-57,.12):key==='SM01'&&sign===1?track(-56,-48,-47,.12):fold;
+   set(side+'_upper_arm',reach*grip,(yaw*.32+spread*sign*.17)*grip,sign*spread*grip);
+   set(side+'_forearm',elbow*grip,sign*spread*.14*grip,sign*bank*.27*grip);
+   set(side+'_hand',track(6,-9,8,.14)*grip,0,sign*spread*.21*grip);
+   const knee=bend*(.87+sign*.12);
+   set(side+'_thigh',-knee-sign*step,0,-bank*.19);
+   set(side+'_shin',knee*1.79);
+   set(side+'_foot',-.79*knee+sign*step,0,bank*.19);
  }
  return style;
 }
@@ -45,6 +84,26 @@ export function poseSkill(key,casting,t,c,set){
 // Three separate gestures each with their own contact angles, recovery,
 // guard, weight and stride. Never use a unit ID hash to pick a gesture.
 const profiles={
+ M01:['crown-aegis',12,-16, 5,-18,1.25,.83,'plant','check','herald'],
+ M02:['pennant-order', 6,12,-7,-19,1.09,.94,'lift','call','pace'],
+ M03:['twin-bastion',14, 5, 3,-21,1.48,.74,'fold','ram','lock'],
+ M04:['brass-piston',10,18,-5,-24,.97,1.06,'slip','piston','cover'],
+ M05:['horn-lance',17,10,-8,-31,1.08,1.13,'spur','couch','breach'],
+ M06:['pursuit-sabre',8,-22, 9,-24,.83,1.17,'pass','return','diagonal'],
+ M07:['plume-relay',15,-13, 5,-26,1.01,1.12,'tag','advance','relay'],
+ M08:['offset-edge',10,21,-8,-29,.92,1.08,'draw','reverse','cutback'],
+ M09:['breach-hammer',17,15,-6,-24,1.31,.85,'crown','swing','sink'],
+ M10:['lion-fist',13,23,-7,-26,1.10,1.11,'lead','cross','drive'],
+ M11:['comet-pass',7,-21, 8,-25,.78,1.23,'skim','pivot','pass'],
+ M12:['telescope',-6, 4, 2,-14,1.06,.96,'measure','zero','return'],
+ M13:['paired-volley',-11,10,-3,-17,1.15,.92,'starboard','port','salute'],
+ M14:['banner-signal',5,-12,5,-14,1.04,.93,'trace','signal','march'],
+ M15:['resonant-disk',10,16,-4,-17,1.12,.88,'close','part','clang'],
+ M16:['perimeter',-6,14,3,-16,.92,1.04,'pin','crimp','bind'],
+ M17:['iron-intercept',13,20,-7,-18,1.12,.93,'snatch','wrench','interdict'],
+ M18:['laurel-array',6,15,-6,-20,.91,1.05,'lift','trace','mute'],
+ M19:['mobile-atelier',-4,10, 3,-12,1.03,.98,'unfold','adjust','seal'],
+ M20:['case-relay',-8,-16,4,-14,.89,1.08,'pull','pass','salute'],
  // Motion, lead pitch/yaw/lean/reach, mass, stride, three rhythm accents.
  B01:['dock-clamp', 14,-15, 7,-23,1.34,.79,'crush','drag','lock'],
  B02:['boarding-rush', 16, 17,-5,-24,.93,1.14,'spring','drive','snap'],
@@ -89,8 +148,8 @@ const profiles={
 };
 export const FIELD_MOTION=Object.freeze(Object.fromEntries(Object.entries(profiles).map(([id,row])=>{
  const [style,x,y,z,r,weight,stride,...variants]=row;
- const paired=['B06','B08','B10','A02','A05','A07','A16','A20'].includes(id);
+ const paired=['B06','B08','B10','A02','A05','A07','A16','A20','M03','M10','M13','M15'].includes(id);
  const beats=[[x,y,z,r],[x*.77,-y*.85,-z*.65,paired?-r:r*.66],[x*1.27,y*.43,-z,r*1.1]];
- const arms=paired?[.95,.90]:Math.abs(y)<10?[.45,.35]:[.82,.5];
+ const arms=id==='M14'?[.36,.30]:paired?[.95,.90]:Math.abs(y)<10?[.45,.35]:[.82,.5];
  return [id,{style,variants,beats,arms,weight,stride,guard:[6*weight,-y*.35,z*.5],skill:'drive',contact:.42}];
 })));

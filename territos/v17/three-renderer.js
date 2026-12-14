@@ -1,3 +1,139 @@
+// Combat events modulate music only. The board and its lighting are
+// independent of attack timing, including when commands resume early.
+globalThis.CoriumDirection=(()=>{
+  'use strict';
+  const tracks=new WeakMap();
+  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+  const ease=v=>clamp(v)**2*(3-2*clamp(v));
+  const gate=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
+  const visible=p=>Number.isFinite(p?.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=7&&p.y<=7;
+  const past=(now,at)=>Number.isFinite(at)?now-at:Infinity;
+  function read(scene,now){
+    let rank=0,incoming=0,peak=0;
+    const accent=value=>{if(value>.005)rank=Math.max(rank,value)};
+    for(const c of scene.ultimateCues||[]){
+      const t=now-c.at;
+      if(t<0||t>2.8)continue;
+      if(c.faction==='union'&&c.tiles?.length===3){
+        const lift=gate(t,.18,1.91,2.36),flight=gate(t,.68,2.02,2.29);
+        const blast=gate(t,1.999,2.042,2.46);
+        incoming=Math.max(incoming,lift);
+        peak=Math.max(peak,blast);
+        accent(gate(t,-.1,.52,2.82)*1.25+.56*lift+1.64*flight+1.8*blast);
+      }else if(visible(c)){
+        accent(1.56*gate(t,-.06,.25,1.34));
+        peak=Math.max(peak,.51*gate(t,.16,.44,1.1));
+      }
+    }
+    for(const f of scene.fallen||[]){
+      const t=past(now,f.at);
+      if(!f.id||f.id.startsWith('T-')||!visible(f)||t<0||t>1.08)continue;
+      accent(2.10*gate(t,-.15,.47,1.08));
+    }
+    for(const u of scene.captains||[]){
+      if(!u.live||!visible(u))continue;
+      const wind=u.windup,t=past(now,wind?.at);
+      if(wind&&t>=0&&t<(wind.duration||.45)){
+        const f=t/(wind.duration||.45);
+        accent(.42*ease(f+.25));
+        incoming=Math.max(incoming,.38*f);
+      }
+      const h=u.impact,age=past(now,h?.at);
+      if(age>=0&&age<.64&&h.result){
+        const crit=h.result==='predicted',side=h.result==='intercept';
+        const weight=crit?1.61:side?.68:h.result==='graze'?.49:.9;
+        accent(weight*(1-ease((age-.10)/.54)));
+        peak=Math.max(peak,gate(age,-.06,.035,crit?.38:.24)*(crit?.87:.30));
+      }
+    }
+    for(const cue of scene.skillCues||[]){
+      if(cue.side&&(cue.id==='SB02'||cue.effect==='trap'))continue;
+      const t=now-cue.at;
+      if(t<0||t>.61)continue;
+      if(cue.phase==='cast'&&visible(cue.src))accent(.52*gate(t,-.03,.12,.46));
+      if((cue.phase==='impact'||cue.phase==='release')&&(visible(cue)||visible(cue.src)))
+        accent((cue.phase==='impact'?1.26:.73)*gate(t,-.09,.073,.61));
+    }
+    return {rank,peak,incoming};
+  }
+  function advance(scene,time,reduced,cinema){
+    if(!scene||!Number.isFinite(time)||reduced||cinema||scene.phase!=='action'||scene.winner!=null){
+      if(scene)tracks.delete(scene);
+      return;
+    }
+    let s=tracks.get(scene);
+    if(!s||s.round!==scene.round||time<s.time){
+      s={time,round:scene.round,since:time,heat:0,decay:0};
+      tracks.set(scene,s);
+    }
+    const dt=Math.min(.12,time-s.time);
+    const {rank,peak,incoming}=read(scene,time);
+    const start=gate(Math.max(time-s.since,scene.time||0),0,.23,.96);
+    const target=clamp(start*.31+incoming*.81+peak*.56+rank*.32);
+    s.heat+=(target-s.heat)*(1-Math.exp(-dt*(rank?10:3)));
+    s.decay=Math.max(peak,s.decay*Math.exp(-dt*5));
+    s.release=Number.isFinite(scene.left)?ease(scene.left/.79):1;
+    s.time=time;s.peak=peak;s.incoming=incoming;
+    if(typeof FieldMusic!=='undefined')FieldMusic.followAction?.(scene,time);
+  }
+  function frame(scene){return scene?.phase==='action'?tracks.get(scene):undefined}
+  // Only small, direct hits on a surviving elite can recede early.
+  // Keep all tactical outcomes, finishing blows and mixed receipts intact.
+  function quietLoss(unit,hit){
+    return !!(unit.id&&unit.live&&hit.amount>0&&hit.amount<unit.hp*.10&&
+      !hit.critical&&!hit.protected&&hit.sacrifice==null&&hit.parts?.hit===hit.amount&&
+      Object.keys(hit.parts).length===1);
+  }
+  // Text shares a single layout per paint. Reserve silhouettes, crowns,
+  // health bars and the score area before placing a single point of damage.
+  const placements=new WeakMap();
+  function captions(scene,w,h,time,lookup){
+    const blocked=[],reserved=[],gap=3;
+    for(const group of [scene.captains,scene.troops])for(const u of group||[]){
+      const hud=lookup(u);
+      if(!hud||hud.hidden)continue;
+      if(hud.rect)reserved.push(hud.rect);
+      if(hud.body)blocked.push(hud.body);
+    }
+    const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))
+                         *Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+    const top=h>300?48:36;
+    function place(key,cx,cy,width,height){
+      const hw=Math.min(width/2+gap,w/2-1),hh=height/2+gap;
+      const old=placements.get(key);
+      const reuse=old&&old.w===w&&old.h===h&&time>=old.time&&time-old.time<=.28;
+      let best=Infinity,pt;
+      function tryAt(dx,dy){
+        const x=clamp(cx+dx,hw+1,w-hw-1),y=clamp(cy+dy,top+hh,h-hh-2);
+        const r={left:x-hw,right:x+hw,top:y-hh,bottom:y+hh};
+        let cost=Math.abs(x-cx)+1.23*Math.abs(y-cy);
+        if(reuse)cost+=.82*Math.hypot(x-old.x,y-old.y);
+        for(const a of reserved)cost+=overlap(a,r)*3;
+        for(const a of blocked)cost+=overlap(a,r)*.78;
+        if(cost<best){pt={x,y,r};best=cost}
+      }
+      if(reuse)tryAt(old.dx,old.dy);
+      tryAt(0,0);
+      if(best>1){
+        const dir=cx<w/2?-1:1;
+        for(const d of [-1,0,1,2,-2]){
+          const y=(height+6)*d;
+          if(d)tryAt(0,y);
+          for(const side of [dir,-dir]){
+            tryAt(side*(hw+15),y);
+            tryAt(side*(hw+35),y);
+          }
+        }
+      }
+      reserved.push(pt.r);
+      placements.set(key,{x:pt.x,y:pt.y,dx:pt.x-cx,dy:pt.y-cy,w,h,time});
+      return pt;
+    }
+    return {place};
+  }
+  return Object.freeze({advance,frame,read,captions,quietLoss});
+})();
+
 // CORIUM Three.js 3D presentation. The shipped JS simulation remains authoritative.
 // The overlay canvas contains only tactical UI and text; all physical scene objects and effects are Three meshes.
 globalThis.CoriumThree=(()=>{
@@ -7,7 +143,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional,makeSquire,poseSquire,workSquire;
+  let regional,crewTraffic,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -33,10 +169,8 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=regalia1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
-      drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
-
-      ({makeSquire,poseSquire,workSquire}=await import(new URL('monarch-squire.js?v=1412',root).href));
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance421',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href)]);
+      ({crewTraffic,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1413',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
@@ -75,6 +209,7 @@ globalThis.CoriumThree=(()=>{
   }
   const isCoast=stage=>stage>=1&&stage<=5;
   const surfaceAPI={
+    passage,
     modeFor:stage=>isCoast(stage)?!!heightData:!!regional&&stage>=6&&stage<=20,
     resolveRotation:(_stage,rotation)=>rotation,
     surface:(stage=1)=>!isCoast(stage)&&regional?regional.surface(stage):({base:0,min:Math.min(...heightData),max:Math.max(...heightData),standingHeight:heightAt,height:heightAt,tileHeight:(x,y)=>heightData[Math.round(y)*8+Math.round(x)]||0,edges:[],levels:[0],divisions:12}),
@@ -119,8 +254,8 @@ globalThis.CoriumThree=(()=>{
     const rim=new T.DirectionalLight(0x97b8ef,.65);rim.position.set(5,5,-8);scene.add(rim);
     const camera=new T.OrthographicCamera(-10,10,10,-10,.1,150);
     const i={canvas,input,renderer,scene,camera,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
-    scene.add(i.ground,i.actors,i.props,i.fx);
-    canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();i.lost=true;problem='WebGL context lost';});
+    scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);i.skillObjects=createSkillObjects(T,i.fx);
+    canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(i.disposed)return;i.lost=true;problem='WebGL context lost';});
     canvas.addEventListener('webglcontextrestored',()=>{i.lost=false;problem='';});
     instances.set(input,i);return i;
   }
@@ -881,14 +1016,7 @@ globalThis.CoriumThree=(()=>{
   }
   return row;
 }
-  function animateRoyal(i,row,u,time,exit,p,reduced,current){
-  if(row.squire){
-    row.mineClock=null;
-    if(!exit&&!reduced&&u.mode==='mining'&&current){
-      const progress=(u.progress||0)+Math.max(0,time-current.elapsed)*(u.workRate||0);
-      row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
-    }
-  }
+  function animateRoyal(i,row,u,time,exit,p,reduced){
   if(row.squire)poseSquire(row,u,p,time,reduced,exit);
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
@@ -909,22 +1037,6 @@ globalThis.CoriumThree=(()=>{
     if(u.inheritedSpeed>10)pulse(i,point(u.x,u.y,.09),0xffd27a,.39,.5);
   }
 }
-  function royalSkill(c,age,paint){
-  const t=age/.75;
-  if(t<0||t>=1)return;
-  const {point,pulse,beam,color}=paint,{x,y}=c;
-  const end=point(x,y,.24),start=point(c.src.x,c.src.y,.24),gold=0xffd684;
-  if(c.effect==='standard'){
-    beam(point(x,y,.09),point(x,y,.76),gold,.023,1-t);
-    beam(point(x,y,.72),point(x+.27,y,.56),color,.06,1-t);
-  }else if(c.effect==='breakthrough'){
-    beam(start.clone().lerp(end,t),end,gold,.04,1-t);pulse(end,color,.35*t,1-t);
-  }else if(c.effect==='oath'){
-    beam(start,end,gold,.021,1-t);pulse(end,color,.36+.1*t,1-t,true);
-  }else if(c.effect==='bell'){
-    for(const d of [0,.17,.34])if(t>=d)pulse(point(x,y,.15),gold,(t-d)*1.55,1-t);
-  }
-}
   function actorModel(u,faction){
     if(faction==='monarch'&&!unitArt.hasModel?.(u.id))return royalPiece(u);
     return unitArt.instantiate(u.id||('T-'+faction),u.side||0);
@@ -940,13 +1052,22 @@ globalThis.CoriumThree=(()=>{
     if(!e.reduced){
       for(const u of current.fallen||[]){
         const id=u.id||'T-'+(u.faction||current.teams[u.side]);
-        const available=statuses[id]?.status==='ready'||(u.id&&!statuses[id]);
+        const available=id==='T-monarch'||statuses[id]?.status==='ready'||(u.id&&!statuses[id]);
         if(available&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){
+          // Move the visible rig into its short-lived snapshot. A new
+          // deployment with the same portrait always receives a fresh rig.
+          if(!i.actorsByUnit.has(u))for(const [old,actor] of i.actorsByUnit){
+            if(old.fell&&old.side===u.side&&old.removedAt===u.at&&
+              (u.id?old.id===u.id:!old.id&&u.serial!=null&&old.serial===u.serial)){
+              i.actorsByUnit.delete(old);i.actorsByUnit.set(u,actor);break;
+            }
+          }
           terminal.set(u,{name:'death',at:u.at});live.push(u);
         }
       }
       for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
+    const traffic=!e.reduced&&!showcase&&current.troops?.length>1?crewTraffic(current.troops,time):null;
     const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
@@ -959,37 +1080,54 @@ globalThis.CoriumThree=(()=>{
         i.actorsByUnit.set(u,row);i.actors.add(row.g);
       }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      const pass=troop&&!exit&&traffic?.get(u);
+      if(pass){
+        q.x+=pass.x;q.z+=pass.y;
+        q.y=height(e,q.x+3.5,q.z+3.5);
+      }
+      if(row.appearance){row.body.scale.setScalar(1);row.body.rotation.z=0;row.appearance=null}
+      row.exit=exit;
       if(exit){
+        row.mineClock=null;
         updateModelSelection(row,false,u.side);
-        if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side),t=smooth(clamp((time-exit.at)/.58));q.x+=(h.wx-3.5-q.x)*t;q.z+=(h.wy-3.5-q.z)*t;q.y+=Math.sin(t*Math.PI)*.15;}
-        if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
-        row.g.position.copy(q);if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
+        if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side);
+          const dock=i.ships[u.side]?.g.position||{x:h.wx-3.5,y:q.y,z:h.wy-3.5};
+          const route=returnPath(faction,u.recalledAt===exit.at,time-exit.at);
+          q.x+=(dock.x-q.x)*route.travel;q.z+=(dock.z-q.z)*route.travel;
+          q.y+=(dock.y-q.y)*route.travel+route.lift;
+          row.body.scale.setScalar(route.scale);}
+        if(exit.name==='death'&&!row.faced&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
+        row.g.position.copy(q);if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
       }
       const age=time-(u.entryAt??-100),fieldElite=!e.preview&&!troop&&!showcase;
       // Latch the actual outbound vector once per deployment. +Z is the
       // normalized model front; world X/Z correspond to grid x/y.
       // Do not derive elite launch heading from player/enemy or camera angle.
+      if(row.spawnFacing&&row.spawnFacing.at!==u.entryAt)row.spawnFacing=null;
       if(fieldElite&&!row.spawnFacing&&Number.isFinite(u.entryAt)&&age>=0&&u.stepAt==null&&(!row.faced||age<.70)){
         const h=TerritosWorld.pose(e,u.side),dx=u.x-h.wx,dz=u.y-h.wy;
         const hullTop=h.visual&&faction==='union'&&externalCarriers.has(faction)?h.visual.y+externalCarriers.get(faction).bounds.max.y*h.visual.scale:q.y+1.15;
         const dropHeight=faction==='union'&&externalCarriers.has(faction)?Math.max(1.38,hullTop-q.y+.14):0;
-        if(Math.hypot(dx,dz)>.001)row.spawnFacing={yaw:Math.atan2(dx,dz),wx:h.wx,wy:h.wy,at:u.entryAt,released:false,dropHeight};
+        const origin=new T.Vector3(h.wx-3.5,h.visual?.y??q.y+.53,h.wy-3.5);
+        row.spawnFacing={yaw:Math.atan2(dx,dz),wx:h.wx,wy:h.wy,at:u.entryAt,released:false,dropHeight,
+          ground:q.clone(),origin,faction,side:u.side,scale:row.g.scale.y};
       }
-      const heading=row.spawnFacing,launch=fieldElite&&heading&&age>=0&&age<.70&&u.stepAt==null;
-      if(launch&&!e.reduced&&age<.58){
-        const u=clamp(age/.58),t=smooth(u);q.x=(heading.wx-3.5)*(1-t)+q.x*t;q.z=(heading.wy-3.5)*(1-t)+q.z*t;
-        const lift=heading.dropHeight>0?heading.dropHeight*(1-smooth((u-.06)/.94))+.08*Math.sin(Math.PI*u):Math.sin(t*Math.PI)*.15;
-        q.y+=lift;row.g.userData.dropHeight=heading.dropHeight>0?lift:0;
+      const heading=row.spawnFacing,launch=fieldElite&&heading&&age>=0&&age<.58&&u.stepAt==null&&!u.strike&&!u.impact;
+      row.g.userData.dropHeight=0;
+      if(launch&&!e.reduced){
+        row.appearance=flight(heading,age);
+        q.copy(row.appearance.foot);row.g.userData.dropHeight=row.appearance.lift;
       }
-      if(!launch||e.reduced||age>=.58)row.g.userData.dropHeight=0;
       row.g.position.copy(q);const from=troop?{x:u.ix,y:u.iy}:{x:u.sx,y:u.sy};
       const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
-      const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45);
-      let aim=strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45)+(troop?0:.05)
+        &&(troop||!strike||u.strike.at<u.windup.at);
+      const preparation=windup?{x:u.windup.tx,y:u.windup.ty}:null;
+      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
       // Aim only at the active cast/release. Never expose a hidden mine's target.
       if(!troop&&!e.reduced){
         const pending=current.castQueue?.findLast(c=>c.unit===u&&c.at>=time);
-        const recent=current.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.caster!=null&&c.caster===u.deployment&&c.at<=time&&time-c.at<.32);
+        const recent=current.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.caster!=null&&c.caster===u.deployment&&c.at<=time&&time-c.at<.32&&(!strike||c.at>=u.strike.at));
         const target=pending?.id==='SB02'&&u.side?null:pending?.target??recent;
         if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
@@ -1001,12 +1139,45 @@ globalThis.CoriumThree=(()=>{
       // promotion. Release only for an actual movement or attack after launch.
       if(fieldElite&&heading&&!launch&&(p.moving||strike||windup))heading.released=true;
       if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
-      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const dx=aim.x-(p.moving?p.x:u.x),dz=aim.y-(p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
+      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const mining=troop&&!firing&&u.mode==='mining';
+        const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
-      row.faced=true;
-      if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
-      if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08);
+      // Turn during the plant. Keep a single origin for the whole cue, even
+      // on repeated draws of a paused frame. Never delay contact or a cast.
+      if(fieldElite&&!launch&&!p.moving&&!e.reduced&&windup&&aim===preparation&&row.faced&&
+         Number.isFinite(row.lastYaw)&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){
+        const w=u.windup;
+        if(row.pivotAt!==w.at){row.pivotAt=w.at;row.pivotFrom=row.lastYaw}
+        const span=Math.min(.15,.78*Math.max(.001,w.duration??.18));
+        const progress=(time-w.at)/span;
+        if(progress<1){
+          const arc=row.g.rotation.y-row.pivotFrom;
+          row.g.rotation.y=row.pivotFrom+Math.atan2(Math.sin(arc),Math.cos(arc))*smooth(progress);
+        }
+      }else row.pivotAt=null;
+      // Turn the chassis through the shortest arc during a change of
+      // course. Contact, cast and spawn heading stay frame-accurate.
+      if(!e.reduced&&p.moving&&!strike&&!windup&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
+        const a=row.g.rotation.y;
+        if(row.turnAt!==u.stepAt||!Number.isFinite(row.turnFrom)){row.turnAt=u.stepAt;row.turnFrom=row.lastYaw}
+        const f=smooth(clamp((p.progress??1)/.32));
+        row.g.rotation.y=row.turnFrom+Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom))*f;
+      }else row.turnAt=null;
+      row.lastYaw=row.g.rotation.y;row.faced=true;
+      if(troop){
+        row.mineClock=null;
+        if(u.mode==='mining'&&!e.reduced){
+          const progress=(u.progress||0)+Math.max(0,time-current.elapsed)*(u.workRate||0);
+          row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
+        }
+      }
+      if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
+      if(row.appearance){
+        row.body.scale.setScalar(Math.max(.001,row.appearance.size));
+        row.body.rotation.z=row.appearance.bank;
+      }
+      if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08||row.appearance?.size<.3);
     }
   }
   // A second, visual-only micro-prop layer. No gameplay registrations,
@@ -1281,7 +1452,7 @@ globalThis.CoriumThree=(()=>{
   function mineInfo(){return (last?.props.children||[]).filter(g=>g.userData.mineTier).map(g=>({name:g.name,tier:g.userData.mineTier,yield:g.userData.mineYield,size:g.userData.mineSize,meshes:g.children.length}));}
   function effect(i,g,color,opacity){
     if(i.used>=220)return null;let m=i.effects[i.used++];
-    if(!m){m=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}));i.fx.add(m);i.effects.push(m)}
+    if(!m){m=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}));i.fx.add(m);i.effects.push(m)}
     m.geometry=g;m.material.color.set(color);m.material.opacity=clamp(opacity);m.visible=true;m.rotation.set(0,0,0);m.scale.set(1,1,1);return m;
   }
   function pulse(i,p,color,r,opacity,vertical=false){const m=effect(i,ring(),color,opacity);if(!m)return;m.position.copy(p);m.scale.setScalar(Math.max(.035,r));if(!vertical)m.rotation.x=Math.PI/2}
@@ -1291,9 +1462,22 @@ globalThis.CoriumThree=(()=>{
     i.used=0;
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
+    i.trails.begin(i.camera);
+    const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
+    const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+      ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
-      const t=clamp(1-(sh.life||0)/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
+      // Shots lose one fixed step of life in their birth tick. Interpolate
+      // within that tick so the trail starts at the same instant as the pose.
+      const step=typeof BATTLE_STEP==='number'?BATTLE_STEP:.05;
+      const fraction=clamp((time-current.elapsed)/step);
+      const life=(sh.life||0)+(sh.eliteId&&Number.isFinite(fraction)?step*(1-fraction):0);
+      const t=clamp(1-life/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
+      if(sh.eliteId){
+        const owner=current.captains.find(u=>u.side===sh.side&&u.id===sh.eliteId);
+        if(drawStrike(sh,t,i.actorsByUnit.get(owner),paint))continue;
+      }
       const a=point(sh.x,sh.y,.48),b=point(sh.tx,sh.ty,.40);
       if(sh.kind==='근접'){pulse(i,b,color,.22+t*.42,(1-t)*.84,true)}
       else {const end=a.clone().lerp(b,clamp(t*3));beam(i,a.clone().lerp(end,Math.max(0,t-.22)),end,color,.024*(1-t*.7),.88*(1-t))}
@@ -1313,33 +1497,47 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    for(const [u,row] of i.actorsByUnit)if(row.mineClock){
+      const tile=current.mines?.[u.mine];
+      row.mineClock.vein=tile&&i.props.getObjectByName('mine:'+tile[0]+','+tile[1]);
+    }
+    i.skillObjects.draw(current,time,paint,i.actorsByUnit);
     if(current.skillCues?.length||current.passiveCues?.length){
-      const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
-        pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
       for(const c of current.skillCues||[]){
         paint.color=tone(c.side);
-        paint.actorId=c.caster==null?null:current.captains.find(u=>u.side===c.side&&u.deployment===c.caster)?.id;
-        if(['FM01','FM02','SM01','SM02'].includes(c.id))royalSkill(c,time-c.at,paint);else drawSkill(c,time-c.at,paint);
+        drawSkill(c,time-c.at,paint);
       }
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
-    for(const [u,row] of i.actorsByUnit)if(row.squire){
-      const mine=current.mines?.[u.mine];
-      const vein=mine&&row.mineClock?i.props.getObjectByName('mine:'+mine[0]+','+mine[1]):null;
-      workSquire(T,row,u,time,vein);
-    }
     royalSignals(i,current,point);
-    for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
-    for(const [u,c] of current.damageCues||[]){const t=(time-c.at)/.48;if(t>=0&&t<1&&Number.isFinite(u.x))pulse(i,point(u.x,u.y,.36),0xffba91,.15+.27*t,(1-t)*.68,true)}
+    for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
-    for(const u of current.fallen||[]){const t=(time-u.at)/.9;if(t>=0&&t<1){pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);for(let n=0;n<5;n++){const a=n*2.4;spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t)}}}
-    // Visualize persistent barriers, actual mining and cargo receipts, and hull events.
-    for(const key of current.wallCells||[]){const x=key%8,y=Math.floor(key/8);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const m=effect(i,box(),0x91d9ff,.23);if(m){m.position.copy(point(x,y,.36));m.scale.set(.88,.72,.88)}}
+    // The elite rig owns its contact, landing and material fragments.
+    for(const u of current.fallen||[]){
+      if(u.id||e.reduced||!paint.particles)continue;
+      const t=(time-u.at)/.9;
+      if(t<0||t>=1)continue;
+      pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);
+      for(let n=0;n<5;n++){
+        const a=n*2.4;
+        spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t);
+      }
+    }
     for(const u of current.troops||[]){
       if(u.hp<=0)continue;
       const chip=(time-(u.chippedAt??-10))/.27,unload=(time-(u.unloadedAt??-10))/.42;
-      if(chip>=0&&chip<1&&current.mines?.[u.mine]&&!e.reduced){const [x,y]=current.mines[u.mine];for(let n=0;n<4;n++){const a=n*2.4;const p=point(x+Math.cos(a)*chip*.38,y+Math.sin(a)*chip*.38,.25+Math.sin(chip*Math.PI)*.22);spark(i,p,0xe4b8ff,.045*(1-chip),1-chip)}}
+      if(chip>=0&&chip<1&&current.mines?.[u.mine]&&!e.reduced&&paint.particles){
+        const [x,y]=current.mines[u.mine],worker=i.actorsByUnit.get(u);
+        // Freeze the chip origin when struck, including the last stroke before hauling.
+        const face=worker?.oreMark?.mine===u.mine&&worker.oreMark.at===u.chippedAt
+          ?worker.oreMark.point:point(x,y,.23);
+        for(let n=0;n<5;n++){
+          const a=n*2.4+(u.variant||0),q=face.clone();
+          q.x+=Math.cos(a)*chip*.26;q.z+=Math.sin(a)*chip*.26;q.y+=Math.sin(chip*Math.PI)*(.11+.037*n);
+          spark(i,q,n%2?0xffe0ff:0xc088ff,.049*(1-chip),1-chip);
+        }
+      }
       if(unload>=0&&unload<1&&i.ships[u.side]){const a=point(u.x,u.y,.3),b=i.ships[u.side].g.position.clone().add(new T.Vector3(0,.25,0));spark(i,a.lerp(b,smooth(unload)).add(new T.Vector3(0,Math.sin(unload*Math.PI)*.35,0)),0xd3a1ff,.075,1-unload*.7)}
     }
     for(const side of [0,1]){const ship=i.ships[side]?.g;if(!ship)continue;
@@ -1377,19 +1575,8 @@ globalThis.CoriumThree=(()=>{
         if(!u.id||u.faction!=='union'||!h||!h.dropHeight||u.stepAt!=null||u.live===false||age<0||age>.95)continue;
         const ground=pos(e,u.x,u.y,.022),a=row.g.position;
         if(age<.58){
-          const power=clamp(age/.58),lift=row.g.userData.dropHeight||0;
+          const power=clamp(age/.58);
           pulse(i,ground,0x79cdea,.20+.15*power,.20+.40*power);
-          if(lift>.10&&age>.05){
-            // Pale white-blue wake behind the descending body, not a giant opaque beam.
-            for(const x of [-.12,.12]){
-              const b=a.clone().add(new T.Vector3(x,.60,0)),c=b.clone().add(new T.Vector3(0,.30+.45*power,0));
-              beam(i,b,c,0x9ee7ff,.022,.55*power);
-            }
-            if(age>.30){for(const x of [-.13,.13]){
-              const b=a.clone().add(new T.Vector3(x,.06,0)),c=b.clone().add(new T.Vector3(0,-Math.min(.28,lift),0));
-              beam(i,b,c,0xc5f3ff,.045,.85);
-            }}
-          }
         }else{
           const t=clamp((age-.58)/.37),op=1-t;
           pulse(i,ground,0x9ae8ff,.20+.58*t,.82*op);
@@ -1398,6 +1585,7 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
   const GRID_TONES=Object.freeze({
@@ -1553,7 +1741,8 @@ globalThis.CoriumThree=(()=>{
           void main(){
             // Nearest sample per 2x2 block, mixed over the original artwork.
             ivec2 p=ivec2(gl_FragCoord.xy)/2*2;
-            gl_FragColor=vec4(texelFetch(art,p,0).rgb,mixAmount);
+            vec3 tile=texelFetch(art,p,0).rgb;
+            gl_FragColor=vec4(tile,mixAmount);
           }`
       });
       const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
@@ -1584,6 +1773,49 @@ globalThis.CoriumThree=(()=>{
         m.needsUpdate=true;
       }
     });
+  }
+  // Resolve the world effects on the same grid as the miniatures. By now the
+  // actor color is on screen, so reuse its attachment AND its terrain depth.
+  // Keep the crew silhouette and the independent HUD at their original sizes.
+  function pixelEffects(i,pp,refine){
+    pp.fxActive=i.fx.children.some(m=>m.visible);
+    if(!pp.fxActive)return;
+    const r=i.renderer;
+    if(!pp.fxScene){
+      const material=new T.ShaderMaterial({
+        transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,
+        uniforms:{colorMap:{value:pp.target.texture}},
+        vertexShader:pp.material.vertexShader,
+        fragmentShader:`varying vec2 vUv;
+          uniform sampler2D colorMap;
+          void main(){
+            vec4 raw=texture2D(colorMap,vUv);
+            float light=max(max(raw.r,raw.g),raw.b);
+            if(max(raw.a,light)<.001)discard;
+            // The stored RGB is already premultiplied. Pure emission has
+            // zero coverage and must add light without erasing the backdrop.
+            float coverage=max(raw.a,min(1.,sqrt(light)));
+            gl_FragColor=vec4(raw.rgb/max(.001,coverage),1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            ${miniatureStyle.shader}
+            gl_FragColor=vec4(gl_FragColor.rgb*coverage,raw.a);
+          }`
+      });
+      const quad=new T.Mesh(pp.quad.geometry,material);
+      quad.frustumCulled=false;pp.fxScene=new T.Scene();pp.fxScene.add(quad);
+      pp.fxMaterial=material;
+    }
+    r.setRenderTarget(pp.target);
+    r.clear(true,false,false);
+    if(refine){
+      const m=pp.crew.material;
+      m.colorWrite=false;
+      try{r.render(pp.crew.scene,pp.camera)}finally{m.colorWrite=true}
+    }
+    r.render(i.scene,i.camera);
+    r.setRenderTarget(null);
+    r.render(pp.fxScene,pp.camera);
   }
   function actorPixelPass(i,w,h){
     const r=i.renderer,scene=i.scene,cam=i.camera,groups=[i.ground,i.props,i.actors,i.fx];
@@ -1699,7 +1931,7 @@ globalThis.CoriumThree=(()=>{
         drawCrew(i,pp,w,h,crewRatio);restoreHidden();
       }
       visibility(false,false,false,true);
-      r.render(scene,cam);pp.frames++;
+      pixelEffects(i,pp,refine);pp.frames++;
     }finally{
       restoreHidden();scene.background=original.background;scene.overrideMaterial=original.override;
       groups.forEach((g,j)=>g.visible=original.visible[j]);r.setClearColor(original.clear,original.alpha);r.setRenderTarget(original.target);r.autoClear=original.autoClear;r.info.autoReset=true;
@@ -1707,7 +1939,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
-    p.crew?.target.dispose();p.crew?.material.dispose();
+    p.fxMaterial?.dispose();p.crew?.target.dispose();p.crew?.material.dispose();
     p.landscape?.texture.dispose();p.landscape?.material.dispose();
     p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
@@ -1817,7 +2049,7 @@ globalThis.CoriumThree=(()=>{
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
     const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:miniatureStyle.bands,strength:miniatureStyle.strength,
-      trooperRatio:p.crewRatio,
+      trooperRatio:p.crewRatio,effects:{active:p.fxActive,ratio:p.ratio,bands:miniatureStyle.bands,depth:true},
       landscape:p.landscape?{block:2,strength:p.landscape.material.uniforms.mixAmount.value}:null,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
@@ -1835,6 +2067,8 @@ globalThis.CoriumThree=(()=>{
       setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);if(i.water)i.water.uniforms.t.value=e.reduced?0:time;
       i.region?.step(e,time);
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
+      if(i.current!==current||time<i.lastArtTime)i.skillObjects.clearArrivals();
+      i.lastArtTime=time;
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       i.e=e;i.current=current;
       for(const [u,row] of i.actorsByUnit){
@@ -1873,9 +2107,13 @@ globalThis.CoriumThree=(()=>{
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(externalCarriers.has(f))return [f,externalCarriers.get(f).info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function passage(u){
+    const row=last?.actorsByUnit.get(u),v=row?.appearance?.foot;
+    return v?projected(v.x+3.5,v.z+3.5,v.y):null;
+  }
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
-  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
+  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);i.trails.dispose();i.skillObjects.dispose();for(const o of i.effects)o.material.dispose();freePixelPass(i);i.disposed=true;i.renderer.dispose();if(preview)i.renderer.forceContextLoss?.();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalCarriers.forEach(ship=>ship.dispose());externalCarriers.clear();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}

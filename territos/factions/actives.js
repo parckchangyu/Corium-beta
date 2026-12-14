@@ -84,6 +84,10 @@ const SeasonActives=(()=>{
     const cues=state.skillCues;if(cues.length>=30)cues.shift();
     const cue={...(phase==='release'?{label:s.name}:{}),caster:u.deployment,id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
     cues.push(cue);
+    if(['FM01','FM02','SM01','SM02'].includes(s.id)){
+      if(!(instant&&phase==='cast'))audio('cin/'+s.id+'/'+phase,phase==='cast'?u:t);
+      return cue;
+    }
     if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;
     if(!(s.effect==='trap'&&u.side&&phase!=='impact')){
       const delayed=['burst','orbital','bomb','trap','grove'].includes(s.effect);

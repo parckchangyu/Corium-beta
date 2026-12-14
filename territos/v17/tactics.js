@@ -869,7 +869,7 @@ const CaptainHUD=(()=>{
     if(selection?.mode==='ultimate')zone(CaptainOrders.wing(0,pointer.preview),false);
     for(const u of scene.captains)if(u.live&&!u.side&&u.ultimatePlan)zone(u.ultimatePlan.tiles,false);
     for(const strike of scene.wings){
-      zone(strike.tiles,true);
+      if(!globalThis.CoriumDirection)zone(strike.tiles,true);
     }
     for(const cue of scene.ultimateCues){
       const age=clock-cue.at,color=cue.side?'#ffb49b':'#ccffac';
