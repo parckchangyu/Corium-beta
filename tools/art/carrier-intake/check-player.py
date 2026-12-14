@@ -22,9 +22,9 @@ try:
   assert pg.evaluate("CoriumThree.state().carrierLoadState")=="ready"
   meta=pg.evaluate("CoriumThree.carrierArtInfo()")
   assert meta["union"]["sourceSha256"]=="315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0" and meta["union"]["triangles"]==18066 and meta["union"]["textureCount"]>=2
-  assert meta["astra"]["revision"]=="carrier-v1308"
+  assert meta["astra"]["external"] and meta["astra"]["triangles"]==17604
   manifest=json.loads((root/"assets/three/carrier-glb-manifest.json").read_text())
-  assert [m['id'] for m in manifest['models']]==['union','black_comet','monarch']
+  assert [m['id'] for m in manifest['models']]==['union','black_comet','astra','monarch']
   for spec in manifest['models']:
    art=meta[spec["id"]]
    assert art["external"] and art["sourceSha256"]==spec["sha256"]
@@ -52,7 +52,7 @@ try:
   # The wider flight deck and the high mast must both remain outside the command grid.
   report["fleet"]=pg.evaluate("""()=>{
    const stats={};
-   for(const [id,other] of [['monarch','black_comet'],['black_comet','monarch']]){
+   for(const [id,other] of [['monarch','black_comet'],['black_comet','monarch'],['astra','union']]){
     const row=stats[id]={samples:0,min:Infinity};
     for(let site=0;site<4;site++)for(let turn=0;turn<8;turn++)for(const age of [0,.6,1.2]){
      const sc={...state,teams:[id,other],site:[site,(site+2)%4],voyages:[{from:(site+3)%4,delta:1,at:10-age},null]};

@@ -74,6 +74,11 @@ test('crossfire retains each silhouette and tint, with no residual sparks during
     return [lines,lights,debris];
   };
   const all=sample(kinds,.047);
+  // Keep the floating score and the 3D contact in the same palette, including the delayed wave.
+  for(const [i,tint] of [0x65d9ff,0xffe066,0xff5252,0xff87cf].entries()){
+    const [lines]=sample([kinds[i]],.047);
+    assert.deepEqual([...new Set(lines)],[tint]);
+  }
   assert.deepEqual(kinds.map(k=>sample([k],.047)[0].length),[2,2,5,6]);
   assert.equal(new Set(all[1]).size,4);
   assert.deepEqual(sample(kinds,.047),all);

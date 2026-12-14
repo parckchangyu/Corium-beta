@@ -67,10 +67,12 @@ const FieldSound = (() => {
     FA01:['leaf','pickup','leaf',.87,.15], FA02:['haul','mineHit','fall',.66,.13],
     SU01:['confirm','fall','deploy',.59,.135], SU02:['open','withdraw','confirm',.87,.12],
     SB01:['haul','deploy','rifle',.65,.13], SB02:['mine','fall','hit',.82,.073],
+    FM01:['haul','deploy','tag',.91,.114], FM02:['close','fall','haul',1.23,.052],
+    SM01:['open','mineHit','confirm',.86,.095], SM02:['tag','fall','coin',.71,.142],
     SA01:['leaf','withdraw','leaf',.72,.13], SA02:['leaf','coin','confirm',.89,.16]
   };
   for(const [id,[wind,contact,decay,pitch,delay]] of Object.entries(cinematicLayers)){
-    const delayed=['SU01','FB02','SB02'].includes(id),direct=['C01','SA01'].includes(id);
+    const delayed=['SU01','FB02','SB02','SM02'].includes(id),direct=['C01','SA01'].includes(id);
     for(const [phase,clip,layer,speed,level] of [
       ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:direct?wind:decay,pitch,delayed?.4:.72],
       ['impact',direct?(id==='C01'?'hit':'leaf'):contact,direct?null:decay,pitch,.82],
@@ -85,7 +87,7 @@ const FieldSound = (() => {
       if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
     }
   }
-  for(const [faction,cloth,boot] of [['union','withdraw','haul'],['black_comet','haul','close'],['astra','leaf','withdraw']]){
+  for(const [faction,cloth,boot] of [['union','withdraw','haul'],['black_comet','haul','close'],['astra','leaf','withdraw'],['monarch','close','mineHit']]){
     for(const weight of ['heavy','light']){
       const key='cin/C09/'+faction+'/'+weight,rate=weight==='heavy'?.81:1.18;
       movementMix[key]=[cloth,rate,.53];tails[key]=[boot,rate*.82,.45,.145];
@@ -121,6 +123,33 @@ const FieldSound = (() => {
     movementMix[key]=[clip,.80+i%5*.13,.26];notes[key]=notes[clip]||notes.hit;
     workGap[key]=.36;background.add(key);
   });
+  // Existing licensed sprites are layered at the location of the event.
+  // The second layer always belongs to the same voice and stops with it.
+  const performances={
+    'ultimate/union':['deploy',.83,.78,'confirm',.91,.58,.124],
+    'ultimate/impact':['fall',.63,.98,'hit',.78,.8,.091],
+    'ultimate/black_comet':['haul',.71,.79,'mineHit',.83,.86,.34],
+    'ultimate/astra':['leaf',.78,.88,'withdraw',1.17,.65,.23],
+    'ultimate/monarch':['close',.63,.91,'confirm',.78,.72,.37],
+    'return/union':['haul',1.31,.54,'withdraw',1.22,.51,.134],
+    'return/black_comet':['close',1.19,.62,'deploy',1.18,.5,.139],
+    'return/astra':['leaf',1.41,.68,'withdraw',.92,.47,.171],
+    'return/monarch':['mineHit',.68,.66,'close',.66,.65,.18],
+    'fall/union':['fall',.92,.59,'haul',.9,.49,.13],
+    'fall/black_comet':['hit',.78,.68,'mineHit',1.22,.42,.11],
+    'fall/astra':['leaf',.74,.56,'withdraw',.85,.43,.091],
+    'fall/monarch':['close',.65,.67,'fall',.83,.65,.14],
+    'receive/intercept':['tag',1.27,.29,'hit',1.45,.21,.035],
+    'receive/graze':['slash',1.31,.4,'haul',1.22,.23,.04],
+    'receive/hit':['hit',1,.63,'haul',1.13,.29,.048],
+    'receive/predicted':['hit',.72,.8,'fall',.78,.59,.085]
+  };
+  for(const [kind,[clip,rate,level,trail,speed,gain,delay]] of Object.entries(performances)){
+    movementMix[kind]=[clip,rate,level];tails[kind]=[trail,speed,gain,delay];
+    notes[kind]=[...notes[clip].map(([a,b,t,d=0])=>[a*rate,b*rate,t/rate,d]),
+      ...notes[trail].map(([a,b,t,d=0])=>[a*speed,b*speed,t/speed,d+delay])];
+    if(kind.startsWith('receive/')){background.add(kind);workGap[kind]=.075}
+  }
   const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
     if(phaseSwitch(kind))return 4;
@@ -154,7 +183,7 @@ const FieldSound = (() => {
     return {pan:Math.max(-.7,Math.min(.7,dx*.86)),distance,gain,world:true};
   }
   function cueKey(kind){
-    return /^cin\/C09\/(union|black_comet|astra)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
+    return /^cin\/C09\/(union|black_comet|astra|monarch)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
   }
   function validateManifest(data){
     if(data?.schema!==1||!data.assets||!data.cues||typeof data.assets!=='object'||typeof data.cues!=='object'||Array.isArray(data.assets)||Array.isArray(data.cues)||

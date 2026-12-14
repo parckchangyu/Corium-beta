@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire;
+  let regional,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -34,10 +34,10 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href)]);
-      ({createSkillObjects,flight,makeSquire,poseSquire}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      ({createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?v=1411',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?v=1413',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
@@ -788,8 +788,16 @@ globalThis.CoriumThree=(()=>{
     if(!e.reduced){
       for(const u of current.fallen||[]){
         const id=u.id||'T-'+(u.faction||current.teams[u.side]);
-        const available=statuses[id]?.status==='ready'||(u.id&&!statuses[id]);
+        const available=id==='T-monarch'||statuses[id]?.status==='ready'||(u.id&&!statuses[id]);
         if(available&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){
+          // Move the visible rig into its short-lived snapshot. A new
+          // deployment with the same portrait always receives a fresh rig.
+          if(!i.actorsByUnit.has(u))for(const [old,actor] of i.actorsByUnit){
+            if(old.fell&&old.side===u.side&&old.removedAt===u.at&&
+              (u.id?old.id===u.id:!old.id&&u.serial!=null&&old.serial===u.serial)){
+              i.actorsByUnit.delete(old);i.actorsByUnit.set(u,actor);break;
+            }
+          }
           terminal.set(u,{name:'death',at:u.at});live.push(u);
         }
       }
@@ -808,11 +816,17 @@ globalThis.CoriumThree=(()=>{
       }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
       if(row.appearance){row.body.scale.setScalar(1);row.body.rotation.z=0;row.appearance=null}
+      row.exit=exit;
       if(exit){
         row.mineClock=null;
         updateModelSelection(row,false,u.side);
-        if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side),t=smooth(clamp((time-exit.at)/.58));q.x+=(h.wx-3.5-q.x)*t;q.z+=(h.wy-3.5-q.z)*t;q.y+=Math.sin(t*Math.PI)*.15;}
-        if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
+        if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side);
+          const dock=i.ships[u.side]?.g.position||{x:h.wx-3.5,y:q.y,z:h.wy-3.5};
+          const route=returnPath(faction,u.recalledAt===exit.at,time-exit.at);
+          q.x+=(dock.x-q.x)*route.travel;q.z+=(dock.z-q.z)*route.travel;
+          q.y+=(dock.y-q.y)*route.travel+route.lift;
+          row.body.scale.setScalar(route.scale);}
+        if(exit.name==='death'&&!row.faced&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
         row.g.position.copy(q);unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
       }
       const age=time-(u.entryAt??-100),fieldElite=!e.preview&&!troop&&!showcase;
@@ -857,7 +871,15 @@ globalThis.CoriumThree=(()=>{
         const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
-      row.faced=true;
+      // Turn the chassis through the shortest arc during a change of
+      // course. Contact, cast and spawn heading stay frame-accurate.
+      if(!e.reduced&&p.moving&&!strike&&!windup&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
+        const a=row.g.rotation.y;
+        if(row.turnAt!==u.stepAt||!Number.isFinite(row.turnFrom)){row.turnAt=u.stepAt;row.turnFrom=row.lastYaw}
+        const f=smooth(clamp((p.progress??1)/.32));
+        row.g.rotation.y=row.turnFrom+Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom))*f;
+      }else row.turnAt=null;
+      row.lastYaw=row.g.rotation.y;row.faced=true;
       if(troop){
         row.mineClock=null;
         if(u.mode==='mining'&&!e.reduced){

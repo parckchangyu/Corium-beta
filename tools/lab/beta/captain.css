@@ -1,0 +1,31 @@
+#left .orderMark{padding:1px 3px;background:#061924ea;color:#dbfaaf;font-size:10px}
+#modal.open.eliteDock .commandActions{gap:clamp(1px,.4vw,6px)}
+#modal.open.eliteDock .commandActions>button{white-space:nowrap;padding-inline:clamp(3px,.55vw,9px);min-height:44px}
+#modal.open.eliteDock .commandActions>[data-ultimate]{color:#ffdf8e;background:#59442644;border:1px solid #c69e5880;border-radius:5px}
+#modal.open.eliteDock [data-ultimate] i{display:flex;gap:3px;align-items:center}
+#modal.open.eliteDock [data-ultimate] b{font:700 10px system-ui}
+#modal.open.eliteDock [data-ultimate][data-status=queued]{color:#edffaf;border-color:#dbf88d}
+#modal.open.eliteDock [data-ultimate]:is([data-status=locked],[data-status=spent]){color:#d6c9ac;background:#171e23}
+@media(max-width:850px){
+ #modal.open.eliteDock{max-width:96%;gap:2px}
+ #modal.open.eliteDock .commandActions>button{font-size:11px;padding-inline:3px;min-width:36px}
+ #modal.open.eliteDock .commandName{max-width:80px;margin-right:0}
+}
+@media(max-width:610px){
+ #modal.open.eliteDock{padding-inline:3px}
+ #modal.open.eliteDock .commandActions{gap:1px}
+ #modal.open.eliteDock .commandName{max-width:66px}
+ #modal.open.eliteDock .commandName small{font-size:10px}
+ #modal.open.eliteDock .commandActions>button{font-size:10px;padding-inline:2px;min-width:32px}
+ #modal.open.eliteDock .commandPortrait{width:32px}
+}
+@media(max-width:500px){
+ #modal.open.eliteDock .commandActions{flex-wrap:wrap;justify-content:center}
+}
+img:is([src*="/portraits/"],[src*="/tokens/"],[src*="/carriers/"],[src*="/figures/"]),[style*="/portraits/"],[style*="/tokens/"],.houseShip,#main:has(.factionCollection)::before{image-rendering:pixelated}
+.bookTabs [data-kind=ultimate][aria-pressed=true]{color:#ffe196}
+
+.bookDetail[data-skill-type=ultimate] dl>div:last-child{grid-column:1/-1}
+.bookDetail[data-skill-type=ultimate] dt{flex:none}
+.bookDetail[data-skill-type=ultimate] dd{word-break:keep-all}
+.captainSeatNote{color:#f2dba0;font-weight:500}

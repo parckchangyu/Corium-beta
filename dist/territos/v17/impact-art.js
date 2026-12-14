@@ -4,8 +4,8 @@
 const profiles={
   intercept:{span:.16,flash:.143,tint:0x65d9ff,light:'frost'},
   graze:{span:.225,flash:.21,tint:0xffe066,light:'gilt'},
-  hit:{span:.295,flash:.234,tint:0xffffff,light:'ivoryFlash'},
-  predicted:{span:.46,flash:.375,tint:0xff5252,light:'rupture'}
+  hit:{span:.295,flash:.234,tint:0xff5252,light:'contactRed'},
+  predicted:{span:.46,flash:.375,tint:0xff87cf,light:'rupture'}
 };
 const clamp=x=>Math.max(0,Math.min(x,1)),smooth=x=>clamp(x)**2*(3-2*clamp(x));
 export function outcome(result){
@@ -205,7 +205,7 @@ export function drawImpacts(state,time,paint,put,actors){
         }
       }else{
         light(at(0,0),.57,.47,.95*f);light(at(0,0),.76,.088,flash);
-        // Split red cross, outward hot fragments and a delayed, broken wave.
+        // Split pink cross, outward hot fragments and a delayed, broken wave.
         for(const [j,axis] of [-.98,.57,2.16,3.71].entries()){
           const a=axis+[0,.31,-.5,.55][take],long=(j+take)%2;
           const ray=r=>at(Math.cos(a)*r,Math.sin(a)*r,.088*r);
@@ -215,7 +215,7 @@ export function drawImpacts(state,time,paint,put,actors){
         if(sweep>0)for(const s of [-1,1])trail(q=>{
           const a=s*(.23+2.66*q),r=.19+.43*Math.sqrt(sweep);
           return at(r*Math.cos(a),-.453+.025*Math.sin(q*3.14),r*Math.sin(a)-.16);
-        },.054*f,Math.sin(Math.PI*Math.sqrt(sweep))*.88,0xff6441);
+        },.054*f,Math.sin(Math.PI*Math.sqrt(sweep))*.88,shade);
       }
     }
   }

@@ -781,7 +781,7 @@ const TerritosWorld = (() => {
     }
     return routes;
   }
-  const damageColors={hit:'#FFFFFF',intercept:'#65D9FF',graze:'#FFE066',predicted:'#FF5252'};
+  const damageColors={hit:'#FF5252',intercept:'#65D9FF',graze:'#FFE066',predicted:'#FF87CF'};
   let commandVisualReport=null;
   function outcomeArt(g,e){
     const reel=e.sequence;if(reel?.kind!=='result'||e.reduced)return;

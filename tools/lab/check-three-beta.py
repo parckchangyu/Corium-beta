@@ -122,7 +122,7 @@ try:
       }));
       for(const u of UNITS.filter(u=>u.faction!=='monarch')){
         const a=byId.get(u.id),b=assets.units[u.id];
-        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||JSON.stringify(a.skillIds)!==JSON.stringify(u.activeSkills)||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1322')||!tokenUrl(u).endsWith(u.id+'.webp?v=1406'))throw Error('Unit art/data mismatch '+u.id);
+        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||JSON.stringify(a.skillIds)!==JSON.stringify(u.activeSkills)||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1413')||!tokenUrl(u).endsWith(u.id+'.webp?v=1413'))throw Error('Unit art/data mismatch '+u.id);
       }
       const plan=await fetch('./assets/three/unit-art-v1313.json').then(r=>r.json());
       for(const [id,sig] of Object.entries(plan.contract.unchangedSignatures)){if(byId.get(id)?.signature!==sig)throw Error('Non-pilot model changed '+id)}
@@ -140,7 +140,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.412 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.414 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -306,20 +306,24 @@ try:
     # point to the rendered asset whose model signature matches its live rig.
     deployed=report["deployment"]["id"]
     page.evaluate("id=>showCaptain(state.captains.find(u=>u.live&&u.side===0&&u.id===id))",deployed)
-    page.wait_for_function("id=>{const i=document.querySelector('.commandPortrait img');return i?.complete&&i.naturalWidth===256&&i.src.includes(id+'.webp?v=1322')}",arg=deployed,timeout=15000)
+    page.wait_for_function("id=>{const i=document.querySelector('.commandPortrait img');return i?.complete&&i.naturalWidth===256&&i.src.includes(id+'.webp?v=1413')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-command-portrait.png")
     page.locator(".commandPortrait").click()
-    page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1406')}",arg=deployed,timeout=15000)
+    page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1413')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-token-inspect.png")
     report["unitLinks"]=page.evaluate("id=>({id,portrait:PortraitArt.url(id),token:tokenUrl(unitById(id)),live:CoriumThree.actorInfo().find(r=>r.id===id&&r.side===0)})",deployed)
     page.evaluate("()=>{closeToken();hidePanels()}")
     page.wait_for_function("()=>!document.querySelector('#recruitOverlay').classList.contains('open')",timeout=10000)
     # Use the real encyclopedia and iframe controls, not a mocked demo.
     page.evaluate("()=>showMenu('skills')")
-    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브']
+    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브','필살기']
     assert page.locator('.bookTabs [aria-pressed="true"]').get_attribute('data-kind')=='passive'
     assert page.locator('#skillRows .skillGroup h3').all_inner_texts()==['세력','병과','개인']
     assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','추격','확산','제압','구호']
+    page.locator('.bookTabs [data-kind="ultimate"]').click()
+    assert page.locator('#skillRows .skillCard b').all_inner_texts()==['스틸윙','깡통따기','레보카 옴네르','M00.EXE']
+    assert page.locator('#skillRows .skillCard').evaluate_all("rows=>rows.map(b=>b.dataset.skillKey)")==[
+        'ultimate/union','ultimate/black_comet','ultimate/astra','ultimate/monarch']
     page.locator('.bookTabs [data-kind="active"]').click()
     assert page.locator('#skillRows .skillCard').first.get_attribute('data-skill-key')=='active/C09'
     active=page.evaluate("()=>SkillCatalog.entries().find(s=>s.kind==='active'&&s.template==='damage'&&s.holders.length).id")

@@ -48,7 +48,7 @@ test('80 approved rigs move the core and legs and resolve personal contact shape
  }
  assert.equal(outputs.size,80);assert.equal(shapes.size,80);
 });
-test('7 common skills have one whole-body score and one effect each across houses. All 16 house skills are distinct',()=>{
+test('7 common skills share effects, with six uniform scores and five fitted evasion styles. All 16 house skills are distinct',()=>{
  const skills=[...actives(readFileSync('dist/territos/factions/actives.js','utf8')).matchAll(/define\('([A-Z0-9]+)','[^']+','[^']+','(\w+)'/g)];
  assert.equal(skills.length,23);
  const poses=new Set(),vfx=new Set();
@@ -61,7 +61,21 @@ test('7 common skills have one whole-body score and one effect each across house
    };
    const a=pose('U01'),b=show('U01');
    poses.add(a);vfx.add(b);
-   if(id[0]==='C')for(const actor of ids){assert.equal(pose(actor),a);assert.equal(show(actor),b)}
+   if(id[0]==='C')for(const actor of ids){
+     if(id!=='C09')assert.equal(pose(actor),a);
+     assert.equal(show(actor),b);
+   }
+   if(id==='C09'){
+     const styles=new Set(),fitted=new Set();
+     for(const actor of ids){
+       const m=planMotion(actor,{}, {},3,{}, {name:'dodge',time:.13,skillId:id,effect},d,motionMemory());
+       const first=pose(actor);
+       styles.add(m.accent);fitted.add(first);assert.equal(m.name,'dodge');
+       assert.equal(pose(actor),first,'replay '+actor);
+     }
+     assert.deepEqual(styles,new Set(['brace','pivot','glide','slip','sidestep']));
+     assert.ok(fitted.size>=5);
+   }
    for(const phase of ['cast','release','impact'])for(const age of [0,.07,.13,.46,.98])trace(p=>drawSkill({...cue,phase},age,p));
    if(id==='SB02')for(const phase of ['cast','release'])assert.equal(trace(p=>drawSkill({...cue,phase,side:1},.08,p)),'[]');
  }

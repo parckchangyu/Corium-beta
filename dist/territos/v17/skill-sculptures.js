@@ -458,7 +458,7 @@ function fragment(B,key){
 
 export function sculpture(T,key){
   const B=workshop(T);B.T=T;
-  if(!fragment(B,key)&&!tooling(B,key)&&!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
+  if(!commandPieces(B,key)&&!fragment(B,key)&&!tooling(B,key)&&!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
     throw Error('Unknown skill mesh '+key);
   return B.finish();
 }
@@ -504,4 +504,101 @@ export function surface(T,kind){
   map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
   map.needsUpdate=true;return map;
+}
+
+// Command pieces are split at the moving joints. Vertex tints keep the
+// silver/blue, oxidized red, mint wood and enamel/gold silhouettes legible.
+function commandPieces(B,key){
+ const {gem,box,drum,ring,branch,blade,face,quad}=B;
+ if(key==='steelwing'){
+   const nose=[0,.015,.57],ridge=[0,.114,.093],tail=[0,.033,-.265];
+   for(const s of both){
+     const a=[s*.138,0,.1],tip=[s*.79,-.103,-.4],b=[s*.49,-.038,-.392];
+     face(nose,ridge,a,s>0?ivory:silver);face(ridge,tail,a,navy);
+     face(nose,a,[0,-.09,.02],steel);face([0,-.09,.02],a,tail,ink);
+     quad(a,tip,b,[s*.132,0,-.205],s>0?steel:navy);
+     quad(a,[s*.138,.018,.03],[s*.755,-.081,-.388],tip,silver);
+     quad([s*.304,.004,-.084],[s*.565,-.037,-.252],[s*.59,-.04,-.309],[s*.343,-.012,-.162],ice);
+     box([s*.135,0,-.14],[.153,.144,.412],navy,[0,-.163*s,0]);
+     box([s*.147,0,-.345],[.101,.081,.065],ice);
+     box([s*.234,.056,-.297],[.031,.199,.203],azure,[.38,0,-s*.43]);
+   }
+   gem([0,.099,.148],[.089,.082,.176],ice);
+ }else if(key==='breaker'){
+   box([0,.017,0],[.151,.22,.196],ink);
+   for(const s of both)box([s*.069,.028,-.012],[.028,.17,.166],rust);
+   drum(.136,.079,.084,brass,.063,8);
+   box([0,.128,.104],[.116,.058,.198],red,[-.24,0,0]);
+   for(const x of [-.041,.041]){
+     const a=[x-.025,.139,.17],b=[x+.025,.139,.17];
+     face(a,b,[x,.02,.25],silver);
+     face(a,[x,.02,.25],[x,.17,.205],steel);
+   }
+   for(let i=0;i<3;i++)box([0,-.04+.05*i,-.099],[.101,.02,.018],i===1?ivory:ember,[0,0,.19]);
+ }else if(key==='freight'){
+   for(const [x,z,h,r] of [[0,.015,.215,.101],[-.081,.011,.133,.063],[.079,-.038,.161,.069]]){
+     drum(h*.51,r,h*.84,0x8557db,r*.91,5,x,z);drum(h,r*.91,h*.29,0xd69aff,0,5,x,z);
+   }
+   drum(.029,.135,.047,ink,.151,8);
+   for(const s of both)box([s*.109,.077,0],[.028,.107,.065],gold,[0,0,-.28*s]);
+ }else if(key==='arbor'){
+   for(const s of both){
+     const curve=[];
+     for(let i=0;i<=8;i++){
+       const a=2.92*i/8;curve.push([s*.438*sin(a),.57*(1-cos(a)),.04*sin(a*3),.045-.0034*i]);
+     }
+     branch(curve,[bark,honey,0x80512e,gold,bark,honey,ink],7,.26);
+     for(let j=1;j<=5;j++){
+       const [x,y,z]=curve[j+1];
+       blade([x,y,z],s*(1.2+.25*j),.123,.045,.129,j%2?jade:leaf,mint);
+       if(j%2)gem([x,y,z+.03],[.031,.071,.046],mint,[0,0,-.47*s]);
+     }
+   }
+   gem([0,1.15,0],[.07,.12,.066],sun);
+   ring([0,1.147,0],.095,.012,honey,[0,0,0]);
+ }else if(key==='diadem'){
+   ring([0,.013,0],.229,.026,brass);ring([0,.04,0],.228,.013,ivory);
+   around(8,(a,j)=>{
+     const h=j%2?.13:.215,tip=polar(a,.298,h),left=polar(a-.37,.231,.03),right=polar(a+.37,.231,.03);
+     const joint=polar(a,.267,.057);
+     face(left,joint,tip,gold);face(joint,right,tip,j%2?brass:ivory);
+     face(left,right,tip,navy,.55);gem(polar(a,.265,h*.58),[.028,.054,.021],j%2?navy:ice,[0,a,0]);
+   });
+ }else if(key==='pauldron'){
+   const a=[-.064,.17,-.071],b=[.126,.306,-.042],c=[.192,.104,.026],d=[.047,-.131,.094];
+   const k=[.078,.129,.132];
+   face(a,b,k,ivory);face(b,c,k,silver);face(c,d,k,navy);face(a,k,d,steel);
+   face(b,c,d,ink);face(a,b,d,ink);
+   for(const z of [0,.042])box([.068,.067+z,.133],[.153,.022,.014],gold,[0,0,.44]);
+ }else if(key==='winch'){
+   drum(.023,.119,.076,navy,.091,8);ring([0,0,0],.089,.017,ice);
+   for(const s of both){
+     box([s*.136,0,0],[.171,.081,.091],silver);
+     box([s*.193,-.063,0],[.046,.143,.104],steel,[0,0,-s*.27]);
+     box([s*.178,-.111,0],[.063,.034,.117],azure);
+   }
+ }else if(key==='medic'){
+   box([0,0,0],[.133,.088,.119],navy);
+   for(const s of both){
+     box([s*.098,0,0],[.083,.047,.111],silver);
+     ring([s*.131,.012,0],.06,.014,ice);
+   }
+   box([0,.047,0],[.036,.014,.098],ivory);box([0,.048,0],[.1,.012,.033],ivory);
+ }else if(key==='coronet'){
+   // A hollow articulated rim. No spokes through the torso or face.
+   ring([0,0,0],.175,.006,silver);
+   around(8,(a,j)=>{
+     const lo=a-.26,hi=a+.26,r=.182,h=j%2?.013:.021;
+     const t=polar(a,r+.013,h+.013);
+     face(polar(lo,r,0),polar(hi,r,0),t,j%2?ivory:gold);
+     face(polar(lo,r,0),polar(hi,r,0),polar(a,r,-h),steel);
+     gem(polar(a+.39,.177,.002),[.011,.02,.012],ice,[0,a,0]);
+   });
+ }else if(key==='ratchet'){
+   ring([0,0,0],.152,.026,steel);
+   around(8,a=>box(polar(a,.167,0),[.066,.046,.081],brass,[0,a,0]));
+   around(4,a=>box(polar(a,.094,0),[.033,.031,.109],silver,[0,a,0]));
+   drum(0,.061,.039,red,.062,8);
+ }else return false;
+ return true;
 }

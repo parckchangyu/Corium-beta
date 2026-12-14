@@ -102,11 +102,19 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
      path(f=>off(b,s*(.29+.11*Math.sin(Math.PI*f)),.09+.69*q*f,.14*Math.sin(f*TAU)),.086,gold);
    }break;
  case 'C09':
-   for(let j=0;j<3;j++){
-     const p=a.clone().lerp(middle,(j+t)/3);
-     line(rel(p,-.09,0,-.24),rel(p,.085,0,.19-j*.045),.028-j*.006,white,.66-.12*j);
+   // Taper the two wakes into the landing point and leave the body clear.
+   for(const s of signs){
+     const reach=Math.min(1,.32+t*1.49);
+     const wake=f=>{
+       const m=reach*(t*t+(1-t*t)*f);
+       return rel(a.clone().lerp(middle,m),0,s*(.09+.13*Math.sin(Math.PI*m)),
+         -.19+.078*s+.064*Math.sin(Math.PI*f));
+     };
+     const width=(.012+.044*wave)*(1-t),hue=s<0?white:accent;
+     if(ribbon&&particles)path(wake,width,hue,.79);
+     else line(wake(0),wake(1),width*.6,hue,.6);
    }
-   path(f=>rel(a.clone().lerp(middle,t+(1-t)*f),0,.23*Math.sin(Math.PI*f),-.17),.090*(1-t));break;
+   break;
  // Union. Range ticks, reticles, angular field boundaries and extraction gates.
  case 'FU01':
    ring(middle,.47-.23*q,gold,.72,true);

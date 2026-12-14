@@ -253,3 +253,33 @@ test('the two real phase switches are preloaded, distinct and respect mute and g
   f.ctx.mute=true;
   assert.equal(sound.play('phaseUp'),false);
 });
+
+test('Captain signals, exits, receipts and evasions schedule distinct cancellable sounds',async()=>{
+  const f=fixture(),{sound}=f.api;
+  await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const houses=['union','black_comet','astra','monarch'];
+  const keys=[...houses.flatMap(h=>['ultimate/'+h,'return/'+h,'fall/'+h,'cin/C09/'+h+'/heavy','cin/C09/'+h+'/light']),
+    'ultimate/impact',...['intercept','graze','hit','predicted'].map(x=>'receive/'+x)];
+  const mixes=new Map();
+  for(const key of keys){
+    const before=bank.ids.size;
+    assert.equal(sound.play(key),true,key);
+    assert.equal(bank.ids.size,before+1);
+    f.advance(395);
+    const layers=[...bank.ids.values()].slice(before);
+    assert.equal(layers.length,2,key);
+    assert.ok(layers.every(l=>l.playing&&bank.options.sprite[l.sprite]&&l.volume>0),key);
+    mixes.set(key,layers.map(l=>l.sprite.split('/')[0]+'@'+l.rate).join(','));
+    sound.silence();
+    assert.ok(layers.every(l=>!l.playing),key);
+  }
+  for(const mode of ['ultimate','return','fall']){
+    assert.equal(new Set(houses.map(h=>mixes.get(mode+'/'+h))).size,4,mode);
+  }
+  for(const h of houses)assert.notEqual(mixes.get('cin/C09/'+h+'/heavy'),mixes.get('cin/C09/'+h+'/light'));
+  assert.ok(sound.play('ultimate/monarch'));
+  const count=bank.ids.size;
+  sound.silence();f.advance(420);
+  assert.equal(bank.ids.size,count);
+});

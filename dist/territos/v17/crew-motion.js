@@ -148,6 +148,27 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    row.body.position.x=.019*Math.sin(beat*.5)+(mobileHit?contact.shift[0]*.76:0);
  }
  row.cargo.rotation.y=reduced?0:phase*1.7;
+ const load=transferBeat(u,time,reduced,terminal);
+ row.g.userData.unitArt.transfer=load?.phase;
+ if(load&&a.scene){
+   const {q,settle,bend,lock}=load;
+   if(loaded){
+     row.cargo.position.y+=.139*settle-.24*(1-q)**3;
+     row.cargo.position.z+=.31*(1-q)**2;
+     row.cargo.rotation.z+=.24*lock;
+   }
+   if(!reaction||reaction.name==='heal'){
+     row.body.position.y-=.043*settle;
+     row.body.rotation.x+=.185*bend-.067*lock;
+     row.body.rotation.z=.048*lock;
+     const joints=crewBones(a),grip=row.art.u.id==='T-astra'?.72:1;
+     for(const j of [-1,1]){
+       const arm=j>0?'left_':'right_';
+       joints.get(arm+'upper_arm')?.rotation.set(-.55*settle*grip,.17*j*settle,j*.29*settle);
+       joints.get(arm+'forearm')?.rotation.set(-.67*settle+.15*lock,0,0);
+     }
+   }
+ }
 }
 
 // The authoritative contact clock is passed in by the field renderer. This
@@ -197,4 +218,16 @@ function workPose(row,u,time,clock){
  row.body.position.y=-.39*(1-Math.cos(brace*Math.PI/180));
  row.body.position.z=.103*hit-.024*raise-.054*recoil;
  row.body.position.x=bank*.002*(raise-.82*hit)+.009*pull;
+}
+
+// Cargo transfer uses the production pickup and bank clocks, including
+// deliveries that restored HP. No second resource or heal event.
+export function transferBeat(u,t,reduced,terminal){
+ if(reduced||terminal)return null;
+ const loaded=!!u.carry,age=t-((loaded?u.loadedAt:u.unloadedAt)??Infinity);
+ const span=loaded?.44:.52;
+ if(!(age>=0&&age<span))return null;
+ const f=age/span,settle=Math.sin(Math.PI*f)**2;
+ return {phase:loaded?'load':'unload',q:f,settle,
+    bend:settle*(loaded?1:-.69),lock:Math.sin(Math.PI*2*f)*settle};
 }

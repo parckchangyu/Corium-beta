@@ -2,6 +2,17 @@
 // Every recipient still gets its own impact, shot, damage, audio and effects.
 export function adaptThreeStrike(source){
   const anchors=[
+    ["queueMotionCue(.45,'landing',cp,side,'deploy');",
+     "queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');"],
+    ["audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);",
+     "audio('return/'+cp.faction,cp);queueMotionCue(.53,'boarding',cp,side);"],
+    ["queueMotionCue(.38,'fall',pos,unit.side);",
+     "queueMotionCue(unit.id ? .29 : .23,'fall/'+factionOf(unit),pos,unit.side);"],
+    ["audio(berthProtection(target)?'armorHit':'contact',target);",
+     "audio(berthProtection(target)?'armorHit':'receive/'+(target.impact?.at===state.elapsed?target.impact.result||'hit':'hit'),target);"],
+    ['state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,',
+     `state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,
+    lastHit:unit.impact?.at===state.elapsed?{...unit.impact}:null,serial:unit.serial,`],
     ["function animateStrike(source,target,counter=false,aim=null,result=null) {",
      `// Presentation history only. Do not include cadence in saves or game stats.
 const contactHistory=new WeakMap();

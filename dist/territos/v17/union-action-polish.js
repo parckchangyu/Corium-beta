@@ -5,6 +5,7 @@ export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
 import {guarding} from './elite-motion-events.js';
 import {fitMotion,deliver,braceGuard} from './armament.js';
+import {lifeMotion} from './life-motion.js';
 import {stageBody,finishMotion} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
 const rows={
@@ -932,6 +933,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }
  if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
+ lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,options);
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
  }
@@ -985,7 +987,8 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // Blend it with the pelvis, so an interrupt never teleports the rear foot.
  const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
- if(rewind||options.reduced||options.showcase||options.terminal)r.transition=null;
+ if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
+ if(rewind||options.reduced||options.showcase)r.transition=null;
  else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,planted:r.planted,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
  r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
@@ -1056,6 +1059,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

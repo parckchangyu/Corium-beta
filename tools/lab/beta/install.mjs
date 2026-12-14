@@ -1,3 +1,4 @@
+import {installCaptain} from './captain.mjs';
 import {integrate} from './integrate.mjs';
 // Only the BETA builder includes the account panel and local what-if worker.
 // No service role, administrator credential or research dataset is bundled.
@@ -11,6 +12,7 @@ export async function installPortal(root,version){
   const write=(name,text)=>writeFile(join(root,name),text);
   const html=(await read('index.html')).replace(/<link rel="stylesheet" href="\.\/beta-portal\.css[^"]*">/,'').replace(/<script src="\.\/beta-portal\.js[^"]*"><\/script>/,'');
   await integrate(read,write,local);
+  await installCaptain(read,write,local);
   const factions=Array.from(html.matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g),m=>m[1]);
   if(factions.length<5)throw Error('Missing registry');
   const files=['territos/captains.js',...factions,'territos/v17/season.js','territos/v17/environment.js',
@@ -34,7 +36,7 @@ export async function installPortal(root,version){
   }
   for(const key of ['phaseUp','phaseDown'])audio.cues[key]=switchBank.cues[key];
   await write(sfxFile,JSON.stringify(audio));
-  await write('beta-portal.css',await local('portal.css'));
+  await write('beta-portal.css',await local('portal.css')+'\n'+await local('captain.css'));
   const endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   // The home and stage screens use the original WebP paintings in command.css.
   const {films}=JSON.parse(await local('films/manifest.json'));

@@ -1,4 +1,6 @@
 export {makeSquire,poseSquire} from './monarch-squire.js';
+import {finishField} from './field-finish.js';
+export {returnPath} from './field-finish.js';
 import {drawImpacts} from './impact-art.js';
 import {restCycle,mineBeat,crewReaction} from './crew-motion.js';
 import {fitting} from './armament.js';
@@ -8,7 +10,7 @@ import {sculpture,surface} from './skill-sculptures.js';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
-const lights={ivoryFlash:0xe6f5ff,rupture:0xff2812,sunburst:0xff842c,frost:0x51cfff,pollen:0x4cf5a6,gilt:0xffc447,
+const lights={ivoryFlash:0xe6f5ff,contactRed:0xff5252,rupture:0xff87cf,sunburst:0xff842c,frost:0x51cfff,pollen:0x4cf5a6,gilt:0xffc447,
   signal:0xff3e24,ash:0x494459,veil:0xb4a18c};
 function atmosphere(T,name){
  const smoke=name==='ash'||name==='veil';
@@ -90,6 +92,7 @@ export function createSkillObjects(T,group){
       drawImpacts(state,time,paint,put,actors);
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);
+      finishField(state,time,paint,actors,put);
       if(!paint.reduced&&actors)for(const [unit,row] of actors){
         if(!row.g?.visible||unit.live===false||unit.hp<=0)continue;
         const info=row.g.userData.unitArt;
