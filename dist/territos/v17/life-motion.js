@@ -182,7 +182,12 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  }else if(name==='death'){
    const loss=u.lastHit||u.impact;
    const k=({predicted:1.65,graze:.71,intercept:.52,hit:1})[loss?.result]||1;
-   collapse(plan,id,u,angle,t,k);
+   // A shared real-time landing survives differences in source clip length.
+   // Compress at the knees, drop the trunk, then let the joints settle.
+   const dt=now-u.at;
+   const fall=Number.isFinite(dt)?(dt<.25?.39*ease(dt/.25):
+     dt<.51?.39+.40*ease((dt-.25)/.26):.79+.21*ease((dt-.51)/.30)):t;
+   collapse(plan,id,u,angle,fall,k);
    plan.accent='fall-'+f+'-'+(loss?.result||'hit');
  }else if(name==='retreat'){
    const age=since(now,options.terminal?.at),q=Number.isFinite(age)?limit(age/.58):t;

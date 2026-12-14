@@ -87,7 +87,31 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    for(const child of [...row.body.children])if(child!==row.cargo)row.body.remove(child);
    row.body.scale.set(1,1,1);row.body.add(scene);row.head=head;
    const shadow=new T.Mesh(geometry,shadowMat);shadow.position.y=.012;shadow.renderOrder=1;row.g.add(shadow);
-   row.external={scene,skins,shadow,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   // A screen-door fade keeps the low-resolution depth buffer accurate.
+   // Compile it with the rig so the first elimination has no shader stall.
+   // Never edit the cached GLB material or another deployment's uniforms.
+   const dissolve={value:0},materials=new Map();
+   function owned(src){
+     if(materials.has(src))return materials.get(src);
+     const m=src.clone();
+     m.onBeforeCompile=shader=>{
+       shader.uniforms.collapseFade=dissolve;
+       shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
+         '#include <alphatest_fragment>',
+         `#include <alphatest_fragment>
+          if(collapseFade>0.0){
+            vec2 cell=floor(gl_FragCoord.xy);
+            float threshold=fract(52.982 * fract(dot(cell,vec2(.06711056,.00583715))));
+            if(threshold<collapseFade)discard;
+          }`);
+     };
+     materials.set(src,m);
+     return m;
+   }
+   if(!row.art.trooper)scene.traverse(x=>{
+     if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
+   });
+   row.external={scene,skins,shadow,dissolve,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
@@ -130,13 +154,19 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      return;
    }
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
+   const age=terminal?.name==='death'&&!reduced?time-terminal.at:0;
+   const out=Math.min(1,Math.max(0,(age-.84)/.34));
+   row.external.dissolve.value=out*out*(3-2*out);
    if(!applyPolishedPose(T,row,u,p,time,battle,motion,{reduced,showcase,terminal}))pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
+   if(out>0)row.external.shadow.scale.multiplyScalar(1-row.external.dissolve.value);
    // Reveal only after the approved mesh has its current authoritative pose.
    row.awaitingExternal=false;row.g.visible=true;
  }
  function disposeRow(row){
    row._retired=true;if(!row.external)return base.disposeRow?.(row);
-   const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();x.shadow.removeFromParent();row.external=null;
+   const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();
+   for(const material of x.materials.values())material.dispose();
+   x.shadow.removeFromParent();row.external=null;
  }
  function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}
  function info(){return [...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}

@@ -2913,3 +2913,20 @@ test('Three receives the actual 30/50/100/200 contacts after mitigation and keep
   assert.equal(r('b.impact.result'),'hit');
   assert.equal(r('b.impact.take'),0);
 });
+
+test('A single direct finishing stroke marks only the attacker, with one landing per defeated elite',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r(`state.tacticalStats=null;b.curhp=1;state.motionCues=[];a.order={kind:'attack',to:{x:b.x,y:b.y}};
+     settleHits([{source:a,target:b,cue:'shot',result:'hit',damage:7}]);`);
+  assert.equal(r('a.strike.finishing'),true);
+  assert.equal(r('state.fallen.length'),1);
+  assert.equal(r("state.motionCues.filter(c=>c.kind.startsWith('settle/')).length"),1);
+  assert.ok(r("state.motionCues.some(c=>c.kind.startsWith('settle/')&&c.at===state.elapsed+.50)"));
+  assert.equal(r('state.damageCues.get(b).amount'),1);
+  assert.equal(r('a.strike.beat'),0);
+  r('state.elapsed+=.35;animateStrike(a,b);animateStrike(a,b,false,b,null,true)');
+  assert.equal(r('a.strike.beat'),1);
+  assert.equal(r('a.strike.finishing'),undefined);
+  r('state.elapsed+=1;animateStrike(a,b)');
+  assert.equal(r('a.strike.beat'),0);
+});

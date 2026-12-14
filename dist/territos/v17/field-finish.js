@@ -183,12 +183,53 @@ function departure(row,u,base,t,key,paint,put,detail){
    tone(put,'gilt',core,.33,beat(q,.26,.58,1));
  }
 }
+// Secondary debris starts at ground contact. Keep the second arc lower
+// and shorter, with a continuous position at the bounce and no new hit.
+export function landingFragments(u,base,t,key,put){
+ const entry=u.lastHit??u;
+ const heavy=entry.result==='predicted',leaf=key==='astra';
+ const dir=Math.atan2(u.x-(entry.sx??u.x),u.y-(entry.sy??u.y));
+ const [light,chip]=palette[key];
+ const knee=t-.25,ground=t-.50;
+ if(knee>0&&knee<.21){
+   const q=knee/.21;
+   for(const s of pair)tone(put,'veil',ring(base,dir+s*1.22,.07+.15*q,.044),.117+.04*q,.53*sin(PI*q));
+ }
+ if(ground<0||ground>=.65)return;
+ const origin=ring(base,dir,.113,.032);
+ const dust=beat(ground,0,.085,.38);
+ if(dust>0)range(4,(a,i)=>{
+   const q=ring(origin,dir+a,.12+.49*ground,.015+.084*ground);
+   put(key==='black_comet'?'ash':'veil',q,[.19+.12*ground,.072+.13*ground,.48*dust]);
+ });
+ const n=heavy?7:5;
+ for(let i=0;i<n;i++){
+   const dt=ground-.013*(i%3);
+   if(dt<=0)continue;
+   const life=leaf?.58:.28+.036*(i%4),q=dt/life;
+   const power=(heavy?1.16:1)*(.77+.23*cos(i*1.9));
+   const angle=dir+(i/(n-1)-.5)*3.83+.18*(entry.take||0);
+   const size=.075*power*(1-ease((dt-.34)/.26));
+   if(size<=0)continue;
+   const bounce=clamp((q-1)/.36),air=clamp(q);
+   const height=leaf?.34*sin(PI*air):4*(.118+.044*(i%3))*air*(1-air)+.102*bounce*(1-bounce);
+   const radius=.08+power*(.47*air+.095*bounce);
+   const a=angle+(leaf?.31*sin(air*PI):0);
+   const p=ring(origin,a,radius,height);
+   put(chip,p,size,a+air*4,air*6+bounce,i*1.8+air*3);
+   if(i%2===0&&q<1)tone(put,light,p,size*.87,.74*sin(PI*air));
+ }
+}
 function downfall(row,u,base,t,key,put,detail){
+ if(!detail)return;
+ const elite=u.id&&!u.id.startsWith('T-');
+ if(elite)landingFragments(u,base,t,key,put);
  const entry=u.lastHit||u.impact,heavy=entry?.result==='predicted';
  const hit=Math.atan2((entry?.sx??u.sx??u.x)-u.x,(entry?.sy??u.sy??u.y)-u.y);
  const f=clamp((t-.064)/.89),fade=1-ease((f-.48)/.52),power=heavy?1.48:1;
- if(!detail||f<=0||f>=1)return;
+ if(f<=0||f>=1)return;
  if(key==='union'){
+   if(elite)return;
    // Two contact beats at knee and shoulder height.
    for(const [i,b] of [.23,.48].entries()){
      const wave=clamp((t-b)/.36);
@@ -197,7 +238,7 @@ function downfall(row,u,base,t,key,put,detail){
  }else if(key==='black_comet'){
    const a=up(base,.32+.04*sin(f*9));
    put('ratchet',ring(a,hit+2.6,.31*f,.23*sin(PI*f)-.27*f),.59*fade,6*f,1+4*f);
-   tone(put,'signal',a,.26,fade*(.63+.36*sin(32*f)));
+   tone(put,'signal',a,.26,fade*(1-ease(f/.61)));
    tone(put,'ash',up(a,.52*f),.32*f,.75*fade);
  }else if(key==='monarch'){
    put('ratchet',up(base,.14),.71*fade,hit-2*ease(f/.5));
@@ -206,6 +247,7 @@ function downfall(row,u,base,t,key,put,detail){
    put('sprig',up(base,.03),.9*fade,hit);
    tone(put,'pollen',up(base,.55*f+.09),.36*fade,.69);
  }
+ if(elite)return;
  const [light,chip]=palette[key];
  range((heavy?9:5)+(key==='astra'?3:0),(a,j)=>{
    const g=clamp((f-j%3*.041)*1.17),h=key==='astra'?.19+.93*g:.19*(1-g)+.35*4*g*(1-g);
@@ -302,7 +344,7 @@ export function finishField(state,time,paint,actors,put){
    if(exit){
      const age=time-exit.at;
      if(age>=0&&exit.name==='retreat'&&age<.58)departure(row,u,base,age,u.recalledAt===exit.at?'astra':key,paint,put,detail);
-     if(age>=0&&exit.name==='death'&&age<1)downfall(row,u,base,age,key,put,detail);
+     if(age>=0&&exit.name==='death'&&age<1.15)downfall(row,u,base,age,key,put,detail);
    }else if(u.id&&!u.id.startsWith('T-')){
      footwork(row,u,base,time,paint,put);
      const age=time-(u.healedAt??Infinity);

@@ -148,6 +148,10 @@ const FieldSound = (() => {
     'receive/hit':['hit',1,.63,'haul',1.13,.29,.048],
     'receive/predicted':['hit',.72,.8,'fall',.78,.59,.085]
   };
+  for(const faction of ['union','black_comet','astra','monarch']){
+    performances['finish/'+faction]=['hit',.8,.58,'fall',.9,.27,.063];
+    performances['settle/'+faction]=performances['fall/'+faction];
+  }
   for(const [kind,[clip,rate,level,trail,speed,gain,delay]] of Object.entries(performances)){
     movementMix[kind]=[clip,rate,level];tails[kind]=[trail,speed,gain,delay];
     notes[kind]=[...notes[clip].map(([a,b,t,d=0])=>[a*rate,b*rate,t/rate,d]),
@@ -202,6 +206,14 @@ const FieldSound = (() => {
     }
     dress('return/'+f,returning,1.17,.41,pass,.97,.26,.109);
     dress('fall/'+f,fall,.86,.53,'body',.84,.38,.083);
+    // The existing contact supplies the transient. Add a material break,
+    // then a half-second later let the weight reach the ground.
+    const [breakup,tail,rate]=({
+      union:['plate','latch',.83],black_comet:['links','rock',.91],
+      astra:['bark','leaves',.93],monarch:['latch','bronze',.77]
+    })[f];
+    dress('finish/'+f,breakup,rate,.57,'sweep',1.07,.23,.06);
+    dress('settle/'+f,'body',.74,.58,tail,rate,.40,.054);
   }
   for(const [key,recipe] of Object.entries({
     'ultimate/union':['engine',.83,.64,'latch',.82,.51,.192],
@@ -256,6 +268,7 @@ const FieldSound = (() => {
   const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
     if(phaseSwitch(kind))return 4;
+    if(kind.startsWith('finish/')||kind.startsWith('settle/'))return 4;
     if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
     if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
     if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
@@ -504,7 +517,54 @@ const FieldSound = (() => {
       if(layer.howl===howl&&layer.id===id){layer.done();return}
     }
   }
+  // Public lead-ins predict a short pocket of space in the effects mix.
+  // The actual arrival takes over even when a fixed step or a frame slips.
+  // Never attenuate the user interface, captain audio or the music bus here.
+  const approaches={
+    'ultimate/union':['impact',2],'ultimate/flyby':['impact',.85],
+    'ultimate/black_comet':['crush',.40],'ultimate/astra':['gate',.60],
+    'ultimate/monarch':['lock',.50]
+  };
+  const dips=new Map();
+  let mixFrame=null,pressure=0;
+  function gainFor(voice){
+    if(!voice.battle||voice.rank>=5||phaseSwitch(voice.kind))return 1;
+    if(voice.kind.startsWith('finish/')||voice.kind.startsWith('settle/'))return 1-.26*pressure;
+    if(voice.rank>=3)return 1-.33*pressure;
+    return 1-(voice.rank===0?.81:.70)*pressure;
+  }
+  function mixTick(){
+    mixFrame=null;
+    if(mute||audioUnavailable()){silence();return}
+    const at=now();
+    let peak=0;
+    for(const [tag,when] of dips){
+      const t=at-when;
+      if(t>=.61){dips.delete(tag);continue}
+      const k=clamp(t<0?(t+.33)/.25:1-(t-.105)/.505);
+      peak=Math.max(peak,k*k*(3-2*k));
+    }
+    if(pressure!==peak){
+      pressure=peak;
+      for(const v of active){
+        const gain=gainFor(v);
+        if(gain===v.gain)continue;
+        v.gain=gain;
+        for(const l of v.layers)l.howl.volume(clamp(l.level*volume()*gain),l.id);
+      }
+    }
+    if(dips.size)mixFrame=requestAnimationFrame(mixTick);
+  }
+  function focusSound(kind,at){
+    const lead=approaches[kind],tag=lead?.[0]??kind.slice(9);
+    if(!['impact','crush','gate','lock'].includes(tag))return;
+    dips.set(tag,at+(lead?.[1]||0));
+    if(mixFrame!==null)cancelAnimationFrame(mixFrame);
+    mixTick();
+  }
   function silence(){
+    if(mixFrame!==null)cancelAnimationFrame(mixFrame);
+    mixFrame=null;pressure=0;dips.clear();
     for(const voice of [...active])voice.stop();
     last.clear();
   }
@@ -557,6 +617,8 @@ const FieldSound = (() => {
       }
       voice.layers.clear();voice.pending=0;
     }};
+    if(kind.startsWith('ultimate/'))focusSound(kind,at);
+    voice.gain=gainFor(voice);
     active.add(voice);
     function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
     function layer(howl,sprite,speed,level,custom=false){
@@ -572,7 +634,7 @@ const FieldSound = (() => {
       }};
       voice.layers.add(record);
       howl.once('end',record.done,id);howl.once('playerror',record.done,id);
-      howl.rate(speed,id);howl.volume(clamp(record.level*volume()),id);
+      howl.rate(speed,id);howl.volume(clamp(record.level*volume()*voice.gain),id);
       howl.stereo?.(sp.pan,id);
       played++;if(custom)customPlayed++;
     }
@@ -604,10 +666,10 @@ const FieldSound = (() => {
     return active.has(voice);
   }
   function setLevels(){
-    for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()),layer.id);
+    for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()*voice.gain),layer.id);
     FieldMusic.refreshLevels();FieldAmbience.refreshLevels();
   }
-  function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
+  function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,focus:pressure,
     context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',fieldBank:fieldBank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
   return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();

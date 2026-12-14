@@ -858,7 +858,11 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(rewind){memory.previousStrike=null;memory.lastStrike=null;memory.index=-1}
  memory.time=now;
  const strike=u.strike,elapsed=age(now,strike?.at);
- if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.previousStrike=memory.lastStrike;memory.lastStrike=strike.at;memory.index=(memory.index+1)%4}
+ if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){
+   memory.previousStrike=strike.interval>0?strike.at-strike.interval:memory.lastStrike;
+   memory.lastStrike=strike.at;
+   memory.index=Number.isInteger(strike.beat)?strike.beat%4:(memory.index+1)%4;
+ }
  const name=motion.name,d=durations[name]||1,progress=clamp(motion.time/d);
  let shift=[0,0],bodyTime=progress;
  let step=Math.max(0,memory.index),idx=step%3,clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
@@ -873,17 +877,28 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    return plan;
  }
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
- if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
-   step=(memory.index+1)%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
+ // A three-beat weight transfer crosses four authored stances. It changes
+ // recovery and preparation only, never the scheduled instant of contact.
+ const winding=!options.terminal&&['idle','guard','attack','critical'].includes(name)&&wa>=0&&wa<wd;
+ // A standalone preview can supply preparation and contact separately.
+ // Keep its next pose in sequence when there is no battle stamp to read.
+ const linked=winding&&elapsed>=wa&&elapsed-wa+wd<=.800001;
+ const next=Number.isInteger(strike?.beat)?(linked?(strike.beat+1)%12:0):(memory.index+1)%4;
+ const count=winding?next:(strike?.beat??step);
+ const accent=strike?.finishing&&!winding?'finish':['plant','check','drive'][count%3];
+ if(winding){
+   step=count%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
    const anticipation=clamp(wa/wd);
-   const gather=[.47,.31,.57,.64][step%4];
+   const gather=[.47,.31,.57,.64][step]+(accent==='drive'?.11:accent==='check'?-.12:0);
    bodyTime=anticipation<gather?.69*smooth(anticipation/gather):.69+.31*smooth((anticipation-gather)/(1-gather));
    const q=smooth(bodyTime),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.84*q;
    set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
    set('pelvis',-v[0]*.13*q,-v[1]*.18*q);weight=.83;blend=.075;
  }else if(name==='attack'||name==='critical'){
    variant=c.variants[idx];const critical=name==='critical',k=critical?1.23:1;
-   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22)),q=attackBeat(step,elapsed,span,critical,c.weight);
+   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22));
+   const hold=accent==='finish'?Math.min(.055,span*.16):0;
+   const q=attackBeat(step,Math.max(0,elapsed-hold),span-hold,critical,c.weight);
    // Contact pose starts at the real impact timestamp. Subsequent hits
    // restart the next authored variant instead of inventing a new strike.
    bodyTime=q;
@@ -947,7 +962,10 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
  lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,motion.startedAt==null?options:{...options,releasedAt:motion.startedAt});
- if(!options.terminal&&!motion.skillId)exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
+ if(!options.terminal&&!motion.skillId){
+   if(plan.delivery?.attack)plan.rhythm=accent;
+   exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
+ }
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
  }
@@ -1085,6 +1103,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

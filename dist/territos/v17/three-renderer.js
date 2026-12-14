@@ -1253,7 +1253,17 @@ globalThis.CoriumThree=(()=>{
     for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
-    for(const u of current.fallen||[]){const t=(time-u.at)/.9;if(t>=0&&t<1){pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);for(let n=0;n<5;n++){const a=n*2.4;spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t)}}}
+    // The elite rig owns its contact, landing and material fragments.
+    for(const u of current.fallen||[]){
+      if(u.id||e.reduced||!paint.particles)continue;
+      const t=(time-u.at)/.9;
+      if(t<0||t>=1)continue;
+      pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);
+      for(let n=0;n<5;n++){
+        const a=n*2.4;
+        spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t);
+      }
+    }
     for(const u of current.troops||[]){
       if(u.hp<=0)continue;
       const chip=(time-(u.chippedAt??-10))/.27,unload=(time-(u.unloadedAt??-10))/.42;

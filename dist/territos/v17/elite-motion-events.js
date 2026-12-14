@@ -39,7 +39,11 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  const hit=d('hit')>0&&ageHit>=0&&ageHit<span?clip('hit',d('hit')*ageHit/span):null;
  const attack=active('attack',u.strike?.at);
  // Overlay recoil during an exchange without swallowing the next strike.
- if(attack&&u.impact?.result&&u.strike.at>=u.impact.at)return attack;
+ if(attack&&u.impact?.result&&(u.strike.at>=u.impact.at||
+    !p.moving&&(now-u.strike.at<.105||u.strike.finishing)))return attack;
+ // Recoil is still layered on the torso during a visible preparation.
+ if(hit&&u.impact?.result&&!p.moving&&u.windup&&elapsed(now,u.windup.at)>=0&&
+    now-u.windup.at<u.windup.duration)return clip('idle',0);
  // Preserve the current footfall when a moving unit takes contact.
  if(hit&&u.impact?.result&&p.moving&&d('walk'))return clip('walk',now%d('walk'));
  if(hit||attack)return hit||attack;

@@ -317,3 +317,60 @@ test('Field sprite covers 23 actives, reserves blast for impact and rotates four
   assert.ok(sound.play('receive/predicted'));sound.silence();f.advance(2000);
   assert.equal(sound.status().activeLayers,0);
 });
+
+test('The captain mix protects the cue, lowers active and new combat layers, then restores the current user level',async()=>{
+  const f=fixture(),{sound}=f.api;
+  await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const menu=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const last=h=>[...h.ids.values()].at(-1);
+  for(const [lead,delay,hit] of [['flyby',850,'impact'],['monarch',500,'lock'],['black_comet',400,'crush'],['astra',600,'gate']]){
+    f.ctx.CORIUM_VIEW.sfxVolume=100;
+    assert.ok(sound.play('ultimate/'+lead));
+    const main=last(bank),level=main.volume;
+    f.advance(delay-315);
+    assert.ok(sound.play('receive/hit'));
+    const initial=last(bank),normal=initial.volume;
+    sound.play('select');
+    const ui=last(menu),click=ui.volume;
+    f.advance(260);
+    assert.ok(sound.status().focus>.99&&initial.volume<normal*.32);
+    assert.equal(main.volume,level);
+    assert.equal(ui.volume,click);
+    assert.ok(sound.play('receive/hit'));
+    const during=last(bank),quiet=during.volume;
+    assert.ok(quiet>0&&quiet<normal*.32);
+    f.advance(55);
+    assert.ok(sound.play('ultimate/'+hit));
+    assert.equal(sound.status().focus,1);
+    f.ctx.CORIUM_VIEW.sfxVolume=50;sound.setLevels();
+    assert.equal(during.volume,quiet*.5);
+    f.advance(350);
+    assert.ok(during.volume>quiet*.5&&during.volume<normal*.5);
+    f.advance(310);
+    assert.equal(sound.status().focus,0);
+    assert.ok(Math.abs(initial.volume-during.volume)<1e-9);
+    sound.silence();
+  }
+});
+test('Overlapping signals never multiply the dip. Silence cancels the envelope and all four houses’ landing tails',async()=>{
+  const f=fixture(),{sound}=f.api;await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const pairs=new Set();
+  for(const house of ['union','black_comet','astra','monarch']){
+    const begin=bank.ids.size;
+    sound.play('finish/'+house);f.advance(500);sound.play('settle/'+house);f.advance(75);
+    const layers=[...bank.ids.values()].slice(begin);
+    assert.equal(layers.length,4);
+    pairs.add(layers.map(e=>e.sprite.split('/')[0]).join('/'));
+    sound.silence();
+  }
+  assert.equal(pairs.size,4);
+  sound.play('ultimate/lock');sound.play('ultimate/impact');sound.play('receive/hit');
+  assert.equal(sound.status().focus,1);
+  const n=bank.ids.size;
+  sound.silence();f.advance(1400);
+  assert.equal(sound.status().focus,0);
+  assert.equal(bank.ids.size,n);
+  assert.equal(sound.status().activeVoices,0);
+});

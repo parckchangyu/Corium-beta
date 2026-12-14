@@ -42,7 +42,9 @@ globalThis.CoriumDirection=(()=>{
     for(const f of scene.fallen||[]){
       const t=past(now,f.at);
       if(!f.id||f.id.startsWith('T-')||t<0||t>1.08)continue;
-      add('fall',f,1.44*gate(t,-.15,.14,1.08),.52*gate(t,-.04,.04,.31),1);
+      // Stay through ground contact. Keep a simultaneous Steelwing arrival
+      // in charge until the blast resolves, and never flash the entire board.
+      add('fall',f,2.10*gate(t,-.15,.47,1.08),.43*gate(t,-.04,.04,.31)+.19*gate(t,.49,.55,.76),1);
     }
     for(const u of scene.captains||[]){
       if(!u.live||!visible(u))continue;

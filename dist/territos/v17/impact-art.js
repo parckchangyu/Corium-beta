@@ -247,10 +247,10 @@ export function exchangePose(id,u,plan,time,progress,previous){
    const gap=wind?u.windup?.at-strike?.at:strike?.at-previous;
    const carry=Number.isFinite(gap)&&gap>0?1-smooth((gap-.12)/.38):0;
    const prep=wind?smooth(progress):0;
-   const follow=attack?smooth((progress-.045)/.26)*(1-smooth((progress-.34)/(style.recover-.34))):0;
-   const lock=machine&&attack?1-smooth((progress-.16)/.21):0;
+   const follow=attack&&!wind?smooth((progress-.045)/.26)*(1-smooth((progress-.34)/(style.recover-.34))):0;
+   const lock=machine&&attack&&!wind?1-smooth((progress-.16)/.21):0;
    const resistance=({intercept:.82,graze:-.47,hit:.54,predicted:1})[strike?.result]??0;
-   const shock=attack&&age>=0?(1-smooth((age-.018)/.124))*resistance:0;
+   const shock=attack&&!wind&&age>=0?(1-smooth((age-.018)/.124))*resistance:0;
    const force=(v?.shot?.57:1)*(planted?.48:1);
    const tuck=force*(follow-.68*prep+carry*(wind?1-prep:0)*.48);
    add('chest',style.load*tuck-6*shock+2*lock,hand*(style.turn*tuck-4*shock),hand*style.side*tuck);
@@ -259,6 +259,25 @@ export function exchangePose(id,u,plan,time,progress,previous){
      add('pelvis',2*shock+2*follow,hand*style.turn*tuck*.23);
      const rear=hand>0?'right_':'left_';
      add(rear+'thigh',-4*follow);add(rear+'shin',6*follow);add(rear+'foot',-2*follow);
+   }
+   // The shoulders brake first, the back heel settles later. Never move
+   // the hands independently on a rig where both hands share one prop.
+   if(plan.rhythm&&!planted){
+     const drive=plan.rhythm==='drive',check=plan.rhythm==='check',finish=plan.rhythm==='finish';
+     const strength=finish?1.32:drive?1:check?-.63:.24;
+     const load=wind?Math.sin(Math.PI*progress):1-smooth((progress-.06)/.55);
+     const release=wind?0:Math.sin(Math.PI*smooth((progress-.11)/.83));
+     const lead=hand>0?'left_':'right_',back=hand>0?'right_':'left_';
+     const lean=force*strength*((wind?-9:v.shot?-6:8)*load-4*release);
+     const turn=hand*force*strength*(wind?-11*load:7*load+10*release);
+     const bend=force*(wind?(drive?11:check?2:6)*load:(finish?9:drive?7:check?1:4)*release);
+     add('pelvis',lean*.29,turn*.38,hand*strength*2*load);
+     add('chest',lean*.71,turn*.62,-hand*strength*3*release);
+     add('head',-lean*.77,-turn*.78);
+     add(lead+'thigh',-bend);add(lead+'shin',bend*1.68);add(lead+'foot',-.68*bend);
+     add(back+'thigh',-bend*.4);add(back+'shin',bend*.8);add(back+'foot',-.4*bend);
+     plan.shift[0]=Math.max(-.14,Math.min(.14,plan.shift[0]+hand*strength*.036*(load-release)*force));
+     plan.shift[1]=Math.max(-.14,Math.min(.14,plan.shift[1]+strength*(wind?-.06:v.shot?-.038:.052)*load*force));
    }
    plan.exchange={shock,carry,follow};
  }

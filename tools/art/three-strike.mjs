@@ -7,7 +7,15 @@ export function adaptThreeStrike(source){
     ["audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);",
      "audio('return/'+cp.faction,cp);queueMotionCue(.53,'boarding',cp,side);"],
     ["queueMotionCue(.38,'fall',pos,unit.side);",
-     "queueMotionCue(unit.id ? .29 : .23,'fall/'+factionOf(unit),pos,unit.side);"],
+     `if(unit.id){
+    audio('finish/'+factionOf(unit),pos);
+    queueMotionCue(.50,'settle/'+factionOf(unit),pos,unit.side);
+  }else queueMotionCue(.23,'fall/'+factionOf(unit),pos,unit.side);`],
+    ["    leaveBody(target,source);",`    // Only prolong a pose for a resolved direct strike by this attacker.
+    if(target.id&&source.id&&source.strike?.at===state.elapsed&&
+       group.some(h=>h.source===source&&h.damage>0&&!h.spread&&!h.skill&&!h.steelwing&&!h.protecting))
+      source.strike.finishing=true;
+    leaveBody(target,source);`],
     ["audio(berthProtection(target)?'armorHit':'contact',target);",
      "audio(berthProtection(target)?'armorHit':'receive/'+(target.impact?.at===state.elapsed?target.impact.result||'hit':'hit'),target);"],
     ['state.fallen.push({x:pos.x,y:pos.y,sx:from.x,sy:from.y,at:state.elapsed,',
@@ -20,7 +28,14 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
     ["animateStrike(source,target,counter,hit.aim,hit.result);",
      "animateStrike(source,target,counter,hit.aim,hit.result,hit.spread);"],
     ["source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접'};",
-     "if(!spread||source.strike?.at!==now)source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result};"],
+     `if(!spread||source.strike?.at!==now){
+    // Stamp the public strike once. A dropped render frame or a second
+    // recipient of the same hit cannot advance the animation sequence.
+    const prev=source.strike,gap=now-prev?.at;
+    const beat=gap===0?prev.beat:gap>0&&gap<=.80?((prev.beat||0)+1)%12:0;
+    source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result,
+      beat:beat??0,interval:gap===0?prev.interval:gap>0&&gap<=.80?gap:null};
+  }`],
     ["parts[kind]=(parts[kind]||0)+actual;",`parts[kind]=(parts[kind]||0)+actual;
         // Keep the resolved category, even for a fatal hit. A secondary
         // splash or a trooper hit never inherits a prediction bonus.
