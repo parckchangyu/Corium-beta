@@ -71,7 +71,19 @@ async function verify(){
    (poses[id]??=[]).push(m);
   };
   play(2);play(3,true);
-  if(id.startsWith('T-')){u.mode='mining';play(4);u.mode='to';u.carry=1;play(5,true);continue}
+  if(id.startsWith('T-')){
+   u.mode='mining';play(4);u.mode='back';u.carry=10;play(5,true);
+   u.strike={at:6,duration:.19};play(6.04);
+   u.impact={at:6.08};play(6.12);u.healedAt=7;play(7.12);
+   if(!row.cargo.visible)throw Error('Lost worker cargo '+id);
+   u.mode='mining';u.carry=0;play(8);
+   if(row.cargo.visible)throw Error('Stale worker cargo '+id);
+   if(remastered){
+    play(9.1,false,{name:'death',at:9});
+    if(row.outline.visible||row.cargo.visible)throw Error('Visible crew exit decoration '+id);
+   }
+   continue;
+  }
   u.commands=['guard'];u.actionIndex=0;play(4);
   u.strike={at:5};play(5.04);u.strike={at:6,result:'predicted'};play(6.04);
   u.impact={at:7,sx:2,sy:3};play(7.1);u.healedAt=8;play(8.1);u.entryAt=9;play(9.1);

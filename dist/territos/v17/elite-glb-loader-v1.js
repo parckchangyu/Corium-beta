@@ -1,5 +1,5 @@
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew} from './crew-motion.js';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js';
 import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
 import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
@@ -95,8 +95,14 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.external){
      if(row.awaitingExternal){row.g.visible=false;return;}
      prepareFieldPose(row);
-     base.animate(row,u,p,time,reduced,showcase,battle);
-     finishFieldPose(row,u,p,time,battle,{reduced,showcase,terminal});
+     const reaction=row.art.trooper&&crewReaction(u,time,reduced);
+     const actor=reaction&&u.mode==='mining'?{...u,mode:'to'}:u;
+     base.animate(row,actor,p,time,reduced,showcase,battle);
+     finishFieldPose(row,actor,p,time,battle,{reduced,showcase,terminal});
+     if(reaction){
+       row.g.userData.unitArt.motion=reaction.name;
+       if(reaction.name==='heal')row.head.rotation.x-=.18*Math.sin(Math.PI*reaction.progress);
+     }
      return;
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);

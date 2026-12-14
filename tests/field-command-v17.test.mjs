@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {adaptThreeStrike} from '../tools/art/three-strike.mjs';
+import {selectEliteMotion} from '../dist/territos/v17/elite-motion-events.js';
 
 const root=new URL('../dist/',import.meta.url);
 const read=name=>readFileSync(new URL(name,root),'utf8');
@@ -10,7 +12,7 @@ function storage(entries={}) {
   const values=new Map(Object.entries(entries));
   return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
 }
-function engine(local=storage(),session=storage()){
+function engine(local=storage(),session=storage(),adapt=s=>s){
   const elements=new Map();
   const el=id=>{
     if(!elements.has(id))elements.set(id,{clientWidth:844,clientHeight:390,hidden:id==='battleTools',style:{},classList:{add(){},remove(){}},
@@ -19,7 +21,7 @@ function engine(local=storage(),session=storage()){
   };
   const ctx=vm.createContext({performance,atob,localStorage:local,sessionStorage:session,document:{getElementById:el,addEventListener(){}},
     window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
-  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/rewards.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(source(file),ctx);
+  for(const file of ['captains.js','factions/registry.js','factions/abilities.js','factions/actives.js','factions/roles.js','factions/union.js','factions/black_comet.js','factions/astra.js','v17/season.js','v17/rewards.js','v17/environment.js','v17/combat-art.js','v17/sound.js','battle-v15.js','legacy.js','commander.js'])vm.runInContext(file==='battle-v15.js'?adapt(source(file)):source(file),ctx);
   // Existing coordinate fixtures are explicitly pinned to A/C. Random-start
   // coverage below exercises all four real placements through the launch path.
   vm.runInContext('function updateHUD(){};function renderMenu(){};mute=true;const realInitialCarrierSites=initialCarrierSites;initialCarrierSites=scenario=>realInitialCarrierSites({...scenario,siteRandom:scenario?.siteRandom??(()=>0)});',ctx);
@@ -557,8 +559,8 @@ test('one-HP foremen cross, finish mining and recover 30 percent of maximum HP o
   assert.ok(run("a.carry===coriumMineYield(a.mine)&&a.mode==='back'"));
 });
 
-function setupOrders() {
-  const run=engine();
+function setupOrders(adapt) {
+  const run=engine(undefined,undefined,adapt);
   run(`start();state.mines=[[2,1],[5,4],[6,5]];state.obstacles=[[2,2]];state.troops=[];
     const a=makeCaptain('U01',0,1,1),b=makeCaptain('B01',1,4,1);
     state.captains=[a,b];a.mov=4;a.rng=1;
@@ -1060,8 +1062,8 @@ test('campaign banks an expensive legal hand for an open slot and pays the publi
   assert.ok(r("state.captains.some(u=>u.id==='A09'&&u.side===1)&&state.corium[1]===0"));
 });
 
-function tacticalBoard(){
-  const r=setupOrders();
+function tacticalBoard(adapt){
+  const r=setupOrders(adapt);
   r(`state.mines=[];state.obstacles=[];a.x=1;a.y=3;a.rng=5;a.spd=60;a.atk=140;
     b.x=4;b.y=3;b.defense=0;b.curhp=b.hp=1000;
     const fire=()=>{phaseAction();state.time=3+5/attackCount(a);const batch=[];engagement(batch);settleHits(batch);return a.order.result};
@@ -2418,4 +2420,18 @@ test('guard preview uses the same adjacent line-of-sight cells as overwatch and 
   r("state.mines=[[4,4]];state.obstacles=[[2,3]];a.x=3;a.y=3;a.rng=5;const cells=guardPreview(a);planGuard(a)");
   assert.ok(r("cells.length===6&&cells.every(p=>attackDistance(a,p)===1&&lineOfSight(a,p))&&!cells.some(p=>p.x===4&&p.y===4)&&!cells.some(p=>p.x===2&&p.y===3)"));
   r("a.x=3;a.y=7");assert.equal(r("guardPreview(a).length"),0);
+});
+
+test('Three.js splash keeps the main predicted contact and both impact receipts',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r(`a.role='화력';b.role='제어';b.x=5;b.defense=0;
+     const t={side:1,serial:1,x:4,y:4,hp:1000,maxhp:1000,carry:10};
+     state.troops=[t];planAttack(a,{x:4,y:3});b.x=4`);
+  assert.equal(r('fire()'),'predicted');
+  assert.ok(r('a.strike.tx===4&&a.strike.ty===3&&t.impact.at===b.impact.at&&shots.length===2'));
+  assert.ok(r('Math.abs(b.hp-b.curhp-140/6*2)<1e-8&&Math.abs(1000-t.hp-140/6*.25)<1e-8'));
+  const pose=selectEliteMotion(r('a'),{},r('state.elapsed'),r('state'),{critical:.58,attack:.41});
+  assert.equal(pose.name,'critical');
+  r('state.elapsed+=1;animateStrike(a,t,false,t,null,true)');
+  assert.ok(r('a.strike.ty===4&&a.strike.result===null'));
 });

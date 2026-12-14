@@ -16,13 +16,35 @@ const profiles={
  'T-black_comet':[1.34,.16,-.30],
  'T-astra':[1.21,.055,-.255]
 };
+// The battle clock can pause or rewind. Pick the latest live cue each frame.
+// For a simultaneous exchange keep the worker facing its own target.
+export function crewReaction(u,time,reduced){
+ if(reduced)return null;
+ const strike=u.strike, duration=strike?.duration;
+ const events=[
+   ['attack',u.foreman?null:strike?.at,Number.isFinite(duration)&&duration>0?duration:.19],
+   ['hit',u.impact?.at,.24],
+   ['heal',u.healedAt,.8]
+ ];
+ let latest=null;
+ for(const [name,at,span] of events){
+   if(Number.isFinite(at)&&at<=time&&(!latest||at>latest.at))
+     latest={name,at,progress:(time-at)/span};
+ }
+ return latest&&latest.progress<1?latest:null;
+}
 export function poseCrew(row,u,p,time,reduced,terminal,pose){
  const a=row.external,d=a.durations;
  const [tempo,lean,depth]=profiles[row.art.u.id];
  const loaded=!!u.carry,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
+ const reaction=crewReaction(u,time,reduced);
  let state='idle',clip='idle',t=phase%d.idle;
  if(terminal){
    state=clip=terminal.name;t=reduced?d[clip]:time-terminal.at;
+ }else if(reaction){
+   state=clip=reaction.name;
+   // Strike is stamped on contact. Skip the mining wind-up.
+   t=d[clip]*(clip==='attack'?.47+.53*reaction.progress:reaction.progress);
  }else if(working){
    state='mine';clip='attack';t=(phase*tempo%1)*d.attack;
  }else if(p.moving||loaded){

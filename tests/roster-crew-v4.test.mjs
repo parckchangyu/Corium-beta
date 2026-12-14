@@ -30,3 +30,27 @@ test('worker motion reads the actual action, preserves cargo and stays still wit
    assert.deepEqual(run({carry:1},true,false,{name:'death',at:2}),['death','death',false]);
  }
 });
+
+test('crew interrupts work on contact, then resumes without losing cargo or replaying expired cues',()=>{
+ for(const u of crew){
+   const row={art:{u},external:{durations:{walk:.6,idle:2.4,attack:.57,hit:.24,heal:.8,death:.8}},
+     body:{rotation:{}},cargo:{position:{set(){}},rotation:{}},g:{userData:{unitArt:{}}}};
+   const worker={mode:'mining',carry:10,strike:{at:2,duration:.19},impact:{at:2.06},healedAt:1.9};
+   function run(time,options={},reduced=false,terminal=null){
+     let clip,at;
+     poseCrew(row,Object.freeze({...worker,...options}),{},time,reduced,terminal,(_,c,t)=>{clip=c;at=t});
+     assert(Number.isFinite(at)&&at>=0&&at<=row.external.durations[clip]);
+     return [row.g.userData.unitArt.motion,clip,row.cargo.visible];
+   }
+   assert.deepEqual(run(1.8),['mine','attack',true]);
+   assert.deepEqual(run(1.95),['heal','heal',true]);
+   assert.deepEqual(run(2.03),['attack','attack',true]);
+   assert.deepEqual(run(2.03,{foreman:true}),['heal','heal',true]);
+   assert.deepEqual(run(2.1),['hit','hit',true]);
+   assert.deepEqual(run(2.1,{impact:{at:2}}),['attack','attack',true]);
+   assert.deepEqual(run(2.1,{},false,{name:'death',at:2.08}),['death','death',false]);
+   assert.deepEqual(run(2.1,{},true),['mine','idle',true]);
+   assert.deepEqual(run(2.32),['mine','attack',true]);
+   assert.deepEqual(run(2.03),['attack','attack',true]);
+ }
+});

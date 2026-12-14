@@ -711,7 +711,13 @@ globalThis.CoriumThree=(()=>{
     // do not enter the battle entity list, targeting, collision or victory logic.
     const statuses=unitArt.externalStatus?.()||{};
     if(!e.reduced){
-      for(const u of current.fallen||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){terminal.set(u,{name:'death',at:u.at});live.push(u)}
+      for(const u of current.fallen||[]){
+        const id=u.id||'T-'+(u.faction||current.teams[u.side]);
+        const available=statuses[id]?.status==='ready'||(u.id&&!statuses[id]);
+        if(available&&time-u.at>=0&&time-u.at<Math.min(u.hold??1.05,1.2)){
+          terminal.set(u,{name:'death',at:u.at});live.push(u);
+        }
+      }
       for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
     const keep=new Set(live);
@@ -756,7 +762,8 @@ globalThis.CoriumThree=(()=>{
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
         }
       }
-      if(troop&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
+      const firing=troop&&!u.foreman&&strike&&time-u.strike.at<(u.strike.duration??.19);
+      if(troop&&!firing&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
       // Hold the landing yaw through idle/queued commands, including late GLB
       // promotion. Release only for an actual movement or attack after launch.
       if(fieldElite&&heading&&!launch&&(p.moving||strike||windup))heading.released=true;
