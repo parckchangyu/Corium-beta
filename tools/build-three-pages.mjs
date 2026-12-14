@@ -93,6 +93,16 @@ for(const name of ['loaders/GLTFLoader.js','utils/BufferGeometryUtils.js','utils
   const code=await readFile(path.join(vendor,'examples/jsm',name),'utf8');
   await writeFile(dest,code.replace(/from\s+(['"])three\1/g,"from '../../../three.module.min.js'"));
 }
+// Ship runtime art only. The Blender project files stay out of the player.
+await cp('dist/territos/v17/region-art.mjs',asset('assets/three/region-art.mjs'));
+await mkdir(asset('assets/three/regions'),{recursive:true});
+await cp('source-assets/three/regions/opening.webp',asset('assets/three/regions/opening.webp'));
+for(const name of ['quarry','grove','core'])for(let view=0;view<4;view++){
+  const file=name+'-'+view+'.webp';
+  const bytes=await readFile(path.join('source-assets/three/regions',file));
+  assert.equal(bytes.toString('ascii',8,12),'WEBP',file);
+  await writeFile(asset('assets/three/regions',file),bytes);
+}
 await cp(path.join('dist',script),asset(script));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
@@ -102,6 +112,7 @@ await patch('index.html',s=>{
   s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.403"><link rel="stylesheet" href="./territos/v17/elite-dossier.css?v=1.403"></head>');
   s=one(s,'<script src="./territos/v17/expedition.js','<script src="./territos/v17/elite-dossier-loader.js?v=1.403"></script><script src="./territos/v17/expedition.js');
   s=s.replace(/v1\.241/g,'v1.403').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.403 · BETA</span>');
+  s=one(s,'<head>','<head><link rel="preload" as="image" href="./assets/three/regions/opening.webp" crossorigin="anonymous">');
   s=one(s,'<meta name="apple-mobile-web-app-capable" content="yes">','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">');
   s=one(s,'TURN-BASED TACTICS','SIMULTANEOUS COMMAND TACTICS');
   // The old home-screen app shares these root URLs. Never reuse cached Pixi scripts.
@@ -112,6 +123,7 @@ await patch('index.html',s=>{
 });
 await patch('territos/v16/world.js',s=>{
   s=one(s,'masterAPI=globalThis.CoriumCoastalMaster;','masterAPI=globalThis.CoriumThree?.surfaceAPI;');
+  s=one(s,'master?masterAPI.surface():','master?masterAPI.surface(number):');
   s=one(s,'const fixed=globalThis.CoriumCoastalMaster?.carrierAnchor(env,travel.site,datum);','const fixed=null; // 3D native world anchors, no baked view atlas');
   s=one(s,'return {...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,','const p={...shown,wx,wy,yaw,axis:Math.sin(yaw)*Math.cos(yaw)>=0?1:-1,');
   s=one(s,'thrust:travel.power,reduced:env.reduced,siteGround:!!outer};','thrust:travel.power,reduced:env.reduced,siteGround:!!outer};\n    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;');

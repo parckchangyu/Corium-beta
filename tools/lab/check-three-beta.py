@@ -213,7 +213,13 @@ try:
         if(n<=5&&(!e.master||s.nativeTriangles!==63516||CoriumThree.gridInfo()?.segments!==18||CoriumThree.coastInfo()?.cells!==64))
           throw Error('Coastal stage '+n+' lost its native floor or grid');
         if(n>5&&s.nativeTriangles)throw Error('Coastal geometry leaked into '+n);
-        stages.push({stage:n,triangles:s.triangles,props:s.props,mines:ore});
+        if(n>5&&(!s.region||s.region.key!==sectorFor(n).terrain||!s.region.reliefTriangles))throw Error('Missing regional art '+n);
+        if(!e.master||CoriumThree.gridInfo()?.overlaySegments!==18)throw Error('Non-planar tactical grid '+n);
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+          const p=e.gridPoint(x,y),q=CoriumThree.projected(x,y,0),hit=e.pickGrid(p.x,p.y);
+          if(hit.x!==x||hit.y!==y||Math.hypot(p.x-q.x,p.y-q.y)>.001)throw Error('Stage '+n+' pick '+x+','+y);
+        }
+        stages.push({stage:n,triangles:s.triangles,props:s.props,mines:ore,art:s.region?.key??'quay'});
       }
       CoriumThree.release(cv);host.remove();
       return {tests,maxError,maxAreaError,maxGridError,carrierCases,gridModes,hullCases:hullCases.length,minCarrierClearance:Math.min(...hullCases),otherStages:stages};
