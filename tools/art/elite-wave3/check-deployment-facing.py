@@ -85,15 +85,19 @@ try:
                             assert got["visible"] and not got["awaitingExternal"],(stage,"ready model not posed",want,got)
                         else:
                             assert got.get("requestedExternal") is True and got.get("modelStatus")=="loading" and got["visible"] is False and got["awaitingExternal"] is True,(stage,"legacy model flash or failed request",want,got)
-                        assert abs(got["position"][0]-(want["wx"]-3.5))<1e-5 and abs(got["position"][2]-(want["wy"]-3.5))<1e-5,(stage,want,got)
                     assert got["launchYaw"] is not None and not got["launchReleased"],(stage,want,got)
                     if stage!="first":
                         assert got["external"] and got["visible"] and not got["awaitingExternal"],(stage,want,got)
-                        age=float(stage)
-                        f=min(1,max(0,age/.58));f=f*f*(3-2*f)
-                        px=want["wx"]-3.5+(want["cell"]["x"]-want["wx"])*f
-                        pz=want["wy"]-3.5+(want["cell"]["y"]-want["wy"])*f
-                        assert abs(got["position"][0]-px)<1e-5 and abs(got["position"][2]-pz)<1e-5,(stage,want,got)
+                    # The carrier determines bearing. Union drops start above the
+                    # target tile, bank across the approach and land at 0.58 s.
+                    age=0 if stage=="first" else float(stage)
+                    f=min(1,max(0,age/.58))
+                    yaw=want["yaw"]
+                    lateral=-.12*math.sin(math.pi*f)
+                    forward=-.51*(1-f*f*(3-2*f))
+                    px=want["cell"]["x"]-3.5+lateral*math.cos(yaw)+forward*math.sin(yaw)
+                    pz=want["cell"]["y"]-3.5-lateral*math.sin(yaw)+forward*math.cos(yaw)
+                    assert abs(got["position"][0]-px)<1e-5 and abs(got["position"][2]-pz)<1e-5,(stage,want,got)
             check(info["first"],info["expected"],"first")
             if "U20" in info["ids"]:
                 for _ in range(100):

@@ -75,12 +75,13 @@ try:
           }
           if(!observations.walk||!observations.attack)throw Error(JSON.stringify(observations));
           if(!observations.guard)throw Error('Scheduled guard missing at phase entry or during action: '+JSON.stringify({phaseEntry,observations,commands:b.commands,actionIndex:b.actionIndex}));
-          const clear=()=>{state.elapsed+=1.5;state.phase='action';state.skillCues=[];state.castQueue=[];state.cooldowns={};for(const u of [a,b]){u.stepAt=null;u.strike=null;u.impact=null;u.entryAt=null;u.healedAt=null;u.commands=[];u.route=[];u.order=null;u.mode=null;}};
+          const clear=(keepBeat=false)=>{state.elapsed+=1.5;state.phase='action';state.skillCues=[];state.castQueue=[];state.cooldowns={};for(const u of [a,b]){u.stepAt=null;if(!keepBeat||u!==a)u.strike=null;u.impact=null;u.entryAt=null;u.healedAt=null;u.commands=[];u.route=[];u.order=null;u.mode=null;}};
           const polished=[];
           // Four consecutive real impact cues per unit must use four distinct
           // authored variants and actual different bone rotations.
           for(let i=0;i<4;i++){
-            clear();a.windup=null;animateStrike(a,b,false,null,'hit');requireMotion('attack');
+            clear(i>0);a.windup=null;animateStrike(a,b,false,null,'hit');requireMotion('attack');
+            if(a.strike.beat!==i)throw Error('Wrong attack beat '+a.strike.beat);
             const r=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.side===0),m=r.motionPolish;
             if(!m||m.revision!=='union-action-v1321'||m.phase!=='impact'||!m.variant||!m.signature.every(Number.isFinite)||Math.abs(m.groundCorrection)>.17001)throw Error('Motion polish '+JSON.stringify(r));
             polished.push(m);
