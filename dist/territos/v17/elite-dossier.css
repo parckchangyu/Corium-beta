@@ -5,7 +5,6 @@
 .eliteDossier .eliteModelStage{position:relative;height:clamp(145px,calc(100dvh - 150px),530px);height:clamp(145px,calc(100cqh - 40px),530px);overflow:hidden;border:1px solid #8298a744;border-radius:8px;background:radial-gradient(ellipse at 50% 44%,#2a4655 0%,#142b36 57%,#0b1b26 100%)}
 .eliteDossier .eliteModelStage::after{content:"";position:absolute;left:25%;right:25%;bottom:8%;height:9%;border:1px dashed #7db4c440;border-radius:50%;pointer-events:none}
 .eliteModelStage .eliteModelTop{position:absolute;z-index:2;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:center;pointer-events:none;gap:4px}
-.eliteModelTop .sectionCode{font-size:clamp(9px,1vw,12px)}
 .eliteOrbitHint{color:#a3bdc7;font-size:10px;white-space:nowrap}
 .eliteModelStage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;z-index:1}
 .eliteModelStage .eliteModelFallback{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.15em;color:#96b7c6}
@@ -48,7 +47,8 @@
 @media(max-width:620px) and (orientation:portrait){.eliteSheet.eliteDossier{grid-template-columns:1fr}.eliteDossier .eliteModelStage{height:clamp(220px,43dvh,360px)}}
 
 /* Dossier label polish: code only, ownership as a compact accessible seal. */
-.eliteModelTop .eliteUnitCode{letter-spacing:.17em;font-weight:700}
+.eliteTitleLine{display:flex;align-items:center;gap:clamp(6px,.9vw,12px);min-width:0}
+.eliteTitleLine .eliteUnitCode{flex:none;font-size:clamp(9px,1.15vw,13px);font-weight:700;line-height:1;letter-spacing:.1em}
 .eliteFactionLine .eliteOwnership{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;width:17px;height:17px;margin-left:2px;border:1px solid #b1d5928c;border-radius:50%;background:#a9d46e18;color:#d6f2a0;vertical-align:middle}
 .eliteFactionLine .eliteOwnership.locked{border-color:#8098a57a;color:#9cabb4;background:#6a829319}
 .eliteOwnership svg{display:block;width:12px;height:12px;stroke-width:2}

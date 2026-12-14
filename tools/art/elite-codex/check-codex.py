@@ -50,7 +50,14 @@ try:
    assert not stage.locator('.eliteOrbitHint').inner_text()
    assert 0<int(canvas.get_attribute('data-miniature-width'))<bounds['width']
    assert page.locator(".eliteDossier .eliteBust,.eliteDossier .eliteIdentityPair,.eliteDossier img.eliteModelFallback").count()==0
-   assert page.locator(".eliteUnitCode").inner_text()==uid
+   assert page.locator(".eliteTitleLine > .eliteUnitCode").inner_text()==uid
+   assert page.locator(".eliteModelTop .eliteUnitCode").count()==0
+   assert page.locator(".eliteTitleLine").evaluate("""line=>{
+     const code=line.querySelector('small'),name=line.querySelector('h2');
+     const a=code.getBoundingClientRect(),b=name.getBoundingClientRect();
+     return a.right<b.left && a.top>=b.top && a.bottom<=b.bottom &&
+       parseFloat(getComputedStyle(code).fontSize)<parseFloat(getComputedStyle(name).fontSize);
+   }""")
    assert page.locator(".eliteFactionLine .eliteOwnership svg").count()==1
    assert page.locator(".eliteOwnership").get_attribute("aria-label") in ("보유","미보유")
    assert not page.locator(".eliteOwnership").inner_text().strip()
