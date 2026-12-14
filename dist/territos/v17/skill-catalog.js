@@ -2,7 +2,22 @@
 const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
-  const categories={active:['공통','세력 전용'],passive:['세력','병과','개인']};
+  const categories={passive:['세력','병과','개인'],active:['공통','세력 전용']};
+  const factions=['union','black_comet','astra','monarch'],roles=['수호','돌격','화력','제어','지원'];
+  const rank=(values,key)=>{const i=values.indexOf(key);return i<0?values.length:i};
+  const factionOrder=(a,b)=>rank(factions,a.id)-rank(factions,b.id);
+  const roleOrder=(a,b)=>rank(roles,a)-rank(roles,b);
+  // The book keeps Korean name order within each faction, role or personal group.
+  function bookOrder(a,b){
+    const order=categories[a.kind];
+    const group=rank(order,a.category)-rank(order,b.category);
+    if(group)return group;
+    if(a.category==='세력'||a.category==='세력 전용')
+      return rank(factions,a.factionId)-rank(factions,b.factionId)||compare(a,b);
+    if(a.category==='병과')return roleOrder(a.role,b.role)||compare(a,b);
+    if(a.category==='공통')return Number(b.id==='C09')-Number(a.id==='C09')||compare(a,b);
+    return compare(a,b);
+  }
   const tags={damage:'공격',burst:'공격',dash:'이동',evade:'이동 방어',push:'이동 제어',pull:'이동 제어',bind:'제어',heal:'회복',
     shield:'방어',boost:'강화',mark:'공격 제어',cover:'방어',bomb:'공격 설치',grove:'회복 설치',wall:'방어 설치 제어',
     orbital:'공격',evac:'이동 방어',overdrive:'강화 공격',trap:'공격 설치',drain:'공격 회복',swap:'이동'};
@@ -40,6 +55,14 @@ const SkillCatalog=(()=>{
   function publicUnits(){
     const seasons=new Set(Expedition.available().map(s=>s.id));
     return FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id)).filter(u=>visible(u,seasons));
+  }
+  // Display order only. FieldAbilities.list already follows faction, role and personal slots.
+  // Keep the assigned order within each group, including multiple personal passives.
+  function unitSkills(u){
+    const passive=FieldAbilities.list(u),active=FieldAbilities.activeList(u);
+    const priority=s=>s.id==='C09'?0:s.faction?2:1;
+    active.sort((a,b)=>priority(a)-priority(b));
+    return {passive,active};
   }
   function entries(){
     const seasons=new Set(Expedition.available().map(s=>s.id));
@@ -90,7 +113,7 @@ const SkillCatalog=(()=>{
       if(s.kind!==kind||category&&s.category!==category||effect&&!s.tags.includes(effect))return false;
       const {holders,bySkill}=matchingHolders(s,filters);
       return holders.length>0||(!s.holders.length&&bySkill&&(!faction||s.factionId===faction)&&(!role||s.role===role));
-    }).sort(compare);
+    }).sort(bookOrder);
   }
   function facts(s){
     if(s.kind==='passive')return [];
@@ -103,5 +126,5 @@ const SkillCatalog=(()=>{
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
     return list;
   }
-  return {categories,entries,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
+  return {categories,entries,unitSkills,factionOrder,roleOrder,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
 })();

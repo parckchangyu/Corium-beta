@@ -139,7 +139,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.408 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.409 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -312,6 +312,12 @@ try:
     page.wait_for_function("()=>!document.querySelector('#recruitOverlay').classList.contains('open')",timeout=10000)
     # Use the real encyclopedia and iframe controls, not a mocked demo.
     page.evaluate("()=>showMenu('skills')")
+    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브']
+    assert page.locator('.bookTabs [aria-pressed="true"]').get_attribute('data-kind')=='passive'
+    assert page.locator('#skillRows .skillGroup h3').all_inner_texts()==['세력','병과','개인']
+    assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','추격','확산','제압','구호']
+    page.locator('.bookTabs [data-kind="active"]').click()
+    assert page.locator('#skillRows .skillCard').first.get_attribute('data-skill-key')=='active/C09'
     active=page.evaluate("()=>SkillCatalog.entries().find(s=>s.kind==='active'&&s.template==='damage'&&s.holders.length).id")
     page.locator(f'[data-skill-key="active/{active}"]').first.click()
     page.wait_for_function("()=>{const w=document.querySelector('#skillFrame')?.contentWindow;return w?.CoriumThree?.state().stage===0&&w.CoriumThree.state().actors>=2&&!document.querySelector('#demoPlay')?.disabled}",timeout=30000)

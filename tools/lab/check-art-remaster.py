@@ -373,6 +373,7 @@ def run(page, base, output, require_pixi=False):
         print("All 20 native battlefields requested zero stage Canvas2D contexts. Real WebGL loss used one isolated emergency context; native recovery stopped legacy frames.",flush=True)
         # Actual user-facing 5×5 skill book: open a common skill, play and reset.
         page.evaluate("state=null;showMenu('skills')")
+        page.locator('.bookTabs [data-kind="active"]').click()
         page.locator('[data-skill-key="active/C01"]').tap()
         demo=page.frame_locator('#skillFrame')
         demo.locator('#pixi-stage').wait_for(state="attached",timeout=30000)

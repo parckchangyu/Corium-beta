@@ -1,5 +1,5 @@
 const SkillBook=(()=>{
-  const filters={kind:'active',category:'',query:'',faction:'',role:'',effect:''};
+  const filters={kind:'passive',category:'',query:'',faction:'',role:'',effect:''};
   let selected=null,listScroll=0,returnTo=null,sourceUnit=null,showAll=false;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const data=()=>SkillCatalog.entries();
@@ -30,12 +30,12 @@ const SkillBook=(()=>{
   function open(id,back=null,unit=null,all=false){const s=get(id);if(!s)return;sourceUnit=unit;showAll=all;selected=id;returnTo=back;mark(s);uiSound('open');showMenu('skills')}
   function listBack(){const back=returnTo;returnTo=null;sourceUnit=null;selected=null;if(back){back();return}render();pane.scrollTop=listScroll}
   function links(u){
-    const box=$('eliteSkillLinks'),skills=data().filter(s=>s.holders.some(v=>v.id===u.id));
-    const activeOrder=new Map(FieldAbilities.activeList(u).map((s,i)=>[s.id,i])),passiveOrder=new Map(FieldAbilities.list(u).map((s,i)=>[s.id,i]));
-    const rank=s=>s.kind==='active'?(activeOrder.get(s.id)??99):100+(passiveOrder.get(s.id)??99);
-    skills.sort((a,b)=>rank(a)-rank(b));
+    const box=$('eliteSkillLinks'),assigned=SkillCatalog.unitSkills(u);
+    const published=new Map(data().filter(s=>s.holders.some(h=>h.id===u.id)).map(s=>[key(s),s]));
+    const group=kind=>assigned[kind].map(s=>published.get(kind+'/'+s.id)).filter(Boolean);
+    const passive=group('passive'),active=group('active'),skills=[...passive,...active];
     const counts=$('eliteSkillCount');
-    if(counts)counts.textContent=`액티브 ${skills.filter(s=>s.kind==='active').length} · 패시브 ${skills.filter(s=>s.kind==='passive').length}`;
+    if(counts)counts.textContent=`패시브 ${passive.length} · 액티브 ${active.length}`;
     box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'액티브':'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
     box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite(),u.id)};
   }
@@ -87,11 +87,11 @@ const SkillBook=(()=>{
     const units=SkillCatalog.publicUnits();
     const select=(name,label,options)=>`<select data-filter="${name}" aria-label="${label}"><option value="">전체 ${label}</option>${options.map(([k,v])=>`<option value="${esc(k)}"${filters[name]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
     pane.innerHTML=`<div class="sectionCode">FIELD MANUAL</div><header class="pageHeading"><h2>스킬</h2><small id="skillTotal"></small></header>
-      <div class="bookTabs">${[['active','액티브'],['passive','패시브']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
+      <div class="bookTabs">${[['passive','패시브'],['active','액티브']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
       <div class="bookFilters"><input id="skillSearch" type="search" placeholder="스킬 · 효과 · 엘리트 검색" aria-label="스킬 검색" value="${esc(filters.query)}">
       ${select('category','분류',SkillCatalog.categories[filters.kind].map(v=>[v,v]))}
-      ${select('faction','세력',FactionRegistry.active().filter(f=>units.some(u=>u.faction===f.id)).map(f=>[f.id,f.n]))}
-      ${select('role','병과',[...new Set(units.map(u=>u.role))].map(v=>[v,v]))}
+      ${select('faction','세력',FactionRegistry.active().filter(f=>units.some(u=>u.faction===f.id)).sort(SkillCatalog.factionOrder).map(f=>[f.id,f.n]))}
+      ${select('role','병과',[...new Set(units.map(u=>u.role))].sort(SkillCatalog.roleOrder).map(v=>[v,v]))}
       ${select('effect','효과',['공격','방어','이동','제어','회복','강화','설치'].map(v=>[v,v+'형']))}</div><div id="skillRows"></div>`;
     for(const b of pane.querySelectorAll('[data-kind]'))b.onclick=()=>{filters.kind=b.dataset.kind;filters.category='';uiSound('select');render()};
     for(const f of pane.querySelectorAll('[data-filter]'))f.onchange=()=>{filters[f.dataset.filter]=f.value;rows()};

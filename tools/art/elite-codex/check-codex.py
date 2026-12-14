@@ -76,6 +76,13 @@ try:
    buttons=page.locator("#eliteSkillLinks [data-skill-key]")
    assert buttons.count()==len(expected_skills)
    assert set(buttons.evaluate_all("bs=>bs.map(b=>b.dataset.skillKey)"))=={s["key"] for s in expected_skills}
+   skill_keys=buttons.evaluate_all("bs=>bs.map(b=>b.dataset.skillKey)")
+   passive_count=sum(s["kind"]=="passive" for s in expected_skills)
+   assert page.locator("#eliteSkillCount").inner_text()==f"패시브 {passive_count} · 액티브 {len(expected_skills)-passive_count}"
+   assert all(k.startswith("passive/") for k in skill_keys[:passive_count])
+   assert skill_keys[passive_count]=="active/C09"
+   if uid=="B13":
+    assert buttons.locator("b").all_inner_texts()==["약탈","제압","화물 사냥","충격 분산","긴급 회피","넉백","고철 갈고리"]
    assert buttons.locator("svg").count()==len(expected_skills)
    assert buttons.evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().height>0)")
    page.wait_for_function("document.querySelector('#sheetToken img')?.complete&&document.querySelector('#sheetToken img')?.naturalWidth>0")
@@ -91,12 +98,14 @@ try:
    }""")
    page.locator("#sheetToken").click()
    page.wait_for_function("document.querySelector('#recruitOverlay')?.classList.contains('open')")
-   if uid in ("A06","M01","B01","U02","B08"):
+   if uid in ("A06","M01","B01","U02","B08","B13"):
     page.locator("#flipToken").click()
     reverse=page.locator(".tokenReverse")
     reverse.wait_for()
     page.wait_for_function("document.querySelector('.tokenReverse img')?.naturalWidth>0")
-    assert reverse.locator(".skillMarks button").count()==len(expected_skills)
+    marks=reverse.locator(".skillMarks button")
+    assert marks.count()==len(expected_skills)
+    assert marks.evaluate_all("bs=>bs.map(b=>b.dataset.kind+'/'+b.dataset.skill.replace(/^passive-/,''))")==skill_keys
     assert reverse.evaluate("""el=>{
       const marks=[...el.querySelectorAll('.skillMarks button')],box=el.querySelector('.engraving').getBoundingClientRect();
       return new Set(marks.map(m=>m.dataset.skill)).size===marks.length

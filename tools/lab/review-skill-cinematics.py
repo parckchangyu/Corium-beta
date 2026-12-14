@@ -39,6 +39,7 @@ with sync_playwright() as pw:
     page.goto(options.url or f"http://127.0.0.1:{server.server_port}/")
     page.locator("#homeStart").click()
     page.locator("#menuSkills").click()
+    page.locator('.bookTabs [data-kind="active"]').click()
     registry=page.evaluate("SkillCatalog.entries().filter(s=>s.kind==='active').map(s=>({id:s.id,name:s.name}))")
     page.add_style_tag(content="#skillFrame{position:fixed!important;inset:0 auto auto 0;width:480px!important;height:280px!important;z-index:0;pointer-events:none}")
     records={}

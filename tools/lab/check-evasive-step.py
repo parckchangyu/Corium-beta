@@ -24,6 +24,7 @@ with sync_playwright() as pw:
         page.goto(f'http://127.0.0.1:{server.server_port}/')
         page.locator('#homeStart').tap()
         page.locator('#menuSkills').tap()
+        page.locator('.bookTabs [data-kind="active"]').click()
         page.locator('[data-skill-key="active/C09"]').tap()
         assert page.locator('.bookHolders button').count()==60 and '3라운드' in page.locator('.bookDetail dl').inner_text()
         frame=page.locator('#skillFrame').element_handle().content_frame()

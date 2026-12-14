@@ -23,6 +23,7 @@ with sync_playwright() as pw:
     page.goto(args.url or f"http://127.0.0.1:{server.server_port}/")
     page.locator("#homeStart").tap()
     page.locator("#menuSkills").tap()
+    page.locator('.bookTabs [data-kind="active"]').click()
     cdp=page.context.new_cdp_session(page) if args.engine=="chromium" else None
     def hold(button,expected):
         button.scroll_into_view_if_needed()
