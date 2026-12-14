@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {movement,abilities,actives} from '../tools/monarch/rules.mjs';
 import {version,books,catalog,sourceFile} from '../tools/monarch/stage.mjs';
 
+import {demo} from '../tools/monarch/demo.mjs';
 import {tune} from '../tools/monarch/balance.mjs';
 import {playFiles} from '../tools/monarch/battle.mjs';
 function review(play=false){
@@ -90,6 +91,40 @@ test('unit display puts passives first and preserves assignment order without mu
  }
  assert.deepEqual(Array.from(results.find(u=>u.id==='B13').names),['약탈','제압','화물 사냥','충격 분산','긴급 회피','넉백','고철 갈고리']);
 });
+test('all held skills auto-play twice inside an isolated preview with real field effects',()=>{
+ const run=review(true);
+ run(`globalThis.addEventListener=()=>{};globalThis.cancelAnimationFrame=()=>{};
+   globalThis.frameElement={isConnected:true};globalThis.matchMedia=()=>({matches:false});
+   globalThis.EliteMotion={preload:()=>null};globalThis.FigureArt={preloadCrew:()=>null};
+   globalThis.nextPaint=null;requestAnimationFrame=cb=>{nextPaint=cb;return 1};c.clientWidth=0;`);
+ const src=readFileSync(new URL('../dist/territos/v17/skill-demo.js',import.meta.url),'utf8');
+ run(demo(src.slice(src.indexOf('globalThis.SkillDemo='))));
+ const checked=run(`(()=>{
+   const checked=[];
+   for(const {id,name,kind,template,holders} of SkillCatalog.entries())for(const {id:holder} of holders){
+     let phase,cycle,message,clock=1000;
+     const require=(ok,what)=>{if(!ok)throw Error([id,holder,phase,cycle,what,message].join(' / '))};
+     SkillDemo.mount({id,name,kind,template,holder,preferences:{},sound(){},
+       landscape:{matches:true,addEventListener(){}},onStatus:(p,m,c)=>{phase=p;message=m;cycle=c}});
+     for(const pass of [1,2]){
+       for(let n=0;n<130&&!(cycle===pass&&phase==='done');n++)nextPaint(clock+=110);
+       require(cycle===pass&&phase==='done','automatic cycle');
+       const [u,v]=state.captains;
+       if(kind==='active')require(state.skillMetrics[id]?.casts===1,'one cast');
+       else require(state.passiveCues.some(c=>c.type===id&&c.unit===u&&c.amount>0),'passive owner');
+       if(id==='cooperation')require(v.motion.actual.length===2&&u.teamBonus===FieldAbilities.settings(u).perAlly,'formation');
+       if(id==='plunder')require(state.troops[0].hp===0&&state.plundered[0]===40*FieldAbilities.settings(u).cargoRate&&state.corium[0]===state.plundered[0],'kill reward');
+       if(id==='resonance')require(u.curhp>u.initialHP,'healing');
+       if(id==='succession')require(state.round===2&&v.motion.actual.length===2&&u.motion.actual.length===1&&Succession.active(u,u)&&Succession.speed(u)===FieldAbilities.settings(u).inherit,'prior round trail');
+     }
+     checked.push(id);
+   }
+   return checked;
+ })()`);
+ assert.equal(new Set(checked).size,47);
+ assert.equal(checked.length,run('SkillCatalog.entries().reduce((n,s)=>n+s.holders.length,0)'));
+});
+
 test('accepted steps, turn boundary, previous trail ownership and volley conservation',()=>{
  const r=review();
  r("const a=knight('M05',1,4);a.order={kind:'attack',budget:attackCount(a)};const total=volleyPower(a,a.order.budget)*a.order.budget;travel(a,[2,4],[3,4])");

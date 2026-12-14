@@ -371,18 +371,18 @@ def run(page, base, output, require_pixi=False):
         assert page.evaluate("n=>CoriumPixi.state().legacyFrames===n&&globalThis.__qaStage2dRequests===1",recovered['legacyFrames']), 'Emergency renderer continued during native gameplay'
         summary[-1]["webglRecovery"]={"before":before,"after":recovered}
         print("All 20 native battlefields requested zero stage Canvas2D contexts. Real WebGL loss used one isolated emergency context; native recovery stopped legacy frames.",flush=True)
-        # Actual user-facing 5×5 skill book: open a common skill, play and reset.
+        # Actual user-facing 5×5 skill book: open a common skill and wait for a complete automatic loop.
         page.evaluate("state=null;showMenu('skills')")
         page.locator('.bookTabs [data-kind="active"]').click()
         page.locator('[data-skill-key="active/C01"]').tap()
         demo=page.frame_locator('#skillFrame')
         demo.locator('#pixi-stage').wait_for(state="attached",timeout=30000)
         page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay}""",timeout=30000)
-        page.locator('#demoPlay').tap()
+        assert page.locator('.demoBox button').count()==0
         page.wait_for_function("""()=>{const w=document.querySelector('#skillFrame')?.contentWindow,r=w?.CoriumPixi?.state();return r?.mode==='pixi'&&r.directDisplay&&r.vfxSkills?.includes('C01')&&r.rasterSlices===0&&r.nativePaintState&&r.bitmapText&&r.missingGlyphs===0&&r.legacyFrames===0&&w.__qaStage2dRequests===0}""",timeout=30000)
         page.locator('#skillFrame').screenshot(path=output/"skill-book-c01.png")
-        page.locator('#demoReset').tap()
-        print("Skill book: real C01 demo uses native PixiJS VFX; reset succeeded.",flush=True)
+        page.wait_for_function("Number(document.querySelector('#skillFrame')?.dataset.cycle)>1")
+        print("Skill book: real C01 demo uses native PixiJS VFX; automatic replay succeeded.",flush=True)
     if errors:
         raise AssertionError(errors)
     (output/"summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")

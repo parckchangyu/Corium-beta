@@ -28,9 +28,9 @@ with sync_playwright() as pw:
         page.locator('[data-skill-key="active/C09"]').tap()
         assert page.locator('.bookHolders button').count()==60 and '3라운드' in page.locator('.bookDetail dl').inner_text()
         frame=page.locator('#skillFrame').element_handle().content_frame()
-        page.wait_for_function("document.getElementById('demoRead')?.textContent.includes('이동할 칸')")
+        page.wait_for_function("document.querySelector('#skillFrame')?.dataset.phase==='playing'")
+        assert page.locator('.demoBox button').count()==0
         for dx,dy in [[0,-1],[-1,0],[0,1],[1,0]]:
-            page.locator('#demoReset').tap()
             pos=frame.evaluate("""([dx,dy])=>{const w=c.clientWidth,h=c.clientHeight,k=Math.min(w/448,h/296);
               return [w/2+(-1+dx-dy)*42*k,h/2+(19+(-1+dx+dy)*23)*k]}""",[dx,dy])
             frame.locator('canvas').tap(position={'x':pos[0],'y':pos[1]})
