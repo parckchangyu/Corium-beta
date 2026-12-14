@@ -355,6 +355,31 @@
       "use": "시즌 홈 및 회전 안내의 행성"
     },
     {
+      "id": "v1350-region-paintings",
+      "files": [
+        "dist/territos/v17/regions-v1350/quay.webp",
+        "dist/territos/v17/regions-v1350/quarry.webp",
+        "dist/territos/v17/regions-v1350/grove.webp",
+        "dist/territos/v17/regions-v1350/core.webp"
+      ],
+      "source": "CORIUM의 dist/assets/territos-v13.png를 화풍 참조로 사용해 새로 생성한 테리토스 지역별 풍경 4점. WebP 품질 89로 인코딩.",
+      "rights": "CORIUM 프로젝트 생성 원화 · OpenAI 이미지 생성",
+      "use": "해안 부두, 적철 채석장, 수액림, 행성핵 분지 작전 선택 화면",
+      "prompt": "Paint ONE new, gorgeous edge-to-edge, extra wide landscape panorama, cinematic 2.2:1 landscape format, as a polished original game campaign background. Use the supplied planet artwork ONLY to match the precise painting style, palette language, intricate fractured rock brushwork, crisp painterly highlights, atmospheric layering, warm rim light, luminous shadows and sophisticated stylized environmental illustration. It must feel painted by that very same artist. Completely different on-location composition! We are standing inside the world. No globe, no curved horizon, no outer space, no map, no isometric board, no gameplay graphics, no characters. No typography, no logo, no labels, no frame or HUD. Full scene, not a mockup. Keep the central subject in the middle-right around (72%,48%) and safe in a horizontal crop. Left 42% should be a natural continuation of the scenery in deep cool shadow, softly lit and lower contrast, as a foreground repoussoir. No blank areas or artificial overlay. ",
+      "scenes": {
+        "quay": "COASTAL DOCKS. A ground-level view from a shaded sandstone sea cave mouth, looking past a sunlit weathered metal freight pier bending into a crystalline turquoise lagoon with white surf. On the right a distinctive small slate and yellow futuristic industrial harbor crane with one lowered shipping container, moored blue armored freight ferry, wind-blown grasses and luminous purple mineral outcrop at the foot of a rugged green-topped basalt sea arch. Sun-kissed distant island peaks and towering midday maritime clouds, inviting exploration. Vivid teal and warm yellow. Subtle scale details.",
+        "quarry": "FERRIC QUARRY. A grand view from the shadowed mouth of a high rust-red mountain pass overlooking a terraced open-pit iron quarry carved in angular concentric benches into the side of a colossal iron oxide mountain, a long weathered metal rail viaduct over the chasm, tiny industrial equipment to show monumental scale. Right-hand anchor is a majestic russet stepped promontory richly faceted in sunset light with thin bands of purple corium crystals in the rock. Atmospheric dust, distant needle peaks and golden backlit billowing clouds. Rust orange and cool indigo. Landlocked, no water or forest, no aerial gondolas.",
+        "grove": "SAPWOOD GROVE. Immersive low viewpoint within an ancient primeval rainforest. A colossal, twisting living tree with wide sculptural buttress roots curves upward on the right, small rivulets of radiant warm gold liquid sap seep along carved channels in its bark and drip into a turquoise brook. A few amethyst corium crystals nestle at its roots among emerald ferns. Pools and cascades, tiny drifting glints of pollen, rich layers of towering forest silhouettes and sunrays through canopies, an enchanted but believable wild planet. Emerald jade, midnight teal, amber afternoon light. No architecture.",
+        "core": "CORE BASIN. An enormous volcanic caldera on an alien world as seen from a black basalt shelf near the rim. Concentric broken ridges surround a spectacular gaping fissure emitting intense amber and rose-violet light from deep underground at 70 percent of frame width; streams of molten light flow down to it. Massive sharp obsidian pillars and a few long violet corium crystals silhouetted against lit mist on the right. A few levitating basalt fragments in a subtle rising spiral and electrical arcs reveal a powerful pulse, thunderhead clouds rim-lit by subterranean fire and a distant mountain silhouette. Aubergine, midnight blue, fierce coral-orange and violet. No planet, no floating orb."
+      },
+      "sha256": {
+        "dist/territos/v17/regions-v1350/quay.webp": "15f161829354c490b4df7706d3d0bcbd1da387740bfe20dc409c6c77bc5282b9",
+        "dist/territos/v17/regions-v1350/quarry.webp": "e62e4af115bcd3d6648f1c227e56e7ea2f6fc62d9291e198a1e9668da701c3e0",
+        "dist/territos/v17/regions-v1350/grove.webp": "55269b5a455f15a1a897b000afd744df2dd426f6e7676f43a2773c091cc9b5ba",
+        "dist/territos/v17/regions-v1350/core.webp": "d8166b10ac40e50a8ace559deb028dca6965d369fdb0fb339ff455cf9fbf6cbc"
+      }
+    },
+    {
       "id": "v17-roster",
       "files": [
         "dist/territos/v17/portraits/{unit}.webp",
