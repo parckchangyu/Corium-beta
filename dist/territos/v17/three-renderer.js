@@ -7,6 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
+  let regional;
   let T,unitArt,drawSkill,drawPassive,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -39,7 +40,7 @@ globalThis.CoriumThree=(()=>{
         try{const mod=await import(new URL('union-carrier.js?v=1322',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM UNION CARRIER]',err);}
 
-        const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel]=await Promise.all([
+        const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1306.png',root).href),
           fetchOk('coastal-tiles-v1302.json').then(r=>r.json()),
@@ -48,7 +49,9 @@ globalThis.CoriumThree=(()=>{
           new T.TextureLoader().loadAsync(new URL('coastal-shore-v1303.png',root).href),
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
-          fetchOk('coastal-pixel-v1306.json').then(r=>r.json())]);
+          fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
+          import(new URL('region-art.mjs?v=s1-1',root).href)]);
+        regional=art;
         if(ext.schema!==1||ext.revision!=='exterior-v1303'||ext.sourceTriangles!==63516||ext.span!==16||ext.seaLevel!==-1.08||ext.distanceRange!==2)throw Error('Coastal exterior provenance');
         exteriorPlan=ext;cliffTexture=cliff;sandTexture=sand;shoreTexture=shore;
         if(pixel.revision!=='pixel-v1306'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
@@ -70,9 +73,9 @@ globalThis.CoriumThree=(()=>{
   }
   const isCoast=stage=>stage>=1&&stage<=5;
   const surfaceAPI={
-    modeFor:stage=>isCoast(stage)&&!!heightData,
+    modeFor:stage=>isCoast(stage)?!!heightData:!!regional&&stage>=6&&stage<=20,
     resolveRotation:(_stage,rotation)=>rotation,
-    surface:()=>({base:0,min:Math.min(...heightData),max:Math.max(...heightData),standingHeight:heightAt,height:heightAt,tileHeight:(x,y)=>heightData[Math.round(y)*8+Math.round(x)]||0,edges:[],levels:[0],divisions:12}),
+    surface:(stage=1)=>!isCoast(stage)&&regional?regional.surface(stage):({base:0,min:Math.min(...heightData),max:Math.max(...heightData),standingHeight:heightAt,height:heightAt,tileHeight:(x,y)=>heightData[Math.round(y)*8+Math.round(x)]||0,edges:[],levels:[0],divisions:12}),
     regularGrid:(plane,unproject)=>{
       const tileOutline=(x,y)=>[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(p=>plane(...p));
       return {tileOutline,segments:(x,y)=>{const p=tileOutline(x,y);return p.map((a,i)=>[a,p[(i+1)%4]])},pick:(sx,sy)=>{const q=unproject(sx,sy),x=Math.floor(q.x+.5),y=Math.floor(q.y+.5);return x>=0&&x<8&&y>=0&&y<8?{x,y}:{x:-1,y:-1}}};
@@ -156,7 +159,11 @@ globalThis.CoriumThree=(()=>{
         'float crest=smoothstep(.77,.96,wave)*.12;float dd=max(0.0,d)+.052*(wave-.5);\n'+
         'float shift=.055+.06*sin(time*.85+dot(p,vec2(.9,1.1)));float surf=(1.0-smoothstep(.035,.105,abs(dd-shift)))*smoothstep(-.07,.02,d);\n'+
         'float roll=.29+.10*sin(time*.65+dot(p,vec2(.7,-.9)));float lace=(1.0-smoothstep(.025,.08,abs(dd-roll)))*step(.39,wave);\n'+
-        'float wash=floor(clamp(surf*(.50+.30*wave)+lace*.27+crest,0.0,.88)*6.0+.5)/6.0;\n'+
+        'float spray=texture2D(waterDetail,p*.74-vec2(.023,.014)*time).r;\n'+
+        'float retreat=fract(time*.18+sin(dot(p,vec2(.76,.61)))*.047);\n'+
+        'float line=1.0-smoothstep(.016,.073,abs(dd-(.19+.53*retreat+.086*spray)));\n'+
+        'float backwash=line*sin(retreat*3.14159)*smoothstep(.32,.72,spray);\n'+
+        'float wash=floor(clamp(surf*(.50+.30*wave)+lace*.27+crest+.37*backwash,0.0,.88)*8.0+.5)/8.0;\n'+
         'c=mix(c,foam,wash);gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}'});
     const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;mesh.renderOrder=2;i.water=m;
   }
@@ -262,8 +269,7 @@ globalThis.CoriumThree=(()=>{
     if(!marks)return;
     marks.workOpacity.value=0;
     if(showcase||e.preview||!current.mineFaces)return;
-    // On the coast the pick grid stays straight across slopes. Project the
-    // actual floor fragment to that datum. Other maps have flat raised tiles.
+    // Project the actual floor fragment onto the straight tactical datum.
     const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     marks.workProjection.value.set(c-s,c+s).multiplyScalar(e.master?HEIGHT/46:0);
     let n=0;
@@ -320,7 +326,7 @@ globalThis.CoriumThree=(()=>{
     i.reliefGridLine=null;
     // The 8x8 tactical datum is independent of visual hill heights.
     // 18 unique, perfectly straight lines share the exact camera and pick plane.
-    if(isCoast(e.stage)&&e.master){
+    if(e.master&&!e.preview){
       const p=[];for(let k=0;k<=8;k++){const a=k-4;p.push(-4,0,a,4,0,a,a,0,-4,a,0,4)}
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x233a31,transparent:true,opacity:.38,depthTest:false,depthWrite:false,toneMapped:false}));line.visible=false;
@@ -339,9 +345,12 @@ globalThis.CoriumThree=(()=>{
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
     if(i.stage===e.stage)return;
+    i.region?.dispose();i.region=null;i.water=null;
     clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
-    if(isCoast(e.stage)&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
+    if(isCoast(e.stage)&&raw){coastalWater(i);addNative(i);coastExterior(i)}
+    else if(e.master&&!e.preview&&regional)i.region=regional.mount(T,root,i,e,style,ownMesh,markMineFloor);
+    else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
   }
   // CORIUM v1.307: three independent authored native carrier silhouettes.
@@ -707,7 +716,7 @@ globalThis.CoriumThree=(()=>{
     return half(a).concat(half(a.slice().reverse()));
   }
   function carrierVisual(e,side,p){
-    if(!T||e.preview||((!isCoast(e.stage)||!e.master)&&!(e.state.teams[side]==='union'&&externalUnion)))return p;
+    if(!T||e.preview||(!e.master&&!(e.state.teams[side]==='union'&&externalUnion)))return p;
     let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
     if(cached[side])return cached[side];
     const faction=e.state.teams[side],base=e.plane(p.wx,p.wy),delta=unprojectDelta(e,p.x-base.x,0);
@@ -999,8 +1008,8 @@ globalThis.CoriumThree=(()=>{
     const positions=[],colors=[];
     const rings=[{y:0,r:.70},{y:.19,r:1},{y:.76,r:.89}];
     const at=(r,j)=>{const a=j*TAU/6;return [Math.cos(a)*r.r,r.y,Math.sin(a)*r.r]};
-    const tip=[.19,1,0.08],bottom=new T.Color(0x50396a),body=new T.Color(0x9868c4),top=new T.Color(0xd8c1f2);
-    function tri(a,b,c,k){for(const p of [a,b,c]){positions.push(...p);const v=p[1],col=v<.24?bottom.clone().lerp(body,v/.24):body.clone().lerp(top,clamp((v-.24)/.76));col.multiplyScalar(.84+.16*((k%3)/2));colors.push(col.r,col.g,col.b)}}
+    const tip=[.22,1,0.08],bottom=new T.Color(0x351453),body=new T.Color(0x9451c6),top=new T.Color(0xeaceff);
+    function tri(a,b,c,k){for(const p of [a,b,c]){positions.push(...p);const v=p[1],col=v<.24?bottom.clone().lerp(body,v/.24):body.clone().lerp(top,clamp((v-.24)/.76));col.multiplyScalar(.58+.50*((k%3)/2));colors.push(col.r,col.g,col.b)}}
     for(let j=0;j<6;j++){
       const k=(j+1)%6;
       for(let n=0;n<2;n++){const a=at(rings[n],j),b=at(rings[n],k),c=at(rings[n+1],j),d=at(rings[n+1],k);tri(a,c,b,j);tri(b,c,d,j)}
@@ -1021,7 +1030,9 @@ globalThis.CoriumThree=(()=>{
     g.userData.mineTier=big?'large':'small';g.userData.mineYield=big?20:10;
     if(isCoast(e.stage)&&coastPlan){g.userData.coastMine=true;coastContact(g,e,p,big?.49:.36)}
     const rgeo=geom('coastal-faceted-rock',coastRockGeometry),cg=geom('coastal-prism',coastCrystalGeometry);
-    const palette=[0x51455e,0x71637a,0x46394f,0x87758d];
+    if(e.master&&!isCoast(e.stage))coastContact(g,e,p,big?.68:.49);
+    const palette=e.stage>=16?[0x312638,0x513e51,0x49334f,0xbe694d]:e.stage>=11?[0x314d47,0x497864,0x384256,0x738c6a]:
+      e.stage>=6?[0x6a3b3d,0x965847,0x523644,0xba7954]:[0x51455e,0x71637a,0x46394f,0x87758d];
     // Large has its own mineral foundation, tall central spire and radiating crystals.
     const count=big?8:4,rr=big?.29:.17;
     for(let j=0;j<count;j++){
@@ -1031,7 +1042,7 @@ globalThis.CoriumThree=(()=>{
     }
     part(g,rgeo,mat(0x51495e),0,big?.08:.05,0,big?.32:.21,big?.13:.075,big?.31:.20);
     const key=big?'rich-prism':'regular-prism';
-    if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:big?.29:.43,metalness:.12,emissive:big?0x9360de:0x563486,emissiveIntensity:big?.32:.13}));
+    if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:big?.29:.43,metalness:.12,emissive:big?0x743cce:0x492176,emissiveIntensity:big?.32:.13}));
     const cm=materials.get(key),n=big?9:3;
     for(let j=0;j<n;j++){
       const a=j*2.399963+seed*.1,r=j===0?0:big?(j<5?.17:.29):.12;
@@ -1104,9 +1115,11 @@ globalThis.CoriumThree=(()=>{
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
         if(p.kind==='mine'){mineModel(g,e,p);continue}
         if(isCoast(e.stage)&&coastPlan){coastProp(g,e,p);continue}
+        if(i.region){coastContact(g,e,p,.63);regional.obstacle(T,g,e.stage,p,artRand,ownMesh);continue}
         for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}
       }
     }
+    if(i.region)regional.animateProps(i.props,current,e,time);
     for(const [key,base,amp] of [['rich-prism',.32,.13],['regular-prism',.13,.035]]){
       const m=materials.get(key);if(m)m.emissiveIntensity=base+(e.reduced?0:amp*(.5+.5*Math.sin(time*1.7)));
     }
@@ -1159,7 +1172,7 @@ globalThis.CoriumThree=(()=>{
     for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
     for(const [u,c] of current.damageCues||[]){const t=(time-c.at)/.48;if(t>=0&&t<1&&Number.isFinite(u.x))pulse(i,point(u.x,u.y,.36),0xffba91,.15+.27*t,(1-t)*.68,true)}
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
-    for(const c of current.environment?.cues||[]){const t=(time-c.at)/.9;if(t>=0&&t<1)pulse(i,point(c.x,c.y,.07),c.type==='pulse'?0xe7b3ff:0xffce92,.3+t*(c.size||1),1-t)}
+    if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
     for(const u of current.fallen||[]){const t=(time-u.at)/.9;if(t>=0&&t<1){pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);for(let n=0;n<5;n++){const a=n*2.4;spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t)}}}
     // Visualize persistent barriers, actual mining and cargo receipts, and hull events.
     for(const key of current.wallCells||[]){const x=key%8,y=Math.floor(key/8);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const m=effect(i,box(),0x91d9ff,.23);if(m){m.position.copy(point(x,y,.36));m.scale.set(.88,.72,.88)}}
@@ -1244,7 +1257,8 @@ globalThis.CoriumThree=(()=>{
     const style=gridAppearance(e,showcase);i.gridAppearance=style;
     g.save();g.lineWidth=Math.max(.55,Math.min(.83,e.scale*.68));
     function stroke(outer){
-      g.strokeStyle='rgba(34,44,30,'+(outer?style.outer:style.inner)+')';g.beginPath();
+      const ink=e.stage>=16?'223,207,179':e.stage>=6?'39,24,33':'34,44,30';
+      g.strokeStyle='rgba('+ink+','+(outer?style.outer:style.inner)+')';g.beginPath();
       for(let k=0;k<a.count;k+=2){
         const x=a.getX(k),z=a.getZ(k),u=a.getX(k+1),v=a.getZ(k+1);
         const rim=(x===u&&Math.abs(x)===4)||(z===v&&Math.abs(z)===4);
@@ -1542,7 +1556,8 @@ globalThis.CoriumThree=(()=>{
       const artRatio=low?(pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,1)):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
       i.canvas.style.imageRendering=low&&pixel?'pixelated':'auto';
-      setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);i.water.uniforms.t.value=e.reduced?0:time;
+      setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);if(i.water)i.water.uniforms.t.value=e.reduced?0:time;
+      i.region?.step(e,time);
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       i.e=e;i.current=current;
@@ -1553,19 +1568,19 @@ globalThis.CoriumThree=(()=>{
       for(const row of i.ships)if(row?.g)stylizeFieldActor(row.g);
       updatePlanGhosts(i,e,current,time,showcase);
       buildUnitHud(i,e,current,time,showcase);
-      const drawStart=performance.now();actorPixelPass(i,w,h);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(pixel)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
+      const drawStart=performance.now();actorPixelPass(i,w,h);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
   }
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
+    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:i.region?'season1-relief':'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
   }
   function coastInfo(){const i=last;if(!isCoast(i?.stage)||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
   function exteriorInfo(){const i=last;if(!isCoast(i?.stage)||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
   function carrierInfo(){
-    const i=last;if(!isCoast(i?.stage))return [];
+    const i=last;if(!i?.e?.master)return [];
     const e=i.e,rows=[];
     for(const row of i.ships){
       const v=row.visual;if(!v)continue;
@@ -1581,9 +1596,9 @@ globalThis.CoriumThree=(()=>{
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(f==='union'&&externalUnion)return [f,externalUnion.info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
-  function release(input){const i=instances.get(input);if(!i)return;clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
+  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
