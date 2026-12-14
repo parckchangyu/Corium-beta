@@ -451,7 +451,7 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 #left .slotEffects button{display:grid;place-items:center;min-height:0;min-width:0;width:19px;height:19px;padding:0;border-radius:5px;background:#173c35;color:#b1fbd6;border:1px solid #77ac97}
 #left .slotEffects button.negative{background:#532c35;color:#ffbaaf;border-color:#c28080}
 #slotEffectInfo{position:fixed;z-index:25;max-width:min(235px,55vw);padding:8px 10px;border:1px solid #647e83;border-radius:5px;background:#122830;color:#e6f1ea;font:600 12px/1.5 system-ui}
-.bookTabs,.bookFilters,.skillLinks,.bookTrail,.demoActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.bookTabs,.bookFilters,.skillLinks,.bookTrail{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .bookTabs{border-bottom:1px solid var(--hair);margin-bottom:8px}
 .bookTabs button,.bookTrail button,.skillLinks button{background:none;color:var(--fog);border:0}
 .bookTabs button[aria-pressed=true]{color:var(--lime);border-bottom:2px solid currentColor}
@@ -473,7 +473,7 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 .bookDetail{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,1.05fr);align-items:start;gap:clamp(12px,2vw,28px)}
 .bookDetail h2{display:flex;align-items:center;gap:8px;margin:2px 0}.bookDetail h2 svg{color:var(--lime)}
 .bookDetail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:8px 0}.bookDetail dl div{display:flex;align-items:center;justify-content:space-between;gap:4px;border-bottom:1px solid var(--hair);font-size:12px;padding:3px 0}.bookDetail dd{margin:0;font-weight:bold}.bookDetail dt,.bookDetail .ruleNote{font-size:11px;color:#afc0c2}
-.skillHint b{color:var(--lime)}.demoBox{border:1px solid #426068;border-radius:5px;overflow:hidden;background:#10232c}.demoBox iframe{display:block;width:100%;height:clamp(164px,36vh,260px);border:0}.demoActions,.demoBox output{margin:6px 10px}.demoBox output{display:block;min-height:2.4em;font-size:12px;color:#c2d4d1}.demoActions button{min-height:30px;padding:4px 12px}.demoActions button:first-child{color:var(--lime)}
+.skillHint b{color:var(--lime)}.demoBox{border:1px solid #426068;border-radius:5px;overflow:hidden;background:#10232c}.demoBox iframe{display:block;width:100%;height:clamp(164px,44vh,302px);border:0}.demoBox output{display:grid;place-items:center;min-height:3.4em;padding:5px 10px;text-align:center;text-wrap:balance;word-break:keep-all;font-size:12px;line-height:1.4;color:#d0e8e5;background:#112630;border-top:1px solid #334f59}
 .bookHolders img{width:37px;height:40px;object-fit:cover}.bookHolders button{align-items:center}.bookHolders button>svg{width:14px;margin-left:auto}.bookHolders .unowned img{filter:grayscale(1)}.skillLinks button{display:flex;align-items:center;gap:4px;border:1px solid var(--hair);font-size:12px}
 @media(max-width:730px){.bookDetail{grid-template-columns:minmax(0,1fr) minmax(185px,1fr)}.bookDetail dl{grid-template-columns:1fr}.bookFilters{gap:3px}.bookFilters select{padding-inline:3px}.bookDetail p{font-size:12px}}
 

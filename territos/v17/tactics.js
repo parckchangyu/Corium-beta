@@ -27,8 +27,9 @@ function tokenBack(u,selected=null){
   const value=k=>u[k];
   const stats=[['체력',u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
   const mark=(s,key,kind)=>`<button data-skill="${key}" data-kind="${kind}" aria-pressed="${selected===key}" aria-label="${s.name||key}">${icon(s.icon||'spark')}</button>`;
-  const marks=FieldAbilities.activeList(u).map(s=>mark(s,s.id,'active')).join('')+
-    FieldAbilities.list(u).map(s=>mark(s,'passive-'+s.id,'passive')).join('');
+  const {passive,active}=SkillCatalog.unitSkills(u);
+  const marks=passive.map(s=>mark(s,'passive-'+s.id,'passive')).join('')+
+    active.map(s=>mark(s,s.id,'active')).join('');
   return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}</div></div></div>`;
 }
 function inspectToken(id,acquisition=null){

@@ -4,7 +4,7 @@ globalThis.SkillDemo=(()=>{
   const activeTypes=new Set('standard breakthrough oath bell damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
   const passiveTypes=new Set('succession sacrifice pursuit splash suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
   const frames=new Map();
-  let customTrigger=null;
+  let customTrigger=null,cycle=0,inView=true,observer=null;
   let spec,actor,ally,enemy,target,skill,phase='idle',raf=0,previous=0,remainder=0,releaseAt,end,events=[],result='',lastMessage='',attempted=false;
   const point=(x,y)=>({x,y});
   const hp=u=>u.id?u.curhp:u.hp;
@@ -12,7 +12,7 @@ globalThis.SkillDemo=(()=>{
   const number=n=>Number(n.toFixed(1));
   const type=()=>spec.template;
   const all=()=>[...state.captains,...state.troops];
-  const send=(p,msg)=>{if(phase!==p||msg!==lastMessage){phase=p;lastMessage=msg;spec.onStatus(p,msg)}};
+  const send=(p,msg)=>{if(phase!==p||msg!==lastMessage){phase=p;lastMessage=msg;spec.onStatus(p,msg,cycle)}};
   function unit(id,side,x,y){
     const u=makeCaptain(id,side,x,y);u.order={};state.captains.push(u);return u;
   }
@@ -75,18 +75,32 @@ globalThis.SkillDemo=(()=>{
     }else{
       if(!passiveTypes.has(t)&&!frames.has(t))return false;
       if(['sacrifice','aid','linked','screen','cooperation','medic'].includes(t))ally=friend();
+      if(t==='cooperation'||t==='linked'){
+        ally.x=5;route(ally,[point(4,4),point(3,4)]);
+        schedule(.42,()=>stepElites([ally]));schedule(.85,()=>stepElites([ally]));
+      }
       if(t==='workshop')ally=crew(0,2,4);
       if(['mine','root'].includes(t))state.mines.push([1,5]);
       if(['aid','medic','resonance','root','rage'].includes(t)){const u=ally||actor;u.curhp=Math.floor(u.hp*.4)}
       
       if(t==='succession'){
-        state.round=2;
-        state.royalMarks=[{x:4,y:5,owner:actor.id==='M02'?'M01':'M02',round:2,side:0}];
-        route(actor,[point(3,5),point(4,5)]);
-        schedule(.4,()=>stepElites([actor]));schedule(.95,()=>stepElites([actor]));
+        // Mark the two actual steps, advance a round, then inherit on one step.
+        ally=unit(actor.id==='M02'?'M01':'M02',0,3,6);
+        route(ally,[point(3,5),point(3,4)]);
+        schedule(.45,()=>stepElites([ally]));
+        schedule(.92,()=>stepElites([ally]));
+        schedule(1.45,()=>{
+          FieldAbilities.emit('actionEnd',ally);
+          state.round++;
+          route(actor,[point(3,5)]);
+          result='다음 라운드 · 선봉이 지나간 칸';
+        });
+        schedule(2.16,()=>stepElites([actor]));
       }
       if(!['succession','aid','medic','workshop','root','resonance','cooperation'].includes(t)){
         enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?5:t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
+        // A guardian must be outside the attacker's reach to show screen instead of sacrifice.
+        if(t==='screen'){enemy.x=3;enemy.y=3}
         target=enemy;
       }else target=ally||actor;
       if(t==='suppression'){
@@ -97,9 +111,17 @@ globalThis.SkillDemo=(()=>{
       if(t==='splash')foe(3,4,'U07');
       if(t==='pursuit')foe(actor.rng>=2?4:3,actor.rng>=2?5:4,'U07');
       if(t==='finish'||t==='pursuit')enemy.curhp=t==='pursuit'?1:Math.ceil(enemy.hp*.35);
-      if(t==='plunder'||t==='cargo'){enemy.carry=40;if(t==='plunder')enemy.hp=1}
+      if(t==='plunder'||t==='cargo'){
+        enemy.carry=40;enemy.mode='back';
+        if(t==='plunder'){
+          // Show a loaded crew surviving a first volley, then award only the confirmed kill.
+          enemy.hp=enemy.maxhp=volleyPower(actor,attackCount(actor))*state.economy.tactics.hit*state.economy.trooperCombat.eliteDamageTakenPercent/100*1.35;
+          schedule(.55,()=>strike(actor,enemy));
+        }
+      }
       if(t==='charge'){actor.x=1;actor.y=4;route(actor,[point(1,5),point(2,5)]);schedule(.3,()=>stepElites([actor]));schedule(.7,()=>stepElites([actor]))}
       releaseAt=1.25;end=2.75;
+      if(t==='succession'){releaseAt=2.48;end=3.95}
     }
     if(frames.has(t)){
       const custom=frames.get(t)({state,actor,ally,enemy,skill,schedule,unit,crew,point})||{};
@@ -114,9 +136,13 @@ globalThis.SkillDemo=(()=>{
     if(skill){attempted=FieldAbilities.request(0,actor,target,spec.id);return}
     const t=type();attempted=true;
     if(['aid','medic','workshop','resonance','root'].includes(t)){FieldAbilities.emit('actionEnd',actor);return}
-    if(t==='succession')return;
+    if(t==='succession'){
+      result='계승 · 속도 '+actor.spd+' → '+FieldAbilities.stat(actor,'spd');
+      return;
+    }
     if(t==='cooperation'){
-      const before=actor.atk;FieldAbilities.emit('formation',actor);result='공격력 '+before+' → '+number(FieldAbilities.stat(actor,'atk'));return;
+      FieldAbilities.emit('formation',actor);
+      result='아군 1기 인접 · 공격력과 방어력 +'+number(100*actor.teamBonus)+'%';return;
     }
     if(['screen','sacrifice','brace','shell'].includes(t)){strike(enemy,ally||actor);return}
     if(t==='pursuit')actor.pursuitMark=enemy;
@@ -132,6 +158,19 @@ globalThis.SkillDemo=(()=>{
   }
   function outcomes(){
     const t=type(),notes=[],metric=state.skillMetrics[spec.id];
+    // A holder may also have other traits. Report only the selected passive's contribution.
+    if(!skill){
+      if(result)return result;
+      const value=state.passiveMetrics[spec.id]?.total;
+      if(!value)return '';
+      if(t==='plunder')return '적 트루퍼 처치 · 코리움 +'+number(state.plundered[0]);
+      if(t==='pursuit')return '첫 대상 처치 · 다음 적에게 연속 타격';
+      if(t==='suppression')return '예측 치명타 · 다음 액션 이동 불가';
+      const label=['aid','medic','root','resonance','workshop'].includes(t)?'체력 +':
+        ['brace','screen','shell'].includes(t)?'피해 감소 ':t==='sacrifice'?'대신 받은 피해 ':
+        t==='splash'?'주변 피해 ':'추가 피해 +';
+      return spec.name+' · '+label+number(value);
+    }
     if(t==='standard'&&metric?.casts)notes.push('왕실 표식 설치');
     const knight=t==='standard'?ally:actor;
     if(Succession.speed(knight))notes.push(knight.name+' 속도 '+knight.spd+' → '+FieldAbilities.stat(knight,'spd'));
@@ -148,10 +187,6 @@ globalThis.SkillDemo=(()=>{
     if(t==='bind'&&enemy.activeEffects?.bind)notes.push(SeasonActives.current(enemy,'bind')?'이동 제한':'속박 해제');
     if(t==='wall'&&metric?.casts)notes.push(state.wallCells.size?'장벽 생성 · 진입 차단':'장벽 소멸');
     if(t==='trap'&&state.zones.length)notes.push('지뢰 설치');
-    if(!skill&&state.passiveMetrics[spec.id]?.count){
-      const row=state.passiveMetrics[spec.id],heals=['aid','medic','root','resonance','workshop'].includes(t);
-      notes.unshift((heals?'스킬 회복 +'+number(row.total)+' · ':'')+'발동 '+row.count+'회');
-    }
     return [result,...notes].filter(Boolean).join(' · ');
   }
   function step(){
@@ -164,7 +199,7 @@ globalThis.SkillDemo=(()=>{
     if(phase==='playing'){
       const text=outcomes();if(text)send('playing',text);
       if(state.elapsed>=end)send('done',text||'효과 적용 완료');
-    }else if(phase==='done'&&state.elapsed>=end+2.3)reset();
+    }
   }
   function paint(){
     const width=c.clientWidth,height=c.clientHeight;if(!width||!height||!state)return;
@@ -179,43 +214,7 @@ globalThis.SkillDemo=(()=>{
     const width=c.clientWidth,height=c.clientHeight;if(!spec||!width||!height)return 0;
     const p=projection(width,height).project(position.x,position.y);return {...p,width,height};
   }
-function paintOrders(w,h,dpr){
-  const size=Math.min(h,w)/5.55,l=(w-size*5)/2,top=(h-size*5)/2;
-  const X=x=>l+(x-.5)*size,Y=y=>top+(y-2.5)*size;
-  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){
-    c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);
-  }
-  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
-  g.fillStyle='#0b202b';g.fillRect(0,0,w,h);
-  g.textAlign='center';g.textBaseline='middle';
-  if(type()==='evade')pickDirection=(x,y)=>{
-    const p=point(1+Math.floor((x-l)/size),3+Math.floor((y-top)/size));
-    return FieldAbilities.valid(0,actor,p,'C09')?p:null;
-  };
-  for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
-    const p=point(x,y),mark=state.royalMarks?.some(m=>m.round===state.round&&m.x===x&&m.y===y);
-    const valid=type()==='evade'&&FieldAbilities.valid(0,actor,p,'C09');
-    const warning=state.zones.some(z=>z.effect==='bell'&&attackDistance(p,z)<=z.s.radius);
-    const focus=target&&target.x===x&&target.y===y&&target!==actor;
-    g.fillStyle=mark?'#665330':warning?'#693a33':valid?'#296769':focus?'#334957':(x+y)%2?'#17303d':'#1a3542';
-    g.fillRect(X(x)-size*.48,Y(y)-size*.48,size*.96,size*.96);
-    if(mark){g.fillStyle='#ffe0a3';g.font='bold '+size*.55+'px sans-serif';g.fillText('◆',X(x),Y(y))}
-  }
-  for(const u of all()){
-    const pos=CombatArt.position(u,state.elapsed),x=X(pos.x),y=Y(pos.y),r=size*.37;
-    g.fillStyle=u.side?'#963e42':u===actor?'#e6cca0':'#337c8d';
-    g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();
-    if(SeasonActives.current(u,'shield')||Succession.speed(u)){
-      g.strokeStyle=SeasonActives.current(u,'shield')?'#70dafa':'#fff1a8';g.lineWidth=2;g.stroke();
-    }
-    g.fillStyle=u===actor?'#101e2c':'#f1f7fc';g.font='bold '+Math.min(13,size*.28)+'px sans-serif';
-    g.fillText(u.id||'T',x,y);
-    g.fillStyle='#091922';g.fillRect(x-r,y+r,2*r,3);
-    g.fillStyle=u.side?'#ff8678':'#8fe1b4';g.fillRect(x-r,y+r,2*r*Math.max(0,hp(u)/(u.id?u.hp:u.maxhp)),3);
-  }
-}
   function paintScene(width,height,dpr){
-    if(actor.faction==='monarch')return paintOrders(width,height,dpr);
     const {scale,project}=projection(width,height);
     if(type()==='evade')pickDirection=(x,y)=>{
       for(const p of neighbors(actor.x,actor.y)){
@@ -240,53 +239,140 @@ function paintOrders(w,h,dpr){
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));
     // The 5×5 miniature uses the same Three.js model, motion and effect pipeline.
     for(const object of objects)object.drawOverlay?.();
+    drawOutcome(g,project,time,scale,width);
     for(const [u,receipt] of state.damageCues){
       if(state.elapsed-receipt.at>.9)continue;
+      if(type()==='plunder'&&state.plundered[0])continue;
       const at=project(u.x,u.y),lost=receipt.sacrifice??receipt.amount;
       g.textAlign='center';g.font='bold 12px system-ui';g.fillStyle='#ffa9a2';
-      g.fillText((receipt.sacrifice?'희생 ':'')+(lost?'-'+number(lost):'0'),at.x,at.y-54*scale);
+      const y=globalThis.CoriumThree?.unitHud(u)?.bar?.y??at.y-54*scale;
+      g.fillText((receipt.sacrifice?'희생 ':'')+(lost?'-'+number(lost):'0'),at.x,Math.max(12,y-4));
     }
   }
-  function loop(ms){
-    raf=0;
-    if(document.hidden||!frameElement?.isConnected||!spec?.landscape.matches)return;
-    if(phase==='playing'||phase==='done'){
-      remainder+=previous?Math.min(.15,(ms-previous)/1000):0;previous=ms;
-      while(remainder>=BATTLE_STEP&&['playing','done'].includes(phase)){remainder-=BATTLE_STEP;step()}
+  function drawOutcome(g,project,time,scale,width){
+    // Position feedback above the animated model's actual health bar, even for tall GLBs.
+    const head=u=>{
+      const bar=globalThis.CoriumThree?.unitHud(u)?.bar;
+      const p=project(u.x,u.y);
+      return bar?{x:bar.x+bar.width/2,y:bar.y}:{x:p.x,y:p.y-(u.id?52:30)*scale};
+    };
+    const reduced=globalThis.CORIUM_VIEW.reduceMotion;
+    const badge=(u,text,color,age,ore=false)=>{
+      const p=head(u),k=Math.min(1,age*2.6);
+      g.save();g.font='bold '+Math.max(12,Math.round(15*scale))+'px system-ui';
+      g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+      const r=g.measureText(text).width/2+(ore?8:0);
+      const x=Math.max(r+6,Math.min(width-r-6,p.x)),y=Math.max(12,p.y-12-(reduced?0:k*7));
+      g.strokeStyle='#0a202b';g.lineWidth=3.5;g.fillStyle=color;
+      if(ore){
+        g.beginPath();const left=x-r+6;
+        g.moveTo(left,y-6);g.lineTo(left+6,y);g.lineTo(left,y+6);g.lineTo(left-6,y);g.closePath();
+        g.stroke();g.fill();
+      }
+      g.strokeText(text,x+(ore?8:0),y);g.fillText(text,x+(ore?8:0),y);g.restore();
+    };
+    if(type()==='succession'&&ally?.motion){
+      // Keep the first accepted step visible once the vanguard has vacated it.
+      const trail=ally.motion.actual[0];
+      if(trail&&ally.motion.actual.length>1&&time>=ally.stepAt+ally.stepDuration&&actor.x!==trail.x){
+        const p=project(trail.x,trail.y);
+        g.save();g.translate(p.x,p.y);g.scale(scale,scale);
+        g.strokeStyle='#ffe099';g.fillStyle='#f0b74642';g.lineWidth=2.6;
+        g.beginPath();g.moveTo(-32,0);g.lineTo(0,-17);g.lineTo(32,0);g.lineTo(0,17);g.closePath();
+        g.fill();g.stroke();g.restore();
+      }
     }
-    if(state)paint();
-    if(['playing','done'].includes(phase)||ms-idleSince<1000)raf=requestAnimationFrame(loop);
+    for(const cue of state.passiveCues){
+      const age=time-cue.at;
+      if(age<0||age>1.65||cue.type!==spec.id||cue.unit!==actor)continue;
+      if(cue.type==='cooperation'){
+        const a=project(actor.x,actor.y),b=project(ally.x,ally.y);
+        const t=reduced?1:Math.min(1,age*3.5);
+        g.save();g.lineCap='round';g.strokeStyle='#85f8f1';g.shadowColor='#50ddeb';g.shadowBlur=5;
+        g.lineWidth=2.6;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);g.stroke();
+        for(const p of [a,b]){
+          g.beginPath();g.ellipse(p.x,p.y,19*scale,10*scale,0,0,Math.PI*2);g.stroke();
+        }
+        g.restore();badge(actor,'+'+number(cue.amount*100)+'%','#98fff0',age);
+      }else if(cue.type==='succession'&&age>=.25){
+        badge(actor,'속도 +'+number(cue.amount),'#ffdf88',age-.25);
+      }else if(cue.type==='plunder'){
+        badge(actor,'+'+number(cue.amount),'#ecacff',age,true);
+      }else if(['aid','medic','root','resonance','workshop'].includes(cue.type)){
+        const recipient=ally||actor;
+        const bar=globalThis.CoriumThree?.unitHud(recipient)?.bar;
+        if(bar&&age<1.1){
+          const before=recipient.initialHP,delta=hp(recipient)-before;
+          const unit=bar.width/(recipient.id?recipient.hp:recipient.maxhp);
+          const t=reduced?1:Math.min(1,age/.45);
+          g.save();g.fillStyle='#11212b';
+          g.fillRect(bar.x+unit*before,bar.y,unit*delta,bar.height);
+          g.fillStyle='#8dffb6';g.fillRect(bar.x+unit*before,bar.y,unit*delta*t,bar.height);
+          g.restore();
+        }
+        badge(recipient,'+'+number(cue.amount),'#8dffb6',age);
+      }
+    }
   }
   const tIsEvade=()=>spec?.template==='evade';
   let pickDirection=null;
   c.addEventListener('click',event=>{
-    if(!tIsEvade()||phase!=='idle')return;
+    if(!tIsEvade()||phase==='unavailable'||phase==='loading')return;
+    // Tapping the miniature still overrides the default direction without a reset button.
+    if(attempted)reset();
     const rect=c.getBoundingClientRect(),destination=pickDirection?.(event.clientX-rect.left,event.clientY-rect.top);
-    if(destination){play();target=destination;releaseAt=BATTLE_STEP}
+    if(destination){target=destination;releaseAt=BATTLE_STEP}
   });
-  let idleSince=0;
-  function wake(){if(!raf&&!document.hidden&&spec?.landscape.matches){previous=0;raf=requestAnimationFrame(loop)}}
+  const visible=()=>spec&&frameElement?.isConnected&&!document.hidden&&inView&&spec.landscape.matches;
+  function loop(ms){
+    raf=0;
+    if(!visible())return;
+    if(phase==='loading'){
+      const renderer=globalThis.CoriumThree,info=renderer.state();
+      if(info.mode==='failed'||Object.values(info.externalElites).some(v=>v.status==='failed')){
+        send('unavailable','시연 모델을 불러오지 못했습니다');return;
+      }
+      const models=renderer.actorInfo();
+      if(info.mode==='three'&&models.length>=all().length&&models.every(a=>a.visible&&!a.awaitingExternal))startCycle();
+    }
+    if(phase==='playing'||phase==='done'){
+      remainder+=previous?Math.min(.15,(ms-previous)/1000):0;previous=ms;
+      while(remainder>=BATTLE_STEP&&['playing','done'].includes(phase)){remainder-=BATTLE_STEP;step()}
+      if(phase==='done'&&state.elapsed>=end+.85){reset();return}
+    }
+    if(state)paint();
+    if(phase!=='unavailable')wake();
+  }
+  function wake(){if(!raf&&visible())raf=requestAnimationFrame(loop)}
+  function startCycle(){
+    cycle++;
+    send('playing',type()==='succession'?'선봉 이동 · 경로 기록':type()==='plunder'?'적 트루퍼 · 코리움 '+enemy.carry:
+      type()==='cooperation'?'아군 접근 중':actor.name+' · '+spec.name);
+  }
   function reset(){
     cancelAnimationFrame(raf);raf=0;
     if(!spec.holder){send('unavailable','시연할 공개 엘리트가 없습니다');return}
-    const ready=scenario();for(const u of all())u.initialHP=hp(u);
-    send(ready?'idle':'unavailable',ready&&tIsEvade()?'이동할 칸 선택':ready?actor.name+' · '+(target!==actor&&target?.name?target.name:spec.kind==='active'?'시전 준비':'발동 조건 준비'):'이 효과는 위 발동 조건과 적용 수치를 참고하세요');
-    idleSince=performance.now();paint();wake();
+    if(!scenario()){send('unavailable','이 효과는 위 발동 조건과 적용 수치를 참고하세요');return}
+    for(const u of all()){u.initialHP=hp(u);if(u.id)u.displayhp=u.curhp}
+    if(!cycle&&globalThis.CoriumThree)send('loading','전장을 준비하는 중');
+    else startCycle();
+    paint();wake();
   }
-  function play(){
-    if(phase==='playing'||phase==='unavailable')return;
-    reset();send('playing','발동 대기');wake();
-  }
+  function play(){if(phase!=='unavailable')reset()}
   function mount(config){
-    spec=config;globalThis.CORIUM_VIEW={...config.preferences,reduceMotion:config.preferences.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches};
+    cycle=0;spec=config;globalThis.CORIUM_VIEW={...config.preferences,reduceMotion:config.preferences.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches};
     config.landscape.addEventListener('change',resume);
+    if(typeof IntersectionObserver!=='undefined'&&frameElement){
+      observer=new parent.IntersectionObserver(([entry])=>{inView=entry.isIntersecting;resume()});
+      observer.observe(frameElement);
+    }
     reset();
     if(!state)return;
   }
   function resume(){cancelAnimationFrame(raf);raf=0;previous=0;wake()}
-  document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;previous=0;if(!document.hidden)wake()});
+  document.addEventListener('visibilitychange',resume);
   addEventListener('resize',()=>{if(spec&&state)paint()});
   addEventListener('corium-three-ready',()=>{if(spec&&state)paint()});
-  addEventListener('pagehide',()=>{globalThis.CoriumThree?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
+  addEventListener('pagehide',()=>{observer?.disconnect();globalThis.CoriumThree?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
   return {mount,play,reset,audioPosition,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
 })();

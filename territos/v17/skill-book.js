@@ -1,5 +1,5 @@
 const SkillBook=(()=>{
-  const filters={kind:'active',category:'',query:'',faction:'',role:'',effect:''};
+  const filters={kind:'passive',category:'',query:'',faction:'',role:'',effect:''};
   let selected=null,listScroll=0,returnTo=null,sourceUnit=null,showAll=false;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const data=()=>SkillCatalog.entries();
@@ -30,12 +30,12 @@ const SkillBook=(()=>{
   function open(id,back=null,unit=null,all=false){const s=get(id);if(!s)return;sourceUnit=unit;showAll=all;selected=id;returnTo=back;mark(s);uiSound('open');showMenu('skills')}
   function listBack(){const back=returnTo;returnTo=null;sourceUnit=null;selected=null;if(back){back();return}render();pane.scrollTop=listScroll}
   function links(u){
-    const box=$('eliteSkillLinks'),skills=data().filter(s=>s.holders.some(v=>v.id===u.id));
-    const activeOrder=new Map(FieldAbilities.activeList(u).map((s,i)=>[s.id,i])),passiveOrder=new Map(FieldAbilities.list(u).map((s,i)=>[s.id,i]));
-    const rank=s=>s.kind==='active'?(activeOrder.get(s.id)??99):100+(passiveOrder.get(s.id)??99);
-    skills.sort((a,b)=>rank(a)-rank(b));
+    const box=$('eliteSkillLinks'),assigned=SkillCatalog.unitSkills(u);
+    const published=new Map(data().filter(s=>s.holders.some(h=>h.id===u.id)).map(s=>[key(s),s]));
+    const group=kind=>assigned[kind].map(s=>published.get(kind+'/'+s.id)).filter(Boolean);
+    const passive=group('passive'),active=group('active'),skills=[...passive,...active];
     const counts=$('eliteSkillCount');
-    if(counts)counts.textContent=`액티브 ${skills.filter(s=>s.kind==='active').length} · 패시브 ${skills.filter(s=>s.kind==='passive').length}`;
+    if(counts)counts.textContent=`패시브 ${passive.length} · 액티브 ${active.length}`;
     box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'액티브':'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
     box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite(),u.id)};
   }
@@ -51,7 +51,7 @@ const SkillBook=(()=>{
       ${s.kind==='active'&&s.effect?`<p class="ruleNote">${['액션 중 직접 사용하면 즉시 발동',SkillCatalog.conditions[s.effect],s.target!=='self'?'시야를 막는 장애물 너머로 지정할 수 없습니다':'',s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서는 공격 시전이 제한됩니다':''].filter(Boolean).join(' · ')}</p>`:''}
       ${s.tactic?`<p class="skillHint"><b>전술</b> ${esc(s.tactic)}</p>`:''}</article>
       <section class="demoBox" aria-label="스킬 시연"><iframe id="skillFrame" title="${esc(s.name)} 시연 전장"></iframe>
-      <div class="demoActions"><button id="demoPlay" disabled>${s.kind==='active'?'시연하기':'발동 시연'}</button><button id="demoReset" disabled>초기화</button></div><output id="demoRead" aria-live="polite">전장을 준비하는 중</output></section></section>
+      <output id="demoRead" aria-live="off">전장을 준비하는 중</output></section></section>
       <h3 class="subhead">사용 가능 엘리트 <small>${holders.length}</small> ${toggle}</h3><div class="bookHolders">${holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
       ${s.history.length?`<details><summary>변경 이력</summary>${s.history.map(h=>`<p>${esc(h.version)}　${esc(h.text)}</p>`).join('')}</details>`:''}`;
     $('bookBack').onclick=listBack;
@@ -63,7 +63,7 @@ const SkillBook=(()=>{
     mountDemo(s,caster);
   }
   function mountDemo(s,caster){
-    const frame=$('skillFrame'),run=$('demoPlay'),reset=$('demoReset'),read=$('demoRead');
+    const frame=$('skillFrame'),read=$('demoRead');
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
     const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|three-renderer|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
     scripts.push(document.querySelector('script[src*="/skill-book.js"]').src.replace('skill-book.js','skill-demo.js'));
@@ -71,14 +71,14 @@ const SkillBook=(()=>{
       if(!frame.isConnected)return;
       const demo=frame.contentWindow.SkillDemo;
       if(!demo){read.textContent='시연 전장을 불러오지 못했습니다';return}
-      const onStatus=(phase,message)=>{
+      const onStatus=(phase,message,cycle)=>{
         if(!frame.isConnected)return;
-        read.textContent=message;run.disabled=['playing','unavailable'].includes(phase);reset.disabled=phase==='unavailable';
-        run.textContent=phase==='done'?'다시 보기':s.kind==='active'?'시연하기':'발동 시연';
+        frame.dataset.phase=phase;
+        frame.dataset.cycle=cycle;
+        read.textContent=message;
       };
-      demo.mount({id:s.id,kind:s.kind,template:s.template,holder:caster?.id??(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id,description:s.description,
+      demo.mount({id:s.id,name:s.name,kind:s.kind,template:s.template,holder:caster?.id??(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id,description:s.description,
         landscape:window.matchMedia('(orientation: landscape)'),preferences:{...profileData.menuPrefs},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
-      run.onclick=()=>demo.play();reset.onclick=()=>demo.reset();
     };
     frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden;background:#10232c}</style><canvas id="stage" aria-label="5×5 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;
   }
@@ -87,11 +87,11 @@ const SkillBook=(()=>{
     const units=SkillCatalog.publicUnits();
     const select=(name,label,options)=>`<select data-filter="${name}" aria-label="${label}"><option value="">전체 ${label}</option>${options.map(([k,v])=>`<option value="${esc(k)}"${filters[name]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
     pane.innerHTML=`<div class="sectionCode">FIELD MANUAL</div><header class="pageHeading"><h2>스킬</h2><small id="skillTotal"></small></header>
-      <div class="bookTabs">${[['active','액티브'],['passive','패시브']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
+      <div class="bookTabs">${[['passive','패시브'],['active','액티브']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
       <div class="bookFilters"><input id="skillSearch" type="search" placeholder="스킬 · 효과 · 엘리트 검색" aria-label="스킬 검색" value="${esc(filters.query)}">
       ${select('category','분류',SkillCatalog.categories[filters.kind].map(v=>[v,v]))}
-      ${select('faction','세력',reviewFactions().filter(f=>units.some(u=>u.faction===f.id)).map(f=>[f.id,f.n]))}
-      ${select('role','병과',[...new Set(units.map(u=>u.role))].map(v=>[v,v]))}
+      ${select('faction','세력',reviewFactions().filter(f=>units.some(u=>u.faction===f.id)).sort(SkillCatalog.factionOrder).map(f=>[f.id,f.n]))}
+      ${select('role','병과',[...new Set(units.map(u=>u.role))].sort(SkillCatalog.roleOrder).map(v=>[v,v]))}
       ${select('effect','효과',['공격','방어','이동','제어','회복','강화','설치'].map(v=>[v,v+'형']))}</div><div id="skillRows"></div>`;
     for(const b of pane.querySelectorAll('[data-kind]'))b.onclick=()=>{filters.kind=b.dataset.kind;filters.category='';uiSound('select');render()};
     for(const f of pane.querySelectorAll('[data-filter]'))f.onchange=()=>{filters[f.dataset.filter]=f.value;rows()};

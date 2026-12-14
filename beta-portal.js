@@ -55,7 +55,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return;
-  const build='1.408',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.409',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -254,7 +254,7 @@
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
     cloudReady=true;
-    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),{"orbit":"./corium-orbit.mp4?v=1.408","quay":"./corium-quay.mp4?v=1.408","quarry":"./corium-quarry.mp4?v=1.408","grove":"./corium-grove.mp4?v=1.408","core":"./corium-core.mp4?v=1.408"})}
+    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),{"orbit":"./corium-orbit.mp4?v=1.409","quay":"./corium-quay.mp4?v=1.409","quarry":"./corium-quarry.mp4?v=1.409","grove":"./corium-grove.mp4?v=1.409","core":"./corium-core.mp4?v=1.409"})}
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
   }
