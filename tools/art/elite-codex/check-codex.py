@@ -30,7 +30,19 @@ try:
   page.locator('.homeLinks [data-page="elites"]').click()
   royals=manifest.get('monarch',[])
   if royals:assert {m['id'] for m in royals}=={f'M{i:02d}' for i in range(1,21)}
+  factions={'U':'union','B':'black_comet','A':'astra'}
+  if royals:factions['M']='monarch'
+  assert page.locator('[data-house-tab]').evaluate_all('list=>list.map(b=>b.dataset.houseTab)')==list(factions.values())
+  assert page.locator('.collectUnit').count()==20
   for uid in (sorted(expected_ids)+[m['id'] for m in royals] if full else ["U04","U01","U13","U20","B01"]):
+   faction=factions[uid[0]]
+   tab=page.locator(f'[data-house-tab="{faction}"]')
+   if tab.get_attribute('aria-pressed')!='true':tab.click()
+   assert tab.get_attribute('aria-pressed')=='true'
+   assert page.locator('.houseHero .houseCrest').count()==1
+   assert page.locator('.houseLore p').inner_text().strip()
+   page.wait_for_function("document.querySelector('.houseShip').naturalWidth > 0")
+   assert page.locator('.collectUnit').evaluate_all('xs=>xs.map(b=>b.dataset.elite)')==[f'{uid[0]}{i:02d}' for i in range(1,21)]
    page.locator(f'[data-elite="{uid}"]').click()
    stage=page.locator("#eliteExhibit");stage.wait_for()
    page.wait_for_function("document.querySelector('#eliteExhibit')?.dataset.modelState==='ready'",timeout=90000)
@@ -149,6 +161,7 @@ try:
      linked.append(entry["key"])
    report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"filter":"field-miniature","portraitInDossier":False,"token":True,"layout":layout,"skills":expected_skills,"linked":linked,"info":True}
    page.locator("#sheetBack").click();assert page.locator("#eliteExhibit canvas").count()==0
+   assert tab.get_attribute("aria-pressed")=="true"
   # These checks need the approved GLBs restored after the legacy compatibility pass.
   if full and royals:
    page.evaluate("showMenu('skills')")

@@ -71,9 +71,9 @@ def run(source,engine,output,exe):
                 original=p.evaluate("JSON.stringify([prefFaction,deck,activePreset,profileData.credits])")
                 if output and w==844:p.screenshot(path=output/'home-after.png')
                 p.locator('.homeLinks [data-page=elites]').tap()
-                assert p.locator('.collectUnit').count()==60
+                assert p.locator('.collectUnit').count()==20
                 assert p.get_by_role('combobox',name='티어').count()==0 and '티어' not in p.locator('#menuPanel').inner_text()
-                p.locator('#eliteFaction').select_option('astra');assert p.locator('.collectUnit').count()==20
+                p.locator('[data-house-tab=astra]').tap();assert p.locator('.collectUnit').count()==20
                 p.locator('#eliteRole').select_option('지원');p.locator('#eliteQuery').fill('아일메라')
                 assert p.locator('.collectUnit').count()==1
                 p.locator('#eliteQuery').fill('');p.locator('#eliteRole').select_option('');p.locator('#eliteSort').select_option('cost')
