@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional;
+  let regional,createTrails,drawStrike;
   let T,unitArt,drawSkill,drawPassive,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -33,8 +33,8 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster5',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
-      drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=performance1',root).href),import(new URL('strike-art.js',root).href)]);
+      ({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1322',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
@@ -117,7 +117,7 @@ globalThis.CoriumThree=(()=>{
     const rim=new T.DirectionalLight(0x97b8ef,.65);rim.position.set(5,5,-8);scene.add(rim);
     const camera=new T.OrthographicCamera(-10,10,10,-10,.1,150);
     const i={canvas,input,renderer,scene,camera,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
-    scene.add(i.ground,i.actors,i.props,i.fx);
+    scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);
     canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();i.lost=true;problem='WebGL context lost';});
     canvas.addEventListener('webglcontextrestored',()=>{i.lost=false;problem='';});
     instances.set(input,i);return i;
@@ -832,7 +832,7 @@ globalThis.CoriumThree=(()=>{
       row.g.position.copy(q);const from=troop?{x:u.ix,y:u.iy}:{x:u.sx,y:u.sy};
       const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
       const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45);
-      let aim=strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      let aim=windup?{x:u.windup.tx,y:u.windup.ty}:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
       // Aim only at the active cast/release. Never expose a hidden mine's target.
       if(!troop&&!e.reduced){
         const pending=current.castQueue?.findLast(c=>c.unit===u&&c.at>=time);
@@ -1137,9 +1137,16 @@ globalThis.CoriumThree=(()=>{
     i.used=0;
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
+    i.trails.begin(i.camera);
+    const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+      ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
       const t=clamp(1-(sh.life||0)/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
+      if(sh.eliteId){
+        const owner=current.captains.find(u=>u.side===sh.side&&u.id===sh.eliteId);
+        if(drawStrike(sh,t,i.actorsByUnit.get(owner),paint))continue;
+      }
       const a=point(sh.x,sh.y,.48),b=point(sh.tx,sh.ty,.40);
       if(sh.kind==='근접'){pulse(i,b,color,.22+t*.42,(1-t)*.84,true)}
       else {const end=a.clone().lerp(b,clamp(t*3));beam(i,a.clone().lerp(end,Math.max(0,t-.22)),end,color,.024*(1-t*.7),.88*(1-t))}
@@ -1160,11 +1167,8 @@ globalThis.CoriumThree=(()=>{
       }
     }
     if(current.skillCues?.length||current.passiveCues?.length){
-      const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
-        pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
       for(const c of current.skillCues||[]){
         paint.color=tone(c.side);
-        paint.actorId=c.caster==null?null:current.captains.find(u=>u.side===c.side&&u.deployment===c.caster)?.id;
         drawSkill(c,time-c.at,paint);
       }
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
@@ -1238,6 +1242,7 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
   const GRID_TONES=Object.freeze({
@@ -1598,7 +1603,7 @@ globalThis.CoriumThree=(()=>{
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
-  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
+  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);i.trails.dispose();for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}

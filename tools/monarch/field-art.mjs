@@ -100,22 +100,6 @@ function royalSignals(i,current,point){
     if(u.inheritedSpeed>10)pulse(i,point(u.x,u.y,.09),0xffd27a,.39,.5);
   }
 }
-function royalSkill(c,age,paint){
-  const t=age/.75;
-  if(t<0||t>=1)return;
-  const {point,pulse,beam,color}=paint,{x,y}=c;
-  const end=point(x,y,.24),start=point(c.src.x,c.src.y,.24),gold=0xffd684;
-  if(c.effect==='standard'){
-    beam(point(x,y,.09),point(x,y,.76),gold,.023,1-t);
-    beam(point(x,y,.72),point(x+.27,y,.56),color,.06,1-t);
-  }else if(c.effect==='breakthrough'){
-    beam(start.clone().lerp(end,t),end,gold,.04,1-t);pulse(end,color,.35*t,1-t);
-  }else if(c.effect==='oath'){
-    beam(start,end,gold,.021,1-t);pulse(end,color,.36+.1*t,1-t,true);
-  }else if(c.effect==='bell'){
-    for(const d of [0,.17,.34])if(t>=d)pulse(point(x,y,.15),gold,(t-d)*1.55,1-t);
-  }
-}
 export function render(src,meshes=false){
   src=one(src,'const fleet={','const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],');
   src=one(src,'const carrierStyles={',`const carrierStyles={
@@ -126,7 +110,6 @@ export function render(src,meshes=false){
   ${royalPiece}
   ${animateRoyal}
   ${royalSignals}
-  ${royalSkill}
   function actorModel(u,faction){
     if(faction==='monarch'${meshes?"&&!unitArt.hasModel?.(u.id)":""})return royalPiece(u);`);
   src=one(src,'row=unitArt.instantiate(u.id,u.side);','row=actorModel(u,u.faction);');
@@ -138,6 +121,5 @@ export function render(src,meshes=false){
   src=src.replaceAll('unitArt.disposeRow?.(row)','row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)');
   src=one(src,'    if(row.outline){','    if(row.outline&&!row.monarch){');
   src=one(src,'const copy=m.clone();','const copy=row.monarch?m:m.clone();');
-  src=one(src,'drawSkill(c,time-c.at,paint);',"if(['FM01','FM02','SM01','SM02'].includes(c.id))royalSkill(c,time-c.at,paint);else drawSkill(c,time-c.at,paint);");
   return one(src,'    for(const z of current.zones||[])','    royalSignals(i,current,point);\n    for(const z of current.zones||[])');
 }

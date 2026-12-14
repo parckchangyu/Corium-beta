@@ -1,0 +1,124 @@
+import {PERFORMANCE} from './elite-performance.js';
+
+// One reusable, depth-tested strip batch per battlefield. Separate from
+// the existing tactical cues so a busy volley cannot starve delayed warnings.
+export function createTrails(T,parent){
+ const limit=40,steps=12,lanes=5,stride=(steps+1)*lanes;
+ const position=new T.BufferAttribute(new Float32Array(limit*stride*3),3).setUsage(T.DynamicDrawUsage);
+ const color=new T.BufferAttribute(new Float32Array(limit*stride*4),4).setUsage(T.DynamicDrawUsage);
+ const geo=new T.BufferGeometry(),indices=[];
+ for(let n=0;n<limit;n++)for(let j=0;j<steps;j++)for(let k=0;k<lanes-1;k++){
+   const base=stride*n+j*lanes+k;
+   indices.push(base,base+lanes,base+1,base+1,base+lanes,base+lanes+1);
+ }
+ geo.setAttribute('position',position);geo.setAttribute('color',color);geo.setIndex(indices);
+ const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
+ mesh.material.forceSinglePass=true;mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=2;parent.add(mesh);
+ let used=0;
+ const normal=new T.Vector3(),tangent=new T.Vector3(),eye=new T.Vector3(),tint=new T.Color(),sample=new T.Vector3();
+ const cross=[-1,-.29,0,.29,1],alpha=[0,.76,1,.80,0];
+ function ribbon(path,width,hex,opacity){
+   if(used===limit||opacity<=.005||width<=.001)return;
+   tint.set(hex);
+   let a=path(0),b=path(1/steps),prev=a;
+   for(let j=0;j<=steps;j++){
+     const f=j/steps;
+     tangent.subVectors(b,prev);normal.crossVectors(eye,tangent).normalize();
+     const shape=Math.pow(Math.sin(f*Math.PI),.62)*(.54+.68*f);
+     for(let k=0;k<lanes;k++){
+       const idx=used*stride+j*lanes+k;
+       sample.copy(a).addScaledVector(normal,cross[k]*width*shape);
+       position.setXYZ(idx,sample.x,sample.y,sample.z);
+       if(k===2)color.setXYZW(idx,1,.985,.91,opacity);
+       else color.setXYZW(idx,tint.r,tint.g,tint.b,alpha[k]*opacity);
+     }
+     prev=a;a=b;if(j+2<=steps)b=path((j+2)/steps);
+   }
+   used++;
+ }
+ return {
+   begin(camera){used=0;camera.getWorldDirection(eye)},
+   ribbon,
+   end(){
+     mesh.visible=used>0;geo.setDrawRange(0,used*steps*(lanes-1)*6);
+     if(used)for(const attr of [color,position]){
+       attr.clearUpdateRanges();attr.addUpdateRange(0,used*stride*attr.itemSize);attr.needsUpdate=true;
+     }
+   },
+   dispose(){mesh.removeFromParent();geo.dispose();mesh.material.dispose()}
+ };
+}
+
+// Snapshot once per actual hit. In particular, an arcing trail must not
+// follow a unit into a later cell or flip when another order turns it around.
+const origins=new WeakMap();
+function snapshot(sh,source,row,score){
+ const cache=origins.get(sh);if(cache)return cache;
+ const rig=row?.external?.polish;
+ const hand=rig?.nodes.get(score.hand==='R'?'right_hand':'left_hand');
+ const p=hand?.getWorldPosition(source.clone());
+ const start=p&&p.distanceTo(source)<.76?p:source;
+ const rec={start,variant:Math.max(0,rig?.memory.index??0)};
+ origins.set(sh,rec);return rec;
+}
+const clamp=t=>Math.min(1,Math.max(0,t));
+export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}){
+ const score=PERFORMANCE[sh.eliteId];
+ if(!score||t<0||t>=1)return false;
+ const a=point(sh.x,sh.y,.46),b=point(sh.tx,sh.ty,.42);
+ if(reduced||!particles){pulse(b,score.tint,.18,.60*(1-t),true);return true}
+ const {start,variant}=snapshot(sh,a,row,score);
+ const {arc,rise,style,carry}=score;
+ const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;
+ const scale=(heavy?1.27:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
+ const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant===1?-1:1;
+ const lateral=arc/65*flip,up=rise/60,fade=(1-t*t)**2;
+ const offset=(p,z,x,h)=>{const v=p.clone();v.x+=dx*z-dz*x;v.z+=dz*z+dx*x;v.y+=h;return v};
+ const seg=(p,q,w,col=accent,alpha=fade)=>ribbon(f=>p.clone().lerp(q,f),w,col,alpha);
+ const wave=f=>Math.sin(Math.PI*f),out=1-(1-t)**3;
+ const thick=.088*scale*(1-.64*t);
+ if(sh.kind==='근접'){
+   if(style==='wall'||style==='punch'||style==='drive'){
+     const d=style==='drive'?.15:style==='wall'?.44:.25;
+     const front=offset(b,-.22+.35*out,lateral*.12,.045);
+     ribbon(f=>offset(front,-.22*(2*f-1)**2,(2*f-1)*d,(f-.5)*up+.11*wave(f)),thick,accent,fade);
+     seg(start.clone().lerp(front,out*.75),front,thick*.69,0xfff5cf);
+   }else{
+     // Cut plane rotates with the authored swing. Trim from the tail on recovery.
+     const trail=f=>{
+       const u=.69*out+f*(1-.69*out),v=u*2-1;
+       return offset(b,.04-.38*v*v,-.57*lateral*v,.50*up*v+.14*wave(u)+.04);
+     };
+     ribbon(trail,thick*1.37,accent,fade);
+     ribbon(f=>offset(trail(f),-.085,-.08*up,.08*lateral),thick*.37,accent,fade*.58);
+   }
+ }else{
+   // Contact is at t=0. These are decaying tracers, not a delayed second hit.
+   const path=f=>{
+     const u=t*.88+(1-t*.88)*f;
+     const height=style==='lob'?.79:style==='lift'?.43:style==='draw'?.19:.036;
+     return offset(start.clone().lerp(b,u),0,lateral*wave(u)*.34,height*wave(u));
+   };
+   ribbon(path,thick*(style==='sight'?.48:.74),accent,fade);
+   if(style==='brace'||style==='scan'||style==='draw'){
+     ribbon(f=>offset(path(f),0,(.11+up*.1)*wave(f)*flip,.07*wave(f)),thick*.33,accent,fade*.7);
+   }
+   if(t<.40)spark(start,accent,.088*scale*(1-t/.4),1-t/.4);
+ }
+ // Metallic splinters, ember tails, branching leaf curves, heraldic points.
+ const faction=sh.eliteId[0],count=heavy?5:3;
+ for(let j=0;j<count;j++){
+   const az=j*2.4+lateral+.37*variant,len=(.18+.07*(j%3))*carry*scale;
+   const ray=f=>{
+     const h=len*(out+.6*f*(1-t));
+     const x=Math.cos(az)*h,y=Math.sin(az)*h;
+     if(faction==='A')return offset(b,y,x+.09*wave(f)*flip,h+.12*wave(f));
+     if(faction==='M')return offset(b,y*.35,x,h*(j===1?1.56:.86));
+     if(faction==='B')return offset(b,y,x,h*(.64+j*.28)-t*t*.25);
+     return offset(b,y+.05,x,h*(j%2?.72:-.46));
+   };
+   ribbon(ray,.026*scale,accent,fade*.90);
+ }
+ if(heavy)pulse(b,0xffdc77,.16+out*.28,fade*.69,true);
+ return true;
+}
