@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "assets": {
+    "switch-action": {
+      "file": "assets/audio/sfx/switch-action.wav",
+      "sha256": "052d9f30ffb20768bff21bb74c424c46dd9df52eaea3204ed971d800713a9f51",
+      "duration": 0.355,
+      "rightsRecord": "Artlist · Cristian Lucchetta · Space Launch - Switches, Click, Clack · CORIUM BETA 2026-12-14"
+    },
+    "switch-command": {
+      "file": "assets/audio/sfx/switch-command.wav",
+      "sha256": "ff64f10d2a45730cb7357c722576f1b1b0ec248bb8772603299626a1ff118e73",
+      "duration": 0.295,
+      "rightsRecord": "Artlist · Cristian Lucchetta · Space Launch - Switches, Click, Clack · CORIUM BETA 2026-12-14"
+    }
+  },
+  "cues": {
+    "phaseUp": {
+      "main": {
+        "asset": "switch-action",
+        "delayMs": 0,
+        "rate": 1,
+        "gain": 0.83
+      }
+    },
+    "phaseDown": {
+      "main": {
+        "asset": "switch-command",
+        "delayMs": 0,
+        "rate": 1,
+        "gain": 0.77
+      }
+    }
+  }
+}

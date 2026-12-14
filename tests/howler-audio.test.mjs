@@ -232,3 +232,24 @@ test('regional ambience assets have four original bounded thirty-second PCM loop
     assert.ok(peak<.81);assert.ok(Math.abs(Math.sqrt(sum/(30*16000))-.14)<.01);
   }
 });
+
+test('the two real phase switches are preloaded, distinct and respect mute and game volume',async()=>{
+  const m=JSON.parse(readFileSync(new URL('../tools/lab/beta/switch/manifest.json',import.meta.url),'utf8'));
+  const f=fixture(m),{sound}=f.api;
+  await sound.unlock();await sound.loadManifest();
+  const signaled=f.instances.filter(h=>h.options.src[0].includes('/switch-'));
+  assert.equal(signaled.length,2);
+  assert.notEqual(m.assets['switch-action'].sha256,m.assets['switch-command'].sha256);
+  f.ctx.CORIUM_VIEW.sfxVolume=50;
+  for(const key of ['phaseUp','phaseDown']){
+    const item=m.cues[key].main;
+    const howl=signaled.find(x=>x.options.src[0].endsWith(item.asset+'.wav'));
+    assert.equal(howl.ids.size,0);
+    assert.ok(sound.play(key));
+    assert.equal([...howl.ids.values()][0].volume,item.gain*.5);
+    sound.silence();
+  }
+  assert.equal(sound.status().customPlayed,2);
+  f.ctx.mute=true;
+  assert.equal(sound.play('phaseUp'),false);
+});

@@ -603,9 +603,9 @@ test('opposite factions sharing the large mine only receive congestion for their
     Object.assign(a,state.mineFaces[0][0],{mode:'mining'});
     Object.assign(enemy,state.mineFaces[0][1],{mode:'mining'});
     troopStep(a,.05);troopStep(enemy,.05)`);
-  assert.ok(r("Math.abs(a.workRate-1/1.6)<1e-8&&enemy.workRate===1&&mineLoad(state,0,0).loss===38"));
+  assert.ok(r("a.workRate===1&&enemy.workRate===1&&mineLoad(state,0,0).loss===0"));
   r("third.hp=0;troopStep(a,.05)");
-  assert.ok(r("Math.abs(a.workRate-1/1.1)<1e-8&&mineLoad(state,0,0).loss===9"));
+  assert.ok(r("a.workRate===1&&mineLoad(state,0,0).loss===0"));
   r("b.hp=0;troopStep(a,.05)");
   assert.ok(r("a.workRate===1&&mineLoad(state,0,0).loss===0"));
   r("state.upgrades[0][1]=1;troopStep(a,.05)");assert.ok(r("Math.abs(a.workRate-1.12)<1e-8"));
@@ -2614,7 +2614,7 @@ test('a small mine has one controlling side, releases on capture, and rejects un
       if(away.progress||away.carry||away.mode==='mining')throw Error('unmarked extraction');
     }`);
 });
-test('all three starting allies harvest together, deliver separately and lose the penalty when split',()=>{
+test('all three starting allies harvest at full speed together and deliver separately',()=>{
   const r=engine();
   r(`startBase({sites:[0,2],environmentSeed:451});state.troops=activeTroops(0);
      const initial=mineLoad(state,0,2),atWork=new Set();let concurrent=0;
@@ -2626,8 +2626,26 @@ test('all three starting allies harvest together, deliver separately and lose th
        for(const t of working)atWork.add(t.serial);
      }
      setMineRoute(0,0,true);setMineRoute(0,1,true)`);
-  assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===38&&atWork.size===3&&concurrent===3&&state.deposits[0]>=30"));
+  assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===0&&atWork.size===3&&concurrent===3&&state.deposits[0]>=30"));
   assert.ok(r("state.mines.every((_,i)=>mineLoad(state,0,i).loss===0)"));
+});
+test('fourth active miner slows its tile only, excluding haulers, dead and travelling troops',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2]});state.troops=activeTroops(0);state.captains=[];
+    state.upgrades[0][2]=state.economy.capacity.length-1;
+    while(activeTroops(0).length<8)spawnTrooper(0);
+    state.mineSelection[0]=[true,false,false];
+    const [a,b]=state.mineFaces[0],ts=activeTroops(0);
+    ts.forEach((t,i)=>Object.assign(t,i<4?a:b,{mode:'mining',mine:0,progress:0}));
+    const step=()=>{troopStep(ts[0],.01);troopStep(ts[4],.01)};
+    ts[7].mode='back';step()`);
+  assert.ok(r("Math.abs(ts[0].workRate-1/1.1)<1e-8&&ts[4].workRate===1&&mineLoad(state,0,0).loss===9"));
+  r("ts[3].mode='to';step()");
+  assert.ok(r("ts[0].workRate===1&&ts[4].workRate===1&&mineLoad(state,0,0).loss===0"));
+  r("ts[3].mode='mining';ts[3].hp=0;ts[7].mode='mining';step()");
+  assert.ok(r("ts[0].workRate===1&&Math.abs(ts[4].workRate-1/1.1)<1e-8"));
+  r("state.economy.mineCrowdingPercent=0;step()");
+  assert.ok(r("ts[4].workRate===1&&mineLoad(state,0,0).loss===0"));
 });
 test('the full carrier can use one small face, with monotone diminishing returns and no queue',()=>{
   const r=engine();
@@ -2638,8 +2656,9 @@ test('the full carrier can use one small face, with monotone diminishing returns
     let prev=0,previousGain=Infinity;
     for(let n=1;n<=full.length;n++){
       state.troops=full.slice(0,n);
+      for(const t of state.troops)Object.assign(t,tile,{mode:'mining',mine:2});
       const rate=n*mineLoad(state,0,2).factor,gain=rate-prev;
-      if(!(gain>0&&gain<previousGain&&rate<2))throw Error('crowding '+n);
+      if(n<=3?rate!==n:!(gain>0&&gain<previousGain&&rate<10))throw Error('crowding '+n);
       prev=rate;previousGain=gain;
     }
     for(let i=0;i<190;i++){

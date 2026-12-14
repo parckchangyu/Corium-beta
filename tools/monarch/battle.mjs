@@ -70,9 +70,9 @@ export async function seasonBeta(out,buildVersion=version){
   const meta=JSON.parse(await readFile(join(out,'three-build.json')));
   if(meta.version!==buildVersion||meta.renderer!=='three')throw Error('Unexpected Three BETA build');
   await installBooks(out,meta,true);
-  await installBattle(out,true);
+  await installBattle(out,true,meta.version);
 }
-async function installBattle(out,beta){
+async function installBattle(out,beta,engineVersion=version){
   const patch=async(path,fn)=>{
     const file=join(out,path),src=await readFile(file,'utf8'),next=fn(src);
     if(src===next)throw Error('Adapter not applied: '+path);
@@ -97,7 +97,7 @@ async function installBattle(out,beta){
     const a=src.indexOf('const UNITS = ['),b=src.indexOf('const ART = {');
     if(a<0||b<=a)throw Error('Check deployed roster format');
     const release=structuredClone(vm.runInNewContext(src+';globalThis.CORIUM_RELEASE'));
-    release.engineVersion='1.400';release.balanceVersion=beta?'1.400':'1.400-trial';
+    release.engineVersion=engineVersion;release.balanceVersion=beta?'1.400':'1.400-trial';
     release.economy.factions.union.perAlly=.30;
     release.economy.factions.monarch={stride:10,inherit:20};
     release.economy.strategies.monarch={};
