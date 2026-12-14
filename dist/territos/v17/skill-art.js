@@ -1,154 +1,249 @@
-// Draw into the existing bounded effect pool. Only the simulation can
-// release an action or detonate a delayed effect. World coordinates are XZ.
+// Match the simulation's cast, release and (where present) delayed impact.
+// Every active shares the same renderer in 8x8 play and 5x5 demonstrations.
 const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
-const castSpan={C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20};
-export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,actorId}){
+const castSpan={C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
+const lifeSpan={C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
+const ink={U:0x6cdeff,B:0xff7739,A:0x68f9b0,M:0xffce64};
+export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
  if((c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact')return;
- const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id;
- const life=cast?castSpan[key]??.25:impact?.66:({FB02:.8,SU01:1.1,C09:.34,C03:.39,C02:.28,SA02:.48,FB01:.45,SU02:.50}[key]??.73);
+ const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id,house=key[1];
+ const life=cast?castSpan[key]??.25:impact?.63:lifeSpan[key]??.62;
  if(age>=life)return;
- const t=age/life,q=1-(1-t)**3,alpha=(1-t*t)*.89;
- const a=point(c.src?.x??c.x,c.src?.y??c.y,.48),b=point(c.x,c.y,.085);
- const r=Math.max(.48,Number(c.radius)||.58),mint=0x78ffbc,gold=0xffca66,red=0xff7041,white=0xe3fcfd;
+ const t=age/life,q=1-(1-t)**3,alpha=(1-t*t)*.91,wave=Math.sin(t*Math.PI);
+ const a=point(c.src?.x??c.x,c.src?.y??c.y,.46),b=point(c.x,c.y,.085);
+ const r=Math.max(.48,Number(c.radius)||.58),mint=0x78ffbc,gold=0xffca66,red=0xff7041,white=0xe3fcfd,accent=ink[house]??color;
  const off=(p,x=0,y=0,z=0)=>{const v=p.clone();v.x+=x;v.y+=y;v.z+=z;return v};
  const ring=(p,R,col=color,opacity=1,vertical=false)=>pulse(p,col,R,opacity*alpha,vertical);
  const line=(p,v,w=.023,col=color,opacity=1)=>beam(p,v,col,w,opacity*alpha);
  const dot=(p,s=.06,col=white)=>{if(particles)spark(p,col,s,alpha)};
  const spoke=(p,d,h,j)=>off(p,d*Math.cos(j),h,d*Math.sin(j));
- const middle=off(b,0,.33);
- if(reduced){if(!cast)ring(b,r*.65,color,.65);return}
- if(cast){
-   ring(a,.26-.16*t,color,.85,true);
-   for(let n=0;n<3;n++)dot(spoke(a,.39-.32*t,.12-.16*t,t*2+n*TAU/3),.04);
-   return;
+ const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b,middle=off(b,0,.34);
+ // The 3D view supplies the physical prop, telegraph and impact. Keep only
+ // complementary trails. The stand-alone line painter still supports replays.
+ if(physical&&!cast){
+   if(key==='SM02'&&impact)return;
+   if(key==='SU01'&&impact){
+     if(!reduced&&particles&&t<.43)line(b,off(b,0,1.86*(1-t)),.037*(1-t),white,.91);
+     return;
+   }
+   if(['FA02','FB01','FB02','SB01','SB02','FM01','C07','C08','SM01'].includes(key))return;
+   if(!impact&&['FA01','SM02'].includes(key))return;
+   if(key==='FU01'){ring(b,.55-.22*q,red,.65);return}
+   if(key==='C05'){ring(b,.5-.22*q,white,.57);return}
+   if(key==='SU01'&&!impact){ring(b,r*(1-t),red,.6);return}
  }
- const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b;
- const angle=Math.atan2(b.z-a.z,b.x-a.x),wave=Math.sin(t*Math.PI);
+ if(reduced){if(!cast)ring(b,r*.65,color,.65);return}
+ const angle=Math.atan2(b.z-a.z,b.x-a.x);
+ const rel=(p,z,x,h)=>off(p,Math.cos(angle)*z-Math.sin(angle)*x,h,Math.sin(angle)*z+Math.cos(angle)*x);
+ const path=(fn,width,col=accent,v=1)=>{if(particles&&ribbon)ribbon(fn,width,col,alpha*v)};
+ const arc=(p,radius,h,ang,span,w,col=accent)=>path(f=>spoke(p,radius,h,ang+span*f),w,col);
+ const signs=[-1,1];
  function rays(p,count,length,col,h=0,angle0=0){
    for(let j=0;j<count;j++){
      const k=angle0+j*TAU/count;
-     line(spoke(p,q*length*.56,h*.42,k),spoke(p,q*length+.06,h,k),.019,col);
+     line(spoke(p,q*length*.56,h*.42,k),spoke(p,q*length+.06,h,k),.021*(1-t*.7),col);
    }
  }
- function arrows(p,h,col){
-   for(const s of [-1,1])line(off(p,s*.155,h-.16),off(p,0,h),.034,col);
- }
- function spiral(p,col){
-   for(let n=0;n<4;n++)dot(spoke(p,.3*(1-.55*t),.08+t*.82,n*TAU/4+t*4),.066,col);
- }
- function gates(p,col){
-   for(const s of [-1,1])line(off(p,s*.25),off(p,s*.25,.15+.78*wave),.025,col);
-   ring(p,.34,col);
+ if(cast){
+   // Tighten at the feet first. No target damage or blast during the tell.
+   const at=off(a,0,-.38),d=.38-.18*t;
+   if(house==='U'){
+     for(const sign of signs)line(rel(at,sign*d,-d,.04),rel(at,sign*d,d,.04),.018,accent);
+   }else if(house==='B'){
+     for(let j=0;j<4;j++)line(spoke(at,d,.07,j*1.57+t),spoke(at,d*.81,.23,j*1.57+t+.38),.025,j%2?gold:red);
+   }else if(house==='A'){
+     for(const sign of signs)path(f=>spoke(at,d*(1-f*.7),f*.62,t+f*2+sign*1.57),.057,mint);
+   }else if(house==='M'){
+     for(let n=0;n<4;n++)line(spoke(at,d,.012,n*TAU/4),spoke(at,d,.012,(n+1)*TAU/4),.016,gold);
+   }else{
+     for(const sign of signs)arc(at,d,.015,angle+t+sign*1.57,2,.046);
+   }
+   ring(at,d,color,.46);dot(off(at,0,.12+.41*t),.052,accent);return;
  }
  switch(key){
- case 'C01': // impact fan
-   line(spoke(middle,.32*(1-q),.51*(1-q),angle+Math.PI),spoke(middle,.19,-.2,angle),.055*(1-t),white);
-   rays(middle,5,.43,gold,.14*wave,angle);break;
- case 'C02':
-   if(!impact){ring(a,.26*(1-t),white,.72,true);break}
-   ring(b,r*q);ring(b,.59*r*q,white,.8);
-   rays(b,8,r*q,color,.18*(1-q),Math.PI/8);break;
+ case 'C01':
+   path(f=>rel(a.clone().lerp(middle,.12+f*.88),0,.15*(.4-f),.44*(1-f)+.18*Math.sin(f*Math.PI)-.21*q),.115*(1-t),gold);
+   rays(middle,5,.40,gold,.18*wave,angle+.4);
+   ring(b,.1+.39*q,color,.83);break;
  case 'C03':
-   for(const s of [-1,1]){const p=spoke(a,.14,-.12,angle+s*TAU/4),z=spoke(b,.14,.26,angle+s*TAU/4);
-     line(p.clone().lerp(z,t),z,.047*(1-t));}
-   ring(b,.14+.22*t);break;
- case 'C04':
-   // Fan from the projector, not a persistent shield, and a pressure pulse for the injector.
-   if(actorId==='U18'||actorId==='B18'){
-     const source=actorId==='U18'?a:middle,col=actorId==='U18'?0x8de9ff:0xff5534;
-     const edge=j=>spoke(source,.22+.44*q,.06,angle+(j-3)*.38);
-     for(let j=0;j<6;j++)line(edge(j),edge(j+1),.037*(1-t),col);
+   for(const s of signs){
+     const z=rel(middle,0,s*.16,-.04),start=rel(a,0,s*.14,-.18);
+     line(start.clone().lerp(z,t),z,.024*(1-t));
+     path(f=>rel(start.clone().lerp(z,f),0,s*.13*Math.sin(f*Math.PI),.08*Math.sin(TAU*f)),.083*(1-t));
    }
-   for(const s of [-1,1]){
-     const front=b.clone().lerp(end,clamp(age/.28));
-     line(spoke(front,.3,.2,angle+s*2.33),off(front,0,.2),.046,white);
-   }break;
- case 'C05':
-   if(actorId==='B19')for(let j=0;j<3;j++){
-     const z=(j+t)/3;
-     line(a.clone().lerp(middle,z),a.clone().lerp(middle,Math.min(1,z+.14)),.027,0xff936b);
+   ring(b,.09+.22*t);break;
+ case 'C04':{
+   const front=b.clone().lerp(end,clamp(age/.28));
+   for(const s of signs){
+     line(rel(front,-.26,.26*s,.23),rel(front,.11,0,.23),.033,white);
+     path(f=>rel(front,-.35+.50*f,s*(.34-.24*f),.13+.18*Math.sin(f*Math.PI)),.088);
    }
-   for(let n=0;n<3;n++)ring(off(b,0,.07+n*.12),.46-.26*q,n===1?white:color);
-   break;
- case 'C06':
-   line(off(b,-.2,.45+t*.36),off(b,.2,.45+t*.36),.054,mint);
-   line(off(b,0,.25+t*.36),off(b,0,.65+t*.36),.054,mint);
-   spiral(b,mint);break;
- case 'C07':
-   if(actorId==='U14')for(const sign of [-1,1]){
-     const corner=off(a,.32*sign,.21*wave);
-     line(off(a,0,-.22),corner,.026,white);line(corner,off(a,0,.28),.026,white);
-   }
-   for(let j=0;j<6;j++){const v=j*TAU/6;
-     line(spoke(b,.41,.13,v),spoke(b,.27,.14+q*.60,v+.22),.019);
-     line(spoke(b,.27,.14+q*.60,v+.22),off(b,0,.19+q*.61),.014,white);
-   }break;
- case 'C08':
-   if(actorId==='B03')for(const sign of [-1,1]){
-     const port=off(a,.19*sign,.18);
-     for(let j=0;j<3;j++)dot(off(port,.15*sign*q,.15*j+.34*q),.085*(1-t),j?0xffb582:0xff6434);
-   }
-   arrows(b,.44+.54*q,gold);arrows(b,.20+.54*q,white);break;
- case 'C09':
-   for(let j=0;j<3;j++){const p=a.clone().lerp(middle,(j+t)/3);line(off(p,0,-.24),off(p,0,.27-j*.045),.045-j*.011,white,.66-.12*j)}
-   break;
- case 'FU01':
-   ring(middle,.44-.21*q,gold,.8,true);
-   for(const s of [-1,1]){
-     line(off(middle,s*(.64-.29*q)),off(middle,s*(.41-.29*q)),.022,white);
-     line(off(middle,0,s*(.64-.29*q)),off(middle,0,s*(.41-.29*q)),.022,white);
-   }break;
- case 'FU02':
-   for(let j=0;j<8;j++){const v=j*TAU/8;line(spoke(b,r,.08+.21*q,v),spoke(b,r,.08+.21*q,v+TAU/8),.029);if(j%2===0)line(b,spoke(b,r,.08+.21*q,v),.015,white,.54)}
-   break;
- case 'FB01': {
-   const target=middle.clone().lerp(off(end,0,.33),clamp(age/.28));
-   line(a,target,.017,gold);for(let j=0;j<7;j++)dot(a.clone().lerp(target,(j+1-t)/7),j%2?.056:.038,j%2?gold:white);
-   ring(target,.18-.07*t,red,.9,true);break;
+   ring(front,.16+.30*wave,color,.67,true);break;
  }
- case 'FB02':
-   if(impact){rays(b,9,r,red,.46*wave,.1);ring(b,.12+r*q,gold);break}
-   {const at=z=>off(a.clone().lerp(b,z),0,Math.sin(Math.PI*z)*.99);
-    const fly=clamp(age/.42);line(at(Math.max(0,fly-.12)),at(fly),.049,gold);dot(at(fly),.11,red);
-    if(fly===1)ring(b,r*(1.1-t),red)}break;
- case 'FA01':
-   if(impact){ring(b,r*q,mint);spiral(b,mint);break}
-   for(let j=0;j<5;j++){const v=j*TAU/5;
-     line(b,spoke(b,.42*q,.54*q,v),.026,mint);dot(spoke(b,.42*q,.54*q,v),.084,gold)}
+ case 'C05':
+   for(const s of signs){
+     path(f=>spoke(b,.40-.18*q,.05+.59*f,s*TAU*f+q*2.3),.061);
+     line(spoke(b,.48,.01,angle+s*1.57),spoke(b,.19,.27,angle+s*1.57),.022,white);
+   }
+   for(let n=0;n<3;n++)ring(off(b,0,.09+n*.155),.42-.21*q,n===1?white:color,.80);break;
+ case 'C07':
+   for(let j=0;j<6;j++){
+     const v=j*TAU/6;
+     line(spoke(b,.37,.07,v),spoke(b,.34,.19+q*.44,v+.12),.016);
+     line(spoke(b,.34,.19+q*.44,v+.12),off(b,0,.23+q*.63),.012,white,.76);
+   }
+   arc(b,.39,.08+.48*q,-q*4,5,.062);ring(b,.38);break;
+ case 'C08':
+   for(const s of signs){
+     const h=.22+.43*q;
+     line(off(b,s*.17,h),off(b,0,h+.22),.024,gold);
+     line(off(b,s*.14,h-.15),off(b,0,h+.04),.018,white);
+     path(f=>off(b,s*(.29+.11*Math.sin(Math.PI*f)),.09+.69*q*f,.14*Math.sin(f*TAU)),.086,gold);
+   }break;
+ case 'C09':
+   // Taper the two wakes into the landing point and leave the body clear.
+   for(const s of signs){
+     const reach=Math.min(1,.32+t*1.49);
+     const wake=f=>{
+       const m=reach*(t*t+(1-t*t)*f);
+       return rel(a.clone().lerp(middle,m),0,s*(.09+.13*Math.sin(Math.PI*m)),
+         -.19+.078*s+.064*Math.sin(Math.PI*f));
+     };
+     const width=(.012+.044*wave)*(1-t),hue=s<0?white:accent;
+     if(ribbon&&particles)path(wake,width,hue,.79);
+     else line(wake(0),wake(1),width*.6,hue,.6);
+   }
    break;
- case 'FA02':
-   for(let j=-2;j<=2;j++){const p=off(b,j*.14),h=(.92-Math.abs(j)*.18)*q;
-     line(p,off(p,j*.037,h),.048,mint);line(off(p,0,h*.5),off(p,-.11,h*.81,.13),.024,gold)}
-   break;
+ // Union. Range ticks, reticles, angular field boundaries and extraction gates.
+ case 'FU01':
+   ring(middle,.47-.23*q,gold,.72,true);
+   for(let n=0;n<4;n++){
+     const v=n*TAU/4;
+     line(spoke(b,.63-.20*q,.04,v),spoke(b,.43-.19*q,.04,v),.019,white);
+     arc(b,.49-.19*q,.05,v+.18,1.17,.045);
+   }
+   line(a,middle,.011,accent,.54);break;
+ case 'FU02':
+   for(let j=0;j<8;j++){
+     const v=j*TAU/8,top=.08+.24*wave;
+     line(spoke(b,r,top,v),spoke(b,r,top,v+TAU/8),.022,accent);
+     if(j%2===0)line(spoke(b,r,.02,v),spoke(b,r,top+.08,v),.022,white);
+   }
+   ring(b,r*q,color,.65);break;
  case 'SU01':
-   if(impact){line(b,off(b,0,.35+3.7*(1-q)),.021+.15*(1-q),white);ring(b,q*r,gold);rays(b,8,r,gold);break}
-   ring(b,r,red,.6);ring(b,r*(1-t),gold);line(b,off(b,0,2.7),.009,red,.6);break;
+   if(impact){
+     line(b,off(b,0,.35+3.5*(1-q)),.018+.12*(1-q),white);ring(b,r*q,gold);rays(b,8,r,gold,.15*wave);
+     for(const s of signs)path(f=>off(b,.15*s*Math.sin(f*Math.PI),f*2.5*(1-q)),.12,accent);
+   }else{
+     ring(b,r,red,.63);ring(b,r*(1-t),gold);line(b,off(b,0,2.2),.008,red,.56);
+     for(let j=0;j<4;j++)arc(b,r,.04,t*2+j*1.57,.56,.048);
+   }break;
  case 'SU02':
-   gates(b,color);gates(end,white);
-   for(let j=0;j<3;j++)dot(off(b.clone().lerp(end,clamp(q-j*.12)),0,wave*.72),.081,color);
-   break;
+   for(const p of [b,end]){
+     for(const s of signs)line(off(p,s*.26),off(p,s*.26,.19+wave*.69),.022,accent);
+     ring(p,.32,white);
+   }
+   path(f=>off(b.clone().lerp(end,f),0,.57*Math.sin(f*Math.PI)),.066);
+   for(let j=0;j<3;j++)dot(off(b.clone().lerp(end,clamp(q-j*.12)),0,wave*.56),.061,accent);break;
+ // Black Comet. Broken ratchets and trailing embers, abrupt load changes.
+ case 'FB01':{
+   const to=middle.clone().lerp(off(end,0,.33),clamp(age/.28));
+   line(a,to,.014,gold);
+   for(let j=0;j<7;j++)dot(a.clone().lerp(to,(j+1-t)/7),j%2?.052:.035,j%2?gold:white);
+   for(const s of signs)path(f=>rel(to,.16*Math.sin(f*Math.PI),s*(.18-.17*f),f*.19-.10),.075);
+   ring(to,.18-.07*t,red,.9,true);break;
+ }
+ case 'FB02':{
+   if(impact){rays(b,7,r,red,.38*wave,.1);ring(b,.1+r*q,gold);
+     for(let n=0;n<5;n++)dot(spoke(b,r*q*.76,.48*wave,n*2.4),.066,red);break}
+   const at=z=>off(a.clone().lerp(b,z),0,Math.sin(Math.PI*z)*.96);
+   const fly=clamp(age/.42);
+   if(fly<1){line(at(Math.max(0,fly-.12)),at(fly),.035,gold);path(f=>at(Math.max(0,fly-.39+.39*f)),.055)}
+   dot(at(fly),.1,red);if(fly===1)ring(b,r*(1.1-t),red);break;
+ }
  case 'SB01':
-   for(const s of [-1,1]){const p=off(b,s*.2,.28);line(p,off(p,s*(.08+.13*q),.64*q,-.06),.055,red);arrows(p,.42+.18*q,gold)}
-   break;
+   for(const s of signs){
+     line(off(b,s*.2,.26),off(b,s*(.08+.16*q),.64*q),.039,red);
+     for(let j=0;j<3;j++){
+       const h=(j+q)/3;
+       dot(off(b,s*(.21+.13*h),h*.89,-.21*h),.072*(1-t),j?gold:red);
+     }
+     path(f=>off(b,s*(.19+.14*Math.sin(f*Math.PI)),.16+.64*f,-.18*f),.071);
+   }break;
  case 'SB02':
    if(impact){rays(b,7,.58,red,.66*wave);ring(b,.48*q,gold);break}
-   for(let j=0;j<3;j++)line(spoke(b,.39-.23*q,.08,j*TAU/3),b,.039,gold);
+   for(let j=0;j<3;j++)line(spoke(b,.39-.23*q,.08,j*TAU/3),b,.035,gold);
    dot(off(b,0,.09),.068,red);break;
+ // Astra. Curves unfurl from the earth. Paired strands exchange endpoints.
+ case 'FA01':
+   if(impact){ring(b,r*q,mint);for(let j=0;j<4;j++)dot(spoke(b,.28*(1-t),.12+t*.72,j*1.57+t*4),.06,mint);break}
+   for(let j=0;j<5;j++){
+     const v=j*TAU/5;
+     path(f=>spoke(b,.46*q*Math.sin(f*2),.60*q*f,v+.7*f),.073);
+     dot(spoke(b,.42*q,.60*q,v+.7),.067,gold);
+   }
+   ring(b,r*q,mint,.58);break;
+ case 'FA02':
+   for(let j=-2;j<=2;j++){
+     const p=off(b,j*.14),h=(.88-Math.abs(j)*.18)*q;
+     line(p,off(p,j*.037,h),.038,mint);
+     path(f=>off(p,-.15*Math.sin(f*2),h*(.4+.6*f),f*.14),.065,gold);
+   }break;
  case 'SA01':
-   for(let j=0;j<6;j++){const z=(t*1.22+j/6)%1;dot(spoke(middle.clone().lerp(a,z),.12,Math.sin(z*Math.PI)*.3,z*TAU),.08,mint)}
-   line(middle,a,.014,mint,.49);ring(a,.23*q,mint,1,true);break;
+   for(let j=0;j<6;j++){
+     const z=(t*1.22+j/6)%1;dot(spoke(middle.clone().lerp(a,z),.12,Math.sin(z*Math.PI)*.3,z*TAU),.074,mint);
+   }
+   path(f=>rel(middle.clone().lerp(a,f),0,.11*Math.sin(TAU*f+t*6),.24*Math.sin(f*Math.PI)),.068);
+   ring(a,.23*q,mint,1,true);break;
  case 'SA02':
-   for(const s of [-1,1]){const step=z=>spoke(a.clone().lerp(middle,z),s*.2*Math.sin(Math.PI*z),s*.2*Math.sin(TAU*z),angle+TAU/4);
-     let from=step(0);for(let j=1;j<=6;j++){let to=step(j/6);line(from,to,.023,s>0?mint:gold);from=to}
-     dot(step(s>0?t:1-t),.11)}
+   for(const s of signs){
+     const step=z=>rel(a.clone().lerp(middle,z),0,s*.22*Math.sin(Math.PI*z),s*.23*Math.sin(TAU*z));
+     path(step,.066,s>0?mint:gold);dot(step(s>0?t:1-t),.083);
+   }break;
+ // Monarch. A planted standard, a pair of advancing rails, a folded
+ // escutcheon and a bell whose strike only appears at the actual pulse.
+ case 'FM01':{
+   const top=off(b,0,.24+.61*q),tip=off(top,.32,-.12,.10);
+   line(b,top,.026,gold);line(top,tip,.041,white);
+   for(const s of signs)line(tip,off(top,.43,-.13+s*.12,.18),.024,gold);
+   for(let j=0;j<4;j++)line(spoke(b,.43,.02,j*TAU/4),spoke(b,.43,.02,(j+1)*TAU/4),.019,gold);
    break;
+ }
+ case 'FM02':
+   for(const s of signs){
+     const v=rel(middle,0,s*.21,-.2),p=rel(a,0,s*.20,-.26);
+     path(f=>p.clone().lerp(v,t+(1-t)*f),.08);
+     line(v,rel(middle,.18,0,-.16),.028,gold);
+     for(let j=0;j<2;j++)dot(p.clone().lerp(v,clamp(q-j*.16)),.061,white);
+   }break;
+ case 'SM01':
+   line(a,middle,.017,gold,.72);
+   for(const s of signs){
+     const corner=rel(b,.08,s*.32*q,.60),ridge=rel(b,.04,0,.77);
+     line(ridge,corner,.025,gold);line(corner,off(b,0,.10),.024,white);
+     path(f=>rel(b,.04,s*.25*q*Math.sin(Math.PI*f),.10+f*.66),.066);
+   }
+   ring(b,.34,gold);break;
+ case 'SM02':
+   if(impact){
+     for(let n=0;n<3;n++)if(t>=n*.12)ring(off(b,0,.05+n*.13),r*clamp((t-n*.12)*1.7),n===1?white:gold);
+     rays(b,6,r*.82,gold,.19*wave,Math.PI/6);
+     line(b,off(b,0,1.07*(1-t)),.044*(1-t),white);
+   }else{
+     ring(b,r,gold,.65);
+     for(let j=0;j<4;j++)arc(b,r*(1-.59*t),.06,TAU*j/4+.34,1.14,.065);
+     dot(off(b,0,.22+.54*(1-t)),.065,gold);
+   }break;
+ // Historical cue IDs in saved replays only.
+ case 'C02':if(!impact)ring(a,.26*(1-t),white,.72,true);else{ring(b,r*q);rays(b,8,r,color)}break;
+ case 'C06':line(off(b,-.20,.45),off(b,.20,.45),.05,mint);line(off(b,0,.25),off(b,0,.65),.05,mint);break;
  default:ring(b,.12+r*q);
  }
 }
 
 // Passive events remain secondary to aim, actor silhouettes and active telegraphs.
-export function drawPassive(c,age,{point,pulse,beam,spark,particles,reduced}){
+export function drawPassive(c,age,{point,pulse,beam,spark,ribbon,particles,reduced}){
  if(!Number.isFinite(c.x)||!Number.isFinite(c.y)||age<0||age>=.66)return;
  const t=age/.66,q=1-(1-t)**2,a=(1-t)*.84;
  const b=point(c.x,c.y,.24),owner=c.unit&&Number.isFinite(c.unit.x)&&Number.isFinite(c.unit.y)?point(c.unit.x,c.unit.y,.38):b;
@@ -160,26 +255,50 @@ export function drawPassive(c,age,{point,pulse,beam,spark,particles,reduced}){
  if(reduced){ring(b,.25,ice,false);return}
  const h=.18+.23*q,up=at(b,0,h);
  const arc=(p,col,n)=>{for(let j=0;j<n;j++)gem(at(p,.23*Math.cos(j*TAU/n+t*3),h,.23*Math.sin(j*TAU/n+t*3)),col)};
+ // Short curved accents stay below the head and share the strike batch.
+ const stroke=(fn,col,w=.029)=>{if(particles&&ribbon)ribbon(fn,w,col,a)};
+ const lift=(col,turn=1)=>{for(const s of [-1,1])stroke(f=>{
+   const angle=(q+.49*f)*TAU*turn;
+   return at(b,s*.21*Math.cos(angle),-.16+.48*q+.17*f,s*.21*Math.sin(angle));
+ },col)};
  switch(c.type){
- case 'cooperation':for(const s of [-1,1])ring(at(up,s*.084),.13,ice);break;
- case 'plunder':{const p=b.clone().lerp(owner,q);gem(at(p,0,.4*Math.sin(t*Math.PI)),ore,.10);ring(owner,.25*q,ore);break}
- case 'resonance':arc(b,green,3);ring(b,.34*q,green,false);break;
- case 'sacrifice':if(c.protectedAt)line(owner,point(c.protectedAt.x,c.protectedAt.y,.38),ice);ring(owner,.33,ice);break;
- case 'pursuit':for(const s of [-1,1])line(at(up,-.24,s*.13),up,gold);break;
+ case 'succession':
+   for(const s of [-1,1])stroke(f=>at(b,s*.23*(1-f),-.13+.45*q+.17*f,0),gold,.044);
+   ring(at(b,0,-.12),.31*(1-q),gold,false);break;
+ case 'cooperation':
+   for(const s of [-1,1]){
+     ring(at(up,s*(.084+.14*(1-q))),.13,ice);
+     stroke(f=>at(up,s*(.084+.26*(1-f)*(1-q)),.10*Math.sin(Math.PI*f)),ice);
+   }break;
+ case 'plunder':{
+   const path=f=>at(b.clone().lerp(owner,1-(1-f)**2),0,.4*Math.sin(f*Math.PI));
+   stroke(f=>path(Math.max(0,t-.32*(1-f))),ore,.042);
+   gem(path(t),ore,.10);ring(owner,.25*q,ore);break
+ }
+ case 'resonance':lift(green);arc(b,green,3);ring(b,.34*q,green,false);break;
+ case 'sacrifice':lift(ice,-.65);if(c.protectedAt)line(owner,point(c.protectedAt.x,c.protectedAt.y,.38),ice);ring(owner,.33,ice);break;
+ case 'pursuit':for(const s of [-1,1]){
+   stroke(f=>at(up.clone().lerp(owner,(1-q)*(1-f)),0,s*.12*(1-f)),gold);
+   line(at(up,-.24,s*.13),up,gold);
+ }break;
  case 'splash':
+   stroke(f=>at(b,.42*q*Math.cos(TAU*f),.26*Math.sin(t*Math.PI),.42*q*Math.sin(TAU*f)),gold);
    if(c.unit?.id==='U13')for(const sign of [-1,1])line(at(up,sign*.21),at(up,sign*.09),ice);
    for(let j=0;j<5;j++)gem(at(b,.42*q*Math.cos(j*TAU/5),Math.sin(t*Math.PI)*.26,.42*q*Math.sin(j*TAU/5)),gold,.07);break;
  case 'suppression':for(const s of [-1,1]){
+   stroke(f=>at(b,s*.26,.38*(1-q)-.14*f,.22*(1-f)),gold);
    line(at(b,s*.26,-.14,-.23),at(b,s*.26,-.14,.23),gold,.036);
    line(at(b,s*.26,-.14),at(b,s*.26,.31*(1-q)),gold);
  }break;
  case 'aid':
+   lift(green,-.58);
    if(c.unit?.id==='A08')for(let j=0;j<6;j++){
      const edge=n=>at(up,.29*Math.cos(n*.5),.10*q,.29*Math.sin(n*.5));
      line(edge(j),edge(j+1),green);
    }
    line(at(up,-.17),at(up,.17),green,.032);line(at(up,0,-.17),at(up,0,.17),green,.032);break;
  case 'screen':
+   for(const s of [-1,1])stroke(f=>at(b,s*.29*Math.sin(f*Math.PI/2),h-.36*f,.09*(1-f)),ice);
    if(c.unit?.id==='A14'){
      const plate=up.clone().lerp(owner,.28);
      for(const sign of [-1,1]){

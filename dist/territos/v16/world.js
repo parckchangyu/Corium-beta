@@ -47,7 +47,6 @@ const TerritosWorld = (() => {
     let rotation=(4-scene.site[0])%4;
     const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
-    const impulse=(!showcase&&!reduced&&typeof SignatureFX!=='undefined')?SignatureFX.camera(scene,time):{x:0,y:0};
     const sequence=!showcase&&typeof BattleCinema!=='undefined'&&BattleCinema.at(scene);
     const zoom=showcase?1:presentationZoom(fit,cam.zoom,sequence,reduced);
     const scale=fit.scale*zoom;
@@ -58,7 +57,7 @@ const TerritosWorld = (() => {
     // Keep the wide launch framing, then settle on a centered battlefield.
     // Rendering, units and tactical picking all share this projection.
     const center=presentationCenter(fit,sequence,reduced);
-    const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
+    const ox=snap(center.x+(showcase?0:cam.dx)),oy=snap(center.y+(showcase?0:cam.dy));
     const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumCoastalMaster;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
@@ -636,7 +635,7 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
-  function skillLabels(g,e,current,time,width,height){
+  function skillLabels(g,e,current,time,width,height,captions){
     const used=[],size=Math.max(12,Math.min(17,14*e.scale));
     g.save();g.textAlign='center';g.textBaseline='middle';g.font='bold '+size+'px system-ui';g.lineWidth=3.5;g.lineJoin='round';
     for(const cue of current.skillCues){
@@ -644,7 +643,7 @@ const TerritosWorld = (() => {
       const caster=current.captains.find(u=>u.deployment===cue.caster);
       const at=caster?CombatArt.position(caster,time):cue.src,p=e.point(at.x,at.y);
       const half=g.measureText(cue.label).width/2+5;
-      const x=Math.max(half,Math.min(width-half,p.x)),step=size+4;
+      let x=Math.max(half,Math.min(width-half,p.x)),step=size+4;
       const base=Math.max(step,Math.min(height-step,p.y-82*e.scale-(e.reduced?0:4*Math.min(age,1))));
       let y=base;
       for(let lane=0;lane<=used.length*2+2;lane++){
@@ -652,6 +651,7 @@ const TerritosWorld = (() => {
         if(candidate<size||candidate>height-size)continue;
         if(used.every(b=>Math.abs(x-b.x)>=half+b.half||Math.abs(candidate-b.y)>=step-1)){y=candidate;break}
       }
+      if(captions)({x,y}=captions.place(cue,x,y,half*2,size+2));
       used.push({x,y,half});g.globalAlpha=Math.min(1,(1.45-age)/.35);g.strokeStyle='#0a1824';
       g.fillStyle=cue.side?'#ffb394':'#c5f7ff';g.strokeText(cue.label,x,y);g.fillText(cue.label,x,y);
     }
@@ -697,7 +697,7 @@ const TerritosWorld = (() => {
     }
     g.restore();
   }
-  function passiveLabels(g,e,cues,time){
+  function passiveLabels(g,e,cues,time,captions){
     const s=e.scale;
     for(const c of cues){
       const age=time-c.at;if(age<0||age>=1.1)continue;
@@ -707,8 +707,14 @@ const TerritosWorld = (() => {
       if(isRole&&c.type==='sacrifice')continue;
       const label=isRole?(c.type==='aid'?'+'+Math.round(c.amount):role.name):c.type==='cooperation'?'협동 +'+Number((100*c.amount).toFixed(2))+'%':c.label||((c.type==='plunder'?'◆ +':'+')+Math.round(c.amount));
       const place=isRole?p:q,y=place.y-(isRole?42+6*t:39+9*t)*s;
-      g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineWidth=3*s;g.strokeStyle='#102637';
-      g.fillStyle=passiveDirection[c.type]?.[1]||'#b9f4ff';g.strokeText(label,place.x,y);g.fillText(label,place.x,y);g.restore();
+      const secondary=captions&&!e.reduced&&isRole&&c.type!=='aid';
+      const opacity=secondary?.87*Math.min(1,(.82-age)/.4):Math.min(1,(1-t)*3);
+      if(opacity<=0)continue;
+      g.save();g.globalAlpha=opacity;g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineWidth=3*s;g.strokeStyle='#102637';
+      const mid=Math.max(10,11*s)*.38;
+      const spot=captions?.place(c,place.x,y-mid,g.measureText(label).width,Math.max(10,11*s)+2);
+      const px=spot?.x??place.x,py=spot?spot.y+mid:y;
+      g.fillStyle=passiveDirection[c.type]?.[1]||'#b9f4ff';g.strokeText(label,px,py);g.fillText(label,px,py);g.restore();
     }
   }
   function passiveArt(g,e,cues,time){
@@ -1028,22 +1034,26 @@ const TerritosWorld = (() => {
       passiveArt(g,e,current.passiveCues,time);
       deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
       for(const object of objects)object.drawOverlay?.();
+      const captions=globalThis.CoriumDirection?.captions?.(current,w,h,time,globalThis.CoriumThree?.unitHud||(()=>null));
       commandMarks(g,e,current,time);
       for(const [unit,hit] of current.damageCues||[]){
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
+        const quiet=!e.reduced&&globalThis.CoriumDirection?.quietLoss?.(unit,hit);
+        const opacity=quiet?.86*Math.min(1,(.42-age)/.20):Math.min(1,(.58-age)/.23);
+        if(opacity<=0)continue;
         const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;
         const p=CombatArt.foot(e,pos.x,pos.y,unit.id?null:unit.lane);
         const native=globalThis.CoriumThree?.unitHud?.(unit);
         let y=(native&&!native.hidden?native.rect.top-4:p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s)-(e.reduced?0:age*17);
-        const x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
-        g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
+        let x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
+        g.save();g.textAlign='center';g.globalAlpha=opacity;
         const emphasis=hit.critical&&!e.reduced?1+.14*Math.max(0,1-age/.17):1;
-        const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(unit.id?14:11)*s);
+        const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(quiet?12:unit.id?14:11)*s);
         g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
+        const rows=[];
         function drawLoss(amount,prefix='',ink='#FFFFFF'){
           const text=prefix+(amount>0?'-'+Math.max(1,Math.round(amount)):'0');
-          g.strokeStyle='#08131e';g.fillStyle=ink;
-          g.strokeText(text,x,y);g.fillText(text,x,y);y-=size+2;
+          rows.push({text,ink});
         }
         if(hit.sacrifice!=null)drawLoss(hit.sacrifice,'희생 ');
         let other=hit.amount;
@@ -1053,10 +1063,20 @@ const TerritosWorld = (() => {
         }
         if(other>1e-7)drawLoss(other);
         if(hit.protected)drawLoss(0);
+        if(captions&&rows.length){
+          const height=rows.length*(size+2),width=Math.max(...rows.map(r=>g.measureText(r.text).width));
+          const spot=captions.place(hit,x,y-height/2+2,width,height);
+          x=spot.x;y=spot.y+height/2-2;
+        }
+        g.strokeStyle='#08131e';
+        for(const row of rows){
+          g.fillStyle=row.ink;
+          g.strokeText(row.text,x,y);g.fillText(row.text,x,y);y-=size+2;
+        }
         g.restore();
       }
       regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);
-      skillLabels(g,e,current,time,w,h);
+      skillLabels(g,e,current,time,w,h,captions);
       current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i],current));
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }

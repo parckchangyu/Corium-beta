@@ -67,10 +67,12 @@ const FieldSound = (() => {
     FA01:['leaf','pickup','leaf',.87,.15], FA02:['haul','mineHit','fall',.66,.13],
     SU01:['confirm','fall','deploy',.59,.135], SU02:['open','withdraw','confirm',.87,.12],
     SB01:['haul','deploy','rifle',.65,.13], SB02:['mine','fall','hit',.82,.073],
+    FM01:['haul','deploy','tag',.91,.114], FM02:['close','fall','haul',1.23,.052],
+    SM01:['open','mineHit','confirm',.86,.095], SM02:['tag','fall','coin',.71,.142],
     SA01:['leaf','withdraw','leaf',.72,.13], SA02:['leaf','coin','confirm',.89,.16]
   };
   for(const [id,[wind,contact,decay,pitch,delay]] of Object.entries(cinematicLayers)){
-    const delayed=['SU01','FB02','SB02'].includes(id),direct=['C01','SA01'].includes(id);
+    const delayed=['SU01','FB02','SB02','SM02'].includes(id),direct=['C01','SA01'].includes(id);
     for(const [phase,clip,layer,speed,level] of [
       ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:direct?wind:decay,pitch,delayed?.4:.72],
       ['impact',direct?(id==='C01'?'hit':'leaf'):contact,direct?null:decay,pitch,.82],
@@ -85,7 +87,7 @@ const FieldSound = (() => {
       if(phase==='impact'&&delayed||id==='C01'&&phase==='release')important.add(key);
     }
   }
-  for(const [faction,cloth,boot] of [['union','withdraw','haul'],['black_comet','haul','close'],['astra','leaf','withdraw']]){
+  for(const [faction,cloth,boot] of [['union','withdraw','haul'],['black_comet','haul','close'],['astra','leaf','withdraw'],['monarch','close','mineHit']]){
     for(const weight of ['heavy','light']){
       const key='cin/C09/'+faction+'/'+weight,rate=weight==='heavy'?.81:1.18;
       movementMix[key]=[cloth,rate,.53];tails[key]=[boot,rate*.82,.45,.145];
@@ -121,13 +123,158 @@ const FieldSound = (() => {
     movementMix[key]=[clip,.80+i%5*.13,.26];notes[key]=notes[clip]||notes.hit;
     workGap[key]=.36;background.add(key);
   });
+  // Existing licensed sprites are layered at the location of the event.
+  // The second layer always belongs to the same voice and stops with it.
+  const performances={
+    'ultimate/union':['deploy',.83,.78,'confirm',.91,.58,.124],
+    'ultimate/flyby':['withdraw',.73,.52,'deploy',1.21,.39,.213],
+    'ultimate/crush':['mineHit',.65,.58,'coin',.71,.21,.044],
+    'ultimate/gate':['withdraw',.79,.49,'leaf',.84,.42,.106],
+    'ultimate/lock':['mineHit',.72,.46,'tag',.73,.33,.091],
+    'ultimate/impact':['fall',.63,.98,'hit',.78,.8,.091],
+    'ultimate/black_comet':['haul',.71,.79,'mineHit',.83,.86,.34],
+    'ultimate/astra':['leaf',.78,.88,'withdraw',1.17,.65,.23],
+    'ultimate/monarch':['close',.63,.91,'confirm',.78,.72,.37],
+    'return/union':['haul',1.31,.54,'withdraw',1.22,.51,.134],
+    'return/black_comet':['close',1.19,.62,'deploy',1.18,.5,.139],
+    'return/astra':['leaf',1.41,.68,'withdraw',.92,.47,.171],
+    'return/monarch':['mineHit',.68,.66,'close',.66,.65,.18],
+    'fall/union':['fall',.92,.59,'haul',.9,.49,.13],
+    'fall/black_comet':['hit',.78,.68,'mineHit',1.22,.42,.11],
+    'fall/astra':['leaf',.74,.56,'withdraw',.85,.43,.091],
+    'fall/monarch':['close',.65,.67,'fall',.83,.65,.14],
+    'receive/intercept':['tag',1.27,.29,'hit',1.45,.21,.035],
+    'receive/graze':['slash',1.31,.4,'haul',1.22,.23,.04],
+    'receive/hit':['hit',1,.63,'haul',1.13,.29,.048],
+    'receive/predicted':['hit',.72,.8,'fall',.78,.59,.085]
+  };
+  for(const faction of ['union','black_comet','astra','monarch']){
+    performances['finish/'+faction]=['hit',.8,.58,'fall',.9,.27,.063];
+    performances['settle/'+faction]=performances['fall/'+faction];
+  }
+  for(const [kind,[clip,rate,level,trail,speed,gain,delay]] of Object.entries(performances)){
+    movementMix[kind]=[clip,rate,level];tails[kind]=[trail,speed,gain,delay];
+    notes[kind]=[...notes[clip].map(([a,b,t,d=0])=>[a*rate,b*rate,t/rate,d]),
+      ...notes[trail].map(([a,b,t,d=0])=>[a*speed,b*speed,t/speed,d+delay])];
+    if(kind.startsWith('receive/')){background.add(kind);workGap[kind]=.075}
+  }
+  // Original short field effects rendered offline by tools/sound/field_foley.py.
+  // Only one additional Howl is decoded, regardless of the number of variants.
+  const fieldIndex={"body":[[0,327],[412,327],[824,327],[1236,327]],"plate":[[1648,383],[2116,383],[2584,383]],"cut":[[3052,314],[3451,314],[3850,314]],"crack":[[4249,387],[4721,387],[5193,387]],"cloth":[[5665,309],[6059,309]],"sweep":[[6453,490]],"rise":[[7028,253]],"latch":[[7366,400],[7851,400]],"links":[[8336,440]],"rock":[[8861,571],[9517,571]],"bark":[[10173,518]],"leaves":[[10776,660]],"choir":[[11521,926]],"bronze":[[12532,1180]],"jet":[[13797,1330]],"engine":[[15212,848]],"blast":[[16145,1280]],"rumble":[[17510,1136]]};
+  const fieldSprites={},fieldMix=Object.create(null);
+  for(const [id,rows] of Object.entries(fieldIndex)){
+    rows.forEach((pair,n)=>{fieldSprites[id+'/'+n]=pair});
+  }
+  const dress=(key,main,rate,gain,tail,speed,level,delay)=>{
+    // Match original integrated loudness on the shared 11-second sequence.
+    const trim=.57;
+    fieldMix[key]=[main,rate,gain*trim,tail,speed,(level||0)*trim,delay];
+  };
+  const skillMaterials={
+    // wind, release, contact, decay, rate
+    C01:['cloth','cut','body','rock',.88],C03:['cloth','sweep','body','cloth',1.14],
+    C04:['cut','body','rock','sweep',.95],C05:['links','latch','plate','links',1.07],
+    C07:['rise','plate','plate','rumble',.87],C08:['cloth','engine','body','crack',1.12],
+    FU01:['latch','cut','crack','latch',1.12],FU02:['rise','plate','body','latch',.94],
+    FB01:['links','cut','latch','links',.93],FB02:['latch','sweep','blast','rock',1.12],
+    FA01:['leaves','bark','choir','leaves',1.08],FA02:['bark','rock','bark','leaves',.9],
+    SU01:['rise','jet','blast','rumble',.93],SU02:['latch','jet','engine','sweep',1.14],
+    SB01:['latch','engine','crack','links',.84],SB02:['cloth','latch','blast','links',1.19],
+    SA01:['leaves','sweep','bark','choir',.86],SA02:['choir','leaves','sweep','choir',1.12],
+    FM01:['cloth','plate','body','bronze',1.10],FM02:['latch','sweep','plate','crack',.91],
+    SM01:['rise','latch','plate','bronze',.94],SM02:['plate','sweep','bronze','rumble',.85]
+  };
+  for(const [id,[wind,launch,hit,tail,rate]] of Object.entries(skillMaterials)){
+    const delayed=['SU01','FB02','SB02','SM02'].includes(id);
+    const direct=id==='C01'||id==='SA01';
+    const cue=(phase,...args)=>dress('cin/'+id+'/'+phase,...args);
+    cue('cast',wind,rate,.29);
+    // For delayed and direct damage, reserve the weight for a resolved hit.
+    cue('release',launch,rate,delayed||direct?.42:.61,delayed||direct?'cloth':tail,rate*.97,.25,.041);
+    cue('impact',hit,rate,.83,tail,rate*.91,.46,.067);
+    cue('contact',delayed?'plate':hit,rate,.38);
+    cue('heal','leaves',1.04,.28);
+    cue('end',tail,rate,.22);
+  }
+  const houses={
+    union:['cloth','latch','jet','plate'],black_comet:['cut','links','engine','rock'],
+    astra:['leaves','cloth','choir','bark'],monarch:['sweep','plate','bronze','latch']
+  };
+  for(const [f,[pass,step,returning,fall]] of Object.entries(houses)){
+    for(const [size,rate] of [['heavy',.86],['light',1.12]]){
+      dress('cin/C09/'+f+'/'+size,pass,rate,.48,step,rate,.29,.116);
+    }
+    dress('return/'+f,returning,1.17,.41,pass,.97,.26,.109);
+    dress('fall/'+f,fall,.86,.53,'body',.84,.38,.083);
+    // The existing contact supplies the transient. Add a material break,
+    // then a half-second later let the weight reach the ground.
+    const [breakup,tail,rate]=({
+      union:['plate','latch',.83],black_comet:['links','rock',.91],
+      astra:['bark','leaves',.93],monarch:['latch','bronze',.77]
+    })[f];
+    dress('finish/'+f,breakup,rate,.57,'sweep',1.07,.23,.06);
+    dress('settle/'+f,'body',.74,.58,tail,rate,.40,.054);
+  }
+  for(const [key,recipe] of Object.entries({
+    'ultimate/union':['engine',.83,.64,'latch',.82,.51,.192],
+    'ultimate/flyby':['jet',.94,.72,'sweep',.89,.45,.317],
+    'ultimate/impact':['blast',.91,.89,'rumble',.88,.51,.089],
+    'ultimate/black_comet':['links',.87,.66,'engine',.89,.53,.107],
+    'ultimate/crush':['plate',.78,.83,'rock',.81,.67,.076],
+    'ultimate/astra':['choir',.84,.62,'leaves',.82,.55,.103],
+    'ultimate/gate':['sweep',.82,.61,'choir',1.18,.44,.112],
+    'ultimate/monarch':['bronze',.85,.72,'rumble',.97,.42,.082],
+    'ultimate/lock':['latch',.86,.73,'plate',.79,.48,.102],
+    'receive/intercept':['plate',1.09,.28,'cloth',1.15,.16,.045],
+    'receive/graze':['cut',1.18,.35,'plate',1.11,.15,.039],
+    'receive/hit':['body',1,.57,'plate',.94,.23,.041],
+    'receive/predicted':['body',.82,.81,'rock',.88,.53,.064],
+    shot:['crack',.89,.44],rifle:['crack',1.14,.25],slash:['cut',.99,.42],
+    blast:['blast',1.10,.59],shield:['plate',.93,.46],impact:['body',.87,.47],
+    hit:['body',1,.45],fall:['rock',.90,.42],contact:['body',1.12,.32],
+    predicted:['body',.82,.52],armorHit:['plate',.91,.27],step:['cloth',1.10,.14],
+    guardShot:['crack',1.08,.31],guardBlade:['cut',1.09,.33],deploy:['engine',1.16,.40],
+    withdraw:['sweep',1,.34],landing:['body',.86,.42],boarding:['latch',.98,.34],
+    launch:['engine',.89,.48],thrust:['jet',1.12,.28],departure:['engine',1.05,.37],
+    docking:['latch',.76,.46],sinking:['blast',.79,.68,'rock',.76,.43,.104],
+    plunder:['links',1.12,.25],resonance:['leaves',1.04,.25],recharge:['latch',1,.22],
+    rockfall:['rumble',1.13,.38],rockBreak:['rock',.89,.5],corePulse:['rumble',.8,.48],
+    vein:['leaves',.92,.33],arming:['latch',.95,.25],absorb:['sweep',1.11,.22]
+  }))dress(key,...recipe);
+  for(const [name,[,rate]] of Object.entries(weapons)){
+    const material=({shield:'plate',field:'engine',baton:'body',optic:'crack',fist:'body',twin:'cut',
+      hammer:'rock',spear:'cut',scope:'crack',auto:'crack',cannon:'blast',aim:'latch',coil:'crack',
+      rifle:'crack',tool:'plate',pistol:'crack',hook:'links',dart:'cut',living:'bark',blade:'cut',
+      bow:'cloth',disc:'plate',vine:'leaves'})[name]||'body';
+    for(const guard of [false,true])dress((guard?'guard/':'weapon/')+name,material,.73+.26*rate,guard?.32:.43);
+  }
+  for(const [name,clip] of Object.entries(passiveClips)){
+    const sample=({tag:'latch',coin:'links',leaf:'leaves',fall:'rock',hit:'body',slash:'cut',deploy:'engine',select:'cloth',mineHit:'plate'})[clip];
+    dress('passive/'+name,sample,1,.18);
+  }
+  let fieldBank=null,fieldFailedAt=-Infinity;
+  function prepareField(){
+    if(fieldBank||now()-fieldFailedAt<30)return;
+    const howl=new Howl({src:[root+'sfx/field-foley.mp3'],format:['mp3'],sprite:fieldSprites,
+      volume:0,preload:true,pool:12,onplayerror:id=>{errors++;finishLayer(howl,id)},
+      onloaderror:()=>{if(fieldBank===howl){fieldBank=null;fieldFailedAt=now();errors++;howl.unload()}}});
+    fieldBank=howl;
+  }
+  function fieldSprite(name){
+    const key='field/'+name,n=variation.get(key)||0;
+    variation.set(key,(n+1)%fieldIndex[name].length);
+    return name+'/'+n;
+  }
   const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
     if(phaseSwitch(kind))return 4;
+    if(kind.startsWith('finish/')||kind.startsWith('settle/'))return 4;
     if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
     if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
     if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
     if(kind.startsWith('cin/'))return 2;
+    if(kind==='receive/predicted')return 3;
+    if(kind.startsWith('receive/'))return 2;
     if(background.has(kind)||kind.startsWith('guard/'))return 0;
     return battle?1:2;
   }
@@ -154,7 +301,7 @@ const FieldSound = (() => {
     return {pan:Math.max(-.7,Math.min(.7,dx*.86)),distance,gain,world:true};
   }
   function cueKey(kind){
-    return /^cin\/C09\/(union|black_comet|astra)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
+    return /^cin\/C09\/(union|black_comet|astra|monarch)\/(heavy|light)$/.test(kind)?'cin/C09/release':kind;
   }
   function validateManifest(data){
     if(data?.schema!==1||!data.assets||!data.cues||typeof data.assets!=='object'||typeof data.cues!=='object'||Array.isArray(data.assets)||Array.isArray(data.cues)||
@@ -318,7 +465,7 @@ const FieldSound = (() => {
   }
   function prepare(){
     if(!allowed()||mute)return;
-    try{makeBank();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
+    try{makeBank();prepareField();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
   }
   function contextChanged(){
     const ctx=watchedContext;if(!ctx||ctx!==Howler.ctx)return;
@@ -370,19 +517,67 @@ const FieldSound = (() => {
       if(layer.howl===howl&&layer.id===id){layer.done();return}
     }
   }
+  // Public lead-ins predict a short pocket of space in the effects mix.
+  // The actual arrival takes over even when a fixed step or a frame slips.
+  // Never attenuate the user interface, captain audio or the music bus here.
+  const approaches={
+    'ultimate/union':['impact',2],'ultimate/flyby':['impact',.85],
+    'ultimate/black_comet':['crush',.40],'ultimate/astra':['gate',.60],
+    'ultimate/monarch':['lock',.50]
+  };
+  const dips=new Map();
+  let mixFrame=null,pressure=0;
+  function gainFor(voice){
+    if(!voice.battle||voice.rank>=5||phaseSwitch(voice.kind))return 1;
+    if(voice.kind.startsWith('finish/')||voice.kind.startsWith('settle/'))return 1-.26*pressure;
+    if(voice.rank>=3)return 1-.33*pressure;
+    return 1-(voice.rank===0?.81:.70)*pressure;
+  }
+  function mixTick(){
+    mixFrame=null;
+    if(mute||audioUnavailable()){silence();return}
+    const at=now();
+    let peak=0;
+    for(const [tag,when] of dips){
+      const t=at-when;
+      if(t>=.61){dips.delete(tag);continue}
+      const k=clamp(t<0?(t+.33)/.25:1-(t-.105)/.505);
+      peak=Math.max(peak,k*k*(3-2*k));
+    }
+    if(pressure!==peak){
+      pressure=peak;
+      for(const v of active){
+        const gain=gainFor(v);
+        if(gain===v.gain)continue;
+        v.gain=gain;
+        for(const l of v.layers)l.howl.volume(clamp(l.level*volume()*gain),l.id);
+      }
+    }
+    if(dips.size)mixFrame=requestAnimationFrame(mixTick);
+  }
+  function focusSound(kind,at){
+    const lead=approaches[kind],tag=lead?.[0]??kind.slice(9);
+    if(!['impact','crush','gate','lock'].includes(tag))return;
+    dips.set(tag,at+(lead?.[1]||0));
+    if(mixFrame!==null)cancelAnimationFrame(mixFrame);
+    mixTick();
+  }
   function silence(){
+    if(mixFrame!==null)cancelAnimationFrame(mixFrame);
+    mixFrame=null;pressure=0;dips.clear();
     for(const voice of [...active])voice.stop();
     last.clear();
   }
   function play(kind,position=0){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
-    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!['passive/sacrifice','passive/aid'].includes(kind);
+    const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
     const rank=priority(kind,battle),sp=spatial(position,rank);
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
-    let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
+    const field=fieldBank?.state()==='loaded'?fieldMix[kind]:null;
+    let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
       if(phaseSwitch(kind)){
         source=phaseBank;clip=kind;
@@ -422,6 +617,8 @@ const FieldSound = (() => {
       }
       voice.layers.clear();voice.pending=0;
     }};
+    if(kind.startsWith('ultimate/'))focusSound(kind,at);
+    voice.gain=gainFor(voice);
     active.add(voice);
     function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
     function layer(howl,sprite,speed,level,custom=false){
@@ -437,11 +634,11 @@ const FieldSound = (() => {
       }};
       voice.layers.add(record);
       howl.once('end',record.done,id);howl.once('playerror',record.done,id);
-      howl.rate(speed,id);howl.volume(clamp(record.level*volume()),id);
+      howl.rate(speed,id);howl.volume(clamp(record.level*volume()*voice.gain),id);
       howl.stereo?.(sp.pan,id);
       played++;if(custom)customPlayed++;
     }
-    const tail=source===bank?tails[kind]:null,warm=[];
+    const tail=field?(field[3]?field.slice(3):null):source===bank?tails[kind]:null,warm=[];
     const schedule=(slot,fallbackLayer)=>{
       const item=manifest?.cues[kind]?.[slot]||manifest?.cues[cueKey(kind)]?.[slot];
       if(!item&&!fallbackLayer)return;
@@ -458,9 +655,10 @@ const FieldSound = (() => {
       },delay);
       voice.timers.add(timer);
     };
-    schedule('tail',tail?{howl:source,sprite:sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
+    schedule('tail',tail?{howl:source,sprite:field?fieldSprite(tail[0]):sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
     schedule('accent',null);
     if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
+    else if(field)layer(source,clip,field[1],field[2]);
     else layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
     if(active.has(voice))for(const id of warm)customSource(id);
     doneIfIdle();
@@ -468,11 +666,11 @@ const FieldSound = (() => {
     return active.has(voice);
   }
   function setLevels(){
-    for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()),layer.id);
+    for(const voice of active)for(const layer of voice.layers)layer.howl.volume(clamp(layer.level*volume()*voice.gain),layer.id);
     FieldMusic.refreshLevels();FieldAmbience.refreshLevels();
   }
-  function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,
-    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
+  function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,focus:pressure,
+    context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',fieldBank:fieldBank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
   return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();
 // Regional diegetic ambience is an independent game-sound channel, not music.
@@ -584,7 +782,20 @@ const FieldMusic=(()=>{
     if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*phaseWeight*duckWeight*weight)),slot.id);
   }
   function refreshLevels(){for(const slot of slots)gain(slot,slot.weight);tensionGain()}
-  function tensionGain(){if(tension?.id!=null)tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity),tension.id)}
+  function tensionGain(){
+    if(tension?.id==null)return;
+    const focus=globalThis.CoriumDirection?.frame(phaseMatch);
+    // Let the low pulse build before a collision, clear the impact transient,
+    // and bring it back under the decay. Never bypass music volume or ducking.
+    const pressure=focus?(.77+.65*focus.heat+.19*focus.incoming)*(1-.62*(focus.decay??focus.peak))*(.53+.47*(focus.release??1)):1;
+    tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity*pressure),tension.id);
+  }
+  let lastPressure=-Infinity;
+  function followAction(scene,time){
+    if(!tension||!enabled||!awake||scene!==phaseMatch||phase!=='action'||scene.pause)return;
+    if(time>=lastPressure&&time-lastPressure<.03)return;
+    lastPressure=time;tensionGain();
+  }
   function releaseTension(){const old=tension;tension=null;old?.howl?.unload()}
   // A first-party non-metrical percussion/bass texture. Irregular accents avoid
   // imposing a second tempo or key on the user's original mixed-down music.
@@ -752,7 +963,7 @@ const FieldMusic=(()=>{
     update();
   }
   function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,intensity,tension:tension?{scene:tension.scene,playing:tension.id!=null&&tension.howl.playing(tension.id)}:null,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
-  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,status};
+  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,followAction,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
 function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.interrupt()}

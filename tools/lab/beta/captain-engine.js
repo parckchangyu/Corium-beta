@@ -63,8 +63,16 @@ const CaptainOrders=(()=>{
     return null;
   }
   function cue(u,detail,tiles=[]){
-    state.ultimateCues.push({at:state.elapsed,side:u.side,faction:u.faction,detail,tiles,x:u.x,y:u.y});
-    audio(u.faction==='union'?'arming':'skill',u);
+    const rival=u.faction==='black_comet'?state.captains.find(v=>v.live&&v.side!==u.side):null;
+    state.ultimateCues.push({at:state.elapsed,side:u.side,faction:u.faction,detail,tiles,x:u.x,y:u.y,
+      owner:u.id,caster:u.deployment,bank:rival?{x:rival.x,y:rival.y}:null});
+    audio('ultimate/'+u.faction,u);
+    // The extra beat is positional and runs on the pausable game clock.
+    if(typeof queueMotionCue==='function'&&state.motionCues){
+      const [delay,tag]=({union:[1.12,'flyby'],black_comet:[.37,'crush'],astra:[.58,'gate'],monarch:[.495,'lock']})[u.faction];
+      const point=u.faction==='union'?tiles[0]:u.faction==='black_comet'?rival:u;
+      queueMotionCue(delay,'ultimate/'+tag,{x:point?.x??u.x,y:point?.y??u.y},u.side);
+    }
   }
   function recall(side){
     const victims=state.captains.filter(v=>v.live&&v.side===side);
@@ -79,7 +87,7 @@ const CaptainOrders=(()=>{
       const hand=side?state.enemyHand:state.hand,lib=side?state.enemyLibrary:state.library;
       if(hand.length>=3)lib.unshift(hand.shift());
       hand.push(u.id);
-      Object.assign(u,{live:false,removedAt:state.elapsed,boardAt:state.elapsed,route:[],order:null,
+      Object.assign(u,{live:false,recalledAt:state.elapsed,removedAt:state.elapsed,boardAt:state.elapsed,route:[],order:null,
         commands:[],mode:null,windup:null,moving:false,ultimatePlan:null,skillTargets:{},exchangeLeader:null});
       state.boarders.push(u);
     }
@@ -93,7 +101,7 @@ const CaptainOrders=(()=>{
         stepAt:null,workRate:0,returnedRound:state.round,strike:null});
       delete t.chippedAt;
     }
-    return points;
+    return points.map((m,j)=>({...m,to:{x:docks[j%docks.length].x,y:docks[j%docks.length].y}}));
   }
   function issue(u,p){
     if(!available(u))return false;
@@ -132,7 +140,7 @@ const CaptainOrders=(()=>{
     }));
     if(hits.length)settleHits(hits);
     for(const p of tiles)vfx('hit',p.x,p.y,source.side);
-    audio('blast',tiles[0]);
+    audio('ultimate/impact',tiles[0]);
   }
   function tick(){
     if(!state.wings)return;

@@ -2894,3 +2894,42 @@ test('only a committed allied ghost accepts selection outside targeting',()=>{
   assert.ok(r("selection=a;a.mode='attack';!pick()"));
   assert.ok(r("a.mode=null;cancelCommand(a,'move');!pick()"));
 });
+
+test('Three receives the actual 30/50/100/200 contacts after mitigation and keeps simultaneous hits separate',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r("a.order={kind:'attack',to:{x:b.x,y:b.y}};a.role='제어';b.role='제어';state.tacticalStats=null");
+  let take=0;
+  for(const [kind,multiplier] of [['intercept',.3],['graze',.5],['hit',1],['predicted',2]]){
+    r(`state.elapsed+=1;{const batch=[];orderedStrike(a,{result:'${kind}',target:b},b,batch,10);settleHits(batch)}`);
+    assert.equal(r('b.impact.result'),kind);
+    assert.equal(r('b.impact.take'),take++);
+    assert.ok(Math.abs(r('state.damageCues.get(b).amount')-10*multiplier)<1e-8);
+  }
+  r("settleHits([{source:a,target:b,cue:'shot',result:'graze',damage:1}])");
+  assert.equal(r('b.impact.result'),'predicted');
+  assert.equal(r('b.impact.take'),3);
+  assert.ok(r("!state.damageCues.get(b).critical&&state.damageCues.get(b).contacts.graze.loss===1"));
+  r("state.elapsed++;settleHits([{source:a,target:b,cue:'shot',result:'predicted',spread:true,damage:1}])");
+  assert.equal(r('b.impact.result'),'hit');
+  assert.equal(r('b.impact.take'),0);
+});
+
+test('A single direct finishing stroke marks only the attacker, with one landing per defeated elite',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r(`state.tacticalStats=null;b.curhp=1;state.motionCues=[];a.order={kind:'attack',to:{x:b.x,y:b.y}};
+     settleHits([{source:a,target:b,cue:'shot',result:'hit',damage:7}]);`);
+  assert.equal(r('a.strike.finishing'),true);
+  assert.equal(r('state.fallen.length'),1);
+  assert.equal(r("state.motionCues.filter(c=>c.kind.startsWith('settle/')).length"),1);
+  assert.ok(r("state.motionCues.some(c=>c.kind.startsWith('settle/')&&c.at===state.elapsed+.50)"));
+  assert.equal(r('state.damageCues.get(b).amount'),1);
+  assert.equal(r('a.strike.beat'),0);
+  r('state.elapsed+=.35;animateStrike(a,b);animateStrike(a,b,false,b,null,true)');
+  assert.equal(r('a.strike.beat'),1);
+  assert.equal(r('a.strike.finishing'),undefined);
+  for(let i=2;i<=12;i++){
+    r('state.elapsed+=1;animateStrike(a,b)');
+    assert.equal(r('a.strike.beat'),i%12);
+    assert.ok(Math.abs(r('a.strike.interval')-1)<1e-8);
+  }
+});

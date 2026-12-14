@@ -58,6 +58,7 @@ test('Howler cue bank preserves sprite geometry, pan, pitch, volume and cancella
   const f=fixture(),{sound}=f.api;assert.equal(sound.play('deploy'),false);
   await sound.unlock();
   const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3')).destroyed=true; // verify legacy fallback before decoding
   assert.ok(bank.options.sprite['mineHit/2'][1]>300);
   assert.equal(sound.play('cin/C01/release',.95),true);
   const first=[...bank.ids.values()][0];
@@ -116,7 +117,7 @@ test('camera-space pan and distance are bounded; elite priority keeps distant cu
   assert.ok(sound.spatial({x:1600,y:-100,width:800,height:400},5).gain>=.72);
   assert.equal(sound.spatial(.4).gain,1);assert.equal(sound.spatial(null).world,false);
   await sound.unlock();sound.play('hit',{x:80,y:150,width:800,height:400});
-  const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
   const row=[...bank.ids.values()].at(-1);
   assert.equal(row.pan,left.pan);assert.ok(row.volume<.85);assert.equal(sound.status().lastSpatial.world,true);
 });
@@ -252,4 +253,124 @@ test('the two real phase switches are preloaded, distinct and respect mute and g
   assert.equal(sound.status().customPlayed,2);
   f.ctx.mute=true;
   assert.equal(sound.play('phaseUp'),false);
+});
+
+test('Captain signals, exits, receipts and evasions schedule distinct cancellable sounds',async()=>{
+  const f=fixture(),{sound}=f.api;
+  await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const houses=['union','black_comet','astra','monarch'];
+  const keys=[...houses.flatMap(h=>['ultimate/'+h,'return/'+h,'fall/'+h,'cin/C09/'+h+'/heavy','cin/C09/'+h+'/light']),
+    'ultimate/impact','ultimate/flyby','ultimate/crush','ultimate/gate','ultimate/lock',...['intercept','graze','hit','predicted'].map(x=>'receive/'+x)];
+  const mixes=new Map();
+  for(const key of keys){
+    const before=bank.ids.size;
+    assert.equal(sound.play(key),true,key);
+    assert.equal(bank.ids.size,before+1);
+    f.advance(395);
+    const layers=[...bank.ids.values()].slice(before);
+    assert.equal(layers.length,2,key);
+    assert.ok(layers.every(l=>l.playing&&bank.options.sprite[l.sprite]&&l.volume>0),key);
+    mixes.set(key,layers.map(l=>l.sprite.split('/')[0]+'@'+l.rate).join(','));
+    sound.silence();
+    assert.ok(layers.every(l=>!l.playing),key);
+  }
+  for(const mode of ['ultimate','return','fall']){
+    assert.equal(new Set(houses.map(h=>mixes.get(mode+'/'+h))).size,4,mode);
+  }
+  for(const h of houses)assert.notEqual(mixes.get('cin/C09/'+h+'/heavy'),mixes.get('cin/C09/'+h+'/light'));
+  assert.ok(sound.play('ultimate/monarch'));
+  const count=bank.ids.size;
+  sound.silence();f.advance(420);
+  assert.equal(bank.ids.size,count);
+});
+
+test('Field sprite covers 23 actives, reserves blast for impact and rotates four contact takes',async()=>{
+  const f=fixture(),{sound}=f.api;
+  await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const table=bank.options.sprite;
+  assert.equal(Object.keys(table).length,30);
+  let end=0;
+  for(const [offset,len] of Object.values(table)){
+    assert.ok(offset>=end&&len>0);
+    end=offset+len;
+  }
+  const fire=key=>{
+    sound.silence();const previous=bank.ids.size;
+    assert.ok(sound.play(key,.24),key);f.advance(400);
+    const layers=[...bank.ids.values()].slice(previous);
+    assert.ok(layers.length>0&&layers.every(l=>table[l.sprite]&&l.pan===.24&&l.volume>0),key);
+    return layers[0].sprite;
+  };
+  const ids=['C01','C03','C04','C05','C07','C08',...['FU','FB','FA','FM','SU','SB','SA','SM'].flatMap(x=>[x+'01',x+'02'])];
+  for(const id of ids){
+    for(const phase of ['cast','release','impact','contact','heal','end']){
+      const clip=fire('cin/'+id+'/'+phase);
+      if(['SU01','FB02','SB02'].includes(id))assert.equal(clip.startsWith('blast/'),phase==='impact');
+    }
+  }
+  fire('cin/C09/union/heavy');
+  assert.equal(new Set(Array.from({length:4},()=>fire('receive/hit'))).size,4);
+  sound.silence();
+  for(const k of ['mineHit','pickup','haul','passive/linked'])assert.ok(sound.play(k));
+  assert.ok(sound.play('receive/predicted'));sound.silence();f.advance(2000);
+  assert.equal(sound.status().activeLayers,0);
+});
+
+test('The captain mix protects the cue, lowers active and new combat layers, then restores the current user level',async()=>{
+  const f=fixture(),{sound}=f.api;
+  await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const menu=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
+  const last=h=>[...h.ids.values()].at(-1);
+  for(const [lead,delay,hit] of [['flyby',850,'impact'],['monarch',500,'lock'],['black_comet',400,'crush'],['astra',600,'gate']]){
+    f.ctx.CORIUM_VIEW.sfxVolume=100;
+    assert.ok(sound.play('ultimate/'+lead));
+    const main=last(bank),level=main.volume;
+    f.advance(delay-315);
+    assert.ok(sound.play('receive/hit'));
+    const initial=last(bank),normal=initial.volume;
+    sound.play('select');
+    const ui=last(menu),click=ui.volume;
+    f.advance(260);
+    assert.ok(sound.status().focus>.99&&initial.volume<normal*.32);
+    assert.equal(main.volume,level);
+    assert.equal(ui.volume,click);
+    assert.ok(sound.play('receive/hit'));
+    const during=last(bank),quiet=during.volume;
+    assert.ok(quiet>0&&quiet<normal*.32);
+    f.advance(55);
+    assert.ok(sound.play('ultimate/'+hit));
+    assert.equal(sound.status().focus,1);
+    f.ctx.CORIUM_VIEW.sfxVolume=50;sound.setLevels();
+    assert.equal(during.volume,quiet*.5);
+    f.advance(350);
+    assert.ok(during.volume>quiet*.5&&during.volume<normal*.5);
+    f.advance(310);
+    assert.equal(sound.status().focus,0);
+    assert.ok(Math.abs(initial.volume-during.volume)<1e-9);
+    sound.silence();
+  }
+});
+test('Overlapping signals never multiply the dip. Silence cancels the envelope and all four houses’ landing tails',async()=>{
+  const f=fixture(),{sound}=f.api;await sound.unlock();
+  const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+  const pairs=new Set();
+  for(const house of ['union','black_comet','astra','monarch']){
+    const begin=bank.ids.size;
+    sound.play('finish/'+house);f.advance(500);sound.play('settle/'+house);f.advance(75);
+    const layers=[...bank.ids.values()].slice(begin);
+    assert.equal(layers.length,4);
+    pairs.add(layers.map(e=>e.sprite.split('/')[0]).join('/'));
+    sound.silence();
+  }
+  assert.equal(pairs.size,4);
+  sound.play('ultimate/lock');sound.play('ultimate/impact');sound.play('receive/hit');
+  assert.equal(sound.status().focus,1);
+  const n=bank.ids.size;
+  sound.silence();f.advance(1400);
+  assert.equal(sound.status().focus,0);
+  assert.equal(bank.ids.size,n);
+  assert.equal(sound.status().activeVoices,0);
 });

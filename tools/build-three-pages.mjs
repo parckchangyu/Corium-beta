@@ -72,7 +72,8 @@ await cp('dist/territos/v17/mercer-glb-v1314.js',asset('assets/three','mercer-gl
 await cp('dist/territos/v17/crew-motion.js',asset('assets/three','crew-motion.js'));
 await cp('dist/territos/v17/elite-glb-loader-v1.js',asset('assets/three','elite-glb-loader-v1.js'));
 await cp('dist/territos/v17/elite-motion-events.js',asset('assets/three','elite-motion-events.js'));
-for(const file of ['monarch-squire.js','combat-choreography.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
+for(const file of ['combat-choreography.js','elite-performance.js','life-motion.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
+for(const file of ['elite-performance.js','life-motion.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js'])execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
 await cp('dist/territos/v17/union-action-polish.js',asset('assets/three','union-action-polish.js'));
 const externalElites=await stageBetaRoster(process.cwd(),asset('assets/three'),unitPlan);
 await stageMonarch(process.cwd(),asset('assets/three'),externalElites);
@@ -113,15 +114,16 @@ for(const name of ['quarry','grove','core'])for(let view=0;view<4;view++){
   assert.equal(bytes.toString('ascii',8,12),'WEBP',file);
   await writeFile(asset('assets/three/regions',file),bytes);
 }
-await cp(path.join('dist',script),asset(script));
+const direction=await readFile('dist/territos/v17/action-direction.js','utf8');
+await writeFile(asset(script),direction+'\n'+await readFile(path.join('dist',script),'utf8'));
 await cp('dist/territos/v17/three-theme.css',asset('territos/v17/three-theme.css'));
 await patch('index.html',s=>{
   const remove=['pixi-compositor','pixi-vfx','pixi-map','coastal-master-v020'];
   for(const name of remove){const pattern=new RegExp('<script src="\\./territos/v17/'+name+'\\.js(?:\\?[^"]*)?"><\\/script>','g');assert(pattern.test(s),'Missing old renderer '+name);s=s.replace(pattern,'')}
-  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.421"></script><script src="./territos/v16/world.js');
-  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.421"><link rel="stylesheet" href="./territos/v17/elite-dossier.css?v=1.421"></head>');
-  s=one(s,'<script src="./territos/v17/expedition.js','<script src="./territos/v17/elite-dossier-loader.js?v=1.421"></script><script src="./territos/v17/expedition.js');
-  s=s.replace(/v1\.241/g,'v1.421').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.421 · BETA</span>');
+  s=one(s,'<script src="./territos/v16/world.js','<script src="./'+script+'?v=1.422"></script><script src="./territos/v16/world.js');
+  s=one(s,'</head>','<link rel="stylesheet" href="./territos/v17/three-theme.css?v=1.422"><link rel="stylesheet" href="./territos/v17/elite-dossier.css?v=1.422"></head>');
+  s=one(s,'<script src="./territos/v17/expedition.js','<script src="./territos/v17/elite-dossier-loader.js?v=1.422"></script><script src="./territos/v17/expedition.js');
+  s=s.replace(/v1\.241/g,'v1.422').replace(/<span class="version">([^<]+)<\/span>/,'<span class="version">v1.422 · BETA</span>');
   s=one(s,'<head>','<head><link rel="preload" as="image" href="./assets/three/regions/opening.webp?v=grove-7" crossorigin="anonymous">');
   s=one(s,'<meta name="apple-mobile-web-app-capable" content="yes">','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">');
   s=one(s,'TURN-BASED TACTICS','SIMULTANEOUS COMMAND TACTICS');
@@ -143,6 +145,11 @@ await patch('territos/v16/world.js',s=>{
   s=one(s,'thrust:travel.power,reduced:env.reduced,siteGround:!!outer};','thrust:travel.power,reduced:env.reduced,siteGround:!!outer};\n    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;');
   s=one(s,'const h=pose(e,side),s=e.scale;','const h=pose(e,side),s=e.scale;\n    if(h.visual)return {x:h.x,y:h.y-5*s}; // adjusted native hull center, no legacy sprite lift');
   s=one(s,'      current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i],current));','');
+  s=one(s,'    const f=ease(t),lift=Math.sin(Math.PI*t)*8*e.scale;',[
+    '    const entry=outbound&&globalThis.CoriumThree?.surfaceAPI?.passage?.(u);',
+    '    if(entry)return {...entry,t,depth:entry.y,knee:0,walk:0,dir:Math.sign(foot.x-door.x)||1};',
+    '    const f=ease(t),lift=Math.sin(Math.PI*t)*8*e.scale;'
+  ].join('\n'));
   // Three paints these marks directly on the ground. Keep the Pixi path in dist.
   s=span(s,'  // Use the same projected grid as command picking.','  function rockChips(','');
   s=one(s,'      drawMineAccess(g,e,current);','');
@@ -151,6 +158,7 @@ await patch('territos/v16/world.js',s=>{
     '    if(!(w>1&&h>1))return;',
     '    const ratio=resolution??1;',
     '    const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;',
+    '    if(!showcase&&scene)globalThis.CoriumDirection?.advance(scene,time,!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion,typeof BattleCinema!=="undefined"&&!!BattleCinema.at(scene));',
     '    paintWorld(input,w,h,scene,number,cam,time,showcase,presentation,ratio);',
     '  }',''
   ].join('\n'));
@@ -181,8 +189,9 @@ await patch('territos/v16/world.js',s=>{
   s=span(s,'    if(h.note){','    g.restore();\n  }\n  function stampUnit','');
   s=span(s,'      if(!showcase){\n        const note=u.feedback','      if(!showcase && !trooper){','');
   s=span(s,'      for(const [unit,hit] of current.damageCues||[]){','      regionEffects(g,e,visualMap?', '');
-  s=one(s,'      skillLabels(g,e,current,time,w,h);','');
+  s=one(s,'      skillLabels(g,e,current,time,w,h,captions);','');
   s=one(s,'      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);','      // Environment effects are native 3D meshes in CoriumThree.');
+  s=one(s,'      const captions=globalThis.CoriumDirection?.captions?.(current,w,h,time,globalThis.CoriumThree?.unitHud||(()=>null));','');
   s=one(s,'g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);','g.globalAlpha=1;shadeEdges(g,w,h);');
   return s;
 });
@@ -253,9 +262,18 @@ for(const n of ['pixi-map.js','pixi-compositor.js','pixi-vfx.js','coastal-master
 for(const n of ['pixi-8.23.0.min.js','pixi-8.23.0-LICENSE.txt'])await rm(asset('assets/vendor',n),{force:true});
 await rm(asset('territos/v17/terrain/coastal-master-v020'),{force:true,recursive:true});
 // Keep preexisting UI/menu assets and data until their visual redesign is approved.
-await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.421',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1313',unitArtHash,unitArtDesigns:84,mechanicalCrew:'T-monarch-squire-01',externalElites,mercerGLB:{fallback:true,sha256:sha(mercerSource),bytes:mercerSource.length,unit:'U01',triangles:18718,bones:6,texture:1024},ultimateSkills:4,carrierArtRevision:'fleet-v1413 + carrier-v1308 fallbacks',carrierDesigns:{monarch:'Trojan orbital carrier',union:'Union assault dropship',astra:'antlered wooden ark',black_comet:'salvaged steampunk pirate ship'},carrierKeyColors:{monarch:'#e3cea0',union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession',balanceRevision:'1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca',art:'80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom',signaturePilot:['U01','B08','A01'],portraitStyle:'miniature-5-model',tokenStyle:'miniature-5-model'},null,2)+'\n');
+await writeFile(asset('three-build.json'),JSON.stringify({source:revision,base:baseline,version:'1.422',renderer:'three',three:'0.180.0',nativeTriangles:63516,meshHash,floorHash,coastArtHash,coastCatalogHash,mapRevision:'pixel-v1306',exteriorRevision:'pixel-v1306',sourceShore:exterior,pixel,coastalTilePresets:27,gridPresentation:{idle:.16,targeting:.23,action:.075,showcase:.08,outline:'separate'},unitArtRevision:'unit-v1313',unitArtHash,unitArtDesigns:84,mechanicalCrew:'T-monarch-squire-01',externalElites,mercerGLB:{fallback:true,sha256:sha(mercerSource),bytes:mercerSource.length,unit:'U01',triangles:18718,bones:6,texture:1024},ultimateSkills:4,carrierArtRevision:'fleet-v1413 + carrier-v1308 fallbacks',carrierDesigns:{monarch:'Trojan orbital carrier',union:'Union assault dropship',astra:'antlered wooden ark',black_comet:'salvaged steampunk pirate ship'},carrierKeyColors:{monarch:'#e3cea0',union:'#59cce9',astra:'#a4e69d',black_comet:'#e97e70'},carrierVisualClearance:{stage:1,minGap:.12,scale:.86,hitbox:'projected native hull'},simulation:'40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession',balanceRevision:'1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca',art:'80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom',signaturePilot:['U01','B08','A01'],portraitStyle:'miniature-5-model',tokenStyle:'miniature-5-model'},null,2)+'\n');
 for(const f of ['territos/battle-v15.js','territos/v16/world.js','territos/v17/skill-demo.js','territos/v17/skill-book.js','territos/v16/portraits.js','territos/v17/shell.js','assets/three/unit-art-v1313.js','assets/three/mercer-glb-v1314.js','assets/three/elite-glb-loader-v1.js','assets/three/elite-motion-events.js','assets/three/union-action-polish.js','assets/three/combat-choreography.js','assets/three/field-action.js','assets/three/skill-art.js','territos/factions/actives.js','territos/factions/abilities.js','territos/factions/astra.js',script])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
-await seasonBeta(output,'1.421');
-await installPortal(output,'1.421');
+await seasonBeta(output,'1.422');
+// The four royal actives are installed by the seasonal adapter after the
+// legacy signature registry. Route them through the same phase mixer.
+await patch('territos/factions/actives.js',s=>one(s,
+  "if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;",
+  `if(['FM01','FM02','SM01','SM02'].includes(s.id)){
+      if(!(instant&&phase==='cast'))audio('cin/'+s.id+'/'+phase,phase==='cast'?u:t);
+      return cue;
+    }
+    if(typeof SignatureFX!=='undefined'&&SignatureFX.observe(state,cue,s,u,t,instant))return cue;`));
+await installPortal(output,'1.422');
 for(const f of ['campaign-study.js','territos/factions/monarch.js','territos/battle-v15.js','territos/v17/three-renderer.js','territos/v17/expedition.js','territos/v17/shell.js'])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
 console.log('Three.js BETA built:',output);

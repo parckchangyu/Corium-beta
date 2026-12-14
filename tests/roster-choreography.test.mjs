@@ -1,11 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {actives} from '../tools/monarch/rules.mjs';
 import {SKILL_POSES} from '../dist/territos/v17/combat-choreography.js';
 import {ROSTER_MOTION,planMotion,motionMemory} from '../dist/territos/v17/union-action-polish.js';
 import {COMMON_CLIPS,selectEliteMotion} from '../dist/territos/v17/elite-motion-events.js';
 import {drawSkill,drawPassive} from '../dist/territos/v17/skill-art.js';
-const skills=[...readFileSync('dist/territos/factions/actives.js','utf8').matchAll(/define\('([A-Z0-9]+)','[^']+','[^']+','(\w+)'/g)].map(([,id,effect])=>({id,effect}));
+const skills=[...actives(readFileSync('dist/territos/factions/actives.js','utf8')).matchAll(/define\('([A-Z0-9]+)','[^']+','[^']+','(\w+)'/g)].map(([,id,effect])=>({id,effect}));
 const d=Object.fromEntries(COMMON_CLIPS.map(x=>[x,1]));
 const u={x:2,y:4,id:'B01',side:1,deployment:23};
 const cue={phase:'cast',side:1,src:{x:2,y:4},at:3,id:'FB01',effect:'pull'};
@@ -16,12 +17,14 @@ test('real cast cues have no caster, match active queue entry and tile, suppress
  assert.equal(selectEliteMotion({...u,deployment:24},{},3.125,battle,d).name,'idle');
  assert.equal(selectEliteMotion(u,{},3.125,battle,d,{reduced:true}).name,'idle');
 });
-test('60 unique roster styles with three readable contacts and 19 skill gestures, all finite',()=>{
+test('80 unique roster styles with three readable contacts and 23 skill gestures, all finite',()=>{
  const ids=JSON.parse(readFileSync('design/roster-v4/lineup.json')).units.map(x=>x.id);
  assert.equal(new Set(ids).size,60);
+ ids.push(...JSON.parse(readFileSync('tools/monarch/models.json')).units.map(u=>u.id));
+ assert.equal(new Set(ids).size,80);
  assert.deepEqual(Object.keys(ROSTER_MOTION).sort(),ids.sort());
- assert.equal(new Set(ids.map(id=>ROSTER_MOTION[id].style)).size,60);
- assert.equal(skills.length,19);
+ assert.equal(new Set(ids.map(id=>ROSTER_MOTION[id].style)).size,80);
+ assert.equal(skills.length,23);
  assert.deepEqual(skills.map(x=>x.id).sort(),Object.keys(SKILL_POSES).sort());
  for(const id of ids){
    const memory=motionMemory(),poses=new Set();

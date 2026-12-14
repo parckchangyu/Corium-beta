@@ -2,6 +2,8 @@
 // joins, neither release can fall through to a tap or a targeted skill.
 const fingers=new Map();
 let gesture=null;
+// Keep pointer ownership inside the input block, including captured touches.
+globalThis.CoriumFieldBusy=()=>!!(down||gesture||fingers.size||pointer.active||selection?.mode||selectedTag||(popup&&state?.phase!=='command'));
 function clearFieldContact(){
   down=null;pointer.active=false;pointer.preview=null;
 }

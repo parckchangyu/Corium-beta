@@ -79,6 +79,7 @@ async function gameFiles(dir){
   ]:[];
   const howler=html.includes('assets/vendor/howler-2.2.4.min.js')?['assets/vendor/howler-2.2.4.min.js','assets/vendor/howler-2.2.4-LICENSE.txt']:[];
   const soundAssets=[];
+  if(audio.includes('sfx/field-foley.mp3'))soundAssets.push('assets/audio/sfx/field-foley.mp3');
   if(audio.includes("sfx-manifest.json")){
     const file='assets/audio/sfx-manifest.json',manifest=JSON.parse((await regularFile(dir,file)).toString());
     if(manifest?.schema!==1||!manifest.assets||!manifest.cues||typeof manifest.assets!=='object'||typeof manifest.cues!=='object'||Array.isArray(manifest.assets)||Array.isArray(manifest.cues)||Object.keys(manifest.assets).length>512||Object.keys(manifest.cues).length>384)throw Error('Invalid SFX manifest');

@@ -1,3 +1,4 @@
+import {contactPose,hitSpan} from './impact-art.js';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
@@ -24,7 +25,7 @@ export function crewReaction(u,time,reduced){
  const strike=u.strike, duration=strike?.duration;
  const events=[
    ['attack',u.foreman?null:strike?.at,Number.isFinite(duration)&&duration>0?duration:.19],
-   ['hit',u.impact?.at,.24],
+   ['hit',u.impact?.at,u.impact?.result?hitSpan(u.impact):.24],
    ['heal',u.healedAt,.8]
  ];
  let latest=null;
@@ -34,7 +35,33 @@ export function crewReaction(u,time,reduced){
  }
  return latest&&latest.progress<1?latest:null;
 }
-export function poseCrew(row,u,p,time,reduced,terminal,pose){
+// Phase from stable identity and battle time. Inhale, suspend, exhale and
+// rest have different lengths. A second, delayed curve carries the shoulders.
+export function restCycle(id,u,time){
+ const seed=(u.serial??u.deployment??0)*.371+(u.side||0)*.527+
+   (parseInt(id.slice(1),10)||id.length)*.618+id.charCodeAt(0)*.139;
+ const loop=x=>x-Math.floor(x);
+ const cycle=time/(3.04+loop(seed*.61)*1.15)+seed;
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+ const breath=f=>ease(f/.36)-ease((f-.412)/.51);
+ const pulse=(t,a,b,c)=>ease((t-a)/(b-a))-ease((t-b)/(c-b));
+ const f=loop(cycle),scan=loop(cycle*.472+seed*.25);
+ const look=(ease((scan-.14)/.083)-ease((scan-.32)/.14))-
+   .61*(ease((scan-.69)/.047)-ease((scan-.79)/.09));
+ return {air:breath(f),late:breath(loop(cycle-.052)),look,
+   drift:Math.sin(2*Math.PI*scan),core:pulse(f,.02,.21,.68),
+   lens:pulse(f,.42,.50,.66)+.57*pulse(f,.71,.755,.85)};
+}
+
+function crewBones(rig){
+ if(!rig.joints){
+   rig.joints=new Map();
+   rig.scene.traverse(n=>{if(n.isBone)rig.joints.set(n.name,n)});
+ }
+ return rig.joints;
+}
+
+export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
  const [tempo,lean,height,depth]=profiles[row.art.u.id];
  const loaded=!!u.carry,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
@@ -47,16 +74,203 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose){
    // Strike is stamped on contact. Skip the mining wind-up.
    t=d[clip]*(clip==='attack'?.47+.53*reaction.progress:reaction.progress);
  }else if(working){
-   state='mine';clip='attack';t=(phase*tempo%1)*d.attack;
+   state='mine';clip=a.scene?'idle':'attack';t=a.scene?0:(phase*tempo%1)*d.attack;
  }else if(p.moving||loaded){
    state=loaded?'haul':'walk';
    if(p.moving){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
  }
+ const contact=!reduced&&!terminal&&u.impact?.result?contactPose(u,time,row.g.rotation?.y):null;
+ const mobileHit=!!(contact&&state==='hit'&&a.scene&&p.moving&&!working);
+ if(mobileHit){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
+ else if(contact&&state==='hit'&&a.scene){clip='idle';t=0}
  if(reduced&&!terminal)pose(row,'idle',0);
  else pose(row,clip,t);
  row.g.userData.unitArt.motion=state;
+ row.g.userData.unitArt.mineVariant=null;
+ if(a.scene&&!reduced&&!terminal&&(!reaction||mobileHit)){
+   if(working)workPose(row,u,time,clock);
+   else if(!p.moving){
+     const {air,late,look,drift}=restCycle(row.art.u.id,u,time);
+     const joints=crewBones(a),b=loaded?.62:1;
+     // Write absolute deltas against a fixed resting frame. A mixer may
+     // skip a key with the same value on consecutive paused frames.
+     const apply=(name,x,y,z)=>{
+       const bone=joints.get(name);if(!bone)return;
+       bone.rotation.set(x*b,y*b,z*b);
+     };
+     apply('chest',.054-.068*air,.039*drift,.014*drift);
+     apply('head',-.046+.044*late,.204*look-.03*drift,-.033*look);
+     for(const side of [-1,1]){
+       const l=side>0?'left_':'right_';
+       apply(l+'upper_arm',-.093-.037*late,.026*look,side*(.052+.042*late));
+       apply(l+'forearm',-.133-.071*late,0,0);
+     }
+     row.body.position.x=.011*drift*b;
+   }
+   else if(p.moving){
+     const step=t/d.walk*Math.PI*2,cycle=Math.floor(phase*(loaded?.88:1.12)/d.walk);
+     const accent=[1,-.4,-1,.7][cycle%4]*Math.sin(step*.5)**2;
+     row.body.rotation.z=(loaded?.046:.025)*Math.sin(step)+accent*.025;
+     row.body.rotation.y=.051*accent;
+     row.body.position.y=.014*(1-Math.cos(2*step));
+   }
+ }
  row.body.rotation.x=loaded&&!terminal&&!reduced?lean:0;
+ row.g.userData.unitArt.reaction=contact?.result;
+ row.g.userData.unitArt.responseIndex=contact?.take;
+ if(contact&&a.scene){
+   const full=state==='hit';
+   if(full){
+     const joints=crewBones(a);
+     for(const [name,angles] of Object.entries(contact.delta)){
+       if(mobileHit&&!['head','chest'].includes(name))continue;
+       const joint=joints.get(name);
+       if(joint)joint.rotation.set(...angles.map(v=>v*Math.PI/180*.88));
+     }
+   }else{
+     row.body.rotation.x+=contact.pitch*.006;
+     row.body.rotation.z=contact.roll*.006;
+   }
+   row.body.position.x+=contact.shift[0]*.76;
+   row.body.position.z+=contact.shift[1]*.76;
+ }
  row.cargo.visible=loaded&&!terminal;
+ // A loaded pack settles after each footfall. Keep the cargo motion
+ // absolute so a paused or scrubbed battle cannot accumulate transforms.
+ const moving=loaded&&!terminal&&(!reaction||mobileHit)&&!reduced&&p.moving&&!working;
+ const beat=moving?4*Math.PI*t/d.walk:0;
  row.cargo.position.set(0,height,depth);
+ row.cargo.rotation.z=moving?.084*Math.sin(beat-.57):0;
+ if(moving&&a.scene){
+   row.body.rotation.x+=.022*Math.cos(beat-.45);
+   row.cargo.position.y+=.012*(1-Math.cos(beat-.51));
+   row.cargo.rotation.z+=.028*Math.sin(beat*.5-.29);
+   row.body.position.x=.019*Math.sin(beat*.5)+(mobileHit?contact.shift[0]*.76:0);
+ }
  row.cargo.rotation.y=reduced?0:phase*1.7;
+ const load=transferBeat(u,time,reduced,terminal);
+ row.g.userData.unitArt.transfer=load?.phase;
+ if(load&&a.scene){
+   const {q,settle,bend,lock}=load;
+   const leading=((u.serial||0)%2?1:-1);
+   row.body.rotation.y+=leading*.13*settle;
+   row.body.position.z+=.031*bend;
+   row.cargo.position.x=leading*.09*(1-q)**2;
+   if(loaded){
+     row.cargo.position.y+=.139*settle-.24*(1-q)**3;
+     row.cargo.position.z+=.31*(1-q)**2;
+     row.cargo.rotation.z+=.24*lock;
+   }
+   if(!reaction||reaction.name==='heal'){
+     row.body.position.y-=.043*settle;
+     row.body.rotation.x+=.185*bend-.067*lock;
+     row.body.rotation.z=.048*lock;
+     const joints=crewBones(a),grip=row.art.u.id==='T-astra'?.72:1;
+     for(const j of [-1,1]){
+       const arm=j>0?'left_':'right_';
+       const drop=settle*(j===leading?.21:.11);
+       joints.get(arm+'thigh')?.rotation.set(-drop,0,.046*j*settle);
+       joints.get(arm+'shin')?.rotation.set(1.86*drop,0,0);
+       joints.get(arm+'foot')?.rotation.set(-.86*drop,0,-.046*j*settle);
+       joints.get(arm+'upper_arm')?.rotation.set(-.55*settle*grip,.17*j*settle,j*.29*settle);
+       joints.get(arm+'forearm')?.rotation.set(-.67*settle+.15*lock,0,0);
+     }
+   }
+ }
+}
+
+// The authoritative contact clock is passed in by the field renderer. This
+// fallback also runs in the isolated art viewer, without the battle globals.
+export function mineBeat(u,time,battle){
+ const progress=Number.isFinite(u.progress)
+   ?u.progress+Math.max(0,time-(battle?.elapsed??time))*(u.workRate||0):time;
+ const cycles=battle?.cycles??(progress+((u.variant||0)%3)*.12);
+ const phase=cycles-Math.floor(cycles),i=(Math.floor(cycles)+(u.serial||0))%4;
+ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+ const c=battle?.contact??.64,peak=[.35,.41,.28,.38][i];
+ const draw=ease(phase/peak)*(1-ease((phase-peak)/(c-peak)));
+ const hit=ease((phase-peak)/(c-peak))*(1-ease((phase-c-.028)/(.972-c)));
+ const pull=Math.sin(Math.PI*Math.min(1,Math.max(0,(phase-c)/(1-c))));
+ return {phase,i,draw,hit,pull};
+}
+function workPose(row,u,time,clock){
+ const rig=row.external;
+ crewBones(rig);
+ const {i,draw,hit,pull,phase}=mineBeat(u,time,clock);
+ const id=row.art.u.id,drill=id==='T-union',fork=id==='T-astra';
+ const [lift,bank,bend]=[[1,-6,16],[.71,10,22],[1.23,5,12],[.88,-13,19]][i];
+ const set=(k,x,y=0,z=0)=>rig.joints.get(k).rotation.set(x*Math.PI/180,y*Math.PI/180,z*Math.PI/180);
+ // Cock and recover the tool on different planes. All four swings
+ // keep the authored contact phase, even as crowding changes the clock.
+ const cant=[-1,.61,.87,-.46][i],follow=Math.sin(Math.PI*phase)**2;
+ const force=hit*lift,raise=draw*lift,lean=10+hit*(drill?19:27)-11*raise;
+ const twist=13*draw-17*hit+cant*(11*draw-8*pull),brace=bend*hit+6+4*raise;
+ // Contact, compression, then wrist recovery. Follow the ore clock, even
+ // when crowding slows the worker down or command time is fast-forwarded.
+ const release=Math.max(0,(phase-(clock?.contact??.64))/(1-(clock?.contact??.64)));
+ const recoil=Math.sin(Math.PI*release)*(1-release)**2*lift;
+ const buzz=drill?Math.sin(109*time)*hit*1.8:0;
+ set('pelvis',lean*.24,twist*.35,-4*draw);
+ set('chest',lean*.76+buzz-11*recoil,twist*.65,bank*(draw*.6+hit*.53));
+ set('head',9-lean*.58+5*recoil+3*pull,-twist*.6-7*cant*pull,-.54*bank*hit);
+ const upper=-24-(drill?24:59)*raise-(drill?45:38)*hit+12*pull;
+ const elbow=-27-39*raise+12*force;
+ set('right_upper_arm',upper,-4*hit,-7-12*draw);
+ set('right_forearm',elbow-21*recoil,4*hit,-7*pull);
+ const pitch=fork?18+65*hit:drill?-24-24*hit:-22-29*draw+13*hit;
+ set('right_hand',pitch-upper-elbow-lean+buzz+14*recoil,6*force,bank*draw-8*pull);
+ set('left_upper_arm',-18-(drill?33:12)*hit-13*pull,9*draw,12+9*raise+cant*14*follow);
+ set('left_forearm',-34-20*hit-14*recoil,-9-24*force);set('left_hand',-8,5,0);
+ for(const s of [-1,1]){
+   const side=s<0?'right_':'left_',step=s*(6+5*hit),k=brace*(s>0?1:.73);
+   set(side+'thigh',-k-step,s*2,4*s);set(side+'shin',k*1.83);set(side+'foot',step-k*.83,0,-4*s);
+ }
+ row.g.userData.unitArt.mineVariant=i;
+ row.body.position.y=-.39*(1-Math.cos(brace*Math.PI/180));
+ row.body.position.z=.103*hit-.024*raise-.054*recoil;
+ row.body.position.x=bank*.002*(raise-.82*hit)+.009*pull+cant*.029*follow;
+}
+
+// Cargo transfer uses the production pickup and bank clocks, including
+// deliveries that restored HP. No second resource or heal event.
+export function transferBeat(u,t,reduced,terminal){
+ if(reduced||terminal)return null;
+ const loaded=!!u.carry,age=t-((loaded?u.loadedAt:u.unloadedAt)??Infinity);
+ const span=loaded?.44:.52;
+ if(!(age>=0&&age<span))return null;
+ const f=age/span,settle=Math.sin(Math.PI*f)**2;
+ return {phase:loaded?'load':'unload',q:f,settle,
+    bend:settle*(loaded?1:-.69),lock:Math.sin(Math.PI*2*f)*settle};
+}
+
+// Group actual steps by destination and undirected edge, never by future
+// routes. A right-hand pass separates opposing streams. Endpoints stay fixed.
+export function crewTraffic(units,time){
+ const tiles=new Map(),edges=new Map(),offsets=new Map();
+ for(const u of units){
+   if(u.hp<=0||u.mode==='mining'||!Number.isFinite(u.stepAt))continue;
+   const progress=(time-u.stepAt)/(u.stepDuration||.47);
+   if(!(progress>0&&progress<1))continue;
+   const dx=u.x-u.ix,dy=u.y-u.iy,length=Math.hypot(dx,dy);
+   if(!(length>0))continue;
+   const from=u.ix+8*u.iy,to=u.x+8*u.y;
+   const key=Math.min(from,to)*64+Math.max(from,to);
+   const row={u,dx:dx/length,dy:dy/length,progress,from,to,key};
+   if(!tiles.has(to))tiles.set(to,[]);
+   tiles.get(to).push(row);
+   edges.set(key,(edges.get(key)||0)|(from<to?1:2));
+ }
+ for(const group of tiles.values()){
+   group.sort((a,b)=>a.u.side-b.u.side||a.u.serial-b.u.serial);
+   for(let n=0;n<group.length;n++){
+     const {u,dx,dy,progress,key}=group[n];
+     const crossing=edges.get(key)===3;
+     if(!crossing&&group.length===1)continue;
+     const slot=group.length===1?0:2*n/(group.length-1)-1;
+     const arc=Math.sin(Math.PI*progress)**2;
+     const lane=arc*(crossing?.085+.035*slot:.112*slot);
+     offsets.set(u,{x:-dy*lane,y:dx*lane});
+   }
+ }
+ return offsets;
 }

@@ -72,14 +72,7 @@ function royalPiece(u){
   }
   return row;
 }
-function animateRoyal(i,row,u,time,exit,p,reduced,current){
-  if(row.squire){
-    row.mineClock=null;
-    if(!exit&&!reduced&&u.mode==='mining'&&current){
-      const progress=(u.progress||0)+Math.max(0,time-current.elapsed)*(u.workRate||0);
-      row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
-    }
-  }
+function animateRoyal(i,row,u,time,exit,p,reduced){
   if(row.squire)poseSquire(row,u,p,time,reduced,exit);
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
@@ -100,34 +93,7 @@ function royalSignals(i,current,point){
     if(u.inheritedSpeed>10)pulse(i,point(u.x,u.y,.09),0xffd27a,.39,.5);
   }
 }
-function royalSkill(c,age,paint){
-  const t=age/.75;
-  if(t<0||t>=1)return;
-  const {point,pulse,beam,color}=paint,{x,y}=c;
-  const end=point(x,y,.24),start=point(c.src.x,c.src.y,.24),gold=0xffd684;
-  if(c.effect==='standard'){
-    beam(point(x,y,.09),point(x,y,.76),gold,.023,1-t);
-    beam(point(x,y,.72),point(x+.27,y,.56),color,.06,1-t);
-  }else if(c.effect==='breakthrough'){
-    beam(start.clone().lerp(end,t),end,gold,.04,1-t);pulse(end,color,.35*t,1-t);
-  }else if(c.effect==='oath'){
-    beam(start,end,gold,.021,1-t);pulse(end,color,.36+.1*t,1-t,true);
-  }else if(c.effect==='bell'){
-    for(const d of [0,.17,.34])if(t>=d)pulse(point(x,y,.15),gold,(t-d)*1.55,1-t);
-  }
-}
 export function render(src,meshes=false){
-  src=one(src,'  let regional;', '  let regional,makeSquire,poseSquire,workSquire;');
-  src=one(src,'      unitArt=await loadEliteArt(T,unitPlan,root);',`
-      ({makeSquire,poseSquire,workSquire}=await import(new URL('monarch-squire.js?v=1412',root).href));
-      unitArt=await loadEliteArt(T,unitPlan,root);`);
-  src=one(src,'      o.rotation.set(Math.sin(a)*(j===0?.06:.24),', '      o.userData.vein=true;\n      o.rotation.set(Math.sin(a)*(j===0?.06:.24),');
-  src=one(src,'    for(const z of current.zones||[])',`    for(const [u,row] of i.actorsByUnit)if(row.squire){
-      const mine=current.mines?.[u.mine];
-      const vein=mine&&row.mineClock?i.props.getObjectByName('mine:'+mine[0]+','+mine[1]):null;
-      workSquire(T,row,u,time,vein);
-    }
-    for(const z of current.zones||[])`);
   src=one(src,'const fleet={','const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],');
   src=one(src,'const carrierStyles={',`const carrierStyles={
     monarch:{concept:'royal sky fortress',id:'MONARCH / 천공성채',pulse:2.8,key:0xffc05c,support:0xb29259,tech:['twin rails','crown bridge','gold beacon']},`);
@@ -137,18 +103,16 @@ export function render(src,meshes=false){
   ${royalPiece}
   ${animateRoyal}
   ${royalSignals}
-  ${royalSkill}
   function actorModel(u,faction){
     if(faction==='monarch'${meshes?"&&!unitArt.hasModel?.(u.id)":""})return royalPiece(u);`);
   src=one(src,'row=unitArt.instantiate(u.id,u.side);','row=actorModel(u,u.faction);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);',
-    'if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');
+    'if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current);',
-    'if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);');
+    'if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);');
   src=one(src,'unitArt.animate(row,u,{x:end.x','if(row.monarch)animateRoyal(i,row,u,time);else unitArt.animate(row,u,{x:end.x');
   src=src.replaceAll('unitArt.disposeRow?.(row)','row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)');
   src=one(src,'    if(row.outline){','    if(row.outline&&!row.monarch){');
   src=one(src,'const copy=m.clone();','const copy=row.monarch?m:m.clone();');
-  src=one(src,'drawSkill(c,time-c.at,paint);',"if(['FM01','FM02','SM01','SM02'].includes(c.id))royalSkill(c,time-c.at,paint);else drawSkill(c,time-c.at,paint);");
   return one(src,'    for(const z of current.zones||[])','    royalSignals(i,current,point);\n    for(const z of current.zones||[])');
 }

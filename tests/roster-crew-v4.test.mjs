@@ -71,3 +71,27 @@ test('loaded crystal is seated at the top of each fitted pack, including in redu
    }
  }
 });
+
+test('crews retain their walk clock and cargo on contact, with four upper-body responses',()=>{
+ for(const u of crew){
+   const sample=impact=>{
+     const chest=[],joints=new Map([['chest',{rotation:{set(...a){chest.push(...a)}}}],
+       ['left_foot',{rotation:{set(){assert.fail('a moving hit interrupted a footfall')}}}]]);
+     const row={art:{u},external:{durations:{walk:.6,idle:2.4,hit:.4},scene:{},joints},
+       body:{rotation:{},position:{x:0,y:0,z:0}},cargo:{position:{set(){}},rotation:{}},
+       g:{userData:{unitArt:{}},rotation:{y:.1}}};
+     let tick;
+     poseCrew(row,{serial:2,carry:10,impact},{moving:true},1.36,false,null,(_,name,t)=>{tick=[name,t]});
+     assert.equal(row.cargo.visible,true);
+     assert.equal(row.g.userData.unitArt.responseIndex,impact?.take);
+     return {step:[...tick,row.cargo.rotation.z,row.body.position.y],chest};
+   };
+   const {step}=sample(null),variants=new Set();
+   assert.equal(step[0],'walk');
+   for(let take=0;take<4;take++){
+     const pose=sample({at:1.31,result:'hit',sx:1,sy:2,take});
+     assert.deepEqual(pose.step,step);variants.add(JSON.stringify(pose.chest));
+   }
+   assert.equal(variants.size,4);
+ }
+});
