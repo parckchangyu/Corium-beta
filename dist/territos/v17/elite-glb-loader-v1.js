@@ -2,6 +2,7 @@
 import {crewEntries,poseCrew,crewReaction} from './crew-motion.js';
 import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
 import {loadMercerArt} from './mercer-glb-v1314.js';
+import {createUnitArt} from './unit-art-v1313.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js';
@@ -16,12 +17,14 @@ export function prepareMiniatureMaterial(T,m){
  return m;
 }
 export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url)){
- const base=await loadMercerArt(T,catalog,root),r=await fetch(new URL('elite-glb-manifest.json',root),{cache:'no-cache'});
+ const r=await fetch(new URL('elite-glb-manifest.json',root),{cache:'no-cache'});
  if(!r.ok)throw Error('Elite manifest HTTP '+r.status);
  const manifest=await r.json(),known=new Set(catalog.units.map(u=>u.id));
  if(manifest.schema!==1||!['miniature-3.5','miniature-5'].includes(manifest.style)||!Array.isArray(manifest.models))throw Error('Elite manifest contract');
  const v4=manifest.style==='miniature-5';
  if(v4&&(known.size!==60||manifest.models.length!==60||new Set(manifest.models.map(m=>m.sha256)).size!==60))throw Error('Incomplete five-head roster');
+ // V4 always supplies U01. Skip the superseded 1.6 MB GLB and its decoder.
+ const base=v4?createUnitArt(T,catalog):await loadMercerArt(T,catalog,root);
  const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
  const crews=crewEntries(manifest,catalog);
  for(const m of [...manifest.models,...crews]){

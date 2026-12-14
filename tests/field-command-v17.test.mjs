@@ -588,6 +588,7 @@ test('a convoy follows vacated cells, allied exchanges pass separately, and a sh
     planMove(a,{x:3,y:4});planMove(b,{x:4,y:4});phaseAction();tick(.05)`);
   assert.ok(r('b.x===4&&a.x===2'));r('for(let i=0;i<40;i++)tick(.05)');
   assert.ok(r('a.x===3&&b.x===4&&!state.report.blocked'));
+  r("for(let i=0;i<19;i++)tick(.05)");assert.equal(r('state.phase'),'command');
   r('planMove(a,b);planMove(b,a);phaseAction();tick(.05)');
   assert.ok(r('a.x===4&&b.x===3&&a.passing&&b.passing&&CombatArt.position(a,a.stepAt+.25).y!==CombatArt.position(b,b.stepAt+.25).y'));
   r('commandStart();a.x=2;b.x=4;planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();for(let i=0;i<61;i++)tick(.05)');
@@ -671,18 +672,20 @@ test('an empty action ends on its first tick while troopers continue and command
   assert.ok(r("state.troops.includes(foreman)&&state.elapsed===.05"));
 });
 
-test('waits for the last actual tile crossing on either side and finishes blocked routes immediately',()=>{
+test('tile crossings and blocked routes resolve immediately within the three-second response window',()=>{
   for(const side of [0,1]){
     const r=setupOrders();
     r(`const walker=${side===0?'a':'b'};walker.route=[{x:walker.x,y:0}];phaseAction();tick(.05);
       for(let i=1;i<9;i++)tick(.05)`);
     assert.ok(r("walker.y===0&&state.phase==='action'"));
     r("tick(.05)");
-    assert.ok(r("state.phase==='command'&&Math.abs(state.time-.5)<1e-8"));
+    assert.ok(r("state.phase==='action'&&Math.abs(state.time-.5)<1e-8&&walker.motion.status==='done'"));
+    r('for(let i=0;i<49;i++)tick(.05)');assert.equal(r('state.phase'),'action');
+    r('tick(.05)');assert.equal(r('state.phase'),'command');
   }
   const r=setupOrders();
   r("a.route=[{x:2,y:1}];phaseAction();tick(.05)");
-  assert.ok(r("state.phase==='command'&&a.x===1&&state.report.blocked===1"));
+  assert.ok(r("state.phase==='action'&&a.x===1&&state.report.blocked===1"));
 });
 
 test('moving targets can enter range and the final volley settles before the next command',()=>{
@@ -697,7 +700,7 @@ test('moving targets can enter range and the final volley settles before the nex
 test('an unreachable reservation is refused and an empty prediction without any possible entrant is spent immediately',()=>{
   const r=setupOrders();assert.equal(r('planAttack(a,b,b)'),false);
   r("a.x=3;a.spd=10;planAttack(a,{x:3,y:0});phaseAction()");
-  r("tick(.05)");assert.ok(r("state.phase==='command'&&a.shotsFired===1&&a.feedback.text==='빗나감'"));
+  r("tick(.05)");assert.ok(r("state.phase==='action'&&a.shotsFired===1&&a.feedback.text==='빗나감'"));
 });
 
 test('flushes a final skill, settles lethal damage and applies end passives only once on an early finish',()=>{
@@ -1531,13 +1534,13 @@ test('carrier volleys respect berth sight, relocation, and simultaneous destruct
     assert.ok(r("state.winner==="+(1-side)+"&&state.endReason==='carrier-destroyed'"));
   }
 });
-test('3499 ore plays on, 3500 ore wins in either seat, and the stage menu omits the old objective line',()=>{
+test('3499 ore plays on, 3500 ore wins in either seat, and stage objectives show the live ore goal and carrier victory',()=>{
   const r=engine();
   for(const side of [0,1]){
     r('startBase();state.corium=['+[3499,3499]+'];tick(.05)');assert.equal(r('state.winner'),null);
     r('state.corium['+side+']=3500;tick(.05)');assert.equal(r('state.winner'),side);assert.equal(r('state.endReason'),'ore-goal');
   }
-  assert.doesNotMatch(source('v17/shell.js'),/class="missionGoal"/);
+  assert.match(source('v17/shell.js'),/class="missionGoal">코리움 \$\{CFG\.goal\.toLocaleString.*?선점 또는 적 캐리어 격침/);
 });
 test('v2 journal and archive references follow mission identity once, including the original final guardian',()=>{
   const r=engine();r(`const legacy={stage:7,unlocked:10,progressVersion:2,journal:{s1:{completed:[4,7,10],read:['mission-4','mission-10'],unlocked:['chapter-2','mission-7']}}};
@@ -2181,7 +2184,9 @@ test('a lethal skill settles before its following damage command and cannot manu
     FieldAbilities.orderSkill(0,a,b,'lethal-blend');planAttack(a,b,b);phaseAction();tick(.05)`);
   assert.ok(r("!b.live&&a.shotsFired===0&&currentCommand(a)==='attack'"));
   r('tick(.05)');
-  assert.ok(r('state.phase==="command"&&a.damageDealt===1'));
+  assert.ok(r('state.phase==="action"&&a.damageDealt===1&&a.shotsFired===1&&a.feedback.text==="빗나감"'));
+  r('for(let i=0;i<58;i++)tick(.05)');
+  assert.ok(r('state.phase==="command"&&a.damageDealt===1&&a.shotsFired===1'));
 });
 
 
@@ -2434,4 +2439,43 @@ test('Three.js splash keeps the main predicted contact and both impact receipts'
   assert.equal(pose.name,'critical');
   r('state.elapsed+=1;animateStrike(a,t,false,t,null,true)');
   assert.ok(r('a.strike.ty===4&&a.strike.result===null'));
+});
+
+test('identical orders resolve the same deliveries, damage and movement at every ready time',()=>{
+  const round=(readyAt,batch)=>{
+    const r=engine();
+    r(`startBase({sites:[0,2],environmentSeed:437});state.ready[1]=true;
+       const runner=makeCaptain('U01',0,2,7);state.captains.push(runner);
+       planMove(runner,{x:2,y:6});
+       setMineRoute(0,0,true);setMineRoute(1,0,true);
+       let frames=0;
+       while(state.phase==='command'&&frames<601){
+         if(frames===${readyAt})state.ready[0]=true;
+         tick(BATTLE_STEP,${batch});frames++;
+       }`);
+    assert.equal(r('state.phase'),'action');
+    assert.ok(r('state.time===0&&Math.abs(state.elapsed-30)<1e-7&&state.deposits[0]>0'));
+    assert.ok(r('Math.abs(state.elapsed-(state.compressedSeconds||0)-frames*.05)<1e-7'));
+    assert.ok(r('!state.settlingCommand&&state.responseWindow===3'));
+    if(readyAt===80&&batch===16)assert.ok(r('frames<120'));
+    return r('JSON.stringify([state.corium,state.deposits,state.troops,state.mines,state.carrierHP,runner.route])');
+  };
+  const baseline=round(601,1);
+  for(const frames of [0,80,240,400,599])for(const batch of [16,600])assert.equal(round(frames,batch),baseline);
+});
+
+test('early-ready playback respects pause, input locks, cancellation and real victory timing',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2]});state.ready[0]=true;tick(.05,16);`);
+  assert.ok(r("canToggleReady()&&!state.settlingCommand&&state.elapsed===.05"));
+  r("$('readyBtn').onclick();state.ready[1]=true;tick(.05,16)");
+  assert.ok(r("!state.ready[0]&&!state.settlingCommand&&state.elapsed===.1"));
+  r("$('readyBtn').onclick();tick(.05,16);const left=state.left,route=state.mineSelection[0][0]");
+  assert.ok(r("state.settlingCommand&&!canToggleReady()&&!canManageField()&&left>29"));
+  r("setMineRoute(0,0,!route);state.pause=true;tick(.05,16)");
+  assert.ok(r("state.mineSelection[0][0]===route&&state.left===left"));
+  r(`state.pause=false;state.corium[0]=CFG.goal-10;
+     const crew=state.troops[0],dock=border(state.site[0])[0];
+     Object.assign(crew,dock,{mode:'back',carry:10,move:.71});tick(.05,16)`);
+  assert.ok(r("state.phase==='ended'&&state.winner===0&&state.corium[0]===CFG.goal&&!state.settlingCommand&&state.elapsed<1"));
 });

@@ -23,7 +23,7 @@ function fixture(reduced=false){
     audio:kind=>sounds.push(kind),requestAnimationFrame(){},
     LandscapeGate:{blocked:()=>false},TerritosWorld:{render(...args){paints.push(args[6])}},
     resize:()=>true,PresentationBridge:{sync(){}},$:el,c:{},W:844,H:390,DPR:1,
-    stage:1,cam:{},menu:'stages',last:0,BATTLE_STEP:.05,
+    stage:1,cam:{},menu:'stages',last:0,BATTLE_STEP:.05,COMMAND_PLAYBACK:16,
     state:{round:1,phase:'command',pause:false,winner:null,elapsed:0,carrierHP:[100,100]},
     tick:null
   });

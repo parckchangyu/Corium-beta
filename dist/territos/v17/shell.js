@@ -106,13 +106,20 @@ function stageControls(open){
   actions.replaceChildren(quickFormation);
   const launch=document.createElement('button');launch.className='primary';launch.id='go';launch.disabled=!canLaunch();
   launch.innerHTML=icon('deploy')+'작전 출격';actions.append(launch);
-  launch.onclick=()=>{start({mode:'campaign'});if(state)BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage)};
+  launch.onclick=launchCampaign;
+}
+function launchCampaign(){
+  const previous=state;
+  start({mode:'campaign'});
+  if(!state||state===previous)return;
+  BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage);
 }
 function stageScreen(){
   const chapters=Expedition.season().chapters;
   const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
   const zone=district.zone;
   pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기"><span>${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</span></button></div>
+  <p class="missionGoal">코리움 ${CFG.goal.toLocaleString('ko-KR')} 선점 또는 적 캐리어 격침</p>
   <p class="storySmall">${zone.rule}</p>
   <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" title="${missionTitle(id)} · 장애물 ${stageObstacles[id-1].length}" aria-label="${missionTitle(id)}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'class="lockedMission"':''}>${missionNumber(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   ${canLaunch()?'':`<small>보유 엘리트 ${DECK_SIZE}명을 편성하세요</small>`}`;
@@ -214,7 +221,7 @@ function battleSummary(match,viewSide=match.viewSide||0){
         cost:sum('deploymentCost'),dealt:sum('damageDealt'),taken:sum('damageTaken'),blocked:sum('damageBlocked'),kills:sum('eliteKills')};
     });
     return {side,roster,faction:FactionRegistry.get(match.teams[side]).n,ore:match.corium[side],
-      earned:match.deposits[side]+match.plundered[side],spent:match.coriumSpent[side],spilled:match.hullOreLost?.[side]||0,hull:match.carrierHP[side],
+      earned:match.deposits[side]+match.plundered[side],rich:match.richDeposits?.[side]||0,spent:match.coriumSpent[side],spilled:match.hullOreLost?.[side]||0,hull:match.carrierHP[side],
       deployed:roster.filter(r=>r.count).length,lost:roster.reduce((n,r)=>n+r.deaths,0)};
   });
   const win=match.winner===viewSide,tie=match.winner===2,duel=match.matchMode==='duel';
@@ -244,13 +251,17 @@ $('outcomeLayer').oncancel=event=>{event.preventDefault();openBattleReport()};
 function showBattleReport(pane){
   const report=battleSummary(state),[home,away]=report.sides;
   const number=n=>Math.round(n).toLocaleString('ko-KR');
-  const duration=Math.floor(state.elapsed);
-  const rows=[['확보한 코리움','earned'],['사용한 코리움','spent'],['캐리어 피격 유실','spilled'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
+  const duration=Math.floor(state.elapsed-(state.compressedSeconds||0)+1e-8);
+  const gap=Math.abs(home.ore-away.ore);
+  const note=report.tie?'최종 보유량과 캐리어 상태를 확인하세요':
+    state.endReason==='carrier-destroyed'?(report.win?'적 캐리어 격침으로 승리':'캐리어가 격침됐어요. 다음에는 기지 앞에 경계를 배치해 보세요.'):
+    `${report.win?'아군':'적군'}이 코리움 ${number(gap)} 우세`+(report.win?'':home.rich<away.rich?' · 중앙 광산 수송로를 확보해 보세요.':home.spent>away.spent?' · 후반 출격 비용을 아껴 보세요.':' · 적 수송로를 견제해 보세요.');
+  const rows=[['확보한 코리움','earned'],['그중 중앙 광산','rich'],['사용한 코리움','spent'],['캐리어 피격 유실','spilled'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
-  pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.receipt?`<button id="editSquad">스쿼드 변경</button>${state.stageId<SEASON_COUNT?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="primary" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
+  pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${!report.duel&&!report.win?'<button class="primary" id="retryStage">재도전</button>':''}${state.receipt?`<button id="editSquad">스쿼드 변경</button>${state.stageId<SEASON_COUNT?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="${report.win||report.duel?'primary':'secondary'}" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
     <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0">${state.receipt?`<div class="reportReward"><b>${state.receipt.first?'최초':'반복'} 클리어 · ◇${state.receipt.base}</b>${state.receipt.extra?' + 선획득 ◇'+state.receipt.extra:''} · 총 ◇${state.receipt.total}${state.receipt.members.length?RewardUI.memberRows(state.receipt.members,state.teams[0]):''}</div>`:state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}
-    <table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
+    <p class="reportNote">${note}</p><table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
     <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;
   const statuses={active:'생존',fallen:'전사',recalled:'철수',reserve:'미출격'};
   function roster(side){
@@ -261,6 +272,7 @@ function showBattleReport(pane){
   }
   for(const b of pane.querySelectorAll('[data-report-side]'))b.onclick=()=>roster(+b.dataset.reportSide);
   roster(0);
+  if($('retryStage'))$('retryStage').onclick=()=>{stage=state.stageId;launchCampaign()};
   if($('nextMission'))$('nextMission').onclick=()=>{stage=state.stageId+1;save();showMenu('stages')};
   if($('editSquad'))$('editSquad').onclick=()=>showMenu('deck');
   if($('retryReward'))$('retryReward').onclick=()=>settleMatch(state);

@@ -6,6 +6,9 @@ for(const unit of UNITS)unit.cost=roundEliteCost(unit.cost);
 FactionRegistry.validate();
 const $=id=>document.getElementById(id); const c=$('stage');
 const BATTLE_STEP=.05;
+// The player may collapse the planning clock, never the simulation. Replay
+// the same 50 ms steps (including delivery, combat and victory arbitration).
+const COMMAND_PLAYBACK=16, SKILL_RESPONSE_SECONDS=3;
 const CFG={command:30,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
@@ -18,7 +21,7 @@ function toast(message,kind='notice'){
   toastTimer=setTimeout(()=>{if(revision===toastRevision){el.classList.remove('show');toastTimer=null}},kind==='error'?1850:1400);
 }
 function audio(kind,position=0){
-  if(mute)return;
+  if(mute||(state?.settlingCommand&&state.phase==='command'))return;
   let spatial=position;
   if(position&&typeof position==='object'){
     spatial=0;
@@ -54,6 +57,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
   state.coriumSpent=[0,0];state.plundered=[0,0];
+  state.richDeposits=[0,0];state.compressedSeconds=0;state.settlingCommand=false;
   // Captain identity stays in squadIds[side][0]; all five cards share the opening shuffle.
   for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
     shuffle(pile,scenario.deckRandom?.[side]);
@@ -145,6 +149,7 @@ function initialMineRoutes(side){
   return steps.map((n,i)=>Number.isFinite(n)&&i===nearest);
 }
 function setMineRoute(side,i,on){
+  if(state.settlingCommand)return;
   if(!state.mines[i]||state.mineSelection[side][i]===on)return;
   state.mineSelection[side][i]=on;
   for(const t of activeTroops(side))if(t.mode==='mining'){
@@ -176,7 +181,7 @@ function cssPortrait(id){return PortraitArt.style(id)}
 function hidePanels(){pointer.preview=null;if(selection)selection.mode=null;selection=null;drawer=false;$('drawer').classList.remove('open');$('modal').classList.remove('open');popup='';selectedTag=null}function showDrawer(){if(!canManageField())return;hidePanels();drawer=true;selection=null;uiSound('open');$('drawer').classList.add('open');renderDrawer()}
 let lastSlots='';
 function canManageField(){
-  return !!state && !state.pause && (state.phase==='command'||state.phase==='action');
+  return !!state && !state.pause && !state.settlingCommand && (state.phase==='command'||state.phase==='action');
 }
 function isBaseCell(side,t){
   return t && valid(t.x,t.y) && border(state.site[side]).some(p=>dist(p,t)===0);
@@ -698,6 +703,7 @@ function scheduleAlliedMoves(fleet){
 }
 const eliteMovePace=2;
 function phaseAction(){
+  state.settlingCommand=false;
   state.phase='action';state.left=CFG.action;state.time=0;state.ready=[false,false];
   for(const e of state.events)if(e.type==='carrier'){
     const from=state.site[e.side],delta=(e.site-from+6)%4-2;
@@ -733,6 +739,10 @@ function phaseAction(){
   // A guard stance does not extend finite orders; guard-only rounds last ten seconds.
   const queued=state.captains.filter(cp=>cp.live).map(cp=>cp.commands||[]);
   const onlyGuard=queued.some(keys=>keys.includes('guard'))&&queued.every(keys=>keys.every(key=>key==='guard'));
+  // Keep a short, predictable window for reactive skills on moving or
+  // attacking turns. Never delay an empty turn or add time between orders.
+  const reactive=state.captains.some(cp=>cp.live&&(cp.route.length||cp.order?.kind==='attack'));
+  state.responseWindow=reactive?SKILL_RESPONSE_SECONDS:0;
   state.actionMinimum=onlyGuard?volleyWindow:0;
   state.actionBudget=Math.max(volleyWindow,...state.captains.filter(cp=>cp.live).map(cp=>(cp.commands||[]).reduce((sum,key)=>sum+(key==='move'?3:key==='attack'?volleyWindow:key==='guard'||key==='withdraw'?0:Math.max(0,FieldAbilities.skillFor(cp,key.slice(6))?.castTime||0)+BATTLE_STEP)+2*BATTLE_STEP,0)));
   state.actionDeadline=Math.max(CFG.actionSafety,state.actionBudget+5);state.left=state.actionBudget;
@@ -933,6 +943,7 @@ function end(){
     state.winner=state.carrierHP.every(hp=>hp<=0)?2:state.carrierHP[0]<=0?1:0;
     state.endReason=state.winner===2?'both-carriers-lost':'carrier-destroyed';
   }
+  state.settlingCommand=false;
   state.phase='ended';
   resultStarted=performance.now();
   if(state.carrierHP.some(hp=>hp<=0))audio('sinking');
@@ -1011,7 +1022,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -1029,6 +1040,9 @@ function troopStep(t,dt,eliteHits,hits,workers){
     if(returning){
       if(t.carry>0){
         state.deliveryCues.push({at:state.elapsed,x:t.x,y:t.y,lane:t.lane,amount:t.carry});
+        // A route change during the return leg must not reattribute this load.
+        if(t.cargoOrigin===0)state.richDeposits[t.side]+=t.carry;
+        t.cargoOrigin=null;
         state.deposits[t.side]+=t.carry;state.corium[t.side]+=t.carry;t.unloadedAt=state.elapsed;
         const recovered=Math.min(t.maxhp-t.hp,t.maxhp*state.economy.deliveryHealPercent/100);
         if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
@@ -1192,6 +1206,7 @@ const particlePalette={
   mine:['#fbd6ff','#d797fa','#bc69cf'],cash:['#e9b5ff','#fff1cf'],withdraw:['#cce5e8','#8fafc3']
 };
 function vfx(type,x,y,side=0,lane){
+  if(state?.settlingCommand)return;
   if(globalThis.CORIUM_VIEW?.particles===false)return;
   const tones=particlePalette[type]||(side?['#ffac7e','#ffe9ac']:['#84e5db','#e6fbdb']);
   const lean=globalThis.CORIUM_VIEW?.quality==='low'||globalThis.CORIUM_VIEW?.reduceMotion;
@@ -1361,6 +1376,7 @@ function finishCommand(cp){
   cp.commandTransition=to?{from,to,at:state.elapsed}:null;
 }
 function eliteActionsPending(){
+  if(state.time+1e-8<(state.responseWindow||0)&&state.captains.some(cp=>cp.live))return true;
   if(state.time+1e-8<(state.actionMinimum||0)&&state.captains.some(cp=>cp.live&&cp.order?.kind==='guard'))return true;
   return state.castQueue.some(r=>r.unit.live)||state.captains.some(cp=>cp.live&&cp.exchangeLeader&&
     (cp.motion.status!=='done'||state.elapsed+1e-8<cp.stepAt+cp.stepDuration))||state.captains.some(cp=>cp.live&&currentCommand(cp)&&currentCommand(cp)!=='guard');
@@ -1559,7 +1575,17 @@ function advanceMotionCues(){
   }
   if(state.boarders.length)state.boarders=state.boarders.filter(u=>state.elapsed-u.boardAt<1.04);
 }
-function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);state.elapsed+=dt;state.left-=dt;state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
+// A headless caller can finish settlement in one call. The live player
+// limits work per frame. No extra step may spill into the next phase.
+function tick(dt,limit=CFG.command/BATTLE_STEP){
+  if(!state||state.pause||state.winner!==null||!(dt>0))return;
+  battleStep(dt);
+  for(let n=1;n<limit&&state.settlingCommand&&state.phase==='command'&&!state.pause&&state.winner===null;n++){
+    state.compressedSeconds=(state.compressedSeconds||0)+BATTLE_STEP;
+    battleStep(BATTLE_STEP);
+  }
+}
+function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min(dt,BATTLE_STEP);state.elapsed+=dt;state.left-=dt;state.fallen=state.fallen.filter(body=>state.elapsed-body.at<body.duration);
   advanceMotionCues();
   for(const [unit,cue] of state.damageCues)if(state.elapsed-cue.at>=.58)state.damageCues.delete(unit);
   const hits=[],eliteHits=new Map();
@@ -1589,7 +1615,12 @@ function tick(dt){if(!state||state.winner!==null||state.pause)return;dt=Math.min
   resolveQueuedWithdrawals();
   if(state.phase==='command'){
     if(state.left<26&&!state.ready[1])AIplan();
-    if((state.ready[0]&&state.ready[1])||state.left<=0)phaseAction();
+    if(state.left<=1e-8)phaseAction();
+    else if(state.ready[0]&&state.ready[1]&&!state.settlingCommand){
+      state.settlingCommand=true;
+      if(drawer||popup==='carrier'||selection?.mode)hidePanels();
+      updateHUD();
+    }
   }else if(state.phase==='action'&&(state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
     for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
@@ -1687,7 +1718,7 @@ function frame(now) {
     frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
-      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
+      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP,COMMAND_PLAYBACK);
       globalThis.PresentationBridge?.sync(state,stage);
       if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
       if(state.winner!==null){frameRemainder=0;break}
