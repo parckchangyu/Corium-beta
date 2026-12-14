@@ -1,0 +1,26 @@
+// Only the BETA builder includes the account panel and local what-if worker.
+// No service role, administrator credential or research dataset is bundled.
+import {readFile,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {driveMatch,seeded} from '../sim.mjs';
+export async function installPortal(root,version){
+  const local=name=>readFile(new URL(name,import.meta.url),'utf8');
+  const read=name=>readFile(join(root,name),'utf8');
+  const write=(name,text)=>writeFile(join(root,name),text);
+  const html=(await read('index.html')).replace(/<link rel="stylesheet" href="\.\/beta-portal\.css[^"]*">/,'').replace(/<script src="\.\/beta-portal\.js[^"]*"><\/script>/,'');
+  const factions=Array.from(html.matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g),m=>m[1]);
+  if(factions.length<5)throw Error('Missing registry');
+  const files=['territos/captains.js',...factions,'territos/v17/season.js','territos/v17/environment.js',
+    'territos/v17/combat-art.js','territos/battle-v15.js'];
+  const worker=`const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},addEventListener(){}};
+  const document={getElementById:()=>element},window={};
+  function renderMenu(){} function updateHUD(){} function uiSound(){}
+  ${seeded}
+  ${driveMatch}\n`+(await Promise.all(files.map(read))).join('\n;\n')+'\n;\n'+await local('study-worker.js');
+  await write('campaign-study.js',worker);
+  await write('beta-portal.css',await local('portal.css'));
+  const endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  await write('beta-portal.js',(await local('portal.js')).replace('__BUILD__',version).replace('__ENDPOINT__',endpoint));
+  await write('index.html',html.replace('</head>','<link rel="stylesheet" href="./beta-portal.css?v='+version+'"></head>')
+    .replace('</body>','<script src="./beta-portal.js?v='+version+'"></script></body>'));
+}
