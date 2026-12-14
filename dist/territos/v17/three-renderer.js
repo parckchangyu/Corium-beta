@@ -809,6 +809,7 @@ globalThis.CoriumThree=(()=>{
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
       if(row.appearance){row.body.scale.setScalar(1);row.body.rotation.z=0;row.appearance=null}
       if(exit){
+        row.mineClock=null;
         updateModelSelection(row,false,u.side);
         if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side),t=smooth(clamp((time-exit.at)/.58));q.x+=(h.wx-3.5-q.x)*t;q.z+=(h.wy-3.5-q.z)*t;q.y+=Math.sin(t*Math.PI)*.15;}
         if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
@@ -852,7 +853,8 @@ globalThis.CoriumThree=(()=>{
       // promotion. Release only for an actual movement or attack after launch.
       if(fieldElite&&heading&&!launch&&(p.moving||strike||windup))heading.released=true;
       if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
-      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const dx=aim.x-(p.moving?p.x:u.x),dz=aim.y-(p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
+      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const mining=troop&&!firing&&u.mode==='mining';
+        const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
       row.faced=true;
@@ -1064,6 +1066,7 @@ globalThis.CoriumThree=(()=>{
       const h=big?(j===0?.77:j<5?.48+.09*artRand(seed,j):.25+.07*artRand(seed,j)):(j===0?.35:.17+.07*artRand(seed,j));
       const w=big?(j===0?.15:j<5?.10:.065):(j===0?.09:.055);
       const o=part(g,cg,cm,Math.cos(a)*r,big?.10:.065,Math.sin(a)*r,w,h,w*.92);
+      o.userData.vein=true;
       o.rotation.set(Math.sin(a)*(j===0?.06:.24),a,Math.cos(a)*(j===0?.06:.22));
     }
     if(big){
@@ -1153,7 +1156,8 @@ globalThis.CoriumThree=(()=>{
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
-    const paint={point,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
+    const paint={point,lanePoint,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
@@ -1181,6 +1185,10 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    for(const [u,row] of i.actorsByUnit)if(row.mineClock){
+      const tile=current.mines?.[u.mine];
+      row.mineClock.vein=tile&&i.props.getObjectByName('mine:'+tile[0]+','+tile[1]);
+    }
     i.skillObjects.draw(current,time,paint,i.actorsByUnit);
     if(current.skillCues?.length||current.passiveCues?.length){
       for(const c of current.skillCues||[]){
@@ -1198,9 +1206,10 @@ globalThis.CoriumThree=(()=>{
       if(u.hp<=0)continue;
       const chip=(time-(u.chippedAt??-10))/.27,unload=(time-(u.unloadedAt??-10))/.42;
       if(chip>=0&&chip<1&&current.mines?.[u.mine]&&!e.reduced&&paint.particles){
-        const [x,y]=current.mines[u.mine],face=point(x,y,.23);
-        const worker=i.actorsByUnit.get(u)?.g.position;
-        if(worker){face.x+=(worker.x-face.x)*.41;face.z+=(worker.z-face.z)*.41}
+        const [x,y]=current.mines[u.mine],worker=i.actorsByUnit.get(u);
+        // Freeze the chip origin when struck, including the last stroke before hauling.
+        const face=worker?.oreMark?.mine===u.mine&&worker.oreMark.at===u.chippedAt
+          ?worker.oreMark.point:point(x,y,.23);
         for(let n=0;n<5;n++){
           const a=n*2.4+(u.variant||0),q=face.clone();
           q.x+=Math.cos(a)*chip*.26;q.z+=Math.sin(a)*chip*.26;q.y+=Math.sin(chip*Math.PI)*(.11+.037*n);

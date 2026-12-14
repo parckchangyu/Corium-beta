@@ -340,23 +340,47 @@ export function finishMotion(id,plan,motion,t,now){
    return;
  }
  if(d?.attack){
-   const rush=d.prep?0:beat(-.05,.105,.36),settle=d.prep?0:beat(.21,.5,.95);
-   const force=(plan.name==='critical'?1.5:1)*(.72+carry*.4);
-   const resist=d.shot?-1:1,coil=d.prep?beat(.05,.57,.99):0;
-   body(force*(resist*7*rush-6*coil+4*settle),hand*(5*coil-4*settle)*carry,5*bias*(rush-settle));
+   const [apex,base,turn,bank,step,brake]=[
+     [.43, 3,  9, -3,  3,.39],
+     [.58,14,-14,  9, -5,.54],
+     [.31, 8, 18, -7,  5,.33],
+     [.63,11, -8, -9,  8,.64]
+   ][d.i];
+   const rush=d.prep?0:beat(-.12,.056,.29),settle=d.prep?0:beat(.13,brake,.985);
+   const force=(plan.name==='critical'?1.36:1)*(.72+carry*.4);
+   const resist=d.shot?-1:1,coil=d.prep?beat(0,apex,1):0;
+   const reach=d.drive,twist=hand*turn*(coil-.47*reach-.81*settle);
+   body(force*(resist*(7*rush+2*reach)-6*coil+4*settle),
+     twist*(d.shot?.46:1),hand*bank*(coil+.63*reach-.62*settle));
    add('head',3*settle,-hand*2*rush);
-   legs((4*coil+6*settle+3*rush)*weight,3*coil-2*settle,1.4*settle);
-   shift(.008*hand*(coil-settle),.016*resist*rush-.014*settle);
+   const sink=base*(coil+(d.i===2?.04:.63)*reach+.57*settle);
+   legs(sink*(.68+.32*weight),step*(coil+.41*reach-.86*settle),3*coil+2*settle);
+   shift(.003*hand*bank*(coil+reach-settle),
+     .0025*step*(reach-coil)+.021*resist*rush-.032*settle);
    return;
  }
  const phase=2*Math.PI*t;
  switch(plan.name){
  case 'idle':{
-   const breath=Math.sin(now*(2.07+peak*.8)+arc),glance=Math.sin(now*(.67+peak)+rise);
-   body(1.6*breath,3*bias*glance,1.8*glance*carry);
-   add('head',1.6*breath,6*glance**3,-glance*1.5);
-   legs(1.7*weight*(1-breath),0);
-   shift(.008*glance*carry,.003*breath);break;
+   if(!plan.rest)break;
+   const {air,late,drift,look,core,lens}=plan.rest;
+   if(id[0]==='M'){
+     // Index, hold, return. No breathing or soft tissue expansion.
+     body(-1.3*core,4*look,0);
+     add('head',-3*core+2*lens,13*look,0);
+     add(hand<0?'left_forearm':'right_forearm',-4*lens);
+     break;
+   }
+   const breath=2*air-1,lag=2*late-1;
+   body(-3.1*breath,3*bias*drift,1.8*drift*carry);
+   add('head',.86*lag+1.2*look,11*look,-look*1.5);
+   legs(1.9*weight*(1-breath),0);
+   for(const side of [-1,1]){
+     const l=side<0?'right_':'left_';
+     add(l+'upper_arm',1.9*lag,side*.8*lag,side*1.7*lag);
+     add(l+'forearm',-2.1*lag+side*1.3*look);
+   }
+   shift(.012*drift*carry,.005*breath);break;
  }
  case 'walk':{
    const step=Math.sin(phase),lift=1-Math.cos(phase*2);
@@ -366,6 +390,14 @@ export function finishMotion(id,plan,motion,t,now){
      add(l+'thigh',-8*swing);add(l+'shin',12*late);
      add(l+'foot',8*swing-12*late-6*s*Math.cos(phase),s*2*swing);
    }
+   const spring=Math.sin(phase-.62),stamp=Math.max(0,-Math.cos(2*phase-.29));
+   add('head',-1.7*stamp*weight,-2*spring);
+   add('chest',1.9*stamp*weight,-2*spring*carry);
+   for(const sign of [-1,1]){
+     const l=sign>0?'left_':'right_';
+     add(l+'forearm',sign*3.1*spring*carry);
+     add(l+'hand',-sign*2.7*Math.sin(phase-.91));
+   }
    shift(.016*step,.005*lift);break;
  }
  case 'deploy':{
@@ -374,7 +406,12 @@ export function finishMotion(id,plan,motion,t,now){
    add('head',-6*follow,7*bias*follow);break;
  }
  case 'hit':{
-   const hit=beat(-.12,.11,.39),brace=beat(.17,.39,.88),snap=beat(.34,.64,.99);
+   const hit=beat(-.079,.096,.38),brace=beat(.12,.43,.79),snap=beat(.37,.72,.995);
+   for(const s of [-1,1]){
+     const l=s>0?'left_':'right_';
+     add(l+'upper_arm',9*hit-5*brace,0,s*(8*hit-5*snap));
+     add(l+'forearm',-13*brace+6*snap);
+   }
    body(-10*hit+13*brace-3*snap,hand*(10*hit-4*brace),6*bias*hit,.34);
    add('head',-9*hit+7*brace,4*hand*hit);
    legs((13*brace+6*hit)/Math.max(.7,weight),5*hit,3*brace);

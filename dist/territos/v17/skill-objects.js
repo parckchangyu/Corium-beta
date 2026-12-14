@@ -1,3 +1,4 @@
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js';
 import {fitting} from './armament.js';
 import {stageArrivals} from './deployment.js';
 export {flight} from './deployment.js';
@@ -49,6 +50,7 @@ function atmosphere(T,name){
 // Geometry and instance buffers belong to this view (field or skill theatre).
 export function createSkillObjects(T,group){
   const meshes=new Map(),maps=new Map(),tmp=new T.Object3D(),seen=new WeakMap(),returns=new Set();
+  const ray=new T.Raycaster();
   function put(name,p,size=1,yaw=0,pitch=0,roll=0){
     if(!size)return;
     let m=meshes.get(name);
@@ -85,6 +87,15 @@ export function createSkillObjects(T,group){
       for(const m of meshes.values())m.count=0;
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);
+      if(!paint.reduced&&actors)for(const [unit,row] of actors){
+        if(!row.g?.visible||unit.live===false||unit.hp<=0)continue;
+        const info=row.g.userData.unitArt;
+        if(row.mineClock?.vein&&unit.mode==='mining'&&
+            (row.monarch?!crewReaction(unit,time,false):info.motion==='mine'))
+          extract(unit,row,time,paint,put,ray);
+        else if(row.monarch||info.motion==='idle'&&info.motionPolish?.phase==='idle'&&info.id?.startsWith('M'))
+          standby(unit,row,time,put);
+      }
       for(const m of meshes.values()){
         m.visible=m.count>0;
         if(m.visible){
@@ -102,6 +113,100 @@ const {sin,cos,PI}=Math,TAU=2*PI,clamp=x=>Math.max(0,Math.min(x,1));
 const ease=t=>1-(1-clamp(t))**3, smooth=t=>clamp(t)**2*(3-2*clamp(t));
 const ice=0x81eaff,amber=0xffbd4a,jade=0x91ffbf,red=0xff6040;
 const sidePair=[-1,1],valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
+// Locate surface points in bind space once per shared mesh. Sampling the
+// actual deformed vertices keeps the tiny lights depth-tested against armour.
+const lamps=new WeakMap();
+function standby(u,row,t,put){
+  const {g,body,monarch}=row,id=g.userData.unitArt.id;
+  if(monarch&&!row.vanes)return;
+  const {core,lens}=restCycle(id,u,t);
+  const glow=(pos,r,f,hue)=>{
+    if(f<.01)return;
+    put(hue,pos,[r,r*.85,f*.68]);
+    put(hue,pos,[r*.67,r*.18,f]);
+  };
+  if(monarch){
+    const loc=(x,y,z)=>body.localToWorld(g.position.clone().set(x,y,z));
+    glow(loc(0,.19,.149),.093,.24+core,'gilt');
+    for(const {fin,s} of row.vanes)glow(fin.localToWorld(g.position.clone().set(s*.026,.04,0)),.056,lens,'frost');
+    return;
+  }
+  const mesh=row.external?.polish?.feet[0]?.mesh;
+  if(!mesh)return;
+  const geo=mesh.geometry;
+  let slots=lamps.get(geo);
+  if(!slots){
+    const {position:p,skinWeight:w,skinIndex:b}=geo.attributes;
+    const bones=mesh.skeleton.bones;
+    slots=[[.724,1,'chest'],[.895,1,'head'],[.709,-1,'chest']].map(([h,side,key])=>{
+      let index=-1,best=Infinity;
+      for(let j=0;j<p.count;j++){
+        const x=p.getX(j),y=p.getY(j)-h,z=p.getZ(j)*side;
+        if(z<.036||z>.26||Math.abs(x)>.065||Math.abs(y)>.1)continue;
+        const cost=2*x*x+y*y-.025*z;
+        if(cost>=best)continue;
+        for(let k=4*j;k<4*j+4;k++)if(w.array[k]>.51&&bones[b.array[k]].name===key){
+          best=cost;index=j;break;
+        }
+      }
+      return index;
+    });
+    lamps.set(geo,slots);
+  }
+  slots.forEach((index,i)=>{
+    if(index<0)return;
+    const v=mesh.getVertexPosition(index,g.position.clone());
+    v.z+=(i===2?-1:1)*.012;
+    glow(mesh.localToWorld(v),i===1?.113:.143,i===1?lens:.09+.91*core,i===1?'frost':'gilt');
+  });
+}
+
+// Solve the nearest visible crystal face, not a fixed fraction of a grid cell.
+// Each worker has its own ray, even when multiple lanes share the same tile.
+function extract(u,row,time,paint,put,ray){
+  const {mineClock:clock,g,monarch}=row,ore=clock.vein;
+  const socket=monarch?row.body.localToWorld(g.position.clone().set(0,.19,.145)):
+    row.external?.joints?.get('right_hand')?.getWorldPosition(g.position.clone());
+  if(!socket)return;
+  const {i,phase,draw,hit,pull}=mineBeat(u,time,clock);
+  const big=ore.userData.mineTier==='large';
+  const centre=ore.getWorldPosition(g.position.clone());
+  centre.y+=big?.32:.19;
+  const axis=centre.clone().sub(socket).normalize(),side=axis.clone().set(axis.z,0,-axis.x).normalize();
+  const lane=((u.variant||0)%3-1)*(big?.061:.024);
+  centre.addScaledVector(side,lane);centre.y+=[0,-.025,.042,.019][i];
+  ore.updateWorldMatrix(true,true);
+  ray.set(socket,centre.clone().sub(socket).normalize());
+  const face=ray.intersectObjects(ore.children.filter(o=>o.userData.vein),false)[0]?.point;
+  if(!face)return;
+  if(!row.oreMark||row.oreMark.at!==u.chippedAt||row.oreMark.mine!==u.mine)
+    row.oreMark={point:face.clone(),at:u.chippedAt,mine:u.mine};
+  const id=g.userData.unitArt.id;
+  const [head,hue,spin]=monarch?['oreCrown','gilt',7]:id==='T-astra'?['oreLeaf','pollen',-2]:
+    id==='T-black_comet'?['oreJaw','sunburst',0]:['oreAuger','frost',24];
+  const range=face.distanceTo(socket),base=Math.min(.8,.265/Math.max(.01,range));
+  const tip=socket.clone().lerp(face,base+(1-base)*hit);
+  tip.addScaledVector(side,([-.079,.096,.012,-.107][i]*draw+.055*pull)*(1-hit));
+  tip.y+=(draw*[.138,.052,.216,.085][i]-.046*pull)*(1-hit);
+  const dir=tip.clone().sub(socket),len=dir.length();
+  if(len<.01)return;
+  dir.normalize();
+  const yaw=Math.atan2(dir.x,dir.z),pitch=-Math.asin(Math.max(-1,Math.min(1,dir.y)));
+  const s=Math.min(1,len/.255);
+  put('oreCuff',socket,s,yaw,pitch);
+  put('oreSlide',socket.clone().addScaledVector(dir,.095*s),[s,s,len-.173*s],yaw,pitch);
+  put(head,tip,s,yaw,pitch,spin*clock.cycles);
+  const age=phase-clock.contact;
+  if(paint.particles){
+    const lamp=tip.clone().addScaledVector(dir,-.109*s);
+    put(hue,lamp,[.074,.073,.25+.47*draw]);
+  }
+  if(age>=0&&age<.18&&paint.particles){
+    const f=1-smooth(age/.18);
+    put(hue,tip,[.235,.205,f]);put(hue,tip,[.314,.046,f]);
+    if(age<.07)put('veil',tip,[.15,.115,.43*f]);
+  }
+}
 function offset(p,x,y,z){const q=p.clone();q.x+=x;q.y+=y;q.z+=z;return q}
 const lift=(p,y)=>offset(p,0,y,0),radial=(p,a,r,h)=>offset(p,sin(a)*r,h,cos(a)*r);
 const around=(n,fn)=>{for(let j=0;j<n;j++)fn(j*TAU/n,j)};
@@ -184,6 +289,19 @@ export function stageSkills(state,time,paint,actors,put,seen){
       });
     }
     if(detail){
+      // Lit dust lifts at the expanding rim. The last fragments cool and
+      // settle well after the flash instead of popping out with the core.
+      const front=ease(t/.62),warm=1-smooth((t-.07)/.67);
+      if(warm>0)put(hue,lift(p,.068),[r*(.66+.77*front),.18*r,warm*.63]);
+      around(8,(a,j)=>{
+        const k=clamp((t-j*.012)/(.75+.045*(j%4)));
+        if(k<=0||k>=1)return;
+        const h=sin(PI*k),at=radial(p,a+.16*k,r*(.16+(.59+.17*sin(j*4))*ease(k)),.048+r*(.19+.071*(j%5))*h);
+        const s=(1-k*k)*r;
+        put(hue,at,[.082*s,.146*s,.71*(1-k)]);
+        put('soot',at,.036*s,a+8*k,5*k);
+        if(k>.52)put('ash',lift(at,.044),[.143*r,.16*r,.33*h]);
+      });
       const peels=1-smooth(t/.67);
       if(peels>0)around(7,(a,j)=>{
         const k=.76+.23*sin(j*13);
@@ -404,6 +522,13 @@ export function stageSkills(state,time,paint,actors,put,seen){
       else if(c.id==='FB01')put('hook',hand,.68*ease(v*3),0,.89);
       const hue=({U:'frost',B:'sunburst',A:'pollen',M:'gilt'})[c.id[1]]||'frost';
       shine(hue,hand,.166*ease(v*2),v*.78);
+      if(detail&&v>.18){
+        const gather=clamp((v-.18)/.82);
+        around(3,(a,j)=>{
+          const s=sin(PI*gather),orb=radial(hand,a+2.4*gather,.17*(1-gather),(.092+j*.014)*s);
+          shine(hue,orb,.064*s,.83*s);
+        });
+      }
       continue;
     }
     const p=floor(c);
@@ -428,6 +553,14 @@ export function stageSkills(state,time,paint,actors,put,seen){
     const src=valid(c.src)?floor(c.src):p,end=valid(c.arrival)?floor(c.arrival):p;
     const yaw=Math.atan2(p.x-src.x,p.z-src.z),t=clamp(age/.53),q=ease(t);
     const f=motion?smooth(age/.28):1;
+    if(detail&&age<.225){
+      const arm=grip(caster(c),c.id!=='FB01');
+      if(arm){
+        const hue=({U:'frost',B:'sunburst',A:'pollen',M:'gilt'})[c.id[1]]||'frost';
+        const open=ease(age/.225);
+        shine(hue,arm,.174+.122*open,.79*(1-open));
+      }
+    }
     switch(c.id){
     case 'C01':
       if(t===1)break;

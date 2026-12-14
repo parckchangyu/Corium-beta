@@ -61,24 +61,33 @@ const accents={
  A11:[-.049,-.179,.079]
 };
 const origins=new WeakMap();
-function snapshot(sh,source,row,score){
+function snapshot(sh,source,row,target){
  const cache=origins.get(sh);if(cache)return cache;
  const rig=row?.external?.polish;
  const variant=Math.max(0,rig?.memory.index??0),fit=fitting(sh.eliteId,variant);
  const hand=rig?.nodes.get(fit.hand<0?'right_hand':'left_hand');
  const tip=accents[sh.eliteId];
  const p=hand&&tip?hand.localToWorld(source.clone().set(tip[0]*(fit.family==='dual'?-fit.hand:1),tip[1],tip[2])):hand?.getWorldPosition(source.clone());
- const start=p&&p.distanceTo(source)<(tip?1.12:.76)?p:source;
- const rec={start,variant,fit};
+ const tolerance=sh.kind==='근접'?1.22:tip?1.12:.76;
+ const start=p&&p.distanceTo(source)<tolerance?p:source;
+ const other=fit.family==='twin'&&rig?.nodes.get(fit.hand<0?'left_hand':'right_hand');
+ const second=other?other.getWorldPosition(source.clone()):start;
+ // Resolve the leading edge once. Preserve the original lane, including grazes.
+ const near=sh.targetLane!=null?.089:.15;
+ const contact=target.clone(),angle=Math.atan2(target.z-source.z,target.x-source.x);
+ contact.x-=Math.cos(angle)*near;contact.z-=Math.sin(angle)*near;
+ contact.y+=[.035,-.071,.085,-.024][variant];
+ const rec={start,variant,fit,second,contact};
  origins.set(sh,rec);return rec;
 }
 const clamp=t=>Math.min(1,Math.max(0,t));
-export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}){
+export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particles,reduced}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
- const a=point(sh.x,sh.y,.46),b=point(sh.tx,sh.ty,.42);
- if(reduced||!particles){pulse(b,score.tint,.18,.60*(1-t),true);return true}
- const {start,variant,fit}=snapshot(sh,a,row,score);
+ const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
+   lanePoint(sh.tx,sh.ty,sh.targetLane):point(sh.tx,sh.ty,.467);
+ if(reduced||!particles){pulse(target,score.tint,.18,.60*(1-t),true);return true}
+ const {start,variant,fit,second,contact:b}=snapshot(sh,a,row,target);
  const {arc,rise,style,carry}=score;
  const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;
  const scale=(heavy?1.27:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
@@ -88,6 +97,12 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
  const seg=(p,q,w,col=accent,alpha=fade)=>ribbon(f=>p.clone().lerp(q,f),w,col,alpha);
  const wave=f=>Math.sin(Math.PI*f),out=1-(1-t)**3;
  const thick=.088*scale*(1-.64*t);
+ // A very brief compression, followed by separating streaks. One event.
+ if(t<.33){
+   const bright=(1-t/.33)**2*(sh.result==='graze'?.53:1);
+   spark(b,0xfff6da,.092*scale*bright,.92*bright);
+   seg(offset(b,0,-.13*bright,-.07*flip),offset(b,0,.13*bright,.07*flip),.047*scale,accent,bright);
+ }
  if(sh.kind==='근접'){
    if(fit.thrust){
      const tip=offset(b,.10+out*.17,lateral*.037,up*.073);
@@ -98,23 +113,26 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
      const front=offset(b,.05,0,-.24*out);
      ribbon(f=>{
        const v=(1-f)*(1-out);
-       return offset(front,-.33*v,.24*flip*v,.73*v-.15*v*v);
+       return offset(front.clone().lerp(start,v),0,.16*flip*wave(v),.34*wave(v));
      },thick*1.55,accent,fade);
      for(const s of [-1,1])ribbon(f=>offset(front,.24*f,s*(.06+.34*f)*out,.11*wave(f)-.083*f),thick*.52,accent,fade);
    }else if(fit.family==='shield'||fit.family==='fist'){
      const d=fit.family==='shield'?.44:.25;
-     const front=offset(b,-.22+.35*out,lateral*.12,.045);
+     const front=offset(b,-.026+.135*out,lateral*.061,.006);
      ribbon(f=>offset(front,-.22*(2*f-1)**2,(2*f-1)*d,(f-.5)*up+.11*wave(f)),thick,accent,fade);
      seg(start.clone().lerp(front,out*.75),front,thick*.69,0xfff5cf);
    }else{
      // Cut plane rotates with the authored swing. Trim from the tail on recovery.
-     const trail=f=>{
-       const u=.69*out+f*(1-.69*out),v=u*2-1;
-       return offset(b,.04-.38*v*v,-.57*lateral*v,(variant===2?.47:variant===3?-.45:.50*up)*v+.14*wave(u)+.04);
+     const trail=(f,origin=start,sign=1)=>{
+       const u=out*.73+f*(1-.73*out),v=wave(u);
+       const bank=[.18,-.16,-.238,.41][variant]*sign;
+       const endpoint=offset(b,.12*out,-.19*flip*out*sign,-.6*bank*out);
+       return offset(origin.clone().lerp(endpoint,u),.073*v,
+         (.19*flip+.17*lateral)*v*sign,(bank+.13*up)*v);
      };
-     ribbon(trail,thick*1.37,accent,fade);
+     ribbon(f=>trail(f),thick*1.37,accent,fade);
      if(fit.family==='twin'){
-       ribbon(f=>offset(trail(f),-.067,.12*flip,(.36-.72*f)*flip),thick*.88,accent,.85*fade);
+       ribbon(f=>trail(f,second,-1),thick*.78,accent,.81*fade);
      }else{
        ribbon(f=>offset(trail(f),-.085,-.08*up,.08*lateral),thick*.37,accent,fade*.58);
      }

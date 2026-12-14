@@ -133,8 +133,11 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
    plan.variant=family+'-'+labels[kind][i];plan.variantIndex=i;
    plan.weight=0;plan.linked=null;
    const e=prep?smooth(t*2.3):1-smooth((t-.38)/.62);
-   const drive=prep?smooth((t-.53)/.47):1-smooth((t-.22)/.57);
-   const kick=prep?0:sin(PI*clamp(t/.57));
+   // Check, low plant, rising beat, committed step. Change the anticipation
+   // and brake independently while keeping the exact same contact time.
+   const start=[.49,.61,.34,.67][i],stop=[.125,.27,.088,.31][i];
+   const drive=prep?smooth((t-start)/(1-start)):1-smooth((t-stop)/[.48,.44,.46,.59][i]);
+   const kick=prep?0:sin(PI*clamp(t/[.39,.55,.34,.64][i]));
    const strong=plan.name==='critical'?1.15:1;
    const load=[.87,1.23,.73,1.08][i]*strong;
    const k=(shot?14:11)*e*load+drive*(shot?1:6),lead=hand*(shot?-1:1);
@@ -225,13 +228,14 @@ export function braceGuard(id,plan,profile,now,still=false){
  const seed=Number(id.slice(1))+id.charCodeAt(0),wide=g==='shield'||g==='heavy'||g==='hammer';
  const lead=g==='shield'||g==='pole'?s:-s;
  const cycle=now*(2*PI/(2.37+.13*(seed%7)))+seed;
- const breath=still?0:sin(cycle),sway=still?0:sin(.53*cycle+.5);
+ const breath=still||id[0]==='M'?0:sin(cycle),sway=still?0:sin(.53*cycle+.5);
  const look=still?0:Math.tanh(2.3*sin(.74*cycle))*smooth(1.3*Math.abs(sin(.74*cycle)));
  const hit=plan.name==='hit',strike=plan.name==='attack'||plan.name==='critical';
  const effort=strike?plan.delivery.drive:0;
  const flinch=hit?1-smooth(plan.t/.23):0;
+ const returnBeat=hit?sin(PI*clamp((plan.t-.06)/.19)):0;
  const keep=1-.40*effort,headTurn=look*(g==='shield'?10:15);
- const depth=(wide?.157:g==='pole'?.139:.147)+.004*((seed%3)-1)-.005*breath-.043*effort+.012*flinch;
+ const depth=(wide?.157:g==='pole'?.139:.147)+.004*((seed%3)-1)-.005*breath-.043*effort+.012*flinch+.009*returnBeat;
  const lean=(wide?33:ranged.has(g)?30:36)+profile.guard[0]*.24+breath*1.4;
  const turn=(g==='shield'?-s*17:s*19)+profile.guard[1]*.28+2*sway;
  const tilt=lead*4+profile.guard[2]*.23+1.3*sway;
@@ -240,8 +244,8 @@ export function braceGuard(id,plan,profile,now,still=false){
    const a=offsets[k]||[0,0,0],w=strike?.71*effort:flinch;
    offsets[k]=[x*keep+a[0]*w,y*keep+a[1]*w,z*keep+a[2]*w];
  }
- base('pelvis',lean*.31,turn*.34,tilt*.22);
- base('chest',lean*.69,turn*.66,tilt*.78);
+ base('pelvis',lean*.31+3*returnBeat,turn*.34,tilt*.22);
+ base('chest',lean*.69,turn*.66,tilt*.78+2.5*lead*returnBeat);
  base('head',-lean*.89+1.1*breath,-turn*.88+headTurn,-tilt*.84);
  plan.weight=0;plan.linked=null;
  plan.shift=[lead*.014+.009*sway,-.053+.036*effort-.015*flinch];
@@ -346,7 +350,7 @@ export function deliver(T,r,v){
  }
  if(v.e<=0)return;
  const {family:g,hand:s,pitch,yaw,i,t,e,drive:d,kick:k}=v;
- const h=[0,-.072,.035,-.032][i],turn=i%2?-1:1;
+ const h=v.attack?[.012,-.102,.091,-.029][i]:0,turn=i%2?-1:1;
  const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,[x,y,z],p,a,bank,clamp(e*w));
  const ready=()=>hold(-s,-s*.134,.145,.173,-52,9*s,0,v.skill?.37:.91);
  // The prop follows its fitted wrist. Leave the other hand free to cue a
@@ -402,8 +406,10 @@ export function deliver(T,r,v){
      else ready();
    }else hold(-s,-s*.008,y-.046,reach+.102,-76,-21*s,s*22,v.skill&&!v.aim?.52:1);
  }else if(g==='shield'){
-   hold(s,s*(.17-.097*d),.065+h+.053*d,.157+.215*d,pitch+3-6*d,yaw+3*turn,turn*4);
-   ready();
+   const pivot=v.attack?[0,.065,-.043,.04][i]:0;
+   hold(s,s*(.17-.097*d+pivot),.065+h+.053*d,.157+.215*d,pitch+3-6*d-46*h,yaw+3*turn,turn*4);
+   if(v.attack)hold(-s,-s*(.138+.092*d),.136-h*.7,.187-.122*d,-49+27*d,14*s,5*s);
+   else ready();
  }else if(v.thrust){
    const high=pitch>0,base=high?.079:.053;
    hold(s,s*(.234-.116*d),base+h*.78+.036*d,.091+.283*d,pitch+(high?-1:1)*(tuck?48:18*(1-d))+h*56,yaw-6*s*d,0);
@@ -411,10 +417,11 @@ export function deliver(T,r,v){
    else hold(-s,-s*.03,base+h*.67+.019,.197+.136*d,-76,-24*s,12*s,.83);
  }else if(v.cut||g==='hammer'){
    const wind=1-d,follow=v.prep?0:smooth((t-.01)/.37),lift=g==='hammer'||i===3;
-   const across=lift?.08:turn*(.21*wind-.16*follow);
-   const raise=lift?.26:i===2?-.119:.14;
-   hold(s,s*(.098+across),.115+raise*(wind-follow*.7)+.04*d,.17+.165*d,pitch-raise*198*(wind-follow*.63),yaw+s*turn*(48*wind-37*follow),s*8*turn);
-   if(g==='twin')hold(-s,-s*.221,.11-.065*d,.124+.09*wind,pitch+29,-yaw-17*s,-21*s);
+   const sweep=g==='twin'?1:turn;
+   const across=lift?.06:sweep*(.229*wind-.201*follow);
+   const raise=lift?.26:i===2?-.172:i===1?.055:.143;
+   hold(s,s*(.098+across),.115+raise*(wind-follow*.7)+(.04+h*.69)*d,.17+.165*d,pitch-raise*198*(wind-follow*.63),yaw+s*sweep*(48*wind-37*follow),s*8*sweep);
+   if(g==='twin')hold(-s,-s*(.166+.10*d),.15-.12*d+.092*follow,.083+.17*wind,pitch+29-29*follow,-yaw-17*s,-21*s);
    else ready();
  }else if(g==='bow'){
    hold(s,.089,.221+h,.32,pitch,yaw,turn*8);hold(-s,-.119,.26+h,.07+.16*k,-73,24,12);

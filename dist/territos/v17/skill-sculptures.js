@@ -386,9 +386,52 @@ function arrival(B,key){
 }
 
 
+// Extend only the slider between the fixed cuff and the moving crown.
+// Local +Z points down the tool. Every cutting head ends at z = 0.
+function tooling(B,key){
+  const {box,gem,ring}=B;
+  const band=(z,r,w,c)=>ring([0,0,z],r,w,c,[0,0,0]);
+  if(key==='oreCuff'){
+    box([0,0,.043],[.084,.079,.133],ink);
+    box([0,.032,.04],[.066,.024,.102],steel);
+    for(const x of both)box([x*.042,0,.036],[.012,.067,.078],silver);
+    band(.088,.046,.012,brass);band(.115,.038,.009,silver);
+  }else if(key==='oreSlide'){
+    box([0,0,.5],[.044,.043,1],steel);
+    for(const x of both)box([x*.024,.01,.5],[.012,.017,1],ivory);
+    box([0,.023,.5],[.019,.007,1],ice);
+  }else if(key==='oreAuger'){
+    band(-.128,.049,.014,navy);band(-.108,.041,.01,ice);
+    gem([0,0,-.065],[.046,.046,.065],silver);
+    around(3,a=>{
+      for(let i=0;i<5;i++){
+        const b=a+i*.48,r=.041-i*.006;
+        box([r*sin(b),r*cos(b),-.107+i*.021],[.035,.016,.026],i%2?azure:ivory,[0,.34,-b]);
+      }
+    });
+  }else if(key==='oreJaw'){
+    box([0,0,-.102],[.084,.083,.074],rust);
+    band(-.113,.052,.013,brass);
+    for(const s of both){
+      box([s*.04,0,-.059],[.032,.07,.078],ember,[0,-s*.17,0]);
+      box([s*.031,0,-.021],[.025,.076,.032],silver,[0,-s*.29,0]);
+    }
+    gem([0,0,-.044],[.027,.024,.044],ivory);
+  }else if(key==='oreLeaf'||key==='oreCrown'){
+    const royal=key==='oreCrown';
+    band(-.13,.037,.012,royal?brass:jade);
+    gem([0,0,-.076],[.041,.041,.076],royal?gold:mint);
+    around(royal?4:3,a=>{
+      const chain=[[.032,-.15,.01],[.06,-.093,.018],[.048,-.054,.013],[.015,-.014,.004]];
+      B.branch(chain.map(([r,z,w])=>[sin(a)*r,cos(a)*r,z,w]),[royal?gold:leaf,ivory,royal?brass:jade],5);
+    });
+  }else return false;
+  return true;
+}
+
 export function sculpture(T,key){
   const B=workshop(T);B.T=T;
-  if(!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
+  if(!tooling(B,key)&&!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
     throw Error('Unknown skill mesh '+key);
   return B.finish();
 }

@@ -103,6 +103,16 @@ try:
                 assert back['parts'].get('pack') == 2, back
                 page.screenshot(path=out/'pack-return.png')
             final = page.evaluate('snapshotAt(1.42)')
+            if faction == 'monarch':
+                # The same gold light pool now serves two surfaces per idle
+                # unit (two instances each). No hinge flashes may linger.
+                assert all(a['motion']=='idle' for a in final['rows']), final
+                assert final['parts'].get('gilt')==4*len(final['rows']), final
+                final = page.evaluate("""()=>{
+                    for(const u of state.captains){u.commands=['guard'];u.actionIndex=0}
+                    return snapshotAt(1.42);
+                }""")
+                assert all(a['motion']=='guard' for a in final['rows']), final
             assert not final['parts'].get(prop), (faction, final)
             print(faction, 'deployment ok', flush=True)
 
@@ -116,6 +126,21 @@ try:
               });state.formationDirty=true;state.elapsed+=2;paintFixture()
             }""", group)
             page.wait_for_function('paintFixture().length===5', timeout=120000)
+            idle = page.evaluate("""()=>{
+              const sample=dt=>{
+                state.elapsed+=dt;
+                const actors=paintFixture();
+                return {actors:actors.map(a=>[a.id,a.position,a.motion,a.motionPolish?.signature]),
+                        lamps:CoriumThree.state().skillObjects};
+              };
+              return [sample(.28),sample(.71),sample(.86),sample(.88)];
+            }""")
+            for snapshots in zip(*(frame['actors'] for frame in idle)):
+                assert all(v[:3]==snapshots[0][:3] and v[2]=='idle' for v in snapshots), snapshots
+                assert len({tuple(v[3]) for v in snapshots}) > 1, snapshots
+            if all(i.startswith('M') for i in group):
+                assert any(frame['lamps'].get('gilt') for frame in idle), group
+
             # Place real guard orders. Verify that the pose remains live long
             # after the source clip ends and gives up the tile on cancellation.
             guard = page.evaluate("""()=>{
@@ -186,6 +211,30 @@ try:
         assert len({(a[0],a[2]) for a in results if a[1]=='attack'}) == 320
         assert len({a[1] for a in results if a[1]!='attack'}) == 23
         assert len({(a[0], tuple(a[3])) for a in results if a[1]=='attack'}) == 320
+        # Three lanes on one small vein plus the large one. A hit or a
+        # return order must remove only that worker's extension.
+        for house,part in [('union','oreAuger'),('black_comet','oreJaw'),('astra','oreLeaf'),('monarch','oreCrown')]:
+            page.evaluate("""house=>{
+              state.teams=[house,'union'];state.captains=[];state.skillCues=[];state.castQueue=[];shots.length=0;
+              state.elapsed+=3;state.mines=[[3,3],[2,5],[5,2]];
+              state.troops=Array.from({length:4},(_,j)=>{
+                const x=j===3?4:2,y=j===3?3:4;
+                return {side:0,serial:j,x,y,ix:x,iy:y,lane:j,variant:j,hp:35,maxhp:35,
+                  carry:0,progress:1.64-(j%3)*.12,mode:'mining',mine:j===3?0:1,move:0,hit:0,chippedAt:state.elapsed,workRate:1};
+              });
+              state.formationDirty=true;paintFixture()
+            }""",house)
+            page.wait_for_function("()=>{paintFixture();return CoriumThree.actorInfo().filter(r=>r.visible).length===4}",timeout=25000)
+            parts=page.evaluate("()=>{paintFixture();return CoriumThree.state().skillObjects}")
+            assert not errors, errors
+            page.screenshot(path=out/f'{house}-mine.png')
+            assert parts.get(part)==4 and parts.get('oreSlide')==4
+            fewer=page.evaluate("""()=>{
+               state.troops[0].impact={at:state.elapsed};state.troops[1].mode='back';
+               paintFixture();return CoriumThree.state().skillObjects;
+            }""")
+            assert fewer.get(part)==2 and fewer.get('oreSlide')==2, (house,fewer)
+            print(house, 'mining ok', flush=True)
         assert not errors, errors
         browser.close()
 finally:

@@ -1,6 +1,7 @@
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
+import {restCycle} from './crew-motion.js';
 import {guarding} from './elite-motion-events.js';
 import {fitMotion,deliver,braceGuard} from './armament.js';
 import {stageBody,finishMotion} from './elite-performance.js';
@@ -882,14 +883,19 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    const step=Math.sin(2*Math.PI*progress),rise=Math.abs(step);
    weight=c.stride;set('chest',c.weight*2.6*rise,step*2.4/c.weight,-step*1.4);set('pelvis',0,step*1.6,step);set('head',-2*rise,-step*1.2);
  }else if(name==='idle'){
-   const a=2*Math.PI*progress,b=c.guard;
+   const rest=restCycle(id,u,now),machine=id[0]==='M';
+   // Decouple the breath from the source loop and suppress organic bob
+   // on mechanical rigs. Keep the lead foot and the stance profile.
+   t=0;bodyTime=0;
+   const a=machine?0:(rest.air-.5)*Math.PI,b=c.guard;
    set('chest',b[0]*.36+Math.sin(a)*1.7,b[1]*.26,b[2]*.30);set('head',-b[0]*.20,Math.sin(a+b[1]*.07)*2.5);set('pelvis',b[0]*.12);weight=.75;
 
  }else if(name==='hit'){
    const rx=(u.impact?.sx??u.x)-u.x,rz=(u.impact?.sy??u.y)-u.y;
    const yaw=Number.isFinite(p.yaw)?p.yaw:0,dx=rx*Math.cos(yaw)-rz*Math.sin(yaw),dz=rx*Math.sin(yaw)+rz*Math.cos(yaw),len=Math.hypot(dx,dz)||1;
-   const force=(1-smooth(progress))/Math.sqrt(c.weight);
-   set('chest',-dz/len*9*force,dx/len*4*force,-dx/len*9*force);set('head',-dz/len*5*force,0,-dx/len*4*force);set('pelvis',-dz/len*3*force,0,-dx/len*2*force);weight=.6;blend=.04;
+   const force=(.58+.42*smooth(progress/.087))*(1-smooth((progress-.075)/.53))/Math.sqrt(c.weight);
+   shift=[-.038*force*dx/len,-.038*force*dz/len];
+   set('chest',-dz/len*9*force,dx/len*4*force,dx/len*16*force);set('head',-dz/len*5*force,0,dx/len*7*force);set('pelvis',-dz/len*3*force,0,dx/len*3*force);weight=.6;blend=.04;
  }else if(name==='cast'||name==='skill'||name==='dodge'&&motion.skillId){
    const casting=name==='cast';
    effect=motion.effect||c.skill;
@@ -926,6 +932,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
     ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
    braceGuard(id,plan,c,now);
  }
+ if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
  return plan;
 }
@@ -973,6 +980,8 @@ function floorOf(row,r,planted=false,landing=false){
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
+ // A short, local advance closes the gap between two adjacent models.
+ // Blend it with the pelvis, so an interrupt never teleports the rear foot.
  const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(rewind||options.reduced||options.showcase||options.terminal)r.transition=null;
@@ -998,17 +1007,39 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
      b.quaternion.setFromEuler(r.euler);
    }
  }
+ if(plan.rest&&r.id[0]!=='M'){
+   const {air,late}=plan.rest;
+   const chest=r.nodes.get('chest');
+   chest.position.y+=.011*air;
+   chest.scale.x*=1+.012*air;chest.scale.z*=1+.024*air;
+   for(const l of ['left_','right_'])r.nodes.get(l+'upper_arm').position.y+=.006*late;
+ }
  hip.position.x+=plan.shift[0];hip.position.z+=plan.shift[1];
+ const v=plan.delivery;
+ if(v?.attack&&!v.shot&&!v.brace){
+   const heavy=v.family==='shield'||v.family==='fist';
+   const step=heavy?[.351,.389,.321,.366][v.i]:v.thrust?.105:v.family==='twin'?.247:.188;
+   const reach=v.prep?smooth((v.t-.12)/.88):1-smooth((v.t-.12)/.72);
+   // Limit the visual advance to this tile and keep a trailing leg back.
+   const travel=Math.min(step,.446-plan.shift[1])*reach;
+   hip.position.z+=travel;
+   if(heavy||v.family==='twin'){
+     const trailing=v.hand>0?'right_':'left_';
+     const drive=.65*travel;
+     r.nodes.get(trailing+'thigh').rotateX(drive);
+     r.nodes.get(trailing+'foot').rotateX(-drive);
+   }
+ }
  deliver(T,r,plan.delivery);
  let blend=1;
- if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release')blend=Math.max(.80,blend);
+ if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
    for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.copy(a.q.clone().slerp(b.quaternion,blend));b.position.copy(a.p.clone().lerp(b.position,blend));b.scale.copy(a.s.clone().lerp(b.scale,blend))}
    if(blend>=1)r.transition=null;
  }
  let correction=0;
  if(plan.ground&&Number.isFinite(baseline)){
    const folding=plan.delivery?.fold!=null;
-   const y=floorOf(row,r,r.planted||r.transition?.planted,folding);
+   const y=floorOf(row,r,r.planted||r.transition?.planted||!!v?.attack,folding);
    if(Number.isFinite(y)){
      const travel=folding?.46:.17;
      correction=clamp(baseline-y,-travel,travel);
@@ -1016,6 +1047,12 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    }
  }
  updateWorld(row);
+ const shadow=row.external.shadow;
+ if(shadow){
+   const origin=r.rest.get('pelvis').p;
+   shadow.position.z=.76*(hip.position.z-origin.z);
+   shadow.position.x=.76*(hip.position.x-origin.x);
+ }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
  row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};

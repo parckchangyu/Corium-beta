@@ -34,6 +34,32 @@ export function crewReaction(u,time,reduced){
  }
  return latest&&latest.progress<1?latest:null;
 }
+// Phase from stable identity and battle time. Inhale, suspend, exhale and
+// rest have different lengths. A second, delayed curve carries the shoulders.
+export function restCycle(id,u,time){
+ const seed=(u.serial??u.deployment??0)*.371+(u.side||0)*.527+
+   (parseInt(id.slice(1),10)||id.length)*.618+id.charCodeAt(0)*.139;
+ const loop=x=>x-Math.floor(x);
+ const cycle=time/(3.04+loop(seed*.61)*1.15)+seed;
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+ const breath=f=>ease(f/.36)-ease((f-.412)/.51);
+ const pulse=(t,a,b,c)=>ease((t-a)/(b-a))-ease((t-b)/(c-b));
+ const f=loop(cycle),scan=loop(cycle*.472+seed*.25);
+ const look=(ease((scan-.14)/.083)-ease((scan-.32)/.14))-
+   .61*(ease((scan-.69)/.047)-ease((scan-.79)/.09));
+ return {air:breath(f),late:breath(loop(cycle-.052)),look,
+   drift:Math.sin(2*Math.PI*scan),core:pulse(f,.02,.21,.68),
+   lens:pulse(f,.42,.50,.66)+.57*pulse(f,.71,.755,.85)};
+}
+
+function crewBones(rig){
+ if(!rig.joints){
+   rig.joints=new Map();
+   rig.scene.traverse(n=>{if(n.isBone)rig.joints.set(n.name,n)});
+ }
+ return rig.joints;
+}
+
 export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
  const [tempo,lean,height,depth]=profiles[row.art.u.id];
@@ -58,6 +84,24 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  row.g.userData.unitArt.mineVariant=null;
  if(a.scene&&!reduced&&!terminal&&!reaction){
    if(working)workPose(row,u,time,clock);
+   else if(!p.moving){
+     const {air,late,look,drift}=restCycle(row.art.u.id,u,time);
+     const joints=crewBones(a),b=loaded?.62:1;
+     // Write absolute deltas against a fixed resting frame. A mixer may
+     // skip a key with the same value on consecutive paused frames.
+     const apply=(name,x,y,z)=>{
+       const bone=joints.get(name);if(!bone)return;
+       bone.rotation.set(x*b,y*b,z*b);
+     };
+     apply('chest',.054-.068*air,.039*drift,.014*drift);
+     apply('head',-.046+.044*late,.204*look-.03*drift,-.033*look);
+     for(const side of [-1,1]){
+       const l=side>0?'left_':'right_';
+       apply(l+'upper_arm',-.093-.037*late,.026*look,side*(.052+.042*late));
+       apply(l+'forearm',-.133-.071*late,0,0);
+     }
+     row.body.position.x=.011*drift*b;
+   }
    else if(p.moving){
      const step=t/d.walk*Math.PI*2,cycle=Math.floor(phase*(loaded?.88:1.12)/d.walk);
      const accent=[1,-.4,-1,.7][cycle%4]*Math.sin(step*.5)**2;
@@ -76,6 +120,8 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  row.cargo.rotation.z=moving?.084*Math.sin(beat-.57):0;
  if(moving&&a.scene){
    row.body.rotation.x+=.022*Math.cos(beat-.45);
+   row.cargo.position.y+=.012*(1-Math.cos(beat-.51));
+   row.cargo.rotation.z+=.028*Math.sin(beat*.5-.29);
    row.body.position.x=.019*Math.sin(beat*.5);
  }
  row.cargo.rotation.y=reduced?0:phase*1.7;
@@ -97,10 +143,7 @@ export function mineBeat(u,time,battle){
 }
 function workPose(row,u,time,clock){
  const rig=row.external;
- if(!rig.joints){
-   rig.joints=new Map();
-   rig.scene.traverse(n=>{if(n.isBone)rig.joints.set(n.name,n)});
- }
+ crewBones(rig);
  const {i,draw,hit,pull,phase}=mineBeat(u,time,clock);
  const id=row.art.u.id,drill=id==='T-union',fork=id==='T-astra';
  const [lift,bank,bend]=[[1,-6,16],[.71,10,22],[1.23,5,12],[.88,-13,19]][i];
@@ -129,6 +172,6 @@ function workPose(row,u,time,clock){
  }
  row.g.userData.unitArt.mineVariant=i;
  row.body.position.y=-.39*(1-Math.cos(brace*Math.PI/180));
- row.body.position.z=.062*hit-.024*raise-.044*recoil;
+ row.body.position.z=.103*hit-.024*raise-.054*recoil;
  row.body.position.x=bank*.002*(raise-.82*hit)+.009*pull;
 }

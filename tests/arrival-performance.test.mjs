@@ -4,7 +4,7 @@ import test from 'node:test';
 import {flight,packFlight,stageArrivals,LAND,DOCK} from '../dist/territos/v17/deployment.js';
 import {ROSTER_MOTION,planMotion,motionMemory} from '../dist/territos/v17/union-action-polish.js';
 import {fitting} from '../dist/territos/v17/armament.js';
-import {mineBeat} from '../dist/territos/v17/crew-motion.js';
+import {mineBeat,restCycle} from '../dist/territos/v17/crew-motion.js';
 class Point{
  constructor(x,y,z){Object.assign(this,{x,y,z})}
  clone(){return new Point(this.x,this.y,this.z)}
@@ -122,5 +122,44 @@ test('recovery never delays locomotion, hits or attacks',()=>{
    assert.equal(name(end-.02,{stepAt:.6},{moving:true}),'walk');
    assert.equal(name(end-.02,{impact:{at:end-.08}}),'hit');
    assert.equal(name(end-.02,{strike:{at:end-.08}}),'attack');
+ }
+});
+
+test('breath follows identity and battle time, with delayed shoulders and no reduced-motion jitter',()=>{
+ const group=['U09','B08','A05','M01','T-union','T-black_comet','T-astra','T-monarch'];
+ for(const id of group){
+   const crew=Object.freeze({serial:1,side:0}),curve=t=>restCycle(id,crew,t);
+   assert.notDeepEqual(curve(2),restCycle(id,{serial:2,side:0},2));
+   const frames=Array.from({length:251},(_,j)=>curve(j*.02));
+   assert.deepEqual(curve(2),frames[100]);
+   for(const k of ['air','late','core','lens']){
+     assert.ok(frames.every(x=>x[k]>=0&&x[k]<=1));
+     assert.ok(frames.some(x=>x[k]>.95)&&frames.some(x=>x[k]<.01));
+   }
+   assert.ok(frames.some(x=>x.air>x.late+.08));
+ }
+ for(const id of Object.keys(ROSTER_MOTION)){
+   const idle=(now,reduced)=>planMotion(id,{id,side:1,deployment:1},{},now,{},
+     {name:'idle',time:0},{idle:2.4},motionMemory(),{reduced});
+   assert.notDeepEqual(idle(2).offsets,idle(2.85).offsets,id);
+   assert.deepEqual(idle(2,true),idle(2.85,true),id);
+   assert.deepEqual(idle(2),idle(2),id);
+ }
+});
+test('all four repeats have separate preparation and recovery on every rig',()=>{
+ for(const id of Object.keys(ROSTER_MOTION)){
+   const memory=motionMemory(),before=new Set(),after=new Set();
+   const key=p=>JSON.stringify([p.shift,p.offsets.chest,p.offsets.left_thigh,p.offsets.right_shin]);
+   for(let j=1;j<=4;j++){
+     const windup={windup:{at:j-.2,duration:.2}};
+     const action={strike:{at:j,duration:.31}};
+     const sample=(u,now,name)=>planMotion(id,u,{},now,{}, {name,time:Math.max(0,now-j)},
+       {idle:2.4,attack:.52},memory);
+     before.add(key(sample(windup,j-.086,'idle')));
+     sample(action,j,'attack');
+     after.add(key(sample(action,j+.19,'attack')));
+   }
+   assert.equal(before.size,4,id);
+   assert.equal(after.size,4,id);
  }
 });

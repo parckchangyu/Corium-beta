@@ -51,6 +51,10 @@ function drawPack(h,age,dock,paint,put){
     if(paint.particles){
       const tip=local(nozzle,yaw,0,-.38*power*cos(pitch),-.38*power*sin(pitch));
       paint.ribbon(x=>nozzle.clone().lerp(tip,x),.048*size,0xff6c28,.77);
+      if(age>LAND&&age<LAND+.39){
+        const v=(age-LAND)/.39;
+        put('ash',local(nozzle,yaw,-s*.084*v,-.26*v,-.21*v),[.152*size,.18*size,.56*sin(PI*v)]);
+      }
       put('sunburst',nozzle,[.19*size,.24*power,.69*size]);
       paint.spark(nozzle,0xffe593,.06*size,.93);
     }
@@ -79,6 +83,12 @@ function crownDrop(h,age,row,paint,put){
       put('gilt',q,[.20*k,.163*k,.84*light]);
       paint.spark(q,0xffebae,.038*k*light,.92*light);
     }
+  }
+  // A final lock travels from the sternum to the visor after unfolding.
+  if(t>.46&&t<.76){
+    const u=(t-.46)/.30;
+    const q=pivot('chest',0,0,.67).lerp(pivot('head',0,0,.86),smooth(u));
+    put('gilt',local(q,a,0,0,.156*k),[.183*k,.097*k,.91*sin(PI*u)]);
   }
   if(t>=0&&t<.41){
     const r=t/.41;
@@ -136,6 +146,7 @@ function airDrop(h,age,row,paint,put){
     }
     if(q>0&&q<1){
       const d=edge*Math.pow(sin(PI*q),.69);
+      if(j%2===0)put('veil',pos(radius*.78,.052+.22*q),[.26,.156,.48*sin(PI*q)]);
       put('vapor',pos(radius,.052+.154*q+.071*sin(PI*q)),[d*1.38,d*(.76+.28*sin(j)),d],b,q*1.57);
     }
     const pebble=clamp(hit/(.33+.042*(j%4)));
@@ -171,6 +182,13 @@ export function stageArrivals(time,paint,actors,put,returns){
           [.082*scale,.58*scale,.84*sin(PI*t)]);
       }
       put('rosette',off(p,0,.034,0),scale,a-.81*t-.24*f);
+      if(paint.particles&&t>.53&&f<.87){
+        const v=clamp((age-.53*LAND)/.63);
+        for(const sign of [-1,1])paint.ribbon(x=>{
+          const q=v-(1-x)*.29;
+          return spoke(a+sign*PI/2+q*5.71,.328+.088*sin(q*PI),.054+.884*clamp(q));
+        },.025*sin(v*PI),0xbfffd6,.63*sin(v*PI));
+      }
       paint.pulse(off(p,0,.048+.91*smooth((t-.22)/.62)),0xafffca,.38*scale,.72*sin(PI*t));
       if(paint.particles)for(let j=0;j<8;j++){
         const b=a+j*PI/4+age*2.7;
