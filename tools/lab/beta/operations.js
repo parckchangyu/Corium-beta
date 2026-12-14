@@ -71,8 +71,8 @@ function storyBrief(zone){
       '맥동을 피해 우회하는 적의 수송로를 끊으세요',
       '7라운드부터 맥동 두 번마다 기습에 대비하세요']
   };
-  const notes=SECTORS.map(s=>descriptionLines(s.rule));
-  return `<p class="storySmall regionBrief">${notes.map(rule=>`<span aria-hidden="true">${rule}</span>`).join('')}<span>${descriptionLines(tips[zone.mechanic][m-2])}</span></p>`;
+  const notes=SECTORS.map(s=>s.rule);
+  return `<p class="storySmall regionBrief">${notes.map(rule=>`<span aria-hidden="true">${rule}</span>`).join('')}<span>${tips[zone.mechanic][m-2]}</span></p>`;
 }
 function stageScreen(){
   if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);

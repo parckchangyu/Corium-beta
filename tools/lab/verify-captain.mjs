@@ -182,10 +182,49 @@ function suite(){
     settleHits([{source:state.captains[2],target:u,steelwing:true,damage:u.curhp}]);
     assert.ok(!CaptainOrders.available(u)&&!CaptainOrders.available(state.captains[1]));assert.equal(state.winner,null);
   }
+  // Symmetric for both teams on all four sides, regardless of weapon range.
+  for(const site of [0,1,2,3])for(const side of [0,1]){
+    const roster=setup('union'),u=roster.find(c=>c.side===side),foe=1-side;
+    state.site[foe]=site;state.site[side]=(site+2)%4;
+    Object.assign(state,{captains:[u],troops:[],mines:[],obstacles:[]});
+    const dock=border(site);
+    assert.equal(dock.length,4);
+    for(const range of [1,2,3,5]){
+      u.rng=range;
+      for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+        const expected=dock.some(p=>p.x===x&&p.y===y);
+        assert.equal(!!carrierAim(u,foe,{x,y}),expected);
+      }
+    }
+    const inside=dock[1],outside={x:inside.x,y:inside.y};
+    if(site%2)outside.x=site===1?6:1;else outside.y=site===0?6:1;
+    Object.assign(u,outside);
+    assert.ok(!planHullAttack(u));
+    damageCarrier(u,foe,44);assert.equal(state.carrierHP[foe],800);
+    assert.ok(planMove(u,inside));assert.ok(planHullAttack(u));
+    assert.equal(resolveTile(u).result,'miss'); // Occupancy blocked the first step.
+    Object.assign(u,inside);assert.equal(resolveTile(u).hull,foe);
+    assert.equal(carrierAim(u,side,u),null);
+    state.voyages[foe]={at:state.elapsed};
+    assert.equal(resolveTile(u).result,'miss');delete state.voyages[foe];
+    state.site[foe]=(site+1)%4;
+    assert.equal(resolveTile(u).result,'miss');
+    state.site[foe]=site;
+    Object.assign(u,{commands:['attack'],actionIndex:0,actionAt:0,shotsFired:0,attackClosed:false});
+    Object.assign(u.order,{budget:3,remaining:3});
+    Object.assign(state,{phase:'action',time:0});
+    advanceQueuedCommand(u,[],[],[]);
+    const after=state.carrierHP[foe];assert.ok(after<800);
+    Object.assign(u,outside);state.time=4;
+    advanceQueuedCommand(u,[],[],[]);
+    assert.ok(u.attackClosed);assert.equal(u.order.remaining,0);
+    assert.equal(u.feedback.text,'불발');assert.equal(state.carrierHP[foe],after);
+  }
   {
     const [u]=setup('union');
     assert.ok(state.carrierHP.every(h=>h===800));
     const stock=state.corium[1];
+    Object.assign(u,border(state.site[1])[0]);
     damageCarrier(u,1,109);damageCarrier(u,1,22);
     assert.equal(state.carrierHP[1],669);assert.equal(state.corium[1],stock);
     assert.equal(state.hullHits[1].lost,0);

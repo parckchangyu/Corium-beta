@@ -1,6 +1,21 @@
 // Installed once in the Three client and its identical study worker.
 // A wind-up or a renderer probe never consumes a strike or enables a follow-up.
 export function installVolley({one,span,after}){
+  // The hull belongs to the entire four-cell dock. Use the projected cell for
+  // orders (including AI and highlighting), but the actual cell on every shot.
+  span('function carrierAim(', 'function planHullAttack(', `function carrierAim(cp,side,origin=attackOrigin(cp)){
+  if(!cp.live||side!==1-cp.side||dockedSite(state,side)==null||!isBaseCell(side,origin))return null;
+  return tilePosition(origin);
+}
+`);
+  span("  if(order.structure==='carrier'){","  const occupant=foeAt(cp,to);");
+  after("function resolveTile(cp,order=cp.pursuitAim||cp.order){",`
+  if(order.structure==='carrier'){
+    return order.site===state.site[order.side]&&carrierAim(cp,order.side,cp)
+      ?{result:'structure',hull:order.side}:{result:'miss'};
+  }`);
+  after("function damageCarrier(source,side,power){","\n  if(!carrierAim(source,side,source))return;");
+  one("적 캐리어 정박지가 사거리 또는 시야 밖입니다","적 정박지 4칸 안에서만 캐리어를 공격할 수 있습니다");
   span('const tacticalLabel=', 'function resolveTile(', `const tacticalLabel={hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
   outside:'불발',blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
