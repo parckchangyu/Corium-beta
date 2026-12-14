@@ -1,5 +1,12 @@
 # CORIUM v1.241 개발·검증 현황
 
+## 연출 브랜치 · 21~25차 엘리트 애니메이션
+
+[공격 동작과 피격 반응](https://github.com/parckchangyu/Corium-beta/commit/dc227d250236c95dfe75aef32894d9dcb151ec52), [첫 공격 방향 전환](https://github.com/parckchangyu/Corium-beta/commit/a9e1f592ecca1a13752aadf2db8ef57411b1f64c)을 `art/elite-choreography`에서 검수했다. 베타와 PUBLIC 배포에는 반영하지 않았다.
+
+- 엘리트 80종의 디딤, 연타 연결, 맞교환, 병과별 준비와 회수, 시선을 다듬었다. [20차와 25차의 비교 결과](ELITE_PERFORMANCE.md)에 측정 방법과 한계를 정리했다.
+- 로컬과 [연출 브랜치 자동 검수](https://github.com/parckchangyu/Corium-beta/actions/runs/49410999453)에서 각각 테스트 586개가 통과했다. Three.js 빌드와 스킬 23종, 필살기 4종, 엘리트 80종의 렌더링 검수도 통과했다.
+
 ## 연출 브랜치 · 20차 후속 고정 시점 검수
 
 연출 브랜치의 [고정 시점 변경](https://github.com/parckchangyu/Corium-beta/commit/5973cffa221fc4c49fad1fb3f69db2e2f98cb358)에서 교전 자동 확대와 시점 이동, 스킬 화면 반동, 교전별 조명과 주변부 암전, 준비 동작의 섬광을 제거했다. 직접 조작하는 카메라와 전술 표시, 개별 타격 효과, 캐릭터 동작 및 전투 규칙은 유지했다.
