@@ -1056,6 +1056,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,reaction:plan.reaction,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

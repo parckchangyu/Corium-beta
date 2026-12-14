@@ -67,7 +67,10 @@ test('crossfire retains each silhouette and tint, with no residual sparks during
     const damageCues=new Map([[u,{at:1,contacts,amount:9}]]);
     const paint={particles:true,reduced,point:(x,z,y)=>new Point(x,y,z),
       ribbon:(fn,width,color)=>lines.push(color),spark:p=>debris.push(p)};
-    drawImpacts({damageCues},1+age,paint,name=>lights.push(name));
+    drawImpacts({damageCues},1+age,paint,(name,p,k,...angles)=>{
+      assert.ok([p.x,p.y,p.z,k,...angles].flat().every(Number.isFinite));
+      if(name.endsWith('Chip'))debris.push(name);else lights.push(name)
+    });
     return [lines,lights,debris];
   };
   const all=sample(kinds,.047);
@@ -75,6 +78,52 @@ test('crossfire retains each silhouette and tint, with no residual sparks during
   assert.equal(new Set(all[1]).size,4);
   assert.deepEqual(sample(kinds,.047),all);
   assert.deepEqual(sample(kinds,.047,true)[0],[]);
-  assert.deepEqual(sample(kinds,.38),[[],[],[]]);
+  assert.deepEqual(sample(kinds,.38)[0],[]);
+  assert.deepEqual(sample(kinds,.38)[1],[]);
+  assert.ok(sample(kinds,.38)[2].length>0);
+  assert.deepEqual(sample(kinds,.48),[[],[],[]]);
+  assert.deepEqual(sample(kinds,.047,true)[2],[]);
+  for(const [id,chip] of [['U04','alloyChip'],['B01','cinderChip'],['A02','leafChip'],['M04','giltChip']]){
+    u.id=id;
+    const debris=sample(['hit'],.047)[2];
+    assert.equal(debris.length,4);assert.ok(debris.every(x=>x===chip));
+  }
   assert.deepEqual(sample(kinds,-.001),[[],[],[]]);
+});
+
+
+test('all 80 actors vary consecutive hits, keep the moving footfall and stabilize their guard',()=>{
+  for(const id of Object.keys(ROSTER_MOTION))for(const result of kinds){
+    const u=event(id,result),frames=new Set(),moving={moving:true,yaw:1.14};
+    for(let take=0;take<4;take++){
+      u.impact.take=take;
+      const m=selectEliteMotion(u,moving,1.055,battle,d);
+      assert.equal(m.name,'walk');
+      const a=planMotion(id,u,moving,1.055,battle,m,d,motionMemory());
+      const b=planMotion(id,{...u,impact:null},moving,1.055,battle,m,d,motionMemory());
+      assert.equal(a.responseIndex,take);
+      assert.deepEqual(a.offsets.right_foot,b.offsets.right_foot);
+      assert.deepEqual(a.offsets.left_thigh,b.offsets.left_thigh);
+      assert.notDeepEqual(a.offsets.chest,b.offsets.chest);
+      frames.add(JSON.stringify(a.offsets.chest));
+      const guard={...u,commands:['guard'],actionIndex:0};
+      const g=planMotion(id,guard,{},1.055,battle,selectEliteMotion(guard,{},1.055,battle,d),d,motionMemory());
+      assert.ok(g.delivery.brace.depth>=.12&&g.delivery.brace.depth<=.206);
+    }
+    assert.equal(frames.size,4,id+' '+result);
+  }
+});
+
+test('an anonymous field squire gets mechanical damping and its flash stays on its own hull',()=>{
+ const u={...event(null,'hit'),lane:2};
+ assert.deepEqual(contactPose(u,1.091,0,1,true),contactPose({...u,id:'T-monarch'},1.091));
+ const actors=new Map([[u,{squire:{},g:{scale:{y:.7}}}]]);
+ const damageCues=new Map([[u,{at:1,amount:10}]]);
+ const lanePoint=(x,y,lane)=>({x:x+lane,y:.268,z:y,clone(){return {...this}}});
+ const flashes=[];
+ drawImpacts({damageCues,teams:['monarch']},1.06,{lanePoint,reduced:true},
+   (name,p)=>flashes.push(p),actors);
+ assert.equal(flashes.length,1);
+ assert.ok(Math.abs(flashes[0].x-3-.286*.7)<1e-6);
+ assert.ok(Math.abs(flashes[0].y-.414*.7)<1e-6);
 });

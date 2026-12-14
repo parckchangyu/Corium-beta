@@ -62,12 +62,12 @@ export function createSkillObjects(T,group){
       m.renderOrder=name==='ash'||name==='veil'?3:4;
     }else if(!m){
       const opacity=({vapor:.49,shadow:.26,shell:.23,dust:.46,soot:.75,feather:.76})[name]??1;
-      const finish=['heart','root','earth','bud','petal','sprig'].includes(name)?'wood':
+      const finish=name==='cinderChip'?null:['leafChip','heart','root','earth','bud','petal','sprig'].includes(name)?'wood':
         name==='plasma'?'plasma':['flare','fire','jet'].includes(name)?'fire':['stone','rock','dust','soot','slab'].includes(name)?'rock':
         ['exhaust','vapor','sigil','rosette','shadow','reticle','shell','rib','feather'].includes(name)?null:'metal';
       if(finish&&!maps.has(finish))maps.set(finish,surface(T,finish));
       const props={map:maps.get(finish)??null,vertexColors:true,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1};
-      const lit=['exhaust','sigil','rosette','shadow','flare','plasma','jet','fire','rib','feather','shell','reticle'].includes(name);
+      const lit=['cinderChip','exhaust','sigil','rosette','shadow','flare','plasma','jet','fire','rib','feather','shell','reticle'].includes(name);
       const material=lit?new T.MeshBasicMaterial({...props,toneMapped:false}):
         new T.MeshStandardMaterial({...props,flatShading:true,roughness:.69,metalness:.12});
       material.forceSinglePass=true;
@@ -87,7 +87,7 @@ export function createSkillObjects(T,group){
     clearArrivals(){returns.clear()},
     draw(state,time,paint,actors){
       for(const m of meshes.values())m.count=0;
-      drawImpacts(state,time,paint,put);
+      drawImpacts(state,time,paint,put,actors);
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);
       if(!paint.reduced&&actors)for(const [unit,row] of actors){

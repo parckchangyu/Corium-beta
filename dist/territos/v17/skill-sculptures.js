@@ -429,9 +429,36 @@ function tooling(B,key){
   return true;
 }
 
+// Folded, two-sided chips catch light on different edges as they tumble.
+// Origin at the centre of mass for the small ballistic arcs in impact-art.
+function fragment(B,key){
+  const {quad,face,blade,branch}=B;
+  if(key==='leafChip'){
+    blade([0,-.12,-.84],0,1.72,.42,.32,0x50cf99,0xe5ffae);
+    branch([[0,-.16,-.95,.05],[0,.29,-.05,.058],[0,.2,.74,.01]],[mint,jade],4);
+  }else if(key==='alloyChip'){
+    for(const k of both){
+      const a=[-.8,-.03,0],b=[.96,.12,0],c=[.48,-.03,.31*k],d=[-.51,-.19,.36*k];
+      quad(a,b,c,d,k<0?steel:silver);
+      quad(c,d,[-.51,-.26,.36*k],[.48,-.10,.31*k],ice);
+      face(a,d,[-1,-.28,.43*k],navy);
+    }
+  }else if(key==='cinderChip'){
+    branch([[0,0,-.98,.01],[.04,.08,-.19,.16],[-.07,0,.51,.23],[0,.03,.92,.02]],
+      [0xff7634,0xffd067,0xff3d12,0x9d2919,0xffcc72],5,.35);
+  }else if(key==='giltChip'){
+    for(const k of both)for(const j of both){
+      const a=[0,.27*j,0],b=[.38*k,0,.04];
+      face(a,b,[0,0,.94],j===k?ivory:gold);
+      face(b,a,[0,0,-.9],j===k?brass:gold);
+    }
+  }else return false;
+  return true;
+}
+
 export function sculpture(T,key){
   const B=workshop(T);B.T=T;
-  if(!tooling(B,key)&&!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
+  if(!fragment(B,key)&&!tooling(B,key)&&!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
     throw Error('Unknown skill mesh '+key);
   return B.finish();
 }

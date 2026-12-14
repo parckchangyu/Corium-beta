@@ -3,7 +3,9 @@
 export function adaptThreeStrike(source){
   const anchors=[
     ["function animateStrike(source,target,counter=false,aim=null,result=null) {",
-     "function animateStrike(source,target,counter=false,aim=null,result=null,spread=false) {"],
+     `// Presentation history only. Do not include cadence in saves or game stats.
+const contactHistory=new WeakMap();
+function animateStrike(source,target,counter=false,aim=null,result=null,spread=false) {`],
     ["animateStrike(source,target,counter,hit.aim,hit.result);",
      "animateStrike(source,target,counter,hit.aim,hit.result,hit.spread);"],
     ["source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접'};",
@@ -12,10 +14,15 @@ export function adaptThreeStrike(source){
         // Keep the resolved category, even for a fatal hit. A secondary
         // splash or a trooper hit never inherits a prediction bonus.
         const contacts=receipt.contacts??={};
+        let beat=contactHistory.get(target);
+        if(!beat||beat.at!==receipt.at){
+          beat={at:receipt.at,take:beat&&beat.at<receipt.at?(beat.take+1)%4:0};
+          contactHistory.set(target,beat);
+        }
         const rank={intercept:1,graze:2,hit:3,predicted:4};
         if(!contacts[kind]||contacts[kind].loss<actual){
           const pos=CombatArt.position(hit.source,state.elapsed);
-          contacts[kind]={at:receipt.at,result:kind,sx:pos.x,sy:pos.y,x:receipt.x,y:receipt.y,
+          contacts[kind]={at:receipt.at,take:beat.take,result:kind,sx:pos.x,sy:pos.y,x:receipt.x,y:receipt.y,
             lane:target.id?null:(target.lane??target.variant),loss:actual};
         }
         // All parts keep their VFX. One body plays the strongest reaction.

@@ -40,6 +40,8 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  const attack=active('attack',u.strike?.at);
  // Overlay recoil during an exchange without swallowing the next strike.
  if(attack&&u.impact?.result&&u.strike.at>=u.impact.at)return attack;
+ // Preserve the current footfall when a moving unit takes contact.
+ if(hit&&u.impact?.result&&p.moving&&d('walk'))return clip('walk',now%d('walk'));
  if(hit||attack)return hit||attack;
  const heal=active('heal',u.healedAt);if(heal)return heal;
  if(!showcase&&!p.moving&&u.stepAt==null){

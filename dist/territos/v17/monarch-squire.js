@@ -188,8 +188,8 @@ export function poseSquire(row,u,p,time,reduced,exit){
   const drive=flying&&!reduced?(loaded?.72:1):0,drift=cos(phase*.67)*drive;
   const braking=drive*Math.max(0,((p.progress??0)-.71)/.29)**2;
   const shock=reacting?sin(pi*reacting.progress):0;
-  const contact=!reduced&&!exit?contactPose(u,time,row.g.rotation.y):null;
-  info.reaction=contact?.result;
+  const contact=!reduced&&!exit?contactPose(u,time,row.g.rotation.y,1,true):null;
+  info.reaction=contact?.result;info.responseIndex=contact?.take;
   const knock=contact?0:motion==='hit'?shock:0,bump=motion==='attack'?shock:0;
   const roll=bank*(draw-.25*hit)+.12*drift+.31*knock;
   body.position.set(.016*drift,.365+.023*hover+.072*lift*draw-.047*hit-.026*loaded+.015*drive,.091*hit-.045*draw-.062*knock+.049*bump);
@@ -215,7 +215,9 @@ export function poseSquire(row,u,p,time,reduced,exit){
     }
   }
   cargo.visible=loaded&&!exit;
-  cargo.rotation.z=-roll*.21;
+  // The mounted crystal trails the hull, then the clamps take up the load.
+  const sway=contact&&loaded?sin(pi*contact.t)*(.025*contact.turn-.016*contact.roll):0;
+  cargo.rotation.z=-roll*.21-.44*sway;
   cargo.position.y=loaded&&!reduced?.005*hover:0;
   info.motion=motion;info.mineVariant=mining?i:null;
 }

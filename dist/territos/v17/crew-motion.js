@@ -80,12 +80,14 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    if(p.moving){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
  }
  const contact=!reduced&&!terminal&&u.impact?.result?contactPose(u,time,row.g.rotation?.y):null;
- if(contact&&state==='hit'&&a.scene){clip='idle';t=0}
+ const mobileHit=!!(contact&&state==='hit'&&a.scene&&p.moving&&!working);
+ if(mobileHit){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
+ else if(contact&&state==='hit'&&a.scene){clip='idle';t=0}
  if(reduced&&!terminal)pose(row,'idle',0);
  else pose(row,clip,t);
  row.g.userData.unitArt.motion=state;
  row.g.userData.unitArt.mineVariant=null;
- if(a.scene&&!reduced&&!terminal&&!reaction){
+ if(a.scene&&!reduced&&!terminal&&(!reaction||mobileHit)){
    if(working)workPose(row,u,time,clock);
    else if(!p.moving){
      const {air,late,look,drift}=restCycle(row.art.u.id,u,time);
@@ -115,11 +117,13 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  }
  row.body.rotation.x=loaded&&!terminal&&!reduced?lean:0;
  row.g.userData.unitArt.reaction=contact?.result;
+ row.g.userData.unitArt.responseIndex=contact?.take;
  if(contact&&a.scene){
    const full=state==='hit';
    if(full){
      const joints=crewBones(a);
      for(const [name,angles] of Object.entries(contact.delta)){
+       if(mobileHit&&!['head','chest'].includes(name))continue;
        const joint=joints.get(name);
        if(joint)joint.rotation.set(...angles.map(v=>v*Math.PI/180*.88));
      }
@@ -133,7 +137,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  row.cargo.visible=loaded&&!terminal;
  // A loaded pack settles after each footfall. Keep the cargo motion
  // absolute so a paused or scrubbed battle cannot accumulate transforms.
- const moving=loaded&&!terminal&&!reaction&&!reduced&&p.moving&&!working;
+ const moving=loaded&&!terminal&&(!reaction||mobileHit)&&!reduced&&p.moving&&!working;
  const beat=moving?4*Math.PI*t/d.walk:0;
  row.cargo.position.set(0,height,depth);
  row.cargo.rotation.z=moving?.084*Math.sin(beat-.57):0;
@@ -141,7 +145,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    row.body.rotation.x+=.022*Math.cos(beat-.45);
    row.cargo.position.y+=.012*(1-Math.cos(beat-.51));
    row.cargo.rotation.z+=.028*Math.sin(beat*.5-.29);
-   row.body.position.x=.019*Math.sin(beat*.5);
+   row.body.position.x=.019*Math.sin(beat*.5)+(mobileHit?contact.shift[0]*.76:0);
  }
  row.cargo.rotation.y=reduced?0:phase*1.7;
 }

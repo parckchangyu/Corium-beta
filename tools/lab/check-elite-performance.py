@@ -228,6 +228,33 @@ try:
             browser.close()
             browser, page, roster = open_field()
             assert roster == ids
+        # Resolve real combat receipts on the built player before checking the four mining lanes.
+        page.evaluate("""()=>{
+          state.teams=['union','monarch'];state.skillCues=[];state.tacticalStats=null;
+          state.captains=[makeCaptain('U09',0,2,3),makeCaptain('M01',1,3,3)];
+          for(const u of state.captains)u.entryAt=0;
+          state.formationDirty=true;state.mines=[[4,4],[2,5],[5,2]];paintFixture();
+        }""")
+        page.wait_for_function("paintFixture().length===2",polling=350,timeout=90000)
+        cases={}
+        for take,result in enumerate(['intercept','graze','hit','predicted']):
+            report=page.evaluate("""result=>{
+              const [a,b]=state.captains;state.elapsed+=1;shots.length=0;
+              state.damageCues.clear();
+              a.order={kind:"attack",to:{x:b.x,y:b.y}};const hs=[];orderedStrike(a,{result,target:b},{x:b.x,y:b.y},hs,12);
+              const hp=b.curhp;settleHits(hs);state.elapsed+=.049;
+              const target=paintFixture().find(row=>row.side===1);
+              return {kind:b.impact?.result,loss:hp-b.curhp,motion:target.motion,pose:target.motionPolish,parts:CoriumThree.state().skillObjects};
+            }""",result)
+            print(result,report['kind'],report['loss'],report['motion'],report['parts'],flush=True)
+            assert report['pose'].get('reaction')==result,report
+            assert report['pose'].get('responseIndex')==take,report
+            assert report['parts'].get('giltChip')==[1,2,4,7][take],report
+            cases[result]=report
+            page.screenshot(path=out/f'field-{result}.png')
+        assert len(set(tuple(r['pose']['signature']) for r in cases.values()))==4
+        (out/'impact.json').write_text(json.dumps(cases))
+        page.evaluate('()=>{state.damageCues.clear();state.captains=[];shots.length=0}')
         for house,part in [('union','oreAuger'),('black_comet','oreJaw'),('astra','oreLeaf'),('monarch','oreCrown')]:
             page.evaluate("""house=>{
               state.teams=[house,'union'];state.captains=[];state.skillCues=[];state.castQueue=[];shots.length=0;
@@ -249,12 +276,18 @@ try:
                 assert all(r['signature']=='T-monarch-squire-01' and r['motion']=='mine' for r in workers)
                 assert len({r['mineVariant'] for r in workers})==4
             fewer=page.evaluate("""()=>{
-               state.troops[0].impact={at:state.elapsed,sx:3,sy:3,result:'graze'};
+               const u=state.troops[0],at=state.elapsed-.05;
+               u.impact={at,sx:3,sy:3,result:'graze',take:2};
+               state.damageCues.clear();
+               state.damageCues.set(u,{x:u.x,y:u.y,at,amount:5,contacts:{graze:u.impact}});
                state.troops[1].mode='back';state.troops[1].carry=20;
                paintFixture();return CoriumThree.state().skillObjects;
             }""")
             assert fewer.get(part)==2 and fewer.get('oreSlide')==2, (house,fewer)
+            material={'union':'alloyChip','black_comet':'cinderChip','astra':'leafChip','monarch':'giltChip'}[house]
+            assert fewer.get(material)==2, (house,fewer)
             actors=page.evaluate("()=>CoriumThree.actorInfo().filter(a=>a.visible)")
+            assert [a.get('responseIndex') for a in actors if a.get('reaction')]==[2]
             assert sum(r.get('reaction')=='graze' for r in actors)==1
             assert sum(r.get('cargo') and r.get('motion')=='haul' for r in actors)==1
             print(house, 'mining ok', flush=True)
