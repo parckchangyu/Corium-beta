@@ -1,5 +1,13 @@
 {
   "license": "CC0-1.0",
+  "fieldFoley": {
+    "creator": "CORIUM",
+    "source": "tools/sound/field_foley.py",
+    "license": "Original CORIUM sound design with no external samples",
+    "file": "dist/assets/audio/sfx/field-foley.mp3",
+    "rightsRecord": "design/asset-provenance.json#field-foley",
+    "recipe": "Seed 160415. Filtered noise, resonances and synthetic reflections. 30 mono sounds at 32 kHz separated by 85 ms gaps. MP3 at 96 kb/s."
+  },
   "betaPhaseSwitch": {
     "creator":"Cristian Lucchetta","title":"Space Launch - Switches, Click, Clack",
     "source":"Artlist Max Business · 2026-12-14","license":"Artlist subscription, edited in-game BETA use only",

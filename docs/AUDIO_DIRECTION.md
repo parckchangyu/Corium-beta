@@ -23,10 +23,21 @@ The runtime preserves the original masters and playback rate 1. A first-party pr
   interpolate without replacing the track, altering tempo or resetting seek. The layer is unloaded on fade-out, BGM disable, or suspension.
 - Background/lock/rotation/pause cancel battle layers. Existing Howler context
   and music playback IDs are reused on return. Music retains at most two tracks.
-- The 21 shipped active skills, existing passives and weapon cues remain the
-  existing licensed cue bank unless an explicitly registered replacement is ready.
-  Future ultimate/<id>/<phase> keys reserve maximum priority; no ultimate combat
-  rule is introduced by this audio change.
+- The choreography branch uses 30 original sounds for the 23 active skills,
+  four captain orders, weapons and contact reactions. Ready manifest overrides
+  retain priority. Until the field audio loads, events keep the existing cue
+  bank and its voice limits.
+
+## Field effects on the choreography branch
+
+Run `python3 tools/sound/field_foley.py` from the repository root with NumPy,
+SciPy and FFmpeg with libmp3lame installed. The fixed seed controls the noise
+and resonance synthesis. The script writes a single mono 32 kHz MP3, updates
+the Howler sprite offsets in `sound.js` and refreshes its source ledger hash.
+The 85 ms gaps protect adjacent transients. The short game comparison uses
+the same sequence of fire, grazing contact, block, heavy skill, Black Comet,
+Astra, Monarch and Steelwing. The level trim is calibrated for that sequence.
+Actual mixes depend on spatial gain, voice priority and music ducking.
 
 ## Add a new Artlist sound
 1. Export a short local audio file (prefer MP3 or WAV, up to 8 seconds) to
@@ -48,7 +59,7 @@ The runtime preserves the original masters and playback rate 1. A first-party pr
    by a BETA change.
 
 Cue namespaces: cin/C01..C09, FU01..FU02, FB01..FB02, FA01..FA02,
-SU01..SU02, SB01..SB02, SA01..SA02; use /cast, /release, /impact,
+SU01..SU02, SB01..SB02, SA01..SA02, FM01..FM02 and SM01..SM02 use /cast, /release, /impact,
 /contact, /heal, /end. For C09 specific variants use cin/C09/union/heavy,
 etc., with cin/C09/release as the general override. Existing passive/<id>,
 weapon/<type>, guard/<type> and simple cue names also accept overrides.
