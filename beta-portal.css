@@ -1,0 +1,66 @@
+/* BETA only. Preserve the original header, currency, audio and safe areas. */
+.mast .mastEnd .labLink{font:750 clamp(10px,1.45vw,13px)/1.2 system-ui;color:#e9ff93;white-space:nowrap;border:1px solid #cada8d55;background:#1c3339;border-radius:5px;padding:7px 9px;max-width:108px;overflow:hidden;text-overflow:ellipsis;min-width:0;height:auto;display:block;width:max-content;flex:none}
+.mast .mastEnd .labLink[hidden]{display:none}
+.mast .mastEnd .labLink.accountLink{color:#d3e6ec;background:#102b38;border-color:#547380}
+.mast:has(.labLink:not(.accountLink):not([hidden])) .mastText,.mast:has(.labLink:not(.accountLink):not([hidden])) .mastRule{display:none}
+.mast .mastEnd{display:flex;align-items:center;gap:clamp(4px,1vw,12px);margin-left:auto;min-width:0}
+@media(max-width:790px){
+.mast .mastText,.mast .mastRule{display:none!important}
+.mast .mastEnd .labLink{padding:6px 5px;font-size:10px;max-width:78px}
+.mast .mastEnd .accountLink.labLink{max-width:64px}
+}
+@media(max-width:650px){.mast:has(.labLink:not(.accountLink):not([hidden])) .brand b{display:none}}
+dialog.coriumPanel{width:min(780px,94vw);max-width:96vw;max-height:92dvh;padding:0;border:1px solid #446471;border-radius:14px;color:#ecf5f7;background:linear-gradient(142deg,#142e40,#06131f 72%);margin:auto;text-align:left;box-shadow:0 24px 90px #0009;font:500 13px/1.5 system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;color-scheme:dark}
+dialog.coriumPanel::backdrop{background:#020c15b8;backdrop-filter:blur(7px)}
+dialog.coriumPanel.compact{width:min(460px,92vw)}
+.coriumPanel *{box-sizing:border-box;letter-spacing:normal}
+.coriumPanel header{position:sticky;top:0;z-index:2;background:#102636;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #42606c}
+.coriumPanel header b{display:block;font-size:18px;letter-spacing:-.5px}
+.coriumPanel small,.coriumPanel .accent{color:#d8f785}
+.coriumPanel header small{font-size:10px;font-weight:750;letter-spacing:2px}
+.coriumPanel article{padding:14px 20px 18px}
+.coriumPanel p{color:#c1d5df;margin:7px 0 12px;word-break:keep-all}
+.coriumPanel button,.coriumPanel input,.coriumPanel select{height:auto;width:auto;box-shadow:none;background:#183443;color:#e3f2f5;border-radius:6px;border:1px solid #416071;padding:8px 12px;min-height:34px;font:inherit}
+.coriumPanel button{font-weight:750;cursor:pointer}
+.coriumPanel button.primaryAction{color:#11222b;background:#ddf98a;border-color:#ddf98a}
+.coriumPanel button:disabled{opacity:.5}
+.coriumPanel input{font-size:16px;background:#071824;min-width:0;max-width:100%;user-select:text}
+.coriumPanel input[type=checkbox]{min-height:auto;accent-color:#ddf98a}
+.coriumPanel .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.coriumPanel .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.coriumPanel .fields input{width:100%}
+.coriumPanel .hint{color:#f2ce86;min-height:16px;font-size:12px;margin-top:7px}
+.coriumPanel section{background:#0e2431;border:1px solid #254351;border-radius:8px;padding:11px;margin:10px 0}
+.coriumPanel table{font:inherit;font-size:12px;width:100%;border-collapse:collapse;white-space:nowrap}
+.coriumPanel th,.coriumPanel td{text-align:left;padding:7px 8px;border-bottom:1px solid #2a4654}
+.coriumPanel th{font-size:11px;color:#97b1c1}
+.coriumPanel .scroll{overflow:auto;max-height:34vh}
+.coriumPanel .meters{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.coriumPanel .meters b{font-size:18px;display:block;color:#dcf785}
+.coriumPanel .meters i{display:block;height:4px;background:#81c4cf;margin:4px 0}
+@media(max-height:425px){.coriumPanel header{padding:7px 14px}.coriumPanel article{padding:9px 14px}.coriumPanel p{margin:4px 0 7px}.coriumPanel section{margin:6px 0;padding:8px}}
+.coriumPanel progress{width:100%;height:8px;display:block;accent-color:#ddf98a;margin:7px 0}
+#menuPanel .routeRow .clearedMission{color:#d8f98c;background:#b4d5652a}
+#menuPanel .regionReward{display:inline-flex;align-items:center;gap:6px;color:#deefab;border:1px solid #9bad764a;background:#102735cc;border-radius:6px;min-height:25px;margin-top:4px;padding:1px 8px;font-size:12px}
+#menuPanel .regionReward img{width:24px;height:24px;border-radius:4px;object-fit:cover}
+#menuPanel .missionGoal span{font-size:11px;color:#d0e2e5}
+#menuPanel .missionRewardHeading{flex-wrap:nowrap;gap:7px;white-space:nowrap}
+#menuPanel .missionRewardHeading h2{font-size:clamp(14px,2.05vw,24px)}
+#menuPanel .missionRewardHeading button{font-size:clamp(10px,1.3vw,14px);padding:4px 6px}
+#menuPanel .operationModes{gap:clamp(6px,1.1vw,13px)}
+#menuPanel .operationModes button{font-size:clamp(11px,1.5vw,16px)}
+#menuPanel .arenaBox{max-width:560px;padding:10px 0;display:grid;gap:8px}
+#menuPanel .arenaZones{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#menuPanel .arenaZones button{border:1px solid #587684;border-radius:6px;background:#0a2030d9;padding:10px 4px;color:#d4e6ec;font-size:13px}
+#menuPanel .arenaZones button[aria-pressed=true]{color:#102635;background:#d6f58d}
+#menuPanel .arenaPrize{font-weight:700;color:#e1fa9d;font-size:13px}
+@media(max-height:400px){
+#menuPanel .arenaBox{gap:4px;padding:4px 0}
+#menuPanel .arenaZones button{padding:6px 3px}
+#menuPanel .arenaBox h2{font-size:18px}
+#menuPanel .arenaPrize,#menuPanel .arenaBox .storySmall{font-size:11px}
+#menuPanel .missionGoal span{font-size:10px}
+#menuPanel .operationModes button{min-height:27px}
+}
+
+.eliteInfoDialog .supplyRoute{height:auto;width:auto;padding:6px 12px;border:1px solid #bacc7b66;background:#0b202e;color:#e2f795;font-size:13px;border-radius:5px}

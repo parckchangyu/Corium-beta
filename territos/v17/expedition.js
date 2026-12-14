@@ -61,13 +61,14 @@ const Expedition=(()=>{
 <section class="eliteSkillSection" aria-label="보유 스킬"><h3>보유 스킬</h3><div class="skillLinks" id="eliteSkillLinks"></div></section>
 <div class="eliteDossierActions expActions"><button type="button" id="sheetGrow" aria-expanded="false" aria-controls="growState">${icon('stats')}성장</button><button type="button" id="sheetInfo" aria-haspopup="dialog">${icon('info')}정보</button></div>
 <p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p>
-<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p></dialog>
+<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><button id="supplyRoute" class="supplyRoute">${({starter:"기본 편성",campaign:"작전 전용",pack:"보급 전용"})[CampaignRewards.policy.get(u.id)?.kind]} · 합류 경로 보기</button><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p></dialog>
 </article></div>`;
       SkillBook.links(u);
       if(globalThis.EliteDossier)EliteDossier.mount($("eliteExhibit"),u.id);
       $('sheetToken').onclick=()=>inspectToken(u.id);
       $('sheetBack').onclick=()=>{if(sheetOrigin){const back=sheetOrigin;sheetOrigin=null;selected=null;back();return}selected=null;elites();pane.scrollTop=collectionScroll};
       const info=$('eliteInfoDialog');
+      $('supplyRoute').onclick=()=>{info.close();RewardUI.acquisition(u,()=>openElite(u.id,sheetOrigin))};
       $('sheetInfo').onclick=()=>{uiSound('open');if(!info.open)info.showModal()};
       $('eliteInfoClose').onclick=()=>{uiSound('close');info.close()};
       info.addEventListener('click',e=>{if(e.target===info){const b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}});
@@ -93,14 +94,16 @@ const Expedition=(()=>{
     }
     const stories=['흩어진 작업조가 수송로 복구에 합류했다','고립된 갱도에서 전문 장비와 대원들을 확보했다','공명 조사대가 실종 수송대의 흔적을 찾았다','미지의 신호를 확인하고 다음 탐사를 준비한다'];
     for(const n of done.filter(n=>n>=1&&n<=SEASON_COUNT)){
-      const receipt=Object.values(profileData.rewardBook.attempts).find(r=>r.first&&r.stageId===n);
+
       for(const id of CampaignRewards.reward(n).units){
+        if(!CampaignRewards.done(profileData,unitById(id).faction,n))continue;
+        const receipt=Object.values(profileData.rewardBook.attempts).find(r=>r.first&&r.stageId===n&&r.faction===unitById(id).faction);
         const u=unitById(id),joined=receipt?.members.find(m=>m.id===id)?.status==='joined';
         items.push({id:CampaignRewards.eventKey(n,id),title:u.name+' · '+(joined?'원정대 합류':'개인 작전 기록'),open:true,
           body:FactionRegistry.get(u.faction).n+' · '+missionTitle(n)+'<br>'+stories[Math.floor((n-1)/5)]+'<br>'+(EliteStories[id]?.[0]||'')});
       }
     }
-    items.push({id:'epilogue',title:'에필로그',body:s.epilogue||'정식 시나리오 원고 준비 중',open:done.includes(s.chapters.at(-1).missions.at(-1).id)});
+    items.push({id:'epilogue',title:'에필로그',body:s.epilogue||'정식 시나리오 원고 준비 중',open:done.length===SEASON_COUNT});
     return items;
   }
   function rememberRecords(s){
@@ -138,7 +141,7 @@ const Expedition=(()=>{
   function playModes(friends=false){
     const published=available(),active=season(),number=padded(published.indexOf(active)+1);
     const picker=`<details class="seasonPicker"><summary aria-label="시즌 선택, 시즌 ${number} ${active.title}"><span>시즌 <b>${number}</b></span><span class="seasonName">${active.title}</span><i aria-hidden="true"></i></summary><div class="seasonList">${published.map((s,i)=>`<button type="button" data-season="${s.id}" aria-pressed="${s.id===active.id}"><span>${padded(i+1)}</span><b>${s.title}</b>${s.id===active.id?icon('check'):''}</button>`).join('')}</div></details>`;
-    return `<div class="operationBar"><div class="operationModes" role="group" aria-label="플레이 방식"><button id="backSingle" type="button" aria-pressed="${!friends}">${icon('mission')}싱글 플레이</button><button id="friends" type="button" aria-pressed="${friends}">친구대전</button></div>${friends?'':picker}</div>`;
+    return `<div class="operationBar"><div class="operationModes" role="group" aria-label="플레이 방식"><button id="backSingle" type="button" aria-pressed="${!friends&&!arenaOpen}">캠페인</button><button type="button" id="arenaMode" aria-pressed="${!friends&&arenaOpen}">AI 대전</button><button id="friends" type="button" aria-pressed="${friends}">친구대전</button></div>${friends?'':picker}</div>`;
   }
   function friendsScreen(){
     stageControls(false);
@@ -147,7 +150,8 @@ const Expedition=(()=>{
   }
   function bindModes(friends=false){
     $('friends').onclick=()=>{if(!friends){friendsScreen();$('friends').focus({preventScroll:true});uiSound('open')}};
-    $('backSingle').onclick=()=>{if(friends){stageScreen();$('backSingle').focus({preventScroll:true});uiSound('select')}};
+    $('backSingle').onclick=()=>{arenaOpen=false;stageScreen();uiSound('select')};
+    $('arenaMode').onclick=()=>{arenaOpen=true;stageScreen();uiSound('select')};
     const picker=pane.querySelector('.seasonPicker');
     if(!picker)return;
     for(const button of picker.querySelectorAll('[data-season]'))button.onclick=()=>{

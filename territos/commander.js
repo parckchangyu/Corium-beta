@@ -228,6 +228,7 @@ function selectPreset(slot, faction = prefFaction) {
   // Older profiles may hold the current formation only in the active deck.
   profileData.presets[prefFaction + '|' + activePreset] = deck.slice();
   prefFaction = faction;
+  if(!profileData.master)stage=CampaignRewards.next(profileData,faction,stage);
   activePreset = slot;
   deck = nextDeck.slice(0,DECK_SIZE);
   storeProfile();
@@ -252,7 +253,7 @@ const Supply={
   duplicateCredit:40,
   pools(){
     const factions=FactionRegistry.active().filter(f=>f.recruitable!==false);
-    const recruitable=f=>FactionRegistry.roster(f.id).filter(u=>['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind));
+    const recruitable=f=>FactionRegistry.roster(f.id).filter(u=>CampaignRewards.policy.get(u.id)?.kind==='pack'&&(profileData.master||!profileData.owned[f.id].includes(u.id)));
     const units=factions.flatMap(recruitable);
     return [
       {id:'mixed',name:'혼합 보급',unitCost:80,units,art:factions.flatMap(f=>recruitable(f).slice(0,1).map(u=>u.id))},
@@ -273,11 +274,12 @@ function economicChange(name,epoch,change,attemptId){
 function drawPack(data,pool,quantity,practice=false){
   if(![1,10].includes(quantity)||!pool?.units.length)return null;
   const total=pool.unitCost*quantity;
-  if(!practice&&data.credits<total)return null;
+  const available=pool.units.filter(u=>practice||!data.owned[u.faction].includes(u.id));
+  if(available.length<quantity||(!practice&&data.credits<total))return null;
   if(!practice)data.credits-=total;
   const results=[];
   for(let n=0;n<quantity;n++){
-    const u=pool.units[Math.floor(Math.random()*pool.units.length)],ids=data.owned[u.faction];
+    const u=available.splice(Math.floor(Math.random()*available.length),1)[0],ids=data.owned[u.faction];
     const duplicate=ids.includes(u.id),refund=duplicate&&!practice?Supply.duplicateCredit:0;
     if(!duplicate)ids.push(u.id);
     data.credits+=refund;results.push({id:u.id,duplicate,refund});
@@ -308,13 +310,16 @@ const startBase=start;
 start=function(scenario={}){
   if(!canLaunch())return toast(`동일 세력 보유 엘리트 ${DECK_SIZE}명을 편성하세요`);
   const previous=state;
-  storeProfile();startBase(scenario);
+  if(scenario.mode==='campaign'&&!scenario.rival&&!profileData.master&&!CampaignRewards.allowed(profileData,prefFaction,stage))return;
+  if(!scenario.rival)storeProfile();
+  startBase(scenario);
   if(!state||state===previous)return;
   let practice=false;
   /* beta-access */ practice=!!profileData.master; /* /beta-access */
+  if(scenario.rival)state.rival=scenario.rival;
   state.attempt=Object.freeze({id:receiptId(),profile:activeProfile,epoch:profileData.rewardBook.epoch,
-    mode:state.matchMode,seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
-    test:practice||!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||state.stageId>unlocked});
+    mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
+    test:practice||!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||(!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))});
 };
 const pendingKey=()=>PROFILE_DB+'-pending-'+activeProfile;
 function cachePending(attempt,remove=false){
@@ -329,8 +334,8 @@ function payAttempt(attempt){
   return economicChange(attempt.profile,attempt.epoch,data=>CampaignRewards.settle(data,attempt),attempt.id);
 }
 async function settleMatch(match){
-  const attempt=match.attempt;
-  if(match.winner!==0||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||attempt.mode!=='campaign'||match.settling||match.receipt)return;
+  const attempt=match.attempt&&{...match.attempt,result:['win','loss','draw'][match.winner],round:match.round};
+  if(!attempt?.result||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||!['campaign','arena'].includes(attempt.mode)||match.settling||match.receipt)return;
   match.settling=true;cachePending(attempt);
   try{
     const receipt=await payAttempt(attempt);
