@@ -6,21 +6,65 @@ const tau=Math.PI*2,clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const turn=n=>((n%4)+4)%4;
 const index=stage=>Math.floor((stage-1)/5);
+// Shared corner values for the 64 art tiles, ordered in world rows. A
+// continuous moss bank can cross any number of cells. Low values are loam.
+const groveBanks=[
+  '997236889',
+  '879502798',
+  '358843129',
+  '105754236',
+  '631120681',
+  '883126982',
+  '563478871',
+  '801583156',
+  '933781269'
+];
+const cubic=(a,b,c,d,t)=>b+.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a)));
+function bank(u,v){
+  const i=Math.floor(u),j=Math.floor(v);
+  function row(y){
+    const q=groveBanks[Math.max(0,Math.min(8,y))];
+    const w=k=>Number(q[Math.max(0,Math.min(8,i+k))]);
+    return cubic(w(-1),w(0),w(1),w(2),u-i);
+  }
+  return cubic(row(j-1),row(j),row(j+1),row(j+2),v-j)/9;
+}
+// Blender samples the identical world field. No grid-line based displacement.
+// Anchor the centre of every stand and keep the four approaches level.
+export function groveProfile(x,z){
+  const u=x+4+.24*Math.sin(2.47*z+.43*x)+.09*Math.sin(4.6*x-3*z);
+  const v=z+4+.26*Math.sin(1.83*x-1.24*z)+.08*Math.cos(5.4*z+2.3*x);
+  const ripple=Math.sin(x*5.3+z*2.47)*Math.cos(5.23*z-x*1.45);
+  const cover=bank(u,v)+.072*ripple+.032*Math.sin(x*11.13-z*8.23);
+  const crown=ease((cover-.24)/.51);
+  const margin=ease((3.5-Math.max(Math.abs(x),Math.abs(z)))/.63);
+  const centre=Math.hypot(x-Math.floor(x)-.5,z-Math.floor(z)-.5);
+  const base=(crown-.43)*2.7+.48*ripple+.53*Math.sin(2.9*x+3.4*z);
+  return {cover,lift:margin*ease(centre/.39)*base};
+}
+
 const fields=new Map();
 export function surface(stage){
   if(fields.has(stage))return fields.get(stage);
   const table=TerrainRelief.visualSurface(stage);
   const tileHeight=(x,y)=>table.tileHeight(x,y)-table.base;
+  const grove=index(stage)===2;
   function sample(x,y){
     if(x<=0||y<=0||x>=7||y>=7)return 0;
     const i=Math.floor(x),j=Math.floor(y),a=ease((x-i-.13)/.74),b=ease((y-j-.13)/.74);
-    return (1-b)*((1-a)*tileHeight(i,j)+a*tileHeight(i+1,j))+b*((1-a)*tileHeight(i,j+1)+a*tileHeight(i+1,j+1));
+    const bed=(1-b)*((1-a)*tileHeight(i,j)+a*tileHeight(i+1,j))+b*((1-a)*tileHeight(i,j+1)+a*tileHeight(i+1,j+1));
+    return grove?bed+groveProfile(x-3.5,y-3.5).lift:bed;
   }
+  // Cache the sculpted grid once per stage. Walking samples only blend
+  // adjacent vertices, so the field functions never run in the frame loop.
+  const sculpt=grove?Float64Array.from({length:85*85},(_,k)=>sample(k%85/12,Math.floor(k/85)/12)):null;
   // Interpolate the same triangles the GPU rasterizes, including on slopes.
   function height(x,y){
     if(x<=0||y<=0||x>=7||y>=7)return 0;
-    const i=Math.floor(x*12)/12,j=Math.floor(y*12)/12,d=1/12,u=(x-i)*12,v=(y-j)*12;
-    const a=sample(i,j),b=sample(i+d,j),c=sample(i,j+d),f=sample(i+d,j+d);
+    const col=Math.floor(x*12),row=Math.floor(y*12),i=col/12,j=row/12,d=1/12,u=(x-i)*12,v=(y-j)*12;
+    const k=row*85+col;
+    const a=sculpt?sculpt[k]:sample(i,j),b=sculpt?sculpt[k+1]:sample(i+d,j);
+    const c=sculpt?sculpt[k+85]:sample(i,j+d),f=sculpt?sculpt[k+86]:sample(i+d,j+d);
     return u+v<=1?a+u*(b-a)+v*(c-a):f+(1-u)*(c-f)+(1-v)*(b-f);
   }
   const levels=table.levels.map(h=>h-table.base);
@@ -64,10 +108,20 @@ const vertexShader=`
   void main(){
     #include <begin_vertex>
     uvA=viewUV(axisA);uvB=viewUV(axisB);land=position.xz;
-    grade=clamp(dot(normal.xz,vec2(-.43,.37)), -.105,.105);
+    #if REGION == 2
+      // Grazing light catches the high side of a hummock, with cooler hollows.
+      float heightLight=clamp(position.y*.96,-.15,.19);
+      grade=clamp(dot(normal.xz,vec2(-1.07,-.72))+heightLight,-.46,.48)
+        * (1.-smoothstep(3.75,4.65,max(abs(land.x),abs(land.y))));
+    #else
+      grade=clamp(dot(normal.xz,vec2(-.43,.37)), -.105,.105);
+    #endif
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   }`;
 const fragmentShader=`
+  #if REGION == 2
+    uniform vec3 deposits[3];
+  #endif
   uniform sampler2D viewA,viewB;
   uniform vec4 atlasA,atlasB;
   vec2 tileUV(vec2 p,vec4 tile){
@@ -92,6 +146,15 @@ const fragmentShader=`
       float gust=smoothstep(.32,1.,wind)*(.5+.5*sin(land.y*1.8-t*.36));
       c=mix(c,vec3(1.,.56,.30),rim*(.025+.115*gust));
     #elif REGION == 2
+      // Short reflected light on the moss under the actual ore. No fixed
+      // mine locations in the diffuse plates, including during an ebb.
+      float spill=0.;
+      for(int j=0;j<3;j++){
+        vec2 delta=land-deposits[j].xy;
+        float falloff=max(0.,1.-dot(delta,delta)*(j==0?1.06:1.86));
+        spill+=deposits[j].z*falloff*falloff;
+      }
+      c+=vec3(.079,.009,.154)*spill;
       float sway=sin(2.1*land.x+1.7*land.y+.95*sin(t*.87+land.y));
       float shaft=smoothstep(.5,1.,sway)*(.5+.5*sin(t*.55+land.x));
       c*=.997+shaft*(.05+rim*.16);
@@ -108,6 +171,142 @@ const fragmentShader=`
     #include <colorspace_fragment>
   }`;
 
+// Continuous planting in world coordinates. Each entry describes the main
+// species for one patch (sedge, folded leaves, fern or violet understory).
+// The shared moss field decides where the groups can take root.
+const understory=[
+  'fslsvsfl','slsslfsl','llfssssf','svslssls',
+  'llsssfsl','sfssllfs','slvssfsl','vfslflsv'
+];
+export function grovePlants(surface){
+  const positions=[],colors=[],bend=[],indices=[],shadows=[];
+  const linear=n=>Math.pow(n/255,2.2);
+  const palette=[
+    [0x183d32,0x44845a,0x92c36b,0xd1dc80],
+    [0x143734,0x317654,0x73b875,0xbbdd88],
+    [0x163336,0x256c60,0x51ab85,0xade3a4],
+    [0x223443,0x345762,0x6482a2,0xbcabe5]
+  ].map(p=>p.map(k=>[linear(k>>16),linear(k>>8&255),linear(k&255)]));
+  let state=0;
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  const height=(x,z)=>surface.height(x+3.5,z+3.5)/unit;
+  function frond(x,z,a,h,len,w,pal,fern){
+    const dx=Math.cos(a),dz=Math.sin(a),base=height(x,z)-.014;
+    const l=.69+.43*rand(),lean=(rand()-.5)*.43;
+    function point(t,side,drop,index,tint){
+      const reach=len*(.3*t+.7*t*t),across=side*w+lean*t*t*len;
+      const lift=h*(1.55*t-.67*t*t)-drop;
+      positions.push(x+dx*reach-dz*across,base+lift,z+dz*reach+dx*across);
+      const c=pal[index],light=l*tint;
+      colors.push(c[0]*light,c[1]*light,c[2]*light);
+      bend.push(t*t*h);
+      return bend.length-1;
+    }
+    const foot=point(0,0,0,0,1);
+    let last=[foot,foot,foot];
+    for(let j=1;j<=2;j++){
+      const t=j===1?.36:.75,s=j===1?1:.68;
+      const next=[point(t,-s,w*.3,j,.73),point(t,0,0,j,1.12),point(t,s,w*.34,j,.95)];
+      for(let b=0;b<2;b++){
+        indices.push(last[b],next[b],next[b+1]);
+        if(j>1)indices.push(last[b],next[b+1],last[b+1]);
+      }
+      last=next;
+    }
+    const tip=point(1,0,0,3,.98);
+    indices.push(last[0],tip,last[1],last[1],tip,last[2]);
+    if(fern)for(let k=0;k<5;k++){
+      const t=.29+.122*k;
+      for(const s of [-1,1]){
+        const side=3.1*(1-.58*t)*s;
+        const a=point(t,0,0,1,.85),b=point(t+.17,side,.009,3,.83);
+        const c=point(t+.115,0,0,2,1.08),d=point(t+.083,side*.64,0,2,.85);
+        indices.push(a,d,c,d,b,c);
+      }
+    }
+  }
+  function plant(x,z,h,kind,rich){
+    const fern=kind==='f',broad=kind!=='s';
+    const count=fern?4:broad?6:8,angle=rand()*tau;
+    const color=kind==='v'?3:rich>.77&&rand()<.65?0:broad?2:1;
+    shadows.push([x,z,h*(fern?1.05:.83)]);
+    for(let j=0;j<count;j++){
+      const a=angle+j*2.39996+.43*rand();
+      const outer=j/count,b=h*(.77+.36*rand());
+      const length=b*(.22+outer*(fern?1.16:broad?.8:.57));
+      const w=b*(fern?.082:broad?.163:.087)*(.78+.48*rand());
+      const base=b*outer*.18;
+      frond(x+base*Math.cos(a),z+base*Math.sin(a),a,b*(1.12-.49*outer),length,w,palette[color],fern);
+    }
+  }
+  const clear=(x,z)=>Math.hypot(x-Math.floor(x)-.5,z-Math.floor(z)-.5);
+  for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+    state=(Math.imul(row*8+col+3,0x9e3779b9)^0xd8bf052e)>>>0;
+    const kind=understory[row][col];
+    // Place a small family along a contour instead of a sprig per cell.
+    for(let k=0;k<5;k++){
+      const x=col-4+rand(),z=row-4+rand(),d=clear(x,z);
+      if(d<.33)continue;
+      const cover=groveProfile(x,z).cover;
+      if(cover<.26||cover>1.03||rand()>.56)continue;
+      const rim=ease((Math.max(Math.abs(x),Math.abs(z))-2.5)/1.31);
+      const h=(.134+.116*rand()+.108*rim)*(.68+.32*ease((d-.32)/.2));
+      const type=k<2||rim>.5?kind:'s';
+      plant(x,z,h,type,cover);
+      for(let j=0;j<3;j++){
+        const a=rand()*tau,dist=h*(.51+.62*rand());
+        const u=x+Math.cos(a)*dist,v=z+Math.sin(a)*dist;
+        if(clear(u,v)>.285&&groveProfile(u,v).cover>.27)plant(u,v,h*(.32+.32*rand()),'s',cover);
+      }
+    }
+  }
+  return {positions,colors,bend,indices,shadows};
+}
+
+function mountUnderstory(T,ground,surface,t,ownMesh){
+  const p=grovePlants(surface),g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p.positions,3));
+  g.setAttribute('pigment',new T.Float32BufferAttribute(p.colors,3));
+  g.setAttribute('bend',new T.Float32BufferAttribute(p.bend,1));
+  g.setIndex(p.indices);
+  const m=new T.ShaderMaterial({uniforms:{t},side:T.DoubleSide,toneMapped:false,
+    vertexShader:`attribute vec3 pigment;attribute float bend;
+      varying vec3 rgb;uniform float t;
+      void main(){
+        vec3 p=position;rgb=pigment;
+        float wave=sin(t*1.29+p.x*1.23+p.z*1.64+.54*sin(p.z*2.3-t*.85));
+        p.xz+=vec2(.104,.057)*wave*bend;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`varying vec3 rgb;
+      void main(){
+        gl_FragColor=vec4(rgb,1.);
+        #include <colorspace_fragment>
+      }`});
+  ownMesh(ground,g,m).name='Grove / living understory';
+  // Soft contact under each rooted cluster. All shadows share a single draw.
+  const pos=[],alpha=[],ix=[];
+  for(const [x,z,r] of p.shadows){
+    const start=alpha.length;
+    for(let k=-1;k<9;k++){
+      const a=k*tau/9,b=k<0?0:r;
+      const u=x+Math.cos(a)*b,v=z+Math.sin(a)*b;
+      pos.push(u,surface.height(u+3.5,v+3.5)/unit+.013,v);
+      alpha.push(k<0?.55:0);
+      if(k>=0)ix.push(start,start+1+k,start+1+(k+1)%9);
+    }
+  }
+  const sg=new T.BufferGeometry();
+  sg.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  sg.setAttribute('opacity',new T.Float32BufferAttribute(alpha,1));sg.setIndex(ix);
+  const sm=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,
+    vertexShader:`attribute float opacity;varying float v;
+      void main(){v=opacity;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying float v;void main(){gl_FragColor=vec4(.025,.067,.074,v);}`});
+  sm.forceSinglePass=true;
+  ownMesh(ground,sg,sm).name='Grove / understory contact';
+}
+
 // Requests belong to a mounted region, never a global material. A late
 // completion after a menu change cannot paint the next battlefield.
 export function mount(T,root,i,e,style,ownMesh,markMineFloor){
@@ -120,9 +319,11 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
   },undefined,()=>{});
   const u={atlasA:{value:new T.Vector4()},atlasB:{value:new T.Vector4()},viewA:{value:null},viewB:{value:null},axisA:{value:new T.Vector2()},axisB:{value:new T.Vector2()},
     blend:{value:0},t:{value:0},base:{value:new T.Color(style.soil)},loaded:{value:0}};
+  if(id===2)u.deposits={value:Array.from({length:3},()=>new T.Vector3())};
   const m=new T.ShaderMaterial({uniforms:u,defines:{REGION:id},vertexShader,fragmentShader,toneMapped:false});
   const geo=terrainGeometry(T,e.stage);
   const mesh=ownMesh(i.ground,geo,markMineFloor(i,m));mesh.name='S1 '+key+' / ground';
+  if(id===2)mountUnderstory(T,i.ground,surface(e.stage),u.t,ownMesh);
   const reliefTriangles=geo.index.count/3;
   const cache=new Map();
   function request(q){
@@ -165,6 +366,13 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
     bind(u.viewB,u.axisB,u.atlasB,mixViews?b:near);
     u.loaded.value=shown>=0?1:0;u.blend.value=mixViews?w:0;
     u.t.value=e.reduced?0:time;
+    if(id===2){
+      for(let j=0;j<3;j++){
+        const ore=e.state?.mines?.[j],active=e.state?.environment?.current===j;
+        const power=(j===0?.86:.57)+(active?.31:0);
+        u.deposits.value[j].set((ore?.[0]??0)-3.5,(ore?.[1]??0)-3.5,ore?power:0);
+      }
+    }
     haze.visible=!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false;
     haze.material.uniforms.t.value=u.t.value;
     haze.material.uniforms.density.value=Math.min(i.ratio*e.scale,2.4);
