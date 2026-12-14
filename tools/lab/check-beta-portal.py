@@ -142,11 +142,13 @@ with sync_playwright() as pw:
         assert p.evaluate("Array.from(document.querySelectorAll('.labLink:not(.accountLink)')).every(x=>x.clientWidth>=x.scrollWidth)")
     p.set_viewport_size({'width':844,'height':390})
     p.get_by_text('AI 연구소',exact=True).first.click()
+    p.wait_for_function("document.querySelectorAll('#labFactions strong').length===4")
     assert p.locator('#labFactions strong').count()==4
     assert '80기' in p.locator('#labRoster').inner_text()
     p.locator('#fitModel').click();p.get_by_text('검증 결과와 가중치를 저장했어요.').wait_for();screen(p,'ai')
     p.locator('#labClose').click()
     p.get_by_text('밸런스 연구소',exact=True).first.click()
+    p.wait_for_function("document.querySelectorAll('#labUnit option').length===80")
     assert p.locator('#labUnit option').count()==80
     for faction in ['union','black_comet','astra','monarch']:
         p.locator('#labFaction').select_option(faction)
@@ -181,10 +183,33 @@ with sync_playwright() as pw:
     p.evaluate("showMenu('home')")
     p.locator('#homeStart').click()
     assert p.locator('[data-stage]:not(.lockedMission)').count()==4
+    assert not p.locator('#regionReward').count()
     screen(p,'operations')
+    tokens=p.evaluate("""async ()=>{
+      const ids=[],d=document.querySelector('#rewardDialog');
+      for(const [team,plan] of Object.entries(SeasonRoutes)){
+        for(let n=1;n<=20;n++){
+          RewardUI.preview(n,null,team);
+          const images=d.querySelectorAll('img'),last=n%5===0;
+          const u=unitById(plan.boss[Math.floor((n-1)/5)]);
+          if(images.length!==Number(last)||d.innerText.includes(u.name)!==last||
+             /단계|합류/.test(d.innerText))throw Error(team+' preview '+n);
+          if(last){
+            if(images[0].getAttribute('src')!==tokenUrl(u))throw Error(u.id+' token');
+            await images[0].decode();ids.push(u.id);
+          }
+          d.close();
+        }
+      }
+      return ids;
+    }""")
+    assert len(tokens)==len(set(tokens))==16
     p.locator('[data-stage="6"]').click()
     p.locator('[data-stage="10"]').click()
     assert p.locator('#rewardDialog').is_visible()
+    p.locator('#rewardDialog .rewardToken img').wait_for()
+    assert p.locator('#rewardDialog').evaluate('el=>el.scrollHeight<=el.clientHeight+1')
+    screen(p,'stage-reward')
     p.locator('.rewardClose').click()
     p.locator('#arenaMode').click()
     screen(p,'arena')

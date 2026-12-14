@@ -460,7 +460,7 @@
       line.textContent=teamName(id)+' AI　'+teams().filter(t=>list[t]?.n).map(t=>teamName(t)+' 상대 '+list[t].win+'승/'+list[t].n+'판').join(' · ');
       $('labDuels').append(line);
     }
-    $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 단계별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
+    $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 스테이지별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
     if(sim){
       sim.missions.forEach((r,i)=>{
         const el=document.createElement('div');el.textContent='STAGE '+(i+1);
