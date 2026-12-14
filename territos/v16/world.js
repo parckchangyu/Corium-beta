@@ -264,9 +264,12 @@ const TerritosWorld = (() => {
       const text='속도 −'+load.loss+'%';
       g.font='700 '+Math.max(10,fontSize)+'px system-ui';g.textBaseline='middle';
       const w=Math.ceil(g.measureText(text).width)+22,h=fontSize+7;
+      // A convex path works in both the native Pixi compositor and the Three HUD.
+      const l=-w/2,r=w/2,top=-h*.77,bottom=top+h;
       g.fillStyle='#21192de8';g.beginPath();
-      if(g.roundRect)g.roundRect(-w/2,-h*.77,w,h,4);else g.rect(-w/2,-h*.77,w,h);
-      g.fill();g.fillStyle='#f3d6ff';g.fillText(label,-w/2+8,-h*.24);
+      g.moveTo(l+3,top);g.lineTo(r-3,top);g.lineTo(r,top+3);g.lineTo(r,bottom-3);
+      g.lineTo(r-3,bottom);g.lineTo(l+3,bottom);g.lineTo(l,bottom-3);g.lineTo(l,top+3);
+      g.closePath();g.fill();g.fillStyle='#f3d6ff';g.fillText(label,l+8,-h*.24);
       g.fillStyle='#ffcf84';g.fillText(text,6,-h*.24);g.restore();return;
     }
     g.lineWidth=2.5;g.lineJoin='round';g.strokeStyle='#252032';g.strokeText(label,0,0);

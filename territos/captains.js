@@ -1,4 +1,4 @@
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":1},"C02":{"range":2,"radius":1,"power":0.55,"duration":0,"castTime":0.35,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":1.5,"castTime":0.15,"cooldownRounds":2},"C06":{"range":2,"radius":0,"power":0.85,"duration":0,"castTime":0.2,"cooldownRounds":2},"C07":{"range":2,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":2,"radius":0,"power":0.25,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.25,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"98dff4405922deea0ac40b243f2ccb0494a76cf1c4821dd03897dfa25571d419","balanceVersion":"1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.25,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"1e5ce836d7a887afc98898b0849e64f654d4b2ae67843155702e131ea843f1a4","balanceVersion":"98ad73f611116aa8b9c5464bbab256b37c127075ea2c10d7893ffe84e378101e"});
 const UNITS = [
   {
     "id": "U01",
@@ -18,7 +18,8 @@ const UNITS = [
       "brace"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C04"
     ],
     "growthModifiers": {},
     "specialty": "방패 교두보",
@@ -68,7 +69,8 @@ const UNITS = [
     "art": "두꺼운 파란 목 보호대와 사각 팔 장갑을 갖춘 55세의 한국 출신 남성 병사. 햇볕에 그을린 피부와 회색이 섞인 짧은 검은 머리, 짙은 갈색 눈을 가진 얼굴을 헬멧 없이 보여준다. 낮고 단단한 자세로 양손 제압봉을 들고 가슴과 허벅지에는 동일 규격의 군용 잠금장치를 반복한다.",
     "personalPassives": [],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C04"
     ],
     "growthModifiers": {},
     "specialty": "근접 순찰",
@@ -94,6 +96,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C05",
       "FU02"
     ],
     "growthModifiers": {},
@@ -119,7 +122,8 @@ const UNITS = [
       "drill"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C01"
     ],
     "growthModifiers": {},
     "specialty": "대장갑 돌파",
@@ -194,7 +198,8 @@ const UNITS = [
       "linked"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03"
     ],
     "growthModifiers": {},
     "specialty": "장창 제대",
@@ -219,7 +224,9 @@ const UNITS = [
       "sight"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08",
+      "SU01"
     ],
     "growthModifiers": {},
     "specialty": "정밀 저격",
@@ -242,7 +249,8 @@ const UNITS = [
     "art": "넓은 어깨와 굵은 몸통을 가진 42세 남성이 파란 중화기 장갑을 입는다. 중간 밝기의 갈색 피부와 짧은 검은 곱슬머리, 단정한 수염을 가진 얼굴에 자신 있는 미소를 준다. 두꺼운 기관총을 수평으로 받치고 급탄 통로와 큰 허리 지지대는 덮개가 맞물리는 규격 장비로 표현한다.",
     "personalPassives": [],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03"
     ],
     "growthModifiers": {},
     "specialty": "기관총 호송",
@@ -268,7 +276,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C02"
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "고정 곡사포",
@@ -293,7 +301,8 @@ const UNITS = [
       "drill"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "장갑 정밀 사격",
@@ -319,7 +328,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "FU01",
+      "C05",
       "SU01"
     ],
     "growthModifiers": {},
@@ -346,7 +355,8 @@ const UNITS = [
       "shell"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C04"
     ],
     "growthModifiers": {},
     "specialty": "중장갑 대치",
@@ -369,7 +379,8 @@ const UNITS = [
     "art": "작은 체형의 25세 여성이 파란 전자전 병과 군복을 입는다. 따뜻한 중간 베이지색 피부와 짧은 검은 웨이브 머리, 갈색 눈을 보여주고 얇은 군용 헤드셋을 착용한다. 등에서 대각선으로 벌어지는 규격 안테나를 크게 배치하고 가슴 앞의 단말을 조작하는 자세로 표현한다.",
     "personalPassives": [],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C05"
     ],
     "growthModifiers": {},
     "specialty": "통신 정찰",
@@ -394,7 +405,9 @@ const UNITS = [
       "mine"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C01",
+      "FU01"
     ],
     "growthModifiers": {},
     "specialty": "광산 공병",
@@ -420,7 +433,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C06",
+      "C07",
       "SU02"
     ],
     "growthModifiers": {},
@@ -447,7 +460,8 @@ const UNITS = [
       "linked"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C07"
     ],
     "growthModifiers": {},
     "specialty": "전력 엄호",
@@ -472,7 +486,9 @@ const UNITS = [
       "workshop"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03",
+      "SU02"
     ],
     "growthModifiers": {},
     "specialty": "광산 정비",
@@ -498,6 +514,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C07",
       "FU01"
     ],
     "growthModifiers": {},
@@ -523,7 +540,8 @@ const UNITS = [
       "brace"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C04"
     ],
     "growthModifiers": {},
     "specialty": "해치 방패",
@@ -548,7 +566,9 @@ const UNITS = [
       "rage"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C01",
+      "SB01"
     ],
     "growthModifiers": {},
     "specialty": "고철 호위",
@@ -677,6 +697,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C05",
       "FB01"
     ],
     "growthModifiers": {},
@@ -704,6 +725,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C03",
       "SB01"
     ],
     "growthModifiers": {},
@@ -730,7 +752,8 @@ const UNITS = [
       "lone"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "고철 장총",
@@ -753,7 +776,8 @@ const UNITS = [
     "art": "낮고 넓은 체형에 납작한 콧등을 가진 성인 여성 해적이 짧은 산탄 장치를 양팔에 덧대었다. 빨간 방탄 조끼는 군용 조끼를 잘라 묶은 모양이며 팔꿈치 급탄통에는 못과 금속 조각이 가득하다. 발을 넓게 벌리고 두 총구를 앞쪽으로 모은 자세.",
     "personalPassives": [],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C01"
     ],
     "growthModifiers": {},
     "specialty": "밀착 산탄",
@@ -777,6 +801,7 @@ const UNITS = [
     "personalPassives": [],
     "activeSkills": [
       "C09",
+      "C08",
       "FB02"
     ],
     "growthModifiers": {},
@@ -802,7 +827,9 @@ const UNITS = [
       "drill"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03",
+      "FB02"
     ],
     "growthModifiers": {},
     "specialty": "코일 방전",
@@ -829,6 +856,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C04",
       "FB01"
     ],
     "growthModifiers": {},
@@ -855,7 +883,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "FB02",
+      "C07",
       "SB02"
     ],
     "growthModifiers": {},
@@ -881,7 +909,8 @@ const UNITS = [
       "cargo"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C05"
     ],
     "growthModifiers": {},
     "specialty": "도청 추격",
@@ -906,7 +935,9 @@ const UNITS = [
       "finish"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C07",
+      "SB02"
     ],
     "growthModifiers": {},
     "specialty": "약점 조준",
@@ -931,7 +962,8 @@ const UNITS = [
       "workshop"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03"
     ],
     "growthModifiers": {},
     "specialty": "야전 수리",
@@ -982,7 +1014,8 @@ const UNITS = [
       "screen"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C07"
     ],
     "growthModifiers": {},
     "specialty": "단말 엄호",
@@ -1008,7 +1041,8 @@ const UNITS = [
       "workshop"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "배터리 중계",
@@ -1035,6 +1069,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C04",
       "FA02"
     ],
     "growthModifiers": {},
@@ -1060,7 +1095,8 @@ const UNITS = [
       "mine"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C07"
     ],
     "growthModifiers": {},
     "specialty": "반월 장막",
@@ -1083,7 +1119,8 @@ const UNITS = [
     "art": "매우 큰 키의 노년 남성 엘프형 외계인으로, 이마에서 위로 갈라지는 긴 사슴가지형 뿔을 갖는다. 세로 나무결이 드러난 목질 장갑과 등 뒤의 큰 나이테 환판으로 기둥 같은 실루엣을 만든다. 녹색 공명핵을 품은 가지형 방사기를 비스듬히 짚고, 긴 로브 대신 분할된 목질 섬유 패널을 착용한다.",
     "personalPassives": [],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "수피 방사기",
@@ -1108,7 +1145,8 @@ const UNITS = [
       "medic"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C01"
     ],
     "growthModifiers": {},
     "specialty": "전투망치 호위",
@@ -1134,6 +1172,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C03",
       "SA01"
     ],
     "growthModifiers": {},
@@ -1159,7 +1198,8 @@ const UNITS = [
       "lone"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03"
     ],
     "growthModifiers": {},
     "specialty": "심재 장창",
@@ -1185,7 +1225,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "SA01"
     ],
     "growthModifiers": {},
     "specialty": "옹이 권갑",
@@ -1210,7 +1251,8 @@ const UNITS = [
       "linked"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C01"
     ],
     "growthModifiers": {},
     "specialty": "가지 장병기",
@@ -1235,7 +1277,8 @@ const UNITS = [
       "sight"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "광시위 사수",
@@ -1259,7 +1302,7 @@ const UNITS = [
     "personalPassives": [],
     "activeSkills": [
       "C09",
-      "C02"
+      "C05"
     ],
     "growthModifiers": {},
     "specialty": "수피 중포",
@@ -1285,6 +1328,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C07",
       "SA02"
     ],
     "growthModifiers": {},
@@ -1311,7 +1355,8 @@ const UNITS = [
       "drill"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C08"
     ],
     "growthModifiers": {},
     "specialty": "심재 관통",
@@ -1364,7 +1409,8 @@ const UNITS = [
       "screen"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C05"
     ],
     "growthModifiers": {},
     "specialty": "굴절판 엄호",
@@ -1389,7 +1435,8 @@ const UNITS = [
       "mine"
     ],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C04"
     ],
     "growthModifiers": {},
     "specialty": "나이테 거점",
@@ -1412,7 +1459,9 @@ const UNITS = [
     "art": "가벼운 하체와 긴 상체를 가진 젊은 엘프형 외계인이다. 이마의 낮은 사슴가지형 뿔 아래에 얇은 수피 계측판을 두고, 결이 갈라진 공명봉 두 개를 사선으로 교차해 든다. 짧은 목질 갑주와 긴 허리 섬유 장비에 녹색 진동선을 더해 X자 실루엣을 강조한다.",
     "personalPassives": [],
     "activeSkills": [
-      "C09"
+      "C09",
+      "C03",
+      "SA02"
     ],
     "growthModifiers": {},
     "specialty": "계측 정찰",
@@ -1438,7 +1487,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C06",
+      "C07",
       "FA01"
     ],
     "growthModifiers": {},
@@ -1492,6 +1541,7 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
+      "C01",
       "FA01"
     ],
     "growthModifiers": {},

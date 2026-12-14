@@ -1,7 +1,7 @@
 {
-  "source": "72b3431411ae3f292fa488485fa7ffceaf06977a",
+  "source": "4ac4c06a09d163942ac1b8c10b08d29c96391d11",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.346",
+  "version": "1.348",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -89,7 +89,7 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "e57c002f26954d3cd1545909fe37a4b838ae451308e60e9171cb2dd75375b0a7",
+  "unitArtHash": "f4910bb77db8265f37ca7259eb6fa19ad5a7d0c7645332c3629eb715441bbb18",
   "unitArtDesigns": 63,
   "externalElites": {
     "candidates": 63,
@@ -203,7 +203,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "9f277e68fa53c11033557132307de882419822c35076ea95d483ef3283117760",
+    "manifestHash": "8a8bb48028db17990a604f6b87c0b3ca888f9d24f91becd9545f5db6a282f04f",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",
