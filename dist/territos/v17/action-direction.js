@@ -29,7 +29,10 @@ globalThis.CoriumDirection=(()=>{
         incoming=Math.max(incoming,lift);
         const blast=gate(t,1.999,2.042,2.46);
         peak=Math.max(peak,blast);
-        add('arrival',q,gate(t,-.1,.52,2.82)*1.25+.56*lift+1.8*blast,.18*lift+blast,1);
+        // Keep the flight in frame from the audible flyby to the strike.
+        // Framing can anticipate the public warning, impact light cannot.
+        const flight=gate(t,.68,2.02,2.29);
+        add('arrival',q,gate(t,-.1,.52,2.82)*1.25+.56*lift+1.64*flight+1.8*blast,.18*lift+blast,1);
       }else{
         const flash=gate(t,.16,.44,1.1);
         add(c.faction,c,1.56*gate(t,-.06,.25,1.34),flash*.73,c.faction==='astra'?-1:1);
@@ -182,6 +185,13 @@ globalThis.CoriumDirection=(()=>{
     const state=shots.get(scene);
     if(scene?.phase==='action'||state?.outro)return state;
   }
+  // Only small, direct hits on a surviving elite can recede early.
+  // Keep all tactical outcomes, finishing blows and mixed receipts intact.
+  function quietLoss(unit,hit){
+    return !!(unit.id&&unit.live&&hit.amount>0&&hit.amount<unit.hp*.10&&
+      !hit.critical&&!hit.protected&&hit.sacrifice==null&&hit.parts?.hit===hit.amount&&
+      Object.keys(hit.parts).length===1);
+  }
   // Text shares a single layout per paint. Reserve silhouettes, crowns,
   // health bars and the score area before placing a single point of damage.
   const placements=new WeakMap();
@@ -229,5 +239,5 @@ globalThis.CoriumDirection=(()=>{
     }
     return {place};
   }
-  return Object.freeze({advance,frame,read,view,lighting,captions});
+  return Object.freeze({advance,frame,read,view,lighting,captions,quietLoss});
 })();

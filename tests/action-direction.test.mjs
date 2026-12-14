@@ -129,3 +129,24 @@ test('Stacked labels clear the timer, figure, health bar, damage numbers and eac
    });
  }
 });
+test('The public Steelwing approach keeps the frame through simultaneous predictions without an early blast',()=>{
+ const s={...scene(),ultimateCues:[shot()]},c=camera();
+ for(let i=0;i<=104;i++){
+   const t=i/50;
+   s.captains=[flare(0,0,t-.03,'predicted')];
+   sample(s,t,c);
+   if(t>=1.12)assert.equal(director.frame(s).lead.kind,'arrival');
+   if(t>=1.12&&t<2)assert.ok(director.frame(s).lead.light<=.18);
+   if(t===2.06)assert.ok(director.frame(s).lead.light>.9);
+ }
+});
+test('Only light, ordinary damage can recede. Every decisive or tactical receipt retains its emphasis',()=>{
+ const u=Object.freeze({id:'U09',hp:210,live:true});
+ const receipt=Object.freeze({amount:7,parts:Object.freeze({hit:7})});
+ assert.equal(director.quietLoss(u,receipt),true);
+ for(const edit of [{amount:21,parts:{hit:21}},{critical:true},{sacrifice:1},{protected:true},
+   {parts:{hit:6,graze:1}},{parts:{predicted:7}},{parts:{intercept:7}},{parts:{graze:7}},{parts:null}])
+   assert.equal(director.quietLoss(u,{...receipt,...edit}),false);
+ for(const edit of [{live:false},{id:null},{hp:70}])
+   assert.equal(director.quietLoss({...u,...edit},receipt),false);
+});

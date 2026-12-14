@@ -708,7 +708,10 @@ const TerritosWorld = (() => {
       if(isRole&&c.type==='sacrifice')continue;
       const label=isRole?(c.type==='aid'?'+'+Math.round(c.amount):role.name):c.type==='cooperation'?'협동 +'+Number((100*c.amount).toFixed(2))+'%':c.label||((c.type==='plunder'?'◆ +':'+')+Math.round(c.amount));
       const place=isRole?p:q,y=place.y-(isRole?42+6*t:39+9*t)*s;
-      g.save();g.globalAlpha=Math.min(1,(1-t)*3);g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineWidth=3*s;g.strokeStyle='#102637';
+      const secondary=captions&&!e.reduced&&isRole&&c.type!=='aid';
+      const opacity=secondary?.87*Math.min(1,(.82-age)/.4):Math.min(1,(1-t)*3);
+      if(opacity<=0)continue;
+      g.save();g.globalAlpha=opacity;g.font='bold '+Math.max(10,11*s)+'px system-ui';g.textAlign='center';g.lineWidth=3*s;g.strokeStyle='#102637';
       const mid=Math.max(10,11*s)*.38;
       const spot=captions?.place(c,place.x,y-mid,g.measureText(label).width,Math.max(10,11*s)+2);
       const px=spot?.x??place.x,py=spot?spot.y+mid:y;
@@ -1036,14 +1039,17 @@ const TerritosWorld = (() => {
       commandMarks(g,e,current,time);
       for(const [unit,hit] of current.damageCues||[]){
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
+        const quiet=!e.reduced&&globalThis.CoriumDirection?.quietLoss?.(unit,hit);
+        const opacity=quiet?.86*Math.min(1,(.42-age)/.20):Math.min(1,(.58-age)/.23);
+        if(opacity<=0)continue;
         const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;
         const p=CombatArt.foot(e,pos.x,pos.y,unit.id?null:unit.lane);
         const native=globalThis.CoriumThree?.unitHud?.(unit);
         let y=(native&&!native.hidden?native.rect.top-4:p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s)-(e.reduced?0:age*17);
         let x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
-        g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
+        g.save();g.textAlign='center';g.globalAlpha=opacity;
         const emphasis=hit.critical&&!e.reduced?1+.14*Math.max(0,1-age/.17):1;
-        const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(unit.id?14:11)*s);
+        const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(quiet?12:unit.id?14:11)*s);
         g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
         const rows=[];
         function drawLoss(amount,prefix='',ink='#FFFFFF'){
