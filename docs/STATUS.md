@@ -1,5 +1,13 @@
 # CORIUM v1.241 개발·검증 현황
 
+## 연출 브랜치 · 20차 후속 고정 시점 검수
+
+연출 브랜치의 [고정 시점 변경](https://github.com/parckchangyu/Corium-beta/commit/5973cffa221fc4c49fad1fb3f69db2e2f98cb358)에서 교전 자동 확대와 시점 이동, 스킬 화면 반동, 교전별 조명과 주변부 암전, 준비 동작의 섬광을 제거했다. 직접 조작하는 카메라와 전술 표시, 개별 타격 효과, 캐릭터 동작 및 전투 규칙은 유지했다.
+
+- 20차와 같은 두 전투 502프레임에서 64칸의 중심 좌표와 선택 결과가 고정됐다. 화면에 표시한 체력, 공격 횟수, 투사체 수, 페이즈와 남은 시간이 20차와 일치했다. 가로 667×308의 모의 터치로 확대와 회전도 확인했다.
+- [80종의 자세와 실제 교전 동작 평가](ELITE_PERFORMANCE.md)에 연타와 맞교환에서 자세를 이어 갈 때의 개선점을 기록했다. 실기기에서의 재생 감각은 추가 확인이 필요하다.
+- 로컬과 [브랜치 검수](https://github.com/parckchangyu/Corium-beta/actions/runs/49406643902)에서 테스트 580개가 통과했다. Three.js 빌드와 80종의 엘리트, 23종의 스킬, 네 세력의 캡틴 연출도 렌더링 검사를 통과했다.
+
 ## 연출 브랜치 · v1.418 기준 18~20차 폴리싱
 
 `art/elite-choreography`에서 [공격 동작과 필살기 음량, 엘리트 퇴장](https://github.com/parckchangyu/Corium-beta/commit/8a59939161d299d7106aadb520d6d73a770e8373)을 다듬었다. [느린 공격의 자세 순서](https://github.com/parckchangyu/Corium-beta/commit/58aabf1fd7abae884e6d2d2f16ffa8ec4b2d3821)도 보정했다. 플레이 규칙, 모델 원본, 배포 버전은 유지했다.
