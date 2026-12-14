@@ -2479,3 +2479,59 @@ test('early-ready playback respects pause, input locks, cancellation and real vi
      Object.assign(crew,dock,{mode:'back',carry:10,move:.71});tick(.05,16)`);
   assert.ok(r("state.phase==='ended'&&state.winner===0&&state.corium[0]===CFG.goal&&!state.settlingCommand&&state.elapsed<1"));
 });
+
+test('only later campaign enemies consider an undefended dock, using actual legal hull orders',()=>{
+  const r=engine();
+  r(`stage=5;startBase({sites:[0,2]});state.round=4`);
+  assert.ok(r('!undefendedCampaignDock()'));
+  r(`stage=10;startBase({sites:[0,2]});state.troops=[];state.obstacles=[];
+    state.mines=[[3,3],[1,1],[6,6]];state.captains=[];
+    const invader=makeCaptain('U01',1,3,6);invader.rng=1;state.captains.push(invader);
+    const snapshot=JSON.stringify([state.corium,state.carrierHP,invader.atk,invader.mov]);
+    state.round=3;`);
+  assert.ok(r("undefendedCampaignDock()&&carrierAim(invader,0,invader)"));
+  r("state.matchMode='duel'");assert.ok(r("!undefendedCampaignDock()"));
+  r("state.matchMode='campaign';state.campaignDifficulty=false");assert.ok(r("!undefendedCampaignDock()"));
+  r("state.campaignDifficulty=true;const defender=makeCaptain('U06',0,2,6);state.captains.push(defender)");
+  assert.ok(r("!undefendedCampaignDock()"));
+  r("defender.live=false;for(let i=3;i<9&&!invader.order?.structure;i++){state.round=i;invader.order=null;invader.route=[];invader.commands=[];orderEliteAI(invader)}");
+  assert.ok(r("invader.order?.structure==='carrier'&&invader.order.side===0&&invader.order.site===state.site[0]&&carrierAim(invader,0)"));
+  assert.ok(r("JSON.stringify([state.corium,state.carrierHP,invader.atk,invader.mov])===snapshot"));
+});
+test('critical damage receipts only mark direct predicted elite hits, preserving the actual damage',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r(`a.role='화력';b.role='제어';b.x=5;b.defense=0;
+    const t={side:1,serial:1,x:4,y:4,hp:1000,maxhp:1000,carry:10};
+    state.troops=[t];planAttack(a,{x:4,y:3});b.x=4`);
+  assert.equal(r('fire()'),'predicted');
+  assert.ok(r("state.damageCues.get(b).critical&&!state.damageCues.get(t).critical&&Math.abs(state.damageCues.get(b).amount-(b.hp-b.curhp))<1e-8"));
+  r("settleHits([{source:a,target:b,cue:'shot',result:'hit',damage:1}])");
+  assert.ok(r("!state.damageCues.get(b).critical&&Math.abs(state.damageCues.get(b).amount-(b.hp-b.curhp))<1e-8"));
+});
+test('the final campaign commander pays for the extra assault slot and respects a defended dock',()=>{
+  for(const [round,defended,expected] of [[2,false,2],[3,true,2],[3,false,3]]){
+    const r=engine();
+    r(`stage=20;startBase({openingFunds:[3000,3000],sites:[0,2]});state.round=${round};
+      const initial=state.corium[1];state.captains=[];state.enemyHand=state.squadIds[1].slice(0,3);
+      if(${defended})state.captains.push(makeCaptain('U01',0,3,6));
+      const price=state.enemyHand.slice(0,${expected}).reduce((n,id)=>n+deployCost(1,id),0);
+      AIplan(1);`);
+    assert.equal(r('state.captains.filter(u=>u.side===1&&u.live).length'),expected);
+    assert.ok(r('initial-state.corium[1]>=price&&initial-state.corium[1]===state.coriumSpent[1]'));
+  }
+});
+test('the report credits the loading mine even after a mid-return route switch',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2]});
+    const t=activeTroops(0)[1];state.troops=[t];
+    state.mineSelection[0].fill(true);
+    function deliver(index){
+      Object.assign(t,{x:2,y:3,mine:index,mode:'mining',progress:4.99});
+      troopStep(t,.05,new Map());
+      if(t.mode!=='back'||t.cargoOrigin!==index)throw Error('Wrong origin');
+      Object.assign(t,border(0)[0],{mine:1-index,move:.71});
+      troopStep(t,.05,new Map());
+    }
+    deliver(0);deliver(1)`);
+  assert.ok(r('state.deposits[0]===30&&state.richDeposits[0]===20&&t.cargoOrigin===null'));
+});

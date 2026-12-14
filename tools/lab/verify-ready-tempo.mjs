@@ -1,5 +1,5 @@
 // Run against the built player to include its approved faction and balance patches.
-// node tools/lab/verify-ready-tempo.mjs path/to/three-player
+// node tools/lab/verify-ready-tempo.mjs path/to/three-player [--mining]
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -14,7 +14,7 @@ const code=['territos/captains.js',...factions,'territos/v17/season.js',
   'territos/v17/environment.js','territos/v17/combat-art.js','territos/battle-v15.js'].map(read).join('\n;\n');
 
 // Execute in a separate VM, changing only the time of the human's ready input.
-function campaign(seed,site,stageId,team,rush,readyAt){
+function campaign(seed,site,stageId,team,rush,readyAt,miningOnly=false){
   Math.random=seeded(seed);
   mute=true;prefFaction=team;deck=SQUAD_STARTERS[team].slice();stage=stageId;
   start({mode:'campaign',sites:[site,(site+2)%4]});
@@ -22,7 +22,22 @@ function campaign(seed,site,stageId,team,rush,readyAt){
   for(let n=0;n<50000&&state.winner===null;n++){
     if(state.phase==='command'&&state.round>round){
       round=state.round;
-      AIplan(0);
+      if(miningOnly){
+        // Public carrier controls only. No elite deployment or artificial income.
+        if(round===1){
+          setMineRoute(0,0,true);
+          setMineRoute(0,1,false);
+          setMineRoute(0,2,false);
+        }
+        const crew=activeTroops(0).length,cap=9;
+        if(round<=14||crew<3){
+          if(crew>=troopCapacity(0)&&crew<cap)applyTrooperUpgrade(0,2);
+          while(activeTroops(0).length<cap&&produceTrooper(0)){}
+          if(state.upgrades[0][1]<3)applyTrooperUpgrade(0,1);
+          if(state.upgrades[0][0]<2)applyTrooperUpgrade(0,0);
+        }
+        if(state.captains.some(c=>c.side===0))throw Error('Unexpected player elite');
+      }else AIplan(0);
       state.ready[0]=false;
       if(rush)for(const cp of state.captains.filter(a=>a.live&&a.side===0)){
         for(const key of [...(cp.commands||[])])cancelCommand(cp,key);
@@ -50,7 +65,17 @@ const script=new vm.Script(`(function(){
   return ${campaign}
 })()`);
 const play=script.runInNewContext({document:{getElementById:()=>el},performance:{now:()=>0},setTimeout(){},window:{}});
-for(const rush of [false,true]){
+if(process.argv.includes('--mining')){
+  for(const level of [1,5,10,15,20]){
+    const results={};
+    for(const team of ['union','astra','black_comet'])for(const seed of [101,102])for(let site=0;site<4;site++){
+      const {winner,reason}=play(seed,site,level,team,false,4,true);
+      const key=['player','computer','draw'][winner]+' '+reason;
+      results[key]=(results[key]||0)+1;
+    }
+    console.log(JSON.stringify({level,results}));
+  }
+}else for(const rush of [false,true]){
   const outcomes={};
   let pairs=0;
   for(const level of rush?[1,10,20]:[1,5,10,15,20]){

@@ -455,6 +455,12 @@ function withdrawElite(side,cp){
   audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);
   return true;
 }
+// Campaign-only response to a visibly undefended carrier. The coasts are
+// introductory stages. A full second round gives time to respond to the hint.
+function undefendedCampaignDock(){
+  return state.matchMode==='campaign'&&state.campaignDifficulty&&state.stageId>5&&
+    !state.captains.some(u=>u.live&&u.side===0);
+}
 function orderEliteAI(cp,interdict=false){
   const range=FieldAbilities.stat(cp,'rng');
   const strategy=state.strategies[cp.faction];
@@ -462,6 +468,8 @@ function orderEliteAI(cp,interdict=false){
   const miners=state.troops.filter(t=>t.hp>0&&!t.foreman&&t.side!==cp.side&&!baseImmune(t));
   const allies=activeTroops(cp.side);
   const mine=state.mines[state.environment.current??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
+  const raid=cp.side===1&&state.round>=3&&undefendedCampaignDock();
+  const dock=raid?oreDistance('raid'+state.site[0],border(state.site[0])):null;
   const mineDistance=oreDistance('mine'+state.mines.indexOf(mine),neighbors(...mine));
   const partners=state.captains.filter(u=>u.live&&u!==cp&&u.side===cp.side);
   const crowds=new Map([...opponents,...miners].map(u=>[u,[...opponents,...miners].filter(t=>t!==u&&attackDistance(t,u)<=1).length]));
@@ -494,6 +502,14 @@ function orderEliteAI(cp,interdict=false){
     if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u,at)).length;
     if(exposed&&dist(cp,at)&&cp.curhp<cp.hp*.55)score+=1.0;
     if(strategy.survival)score-=strategy.survival*(1-cp.curhp/cp.hp)*exposed;
+    if(raid&&dock[key]>=0){
+      // Favor a legal shot, then a shorter path through the actual terrain.
+      // Retain existing hazard, formation and friendly path penalties.
+      const aim=carrierAim(cp,0,at);
+      score+=aim?18:-3*dock[key];
+      if(score>best){best=score;chosen={path,attack:aim?{kind:'carrier',to:aim}:null}}
+      continue;
+    }
     if(inHomeBerth(cp,at)){
       if(score>best){best=score;chosen={path,attack:null}}
       continue;
@@ -612,7 +628,11 @@ function AIplan(side=1,interdict=false) {
     const closest=steps.indexOf(Math.min(...steps));
     for(let i=0;i<steps.length;i++)setMineRoute(side,i,i===active||i===closest);
   }
-  const slots=surveyExpedition?(level===10?2:1):Math.min(3,1+Math.floor((level-(assisted?1:0))/3));
+  // The final commander can buy a third escort from the existing hand
+  // when the player leaves the dock open. No extra income or free units.
+  const reinforce=surveyExpedition&&level===10&&state.round>=3&&undefendedCampaignDock();
+  const surveySlots=level===10?(reinforce?3:2):1;
+  const slots=surveyExpedition?surveySlots:Math.min(3,1+Math.floor((level-(assisted?1:0))/3));
   const crewGoal=assisted?Math.min(15,7+level):15;
   const bank=state.round>=20&&state.corium[side]>=1100;
   while(alive().length<slots&&(!bank||!alive().length&&state.corium[side]<1500)){
@@ -1158,7 +1178,15 @@ function settleHits(hits){
       }else directLoss+=actual;
       if(lost>0){RolePassives.confirmed(hit,actual);SeasonActives.confirmed(hit,actual)}
     }
-    if(directLoss>0)damageReceipt(target).amount+=directLoss;
+    if(directLoss>0){
+      const receipt=damageReceipt(target);
+      // Mixed or redirected damage must not label the entire number as a critical.
+      const critical=target.id&&state.economy.tactics.predicted>1&&
+        group.every(h=>h.protecting||h.damage<=0||h.result==='predicted'&&!h.spread);
+      if(critical&&(!receipt.amount||receipt.critical))receipt.critical=true;
+      else if(receipt.critical)delete receipt.critical;
+      receipt.amount+=directLoss;
+    }
     if(lost>0&&target.id)audio(berthProtection(target)?'armorHit':'contact',target);
     if(lost>0&&state.tacticalStats&&state.phase==='action'){
       state.tacticalStats.damage+=lost;

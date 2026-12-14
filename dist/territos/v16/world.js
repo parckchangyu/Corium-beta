@@ -983,15 +983,17 @@ const TerritosWorld = (() => {
         let y=(native&&!native.hidden?native.rect.top-4:p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s)-(e.reduced?0:age*17);
         const x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
         g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
-        const size=Math.max(11,(unit.id?14:11)*s);
+        const emphasis=hit.critical&&!e.reduced?1+.14*Math.max(0,1-age/.17):1;
+        const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(unit.id?14:11)*s);
         g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
-        function drawLoss(amount,prefix=''){
+        function drawLoss(amount,prefix='',critical=false){
           const text=prefix+(amount>0?'-'+Math.max(1,Math.round(amount)):'0');
-          g.strokeStyle=amount>0?'#310d17':'#102637';g.fillStyle=amount>0?'#ff686d':'#d0ebf6';
+          g.strokeStyle=critical?'#401e0b':amount>0?'#310d17':'#102637';
+          g.fillStyle=critical?'#ffdf66':amount>0?'#ff686d':'#d0ebf6';
           g.strokeText(text,x,y);g.fillText(text,x,y);y-=size+2;
         }
         if(hit.sacrifice!=null)drawLoss(hit.sacrifice,'희생 ');
-        if(hit.amount>0)drawLoss(hit.amount);
+        if(hit.amount>0)drawLoss(hit.amount,hit.critical?'✦ ':'',hit.critical);
         if(hit.protected)drawLoss(0);
         g.restore();
       }
