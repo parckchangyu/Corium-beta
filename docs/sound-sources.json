@@ -1,5 +1,14 @@
 {
   "license": "CC0-1.0",
+  "betaPhaseSwitch": {
+    "creator":"Cristian Lucchetta","title":"Space Launch - Switches, Click, Clack",
+    "source":"Artlist Max Business · 2026-12-14","license":"Artlist subscription, edited in-game BETA use only",
+    "track":"https://artlist.io/sfx/track/space-launch---switches-click-clack-/71211",
+    "original":"71211_550591_550590_Space_Launch_-_Switches_normal.aac",
+    "sha256":"f8fc5594e4a67ab4507995546c9963dde09f3b9c7d8edb18325d7c6f98f7c1da",
+    "recipe":"Mono, source windows 177–347 ms and 838–1008 ms. Resample clicks with a low octave layer, high pass at 100 Hz, 30 ms fade, peak −1.72 dBFS. Action takes A/B at 0/110 ms, rates .71/.55 and low layer .205/.137, gain .83. Command takes B/A at 0/94 ms, rates .64/.87 and low layer .17/.245, gain .77.",
+    "manifest":"tools/lab/beta/switch/manifest.json"
+  },
   "sources": {
     "interface": {"creator":"Kenney","title":"Interface Sounds 1.0","page":"https://opengameart.org/content/interface-sounds","url":"https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip","sha256":"f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232","licenseFile":"License.txt"},
     "rpg": {"creator":"Kenney","title":"50 RPG sound effects","page":"https://opengameart.org/content/50-rpg-sound-effects","url":"https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip","sha256":"3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231","licenseFile":"license.txt"},

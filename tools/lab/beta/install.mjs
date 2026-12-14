@@ -1,7 +1,7 @@
 import {integrate} from './integrate.mjs';
 // Only the BETA builder includes the account panel and local what-if worker.
 // No service role, administrator credential or research dataset is bundled.
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {driveMatch,seeded} from '../sim.mjs';
@@ -21,6 +21,19 @@ export async function installPortal(root,version){
   ${seeded}
   ${driveMatch}\n`+(await Promise.all(files.map(read))).join('\n;\n')+'\n;\n'+await local('study-worker.js');
   await write('campaign-study.js',worker);
+  const switchBank=JSON.parse(await local('switch/manifest.json'));
+  const sfxFile='assets/audio/sfx-manifest.json',audio=JSON.parse(await read(sfxFile));
+  await mkdir(join(root,'assets/audio/sfx'),{recursive:true});
+  for(const name of ['action','command']){
+    const id='switch-'+name,record=switchBank.assets[id],file=id+'.wav';
+    const bytes=await readFile(new URL('./switch/'+file,import.meta.url));
+    if(record.file!=='assets/audio/sfx/'+file||createHash('sha256').update(bytes).digest('hex')!==record.sha256)
+      throw Error('Phase sample mismatch '+id);
+    await write(record.file,bytes);
+    audio.assets[id]=record;
+  }
+  for(const key of ['phaseUp','phaseDown'])audio.cues[key]=switchBank.cues[key];
+  await write(sfxFile,JSON.stringify(audio));
   await write('beta-portal.css',await local('portal.css'));
   const endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const clips={},media=JSON.parse(await local('films/manifest.json'));

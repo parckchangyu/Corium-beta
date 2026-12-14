@@ -789,7 +789,13 @@ globalThis.CoriumThree=(()=>{
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
       const faction=u.faction||current.teams[u.side],troop=!u.id;
-      let row=i.actorsByUnit.get(u);if(!row){row=actorModel(u,faction);i.actorsByUnit.set(u,row);i.actors.add(row.g)}
+      let row=i.actorsByUnit.get(u);
+      if(!row){
+        row=actorModel(u,faction);
+        // Scale once, at the feet, for both rigged crew and the Monarch shuttle.
+        if(troop){row.scale*=.70;row.g.scale.multiplyScalar(.70)}
+        i.actorsByUnit.set(u,row);i.actors.add(row.g);
+      }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
       if(exit){
         updateModelSelection(row,false,u.side);
