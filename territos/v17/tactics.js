@@ -209,7 +209,8 @@ function refreshSlotEffect(){
   if(!anchor||!effect){closeSlotEffect();return}
   const box=$('slotEffectInfo'),rect=anchor.getBoundingClientRect();
   const text=effect.name+' · '+effect.detail;if(box.textContent!==text)box.textContent=text;
-  box.style.left=Math.min(innerWidth-box.offsetWidth-5,rect.right+5)+'px';
+  const right=anchor.parentElement.getBoundingClientRect().right;
+  box.style.left=Math.min(innerWidth-box.offsetWidth-5,right+5)+'px';
   box.style.top=Math.max(5,Math.min(innerHeight-box.offsetHeight-5,rect.top))+'px';
 }
 function inspectSlotEffect(unit,id){
@@ -225,13 +226,13 @@ function updateSlots(){
   const marks=CaptainHUD.mark;
   const indicators=list.map(slotConditions);
   const health=u=>u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
-  const key=list.map((u,i)=>[u.id,marks(u),Math.ceil(u.curhp),health(u),indicators[i].map(e=>e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
+  const key=list.map((u,i)=>[u.id,u.deployment,marks(u),Math.ceil(u.curhp),health(u),indicators[i].map(e=>e.id+e.name).join(','),selection===u].join('/')).join('|')+state.phase+state.ready[0];
   const fresh=slotState!==state;slotState=state;
   if(!fresh&&lastSlots===key){refreshSlotEffect();return}lastSlots=key;
   const left=$('left');
   if(!left.querySelector('.slotWrap'))left.innerHTML='<small>출격</small>'+[0,1,2].map(i=>'<div class="slotWrap"><button data-slot="'+i+'"></button><div class="slotEffects"></div></div>').join('');
   for(const b of left.querySelectorAll('[data-slot]')){
-    const i=Number(b.dataset.slot),u=list[i],sig=u?[u.id,marks(u),Math.ceil(u.curhp),health(u),selection===u,...indicators[i].map(e=>e.name),state.phase,hasFieldOrder(u)].join('|'):'empty';
+    const i=Number(b.dataset.slot),u=list[i],sig=u?[u.id,u.deployment,marks(u),Math.ceil(u.curhp),health(u),selection===u,...indicators[i].map(e=>e.id+e.name),state.phase,hasFieldOrder(u)].join('|'):'empty';
     if(!fresh&&b.dataset.content===sig)continue;
     b.dataset.content=sig;
     const markup=`<button data-slot="${i}" data-slot-health="${u?health(u):'empty'}" aria-label="${u?u.name+' 선택'+(health(u)==='critical'?' · 위급':health(u)==='warning'?' · 주의':'')+indicators[i].map(e=>' · '+e.name).join('')+(state.phase==='command'?(hasFieldOrder(u)?' · 명령 예약됨':' · 명령 미지정'):''):'빈 출격 슬롯 '+(i+1)}" class="${u?'filled':''} ${selection===u?'active':''}">${u?`<img src="${PortraitArt.url(u.id)}" alt=""><i class="orderMark">${marks(u)}</i><span class="slotHP">${health(u)==='critical'?'‼ ':health(u)==='warning'?'! ':''}${Math.ceil(u.curhp)}</span>`:'<b>＋</b>'}</button>`;
@@ -653,6 +654,10 @@ const CaptainHUD=(()=>{
   function effects(u,out){
     if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
+    // The speed bonus is a faction passive, outside SeasonActives.current().
+    const inherited=u.faction==='monarch'?Succession.speed(u):0;
+    if(inherited>0)out.push({id:'succession',name:'계승',icon:'speed',
+      detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
     if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'crown',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
     if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:'crown',detail:'액션 시작 시 발동'});
