@@ -81,6 +81,14 @@ function royalPiece(u){
 }
 function animateRoyal(i,row,u,time,exit){
   row.cargo.visible=!u.id&&!!u.carry;
+  if(!u.id&&!exit){
+    const cycle=row.mineClock?.cycles??0,phase=cycle%1;
+    const style=(Math.floor(cycle)+(u.serial||0))%4;
+    const push=row.mineClock&&!i.reduced?Math.sin(Math.PI*Math.min(1,phase/row.mineClock.contact))**2:0;
+    const contact=row.mineClock&&!i.reduced?Math.sin(Math.PI*phase)**2*(1-push):0;
+    row.body.rotation.set(.42*contact-.21*push,0,[.16,-.27,.32,-.13][style]*push);
+    row.body.position.set(0,.082*push-.027*contact,.14*contact);
+  }
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
 }

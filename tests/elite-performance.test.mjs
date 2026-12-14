@@ -72,7 +72,7 @@ import {isolateFootWeights} from '../dist/territos/v17/elite-performance.js';
 import {inspectGlb} from '../tools/art/elite-glb-registry.mjs';
 test('skin correction keeps signed positions intact and influences normalized on the deployed roster',()=>{
  const changed=[];
- for(const id of ids){
+ for(const id of [...ids,'T-union','T-black_comet','T-astra']){
    const buf=readFileSync('source-assets/three/'+(id[0]==='M'?'monarch':'roster-v4')+'/'+id+'.glb');
    const {json}=inspectGlb(buf),primitive=json.meshes[0].primitives[0],bin=28+buf.readUInt32LE(12);
    function attribute(i){
@@ -91,5 +91,5 @@ test('skin correction keeps signed positions intact and influences normalized on
      for(let k=i;k<i+4;k++)assert.ok(j[k]<15&&w[k]>=0&&w[k]<=1,id);
    }
  }
- for(const id of ['U10','U12','B08'])assert.ok(changed.includes(id),id);
+ for(const id of ['U10','U12','B08','T-union','T-black_comet','T-astra'])assert.ok(changed.includes(id),id);
 });

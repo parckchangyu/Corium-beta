@@ -28,6 +28,7 @@ try:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),
             args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
         page = browser.new_page(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True)
+        page.set_default_timeout(150000)
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.goto(f'http://127.0.0.1:{server.server_port}/')
@@ -49,6 +50,58 @@ try:
           return UNITS.map(u=>u.id);
         }""")
         assert len(set(ids)) == 80
+        # Switch both seats in the disposable field. Capture the same game frames
+        # used by the tactical overlay, without faking a GLB, pose or emitter.
+        for faction, first, second, prop, when in (
+                ('black_comet', 'B09', 'B02', 'pack', .27),
+                ('union', 'U01', 'U09', 'stabilizer', .385),
+                ('astra', 'A06', 'A01', 'sigil', .35),
+                ('monarch', 'M01', 'M08', 'podCrown', .36)):
+            page.evaluate("""([house,a,b])=>{
+              state.teams=[house,house];state.skillCues=[];state.castQueue=[];shots.length=0;
+              state.elapsed+=2;window.launchTime=state.elapsed;
+              state.captains=[makeCaptain(a,0,2,5),makeCaptain(b,1,5,2)];
+              for(const u of state.captains)u.entryAt=launchTime;
+              state.formationDirty=true;paintFixture();
+              window.snapshotAt=age=>{
+                state.elapsed=launchTime+age;
+                const rows=paintFixture();
+                return {rows,parts:CoriumThree.state().skillObjects};
+              };
+            }""", [faction, first, second])
+            page.wait_for_function('paintFixture().length===2', timeout=120000)
+            active = page.evaluate('age=>snapshotAt(age)', when)
+            assert active['parts'].get(prop, 0) >= 2, (faction, active)
+            if when < .70:
+                assert all(r['motion'] == 'deploy' for r in active['rows']), active
+            if faction == 'union':
+                assert active['parts']['exhaust'] == 4, active
+                landed = page.evaluate('snapshotAt(.72)')
+                assert all(landed['parts'].get(k) for k in ('dust', 'vapor', 'rock')), landed
+                assert all(r['motion'] == 'deploy' for r in landed['rows']), landed
+                page.screenshot(path=out/'union-impact.png')
+            if faction == 'monarch':
+                assert active['parts']['podCore'] == 2, active
+                page.screenshot(path=out/'monarch-descent.png')
+                opened = page.evaluate('snapshotAt(.69)')
+                for frame in (active, opened):
+                    assert frame['parts']['podSkirt'] == frame['parts']['podCrown'] == 16, frame
+                page.screenshot(path=out/'monarch-open.png')
+            if faction == 'black_comet':
+                page.screenshot(path=out/'pack-flight.png')
+                assert active['parts']['pack'] == 2
+                # Both units have left their launch tile. The two detached
+                # packs must complete their flights independently.
+                back = page.evaluate("""()=>{
+                  for(const u of state.captains){u.sx=u.x;u.sy=u.y;u.stepAt=launchTime+.62;u.x++}
+                  return snapshotAt(.98);
+                }""")
+                assert back['parts'].get('pack') == 2, back
+                page.screenshot(path=out/'pack-return.png')
+            final = page.evaluate('snapshotAt(1.42)')
+            assert not final['parts'].get(prop), (faction, final)
+            print(faction, 'deployment ok', flush=True)
+
         for start in range(0, 80, 5):
             group = ids[start:start+5]
             page.evaluate("""ids=>{
@@ -58,8 +111,8 @@ try:
                 u.entryAt=0;u.deployment=i+1;return u;
               });state.formationDirty=true;state.elapsed+=2;paintFixture()
             }""", group)
-            page.wait_for_function('paintFixture().length===5', timeout=60000)
-            for i in range(3):
+            page.wait_for_function('paintFixture().length===5', timeout=120000)
+            for i in range(4):
                 batch = page.evaluate("""()=>{
                   state.elapsed+=1;shots.length=0;
                   for(const u of state.captains){
@@ -72,7 +125,7 @@ try:
                 assert len(batch) == 5 and all(a[1] == 'attack' and a[2] and a[3] for a in batch), batch
                 results.extend(batch)
             if start % 20 == 0:
-                page.locator('canvas.corium-three-world').first.screenshot(path=out/f'{group[0]}-strike.png')
+                page.screenshot(path=out/f'{group[0]}-strike.png')
             page.evaluate("""()=>{
               shots.length=0;state.elapsed+=1;
               for(const u of state.captains)u.strike=null;
@@ -97,9 +150,10 @@ try:
                 assert all(a[1]==a[2] and a[3] for a in checks), checks
                 results.extend(checks)
             print(group, len(results), flush=True)
-        assert len(results) == 80*3+192
-        assert len({(a[0],a[2]) for a in results if a[1]=='attack'}) == 240
+        assert len(results) == 80*4+192
+        assert len({(a[0],a[2]) for a in results if a[1]=='attack'}) == 320
         assert len({a[1] for a in results if a[1]!='attack'}) == 23
+        assert len({(a[0], tuple(a[3])) for a in results if a[1]=='attack'}) == 320
         assert not errors, errors
         browser.close()
 finally:

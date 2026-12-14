@@ -1,6 +1,7 @@
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
+import {fitMotion,deliver} from './armament.js';
 import {stageBody} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
 const rows={
@@ -842,16 +843,16 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(rewind){memory.lastStrike=null;memory.index=-1}
  memory.time=now;
  const strike=u.strike,elapsed=age(now,strike?.at);
- if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.lastStrike=strike.at;memory.index=(memory.index+1)%3}
+ if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){memory.lastStrike=strike.at;memory.index=(memory.index+1)%4}
  const name=motion.name,d=durations[name]||1,progress=clamp(motion.time/d);
  let shift=[0,0],bodyTime=progress;
- let idx=Math.max(0,memory.index),clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
+ let step=Math.max(0,memory.index),idx=step%3,clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
  const offsets={},set=(k,x,y=0,z=0)=>offsets[k]=[x,y,z];
  const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,shift,effect,rewind});
  if(options.reduced||(options.showcase&&!motion.skillId)){blend=0;ground=false;return result()}
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
  if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
-   idx=(memory.index+1)%3;variant=c.variants[idx];clip='attack';phase='windup';
+   step=(memory.index+1)%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
    bodyTime=clamp(wa/wd);
    const q=smooth(bodyTime),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.84*q;
    set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
@@ -914,6 +915,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  const plan=result();
  if(!motion.skillId)stageBody(id,c,plan,bodyTime,name==='critical');
+ fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step);
  return plan;
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
@@ -958,7 +960,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // Dedicated skill poses own their neutral frame, including the pelvis.
  const hip=r.nodes.get('pelvis');
  if(plan.weight===0)hip.position.copy(r.rest.get('pelvis').p);
- const baseline=plan.ground?floorOf(row,r):null;
+ const baseline=plan.ground?(plan.weight===0?0:floorOf(row,r)):null;
  for(const [k,b] of r.nodes){
    const a=r.rest.get(k);
    if(plan.weight!==1){r.delta.copy(a.q).invert().multiply(b.quaternion).normalize();b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));b.quaternion.normalize()}
@@ -973,6 +975,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
      b.quaternion.setFromEuler(r.euler);
    }
  }
+ deliver(T,r,plan.delivery);
  hip.position.x+=plan.shift[0];hip.position.z+=plan.shift[1];
  let blend=1;
  if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release')blend=Math.max(.80,blend);

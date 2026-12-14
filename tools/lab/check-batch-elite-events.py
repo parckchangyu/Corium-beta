@@ -77,15 +77,15 @@ try:
           if(!observations.guard)throw Error('Scheduled guard missing at phase entry or during action: '+JSON.stringify({phaseEntry,observations,commands:b.commands,actionIndex:b.actionIndex}));
           const clear=()=>{state.elapsed+=1.5;state.phase='action';state.skillCues=[];state.castQueue=[];state.cooldowns={};for(const u of [a,b]){u.stepAt=null;u.strike=null;u.impact=null;u.entryAt=null;u.healedAt=null;u.commands=[];u.route=[];u.order=null;u.mode=null;}};
           const polished=[];
-          // Three consecutive real impact cues per unit must use three distinct
+          // Four consecutive real impact cues per unit must use four distinct
           // authored variants and actual different bone rotations.
-          for(let i=0;i<3;i++){
+          for(let i=0;i<4;i++){
             clear();a.windup=null;animateStrike(a,b,false,null,'hit');requireMotion('attack');
             const r=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.side===0),m=r.motionPolish;
             if(!m||m.revision!=='union-action-v1321'||m.phase!=='impact'||!m.variant||!m.signature.every(Number.isFinite)||Math.abs(m.groundCorrection)>.17001)throw Error('Motion polish '+JSON.stringify(r));
             polished.push(m);
           }
-          if(new Set(polished.map(m=>m.variant)).size!==3||new Set(polished.map(m=>JSON.stringify(m.signature))).size!==3)throw Error('Repeated attack '+JSON.stringify(polished));
+          if(new Set(polished.map(m=>m.variant)).size!==4||new Set(polished.map(m=>JSON.stringify(m.signature))).size!==4)throw Error('Repeated attack '+JSON.stringify(polished));
           clear();animateStrike(b,a);requireMotion('hit');
           clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
           clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');

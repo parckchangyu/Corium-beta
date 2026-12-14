@@ -72,8 +72,8 @@ await cp('dist/territos/v17/mercer-glb-v1314.js',asset('assets/three','mercer-gl
 await cp('dist/territos/v17/crew-motion.js',asset('assets/three','crew-motion.js'));
 await cp('dist/territos/v17/elite-glb-loader-v1.js',asset('assets/three','elite-glb-loader-v1.js'));
 await cp('dist/territos/v17/elite-motion-events.js',asset('assets/three','elite-motion-events.js'));
-for(const file of ['combat-choreography.js','elite-performance.js','strike-art.js','skill-sculptures.js','skill-objects.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
-for(const file of ['elite-performance.js','strike-art.js','skill-sculptures.js','skill-objects.js'])execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
+for(const file of ['combat-choreography.js','elite-performance.js','strike-art.js','skill-sculptures.js','skill-objects.js','deployment.js','armament.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
+for(const file of ['elite-performance.js','strike-art.js','skill-sculptures.js','skill-objects.js','deployment.js','armament.js'])execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
 await cp('dist/territos/v17/union-action-polish.js',asset('assets/three','union-action-polish.js'));
 const externalElites=await stageBetaRoster(process.cwd(),asset('assets/three'),unitPlan);
 await stageMonarch(process.cwd(),asset('assets/three'),externalElites);
@@ -130,6 +130,11 @@ await patch('territos/v16/world.js',s=>{
   s=one(s,'thrust:travel.power,reduced:env.reduced,siteGround:!!outer};','thrust:travel.power,reduced:env.reduced,siteGround:!!outer};\n    return globalThis.CoriumThree?.carrierVisual(env,side,p)??p;');
   s=one(s,'const h=pose(e,side),s=e.scale;','const h=pose(e,side),s=e.scale;\n    if(h.visual)return {x:h.x,y:h.y-5*s}; // adjusted native hull center, no legacy sprite lift');
   s=one(s,'const crown=TerrainArt.mineCrown(e,...tile);','const crown=e.point(...tile);crown.y-=(index===0?49:24)*e.scale;');
+  s=one(s,'    const f=ease(t),lift=Math.sin(Math.PI*t)*8*e.scale;',[
+    '    const entry=outbound&&globalThis.CoriumThree?.surfaceAPI?.passage?.(u);',
+    '    if(entry)return {...entry,t,depth:entry.y,knee:0,walk:0,dir:Math.sign(foot.x-door.x)||1};',
+    '    const f=ease(t),lift=Math.sin(Math.PI*t)*8*e.scale;'
+  ].join('\n'));
   // Three paints these marks directly on the ground. Keep the Pixi path in dist.
   s=span(s,'  // Use the same projected grid as command picking.','  function mineMarker(','');
   s=one(s,'      drawMineAccess(g,e,current);','');

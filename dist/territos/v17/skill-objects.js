@@ -1,24 +1,26 @@
+import {stageArrivals} from './deployment.js';
+export {flight} from './deployment.js';
 import {sculpture,surface} from './skill-sculptures.js';
 
 // One draw per moving part type, including repeated links, petals and debris.
 // Geometry and instance buffers belong to this view (field or skill theatre).
 export function createSkillObjects(T,group){
-  const meshes=new Map(),maps=new Map(),tmp=new T.Object3D(),seen=new WeakMap();
+  const meshes=new Map(),maps=new Map(),tmp=new T.Object3D(),seen=new WeakMap(),returns=new Set();
   function put(name,p,size=1,yaw=0,pitch=0,roll=0){
     if(!size)return;
     let m=meshes.get(name);
     if(!m){
-      const opacity=({shadow:.26,shell:.23,dust:.46,soot:.75,feather:.76})[name]??1;
+      const opacity=({vapor:.49,shadow:.26,shell:.23,dust:.46,soot:.75,feather:.76})[name]??1;
       const finish=['heart','root','earth','bud','petal','sprig'].includes(name)?'wood':
         name==='plasma'?'plasma':['flare','fire','jet'].includes(name)?'fire':['stone','rock','dust','soot','slab'].includes(name)?'rock':
-        ['shadow','reticle','shell','rib','feather'].includes(name)?null:'metal';
+        ['exhaust','vapor','sigil','rosette','shadow','reticle','shell','rib','feather'].includes(name)?null:'metal';
       if(finish&&!maps.has(finish))maps.set(finish,surface(T,finish));
       const props={map:maps.get(finish)??null,vertexColors:true,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1};
-      const lit=['shadow','flare','plasma','jet','fire','rib','feather','shell','reticle'].includes(name);
+      const lit=['exhaust','sigil','rosette','shadow','flare','plasma','jet','fire','rib','feather','shell','reticle'].includes(name);
       const material=lit?new T.MeshBasicMaterial({...props,toneMapped:false}):
         new T.MeshStandardMaterial({...props,flatShading:true,roughness:.69,metalness:.12});
       material.forceSinglePass=true;
-      const count=['rock','dust','link','slab','flare','plasma','soot','sprig','feather','shell','rib'].includes(name)?256:96;
+      const count=['podCrown','podSkirt','vapor','rock','dust','link','slab','flare','plasma','soot','sprig','feather','shell','rib'].includes(name)?256:96;
       m=new T.InstancedMesh(sculpture(T,name),material,count);
       m.name='skill:'+name;m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
       meshes.set(name,m);group.add(m);
@@ -29,9 +31,11 @@ export function createSkillObjects(T,group){
     tmp.updateMatrix();m.setMatrixAt(m.count++,tmp.matrix);
   }
   return {
+    clearArrivals(){returns.clear()},
     draw(state,time,paint,actors){
       for(const m of meshes.values())m.count=0;
       stageSkills(state,time,paint,actors,put,seen);
+      stageArrivals(time,paint,actors,put,returns);
       for(const m of meshes.values()){
         m.visible=m.count>0;
         if(m.visible){
@@ -41,7 +45,7 @@ export function createSkillObjects(T,group){
       }
     },
     info(){return Object.fromEntries([...meshes].filter(([,m])=>m.count).map(([k,m])=>[k,m.count]))},
-    dispose(){for(const m of meshes.values()){group.remove(m);m.dispose();m.geometry.dispose();m.material.dispose()}meshes.clear();for(const map of maps.values())map.dispose();maps.clear()}
+    dispose(){returns.clear();for(const m of meshes.values()){group.remove(m);m.dispose();m.geometry.dispose();m.material.dispose()}meshes.clear();for(const map of maps.values())map.dispose();maps.clear()}
   };
 }
 

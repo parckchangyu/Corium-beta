@@ -1,3 +1,4 @@
+import {fitting} from './armament.js';
 import {PERFORMANCE} from './elite-performance.js';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
@@ -51,14 +52,24 @@ export function createTrails(T,parent){
 
 // Snapshot once per actual hit. In particular, an arcing trail must not
 // follow a unit into a later cell or flip when another order turns it around.
+// Mesh-local points on the visible edge of each fitted prop. They follow
+// the animated wrist throughout the four stances, including the off hand.
+const accents={
+ U04:[-.102,-.18,.131],U09:[-.057,-.355,.138],U10:[.002,-.289,.213],U12:[-.061,-.353,.179],
+ U13:[.015,-.431,-.017],U14:[-.005,-.327,.034],U16:[.082,-.269,.09],U17:[.039,-.177,.055],
+ B09:[-.065,-.282,.175],B10:[-.027,-.183,.157],B19:[-.054,-.217,.092],B20:[.012,-.205,.169],
+ A11:[-.049,-.179,.079]
+};
 const origins=new WeakMap();
 function snapshot(sh,source,row,score){
  const cache=origins.get(sh);if(cache)return cache;
  const rig=row?.external?.polish;
- const hand=rig?.nodes.get(score.hand==='R'?'right_hand':'left_hand');
- const p=hand?.getWorldPosition(source.clone());
- const start=p&&p.distanceTo(source)<.76?p:source;
- const rec={start,variant:Math.max(0,rig?.memory.index??0)};
+ const variant=Math.max(0,rig?.memory.index??0),fit=fitting(sh.eliteId,variant);
+ const hand=rig?.nodes.get(fit.hand<0?'right_hand':'left_hand');
+ const tip=accents[sh.eliteId];
+ const p=hand&&tip?hand.localToWorld(source.clone().set(tip[0]*(fit.family==='dual'?-fit.hand:1),tip[1],tip[2])):hand?.getWorldPosition(source.clone());
+ const start=p&&p.distanceTo(source)<(tip?1.12:.76)?p:source;
+ const rec={start,variant,fit};
  origins.set(sh,rec);return rec;
 }
 const clamp=t=>Math.min(1,Math.max(0,t));
@@ -67,19 +78,23 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
  if(!score||t<0||t>=1)return false;
  const a=point(sh.x,sh.y,.46),b=point(sh.tx,sh.ty,.42);
  if(reduced||!particles){pulse(b,score.tint,.18,.60*(1-t),true);return true}
- const {start,variant}=snapshot(sh,a,row,score);
+ const {start,variant,fit}=snapshot(sh,a,row,score);
  const {arc,rise,style,carry}=score;
  const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;
  const scale=(heavy?1.27:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
- const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant===1?-1:1;
+ const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant%2?-1:1;
  const lateral=arc/65*flip,up=rise/60,fade=(1-t*t)**2;
  const offset=(p,z,x,h)=>{const v=p.clone();v.x+=dx*z-dz*x;v.z+=dz*z+dx*x;v.y+=h;return v};
  const seg=(p,q,w,col=accent,alpha=fade)=>ribbon(f=>p.clone().lerp(q,f),w,col,alpha);
  const wave=f=>Math.sin(Math.PI*f),out=1-(1-t)**3;
  const thick=.088*scale*(1-.64*t);
  if(sh.kind==='근접'){
-   if(style==='wall'||style==='punch'||style==='drive'){
-     const d=style==='drive'?.15:style==='wall'?.44:.25;
+   if(fit.thrust){
+     const tip=offset(b,.10+out*.17,lateral*.037,up*.073);
+     seg(start.clone().lerp(tip,out*.88),tip,thick*.76);
+     seg(offset(tip,-.24*fade,.013,.03),tip,thick*.28,0xffffbf);
+   }else if(fit.family==='shield'||fit.family==='fist'){
+     const d=fit.family==='shield'?.44:.25;
      const front=offset(b,-.22+.35*out,lateral*.12,.045);
      ribbon(f=>offset(front,-.22*(2*f-1)**2,(2*f-1)*d,(f-.5)*up+.11*wave(f)),thick,accent,fade);
      seg(start.clone().lerp(front,out*.75),front,thick*.69,0xfff5cf);
@@ -87,7 +102,7 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
      // Cut plane rotates with the authored swing. Trim from the tail on recovery.
      const trail=f=>{
        const u=.69*out+f*(1-.69*out),v=u*2-1;
-       return offset(b,.04-.38*v*v,-.57*lateral*v,.50*up*v+.14*wave(u)+.04);
+       return offset(b,.04-.38*v*v,-.57*lateral*v,(variant===2?.47:variant===3?-.45:.50*up)*v+.14*wave(u)+.04);
      };
      ribbon(trail,thick*1.37,accent,fade);
      ribbon(f=>offset(trail(f),-.085,-.08*up,.08*lateral),thick*.37,accent,fade*.58);

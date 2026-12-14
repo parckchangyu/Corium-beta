@@ -34,7 +34,7 @@ export function crewReaction(u,time,reduced){
  }
  return latest&&latest.progress<1?latest:null;
 }
-export function poseCrew(row,u,p,time,reduced,terminal,pose){
+export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
  const [tempo,lean,height,depth]=profiles[row.art.u.id];
  const loaded=!!u.carry,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
@@ -47,7 +47,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose){
    // Strike is stamped on contact. Skip the mining wind-up.
    t=d[clip]*(clip==='attack'?.47+.53*reaction.progress:reaction.progress);
  }else if(working){
-   state='mine';clip='attack';t=(phase*tempo%1)*d.attack;
+   state='mine';clip=a.scene?'idle':'attack';t=a.scene?0:(phase*tempo%1)*d.attack;
  }else if(p.moving||loaded){
    state=loaded?'haul':'walk';
    if(p.moving){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
@@ -55,8 +55,66 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose){
  if(reduced&&!terminal)pose(row,'idle',0);
  else pose(row,clip,t);
  row.g.userData.unitArt.motion=state;
+ row.g.userData.unitArt.mineVariant=null;
+ if(a.scene&&!reduced&&!terminal&&!reaction){
+   if(working)workPose(row,u,time,clock);
+   else if(p.moving){
+     const step=t/d.walk*Math.PI*2,cycle=Math.floor(phase*(loaded?.88:1.12)/d.walk);
+     const accent=[1,-.4,-1,.7][cycle%4]*Math.sin(step*.5)**2;
+     row.body.rotation.z=(loaded?.046:.025)*Math.sin(step)+accent*.025;
+     row.body.rotation.y=.051*accent;
+     row.body.position.y=.014*(1-Math.cos(2*step));
+   }
+ }
  row.body.rotation.x=loaded&&!terminal&&!reduced?lean:0;
  row.cargo.visible=loaded&&!terminal;
  row.cargo.position.set(0,height,depth);
  row.cargo.rotation.y=reduced?0:phase*1.7;
+}
+
+// The authoritative contact clock is passed in by the field renderer. This
+// fallback also runs in the isolated art viewer, without the battle globals.
+export function mineBeat(u,time,battle){
+ const progress=Number.isFinite(u.progress)
+   ?u.progress+Math.max(0,time-(battle?.elapsed??time))*(u.workRate||0):time;
+ const cycles=battle?.cycles??(progress+((u.variant||0)%3)*.12);
+ const phase=cycles-Math.floor(cycles),i=(Math.floor(cycles)+(u.serial||0))%4;
+ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+ const c=battle?.contact??.64,peak=[.35,.41,.28,.38][i];
+ const draw=ease(phase/peak)*(1-ease((phase-peak)/(c-peak)));
+ const hit=ease((phase-peak)/(c-peak))*(1-ease((phase-c-.028)/(.972-c)));
+ const pull=Math.sin(Math.PI*Math.min(1,Math.max(0,(phase-c)/(1-c))));
+ return {phase,i,draw,hit,pull};
+}
+function workPose(row,u,time,clock){
+ const rig=row.external;
+ if(!rig.joints){
+   rig.joints=new Map();
+   rig.scene.traverse(n=>{if(n.isBone)rig.joints.set(n.name,n)});
+ }
+ const {i,draw,hit,pull}=mineBeat(u,time,clock);
+ const id=row.art.u.id,drill=id==='T-union',fork=id==='T-astra';
+ const [lift,bank,bend]=[[1,-6,16],[.71,10,22],[1.23,5,12],[.88,-13,19]][i];
+ const set=(k,x,y=0,z=0)=>rig.joints.get(k).rotation.set(x*Math.PI/180,y*Math.PI/180,z*Math.PI/180);
+ const force=hit*lift,raise=draw*lift,lean=10+hit*(drill?19:27)-11*raise;
+ const twist=13*draw-17*hit,brace=bend*hit+6+4*raise;
+ const buzz=drill?Math.sin(109*time)*hit*1.8:0;
+ set('pelvis',lean*.24,twist*.35,-4*draw);
+ set('chest',lean*.76+buzz,twist*.65,bank*(draw*.6+hit*.53));
+ set('head',9-lean*.58,-twist*.6,-.54*bank*hit);
+ const upper=-24-(drill?24:59)*raise-(drill?45:38)*hit+12*pull;
+ const elbow=-27-39*raise+12*force;
+ set('right_upper_arm',upper,-4*hit,-7-12*draw);
+ set('right_forearm',elbow,4*hit,-7*pull);
+ const pitch=fork?18+65*hit:drill?-24-24*hit:-22-29*draw+13*hit;
+ set('right_hand',pitch-upper-elbow-lean+buzz,6*force,bank*draw);
+ set('left_upper_arm',-18-(drill?33:12)*hit,9*draw,12+9*raise);
+ set('left_forearm',-34-20*hit,-9-24*force);set('left_hand',-8,5,0);
+ for(const s of [-1,1]){
+   const side=s<0?'right_':'left_',step=s*(6+5*hit),k=brace*(s>0?1:.73);
+   set(side+'thigh',-k-step,s*2,4*s);set(side+'shin',k*1.83);set(side+'foot',step-k*.83,0,-4*s);
+ }
+ row.g.userData.unitArt.mineVariant=i;
+ row.body.position.y=-.39*(1-Math.cos(brace*Math.PI/180));
+ row.body.position.z=.062*hit-.024*raise;
 }

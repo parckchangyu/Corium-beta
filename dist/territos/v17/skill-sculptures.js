@@ -319,9 +319,98 @@ function common(B,key){
   return true;
 }
 
+// Black Comet's detachable twin cans, the segmented Monarch capsule and
+// Astra's counter-rotating inlay. Pivots match deployment.js in world units.
+function arrival(B,key){
+  const {drum,ring,box,gem,blade,quad}=B;
+  if(key==='pack'){
+    box([0,0,.027],[.34,.192,.103],ink);
+    box([0,.041,-.052],[.218,.161,.098],rust);
+    for(const s of both){
+      const x=.167*s;
+      drum(.008,.086,.248,ink,.099,8,x);
+      drum(.044,.097,.147,s>0?rust:red,.103,8,x);
+      drum(.145,.101,.057,steel,.064,8,x);
+      drum(.181,.061,.019,brass,.051,8,x);
+      for(const y of [-.095,-.055,.109])drum(y,.104,.019,y>0?brass:steel,.104,9,x);
+      drum(-.158,.099,.084,steel,.061,8,x);
+      drum(-.206,.079,.017,ember,.074,8,x);
+      box([x*1.51,.061,-.037],[.036,.22,.086],rust,[.09,0,-s*.33]);
+      for(let i=0;i<3;i++)box([x,.079-.043*i,-.098],[.09,.017,.017],ink,[0,0,.24*s]);
+    }
+    gem([0,.052,-.117],[.065,.081,.026],gold);
+    box([0,.036,-.144],[.025,.055,.01],red,[0,0,.41]);
+  }else if(key==='sigil'){
+    for(const radius of [.43,.478])ring([0,0,0],radius,.009,radius>.45?mint:jade,undefined,undefined,48);
+    around(12,(a,i)=>{
+      const b=a+.13;
+      quad(polar(a,.41,0),polar(b,.454,0),polar(a,.54,0),polar(a-.13,.454,0),i%2?mint:sun);
+      box(polar(a+.26,.455,0),[.019,.01,.092],ivory,[0,a,0]);
+    });
+  }else if(key==='rosette'){
+    around(6,a=>{
+      ring(polar(a,.19,0),.184,.009,mint,[Math.PI/2,a,0],[.51,1,1],18);
+      blade(polar(a+.52,.19,.008),a+.52,.21,.033,.015,jade,sun);
+    });
+  }else if(key==='podCrown'||key==='podSkirt'){
+    // Each collar is eight indexed sectors, with a bevel, inset and cut
+    // faces. Hinge origin is the middle of the equatorial seam.
+    const top=key==='podCrown',side=top?1:-1;
+    const rows=top?[[0,.321],[.032,.339],[.072,.335],[.238,.306],[.347,.235],[.414,.126],[.439,.056]]:
+                   [[0,.32],[.031,.339],[.085,.325],[.226,.302],[.312,.241],[.354,.185],[.373,.168]];
+    const point=(j,a,r=0)=>[(rows[j][1]+r)*sin(a),side*rows[j][0],(rows[j][1]+r)*cos(a)-.305];
+    const c=[brass,top?0xffde85:silver,top?0x657397:0x2b3655,0x99a9bf,0xcdd4df,brass];
+    for(let k=0;k<4;k++){
+      const a=(k-2)*.192,b=a+.192;
+      for(let j=0;j<6;j++){
+        quad(point(j,a),point(j,b),point(j+1,b),point(j+1,a),c[j],k%2?.95:1);
+        quad(point(j+1,a,-.026),point(j+1,b,-.026),point(j,b,-.026),point(j,a,-.026),ink);
+        if(k===0||k===3){
+          const z=k?b:a;
+          quad(point(j,z),point(j+1,z),point(j+1,z,-.026),point(j,z,-.026),steel);
+        }
+      }
+      for(const j of [0,6])quad(point(j,a),point(j,b),point(j,b,-.026),point(j,a,-.026),brass);
+    }
+    for(const s of both){
+      const edge=point(2,s*.27,.008),mid=point(3,s*.203,.013);
+      quad(edge,point(2,s*.345,.008),point(3,s*.29,.013),mid,ivory);
+      quad(point(2,s*.015,.022),point(3,s*.25,.015),point(4,s*.08,.015),point(4,0,.017),ink);
+    }
+    gem([0,.157*side,.019],[.048,.097,.024],brass);
+    gem([0,.164*side,.034],[.027,.064,.019],gold);
+    for(const s of both)box([s*.062,side*.036,.035],[.071,.016,.021],steel);
+  }else if(key==='podCore'){
+    drum(.322,.172,.58,ink,.185,12);
+    for(const h of [.047,.193,.374,.54,.621]){
+      drum(h,.209,.054,steel,.20,12);
+      ring([0,h+.019,0],.205,.014,gold);
+    }
+    around(6,a=>box(polar(a,.171,.37),[.048,.47,.052],brass,[0,a,0]));
+    drum(.647,.102,.099,navy,.06,10);
+  }else if(key==='stabilizer'){
+    // Retracting brake vane, not an independent vehicle.
+    box([0,0,0],[.094,.246,.135],navy);
+    box([0,.046,-.012],[.11,.173,.145],steel);
+    box([0,.122,0],[.126,.104,.15],silver,[.33,0,0]);
+    for(const y of [-.03,.016,.062])box([0,y,.067],[.103,.024,.022],ink,[.21,0,0]);
+    box([0,.101,.079],[.092,.023,.026],ice);
+    drum(-.125,.076,.062,ink,.053,8);drum(-.158,.058,.016,ice,.061,9);
+  }else if(key==='exhaust'){
+    drum(-.076,.011,.169,0xbdebff,.057,8);
+    drum(-.127,.001,.237,0x46bbff,.035,7);
+  }else if(key==='vapor'){
+    B.stone([0,0,0],[.86,.76,.8],0xc3c9cf);
+    B.stone([.39,.24,.14],[.59,.59,.61],0xe0e3e1);
+    B.stone([-.44,-.02,-.24],[.67,.49,.72],0xa3acb9);
+  }else return false;
+  return true;
+}
+
+
 export function sculpture(T,key){
   const B=workshop(T);B.T=T;
-  if(!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
+  if(!arrival(B,key)&&!wildwood(B,key)&&!foundry(B,key)&&!union(B,key)&&!regalia(B,key)&&!common(B,key))
     throw Error('Unknown skill mesh '+key);
   return B.finish();
 }

@@ -43,7 +43,8 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(v4&&(m.style!==manifest.style||m.bones!==15))throw Error('Mismatched V4 model '+m.id);
    entries.set(m.id,m);
  }
- const host=globalThis.frameElement?globalThis.parent:globalThis,bytesCache=host.coriumModelDownloads??=new Map();
+ // Never retain a child frame's fetch promises in the persistent player.
+ const bytesCache=globalThis.coriumModelDownloads??=new Map();
  const geometry=new T.PlaneGeometry(.60,.60);geometry.rotateX(-Math.PI/2);
  const shadowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;void main(){float a=1.-smoothstep(.08,.50,length(q-.5));gl_FragColor=vec4(.025,.033,.045,a*.30);}'});
  function releaseAsset(a){
@@ -57,8 +58,9 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    const rec={status:'loading',asset:null,error:null};records.set(id,rec);
    rec.promise=(async()=>{
      const url=new URL(spec.file,root);url.searchParams.set('sha',spec.sha256);
-     if(!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
-     const shared=await bytesCache.get(url.href);
+     const parentCopy=globalThis.frameElement&&globalThis.parent.coriumModelDownloads?.get(url.href);
+     if(!parentCopy&&!bytesCache.has(url.href))bytesCache.set(url.href,(async()=>{const res=await fetch(url,{cache:'force-cache'});if(!res.ok)throw Error('GLB HTTP '+res.status);const b=await res.arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');if(h!==spec.sha256)throw Error('GLB SHA mismatch');return b;})().catch(e=>{bytesCache.delete(url.href);throw e;}));
+     const shared=await (parentCopy||bytesCache.get(url.href));
      // The skill book is a different JS realm. GLTFLoader checks instanceof
      // ArrayBuffer, so parent-realm buffers must be copied into this realm.
      const bytes=shared instanceof ArrayBuffer?shared.slice(0):new Uint8Array(shared).slice().buffer;
@@ -69,7 +71,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
        if(!meshes.length||!a.scene.getObjectByName(spec.headBone)||CLIPS.some(n=>!motions.has(n)||motions.get(n).duration<=0))throw Error('Rig/clip mismatch '+id);
        a.scene.updateMatrixWorld(true);const b=new T.Box3().setFromObject(a.scene,true),size=b.getSize(new T.Vector3());
        if(!Number.isFinite(size.y)||Math.abs(b.min.y)>.04||Math.abs(size.y-spec.height)>.04)throw Error('Normalized bounds '+id);
-       if(v4&&!crews.includes(spec))for(const g of new Set(meshes.map(m=>m.geometry)))isolateFootWeights(g);
+       if(v4)for(const g of new Set(meshes.map(m=>m.geometry)))isolateFootWeights(g);
        if(ended){releaseAsset(a);return null;}rec.asset=a;rec.motions=motions;rec.status='ready';return rec;
      }catch(e){releaseAsset(a);throw e;}
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
@@ -122,7 +124,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
    if(row.art.trooper){
-     poseCrew(row,u,p,time,reduced,terminal,pose);
+     poseCrew(row,u,p,time,reduced,terminal,pose,row.mineClock);
      row.outline.visible=!terminal&&!showcase;
      row.awaitingExternal=false;row.g.visible=true;
      return;

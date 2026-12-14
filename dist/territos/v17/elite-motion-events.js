@@ -30,7 +30,13 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  const hit=active('hit',u.impact?.at),attack=active('attack',u.strike?.at);
  if(hit||attack)return hit||attack;
  const heal=active('heal',u.healedAt);if(heal)return heal;
- const deploy=!showcase&&!p.moving?active('deploy',u.entryAt):null;if(deploy)return deploy;
+ if(!showcase&&!p.moving&&u.stepAt==null){
+   const age=elapsed(now,u.entryAt);
+   // Secondary compression, hinges and recovery use the same battle clock.
+   // An order, strike or hit always takes precedence over the entrance.
+   const duration=u.id?.[0]==='M'?1.19:u.id?.[0]==='U'?1.14:d('deploy');
+   if(d('deploy')&&age>=0&&age<duration)return clip('deploy',age);
+ }
  if(p.moving)return clip('walk',now%d('walk'));
  if(!showcase&&battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard'){
    const age=Number.isFinite(u.actionAt)?Math.max(0,(battle.time??0)-u.actionAt):d('guard');
