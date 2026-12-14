@@ -2629,6 +2629,82 @@ test('all three starting allies harvest at full speed together and deliver separ
   assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===0&&atWork.size===3&&concurrent===3&&state.deposits[0]>=30"));
   assert.ok(r("state.mines.every((_,i)=>mineLoad(state,0,i).loss===0)"));
 });
+test('large mine fills one group of three before the other, then alternates overflow on either side',()=>{
+  const r=engine();
+  for(const side of [0,1])for(let site=0;site<4;site++)for(let stageId=1;stageId<=20;stageId++){
+    const result=r(`(()=>{
+      const side=${side};stage=${stageId};startBase({sites:[${site},${(site+2)%4}],environmentSeed:451});
+      state.captains=[];state.troops=[];state.mineSelection[side]=[true,false,false];
+      state.upgrades[side][2]=state.economy.capacity.length-1;
+      const counts=[0,0],keys=state.mineFaces[0].map(cellKey);
+      for(let i=1;i<=10;i++){
+        if(!spawnTrooper(side,i===1))return 'capacity '+i;
+        const t=state.troops.at(-1);
+        troopStep(t,.72);
+        const k=keys.indexOf(t.face);
+        if(k<0)return 'missing '+i;
+        counts[k]++;
+        if(Math.max(...counts)!==(i<=3?i:Math.max(3,Math.ceil(i/2))))return i+' => '+counts;
+        if(cellKey(mineDestination(t))!==t.face)return 'unstable '+i;
+      }
+      return 'ok';
+    })()`);
+    assert.equal(result,'ok','map '+stageId+' site '+site+' side '+side+' '+result);
+  }
+});
+
+test('six large mine crews retain 3+3 through staggered pickup and delivery without a slow tick',()=>{
+  const r=engine();
+  for(const side of [0,1])for(const n of [1,3,6,11,16,20]){
+    const evidence=r(`(()=>{
+      stage=${n};startBase({sites:[0,2],environmentSeed:451});
+      const side=${side};state.troops=activeTroops(side);state.captains=[];
+      state.upgrades[side][2]=state.economy.capacity.length-1;
+      while(state.troops.length<6)spawnTrooper(side);
+      state.mineSelection[side]=[true,false,false];distributeTroopers(side);
+      const faces=state.mineFaces[0],visits=new Map();let hauled=false;
+      for(let i=0;i<900;i++){
+        state.elapsed+=.1;
+        for(const t of state.troops){
+          const prev=t.mode;troopStep(t,.1);
+          if(t.mode==='mining'&&prev!=='mining')visits.set(t,(visits.get(t)||0)+1);
+          if(t.mode==='back'){
+            if(t.face==null)throw Error('lost return reservation');
+            hauled=true;
+          }
+        }
+        for(const p of faces){
+          const count=state.troops.filter(t=>t.face===cellKey(p)).length;
+          if(count>3||mineTileFactor(state,side,0,p)!==1)throw Error('overbooked '+count);
+        }
+      }
+      return hauled&&visits.size===6&&Math.min(...visits.values())>=2&&state.deposits[side]>0;
+    })()`);
+    assert.ok(evidence,'stage '+n+' side '+side);
+  }
+});
+
+test('large mine counts allies in transit but ignores dead and redirected ones, and yields a captured tile',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2]});state.captains=[];state.troops=activeTroops(0);
+    state.upgrades[0][2]=state.economy.capacity.length-1;spawnTrooper(0);spawnTrooper(0);
+    state.mineSelection[0]=[true,false,false];distributeTroopers(0);
+    const [a,b]=state.mineFaces[0], [miner,hauler,traveller,other,next]=state.troops;
+    Object.assign(miner,a,{mode:'mining',progress:2,face:null});
+    Object.assign(hauler,{mode:'back',face:cellKey(a),cargoOrigin:0,carry:10});
+    traveller.face=cellKey(a);other.mine=1;other.face=cellKey(a);
+    const dest=()=>mineDestination(next);`);
+  assert.ok(r('dest()===b&&mineLoad(state,0,0).loss===0'));
+  r('traveller.hp=0');
+  assert.ok(r('dest()===a'));
+  r('traveller.hp=35;state.captains=[makeCaptain("A01",1,b.x,b.y)];next.face=cellKey(b)');
+  assert.ok(r('dest()===a&&miner.progress===2'));
+  r('state.captains=[];next.face=null;state.troops.push({...b,side:1,mine:0,mode:"mining",hp:35})');
+  assert.ok(r('dest()===a'));
+  r('state.troops.pop()');
+  assert.ok(r('dest()===b'));
+});
+
 test('fourth active miner slows its tile only, excluding haulers, dead and travelling troops',()=>{
   const r=engine();
   r(`startBase({sites:[0,2]});state.troops=activeTroops(0);state.captains=[];

@@ -1181,20 +1181,39 @@ function countMineWorkers(){
 function mineDestination(t){
   const cells=state.mineFaces[t.mine]||[];
   if(cells.length<2)return cells[0];
-  // Prefer a free or friendly face. Still approach a contested mine when
-  // both sides are held, so regular troopers can fight over the approach.
-  let best=null,score=Infinity;
+  const free=[];
+  let contested=null,approach=Infinity;
   for(const p of cells){
     if(!valid(p.x,p.y)||miningBlocked(t,p))continue;
     const key=cellKey(p),distance=oreDistance('face'+key,[p])[cellKey(t)];
     if(distance<0)continue;
-    const rival=rivalAtFace(t,p,true);
-    if(!rival&&(t.face===key||distance===0))return p;
-    const ahead=state.troops.filter(u=>u!==t&&u.side===t.side&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&u.face===key).length;
-    const cost=distance+ahead*4+(rival?256:0);
-    if(cost<score){score=cost;best=p}
+    if(rivalAtFace(t,p,true)){
+      // Regular crews may still contest a mine when neither face is free.
+      if(distance<approach){approach=distance;contested=p}
+      continue;
+    }
+    // A chosen route remains stable until blocked or the delivery ends.
+    if(t.face===key)return p;
+    free.push({p,key,distance,assigned:0});
   }
-  return best;
+  if(free.length<2)return free[0]?.p||contested;
+  // Reserve a seat for the whole round trip. Only workers actually mining
+  // affect extraction speed (mineTileFactor), never these route counts.
+  const [a,b]=free;
+  for(const u of state.troops){
+    if(u===t||u.hp<=0||u.side!==t.side||u.mine!==t.mine)continue;
+    const key=u.mode==='mining'?cellKey(u):u.face;
+    if(key===a.key)a.assigned++;
+    if(key===b.key)b.assigned++;
+  }
+  const current=free.find(f=>f.distance===0);
+  const nearer=a.distance<=b.distance?a:b;
+  if(a.assigned===b.assigned)return (current||nearer).p;
+  const [busy,spare]=a.assigned>b.assigned?[a,b]:[b,a];
+  // Fill the first group of three, then the other. From 3+3 onward send
+  // each additional trooper to the smaller group. Never interrupt a dig.
+  if(busy.assigned>=3)return spare.p;
+  return (current||busy).p;
 }
 function troopStep(t,dt,eliteHits,hits){
   if(t.hp<=0)return;
@@ -1223,7 +1242,7 @@ function troopStep(t,dt,eliteHits,hits){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -1254,7 +1273,7 @@ function troopStep(t,dt,eliteHits,hits){
         if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
         audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
       }
-      t.carry=0;t.mode='to';t.progress=0;
+      t.carry=0;t.mode='to';t.progress=0;t.face=null;
     }else if(miningCellAt(t)&&!miningBlocked(t,t)&&!rivalAtFace(t,t)){
       t.mode='mining';t.progress=0;
     }
