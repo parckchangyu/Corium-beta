@@ -1,5 +1,13 @@
 # CORIUM v1.241 개발·검증 현황
 
+## 연출 브랜치 · v1.418 기준 17차 폴리싱
+
+연출 브랜치의 [카메라·공격 궤적·문구 배치](https://github.com/parckchangyu/Corium-beta/commit/2f4a0b1650f098a49b970f4825a4d2710f69917e)와 [스틸윙·일반 피격 강조 보정](https://github.com/parckchangyu/Corium-beta/commit/2ada49cf9a77cb260b626638b49de34f185acc82)을 합쳐 검수했다. BETA와 PUBLIC 배포, 전투 규칙 및 트루퍼 로직은 변경하지 않았다.
+
+- 로컬과 [브랜치 검수](https://github.com/parckchangyu/Corium-beta/actions/runs/49398234811)에서 전체 테스트 573개가 통과했다. Three.js 빌드와 엘리트 80종, 액티브 23종, 필살기 4종의 렌더링 검사도 통과했다. [검수 조건과 비교 수치](ELITE_PERFORMANCE.md)는 16차와 17차에서 재생한 세력별 3대3 교전을 기준으로 작성했다. 두 장면 총 502프레임에서 표시 체력, 공격 횟수, 페이즈, 남은 시간, 진행 중인 공격 효과 수가 일치했다.
+- 스틸윙 편대가 접근할 때 다른 곳의 예측 적중으로 시선이 옮겨 가던 구간을 수정했다. 조기 종료 뒤 기본 배율로 돌아오는 동안에도 명령을 받을 수 있다. 가로 667×308의 모의 터치로 편대 진입과 명령 복귀 중 화면 고정 및 보드 64칸의 좌표 변환을 확인했다.
+- 다음 감상 검수에서는 교전 후반에 같은 공격이 반복될 때의 동작 차이와 작은 스피커에서 필살기 직전의 일반 타격음이 얼마나 두드러지는지 확인한다.
+
 ## 연출 브랜치 · v1.418 기준 11~16차 폴리싱
 
 [전투 연출과 검수 기준](ELITE_PERFORMANCE.md)을 `art/elite-choreography`의 [05bf825](https://github.com/parckchangyu/Corium-beta/commit/05bf825542bb6e41a5a8c2abfb4d0db50b40d3ee)에서 확인했다. BETA와 PUBLIC에는 배포하지 않았다.
