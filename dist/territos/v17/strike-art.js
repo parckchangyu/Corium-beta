@@ -18,7 +18,7 @@ export function createTrails(T,parent){
  let used=0;
  const normal=new T.Vector3(),tangent=new T.Vector3(),eye=new T.Vector3(),tint=new T.Color(),sample=new T.Vector3();
  const cross=[-1,-.29,0,.29,1],alpha=[0,.76,1,.80,0];
- function ribbon(path,width,hex,opacity){
+ function ribbon(path,width,hex,opacity,core=1){
    if(used===limit||opacity<=.005||width<=.001)return;
    tint.set(hex);
    let a=path(0),b=path(1/steps),prev=a;
@@ -30,7 +30,7 @@ export function createTrails(T,parent){
        const idx=used*stride+j*lanes+k;
        sample.copy(a).addScaledVector(normal,cross[k]*width*shape);
        position.setXYZ(idx,sample.x,sample.y,sample.z);
-       if(k===2)color.setXYZW(idx,1,.985,.91,opacity);
+       if(k===2)color.setXYZW(idx,tint.r+(1-tint.r)*core,tint.g+(.985-tint.g)*core,tint.b+(.91-tint.b)*core,opacity);
        else color.setXYZW(idx,tint.r,tint.g,tint.b,alpha[k]*opacity);
      }
      prev=a;a=b;if(j+2<=steps)b=path((j+2)/steps);
@@ -81,7 +81,12 @@ function snapshot(sh,source,row,target){
  origins.set(sh,rec);return rec;
 }
 const clamp=t=>Math.min(1,Math.max(0,t));
-export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particles,reduced,receipts}){
+// Follow the actor's original attack plane. Only the after-image uses
+// faction geometry. It cannot place an extra contact or reveal an order.
+const wakes={
+ U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
+};
+export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,particles,reduced,receipts,focus}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
  const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
@@ -89,6 +94,11 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
  if(reduced||!particles){pulse(target,score.tint,.18,.60*(1-t),true);return true}
  const {start,variant,fit,second,contact:b}=snapshot(sh,a,row,target);
  const {arc,rise,style,carry}=score;
+ const faction=sh.eliteId[0],[ink,core]=wakes[faction];
+ const key=sh.result==='predicted'||sh.result==='intercept';
+ const distance=focus?Math.hypot(focus.x-sh.tx,focus.y-sh.ty):0;
+ const prominence=key?1:1-.34*clamp((distance-1.3)/2.8);
+ const ribbon=(path,w,col,o,white=key?1:core)=>strip(path,w,col,o*prominence,white);
  const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;
  const scale=(heavy?1.27:sh.result==='intercept'?.54:sh.result==='graze'?.71:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
  const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant%2?-1:1;
@@ -100,6 +110,29 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
  // After the contact beat the wake clears in the actual direction of the
  // exchange. Use long streaks only on a major hit or a braced deflection.
  const block=sh.result==='intercept';
+ // Reuse the secondary line of a blow as a faction silhouette.
+ const signature=(path,width,reverse=false)=>{
+   const sign=(reverse?-1:1)*flip,alpha=.90*fade;
+   if(faction==='A'){
+     // Two tapering veins open apart, curl, then converge at the tip.
+     for(const side of [-1,1])ribbon(f=>{
+       const arch=wave(f),sway=side*arch*(.10+.12*f)*(1-.48*out);
+       return offset(path(f),-.085*arch,sign*sway,.12*arch+sway*.69);
+     },width*(side>0?.78:.48),ink,alpha,.21);
+   }else if(faction==='M'){
+     // A short angular facet with a bright bevel, articulated in two pieces.
+     const heel=path(.06),corner=offset(path(.58),-.05,.16*sign,.16),tip=path(1);
+     ribbon(f=>heel.clone().lerp(corner,f),width*.98,ink,alpha,.28);
+     ribbon(f=>corner.clone().lerp(tip,f),width*.72,ink,alpha,.61);
+   }else if(faction==='B'){
+     // A ragged, trailing pair of hot fragments.
+     for(const j of [0,1])ribbon(f=>offset(path(.16+.31*j+.29*f),
+       -.18*(1-f),(.14-.31*j)*sign*(1-f),(.16-.28*j)*(1-f)-.08*out),
+       width*(.74-.24*j),ink,alpha,.18);
+   }else{
+     ribbon(f=>offset(path(f),-.082,.095*sign,.045),width*.53,ink,alpha,.39);
+   }
+ };
  if((block||heavy)&&t<.93){
    const u=clamp(t/.93),fan=heavy?4:3;
    const heat=heavy?0xff61ad:0x86deff;
@@ -123,7 +156,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
    if(fit.thrust){
      const tip=offset(b,.10+out*.17,lateral*.037,up*.073);
      seg(start.clone().lerp(tip,out*.88),tip,thick*.76);
-     seg(offset(tip,-.24*fade,.013,.03),tip,thick*.28,0xffffbf);
+     signature(f=>start.clone().lerp(tip,out*.88+(1-out*.88)*f),thick*.93);
    }else if(fit.family==='hammer'){
      // An overhead accent breaks into a low spreading fan, with no extra hit.
      const front=offset(b,.05,0,-.24*out);
@@ -135,7 +168,9 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
    }else if(fit.family==='shield'||fit.family==='fist'){
      const d=fit.family==='shield'?.44:.25;
      const front=offset(b,-.026+.135*out,lateral*.061,.006);
-     ribbon(f=>offset(front,-.22*(2*f-1)**2,(2*f-1)*d,(f-.5)*up+.11*wave(f)),thick,accent,fade);
+     const rim=f=>offset(front,-.22*(2*f-1)**2,(2*f-1)*d,(f-.5)*up+.11*wave(f));
+     ribbon(rim,thick,accent,fade);
+     signature(rim,thick);
      seg(start.clone().lerp(front,out*.75),front,thick*.69,0xfff5cf);
    }else{
      // Cut plane rotates with the authored swing. Trim from the tail on recovery.
@@ -149,8 +184,9 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
      ribbon(f=>trail(f),thick*1.37,accent,fade);
      if(fit.family==='twin'){
        ribbon(f=>trail(f,second,-1),thick*.78,accent,.81*fade);
+       signature(f=>trail(f,second,-1),thick,true);
      }else{
-       ribbon(f=>offset(trail(f),-.085,-.08*up,.08*lateral),thick*.37,accent,fade*.58);
+       signature(f=>trail(f),thick*1.12);
      }
    }
  }else{
@@ -161,13 +197,12 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
      return offset(start.clone().lerp(b,u),0,lateral*wave(u)*.34,height*wave(u));
    };
    ribbon(path,thick*(style==='sight'?.48:.74),accent,fade);
-   if(style==='brace'||style==='scan'||style==='draw'){
-     ribbon(f=>offset(path(f),0,(.11+up*.1)*wave(f)*flip,.07*wave(f)),thick*.33,accent,fade*.7);
-   }
+   if(faction==='A'||faction==='M'||style==='brace'||style==='scan'||style==='draw')
+     signature(path,thick*.81);
    if(t<.40)spark(start,accent,.088*scale*(1-t/.4),1-t/.4);
  }
  // Metallic splinters, ember tails, branching leaf curves, heraldic points.
- const faction=sh.eliteId[0],count=receipts?1:heavy?5:3;
+ const count=receipts?1:heavy?5:3;
  for(let j=0;j<count;j++){
    const az=j*2.4+lateral+.37*variant,len=(.18+.07*(j%3))*carry*scale;
    const ray=f=>{

@@ -79,13 +79,30 @@ globalThis.CoriumDirection=(()=>{
   // Use two pools of light for simultaneous exchanges. Only the strongest
   // action can pull the framing. Interpolate the optical center separately
   // from its magnification to keep a new hit from snapping the board.
+  // An action can finish with several seconds on its budget. Ease out the
+  // actual last view on the new clock, never delay the next planning turn.
+  function settle(s,scene,time,cam,w,h,locked){
+    if(!s||s.round+1!==scene.round||s.manual||cam!==s.camera||cam.zoom!=null||
+       cam.dx||cam.dy||cam.orbit||w!==s.w||h!==s.h||time<s.time||time-s.time>.5)return false;
+    const dt=time-s.time;s.time=time;
+    s.outro??={scale:s.scale,x:s.x,y:s.y,energy:s.energy,age:0};
+    const a=s.outro;
+    if(!locked&&!s.lock)a.age+=dt;
+    s.lock=locked;
+    const k=1-ease(a.age/.43);
+    s.scale=1+(a.scale-1)*k;s.x=a.x*k;s.y=a.y*k;s.energy=a.energy*k;
+    for(const pool of [s.lead,s.second])if(pool)pool.light*=Math.exp(-dt*14);
+    return k>0;
+  }
   function advance(scene,time,cam,w,h,locked,reduced,cinema){
     if(!scene||!Number.isFinite(time)||reduced||cinema||scene.phase!=='action'||scene.winner!=null){
+      if(scene?.phase==='command'&&!reduced&&!cinema&&scene.winner==null&&Number.isFinite(time)&&
+         settle(shots.get(scene),scene,time,cam,w,h,locked))return;
       if(scene)shots.delete(scene);
       return;
     }
     let s=shots.get(scene);
-    if(!s||s.round!==scene.round||time<s.time||s.camera!==cam||s.w!==w||s.h!==h){
+    if(!s||s.outro||s.round!==scene.round||time<s.time||s.camera!==cam||s.w!==w||s.h!==h){
       s={time,round:scene.round,camera:cam,w,h,scale:1,x:0,y:0,energy:0,heat:0,
          since:time,lock:false,manual:false,hold:0,lead:null,second:null};
       shots.set(scene,s);
@@ -102,15 +119,22 @@ globalThis.CoriumDirection=(()=>{
     s.spread=approach(s.spread||0,spread,spread?12:4);
     s.release=ending;
     s.decay=Math.max(peak,(s.decay||0)*Math.exp(-dt*5));
-    s.time=time;s.second=second;
+    s.time=time;
+    // Keep the wider two-person composition between alternating contacts.
+    // Fade the secondary pool rather than repeatedly lighting the whole board.
+    const prev=s.second;
+    s.second=second;
+    if(second)s.fillUntil=time+.34;
+    else if(prev&&lead&&time<s.fillUntil&&near(lead,prev)>1.65)
+      s.second={...prev,light:prev.light*Math.exp(-dt*12)};
     if(lead){
       const keep=s.lead&&time<s.hold&&near(lead,s.lead)>1.65&&lead.rank<s.lead.rank*1.27;
       if(!keep){
-        if(!s.lead||near(lead,s.lead)>1.65)s.hold=time+.31;
+        if(!s.lead||near(lead,s.lead)>1.65)s.hold=time+(['fall','critical','arrival'].includes(lead.kind)?.57:.38);
         s.lead=lead;
       }else{
         s.lead={...s.lead,light:s.lead.light*Math.exp(-dt*15)};
-        s.second=lead;
+        s.second=lead;s.fillUntil=time+.34;
       }
     }else if(s.lead){
       s.lead={...s.lead,light:s.lead.light*Math.exp(-dt*14)};
@@ -126,14 +150,23 @@ globalThis.CoriumDirection=(()=>{
     const flying=scene.voyages?.some(v=>v&&time>=v.at&&time-v.at<1.2);
     const cue=s.lead;
     const split=s.spread;
-    const attention=cue&&s.second?middle(cue,s.second,.4):cue;
+    const center=cue&&s.second?middle(cue,s.second,.41):cue;
+    if(center){
+      const gain=1-Math.exp(-dt*(cue.kind==='arrival'?10:6.5));
+      s.center=s.center?middle(s.center,center,gain):{x:center.x,y:center.y};
+    }
+    const attention=s.center;
     const turn=(4-(scene.site?.[0]||0))*Math.PI/2;
     const a=Math.sin(turn),b=Math.cos(turn);
     const u=attention?attention.x-3.5:0,v=attention?attention.y-3.5:0;
     const fx=clamp((u*(b+a)+v*(a-b))/6,-1,1);
     const fy=clamp((u*(b-a)+v*(b+a))/6,-1,1);
     const effort=flying?0:s.energy*ending*(1-.74*split);
-    const zoom=1+(.061+.046*incoming+.034*peak)*effort;
+    // A single decisive beat gets a modest push. Frequent ordinary hits
+    // share one move, avoiding a zoom pulse for every damage number.
+    const accent=cue?.kind==='fall'||cue?.kind==='critical'?1:0;
+    s.accent=approach(s.accent||0,accent,accent?9:3);
+    const zoom=1+Math.min(.12,.070+.042*incoming+.030*s.accent+.016*s.decay)*effort;
     const release=(1-ending)*9;
     s.scale=approach(s.scale,zoom,zoom>s.scale?6.2:4.2+release);
     s.x=approach(s.x,-fx*effort*Math.min(w*.047,h*.082),4.7+release);
@@ -141,9 +174,60 @@ globalThis.CoriumDirection=(()=>{
   }
   function view(scene,cam,base){
     const s=shots.get(scene);
-    if(!s||s.camera!==cam||scene.phase!=='action'||(s.scale===1&&!s.x&&!s.y))return cam;
+    if(!s||s.camera!==cam||!(scene.phase==='action'||scene.phase==='command'&&s.outro)||(s.scale===1&&!s.x&&!s.y))return cam;
     return {...cam,zoom:Math.min(2.60,Math.max(base,cam.zoom||0)*s.scale),dx:(cam.dx||0)+s.x,dy:(cam.dy||0)+s.y};
   }
   function frame(scene){return scene?.phase==='action'?shots.get(scene):undefined}
-  return Object.freeze({advance,frame,read,view});
+  function lighting(scene){
+    const state=shots.get(scene);
+    if(scene?.phase==='action'||state?.outro)return state;
+  }
+  // Text shares a single layout per paint. Reserve silhouettes, crowns,
+  // health bars and the score area before placing a single point of damage.
+  const placements=new WeakMap();
+  function captions(scene,w,h,time,lookup){
+    const blocked=[],reserved=[],gap=3;
+    for(const group of [scene.captains,scene.troops])for(const u of group||[]){
+      const hud=lookup(u);
+      if(!hud||hud.hidden)continue;
+      if(hud.rect)reserved.push(hud.rect);
+      if(hud.body)blocked.push(hud.body);
+    }
+    const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))
+                         *Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+    const top=h>300?48:36;
+    function place(key,cx,cy,width,height){
+      const hw=Math.min(width/2+gap,w/2-1),hh=height/2+gap;
+      const old=placements.get(key);
+      const reuse=old&&old.w===w&&old.h===h&&time>=old.time&&time-old.time<=.28;
+      let best=Infinity,pt;
+      function tryAt(dx,dy){
+        const x=clamp(cx+dx,hw+1,w-hw-1),y=clamp(cy+dy,top+hh,h-hh-2);
+        const r={left:x-hw,right:x+hw,top:y-hh,bottom:y+hh};
+        let cost=Math.abs(x-cx)+1.23*Math.abs(y-cy);
+        if(reuse)cost+=.82*Math.hypot(x-old.x,y-old.y);
+        for(const a of reserved)cost+=overlap(a,r)*3;
+        for(const a of blocked)cost+=overlap(a,r)*.78;
+        if(cost<best){pt={x,y,r};best=cost}
+      }
+      if(reuse)tryAt(old.dx,old.dy);
+      tryAt(0,0);
+      if(best>1){
+        const dir=cx<w/2?-1:1;
+        for(const d of [-1,0,1,2,-2]){
+          const y=(height+6)*d;
+          if(d)tryAt(0,y);
+          for(const side of [dir,-dir]){
+            tryAt(side*(hw+15),y);
+            tryAt(side*(hw+35),y);
+          }
+        }
+      }
+      reserved.push(pt.r);
+      placements.set(key,{x:pt.x,y:pt.y,dx:pt.x-cx,dy:pt.y-cy,w,h,time});
+      return pt;
+    }
+    return {place};
+  }
+  return Object.freeze({advance,frame,read,view,lighting,captions});
 })();

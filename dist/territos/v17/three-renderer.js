@@ -1185,7 +1185,7 @@ globalThis.CoriumThree=(()=>{
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,lanePoint,focus:globalThis.CoriumDirection?.frame(current)?.lead,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     // Catch light on the actor's moving gauntlet before contact. Never
     // sketch the order, aim line or a target that has not been revealed.
@@ -1209,7 +1209,12 @@ globalThis.CoriumThree=(()=>{
     }
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
-      const t=clamp(1-(sh.life||0)/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
+      // Shots lose one fixed step of life in their birth tick. Interpolate
+      // within that tick so the trail starts at the same instant as the pose.
+      const step=typeof BATTLE_STEP==='number'?BATTLE_STEP:.05;
+      const fraction=clamp((time-current.elapsed)/step);
+      const life=(sh.life||0)+(sh.eliteId&&Number.isFinite(fraction)?step*(1-fraction):0);
+      const t=clamp(1-life/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
       if(sh.eliteId){
         const owner=current.captains.find(u=>u.side===sh.side&&u.id===sh.eliteId);
         if(drawStrike(sh,t,i.actorsByUnit.get(owner),paint))continue;
@@ -1508,7 +1513,7 @@ globalThis.CoriumThree=(()=>{
     // A 2x2 block covers more of the world on lower-density displays.
     pass.material.uniforms.mixAmount.value=.16*Math.min(2,i.ratio);
     const uniforms=pass.material.uniforms;
-    const focus=i.e.reduced?null:globalThis.CoriumDirection?.frame(i.current);
+    const focus=i.e.reduced?null:globalThis.CoriumDirection?.lighting?.(i.current);
     const width=i.w,height=i.h,unit=Math.max(height*.36,Math.min(height*.59,158*i.e.scale));
     uniforms.stage.value.set(width/unit,height/unit,focus?.energy||0,0);
     function light(v,data){

@@ -82,7 +82,7 @@ const CaptainHUD=(()=>{
     }
     updateHUD();uiSound('confirm');
   }
-  function paint(g,e,scene,time,tileLine,pose){
+  function paint(g,e,scene,time,tileLine,pose,captions){
     if(!scene.commanders||scene!==state)return;
     const s=e.scale,clock=scene.elapsed;
     const label=(x,y,text,color)=>{
@@ -132,8 +132,13 @@ const CaptainHUD=(()=>{
     for(const cue of scene.ultimateCues){
       const age=clock-cue.at,p=e.point(cue.x,cue.y),color=cue.side?'#ffb49b':'#ccffac';
       if(age<2){
-        const y=Math.max(43,p.y-83*s);
-        label(p.x,y-16,CaptainOrders.specials[cue.faction].name,color);label(p.x,y,cue.detail,'#fff');
+        const name=CaptainOrders.specials[cue.faction].name;
+        const size=Math.max(11,Math.min(16,12*s)),gap=Math.max(16,size+2);
+        g.font='bold '+size+'px system-ui';
+        const width=Math.max(g.measureText(name).width,g.measureText(cue.detail).width);
+        const y=Math.max(43,p.y-83*s)-gap/2;
+        const q=captions?.place(cue,p.x,y,width,gap+size+3)||{x:p.x,y};
+        label(q.x,q.y-gap/2,name,color);label(q.x,q.y+gap/2,cue.detail,'#fff');
       }
       const t=age-(cue.faction==='union'?2:0);
       if(t<0||t>.72)continue;

@@ -82,3 +82,50 @@ test('Local contact holds resolve on schedule with four distinct follow-through 
    }
  }
 });
+test('Early action finish releases the actual last projection across the round boundary without consuming a tick',()=>{
+ const c=camera(),s={...scene(),left:4,ultimateCues:[shot()]};
+ let last;
+ for(let i=0;i<52;i++)last=sample(s,i/30,c);
+ assert.ok(last.zoom>1.46);
+ s.round++;s.phase='command';s.left=40;
+ let current=sample(s,52/30,c);
+ assert.ok(current.zoom<last.zoom&&current.zoom>last.zoom-.01);
+ assert.equal(director.frame(s),undefined);
+ for(let i=53;i<=59;i++)assert.deepEqual(sample(s,i/30,c,true),current);
+ for(let i=60;i<=78;i++){
+   const next=sample(s,i/30,c);
+   assert.ok((next.zoom??1.42)<=(current.zoom??1.42));
+   current=next;
+ }
+ assert.equal(current,c);assert.equal(s.left,40);
+ assert.equal(director.lighting(s),undefined);
+});
+test('No residual camera on reduced motion, stale timestamps, user camera or unrelated menu',()=>{
+ for(const clear of ['reduced','drag','stale','resize','winner']){
+   const c=camera(),s={...scene(),ultimateCues:[shot()]};
+   for(let i=0;i<=20;i++)sample(s,i/20,c);
+   s.round++;s.phase='command';
+   if(clear==='winner')s.winner=1;
+   if(clear==='drag')c.dx=31;
+   director.advance(s,clear==='stale'?.4:1.03,c,clear==='resize'?568:844,390,false,clear==='reduced');
+   assert.equal(director.view(s,c,1.42),c);
+   assert.equal(director.lighting(s),undefined);
+ }
+});
+test('Stacked labels clear the timer, figure, health bar, damage numbers and each other',()=>{
+ const boxes=[{left:298,top:99,right:334,bottom:157},{left:298,top:78,right:334,bottom:97}];
+ const unit={}, hud={body:boxes[0],rect:boxes[1]};
+ const keys=[{},{},{},{}],pts=[];
+ for(const now of [0,.05]){
+   const lay=director.captions({captains:[unit]},640,320,now,()=>hud);
+   const occupied=boxes.slice();
+   keys.forEach((key,j)=>{
+     const pt=lay.place(key,316,67,j===0?68:40,j===0?30:15);
+     const b=pt.r;
+     assert.ok(b.top>=48&&b.left>=0&&b.right<=640&&b.bottom<=320);
+     for(const a of occupied)assert.ok(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom);
+     if(now)assert.deepEqual(pt,pts[j]);else pts.push(pt);
+     occupied.push(b);
+   });
+ }
+});

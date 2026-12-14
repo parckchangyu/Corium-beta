@@ -80,7 +80,7 @@ export async function installCaptain(read,write,local){
     span("  const recall=modal.querySelector('[data-recall]');","  for(const button of modal.querySelectorAll('[data-skills]'))","  CaptainHUD.bind(cp,modal);\n");
   },'captain-hud.js');
   await patch('v16/world.js',()=>{
-    after('      commandMarks(g,e,current,time);',"\n      if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);");
+    after('      commandMarks(g,e,current,time);',"\n      if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose,captions);");
   });
   await patch('v17/three-renderer.js',()=>one("text:u.order?.kind==='guard'?'⛨':ordered?'✓':'!'","text:ordered?'✓':'!'"));
   await patch('v17/shell.js',()=>{

@@ -130,3 +130,18 @@ test('passives draw bounded accents and leave no trails after expiry or in reduc
    assert.equal(JSON.parse(trace(draw(.19),{reduced:true})).length,1);
  }
 });
+test('Four houses use different follow-through geometry and keep prediction contrast off center',()=>{
+ const shot={x:0,y:0,tx:1,ty:0,kind:'근접',result:'hit'};
+ const render=(eliteId,where,kind='hit')=>JSON.parse(trace(p=>drawStrike(
+   Object.freeze({...shot,eliteId,result:kind}),.18,null,p),{focus:where,receipts:true}));
+ const close={x:1,y:0},distant={x:6,y:6};
+ const main=['U01','B01','A01','M01'].map(id=>render(id,close));
+ assert.equal(new Set(main.map(rows=>rows[1].at(-1))).size,4);
+ const [leaf,crown]=main.slice(2);
+ assert.deepEqual(leaf[1][0],leaf[2][0]);
+ for(const k of ['x','y','z'])assert.ok(Math.abs(leaf[1][4][k]-leaf[2][4][k])<1e-9);
+ assert.notDeepEqual(leaf[1][2],leaf[2][2]);
+ for(const k of ['x','y','z'])assert.ok(Math.abs(crown[1][4][k]-crown[2][0][k])<1e-9);
+ assert.ok(render('A01',distant)[0].at(-2)<leaf[0].at(-2));
+ assert.deepEqual(render('M01',close,'predicted'),render('M01',distant,'predicted'));
+});

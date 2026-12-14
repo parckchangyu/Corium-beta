@@ -186,11 +186,12 @@ await patch('territos/v16/world.js',s=>{
   ].join('\n'));
   s=span(s,"      for(const cp of current.boarders||[])returnToken(g,e,cp,time);","      for(const object of objects)object.drawOverlay?.();",[
     '      for(const cp of current.boarders||[])returnToken(g,e,cp,time); // UI token transition',
-    '      passiveLabels(g,e,current.passiveCues||[],time);',
     '      deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);',
     ''
   ].join('\n'));
   s=one(s,'      regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);','      // Environment effects are native 3D meshes in CoriumThree.');
+  s=one(s,'      skillLabels(g,e,current,time,w,h,captions);',
+    '      skillLabels(g,e,current,time,w,h,captions);\n      passiveLabels(g,e,current.passiveCues||[],time,captions);');
   s=one(s,'g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);','g.globalAlpha=1;shadeEdges(g,w,h);');
   return s;
 });
