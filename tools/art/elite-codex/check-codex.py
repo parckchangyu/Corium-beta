@@ -178,7 +178,12 @@ try:
       if(render.mode!=='three'||render.stage!==0||!models.some(a=>a.id===u.id&&a.external&&a.visible))throw Error(id+' missing 3D actor');
       if(id==='cooperation'&&(!u.teamBonus||v.motion.actual.length!==2))throw Error('formation');
       if(id==='resonance'&&u.curhp<=u.initialHP)throw Error('recovery');
-      if(id==='plunder'&&(!state.plundered[0]||state.plundered[0]!==state.corium[0]||state.troops[0].hp!==0))throw Error('loot');
+      if(id==='plunder'){
+        // The demo's single loaded crew leaves the roster on the confirmed kill.
+        const loot=40*FieldAbilities.settings(u).cargoRate;
+        if(!(loot>0)||state.plundered[0]!==loot||state.corium[0]!==loot||
+           state.passiveMetrics.plunder.count!==1||state.troops.length!==0)throw Error('loot');
+      }
       if(id==='succession'&&(!Succession.active(u,u)||!Succession.speed(u)||!models.some(a=>a.id===v.id&&a.external)))throw Error('inheritance');
       return {models:models.map(a=>a.id),metric:state.passiveMetrics[id]};
     }""",passive)
