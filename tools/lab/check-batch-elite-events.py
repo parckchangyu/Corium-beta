@@ -14,9 +14,15 @@ manifest=site/"assets/three/elite-glb-manifest.json"
 cfg=json.loads(manifest.read_text())
 glb=site/f"assets/three/elites/{unit}.glb"
 sha=hashlib.sha256(glb.read_bytes()).hexdigest()
-rig=json.loads(glb.with_suffix(".json").read_text())
-assert rig["sha256"]==sha and rig["bones"]==15 and not rig["approved"] and not rig["deployed"]
 approved="--approved" in sys.argv[4:]
+if approved and cfg.get("style")=="miniature-5":
+    intake=Path(__file__).resolve().parents[2]/"source-assets/three/roster-v4/approvals.json"
+    rig=next(m for m in json.loads(intake.read_text())["approved"] if m["id"]==unit)
+    assert rig["sha256"]==sha and rig["bytes"]==glb.stat().st_size
+    assert not cfg.get("reviewOnly")
+else:
+    rig=json.loads(glb.with_suffix(".json").read_text())
+    assert rig["sha256"]==sha and rig["bones"]==15 and not rig["approved"] and not rig["deployed"]
 if approved:
     entry=next(m for m in cfg["models"] if m["id"]==unit)
     assert entry["sha256"]==sha and entry["triangles"]==rig["triangles"] and entry["bones"]==15 and len(entry["clips"])==13

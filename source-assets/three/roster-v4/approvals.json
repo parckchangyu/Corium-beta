@@ -1,0 +1,643 @@
+{
+  "schema": 1,
+  "style": "miniature-5",
+  "approvalScope": "beta",
+  "approvedBy": "owner",
+  "approvedAt": "2026-12-14",
+  "rights": "owner-authorized-beta",
+  "rightsEvidence": "CORIUM owner requested the release of this Artlist roster to the existing game beta. Source models and reference images retained separately.",
+  "provider": "Artlist",
+  "model": "Tripo H3.1",
+  "approved": [
+    {
+      "id": "A01",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "4c24f66a6c24b1dc9cf42040f91a57021f37d200b3cb8fd76c6f8d601e52769f",
+      "sourceSha256": "fef577fe6802adc1d1ba46d3b1fc8f2762e0542fcea9e8fbd138866eb69c2f89",
+      "sha256": "7669eca690cea38c9f8965c6eeda6ab94e53a82eda594c5e7953f2f637457f96",
+      "bytes": 1406552,
+      "height": 1.0989010989010988,
+      "triangles": 19216
+    },
+    {
+      "id": "A02",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "d687fb16d3e7d8b98a8ae2bd8563ee931e1df083a73a12365294ae70a0875a55",
+      "sourceSha256": "836346b7b49ddbfffbbdf4525783752f3b022eef74a4dd939ceb44ec2f232dce",
+      "sha256": "c940778b8f30adca82e0568e3c3bf0dfd0a03928793228f090db261bafd5b8fe",
+      "bytes": 1325300,
+      "height": 1.0989010989010988,
+      "triangles": 19974
+    },
+    {
+      "id": "A03",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "a5503cdd4609d83fdab1c0605e6153a410859ab660be3f60879c7fd33b92de3f",
+      "sourceSha256": "a39a35e910cc8f99ec3f6441a35b6565de9fe2b07032b47c1d800c5da53a5353",
+      "sha256": "849e49675a9326d9690e0613072cfd84ef43498ebe95305db33b45bb8f6170f6",
+      "bytes": 1432188,
+      "height": 1.1235955056179776,
+      "triangles": 19914
+    },
+    {
+      "id": "A04",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "f6cca29047151d512cc4274edfc7bea85872a0286d79771cd8035c03b097ae3f",
+      "sourceSha256": "c084146c1cda4bdae437d85dd74c5c5efe0824d85b815ffe7ff242c350fbe3dc",
+      "sha256": "2e14306afdb685e023c2bb6a1eefee7bd9690d649a650c3adabbe0df38ba7d5b",
+      "bytes": 1320612,
+      "height": 1.1235955056179776,
+      "triangles": 19994
+    },
+    {
+      "id": "A05",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "f73e0f7ac1e335ed445273c2906c0262bcb72cf928a1334082b9538e380bf348",
+      "sourceSha256": "618c5eed32677982b22acbf99ffd0f6b411c10fa94b61a08aa0340f6b82e4f04",
+      "sha256": "758c28e22ec3bb1beb9fe28cff4778bbc64d272cb63aefbe01067b441c9003d8",
+      "bytes": 1402832,
+      "height": 1.1363636363636365,
+      "triangles": 19986
+    },
+    {
+      "id": "A06",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "a5c9d59906d13fc5f0f3f89188787183c1d92d0687cb0e78d58875f33527608c",
+      "sourceSha256": "b54c5bf33cb3f8aff44580a0a1fab130cceadb2706043a252c9413507f2573a8",
+      "sha256": "700f8913b7d64b228c4e84d9f09a263dd798c5315019fe1f68aa3d3f7a1db89a",
+      "bytes": 1348088,
+      "height": 1.25,
+      "triangles": 19780
+    },
+    {
+      "id": "A07",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "d2dd0c4117c867bc6f0ed35fa335b937bc0cddd744391acc8922ebc4243e0a48",
+      "sourceSha256": "db1fcd5008d9168d985c58af0aa1c4c572ae2150cf1edbd275fc6f25f86971de",
+      "sha256": "d44ed5a4578ad65ef8060cb2f3f1dda66089ef8a7629546c85b9a4ad33df3e37",
+      "bytes": 1409768,
+      "height": 1.1235955056179776,
+      "triangles": 19300
+    },
+    {
+      "id": "A08",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "20976ed9c6ea4fc7fd7ac7694e28c44d8991bd4b2b579047148515fce3cafcd2",
+      "sourceSha256": "5ea45416285b1fdf446e99db73aecb310e9de42624f6c271d517e0ac61dfe582",
+      "sha256": "b55aeb0bfc76dc13aab84edc6b0bd4d60e70c4c70ba7c33dc9c0effed15e6f65",
+      "bytes": 1413928,
+      "height": 1.1494252873563218,
+      "triangles": 19910
+    },
+    {
+      "id": "A09",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "76384ecfdda041896799afb0a13df6f164551a101cd927e725b058a15f3261bc",
+      "sourceSha256": "d3548cbcc52e20030456615aa5d18a0829237ad11b8689c0de512ca02251c801",
+      "sha256": "50605e25ce9c3363303581ee5a3b98c49c3d63284c5d5da126617c568c622387",
+      "bytes": 1399724,
+      "height": 1.1235955056179776,
+      "triangles": 19936
+    },
+    {
+      "id": "A10",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "632a60a8143208ac99ccf3d9494ea7050361cb280513c705f08ff32d7d75a4c5",
+      "sourceSha256": "2afc002ea4fc423bfeabae3ddcc0a3f63c1a7a0772c5e3bf4146935ba570fa55",
+      "sha256": "750bf1694d2280ea972aa3f7ea39ae02adc06dbb06113159fa3ba1e91f4c9a15",
+      "bytes": 1421108,
+      "height": 1.1904761904761905,
+      "triangles": 19616
+    },
+    {
+      "id": "A11",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "3692d02242b5e8edeb1428f588692e66931b6ec79ef2fea0600e81b57b4f7c5f",
+      "sourceSha256": "2f3f8d5e7e55d39652814a95adb4d700631aa22eb7780cca9c2c74a9baf32294",
+      "sha256": "ac5ef106204002996e231a3a45eba291f908d986d0c23385e8104030e2f6338c",
+      "bytes": 1439248,
+      "height": 1.0989010989010988,
+      "triangles": 19932
+    },
+    {
+      "id": "A12",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "a8c293b89d17c36239283d08dce3a44e52e88c1980d274db304bca5251dacd75",
+      "sourceSha256": "2bff2cd2cbac934a076c23b8d32699d00b83b7caba2f8a5410af066507a5ee04",
+      "sha256": "0073e34b148988a85a3c9133365aefdc0cc7708c2500c3702c7808dd5f3e6cef",
+      "bytes": 1458784,
+      "height": 1.1363636363636365,
+      "triangles": 19992
+    },
+    {
+      "id": "A13",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "45913407641a210bfcb3d34a104955ceca7552e94c358cf1001c338aad81addb",
+      "sourceSha256": "e4b84d71bd2b65236bd6b8b348b3b87276e08d006d8538752b01529bbd8fb1f7",
+      "sha256": "c82771515cfa47733753907b4d2c9295db51fe7e460c348e8618185dfd5a7ba0",
+      "bytes": 1351556,
+      "height": 1.1363636363636365,
+      "triangles": 19736
+    },
+    {
+      "id": "A14",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "43ee4d895d2cb1e9d1c36708af06dbd7d20e91217bea1bfef247e9708845427e",
+      "sourceSha256": "c178ded5497518bbe185a3efccc618a87119c5552142804f147445d00588f955",
+      "sha256": "47cc3e2a7c0cfa960575fbb9781a23a37843316c2a412a8ada9952940f21227f",
+      "bytes": 1372304,
+      "height": 1.1494252873563218,
+      "triangles": 19688
+    },
+    {
+      "id": "A15",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "f7babf3596bf6e5ccb6b81d7b0f0819a11aa350ab1525f5f9762da841c995fb7",
+      "sourceSha256": "889b03595f564607cf3634a5e0f0791dce916f4a3738863eb512e72fcec4beaf",
+      "sha256": "df88e18754142880998b24412788ec00d0bcdaba7f234b3a0cba88958a12bd36",
+      "bytes": 1391496,
+      "height": 1.1627906976744187,
+      "triangles": 19906
+    },
+    {
+      "id": "A16",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "02048b4a482797bcb90d2dea783104e9bd6472fc8acb1463a81015f97731415d",
+      "sourceSha256": "d97cb88dd11348982366d47024df508c5fcfb766528f335c54e67b62725a411a",
+      "sha256": "c954ecc690aac832c45699349276aedbd1c6ecb7af3e1f1a2984966e794a447a",
+      "bytes": 1415728,
+      "height": 1.0526315789473684,
+      "triangles": 19400
+    },
+    {
+      "id": "A17",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "e549a1744148b00d4c77fd3a7b9ed3cd53cbe9d8a4961963e3df07c0d89f3378",
+      "sourceSha256": "343cad9af135c50f5d14bc3a096d50c1688288b6982eba31e1887cfb141e36ce",
+      "sha256": "248b6a7db0690c1bb232f554cf4795812aeed54bf1a1b17ebc3032dc63a63627",
+      "bytes": 1350876,
+      "height": 1.1494252873563218,
+      "triangles": 19992
+    },
+    {
+      "id": "A18",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "4795cddb8ec5909d514d73b5356dd609188ab703733c654152722cef0c82670f",
+      "sourceSha256": "ddd5c2350321d9eb1179cbe0a550afd5598ce550cd7c40a1bbbdb05151d50040",
+      "sha256": "b0e5faa930d56bb659a870ca1839d57c4ccbdeb09ce51e4bfabfff63c6304d52",
+      "bytes": 1458812,
+      "height": 1.1235955056179776,
+      "triangles": 19788
+    },
+    {
+      "id": "A19",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "b2ae4b23606664b9dc398a97e19ea2fed3a210d1b50cfca08621f10d30533f18",
+      "sourceSha256": "1a05a0f095bb8a646d748f728fb635988c46256f881f6bb94a21ad1a7cb3bb23",
+      "sha256": "803f389b50f7c62ce215d9c0eba4a8b15fed4a2ec478fd82cb23e92c3402d17c",
+      "bytes": 1441176,
+      "height": 1.0869565217391304,
+      "triangles": 19972
+    },
+    {
+      "id": "A20",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "76b6c56c1fff67235fdd4aee09df96af80cabc0db8df6fb209bd894ee57fd226",
+      "sourceSha256": "3c18bd30003d513774261b67e5b34941cb6ce8e79277e2e080c4b17816dab891",
+      "sha256": "16f308c50ee550ce61121e8eb9bb5a7c4b4f68c561ea2cc29a8d449a760d5449",
+      "bytes": 1369280,
+      "height": 1.187648456057007,
+      "triangles": 19008
+    },
+    {
+      "id": "B01",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "ce597abdcdd8fe83676be62d3795580e6e5069e09ae00f4e48cf1061b1478b4b",
+      "sourceSha256": "e78c5adf3db94ef758019a1f620a986f494e0ebcdd9f6b0f14582c241505c3c9",
+      "sha256": "b9204fb17ab5c3aad23ef63030488adc56e94edc50aa1bcacc687915471d8565",
+      "bytes": 1508664,
+      "height": 1.0,
+      "triangles": 19982
+    },
+    {
+      "id": "B02",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "abf58842e9a5980fca44e1dd20abc4c98fff350d01c4ab0f17933567e5cc1ccc",
+      "sourceSha256": "fa27a16cdd9318766ad4641ff34d85484478014a13ac212ceb934195dcfe8499",
+      "sha256": "02989fc7a0570bc2e0cc767cc9f8aba25fd5c212a4147c158018ba646877dfad",
+      "bytes": 1427988,
+      "height": 1.0526315789473684,
+      "triangles": 19524
+    },
+    {
+      "id": "B03",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "a1446801ae13b5f9ace337107b0620759b346e2c5b367edaf726e1472b0a9d61",
+      "sourceSha256": "e4423eb32bfdca56f5cef9a3d295a63d03bc28df3330fa4306b690e338a85d7e",
+      "sha256": "eda357937b81cf55987ce32fe321e4ecb3217e32fce24b3b50fb78fe09255333",
+      "bytes": 1471184,
+      "height": 1.1904761904761905,
+      "triangles": 19852
+    },
+    {
+      "id": "B04",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "ef63725a1960badca06cbd8f3e9ec6e05000ffcd8aa4b019a3c0257d6f500bea",
+      "sourceSha256": "d5a379b1eb2d1fe9cfc8c9b298951b486c33987f533e6b8ca9e6ad138c865afc",
+      "sha256": "1f9b949ba597f44a8e3f51eeef20d451161d4cccfb0b64b83ba33a5dd54a5cad",
+      "bytes": 1473872,
+      "height": 1.0,
+      "triangles": 19804
+    },
+    {
+      "id": "B05",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "55ae02fb7db55e2aefe5870f97bf483133dd0fbf4b23a5083a5570d45b32fff4",
+      "sourceSha256": "4177d06871b6b7cab582745d89aac2aa3fbd3c04a9a06ef7990ceb85ecefd9fe",
+      "sha256": "a1737b151fbb0956c7e60b952261fafbfa517f9b4dc7339e9f725b894eacc3dd",
+      "bytes": 1406316,
+      "height": 1.0869565217391304,
+      "triangles": 19714
+    },
+    {
+      "id": "B06",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "2603c482243ab05688ac89b6e93147440427929ca6c67afd9e0f33616f33fa51",
+      "sourceSha256": "fe2a616797222538c4d751f9c9c0501ec5a918faa51623021e71bbe6d5637324",
+      "sha256": "f106e86ad46e4f02170de0aad307dfb28b1cbdd68a91b6b018c9080df5f1961c",
+      "bytes": 1430920,
+      "height": 1.0,
+      "triangles": 19792
+    },
+    {
+      "id": "B07",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "38908cfa4f1376a9911e27c42f7b6d7206d82b8e8d4d48b38c26fde8dda8c350",
+      "sourceSha256": "770d5ab14e4729d78b02668128aa4ce5c815f6f210aa741311be91ab77ff7014",
+      "sha256": "e6dd0133178656bc71132766f021e885d21aba51a9e9a39b9e02266f9d0a21f8",
+      "bytes": 1464432,
+      "height": 1.1111111111111112,
+      "triangles": 19854
+    },
+    {
+      "id": "B08",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "b3857448860b47838cc2731ef8c4aec2f21b7469223f84f49f82faf4256a0017",
+      "sourceSha256": "69e67f4f63830137727072bec5e0f7fbff30cba94cf2e27adc43ac3b6c82f005",
+      "sha256": "331c6dccf451fdc523b2453a7cb7f7f7c8d30195846ed441352f6d5b504457ba",
+      "bytes": 1423580,
+      "height": 1.0,
+      "triangles": 19974
+    },
+    {
+      "id": "B09",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "9b92b9ef1a712cbae36f672bc1389d6a27841eef7d785d0dddb7db3ad68aa1ce",
+      "sourceSha256": "50faa6deb3e4ff4579a9d9ee5cae5a9ffa23aa8a339e79985fc28447b2f5e8a3",
+      "sha256": "04c239994c2474b193adcf3eca81511cf2935508e54a4f105c69c1b316f492c5",
+      "bytes": 1411348,
+      "height": 1.0,
+      "triangles": 19936
+    },
+    {
+      "id": "B10",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "94fbb95582fc664b7eeed37c0e09366398330959eedc0f6da916407659aeee99",
+      "sourceSha256": "a3086957117d13227c8264c27fd9bfd26b0aedb6f9c9a64ba183214ca6468ef0",
+      "sha256": "2308de165b67baff8acdbc2066ddf72c274a1a17db22f9a1065d3cefdffc4daf",
+      "bytes": 1390084,
+      "height": 1.0,
+      "triangles": 19966
+    },
+    {
+      "id": "B11",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "56882932b777d68c44af4c8792377c10bbac5d7a14b02a9857b20b14111854c5",
+      "sourceSha256": "38ba0b501f29bd84e22e8b51b9c86cb9267cf98e0cd011380ceb2d1de8b27d98",
+      "sha256": "af18df3a32b668473898c2640acb2480f588673e9569495ac6fbb0bc4faf8955",
+      "bytes": 1369640,
+      "height": 1.075268817204301,
+      "triangles": 19976
+    },
+    {
+      "id": "B12",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "d54a8b8a07f1c1539ea14b09f54c274930bcd16866b1524fec93c47e584fc4c1",
+      "sourceSha256": "98e26c4f0968ff09d41c8ec8c4d95894a26cb5d5d8f678cf14038f98b69ef099",
+      "sha256": "93792415359c750a4e2dd8974d23518f76ec2de8247b092af1c7ac69db5018aa",
+      "bytes": 1428068,
+      "height": 1.0,
+      "triangles": 19968
+    },
+    {
+      "id": "B13",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "43e4c39190470f87c248d02673aa7cae7c76128a893fe0f00a6514f3fe3ad9b1",
+      "sourceSha256": "c08dd8b77edf7f56d8a955aefafa5b5c956612a1ff5211f8cc02a5d0e9659234",
+      "sha256": "9328c8e42a9e128b6c3f87d035045404529a847ac3dcfbd1d43f0bff7d384126",
+      "bytes": 1405276,
+      "height": 1.0,
+      "triangles": 19672
+    },
+    {
+      "id": "B14",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "da54ab2bbff20405bfff8e5d8bd46dd624b4538ab969413bb8f9b3d81aa8f4ed",
+      "sourceSha256": "c326328230e670956b568282bef59c940c87eff0ce255a15f3e0896ef824c42f",
+      "sha256": "b4853e0a4d4361bfd30001755714f0a9e48d478b5279656c4dcf5b48a9533f1f",
+      "bytes": 1362088,
+      "height": 1.0,
+      "triangles": 19818
+    },
+    {
+      "id": "B15",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "a722724264f657f7158c68174a574c2b0e64983c260867b880687cd60ea1d4c0",
+      "sourceSha256": "3e6b781b7c25dfbeffead91f0a9f523de96ab07b7dd5191762f5b82dd8280bd4",
+      "sha256": "b83a4441df04e9fa2a9fc7083ea198d2b628a76b33b71dc8e68bb84e1a1cf08e",
+      "bytes": 1438772,
+      "height": 1.0869565217391304,
+      "triangles": 19598
+    },
+    {
+      "id": "B16",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "778d22656066f3157ef82f47fe651bdc834d1ff235128c829015bb95c86e632f",
+      "sourceSha256": "3dc8a67d30bacd3707520ecfdda63b4ddb9a9400e7ccfa2102caa6254e42d7a3",
+      "sha256": "590f784fd5372a2c1995e343682f38ffcc112c54ad75f8366b304eb48459f23e",
+      "bytes": 1341428,
+      "height": 1.0,
+      "triangles": 19840
+    },
+    {
+      "id": "B17",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "90c93044192571563db7d4e611cab4c227807b51076eceafc80d33567ca5c963",
+      "sourceSha256": "69f953bfa5f63ef91fa5493700eaf299be00aae2785f0b48c0d413685b00b201",
+      "sha256": "48a0e539d02b2b858e315ed92208eb1f8abcd39d8062c4a99ada4ded21cb277f",
+      "bytes": 1435184,
+      "height": 1.0,
+      "triangles": 19926
+    },
+    {
+      "id": "B18",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "95b151e609b5dd2daaa77cff56276244735e19415c39943a82b196d94ccc9fb3",
+      "sourceSha256": "4ddcfdc4ad91b8541944e2723ba46e4f32cdbc48f8a5e9b2379641dc428bf519",
+      "sha256": "cbfe4d85f3b51ad9f0addf648259a8b40136c1f3905a35fef10db18aa9b8ca22",
+      "bytes": 1378000,
+      "height": 1.0,
+      "triangles": 19306
+    },
+    {
+      "id": "B19",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "28d7c9712bfb0cc11e0aa8c473a8daec8bf4f14eb81feebfc717686257ecc9df",
+      "sourceSha256": "bfad8d7a3f1c664e3ff2df5ee68430e4dc719401eff74b966b7bfec870a6a530",
+      "sha256": "2746d747bf99facc616e6d2e69ed8ed4c6e7393d325f9a82d37b6cac3eedab10",
+      "bytes": 1397248,
+      "height": 1.0,
+      "triangles": 19406
+    },
+    {
+      "id": "B20",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "0dadf33db1e4f557d8e66d5c91d485d42a1b5a270855964bb939b39f4686d4f4",
+      "sourceSha256": "9faf159d404f39149dc7d3c6b8a6e1ec03083be1df09d2ed9748808a2b3ce6b9",
+      "sha256": "0871a156cc4e9e800132581a60aa8d953c1c6689ef4522cabe7bf2c5d531f371",
+      "bytes": 1455620,
+      "height": 1.0,
+      "triangles": 19526
+    },
+    {
+      "id": "T-astra",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "c67c6168ae6c7af580c8ee7ebeef9345d5829b9cf67d74742bf1fb7978851558",
+      "sourceSha256": "c0b139cec338bc36fbdf3e29a0fd49014e03b566de2913e8506663e10e913819",
+      "sha256": "0dfcfdba61c37ea6653d3bd6a6f0a71f61ac5fe7e660a509611208754dfd2419",
+      "bytes": 1387884,
+      "height": 1.0683760683760684,
+      "triangles": 19982
+    },
+    {
+      "id": "T-black_comet",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "5f4350de0ab96e20bc1efd3cf270bd1cfb4f2e2a28b4affc65a066451c37e944",
+      "sourceSha256": "496c52bef233061fa3d8e4fd1df184ee41f174ea0b53f9bfd7e3ff9aa0c14114",
+      "sha256": "9ab5ce6749567a168d0736c929cf42a76c401bd794b523ea085c5650856640ad",
+      "bytes": 1373364,
+      "height": 1.024590163934426,
+      "triangles": 19412
+    },
+    {
+      "id": "T-union",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "413f409812b06853df8c95bacbcc4248edf9ffe662ec99b5d98eb6e29449cf52",
+      "sourceSha256": "d8f30f8d68823dc43dd9cdd12be7926c4c7cdb344f5eef6318d02c52f28ec9ac",
+      "sha256": "d75ab1b01c39ee9c6bdf8ec5d0319c06182870a5f84d35b3571fa6880c79b7d3",
+      "bytes": 1283744,
+      "height": 1.0,
+      "triangles": 19434
+    },
+    {
+      "id": "U01",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "cadde155a346ce190e02e30fbf2e23ecf442d038440bd559b3689a0f1320eb82",
+      "sourceSha256": "f3f64c192b1fb174bc0a198305b19c98d817ceca814b1cfa50817a835dc97206",
+      "sha256": "b39e6c6e21cdf14788c37d2c88b983936afd9ea6ac36e0131b795bfc834ddf92",
+      "bytes": 1314844,
+      "height": 1.0,
+      "triangles": 19826
+    },
+    {
+      "id": "U02",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "5053fb69758bf74e5b7e163ff1cd8c7199968fb8861861e70013a267490a954d",
+      "sourceSha256": "fd0f1e06967a5b03bb8a4dc965bb7d26023625db8b8619de6f74ef3679d220e1",
+      "sha256": "94919deebfa75d309fe195daa768971c9345f8ed9ff385d5d164c51b60ccbd78",
+      "bytes": 1409192,
+      "height": 1.0638297872340425,
+      "triangles": 19968
+    },
+    {
+      "id": "U03",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "d1f74725e5619e18195f3fa75ffef7f7271ce15825db30a1d029d842767cd15a",
+      "sourceSha256": "20e6d7656ad11a8bc6f8591bc37f09597bd3e855a4fa4f362c692ad1f50c1d06",
+      "sha256": "62962813f7be7115de47571daf7dc0b2bb83248592100228b72d1f04b42d1d3e",
+      "bytes": 1346788,
+      "height": 1.0,
+      "triangles": 19708
+    },
+    {
+      "id": "U04",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "f285e85a4ae0b295c62d7aef6c3532a0c07d884e9acfac0355406e3d882eedce",
+      "sourceSha256": "5cc91a8b10228567cfb62dd3768fe3cbb7ff7e49b5332f3b274afba4b66aa783",
+      "sha256": "805d8972ec67db1997de3a4991ac364d1107f533d0c3e77ebc42ad52377c2ae2",
+      "bytes": 1347080,
+      "height": 1.0,
+      "triangles": 19550
+    },
+    {
+      "id": "U05",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "cf3b2ef38f6a31099947c1745434dc72809603dc3096268c2c91f35d458b5f29",
+      "sourceSha256": "30470784389e5a07c25701db6e65f6c2f5a81831045f00dd48c30c30ce07b6e4",
+      "sha256": "ea014c685261b2b6a81a0baed4f88288e5337825a5461bca8cef0ff54f41c4bd",
+      "bytes": 1322176,
+      "height": 1.0,
+      "triangles": 19520
+    },
+    {
+      "id": "U06",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "a9fc1597d98cec5a5afdfea9b37885bdc1ce458214551b07a0fb8a450a79d4f1",
+      "sourceSha256": "5e401baf0411a39bc08cc7dd942d2a95630898b434acc294c4b4b7954cee6369",
+      "sha256": "6fbce87285bad9349f50b419c87a1695a1f8f20fe318ba94646fe3e346df31c0",
+      "bytes": 1286172,
+      "height": 1.0,
+      "triangles": 19976
+    },
+    {
+      "id": "U07",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "3d55f7468e19819dc9a767a23a2455b96897bde53b62ceff7399d9c3bca688b1",
+      "sourceSha256": "0de1c8258f22f927fcf987ad045c3ae5a5ac9b8517b7777a285c62be0e3bafd0",
+      "sha256": "dfa93b22f9f540511fd88514a9dec1f2a14cb67cc616e0b67ad4a779d514abc8",
+      "bytes": 1373552,
+      "height": 1.0,
+      "triangles": 19966
+    },
+    {
+      "id": "U08",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "979974b929627ea385601f14057782055e689fbb89a255175347260b6a171628",
+      "sourceSha256": "aa177303768e319eecd8794da8cad926c54190dffdfb95af582563cf3b23d20f",
+      "sha256": "57ff0dfd0b90a256150ca8d69f344a0cef771289a392bd224af51df2d7fc3b38",
+      "bytes": 1359120,
+      "height": 1.075268817204301,
+      "triangles": 19284
+    },
+    {
+      "id": "U09",
+      "referenceStatus": "restored-sheet-crop",
+      "referenceSha256": "d94379f88338b50a0554e9c9e9654c2cfaa455a7ab5e0dd773936f8ec5c72596",
+      "sourceSha256": "a4d227704b259b1603197c3374cd1ff9878a7cb225e971769bb44a185911a67b",
+      "sha256": "af4fd55413ce5c0de6fcf67f0f2c80fa71a8794c575f5b3e8933c0123c011e4d",
+      "bytes": 1306048,
+      "height": 1.0,
+      "triangles": 19704
+    },
+    {
+      "id": "U10",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "fe61288290e4a95174fef274127557e2591cc4a40e4e5d23ed48119e40282639",
+      "sourceSha256": "8b52e97cef53e733a362865b4a2b40a8999bd18e0ec38a538883cb2139462623",
+      "sha256": "0fad1f93874c51b06a7725fde8167c334adb66c1430a412ca51abb4e67eefc5f",
+      "bytes": 1341340,
+      "height": 1.0,
+      "triangles": 19880
+    },
+    {
+      "id": "U11",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "4ac558260c7e43659a979649951c6ef795f99a6e1d6ae006361f984a9a78caf6",
+      "sourceSha256": "e74e1b8b8c0301b0e17941eaf5592611ec707b5c3cd56a77dd3ff0624426c9e1",
+      "sha256": "9cb539bca3f15f34956374f2a664e01eadd548d34e973293e96e98515f97614d",
+      "bytes": 1344732,
+      "height": 1.0,
+      "triangles": 19982
+    },
+    {
+      "id": "U12",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "475268468eadad51df0560c994a67ca093289dc281ccce9fa5386e346e895aca",
+      "sourceSha256": "4f2c187c8ad1829e84eb20ba229b15c9f5731f976eeca97f17ad84f911430488",
+      "sha256": "ca3b9920e320cfbb712b2d036152e55ef2892c995840dd62d426d4394dd29465",
+      "bytes": 1344436,
+      "height": 1.0,
+      "triangles": 19498
+    },
+    {
+      "id": "U13",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "1f0485781830500b5f5e6407a3cfae386c1fba8ea98d4aa1f29cf74e22315461",
+      "sourceSha256": "2d3804684c82f9438dd2e41e792561e99d97244d859dd52d6473d244ee79f646",
+      "sha256": "60c5055c219438846775973041e0263ea4f169d932921b314fe2692fb3da52c6",
+      "bytes": 1380708,
+      "height": 1.0638297872340425,
+      "triangles": 19810
+    },
+    {
+      "id": "U14",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "1c067bfac728475f7ba6b52fd85ee4c9d25e135219c02101819534363298409c",
+      "sourceSha256": "babdc0dd46bedda55cc87e08296326bb29cfe6c0470c35a6a7e97565a4f3864b",
+      "sha256": "e3f7808af49d8edff8a42a98c11d2491ef3cd858dafb7c22289e51e313dc5de5",
+      "bytes": 1336356,
+      "height": 1.0,
+      "triangles": 19948
+    },
+    {
+      "id": "U15",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "f9c114c6be46879d834e3d3ac63da8bef668a3cb9a52510e05ca5b6240e7cd93",
+      "sourceSha256": "671c46319a3fbc36d5a9358565dfc502fd0cccc5a003effcc218a71ba12271f3",
+      "sha256": "464935833c5e3371ef51184ae2853277cd847ed0fab61a5be67eb4ad188f0588",
+      "bytes": 1397056,
+      "height": 1.0,
+      "triangles": 19542
+    },
+    {
+      "id": "U16",
+      "referenceStatus": "revised-original",
+      "referenceSha256": "415934991c92d9998c9e42856f6692aa66c110b1d34e7189f4ce006f22dd3542",
+      "sourceSha256": "022a126526845b8e9deb1d7acf3bf5994d046ce2fb602dadcc784f139ad1d83a",
+      "sha256": "6adc51d83a7f76f08b65d42ebbc90da72ea29ef391c5217d60cc039eb92d880b",
+      "bytes": 1448620,
+      "height": 1.0,
+      "triangles": 19966
+    },
+    {
+      "id": "U17",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "6521db25013714bfe48003738d6964dec95d336c60a64c2f40cfd48fed6b80ff",
+      "sourceSha256": "d78e294c761ff89138b5a5e4694bbb037dc257ef1a9ad5cc2d14068c92b5988d",
+      "sha256": "911674f10cae3669c9889bf8d6fe501be4a9ad2956337c5e583f155e9e8fcb0c",
+      "bytes": 1350440,
+      "height": 1.075268817204301,
+      "triangles": 19976
+    },
+    {
+      "id": "U18",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "790f714bdc275371a9537a34e0bbdb9987a3dda153c676520a4afd27fa9dc652",
+      "sourceSha256": "2671e15b8137b3e5ee2bd49e12eccceb25bdd7e981d8bf74bd4d49435b76c0a7",
+      "sha256": "bc63dd20327cfefa80ae886d67269fda76b43a6d12bcd9888c5cbf9d40d9c288",
+      "bytes": 1328728,
+      "height": 1.0,
+      "triangles": 19950
+    },
+    {
+      "id": "U19",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "8899671f519e05a4aa8f5da89c74d27a0d16505df643f6e07b198768e509146a",
+      "sourceSha256": "b71510b40c30a04e03cdb4e5ea476e9c13cf47d6a8167b4f5a86809b9546d3e5",
+      "sha256": "f829ddb1c7c856073e5b1b55bc9efaa217571d0fae8b63a0bdd64f21f314266e",
+      "bytes": 1349716,
+      "height": 1.0101010101010102,
+      "triangles": 19956
+    },
+    {
+      "id": "U20",
+      "referenceStatus": "sheet-crop",
+      "referenceSha256": "a52ccc87f33dfe9c7e7f997e622a514ac7074bf54acc4a2a471497441a1684af",
+      "sourceSha256": "5f3dff6ec7307b192af5b79573fea8d6967bdbdc98dd840e9e641f0a7f5fbe24",
+      "sha256": "c2a2efc896efb77869a24ba99c9fdf6dd00f8087c64bfca8e84574169377125d",
+      "bytes": 1290776,
+      "height": 1.0,
+      "triangles": 19818
+    }
+  ]
+}
