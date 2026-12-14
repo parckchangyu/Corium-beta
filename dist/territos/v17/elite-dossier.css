@@ -66,7 +66,7 @@
 .eliteSkillIcon i{display:grid;place-items:center;width:clamp(30px,7.8dvh,48px);aspect-ratio:1;border:1px solid #75adc6a6;border-radius:5px;background:linear-gradient(145deg,#244d62,#142d41);color:#bbecff;font-style:normal}
 .eliteSkillIcon.passive i{border-color:#afd69490;background:linear-gradient(145deg,#304a38,#20352e);color:#d8efab}
 .eliteDossier #eliteSkillLinks .eliteSkillIcon svg{width:56%;height:56%}
-.eliteDossier #eliteSkillLinks .eliteSkillIcon b{font-size:10px;font-weight:550;line-height:1.16;overflow-wrap:anywhere;text-align:center;max-width:100%}
+.eliteDossier #eliteSkillLinks .eliteSkillIcon b{font-size:10px;font-weight:550;line-height:1.16;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;text-align:center;max-width:100%}
 .eliteSkillIcon:focus-visible,.eliteBack:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .eliteDossier .eliteDossierActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:2px}
 .eliteDossierActions button{display:flex;align-items:center;justify-content:center;gap:6px}
