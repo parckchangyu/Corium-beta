@@ -89,8 +89,21 @@ assert.equal(withoutDestination(routed),withoutDestination(current).replace(
   "t.carry=0;t.mode='to';t.progress=0;", "t.carry=0;t.mode='to';t.progress=0;t.face=null;"));
 assert.equal(createHash('sha256').update(routed).digest('hex'),'bd8d75e1b9d5d2e8607a093ed93c534d54910aaed1ced3e3c316f8323dd8c22e','Unreviewed mine routing change');
 // BETA v1.405 also reviews the line of sight, targeting and damage feedback changes.
-assert.equal(createHash('sha256').update(readFileSync(battleFile)).digest('hex'),
+const beforeInstant=execFileSync('git',['show','08d597235313519d323ebc9e0e0358d53fcb14f4:'+battleFile],{encoding:'utf8'});
+assert.equal(createHash('sha256').update(beforeInstant).digest('hex'),
   'f75adb57a704eb18a43445f4d6460177d4b6d0dccd282f13421e9554d7cdeff7','Unreviewed battle changes after mine routing');
+// v1.410 uses the existing full fixed-step settlement in the live player.
+const instant=beforeInstant
+  .replace('const COMMAND_PLAYBACK=16, SKILL_RESPONSE_SECONDS=3;','const SKILL_RESPONSE_SECONDS=3;')
+  .replace(`// A headless caller can finish settlement in one call. The live player
+// limits work per frame. No extra step may spill into the next phase.`,`// Both sides ready: settle the remaining command time in this tick. Keep
+// fixed steps for mining, movement, hits and wins. Stop before action time.
+// A smaller limit is available to the simulation replay tests.`)
+  .replace("if(drawer||popup==='carrier'||selection?.mode)hidePanels();\n      updateHUD();",
+    "if(drawer||popup==='carrier'||selection?.mode)hidePanels();")
+  .replace('  updateHUD()\n}\n// Normal quality','  if(!state.settlingCommand)updateHUD()\n}\n// Normal quality')
+  .replace('tick(BATTLE_STEP,COMMAND_PLAYBACK);','tick(BATTLE_STEP);');
+assert.equal(readFileSync(battleFile,'utf8'),instant,'Unexpected battle rule changes outside immediate settlement');
 let maps=read('dist/territos/v17/season.js');
 for(const [a,b] of [["const districtMines=[\n  [[2,2],[5,3],[3,5]],null,[[2,2],[4,4],[5,5]],[[3,2],[5,4],[2,5]]\n];\nconst quarryMines=[\n  [[2,2],[5,3],[3,5]],[[4,2],[2,4],[5,5]],[[2,3],[4,4],[5,3]],\n  [[2,5],[3,2],[5,4]],[[3,5],[4,2],[5,5]]\n];\n","// Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.\n // No rotation or relocation when a carrier changes berth or the start is randomized.\nconst stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];\nfunction coriumMineYield(index){return index===0?20:10}\nfunction coriumMineName(index){return (index===0?'대형':'소형')+' 광산 '+(index+1)}\n"],["  const region=Math.floor((n-1)/5);\n  const mines=districtMines[region]||quarryMines[(n-1)%5];","  const mines=stageMines[n-1];"],["최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요","소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
 for(const [a,b] of [["const stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];","const stageMines=[\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[6,1],[1,6]],\n  [[3,3],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[6,1],[1,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[1,1],[6,6]]\n];"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
