@@ -44,6 +44,12 @@ assert len(ind)>0 and len(p)>0
 # Proper rotation (determinant +1), uniform scale and ground alignment only.
 p=p[:,[2,1,0]]*[-1,1,1]
 norm=norm[:,[2,1,0]]*[-1,1,1]
+# Correct the stance of angled references before measuring attachment boxes.
+yaw=cfg.get('yawDeg',0)
+if yaw:
+    rot=Rotation.from_euler('y',yaw,degrees=True)
+    p=rot.apply(p)
+    norm=rot.apply(norm)
 p-=[(p[:,0].min()+p[:,0].max())/2,p[:,1].min(),(p[:,2].min()+p[:,2].max())/2]
 # Profiles are measured in source space at unit bounding-box height.
 # Centre on the stance, not the overall width of off-axis equipment.
@@ -294,5 +300,6 @@ header=json.dumps(j,separators=(",",":"),allow_nan=False).encode();header+=b" "*
 out=struct.pack("<4sIIII",b"glTF",2,28+len(header)+len(blob),len(header),0x4e4f534a)+header+struct.pack("<II",len(blob),0x004e4942)+blob
 args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_bytes(out)
 report=dict(sourceSha256=digest(src),sha256=digest(out),bytes=len(out),triangles=len(ind),vertices=len(p),bones=B,clips=motions,originalUVsPreserved=True,orientation="+X to +Z",height=float(np.ptp(p[:,1])),groundY=float(p[:,1].min()),weightSumMaxError=float(abs(weight.sum(1)-1).max()),weldedVertices=int(len(wp)),lockedEquipmentCoreVertices=int(core.sum()),rigProfile=unit,pivots=piv.tolist(),status="review",approved=False,deployed=False)
+if yaw:report["yawDeg"]=yaw
 args.output.with_suffix(".json").write_text(json.dumps(report,indent=2)+"\n")
 print(unit,digest(out),len(out))

@@ -54,3 +54,20 @@ test('crew interrupts work on contact, then resumes without losing cargo or repl
    assert.deepEqual(run(2.03),['attack','attack',true]);
  }
 });
+
+test('loaded crystal is seated at the top of each fitted pack, including in reduced motion',()=>{
+ const mounts={'T-union':[.946,-.222],'T-black_comet':[1.035,-.253],'T-astra':[.907,-.223]};
+ for(const u of crew){
+   let point;
+   const row={art:{u},external:{durations:{walk:.6,idle:2.4}},body:{rotation:{}},
+     cargo:{position:{set(...p){point=p}},rotation:{}},g:{userData:{unitArt:{}}}};
+   for(const reduced of [true,false]){
+     poseCrew(row,{carry:10},{moving:true},1.3,reduced,null,()=>{});
+     assert.deepEqual(point,[0,...mounts[u.id]]);
+     assert.equal(row.cargo.visible,true);
+     poseCrew(row,{carry:0},{moving:false},2,reduced,null,()=>{});
+     assert.equal(row.cargo.visible,false);
+     assert.equal(row.body.rotation.x,0);
+   }
+ }
+});
