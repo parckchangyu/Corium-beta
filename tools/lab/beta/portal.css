@@ -1,7 +1,7 @@
 /* BETA only. Preserve the original header, currency, audio and safe areas. */
 /* Keep the touch area taller than the visible 24px button face. */
 .mast .mastEnd .labLink{
-  position:relative;isolation:isolate;display:block;flex:none;width:max-content;min-width:0;max-width:96px;
+  position:relative;isolation:isolate;display:block;flex:none;width:max-content;min-width:0;max-width:none;
   height:32px;padding:0 7px;border:0;border-radius:4px;background:transparent;
   font:700 clamp(10px,1.25vw,11px)/1.2 system-ui;color:#e9ff93;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis
@@ -13,14 +13,13 @@
 .mast .mastEnd .labLink[hidden]{display:none}
 .mast .mastEnd .labLink.accountLink{color:#d3e6ec}
 .mast .mastEnd .labLink.accountLink::before{background:#102b38;border-color:#547380}
-.mast:has(.labLink:not(.accountLink):not([hidden])) .mastText,.mast:has(.labLink:not(.accountLink):not([hidden])) .mastRule{display:none}
+.mast:has(.labDock:not([hidden])) .mastText,.mast:has(.labDock:not([hidden])) .mastRule{display:none}
 .mast .mastEnd{display:flex;align-items:center;gap:clamp(4px,1vw,12px);margin-left:auto;min-width:0}
 @media(max-width:790px){
 .mast .mastText,.mast .mastRule{display:none!important}
-.mast .mastEnd .labLink{height:30px;padding:0 5px;font-size:10px;max-width:78px}
-.mast .mastEnd .accountLink.labLink{max-width:64px}
+.mast .mastEnd .labLink{height:30px;padding:0 5px;font-size:10px}
 }
-@media(max-width:650px){.mast:has(.labLink:not(.accountLink):not([hidden])) .brand b{display:none}}
+@media(max-width:650px){.mast:has(.labDock:not([hidden])) .brand b{display:none}}
 dialog.coriumPanel{width:min(780px,94vw);max-width:96vw;max-height:92dvh;padding:0;border:1px solid #446471;border-radius:14px;color:#ecf5f7;background:linear-gradient(142deg,#142e40,#06131f 72%);margin:auto;text-align:left;box-shadow:0 24px 90px #0009;font:500 13px/1.5 system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;color-scheme:dark}
 dialog.coriumPanel::backdrop{background:#020c15b8;backdrop-filter:blur(7px)}
 dialog.coriumPanel.compact{width:min(460px,92vw)}

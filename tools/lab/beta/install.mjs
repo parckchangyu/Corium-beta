@@ -1,3 +1,4 @@
+import {installHeadquarters} from './headquarters/install.mjs';
 import {installCaptain} from './captain.mjs';
 import {integrate} from './integrate.mjs';
 // Only the BETA builder includes the account panel and local what-if worker.
@@ -52,4 +53,5 @@ export async function installPortal(root,version){
   await write('index.html',html.replace('</head>','<link rel="stylesheet" href="./beta-portal.css?v='+version+'"></head>')
     .replace('<body>','<body>'+intro)
     .replace('</body>','<script src="./beta-portal.js?v='+version+'"></script></body>'));
+  await installHeadquarters(root,version);
 }

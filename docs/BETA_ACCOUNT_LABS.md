@@ -1,9 +1,10 @@
-# CORIUM Three.js BETA v1.417
+# CORIUM Three.js BETA v1.418
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
 ## 플레이와 접근
 
+- 로그인하면 아이디, 골드, 지휘관 레벨과 경험치 바가 상단에 표시된다. 아이디를 누르면 동기화와 기록 이전 등 계정 메뉴가 열린다. 마스터 모드에서는 CORIUM 로고 옆 연구소 버튼으로 AI 연구소와 밸런스 연구소를 연다.
 - 로고 영상 재생 중 세션을 확인한다. 첫 방문자는 아이디와 비밀번호로 가입하거나 기존 계정으로 로그인한다. 설정에서 로그아웃하면 바로 로그인 화면으로 돌아간다.
 - 가입 시 전투 기록의 AI 학습 이용에 직접 동의해야 한다. 기존 계정은 최초 접속 때 한 번 확인한다. 서버가 동의 버전과 시각을 Auth 앱 메타데이터에 저장하고 계정별로 검증한다. 과거 미동의 기록은 학습에서 제외한다.
 - 같은 브라우저의 저장소가 유지되면 세션을 갱신한다. 로그아웃, 세션 만료, 브라우저 데이터 삭제, 별도 홈 화면 저장소에서는 다시 로그인할 수 있다.
@@ -67,7 +68,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.417 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.418 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 

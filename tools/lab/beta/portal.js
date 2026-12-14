@@ -34,17 +34,43 @@
   dialog.oncancel=e=>{if(lockLogin)e.preventDefault()};
   dialog.onclose=()=>{if(!dialog.open){closeView();closeView=()=>{};}};
   function notice(msg){if($('cloudHint'))$('cloudHint').textContent=msg}
-  function link(title,handler){
-    const b=document.createElement('button');b.className='labLink';b.textContent=title;b.hidden=true;
-    b.onclick=handler;document.querySelector('.mastEnd').prepend(b);return b;
+  function link(title,handler,parent){
+    const b=document.createElement('button');
+    b.type='button';b.className='labLink';b.textContent=title;
+    b.onclick=handler;parent.append(b);return b;
   }
-  const accountLink=link('계정',accountView);
+  const accountLink=link('계정',accountView,document.querySelector('.mastEnd'));
   accountLink.classList.add('accountLink');
-  const ai=link('AI 연구소',()=>research('ai'));
-  const balance=link('밸런스 연구소',()=>research('balance'));
+  accountLink.hidden=true;
+  document.querySelector('.mastEnd').prepend(accountLink);
+  // Preserve the original transfer URL for this deployment under Account.
+  const transfer=document.querySelector('.mastEnd a[href$="transfer.html"]');
+  transfer?.remove();
+  const labs=document.createElement('div');
+  labs.className='labDock';labs.hidden=true;
+  $('homeLink').after(labs);
+  const trigger=link('연구소',()=>setLabs(choices.hidden),labs);
+  trigger.id='labToggle';trigger.setAttribute('aria-controls','labChoices');
+  trigger.setAttribute('aria-expanded','false');
+  const choices=document.createElement('div');
+  choices.id='labChoices';choices.hidden=true;labs.append(choices);
+  function setLabs(open){
+    choices.hidden=!open;
+    trigger.setAttribute('aria-expanded',String(open));
+  }
+  for(const [title,key] of [['AI 연구소','ai'],['밸런스 연구소','balance']]){
+    link(title,()=>{setLabs(false);trigger.focus();research(key)},choices);
+  }
+  const dismiss=e=>{if(!labs.contains(e.target))setLabs(false)};
+  document.addEventListener('pointerdown',dismiss);
+  document.addEventListener('focusin',dismiss);
+  labs.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!choices.hidden){e.stopPropagation();setLabs(false);trigger.focus()}
+  });
   function header(){
-    const unlocked=!!(user&&profileData.master&&masterKey);
-    balance.hidden=ai.hidden=!unlocked;accountLink.hidden=!user;
+    labs.hidden=!(user&&profileData.master&&masterKey);
+    if(labs.hidden)setLabs(false);
+    accountLink.hidden=!user;
     accountLink.textContent=user?user.name+(conflict?' !':retryAt?' ·':''):'계정';
   }
   async function request(op,data={},token,keepalive=false){
@@ -243,6 +269,7 @@
     <progress max="${cost}" value="${amount}"></progress>
     <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다.</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
+    if(transfer)$('syncAccount').parentElement.append(transfer);
     $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
     $('syncAccount').onclick=async()=>{try{await sync();if(retryAt)throw Error();await loadAccount()}catch(e){notice(errorText(e))}};
     $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다.'))try{await call('erase');
@@ -337,7 +364,7 @@
           await call('close',{key});return;
         }
         localStorage.removeItem(lockFlag());setMaster(key);
-        renderMenu();uiSound('confirm');toast('마스터 모드 · 두 연구소 열림');
+        renderMenu();uiSound('confirm');toast('마스터 모드 · 연구소 사용 가능');
       }
     }catch(err){
       note.textContent=errorText(err);input?.select();uiSound('error');
