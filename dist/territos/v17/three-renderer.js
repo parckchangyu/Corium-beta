@@ -1261,6 +1261,9 @@ globalThis.CoriumThree=(()=>{
       row.outline.scale.set(.205,.205,.060);
     }
   }
+  // Keep the planned destination readable over bright coast terrain while
+  // leaving the unit at its current position fully opaque.
+  const planGhostOpacity=.68;
   function disposeGhost(row){unitArt.disposeRow?.(row);freeObject(row.g);}
   function clearPlanGhosts(i){for(const row of i.planGhosts.values())disposeGhost(row);i.planGhosts.clear();}
   function updatePlanGhosts(i,e,current,time,showcase){
@@ -1284,10 +1287,10 @@ globalThis.CoriumThree=(()=>{
           if(!mesh.isMesh||mesh===row.cargo)return;
           const old=mesh.material,clones=(Array.isArray(old)?old:[old]).map(m=>{
             const copy=m.clone();
-            copy.transparent=true;copy.opacity=.30;copy.depthWrite=false;
-            if(copy.color)copy.color.lerp(new T.Color(0xb7e6ec),.23);
-            if(copy.isMeshStandardMaterial){copy.roughness=1;copy.metalness=0;copy.emissive.setHex(0x5d9cac);copy.emissiveIntensity=.23}
-            copy.needsUpdate=true;return copy;
+            copy.transparent=true;copy.opacity=planGhostOpacity;copy.depthWrite=false;
+            if(copy.color)copy.color.lerp(new T.Color(0x8addeb),.34);
+            if(copy.isMeshStandardMaterial){copy.roughness=1;copy.metalness=0;copy.emissive.setHex(0x277e98);copy.emissiveIntensity=.36}
+            row.ghostMaterial=copy;copy.needsUpdate=true;return copy;
           });
           mesh.material=Array.isArray(old)?clones:clones[0];mesh.userData.ownMaterial=true;
           // All body materials come from shared source art; do not dispose them.
@@ -1301,7 +1304,7 @@ globalThis.CoriumThree=(()=>{
   function commandArtInfo(){
     const i=last;if(!i)return null;
     return {selected:[...i.actorsByUnit].filter(([u,row])=>row.selected).map(([u,row])=>({id:u.id,side:u.side,materialMeshes:0,outlineOnly:true,visible:row.g.visible})),
-      ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:.30}))};
+      ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:row.ghostMaterial?.opacity}))};
   }
   // Field-only pixel art. Terrain/UI remain at the normal Retina-aware resolution.
   // Preserve the actual depth of solid terrain in the small actor framebuffer,
