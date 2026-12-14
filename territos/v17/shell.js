@@ -90,7 +90,7 @@ document.addEventListener('keydown', event => {
 });
 function homeScreen(){
   const zone=sectorFor(stage);
-  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>새로 발견된 행성, 테리토스<br>보랏빛 코리움 광맥을 향해 네 세력의 캐리어가 집결한다</p><button class="primary launchMain" id="homeStart">${icon('play')}게임 시작<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
+  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>관측 이래 최초로 억 단위의 코리움이 발견됐다.<br>테리토스의 해안에서 네 세력의 전쟁이 시작된다.</p><button class="primary launchMain" id="homeStart">${icon('play')}${Expedition.nav[0][2]}<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
     <button class="orbitalPin" id="planetMission" aria-label="${missionTitle(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(SECTORS.indexOf(zone)+1)}</small><b>${zone.name}</b></span></button>`;
   $('homeStart').onclick=$('planetMission').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
@@ -122,11 +122,13 @@ const accessStage=n=>profileData.master||CampaignRewards.allowed(profileData,pre
 const completedStage=n=>CampaignRewards.done(profileData,prefFaction,n);
 const levelState=()=>CampaignRewards.level(profileData.rewardBook.xp);
 function showLevel(){
-  const {lv,amount,cost}=levelState(),track=document.querySelector('.seasonTrack');
-  if(!track)return;
-  const info=track.querySelector('small');
-  if(info)info.textContent='지휘관 Lv.'+lv+'　'+amount+' / '+cost+' XP';
-  track.title='다음 레벨 보상 '+CampaignRewards.bonus(lv+1)+' 골드';
+  const {lv,amount,cost}=levelState(),bar=$('commanderBar');
+  $('commanderLv').textContent='Lv. '+lv;
+  $('commanderXP').textContent=amount+' / '+cost+' XP';
+  bar.max=cost;
+  bar.value=amount;
+  bar.setAttribute('aria-valuetext',amount+' / '+cost+' XP');
+  $('commanderProgress').title='다음 레벨 보상 '+CampaignRewards.bonus(lv+1)+' 골드';
 }
 function launchCampaign(){
   if(!accessStage(stage)||!canLaunch())return;
@@ -246,7 +248,7 @@ function deckScreen(){
   };
   const seats=Array.from({length:DECK_SIZE},(_,i)=>deck[i]?tile(unitById(deck[i]),true):
     i===0?`<div class="vacantSeat vacantCaptain">${icon('crown')} 캡틴</div>`:'<div class="vacantSeat">빈 탑승석</div>');
-  pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
+  pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>스쿼드 편성</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>스쿼드</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-label="${squadNames[n-1]} 스쿼드" title="${squadNames[n-1]}" aria-pressed="${activePreset===n}">${squadCodes[n-1]}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
   ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name} · 10R</small></h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
   <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
@@ -265,7 +267,7 @@ function deckScreen(){
   $('autoFill').onclick=async()=>{const candidates=pool.filter(u=>owned.includes(u.id)).map(u=>u.id);deck=(candidates.includes(captain)?[captain,...candidates.filter(id=>id!==captain)]:candidates).slice(0,DECK_SIZE);const saved=await savePreset();renderMenu(true);if(saved){Feedback.enter(pane.querySelector('.boardedGrid'));uiSound('formation')}else rejectAction('편성을 저장할 수 없습니다')};
 }
 function shopScreen(){
-  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급소</h2><p class="storySmall">골드로 미보유 엘리트를 모집합니다. 기본·작전 전용은 제외됩니다.</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10" ${units.length<10?'disabled':''}>10회 · ◇ ${price*10}</button><details><summary>첫 모집 확률 · ${(100/units.length).toFixed(2)}%</summary><p>${units.map(u=>u.name).join(' · ')}</p></details></section>`).join('')}</div><p class="storySmall">${Supply.pools().length?'균등 확률 · 모집한 엘리트는 다음 추첨에서 제외됩니다.':'보급으로 얻을 수 있는 엘리트를 모두 모았습니다.'}</p>`;
+  pane.innerHTML=`<div class="sectionCode">SUPPLY &nbsp;/&nbsp; RECRUITMENT</div><h2>보급고</h2><p class="storySmall">골드로 미보유 엘리트를 모집합니다. 기본·작전 전용은 제외됩니다.</p><div class="packs">${Supply.pools().map(({id:f,name,unitCost:price,units,art})=>`<section><div class="packArt">${art.map(key=>`<img src="${tokenUrl(unitById(key))}" alt="">`).join('')}</div><h3>${name}</h3><small>${f==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small><button data-pack="${f}" data-count="1">1회 · ◇ ${price}</button><button data-pack="${f}" data-count="10" ${units.length<10?'disabled':''}>10회 · ◇ ${price*10}</button><details><summary>첫 모집 확률 · ${(100/units.length).toFixed(2)}%</summary><p>${units.map(u=>u.name).join(' · ')}</p></details></section>`).join('')}</div><p class="storySmall">${Supply.pools().length?'균등 확률 · 모집한 엘리트는 다음 추첨에서 제외됩니다.':'보급으로 얻을 수 있는 엘리트를 모두 모았습니다.'}</p>`;
   RewardUI.returnButton();
   pane.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>packOffer(b.dataset.pack,+b.dataset.count));
 }
@@ -344,7 +346,7 @@ function openBattleReport(){
   layer.close();showMenu('result');
   const title=pane.querySelector('.battleReport h2');
   title.tabIndex=-1;title.focus({preventScroll:true});
-  if(state.archiveRecorded){state.archiveRecorded=false;toast('아카이브에 작전 기록이 추가됐습니다')}
+  if(state.archiveRecorded){state.archiveRecorded=false;toast('전술 교범에 작전 기록이 추가됐습니다')}
 }
 $('outcomeLayer').onclick=openBattleReport;
 $('outcomeLayer').oncancel=event=>{event.preventDefault();openBattleReport()};

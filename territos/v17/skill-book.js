@@ -87,7 +87,7 @@ const SkillBook=(()=>{
     const s=selected&&get(selected);if(s){detail(s);return}selected=null;
     const units=SkillCatalog.publicUnits();
     const select=(name,label,options)=>`<select data-filter="${name}" aria-label="${label}"><option value="">전체 ${label}</option>${options.map(([k,v])=>`<option value="${esc(k)}"${filters[name]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
-    pane.innerHTML=`<div class="sectionCode">FIELD MANUAL</div><header class="pageHeading"><h2>스킬</h2><small id="skillTotal"></small></header>
+    pane.innerHTML=`<div class="sectionCode">FIELD MANUAL</div><header class="pageHeading"><h2>스킬 교본</h2><small id="skillTotal"></small></header>
       <div class="bookTabs">${[['passive','패시브'],['active','액티브'],['ultimate','필살기']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
       <div class="bookFilters"><input id="skillSearch" type="search" placeholder="스킬 · 효과 · 엘리트 검색" aria-label="스킬 검색" value="${esc(filters.query)}">
       ${select('category','분류',SkillCatalog.categories[filters.kind].map(v=>[v,v]))}
