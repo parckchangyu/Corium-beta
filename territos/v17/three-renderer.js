@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional;
+  let regional,makeSquire,poseSquire,workSquire;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -35,6 +35,8 @@ globalThis.CoriumThree=(()=>{
       T=await import(new URL('three.module.min.js',root).href);
       const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster5',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
       drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+
+      ({makeSquire,poseSquire,workSquire}=await import(new URL('monarch-squire.js?v=1412',root).href));
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1411',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
@@ -841,19 +843,19 @@ globalThis.CoriumThree=(()=>{
     paint();img.onload=paint;img.src=PortraitArt.url(id);
     texture.addEventListener('dispose',()=>{img.onload=null});
   }else{
-    // A compact mechanical ore shuttle with two stabilizers, no humanoid body.
-    const hull=part(body,new T.OctahedronGeometry(.145),0xc3cbd6,0,.18,0);
-    hull.scale.set(.83,.94,1.22);
-    for(const s of [-1,1]){
-      part(body,new T.BoxGeometry(.058,.08,.19),0xaa9058,s*.122,.19,0).rotation.z=-s*.36;
-    }
-    part(body,new T.BoxGeometry(.13,.05,.051),edge,0,.19,.12);
-    part(cargo,new T.OctahedronGeometry(.081),0xffbe54,0,.34,0);
+    makeSquire(T,row,u.side);
   }
   return row;
 }
-  function animateRoyal(i,row,u,time,exit){
-  row.cargo.visible=!u.id&&!!u.carry;
+  function animateRoyal(i,row,u,time,exit,p,reduced,current){
+  if(row.squire){
+    row.mineClock=null;
+    if(!exit&&!reduced&&u.mode==='mining'&&current){
+      const progress=(u.progress||0)+Math.max(0,time-current.elapsed)*(u.workRate||0);
+      row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
+    }
+  }
+  if(row.squire)poseSquire(row,u,p,time,reduced,exit);
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
 }
@@ -927,7 +929,7 @@ globalThis.CoriumThree=(()=>{
         updateModelSelection(row,false,u.side);
         if(exit.name==='retreat'&&!e.preview&&!showcase){const h=TerritosWorld.pose(e,u.side),t=smooth(clamp((time-exit.at)/.58));q.x+=(h.wx-3.5-q.x)*t;q.z+=(h.wy-3.5-q.z)*t;q.y+=Math.sin(t*Math.PI)*.15;}
         if(exit.name==='death'&&Number.isFinite(u.sx)&&Number.isFinite(u.sy))row.g.rotation.y=Math.atan2(u.sx-u.x,u.sy-u.y);
-        row.g.position.copy(q);if(row.monarch)animateRoyal(i,row,u,time,exit);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
+        row.g.position.copy(q);if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
       }
       const age=time-(u.entryAt??-100),fieldElite=!e.preview&&!troop&&!showcase;
       // Latch the actual outbound vector once per deployment. +Z is the
@@ -969,7 +971,7 @@ globalThis.CoriumThree=(()=>{
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
       row.faced=true;
-      if(row.monarch)animateRoyal(i,row,u,time);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
+      if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
       if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08);
     }
   }
@@ -1166,6 +1168,7 @@ globalThis.CoriumThree=(()=>{
       const h=big?(j===0?.77:j<5?.48+.09*artRand(seed,j):.25+.07*artRand(seed,j)):(j===0?.35:.17+.07*artRand(seed,j));
       const w=big?(j===0?.15:j<5?.10:.065):(j===0?.09:.055);
       const o=part(g,cg,cm,Math.cos(a)*r,big?.10:.065,Math.sin(a)*r,w,h,w*.92);
+      o.userData.vein=true;
       o.rotation.set(Math.sin(a)*(j===0?.06:.24),a,Math.cos(a)*(j===0?.06:.22));
     }
     if(big){
@@ -1285,6 +1288,11 @@ globalThis.CoriumThree=(()=>{
         if(['FM01','FM02','SM01','SM02'].includes(c.id))royalSkill(c,time-c.at,paint);else drawSkill(c,time-c.at,paint);
       }
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
+    }
+    for(const [u,row] of i.actorsByUnit)if(row.squire){
+      const mine=current.mines?.[u.mine];
+      const vein=mine&&row.mineClock?i.props.getObjectByName('mine:'+mine[0]+','+mine[1]):null;
+      workSquire(T,row,u,time,vein);
     }
     royalSignals(i,current,point);
     for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
