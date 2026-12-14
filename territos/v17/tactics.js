@@ -10,7 +10,7 @@ function closeToken(){
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
 function tokenFront(u){
-  return `<span class="tokenFront" data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"></span>`;
+  return `<span class="tokenFront" ${u.promoted?'data-promoted':''} data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}"></span>`;
 }
 function isOnboardCaptain(id){return state.commanders[0].id===id}
 function captainBadge(id){
@@ -36,9 +36,11 @@ function tokenBack(u,selected=null){
     active.map(s=>mark(s,s.id,'active')).join('');
   return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}</div></div></div>`;
 }
-function inspectToken(id,acquisition=null){
+function inspectToken(id,acquisition=null,side=0){
   let back=false;
-  const u=unitById(id);let skill=null;
+  const onField=!acquisition&&$('main').classList.contains('hide');
+  const u=onField?statsFor(id,side):EliteGrowth.stats(unitById(id),EliteGrowth.status(profileData,id));
+  let skill=null;
   const faction=FactionRegistry.get(u.faction);
   const materialCue=faction.audio.flip;
   uiSound(acquisition?(acquisition.items[acquisition.index].duplicate?'refund':'found'): 'open');
@@ -114,7 +116,7 @@ function renderDrawer(){
   if(state.hand.length)tray.insertAdjacentHTML('beforeend','<div class="handInstruction">토큰을 출격 칸으로 끌기 <span>·</span> 탭하면 상세 보기</div>');
   $('shuffleBtn').textContent='토큰 교체 · ◆'+CFG.tokenSwapCost;
   $('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
-  $('tags').innerHTML=state.hand.map((id,i)=>handToken(unitById(id),i)).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
+  $('tags').innerHTML=state.hand.map((id,i)=>handToken(statsFor(id,0),i)).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
     let dragged=false;
     b.onclick=()=>{
@@ -441,8 +443,9 @@ function infoContent(cp){
     [['atk','공격력'],['defense','방어력'],['mov','이동력'],['rng','사거리'],['spd','공속']].map(([k,label])=>{
       const format=k==='spd'?displayAttackSpeed:num;
       const factor=k==='defense'?100:1,sources=[];
-      const delta=format((FieldAbilities.stat(cp,k,sources)-cp[k])*factor);
-      return `<div class="statLine"><span>${label}</span><b>${format(cp[k]*factor)}${factor===100?'%':''} ${Number(delta)?`<em class="${delta>0?'buff':'debuff'}" title="${sources.map(x=>x.id).join(', ')}">${delta>0?'+':''}${delta}${factor===100?'%p':''}</em>`:''}</b></div>`;
+      const value=FieldAbilities.stat(cp,k,sources);
+      const tone=value>cp[k]?'buff':value<cp[k]?'debuff':'';
+      return '<div class="statLine"><span>'+label+'</span><b class="'+tone+'" title="'+sources.map(x=>x.id).join(', ')+'">'+format(value*factor)+(factor===100?'%':'')+'</b></div>';
     }).join('');
 }
 function placeEliteInfo(){
@@ -573,7 +576,7 @@ function renderCaptain(){
   portrait.onclick=()=>{
     closeEliteInfo();
     portrait.focus({preventScroll:true});
-    inspectToken(cp.id);
+    inspectToken(cp.id,null,cp.side);
   };
   modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-health></small>');
   modal.querySelectorAll('[data-info-elite]').forEach(bindEliteInfoHold);

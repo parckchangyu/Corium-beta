@@ -195,9 +195,9 @@ function storyBrief(zone){
 function stageScreen(){
   if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);
   const chapters=Expedition.season().chapters,zone=sectorFor(stage),master=profileData.master;
-  const index=Math.floor((stage-1)/5),mission=missionNumber(stage),cleared=completedStage(stage);
+  const index=Math.floor((stage-1)/5),cleared=completedStage(stage);
   const def=CampaignRewards.reward(stage,prefFaction);
-  const foe=CampaignRewards.opponent(prefFaction,stage),difficulty=campaignProfiles[mission-1].level;
+  const foe=CampaignRewards.opponent(prefFaction,stage);
   const label=master?'마스터 연습 · 보상 없음':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
   $('main').dataset.region=zone.terrain;
   pane.innerHTML=Expedition.playModes()+(arenaOpen?
@@ -205,13 +205,13 @@ function stageScreen(){
       <p class="storySmall">연구소 전술을 바탕으로 상대의 편성과 운영이 매판 달라집니다.</p>
       <div class="arenaZones">${chapters.map((c,i)=>`<button data-zone="${i}" aria-pressed="${i===index}">${c.title}</button>`).join('')}</div>
       <div class="arenaPrize">${master?'마스터 연습 · 보상 없음':'승리 +110 XP　◇32　·　무승부 +55 XP　·　패배 +35 XP'}</div>
-      <p class="storySmall">지역 내 무작위 전장 · 작전 진척도 유지<br>패배·무승부는 4라운드부터 지급합니다. 중도 이탈 시 보상이 없습니다.</p></div>`:
+      <p class="storySmall">${master?'지역 내 무작위 전장 · 작전 진척도 유지':'승리하면 출격한 캡틴의 전용 조각을 1개 받습니다.'}<br>패배·무승부는 4라운드부터 지급합니다. 중도 이탈 시 보상이 없습니다.</p></div>`:
     `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
-      <p class="missionGoal">${FactionRegistry.get(foe).n} · AI Lv.${difficulty}　<span>코리움 ${CFG.goal.toLocaleString('ko-KR')} 또는 캐리어 격침</span></p>
+      <p class="missionGoal">${FactionRegistry.get(foe).n}</p>
       ${storyBrief(zone)}
       <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
         const done=completedStage(id),locked=!accessStage(id);
-        return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):done?'✓':''}</button>`;
+        return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':''}">${missionNumber(id)}${locked?icon('lock'):''}</button>`;
       }).join('')}</div></div>`).join('')}</div>`)+
       (canLaunch()?'':'<small>보유 엘리트 5명을 편성하세요</small>');
   stageControls(true);Expedition.bindModes();
@@ -232,6 +232,7 @@ function stageScreen(){
 function reportReward(r){
   const extra=r.extra?'　Lv.'+r.prior+' → '+r.level+' · 레벨 보상 ◇'+r.extra:'';
   return '<div class="reportReward"><b>+'+r.xp+' XP　◇'+r.base+'</b>'+extra+
+    (r.captain?'<div>캡틴 · '+unitById(r.captain).name+' 조각 +1</div>':'')+
     (r.members.length?RewardUI.memberRows(r.members,state.teams[0]):'')+'</div>';
 }
 

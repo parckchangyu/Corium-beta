@@ -42,7 +42,7 @@ const RewardUI=(()=>{
     }).join('');
     const note=processed?'최초 보상 완료':available?'최초 보상 미수령':missionTitle(n-1)+' 클리어 후 개방';
     const body=`<p>${FactionRegistry.get(fleet).n} · ${note}</p><div class="rewardAmounts"><span>최초 <b>+${def.xp} XP　◇${def.first}</b></span><span>반복 <b>+${def.repeatXP} XP　◇${def.repeat}</b></span></div>${members}
-    <p>패배 +10 XP · 무승부 +15 XP (4라운드 이상)</p>`;
+    <p>승리 시 출격한 캡틴의 전용 조각 +1</p><p>패배 +10 XP · 무승부 +15 XP (4라운드 이상)</p>`;
     open(missionTitle(n),body,[[available?'작전 선택':'이어서 진행',()=>{
       if(prefFaction!==fleet)changeFaction(fleet);
       arenaOpen=false;stage=available?n:target;save();showMenu('stages');
@@ -58,16 +58,16 @@ const RewardUI=(()=>{
   function routeLabel(u){
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
     if(kind==='starter')return fleet+' 기본 편성 · 보급';
-    if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리';
+    if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리 후 보급 가능';
     return fleet+' 보급 또는 혼합 보급';
   }
   function acquisition(u,origin){
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
-    const category={starter:'기본 지급',campaign:'캠페인 전용',either:'캠페인 · 보급',pack:'보급 전용'}[kind];
+    const category={starter:'기본 지급',campaign:'캠페인 해금',either:'캠페인 · 보급',pack:'보급 전용'}[kind];
     const pools=Supply.pools().filter(p=>p.units.some(e=>e.id===u.id));
     const paths=pools.map(p=>p.id==='mixed'?'혼합 보급':fleet+' 보급').join(' · ')||routeLabel(u);
     const route=n?fleet+' 세력으로 시즌 1 · '+stageTitle(n)+' 최초 클리어':'';
-    const text=kind==='starter'?'원정 시작 시 기본 합류':kind==='campaign'?route+' 시 합류 · 보급 제외':kind==='either'?route+' 또는 '+paths:paths+'에서 모집';
+    const text=kind==='starter'?'원정 시작 시 기본 합류':kind==='campaign'?route+' 시 합류 · 해금 후 보급 가능':kind==='either'?route+' 또는 '+paths:paths+'에서 모집';
     const actions=[];
     if(n)actions.push(['작전 보기',()=>{restore=origin;arenaOpen=false;showMenu('stages');preview(n,origin,u.faction)}]);
     if(pools.length)actions.push([fleet+' 보급 보기',()=>pickShop(u.faction,origin)]);

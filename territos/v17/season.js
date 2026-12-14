@@ -7,6 +7,19 @@ const SeasonRoutes={
   monarch:{start:['M02','M06','M13','M16','M20'],boss:['M07','M19','M05','M12']}
 };
 
+// Offsets in season order exclude the player. Each region uses all three
+// rivals and consecutive stages never repeat, including across boundaries.
+const seasonOpponents=[
+  [2,1,3,1,2],
+  [3,2,1,2,3],
+  [1,3,2,3,1],
+  [2,1,3,2,1]
+].flat();
+function seasonOpponent(faction,stage){
+  const teams=Object.keys(SeasonRoutes);
+  return teams[(teams.indexOf(faction)+seasonOpponents[stage-1])%teams.length];
+}
+
 // Stable global stage IDs are kept for saves, rewards, and archived operations. Only labels are regional.
 const SECTORS = [
   {name:'해안 부두',terrain:'quay',mechanic:'none',music:'violet-tide',latin:'COASTAL DOCKS',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요'},
@@ -70,10 +83,7 @@ function seasonMap(n){
   const mines=stageMines[n-1];
   return {mines:mines.map(p=>p.slice()),obstacles:stageObstacles[n-1].map(p=>p.slice())};
 }
-function campaignFaction(stage){
-  const fleets=['astra','union','black_comet','union','black_comet','astra','black_comet','union','black_comet','astra','astra','black_comet','union','astra','black_comet','union','black_comet','astra','union','astra'];
-  return fleets[stage-1];
-}
+function campaignFaction(stage){return seasonOpponent(prefFaction,stage)}
 function defaultTrooperEconomy() {
   return {
     ...(typeof SeasonActives!=='undefined'?{skills:SeasonActives.defaults()}:{}),

@@ -50,7 +50,6 @@ dialog.coriumPanel.compact{width:min(460px,92vw)}
 .coriumPanel .meters i{display:block;height:4px;background:#81c4cf;margin:4px 0}
 @media(max-height:425px){.coriumPanel header{padding:7px 14px}.coriumPanel article{padding:9px 14px}.coriumPanel p{margin:4px 0 7px}.coriumPanel section{margin:6px 0;padding:8px}}
 .coriumPanel progress{width:100%;height:8px;display:block;accent-color:#ddf98a;margin:7px 0}
-#menuPanel .routeRow .clearedMission{color:#d8f98c;background:#b4d5652a}
 #rewardDialog .stageTokenReward{display:flex;align-items:center;gap:10px;margin:10px 0;padding:4px 8px;background:linear-gradient(90deg,#81c4cf1c,transparent 93%)}
 #rewardDialog .stageTokenReward small{display:block;margin-bottom:2px;color:#d8f68f;font-weight:600}
 #rewardDialog .stageTokenReward b{display:block;font-size:16px;color:#f4f8f2}
@@ -61,7 +60,6 @@ dialog.coriumPanel.compact{width:min(460px,92vw)}
   #rewardDialog .stageTokenReward{padding:2px 5px;margin:6px 0}
   #rewardDialog .rewardToken{width:52px;height:52px}
 }
-#menuPanel .missionGoal span{font-size:11px;color:#d0e2e5}
 #menuPanel .missionRewardHeading{flex-wrap:nowrap;gap:7px;white-space:nowrap}
 #menuPanel .missionRewardHeading h2{font-size:clamp(14px,2.05vw,24px)}
 #menuPanel .missionRewardHeading button{font-size:clamp(10px,1.3vw,14px);padding:4px 6px}
@@ -77,7 +75,6 @@ dialog.coriumPanel.compact{width:min(460px,92vw)}
 #menuPanel .arenaZones button{padding:6px 3px}
 #menuPanel .arenaBox h2{font-size:18px}
 #menuPanel .arenaPrize,#menuPanel .arenaBox .storySmall{font-size:11px}
-#menuPanel .missionGoal span{font-size:10px}
 #menuPanel .operationModes button{min-height:27px}
 }
 
@@ -410,4 +407,26 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
 @media(max-width:665px){
   #menuPanel .eliteHeaderNumbers{gap:5px}
   #menuPanel .eliteHeaderNumbers #levelUp{margin-left:0;min-height:20px;min-width:29px;font-size:10px}
+}
+
+.eliteQuickStats .eliteGain{display:inline-block;color:#72ed9c;font-size:.92em;font-weight:700;margin-inline-start:.34em}
+.eliteQuickStats dd{white-space:nowrap}
+#menuPanel #resetGrowth{margin-top:16px;padding:6px 12px;font-size:12px;color:var(--fog)}
+#menuPanel #resetGrowth[hidden]{display:none}
+#menuPanel .eliteHeaderNumbers #levelUp{cursor:pointer}
+#menuPanel .eliteDossier .eliteHeaderNumbers{flex-wrap:wrap}
+.eliteDossier .eliteUnitCode[data-promoted]{color:#ffda87}
+.eliteDossier .eliteUnitCode[data-promoted]::after{content:" ✦"}
+.tokenFront[data-promoted] img{filter:drop-shadow(0 0 1.5px #ffdd8c) drop-shadow(0 0 4px #ffe19666)}
+@container (max-width:745px){
+ .eliteDossier .eliteQuickStats:has(.eliteGain)>div{padding-inline:3px;gap:2px}
+ .eliteQuickStats .eliteGain{margin-inline-start:.2em;font-size:10px}
+}
+@container (max-width:610px){
+ .eliteDossier .eliteQuickStats:has(.eliteGain)>div:nth-child(-n+3){flex-direction:column;align-items:center;gap:0;line-height:1.14}
+}
+@container (max-height:240px){
+ #menuPanel .eliteDossier .eliteDossierRead{gap:5px}
+ #menuPanel .eliteDossier .eliteSkillIcon i{width:26px}
+ #menuPanel .eliteDossier .eliteDossierActions button{min-height:25px;padding-block:3px}
 }

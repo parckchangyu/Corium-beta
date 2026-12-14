@@ -43,7 +43,10 @@ function initialCarrierSites(scenario={}){
   const home=Math.floor((scenario.siteRandom??Math.random)()*4);
   return [home,(home+2)%4];
 }
-function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,side,x,y){let u=statsFor(id);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
+function statsFor(id,side=0){
+  return {...(state?.eliteStats?.[side]?.[id]??unitById(id))};
+}
+function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
   if(scenario.enemyDeck!=null){
     const ids=Array.isArray(scenario.enemyDeck)?scenario.enemyDeck.slice(0,DECK_SIZE):[];
@@ -56,6 +59,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.strategies.monarch??={...strategies.monarch};
   state.factionBalance.monarch??={...FactionRegistry.get('monarch').balance};
   state.royalMarks=[];
+  state.eliteStats=scenario.eliteStats;
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];CaptainOrders.init();
@@ -2436,6 +2440,7 @@ const CaptainOrders=(()=>{
   function deployed(u){
     const r=state.commanders?.[u.side];
     if(!r)return;
+    if(owner(u))r.deployed=true;
     const stored=r.returns[u.id];
     if(stored){
       u.curhp=u.displayhp=Math.min(u.hp,stored.hp);

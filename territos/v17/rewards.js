@@ -65,6 +65,7 @@ const CampaignRewards=(()=>{
       b.attempts[id]={stageId:r.stageId,faction:factions.includes(r.faction)?r.faction:faction,
         first:r.first===true,mode:r.mode==='arena'?'arena':'campaign',base:xpValue(r.base),extra:xpValue(r.extra),
         total:xpValue(r.total),xp:xpValue(r.xp),level:xpValue(r.level),prior:xpValue(r.prior),
+        ...(policy.has(r.captain)?{captain:r.captain}:{}),
         members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))};
     }
     for(const f of factions)for(const n of [5,10,15,20]){
@@ -96,6 +97,9 @@ const CampaignRewards=(()=>{
     const b=d.rewardBook,n=a.stageId,f=a.faction,practice=a.mode==='arena',won=a.result==='win';
     if(Object.hasOwn(b.attempts,a.id))return b.attempts[a.id];
     if(!practice&&!allowed(d,f,n))return null;
+    // Record the winning captain before a story unlock can change the roster.
+    const captain=won&&d.owned[f].includes(a.captain)&&unitById(a.captain)?.faction===f?a.captain:null;
+    if(captain)EliteGrowth.credit(d,captain,1);
     const first=!practice&&won&&!done(d,f,n),def=reward(n,f),members=[];
     const base=practice?(won?arena.gold:0):won?(first?def.first:def.repeat):0;
     const xp=!won&&a.round<4?0:practice?arena[a.result]:won?(first?def.xp:def.repeatXP):a.result==='draw'?15:10;
@@ -118,11 +122,7 @@ const CampaignRewards=(()=>{
       for(const v of records)if(!log.unlocked.includes(v))log.unlocked.push(v);
     }
     d.credits+=base+extra;
-    return b.attempts[a.id]={stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior};
+    return b.attempts[a.id]={stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{})};
   }
-  function opponent(f,n){
-    const pool=['astra','black_comet','union','monarch'].filter(id=>factions.includes(id)&&id!==f);
-    return pool[Math.floor((n-1)/5)%pool.length];
-  }
-  return {version,starters,policy,reward,eventKey,normalize,settle,done,allowed,next,level,bonus,arena,opponent};
+  return {version,starters,policy,reward,eventKey,normalize,settle,done,allowed,next,level,bonus,arena,opponent:seasonOpponent};
 })();
