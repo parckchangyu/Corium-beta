@@ -316,10 +316,14 @@ try:
     page.wait_for_function("()=>!document.querySelector('#recruitOverlay').classList.contains('open')",timeout=10000)
     # Use the real encyclopedia and iframe controls, not a mocked demo.
     page.evaluate("()=>showMenu('skills')")
-    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브']
+    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브','필살기']
     assert page.locator('.bookTabs [aria-pressed="true"]').get_attribute('data-kind')=='passive'
     assert page.locator('#skillRows .skillGroup h3').all_inner_texts()==['세력','병과','개인']
     assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','추격','확산','제압','구호']
+    page.locator('.bookTabs [data-kind="ultimate"]').click()
+    assert page.locator('#skillRows .skillCard b').all_inner_texts()==['스틸윙','깡통따기','레보카 옴네르','M00.EXE']
+    assert page.locator('#skillRows .skillCard').evaluate_all("rows=>rows.map(b=>b.dataset.skillKey)")==[
+        'ultimate/union','ultimate/black_comet','ultimate/astra','ultimate/monarch']
     page.locator('.bookTabs [data-kind="active"]').click()
     assert page.locator('#skillRows .skillCard').first.get_attribute('data-skill-key')=='active/C09'
     active=page.evaluate("()=>SkillCatalog.entries().find(s=>s.kind==='active'&&s.template==='damage'&&s.holders.length).id")
