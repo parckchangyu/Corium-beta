@@ -252,7 +252,7 @@ function updateSlots(){
 const baseHidePanels=hidePanels;
 hidePanels=function(){closeSlotEffect();closeEliteInfo();cancelTokenGesture();if(drawer||popup||selectedTag||selection?.mode||!$('battleTools').hidden)uiSound('close');const m=$('modal'),out=m.classList.contains('open')&&popup;const classes=m.className,hadSelection=!!selection;baseHidePanels();if(hadSelection&&state)updateSlots();if(out){m.className=classes;Feedback.leave(m,()=>{m.className='';m.replaceChildren()})}else if(m.dataset.life!=='closing')m.className='';$('aimCancel').hidden=true;$('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');if(fieldInspection)closeToken()};
 
-let lastHud='';
+let lastHud='',defenseHintMatch;
 const scoreMatch=[];
 function updateHUD(){
   if(!state)return;if(selection&&!selection.live)hidePanels();updateSlots();
@@ -271,6 +271,10 @@ function updateHUD(){
   $('timefill').style.width=100*Math.min(1,Math.max(0,left)/(windowSeconds||1))+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
+  if(!action&&!settling&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
+    defenseHintMatch=state;
+    toast('다음 라운드부터 적이 빈 기지를 노립니다 · 엘리트를 출격시키세요');
+  }
   const region=$('regionStatus');
   region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
   for(const side of [0,1]){

@@ -1020,6 +1020,20 @@ globalThis.CoriumThree=(()=>{
       if(sh.kind==='근접'){pulse(i,b,color,.22+t*.42,(1-t)*.84,true)}
       else {const end=a.clone().lerp(b,clamp(t*3));beam(i,a.clone().lerp(end,Math.max(0,t-.22)),end,color,.024*(1-t*.7),.88*(1-t))}
       pulse(i,b,color,.12+.34*t,(1-t)*.7,true);
+      // One brief directional accent on actual predicted contact. Use the
+      // existing effect pool, with no camera displacement or simulation pause.
+      if(sh.result==='predicted'&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+        const k=sh.kind==='근접'?t:(t-.28)/.72;
+        if(k>=0&&k<1){
+          const angle=Math.atan2(sh.ty-sh.y,sh.tx-sh.x);
+          for(const tilt of [-.86,-.36,.36,.86]){
+            const dx=Math.cos(angle+tilt),dy=Math.sin(angle+tilt);
+            const near=.09+k*.44,far=near+.27*(1-k);
+            beam(i,point(sh.tx+dx*near,sh.ty+dy*near,.35+.18*k),
+              point(sh.tx+dx*far,sh.ty+dy*far,.54+.19*k),0xffdc78,.018,(1-k)*.96);
+          }
+        }
+      }
     }
     if(current.skillCues?.length||current.passiveCues?.length){
       const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
