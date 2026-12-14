@@ -53,16 +53,10 @@ export function close(){release(current)}
 export async function mount(host,id){
  close();
  if(!host?.isConnected||!/^[UBAM](0[1-9]|1[0-9]|20)$/.test(id))return;
- const v={host,id,closed:false,yaw:initial,auto:!globalThis.CORIUM_VIEW?.reduceMotion,last:0};current=v;
+ const v={host,id,closed:false,yaw:initial};current=v;
  const status=host.querySelector('[data-model-status]'),stage=host.querySelector('[data-model-stage]');
- const update=()=>{host.dataset.yaw=String(v.yaw);host.querySelector('[data-model-auto]')?.setAttribute('aria-pressed',String(v.auto));};
  v.observer=new MutationObserver(()=>{if(!host.isConnected||host.closest('#main')?.classList.contains('hide'))release(v)});
  v.observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- host.querySelector('[data-model-left]').onclick=()=>{v.auto=false;v.yaw-=Math.PI/4;update()};
- host.querySelector('[data-model-right]').onclick=()=>{v.auto=false;v.yaw+=Math.PI/4;update()};
- host.querySelector('[data-model-reset]').onclick=()=>{v.auto=false;v.yaw=0;update()};
- host.querySelector('[data-model-auto]').onclick=()=>{v.auto=!v.auto;update()};
- update();
  try{
   const res=await fetch(new URL('unit-art-v1313.json',root));if(!res.ok)throw Error('Catalog unavailable');
   const catalog=await res.json();
@@ -93,22 +87,46 @@ export async function mount(host,id){
   const orbitTilt=Math.atan2(.65,2.9),widthEnvelope=Math.hypot(size.x,size.z);
   // Fit the complete rotating silhouette, not the widest square canvas.
   function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),a=w/h;
-   const half=Math.max(.36,(size.y*Math.cos(orbitTilt)+widthEnvelope*Math.sin(orbitTilt))*.58,widthEnvelope*.58/a);
-   camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false);v.pixel.resize(w,h)}
+   const half=Math.max(.36,(size.y*Math.cos(orbitTilt)+widthEnvelope*Math.sin(orbitTilt))*.535,widthEnvelope*.535/a);
+   camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false);v.pixel.resize(w,h);requestDraw()}
+  // Draw only when the angle or viewport changes. A horizontal drag turns
+  // the miniature under the finger, while vertical swipes can scroll the page.
+  function requestDraw(){
+   host.dataset.yaw=String(v.yaw);
+   if(v.raf||v.closed)return;
+   v.raf=requestAnimationFrame(()=>{
+    v.raf=0;
+    if(v.closed||!host.isConnected){release(v);return}
+    camera.position.copy(center).add(new T.Vector3(2.9*Math.sin(v.yaw),.65,2.9*Math.cos(v.yaw)));
+    camera.lookAt(center);v.pixel.draw(scene,camera);
+   });
+  }
   v.resize=new ResizeObserver(resize);v.resize.observe(stage);resize();
-  v.canvas.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();v.auto=false;v.yaw+=(e.key==='ArrowLeft'?-1:1)*Math.PI/8;update()});
-  const render=now=>{
-   if(v.closed||!host.isConnected){release(v);return}
-   if(!document.hidden){
-    const dt=Math.min(.05,(now-(v.last||now))/1000);
-    if(v.auto){v.yaw=(v.yaw+dt*.48)%tau;update()}
-    camera.position.copy(center).add(new T.Vector3(2.9*Math.sin(v.yaw),.65,2.9*Math.cos(v.yaw)));camera.lookAt(center);
-    v.pixel.draw(scene,camera);
-   }
-   v.last=now;v.raf=requestAnimationFrame(render);
-  };
+  let drag=null;
+  const canvas=v.canvas;
+  canvas.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||drag)return;
+   canvas.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,x:e.clientX,yaw:v.yaw,width:Math.max(1,canvas.clientWidth)};
+  });
+  function turn(e){
+   if(drag?.id!==e.pointerId)return;
+   v.yaw=drag.yaw-(e.clientX-drag.x)*tau/drag.width;
+   requestDraw();
+  }
+  canvas.addEventListener('pointermove',turn);
+  canvas.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){turn(e);drag=null}});
+  for(const name of ['pointercancel','lostpointercapture']){
+   canvas.addEventListener(name,e=>{if(drag?.id===e.pointerId)drag=null});
+  }
+  canvas.addEventListener('keydown',e=>{
+   if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;
+   e.preventDefault();
+   v.yaw=e.key==='Home'?0:v.yaw+(e.key==='ArrowLeft'?1:-1)*Math.PI/8;
+   requestDraw();
+  });
   host.dataset.modelState='ready';host.dataset.modelKind=entry?'external':'legacy';host.dataset.modelSha=entry?.sha256||'';
-  status.textContent='';status.hidden=true;stage.classList.add('ready');v.raf=requestAnimationFrame(render);
+  status.textContent='';status.hidden=true;stage.classList.add('ready');
  }catch(err){if(!v.closed){host.dataset.modelState='failed';status.textContent='모델을 불러오지 못했습니다.';console.warn('[Elite viewer]',err);release(v)}}
 }
 addEventListener('pagehide',close);

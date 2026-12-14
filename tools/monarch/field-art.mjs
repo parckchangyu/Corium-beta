@@ -71,8 +71,10 @@ function royalPiece(u){
     // A compact mechanical ore shuttle with two stabilizers, no humanoid body.
     const hull=part(body,new T.OctahedronGeometry(.145),0xc3cbd6,0,.18,0);
     hull.scale.set(.83,.94,1.22);
+    row.vanes=[];
     for(const s of [-1,1]){
-      part(body,new T.BoxGeometry(.058,.08,.19),0xaa9058,s*.122,.19,0).rotation.z=-s*.36;
+      const fin=part(body,new T.BoxGeometry(.058,.08,.19),0xaa9058,s*.122,.19,0);
+      row.vanes.push({fin,s});
     }
     part(body,new T.BoxGeometry(.13,.05,.051),edge,0,.19,.12);
     part(cargo,new T.OctahedronGeometry(.081),0xffbe54,0,.34,0);
@@ -87,7 +89,14 @@ function animateRoyal(i,row,u,time,exit){
     const push=row.mineClock&&!i.reduced?Math.sin(Math.PI*Math.min(1,phase/row.mineClock.contact))**2:0;
     const contact=row.mineClock&&!i.reduced?Math.sin(Math.PI*phase)**2*(1-push):0;
     row.body.rotation.set(.42*contact-.21*push,0,[.16,-.27,.32,-.13][style]*push);
-    row.body.position.set(0,.082*push-.027*contact,.14*contact);
+    const float=i.reduced?0:Math.sin(time*6.5+(u.serial||0)*.85);
+    row.body.position.set(0,.082*push-.027*contact+.012*float,.14*contact);
+    for(const {fin,s} of row.vanes){
+      fin.rotation.set(-.47*push+.23*contact,0,-s*(.36+.57*push-.28*contact+.045*float));
+      fin.position.set(s*(.122+.035*push),.19+.017*float,.055*contact);
+    }
+    row.cargo.position.y=.012*float;
+    row.cargo.rotation.y=i.reduced?0:time*1.75;
   }
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));

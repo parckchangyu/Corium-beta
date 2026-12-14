@@ -93,3 +93,26 @@ test('skin correction keeps signed positions intact and influences normalized on
  }
  for(const id of ['U10','U12','B08','T-union','T-black_comet','T-astra'])assert.ok(changed.includes(id),id);
 });
+
+import {drawPassive} from '../dist/territos/v17/skill-art.js';
+test('all 13 clips on every fitted miniature support scrubbing without pose drift',()=>{
+ for(const id of ids)for(const name of COMMON_CLIPS){
+   const u=Object.freeze({id,x:2,y:3,entryAt:0,side:0});
+   const pose=t=>planMotion(id,u,{},t,{}, {name,time:t,...(['cast','skill'].includes(name)?{skillId:'C07',effect:'shield'}:{})},d,motionMemory());
+   for(const t of [0,.23,.56,.92]){
+     const p=pose(t);
+     assert.ok([...p.shift,...Object.values(p.offsets).flat()].every(Number.isFinite),id+'/'+name);
+     assert.deepEqual(p.offsets,pose(t).offsets,id+'/'+name);
+   }
+ }
+});
+test('passives draw bounded accents and leave no trails after expiry or in reduced motion',()=>{
+ const paths=['cooperation','plunder','resonance','succession','sacrifice','pursuit','splash','suppression','aid','screen'];
+ for(const type of paths){
+   const cue={type,x:2,y:3,unit:{id:'A08',x:3,y:4}};
+   const draw=t=>paint=>drawPassive(cue,t,paint);
+   assert.notEqual(trace(draw(.26)),trace(draw(.26),{ribbon:null}),type);
+   assert.equal(trace(draw(.67)),'[]');
+   assert.equal(JSON.parse(trace(draw(.19),{reduced:true})).length,1);
+ }
+});

@@ -53,7 +53,7 @@ export function poseSkill(key,casting,t,c,set,shift=()=>{}){
  function track(a,b,d,lag=0){
    if(casting){
      const q=(t-lag)/(1-lag);
-     return q<.78?lerp(0,a,q/.78):lerp(a,b,.38*(q-.78)/.22);
+     return q<.78?lerp(0,a,q/.78):lerp(a,b,.83*(q-.78)/.22);
    }
    const p=peak+lag*.46;
    if(t<=p)return lerp(b,d,(t-.045)/(p-.045));

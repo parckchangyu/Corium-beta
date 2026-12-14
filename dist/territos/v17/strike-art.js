@@ -93,6 +93,14 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
      const tip=offset(b,.10+out*.17,lateral*.037,up*.073);
      seg(start.clone().lerp(tip,out*.88),tip,thick*.76);
      seg(offset(tip,-.24*fade,.013,.03),tip,thick*.28,0xffffbf);
+   }else if(fit.family==='hammer'){
+     // An overhead accent breaks into a low spreading fan, with no extra hit.
+     const front=offset(b,.05,0,-.24*out);
+     ribbon(f=>{
+       const v=(1-f)*(1-out);
+       return offset(front,-.33*v,.24*flip*v,.73*v-.15*v*v);
+     },thick*1.55,accent,fade);
+     for(const s of [-1,1])ribbon(f=>offset(front,.24*f,s*(.06+.34*f)*out,.11*wave(f)-.083*f),thick*.52,accent,fade);
    }else if(fit.family==='shield'||fit.family==='fist'){
      const d=fit.family==='shield'?.44:.25;
      const front=offset(b,-.22+.35*out,lateral*.12,.045);
@@ -105,7 +113,11 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
        return offset(b,.04-.38*v*v,-.57*lateral*v,(variant===2?.47:variant===3?-.45:.50*up)*v+.14*wave(u)+.04);
      };
      ribbon(trail,thick*1.37,accent,fade);
-     ribbon(f=>offset(trail(f),-.085,-.08*up,.08*lateral),thick*.37,accent,fade*.58);
+     if(fit.family==='twin'){
+       ribbon(f=>offset(trail(f),-.067,.12*flip,(.36-.72*f)*flip),thick*.88,accent,.85*fade);
+     }else{
+       ribbon(f=>offset(trail(f),-.085,-.08*up,.08*lateral),thick*.37,accent,fade*.58);
+     }
    }
  }else{
    // Contact is at t=0. These are decaying tracers, not a delayed second hit.
@@ -134,6 +146,13 @@ export function drawStrike(sh,t,row,{point,ribbon,spark,pulse,particles,reduced}
    };
    ribbon(ray,.026*scale,accent,fade*.90);
  }
- if(heavy)pulse(b,0xffdc77,.16+out*.28,fade*.69,true);
+ if(heavy){
+   pulse(b,0xffdc77,.16+out*.28,fade*.69,true);
+   // Offset arcs contract onto the point of the prediction.
+   for(const s of [-1,1])ribbon(f=>{
+     const theta=Math.PI*(.13+.73*f)+.59*out;
+     return offset(b,0,s*.4*(1-out)*Math.cos(theta),s*.39*(1-out)*Math.sin(theta));
+   },thick*.56,0xffc139,fade);
+ }
  return true;
 }

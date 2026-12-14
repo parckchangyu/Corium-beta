@@ -97,6 +97,7 @@ try:
         (out/"U01-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
         print("Field motions:",json.dumps(data["observations"],ensure_ascii=False),flush=True)
         pg.evaluate("showMenu('skills')")
+        pg.locator('.bookTabs [data-kind="active"]').click()
         pg.locator('[data-skill-key="active/C09"]').first.click()
         try:
             pg.wait_for_function("""()=>{

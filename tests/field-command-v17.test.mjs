@@ -825,7 +825,7 @@ test('a new obstruction stops a route at its last valid cell and a failed move c
 
 test('three allied plans coexist and ready locks orders and hand deployment until cancelled',()=>{
   const run=setupOrders();
-  run("state.mines=[];state.obstacles=[];const c1=makeCaptain('U02',0,0,1),c2=makeCaptain('U03',0,4,3);state.captains.push(c1,c2);for(const cp of [a,c1,c2])cp.rng=7;");
+  run("state.mines=[];state.obstacles=[];const c1=makeCaptain('U02',0,5,1),c2=makeCaptain('U03',0,4,3);state.captains.push(c1,c2);for(const cp of [a,c1,c2])cp.rng=7;");
   assert.ok(run('[a,c1,c2].every(c=>planAttack(c,b,b) && planMove(c,c))'));
   run('state.ready[0]=true');
   assert.ok(run('!planMove(a,a)&&!planAttack(c1,c1)&&!canWithdraw(c2)'));
@@ -1077,7 +1077,7 @@ function tacticalBoard(adapt){
   return r;
 }
 for(const [name,x,y,result,multiplier] of [
-  ['stationary',4,3,'hit',1],['one step along the firing lane',5,3,'graze',.5],['one step off the firing lane',4,4,'outside',0],['two orthogonal steps',4,5,'evade',0],
+  ['stationary',4,3,'hit',1],['one step along the firing lane',5,3,'graze',.5],['one step off the firing lane',4,4,'evade',0],['two orthogonal steps',4,5,'evade',0],
   ['diagonal displacement',5,4,'evade',0],['returned to original after a route',4,3,'hit',1]
 ]){
   test('fixed tile volley: '+name,()=>{
@@ -1103,14 +1103,14 @@ test('an enemy elite entering a pre-aimed empty tile takes the 200% critical bef
   const r=tacticalBoard();
   r('b.x=5;b.defense=.2;planAttack(a,{x:4,y:3});b.x=4');
   assert.equal(r('fire()'),'predicted');
-  assert.equal(r('a.feedback.text'),'예측 치명타');
+  assert.ok(r("!a.feedback&&state.damageCues.get(b).parts.predicted>0&&tacticalLabel.predicted==='적중'"));
   assert.ok(r('Math.abs(b.hp-b.curhp-140*roundAttackFactor/6*2*.8)<1e-8'));
 });
 test('troopers entering an empty aimed tile receive ordinary damage and never the critical label',()=>{
   const r=tacticalBoard();
   r('b.x=7;b.y=7;a.role="제어";const t={side:1,serial:1,x:5,y:3,hp:1000,maxhp:1000,carry:10};state.troops=[t];planAttack(a,{x:4,y:3});t.x=4');
   assert.equal(r('fire()'),'hit');
-  assert.ok(r("a.feedback.text==='명중'&&!t.suppressedRound&&Math.abs(1000-t.hp-140/6)<1e-8"));
+  assert.ok(r("!a.feedback&&state.damageCues.get(t).parts.hit>0&&!t.suppressedRound&&Math.abs(1000-t.hp-140/6)<1e-8"));
 });
 
 test('a predicted elite critical does not double collateral firepower damage to an adjacent trooper',()=>{
@@ -1125,7 +1125,7 @@ test('independent crossfire combines one graze with one predicted volley',()=>{
     state.captains.push(wing);aim();planAttack(wing,{x:5,y:3});b.x=5;fire()`);
   assert.ok(r("a.order.result==='graze'&&wing.order.result==='predicted'&&Math.abs(1000-b.curhp-140*roundAttackFactor/6*(.5+2))<1e-8"));
 });
-test('LOS is reciprocal, traces tile interiors, ignores units, allows one grazed corner and closes a double corner',()=>{
+test('Terrain sight is reciprocal, traces tile interiors, allows one grazed corner and closes a double corner',()=>{
   const r=tacticalBoard();
   for(const object of ['mines','obstacles']){
     r('state.'+object+'=[[2,3]]');assert.equal(r('aim()'),false);r('state.'+object+'=[]');
@@ -1278,7 +1278,7 @@ test('season roles come from the registry with faction, role and optional person
   assert.ok(r("UNITS.every(u=>!(u.role==='수호'&&u.personalPassives.includes('screen'))&&!(u.role==='지원'&&u.personalPassives.includes('medic')))"));
 });
 test('sacrifice splits one basic hit before recipient armor and never transfers splash or chains back',()=>{
-  const r=tacticalBoard();r("a.role='돌격';b.role='지원';const g=makeCaptain('A02',1,5,3);g.personalPassives=[];g.defense=.5;state.captains.push(g);const base=g.curhp;const h=[];normalImpact(a,b,100,h,{});settleHits(h)");
+  const r=tacticalBoard();r("a.role='돌격';b.role='지원';a.x=3;a.rng=2;const g=makeCaptain('A02',1,4,4);g.personalPassives=[];g.defense=.5;state.captains.push(g);const base=g.curhp;const h=[];normalImpact(a,b,100,h,{});settleHits(h)");
   assert.ok(r("b.curhp===b.hp&&base-g.curhp===50&&state.passiveMetrics.sacrifice.total===50"));
   r("state.economy.rolePassives.sacrifice=.5;const k=[];normalImpact(a,b,100,k,{});roleImpact(a,b,25,k,{spread:true});settleHits(k)");
   assert.ok(r("base-g.curhp===75&&b.hp-b.curhp===75&&k.length===3"));
@@ -1313,7 +1313,7 @@ test('sacrifice checks elite attack range and sight, and rejects crew attacks be
 });
 test('sacrifice receipts follow the protector and keep other hits on either elite separate',()=>{
   const r=tacticalBoard();
-  r(`b.role='지원';const g=makeCaptain('A02',1,5,3);g.personalPassives=[];g.defense=.5;
+  r(`b.role='지원';a.x=3;a.rng=2;const g=makeCaptain('A02',1,4,4);g.personalPassives=[];g.defense=.5;
     state.captains.push(g);const h=[];normalImpact(a,b,20,h,{});roleImpact(a,g,8,h,{});settleHits(h);
     const receipt=u=>state.damageCues.get(u),guardCue=state.passiveCues.find(c=>c.type==='sacrifice')`);
   assert.ok(r("guardCue.unit===g&&guardCue.x===g.x&&guardCue.y===g.y&&receipt(g).sacrifice===10&&receipt(g).amount===4"));
@@ -1325,7 +1325,7 @@ test('sacrifice receipts follow the protector and keep other hits on either elit
 });
 test('sacrifice displays actual health lost after shields and overkill, including a fully absorbed hit',()=>{
   const r=tacticalBoard();
-  r(`const g=makeCaptain('A02',1,5,3);g.personalPassives=[];g.defense=0;g.curhp=7;
+  r(`a.x=3;a.rng=2;const g=makeCaptain('A02',1,4,4);g.personalPassives=[];g.defense=0;g.curhp=7;
     g.activeEffects={shield:{id:'C07',until:state.elapsed+4,strength:20}};state.captains.push(g);
     const strike=()=>{const h=[];normalImpact(a,b,20,h,{});settleHits(h)};strike()`);
   assert.ok(r("state.damageCues.get(b).protected&&state.damageCues.get(g).sacrifice===0&&g.curhp===7"));
@@ -1333,11 +1333,11 @@ test('sacrifice displays actual health lost after shields and overkill, includin
   assert.ok(r("state.damageCues.get(g).sacrifice===7&&g.fell&&state.damageCues.get(b).protected&&b.hp===b.curhp"));
 });
 test('pursuit spends only remaining scheduled volleys after actual death and preserves the ordered tile',()=>{
-  const r=tacticalBoard();r("a.role='돌격';b.role='화력';b.curhp=1;const t=makeCaptain('B11',1,3,3);t.personalPassives=[];state.captains.push(t);aim();phaseAction();state.time=4;const first=[];engagement(first);settleHits(first);state.time=6;const second=[];engagement(second);settleHits(second)");
-  assert.ok(r("!b.live&&t.curhp<t.hp&&a.shotsFired===2&&a.order.remaining===4&&a.order.to.x===4&&a.pursuitAim.to.x===3"));
+  const r=tacticalBoard();r("a.role='돌격';b.role='화력';b.curhp=1;const t=makeCaptain('B11',1,5,3);t.personalPassives=[];state.captains.push(t);aim();phaseAction();state.time=4;const first=[];engagement(first);settleHits(first);state.time=6;const second=[];engagement(second);settleHits(second)");
+  assert.ok(r("!b.live&&t.curhp<t.hp&&a.shotsFired===2&&a.order.remaining===4&&a.order.to.x===4&&a.pursuitAim.to.x===5"));
 });
 test('one splash is armored and credited to its gunner, with no repeats, friendly fire or foreman target',()=>{
-  const r=tacticalBoard();r("a.role='화력';b.role='돌격';const t=makeCaptain('B07',1,5,3);t.personalPassives=[];t.defense=.5;const ally=makeCaptain('U19',0,3,3);state.captains.push(t,ally);const hp=t.curhp;aim();phaseAction();const h=[];orderedStrike(a,{result:'hit',target:b},b,h,100);settleHits(h)");
+  const r=tacticalBoard();r("a.role='화력';b.role='돌격';const t=makeCaptain('B07',1,4,4);t.personalPassives=[];t.defense=.5;const ally=makeCaptain('U19',0,3,2);state.captains.push(t,ally);const hp=t.curhp;aim();phaseAction();const h=[];orderedStrike(a,{result:'hit',target:b},b,h,100);settleHits(h)");
   assert.ok(r("h.length===2&&b.hp-b.curhp===100&&hp-t.curhp===12.5&&ally.hp===ally.curhp&&state.passiveMetrics.splash.total===12.5"));
 });
 test('only a control elite prediction critical can suppress the struck elite',()=>{
@@ -2339,7 +2339,7 @@ test('every basic attack range uses the same footprint for planning, resolution 
     })`));
   }
   r("cancelCommand(a,'attack');a.rng=3;b.x=5;b.y=3;aim();b.y=4");
-  assert.equal(r("resolveTile(a).result"),"outside");
+  assert.equal(r("resolveTile(a).result"),"evade");
   r("b.y=3;b.x=4");assert.equal(r("resolveTile(a).result"),"graze");
   r("cancelCommand(a,'attack');b.x=4;b.y=4;planGuard(a);phaseAction();const h=[];commandIntercepts(h,[a])");
   assert.ok(r('h.length===1&&h[0].target===b&&attackCells(a,2).length===25'));
@@ -2629,6 +2629,82 @@ test('all three starting allies harvest at full speed together and deliver separ
   assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===0&&atWork.size===3&&concurrent===3&&state.deposits[0]>=30"));
   assert.ok(r("state.mines.every((_,i)=>mineLoad(state,0,i).loss===0)"));
 });
+test('large mine fills one group of three before the other, then alternates overflow on either side',()=>{
+  const r=engine();
+  for(const side of [0,1])for(let site=0;site<4;site++)for(let stageId=1;stageId<=20;stageId++){
+    const result=r(`(()=>{
+      const side=${side};stage=${stageId};startBase({sites:[${site},${(site+2)%4}],environmentSeed:451});
+      state.captains=[];state.troops=[];state.mineSelection[side]=[true,false,false];
+      state.upgrades[side][2]=state.economy.capacity.length-1;
+      const counts=[0,0],keys=state.mineFaces[0].map(cellKey);
+      for(let i=1;i<=10;i++){
+        if(!spawnTrooper(side,i===1))return 'capacity '+i;
+        const t=state.troops.at(-1);
+        troopStep(t,.72);
+        const k=keys.indexOf(t.face);
+        if(k<0)return 'missing '+i;
+        counts[k]++;
+        if(Math.max(...counts)!==(i<=3?i:Math.max(3,Math.ceil(i/2))))return i+' => '+counts;
+        if(cellKey(mineDestination(t))!==t.face)return 'unstable '+i;
+      }
+      return 'ok';
+    })()`);
+    assert.equal(result,'ok','map '+stageId+' site '+site+' side '+side+' '+result);
+  }
+});
+
+test('six large mine crews retain 3+3 through staggered pickup and delivery without a slow tick',()=>{
+  const r=engine();
+  for(const side of [0,1])for(const n of [1,3,6,11,16,20]){
+    const evidence=r(`(()=>{
+      stage=${n};startBase({sites:[0,2],environmentSeed:451});
+      const side=${side};state.troops=activeTroops(side);state.captains=[];
+      state.upgrades[side][2]=state.economy.capacity.length-1;
+      while(state.troops.length<6)spawnTrooper(side);
+      state.mineSelection[side]=[true,false,false];distributeTroopers(side);
+      const faces=state.mineFaces[0],visits=new Map();let hauled=false;
+      for(let i=0;i<900;i++){
+        state.elapsed+=.1;
+        for(const t of state.troops){
+          const prev=t.mode;troopStep(t,.1);
+          if(t.mode==='mining'&&prev!=='mining')visits.set(t,(visits.get(t)||0)+1);
+          if(t.mode==='back'){
+            if(t.face==null)throw Error('lost return reservation');
+            hauled=true;
+          }
+        }
+        for(const p of faces){
+          const count=state.troops.filter(t=>t.face===cellKey(p)).length;
+          if(count>3||mineTileFactor(state,side,0,p)!==1)throw Error('overbooked '+count);
+        }
+      }
+      return hauled&&visits.size===6&&Math.min(...visits.values())>=2&&state.deposits[side]>0;
+    })()`);
+    assert.ok(evidence,'stage '+n+' side '+side);
+  }
+});
+
+test('large mine counts allies in transit but ignores dead and redirected ones, and yields a captured tile',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2]});state.captains=[];state.troops=activeTroops(0);
+    state.upgrades[0][2]=state.economy.capacity.length-1;spawnTrooper(0);spawnTrooper(0);
+    state.mineSelection[0]=[true,false,false];distributeTroopers(0);
+    const [a,b]=state.mineFaces[0], [miner,hauler,traveller,other,next]=state.troops;
+    Object.assign(miner,a,{mode:'mining',progress:2,face:null});
+    Object.assign(hauler,{mode:'back',face:cellKey(a),cargoOrigin:0,carry:10});
+    traveller.face=cellKey(a);other.mine=1;other.face=cellKey(a);
+    const dest=()=>mineDestination(next);`);
+  assert.ok(r('dest()===b&&mineLoad(state,0,0).loss===0'));
+  r('traveller.hp=0');
+  assert.ok(r('dest()===a'));
+  r('traveller.hp=35;state.captains=[makeCaptain("A01",1,b.x,b.y)];next.face=cellKey(b)');
+  assert.ok(r('dest()===a&&miner.progress===2'));
+  r('state.captains=[];next.face=null;state.troops.push({...b,side:1,mine:0,mode:"mining",hp:35})');
+  assert.ok(r('dest()===a'));
+  r('state.troops.pop()');
+  assert.ok(r('dest()===b'));
+});
+
 test('fourth active miner slows its tile only, excluding haulers, dead and travelling troops',()=>{
   const r=engine();
   r(`startBase({sites:[0,2]});state.troops=activeTroops(0);state.captains=[];
@@ -2753,4 +2829,44 @@ test('an advanced campaign opponent reroutes from blocked faces and withdraws at
     const damaged=makeCaptain('B01',1,3,1);damaged.curhp=5;
     state.captains=[damaged,makeCaptain('U01',0,4,6)];orderEliteAI(damaged,false,assessCampaign())`);
   assert.ok(r('damaged.commands.includes("withdraw")&&plannedWithdrawalBase(damaged)'));
+});
+
+test('direct attacks stop at either elite, while troops, dead units and the moving shooter do not screen the lane',()=>{
+  for(const side of [0,1]){
+    const r=tacticalBoard();
+    r(`a.x=2;a.rng=2;const screen=makeCaptain('${side?'B02':'U02'}',${side},3,3);state.captains.push(screen)`);
+    assert.ok(r('!aim()&&!lineOfSight(a,b)&&!lineOfSight(b,a)&&!attackPreview(a).cells.some(p=>!dist(p,b))'));
+    assert.ok(r('lineOfSight(a,screen)&&lineOfSight(screen,b)'));
+    r('screen.live=false;state.troops=[{side:1,hp:35,x:3,y:3}]');
+    assert.ok(r('aim()&&attackPreview(a).cells.some(p=>!dist(p,b))'));
+    r('cancelCommand(a,"attack");a.x=3;b.x=4;planMove(a,{x:2,y:3})');
+    assert.ok(r("attackOrigin(a).x===2&&aim()"));
+  }
+});
+test('an elite moving into an active firing lane closes the order before the next hit, without a target switch',()=>{
+  const r=tacticalBoard();
+  r(`a.x=2;a.rng=2;const screen=makeCaptain('B03',1,3,2);state.captains.push(screen);
+    aim();phaseAction();const h=[];engagement(h,[a],1);settleHits(h);
+    const before=b.curhp,n=shots.length;screen.y=3;a.windup={at:state.elapsed}`);
+  assert.ok(r("n===1&&before<b.hp&&!attackCanContinue(a)&&a.attackClosed&&!a.windup&&a.order.remaining===0"));
+  r('screen.y=2;const next=[];engagement(next,[a],4);settleHits(next)');
+  assert.ok(r('b.curhp===before&&screen.curhp===screen.hp&&shots.length===n&&a.order.to.x===4'));
+});
+test('a graze uses the final tile once and reports only actual damage',()=>{
+  const r=tacticalBoard();
+  r("aim();b.x=5;fire()");
+  assert.ok(r("a.order.to.x===4&&a.strike.tx===5&&shots.length===1&&shots[0].tx===5&&!a.feedback"));
+  assert.ok(r("state.damageCues.get(b).parts.graze===1000-b.curhp"));
+});
+test('a real-time departure outside the lane displays complete evasion once after the first hit',()=>{
+  const r=tacticalBoard();
+  r('aim();fire();const hp=b.curhp;b.y++;attackCanContinue(a);const first=a.feedback;state.elapsed+=.4;tacticalFeedback(a,"evade",a.order.to)');
+  assert.ok(r("first.text==='완전 회피'&&first===a.feedback&&b.curhp===hp&&shots.length===1"));
+});
+test('only a committed allied ghost accepts selection outside targeting',()=>{
+  const r=tacticalBoard();
+  r('const goal={x:2,y:3};planMove(a,goal);const pick=()=>plannedUnitAt(0,0,goal)');
+  assert.ok(r('pick()===a&&attackOrigin(a).x===2'));
+  assert.ok(r("selection=a;a.mode='attack';!pick()"));
+  assert.ok(r("a.mode=null;cancelCommand(a,'move');!pick()"));
 });

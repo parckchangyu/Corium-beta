@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+function setup(stage,round=1){
+  const state={captains:[],troops:[],round,stageId:stage,environment:{kind:['none','rockfall','vein','pulse'][Math.floor((stage-1)/5)],rules:{period:3}},
+    mineSelection:[[],[false,true,false]],mineFaces:[[{x:0}],[{x:1}],[{x:2}]]};
+  const script=readFileSync(new URL('../tools/lab/beta/story-orders.js',import.meta.url),'utf8');
+  const rules=runInNewContext(script+';StoryOrders',{state,campaignSeat:side=>side===1&&!state.duel,missionNumber:n=>(n-1)%5+1,
+    activeTroops:side=>state.troops.filter(t=>t.side===side&&t.hp>0),
+    setMineRoute:(side,i,on)=>{state.mineSelection[side][i]=on},
+    RegionEnvironment:{inside:t=>t.x===0}});
+  const plan=(mode='contest',distance=1)=>({mode,target:2,profile:rules.profile({level:[1,3,5,7,10][(stage-1)%5]}),
+    route:[0,1,2].map(i=>({i,distance:i===0?2:distance,blocked:false}))});
+  return {state,rules,plan};
+}
+test('campaign restarts in every region and leaves duel and repeatable policies alone',()=>{
+  for(let offset=0;offset<20;offset+=5){
+    const {state,rules,plan}=setup(offset+1);
+    const base={level:7,crew:8,escorts:2};
+    assert.equal(plan().profile.escorts,0);
+    state.round=5;
+    assert.equal(plan().profile.escorts,1);
+    assert.equal(rules.orders(plan('gather')).route[0].i,1);
+    state.rival={picks:[0,1,2]};
+    assert.equal(rules.profile(base),base);
+    delete state.rival;state.duel=true;
+    assert.equal(rules.profile(base),base);
+    const duel=plan();
+    assert.equal(rules.forUnit(duel,0),duel);
+  }
+});
+test('reinforcements and route reviews respect the actual mine trip',()=>{
+  for(let offset=0;offset<20;offset+=5){
+    for(const [m,second,near,far] of [[3,9,16,28],[4,offset?5:8,12,24],[5,offset?2:3,8,20]]){
+      const {state,rules,plan}=setup(offset+m,second-1);
+      assert.equal(plan().profile.escorts,1);
+      state.round++;
+      assert.equal(plan().profile.escorts,2);
+      for(const [d,when] of [[1,near],[3,far]]){
+        state.round=when-1;assert.equal(rules.canReroute(plan('contest',d)),false);
+        state.round++;assert.equal(rules.canReroute(plan('contest',d)),true);
+      }
+    }
+  }
+});
+test('regional objectives follow announced hazards and observable routes',()=>{
+  const coast=setup(3);
+  assert.equal(coast.rules.orders(coast.plan()).target,0);
+  const quarry=setup(8,3),rock=quarry.plan();rock.route[0].blocked=true;
+  assert.equal(quarry.rules.orders(rock).target,1);
+  const grove=setup(15,2);Object.assign(grove.state.environment,{current:0,next:1});
+  assert.equal(grove.rules.orders(grove.plan()).target,0);
+  grove.state.round++;
+  assert.equal(grove.rules.orders(grove.plan()).target,1);
+  const core=setup(19,3);core.state.environment.warning={};
+  assert.equal(core.rules.orders(core.plan()).target,1);
+});
+test('final mission flank leaves one escort, and never overrides defense or banking',()=>{
+  for(const [stage,first] of [[5,7],[10,9],[15,10],[20,7]]){
+    const {state,plan,rules}=setup(stage);
+    for(const delta of [-1,0,1,2,5,6,7]){
+      state.round=first+delta;
+      const original=plan();
+      assert.equal(rules.forUnit(original,0).mode,[0,1,6,7].includes(delta)?'raid':'contest');
+      assert.equal(rules.forUnit(original,1).mode,'contest');
+      for(const mode of ['defend','bank'])assert.equal(rules.forUnit(plan(mode),0).mode,mode);
+    }
+  }
+});
+test('idle pressure ends on deployment and the fourth miner is paid for only on short routes',()=>{
+  for(const [stage,at] of [[1,10],[2,7]]){
+    const {state,rules,plan}=setup(stage,at-1);
+    assert.equal(rules.orders(plan('gather')).mode,'gather');
+    state.round++;
+    assert.equal(rules.orders(plan('gather')).mode,'raid');
+    state.captains.push({side:0,live:true});
+    assert.equal(rules.orders(plan('gather')).mode,'gather');
+  }
+  const coast=setup(4,25);
+  assert.equal(coast.rules.orders(coast.plan()).profile.crew,3);
+  for(const [stage,at] of [[5,15],[9,15],[10,11],[14,15],[15,11],[19,15],[20,11]]){
+    const {state,rules,plan}=setup(stage,at-1);
+    assert.equal(rules.orders(plan()).profile.crew,3);
+    state.round++;
+    assert.equal(rules.orders(plan()).profile.crew,4);
+    assert.equal(rules.orders(plan('contest',3)).profile.crew,3);
+  }
+});
+test('all 20 stages show distinct tactical cues and correctly announce flank timing',()=>{
+  const src=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+  const ctx={stage:0,regionBrief:zone=>zone.rule};
+  const brief=runInNewContext(src('../dist/territos/v17/season.js')+'\n'+src('../tools/lab/beta/operations.js')+
+    '\n;()=>storyBrief(sectorFor(stage))',ctx);
+  const cues=new Set();
+  for(let n=1;n<=20;n++){
+    ctx.stage=n;
+    const cue=brief().replace(/<span aria-hidden="true">[^<]*<\/span>/g,'').replace(/<[^>]*>/g,'');
+    assert.ok(cue&&!/undefined|합류|단계/.test(cue));
+    cues.add(cue);
+    if(n%5===0){
+      const {rules,state,plan}=setup(n);
+      while(state.round<=50&&rules.forUnit(plan(),0).mode!=='raid')state.round++;
+      assert.ok(cue.startsWith(state.round+'라운드부터'));
+    }
+  }
+  assert.equal(cues.size,20);
+});
+test('respond to visible miners only, keep local supply and forget a stale push',()=>{
+  const {state,plan,rules}=setup(5,4);
+  const miner={side:0,hp:35,mine:0,mode:'mining'};
+  state.troops=[miner,{...miner,mode:'to'},{...miner,hp:0},{...miner,mine:1},{...miner,side:1}];
+  assert.equal(rules.orders(plan()).pressure,undefined);
+  state.troops[1].mode='mining';
+  const response=rules.orders(plan());
+  assert.ok(response.pressure&&response.central);
+  assert.equal(response.profile.crew,6);
+  assert.equal(response.profile.escorts,3);
+  assert.deepEqual(state.mineSelection[1],[true,true,false]);
+  assert.equal(rules.canReroute(response),false);
+  state.troops=[];
+  state.round=8;
+  assert.equal(rules.orders(plan()).pressure,true);
+  state.round=9;
+  assert.equal(rules.orders(plan()).pressure,undefined);
+});
+test('central reaction respects difficulty, blocked cells, home defense and arena',()=>{
+  for(const [stage,round] of [[1,6],[2,6],[3,6],[4,8],[5,4]]){
+    const {state,plan,rules}=setup(stage,round);
+    state.troops=[1,2].map(()=>({side:0,hp:35,mine:0,mode:'mining'}));
+    for(const mode of ['defend','bank'])assert.equal(rules.orders(plan(mode)).pressure,undefined);
+    state.rival={};
+    assert.equal(rules.orders(plan()).pressure,undefined);
+    state.rival=null;
+    const held=plan();held.route[0].blocked=true;
+    assert.equal(rules.orders(held).central,undefined);
+    state.round=round-1;
+    assert.equal(rules.orders(plan()).central,undefined);
+    state.round=round;
+    const ordered=rules.orders(plan());
+    assert.equal(!!ordered.pressure,stage>1);
+    assert.equal(!!ordered.central,stage>=4);
+    assert.equal(ordered.profile.crew,Math.max(3,stage+1));
+    assert.equal(rules.orders(plan('raid')).mode,'raid');
+  }
+});

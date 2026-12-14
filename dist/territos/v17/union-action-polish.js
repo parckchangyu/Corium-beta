@@ -3,7 +3,7 @@
 export const POLISH_REV='union-action-v1321';
 import {guarding} from './elite-motion-events.js';
 import {fitMotion,deliver,braceGuard} from './armament.js';
-import {stageBody} from './elite-performance.js';
+import {stageBody,finishMotion} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
 const rows={
   "U01": [
@@ -926,6 +926,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
     ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
    braceGuard(id,plan,c,now);
  }
+ finishMotion(id,plan,motion,bodyTime,now);
  return plan;
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
@@ -954,17 +955,17 @@ export function makePoseRig(T,scene,motions,id){
        low.push(j);
        for(let k=4*j;k<4*j+4;k++)if(isFoot[bones.array[k]]&&weights.array[k]>.65){boots.push(j);break}
      }
-     const stride=a=>{const step=Math.max(1,Math.ceil(a.length/96));return a.filter((_,i)=>i%step===0)};
-     sample={ids:stride(low),soles:stride(boots.length?boots:low)};
+     const stride=(a,n=96)=>{const step=Math.max(1,Math.ceil(a.length/n));return a.filter((_,i)=>i%step===0)};
+     sample={ids:stride(low),landing:id[0]==='M'?stride(low,384):null,soles:stride(boots.length?boots:low)};
      footIndexCache.set(m.geometry,sample);
    }
    feet.push({mesh:m,...sample})});
  return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
 }
 function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
-function floorOf(row,r,planted=false){
+function floorOf(row,r,planted=false,landing=false){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
- for(const {mesh,ids,soles} of r.feet)for(const j of planted?soles:ids){
+ for(const {mesh,ids,soles,landing:contact} of r.feet)for(const j of landing&&contact?contact:planted?soles:ids){
    mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
  }
  return y;
@@ -1006,7 +1007,13 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  let correction=0;
  if(plan.ground&&Number.isFinite(baseline)){
-   const y=floorOf(row,r,r.planted||r.transition?.planted);if(Number.isFinite(y)){correction=clamp(baseline-y,-.17,.17);r.nodes.get('pelvis').position.y+=correction}
+   const folding=plan.delivery?.fold!=null;
+   const y=floorOf(row,r,r.planted||r.transition?.planted,folding);
+   if(Number.isFinite(y)){
+     const travel=folding?.46:.17;
+     correction=clamp(baseline-y,-travel,travel);
+     hip.position.y+=correction;
+   }
  }
  updateWorld(row);
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));

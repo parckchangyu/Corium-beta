@@ -4,8 +4,8 @@ export const LAND=.58, DOCK=1.32;
 const {sin,cos,PI}=Math, clamp=t=>Math.min(1,Math.max(0,t)), smooth=t=>clamp(t)**2*(3-2*clamp(t));
 const off=(p,x,y,z)=>{const q=p.clone();q.x+=x;q.y+=y;q.z+=z;return q};
 const local=(p,a,x,y,z)=>off(p,x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a));
-export const POD_HIT=.38;
-const podHeight=age=>1.67*(1-clamp(age/POD_HIT)**1.84)+.038*sin(PI*clamp((age-POD_HIT)/.14));
+export const TOUCH=.38;
+const dropHeight=age=>1.67*(1-clamp(age/TOUCH)**1.84);
 export function flight(h,age){
   const f=clamp(age/LAND),arch=sin(PI*f),{ground,origin,faction,yaw}=h;
   let foot=ground.clone(),size=1,bank=0;
@@ -21,8 +21,7 @@ export function flight(h,age){
     size=smooth((f-.30)/.43);
     foot.y+=.19*(1-smooth((f-.64)/.36));
   }else if(faction==='monarch'){
-    size=smooth((age-POD_HIT-.055)/.143);
-    foot.y+=podHeight(age);
+    foot.y+=dropHeight(age);
   }
   return {foot,size,bank,lift:Math.max(0,foot.y-ground.y)};
 }
@@ -52,58 +51,44 @@ function drawPack(h,age,dock,paint,put){
     if(paint.particles){
       const tip=local(nozzle,yaw,0,-.38*power*cos(pitch),-.38*power*sin(pitch));
       paint.ribbon(x=>nozzle.clone().lerp(tip,x),.048*size,0xff6c28,.77);
+      put('sunburst',nozzle,[.19*size,.24*power,.69*size]);
       paint.spark(nozzle,0xffe593,.06*size,.93);
     }
   }
 }
 
-// Pose-space targets follow the actual GLB as the capsule panels retract.
-// The capsule owns its own fall. No second carrier-to-tile slide underneath it.
+// The visible rig is the entire vehicle. Light follows the hinges of the
+// live model. No shell, carrier casing or scale swap is part of this entry.
 function crownDrop(h,age,row,paint,put){
-  const k=h.scale||1,p=h.ground,a=h.yaw;
-  const fall=clamp(age/POD_HIT),touch=age-POD_HIT;
-  const open=smooth((touch-.043)/.24),fold=smooth((touch-.24)/.33),settle=smooth((touch-.43)/.26);
-  const size=k*(1-settle);if(!size)return;
-  const lift=podHeight(age),turn=a+(1-smooth(fall))*.97;
-  const jolt=sin(PI*clamp(touch/.13));
-  const waist=lift+(.378-.05*jolt)*k;
-  const rear=smooth((touch-.108)/.36);
-  const hub=off(p,0,lift,0);
-  if(rear<1)put('podCore',hub,k*(1-rear),turn+open*.76);
-  for(let j=0;j<8;j++){
-    const az=turn+(j+.5)*PI/4,side=j<4?1:-1;
-    for(const top of [true,false]){
-      const v=top?open:smooth((touch-.008)/.21),travel=top?fold:smooth((touch-.17)/.38);
-      const sideName=side>0?'left_':'right_';
-      const joint=top?(j===0||j===7?'chest':sideName+'upper_arm'):sideName+'shin';
-      const delta=(top?.112:.074)*v;
-      const y=waist+(top?.16*v:-.106*v)*k;
-      const start=local(p,az,0,y,(.305+delta)*k);
-      const node=travel&&row.external?.polish?.nodes.get(joint);
-      const target=node?node.getWorldPosition(p.clone()):local(p,a,side*(top?.21:.12)*k,(top?.64:.21)*k,0);
-      const q=local(target,az,0,0,.061*k);
-      const pivot=start.lerp(q,travel);
-      // Lower panels telescope into the legs first. The top crown fans
-      // out, turns over, and seats against the rising shoulders.
-      const s=size*(1-travel*.57);
-      const pitch=(top?1.17:-.84)*v*(1-travel)+(top?.34:-.19)*travel;
-      const roll=side*(top?-.52:.32)*sin(travel*PI);
-      put(top?'podCrown':'podSkirt',pivot,[s,s*(1-.24*travel),s],az+side*.34*travel,pitch,roll);
+  if(!paint.particles)return;
+  const k=h.scale||1,p=h.ground,a=h.yaw,t=age-TOUCH;
+  const joints=row.external?.polish?.nodes;
+  const pivot=(key,side,r,y)=>joints?.get(key)?.getWorldPosition(p.clone())||
+    local(p,a,side*r*k,dropHeight(age)+y*k,0);
+  for(const s of [-1,1]){
+    const l=s>0?'left_':'right_';
+    if(t<0){
+      const q=pivot(l+'upper_arm',s,.19,.33),power=.36+.56*smooth(age/TOUCH);
+      put('gilt',q,[.128*k,.29*k,power*.67]);
+      paint.ribbon(u=>local(q,a,s*.047*u,.54*k*power*u,-.053*u),.021*k,0xffcf68,.66*power);
+    }
+    if(t>=0)for(const [name,start,r,y] of [['shin',.056,.11,.18],['upper_arm',.27,.20,.58],['hand',.47,.31,.42]]){
+      const f=(t-start-(s>0?.057:0))/.19;
+      if(f<=0||f>=1)continue;
+      const q=pivot(l+name,s,r,y),light=sin(PI*f);
+      put('gilt',q,[.20*k,.163*k,.84*light]);
+      paint.spark(q,0xffebae,.038*k*light,.92*light);
     }
   }
-  if(age<POD_HIT&&paint.particles){
-    for(let i=0;i<4;i++){
-      const q=local(hub,turn+PI*i/2,0,.42*k,.237*k);
-      paint.ribbon(u=>off(q,0,(.35+.58*fall)*u,0),.035,0xffcf68,.68*fall);
-    }
-  }else if(touch>=0&&touch<.41&&paint.particles){
-    const r=touch/.41;
-    paint.pulse(off(p,0,.04,0),0xffd780,.22+.52*r,.84*(1-r));
+  if(t>=0&&t<.41){
+    const r=t/.41;
+    paint.pulse(off(p,0,.038,0),0xffd780,.22+.5*r,.81*(1-r));
     for(let j=0;j<8;j++){
       const angle=a+j*PI/4;
-      const q=local(p,angle,0,.03+.19*sin(r*PI),.26+.43*r);
-      paint.spark(q,0xffdd72,(.056-.035*r)*(1-r*r),1-r);
-      put('rock',local(p,angle,0,.053+.08*sin(PI*r),.26+.36*r),.048*(1-r*r),angle,r*8);
+      const q=local(p,angle,0,.03+.16*sin(r*PI),.26+.40*r);
+      paint.spark(q,0xffdd72,(.047-.03*r)*(1-r*r),1-r);
+      put('rock',local(p,angle,0,.053+.084*sin(PI*r),.26+.34*r),.041*(1-r*r),angle,r*8);
+      if(j%2===0)put('veil',local(p,angle,0,.081,.24+.31*r),[.22,.12,.42*sin(PI*r)]);
     }
   }
 }
@@ -133,6 +118,11 @@ function airDrop(h,age,row,paint,put){
     }
   }
   if(hit<-.134||hit>.73)return;
+  if(hit>-.084&&hit<.215){
+    const f=(hit+.084)/.299;
+    for(const s of [-1,1])put('frost',local(p,a,s*(.16+.21*f),.08,0),
+      [.22+.23*f,.24-.14*f,.82*sin(PI*f)]);
+  }
   // Downwash pushes out a low leading wave before the boots hit. On impact,
   // offset clouds roll outwards, with a faster ballistic fan of grit.
   for(let j=0;j<12;j++){
@@ -175,13 +165,18 @@ export function stageArrivals(time,paint,actors,put,returns){
     }else if(h.faction==='astra'&&f<1){
       const scale=smooth(t/.31)*(1-.18*f)*fade;
       put('sigil',off(p,0,.028,0),scale,a+.63*t+.32*f);
+      if(paint.particles&&scale>.01){
+        put('pollen',off(p,0,.085,0),[.64*scale,.21*scale,.61*scale]);
+        for(const s of [-1,1])put('pollen',spoke(a+age*5+s*PI/2,.31*scale,.06+.64*t),
+          [.082*scale,.58*scale,.84*sin(PI*t)]);
+      }
       put('rosette',off(p,0,.034,0),scale,a-.81*t-.24*f);
       paint.pulse(off(p,0,.048+.91*smooth((t-.22)/.62)),0xafffca,.38*scale,.72*sin(PI*t));
       if(paint.particles)for(let j=0;j<8;j++){
         const b=a+j*PI/4+age*2.7;
         put('sprig',spoke(b,.44*scale,.07+(.77+.22*cos(j*9))*smooth((age-.09)/.72)),scale,b,t*3);
       }
-    }else if(h.faction==='monarch'&&age<1.08&&u.stepAt==null&&!u.impact&&!u.strike){
+    }else if(h.faction==='monarch'&&age<1.14&&u.stepAt==null&&!u.impact&&!u.strike){
       crownDrop(h,age,row,paint,put);
     }
   }

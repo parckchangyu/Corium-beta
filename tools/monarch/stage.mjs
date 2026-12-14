@@ -45,7 +45,7 @@ export async function installBooks(out,meta,beta=false){
   await patch('v17/expedition.js',s=>one(books(s),"['공속',displayAttackSpeed(u.spd)]","['속도',u.spd]"));
   await patch('v17/skill-catalog.js',catalog);
   await patch('v17/skill-book.js',s=>one(books(s),"['burst','bomb','orbital','trap']","['burst','bomb','orbital','trap','bell']"));
-  await patch('v17/skill-demo.js',s=>demo(s,beta));
+  await patch('v17/skill-demo.js',demo);
   // Keep concept-art notes out of the player's character history.
   const storyFields=beta?'[u.memory]':'[u.memory,u.art]';
   await patch('v17/elite-stories.js',s=>s+'\nfor(const u of MonarchRoster)EliteStories[u.id]='+storyFields+';\n');
@@ -55,8 +55,6 @@ export async function installBooks(out,meta,beta=false){
       if(id.startsWith('M')){
         const u=unitById(id);
         stage.querySelector('.eliteModelFallback').remove();
-        host.querySelector('.eliteModelTools').hidden=true;
-        host.querySelector('.eliteModelTop').lastElementChild.textContent='v1.400 · 검토안';
         const block=document.createElement('div');block.className='knightReview';
         const img=document.createElement('img');img.src=PortraitArt.url(id);img.alt='';
         const note=document.createElement('div');note.textContent=u.specialty;
@@ -66,7 +64,7 @@ export async function installBooks(out,meta,beta=false){
   const htmlFile=join(out,'index.html'),original=await readFile(htmlFile,'utf8');
   let html=one(original,'<script src="./territos/v16/portraits.js','<script src="./territos/factions/monarch.js?v=1.400"></script><script src="./territos/v16/portraits.js');
   if(!beta)html=one(html,'v1.350 · BETA','v'+version+' · 도감 검토').replaceAll('1.350',version);
-  html=one(html,'</head>',`<style>.knightReview{position:absolute;inset:15% 6% 13%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#f0d39b;font-weight:700;gap:6px}.knightReview img{height:48%;max-width:75%}.knightReview p{margin:0;color:#d3e6ed;font-size:12px;max-width:21em;word-break:keep-all;line-height:1.5}.eliteExhibit[data-model-state=pending] .eliteModelTools{display:none}.eliteExhibit[data-model-state=pending] .eliteModelStage::after{display:none}.eliteExhibit[data-model-state=pending] [data-model-status]{position:absolute;inset:auto 0 3%;transform:none;font-size:11px;text-align:center;color:#9ab6c0}</style></head>`);
+  html=one(html,'</head>',`<style>.knightReview{position:absolute;inset:15% 6% 13%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#f0d39b;font-weight:700;gap:6px}.knightReview img{height:48%;max-width:75%}.knightReview p{margin:0;color:#d3e6ed;font-size:12px;max-width:21em;word-break:keep-all;line-height:1.5}.eliteExhibit[data-model-state=pending] .eliteModelStage::after{display:none}.eliteExhibit[data-model-state=pending] [data-model-status]{position:absolute;inset:auto 0 3%;transform:none;font-size:11px;text-align:center;color:#9ab6c0}</style></head>`);
   await writeFile(htmlFile,html);
   if(!beta)await writeFile(join(out,'three-build.json'),JSON.stringify({...meta,version,reviewOnly:true,baseVersion:meta.version,reviewRoster:80,playableRoster:60},null,2)+'\n');
 }

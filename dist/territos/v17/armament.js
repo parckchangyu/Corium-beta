@@ -57,18 +57,44 @@ const drops={
   [.98, 11,  7, -3,-11,-27,33,-10,32, -9,-22,12, 12,.69,-.01, .014],
   [1.07,-3,  4, -1,  0, -3, 6,  0, 4,  7, -7, 5,  2,.24, 0,   0],
   [1.14, 0,  0,  0,  0,  0, 0,  0, 0,  0,  0, 0,  0,  0, 0,   0]
- ],
- M:[
-  [0,    43,  0, 0, 23,-78,113,-79,112,  4,-92, 3,  3,.08,0,0],
-  [.49,  43,  0, 0, 23,-78,113,-79,112,  4,-92, 3,  3,.08,0,0],
-  [.61,  34, -9, 3, 16,-70, 86,-32, 95,-18,-61,12, -3,.21,0,0],
-  [.72,  27,-16, 4, 12,-67, 78,-12, 89,-19,-28,34, -9,.48,.013,.018],
-  [.82,  19,-12, 3,-11,-48, 57,-13, 60,-33,-24,48,-14,.64,.02,.024],
-  [.96,   1,  6,-2, -8,-14, 16, -5, 26,-16,-23,27, 19,.88,-.014,.012],
-  [1.04, -4,  5,-1, -2, -4,  8, -2,  7, 12,-31,12,  5,.67,0,0],
-  [1.19,  0,  0, 0,  0,  0,  0,  0,  0,  0,  0, 0,  0,  0,0,0]
  ]
 };
+// Fold the actual miniature. Joint positions are relative to the rest rig,
+// never to the preceding frame. Knees, trunk, shoulders and wrists unlatch
+// on offset beats. Gear stays skinned to the same hand throughout.
+const stowedTips={
+ M05:[-.167,-.232,.332],M06:[-.080,-.262,.199],M07:[-.032,-.443,-.105],
+ M08:[.178,-.232,.320],M11:[.004,-.447,-.009]
+};
+function foldEntry(id,age,plan,v){
+ const ramp=(a,b)=>smooth((age-a)/(b-a)),beat=(a,b,c)=>ramp(a,b)*(1-ramp(b,c));
+ const {family,hand}=v,shield=family==='shield',long=family==='blade'||family==='pole'||family==='hammer';
+ const tuck=1-ramp(.475,.81),lock=beat(.38,.434,.547),open=beat(.48,.735,.95);
+ const trunk=1-ramp(.556,.913),rise=beat(.755,.95,1.14),turn=(1-ramp(0,.404))*54;
+ const chin=1-ramp(.68,.91),lead=hand*(shield?1:-1);
+ const pose=plan.offsets={};
+ plan.weight=0;plan.shift=[lead*.022*open,-.104*tuck+.031*open];
+ plan.phase=age<.38?'folded':age<.49?'compress':age<.73?'extend':age<.99?'unfold':'lock';
+ pose.pelvis=[-7*tuck+3*lock,turn+lead*11*open,lead*3*open];
+ pose.chest=[65*trunk+7*lock-10*rise,hand*9*open,0];
+ pose.head=[25*chin-18*open+5*rise,-lead*8*open,0];
+ for(const s of [-1,1]){
+   const l=s>0?'left_':'right_',main=s===hand,offset=s===lead?0:.055;
+   const leg=1-ramp(.458+offset,.816+offset),step=beat(.526+offset,.68+offset,.91+offset);
+   const elbowDelay=main?.052:0,arm=1-ramp(.559+elbowDelay,.862+elbowDelay);
+   const flick=beat(.595+elbowDelay,.792+elbowDelay,1.12+elbowDelay);
+   const fist=1-ramp(.697+elbowDelay,.966+elbowDelay);
+   const hip=-105*leg-7*lock+(s===lead?-12:13)*step;
+   const knee=151*leg+6*lock+9*step;
+   pose[l+'thigh']=[hip,-s*(4*leg+11*step),s*(-5*leg+8*step)];
+   pose[l+'shin']=[knee,0,0];
+   pose[l+'foot']=[-hip-knee-4*leg,0,-s*(-5*leg+8*step)];
+   pose[l+'upper_arm']=[-41*arm-18*flick,-s*7*arm,s*(8*arm+(main?49:36)*flick)];
+   pose[l+'forearm']=[-(main&&shield?70:103)*arm-28*flick,-s*27*arm,-s*9*arm];
+   pose[l+'hand']=[(main&&long?55:21)*fist+7*flick,s*(main&&long?48:11)*fist,s*8*flick];
+ }
+ Object.assign(v,{fold:tuck,chin,tip:stowedTips[id],rack:1-ramp(.66,.976),armFold:1-ramp(.56,.86),e:0,drive:0,kick:0});
+}
 function articulatedEntry(house,age,plan,v){
  const keys=drops[house],j=keys.findIndex(k=>k[0]>=age);
  const b=keys[j<0?keys.length-1:Math.max(1,j)],a=keys[j<0?keys.length-2:Math.max(0,j-1)];
@@ -144,6 +170,7 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
    }
    Object.assign(v,{e:shot?.75:.24,drive:.32+.06*step,kick:0});
  }else if(deploy){
+   if(id[0]==='M')return foldEntry(id,now-(entry??now),plan,v);
    if(drops[id[0]])return articulatedEntry(id[0],now-(entry??now),plan,v);
    const f=clamp((now-(entry??now))/LAND),wave=sin(f*PI),brace=smooth((f-.69)/.31);
    const e=1-smooth((now-(entry??now)-LAND)/.12);
@@ -164,10 +191,10 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
    Object.assign(v,{e:e*(shot?.77:family==='shield'?.74:family==='pole'?.62:.0),drive:.14,kick:0});
  }else{
    const casting=motion.name==='cast',aim=['C01','C04','C05','FB01','FU01','SU01','SA01','SM02','FM02'].includes(motion.skillId);
-   const e=casting?smooth(t*2.1):1-smooth((t-.32)/.68);
    const drive=!aim?.11:casting?smooth((t-.57)/.43):1-smooth((t-.16)/.62);
    const kick=aim&&!casting?sin(PI*clamp(t/.52)):0;
-   Object.assign(v,{e:e*(shot||family==='shield'||family==='pole'?.96:.65),drive,kick,aim});
+   const release=casting?smooth(t*2):1-smooth((t-.32)/.65);
+   Object.assign(v,{e:release*(aim?.96:.94),drive,kick,aim});
  }
 }
 
@@ -290,11 +317,81 @@ export function deliver(T,r,v){
    plantGuardFeet(T,r,v.brace);
    cover(T,r,v.brace);
  }
+ if(v.fold!=null){
+   if(r.id==='M01'&&v.fold>0){
+     // The lip of M01’s left plate sits below the elbow at full compression.
+     const chest=r.nodes.get('pelvis').quaternion.clone().multiply(r.nodes.get('chest').quaternion);
+     r.nodes.get('left_upper_arm').position.add(new T.Vector3(0,.046*v.fold,0).applyQuaternion(chest.invert()));
+   }
+   // Recess the helm between the shoulders and slide the elbows up the
+   // bracers. Retract only local joint offsets, never the complete mesh.
+   const slide=(key,f)=>r.nodes.get(key).position.multiplyScalar(1-f);
+   slide('head',.65*v.chin);slide('chest',.32*v.fold);
+   for(const side of ['left_','right_']){
+     slide(side+'forearm',.19*v.armFold);slide(side+'hand',.17*v.armFold);
+     slide(side+'shin',.21*v.fold);slide(side+'foot',.29*v.fold);
+     const sign=side==='left_'?1:-1;
+     r.nodes.get(side+'thigh').position.x-=sign*.024*v.fold;
+     r.nodes.get(side+'foot').position.x-=sign*.023*v.fold;
+     if(v.tip&&sign===v.hand&&v.rack>0){
+       const parent=new T.Quaternion();
+       for(const key of ['pelvis','chest',side+'upper_arm',side+'forearm'])parent.multiply(r.nodes.get(key).quaternion);
+       const axis=new T.Vector3(...v.tip).normalize(),back=new T.Vector3(.18*sign,.52,-.86).normalize();
+       const rest=new T.Quaternion().setFromUnitVectors(axis,back);
+       const wrist=r.nodes.get(side+'hand');
+       wrist.quaternion.slerp(parent.invert().multiply(rest),v.rack).normalize();
+     }
+   }
+   return;
+ }
  if(v.e<=0)return;
  const {family:g,hand:s,pitch,yaw,i,t,e,drive:d,kick:k}=v;
  const h=[0,-.072,.035,-.032][i],turn=i%2?-1:1;
  const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,[x,y,z],p,a,bank,clamp(e*w));
  const ready=()=>hold(-s,-s*.134,.145,.173,-52,9*s,0,v.skill?.37:.91);
+ // The prop follows its fitted wrist. Leave the other hand free to cue a
+ // release, so two users of the same skill need not share a casting arm.
+ if(v.key){
+   const f=v.reach,q=v.hold,back=q-f,off=-s;
+   const free=(x,y,z,p,a=0,roll=0,w=1)=>hold(off,off*x,y,z,p,off*a,off*roll,w);
+   const coverItem=()=>{
+     if(g==='shield')hold(s,s*.151,.154,.259,pitch+8,yaw,4*s,.94);
+     else if(g==='staff')hold(s,s*.262,.222,.193,pitch*.67,yaw,s*7);
+     else if(g==='mount')hold(s,s*.183,.136,.163,-44,-s*20,s*14,.64);
+     else hold(s,s*.209,.151,.212,pitch-7,yaw+s*15,s*9,.77);
+   };
+   switch(v.key){
+   case 'FB02':
+     coverItem();free(.25-.13*f,.253+.105*back+.042*f,-.02+.38*f,-108+56*f,13-32*f,23*back,1.28);return;
+   case 'FB01':
+     if(g==='pole')hold(s,s*(.19-.095*f),.125,.093+.246*f,pitch-7-29*back,yaw,0);
+     else hold(s,s*.142,.179,.128+.253*f,pitch-4,yaw+s*11,s*7);
+     free(.136,.15+.045*back,.269-.142*f,-77,-10);return;
+   case 'SB02':case 'FM01':
+     coverItem();free(.163,.214+.09*back-.22*f,.1+.203*f,-58+26*f,15);return;
+   case 'FA02':case 'FA01':
+     if(g==='staff')hold(s,s*.239,.194+.138*f,.19+.085*f,pitch*.48-19*f,yaw,17*s);
+     else coverItem();
+     free(.215+.04*f,.046+.36*f,.242,-65-56*f,-12,27*f,1.19);return;
+   case 'SU01':case 'SU02':case 'FU02':
+     coverItem();free(.14+.063*back,.18+.203*back+.083*f,.084+.254*f,-98+37*f,10-36*f,-14);return;
+   case 'SM01':case 'SM02':
+     coverItem();free(.042+.14*f,.295-.163*f,.155+.14*f,-95+56*f,-17,21);return;
+   case 'SA01':case 'SA02':
+     coverItem();free(.145+.096*back,.167+.112*f,.328-.218*f,-64-36*f,-27,38*f);return;
+   case 'C09':
+     if(g==='shield'||g==='staff')coverItem();
+     else hold(s,s*.206,.093,.128,pitch+11,yaw+21*s,s*19,.71);
+     free(.201,.093+.108*back,.161-.15*f,-42,32,14,.55);return;
+   case 'C05':case 'C07':case 'C08':
+     coverItem();
+     if(v.key==='C05')free(.14+.118*back,.153+.085*back,.144+.159*f,-59-16*back,-18+19*f,27);
+     if(v.key==='C07')free(.051+.177*f,.176+.081*f,.214,-78-14*f,-19,39*f);
+     if(v.key==='C08')free(.155,.157+.243*f,.151,-52-62*f,11,-8);
+     return;
+   }
+ }
+
  const tuck=v.deploy||v.walk||v.skill&&!v.aim;
  if(g==='rifle'||g==='heavy'||g==='dual'||g==='device'){
    const low=tuck?.105:0,y=.251+h*.64-low+(g==='heavy'?-.065:g==='device'?-.023:0);

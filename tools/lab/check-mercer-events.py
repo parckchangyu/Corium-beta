@@ -49,6 +49,7 @@ with sync_playwright() as pw:
     }""")
     pg.screenshot(path=str(out/'U01-field-combat.png'))
     pg.evaluate("showMenu('skills')")
+    pg.locator('.bookTabs [data-kind="active"]').click()
     pg.locator('[data-skill-key="active/C09"]').first.click()
     pg.wait_for_function("document.querySelector('#skillFrame')?.contentWindow?.CoriumThree?.state().actors>=2")
     frame=pg.locator('#skillFrame').element_handle().content_frame()

@@ -22,6 +22,11 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  // The 3D view supplies the physical prop, telegraph and impact. Keep only
  // complementary trails. The stand-alone line painter still supports replays.
  if(physical&&!cast){
+   if(key==='SM02'&&impact)return;
+   if(key==='SU01'&&impact){
+     if(!reduced&&particles&&t<.43)line(b,off(b,0,1.86*(1-t)),.037*(1-t),white,.91);
+     return;
+   }
    if(['FA02','FB01','FB02','SB01','SB02','FM01','C07','C08','SM01'].includes(key))return;
    if(!impact&&['FA01','SM02'].includes(key))return;
    if(key==='FU01'){ring(b,.55-.22*q,red,.65);return}
@@ -230,7 +235,7 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
 }
 
 // Passive events remain secondary to aim, actor silhouettes and active telegraphs.
-export function drawPassive(c,age,{point,pulse,beam,spark,particles,reduced}){
+export function drawPassive(c,age,{point,pulse,beam,spark,ribbon,particles,reduced}){
  if(!Number.isFinite(c.x)||!Number.isFinite(c.y)||age<0||age>=.66)return;
  const t=age/.66,q=1-(1-t)**2,a=(1-t)*.84;
  const b=point(c.x,c.y,.24),owner=c.unit&&Number.isFinite(c.unit.x)&&Number.isFinite(c.unit.y)?point(c.unit.x,c.unit.y,.38):b;
@@ -242,26 +247,50 @@ export function drawPassive(c,age,{point,pulse,beam,spark,particles,reduced}){
  if(reduced){ring(b,.25,ice,false);return}
  const h=.18+.23*q,up=at(b,0,h);
  const arc=(p,col,n)=>{for(let j=0;j<n;j++)gem(at(p,.23*Math.cos(j*TAU/n+t*3),h,.23*Math.sin(j*TAU/n+t*3)),col)};
+ // Short curved accents stay below the head and share the strike batch.
+ const stroke=(fn,col,w=.029)=>{if(particles&&ribbon)ribbon(fn,w,col,a)};
+ const lift=(col,turn=1)=>{for(const s of [-1,1])stroke(f=>{
+   const angle=(q+.49*f)*TAU*turn;
+   return at(b,s*.21*Math.cos(angle),-.16+.48*q+.17*f,s*.21*Math.sin(angle));
+ },col)};
  switch(c.type){
- case 'cooperation':for(const s of [-1,1])ring(at(up,s*.084),.13,ice);break;
- case 'plunder':{const p=b.clone().lerp(owner,q);gem(at(p,0,.4*Math.sin(t*Math.PI)),ore,.10);ring(owner,.25*q,ore);break}
- case 'resonance':arc(b,green,3);ring(b,.34*q,green,false);break;
- case 'sacrifice':if(c.protectedAt)line(owner,point(c.protectedAt.x,c.protectedAt.y,.38),ice);ring(owner,.33,ice);break;
- case 'pursuit':for(const s of [-1,1])line(at(up,-.24,s*.13),up,gold);break;
+ case 'succession':
+   for(const s of [-1,1])stroke(f=>at(b,s*.23*(1-f),-.13+.45*q+.17*f,0),gold,.044);
+   ring(at(b,0,-.12),.31*(1-q),gold,false);break;
+ case 'cooperation':
+   for(const s of [-1,1]){
+     ring(at(up,s*(.084+.14*(1-q))),.13,ice);
+     stroke(f=>at(up,s*(.084+.26*(1-f)*(1-q)),.10*Math.sin(Math.PI*f)),ice);
+   }break;
+ case 'plunder':{
+   const path=f=>at(b.clone().lerp(owner,1-(1-f)**2),0,.4*Math.sin(f*Math.PI));
+   stroke(f=>path(Math.max(0,t-.32*(1-f))),ore,.042);
+   gem(path(t),ore,.10);ring(owner,.25*q,ore);break
+ }
+ case 'resonance':lift(green);arc(b,green,3);ring(b,.34*q,green,false);break;
+ case 'sacrifice':lift(ice,-.65);if(c.protectedAt)line(owner,point(c.protectedAt.x,c.protectedAt.y,.38),ice);ring(owner,.33,ice);break;
+ case 'pursuit':for(const s of [-1,1]){
+   stroke(f=>at(up.clone().lerp(owner,(1-q)*(1-f)),0,s*.12*(1-f)),gold);
+   line(at(up,-.24,s*.13),up,gold);
+ }break;
  case 'splash':
+   stroke(f=>at(b,.42*q*Math.cos(TAU*f),.26*Math.sin(t*Math.PI),.42*q*Math.sin(TAU*f)),gold);
    if(c.unit?.id==='U13')for(const sign of [-1,1])line(at(up,sign*.21),at(up,sign*.09),ice);
    for(let j=0;j<5;j++)gem(at(b,.42*q*Math.cos(j*TAU/5),Math.sin(t*Math.PI)*.26,.42*q*Math.sin(j*TAU/5)),gold,.07);break;
  case 'suppression':for(const s of [-1,1]){
+   stroke(f=>at(b,s*.26,.38*(1-q)-.14*f,.22*(1-f)),gold);
    line(at(b,s*.26,-.14,-.23),at(b,s*.26,-.14,.23),gold,.036);
    line(at(b,s*.26,-.14),at(b,s*.26,.31*(1-q)),gold);
  }break;
  case 'aid':
+   lift(green,-.58);
    if(c.unit?.id==='A08')for(let j=0;j<6;j++){
      const edge=n=>at(up,.29*Math.cos(n*.5),.10*q,.29*Math.sin(n*.5));
      line(edge(j),edge(j+1),green);
    }
    line(at(up,-.17),at(up,.17),green,.032);line(at(up,0,-.17),at(up,0,.17),green,.032);break;
  case 'screen':
+   for(const s of [-1,1])stroke(f=>at(b,s*.29*Math.sin(f*Math.PI/2),h-.36*f,.09*(1-f)),ice);
    if(c.unit?.id==='A14'){
      const plate=up.clone().lerp(owner,.28);
      for(const sign of [-1,1]){

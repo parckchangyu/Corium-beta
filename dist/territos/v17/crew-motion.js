@@ -68,7 +68,16 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  }
  row.body.rotation.x=loaded&&!terminal&&!reduced?lean:0;
  row.cargo.visible=loaded&&!terminal;
+ // A loaded pack settles after each footfall. Keep the cargo motion
+ // absolute so a paused or scrubbed battle cannot accumulate transforms.
+ const moving=loaded&&!terminal&&!reaction&&!reduced&&p.moving&&!working;
+ const beat=moving?4*Math.PI*t/d.walk:0;
  row.cargo.position.set(0,height,depth);
+ row.cargo.rotation.z=moving?.084*Math.sin(beat-.57):0;
+ if(moving&&a.scene){
+   row.body.rotation.x+=.022*Math.cos(beat-.45);
+   row.body.position.x=.019*Math.sin(beat*.5);
+ }
  row.cargo.rotation.y=reduced?0:phase*1.7;
 }
 
@@ -92,29 +101,34 @@ function workPose(row,u,time,clock){
    rig.joints=new Map();
    rig.scene.traverse(n=>{if(n.isBone)rig.joints.set(n.name,n)});
  }
- const {i,draw,hit,pull}=mineBeat(u,time,clock);
+ const {i,draw,hit,pull,phase}=mineBeat(u,time,clock);
  const id=row.art.u.id,drill=id==='T-union',fork=id==='T-astra';
  const [lift,bank,bend]=[[1,-6,16],[.71,10,22],[1.23,5,12],[.88,-13,19]][i];
  const set=(k,x,y=0,z=0)=>rig.joints.get(k).rotation.set(x*Math.PI/180,y*Math.PI/180,z*Math.PI/180);
  const force=hit*lift,raise=draw*lift,lean=10+hit*(drill?19:27)-11*raise;
  const twist=13*draw-17*hit,brace=bend*hit+6+4*raise;
+ // Contact, compression, then wrist recovery. Follow the ore clock, even
+ // when crowding slows the worker down or command time is fast-forwarded.
+ const release=Math.max(0,(phase-(clock?.contact??.64))/(1-(clock?.contact??.64)));
+ const recoil=Math.sin(Math.PI*release)*(1-release)**2*lift;
  const buzz=drill?Math.sin(109*time)*hit*1.8:0;
  set('pelvis',lean*.24,twist*.35,-4*draw);
- set('chest',lean*.76+buzz,twist*.65,bank*(draw*.6+hit*.53));
- set('head',9-lean*.58,-twist*.6,-.54*bank*hit);
+ set('chest',lean*.76+buzz-11*recoil,twist*.65,bank*(draw*.6+hit*.53));
+ set('head',9-lean*.58+5*recoil+3*pull,-twist*.6,-.54*bank*hit);
  const upper=-24-(drill?24:59)*raise-(drill?45:38)*hit+12*pull;
  const elbow=-27-39*raise+12*force;
  set('right_upper_arm',upper,-4*hit,-7-12*draw);
- set('right_forearm',elbow,4*hit,-7*pull);
+ set('right_forearm',elbow-21*recoil,4*hit,-7*pull);
  const pitch=fork?18+65*hit:drill?-24-24*hit:-22-29*draw+13*hit;
- set('right_hand',pitch-upper-elbow-lean+buzz,6*force,bank*draw);
+ set('right_hand',pitch-upper-elbow-lean+buzz+14*recoil,6*force,bank*draw-8*pull);
  set('left_upper_arm',-18-(drill?33:12)*hit,9*draw,12+9*raise);
- set('left_forearm',-34-20*hit,-9-24*force);set('left_hand',-8,5,0);
+ set('left_forearm',-34-20*hit-14*recoil,-9-24*force);set('left_hand',-8,5,0);
  for(const s of [-1,1]){
    const side=s<0?'right_':'left_',step=s*(6+5*hit),k=brace*(s>0?1:.73);
    set(side+'thigh',-k-step,s*2,4*s);set(side+'shin',k*1.83);set(side+'foot',step-k*.83,0,-4*s);
  }
  row.g.userData.unitArt.mineVariant=i;
  row.body.position.y=-.39*(1-Math.cos(brace*Math.PI/180));
- row.body.position.z=.062*hit-.024*raise;
+ row.body.position.z=.062*hit-.024*raise-.044*recoil;
+ row.body.position.x=bank*.002*(raise-.82*hit)+.009*pull;
 }

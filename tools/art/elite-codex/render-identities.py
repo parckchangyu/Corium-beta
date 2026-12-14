@@ -17,13 +17,19 @@ assert len({m["sha256"] for m in entries})==len(expected)
 portraits=root/"territos/v17/portraits";compat=root/"territos/v16/portraits";tokens=root/"territos/v17/tokens"
 compat.mkdir(parents=True,exist_ok=True)
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
-protected={p:sha(p) for d in (portraits,tokens) for p in d.glob("*.webp") if p.stem not in {m["id"] for m in entries}}
+royals=manifest.get("monarch",[]) if full_roster else []
+royal_files={tokens/(m["id"]+".webp") for m in royals}
+if royals:
+ assert {m["id"] for m in royals}=={f"M{i:02d}" for i in range(1,21)}
+ royal_files.add(tokens/"monarch-back.webp")
+protected={p:sha(p) for d in (portraits,tokens) for p in d.glob("*.webp") if p not in royal_files and p.stem not in {m["id"] for m in entries}}
 backs={p:Image.open(tokens/(f+"-back.webp")).convert("RGBA") for p,f in zip(prefixes,["union","black_comet","astra"])}
 colors={
  "U":([10,22,36],[43,84,109],(89,204,233),"#162c3d","#8ba8b4","#d1e7e6"),
  "B":([30,13,19],[113,50,30],(255,153,85),"#3b191d","#c1704b","#ffe4ab"),
  "A":([6,27,28],[35,104,86],(132,240,178),"#153938","#70b99c","#f9f4c0")
 }
+materials=root/"_token-materials.js";materials.write_bytes((Path(__file__).parent/"token-materials.js").read_bytes())
 preview=root/"_elite-identity-build.html";preview.write_text((Path(__file__).parent/"identity-render.html").read_text(),encoding="utf8")
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
@@ -75,8 +81,12 @@ try:
   page.goto(f"http://127.0.0.1:{server.server_port}/{preview.name}");page.wait_for_function("window.ready===true",timeout=90000)
   for index,e in enumerate(sorted(entries,key=lambda m:m["id"])):
    uid=e["id"];r=page.evaluate("id=>capture(id)",uid);assert r["sha256"]==e["sha256"]
-   raw=decode(r["portrait"]);full=decode(r["full"]);face=portrait(raw,uid[0]);tok=token(raw,uid[0])
-   pp=portraits/(uid+".webp");tp=tokens/(uid+".webp");face.save(pp,"WEBP",quality=95,method=6);tok.save(tp,"WEBP",lossless=True,method=5)
+   raw=decode(r["portrait"]);full=decode(r["full"]);face=portrait(raw,uid[0])
+   pp=portraits/(uid+".webp");tp=tokens/(uid+".webp");face.save(pp,"WEBP",quality=95,method=6)
+   if uid.startswith("A"):
+    tp.write_bytes(base64.b64decode(r["token"]));tok=Image.open(tp).convert("RGBA")
+   else:
+    tok=token(raw,uid[0]);tok.save(tp,"WEBP",lossless=True,method=5)
    (compat/(uid+".webp")).write_bytes(pp.read_bytes())
    assert face.size==(256,256) and tok.size==(448,448)
    report["units"][uid]={"modelSha256":r["sha256"],"portraitSha256":sha(pp),"tokenSha256":sha(tp),"head":r["head"],"bounds":r["bounds"]}
@@ -85,6 +95,17 @@ try:
    full=full.resize((145,145),Image.Resampling.LANCZOS);sheet.paste(full,(x+4,y+42),full)
    sheet.paste(face.resize((112,112),Image.Resampling.LANCZOS),(x+155,y+24))
    tok=tok.resize((103,103),Image.Resampling.LANCZOS);sheet.paste(tok,(x+158,y+139),tok)
+  report["monarch"]={}
+  for e in royals:
+   uid=e["id"];r=page.evaluate("id=>capture(id)",uid);assert r["sha256"]==e["sha256"]
+   tp=tokens/(uid+".webp");tp.write_bytes(base64.b64decode(r["token"]))
+   if r["back"]:
+    back=tokens/"monarch-back.webp";back.write_bytes(base64.b64decode(r["back"]))
+    report["monarchBackSha256"]=sha(back)
+   report["monarch"][uid]={"modelSha256":r["sha256"],"tokenSha256":sha(tp)}
+  assert len({m["tokenSha256"] for m in report["monarch"].values()})==len(royals)
+  for p in royal_files:
+   with Image.open(p) as im:assert im.size==(448,448) and im.mode=="RGBA" and im.getbbox()
   assert not errors,errors;browser.close()
  assert all(sha(p)==v for p,v in protected.items()),"Changed non-wave3 identity assets"
  assert len({v["portraitSha256"] for v in report["units"].values()})==len(expected)
@@ -105,6 +126,6 @@ try:
   if "unitArtAssets" in j and p.exists():j["unitArtAssets"].update(manifestHash=sha(p),portraitStyle=j["portraitStyle"],tokenStyle=j["tokenStyle"])
   build.write_text(json.dumps(j,ensure_ascii=False,indent=2)+"\n")
 finally:
- server.shutdown();preview.unlink(missing_ok=True)
+ server.shutdown();materials.unlink(missing_ok=True);preview.unlink(missing_ok=True)
  (out/"identity-render-report.json").write_text(json.dumps(report,indent=2)+"\n")
 print(f"{len(entries)} model-matched portraits and tokens rendered. Protected assets preserved.")

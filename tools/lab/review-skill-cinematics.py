@@ -39,6 +39,7 @@ with sync_playwright() as pw:
     page.goto(options.url or f"http://127.0.0.1:{server.server_port}/")
     page.locator("#homeStart").click()
     page.locator("#menuSkills").click()
+    page.locator('.bookTabs [data-kind="active"]').click()
     registry=page.evaluate("SkillCatalog.entries().filter(s=>s.kind==='active').map(s=>({id:s.id,name:s.name}))")
     page.add_style_tag(content="#skillFrame{position:fixed!important;inset:0 auto auto 0;width:480px!important;height:280px!important;z-index:0;pointer-events:none}")
     records={}
@@ -46,11 +47,11 @@ with sync_playwright() as pw:
         skill_id=skill["id"]
         if options.only and skill_id not in options.only.split(","): continue
         page.locator(f'[data-skill-key="active/{skill_id}"]').evaluate("b=>b.click()")
-        page.wait_for_function("document.getElementById('demoPlay')?.disabled===false")
+        page.wait_for_function("document.querySelector('#skillFrame')?.dataset.phase")
         frame=page.locator("#skillFrame").element_handle().content_frame()
         frame.evaluate("""async()=>{await Promise.all(state.captains.map(u=>EliteMotion.preload(FactionRegistry.get(u.faction).visuals.rig).decode()));
           if(typeof SignatureFX!=='undefined')await SignatureFX.ready()}""")
-        page.locator("#demoPlay").evaluate("b=>b.click()")
+        assert page.locator('.demoBox button').count()==0
         directory=options.output/skill_id
         directory.mkdir(exist_ok=True)
         full=skill_id in options.clips.split(",")
@@ -63,7 +64,7 @@ with sync_playwright() as pw:
                 reviewFrame(1000/fps);
                 if(full||[.50,.83,1.2,1.8,2.45].some(t=>Math.round(t*fps)===base+i))
                   frames.push([base+i,c.toDataURL('image/png').split(',')[1]]);
-                if(parent.document.getElementById('demoPlay').textContent==='다시 보기'){ended=true;break}
+                if(frameElement.dataset.phase==='done'){ended=true;break}
               }
               return {frames,ended}
             }""",{"fps":options.fps,"base":count,"full":full})

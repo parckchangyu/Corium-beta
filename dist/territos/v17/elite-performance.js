@@ -272,3 +272,128 @@ export function isolateFootWeights(geometry){
  if(edits){j.needsUpdate=true;w.needsUpdate=true}
  return edits;
 }
+
+// Secondary beats use the same elapsed clock as the clip. They never move
+// the tile transform. Preserve the shared common-skill score across houses.
+const accents={
+ FU01:[  6,-11, 4, 9], FU02:[ 12, 12, 6,17], SU01:[-12,-16, 8,12], SU02:[ 7, 16,-4,10],
+ FB01:[-14, 34,-8,17], FB02:[ 17, 38,-8,19], SB01:[-12,-15, 8,21], SB02:[22, 23, 5,21],
+ FA01:[ 16, -8, 4,15], FA02:[-15, 12, 6,19], SA01:[-13, 26, 8,12], SA02:[ 3,-24,-9,15],
+ FM01:[ 19,  8,-5,19], FM02:[ 12,-21, 8,13], SM01:[ 10, 19, 6,20], SM02:[16,-18,-5,16]
+};
+export function finishMotion(id,plan,motion,t,now){
+ const score=PERFORMANCE[id],d=plan.delivery;
+ if(!score||d?.brace||d?.fold!=null)return;
+ const {arc,rise,load,peak,carry}=score,hand=d?.hand??(score.hand==='R'?-1:1);
+ const bias=arc/68,height=rise/68,weight=load/24;
+ const add=(k,x,y=0,z=0)=>{
+   const b=plan.offsets[k]??=[0,0,0];b[0]+=x;b[1]+=y;b[2]+=z;
+ };
+ const legs=(bend,split,open=0,lead=hand)=>{
+   for(const sign of [-1,1]){
+     const l=sign>0?'left_':'right_',n=bend*(sign===lead?1:.77),reach=split*sign*lead;
+     add(l+'thigh',-n-reach,-sign*open*.74,sign*open);
+     add(l+'shin',n*1.83);
+     add(l+'foot',reach-n*.83,0,-sign*open);
+   }
+ };
+ const shift=(x,z)=>{
+   plan.shift=[plan.shift[0]+x,plan.shift[1]+z].map(n=>Math.max(-.142,Math.min(.142,n)));
+ };
+ const body=(a,b,c,focus=.7)=>{
+   add('pelvis',.27*a,.33*b,.25*c);
+   add('chest',.73*a,.67*b,.75*c);
+   add('head',-focus*a,-focus*b,-.76*c);
+ };
+ const beat=(start,top,end)=>ease((t-start)/(top-start))*(1-ease((t-top)/(end-top)));
+ if(motion.skillId&&d){
+   const key=motion.skillId,cast=motion.name==='cast';
+   const hold=cast?ease(t/.86):1-ease((t-.24)/.62);
+   const drive=cast?ease((t-.59)/.41):1-ease((t-.11)/.59);
+   const catchStep=cast?0:beat(.22,.49,.96);
+   d.key=key;d.hold=hold;d.reach=drive;d.casting=cast;
+   if(key[0]==='C'){
+     // All seven share the same body timing. The fitted arm rig still
+     // respects the leading wrist and size of the prop on each miniature.
+     if(key==='C09'){
+       const land=beat(.27,.53,.89),push=beat(-.22,.05,.32);
+       body(16*push+19*land,-14*push+11*land,14*push-10*land,.84);
+       legs(17*push+26*land,11*push-6*land,6*land,1);
+       shift(.018*land,-.024*push+.036*land);
+     }else{
+       const [push,brake,yaw,weight]=({C01:[14,9,15,14],C03:[17,13,-9,15],C04:[17,9,-13,12],
+         C05:[-10,8,14,9],C07:[-7,9,-6,11],C08:[-13,15,7,17]})[key];
+       body(push*drive+brake*catchStep,yaw*(2*drive-hold),4*catchStep);
+       const bend=weight*(.44*hold+.67*catchStep);
+       for(const l of ['left_','right_']){
+         add(l+'thigh',-bend);add(l+'shin',bend*1.82);add(l+'foot',-.82*bend);
+       }
+     }
+   }else if(accents[key]){
+     const [pitch,yaw,bank,bend]=accents[key];
+     const accent=.65+peak*.61,coil=hold-drive;
+     body((pitch*(drive-.57*coil)+catchStep*6)*accent,
+       hand*yaw*(drive-.62*coil-.21*catchStep)+6*bias*hold,hand*bank*hold+height*4*drive);
+     legs(bend*(hold*.39+coil*.33+catchStep*.58)*(.55+.45*weight),6*(drive-coil)*carry,3.2*hold);
+     shift((.012*hand+.014*bias)*hold,.028*drive-.024*coil-.011*catchStep);
+   }
+   return;
+ }
+ if(d?.attack){
+   const rush=d.prep?0:beat(-.05,.105,.36),settle=d.prep?0:beat(.21,.5,.95);
+   const force=(plan.name==='critical'?1.5:1)*(.72+carry*.4);
+   const resist=d.shot?-1:1,coil=d.prep?beat(.05,.57,.99):0;
+   body(force*(resist*7*rush-6*coil+4*settle),hand*(5*coil-4*settle)*carry,5*bias*(rush-settle));
+   add('head',3*settle,-hand*2*rush);
+   legs((4*coil+6*settle+3*rush)*weight,3*coil-2*settle,1.4*settle);
+   shift(.008*hand*(coil-settle),.016*resist*rush-.014*settle);
+   return;
+ }
+ const phase=2*Math.PI*t;
+ switch(plan.name){
+ case 'idle':{
+   const breath=Math.sin(now*(2.07+peak*.8)+arc),glance=Math.sin(now*(.67+peak)+rise);
+   body(1.6*breath,3*bias*glance,1.8*glance*carry);
+   add('head',1.6*breath,6*glance**3,-glance*1.5);
+   legs(1.7*weight*(1-breath),0);
+   shift(.008*glance*carry,.003*breath);break;
+ }
+ case 'walk':{
+   const step=Math.sin(phase),lift=1-Math.cos(phase*2);
+   body(2.8*weight+lift*1.7,4*step*carry,2.6*step);
+   for(const s of [-1,1]){
+     const l=s>0?'left_':'right_',swing=Math.max(0,s*step),late=Math.max(0,s*Math.sin(phase-.46));
+     add(l+'thigh',-8*swing);add(l+'shin',12*late);
+     add(l+'foot',8*swing-12*late-6*s*Math.cos(phase),s*2*swing);
+   }
+   shift(.016*step,.005*lift);break;
+ }
+ case 'deploy':{
+   const pulse=beat(.30,.77,1),follow=beat(.63,.9,1);
+   body((pulse*6-follow*3)*weight,8*bias*pulse,4*height*follow);
+   add('head',-6*follow,7*bias*follow);break;
+ }
+ case 'hit':{
+   const hit=beat(-.12,.11,.39),brace=beat(.17,.39,.88),snap=beat(.34,.64,.99);
+   body(-10*hit+13*brace-3*snap,hand*(10*hit-4*brace),6*bias*hit,.34);
+   add('head',-9*hit+7*brace,4*hand*hit);
+   legs((13*brace+6*hit)/Math.max(.7,weight),5*hit,3*brace);
+   shift(bias*.021*hit,-.039*hit+.012*snap);break;
+ }
+ case 'heal':case 'retreat':case 'death':case 'dodge':{
+   const loadBeat=beat(0,.2,.51),open=beat(.13,.51,.94),stop=beat(.37,.71,1);
+   if(plan.name==='heal'){
+     body(9*loadBeat-12*open,5*hand*open,2*stop,.32);legs(8*loadBeat+3*stop,0);
+     add('head',-7*open+3*stop,4*bias*stop);
+   }else if(plan.name==='death'){
+     body(16*loadBeat-8*open,hand*15*open,10*bias*stop,.3);
+     legs(18*loadBeat,7*open);add('head',14*open-5*stop);
+   }else{
+     body(15*loadBeat+9*stop,-18*hand*open,6*hand*loadBeat);
+     add('head',-5*open,-hand*19*loadBeat);
+     legs(11*loadBeat+13*stop,8*open,4*loadBeat);
+     shift(hand*.024*open,-.031*loadBeat);
+   }break;
+ }
+ }
+}

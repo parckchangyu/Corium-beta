@@ -22,12 +22,12 @@ const art=(h,age,settings=paint,owners=new Map([[{entryAt:7},{spawnFacing:h}]]),
  return parts;
 };
 test('four entrances coincide with their tile at contact, then let the rig recover',()=>{
- for(const [faction,key,age] of [['union','dust',.71],['black_comet','pack',.31],['astra','sigil',.31],['monarch','podCrown',.31]]){
+ for(const [faction,key,age] of [['union','dust',.71],['black_comet','pack',.31],['astra','sigil',.31],['monarch','gilt',.31]]){
    const h=berth(faction),p=flight(h,LAND);
    assert.ok(diff(p.foot,h.ground)<1e-7);assert.equal(p.size,1);
    assert.ok(art(h,age).includes(key));assert.deepEqual(art(h,age,{...paint,reduced:true}),[]);
    for(const f of [-1,1.4,4])assert.deepEqual(art(h,f),[]);
-   if(['astra','monarch'].includes(faction))assert.equal(flight(h,.04).size,0);
+   if(faction==='astra')assert.equal(flight(h,.04).size,0);
  }
 });
 test('Black Comet detaches continuously, survives a change of owner position, follows its own moving hull, then disappears',()=>{
@@ -82,16 +82,30 @@ test('a crowded mine changes the time of contact with no extra cycles or elapsed
  assert.equal(variants.size,4);
 });
 
-test('Monarch arrives sealed before unfolding all sixteen panels into the rig',()=>{
+test('Monarch unfolds the visible 20 rigs without spawning a separate container',()=>{
  const h=berth('monarch');
- assert.equal(flight(h,.38).size,0);
- assert.ok(flight(h,.50).size>0&&flight(h,.50).size<1);
- for(const t of [.27,.42,.72,.90]){
-   const shapes=art(h,t);
-   for(const part of ['podSkirt','podCrown'])assert.equal(shapes.filter(x=>x===part).length,8);
+ for(const t of [0,.27,.38,.42,.5,.72,.90,1.14]){
+   assert.equal(flight(h,t).size,1);
+   assert.ok(!art(h,t).some(k=>/^pod/.test(k)));
+   assert.deepEqual(art(h,t,{...paint,particles:false}),[]);
  }
- assert.deepEqual(art(h,1.10),[]);
+ assert.ok(art(h,.42).includes('rock'));
+ assert.deepEqual(art(h,1.14),[]);
  assert.deepEqual(art(h,.72,paint,new Map([[{entryAt:7,stepAt:7.62},{spawnFacing:h}]])),[]);
+ for(const id of Object.keys(ROSTER_MOTION).filter(id=>id[0]==='M')){
+   const sample=t=>planMotion(id,{entryAt:7},{},7+t,{}, {name:'deploy',time:t},{deploy:.7},motionMemory());
+   const poses=[.25,.44,.63,.79,1.189].map(sample);
+   assert.deepEqual(poses.map(p=>p.phase),['folded','compress','extend','unfold','lock']);
+   assert.equal(poses[0].delivery.fold,1);
+   assert.equal(poses[4].delivery.fold,0);
+   for(const side of ['left_','right_']){
+     const bend=i=>poses[i].offsets[side+'shin'][0];
+     assert.ok(bend(0)>125&&bend(1)>bend(0)&&bend(2)<bend(0)&&bend(4)===0);
+   }
+   assert.ok(poses[2].offsets.chest[0]>40);
+   assert.ok(poses[3].offsets.chest[0]<30);
+   assert.ok(Object.values(poses[4].offsets).flat().every(x=>Math.abs(x)<.001));
+ }
 });
 test('Union brakes in flight, raises dust before contact and scatters debris only after it',()=>{
  const h=berth('union'),brake=art(h,.385),low=art(h,.52),hit=art(h,.725);

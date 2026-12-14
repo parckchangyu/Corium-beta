@@ -1,5 +1,6 @@
 <!doctype html><meta charset="utf-8"><canvas id="preview"></canvas>
 <script type="module">
+import {pressToken} from './_token-materials.js';
 import * as T from './assets/three/three.module.min.js';
 import {GLTFLoader} from './assets/three/examples/jsm/loaders/GLTFLoader.js';
 import {prepareMiniatureMaterial} from './assets/three/elite-glb-loader-v1.js';
@@ -12,7 +13,7 @@ const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLi
 key.position.set(-6,12,8);rim.position.set(5,5,-8);scene.add(hemi,key,rim);
 function dispose(model){const g=new Set(),m=new Set(),t=new Set(),s=new Set();model.traverse(o=>{if(o.isMesh){g.add(o.geometry);for(const x of Array.isArray(o.material)?o.material:[o.material]){m.add(x);for(const y of Object.values(x))if(y?.isTexture)t.add(y)}}if(o.isSkinnedMesh)s.add(o.skeleton)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());t.forEach(x=>{x.dispose();x.source?.data?.close?.()});s.forEach(x=>x.dispose())}
 window.capture=async id=>{
- const e=manifest.models.find(x=>x.id===id);if(!e)throw Error('Missing approved model '+id);
+ const e=manifest.models.concat(manifest.monarch||[]).find(x=>x.id===id);if(!e)throw Error('Missing approved model '+id);
  const url=new URL(e.file,root),buf=await fetch(url).then(r=>{if(!r.ok)throw Error('GLB HTTP '+r.status);return r.arrayBuffer()});
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),x=>x.toString(16).padStart(2,'0')).join('');
  if(digest!==e.sha256)throw Error('Model SHA mismatch '+id);
@@ -26,9 +27,11 @@ window.capture=async id=>{
  // Use the actual joint as face center, and a consistent close portrait lens.
  const focus=h.clone();focus.y-=size.y*.11;focus.z+=.025;
  const half=Math.max(size.y*.315,Math.min(size.y*.39,(box.max.y-focus.y)*1.08));
- const portrait=grab(focus,half,.29,.11),full=grab(center,Math.max(size.y*.62,Math.hypot(size.x,size.z)*.60),.52,.24);
+ const portrait=grab(focus,half,.29,.11);
+ const pressed=/^[AM]/.test(id)?await pressToken(id,renderer.domElement):{};
+ const full=grab(center,Math.max(size.y*.62,Math.hypot(size.x,size.z)*.60),.52,.24);
  scene.remove(model);dispose(model);
- return {sha256:digest,portrait,full,head:h.toArray(),bounds:size.toArray()};
+ return {...pressed,sha256:digest,portrait,full,head:h.toArray(),bounds:size.toArray()};
 };
 window.ready=true;
 </script>

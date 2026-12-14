@@ -278,7 +278,21 @@ function regalia(B,key){
 
 function common(B,key){
   const {box,stone,gem,ring,branch,blade,quad,face}=B;
-  if(key==='chain'){
+  if(key==='impeller'){
+    ring([0,0,0],.093,.009,ink);ring([0,0,0],.086,.005,ice);
+    around(4,a=>blade([0,.012,0],a,.084,.014,.008,silver,azure));
+    gem([0,.012,0],[.027,.016,.027],brass);
+  }else if(key==='glint'||key==='cinder'){
+    const h=key==='glint';
+    gem([0,0,0],h?[.029,.066,.029]:[.013,.043,.012],h?gold:ember);
+    gem([0,.007,.009],[.012,.038,.009],ivory);
+  }else if(key==='resonance'){
+    around(32,(a,j)=>{
+      const next=a+tau*.029,edge=(b,r,h)=>polar(b,r,h);
+      quad(edge(a,.984,0),edge(a,1.018,.018),edge(next,1.018,.018),edge(next,.984,0),j%4?gold:ivory);
+      if(j%4===0)gem(edge(a,.928,.033),[.022,.041,.073],gold,[0,a,0]);
+    });
+  }else if(key==='chain'){
     around(22,(a,j)=>ring(polar(a,.31,.184+.073*sin(2*a)),.05,.014,j%2?brass:steel,[j%2?1.21:.29,a,.37*cos(2*a)],[1.32,.86,1],8));
     around(4,a=>{
       box(polar(a,.352,.124),[.074,.26,.091],ink,[.27,a,0]);
@@ -319,7 +333,7 @@ function common(B,key){
   return true;
 }
 
-// Black Comet's detachable twin cans, the segmented Monarch capsule and
+// Black Comet's detachable twin cans and
 // Astra's counter-rotating inlay. Pivots match deployment.js in world units.
 function arrival(B,key){
   const {drum,ring,box,gem,blade,quad}=B;
@@ -352,42 +366,6 @@ function arrival(B,key){
       ring(polar(a,.19,0),.184,.009,mint,[Math.PI/2,a,0],[.51,1,1],18);
       blade(polar(a+.52,.19,.008),a+.52,.21,.033,.015,jade,sun);
     });
-  }else if(key==='podCrown'||key==='podSkirt'){
-    // Each collar is eight indexed sectors, with a bevel, inset and cut
-    // faces. Hinge origin is the middle of the equatorial seam.
-    const top=key==='podCrown',side=top?1:-1;
-    const rows=top?[[0,.321],[.032,.339],[.072,.335],[.238,.306],[.347,.235],[.414,.126],[.439,.056]]:
-                   [[0,.32],[.031,.339],[.085,.325],[.226,.302],[.312,.241],[.354,.185],[.373,.168]];
-    const point=(j,a,r=0)=>[(rows[j][1]+r)*sin(a),side*rows[j][0],(rows[j][1]+r)*cos(a)-.305];
-    const c=[brass,top?0xffde85:silver,top?0x657397:0x2b3655,0x99a9bf,0xcdd4df,brass];
-    for(let k=0;k<4;k++){
-      const a=(k-2)*.192,b=a+.192;
-      for(let j=0;j<6;j++){
-        quad(point(j,a),point(j,b),point(j+1,b),point(j+1,a),c[j],k%2?.95:1);
-        quad(point(j+1,a,-.026),point(j+1,b,-.026),point(j,b,-.026),point(j,a,-.026),ink);
-        if(k===0||k===3){
-          const z=k?b:a;
-          quad(point(j,z),point(j+1,z),point(j+1,z,-.026),point(j,z,-.026),steel);
-        }
-      }
-      for(const j of [0,6])quad(point(j,a),point(j,b),point(j,b,-.026),point(j,a,-.026),brass);
-    }
-    for(const s of both){
-      const edge=point(2,s*.27,.008),mid=point(3,s*.203,.013);
-      quad(edge,point(2,s*.345,.008),point(3,s*.29,.013),mid,ivory);
-      quad(point(2,s*.015,.022),point(3,s*.25,.015),point(4,s*.08,.015),point(4,0,.017),ink);
-    }
-    gem([0,.157*side,.019],[.048,.097,.024],brass);
-    gem([0,.164*side,.034],[.027,.064,.019],gold);
-    for(const s of both)box([s*.062,side*.036,.035],[.071,.016,.021],steel);
-  }else if(key==='podCore'){
-    drum(.322,.172,.58,ink,.185,12);
-    for(const h of [.047,.193,.374,.54,.621]){
-      drum(h,.209,.054,steel,.20,12);
-      ring([0,h+.019,0],.205,.014,gold);
-    }
-    around(6,a=>box(polar(a,.171,.37),[.048,.47,.052],brass,[0,a,0]));
-    drum(.647,.102,.099,navy,.06,10);
   }else if(key==='stabilizer'){
     // Retracting brake vane, not an independent vehicle.
     box([0,0,0],[.094,.246,.135],navy);

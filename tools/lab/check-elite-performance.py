@@ -56,7 +56,7 @@ try:
                 ('black_comet', 'B09', 'B02', 'pack', .27),
                 ('union', 'U01', 'U09', 'stabilizer', .385),
                 ('astra', 'A06', 'A01', 'sigil', .35),
-                ('monarch', 'M01', 'M08', 'podCrown', .36)):
+                ('monarch', 'M01', 'M08', 'gilt', .32)):
             page.evaluate("""([house,a,b])=>{
               state.teams=[house,house];state.skillCues=[];state.castQueue=[];shots.length=0;
               state.elapsed+=2;window.launchTime=state.elapsed;
@@ -81,11 +81,15 @@ try:
                 assert all(r['motion'] == 'deploy' for r in landed['rows']), landed
                 page.screenshot(path=out/'union-impact.png')
             if faction == 'monarch':
-                assert active['parts']['podCore'] == 2, active
+                assert all(r['motionPolish']['phase']=='folded' for r in active['rows'])
                 page.screenshot(path=out/'monarch-descent.png')
                 opened = page.evaluate('snapshotAt(.69)')
+                assert all(r['motionPolish']['phase']=='extend' for r in opened['rows'])
                 for frame in (active, opened):
-                    assert frame['parts']['podSkirt'] == frame['parts']['podCrown'] == 16, frame
+                    assert len(frame['rows']) == 2 and not any(k.startswith('pod') for k in frame['parts'])
+                assert [r['id'] for r in active['rows']] == [r['id'] for r in opened['rows']]
+                assert all(a['motionPolish']['signature'] != b['motionPolish']['signature']
+                           for a, b in zip(active['rows'], opened['rows']))
                 page.screenshot(path=out/'monarch-open.png')
             if faction == 'black_comet':
                 page.screenshot(path=out/'pack-flight.png')

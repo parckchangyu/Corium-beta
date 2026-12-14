@@ -110,8 +110,47 @@ test('an ordinary succession trail never turns into a standard on its own',()=>{
 test('Monarch skills keep the Three.js 5x5 view when available',()=>{
   const src=readFileSync('dist/territos/v17/skill-demo.js','utf8')
     .replace('function paintScene(g,width,height){','function paintScene(width,height,dpr){ CoriumThree.begin();');
-  assert.match(demo(src),/return paintOrders/);
-  const view=demo(src,true);
+  const view=demo(src);
+  assert.match(view,/stepElites\(\[actor\]\)/);
   assert.doesNotMatch(view,/paintOrders/);
   assert.match(view,/if\(t==='standard'\)/);
+});
+
+test('concurrent bomb casts use their own free wrist and freeze the launch after release',()=>{
+ const first={...src,side:0,id:'B11',deployment:41,live:true};
+ const other={...first,x:2,id:'B12',deployment:42};
+ const actors=new Map();
+ function attach(u,h){
+   const nodes=new Map([['right_hand',{getWorldPosition:()=>point(u.x,u.y,h)}],['left_hand',{getWorldPosition:()=>point(u.x,u.y,h+.5)}]]);
+   actors.set(u,{g:{position:new Point(0,0,0)},external:{polish:{nodes,id:u.id}}});
+ }
+ attach(first,.62);attach(other,.75);
+ const seen=new WeakMap(),zoneA={...zone('bomb',.8),source:first},zoneB={...zone('bomb',.8),source:other};
+ const state={captains:[first,other],castQueue:[first,other].map(unit=>({id:'FB02',unit,at:1})),
+   skillCues:[first,other].map(u=>({...event('FB02','cast',.7),src:{x:u.x,y:u.y}}))};
+ const bombs=t=>draw(state,t,seen,actors).filter(o=>o.name==='bomb').map(o=>o.p);
+ const start=[point(1,4,.62),point(2,4,.75)];
+ assert.deepEqual(bombs(.99),start);
+ state.castQueue=[];state.zones=[zoneA,zoneB];
+ state.skillCues=[first,other].map(u=>({...event('FB02'),caster:u.deployment,src:{x:u.x,y:u.y}}));
+ assert.deepEqual(bombs(1),start);
+ const mid=bombs(1.25);
+ first.x=7;other.live=false;actors.delete(other);
+ assert.deepEqual(bombs(1.25),mid);
+ assert.equal(bombs(1.62)[0].x,target.x);
+ assert.equal(bombs(1.81).length,0);
+});
+
+test('one impact produces a timed bell peal or a fading atmospheric burst',()=>{
+ const draws=(id,t,settings)=>draw({skillCues:[event(id,'impact')]},1+t,new WeakMap(),null,settings);
+ const peals=t=>draws('SM02',t).filter(o=>o.name==='resonance').length;
+ assert.deepEqual([.05,.15,.26,.75].map(peals),[1,2,3,0]);
+ for(const id of ['FB02','SU01','SB02']){
+   const flash=id==='SU01'?'frost':'sunburst';
+   assert.ok(has(draws(id,.04),flash),id);
+   assert.ok(has(draws(id,.22),"ash"));
+   assert.ok(!has(draws(id,.22,{particles:false}),"ash"));
+   assert.ok(!has(draws(id,.04,{reduced:true}),flash));
+   assert.equal(draws(id,.8).length,0);
+ }
 });

@@ -134,12 +134,19 @@ with sync_playwright() as pw:
     p.get_by_text('AI 연구소',exact=True).first.wait_for()
     assert p.evaluate('profileData.master')
     p.evaluate("showMenu('home')")
-    for width,height in [(844,390),(667,375),(568,320)]:
+    for width,height in [(874,402),(844,390),(667,375),(568,320)]:
         p.set_viewport_size({'width':width,'height':height});p.wait_for_timeout(250)
         screen(p,'home-'+str(width))
         boxes=p.evaluate("Array.from(document.querySelectorAll('.mast button,.mastEnd a,.mastEnd .balance')).filter(x=>x.offsetWidth).map(x=>[x.getBoundingClientRect().left,x.getBoundingClientRect().right])")
         assert all(x[0]>=-1 and x[1]<=width+1 for x in boxes),boxes
         assert p.evaluate("Array.from(document.querySelectorAll('.labLink:not(.accountLink)')).every(x=>x.clientWidth>=x.scrollWidth)")
+        controls=p.locator('.mastEnd .labLink:visible')
+        assert controls.count()==3
+        assert controls.evaluate_all("""buttons=>buttons.every(b=>{
+          const face=getComputedStyle(b,'::before'),rect=b.getBoundingClientRect();
+          return rect.height>=30&&parseFloat(face.height)<=24&&parseFloat(getComputedStyle(b).fontSize)<=11&&
+            document.elementFromPoint(rect.left+rect.width/2,rect.top+2)===b;
+        })""")
     p.set_viewport_size({'width':844,'height':390})
     p.get_by_text('AI 연구소',exact=True).first.click()
     p.wait_for_function("document.querySelectorAll('#labFactions strong').length===4")
