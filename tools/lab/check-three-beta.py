@@ -84,6 +84,7 @@ try:
       if(!p||p.mode!=='selective-nearest-depth'||p.frames<1||p.scope.join(',')!=='elite,trooper,carrier'||p.terrain||p.ui||p.width>=p.world[0]||p.height>=p.world[1]||p.ratio!==.96||p.strength!==.44||p.landscape?.block!==2||p.landscape.strength!==.16||p.luminanceBands!==20||p.selectionStyle!=='silhouette-only')throw Error('Selective pixel pass '+JSON.stringify(p));
       const actors=CoriumThree.unitHudInfo();if(actors.length<6)throw Error('Missing troop HUD');
       for(const h of actors.filter(x=>!x.hidden)){
+        if(!h.bar||Math.abs(h.body.top-h.bar.y-h.bar.height-6)>.01||Math.abs(h.bar.x+h.bar.width/2-h.x)>.01||h.x<h.body.left||h.x>h.body.right)throw Error('Detached HP bar '+JSON.stringify(h));
         if(h.rect.bottom>h.body.top-3.9)throw Error('HUD intersects actor body '+JSON.stringify(h));
         if(h.bar&&h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9))throw Error('Icon intersects HP '+JSON.stringify(h));
         if(h.foreman&&(!h.bar||!h.icons.length))throw Error('Missing chief HP or insignia');
@@ -142,7 +143,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.420 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.421 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -157,6 +158,8 @@ try:
         const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,{zoom:transit?1.85:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Three render heading '+turn);
         const grid=CoriumThree.gridInfo(),axes={x:new Set(),y:new Set()};
+        const labels=sc.mineFaces.flatMap((faces,index)=>faces.map(p=>({x:p.x,y:p.y,number:index+1})));
+        if(labels.length!==4||JSON.stringify(grid.miningTiles)!==JSON.stringify(labels))throw Error('Mining tiles shifted on rotation '+turn);
         const carriers=CoriumThree.carrierInfo();
         if(carriers.length!==2||carriers.some(c=>c.clearance<.1199||c.scale!==.86||c.art!=='carrier-v1308'))throw Error('Actual native carrier covers tactical cells '+JSON.stringify(carriers));
         for(const c of carriers){
@@ -215,6 +218,8 @@ try:
         if(filters.ratio!==.96||filters.strength!==.44||filters.landscape?.strength!==.16||filters.landscape.block!==2)throw Error('Stage filters '+n);
         if(Math.abs(e.rotation-n*.217)>1e-6)throw Error('Free camera '+n);
         const s=CoriumThree.state();if(s.stage!==n||s.triangles<100||s.props!==layout.mines.length+layout.obstacles.length)throw Error('Stage geometry '+n);
+        const marks=CoriumThree.gridInfo().miningTiles;
+        if(marks.map(p=>p.number).join(',')!=='1,1,2,3'||marks.some(p=>!sc.mineFaces[p.number-1].some(q=>q.x===p.x&&q.y===p.y)))throw Error('Wrong mining marks '+n);
         const ore=CoriumThree.mineInfo();if(ore.filter(m=>m.yield===20).length!==1||ore.filter(m=>m.yield===10).length!==2)throw Error('Regional mine art '+n);
         if(n<=5&&(!e.master||s.nativeTriangles!==63516||CoriumThree.gridInfo()?.segments!==18||CoriumThree.coastInfo()?.cells!==64))
           throw Error('Coastal stage '+n+' lost its native floor or grid');
@@ -300,7 +305,7 @@ try:
     page.wait_for_function("CoriumThree.unitHudInfo().some(h=>h.id==='U01'&&!h.hidden&&h.bar)",timeout=20000)
     report["eliteHud"]=page.evaluate("""()=>{
       const rows=CoriumThree.unitHudInfo().filter(h=>!h.hidden&&h.id==='U01');
-      if(!rows.length||rows.some(h=>!h.bar||h.bar.y+h.bar.height>h.body.top-3.9||h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9)))throw Error('Elite bar intersects real mesh '+JSON.stringify(rows));
+      if(!rows.length||rows.some(h=>!h.bar||Math.abs(h.body.top-h.bar.y-h.bar.height-6)>.01||Math.abs(h.bar.x+h.bar.width/2-h.x)>.01||h.x<h.body.left||h.x>h.body.right||h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9)))throw Error('Elite bar intersects real mesh '+JSON.stringify(rows));
       return rows;
     }""")
     frame(page,"coastal-elite-deployed")
@@ -318,7 +323,7 @@ try:
     page.wait_for_function("()=>!document.querySelector('#recruitOverlay').classList.contains('open')",timeout=10000)
     # Use the real encyclopedia and iframe controls, not a mocked demo.
     page.evaluate("()=>showMenu('skills')")
-    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브','필살기']
+    assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브','특수 명령']
     assert page.locator('.bookTabs [aria-pressed="true"]').get_attribute('data-kind')=='passive'
     assert page.locator('#skillRows .skillGroup h3').all_inner_texts()==['세력','병과','개인']
     assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','추격','확산','제압','구호']

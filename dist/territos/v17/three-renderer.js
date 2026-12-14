@@ -227,7 +227,8 @@ globalThis.CoriumThree=(()=>{
   // testing, and the miniature pass covers the paint at each visible pixel.
   function markMineFloor(i,material){
     const uniforms=i.mineMarks??={
-      workTiles:{value:Array.from({length:4},()=>new T.Vector3(-10,-10,0))},
+      workTiles:{value:Array.from({length:4},()=>new T.Vector4(-10,-10,0,0))},
+      workDown:{value:new T.Vector2()},
       workOpacity:{value:0},workProjection:{value:new T.Vector2()}
     };
     material.onBeforeCompile=shader=>{
@@ -235,13 +236,38 @@ globalThis.CoriumThree=(()=>{
       shader.vertexShader='uniform vec2 workProjection; varying vec2 workGrid;\n'+
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nworkGrid=position.xz+vec2(3.5)-position.y*workProjection;');
-      shader.fragmentShader='varying vec2 workGrid; uniform vec3 workTiles[4]; uniform float workOpacity;\n'+
+      // Three stencilled numerals in the tile plane. Their vertical axis faces
+      // the camera even while it turns. Depth comes from the floor itself.
+      shader.fragmentShader=`varying vec2 workGrid;
+        uniform vec4 workTiles[4];
+        uniform vec2 workDown;
+        uniform float workOpacity;
+        float strokeDistance(vec2 p, vec2 a, vec2 b){
+          vec2 v=b-a;
+          return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.0,1.0));
+        }
+        float mineDigit(vec2 p,float n){
+          vec2 tl=vec2(-0.106,-0.193),tr=vec2(0.106,-0.193);
+          vec2 bl=vec2(-0.106,0.193),br=vec2(0.106,0.193);
+          if(n<1.5){
+            vec2 top=vec2(0.012,-0.193);
+            return min(strokeDistance(p,vec2(-0.074,-0.112),top),
+              min(strokeDistance(p,top,vec2(0.012,0.193)),strokeDistance(p,bl,br)));
+          }
+          float cap=min(strokeDistance(p,tl,tr),strokeDistance(p,bl,br));
+          if(n<2.5){
+            vec2 elbow=vec2(0.106,-0.059);
+            return min(cap,min(strokeDistance(p,tr,elbow),strokeDistance(p,elbow,bl)));
+          }
+          return min(cap,min(strokeDistance(p,tr,br),strokeDistance(p,vec2(-0.054,0.0),vec2(0.106,0.0))));
+        }
+        `+
         shader.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
           if(workOpacity>0.0){
             vec2 cell=floor(workGrid+0.5);
-            float side=-1.0;
+            float side=-1.0, digit=0.0;
             for(int k=0;k<4;k++){
-              if(all(equal(cell,workTiles[k].xy)))side=workTiles[k].z;
+              if(all(equal(cell,workTiles[k].xy))){side=workTiles[k].z;digit=workTiles[k].w;}
             }
             // Rounded, inset corners stay legible at both phone and desktop zoom.
             vec2 d=abs(workGrid-cell);
@@ -258,10 +284,17 @@ globalThis.CoriumThree=(()=>{
               vec3 base=mix(gl_FragColor.rgb,tint,(workOpacity>0.9?0.22:0.10)*(1.0-smoothstep(0.40,0.43,edge)));
               vec3 paint=mix(mix(base,vec3(0.15,0.09,0.20),0.65*shadow),tint,ink);
               gl_FragColor.rgb=mix(gl_FragColor.rgb,paint,workOpacity);
+              vec2 offset=workGrid-cell;
+              vec2 inkPos=vec2(dot(offset,vec2(workDown.y,-workDown.x)),dot(offset,workDown));
+              float sd=mineDigit(inkPos*vec2(1.32,1.08),digit);
+              float shade=1.0-smoothstep(0.069-aa*0.55,0.069+aa*0.55,sd);
+              float glyph=1.0-smoothstep(0.039-aa*0.55,0.039+aa*0.55,sd);
+              vec3 chalk=digit<1.5?vec3(0.91,0.81,1.0):vec3(1.0,0.96,1.0);
+              gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,vec3(0.16,0.10,0.21),shade),chalk,glyph);
             }
           }`);
     };
-    material.customProgramCacheKey=()=> 'corium-mine-floor-v1';
+    material.customProgramCacheKey=()=> 'corium-mine-floor-v2';
     return material;
   }
   function updateMineMarks(i,e,current,showcase){
@@ -271,6 +304,7 @@ globalThis.CoriumThree=(()=>{
     if(showcase||e.preview||!current.mineFaces)return;
     // Project the actual floor fragment onto the straight tactical datum.
     const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+    marks.workDown.value.set(c-s,c+s).normalize();
     marks.workProjection.value.set(c-s,c+s).multiplyScalar(e.master?HEIGHT/46:0);
     let n=0;
     for(const [index,faces] of current.mineFaces.entries()){
@@ -278,11 +312,11 @@ globalThis.CoriumThree=(()=>{
       for(const p of faces){
         const owner=current.captains.find(u=>u.live&&u.x===p.x&&u.y===p.y)||
           current.troops.find(t=>t.hp>0&&t.mode==='mining'&&t.mine===index&&t.x===p.x&&t.y===p.y);
-        marks.workTiles.value[n++].set(p.x,p.y,owner?owner.side+1:0);
+        marks.workTiles.value[n++].set(p.x,p.y,owner?owner.side+1:0,index+1);
       }
     }
-    while(n<4)marks.workTiles.value[n++].set(-10,-10,0);
-    marks.workOpacity.value=e.mineOpacity;
+    while(n<4)marks.workTiles.value[n++].set(-10,-10,0,0);
+    marks.workOpacity.value=e.mineOpacity??.82;
   }
   function addNative(i){
     for(const group of raw.groups){
@@ -1616,31 +1650,26 @@ globalThis.CoriumThree=(()=>{
         }
         if(u.suppressedRound!=null&&u.suppressedRound>=current.round)icons.push({kind:'suppressed',text:'↓',color:'#f6ac64'});
       }
-      const note=u.feedback&&time-u.feedback.at>=0&&time-u.feedback.at<1.2?u.feedback:null;
-      const iconSize=clampPx((troop?8:12)*sc,troop?9:12,troop?14:19),noteSize=clampPx(10*sc,10,15),gap=4;
-      const iconW=icons.length?icons.length*(iconSize+3)-3:0,iconH=icons.length?iconSize:0,noteH=note?noteSize+4:0;
-      const width=Math.max(barWidth+4,iconW+4,note?note.text.length*noteSize+5:0,10),height=barHeight+(barHeight&&iconH?gap:0)+iconH+noteH+4;
-      items.push({u,body,chief,troop,barWidth,barHeight,icons,iconSize,iconH,iconW,note,noteSize,noteH,gap,width,height,x:(body.left+body.right)/2,priority:(typeof selection!=='undefined'&&u===selection?0:troop?2:1)});
+      if(current.phase==='action')icons.length=0;
+      const iconSize=clampPx((troop?8:12)*sc,troop?9:12,troop?14:19),gap=4;
+      const iconW=icons.length?icons.length*(iconSize+3)-3:0,iconH=icons.length?iconSize:0;
+      const width=Math.max(barWidth+4,iconW+4,10),height=barHeight+(barHeight&&iconH?gap:0)+iconH+4;
+      // Bounds already include the current animated pose. Follow the head joint
+      // horizontally, so a long outstretched arm cannot pull the bar sideways.
+      const joint=row.head?.parent?new T.Vector3().setFromMatrixPosition(row.head.matrixWorld).applyMatrix4(vp):null;
+      const headX=joint?(joint.x+1)*i.w*.5:NaN;
+      const x=headX>=body.left&&headX<=body.right?headX:(body.left+body.right)/2;
+      const bottom=body.top-4;
+      const rect={left:x-width/2,right:x+width/2,top:bottom-height,bottom};
+      items.push({u,body,chief,barWidth,barHeight,icons,iconSize,iconW,gap,x,rect});
     }
-    items.sort((a,b)=>a.priority-b.priority||a.body.top-b.body.top||a.x-b.x);
-    const occupied=[];
-    const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+    // Never offset a health bar to make room for another unit.
     for(const a of items){
-      let best=null;
-      const bodyGap=Math.max(4,Math.min(7,e.scale*3)),origin=Math.max(a.width*.5+2,Math.min(i.w-a.width*.5-2,a.x));
-      for(let up=0;up<6;up++)for(const shift of [0,-.5,.5,-1,1,-1.5,1.5]){
-        const x=Math.max(a.width*.5+2,Math.min(i.w-a.width*.5-2,origin+shift*a.width)),bottom=a.body.top-bodyGap-up*(a.height+4);
-        const rect={left:x-a.width/2,right:x+a.width/2,top:bottom-a.height,bottom};
-        let cost=Math.abs(x-origin)*.22+up*7+Math.max(0,-rect.top)*8;
-        for(const b of items)if(b!==a)cost+=overlap(rect,b.body)*3;
-        for(const b of occupied)cost+=overlap(rect,b)*5;
-        if(!best||cost<best.cost)best={x,rect,cost};
-      }
-      const {x,rect}=best;occupied.push(rect);
+      const {x,rect}=a;
       const bar=a.chief?null:{x:x-a.barWidth/2,y:rect.bottom-a.barHeight-2,width:a.barWidth,height:a.barHeight};
       const iconBottom=bar?bar.y-a.gap:rect.bottom-2,iconY=iconBottom-a.iconSize/2;
       const icons=a.icons.map((it,j)=>({...it,x:x-a.iconW/2+a.iconSize/2+j*(a.iconSize+3),y:iconY,size:a.iconSize}));
-      hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons,note:a.note?{...a.note,x,y:rect.top+a.noteSize+1,size:a.noteSize}:null});
+      hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons});
     }
   }
   // Reuse the actual posed model bounds at tap time, including height and zoom.
@@ -1696,7 +1725,8 @@ globalThis.CoriumThree=(()=>{
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
-    return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:i.region?'season1-relief':'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
+    const miningTiles=i.mineMarks?.workOpacity.value?i.mineMarks.workTiles.value.filter(p=>p.w>0).map(p=>({x:p.x,y:p.y,number:p.w})):[];
+    return {columns:8,rows:8,cells:64,miningTiles,segments:a.count/2,points,material:i.region?'season1-relief':'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
   }
   function coastInfo(){const i=last;if(!isCoast(i?.stage)||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
   function exteriorInfo(){const i=last;if(!isCoast(i?.stage)||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}

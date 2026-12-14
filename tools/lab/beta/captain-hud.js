@@ -16,26 +16,55 @@ const CaptainHUD=(()=>{
   }
   function info(u){
     const s=special(u);
-    return `<strong>${s.name}</strong><p>${s.text}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
+    return `<strong>${s.name}</strong><p>${descriptionLines(s.text)}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
+  }
+  function dial(symbol,kind){
+    return `<i class="commandDial" aria-hidden="true">${icon(symbol)}<em class="${kind}" hidden></em></i>`;
+  }
+  function countdown(button,left,total,description){
+    const counter=button.querySelector('.commandDial em');
+    const text=left>0?String(left):'';
+    if(counter.textContent!==text){
+      counter.textContent=text;
+      counter.hidden=!text;
+      button.toggleAttribute('data-counting',!!text);
+    }
+    if(text){
+      const angle=(360*(1-left/total)).toFixed(2)+'deg';
+      if(counter.style.getPropertyValue('--charge')!==angle)counter.style.setProperty('--charge',angle);
+    }
+    if(button.getAttribute('aria-label')!==description)button.setAttribute('aria-label',description);
+  }
+  function strikes(u,modal){
+    const button=modal.querySelector('[data-mode="attack"]');
+    if(!button)return;
+    const order=u.order;
+    const visible=state.phase==='action'&&order?.kind==='attack'&&!u.attackClosed&&
+      (u.commands?.indexOf('attack')??-1)>=(u.actionIndex??0);
+    const total=visible?(order.structure==='rock'?1:order.budget):0;
+    const left=visible?Math.max(0,Math.min(total-u.shotsFired,order.remaining??total)):0;
+    const seq=button.dataset.order;
+    countdown(button,left,total,left?'공격 · 남은 타격 '+left+'회':seq?seq+'번째 공격':'공격');
   }
   function action(u){
     if(!u.live||!CaptainOrders.owner(u))return '';
     const s=special(u);
-    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${s.text}"><span class="ultimateCount" hidden></span><i>${icon(s.icon)}</i><span>${s.name}</span></button>`;
+    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${descriptionLines(s.text)}">${dial(s.icon,'ultimateCount')}<span>${s.name}</span></button>`;
   }
   function sync(u,modal){
+    strikes(u,modal);
     const tag=modal.querySelector('.commandName small'),caption=identity(u);
     if(tag&&tag.textContent!==caption)tag.textContent=caption;
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
-    const r=CaptainOrders.owner(u);
-    const status=r.spent?'spent':state.round<CaptainOrders.unlock?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
-    const note=({locked:'R'+(CaptainOrders.unlock-state.round),queued:'예약',spent:'사용함'})[status]||'';
-    const counter=b.querySelector('.ultimateCount'),disabled=!!u.side||!CaptainOrders.available(u);
-    if(b.dataset.status===status&&counter.textContent===note&&b.disabled===disabled)return;
-    b.dataset.status=status;b.disabled=disabled;
-    counter.hidden=!note;counter.textContent=note;
+    const r=CaptainOrders.owner(u),left=Math.max(0,CaptainOrders.unlock-state.round);
+    const status=r.spent?'spent':left?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
+    const disabled=!!u.side||!CaptainOrders.available(u);
+    if(b.dataset.status===status&&b.dataset.wait===String(left)&&b.disabled===disabled)return;
+    b.dataset.status=status;b.dataset.wait=left;b.disabled=disabled;
     b.setAttribute('aria-pressed',String(status==='queued'));
-    b.setAttribute('aria-label',[special(u).name,note].filter(Boolean).join(' · '));
+    const note={locked:left+'라운드 후 사용 가능',queued:'예약',spent:'사용 완료'}[status];
+    countdown(b,status==='locked'?left:0,CaptainOrders.unlock-1,
+      ['특수 명령',special(u).name,note].filter(Boolean).join(' · '));
   }
   function bind(u,modal){
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
@@ -108,15 +137,9 @@ const CaptainHUD=(()=>{
     for(const u of scene.captains)if(u.live&&!u.side&&u.ultimatePlan)zone(u.ultimatePlan.tiles,false);
     for(const strike of scene.wings){
       zone(strike.tiles,true);
-      const p=e.gridPoint(strike.tiles[0].x,strike.tiles[0].y);
-      label(p.x,p.y-27*s,Math.max(0,strike.at-clock).toFixed(1)+'s','#ffe3bb');
     }
     for(const cue of scene.ultimateCues){
-      const age=clock-cue.at,p=e.point(cue.x,cue.y),color=cue.side?'#ffb49b':'#ccffac';
-      if(age<2){
-        const y=Math.max(43,p.y-83*s);
-        label(p.x,y-16,CaptainOrders.specials[cue.faction].name,color);label(p.x,y,cue.detail,'#fff');
-      }
+      const age=clock-cue.at,color=cue.side?'#ffb49b':'#ccffac';
       const t=age-(cue.faction==='union'?2:0);
       if(t<0||t>.72)continue;
       g.save();g.globalAlpha=1-t/.72;g.strokeStyle=cue.faction==='union'?'#ffad61':color;
@@ -128,5 +151,5 @@ const CaptainHUD=(()=>{
     }
     g.restore();
   }
-  return {mark,identity,effects,info,action,sync,bind,target,pick,drag,drop,paint};
+  return {mark,identity,effects,info,dial,action,sync,bind,target,pick,drag,drop,paint};
 })();

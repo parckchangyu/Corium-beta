@@ -123,15 +123,26 @@ def headquarters(p):
     p.locator('.homeLinks [data-page="archive"]').click()
     assert p.locator('.menuLeft button:visible').all_inner_texts()==names
     assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
-    assert p.locator('[data-rule]').count()==12 and not p.locator('[data-archive]').count()
-    p.locator('[data-rule="11"]').click()
-    assert '810개' in p.locator('#archiveBody').inner_text()
-    p.locator('[data-rule="7"]').click()
-    assert '캡틴 지정' in p.locator('#archiveBody').inner_text()
-    p.locator('[data-rule="8"]').click()
+    assert p.locator('[data-rule]').count()==26 and not p.locator('[data-archive]').count()
+    nav=p.locator('.guideLayout nav')
+    assert nav.evaluate('n=>n.scrollWidth>n.clientWidth')
+    def topic(label):
+        button=nav.get_by_role('button',name=label,exact=True)
+        button.click()
+        assert button.get_attribute('aria-pressed')=='true'
+        return p.locator('#archiveBody').inner_text()
+    assert '810개' in topic('성장')
+    assert '0.1%p' in p.locator('#archiveBody').inner_text()
+    assert p.locator('.ruleExample').count()==1
+    assert '캡틴 지정' in topic('캡틴')
+    p.locator('[data-step="1"]').click()
+    assert nav.locator('[aria-pressed=true]').inner_text()=='특수 명령'
     rules=p.locator('#archiveBody').inner_text()
-    assert all(word in rules for word in ['R10','R1','11라운드','전투당 한 번','스틸윙','깡통따기','레보카 옴네르','M00.EXE'])
-    p.locator('[data-rule="4"]').click()
+    assert all(word in rules for word in ['11라운드','전투당 한 번'])
+    rules=topic('세력별 명령')
+    assert all(word in rules for word in ['스틸윙','깡통따기','레보카 옴네르','M00.EXE'])
+    assert '즉시 철수' in topic('철수') and '즉시 철수' not in topic('승리 조건')
+    assert '적중' in topic('타격 판정')
     assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','0%']
     p.locator('#menuShop').click()
     assert p.locator('.packs .packArt').first.locator('img').count()==1

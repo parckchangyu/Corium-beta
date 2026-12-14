@@ -59,9 +59,16 @@ with sync_playwright() as pw:
     page.evaluate("updateHUD()")
     assert page.locator('#left .slotHP').count()==0
     assert page.locator('#left button.filled').first.inner_text().strip()=='미지정'
+    assert page.locator('.strikeRemaining').is_hidden()
+    page.locator('[data-info-elite=stats]').tap()
+    assert page.locator('#elitePopover').is_visible()
+    page.locator('[data-info-elite=passive]').tap()
+    assert page.locator('#elitePopover .passiveRow').first.is_visible()
+    page.locator('.commandName').tap()
+    assert not page.locator('#elitePopover').count()
     for r in range(1,11):
         page.evaluate("r=>{state.round=r;updateHUD()}",r)
-        assert special.is_disabled() and special.locator('.ultimateCount').inner_text()==f'R{11-r}'
+        assert special.is_disabled() and special.locator('i .ultimateCount').inner_text()==str(11-r)
     page.evaluate("state.round=11;updateHUD()")
     assert special.is_enabled() and special.locator('.ultimateCount').is_hidden()
     special.tap()
@@ -113,6 +120,16 @@ with sync_playwright() as pw:
       b.suppressedRound=state.round+1;
       state.pause=true;updateHUD();
     }""")
+    assert page.locator('#left [data-enemy-slot].filled').count()==1
+    assert 'M00.EXE' in page.locator('#left [data-side="0"] .slotReadout').first.inner_text()
+    page.locator('#left [data-enemy-slot].filled').tap()
+    assert page.evaluate('selection===state.captains[3]')
+    page.locator('[data-info-elite=stats]').tap()
+    assert page.locator('#elitePopover').is_visible()
+    page.evaluate('hidePanels();inspectEnemyCarrier()')
+    assert page.locator('.enemyLevel meter').evaluate_all('bars=>bars.map(b=>b.value)')==page.evaluate('state.upgrades[1]')
+    assert not page.locator('#modal [data-up],#modal [data-recruit]').count()
+    page.evaluate('hidePanels()')
     row=page.locator('#left .slotWrap').first
     assert row.locator('button.positive').count()==4
     assert row.locator('button.negative').count()==2
