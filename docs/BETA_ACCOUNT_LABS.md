@@ -1,4 +1,4 @@
-# CORIUM Three.js BETA v1.413
+# CORIUM Three.js BETA v1.414
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
@@ -67,7 +67,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.413 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.414 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 
