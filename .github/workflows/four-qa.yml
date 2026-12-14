@@ -86,6 +86,6 @@ jobs:
       - name: Verify legacy fallback Mercer GLB, existing unit models and original portrait/token pairs
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1313.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
-      - name: Actual WebGL terrain, camera, match and interaction QA
+      - name: Actual WebGL terrain, camera, 80 unit stat rows, match and interaction QA
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-three-beta.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
