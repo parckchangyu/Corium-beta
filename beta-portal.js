@@ -55,7 +55,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return;
-  const build='1.403',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.404',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -254,7 +254,7 @@
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
     cloudReady=true;
-    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),{"orbit":"./corium-orbit.mp4?v=1.403","quay":"./corium-quay.mp4?v=1.403","quarry":"./corium-quarry.mp4?v=1.403","grove":"./corium-grove.mp4?v=1.403","core":"./corium-core.mp4?v=1.403"})}
+    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),{"orbit":"./corium-orbit.mp4?v=1.404","quay":"./corium-quay.mp4?v=1.404","quarry":"./corium-quarry.mp4?v=1.404","grove":"./corium-grove.mp4?v=1.404","core":"./corium-core.mp4?v=1.404"})}
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
   }
@@ -511,7 +511,7 @@
       line.textContent=teamName(id)+' AI　'+teams().filter(t=>list[t]?.n).map(t=>teamName(t)+' 상대 '+list[t].win+'승/'+list[t].n+'판').join(' · ');
       $('labDuels').append(line);
     }
-    $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 단계별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
+    $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 스테이지별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
     if(sim){
       sim.missions.forEach((r,i)=>{
         const el=document.createElement('div');el.textContent='STAGE '+(i+1);

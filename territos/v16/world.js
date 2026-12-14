@@ -63,7 +63,7 @@ const TerritosWorld = (() => {
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
-    const surface=master?masterAPI.surface():TerrainRelief.visualSurface?.(number)||null;
+    const surface=master?masterAPI.surface(number):TerrainRelief.visualSurface?.(number)||null;
     function plane(x,y){
       const u=x-3.5,v=y-3.5;
       return {x:ox+42*scale*(u*(c+s)+v*(s-c)),y:oy+23*scale*(u*(c-s)+v*(c+s))};

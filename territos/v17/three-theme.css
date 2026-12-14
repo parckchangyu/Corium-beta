@@ -1,12 +1,29 @@
 /* Native 3D visual pass. Layout, controls, screen hierarchy and input remain unchanged. */
-#app { background:#112a35; }
+#app { background:#112a35; --hud-width:clamp(316px,43vw,548px); }
 #stage { background:transparent!important; }
 .corium-three-world { display:block; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 :root { --three-edge:#8eadae66; --three-glass:#132630e8; --three-text:#e5ecec; --three-accent:#9de1e0; }
 #hud .score, #fieldLocation, #left, #right, #drawer, #modal {
   color:var(--three-text);
 }
-#hud .score, #fieldLocation { background:linear-gradient(140deg,#102631ee,#162e37c9); border-color:var(--three-edge); }
+/* One soft fade across the horizon keeps the battlefield visible behind the HUD. */
+#fieldLocation{
+  isolation:isolate;display:grid;gap:clamp(4px,1vh,8px);
+  --inset:max(2.5vw,calc(env(safe-area-inset-left) + 12px));
+  --offset:max(3vh,calc(env(safe-area-inset-top) + 10px));
+  left:var(--inset);top:var(--offset);
+  container-type:inline-size;width:calc((100% - var(--hud-width)) / 2 - var(--inset) - 8px);
+  line-height:1.18;word-break:keep-all;
+}
+#fieldLocation::before{
+  content:"";position:absolute;pointer-events:none;z-index:-1;
+  top:calc(-1 * var(--offset));left:calc(-1 * var(--inset));width:100vw;
+  height:calc(clamp(80px,21vh,142px) + env(safe-area-inset-top));
+  background:linear-gradient(to bottom,#05121f9e,#05121f63 44%,transparent);
+}
+#fieldLocation :is(#fieldName,#regionStatus){margin:0;text-wrap:balance}
+#fieldLocation,#hud .score,#hud .oreRead{text-shadow:0 1px 2px #03111eef,0 1px 6px #00111ece}
+#hud .hullRead{color:#deebed}
 #app button:not(.bare) { border-color:#7fa1aa69; }
 #app button:focus-visible { outline:2px solid #92edf2;outline-offset:2px; }
 #app button[aria-pressed="true"] { border-color:#9bd9d9; }
@@ -14,7 +31,7 @@
 #terrainGrainTools { display:none!important; }
 
 /* Economy and clock. A numeric countdown only describes guaranteed time. */
-#app #hud{width:clamp(316px,43vw,548px);gap:clamp(5px,1vw,12px);grid-template-columns:1fr clamp(94px,12vw,128px) 1fr}
+#app #hud{width:var(--hud-width);gap:clamp(5px,1vw,12px);grid-template-columns:1fr clamp(94px,12vw,128px) 1fr}
 #hud .oreRead{align-items:center;gap:3px}
 .oreRead .oreGoal{font:600 clamp(10px,1.12vw,14px)/1 var(--mono);color:#d7dedc}
 #hud .oreRead .resourceGem{margin-left:1px}
@@ -32,7 +49,9 @@
 #menuPanel .reportNote{color:#daf593;font-size:clamp(11px,1.1vw,14px);line-height:1.4;margin:2px 0 7px}
 .reportRoutes .secondary{border-radius:3px;font-weight:650}
 @media(max-width:760px){
-  #app #hud{width:clamp(282px,47vw,332px);gap:4px;grid-template-columns:1fr 86px 1fr}
+  #fieldLocation #fieldName{font-size:clamp(11px,1.85vw,14px)}
+  #app{--hud-width:clamp(282px,47vw,332px)}
+  #app #hud{gap:4px;grid-template-columns:1fr 86px 1fr}
   #hud .score .oreRead b{font-size:15px}
   #hud .oreRead .resourceGem{display:none}
   #app #phaseLabel{font-size:9px;letter-spacing:0}
@@ -42,7 +61,11 @@
 }
 @media(max-width:590px){
   #fieldLocation .overline{display:none}
-  #fieldLocation #fieldName{max-width:19vw;font-size:11px}
+  #fieldLocation{gap:3px}
+}
+@container (max-width:134px){
+  #fieldLocation .overline{display:none}
+  #fieldLocation #fieldName{font-size:11px;letter-spacing:-.025em}
 }
 
 /* Mining capacity and assignment guidance. */
