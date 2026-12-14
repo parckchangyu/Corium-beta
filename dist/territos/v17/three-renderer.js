@@ -858,11 +858,12 @@ globalThis.CoriumThree=(()=>{
       const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
       const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45)+(troop?0:.05)
         &&(troop||!strike||u.strike.at<u.windup.at);
-      let aim=windup?{x:u.windup.tx,y:u.windup.ty}:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      const preparation=windup?{x:u.windup.tx,y:u.windup.ty}:null;
+      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
       // Aim only at the active cast/release. Never expose a hidden mine's target.
       if(!troop&&!e.reduced){
         const pending=current.castQueue?.findLast(c=>c.unit===u&&c.at>=time);
-        const recent=current.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.caster!=null&&c.caster===u.deployment&&c.at<=time&&time-c.at<.32);
+        const recent=current.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.caster!=null&&c.caster===u.deployment&&c.at<=time&&time-c.at<.32&&(!strike||c.at>=u.strike.at));
         const target=pending?.id==='SB02'&&u.side?null:pending?.target??recent;
         if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
@@ -878,6 +879,19 @@ globalThis.CoriumThree=(()=>{
         const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
+      // Turn during the plant. Keep a single origin for the whole cue, even
+      // on repeated draws of a paused frame. Never delay contact or a cast.
+      if(fieldElite&&!launch&&!p.moving&&!e.reduced&&windup&&aim===preparation&&row.faced&&
+         Number.isFinite(row.lastYaw)&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){
+        const w=u.windup;
+        if(row.pivotAt!==w.at){row.pivotAt=w.at;row.pivotFrom=row.lastYaw}
+        const span=Math.min(.15,.78*Math.max(.001,w.duration??.18));
+        const progress=(time-w.at)/span;
+        if(progress<1){
+          const arc=row.g.rotation.y-row.pivotFrom;
+          row.g.rotation.y=row.pivotFrom+Math.atan2(Math.sin(arc),Math.cos(arc))*smooth(progress);
+        }
+      }else row.pivotAt=null;
       // Turn the chassis through the shortest arc during a change of
       // course. Contact, cast and spawn heading stay frame-accurate.
       if(!e.reduced&&p.moving&&!strike&&!windup&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
