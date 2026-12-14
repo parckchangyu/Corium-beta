@@ -802,7 +802,7 @@ globalThis.CoriumThree=(()=>{
       if(!row){
         row=actorModel(u,faction);
         // Scale once, at the feet, for both rigged crew and the Monarch shuttle.
-        if(troop){row.scale*=.70;row.g.scale.multiplyScalar(.70)}
+        if(troop){row.g.userData.trooper=true;row.scale*=.70;row.g.scale.multiplyScalar(.70)}
         i.actorsByUnit.set(u,row);i.actors.add(row.g);
       }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
@@ -1331,12 +1331,52 @@ globalThis.CoriumThree=(()=>{
   const miniatureStyle=Object.freeze({
     ratio:dpr=>Math.min(dpr,.96),
     bands:20, strength:.44,
-    get shader(){
-      return `float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
-        float band=floor(lum*${this.bands}.0+0.5)/${this.bands}.0;
-        gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*${this.strength}),0.0,1.0);`;
-    }
+    get shader(){return luminanceShader(this)}
   });
+  function luminanceShader(style){
+      return `float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
+        float band=floor(lum*${style.bands}.0+0.5)/${style.bands}.0;
+        gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*${style.strength}),0.0,1.0);`;
+  }
+  // Small crew share the same lighting but use a finer grid on dense displays.
+  // Only the crew use this extra color/depth target. The base pass still owns
+  // the terrain and the elite selection mask.
+  const crewStyle=Object.freeze({
+    ratio:dpr=>Math.min(dpr,1.44),bands:24,strength:.32,
+    get shader(){return luminanceShader(this)}
+  });
+  function drawCrew(i,pp,w,h,ratio){
+    const renderer=i.renderer,width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio));
+    if(!pp.crew){
+      const target=new T.WebGLRenderTarget(width,height,{type:pp.target.texture.type,
+        minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
+      target.depthTexture=new T.DepthTexture(width,height,T.UnsignedIntType);
+      target.depthTexture.minFilter=target.depthTexture.magFilter=T.NearestFilter;
+      const material=new T.ShaderMaterial({
+        transparent:true,depthTest:true,depthWrite:true,depthFunc:T.LessEqualDepth,
+        uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture}},
+        vertexShader:pp.material.vertexShader,
+        fragmentShader:`varying vec2 vUv;
+          uniform sampler2D colorMap,depthMap;
+          void main(){
+            vec4 c=texture2D(colorMap,vUv);
+            if(c.a<0.01)discard;
+            gl_FragDepth=texture2D(depthMap,vUv).r;
+            gl_FragColor=vec4(c.rgb/c.a,c.a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            ${crewStyle.shader}
+          }`
+      });
+      const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
+      quad.frustumCulled=false;scene.add(quad);pp.crew={target,material,scene};
+    }
+    const {target,scene}=pp.crew;
+    target.setSize(width,height);
+    renderer.setRenderTarget(target);renderer.clear(true,true,true);
+    renderer.render(i.scene,i.camera);
+    renderer.setRenderTarget(null);renderer.render(scene,pp.camera);
+  }
   // Use the resolved landscape color only. Keep depth, tactical picking,
   // the miniature layer, effects and the full-resolution HUD untouched.
   function landscapePass(i,pp){
@@ -1438,6 +1478,22 @@ globalThis.CoriumThree=(()=>{
     const original={background:scene.background,override:scene.overrideMaterial,target:r.getRenderTarget(),autoClear:r.autoClear,clear:r.getClearColor(new T.Color()),alpha:r.getClearAlpha(),visible:groups.map(g=>g.visible)};
     const visibility=(a,b,c,d)=>{[a,b,c,d].forEach((v,j)=>groups[j].visible=original.visible[j]&&v)};
     const hidden=[];
+    // Keep the ground shadows on the original terrain depth grid. Drawing a
+    // transparent shadow with a resampled depth produces horizontal stripes.
+    function crewVisibility(fine){
+      for(const group of i.actors.children){
+        if(!group.visible)continue;
+        if(!group.userData.trooper){
+          if(fine){hidden.push(group);group.visible=false}
+          continue;
+        }
+        for(const part of group.children){
+          if(!part.visible)continue;
+          const shadow=!!(part.isMesh&&part.material?.transparent&&!part.material.depthWrite);
+          if(shadow===fine){hidden.push(part);part.visible=false}
+        }
+      }
+    }
     function opaqueOnly(group){
       group.traverseVisible(o=>{
         if(o.isLine||o.isPoints||o.isSprite||o.isMesh&&(Array.isArray(o.material)?o.material:[o.material]).some(m=>!m||m.transparent||m.depthWrite===false||m.depthTest===false)){
@@ -1456,7 +1512,12 @@ globalThis.CoriumThree=(()=>{
       opaqueOnly(i.ground);opaqueOnly(i.props);scene.overrideMaterial=pp.depthOnly;
       r.render(scene,cam);restoreHidden();scene.overrideMaterial=original.override;
       visibility(false,false,true,false);
-      r.render(scene,cam);
+      // Leave low-resolution mode on the inexpensive shared pass.
+      const crewRatio=crewStyle.ratio(i.ratio);
+      const refine=crewRatio>1&&i.actors.children.some(o=>o.visible&&o.userData.trooper);
+      pp.crewRatio=refine?crewRatio:ratio;
+      if(refine)crewVisibility(false);
+      r.render(scene,cam);restoreHidden();
       const chosen=[...i.actorsByUnit.values()].find(row=>row.selected&&row.g.visible);
       pp.material.uniforms.selectionEnabled.value=chosen?1:0;pp.outlined=0;
       if(chosen||!pp.maskReady){
@@ -1473,6 +1534,10 @@ globalThis.CoriumThree=(()=>{
       // AlwaysDepth writes sampled miniature depth only where its alpha is
       // nonzero. Thus the following effects respect actor and terrain depth.
       r.render(pp.composite,pp.camera);
+      if(refine){
+        crewVisibility(true);
+        drawCrew(i,pp,w,h,crewRatio);restoreHidden();
+      }
       visibility(false,false,false,true);
       r.render(scene,cam);pp.frames++;
     }finally{
@@ -1482,6 +1547,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
+    p.crew?.target.dispose();p.crew?.material.dispose();
     p.landscape?.texture.dispose();p.landscape?.material.dispose();
     p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
@@ -1596,6 +1662,7 @@ globalThis.CoriumThree=(()=>{
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
     const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:miniatureStyle.bands,strength:miniatureStyle.strength,
+      trooperRatio:p.crewRatio,
       landscape:p.landscape?{block:2,strength:p.landscape.material.uniforms.mixAmount.value}:null,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){

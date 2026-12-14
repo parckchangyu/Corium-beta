@@ -6,6 +6,10 @@ const CaptainHUD=(()=>{
   function effects(u,out){
     if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
+    // The speed bonus is a faction passive, outside SeasonActives.current().
+    const inherited=u.faction==='monarch'?Succession.speed(u):0;
+    if(inherited>0)out.push({id:'succession',name:'계승',icon:'speed',
+      detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
     if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'crown',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
     if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:'crown',detail:'액션 시작 시 발동'});
