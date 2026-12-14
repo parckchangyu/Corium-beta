@@ -47,7 +47,6 @@ const TerritosWorld = (() => {
     let rotation=(4-scene.site[0])%4;
     const reduced=!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion;
     if(!showcase&&leg&&age>=0&&age<1.2&&!reduced)rotation=-leg.from-leg.delta*ease((age-.07)/1.08);
-    const impulse=(!showcase&&!reduced&&typeof SignatureFX!=='undefined')?SignatureFX.camera(scene,time):{x:0,y:0};
     const sequence=!showcase&&typeof BattleCinema!=='undefined'&&BattleCinema.at(scene);
     const zoom=showcase?1:presentationZoom(fit,cam.zoom,sequence,reduced);
     const scale=fit.scale*zoom;
@@ -58,7 +57,7 @@ const TerritosWorld = (() => {
     // Keep the wide launch framing, then settle on a centered battlefield.
     // Rendering, units and tactical picking all share this projection.
     const center=presentationCenter(fit,sequence,reduced);
-    const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
+    const ox=snap(center.x+(showcase?0:cam.dx)),oy=snap(center.y+(showcase?0:cam.dy));
     const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumCoastalMaster;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);

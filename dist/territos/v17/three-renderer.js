@@ -1185,28 +1185,8 @@ globalThis.CoriumThree=(()=>{
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,focus:globalThis.CoriumDirection?.frame(current)?.lead,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
-    // Catch light on the actor's moving gauntlet before contact. Never
-    // sketch the order, aim line or a target that has not been revealed.
-    if(!e.reduced&&paint.particles&&current.phase==='action'){
-      for(const u of current.captains){
-        const row=i.actorsByUnit.get(u),wind=u.windup;
-        if(!wind||!u.live||!row?.g.visible||row.g.userData.unitArt?.motionPolish?.phase!=='windup')continue;
-        const q=(time-wind.at)/(wind.duration||.18);
-        if(q<.15||q>1)continue;
-        const rig=row.external?.polish,bone=rig?.nodes.get('right_hand');
-        if(!bone)continue;
-        const p=bone.getWorldPosition(new T.Vector3()),a=Math.sin(Math.PI*(q-.15)/.85);
-        const tint=tone(u.side),yaw=row.g.rotation.y;
-        const slice=f=>{
-          const d=(f-.5)*a;
-          return p.clone().add(new T.Vector3(Math.cos(yaw)*d*.35,d*.19,-Math.sin(yaw)*d*.35));
-        };
-        paint.ribbon(slice,.037*a,tint,.86*a);
-        spark(i,p,tint,.053*a,.78*a);
-      }
-    }
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
       // Shots lose one fixed step of life in their birth tick. Interpolate
@@ -1474,42 +1454,15 @@ globalThis.CoriumThree=(()=>{
     if(!pass){
       const material=new T.ShaderMaterial({
         depthTest:false,depthWrite:false,toneMapped:false,transparent:true,
-        uniforms:{art:{value:null},mixAmount:{value:0},
-          stage:{value:new T.Vector4()},keyLight:{value:new T.Vector4()},fillLight:{value:new T.Vector4()}},
+        uniforms:{art:{value:null},mixAmount:{value:0}},
         vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`uniform sampler2D art;
           uniform float mixAmount;
-          uniform vec4 stage,keyLight,fillLight;
-          vec3 pool(vec2 uv,vec4 source){
-            // A soft pool on the projected ground, plus a smaller contact bounce.
-            vec2 delta=(uv-source.xy)*vec2(1.,1.46)*stage.xy;
-            float r=dot(delta,delta);
-            return vec3(1.-smoothstep(.04,1.,r),max(0.,source.z)*max(0.,1.-r*5.5),source.w);
-          }
-          vec3 bounce(vec3 l){
-            vec3 color=l.z<-.5?vec3(.28,.79,.94):(l.z>1.5?vec3(1.,.18,.43):vec3(1.,.55,.17));
-            return l.y*l.y*color;
-          }
           void main(){
             // Nearest sample per 2x2 block, mixed over the original artwork.
             ivec2 p=ivec2(gl_FragCoord.xy)/2*2;
             vec3 tile=texelFetch(art,p,0).rgb;
-            if(stage.z<.002){
-              gl_FragColor=vec4(tile,mixAmount);
-              return;
-            }
-            ivec2 here=ivec2(gl_FragCoord.xy);
-            vec3 artColor=mix(texelFetch(art,here,0).rgb,tile,mixAmount);
-            vec2 uv=gl_FragCoord.xy/vec2(textureSize(art,0));
-            vec3 lead=pool(uv,keyLight),other=pool(uv,fillLight);
-            float focus=max(lead.x,other.x*.95);
-            float edge=smoothstep(.175,.64,length((uv-.5)*vec2(1.,.85)));
-            float cool=stage.z*(.27*(1.-focus)+edge*.11);
-            // Preserve material color and readable mine seats outside the fight.
-            artColor*=vec3(1.)-cool*vec3(1.08,.86,.56);
-            artColor+=vec3(.026,.02,.01)*focus*stage.z;
-            artColor+=max(bounce(lead),bounce(other))*.46;
-            gl_FragColor=vec4(artColor,1.0);
+            gl_FragColor=vec4(tile,mixAmount);
           }`
       });
       const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
@@ -1522,17 +1475,6 @@ globalThis.CoriumThree=(()=>{
     }
     // A 2x2 block covers more of the world on lower-density displays.
     pass.material.uniforms.mixAmount.value=.16*Math.min(2,i.ratio);
-    const uniforms=pass.material.uniforms;
-    const focus=i.e.reduced?null:globalThis.CoriumDirection?.lighting?.(i.current);
-    const width=i.w,height=i.h,unit=Math.max(height*.36,Math.min(height*.59,158*i.e.scale));
-    uniforms.stage.value.set(width/unit,height/unit,focus?.energy||0,0);
-    function light(v,data){
-      if(!data){v.set(-10,-10,0,0);return}
-      const p=i.e.point(data.x,data.y);
-      v.set(p.x/width,1-(p.y-12*i.e.scale)/height,data.light,data.color);
-    }
-    light(uniforms.keyLight.value,focus?.lead);
-    light(uniforms.fillLight.value,focus?.second);
     i.renderer.copyFramebufferToTexture(pass.texture);
     i.renderer.render(pass.scene,pp.camera);
   }

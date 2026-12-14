@@ -134,10 +134,6 @@ await patch('index.html',s=>{
   return s;
 });
 await patch('territos/v16/world.js',s=>{
-  s=one(s,'    const fit=camera(w,h,showcase),leg=', [
-    '    if(!showcase&&globalThis.CoriumDirection)cam=CoriumDirection.view(scene,cam,camera(w,h).defaultZoom);',
-    '    const fit=camera(w,h,showcase),leg='].join('\n'));
-  s=one(s,'const impulse=(!showcase&&!reduced&&','const impulse=(scene.phase!=="action"&&!showcase&&!reduced&&');
   s=one(s,'masterAPI=globalThis.CoriumCoastalMaster;','masterAPI=globalThis.CoriumThree?.surfaceAPI;');
   s=one(s,'master?masterAPI.surface():','master?masterAPI.surface(number):');
   // Manual yaw is relative to the moving carrier. Projection, inverse picking
@@ -162,7 +158,7 @@ await patch('territos/v16/world.js',s=>{
     '    if(!(w>1&&h>1))return;',
     '    const ratio=resolution??1;',
     '    const presentation=!showcase&&scene?globalThis.PresentationBridge?.sync(scene,number):null;',
-    '    if(!showcase&&scene)globalThis.CoriumDirection?.advance(scene,time,cam,w,h,!!globalThis.CoriumFieldBusy?.(),!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion,typeof BattleCinema!=="undefined"&&!!BattleCinema.at(scene));',
+    '    if(!showcase&&scene)globalThis.CoriumDirection?.advance(scene,time,!!motionPreference?.matches||!!globalThis.CORIUM_VIEW?.reduceMotion,typeof BattleCinema!=="undefined"&&!!BattleCinema.at(scene));',
     '    paintWorld(input,w,h,scene,number,cam,time,showcase,presentation,ratio);',
     '  }',''
   ].join('\n'));

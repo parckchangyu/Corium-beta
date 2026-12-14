@@ -63,10 +63,18 @@ try:
               state.castQueue=[];state.damageCues.clear();shots.length=0;state.mines=[[4,4],[2,5],[5,2]];state.formationDirty=true;
               state.tacticalStats=null;CaptainOrders.init();for(const u of state.captains)u.entryAt=0;
               paintFixture();
+              window.gridSnapshot=()=>{
+                const view=viewEnv();
+                return Array.from({length:64},(_,n)=>{
+                  const p=view.gridPoint(n%8,n>>3),cell=view.pick(p.x,p.y);
+                  if(cell?.x!==n%8||cell?.y!==(n>>3))throw Error('Tile mismatch '+n);
+                  return [p.x,p.y];
+                });
+              };
             }""",[house,id,i])
             page.wait_for_function("paintFixture().length===2",polling=240,timeout=35000)
             r=page.evaluate("""()=>{
-              state.pause=false;const ok=CaptainOrders.issue(state.captains[0],{x:4,y:3});
+              window.baseline=gridSnapshot();state.pause=false;const ok=CaptainOrders.issue(state.captains[0],{x:4,y:3});
               state.pause=true;window.release=state.elapsed;
               return {ok,cue:state.ultimateCues[0],id:state.captains[0].id}
             }""")
@@ -76,6 +84,7 @@ try:
                 d=page.evaluate("""t=>{
                   state.elapsed=release+t; CaptainOrders.tick();
                   const a=paintFixture();
+                  if(JSON.stringify(gridSnapshot())!==JSON.stringify(baseline))throw Error('Captain order moved grid');
                   return {parts:CoriumThree.state().skillObjects,actors:a.map(w=>[w.side,w.motion,w.motionPolish?.accent]),amt:state.corium[1]}
                 }""",t)
                 print(id,t,d,flush=True)
@@ -91,23 +100,16 @@ try:
                 if house=='union' and t==1.66:
                     assert d['parts'].get('escort')==2
                     check=page.evaluate("""()=>{
-                      const prev=viewEnv(),before=prev.gridPoint(2,4);
                       const active=pointer.active;
-                      pointer.active=true;
-                      state.elapsed+=.035;paintFixture();
-                      const view=viewEnv(),after=view.gridPoint(2,4);
-                      let count=0;
-                      for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-                        const v=view.gridPoint(x,y),cell=view.pick(v.x,v.y);
-                        if(cell?.x===x&&cell?.y===y)count++;
-                      }
-                      pointer.active=active;
-                      const dir=CoriumDirection.frame(state);
-                      return {count,locked:dir.lock,scale:dir.scale,
-                        held:prev.scale===view.scale&&before.x===after.x&&before.y===after.y}
+                      try{
+                        pointer.active=true;
+                        state.elapsed+=.035;paintFixture();
+                        const after=gridSnapshot();
+                        return {count:after.length,held:JSON.stringify(after)===JSON.stringify(baseline)};
+                      } finally {pointer.active=active}
                     }""")
                     print('Camera',check,flush=True)
-                    assert check['count']==64 and check['locked'] and check['held'] and check['scale']>1
+                    assert check['count']==64 and check['held']
                 if house=='monarch':
                     assert d['parts'].get('vane')==6
                 if house=='astra' and t==.25:

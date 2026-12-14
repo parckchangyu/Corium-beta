@@ -30,22 +30,18 @@ const SignatureFX=(()=>{
   define('SB02','#e5a554','#fff2ad',.55,1.05,[.27,-.35,.34,-.48,.89],[.11,.58,-.34,.48,.63]);
   define('SA01','#be8ddf','#bcffd5',.71,.98,[.21,.52,-.54,.58,.36],[-.32,-.66,.62,-.72,.42]);
   define('SA02','#70d9c4','#e6c8ff',.68,1.05,[-.18,-.76,.31,.60,.42],[.17,.58,-.49,-.74,.29]);
-  // Base art scale, camera recoil in CSS pixels, decay in seconds, field magnification.
+  // Base art scale and field magnification.
   // Tile footprints and travel endpoints stay in projected world coordinates.
   const direction={
-    C01:[1.85,3.2,.23,1.85], C02:[1.75,3.8,.32,1.9], C03:[1.55,0,0,2.15], C04:[1.65,1.8,.19,1.9],
-    C05:[1.70,0,0,2], C06:[1.65,0,0,1.85], C07:[1.75,0,0,1.9], C08:[1.65,0,0,2.1], C09:[1,0,0,2.25],
-    FU01:[2.15,0,0,1.85], FU02:[2.05,0,0,1.9], FB01:[2.12,1.8,.21,1.85], FB02:[2.55,4.7,.35,1.8],
-    FA01:[2.18,0,0,1.75], FA02:[2.35,3.6,.34,1.75], SU01:[3.1,6.2,.44,1.55], SU02:[2.52,0,0,1.65],
-    SB01:[2.60,2.2,.24,1.8], SB02:[2.63,4.2,.32,1.85], SA01:[2.55,0,0,1.85], SA02:[2.58,3.5,.29,1.7]
+    C01:[1.85,1.85], C02:[1.75,1.9], C03:[1.55,2.15], C04:[1.65,1.9],
+    C05:[1.70,2], C06:[1.65,1.85], C07:[1.75,1.9], C08:[1.65,2.1], C09:[1,2.25],
+    FU01:[2.15,1.85], FU02:[2.05,1.9], FB01:[2.12,1.85], FB02:[2.55,1.8],
+    FA01:[2.18,1.75], FA02:[2.35,1.75], SU01:[3.1,1.55], SU02:[2.52,1.65],
+    SB01:[2.60,1.8], SB02:[2.63,1.85], SA01:[2.55,1.85], SA02:[2.58,1.7]
   };
   function magnification(e,id){
     if(e.reduced)return 1;
-    return Math.min(direction[id][3],e.preview?1.5:Infinity);
-  }
-  function peak(item){
-    if(['SU01','FB02','SB02','C02'].includes(item.id))return item.phase==='impact';
-    return item.phase==='release';
+    return Math.min(direction[id][1],e.preview?1.5:Infinity);
   }
   const scenes=new WeakMap(),poses=new WeakMap(),states=new WeakMap(),receipts=new WeakMap();
   const root='./territos/v17/vfx/';
@@ -433,24 +429,6 @@ const SignatureFX=(()=>{
   function drawEvents(g,e,scene,time){
     if(globalThis.CoriumPixi?.isRecording(g)&&globalThis.CoriumPixi.drawVfx(g,'skills',e,visualEvents(scene,time),time))return;
     const events=scenes.get(scene)?.effects||[];
-    let key,energy=0;
-    for(const event of events){
-      const age=time-event.at;if(!peak(event)||age<0||age>=event.life)continue;
-      const score=(1-age/event.life)**2*event.rank;
-      if(score>energy){key=event;energy=score}
-    }
-    if(key&&energy>.12){
-      const radius=1.1+key.rank*.58,ink=profiles.get(key.id).ink;
-      const reflect=(x,y,height)=>{
-        const strength=1-Math.hypot(x-key.cue.x,y-key.cue.y)/radius;
-        if(strength<=0)return;
-        const q=e.point(x,y);
-        light(g,q.x,q.y-height*e.scale,16*e.scale,ink,Math.min(e.reduced?.13:.42,strength*energy*.29));
-      };
-      for(const u of scene.captains)if(u.live)reflect(u.x,u.y,21);
-      for(const [x,y] of scene.mines||[])reflect(x,y,32);
-      for(const [x,y] of scene.obstacles||[])reflect(x,y,12);
-    }
     for(const item of events)drawEvent(g,e,item,time);
   }
   function field(g,e,scene,time,objects){
@@ -464,16 +442,6 @@ const SignatureFX=(()=>{
       }
       return;
     }
-    const events=scenes.get(scene)?.effects||[];
-    let dim=0;
-    for(const z of scene.zones||[])if(z.effect==='orbital')dim=Math.max(dim,.14*clamp(1-(z.until-time)/z.s.duration));
-    for(const ev of events){
-      const age=time-ev.at;if(!peak(ev)||age<0||age>=ev.life)continue;
-      const at=e.point(ev.cue.x,ev.cue.y),k=(1-age/ev.life)**2,p=profiles.get(ev.id);
-      if(ev.id==='SU01')dim=Math.max(dim,.23*k);
-      light(g,at.x,at.y,(27+direction[ev.id][0]*19)*Math.sqrt(magnification(e,ev.id))*e.scale,p.ink,k*(e.reduced?.19:.54));
-    }
-    if(dim&&!e.reduced){g.save();g.fillStyle='rgba(8,18,35,'+dim+')';g.fillRect(0,0,g.canvas.width,g.canvas.height);g.restore()}
     for(const event of scenes.get(scene)?.effects||[]){
       const age=time-event.at;if(!event.cells||age<0||age>=.32)continue;
       g.save();g.globalAlpha*=.52*(1-age/.32);const ink=profiles.get(event.id).ink;
@@ -555,17 +523,6 @@ const SignatureFX=(()=>{
     const at=transfers.get(u);if(at==null||e.reduced)return 1;
     const k=clamp((time-at)/.28);return 1-.77*Math.sin(k*Math.PI);
   }
-  function camera(scene,time){
-    let amplitude=0,age=0;
-    for(const item of scenes.get(scene)?.effects||[]){
-      if(!peak(item))continue;
-      const [,power,span]=direction[item.id],dt=time-item.at;
-      if(!power||dt<0||dt>=span)continue;
-      const strength=power*(1-dt/span)**1.6;
-      if(strength>amplitude){amplitude=strength;age=dt}
-    }
-    return {x:amplitude*Math.sin(age*97),y:amplitude*Math.sin(age*133)*.7};
-  }
   const transfers=new WeakMap(),recoils=new WeakMap();
-  return {ready,observe,applied,clock,response,heal,directHit,endZone,pose,opacity,field,drawEvents,statusArt,camera};
+  return {ready,observe,applied,clock,response,heal,directHit,endZone,pose,opacity,field,drawEvents,statusArt};
 })();

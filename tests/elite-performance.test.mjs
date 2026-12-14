@@ -130,7 +130,7 @@ test('passives draw bounded accents and leave no trails after expiry or in reduc
    assert.equal(JSON.parse(trace(draw(.19),{reduced:true})).length,1);
  }
 });
-test('Four houses use different follow-through geometry and keep prediction contrast off center',()=>{
+test('Four houses use different follow-through geometry and give the same strike equal opacity everywhere',()=>{
  const shot={x:0,y:0,tx:1,ty:0,kind:'근접',result:'hit'};
  const render=(eliteId,where,kind='hit')=>JSON.parse(trace(p=>drawStrike(
    Object.freeze({...shot,eliteId,result:kind}),.18,null,p),{focus:where,receipts:true}));
@@ -142,6 +142,6 @@ test('Four houses use different follow-through geometry and keep prediction cont
  for(const k of ['x','y','z'])assert.ok(Math.abs(leaf[1][4][k]-leaf[2][4][k])<1e-9);
  assert.notDeepEqual(leaf[1][2],leaf[2][2]);
  for(const k of ['x','y','z'])assert.ok(Math.abs(crown[1][4][k]-crown[2][0][k])<1e-9);
- assert.ok(render('A01',distant)[0].at(-2)<leaf[0].at(-2));
+ assert.deepEqual(render('A01',distant),leaf);
  assert.deepEqual(render('M01',close,'predicted'),render('M01',distant,'predicted'));
 });

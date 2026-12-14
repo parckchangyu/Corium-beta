@@ -39,13 +39,11 @@ test('Crew offsets vanish at tile boundaries, share neither positions nor orders
  assert.deepEqual(marks,['veil','rock','leafChip','cinderChip']);
  assert.equal(wake({...a,mode:'mining'},p,.25,1,null),false);
 });
-test('Wide engagements relax before command and do not move the view under a finger',()=>{
- const d=globalThis.CoriumDirection,cam={},s={phase:'action',round:1,site:[0,2],captains:[1,6].map(x=>({live:true,x,y:x,impact:{at:1,result:'predicted'}}))};
- for(let i=0;i<=10;i++){s.left=2-i/20;d.advance(s,1+i/50,cam,844,390)}
+test('Wide engagements drive only music pressure and release it before command',()=>{
+ const d=globalThis.CoriumDirection,s={phase:'action',round:1,site:[0,2],captains:[1,6].map(x=>({live:true,x,y:x,impact:{at:1,result:'predicted'}}))};
+ for(let i=0;i<=10;i++){s.left=2-i/20;d.advance(s,1+i/50,false,false)}
  const state=d.frame(s);
- assert.ok(state.spread>.8&&state.decay>0);
- const frozen=d.view(s,cam,1);
- d.advance(s,1.32,cam,844,390,true);assert.deepEqual(d.view(s,cam,1),frozen);
- for(let i=0;i<=30;i++){s.left=1-i/30;d.advance(s,1.4+i/30,cam,844,390)}
- assert.equal(state.release,0);assert.ok(state.scale<1.002);
+ assert.ok(state.heat>0&&state.decay>0);
+ for(let i=0;i<=30;i++){s.left=1-i/30;d.advance(s,1.4+i/30,false,false)}
+ assert.equal(state.release,0);assert.equal(state.scale,undefined);
 });

@@ -86,7 +86,7 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 const wakes={
  U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
 };
-export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,particles,reduced,receipts,focus}){
+export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,particles,reduced,receipts}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
  const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
@@ -96,9 +96,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
  const {arc,rise,style,carry}=score;
  const faction=sh.eliteId[0],[ink,core]=wakes[faction];
  const key=sh.result==='predicted'||sh.result==='intercept';
- const distance=focus?Math.hypot(focus.x-sh.tx,focus.y-sh.ty):0;
- const prominence=key?1:1-.34*clamp((distance-1.3)/2.8);
- const ribbon=(path,w,col,o,white=key?1:core)=>strip(path,w,col,o*prominence,white);
+ const ribbon=(path,w,col,o,white=key?1:core)=>strip(path,w,col,o,white);
  const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;
  const scale=(heavy?1.27:sh.result==='intercept'?.54:sh.result==='graze'?.71:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
  const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant%2?-1:1;

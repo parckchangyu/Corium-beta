@@ -1,3 +1,5 @@
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import '../dist/territos/v17/action-direction.js';
@@ -7,56 +9,58 @@ const camera=()=>({dx:0,dy:0,zoom:null});
 const scene=()=>({phase:'action',winner:null,round:4,captains:[],site:[0,2],left:8});
 const flare=(x,y,at=1,result='hit')=>({x,y,live:true,impact:{sx:x,sy:y+1,at,result}});
 const shot=()=>({at:0,faction:'union',tiles:[{x:4,y:3},{x:3,y:4},{x:5,y:4}]});
-const sample=(s,t,c,lock=false,reduce=false,cinema=false)=>{
- director.advance(s,t,c,844,390,lock,reduce,cinema);
- return director.view(s,c,1.42);
-};
+const world=vm.runInNewContext(readFileSync(new URL('../dist/territos/v16/world.js',import.meta.url),'utf8')+';TerritosWorld',{
+ TerrainRelief:{forStage:()=>({height:()=>0,max:0})},
+ SignatureFX:{camera:()=>{throw Error('skill displaced board')}}
+});
+function sample(s,t,c){
+ director.advance(s,t,false,false);
+ const e=world.envFor(844,390,s,1,false,c,t);
+ return Array.from({length:64},(_,n)=>{
+   const x=n%8,y=n>>3,p=e.gridPoint(x,y),cell=e.pickGrid(p.x,p.y);
+   assert.equal(cell.x,x);assert.equal(cell.y,y);
+   return [p.x,p.y];
+ });
+}
 test('No hidden trap, unissued plan, pending impact, or standing target attracts attention',()=>{
  const s=scene();
  s.captains.push({...flare(3,3,12),order:{to:{x:2,y:1}}});
  s.skillCues=[{id:'SB02',effect:'trap',side:1,at:1,phase:'release',x:3,y:3}];
- assert.deepEqual(director.read(s,1.1),{lead:undefined,second:undefined,peak:0,incoming:0});
+ assert.deepEqual(director.read(s,1.1),{rank:0,peak:0,incoming:0});
  s.ultimateCues=[shot()];
  assert.equal(director.read(s,1.98).peak,0);
  assert.ok(director.read(s,2.05).peak>.94);
- assert.ok(!director.read(s,2.95).lead);
+ assert.ok(!director.read(s,2.95).rank);
 });
-test('Simultaneous exchanges preserve both subjects. A critical hit overrides a minor exchange.',()=>{
+test('Music responds to simultaneous impacts independently of iteration order or target coordinates',()=>{
  const s=scene();
  s.captains=[flare(1,1),flare(6,5,1,'predicted'),flare(5,5)];
- const {lead,second}=director.read(s,1.05);
- assert.equal(lead.kind,'critical');assert.equal(lead.x,6);assert.equal(second.x,1);
- s.captains.reverse();assert.deepEqual(director.read(s,1.05).lead,lead);
+ const cue=director.read(s,1.05);
+ assert.ok(cue.rank>1.5&&cue.peak>.8);
+ s.captains.reverse();assert.deepEqual(director.read(s,1.05),cue);
+ assert.deepEqual(Object.keys(cue).sort(),['incoming','peak','rank']);
 });
-test('Automatic framing is bounded and freezes while aiming. Projection reads are side-effect free.',()=>{
- const c=Object.freeze(camera()),s=Object.freeze({...scene(),ultimateCues:[shot()]});
- const before=JSON.stringify(s);
- let frame;
- for(let i=0;i<=55;i++){
-   frame=sample(s,i/30,c);
-   assert.ok((frame.zoom||1.42)<=1.42*1.121);
-   assert.ok(Math.abs(frame.dx)<=32&&Math.abs(frame.dy)<20);
- }
- assert.ok(frame.zoom>1.48);
- for(let i=56;i<78;i++){
-   const held=sample(s,i/30,c,true);
-   assert.deepEqual(held,frame);
-   assert.deepEqual(director.view(s,c,1.42),frame);
- }
+test('All 64 tile centers remain fixed across windup, impact, elimination and Steelwing',()=>{
+ const c=Object.freeze(camera()),s=Object.freeze({...scene(),ultimateCues:[shot()],
+    fallen:[{id:'A05',x:3,y:4,at:1.14}],captains:[flare(6,6,1,'predicted'),{x:1,y:3,live:true,windup:{at:.1,duration:.2}}],
+    skillCues:[{id:'C02',phase:'impact',at:.92,x:1,y:7}]});
+ const before=JSON.stringify(s),base=sample(s,0,c);
+ for(let i=1;i<=90;i++)assert.deepEqual(sample(s,i/30,c),base);
  assert.equal(JSON.stringify(s),before);
- assert.equal(sample(s,.1,c),c);
- assert.equal(sample(s,.2,c,false,true),c);
- assert.equal(sample(s,.3,c,false,false,true),c);
+ assert.equal(director.lighting,undefined);
+ assert.equal(director.view,undefined);
 });
-test('Manual framing and command views hold across the whole screen, including on round change',()=>{
+test('Manual zoom and pan remain in effect through the next round',()=>{
  const s={...scene(),ultimateCues:[shot()]};
- for(const c of [{...camera(),zoom:2.33},{...camera(),orbit:.7},{...camera(),dy:25}]){
-   for(let i=0;i<66;i++)assert.equal(sample(s,i/30,c),c);
+ const base=sample(s,0,camera());
+ for(const c of [{...camera(),zoom:2.33},{...camera(),dx:-20,dy:25}]){
+   const adjusted=sample(s,0,c);
+   assert.notDeepEqual(adjusted,base);
+   for(let i=0;i<66;i++)assert.deepEqual(sample(s,i/30,c),adjusted);
+   s.phase='command';s.round++;
+   assert.deepEqual(sample(s,2.25,c),adjusted);
+   s.phase='action';
  }
- const c=camera();
- sample(s,0,c);sample(s,.9,c);
- s.phase='command';assert.equal(sample(s,1,c),c);assert.equal(director.frame(s),undefined);
- s.phase='action';s.round++;assert.equal(sample(s,1,c),c);
 });
 test('Local contact holds resolve on schedule with four distinct follow-through timings on 80 rigs',()=>{
  for(const critical of [false,true]){
@@ -82,34 +86,23 @@ test('Local contact holds resolve on schedule with four distinct follow-through 
    }
  }
 });
-test('Early action finish releases the actual last projection across the round boundary without consuming a tick',()=>{
+test('Early command return needs no recentering frames or input lock',()=>{
  const c=camera(),s={...scene(),left:4,ultimateCues:[shot()]};
- let last;
- for(let i=0;i<52;i++)last=sample(s,i/30,c);
- assert.ok(last.zoom>1.46);
+ const initial=sample(s,0,c);
+ for(let i=0;i<52;i++)assert.deepEqual(sample(s,i/30,c),initial);
  s.round++;s.phase='command';s.left=40;
- let current=sample(s,52/30,c);
- assert.ok(current.zoom<last.zoom&&current.zoom>last.zoom-.01);
- assert.equal(director.frame(s),undefined);
- for(let i=53;i<=59;i++)assert.deepEqual(sample(s,i/30,c,true),current);
- for(let i=60;i<=78;i++){
-   const next=sample(s,i/30,c);
-   assert.ok((next.zoom??1.42)<=(current.zoom??1.42));
-   current=next;
- }
- assert.equal(current,c);assert.equal(s.left,40);
- assert.equal(director.lighting(s),undefined);
+ for(let i=52;i<=78;i++)assert.deepEqual(sample(s,i/30,c),initial);
+ assert.equal(director.frame(s),undefined);assert.equal(s.left,40);
 });
-test('No residual camera on reduced motion, stale timestamps, user camera or unrelated menu',()=>{
- for(const clear of ['reduced','drag','stale','resize','winner']){
-   const c=camera(),s={...scene(),ultimateCues:[shot()]};
-   for(let i=0;i<=20;i++)sample(s,i/20,c);
-   s.round++;s.phase='command';
-   if(clear==='winner')s.winner=1;
-   if(clear==='drag')c.dx=31;
-   director.advance(s,clear==='stale'?.4:1.03,c,clear==='resize'?568:844,390,false,clear==='reduced');
-   assert.equal(director.view(s,c,1.42),c);
-   assert.equal(director.lighting(s),undefined);
+test('Music clears after a win, reduced motion, launch sequence or clock reset',()=>{
+ for(const reason of ['reduced','cinema','stale','winner']){
+   const s={...scene(),ultimateCues:[shot()]};
+   for(let i=0;i<=20;i++)director.advance(s,i/20,false,false);
+   assert.ok(director.frame(s).heat>0);
+   if(reason==='winner')s.winner=1;
+   director.advance(s,reason==='stale'?.4:1.03,reason==='reduced',reason==='cinema');
+   if(reason==='stale')assert.equal(director.frame(s).heat,0);
+   else assert.equal(director.frame(s),undefined);
  }
 });
 test('Stacked labels clear the timer, figure, health bar, damage numbers and each other',()=>{
@@ -129,15 +122,15 @@ test('Stacked labels clear the timer, figure, health bar, damage numbers and eac
    });
  }
 });
-test('The public Steelwing approach keeps the frame through simultaneous predictions without an early blast',()=>{
- const s={...scene(),ultimateCues:[shot()]},c=camera();
+test('A public Steelwing approach modulates music without focusing or dimming the scene',()=>{
+ const s={...scene(),ultimateCues:[shot()]};
  for(let i=0;i<=104;i++){
    const t=i/50;
-   s.captains=[flare(0,0,t-.03,'predicted')];
-   sample(s,t,c);
-   if(t>=1.12)assert.equal(director.frame(s).lead.kind,'arrival');
-   if(t>=1.12&&t<2)assert.ok(director.frame(s).lead.light<=.18);
-   if(t===2.06)assert.ok(director.frame(s).lead.light>.9);
+   director.advance(s,t,false,false);
+   const f=director.frame(s);
+   if(t>=1.12&&t<2)assert.equal(f.peak,0);
+   if(t===2.06)assert.ok(f.peak>.9);
+   for(const k of ['lead','second','scale','energy','x','y'])assert.ok(!(k in f));
  }
 });
 test('Only light, ordinary damage can recede. Every decisive or tactical receipt retains its emphasis',()=>{
