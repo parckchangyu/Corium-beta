@@ -39,24 +39,24 @@ const Expedition=(()=>{
   // Only factions in the current release and season get a page.
   const houses={
     union:{
-      title:'UNION',line1:'테리토스의 첫 통신망은 조난 신호를 잇는 데서 시작됐다.',
-      line2:'지금도 한 부대가 멈추면 가장 가까운 동료가 먼저 응답한다.',
-      seal:'M32 4 39 17 32 23 25 17ZM2 13 22 19 29 26 29 34 8 25ZM62 13 42 19 35 26 35 34 56 25ZM10 30 29 40 29 48 14 40ZM54 30 35 40 35 48 50 40ZM19 46 32 53 45 46 32 61Z'
+      title:'UNION',line1:'전우를 두고 떠나는 함대는 없다.',
+      line2:'마지막 한 사람이 승선할 때까지 대형을 지킨다.',
+      seal:'M4 6 32 22 60 6V19L32 35 4 19ZM4 30 32 46 60 30V43L32 59 4 43Z'
     },
     black_comet:{
-      title:'BLACK COMET',line1:'폐선의 동력을 되살려 날아오른 해적들이 광맥의 신호를 쫓는다.',
-      line2:'어제의 선장도 오늘은 사냥감이다. 전리품은 먼저 낚아챈 자의 몫이다.',
-      seal:'M60 3 47 29 59 19 43 47Q31 64 15 55Q0 48 7 31L24 12 19 26 44 5 31 25ZM19 33 14 41 19 48 28 49 35 40 35 31 30 36 22 30 23 37Z'
+      title:'BLACK COMET',line1:'주인이 버린 고철도 우리 손에선 배가 된다.',
+      line2:'누구에게도 빚지지 않고, 필요한 건 직접 빼앗는다.',
+      seal:'M12 38 8 16 17 26 27 20 58 5 39 25 60 20 48 34Q53 47 40 51L37 59H21L18 51Q7 48 12 38ZM17 36Q16 47 27 43L27 40ZM41 36 31 40V43Q42 47 41 36ZM29 44 26 49H32Z'
     },
     astra:{
-      title:'ASTRA',line1:'아스트라의 방주는 고향 숲에서 가져온 한 그루의 나무다.',
-      line2:'대원들의 맥박이 그 뿌리와 맞물리면 상처 위로 새살이 돋는다.',
-      seal:'M32 3Q47 19 32 34Q17 19 32 3ZM3 8 13 21 17 12 18 27 29 37 29 48 9 30ZM61 8 51 21 47 12 46 27 35 37 35 48 55 30ZM6 36Q25 41 32 54Q39 41 58 36Q53 53 35 57L32 63 29 57Q11 53 6 36Z'
+      title:'ASTRA',line1:'숲에서 빌린 것은 숲으로 돌려보낸다.',
+      line2:'우리가 떠난 자리에도 다음 생명이 뿌리내릴 수 있도록.',
+      seal:'M30 61 22 44 9 38 4 25 17 35 24 36 20 26 9 21 5 7 13 17 20 19 18 2 24 11 26 25 32 33 38 25 40 11 46 2 44 19 51 17 59 7 55 21 44 26 40 36 47 35 60 25 55 38 42 44 34 61ZM32 37 28 42 32 52 36 42Z'
     },
     monarch:{
-      title:'MONARCH',line1:'모나크의 기계 기사들은 기체를 잃어도 이름을 잃지 않는다.',
-      line2:'후계기는 전장에 남은 선대의 궤적에서 전투 기록을 이어받는다.',
-      seal:'M3 10 20 21 18 7 27 16 32 2 37 16 46 7 44 21 61 10 53 32 42 27 32 21 22 27 11 32ZM12 36 32 26 52 36 48 44 35 36 35 60 29 60 29 36 16 44ZM16 47 24 44 24 56ZM48 47 40 44 40 56Z'
+      title:'MONARCH',line1:'한 기체의 수명으로 기사의 의무를 재지 않는다.',
+      line2:'선대가 남긴 기억과 맹세를 다음 기체가 이어받는다.',
+      seal:'M4 13 18 23 32 5 46 23 60 13 54 36 32 31 10 36ZM13 41 32 37 51 41 47 49 32 59 17 49ZM32 41 25 48 32 54 39 48Z'
     }
   };
   function crest(id){
@@ -118,7 +118,7 @@ const Expedition=(()=>{
         <div class="houseLore"><h2>${current.n}<small>${house.title}</small></h2>
           <p>${house.line1} <span>${house.line2}</span></p>
         </div>
-        <img class="houseShip" src="./assets/three/carriers/banner-${current.id}.webp" alt="${current.n} 캐리어">
+        <img class="houseShip" src="./assets/three/carriers/banner-${current.id}.webp?v=1413" alt="${current.n} 캐리어">
       </header>
       <div class="houseFilters"><input id="eliteQuery" type="search" aria-label="이름, 코드, 병과, 스킬 검색" placeholder="이름 · 코드 · 스킬"><select id="eliteRole" aria-label="병과"></select><select id="eliteSort" aria-label="정렬"></select><label><input id="ownedOnly" type="checkbox"> 보유만</label><span id="collectionCount" aria-live="polite"></span></div>
       <div id="collectionList" class="crewGrid"></div>

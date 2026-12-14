@@ -22,11 +22,13 @@ royal_files={tokens/(m["id"]+".webp") for m in royals}
 if royals:
  assert {m["id"] for m in royals}=={f"M{i:02d}" for i in range(1,21)}
  royal_files.add(tokens/"monarch-back.webp")
+ royal_files.update(portraits/(e["id"]+".webp") for e in royals)
 protected={p:sha(p) for d in (portraits,tokens) for p in d.glob("*.webp") if p not in royal_files and p.stem not in {m["id"] for m in entries}}
 backs={p:Image.open(tokens/(f+"-back.webp")).convert("RGBA") for p,f in zip(prefixes,["union","black_comet","astra"])}
 colors={
  "U":([10,22,36],[43,84,109],(89,204,233),"#162c3d","#8ba8b4","#d1e7e6"),
  "B":([30,13,19],[113,50,30],(255,153,85),"#3b191d","#c1704b","#ffe4ab"),
+ "M":([16,16,27],[95,77,49],(255,208,122),"#281e14","#dca84f","#fff5d2"),
  "A":([6,27,28],[35,104,86],(132,240,178),"#153938","#70b99c","#f9f4c0")
 }
 materials=root/"_token-materials.js";materials.write_bytes((Path(__file__).parent/"token-materials.js").read_bytes())
@@ -42,6 +44,14 @@ def decode(s):
  assert im.size==(512,512) and im.getchannel("A").getbbox()
  assert np.count_nonzero(np.asarray(im.getchannel("A")))>10000
  return im
+# Bake a shared pixel grid into the player files. Keep dimensions, alpha,
+# identity hashes and the source GLB artwork independent of display density.
+def dot(im,n):
+ return im.resize((n,n),Image.Resampling.LANCZOS).resize(im.size,Image.Resampling.NEAREST)
+def press(path):
+ with Image.open(path) as image: tok=dot(image.convert("RGBA"),112)
+ tok.save(path,"WEBP",lossless=True,method=5)
+ return tok
 def portrait(raw,prefix):
  dark,light,edge,*_=colors[prefix]
  y,x=np.mgrid[:512,:512];t=np.clip(1-np.sqrt(((x-256)/350)**2+((y-196)/365)**2),0,1)
@@ -50,7 +60,7 @@ def portrait(raw,prefix):
  shadow=Image.new("RGBA",raw.size,(4,8,12,0));shadow.putalpha(raw.getchannel("A").filter(ImageFilter.GaussianBlur(5)).point(lambda n:int(n*.55)))
  b.alpha_composite(shadow,(5,5));b.alpha_composite(raw)
  d=ImageDraw.Draw(b);d.line([(18,56),(18,18),(56,18)],fill=edge,width=2);d.line([(456,494),(494,494),(494,456)],fill=edge,width=2)
- return b.convert("RGB").resize((256,256),Image.Resampling.LANCZOS)
+ return dot(b.convert("RGB").resize((256,256),Image.Resampling.LANCZOS),64)
 def token(raw,prefix):
  back=backs[prefix]
  _,_,_,dark,mid,light=colors[prefix]
@@ -82,11 +92,12 @@ try:
   for index,e in enumerate(sorted(entries,key=lambda m:m["id"])):
    uid=e["id"];r=page.evaluate("id=>capture(id)",uid);assert r["sha256"]==e["sha256"]
    raw=decode(r["portrait"]);full=decode(r["full"]);face=portrait(raw,uid[0])
-   pp=portraits/(uid+".webp");tp=tokens/(uid+".webp");face.save(pp,"WEBP",quality=95,method=6)
+   pp=portraits/(uid+".webp");tp=tokens/(uid+".webp");face.save(pp,"WEBP",lossless=True,method=5)
    if uid.startswith("A"):
-    tp.write_bytes(base64.b64decode(r["token"]));tok=Image.open(tp).convert("RGBA")
+    tp.write_bytes(base64.b64decode(r["token"]))
    else:
     tok=token(raw,uid[0]);tok.save(tp,"WEBP",lossless=True,method=5)
+   tok=press(tp)
    (compat/(uid+".webp")).write_bytes(pp.read_bytes())
    assert face.size==(256,256) and tok.size==(448,448)
    report["units"][uid]={"modelSha256":r["sha256"],"portraitSha256":sha(pp),"tokenSha256":sha(tp),"head":r["head"],"bounds":r["bounds"]}
@@ -99,15 +110,25 @@ try:
   for e in royals:
    uid=e["id"];r=page.evaluate("id=>capture(id)",uid);assert r["sha256"]==e["sha256"]
    tp=tokens/(uid+".webp");tp.write_bytes(base64.b64decode(r["token"]))
+   press(tp)
+   pp=portraits/(uid+".webp")
+   portrait(decode(r["portrait"]),"M").save(pp,"WEBP",lossless=True,method=5)
+   (compat/pp.name).write_bytes(pp.read_bytes())
    if r["back"]:
     back=tokens/"monarch-back.webp";back.write_bytes(base64.b64decode(r["back"]))
     report["monarchBackSha256"]=sha(back)
-   report["monarch"][uid]={"modelSha256":r["sha256"],"tokenSha256":sha(tp)}
+   report["monarch"][uid]={"portraitSha256":sha(pp),"modelSha256":r["sha256"],"tokenSha256":sha(tp)}
   assert len({m["tokenSha256"] for m in report["monarch"].values()})==len(royals)
   for p in royal_files:
-   with Image.open(p) as im:assert im.size==(448,448) and im.mode=="RGBA" and im.getbbox()
+   with Image.open(p) as im:
+    if p.parent==portraits:assert im.size==(256,256) and im.getbbox()
+    else:assert im.size==(448,448) and im.mode=="RGBA" and im.getbbox()
   assert not errors,errors;browser.close()
  assert all(sha(p)==v for p,v in protected.items()),"Changed non-wave3 identity assets"
+ if full_roster:
+  for p in tokens.glob("*-back.webp"):press(p)
+  report["monarchBackSha256"]=sha(tokens/"monarch-back.webp")
+  report["dotPixels"]={"portraits":64,"tokens":112}
  assert len({v["portraitSha256"] for v in report["units"].values()})==len(expected)
  assert len({v["tokenSha256"] for v in report["units"].values()})==len(expected)
  report["passed"]=True;sheet.save(out/("roster-60-model-portrait-token.png" if full_roster else "union-20-model-portrait-token.png"))
@@ -122,7 +143,7 @@ try:
  build=root/"three-build.json"
  if build.exists():
   j=json.loads(build.read_text());j["portraitStyle"]="actual-glb-bust for Union U01-U20; legacy elsewhere";j["tokenStyle"]="actual-glb-relief for Union U01-U20; legacy elsewhere";j["eliteIdentityManifestHash"]=sha(asset/"elite-identity-manifest.json")
-  if full_roster:j.update(portraitStyle="actual-glb-bust",tokenStyle="actual-glb-relief")
+  if full_roster:j.update(portraitStyle="actual-glb-bust",tokenStyle="actual-glb-relief",dotPixels=report["dotPixels"])
   if "unitArtAssets" in j and p.exists():j["unitArtAssets"].update(manifestHash=sha(p),portraitStyle=j["portraitStyle"],tokenStyle=j["tokenStyle"])
   build.write_text(json.dumps(j,ensure_ascii=False,indent=2)+"\n")
 finally:

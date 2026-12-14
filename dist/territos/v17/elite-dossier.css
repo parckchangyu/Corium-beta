@@ -106,10 +106,10 @@
 }
 
 /* Faction collection. The wide scene continues behind the roster and the mast. */
-#main:has(.factionCollection){--sky:url("regions-v1350/quay.webp");--tone:85 201 255;--ink:4 19 35;--grade:saturate(.95);background:rgb(var(--ink));isolation:isolate}
-#main:has([data-house=black_comet]){--sky:url("regions-v1350/quarry.webp");--tone:255 128 88;--ink:29 12 14;--grade:sepia(.45) hue-rotate(328deg) saturate(2.4)}
-#main:has([data-house=astra]){--sky:url("regions-v1350/grove.webp");--tone:146 243 165;--ink:4 26 23;--grade:saturate(1.24)}
-#main:has([data-house=monarch]){--sky:url("territos-orbit.webp");--tone:255 204 111;--ink:13 18 41;--grade:sepia(.36) saturate(1.6)}
+#main:has(.factionCollection){--sky:url("../../assets/three/carriers/sky-union.webp?v=1413");--tone:85 201 255;--ink:4 19 35;--grade:none;background:rgb(var(--ink));isolation:isolate}
+#main:has([data-house=black_comet]){--sky:url("../../assets/three/carriers/sky-black_comet.webp?v=1413");--tone:255 128 88;--ink:29 12 14;--grade:none}
+#main:has([data-house=astra]){--sky:url("../../assets/three/carriers/sky-astra.webp?v=1413");--tone:146 243 165;--ink:4 26 23;--grade:none}
+#main:has([data-house=monarch]){--sky:url("../../assets/three/carriers/sky-monarch.webp?v=1413");--tone:255 204 111;--ink:13 18 41;--grade:none}
 #main:has(.factionCollection)::before{background:var(--sky) center 43%/cover no-repeat;filter:var(--grade);opacity:.43;z-index:-2}
 #main:has(.factionCollection)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgb(var(--ink)/.97),rgb(var(--ink)/.34) 43%,rgb(var(--ink)/.92)),linear-gradient(112deg,rgb(var(--ink)/.88),rgb(var(--tone)/.05));z-index:-1}
 #menuPanel:has(.factionCollection){padding-top:0;overflow-anchor:none;scroll-padding-top:50px}
@@ -125,15 +125,15 @@
 .houseTabs [data-house-tab=monarch] svg{color:#efc16f}
 .houseHero{display:grid;position:relative;isolation:isolate;overflow:hidden;align-items:center;grid-template-columns:10% minmax(0,1fr) 32%;column-gap:2%;padding:clamp(12px,1.8vh,29px) 2%;min-height:clamp(110px,21vh,226px);border-bottom:1px solid var(--hairline);background:rgb(var(--ink))}
 .houseHero:before,.houseHero:after{position:absolute;content:'';inset:0;z-index:-1;pointer-events:none}
-.houseHero:before{background:var(--sky) right 42%/cover no-repeat;filter:var(--grade)}
+.houseHero:before{background:var(--sky) center/100% 100% no-repeat;image-rendering:pixelated}
 [data-house=monarch] .houseHero:before{background-position:right 31%}
-.houseHero:after{background:linear-gradient(90deg,rgb(var(--ink)/.85),rgb(var(--ink)/.94) 17%,rgb(var(--ink)/.72) 49%,rgb(var(--ink)/.12) 80%),linear-gradient(0deg,rgb(var(--ink)/.62),transparent 56%),radial-gradient(ellipse at 80% 52%,rgb(var(--tone)/.42),transparent 58%)}
+.houseHero:after{background:linear-gradient(90deg,rgb(var(--ink)/.85),rgb(var(--ink)/.94) 17%,rgb(var(--ink)/.68) 40%,rgb(var(--ink)/.02) 63%,rgb(var(--ink)/.27) 91%),linear-gradient(0deg,rgb(var(--ink)/.62),transparent 56%),radial-gradient(ellipse at 80% 52%,rgb(var(--tone)/.42),transparent 58%)}
 .houseHero .houseCrest{color:var(--accent);width:88%;max-width:132px;justify-self:center;filter:drop-shadow(0 0 15px rgb(var(--tone)/.3))}
 .houseLore h2{display:flex;align-items:baseline;gap:12px;font-size:clamp(22px,2.55vw,44px);line-height:1.1;letter-spacing:-.04em;color:#fff;margin:0 0 .36em}
 .houseLore h2 small{font:700 clamp(10px,.91vw,15px) var(--mono);letter-spacing:.18em;color:var(--accent)}
 .houseLore p{margin:0;color:#e2ebef;line-height:1.55;font-size:clamp(12px,1.05vw,18px);letter-spacing:-.02em;word-break:keep-all;text-shadow:0 1px 3px #0009}
 .houseLore p span{display:block}
-.houseShip{position:absolute;right:1%;top:2%;height:96%;width:33%;object-fit:contain;filter:drop-shadow(0 10px 9px #0009) drop-shadow(0 0 14px rgb(var(--tone)/.22));pointer-events:none}
+.houseShip{position:absolute;right:1%;top:6%;height:88%;width:25%;object-fit:contain;filter:drop-shadow(0 10px 9px #0009) drop-shadow(0 0 14px rgb(var(--tone)/.22));pointer-events:none}
 .houseFilters{padding:clamp(6px,1.25vh,15px) 0;display:flex;align-items:center;gap:clamp(5px,.65vw,12px);font-size:clamp(12px,1vw,16px)}
 .houseFilters :is(input[type=search],select){min-width:0;height:clamp(32px,4.8vh,43px);padding:3px 8px;border-radius:4px;background:rgb(var(--ink)/.78);color:#dfebed;border:1px solid #c3dbeb49;font-size:inherit}
 .houseFilters input[type=search]{flex:1}
@@ -152,7 +152,7 @@
 @media(max-width:1080px){
  .factionCollection #collectionList{grid-template-columns:repeat(4,minmax(0,1fr))}
  .houseHero{grid-template-columns:9% minmax(0,1fr) 30%}
- .houseShip{right:0;width:31%}
+ .houseShip{right:0;width:26%}
  .houseFilters select{min-width:7em}
 }
 @media(max-height:460px){

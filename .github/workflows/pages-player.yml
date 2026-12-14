@@ -80,6 +80,8 @@ jobs:
           cp "$carrier" "$RUNNER_TEMP/actual-carrier-glb-manifest.json"
           jq '.models=[]' "$carrier" > "$carrier.tmp"
           mv "$carrier.tmp" "$carrier"
+      - name: Test captain rules on the packaged beta
+        run: node tools/lab/verify-captain.mjs "$RUNNER_TEMP/three-player"
       - name: Verify legacy fallback Mercer GLB, existing unit models and original portrait/token pairs
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1313.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
@@ -144,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1412-identity-and-carrier-evidence
+          name: v1413-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -217,7 +219,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.412'
+          test "$(jq -r .version "$review/three-build.json")" = '1.413'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -259,7 +261,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.412'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.413'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null
@@ -268,7 +270,7 @@ jobs:
             jq -r '(.models[],.monarch[],.troopers[]) | .sha256 + "  " + .file' "$manifest" | sha256sum -c -
             jq -e '.passed and (.units|length)==60' elite-identity-manifest.json >/dev/null
           )
-          jq -e '.playableRoster==80 and .monarchArt=="3D" and .activeSkills==23 and .passiveSkills==24 and (.reviewOnly|not) and (.playtest|not)' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
+          jq -e '.playableRoster==80 and .monarchArt=="3D" and .activeSkills==23 and .passiveSkills==24 and .ultimateSkills==4 and (.reviewOnly|not) and (.playtest|not)' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
           for cue in action command; do test -s "$RUNNER_TEMP/three-player/assets/audio/sfx/switch-$cue.wav"; done
           test -s "$RUNNER_TEMP/three-player/corium-intro.mp4"
           test -s "$RUNNER_TEMP/three-player/territos/v17/territos-orbit.webp"
@@ -279,9 +281,9 @@ jobs:
           done
           (
             cd "$RUNNER_TEMP/three-player/assets/three"
-            jq -e '[.models[].id]==["union","black_comet","monarch"]' carrier-glb-manifest.json >/dev/null
+            jq -e '[.models[].id]==["union","black_comet","astra","monarch"]' carrier-glb-manifest.json >/dev/null
             jq -r '.models[] | .sha256 + "  " + .file' carrier-glb-manifest.json | sha256sum -c -
-            for id in union black_comet astra monarch; do test -s "carriers/banner-$id.webp"; done
+            for id in union black_comet astra monarch; do test -s "carriers/banner-$id.webp" && test -s "carriers/sky-$id.webp"; done
           )
           test -s "$RUNNER_TEMP/three-player/assets/three/monarch-squire.js"
           for id in $(seq -w 1 20); do test -s "$RUNNER_TEMP/three-player/territos/v17/portraits/M$id.webp"; done
@@ -328,7 +330,7 @@ jobs:
                   fi
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                for file in territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/banner-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,monarch}.glb assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
+                for file in territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/{banner,sky}-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,astra,monarch}.glb assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
                   if ! curl -fsS --max-time 20 "$base/$file?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-verified" || ! cmp -s "$RUNNER_TEMP/live-verified" "$RUNNER_TEMP/three-player/$file"; then
                     all_match=false
                     break
