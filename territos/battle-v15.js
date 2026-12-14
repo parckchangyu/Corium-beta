@@ -512,7 +512,7 @@ const campaignProfiles=[
   {level:10,escorts:2, crew:8,  review:1, accuracy:1}
 ];
 function campaignProfile(){
-  return campaignProfiles[missionNumber(state.stageId)-1];
+  return StoryOrders.profile(campaignProfiles[missionNumber(state.stageId)-1]);
 }
 function campaignLevel(){return campaignProfile().level}
 function campaignSeat(side){
@@ -530,7 +530,7 @@ function assessCampaign(){
   const threat=level>=7&&enemies.some(u=>home.some(t=>attackDistance(u,t)<=2));
   const finish=level===10&&state.carrierHP[0]<=state.carrierMaxHP*.25;
   const raid=state.round>=3&&(undefendedCampaignDock()||finish&&!threat);
-  const bank=state.round>3&&!raid&&!threat&&state.corium[1]>=CFG.goal*(level>=7 ? .65 : .82);
+  const bank=state.round>3&&!raid&&!threat&&state.corium[1]>=CFG.goal*(!profile.mission&&level>=7 ? .65 : .82);
   const mode=threat?'defend':raid?'raid':bank?'bank':level>=5?'contest':'gather';
   const distances=mineDistancesFromDock(1);
   const lanes=state.mineFaces.map((faces,i)=>{
@@ -551,8 +551,12 @@ function assessCampaign(){
 function chooseCampaignRoutes(plan){
   const {profile,route}=plan;
   if(!route.length||profile.level<3)return;
-  if(profile.level===5&&state.round<16)return;
-  if(profile.level===7&&state.round<10)return;
+  if(profile.mission){
+    if(!StoryOrders.canReroute(plan))return;
+  }else{
+    if(profile.level===5&&state.round<16)return;
+    if(profile.level===7&&state.round<10)return;
+  }
   if(profile.level===3){
     if(state.round===20)setMineRoute(1,0,true);
     return;
@@ -739,13 +743,13 @@ function campaignOrders(interdict){
     state.aiSample=campaignFeatures();
     if(state.tacticalStats)state.tacticalStats.aiSample=state.aiSample;
   }
-  const plan=assessCampaign(),{profile,mode}=plan;
+  const plan=StoryOrders.orders(assessCampaign()),{profile,mode}=plan;
   chooseCampaignRoutes(plan);
   const active=()=>state.captains.filter(c=>c.live&&c.side===1);
   const recruit=state.economy.recruitCost;
   if(activeTroops(1).length<2)produceTrooper(1);
   // On the second mission, commit the last reserve once the library is empty.
-  const lastReserve=profile.level===3&&!state.enemyLibrary.length&&state.enemyHand.length===1;
+  const lastReserve=!profile.mission&&profile.level===3&&!state.enemyLibrary.length&&state.enemyHand.length===1;
   const slots=(profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid');
   const hand=()=>state.enemyHand.filter(id=>canRedeploy(1,id));
   const save=mode==='bank';
@@ -761,8 +765,8 @@ function campaignOrders(interdict){
     const spot=border(state.site[1]).find(p=>deploymentCell(1,p));
     if(!spot||!affordable.length||!deployElite(1,affordable[0],spot))break;
   }
-  for(const cp of active().sort((a,b)=>a.id.localeCompare(b.id)))
-    orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,plan);
+  for(const [index,cp] of active().sort((a,b)=>a.id.localeCompare(b.id)).entries())
+    orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,StoryOrders.forUnit(plan,index));
   if(!save){
     const waiting=active().length<slots?hand():[];
     const reserve=waiting.length?Math.min(...waiting.map(id=>deployCost(1,id))):recruit;
@@ -774,7 +778,7 @@ function campaignOrders(interdict){
     if(count<goal&&count>=troopCapacity(1)&&budget()>=(troopUpgradePrice(1,2)??Infinity)+recruit)
       applyTrooperUpgrade(1,2);
     if((profile.level>=5||state.round%2===0)&&count<goal&&budget()>=recruit)produceTrooper(1);
-    if(profile.level>=7&&count>=3&&state.round<=10&&active().length){
+    if(!profile.mission&&profile.level>=7&&count>=3&&state.round<=10&&active().length){
       const index=mode==='defend'||state.upgrades[1][1]>state.upgrades[1][0]+1?0:1;
       const price=troopUpgradePrice(1,index);
       if(price!=null&&budget()>=price+recruit&&state.upgrades[1][index]<(profile.level===10?3:1))
@@ -2105,6 +2109,87 @@ $('lobbyBtn').onclick = () => {
 };
 
 }
+
+;// Campaign only. The repeatable opponent supplies its own profile in FieldStudy.
+// Admission rounds are ceilings on simultaneous deployments, not free reinforcements.
+// Accuracy selects a full plan or a reposition. It never changes a landed hit.
+const StoryOrders=(()=>{
+  const pacing=[
+    {first:5,second:0, accuracy:.53,review:0,near:0, far:0},
+    {first:2,second:0, accuracy:.60,review:0,near:0, far:0},
+    {first:2,second:9, accuracy:.69,review:4,near:16,far:28},
+    {first:1,second:5, accuracy:.81,review:3,near:12,far:24,expand:15},
+    {first:1,second:2, accuracy:.94,review:2,near:8, far:20,expand:11}
+  ];
+  const regions={
+    none:    {scout:2,push:7},
+    rockfall:{scout:1,push:9},
+    vein:    {scout:1,push:10},
+    pulse:   {scout:4,push:7}
+  };
+  // With open ground and no terrain interruptions, the coast has an
+  // earlier supply lead. Delay its reinforcements instead of changing income.
+  function schedule(mission){
+    const common=pacing[mission-1];
+    if(state.environment.kind!=='none')return common;
+    if(mission===4)return {...common,second:8,expand:0};
+    if(mission===5)return {...common,second:3,expand:15};
+    return common;
+  }
+  function profile(base){
+    if(state.rival||!campaignSeat(1))return base;
+    const mission=missionNumber(state.stageId),step=schedule(mission);
+    const first=mission===2?regions[state.environment.kind].scout:step.first;
+    const escorts=state.round<first?0:step.second&&state.round>=step.second?2:1;
+    return {...base,mission,crew:3,escorts,accuracy:step.accuracy,review:step.review};
+  }
+  // A near small mine sustains an earlier move to the contested center.
+  const nearby=plan=>plan.route.some(lane=>lane.i!==0&&lane.distance<=1);
+  function canReroute(plan){
+    const {mission}=plan.profile;
+    if(mission<3)return false;
+    const short=nearby(plan);
+    const step=schedule(mission);
+    return state.round>=(short?step.near:step.far);
+  }
+  function orders(plan){
+    const {mission}=plan.profile;
+    if(!mission)return plan;
+    if(mission===1){
+      const home=state.mineSelection[1];
+      plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
+    }
+    // Do not let the two opening missions reward unattended harvesting.
+    if(mission<3){
+      if(state.round>=(mission===1?10:7)&&!state.captains.some(u=>u.side===0&&u.live))plan.mode='raid';
+      return plan;
+    }
+    const {expand}=schedule(mission);
+    if(expand&&state.round>=expand&&nearby(plan))plan.profile.crew=4;
+    if(plan.mode!=='contest')return plan;
+    // Only public terrain and occupied cells inform the escort objective.
+    const {environment:env,round}=state;
+    if(env.kind==='none'&&mission===3)plan.target=0;
+    if(env.kind==='rockfall'&&round%env.rules.period===0){
+      const clear=plan.route.find(lane=>!lane.blocked);
+      if(clear)plan.target=clear.i;
+    }
+    if(env.kind==='vein')plan.target=mission===5&&round%env.rules.period===0?env.next:env.current;
+    if(env.kind==='pulse'&&env.warning){
+      const safe=plan.route.find(lane=>!lane.blocked&&
+        !state.mineFaces[lane.i].some(tile=>RegionEnvironment.inside(tile)));
+      if(safe)plan.target=safe.i;
+    }
+    return plan;
+  }
+  function forUnit(plan,index){
+    // One independent flanker. Keep the other escort at the mine.
+    if(plan.profile.mission!==5||index!==0||plan.mode!=='contest')return plan;
+    const since=state.round-regions[state.environment.kind].push;
+    return since>=0&&since%6<2?{...plan,mode:'raid'}:plan;
+  }
+  return {profile,orders,canReroute,forUnit};
+})();
 
 ;// Shared by the BETA and the offline research runner. Read the board only
 // after the action window. No clicks, queued orders, names or open hands.
