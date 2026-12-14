@@ -142,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1348-identity-and-carrier-evidence
+          name: v1349-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -215,7 +215,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.348'
+          test "$(jq -r .version "$review/three-build.json")" = '1.349'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -257,7 +257,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.348'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.349'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           echo "b419fea427dd6e6cba18335799a084870131b33bf990c16922e6e022c09ac5f6  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.troopers|length)==3' "$manifest" >/dev/null

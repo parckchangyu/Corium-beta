@@ -595,7 +595,7 @@ test('a convoy follows vacated cells, allied exchanges pass separately, and a sh
   r('commandStart();a.x=2;b.x=4;planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();for(let i=0;i<61;i++)tick(.05)');
   assert.ok(r("a.x!==b.x&&[a,b].filter(c=>c.x===3).length===1&&state.phase==='command'"));
 });
-test('two opposite workers share the large mine and congestion only affects the overloaded team',()=>{
+test('opposite factions sharing the large mine only receive congestion for their own face',()=>{
   const r=engine();
   r(`start();const [a,b,third]=activeTroops(0),enemy=activeTroops(1)[0];state.troops=[a,b,third,enemy];
     state.mineSelection=[[true,false,false],[true,false,false]];
@@ -603,8 +603,10 @@ test('two opposite workers share the large mine and congestion only affects the 
     Object.assign(a,state.mineFaces[0][0],{mode:'mining'});
     Object.assign(enemy,state.mineFaces[0][1],{mode:'mining'});
     troopStep(a,.05);troopStep(enemy,.05)`);
-  assert.ok(r("Math.abs(a.workRate-1/1.1)<1e-8&&enemy.workRate===1&&mineLoad(state,0,0).loss===9"));
+  assert.ok(r("Math.abs(a.workRate-1/1.6)<1e-8&&enemy.workRate===1&&mineLoad(state,0,0).loss===38"));
   r("third.hp=0;troopStep(a,.05)");
+  assert.ok(r("Math.abs(a.workRate-1/1.1)<1e-8&&mineLoad(state,0,0).loss===9"));
+  r("b.hp=0;troopStep(a,.05)");
   assert.ok(r("a.workRate===1&&mineLoad(state,0,0).loss===0"));
   r("state.upgrades[0][1]=1;troopStep(a,.05)");assert.ok(r("Math.abs(a.workRate-1.12)<1e-8"));
 });
@@ -2560,7 +2562,7 @@ test('all twenty maps have four unique, traversable working cells, never diagona
   }
 });
 
-test('a small mine has one worker, releases on capture, and rejects unmarked or diagonal tiles',()=>{
+test('a small mine has one controlling side, releases on capture, and rejects unmarked or diagonal tiles',()=>{
   const r=engine();
   r(`startBase();state.troops=state.troops.filter(t=>t.foreman);
     const [home,away]=state.troops;
@@ -2576,19 +2578,53 @@ test('a small mine has one worker, releases on capture, and rejects unmarked or 
       if(away.progress||away.carry||away.mode==='mining')throw Error('unmarked extraction');
     }`);
 });
-test('real crews cannot stack workers on the same tile and route changes relieve the displayed penalty',()=>{
+test('all three starting allies harvest together, deliver separately and lose the penalty when split',()=>{
   const r=engine();
   r(`startBase({sites:[0,2],environmentSeed:451});state.troops=activeTroops(0);
-     const initial=mineLoad(state,0,2),atWork=new Set();
+     const initial=mineLoad(state,0,2),atWork=new Set();let concurrent=0;
      for(let i=0;i<600;i++){
        state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05);
        const working=state.troops.filter(t=>t.mode==='mining');
-       if(working.length>1||working.some(t=>!miningCellAt(t)||Math.abs(t.workRate-initial.factor)>1e-6&&t.progress>0))throw Error('capacity');
+       concurrent=Math.max(concurrent,working.filter(t=>t.progress>0).length);
+       if(working.some(t=>!miningCellAt(t)||Math.abs(t.workRate-initial.factor)>1e-6&&t.progress>0))throw Error('capacity');
        for(const t of working)atWork.add(t.serial);
      }
      setMineRoute(0,0,true);setMineRoute(0,1,true)`);
-  assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===17&&atWork.size===3&&state.deposits[0]>0"));
+  assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===38&&atWork.size===3&&concurrent===3&&state.deposits[0]>=30"));
   assert.ok(r("state.mines.every((_,i)=>mineLoad(state,0,i).loss===0)"));
+});
+test('the full carrier can use one small face, with monotone diminishing returns and no queue',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2]});state.troops=activeTroops(0);
+    state.upgrades[0][2]=state.economy.capacity.length-1;
+    while(activeTroops(0).length<troopCapacity(0))spawnTrooper(0);
+    const full=state.troops.slice(), tile=state.mineFaces[2][0];
+    let prev=0,previousGain=Infinity;
+    for(let n=1;n<=full.length;n++){
+      state.troops=full.slice(0,n);
+      const rate=n*mineLoad(state,0,2).factor,gain=rate-prev;
+      if(!(gain>0&&gain<previousGain&&rate<2))throw Error('crowding '+n);
+      prev=rate;previousGain=gain;
+    }
+    for(let i=0;i<190;i++){
+      state.elapsed+=.05;
+      for(const t of state.troops)troopStep(t,.05);
+    }`);
+  assert.ok(r("full.length===21&&countMineWorkers()[2]===21&&full.every(t=>dist(t,tile)===0&&t.progress>0&&t.workRate>0)"));
+});
+test('a shared crew keeps its face until eviction, and a capturing elite frees it for all allies',()=>{
+  const r=engine();
+  r(`startBase();const tile=state.mineFaces[2][0],home=activeTroops(0),away=activeTroops(1);
+    state.mineSelection=[[false,false,true],[false,false,true]];
+    for(const t of home)Object.assign(t,tile,{mine:2,mode:'mining',progress:3});
+    for(const t of away)Object.assign(t,tile,{mine:2,mode:'to',move:.71});
+    for(const t of away)troopStep(t,.05);
+    for(const t of home)troopStep(t,.05)`);
+  assert.ok(r("away.every(t=>t.mode==='to')&&home.every(t=>t.progress>3)"));
+  r(`state.captains=[makeCaptain('A01',1,tile.x,tile.y)];
+    for(const t of state.troops)troopStep(t,.72);
+    for(const t of away)troopStep(t,.05)`);
+  assert.ok(r("home.every(t=>t.mode==='to'&&!t.progress)&&away.every(t=>t.mode==='mining'&&t.progress>0)"));
 });
 test('both large mine faces can operate concurrently, even under one faction',()=>{
   const r=engine();
