@@ -14,7 +14,29 @@ export async function integrate(read,write,local){
   await update('v17/season',async s=>await local('routes.js')+'\n'+s.replace(/const SQUAD_STARTERS=.*?;/,
     'const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));'));
   await update('v17/rewards',()=>local('season-rewards.js'));
-  await update('battle-v15',async s=>s+'\n;'+await local('field-study.js'));
+  await update('battle-v15',async s=>{
+    // Insert the campaign rules only in the Three beta. Preserve the frozen
+    // engine, mirrored LAB policy and the learned repeatable opponent.
+    s=one(s,'return campaignProfiles[missionNumber(state.stageId)-1];',
+      'return StoryOrders.profile(campaignProfiles[missionNumber(state.stageId)-1]);');
+    s=one(s,'CFG.goal*(level>=7 ? .65 : .82)','CFG.goal*(!profile.mission&&level>=7 ? .65 : .82)');
+    s=one(s,'  if(profile.level===5&&state.round<16)return;\n  if(profile.level===7&&state.round<10)return;',
+      `  if(profile.mission){
+    if(!StoryOrders.canReroute(plan))return;
+  }else{
+    if(profile.level===5&&state.round<16)return;
+    if(profile.level===7&&state.round<10)return;
+  }`);
+    s=one(s,'const plan=assessCampaign(),{profile,mode}=plan;',
+      'const plan=StoryOrders.orders(assessCampaign()),{profile,mode}=plan;');
+    s=one(s,'const lastReserve=profile.level===3','const lastReserve=!profile.mission&&profile.level===3');
+    s=one(s,'if(profile.level>=7&&count>=3','if(!profile.mission&&profile.level>=7&&count>=3');
+    s=one(s,`  for(const cp of active().sort((a,b)=>a.id.localeCompare(b.id)))
+    orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,plan);`,
+      `  for(const [index,cp] of active().sort((a,b)=>a.id.localeCompare(b.id)).entries())
+    orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,StoryOrders.forUnit(plan,index));`);
+    return s+'\n;'+await local('story-orders.js')+'\n;'+await local('field-study.js');
+  });
   await update('commander',s=>{
     s=one(s,'  storeProfile();startBase(scenario);',`  if(scenario.mode==='campaign'&&!scenario.rival&&!profileData.master&&!CampaignRewards.allowed(profileData,prefFaction,stage))return;
   if(!scenario.rival)storeProfile();

@@ -1,4 +1,4 @@
-# CORIUM Three.js BETA v1.404
+# CORIUM Three.js BETA v1.405
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
@@ -23,12 +23,12 @@ AI 대전 시작 시 서버가 학습용 시뮬레이션 480판의 양측 운영
 
 ## 시즌 1 원정과 성장
 
-모든 지역의 1단계에 진입할 수 있다. 같은 지역 직전 단계를 완료해야 다음 단계가 열린다. 최초 완료와 5단계 가입은 세력별로 기록한다. 이전 기록에는 사용 세력이 없어서 이전에 저장한 세력에 완료를 승계하고 보유한 모든 유닛과 골드를 유지한다. 기본 5종을 보충하고 소급 경험치와 골드는 주지 않는다. 세력 전환 시 기존 세력 기록은 그대로 보관한다.
+모든 지역에서 스테이지 1을 선택할 수 있다. 같은 지역의 직전 스테이지를 완료하면 다음 스테이지가 열린다. 첫 승리와 스테이지 5의 유닛 획득은 세력별로 기록한다. 이전 기록에는 사용 세력이 없어서 이전에 저장한 세력에 완료를 승계하고 보유한 모든 유닛과 골드를 유지한다. 기본 5종을 보충하고 소급 경험치와 골드는 주지 않는다. 세력 전환 시 기존 세력 기록은 그대로 보관한다.
 
 | 구분 | 승리 XP | 승리 골드 |
 | --- | --- | --- |
-| 원정 첫 승 1~5단계 | 60 / 70 / 80 / 90 / 120 | 30 / 35 / 40 / 45 / 65 |
-| 원정 반복 1~5단계 | 20 / 25 / 30 / 35 / 40 | 12 / 14 / 16 / 18 / 24 |
+| 원정 첫 승 스테이지 1~5 | 60 / 70 / 80 / 90 / 120 | 30 / 35 / 40 / 45 / 65 |
+| 원정 반복 스테이지 1~5 | 20 / 25 / 30 / 35 / 40 | 12 / 14 / 16 / 18 / 24 |
 | AI 대전 | 110 | 32 |
 
 4라운드 이상 패배와 무승부에는 원정 10·15 XP, AI 대전 35·55 XP를 준다. 이탈하면 보상이 없다. 지휘관 레벨 요구량은 100 XP부터 20씩 올라 300에 고정한다. 레벨업마다 80골드, 5의 배수 레벨은 120골드를 준다. 엘리트 성장과 별도의 계정 레벨이다.
@@ -65,7 +65,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.404 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.405 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 

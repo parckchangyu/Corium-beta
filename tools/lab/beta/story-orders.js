@@ -1,0 +1,80 @@
+// Campaign only. The repeatable opponent supplies its own profile in FieldStudy.
+// Admission rounds are ceilings on simultaneous deployments, not free reinforcements.
+// Accuracy selects a full plan or a reposition. It never changes a landed hit.
+const StoryOrders=(()=>{
+  const pacing=[
+    {first:5,second:0, accuracy:.53,review:0,near:0, far:0},
+    {first:2,second:0, accuracy:.60,review:0,near:0, far:0},
+    {first:2,second:9, accuracy:.69,review:4,near:16,far:28},
+    {first:1,second:5, accuracy:.81,review:3,near:12,far:24,expand:15},
+    {first:1,second:2, accuracy:.94,review:2,near:8, far:20,expand:11}
+  ];
+  const regions={
+    none:    {scout:2,push:7},
+    rockfall:{scout:1,push:9},
+    vein:    {scout:1,push:10},
+    pulse:   {scout:4,push:7}
+  };
+  // With open ground and no terrain interruptions, the coast has an
+  // earlier supply lead. Delay its reinforcements instead of changing income.
+  function schedule(mission){
+    const common=pacing[mission-1];
+    if(state.environment.kind!=='none')return common;
+    if(mission===4)return {...common,second:8,expand:0};
+    if(mission===5)return {...common,second:3,expand:15};
+    return common;
+  }
+  function profile(base){
+    if(state.rival||!campaignSeat(1))return base;
+    const mission=missionNumber(state.stageId),step=schedule(mission);
+    const first=mission===2?regions[state.environment.kind].scout:step.first;
+    const escorts=state.round<first?0:step.second&&state.round>=step.second?2:1;
+    return {...base,mission,crew:3,escorts,accuracy:step.accuracy,review:step.review};
+  }
+  // A near small mine sustains an earlier move to the contested center.
+  const nearby=plan=>plan.route.some(lane=>lane.i!==0&&lane.distance<=1);
+  function canReroute(plan){
+    const {mission}=plan.profile;
+    if(mission<3)return false;
+    const short=nearby(plan);
+    const step=schedule(mission);
+    return state.round>=(short?step.near:step.far);
+  }
+  function orders(plan){
+    const {mission}=plan.profile;
+    if(!mission)return plan;
+    if(mission===1){
+      const home=state.mineSelection[1];
+      plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
+    }
+    // Do not let the two opening missions reward unattended harvesting.
+    if(mission<3){
+      if(state.round>=(mission===1?10:7)&&!state.captains.some(u=>u.side===0&&u.live))plan.mode='raid';
+      return plan;
+    }
+    const {expand}=schedule(mission);
+    if(expand&&state.round>=expand&&nearby(plan))plan.profile.crew=4;
+    if(plan.mode!=='contest')return plan;
+    // Only public terrain and occupied cells inform the escort objective.
+    const {environment:env,round}=state;
+    if(env.kind==='none'&&mission===3)plan.target=0;
+    if(env.kind==='rockfall'&&round%env.rules.period===0){
+      const clear=plan.route.find(lane=>!lane.blocked);
+      if(clear)plan.target=clear.i;
+    }
+    if(env.kind==='vein')plan.target=mission===5&&round%env.rules.period===0?env.next:env.current;
+    if(env.kind==='pulse'&&env.warning){
+      const safe=plan.route.find(lane=>!lane.blocked&&
+        !state.mineFaces[lane.i].some(tile=>RegionEnvironment.inside(tile)));
+      if(safe)plan.target=safe.i;
+    }
+    return plan;
+  }
+  function forUnit(plan,index){
+    // One independent flanker. Keep the other escort at the mine.
+    if(plan.profile.mission!==5||index!==0||plan.mode!=='contest')return plan;
+    const since=state.round-regions[state.environment.kind].push;
+    return since>=0&&since%6<2?{...plan,mode:'raid'}:plan;
+  }
+  return {profile,orders,canReroute,forUnit};
+})();
