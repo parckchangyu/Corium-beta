@@ -152,6 +152,10 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  row.g.userData.unitArt.transfer=load?.phase;
  if(load&&a.scene){
    const {q,settle,bend,lock}=load;
+   const leading=((u.serial||0)%2?1:-1);
+   row.body.rotation.y+=leading*.13*settle;
+   row.body.position.z+=.031*bend;
+   row.cargo.position.x=leading*.09*(1-q)**2;
    if(loaded){
      row.cargo.position.y+=.139*settle-.24*(1-q)**3;
      row.cargo.position.z+=.31*(1-q)**2;
@@ -164,6 +168,10 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
      const joints=crewBones(a),grip=row.art.u.id==='T-astra'?.72:1;
      for(const j of [-1,1]){
        const arm=j>0?'left_':'right_';
+       const drop=settle*(j===leading?.21:.11);
+       joints.get(arm+'thigh')?.rotation.set(-drop,0,.046*j*settle);
+       joints.get(arm+'shin')?.rotation.set(1.86*drop,0,0);
+       joints.get(arm+'foot')?.rotation.set(-.86*drop,0,-.046*j*settle);
        joints.get(arm+'upper_arm')?.rotation.set(-.55*settle*grip,.17*j*settle,j*.29*settle);
        joints.get(arm+'forearm')?.rotation.set(-.67*settle+.15*lock,0,0);
      }
@@ -192,8 +200,11 @@ function workPose(row,u,time,clock){
  const id=row.art.u.id,drill=id==='T-union',fork=id==='T-astra';
  const [lift,bank,bend]=[[1,-6,16],[.71,10,22],[1.23,5,12],[.88,-13,19]][i];
  const set=(k,x,y=0,z=0)=>rig.joints.get(k).rotation.set(x*Math.PI/180,y*Math.PI/180,z*Math.PI/180);
+ // Cock and recover the tool on different planes. All four swings
+ // keep the authored contact phase, even as crowding changes the clock.
+ const cant=[-1,.61,.87,-.46][i],follow=Math.sin(Math.PI*phase)**2;
  const force=hit*lift,raise=draw*lift,lean=10+hit*(drill?19:27)-11*raise;
- const twist=13*draw-17*hit,brace=bend*hit+6+4*raise;
+ const twist=13*draw-17*hit+cant*(11*draw-8*pull),brace=bend*hit+6+4*raise;
  // Contact, compression, then wrist recovery. Follow the ore clock, even
  // when crowding slows the worker down or command time is fast-forwarded.
  const release=Math.max(0,(phase-(clock?.contact??.64))/(1-(clock?.contact??.64)));
@@ -201,14 +212,14 @@ function workPose(row,u,time,clock){
  const buzz=drill?Math.sin(109*time)*hit*1.8:0;
  set('pelvis',lean*.24,twist*.35,-4*draw);
  set('chest',lean*.76+buzz-11*recoil,twist*.65,bank*(draw*.6+hit*.53));
- set('head',9-lean*.58+5*recoil+3*pull,-twist*.6,-.54*bank*hit);
+ set('head',9-lean*.58+5*recoil+3*pull,-twist*.6-7*cant*pull,-.54*bank*hit);
  const upper=-24-(drill?24:59)*raise-(drill?45:38)*hit+12*pull;
  const elbow=-27-39*raise+12*force;
  set('right_upper_arm',upper,-4*hit,-7-12*draw);
  set('right_forearm',elbow-21*recoil,4*hit,-7*pull);
  const pitch=fork?18+65*hit:drill?-24-24*hit:-22-29*draw+13*hit;
  set('right_hand',pitch-upper-elbow-lean+buzz+14*recoil,6*force,bank*draw-8*pull);
- set('left_upper_arm',-18-(drill?33:12)*hit,9*draw,12+9*raise);
+ set('left_upper_arm',-18-(drill?33:12)*hit-13*pull,9*draw,12+9*raise+cant*14*follow);
  set('left_forearm',-34-20*hit-14*recoil,-9-24*force);set('left_hand',-8,5,0);
  for(const s of [-1,1]){
    const side=s<0?'right_':'left_',step=s*(6+5*hit),k=brace*(s>0?1:.73);
@@ -217,7 +228,7 @@ function workPose(row,u,time,clock){
  row.g.userData.unitArt.mineVariant=i;
  row.body.position.y=-.39*(1-Math.cos(brace*Math.PI/180));
  row.body.position.z=.103*hit-.024*raise-.054*recoil;
- row.body.position.x=bank*.002*(raise-.82*hit)+.009*pull;
+ row.body.position.x=bank*.002*(raise-.82*hit)+.009*pull+cant*.029*follow;
 }
 
 // Cargo transfer uses the production pickup and bank clocks, including

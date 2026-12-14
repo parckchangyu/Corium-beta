@@ -225,12 +225,17 @@ export function poseSquire(row,u,p,time,reduced,exit){
   cargo.position.z=0;
   if(transfer){
     const {q,settle,lock,bend}=transfer;
+    // Counter-roll before the claws close. A second catch damps the load.
+    const damp=sin(4*pi*q)*(1-q)*settle,bankSign=(u.serial||0)%2?1:-1;
+    body.rotation.z+=bankSign*.12*damp;
+    if(loaded)cargo.rotation.z-=bankSign*.29*damp;
     if(loaded){cargo.position.y+=.18*(1-q)**2;cargo.position.z+=.31*(1-q)**3}
     body.position.y-=.057*bend;body.rotation.x+=.137*lock;
     for(const [j,c] of s.clamps.entries()){
       const sign=j?-1:1;
       c.rotation.z+=sign*(loaded?.49*(1-q)**2:.46*settle);
-      s.wings[j].rotation.z-=sign*.23*settle;
+      s.wings[j].rotation.z-=sign*(.23*settle+.11*damp);
+      s.wings[j].position.x+=sign*.029*settle;
     }
   }
   info.motion=motion;info.mineVariant=mining?i:null;

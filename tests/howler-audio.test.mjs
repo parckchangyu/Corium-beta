@@ -260,7 +260,7 @@ test('Captain signals, exits, receipts and evasions schedule distinct cancellabl
   const bank=f.instances.find(h=>h.options.src[0].endsWith('corium-cues.mp3'));
   const houses=['union','black_comet','astra','monarch'];
   const keys=[...houses.flatMap(h=>['ultimate/'+h,'return/'+h,'fall/'+h,'cin/C09/'+h+'/heavy','cin/C09/'+h+'/light']),
-    'ultimate/impact',...['intercept','graze','hit','predicted'].map(x=>'receive/'+x)];
+    'ultimate/impact','ultimate/flyby','ultimate/crush','ultimate/gate','ultimate/lock',...['intercept','graze','hit','predicted'].map(x=>'receive/'+x)];
   const mixes=new Map();
   for(const key of keys){
     const before=bank.ids.size;

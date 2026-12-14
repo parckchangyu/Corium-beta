@@ -127,6 +127,10 @@ const FieldSound = (() => {
   // The second layer always belongs to the same voice and stops with it.
   const performances={
     'ultimate/union':['deploy',.83,.78,'confirm',.91,.58,.124],
+    'ultimate/flyby':['withdraw',.73,.52,'deploy',1.21,.39,.213],
+    'ultimate/crush':['mineHit',.65,.58,'coin',.71,.21,.044],
+    'ultimate/gate':['withdraw',.79,.49,'leaf',.84,.42,.106],
+    'ultimate/lock':['mineHit',.72,.46,'tag',.73,.33,.091],
     'ultimate/impact':['fall',.63,.98,'hit',.78,.8,.091],
     'ultimate/black_comet':['haul',.71,.79,'mineHit',.83,.86,.34],
     'ultimate/astra':['leaf',.78,.88,'withdraw',1.17,.65,.23],

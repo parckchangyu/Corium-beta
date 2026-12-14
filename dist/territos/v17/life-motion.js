@@ -1,3 +1,4 @@
+import {collapse} from './final-pose.js';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
 import {fitting} from './armament.js';
@@ -12,6 +13,15 @@ export function captainSignal(u,state,now){
  return state.ultimateCues.findLast(e=>e.side===u.side&&e.faction===(u.faction||families[u.id[0]])&&
    (e.caster!=null?e.caster===u.deployment:e.owner?e.owner===u.id:state.commanders?.[u.side]?.id===u.id)
    &&now>=e.at&&now-e.at<.87);
+}
+// Keep the take local to the rendered rig. The simulation consumes no
+// additional random numbers or actions, even when the same frame is redrawn.
+export function performanceTake(memory,name,stamp,seed){
+ const old=memory[name];
+ if(!Number.isFinite(stamp))return seed&3;
+ if(old?.stamp===stamp)return old.index;
+ const index=old&&stamp>old.stamp?(old.index+1)&3:seed&3;
+ memory[name]={stamp,index};return index;
 }
 export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const {family,hand:s}=fitting(id,0),d=plan.offsets,name=plan.name,f=id[0];
@@ -31,7 +41,13 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    }
  };
  const shift=(x,z)=>{plan.shift=[limit(plan.shift[0]+x,-.14,.14),limit(plan.shift[1]+z,-.14,.14)]};
- if(plan.rewind){memory.step=null;memory.stop=null}
+ if(plan.rewind){memory.step=null;memory.stop=null;memory.takes=null}
+ const takes=memory.takes??={};
+ const stamp=name==='dodge'?options.releasedAt:name==='heal'?u.healedAt:options.terminal?.at;
+ const varied=['heal','retreat','dodge'].includes(name);
+ const pick=varied?performanceTake(takes,name,stamp,seed):0;
+ if(varied)plan.variation=pick;
+ const leadSign=pick%2?1:-1;
  const angle=p.yaw??0;
  if(name==='walk'){
    if(!memory.step||memory.step.at!==u.stepAt){
@@ -50,6 +66,18 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    center((10*start-8*brake)*mass,-14*turn,9*turn);
    add('head',-3*brake,22*turn);lower(mass*(5*start+9*brake),s*(4*brake-3*start));
    shift(-.036*turn,.032*start-.024*brake);
+   const stride=Math.floor(now/.6+seed*.25);
+   const spring=Math.sin(2*Math.PI*now/.6),late=Math.sin(2*Math.PI*now/.6-.82);
+   const gait=[.32,-.95,.74,-.41][stride&3]*Math.sin(Math.PI*(now/.6+seed*.25))**2;
+   // Hips lead into a corner. The shoulder load and held gear lag by half a step.
+   add('pelvis',1.6*late,3.4*spring,1.35*gait);
+   add('chest',1.9*gait,-3.2*late,plated?1.3*late:-2.1*spring);
+   add('head',-2.1*gait,2.8*late+4*turn);
+   for(const j of [-1,1]){
+     const arm=j===1?'left_':'right_';
+     add(arm+'forearm',j*((plated?1.6:4.7)*late+gait*2.1));
+     add(arm+'foot',j*(4.8*start-5.6*brake));
+   }
    plan.accent=abs(turn)>.12?'pivot':brake>.12?'brake':start>.12?'push':'stride';
  }else if(memory.step&&!memory.stop){
    memory.stop={at:now-memory.step.last<.15?now:-Infinity,sign:sin(memory.step.last*9)>0?1:-1};memory.step=null;
@@ -58,7 +86,7 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  if(stop>=0&&stop<.21&&['idle','guard','attack','skill','cast'].includes(name)){
    const k=(1-ease(stop/.21))*(name==='idle'?1:.48);
    center(-4*k,3*memory.stop.sign*k,0);lower(6*k,3*memory.stop.sign*k);
-   shift(0,-.017*k);plan.accent='plant';
+   shift(0,-.017*k);plan.accent='plant';plan.plantAge=stop;
  }
  if(name==='idle'&&plan.phase==='idle'){
    // Give each figure a different, slow check of its surroundings. Use
@@ -68,6 +96,17 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    const dir=(seed+n)%2?1:-1;
    const scan=beat(age,.18,.53,1.62),look=beat(age,.08,.43,1.44);
    const settle=beat(age,1.19,1.63,2.31),mech=f==='M';
+   const settleGear=beat(age,2.36,2.79,3.87);
+   if((n+seed)%3===1){
+     const arm=s>0?'right_':'left_';
+     const grip=beat(age,2.55,2.95,3.43);
+     add(arm+'upper_arm',-(plated?12:20)*settleGear,-8*s*settleGear,4*s*settleGear);
+     add(arm+'forearm',-(mech?12:19)*grip,0,5*s*grip);
+     add(arm+'hand',6*grip,9*grip);
+     center(3*settleGear,-7*s*settleGear,2*settleGear);
+     add('head',9*settleGear,5*s*grip);
+     if(settleGear>.1)plan.accent=mech?'calibrate':'check';
+   }
    if((n+seed)%3===0){
      const check=beat(age,.1,.8,1.72);
      add('head',11*check,-11*s*check);center(4*check,-7*s*check,3*s*settle,.2);
@@ -101,7 +140,25 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    const burst=beat(t,-.06,.19,.58),air=beat(t,.13,.44,.78),catchUp=beat(t,.49,.74,1);
    const style=plated?'brace':long?'pivot':f==='M'?'glide':family==='twin'||family==='blade'?'slip':'sidestep';
    const [lean,tilt,yaw,dip]={brace:[22,7,16,17],pivot:[13,11,37,10],glide:[6,4,14,6],slip:[25,22,32,12],sidestep:[14,16,23,10]}[style];
-   const lead=((u.deployment??seed)%2?1:-1)*s;
+   const lead=leadSign*s;
+   const drive=beat(t,.02,[.31,.43,.24,.36][pick],.81);
+   const low=pick===2,turn=pick===1;
+   // Long step, shoulder turn, low duck and cross-step. The same common
+   // skill still moves exactly one cell at the original release time.
+   const deep=[3,6,27,10][pick]*drive;
+   lower(deep,lead*[8,4,11,-8][pick]*drive);
+   center([1,-13,33,6][pick]*drive,lead*[4,39,4,-31][pick]*drive,lead*[7,19,3,-8][pick]*drive);
+   const leading=lead>0?'left_':'right_',back=lead>0?'right_':'left_';
+   add(leading+'upper_arm',-(plated?14:23)*drive,0,lead*(turn?22:9)*drive);
+   add(back+'upper_arm',(plated?7:24)*drive,0,-lead*9*drive);
+   add(leading+'forearm',-(low?26:13)*drive);
+   add(leading+'thigh',-[22,12,9,14][pick]*drive,0,lead*(pick===3?-17:4)*drive);
+   add(back+'shin',(pick===3?24:turn?8:0)*drive);
+   add(back+'foot',-(pick===3?19:turn?6:0)*drive);
+   add(leading+'shin',14*drive);
+   add(back+'thigh',[16,10,4,-5][pick]*drive,0,lead*(pick===3?15:0)*drive);
+   add('head',-(low?13:5)*drive,lead*(turn?14:-9)*drive);
+   shift(lead*[.035,.015,.006,.039][pick]*drive,.03*drive);
    center(lean*(burst+.52*catchUp),lead*yaw*(air-.33*catchUp),lead*tilt*(air-.6*catchUp));
    lower(dip*(burst+.79*catchUp),lead*(air*12-catchUp*5));
    shift(lead*.067*air,-.044*burst);plan.accent=style;
@@ -111,17 +168,21 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    center(tilt*draw-8*rise,s*yaw*rise,s*roll*draw);lower(knee*draw);
    add('head',f==='M'?11*draw-7*wake:-6*rise);
    for(const j of [-1,1])add((j===1?'left':'right')+'_upper_arm',-5*rise,0,j*(f==='A'?17:5)*rise);
+   const drawIn=beat(t,.05,[.28,.39,.21,.33][pick],.7);
+   const release=beat(t,.35,.64,.995),dominant=s*leadSign;
+   const limb=dominant===1?'left_':'right_';
+   const rune=f==='A',mechanism=f==='M';
+   add(limb+'upper_arm',-(rune?36:24)*drawIn,13*dominant*drawIn,dominant*[9,24,4,13][pick]*release);
+   add(limb+'forearm',-[23,18,36,26][pick]*drawIn+11*release);
+   add(limb+'hand',10*release,dominant*14*drawIn);
+   center([6,-3,12,5][pick]*drawIn,dominant*13*drawIn,dominant*5*(drawIn-release));
+   lower([3,7,11,4][pick]*drawIn);
+   add('head',mechanism?12*drawIn-7*release:9*drawIn-9*release,dominant*11*drawIn);
    plan.accent='renew-'+f;
  }else if(name==='death'){
    const loss=u.lastHit||u.impact;
    const k=({predicted:1.65,graze:.71,intercept:.52,hit:1})[loss?.result]||1;
-   const from=Math.atan2((loss?.sx??u.sx??u.x)-u.x,(loss?.sy??u.sy??u.y)-u.y)-angle;
-   const side=sin(from),front=cos(from),kick=beat(t,-.03,.085,.33),fall=beat(t,.09,.34,.84);
-   const brace=beat(t,.04,.24,.58);
-   center(-16*k*front*kick+({U:12,A:6,B:9,M:18})[f]*brace,9*s*fall,side*k*(17*kick+8*fall),.18);
-   lower((f==='M'?15:9)*brace,s*5*brace);
-   add('head',-8*front*kick+11*fall);shift(-side*.066*k*fall,-front*.067*k*fall);
-   if(f==='M')for(const j of [-1,1])add((j===1?'left':'right')+'_forearm',-32*fall);
+   collapse(plan,id,u,angle,t,k);
    plan.accent='fall-'+f+'-'+(loss?.result||'hit');
  }else if(name==='retreat'){
    const age=since(now,options.terminal?.at),q=Number.isFinite(age)?limit(age/.58):t;
@@ -133,6 +194,17 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      const l=j===1?'left_':'right_';
      add(l+'upper_arm',-(f==='M'?42:13)*lift,0,j*(f==='A'?22:5)*lift);
      add(l+'forearm',-(f==='M'?41:12)*lift);
+   }
+   const pull=beat(q,.01,.32,.89),lead=s*leadSign;
+   if(!recall){
+     center([5,-4,12,6][pick]*pull,lead*[14,24,6,18][pick]*pull,lead*(f==='B'?14:6)*pull);
+     const hook=lead>0?'left_':'right_';
+     add(hook+'upper_arm',-(f==='U'?85:f==='A'?54:f==='B'?33:15)*pull);
+     add(hook+'forearm',-(pick===2?41:21)*pull);
+     add(hook+'thigh',-(pick===3?25:13)*lift);
+     add(hook+'shin',(pick===3?37:19)*lift);
+     if(f==='M')lower(13*lift,6*pull);
+     add('head',f==='U'?-14*pull:7*pull,-lead*18*pull);
    }
    plan.accent=recall?'recall':'return-'+f;
  }

@@ -1,3 +1,4 @@
+import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
@@ -933,7 +934,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }
  if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
- lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,options);
+ lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,motion.startedAt==null?options:{...options,releasedAt:motion.startedAt});
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
  }
@@ -966,16 +967,16 @@ export function makePoseRig(T,scene,motions,id){
        for(let k=4*j;k<4*j+4;k++)if(isFoot[bones.array[k]]&&weights.array[k]>.65){boots.push(j);break}
      }
      const stride=(a,n=96)=>{const step=Math.max(1,Math.ceil(a.length/n));return a.filter((_,i)=>i%step===0)};
-     sample={ids:stride(low),landing:id[0]==='M'?stride(low,384):null,soles:stride(boots.length?boots:low)};
+     sample={support:supportVertices(m.geometry,m.skeleton.bones),ids:stride(low),landing:id[0]==='M'?stride(low,384):null,soles:stride(boots.length?boots:low)};
      footIndexCache.set(m.geometry,sample);
    }
    feet.push({mesh:m,...sample})});
  return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
 }
 function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
-function floorOf(row,r,planted=false,landing=false){
+function floorOf(row,r,planted=false,landing=false,fall=false){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
- for(const {mesh,ids,soles,landing:contact} of r.feet)for(const j of landing&&contact?contact:planted?soles:ids){
+ for(const {mesh,ids,soles,landing:contact,support} of r.feet)for(const j of fall?support:landing&&contact?contact:planted?soles:ids){
    mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
  }
  return y;
@@ -1041,7 +1042,18 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(blend>=1)r.transition=null;
  }
  let correction=0;
- if(plan.ground&&Number.isFinite(baseline)){
+ if(plan.collapse){
+   const low=floorOf(row,r,false,false,true);
+   if(Number.isFinite(low)){
+     const settle=smooth((motion.time-.025)/.095);
+     // A boot or a long hem can point below a seated pelvis. Seat the
+     // trunk before allowing a trailing tip to raise the whole silhouette.
+     const cap=plan.collapse==='kneel'||plan.collapse==='shutdown'?.235:.135;
+     const ceiling=lerp(.52,cap,plan.settle);
+     correction=clamp(Math.min(.003-low,ceiling-hip.position.y),-.49,.13)*settle;
+     hip.position.y+=correction;
+   }
+ }else if(plan.ground&&Number.isFinite(baseline)){
    const folding=plan.delivery?.fold!=null;
    const y=floorOf(row,r,r.planted||r.transition?.planted||!!v?.attack,folding);
    if(Number.isFinite(y)){
@@ -1054,11 +1066,12 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const shadow=row.external.shadow;
  if(shadow){
    const origin=r.rest.get('pelvis').p;
+   shadow.scale.set(1+(plan.settle||0)*.38,1+(plan.settle||0)*.52,1);
    shadow.position.z=.76*(hip.position.z-origin.z);
    shadow.position.x=.76*(hip.position.x-origin.x);
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

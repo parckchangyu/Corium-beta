@@ -66,6 +66,12 @@ const CaptainOrders=(()=>{
     state.ultimateCues.push({at:state.elapsed,side:u.side,faction:u.faction,detail,tiles,x:u.x,y:u.y,
       owner:u.id,caster:u.deployment,bank:rival?{x:rival.x,y:rival.y}:null});
     audio('ultimate/'+u.faction,u);
+    // The extra beat is positional and runs on the pausable game clock.
+    if(typeof queueMotionCue==='function'&&state.motionCues){
+      const [delay,tag]=({union:[1.12,'flyby'],black_comet:[.37,'crush'],astra:[.58,'gate'],monarch:[.495,'lock']})[u.faction];
+      const point=u.faction==='union'?tiles[0]:u.faction==='black_comet'?rival:u;
+      queueMotionCue(delay,'ultimate/'+tag,{x:point?.x??u.x,y:point?.y??u.y},u.side);
+    }
   }
   function recall(side){
     const victims=state.captains.filter(v=>v.live&&v.side===side);

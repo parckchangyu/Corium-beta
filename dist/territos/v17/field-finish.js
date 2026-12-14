@@ -1,3 +1,4 @@
+import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js';
 // World-space follow-through. No timers, hits, RNG, audio or mutations of
 // simulation objects. Both the skill theatre and the board use this pass.
 const {sin,cos,PI}=Math;
@@ -22,6 +23,7 @@ export function returnPath(faction,forced,age){
 function steelwing(c,t,paint,put,detail){
  const points=c.tiles.map(p=>paint.point(p.x,p.y,.032));
  if(points.length!==3)return;
+ if(!paint.reduced)wingPass(points,t,paint,put,detail);
  const center=points[0],a=angle(span(points[1],points[2],.5),center);
  const fly=clamp((t-.91)/1.23);
  if(!paint.reduced&&fly>0&&fly<1){
@@ -93,13 +95,14 @@ function breach(c,t,paint,put,detail){
    });
  }
  const r=paint.reduced?1:ease(t/.26),fracture=ease((t-.32)/.33);
- const size=1.61*r*(1-fracture);
+ const size=2.12*r*(1-fracture);
  if(size>0)put('freight',q,size,t*1.7);
  if(paint.reduced)return;
+ salvage(q,t,paint,put,detail);
  const close=beat(t,-.09,.38,.8),open=1-ease((t-.45)/.41);
  if(open>0)range(4,a=>{
    const b=a-.28+.83*close;
-   put('breaker',ring(q,b,.49-.257*close,.058+.19*(1-close)),1.02*r*open,b+PI,-.41+.51*close);
+   put('breaker',ring(q,b,.61-.327*close,.058+.19*(1-close)),1.25*r*open,b+PI,-.41+.51*close);
  });
  const v=clamp((t-.34)/.92);
  tone(put,'signal',up(q,.093),.55*beat(t,.21,.394,.79));
@@ -113,6 +116,7 @@ function breach(c,t,paint,put,detail){
 }
 function recall(c,t,paint,put,detail){
  if(t>1.29)return;
+ if(!paint.reduced)grove(c,t,paint,put,detail);
  const mark=paint.point(c.x,c.y,.028),w=beat(t,-.05,.27,1.1);
  const dock=paint.hull?.(1-c.side);
  put('arbor',mark,paint.reduced?.83:1.17*w,.63);
@@ -138,7 +142,8 @@ function recall(c,t,paint,put,detail){
    tone(put,'pollen',p,.188*size,.78);
  }
 }
-function regalia(base,t,turn,put,reduced){
+function regalia(base,t,turn,put,reduced,detail){
+ if(!reduced)mantle(base,t,turn,put,detail);
  const k=reduced?1:ease(t/.44),settle=reduced?0:beat(t,.18,.36,.66);
  const crown=up(base,1.047+.42*(1-k)-.046*settle);
  put('diadem',crown,.68+.21*settle,turn+(1-k)*PI);
@@ -228,34 +233,34 @@ function handling(row,u,base,t,key,paint,put,detail){
  const load=t-(u.loadedAt??Infinity),drop=t-(u.unloadedAt??Infinity);
  const sq=!!row.squire,rot=row.g.rotation.y;
  const anchor=ring(base,rot,sq?-.057:-.15,sq?.411:.68);
+ if(detail&&u.mode==='mining'&&u.chippedAt!=null){
+   const tick=t-u.chippedAt;
+   if(tick>0&&tick<.32){
+     const start=ring(base,rot,.39,.24),q=tick/.32;
+     for(const j of pair){
+       const p=span(start,ring(anchor,rot+j*1.4,.062,0),q,4*q*(1-q)*(.19+.036*j));
+       put('splinter',p,.41*sin(PI*q),q*6,.49*j,q*5);
+     }
+   }
+ }
  if(u.carry&&load>=0&&load<.44&&!(drop>=0&&drop<load)){
    const f=clamp(load/.44),lift=sin(PI*f);
    tone(put,'gilt',anchor,.157*lift);
+   if(detail)for(const d of pair){
+     const j=ring(anchor,rot+d*1.61,.04+.157*(1-f),.11*(1-f));
+     tone(put,palette[key][0],j,.086*lift);
+   }
    if(detail)range(3,a=>put('alloyChip',ring(anchor,a,.19*(1-f),.044),.035*lift,f*6,a));
  }else if(!u.carry&&drop>=0&&drop<.52){
    const f=clamp(drop/.52),ship=paint.hull?.(u.side);
    const q=span(anchor,ship?up(ship,.44):up(anchor,.39),ease(f),.28*sin(PI*f));
    put('freight',q,.67*(1-ease((f-.62)/.38)),rot+1.9*f);
+   if(detail&&ship&&f>.52){
+     const end=up(ship,.44),w=clamp((f-.52)/.48);
+     paint.pulse?.(end,0xb69bff,.08+.31*w,sin(PI*w)*.69);
+     for(const d of pair)put('splinter',ring(end,rot+d*1.57,.17*(1-w),.2*(1-w)),.47*sin(PI*w),w*3,d);
+   }
    tone(put,palette[key][0],q,.172,beat(f,.29,.81,1));
- }
-}
-function response(state,t,paint,put,detail){
- for(const c of state.skillCues||[]){
-   if(c.phase!=='release'&&c.phase!=='impact'||c.side&&c.id==='SB02'&&c.phase!=='impact')continue;
-   const age=t-c.at;
-   if(age<0||age>.41)continue;
-   const impact=c.phase==='impact',p=impact?c:c.src;
-   if(!Number.isFinite(p?.x)||!Number.isFinite(p?.y))continue;
-   const point=paint.point(p.x,p.y,.04),q=age/.41,v=sin(PI*q);
-   const key=houses[c.id?.[1]]||'union';
-   const common=c.id?.startsWith('C'),count=impact?6:3;
-   const yaw=Math.atan2((c.x??p.x)-p.x,(c.y??p.y)-p.y);
-   if(detail)range(count,(a,j)=>{
-     const r=(.13+.21*ease(q))*(impact?1.39:1);
-     const b=ring(point,yaw+a+q*.72,r,.02+.064*v);
-     if(impact||common)tone(put,'veil',b,.109+.064*v,.44*v);
-     else put(palette[key][1],b,.039*v,q*5,a,j+q);
-   });
  }
 }
 export function finishField(state,time,paint,actors,put){
@@ -267,7 +272,7 @@ export function finishField(state,time,paint,actors,put){
    else if(c.faction==='black_comet')breach(c,age,paint,put,detail);
    else if(c.faction==='astra')recall(c,age,paint,put,detail);
  }
- if(detail)response(state,time,paint,put,detail);
+ if(detail)contactAccents(state,time,paint,put);
  for(const [u,row] of actors||[]){
    if(!row.g?.visible||!row.g.position)continue;
    const base=row.g.position,key=u.faction||state.teams?.[u.side]||houses[u.id?.[0]];
@@ -275,7 +280,7 @@ export function finishField(state,time,paint,actors,put){
    const exit=row.exit||u.exit;
    if(!exit&&u.ascended&&u.live!==false){
      const cue=state.ultimateCues?.findLast(c=>c.side===u.side&&c.faction==='monarch');
-     regalia(base,cue?time-cue.at:2,row.g.rotation.y,put,paint.reduced);
+     regalia(base,cue?time-cue.at:2,row.g.rotation.y,put,paint.reduced,detail);
    }
    if(paint.reduced)continue;
    if(exit){
@@ -283,6 +288,7 @@ export function finishField(state,time,paint,actors,put){
      if(age>=0&&exit.name==='retreat'&&age<.58)departure(row,u,base,age,u.recalledAt===exit.at?'astra':key,paint,put,detail);
      if(age>=0&&exit.name==='death'&&age<1)downfall(row,u,base,age,key,put,detail);
    }else if(u.id&&!u.id.startsWith('T-')){
+     footwork(row,u,base,time,paint,put);
      const age=time-(u.healedAt??Infinity);
      if(age>=0&&age<.73)renewal(base,age,key,put,detail);
    }else handling(row,u,base,time,key,paint,put,detail);

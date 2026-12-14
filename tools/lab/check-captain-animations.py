@@ -85,6 +85,14 @@ try:
                 if t<.4 and not any(k[2]=='command-'+id[0] for k in d['actors']):errors.append(f'Missing gesture {id}')
                 if house=='union' and t<2:
                     assert d['parts']['reticle']==3 and not d['parts'].get('fire')
+                if house=='union' and t==1.66:
+                    assert d['parts'].get('escort')==2
+                if house=='monarch':
+                    assert d['parts'].get('vane')==6
+                if house=='astra' and t==.25:
+                    assert d['parts'].get('bough')==2
+                if house=='black_comet' and t==.32:
+                    assert d['parts'].get('clampBand')==2
                 if house=='union' and t>2:
                     assert any(side==1 and motion=='death' for side,motion,_ in d['actors'])
                 if house=='black_comet':

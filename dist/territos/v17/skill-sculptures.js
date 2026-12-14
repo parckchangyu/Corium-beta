@@ -510,7 +510,53 @@ export function surface(T,kind){
 // silver/blue, oxidized red, mint wood and enamel/gold silhouettes legible.
 function commandPieces(B,key){
  const {gem,box,drum,ring,branch,blade,face,quad}=B;
- if(key==='steelwing'){
+ if(key==='vane'){
+   const a=[0,-.061,0],tip=[0,.491,-.054],ridge=[0,.238,.071];
+   for(const d of both){
+     const outside=[d*.079,.225,-.012],heel=[d*.041,.035,0];
+     face(a,heel,ridge,steel);face(heel,outside,ridge,d<0?navy:silver);
+     face(outside,tip,ridge,d<0?ivory:silver);face(a,outside,tip,navy);
+     quad([d*.024,.11,.037],[d*.072,.23,.019],[d*.014,.404,-.019],[d*.032,.238,.055],gold);
+   }
+   gem([0,.241,.069],[.029,.093,.021],ice);
+ }else if(key==='escort'){
+   const a=[0,0,.42],b=[0,.12,-.12],c=[0,-.046,-.32];
+   for(const s of both){
+     const tip=[s*.524,-.048,-.31],mid=[s*.104,0,.016];
+     face(a,b,mid,ivory);face(a,c,mid,ink);
+     face(mid,tip,b,azure);face(b,tip,c,steel);
+     quad(mid,[s*.513,-.039,-.29],tip,[s*.151,.021,-.057],ice);
+     box([s*.062,.038,-.212],[.081,.068,.24],navy);
+     box([s*.081,.04,-.318],[.063,.034,.041],ice);
+   }
+ }else if(key==='scar'){
+   around(12,(a,j)=>{
+     const l=.32+.073*sin(j*11);
+     face([0,0,0],polar(a,l,.001),polar(a+tau/12,.32+.073*sin((j+1)%12*11),.002),j%2?0x59382a:0x492f29);
+     face(polar(a,l*.49,.005),polar(a+.064,l,.006),polar(a+.7,.08,.006),j%3?0x7f4630:ember);
+   });
+ }else if(key==='clampBand'){
+   ring([0,0,0],.321,.023,ink);
+   around(8,(a,j)=>{
+     box(polar(a,.312,0),[.209,.068,.047],j%2?steel:rust,[0,a,0]);
+     box(polar(a,.341,.005),[.076,.039,.018],j%2?ember:gold,[0,a,0]);
+   });
+ }else if(key==='splinter'){
+   const tip=[0,.153,.015],heel=[.027,-.068,-.014];
+   around(5,(a,j)=>{
+     const l=polar(a,.064,0),r=polar(a+tau/5,.064,0);
+     face(l,r,tip,[0xca87ff,0x6540a2,0xe9cafc,0x895efa,0x4f327b][j]);
+     face(l,r,heel,j%2?0x2d1841:0x793fa0);
+   });
+ }else if(key==='bough'){
+   const line=[[0,0,0,.066],[.12,.27,0,.052],[.161,.51,.016,.035],[.39,.79,.017,.019],[.44,.93,.012,.003]];
+   branch(line,[bark,honey,jade],6);
+   for(let j=0;j<4;j++){
+     const [x,y,z]=line[j+1];
+     blade([x,y,z],j%2?.94:2.19,.17,.055,.088,jade,mint);
+     if(j===2)gem([x,y+.016,z],[.045,.092,.04],sun);
+   }
+ }else if(key==='steelwing'){
    const nose=[0,.015,.57],ridge=[0,.114,.093],tail=[0,.033,-.265];
    for(const s of both){
      const a=[s*.138,0,.1],tip=[s*.79,-.103,-.4],b=[s*.49,-.038,-.392];
