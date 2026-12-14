@@ -22,7 +22,14 @@ try:
   assert pg.evaluate("CoriumThree.state().carrierLoadState")=="ready"
   meta=pg.evaluate("CoriumThree.carrierArtInfo()")
   assert meta["union"]["sourceSha256"]=="315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0" and meta["union"]["triangles"]==18066 and meta["union"]["textureCount"]>=2
-  assert meta["astra"]["revision"]==meta["black_comet"]["revision"]=="carrier-v1308"
+  assert meta["astra"]["revision"]=="carrier-v1308"
+  manifest=json.loads((root/"assets/three/carrier-glb-manifest.json").read_text())
+  assert [m['id'] for m in manifest['models']]==['union','black_comet','monarch']
+  for spec in manifest['models']:
+   art=meta[spec["id"]]
+   assert art["external"] and art["sourceSha256"]==spec["sha256"]
+   assert art["triangles"]==spec["triangles"] and art["textureCount"]>=2
+   assert art["front"]=="+Z" and abs(art["size"][2]-spec["length"])<.001
   report["models"]=meta
   pg.locator("#homeStart").click()
   if pg.locator('[data-stage="1"]').is_visible():pg.locator('[data-stage="1"]').click()
@@ -41,6 +48,26 @@ try:
    }
    if(!['depart','transit','brake','settle','docked'].every(x=>phases.has(x)))throw Error('Missing phases '+[...phases]);
    return {cases:cases.length,phases:[...phases],min:Math.min(...cases.map(c=>c.clearance)),samples:cases};
+  }""")
+  # The wider flight deck and the high mast must both remain outside the command grid.
+  report["fleet"]=pg.evaluate("""()=>{
+   const stats={};
+   for(const [id,other] of [['monarch','black_comet'],['black_comet','monarch']]){
+    const row=stats[id]={samples:0,min:Infinity};
+    for(let site=0;site<4;site++)for(let turn=0;turn<8;turn++)for(const age of [0,.6,1.2]){
+     const sc={...state,teams:[id,other],site:[site,(site+2)%4],voyages:[{from:(site+3)%4,delta:1,at:10-age},null]};
+     const view={zoom:1.42,dx:0,dy:0,orbit:turn*Math.PI/4};
+     const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,view,10));
+     const p=TerritosWorld.pose(e,0),v=p.visual;
+     if(!v||v.clearance<.1199||!Number.isFinite(v.push))throw Error('Invalid carrier projection '+id);
+     for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      const q=e.gridPoint(x,y);
+      if(CoriumThree.carrierHit(p,q.x,q.y))throw Error('Carrier hit at '+[id,site,turn,age,x,y]);
+     }
+     row.samples++;row.min=Math.min(row.min,v.clearance);
+    }
+   }
+   return stats;
   }""")
   for home in range(4):
    poses=pg.evaluate("""home=>{

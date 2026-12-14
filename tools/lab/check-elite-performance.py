@@ -25,31 +25,35 @@ errors = []
 results = []
 try:
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),
-            args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
-        page = browser.new_page(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True)
-        page.set_default_timeout(150000)
-        page.on('pageerror', lambda e: errors.append(str(e)))
-        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        page.goto(f'http://127.0.0.1:{server.server_port}/')
-        page.wait_for_function("CoriumThree.state().loadState==='ready'")
-        page.locator('#homeStart').tap()
-        button = page.locator('[data-stage="1"]')
-        if button.is_visible():
-            button.tap()
-        page.locator('#go').tap()
-        if page.locator('#cinemaSkip').is_visible():
-            page.locator('#cinemaSkip').tap()
-        page.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3")
-        ids = page.evaluate("""()=>{
-          state.pause=true;state.phase='action';state.events=[];state.troops=[];state.captains=[];
-          state.obstacles=[];state.mines=[];state.fallen=[];state.boarders=[];state.site=[0,2];
-          state.castQueue=[];state.ready=[false,false];state.skillCues=[];state.elapsed=30;
-          window.paintFixture=()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
-            return CoriumThree.actorInfo().filter(r=>r.external&&r.visible)};
-          return UNITS.map(u=>u.id);
-        }""")
-        assert len(set(ids)) == 80
+        def open_field():
+            browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),
+                args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
+            page = browser.new_page(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True)
+            page.set_default_timeout(150000)
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+            page.goto(f'http://127.0.0.1:{server.server_port}/')
+            page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'")
+            page.locator('#homeStart').tap()
+            button = page.locator('[data-stage="1"]')
+            if button.is_visible():
+                button.tap()
+            page.locator('#go').tap()
+            if page.locator('#cinemaSkip').is_visible():
+                page.locator('#cinemaSkip').tap()
+            page.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3")
+            ids = page.evaluate("""()=>{
+              state.pause=true;state.phase='action';state.events=[];state.troops=[];state.captains=[];
+              state.obstacles=[];state.mines=[];state.fallen=[];state.boarders=[];state.site=[0,2];
+              state.castQueue=[];state.ready=[false,false];state.skillCues=[];state.elapsed=30;
+              window.paintFixture=()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);
+                return CoriumThree.actorInfo().filter(r=>r.external&&r.visible)};
+              return UNITS.map(u=>u.id);
+            }""")
+            assert len(set(ids)) == 80
+            return browser, page, ids
+
+        browser, page, ids = open_field()
         # Switch both seats in the disposable field. Capture the same game frames
         # used by the tactical overlay, without faking a GLB, pose or emitter.
         for faction, first, second, prop, when in (
@@ -117,6 +121,13 @@ try:
             print(faction, 'deployment ok', flush=True)
 
         for start in range(0, 80, 5):
+            # A full-roster run can retain all 80 GLBs in the renderer.
+            # Keep that stress test by default. Constrained software renderers
+            # can instead load one faction per browser, with identical checks.
+            if start % 20 == 0 and os.getenv('CORIUM_QA_PER_FACTION') == '1':
+                browser.close()
+                browser, page, roster = open_field()
+                assert roster == ids
             group = ids[start:start+5]
             page.evaluate("""ids=>{
               shots.length=0;state.skillCues=[];state.teams[0]=UNITS.find(u=>u.id===ids[0]).faction;
@@ -213,6 +224,10 @@ try:
         assert len({(a[0], tuple(a[3])) for a in results if a[1]=='attack'}) == 320
         # Three lanes on one small vein plus the large one. A hit or a
         # return order must remove only that worker's extension.
+        if os.getenv('CORIUM_QA_PER_FACTION') == '1':
+            browser.close()
+            browser, page, roster = open_field()
+            assert roster == ids
         for house,part in [('union','oreAuger'),('black_comet','oreJaw'),('astra','oreLeaf'),('monarch','oreCrown')]:
             page.evaluate("""house=>{
               state.teams=[house,'union'];state.captains=[];state.skillCues=[];state.castQueue=[];shots.length=0;

@@ -51,7 +51,7 @@ function campaign(seed,site,stageId,team,rush,readyAt,miningOnly=false){
       }
     }
     if(state.phase==='command'&&CFG.command-state.left>=readyAt-1e-6&&canToggleReady())state.ready[0]=true;
-    tick(BATTLE_STEP,COMMAND_PLAYBACK);
+    tick(BATTLE_STEP);
   }
   if(state.winner===null)throw Error('Unfinished match');
   return {winner:state.winner,reason:state.endReason,round,ore:state.corium,spent:state.coriumSpent,

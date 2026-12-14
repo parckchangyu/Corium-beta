@@ -36,21 +36,17 @@ export async function installPortal(root,version){
   await write(sfxFile,JSON.stringify(audio));
   await write('beta-portal.css',await local('portal.css'));
   const endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
-  const clips={},media=JSON.parse(await local('films/manifest.json'));
-  for(const key of ['intro','orbit','quay','quarry','grove','core']){
-    const file=new URL('./films/'+key+'.mp4',import.meta.url);
-    const data=await readFile(file),entry=media.films.find(f=>f.key===key);
-    if(!entry||data.length!==entry.bytes||createHash('sha256').update(data).digest('hex')!==entry.sha256)
-      throw Error('Unexpected beta video '+key);
-    await write('corium-'+key+'.mp4',data);
-    clips[key]='./corium-'+key+'.mp4?v='+version;
-  }
+  // The home and stage screens use the original WebP paintings in command.css.
+  const {films}=JSON.parse(await local('films/manifest.json'));
+  const entry=films.find(f=>f.key==='intro');
+  const logo=await readFile(new URL('./films/intro.mp4',import.meta.url));
+  if(!entry||logo.length!==entry.bytes||createHash('sha256').update(logo).digest('hex')!==entry.sha256)
+    throw Error('Unexpected beta video intro');
+  await write('corium-intro.mp4',logo);
   const emblem=(await read('territos/v17/shell.js')).match(/brand:'(<path [^']+>)'/)?.[1];
   if(!emblem)throw Error('Missing CORIUM brand');
-  const intro=(await local('intro.html')).replace('__EMBLEM__',emblem).replace('__INTRO__',clips.intro||'');
-  delete clips.intro;
-  await write('beta-portal.js',await local('viewport.js')+'\n'+(await local('portal.js')).replace('__BUILD__',version).replace('__ENDPOINT__',endpoint)
-    .replace('/* SCENERY */',await local('scenery.js')).replace('__CLIPS__',JSON.stringify(clips)));
+  const intro=(await local('intro.html')).replace('__EMBLEM__',emblem).replace('__INTRO__','./corium-intro.mp4?v='+version);
+  await write('beta-portal.js',await local('viewport.js')+'\n'+(await local('portal.js')).replace('__BUILD__',version).replace('__ENDPOINT__',endpoint));
   await write('index.html',html.replace('</head>','<link rel="stylesheet" href="./beta-portal.css?v='+version+'"></head>')
     .replace('<body>','<body>'+intro)
     .replace('</body>','<script src="./beta-portal.js?v='+version+'"></script></body>'));

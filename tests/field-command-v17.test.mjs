@@ -2507,6 +2507,30 @@ test('identical orders resolve the same deliveries, damage and movement at every
   for(const frames of [0,80,240,400,600,799])for(const batch of [16,800])assert.equal(round(frames,batch),baseline);
 });
 
+test('ready settles the command in one tick without rendering a fast-forward phase',()=>{
+  const run=(at,wait)=>{
+    const r=engine();
+    r(`startBase({sites:[0,2],environmentSeed:437});state.ready[1]=true;
+      setMineRoute(0,0,true);setMineRoute(1,0,true);
+      const runner=makeCaptain('U01',0,2,7);state.captains.push(runner);
+      planMove(runner,{x:2,y:6});
+      for(let n=0;n<${at};n++)tick(BATTLE_STEP);
+      const draws=[];updateHUD=()=>draws.push(state.phase);
+      state.ready[0]=${!wait};
+      if(${wait}){while(state.phase==='command')tick(BATTLE_STEP)}
+      else tick(BATTLE_STEP);`);
+    assert.ok(r("state.phase==='action'&&state.time===0&&!state.settlingCommand"));
+    assert.ok(r("Math.abs(state.elapsed-40)<1e-7&&state.responseWindow===3"));
+    if(!wait){
+      assert.ok(r("draws.length>0&&draws.every(s=>s==='action')"));
+      assert.ok(r(`Math.abs(state.compressedSeconds-(799-${at})*BATTLE_STEP)<1e-7`));
+    }
+    return r('JSON.stringify([state.corium,state.deposits,state.richDeposits,state.troops,state.mines,state.carrierHP,runner.route])');
+  };
+  const expected=run(0,true);
+  for(const at of [0,80,239,595,799])assert.equal(run(at,false),expected);
+});
+
 test('early-ready playback respects pause, input locks, cancellation and real victory timing',()=>{
   const r=engine();
   r(`startBase({sites:[0,2]});state.ready[0]=true;tick(.05,16);`);

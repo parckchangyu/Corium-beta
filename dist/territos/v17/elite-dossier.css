@@ -104,3 +104,70 @@
  .eliteDossier .eliteDossierHeader{padding-bottom:2px}
  .eliteDossier .eliteSkillSection h3{margin-bottom:3px}
 }
+
+/* Faction collection. The wide scene continues behind the roster and the mast. */
+#main:has(.factionCollection){--sky:url("regions-v1350/quay.webp");--tone:85 201 255;--ink:4 19 35;--grade:saturate(.95);background:rgb(var(--ink));isolation:isolate}
+#main:has([data-house=black_comet]){--sky:url("regions-v1350/quarry.webp");--tone:255 128 88;--ink:29 12 14;--grade:sepia(.45) hue-rotate(328deg) saturate(2.4)}
+#main:has([data-house=astra]){--sky:url("regions-v1350/grove.webp");--tone:146 243 165;--ink:4 26 23;--grade:saturate(1.24)}
+#main:has([data-house=monarch]){--sky:url("territos-orbit.webp");--tone:255 204 111;--ink:13 18 41;--grade:sepia(.36) saturate(1.6)}
+#main:has(.factionCollection)::before{background:var(--sky) center 43%/cover no-repeat;filter:var(--grade);opacity:.43;z-index:-2}
+#main:has(.factionCollection)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgb(var(--ink)/.97),rgb(var(--ink)/.34) 43%,rgb(var(--ink)/.92)),linear-gradient(112deg,rgb(var(--ink)/.88),rgb(var(--tone)/.05));z-index:-1}
+#menuPanel:has(.factionCollection){padding-top:0;overflow-anchor:none;scroll-padding-top:50px}
+.factionCollection{--accent:rgb(var(--tone));--hairline:rgb(var(--tone)/.25)}
+.houseTabs{display:flex;position:sticky;inset-block-start:0;z-index:2;background:rgb(var(--ink)/.96);border-bottom:1px solid var(--hairline)}
+.houseTabs button{display:flex;flex:1;align-items:center;justify-content:center;gap:clamp(5px,.72vw,14px);padding:0 2px;min-height:clamp(36px,5.4vh,56px);font-size:clamp(13px,1.24vw,19px);font-weight:700;background:transparent;border:0;border-radius:0;color:#c3d0d9;box-shadow:none}
+.houseTabs button[aria-pressed=true]{color:var(--accent);background:linear-gradient(0deg,rgb(var(--tone)/.18),transparent);box-shadow:inset 0 -2px var(--accent)}
+.houseTabs small{font:600 clamp(10px,.87vw,14px) var(--mono);opacity:.78}
+.houseTabs .houseCrest{width:1.45em;height:1.45em}
+.houseTabs [data-house-tab=union] svg{color:#61c9fb}
+.houseTabs [data-house-tab=black_comet] svg{color:#ff815d}
+.houseTabs [data-house-tab=astra] svg{color:#9de5aa}
+.houseTabs [data-house-tab=monarch] svg{color:#efc16f}
+.houseHero{display:grid;position:relative;isolation:isolate;overflow:hidden;align-items:center;grid-template-columns:10% minmax(0,1fr) 32%;column-gap:2%;padding:clamp(12px,1.8vh,29px) 2%;min-height:clamp(110px,21vh,226px);border-bottom:1px solid var(--hairline);background:rgb(var(--ink))}
+.houseHero:before,.houseHero:after{position:absolute;content:'';inset:0;z-index:-1;pointer-events:none}
+.houseHero:before{background:var(--sky) right 42%/cover no-repeat;filter:var(--grade)}
+[data-house=monarch] .houseHero:before{background-position:right 31%}
+.houseHero:after{background:linear-gradient(90deg,rgb(var(--ink)/.85),rgb(var(--ink)/.94) 17%,rgb(var(--ink)/.72) 49%,rgb(var(--ink)/.12) 80%),linear-gradient(0deg,rgb(var(--ink)/.62),transparent 56%),radial-gradient(ellipse at 80% 52%,rgb(var(--tone)/.42),transparent 58%)}
+.houseHero .houseCrest{color:var(--accent);width:88%;max-width:132px;justify-self:center;filter:drop-shadow(0 0 15px rgb(var(--tone)/.3))}
+.houseLore h2{display:flex;align-items:baseline;gap:12px;font-size:clamp(22px,2.55vw,44px);line-height:1.1;letter-spacing:-.04em;color:#fff;margin:0 0 .36em}
+.houseLore h2 small{font:700 clamp(10px,.91vw,15px) var(--mono);letter-spacing:.18em;color:var(--accent)}
+.houseLore p{margin:0;color:#e2ebef;line-height:1.55;font-size:clamp(12px,1.05vw,18px);letter-spacing:-.02em;word-break:keep-all;text-shadow:0 1px 3px #0009}
+.houseLore p span{display:block}
+.houseShip{position:absolute;right:1%;top:2%;height:96%;width:33%;object-fit:contain;filter:drop-shadow(0 10px 9px #0009) drop-shadow(0 0 14px rgb(var(--tone)/.22));pointer-events:none}
+.houseFilters{padding:clamp(6px,1.25vh,15px) 0;display:flex;align-items:center;gap:clamp(5px,.65vw,12px);font-size:clamp(12px,1vw,16px)}
+.houseFilters :is(input[type=search],select){min-width:0;height:clamp(32px,4.8vh,43px);padding:3px 8px;border-radius:4px;background:rgb(var(--ink)/.78);color:#dfebed;border:1px solid #c3dbeb49;font-size:inherit}
+.houseFilters input[type=search]{flex:1}
+.houseFilters select{min-width:8em}
+.houseFilters label{display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;color:#dfe9e9}
+.houseFilters input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.houseFilters #collectionCount{min-width:3em;text-align:right;color:var(--accent);font-weight:700}
+.factionCollection #collectionList{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,.7vw,12px)}
+.factionCollection #collectionList>p{grid-column:1/-1}
+#collectionList .collectUnit.crewTile{position:relative;display:flex;min-width:0;align-items:center;gap:clamp(6px,.78vw,14px);padding:0 4px 0 0;overflow:hidden;border:1px solid var(--hairline);border-radius:4px;background:linear-gradient(105deg,rgb(var(--tone)/.16),transparent 80%),rgb(var(--ink)/.86);box-shadow:none;color:#eef4f5}
+#collectionList .collectUnit.crewTile:is(:hover,:focus-visible){border-color:var(--accent);background-color:rgb(var(--ink))}
+#collectionList .collectUnit img{width:clamp(52px,5.1vw,88px);height:auto;aspect-ratio:1;object-fit:cover}
+#collectionList .collectUnit b{font-size:clamp(13px,1.14vw,19px);line-height:1.22;letter-spacing:-.035em;word-break:keep-all}
+#collectionList .collectUnit small{margin-top:4px;font-size:clamp(10px,.92vw,16px);color:#cae0e8}
+#collectionList .collectUnit em{color:#e2aaf7;font-style:normal;font-weight:700;margin-left:.36em}
+@media(max-width:1080px){
+ .factionCollection #collectionList{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .houseHero{grid-template-columns:9% minmax(0,1fr) 30%}
+ .houseShip{right:0;width:31%}
+ .houseFilters select{min-width:7em}
+}
+@media(max-height:460px){
+ .houseTabs button{min-height:33px}
+ .houseHero{min-height:100px;padding-block:8px}
+ .houseFilters{padding-block:6px}
+ .houseFilters :is(input[type=search],select){height:30px}
+ .houseLore p{font-size:clamp(11px,1.43vw,14px);line-height:1.45}
+ .houseLore h2{font-size:21px}
+}
+@media(max-width:720px){
+ .houseTabs small{display:none}
+ .houseHero{grid-template-columns:minmax(0,1fr) 31%;padding-inline:2.4%}
+ .houseHero>.houseCrest{display:none}
+ .houseFilters select{min-width:0;padding-inline:3px}
+ .factionCollection #collectionList{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #collectionList .collectUnit img{width:46px}
+}

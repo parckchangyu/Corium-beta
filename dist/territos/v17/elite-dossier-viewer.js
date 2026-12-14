@@ -14,6 +14,7 @@ function release(v){
 // Match the battlefield miniature layer, with transparent space around the
 // model. Keep all text, badges and controls at the display's native resolution.
 function miniaturePass(renderer){
+ const {miniatureStyle}=globalThis.CoriumThree;
  const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
  const image=new T.WebGLRenderTarget(1,1,{type,depthBuffer:true,minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
  const material=new T.ShaderMaterial({
@@ -28,9 +29,7 @@ function miniaturePass(renderer){
     gl_FragColor=vec4(c.rgb/max(c.a,0.01),c.a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
-    float band=floor(lum*20.0+0.5)/20.0;
-    gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*0.52),0.0,1.0);
+    ${miniatureStyle.shader}
     #include <premultiplied_alpha_fragment>
    }`,premultipliedAlpha:true
  });
@@ -38,7 +37,7 @@ function miniaturePass(renderer){
  const display=new T.Mesh(quad,material);display.frustumCulled=false;scene.add(display);
  return {
   resize(w,h){
-   const ratio=Math.min(renderer.getPixelRatio()*.94,.88);
+   const ratio=miniatureStyle.ratio(renderer.getPixelRatio());
    image.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
    renderer.domElement.dataset.miniatureWidth=image.width;
   },

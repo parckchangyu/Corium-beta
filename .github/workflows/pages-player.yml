@@ -133,7 +133,7 @@ jobs:
           "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-codex/render-identities.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/identity-evidence"
           "$RUNNER_TEMP/three-qa/bin/python" tools/art/roster-v4/motion.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/identity-evidence/motion"
           "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-codex/check-codex.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/identity-evidence"
-      - name: Verify actual Union carrier flight, docking and assault drop
+      - name: Verify faction carrier models, Union flight, docking and assault drop
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" tools/art/carrier-intake/check-player.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/carrier-evidence"
       - name: Verify selected-body highlighting and line-only reservations
@@ -142,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1409-identity-and-carrier-evidence
+          name: v1411-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -215,7 +215,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.409'
+          test "$(jq -r .version "$review/three-build.json")" = '1.411'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -257,7 +257,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.409'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.411'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null
@@ -268,7 +268,19 @@ jobs:
           )
           jq -e '.playableRoster==80 and .monarchArt=="3D" and .activeSkills==23 and .passiveSkills==24 and (.reviewOnly|not) and (.playtest|not)' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
           for cue in action command; do test -s "$RUNNER_TEMP/three-player/assets/audio/sfx/switch-$cue.wav"; done
-          for clip in intro orbit quay quarry grove core; do test -s "$RUNNER_TEMP/three-player/corium-$clip.mp4"; done
+          test -s "$RUNNER_TEMP/three-player/corium-intro.mp4"
+          test -s "$RUNNER_TEMP/three-player/territos/v17/territos-orbit.webp"
+          test ! -e "$RUNNER_TEMP/three-player/corium-orbit.mp4"
+          for region in quay quarry grove core; do
+            test -s "$RUNNER_TEMP/three-player/territos/v17/regions-v1350/$region.webp"
+            test ! -e "$RUNNER_TEMP/three-player/corium-$region.mp4"
+          done
+          (
+            cd "$RUNNER_TEMP/three-player/assets/three"
+            jq -e '[.models[].id]==["union","black_comet","monarch"]' carrier-glb-manifest.json >/dev/null
+            jq -r '.models[] | .sha256 + "  " + .file' carrier-glb-manifest.json | sha256sum -c -
+            for id in union black_comet astra monarch; do test -s "carriers/banner-$id.webp"; done
+          )
           for id in $(seq -w 1 20); do test -s "$RUNNER_TEMP/three-player/territos/v17/portraits/M$id.webp"; done
           test ! -e "$RUNNER_TEMP/three-player/REVIEW_ONLY.txt"
           printf '%s  %s\n' '315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0' "$RUNNER_TEMP/three-player/assets/three/carriers/union.glb" | sha256sum -c -
@@ -311,7 +323,7 @@ jobs:
                   fi
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                for file in assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
+                for file in territos/v17/territos-orbit.webp territos/v17/regions-v1350/{quay,quarry,grove,core}.webp assets/three/carriers/banner-{union,black_comet,astra,monarch}.webp assets/three/carriers/{black_comet,monarch}.glb assets/three/region-art.mjs assets/three/regions/opening.webp assets/three/regions/grove-0.webp assets/three/regions/grove-1.webp assets/three/regions/grove-2.webp assets/three/regions/grove-3.webp assets/three/carriers/union.glb assets/three/carrier-glb-manifest.json assets/three/elite-identity-manifest.json assets/three/union-carrier.js assets/three/elite-glb-loader-v1.js assets/three/union-action-polish.js territos/v17/elite-dossier-viewer.js territos/v17/elite-dossier-loader.js territos/v17/elite-dossier.css territos/v17/expedition.js; do
                   if ! curl -fsS --max-time 20 "$base/$file?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-verified" || ! cmp -s "$RUNNER_TEMP/live-verified" "$RUNNER_TEMP/three-player/$file"; then
                     all_match=false
                     break
@@ -327,7 +339,7 @@ jobs:
                   done
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                echo "### Live Three.js BETA: $base/ (80 playable elites, 80 elite and 3 crew GLBs, 20 Monarch portraits, 60 identity pairs, dossier, Union carrier and grove V07 verified)" >> "$GITHUB_STEP_SUMMARY"
+                echo "### Live Three.js BETA: $base/ (80 playable elites, 80 elite and 3 crew GLBs, 20 Monarch portraits, 60 identity pairs, faction collection, three carrier GLBs and grove V07 verified)" >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi

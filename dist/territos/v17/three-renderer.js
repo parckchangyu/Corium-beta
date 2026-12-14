@@ -8,7 +8,7 @@ globalThis.CoriumThree=(()=>{
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
   let regional,createTrails,drawStrike,createSkillObjects,flight;
-  let T,unitArt,drawSkill,drawPassive,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
+  let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
     const v=new DataView(buffer);let at=0;const take=n=>{if(at+n>v.byteLength)throw Error('Truncated Blender geometry');const p=at;at+=n;return p};
@@ -37,8 +37,8 @@ globalThis.CoriumThree=(()=>{
       ({createSkillObjects,flight}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?v=1322',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
-        catch(err){carrierLoadState='fallback';console.warn('[CORIUM UNION CARRIER]',err);}
+        try{const mod=await import(new URL('union-carrier.js?v=1411',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
@@ -692,7 +692,7 @@ globalThis.CoriumThree=(()=>{
     const asset=B.finish(carrierStyles[id]);carrierAssets.set(id,asset);return asset;
   }
   function shipModel(faction){
-    if(faction==='union'&&externalUnion)return externalUnion.instantiate();
+    if(externalCarriers.has(faction))return externalCarriers.get(faction).instantiate();
     const asset=carrierAsset(faction),g=new T.Group();g.name=asset.meta.id;g.userData.carrierArt=CARRIER_ART_REV;
     const solid=new T.Mesh(asset.geometry[0],new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
     const glow=new T.Mesh(asset.geometry[1],new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
@@ -706,7 +706,7 @@ globalThis.CoriumThree=(()=>{
   const COAST_HULL_GAP=.12,COAST_HULL_SCALE=.86;
   function localShipCorners(faction){
     if(carrierBounds.has(faction))return carrierBounds.get(faction);
-    const b=faction==='union'&&externalUnion?externalUnion.bounds:carrierAsset(faction).bounds,corners=[];
+    const b=(externalCarriers.get(faction)??carrierAsset(faction)).bounds,corners=[];
     for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])corners.push(new T.Vector3(x,y,z));
     carrierBounds.set(faction,corners);return corners;
   }
@@ -717,14 +717,14 @@ globalThis.CoriumThree=(()=>{
     return half(a).concat(half(a.slice().reverse()));
   }
   function carrierVisual(e,side,p){
-    if(!T||e.preview||(!e.master&&!(e.state.teams[side]==='union'&&externalUnion)))return p;
+    if(!T||e.preview||(!e.master&&!externalCarriers.has(e.state.teams[side])))return p;
     let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
     if(cached[side])return cached[side];
     const faction=e.state.teams[side],base=e.plane(p.wx,p.wy),delta=unprojectDelta(e,p.x-base.x,0);
     const radialX=p.wx-3.5,radialZ=p.wy-3.5,len=Math.hypot(radialX,radialZ)||1;
     const nx=radialX/len,nz=radialZ/len;
     const sink=e.state.carrierHP?.[side]<=0?clamp((e.time-e.state.elapsed)/1.15):0;
-    const flight=faction==='union'&&externalUnion&&unionFlight?unionFlight(e,side,p):null;
+    const flight=faction==='union'&&externalCarriers.has(faction)&&unionFlight?unionFlight(e,side,p):null;
     const bob=e.reduced?0:Math.sin(e.time*(flight?1.45:1.7)+side)*(flight?.phase==='docked'?.024:.035);
     const originalY=(base.y-p.y)/e.scale/HEIGHT+.12;
     // Less excessive hover on the coastal stage, but retain transit lift.
@@ -822,8 +822,8 @@ globalThis.CoriumThree=(()=>{
       if(row.spawnFacing&&row.spawnFacing.at!==u.entryAt)row.spawnFacing=null;
       if(fieldElite&&!row.spawnFacing&&Number.isFinite(u.entryAt)&&age>=0&&u.stepAt==null&&(!row.faced||age<.70)){
         const h=TerritosWorld.pose(e,u.side),dx=u.x-h.wx,dz=u.y-h.wy;
-        const hullTop=h.visual&&faction==='union'&&externalUnion?h.visual.y+externalUnion.bounds.max.y*h.visual.scale:q.y+1.15;
-        const dropHeight=faction==='union'?Math.max(1.38,hullTop-q.y+.14):0;
+        const hullTop=h.visual&&faction==='union'&&externalCarriers.has(faction)?h.visual.y+externalCarriers.get(faction).bounds.max.y*h.visual.scale:q.y+1.15;
+        const dropHeight=faction==='union'&&externalCarriers.has(faction)?Math.max(1.38,hullTop-q.y+.14):0;
         const origin=new T.Vector3(h.wx-3.5,h.visual?.y??q.y+.53,h.wy-3.5);
         row.spawnFacing={yaw:Math.atan2(dx,dz),wx:h.wx,wy:h.wy,at:u.entryAt,released:false,dropHeight,
           ground:q.clone(),origin,faction,side:u.side,scale:row.g.scale.y};
@@ -1352,7 +1352,50 @@ globalThis.CoriumThree=(()=>{
     return {selected:[...i.actorsByUnit].filter(([u,row])=>row.selected).map(([u,row])=>({id:u.id,side:u.side,materialMeshes:0,outlineOnly:true,visible:row.g.visible})),
       ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:row.ghostMaterial?.opacity}))};
   }
-  // Field-only pixel art. Terrain/UI remain at the normal Retina-aware resolution.
+  // Battle, skill previews and the dossier share one miniature sampling grid
+  // and the same display-space luminance steps.
+  const miniatureStyle=Object.freeze({
+    ratio:dpr=>Math.min(dpr,.96),
+    bands:20, strength:.44,
+    get shader(){
+      return `float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
+        float band=floor(lum*${this.bands}.0+0.5)/${this.bands}.0;
+        gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*${this.strength}),0.0,1.0);`;
+    }
+  });
+  // Use the resolved landscape color only. Keep depth, tactical picking,
+  // the miniature layer, effects and the full-resolution HUD untouched.
+  function landscapePass(i,pp){
+    if(preview||i.e.preview)return;
+    const w=i.canvas.width,h=i.canvas.height;
+    let pass=pp.landscape;
+    if(!pass){
+      const material=new T.ShaderMaterial({
+        depthTest:false,depthWrite:false,toneMapped:false,transparent:true,
+        uniforms:{art:{value:null},mixAmount:{value:0}},
+        vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+        fragmentShader:`uniform sampler2D art;
+          uniform float mixAmount;
+          void main(){
+            // Nearest sample per 2x2 block, mixed over the original artwork.
+            ivec2 p=ivec2(gl_FragCoord.xy)/2*2;
+            gl_FragColor=vec4(texelFetch(art,p,0).rgb,mixAmount);
+          }`
+      });
+      const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
+      quad.frustumCulled=false;scene.add(quad);
+      pass=pp.landscape={scene,material,texture:null};
+    }
+    if(pass.texture?.image.width!==w||pass.texture?.image.height!==h){
+      pass.texture?.dispose();
+      pass.material.uniforms.art.value=pass.texture=new T.FramebufferTexture(w,h);
+    }
+    // A 2x2 block covers more of the world on lower-density displays.
+    pass.material.uniforms.mixAmount.value=.16*Math.min(2,i.ratio);
+    i.renderer.copyFramebufferToTexture(pass.texture);
+    i.renderer.render(pass.scene,pp.camera);
+  }
+
   // Preserve the actual depth of solid terrain in the small actor framebuffer,
   // then composite its nearest-filtered color AND depth before drawing VFX.
   const styledActorMaterials=new WeakSet();
@@ -1370,9 +1413,7 @@ globalThis.CoriumThree=(()=>{
   }
   function actorPixelPass(i,w,h){
     const r=i.renderer,scene=i.scene,cam=i.camera,groups=[i.ground,i.props,i.actors,i.fx];
-    // Finer miniature texels (~1.14 CSS px) preserve texture and equipment
-    // detail. Only actors/carriers use this target; terrain stays full-res.
-    const ratio=Math.min(i.ratio*.94,.88),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+    const ratio=miniatureStyle.ratio(i.ratio),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
     if(!i.pixelPass){
       const type=r.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
       const target=new T.WebGLRenderTarget(pw,ph,{type,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,stencilBuffer:false,generateMipmaps:false});
@@ -1411,9 +1452,7 @@ globalThis.CoriumThree=(()=>{
             gl_FragColor=vec4(c.rgb/max(c.a,0.01),c.a);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
-            float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
-            float band=floor(lum*20.0+0.5)/20.0;
-            gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*0.52),0.0,1.0);
+            ${miniatureStyle.shader}
             gl_FragDepth=depth;
           }`});
       const quad=new T.Mesh(new T.PlaneGeometry(2,2),material),composite=new T.Scene();quad.frustumCulled=false;composite.add(quad);
@@ -1437,9 +1476,9 @@ globalThis.CoriumThree=(()=>{
     try{
       r.setRenderTarget(null);r.autoClear=true;
       visibility(true,true,false,false);r.render(scene,cam);
-      // Keep full-resolution ground depth on the screen, while building the
-      // separate miniature layer at a deliberately coarse texel density.
-      r.setRenderTarget(pp.target);r.autoClear=false;scene.background=null;r.setClearColor(0x000000,0);r.clear(true,true,true);
+      r.autoClear=false;
+      landscapePass(i,pp);
+      r.setRenderTarget(pp.target);scene.background=null;r.setClearColor(0x000000,0);r.clear(true,true,true);
       opaqueOnly(i.ground);opaqueOnly(i.props);scene.overrideMaterial=pp.depthOnly;
       r.render(scene,cam);restoreHidden();scene.overrideMaterial=original.override;
       visibility(false,false,true,false);
@@ -1469,6 +1508,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
+    p.landscape?.texture.dispose();p.landscape?.material.dispose();
     p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
   // A conservative bound of each skinned vertex in each influencing bone's
@@ -1581,7 +1621,8 @@ globalThis.CoriumThree=(()=>{
   function unitHud(u){return last?.unitHud?.get(u)||null}
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
-    const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:20,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
+    const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:miniatureStyle.bands,strength:miniatureStyle.strength,
+      landscape:p.landscape?{block:2,strength:p.landscape.material.uniforms.mixAmount.value}:null,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
@@ -1590,13 +1631,11 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
-      const pixel=isCoast(e.stage)&&!e.preview;
-      // Keep hand-authored terrain texels, not a low-resolution whole-frame upscale.
-      // Auto uses a Retina-aware pixel budget. Low keeps the older coast optimization.
+      // All four districts share the same quality budget and landscape treatment.
       const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
-      const artRatio=low?(pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,1)):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
+      const artRatio=low?Math.min(ratio,1):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
-      i.canvas.style.imageRendering=low&&pixel?'pixelated':'auto';
+      i.canvas.style.imageRendering='auto';
       setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);if(i.water)i.water.uniforms.t.value=e.reduced?0:time;
       i.region?.step(e,time);
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
@@ -1636,7 +1675,7 @@ globalThis.CoriumThree=(()=>{
     }
     return rows;
   }
-  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(f==='union'&&externalUnion)return [f,externalUnion.info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
+  function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(externalCarriers.has(f))return [f,externalCarriers.get(f).info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
   function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
@@ -1646,8 +1685,8 @@ globalThis.CoriumThree=(()=>{
   }
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
   function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);i.trails.dispose();i.skillObjects.dispose();for(const o of i.effects)o.material.dispose();freePixelPass(i);i.disposed=true;i.renderer.dispose();if(preview)i.renderer.forceContextLoss?.();i.canvas.remove();instances.delete(input);if(last===i)last=null}
-  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
+  function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalCarriers.forEach(ship=>ship.dispose());externalCarriers.clear();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,commandArtInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

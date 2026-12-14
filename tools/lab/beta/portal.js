@@ -203,7 +203,6 @@
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
     cloudReady=true;
-    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),__CLIPS__)}
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
   }
@@ -579,8 +578,6 @@
   });
   window.addEventListener('online',retryResults);
   setInterval(track,1000);setInterval(retryResults,60000);
-  /* SCENERY */
-  let sceneryReady=false;
   const opening=window.coriumOpening;
   try{
     auth=stored();

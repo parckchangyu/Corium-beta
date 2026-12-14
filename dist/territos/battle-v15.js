@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id); const c=$('stage');
 const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
-const COMMAND_PLAYBACK=16, SKILL_RESPONSE_SECONDS=3;
+const SKILL_RESPONSE_SECONDS=3;
 const CFG={command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
@@ -1830,8 +1830,9 @@ function advanceMotionCues(){
   }
   if(state.boarders.length)state.boarders=state.boarders.filter(u=>state.elapsed-u.boardAt<1.04);
 }
-// A headless caller can finish settlement in one call. The live player
-// limits work per frame. No extra step may spill into the next phase.
+// Both sides ready: settle the remaining command time in this tick. Keep
+// fixed steps for mining, movement, hits and wins. Stop before action time.
+// A smaller limit is available to the simulation replay tests.
 function tick(dt,limit=CFG.command/BATTLE_STEP){
   if(!state||state.pause||state.winner!==null||!(dt>0))return;
   battleStep(dt);
@@ -1874,7 +1875,6 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
     else if(state.ready[0]&&state.ready[1]&&!state.settlingCommand){
       state.settlingCommand=true;
       if(drawer||popup==='carrier'||selection?.mode)hidePanels();
-      updateHUD();
     }
   }else if(state.phase==='action'&&(state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
     for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);
@@ -1891,7 +1891,7 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
   }
   for(let p of particles)p.life-=dt;particles=particles.filter(p=>p.life>0);
   for(let sh of shots)sh.life-=dt;shots=shots.filter(sh=>sh.life>0);
-  updateHUD()
+  if(!state.settlingCommand)updateHUD()
 }
 // Normal quality uses a denser world backing buffer on Retina phones.
 // Low quality remains a deliberately inexpensive 1x render surface.
@@ -1973,7 +1973,7 @@ function frame(now) {
     frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
-      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP,COMMAND_PLAYBACK);
+      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
       globalThis.PresentationBridge?.sync(state,stage);
       if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
       if(state.winner!==null){frameRemainder=0;break}
