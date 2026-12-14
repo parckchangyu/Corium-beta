@@ -215,10 +215,73 @@ globalThis.CoriumThree=(()=>{
       fragmentShader:'uniform float t;uniform vec3 base;uniform vec3 foam;varying vec3 wp;void main(){float a=sin(wp.x*2.4+wp.z*1.2+t*.68)+sin(wp.x*.8-wp.z*2.0+t*.42);float b=sin(wp.x*8.0+wp.z*4.0+sin(wp.z*.8+t)*2.0+t*.8);float crest=smoothstep(1.5,1.95,a+.18*b);vec3 col=mix(base*.67,base*1.24,(a+2.0)*.25);gl_FragColor=vec4(mix(col,foam,crest*.44),1.0); #include <colorspace_fragment> }'.replace(' #include','\n#include').replace('fragment> }','fragment>\n}')});
     const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;i.water=m;
   }
+  // Paint only on the playable floor. Terrain and props retain normal depth
+  // testing, and the miniature pass covers the paint at each visible pixel.
+  function markMineFloor(i,material){
+    const uniforms=i.mineMarks??={
+      workTiles:{value:Array.from({length:4},()=>new T.Vector3(-10,-10,0))},
+      workOpacity:{value:0},workProjection:{value:new T.Vector2()}
+    };
+    material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,uniforms);
+      shader.vertexShader='uniform vec2 workProjection; varying vec2 workGrid;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nworkGrid=position.xz+vec2(3.5)-position.y*workProjection;');
+      shader.fragmentShader='varying vec2 workGrid; uniform vec3 workTiles[4]; uniform float workOpacity;\n'+
+        shader.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+          if(workOpacity>0.0){
+            vec2 cell=floor(workGrid+0.5);
+            float side=-1.0;
+            for(int k=0;k<4;k++){
+              if(all(equal(cell,workTiles[k].xy)))side=workTiles[k].z;
+            }
+            // Rounded, inset corners stay legible at both phone and desktop zoom.
+            vec2 d=abs(workGrid-cell);
+            float edge=max(d.x,d.y);
+            float corner=length(vec2(edge-0.415,max(0.0,0.21-min(d.x,d.y))));
+            float aa=clamp(max(fwidth(workGrid.x),fwidth(workGrid.y)),0.004,0.037);
+            if(side>=0.0 && edge<0.495){
+              vec3 tint=side<0.5?vec3(0.965,0.86,1.0):
+                        (side<1.5?vec3(0.44,1.0,0.89):vec3(1.0,0.60,0.46));
+              float width=max(0.017,aa*0.62);
+              float rim=width+max(0.013,aa*0.6);
+              float ink=1.0-smoothstep(width-aa*0.51,width+aa*0.51,corner);
+              float shadow=1.0-smoothstep(rim-aa*0.51,rim+aa*0.51,corner);
+              vec3 base=mix(gl_FragColor.rgb,tint,(workOpacity>0.9?0.22:0.10)*(1.0-smoothstep(0.40,0.43,edge)));
+              vec3 paint=mix(mix(base,vec3(0.15,0.09,0.20),0.65*shadow),tint,ink);
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,paint,workOpacity);
+            }
+          }`);
+    };
+    material.customProgramCacheKey=()=> 'corium-mine-floor-v1';
+    return material;
+  }
+  function updateMineMarks(i,e,current,showcase){
+    const marks=i.mineMarks;
+    if(!marks)return;
+    marks.workOpacity.value=0;
+    if(showcase||e.preview||!current.mineFaces)return;
+    // On the coast the pick grid stays straight across slopes. Project the
+    // actual floor fragment to that datum. Other maps have flat raised tiles.
+    const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+    marks.workProjection.value.set(c-s,c+s).multiplyScalar(e.master?HEIGHT/46:0);
+    let n=0;
+    for(const [index,faces] of current.mineFaces.entries()){
+      if(!current.mines[index])continue;
+      for(const p of faces){
+        const owner=current.captains.find(u=>u.live&&u.x===p.x&&u.y===p.y)||
+          current.troops.find(t=>t.hp>0&&t.mode==='mining'&&t.mine===index&&t.x===p.x&&t.y===p.y);
+        marks.workTiles.value[n++].set(p.x,p.y,owner?owner.side+1:0);
+      }
+    }
+    while(n<4)marks.workTiles.value[n++].set(-10,-10,0);
+    marks.workOpacity.value=e.mineOpacity;
+  }
   function addNative(i){
     for(const group of raw.groups){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(group.positions,3));g.setAttribute('normal',new T.BufferAttribute(group.normals,3));g.setAttribute('uv',new T.BufferAttribute(group.uv,2));g.setIndex(new T.BufferAttribute(group.indices,1));g.computeBoundingSphere();
       coastArtAttributes(g,group);const m=coastMaterial(group);
+      if(group.painted)markMineFloor(i,m);
       const o=ownMesh(i.ground,g,m);o.name='Blender V022 / '+group.name;
     }
     i.nativeTriangles=raw.triangles;
@@ -242,7 +305,8 @@ globalThis.CoriumThree=(()=>{
       }}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
-    ownMesh(board,g,new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));
+    const floor=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide});
+    ownMesh(board,g,e.preview?floor:markMineFloor(i,floor));
     if(!e.preview&&typeof TerrainRelief!=='undefined'){
       const rim=TerrainRelief.perimeter(e.stage);if(rim?.points&&rim?.indices){
         const p=[],rgb=[];for(const q of rim.points){p.push(q.x-3.5,q.z/HEIGHT,q.y-3.5);const t=c.clone().lerp(new T.Color(style.cliff),clamp((q.z-(surface?.base||0))/55)*.7);rgb.push(t.r,t.g,t.b)}
@@ -1426,7 +1490,7 @@ globalThis.CoriumThree=(()=>{
       const artRatio=low?(pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,1)):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
       i.canvas.style.imageRendering=low&&pixel?'pixelated':'auto';
-      setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
+      setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);i.water.uniforms.t.value=e.reduced?0:time;
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       i.e=e;i.current=current;

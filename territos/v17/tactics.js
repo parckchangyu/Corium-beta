@@ -339,7 +339,7 @@ function renderCarrier(){
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
   const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움" class="${i===0?'richMine':''}">${icon('mine')}${i+1}<small data-assigned></small></button>`).join('');
-  const tools=ops?recruit+`<div class="actionSet"><small>채굴 칸당 1기 · 초과 시 감속</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
+  const tools=ops?recruit+`<div class="actionSet"><small>동시 채굴 · 밀집 시 감속</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
@@ -370,7 +370,8 @@ function syncCarrier(){
   const modal=$('modal'),count=activeTroops(0).length,cap=troopCapacity(0),money=state.corium[0],up=state.upgrades[0];
   const assigned=carrierPage==='ops'?state.mines.map(()=>0):[];
   if(assigned.length)for(const t of state.troops)if(!t.side&&t.hp>0&&t.mine!=null)assigned[t.mine]++;
-  const key=[carrierPage,count,cap,money,...up,...assigned,state.pause,state.settlingCommand].join('|');
+  const loads=assigned.map((_,i)=>mineLoad(state,0,i));
+  const key=[carrierPage,count,cap,money,...up,...assigned,...loads.map(l=>l.loss),state.pause,state.settlingCommand].join('|');
   if(key===carrierReadout)return;
   carrierReadout=key;
   modal.querySelector('[data-crew]').textContent=`TROOPER ${count} / ${cap} · LV.${1+up[2]}`;
@@ -378,10 +379,10 @@ function syncCarrier(){
   if(recruit){
     for(const button of modal.querySelectorAll('[data-mine]')){
       const i=Number(button.dataset.mine);
-      const load=mineLoad(state,0,i);
+      const load=loads[i];
       button.querySelector('[data-assigned]').textContent=assigned[i]+'기/'+load.capacity+'칸 · +'+coriumMineYield(i);
       button.classList.toggle('congested',load.loss>0);
-      button.title=load.loss?'채굴 속도 −'+load.loss+'% · 다른 광산도 선택해 분산하세요':'한 칸에서 한 기만 채굴할 수 있습니다';
+      button.title=load.loss?'채굴 속도 −'+load.loss+'% · 다른 광산도 선택해 분산하세요':'같은 칸에서 아군 모두 동시에 채굴합니다';
       button.disabled=!canManageField();
       button.setAttribute('aria-label',`${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움 · ${load.capacity}칸 · 배정 ${assigned[i]}기 · 감속 ${load.loss}%`);
     }

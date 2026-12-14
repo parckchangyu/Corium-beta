@@ -222,37 +222,6 @@ const TerritosWorld = (() => {
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
-  // Use the same projected grid as command picking. Inset brackets leave
-  // unit silhouettes, direction lines and the center of the tile visible.
-  function drawMineAccess(g,e,current){
-    if(!current.mineFaces)return;
-    const quiet=!!selection?.mode||!!selectedTag;
-    g.save();
-    g.lineJoin='round';g.lineCap='round';
-    for(const [i,faces] of current.mineFaces.entries()){
-      if(!current.mines[i])continue;
-      for(const p of faces){
-        const owner=current.captains.find(u=>u.live&&u.x===p.x&&u.y===p.y)||
-          current.troops.find(t=>t.hp>0&&t.mode==='mining'&&t.mine===i&&t.x===p.x&&t.y===p.y);
-        const color=owner?(owner.side?'#ff9a76':'#70ffe3'):'#f6dbff';
-        const corners=e.tileOutline?e.tileOutline(p.x,p.y):[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([dx,dy])=>e.gridPoint(p.x+dx,p.y+dy));
-        const center=corners.reduce((r,v)=>({x:r.x+v.x/4,y:r.y+v.y/4}),{x:0,y:0});
-        const lerp=(a,b,f)=>({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f});
-        const ring=corners.map(c=>lerp(c,center,.12));
-        g.globalAlpha=quiet?.38:popup==='carrier'?1:.82;
-        g.beginPath();ring.forEach((v,n)=>n?g.lineTo(v.x,v.y):g.moveTo(v.x,v.y));g.closePath();
-        g.fillStyle=color+(popup==='carrier'?'38':'1c');g.fill();
-        g.beginPath();
-        ring.forEach((v,n)=>{
-          const a=lerp(v,ring[(n+3)%4],.25),b=lerp(v,ring[(n+1)%4],.25);
-          g.moveTo(a.x,a.y);g.lineTo(v.x,v.y);g.lineTo(b.x,b.y);
-        });
-        g.lineWidth=Math.max(2.3,e.scale*2.7);g.strokeStyle='#26173493';g.stroke();
-        g.lineWidth=Math.max(1.2,e.scale*1.45);g.strokeStyle=color;g.stroke();
-      }
-    }
-    g.restore();
-  }
   function mineMarker(g,e,tile,index,enabled,current) {
     const crown=e.point(...tile);crown.y-=(index===0?49:24)*e.scale;
     const fontSize=Math.max(9,Math.min(11,Math.round(8*e.scale)));
@@ -830,6 +799,7 @@ const TerritosWorld = (() => {
     e.plannedMoves=plannedMoveVisuals(current,showcase);
     commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};
     e.gridMode=!showcase&&(selectedTag||selection?.mode||(current.phase==="command"&&selection?.order?.kind==="guard"))?"targeting":"idle";
+    e.mineOpacity=(selection?.mode||selectedTag)?0.38:popup==="carrier"?1:0.82;
     const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
     if(!g)return;
     // 2D overlay only: planning marks, paths, numerical labels and UI.
@@ -840,7 +810,7 @@ const TerritosWorld = (() => {
         const focus=!!selectedTag||popup==='carrier';const edge=focus?(side?'#ff9e7ca1':'#78dfd3c9'):(side?'#ff9e7c45':'#78dfd350'),wash=focus?(side?'#ec8a682d':'#50c4bb37'):(side?'#ec8a6809':'#50c4bb0b');
         for(const tile of border(at))tileLine(g,e,tile.x,tile.y,edge,wash);
       }
-      drawMineAccess(g,e,current);
+
       if(selectedTag)for(const v of border(current.site[0])){
         if(deploymentCell(0,v))tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
       }

@@ -113,11 +113,31 @@ function mineWorkTiles(mines,stageId){
     return [...dirs].map(d=>({x:x+offsets[d][0],y:y+offsets[d][1]}));
   });
 }
+// The route indicator and the workers use the same congestion rate. Count
+// assigned haulers too, so the warning does not blink on every return trip.
 function mineLoad(match,side,index){
-  const capacity=match.mineFaces[index].length;
-  const assigned=match.troops.reduce((n,t)=>n+Number(t.hp>0&&t.side===side&&t.mine===index&&match.mineSelection[side][index]),0);
-  const excess=Math.max(0,assigned-capacity);
-  const factor=1/(1+excess*match.economy.mineCrowdingPercent/100);
+  const faces=match.mineFaces[index],capacity=faces.length;
+  let assigned=0,peak=0,available=0;
+  if(match.mineSelection[side][index]){
+    for(const t of match.troops)if(t.hp>0&&t.side===side&&t.mine===index)assigned++;
+  }
+  if(assigned>1&&capacity>1){
+    for(const p of faces){
+      const key=cellKey(p);
+      if(match.wallCells?.has(key)||match.captains.some(u=>u.live&&u.side!==side&&cellKey(u)===key))continue;
+      let workers=0,contested=false;
+      for(const t of match.troops){
+        if(t.hp<=0||t.mine!==index||t.mode!=='mining'||cellKey(t)!==key)continue;
+        if(t.side!==side)contested=true;else workers++;
+      }
+      if(!contested){available++;peak=Math.max(peak,workers)}
+    }
+  }
+  // At the default 10%, two workers take 1.1x the time. Every further
+  // worker adds 0.5x, so total extraction per face approaches 2x solo.
+  const crowd=Math.max(peak,Math.ceil(assigned/Math.max(1,available)));
+  const extra=Math.max(0,crowd-1)+4*Math.max(0,crowd-2);
+  const factor=1/(1+extra*match.economy.mineCrowdingPercent/100);
   return {assigned,capacity,factor,loss:Math.round(100*(1-factor))};
 }
 function activeTroops(side){return state.troops.filter(t=>t.side===side&&t.hp>0)}
@@ -127,7 +147,7 @@ function distributeTroopers(side){
   const crew=activeTroops(side);
   const open=state.mines.map((_,i)=>i).filter(i=>state.mineSelection[side][i]);
   if(!open.length){
-    for(const t of crew){t.mine=null;t.face=null;t.queuedAt=null;if(t.mode==='mining'){t.mode='to';t.progress=0}}
+    for(const t of crew){t.mine=null;t.face=null;if(t.mode==='mining'){t.mode='to';t.progress=0}}
     return;
   }
   const groups=new Map(open.map(i=>[i,[]])),pending=[];
@@ -152,7 +172,7 @@ function distributeTroopers(side){
       const a=steps(i),b=steps(best);
       return a>=0&&(b<0||a<b)?i:best;
     });
-    vacancies.splice(vacancies.indexOf(nearest),1);t.mine=nearest;t.face=null;t.queuedAt=null;
+    vacancies.splice(vacancies.indexOf(nearest),1);t.mine=nearest;t.face=null;
     if(t.mode==='mining'){t.progress=0;t.mode='to'}
   }
 }
@@ -1038,8 +1058,8 @@ function damageTrooper(t,amount){
   if(!t.foreman&&t.hp>0&&!baseImmune(t))t.hp=Math.max(0,t.hp-amount);
 }
 const DELIVERY_CUE_SECONDS=.9;
-// Only the marked cell grants a harvesting lease. Passing through it never
-// earns ore. A worker releases the cell on pickup, death, reroute or eviction.
+// A marked cell belongs to one side at a time. Allied workers share it
+// while keeping individual progress, cargo and return trips.
 function miningCellAt(t){
   const mine=state.mines[t.mine];
   if(!mine||Math.abs(mine[0]-t.x)+Math.abs(mine[1]-t.y)!==1)return null;
@@ -1048,8 +1068,11 @@ function miningCellAt(t){
 function miningBlocked(t,p){
   return state.captains.some(u=>u.live&&u.side!==t.side&&u.x===p.x&&u.y===p.y);
 }
-function miningHolder(t,p){
-  return state.troops.find(u=>u!==t&&u.hp>0&&u.mine===t.mine&&u.mode==='mining'&&u.x===p.x&&u.y===p.y);
+function rivalAtFace(t,p,includeArrivals=false){
+  // A team landing on the cell reserves it through the arrival animation.
+  // A displaced foreman cannot hold it against an occupying enemy elite.
+  return state.troops.some(u=>u.side!==t.side&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&
+    u.x===p.x&&u.y===p.y&&(u.mode==='mining'||includeArrivals&&u.face===cellKey(p))&&!miningBlocked(u,p));
 }
 function countMineWorkers(){
   const counts=state.mineWorkers;counts.fill(0);
@@ -1059,33 +1082,20 @@ function countMineWorkers(){
 function mineDestination(t){
   const cells=state.mineFaces[t.mine]||[];
   if(cells.length<2)return cells[0];
-  // Split a convoy across the two faces. Stay committed until a hostile elite,
-  // a wall or a different route makes that choice unusable.
+  // Prefer a free or friendly face. Still approach a contested mine when
+  // both sides are held, so regular troopers can fight over the approach.
   let best=null,score=Infinity;
   for(const p of cells){
     if(!valid(p.x,p.y)||miningBlocked(t,p))continue;
     const key=cellKey(p),distance=oreDistance('face'+key,[p])[cellKey(t)];
     if(distance<0)continue;
-    if(t.face===key||distance===0)return p;
-    const ahead=state.troops.filter(u=>u!==t&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&u.face===key).length;
-    const cost=distance+ahead*4;
+    const rival=rivalAtFace(t,p,true);
+    if(!rival&&(t.face===key||distance===0))return p;
+    const ahead=state.troops.filter(u=>u!==t&&u.side===t.side&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&u.face===key).length;
+    const cost=distance+ahead*4+(rival?256:0);
     if(cost<score){score=cost;best=p}
   }
   return best;
-}
-function waitingForWork(t,next){
-  if(t.face!==cellKey(next))return false;
-  t.queuedAt??=state.elapsed;
-  // Queue on the approach. Earlier arrivals keep their place even if a
-  // returning worker has a lower serial or resolves earlier in the tick.
-  return state.troops.some(u=>{
-    if(u===t||u.hp<=0||u.mine!==t.mine||u.mode==='back')return false;
-    // A displaced foreman cannot pin the new owner's crew underneath an
-    // occupying elite. It stays unarmed and waits for the route to reopen.
-    if(u.x===next.x&&u.y===next.y)return !miningBlocked(u,next);
-    if(u.face!==t.face||u.queuedAt==null||dist(u,next)!==1||u.side!==t.side)return false;
-    return u.queuedAt<t.queuedAt||u.queuedAt===t.queuedAt&&u.serial<t.serial;
-  });
 }
 function troopStep(t,dt,eliteHits,hits){
   if(t.hp<=0)return;
@@ -1098,7 +1108,7 @@ function troopStep(t,dt,eliteHits,hits){
   }
   const pan=t;
   if(t.mode==='mining'){
-    if(!miningCellAt(t)||miningBlocked(t,t)||miningHolder(t,t)){
+    if(!miningCellAt(t)||miningBlocked(t,t)||rivalAtFace(t,t)){
       t.mode='to';t.progress=0;t.face=null;delete t.chippedAt;return;
     }
     const attacker=!t.foreman&&state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
@@ -1127,8 +1137,7 @@ function troopStep(t,dt,eliteHits,hits){
   const returning=t.mode==='back';
   const access=returning?null:mineDestination(t);
   if(!returning){
-    if(!access){t.face=null;t.queuedAt=null;return}
-    if(t.face!==cellKey(access))t.queuedAt=null;
+    if(!access){t.face=null;return}
     t.face=cellKey(access);
   }
   const goals=returning?docks:[access];
@@ -1147,7 +1156,7 @@ function troopStep(t,dt,eliteHits,hits){
         audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
       }
       t.carry=0;t.mode='to';t.progress=0;
-    }else if(miningCellAt(t)&&!miningBlocked(t,t)&&!miningHolder(t,t)){
+    }else if(miningCellAt(t)&&!miningBlocked(t,t)&&!rivalAtFace(t,t)){
       t.mode='mining';t.progress=0;
     }
     return;
@@ -1170,10 +1179,8 @@ function troopStep(t,dt,eliteHits,hits){
       if(!next)return;
     }
   }
-  // Queue beside the work tile, not on top of its worker. Normal contact
-  // combat has already been attempted above. Returning haulers always pass.
-  if(access&&waitingForWork(t,next))return;
-  t.queuedAt=null;
+  // Contact resolves first. Friendly miners never queue behind one another.
+  if(access&&cellKey(next)===t.face&&rivalAtFace(t,next,true))return;
   if(t.carry>0&&!t.haulStarted){t.haulStarted=true;audio('haul',pan)}
   t.stepDuration=speed;t.stepAt=state.elapsed;t.ix=t.x;t.iy=t.y;t.x=next.x;t.y=next.y;t.hit=.12;
   if(t.foreman&&!t.carry)queueMotionCue(speed*.50,'step',t,t.side);
