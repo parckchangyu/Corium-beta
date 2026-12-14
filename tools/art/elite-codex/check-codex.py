@@ -149,6 +149,30 @@ try:
      linked.append(entry["key"])
    report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"filter":"field-miniature","portraitInDossier":False,"token":True,"layout":layout,"skills":expected_skills,"linked":linked,"info":True}
    page.locator("#sheetBack").click();assert page.locator("#eliteExhibit canvas").count()==0
+  # These checks need the approved GLBs restored after the legacy compatibility pass.
+  if full and royals:
+   page.evaluate("showMenu('skills')")
+   for passive in ('cooperation','plunder','resonance','succession'):
+    page.locator('.bookTabs [data-kind="passive"]').click()
+    page.locator(f'[data-skill-key="passive/{passive}"]').click()
+    preview=page.locator('#skillFrame')
+    preview.wait_for()
+    assert page.locator('.demoBox button').count()==0
+    page.wait_for_function("document.querySelector('#skillFrame')?.dataset.phase==='playing'",timeout=45000)
+    demo=preview.element_handle().content_frame()
+    demo.wait_for_function("""id=>state.passiveCues.some(c=>c.type===id&&c.unit===state.captains[0])""",arg=passive,timeout=30000)
+    check=demo.evaluate("""id=>{
+      const [u,v]=state.captains,render=CoriumThree.state(),models=CoriumThree.actorInfo();
+      if(render.mode!=='three'||render.stage!==0||!models.some(a=>a.id===u.id&&a.external&&a.visible))throw Error(id+' missing 3D actor');
+      if(id==='cooperation'&&(!u.teamBonus||v.motion.actual.length!==2))throw Error('formation');
+      if(id==='resonance'&&u.curhp<=u.initialHP)throw Error('recovery');
+      if(id==='plunder'&&(!state.plundered[0]||state.plundered[0]!==state.corium[0]||state.troops[0].hp!==0))throw Error('loot');
+      if(id==='succession'&&(!Succession.active(u,u)||!Succession.speed(u)||!models.some(a=>a.id===v.id&&a.external)))throw Error('inheritance');
+      return {models:models.map(a=>a.id),metric:state.passiveMetrics[id]};
+    }""",passive)
+    report.setdefault("passives",{})[passive]=check
+    page.wait_for_function("Number(document.querySelector('#skillFrame')?.dataset.cycle)>1",timeout=30000)
+    page.locator('#bookBack').click()
   assert not errors,errors;browser.close()
  report["passed"]=True
 finally:

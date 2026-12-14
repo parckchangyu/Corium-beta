@@ -318,28 +318,6 @@ try:
     assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','추격','확산','제압','구호']
     page.locator('.bookTabs [data-kind="active"]').click()
     assert page.locator('#skillRows .skillCard').first.get_attribute('data-skill-key')=='active/C09'
-    for passive in ('cooperation','plunder','resonance','succession'):
-        page.locator('.bookTabs [data-kind="passive"]').click()
-        page.locator(f'[data-skill-key="passive/{passive}"]').click()
-        preview=page.locator('#skillFrame')
-        preview.wait_for()
-        assert page.locator('.demoBox button').count()==0
-        page.wait_for_function("document.querySelector('#skillFrame')?.dataset.phase==='playing'",timeout=45000)
-        demo=preview.element_handle().content_frame()
-        demo.wait_for_function("""id=>state.passiveCues.some(c=>c.type===id&&c.unit===state.captains[0])""",arg=passive,timeout=30000)
-        check=demo.evaluate("""id=>{
-          const [u,v]=state.captains,render=CoriumThree.state(),models=CoriumThree.actorInfo();
-          if(render.mode!=='three'||render.stage!==0||!models.some(a=>a.id===u.id&&a.external&&a.visible))throw Error(id+' missing 3D actor');
-          if(id==='cooperation'&&(!u.teamBonus||v.motion.actual.length!==2))throw Error('formation');
-          if(id==='resonance'&&u.curhp<=u.initialHP)throw Error('recovery');
-          if(id==='plunder'&&(!state.plundered[0]||state.plundered[0]!==state.corium[0]||state.troops[0].hp!==0))throw Error('loot');
-          if(id==='succession'&&(!Succession.active(u,u)||!Succession.speed(u)||!models.some(a=>a.id===v.id&&a.external)))throw Error('inheritance');
-          return {models:models.map(a=>a.id),metric:state.passiveMetrics[id]};
-        }""",passive)
-        report.setdefault("passives",{})[passive]=check
-        page.wait_for_function("Number(document.querySelector('#skillFrame')?.dataset.cycle)>1",timeout=30000)
-        page.locator('#bookBack').click()
-    page.locator('.bookTabs [data-kind="active"]').click()
     active=page.evaluate("()=>SkillCatalog.entries().find(s=>s.kind==='active'&&s.template==='damage'&&s.holders.length).id")
     page.locator(f'[data-skill-key="active/{active}"]').first.click()
     page.wait_for_function("()=>{const w=document.querySelector('#skillFrame')?.contentWindow;return w?.CoriumThree?.state().stage===0&&w.CoriumThree.state().actors>=2&&document.querySelector('#skillFrame').dataset.phase==='playing'}",timeout=30000)
