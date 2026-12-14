@@ -16,12 +16,12 @@ test('real cast cues have no caster, match active queue entry and tile, suppress
  assert.equal(selectEliteMotion({...u,deployment:24},{},3.125,battle,d).name,'idle');
  assert.equal(selectEliteMotion(u,{},3.125,battle,d,{reduced:true}).name,'idle');
 });
-test('60 unique roster styles with three readable contacts and 21 skill gestures, all finite',()=>{
+test('60 unique roster styles with three readable contacts and 19 skill gestures, all finite',()=>{
  const ids=JSON.parse(readFileSync('design/roster-v4/lineup.json')).units.map(x=>x.id);
  assert.equal(new Set(ids).size,60);
  assert.deepEqual(Object.keys(ROSTER_MOTION).sort(),ids.sort());
  assert.equal(new Set(ids.map(id=>ROSTER_MOTION[id].style)).size,60);
- assert.equal(skills.length,21);
+ assert.equal(skills.length,19);
  assert.deepEqual(skills.map(x=>x.id).sort(),Object.keys(SKILL_POSES).sort());
  for(const id of ids){
    const memory=motionMemory(),poses=new Set();
@@ -43,7 +43,7 @@ test('60 unique roster styles with three readable contacts and 21 skill gestures
        if(time>.99)assert.ok(Object.values(plan.offsets).flat().every(x=>Math.abs(x)<.01));
      }
    }
-   assert.equal(contacts.size,21,id);
+   assert.equal(contacts.size,skills.length,id);
  }
 });
 class Point{

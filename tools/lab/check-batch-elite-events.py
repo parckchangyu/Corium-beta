@@ -98,10 +98,11 @@ try:
             requireMotion('cast');
             state.elapsed+=.16;FieldAbilities.flush([]);requireMotion('skill');
           }finally{a.activeSkills=originalSkills;}
-          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('union').find(u=>u.activeSkills?.includes('C06'));
-          if(!spec)throw Error('No union medic');
+          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('astra').find(u=>u.activeSkills?.includes('FA01'));
+          if(!spec)throw Error('No Astra healer');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
-          if(!FieldAbilities.playerSkill(0,medic,a,'C06'))throw Error('C06');requireMotion('heal');
+          if(!FieldAbilities.playerSkill(0,medic,{x:a.x,y:a.y},'FA01'))throw Error('FA01');
+          state.elapsed+=1.01;SeasonActives.tickZones([]);requireMotion('heal');
           state.captains=state.captains.filter(u=>u!==medic);paint();
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
           // Controlled terminal snapshots: observe actual renderer lifetimes

@@ -65,7 +65,7 @@ try:
           clear();animateStrike(b,a);requireMotion('hit');
           clear();if(!FieldAbilities.playerSkill(0,a,{x:a.x,y:a.y+1},'C09'))throw Error('C09');requireMotion('dodge');
           clear();state.economy.tactics.predicted=2;animateStrike(a,b,false,null,'predicted');requireMotion('critical');
-          // U01's real roster has only C09. Temporarily equip a generic cast/release
+          // U01 now has C09 and Knockback. Temporarily equip a generic cast/release
           // fixture on this in-memory review actor, never in the roster or saves.
           clear();const originalSkills=a.activeSkills;
           a.activeSkills=[...originalSkills,'C07'];
@@ -74,10 +74,11 @@ try:
             requireMotion('cast');
             state.elapsed+=.16;FieldAbilities.flush([]);requireMotion('skill');
           }finally{a.activeSkills=originalSkills;}
-          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('union').find(u=>u.activeSkills?.includes('C06'));
-          if(!spec)throw Error('No union medic');
+          clear();a.curhp=a.hp*.4;const spec=FactionRegistry.roster('astra').find(u=>u.activeSkills?.includes('FA01'));
+          if(!spec)throw Error('No Astra healer');
           const medic=makeCaptain(spec.id,0,a.x,a.y-1);state.captains.push(medic);
-          if(!FieldAbilities.playerSkill(0,medic,a,'C06'))throw Error('C06');requireMotion('heal');
+          if(!FieldAbilities.playerSkill(0,medic,{x:a.x,y:a.y},'FA01'))throw Error('FA01');
+          state.elapsed+=1.01;SeasonActives.tickZones([]);requireMotion('heal');
           clear();a.entryAt=state.elapsed;requireMotion('deploy');
           // Controlled terminal snapshots: observe actual renderer lifetimes
           // independently of an entire match's damage and recall eligibility.

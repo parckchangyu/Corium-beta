@@ -564,7 +564,8 @@ function setupOrders(adapt) {
   run(`start();state.mines=[[2,1],[5,4],[6,5]];state.obstacles=[[2,2]];state.troops=[];
     const a=makeCaptain('U01',0,1,1),b=makeCaptain('B01',1,4,1);
     state.captains=[a,b];a.mov=4;a.rng=1;
-    // Tactical timing fixtures isolate the shared volley formula.
+    // Tactical timing fixtures isolate the shared volley formula from AI casts.
+    state.skillSides=[];
     a.personalPassives=[];b.personalPassives=[];
     function advance(n){for(let i=0;i<n;i++){state.elapsed+=.05;battleTick(.05)}}
   `);
@@ -1218,7 +1219,7 @@ test('home berths halve elite attack damage in both seats and stop protecting an
 test('an offensive active can target a docked elite and its drain and damage use the halved loss',()=>{
   const r=engine();r(`startBase();state.phase='action';state.obstacles=[];state.mines=[];state.troops=[];
     const skill=[...SeasonActives.entries.values()].find(e=>e.rule.effect==='drain').rule;
-    const u=makeCaptain(skill.owner,0,3,1),t=makeCaptain('U01',1,3,0);state.captains=[u,t];u.curhp=u.hp*.3;
+    const u=makeCaptain(UNITS.find(u=>u.activeSkills.includes(skill.id)).id,0,3,1),t=makeCaptain('U01',1,3,0);state.captains=[u,t];u.curhp=u.hp*.3;
     if(!FieldAbilities.request(0,u,t,skill.id))throw Error('dock cast denied');
     state.elapsed+=1;const hits=[];FieldAbilities.flush(hits);const raw=hits[0].damage,hp=t.curhp,own=u.curhp;settleHits(hits)`);
   assert.ok(r('Math.abs(hp-t.curhp-raw*.5)<1e-7&&Math.abs(u.curhp-own-raw*.25)<1e-7'));
@@ -1421,11 +1422,13 @@ test('expedition settings and portable journal validate ranges and ignore unsupp
   assert.deepEqual([clean.menuPrefs.musicVolume,clean.menuPrefs.sfxVolume,clean.menuPrefs.fps,clean.menuPrefs.quality,clean.menuPrefs.particles],[100,0,60,'low',false]);
 });
 
-test('season active library has 21 definitions and every elite carries Evasive Step in slot one',()=>{
+test('season active library has 19 definitions and every elite carries Evasive Step in slot one',()=>{
   const r=engine();r('start()');
-  assert.equal(r("SeasonActives.entries.size"),21);
-  assert.equal(r("[1,2,3].map(n=>UNITS.filter(u=>u.activeSkills.length===n).length).join('/')"),'32/22/6');
-  assert.ok(r("[...SeasonActives.entries].every(([id,{rule}])=>{const owners=UNITS.filter(u=>u.activeSkills.includes(id));return owners.length===(id==='C09'?UNITS.length:rule.owner?1:2)&&owners.every(u=>(!rule.owner||rule.owner===u.id)&&(!rule.faction||rule.faction===u.faction))})"));
+  assert.equal(r("SeasonActives.entries.size"),19);
+  assert.equal(r("[1,2,3].map(n=>UNITS.filter(u=>u.activeSkills.length===n).length).join('/')"),'0/36/24');
+  assert.ok(r("UNITS.every(u=>u.activeSkills[0]==='C09'&&/^C0[134578]$/.test(u.activeSkills[1])&&u.activeSkills.length<=3&&(u.activeSkills.length===2||SeasonActives.entries.get(u.activeSkills[2]).rule.faction===u.faction))"));
+  assert.ok(r("[...SeasonActives.entries].every(([id,{rule}])=>{const holders=UNITS.filter(u=>u.activeSkills.includes(id));return !rule.owner&&(id==='C09'?holders.length===UNITS.length:rule.faction?holders.length===2:FactionRegistry.active().every(f=>holders.some(u=>u.faction===f.id)))&&holders.every(u=>!rule.faction||rule.faction===u.faction)})"));
+  assert.ok(r("FactionRegistry.active().every(f=>[...SeasonActives.entries.values()].filter(({rule:s})=>s.faction===f.id&&s.category==='세력 전용').length===4&&UNITS.filter(u=>u.faction===f.id&&u.activeSkills.some(id=>SeasonActives.entries.get(id).rule.faction)).length===8)"));
 });
 test('every shipped active validates a legal action, winds up and settles on its own cooldown',()=>{
   const r=engine();
@@ -1762,12 +1765,13 @@ test('a manual action-phase skill releases immediately during movement and consu
   const run=engine();run(`start();state.mines=[];state.obstacles=[];state.phase='action';
     const a=makeCaptain('U05',0,3,3),b=makeCaptain('U06',0,3,4);
     state.captains=[a,b];a.activeSkills=['C07','C08','FB02'];a.commands=['move','skill/C07','attack'];a.actionIndex=0;
-    a.skillTargets={'skill/C07':b};a.actionAt=1.5;a.commandComplete=true;`);
-  assert.ok(run("FieldAbilities.playerSkill(0,a,b,'C07')"));
-  assert.ok(run("SeasonActives.current(b,'shield').strength>0 && !state.castQueue.length"));
+    a.skillTargets={'skill/C07':a};a.actionAt=1.5;a.commandComplete=true;`);
+  assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C07')"),false);
+  assert.ok(run("FieldAbilities.playerSkill(0,a,a,'C07')"));
+  assert.ok(run("SeasonActives.current(a,'shield').strength>0 && !SeasonActives.current(b,'shield') && !state.castQueue.length"));
   assert.ok(run("a.commands.join(',')==='move,attack' && a.actionIndex===0 && a.actionAt===1.5"));
   assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C07')"),false);
-  run('state.pause=true');assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C08')"),false);
+  run('state.pause=true');assert.equal(run("FieldAbilities.playerSkill(0,a,a,'C08')"),false);
   run("state.pause=false;state.obstacles=[[3,4]];b.y=5");assert.equal(run("FieldAbilities.playerSkill(0,a,b,'C08')"),false);
   run("state.obstacles=[];a.faction='black_comet';a.activeSkills=['FB02'];const at={x:4,y:3}");
   assert.ok(run("FieldAbilities.playerSkill(0,a,at,'FB02') && state.zones[0].effect==='bomb' && !state.skillMetrics.FB02.damage"));
@@ -1775,7 +1779,7 @@ test('a manual action-phase skill releases immediately during movement and consu
 
 test('published skill discovery follows registry, release tuning, holder changes and Korean sorting',()=>{
   const run=engine();run("const Expedition={available:()=>[{id:'s1'}]};"+source('v17/skill-catalog.js'));
-  assert.deepEqual(Array.from(run("['active','passive'].map(k=>SkillCatalog.entries().filter(s=>s.kind===k).length)")),[21,23]);
+  assert.deepEqual(Array.from(run("['active','passive'].map(k=>SkillCatalog.entries().filter(s=>s.kind===k).length)")),[19,23]);
   run(`start();globalThis.CORIUM_RELEASE={economy:{skills:{C01:{range:4}},rolePassives:{aid:.09}}};state.economy.skills.C01.range=1;
     const fresh=()=>SkillCatalog.entries();const base={target:'self',cooldownRounds:2,name:'가나다',description:'검증 전용',apply(){}};
     for(const [id,opt] of [['zNEW',{}],['aNEW',{}],['hiddenSkill',{hidden:true}],['laterSkill',{season:'s2'}],['offSkill',{enabled:false}]]){
@@ -1795,8 +1799,8 @@ test('published skill discovery follows registry, release tuning, holder changes
   assert.equal(run("fresh().some(s=>s.id==='aNEW')"),false);
 });
 
-test('isolated five-cell previews match direct field damage, recovery and status strength and replay deterministically',()=>{
-  for(const id of ['C01','C06','C07','C05']){
+test('isolated five-cell previews match direct field damage and self or enemy status strength and replay deterministically',()=>{
+  for(const id of ['C01','C08','C07','C05']){
     const field=engine(),demo=engine();
     for(const run of [field,demo])run(`start();state.obstacles=[];state.mines=[];state.troops=[];state.captains=[];state.phase='action';
       const published=UNITS.filter(u=>FieldAbilities.activeList(u).some(s=>s.id==='${id}')).sort((a,b)=>a.name.localeCompare(b.name,'ko-KR'));
@@ -1815,14 +1819,14 @@ test('isolated five-cell previews match direct field damage, recovery and status
     const first=replay();assert.equal(replay(),first);
     field(`const hero=makeCaptain(casterId,0,2,5);state.captains.push(hero);
       const kind=FieldAbilities.skillFor(hero,'${id}').target,allyId=hero.id==='U06'?'U07':'U06';
-      let target;if(kind==='ally'){target=makeCaptain(allyId,0,2,4);target.curhp=Math.ceil(target.hp*.35);state.captains.push(target)}
-      if(kind==='enemy'||'${id}'==='C07'){const foe=makeCaptain('U06',1,3,5);state.captains.push(foe);if(kind==='enemy')target=foe}
+      let target=kind==='self'?hero:null;if(kind==='ally'){target=makeCaptain(allyId,0,2,4);target.curhp=Math.ceil(target.hp*.35);state.captains.push(target)}
+      if(kind==='enemy'||kind==='self'){const foe=makeCaptain('U06',1,3,5);state.captains.push(foe);if(kind==='enemy')target=foe}
       FieldAbilities.playerSkill(0,hero,target,'${id}');`);
     assert.equal(field("JSON.stringify(state.captains.map(u=>[u.id,u.curhp,Object.values(u.activeEffects||{}).map(e=>[e.id,e.strength])]))"),first,id);
   }
 });
 
-test('Heavy Strike deals 120% before armor and can be used once per round',()=>{
+test('Heavy Strike deals 120% before armor and reopens two rounds later',()=>{
   const r=engine();r(`start();state.mines=[];state.obstacles=[];state.troops=[];state.phase='action';
     const a=makeCaptain('U06',0,3,4),b=makeCaptain('A06',1,4,4);state.captains=[a,b];
     a.activeSkills=['C01'];b.hp=b.curhp=10000;b.defense=0;a.passives=[];const before=b.curhp;
@@ -1830,15 +1834,16 @@ test('Heavy Strike deals 120% before armor and can be used once per round',()=>{
     if(!FieldAbilities.playerSkill(0,a,b,'C01'))throw Error('first release');`);
   assert.ok(r('Math.abs(before-b.curhp-expected)<.001'));
   assert.equal(r("FieldAbilities.playerSkill(0,a,b,'C01')"),false);
+  r("commandStart()");assert.equal(r("FieldAbilities.orderSkill(0,a,b,'C01')"),false);
   r("commandStart()");assert.ok(r("FieldAbilities.orderSkill(0,a,b,'C01')"));
   r('phaseAction()');assert.ok(r("FieldAbilities.playerSkill(0,a,b,'C01')"));
 });
 
-test('Combat Boost survives four seconds and pause, then expires at the next command phase',()=>{
+test('Enrage grants 50 percent, survives four seconds and pause, then expires at the next command phase',()=>{
   const r=engine();r(`start();state.phase='action';const a=makeCaptain('U06',0,3,4);
     state.captains=[a];a.activeSkills=['C08'];const before=FieldAbilities.stat(a,'atk');
     if(!FieldAbilities.playerSkill(0,a,a,'C08'))throw Error('boost');state.elapsed+=6;state.pause=true;`);
-  assert.ok(r("Math.abs(FieldAbilities.stat(a,'atk')-before*1.25)<.001"));
+  assert.ok(r("Math.abs(FieldAbilities.stat(a,'atk')-before*1.50)<.001"));
   r("state.pause=false;commandStart()");
   assert.equal(r("SeasonActives.current(a,'boost')"),null);
   assert.ok(r("Math.abs(FieldAbilities.stat(a,'atk')-before)<.001"));
@@ -1871,7 +1876,7 @@ test('season cooldowns match the shipped snapshot and a two-round skill reopens 
   const r=engine(),snapshot=JSON.parse(readFileSync(new URL('../infra/beta/balance.json',import.meta.url))).economy.skills;
   const skills=Object.fromEntries(Object.entries(snapshot).map(([id,s])=>[id,s.cooldownRounds]));
   assert.deepEqual(skills,JSON.parse(r("JSON.stringify(Object.fromEntries(Object.entries(SeasonActives.defaults()).map(([id,s])=>[id,s.cooldownRounds])))")));
-  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,id==='C01'?1:['SU01','SU02','C09'].includes(id)?3:2,id);
+  for(const [id,rounds] of Object.entries(skills))assert.equal(rounds,['SU01','SU02','C09'].includes(id)?3:2,id);
   r("start();state.phase='action';const a=makeCaptain('U08',0,3,4);a.activeSkills=['C07'];state.captains=[a];state.mines=[];state.obstacles=[]");
   assert.ok(r("FieldAbilities.playerSkill(0,a,a,'C07')"));r('commandStart()');
   assert.equal(r("FieldAbilities.status(a,'C07',true).name"),'COOLDOWN');r('commandStart()');
@@ -2603,4 +2608,23 @@ test('a displaced invulnerable foreman cannot block the approach of the capturin
     state.captains=[makeCaptain('A01',1,tile.x,tile.y)];
     troopStep(home,.05);troopStep(away,.05);troopStep(away,.72);troopStep(away,.1)`);
   assert.ok(r("home.mode==='to'&&home.progress===0&&away.mode==='mining'&&away.progress>0&&home.hp===home.maxhp"));
+});
+
+test('the six two-round shared actives have no ally targets, with no retired skill slots',()=>{
+  const run=engine();run("startBase({skillSides:[]});state.obstacles=[];state.mines=[];state.troops=[];state.phase='action'");
+  assert.equal(run("FieldAbilities.definitions('active').filter(s=>!s.faction).map(s=>s.id).join()"),'C01,C03,C04,C05,C07,C08,C09');
+  assert.ok(run("FieldAbilities.definitions('active').filter(s=>!s.faction&&s.id!=='C09').every(s=>s.cooldownRounds===2&&s.target!=='ally')"));
+  run("const u=makeCaptain('U01',0,3,4),ally=makeCaptain('U02',0,5,4),enemy=makeCaptain('B04',1,3,3);u.activeSkills=['C09','C07','C08','C05'];state.captains=[u,ally,enemy]");
+  for(const id of ['C07','C08']){
+    assert.equal(run("FieldAbilities.playerSkill(0,u,ally,'"+id+"')"),false);
+    assert.equal(run("FieldAbilities.playerSkill(0,u,u,'"+id+"')"),true);
+  }
+  assert.equal(run("FieldAbilities.stat(u,'atk')"),run('u.atk*1.5'));
+  assert.equal(run("SeasonActives.current(u,'shield').strength"),run('u.atk*.85'));
+  assert.equal(run("FieldAbilities.skillFor(u,'C08').name"),'격노');
+  assert.ok(run("FieldAbilities.playerSkill(0,u,enemy,'C05')"));
+  run("state.elapsed+=4.99");
+  assert.ok(run("SeasonActives.current(enemy,'bind')&&!SeasonActives.current(u,'shield')"));
+  run("state.elapsed+=.02");
+  assert.ok(run("!SeasonActives.current(enemy,'bind')"));
 });

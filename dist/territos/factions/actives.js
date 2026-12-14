@@ -1,23 +1,22 @@
 // Season-one definitions are shared by the collection, player, AI and archived LAB engines.
 const SeasonActives=(()=>{
   const entries=new Map();
-  function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx,owner){
+  function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx){
     const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
-    const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,owner,faction,
+    const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,faction,
       durationUnit:['C08','FA02'].includes(id)?'turn':'second',
-      category:{C:'공통',F:'세력 전용',S:'고유'}[id[0]],
+      // Retain S-prefixed keys for saved cooldowns, tuning, sound and animation.
+      category:faction?'세력 전용':'공통',
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
     entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
-  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,1,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
-  define('C02','충격파','Shockwave','burst','area',2,1,.55,0,.35,2,'지정 칸과 인접 8칸을 타격합니다','밀집한 적','pulse','impact');
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,2,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
   define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
-  define('C05','속박','Bind','bind','enemy',3,0,0,1.5,.15,2,'대상의 이동을 잠시 묶습니다','이동 중인 적과 운반병','lock','mineHit');
-  define('C06','응급처치','First Aid','heal','ally',2,0,.85,0,.20,2,'자신이나 아군의 잃은 체력을 회복합니다','실제 회복량이 큰 아군','aid','resonance');
-  define('C07','보호막','Barrier','shield','ally',2,0,.85,4,.15,2,'일정량의 피해를 먼저 흡수합니다','교전 중인 아군','guard','shield');
-  define('C08','전투 강화','Combat Boost','boost','ally',2,0,.25,1,.15,2,'아군 엘리트의 공격력을 높입니다','사격 또는 수호 중인 아군','spark','recharge');
+  define('C05','속박','Bind','bind','enemy',3,0,0,5,.15,2,'대상의 이동을 제한합니다. 공격은 가능합니다','이동 중인 적과 운반병','lock','mineHit');
+  define('C07','보호막','Barrier','shield','self',0,0,.85,4,.15,2,'자신에게 피해를 먼저 흡수하는 보호막을 부여합니다','피격 직전의 자신','guard','shield');
+  define('C08','격노','Enrage','boost','self',0,0,.50,1,.15,2,'이번 라운드가 끝날 때까지 자신의 공격력을 높입니다','공격을 시작하기 직전의 자신','spark','recharge');
   define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 선택한 주변 8방향 빈칸으로 즉시 한 칸 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
   define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,2,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
   define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,2,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
@@ -25,12 +24,12 @@ const SeasonActives=(()=>{
   define('FB02','고철 폭탄','Scrap Bomb','bomb','area',3,1,.85,.8,.20,2,'투척한 폭탄이 지연 후 주변에서 폭발합니다','광산 주변의 적 밀집','bomb','blast');
   define('FA01','생명의 씨앗','Seed of Life','grove','area',3,1,.27,3,.25,2,'지정 구역의 아군을 매초 회복합니다','부상자가 모인 칸','sprout','resonance');
   define('FA02','뿌리 장벽','Root Barrier','wall','tile',3,0,0,2,.25,2,'빈칸에 장벽을 세워 시전 라운드와 다음 라운드 종료까지 양측의 이동을 막습니다','적의 다음 진입 칸','wall','mineHit');
-  define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,3,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast','U13');
-  define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,3,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure','U17');
-  define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust','B08');
-  define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast','B14');
-  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance','A05');
-  define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge','A11');
+  define('SU01','위성 포격','Orbital Strike','orbital','area',5,1,1.25,1.1,.35,3,'표적을 예고한 뒤 궤도에서 폭격합니다','원거리 적 집결지','orbital','blast');
+  define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,3,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure');
+  define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust');
+  define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast');
+  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance');
+  define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge');
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
   function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
     const s={...rule,...table?.[rule.id]};
@@ -53,7 +52,7 @@ const SeasonActives=(()=>{
     return true;
   }
   function legal(u,t,s){
-    if(s.faction&&s.faction!==u.faction||s.owner&&s.owner!==u.id)return false;
+    if(s.faction&&s.faction!==u.faction)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     if(['swap','evac','push','pull'].includes(s.effect)&&RolePassives.suppressed(t))return false;
     if(['swap','evade','dash'].includes(s.effect)&&RolePassives.suppressed(u))return false;
@@ -65,8 +64,8 @@ const SeasonActives=(()=>{
       case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
       case 'swap':return t!==u&&!!t.id&&vacancy(t,t)&&vacancy(u,u);
       case 'evac':return !!t.id&&!inHomeBerth(t)&&!!dock(t);
-      case 'heal':return hp(t)<maxHP(t);
-      case 'boost':return !!t.id;
+
+      case 'shield':case 'boost':return u===t;
       case 'overdrive':return u.curhp>u.hp*.12;
       default:return true;
     }
@@ -204,7 +203,7 @@ const SeasonActives=(()=>{
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
       case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
-      case 'boost':return current(t,'boost')?0:Number(risk(t)>0||t.order?.kind==='attack');
+      case 'boost':return current(u,'boost')?0:Number(u.order?.kind==='attack'||u.order?.kind==='guard'||enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v)));
       case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
       case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
@@ -254,7 +253,8 @@ const SeasonActives=(()=>{
       const enemies=living().filter(v=>v.side!==u.side&&!v.foreman);
       if(u.activeSkills.includes('C09'))react(u,enemies);
       if(u.commandComplete)continue;
-      for(const base of FieldAbilities.activeList(u)){
+      // Slot order is for display. Check a situational faction skill before a repeatable self buff.
+      for(const base of FieldAbilities.activeList(u).sort((a,b)=>Number(!!b.faction)-Number(!!a.faction))){
         if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;
         const s=configured(base);
         const targets=s.target==='self'?[u]:s.target==='area'||s.target==='tile'?attackCells(u,s.range):living();

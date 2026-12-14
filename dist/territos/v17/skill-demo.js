@@ -53,9 +53,9 @@ globalThis.SkillDemo=(()=>{
       if(t==='bind'){
         route(enemy,[point(enemy.x,enemy.y-1)]);schedule(.7,()=>stepElites([enemy]));schedule(skill.duration+skill.castTime+.7,()=>stepElites([enemy]));
       }
-      if(t==='boost')schedule(.85,()=>strike(ally,enemy));
+      if(t==='boost')schedule(.85,()=>strike(actor,enemy));
       if(t==='mark')schedule(.85,()=>strike(actor,enemy));
-      if(t==='shield'||t==='cover')schedule(.85,()=>strike(enemy,ally));
+      if(t==='shield'||t==='cover')schedule(.85,()=>strike(enemy,t==='shield'?actor:ally));
       releaseAt=.35;end=releaseAt+skill.castTime+Math.max(1.4,skill.duration||0)+(t==='bind'?.8:.25);
     }else{
       if(!passiveTypes.has(t)&&!frames.has(t))return false;

@@ -1,5 +1,5 @@
 {
-  "version": "1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca",
+  "version": "98ad73f611116aa8b9c5464bbab256b37c127075ea2c10d7893ffe84e378101e",
   "economy": {
     "skills": {
       "C01": {
@@ -8,14 +8,6 @@
         "power": 1.2,
         "duration": 0,
         "castTime": 0.25,
-        "cooldownRounds": 1
-      },
-      "C02": {
-        "range": 2,
-        "radius": 1,
-        "power": 0.55,
-        "duration": 0,
-        "castTime": 0.35,
         "cooldownRounds": 2
       },
       "C03": {
@@ -38,20 +30,12 @@
         "range": 3,
         "radius": 0,
         "power": 0,
-        "duration": 1.5,
+        "duration": 5,
         "castTime": 0.15,
         "cooldownRounds": 2
       },
-      "C06": {
-        "range": 2,
-        "radius": 0,
-        "power": 0.85,
-        "duration": 0,
-        "castTime": 0.2,
-        "cooldownRounds": 2
-      },
       "C07": {
-        "range": 2,
+        "range": 0,
         "radius": 0,
         "power": 0.85,
         "duration": 4,
@@ -59,9 +43,9 @@
         "cooldownRounds": 2
       },
       "C08": {
-        "range": 2,
+        "range": 0,
         "radius": 0,
-        "power": 0.25,
+        "power": 0.5,
         "duration": 1,
         "castTime": 0.15,
         "cooldownRounds": 2
