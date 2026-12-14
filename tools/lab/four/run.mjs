@@ -32,7 +32,15 @@ const count=+ns,shard=+offset,shards=+total,n=+threads;
 assert([count,n,shard,shards].every(Number.isSafeInteger)&&count>0&&n>=1&&shard>=0&&shard<shards);
 const start=Math.floor(count*shard/shards),end=Math.floor(count*(shard+1)/shards);
 const spec={units,seed:14172026,deckSize,stage:1,stageCount:20,factionIds:factions,economy:release.economy,engineVersion:'1.417',balanceVersion:release.balanceVersion};
+// Separate intervention: remove only the extra boost from the second adjacent ally.
+// Pair indices 0,3,4 in each cross-faction block contain Union.
+if(mode==='cap30'){
+  assert.equal(count,3420);
+  release.economy.factions.union.maxBonus=.30;
+  spec.balanceVersion=release.balanceVersion=digest({units,economy:release.economy});
+}
 function scenario(pair,leg){
+  if(mode==='cap30')pair=31008+6*Math.floor(pair/3)+[0,3,4][pair%3];
   return scheduled(spec,pair,leg,mode==='validation'?'holdout':'train',mode==='check'?6:mode==='validation'?155040:31008);
 }
 function host(){
@@ -72,6 +80,7 @@ if(mode==='check'){
       const q=scenario(pair,leg),r=match(run,q);
       if(q.studyOpening)for(let side=0;side<2;side++)assert.deepEqual(r.tactics.sides[side].deployments.slice(0,3),q.decks[side].slice(0,3));
       const {winner,outcome,round,seconds,reason,corium,passives,skills}=r;
+      if(mode==='cap30'){assert(q.studyOpening&&q.teams.includes('union'));rows.push({pair:q.pair,leg,teams:q.teams,seed:q.seed,decks:q.decks,winner,outcome});continue}
       rows.push({pair,leg,opening:q.studyOpening,lineups:r.study.lineups,seed:q.seed,teams:q.teams,decks:q.decks,first:q.firstSide,sites:q.sites,policy:q.policy,
         winner,outcome,round,seconds,reason,corium,units:r.study.units,sides:r.tactics.sides,skills,
         passives:Object.fromEntries(Object.entries(passives).map(([k,v])=>[k,[v.count,v.total]]))});

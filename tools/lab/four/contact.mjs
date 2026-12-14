@@ -5,11 +5,13 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads';
 import {readRoster,seeded} from '../sim.mjs';
-const [root,out,kind='one',n='2',limit='0']=process.argv.slice(2);
+const [root,out,kind='one',n='2',limit='0',part='0',parts='1']=process.argv.slice(2);
 const units=readRoster(root),ids=['union','black_comet','astra','monarch'];
 const teams=ids.map(id=>units.filter(u=>u.faction===id).map(u=>u.id));
 const options=teams.map(t=>kind==='one'?t.map(u=>[u]):t.flatMap((u,i)=>t.slice(i+1).map(v=>[u,v])));
 const total=+limit||6*options[0].length**2;
+const first=Math.floor(total*(+part)/(+parts)),last=Math.floor(total*(+part+1)/(+parts));
+assert(first>=0&&last>first&&last<=total);
 const pairs=ids.flatMap((f,i)=>ids.slice(i+1).map((v,j)=>[i,i+j+1]));
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const files=['territos/captains.js',...[...read('index.html').matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g)].map(m=>m[1]),'territos/v17/season.js','territos/v17/environment.js','territos/v17/combat-art.js','territos/battle-v15.js'];
@@ -49,14 +51,14 @@ if(isMainThread){
     const x=all[key]??={};
     for(const [k,v] of Object.entries(d))x[k]=(x[k]||0)+v;
   }
-  assert.equal(Object.values(all).reduce((sum,row)=>sum+row.n,0),total*8);
-  fs.writeFileSync(out,JSON.stringify({kind,pairs:total,actions:total*4,rows:all}));
-  console.log('contact',kind,total*4);
+  assert.equal(Object.values(all).reduce((sum,row)=>sum+row.n,0),(last-first)*8);
+  fs.writeFileSync(out,JSON.stringify({kind,first,last,pairs:last-first,actions:(last-first)*4,rows:all}));
+  console.log('contact',kind,(last-first)*4);
 }else{
   const setup='const e={style:{},classList:{add(){},remove(){}},getContext(){return {}},addEventListener(){}};const document={getElementById:()=>e},window={},globalThis={CORIUM_VIEW:{particles:false}};function setTimeout(){}function renderMenu(){}function updateHUD(){} function uiSound(){}';
   const run=Function([setup,seeded,...files.map(read),'return '+engage].join('\n;\n'))();
   const stats={};
-  for(let index=workerData;index<total;index+=+n){
+  for(let index=first+workerData;index<last;index+=+n){
     const match=pairs[index%6],j=Math.floor(index/6),m=options[0].length;
     const lineup=match.map((f,i)=>options[f][i?j%m:Math.floor(j/m)]);
     for(const far of [false,true])for(const leg of [0,1]){
