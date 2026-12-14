@@ -52,6 +52,8 @@ jobs:
           npm pack three@0.180.0 --ignore-scripts --registry=https://registry.npmjs.org --json > pack.json
           node --input-type=module -e 'import fs from "node:fs";import {createHash} from "node:crypto";const [m]=JSON.parse(fs.readFileSync("pack.json"));if(m.version!=="0.180.0"||m.filename!=="three-0.180.0.tgz")throw Error("Unexpected Three package");const s="sha512-"+createHash("sha512").update(fs.readFileSync(m.filename)).digest("base64");if(s!==m.integrity)throw Error("Three archive integrity")'
           tar -xzf three-0.180.0.tgz
+      - name: Round-trip Monarch shuttle geometry and four movement clips
+        run: node tools/monarch/export-squire.mjs "$RUNNER_TEMP/three-npm/package" "$RUNNER_TEMP/T-monarch.glb"
       - name: Install deterministic map painter and browser QA tools
         run: |
           python3 -m venv "$RUNNER_TEMP/three-qa"
@@ -142,7 +144,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1411-identity-and-carrier-evidence
+          name: v1412-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -215,7 +217,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.411'
+          test "$(jq -r .version "$review/three-build.json")" = '1.412'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -257,7 +259,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.411'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.412'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null
@@ -281,6 +283,7 @@ jobs:
             jq -r '.models[] | .sha256 + "  " + .file' carrier-glb-manifest.json | sha256sum -c -
             for id in union black_comet astra monarch; do test -s "carriers/banner-$id.webp"; done
           )
+          test -s "$RUNNER_TEMP/three-player/assets/three/monarch-squire.js"
           for id in $(seq -w 1 20); do test -s "$RUNNER_TEMP/three-player/territos/v17/portraits/M$id.webp"; done
           test ! -e "$RUNNER_TEMP/three-player/REVIEW_ONLY.txt"
           printf '%s  %s\n' '315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0' "$RUNNER_TEMP/three-player/assets/three/carriers/union.glb" | sha256sum -c -
@@ -301,6 +304,8 @@ jobs:
                  cmp -s "$RUNNER_TEMP/live-index.html" "$RUNNER_TEMP/three-player/index.html" &&
                  curl -fsS --max-time 8 "$base/territos/v17/three-renderer.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-three.js" &&
                  cmp -s "$RUNNER_TEMP/live-three.js" "$RUNNER_TEMP/three-player/territos/v17/three-renderer.js" &&
+                 curl -fsS --max-time 8 "$base/assets/three/monarch-squire.js?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-squire.js" &&
+                 cmp -s "$RUNNER_TEMP/live-squire.js" "$RUNNER_TEMP/three-player/assets/three/monarch-squire.js" &&
                  curl -fsS --max-time 8 "$base/assets/three/unit-art-manifest-v1313.json?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-unit-art.json" &&
                  cmp -s "$RUNNER_TEMP/live-unit-art.json" "$RUNNER_TEMP/three-player/assets/three/unit-art-manifest-v1313.json" &&
                  curl -fsS --max-time 8 "$base/assets/three/U01-mercer-face-detail.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-mercer.glb" &&

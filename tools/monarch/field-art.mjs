@@ -68,19 +68,19 @@ function royalPiece(u){
     paint();img.onload=paint;img.src=PortraitArt.url(id);
     texture.addEventListener('dispose',()=>{img.onload=null});
   }else{
-    // A compact mechanical ore shuttle with two stabilizers, no humanoid body.
-    const hull=part(body,new T.OctahedronGeometry(.145),0xc3cbd6,0,.18,0);
-    hull.scale.set(.83,.94,1.22);
-    for(const s of [-1,1]){
-      part(body,new T.BoxGeometry(.058,.08,.19),0xaa9058,s*.122,.19,0).rotation.z=-s*.36;
-    }
-    part(body,new T.BoxGeometry(.13,.05,.051),edge,0,.19,.12);
-    part(cargo,new T.OctahedronGeometry(.081),0xffbe54,0,.34,0);
+    makeSquire(T,row,u.side);
   }
   return row;
 }
-function animateRoyal(i,row,u,time,exit){
-  row.cargo.visible=!u.id&&!!u.carry;
+function animateRoyal(i,row,u,time,exit,p,reduced,current){
+  if(row.squire){
+    row.mineClock=null;
+    if(!exit&&!reduced&&u.mode==='mining'&&current){
+      const progress=(u.progress||0)+Math.max(0,time-current.elapsed)*(u.workRate||0);
+      row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
+    }
+  }
+  if(row.squire)poseSquire(row,u,p,time,reduced,exit);
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
 }
@@ -117,6 +117,17 @@ function royalSkill(c,age,paint){
   }
 }
 export function render(src,meshes=false){
+  src=one(src,'  let regional;', '  let regional,makeSquire,poseSquire,workSquire;');
+  src=one(src,'      unitArt=await loadEliteArt(T,unitPlan,root);',`
+      ({makeSquire,poseSquire,workSquire}=await import(new URL('monarch-squire.js?v=1412',root).href));
+      unitArt=await loadEliteArt(T,unitPlan,root);`);
+  src=one(src,'      o.rotation.set(Math.sin(a)*(j===0?.06:.24),', '      o.userData.vein=true;\n      o.rotation.set(Math.sin(a)*(j===0?.06:.24),');
+  src=one(src,'    for(const z of current.zones||[])',`    for(const [u,row] of i.actorsByUnit)if(row.squire){
+      const mine=current.mines?.[u.mine];
+      const vein=mine&&row.mineClock?i.props.getObjectByName('mine:'+mine[0]+','+mine[1]):null;
+      workSquire(T,row,u,time,vein);
+    }
+    for(const z of current.zones||[])`);
   src=one(src,'const fleet={','const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],');
   src=one(src,'const carrierStyles={',`const carrierStyles={
     monarch:{concept:'royal sky fortress',id:'MONARCH / 천공성채',pulse:2.8,key:0xffc05c,support:0xb29259,tech:['twin rails','crown bridge','gold beacon']},`);
@@ -131,9 +142,9 @@ export function render(src,meshes=false){
     if(faction==='monarch'${meshes?"&&!unitArt.hasModel?.(u.id)":""})return royalPiece(u);`);
   src=one(src,'row=unitArt.instantiate(u.id,u.side);','row=actorModel(u,u.faction);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);',
-    'if(row.monarch)animateRoyal(i,row,u,time,exit);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');
+    'if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current);',
-    'if(row.monarch)animateRoyal(i,row,u,time);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);');
+    'if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced,current);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);');
   src=one(src,'unitArt.animate(row,u,{x:end.x','if(row.monarch)animateRoyal(i,row,u,time);else unitArt.animate(row,u,{x:end.x');
   src=src.replaceAll('unitArt.disposeRow?.(row)','row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)');
   src=one(src,'    if(row.outline){','    if(row.outline&&!row.monarch){');
