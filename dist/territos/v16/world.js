@@ -220,12 +220,53 @@ const TerritosWorld = (() => {
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
-  function mineMarker(g,e,tile,index,enabled) {
+  // Use the same projected grid as command picking. Inset brackets leave
+  // unit silhouettes, direction lines and the center of the tile visible.
+  function drawMineAccess(g,e,current){
+    if(!current.mineFaces)return;
+    const quiet=!!selection?.mode||!!selectedTag;
+    g.save();
+    g.lineJoin='round';g.lineCap='round';
+    for(const [i,faces] of current.mineFaces.entries()){
+      if(!current.mines[i])continue;
+      for(const p of faces){
+        const owner=current.captains.find(u=>u.live&&u.x===p.x&&u.y===p.y)||
+          current.troops.find(t=>t.hp>0&&t.mode==='mining'&&t.mine===i&&t.x===p.x&&t.y===p.y);
+        const color=owner?(owner.side?'#ff9a76':'#70ffe3'):'#f6dbff';
+        const corners=e.tileOutline?e.tileOutline(p.x,p.y):[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([dx,dy])=>e.gridPoint(p.x+dx,p.y+dy));
+        const center=corners.reduce((r,v)=>({x:r.x+v.x/4,y:r.y+v.y/4}),{x:0,y:0});
+        const lerp=(a,b,f)=>({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f});
+        const ring=corners.map(c=>lerp(c,center,.12));
+        g.globalAlpha=quiet?.38:popup==='carrier'?1:.82;
+        g.beginPath();ring.forEach((v,n)=>n?g.lineTo(v.x,v.y):g.moveTo(v.x,v.y));g.closePath();
+        g.fillStyle=color+(popup==='carrier'?'38':'1c');g.fill();
+        g.beginPath();
+        ring.forEach((v,n)=>{
+          const a=lerp(v,ring[(n+3)%4],.25),b=lerp(v,ring[(n+1)%4],.25);
+          g.moveTo(a.x,a.y);g.lineTo(v.x,v.y);g.lineTo(b.x,b.y);
+        });
+        g.lineWidth=Math.max(2.3,e.scale*2.7);g.strokeStyle='#26173493';g.stroke();
+        g.lineWidth=Math.max(1.2,e.scale*1.45);g.strokeStyle=color;g.stroke();
+      }
+    }
+    g.restore();
+  }
+  function mineMarker(g,e,tile,index,enabled,current) {
     const crown=TerrainArt.mineCrown(e,...tile);
     const fontSize=Math.max(9,Math.min(11,Math.round(8*e.scale)));
     g.save();g.translate(crown.x,crown.y-4);
     g.font='700 '+fontSize+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';
+    const load=current?.mineFaces?.[index]&&mineLoad(current,0,index);
     const label=String(index+1);
+    if(load?.loss){
+      const text='속도 −'+load.loss+'%';
+      g.font='700 '+Math.max(10,fontSize)+'px system-ui';g.textBaseline='middle';
+      const w=Math.ceil(g.measureText(text).width)+22,h=fontSize+7;
+      g.fillStyle='#21192de8';g.beginPath();
+      if(g.roundRect)g.roundRect(-w/2,-h*.77,w,h,4);else g.rect(-w/2,-h*.77,w,h);
+      g.fill();g.fillStyle='#f3d6ff';g.fillText(label,-w/2+8,-h*.24);
+      g.fillStyle='#ffcf84';g.fillText(text,6,-h*.24);g.restore();return;
+    }
     g.lineWidth=2.5;g.lineJoin='round';g.strokeStyle='#252032';g.strokeText(label,0,0);
     g.fillStyle=index===0?'#e6bfff':enabled?'#fff3ff':'#aeb4bc';g.fillText(label,0,0);g.restore();
   }
@@ -816,6 +857,7 @@ const TerritosWorld = (() => {
         const edge=side?'#ff9e7ca1':'#78dfd3c9',wash=side?'#ec8a682d':'#50c4bb37';
         for(const tile of border(at))tileLine(g,e,tile.x,tile.y,edge,wash);
       }
+      drawMineAccess(g,e,current);
       if(selectedTag)for(const v of border(current.site[0])){
         if(deploymentCell(0,v))tileLine(g,e,v.x,v.y,'#97eee0','#589e913c');
       }
@@ -999,7 +1041,7 @@ const TerritosWorld = (() => {
       }
       regionEffects(g,e,visualMap?{...current,environment:{...current.environment,cues:visualMap.environmentCues}}:current,time);
       skillLabels(g,e,current,time,w,h);
-      current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i]));
+      current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i],current));
       g.globalAlpha=1;outcomeArt(g,e);shadeEdges(g,w,h);
     }
   }

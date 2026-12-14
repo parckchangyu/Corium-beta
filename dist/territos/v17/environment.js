@@ -34,6 +34,7 @@ const RegionEnvironment=(()=>{
   function drop(env){
     if(env.rocks.filter(r=>r.at!=null).length>=env.rules.max)return false;
     const reserved=new Set([0,1,2,3].flatMap(border).map(cellKey));
+    for(const cells of state.mineFaces||[])for(const p of cells)reserved.add(cellKey(p));
     for(const u of [...state.troops,...state.captains])if(targetAlive(u))reserved.add(cellKey(u));
     for(const k of state.wallCells)reserved.add(k);
     const walls=Array.from(state.wallCells,k=>[k%8,k>>3]);

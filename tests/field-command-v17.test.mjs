@@ -55,11 +55,11 @@ test('a resonant grove mine accelerates mining for either team only in its activ
   const run=engine();run('stage=11;start()');
   for(const side of [0,1]){
     run('state.round=2;state.troops=[];state.mineSelection=[[true,true,true],[true,true,true]]');
-    const delta=run('(()=>{const t={side:'+side+',hp:100,x:2,y:3,mine:state.environment.current,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()');
+    const delta=run('(()=>{const t={side:'+side+',hp:100,...state.mineFaces[state.environment.current][0],mine:state.environment.current,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()');
     assert.equal(delta,2);
   }
   run('stage=6;start();state.troops=[];state.mineSelection[0].fill(true)');
-  assert.equal(run('(()=>{const t={side:0,hp:100,x:1,y:2,mine:1,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()'),1);
+  assert.equal(run('(()=>{const t={side:0,hp:100,...state.mineFaces[1][0],mine:1,mode:"mining",progress:0,variant:0};troopStep(t,1);return t.progress})()'),1);
 });
 test('pre-v17 session preserves a partial preset, currency and stage without requiring game login',()=>{
   const old={scheme:'pbkdf2',data:{faction:'astra',deck:['A12'],owned:{astra:['A12']},presets:{'astra|2':['A12']},stage:7,unlocked:8,activePreset:2,credits:0,sound:false}};
@@ -85,7 +85,7 @@ test('duplicate deployment input cannot double-charge the same hand token',()=>{
 test('regional mechanics share the same haul value and return speed',()=>{
   const run=engine();
   for(const [n,load] of [[1,20],[6,20],[11,20],[16,20]]){
-    run('stage='+n+';start();state.troops=[];state.mineSelection[0].fill(true);globalThis.hauler={side:0,hp:100,x:4,y:4,mine:0,mode:"mining",progress:4.99,move:0,variant:0}');
+    run('stage='+n+';start();state.troops=[];state.mineSelection[0].fill(true);globalThis.hauler={side:0,hp:100,...state.mineFaces[0][0],mine:0,mode:"mining",progress:4.99,move:0,variant:0}');
     run('troopStep(hauler,.02)');assert.equal(run('hauler.carry'),load);
     run('troopStep(hauler,.75)');assert.equal(run('hauler.move===.75'),load===15);
   }
@@ -110,10 +110,10 @@ test('a visible battlefield recovers from a zero-size portrait layout without an
     c.clientWidth = c.clientHeight = 0;
     frame(1000);`);
   assert.equal(run('paints'), 0);
-  assert.equal(run('state.left'), 30);
+  assert.equal(run('state.left'), 40);
   run('c.clientWidth = 844; c.clientHeight = 390; frame(1060)');
   assert.equal(run('[W,H,c.width,c.height,paints].join()'), '844,390,844,390,1');
-  assert.ok(run('state.left < 30'));
+  assert.ok(run('state.left < 40'));
   run('LandscapeGate.blocked = () => true; frame(2000)');
   const paused = run('state.left');
   run('frame(3000)');
@@ -190,7 +190,7 @@ test('loaded crew cannot kill a one-HP elite even at maximum combat upgrade',()=
 test('miners keep mining beside enemy elites in both phases; loaded crew detours rather than attacking through them',()=>{
   for(const side of [0,1])for(const phase of ['command','action']){
     const r=engine();contestedRoute(r,side,phase);
-    r('const t=attackers[0];state.obstacles=[];state.mines=[[t.x-1,t.y]];state.mineSelection=[[true],[true]];state.mineWorkers=[0];t.mine=0;t.mode="mining";t.progress=0;t.move=.71;const hp=blocker.curhp;troopStep(t,.05,new Map(),[])');
+    r('const t=attackers[0];state.obstacles=[];state.mines=[[t.x-1,t.y]];state.mineFaces=mineWorkTiles(state.mines,1);state.mineSelection=[[true],[true]];state.mineWorkers=[0];t.mine=0;t.mode="mining";t.progress=0;t.move=.71;const hp=blocker.curhp;troopStep(t,.05,new Map(),[])');
     assert.ok(r('t.progress>0&&blocker.curhp===hp'));
     r('t.mode="back";t.carry=10;t.move=.71;const origin=cellKey(t);troopStep(t,.05,new Map(),[])');
     assert.ok(r('cellKey(t)!==cellKey(blocker)&&blocker.curhp===hp&&cellKey(t)!==origin'));
@@ -310,7 +310,7 @@ test('one trooper work cycle sounds its contact, lift, first laden step and depo
   const result=run(`(()=>{
     stage=1;start();
     const t=state.troops[0],mine=state.mines[t.mine];
-    const cell=neighbors(...mine).find(p=>valid(p.x,p.y));
+    const cell=state.mineFaces[t.mine][0];
     Object.assign(t,cell,{mode:'mining',progress:0,carry:0,move:0});
     state.troops=[t];state.captains=[];
     const cues=[];audio=k=>cues.push(k);
@@ -491,13 +491,13 @@ test('delivery healing caps at maximum, uses the pinned rate and gives no recove
 
 test('a custom LAB capacity of 32 lets miners pass in opposite directions through the same two tiles without losing distinct visual positions',()=>{
   const run=engine();run(`start();state.troops=[];state.upgrades[0][2]=9;state.economy.capacity[9]=32;state.mineSelection[0]=[true,false,false];
-    state.mines=[[2,2],[5,3],[3,5]];state.obstacles=[];state.site[0]=0;
+    state.mines=[[2,2],[5,3],[3,5]];state.mineFaces=mineWorkTiles(state.mines,3);state.obstacles=[];state.site[0]=0;
     for(let i=0;i<32;i++){spawnTrooper(0);Object.assign(state.troops.at(-1),
-      {x:2,y:i<16?5:6,mode:i<16?'back':'to',mine:0,carry:i<16?10:0})}
+      {x:2,y:i<16?5:6,mode:i<16?'back':'to',mine:0,face:cellKey(state.mineFaces[0][1]),carry:i<16?10:0})}
     for(const t of state.troops)troopStep(t,.72,new Map());`);
   assert.ok(run('state.troops.every((t,i)=>t.x===2&&t.y===(i<16?6:5))'));
   assert.equal(run("new Set(state.troops.map(t=>JSON.stringify(CombatArt.foot({point:()=>({x:0,y:0}),scale:1},2,6,t.lane)))).size"),32);
-  run('state.troops.forEach(t=>{t.mode="to";t.x=2;t.y=3;t.mine=0});for(let i=0;i<1400;i++){state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05,new Map())}');
+  run('state.troops.forEach(t=>{t.mode="to";t.x=2;t.y=4;t.mine=0;t.face=null;t.carry=0});for(let i=0;i<18000&&state.troops.some(t=>t.unloadedAt==null);i++){state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05,new Map())}');
   assert.ok(run('state.troops.every(t=>t.unloadedAt!=null)'));
 });
 test('the campaign commander pays for crew and uses the same expansion price as the player',()=>{
@@ -548,7 +548,7 @@ test('an unarmed foreman detours around enemies and deposits ore without phasing
 });
 test('one-HP foremen cross, finish mining and recover 30 percent of maximum HP on unloading',()=>{
   const run=engine();
-  run(`start();state.mines=[[2,2],[5,3],[3,5]];state.obstacles=[];state.mineSelection=[[true,false,false],[true,false,false]];state.troops=state.troops.filter(t=>t.foreman);const [a,b]=state.troops;a.mine=b.mine=0;
+  run(`start();state.mines=[[2,2],[5,3],[3,5]];state.mineFaces=mineWorkTiles(state.mines,3);state.obstacles=[];state.mineSelection=[[true,false,false],[true,false,false]];state.troops=state.troops.filter(t=>t.foreman);const [a,b]=state.troops;a.mine=b.mine=0;
     Object.assign(a,{x:2,y:5,hp:1,carry:10,mode:'back'});
     Object.assign(b,{x:2,y:6,hp:1,carry:0,mode:'to',mine:0});
     troopStep(a,.72,new Map());troopStep(b,.72,new Map());`);
@@ -594,18 +594,18 @@ test('a convoy follows vacated cells, allied exchanges pass separately, and a sh
   r('commandStart();a.x=2;b.x=4;planMove(a,{x:3,y:4});planMove(b,{x:3,y:4});phaseAction();for(let i=0;i<61;i++)tick(.05)');
   assert.ok(r("a.x!==b.x&&[a,b].filter(c=>c.x===3).length===1&&state.phase==='command'"));
 });
-test('twenty miners from both sides can work one mine; crowding is local, symmetric and releases immediately',()=>{
+test('two opposite workers share the large mine and congestion only affects the overloaded team',()=>{
   const r=engine();
-  r(`start();state.troops=[];state.upgrades[0][2]=9;state.upgrades[1][2]=9;
+  r(`start();const [a,b,third]=activeTroops(0),enemy=activeTroops(1)[0];state.troops=[a,b,third,enemy];
     state.mineSelection=[[true,false,false],[true,false,false]];
-    for(let n=0;n<10;n++)for(const side of [0,1]){
-      spawnTrooper(side);Object.assign(state.troops.at(-1),{mine:0,mode:'to',move:.71,x:2,y:3})
-    }
-    phaseAction();tick(.05);tick(.05)`);
-  assert.ok(r("state.troops.every(t=>t.mode==='mining'&&Math.abs(t.workRate-1/2.9)<1e-8&&t.progress>0)"));
-  r("state.troops.slice(1).forEach(t=>{t.hp=0});setMineRoute(1,1,true);spawnTrooper(1);Object.assign(state.troops.at(-1),{x:5,y:2,mine:1,mode:'mining'});tick(.05)");
-  assert.ok(r("state.troops.every(t=>t.workRate===1)"));
-  r("state.upgrades[0][1]=1;tick(.05)");assert.ok(r("Math.abs(state.troops[0].workRate-1.12)<1e-8"));
+    for(const t of state.troops)t.mine=0;
+    Object.assign(a,state.mineFaces[0][0],{mode:'mining'});
+    Object.assign(enemy,state.mineFaces[0][1],{mode:'mining'});
+    troopStep(a,.05);troopStep(enemy,.05)`);
+  assert.ok(r("Math.abs(a.workRate-1/1.1)<1e-8&&enemy.workRate===1&&mineLoad(state,0,0).loss===9"));
+  r("third.hp=0;troopStep(a,.05)");
+  assert.ok(r("a.workRate===1&&mineLoad(state,0,0).loss===0"));
+  r("state.upgrades[0][1]=1;troopStep(a,.05)");assert.ok(r("Math.abs(a.workRate-1.12)<1e-8"));
 });
 test('delivery receipts contain exactly the ore deposited once and expire on the match clock',()=>{
   const r=engine();r(`start();const t=state.troops[0];Object.assign(t,{x:2,y:7,mode:'back',carry:15});
@@ -1225,7 +1225,7 @@ test('an offensive active can target a docked elite and its drain and damage use
 });
 test('ordinary troopers and foremen carry exactly ten at small deposits and twenty at large deposits in every sector',()=>{
   for(const stage of [1,6,11,16,20])for(const index of [0,1,2]){
-    const r=engine();r(`stage=${stage};start();const chief=state.troops[0],crew=state.troops[1];state.captains=[];state.troops=[chief,crew];state.mineSelection[0].fill(true);for(const t of state.troops){Object.assign(t,{mine:${index},mode:'mining',progress:4.999});troopStep(t,.05)}`);
+    const r=engine();r(`stage=${stage};start();const chief=state.troops[0],crew=state.troops[1];state.captains=[];state.troops=[chief,crew];state.mineSelection[0].fill(true);for(const t of state.troops){Object.assign(t,state.mineFaces[${index}][0],{mine:${index},mode:'mining',progress:4.999});troopStep(t,.05)}`);
     const value=index===0?20:10;
     assert.ok(r(`crew.carry===${value}&&chief.carry===${value}`));
     r('Object.assign(chief,border(0)[0],{hp:1});troopStep(chief,1);const cue=state.deliveryCues.at(-1)');
@@ -1259,7 +1259,7 @@ test('each stage opens exactly its nearest reachable mine per starting carrier, 
    assert.ok(r(`(()=>{
      const open=state.mineSelection[${side}],docks=border(state.site[${side}]).filter(p=>valid(p.x,p.y));
      const seen=new Set(docks.map(cellKey)),q=docks.map(p=>[p,0]),cost=state.mines.map(()=>Infinity);
-     for(let i=0;i<q.length;i++){const [p,d]=q[i];state.mines.forEach(([x,y],m)=>{if(dist(p,{x,y})===1)cost[m]=Math.min(cost[m],d)});
+     for(let i=0;i<q.length;i++){const [p,d]=q[i];state.mines.forEach(([x,y],m)=>{if(state.mineFaces[m].some(face=>!dist(face,p)))cost[m]=Math.min(cost[m],d)});
        for(const n of neighbors(p.x,p.y))if(valid(n.x,n.y)&&!seen.has(cellKey(n))){seen.add(cellKey(n));q.push([n,d+1])}}
      const first=cost.indexOf(Math.min(...cost));return open.filter(Boolean).length===1&&open[first]&&activeTroops(${side}).every(t=>t.mine===first)
    })()`));
@@ -2284,7 +2284,7 @@ test('every randomly selected start across all stages opens exactly one nearest 
       const seen=new Set(docks.map(cellKey)),queue=docks.map(p=>[p,0]),cost=state.mines.map(()=>Infinity);
       for(let i=0;i<queue.length;i++){
         const [p,d]=queue[i];
-        state.mines.forEach(([x,y],m)=>{if(dist(p,{x,y})===1)cost[m]=Math.min(cost[m],d)});
+        state.mines.forEach(([x,y],m)=>{if(state.mineFaces[m].some(face=>!dist(face,p)))cost[m]=Math.min(cost[m],d)});
         for(const q of neighbors(p.x,p.y))if(valid(q.x,q.y)&&!seen.has(cellKey(q))){seen.add(cellKey(q));queue.push([q,d+1])}
       }
       const first=cost.indexOf(Math.min(...cost)),crew=activeTroops(side);
@@ -2449,19 +2449,19 @@ test('identical orders resolve the same deliveries, damage and movement at every
        planMove(runner,{x:2,y:6});
        setMineRoute(0,0,true);setMineRoute(1,0,true);
        let frames=0;
-       while(state.phase==='command'&&frames<601){
+       while(state.phase==='command'&&frames<801){
          if(frames===${readyAt})state.ready[0]=true;
          tick(BATTLE_STEP,${batch});frames++;
        }`);
     assert.equal(r('state.phase'),'action');
-    assert.ok(r('state.time===0&&Math.abs(state.elapsed-30)<1e-7&&state.deposits[0]>0'));
+    assert.ok(r('state.time===0&&Math.abs(state.elapsed-40)<1e-7&&state.deposits[0]>0'));
     assert.ok(r('Math.abs(state.elapsed-(state.compressedSeconds||0)-frames*.05)<1e-7'));
     assert.ok(r('!state.settlingCommand&&state.responseWindow===3'));
-    if(readyAt===80&&batch===16)assert.ok(r('frames<120'));
+    if(readyAt===80&&batch===16)assert.ok(r('frames<137'));
     return r('JSON.stringify([state.corium,state.deposits,state.troops,state.mines,state.carrierHP,runner.route])');
   };
-  const baseline=round(601,1);
-  for(const frames of [0,80,240,400,599])for(const batch of [16,600])assert.equal(round(frames,batch),baseline);
+  const baseline=round(801,1);
+  for(const frames of [0,80,240,400,600,799])for(const batch of [16,800])assert.equal(round(frames,batch),baseline);
 });
 
 test('early-ready playback respects pause, input locks, cancellation and real victory timing',()=>{
@@ -2471,7 +2471,7 @@ test('early-ready playback respects pause, input locks, cancellation and real vi
   r("$('readyBtn').onclick();state.ready[1]=true;tick(.05,16)");
   assert.ok(r("!state.ready[0]&&!state.settlingCommand&&state.elapsed===.1"));
   r("$('readyBtn').onclick();tick(.05,16);const left=state.left,route=state.mineSelection[0][0]");
-  assert.ok(r("state.settlingCommand&&!canToggleReady()&&!canManageField()&&left>29"));
+  assert.ok(r("state.settlingCommand&&!canToggleReady()&&!canManageField()&&left>39"));
   r("setMineRoute(0,0,!route);state.pause=true;tick(.05,16)");
   assert.ok(r("state.mineSelection[0][0]===route&&state.left===left"));
   r(`state.pause=false;state.corium[0]=CFG.goal-10;
@@ -2526,7 +2526,7 @@ test('the report credits the loading mine even after a mid-return route switch',
     const t=activeTroops(0)[1];state.troops=[t];
     state.mineSelection[0].fill(true);
     function deliver(index){
-      Object.assign(t,{x:2,y:3,mine:index,mode:'mining',progress:4.99});
+      Object.assign(t,state.mineFaces[index][0],{mine:index,mode:'mining',progress:4.99});
       troopStep(t,.05,new Map());
       if(t.mode!=='back'||t.cargoOrigin!==index)throw Error('Wrong origin');
       Object.assign(t,border(0)[0],{mine:1-index,move:.71});
@@ -2534,4 +2534,73 @@ test('the report credits the loading mine even after a mid-return route switch',
     }
     deliver(0);deliver(1)`);
   assert.ok(r('state.deposits[0]===30&&state.richDeposits[0]===20&&t.cargoOrigin===null'));
+});
+
+test('all twenty maps have four unique, traversable working cells, never diagonal, docked or buried',()=>{
+  const r=engine();
+  for(let n=1;n<=20;n++){
+    r(`stage=${n};startBase({sites:[1,3],environmentSeed:938})`);
+    assert.ok(r(`(()=>{
+      const faces=state.mineFaces,all=faces.flat();
+      if(faces.map(c=>c.length).join()!=='2,1,1'||new Set(all.map(cellKey)).size!==4)return false;
+      if(!faces.every((cells,i)=>cells.every(p=>dist(p,{x:state.mines[i][0],y:state.mines[i][1]})===1)))return false;
+      const [a,b]=faces[0],[x,y]=state.mines[0];
+      if(a.x+b.x!==2*x||a.y+b.y!==2*y||Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))!==2)return false;
+      if(state.environment.kind==='rockfall')for(let round=2;round<=35;round++){state.round=round;RegionEnvironment.begin()}
+      return all.every(p=>valid(p.x,p.y)&&[0,1,2,3].every(site=>{
+        const dock=border(site);
+        return !dock.some(d=>!dist(p,d))&&buildOreDistances(dock)[cellKey(p)]>0;
+      }));
+    })()`),'working cells stage '+n);
+  }
+});
+
+test('a small mine has one worker, releases on capture, and rejects unmarked or diagonal tiles',()=>{
+  const r=engine();
+  r(`startBase();state.troops=state.troops.filter(t=>t.foreman);
+    const [home,away]=state.troops;
+    const tile=state.mineFaces[1][0];state.mineSelection=[[false,true,false],[false,true,false]];
+    for(const t of state.troops)Object.assign(t,tile,{mine:1,mode:'to',move:.71});
+    troopStep(home,.05);troopStep(away,.05);troopStep(home,.1)`);
+  assert.ok(r("home.mode==='mining'&&home.progress>0&&away.mode==='to'&&!away.progress"));
+  r(`state.captains=[makeCaptain('A01',1,tile.x,tile.y)];troopStep(home,.05);troopStep(away,.72);`);
+  assert.ok(r("home.mode==='to'&&home.progress===0&&away.mode==='mining'"));
+  r(`const [mx,my]=state.mines[1];state.captains=[];
+    for(const pos of [{x:mx+1,y:my},{x:mx-1,y:my-1}]){
+      Object.assign(away,pos,{progress:4.999,mode:'mining'});troopStep(away,.05);
+      if(away.progress||away.carry||away.mode==='mining')throw Error('unmarked extraction');
+    }`);
+});
+test('real crews cannot stack workers on the same tile and route changes relieve the displayed penalty',()=>{
+  const r=engine();
+  r(`startBase({sites:[0,2],environmentSeed:451});state.troops=activeTroops(0);
+     const initial=mineLoad(state,0,2),atWork=new Set();
+     for(let i=0;i<600;i++){
+       state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05);
+       const working=state.troops.filter(t=>t.mode==='mining');
+       if(working.length>1||working.some(t=>!miningCellAt(t)||Math.abs(t.workRate-initial.factor)>1e-6&&t.progress>0))throw Error('capacity');
+       for(const t of working)atWork.add(t.serial);
+     }
+     setMineRoute(0,0,true);setMineRoute(0,1,true)`);
+  assert.ok(r("initial.assigned===3&&initial.capacity===1&&initial.loss===17&&atWork.size===3&&state.deposits[0]>0"));
+  assert.ok(r("state.mines.every((_,i)=>mineLoad(state,0,i).loss===0)"));
+});
+test('both large mine faces can operate concurrently, even under one faction',()=>{
+  const r=engine();
+  r(`startBase();state.troops=activeTroops(0).slice(0,2);state.mineSelection[0]=[true,false,false];
+    state.troops.forEach((t,i)=>Object.assign(t,state.mineFaces[0][i],{mine:0,mode:'to',move:.71}));
+    for(const t of state.troops){troopStep(t,.05);troopStep(t,.1)}`);
+  assert.ok(r("state.troops.every(t=>t.mode==='mining'&&t.progress>0&&t.workRate===1)&&countMineWorkers()[0]===2"));
+});
+
+test('a displaced invulnerable foreman cannot block the approach of the capturing team',()=>{
+  const r=engine();
+  r(`startBase();state.troops=state.troops.filter(t=>t.foreman);
+    const [home,away]=state.troops,tile=state.mineFaces[1][0];
+    state.mineSelection=[[false,true,false],[false,true,false]];
+    Object.assign(home,tile,{mine:1,mode:'mining',progress:3.2});
+    Object.assign(away,{x:tile.x-1,y:tile.y,mine:1,mode:'to',move:.71});
+    state.captains=[makeCaptain('A01',1,tile.x,tile.y)];
+    troopStep(home,.05);troopStep(away,.05);troopStep(away,.72);troopStep(away,.1)`);
+  assert.ok(r("home.mode==='to'&&home.progress===0&&away.mode==='mining'&&away.progress>0&&home.hp===home.maxhp"));
 });

@@ -97,7 +97,7 @@ export function scenarioFor(spec,pair,leg,partition='train'){
   return {key:partition+'-'+pair+'-'+leg,partition,pair,leg,seed,stage,stageCount,teams,matchup,decks,sites:[site,(site+2)%4],firstSide,
     ...(spec.economy?{economy:spec.economy}:{}),deckSeeds:contestants.map(team=>keyedSeed(seed,team,'shuffle')),
     policy:spec.policy||((Math.floor(pair/ids.length)%4===3)?'campaign-ai':'interdiction'),
-    commandSeconds:spec.commandSeconds??30,maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.241',balanceVersion:spec.balanceVersion||'shipped'};
+    commandSeconds:spec.commandSeconds??40,maxSeconds:spec.maxSeconds??4550,engineVersion:spec.engineVersion||'1.241',balanceVersion:spec.balanceVersion||'shipped'};
 }
 
 // This controller is injected, unchanged, into the native browser entry point by the parity test.
@@ -130,10 +130,10 @@ export function driveMatch(options) {
     }
     // Keep the real engine's command clock and all continuous mining/combat ticks.
     // Only the LAB controller's decision timing changes; live players still ready early.
-    const requested=options.commandSeconds??30;
-    if(!Number.isInteger(requested)||requested<4||requested>30)throw Error('Invalid LAB command duration');
+    const requested=options.commandSeconds??40;
+    if(!Number.isInteger(requested)||requested<4||requested>40)throw Error('Invalid LAB command duration');
     const commandSeconds=Math.min(CFG.command??30,requested);
-    const commandThreshold=commandSeconds===4?26.05:(CFG.command??30)-commandSeconds+BATTLE_STEP+1e-8;
+    const commandThreshold=(CFG.command??30)-commandSeconds+BATTLE_STEP+1e-8;
     if(commandSeconds>4){
       originalAIplan=AIplan;
       AIplan=function(...args){if(allowPlanning)return originalAIplan(...args)};

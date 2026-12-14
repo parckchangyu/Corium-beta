@@ -44,3 +44,21 @@
   #fieldLocation .overline{display:none}
   #fieldLocation #fieldName{max-width:19vw;font-size:11px}
 }
+
+/* Mining capacity and assignment guidance. */
+#app .carrierTray [data-mine].congested small{color:#ffd08b}
+@media(max-width:760px){
+  #app .carrierTray [data-mine]{padding-inline:2px}
+  #app .carrierTray [data-mine] small{font-size:9px;letter-spacing:-.2px}
+  #app .carrierDock .commandName{max-width:100px}
+  #app .carrierDock .berthTip{display:none}
+}
+#app .carrierTray [data-mine]{display:grid;grid-template-columns:max-content max-content;justify-content:center;align-items:center;justify-items:center;align-content:center;column-gap:3px;row-gap:3px}
+#app .carrierTray [data-mine] small{grid-column:1/-1}
+@media(max-width:890px){
+  #app #modal.open.carrierDock{left:calc(50% - 26px)}
+}
+@media(max-width:610px){
+  #app #modal.open.carrierDock{left:50%}
+  #app:has(#modal.open.carrierDock) #readyBtn{visibility:hidden}
+}

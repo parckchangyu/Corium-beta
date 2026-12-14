@@ -245,7 +245,7 @@ def play(page, width, height, capture=None):
     # With all elites recalled, the next tick ends the action even while the carrier is flying.
     round_before=page.evaluate('state.round')
     page.evaluate("realTick(.05)")
-    assert page.evaluate("state.phase==='command'&&state.left===30&&canRedeploy(0,'U01')")
+    assert page.evaluate("state.phase==='command'&&state.left===CFG.command&&canRedeploy(0,'U01')")
     assert page.evaluate('state.round')==round_before+1
     assert '커맨드' in page.locator('#phaseLabel').inner_text()
     page.locator('#pauseBtn').tap()
@@ -344,7 +344,7 @@ def play(page, width, height, capture=None):
     page.evaluate("realTick(.05);for(let i=0;i<9;i++)realTick(.05)")
     assert page.evaluate("state.phase==='action'")
     page.evaluate("realTick(.05)")
-    assert page.evaluate("state.phase==='command'&&state.report.moved===1&&state.left===30")
+    assert page.evaluate("state.phase==='command'&&state.report.moved===1&&state.left===CFG.command")
     assert page.evaluate('state.round')==round_before+1
 
 
