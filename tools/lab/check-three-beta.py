@@ -86,7 +86,7 @@ try:
       for(const h of actors.filter(x=>!x.hidden)){
         if(h.rect.bottom>h.body.top-3.9)throw Error('HUD intersects actor body '+JSON.stringify(h));
         if(h.bar&&h.icons.some(i=>i.y+i.size/2>h.bar.y-3.9))throw Error('Icon intersects HP '+JSON.stringify(h));
-        if(h.foreman&&h.bar)throw Error('Foreman should use icon only');
+        if(h.foreman&&(!h.bar||!h.icons.length))throw Error('Missing chief HP or insignia');
       }
       return {pixel:p,actors};
     }""")
@@ -114,6 +114,8 @@ try:
       if(designs.length!==63||new Set(designs.map(a=>a.signature)).size!==63||designs.some(a=>a.revision!=='unit-v1313'||(a.id==='U01'?a.sourceSha256!=='cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d'||a.triangles!==18718||a.bones!==6||a.texture.join(',')!=='1024,1024':a.triangles>14500||a.anatomy.headUnits<6.35||a.anatomy.headUnits>6.9||a.anatomy.legRatio<.42||a.anatomy.legRatio>.44)))throw Error('Native unit design set');
       const assets=await fetch('./assets/three/unit-art-manifest-v1313.json').then(r=>r.json());
       if(!assets.passed||assets.unchangedModels!==60||assets.signaturePilot.join(',')!=='U01,B08,A01'||Object.keys(assets.units).length!==60||Object.keys(assets.troopers).length!==3)throw Error('Unit asset pack missing');
+      const glyphs=[...SkillCatalog.entries(),...SkillCatalog.ultimates()].map(s=>symbols[s.icon]);
+      if(glyphs.length!==51||glyphs.some(d=>!d)||new Set(glyphs).size!==51)throw Error('Missing or duplicate skill symbols');
       const royals=UNITS.filter(u=>u.faction==='monarch');
       if(royals.length!==20||SkillCatalog.entries().filter(s=>s.kind==='active').length!==23||SkillCatalog.entries().filter(s=>s.kind==='passive').length!==24)throw Error('Season 1 roster or skills');
       await Promise.all(royals.map(async u=>{
@@ -122,7 +124,7 @@ try:
       }));
       for(const u of UNITS.filter(u=>u.faction!=='monarch')){
         const a=byId.get(u.id),b=assets.units[u.id];
-        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||JSON.stringify(a.skillIds)!==JSON.stringify(u.activeSkills)||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1413')||!tokenUrl(u).endsWith(u.id+'.webp?v=1416'))throw Error('Unit art/data mismatch '+u.id);
+        if(!a||!b||a.name!==u.name||a.faction!==u.faction||a.role!==u.role||a.stats.cost!==u.cost||a.signature!==b.signature||b.portraitStyle!=='illustrated-original'||b.tokenStyle!=='original-portrait-relief'||JSON.stringify(a.skillIds)!==JSON.stringify(u.activeSkills)||!PortraitArt.url(u.id).endsWith(u.id+'.webp?v=1413')||!tokenUrl(u).endsWith(u.id+'.webp?v=1419'))throw Error('Unit art/data mismatch '+u.id);
       }
       const plan=await fetch('./assets/three/unit-art-v1313.json').then(r=>r.json());
       for(const [id,sig] of Object.entries(plan.contract.unchangedSignatures)){if(byId.get(id)?.signature!==sig)throw Error('Non-pilot model changed '+id)}
@@ -140,7 +142,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.418 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.419 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -309,7 +311,7 @@ try:
     page.wait_for_function("id=>{const i=document.querySelector('.commandPortrait img');return i?.complete&&i.naturalWidth===256&&i.src.includes(id+'.webp?v=1413')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-command-portrait.png")
     page.locator(".commandPortrait").click()
-    page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1416')}",arg=deployed,timeout=15000)
+    page.wait_for_function("id=>{const i=document.querySelector('#recruitOverlay .tokenFront img');return i?.complete&&i.naturalWidth===448&&i.src.includes(id+'.webp?v=1419')}",arg=deployed,timeout=15000)
     page.screenshot(path=out/"unit-token-inspect.png")
     report["unitLinks"]=page.evaluate("id=>({id,portrait:PortraitArt.url(id),token:tokenUrl(unitById(id)),live:CoriumThree.actorInfo().find(r=>r.id===id&&r.side===0)})",deployed)
     page.evaluate("()=>{closeToken();hidePanels()}")

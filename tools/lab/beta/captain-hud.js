@@ -1,27 +1,27 @@
 // Input and drawing stay outside the deterministic combat worker.
 const CaptainHUD=(()=>{
   const mark=u=>state.phase==='command'?(hasFieldOrder(u)?'✓':'미지정'):'';
-  const identity=u=>[u.side?'적군':null,CaptainOrders.owner(u)?'캡틴':u.side?null:'아군',!u.side&&mark(u)].filter(Boolean).join(' · ');
+  const identity=u=>(u.side?'적군':'아군')+' · '+u.role;
   const special=u=>CaptainOrders.specials[u.faction];
   function effects(u,out){
     if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
     // The speed bonus is a faction passive, outside SeasonActives.current().
     const inherited=u.faction==='monarch'?Succession.speed(u):0;
-    if(inherited>0)out.push({id:'succession',name:'계승',icon:'speed',
+    if(inherited>0)out.push({id:'succession',name:'계승',icon:'skill-succession',
       detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
-    if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'crown',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
-    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:'crown',detail:'액션 시작 시 발동'});
+    if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'skill-monarch',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
+    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:special(u).icon,detail:'액션 시작 시 발동'});
   }
   function info(u){
     const s=special(u);
-    return `<strong>${s.name}</strong><p>${s.text}</p><small>출격한 캡틴 · 10라운드부터 전투당 1회</small>`;
+    return `<strong>${s.name}</strong><p>${s.text}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
   }
   function action(u){
     if(!u.live||!CaptainOrders.owner(u))return '';
     const s=special(u);
-    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${s.text}"><i>${icon('crown')}<b></b></i><span>${s.name}</span></button>`;
+    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${s.text}"><span class="ultimateCount" hidden></span><i>${icon(s.icon)}</i><span>${s.name}</span></button>`;
   }
   function sync(u,modal){
     const tag=modal.querySelector('.commandName small'),caption=identity(u);
@@ -29,9 +29,11 @@ const CaptainHUD=(()=>{
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
     const r=CaptainOrders.owner(u);
     const status=r.spent?'spent':state.round<CaptainOrders.unlock?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
-    const note=({locked:'10R',queued:'예약',spent:CaptainOrders.remaining(u)?CaptainOrders.remaining(u)+'R':'사용함'})[status]||'';
-    if(b.dataset.status===status&&b.querySelector('b').textContent===note)return;
-    b.dataset.status=status;b.querySelector('b').textContent=note;
+    const note=({locked:'R'+(CaptainOrders.unlock-state.round),queued:'예약',spent:'사용함'})[status]||'';
+    const counter=b.querySelector('.ultimateCount'),disabled=!!u.side||!CaptainOrders.available(u);
+    if(b.dataset.status===status&&counter.textContent===note&&b.disabled===disabled)return;
+    b.dataset.status=status;b.disabled=disabled;
+    counter.hidden=!note;counter.textContent=note;
     b.setAttribute('aria-pressed',String(status==='queued'));
     b.setAttribute('aria-label',[special(u).name,note].filter(Boolean).join(' · '));
   }

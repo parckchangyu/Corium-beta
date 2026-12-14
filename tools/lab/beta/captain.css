@@ -1,11 +1,19 @@
-#left .orderMark{padding:1px 3px;background:#061924ea;color:#dbfaaf;font-size:10px}
+#left .orderMark{inset:auto 0 0;line-height:1.25;white-space:nowrap;text-align:center;padding:1px 0;background:#061924ea;color:#dbfaaf;font-size:10px}
 #modal.open.eliteDock .commandActions{gap:clamp(1px,.4vw,6px)}
 #modal.open.eliteDock .commandActions>button{white-space:nowrap;padding-inline:clamp(3px,.55vw,9px);min-height:44px}
 #modal.open.eliteDock .commandActions>[data-ultimate]{color:#ffdf8e;background:#59442644;border:1px solid #c69e5880;border-radius:5px}
 #modal.open.eliteDock [data-ultimate] i{display:flex;gap:3px;align-items:center}
-#modal.open.eliteDock [data-ultimate] b{font:700 10px system-ui}
+#modal.open.eliteDock .commandActions>[data-ultimate]{position:relative;overflow:visible}
+#modal.open.eliteDock .commandActions>[data-ultimate]:disabled{opacity:1;color:#778683;border-color:#79919550;background:#101f24}
+#modal.open.eliteDock [data-ultimate] .ultimateCount:not([hidden]){
+  display:block;position:absolute;bottom:calc(100% - 2px);left:50%;transform:translateX(-50%);
+  padding:2px 5px;border:1px solid #617d80;border-radius:4px;
+  background:#14272d;color:#e3eeea;white-space:nowrap;pointer-events:none;
+  font:650 10px/12px system-ui;font-variant-numeric:tabular-nums
+}
 #modal.open.eliteDock [data-ultimate][data-status=queued]{color:#edffaf;border-color:#dbf88d}
-#modal.open.eliteDock [data-ultimate]:is([data-status=locked],[data-status=spent]){color:#d6c9ac;background:#171e23}
+.onboardCaptain{display:inline-flex;vertical-align:middle;align-items:center;color:#ffdf8e;margin-right:3px}
+.onboardCaptain svg,.handName .onboardCaptain svg,.manifestList .onboardCaptain svg{width:1.05em;height:1.05em;stroke:currentColor}
 @media(max-width:850px){
  #modal.open.eliteDock{max-width:96%;gap:2px}
  #modal.open.eliteDock .commandActions>button{font-size:11px;padding-inline:3px;min-width:36px}

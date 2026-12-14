@@ -42,7 +42,7 @@ export async function integrate(read,write,local){
     orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,StoryOrders.forUnit(plan,index));`);
     return s+'\n;'+await local('story-orders.js')+'\n;'+await local('field-study.js');
   });
-  await update('commander',s=>{
+  await update('commander',async s=>{
     s=one(s,'  storeProfile();startBase(scenario);',`  if(scenario.mode==='campaign'&&!scenario.rival&&!profileData.master&&!CampaignRewards.allowed(profileData,prefFaction,stage))return;
   if(!scenario.rival)storeProfile();
   startBase(scenario);`);
@@ -55,23 +55,34 @@ export async function integrate(read,write,local){
     s=one(s,'  prefFaction = faction;\n  activePreset',`  prefFaction = faction;
   if(!profileData.master)stage=CampaignRewards.next(profileData,faction,stage);
   activePreset`);
-    // A draw only considers unowned supply units, including within a ten-pack.
-    s=one(s,"['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)","CampaignRewards.policy.get(u.id)?.kind==='pack'&&(profileData.master||!profileData.owned[f.id].includes(u.id))");
-    s=one(s,'  if(!practice&&data.credits<total)return null;',`  const available=pool.units.filter(u=>practice||!data.owned[u.faction].includes(u.id));
-  if(available.length<quantity||(!practice&&data.credits<total))return null;`);
-    return one(s,'const u=pool.units[Math.floor(Math.random()*pool.units.length)]','const u=available.splice(Math.floor(Math.random()*available.length),1)[0]');
+    s=one(s,"['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)","['starter','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)");
+    s=one(s,'growth[id]={tier:v.tier,level:v.level}',"growth[id]={tier:v.tier,level:v.level,...(Number.isSafeInteger(v.fragments)&&v.fragments>=0?{fragments:v.fragments}:{})}");
+    s=one(s,"['credits','owned','rewardBook','journal','unlocked']","['credits','owned','rewardBook','journal','unlocked','growth']");
+    s=one(s,'  duplicateCredit:40,\n','');
+    s=span(s,'    const duplicate=ids.includes(u.id),refund=', '  }\n  return results;',`    const duplicate=ids.includes(u.id);
+    if(!duplicate)ids.push(u.id);
+    else EliteGrowth.credit(data,u.id);
+    results.push({id:u.id,duplicate,practice,fragments:duplicate?1:0});`);
+    return await local('elite-growth.js')+'\n'+s;
   });
   await update('v17/expedition',async s=>{
-    s=one(s,"[['universe','세계관']", "[['rules','룰북'],['universe','세계관']");
-    s=one(s,"    if(archiveTab==='universe')",`    if(archiveTab==='rules'){
-      body.innerHTML='<h3>동시 지휘 전술</h3><p>두 지휘관이 각자 명령을 내리면 양측 부대가 동시에 움직입니다. 전투가 시작되면 스킬로 실시간 개입할 수 있습니다.</p>'+
-        '<h3>커맨드 페이즈</h3><p>트루퍼의 운반로를 정하고 엘리트의 이동과 공격을 예약하세요. 상대가 이동할 칸을 예측해 공격하면 치명타를 노릴 수 있습니다.</p>'+
-        '<h3>큰 광산</h3><p>두 채굴 칸이 열려 있으면 가까운 칸에 3기, 다른 칸에 3기를 보냅니다. 7기째부터는 적은 쪽에 한 기씩 배정합니다. 한 칸에서 동시에 채굴하는 아군이 4기 이상이면 그 칸의 채굴 속도가 느려집니다.</p>'+
-        '<h3>액션 페이즈</h3><p>예약한 명령이 실행됩니다. 공격이 닿기 전에 긴급 회피를 쓰거나, 속박으로 퇴로를 막으세요.</p>'+
-        '<h3>승리</h3><p>목표량의 코리움을 먼저 모으거나 적 캐리어를 파괴하세요. 출격에 쓴 코리움만큼 승리에 필요한 자원도 다시 모아야 합니다.</p>';
-      return;
-    }
-    if(archiveTab==='universe')`);
+    s=span(s,'  // Growth costs,','  const opt=',`  const growthAdapter={get:growth,status:u=>EliteGrowth.status(profileData,u.id)};`);
+    s=span(s,'<button type="button" id="sheetGrow"','<button type="button" id="sheetInfo"','');
+    s=span(s,'<p id="growState"','<dialog class="eliteInfoDialog"','');
+    s=one(s,'${g.maxLevel}</small></b></span>',`\${g.maxLevel}</small></b>\${g.ready&&profileData.owned[u.faction].includes(u.id)?'<button type="button" id="levelUp" aria-label="레벨 올리기 · 조각 '+g.cost+'개 사용">UP</button>':''}</span>`);
+    s=one(s,'<b>0 조각</b>',`<b>\${g.fragments}\${g.cost?' / '+g.cost+' 조각':' 조각 · 최고 레벨'}</b>`);
+    s=one(s,'<div class="fragmentTrack" aria-hidden="true"></div>',`<div class="fragmentTrack" aria-hidden="true"><i style="width:\${g.cost?Math.min(100,g.fragments/g.cost*100):100}%"></i></div>`);
+    s=span(s,"      $('sheetGrow').onclick=", "      return;",`      const up=$('levelUp');
+      if(up)up.onclick=async()=>{
+        if(up.disabled)return;
+        up.disabled=true;
+        const name=activeProfile;
+        const ok=await economicChange(name,profileData.rewardBook.epoch,data=>EliteGrowth.advance(data,u,g.level));
+        if(name!==activeProfile||!up.isConnected)return;
+        if(ok)uiSound('formation');else rejectAction('조각과 저장 상태를 확인하세요');
+        elites();
+      };`);
+    s=span(s,'  function archive(){','  function formationSummary(){',await local('headquarters/manual.js'));
     s=span(s,'<section class="eliteFieldNotes">','</dialog>',await local('dossier.html'));
     s=one(s,'if(!info.open)info.showModal()', 'if(!info.open){info.showModal();info.scrollTop=0}');
     s=one(s,'aria-pressed="${!friends}">${icon(\'mission\')}싱글 플레이</button>', 'aria-pressed="${!friends&&!arenaOpen}">캠페인</button><button type="button" id="arenaMode" aria-pressed="${!friends&&arenaOpen}">AI 대전</button>');
@@ -86,13 +97,13 @@ export async function integrate(read,write,local){
   await update('v17/reward-ui',async s=>{
     s=one(s,'  function acquisition(u,origin){',`  function routeLabel(u){
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
-    if(kind==='starter')return fleet+' 기본 편성';
+    if(kind==='starter')return fleet+' 기본 편성 · 보급';
     if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리';
     return fleet+' 보급 또는 혼합 보급';
   }
   function acquisition(u,origin){`);
     s=one(s,'return {preview,acquisition,','return {preview,routeLabel,acquisition,');
-    // Acquired units no longer appear in the live, duplicate-free supply pool.
+    // Stage rewards remain outside the supply pool.
     s=one(s,".join(' · ');\n    const route=n?",".join(' · ')||routeLabel(u);\n    const route=n?");
     s=one(s,"Expedition.openElite(u.id,origin);const stats=pane.querySelector('.sheetStats');stats.open=true;stats.scrollIntoView({block:'nearest'})",
       "if(origin)origin();else Expedition.openElite(u.id);pane.querySelector('.eliteSkillSection')?.scrollIntoView({block:'nearest'})");
@@ -120,10 +131,7 @@ export async function integrate(read,write,local){
     s=span(s,'${state.receipt?`<div class="reportReward">','    <p class="reportNote">',`\${state.receipt?reportReward(state.receipt):state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}`);
     s=one(s,"  if($('retryStage'))",`  if($('againAI'))$('againAI').onclick=()=>{arenaOpen=true;showMenu('stages');launchArena()};
   if($('retryStage'))`);
-    s=one(s,'보급 크레딧으로 원정대에 합류할 엘리트를 모집하세요','골드로 미보유 엘리트를 모집합니다. 기본·작전 전용은 제외됩니다.');
-    s=one(s,'data-count="10">10회','data-count="10" ${units.length<10?\'disabled\':\'\'}>10회');
-    s=one(s,'모집 대상 ·','첫 모집 확률 ·');
-    s=span(s,'<details><summary>모집 확률 · 중복 보상',`  RewardUI.returnButton();`,"<p class=\"storySmall\">\${Supply.pools().length?'균등 확률 · 모집한 엘리트는 다음 추첨에서 제외됩니다.':'보급으로 얻을 수 있는 엘리트를 모두 모았습니다.'}</p>`;");
+    s=span(s,'function shopScreen(){','function settingsScreen(){',await local('headquarters/supply.js'));
     return s;
   });
 }

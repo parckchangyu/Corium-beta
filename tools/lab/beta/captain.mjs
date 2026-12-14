@@ -20,7 +20,10 @@ export async function installCaptain(read,write,local){
   await patch('battle-v15.js',()=>{
     after('state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];','CaptainOrders.init();');
     after('cp.isSquadCaptain=state.squadIds[side][0]===id;','CaptainOrders.deployed(cp);');
-    after('function deployCost(side,id){','\n  if(state.commanders?.[side]?.returns[id])return 0;');
+    span('function deployCost(side,id){','function recallRemaining(cp)', 'function deployCost(side,id){return unitById(id).cost}\n');
+    one(',redeployRate:.30','');
+    one('  if(state.withdrawals[side][id])state.withdrawals[side][id].discount=false;\n','');
+    one('{discount:true,nextRound:state.round+CFG.recallRounds}', '{nextRound:state.round+CFG.recallRounds}');
     after('function troopStep(t,dt,eliteHits,hits){','\n  if(t.returnedRound===state.round)return;');
     one("function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;",
       "function commandStart(){if(['skill','ultimate'].includes(selection?.mode))hidePanels();state.round++;CaptainOrders.newRound();");
@@ -68,6 +71,10 @@ export async function installCaptain(read,write,local){
   await patch('v17/tactics.js',()=>{
     one('u.side===0&&u.live&&!u.commandComplete','u.side===0&&u.live&&!hasFieldOrder(u)');
     span('  const marks=u=>','  const indicators=list.map(slotConditions);','  const marks=CaptainHUD.mark;\n');
+    const hp=s.match(/<span class="slotHP">[^<]*<\/span>/)?.[0];
+    if(!hp)throw Error('Missing legacy slot health label');
+    one(hp,'');
+    s=s.replaceAll('marks(u),Math.ceil(u.curhp),health(u)','marks(u),health(u)');
     after('function slotConditions(u){\n  const effects=[];','\n  CaptainHUD.effects(u,effects);');
     after('function infoContent(cp){',"\n  if(eliteInfo==='ultimate')return CaptainHUD.info(cp);");
     one('[data-mode],[data-skills],[data-recall]','[data-mode],[data-skills]');
@@ -84,7 +91,7 @@ export async function installCaptain(read,write,local){
   });
   await patch('v17/three-renderer.js',()=>one("text:u.order?.kind==='guard'?'⛨':ordered?'✓':'!'","text:ordered?'✓':'!'"));
   await patch('v17/shell.js',()=>{
-    one('탑승 엘리트</h3>', '탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name} · 10R</small></h3>');
+    one('탑승 엘리트</h3>', '탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name}</small></h3>');
   });
   // A captain is a deployment role. Its special never becomes a permanent
   // assignment in an elite's dossier, or one of its ordinary actives.
@@ -103,13 +110,13 @@ export async function installCaptain(read,write,local){
     return factions.map(factionId=>{
       const s=CaptainOrders.specials[factionId],[english,tags,tactic]=meta[factionId];
       return {kind:'ultimate',id:factionId,category:'캡틴',template:'captain',factionId,
-        name:s.name,description:s.text,icon:'crown',english,tags:tags.split(' '),tactic,
+        name:s.name,description:s.text,icon:s.icon,english,tags:tags.split(' '),tactic,
         holders:units.filter(u=>u.faction===factionId),history:[]};
     }).filter(s=>s.holders.length);
   }
 `);
     after('  function facts(s){',`
-    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · 10라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];`);
+    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · '+CaptainOrders.unlock+'라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];`);
     one('return {categories,entries,unitSkills','return {categories,entries,ultimates,unitSkills');
   });
   await patch('v17/skill-book.js',()=>{

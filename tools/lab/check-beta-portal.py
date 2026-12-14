@@ -122,9 +122,21 @@ def headquarters(p):
     assert p.locator('.homeLinks button').all_inner_texts()==names[1:]
     p.locator('.homeLinks [data-page="archive"]').click()
     assert p.locator('.menuLeft button:visible').all_inner_texts()==names
-    assert p.locator('[data-archive="rules"]').get_attribute('aria-pressed')=='true'
-    p.locator('[data-archive="universe"]').click()
-    assert "네 세력은 같은 순간" in p.locator('#archiveBody').inner_text()
+    assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
+    assert p.locator('[data-rule]').count()==11 and not p.locator('[data-archive]').count()
+    p.locator('[data-rule="7"]').click()
+    assert '캡틴 지정' in p.locator('#archiveBody').inner_text()
+    p.locator('[data-rule="8"]').click()
+    rules=p.locator('#archiveBody').inner_text()
+    assert all(word in rules for word in ['R10','R1','11라운드','전투당 한 번','스틸윙','깡통따기','레보카 옴네르','M00.EXE'])
+    p.locator('[data-rule="4"]').click()
+    assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','0%']
+    p.locator('#menuShop').click()
+    assert p.locator('.packs .packArt').first.locator('img').count()==1
+    assert '모나크 인장' in p.locator('.packs').inner_text() and '확률' not in p.locator('.packs').inner_text()
+    assert p.locator('.packs').evaluate('x=>x.scrollWidth>x.clientWidth && x.scrollHeight<=x.clientHeight+1')
+    p.locator('.supplyScroll button').last.click()
+    p.wait_for_function("document.querySelector('.packs').scrollLeft>0")
     p.locator('#menuElites').click()
     for team in ['union','black_comet','astra','monarch']:
         p.locator(f'[data-house-tab="{team}"]').click()
@@ -144,7 +156,7 @@ def headquarters(p):
         assert p.locator('#eliteQuery').input_value()=='01'
         p.locator('#eliteQuery').fill('')
     p.locator('#menuArchive').click()
-    assert p.locator('[data-archive="rules"]').get_attribute('aria-pressed')=='true'
+    assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
     for key in ['Deck','Skills','Shop','Settings']:
         p.locator('#menu'+key).click()
         assert p.locator('#menu'+key).get_attribute('aria-current')=='page'

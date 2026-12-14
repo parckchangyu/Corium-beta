@@ -18,7 +18,7 @@ function suite(){
     stage=1;prefFaction=team;deck=SQUAD_STARTERS[team].slice();
     const enemyDeck=SQUAD_STARTERS[enemy].slice();
     start({mode:'campaign',sites:[0,2],enemyDeck,skillSides:ai});
-    state.round=9;
+    state.round=10;
     state.hand=deck.slice(0,3);state.library=deck.slice(3);
     state.enemyHand=enemyDeck.slice(0,3);state.enemyLibrary=enemyDeck.slice(3);
     state.corium=[1900,1900];
@@ -27,7 +27,7 @@ function suite(){
     const [u,v]=state.captains;
     assert.ok(CaptainOrders.owner(u));assert.ok(!CaptainOrders.owner(v));
     assert.ok(!CaptainOrders.issue(u,{x:3,y:4}));
-    state.round=10;
+    state.round=11;
     assert.ok(!CaptainOrders.issue(v,{x:3,y:4}));
     state.ready[0]=true;assert.ok(!CaptainOrders.available(u));assert.ok(!canWithdraw(u));state.ready[0]=false;
     state.pause=true;assert.ok(!CaptainOrders.available(u));state.pause=false;
@@ -50,13 +50,13 @@ function suite(){
     Object.assign(t,c);if(chief)Object.assign(chief,c);
     state.elapsed+=1.95;CaptainOrders.tick();assert.ok(v.live&&w.live&&z.live&&t.hp);
     z.y=0;state.elapsed+=.05;CaptainOrders.tick();
-    assert.ok(!v.live&&!w.live&&z.live&&!t.hp&&(!chief||chief.hp>0));assert.equal(state.winner,null);
+    assert.ok(!v.live&&!w.live&&z.live&&!t.hp&&chief.hp===0&&activeTroops(1).filter(t=>t.foreman&&inHomeBerth(t)).length===1);assert.equal(state.winner,null);
     assert.ok(!state.wings.length);assert.equal(u.eliteKills,1);
   }
   {
     const [u]=setup('black_comet');
     state.corium[1]=1003;cast(u);near(state.corium[1],753);
-    assert.ok(withdrawElite(0,u));commandStart();assert.ok(deployElite(0,u.id,border(0)[1]));
+    assert.ok(withdrawElite(0,u));commandStart();assert.equal(deployCost(0,u.id),u.cost);assert.ok(deployElite(0,u.id,border(0)[1]));
     const again=state.captains.at(-1);assert.ok(!CaptainOrders.available(again));
     assert.equal(recallRemaining(again),2);
   }
@@ -67,8 +67,8 @@ function suite(){
     assert.ok(CaptainOrders.issue(w));cast(u);
     assert.ok(!w.live&&!z.live&&!manifestFallen(1,w.id));assert.equal(state.winner,null);
     assert.ok(!canRedeploy(1,w.id));assert.ok(crew.every(t=>inHomeBerth(t)&&t.carry===5));
-    commandStart();assert.ok(canRedeploy(1,w.id));assert.equal(deployCost(1,w.id),0);
-    state.corium[1]=0;assert.ok(deployElite(1,w.id,border(2)[1]));
+    commandStart();assert.ok(canRedeploy(1,w.id));assert.equal(deployCost(1,w.id),w.cost);
+    state.corium[1]=0;assert.ok(!deployElite(1,w.id,border(2)[1]));state.corium[1]=w.cost;assert.ok(deployElite(1,w.id,border(2)[1]));
     assert.equal(state.captains.at(-1).curhp,270);assert.equal(state.cooldowns['1/'+w.id+'/C09'].round,12);
   }
   {
@@ -84,6 +84,33 @@ function suite(){
     phaseAction();assert.ok(state.commanders[1].spent);assert.ok(!state.commanders[0].spent);
     settleHits([{source:state.captains[2],target:u,steelwing:true,damage:u.curhp}]);
     assert.ok(!CaptainOrders.available(u)&&!CaptainOrders.available(state.captains[1]));assert.equal(state.winner,null);
+  }
+  {
+    const [u]=setup('union');
+    assert.ok(state.carrierHP.every(h=>h===800));
+    const stock=state.corium[1];
+    damageCarrier(u,1,109);damageCarrier(u,1,22);
+    assert.equal(state.carrierHP[1],669);assert.equal(state.corium[1],stock);
+    assert.equal(state.hullHits[1].lost,0);
+    const a=activeTroops(0).find(t=>t.foreman),b=activeTroops(1).find(t=>!t.foreman);
+    state.mines=[];state.obstacles=[];
+    Object.assign(a,{x:2,y:3});Object.assign(b,{x:3,y:3});Object.assign(u,{x:4,y:3});
+    const hits=[];
+    troopAttack(a,b,hits);troopAttack(b,a,hits);troopAttack(b,u,hits);
+    assert.equal(hits.length,2);settleHits(hits);
+    assert.ok(b.hp<b.maxhp&&a.hp<a.maxhp);
+    const chief=activeTroops(1).find(t=>t.foreman);
+    Object.assign(chief,{x:4,y:4});strikeTrooper(u,chief,9999);
+    assert.equal(chief.hp,0);assert.equal(state.corium[1],stock);
+    const replacements=activeTroops(1).filter(t=>t.foreman);
+    assert.equal(replacements.length,1);assert.ok(inHomeBerth(replacements[0]));
+  }
+  {
+    setup('union');
+    const a=activeTroops(0).find(t=>t.foreman);
+    const start=cellKey(a);
+    troopStep(a,.72,[],[]);assert.equal(cellKey(a),start);
+    troopStep(a,.72,[],[]);assert.notEqual(cellKey(a),start);near(a.stepDuration,1.44);
   }
   for(const fail of [true,false]){
     const [u]=setup('astra');

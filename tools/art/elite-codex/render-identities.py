@@ -48,8 +48,8 @@ def decode(s):
 # identity hashes and the source GLB artwork independent of display density.
 def dot(im,n):
  return im.resize((n,n),Image.Resampling.LANCZOS).resize(im.size,Image.Resampling.NEAREST)
-# A 448 px face has roughly three display pixels per dot.
-TOKEN_GRID=149
+# A 448 px face has two display pixels per dot.
+TOKEN_GRID=224
 def press(path):
  with Image.open(path) as image: tok=dot(image.convert("RGBA"),TOKEN_GRID)
  tok.save(path,"WEBP",lossless=True,method=5)

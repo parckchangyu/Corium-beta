@@ -56,7 +56,14 @@ with sync_playwright() as pw:
     page.evaluate("showCaptain(state.captains[0])")
     special=page.locator('[data-ultimate]')
     assert special.get_attribute('data-status')=='locked'
-    page.evaluate("state.round=10;updateHUD()")
+    page.evaluate("updateHUD()")
+    assert page.locator('#left .slotHP').count()==0
+    assert page.locator('#left button.filled').first.inner_text().strip()=='미지정'
+    for r in range(1,11):
+        page.evaluate("r=>{state.round=r;updateHUD()}",r)
+        assert special.is_disabled() and special.locator('.ultimateCount').inner_text()==f'R{11-r}'
+    page.evaluate("state.round=11;updateHUD()")
+    assert special.is_enabled() and special.locator('.ultimateCount').is_hidden()
     special.tap()
     tile=page.evaluate("viewEnv().gridPoint(3,4)")
     page.touchscreen.tap(tile['x'],tile['y'])
@@ -91,7 +98,7 @@ with sync_playwright() as pw:
           const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.1&&r.top>=0&&r.bottom<=innerHeight+.1})""")
     # Run the real effects. A passive speed bonus is not an activeEffects entry.
     page.evaluate("""()=>{
-      hidePanels();state.pause=false;state.elapsed=13;state.phase='action';state.time=1;state.round=10;
+      hidePanels();state.pause=false;state.elapsed=13;state.phase='action';state.time=1;state.round=11;
       state.teams=['monarch','union'];state.site=[0,2];state.voyages=[null,null];state.ready=[false,false];
       state.obstacles=[];state.captains=[];state.troops=[];state.fallen=[];state.damageCues.clear();
       state.squadIds=[['M01','M04','M14'],['U05']];CaptainOrders.init();state.tacticalStats=null;

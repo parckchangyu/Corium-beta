@@ -1,4 +1,4 @@
-# CORIUM Three.js BETA v1.418
+# CORIUM Three.js BETA v1.419
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
@@ -38,7 +38,7 @@ AI 대전 시작 시 서버가 학습용 시뮬레이션 480판의 양측 운영
 
 ### 획득 경로
 
-4세력 80기와 최신 베타의 병과 및 스킬을 사용한다. 기본 편성은 세력마다 5병과 한 명씩이다. 기본과 전용 보상을 제외한 11명 중 보유하지 않은 유닛만 균등 추첨한다. 10회 모집에서도 매번 직전 결과를 제외한다.
+4세력 80기와 최신 베타의 병과 및 스킬을 사용한다. 기본 편성은 세력마다 5병과 한 명씩이다. 스테이지 보상 네 명을 제외한 세력별 16명, 혼합 64명에서 매번 독립적으로 뽑는다. 기본 지급과 이미 보유한 엘리트도 포함한다. 중복 한 번마다 해당 엘리트의 조각 한 개를 지급한다. 마스터 연습은 계정에 적립하지 않는다.
 
 | 세력 | 기본 5명 | 해안 부두 | 적철 채석장 | 수액림 | 행성핵 분지 |
 | --- | --- | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.418 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.419 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 
