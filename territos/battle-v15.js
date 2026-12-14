@@ -67,8 +67,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.mineFaces=mineWorkTiles(state.mines,stage);
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy,state.obstacles);
   RegionEnvironment.begin();
-  // Select one nearest reachable mining route per side after the actual
-  // starting docks and region hazards are established, before spawning crew.
+  // Establish supply from a nearby small mine before spawning either crew.
   for(const side of [0,1])state.mineSelection[side]=initialMineRoutes(side);
   state.economy.skills??=SeasonActives.defaults();
   state.economy.rolePassives={...defaultTrooperEconomy().rolePassives,...state.economy.rolePassives};
@@ -189,8 +188,12 @@ function mineDistancesFromDock(side){
   });
 }
 function initialMineRoutes(side){
-  const steps=mineDistancesFromDock(side),nearest=steps.indexOf(Math.min(...steps));
-  return steps.map((n,i)=>Number.isFinite(n)&&i===nearest);
+  // Index 0 is the contested large mine. Open it automatically only if
+  // every small mine is unreachable. Manual and later AI orders stay free.
+  const steps=mineDistancesFromDock(side);
+  const small=Math.min(...steps.slice(1));
+  const target=Number.isFinite(small)?steps.indexOf(small,1):0;
+  return steps.map((n,i)=>i===target&&Number.isFinite(n));
 }
 function setMineRoute(side,i,on){
   if(state.settlingCommand)return;
