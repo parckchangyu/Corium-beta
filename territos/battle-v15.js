@@ -1427,6 +1427,7 @@ function settleHits(hits){
     let directLoss=0;
     for(const hit of group){
       const actual=damage>0?lost*hit.damage/damage:0;
+      if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual);
       if(hit.source.id&&hit.source.side!==target.side)hit.source.damageDealt=(hit.source.damageDealt||0)+actual;
       if(hit.protecting){
         const receipt=damageReceipt(target);
@@ -2082,6 +2083,7 @@ function handleTap(x,y) {
     const ghost=plannedUnitAt(x,y,tile);
     if(ghost){showCaptain(ghost);return}
     if(!selection?.mode&&onCarrierHull(x,y)){showCarrier();return}
+    if(!selection?.mode&&onCarrierHull(x,y,1)){inspectEnemyCarrier();return}
   }
   if (popup==='carrier' && state.phase==='command') {
     for (let site=0;site<4;site++) {

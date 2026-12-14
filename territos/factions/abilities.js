@@ -43,6 +43,7 @@ const FieldAbilities = (() => {
   function cue(type,u,amount,from=u,protectedUnit=null){
     if(amount<=0)return;
     metric(type,u,amount);
+    if(typeof DeploymentHUD!=='undefined'&&['aid','medic','root','resonance'].includes(type))DeploymentHUD.heal(from,amount);
     const rule=passives.get(type),personal=rule&&rule.scope!=='faction';
     if(personal){
       const last=u.lastPersonalCue??={};

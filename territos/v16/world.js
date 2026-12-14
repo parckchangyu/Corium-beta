@@ -223,28 +223,6 @@ const TerritosWorld = (() => {
     g.beginPath();corners.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=Math.max(1.1,1.3*e.scale);g.stroke();
   }
-  function mineMarker(g,e,tile,index,enabled,current) {
-    const crown=e.point(...tile);crown.y-=(index===0?49:24)*e.scale;
-    const fontSize=Math.max(9,Math.min(11,Math.round(8*e.scale)));
-    g.save();g.translate(crown.x,crown.y-4);
-    g.font='700 '+fontSize+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';
-    const load=current?.mineFaces?.[index]&&mineLoad(current,0,index);
-    const label=String(index+1);
-    if(load?.loss){
-      const text='속도 −'+load.loss+'%';
-      g.font='700 '+Math.max(10,fontSize)+'px system-ui';g.textBaseline='middle';
-      const w=Math.ceil(g.measureText(text).width)+22,h=fontSize+7;
-      // A convex path works in both the native Pixi compositor and the Three HUD.
-      const l=-w/2,r=w/2,top=-h*.77,bottom=top+h;
-      g.fillStyle='#21192de8';g.beginPath();
-      g.moveTo(l+3,top);g.lineTo(r-3,top);g.lineTo(r,top+3);g.lineTo(r,bottom-3);
-      g.lineTo(r-3,bottom);g.lineTo(l+3,bottom);g.lineTo(l,bottom-3);g.lineTo(l,top+3);
-      g.closePath();g.fill();g.fillStyle='#f3d6ff';g.fillText(label,l+8,-h*.24);
-      g.fillStyle='#ffcf84';g.fillText(text,6,-h*.24);g.restore();return;
-    }
-    g.lineWidth=2.5;g.lineJoin='round';g.strokeStyle='#252032';g.strokeText(label,0,0);
-    g.fillStyle=index===0?'#e6bfff':enabled?'#fff3ff':'#aeb4bc';g.fillText(label,0,0);g.restore();
-  }
   function rockChips(g,p,tip,scale,dir,age){
     if(!(age>=0&&age<.27))return;
     const t=age/.27;
@@ -290,9 +268,6 @@ const TerritosWorld = (() => {
         g.font='bold '+a.size+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=2.7;g.strokeText(a.text,0,0);g.fillText(a.text,0,0);
       }
       g.restore();
-    }
-    if(h.note){
-      const n=h.note;g.font='bold '+n.size+'px system-ui';g.textAlign='center';g.textBaseline='alphabetic';g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle=n.color||'#ffe3a2';g.strokeText(n.text,n.x,n.y);g.fillText(n.text,n.x,n.y);
     }
     g.restore();
   }
@@ -392,15 +367,6 @@ const TerritosWorld = (() => {
       if(!showcase&&typeof SignatureFX!=='undefined')SignatureFX.statusArt(g,e,u,now,p,trooper);
     },drawOverlay(){
       if(!showcase){const native=globalThis.CoriumThree?.unitHud?.(u);if(native){drawNativeUnitHud(g,u,native,now,trooper);return;}}
-      if(!showcase){
-        const note=u.feedback&&now-u.feedback.at<1.2?u.feedback:null;
-        if(note){
-          g.save();g.textAlign='center';g.font='bold '+Math.max(10,11*scale)+'px system-ui';
-          g.lineWidth=2.6;g.strokeStyle='#13232b';g.fillStyle=note.color||'#ffe3a2';
-          const y=p.y-(trooper?37:64)*scale-(now-note.at)*12;
-          g.strokeText(note.text,p.x,y);g.fillText(note.text,p.x,y);g.restore();
-        }
-      }
       if(!showcase && !trooper){
         const width=25*scale, height=Math.max(2,2.8*scale);
         const ypos=p.y-(u.faction==='astra'?53:47)*scale;
@@ -941,40 +907,12 @@ const TerritosWorld = (() => {
         g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f3f6e7';g.font='bold 12px system-ui';g.fillText('ABCD'[site],0,.3);g.restore();
       }
       for(const cp of current.boarders||[])returnToken(g,e,cp,time); // UI token transition
-      passiveLabels(g,e,current.passiveCues||[],time);
-      deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
       for(const object of objects)object.drawOverlay?.();
       commandMarks(g,e,current,time);
       if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);
-      for(const [unit,hit] of current.damageCues||[]){
-        const age=Math.max(0,time-hit.at);if(age>=.58)continue;
-        const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;
-        const p=CombatArt.foot(e,pos.x,pos.y,unit.id?null:unit.lane);
-        const native=globalThis.CoriumThree?.unitHud?.(unit);
-        let y=(native&&!native.hidden?native.rect.top-4:p.y-(unit.id?(current.phase==='command'&&!unit.side?77:66):34*CombatArt.troopSize)*s)-(e.reduced?0:age*17);
-        const x=(native&&!native.hidden?native.x:p.x)+(unit.feedback&&time-unit.feedback.at<1.2?16*s:0);
-        g.save();g.textAlign='center';g.globalAlpha=Math.min(1,(.58-age)/.23);
-        const emphasis=hit.critical&&!e.reduced?1+.14*Math.max(0,1-age/.17):1;
-        const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(unit.id?14:11)*s);
-        g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
-        function drawLoss(amount,prefix='',ink='#FFFFFF'){
-          const text=prefix+(amount>0?'-'+Math.max(1,Math.round(amount)):'0');
-          g.strokeStyle='#08131e';g.fillStyle=ink;
-          g.strokeText(text,x,y);g.fillText(text,x,y);y-=size+2;
-        }
-        if(hit.sacrifice!=null)drawLoss(hit.sacrifice,'희생 ');
-        let other=hit.amount;
-        for(const [kind,amount] of Object.entries(hit.parts||{})){
-          drawLoss(amount,tacticalLabel[kind]?tacticalLabel[kind]+' ':'',damageColors[kind]);
-          other-=amount;
-        }
-        if(other>1e-7)drawLoss(other);
-        if(hit.protected)drawLoss(0);
-        g.restore();
-      }
       // Environment effects are native 3D meshes in CoriumThree.
-      skillLabels(g,e,current,time,w,h);
-      current.mines.forEach((tile,i)=>mineMarker(g,e,tile,i,current.mineSelection[0][i],current));
+
+
       g.globalAlpha=1;shadeEdges(g,w,h);
     }
   }

@@ -179,15 +179,17 @@ dialog.coriumPanel.authScreen::backdrop{background:#04121e;backdrop-filter:none}
 #modal.open.eliteDock .commandActions{gap:clamp(1px,.4vw,6px)}
 #modal.open.eliteDock .commandActions>button{white-space:nowrap;padding-inline:clamp(3px,.55vw,9px);min-height:44px}
 #modal.open.eliteDock .commandActions>[data-ultimate]{color:#ffdf8e;background:#59442644;border:1px solid #c69e5880;border-radius:5px}
-#modal.open.eliteDock [data-ultimate] i{display:flex;gap:3px;align-items:center}
-#modal.open.eliteDock .commandActions>[data-ultimate]{position:relative;overflow:visible}
 #modal.open.eliteDock .commandActions>[data-ultimate]:disabled{opacity:1;color:#778683;border-color:#79919550;background:#101f24}
-#modal.open.eliteDock [data-ultimate] .ultimateCount:not([hidden]){
-  display:block;position:absolute;bottom:calc(100% - 2px);left:50%;transform:translateX(-50%);
-  padding:2px 5px;border:1px solid #617d80;border-radius:4px;
-  background:#14272d;color:#e3eeea;white-space:nowrap;pointer-events:none;
-  font:650 10px/12px system-ui;font-variant-numeric:tabular-nums
+.eliteDock .commandDial{display:grid;place-items:center;position:relative;isolation:isolate;font-style:normal}
+.eliteDock .commandDial em:not([hidden]){
+  display:grid;place-items:center;position:absolute;inset:-3px;pointer-events:none;
+  border-radius:50%;background:conic-gradient(#0a192480 var(--charge),#050d14eb 0);
+  color:#fff;font:700 11px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000
 }
+.eliteDock .commandDial em[hidden]{display:none}
+.eliteDock .commandActions [data-counting][data-order]::after{display:none}
+.eliteDock [data-ultimate][data-status=spent] i{opacity:.52}
+.eliteDock [data-ultimate][data-status=spent] span{text-decoration:line-through}
 #modal.open.eliteDock [data-ultimate][data-status=queued]{color:#edffaf;border-color:#dbf88d}
 .onboardCaptain{display:inline-flex;vertical-align:middle;align-items:center;color:#ffdf8e;margin-right:3px}
 .onboardCaptain svg,.handName .onboardCaptain svg,.manifestList .onboardCaptain svg{width:1.05em;height:1.05em;stroke:currentColor}
@@ -214,6 +216,66 @@ img:is([src*="/portraits/"],[src*="/tokens/"],[src*="/carriers/"],[src*="/figure
 .bookDetail[data-skill-type=ultimate] dt{flex:none}
 .bookDetail[data-skill-type=ultimate] dd{word-break:keep-all}
 .captainSeatNote{color:#f2dba0;font-weight:500}
+
+/* The two teams share one fixed column. Readouts never displace a portrait. */
+#app #left{
+  --portrait:clamp(26px,calc(13.5dvh - 17px),48px);
+  --row-gap:clamp(2px,calc(2dvh - 4px),6px);
+  top:48.8%;width:var(--portrait);gap:clamp(4px,1.7dvh,12px);pointer-events:none
+}
+#left .deployedSide{display:grid;justify-items:center;gap:var(--row-gap);width:100%;--team:#a5eef6}
+#left .deployedSide[data-side="1"]{--team:#ffac98}
+#left .deployedSide>small{
+  color:var(--team);font:750 clamp(10px,2.8dvh,13px)/1.15 system-ui;
+  white-space:nowrap;text-shadow:0 1px 3px #061723,0 0 4px #061723
+}
+#left .slotWrap>button{
+  width:var(--portrait);height:var(--portrait);border-radius:22%;pointer-events:auto
+}
+#left .slotWrap>button.filled{border-color:var(--team);box-shadow:0 1px 4px #06192473}
+#left .slotWrap>button[data-slot-health=warning]{border-color:#e8ac54}
+#left .slotWrap>button[data-slot-health=critical]{border-color:#ff786b}
+#left .slotWrap>button.active{outline:2px solid #dbfaaf;outline-offset:0}
+#left .slotWrap>button:disabled{pointer-events:none;opacity:.45}
+#left .slotWrap>button[data-enemy-slot]:empty{background:#311f2459;border-color:#ffb59e87}
+#left .slotDetails{
+  position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);
+  display:flex;align-items:center;width:max-content;gap:4px;pointer-events:none
+}
+#left .slotDetails .slotEffects{
+  --effect:min(19px,calc((var(--portrait) - 1px)/2));
+  position:static;grid-template-rows:repeat(2,var(--effect));row-gap:1px
+}
+#left .slotDetails .slotEffects:empty{display:none}
+#left .slotEffects>button{height:var(--effect);width:var(--effect);pointer-events:auto}
+#left .slotReadout{
+  display:grid;justify-items:start;
+  font:750 clamp(10px,3.05dvh,14px)/1.18 system-ui;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 2px #03131c
+}
+#left .slotNumbers{display:flex;align-items:center}
+#left .slotReadout em{display:block;font-style:normal;padding:1px 3px;border-radius:3px;background:#041723c9}
+#left .slotReadout .strike{color:#eef8ff}
+#left .slotReadout :is(.special,.critical){color:#ffdf85}
+#left .slotReadout .miss{color:#c7d5dc}
+#left .slotReadout .activeSkill{color:var(--team)}
+#left .slotReadout .trait{color:#d8ddff}
+#left .slotReadout .loss{color:#ff9883}
+#left .slotReadout .gain{color:#91f3ad}
+@keyframes slotIn{from{opacity:.35;transform:translateY(2px)}}
+@media(prefers-reduced-motion:no-preference){
+  #left .slotReadout em{animation:slotIn .12s ease-out}
+}
+#app #elitePopover{max-height:min(65dvh,calc(100dvh - 88px));scrollbar-width:thin}
+#modal.open.enemyCarrier{gap:clamp(6px,1.4vw,16px);color:#f3f7f8}
+.enemyCarrier .commandName small{color:#ffbba5}
+.enemyCarrier .enemyLevel{display:grid;gap:3px;min-width:clamp(62px,10vw,105px);font-variant-numeric:tabular-nums}
+.enemyLevel small{color:#bacfcf;font-size:11px}
+.enemyLevel strong{white-space:nowrap;font-size:clamp(11px,1.5vw,14px)}
+.enemyLevel meter{display:block;width:100%;height:6px;border:none;background:#355364;border-radius:2px}
+.enemyLevel meter::-webkit-meter-bar{background:#355364;border:none}
+.enemyLevel meter::-webkit-meter-optimum-value{background:#ffb59e}
+.enemyLevel meter::-moz-meter-bar{background:#ffb59e}
 
 /* Commander status and owner-only tools use opposite ends of the mast. */
 #commanderProgress{width:clamp(117px,15vw,205px);color:#cce0e9;font:600 clamp(10px,1vw,14px)/1.2 var(--mono);white-space:nowrap}
@@ -357,30 +419,41 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
 #menuPanel .fieldGuide,#menuPanel .supplyBay{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
 #menuPanel :is(.supplyBay,.fieldGuide) header{display:flex;align-items:center;gap:1em;padding:0;margin:0;min-height:clamp(34px,7dvh,70px)}
 #menuPanel :is(.supplyBay,.fieldGuide) h2{font-size:clamp(16px,2.3vw,31px);line-height:1.2;margin:0}
-.fieldGuide header span{color:#aeccd3;font-size:clamp(11px,1.35vw,16px)}
-.guideLayout{display:flex;flex-direction:column;flex:1;min-height:0}
-#menuPanel .guideLayout nav{display:flex;gap:0;flex:none;border-block:1px solid #b2d2df40}
-#menuPanel .guideLayout button{
-  border:0;border-radius:0;box-shadow:none;background:none;flex:1;white-space:nowrap;
-  color:#bbccd3;font-size:clamp(11px,1.45vw,18px);padding:0;height:clamp(33px,7vh,58px)
+.guidePager{display:flex;align-items:center;gap:6px;margin-left:auto}
+#menuPanel .guidePager button{font:400 23px/1 system-ui;height:34px;min-width:38px;padding:0;background:none;border:0;color:var(--lime)}
+#menuPanel .guidePager button:disabled{color:#6d818a;opacity:.65}
+.guidePager span{font:600 12px var(--mono);font-variant-numeric:tabular-nums;color:#c1d5de}
+.guideLayout{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+#menuPanel .guideLayout nav{
+  display:flex;flex:none;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;
+  border-block:1px solid #b2d2df40;scrollbar-width:none;scroll-snap-type:x proximity
 }
-#menuPanel .guideLayout button small{font:500 .8em var(--mono);color:#98aeb9;margin-right:.5em}
+.guideLayout nav::-webkit-scrollbar{display:none}
+#menuPanel .guideLayout button{
+  border:0;border-radius:0;box-shadow:none;background:none;flex:none;white-space:nowrap;
+  color:#bbccd3;font-size:clamp(12px,1.5vw,18px);padding:0 1em;height:clamp(36px,7vh,56px);scroll-snap-align:start
+}
 #menuPanel .guideLayout button[aria-pressed=true]{box-shadow:inset 0 -2px currentColor;color:var(--lime);background:linear-gradient(0deg,#caff8b13,transparent)}
 #menuPanel .guideLayout #archiveBody{
-  max-width:none;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
-  padding:clamp(11px,2vh,22px) 3% 2em 0;margin:0;font-size:clamp(13px,1.55vw,19px);line-height:1.55;
+  max-width:none;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+  padding:clamp(10px,1.9vh,22px) 1% 1.5em 0;margin:0;font-size:clamp(13px,1.55vw,19px);line-height:1.5;
   color:#dae6e9;scrollbar-width:thin;scrollbar-color:#789ba8 transparent
 }
-#archiveBody>section{display:grid;grid-template-columns:minmax(8.6em,22%) 1fr;padding:.8em 0;border-top:1px solid #b8d6df30;align-items:baseline}
-#menuPanel .fieldGuide h3{font-size:1.27em;color:#f5fbff;letter-spacing:-.035em;margin:0 0 .62em}
-#menuPanel .fieldGuide h4{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;font-size:1.03em;line-height:1.5;color:#b0e4ef;margin:0;display:flex;flex-wrap:wrap;gap:.45em;padding-right:.6em}
-.fieldGuide h4 strong{color:var(--lime);font:650 .95em/1.58 var(--mono)}
-#menuPanel .fieldGuide #archiveBody p{word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;margin:0;font:inherit;color:inherit;grid-column:2;line-height:1.55}
-@media(max-width:1160px){#menuPanel .guideLayout button small{display:none}}
+#archiveBody>section,#archiveBody>.ruleExample{display:grid;grid-template-columns:minmax(8em,21%) 1fr;align-items:baseline;gap:.7em;padding:.57em .6em;border-top:1px solid #b8d6df30}
+#menuPanel .fieldGuide h3{font-size:1.22em;color:#f5fbff;letter-spacing:-.035em;margin:0 0 .48em}
+#menuPanel .fieldGuide h4{word-break:keep-all;overflow-wrap:anywhere;font-size:1em;line-height:1.45;color:#b0e4ef;margin:0;display:flex;flex-wrap:wrap;gap:.4em}
+.fieldGuide h4 strong{color:var(--lime);font:650 .95em/1.5 var(--mono)}
+#menuPanel .fieldGuide #archiveBody p{word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;margin:0;font:inherit;color:inherit}
+#archiveBody>.ruleExample{margin-top:.5em;background:linear-gradient(90deg,#c1f58119,#14363877);border:0;box-shadow:inset 3px 0 var(--lime);color:#e7f4de}
+.ruleExample b{color:var(--lime)}
+#menuPanel .fieldGuide #archiveBody p,.bookDetail article :is(p,dd),.skillNote p,
+#elitePopover p,.passiveRow p,#slotEffectInfo,#heldSkillTip p{white-space:pre-line}
+@media(max-height:400px){
+  #menuPanel #archiveBody>section,#menuPanel #archiveBody>.ruleExample{padding-block:.4em}
+}
 @media(max-width:650px){
-  #menuPanel .guideLayout button{min-width:0;font-size:11px;letter-spacing:-.06em}
-  #archiveBody>section{grid-template-columns:7.2em 1fr;padding:.6em 0}
-  #menuPanel .fieldGuide h4{gap:.1em}
+  #menuPanel .guideLayout button{padding-inline:.78em}
+  #archiveBody>section,#archiveBody>.ruleExample{grid-template-columns:7.2em 1fr;padding:.55em}
 }
 .supplyBay .supplyScroll{margin-left:auto;display:flex;gap:8px}
 .supplyBay .supplyScroll[hidden]{display:none}
