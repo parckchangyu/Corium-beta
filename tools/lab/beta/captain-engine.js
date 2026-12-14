@@ -37,6 +37,7 @@ const CaptainOrders=(()=>{
   function deployed(u){
     const r=state.commanders?.[u.side];
     if(!r)return;
+    if(owner(u))r.deployed=true;
     const stored=r.returns[u.id];
     if(stored){
       u.curhp=u.displayhp=Math.min(u.hp,stored.hp);

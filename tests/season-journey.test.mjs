@@ -40,7 +40,7 @@ test('independent regional starts, fleet-specific routes, five types, four exclu
       assert.equal(award(r,data,f,base+2),null);
       for(let n=1;n<=5;n++){
         assert.notEqual(r.opponent(f,base+n),f);
-        assert.equal(r.opponent(f,base+n),r.opponent(f,base+1));
+        if(base+n>1)assert.notEqual(r.opponent(f,base+n),r.opponent(f,base+n-1));
         const a=award(r,data,f,base+n);
         assert.equal(a.first,true);assert.equal(a.members.length,n===5?1:0);
         if(n===5){
@@ -99,4 +99,16 @@ test('BETA deck size and all four starter squads load without a browser registry
   assert.deepEqual(Object.keys(teams).sort(),['astra','black_comet','monarch','union']);
   assert.deepEqual(teams.monarch,['M02','M06','M13','M16','M20']);
   assert.ok(Object.values(teams).every(ids=>ids.length===size&&new Set(ids).size===size));
+});
+
+test('every campaign route shows three distinct rivals per region and no mirrors',()=>{
+  const {rules:r}=load();
+  const all=['union','black_comet','astra','monarch'];
+  for(const team of all){
+    const count=ids=>[...new Set(ids)].map(t=>ids.filter(id=>id===t).length).sort();
+    const matches=Array.from({length:20},(_,i)=>r.opponent(team,i+1));
+    assert.ok(matches.every((t,i)=>all.includes(t)&&t!==team&&t!==matches[i-1]));
+    assert.deepEqual(count(matches),[6,7,7]);
+    for(let i=0;i<20;i+=5)assert.deepEqual(count(matches.slice(i,i+5)),[1,2,2]);
+  }
 });

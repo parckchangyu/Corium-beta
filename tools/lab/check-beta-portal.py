@@ -123,7 +123,9 @@ def headquarters(p):
     p.locator('.homeLinks [data-page="archive"]').click()
     assert p.locator('.menuLeft button:visible').all_inner_texts()==names
     assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
-    assert p.locator('[data-rule]').count()==11 and not p.locator('[data-archive]').count()
+    assert p.locator('[data-rule]').count()==12 and not p.locator('[data-archive]').count()
+    p.locator('[data-rule="11"]').click()
+    assert '810개' in p.locator('#archiveBody').inner_text()
     p.locator('[data-rule="7"]').click()
     assert '캡틴 지정' in p.locator('#archiveBody').inner_text()
     p.locator('[data-rule="8"]').click()
@@ -255,6 +257,17 @@ with sync_playwright() as pw:
     p.evaluate("showMenu('home')")
     p.locator('#homeStart').click()
     assert p.locator('[data-stage]:not(.lockedMission)').count()==4
+    assert p.locator('.missionGoal').inner_text()==p.evaluate('FactionRegistry.get(CampaignRewards.opponent(prefFaction,stage)).n')
+    assert p.evaluate("""()=>{
+      const key='s1/'+prefFaction+'/1',first=profileData.rewardBook.first;
+      first[key]='paid';
+      try{
+        stageScreen();
+        const button=n=>document.querySelector('[data-stage="'+n+'"]');
+        return button(1).textContent.trim()==='1'&&!button(1).querySelector('svg')&&
+          button(1).className===button(2).className&&button(3).classList.contains('lockedMission');
+      }finally{delete first[key];stageScreen()}
+    }""")
     assert not p.locator('#regionReward').count()
     screen(p,'operations')
     tokens=p.evaluate("""async ()=>{

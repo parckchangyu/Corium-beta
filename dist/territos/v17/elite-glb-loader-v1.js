@@ -104,6 +104,39 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(x.name!==name){x.mixer.stopAllAction();x.mixer.clipAction(c).reset().setLoop(T.LoopOnce,1).play();x.name=name;}
    x.mixer.setTime(clipTime(t,c.duration));row.g.userData.unitArt.motion=name;
  }
+ // Promotion uses the authored texture as a mask. Clone materials per
+ // instance so a matching opponent and the shared asset stay untouched.
+ function dressUniform(row,id){
+   const colors={U:0x55caff,B:0xff593c,A:0x51e0aa,M:0xb0bfff};
+   const accent=new T.Color(colors[id[0]]);
+   const materials=row.external.regalia=new Map();
+   const decorate=source=>{
+     if(materials.has(source))return materials.get(source);
+     const m=source.clone();
+     m.customProgramCacheKey=()=> 'corium-promotion-v1';
+     m.onBeforeCompile=shader=>{
+       shader.uniforms.houseColor={value:accent};
+       shader.fragmentShader='uniform vec3 houseColor;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+         #include <map_fragment>
+         vec3 cloth=diffuseColor.rgb;
+         float lightness=dot(cloth,vec3(0.213,0.715,0.072));
+         float chroma=max(max(cloth.r,cloth.g),cloth.b)-min(min(cloth.r,cloth.g),cloth.b);
+         float metal=(1.-smoothstep(.12,.46,chroma/max(.04,lightness)))*smoothstep(.06,.34,lightness);
+         vec3 gilt=vec3(1.49,.88,.29)*lightness;
+         vec3 enamel=cloth*(vec3(.56)+houseColor*1.65);
+         // Keep warm skin tones and the darkest ink lines intact.
+         float warm=smoothstep(.02,.18,cloth.r-cloth.b);
+         vec3 dye=mix(cloth,enamel,(1.-warm)*smoothstep(.008,.09,chroma)*.78);
+         diffuseColor.rgb=mix(dye,gilt,metal*.93);
+       `);
+     };
+     materials.set(source,m);
+     return m;
+   };
+   row.external.scene.traverse(mesh=>{
+     if(mesh.isMesh)mesh.material=Array.isArray(mesh.material)?mesh.material.map(decorate):decorate(mesh.material);
+   });
+ }
  function animate(row,u,p,time,reduced,showcase,battle,terminal=null){
    if(!row.external){
      if(row.awaitingExternal){row.g.visible=false;return;}
@@ -125,6 +158,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      row.awaitingExternal=false;row.g.visible=true;
      return;
    }
+   if(u.promoted&&!row.external.regalia)dressUniform(row,u.id);
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
    if(!applyPolishedPose(T,row,u,p,time,battle,motion,{reduced,showcase,terminal}))pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
    // Reveal only after the approved mesh has its current authoritative pose.
@@ -132,6 +166,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  }
  function disposeRow(row){
    row._retired=true;if(!row.external)return base.disposeRow?.(row);
+   row.external.regalia?.forEach(material=>material.dispose());
    const x=row.external;x.mixer.stopAllAction();x.mixer.uncacheRoot(x.scene);for(const s of new Set(x.skins))s.dispose();x.shadow.removeFromParent();row.external=null;
  }
  function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}

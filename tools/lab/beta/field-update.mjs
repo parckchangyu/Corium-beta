@@ -114,6 +114,19 @@ function produceTrooper(side){`);
   await patch('v17/tactics',()=>{
     replace("seen.duplicate?('중복 확보'+(seen.refund?' · ◇'+seen.refund+' 환급':'')):'신규 엘리트 확보'",
       "(seen.practice?'연습 · ':'')+(seen.duplicate?'조각 +'+seen.fragments:'신규 엘리트 확보')");
+    replace('function inspectToken(id,acquisition=null){','function inspectToken(id,acquisition=null,side=0){');
+    replace('const u=unitById(id);let skill=null;',`const onField=!acquisition&&$('main').classList.contains('hide');
+  const u=onField?statsFor(id,side):EliteGrowth.stats(unitById(id),EliteGrowth.status(profileData,id));
+  let skill=null;`);
+    replace('inspectToken(cp.id);','inspectToken(cp.id,null,cp.side);');
+    replace('handToken(unitById(id),i)','handToken(statsFor(id,0),i)');
+    replace('<span class="tokenFront" data-material=',`<span class="tokenFront" \${u.promoted?'data-promoted':''} data-material=`);
+    // Show the current total once. Status icons still explain temporary effects.
+    remove('      const delta=format((FieldAbilities.stat(cp,k,sources)',"    }).join('');");
+    replace("      const factor=k==='defense'?100:1,sources=[];",`      const factor=k==='defense'?100:1,sources=[];
+      const value=FieldAbilities.stat(cp,k,sources);
+      const tone=value>cp[k]?'buff':value<cp[k]?'debuff':'';
+      return '<div class="statLine"><span>'+label+'</span><b class="'+tone+'" title="'+sources.map(x=>x.id).join(', ')+'">'+format(value*factor)+(factor===100?'%':'')+'</b></div>';`);
     replace('대장 · 공격 면역 · 채굴 전담','대장 전사 시 즉시 재생산');
     replace("name:'협동',icon:'link'","name:'협동',icon:'skill-cooperation'");
     replace("name:'제압',icon:'lock'","name:'제압',icon:'skill-suppression'");

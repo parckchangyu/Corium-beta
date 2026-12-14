@@ -191,3 +191,25 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
   #menuPanel .eliteHeaderNumbers{gap:5px}
   #menuPanel .eliteHeaderNumbers #levelUp{margin-left:0;min-height:20px;min-width:29px;font-size:10px}
 }
+
+.eliteQuickStats .eliteGain{display:inline-block;color:#72ed9c;font-size:.92em;font-weight:700;margin-inline-start:.34em}
+.eliteQuickStats dd{white-space:nowrap}
+#menuPanel #resetGrowth{margin-top:16px;padding:6px 12px;font-size:12px;color:var(--fog)}
+#menuPanel #resetGrowth[hidden]{display:none}
+#menuPanel .eliteHeaderNumbers #levelUp{cursor:pointer}
+#menuPanel .eliteDossier .eliteHeaderNumbers{flex-wrap:wrap}
+.eliteDossier .eliteUnitCode[data-promoted]{color:#ffda87}
+.eliteDossier .eliteUnitCode[data-promoted]::after{content:" ✦"}
+.tokenFront[data-promoted] img{filter:drop-shadow(0 0 1.5px #ffdd8c) drop-shadow(0 0 4px #ffe19666)}
+@container (max-width:745px){
+ .eliteDossier .eliteQuickStats:has(.eliteGain)>div{padding-inline:3px;gap:2px}
+ .eliteQuickStats .eliteGain{margin-inline-start:.2em;font-size:10px}
+}
+@container (max-width:610px){
+ .eliteDossier .eliteQuickStats:has(.eliteGain)>div:nth-child(-n+3){flex-direction:column;align-items:center;gap:0;line-height:1.14}
+}
+@container (max-height:240px){
+ #menuPanel .eliteDossier .eliteDossierRead{gap:5px}
+ #menuPanel .eliteDossier .eliteSkillIcon i{width:26px}
+ #menuPanel .eliteDossier .eliteDossierActions button{min-height:25px;padding-block:3px}
+}

@@ -11,10 +11,21 @@ export async function integrate(read,write,local){
     return s.slice(0,i)+v+'\n'+s.slice(j);
   };
   const update=async(name,fn)=>write('territos/'+name+'.js',await fn(await read('territos/'+name+'.js')));
-  await update('v17/season',async s=>await local('routes.js')+'\n'+s.replace(/const SQUAD_STARTERS=.*?;/,
-    'const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));'));
+  await update('v17/season',async s=>{
+    s=span(s,'function campaignFaction(stage){','function defaultTrooperEconomy()', 'function campaignFaction(stage){return seasonOpponent(prefFaction,stage)}');
+    return await local('routes.js')+'\n'+s.replace(/const SQUAD_STARTERS=.*?;/,
+    'const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));');
+  });
   await update('v17/rewards',()=>local('season-rewards.js'));
   await update('battle-v15',async s=>{
+    // Read one immutable squad snapshot for all deployments. The LAB and
+    // skill demo have no account and retain the original level-one roster.
+    s=one(s,'function statsFor(id){let u=unitById(id);return {...u}}',`function statsFor(id,side=0){
+  return {...(state?.eliteStats?.[side]?.[id]??unitById(id))};
+}
+`);
+    s=one(s,'let u=statsFor(id);','let u=statsFor(id,side);');
+    s=one(s,'  state.matchMode=scenario.mode', '  state.eliteStats=scenario.eliteStats;\n  state.matchMode=scenario.mode');
     // Insert the campaign rules only in the Three beta. Preserve the frozen
     // engine, mirrored LAB policy and the learned repeatable opponent.
     s=one(s,'return campaignProfiles[missionNumber(state.stageId)-1];',
@@ -45,43 +56,44 @@ export async function integrate(read,write,local){
   await update('commander',async s=>{
     s=one(s,'  storeProfile();startBase(scenario);',`  if(scenario.mode==='campaign'&&!scenario.rival&&!profileData.master&&!CampaignRewards.allowed(profileData,prefFaction,stage))return;
   if(!scenario.rival)storeProfile();
-  startBase(scenario);`);
+  const squads=scenario.mode==='duel'?[...(scenario.eliteStats||[])]:[];
+  squads[scenario.mode==='duel'&&scenario.viewSide===1?1:0]=EliteGrowth.squad(profileData,deck);
+  startBase({...scenario,eliteStats:squads});`);
     s=one(s,'  state.attempt=Object.freeze','  if(scenario.rival)state.rival=scenario.rival;\n  state.attempt=Object.freeze');
     s=one(s,"mode:state.matchMode,seasonId:'s1'","mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1'");
     s=one(s,'||state.stageId>unlocked','||(!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))');
-    s=one(s,'  const attempt=match.attempt;',`  const attempt=match.attempt&&{...match.attempt,result:['win','loss','draw'][match.winner],round:match.round};`);
+    s=one(s,'  const attempt=match.attempt;',`  const attempt=match.attempt&&{...match.attempt,captain:match.commanders?.[0]?.deployed?match.commanders[0].id:null,result:['win','loss','draw'][match.winner],round:match.round};`);
     s=one(s,"if(match.winner!==0||!",'if(!attempt?.result||!');
     s=one(s,"attempt.mode!=='campaign'||match.settling","!['campaign','arena'].includes(attempt.mode)||match.settling");
     s=one(s,'  prefFaction = faction;\n  activePreset',`  prefFaction = faction;
   if(!profileData.master)stage=CampaignRewards.next(profileData,faction,stage);
   activePreset`);
-    s=one(s,"['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)","['starter','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)");
-    s=one(s,'growth[id]={tier:v.tier,level:v.level}',"growth[id]={tier:v.tier,level:v.level,...(Number.isSafeInteger(v.fragments)&&v.fragments>=0?{fragments:v.fragments}:{})}");
+    s=one(s,'  pools(){','  pools(data=profileData){');
+    s=one(s,"['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)",
+      "CampaignRewards.policy.get(u.id)?.kind!=='campaign'||data.owned[f.id]?.includes(u.id)");
+    s=one(s,'growth[id]={tier:v.tier,level:v.level}',"growth[id]=EliteGrowth.clean(v)");
+    s=one(s,'data=>drawPack(data,pool,quantity)','data=>drawPack(data,Supply.pools(data).find(p=>p.id===faction),quantity)');
     s=one(s,"['credits','owned','rewardBook','journal','unlocked']","['credits','owned','rewardBook','journal','unlocked','growth']");
     s=one(s,'  duplicateCredit:40,\n','');
     s=span(s,'    const duplicate=ids.includes(u.id),refund=', '  }\n  return results;',`    const duplicate=ids.includes(u.id);
     if(!duplicate)ids.push(u.id);
-    else EliteGrowth.credit(data,u.id);
-    results.push({id:u.id,duplicate,practice,fragments:duplicate?1:0});`);
+    else EliteGrowth.credit(data,u.id,EliteGrowth.duplicate);
+    results.push({id:u.id,duplicate,practice,fragments:duplicate?EliteGrowth.duplicate:0});`);
     return await local('elite-growth.js')+'\n'+s;
   });
   await update('v17/expedition',async s=>{
     s=span(s,'  // Growth costs,','  const opt=',`  const growthAdapter={get:growth,status:u=>EliteGrowth.status(profileData,u.id)};`);
     s=span(s,'<button type="button" id="sheetGrow"','<button type="button" id="sheetInfo"','');
     s=span(s,'<p id="growState"','<dialog class="eliteInfoDialog"','');
-    s=one(s,'${g.maxLevel}</small></b></span>',`\${g.maxLevel}</small></b>\${g.ready&&profileData.owned[u.faction].includes(u.id)?'<button type="button" id="levelUp" aria-label="레벨 올리기 · 조각 '+g.cost+'개 사용">UP</button>':''}</span>`);
-    s=one(s,'<b>0 조각</b>',`<b>\${g.fragments}\${g.cost?' / '+g.cost+' 조각':' 조각 · 최고 레벨'}</b>`);
-    s=one(s,'<div class="fragmentTrack" aria-hidden="true"></div>',`<div class="fragmentTrack" aria-hidden="true"><i style="width:\${g.cost?Math.min(100,g.fragments/g.cost*100):100}%"></i></div>`);
-    s=span(s,"      $('sheetGrow').onclick=", "      return;",`      const up=$('levelUp');
-      if(up)up.onclick=async()=>{
-        if(up.disabled)return;
-        up.disabled=true;
-        const name=activeProfile;
-        const ok=await economicChange(name,profileData.rewardBook.epoch,data=>EliteGrowth.advance(data,u,g.level));
-        if(name!==activeProfile||!up.isConnected)return;
-        if(ok)uiSound('formation');else rejectAction('조각과 저장 상태를 확인하세요');
-        elites();
-      };`);
+    s=one(s,'  function elites(){',await local('growth-ui.js')+'\n  function elites(){');
+    s=one(s,'레벨 <b>${g.level}<small>/${g.maxLevel}</small></b>', '레벨 <b id="eliteLevel">${g.level}<small>/${g.maxLevel}</small></b>${growthButton(u,g)}');
+    s=one(s,'<b>0 조각</b>','<b>${fragmentText(g)}</b>');
+    s=one(s,'<div class="fragmentTrack" aria-hidden="true"></div>','<div class="fragmentTrack" aria-hidden="true"><i style="width:${fragmentWidth(g)}%"></i></div>');
+    s=span(s,'<dl class="eliteQuickStats"','<section class="eliteSkillSection"', '<dl class="eliteQuickStats" aria-label="기본 능력치와 성장 증가량" aria-live="polite">${growthStats(u,g)}</dl>');
+    s=one(s,'class="sectionCode eliteUnitCode"',`class="sectionCode eliteUnitCode" \${g.promoted?'data-promoted aria-label="'+u.id+' 승급"':''}`);
+    s=one(s,'id="eliteExhibit"','id="eliteExhibit" data-promoted="${g.promoted}"');
+    s=one(s,'${tokenFront(u)}','${tokenFront(EliteGrowth.stats(u,g))}');
+    s=span(s,"      $('sheetGrow').onclick=", "      return;","      bindGrowth(u,g,info);");
     s=span(s,'  function archive(){','  function formationSummary(){',await local('headquarters/manual.js'));
     s=span(s,'<section class="eliteFieldNotes">','</dialog>',await local('dossier.html'));
     s=one(s,'if(!info.open)info.showModal()', 'if(!info.open){info.showModal();info.scrollTop=0}');
@@ -98,12 +110,13 @@ export async function integrate(read,write,local){
     s=one(s,'  function acquisition(u,origin){',`  function routeLabel(u){
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
     if(kind==='starter')return fleet+' 기본 편성 · 보급';
-    if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리';
+    if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리 후 보급 가능';
     return fleet+' 보급 또는 혼합 보급';
   }
   function acquisition(u,origin){`);
     s=one(s,'return {preview,acquisition,','return {preview,routeLabel,acquisition,');
-    // Stage rewards remain outside the supply pool.
+    s=one(s,"campaign:'캠페인 전용'","campaign:'캠페인 해금'");
+    s=one(s,"route+' 시 합류 · 보급 제외'","route+' 시 합류 · 해금 후 보급 가능'");
     s=one(s,".join(' · ');\n    const route=n?",".join(' · ')||routeLabel(u);\n    const route=n?");
     s=one(s,"Expedition.openElite(u.id,origin);const stats=pane.querySelector('.sheetStats');stats.open=true;stats.scrollIntoView({block:'nearest'})",
       "if(origin)origin();else Expedition.openElite(u.id);pane.querySelector('.eliteSkillSection')?.scrollIntoView({block:'nearest'})");

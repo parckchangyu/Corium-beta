@@ -14,10 +14,11 @@ const code=['territos/captains.js',...factions,'territos/v17/season.js',
 function suite(){
   mute=true;Math.random=seeded(1412);
   const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,`${x} vs ${y}`);
-  function setup(team,enemy='union',ai=[]){
+  function setup(team,enemy='union',ai=[],eliteStats){
     stage=1;prefFaction=team;deck=SQUAD_STARTERS[team].slice();
     const enemyDeck=SQUAD_STARTERS[enemy].slice();
-    start({mode:'campaign',sites:[0,2],enemyDeck,skillSides:ai});
+    start({mode:'campaign',sites:[0,2],enemyDeck,skillSides:ai,eliteStats});
+    assert.ok(state.commanders.every(c=>!c.deployed));
     state.round=10;
     state.hand=deck.slice(0,3);state.library=deck.slice(3);
     state.enemyHand=enemyDeck.slice(0,3);state.enemyLibrary=enemyDeck.slice(3);
@@ -26,12 +27,24 @@ function suite(){
       assert.ok(deployElite(side,id,border(state.site[side])[i+1]));
     const [u,v]=state.captains;
     assert.ok(CaptainOrders.owner(u));assert.ok(!CaptainOrders.owner(v));
+    assert.ok(state.commanders.every(c=>c.deployed));
     assert.ok(!CaptainOrders.issue(u,{x:3,y:4}));
     state.round=11;
     assert.ok(!CaptainOrders.issue(v,{x:3,y:4}));
     state.ready[0]=true;assert.ok(!CaptainOrders.available(u));assert.ok(!canWithdraw(u));state.ready[0]=false;
     state.pause=true;assert.ok(!CaptainOrders.available(u));state.pause=false;
     return state.captains.slice();
+  }
+  {
+    const base=unitById('U01'),snapshot={...base,hp:572,atk:111,defense:.34,promoted:true};
+    const [u,,w]=setup('union','union',[],[{U01:snapshot}]);
+    assert.ok(u.id===w.id&&u.id===base.id);
+    assert.ok(u.curhp===572&&u.hp===572&&u.atk===111&&u.defense===.34&&u.promoted);
+    assert.ok(w.curhp===base.hp&&w.hp===440&&w.atk===85&&w.defense===.31&&!w.promoted);
+    assert.ok(withdrawElite(0,u));commandStart();
+    assert.ok(state.commanders[0].deployed);
+    assert.ok(deployElite(0,u.id,border(0)[1]));
+    assert.equal(state.captains.at(-1).hp,572);
   }
   const cast=(u,p)=>{
     const initial=state.corium[0];
