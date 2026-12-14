@@ -26,6 +26,16 @@ test('Twelve resolved attacks cross three weight transfers with four stances, in
    assert.equal(poses.size,12,id);
  }
 });
+test('Slow attacks have time to settle but still prepare the next stance and accent',()=>{
+ const u={id:'U06',side:0,x:1,y:1,strike:{at:1,beat:1,duration:.31},windup:{at:1.84,duration:.16}};
+ const prep=sample(u,1.94);
+ const hit=sample({...u,windup:null,strike:{at:2,beat:2,interval:1,duration:.31}},2.05);
+ assert.equal(prep.phase,'windup');
+ assert.equal(prep.rhythm,'drive');
+ assert.equal(prep.rhythm,hit.rhythm);
+ assert.equal(prep.variantIndex,2);
+ assert.equal(prep.variant,hit.variant);
+});
 test('React and prepare on the same frame, preserve contact and release from a finish without an extra strike',()=>{
  const u={id:'U06',side:0,x:1,y:1,impact:{at:1.04,sx:0,sy:1,result:'hit'},strike:{at:1,result:'hit',duration:.31,beat:2,interval:.32}};
  const a=sample(u,1.055);

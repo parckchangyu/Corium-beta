@@ -882,7 +882,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  const winding=!options.terminal&&['idle','guard','attack','critical'].includes(name)&&wa>=0&&wa<wd;
  // A standalone preview can supply preparation and contact separately.
  // Keep its next pose in sequence when there is no battle stamp to read.
- const linked=winding&&elapsed>=wa&&elapsed-wa+wd<=.800001;
+ const linked=winding&&elapsed>=wa;
  const next=Number.isInteger(strike?.beat)?(linked?(strike.beat+1)%12:0):(memory.index+1)%4;
  const count=winding?next:(strike?.beat??step);
  const accent=strike?.finishing&&!winding?'finish':['plant','check','drive'][count%3];

@@ -32,9 +32,11 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
     // Stamp the public strike once. A dropped render frame or a second
     // recipient of the same hit cannot advance the animation sequence.
     const prev=source.strike,gap=now-prev?.at;
-    const beat=gap===0?prev.beat:gap>0&&gap<=.80?((prev.beat||0)+1)%12:0;
+    // Slow attacks still rotate through all stances. Only recovery uses
+    // the elapsed interval to decide how much momentum carries over.
+    const beat=gap===0?prev.beat:gap>0?((prev.beat||0)+1)%12:0;
     source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result,
-      beat:beat??0,interval:gap===0?prev.interval:gap>0&&gap<=.80?gap:null};
+      beat:beat??0,interval:gap===0?prev.interval:gap>0?gap:null};
   }`],
     ["parts[kind]=(parts[kind]||0)+actual;",`parts[kind]=(parts[kind]||0)+actual;
         // Keep the resolved category, even for a fatal hit. A secondary

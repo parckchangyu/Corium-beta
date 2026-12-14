@@ -2927,6 +2927,9 @@ test('A single direct finishing stroke marks only the attacker, with one landing
   r('state.elapsed+=.35;animateStrike(a,b);animateStrike(a,b,false,b,null,true)');
   assert.equal(r('a.strike.beat'),1);
   assert.equal(r('a.strike.finishing'),undefined);
-  r('state.elapsed+=1;animateStrike(a,b)');
-  assert.equal(r('a.strike.beat'),0);
+  for(let i=2;i<=12;i++){
+    r('state.elapsed+=1;animateStrike(a,b)');
+    assert.equal(r('a.strike.beat'),i%12);
+    assert.ok(Math.abs(r('a.strike.interval')-1)<1e-8);
+  }
 });
