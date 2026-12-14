@@ -1067,12 +1067,12 @@ function weaponCue(source,fallback,guard=false){
   const type=source.id&&typeof EliteWeapons!=='undefined'&&EliteWeapons.type(source.id);
   return type?(guard?'guard/':'weapon/')+type:guard?(fallback==='slash'?'guardBlade':'guardShot'):fallback;
 }
-function animateStrike(source,target,counter=false,aim=null,result=null) {
+function animateStrike(source,target,counter=false,aim=null,result=null,spread=false) {
   const now=state.elapsed, kind=source.attack_type || '사격';
   if(!source.id && now-source.strike?.at<.09)return;
   const duration=kind==='근접' ? .31 : source.id ? .26 : .19;
   const a=CombatArt.position(source,now),b=aim||CombatArt.position(target,now);
-  source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result};
+  if(!spread||source.strike?.at!==now)source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result};
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
@@ -1117,7 +1117,7 @@ function settleHits(hits){
     if(target.id&&berthProtection(target))hit.damage*=.5;
     SeasonActives.mitigation(hit);group.push(hit);
     if(hit.damage>0){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
-      else {animateStrike(source,target,counter,hit.aim,hit.result);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
+      else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
   }
   for(const [target,group] of groups){
     const damage=group.reduce((sum,hit)=>sum+hit.damage,0);

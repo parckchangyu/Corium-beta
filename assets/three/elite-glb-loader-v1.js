@@ -1,4 +1,5 @@
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js';
 import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
 import {loadMercerArt} from './mercer-glb-v1314.js';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
@@ -18,10 +19,14 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  const base=await loadMercerArt(T,catalog,root),r=await fetch(new URL('elite-glb-manifest.json',root),{cache:'no-cache'});
  if(!r.ok)throw Error('Elite manifest HTTP '+r.status);
  const manifest=await r.json(),known=new Set(catalog.units.map(u=>u.id));
- if(manifest.schema!==1||manifest.style!=='miniature-3.5'||!Array.isArray(manifest.models))throw Error('Elite manifest contract');
+ if(manifest.schema!==1||!['miniature-3.5','miniature-5'].includes(manifest.style)||!Array.isArray(manifest.models))throw Error('Elite manifest contract');
+ const v4=manifest.style==='miniature-5';
+ if(v4&&(known.size!==60||manifest.models.length!==60||new Set(manifest.models.map(m=>m.sha256)).size!==60))throw Error('Incomplete five-head roster');
  const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
- for(const m of manifest.models){
-   if(!safeId(m.id)||!known.has(m.id)||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
+ const crews=crewEntries(manifest,catalog);
+ for(const m of [...manifest.models,...crews]){
+   if((!crews.includes(m)&&(!safeId(m.id)||!known.has(m.id)))||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
+   if(v4&&(m.style!==manifest.style||m.bones!==15))throw Error('Mismatched V4 model '+m.id);
    entries.set(m.id,m);
  }
  const host=globalThis.frameElement?globalThis.parent:globalThis,bytesCache=host.coriumModelDownloads??=new Map();
@@ -55,7 +60,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
    return rec.promise;
  }
- function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:'artlist-miniature-3.5',anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
+ function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:'artlist-'+manifest.style,anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
  function promote(row,id,rec){
    if(ended||row._retired||!rec?.asset||row.external)return;
    const scene=cloneSkeleton(rec.asset.scene),head=scene.getObjectByName(entries.get(id).headBone);
@@ -90,11 +95,23 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.external){
      if(row.awaitingExternal){row.g.visible=false;return;}
      prepareFieldPose(row);
-     base.animate(row,u,p,time,reduced,showcase,battle);
-     finishFieldPose(row,u,p,time,battle,{reduced,showcase,terminal});
+     const reaction=row.art.trooper&&crewReaction(u,time,reduced);
+     const actor=reaction&&u.mode==='mining'?{...u,mode:'to'}:u;
+     base.animate(row,actor,p,time,reduced,showcase,battle);
+     finishFieldPose(row,actor,p,time,battle,{reduced,showcase,terminal});
+     if(reaction){
+       row.g.userData.unitArt.motion=reaction.name;
+       if(reaction.name==='heal')row.head.rotation.x-=.18*Math.sin(Math.PI*reaction.progress);
+     }
      return;
    }
    row.body.position.set(0,0,0);row.body.rotation.set(0,0,0);
+   if(row.art.trooper){
+     poseCrew(row,u,p,time,reduced,terminal,pose);
+     row.outline.visible=!terminal&&!showcase;
+     row.awaitingExternal=false;row.g.visible=true;
+     return;
+   }
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
    if(!applyPolishedPose(T,row,u,p,time,battle,motion,{reduced,showcase,terminal}))pose(row,motion.name,motion.time);row.cargo.visible=!terminal&&!!u.carry;row.outline.visible=!terminal&&!showcase;
    // Reveal only after the approved mesh has its current authoritative pose.
