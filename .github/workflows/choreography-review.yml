@@ -1,0 +1,56 @@
+name: CORIUM field choreography review
+on:
+  push:
+    branches: ['art/elite-choreography']
+    paths:
+      - 'dist/**'
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/workflows/choreography-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: field-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CORIUM_QA_PER_FACTION: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Field regression tests
+        run: npm test
+      - name: Prepare a local player for inspection
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/qa"
+          export PATH="$RUNNER_TEMP/qa/bin:$PATH"
+          python -m pip install playwright==1.56.0 Pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
+          python -m playwright install --with-deps chromium
+          npm pack three@0.180.0 --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/three-0.180.0.tgz"
+          node tools/build-three-pages.mjs "$RUNNER_TEMP/player" source-assets/three "$RUNNER_TEMP/package"
+      - name: Render 23 skills, four captain orders and 80 elite performances
+        run: |
+          set -euo pipefail
+          result=0
+          for suite in skill-objects captain-animations elite-performance; do
+            "$RUNNER_TEMP/qa/bin/python" "tools/lab/check-$suite.py" "$RUNNER_TEMP/player" "$RUNNER_TEMP/review/$suite" || result=1
+          done
+          exit "$result"
+      - name: Collect review images and measurements
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: field-review
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: warn
+          retention-days: 7
