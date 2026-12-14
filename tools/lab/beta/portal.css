@@ -63,4 +63,60 @@ dialog.coriumPanel.compact{width:min(460px,92vw)}
 #menuPanel .operationModes button{min-height:27px}
 }
 
-.eliteInfoDialog .supplyRoute{height:auto;width:auto;padding:6px 12px;border:1px solid #bacc7b66;background:#0b202e;color:#e2f795;font-size:13px;border-radius:5px}
+
+/* The installed game fills the viewport. Keep safe insets on the controls,
+   not on the whole board. The account dialog retains independent scrolling. */
+@media (display-mode:standalone),(display-mode:fullscreen) {
+  html[data-beta-pages],html[data-beta-pages] body{overscroll-behavior:none}
+  html[data-beta-pages] #app{position:fixed;inset:0;height:100dvh;width:auto}
+}
+html[data-beta-pages] #app[data-installed]{position:fixed;inset:0;height:var(--play-height,100dvh);width:auto}
+.coriumPanel .labGrid{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0}
+.coriumPanel .labGrid div{font-size:12px;padding:7px;background:#ffffff0a;border:1px solid #72989044;border-radius:6px}
+.coriumPanel .labGrid strong{display:block;color:#def58a;font-size:14px;margin-bottom:3px}
+.coriumPanel .labGrid span{display:block;color:#c5dbea;margin-top:2px}
+.coriumPanel #labAbilities{white-space:pre-line;font-size:12px;line-height:1.65}
+.coriumPanel #labUnit{max-width:100%;min-width:8em}
+@media(max-width:600px){.coriumPanel .labGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Elite dossiers read in the same order with and without a touch keyboard. */
+.eliteDossier .eliteInfoDialog{
+  width:min(540px,88vw);max-width:none;max-height:90dvh;padding:0 20px 14px;
+  overscroll-behavior:contain;--label:78px;--row-space:12px;--copy:14px;
+}
+.eliteInfoDialog header{position:sticky;top:0;z-index:1;background:#112733;padding:14px 0 11px}
+.eliteInfoDialog header>div{display:flex;align-items:baseline;gap:10px}
+.eliteInfoDialog #eliteInfoTitle{margin:0}
+.eliteInfoDialog #eliteInfoClose{border:0;background:none;box-shadow:none;color:#dae9e9;width:36px;height:36px}
+.eliteDossier .eliteInfoDialog .unitRecord{display:grid;align-items:baseline;grid-template-columns:var(--label) 1fr;gap:8px;
+  margin:0;padding:var(--row-space) 0;font:500 var(--copy)/1.5 Pretendard,sans-serif;color:#e1ecee;
+  letter-spacing:0;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+.eliteInfoDialog .unitRecord .recordLabel{font-size:.93em;font-weight:720;color:#b2c8cf}
+.eliteInfoDialog .eliteFieldNotes{border:0;border-block:1px solid #78939d44;margin:0;padding:0;background:none}
+.eliteInfoDialog .eliteFieldNotes .unitRecord+.unitRecord{padding-top:0}
+.eliteInfoDialog .eliteFieldNotes .recordLabel,.eliteInfoDialog .eliteFieldNotes b{color:#ace6d8}
+.eliteInfoDialog .eliteFieldNotes b{display:block;font-weight:700;margin-bottom:2px}
+.eliteInfoDialog .eliteFieldNotes .unitRecord:last-child .recordLabel{color:#ffc28d}
+.eliteDossier .eliteInfoDialog .supplyRoute{grid-template-columns:var(--label) 1fr 14px;align-items:center;width:100%;height:auto;min-height:38px;
+  margin-top:5px;padding:7px 0;background:none;border:0;box-shadow:none;border-radius:4px;color:#e3f5a7;font-weight:680}
+.eliteInfoDialog .supplyRoute .recordLabel{color:inherit}
+.eliteInfoDialog .supplyRoute span:last-child{font:22px/1 Arial}
+.eliteDossier .eliteInfoDialog .supplyRoute:hover{background:#bff99a0b}
+@media(max-height:450px){
+  .eliteDossier .eliteInfoDialog{--row-space:9px;--label:66px;--copy:13px;padding:0 16px 6px}
+  .eliteInfoDialog header{padding:5px 0}
+  .eliteInfoDialog #eliteInfoTitle{font-size:17px}
+}
+@media(max-height:350px){.eliteDossier .eliteInfoDialog{--row-space:6px;--copy:12px}}
+
+/* A shared vertical rhythm for scrollable menu sections. The board, command
+   HUD and fixed chapter rail keep their existing hit areas and positions. */
+:root{--section-space:clamp(12px,3.4dvh,22px);--item-space:clamp(7px,1.8dvh,12px)}
+#menuPanel :is(.factionTabs,.presetLine,.formationFacts,.bookDetail dl){margin-block:var(--section-space)}
+#menuPanel .settingRow{padding-block:var(--item-space)}
+#menuPanel :is(.crewGrid,.bookDetail dl){row-gap:var(--item-space)}
+#menuPanel .bookDetail h2{margin-bottom:var(--section-space)}
+#menuPanel #archiveBody h3{margin:var(--section-space) 0 var(--item-space)}
+#menuPanel #archiveBody p{margin:0 0 var(--section-space);line-height:1.6}
+#menuPanel .practiceMode,.coriumPanel article section{margin-block:var(--section-space)}
+.coriumPanel .row{gap:var(--item-space);margin-top:var(--section-space)}

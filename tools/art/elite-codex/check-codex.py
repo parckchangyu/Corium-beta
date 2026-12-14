@@ -44,7 +44,9 @@ try:
    b=float(stage.get_attribute("data-yaw"));assert abs(b-a-6.283185307179586)<1e-6,(a,b)
    canvas=stage.locator("canvas");bounds=canvas.bounding_box()
    page.mouse.move(bounds["x"]+bounds["width"]*.3,bounds["y"]+bounds["height"]*.5);page.mouse.down();page.mouse.move(bounds["x"]+bounds["width"]*.7,bounds["y"]+bounds["height"]*.5,steps=5);page.mouse.up()
-   c=float(stage.get_attribute("data-yaw"));assert abs(c-b)>.1,(b,c)
+   c=float(stage.get_attribute("data-yaw"));assert abs(c-b)<1e-6,(b,c)
+   assert not stage.locator('.eliteOrbitHint').inner_text()
+   assert 0<int(canvas.get_attribute('data-miniature-width'))<bounds['width']
    assert page.locator(".eliteDossier .eliteBust,.eliteDossier .eliteIdentityPair,.eliteDossier img.eliteModelFallback").count()==0
    assert page.locator(".eliteUnitCode").inner_text()==uid
    assert page.locator(".eliteFactionLine .eliteOwnership svg").count()==1
@@ -80,6 +82,7 @@ try:
    assert page.locator("#eliteInfoDialog").evaluate("d=>d.open")
    # Validate lore and the new class/tactics/weakness block independently.
    assert page.locator("#eliteInfoDialog > p").inner_text().strip()
+   assert page.locator('#eliteInfoDialog .recordLabel').all_inner_texts()==['유닛 서사','유닛 특징','유닛 약점','획득 경로']
    notes=page.locator("#eliteInfoDialog .eliteFieldNotes")
    expected_notes=page.evaluate("id=>{const u=unitById(id);return [u.role,u.specialty,u.tactics,u.weakness]}",uid)
    text=notes.inner_text()
@@ -101,7 +104,7 @@ try:
      page.wait_for_function("document.querySelector('#eliteExhibit')?.dataset.modelState==='ready'",timeout=90000)
      assert page.locator(".eliteUnitCode").inner_text()==uid
      linked.append(entry["key"])
-   report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":True,"portraitInDossier":False,"token":True,"layout":layout,"skills":expected_skills,"linked":linked,"info":True}
+   report["units"][uid]={"kind":kind,"modelSha256":stage.get_attribute("data-model-sha"),"rotation360":True,"drag":False,"filter":"field-miniature","portraitInDossier":False,"token":True,"layout":layout,"skills":expected_skills,"linked":linked,"info":True}
    page.locator("#sheetBack").click();assert page.locator("#eliteExhibit canvas").count()==0
   assert not errors,errors;browser.close()
  report["passed"]=True

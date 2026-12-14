@@ -7,15 +7,14 @@
 .eliteModelStage .eliteModelTop{position:absolute;z-index:2;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:center;pointer-events:none;gap:4px}
 .eliteModelTop .sectionCode{font-size:clamp(9px,1vw,12px)}
 .eliteOrbitHint{color:#a3bdc7;font-size:10px;white-space:nowrap}
-.eliteModelStage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;z-index:1}
-.eliteModelStage canvas:active{cursor:grabbing}
+.eliteModelStage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;z-index:1}
 .eliteModelStage .eliteModelFallback{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.15em;color:#96b7c6}
 .eliteModelStage.ready .eliteModelFallback{display:none}
-.eliteModelTools{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0}
+.eliteModelTools{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
 .eliteModelTools button{min-height:29px;min-width:30px;padding:4px 8px;font-size:11px;white-space:nowrap}
 .eliteModelTools [aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
 .eliteModelTools small{font-size:10px;color:var(--fog);min-width:0;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eliteDossier .eliteDossierRead{display:grid;gap:8px;min-width:0;max-width:none;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+.eliteDossier .eliteDossierRead{display:grid;gap:var(--section-space,16px);min-width:0;max-width:none;text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .eliteDossierHeader{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid #78939d44;padding-bottom:6px}
 .eliteNameBlock{min-width:0}.eliteFactionLine{display:flex;align-items:center;gap:6px;font-size:clamp(10px,1.02vw,13px);color:var(--fog);flex-wrap:wrap}
 .eliteFactionLine span{font-size:10px;color:#a5c9d2}
@@ -38,7 +37,7 @@
 .eliteDossierDetails .skillLinks{margin:4px 0 0;gap:4px}
 .eliteDossier #growState{margin:0;font-size:11px}
 @media(max-height:430px) and (orientation:landscape){
- .eliteDossier .eliteDossierRead{gap:5px}
+ .eliteDossier .eliteDossierRead{gap:clamp(9px,3dvh,13px)}
  .eliteDossierHeader{padding-bottom:3px}
  .eliteDossier .eliteNameBlock h2{margin:2px 0 5px}
  .eliteTokenDisplay{width:clamp(58px,17dvh,75px)}
@@ -81,10 +80,35 @@
 .eliteDossier .eliteInfoDialog p{font-size:13px;line-height:1.65;margin:12px 0 0}
 @media(max-height:430px) and (orientation:landscape){
  .eliteModelTop .eliteBack{width:28px;height:28px}
- .eliteSkillSection{padding-top:1px}
- .eliteSkillSection h3{margin-bottom:3px;font-size:10px}
+ .eliteSkillSection{padding-top:0}
+ .eliteSkillSection h3{margin-bottom:5px;font-size:10px}
  .eliteDossier #eliteSkillLinks .eliteSkillIcon{padding-block:1px;gap:2px}
  .eliteDossier #eliteSkillLinks .eliteSkillIcon b{font-size:9px}
  .eliteDossier .eliteSkillSection .skillLinks{gap:3px}
  .eliteDossier .eliteDossierActions{margin-top:0}
+}
+
+.eliteDossier .eliteDossierRead{align-content:start}
+.eliteDossier .eliteDossierActions{gap:12px}
+.eliteDossier .eliteDossierProgress{margin:0}
+.eliteDossier .eliteSkillSection #eliteSkillLinks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.eliteDossier #eliteSkillLinks .eliteSkillIcon{width:100%}
+@media(orientation:landscape) and (max-height:450px){
+ .eliteDossier .eliteExhibit{position:sticky;top:0}
+ .eliteDossier .eliteDossierRead{gap:clamp(9px,3dvh,13px)}
+ .eliteDossier .eliteDossierProgress{margin-top:-3px}
+}
+/* On short phones place fragment progress below the exhibit controls.
+   Preserve the three separate groups for stats, skills and actions. */
+@container (max-height:282px){
+ .eliteSheet.eliteDossier{--g:clamp(12px,2.5vw,36px);position:relative;min-height:100cqh;grid-template-columns:46% minmax(0,1fr);gap:var(--g)}
+ .eliteDossier .eliteModelStage{height:max(112px,calc(100cqh - 67px))}
+ .eliteDossier .eliteExhibit{position:static}
+ .eliteDossier .eliteDossierProgress{position:absolute;top:calc(100cqh - 21px);left:0;width:46%;margin-top:0}
+ .eliteDossier .eliteDossierRead{gap:10px}
+ .eliteDossier .eliteQuickStats>div{padding-block:2px}
+ .eliteDossier .eliteNameBlock h2{font-size:20px;margin:1px 0 3px}
+ .eliteDossier .eliteTokenDisplay{width:50px}
+ .eliteDossier .eliteDossierHeader{padding-bottom:2px}
+ .eliteDossier .eliteSkillSection h3{margin-bottom:3px}
 }

@@ -1,0 +1,8 @@
+<p class="unitRecord"><span class="recordLabel">유닛 서사</span><span>${EliteStories[u.id]?.join('<br>')||f.lore}</span></p>
+<section class="eliteFieldNotes">
+  <p class="unitRecord"><span class="recordLabel">유닛 특징</span><span><b>${u.role} · ${u.specialty}</b>${u.tactics}</span></p>
+  <p class="unitRecord"><span class="recordLabel">유닛 약점</span><span>${u.weakness}</span></p>
+</section>
+<button type="button" id="supplyRoute" class="unitRecord supplyRoute" aria-haspopup="dialog">
+  <span class="recordLabel">획득 경로</span><span>${RewardUI.routeLabel(u)}</span><span aria-hidden="true">›</span>
+</button>

@@ -34,9 +34,19 @@ export async function integrate(read,write,local){
   if(available.length<quantity||(!practice&&data.credits<total))return null;`);
     return one(s,'const u=pool.units[Math.floor(Math.random()*pool.units.length)]','const u=available.splice(Math.floor(Math.random()*available.length),1)[0]');
   });
-  await update('v17/expedition',s=>{
-    s=one(s,'<p>${EliteStories[u.id]','<button id="supplyRoute" class="supplyRoute">${({starter:"기본 편성",campaign:"작전 전용",pack:"보급 전용"})[CampaignRewards.policy.get(u.id)?.kind]} · 합류 경로 보기</button><p>${EliteStories[u.id]');
-    s=one(s,"      $('sheetInfo').onclick=",`      $('supplyRoute').onclick=()=>{info.close();RewardUI.acquisition(u,()=>openElite(u.id,sheetOrigin))};
+  await update('v17/expedition',async s=>{
+    s=one(s,"[['universe','세계관']", "[['rules','룰북'],['universe','세계관']");
+    s=one(s,"    if(archiveTab==='universe')",`    if(archiveTab==='rules'){
+      body.innerHTML='<h3>동시 지휘 전술</h3><p>두 지휘관이 각자 명령을 내리면 양측 부대가 동시에 움직입니다. 전투가 시작되면 스킬로 실시간 개입할 수 있습니다.</p>'+
+        '<h3>명령 단계</h3><p>트루퍼의 운반로를 정하고 엘리트의 이동과 공격을 예약하세요. 상대가 이동할 칸을 예측해 공격하면 치명타를 노릴 수 있습니다.</p>'+
+        '<h3>액션 단계</h3><p>예약한 명령이 실행됩니다. 공격이 닿기 전에 긴급 회피를 쓰거나, 속박으로 퇴로를 막으세요.</p>'+
+        '<h3>승리</h3><p>목표량의 코리움을 먼저 모으거나 적 캐리어를 파괴하세요. 출격에 쓴 코리움만큼 승리에 필요한 자원도 다시 모아야 합니다.</p>';
+      return;
+    }
+    if(archiveTab==='universe')`);
+    s=span(s,'<section class="eliteFieldNotes">','</dialog>',await local('dossier.html'));
+    s=one(s,'if(!info.open)info.showModal()', 'if(!info.open){info.showModal();info.scrollTop=0}');
+    s=one(s,"      $('sheetInfo').onclick=",`      $('supplyRoute').onclick=()=>{const back=sheetOrigin;info.close();RewardUI.acquisition(u,()=>openElite(u.id,back))};
       $('sheetInfo').onclick=`);
     s=one(s,'aria-pressed="${!friends}">${icon(\'mission\')}싱글 플레이</button>', 'aria-pressed="${!friends&&!arenaOpen}">캠페인</button><button type="button" id="arenaMode" aria-pressed="${!friends&&arenaOpen}">AI 대전</button>');
     s=span(s,"    $('backSingle').onclick=","    const picker=pane",`    $('backSingle').onclick=()=>{arenaOpen=false;stageScreen();uiSound('select')};
@@ -48,11 +58,29 @@ export async function integrate(read,write,local){
         const receipt=Object.values(profileData.rewardBook.attempts).find(r=>r.first&&r.stageId===n&&r.faction===unitById(id).faction);`);
   });
   await update('v17/reward-ui',async s=>{
+    s=one(s,'  function acquisition(u,origin){',`  function routeLabel(u){
+    const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
+    if(kind==='starter')return fleet+' 기본 편성';
+    if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리';
+    return fleet+' 보급 또는 혼합 보급';
+  }
+  function acquisition(u,origin){`);
+    s=one(s,'return {preview,acquisition,','return {preview,routeLabel,acquisition,');
+    // Acquired units no longer appear in the live, duplicate-free supply pool.
+    s=one(s,".join(' · ');\n    const route=n?",".join(' · ')||routeLabel(u);\n    const route=n?");
+    s=one(s,"Expedition.openElite(u.id,origin);const stats=pane.querySelector('.sheetStats');stats.open=true;stats.scrollIntoView({block:'nearest'})",
+      "if(origin)origin();else Expedition.openElite(u.id);pane.querySelector('.eliteSkillSection')?.scrollIntoView({block:'nearest'})");
     s=span(s,'  function preview(n,origin)','  function pickShop(',await local('route-preview.js'));
     s=one(s,"const route=n?'시즌 1 · '","const route=n?fleet+' 세력으로 시즌 1 · '");
     return one(s,"restore=origin;showMenu('stages');preview(n,origin)","restore=origin;arenaOpen=false;showMenu('stages');preview(n,origin,u.faction)");
   });
   await update('v17/shell',async s=>{
+    // Strip the legacy offline PIN check from the shipped player.
+    s=span(s,"  $('practiceForm').onsubmit=", "  /* /beta-access */", `  $('practiceForm').onsubmit=event=>{
+    event.preventDefault();
+    event.currentTarget.dispatchEvent(new Event('beta-master',{bubbles:true}));
+  };`);
+    s=one(s,"'해제':'권한 부여'","'해제':'코드 확인'");
     s=span(s,'function launchCampaign(){','function deckScreen(){',await local('operations.js'));
     s=one(s,"  updateCreditReadout();\n  const musicButton",`  showLevel();
   updateCreditReadout();

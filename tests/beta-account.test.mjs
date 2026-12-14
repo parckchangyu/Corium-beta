@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {train,validPatterns,strategyPolicy} from '../supabase/functions/corium-beta/network.mjs';
 
 test('BETA API binds identities, protects private feeds and refuses stale edits',async()=>{
-  const owner=randomUUID(),friend=randomUUID(),access='a'.repeat(60),other='b'.repeat(60);
+  const owner=randomUUID(),friend=randomUUID(),session=randomUUID();
+  const token=(sub,session_id=randomUUID())=>'test.'+Buffer.from(JSON.stringify({sub,session_id})).toString('base64url')+'.'+randomUUID();
+  const access=token(owner,session),refreshed=token(owner,session),second=token(owner),other=token(friend);
   const hash=s=>createHash('sha256').update(s).digest('hex');
   const admin={owner,pin_hash:hash('test-pin')};
   let serve,report,save,account;
@@ -15,9 +17,10 @@ test('BETA API binds identities, protects private feeds and refuses stale edits'
   const fetch=async(path,opts)=>{
     const data=opts.body&&JSON.parse(opts.body);
     if(path==='/auth/v1/user'){
-      account=opts.headers.authorization==='Bearer '+access?owner:friend;
+      account=opts.headers.authorization==='Bearer '+other?friend:owner;
       return Response.json({id:account});
     }
+    if(path.startsWith('/auth/v1/logout?'))return Response.json({});
     if(path.startsWith('/rest/v1/player_login_ids?user_id=eq.'+account))return Response.json([{login_id:account===owner?'alpha':'beta'}]);
     if(path.endsWith('/rpc/beta_gate'))return Response.json(true);
     if(path.endsWith('/rpc/beta_ingest')){report=data;return Response.json(true)}
@@ -53,10 +56,29 @@ test('BETA API binds identities, protects private feeds and refuses stale edits'
   assert.ok((await post('report',{...item,consent:true})).stored);assert.deepEqual(report.r.sample,item.sample);
   assert.equal((await post('open',{pin:'test-pin'},other)).status,403);
   assert.equal((await post('activity')).status,403);
+  assert.equal((await post('open',{pin:'invalid'})).status,403);
+  admin.owner=null;
+  assert.equal((await post('open',{pin:'test-pin'})).status,403);
+  assert.equal(admin.owner,null);
+  admin.owner=owner;
   const {key}=await post('open',{pin:'test-pin'});
   assert.ok(key);assert.notEqual(admin.session_hash,key);
   assert.equal((await post('activity',{key},other)).status,403);
   assert.equal((await post('activity',{key})).status,200);
+  assert.equal(admin.session_expires,null);
+  assert.equal((await post('account',{},refreshed)).masterKey,key);
+  assert.equal((await post('activity',{key},refreshed)).status,200);
+  assert.equal((await post('account',{},second)).masterKey,undefined);
+  assert.equal((await post('check',{key},second)).status,403);
+  assert.equal((await post('close',{key},second)).status,403);
   assert.equal((await post('close',{key})).status,200);
+  assert.equal((await post('account')).masterKey,undefined);
+  assert.equal(admin.owner,owner);
+  const again=await post('open',{pin:'test-pin'});
+  assert.notEqual(again.key,key);
+  assert.equal((await post('close',{key})).status,403);
+  assert.equal((await post('check',{key:again.key})).status,200);
+  assert.equal((await post('logout')).status,200);
+  assert.equal((await post('check',{key:again.key})).status,403);
   assert.equal((await post('activity',{key})).status,403);
 });

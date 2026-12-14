@@ -13,7 +13,8 @@ class Quiet(SimpleHTTPRequestHandler):
 srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root.resolve())))
 Thread(target=srv.serve_forever,daemon=True).start()
 address=f'http://127.0.0.1:{srv.server_port}/?portal'
-pin=re.search(r"practiceCode'\).value!=='(\d+)'",(root/'territos/v17/shell.js').read_text())[1]
+pin=str(uuid.uuid4().int%10000).zfill(4)
+assert not re.search(r"practiceCode'\).value!==", (root/'territos/v17/shell.js').read_text())
 accounts={};reports=[];errors=[];opened=[]
 def api(route):
     req=route.request
@@ -41,7 +42,11 @@ def api(route):
     if op=='open':
         opened.append(n)
         if n!='pilot' or data.get('pin')!=pin:return reply({'error':'denied'},403)
-        return reply({'key':'session-for-test'})
+        a['masterKey']='session-for-test'
+        return reply({'key':a['masterKey']})
+    if op=='close':
+        assert a.pop('masterKey')==data['key']
+        return reply({'ok':True})
     if op in ['stats','activity','patch','train']:
         assert n=='pilot' and data.get('key')=='session-for-test'
         if op=='stats':return reply({'sim':{'n':120,'ore':120,'hull':0,'missions':[{'win':i*4,'n':24} for i in range(1,6)]}})
@@ -88,6 +93,10 @@ with sync_playwright() as pw:
     p.wait_for_function('()=>stage===11')
     q.context.close()
     unlock(p);p.get_by_text('AI 연구소',exact=True).first.wait_for()
+    assert p.evaluate('profileData.master')
+    p.reload(wait_until='domcontentloaded')
+    p.get_by_text('AI 연구소',exact=True).first.wait_for()
+    assert p.evaluate('profileData.master')
     p.evaluate("showMenu('home')")
     for width,height in [(844,390),(667,375),(568,320)]:
         p.set_viewport_size({'width':width,'height':height});p.wait_for_timeout(250)
@@ -97,9 +106,17 @@ with sync_playwright() as pw:
         assert p.evaluate("Array.from(document.querySelectorAll('.labLink:not(.accountLink)')).every(x=>x.clientWidth>=x.scrollWidth)")
     p.set_viewport_size({'width':844,'height':390})
     p.get_by_text('AI 연구소',exact=True).first.click()
+    assert p.locator('#labFactions strong').count()==4
+    assert '80기' in p.locator('#labRoster').inner_text()
     p.locator('#fitModel').click();p.get_by_text('검증 결과와 가중치를 저장했어요.').wait_for();screen(p,'ai')
     p.locator('#labClose').click()
     p.get_by_text('밸런스 연구소',exact=True).first.click()
+    assert p.locator('#labUnit option').count()==80
+    for faction in ['union','black_comet','astra','monarch']:
+        p.locator('#labFaction').select_option(faction)
+        assert p.locator('#labUnit option').count()==20
+    p.locator('#labUnit').select_option('M09')
+    assert '계승' in p.locator('#labAbilities').inner_text()
     p.locator('#runPair').click()
     p.wait_for_function("()=>document.querySelector('#cloudHint').textContent.includes('완료')||document.querySelector('#cloudHint').textContent.includes('실패')",timeout=110000)
     print('paired:',p.locator('#cloudHint').inner_text(),p.locator('#patchSummary').inner_text(),flush=True)
@@ -107,12 +124,17 @@ with sync_playwright() as pw:
     p.locator('#savePatch').click();p.locator('#labClose').click()
     p.evaluate("showMenu('settings')");p.locator('#masterBtn').click()
     assert p.locator('.mastEnd .labLink:visible').count()==1
+    p.wait_for_function("()=>!document.querySelector('#masterBtn').disabled && !profileData.master")
+    assert 'masterKey' not in accounts['pilot']
+    p.reload(wait_until='domcontentloaded');p.locator('.accountLink').wait_for()
+    assert p.locator('.mastEnd .labLink:visible').count()==1
     p.locator('.accountLink').click();p.locator('#stopSession').click()
     p.locator('#betaCredentials').wait_for()
     login(p,'tester','signup');assert p.evaluate('stage')==1
     unlock(p);p.wait_for_timeout(600)
     assert p.locator('.mastEnd .labLink:visible').count()==1
-    p.locator('#masterBtn').click();p.evaluate("showMenu('home')")
+    assert not p.evaluate('profileData.master')
+    p.evaluate("showMenu('home')")
     p.locator('#homeStart').click()
     assert p.locator('[data-stage]:not(.lockedMission)').count()==4
     screen(p,'operations')

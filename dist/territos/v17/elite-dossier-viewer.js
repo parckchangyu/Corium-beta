@@ -8,8 +8,46 @@ function release(v){
  if(!v||v.closed)return;v.closed=true;
  cancelAnimationFrame(v.raf||0);v.observer?.disconnect();v.resize?.disconnect();
  if(v.row){v.art?.disposeRow(v.row);v.row.g.removeFromParent();v.row.g.traverse(o=>{if(o.userData.ownMaterial)o.material?.dispose();});}
- v.art?.dispose();v.renderer?.dispose();v.renderer?.forceContextLoss();
+ v.pixel?.dispose();v.art?.dispose();v.renderer?.dispose();v.renderer?.forceContextLoss();
  v.canvas?.remove();if(current===v)current=null;
+}
+// Match the battlefield miniature layer, with transparent space around the
+// model. Keep all text, badges and controls at the display's native resolution.
+function miniaturePass(renderer){
+ const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
+ const image=new T.WebGLRenderTarget(1,1,{type,depthBuffer:true,minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
+ const material=new T.ShaderMaterial({
+  uniforms:{colorMap:{value:image.texture}},depthTest:false,depthWrite:false,
+  vertexShader:`varying vec2 vUv;
+   void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`varying vec2 vUv;
+   uniform sampler2D colorMap;
+   void main(){
+    vec4 c=texture2D(colorMap,vUv);
+    if(c.a<0.01)discard;
+    gl_FragColor=vec4(c.rgb/max(c.a,0.01),c.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
+    float band=floor(lum*20.0+0.5)/20.0;
+    gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*0.52),0.0,1.0);
+    #include <premultiplied_alpha_fragment>
+   }`,premultipliedAlpha:true
+ });
+ const scene=new T.Scene(),camera=new T.Camera(),quad=new T.PlaneGeometry(2,2);
+ const display=new T.Mesh(quad,material);display.frustumCulled=false;scene.add(display);
+ return {
+  resize(w,h){
+   const ratio=Math.min(renderer.getPixelRatio()*.94,.88);
+   image.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
+   renderer.domElement.dataset.miniatureWidth=image.width;
+  },
+  draw(model,view){
+   renderer.setRenderTarget(image);renderer.render(model,view);
+   renderer.setRenderTarget(null);renderer.render(scene,camera);
+  },
+  dispose(){image.dispose();quad.dispose();material.dispose()}
+ };
 }
 export function close(){release(current)}
 export async function mount(host,id){
@@ -45,10 +83,10 @@ export async function mount(host,id){
   row.g.updateMatrixWorld(true);
   const b=new T.Box3().setFromObject(row.body,true),center=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3());
   if(!Number.isFinite(size.y)||size.y<=0)throw Error('Invalid model bounds');
-  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});v.renderer=renderer;v.canvas=renderer.domElement;
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:false,powerPreference:'low-power'});v.renderer=renderer;v.canvas=renderer.domElement;
   renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));v.canvas.setAttribute('aria-label',id+' 360도 모델');v.canvas.tabIndex=0;
-  stage.appendChild(v.canvas);
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));v.canvas.setAttribute('aria-label',id+' 3D 모델');v.canvas.tabIndex=0;
+  v.pixel=miniaturePass(renderer);stage.appendChild(v.canvas);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,50);
   const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLight(0xfff3dc,2.65),rim=new T.DirectionalLight(0x97b8ef,.65);
   key.position.set(-6,12,8);rim.position.set(5,5,-8);scene.add(hemi,key,rim,row.g);
@@ -56,11 +94,8 @@ export async function mount(host,id){
   // Fit the complete rotating silhouette, not the widest square canvas.
   function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),a=w/h;
    const half=Math.max(.36,(size.y*Math.cos(orbitTilt)+widthEnvelope*Math.sin(orbitTilt))*.58,widthEnvelope*.58/a);
-   camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
+   camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false);v.pixel.resize(w,h)}
   v.resize=new ResizeObserver(resize);v.resize.observe(stage);resize();
-  v.canvas.addEventListener('pointerdown',e=>{v.auto=false;v.drag={x:e.clientX,yaw:v.yaw};v.canvas.setPointerCapture(e.pointerId);update()});
-  v.canvas.addEventListener('pointermove',e=>{if(!v.drag)return;v.yaw=v.drag.yaw+(e.clientX-v.drag.x)*.014;update()});
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])v.canvas.addEventListener(type,()=>v.drag=null);
   v.canvas.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();v.auto=false;v.yaw+=(e.key==='ArrowLeft'?-1:1)*Math.PI/8;update()});
   const render=now=>{
    if(v.closed||!host.isConnected){release(v);return}
@@ -68,7 +103,7 @@ export async function mount(host,id){
     const dt=Math.min(.05,(now-(v.last||now))/1000);
     if(v.auto){v.yaw=(v.yaw+dt*.48)%tau;update()}
     camera.position.copy(center).add(new T.Vector3(2.9*Math.sin(v.yaw),.65,2.9*Math.cos(v.yaw)));camera.lookAt(center);
-    renderer.render(scene,camera);
+    v.pixel.draw(scene,camera);
    }
    v.last=now;v.raf=requestAnimationFrame(render);
   };

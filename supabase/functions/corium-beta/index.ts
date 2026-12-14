@@ -72,10 +72,34 @@ async function action(b,req){
   ensure(uid.test(id)&&!user.is_anonymous,'auth',401);
   const [account]=await db('player_login_ids?user_id=eq.'+id+'&select=login_id');
   ensure(account,'auth',401);
-  if(op==='logout'){await auth('logout?scope=local',{},token);return {ok:true}}
+  // Only use the session claim from this exact access token AFTER Auth has
+  // verified it. Token rotation keeps the login session, a new login does not.
+  async function binding(){
+    try{
+      const base64=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+      const {session_id,sub}=JSON.parse(atob(base64));
+      if(sub===id&&uid.test(session_id))return await digest('beta-lab:'+id+':'+session_id);
+    }catch{}
+    return null;
+  }
+  async function currentGrant(){
+    const [row]=await db('beta_lab_access?singleton=eq.true&owner=eq.'+id+'&select=owner,session_hash');
+    if(row?.owner!==id||!row.session_hash)return null;
+    const tag=await binding();
+    return tag&&row.session_hash.startsWith(tag+'.')?row.session_hash:null;
+  }
+  const revoke=grant=>db('beta_lab_access?singleton=eq.true&owner=eq.'+id+'&session_hash=eq.'+grant,
+    {session_hash:null,session_expires:null},'PATCH');
+  if(op==='logout'){
+    const grant=await currentGrant();
+    if(grant)await revoke(grant);
+    await auth('logout?scope=local',{},token);return {ok:true};
+  }
   if(op==='account'){
     const [save]=await db('beta_campaign_saves?player=eq.'+id+'&select=revision,progress');
-    return {id,name:account.login_id,revision:save?.revision||0,progress:save?.progress||null};
+    const grant=await currentGrant();
+    return {id,name:account.login_id,revision:save?.revision||0,progress:save?.progress||null,
+      ...(grant?{masterKey:await digest(grant)}:{})};
   }
   if(op==='save'){
     await gate('save:'+id,90,60);
@@ -112,23 +136,23 @@ async function action(b,req){
     return {weights,source};
   }
   await gate('lab:'+id,100,60);
-  const [admin]=await db('beta_lab_access?singleton=eq.true');
-  ensure(admin,'unconfigured',503);
   if(op==='open'){
     await gate('unlock:'+id,10,600);
-    ensure(typeof b.pin==='string'&&await digest(b.pin)===admin.pin_hash,'locked',403);
-    const claim=!admin.owner;
-    if(claim)ensure(typeof b.claim==='string'&&Date.parse(admin.expires_at)>Date.now()&&await digest(b.claim)===admin.claim_hash,'claim',403);
-    else ensure(admin.owner===id,'denied',403);
-    const key=crypto.randomUUID()+crypto.randomUUID();
-    const rows=await db('beta_lab_access?select=singleton&singleton=eq.true&owner='+(claim?'is.null':'eq.'+id),
-      {owner:id,session_hash:await digest(key),session_expires:new Date(Date.now()+3600000).toISOString(),claim_hash:null,expires_at:null},'PATCH');
-    ensure(rows.length===1,'denied',403);return {key};
+    const [admin]=await db('beta_lab_access?singleton=eq.true&owner=eq.'+id+'&select=owner,pin_hash');
+    ensure(admin?.owner===id,'denied',403);
+    const tag=await binding();
+    ensure(tag,'denied',403);
+    ensure(typeof b.pin==='string'&&b.pin.length<=64&&await digest(b.pin)===admin.pin_hash,'locked',403);
+    // No separate timer. A fresh grant supersedes the previous login.
+    const grant=tag+'.'+crypto.randomUUID();
+    const rows=await db('beta_lab_access?select=singleton&singleton=eq.true&owner=eq.'+id,
+      {session_hash:grant,session_expires:null},'PATCH');
+    ensure(rows.length===1,'denied',403);return {key:await digest(grant)};
   }
-  ensure(admin.owner===id&&typeof b.key==='string'&&Date.parse(admin.session_expires)>Date.now()&&admin.session_hash===await digest(b.key),'denied',403);
-  if(op==='close'){
-    await db('beta_lab_access?session_hash=eq.'+admin.session_hash,{session_hash:null,session_expires:null},'PATCH');return {ok:true};
-  }
+  const grant=await currentGrant();
+  ensure(grant&&typeof b.key==='string'&&b.key===await digest(grant),'denied',403);
+  if(op==='close'){await revoke(grant);return {ok:true}}
+  if(op==='check')return {ok:true};
   if(op==='activity'){
     const rows=await db('beta_observations?select=player,build,stage,round,summary,faction,enemy,status,seen_at,started_at,consent&order=seen_at.desc&limit=80');
     const ids=[...new Set(rows.map(r=>r.player))];

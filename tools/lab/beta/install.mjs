@@ -22,7 +22,7 @@ export async function installPortal(root,version){
   await write('campaign-study.js',worker);
   await write('beta-portal.css',await local('portal.css'));
   const endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
-  await write('beta-portal.js',(await local('portal.js')).replace('__BUILD__',version).replace('__ENDPOINT__',endpoint));
+  await write('beta-portal.js',await local('viewport.js')+'\n'+(await local('portal.js')).replace('__BUILD__',version).replace('__ENDPOINT__',endpoint));
   await write('index.html',html.replace('</head>','<link rel="stylesheet" href="./beta-portal.css?v='+version+'"></head>')
     .replace('</body>','<script src="./beta-portal.js?v='+version+'"></script></body>'));
 }

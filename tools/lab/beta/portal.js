@@ -8,13 +8,13 @@
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
-  let user=null,masterKey='',pendingPin='',auth=null,closing=false,cloudReady=false;
+  let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
     auth:'아이디와 비밀번호를 확인하세요. 이미 가입한 아이디라면 로그인하세요.',
     credentials:'영문 소문자·숫자·밑줄 3~20자와 비밀번호 8자 이상을 사용하세요.',
-    denied:'소유자 계정에서만 열 수 있어요. 마스터 모드를 다시 켜세요.',
-    locked:'설정에서 마스터 모드를 다시 켜세요.',claim:'처음 한 번만 소유자 연결 코드가 필요해요.',
+    denied:'관리자 계정에서만 사용할 수 있어요.',
+    locked:'마스터 코드를 확인하세요.',
     rate:'잠시 후 다시 시도하세요.',conflict:'다른 기기의 저장본이 있어요. 동기화를 확인하세요.',
     missing:'현재 빌드의 검증 표본이 부족해요.',large:'저장할 데이터가 너무 커요.'
   }[e.message]||'서버 연결을 확인하고 다시 시도하세요.');
@@ -120,12 +120,15 @@
     localStorage.setItem(PROFILE_DB,JSON.stringify(db));
     if(!await profileWrite(name,()=>({data,result:true})))throw Error('storage');
     loadProfile(name);sessionStorage.removeItem(SESSION_KEY);
-    profileData.master=false;profileBaseline.master=false;
+    setMaster(masterKey);
     showMenu('home');header();dialog.close();
     return user.revision?JSON.stringify(portable(data)):'';
   }
   async function loadAccount(consent){
-    const a=await call('account');user=a;
+    const {masterKey:grant,...a}=await call('account');
+    user=a;masterKey=grant||'';
+    // Never revive a session if disconnect interrupted a local lock.
+    if(masterKey&&localStorage.getItem(lockFlag())===auth.session)await lockLab();
     if(consent!==undefined)localStorage.setItem(consentKey(),consent?'yes':'no');
     const draft=JSON.parse(localStorage.getItem(saveKey())||'null');
     let data=a.progress||SESSION_DEFAULT();
@@ -151,7 +154,6 @@
     }
   }
   async function activate(data,dirty){
-    await lockLab();
     cloudReady=false;conflict=false;retryAt=0;
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
@@ -212,39 +214,81 @@
     };
   }
   const permitted=()=>!!(masterKey&&profileData.master&&user);
-  async function lockLab(){
-    const key=masterKey;masterKey='';pendingPin='';header();
-    if(key)await call('close',{key}).catch(()=>{});
+  const lockFlag=()=>NS+'lock:'+user.id;
+  function setMaster(key){
+    masterKey=key;
+    // Neither the grant nor the practice switch belongs in a campaign save.
+    profileBaseline.master=profileData.master=!!key;
+    if(!key&&cloudReady)stage=CampaignRewards.next(profileData,prefFaction,stage);
+    header();
   }
-  async function unlock(pin,claim){
+  async function lockLab(){
+    const key=masterKey;
+    setMaster('');
+    if(!key)return;
+    localStorage.setItem(lockFlag(),auth.session);
     try{
-      const result=await call('open',{pin,claim});
-      if(!profileData.master||closing)return;
-      masterKey=result.key;pendingPin='';header();dialog.close();toast('연구소 연결 완료');
+      await call('close',{key},true);
+      if(!masterKey)localStorage.removeItem(lockFlag());
     }catch(e){
-      if(e.message!=='claim'){pendingPin='';toast(errorText(e));return}
-      pendingPin=pin;
-      panel('연구소 소유자 연결',`<p>현재 계정 <strong id="labName"></strong>을 관리자로 등록합니다. 개인 연결 코드는 처음 한 번만 입력하세요.</p>
-        <form id="claimForm" class="row"><input type="password" autocomplete="off" aria-label="연결 코드" placeholder="소유자 연결 코드" required><button class="primaryAction">연결</button></form>`);
-      $('labName').textContent=user.name;
-      $('claimForm').onsubmit=e=>{e.preventDefault();unlock(pendingPin,e.target.querySelector('input').value.trim())};
-      closeView=()=>{pendingPin=''};
-      if(claim)notice('연결 코드 또는 유효기간을 확인하세요.');
+      if(e.status!==403)toast('이 기기에서 잠갔어요. 연결되면 서버 잠금을 다시 확인해요.');
     }
   }
-  document.addEventListener('submit',e=>{
-    if(e.target.id!=='practiceForm'||!user)return;
-    const pin=$('practiceCode')?.value;
-    setTimeout(()=>{if(!profileData.master)lockLab();else if(pin)unlock(pin)});
-  },true);
+  async function verifyMaster(){
+    if(!user||!cloudReady||closing||changing||document.hidden)return;
+    if(!masterKey){
+      if(localStorage.getItem(lockFlag())===auth.session){
+        const {masterKey:key}=await call('account');
+        if(!masterKey&&!changing&&key){masterKey=key;await lockLab()}
+      }
+      return;
+    }
+    await lab('check');
+  }
+  for(const event of ['online','pageshow','focus'])window.addEventListener(event,()=>verifyMaster().catch(()=>{}));
+  document.addEventListener('visibilitychange',()=>verifyMaster().catch(()=>{}));
+  window.addEventListener('storage',e=>{
+    if(user&&e.key===lockFlag()&&e.newValue===auth?.session&&masterKey)endAccess();
+  });
+  function endAccess(){
+    setMaster('');
+    if(dialog.open&&!lockLogin)dialog.close();
+    if(!$('main').classList.contains('hide'))renderMenu();
+  }
+  document.addEventListener('beta-master',async e=>{
+    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing)return;
+    const button=$('masterBtn'),input=$('practiceCode');
+    const note=$('practiceNote');
+    changing=button.disabled=true;
+    try{
+      if(masterKey){
+        const done=lockLab();
+        renderMenu();uiSound('confirm');toast('마스터 모드와 연구소 해제');
+        await done;
+      }else{
+        if(!/^\d{4}$/.test(input?.value||''))throw Error('locked');
+        note.textContent='확인 중…';
+        const {key}=await call('open',{pin:input.value});
+        if(!key)throw Error('denied');
+        if(closing||!e.target.isConnected||activeProfile!==':beta:'+user.id){
+          await call('close',{key});return;
+        }
+        localStorage.removeItem(lockFlag());setMaster(key);
+        renderMenu();uiSound('confirm');toast('마스터 모드 · 두 연구소 열림');
+      }
+    }catch(err){
+      note.textContent=errorText(err);input?.select();uiSound('error');
+    }finally{changing=button.disabled=false}
+  });
   const fmt=p=>Number.isFinite(p)?(100*p).toFixed(1)+'%':'—';
   const teams=()=>FactionRegistry.active().map(f=>f.id);
   const teamName=id=>FactionRegistry.active().find(f=>f.id===id)?.n||id;
   const when=iso=>new Date(iso).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const lab=(op,args={})=>{
     if(!permitted())throw Error('locked');
-    return call(op,{build,key:masterKey,...args}).catch(e=>{
-      if(e.status===403){lockLab();dialog.close();toast(errorText(e))}
+    const key=masterKey;
+    return call(op,{build,key,...args}).catch(e=>{
+      if(key===masterKey&&[401,403].includes(e.status)){endAccess();toast('연구소 접속이 닫혔어요. 설정에서 다시 열 수 있어요.')}
       throw e;
     });
   };
@@ -262,8 +306,25 @@
       testPatch(data);
     }catch(e){notice(errorText(e))}
   }
+  // Use the same live definitions as the books, never a hand-maintained list.
+  function rosterSummary(sim){
+    const host=$('labRoster'),skills=SkillCatalog.entries();
+    const active=skills.filter(s=>s.kind==='active').length;
+    host.textContent='BETA v'+build+'　·　'+teams().length+'세력　·　엘리트 '+UNITS.length+'기　·　액티브 '+active+'종　·　패시브 '+(skills.length-active)+'종';
+    for(const id of teams()){
+      const roster=FactionRegistry.roster(id),group=sim?.factions?.[id];
+      const box=document.createElement('div');
+      const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;box.append(el)};
+      add('strong',teamName(id)+' · '+roster.length+'기');
+      add('span','평균 출격 '+Math.round(roster.reduce((n,u)=>n+u.cost,0)/roster.length));
+      if(group?.n)add('span','AI '+group.win+'승 / '+group.n+'판');
+      $('labFactions').append(box);
+    }
+    $('labBasis').textContent=sim?.training?'학습 '+sim.training+'판 · 독립 검증 '+sim.n+'판 · 캠페인 AI 기준':'현재 빌드의 캠페인 AI 검증 자료를 불러오지 못했어요.';
+  }
+  const rosterBlock='<b id="labRoster"></b><div class="labGrid" id="labFactions"></div><small id="labBasis"></small>';
   function watch(data,current){
-    dialog.querySelector('article').innerHTML=`<div class="row"><b id="feedTitle">전투 기록 연결 중…</b><small id="updated"></small></div>
+    dialog.querySelector('article').innerHTML=`${rosterBlock}<div class="row"><b id="feedTitle">전투 기록 연결 중…</b><small id="updated"></small></div>
       <div class="scroll"><table><thead><tr><th>계정</th><th>작전</th><th>세력</th><th>라운드</th><th>결과</th><th>최근 수신</th><th>학습 동의</th></tr></thead><tbody id="liveRows"></tbody></table></div>
       <section><b>AI 대전 · 전술 자동 학습</b><p id="tacticalStats">학습 표본을 확인하고 있어요.</p>
       <p>매 대전 전 채굴·중앙 쟁탈·기지 압박·호위 비중을 초반, 중반, 후반으로 나눠 다시 학습합니다. 캠페인은 고정 난이도를 사용합니다.</p></section>
@@ -271,6 +332,7 @@
       <p>이 빌드의 연구소 경기와 학습에 동의한 완료 경기를 사용합니다. 연습·중도 이탈·무승부는 제외합니다. 사용자 검증은 5명부터 계정별로 분리합니다.</p>
       <div id="networkResult"></div><div class="row"><button class="primaryAction" id="fitModel">모델 학습 및 검증</button><small>연구용 · 실전 자동 적용 꺼짐</small></div></section>
       <p>전체 빌드 최근 80건 · 클라이언트 보고 기준 · 4초 간격 갱신</p><div class="hint" id="cloudHint" role="status"></div>`;
+    rosterSummary(data.sim);
     const result=r=>{
       $('networkResult').textContent=r?
         '학습 '+r.lab+'판 + 실전 '+r.human+'판　·　연구소 검증 '+(r.labTest?.count||0)+'판 '+fmt(r.labTest?.accuracy)+
@@ -312,17 +374,28 @@
   }
   function testPatch(data){
     const sim=data.sim;
-    dialog.querySelector('article').innerHTML=`<p id="simIntro"></p><div class="meters" id="simMeters"></div>
+    dialog.querySelector('article').innerHTML=`${rosterBlock}<p id="simIntro"></p><div class="meters" id="simMeters"></div>
       <p id="victories"></p>
+      <details><summary>세력별 상대 전적</summary><div id="labDuels"></div></details>
       <section><b>능력치 패치 비교</b>
+        <div class="row"><select id="labFaction" aria-label="세력"></select></div>
         <div class="row"><select id="labUnit" aria-label="엘리트"></select>
         <select id="labStat" aria-label="능력치"><option value="hp">체력</option><option value="atk">공격력</option></select>
         <select id="labAmount" aria-label="변경량"><option value="5">+5%</option><option value="10">+10%</option><option value="-5">−5%</option><option value="-10">−10%</option></select>
         <select id="labStage" aria-label="전장"></select><button id="runPair" class="primaryAction">대조 실험</button>
         <button id="stopPair" hidden>중단</button></div>
-        <p>같은 시드와 편성으로 진영을 교대합니다. 후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다.</p>
+        <p id="labAbilities"></p>
+        <p>나머지 세 세력과 같은 시드와 편성으로 진영을 교대합니다. 후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다.</p>
         <div id="patchSummary"></div><button id="savePatch" hidden>검증 후보 저장</button></section>
         <div class="hint" id="cloudHint" role="status"></div>`;
+    rosterSummary(sim);
+    for(const id of teams()){
+      const list=sim?.matchups?.[id];
+      if(!list)continue;
+      const line=document.createElement('p');
+      line.textContent=teamName(id)+' AI　'+teams().filter(t=>list[t]?.n).map(t=>teamName(t)+' 상대 '+list[t].win+'승/'+list[t].n+'판').join(' · ');
+      $('labDuels').append(line);
+    }
     $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 단계별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
     if(sim){
       sim.missions.forEach((r,i)=>{
@@ -332,10 +405,26 @@
       });
       $('victories').textContent='자원 '+sim.ore+'판 · 캐리어 '+sim.hull+'판 · 기타 '+(sim.n-sim.ore-sim.hull)+'판　/　고정 전술 봇 상대';
     }
-    for(const u of UNITS)$('labUnit').add(new Option(u.id+' '+u.name,u.id));
+    const fleet=$('labFaction'),units=$('labUnit');
+    fleet.add(new Option('전체 세력',''));
+    for(const id of teams())fleet.add(new Option(teamName(id),id));
+    function describe(){
+      const u=UNITS.find(u=>u.id===units.value);
+      const names=items=>items.map(s=>s.name).join(' · ');
+      $('labAbilities').textContent=teamName(u.faction)+' · '+u.role+' · 출격 '+u.cost+' · 체력 '+u.hp+' · 공격 '+u.atk+
+        ' · 방어 '+Math.round(u.defense*100)+'% · 속도 '+u.spd+' · 이동 '+u.mov+' · 사거리 '+u.rng+
+        '\n패시브　'+names(FieldAbilities.list(u))+'\n액티브　'+names(FieldAbilities.activeList(u));
+    }
+    function listUnits(){
+      units.replaceChildren();
+      for(const u of UNITS)if(!fleet.value||fleet.value===u.faction)units.add(new Option(u.id+' '+u.name,u.id));
+      describe();
+    }
+    listUnits();
+    fleet.addEventListener('change',listUnits);units.addEventListener('change',describe);
     for(let i=1;i<=SEASON_COUNT;i++)$('labStage').add(new Option(missionTitle(i),i));
     let worker,candidate;
-    const fields=['labUnit','labStat','labAmount','labStage'];
+    const fields=['labFaction','labUnit','labStat','labAmount','labStage'];
     const report=r=>{$('patchSummary').textContent=r.unit+' · '+(r.stat==='hp'?'체력':'공격력')+' '+r.old+' → '+r.value+'　/　'+missionTitle(r.stage)+'　/　기준 '+r.baseline+'승 → 후보 '+r.trial+'승 (각 '+r.games+'판 · 탐색용)'};
     if(data.patch)report(data.patch);
     function stop(){
@@ -343,7 +432,7 @@
       if($('runPair')){$('runPair').disabled=false;$('stopPair').hidden=true;fields.forEach(id=>$(id).disabled=false)}
     }
     closeView=()=>{view++;stop()};
-    fields.forEach(id=>$(id).onchange=()=>{$('savePatch').hidden=true;candidate=null});
+    fields.forEach(id=>$(id).onchange=()=>{$('savePatch').hidden=true;candidate=null;$('patchSummary').textContent=''});
     $('stopPair').onclick=()=>{stop();notice('중단했어요.')};
     $('runPair').onclick=()=>{
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;

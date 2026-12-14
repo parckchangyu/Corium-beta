@@ -66,9 +66,9 @@ export async function play(input,out){
   await build(input,out);
   await installBattle(out,false);
 }
-export async function seasonBeta(out){
+export async function seasonBeta(out,buildVersion=version){
   const meta=JSON.parse(await readFile(join(out,'three-build.json')));
-  if(meta.version!==version||meta.renderer!=='three')throw Error('Expected the 1.400 Three BETA');
+  if(meta.version!==buildVersion||meta.renderer!=='three')throw Error('Unexpected Three BETA build');
   await installBooks(out,meta,true);
   await installBattle(out,true);
 }
