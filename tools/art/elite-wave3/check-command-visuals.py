@@ -48,7 +48,7 @@ try:
   assert data["orders"]["moveLines"][0]["id"]==data["orders"]["attackLines"][0]["id"]=="U01"
   assert data["orders"]["attackLines"][0]["from"]=={"x":2,"y":4} and data["orders"]["attackLines"][0]["to"]=={"x":2,"y":3}
   assert len(data["art"]["ghosts"])==1
-  ghost=data["art"]["ghosts"][0];assert ghost["destination"]=={"x":2,"y":4} and ghost["opacity"]==.30 and ghost["visible"] and ghost["external"]
+  ghost=data["art"]["ghosts"][0];assert ghost["destination"]=={"x":2,"y":4} and ghost["opacity"]==.68 and ghost["visible"] and ghost["external"]
   assert ghost["signature"]==next(m["sha256"][:16] for m in manifest["models"] if m["id"]=="U01")
   assert len(data["art"]["selected"])==1 and data["art"]["selected"][0]["id"]=="U04" and data["art"]["selected"][0]["materialMeshes"]==0 and data["art"]["selected"][0]["outlineOnly"] and data["pixel"]["outlined"]==1
   assert len(data["actors"])==3,"Ghost must not enter the real actor map"

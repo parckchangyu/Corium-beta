@@ -1,0 +1,89 @@
+{
+  "scope": "beta",
+  "date": "2026-12-14",
+  "resolution": "1080p",
+  "format": "H.264, 24 fps, AAC",
+  "films": [
+    {
+      "key": "intro",
+      "provider": "Higgsfield",
+      "model": "Seedance 2.5",
+      "job": "9c092c02-aed1-4e8b-ab86-75e47b1d6afe",
+      "seconds": 4,
+      "credits": 64,
+      "prompt": "One four-second cinematic logo ident for the original sci-fi tactics game CORIUM. Transition from the empty dark navy start to EXACTLY the provided final vector emblem and CORIUM lettering centered. On the navy backdrop a thin bright chartreuse point of light traces precisely the angular silhouette of the triangular emblem from the last frame. Very restrained soft blue volumetric bloom, a handful of subtle floating motes and a gentle specular sweep reveal the exact flat ivory CORIUM wordmark from left to right. Crisp clean geometric identity. The entire logo should be fully legible and locked by 2.6s, perfectly still and identical to the last frame for the rest of the shot. Never distort the glyphs. No extra letters or other text, no subtitle, extra symbols or scenery, no lens flare explosion, no flashing. Locked camera, no zoom. Sound design: a compact airy magnetic charging sweep gently resolving into a single crystalline chime with a warm low impact when the emblem locks. Short clean decay to silence before cut. No voice or music.",
+      "sha256": "2f9111f4c8745e3a813011faf5a59b49e6b0efb1350b471ff473ab513df318cb",
+      "bytes": 686793,
+      "sourceSha256": "4b991f05f86c195b6d0832f18f3ebf114354874620b5b01efa982a9436fcfa51",
+      "source": "dist/territos/v17/shell.js (brand)",
+      "mixDB": -1
+    },
+    {
+      "key": "orbit",
+      "provider": "Higgsfield",
+      "model": "Seedance 2.5",
+      "job": "7399d60c-28a8-43f8-8f64-d5422a6ed69c",
+      "seconds": 6,
+      "credits": 96,
+      "prompt": "Use the provided exact first and last painting as a seamless 6 second living backdrop for a strategy game menu. Perfectly locked camera, no change of framing, angle or perspective, no zoom. Preserve every landmark, the detailed hand-painted sci-fi brushwork, palette, light direction, scale, and empty negative space. Create subtle local motion that can be seen on a phone. Motion cycles naturally and closes seamlessly, no crossfades, no freeze, no cuts or camera shake. Add no objects, people, interface, letters, titles or logos. Audio is a very quiet, natural, continuous stereo ambience designed to loop. No music, speech, beat, stingers, loud sounds or vocals. Orbital view of a gorgeous ocean planet. Wisps of high atmosphere drift gently rightward, soft silver sun glitter passing over water, dim pulses in the natural violet crystals and a faint shimmer along the curved blue limb. Keep the islands and planetary horizon immovable. Quiet deep spacious airy resonance of a spacecraft observation deck and a very soft current of circulating air.",
+      "sha256": "afa45c82aaf351c73825cac9365e8db62617df82093c4f5ab7914beec484dea2",
+      "bytes": 1191109,
+      "sourceSha256": "1a9c7c05ea6d4dc06a315e3b6472d34fc8c744a1c04d4ecbfac35af6f1525ce6",
+      "source": "dist/territos/v17/territos-orbit.webp",
+      "mixDB": 3
+    },
+    {
+      "key": "quay",
+      "provider": "Higgsfield",
+      "model": "Seedance 2.5",
+      "job": "d5638bfd-319e-498a-91a2-44f9c479f7cb",
+      "seconds": 6,
+      "credits": 96,
+      "prompt": "Use the provided exact first and last painting as a seamless 6 second living backdrop for a strategy game menu. Perfectly locked camera, no change of framing, angle or perspective, no zoom. Preserve every landmark, the detailed hand-painted sci-fi brushwork, palette, light direction, scale, and empty negative space. Create subtle local motion that can be seen on a phone. Motion cycles naturally and closes seamlessly, no crossfades, no freeze, no cuts or camera shake. Add no objects, people, interface, letters, titles or logos. Audio is a very quiet, natural, continuous stereo ambience designed to loop. No music, speech, beat, stingers, loud sounds or vocals. Coastal landing pier. Clear turquoise bay ripples in sunlight, tiny wavelets lap the front rocks and dissolve into white foam, reflective highlights sparkle under the fixed crane and clouds drift very slowly. Dock, boats, stone, gantry remain locked. Sound of sea lapping softly against pilings, faint open coastal breeze.",
+      "sha256": "7fd6bf541a2c30e71744ad7f7a8439b68274239ba571dffca2e0a1f54397cbd6",
+      "bytes": 1914806,
+      "sourceSha256": "de00b359b36cc55097c4e42508b05202f94ede348b0df99b8c7ade9284fdbac1",
+      "source": "dist/territos/v17/regions-v1350/quay.webp",
+      "mixDB": 3
+    },
+    {
+      "key": "quarry",
+      "provider": "Higgsfield",
+      "model": "Seedance 2.5",
+      "job": "24af3dc9-5c0c-4d6d-b273-7bda05afb923",
+      "seconds": 6,
+      "credits": 96,
+      "prompt": "Use the provided exact first and last painting as a seamless 6 second living backdrop for a strategy game menu. Perfectly locked camera, no change of framing, angle or perspective, no zoom. Preserve every landmark, the detailed hand-painted sci-fi brushwork, palette, light direction, scale, and empty negative space. Create subtle local motion that can be seen on a phone. Motion cycles naturally and closes seamlessly, no crossfades, no freeze, no cuts or camera shake. Add no objects, people, interface, letters, titles or logos. Audio is a very quiet, natural, continuous stereo ambience designed to loop. No music, speech, beat, stingers, loud sounds or vocals. Vast terraced quarry in orange dusk light. Gentle wind carries a fine drifting veil of gold rock dust between the terraces. Soft cloud edges roll slowly, a few glints pulse in existing purple minerals. Keep the bridge and cliffs immovable. Wind resonating low through a rocky canyon, fine grit in the distance.",
+      "sha256": "a222516e1e88f9eeabd6dfb3c31f0a84beb90a4e188a571f7ccc585d7d8e06a5",
+      "bytes": 1454026,
+      "sourceSha256": "7f785f97e6e764b9de8aac82501b25d64ae5aa43662ad6aa4ef7b6cb59fbd710",
+      "source": "dist/territos/v17/regions-v1350/quarry.webp",
+      "mixDB": 3
+    },
+    {
+      "key": "grove",
+      "provider": "CORIUM",
+      "source": "dist/territos/v17/regions-v1350/grove.webp",
+      "sound": "dist/assets/audio/ambience/sapwood-grove.wav",
+      "method": "Procedural animated light shafts, pollen trajectories, specular reflections and expanding water ripples, 144 frames. Original CORIUM ambience at -17 dB.",
+      "credits": 0,
+      "seconds": 6,
+      "sha256": "599e0cd658f9e8e3c7765a4e697824ba278435c98b8ebef916e2ac5df2ee1aa4",
+      "bytes": 1394117
+    },
+    {
+      "key": "core",
+      "provider": "Higgsfield",
+      "model": "Seedance 2.5",
+      "job": "436faabb-f6e0-405b-8320-9d6ddf2c553f",
+      "seconds": 6,
+      "credits": 96,
+      "prompt": "Use the provided exact first and last painting as a seamless 6 second living backdrop for a strategy game menu. Perfectly locked camera, no change of framing, angle or perspective, no zoom. Preserve every landmark, the detailed hand-painted sci-fi brushwork, palette, light direction, scale, and empty negative space. Create subtle local motion that can be seen on a phone. Motion cycles naturally and closes seamlessly, no crossfades, no freeze, no cuts or camera shake. Add no objects, people, interface, letters, titles or logos. Audio is a very quiet, natural, continuous stereo ambience designed to loop. No music, speech, beat, stingers, loud sounds or vocals. Deep volcanic planetary core basin. Molten cracks visibly flow and pulse in red and amber, a handful of dim cinders drift upward out of the caldera, subtle violet clouds curl around the central floating spire. Keep all stone spires, silhouette and chasm still. A soft distant geothermal rumble and a fine crackle of cooling stone, no eruption.",
+      "sha256": "070efb4d84912a8b93c87af53ca0069f1b46ed71622cbb94a8be1cd58408e350",
+      "bytes": 1387350,
+      "sourceSha256": "1f62ce2276d6ad6e5dddcc465e6e75a08eb2768e88790c10851d722164dbbe24",
+      "source": "dist/territos/v17/regions-v1350/core.webp",
+      "mixDB": -3
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Rig existing Artlist Tripo H3.1 exports for the season one review build.
+"""Rig existing Artlist and Higgsfield Tripo H3.1 exports for the season one review build.
 
 Usage: python3 rig.py path/to/U01.glb output/U01.glb
 The 15-joint coordinate convention, weight diffusion and base clips are
@@ -18,7 +18,9 @@ if args.source.resolve()==args.output.resolve():raise ValueError("Cannot replace
 src=args.source.read_bytes()
 digest=lambda b:hashlib.sha256(b).hexdigest()
 unit=args.source.stem
-profiles=json.loads(Path(__file__).with_name('fit.json').read_text())
+fitFile=Path(__file__).with_name('fit.json')
+if unit.startswith('M'):fitFile=Path(__file__).resolve().parents[2]/'monarch'/'fit.json'
+profiles=json.loads(fitFile.read_text())
 cfg=profiles[unit]
 assert digest(src)==cfg['sha256'], "Input differs from the fitted mesh"
 assert src[:4]==b'glTF' and len(src)==struct.unpack_from('<I',src,8)[0]

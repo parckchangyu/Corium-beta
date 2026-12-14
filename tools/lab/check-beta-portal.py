@@ -15,7 +15,7 @@ Thread(target=srv.serve_forever,daemon=True).start()
 address=f'http://127.0.0.1:{srv.server_port}/?portal'
 pin=str(uuid.uuid4().int%10000).zfill(4)
 assert not re.search(r"practiceCode'\).value!==", (root/'territos/v17/shell.js').read_text())
-accounts={};reports=[];errors=[];opened=[]
+accounts={'legacy':dict(name='legacy',id=str(uuid.uuid4()),revision=0,progress=None,learningAccepted=False)};reports=[];errors=[];opened=[]
 def api(route):
     req=route.request
     def reply(obj,status=200):
@@ -24,12 +24,19 @@ def api(route):
     data=req.post_data_json;op=data['op']
     if op in ['signup','login','refresh']:
         name=data.get('name',data.get('refresh'))
-        if op=='signup': accounts[name]=dict(name=name,id=str(uuid.uuid4()),revision=0,progress=None)
+        if op=='signup':
+            assert data.get('agreement')=='battle-ai-v1'
+            accounts[name]=dict(name=name,id=str(uuid.uuid4()),revision=0,progress=None,learningAccepted=True)
         if name not in accounts:return reply({'error':'auth'},401)
         return reply(dict(access=name,refresh=name,expires=3600))
     n=req.headers['authorization'].split()[1]
     a=accounts[n]
     if op=='account':return reply(a)
+    if op=='agree':
+        assert data['account']==a['id'] and data['agreement']=='battle-ai-v1'
+        a['learningAccepted']=True
+        return reply({'ok':True})
+    if op!='logout':assert a['learningAccepted']
     if op=='save':
         assert data['account']==a['id'] and 'master' not in data['progress']
         if data['revision']!=a['revision']:return reply({'error':'conflict'},409)
@@ -60,11 +67,38 @@ def device():
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('console',lambda m:print('console',m.text[:180],flush=True) if m.type=='error' else None)
     page.set_default_timeout(18000);page.goto(address,wait_until='domcontentloaded')
+    if 'pilot' not in accounts:
+        page.locator('#coriumBoot').wait_for()
+        assert not page.locator('#main').is_visible()
+        page.wait_for_timeout(430);screen(page,'opening')
+        page.locator('#skipBoot').click()
     page.locator('#betaCredentials').wait_for()
+    assert not page.locator('#researchConsent').count()
+    assert page.locator('.authScreen').bounding_box()['width']>=843
     return page
 def login(p,name,action):
+    if action=='signup':
+        p.locator('#switchAuth').click()
+        for width,height in [(568,320),(667,375),(844,390)]:
+            p.set_viewport_size({'width':width,'height':height})
+            screen(p,'signup-'+str(width))
+            assert p.evaluate("document.querySelector('.authScreen').scrollHeight<=innerHeight+1")
     p.locator('[name=login]').fill(name);p.locator('[name=password]').fill('offline-only')
-    p.locator('[value='+action+']').click()
+    button=p.locator('[value='+action+']')
+    if action=='signup':
+        box=p.locator('#researchConsent')
+        assert not box.is_checked() and not box.evaluate('el=>el.validity.valid')
+        button.click();assert name not in accounts
+        box.check()
+    button.click()
+    if name=='legacy':
+        p.locator('#agreeForm').wait_for()
+        assert not p.locator('#researchConsent').is_checked()
+        assert not p.locator('.accountLink').is_visible()
+        p.locator('#agreeForm button[type=submit]').click()
+        assert not accounts[name]['learningAccepted']
+        p.locator('#researchConsent').check()
+        p.locator('#agreeForm button[type=submit]').click()
     p.locator('.accountLink').wait_for()
     assert p.locator('.accountLink').inner_text()==name
     assert not p.get_by_text('AI 연구소',exact=True).first.is_visible()
@@ -128,7 +162,15 @@ with sync_playwright() as pw:
     assert 'masterKey' not in accounts['pilot']
     p.reload(wait_until='domcontentloaded');p.locator('.accountLink').wait_for()
     assert p.locator('.mastEnd .labLink:visible').count()==1
-    p.locator('.accountLink').click();p.locator('#stopSession').click()
+    p.evaluate("showMenu('settings')")
+    p.locator('#settingsLogout').click()
+    p.locator('#betaCredentials').wait_for()
+    login(p,'legacy','login')
+    p.reload(wait_until='domcontentloaded');p.locator('.accountLink').wait_for()
+    assert p.locator('.accountLink').inner_text()=='legacy'
+    p.locator('.accountLink').click()
+    assert not p.locator('#useData').count()
+    p.locator('#stopSession').click()
     p.locator('#betaCredentials').wait_for()
     login(p,'tester','signup');assert p.evaluate('stage')==1
     unlock(p);p.wait_for_timeout(600)
@@ -148,11 +190,11 @@ with sync_playwright() as pw:
     if p.locator('#cinemaSkip').is_visible():p.locator('#cinemaSkip').click()
     p.wait_for_timeout(2400)
     assert p.evaluate("state.rival.source==='lab'&&state.teams[0]!==state.teams[1]&&state.attempt.mode==='arena'")
-    assert reports and all(x['account']==accounts['tester']['id'] and 'sample' not in x for x in reports)
+    assert reports and all(x['account']==accounts['tester']['id'] and x['consent'] is True for x in reports)
     p.evaluate('async()=>{state.round=5;state.corium[0]=CFG.goal;await end()}')
     p.wait_for_timeout(2400)
     assert p.evaluate("profileData.rewardBook.xp===110&&profileData.credits===462&&Object.keys(profileData.rewardBook.first).length===0")
-    assert any(r['status']=='win' and r['summary']['mode']=='arena' and 'patterns' not in r['summary'] for r in reports)
+    assert any(r['status']=='win' and r['summary']['mode']=='arena' and 'patterns' in r['summary'] for r in reports)
     assert opened==['pilot','tester'],opened
     assert not errors,errors
     print('PASS: two devices, signup, auto login, revision conflict, account isolation, master access, game reports and simulation')

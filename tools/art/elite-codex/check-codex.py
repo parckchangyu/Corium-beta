@@ -28,15 +28,17 @@ try:
   page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("CoriumThree.state().loadState==='ready'")
   # On the home screen the navbar is intentionally hidden; use its visible shortcut.
   page.locator('.homeLinks [data-page="elites"]').click()
-  for uid in (sorted(expected_ids) if full else ["U04","U01","U13","U20","B01"]):
+  royals=manifest.get('monarch',[])
+  if royals:assert {m['id'] for m in royals}=={f'M{i:02d}' for i in range(1,21)}
+  for uid in (sorted(expected_ids)+[m['id'] for m in royals] if full else ["U04","U01","U13","U20","B01"]):
    page.locator(f'[data-elite="{uid}"]').click()
    stage=page.locator("#eliteExhibit");stage.wait_for()
    page.wait_for_function("document.querySelector('#eliteExhibit')?.dataset.modelState==='ready'",timeout=90000)
    assert stage.locator("canvas").count()==1
-   kind=stage.get_attribute("data-model-kind");expected=next((m for m in manifest["models"] if m["id"]==uid),None)
+   kind=stage.get_attribute("data-model-kind");expected=next((m for m in manifest["models"]+royals if m["id"]==uid),None)
    if expected:
     assert kind=="external" and stage.get_attribute("data-model-sha")==expected["sha256"]
-    assert identity["units"][uid]["modelSha256"]==expected["sha256"]
+    if uid in expected_ids:assert identity["units"][uid]["modelSha256"]==expected["sha256"]
    else:assert kind=="legacy"
    page.locator("[data-model-reset]").click()
    a=float(stage.get_attribute("data-yaw"))

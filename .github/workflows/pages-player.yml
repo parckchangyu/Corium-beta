@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           m="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           cp "$m" "$RUNNER_TEMP/actual-elite-glb-manifest.json"
-          jq '.models=[] | del(.troopers) | .style="miniature-3.5"' "$m" > "$m.tmp"
+          jq '.models=[] | del(.troopers,.monarch) | .style="miniature-3.5"' "$m" > "$m.tmp"
           mv "$m.tmp" "$m"
           carrier="$RUNNER_TEMP/three-player/assets/three/carrier-glb-manifest.json"
           cp "$carrier" "$RUNNER_TEMP/actual-carrier-glb-manifest.json"
@@ -127,7 +127,7 @@ jobs:
           path: ${{ runner.temp }}/u01-field-evidence
           if-no-files-found: ignore
           retention-days: 14
-      - name: Render 60 model identity pairs and verify dossiers and 63 motion sets
+      - name: Render 60 model identity pairs and verify dossiers and 83 motion sets
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/three-qa/bin/python" tools/art/elite-codex/render-identities.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/identity-evidence"
@@ -142,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: v1400-identity-and-carrier-evidence
+          name: v1401-identity-and-carrier-evidence
           path: |
             ${{ runner.temp }}/identity-evidence/
             ${{ runner.temp }}/carrier-evidence/
@@ -215,9 +215,9 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.401'
+          test "$(jq -r .version "$review/three-build.json")" = '1.402'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
-          jq -e '(.models|length)==60 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
+          jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
           "$RUNNER_TEMP/facing/bin/pip" install --disable-pip-version-check playwright==1.56.0
           "$RUNNER_TEMP/facing/bin/python" -m playwright install --with-deps chromium
@@ -257,16 +257,17 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.401'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.402'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
-          echo "b419fea427dd6e6cba18335799a084870131b33bf990c16922e6e022c09ac5f6  $manifest" | sha256sum -c -
-          jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.troopers|length)==3' "$manifest" >/dev/null
+          echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
+          jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null
           (
             cd "$RUNNER_TEMP/three-player/assets/three"
-            jq -r '(.models[],.troopers[]) | .sha256 + "  " + .file' "$manifest" | sha256sum -c -
+            jq -r '(.models[],.monarch[],.troopers[]) | .sha256 + "  " + .file' "$manifest" | sha256sum -c -
             jq -e '.passed and (.units|length)==60' elite-identity-manifest.json >/dev/null
           )
-          jq -e '.playableRoster==80 and .monarchArt=="2D" and .activeSkills==23 and .passiveSkills==24 and (.reviewOnly|not) and (.playtest|not)' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
+          jq -e '.playableRoster==80 and .monarchArt=="3D" and .activeSkills==23 and .passiveSkills==24 and (.reviewOnly|not) and (.playtest|not)' "$RUNNER_TEMP/three-player/three-build.json" >/dev/null
+          for clip in intro orbit quay quarry grove core; do test -s "$RUNNER_TEMP/three-player/corium-$clip.mp4"; done
           for id in $(seq -w 1 20); do test -s "$RUNNER_TEMP/three-player/territos/v17/portraits/M$id.webp"; done
           test ! -e "$RUNNER_TEMP/three-player/REVIEW_ONLY.txt"
           printf '%s  %s\n' '315f1816f239cadd23ed7f4fc12c10426d571f4b3f27566d1924e1f99232e4b0' "$RUNNER_TEMP/three-player/assets/three/carriers/union.glb" | sha256sum -c -
@@ -302,7 +303,7 @@ jobs:
                  curl -fsS --max-time 8 "$base/three-beta/?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-alias.html" &&
                  cmp -s "$RUNNER_TEMP/live-alias.html" "$RUNNER_TEMP/three-player/three-beta/index.html"; then
                 all_match=true
-                for unit in $(jq -r '(.models[],.troopers[]) | .id | select(. != "U01")' "$manifest"); do
+                for unit in $(jq -r '(.models[],.monarch[],.troopers[]) | .id | select(. != "U01")' "$manifest"); do
                   if ! curl -fsS --max-time 20 "$base/assets/three/elites/$unit.glb?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$unit.glb" || ! cmp -s "$RUNNER_TEMP/live-$unit.glb" "$RUNNER_TEMP/three-player/assets/three/elites/$unit.glb"; then
                     all_match=false
                     break
@@ -325,7 +326,7 @@ jobs:
                   done
                 done
                 if [ "$all_match" != true ]; then sleep 5; continue; fi
-                echo "### Live Three.js BETA: $base/ (80 playable elites, 60 elite and 3 crew GLBs, 20 Monarch tokens, 60 identity pairs, dossier and Union carrier verified)" >> "$GITHUB_STEP_SUMMARY"
+                echo "### Live Three.js BETA: $base/ (80 playable elites, 80 elite and 3 crew GLBs, 20 Monarch portraits, 60 identity pairs, dossier and Union carrier verified)" >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi

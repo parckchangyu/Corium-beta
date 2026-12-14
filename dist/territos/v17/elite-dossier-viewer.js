@@ -1,6 +1,6 @@
 // Elite dossier: actual field models, never a second character mesh.
 import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?v=roster4';
+import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?v=roster5';
 const root=new URL('../../assets/three/',import.meta.url);
 let current=null;
 const tau=2*Math.PI,initial=.32;
@@ -66,7 +66,7 @@ export async function mount(host,id){
  try{
   const res=await fetch(new URL('unit-art-v1313.json',root));if(!res.ok)throw Error('Catalog unavailable');
   const catalog=await res.json();
-  if(!catalog.units.some(u=>u.id===id)){
+  if(!catalog.units.some(u=>u.id===id)&&!catalog.monarch?.some(u=>u.id===id)){
     if(!v.closed){host.dataset.modelState='pending';status.textContent='모델 준비 중'}
     return;
   }

@@ -81,6 +81,7 @@ export async function integrate(read,write,local){
     event.currentTarget.dispatchEvent(new Event('beta-master',{bubbles:true}));
   };`);
     s=one(s,"'해제':'권한 부여'","'해제':'코드 확인'");
+    s=one(s,'  bindSettings();','  bindSettings();\n  globalThis.betaSessionRow?.();');
     s=span(s,'function launchCampaign(){','function deckScreen(){',await local('operations.js'));
     s=one(s,"  updateCreditReadout();\n  const musicButton",`  showLevel();
   updateCreditReadout();

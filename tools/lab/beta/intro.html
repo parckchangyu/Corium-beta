@@ -1,0 +1,66 @@
+<div id="coriumBoot" role="status" aria-label="코리움 로딩 중">
+  <div class="bootMark" aria-hidden="true"><svg viewBox="0 0 24 24">__EMBLEM__</svg><b>CORIUM</b></div>
+  <button type="button" id="openingSound" hidden>소리 켜기</button>
+  <button type="button" id="skipBoot">건너뛰기</button>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('coriumBoot'), skip=document.getElementById('skipBoot');
+  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal')){
+    root.remove();return;
+  }
+  const soundButton=document.getElementById('openingSound');
+  const less=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let returning=false;
+  try{const k='corium:beta:logout';returning=!!sessionStorage.getItem(k);sessionStorage.removeItem(k)}catch{}
+  // Start at first paint. Download game scripts and refresh the saved session in parallel.
+  window.coriumOpening=new Promise(done=>{
+    let timer,video,ended=false;
+    function finish(){
+      if(ended)return;ended=true;
+      clearTimeout(timer);
+      if(video){video.pause();video.remove()}
+      root.classList.remove('playing');root.classList.add('waiting');skip.hidden=soundButton.hidden=true;
+      done();
+    }
+    if(returning||less){finish();return}
+    skip.onclick=finish;
+    const audible=()=>{
+      if(!video||ended)return;
+      video.muted=false;
+      video.play().then(()=>{soundButton.hidden=true}).catch(()=>{
+        video.muted=true;video.play().catch(finish);
+      });
+    };
+    soundButton.onclick=audible;
+    // Keep soundtrack unlock events out of the lobby while the ident owns the screen.
+    for(const type of ['pointerdown','touchend','click','keydown']){
+      window.addEventListener(type,e=>{
+        if(!root.contains(e.target))return;
+        e.stopImmediatePropagation();
+        if(type==='click'||(type==='keydown'&&['Enter',' '].includes(e.key))){
+          if(e.target===skip)finish();
+          else if(!soundButton.hidden)audible();
+        }
+      },true);
+    }
+    const src='__INTRO__';
+    timer=setTimeout(finish,1900);
+    if(!src||navigator.connection?.saveData)return;
+    video=document.createElement('video');
+    video.muted=true;video.defaultMuted=true;video.playsInline=true;
+    video.setAttribute('aria-hidden','true');
+    video.onended=finish;
+    video.onplaying=()=>{
+      if(ended)return;
+      if(root.classList.contains('playing'))return;
+      soundButton.hidden=!video.muted;root.classList.add('playing');clearTimeout(timer);
+      timer=setTimeout(finish,4700);
+    };
+    video.onerror=()=>{if(root.classList.contains('playing'))finish()};
+    video.src=src;root.insertBefore(video,skip);
+    // Muted autoplay works on the first visit. Only an explicit tap turns on sound.
+    video.play().catch(()=>{});
+  });
+})();
+</script>

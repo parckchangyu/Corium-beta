@@ -1,10 +1,12 @@
-# CORIUM Three.js BETA v1.401
+# CORIUM Three.js BETA v1.402
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
 ## 플레이와 접근
 
-- 첫 화면에서 아이디와 비밀번호로 가입하거나 기존 계정으로 로그인한다. 같은 브라우저의 저장소가 유지되면 세션을 갱신한다. 로그아웃, 세션 만료, 브라우저 데이터 삭제, 별도 홈 화면 저장소에서는 다시 로그인할 수 있다.
+- 로고 영상 재생 중 세션을 확인한다. 첫 방문자는 아이디와 비밀번호로 가입하거나 기존 계정으로 로그인한다. 설정에서 로그아웃하면 바로 로그인 화면으로 돌아간다.
+- 가입 시 전투 기록의 AI 학습 이용에 직접 동의해야 한다. 기존 계정은 최초 접속 때 한 번 확인한다. 서버가 동의 버전과 시각을 Auth 앱 메타데이터에 저장하고 계정별로 검증한다. 과거 미동의 기록은 학습에서 제외한다.
+- 같은 브라우저의 저장소가 유지되면 세션을 갱신한다. 로그아웃, 세션 만료, 브라우저 데이터 삭제, 별도 홈 화면 저장소에서는 다시 로그인할 수 있다.
 - 진행도, 보유 엘리트, 성장, 편성, 크레딧과 환경설정을 계정별로 저장한다. 전투 도중 기기 전환으로 같은 전투를 재개하는 기능은 없다. 기기에 남은 기존 기록은 최초 복사 여부를 묻는다. 저장 버전이 다르면 현재 기록과 서버 기록 중 하나를 선택하고 다른 기록은 기기에 보존한다.
 - 미리 지정한 관리자 계정으로 로그인한 후 설정에서 마스터 코드를 입력하면 연습 모드와 두 연구소가 함께 열린다. 서버가 확인한 로그인 세션에만 유효하며 별도 시간제한은 없다. 같은 로그인에서 새로고침과 토큰 갱신은 허용한다. 해제, 로그아웃 또는 다른 로그인에서의 새 승인으로 이전 권한이 끝난다. 해제해도 관리자 계정 지정은 유지된다. 코드는 플레이어 번들에 넣지 않는다.
 - 일반 캠페인에서 전투 시작, 라운드 변경, 12초마다의 상태와 결과를 계정별로 전송한다. 최근 80건을 4초마다 조회한다. 45초 동안 새 보고가 없으면 연결 대기로 표시한다. 연습, 마스터 모드, 중도 이탈과 중복 결과는 학습에서 제외한다. 계정 화면에서 전투 기록을 지울 수 있다. 30일이 지난 기록은 후속 요청 중 정리한다.
@@ -63,7 +65,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.401 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.402 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 

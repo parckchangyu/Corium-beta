@@ -116,7 +116,7 @@ function royalSkill(c,age,paint){
     for(const d of [0,.17,.34])if(t>=d)pulse(point(x,y,.15),gold,(t-d)*1.55,1-t);
   }
 }
-export function render(src){
+export function render(src,meshes=false){
   src=one(src,'const fleet={','const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],');
   src=one(src,'const carrierStyles={',`const carrierStyles={
     monarch:{concept:'royal sky fortress',id:'MONARCH / 천공성채',pulse:2.8,key:0xffc05c,support:0xb29259,tech:['twin rails','crown bridge','gold beacon']},`);
@@ -128,7 +128,7 @@ export function render(src){
   ${royalSignals}
   ${royalSkill}
   function actorModel(u,faction){
-    if(faction==='monarch')return royalPiece(u);`);
+    if(faction==='monarch'${meshes?"&&!unitArt.hasModel?.(u.id)":""})return royalPiece(u);`);
   src=one(src,'row=unitArt.instantiate(u.id,u.side);','row=actorModel(u,u.faction);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);',
     'if(row.monarch)animateRoyal(i,row,u,time,exit);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');

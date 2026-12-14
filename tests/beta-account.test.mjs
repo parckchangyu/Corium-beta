@@ -11,6 +11,7 @@ test('BETA API binds identities, protects private feeds and refuses stale edits'
   const hash=s=>createHash('sha256').update(s).digest('hex');
   const admin={owner,pin_hash:hash('test-pin')};
   let serve,report,save,account;
+  const receipts={},agreement='battle-ai-v1';
   const Deno={env:{get:()=>''},serve:fn=>{serve=fn}};
   // Execute the dependency-free Edge entrypoint without a Deno runtime or any network.
   const source=await readFile(new URL('../supabase/functions/corium-beta/index.ts',import.meta.url),'utf8');
@@ -18,7 +19,11 @@ test('BETA API binds identities, protects private feeds and refuses stale edits'
     const data=opts.body&&JSON.parse(opts.body);
     if(path==='/auth/v1/user'){
       account=opts.headers.authorization==='Bearer '+other?friend:owner;
-      return Response.json({id:account});
+      return Response.json({id:account,app_metadata:receipts[account],user_metadata:{corium_beta_ai:{version:agreement}}});
+    }
+    if(path==='/auth/v1/admin/users/'+account&&opts.method==='PUT'){
+      receipts[account]=data.app_metadata;
+      return Response.json({id:account,app_metadata:data.app_metadata});
     }
     if(path.startsWith('/auth/v1/logout?'))return Response.json({});
     if(path.startsWith('/rest/v1/player_login_ids?user_id=eq.'+account))return Response.json([{login_id:account===owner?'alpha':'beta'}]);
@@ -42,6 +47,18 @@ test('BETA API binds identities, protects private feeds and refuses stale edits'
     return {status:r.status,...await r.json()};
   };
   assert.equal((await post('account',{},'')).status,401);
+  assert.equal((await post('signup')).error,'agreement');
+  assert.equal((await post('account')).learningAccepted,false);
+  assert.equal((await post('save')).status,403);
+  assert.equal((await post('policy')).status,403);
+  assert.equal((await post('report',{consent:true})).status,403);
+  assert.equal((await post('agree',{agreement,account:owner},other)).status,400);
+  assert.equal((await post('agree',{account:owner,agreement:'old'})).status,400);
+  assert.ok((await post('agree',{agreement,account:owner})).ok);
+  assert.ok(Date.parse(receipts[owner].corium_beta_ai.accepted_at));
+  assert.equal((await post('account')).learningAccepted,true);
+  assert.equal((await post('account',{},other)).learningAccepted,false);
+  assert.ok((await post('agree',{agreement,account:friend},other)).ok);
   const progress={stage:2,unlocked:2,credits:330,deck:['U01'],faction:'union',master:true};
   assert.equal((await post('save',{progress,account:owner,revision:0},other)).status,400);
   assert.equal((await post('save',{progress,account:owner,revision:0})).revision,1);
@@ -52,7 +69,9 @@ test('BETA API binds identities, protects private feeds and refuses stale edits'
   const item={id:randomUUID(),account:owner,build:'1.351',faction:'union',enemy:'black_comet',stage:2,round:4,seq:1,status:'win',
     summary:{deck:progress.deck,ore:[3500,3010],hull:[10,50],crew:[2,3],elites:[1,0]},sample:Array(11).fill(.5)};
   assert.equal((await post('report',item,other)).status,400);
-  assert.ok((await post('report',item)).stored);assert.equal(report.r.sample,undefined);
+  assert.equal((await post('report',item)).status,403);
+  assert.equal((await post('report',{...item,consent:false})).status,403);
+  assert.equal(report,undefined);
   assert.ok((await post('report',{...item,consent:true})).stored);assert.deepEqual(report.r.sample,item.sample);
   assert.equal((await post('open',{pin:'test-pin'},other)).status,403);
   assert.equal((await post('activity')).status,403);
