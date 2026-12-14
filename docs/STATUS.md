@@ -1,5 +1,15 @@
 # CORIUM v1.241 개발·검증 현황
 
+## 연출 브랜치 · v1.418 기준 18~20차 폴리싱
+
+`art/elite-choreography`에서 [공격 동작과 필살기 음량, 엘리트 퇴장](https://github.com/parckchangyu/Corium-beta/commit/8a59939161d299d7106aadb520d6d73a770e8373)을 다듬었다. [느린 공격의 자세 순서](https://github.com/parckchangyu/Corium-beta/commit/58aabf1fd7abae884e6d2d2f16ffa8ec4b2d3821)도 보정했다. 플레이 규칙, 모델 원본, 배포 버전은 유지했다.
+
+- 18차에서 공격의 준비와 회수에 강약을 줬다. 첫 검수에서 1초 간격으로 공격하면 첫 자세가 반복돼, 이전 타격에서 이어지는 반동과 다음 자세 선택을 분리했다.
+- 19차에서 필살기 직전 주변 타격음을 낮췄다. 스틸윙 한 장면에서 착탄 직전 0.10초와 직후 0.20초 사이의 음량 차이가 2.9dB에서 6.8dB로 커졌다.
+- 20차에서 마지막 타격에 이어 몸이 바닥에 닿을 때 세력별 파편과 착지음이 나오고 캐릭터와 그림자가 함께 사라지도록 했다.
+- 가로 667×308의 모의 터치에서 편대 접근과 명령 복귀 중의 조작, 64칸 선택 좌표와 기본 배율 복귀를 확인했다. [검수 장면과 측정 조건](ELITE_PERFORMANCE.md)에 비교 방법을 기록했다.
+- 로컬과 [브랜치 최종 검수](https://github.com/parckchangyu/Corium-beta/actions/runs/49403332011)에서 테스트 580개가 통과했다. Three.js 빌드와 엘리트 80종, 스킬 23종, 필살기 4종의 렌더링도 통과했다. 17차와 두 교전의 502프레임을 대조해 체력, 공격 횟수, 투사체 수, 페이즈 시간의 일치를 확인했다.
+
 ## 연출 브랜치 · v1.418 기준 17차 폴리싱
 
 연출 브랜치의 [카메라·공격 궤적·문구 배치](https://github.com/parckchangyu/Corium-beta/commit/2f4a0b1650f098a49b970f4825a4d2710f69917e)와 [스틸윙·일반 피격 강조 보정](https://github.com/parckchangyu/Corium-beta/commit/2ada49cf9a77cb260b626638b49de34f185acc82)을 합쳐 검수했다. BETA와 PUBLIC 배포, 전투 규칙 및 트루퍼 로직은 변경하지 않았다.
