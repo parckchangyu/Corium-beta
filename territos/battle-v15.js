@@ -363,10 +363,10 @@ function hasFieldOrder(cp){
   return Boolean(cp.commandComplete||cp.holdOrdered||cp.route.length||cp.order||cp.commands?.some(k=>k==='withdraw'||k.startsWith('skill/')));
 }
 function attackDistance(a,b){return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))}
-function attackCells(origin,range){
+function attackCells(origin,range,shooter=null){
   const cells=[],radius=Math.floor(range);
   for(let y=Math.max(0,origin.y-radius);y<=Math.min(7,origin.y+radius);y++)
-    for(let x=Math.max(0,origin.x-radius);x<=Math.min(7,origin.x+radius);x++)if(lineOfSight(origin,{x,y}))cells.push({x,y});
+    for(let x=Math.max(0,origin.x-radius);x<=Math.min(7,origin.x+radius);x++)if(lineOfSight(origin,{x,y},false,null,shooter))cells.push({x,y});
   return cells;
 }
 // Basic fire has its own footprint. Skills and area effects retain attackCells.
@@ -374,7 +374,7 @@ function basicAttackInRange(origin,target,range){
   const dx=Math.abs(origin.x-target.x),dy=Math.abs(origin.y-target.y);
   return Math.max(dx,dy)<=range&&(range<=2||dx===0||dy===0);
 }
-function basicAttackCells(origin,range){return attackCells(origin,range).filter(p=>basicAttackInRange(origin,p,range))}
+function basicAttackCells(origin,range,shooter=origin){return attackCells(origin,range,shooter).filter(p=>basicAttackInRange(origin,p,range))}
 // A selected guard command previews precisely its eight-way line-of-sight footprint.
 function guardPreview(cp){return !cp?.live||inHomeBerth(cp)?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
 // A single attack origin, derived only from orders committed before the attack slot.
@@ -382,11 +382,11 @@ function attackOrigin(cp){return plannedOrigin(cp,'attack')}
 function attackPreview(cp){
   const origin=attackOrigin(cp),range=FieldAbilities.stat(cp,'rng');
   if(inHomeBerth(cp,origin))return {origin,cells:[],rocks:[]};
-  return {origin,cells:basicAttackCells(origin,range),rocks:state.environment.rocks.filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,true))};
+  return {origin,cells:basicAttackCells(origin,range,cp),rocks:state.environment.rocks.filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,true,null,cp))};
 }
 function targetAlive(u){return u.id?u.live:u.hp>0}
 // Integer midpoint crossings keep sight symmetric, including exact corner ties.
-function lineOfSight(a,b,rockEndpoint=false,contact=null){
+function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.id?a:null,intended=null){
   const endpointValid=valid(b.x,b.y)||rockEndpoint&&RegionEnvironment.rockAt(b);
   if(!endpointValid&&!contact)return false;
   const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
@@ -400,7 +400,11 @@ function lineOfSight(a,b,rockEndpoint=false,contact=null){
       }
       x+=sx;y+=sy;ix++;iy++;
     }else if(cross<0){x+=sx;ix++}else{y+=sy;iy++}
-    if(blocked(x,y)&&!(rockEndpoint&&x===b.x&&y===b.y)){
+    // Both teams can screen a shot. Neither endpoint, a trooper, nor
+    // the shooter still standing at its pre-move location is a screen.
+    const end=x===b.x&&y===b.y;
+    if((blocked(x,y)&&!(rockEndpoint&&end))||
+       (!end&&shooter&&state.captains.some(u=>u.live&&u!==shooter&&u!==intended&&u.x===x&&u.y===y))){
       if(contact)Object.assign(contact,{x,y});return false;
     }
   }
@@ -420,7 +424,7 @@ function foeAt(cp,to){
 function carrierAim(cp,side,origin=attackOrigin(cp)){
   if(inHomeBerth(cp,origin))return null;
   const range=FieldAbilities.stat(cp,'rng');
-  return border(state.site[side]).filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p))
+  return border(state.site[side]).filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,false,null,cp))
     .sort((a,b)=>dist(origin,a)-dist(origin,b))[0];
 }
 function planHullAttack(cp){
@@ -437,7 +441,7 @@ function planAttack(cp,tile,target=null){
   if(!canPlan(cp)||target&&(target.foreman||!targetAlive(target)||target.side===cp.side))return false;
   const to=tilePosition(target||tile),origin=attackOrigin(cp);
   const rock=!target&&RegionEnvironment.rockAt(to);
-  if(inHomeBerth(cp,origin)||!basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))||!lineOfSight(origin,to,!!rock))return false;
+  if(inHomeBerth(cp,origin)||!basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))||!lineOfSight(origin,to,!!rock,null,cp))return false;
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'attack');
   if(rock){
@@ -625,7 +629,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(cp.faction==='monarch'&&path.length){
       // Prefer relay paths that end in a legal attack. Do not reward
       // pointless loops or stepping out into several fields of fire.
-      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u));
+      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u,false,null,cp));
       const inherited=path.some(p=>Succession.active(cp,p));
       if(arriving||mineDistance[key]>=0&&mineDistance[key]<mineDistance[cellKey(cp)])
         score+=(inherited?1.35:path.length>=2?.52:0)*(exposed>1?.25:1);
@@ -649,13 +653,13 @@ function orderEliteAI(cp,interdict=false,plan=null){
     let attack=null;
     if(opponents.length){
       const ordered=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id));
-      const foe=ordered.filter(e=>basicAttackInRange(at,e,range)&&lineOfSight(at,e)).sort((a,b)=>roleValue(b)-roleValue(a))[0]||ordered[0],gap=attackDistance(at,foe);
+      const foe=ordered.filter(e=>basicAttackInRange(at,e,range)&&lineOfSight(at,e,false,null,cp)).sort((a,b)=>roleValue(b)-roleValue(a))[0]||ordered[0],gap=attackDistance(at,foe);
       const steps=approach.get(foe)[key];
-      const reachable=basicAttackInRange(at,foe,range)&&lineOfSight(at,foe);
+      const reachable=basicAttackInRange(at,foe,range)&&lineOfSight(at,foe,false,null,cp);
       if(!reachable)score-=Math.max(1,steps<0?64:steps)*1.3;
       if(reachable){score+=8+gap*.12+roleValue(foe);attack={kind:'attack',target:foe}}
     }
-    const target=miners.filter(t=>basicAttackInRange(at,t,range)&&lineOfSight(at,t)).sort((a,b)=>b.carry-a.carry||roleValue(b)-roleValue(a)||a.hp-b.hp||a.lane-b.lane)[0];
+    const target=miners.filter(t=>basicAttackInRange(at,t,range)&&lineOfSight(at,t,false,null,cp)).sort((a,b)=>b.carry-a.carry||roleValue(b)-roleValue(a)||a.hp-b.hp||a.lane-b.lane)[0];
     if(target && (!attack || (interdict||strategy.cargo)&&target.carry)){
       score+=target.carry?4+(strategy.cargo||0):2;
       attack={kind:'suppress',to:{x:target.x,y:target.y}};
@@ -665,11 +669,11 @@ function orderEliteAI(cp,interdict=false,plan=null){
       if(hull){attack={kind:'carrier',to:hull};score+=!opponents.length||state.carrierHP[1-cp.side]<2*cp.atk?7:3}
     }
     if(!attack){
-      const rock=state.environment.rocks.find(p=>basicAttackInRange(at,p,range)&&lineOfSight(at,p,true)&&dist(at,p)<dist(at,{x:mine[0],y:mine[1]}));
+      const rock=state.environment.rocks.find(p=>basicAttackInRange(at,p,range)&&lineOfSight(at,p,true,null,cp)&&dist(at,p)<dist(at,{x:mine[0],y:mine[1]}));
       if(rock){attack={kind:'rock',to:tilePosition(rock)};score+=2}
     }
     if(!attack){
-      const face=faces.filter(v=>basicAttackInRange(at,v,range)&&lineOfSight(at,v)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
+      const face=faces.filter(v=>basicAttackInRange(at,v,range)&&lineOfSight(at,v,false,null,cp)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(face)attack={kind:'suppress',to:face};
     }
     if(score>best){best=score;chosen={path,attack}}
@@ -696,7 +700,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   if(target&&(shared||roll(23)<(plan?.profile.level===5 ? .08 : .22))&&level>=4){
     const forward=target.sx==null?null:{x:target.x+Math.sign(target.x-target.sx),y:target.y+Math.sign(target.y-target.sy)};
     const choices=[forward,...neighbors(target.x,target.y).sort((a,b)=>dist(a,cp)-dist(b,cp))];
-    const prediction=choices.find(t=>t&&dist(t,target)===1&&!foeAt(cp,t)&&basicAttackInRange(origin,t,range)&&lineOfSight(origin,t));
+    const prediction=choices.find(t=>t&&dist(t,target)===1&&!foeAt(cp,t)&&basicAttackInRange(origin,t,range)&&lineOfSight(origin,t,false,null,cp));
     if(prediction&&planAttack(cp,prediction))return;
   }
   planAttack(cp,aim);
@@ -1211,20 +1215,39 @@ function countMineWorkers(){
 function mineDestination(t){
   const cells=state.mineFaces[t.mine]||[];
   if(cells.length<2)return cells[0];
-  // Prefer a free or friendly face. Still approach a contested mine when
-  // both sides are held, so regular troopers can fight over the approach.
-  let best=null,score=Infinity;
+  const free=[];
+  let contested=null,approach=Infinity;
   for(const p of cells){
     if(!valid(p.x,p.y)||miningBlocked(t,p))continue;
     const key=cellKey(p),distance=oreDistance('face'+key,[p])[cellKey(t)];
     if(distance<0)continue;
-    const rival=rivalAtFace(t,p,true);
-    if(!rival&&(t.face===key||distance===0))return p;
-    const ahead=state.troops.filter(u=>u!==t&&u.side===t.side&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&u.face===key).length;
-    const cost=distance+ahead*4+(rival?256:0);
-    if(cost<score){score=cost;best=p}
+    if(rivalAtFace(t,p,true)){
+      // Regular crews may still contest a mine when neither face is free.
+      if(distance<approach){approach=distance;contested=p}
+      continue;
+    }
+    // A chosen route remains stable until blocked or the delivery ends.
+    if(t.face===key)return p;
+    free.push({p,key,distance,assigned:0});
   }
-  return best;
+  if(free.length<2)return free[0]?.p||contested;
+  // Reserve a seat for the whole round trip. Only workers actually mining
+  // affect extraction speed (mineTileFactor), never these route counts.
+  const [a,b]=free;
+  for(const u of state.troops){
+    if(u===t||u.hp<=0||u.side!==t.side||u.mine!==t.mine)continue;
+    const key=u.mode==='mining'?cellKey(u):u.face;
+    if(key===a.key)a.assigned++;
+    if(key===b.key)b.assigned++;
+  }
+  const current=free.find(f=>f.distance===0);
+  const nearer=a.distance<=b.distance?a:b;
+  if(a.assigned===b.assigned)return (current||nearer).p;
+  const [busy,spare]=a.assigned>b.assigned?[a,b]:[b,a];
+  // Fill the first group of three, then the other. From 3+3 onward send
+  // each additional trooper to the smaller group. Never interrupt a dig.
+  if(busy.assigned>=3)return spare.p;
+  return (current||busy).p;
 }
 function troopStep(t,dt,eliteHits,hits){
   if(t.hp<=0)return;
@@ -1255,7 +1278,7 @@ function troopStep(t,dt,eliteHits,hits){
     if(t.progress>=5){
       t.carry=coriumMineYield(t.mine);
   if(state.tacticalStats){const a=state.tacticalStats.sides[t.side];a.loads++;a.mined+=t.carry;}
-t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -1290,7 +1313,7 @@ t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.ela
         if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
         audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
       }
-      t.carry=0;t.mode='to';t.progress=0;
+      t.carry=0;t.mode='to';t.progress=0;t.face=null;
     }else if(miningCellAt(t)&&!miningBlocked(t,t)&&!rivalAtFace(t,t)){
       t.mode='mining';t.progress=0;
     }
@@ -1338,7 +1361,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
   shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter,result});
-  const impact=CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
+  const impact=result==='graze'?b:CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
 }
 function leaveBody(unit,source) {
   if(unit.fell)return;
@@ -1401,7 +1424,15 @@ function settleHits(hits){
         const receipt=damageReceipt(target);
         receipt.sacrifice=(receipt.sacrifice||0)+actual;
         if(hit.fullyRedirected)damageReceipt(hit.protecting).protected=true;
-      }else directLoss+=actual;
+      }else if(actual>0){
+        directLoss+=actual;
+        const receipt=damageReceipt(target);
+        const kind=hit.result==='predicted'&&target.id&&!hit.spread&&state.economy.tactics.predicted>1?'predicted':
+          hit.result==='intercept'||hit.result==='graze'?hit.result:'hit';
+        // Same-tick crossfire may contain several different outcomes.
+        const parts=receipt.parts??={};
+        parts[kind]=(parts[kind]||0)+actual;
+      }
       if(lost>0){RolePassives.confirmed(hit,actual);SeasonActives.confirmed(hit,actual)}
     }
     if(directLoss>0){
@@ -1484,8 +1515,8 @@ const roundAttackFactor=1;
 function attackCount(cp){return Math.max(1,Math.round(FieldAbilities.stat(cp,'spd')/10))}
 const volleyWindow=10;
 function volleyPower(cp,volleys){return FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys}
-const tacticalLabel={hit:'명중',predicted:'예측 적중',graze:'스침',evade:'완전 회피',miss:'빗나감',
-  outside:'사거리 이탈',blocked:'장애물 차단',intercept:'경계 타격',protected:'기지 보호'};
+const tacticalLabel={hit:'',predicted:'적중',graze:'스침',evade:'완전 회피',miss:'빗나감',
+  outside:'사거리 이탈',blocked:'공격 차단',intercept:'경계',protected:'기지 보호'};
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
   const to=order.to,range=FieldAbilities.stat(cp,'rng');
   if(!basicAttackInRange(cp,to,range))return {result:'outside'};
@@ -1496,34 +1527,35 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
   if(order.structure==='carrier'){
     return state.site[order.side]===order.site&&lineOfSight(cp,to)?{result:'structure',hull:order.side}:{result:'miss'};
   }
-  if(!lineOfSight(cp,to))return {result:'blocked'};
   const occupant=foeAt(cp,to);
+  const old=!occupant&&order.originalId&&state.captains.find(u=>u.id===order.originalId&&u.deployment===order.originalDeployment&&u.live&&u.side!==cp.side);
+  // A target stepping closer is itself eligible for a graze, never cover for another unit.
+  if(!lineOfSight(cp,to,false,null,cp,old))return {result:'blocked'};
   // A prediction critical rewards reading another elite's orders, never a crew itinerary.
   if(occupant)return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
-  const old=order.originalId&&state.captains.find(u=>u.id===order.originalId&&u.deployment===order.originalDeployment&&u.live&&u.side!==cp.side);
   if(!old)return {result:'miss'};
   if(dist(to,old)>=2){
     const reaches=state.economy.tactics.evade>0&&basicAttackInRange(cp,old,range)&&lineOfSight(cp,old);
     return {result:'evade',target:reaches?old:null};
   }
-  if(!basicAttackInRange(cp,old,range))return {result:'outside'};
+  if(!basicAttackInRange(cp,old,range))return {result:'evade'};
   if(!lineOfSight(cp,old))return {result:'blocked'};
   return {result:'graze',target:old};
 }
 function tacticalFeedback(cp,result,to){
-  // The persistent slot status identifies overwatch; an intercept does not
-  // need floating text. Damage receipts, weapon animation and metrics stay live.
-  if(result==='intercept'){cp.order.result=result;return}
-  if(cp.order.result!==result){
-    cp.feedback={at:state.elapsed,text:result==='predicted'&&state.economy.tactics.predicted>1?'예측 치명타':tacticalLabel[result],color:result==='predicted'?'#ffd151':result==='evade'?'#9fe7ff':'#ffe3a2'};
-    if(result==='blocked'){
-      const contact={};lineOfSight(cp,to,false,contact);
-      if(Number.isFinite(contact.x))vfx('blocked',contact.x,contact.y,cp.side);
-    }
-    if(result==='predicted')audio('predicted',to);
-    if(result==='predicted'||result==='miss'||result==='graze')vfx(result,to.x,to.y,cp.side);
-  }
+  if(cp.order.result===result)return;
   cp.order.result=result;
+  // Damage is labeled once on the recipient, after defense and mitigation.
+  if(result==='hit'||result==='intercept'||result==='graze'||result==='predicted'){
+    if(result==='predicted')audio('predicted',to);
+    if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
+    return;
+  }
+  if(result==='evade'||result==='miss'){
+    if(cp.order.zeroShown)return;
+    cp.order.zeroShown=true;
+  }
+  cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
 function roleImpact(source,target,power,hits,meta){
@@ -1549,6 +1581,9 @@ function orderedStrike(cp,outcome,to,hits,power){
     tacticalFeedback(cp,'protected',to);
     const row=state.tacticalStats?.units[cp.id];if(row)row.protected=(row.protected||0)+1;return;
   }
+  // Keep the original tile for prediction. Wind-up, impact and particles
+  // must converge on just the recipient's final tile on a graze.
+  if(result==='graze'&&target)to=tilePosition(target);
   tacticalFeedback(cp,result,to);
   const row=state.tacticalStats?.units[cp.id];
   if(row)row[result]=(row[result]||0)+1;
@@ -1651,7 +1686,7 @@ function engagement(hits,units=state.captains,localClock=null){
     if(remaining>.18)continue;
     RolePassives.pursuit(cp);
     if(cp.attackClosed)continue;
-    const aim=cp.pursuitAim?.to||order.to,outcome=resolveTile(cp);
+    const outcome=resolveTile(cp),aim=outcome.result==='graze'?outcome.target:cp.pursuitAim?.to||order.to;
     if(remaining>1e-8){
       if((outcome.target||outcome.result==='structure')&&!cp.windup)cp.windup={at:state.elapsed,duration:remaining,tx:aim.x,ty:aim.y};
       continue;
@@ -1682,7 +1717,7 @@ function attackCanContinue(cp){
   if(inHomeBerth(cp)||cp.attackClosed||cp.shotsFired>=cp.order.budget)return false;
   const aim=cp.pursuitAim?.to||cp.order.to,outcome=resolveTile(cp);
   if(outcome.result==='structure'||outcome.target&&!baseImmune(outcome.target))return true;
-  if(cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
+  if(outcome.result!=='blocked'&&cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
     RolePassives.pursuit(cp);if(!cp.attackClosed)return true;
   }
   if(outcome.result==='miss'&&!cp.order.structure){
@@ -1693,6 +1728,8 @@ function attackCanContinue(cp){
     if(cp.order.forecast)return true;
   }
   if(!cp.shotsFired){orderedStrike(cp,outcome,aim,[],0);cp.shotsFired++}
+  else tacticalFeedback(cp,outcome.result,aim);
+  cp.windup=null;
   cp.attackClosed=true;cp.order.remaining=0;return false;
 }
 // Complete a finite order and dispatch its successor on the same simulation tick.
@@ -2001,6 +2038,15 @@ function pixel(x,y){let r=c.getBoundingClientRect();return{x:x-r.left,y:y-r.top}
   if(typeof renderCaptain==='function')renderCaptain();
   updateSlots();uiSound('confirm');
 }
+function plannedUnitAt(x,y,tile){
+  if(state.phase!=='command'||selection?.mode||selectedTag||popup==='carrier')return null;
+  const owners=state.captains.filter(u=>u.live&&!u.side&&u.commands?.includes('move')&&u.route?.length);
+  for(const u of owners){
+    const end=u.route.at(-1);
+    if(end.x===tile.x&&end.y===tile.y)return u;
+  }
+  return globalThis.CoriumThree?.ghostHit?.(x,y,owners)||null;
+}
 function handleTap(x,y) {
   if (!state || LandscapeGate.blocked() || state.winner!==null || selectedTag) return;
   const env=viewEnv();
@@ -2016,8 +2062,12 @@ function handleTap(x,y) {
     if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction('유효한 스킬 대상을 선택하세요');else if(state.winner===null)finishTargeting(unit);
     return;
   }
-  if (!selection?.mode && !body && onCarrierHull(x,y)) { showCarrier(); return; }
   const tile=localPoint(x,y);
+  if(!body){
+    const ghost=plannedUnitAt(x,y,tile);
+    if(ghost){showCaptain(ghost);return}
+    if(!selection?.mode&&onCarrierHull(x,y)){showCarrier();return}
+  }
   if (popup==='carrier' && state.phase==='command') {
     for (let site=0;site<4;site++) {
       if (site===state.site[0] || site===state.site[1] || Math.abs(site-state.site[0])===2) continue;

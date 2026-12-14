@@ -23,11 +23,13 @@ function handToken(u,index){
       ${waiting?'<span class="redeployWait">다음 커맨드</span>':''}
     </button></div>`;
 }
-function tokenBack(u){
+function tokenBack(u,selected=null){
   const value=k=>u[k];
   const stats=[['체력',u.hp],['공격',Number(value('atk').toFixed(2))],['방어',Number((100*value('defense')).toFixed(2))+'%'],['사거리',value('rng')],['이동',value('mov')],['공속',displayAttackSpeed(value('spd'))]];
-  const marks=FieldAbilities.activeList(u).map(s=>`<button data-skill="${s.id}" aria-label="${s.name||s.id}">${icon(s.icon||'spark')}</button>`).join('');
-  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}<button data-skill="passive" aria-label="보유 패시브">${icon(FieldAbilities.list(u)[0]?.icon||'guard')}</button></div></div></div>`;
+  const mark=(s,key,kind)=>`<button data-skill="${key}" data-kind="${kind}" aria-pressed="${selected===key}" aria-label="${s.name||key}">${icon(s.icon||'spark')}</button>`;
+  const marks=FieldAbilities.activeList(u).map(s=>mark(s,s.id,'active')).join('')+
+    FieldAbilities.list(u).map(s=>mark(s,'passive-'+s.id,'passive')).join('');
+  return `<div class="tokenReverse" data-material="${u.faction}"><img alt="${FactionRegistry.get(u.faction).token} 뒷면" src="${tokenUrl(u,true)}"><div class="engraving"><b class="etchedID">${u.id}</b><div class="etchedStats">${stats.map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('')}</div><div class="skillMarks">${marks}</div></div></div>`;
 }
 function inspectToken(id,acquisition=null){
   let back=false;
@@ -43,10 +45,10 @@ function inspectToken(id,acquisition=null){
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
-    <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u):tokenFront(u)}</div>
+    <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u,skill):tokenFront(u)}</div>
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
     ${back&&!skill&&EliteStories[u.id]?`<p class="eliteStory">${EliteStories[u.id].map(line=>`<span>${line}</span>`).join('')}</p>`:''}
-    ${skill?`<div class="skillNote">${skill==='passive'?passiveRows(u):activeDescription(u,skill)}</div>`:''}
+    ${skill?`<div class="skillNote">${skill.startsWith('passive-')?passiveRows(u,skill.slice(8)):activeDescription(u,skill)}</div>`:''}
     ${seen?`<p class="found">${seen.duplicate?('중복 확보'+(seen.refund?' · ◇'+seen.refund+' 환급':'')):'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
     <button id="inspectClose" class="closeInspect" aria-label="${acquisition?'모집 결과 닫기':'상세 닫기'}">${icon('cancel')}</button></section>`;
@@ -414,8 +416,8 @@ function activeDescription(u,id){
   const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'시전 '+s.castTime+'초':''].filter(Boolean).join(' · ');
   return s?`<b>${s.name||s.id}</b><p>${s.description||''}</p>${detail?`<small>${detail}</small><br>`:''}<small>${s.category||'액티브'} · 사거리 ${s.range??0} · ${s.radius?'주변 '+s.radius+'칸':'단일'} · ${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
-function passiveRows(u){
-  return FieldAbilities.list(u).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b><small class="passiveLayer">${{faction:'세력',role:'병과',personal:'개인'}[p.scope]}</small> ${p.name}</b><p>${p.describe(FieldAbilities.settings(u),u)}</p></div></div>`).join('');
+function passiveRows(u,passiveId=null){
+  return FieldAbilities.list(u).filter(p=>!passiveId||p.id===passiveId).map(p=>`<div class="passiveRow">${icon(p.icon)}<div><b><small class="passiveLayer">${{faction:'세력',role:'병과',personal:'개인'}[p.scope]}</small> ${p.name}</b><p>${p.describe(FieldAbilities.settings(u),u)}</p></div></div>`).join('');
 }
 function closeEliteInfo(){
   $('elitePopover')?.remove();

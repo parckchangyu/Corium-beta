@@ -1,7 +1,7 @@
 {
-  "source": "390d09fcaffbae45f42bfa7e006ded9948031601",
+  "source": "bf8fce9a0a288a4cd2b9ca4c76b061c32b5fccad",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.405",
+  "version": "1.406",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -229,7 +229,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "6fb152b52edf8c446b175c75c8e55b845f3e1ef88283b9790801311f91e37e4c",
+    "manifestHash": "1943fb343f907bc5aa3f61b947028fb3ac96c75717f756fb4e787b5c8fb3e833",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",
@@ -240,5 +240,5 @@
     ],
     "unchangedModels": 60
   },
-  "eliteIdentityManifestHash": "f3bc029c1728385b3ccd80a88bfacb76433565236231a0f16340fda4a4cd1034"
+  "eliteIdentityManifestHash": "cb84a11ceeb1f4a246baf63337c6ed627a03f065929aa2c3bb8a08d13e9137c5"
 }

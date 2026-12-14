@@ -194,7 +194,7 @@ const TerritosWorld = (() => {
   function returnToken(g,e,u,now){
     const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
-    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1322';returnedTokens.set(u.id,im)}
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1406';returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;
     const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
     const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
@@ -752,6 +752,7 @@ const TerritosWorld = (() => {
     }
     return routes;
   }
+  const damageColors={hit:'#FFFFFF',intercept:'#65D9FF',graze:'#FFE066',predicted:'#FF5252'};
   let commandVisualReport=null;
   function outcomeArt(g,e){
     const reel=e.sequence;if(reel?.kind!=='result'||e.reduced)return;
@@ -898,7 +899,9 @@ const TerritosWorld = (() => {
         }
         const target=cp.order?.kind==='attack'?cp.order.to:null;
         if(!target)continue;
-        const from=attackOrigin(cp),a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
+        const from=attackOrigin(cp);
+        if(!lineOfSight(from,target,cp.order.structure==='rock',null,cp))continue;
+        const a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
         commandVisualReport.attackLines.push({id:cp.id,side:cp.side,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},focused});
         g.save();g.strokeStyle='#ffac83';g.globalAlpha=focused?.96:.62;g.setLineDash([4*s,3*s]);g.lineWidth=Math.max(1,1.45*s);
         g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.restore();
@@ -908,7 +911,13 @@ const TerritosWorld = (() => {
       g.save();g.lineWidth=Math.max(1.2,1.8*s);g.strokeStyle='#ffd09c';
       for(const u of current.captains){
         if(u.side||!u.live||u.order?.kind!=='attack'||!u.order.to||u.attackClosed&&current.phase==='action')continue;
-        const aim=u.pursuitAim?.to||u.order.to,p=e.gridPoint(aim.x,aim.y),r=6*s;
+        let aim=u.pursuitAim?.to||u.order.to;
+        if(current.phase==='action'&&currentCommand(u)==='attack'){
+          const outcome=resolveTile(u);
+          if(outcome.result==='graze')aim=outcome.target;
+          if(outcome.result==='blocked'||outcome.result==='evade')continue;
+        }else if(!lineOfSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
+        const p=e.gridPoint(aim.x,aim.y),r=6*s;
         g.beginPath();g.ellipse(p.x,p.y,r,r*.54,0,0,Math.PI*2);
         for(const sign of [-1,1]){
           g.moveTo(p.x+sign*r*.7,p.y);g.lineTo(p.x+sign*r*1.5,p.y);
@@ -946,14 +955,18 @@ const TerritosWorld = (() => {
         const emphasis=hit.critical&&!e.reduced?1+.14*Math.max(0,1-age/.17):1;
         const size=hit.critical?Math.max(14,16*s)*emphasis:Math.max(11,(unit.id?14:11)*s);
         g.font='bold '+size+'px system-ui';g.lineWidth=3;g.lineJoin='round';
-        function drawLoss(amount,prefix='',critical=false){
+        function drawLoss(amount,prefix='',ink='#FFFFFF'){
           const text=prefix+(amount>0?'-'+Math.max(1,Math.round(amount)):'0');
-          g.strokeStyle=critical?'#401e0b':amount>0?'#310d17':'#102637';
-          g.fillStyle=critical?'#ffdf66':amount>0?'#ff686d':'#d0ebf6';
+          g.strokeStyle='#08131e';g.fillStyle=ink;
           g.strokeText(text,x,y);g.fillText(text,x,y);y-=size+2;
         }
         if(hit.sacrifice!=null)drawLoss(hit.sacrifice,'희생 ');
-        if(hit.amount>0)drawLoss(hit.amount,hit.critical?'✦ ':'',hit.critical);
+        let other=hit.amount;
+        for(const [kind,amount] of Object.entries(hit.parts||{})){
+          drawLoss(amount,tacticalLabel[kind]?tacticalLabel[kind]+' ':'',damageColors[kind]);
+          other-=amount;
+        }
+        if(other>1e-7)drawLoss(other);
         if(hit.protected)drawLoss(0);
         g.restore();
       }

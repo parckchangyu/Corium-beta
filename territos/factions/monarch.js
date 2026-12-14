@@ -3,7 +3,7 @@ FactionRegistry.register({
   id:'monarch',n:'모나크',english:'Monarch',lore:'테리토스 외부에서 온 자율 지능 기계 기사단',
   archive:['왕실의 기사들은 기체가 바뀌어도 이름과 기동 기록을 물려받는다. 천공성채에서 출격한 시종은 코리움을 운반한다.','선봉의 이동을 기억해 후속 기사가 한발 앞서 진입한다. 길목이 막히면 교대가 끊어진다.'],
   color:'#e3cea0',obj:'왕관',kind:'crown',token:'왕실 문장',active:true,released:true,recruitable:true,
-  carrier:{art:'monarch'},trooper:{art:'monarch'},visuals:{rig:'M',heights:MonarchRoster.map(()=>49),back:'monarch-back.svg',hull:'monarch-hulls.webp'},
+  carrier:{art:'monarch'},trooper:{art:'monarch'},visuals:{rig:'M',heights:MonarchRoster.map(()=>49),back:'monarch-back.webp',hull:'monarch-hulls.webp'},
   audio:{flip:'metal',passive:'succession'},passives:['succession'],ai:{},balance:{stride:10,inherit:20},elites:MonarchRoster.map(u=>u.id)
 });
 // The catalog preview adds Monarch here. The BETA adapter registers it as a playable faction.
