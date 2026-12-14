@@ -1,0 +1,34 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>적철 채석장 · 전장 진입</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#120f14;color:#eedfd3;font:14px system-ui;text-align:center}main{margin:auto;max-width:min(100vw,calc((100dvh - 110px)*1.77778))}header,footer{display:flex;align-items:center;justify-content:space-between;padding:10px 5px;gap:6px;flex-wrap:wrap}b{font-size:16px}small{color:#d59065;letter-spacing:2px}canvas{display:block;width:100%;aspect-ratio:16/9}button{font:inherit;border:none;background:#312831;color:inherit;border-radius:7px;padding:8px 12px;cursor:pointer}button:first-child,button[aria-pressed=true]{background:#ebad77;color:#231522}output{font:13px monospace;color:#ffcca5;margin-left:auto}@media(orientation:portrait){main{max-width:100vw;margin-top:12vh}button{font-size:12px;padding:7px}}</style>
+<main><header><b>적철 채석장</b><small>CORIUM　 /　02 – 01</small></header>
+<canvas id="screen1" width="1280" height="720"></canvas><footer><button id="play">다시 진입</button><button id="skip">전투 시점</button><button id="grid" aria-pressed="false">격자</button><button id="stop">일시정지</button><output id="stats"></output></footer></main>
+<script>
+CAMERA_JS
+WIND_JS
+const ctx=screen1.getContext('2d'),bg=new Image(),fg=new Image()
+bg.src='RANGE_IMG';fg.src='MESA_IMG'
+let time=0,paused=false,lines=false,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+function draw(t){
+ const w=screen1.width,h=screen1.height,p=view(w,h,t,reduced),{x,y,k,zoom}=p
+ ctx.fillStyle='#79606a';ctx.fillRect(0,0,w,h)
+ ctx.drawImage(bg,x-k*16,y-k*10.5,32*k,21*k)
+ valleyWind(ctx,t,p,reduced)
+ ctx.drawImage(fg,x-k*12,y-k*8.5,24*k,17*k)
+ cliffDust(ctx,t,p,reduced)
+ if(lines){
+  const point=(a,b)=>[x+(a-b)*k/Math.SQRT2,y+(a+b)*k*23/42/Math.SQRT2]
+  ctx.strokeStyle='#fff3d590';ctx.lineWidth=1.35;ctx.beginPath()
+  for(let j=-4;j<=4;j++){ctx.moveTo(...point(j,-4));ctx.lineTo(...point(j,4));ctx.moveTo(...point(-4,j));ctx.lineTo(...point(4,j))}ctx.stroke()
+ }
+ stats.textContent=zoom.toFixed(2)+'× · '+Math.round(k*Math.SQRT2*8)+' px'
+}
+let last=0
+function tick(now){if(!paused&&!reduced){time+=Math.min(.08,(now-last)/1000);draw(time)}last=now;requestAnimationFrame(tick)}
+function pause(v){paused=v;stopBtn.textContent=v?'재생':'일시정지'}
+const stopBtn=document.getElementById('stop')
+play.onclick=()=>{time=0;reduced=false;pause(false)}
+skip.onclick=()=>{time=2.35;draw(time)}
+grid.onclick=()=>{lines=!lines;grid.setAttribute('aria-pressed',lines);draw(time)}
+stopBtn.onclick=()=>{if(reduced){time=2.35;reduced=false;pause(false)}else pause(!paused)}
+Promise.all([bg.decode(),fg.decode()]).then(()=>{last=performance.now();draw(0);window.ready=true;if(reduced)pause(true);requestAnimationFrame(tick)})
+</script></html>
