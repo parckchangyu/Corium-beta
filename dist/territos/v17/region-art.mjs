@@ -6,21 +6,41 @@ const tau=Math.PI*2,clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const turn=n=>((n%4)+4)%4;
 const index=stage=>Math.floor((stage-1)/5);
+// Weathered joins dip below the moss. Coordinates use the centred board frame.
+// Blender reads this same profile for the reference projection. Leave all
+// landing approaches and the centres of the 64 cells at their authored datum.
+export function groveProfile(x,z){
+  const a=Math.abs(x-Math.round(x)), b=Math.abs(z-Math.round(z));
+  const margin=ease((3.5-Math.max(Math.abs(x),Math.abs(z)))/.45);
+  const wear=.57+.22*Math.sin(2.7*x+1.65*z)+.16*Math.cos(3.12*z-1.6*x)+.1*Math.sin(9.7*x-7.3*z);
+  const corner=ease((.35-a-b)/.28);
+  const edge=ease(1-Math.min(a,b)/(.17+.07*wear));
+  const hollow=(.48+wear)*edge+.65*corner;
+  return {hollow,drop:margin*hollow};
+}
+
 const fields=new Map();
 export function surface(stage){
   if(fields.has(stage))return fields.get(stage);
   const table=TerrainRelief.visualSurface(stage);
   const tileHeight=(x,y)=>table.tileHeight(x,y)-table.base;
+  const grove=index(stage)===2;
   function sample(x,y){
     if(x<=0||y<=0||x>=7||y>=7)return 0;
     const i=Math.floor(x),j=Math.floor(y),a=ease((x-i-.13)/.74),b=ease((y-j-.13)/.74);
-    return (1-b)*((1-a)*tileHeight(i,j)+a*tileHeight(i+1,j))+b*((1-a)*tileHeight(i,j+1)+a*tileHeight(i+1,j+1));
+    const bed=(1-b)*((1-a)*tileHeight(i,j)+a*tileHeight(i+1,j))+b*((1-a)*tileHeight(i,j+1)+a*tileHeight(i+1,j+1));
+    return grove?bed-groveProfile(x-3.5,y-3.5).drop:bed;
   }
+  // Cache the sculpted grid once per stage. Walking samples only blend
+  // adjacent vertices, so the wear functions never run in the frame loop.
+  const sculpt=grove?Float64Array.from({length:85*85},(_,k)=>sample(k%85/12,Math.floor(k/85)/12)):null;
   // Interpolate the same triangles the GPU rasterizes, including on slopes.
   function height(x,y){
     if(x<=0||y<=0||x>=7||y>=7)return 0;
-    const i=Math.floor(x*12)/12,j=Math.floor(y*12)/12,d=1/12,u=(x-i)*12,v=(y-j)*12;
-    const a=sample(i,j),b=sample(i+d,j),c=sample(i,j+d),f=sample(i+d,j+d);
+    const col=Math.floor(x*12),row=Math.floor(y*12),i=col/12,j=row/12,d=1/12,u=(x-i)*12,v=(y-j)*12;
+    const k=row*85+col;
+    const a=sculpt?sculpt[k]:sample(i,j),b=sculpt?sculpt[k+1]:sample(i+d,j);
+    const c=sculpt?sculpt[k+85]:sample(i,j+d),f=sculpt?sculpt[k+86]:sample(i+d,j+d);
     return u+v<=1?a+u*(b-a)+v*(c-a):f+(1-u)*(c-f)+(1-v)*(b-f);
   }
   const levels=table.levels.map(h=>h-table.base);
@@ -64,10 +84,66 @@ const vertexShader=`
   void main(){
     #include <begin_vertex>
     uvA=viewUV(axisA);uvB=viewUV(axisB);land=position.xz;
-    grade=clamp(dot(normal.xz,vec2(-.43,.37)), -.105,.105);
+    #if REGION == 2
+      // Grazing light catches the high side of a seam, with cooler hollows.
+      float heightLight=clamp(position.y*.96,-.15,.19);
+      grade=clamp(dot(normal.xz,vec2(-1.07,-.72))+heightLight,-.46,.48)
+        * (1.-smoothstep(3.75,4.65,max(abs(land.x),abs(land.y))));
+    #else
+      grade=clamp(dot(normal.xz,vec2(-.43,.37)), -.105,.105);
+    #endif
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   }`;
 const fragmentShader=`
+  #if REGION == 2
+    uniform vec3 deposits[3];
+    // Bevels use world space, so a turn never moves a chipped edge. The
+    // geometric dip supplies depth, this adds the much finer exposed rock.
+    float seed(vec2 p) {
+      vec3 f=fract(p.xyx*vec3(.1031,.1030,.0973));
+      f+=dot(f,f.yzx+33.33);
+      return fract((f.x+f.y)*f.z);
+    }
+    float broken(vec2 p){
+      vec2 i=floor(p),f=fract(p);
+      return mix(mix(seed(i),seed(i+vec2(1,0)),f.x),
+                 mix(seed(i+vec2(0,1)),seed(i+vec2(1)),f.x),f.y);
+    }
+    vec3 groveStone(vec3 c,vec2 p,float r){
+      if(r>4.2)return c;
+      float broad=broken(p*2.4);
+      float chip=broken(p*9.1);
+      float grit=broken(p*26.7);
+      float weather=.48*broad+.34*chip+.18*grit;
+      vec2 q=fract(p)-.5;
+      vec2 edge=.5-abs(q);
+      float corner=seed(floor(p)+sign(q)*.28);
+      float cut=.027+.122*corner;
+      float nearest=min(edge.x,edge.y);
+      float diagonal=(edge.x+edge.y-cut)*.707;
+      float d=min(nearest,diagonal)+.135*(weather-.50);
+      float aa=clamp(fwidth(d)*.55,.005,.028);
+      vec2 dir=(diagonal<nearest?vec2(.707):edge.x<edge.y?vec2(1.,0.):vec2(0.,1.))*sign(q);
+      float key=dot(dir,vec2(-.37,-.93));
+      float width=.048+.048*weather-.029*key;
+      float stone=smoothstep(-aa,aa,d);
+      float top=smoothstep(width-aa,width+aa,d);
+
+      float lip=1.-smoothstep(.005,.017+aa,abs(d-width-.006));
+      float expose=smoothstep(.24,.67,.54*broad+.32*chip+.14*corner);
+      float weight=(1.-smoothstep(3.62,4.15,r+.19*(broad-.5)))*(.23+.67*expose);
+      vec3 side=c*(.79+.67*key)*vec3(.94,.96,1.07);
+      vec3 face=c*(1.+.095*(chip-.5)+.08*(grit-.5));
+      vec3 layer=mix(side,face,top);
+      layer+=c*vec3(.73,.72,.50)*lip*(.86+.24*key);
+      layer=mix(c*vec3(.34,.45,.58),layer,stone);
+      vec3 floorColor=mix(c,layer,weight);
+      // Low patches of soft growth cross the low side of the stones.
+      float moss=smoothstep(.44,.67,.52*broad+.31*chip+.17*grit);
+      float growth=moss*(1.-smoothstep(.02,.22,nearest))*smoothstep(.005,.042,c.g-c.b);
+      return mix(floorColor,c*vec3(.91,1.09,.88),.68*growth);
+    }
+  #endif
   uniform sampler2D viewA,viewB;
   uniform vec4 atlasA,atlasB;
   vec2 tileUV(vec2 p,vec4 tile){
@@ -92,6 +168,16 @@ const fragmentShader=`
       float gust=smoothstep(.32,1.,wind)*(.5+.5*sin(land.y*1.8-t*.36));
       c=mix(c,vec3(1.,.56,.30),rim*(.025+.115*gust));
     #elif REGION == 2
+      c=groveStone(c,land,r);
+      // Short reflected light on the stone under the actual ore. No fixed
+      // mine locations in the diffuse plates, including during an ebb.
+      float spill=0.;
+      for(int j=0;j<3;j++){
+        vec2 delta=land-deposits[j].xy;
+        float falloff=max(0.,1.-dot(delta,delta)*(j==0?1.06:1.86));
+        spill+=deposits[j].z*falloff*falloff;
+      }
+      c+=vec3(.079,.009,.154)*spill;
       float sway=sin(2.1*land.x+1.7*land.y+.95*sin(t*.87+land.y));
       float shaft=smoothstep(.5,1.,sway)*(.5+.5*sin(t*.55+land.x));
       c*=.997+shaft*(.05+rim*.16);
@@ -120,6 +206,7 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
   },undefined,()=>{});
   const u={atlasA:{value:new T.Vector4()},atlasB:{value:new T.Vector4()},viewA:{value:null},viewB:{value:null},axisA:{value:new T.Vector2()},axisB:{value:new T.Vector2()},
     blend:{value:0},t:{value:0},base:{value:new T.Color(style.soil)},loaded:{value:0}};
+  if(id===2)u.deposits={value:Array.from({length:3},()=>new T.Vector3())};
   const m=new T.ShaderMaterial({uniforms:u,defines:{REGION:id},vertexShader,fragmentShader,toneMapped:false});
   const geo=terrainGeometry(T,e.stage);
   const mesh=ownMesh(i.ground,geo,markMineFloor(i,m));mesh.name='S1 '+key+' / ground';
@@ -165,6 +252,13 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
     bind(u.viewB,u.axisB,u.atlasB,mixViews?b:near);
     u.loaded.value=shown>=0?1:0;u.blend.value=mixViews?w:0;
     u.t.value=e.reduced?0:time;
+    if(id===2){
+      for(let j=0;j<3;j++){
+        const ore=e.state?.mines?.[j],active=e.state?.environment?.current===j;
+        const power=(j===0?.86:.57)+(active?.31:0);
+        u.deposits.value[j].set((ore?.[0]??0)-3.5,(ore?.[1]??0)-3.5,ore?power:0);
+      }
+    }
     haze.visible=!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false;
     haze.material.uniforms.t.value=u.t.value;
     haze.material.uniforms.density.value=Math.min(i.ratio*e.scale,2.4);

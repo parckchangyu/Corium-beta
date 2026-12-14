@@ -15,6 +15,9 @@ for ob in s.objects:
         for p in ob.data.vertices:
             x,y,z=p.co
             glow.data[p.index].value*=max(0,min(1,(max(abs(x),abs(y))-3.65)/.55))
+if key=='grove':
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name('grove-floor.py')))
 if key=='quarry':
     # Continue the ravine beyond the authored range in launch framing.
     verts=[];faces=[]

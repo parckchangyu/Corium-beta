@@ -82,3 +82,24 @@ test('Falling rock respects the .32s landing and reduced motion, damage changes 
     assert.equal(list.length,age<0||age>=1.2?0:age<.32?1:11);
   }
 });
+
+test('Grove joints follow one continuous mesh with level approaches in every stage',()=>{
+  for(let stage=11;stage<=15;stage++){
+    const {height,tileHeight}=surface(stage);
+    const grid=Array.from({length:97},(_,j)=>Array.from({length:97},(_,i)=>height(i/12-.5,j/12-.5)));
+    for(let i=0;i<=96;i++)for(let j=0;j<=96;j++){
+      if(Math.min(i,j,96-i,96-j)<=6)assert.equal(grid[j][i],0);
+      if(!i||!j)continue;
+      const a=grid[j-1][i-1],b=grid[j-1][i],c=grid[j][i-1],d=grid[j][i];
+      assert.ok(Math.hypot(b-a,c-a)*12<Math.SQRT2*23);
+      assert.ok(Math.hypot(b-d,c-d)*12<Math.SQRT2*23);
+    }
+    for(let x=1;x<6;x++)for(let y=1;y<6;y++){
+      const datum=(tileHeight(x,y)+tileHeight(x+1,y))/2;
+      const dip=datum-height(x+.5,y);
+      assert.ok(dip>.45&&dip<1.65);
+      assert.ok(Math.abs(height(x+.5,y+.25/12)-
+        (.75*height(x+.5,y)+.25*height(x+.5,y+1/12)))<1e-8);
+    }
+  }
+});
