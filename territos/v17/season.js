@@ -15,7 +15,7 @@ const SECTORS = [
   {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'액션이 끝나기 전에 맥동 위험 구역을 벗어나세요.'}
 ];
 const DECK_SIZE=5;
-const SQUAD_STARTERS=Object.fromEntries(FactionRegistry.active().map(f=>[f.id,SeasonRoutes[f.id].start]));
+const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));
 const SEASON_COUNT=SECTORS.reduce((sum,zone)=>sum+zone.stages.length,0);
 const sectorFor=n=>SECTORS[Math.floor((n-1)/5)];
 const missionNumber=n=>(n-1)%5+1;

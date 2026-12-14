@@ -3,7 +3,7 @@ const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
   const categories={active:['공통','세력 전용'],passive:['세력','병과','개인']};
-  const tags={damage:'공격',burst:'공격',dash:'이동',evade:'이동 방어',push:'이동 제어',pull:'이동 제어',bind:'제어',heal:'회복',
+  const tags={standard:'이동 설치',breakthrough:'이동',oath:'방어',bell:'공격 설치',damage:'공격',burst:'공격',dash:'이동',evade:'이동 방어',push:'이동 제어',pull:'이동 제어',bind:'제어',heal:'회복',
     shield:'방어',boost:'강화',mark:'공격 제어',cover:'방어',bomb:'공격 설치',grove:'회복 설치',wall:'방어 설치 제어',
     orbital:'공격',evac:'이동 방어',overdrive:'강화 공격',trap:'공격 설치',drain:'공격 회복',swap:'이동'};
   const traits={
@@ -36,9 +36,14 @@ const SkillCatalog=(()=>{
     push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
     swap:'다른 아군 엘리트를 선택합니다',shield:'자신에게 즉시 적용됩니다',boost:'자신에게 즉시 적용됩니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
   function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}
+  // Both books share season visibility. A new faction needs no second roster.
+  function publicUnits(){
+    const seasons=new Set(Expedition.available().map(s=>s.id));
+    return reviewFactions().flatMap(f=>FactionRegistry.roster(f.id)).filter(u=>visible(u,seasons));
+  }
   function entries(){
     const seasons=new Set(Expedition.available().map(s=>s.id));
-    const factions=FactionRegistry.active(),units=factions.flatMap(f=>FactionRegistry.roster(f.id)).filter(u=>visible(u,seasons));
+    const factions=reviewFactions(),units=publicUnits();
     const shipped=globalThis.CORIUM_RELEASE?.economy||{},roles={...defaultTrooperEconomy().rolePassives,...shipped.rolePassives};
     const result=[];
     for(const kind of Object.keys(categories)){
@@ -61,22 +66,42 @@ const SkillCatalog=(()=>{
     }
     return result.sort(compare);
   }
-  function filter(rows,{kind,category='',faction='',role='',effect='',query=''}){
-    const q=query.trim().toLocaleLowerCase();
-    return rows.filter(s=>s.kind===kind&&(!category||s.category===category)&&(!effect||s.tags.includes(effect))&&
-      (!faction||s.factionId===faction||s.holders.some(u=>u.faction===faction))&&(!role||s.role===role||s.holders.some(u=>u.role===role))&&
-      (!q||[s.name,s.english,s.description,...s.tags,...s.holders.map(u=>u.name)].some(v=>v?.toLocaleLowerCase().includes(q)))).sort(compare);
+  const normalized=v=>String(v??'').normalize('NFC').toLocaleLowerCase().replace(/\s+/g,'');
+  function matchesUnit(u,q){
+    return [u.id,u.name,u.role,u.specialty,FactionRegistry.get(u.faction)?.n].some(v=>normalized(v).includes(q));
+  }
+  function searchUnits(pool,query){
+    const q=normalized(query);
+    if(!q)return pool;
+    const linked=new Set(entries().filter(s=>[s.id,s.name,s.english].some(v=>normalized(v).includes(q)))
+      .flatMap(s=>s.holders.map(u=>u.id)));
+    return pool.filter(u=>matchesUnit(u,q)||linked.has(u.id));
+  }
+  function matchingHolders(s,{faction,role,query}){
+    const q=normalized(query);
+    const bySkill=!q||[s.id,s.name,s.english,s.description,...s.tags].some(v=>normalized(v).includes(q));
+    // The same person must satisfy every chosen facet, including a holder name.
+    const holders=s.holders.filter(u=>(!faction||u.faction===faction)&&(!role||u.role===role)&&(bySkill||matchesUnit(u,q)));
+    return {holders,bySkill};
+  }
+  function filter(rows,filters){
+    const {kind,category,faction,role,effect}=filters;
+    return rows.filter(s=>{
+      if(s.kind!==kind||category&&s.category!==category||effect&&!s.tags.includes(effect))return false;
+      const {holders,bySkill}=matchingHolders(s,filters);
+      return holders.length>0||(!s.holders.length&&bySkill&&(!faction||s.factionId===faction)&&(!role||s.role===role));
+    }).sort(compare);
   }
   function facts(s){
     if(s.kind==='passive')return [];
     const list=[['대상',targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
     if(s.radius)list.push(['효과 반경',s.radius+'칸']);
-    const powerLabel={heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
+    const powerLabel={oath:'기본 보호막 흡수',heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
     if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
-    if(s.duration)list.push([['orbital','bomb'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
+    if(s.duration)list.push([['orbital','bomb','bell'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
     if(s.castTime)list.push(['예약 시전',s.castTime+'초']);
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
     return list;
   }
-  return {categories,entries,filter,facts,conditions};
+  return {categories,entries,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
 })();

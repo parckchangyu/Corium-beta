@@ -21,13 +21,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 420,
-        "atk": 72,
-        "defense": 0.336,
+        "hp": 440,
+        "atk": 85,
+        "defense": 0.31,
         "rng": 1,
         "mov": 2,
         "spd": 124,
-        "cost": 235
+        "cost": 240
       },
       "sourceSha256": "cac8e01ca31020bdd33b852cf6199a493390ad72faf07a2ffb04790bfbedf17d",
       "bones": 6,
@@ -71,9 +71,9 @@
         "FU02"
       ],
       "stats": {
-        "hp": 350,
-        "atk": 66,
-        "defense": 0.264,
+        "hp": 375,
+        "atk": 83,
+        "defense": 0.26,
         "rng": 1,
         "mov": 3,
         "spd": 152,
@@ -111,12 +111,12 @@
         "C04"
       ],
       "stats": {
-        "hp": 380,
-        "atk": 86,
-        "defense": 0.304,
+        "hp": 400,
+        "atk": 94,
+        "defense": 0.29,
         "rng": 1,
         "mov": 2,
-        "spd": 176,
+        "spd": 164,
         "cost": 205
       },
       "anatomy": {
@@ -152,9 +152,9 @@
         "FU02"
       ],
       "stats": {
-        "hp": 370,
-        "atk": 78,
-        "defense": 0.24,
+        "hp": 375,
+        "atk": 89,
+        "defense": 0.25,
         "rng": 2,
         "mov": 2,
         "spd": 136,
@@ -192,12 +192,12 @@
         "C01"
       ],
       "stats": {
-        "hp": 270,
-        "atk": 133,
-        "defense": 0.144,
+        "hp": 295,
+        "atk": 131,
+        "defense": 0.17,
         "rng": 1,
         "mov": 3,
-        "spd": 230,
+        "spd": 215,
         "cost": 195
       },
       "anatomy": {
@@ -232,12 +232,12 @@
         "C03"
       ],
       "stats": {
-        "hp": 190,
-        "atk": 106,
-        "defense": 0.096,
+        "hp": 222,
+        "atk": 112,
+        "defense": 0.11,
         "rng": 1,
         "mov": 4,
-        "spd": 278,
+        "spd": 239,
         "cost": 150
       },
       "anatomy": {
@@ -272,9 +272,9 @@
         "C01"
       ],
       "stats": {
-        "hp": 295,
-        "atk": 123,
-        "defense": 0.152,
+        "hp": 310,
+        "atk": 121,
+        "defense": 0.18,
         "rng": 1,
         "mov": 3,
         "spd": 170,
@@ -299,7 +299,7 @@
       "id": "U08",
       "faction": "union",
       "name": "잉가 달",
-      "role": "돌격",
+      "role": "제어",
       "weapon": "spear",
       "gear": "pouches",
       "signature": "c9a15e6c",
@@ -309,15 +309,15 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C03"
+        "C05"
       ],
       "stats": {
-        "hp": 275,
+        "hp": 296,
         "atk": 108,
-        "defense": 0.184,
+        "defense": 0.18,
         "rng": 2,
         "mov": 2,
-        "spd": 208,
+        "spd": 196,
         "cost": 215
       },
       "anatomy": {
@@ -353,9 +353,9 @@
         "SU01"
       ],
       "stats": {
-        "hp": 175,
-        "atk": 136,
-        "defense": 0.072,
+        "hp": 212,
+        "atk": 142,
+        "defense": 0.1,
         "rng": 4,
         "mov": 2,
         "spd": 146,
@@ -393,12 +393,12 @@
         "C03"
       ],
       "stats": {
-        "hp": 280,
-        "atk": 118,
-        "defense": 0.176,
+        "hp": 294,
+        "atk": 121,
+        "defense": 0.18,
         "rng": 2,
         "mov": 2,
-        "spd": 256,
+        "spd": 219,
         "cost": 220
       },
       "anatomy": {
@@ -433,12 +433,12 @@
         "C08"
       ],
       "stats": {
-        "hp": 210,
-        "atk": 162,
-        "defense": 0.112,
+        "hp": 230,
+        "atk": 158,
+        "defense": 0.13,
         "rng": 3,
         "mov": 1,
-        "spd": 114,
+        "spd": 122,
         "cost": 225
       },
       "anatomy": {
@@ -473,9 +473,9 @@
         "C08"
       ],
       "stats": {
-        "hp": 190,
-        "atk": 150,
-        "defense": 0.088,
+        "hp": 231,
+        "atk": 144,
+        "defense": 0.13,
         "rng": 3,
         "mov": 2,
         "spd": 176,
@@ -500,7 +500,7 @@
       "id": "U13",
       "faction": "union",
       "name": "니아 키마니",
-      "role": "제어",
+      "role": "화력",
       "weapon": "designator",
       "gear": "antenna",
       "signature": "30000110",
@@ -510,16 +510,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05",
+        "C03",
         "SU01"
       ],
       "stats": {
-        "hp": 215,
-        "atk": 91,
-        "defense": 0.096,
+        "hp": 253,
+        "atk": 106,
+        "defense": 0.14,
         "rng": 3,
         "mov": 3,
-        "spd": 186,
+        "spd": 180,
         "cost": 220
       },
       "anatomy": {
@@ -541,7 +541,7 @@
       "id": "U14",
       "faction": "union",
       "name": "파리드 아민",
-      "role": "제어",
+      "role": "수호",
       "weapon": "magnet",
       "gear": "coil",
       "signature": "c0d222c2",
@@ -551,12 +551,12 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C04"
+        "C07"
       ],
       "stats": {
-        "hp": 295,
-        "atk": 89,
-        "defense": 0.2,
+        "hp": 355,
+        "atk": 92,
+        "defense": 0.24,
         "rng": 2,
         "mov": 2,
         "spd": 156,
@@ -594,12 +594,12 @@
         "C05"
       ],
       "stats": {
-        "hp": 190,
-        "atk": 84,
-        "defense": 0.08,
+        "hp": 218,
+        "atk": 89,
+        "defense": 0.12,
         "rng": 3,
         "mov": 3,
-        "spd": 218,
+        "spd": 199,
         "cost": 145
       },
       "anatomy": {
@@ -635,12 +635,12 @@
         "FU01"
       ],
       "stats": {
-        "hp": 235,
-        "atk": 96,
-        "defense": 0.136,
+        "hp": 254,
+        "atk": 98,
+        "defense": 0.16,
         "rng": 2,
         "mov": 3,
-        "spd": 198,
+        "spd": 185,
         "cost": 170
       },
       "anatomy": {
@@ -676,12 +676,12 @@
         "SU02"
       ],
       "stats": {
-        "hp": 205,
-        "atk": 61,
-        "defense": 0.12,
+        "hp": 239,
+        "atk": 73,
+        "defense": 0.14,
         "rng": 2,
-        "mov": 3,
-        "spd": 196,
+        "mov": 2,
+        "spd": 178,
         "cost": 165
       },
       "anatomy": {
@@ -703,7 +703,7 @@
       "id": "U18",
       "faction": "union",
       "name": "엘리 아사레",
-      "role": "지원",
+      "role": "수호",
       "weapon": "projector",
       "gear": "battery",
       "signature": "3db7289a",
@@ -713,12 +713,12 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C07"
+        "C04"
       ],
       "stats": {
-        "hp": 250,
-        "atk": 73,
-        "defense": 0.168,
+        "hp": 332,
+        "atk": 85,
+        "defense": 0.23,
         "rng": 2,
         "mov": 2,
         "spd": 166,
@@ -757,12 +757,12 @@
         "SU02"
       ],
       "stats": {
-        "hp": 270,
-        "atk": 71,
-        "defense": 0.192,
+        "hp": 282,
+        "atk": 80,
+        "defense": 0.2,
         "rng": 2,
         "mov": 2,
-        "spd": 182,
+        "spd": 171,
         "cost": 155
       },
       "anatomy": {
@@ -798,12 +798,12 @@
         "FU01"
       ],
       "stats": {
-        "hp": 235,
-        "atk": 99,
-        "defense": 0.152,
+        "hp": 250,
+        "atk": 98,
+        "defense": 0.17,
         "rng": 2,
         "mov": 3,
-        "spd": 216,
+        "spd": 195,
         "cost": 200
       },
       "anatomy": {
@@ -838,13 +838,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 485,
-        "atk": 115,
-        "defense": 0.35,
+        "hp": 327,
+        "atk": 100,
+        "defense": 0.2,
         "rng": 1,
-        "mov": 2,
-        "spd": 138,
-        "cost": 195
+        "mov": 3,
+        "spd": 168,
+        "cost": 170
       },
       "anatomy": {
         "headScale": 0.64,
@@ -865,7 +865,7 @@
       "id": "B02",
       "faction": "black_comet",
       "name": "누더기",
-      "role": "수호",
+      "role": "돌격",
       "weapon": "claw",
       "gear": "winch",
       "signature": "0a125eb5",
@@ -875,17 +875,17 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C01",
+        "C03",
         "SB01"
       ],
       "stats": {
-        "hp": 395,
-        "atk": 87,
-        "defense": 0.31,
+        "hp": 265,
+        "atk": 119,
+        "defense": 0.14,
         "rng": 1,
-        "mov": 3,
-        "spd": 144,
-        "cost": 180
+        "mov": 4,
+        "spd": 219,
+        "cost": 155
       },
       "anatomy": {
         "headScale": 0.64,
@@ -906,7 +906,7 @@
       "id": "B03",
       "faction": "black_comet",
       "name": "콧김",
-      "role": "수호",
+      "role": "화력",
       "weapon": "staff",
       "gear": "boiler",
       "signature": "ea25a596",
@@ -919,13 +919,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 440,
-        "atk": 119,
-        "defense": 0.25,
+        "hp": 270,
+        "atk": 135,
+        "defense": 0.12,
         "rng": 2,
-        "mov": 2,
-        "spd": 162,
-        "cost": 210
+        "mov": 3,
+        "spd": 188,
+        "cost": 185
       },
       "anatomy": {
         "headScale": 0.64,
@@ -959,13 +959,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 400,
-        "atk": 127,
-        "defense": 0.29,
+        "hp": 302,
+        "atk": 112,
+        "defense": 0.18,
         "rng": 1,
         "mov": 3,
-        "spd": 190,
-        "cost": 185
+        "spd": 199,
+        "cost": 160
       },
       "anatomy": {
         "headScale": 0.64,
@@ -999,13 +999,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 350,
-        "atk": 164,
-        "defense": 0.16,
+        "hp": 254,
+        "atk": 151,
+        "defense": 0.11,
         "rng": 1,
-        "mov": 3,
-        "spd": 204,
-        "cost": 235
+        "mov": 4,
+        "spd": 229,
+        "cost": 210
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1039,13 +1039,13 @@
         "C03"
       ],
       "stats": {
-        "hp": 270,
-        "atk": 143,
+        "hp": 220,
+        "atk": 142,
         "defense": 0.08,
         "rng": 1,
-        "mov": 4,
-        "spd": 284,
-        "cost": 180
+        "mov": 5,
+        "spd": 272,
+        "cost": 155
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1080,13 +1080,13 @@
         "FB01"
       ],
       "stats": {
-        "hp": 290,
+        "hp": 233,
         "atk": 138,
-        "defense": 0.14,
+        "defense": 0.1,
         "rng": 2,
-        "mov": 3,
-        "spd": 242,
-        "cost": 190
+        "mov": 4,
+        "spd": 240,
+        "cost": 165
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1117,17 +1117,17 @@
       "sculpt": "asymmetric-twin-reactor-brawler",
       "skillIds": [
         "C09",
-        "C03",
+        "C01",
         "SB01"
       ],
       "stats": {
-        "hp": 350,
-        "atk": 181,
-        "defense": 0.12,
+        "hp": 261,
+        "atk": 155,
+        "defense": 0.1,
         "rng": 1,
-        "mov": 3,
-        "spd": 180,
-        "cost": 215
+        "mov": 4,
+        "spd": 211,
+        "cost": 190
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1161,13 +1161,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 200,
-        "atk": 182,
-        "defense": 0.07,
+        "hp": 172,
+        "atk": 169,
+        "defense": 0.06,
         "rng": 4,
-        "mov": 1,
-        "spd": 122,
-        "cost": 235
+        "mov": 2,
+        "spd": 151,
+        "cost": 210
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1201,13 +1201,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 330,
-        "atk": 190,
-        "defense": 0.16,
+        "hp": 234,
+        "atk": 161,
+        "defense": 0.11,
         "rng": 1,
-        "mov": 3,
+        "mov": 4,
         "spd": 236,
-        "cost": 195
+        "cost": 170
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1242,13 +1242,13 @@
         "FB02"
       ],
       "stats": {
-        "hp": 320,
-        "atk": 215,
-        "defense": 0.19,
+        "hp": 228,
+        "atk": 185,
+        "defense": 0.12,
         "rng": 3,
-        "mov": 1,
-        "spd": 108,
-        "cost": 245
+        "mov": 2,
+        "spd": 138,
+        "cost": 225
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1283,13 +1283,13 @@
         "FB02"
       ],
       "stats": {
-        "hp": 245,
-        "atk": 155,
-        "defense": 0.1,
+        "hp": 205,
+        "atk": 153,
+        "defense": 0.08,
         "rng": 3,
-        "mov": 2,
+        "mov": 3,
         "spd": 230,
-        "cost": 210
+        "cost": 185
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1324,13 +1324,13 @@
         "FB01"
       ],
       "stats": {
-        "hp": 370,
-        "atk": 128,
-        "defense": 0.21,
+        "hp": 260,
+        "atk": 125,
+        "defense": 0.13,
         "rng": 2,
-        "mov": 2,
-        "spd": 188,
-        "cost": 195
+        "mov": 3,
+        "spd": 197,
+        "cost": 170
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1365,13 +1365,13 @@
         "SB02"
       ],
       "stats": {
-        "hp": 235,
-        "atk": 98,
-        "defense": 0.13,
+        "hp": 201,
+        "atk": 110,
+        "defense": 0.1,
         "rng": 2,
         "mov": 4,
-        "spd": 218,
-        "cost": 245
+        "spd": 226,
+        "cost": 225
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1405,13 +1405,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 260,
-        "atk": 112,
-        "defense": 0.15,
+        "hp": 221,
+        "atk": 116,
+        "defense": 0.1,
         "rng": 3,
         "mov": 3,
-        "spd": 190,
-        "cost": 160
+        "spd": 206,
+        "cost": 135
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1446,13 +1446,13 @@
         "SB02"
       ],
       "stats": {
-        "hp": 220,
-        "atk": 139,
-        "defense": 0.08,
+        "hp": 188,
+        "atk": 133,
+        "defense": 0.07,
         "rng": 3,
         "mov": 3,
-        "spd": 160,
-        "cost": 165
+        "spd": 184,
+        "cost": 140
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1486,13 +1486,13 @@
         "C03"
       ],
       "stats": {
-        "hp": 300,
-        "atk": 86,
-        "defense": 0.19,
+        "hp": 240,
+        "atk": 89,
+        "defense": 0.14,
         "rng": 2,
-        "mov": 3,
-        "spd": 184,
-        "cost": 160
+        "mov": 4,
+        "spd": 196,
+        "cost": 135
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1513,7 +1513,7 @@
       "id": "B18",
       "faction": "black_comet",
       "name": "약팔이",
-      "role": "지원",
+      "role": "제어",
       "weapon": "dart",
       "gear": "pump",
       "signature": "8b1275cf",
@@ -1523,16 +1523,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05"
+        "C04"
       ],
       "stats": {
-        "hp": 280,
-        "atk": 101,
-        "defense": 0.13,
+        "hp": 226,
+        "atk": 114,
+        "defense": 0.11,
         "rng": 2,
-        "mov": 3,
+        "mov": 4,
         "spd": 220,
-        "cost": 170
+        "cost": 145
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1553,7 +1553,7 @@
       "id": "B19",
       "faction": "black_comet",
       "name": "딴죽",
-      "role": "지원",
+      "role": "제어",
       "weapon": "terminal",
       "gear": "scanner",
       "signature": "a96c056f",
@@ -1563,16 +1563,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C07"
+        "C05"
       ],
       "stats": {
-        "hp": 240,
-        "atk": 110,
-        "defense": 0.14,
+        "hp": 205,
+        "atk": 111,
+        "defense": 0.09,
         "rng": 3,
-        "mov": 2,
-        "spd": 202,
-        "cost": 155
+        "mov": 3,
+        "spd": 213,
+        "cost": 130
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1603,16 +1603,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C08"
+        "C07"
       ],
       "stats": {
-        "hp": 345,
-        "atk": 108,
-        "defense": 0.22,
+        "hp": 249,
+        "atk": 102,
+        "defense": 0.13,
         "rng": 2,
-        "mov": 2,
-        "spd": 142,
-        "cost": 165
+        "mov": 3,
+        "spd": 184,
+        "cost": 140
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1647,13 +1647,13 @@
         "FA02"
       ],
       "stats": {
-        "hp": 480,
-        "atk": 66.5,
-        "defense": 0.37,
+        "hp": 526,
+        "atk": 72,
+        "defense": 0.23,
         "rng": 1,
         "mov": 2,
-        "spd": 124,
-        "cost": 225
+        "spd": 131,
+        "cost": 260
       },
       "anatomy": {
         "headScale": 0.62,
@@ -1684,16 +1684,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C07"
+        "C01"
       ],
       "stats": {
-        "hp": 400,
-        "atk": 83,
-        "defense": 0.28,
+        "hp": 457,
+        "atk": 84,
+        "defense": 0.2,
         "rng": 1,
         "mov": 3,
         "spd": 160,
-        "cost": 200
+        "cost": 230
       },
       "anatomy": {
         "headScale": 0.64,
@@ -1727,13 +1727,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 450,
-        "atk": 115,
-        "defense": 0.23,
+        "hp": 486,
+        "atk": 102,
+        "defense": 0.18,
         "rng": 3,
         "mov": 2,
         "spd": 140,
-        "cost": 215
+        "cost": 245
       },
       "anatomy": {
         "headScale": 0.64,
@@ -1767,13 +1767,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 430,
-        "atk": 110,
-        "defense": 0.27,
+        "hp": 473,
+        "atk": 94,
+        "defense": 0.21,
         "rng": 1,
         "mov": 3,
         "spd": 180,
-        "cost": 210
+        "cost": 245
       },
       "anatomy": {
         "headScale": 0.64,
@@ -1808,13 +1808,13 @@
         "SA01"
       ],
       "stats": {
-        "hp": 275,
-        "atk": 148,
-        "defense": 0.14,
+        "hp": 324,
+        "atk": 124,
+        "defense": 0.12,
         "rng": 1,
         "mov": 4,
-        "spd": 262,
-        "cost": 210
+        "spd": 244,
+        "cost": 245
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1835,7 +1835,7 @@
       "id": "A06",
       "faction": "astra",
       "name": "타르마에스",
-      "role": "돌격",
+      "role": "제어",
       "weapon": "spear",
       "gear": "leafmantle",
       "signature": "30f8bfc1",
@@ -1845,16 +1845,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C03"
+        "C05"
       ],
       "stats": {
-        "hp": 310,
-        "atk": 143,
-        "defense": 0.17,
+        "hp": 363,
+        "atk": 110,
+        "defense": 0.14,
         "rng": 2,
         "mov": 3,
         "spd": 196,
-        "cost": 230
+        "cost": 265
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1889,13 +1889,13 @@
         "SA01"
       ],
       "stats": {
-        "hp": 380,
-        "atk": 157,
-        "defense": 0.24,
+        "hp": 416,
+        "atk": 126,
+        "defense": 0.17,
         "rng": 1,
         "mov": 2,
         "spd": 170,
-        "cost": 200
+        "cost": 230
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1916,7 +1916,7 @@
       "id": "A08",
       "faction": "astra",
       "name": "나이세라",
-      "role": "돌격",
+      "role": "지원",
       "weapon": "halberd",
       "gear": "cape",
       "signature": "26423b94",
@@ -1926,16 +1926,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C01"
+        "C04"
       ],
       "stats": {
-        "hp": 330,
-        "atk": 130,
-        "defense": 0.19,
+        "hp": 372,
+        "atk": 98,
+        "defense": 0.15,
         "rng": 2,
         "mov": 2,
-        "spd": 232,
-        "cost": 210
+        "spd": 213,
+        "cost": 240
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1969,13 +1969,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 225,
-        "atk": 154,
-        "defense": 0.11,
+        "hp": 277,
+        "atk": 128,
+        "defense": 0.1,
         "rng": 4,
         "mov": 2,
         "spd": 198,
-        "cost": 240
+        "cost": 275
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2009,13 +2009,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 360,
-        "atk": 187,
-        "defense": 0.24,
+        "hp": 396,
+        "atk": 149,
+        "defense": 0.16,
         "rng": 3,
         "mov": 1,
-        "spd": 114,
-        "cost": 235
+        "spd": 121,
+        "cost": 270
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2050,13 +2050,13 @@
         "SA02"
       ],
       "stats": {
-        "hp": 240,
-        "atk": 135,
-        "defense": 0.14,
+        "hp": 290,
+        "atk": 120,
+        "defense": 0.13,
         "rng": 2,
         "mov": 3,
-        "spd": 244,
-        "cost": 175
+        "spd": 227,
+        "cost": 205
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2090,13 +2090,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 250,
-        "atk": 170,
-        "defense": 0.12,
+        "hp": 306,
+        "atk": 137,
+        "defense": 0.11,
         "rng": 3,
         "mov": 2,
         "spd": 156,
-        "cost": 225
+        "cost": 260
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2131,13 +2131,13 @@
         "FA02"
       ],
       "stats": {
-        "hp": 285,
-        "atk": 103,
-        "defense": 0.21,
+        "hp": 337,
+        "atk": 95,
+        "defense": 0.15,
         "rng": 2,
         "mov": 3,
         "spd": 178,
-        "cost": 210
+        "cost": 245
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2158,7 +2158,7 @@
       "id": "A14",
       "faction": "astra",
       "name": "에사리엘",
-      "role": "제어",
+      "role": "지원",
       "weapon": "prism",
       "gear": "barrier",
       "signature": "08079d70",
@@ -2168,16 +2168,16 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05"
+        "C03"
       ],
       "stats": {
-        "hp": 260,
-        "atk": 105,
-        "defense": 0.14,
+        "hp": 302,
+        "atk": 90,
+        "defense": 0.13,
         "rng": 3,
         "mov": 2,
         "spd": 204,
-        "cost": 185
+        "cost": 215
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2211,13 +2211,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 360,
-        "atk": 111,
-        "defense": 0.24,
+        "hp": 400,
+        "atk": 100,
+        "defense": 0.18,
         "rng": 2,
         "mov": 2,
         "spd": 150,
-        "cost": 195
+        "cost": 225
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2252,13 +2252,13 @@
         "SA02"
       ],
       "stats": {
-        "hp": 230,
-        "atk": 119,
+        "hp": 287,
+        "atk": 102,
         "defense": 0.1,
         "rng": 3,
         "mov": 3,
-        "spd": 226,
-        "cost": 150
+        "spd": 218,
+        "cost": 180
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2293,13 +2293,13 @@
         "FA01"
       ],
       "stats": {
-        "hp": 245,
-        "atk": 76,
-        "defense": 0.16,
+        "hp": 296,
+        "atk": 72,
+        "defense": 0.14,
         "rng": 2,
         "mov": 3,
         "spd": 172,
-        "cost": 180
+        "cost": 210
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2333,13 +2333,13 @@
         "C07"
       ],
       "stats": {
-        "hp": 390,
-        "atk": 85,
-        "defense": 0.27,
+        "hp": 431,
+        "atk": 71,
+        "defense": 0.19,
         "rng": 2,
         "mov": 2,
         "spd": 130,
-        "cost": 190
+        "cost": 225
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2374,13 +2374,13 @@
         "FA01"
       ],
       "stats": {
-        "hp": 255,
-        "atk": 99,
-        "defense": 0.13,
+        "hp": 303,
+        "atk": 86,
+        "defense": 0.12,
         "rng": 2,
         "mov": 3,
-        "spd": 224,
-        "cost": 160
+        "spd": 212,
+        "cost": 190
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2414,13 +2414,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 320,
-        "atk": 121,
-        "defense": 0.2,
+        "hp": 366,
+        "atk": 94,
+        "defense": 0.16,
         "rng": 3,
         "mov": 2,
         "spd": 180,
-        "cost": 210
+        "cost": 240
       },
       "anatomy": {
         "headScale": 0.61,

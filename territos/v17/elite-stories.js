@@ -301,3 +301,5 @@ const EliteStories = {
     "다음 박자를 시작한 것은 그의 손이 아니라 막내의 발끝이었다"
   ]
 };
+
+for(const u of MonarchRoster)EliteStories[u.id]=[u.memory];

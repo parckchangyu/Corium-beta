@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.25,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"98965d2c94c48be9cf472a12f20429f05661746455334a1574e5321880556c66","balanceVersion":"98ad73f611116aa8b9c5464bbab256b37c127075ea2c10d7893ffe84e378101e"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"1.400","balanceVersion":"e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4"});
 const UNITS = [
   {
     "id": "U01",
@@ -188,13 +188,13 @@ const UNITS = [
     "faction": "union",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 420,
-    "atk": 72,
+    "hp": 440,
+    "atk": 85,
     "rng": 1,
     "mov": 2,
     "spd": 124,
-    "defense": 0.336,
-    "cost": 235,
+    "defense": 0.31,
+    "cost": 240,
     "art": "짙은 파랑 규격 중장갑을 입은 48세의 거구 남성 병사. 밝고 따뜻한 피부, 회녹색 눈, 회갈색 짧은 머리와 수염을 가진 인물이며 헬멧의 좁은 창과 열린 턱 부분에서 얼굴 일부가 보인다. 대형 직사각 방패와 낮게 벌린 다리로 단단한 실루엣을 만들고, 배선과 식별 번호는 정돈된 군용 규격으로 표현한다.",
     "personalPassives": [
       "brace"
@@ -214,12 +214,12 @@ const UNITS = [
     "faction": "union",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 350,
-    "atk": 66,
+    "hp": 375,
+    "atk": 83,
     "rng": 1,
     "mov": 3,
     "spd": 152,
-    "defense": 0.264,
+    "defense": 0.26,
     "cost": 215,
     "art": "파란 군용 장갑과 정돈된 검정 내피를 착용한 33세의 탄탄한 여성 병사. 깊은 갈색 피부와 짧은 검은 곱슬머리, 짙은 갈색 눈이 개방형 헬멧 사이로 드러난다. 넓은 전완 방호 투사기를 아군 쪽으로 겨누고 장비는 기능에 따라 배치한 정식 보급품으로 표현한다.",
     "personalPassives": [
@@ -241,12 +241,12 @@ const UNITS = [
     "faction": "union",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 380,
-    "atk": 86,
+    "hp": 400,
+    "atk": 94,
     "rng": 1,
     "mov": 2,
-    "spd": 176,
-    "defense": 0.304,
+    "spd": 164,
+    "defense": 0.29,
     "cost": 205,
     "art": "두꺼운 파란 목 보호대와 사각 팔 장갑을 갖춘 55세의 한국 출신 남성 병사. 햇볕에 그을린 피부와 회색이 섞인 짧은 검은 머리, 짙은 갈색 눈을 가진 얼굴을 헬멧 없이 보여준다. 낮고 단단한 자세로 양손 제압봉을 들고 가슴과 허벅지에는 동일 규격의 군용 잠금장치를 반복한다.",
     "personalPassives": [],
@@ -265,12 +265,12 @@ const UNITS = [
     "faction": "union",
     "role": "수호",
     "attack_type": "사격",
-    "hp": 370,
-    "atk": 78,
+    "hp": 375,
+    "atk": 89,
     "rng": 2,
     "mov": 2,
     "spd": 136,
-    "defense": 0.24,
+    "defense": 0.25,
     "cost": 220,
     "art": "파란색과 짙은 회색 방폭 장갑을 입은 키 큰 37세 여성 병사. 투명한 헬멧 앞면으로 밝은 올리브빛 피부와 짧은 검은 곱슬머리, 갈녹색 눈이 보인다. 등의 규격 방열판은 부채꼴 실루엣을 만들고 한 손의 방호 투사기를 바닥으로 향하게 한다.",
     "personalPassives": [
@@ -292,12 +292,12 @@ const UNITS = [
     "faction": "union",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 270,
-    "atk": 133,
+    "hp": 295,
+    "atk": 131,
     "rng": 1,
     "mov": 3,
-    "spd": 230,
-    "defense": 0.144,
+    "spd": 215,
+    "defense": 0.17,
     "cost": 195,
     "art": "파란 돌파 장갑을 입은 29세의 근육질 남성 병사. 따뜻한 갈색 피부와 짧은 검은 곱슬머리, 갈색 눈을 가진 인물로 부분 개방한 바이저에서 얼굴 일부가 드러난다. 오른쪽 전완의 긴 군용 충격 주먹과 반대손의 작은 방패를 앞으로 밀며 정식 보급 장비의 단단한 연결 구조를 보여준다.",
     "personalPassives": [
@@ -318,12 +318,12 @@ const UNITS = [
     "faction": "union",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 190,
-    "atk": 106,
+    "hp": 222,
+    "atk": 112,
     "rng": 1,
     "mov": 4,
-    "spd": 278,
-    "defense": 0.096,
+    "spd": 239,
+    "defense": 0.11,
     "cost": 150,
     "art": "밝은 파란 장갑 조각을 경량 군복 위에 착용한 26세의 작은 여성 정찰 병사. 밝은 베이지색 피부와 짧은 검은 직모, 짙은 갈색 눈이 낮은 개방형 헬멧 아래 보인다. 몸 가까이 쌍날을 역수로 들고 표준 파우치와 매끈한 군용 연결부를 사용한다.",
     "personalPassives": [],
@@ -342,12 +342,12 @@ const UNITS = [
     "faction": "union",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 295,
-    "atk": 123,
+    "hp": 310,
+    "atk": 121,
     "rng": 1,
     "mov": 3,
     "spd": 170,
-    "defense": 0.152,
+    "defense": 0.18,
     "cost": 210,
     "art": "작은 키와 단단한 하체를 가진 31세 남성이 파란 군용 추진 부츠와 무릎 장갑을 착용한다. 중간 갈색 피부, 짧은 검은 머리와 콧수염, 짙은 갈색 눈이 개방형 헬멧 아래 드러난다. 굵은 해머를 양손으로 들고 착지 직후의 낮은 자세를 취하며 하체 노즐은 규격 부품으로 정돈한다.",
     "personalPassives": [
@@ -366,14 +366,14 @@ const UNITS = [
     "id": "U08",
     "name": "잉가 달",
     "faction": "union",
-    "role": "돌격",
+    "role": "제어",
     "attack_type": "근접",
-    "hp": 275,
+    "hp": 296,
     "atk": 108,
     "rng": 2,
     "mov": 2,
-    "spd": 208,
-    "defense": 0.184,
+    "spd": 196,
+    "defense": 0.18,
     "cost": 215,
     "art": "파란 흉부 장갑과 규격 다리 보호대를 착용한 34세의 장신 여성 군인. 주근깨가 있는 밝은 피부와 녹색 눈, 뒤로 단정하게 묶은 붉은 금발을 드러낸다. 긴 군용 장창을 몸 옆에 세우고 연결부와 손목 단말에 동일한 보급 규격을 반복한다.",
     "personalPassives": [
@@ -381,12 +381,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C05"
     ],
     "growthModifiers": {},
-    "specialty": "장창 제대",
-    "tactics": "방패병 옆 두 번째 줄에서 장창으로 협공한다",
-    "weakness": "진형이 벌어지면 효율이 떨어진다"
+    "specialty": "장창 길목 봉쇄",
+    "tactics": "속박으로 진입로 한쪽을 닫고 옆길로 들어올 엘리트를 예측 공격한다",
+    "weakness": "아군과 멀어지면 교차 조준을 잃는다"
   },
   {
     "id": "U09",
@@ -394,12 +394,12 @@ const UNITS = [
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 175,
-    "atk": 136,
+    "hp": 212,
+    "atk": 142,
     "rng": 4,
     "mov": 2,
     "spd": 146,
-    "defense": 0.072,
+    "defense": 0.1,
     "cost": 245,
     "art": "몸에 맞는 파란 경량 장갑을 입은 32세의 마른 여성 사수. 밝고 따뜻한 피부와 짙은 갈색 머리, 회색 눈을 가진 얼굴에 작은 군용 관측 렌즈를 배치한다. 긴 정밀 소총을 낮게 견착하고 머리는 낮게 묶어 장비와 간섭하지 않게 하며 정밀 가공된 군용 지지대를 사용한다.",
     "personalPassives": [
@@ -421,12 +421,12 @@ const UNITS = [
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 280,
-    "atk": 118,
+    "hp": 294,
+    "atk": 121,
     "rng": 2,
     "mov": 2,
-    "spd": 256,
-    "defense": 0.176,
+    "spd": 219,
+    "defense": 0.18,
     "cost": 220,
     "art": "넓은 어깨와 굵은 몸통을 가진 42세 남성이 파란 중화기 장갑을 입는다. 중간 밝기의 갈색 피부와 짧은 검은 곱슬머리, 단정한 수염을 가진 얼굴에 자신 있는 미소를 준다. 두꺼운 기관총을 수평으로 받치고 급탄 통로와 큰 허리 지지대는 덮개가 맞물리는 규격 장비로 표현한다.",
     "personalPassives": [],
@@ -445,12 +445,12 @@ const UNITS = [
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 210,
-    "atk": 162,
+    "hp": 230,
+    "atk": 158,
     "rng": 3,
     "mov": 1,
-    "spd": 114,
-    "defense": 0.112,
+    "spd": 122,
+    "defense": 0.13,
     "cost": 225,
     "art": "작고 단단한 체형의 64세 여성 포격수가 파란 정규군 장비를 착용한다. 따뜻한 베이지색 피부와 짧은 회색 머리, 짙은 갈색 눈, 자연스러운 얼굴 주름을 드러낸다. 높은 단일 곡사포를 등 뒤에 배치하고 양손의 조준 단말과 정밀 군용 허리 프레임으로 장비를 제어한다.",
     "personalPassives": [
@@ -471,12 +471,12 @@ const UNITS = [
     "faction": "union",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 190,
-    "atk": 150,
+    "hp": 231,
+    "atk": 144,
     "rng": 3,
     "mov": 2,
     "spd": 176,
-    "defense": 0.088,
+    "defense": 0.13,
     "cost": 230,
     "art": "파란 표준 전투복과 얇은 흉부 장갑을 착용한 30세의 장신 남성 병사. 중간 밝기의 올리브빛 피부와 짧은 검은 곱슬머리, 짙은 갈색 눈이 투명 바이저 너머로 보인다. 세로형 밀폐 축전 배낭과 넓고 납작한 광학 총열을 대비시키고 청색 표시등과 정돈된 연결부를 반복한다.",
     "personalPassives": [
@@ -495,14 +495,14 @@ const UNITS = [
     "id": "U13",
     "name": "니아 키마니",
     "faction": "union",
-    "role": "제어",
+    "role": "화력",
     "attack_type": "사격",
-    "hp": 215,
-    "atk": 91,
+    "hp": 253,
+    "atk": 106,
     "rng": 3,
     "mov": 3,
-    "spd": 186,
-    "defense": 0.096,
+    "spd": 180,
+    "defense": 0.14,
     "cost": 220,
     "art": "파란 관측 장비를 착용한 35세의 가는 체형 여성 병사. 깊고 따뜻한 갈색 피부와 가늘게 땋아 뒤로 모은 검은 머리를 보여주고 한쪽 눈에 큰 군용 관측 렌즈를 배치한다. 얇은 어깨 관측 장대와 앞으로 든 표적 지시기를 강조하고 케이블은 군용 장비 홈 안에 정돈한다.",
     "personalPassives": [
@@ -510,26 +510,26 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C05",
+      "C03",
       "SU01"
     ],
     "growthModifiers": {},
-    "specialty": "전방 관측",
-    "tactics": "높은 기동으로 사수 옆을 잡아 교차 조준을 유지한다",
-    "weakness": "혼자서는 저지력이 낮다"
+    "specialty": "기동 포격 관측",
+    "tactics": "돌진으로 사선을 잡고 밀집한 적을 직접 맞혀 확산 피해를 준다",
+    "weakness": "흩어진 적에게는 확산과 위성 포격의 효율이 떨어진다"
   },
   {
     "id": "U14",
     "name": "파리드 아민",
     "faction": "union",
-    "role": "제어",
+    "role": "수호",
     "attack_type": "사격",
-    "hp": 295,
-    "atk": 89,
+    "hp": 355,
+    "atk": 92,
     "rng": 2,
     "mov": 2,
     "spd": 156,
-    "defense": 0.2,
+    "defense": 0.24,
     "cost": 190,
     "art": "넓고 단단한 체형의 46세 남성이 두꺼운 파란 작업 장갑과 정규군 흉부 장갑을 입는다. 중간 밝기의 올리브빛 피부와 회색이 섞인 짧은 검은 머리 및 수염, 갈색 눈이 개방형 보호모 아래 드러난다. 어깨의 U자형 코일과 양손의 자기 소거기를 크게 배치하고 배선은 밀폐된 군용 덮개로 정리한다.",
     "personalPassives": [
@@ -538,12 +538,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C07"
     ],
     "growthModifiers": {},
-    "specialty": "중장갑 대치",
-    "tactics": "코일의 파쇄력과 원거리 장갑으로 중거리 수호를 압박한다",
-    "weakness": "기동형 습격대에 뒤처진다"
+    "specialty": "장갑 전초",
+    "tactics": "아군과 나란히 서서 보호막으로 후열에 향한 기본 공격을 대신 받는다",
+    "weakness": "공격자의 시야에서 벗어나면 동료를 지킬 수 없다"
   },
   {
     "id": "U15",
@@ -551,12 +551,12 @@ const UNITS = [
     "faction": "union",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 190,
-    "atk": 84,
+    "hp": 218,
+    "atk": 89,
     "rng": 3,
     "mov": 3,
-    "spd": 218,
-    "defense": 0.08,
+    "spd": 199,
+    "defense": 0.12,
     "cost": 145,
     "art": "작은 체형의 25세 여성이 파란 전자전 병과 군복을 입는다. 따뜻한 중간 베이지색 피부와 짧은 검은 웨이브 머리, 갈색 눈을 보여주고 얇은 군용 헤드셋을 착용한다. 등에서 대각선으로 벌어지는 규격 안테나를 크게 배치하고 가슴 앞의 단말을 조작하는 자세로 표현한다.",
     "personalPassives": [],
@@ -575,12 +575,12 @@ const UNITS = [
     "faction": "union",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 235,
-    "atk": 96,
+    "hp": 254,
+    "atk": 98,
     "rng": 2,
     "mov": 3,
-    "spd": 198,
-    "defense": 0.136,
+    "spd": 185,
+    "defense": 0.16,
     "cost": 170,
     "art": "마른 체형의 28세 남성 공병이 파란 정규군 장비를 입고 낮게 몸을 숙인다. 햇볕에 그을린 따뜻한 피부와 짧은 검은 직모, 짙은 갈색 눈이 작은 개방형 헬멧 아래 보인다. 넓은 바닥 탐지기와 납작한 허리 장비함으로 하단 실루엣을 만들고 짧은 카빈을 몸 가까이 고정한다.",
     "personalPassives": [
@@ -602,12 +602,12 @@ const UNITS = [
     "faction": "union",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 205,
-    "atk": 61,
+    "hp": 239,
+    "atk": 73,
     "rng": 2,
-    "mov": 3,
-    "spd": 196,
-    "defense": 0.12,
+    "mov": 2,
+    "spd": 178,
+    "defense": 0.14,
     "cost": 165,
     "art": "작은 체형의 30세 여성 의무병이 파란 군용 장갑과 밝은 회색 의료 장비를 착용한다. 중간 정도의 짙은 갈색 피부와 촘촘한 검은 곱슬머리를 뒤로 묶은 모습, 갈색 눈을 맨얼굴로 보여준다. 의료 배낭과 전완 회복 도구를 크게 배치하고 무릎을 살짝 굽혀 아군에게 집중하는 자세를 취한다.",
     "personalPassives": [
@@ -627,28 +627,28 @@ const UNITS = [
     "id": "U18",
     "name": "엘리 아사레",
     "faction": "union",
-    "role": "지원",
+    "role": "수호",
     "attack_type": "사격",
-    "hp": 250,
-    "atk": 73,
+    "hp": 332,
+    "atk": 85,
     "rng": 2,
     "mov": 2,
     "spd": 166,
-    "defense": 0.168,
+    "defense": 0.23,
     "cost": 185,
     "art": "마른 체형의 45세 남성이 파란 정규군 기술 장갑을 착용한다. 깊고 짙은 갈색 피부와 촘촘한 짧은 검은 머리, 회색이 섞인 수염을 열린 헬멧 아래 보여준다. 높은 세로형 축전 배낭과 짧은 보호막 투사기를 대비시키고 전력 연결부는 굵지만 깔끔하게 밀폐된 군용 부품으로 정리한다.",
     "personalPassives": [
-      "screen",
-      "linked"
+      "brace",
+      "shell"
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C04"
     ],
     "growthModifiers": {},
-    "specialty": "전력 엄호",
-    "tactics": "축전기를 밀집 진형 중앙에 놓아 엄호와 협공을 겸한다",
-    "weakness": "부대가 갈라지면 두 효과가 약해진다"
+    "specialty": "반발 방벽",
+    "tactics": "전열 옆에서 첫 타격을 대신 받고 넉백으로 적을 밀어낸다",
+    "weakness": "상대 뒤에 빈칸이 없으면 간격을 벌리기 어렵다"
   },
   {
     "id": "U19",
@@ -656,12 +656,12 @@ const UNITS = [
     "faction": "union",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 270,
-    "atk": 71,
+    "hp": 282,
+    "atk": 80,
     "rng": 2,
     "mov": 2,
-    "spd": 182,
-    "defense": 0.192,
+    "spd": 171,
+    "defense": 0.2,
     "cost": 155,
     "art": "단단하고 넓은 체형의 51세 여성이 파란 군용 작업 장갑과 공구 허리띠를 착용한다. 밝고 따뜻한 피부와 짧은 회색 머리, 파란 눈을 맨얼굴로 드러낸다. 등의 접이식 작업 팔과 손의 진단 단말은 동일한 보급 체계의 규격 정비 장비로 표현한다.",
     "personalPassives": [
@@ -683,12 +683,12 @@ const UNITS = [
     "faction": "union",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 235,
-    "atk": 99,
+    "hp": 250,
+    "atk": 98,
     "rng": 2,
     "mov": 3,
-    "spd": 216,
-    "defense": 0.152,
+    "spd": 195,
+    "defense": 0.17,
     "cost": 200,
     "art": "곧은 자세의 54세 남성 장교가 파란 지휘 장갑 위에 짧고 각진 군용 코트를 입는다. 밝은 올리브빛 피부와 뒤로 정돈한 회갈색 머리, 회갈색 눈, 면도한 얼굴을 드러낸다. 한 손으로 지휘 단말을 확인하고 다른 손에 정밀 권총을 낮게 들며 독자적인 단순 군용 표식을 사용한다.",
     "personalPassives": [
@@ -710,13 +710,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 485,
-    "atk": 115,
+    "hp": 327,
+    "atk": 100,
     "rng": 1,
-    "mov": 2,
-    "spd": 138,
-    "defense": 0.35,
-    "cost": 195,
+    "mov": 3,
+    "spd": 168,
+    "defense": 0.2,
+    "cost": 170,
     "art": "파손된 우주선 해치를 왼팔에 용접한 낮고 다부진 성인 남성 해적. 붉은 덧칠 아래 연합군 장비의 파란 도장이 드문드문 남아 있고 무릎 유압관이 노출되어 있다. 방패를 비스듬히 세운 채 곤봉을 뒤로 당긴 자세.",
     "personalPassives": [
       "brace"
@@ -734,42 +734,42 @@ const UNITS = [
     "id": "B02",
     "name": "누더기",
     "faction": "black_comet",
-    "role": "수호",
+    "role": "돌격",
     "attack_type": "근접",
-    "hp": 395,
-    "atk": 87,
+    "hp": 265,
+    "atk": 119,
     "rng": 1,
-    "mov": 3,
-    "spd": 144,
-    "defense": 0.31,
-    "cost": 180,
+    "mov": 4,
+    "spd": 219,
+    "defense": 0.14,
+    "cost": 155,
     "art": "큰 체격의 중년 여성 해적이 크기도 형태도 다른 연합군 폐장갑을 겹겹이 묶어 입었다. 빨간 천과 끊어진 안전벨트가 틈을 묶고, 한쪽 어깨 뒤로 낡은 견인 릴이 솟아 있다. 기계 손으로 케이블을 쥔 호위 자세.",
     "personalPassives": [
-      "rage"
+      "cargo"
     ],
     "activeSkills": [
       "C09",
-      "C01",
+      "C03",
       "SB01"
     ],
     "growthModifiers": {},
-    "specialty": "고철 호위",
-    "tactics": "폐장갑 케이블로 돌아오는 운반대를 따라간다",
-    "weakness": "호위 대상 없이 혼자 싸우면 약하다"
+    "specialty": "화물 급습",
+    "tactics": "돌진으로 귀환로에 붙어 적재 중인 트루퍼를 노리고 남는 타격을 잇는다",
+    "weakness": "빈 운반로에서 과부하를 쓰면 체력만 낭비한다"
   },
   {
     "id": "B03",
     "name": "콧김",
     "faction": "black_comet",
-    "role": "수호",
+    "role": "화력",
     "attack_type": "사격",
-    "hp": 440,
-    "atk": 119,
+    "hp": 270,
+    "atk": 135,
     "rng": 2,
-    "mov": 2,
-    "spd": 162,
-    "defense": 0.25,
-    "cost": 210,
+    "mov": 3,
+    "spd": 188,
+    "defense": 0.12,
+    "cost": 185,
     "art": "붉은 폐보일러를 등에 짊어진 구부정한 노년 해적, 한쪽 종아리는 난방 배관으로 개조되어 있다. 길이가 다른 배기관과 누런 보온재가 어설프게 튀어나오고 얼굴에는 낡은 용접 안경을 썼으며 목깃의 배기관에서 김이 샌다. 배관 지팡이를 짚으며 반대 손의 작은 패널을 펼치는 자세.",
     "personalPassives": [
       "mine"
@@ -779,9 +779,9 @@ const UNITS = [
       "C08"
     ],
     "growthModifiers": {},
-    "specialty": "보일러 거점",
-    "tactics": "광산 옆에서 방열 포격으로 출입구를 누른다",
-    "weakness": "광산에서 멀어질수록 공격 효율이 낮다"
+    "specialty": "보일러 방출",
+    "tactics": "광산 옆에서 격노를 켜고 서로 붙은 운반대에 확산 피해를 준다",
+    "weakness": "광산을 떠나거나 표적이 흩어지면 화력이 줄어든다"
   },
   {
     "id": "B04",
@@ -789,13 +789,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 400,
-    "atk": 127,
+    "hp": 302,
+    "atk": 112,
     "rng": 1,
     "mov": 3,
-    "spd": 190,
-    "defense": 0.29,
-    "cost": 185,
+    "spd": 199,
+    "defense": 0.18,
+    "cost": 160,
     "art": "넓은 턱 보조장치와 굵은 기계 목을 가진 성인 해적이 붉은 경고등을 단 확성기를 어깨에 멨다. 한쪽 팔은 노획한 군용 팔 장갑을 철사로 묶은 형태이며 장비 곳곳에 눌린 철판과 낙서가 보인다. 충격봉으로 바닥을 짚고 상체를 앞으로 내민 자세.",
     "personalPassives": [],
     "activeSkills": [
@@ -813,13 +813,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 350,
-    "atk": 164,
+    "hp": 254,
+    "atk": 151,
     "rng": 1,
-    "mov": 3,
-    "spd": 204,
-    "defense": 0.16,
-    "cost": 235,
+    "mov": 4,
+    "spd": 229,
+    "defense": 0.11,
+    "cost": 210,
     "art": "굵은 리벳 기계를 오른팔에 붙인 건장한 여성 해적, 허리는 녹슨 보조 프레임으로 받쳐져 있다. 몸에는 작은 붉은 장갑판만 남기고 팔에는 노획한 연합군 부품의 각진 형상이 드러난다. 거대한 기계팔을 아래에서 들어 올리는 공격 준비 자세.",
     "personalPassives": [
       "drill",
@@ -840,13 +840,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 270,
-    "atk": 143,
+    "hp": 220,
+    "atk": 142,
     "rng": 1,
-    "mov": 4,
-    "spd": 284,
+    "mov": 5,
+    "spd": 272,
     "defense": 0.08,
-    "cost": 180,
+    "cost": 155,
     "art": "팔다리가 길고 마른 성인 해적의 두 팔에 서로 다른 폐유압 가위가 붙어 있다. 붉은 테이프와 노출된 배선이 얇은 역관절 다리를 감싸고, 녹슨 가위 날에는 오래된 군용 일련번호 조각이 남았다. 한쪽 입꼬리를 올린 채 가위를 열어 X자 윤곽을 만드는 낮은 자세.",
     "personalPassives": [
       "lone"
@@ -866,13 +866,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 290,
+    "hp": 233,
     "atk": 138,
     "rng": 2,
-    "mov": 3,
-    "spd": 242,
-    "defense": 0.14,
-    "cost": 190,
+    "mov": 4,
+    "spd": 240,
+    "defense": 0.1,
+    "cost": 165,
     "art": "폐착륙장치로 만든 길고 뾰족한 기계 다리를 가진 성인 여성 해적, 상체는 가벼운 붉은 천과 폐흉갑으로 감쌌다. 다리의 서로 다른 유압통과 덜렁이는 호스가 어설픈 개조 흔적을 드러낸다. 말뚝 다리를 넓게 벌리고 짧은 창을 낮춰 요격하는 자세.",
     "personalPassives": [
       "cargo"
@@ -893,13 +893,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 350,
-    "atk": 181,
+    "hp": 261,
+    "atk": 155,
     "rng": 1,
-    "mov": 3,
-    "spd": 180,
-    "defense": 0.12,
-    "cost": 215,
+    "mov": 4,
+    "spd": 211,
+    "defense": 0.1,
+    "cost": 190,
     "art": "작은 체구의 성인 해적 양팔에 몸통만 한 폐엔진 피스톤이 붙었다. 붉은 방열 천과 임시 클램프가 금 간 엔진을 묶고, 검게 그을린 노즐의 크기가 제각각이다. 한쪽 주먹을 뒤로 크게 당겨 다음 일격을 준비하는 자세.",
     "personalPassives": [
       "rage",
@@ -907,13 +907,13 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03",
+      "C01",
       "SB01"
     ],
     "growthModifiers": {},
-    "specialty": "피스톤 돌파",
-    "tactics": "전투 중 손상된 상태에서 긴 돌입로를 확보한다",
-    "weakness": "낮은 체력을 유지하는 만큼 마무리 공격에 취약하다"
+    "specialty": "과부하 돌파",
+    "tactics": "이동 뒤 강타로 고립된 적을 몰아붙이고 체력에 여유가 있을 때 과부하를 쓴다",
+    "weakness": "접근에 실패하면 강타를 쓰기 어렵다"
   },
   {
     "id": "B09",
@@ -921,13 +921,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 200,
-    "atk": 182,
+    "hp": 172,
+    "atk": 169,
     "rng": 4,
-    "mov": 1,
-    "spd": 122,
-    "defense": 0.07,
-    "cost": 235,
+    "mov": 2,
+    "spd": 151,
+    "defense": 0.06,
+    "cost": 210,
     "art": "길게 용접한 장총을 오른팔 대신 단 마른 중년 해적이 낮은 기계 무릎 받침으로 몸을 지탱한다. 붉은 헝겊이 총열 중간을 감싸고 깨진 조준경에는 다른 기종의 렌즈가 덧붙어 있다. 한쪽 눈을 조준경에 붙인 비대칭 저격 자세.",
     "personalPassives": [
       "sight",
@@ -948,13 +948,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "돌격",
     "attack_type": "사격",
-    "hp": 330,
-    "atk": 190,
+    "hp": 234,
+    "atk": 161,
     "rng": 1,
-    "mov": 3,
+    "mov": 4,
     "spd": 236,
-    "defense": 0.16,
-    "cost": 195,
+    "defense": 0.11,
+    "cost": 170,
     "art": "낮고 넓은 체형에 납작한 콧등을 가진 성인 여성 해적이 짧은 산탄 장치를 양팔에 덧대었다. 빨간 방탄 조끼는 군용 조끼를 잘라 묶은 모양이며 팔꿈치 급탄통에는 못과 금속 조각이 가득하다. 발을 넓게 벌리고 두 총구를 앞쪽으로 모은 자세.",
     "personalPassives": [],
     "activeSkills": [
@@ -972,13 +972,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 320,
-    "atk": 215,
+    "hp": 228,
+    "atk": 185,
     "rng": 3,
-    "mov": 1,
-    "spd": 108,
-    "defense": 0.19,
-    "cost": 245,
+    "mov": 2,
+    "spd": 138,
+    "defense": 0.12,
+    "cost": 225,
     "art": "통통한 체격의 중년 해적이 허리에 노획한 반동 프레임을 두르고 등에 짧고 굵은 폐함포를 얹었다. 빨간 깡통 탄통이 옆으로 매달리고, 접합부마다 철사와 용접 자국이 보인다. 기계 다리를 벌려 포격 반동을 버티는 자세.",
     "personalPassives": [],
     "activeSkills": [
@@ -997,13 +997,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 245,
-    "atk": 155,
+    "hp": 205,
+    "atk": 153,
     "rng": 3,
-    "mov": 2,
+    "mov": 3,
     "spd": 230,
-    "defense": 0.1,
-    "cost": 210,
+    "defense": 0.08,
+    "cost": 185,
     "art": "한쪽 팔 전체가 폐발전기 코일로 바뀐 마른 성인 여성 해적. 척추를 따라 금 간 절연체가 삐죽 솟고, 붉은 전원 상자는 검은 테이프로 어설프게 고정되어 있다. 코일 팔을 들어 올리고 남은 손으로 떨리는 손목을 받치는 자세.",
     "personalPassives": [
       "drill"
@@ -1024,13 +1024,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "제어",
     "attack_type": "근접",
-    "hp": 370,
-    "atk": 128,
+    "hp": 260,
+    "atk": 125,
     "rng": 2,
-    "mov": 2,
-    "spd": 188,
-    "defense": 0.21,
-    "cost": 195,
+    "mov": 3,
+    "spd": 197,
+    "defense": 0.13,
+    "cost": 170,
     "art": "긴 크레인형 기계팔을 단 구부정한 해적이 짧은 군용 의족으로 균형을 잡는다. 팔꿈치의 붉은 견인 릴과 녹슨 갈고리에는 뜯겨 나온 화물 표식이 붙어 있다. 케이블을 느슨하게 늘어뜨린 채 갈고리를 앞으로 내미는 자세.",
     "personalPassives": [
       "cargo",
@@ -1052,13 +1052,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 235,
-    "atk": 98,
+    "hp": 201,
+    "atk": 110,
     "rng": 2,
     "mov": 4,
-    "spd": 218,
-    "defense": 0.13,
-    "cost": 245,
+    "spd": 226,
+    "defense": 0.1,
+    "cost": 225,
     "art": "낮게 웅크린 성인 해적의 다리가 여러 번 접히는 낡은 기계식 지지대로 개조되었다. 허리에는 크기가 다른 붉은 스프링 덫과 깨진 경고등이 매달려 있다. 한 손으로 바닥에 덫을 내려놓고 다른 손에는 짧은 고철 발사기를 든 자세.",
     "personalPassives": [
       "mine"
@@ -1079,13 +1079,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 260,
-    "atk": 112,
+    "hp": 221,
+    "atk": 116,
     "rng": 3,
     "mov": 3,
-    "spd": 190,
-    "defense": 0.15,
-    "cost": 160,
+    "spd": 206,
+    "defense": 0.1,
+    "cost": 135,
     "art": "낡은 무전기를 가슴에 층층이 묶은 성인 여성 해적의 귀 뒤로 노출 배선이 연결되어 있다. 머리 뒤의 안테나는 길이가 제각각이고 붉은 송신기에는 깨진 다이얼과 테이프가 덕지덕지 붙었다. 손가락 개조 단자로 다이얼을 돌리는 자세.",
     "personalPassives": [
       "cargo"
@@ -1105,13 +1105,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 220,
-    "atk": 139,
+    "hp": 188,
+    "atk": 133,
     "rng": 3,
     "mov": 3,
-    "spd": 160,
-    "defense": 0.08,
-    "cost": 165,
+    "spd": 184,
+    "defense": 0.07,
+    "cost": 140,
     "art": "서로 다른 노획 조준경을 한쪽 눈 주변에 겹쳐 단 마른 노년 해적. 붉은 조사기와 긁힌 군용 렌즈는 철사로 묶였으며 어깨의 관측 거치대가 고개 위로 삐져나온다. 렌즈 머리를 기울이고 손목 사격 장치를 낮게 겨눈 자세.",
     "personalPassives": [
       "finish"
@@ -1132,13 +1132,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 300,
-    "atk": 86,
+    "hp": 240,
+    "atk": 89,
     "rng": 2,
-    "mov": 3,
-    "spd": 184,
-    "defense": 0.19,
-    "cost": 160,
+    "mov": 4,
+    "spd": 196,
+    "defense": 0.14,
+    "cost": 135,
     "art": "작은 체구의 노년 여성 해적이 등에 길이가 다른 폐정비 공구팔을 달았다. 붉은 작업 조끼에 응급 상자와 녹슨 볼트 통이 주렁주렁 매달리고 손목에는 직접 만든 못 발사기가 붙어 있다. 한 손으로 수리 토치를 들고 다른 손으로 붕대를 꺼내는 자세.",
     "personalPassives": [
       "workshop"
@@ -1156,53 +1156,53 @@ const UNITS = [
     "id": "B18",
     "name": "약팔이",
     "faction": "black_comet",
-    "role": "지원",
+    "role": "제어",
     "attack_type": "사격",
-    "hp": 280,
-    "atk": 101,
+    "hp": 226,
+    "atk": 114,
     "rng": 2,
-    "mov": 3,
+    "mov": 4,
     "spd": 220,
-    "defense": 0.13,
-    "cost": 170,
+    "defense": 0.11,
+    "cost": 145,
     "art": "키가 큰 성인 해적의 등에 폐의무 수액 거치대와 산업 펌프가 비뚤게 결합되어 있다. 붉은 관은 기계 팔의 주입 단자에 연결되고 병과 펌프는 헝겊과 철사로 고정되어 있다. 한 손으로 다트 장치를 들고 다른 기계 손으로 관의 밸브를 조절하는 자세.",
     "personalPassives": [
-      "rage"
+      "finish"
     ],
     "activeSkills": [
       "C09",
-      "C05"
+      "C04"
     ],
     "growthModifiers": {},
-    "specialty": "수액 다트",
-    "tactics": "돌격대 한 칸 뒤에서 응급 처치 후 부상 시 응사한다",
-    "weakness": "전열과 떨어지면 치료가 끊긴다"
+    "specialty": "퇴로 교란",
+    "tactics": "넉백으로 호위를 밀어내고 체력이 낮은 적의 퇴로를 예측해 막는다",
+    "weakness": "상대가 물러날 빈칸이 없으면 호위를 떼기 어렵다"
   },
   {
     "id": "B19",
     "name": "딴죽",
     "faction": "black_comet",
-    "role": "지원",
+    "role": "제어",
     "attack_type": "사격",
-    "hp": 240,
-    "atk": 110,
+    "hp": 205,
+    "atk": 111,
     "rng": 3,
-    "mov": 2,
-    "spd": 202,
-    "defense": 0.14,
-    "cost": 155,
+    "mov": 3,
+    "spd": 213,
+    "defense": 0.09,
+    "cost": 130,
     "art": "긴 개조 단자 손가락을 가진 성인 여성 해적이 깨진 군용 진단 단말기를 가슴 앞에 멨다. 붉은 낙서와 수리 테이프가 단말기를 덮고, 한쪽 팔에는 서로 다른 규격의 손목 부품이 이어져 있다. 화면을 비스듬히 들고 손가락 단자를 뻗는 자세.",
     "personalPassives": [
       "screen"
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C05"
     ],
     "growthModifiers": {},
-    "specialty": "단말 엄호",
-    "tactics": "운반대와 후열 사이에서 엄호를 제공하고 멀리 사격한다",
-    "weakness": "스스로는 엄호막을 받지 못한다"
+    "specialty": "단말 교란",
+    "tactics": "속박으로 운반병을 세우고 호위 엘리트가 향할 칸을 예측 공격한다",
+    "weakness": "아군과 떨어지면 엄호막을 살리기 어렵다"
   },
   {
     "id": "B20",
@@ -1210,13 +1210,13 @@ const UNITS = [
     "faction": "black_comet",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 345,
-    "atk": 108,
+    "hp": 249,
+    "atk": 102,
     "rng": 2,
-    "mov": 2,
-    "spd": 142,
-    "defense": 0.22,
-    "cost": 165,
+    "mov": 3,
+    "spd": 184,
+    "defense": 0.13,
+    "cost": 140,
     "art": "마른 성인 해적의 허리 양쪽에 찌그러진 폐배터리가 달리고 한쪽 팔은 굵은 전원 집게로 바뀌었다. 붉은 케이블과 타버린 절연 테이프가 몸을 감싸고 배터리 덮개 아래 낡은 연합군 부품이 보인다. 몸을 기울여 무거운 배터리를 버티며 집게 팔을 들어 올린 자세.",
     "personalPassives": [
       "linked",
@@ -1224,12 +1224,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C08"
+      "C07"
     ],
     "growthModifiers": {},
     "specialty": "배터리 중계",
-    "tactics": "정비가 필요한 채굴대와 아군 사수가 겹치는 곳에 선다",
-    "weakness": "빠른 전선 전환을 따라가기 어렵다"
+    "tactics": "보호막을 켜고 후퇴하는 아군과 트루퍼 곁에서 구호와 정비를 잇는다",
+    "weakness": "아군이 흩어지면 회복 대상을 놓친다"
   },
   {
     "id": "A01",
@@ -1237,14 +1237,14 @@ const UNITS = [
     "faction": "astra",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 480,
-    "atk": 66.5,
+    "hp": 526,
+    "atk": 72,
     "healingReceived": 0.8,
     "rng": 1,
     "mov": 2,
-    "spd": 124,
-    "defense": 0.37,
-    "cost": 225,
+    "spd": 131,
+    "defense": 0.23,
+    "cost": 260,
     "art": "건장한 중년 남성 엘프형 외계인으로, 이마 앞부분에서 굵은 사슴가지형 뿔이 부채처럼 뻗는다. 두꺼운 흑갈색 수피판을 겹친 중장갑과 세로로 긴 목재 방패를 구조의 중심으로 삼고, 나무결과 틈의 녹색 수액빛을 선명하게 표현한다. 얼굴과 손의 피부는 드러내고 방패를 바닥에 댄 묵직한 자세를 취한다.",
     "personalPassives": [
       "root"
@@ -1265,25 +1265,25 @@ const UNITS = [
     "faction": "astra",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 400,
-    "atk": 83,
+    "hp": 457,
+    "atk": 84,
     "rng": 1,
     "mov": 3,
     "spd": 160,
-    "defense": 0.28,
-    "cost": 200,
+    "defense": 0.2,
+    "cost": 230,
     "art": "키가 작고 어깨와 팔이 단단한 여성 엘프형 외계인이다. 이마의 짧고 촘촘한 사슴가지형 뿔과 양팔의 넓은 반월형 목질 완갑을 강조하며, 밝은 수피가 여러 층으로 포개진 단면을 보여준다. 양손을 바깥으로 펴 녹색 장막을 펼치고 짙은 목질 섬유 하의를 입힌다.",
     "personalPassives": [
       "mine"
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C01"
     ],
     "growthModifiers": {},
-    "specialty": "반월 장막",
-    "tactics": "수피 장막으로 전진하는 운반대 옆을 지킨다",
-    "weakness": "혼자서는 상대를 처리하기 느리다"
+    "specialty": "반월 호위",
+    "tactics": "광산 옆에서 아군에게 향한 공격을 대신 받고 파고든 적에게 강타를 쓴다",
+    "weakness": "광산 밖에서 원거리 공격을 받으면 강타로 대응하기 어렵다"
   },
   {
     "id": "A03",
@@ -1291,13 +1291,13 @@ const UNITS = [
     "faction": "astra",
     "role": "수호",
     "attack_type": "사격",
-    "hp": 450,
-    "atk": 115,
+    "hp": 486,
+    "atk": 102,
     "rng": 3,
     "mov": 2,
     "spd": 140,
-    "defense": 0.23,
-    "cost": 215,
+    "defense": 0.18,
+    "cost": 245,
     "art": "매우 큰 키의 노년 남성 엘프형 외계인으로, 이마에서 위로 갈라지는 긴 사슴가지형 뿔을 갖는다. 세로 나무결이 드러난 목질 장갑과 등 뒤의 큰 나이테 환판으로 기둥 같은 실루엣을 만든다. 녹색 공명핵을 품은 가지형 방사기를 비스듬히 짚고, 긴 로브 대신 분할된 목질 섬유 패널을 착용한다.",
     "personalPassives": [],
     "activeSkills": [
@@ -1315,13 +1315,13 @@ const UNITS = [
     "faction": "astra",
     "role": "수호",
     "attack_type": "근접",
-    "hp": 430,
-    "atk": 110,
+    "hp": 473,
+    "atk": 94,
     "rng": 1,
     "mov": 3,
     "spd": 180,
-    "defense": 0.27,
-    "cost": 210,
+    "defense": 0.21,
+    "cost": 245,
     "art": "넓고 단단한 어깨와 상체를 가진 성인 여성 엘프형 외계인이다. 이마의 사슴가지형 뿔은 옆으로 넓게 퍼지고 짙은 갈색 머리는 길게 땋는다. 아이보리와 딥그린 직물 위에 부분 방호 장갑을 착용하고, 오른손에 압축 심재 한손 전투망치를 낮게 든다. 왼팔에는 넓고 강화된 방호 완갑을 착용하며 허리의 목질 공명 고리에서 손목까지 이어지는 물리적 뿌리 연결선을 유지한다. 자연스럽고 안정적인 대기 자세, 아스트라 공통 심볼과 고체 녹색 공명 소재를 적용하며 투사 이펙트와 추가 무장은 넣지 않는다.",
     "personalPassives": [
       "medic"
@@ -1341,13 +1341,13 @@ const UNITS = [
     "faction": "astra",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 275,
-    "atk": 148,
+    "hp": 324,
+    "atk": 124,
     "rng": 1,
     "mov": 4,
-    "spd": 262,
-    "defense": 0.14,
-    "cost": 210,
+    "spd": 244,
+    "defense": 0.12,
+    "cost": 245,
     "art": "가벼운 근육질의 젊은 여성 엘프형 외계인으로, 이마에서 뒤로 흐르는 날렵한 사슴가지형 뿔을 갖는다. 몸에 맞게 포갠 짙은 목질 섬유 경갑과 길이가 다른 단단한 가지 쌍검을 사용하고, 검의 결에서 녹색 광날이 흐르게 한다. 한쪽 무릎을 낮추고 허리를 비튼 결투 자세로 표현한다.",
     "personalPassives": [
       "finish"
@@ -1366,27 +1366,27 @@ const UNITS = [
     "id": "A06",
     "name": "타르마에스",
     "faction": "astra",
-    "role": "돌격",
+    "role": "제어",
     "attack_type": "근접",
-    "hp": 310,
-    "atk": 143,
+    "hp": 363,
+    "atk": 110,
     "rng": 2,
     "mov": 3,
     "spd": 196,
-    "defense": 0.17,
-    "cost": 230,
+    "defense": 0.14,
+    "cost": 265,
     "art": "매우 큰 키에 마른 근육을 가진 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔을 세로로 길게 뻗게 하고, 밝은 심재 장창과 가지처럼 갈라진 창촉을 몸과 나란히 세운다. 드러난 어깨 아래에 목질 흉갑과 정강이판을 두고 창 끝에서 녹색 빛을 모아 긴 실루엣을 강조한다.",
     "personalPassives": [
       "lone"
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C05"
     ],
     "growthModifiers": {},
-    "specialty": "심재 장창",
-    "tactics": "고립된 측면에서 두 칸 사거리로 길을 끊는다",
-    "weakness": "밀집 대형에서는 단독 보너스가 없다"
+    "specialty": "측면 차단",
+    "tactics": "혼자 측면을 지키며 속박과 예측 공격으로 본대가 회복할 시간을 번다",
+    "weakness": "아군과 붙어 싸우면 단독 습격의 이득이 사라진다"
   },
   {
     "id": "A07",
@@ -1394,13 +1394,13 @@ const UNITS = [
     "faction": "astra",
     "role": "돌격",
     "attack_type": "근접",
-    "hp": 380,
-    "atk": 157,
+    "hp": 416,
+    "atk": 126,
     "rng": 1,
     "mov": 2,
     "spd": 170,
-    "defense": 0.24,
-    "cost": 200,
+    "defense": 0.17,
+    "cost": 230,
     "art": "키가 작고 몸통과 팔이 두꺼운 성인 남성 엘프형 외계인이다. 이마의 짧고 굵은 사슴가지형 뿔과 거대한 옹이 권갑을 강조하고, 권갑 안쪽에 꼬인 뿌리 완충층을 보이게 한다. 갈라진 수피 사이로 녹색 공명이 울리며 양발을 넓게 벌린 권투 자세를 취한다.",
     "personalPassives": [
       "rage"
@@ -1419,27 +1419,27 @@ const UNITS = [
     "id": "A08",
     "name": "나이세라",
     "faction": "astra",
-    "role": "돌격",
+    "role": "지원",
     "attack_type": "근접",
-    "hp": 330,
-    "atk": 130,
+    "hp": 372,
+    "atk": 98,
     "rng": 2,
     "mov": 2,
-    "spd": 232,
-    "defense": 0.19,
-    "cost": 210,
+    "spd": 213,
+    "defense": 0.15,
+    "cost": 240,
     "art": "어깨가 넓고 허리가 유연한 성인 여성 엘프형 외계인이다. 이마에서 비대칭으로 갈라지는 사슴가지형 뿔과 굽은 가지로 짠 대형 반월 장병기를 사용하며, 날틀 가장자리에 녹색 빛을 모은다. 수피 겹편 갑주와 짧은 목질 섬유 망토를 입고 장병기를 옆으로 휘두르기 직전의 자세를 취한다.",
     "personalPassives": [
       "linked"
     ],
     "activeSkills": [
       "C09",
-      "C01"
+      "C04"
     ],
     "growthModifiers": {},
-    "specialty": "가지 장병기",
-    "tactics": "동료와 한 칸 간격으로 적을 압박해 협공한다",
-    "weakness": "혼자 이동하는 동안 화력이 줄어든다"
+    "specialty": "반월 엄호",
+    "tactics": "아군 곁에서 근접한 적을 밀어내고 액션이 끝날 때 동료를 회복한다",
+    "weakness": "대신 맞아 줄 수 없어 집중 공격을 받는 동료를 구하기 어렵다"
   },
   {
     "id": "A09",
@@ -1447,13 +1447,13 @@ const UNITS = [
     "faction": "astra",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 225,
-    "atk": 154,
+    "hp": 277,
+    "atk": 128,
     "rng": 4,
     "mov": 2,
     "spd": 198,
-    "defense": 0.11,
-    "cost": 240,
+    "defense": 0.1,
+    "cost": 275,
     "art": "길고 곧은 팔다리의 성인 여성 엘프형 외계인이다. 이마에 좁고 길게 갈라지는 사슴뿔을 두고, 매끈한 가지를 여러 겹 휜 큰 활대와 한쪽 눈의 수액 조준막을 배치한다. 짙은 목질 섬유 전투복을 입힌 뒤 녹색 광시위를 당긴 옆선 자세로 표현한다.",
     "personalPassives": [
       "sight"
@@ -1473,13 +1473,13 @@ const UNITS = [
     "faction": "astra",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 360,
-    "atk": 187,
+    "hp": 396,
+    "atk": 149,
     "rng": 3,
     "mov": 1,
-    "spd": 114,
-    "defense": 0.24,
-    "cost": 235,
+    "spd": 121,
+    "defense": 0.16,
+    "cost": 270,
     "art": "육중한 체격의 남성 엘프형 외계인으로, 이마에서 낮고 넓게 퍼지는 굵은 사슴가지형 뿔을 갖는다. 등에서 한쪽 어깨 위로 뻗는 거대한 중공 가지 포신과 수피 받침대를 장비 구조의 중심으로 삼고, 포신의 녹색 공명핵이 나무결을 따라 빛나게 한다. 몸의 중장갑도 두꺼운 수피판으로 구성해 큰 목재 병기를 짊어진 인상을 준다.",
     "personalPassives": [],
     "activeSkills": [
@@ -1497,13 +1497,13 @@ const UNITS = [
     "faction": "astra",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 240,
-    "atk": 135,
+    "hp": 290,
+    "atk": 120,
     "rng": 2,
     "mov": 3,
-    "spd": 244,
-    "defense": 0.14,
-    "cost": 175,
+    "spd": 227,
+    "defense": 0.13,
+    "cost": 205,
     "art": "키가 작고 날렵한 젊은 남성 엘프형 외계인이다. 이마에 촘촘한 작은 사슴가지형 뿔을 두고, 양손 사이에 층상 수피 테두리를 가진 크고 작은 나이테 원반을 겹쳐 든다. 짧은 목질 섬유 재킷과 가벼운 하체 장비를 입히며, 원반 홈의 녹색 광륜을 통해 둥근 실루엣을 강조한다.",
     "personalPassives": [
       "finish"
@@ -1524,13 +1524,13 @@ const UNITS = [
     "faction": "astra",
     "role": "화력",
     "attack_type": "사격",
-    "hp": 250,
-    "atk": 170,
+    "hp": 306,
+    "atk": 137,
     "rng": 3,
     "mov": 2,
     "spd": 156,
-    "defense": 0.12,
-    "cost": 225,
+    "defense": 0.11,
+    "cost": 260,
     "art": "긴 팔다리의 성인 여성 엘프형 외계인으로, 이마의 사슴가지형 뿔이 앞쪽으로 완만하게 굽는다. 가슴 높이로 든 긴 심재 투사창에 가지 마디가 여러 겹의 수액 렌즈를 붙잡도록 만들고, 렌즈마다 녹색 빛이 모이게 한다. 얇은 목질 어깨틀과 몸에 맞는 섬유 전투복으로 정밀 장비 사용자의 인상을 준다.",
     "personalPassives": [
       "lone",
@@ -1551,13 +1551,13 @@ const UNITS = [
     "faction": "astra",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 285,
-    "atk": 103,
+    "hp": 337,
+    "atk": 95,
     "rng": 2,
     "mov": 3,
     "spd": 178,
-    "defense": 0.21,
-    "cost": 210,
+    "defense": 0.15,
+    "cost": 245,
     "art": "등을 약간 숙인 중년 엘프형 외계인으로, 이마에서 촘촘하게 얽힌 사슴가지형 뿔을 갖는다. 허리의 여러 뿌리 다발 끝에 녹색 수액을 품은 옹이추를 달고 손의 목질 매듭 제어구로 연결한다. 짧은 수피 상의와 넓은 섬유 바지로 낮고 복잡한 장비 실루엣을 만든다.",
     "personalPassives": [
       "mine",
@@ -1577,27 +1577,27 @@ const UNITS = [
     "id": "A14",
     "name": "에사리엘",
     "faction": "astra",
-    "role": "제어",
+    "role": "지원",
     "attack_type": "사격",
-    "hp": 260,
-    "atk": 105,
+    "hp": 302,
+    "atk": 90,
     "rng": 3,
     "mov": 2,
     "spd": 204,
-    "defense": 0.14,
-    "cost": 185,
+    "defense": 0.13,
+    "cost": 215,
     "art": "곧고 긴 체형의 성인 여성 엘프형 외계인이다. 이마에서 높게 갈라지는 사슴가지형 뿔과 양팔의 얇은 반투명 목질판으로 날카로운 실루엣을 만들고, 판 단면에는 나무결 층을 드러낸다. 목재 손가락 고리와 굴절판 사이에 녹색 수액막을 펼치며 한 손을 정면으로 뻗는다.",
     "personalPassives": [
       "screen"
     ],
     "activeSkills": [
       "C09",
-      "C05"
+      "C03"
     ],
     "growthModifiers": {},
-    "specialty": "굴절판 엄호",
-    "tactics": "아군 사수 옆에서 먼 공격에 응사하며 보호한다",
-    "weakness": "혼자 공격을 받으면 오래 버티지 못한다"
+    "specialty": "굴절판 호위",
+    "tactics": "돌진으로 부상한 아군 옆에 붙어 엄호막을 펼치고 액션 종료 시 구호를 잇는다",
+    "weakness": "직선 경로가 막히면 동료에게 제때 닿기 어렵다"
   },
   {
     "id": "A15",
@@ -1605,13 +1605,13 @@ const UNITS = [
     "faction": "astra",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 360,
-    "atk": 111,
+    "hp": 400,
+    "atk": 100,
     "rng": 2,
     "mov": 2,
     "spd": 150,
-    "defense": 0.24,
-    "cost": 195,
+    "defense": 0.18,
+    "cost": 225,
     "art": "상체가 넓고 하체가 짧은 성인 남성 엘프형 외계인이다. 이마의 사슴가지형 뿔은 왕관처럼 여러 갈래로 갈라지고, 등에는 원목을 휘어 만든 한쪽이 열린 큰 고리를 고정한다. 나이테가 드러난 고리 안쪽에 녹색 빛을 흐르게 하고 짧은 가지 조율봉을 앞으로 내민다.",
     "personalPassives": [
       "mine"
@@ -1631,13 +1631,13 @@ const UNITS = [
     "faction": "astra",
     "role": "제어",
     "attack_type": "사격",
-    "hp": 230,
-    "atk": 119,
+    "hp": 287,
+    "atk": 102,
     "rng": 3,
     "mov": 3,
-    "spd": 226,
+    "spd": 218,
     "defense": 0.1,
-    "cost": 150,
+    "cost": 180,
     "art": "가벼운 하체와 긴 상체를 가진 젊은 엘프형 외계인이다. 이마의 낮은 사슴가지형 뿔 아래에 얇은 수피 계측판을 두고, 결이 갈라진 공명봉 두 개를 사선으로 교차해 든다. 짧은 목질 갑주와 긴 허리 섬유 장비에 녹색 진동선을 더해 X자 실루엣을 강조한다.",
     "personalPassives": [],
     "activeSkills": [
@@ -1656,13 +1656,13 @@ const UNITS = [
     "faction": "astra",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 245,
-    "atk": 76,
+    "hp": 296,
+    "atk": 72,
     "rng": 2,
     "mov": 3,
     "spd": 172,
-    "defense": 0.16,
-    "cost": 180,
+    "defense": 0.14,
+    "cost": 210,
     "art": "둥글고 단단한 체형의 중년 여성 엘프형 외계인으로, 이마에서 균형 있게 갈라진 사슴가지형 뿔을 갖는다. 가슴 앞에서 씨방 모양 목질 껍질이 감싼 타원형 회복핵을 두 손으로 들고, 틈의 녹색 수액빛이 얼굴과 뿔에 은은하게 닿도록 한다. 짧은 목질 섬유 케이프와 실용적인 바지를 입힌다.",
     "personalPassives": [
       "root"
@@ -1683,13 +1683,13 @@ const UNITS = [
     "faction": "astra",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 390,
-    "atk": 85,
+    "hp": 431,
+    "atk": 71,
     "rng": 2,
     "mov": 2,
     "spd": 130,
-    "defense": 0.27,
-    "cost": 190,
+    "defense": 0.19,
+    "cost": 225,
     "art": "넓은 등과 굵은 팔을 가진 성인 남성 엘프형 외계인이다. 이마에서 여러 짧은 가지로 갈라지는 굵은 사슴뿔을 유지하고, 양손의 커다란 뿌리 격자 직조판을 좌우로 펼친다. 목질 섬유가 격자 사이를 잇고 그 위로 녹색 장막이 여러 겹 형성되며, 작업복처럼 정돈된 섬유 전투복을 입힌다.",
     "personalPassives": [
       "screen",
@@ -1710,13 +1710,13 @@ const UNITS = [
     "faction": "astra",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 255,
-    "atk": 99,
+    "hp": 303,
+    "atk": 86,
     "rng": 2,
     "mov": 3,
-    "spd": 224,
-    "defense": 0.13,
-    "cost": 160,
+    "spd": 212,
+    "defense": 0.12,
+    "cost": 190,
     "art": "키가 작고 단정한 성인 여성 엘프형 외계인이다. 이마의 섬세한 사슴가지형 뿔이 앞쪽으로 갈라지고 한쪽 어깨에는 길이가 다른 속 빈 가지관을 묶어 단다. 목재 손목 조율구를 만지며 관의 마디 사이로 일정한 녹색 파장을 내보내고 짧은 섬유 상의와 분할 수피 하체 장비를 착용한다.",
     "personalPassives": [
       "workshop"
@@ -1737,13 +1737,13 @@ const UNITS = [
     "faction": "astra",
     "role": "지원",
     "attack_type": "사격",
-    "hp": 320,
-    "atk": 121,
+    "hp": 366,
+    "atk": 94,
     "rng": 3,
     "mov": 2,
     "spd": 180,
-    "defense": 0.2,
-    "cost": 210,
+    "defense": 0.16,
+    "cost": 240,
     "art": "긴 팔다리의 장년 남성 엘프형 외계인으로, 이마에서 높고 넓게 갈라지는 사슴가지형 뿔을 갖는다. 길이가 다른 목재 조율봉을 양손에 들고 허리 뒤에 부채처럼 벌어진 가지 증폭판을 배치한다. 정돈된 목질 섬유 전투복과 수피 견갑의 결에 녹색 빛이 흐르며 한 팔을 높게 든 지휘 자세를 취한다.",
     "personalPassives": [
       "linked"
@@ -1756,6 +1756,554 @@ const UNITS = [
     "specialty": "합주 지휘",
     "tactics": "후열에 머물며 전열의 체력과 사격 리듬을 유지한다",
     "weakness": "전열이 빠르게 전진하면 연결이 끊긴다"
+  },
+  {
+    "id": "M01",
+    "name": "제7대 아르덴",
+    "faction": "monarch",
+    "role": "수호",
+    "attack_type": "근접",
+    "hp": 365,
+    "atk": 104,
+    "defense": 0.22,
+    "spd": 209,
+    "mov": 4,
+    "rng": 1,
+    "cost": 240,
+    "personalPassives": [
+      "screen"
+    ],
+    "activeSkills": [
+      "C09",
+      "C07",
+      "SM01"
+    ],
+    "growthModifiers": {},
+    "specialty": "교대 호위",
+    "tactics": "앞선 기사의 경로를 밟아 후속대의 진입을 지킨다",
+    "weakness": "지원 범위에서 멀어지면 호위할 수 없다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 왕관형 가로 눈금과 왼팔의 접이식 문장판 모양을 강조한다.",
+    "memory": "일곱 번째 기체도 첫 호위 때 흠집 난 문장판을 물려받았다."
+  },
+  {
+    "id": "M02",
+    "name": "제4대 로웬",
+    "faction": "monarch",
+    "role": "수호",
+    "attack_type": "근접",
+    "hp": 340,
+    "atk": 112,
+    "defense": 0.19,
+    "spd": 222,
+    "mov": 4,
+    "rng": 1,
+    "cost": 225,
+    "personalPassives": [
+      "brace"
+    ],
+    "activeSkills": [
+      "C09",
+      "C04",
+      "FM01"
+    ],
+    "growthModifiers": {},
+    "specialty": "선두 기수",
+    "tactics": "다음 기사가 진입할 빈칸을 깃발로 지정한다",
+    "weakness": "표시한 칸을 적이 차지하면 교대가 막힌다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 비대칭 망토와 어깨의 짧은 쌍기 모양을 강조한다.",
+    "memory": "기수의 깃발은 대관식마다 한 줄씩 짧아진다."
+  },
+  {
+    "id": "M03",
+    "name": "제9대 발테르",
+    "faction": "monarch",
+    "role": "수호",
+    "attack_type": "근접",
+    "hp": 410,
+    "atk": 97,
+    "defense": 0.24,
+    "spd": 198,
+    "mov": 3,
+    "rng": 1,
+    "cost": 260,
+    "personalPassives": [
+      "shell"
+    ],
+    "activeSkills": [
+      "C09",
+      "C07"
+    ],
+    "growthModifiers": {},
+    "specialty": "행군 방벽",
+    "tactics": "사격을 받아 내며 짧은 거리씩 전진한다",
+    "weakness": "따로 전진한 돌격대를 따라잡기 어렵다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 삼각 투구와 포개지는 날개형 장갑 모양을 강조한다.",
+    "memory": "이전 여덟 대의 이동 기록이 오른쪽 날개 안에 남아 있다."
+  },
+  {
+    "id": "M04",
+    "name": "제2대 에크란",
+    "faction": "monarch",
+    "role": "수호",
+    "attack_type": "근접",
+    "hp": 310,
+    "atk": 117,
+    "defense": 0.18,
+    "spd": 232,
+    "mov": 4,
+    "rng": 1,
+    "cost": 195,
+    "personalPassives": [
+      "linked"
+    ],
+    "activeSkills": [
+      "C09",
+      "C03"
+    ],
+    "growthModifiers": {},
+    "specialty": "측면 동행",
+    "tactics": "측면으로 돌아 아군이 있는 길목에 합류한다",
+    "weakness": "혼자 정면에 서면 연계가 끊어진다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 낮은 이마선과 평행한 두 줄의 동력축 모양을 강조한다.",
+    "memory": "짝을 잃은 첫 원정의 귀환 경로를 매번 가장 먼저 계산한다."
+  },
+  {
+    "id": "M05",
+    "name": "제6대 카이르",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 271,
+    "atk": 137,
+    "defense": 0.15,
+    "spd": 248,
+    "mov": 5,
+    "rng": 1,
+    "cost": 245,
+    "personalPassives": [
+      "charge"
+    ],
+    "activeSkills": [
+      "C09",
+      "C01",
+      "FM02"
+    ],
+    "growthModifiers": {},
+    "specialty": "선봉 기사",
+    "tactics": "두 칸 이상 달려 적이 물러날 칸을 선점한다",
+    "weakness": "진입로가 막히면 첫 공격 기회를 잃는다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 앞으로 기운 뿔 하나와 뒤꿈치 가속기 모양을 강조한다.",
+    "memory": "여섯 대가 남긴 최고 기록은 모두 후발대를 기다린 시간이다."
+  },
+  {
+    "id": "M06",
+    "name": "제3대 벨릭",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 250,
+    "atk": 129,
+    "defense": 0.13,
+    "spd": 257,
+    "mov": 5,
+    "rng": 1,
+    "cost": 210,
+    "personalPassives": [
+      "finish"
+    ],
+    "activeSkills": [
+      "C09",
+      "C03"
+    ],
+    "growthModifiers": {},
+    "specialty": "교대 추격",
+    "tactics": "앞선 기사가 다치게 한 적의 퇴로로 이동한다",
+    "weakness": "온전한 적을 혼자 상대하기 어렵다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 갈라진 턱받이와 짧은 등 지느러미 모양을 강조한다.",
+    "memory": "선대의 추격 명령서에는 늘 돌아올 길이 먼저 적혀 있다."
+  },
+  {
+    "id": "M07",
+    "name": "제8대 이솔트",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 265,
+    "atk": 135,
+    "defense": 0.17,
+    "spd": 237,
+    "mov": 4,
+    "rng": 1,
+    "cost": 230,
+    "personalPassives": [
+      "linked"
+    ],
+    "activeSkills": [
+      "C09",
+      "C08",
+      "FM02"
+    ],
+    "growthModifiers": {},
+    "specialty": "후속 돌파",
+    "tactics": "표식을 이용해 먼저 들어간 아군 옆에 붙는다",
+    "weakness": "동료가 먼저 이탈하면 화력이 떨어진다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 긴 은색 술과 양쪽 허리의 회전 노즐 모양을 강조한다.",
+    "memory": "동료와 같은 박자로 맞춘 관절음을 여덟 번째 몸에서도 지켰다."
+  },
+  {
+    "id": "M08",
+    "name": "제5대 제른",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 228,
+    "atk": 131,
+    "defense": 0.12,
+    "spd": 246,
+    "mov": 5,
+    "rng": 1,
+    "cost": 185,
+    "personalPassives": [
+      "lone"
+    ],
+    "activeSkills": [
+      "C09",
+      "C04"
+    ],
+    "growthModifiers": {},
+    "specialty": "독립 전위",
+    "tactics": "옆길로 우회해 뒤따르는 적을 분리한다",
+    "weakness": "장시간 고립되면 철수하기 어렵다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 모서리를 깎은 면갑과 비스듬한 편측 견갑 모양을 강조한다.",
+    "memory": "사라진 선대가 보낸 마지막 좌표를 매 원정마다 경유한다."
+  },
+  {
+    "id": "M09",
+    "name": "제17대 트리스",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 300,
+    "atk": 128,
+    "defense": 0.19,
+    "spd": 216,
+    "mov": 4,
+    "rng": 1,
+    "cost": 250,
+    "personalPassives": [
+      "brace"
+    ],
+    "activeSkills": [
+      "C09",
+      "C01"
+    ],
+    "growthModifiers": {},
+    "specialty": "돌파 유지",
+    "tactics": "첫 진입 뒤 다음 기사가 올 때까지 버틴다",
+    "weakness": "먼 거리에서 체력을 잃으면 접근이 늦어진다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 세로 홈이 난 금빛 면갑과 두꺼운 정강이 덮개 모양을 강조한다.",
+    "memory": "동력축 안쪽에는 선대 열여섯 기의 서명이 남아 있다. 트리스는 후속대가 모두 돌아온 뒤에야 자기 이름을 새긴다."
+  },
+  {
+    "id": "M10",
+    "name": "제2대 레온",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 246,
+    "atk": 141,
+    "defense": 0.13,
+    "spd": 240,
+    "mov": 4,
+    "rng": 1,
+    "cost": 215,
+    "personalPassives": [
+      "drill"
+    ],
+    "activeSkills": [
+      "C09",
+      "C08"
+    ],
+    "growthModifiers": {},
+    "specialty": "전열 분쇄",
+    "tactics": "두꺼운 전열 한 곳에 집중해 틈을 낸다",
+    "weakness": "빈칸으로 유인당하면 격노를 낭비한다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 사자 갈기형 방열판과 금빛 턱선 모양을 강조한다.",
+    "memory": "두 번째 몸으로 깨어나 가장 먼저 닳은 선대의 방열판을 찾았다."
+  },
+  {
+    "id": "M11",
+    "name": "제4대 오르트",
+    "faction": "monarch",
+    "role": "돌격",
+    "attack_type": "근접",
+    "hp": 222,
+    "atk": 121,
+    "defense": 0.12,
+    "spd": 264,
+    "mov": 5,
+    "rng": 1,
+    "cost": 170,
+    "personalPassives": [
+      "charge"
+    ],
+    "activeSkills": [
+      "C09",
+      "C03"
+    ],
+    "growthModifiers": {},
+    "specialty": "선행 정찰",
+    "tactics": "다음 라운드의 진입선을 먼저 긋고 이탈한다",
+    "weakness": "속박에 걸리면 생존하기 어렵다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 바람을 가르는 매끈한 반월형 정수리 모양을 강조한다.",
+    "memory": "가장 짧은 항로마다 뒤에 오는 기사를 위한 여백을 남긴다."
+  },
+  {
+    "id": "M12",
+    "name": "제3대 헤리온",
+    "faction": "monarch",
+    "role": "화력",
+    "attack_type": "원거리",
+    "hp": 222,
+    "atk": 126,
+    "defense": 0.14,
+    "spd": 223,
+    "mov": 4,
+    "rng": 3,
+    "cost": 245,
+    "personalPassives": [
+      "sight"
+    ],
+    "activeSkills": [
+      "C09",
+      "C08",
+      "SM02"
+    ],
+    "growthModifiers": {},
+    "specialty": "이동 관측",
+    "tactics": "진입 지점 너머의 후열을 겨냥해 돌파를 돕는다",
+    "weakness": "바로 옆에 적이 붙으면 거리 보정이 끊긴다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 수평 관측창과 접히는 견갑 조준환 모양을 강조한다.",
+    "memory": "세 번째 관측창 아래로 첫 전장의 수평선을 새겼다."
+  },
+  {
+    "id": "M13",
+    "name": "제3대 셀윈",
+    "faction": "monarch",
+    "role": "화력",
+    "attack_type": "원거리",
+    "hp": 218,
+    "atk": 134,
+    "defense": 0.13,
+    "spd": 229,
+    "mov": 4,
+    "rng": 2,
+    "cost": 205,
+    "personalPassives": [
+      "linked"
+    ],
+    "activeSkills": [
+      "C09",
+      "C04"
+    ],
+    "growthModifiers": {},
+    "specialty": "근접 화력 지원",
+    "tactics": "돌격대에 붙어 짧은 사선을 확보한다",
+    "weakness": "밀어낼 공간이 없으면 이탈이 느리다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 둥근 겹투구와 옆을 향한 앰버 렌즈 모양을 강조한다.",
+    "memory": "선대가 쓰던 시야 보정값을 동료들의 눈높이에 맞춰 두었다."
+  },
+  {
+    "id": "M14",
+    "name": "제5대 라비엔",
+    "faction": "monarch",
+    "role": "제어",
+    "attack_type": "원거리",
+    "hp": 298,
+    "atk": 117,
+    "defense": 0.17,
+    "spd": 232,
+    "mov": 4,
+    "rng": 2,
+    "cost": 225,
+    "personalPassives": [
+      "linked"
+    ],
+    "activeSkills": [
+      "C09",
+      "C05",
+      "FM01"
+    ],
+    "growthModifiers": {},
+    "specialty": "진입로 지정",
+    "tactics": "옆길을 막고 빈칸에 후속대를 위한 표식을 남긴다",
+    "weakness": "길이 갈라진 곳에서는 한쪽만 묶을 수 있다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 길게 늘인 한 줄 기와 손목 신호등 모양을 강조한다.",
+    "memory": "첫 깃발 끝자락에는 이제 없는 다리의 좌표가 박혀 있다."
+  },
+  {
+    "id": "M15",
+    "name": "제5대 타렌",
+    "faction": "monarch",
+    "role": "제어",
+    "attack_type": "근접",
+    "hp": 305,
+    "atk": 118,
+    "defense": 0.16,
+    "spd": 218,
+    "mov": 4,
+    "rng": 1,
+    "cost": 220,
+    "personalPassives": [
+      "brace"
+    ],
+    "activeSkills": [
+      "C09",
+      "C04",
+      "SM02"
+    ],
+    "growthModifiers": {},
+    "specialty": "진형 분리",
+    "tactics": "적을 한 칸 밀어낸 뒤 모여드는 지점을 예고한다",
+    "weakness": "예고 구역을 벗어나는 적에게 약하다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 양 어깨의 동심원 공진판과 짧은 턱가리개 모양을 강조한다.",
+    "memory": "기억을 넘길 때마다 울림의 길이가 한 박자씩 늘었다."
+  },
+  {
+    "id": "M16",
+    "name": "초대 니벨",
+    "faction": "monarch",
+    "role": "제어",
+    "attack_type": "원거리",
+    "hp": 242,
+    "atk": 106,
+    "defense": 0.13,
+    "spd": 249,
+    "mov": 5,
+    "rng": 2,
+    "cost": 180,
+    "personalPassives": [
+      "lone"
+    ],
+    "activeSkills": [
+      "C09",
+      "C05"
+    ],
+    "growthModifiers": {},
+    "specialty": "외곽 봉쇄",
+    "tactics": "바깥길을 먼저 잡아 상대의 합류를 늦춘다",
+    "weakness": "주력 부대와 같이 움직이면 장점이 줄어든다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 흠집 없는 무광 은색 면갑과 가느다란 안테나 모양을 강조한다.",
+    "memory": "처음 깨어난 날, 계승 기록은 비어 있었다. 니벨이 직접 새긴 첫 경로는 동료들을 데리고 돌아온 길이다."
+  },
+  {
+    "id": "M17",
+    "name": "제2대 가렌스",
+    "faction": "monarch",
+    "role": "제어",
+    "attack_type": "근접",
+    "hp": 280,
+    "atk": 122,
+    "defense": 0.15,
+    "spd": 230,
+    "mov": 4,
+    "rng": 1,
+    "cost": 200,
+    "personalPassives": [
+      "finish"
+    ],
+    "activeSkills": [
+      "C09",
+      "C01"
+    ],
+    "growthModifiers": {},
+    "specialty": "빈틈 차단",
+    "tactics": "후퇴가 예상되는 칸을 먼저 공격하도록 예약한다",
+    "weakness": "상대가 자리를 지키면 예측이 빗나간다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 비스듬한 삼중 차광판과 검은 무릎 고리 모양을 강조한다.",
+    "memory": "초대가 예측을 빗맞힌 칸만 따로 모아 매일 퇴로를 다시 계산한다."
+  },
+  {
+    "id": "M18",
+    "name": "제3대 브레아",
+    "faction": "monarch",
+    "role": "제어",
+    "attack_type": "원거리",
+    "hp": 259,
+    "atk": 116,
+    "defense": 0.14,
+    "spd": 241,
+    "mov": 4,
+    "rng": 2,
+    "cost": 195,
+    "personalPassives": [
+      "shell"
+    ],
+    "activeSkills": [
+      "C09",
+      "C05"
+    ],
+    "growthModifiers": {},
+    "specialty": "후열 차단",
+    "tactics": "예측 사격과 속박을 다른 시점에 써서 퇴로를 닫는다",
+    "weakness": "기동력이 낮은 적에게는 실익이 작다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 옆으로 열린 월계형 수신기와 가느다란 팔 덮개 모양을 강조한다.",
+    "memory": "이전 기체의 고장 난 수신기를 월계 장식으로 남겼다."
+  },
+  {
+    "id": "M19",
+    "name": "제4대 엘리온",
+    "faction": "monarch",
+    "role": "지원",
+    "attack_type": "원거리",
+    "hp": 291,
+    "atk": 98,
+    "defense": 0.17,
+    "spd": 229,
+    "mov": 4,
+    "rng": 2,
+    "cost": 225,
+    "personalPassives": [
+      "medic"
+    ],
+    "activeSkills": [
+      "C09",
+      "C07",
+      "SM01"
+    ],
+    "growthModifiers": {},
+    "specialty": "궤도 정비",
+    "tactics": "부상한 선봉과 함께 이동하며 보호막으로 교대 시간을 번다",
+    "weakness": "지원 대상을 앞질러 나가면 수리하지 못한다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 짧은 장갑 치마와 등 뒤의 접이식 정비 팔 모양을 강조한다.",
+    "memory": "지난 세대가 끝내 고치지 못한 관절 하나를 늘 지니고 있다."
+  },
+  {
+    "id": "M20",
+    "name": "제2대 밀렌",
+    "faction": "monarch",
+    "role": "지원",
+    "attack_type": "원거리",
+    "hp": 247,
+    "atk": 102,
+    "defense": 0.14,
+    "spd": 238,
+    "mov": 4,
+    "rng": 2,
+    "cost": 180,
+    "personalPassives": [
+      "workshop"
+    ],
+    "activeSkills": [
+      "C09",
+      "C03"
+    ],
+    "growthModifiers": {},
+    "specialty": "시종 호송",
+    "tactics": "운반로로 빠르게 복귀해 시종과 후속대에 합류한다",
+    "weakness": "혼자 길목을 지킬 화력이 부족하다",
+    "art": "날렵한 5등신 은색 기계 기사. 샴페인 골드 테두리, 앰버 동력축과 왕관·검·월계 문장. 둥근 눈창 두 개와 등쪽의 공구 수납 날개 모양을 강조한다.",
+    "memory": "구출한 시종들의 호출음을 출격 신호로 쓴다."
   }
 ];
 const ART = {
@@ -1905,10 +2453,10 @@ const FieldAbilities = (() => {
       const progress=Math.max(0,Math.min(.999,(phaseClock()-cd.start)/(cd.round+.5-cd.start)));
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
-    if(['evade','dash','swap'].includes(s.effect)&&RolePassives.suppressed(u))return {name:'PHASE LOCKED'};
+    if(['evade','dash','swap','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return {name:'PHASE LOCKED'};
     if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
-    if(inHomeBerth(u,origin)&&(s.target==='enemy'||['burst','bomb','orbital','trap'].includes(s.effect)))return {name:'BASE LOCKED'};
+    if(inHomeBerth(u,origin)&&(s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)))return {name:'BASE LOCKED'};
     if(state.pause||(planning?state.phase==='command'&&!canPlan(u):state.phase!=='action')||s.window&&!planning&&!s.window(u))return {name:'PHASE LOCKED'};
     if(planning&&u.commands?.includes('skill/'+s.id))return {name:'QUEUED'};
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
@@ -2026,10 +2574,10 @@ const EliteTraits=(()=>{
 const SeasonActives=(()=>{
   const entries=new Map();
   function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx){
-    const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
+    const faction={U:'union',B:'black_comet',A:'astra',M:'monarch'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
     const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,faction,
-      durationUnit:['C08','FA02'].includes(id)?'turn':'second',
+      durationUnit:['C08','FA02','FM01'].includes(id)?'turn':'second',
       // Retain S-prefixed keys for saved cooldowns, tuning, sound and animation.
       category:faction?'세력 전용':'공통',
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
@@ -2054,6 +2602,11 @@ const SeasonActives=(()=>{
   define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast');
   define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance');
   define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge');
+
+  define('FM01','왕의 깃발','Royal Standard','standard','tile',3,0,0,1,.15,2,'이번 라운드 빈칸에 왕실 표식을 남깁니다. 다른 아군 기사가 진입하면 계승이 발동합니다.','후속대가 들어갈 빈칸','pin','skill');
+  define('FM02','기사단 돌파','Knightly Advance','breakthrough','tile',3,0,0,0,.1,2,'직선상의 빈 아군 기동 기록 또는 깃발까지 돌파해 계승합니다. 속박 중에는 쓸 수 없습니다.','막히지 않은 직선 경로','speed','thrust');
+  define('SM01','서약의 방패','Oath Shield','oath','ally',2,0,.75,4,.15,2,'다른 아군 엘리트에게 보호막을 줍니다. 대상이 계승 중이면 흡수량이 1.5배가 됩니다.','먼저 진입한 아군','guard','guard');
+  define('SM02','심판의 종','Judgment Bell','bell','area',3,1,.70,1,.25,3,'지정 구역에 공진 신호를 예고합니다. 지연 후 중심의 적에게는 1.5배 피해를 줍니다.','이동 경로가 제한된 적','strike','impact');
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
   function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
     const s={...rule,...table?.[rule.id]};
@@ -2079,10 +2632,14 @@ const SeasonActives=(()=>{
     if(s.faction&&s.faction!==u.faction)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     if(['swap','evac','push','pull'].includes(s.effect)&&RolePassives.suppressed(t))return false;
-    if(['swap','evade','dash'].includes(s.effect)&&RolePassives.suppressed(u))return false;
+    if(['swap','evade','dash','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return false;
     switch(s.effect){
       case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
+
       case 'dash':return dashPath(u,t);
+      case 'standard':return vacancy(t)&&!inHomeBerth(u,t)&&!inHomeBerth({side:1-u.side},t)&&!Succession.active(u,t);
+      case 'breakthrough':return !current(u,'bind')&&dashPath(u,t)&&Succession.active(u,t);
+      case 'oath':return !!t.id&&t.id!==u.id&&t.side===u.side;
       case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
       case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
       case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
@@ -2152,7 +2709,7 @@ const SeasonActives=(()=>{
     feedback(u,z,s,'impact');
     for(const t of living().filter(t=>inArea(z,t,s.radius))){
       if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s,z)}
-      else if(t.side!==u.side)deal(u,t,s,hits,z);
+      else if(t.side!==u.side)deal(u,t,s.effect==='bell'&&!dist(t,z)?{...s,power:s.power*1.5}:s,hits,z);
     }
   }
   function activate(u,t,s,hits){
@@ -2166,7 +2723,11 @@ const SeasonActives=(()=>{
       case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evade':evade(u,t,cue);row(s).moves++;break;
-      case 'dash':relocate(u,t);row(s).moves++;break;
+
+      case 'dash':relocate(u,t);if(u.faction==='monarch')Succession.enter(u,0);row(s).moves++;break;
+      case 'standard':Succession.mark(u,t,0);break;
+      case 'breakthrough':relocate(u,t);Succession.enter(u,0);row(s).moves++;break;
+      case 'oath':status(t,{...s,effect:'shield',source:u,power:s.power*(Succession.speed(t)?1.5:1)});break;
       case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);cue.arrival=from;row(s).moves+=2;break}
       case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
       case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
@@ -2198,7 +2759,7 @@ const SeasonActives=(()=>{
       if(expired){
         if(z.effect==='wall')removeWall(z);
         else if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
-        if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
+        if(['orbital','bomb','bell'].includes(z.effect))pulse(z,hits);
       }
       return !expired;
     });
@@ -2226,12 +2787,13 @@ const SeasonActives=(()=>{
       case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
-      case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
+      case 'oath':case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
       case 'boost':return current(u,'boost')?0:Number(u.order?.kind==='attack'||u.order?.kind==='guard'||enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v)));
       case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
-      case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
+      case 'standard':return state.captains.some(v=>v.live&&v.side===u.side&&v!==u&&v.route?.some(p=>!dist(p,t)))?2:0;
+      case 'breakthrough':case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
-      case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
+      case 'bell':case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
       case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
       case 'mark':return current(t,'mark')?0:1+risk(u);
       case 'pull':return dist(u,t)>1?1+Number(t.carry>0):0;
@@ -2481,10 +3043,10 @@ FactionRegistry.register({
 });
 FieldAbilities.registerPassive({
   id:'plunder',name:'약탈',icon:'loot',
-  describe:s=>'적재 중인 적 트루퍼를 처치하면 운반 코리움의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다',
+  describe:s=>'적 일반 트루퍼 처치 시 빈손이면 3코리움을 얻고, 운반 중이면 적재량의 '+Number((s.cargoRate*100).toFixed(2))+'%를 탈취합니다',
   events:{kill(killer,victim){
-    if(victim.id||victim.side===killer.side||!victim.carry)return;
-    const amount=victim.carry*FieldAbilities.settings(killer).cargoRate;
+    if(victim.id||victim.side===killer.side||victim.foreman)return;
+    const amount=victim.carry?victim.carry*FieldAbilities.settings(killer).cargoRate:3;
     if(!amount)return;
     state.corium[killer.side]+=amount;
     if(state.plundered)state.plundered[killer.side]+=amount;
@@ -2545,6 +3107,56 @@ FieldAbilities.registerPassive({
 });
 
 ;
+const MonarchRoster=UNITS.filter(u=>u.faction==='monarch');
+FactionRegistry.register({
+  id:'monarch',n:'모나크',english:'Monarch',lore:'테리토스 외부에서 온 자율 지능 기계 기사단',
+  archive:['왕실의 기사들은 기체가 바뀌어도 이름과 기동 기록을 물려받는다. 천공성채에서 출격한 시종은 코리움을 운반한다.','선봉의 이동을 기억해 후속 기사가 한발 앞서 진입한다. 길목이 막히면 교대가 끊어진다.'],
+  color:'#e3cea0',obj:'왕관',kind:'crown',token:'왕실 문장',active:true,released:true,recruitable:true,
+  carrier:{art:'monarch'},trooper:{art:'monarch'},visuals:{rig:'M',heights:MonarchRoster.map(()=>49),back:'monarch-back.svg',hull:'monarch-hulls.webp'},
+  audio:{flip:'metal',passive:'succession'},passives:['succession'],ai:{},balance:{stride:10,inherit:20},elites:MonarchRoster.map(u=>u.id)
+});
+// The catalog preview adds Monarch here. The BETA adapter registers it as a playable faction.
+const reviewFactions=()=>FactionRegistry.active();
+const Succession=(()=>{
+  const same=(a,b)=>a.x===b.x&&a.y===b.y;
+  const marks=()=>state.royalMarks??=[];
+  const active=(u,p)=>marks().some(m=>m.side===u.side&&m.owner!==u.id&&same(m,p)&&m.round===state.round);
+  function mark(u,p,delay){
+    state.royalMarks=marks().filter(m=>m.round>=state.round);
+    const round=state.round+delay;
+    if(!marks().some(m=>m.round===round&&m.side===u.side&&m.owner===u.id&&same(m,p)))
+      marks().push({x:p.x,y:p.y,side:u.side,owner:u.id,round});
+  }
+  function speed(u){
+    return state?.phase==='action'&&u.inheritedAt===state.round?u.inheritedSpeed||0:0;
+  }
+  function enter(u,steps){
+    if(state.phase!=='action'||!u.live||u.faction!=='monarch')return;
+    const rules=FieldAbilities.settings(u),old=speed(u);
+    const gain=active(u,u)?rules.inherit:steps>=2?rules.stride:0;
+    if(gain<=old)return;
+    u.inheritedAt=state.round;u.inheritedSpeed=gain;
+    // One attack budget per order, fixed as soon as its first shot has fired.
+    const order=u.order;
+    if(order?.kind==='attack'&&!u.shotsFired&&!u.attackClosed)order.remaining=order.budget=attackCount(u);
+    if(order?.kind==='guard'&&!u.intercepts)order.volleys=attackCount(u);
+    FieldAbilities.cue('succession',u,gain-old);
+  }
+  function step(u){
+    enter(u,u.motion.actual.length);
+    mark(u,u,1);
+  }
+  return {active,mark,speed,enter,step};
+})();
+FieldAbilities.registerPassive({
+  id:'succession',name:'계승',english:'Succession',icon:'speed',
+  catalog:{tags:['이동','강화'],tactic:'선봉의 지난 경로를 후속 기사가 이어 밟으세요. 홀로 출격해도 두 칸 이동하면 효과가 납니다.'},
+  describe:s=>'일반 이동 2칸부터 속도 +'+s.stride+'입니다. 다른 아군의 지난 라운드 기동 기록이나 왕의 깃발에 진입하면 +'+s.inherit+'입니다. 큰 값 하나만 이번 액션 종료까지 유지합니다.',
+  modify:(u,key)=>key==='spd'?Succession.speed(u):0,
+  events:{acceptedStep:Succession.step,actionEnd(u){delete u.inheritedSpeed;delete u.inheritedAt}}
+});
+
+;
 // Stable IDs, checked against the v1.400 revision 741237d. Each campaign
 // column corresponds to a region, in the order used by SECTORS.
 const SeasonRoutes={
@@ -2562,7 +3174,7 @@ const SECTORS = [
   {name:'행성핵 분지',terrain:'core',mechanic:'pulse',music:'core-watcher',latin:'CORE BASIN',stages:['STAGE 1','STAGE 2','STAGE 3','STAGE 4','STAGE 5'],rule:'액션이 끝나기 전에 맥동 위험 구역을 벗어나세요.'}
 ];
 const DECK_SIZE=5;
-const SQUAD_STARTERS=Object.fromEntries(FactionRegistry.active().map(f=>[f.id,SeasonRoutes[f.id].start]));
+const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));
 const SEASON_COUNT=SECTORS.reduce((sum,zone)=>sum+zone.stages.length,0);
 const sectorFor=n=>SECTORS[Math.floor((n-1)/5)];
 const missionNumber=n=>(n-1)%5+1;
@@ -3164,7 +3776,10 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || (teams[1]==='monarch'?SQUAD_STARTERS.monarch.slice():FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id)),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state.strategies.monarch??={...strategies.monarch};
+  state.factionBalance.monarch??={...FactionRegistry.get('monarch').balance};
+  state.royalMarks=[];
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -3185,6 +3800,8 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.economy.rolePassives={...defaultTrooperEconomy().rolePassives,...state.economy.rolePassives};
   state.economy.tactics={...defaultTrooperEconomy().tactics,...state.economy.tactics};
   if(scenario.tacticalStudy)state.tacticalStats={units:{},rounds:0,silent:0,damage:0};
+  if(state.tacticalStats){state.tacticalStats.sides=[0,1].map(()=>({spent:0,deployments:[],deaths:0,crewKills:0,loads:0,mined:0,arrivals:0,central:0,centralTime:0,damage:[0,0,0]}));}
+
   state.campaignDifficulty=scenario.campaignDifficulty??true;
   state.economy.mineCrowdingPercent??=defaultTrooperEconomy().mineCrowdingPercent;
   state.economy.trooperCombat={...defaultTrooperEconomy().trooperCombat,attackPercent:100,...state.economy.trooperCombat};
@@ -3202,6 +3819,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   if(typeof SignatureFX!=='undefined')SignatureFX.ready().catch(()=>{});
   if(typeof EliteMotion!=='undefined'){
     for(const faction of new Set(teams)){
+      if(faction==='monarch')continue;
       ShipArt.preload(FactionRegistry.get(faction).carrier.art);EliteMotion.preload(FactionRegistry.get(faction).visuals.rig);
       for(const v of [6,2,3])FigureArt.preloadCrew(FactionRegistry.get(faction).trooper.art,v);
     }
@@ -3377,7 +3995,9 @@ function deployElite(side,id,t){
   if(index<0 || !canRedeploy(side,id) || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
   const cost=deployCost(side,id);
   if(state.corium[side]<cost)return false;
-  const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;cp.isSquadCaptain=state.squadIds[side][0]===id;
+  const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
+  if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
+cp.isSquadCaptain=state.squadIds[side][0]===id;
   if(state.withdrawals[side][id])state.withdrawals[side][id].discount=false;
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
@@ -3687,7 +4307,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   const miners=state.troops.filter(t=>t.hp>0&&!t.foreman&&t.side!==cp.side&&!baseImmune(t));
   const allies=activeTroops(cp.side);
   const objective=plan?.mode==='contest'&&plan.target!==null?plan.target:plan?.route[0]?.i;
-  const mine=state.mines[objective??state.environment.current??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
+  const mine=state.mines[objective??state.environment.current??(cp.faction==='union'&&state.captains.some(u=>u.live&&u!==cp&&u.side===cp.side)?0:null)??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
   const raid=plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock();
   const intercept=plan?.mode==='defend'?oreDistance('defend'+state.site[1],border(state.site[1])):null;
   const dock=raid?oreDistance('raid'+state.site[0],border(state.site[0])):null;
@@ -3722,7 +4342,24 @@ function orderEliteAI(cp,interdict=false,plan=null){
     score-=path.filter(p=>reservedPath.has(cellKey(p))).length*.35;
     const exposed=opponents.filter(e=>basicAttackInRange(e,at,FieldAbilities.stat(e,'rng'))&&lineOfSight(e,at)).length;
     score-=exposed*(range>1?1.1:.35);
-    if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u,at)).length;
+    if(cp.faction==='union'&&partners.length){
+      // A guard can cover the gunner's intended position even while the
+      // gunner is in transit. Ranged units prefer to finish behind a guard.
+      const protectedLine=partners.some(u=>formationNeighbors(u.route?.at(-1)||u,at)&&
+        (u.role==='수호'&&cp.rng>=2||cp.role==='수호'&&u.rng>=2));
+      if(protectedLine)score+=1.15;
+      if(cp.role==='화력'&&exposed>1)score-=.75;
+    }
+    if(cp.faction==='monarch'&&path.length){
+      // Prefer relay paths that end in a legal attack. Do not reward
+      // pointless loops or stepping out into several fields of fire.
+      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u));
+      const inherited=path.some(p=>Succession.active(cp,p));
+      if(arriving||mineDistance[key]>=0&&mineDistance[key]<mineDistance[cellKey(cp)])
+        score+=(inherited?1.35:path.length>=2?.52:0)*(exposed>1?.25:1);
+      if(cp.role==='돌격'&&arriving&&exposed===1)score+=.65;
+    }
+    if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u.route?.at(-1)||u,at)).length;
     if(exposed&&dist(cp,at)&&cp.curhp<cp.hp*.55)score+=1.0;
     if(strategy.survival)score-=strategy.survival*(1-cp.curhp/cp.hp)*exposed;
     if(raid&&dock[key]>=0){
@@ -3884,7 +4521,7 @@ function campaignOrders(interdict){
 function AIplan(side=1,interdict=false) {
   if(state.ready[side])return;
   if(campaignSeat(side))return campaignOrders(interdict);
-  const level=[1,2,3,3,3,4,4,5,6,6,7,7,8,8,9,9,9,9,9,10][stage-1]??10;
+  const level=state.campaignDifficulty?campaignLevel():10;
   const hand=side===0?state.hand:state.enemyHand;
   const recruit=state.economy.recruitCost;
   if(activeTroops(side).length<2)produceTrooper(side);
@@ -4183,6 +4820,7 @@ function stepElites(movers,clock=state.elapsed){
     cp.sx=cp.x;cp.sy=cp.y;cp.x=next.x;cp.y=next.y;
     cp.locomotion={at:clock,entry,exit:false,index:m.actual.length};
     state.formationDirty=true;m.actual.push(next);m.remaining--;m.path.shift();m.waits=0;
+    if(cp.faction==='monarch')FieldAbilities.emit('acceptedStep',cp);
     if(m.replans)m.repairedSteps=(m.repairedSteps||0)+1;
     cp.walkIndex=Math.min(cp.route.length,m.actual.length);
     queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);
@@ -4343,7 +4981,9 @@ function troopStep(t,dt,eliteHits,hits){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+      t.carry=coriumMineYield(t.mine);
+  if(state.tacticalStats){const a=state.tacticalStats.sides[t.side];a.loads++;a.mined+=t.carry;}
+t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -4368,8 +5008,12 @@ function troopStep(t,dt,eliteHits,hits){
         state.deliveryCues.push({at:state.elapsed,x:t.x,y:t.y,lane:t.lane,amount:t.carry});
         // A route change during the return leg must not reattribute this load.
         if(t.cargoOrigin===0)state.richDeposits[t.side]+=t.carry;
+  if(state.tacticalStats){if(t.cargoOrigin===0)state.tacticalStats.sides[t.side].central+=t.carry;}
+
         t.cargoOrigin=null;
         state.deposits[t.side]+=t.carry;state.corium[t.side]+=t.carry;t.unloadedAt=state.elapsed;
+  if(state.tacticalStats){state.tacticalStats.sides[t.side].arrivals++;}
+
         const recovered=Math.min(t.maxhp-t.hp,t.maxhp*state.economy.deliveryHealPercent/100);
         if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
         audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
@@ -4500,6 +5144,8 @@ function settleHits(hits){
     if(lost>0&&target.id)audio(berthProtection(target)?'armorHit':'contact',target);
     if(lost>0&&state.tacticalStats&&state.phase==='action'){
       state.tacticalStats.damage+=lost;
+  if(state.tacticalStats){for(const h of group)if(h.source.id)state.tacticalStats.sides[h.source.side].damage[state.round<=5?0:state.round<=15?1:2]+=lost*h.damage/damage;}
+
       for(const hit of group)if(hit.result){const u=state.tacticalStats.units[hit.source.id];const actual=lost*hit.damage/damage;u.damage+=actual;if(hit.result==='intercept')u.guardDamage+=actual;else if(!hit.source.order.landed){hit.source.order.landed=true;u.landed++}}
     }
     if(!dead)continue;
@@ -4509,13 +5155,15 @@ function settleHits(hits){
     if(source.id&&target.id)source.eliteKills=(source.eliteKills||0)+1;
     if(target.id)state.formationDirty=true;else lostCrew.add(target.side);
     target.removedAt=state.elapsed;
+  if(state.tacticalStats){const a=state.tacticalStats.sides;if(target.id)a[target.side].deaths++;else a[source.side].crewKills++;}
+
     leaveBody(target,source);
     if(state.report)state.report[target.side?'kills':'losses']++;
     const skillKill=group.find(h=>h.source===source&&h.skill&&h.damage>0);
     if(!target.id&&skillKill){const metric=SeasonActives.row({id:skillKill.skill});metric.crewKills++;metric.cargoLost+=target.carry||0}
     const before=state.corium[source.side];
     FieldAbilities.emit('kill',source,target);
-    if(!target.id){state.lostCargo+=target.carry-(state.corium[source.side]-before);target.carry=0}
+    if(!target.id){state.lostCargo+=Math.max(0,target.carry-(state.corium[source.side]-before));target.carry=0}
   }
   for(const side of lostCrew)distributeTroopers(side);
 }
@@ -4939,7 +5587,12 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
   }
   for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);
   countMineWorkers();
-  resolveTrooperHits(eliteHits,hits);settleHits(hits);if(state.winner!==null)return;
+  resolveTrooperHits(eliteHits,hits);
+  if(state.tacticalStats){
+    let mask=0;
+    for(const t of state.troops)if(t.hp>0&&t.mine===0&&t.mode==='mining'&&state.mineSelection[t.side][0]&&miningCellAt(t))mask|=1<<t.side;
+    if(mask===1||mask===2)state.tacticalStats.sides[mask-1].centralTime+=dt;}
+settleHits(hits);if(state.winner!==null)return;
   if(state.deliveryCues.length&&state.elapsed-state.deliveryCues[0].at>=DELIVERY_CUE_SECONDS){
     state.deliveryCues=state.deliveryCues.filter(c=>state.elapsed-c.at<DELIVERY_CUE_SECONDS);
   }

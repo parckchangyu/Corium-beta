@@ -52,7 +52,10 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || (teams[1]==='monarch'?SQUAD_STARTERS.monarch.slice():FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id)),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state.strategies.monarch??={...strategies.monarch};
+  state.factionBalance.monarch??={...FactionRegistry.get('monarch').balance};
+  state.royalMarks=[];
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -73,6 +76,8 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.economy.rolePassives={...defaultTrooperEconomy().rolePassives,...state.economy.rolePassives};
   state.economy.tactics={...defaultTrooperEconomy().tactics,...state.economy.tactics};
   if(scenario.tacticalStudy)state.tacticalStats={units:{},rounds:0,silent:0,damage:0};
+  if(state.tacticalStats){state.tacticalStats.sides=[0,1].map(()=>({spent:0,deployments:[],deaths:0,crewKills:0,loads:0,mined:0,arrivals:0,central:0,centralTime:0,damage:[0,0,0]}));}
+
   state.campaignDifficulty=scenario.campaignDifficulty??true;
   state.economy.mineCrowdingPercent??=defaultTrooperEconomy().mineCrowdingPercent;
   state.economy.trooperCombat={...defaultTrooperEconomy().trooperCombat,attackPercent:100,...state.economy.trooperCombat};
@@ -90,6 +95,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   if(typeof SignatureFX!=='undefined')SignatureFX.ready().catch(()=>{});
   if(typeof EliteMotion!=='undefined'){
     for(const faction of new Set(teams)){
+      if(faction==='monarch')continue;
       ShipArt.preload(FactionRegistry.get(faction).carrier.art);EliteMotion.preload(FactionRegistry.get(faction).visuals.rig);
       for(const v of [6,2,3])FigureArt.preloadCrew(FactionRegistry.get(faction).trooper.art,v);
     }
@@ -265,7 +271,9 @@ function deployElite(side,id,t){
   if(index<0 || !canRedeploy(side,id) || !deploymentCell(side,t) || state.captains.filter(cp=>cp.live&&cp.side===side).length>=3)return false;
   const cost=deployCost(side,id);
   if(state.corium[side]<cost)return false;
-  const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;cp.isSquadCaptain=state.squadIds[side][0]===id;
+  const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
+  if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
+cp.isSquadCaptain=state.squadIds[side][0]===id;
   if(state.withdrawals[side][id])state.withdrawals[side][id].discount=false;
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
@@ -575,7 +583,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   const miners=state.troops.filter(t=>t.hp>0&&!t.foreman&&t.side!==cp.side&&!baseImmune(t));
   const allies=activeTroops(cp.side);
   const objective=plan?.mode==='contest'&&plan.target!==null?plan.target:plan?.route[0]?.i;
-  const mine=state.mines[objective??state.environment.current??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
+  const mine=state.mines[objective??state.environment.current??(cp.faction==='union'&&state.captains.some(u=>u.live&&u!==cp&&u.side===cp.side)?0:null)??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
   const raid=plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock();
   const intercept=plan?.mode==='defend'?oreDistance('defend'+state.site[1],border(state.site[1])):null;
   const dock=raid?oreDistance('raid'+state.site[0],border(state.site[0])):null;
@@ -610,7 +618,24 @@ function orderEliteAI(cp,interdict=false,plan=null){
     score-=path.filter(p=>reservedPath.has(cellKey(p))).length*.35;
     const exposed=opponents.filter(e=>basicAttackInRange(e,at,FieldAbilities.stat(e,'rng'))&&lineOfSight(e,at)).length;
     score-=exposed*(range>1?1.1:.35);
-    if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u,at)).length;
+    if(cp.faction==='union'&&partners.length){
+      // A guard can cover the gunner's intended position even while the
+      // gunner is in transit. Ranged units prefer to finish behind a guard.
+      const protectedLine=partners.some(u=>formationNeighbors(u.route?.at(-1)||u,at)&&
+        (u.role==='수호'&&cp.rng>=2||cp.role==='수호'&&u.rng>=2));
+      if(protectedLine)score+=1.15;
+      if(cp.role==='화력'&&exposed>1)score-=.75;
+    }
+    if(cp.faction==='monarch'&&path.length){
+      // Prefer relay paths that end in a legal attack. Do not reward
+      // pointless loops or stepping out into several fields of fire.
+      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u));
+      const inherited=path.some(p=>Succession.active(cp,p));
+      if(arriving||mineDistance[key]>=0&&mineDistance[key]<mineDistance[cellKey(cp)])
+        score+=(inherited?1.35:path.length>=2?.52:0)*(exposed>1?.25:1);
+      if(cp.role==='돌격'&&arriving&&exposed===1)score+=.65;
+    }
+    if(strategy.formation)score+=strategy.formation*state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&formationNeighbors(u.route?.at(-1)||u,at)).length;
     if(exposed&&dist(cp,at)&&cp.curhp<cp.hp*.55)score+=1.0;
     if(strategy.survival)score-=strategy.survival*(1-cp.curhp/cp.hp)*exposed;
     if(raid&&dock[key]>=0){
@@ -772,7 +797,7 @@ function campaignOrders(interdict){
 function AIplan(side=1,interdict=false) {
   if(state.ready[side])return;
   if(campaignSeat(side))return campaignOrders(interdict);
-  const level=[1,2,3,3,3,4,4,5,6,6,7,7,8,8,9,9,9,9,9,10][stage-1]??10;
+  const level=state.campaignDifficulty?campaignLevel():10;
   const hand=side===0?state.hand:state.enemyHand;
   const recruit=state.economy.recruitCost;
   if(activeTroops(side).length<2)produceTrooper(side);
@@ -1071,6 +1096,7 @@ function stepElites(movers,clock=state.elapsed){
     cp.sx=cp.x;cp.sy=cp.y;cp.x=next.x;cp.y=next.y;
     cp.locomotion={at:clock,entry,exit:false,index:m.actual.length};
     state.formationDirty=true;m.actual.push(next);m.remaining--;m.path.shift();m.waits=0;
+    if(cp.faction==='monarch')FieldAbilities.emit('acceptedStep',cp);
     if(m.replans)m.repairedSteps=(m.repairedSteps||0)+1;
     cp.walkIndex=Math.min(cp.route.length,m.actual.length);
     queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);
@@ -1231,7 +1257,9 @@ function troopStep(t,dt,eliteHits,hits){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+      t.carry=coriumMineYield(t.mine);
+  if(state.tacticalStats){const a=state.tacticalStats.sides[t.side];a.loads++;a.mined+=t.carry;}
+t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -1256,8 +1284,12 @@ function troopStep(t,dt,eliteHits,hits){
         state.deliveryCues.push({at:state.elapsed,x:t.x,y:t.y,lane:t.lane,amount:t.carry});
         // A route change during the return leg must not reattribute this load.
         if(t.cargoOrigin===0)state.richDeposits[t.side]+=t.carry;
+  if(state.tacticalStats){if(t.cargoOrigin===0)state.tacticalStats.sides[t.side].central+=t.carry;}
+
         t.cargoOrigin=null;
         state.deposits[t.side]+=t.carry;state.corium[t.side]+=t.carry;t.unloadedAt=state.elapsed;
+  if(state.tacticalStats){state.tacticalStats.sides[t.side].arrivals++;}
+
         const recovered=Math.min(t.maxhp-t.hp,t.maxhp*state.economy.deliveryHealPercent/100);
         if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
         audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
@@ -1388,6 +1420,8 @@ function settleHits(hits){
     if(lost>0&&target.id)audio(berthProtection(target)?'armorHit':'contact',target);
     if(lost>0&&state.tacticalStats&&state.phase==='action'){
       state.tacticalStats.damage+=lost;
+  if(state.tacticalStats){for(const h of group)if(h.source.id)state.tacticalStats.sides[h.source.side].damage[state.round<=5?0:state.round<=15?1:2]+=lost*h.damage/damage;}
+
       for(const hit of group)if(hit.result){const u=state.tacticalStats.units[hit.source.id];const actual=lost*hit.damage/damage;u.damage+=actual;if(hit.result==='intercept')u.guardDamage+=actual;else if(!hit.source.order.landed){hit.source.order.landed=true;u.landed++}}
     }
     if(!dead)continue;
@@ -1397,13 +1431,15 @@ function settleHits(hits){
     if(source.id&&target.id)source.eliteKills=(source.eliteKills||0)+1;
     if(target.id)state.formationDirty=true;else lostCrew.add(target.side);
     target.removedAt=state.elapsed;
+  if(state.tacticalStats){const a=state.tacticalStats.sides;if(target.id)a[target.side].deaths++;else a[source.side].crewKills++;}
+
     leaveBody(target,source);
     if(state.report)state.report[target.side?'kills':'losses']++;
     const skillKill=group.find(h=>h.source===source&&h.skill&&h.damage>0);
     if(!target.id&&skillKill){const metric=SeasonActives.row({id:skillKill.skill});metric.crewKills++;metric.cargoLost+=target.carry||0}
     const before=state.corium[source.side];
     FieldAbilities.emit('kill',source,target);
-    if(!target.id){state.lostCargo+=target.carry-(state.corium[source.side]-before);target.carry=0}
+    if(!target.id){state.lostCargo+=Math.max(0,target.carry-(state.corium[source.side]-before));target.carry=0}
   }
   for(const side of lostCrew)distributeTroopers(side);
 }
@@ -1827,7 +1863,12 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
   }
   for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);
   countMineWorkers();
-  resolveTrooperHits(eliteHits,hits);settleHits(hits);if(state.winner!==null)return;
+  resolveTrooperHits(eliteHits,hits);
+  if(state.tacticalStats){
+    let mask=0;
+    for(const t of state.troops)if(t.hp>0&&t.mine===0&&t.mode==='mining'&&state.mineSelection[t.side][0]&&miningCellAt(t))mask|=1<<t.side;
+    if(mask===1||mask===2)state.tacticalStats.sides[mask-1].centralTime+=dt;}
+settleHits(hits);if(state.winner!==null)return;
   if(state.deliveryCues.length&&state.elapsed-state.deliveryCues[0].at>=DELIVERY_CUE_SECONDS){
     state.deliveryCues=state.deliveryCues.filter(c=>state.elapsed-c.at<DELIVERY_CUE_SECONDS);
   }

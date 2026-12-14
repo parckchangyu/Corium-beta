@@ -1,8 +1,8 @@
 // Runs only inside the encyclopedia frame. Coordinates 1..5 × 3..7 are a closed window of the stock board.
 const FieldSound={play:(kind,pan)=>SkillDemo.sound(kind,pan)};
 globalThis.SkillDemo=(()=>{
-  const activeTypes=new Set('damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
-  const passiveTypes=new Set('sacrifice pursuit splash suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
+  const activeTypes=new Set('standard breakthrough oath bell damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
+  const passiveTypes=new Set('succession sacrifice pursuit splash suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
   const frames=new Map();
   let customTrigger=null;
   let spec,actor,ally,enemy,target,skill,phase='idle',raf=0,previous=0,remainder=0,releaseAt,end,events=[],result='',lastMessage='',attempted=false;
@@ -42,12 +42,27 @@ globalThis.SkillDemo=(()=>{
     if(active){
       if(!skill||!activeTypes.has(t)&&!frames.has(t))return false;
       if(skill.target==='ally'||['grove','cover'].includes(t)){ally=friend();ally.curhp=Math.ceil(ally.hp*.35)}
-      if(!['dash','evade','swap','evac','heal','grove','wall','overdrive'].includes(t)){
+      if(!['standard','breakthrough','oath','dash','evade','swap','evac','heal','grove','wall','overdrive'].includes(t)){
         enemy=foe(t==='pull'||t==='trap'?4:3,5);
       }
-      if(['burst','orbital','bomb'].includes(t))foe(4,4,'U07');
+      if(['bell','burst','orbital','bomb'].includes(t))foe(4,4,'U07');
       if(t==='grove'||t==='drain')actor.curhp=Math.floor(actor.hp*.55);
       target={self:actor,enemy,ally,tile:point(t==='dash'?4:3,5),area:tilePosition(ally||enemy||actor)}[skill.target];
+      
+      if(t==='standard'){
+        ally=unit(actor.id==='M05'?'M07':'M05',0,3,4);
+        route(ally,[point(3,5)]);schedule(1,()=>stepElites([ally]));
+      }
+      if(t==='breakthrough'){
+        target=point(4,5);state.round=2;
+        state.royalMarks=[{...target,owner:'M02',round:2,side:0}];
+      }
+      if(t==='oath'){
+        state.captains.splice(state.captains.indexOf(ally),1);
+        target=ally=unit('M05',0,3,4);enemy=foe(4,4);
+        ally.inheritedAt=state.round;ally.inheritedSpeed=20;
+        schedule(1,()=>strike(enemy,ally));
+      }
       if(t==='evade'){enemy=foe(4,5);target=point(2,4);schedule(.78,()=>strike(enemy,actor))}
       if(t==='trap'){route(enemy,[target]);schedule(1.1,()=>stepElites([enemy]))}
       if(t==='bind'){
@@ -63,7 +78,14 @@ globalThis.SkillDemo=(()=>{
       if(t==='workshop')ally=crew(0,2,4);
       if(['mine','root'].includes(t))state.mines.push([1,5]);
       if(['aid','medic','resonance','root','rage'].includes(t)){const u=ally||actor;u.curhp=Math.floor(u.hp*.4)}
-      if(!['aid','medic','workshop','root','resonance','cooperation'].includes(t)){
+      
+      if(t==='succession'){
+        state.round=2;
+        state.royalMarks=[{x:4,y:5,owner:actor.id==='M02'?'M01':'M02',round:2,side:0}];
+        route(actor,[point(3,5),point(4,5)]);
+        schedule(.4,()=>stepElites([actor]));schedule(.95,()=>stepElites([actor]));
+      }
+      if(!['succession','aid','medic','workshop','root','resonance','cooperation'].includes(t)){
         enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?5:t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
         target=enemy;
       }else target=ally||actor;
@@ -92,6 +114,7 @@ globalThis.SkillDemo=(()=>{
     if(skill){attempted=FieldAbilities.request(0,actor,target,spec.id);return}
     const t=type();attempted=true;
     if(['aid','medic','workshop','resonance','root'].includes(t)){FieldAbilities.emit('actionEnd',actor);return}
+    if(t==='succession')return;
     if(t==='cooperation'){
       const before=actor.atk;FieldAbilities.emit('formation',actor);result='공격력 '+before+' → '+number(FieldAbilities.stat(actor,'atk'));return;
     }
@@ -109,6 +132,9 @@ globalThis.SkillDemo=(()=>{
   }
   function outcomes(){
     const t=type(),notes=[],metric=state.skillMetrics[spec.id];
+    if(t==='standard'&&metric?.casts)notes.push('왕실 표식 설치');
+    const knight=t==='standard'?ally:actor;
+    if(Succession.speed(knight))notes.push(knight.name+' 속도 '+knight.spd+' → '+FieldAbilities.stat(knight,'spd'));
     if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
     if(metric?.prevented)notes.push('피해 감소 '+number(metric.prevented));
     if(t==='evade'&&metric?.moves)notes.push(FieldAbilities.status(actor,spec.id).remaining+'라운드 대기',basicAttackInRange(enemy,actor,FieldAbilities.stat(enemy,'rng'))?'적 사거리 안':'적 사거리 밖');
@@ -153,7 +179,43 @@ globalThis.SkillDemo=(()=>{
     const width=c.clientWidth,height=c.clientHeight;if(!spec||!width||!height)return 0;
     const p=projection(width,height).project(position.x,position.y);return {...p,width,height};
   }
+function paintOrders(w,h,dpr){
+  const size=Math.min(h,w)/5.55,l=(w-size*5)/2,top=(h-size*5)/2;
+  const X=x=>l+(x-.5)*size,Y=y=>top+(y-2.5)*size;
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){
+    c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);
+  }
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle='#0b202b';g.fillRect(0,0,w,h);
+  g.textAlign='center';g.textBaseline='middle';
+  if(type()==='evade')pickDirection=(x,y)=>{
+    const p=point(1+Math.floor((x-l)/size),3+Math.floor((y-top)/size));
+    return FieldAbilities.valid(0,actor,p,'C09')?p:null;
+  };
+  for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
+    const p=point(x,y),mark=state.royalMarks?.some(m=>m.round===state.round&&m.x===x&&m.y===y);
+    const valid=type()==='evade'&&FieldAbilities.valid(0,actor,p,'C09');
+    const warning=state.zones.some(z=>z.effect==='bell'&&attackDistance(p,z)<=z.s.radius);
+    const focus=target&&target.x===x&&target.y===y&&target!==actor;
+    g.fillStyle=mark?'#665330':warning?'#693a33':valid?'#296769':focus?'#334957':(x+y)%2?'#17303d':'#1a3542';
+    g.fillRect(X(x)-size*.48,Y(y)-size*.48,size*.96,size*.96);
+    if(mark){g.fillStyle='#ffe0a3';g.font='bold '+size*.55+'px sans-serif';g.fillText('◆',X(x),Y(y))}
+  }
+  for(const u of all()){
+    const pos=CombatArt.position(u,state.elapsed),x=X(pos.x),y=Y(pos.y),r=size*.37;
+    g.fillStyle=u.side?'#963e42':u===actor?'#e6cca0':'#337c8d';
+    g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();
+    if(SeasonActives.current(u,'shield')||Succession.speed(u)){
+      g.strokeStyle=SeasonActives.current(u,'shield')?'#70dafa':'#fff1a8';g.lineWidth=2;g.stroke();
+    }
+    g.fillStyle=u===actor?'#101e2c':'#f1f7fc';g.font='bold '+Math.min(13,size*.28)+'px sans-serif';
+    g.fillText(u.id||'T',x,y);
+    g.fillStyle='#091922';g.fillRect(x-r,y+r,2*r,3);
+    g.fillStyle=u.side?'#ff8678':'#8fe1b4';g.fillRect(x-r,y+r,2*r*Math.max(0,hp(u)/(u.id?u.hp:u.maxhp)),3);
+  }
+}
   function paintScene(width,height,dpr){
+    if(actor.faction==='monarch')return paintOrders(width,height,dpr);
     const {scale,project}=projection(width,height);
     if(type()==='evade')pickDirection=(x,y)=>{
       for(const p of neighbors(actor.x,actor.y)){

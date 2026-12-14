@@ -1,7 +1,7 @@
 {
-  "source": "cb5f8dfb313baa366e65fcb56f55043486c08420",
+  "source": "5b756aec91d01b1c199d6da6651375debcd6cac0",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.352",
+  "version": "1.400",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -89,7 +89,7 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "f4910bb77db8265f37ca7259eb6fa19ad5a7d0c7645332c3629eb715441bbb18",
+  "unitArtHash": "01d7ffee68aa3bacf404334248d4ebc2d736e441c10a5f84133b6064dc344ef9",
   "unitArtDesigns": 63,
   "externalElites": {
     "candidates": 63,
@@ -172,11 +172,13 @@
   },
   "carrierArtRevision": "carrier-union-glb-v1 + carrier-v1308 fallbacks",
   "carrierDesigns": {
+    "monarch": "royal sky fortress",
     "union": "Union assault dropship",
     "astra": "biotech timber arcship",
     "black_comet": "asymmetric gravity-forge citadel"
   },
   "carrierKeyColors": {
+    "monarch": "#e3cea0",
     "union": "#59cce9",
     "astra": "#a4e69d",
     "black_comet": "#e97e70"
@@ -187,8 +189,8 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "30s command simulated at 16x after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; approved deployment prices and Union names retained",
-  "balanceRevision": "1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca",
+  "simulation": "40s command simulated at 16x after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
+  "balanceRevision": "e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4",
   "art": "Owner-authorized BETA 60 elites and three faction crews, 819 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; finer pixel actor/carrier layer and outline-only selection",
   "signaturePilot": [
     "U01",
@@ -197,13 +199,17 @@
   ],
   "portraitStyle": "actual-glb-bust",
   "tokenStyle": "actual-glb-relief",
+  "playableRoster": 80,
+  "monarchArt": "2D",
+  "activeSkills": 23,
+  "passiveSkills": 24,
   "unitArtAssets": {
     "revision": "unit-v1313",
     "elites": 60,
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "8a8bb48028db17990a604f6b87c0b3ca888f9d24f91becd9545f5db6a282f04f",
+    "manifestHash": "6fb152b52edf8c446b175c75c8e55b845f3e1ef88283b9790801311f91e37e4c",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",

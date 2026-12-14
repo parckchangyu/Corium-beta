@@ -2,10 +2,10 @@
 const SeasonActives=(()=>{
   const entries=new Map();
   function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx){
-    const faction={U:'union',B:'black_comet',A:'astra'}[id[1]];
+    const faction={U:'union',B:'black_comet',A:'astra',M:'monarch'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
     const rule={id,name,english,effect,target,...tuning,description,policy,icon,sfx,faction,
-      durationUnit:['C08','FA02'].includes(id)?'turn':'second',
+      durationUnit:['C08','FA02','FM01'].includes(id)?'turn':'second',
       // Retain S-prefixed keys for saved cooldowns, tuning, sound and animation.
       category:faction?'세력 전용':'공통',
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
@@ -30,6 +30,11 @@ const SeasonActives=(()=>{
   define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast');
   define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance');
   define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge');
+
+  define('FM01','왕의 깃발','Royal Standard','standard','tile',3,0,0,1,.15,2,'이번 라운드 빈칸에 왕실 표식을 남깁니다. 다른 아군 기사가 진입하면 계승이 발동합니다.','후속대가 들어갈 빈칸','pin','skill');
+  define('FM02','기사단 돌파','Knightly Advance','breakthrough','tile',3,0,0,0,.1,2,'직선상의 빈 아군 기동 기록 또는 깃발까지 돌파해 계승합니다. 속박 중에는 쓸 수 없습니다.','막히지 않은 직선 경로','speed','thrust');
+  define('SM01','서약의 방패','Oath Shield','oath','ally',2,0,.75,4,.15,2,'다른 아군 엘리트에게 보호막을 줍니다. 대상이 계승 중이면 흡수량이 1.5배가 됩니다.','먼저 진입한 아군','guard','guard');
+  define('SM02','심판의 종','Judgment Bell','bell','area',3,1,.70,1,.25,3,'지정 구역에 공진 신호를 예고합니다. 지연 후 중심의 적에게는 1.5배 피해를 줍니다.','이동 경로가 제한된 적','strike','impact');
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
   function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
     const s={...rule,...table?.[rule.id]};
@@ -55,10 +60,14 @@ const SeasonActives=(()=>{
     if(s.faction&&s.faction!==u.faction)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     if(['swap','evac','push','pull'].includes(s.effect)&&RolePassives.suppressed(t))return false;
-    if(['swap','evade','dash'].includes(s.effect)&&RolePassives.suppressed(u))return false;
+    if(['swap','evade','dash','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return false;
     switch(s.effect){
       case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
+
       case 'dash':return dashPath(u,t);
+      case 'standard':return vacancy(t)&&!inHomeBerth(u,t)&&!inHomeBerth({side:1-u.side},t)&&!Succession.active(u,t);
+      case 'breakthrough':return !current(u,'bind')&&dashPath(u,t)&&Succession.active(u,t);
+      case 'oath':return !!t.id&&t.id!==u.id&&t.side===u.side;
       case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
       case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
       case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
@@ -128,7 +137,7 @@ const SeasonActives=(()=>{
     feedback(u,z,s,'impact');
     for(const t of living().filter(t=>inArea(z,t,s.radius))){
       if(s.effect==='grove'){if(t.side===u.side)heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s,z)}
-      else if(t.side!==u.side)deal(u,t,s,hits,z);
+      else if(t.side!==u.side)deal(u,t,s.effect==='bell'&&!dist(t,z)?{...s,power:s.power*1.5}:s,hits,z);
     }
   }
   function activate(u,t,s,hits){
@@ -142,7 +151,11 @@ const SeasonActives=(()=>{
       case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evade':evade(u,t,cue);row(s).moves++;break;
-      case 'dash':relocate(u,t);row(s).moves++;break;
+
+      case 'dash':relocate(u,t);if(u.faction==='monarch')Succession.enter(u,0);row(s).moves++;break;
+      case 'standard':Succession.mark(u,t,0);break;
+      case 'breakthrough':relocate(u,t);Succession.enter(u,0);row(s).moves++;break;
+      case 'oath':status(t,{...s,effect:'shield',source:u,power:s.power*(Succession.speed(t)?1.5:1)});break;
       case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);cue.arrival=from;row(s).moves+=2;break}
       case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
       case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
@@ -174,7 +187,7 @@ const SeasonActives=(()=>{
       if(expired){
         if(z.effect==='wall')removeWall(z);
         else if(typeof SignatureFX!=='undefined')SignatureFX.endZone(state,z);
-        if(['orbital','bomb'].includes(z.effect))pulse(z,hits);
+        if(['orbital','bomb','bell'].includes(z.effect))pulse(z,hits);
       }
       return !expired;
     });
@@ -202,12 +215,13 @@ const SeasonActives=(()=>{
       case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
-      case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
+      case 'oath':case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
       case 'boost':return current(u,'boost')?0:Number(u.order?.kind==='attack'||u.order?.kind==='guard'||enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v)));
       case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
-      case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
+      case 'standard':return state.captains.some(v=>v.live&&v.side===u.side&&v!==u&&v.route?.some(p=>!dist(p,t)))?2:0;
+      case 'breakthrough':case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
-      case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
+      case 'bell':case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
       case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
       case 'mark':return current(t,'mark')?0:1+risk(u);
       case 'pull':return dist(u,t)>1?1+Number(t.carry>0):0;

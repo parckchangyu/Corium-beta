@@ -2,7 +2,7 @@
 // release an action or detonate a delayed effect. World coordinates are XZ.
 const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
 const castSpan={C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20};
-export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark}){
+export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,actorId}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
  if((c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact')return;
  const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id;
@@ -54,11 +54,21 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark}
      line(p.clone().lerp(z,t),z,.047*(1-t));}
    ring(b,.14+.22*t);break;
  case 'C04':
+   // Fan from the projector, not a persistent shield, and a pressure pulse for the injector.
+   if(actorId==='U18'||actorId==='B18'){
+     const source=actorId==='U18'?a:middle,col=actorId==='U18'?0x8de9ff:0xff5534;
+     const edge=j=>spoke(source,.22+.44*q,.06,angle+(j-3)*.38);
+     for(let j=0;j<6;j++)line(edge(j),edge(j+1),.037*(1-t),col);
+   }
    for(const s of [-1,1]){
      const front=b.clone().lerp(end,clamp(age/.28));
      line(spoke(front,.3,.2,angle+s*2.33),off(front,0,.2),.046,white);
    }break;
  case 'C05':
+   if(actorId==='B19')for(let j=0;j<3;j++){
+     const z=(j+t)/3;
+     line(a.clone().lerp(middle,z),a.clone().lerp(middle,Math.min(1,z+.14)),.027,0xff936b);
+   }
    for(let n=0;n<3;n++)ring(off(b,0,.07+n*.12),.46-.26*q,n===1?white:color);
    break;
  case 'C06':
@@ -66,11 +76,19 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark}
    line(off(b,0,.25+t*.36),off(b,0,.65+t*.36),.054,mint);
    spiral(b,mint);break;
  case 'C07':
+   if(actorId==='U14')for(const sign of [-1,1]){
+     const corner=off(a,.32*sign,.21*wave);
+     line(off(a,0,-.22),corner,.026,white);line(corner,off(a,0,.28),.026,white);
+   }
    for(let j=0;j<6;j++){const v=j*TAU/6;
      line(spoke(b,.41,.13,v),spoke(b,.27,.14+q*.60,v+.22),.019);
      line(spoke(b,.27,.14+q*.60,v+.22),off(b,0,.19+q*.61),.014,white);
    }break;
  case 'C08':
+   if(actorId==='B03')for(const sign of [-1,1]){
+     const port=off(a,.19*sign,.18);
+     for(let j=0;j<3;j++)dot(off(port,.15*sign*q,.15*j+.34*q),.085*(1-t),j?0xffb582:0xff6434);
+   }
    arrows(b,.44+.54*q,gold);arrows(b,.20+.54*q,white);break;
  case 'C09':
    for(let j=0;j<3;j++){const p=a.clone().lerp(middle,(j+t)/3);line(off(p,0,-.24),off(p,0,.27-j*.045),.045-j*.011,white,.66-.12*j)}
@@ -148,13 +166,28 @@ export function drawPassive(c,age,{point,pulse,beam,spark,particles,reduced}){
  case 'resonance':arc(b,green,3);ring(b,.34*q,green,false);break;
  case 'sacrifice':if(c.protectedAt)line(owner,point(c.protectedAt.x,c.protectedAt.y,.38),ice);ring(owner,.33,ice);break;
  case 'pursuit':for(const s of [-1,1])line(at(up,-.24,s*.13),up,gold);break;
- case 'splash':for(let j=0;j<5;j++)gem(at(b,.42*q*Math.cos(j*TAU/5),Math.sin(t*Math.PI)*.26,.42*q*Math.sin(j*TAU/5)),gold,.07);break;
+ case 'splash':
+   if(c.unit?.id==='U13')for(const sign of [-1,1])line(at(up,sign*.21),at(up,sign*.09),ice);
+   for(let j=0;j<5;j++)gem(at(b,.42*q*Math.cos(j*TAU/5),Math.sin(t*Math.PI)*.26,.42*q*Math.sin(j*TAU/5)),gold,.07);break;
  case 'suppression':for(const s of [-1,1]){
    line(at(b,s*.26,-.14,-.23),at(b,s*.26,-.14,.23),gold,.036);
    line(at(b,s*.26,-.14),at(b,s*.26,.31*(1-q)),gold);
  }break;
- case 'aid':line(at(up,-.17),at(up,.17),green,.032);line(at(up,0,-.17),at(up,0,.17),green,.032);break;
- case 'screen':for(const s of [-1,1])line(at(b,s*.29,-.1),at(b,s*.29,h),ice);break;
+ case 'aid':
+   if(c.unit?.id==='A08')for(let j=0;j<6;j++){
+     const edge=n=>at(up,.29*Math.cos(n*.5),.10*q,.29*Math.sin(n*.5));
+     line(edge(j),edge(j+1),green);
+   }
+   line(at(up,-.17),at(up,.17),green,.032);line(at(up,0,-.17),at(up,0,.17),green,.032);break;
+ case 'screen':
+   if(c.unit?.id==='A14'){
+     const plate=up.clone().lerp(owner,.28);
+     for(const sign of [-1,1]){
+       line(at(plate,0,.24),at(plate,sign*.16),ice);
+       line(at(plate,sign*.16),at(plate,0,-.24),green);
+     }
+   }
+   for(const s of [-1,1])line(at(b,s*.29,-.1),at(b,s*.29,h),ice);break;
  case 'brace':for(const s of [-1,1])line(at(up,s*.2),at(up,0,-.15),ice,.043);break;
  case 'shell':ring(up,.19+.19*q,ice);ring(b,.3,ice,false);break;
  case 'linked':line(owner,b,ice,.013);ring(b,.11+.11*q,ice);break;
