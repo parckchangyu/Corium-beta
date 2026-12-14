@@ -1,8 +1,9 @@
-// An opt-in rehearsal, never called by the BETA deployment workflow.
+// Shared four-faction engine. Only the rehearsal installs the isolated profile and reward adapters.
 import {readFile,writeFile,copyFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {build} from './stage.mjs';
+import {build,installBooks,version} from './stage.mjs';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import {tune} from './balance.mjs';
 import {metrics} from './metrics.mjs';
@@ -23,10 +24,13 @@ export function plunder(src){
 export function battle(src){
   src=one(src,'state.lostCargo+=target.carry-(state.corium[source.side]-before);',
     'state.lostCargo+=Math.max(0,target.carry-(state.corium[source.side]-before));');
-  src=one(src,'const mine=state.mines[state.environment.current??',
-    "const mine=state.mines[state.environment.current??(cp.faction==='union'&&state.captains.some(u=>u.live&&u!==cp&&u.side===cp.side)?0:null)??");
+  src=one(src,'const mine=state.mines[objective??state.environment.current??',
+    "const mine=state.mines[objective??state.environment.current??(cp.faction==='union'&&state.captains.some(u=>u.live&&u!==cp&&u.side===cp.side)?0:null)??");
   // Stage-one terrain must not force both LAB players into a one-elite tutorial.
-  src=one(src,'  const level=campaignLevel();','  const level=state.campaignDifficulty?campaignLevel():10;');
+  // Campaign opponents use campaignOrders. Only the independent LAB and
+  // reference controller reach this legacy formation limit.
+  src=one(src,'const level=[1,2,3,3,3,4,4,5,6,6,7,7,8,8,9,9,9,9,9,10][stage-1]??10;',
+    'const level=state.campaignDifficulty?campaignLevel():10;');
   const pool='FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id)';
   src=one(src,pool,"(teams[1]==='monarch'?SQUAD_STARTERS.monarch.slice():"+pool+")");
   src=one(src,'      ShipArt.preload(', "      if(faction==='monarch')continue;\n      ShipArt.preload(");
@@ -60,15 +64,28 @@ export const playFiles={'factions/black_comet.js':plunder,'factions/monarch.js':
   'v17/three-renderer.js':render};
 export async function play(input,out){
   await build(input,out);
+  await installBattle(out,false);
+}
+export async function seasonBeta(out){
+  const meta=JSON.parse(await readFile(join(out,'three-build.json')));
+  if(meta.version!==version||meta.renderer!=='three')throw Error('Expected the 1.400 Three BETA');
+  await installBooks(out,meta,true);
+  await installBattle(out,true);
+}
+async function installBattle(out,beta){
   const patch=async(path,fn)=>{
     const file=join(out,path),src=await readFile(file,'utf8'),next=fn(src);
     if(src===next)throw Error('Adapter not applied: '+path);
     await writeFile(file,next);
   };
-  for(const [path,fn] of Object.entries(playFiles))await patch('territos/'+path,fn);
+  // The BETA portal owns saves, campaign unlocks and per-faction starters.
+  for(const [path,fn] of Object.entries(playFiles)){
+    if(beta&&[season,rewards,rewardUI,expedition,commander].includes(fn))continue;
+    await patch('territos/'+path,fn);
+  }
   // The lab reads captains.js before it imports any faction modules. Emit
   // exactly the same roster for the lab, the browser and the skill catalog.
-  let additions;
+  let additions,units,revision;
   await patch('territos/factions/monarch.js',src=>{
     const split=src.indexOf('UNITS.push(...MonarchRoster);');
     if(split<0)throw Error('Check Monarch definition');
@@ -80,12 +97,14 @@ export async function play(input,out){
     const a=src.indexOf('const UNITS = ['),b=src.indexOf('const ART = {');
     if(a<0||b<=a)throw Error('Check deployed roster format');
     const release=structuredClone(vm.runInNewContext(src+';globalThis.CORIUM_RELEASE'));
-    release.engineVersion='1.400';release.balanceVersion='1.400-trial';
+    release.engineVersion='1.400';release.balanceVersion=beta?'1.400':'1.400-trial';
     release.economy.factions.union.perAlly=.30;
     release.economy.factions.monarch={stride:10,inherit:20};
     release.economy.strategies.monarch={};
+    units=tune([...roster,...additions]);
+    revision=createHash('sha256').update(JSON.stringify({units,economy:release.economy})).digest('hex');
     const header='globalThis.CORIUM_RELEASE=Object.freeze('+JSON.stringify(release)+');\n';
-    return header+'const UNITS = '+JSON.stringify(tune([...roster,...additions]),null,2)+';\n'+src.slice(b);
+    return header+'const UNITS = '+JSON.stringify(units,null,2)+';\n'+src.slice(b);
   });
   for(let n=1;n<=20;n++){
     const file='M'+String(n).padStart(2,'0')+'.webp';
@@ -94,6 +113,30 @@ export async function play(input,out){
   await patch('territos/v16/portraits.js',s=>one(s,'return crest(id)||portraits.get(id)','return portraits.get(id)'));
   await patch('territos/v17/shell.js',s=>one(s,'=>crest(u.id)||tokenBase+',"=>u.faction==='monarch'?(back?crest(u.id):PortraitArt.url(u.id)):tokenBase+"));
   await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,"if(id.startsWith('M')){","if(id.startsWith('M')){status.textContent='2D 원화 · 3D 변환 대기';"));
+  if(beta){
+    await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,'v1.400 · 검토안','모나크 · 왕실 기계 기사단').replace('2D 원화 · 3D 변환 대기','기체 원화'));
+    await patch('territos/v17/shell.js',s=>one(s,'세 세력의 캐리어','네 세력의 캐리어'));
+    await patch('index.html',s=>one(s,'.knightReview img{height:48%', '.knightReview img{height:62%;border-radius:6px'));
+    // Preserve the original GLB signatures while reflecting the 1.400 balance in the asset metadata.
+    let unitArtHash;
+    await patch('assets/three/unit-art-v1313.json',s=>{
+      const data=JSON.parse(s);
+      for(const d of data.units){
+        const u=units.find(u=>u.id===d.id);
+        // The v1.313 fallback derives its dimensions from historical class,
+        // HP and armor. Those geometry inputs must not follow a balance patch.
+        const prior={U14:'제어',U18:'지원',B02:'수호',B03:'수호'};
+        d.geometry={guard:(prior[d.id]??d.role)==='수호',hp:d.stats.hp,defense:d.stats.defense};
+        for(const stat of ['hp','atk','defense','rng','mov','spd','cost'])d.stats[stat]=u[stat];
+      }
+      const next=JSON.stringify(data)+'\n';
+      unitArtHash=createHash('sha256').update(next).digest('hex');
+      return next;
+    });
+    await patch('three-build.json',s=>JSON.stringify({...JSON.parse(s),playableRoster:units.length,
+      balanceRevision:revision,unitArtHash,monarchArt:'2D',activeSkills:23,passiveSkills:24},null,2)+'\n');
+    return;
+  }
   await patch('index.html',s=>one(s,'1.400 · 도감 검토','1.400 · 4세력 시험판')
     .replace('class="version"','class="version" data-playtest="local"')
     .replace('.knightReview img{height:48%', '.knightReview img{height:62%;border-radius:6px')

@@ -543,10 +543,10 @@ export function createUnitArt(T,catalog){
     if(cache.has(id))return cache.get(id);
     const u=byId.get(id);if(!u)throw Error('Unknown unit art '+id);
     if(signatureIDs.has(id))return finishModel(id,signatureSculpt(u));
-    const d=u.design,P=palette(u),trooper=id.startsWith('T-'),F=u.faction,as=F==='astra',bc=F==='black_comet',guard=u.role==='수호',W=d.width;
-    // Actual defense and HP influence plate thickness in addition to the
-    // bespoke body proportions. No changes to authoritative battle values.
-    const defense=u.stats?.defense??.12,hp=u.stats?.hp??100,mass=Math.max(.85,Math.min(1.27,.86+defense*.80+(hp-200)*.00038));
+    const d=u.design,P=palette(u),trooper=id.startsWith('T-'),F=u.faction,as=F==='astra',bc=F==='black_comet',guard=u.geometry?.guard??(u.role==='수호'),W=d.width;
+    // Keep authored silhouette inputs independent from live balance.
+    const shape=u.geometry??u.stats;
+    const defense=shape?.defense??.12,hp=shape?.hp??100,mass=Math.max(.85,Math.min(1.27,.86+defense*.80+(hp-200)*.00038));
     const neckY=.916,hipY=.432,shoulderY=.728,headScale=trooper?.64:guard?.64:.61;
     const body=batch(),head=batch(),arms=[batch(),batch()],legs=[batch(),batch()];
     const A=P.armor,D=P.dark,I=P.iron,E=P.edge,K=P.key,S=P.support,T0=P.trim;

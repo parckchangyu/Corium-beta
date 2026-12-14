@@ -1,4 +1,4 @@
-// Candidate values for the four-faction test ONLY. HP ATK DEF% SPD MOV COST.
+// Season 1 BETA values shared with the four-faction lab. HP ATK DEF% SPD MOV COST.
 // Ranges and personal abilities stay with their role-specific assignments.
 export const candidate={
   U01:[440,85,31,124,2,240], U02:[375,83,26,152,3,215],

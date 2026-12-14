@@ -108,6 +108,13 @@ function stageControls(open){
   launch.innerHTML=icon('deploy')+'작전 출격';actions.append(launch);
   launch.onclick=launchCampaign;
 }
+// All four rules share a grid cell. The tallest sets the space at this
+// viewport, so the stage controls stay in place even after text wraps.
+function regionBrief(zone){
+  return `<p class="storySmall regionBrief">${SECTORS.map(s=>
+    `<span${s.terrain===zone.terrain?'':' aria-hidden="true"'}>${s.rule}</span>`
+  ).join('')}</p>`;
+}
 function launchCampaign(){
   const previous=state;
   start({mode:'campaign'});
@@ -121,7 +128,7 @@ function stageScreen(){
   $('main').dataset.region=zone.terrain;
   pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기"><span>${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</span></button></div>
   <p class="missionGoal">코리움 ${CFG.goal.toLocaleString('ko-KR')} 선점 또는 적 캐리어 격침</p>
-  <p class="storySmall">${zone.rule}</p>
+  ${regionBrief(zone)}
   <div class="routes">${chapters.map(district=>`<div class="routeRow"><span>${district.title}</span><div>${district.missions.map(({id,name:n})=>{return `<button data-stage="${id}" title="${missionTitle(id)} · 장애물 ${stageObstacles[id-1].length}" aria-label="${missionTitle(id)}${id>stageLimit()?' 잠김':''}" aria-pressed="${id===stage}" ${id>stageLimit()?'class="lockedMission"':''}>${missionNumber(id)}${id>stageLimit()?icon('lock'):''}</button>`}).join('')}</div></div>`).join('')}</div>
   ${canLaunch()?'':`<small>보유 엘리트 ${DECK_SIZE}명을 편성하세요</small>`}`;
   stageControls(true);

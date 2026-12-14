@@ -1,0 +1,93 @@
+// Inserted in the BETA menu at build time. Sessions keep the last campaign
+// selection even when the player takes a detour to a repeatable AI battle.
+let arenaOpen=false,joiningAI=false,lastTactic=-1;
+const accessStage=n=>profileData.master||CampaignRewards.allowed(profileData,prefFaction,n);
+const completedStage=n=>CampaignRewards.done(profileData,prefFaction,n);
+const levelState=()=>CampaignRewards.level(profileData.rewardBook.xp);
+function showLevel(){
+  const {lv,amount,cost}=levelState(),track=document.querySelector('.seasonTrack');
+  if(!track)return;
+  const info=track.querySelector('small');
+  if(info)info.textContent='지휘관 Lv.'+lv+'　'+amount+' / '+cost+' XP';
+  track.title='다음 레벨 보상 '+CampaignRewards.bonus(lv+1)+' 골드';
+}
+function launchCampaign(){
+  if(!accessStage(stage)||!canLaunch())return;
+  const previous=state,enemy=CampaignRewards.opponent(prefFaction,stage);
+  arenaOpen=false;
+  start({mode:'campaign',teams:[prefFaction,enemy],enemyDeck:CampaignRewards.starters[enemy].slice()});
+  if(!state||state===previous)return;
+  BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage);
+}
+async function launchArena(){
+  if(joiningAI||!canLaunch()||menu!=='stages')return;
+  const selected=stage,f=prefFaction,btn=$('go');
+  joiningAI=true;
+  if(btn){btn.disabled=true;btn.textContent='전술 불러오는 중…'}
+  try{
+    const zone=Math.floor((selected-1)/5);
+    const strategy=await globalThis.campaignPolicy?.(zone);
+    if(menu!=='stages'||stage!==selected||prefFaction!==f||!arenaOpen||!canLaunch()||btn!==$('go'))return;
+    const rival=FieldStudy.schedule(strategy||{weights:[[.34,.28,.18,.20],[.18,.31,.3,.21],[.27,.2,.36,.17]],source:'offline'},lastTactic);
+    lastTactic=rival.picks[0];
+    const pick=a=>a[Math.floor(Math.random()*a.length)];
+    const enemy=pick(FactionRegistry.active().filter(entry=>entry.id!==f)).id;
+    const pool=FactionRegistry.roster(enemy),opposition=[];
+    for(const role of ['수호','돌격','화력','제어','지원']){
+      const options=pool.filter(u=>u.role===role);
+      if(options.length)opposition.push(pick(options).id);
+    }
+    while(opposition.length<DECK_SIZE)opposition.push(pick(pool.filter(u=>!opposition.includes(u.id))).id);
+    const previous=state;
+    // All layouts in the selected biome are available in this unranked mode.
+    const layout=zone*5+1+Math.floor(Math.random()*5);
+    stage=layout;start({mode:'campaign',rival,teams:[f,enemy],enemyDeck:opposition});
+    if(!state||state===previous){stage=selected;return}
+    BattleCinema.begin('launch');$('fieldName').textContent='AI 대전 · '+sectorFor(layout).name;
+    if(!strategy)toast('연구소 연결 대기 · 기본 AI로 진행합니다');
+  }finally{joiningAI=false;if(btn?.isConnected){btn.disabled=false;btn.textContent='AI 대전 시작'}}
+}
+function stageScreen(){
+  if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);
+  const chapters=Expedition.season().chapters,zone=sectorFor(stage),master=profileData.master;
+  const index=Math.floor((stage-1)/5),mission=missionNumber(stage),cleared=completedStage(stage);
+  const def=CampaignRewards.reward(stage,prefFaction),boss=CampaignRewards.reward(index*5+5,prefFaction).units[0];
+  const foe=CampaignRewards.opponent(prefFaction,stage),difficulty=campaignProfiles[mission-1].level;
+  const label=master?'마스터 연습 · 보상 없음':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
+  $('main').dataset.region=zone.terrain;
+  pane.innerHTML=Expedition.playModes()+(arenaOpen?
+    `<div class="arenaBox"><div class="sectionCode">AI　/　${zone.latin}</div><h2>AI 대전</h2>
+      <p class="storySmall">연구소 전술을 바탕으로 상대의 편성과 운영이 매판 달라집니다.</p>
+      <div class="arenaZones">${chapters.map((c,i)=>`<button data-zone="${i}" aria-pressed="${i===index}">${c.title}</button>`).join('')}</div>
+      <div class="arenaPrize">${master?'마스터 연습 · 보상 없음':'승리 +110 XP　◇32　·　무승부 +55 XP　·　패배 +35 XP'}</div>
+      <p class="storySmall">지역 내 무작위 전장 · 작전 진척도 유지<br>패배·무승부는 4라운드부터 지급합니다. 중도 이탈 시 보상이 없습니다.</p></div>`:
+    `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
+      <p class="missionGoal">${FactionRegistry.get(foe).n} · AI Lv.${difficulty}　<span>코리움 ${CFG.goal.toLocaleString('ko-KR')} 또는 캐리어 격침</span></p>
+      ${regionBrief(zone)}
+      <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
+        const done=completedStage(id),locked=!accessStage(id);
+        return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):done?'✓':''}</button>`;
+      }).join('')}</div></div>`).join('')}</div>
+      <button id="regionReward" class="regionReward"><img alt="" src="${PortraitArt.url(boss)}">5단계 · ${unitById(boss).name}　${profileData.owned[prefFaction].includes(boss)?'보유 중':'합류'}</button>`)+
+      (canLaunch()?'':'<small>보유 엘리트 5명을 편성하세요</small>');
+  stageControls(true);Expedition.bindModes();
+  if(arenaOpen){
+    $('go').textContent='AI 대전 시작';$('go').onclick=launchArena;
+    pane.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{
+      stage=CampaignRewards.next(profileData,prefFaction,Number(b.dataset.zone)*5+5);renderMenu();
+    });
+  }else{
+    pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{
+      const n=Number(b.dataset.stage);if(!accessStage(n))return RewardUI.preview(n);
+      stage=n;save();renderMenu();
+    });
+    $('rewardPreview').onclick=()=>RewardUI.preview(stage);
+    $('regionReward').onclick=()=>RewardUI.preview(index*5+5);
+    RewardUI.returnButton();
+  }
+}
+function reportReward(r){
+  const extra=r.extra?'　Lv.'+r.prior+' → '+r.level+' · 레벨 보상 ◇'+r.extra:'';
+  return '<div class="reportReward"><b>+'+r.xp+' XP　◇'+r.base+'</b>'+extra+
+    (r.members.length?RewardUI.memberRows(r.members,state.teams[0]):'')+'</div>';
+}

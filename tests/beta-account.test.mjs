@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {train,validPatterns,strategyPolicy} from '../supabase/functions/corium-beta/network.mjs';
+
+test('BETA API binds identities, protects private feeds and refuses stale edits',async()=>{
+  const owner=randomUUID(),friend=randomUUID(),access='a'.repeat(60),other='b'.repeat(60);
+  const hash=s=>createHash('sha256').update(s).digest('hex');
+  const admin={owner,pin_hash:hash('test-pin')};
+  let serve,report,save,account;
+  const Deno={env:{get:()=>''},serve:fn=>{serve=fn}};
+  // Execute the dependency-free Edge entrypoint without a Deno runtime or any network.
+  const source=await readFile(new URL('../supabase/functions/corium-beta/index.ts',import.meta.url),'utf8');
+  const fetch=async(path,opts)=>{
+    const data=opts.body&&JSON.parse(opts.body);
+    if(path==='/auth/v1/user'){
+      account=opts.headers.authorization==='Bearer '+access?owner:friend;
+      return Response.json({id:account});
+    }
+    if(path.startsWith('/rest/v1/player_login_ids?user_id=eq.'+account))return Response.json([{login_id:account===owner?'alpha':'beta'}]);
+    if(path.endsWith('/rpc/beta_gate'))return Response.json(true);
+    if(path.endsWith('/rpc/beta_ingest')){report=data;return Response.json(true)}
+    if(path.includes('/beta_lab_access?')){
+      if(data){Object.assign(admin,data);return Response.json([{singleton:true}])}
+      return Response.json([admin]);
+    }
+    if(path.includes('/beta_campaign_saves?')){
+      if(!data)return Response.json(save?.player===account?[save]:[]);
+      if(save&&!path.endsWith('&player=eq.'+account+'&revision=eq.'+save.revision))return Response.json([]);
+      save=data;return Response.json([{revision:data.revision}]);
+    }
+    if(path.includes('/beta_observations?select='))return Response.json([]);
+    throw Error('Unexpected operation');
+  };
+  Function('Deno','fetch','train','validPatterns','strategyPolicy',source.replace("import {train,validPatterns,strategyPolicy} from './network.mjs';",''))(Deno,fetch,train,validPatterns,strategyPolicy);
+  const post=async(op,body={},token=access)=>{
+    const r=await serve(new Request('https://example.invalid',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({op,...body})}));
+    return {status:r.status,...await r.json()};
+  };
+  assert.equal((await post('account',{},'')).status,401);
+  const progress={stage:2,unlocked:2,credits:330,deck:['U01'],faction:'union',master:true};
+  assert.equal((await post('save',{progress,account:owner,revision:0},other)).status,400);
+  assert.equal((await post('save',{progress,account:owner,revision:0})).revision,1);
+  assert.equal((await post('save',{progress,account:owner,revision:1})).revision,2);
+  assert.equal((await post('save',{progress,account:owner,revision:1})).status,409);
+  assert.equal((await post('account')).progress.master,undefined);
+  assert.equal((await post('account',{},other)).progress,null);
+  const item={id:randomUUID(),account:owner,build:'1.351',faction:'union',enemy:'black_comet',stage:2,round:4,seq:1,status:'win',
+    summary:{deck:progress.deck,ore:[3500,3010],hull:[10,50],crew:[2,3],elites:[1,0]},sample:Array(11).fill(.5)};
+  assert.equal((await post('report',item,other)).status,400);
+  assert.ok((await post('report',item)).stored);assert.equal(report.r.sample,undefined);
+  assert.ok((await post('report',{...item,consent:true})).stored);assert.deepEqual(report.r.sample,item.sample);
+  assert.equal((await post('open',{pin:'test-pin'},other)).status,403);
+  assert.equal((await post('activity')).status,403);
+  const {key}=await post('open',{pin:'test-pin'});
+  assert.ok(key);assert.notEqual(admin.session_hash,key);
+  assert.equal((await post('activity',{key},other)).status,403);
+  assert.equal((await post('activity',{key})).status,200);
+  assert.equal((await post('close',{key})).status,200);
+  assert.equal((await post('activity',{key})).status,403);
+});

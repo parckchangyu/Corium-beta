@@ -67,8 +67,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   state.mineFaces=mineWorkTiles(state.mines,stage);
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy,state.obstacles);
   RegionEnvironment.begin();
-  // Select one nearest reachable mining route per side after the actual
-  // starting docks and region hazards are established, before spawning crew.
+  // Establish supply from a nearby small mine before spawning either crew.
   for(const side of [0,1])state.mineSelection[side]=initialMineRoutes(side);
   state.economy.skills??=SeasonActives.defaults();
   state.economy.rolePassives={...defaultTrooperEconomy().rolePassives,...state.economy.rolePassives};
@@ -189,8 +188,12 @@ function mineDistancesFromDock(side){
   });
 }
 function initialMineRoutes(side){
-  const steps=mineDistancesFromDock(side),nearest=steps.indexOf(Math.min(...steps));
-  return steps.map((n,i)=>Number.isFinite(n)&&i===nearest);
+  // Index 0 is the contested large mine. Open it automatically only if
+  // every small mine is unreachable. Manual and later AI orders stay free.
+  const steps=mineDistancesFromDock(side);
+  const small=Math.min(...steps.slice(1));
+  const target=Number.isFinite(small)?steps.indexOf(small,1):0;
+  return steps.map((n,i)=>i===target&&Number.isFinite(n));
 }
 function setMineRoute(side,i,on){
   if(state.settlingCommand)return;
@@ -499,20 +502,82 @@ function withdrawElite(side,cp){
   audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);
   return true;
 }
-// Campaign-only response to a visibly undefended carrier. The coasts are
-// introductory stages. A full second round gives time to respond to the hint.
-function undefendedCampaignDock(){
-  return state.matchMode==='campaign'&&state.campaignDifficulty&&state.stageId>5&&
-    !state.captains.some(u=>u.live&&u.side===0);
+// Individual regions can be entered in any order. Only the AI-controlled
+// campaign seat uses these plans. Ordinary mirrored LAB runs keep their policy.
+const campaignProfiles=[
+  {level:1, escorts:1, crew:4,  review:0, accuracy:.53},
+  {level:3, escorts:1, crew:3,  review:0, accuracy:.63},
+  {level:5, escorts:2, crew:3,  review:4, accuracy:.76},
+  {level:7, escorts:2, crew:5,  review:2, accuracy:.89},
+  {level:10,escorts:2, crew:8,  review:1, accuracy:1}
+];
+function campaignProfile(){
+  return campaignProfiles[missionNumber(state.stageId)-1];
 }
-function orderEliteAI(cp,interdict=false){
+function campaignLevel(){return campaignProfile().level}
+function campaignSeat(side){
+  return side===1&&state.matchMode==='campaign'&&state.campaignDifficulty;
+}
+function undefendedCampaignDock(){
+  return campaignSeat(1)&&campaignLevel()>=5&&!state.captains.some(u=>u.live&&u.side===0);
+}
+// Evaluate occupied cells only. Do not inspect hostile commands, hand,
+// planned destinations, planned carrier orders or selected mining switches.
+function assessCampaign(){
+  const profile=campaignProfile(),level=profile.level;
+  const enemies=state.captains.filter(u=>u.live&&u.side===0);
+  const home=border(state.site[1]);
+  const threat=level>=7&&enemies.some(u=>home.some(t=>attackDistance(u,t)<=2));
+  const finish=level===10&&state.carrierHP[0]<=state.carrierMaxHP*.25;
+  const raid=state.round>=3&&(undefendedCampaignDock()||finish&&!threat);
+  const bank=state.round>3&&!raid&&!threat&&state.corium[1]>=CFG.goal*(level>=7 ? .65 : .82);
+  const mode=threat?'defend':raid?'raid':bank?'bank':level>=5?'contest':'gather';
+  const distances=mineDistancesFromDock(1);
+  const lanes=state.mineFaces.map((faces,i)=>{
+    const near=u=>Math.min(...faces.map(p=>attackDistance(u,p)));
+    const risk=enemies.reduce((sum,u)=>sum+Math.max(0,3-near(u)),0);
+    const blocked=faces.every(p=>enemies.some(u=>!dist(u,p)));
+    const cargo=activeTroops(0).filter(u=>near(u)<=1).length;
+    const resonance=state.environment.kind==='vein'&&i===state.environment.current;
+    const yieldRate=coriumMineYield(i)*(resonance?state.environment.rules.multiplier:1);
+    const value=yieldRate/(5+1.44*distances[i]);
+    const penalty=level>=5?(blocked?10:risk*.32):0;
+    return {i,risk,blocked,cargo,distance:distances[i],score:value-penalty+(state.mineSelection[1][i] ? .12 : 0)};
+  }).filter(m=>Number.isFinite(m.distance));
+  const route=lanes.slice().sort((a,b)=>b.score-a.score||a.i-b.i);
+  const target=lanes.slice().sort((a,b)=>b.cargo-a.cargo||a.i-b.i)[0];
+  return {profile,mode,route,target:target?.cargo?target.i:null};
+}
+function chooseCampaignRoutes(plan){
+  const {profile,route}=plan;
+  if(!route.length||profile.level<3)return;
+  if(profile.level===5&&state.round<16)return;
+  if(profile.level===7&&state.round<10)return;
+  if(profile.level===3){
+    if(state.round===20)setMineRoute(1,0,true);
+    return;
+  }
+  const forced=route.some(m=>m.blocked&&state.mineSelection[1][m.i]);
+  const resonance=state.environment.kind==='vein'&&(state.round-1)%state.environment.rules.period===0;
+  if(state.round!==1&&!resonance&&!(profile.review&&(state.round%profile.review===0||forced)))return;
+  // Compare actual transport distance, yield and visible pressure. Keep a
+  // second lane for excess crew, but never send miners to a fully held face.
+  const picks=[route[0].i];
+  if(route[1]&&!route[1].blocked&&(profile.level>=7&&activeTroops(1).length>3||route[0].risk>0))
+    picks.push(route[1].i);
+  for(const i of picks)setMineRoute(1,i,true);
+  for(const m of route)if(!picks.includes(m.i))setMineRoute(1,m.i,false);
+}
+function orderEliteAI(cp,interdict=false,plan=null){
   const range=FieldAbilities.stat(cp,'rng');
   const strategy=state.strategies[cp.faction];
   const opponents=state.captains.filter(u=>u.live&&u.side!==cp.side);
   const miners=state.troops.filter(t=>t.hp>0&&!t.foreman&&t.side!==cp.side&&!baseImmune(t));
   const allies=activeTroops(cp.side);
-  const mine=state.mines[state.environment.current??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
-  const raid=cp.side===1&&state.round>=3&&undefendedCampaignDock();
+  const objective=plan?.mode==='contest'&&plan.target!==null?plan.target:plan?.route[0]?.i;
+  const mine=state.mines[objective??state.environment.current??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
+  const raid=plan?plan.mode==='raid':cp.side===1&&state.round>=3&&undefendedCampaignDock();
+  const intercept=plan?.mode==='defend'?oreDistance('defend'+state.site[1],border(state.site[1])):null;
   const dock=raid?oreDistance('raid'+state.site[0],border(state.site[0])):null;
   const faces=state.mineFaces[state.mines.indexOf(mine)]||[];
   const mineDistance=oreDistance('access'+state.mines.indexOf(mine),faces);
@@ -533,6 +598,7 @@ function orderEliteAI(cp,interdict=false){
     const at=path.at(-1)||cp;
     const key=cellKey(at);
     let score=-(mineDistance[key]<0?64:mineDistance[key])*.45-path.length*.08;
+    if(intercept&&intercept[key]>=0)score-=Math.max(0,intercept[key]-1)*2;
     if(RegionEnvironment.inside(at))score-=cp.curhp<=state.environment.rules.damage?18:4;
     if(allies.length && (cp.role==='수호'||cp.role==='지원'))score-=Math.min(...allies.map(t=>dist(t,at)))*.55;
     if(cp.role==='수호'||cp.role==='지원'){
@@ -588,9 +654,13 @@ function orderEliteAI(cp,interdict=false){
     if(score>best){best=score;chosen={path,attack}}
   }
   // Difficulty is a campaign command policy. LAB can give both seats the full planner.
-  const level=state.campaignDifficulty&&cp.side===1?campaignLevel():10;
+  const level=campaignSeat(cp.side)?campaignLevel():10;
+  if(plan&&level>=7&&cp.curhp<=cp.hp*.23&&!raid&&!intercept&&!inHomeBerth(cp)&&!recallRemaining(cp)){
+    const retreat=[...movementRoutes(cp,false).values()].find(p=>p.length&&inHomeBerth(cp,p.at(-1)));
+    if(retreat&&planMove(cp,retreat.at(-1))&&planWithdraw(cp))return;
+  }
   const roll=(salt)=>rand(state.round*97+FactionRegistry.index(cp.id)*23+salt+31*cp.side);
-  if(state.campaignDifficulty&&cp.side===1&&roll(17)>(.46+.045*level)){
+  if(campaignSeat(cp.side)&&roll(17)>campaignProfile().accuracy){
     // Spend a turn repositioning or watching the dock; no free attacks or resources.
     if(chosen.path.length&&roll(31)<.65)planMove(cp,chosen.path[0]);else planGuard(cp);
     return;
@@ -602,7 +672,7 @@ function orderEliteAI(cp,interdict=false){
   if(!target&&!cp.route.length&&roll(19)<.45){planGuard(cp);return}
   if(!aim)return;
   const shared=state.captains.some(u=>u.side===cp.side&&u!==cp&&u.order?.to&&dist(u.order.to,aim)===0);
-  if(target&&(shared||roll(23)<.22)&&level>=4){
+  if(target&&(shared||roll(23)<(plan?.profile.level===5 ? .08 : .22))&&level>=4){
     const forward=target.sx==null?null:{x:target.x+Math.sign(target.x-target.sx),y:target.y+Math.sign(target.y-target.sy)};
     const choices=[forward,...neighbors(target.x,target.y).sort((a,b)=>dist(a,cp)-dist(b,cp))];
     const prediction=choices.find(t=>t&&dist(t,target)===1&&!foeAt(cp,t)&&basicAttackInRange(origin,t,range)&&lineOfSight(origin,t));
@@ -634,32 +704,80 @@ function applyTrooperUpgrade(side,index){
   }
   return true;
 }
-// The campaign always calls the commander for side 1. Mirrored lab matches use the same planner for both seats.
-function campaignLevel(){
-  return [1,2,3,3,3,4,4,5,6,6,7,7,8,8,9,9,9,9,9,10][stage-1];
+// A bounded, public-board snapshot at one command window. No player ID,
+// private orders or end-of-game information enters the prediction features.
+function campaignFeatures(){
+  const ratio=n=>Math.min(1,Math.max(0,n));
+  const sides=[0,1].flatMap(side=>[
+    ratio(state.corium[side]/CFG.goal),
+    ratio(state.carrierHP[side]/state.carrierMaxHP),
+    ratio(activeTroops(side).length/12),
+    ratio(state.captains.filter(u=>u.live&&u.side===side).length/3),
+    ratio(state.richDeposits[side]/Math.max(1,state.deposits[side]))
+  ]);
+  return [missionNumber(state.stageId)/5,...sides];
 }
+function campaignOrders(interdict){
+  if(state.round===4&&!state.aiSample){
+    state.aiSample=campaignFeatures();
+    if(state.tacticalStats)state.tacticalStats.aiSample=state.aiSample;
+  }
+  const plan=assessCampaign(),{profile,mode}=plan;
+  chooseCampaignRoutes(plan);
+  const active=()=>state.captains.filter(c=>c.live&&c.side===1);
+  const recruit=state.economy.recruitCost;
+  if(activeTroops(1).length<2)produceTrooper(1);
+  // On the second mission, commit the last reserve once the library is empty.
+  const lastReserve=profile.level===3&&!state.enemyLibrary.length&&state.enemyHand.length===1;
+  const slots=(profile.level===1&&state.round<4?0:profile.escorts)+Number(lastReserve||profile.level===10&&mode==='raid');
+  const hand=()=>state.enemyHand.filter(id=>canRedeploy(1,id));
+  const save=mode==='bank';
+  while(active().length<slots&&(!save||!active().length&&state.corium[1]<CFG.goal*.8)){
+    const affordable=hand().filter(id=>deployCost(1,id)<=state.corium[1]);
+    // A threatened home lane needs a screen, otherwise avoid a duplicate role.
+    const score=id=>{
+      const u=unitById(id);
+      const cover=mode==='defend'&&u.role==='수호';
+      return (cover?4:0)+(active().some(c=>c.role===u.role)?0:2)-deployCost(1,id)/500;
+    };
+    if(profile.level>=7)affordable.sort((a,b)=>score(b)-score(a));
+    const spot=border(state.site[1]).find(p=>deploymentCell(1,p));
+    if(!spot||!affordable.length||!deployElite(1,affordable[0],spot))break;
+  }
+  for(const cp of active().sort((a,b)=>a.id.localeCompare(b.id)))
+    orderEliteAI(cp,interdict||mode==='contest'&&plan.target!==null,plan);
+  if(!save){
+    const waiting=active().length<slots?hand():[];
+    const reserve=waiting.length?Math.min(...waiting.map(id=>deployCost(1,id))):recruit;
+    const budget=()=>state.corium[1]-reserve;
+    const count=activeTroops(1).length;
+    // Local haulers on the first two maps, staged expansion on the third.
+    const goal=profile.level===1&&state.enemyHand.length ? 3:
+      profile.crew;
+    if(count<goal&&count>=troopCapacity(1)&&budget()>=(troopUpgradePrice(1,2)??Infinity)+recruit)
+      applyTrooperUpgrade(1,2);
+    if((profile.level>=5||state.round%2===0)&&count<goal&&budget()>=recruit)produceTrooper(1);
+    if(profile.level>=7&&count>=3&&state.round<=10&&active().length){
+      const index=mode==='defend'||state.upgrades[1][1]>state.upgrades[1][0]+1?0:1;
+      const price=troopUpgradePrice(1,index);
+      if(price!=null&&budget()>=price+recruit&&state.upgrades[1][index]<(profile.level===10?3:1))
+        applyTrooperUpgrade(1,index);
+    }
+  }
+  state.ready[1]=true;
+}
+
+// Preserve the standard LAB policy for both seats outside a campaign and
+// for the reference controller playing the human seat in comparative runs.
 function AIplan(side=1,interdict=false) {
-  const level=campaignLevel();
   if(state.ready[side])return;
+  if(campaignSeat(side))return campaignOrders(interdict);
+  const level=[1,2,3,3,3,4,4,5,6,6,7,7,8,8,9,9,9,9,9,10][stage-1]??10;
   const hand=side===0?state.hand:state.enemyHand;
   const recruit=state.economy.recruitCost;
   if(activeTroops(side).length<2)produceTrooper(side);
   const alive=()=>state.captains.filter(c=>c.live&&c.side===side);
-  const assisted=state.campaignDifficulty&&side===1;
-  const surveyExpedition=assisted&&(level<=3||level===10);
-  // The expedition surveys inland claims. Novice commanders commit to one marked
-  // route for several rounds; veteran commanders alternate survey and safe hauling.
-  if(surveyExpedition&&state.round>=3&&state.round%6===3){
-    const ranked=mineDistancesFromDock(side).map((steps,i)=>({i,steps})).filter(m=>Number.isFinite(m.steps))
-      .sort((a,b)=>b.steps-a.steps||a.i-b.i);
-    if(ranked.length){
-      const lead=ranked[(Math.floor(state.round/6)+(level>=7?1:0))%ranked.length].i;
-      for(const {i} of ranked)setMineRoute(side,i,i===lead);
-    }
-  }
-  // Once the opening is over, a commander can prefer an uncontested loading face
-  // using the same route switches as the player. Never cancel all three routes.
-  if(state.round>=4&&state.round%4===0&&(!assisted||!surveyExpedition&&level>=4||surveyExpedition&&level>=7&&state.round%12===0)){
+  if(state.round>=4&&state.round%4===0){
     const risk=state.mines.map((_,index)=>{
       const faces=state.mineFaces[index];
       let score=0;
@@ -674,12 +792,7 @@ function AIplan(side=1,interdict=false) {
     const closest=steps.indexOf(Math.min(...steps));
     for(let i=0;i<steps.length;i++)setMineRoute(side,i,i===active||i===closest);
   }
-  // The final commander can buy a third escort from the existing hand
-  // when the player leaves the dock open. No extra income or free units.
-  const reinforce=surveyExpedition&&level===10&&state.round>=3&&undefendedCampaignDock();
-  const surveySlots=level===10?(reinforce?3:2):1;
-  const slots=surveyExpedition?surveySlots:Math.min(3,1+Math.floor((level-(assisted?1:0))/3));
-  const crewGoal=assisted?Math.min(15,7+level):15;
+  const slots=Math.min(3,1+Math.floor(level/3)),crewGoal=15;
   const bank=state.round>=20&&state.corium[side]>=1100;
   while(alive().length<slots&&(!bank||!alive().length&&state.corium[side]<1500)){
     const id=hand.find(key=>canRedeploy(side,key)&&deployCost(side,key)<=state.corium[side]);
@@ -687,12 +800,6 @@ function AIplan(side=1,interdict=false) {
     if(!id||!spot||!deployElite(side,id,spot))break;
   }
   for(const cp of alive().sort((a,b)=>a.id.localeCompare(b.id)))orderEliteAI(cp,interdict);
-  if(surveyExpedition&&state.round%3===0&&state.round<=48){
-    // Invest genuine ore in a support carrier before saving for the objective.
-    // No economic or combat stats are modified for either seat.
-    const next=[2,1,0].filter(i=>troopUpgradePrice(side,i)!=null).sort((a,b)=>state.upgrades[side][a]-state.upgrades[side][b])[0];
-    if(next!=null&&state.corium[side]>=(troopUpgradePrice(side,next)??Infinity)+recruit)applyTrooperUpgrade(side,next);
-  }
   const escorts=alive().length,count=activeTroops(side).length;
   // With an open berth, bank the actual cost of a legal hand token.
   // Emergency recruiting above still protects the mining loop.
@@ -702,8 +809,8 @@ function AIplan(side=1,interdict=false) {
   if(!bank&&count<crewGoal&&count>=troopCapacity(side)&&budget()>=(troopUpgradePrice(side,2)??Infinity)+recruit){
     applyTrooperUpgrade(side,2);
   }
-  if((!assisted||level>=7||state.round%2===0)&&count<Math.min(troopCapacity(side),crewGoal)&&budget()>=recruit)produceTrooper(side);
-  if(!bank&&escorts&&count>=3&&(!assisted||state.round%Math.max(1,4-Math.floor(level/3))===0)){
+  if(count<Math.min(troopCapacity(side),crewGoal)&&budget()>=recruit)produceTrooper(side);
+  if(!bank&&escorts&&count>=3){
     const threatened=state.captains.some(c=>c.live&&c.side!==side&&activeTroops(side).some(t=>attackDistance(c,t)<=2));
     const index=threatened||state.upgrades[side][1]>state.upgrades[side][0]?0:1;
     const price=troopUpgradePrice(side,index);

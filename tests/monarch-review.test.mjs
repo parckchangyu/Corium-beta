@@ -192,12 +192,13 @@ test('resonance and two adjacent aid casters heal 10% once, limited by missing H
 });
 test('stage 1 retains the introductory campaign limit and permits full LAB formations',()=>{
  const r=review(true);
- r(`function auto(assisted){
+ r(`function auto(assisted,round=1){
     stage=1;start({teams:['union','monarch'],openingFunds:[1600,1600],campaignDifficulty:assisted});
-    draw(1);AIplan(1);
+    state.round=round;draw(1);AIplan(1);
     return state.captains.filter(u=>u.side===1).length;
  }`);
- assert.equal(r('auto(true)'),1);
+ assert.equal(r('auto(true)'),0);
+ assert.equal(r('auto(true,4)'),1);
  assert.equal(r('auto(false)'),3);
 });
 test('the candidate keeps distinct prices and asymmetric class and skill distributions',()=>{
@@ -220,4 +221,17 @@ test('salvage on an empty trooper and 80% plunder on a carrier load are mutually
  r("loot({side:0,carry:10});loot({side:1,foreman:true,carry:10});loot({id:'U14',side:1,carry:10})");
  assert.equal(r("state.corium[0]"),11);
  assert.ok(r("SkillCatalog.entries().find(x=>x.id==='plunder').description.includes('3코리움')"));
+});
+
+test('Monarch generations stay consistent between the codex and playable roster',()=>{
+  const roster=play=>Array.from(review(play)('SkillCatalog.publicUnits()')).filter(u=>u.faction==='monarch');
+  const units=roster(true);
+  assert.deepEqual(units.map(u=>[u.id,u.name,u.memory]),roster(false).map(u=>[u.id,u.name,u.memory]));
+  const names=Object.fromEntries(units.map(u=>[u.id,u.name]));
+  assert.equal(names.M16,'초대 니벨');
+  assert.equal(names.M09,'제17대 트리스');
+  assert.match(units.find(u=>u.id==='M09').memory,/열여섯/);
+  const labels=units.map(u=>u.name.split(' ')[0]);
+  assert.equal(labels.filter(t=>/^제[2-5]대$/.test(t)).length,14);
+  for(const t of ['초대','제6대','제7대','제8대','제9대','제17대'])assert.equal(labels.filter(k=>k===t).length,1);
 });

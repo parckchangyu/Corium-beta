@@ -19,3 +19,5 @@ __pycache__/
 /dist/assets/vendor/howler-2.2.4.min.js
 /dist/assets/vendor/howler-2.2.4-LICENSE.txt
 /dist/assets/vendor/.howler-2.2.4.sha256
+
+/supabase/.temp/

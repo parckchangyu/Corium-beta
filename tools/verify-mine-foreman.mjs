@@ -47,8 +47,25 @@ assert.equal(createHash('sha256').update(execFileSync('git',['show',markedFaces+
 const sharedFaces='261efa8569108cea1dc16d2ddb29fb6e88b3957a';
 assert.equal(createHash('sha256').update(execFileSync('git',['show',sharedFaces+':'+battleFile])).digest('hex'),
   '1af47f11c696057626da95da63b59e795e2cec73f75eedb980cc82c5d35bac21','Unexpected battle change since BETA v1.349');
-assert.equal(createHash('sha256').update(readFileSync(battleFile)).digest('hex'),
+const regionalMaps='d52ac3ec26efd8e3d11dcf36f3766b3481b5dbd6';
+const beforeAI=execFileSync('git',['show',regionalMaps+':'+battleFile],{encoding:'utf8'});
+assert.equal(createHash('sha256').update(beforeAI).digest('hex'),
   '6c0c45a0c03c5d74bf17b17a5d39a9bc144d59f781821e9faa490745582374db','Unexpected battle change since BETA v1.350');
+// Keep the shared-mining, settlement, traversal and timing rules pinned.
+const campaignRelease='304cfaf163b17c16227b9827f0a190a1c55316d4';
+const afterAI=execFileSync('git',['show',campaignRelease+':'+battleFile],{encoding:'utf8'});
+function outsideAI(text,marker){
+  const start=text.indexOf(marker),stop=text.indexOf('// Only a one-step move into an initially adjacent stationary ally');
+  assert(start>0&&stop>start);
+  return text.slice(0,start)+text.slice(stop);
+}
+assert.equal(outsideAI(afterAI,'// Individual regions can be entered'),outsideAI(beforeAI,'// Campaign-only response'));
+assert.equal(createHash('sha256').update(afterAI).digest('hex'),
+  '8b64d3700384b12f21f377ab7f6e5566880f11c2845570567acc135170e13062','Unexpected battle change since BETA v1.351');
+// Only the initial choice of supply route changed after v1.351.
+const openingRoutes=readFileSync(battleFile,'utf8');
+assert.equal(createHash('sha256').update(openingRoutes).digest('hex'),
+  'cb69d00ad92ca71088883331c13bff32be9c9836da6ffdefa62bca11b07b8362','Unexpected battle change since BETA v1.352');
 let maps=read('dist/territos/v17/season.js');
 for(const [a,b] of [["const districtMines=[\n  [[2,2],[5,3],[3,5]],null,[[2,2],[4,4],[5,5]],[[3,2],[5,4],[2,5]]\n];\nconst quarryMines=[\n  [[2,2],[5,3],[3,5]],[[4,2],[2,4],[5,5]],[[2,3],[4,4],[5,3]],\n  [[2,5],[3,2],[5,4]],[[3,5],[4,2],[5,5]]\n];\n","// Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.\n // No rotation or relocation when a carrier changes berth or the start is randomized.\nconst stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];\nfunction coriumMineYield(index){return index===0?20:10}\nfunction coriumMineName(index){return (index===0?'대형':'소형')+' 광산 '+(index+1)}\n"],["  const region=Math.floor((n-1)/5);\n  const mines=districtMines[region]||quarryMines[(n-1)%5];","  const mines=stageMines[n-1];"],["최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요","소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
 for(const [a,b] of [["const stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];","const stageMines=[\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[6,1],[1,6]],\n  [[3,3],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[6,1],[1,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[1,1],[6,6]]\n];"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
@@ -69,5 +86,7 @@ for(const [from,to] of [
   assert.equal(maps.split(from).length,2);
   maps=maps.replace(from,to);
 }
+// Shorten the Core Basin instruction without changing the pulse rules.
+maps=maps.replace('분지 아래에서 낯선 맥동이 감지됩니다 액션이 끝나기 전에 위험 구역을 벗어나세요','액션이 끝나기 전에 맥동 위험 구역을 벗어나세요.');
 assert.equal(readFileSync('dist/territos/v17/season.js','utf8'),maps,'Unexpected season change');
 console.log('Exact authorized fixed map, haul and noncombatant rule changes verified');
