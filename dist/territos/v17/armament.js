@@ -96,12 +96,12 @@ function articulatedEntry(house,age,plan,v){
 export function fitMotion(id,plan,motion,t,now,entry,variant){
  const prep=plan.phase==='windup',attack=prep||['critical','attack'].includes(plan.name);
  const skill=!!motion.skillId&&['skill','cast','dodge'].includes(plan.name),deploy=plan.name==='deploy';
- const walk=plan.name==='walk',guard=plan.name==='guard';
- if(!attack&&!skill&&!walk&&!deploy&&!guard)return;
+ const walk=plan.name==='walk';
+ if(!attack&&!skill&&!walk&&!deploy)return;
  const i=attack?variant:walk?Math.floor(now/.60)%4:0;
  const cfg=fitting(id,i),{family,hand,thrust,cut}=cfg;
  const shot=ranged.has(family),kind=labels[family]?family:thrust?'thrust':cut?'sweep':shot?'shot':'close';
- const v=plan.delivery={...cfg,kind,i,t,attack,prep,skill,deploy,walk,guard,shot};
+ const v=plan.delivery={...cfg,kind,i,t,attack,prep,skill,deploy,walk,shot};
  // Keep the individual effort, posture and foot lead authored in stageBody.
  if(attack){
    plan.variant=family+'-'+labels[kind][i];plan.variantIndex=i;
@@ -164,8 +164,8 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
    Object.assign(v,{e:e*(shot?.77:family==='shield'?.74:family==='pole'?.62:.0),drive:.14,kick:0});
  }else{
    const casting=motion.name==='cast',aim=['C01','C04','C05','FB01','FU01','SU01','SA01','SM02','FM02'].includes(motion.skillId);
-   const e=guard?smooth(t*2.6):casting?smooth(t*2.1):1-smooth((t-.32)/.68);
-   const drive=guard?.31:!aim?.11:casting?smooth((t-.57)/.43):1-smooth((t-.16)/.62);
+   const e=casting?smooth(t*2.1):1-smooth((t-.32)/.68);
+   const drive=!aim?.11:casting?smooth((t-.57)/.43):1-smooth((t-.16)/.62);
    const kick=aim&&!casting?sin(PI*clamp(t/.52)):0;
    Object.assign(v,{e:e*(shot||family==='shield'||family==='pole'?.96:.65),drive,kick,aim});
  }
@@ -191,8 +191,106 @@ function solve(T,r,side,point,pitch,yaw,roll,weight){
  c.quaternion.slerp(fore.invert().multiply(wrist),weight);
 }
 
+// Hold a low silhouette throughout overwatch. The 0.36s source clip ends
+// once, so breathing and discrete glances follow battle time, not clip time.
+export function braceGuard(id,plan,profile,now,still=false){
+ const cfg=fitting(id,0),g=cfg.family,s=cfg.hand;
+ const seed=Number(id.slice(1))+id.charCodeAt(0),wide=g==='shield'||g==='heavy'||g==='hammer';
+ const lead=g==='shield'||g==='pole'?s:-s;
+ const cycle=now*(2*PI/(2.37+.13*(seed%7)))+seed;
+ const breath=still?0:sin(cycle),sway=still?0:sin(.53*cycle+.5);
+ const look=still?0:Math.tanh(2.3*sin(.74*cycle))*smooth(1.3*Math.abs(sin(.74*cycle)));
+ const hit=plan.name==='hit',strike=plan.name==='attack'||plan.name==='critical';
+ const effort=strike?plan.delivery.drive:0;
+ const flinch=hit?1-smooth(plan.t/.23):0;
+ const keep=1-.40*effort,headTurn=look*(g==='shield'?10:15);
+ const depth=(wide?.157:g==='pole'?.139:.147)+.004*((seed%3)-1)-.005*breath-.043*effort+.012*flinch;
+ const lean=(wide?33:ranged.has(g)?30:36)+profile.guard[0]*.24+breath*1.4;
+ const turn=(g==='shield'?-s*17:s*19)+profile.guard[1]*.28+2*sway;
+ const tilt=lead*4+profile.guard[2]*.23+1.3*sway;
+ const offsets=plan.offsets;
+ function base(k,x,y,z){
+   const a=offsets[k]||[0,0,0],w=strike?.71*effort:flinch;
+   offsets[k]=[x*keep+a[0]*w,y*keep+a[1]*w,z*keep+a[2]*w];
+ }
+ base('pelvis',lean*.31,turn*.34,tilt*.22);
+ base('chest',lean*.69,turn*.66,tilt*.78);
+ base('head',-lean*.89+1.1*breath,-turn*.88+headTurn,-tilt*.84);
+ plan.weight=0;plan.linked=null;
+ plan.shift=[lead*.014+.009*sway,-.053+.036*effort-.015*flinch];
+ const guard={...cfg,id,lead,depth,breath,look,wide,flinch,effort};
+ plan.delivery??={};
+ plan.delivery.brace=guard;
+ if(!strike)plan.delivery.e=0;
+ if(plan.name==='guard')plan.blend=.235;
+}
+
+// Place the two soles independently from the miniature's bind pose. Different
+// models already stand at different widths and have different ankle offsets.
+function plantGuardFeet(T,r,g){
+ const hip=r.nodes.get('pelvis'),origin=r.rest.get('pelvis').p;
+ hip.position.y=origin.y-g.depth;
+ const inv=hip.quaternion.clone().invert();
+ for(const side of [-1,1]){
+   const prefix=side>0?'left_':'right_',get=k=>r.nodes.get(prefix+k);
+   const a=get('thigh'),b=get('shin'),c=get('foot');
+   const sole=a.position.clone().add(b.position).add(c.position);
+   const x=side*Math.max(g.wide?.204:.185,Math.abs(sole.x)+.035);
+   const z=.32*sole.z-.043+side*g.lead*(g.wide?.099:.112);
+   const target=new T.Vector3(x,sole.y,z).add(origin).sub(hip.position);
+   target.sub(a.position.clone().applyQuaternion(hip.quaternion));
+   const l=b.position.length(),m=c.position.length(),d=Math.min(l+m-.0001,target.length());
+   const axis=target.normalize(),along=(l*l-m*m+d*d)/(2*d);
+   const pole=new T.Vector3(side*(side===g.lead?.38:.66),0,1);
+   pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+   const knee=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)));
+   const upper=new T.Quaternion().setFromUnitVectors(b.position.clone().normalize(),knee.clone().normalize());
+   const lower=new T.Quaternion().setFromUnitVectors(c.position.clone().normalize(),axis.multiplyScalar(d).sub(knee).normalize());
+   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),side*(side===g.lead?.11:.26));
+   a.quaternion.copy(inv).multiply(upper);
+   b.quaternion.copy(upper).invert().multiply(lower);
+   c.quaternion.copy(lower).invert().multiply(flat);
+ }
+}
+
+function cover(T,r,g){
+ const {family,hand:s,pitch,yaw,breath,look,flinch}=g;
+ const hold=(side,x,y,z,p,a=0,b=0,w=1)=>solve(T,r,side,
+   [x,y+.005*breath+.017*flinch,z-.033*flinch],p,a+look*2,b,w);
+ const close=()=>hold(-s,-s*.127,.243,.236,-83,-s*18,-s*11);
+ if(family==='shield'){
+   hold(s,s*.062,g.id==='U01'?.215:.171,.321,pitch-4,yaw,-s*6);
+   close();
+ }else if(family==='pole'){
+   hold(s,s*.195,.129,.212,pitch+(pitch>0?-26:18),yaw-s*17,-s*8);
+   hold(-s,-s*.063,.20,.325,-68,s*14,s*9);
+ }else if(family==='rifle'||family==='heavy'){
+   const y=family==='heavy'?.194:.235;
+   hold(s,s*.09,y,.244,pitch-8,yaw-s*17,s*7);
+   hold(-s,-s*.037,y-.015,.339,-78,-s*16,s*17);
+ }else if(family==='blade'||family==='hammer'||family==='claw'||family==='twin'){
+   hold(s,s*.158,.154,.294,pitch-(family==='hammer'?33:41),yaw-s*39,-s*14);
+   if(family==='twin')hold(-s,-s*.185,.129,.259,pitch-28,-yaw+s*15,s*12);
+   else close();
+ }else if(family==='staff'||family==='bow'){
+   const staff=family==='staff';
+   hold(s,s*.257,staff?(g.id==='A15'||g.id==='A17'?.263:.235):.182,.256,staff?pitch*.71:8,yaw*.4,s*10);close();
+ }else if(family==='device'||family==='dual'||family==='mount'){
+   hold(s,s*.147,.217,.26,pitch-17,yaw-s*12,s*7);
+   if(family==='dual')hold(-s,-s*.161,.201,.278,pitch-12,-yaw+s*16,-s*9);
+   else close();
+ }else{
+   hold(s,s*.122,.255,.259,-98,-s*12,s*15);close();
+ }
+}
+
 export function deliver(T,r,v){
- if(!v||v.e<=0)return;
+ if(!v)return;
+ if(v.brace){
+   plantGuardFeet(T,r,v.brace);
+   cover(T,r,v.brace);
+ }
+ if(v.e<=0)return;
  const {family:g,hand:s,pitch,yaw,i,t,e,drive:d,kick:k}=v;
  const h=[0,-.072,.035,-.032][i],turn=i%2?-1:1;
  const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,[x,y,z],p,a,bank,clamp(e*w));

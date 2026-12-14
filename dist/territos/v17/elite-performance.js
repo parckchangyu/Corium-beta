@@ -194,8 +194,8 @@ export function stageBody(id,c,plan,t,critical){
    add(back+'_forearm',(-9+7*s)*other);add(lead+'_foot',-8*toe*carry);
    add(back+'_foot',-8*Math.max(0,-a)*carry);
    add('head',-load*.13,3*tilt*s,-side*a);
- }else if(phase==='guard'||phase==='idle'){
-   const amt=phase==='guard'?ease(t*2.7):.26+.07*Math.sin(cycle+peak*6);
+ }else if(phase==='idle'){
+   const amt=.26+.07*Math.sin(cycle+peak*6);
    add('chest',amt*load*.19,amt*arc*.22,-amt*rise*.10);
    add('head',-amt*load*.17,-amt*arc*.15,amt*rise*.08);
    add(lead+'_forearm',-amt*strength*(16+load*.4));add(back+'_forearm',-amt*other*14);

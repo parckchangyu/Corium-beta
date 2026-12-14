@@ -112,6 +112,34 @@ try:
               });state.formationDirty=true;state.elapsed+=2;paintFixture()
             }""", group)
             page.wait_for_function('paintFixture().length===5', timeout=120000)
+            # Place real guard orders. Verify that the pose remains live long
+            # after the source clip ends and gives up the tile on cancellation.
+            guard = page.evaluate("""()=>{
+              state.phase='command';state.pause=false;state.ready=[false,false];
+              const planned=state.captains.every(u=>planGuard(u));
+              state.pause=true;
+              const sample=dt=>{
+                state.elapsed+=dt;
+                return paintFixture().map(r=>[r.id,r.motion,r.motionPolish?.braced,
+                  r.motionPolish?.signature,r.position,r.motionPolish?.groundCorrection]);
+              };
+              sample(.02);
+              const held=sample(.34);
+              state.phase='action';
+              for(const u of state.captains){u.actionIndex=0;u.actionAt=0}
+              const late=sample(2.91);
+              state.phase='command';
+              for(const u of state.captains)cancelCommand(u,'guard');
+              const reset=sample(.45);
+              state.phase='action';
+              return {planned,held,late,reset};
+            }""")
+            assert guard['planned'] and len(guard['held']) == len(guard['late']) == 5, guard
+            for old, new in zip(guard['held'], guard['late']):
+                assert old[0] == new[0] and old[1:3] == new[1:3] == ['guard', True], (old, new)
+                assert old[3] != new[3] and old[4] == new[4], (old, new)
+                assert abs(old[5]) < .03 and abs(new[5]) < .03, (old, new)
+            assert all(a[1] == 'idle' and not a[2] for a in guard['reset']), guard
             for i in range(4):
                 batch = page.evaluate("""()=>{
                   state.elapsed+=1;shots.length=0;

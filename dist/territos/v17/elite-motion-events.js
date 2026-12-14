@@ -1,12 +1,19 @@
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
+// Only the local player's plans are visible before action begins.
+export function guarding(u,p,battle){
+ if(p.moving||u.live===false)return false;
+ if(battle?.phase==='command')return u.side===0&&u.order?.kind==='guard';
+ return battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard';
+}
 export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showcase=false,terminal=null}={}){
  const d=name=>durations[name]||0;
  const clip=(name,t)=>({name,time:Math.min(Math.max(0,t),Math.max(0,d(name)-.00001))});
  const active=(name,at)=>{const t=elapsed(now,at);return d(name)>0&&t>=0&&t<d(name)?clip(name,t):null};
  if(terminal)return clip(terminal.name,reduced?d(terminal.name):elapsed(now,terminal.at));
- if(reduced)return clip('idle',0);
+ const watching=!showcase&&guarding(u,p,battle);
+ if(reduced)return watching?clip('guard',d('guard')):clip('idle',0);
  const cues=battle?.skillCues||[];
  const visible=c=>!u.side||showcase||c.id!=='SB02'&&c.effect!=='trap';
  const release=cues.findLast(c=>visible(c)&&c.phase==='release'&&c.at<=now&&c.side===u.side&&
@@ -35,10 +42,10 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
    // Secondary compression, hinges and recovery use the same battle clock.
    // An order, strike or hit always takes precedence over the entrance.
    const duration=u.id?.[0]==='M'?1.19:u.id?.[0]==='U'?1.14:d('deploy');
-   if(d('deploy')&&age>=0&&age<duration)return clip('deploy',age);
+   if(d('deploy')&&age>=0&&age<duration&&(!watching||age<.58))return clip('deploy',age);
  }
  if(p.moving)return clip('walk',now%d('walk'));
- if(!showcase&&battle?.phase==='action'&&u.commands?.[u.actionIndex]==='guard'){
+ if(watching){
    const age=Number.isFinite(u.actionAt)?Math.max(0,(battle.time??0)-u.actionAt):d('guard');
    return clip('guard',age);
  }

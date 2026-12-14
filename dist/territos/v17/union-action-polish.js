@@ -1,7 +1,8 @@
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {fitMotion,deliver} from './armament.js';
+import {guarding} from './elite-motion-events.js';
+import {fitMotion,deliver,braceGuard} from './armament.js';
 import {stageBody} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
 const rows={
@@ -849,7 +850,14 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  let step=Math.max(0,memory.index),idx=step%3,clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
  const offsets={},set=(k,x,y=0,z=0)=>offsets[k]=[x,y,z];
  const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,shift,effect,rewind});
- if(options.reduced||(options.showcase&&!motion.skillId)){blend=0;ground=false;return result()}
+ if(options.reduced||(options.showcase&&!motion.skillId)){
+   blend=0;ground=false;
+   const plan=result();
+   if(options.reduced&&!options.showcase&&name==='guard'){
+     braceGuard(id,plan,c,0,true);plan.blend=0;plan.ground=true;
+   }
+   return plan;
+ }
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
  if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
    step=(memory.index+1)%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
@@ -876,8 +884,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }else if(name==='idle'){
    const a=2*Math.PI*progress,b=c.guard;
    set('chest',b[0]*.36+Math.sin(a)*1.7,b[1]*.26,b[2]*.30);set('head',-b[0]*.20,Math.sin(a+b[1]*.07)*2.5);set('pelvis',b[0]*.12);weight=.75;
- }else if(name==='guard'){
-   const a=smooth(progress*2.4),b=c.guard;set('chest',b[0]*a,b[1]*a,b[2]*a);set('pelvis',b[0]*.33*a);set('head',-b[0]*.35*a);weight=.68;
+
  }else if(name==='hit'){
    const rx=(u.impact?.sx??u.x)-u.x,rz=(u.impact?.sy??u.y)-u.y;
    const yaw=Number.isFinite(p.yaw)?p.yaw:0,dx=rx*Math.cos(yaw)-rz*Math.sin(yaw),dz=rx*Math.sin(yaw)+rz*Math.cos(yaw),len=Math.hypot(dx,dz)||1;
@@ -902,20 +909,23 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    const a=Math.sin(Math.PI*progress);set('chest',name==='deploy'?4*c.weight*a:name==='heal'?-3*a:2*a);weight=.92;blend=name==='deploy'?0:.08;
  }
  // Distinguish the new front line from the two-handed sighting stance.
- if(id==='U14'&&(phase==='guard'||phase==='idle')){
+ if(id==='U14'&&phase==='idle'){
    const [x,y,z]=offsets.chest;
    set('chest',x+3,y-8,z-3); // Keep both hands attached to the joined model.
  }
- if(id==='U18'&&(phase==='guard'||phase==='idle')){
-   const strength=name==='guard'?1:.43;
+ if(id==='U18'&&phase==='idle'){
+   const strength=.43;
    set('left_upper_arm',-20*strength,-9*strength,7*strength);
    set('left_forearm',-17*strength,0,4*strength);
  }
- if(id==='U13'&&phase==='guard')set('right_upper_arm',-17,5,-3);
  if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  const plan=result();
- if(!motion.skillId)stageBody(id,c,plan,bodyTime,name==='critical');
+ if(!motion.skillId&&phase!=='guard')stageBody(id,c,plan,bodyTime,name==='critical');
  fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step);
+ if(!options.showcase&&!options.terminal&&(phase==='guard'||(
+    ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
+   braceGuard(id,plan,c,now);
+ }
  return plan;
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
@@ -934,16 +944,27 @@ export function makePoseRig(T,scene,motions,id){
    });samplers.set(name,tracks);
  }
  const feet=[];
- scene.traverse(m=>{if(!m.isSkinnedMesh)return;let ids=footIndexCache.get(m.geometry);
-   if(!ids){const p=m.geometry.attributes.position,low=[];for(let j=0;j<p.count;j++)if(p.getY(j)<.16)low.push(j);
-     const step=Math.max(1,Math.ceil(low.length/96));ids=low.filter((_,i)=>i%step===0);footIndexCache.set(m.geometry,ids)}
-   feet.push({mesh:m,ids})});
+ scene.traverse(m=>{if(!m.isSkinnedMesh)return;let sample=footIndexCache.get(m.geometry);
+   if(!sample){
+     // A long staff, a shield edge or a hem can sit below a crouching boot.
+     // Only vertices bound to the feet can raise a braced unit off the ground.
+     const {position:p,skinIndex:bones,skinWeight:weights}=m.geometry.attributes;
+     const low=[],boots=[],isFoot=m.skeleton.bones.map(b=>b.name.endsWith('_foot'));
+     for(let j=0;j<p.count;j++)if(p.getY(j)<.16){
+       low.push(j);
+       for(let k=4*j;k<4*j+4;k++)if(isFoot[bones.array[k]]&&weights.array[k]>.65){boots.push(j);break}
+     }
+     const stride=a=>{const step=Math.max(1,Math.ceil(a.length/96));return a.filter((_,i)=>i%step===0)};
+     sample={ids:stride(low),soles:stride(boots.length?boots:low)};
+     footIndexCache.set(m.geometry,sample);
+   }
+   feet.push({mesh:m,...sample})});
  return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
 }
 function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
-function floorOf(row,r){
+function floorOf(row,r,planted=false){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
- for(const {mesh,ids} of r.feet)for(const j of ids){
+ for(const {mesh,ids,soles} of r.feet)for(const j of planted?soles:ids){
    mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
  }
  return y;
@@ -952,9 +973,10 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
  const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
+ if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(rewind||options.reduced||options.showcase||options.terminal)r.transition=null;
- else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
- r.key=key;r.time=now;
+ else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,planted:r.planted,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
+ r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
  for(const tr of r.samplers.get(plan.clip)||[]){const v=tr.sample.evaluate(Math.max(0,plan.t));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize()}
  // Dedicated skill poses own their neutral frame, including the pelvis.
@@ -975,8 +997,8 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
      b.quaternion.setFromEuler(r.euler);
    }
  }
- deliver(T,r,plan.delivery);
  hip.position.x+=plan.shift[0];hip.position.z+=plan.shift[1];
+ deliver(T,r,plan.delivery);
  let blend=1;
  if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release')blend=Math.max(.80,blend);
    for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.copy(a.q.clone().slerp(b.quaternion,blend));b.position.copy(a.p.clone().lerp(b.position,blend));b.scale.copy(a.s.clone().lerp(b.scale,blend))}
@@ -984,11 +1006,11 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  let correction=0;
  if(plan.ground&&Number.isFinite(baseline)){
-   const y=floorOf(row,r);if(Number.isFinite(y)){correction=clamp(baseline-y,-.17,.17);r.nodes.get('pelvis').position.y+=correction}
+   const y=floorOf(row,r,r.planted||r.transition?.planted);if(Number.isFinite(y)){correction=clamp(baseline-y,-.17,.17);r.nodes.get('pelvis').position.y+=correction}
  }
  updateWorld(row);
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }
