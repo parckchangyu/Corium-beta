@@ -25,7 +25,7 @@ try:
         fields=line.strip()[7:].replace("'","").split(',')
         id,label,_,effect=fields[:4]
         skill[id]=dict(skill=id,label=label,effect=effect,cast=float(fields[9]),
-            delay={'C02':0,'SU01':1.1,'FB02':.8,'FA01':1,'SB02':.74}.get(id))
+            delay={'SU01':1.1,'FB02':.8,'FA01':1,'SB02':.74}.get(id))
     def unit(id,key=None):
         item=dict(id=id,name=names[id])
         if key is None:return dict(**item,label='기본 공격과 치명타',detail='준비 · 접촉 · 회수')
@@ -35,12 +35,12 @@ try:
     pages=[('기본 공격', [unit(id) for id in ['U03','B08','A04']])]
     for title,ids in [
         ('전진과 이탈','U07/C01 B06/C03 A08/C09'),
-        ('범위와 위치','U11/C02 B04/C04 A13/C05'),
-        ('회복과 지원','U17/C06 B03/C08 A18/C07'),
-        ('전술과 견인','U13/FU01 B13/FB01 A01/FA02'),
+        ('위치 제어','U01/C04 B04/C04 A13/C05'),
+        ('자가 강화','U17/C07 B03/C08 A18/C07'),
+        ('전술과 견인','U16/FU01 B13/FB01 A01/FA02'),
         ('세력 기술','U02/FU02 B11/FB02 A17/FA01'),
-        ('고유 기술 Ⅰ','U13/SU01 B08/SB01 A05/SA01'),
-        ('고유 기술 Ⅱ','U17/SU02 B14/SB02 A11/SA02')]:
+        ('세력 전용 Ⅰ','U13/SU01 B08/SB01 A05/SA01'),
+        ('세력 전용 Ⅱ','U17/SU02 B14/SB02 A11/SA02')]:
         pages.append((title,[unit(*k.split('/')) for k in ids.split()]))
     pages.append(('트루퍼　/　채굴과 운반',[dict(id='T-'+f,name=n,label=style,detail='채굴 · 적재 · 이동') for f,n,style in
         [('union','연합군','잠금식 운반대'),('black_comet','블랙코멧','폐선 화물틀'),('astra','아스트라','직조 씨방')]]))
