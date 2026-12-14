@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {Worker,isMainThread,workerData} from 'node:worker_threads';
+import {headless} from './headless.mjs';
 import {scheduled} from './schedule.mjs';
 import {readDeckSize,engineSignature,driveMatch,seeded,simulate} from '../sim.mjs';
 import {installEliteObserver} from '../elite-observer.mjs';
@@ -13,13 +14,15 @@ const [root,mode,ns,offset,total,out,threads='4']=process.argv.slice(2);
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const source='a1d498e2d6b6d03851953a0613d34565f9497df3', page='916c04af8df6927481930c71824abac799233205';
 const engine=engineSignature(root);
-assert.equal(engine,'398ebb59ed8e36111830777cc93453906aec82fe34c89d5010fe82ec1510c0e9');
+const trial=JSON.parse(read('beta-build.json')).lab===true;
+assert.equal(engine,trial?'3ac27504eacf8592d427cdf5db88b0d961d88521980f803fefef44d42ced1f6b':'398ebb59ed8e36111830777cc93453906aec82fe34c89d5010fe82ec1510c0e9');
 assert.equal(JSON.parse(read('beta-build.json')).source,source);
 const [units,release]=JSON.parse(vm.runInNewContext(read('territos/captains.js')+';JSON.stringify([UNITS,globalThis.CORIUM_RELEASE])'));
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 assert.equal(release.engineVersion,'1.417');
 assert.equal(digest({units,economy:release.economy}),release.balanceVersion);
-assert.equal(release.balanceVersion,'e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4');
+assert.equal(release.balanceVersion,JSON.parse(read('beta-build.json')).balance);
+if(!trial)assert.equal(release.balanceVersion,'e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4');
 const factions=['union','black_comet','astra','monarch'];
 for(const f of factions)assert.equal(units.filter(u=>u.faction===f).length,20);
 const deckSize=readDeckSize(root);assert.equal(deckSize,5);
@@ -30,13 +33,13 @@ assert([count,n,shard,shards].every(Number.isSafeInteger)&&count>0&&n>=1&&shard>
 const start=Math.floor(count*shard/shards),end=Math.floor(count*(shard+1)/shards);
 const spec={units,seed:14172026,deckSize,stage:1,stageCount:20,factionIds:factions,economy:release.economy,engineVersion:'1.417',balanceVersion:release.balanceVersion};
 function scenario(pair,leg){
-  return scheduled(spec,pair,leg,'train',mode==='check'?6:31008);
+  return scheduled(spec,pair,leg,mode==='validation'?'holdout':'train',mode==='check'?6:mode==='validation'?155040:31008);
 }
 function host(){
   // Same mounted scripts and controller as the browser worker. No rendering, network or external state.
-  const setup='const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},addEventListener(){}}; const document={getElementById:()=>element},window={},globalThis={CORIUM_RELEASE:release},performance={now:()=>0};function setTimeout(){} function renderMenu(){} function updateHUD(){} function uiSound(){}';
+  const setup='const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},addEventListener(){}}; const document={getElementById:()=>element},window={},globalThis={CORIUM_RELEASE:release,CORIUM_VIEW:{particles:false}},performance={now:()=>0};function setTimeout(){} function renderMenu(){} function updateHUD(){} function uiSound(){}';
   const observer=installEliteObserver.toString().replace('const bonus=cooperationBonus(source);','const bonus=cooperationBonus(source); const bins=row(source).links??=[0,0,0];bins[bonus>=.50?2:bonus>0?1:0]++;');
-  return Function('UNITS','release', [setup,seeded,observer,code,'return '+driveMatch].join('\n;\n'))(structuredClone(units),release);
+  return Function('UNITS','release', [setup,seeded,observer,headless(code),'return '+driveMatch].join('\n;\n'))(structuredClone(units),release);
 }
 function match(run,q){
   const r=run(structuredClone(q)),w=r.commandWindows;

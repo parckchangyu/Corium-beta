@@ -31,6 +31,11 @@ export function scheduled(spec,pair,leg,partition='train',natural=31008){
     }
     const r=seeded(q.seed+id*1979+909);
     const front=shuffle(maps.get(key)[pos%size].slice(),r);
+    if(partition==='holdout'){
+      // Counterbalance every captain slot, including all 5 possible captains per 5-card deck.
+      const leader=front.slice().sort()[(cycle+id+pool.indexOf(front.slice().sort()[0]))%front.length];
+      front.splice(front.indexOf(leader),1);front.unshift(leader);
+    }
     return trio?front.concat(shuffle(pool.filter(x=>!front.includes(x)),r).slice(0,2)):front;
   });
   return Object.assign(q,{studyOpening:trio,eliteStudy:true,tacticalStudy:true,policy:group%2?'campaign-ai':'interdiction'});
