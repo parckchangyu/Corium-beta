@@ -1,3 +1,5 @@
+export {makeSquire,poseSquire} from './monarch-squire.js';
+import {drawImpacts} from './impact-art.js';
 import {restCycle,mineBeat,crewReaction} from './crew-motion.js';
 import {fitting} from './armament.js';
 import {stageArrivals} from './deployment.js';
@@ -6,7 +8,7 @@ import {sculpture,surface} from './skill-sculptures.js';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
-const lights={sunburst:0xff842c,frost:0x51cfff,pollen:0x4cf5a6,gilt:0xffc447,
+const lights={ivoryFlash:0xe6f5ff,rupture:0xff2812,sunburst:0xff842c,frost:0x51cfff,pollen:0x4cf5a6,gilt:0xffc447,
   signal:0xff3e24,ash:0x494459,veil:0xb4a18c};
 function atmosphere(T,name){
  const smoke=name==='ash'||name==='veil';
@@ -85,15 +87,17 @@ export function createSkillObjects(T,group){
     clearArrivals(){returns.clear()},
     draw(state,time,paint,actors){
       for(const m of meshes.values())m.count=0;
+      drawImpacts(state,time,paint,put);
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);
       if(!paint.reduced&&actors)for(const [unit,row] of actors){
         if(!row.g?.visible||unit.live===false||unit.hp<=0)continue;
         const info=row.g.userData.unitArt;
+        if(row.squire)standby(unit,row,time,put);
         if(row.mineClock?.vein&&unit.mode==='mining'&&
             (row.monarch?!crewReaction(unit,time,false):info.motion==='mine'))
           extract(unit,row,time,paint,put,ray);
-        else if(row.monarch||info.motion==='idle'&&info.motionPolish?.phase==='idle'&&info.id?.startsWith('M'))
+        else if(!row.monarch&&info.motion==='idle'&&info.motionPolish?.phase==='idle'&&info.id?.startsWith('M'))
           standby(unit,row,time,put);
       }
       for(const m of meshes.values()){
@@ -117,18 +121,23 @@ const sidePair=[-1,1],valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
 // actual deformed vertices keeps the tiny lights depth-tested against armour.
 const lamps=new WeakMap();
 function standby(u,row,t,put){
-  const {g,body,monarch}=row,id=g.userData.unitArt.id;
-  if(monarch&&!row.vanes)return;
+  const {g,body,squire}=row,id=g.userData.unitArt.id;
   const {core,lens}=restCycle(id,u,t);
   const glow=(pos,r,f,hue)=>{
     if(f<.01)return;
     put(hue,pos,[r,r*.85,f*.68]);
     put(hue,pos,[r*.67,r*.18,f]);
   };
-  if(monarch){
-    const loc=(x,y,z)=>body.localToWorld(g.position.clone().set(x,y,z));
-    glow(loc(0,.19,.149),.093,.24+core,'gilt');
-    for(const {fin,s} of row.vanes)glow(fin.localToWorld(g.position.clone().set(s*.026,.04,0)),.056,lens,'frost');
+  if(squire){
+    const moving=['walk','haul'].includes(g.userData.unitArt.motion);
+    const eye=squire.eye.getWorldPosition(g.position.clone());
+    glow(eye,.07,.24+core*.56,'gilt');
+    for(const [j,wing] of squire.wings.entries()){
+      const loc=(x,y,z)=>wing.localToWorld(g.position.clone().set((j?1:-1)*x,y,z));
+      glow(loc(.081,-.151,-.054),.067,.32+core*.24,'frost');
+      glow(loc(.085,-.047,-.29),moving?.11:.068,(moving?.48:.15)+lens*.4,u.side?'sunburst':'frost');
+    }
+    put('shadow',g.localToWorld(g.position.clone().set(0,.012,0)),[.207,.1,.173]);
     return;
   }
   const mesh=row.external?.polish?.feet[0]?.mesh;
@@ -165,7 +174,7 @@ function standby(u,row,t,put){
 // Each worker has its own ray, even when multiple lanes share the same tile.
 function extract(u,row,time,paint,put,ray){
   const {mineClock:clock,g,monarch}=row,ore=clock.vein;
-  const socket=monarch?row.body.localToWorld(g.position.clone().set(0,.19,.145)):
+  const socket=monarch?row.squire?.socket.getWorldPosition(g.position.clone()):
     row.external?.joints?.get('right_hand')?.getWorldPosition(g.position.clone());
   if(!socket)return;
   const {i,phase,draw,hit,pull}=mineBeat(u,time,clock);

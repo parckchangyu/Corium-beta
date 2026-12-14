@@ -200,10 +200,10 @@ export function stageBody(id,c,plan,t,critical){
    add('head',-amt*load*.17,-amt*arc*.15,amt*rise*.08);
    add(lead+'_forearm',-amt*strength*(16+load*.4));add(back+'_forearm',-amt*other*14);
    legs(load*amt*.4,amt*carry*6,tilt*amt*3);
- }else if(['deploy','retreat','hit','heal','death'].includes(phase)){
+ }else if(['deploy','retreat','heal','death'].includes(phase)){
    const landing=phase==='deploy',exit=phase==='retreat',fall=phase==='death';
    const k=landing?pulse((t-.14)/.61):fall?pulse(t/.70):pulse(t);
-   const lean=exit?1:phase==='hit'||fall?-1:landing?1:-.6;
+   const lean=exit?1:fall?-1:landing?1:-.6;
    add('chest',k*lean*load*.36,k*arc*.18,k*rise*.12);
    add('head',-k*lean*4,-k*arc*.12);
    add(lead+'_forearm',-k*strength*(11+load*.5));add(back+'_upper_arm',-k*other*14);
@@ -404,18 +404,6 @@ export function finishMotion(id,plan,motion,t,now){
    const pulse=beat(.30,.77,1),follow=beat(.63,.9,1);
    body((pulse*6-follow*3)*weight,8*bias*pulse,4*height*follow);
    add('head',-6*follow,7*bias*follow);break;
- }
- case 'hit':{
-   const hit=beat(-.079,.096,.38),brace=beat(.12,.43,.79),snap=beat(.37,.72,.995);
-   for(const s of [-1,1]){
-     const l=s>0?'left_':'right_';
-     add(l+'upper_arm',9*hit-5*brace,0,s*(8*hit-5*snap));
-     add(l+'forearm',-13*brace+6*snap);
-   }
-   body(-10*hit+13*brace-3*snap,hand*(10*hit-4*brace),6*bias*hit,.34);
-   add('head',-9*hit+7*brace,4*hand*hit);
-   legs((13*brace+6*hit)/Math.max(.7,weight),5*hit,3*brace);
-   shift(bias*.021*hit,-.039*hit+.012*snap);break;
  }
  case 'heal':case 'retreat':case 'death':case 'dodge':{
    const loadBeat=beat(0,.2,.51),open=beat(.13,.51,.94),stop=beat(.37,.71,1);

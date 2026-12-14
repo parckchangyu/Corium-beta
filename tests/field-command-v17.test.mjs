@@ -2894,3 +2894,18 @@ test('only a committed allied ghost accepts selection outside targeting',()=>{
   assert.ok(r("selection=a;a.mode='attack';!pick()"));
   assert.ok(r("a.mode=null;cancelCommand(a,'move');!pick()"));
 });
+
+test('Three receives the actual 30/50/100/200 contacts after mitigation and keeps simultaneous hits separate',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r("a.order={kind:'attack',to:{x:b.x,y:b.y}};a.role='제어';b.role='제어';state.tacticalStats=null");
+  for(const [kind,multiplier] of [['intercept',.3],['graze',.5],['hit',1],['predicted',2]]){
+    r(`state.elapsed+=1;{const batch=[];orderedStrike(a,{result:'${kind}',target:b},b,batch,10);settleHits(batch)}`);
+    assert.equal(r('b.impact.result'),kind);
+    assert.ok(Math.abs(r('state.damageCues.get(b).amount')-10*multiplier)<1e-8);
+  }
+  r("settleHits([{source:a,target:b,cue:'shot',result:'graze',damage:1}])");
+  assert.equal(r('b.impact.result'),'predicted');
+  assert.ok(r("!state.damageCues.get(b).critical&&state.damageCues.get(b).contacts.graze.loss===1"));
+  r("state.elapsed++;settleHits([{source:a,target:b,cue:'shot',result:'predicted',spread:true,damage:1}])");
+  assert.equal(r('b.impact.result'),'hit');
+});

@@ -68,36 +68,12 @@ function royalPiece(u){
     paint();img.onload=paint;img.src=PortraitArt.url(id);
     texture.addEventListener('dispose',()=>{img.onload=null});
   }else{
-    // A compact mechanical ore shuttle with two stabilizers, no humanoid body.
-    const hull=part(body,new T.OctahedronGeometry(.145),0xc3cbd6,0,.18,0);
-    hull.scale.set(.83,.94,1.22);
-    row.vanes=[];
-    for(const s of [-1,1]){
-      const fin=part(body,new T.BoxGeometry(.058,.08,.19),0xaa9058,s*.122,.19,0);
-      row.vanes.push({fin,s});
-    }
-    part(body,new T.BoxGeometry(.13,.05,.051),edge,0,.19,.12);
-    part(cargo,new T.OctahedronGeometry(.081),0xffbe54,0,.34,0);
+    makeSquire(T,row,u.side);
   }
   return row;
 }
-function animateRoyal(i,row,u,time,exit){
-  row.cargo.visible=!u.id&&!!u.carry;
-  if(!u.id&&!exit){
-    const cycle=row.mineClock?.cycles??0,phase=cycle%1;
-    const style=(Math.floor(cycle)+(u.serial||0))%4;
-    const push=row.mineClock&&!i.reduced?Math.sin(Math.PI*Math.min(1,phase/row.mineClock.contact))**2:0;
-    const contact=row.mineClock&&!i.reduced?Math.sin(Math.PI*phase)**2*(1-push):0;
-    row.body.rotation.set(.42*contact-.21*push,0,[.16,-.27,.32,-.13][style]*push);
-    const float=i.reduced?0:Math.sin(time*6.5+(u.serial||0)*.85);
-    row.body.position.set(0,.082*push-.027*contact+.012*float,.14*contact);
-    for(const {fin,s} of row.vanes){
-      fin.rotation.set(-.47*push+.23*contact,0,-s*(.36+.57*push-.28*contact+.045*float));
-      fin.position.set(s*(.122+.035*push),.19+.017*float,.055*contact);
-    }
-    row.cargo.position.y=.012*float;
-    row.cargo.rotation.y=i.reduced?0:time*1.75;
-  }
+function animateRoyal(i,row,u,time,exit,p,reduced){
+  if(row.squire)poseSquire(row,u,p,time,reduced,exit);
   if(row.panel)row.panel.quaternion.copy(row.g.quaternion).invert().multiply(i.camera.quaternion);
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
 }
@@ -131,9 +107,9 @@ export function render(src,meshes=false){
     if(faction==='monarch'${meshes?"&&!unitArt.hasModel?.(u.id)":""})return royalPiece(u);`);
   src=one(src,'row=unitArt.instantiate(u.id,u.side);','row=actorModel(u,u.faction);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);',
-    'if(row.monarch)animateRoyal(i,row,u,time,exit);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');
+    'if(row.monarch)animateRoyal(i,row,u,time,exit,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);');
   src=one(src,'unitArt.animate(row,u,p,time,e.reduced,showcase,current);',
-    'if(row.monarch)animateRoyal(i,row,u,time);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);');
+    'if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);');
   src=one(src,'unitArt.animate(row,u,{x:end.x','if(row.monarch)animateRoyal(i,row,u,time);else unitArt.animate(row,u,{x:end.x');
   src=src.replaceAll('unitArt.disposeRow?.(row)','row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row)');
   src=one(src,'    if(row.outline){','    if(row.outline&&!row.monarch){');

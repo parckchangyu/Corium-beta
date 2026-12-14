@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional,createTrails,drawStrike,createSkillObjects,flight;
+  let regional,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -34,7 +34,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href)]);
-      ({createSkillObjects,flight}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      ({createSkillObjects,flight,makeSquire,poseSquire}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1411',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
@@ -1157,7 +1157,7 @@ globalThis.CoriumThree=(()=>{
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,lanePoint,receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
@@ -1198,7 +1198,6 @@ globalThis.CoriumThree=(()=>{
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
     for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
-    for(const [u,c] of current.damageCues||[]){const t=(time-c.at)/.48;if(t>=0&&t<1&&Number.isFinite(u.x))pulse(i,point(u.x,u.y,.36),0xffba91,.15+.27*t,(1-t)*.68,true)}
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
     for(const u of current.fallen||[]){const t=(time-u.at)/.9;if(t>=0&&t<1){pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);for(let n=0;n<5;n++){const a=n*2.4;spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t)}}}

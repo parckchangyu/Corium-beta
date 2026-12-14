@@ -244,11 +244,19 @@ try:
             assert not errors, errors
             page.screenshot(path=out/f'{house}-mine.png')
             assert parts.get(part)==4 and parts.get('oreSlide')==4
+            if house == 'monarch':
+                workers=page.evaluate("()=>CoriumThree.actorInfo().filter(a=>a.visible)")
+                assert all(r['signature']=='T-monarch-squire-01' and r['motion']=='mine' for r in workers)
+                assert len({r['mineVariant'] for r in workers})==4
             fewer=page.evaluate("""()=>{
-               state.troops[0].impact={at:state.elapsed};state.troops[1].mode='back';
+               state.troops[0].impact={at:state.elapsed,sx:3,sy:3,result:'graze'};
+               state.troops[1].mode='back';state.troops[1].carry=20;
                paintFixture();return CoriumThree.state().skillObjects;
             }""")
             assert fewer.get(part)==2 and fewer.get('oreSlide')==2, (house,fewer)
+            actors=page.evaluate("()=>CoriumThree.actorInfo().filter(a=>a.visible)")
+            assert sum(r.get('reaction')=='graze' for r in actors)==1
+            assert sum(r.get('cargo') and r.get('motion')=='haul' for r in actors)==1
             print(house, 'mining ok', flush=True)
         assert not errors, errors
         browser.close()

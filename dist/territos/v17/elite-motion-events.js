@@ -1,3 +1,4 @@
+import {hitSpan} from './impact-art.js';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
@@ -34,7 +35,11 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  const skill=release&&release.effect!=='evade'?active('skill',release.at):null;
  if(skill&&(!critical||release.at>=u.strike.at))return tagged(skill,release);
  if(critical)return critical;
- const hit=active('hit',u.impact?.at),attack=active('attack',u.strike?.at);
+ const ageHit=elapsed(now,u.impact?.at),span=u.impact?.result?hitSpan(u.impact):d('hit');
+ const hit=d('hit')>0&&ageHit>=0&&ageHit<span?clip('hit',d('hit')*ageHit/span):null;
+ const attack=active('attack',u.strike?.at);
+ // Overlay recoil during an exchange without swallowing the next strike.
+ if(attack&&u.impact?.result&&u.strike.at>=u.impact.at)return attack;
  if(hit||attack)return hit||attack;
  const heal=active('heal',u.healedAt);if(heal)return heal;
  if(!showcase&&!p.moving&&u.stepAt==null){

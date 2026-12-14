@@ -1,3 +1,4 @@
+import {contactPose,layerContact} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
@@ -851,7 +852,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  let step=Math.max(0,memory.index),idx=step%3,clip=name,t=motion.time,phase=name,variant=null,weight=1,blend=.10,ground=true,effect=null;
  const offsets={},set=(k,x,y=0,z=0)=>offsets[k]=[x,y,z];
  const result=()=>({revision:POLISH_REV,style:c.style,name,clip,t,phase,variant,variantIndex:variant===null?null:idx,weight,blend,ground,offsets,shift,effect,rewind});
- if(options.reduced||(options.showcase&&!motion.skillId)){
+ if(options.reduced||(options.showcase&&!motion.skillId&&name!=='hit')){
    blend=0;ground=false;
    const plan=result();
    if(options.reduced&&!options.showcase&&name==='guard'){
@@ -891,11 +892,8 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    set('chest',b[0]*.36+Math.sin(a)*1.7,b[1]*.26,b[2]*.30);set('head',-b[0]*.20,Math.sin(a+b[1]*.07)*2.5);set('pelvis',b[0]*.12);weight=.75;
 
  }else if(name==='hit'){
-   const rx=(u.impact?.sx??u.x)-u.x,rz=(u.impact?.sy??u.y)-u.y;
-   const yaw=Number.isFinite(p.yaw)?p.yaw:0,dx=rx*Math.cos(yaw)-rz*Math.sin(yaw),dz=rx*Math.sin(yaw)+rz*Math.cos(yaw),len=Math.hypot(dx,dz)||1;
-   const force=(.58+.42*smooth(progress/.087))*(1-smooth((progress-.075)/.53))/Math.sqrt(c.weight);
-   shift=[-.038*force*dx/len,-.038*force*dz/len];
-   set('chest',-dz/len*9*force,dx/len*4*force,dx/len*16*force);set('head',-dz/len*5*force,0,dx/len*7*force);set('pelvis',-dz/len*3*force,0,dx/len*3*force);weight=.6;blend=.04;
+   // Build recoil from the bind pose, without a second generic stagger.
+   weight=0;blend=.022;
  }else if(name==='cast'||name==='skill'||name==='dodge'&&motion.skillId){
    const casting=name==='cast';
    effect=motion.effect||c.skill;
@@ -934,6 +932,9 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }
  if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
+ if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
+   layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
+ }
  return plan;
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.
@@ -1055,6 +1056,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,reaction:plan.reaction,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

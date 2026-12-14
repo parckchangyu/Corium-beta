@@ -4,7 +4,7 @@ import {PERFORMANCE} from './elite-performance.js';
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
 export function createTrails(T,parent){
- const limit=40,steps=12,lanes=5,stride=(steps+1)*lanes;
+ const limit=152,steps=12,lanes=5,stride=(steps+1)*lanes;
  const position=new T.BufferAttribute(new Float32Array(limit*stride*3),3).setUsage(T.DynamicDrawUsage);
  const color=new T.BufferAttribute(new Float32Array(limit*stride*4),4).setUsage(T.DynamicDrawUsage);
  const geo=new T.BufferGeometry(),indices=[];
@@ -81,7 +81,7 @@ function snapshot(sh,source,row,target){
  origins.set(sh,rec);return rec;
 }
 const clamp=t=>Math.min(1,Math.max(0,t));
-export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particles,reduced}){
+export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particles,reduced,receipts}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
  const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
@@ -90,7 +90,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
  const {start,variant,fit,second,contact:b}=snapshot(sh,a,row,target);
  const {arc,rise,style,carry}=score;
  const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;
- const scale=(heavy?1.27:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
+ const scale=(heavy?1.27:sh.result==='intercept'?.54:sh.result==='graze'?.71:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
  const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant%2?-1:1;
  const lateral=arc/65*flip,up=rise/60,fade=(1-t*t)**2;
  const offset=(p,z,x,h)=>{const v=p.clone();v.x+=dx*z-dz*x;v.z+=dz*z+dx*x;v.y+=h;return v};
@@ -98,7 +98,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
  const wave=f=>Math.sin(Math.PI*f),out=1-(1-t)**3;
  const thick=.088*scale*(1-.64*t);
  // A very brief compression, followed by separating streaks. One event.
- if(t<.33){
+ if(!receipts&&t<.33){
    const bright=(1-t/.33)**2*(sh.result==='graze'?.53:1);
    spark(b,0xfff6da,.092*scale*bright,.92*bright);
    seg(offset(b,0,-.13*bright,-.07*flip),offset(b,0,.13*bright,.07*flip),.047*scale,accent,bright);
@@ -151,7 +151,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
    if(t<.40)spark(start,accent,.088*scale*(1-t/.4),1-t/.4);
  }
  // Metallic splinters, ember tails, branching leaf curves, heraldic points.
- const faction=sh.eliteId[0],count=heavy?5:3;
+ const faction=sh.eliteId[0],count=receipts?1:heavy?5:3;
  for(let j=0;j<count;j++){
    const az=j*2.4+lateral+.37*variant,len=(.18+.07*(j%3))*carry*scale;
    const ray=f=>{
@@ -164,7 +164,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
    };
    ribbon(ray,.026*scale,accent,fade*.90);
  }
- if(heavy){
+ if(heavy&&!receipts){
    pulse(b,0xffdc77,.16+out*.28,fade*.69,true);
    // Offset arcs contract onto the point of the prediction.
    for(const s of [-1,1])ribbon(f=>{

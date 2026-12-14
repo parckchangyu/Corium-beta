@@ -1,3 +1,4 @@
+import {contactPose,hitSpan} from './impact-art.js';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
@@ -24,7 +25,7 @@ export function crewReaction(u,time,reduced){
  const strike=u.strike, duration=strike?.duration;
  const events=[
    ['attack',u.foreman?null:strike?.at,Number.isFinite(duration)&&duration>0?duration:.19],
-   ['hit',u.impact?.at,.24],
+   ['hit',u.impact?.at,u.impact?.result?hitSpan(u.impact):.24],
    ['heal',u.healedAt,.8]
  ];
  let latest=null;
@@ -78,6 +79,8 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    state=loaded?'haul':'walk';
    if(p.moving){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
  }
+ const contact=!reduced&&!terminal&&u.impact?.result?contactPose(u,time,row.g.rotation?.y):null;
+ if(contact&&state==='hit'&&a.scene){clip='idle';t=0}
  if(reduced&&!terminal)pose(row,'idle',0);
  else pose(row,clip,t);
  row.g.userData.unitArt.motion=state;
@@ -111,6 +114,22 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    }
  }
  row.body.rotation.x=loaded&&!terminal&&!reduced?lean:0;
+ row.g.userData.unitArt.reaction=contact?.result;
+ if(contact&&a.scene){
+   const full=state==='hit';
+   if(full){
+     const joints=crewBones(a);
+     for(const [name,angles] of Object.entries(contact.delta)){
+       const joint=joints.get(name);
+       if(joint)joint.rotation.set(...angles.map(v=>v*Math.PI/180*.88));
+     }
+   }else{
+     row.body.rotation.x+=contact.pitch*.006;
+     row.body.rotation.z=contact.roll*.006;
+   }
+   row.body.position.x+=contact.shift[0]*.76;
+   row.body.position.z+=contact.shift[1]*.76;
+ }
  row.cargo.visible=loaded&&!terminal;
  // A loaded pack settles after each footfall. Keep the cargo motion
  // absolute so a paused or scrubbed battle cannot accumulate transforms.
