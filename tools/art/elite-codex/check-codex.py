@@ -78,7 +78,12 @@ try:
    page.wait_for_function("!document.querySelector('#recruitOverlay').classList.contains('open')")
    page.locator("#sheetInfo").click()
    assert page.locator("#eliteInfoDialog").evaluate("d=>d.open")
-   assert page.locator("#eliteInfoDialog p").inner_text().strip()
+   # Validate lore and the new class/tactics/weakness block independently.
+   assert page.locator("#eliteInfoDialog > p").inner_text().strip()
+   notes=page.locator("#eliteInfoDialog .eliteFieldNotes")
+   expected_notes=page.evaluate("id=>{const u=unitById(id);return [u.role,u.specialty,u.tactics,u.weakness]}",uid)
+   text=notes.inner_text()
+   assert all(value and value in text for value in expected_notes),(uid,expected_notes,text)
    page.locator("#eliteInfoClose").click()
    assert not page.locator("#eliteInfoDialog").evaluate("d=>d.open")
    page.locator("#sheetGrow").click();assert page.locator("#growState").is_visible()
