@@ -259,7 +259,7 @@ jobs:
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
           test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.401'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
-          echo "b419fea427dd6e6cba18335799a084870131b33bf990c16922e6e022c09ac5f6  $manifest" | sha256sum -c -
+          echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null
           (
             cd "$RUNNER_TEMP/three-player/assets/three"
