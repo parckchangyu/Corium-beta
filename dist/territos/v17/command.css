@@ -3,7 +3,16 @@
 #main{z-index:40;inset:0;display:block;color:var(--snow);background:linear-gradient(90deg,#061521 5%,#0c212df5 65%,#12313bdc),url(territos-orbit.webp) center/cover}
 #main.hide,[hidden],#battleTools[hidden]{display:none!important}
 #main[data-screen=home]{background:linear-gradient(90deg,#05111de8 2%,#071623c2 28%,#0b1c2426 57%,transparent 78%),linear-gradient(0deg,#071521ed,transparent 24%),url(territos-orbit.webp) center 52%/cover no-repeat}
-#main[data-screen=stages]{background:linear-gradient(90deg,#071522 0%,#0a1c28fb 20%,#091a25e8 32%,#0c202d22 54%,transparent 76%)}
+/* A single landscape per region. Keep the subject clear of the route list. */
+#main[data-screen=stages][data-region=quay]{--district:url(regions-v1350/quay.webp)}
+#main[data-screen=stages][data-region=quarry]{--district:url(regions-v1350/quarry.webp)}
+#main[data-screen=stages][data-region=grove]{--district:url(regions-v1350/grove.webp)}
+#main[data-screen=stages][data-region=core]{--district:url(regions-v1350/core.webp)}
+#main[data-screen=stages]{
+  background:linear-gradient(90deg,#05131ef5 0%,#071927eb 27%,#081b29cd 43%,#081d2c24 62%,transparent 76%),
+    linear-gradient(0deg,#051220b3,transparent 25%,transparent 74%,#0614218f 86%,#06142186),
+    var(--district,none) 69% 48%/cover no-repeat,#091c28;
+}
 #main:before,#main[data-screen=stages]:before{position:absolute;content:'';inset:0;background:linear-gradient(#06121cb8,transparent 19%);pointer-events:none}
 .mast{position:absolute;z-index:3;top:max(3.7vh,env(safe-area-inset-top));left:var(--padX);right:var(--padR);height:38px;display:flex;align-items:center;gap:15px}
 .brand,.mastEnd button,.homeLinks button,.orbitalPin{border:0;box-shadow:none;background:none;color:inherit}
@@ -298,7 +307,13 @@ button.factionFoot:hover,button.factionFoot[aria-expanded=true]{background:#cded
 @media(orientation:landscape) and (max-height:340px){
   #main[data-screen=stages] .menuLeft{margin-bottom:2px}
   #main[data-screen=stages] .operationBar :is(button,summary){min-height:27px}
-  #main[data-screen=stages] .routes{margin-top:9px}
+  #main[data-screen=stages] .routes{margin-top:3px}
+  #main[data-screen=stages] .operationBar{margin-bottom:2px}
+  #main[data-screen=stages] .missionRewardHeading{height:30px}
+  #main[data-screen=stages] #rewardPreview{min-height:30px}
+  #main[data-screen=stages] #menuPanel .missionGoal{margin-block:1px}
+  #main[data-screen=stages] .storySmall{line-height:1.22;margin-block:2px}
+  #main[data-screen=stages] .routeRow{padding:0}
 }
 
 .collectUnit,.sheetToken{position:relative}

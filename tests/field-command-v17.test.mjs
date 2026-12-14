@@ -1467,7 +1467,7 @@ test('invalidated casts refund the cooldown and shield and cover record only the
 });
 
 test('authored terrain counts, disjoint coordinates, docks and connected round trips in all twenty missions',()=>{
-  const r=engine(),counts=[2,5,3,7,4,0,0,0,0,0,3,5,6,2,7,4,6,5,7,2];
+  const r=engine(),counts=[2,2,2,2,2,0,0,0,0,0,3,5,6,2,7,4,6,5,7,2];
   for(let n=1;n<=20;n++){
     r('stage='+n+';startBase({environmentSeed:1443})');
     assert.equal(r('state.obstacles.length'),counts[n-1]);
@@ -2404,6 +2404,16 @@ test('Union names fit six characters including spaces and retain stable identiti
   assert.doesNotMatch(source('v17/elite-stories.js'),/완지루|가브리엘의 충격|잉그리드는|엘리야가 가장/);
 });
 
+test('coastal stages share cover but use five different mine layouts',()=>{
+  const r=engine();
+  assert.ok(r(`(()=>{
+    const coast=[1,2,3,4,5].map(seasonMap);
+    const sameCover=coast.every(m=>JSON.stringify(m.obstacles)==='[[1,3],[6,4]]');
+    const different=new Set(coast.map(m=>JSON.stringify(m.mines))).size===5;
+    coast[0].obstacles[0][0]=0;
+    return sameCover&&different&&coast[1].obstacles[0][0]===1&&seasonMap(1).obstacles[0][0]===1;
+  })()`));
+});
 test('fixed central large deposit and separated small deposits remain reachable and balanced across opposite starts',()=>{
   const r=engine();
   for(let n=1;n<=20;n++)for(let site=0;site<4;site++){

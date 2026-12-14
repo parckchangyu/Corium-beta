@@ -22,7 +22,7 @@ const stageMines=[
   [[4,3],[1,1],[6,6]],
   [[3,4],[1,1],[6,6]],
   [[3,4],[2,2],[5,5]],
-  [[3,3],[5,2],[2,5]],
+  [[4,4],[5,2],[2,5]],
   [[4,3],[2,2],[5,5]],
   [[4,4],[5,2],[2,5]],
   [[3,4],[2,2],[5,5]],
@@ -42,12 +42,9 @@ const stageMines=[
 function coriumMineYield(index){return index===0?20:10}
 function coriumMineName(index){return (index===0?'대형':'소형')+' 광산 '+(index+1)}
 // Paired cover and short breaks in each lane preserve approach and return paths.
+const quayCover=[[1,3],[6,4]];
 const stageObstacles=[
-  [[1,3],[6,4]],
-  [[2,1],[5,6],[1,4],[6,3],[4,4]],
-  [[2,4],[5,2],[5,5]],
-  [[1,2],[1,3],[2,4],[4,1],[5,4],[6,4],[6,5]],
-  [[2,1],[3,1],[4,6],[5,6]],
+  quayCover,quayCover,quayCover,quayCover,quayCover,
   [],[],[],[],[],
   [[1,4],[6,3],[3,3]],
   [[2,3],[4,2],[4,5],[5,4],[1,5]],

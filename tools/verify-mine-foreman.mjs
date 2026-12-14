@@ -44,8 +44,11 @@ assert.equal(createHash('sha256').update(execFileSync('git',['show',campaign+':'
 const markedFaces='4ac4c06a09d163942ac1b8c10b08d29c96391d11';
 assert.equal(createHash('sha256').update(execFileSync('git',['show',markedFaces+':'+battleFile])).digest('hex'),
   '5ac68f3b742bb05fe8e44015a66e70da63b188d1ea0045fc577d283e36654e37','Unexpected battle change since BETA v1.346');
-assert.equal(createHash('sha256').update(readFileSync(battleFile)).digest('hex'),
+const sharedFaces='261efa8569108cea1dc16d2ddb29fb6e88b3957a';
+assert.equal(createHash('sha256').update(execFileSync('git',['show',sharedFaces+':'+battleFile])).digest('hex'),
   '1af47f11c696057626da95da63b59e795e2cec73f75eedb980cc82c5d35bac21','Unexpected battle change since BETA v1.349');
+assert.equal(createHash('sha256').update(readFileSync(battleFile)).digest('hex'),
+  '6c0c45a0c03c5d74bf17b17a5d39a9bc144d59f781821e9faa490745582374db','Unexpected battle change since BETA v1.350');
 let maps=read('dist/territos/v17/season.js');
 for(const [a,b] of [["const districtMines=[\n  [[2,2],[5,3],[3,5]],null,[[2,2],[4,4],[5,5]],[[3,2],[5,4],[2,5]]\n];\nconst quarryMines=[\n  [[2,2],[5,3],[3,5]],[[4,2],[2,4],[5,5]],[[2,3],[4,4],[5,3]],\n  [[2,5],[3,2],[5,4]],[[3,5],[4,2],[5,5]]\n];\n","// Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.\n // No rotation or relocation when a carrier changes berth or the start is randomized.\nconst stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];\nfunction coriumMineYield(index){return index===0?20:10}\nfunction coriumMineName(index){return (index===0?'대형':'소형')+' 광산 '+(index+1)}\n"],["  const region=Math.floor((n-1)/5);\n  const mines=districtMines[region]||quarryMines[(n-1)%5];","  const mines=stageMines[n-1];"],["최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요","소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
 for(const [a,b] of [["const stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];","const stageMines=[\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[6,1],[1,6]],\n  [[3,3],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[6,1],[1,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[1,1],[6,6]]\n];"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
@@ -54,6 +57,14 @@ for(const [from,to] of [
   ['[[2,3],[3,2],[4,5],[5,4],[1,5]]','[[2,3],[4,2],[4,5],[5,4],[1,5]]'],
   ['[[4,2],[2,4],[3,5],[5,3],[6,2]]','[[3,2],[2,4],[3,5],[5,3],[6,2]]'],
   ['[[1,2],[2,2],[3,4],[4,1],[4,5],[5,6],[6,3]]','[[1,2],[2,2],[2,4],[4,1],[4,5],[5,6],[6,3]]']
+]){
+  assert.equal(maps.split(from).length,2);
+  maps=maps.replace(from,to);
+}
+// Coastal stages share cover. Stage 5 has a distinct central mine.
+for(const [from,to] of [
+  ['  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],','  [[4,4],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],'],
+  ['const stageObstacles=[\n  [[1,3],[6,4]],\n  [[2,1],[5,6],[1,4],[6,3],[4,4]],\n  [[2,4],[5,2],[5,5]],\n  [[1,2],[1,3],[2,4],[4,1],[5,4],[6,4],[6,5]],\n  [[2,1],[3,1],[4,6],[5,6]],\n','const quayCover=[[1,3],[6,4]];\nconst stageObstacles=[\n  quayCover,quayCover,quayCover,quayCover,quayCover,\n']
 ]){
   assert.equal(maps.split(from).length,2);
   maps=maps.replace(from,to);

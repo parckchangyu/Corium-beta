@@ -1828,10 +1828,10 @@ function frame(now) {
     if(resize()){cam.paintedAt=state.elapsed+(now-resultStarted)/1000;TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}
     frameRemainder=0;return;
   }
-  if (showcase && menu !== 'stages') { frameRemainder=0; return; }
+  if (showcase) { frameRemainder=0; return; }
   // A rotation can reveal the canvas after the last browser resize event.
   if (!resize()) { frameRemainder=0; return; }
-  if (showcase || state.winner!==null) frameRemainder=0;
+  if (state.winner!==null) frameRemainder=0;
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
     frameRemainder+=dt>.25?0:dt;
@@ -1844,8 +1844,8 @@ function frame(now) {
     }
   }
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
-  if (showcase || !state.pause || now-lastScenePaint>=80) {
-    cam.paintedAt=showcase?now/1000:state.elapsed+frameRemainder;
+  if (!state.pause || now-lastScenePaint>=80) {
+    cam.paintedAt=state.elapsed+frameRemainder;
     if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+1.25;
     TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,showcase,DPR);
     lastScenePaint = now;

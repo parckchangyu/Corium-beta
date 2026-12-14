@@ -39,6 +39,23 @@ try:
     page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
     assert page.evaluate("()=>!globalThis.PIXI&&!globalThis.CoriumPixi&&![...document.scripts].some(s=>/pixi-|coastal-master-v020/.test(s.src))")
     page.locator("#homeStart").tap()
+    # Verify the release actually includes all four region paintings.
+    report["regionArt"]=page.evaluate("""async ()=>{
+      const main=document.getElementById('main'),previous=main.dataset.region;
+      const result={};
+      try {
+        for(const zone of SECTORS){
+          main.dataset.region=zone.terrain;
+          const url=getComputedStyle(main).backgroundImage.split('url("').pop().split('")')[0];
+          if(!url.endsWith('/'+zone.terrain+'.webp'))throw Error('Missing landscape '+zone.terrain);
+          const art=new Image();art.src=url;await art.decode();
+          if(art.naturalWidth<1500||art.naturalHeight<720)throw Error('Landscape resolution');
+          result[zone.terrain]=[art.naturalWidth,art.naturalHeight];
+        }
+      } finally {main.dataset.region=previous}
+      return result;
+    }""")
+    assert len(report["regionArt"])==4
     stage_button=page.locator('[data-stage="1"]')
     if stage_button.is_visible():stage_button.tap()
     page.locator("#go").tap()
@@ -111,7 +128,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.349 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.350 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:210,B14:245,A14:185};if(UNITS.length!==60||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -177,11 +194,14 @@ try:
       if(before!==JSON.stringify({sites:state.site,mines:state.mines,obstacles:state.obstacles}))throw Error('Projection changed match');
       const stages=[];
       for(let n=2;n<=20;n++){
-        const layout=seasonMap(n),sc={...state,mines:layout.mines,obstacles:layout.obstacles,environment:{},site:[0,2],voyages:[]};
+        const layout=seasonMap(n),sc={...state,mines:layout.mines,mineFaces:mineWorkTiles(layout.mines,n),obstacles:layout.obstacles,environment:{},site:[0,2],voyages:[]};
         const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,n,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Stage render '+n);
         const s=CoriumThree.state();if(s.stage!==n||s.triangles<100||s.props!==layout.mines.length+layout.obstacles.length)throw Error('Stage geometry '+n);
         const ore=CoriumThree.mineInfo();if(ore.filter(m=>m.yield===20).length!==1||ore.filter(m=>m.yield===10).length!==2)throw Error('Regional mine art '+n);
+        if(n<=5&&(!e.master||s.nativeTriangles!==63516||CoriumThree.gridInfo()?.segments!==18||CoriumThree.coastInfo()?.cells!==64))
+          throw Error('Coastal stage '+n+' lost its native floor or grid');
+        if(n>5&&s.nativeTriangles)throw Error('Coastal geometry leaked into '+n);
         stages.push({stage:n,triangles:s.triangles,props:s.props,mines:ore});
       }
       CoriumThree.release(cv);host.remove();
