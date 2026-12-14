@@ -1254,7 +1254,7 @@ test('every season-one ID has three original field-story lines distinct from its
   for(const lines of Object.values(stories))assert.ok(lines.length===3&&lines.every(l=>l.length>=10&&l.length<75));
   assert.equal(new Set(Object.values(stories).flat()).size,180);
 });
-test('each stage opens exactly its nearest reachable mine per starting carrier, with stable mine-number ties',()=>{
+test('each carrier starts with its own nearest reachable small mine, with stable mine-number ties',()=>{
  const r=engine();
  for(let stage=1;stage<=20;stage++)for(let dock=0;dock<4;dock++){
   r(`stage=${stage};start({sites:[${dock},${(dock+2)%4}]})`);
@@ -1264,7 +1264,9 @@ test('each stage opens exactly its nearest reachable mine per starting carrier, 
      const seen=new Set(docks.map(cellKey)),q=docks.map(p=>[p,0]),cost=state.mines.map(()=>Infinity);
      for(let i=0;i<q.length;i++){const [p,d]=q[i];state.mines.forEach(([x,y],m)=>{if(state.mineFaces[m].some(face=>!dist(face,p)))cost[m]=Math.min(cost[m],d)});
        for(const n of neighbors(p.x,p.y))if(valid(n.x,n.y)&&!seen.has(cellKey(n))){seen.add(cellKey(n));q.push([n,d+1])}}
-     const first=cost.indexOf(Math.min(...cost));return open.filter(Boolean).length===1&&open[first]&&activeTroops(${side}).every(t=>t.mine===first)
+     const first=cost.indexOf(Math.min(...cost.slice(1)),1);
+     return first>0&&Number.isFinite(cost[first])&&open.filter(Boolean).length===1&&open[first]&&
+       !state.mineSelection[1-${side}][first]&&activeTroops(${side}).every(t=>t.mine===first)
    })()`));
   }
  }
@@ -2281,7 +2283,7 @@ test('live match start selects only opposing sites, with equal-sized random inte
   assert.equal(r('state.site.join()'),'3,1');
 });
 
-test('every randomly selected start across all stages opens exactly one nearest reachable mine and assigns its starting crew',()=>{
+test('every randomly selected start across all stages opens the nearest reachable small mine and assigns its starting crew',()=>{
   const r=engine();
   for(const mode of ['campaign','duel'])for(let n=1;n<=20;n++)for(let home=0;home<4;home++){
     r(`stage=${n};start({mode:'${mode}',siteRandom:()=>${(home+.5)/4},environmentSeed:391});`);
@@ -2294,12 +2296,36 @@ test('every randomly selected start across all stages opens exactly one nearest 
         state.mines.forEach(([x,y],m)=>{if(state.mineFaces[m].some(face=>!dist(face,p)))cost[m]=Math.min(cost[m],d)});
         for(const q of neighbors(p.x,p.y))if(valid(q.x,q.y)&&!seen.has(cellKey(q))){seen.add(cellKey(q));queue.push([q,d+1])}
       }
-      const first=cost.indexOf(Math.min(...cost)),crew=activeTroops(side);
+      const first=cost[1]<=cost[2]?1:2,crew=activeTroops(side);
       return Number.isFinite(cost[first])&&state.mineSelection[side].filter(Boolean).length===1&&state.mineSelection[side][first]&&crew.length===3&&crew.every(t=>t.mine===first&&docks.some(p=>!dist(p,t)));
     })`));
   }
 });
 
+
+test('both coastal side starts take their own small mine even with a tie or a shorter central route',()=>{
+  const r=engine();
+  for(const [stageId,small] of [[1,1],[2,2]]){
+    r(`stage=${stageId};start({mode:'duel',sites:[1,3],environmentSeed:391})`);
+    assert.equal(r(`mineDistancesFromDock(0)[${small}]-mineDistancesFromDock(0)[0]`),stageId===1?0:1);
+    assert.ok(r(`activeTroops(0).every(t=>t.mine===${small})&&activeTroops(1).every(t=>t.mine===${3-small})`));
+    r(`for(let k=0;k<108;k++){state.elapsed+=.05;for(const t of state.troops)troopStep(t,.05)}`);
+    assert.ok(r(`state.troops.every(t=>t.mode==='mining'&&t.progress>0&&t.mine===(t.side?${3-small}:${small}))`));
+    r(`setMineRoute(0,0,true);setMineRoute(0,${small},false);distributeTroopers(0)`);
+    assert.ok(r('activeTroops(0).every(t=>t.mine===0)&&state.mineSelection[0].join()==="true,false,false"'));
+  }
+});
+test('opening supply skips inaccessible work tiles and uses the center only as a fallback',()=>{
+  const r=engine();
+  r(`stage=1;start({sites:[0,2],environmentSeed:391});
+    const closeFace=state.mineFaces[2][0],farFace=state.mineFaces[1][0];
+    state.wallCells.add(cellKey(closeFace))`);
+  assert.equal(r('initialMineRoutes(0).join()'),'false,true,false');
+  r('state.wallCells.add(cellKey(farFace))');
+  assert.equal(r('initialMineRoutes(0).join()'),'true,false,false');
+  r('for(const p of state.mineFaces[0])state.wallCells.add(cellKey(p))');
+  assert.equal(r('initialMineRoutes(0).join()'),'false,false,false');
+});
 
 test('every basic attack range uses the same footprint for planning, resolution and highlighting, while skills and guard retain eight-way areas',()=>{
   const r=tacticalBoard();

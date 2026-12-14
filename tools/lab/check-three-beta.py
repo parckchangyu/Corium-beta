@@ -41,18 +41,23 @@ try:
     page.locator("#homeStart").tap()
     # Verify the release actually includes all four region paintings.
     report["regionArt"]=page.evaluate("""async ()=>{
-      const main=document.getElementById('main'),previous=main.dataset.region;
-      const result={};
-      try {
-        for(const zone of SECTORS){
-          main.dataset.region=zone.terrain;
-          const url=getComputedStyle(main).backgroundImage.split('url("').pop().split('")')[0];
-          if(!url.endsWith('/'+zone.terrain+'.webp'))throw Error('Missing landscape '+zone.terrain);
-          const art=new Image();art.src=url;await art.decode();
-          if(art.naturalWidth<1500||art.naturalHeight<720)throw Error('Landscape resolution');
-          result[zone.terrain]=[art.naturalWidth,art.naturalHeight];
-        }
-      } finally {main.dataset.region=previous}
+      const main=document.getElementById('main'),result={};
+      await document.fonts.ready;
+      let top=null;
+      for(const [index,zone] of SECTORS.entries()){
+        document.querySelector('[data-stage="'+(index*5+1)+'"]').click();
+        const rule=main.querySelector('.regionBrief');
+        if(main.dataset.region!==zone.terrain||rule.innerText.trim()!==zone.rule)
+          throw Error('Unexpected campaign rule '+zone.terrain);
+        const y=main.querySelector('.routes').offsetTop;
+        if(top!==null&&top!==y)throw Error('Stage selector shifted '+zone.terrain);
+        top=y;
+        const url=getComputedStyle(main).backgroundImage.split('url("').pop().split('")')[0];
+        if(!url.endsWith('/'+zone.terrain+'.webp'))throw Error('Missing landscape '+zone.terrain);
+        const art=new Image();art.src=url;await art.decode();
+        if(art.naturalWidth<1500||art.naturalHeight<720)throw Error('Landscape resolution');
+        result[zone.terrain]=[art.naturalWidth,art.naturalHeight];
+      }
       return result;
     }""")
     assert len(report["regionArt"])==4
@@ -128,7 +133,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.351 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.352 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:210,B14:245,A14:185};if(UNITS.length!==60||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);

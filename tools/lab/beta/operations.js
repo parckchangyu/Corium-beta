@@ -63,7 +63,7 @@ function stageScreen(){
       <p class="storySmall">지역 내 무작위 전장 · 작전 진척도 유지<br>패배·무승부는 4라운드부터 지급합니다. 중도 이탈 시 보상이 없습니다.</p></div>`:
     `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
       <p class="missionGoal">${FactionRegistry.get(foe).n} · AI Lv.${difficulty}　<span>코리움 ${CFG.goal.toLocaleString('ko-KR')} 또는 캐리어 격침</span></p>
-      <p class="storySmall">${zone.rule}</p>
+      ${regionBrief(zone)}
       <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
         const done=completedStage(id),locked=!accessStage(id);
         return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):done?'✓':''}</button>`;
