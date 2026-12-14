@@ -811,7 +811,7 @@ globalThis.CoriumThree=(()=>{
       if(!row){
         row=actorModel(u,faction);
         // Scale once, at the feet, for both rigged crew and the Monarch shuttle.
-        if(troop){row.scale*=.70;row.g.scale.multiplyScalar(.70)}
+        if(troop){row.g.userData.trooper=true;row.scale*=.70;row.g.scale.multiplyScalar(.70)}
         i.actorsByUnit.set(u,row);i.actors.add(row.g);
       }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
@@ -1181,6 +1181,26 @@ globalThis.CoriumThree=(()=>{
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
     const paint={point,lanePoint,receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
+    // Catch light on the actor's moving gauntlet before contact. Never
+    // sketch the order, aim line or a target that has not been revealed.
+    if(!e.reduced&&paint.particles&&current.phase==='action'){
+      for(const u of current.captains){
+        const row=i.actorsByUnit.get(u),wind=u.windup;
+        if(!wind||!u.live||!row?.g.visible||row.g.userData.unitArt?.motionPolish?.phase!=='windup')continue;
+        const q=(time-wind.at)/(wind.duration||.18);
+        if(q<.15||q>1)continue;
+        const rig=row.external?.polish,bone=rig?.nodes.get('right_hand');
+        if(!bone)continue;
+        const p=bone.getWorldPosition(new T.Vector3()),a=Math.sin(Math.PI*(q-.15)/.85);
+        const tint=tone(u.side),yaw=row.g.rotation.y;
+        const slice=f=>{
+          const d=(f-.5)*a;
+          return p.clone().add(new T.Vector3(Math.cos(yaw)*d*.35,d*.19,-Math.sin(yaw)*d*.35));
+        };
+        paint.ribbon(slice,.037*a,tint,.86*a);
+        spark(i,p,tint,.053*a,.78*a);
+      }
+    }
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
       const t=clamp(1-(sh.life||0)/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
@@ -1378,12 +1398,52 @@ globalThis.CoriumThree=(()=>{
   const miniatureStyle=Object.freeze({
     ratio:dpr=>Math.min(dpr,.96),
     bands:20, strength:.44,
-    get shader(){
-      return `float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
-        float band=floor(lum*${this.bands}.0+0.5)/${this.bands}.0;
-        gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*${this.strength}),0.0,1.0);`;
-    }
+    get shader(){return luminanceShader(this)}
   });
+  function luminanceShader(style){
+      return `float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
+        float band=floor(lum*${style.bands}.0+0.5)/${style.bands}.0;
+        gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*${style.strength}),0.0,1.0);`;
+  }
+  // Small crew share the same lighting but use a finer grid on dense displays.
+  // Only the crew use this extra color/depth target. The base pass still owns
+  // the terrain and the elite selection mask.
+  const crewStyle=Object.freeze({
+    ratio:dpr=>Math.min(dpr,1.44),bands:24,strength:.32,
+    get shader(){return luminanceShader(this)}
+  });
+  function drawCrew(i,pp,w,h,ratio){
+    const renderer=i.renderer,width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio));
+    if(!pp.crew){
+      const target=new T.WebGLRenderTarget(width,height,{type:pp.target.texture.type,
+        minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});
+      target.depthTexture=new T.DepthTexture(width,height,T.UnsignedIntType);
+      target.depthTexture.minFilter=target.depthTexture.magFilter=T.NearestFilter;
+      const material=new T.ShaderMaterial({
+        transparent:true,depthTest:true,depthWrite:true,depthFunc:T.LessEqualDepth,
+        uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture}},
+        vertexShader:pp.material.vertexShader,
+        fragmentShader:`varying vec2 vUv;
+          uniform sampler2D colorMap,depthMap;
+          void main(){
+            vec4 c=texture2D(colorMap,vUv);
+            if(c.a<0.01)discard;
+            gl_FragDepth=texture2D(depthMap,vUv).r;
+            gl_FragColor=vec4(c.rgb/c.a,c.a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            ${crewStyle.shader}
+          }`
+      });
+      const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
+      quad.frustumCulled=false;scene.add(quad);pp.crew={target,material,scene};
+    }
+    const {target,scene}=pp.crew;
+    target.setSize(width,height);
+    renderer.setRenderTarget(target);renderer.clear(true,true,true);
+    renderer.render(i.scene,i.camera);
+    renderer.setRenderTarget(null);renderer.render(scene,pp.camera);
+  }
   // Use the resolved landscape color only. Keep depth, tactical picking,
   // the miniature layer, effects and the full-resolution HUD untouched.
   function landscapePass(i,pp){
@@ -1393,14 +1453,42 @@ globalThis.CoriumThree=(()=>{
     if(!pass){
       const material=new T.ShaderMaterial({
         depthTest:false,depthWrite:false,toneMapped:false,transparent:true,
-        uniforms:{art:{value:null},mixAmount:{value:0}},
+        uniforms:{art:{value:null},mixAmount:{value:0},
+          stage:{value:new T.Vector4()},keyLight:{value:new T.Vector4()},fillLight:{value:new T.Vector4()}},
         vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`uniform sampler2D art;
           uniform float mixAmount;
+          uniform vec4 stage,keyLight,fillLight;
+          vec3 pool(vec2 uv,vec4 source){
+            // A soft pool on the projected ground, plus a smaller contact bounce.
+            vec2 delta=(uv-source.xy)*vec2(1.,1.46)*stage.xy;
+            float r=dot(delta,delta);
+            return vec3(1.-smoothstep(.04,1.,r),max(0.,source.z)*max(0.,1.-r*5.5),source.w);
+          }
+          vec3 bounce(vec3 l){
+            vec3 color=l.z<-.5?vec3(.28,.79,.94):(l.z>1.5?vec3(1.,.18,.43):vec3(1.,.55,.17));
+            return l.y*l.y*color;
+          }
           void main(){
             // Nearest sample per 2x2 block, mixed over the original artwork.
             ivec2 p=ivec2(gl_FragCoord.xy)/2*2;
-            gl_FragColor=vec4(texelFetch(art,p,0).rgb,mixAmount);
+            vec3 tile=texelFetch(art,p,0).rgb;
+            if(stage.z<.002){
+              gl_FragColor=vec4(tile,mixAmount);
+              return;
+            }
+            ivec2 here=ivec2(gl_FragCoord.xy);
+            vec3 artColor=mix(texelFetch(art,here,0).rgb,tile,mixAmount);
+            vec2 uv=gl_FragCoord.xy/vec2(textureSize(art,0));
+            vec3 lead=pool(uv,keyLight),other=pool(uv,fillLight);
+            float focus=max(lead.x,other.x*.95);
+            float edge=smoothstep(.175,.64,length((uv-.5)*vec2(1.,.85)));
+            float cool=stage.z*(.27*(1.-focus)+edge*.11);
+            // Preserve material color and readable mine seats outside the fight.
+            artColor*=vec3(1.)-cool*vec3(1.08,.86,.56);
+            artColor+=vec3(.026,.02,.01)*focus*stage.z;
+            artColor+=max(bounce(lead),bounce(other))*.46;
+            gl_FragColor=vec4(artColor,1.0);
           }`
       });
       const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
@@ -1413,6 +1501,17 @@ globalThis.CoriumThree=(()=>{
     }
     // A 2x2 block covers more of the world on lower-density displays.
     pass.material.uniforms.mixAmount.value=.16*Math.min(2,i.ratio);
+    const uniforms=pass.material.uniforms;
+    const focus=i.e.reduced?null:globalThis.CoriumDirection?.frame(i.current);
+    const width=i.w,height=i.h,unit=Math.max(height*.36,Math.min(height*.59,158*i.e.scale));
+    uniforms.stage.value.set(width/unit,height/unit,focus?.energy||0,0);
+    function light(v,data){
+      if(!data){v.set(-10,-10,0,0);return}
+      const p=i.e.point(data.x,data.y);
+      v.set(p.x/width,1-(p.y-12*i.e.scale)/height,data.light,data.color);
+    }
+    light(uniforms.keyLight.value,focus?.lead);
+    light(uniforms.fillLight.value,focus?.second);
     i.renderer.copyFramebufferToTexture(pass.texture);
     i.renderer.render(pass.scene,pp.camera);
   }
@@ -1485,6 +1584,22 @@ globalThis.CoriumThree=(()=>{
     const original={background:scene.background,override:scene.overrideMaterial,target:r.getRenderTarget(),autoClear:r.autoClear,clear:r.getClearColor(new T.Color()),alpha:r.getClearAlpha(),visible:groups.map(g=>g.visible)};
     const visibility=(a,b,c,d)=>{[a,b,c,d].forEach((v,j)=>groups[j].visible=original.visible[j]&&v)};
     const hidden=[];
+    // Keep the ground shadows on the original terrain depth grid. Drawing a
+    // transparent shadow with a resampled depth produces horizontal stripes.
+    function crewVisibility(fine){
+      for(const group of i.actors.children){
+        if(!group.visible)continue;
+        if(!group.userData.trooper){
+          if(fine){hidden.push(group);group.visible=false}
+          continue;
+        }
+        for(const part of group.children){
+          if(!part.visible)continue;
+          const shadow=!!(part.isMesh&&part.material?.transparent&&!part.material.depthWrite);
+          if(shadow===fine){hidden.push(part);part.visible=false}
+        }
+      }
+    }
     function opaqueOnly(group){
       group.traverseVisible(o=>{
         if(o.isLine||o.isPoints||o.isSprite||o.isMesh&&(Array.isArray(o.material)?o.material:[o.material]).some(m=>!m||m.transparent||m.depthWrite===false||m.depthTest===false)){
@@ -1503,7 +1618,12 @@ globalThis.CoriumThree=(()=>{
       opaqueOnly(i.ground);opaqueOnly(i.props);scene.overrideMaterial=pp.depthOnly;
       r.render(scene,cam);restoreHidden();scene.overrideMaterial=original.override;
       visibility(false,false,true,false);
-      r.render(scene,cam);
+      // Leave low-resolution mode on the inexpensive shared pass.
+      const crewRatio=crewStyle.ratio(i.ratio);
+      const refine=crewRatio>1&&i.actors.children.some(o=>o.visible&&o.userData.trooper);
+      pp.crewRatio=refine?crewRatio:ratio;
+      if(refine)crewVisibility(false);
+      r.render(scene,cam);restoreHidden();
       const chosen=[...i.actorsByUnit.values()].find(row=>row.selected&&row.g.visible);
       pp.material.uniforms.selectionEnabled.value=chosen?1:0;pp.outlined=0;
       if(chosen||!pp.maskReady){
@@ -1520,6 +1640,10 @@ globalThis.CoriumThree=(()=>{
       // AlwaysDepth writes sampled miniature depth only where its alpha is
       // nonzero. Thus the following effects respect actor and terrain depth.
       r.render(pp.composite,pp.camera);
+      if(refine){
+        crewVisibility(true);
+        drawCrew(i,pp,w,h,crewRatio);restoreHidden();
+      }
       visibility(false,false,false,true);
       r.render(scene,cam);pp.frames++;
     }finally{
@@ -1529,6 +1653,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
+    p.crew?.target.dispose();p.crew?.material.dispose();
     p.landscape?.texture.dispose();p.landscape?.material.dispose();
     p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
@@ -1643,6 +1768,7 @@ globalThis.CoriumThree=(()=>{
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
     const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:miniatureStyle.bands,strength:miniatureStyle.strength,
+      trooperRatio:p.crewRatio,
       landscape:p.landscape?{block:2,strength:p.landscape.material.uniforms.mixAmount.value}:null,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){

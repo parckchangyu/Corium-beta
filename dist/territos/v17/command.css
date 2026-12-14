@@ -449,6 +449,10 @@ html.portrait-locked #outcomeLayer,html.portrait-locked #outcomeLayer::backdrop{
 #left .slotWrap{position:relative;width:max-content;line-height:0}
 #left .slotEffects{pointer-events:auto;grid-template-rows:repeat(2,19px)}
 #left .slotEffects button{display:grid;place-items:center;min-height:0;min-width:0;width:19px;height:19px;padding:0;border-radius:5px;background:#173c35;color:#b1fbd6;border:1px solid #77ac97}
+@media(max-height:560px) and (orientation:landscape){
+  #left .slotEffects{grid-template-rows:repeat(2,18px);row-gap:1px}
+  #left .slotEffects button{height:18px}
+}
 #left .slotEffects button.negative{background:#532c35;color:#ffbaaf;border-color:#c28080}
 #slotEffectInfo{position:fixed;z-index:25;max-width:min(235px,55vw);padding:8px 10px;border:1px solid #647e83;border-radius:5px;background:#122830;color:#e6f1ea;font:600 12px/1.5 system-ui}
 .bookTabs,.bookFilters,.skillLinks,.bookTrail{display:flex;align-items:center;flex-wrap:wrap;gap:6px}

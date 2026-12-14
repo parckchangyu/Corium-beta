@@ -6,6 +6,10 @@ const CaptainHUD=(()=>{
   function effects(u,out){
     if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
+    // The speed bonus is a faction passive, outside SeasonActives.current().
+    const inherited=u.faction==='monarch'?Succession.speed(u):0;
+    if(inherited>0)out.push({id:'succession',name:'계승',icon:'speed',
+      detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
     if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'crown',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
     if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:'crown',detail:'액션 시작 시 발동'});
@@ -101,9 +105,29 @@ const CaptainHUD=(()=>{
     if(selection?.mode==='ultimate')zone(CaptainOrders.wing(0,pointer.preview),false);
     for(const u of scene.captains)if(u.live&&!u.side&&u.ultimatePlan)zone(u.ultimatePlan.tiles,false);
     for(const strike of scene.wings){
-      zone(strike.tiles,true);
+      // The native renderer paints the armed tiles under actor silhouettes.
+      if(!globalThis.CoriumDirection)zone(strike.tiles,true);
       const p=e.gridPoint(strike.tiles[0].x,strike.tiles[0].y);
-      label(p.x,p.y-27*s,Math.max(0,strike.at-clock).toFixed(1)+'s','#ffe3bb');
+      // Keep the countdown beside the formation. Follow the same projected
+      // feet as the combat UI through zoom, rotation and terrain changes.
+      const feet=scene.captains.filter(u=>u.live).map(u=>e.point(u.x,u.y));
+      const side=p.x>W/2?-1:1;
+      const pads=[[side*47,9],[-side*47,9],[0,28],[side*64,-14],[-side*64,-14],[0,-78]];
+      let best=null;
+      for(const [dx,dy] of pads){
+        const x=p.x+dx*s,y=p.y+dy*s;
+        const bad=feet.reduce((n,v)=>n+Number(Math.abs(v.x-x)<20+18*s&&y>v.y-75*s&&y<v.y+7*s),0);
+        const edge=x<30||y<52||x>W-30||y>H-23;
+        const penalty=bad*10+(edge?80:0)+Math.hypot(dx,dy)/100;
+        if(!best||best.penalty>penalty)best={x,y,penalty};
+      }
+      const left=Math.max(0,strike.at-clock),k=1-Math.min(1,left/2);
+      const x=best.x,y=best.y;
+      g.save();
+      g.strokeStyle=left<.5?'#ffc591':'#ffe4c8';g.lineWidth=2;
+      g.beginPath();g.moveTo(x-13,y+8);g.lineTo(x-13+26*k,y+8);g.stroke();
+      label(x,y,left.toFixed(1)+'s','#ffe3bb');
+      g.restore();
     }
     for(const cue of scene.ultimateCues){
       const age=clock-cue.at,p=e.point(cue.x,cue.y),color=cue.side?'#ffb49b':'#ccffac';

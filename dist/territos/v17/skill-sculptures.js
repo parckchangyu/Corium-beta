@@ -193,6 +193,21 @@ function union(B,key){
         box([s*.202,.124,-.029],[.048,.039,.088],azure,[.41,0,-s*.58]);
       }
     }
+  }else if(key==='warningCell'){
+    // One square on the ground. The outer gold corners stay visible when
+    // a standing unit hides the middle of the warning.
+    B.quad([-.466,0,-.466],[.466,0,-.466],[.466,0,.466],[-.466,0,.466],0xf13e20);
+    for(const s of both){
+      box([s*.456,.004,0],[.029,.006,.92],0xff8054);
+      box([0,.004,s*.456],[.92,.006,.029],0xff8054);
+    }
+  }else if(key==='warningCorners'){
+    for(const x of both)for(const z of both){
+      for(const [offset,hue,y] of [[.051,0x752215,0],[.025,0xffda96,.013]]){
+        box([x*.351,y,z*.431],[.213,.009,offset],hue);
+        box([x*.431,y,z*.351],[offset,.009,.213],hue);
+      }
+    }
   }else if(key==='reticle'){
     for(const s of both){
       box([s*.066,0,-.013],[.14,.034,.034],ink,[0,s*.21,0]);

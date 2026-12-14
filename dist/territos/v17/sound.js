@@ -617,7 +617,20 @@ const FieldMusic=(()=>{
     if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*phaseWeight*duckWeight*weight)),slot.id);
   }
   function refreshLevels(){for(const slot of slots)gain(slot,slot.weight);tensionGain()}
-  function tensionGain(){if(tension?.id!=null)tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity),tension.id)}
+  function tensionGain(){
+    if(tension?.id==null)return;
+    const focus=globalThis.CoriumDirection?.frame(phaseMatch);
+    // Let the low pulse build before a collision, clear the impact transient,
+    // and bring it back under the decay. Never bypass music volume or ducking.
+    const pressure=focus?(.77+.65*focus.heat+.19*focus.incoming)*(1-.62*focus.peak):1;
+    tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity*pressure),tension.id);
+  }
+  let lastPressure=-Infinity;
+  function followAction(scene,time){
+    if(!tension||!enabled||!awake||scene!==phaseMatch||phase!=='action'||scene.pause)return;
+    if(time>=lastPressure&&time-lastPressure<.03)return;
+    lastPressure=time;tensionGain();
+  }
   function releaseTension(){const old=tension;tension=null;old?.howl?.unload()}
   // A first-party non-metrical percussion/bass texture. Irregular accents avoid
   // imposing a second tempo or key on the user's original mixed-down music.
@@ -785,7 +798,7 @@ const FieldMusic=(()=>{
     update();
   }
   function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,intensity,tension:tension?{scene:tension.scene,playing:tension.id!=null&&tension.howl.playing(tension.id)}:null,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
-  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,status};
+  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,followAction,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
 function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.interrupt()}

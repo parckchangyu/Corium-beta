@@ -63,13 +63,13 @@ export function createSkillObjects(T,group){
       m=new T.InstancedMesh(geometry,material,256);
       m.renderOrder=name==='ash'||name==='veil'?3:4;
     }else if(!m){
-      const opacity=({vapor:.49,shadow:.26,shell:.23,dust:.46,soot:.75,feather:.76})[name]??1;
+      const opacity=({warningCell:.54,vapor:.49,shadow:.26,shell:.23,dust:.46,soot:.75,feather:.76})[name]??1;
       const finish=name==='cinderChip'?null:['leafChip','heart','root','earth','bud','petal','sprig'].includes(name)?'wood':
         name==='plasma'?'plasma':['flare','fire','jet'].includes(name)?'fire':['stone','rock','dust','soot','slab'].includes(name)?'rock':
-        ['exhaust','vapor','sigil','rosette','shadow','reticle','shell','rib','feather'].includes(name)?null:'metal';
+        ['exhaust','vapor','sigil','rosette','shadow','warningCell','warningCorners','reticle','shell','rib','feather'].includes(name)?null:'metal';
       if(finish&&!maps.has(finish))maps.set(finish,surface(T,finish));
       const props={map:maps.get(finish)??null,vertexColors:true,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1};
-      const lit=['cinderChip','exhaust','sigil','rosette','shadow','flare','plasma','jet','fire','rib','feather','shell','reticle'].includes(name);
+      const lit=['cinderChip','exhaust','sigil','rosette','shadow','flare','plasma','jet','fire','rib','feather','shell','warningCell','warningCorners','reticle'].includes(name);
       const material=lit?new T.MeshBasicMaterial({...props,toneMapped:false}):
         new T.MeshStandardMaterial({...props,flatShading:true,roughness:.69,metalness:.12});
       material.forceSinglePass=true;
@@ -89,6 +89,17 @@ export function createSkillObjects(T,group){
     clearArrivals(){returns.clear()},
     draw(state,time,paint,actors){
       for(const m of meshes.values())m.count=0;
+      // Depth-test the entire warning against the terrain, bodies and mines.
+      // One slow contraction marks the final approach. No periodic flashing.
+      for(const strike of state.wings||[]){
+        const left=strike.at-time;
+        if(left<=0||left>2.001)continue;
+        const r=paint.reduced?1:.50+.56*Math.min(1,left/.94);
+        for(const p of strike.tiles){
+          put('warningCell',paint.point(p.x,p.y,.024),1);
+          put('warningCorners',paint.point(p.x,p.y,.046),r);
+        }
+      }
       drawImpacts(state,time,paint,put,actors);
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);

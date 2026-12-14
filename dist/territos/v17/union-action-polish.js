@@ -842,6 +842,16 @@ function beat(keys,t){
  return keys.at(-1)[1];
 }
 export function motionMemory(){return {lastStrike:null,index:-1,time:null}}
+// Hold only the attacking rig at its contact pose. The battle, target,
+// commands and nearby actors keep running on their own clocks.
+export function attackBeat(index,elapsed,span,critical,weight=1){
+ const n=index&3;
+ const stop=Math.min(span*.23,(critical?.061:[.027,.014,.033,.045][n])*clamp(weight,.82,1.15));
+ const q=clamp((elapsed-stop)/Math.max(.001,span-stop));
+ const release=critical?.44:[.36,.27,.47,.42][n];
+ // The quick second release and delayed third follow-through read as a phrase.
+ return q<release?.54*(q/release):.54+.46*(q-release)/(1-release);
+}
 export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
  const c=ROSTER_MOTION[id];if(!c)return null;
  const rewind=memory.time!==null&&now<memory.time-1e-7;
@@ -865,13 +875,15 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
  if(!options.terminal&&['idle','guard','attack'].includes(name)&&wa>=0&&wa<wd){
    step=(memory.index+1)%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
-   bodyTime=clamp(wa/wd);
+   const anticipation=clamp(wa/wd);
+   const gather=[.47,.31,.57,.64][step%4];
+   bodyTime=anticipation<gather?.69*smooth(anticipation/gather):.69+.31*smooth((anticipation-gather)/(1-gather));
    const q=smooth(bodyTime),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.84*q;
    set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
    set('pelvis',-v[0]*.13*q,-v[1]*.18*q);weight=.83;blend=.075;
  }else if(name==='attack'||name==='critical'){
    variant=c.variants[idx];const critical=name==='critical',k=critical?1.23:1;
-   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22)),q=clamp(elapsed/span);
+   const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22)),q=attackBeat(step,elapsed,span,critical,c.weight);
    // Contact pose starts at the real impact timestamp. Subsequent hits
    // restart the next authored variant instead of inventing a new strike.
    bodyTime=q;

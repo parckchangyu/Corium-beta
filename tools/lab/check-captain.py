@@ -89,6 +89,46 @@ with sync_playwright() as pw:
         assert page.locator('.commandActions button').count()==9
         assert page.evaluate("""()=>[...document.querySelectorAll('.eliteDock button')].every(b=>{
           const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.1&&r.top>=0&&r.bottom<=innerHeight+.1})""")
+    # Run the real effects. A passive speed bonus is not an activeEffects entry.
+    page.evaluate("""()=>{
+      hidePanels();state.pause=false;state.elapsed=13;state.phase='action';state.time=1;state.round=10;
+      state.teams=['monarch','union'];state.site=[0,2];state.voyages=[null,null];state.ready=[false,false];
+      state.obstacles=[];state.captains=[];state.troops=[];state.fallen=[];state.damageCues.clear();
+      state.squadIds=[['M01','M04','M14'],['U05']];CaptainOrders.init();state.tacticalStats=null;
+      const a=makeCaptain('M01',0,3,4),b=makeCaptain('M04',0,4,3),c=makeCaptain('M14',0,4,5),d=makeCaptain('U05',1,3,3);
+      state.captains=[a,b,c,d];
+      if(!CaptainOrders.issue(a))throw Error('M00.EXE');
+      Succession.enter(a,2);
+      SeasonActives.entries.get('FM01').rule.apply(b,{x:4,y:4},[]);
+      c.y=4;Succession.enter(c,0);
+      for(const [k,src,to] of [['SM01',b,a],['C05',d,a],['FU01',d,a],['FU02',c,c],['C08',b,b]])
+        SeasonActives.entries.get(k).rule.apply(src,to,[]);
+      b.suppressedRound=state.round+1;
+      state.pause=true;updateHUD();
+    }""")
+    row=page.locator('#left .slotWrap').first
+    assert row.locator('button.positive').count()==4
+    assert row.locator('button.negative').count()==2
+    assert page.locator('#left [data-condition=suppression].negative').count()==1
+    assert page.locator('#left [data-condition=succession]').count()==2
+    assert page.evaluate("""()=>{const boxes=[...document.querySelectorAll('#left [data-condition]')].map(n=>n.getBoundingClientRect());
+      return boxes.every((r,i)=>boxes.every((q,j)=>i===j||r.bottom<=q.top||r.top>=q.bottom||r.right<=q.left||r.left>=q.right))}""")
+    row.locator('[data-condition=succession]').tap()
+    tip=page.locator('#slotEffectInfo')
+    assert '속도 +10' in tip.inner_text()
+    assert tip.bounding_box()['x'] >= row.locator('.slotEffects').evaluate('el=>el.getBoundingClientRect().right')
+    page.evaluate("""()=>{const [a,b]=state.captains;Succession.mark(b,a,0);Succession.enter(a,0);updateSlots()}""")
+    assert '속도 +20' in tip.inner_text()
+    assert row.locator('[data-condition=succession]').count()==1
+    shot('monarch-effects')
+    page.evaluate("state.phase='command';state.elapsed+=8;state.round++;CaptainOrders.newRound();updateHUD()")
+    assert tip.count()==0
+    assert page.locator('#left [data-condition=succession]').count()==0
+    assert row.locator('[data-condition]').count()==1
+    assert '2R' in row.locator('[data-condition=reign]').get_attribute('aria-label')
+    page.evaluate("state.round+=2;CaptainOrders.newRound();updateSlots()")
+    assert page.locator('#left [data-condition]').count()==0
+    print('PASS · Monarch speed change, mixed conditions, touch, expiry',flush=True)
     page.evaluate("hidePanels();state.pause=true;showMenu('elites')")
     for faction in ['union','black_comet','astra','monarch']:
         page.locator(f'[data-house-tab="{faction}"]').tap()

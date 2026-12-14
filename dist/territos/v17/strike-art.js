@@ -97,6 +97,22 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon,spark,pulse,particle
  const seg=(p,q,w,col=accent,alpha=fade)=>ribbon(f=>p.clone().lerp(q,f),w,col,alpha);
  const wave=f=>Math.sin(Math.PI*f),out=1-(1-t)**3;
  const thick=.088*scale*(1-.64*t);
+ // After the contact beat the wake clears in the actual direction of the
+ // exchange. Use long streaks only on a major hit or a braced deflection.
+ const block=sh.result==='intercept';
+ if((block||heavy)&&t<.93){
+   const u=clamp(t/.93),fan=heavy?4:3;
+   const heat=heavy?0xff61ad:0x86deff;
+   for(let j=0;j<fan;j++){
+     const side=(j%2?1:-1)*flip,v=clamp((u-j*.024)*1.08);
+     if(v<=0||v>=1)continue;
+     const path=q=>offset(b,(block?-.44:.60)*q,
+       side*(.25+.095*j)*q,.07+(.32+.084*(j%3))*4*q*(1-q)-.42*q*q);
+     const head=path(v),bias=Math.min(v,.29*(1-v)+.025);
+     ribbon(x=>path(v-(1-x)*bias),.025+.018*(1-v),heat,.88*(1-v*v));
+     if(j<2)spark(head,heat,.045*(1-v),.85*(1-v*v));
+   }
+ }
  // A very brief compression, followed by separating streaks. One event.
  if(!receipts&&t<.33){
    const bright=(1-t/.33)**2*(sh.result==='graze'?.53:1);
