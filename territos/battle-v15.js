@@ -9,7 +9,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const COMMAND_PLAYBACK=16, SKILL_RESPONSE_SECONDS=3;
-const CFG={command:30,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -52,7 +52,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:30,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];
@@ -64,6 +64,7 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   }
   const hull=state.economy.carrierHP??1600;
   state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];state.hullImpacts=[[],[]];state.hullLossRemainder=[0,0];state.hullOreLost=[0,0];
+  state.mineFaces=mineWorkTiles(state.mines,stage);
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy,state.obstacles);
   RegionEnvironment.begin();
   // Select one nearest reachable mining route per side after the actual
@@ -97,6 +98,28 @@ function statsFor(id){let u=unitById(id);return {...u}}function makeCaptain(id,s
   $('main').classList.add('hide');selection=null;drawer=false;hidePanels();cam=defaultBattleCamera();$('readyBtn').disabled=false;audio('deploy');updateHUD();}
 function makeStage(n){return seasonMap(n)}
 function shuffle(a,random=Math.random){for(let i=a.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}function draw(side){let hand=side===0?state.hand:state.enemyHand,lib=side===0?state.library:state.enemyLibrary;if(hand.length<3&&lib.length)hand.push(lib.shift())};
+// Fixed world directions, independent of the camera, carrier berth and player.
+// Each entry specifies the large mine's axis and the two small mine faces.
+function mineWorkTiles(mines,stageId){
+  const pattern=[
+    'HNS','HNS','VEW','VNS','VNS',
+    'VNS','VNS','VNS','VNS','VNS',
+    'HNS','VWE','HEW','VNS','VNS',
+    'HEW','HEW','VNS','HNS','HEW'
+  ][stageId-1]||'HNS';
+  const offsets={N:[0,-1],S:[0,1],W:[-1,0],E:[1,0]};
+  return mines.map(([x,y],i)=>{
+    const dirs=i===0?(pattern[0]==='H'?'WE':'NS'):pattern[i];
+    return [...dirs].map(d=>({x:x+offsets[d][0],y:y+offsets[d][1]}));
+  });
+}
+function mineLoad(match,side,index){
+  const capacity=match.mineFaces[index].length;
+  const assigned=match.troops.reduce((n,t)=>n+Number(t.hp>0&&t.side===side&&t.mine===index&&match.mineSelection[side][index]),0);
+  const excess=Math.max(0,assigned-capacity);
+  const factor=1/(1+excess*match.economy.mineCrowdingPercent/100);
+  return {assigned,capacity,factor,loss:Math.round(100*(1-factor))};
+}
 function activeTroops(side){return state.troops.filter(t=>t.side===side&&t.hp>0)}
 // Keep miners already at work whenever the new quotas allow it. Returning haulers
 // reserve their next mine here and still finish their current delivery.
@@ -104,7 +127,7 @@ function distributeTroopers(side){
   const crew=activeTroops(side);
   const open=state.mines.map((_,i)=>i).filter(i=>state.mineSelection[side][i]);
   if(!open.length){
-    for(const t of crew){t.mine=null;if(t.mode==='mining'){t.mode='to';t.progress=0}}
+    for(const t of crew){t.mine=null;t.face=null;t.queuedAt=null;if(t.mode==='mining'){t.mode='to';t.progress=0}}
     return;
   }
   const groups=new Map(open.map(i=>[i,[]])),pending=[];
@@ -125,18 +148,19 @@ function distributeTroopers(side){
   pending.sort((a,b)=>a.serial-b.serial);
   for(const t of pending){
     const nearest=vacancies.reduce((best,i)=>{
-      const [x,y]=state.mines[i],[bx,by]=state.mines[best];
-      return dist(t,{x,y})<dist(t,{x:bx,y:by})?i:best;
+      const steps=k=>oreDistance('access'+k,state.mineFaces[k])[cellKey(t)];
+      const a=steps(i),b=steps(best);
+      return a>=0&&(b<0||a<b)?i:best;
     });
-    vacancies.splice(vacancies.indexOf(nearest),1);t.mine=nearest;
+    vacancies.splice(vacancies.indexOf(nearest),1);t.mine=nearest;t.face=null;t.queuedAt=null;
     if(t.mode==='mining'){t.progress=0;t.mode='to'}
   }
 }
 function mineDistancesFromDock(side){
   const distance=buildOreDistances(border(state.site[side]));
-  return state.mines.map(([x,y])=>{
+  return state.mines.map((_,i)=>{
     let best=Infinity;
-    for(const p of neighbors(x,y)){
+    for(const p of state.mineFaces[i]){
       if(!valid(p.x,p.y))continue;
       const steps=distance[cellKey(p)];
       if(steps>=0)best=Math.min(best,steps);
@@ -470,7 +494,8 @@ function orderEliteAI(cp,interdict=false){
   const mine=state.mines[state.environment.current??((cp.id.charCodeAt(0)+FactionRegistry.index(cp.id)+1+state.round)%state.mines.length)];
   const raid=cp.side===1&&state.round>=3&&undefendedCampaignDock();
   const dock=raid?oreDistance('raid'+state.site[0],border(state.site[0])):null;
-  const mineDistance=oreDistance('mine'+state.mines.indexOf(mine),neighbors(...mine));
+  const faces=state.mineFaces[state.mines.indexOf(mine)]||[];
+  const mineDistance=oreDistance('access'+state.mines.indexOf(mine),faces);
   const partners=state.captains.filter(u=>u.live&&u!==cp&&u.side===cp.side);
   const crowds=new Map([...opponents,...miners].map(u=>[u,[...opponents,...miners].filter(t=>t!==u&&attackDistance(t,u)<=1).length]));
   function roleValue(foe){
@@ -537,7 +562,7 @@ function orderEliteAI(cp,interdict=false){
       if(rock){attack={kind:'rock',to:tilePosition(rock)};score+=2}
     }
     if(!attack){
-      const face=neighbors(...mine).filter(v=>basicAttackInRange(at,v,range)&&lineOfSight(at,v)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
+      const face=faces.filter(v=>basicAttackInRange(at,v,range)&&lineOfSight(at,v)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(face)attack={kind:'suppress',to:face};
     }
     if(score>best){best=score;chosen={path,attack}}
@@ -615,9 +640,10 @@ function AIplan(side=1,interdict=false) {
   // Once the opening is over, a commander can prefer an uncontested loading face
   // using the same route switches as the player. Never cancel all three routes.
   if(state.round>=4&&state.round%4===0&&(!assisted||!surveyExpedition&&level>=4||surveyExpedition&&level>=7&&state.round%12===0)){
-    const risk=state.mines.map(([x,y])=>{
-      const mine={x,y};let score=0;
-      for(const e of state.captains)if(e.live&&e.side!==side)score+=Math.max(0,3-attackDistance(e,mine));
+    const risk=state.mines.map((_,index)=>{
+      const faces=state.mineFaces[index];
+      let score=0;
+      for(const e of state.captains)if(e.live&&e.side!==side)score+=Math.max(0,3-Math.min(...faces.map(p=>attackDistance(e,p))));
       return score;
     });
     const safest=Math.min(...risk);
@@ -953,7 +979,7 @@ function damageCarrier(source,side,power){
   if(impacts.length>=16)impacts.shift();
   impacts.push(hit);
 }
-function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;SeasonActives.expireRoundZones();RegionEnvironment.begin();state.phase='command';state.left=30;state.ready=[false,false];state.carrierOrder=[null,null];draw(0);draw(1);for(let cp of state.captains){cp.suppressionActive=cp.suppressedRound===state.round?state.round:null;cp.commands=[];cp.commandComplete=false;cp.skillTargets={};cp.exchangeLeader=null;cp.actionAt=null;cp.actionIndex=0;cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;cp.guardFocus=null;cp.route=[];cp.holdOrdered=false;cp.walkIndex=0;cp.moving=false}if(typeof focusPendingElite==='function')focusPendingElite(true);else phasePanels();updateHUD()}
+function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;SeasonActives.expireRoundZones();RegionEnvironment.begin();state.phase='command';state.left=CFG.command;state.ready=[false,false];state.carrierOrder=[null,null];draw(0);draw(1);for(let cp of state.captains){cp.suppressionActive=cp.suppressedRound===state.round?state.round:null;cp.commands=[];cp.commandComplete=false;cp.skillTargets={};cp.exchangeLeader=null;cp.actionAt=null;cp.actionIndex=0;cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;cp.guardFocus=null;cp.route=[];cp.holdOrdered=false;cp.walkIndex=0;cp.moving=false}if(typeof focusPendingElite==='function')focusPendingElite(true);else phasePanels();updateHUD()}
 function end(){
   if(state.winner!==null)return;
   const [home,away]=state.corium,reached=Math.max(home,away)>=CFG.goal;
@@ -1012,12 +1038,56 @@ function damageTrooper(t,amount){
   if(!t.foreman&&t.hp>0&&!baseImmune(t))t.hp=Math.max(0,t.hp-amount);
 }
 const DELIVERY_CUE_SECONDS=.9;
+// Only the marked cell grants a harvesting lease. Passing through it never
+// earns ore. A worker releases the cell on pickup, death, reroute or eviction.
+function miningCellAt(t){
+  const mine=state.mines[t.mine];
+  if(!mine||Math.abs(mine[0]-t.x)+Math.abs(mine[1]-t.y)!==1)return null;
+  return state.mineFaces?.[t.mine]?.find(p=>p.x===t.x&&p.y===t.y&&valid(p.x,p.y));
+}
+function miningBlocked(t,p){
+  return state.captains.some(u=>u.live&&u.side!==t.side&&u.x===p.x&&u.y===p.y);
+}
+function miningHolder(t,p){
+  return state.troops.find(u=>u!==t&&u.hp>0&&u.mine===t.mine&&u.mode==='mining'&&u.x===p.x&&u.y===p.y);
+}
 function countMineWorkers(){
   const counts=state.mineWorkers;counts.fill(0);
-  for(const t of state.troops)if(t.hp>0&&t.mode==='mining'&&state.mineSelection[t.side][t.mine])counts[t.mine]++;
+  for(const t of state.troops)if(t.hp>0&&t.mode==='mining'&&state.mineSelection[t.side][t.mine]&&miningCellAt(t))counts[t.mine]++;
   return counts;
 }
-function troopStep(t,dt,eliteHits,hits,workers){
+function mineDestination(t){
+  const cells=state.mineFaces[t.mine]||[];
+  if(cells.length<2)return cells[0];
+  // Split a convoy across the two faces. Stay committed until a hostile elite,
+  // a wall or a different route makes that choice unusable.
+  let best=null,score=Infinity;
+  for(const p of cells){
+    if(!valid(p.x,p.y)||miningBlocked(t,p))continue;
+    const key=cellKey(p),distance=oreDistance('face'+key,[p])[cellKey(t)];
+    if(distance<0)continue;
+    if(t.face===key||distance===0)return p;
+    const ahead=state.troops.filter(u=>u!==t&&u.hp>0&&u.mine===t.mine&&u.mode!=='back'&&u.face===key).length;
+    const cost=distance+ahead*4;
+    if(cost<score){score=cost;best=p}
+  }
+  return best;
+}
+function waitingForWork(t,next){
+  if(t.face!==cellKey(next))return false;
+  t.queuedAt??=state.elapsed;
+  // Queue on the approach. Earlier arrivals keep their place even if a
+  // returning worker has a lower serial or resolves earlier in the tick.
+  return state.troops.some(u=>{
+    if(u===t||u.hp<=0||u.mine!==t.mine||u.mode==='back')return false;
+    // A displaced foreman cannot pin the new owner's crew underneath an
+    // occupying elite. It stays unarmed and waits for the route to reopen.
+    if(u.x===next.x&&u.y===next.y)return !miningBlocked(u,next);
+    if(u.face!==t.face||u.queuedAt==null||dist(u,next)!==1||u.side!==t.side)return false;
+    return u.queuedAt<t.queuedAt||u.queuedAt===t.queuedAt&&u.serial<t.serial;
+  });
+}
+function troopStep(t,dt,eliteHits,hits){
   if(t.hp<=0)return;
   t.workRate=0;
   const docks=border(state.site[t.side]),routes=state.mineSelection[t.side];
@@ -1026,15 +1096,17 @@ function troopStep(t,dt,eliteHits,hits,workers){
     distributeTroopers(t.side);
     if(t.mine==null)return;
   }
-  const mine=state.mines[t.mine],pan=t;
+  const pan=t;
   if(t.mode==='mining'){
+    if(!miningCellAt(t)||miningBlocked(t,t)||miningHolder(t,t)){
+      t.mode='to';t.progress=0;t.face=null;delete t.chippedAt;return;
+    }
     const attacker=!t.foreman&&state.troops.find(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e));
     if(attacker){troopAttack(t,attacker,hits);return}
     // Enemy elites never interrupt mining by mere proximity.
     const old=t.progress;
-    const others=Math.max(0,(workers||countMineWorkers())[t.mine]-1);
-    const timeFactor=1+others*state.economy.mineCrowdingPercent/100;
-    t.workRate=(1+state.upgrades[t.side][1]*.12)*(state.environment.kind==='vein'&&t.mine===state.environment.current?state.environment.rules.multiplier:1)/timeFactor;
+    const efficiency=mineLoad(state,t.side,t.mine).factor;
+    t.workRate=(1+state.upgrades[t.side][1]*.12)*(state.environment.kind==='vein'&&t.mine===state.environment.current?state.environment.rules.multiplier:1)*efficiency;
     t.progress+=dt*t.workRate;
     const contact=CombatArt.miningContactPhase;
     if(Math.floor(CombatArt.miningCycles(t.progress,t.variant)-contact)>Math.floor(CombatArt.miningCycles(old,t.variant)-contact)){
@@ -1042,7 +1114,7 @@ function troopStep(t,dt,eliteHits,hits,workers){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
+      t.carry=coriumMineYield(t.mine);t.cargoOrigin=t.mine;t.face=null;t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
     }
     return;
@@ -1053,8 +1125,14 @@ function troopStep(t,dt,eliteHits,hits,workers){
   if(t.move<speed)return;
   t.move-=speed;
   const returning=t.mode==='back';
-  const goals=returning?docks:neighbors(...mine);
-  const distances=t.foreman?foremanDistances(t,goals):oreDistance(returning?'dock'+state.site[t.side]:'mine'+t.mine,goals);
+  const access=returning?null:mineDestination(t);
+  if(!returning){
+    if(!access){t.face=null;t.queuedAt=null;return}
+    if(t.face!==cellKey(access))t.queuedAt=null;
+    t.face=cellKey(access);
+  }
+  const goals=returning?docks:[access];
+  const distances=t.foreman?foremanDistances(t,goals):oreDistance(returning?'dock'+state.site[t.side]:'face'+t.face,goals);
   const current=distances[t.y*8+t.x];
   if(current===0){
     if(returning){
@@ -1069,7 +1147,9 @@ function troopStep(t,dt,eliteHits,hits,workers){
         audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
       }
       t.carry=0;t.mode='to';t.progress=0;
-    }else t.mode='mining';
+    }else if(miningCellAt(t)&&!miningBlocked(t,t)&&!miningHolder(t,t)){
+      t.mode='mining';t.progress=0;
+    }
     return;
   }
   if(current<1)return;
@@ -1090,6 +1170,10 @@ function troopStep(t,dt,eliteHits,hits,workers){
       if(!next)return;
     }
   }
+  // Queue beside the work tile, not on top of its worker. Normal contact
+  // combat has already been attempted above. Returning haulers always pass.
+  if(access&&waitingForWork(t,next))return;
+  t.queuedAt=null;
   if(t.carry>0&&!t.haulStarted){t.haulStarted=true;audio('haul',pan)}
   t.stepDuration=speed;t.stepAt=state.elapsed;t.ix=t.x;t.iy=t.y;t.x=next.x;t.y=next.y;t.hit=.12;
   if(t.foreman&&!t.carry)queueMotionCue(speed*.50,'step',t,t.side);
@@ -1627,8 +1711,8 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
   for(const u of [...state.captains,...state.troops]){
     const bind=SeasonActives.current(u,'bind');if(bind&&targetAlive(u))SeasonActives.row(bind).controlSeconds+=dt;
   }
-  const workers=countMineWorkers();
-  for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits,workers);
+  for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);
+  countMineWorkers();
   resolveTrooperHits(eliteHits,hits);settleHits(hits);if(state.winner!==null)return;
   if(state.deliveryCues.length&&state.elapsed-state.deliveryCues[0].at>=DELIVERY_CUE_SECONDS){
     state.deliveryCues=state.deliveryCues.filter(c=>state.elapsed-c.at<DELIVERY_CUE_SECONDS);
@@ -1642,7 +1726,7 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
   if(state.carrierHP.some(hp=>hp<=0)||state.corium.some(v=>v>=CFG.goal)){end();return}
   resolveQueuedWithdrawals();
   if(state.phase==='command'){
-    if(state.left<26&&!state.ready[1])AIplan();
+    if(state.left<CFG.command-4&&!state.ready[1])AIplan();
     if(state.left<=1e-8)phaseAction();
     else if(state.ready[0]&&state.ready[1]&&!state.settlingCommand){
       state.settlingCommand=true;
