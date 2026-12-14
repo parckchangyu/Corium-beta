@@ -1,7 +1,7 @@
 {
-  "source": "08d597235313519d323ebc9e0e0358d53fcb14f4",
+  "source": "db158da76518224440e3819e8c87ed37bc3c07cc",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.409",
+  "version": "1.411",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -209,9 +209,9 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "40s command simulated at 16x after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
+  "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
   "balanceRevision": "e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4",
-  "art": "80 elites and 3 faction crews, 1079 clips. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; finer pixel actor/carrier layer and outline-only selection",
+  "art": "80 elites and 3 faction crews, 1079 clips. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [
     "U01",
     "B08",

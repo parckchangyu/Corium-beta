@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id); const c=$('stage');
 const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
-const COMMAND_PLAYBACK=16, SKILL_RESPONSE_SECONDS=3;
+const SKILL_RESPONSE_SECONDS=3;
 const CFG={command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3,redeployRate:.30}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
@@ -1870,8 +1870,9 @@ function advanceMotionCues(){
   }
   if(state.boarders.length)state.boarders=state.boarders.filter(u=>state.elapsed-u.boardAt<1.04);
 }
-// A headless caller can finish settlement in one call. The live player
-// limits work per frame. No extra step may spill into the next phase.
+// Both sides ready: settle the remaining command time in this tick. Keep
+// fixed steps for mining, movement, hits and wins. Stop before action time.
+// A smaller limit is available to the simulation replay tests.
 function tick(dt,limit=CFG.command/BATTLE_STEP){
   if(!state||state.pause||state.winner!==null||!(dt>0))return;
   battleStep(dt);
@@ -1919,7 +1920,6 @@ settleHits(hits);if(state.winner!==null)return;
     else if(state.ready[0]&&state.ready[1]&&!state.settlingCommand){
       state.settlingCommand=true;
       if(drawer||popup==='carrier'||selection?.mode)hidePanels();
-      updateHUD();
     }
   }else if(state.phase==='action'&&(state.time+1e-8>=(state.actionDeadline??CFG.actionSafety)||!eliteActionsPending())){
     for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);
@@ -1936,7 +1936,7 @@ settleHits(hits);if(state.winner!==null)return;
   }
   for(let p of particles)p.life-=dt;particles=particles.filter(p=>p.life>0);
   for(let sh of shots)sh.life-=dt;shots=shots.filter(sh=>sh.life>0);
-  updateHUD()
+  if(!state.settlingCommand)updateHUD()
 }
 // Normal quality uses a denser world backing buffer on Retina phones.
 // Low quality remains a deliberately inexpensive 1x render surface.
@@ -2018,7 +2018,7 @@ function frame(now) {
     frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
-      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP,COMMAND_PLAYBACK);
+      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
       globalThis.PresentationBridge?.sync(state,stage);
       if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
       if(state.winner!==null){frameRemainder=0;break}
@@ -2109,13 +2109,74 @@ function handleTap(x,y) {
 function showMenu(which){menu=which;$('main').classList.remove('hide');renderMenu()}
 if(!globalThis.CORIUM_SKILL_PREVIEW){
 let down=null;
+// The field owns each touch through pointer capture. After a second finger
+// joins, neither release can fall through to a tap or a targeted skill.
+const fingers=new Map();
+let gesture=null;
+function clearFieldContact(){
+  down=null;pointer.active=false;pointer.preview=null;
+}
+function cancelFieldGesture(){
+  fingers.clear();gesture=null;clearFieldContact();
+}
+function fieldGesture(e){
+  if(e.pointerType!=='touch')return false;
+  const id=e.pointerId;
+  if(e.type==='pointerup'||e.type==='pointercancel'||e.type==='lostpointercapture'){
+    const captured=!!gesture;
+    fingers.delete(id);
+    if(captured)clearFieldContact();
+    if(!fingers.size)gesture=null;
+    else if(captured)gesture.blocked=true;
+    return captured;
+  }
+  if(e.type==='pointerdown'){
+    fingers.set(id,e);
+    if(fingers.size<2)return false;
+    clearFieldContact();
+    if(gesture||fingers.size>2){gesture={blocked:true};return true}
+  }else{
+    if(!fingers.has(id))return !!gesture;
+    fingers.set(id,e);
+  }
+  if(gesture?.blocked||fingers.size!==2)return !!gesture;
+  const [a,b]=fingers.values(),x=b.clientX-a.clientX,y=b.clientY-a.clientY;
+  const gap=Math.hypot(x,y),angle=Math.atan2(y,x);
+  if(!gesture){
+    gesture={view:cam,gap,zoom:currentZoom(),angle,twist:0,orbit:cam.orbit||0};
+    return true;
+  }
+  if(gesture.view!==cam)return true;
+  // A very small gap has no stable direction. Re-anchor when separated.
+  if(gap<12||gesture.gap<12){
+    Object.assign(gesture,{gap,angle,zoom:currentZoom(),twist:0,orbit:cam.orbit||0});
+    return true;
+  }
+  const delta=angle-gesture.angle;
+  gesture.angle=angle;
+  gesture.twist+=Math.atan2(Math.sin(delta),Math.cos(delta));
+  // Small, independent thresholds absorb finger jitter without locking either axis.
+  if(Math.abs(gap-gesture.gap)>3)gesture.zooming=true;
+  if(Math.abs(gesture.twist)>.05)gesture.turning=true;
+  if(gesture.zooming)setZoom(gesture.zoom*gap/gesture.gap);
+  if(gesture.turning)cam.orbit=(gesture.orbit-gesture.twist/(Math.PI/2))%4;
+  return true;
+}
+c.addEventListener('lostpointercapture',e=>{
+  if(fingers.has(e.pointerId)){fieldGesture(e);clearFieldContact()}
+});
+globalThis.window?.addEventListener?.('blur',cancelFieldGesture);
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancelFieldGesture()});
+
 c.addEventListener('pointerdown',e=>{
   c.setPointerCapture(e.pointerId);
+  if(fieldGesture(e))return;
   const aim=['move','skill'].includes(selection?.mode)?selection:null;
   if(aim)pointer.preview=localPoint(e.offsetX,e.offsetY);
   down={x:e.offsetX,y:e.offsetY,cx:cam.dx,cy:cam.dy,aim,moved:false};pointer.active=true;
 });
 c.addEventListener('pointermove',e=>{
+  if(fieldGesture(e))return;
   if(['move','skill'].includes(selection?.mode))pointer.preview=localPoint(e.offsetX,e.offsetY);
   if(!down||down.aim)return;
   const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
@@ -2123,25 +2184,15 @@ c.addEventListener('pointermove',e=>{
   if(down.moved&&currentZoom()>1.01){cam.dx=down.cx+dx;cam.dy=down.cy+dy;clampPan()}
 });
 c.addEventListener('pointerup',e=>{
+  if(fieldGesture(e))return;
   if(down&&!down.moved&&(!down.aim||down.aim===selection&&['move','skill'].includes(selection.mode)))handleTap(e.offsetX,e.offsetY);
   down=null;pointer.active=false;
 });
-c.addEventListener('pointercancel',()=>{if(selection?.targetSkillId==='C09')hidePanels();down=null;pointer.preview=null;pointer.active=false});
+c.addEventListener('pointercancel',e=>{if(fieldGesture(e))return;if(selection?.targetSkillId==='C09')hidePanels();down=null;pointer.preview=null;pointer.active=false});
 c.addEventListener('wheel',e=>{
   e.preventDefault();
   if(e.deltaY)setZoom(currentZoom()-Math.sign(e.deltaY)*.14);
 },{passive:false});
-let pinch=null;
-const fingerGap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-c.addEventListener('touchstart',e=>{
-  if(e.touches.length===2){pinch={gap:fingerGap(e.touches),zoom:currentZoom()};down=null}
-});
-c.addEventListener('touchmove',e=>{
-  if(e.touches.length===2&&pinch?.gap){
-    setZoom(pinch.zoom*fingerGap(e.touches)/pinch.gap);down=null;
-  }
-});
-for(const event of ['touchend','touchcancel'])c.addEventListener(event,()=>{pinch=null});
 if($('homeCam'))$('homeCam').onclick=()=>{resetBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;state.pause=!state.pause;updateHUD()};$('readyBtn').onclick=()=>{if(!canToggleReady())return;state.ready[0]=!state.ready[0];phasePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
 
 $('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');

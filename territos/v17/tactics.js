@@ -258,8 +258,8 @@ hidePanels=function(){closeSlotEffect();closeEliteInfo();cancelTokenGesture();if
 let lastHud='',defenseHintMatch;
 const scoreMatch=[];
 function updateHUD(){
-  if(!state)return;if(selection&&!selection.live)hidePanels();updateSlots();
-  const action=state.phase==='action',settling=!!state.settlingCommand;
+  if(!state||state.settlingCommand)return;if(selection&&!selection.live)hidePanels();updateSlots();
+  const action=state.phase==='action';
   // The internal action budget is a safety estimate. Only count down a guaranteed window.
   const windowSeconds=action?(state.responseWindow||state.actionMinimum||0):CFG.command;
   const left=action?Math.max(0,windowSeconds-state.time):state.left;
@@ -270,11 +270,11 @@ function updateHUD(){
   if(popup==='captain')syncCaptain();
   const section=action?(state.captains.some(u=>u.live&&currentCommand(u)==='move')?1:2):0;
   const readyEnabled=canToggleReady();
-  const key=[settling,readyEnabled,stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
+  const key=[readyEnabled,stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
   $('timefill').style.width=100*Math.min(1,Math.max(0,left)/(windowSeconds||1))+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
-  if(!action&&!settling&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
+  if(!action&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
     defenseHintMatch=state;
     toast('다음 라운드부터 적이 빈 기지를 노립니다 · 엘리트를 출격시키세요');
   }
@@ -293,7 +293,7 @@ function updateHUD(){
       oreRead.querySelector('.oreGoal').textContent='/ '+goal;
       const prev=Number(score.dataset.ore);score.dataset.ore=String(ore);
       oreRead.setAttribute('aria-label',`코리움 ${amount}, 목표 ${goal}`);
-      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,fresh||settling);
+      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,fresh);
       if(!fresh&&ore<prev)Feedback.delta(score,ore-prev);
     }
     const hp=Math.ceil(state.carrierHP[side]);
@@ -311,17 +311,17 @@ function updateHUD(){
     }
   }
   const live=action&&!remaining;
-  const clock=settling?'×'+COMMAND_PLAYBACK:live?'진행 중':'00:'+padded(remaining);
+  const clock=live?'진행 중':'00:'+padded(remaining);
   if($('timerText').textContent!==clock)$('timerText').textContent=clock;
-  $('hud').dataset.clock=settling?'settle':live?'live':action?'response':'plan';
-  const phaseName=settling?'정산':action?(live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
+  $('hud').dataset.clock=live?'live':action?'response':'plan';
+  const phaseName=action?(live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
   const phaseText=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':phaseName}`;
   if($('phaseLabel').textContent!==phaseText)$('phaseLabel').textContent=phaseText;
   const phaseStep=action?(section===1?'move':'attack'):'command';
   $('hud').dataset.step=phaseStep;
   $('hud').dataset.phase=action?'action':'command';
 
-  $('readyBtn').textContent=settling?'채굴 정산 중':action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
+  $('readyBtn').textContent=action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
   $('readyBtn').disabled=!readyEnabled;const pause=$('pauseBtn'),pauseLabel=state.pause?'재개':'일시정지';
   if(pause.textContent!==pauseLabel)pause.textContent=pauseLabel;
   pause.setAttribute('aria-pressed',String(!!state.pause));
@@ -374,7 +374,7 @@ function syncCarrier(){
   const assigned=carrierPage==='ops'?state.mines.map(()=>0):[];
   if(assigned.length)for(const t of state.troops)if(!t.side&&t.hp>0&&t.mine!=null)assigned[t.mine]++;
   const loads=assigned.map((_,i)=>mineLoad(state,0,i));
-  const key=[carrierPage,count,cap,money,...up,...assigned,...loads.map(l=>l.loss),state.pause,state.settlingCommand].join('|');
+  const key=[carrierPage,count,cap,money,...up,...assigned,...loads.map(l=>l.loss),state.pause].join('|');
   if(key===carrierReadout)return;
   carrierReadout=key;
   modal.querySelector('[data-crew]').textContent=`TROOPER ${count} / ${cap} · LV.${1+up[2]}`;

@@ -16,6 +16,34 @@
       "qaRun": 48044512726,
       "rights": "owner-authorized-beta",
       "physicalIPhoneQA": "pending"
+    },
+    {
+      "id": "black_comet",
+      "file": "carriers/black_comet.glb",
+      "bytes": 1024236,
+      "triangles": 17710,
+      "sha256": "c0de29ed3665fd1b14403e44f558c33f95ffcaed5a45d08d5fe349eb74dd9c27",
+      "sourceFront": "-Z",
+      "yaw": 3.141592653589793,
+      "length": 2.58,
+      "source": "Artlist concept, Higgsfield Tripo H3.1, mobile PBR textures",
+      "sourceSha256": "b0c5682fb68804f65c533253ba55f142e2cc07889b493e1338202da9f4eebabc",
+      "scope": "beta",
+      "physicalIPhoneQA": "pending"
+    },
+    {
+      "id": "monarch",
+      "file": "carriers/monarch.glb",
+      "bytes": 921408,
+      "triangles": 16998,
+      "sha256": "34c2390057fa75ba6ce35560b9325b77e31378e5d6edb608c0dfd779f86c75a1",
+      "sourceFront": "-Z",
+      "yaw": 3.141592653589793,
+      "length": 3.18,
+      "source": "Artlist concept, Higgsfield Tripo H3.1, mobile PBR textures",
+      "sourceSha256": "3026a1845e10e7ef2b8701ab91e4935e7c8edd5e0f56c17cf11cadf627eff296",
+      "scope": "beta",
+      "physicalIPhoneQA": "pending"
     }
   ]
 }

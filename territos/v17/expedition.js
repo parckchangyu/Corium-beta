@@ -9,7 +9,7 @@ const Expedition=(()=>{
   const nav=[['stages','menuStages','게임 시작','OPERATIONS','mission'],['elites','menuElites','엘리트','ELITES','scan'],
     ['skills','menuSkills','스킬','SKILLS','spark'],['deck','menuDeck','덱 빌딩','FORMATION','deck'],['shop','menuShop','보급소','SUPPLY','crate'],
     ['archive','menuArchive','아카이브','ARCHIVE','route'],['settings','menuSettings','설정','SETTINGS','settings']];
-  const filters={faction:'',role:'',sort:'name',query:'',owned:false};
+  const filters={faction:'union',role:'',sort:'code',query:'',owned:false};
   let currentSeason='s1',archiveTab='chronicles',archiveRecord=null,selected=null,collectionScroll=0,returnTo=null;
   let sheetOrigin=null;
   function openElite(id,back){selected=id;sheetOrigin=back;showMenu('elites')}
@@ -36,12 +36,40 @@ const Expedition=(()=>{
   function ownershipMark(u){
     return owned(u)?'':`<i class="ownershipMark" aria-label="미보유" role="img">${icon('lock')}</i>`;
   }
+  // Only factions in the current release and season get a page.
+  const houses={
+    union:{
+      title:'UNION',line1:'테리토스의 첫 통신망은 조난 신호를 잇는 데서 시작됐다.',
+      line2:'지금도 한 부대가 멈추면 가장 가까운 동료가 먼저 응답한다.',
+      seal:'M32 4 39 17 32 23 25 17ZM2 13 22 19 29 26 29 34 8 25ZM62 13 42 19 35 26 35 34 56 25ZM10 30 29 40 29 48 14 40ZM54 30 35 40 35 48 50 40ZM19 46 32 53 45 46 32 61Z'
+    },
+    black_comet:{
+      title:'BLACK COMET',line1:'폐선의 동력을 되살려 날아오른 해적들이 광맥의 신호를 쫓는다.',
+      line2:'어제의 선장도 오늘은 사냥감이다. 전리품은 먼저 낚아챈 자의 몫이다.',
+      seal:'M60 3 47 29 59 19 43 47Q31 64 15 55Q0 48 7 31L24 12 19 26 44 5 31 25ZM19 33 14 41 19 48 28 49 35 40 35 31 30 36 22 30 23 37Z'
+    },
+    astra:{
+      title:'ASTRA',line1:'아스트라의 방주는 고향 숲에서 가져온 한 그루의 나무다.',
+      line2:'대원들의 맥박이 그 뿌리와 맞물리면 상처 위로 새살이 돋는다.',
+      seal:'M32 3Q47 19 32 34Q17 19 32 3ZM3 8 13 21 17 12 18 27 29 37 29 48 9 30ZM61 8 51 21 47 12 46 27 35 37 35 48 55 30ZM6 36Q25 41 32 54Q39 41 58 36Q53 53 35 57L32 63 29 57Q11 53 6 36Z'
+    },
+    monarch:{
+      title:'MONARCH',line1:'모나크의 기계 기사들은 기체를 잃어도 이름을 잃지 않는다.',
+      line2:'후계기는 전장에 남은 선대의 궤적에서 전투 기록을 이어받는다.',
+      seal:'M3 10 20 21 18 7 27 16 32 2 37 16 46 7 44 21 61 10 53 32 42 27 32 21 22 27 11 32ZM12 36 32 26 52 36 48 44 35 36 35 60 29 60 29 36 16 44ZM16 47 24 44 24 56ZM48 47 40 44 40 56Z'
+    }
+  };
+  function crest(id){
+    return `<svg class="houseCrest" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${houses[id].seal}"/></svg>`;
+  }
   function list(){
-    const all=publicUnits(),pool=SkillCatalog.searchUnits(all,filters.query).filter(u=>(!filters.faction||u.faction===filters.faction)&&(!filters.role||u.role===filters.role)&&
-      (!filters.owned||owned(u)));
-    pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:0)||a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id));
+    const roster=publicUnits().filter(u=>u.faction===filters.faction);
+    const exact=roster.find(u=>u.id===filters.query.trim().toUpperCase());
+    const results=exact?[exact]:SkillCatalog.searchUnits(roster,filters.query);
+    const pool=results.filter(u=>(!filters.role||u.role===filters.role)&&(!filters.owned||owned(u)));
+    pool.sort((a,b)=>(filters.sort==='cost'?a.cost-b.cost:filters.sort==='level'?growth(b).level-growth(a).level:filters.sort==='name'?a.name.localeCompare(b.name,'ko'):0)||a.id.localeCompare(b.id));
     $('collectionCount').textContent=pool.length+'명';
-    $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}" aria-label="${u.name}, ${FactionRegistry.get(u.faction).n}, ${u.role}, 출격 비용 ${u.cost}, ${owned(u)?'보유':'미보유'}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${FactionRegistry.get(u.faction).n} · ${u.role} · ◆${u.cost}</small></span>${ownershipMark(u)}</button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다</p>';
+    $('collectionList').innerHTML=pool.map(u=>`<button class="crewTile collectUnit ${owned(u)?'':'unowned'}" data-elite="${u.id}" aria-label="${u.name}, ${FactionRegistry.get(u.faction).n}, ${u.role}, 레벨 ${growth(u).level}, 출격 비용 ${u.cost}, ${owned(u)?'보유':'미보유'}"><img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} <em>◆ ${u.cost}</em></small></span>${ownershipMark(u)}</button>`).join('')||'<p>조건에 맞는 엘리트가 없습니다</p>';
     $('collectionList').onclick=e=>{const button=e.target.closest('[data-elite]');if(!button)return;collectionScroll=pane.scrollTop;const id=button.dataset.elite;
       sheetOrigin=null;selected=id;uiSound('select');elites();pane.scrollTop=0};
   }
@@ -82,13 +110,37 @@ const Expedition=(()=>{
       $('sheetGrow').onclick=()=>{const text=$('growState');text.hidden=!text.hidden;$('sheetGrow').setAttribute('aria-expanded',String(!text.hidden))};
       return;
     }
-    const visible=publicUnits();
-    const factionRows=reviewFactions().map(f=>[f,visible.filter(u=>u.faction===f.id)]).filter(([,roster])=>roster.length);
-    pane.innerHTML=`<div class="sectionCode">ELITES &nbsp;/&nbsp; COLLECTION</div><header class="pageHeading"><h2>엘리트</h2><span id="collectionCount"></span></header><div class="collectionProgress">${factionRows.map(([f,roster])=>`<span>${f.n} <b>${roster.filter(owned).length}/${roster.length}</b></span>`).join('')}</div><div class="expFilters"><input id="eliteQuery" type="search" aria-label="이름, 코드, 병과, 스킬 검색" placeholder="이름 · 코드 · 스킬"><select id="eliteFaction" aria-label="세력"></select><select id="eliteRole" aria-label="병과"></select><select id="eliteSort" aria-label="정렬"></select><label><input id="ownedOnly" type="checkbox"> 보유만</label></div><div id="collectionList" class="crewGrid"></div>`;
+    const visible=publicUnits(),available=reviewFactions();
+    const rows=Object.keys(houses).map(id=>[available.find(f=>f.id===id),visible.filter(u=>u.faction===id)]).filter(([f,roster])=>f&&roster.length);
+    if(!rows.length){pane.textContent='현재 공개된 엘리트가 없습니다';return}
+    const [current]=rows.find(([f])=>f.id===filters.faction)||rows[0];
+    filters.faction=current.id;
+    const house=houses[current.id];
+    pane.innerHTML=`<section class="factionCollection" data-house="${current.id}">
+      <div class="houseTabs" role="group" aria-label="엘리트 세력">
+        ${rows.map(([f,roster])=>`<button type="button" data-house-tab="${f.id}" aria-pressed="${f===current}">${crest(f.id)}${f.n}<small aria-label="보유 ${roster.filter(owned).length}명">${roster.filter(owned).length}/${roster.length}</small></button>`).join('')}
+      </div>
+      <header class="houseHero">
+        ${crest(current.id)}
+        <div class="houseLore"><h2>${current.n}<small>${house.title}</small></h2>
+          <p>${house.line1} <span>${house.line2}</span></p>
+        </div>
+        <img class="houseShip" src="./assets/three/carriers/banner-${current.id}.webp" alt="${current.n} 캐리어">
+      </header>
+      <div class="houseFilters"><input id="eliteQuery" type="search" aria-label="이름, 코드, 병과, 스킬 검색" placeholder="이름 · 코드 · 스킬"><select id="eliteRole" aria-label="병과"></select><select id="eliteSort" aria-label="정렬"></select><label><input id="ownedOnly" type="checkbox"> 보유만</label><span id="collectionCount" aria-live="polite"></span></div>
+      <div id="collectionList" class="crewGrid"></div>
+    </section>`;
+    pane.querySelectorAll('[data-house-tab]').forEach(tab=>tab.onclick=()=>{
+      const id=tab.dataset.houseTab;
+      if(id!==filters.faction){
+        filters.faction=id;filters.query='';uiSound('select');elites();
+        pane.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      }
+      collectionScroll=pane.scrollTop=0;
+    });
     const set=(k,v)=>{filters[k]=v;list()};
-    selectOptions('eliteFaction',[['','전체 세력'],...factionRows.map(([f])=>[f.id,f.n])],filters.faction,v=>set('faction',v));
-    selectOptions('eliteRole',[['','전체 병과'],...[...new Set(visible.map(u=>u.role))].map(v=>[v,v])],filters.role,v=>set('role',v));
-    selectOptions('eliteSort',[['name','이름순'],['cost','비용순'],['level','레벨순']],filters.sort,v=>set('sort',v));
+    selectOptions('eliteRole',[['','전체 병과'],...['수호','돌격','화력','제어','지원'].map(v=>[v,v])],filters.role,v=>set('role',v));
+    selectOptions('eliteSort',[['code','코드순'],['name','이름순'],['cost','비용순'],['level','레벨순']],filters.sort,v=>set('sort',v));
     $('ownedOnly').checked=filters.owned;$('ownedOnly').onchange=e=>set('owned',e.target.checked);
     $('eliteQuery').value=filters.query;$('eliteQuery').oninput=e=>set('query',e.target.value);list();
   }

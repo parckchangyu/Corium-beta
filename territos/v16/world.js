@@ -61,6 +61,7 @@ const TerritosWorld = (() => {
     const ox=snap(center.x+(showcase?0:cam.dx)+impulse.x),oy=snap(center.y+(showcase?0:cam.dy)+impulse.y);
     const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumThree?.surfaceAPI;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;
+    if(!showcase&&Number.isFinite(cam.orbit))rotation+=cam.orbit;
     const a=rotation*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
     const master=!!masterAPI?.modeFor(number,rotation,scene,time,reduced,showcase);
     const surface=master?masterAPI.surface(number):TerrainRelief.visualSurface?.(number)||null;
