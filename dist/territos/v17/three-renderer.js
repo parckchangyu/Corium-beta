@@ -1326,7 +1326,50 @@ globalThis.CoriumThree=(()=>{
     return {selected:[...i.actorsByUnit].filter(([u,row])=>row.selected).map(([u,row])=>({id:u.id,side:u.side,materialMeshes:0,outlineOnly:true,visible:row.g.visible})),
       ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:row.ghostMaterial?.opacity}))};
   }
-  // Field-only pixel art. Terrain/UI remain at the normal Retina-aware resolution.
+  // Battle, skill previews and the dossier share one miniature sampling grid
+  // and the same display-space luminance steps.
+  const miniatureStyle=Object.freeze({
+    ratio:dpr=>Math.min(dpr,.96),
+    bands:20, strength:.44,
+    get shader(){
+      return `float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
+        float band=floor(lum*${this.bands}.0+0.5)/${this.bands}.0;
+        gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*${this.strength}),0.0,1.0);`;
+    }
+  });
+  // Use the resolved landscape color only. Keep depth, tactical picking,
+  // the miniature layer, effects and the full-resolution HUD untouched.
+  function landscapePass(i,pp){
+    if(preview||i.e.preview)return;
+    const w=i.canvas.width,h=i.canvas.height;
+    let pass=pp.landscape;
+    if(!pass){
+      const material=new T.ShaderMaterial({
+        depthTest:false,depthWrite:false,toneMapped:false,transparent:true,
+        uniforms:{art:{value:null},mixAmount:{value:0}},
+        vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+        fragmentShader:`uniform sampler2D art;
+          uniform float mixAmount;
+          void main(){
+            // Nearest sample per 2x2 block, mixed over the original artwork.
+            ivec2 p=ivec2(gl_FragCoord.xy)/2*2;
+            gl_FragColor=vec4(texelFetch(art,p,0).rgb,mixAmount);
+          }`
+      });
+      const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
+      quad.frustumCulled=false;scene.add(quad);
+      pass=pp.landscape={scene,material,texture:null};
+    }
+    if(pass.texture?.image.width!==w||pass.texture?.image.height!==h){
+      pass.texture?.dispose();
+      pass.material.uniforms.art.value=pass.texture=new T.FramebufferTexture(w,h);
+    }
+    // A 2x2 block covers more of the world on lower-density displays.
+    pass.material.uniforms.mixAmount.value=.16*Math.min(2,i.ratio);
+    i.renderer.copyFramebufferToTexture(pass.texture);
+    i.renderer.render(pass.scene,pp.camera);
+  }
+
   // Preserve the actual depth of solid terrain in the small actor framebuffer,
   // then composite its nearest-filtered color AND depth before drawing VFX.
   const styledActorMaterials=new WeakSet();
@@ -1344,9 +1387,7 @@ globalThis.CoriumThree=(()=>{
   }
   function actorPixelPass(i,w,h){
     const r=i.renderer,scene=i.scene,cam=i.camera,groups=[i.ground,i.props,i.actors,i.fx];
-    // Finer miniature texels (~1.14 CSS px) preserve texture and equipment
-    // detail. Only actors/carriers use this target; terrain stays full-res.
-    const ratio=Math.min(i.ratio*.94,.88),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+    const ratio=miniatureStyle.ratio(i.ratio),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
     if(!i.pixelPass){
       const type=r.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
       const target=new T.WebGLRenderTarget(pw,ph,{type,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,stencilBuffer:false,generateMipmaps:false});
@@ -1385,9 +1426,7 @@ globalThis.CoriumThree=(()=>{
             gl_FragColor=vec4(c.rgb/max(c.a,0.01),c.a);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
-            float lum=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
-            float band=floor(lum*20.0+0.5)/20.0;
-            gl_FragColor.rgb=clamp(gl_FragColor.rgb+vec3((band-lum)*0.52),0.0,1.0);
+            ${miniatureStyle.shader}
             gl_FragDepth=depth;
           }`});
       const quad=new T.Mesh(new T.PlaneGeometry(2,2),material),composite=new T.Scene();quad.frustumCulled=false;composite.add(quad);
@@ -1411,9 +1450,9 @@ globalThis.CoriumThree=(()=>{
     try{
       r.setRenderTarget(null);r.autoClear=true;
       visibility(true,true,false,false);r.render(scene,cam);
-      // Keep full-resolution ground depth on the screen, while building the
-      // separate miniature layer at a deliberately coarse texel density.
-      r.setRenderTarget(pp.target);r.autoClear=false;scene.background=null;r.setClearColor(0x000000,0);r.clear(true,true,true);
+      r.autoClear=false;
+      landscapePass(i,pp);
+      r.setRenderTarget(pp.target);scene.background=null;r.setClearColor(0x000000,0);r.clear(true,true,true);
       opaqueOnly(i.ground);opaqueOnly(i.props);scene.overrideMaterial=pp.depthOnly;
       r.render(scene,cam);restoreHidden();scene.overrideMaterial=original.override;
       visibility(false,false,true,false);
@@ -1443,6 +1482,7 @@ globalThis.CoriumThree=(()=>{
   }
   function freePixelPass(i){
     const p=i.pixelPass;if(!p)return;
+    p.landscape?.texture.dispose();p.landscape?.material.dispose();
     p.target.dispose();p.target.depthTexture?.dispose();p.mask.dispose();p.mask.depthTexture?.dispose();p.maskMaterial.dispose();p.depthOnly.dispose();p.material.dispose();p.quad.geometry.dispose();i.pixelPass=null;
   }
   // A conservative bound of each skinned vertex in each influencing bone's
@@ -1555,7 +1595,8 @@ globalThis.CoriumThree=(()=>{
   function unitHud(u){return last?.unitHud?.get(u)||null}
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
-    const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:20,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
+    const p=last?.pixelPass;return p?{mode:'selective-nearest-depth',width:p.width,height:p.height,ratio:p.ratio,frames:p.frames,outlined:p.outlined,selectionStyle:'silhouette-only',luminanceBands:miniatureStyle.bands,strength:miniatureStyle.strength,
+      landscape:p.landscape?{block:2,strength:p.landscape.material.uniforms.mixAmount.value}:null,world:[last.canvas.width,last.canvas.height],scope:['elite','trooper','carrier'],terrain:false,ui:false}:null;
   }
   function begin(input,w,h,ratio,e,current,time,showcase,shots){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
@@ -1564,13 +1605,11 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
-      const pixel=isCoast(e.stage)&&!e.preview;
-      // Keep hand-authored terrain texels, not a low-resolution whole-frame upscale.
-      // Auto uses a Retina-aware pixel budget. Low keeps the older coast optimization.
+      // All four districts share the same quality budget and landscape treatment.
       const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
-      const artRatio=low?(pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,1)):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
+      const artRatio=low?Math.min(ratio,1):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
-      i.canvas.style.imageRendering=low&&pixel?'pixelated':'auto';
+      i.canvas.style.imageRendering='auto';
       setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);if(i.water)i.water.uniforms.t.value=e.reduced?0:time;
       i.region?.step(e,time);
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
@@ -1617,5 +1656,5 @@ globalThis.CoriumThree=(()=>{
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,commandArtInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

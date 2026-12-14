@@ -53,7 +53,7 @@ try:
    assert swipe(.75,.25)>c
    canvas.press("Home");assert float(stage.get_attribute("data-yaw"))==0
    assert stage.locator('.eliteOrbitHint,.eliteModelStage button').count()==0
-   assert 0<int(canvas.get_attribute('data-miniature-width'))<bounds['width']
+   assert abs(int(canvas.get_attribute('data-miniature-width'))-bounds['width']*.96)<=1.5
    assert page.locator(".eliteDossier .eliteBust,.eliteDossier .eliteIdentityPair,.eliteDossier img.eliteModelFallback").count()==0
    assert page.locator(".eliteTitleLine > .eliteUnitCode").inner_text()==uid
    assert page.locator(".eliteModelTop .eliteUnitCode").count()==0

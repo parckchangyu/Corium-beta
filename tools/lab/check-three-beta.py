@@ -38,6 +38,7 @@ try:
     page.goto(url,wait_until="load",timeout=90000)
     page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
     assert page.evaluate("()=>!globalThis.PIXI&&!globalThis.CoriumPixi&&![...document.scripts].some(s=>/pixi-|coastal-master-v020/.test(s.src))")
+    assert page.locator("#main").evaluate("m=>getComputedStyle(m).backgroundImage.includes('territos-orbit.webp')&&!m.querySelector('video')")
     page.locator("#homeStart").tap()
     # Verify the release actually includes all four region paintings.
     report["regionArt"]=page.evaluate("""async ()=>{
@@ -53,7 +54,7 @@ try:
         if(top!==null&&top!==y)throw Error('Stage selector shifted '+zone.terrain);
         top=y;
         const url=getComputedStyle(main).backgroundImage.split('url("').pop().split('")')[0];
-        if(!url.endsWith('/'+zone.terrain+'.webp'))throw Error('Missing landscape '+zone.terrain);
+        if(main.querySelector('video')||!url.endsWith('/'+zone.terrain+'.webp'))throw Error('Missing landscape '+zone.terrain);
         const art=new Image();art.src=url;await art.decode();
         if(art.naturalWidth<1500||art.naturalHeight<720)throw Error('Landscape resolution');
         result[zone.terrain]=[art.naturalWidth,art.naturalHeight];
@@ -80,7 +81,7 @@ try:
     }""")
     report["pixelActorLayer"]=page.evaluate("""()=>{
       const p=CoriumThree.pixelLayerInfo();
-      if(!p||p.mode!=='selective-nearest-depth'||p.frames<1||p.scope.join(',')!=='elite,trooper,carrier'||p.terrain||p.ui||p.width>=p.world[0]||p.height>=p.world[1]||p.ratio<.85||p.ratio>.89||p.luminanceBands!==20||p.selectionStyle!=='silhouette-only')throw Error('Selective pixel pass '+JSON.stringify(p));
+      if(!p||p.mode!=='selective-nearest-depth'||p.frames<1||p.scope.join(',')!=='elite,trooper,carrier'||p.terrain||p.ui||p.width>=p.world[0]||p.height>=p.world[1]||p.ratio!==.96||p.strength!==.44||p.landscape?.block!==2||p.landscape.strength!==.16||p.luminanceBands!==20||p.selectionStyle!=='silhouette-only')throw Error('Selective pixel pass '+JSON.stringify(p));
       const actors=CoriumThree.unitHudInfo();if(actors.length<6)throw Error('Missing troop HUD');
       for(const h of actors.filter(x=>!x.hidden)){
         if(h.rect.bottom>h.body.top-3.9)throw Error('HUD intersects actor body '+JSON.stringify(h));
@@ -139,7 +140,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.409 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.410 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -206,8 +207,11 @@ try:
       const stages=[];
       for(let n=2;n<=20;n++){
         const layout=seasonMap(n),sc={...state,mines:layout.mines,mineFaces:mineWorkTiles(layout.mines,n),obstacles:layout.obstacles,environment:{},site:[0,2],voyages:[]};
-        const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,n,false,{zoom:1.42,dx:0,dy:0},state.elapsed));
+        const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,n,false,{zoom:1.42,dx:0,dy:0,orbit:n*.217},state.elapsed));
         if(!CoriumThree.begin(cv,844,390,1,e,sc,state.elapsed,false,[]))throw Error('Stage render '+n);
+        const filters=CoriumThree.pixelLayerInfo();
+        if(filters.ratio!==.96||filters.strength!==.44||filters.landscape?.strength!==.16||filters.landscape.block!==2)throw Error('Stage filters '+n);
+        if(Math.abs(e.rotation-n*.217)>1e-6)throw Error('Free camera '+n);
         const s=CoriumThree.state();if(s.stage!==n||s.triangles<100||s.props!==layout.mines.length+layout.obstacles.length)throw Error('Stage geometry '+n);
         const ore=CoriumThree.mineInfo();if(ore.filter(m=>m.yield===20).length!==1||ore.filter(m=>m.yield===10).length!==2)throw Error('Regional mine art '+n);
         if(n<=5&&(!e.master||s.nativeTriangles!==63516||CoriumThree.gridInfo()?.segments!==18||CoriumThree.coastInfo()?.cells!==64))
@@ -322,6 +326,7 @@ try:
     page.locator(f'[data-skill-key="active/{active}"]').first.click()
     page.wait_for_function("()=>{const w=document.querySelector('#skillFrame')?.contentWindow;return w?.CoriumThree?.state().stage===0&&w.CoriumThree.state().actors>=2&&document.querySelector('#skillFrame').dataset.phase==='playing'}",timeout=30000)
     demo=page.locator("#skillFrame").element_handle().content_frame()
+    assert demo.evaluate("()=>{const p=CoriumThree.pixelLayerInfo();return p.ratio===.96&&p.strength===.44&&p.landscape===null}")
     report["skillBefore"]=demo.evaluate("()=>CoriumThree.state()")
     demo.locator("canvas.corium-three-world").screenshot(path=out/"skill-demo.png")
     assert page.locator('.demoBox button').count()==0

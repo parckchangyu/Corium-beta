@@ -8,6 +8,8 @@ import json, os, re, sys, uuid
 
 root,out=map(Path,sys.argv[1:3])
 out.mkdir(exist_ok=True,parents=True)
+assert sorted(f.name for f in root.glob("corium-*.mp4"))==["corium-intro.mp4"]
+assert "bindScenery" not in (root/"beta-portal.js").read_text()
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root.resolve())))
@@ -103,6 +105,8 @@ def login(p,name,action):
         p.locator('#agreeForm button[type=submit]').click()
     p.locator('.accountLink').wait_for()
     assert p.locator('.accountLink').inner_text()==name
+    assert p.locator('#main video').count()==0
+    assert not p.evaluate("""performance.getEntriesByType('resource').some(e=>e.name.includes('.mp4')&&!e.name.includes('corium-intro.mp4'))""")
     assert not p.get_by_text('AI 연구소',exact=True).first.is_visible()
 def unlock(p):
     p.evaluate("showMenu('settings')")
