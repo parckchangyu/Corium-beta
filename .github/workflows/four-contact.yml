@@ -1,0 +1,66 @@
+name: CORIUM LAB formation and contact trial
+on:
+  push:
+    branches: [research/four-factions-v1417]
+    paths: ['.github/workflows/four-contact.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  contact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [0,1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/monarch/*.mjs
+            tools/monarch/trial-values.json
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 916c04af8df6927481930c71824abac799233205
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Near and far first actions in both directions
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          node tools/lab/four/snapshot.mjs live trial
+          mkdir -p "$RUNNER_TEMP/rows"
+          node tools/lab/four/trio.mjs live "$RUNNER_TEMP/rows/base-$SHARD.json" "$SHARD" 6 4
+          node tools/lab/four/trio.mjs trial "$RUNNER_TEMP/rows/trial-$SHARD.json" "$SHARD" 6 4
+          if [ "$SHARD" = 0 ]; then node tools/lab/four/contact.mjs trial "$RUNNER_TEMP/rows/one.json" one 4; fi
+          node tools/lab/four/contact.mjs trial "$RUNNER_TEMP/rows/two-$SHARD.json" two 4 0 "$SHARD" 6
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: contact-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows/
+          retention-days: 30
+          compression-level: 7

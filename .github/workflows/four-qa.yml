@@ -1,0 +1,91 @@
+name: CORIUM LAB playable build checks
+on:
+  push:
+    branches: [research/four-factions-v1417]
+    paths: ['.github/workflows/four-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify original gameplay code, approved roster adjustments and regression tests
+        run: |
+          git diff --exit-code 31917d3c159c939d18ce5f3079c9c868c9d88529 -- dist/index.html dist/territos/factions ':!dist/territos/factions/roles.js' ':!dist/territos/factions/actives.js' ':!dist/territos/factions/abilities.js'
+          # Pin the 40-second LAB driver and reviewed critical-suppression modules.
+          sha256sum -c <<'SUMS'
+          72a59d43020ef62413bd283c3d7135224fe2874d34fcb3992e2faeca737f08e8  tools/lab/sim.mjs
+          aed84265048fef15a5f307657c26ac8b2e40ece0c13e4cf00c81fa7b146aa64b  dist/territos/factions/roles.js
+          bb7f80ddd3949cfca26eda7f59cd9be5951dfc1816c2a3267818b8d1af84ded3  dist/territos/factions/actives.js
+          40cea339f9777434c3ffa33454c32fd4cafe4338967590565369d5868487f488  dist/territos/factions/abilities.js
+          SUMS
+          node tools/verify-three-roster.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
+          node tools/verify-opening-rule.mjs 31917d3c159c939d18ce5f3079c9c868c9d88529
+          node tools/verify-mine-foreman.mjs 36ecaad6b8a6c8c13a8adf415b41082724ec68cb
+          npm test
+      - name: Verify the permanently tracked Blender native meshes and source grid
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/three-native"
+          cp source-assets/three/coastal.bytes source-assets/three/painted-floor.png source-assets/three/stage1.json "$RUNNER_TEMP/three-native/"
+          cd "$RUNNER_TEMP/three-native"
+          printf '%s  %s\n' '57542ef5e2170fb24867eb36a85294dffed448bf767e8adc85f1ba1fa859e398' coastal.bytes 'ece78668d38752c9989f156de6278d679ea7609bd92ecf286fd60aa4b71bc849' painted-floor.png | sha256sum -c -
+      - name: Vendor pinned official Three.js package (MIT, no install scripts)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/three-npm"
+          cd "$RUNNER_TEMP/three-npm"
+          npm pack three@0.180.0 --ignore-scripts --registry=https://registry.npmjs.org --json > pack.json
+          node --input-type=module -e 'import fs from "node:fs";import {createHash} from "node:crypto";const [m]=JSON.parse(fs.readFileSync("pack.json"));if(m.version!=="0.180.0"||m.filename!=="three-0.180.0.tgz")throw Error("Unexpected Three package");const s="sha512-"+createHash("sha512").update(fs.readFileSync(m.filename)).digest("base64");if(s!==m.integrity)throw Error("Three archive integrity")'
+          tar -xzf three-0.180.0.tgz
+      - name: Round-trip Monarch shuttle geometry and four movement clips
+        run: node tools/monarch/export-squire.mjs "$RUNNER_TEMP/three-npm/package" "$RUNNER_TEMP/T-monarch.glb"
+      - name: Install deterministic map painter and browser QA tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/three-qa"
+          "$RUNNER_TEMP/three-qa/bin/pip" install --disable-pip-version-check playwright==1.56.0 Pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
+      - name: Verify all optimized models against the BETA approvals
+        run: |
+          set -euo pipefail
+          cd source-assets/three/roster-v4
+          echo '54e3d93170aa1ff95ae2716d07dcf32c9952c17ba115ccdbb80d166e5f87c5d2  approvals.json' | sha256sum -c -
+          jq -r '.approved[] | .sha256 + "  " + .id + ".glb"' approvals.json | sha256sum -c -
+      - name: Build the real Three.js player and continuous coastal floor
+        run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
+      - name: Confirm the packaged player and the measured candidate use identical stats and engine
+        run: |
+          jq -e '.balanceRevision=="4bed9fc5a1fa481c161e8dee292d06661aa965edb4e326476c039cf9377400d0"' "$RUNNER_TEMP/three-player/three-build.json"
+          jq -e '.balance=="4bed9fc5a1fa481c161e8dee292d06661aa965edb4e326476c039cf9377400d0"' "$RUNNER_TEMP/three-player/beta-build.json"
+          node --input-type=module -e "import {engineSignature} from './tools/lab/sim.mjs'; import assert from 'node:assert/strict';assert.equal(engineSignature(process.argv[1]), '3ac27504eacf8592d427cdf5db88b0d961d88521980f803fefef44d42ced1f6b')" "$RUNNER_TEMP/three-player"
+      - name: Install Chromium WebGL browser
+        run: |
+          "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium
+      - name: Isolate the legacy fallback manifest for compatibility regression
+        run: |
+          set -euo pipefail
+          m="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
+          cp "$m" "$RUNNER_TEMP/actual-elite-glb-manifest.json"
+          jq '.models=[] | del(.troopers,.monarch) | .style="miniature-3.5"' "$m" > "$m.tmp"
+          mv "$m.tmp" "$m"
+          carrier="$RUNNER_TEMP/three-player/assets/three/carrier-glb-manifest.json"
+          cp "$carrier" "$RUNNER_TEMP/actual-carrier-glb-manifest.json"
+          jq '.models=[]' "$carrier" > "$carrier.tmp"
+          mv "$carrier.tmp" "$carrier"
+      - name: Test captain rules on the packaged beta
+        run: node tools/lab/verify-captain.mjs "$RUNNER_TEMP/three-player"
+      - name: Verify legacy fallback Mercer GLB, existing unit models and original portrait/token pairs
+        run: |
+          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/render-unit-art-v1313.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"
+      - name: Actual WebGL terrain, camera, match and interaction QA
+        run: |
+          "$RUNNER_TEMP/three-qa/bin/python" tools/lab/check-three-beta.py "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-evidence"

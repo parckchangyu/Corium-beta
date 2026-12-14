@@ -9,7 +9,9 @@ export function applyTrial(units,economy){
   for(const u of units){
     const [hp,atk,cost]=sheet.stats[u.id];
     assert([hp,atk,cost].every(x=>Number.isInteger(x)&&x>0)&&cost<=300&&cost%5===0,u.id);
-    Object.assign(u,{hp,atk,cost});
+    const mov=sheet.movement?.[u.id]??u.mov;
+    assert(Number.isInteger(mov)&&mov>=1&&mov<=5);
+    Object.assign(u,{hp,atk,cost,mov});
   }
   economy.personalHealing={...sheet.healing};
   for(const id of ['root','workshop','medic'])assert(sheet.healing[id]>0&&sheet.healing[id]<=1);

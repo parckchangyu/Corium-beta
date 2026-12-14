@@ -8,8 +8,10 @@ const src=f=>fs.readFileSync(path.join(lab,f),'utf8');
 const roster=readRoster(root),units=readRoster(lab);
 assert.equal(units.length,80);
 for(const [i,u] of units.entries()){
-  const {hp,atk,cost,...protectedKeys}=u,old=roster[i];
-  assert.deepEqual({...protectedKeys,hp:old.hp,atk:old.atk,cost:old.cost},old);
+  const {hp,atk,cost,mov,...protectedKeys}=u,old=roster[i];
+  assert.equal(mov,({U11:2,A10:2,A20:3})[u.id]??old.mov);
+  assert(mov===old.mov||mov===old.mov+1);
+  assert.deepEqual({...protectedKeys,mov:old.mov,hp:old.hp,atk:old.atk,cost:old.cost},old);
   assert(cost%5===0&&hp>0&&atk>0&&cost>0&&cost<=300);
 }
 const files=['territos/captains.js',...[...src('index.html').matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g)].map(m=>m[1]),'territos/v17/season.js','territos/v17/skill-catalog.js'];
