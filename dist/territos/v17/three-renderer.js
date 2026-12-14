@@ -1537,6 +1537,21 @@ globalThis.CoriumThree=(()=>{
       hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons,note:a.note?{...a.note,x,y:rect.top+a.noteSize+1,size:a.noteSize}:null});
     }
   }
+  // Reuse the actual posed model bounds at tap time, including height and zoom.
+  function ghostHit(x,y,owners){
+    if(!last?.planGhosts.size||!owners.length)return null;
+    const vp=new T.Matrix4().multiplyMatrices(last.camera.projectionMatrix,last.camera.matrixWorldInverse);
+    let best=null,nearest=Infinity;
+    for(const u of owners){
+      const row=last.planGhosts.get(u),end=u.route.at(-1);
+      if(!row?.g.visible||row.destination.x!==end.x||row.destination.y!==end.y)continue;
+      const r=actorScreenBounds(last,row,vp);
+      if(!r||x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
+      const distance=Math.hypot(x-(r.left+r.right)/2,y-(r.top+r.bottom)/2);
+      if(distance<nearest){best=u;nearest=distance}
+    }
+    return best;
+  }
   function unitHud(u){return last?.unitHud?.get(u)||null}
   function unitHudInfo(){return [...(last?.unitHud||[])].map(([u,h])=>({id:u.id||'trooper',side:u.side,serial:u.serial??u.deployment,foreman:!!u.foreman,...h}));}
   function pixelLayerInfo(){
@@ -1602,5 +1617,5 @@ globalThis.CoriumThree=(()=>{
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,unitHud,unitHudInfo,pixelLayerInfo,commandArtInfo});
+  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,commandArtInfo});
 })();

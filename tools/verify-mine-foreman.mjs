@@ -67,7 +67,7 @@ const openingRoutes=execFileSync('git',['show','0c1ce6fe7fa5b5ecc5665b7f79390890
 assert.equal(createHash('sha256').update(openingRoutes).digest('hex'),
   'cb69d00ad92ca71088883331c13bff32be9c9836da6ffdefa62bca11b07b8362','Unexpected battle change since BETA v1.352');
 // Only the tile load definition and the multiplier applied during mining change.
-const current=readFileSync(battleFile,'utf8');
+const current=execFileSync('git',['show','50e98435ba06232c257a219707dd1b6764ad2d0d:'+battleFile],{encoding:'utf8'});
 const outsideMining=(src,marker)=>{
   const start=src.indexOf(marker),end=src.indexOf('function activeTroops',start);
   assert(start>0&&end>start);
@@ -77,6 +77,20 @@ assert.equal(outsideMining(current,'// Mining is local to a marked tile.'),
   outsideMining(openingRoutes,'// The route indicator and the workers').replace(
     'const efficiency=mineLoad(state,t.side,t.mine).factor;', 'const efficiency=mineTileFactor(state,t.side,t.mine,t);'));
 assert.equal(createHash('sha256').update(current).digest('hex'),'247afff71bcf610565fe7a08926260cbd3c336fed0bb92ac1d6292b0c69c17e2','Unreviewed tile load rule');
+// v1.404 changes the choice of loading face and reserves that face until unloading.
+const routed=execFileSync('git',['show','e09e8b3c485fb534fe7c071f1bfe2916813823bb:'+battleFile],{encoding:'utf8'});
+function withoutDestination(src){
+  const start=src.indexOf('function mineDestination('),end=src.indexOf('function troopStep(',start);
+  assert(start>0&&end>start);
+  return src.slice(0,start)+src.slice(end);
+}
+assert.equal(withoutDestination(routed),withoutDestination(current).replace(
+  't.cargoOrigin=t.mine;t.face=null;', 't.cargoOrigin=t.mine;t.face=cellKey(t);').replace(
+  "t.carry=0;t.mode='to';t.progress=0;", "t.carry=0;t.mode='to';t.progress=0;t.face=null;"));
+assert.equal(createHash('sha256').update(routed).digest('hex'),'bd8d75e1b9d5d2e8607a093ed93c534d54910aaed1ced3e3c316f8323dd8c22e','Unreviewed mine routing change');
+// BETA v1.405 also reviews the line of sight, targeting and damage feedback changes.
+assert.equal(createHash('sha256').update(readFileSync(battleFile)).digest('hex'),
+  'f75adb57a704eb18a43445f4d6460177d4b6d0dccd282f13421e9554d7cdeff7','Unreviewed battle changes after mine routing');
 let maps=read('dist/territos/v17/season.js');
 for(const [a,b] of [["const districtMines=[\n  [[2,2],[5,3],[3,5]],null,[[2,2],[4,4],[5,5]],[[3,2],[5,4],[2,5]]\n];\nconst quarryMines=[\n  [[2,2],[5,3],[3,5]],[[4,2],[2,4],[5,5]],[[2,3],[4,4],[5,3]],\n  [[2,5],[3,2],[5,4]],[[3,5],[4,2],[5,5]]\n];\n","// Fixed per-stage deposits: #1 central high-yield, #2 C-side, #3 A-side.\n // No rotation or relocation when a carrier changes berth or the start is randomized.\nconst stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];\nfunction coriumMineYield(index){return index===0?20:10}\nfunction coriumMineName(index){return (index===0?'대형':'소형')+' 광산 '+(index+1)}\n"],["  const region=Math.floor((n-1)/5);\n  const mines=districtMines[region]||quarryMines[(n-1)%5];","  const mines=stageMines[n-1];"],["최초 상륙 거점에서 세 광산과 부두를 잇는 수송로를 확보하세요","소형 광산으로 보급을 확보하고 중앙 대형 광산의 두 배 채굴량을 노리세요"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}
 for(const [a,b] of [["const stageMines=[\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[4,2],[3,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,3],[4,2],[4,5]],\n  [[4,3],[3,2],[3,5]],\n  [[3,4],[4,2],[3,5]],\n  [[3,3],[4,2],[2,5]],\n  [[3,3],[2,2],[5,5]],\n  [[4,3],[3,2],[3,5]],\n  [[4,4],[4,2],[3,5]],\n  [[3,4],[4,2],[4,5]],\n  [[3,4],[4,2],[4,5]],\n  [[4,3],[3,2],[4,5]],\n  [[4,4],[3,2],[3,5]],\n  [[3,4],[4,2],[4,5]]\n];","const stageMines=[\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[5,2],[2,5]],\n  [[4,3],[2,2],[5,5]],\n  [[3,4],[2,2],[5,5]],\n  [[3,3],[6,1],[1,6]],\n  [[3,3],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[6,1],[1,6]],\n  [[3,4],[1,1],[6,6]],\n  [[3,4],[1,1],[6,6]],\n  [[4,3],[2,2],[5,5]],\n  [[4,4],[5,2],[2,5]],\n  [[3,4],[1,1],[6,6]]\n];"]]){assert.equal(maps.split(a).length,2);maps=maps.replace(a,()=>b)}

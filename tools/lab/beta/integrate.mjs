@@ -61,6 +61,7 @@ export async function integrate(read,write,local){
     s=one(s,"    if(archiveTab==='universe')",`    if(archiveTab==='rules'){
       body.innerHTML='<h3>동시 지휘 전술</h3><p>두 지휘관이 각자 명령을 내리면 양측 부대가 동시에 움직입니다. 전투가 시작되면 스킬로 실시간 개입할 수 있습니다.</p>'+
         '<h3>커맨드 페이즈</h3><p>트루퍼의 운반로를 정하고 엘리트의 이동과 공격을 예약하세요. 상대가 이동할 칸을 예측해 공격하면 치명타를 노릴 수 있습니다.</p>'+
+        '<h3>큰 광산</h3><p>두 채굴 칸이 열려 있으면 가까운 칸에 3기, 다른 칸에 3기를 보냅니다. 7기째부터는 적은 쪽에 한 기씩 배정합니다. 한 칸에서 동시에 채굴하는 아군이 4기 이상이면 그 칸의 채굴 속도가 느려집니다.</p>'+
         '<h3>액션 페이즈</h3><p>예약한 명령이 실행됩니다. 공격이 닿기 전에 긴급 회피를 쓰거나, 속박으로 퇴로를 막으세요.</p>'+
         '<h3>승리</h3><p>목표량의 코리움을 먼저 모으거나 적 캐리어를 파괴하세요. 출격에 쓴 코리움만큼 승리에 필요한 자원도 다시 모아야 합니다.</p>';
       return;
@@ -68,8 +69,6 @@ export async function integrate(read,write,local){
     if(archiveTab==='universe')`);
     s=span(s,'<section class="eliteFieldNotes">','</dialog>',await local('dossier.html'));
     s=one(s,'if(!info.open)info.showModal()', 'if(!info.open){info.showModal();info.scrollTop=0}');
-    s=one(s,"      $('sheetInfo').onclick=",`      $('supplyRoute').onclick=()=>{const back=sheetOrigin;info.close();RewardUI.acquisition(u,()=>openElite(u.id,back))};
-      $('sheetInfo').onclick=`);
     s=one(s,'aria-pressed="${!friends}">${icon(\'mission\')}싱글 플레이</button>', 'aria-pressed="${!friends&&!arenaOpen}">캠페인</button><button type="button" id="arenaMode" aria-pressed="${!friends&&arenaOpen}">AI 대전</button>');
     s=span(s,"    $('backSingle').onclick=","    const picker=pane",`    $('backSingle').onclick=()=>{arenaOpen=false;stageScreen();uiSound('select')};
     $('arenaMode').onclick=()=>{arenaOpen=true;stageScreen();uiSound('select')};`);

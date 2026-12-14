@@ -50,7 +50,7 @@ export function battle(src){
     if(cp.faction==='monarch'&&path.length){
       // Prefer relay paths that end in a legal attack. Do not reward
       // pointless loops or stepping out into several fields of fire.
-      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u));
+      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u,false,null,cp));
       const inherited=path.some(p=>Succession.active(cp,p));
       if(arriving||mineDistance[key]>=0&&mineDistance[key]<mineDistance[cellKey(cp)])
         score+=(inherited?1.35:path.length>=2?.52:0)*(exposed>1?.25:1);
@@ -112,7 +112,7 @@ async function installBattle(out,beta,engineVersion=version){
     await copyFile(new URL('portraits/'+file,import.meta.url),join(out,'territos/v17/portraits',file));
   }
   await patch('territos/v16/portraits.js',s=>one(s,'return crest(id)||portraits.get(id)','return portraits.get(id)'));
-  await patch('territos/v17/shell.js',s=>one(s,'=>crest(u.id)||tokenBase+',"=>u.faction==='monarch'?(back?crest(u.id):PortraitArt.url(u.id)):tokenBase+"));
+  await patch('territos/v17/shell.js',s=>one(s,'=>crest(u.id)||tokenBase+',beta?'=>tokenBase+':"=>u.faction==='monarch'?(back?crest(u.id):PortraitArt.url(u.id)):tokenBase+"));
   if(!beta)await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,"if(id.startsWith('M')){","if(id.startsWith('M')){status.textContent='2D 원화 · 3D 변환 대기';"));
   if(beta){
     await patch('territos/v17/shell.js',s=>one(s,'세 세력의 캐리어','네 세력의 캐리어'));
