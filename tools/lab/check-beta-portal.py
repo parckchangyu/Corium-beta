@@ -71,7 +71,9 @@ def device():
         page.locator('#coriumBoot').wait_for()
         assert not page.locator('#main').is_visible()
         page.wait_for_timeout(430);screen(page,'opening')
-        page.locator('#skipBoot').click()
+        # Decoding or capturing the opening can outlast its short playback on
+        # software WebGL. Skip only while the ident is still on screen.
+        page.evaluate("document.querySelector('#skipBoot:not([hidden])')?.click()")
     page.locator('#betaCredentials').wait_for()
     assert not page.locator('#researchConsent').count()
     assert page.locator('.authScreen').bounding_box()['width']>=843
