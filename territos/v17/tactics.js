@@ -102,6 +102,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelToken
 window.addEventListener('resize',()=>{if(LandscapeGate.blocked()){cancelTokenGesture();if(selection?.targetSkillId==='C09')hidePanels()}});
 function renderDrawer(){
   cancelTokenGesture();
+  const tray=$('drawer');
+  tray.querySelector('.handInstruction')?.remove();
+  if(state.hand.length)tray.insertAdjacentHTML('beforeend','<div class="handInstruction">토큰을 출격 칸으로 끌기 <span>·</span> 탭하면 상세 보기</div>');
   $('shuffleBtn').textContent='토큰 교체 · ◆'+CFG.tokenSwapCost;
   $('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   $('tags').innerHTML=state.hand.map((id,i)=>handToken(unitById(id),i)).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
@@ -253,15 +256,19 @@ let lastHud='';
 const scoreMatch=[];
 function updateHUD(){
   if(!state)return;if(selection&&!selection.live)hidePanels();updateSlots();
-  const remaining=Math.ceil(Math.max(0,state.left)),action=state.phase==='action';
+  const action=state.phase==='action',settling=!!state.settlingCommand;
+  // The internal action budget is a safety estimate. Only count down a guaranteed window.
+  const windowSeconds=action?(state.responseWindow||state.actionMinimum||0):CFG.command;
+  const left=action?Math.max(0,windowSeconds-state.time):state.left;
+  const remaining=Math.ceil(Math.max(0,left-1e-8));
   if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   if(popup==='carrier')syncCarrier();
   if(popup==='manifest')syncManifest();
   if(popup==='captain')syncCaptain();
   const section=action?(state.captains.some(u=>u.live&&currentCommand(u)==='move')?1:2):0;
   const readyEnabled=canToggleReady();
-  const key=[readyEnabled,stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
-  $('timefill').style.width=100*Math.min(1,Math.max(0,state.left)/(action?(state.actionBudget||CFG.action):CFG.command))+'%';
+  const key=[settling,readyEnabled,stage,...state.carrierHP.map(Math.ceil),section,state.round,state.phase,remaining,CFG.goal,...state.corium,...state.ready,state.pause].join('|');
+  $('timefill').style.width=100*Math.min(1,Math.max(0,left)/(windowSeconds||1))+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
   const region=$('regionStatus');
@@ -271,14 +278,15 @@ function updateHUD(){
     const amount=ore.toLocaleString('ko-KR'),goal=CFG.goal.toLocaleString('ko-KR');
     const score=$('score'+side),fresh=scoreMatch[side]!==state;
     if(fresh){
-      score.innerHTML=`<span class="oreRead" role="img"><b></b><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
+      score.innerHTML=`<span class="oreRead" role="img"><b></b><small class="oreGoal"></small><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
       scoreMatch[side]=state;
     }
     const oreRead=score.querySelector('.oreRead'),num=oreRead.firstElementChild;
     if(fresh||score.dataset.ore!==String(ore)){
+      oreRead.querySelector('.oreGoal').textContent='/ '+goal;
       const prev=Number(score.dataset.ore);score.dataset.ore=String(ore);
       oreRead.setAttribute('aria-label',`코리움 ${amount}, 목표 ${goal}`);
-      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,fresh);
+      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,fresh||settling);
       if(!fresh&&ore<prev)Feedback.delta(score,ore-prev);
     }
     const hp=Math.ceil(state.carrierHP[side]);
@@ -295,14 +303,18 @@ function updateHUD(){
       el.dataset.plunder=String(at);el.animate?.([{color:'#e9b8ff',transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:280});
     }
   }
-  $('timerText').textContent='00:'+padded(remaining);
-  const phaseText=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':action?'액션':'커맨드'}`;
+  const live=action&&!remaining;
+  const clock=settling?'×'+COMMAND_PLAYBACK:live?'진행 중':'00:'+padded(remaining);
+  if($('timerText').textContent!==clock)$('timerText').textContent=clock;
+  $('hud').dataset.clock=settling?'settle':live?'live':action?'response':'plan';
+  const phaseName=settling?'정산':action?(live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
+  const phaseText=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':phaseName}`;
   if($('phaseLabel').textContent!==phaseText)$('phaseLabel').textContent=phaseText;
   const phaseStep=action?(section===1?'move':'attack'):'command';
   $('hud').dataset.step=phaseStep;
   $('hud').dataset.phase=action?'action':'command';
 
-  $('readyBtn').textContent=action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
+  $('readyBtn').textContent=settling?'채굴 정산 중':action?'전투 중':state.ready[0]?'준비 취소':'준비 완료';
   $('readyBtn').disabled=!readyEnabled;const pause=$('pauseBtn'),pauseLabel=state.pause?'재개':'일시정지';
   if(pause.textContent!==pauseLabel)pause.textContent=pauseLabel;
   pause.setAttribute('aria-pressed',String(!!state.pause));
@@ -362,7 +374,8 @@ function syncCarrier(){
   if(recruit){
     for(const button of modal.querySelectorAll('[data-mine]')){
       const i=Number(button.dataset.mine);
-      button.querySelector('[data-assigned]').textContent=assigned[i]+'기';
+      button.querySelector('[data-assigned]').textContent=assigned[i]+'기 · +'+coriumMineYield(i);
+      button.disabled=!canManageField();
       button.setAttribute('aria-label',`${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움 · 배정 ${assigned[i]}기`);
     }
     recruit.disabled=!canManageField()||count>=cap||money<cost;
@@ -493,10 +506,11 @@ function syncCaptain(){
   }
   const counter=m.querySelector('.strikeCount');
   if(counter){
-    const count=remainingStrikes(cp),remaining=count==='∞'?'∞':count+'회';
+    const count=remainingStrikes(cp),inBase=state.phase==='command'&&inHomeBerth(cp,attackOrigin(cp));
+    const remaining=inBase?'이동 후':count==='∞'?'∞':count+'회';
     if(counter.textContent!==remaining){
       counter.textContent=remaining;
-      counter.setAttribute('aria-label','남은 타격 '+remaining);
+      counter.setAttribute('aria-label',inBase?'베이스를 벗어나야 공격 가능':'남은 타격 '+remaining);
     }
   }
   const done=m.querySelector('.unitDone');if(done)done.disabled=state.ready[0]||state.pause;

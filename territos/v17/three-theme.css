@@ -12,3 +12,34 @@
 #app button[aria-pressed="true"] { border-color:#9bd9d9; }
 #phaseLabel { letter-spacing:.07em; }
 #terrainGrainTools { display:none!important; }
+
+/* Economy and clock. A numeric countdown only describes guaranteed time. */
+#app #hud{width:clamp(316px,43vw,548px);gap:clamp(5px,1vw,12px);grid-template-columns:1fr clamp(94px,12vw,128px) 1fr}
+#hud .oreRead{align-items:center;gap:3px}
+.oreRead .oreGoal{font:600 clamp(10px,1.12vw,14px)/1 var(--mono);color:#d7dedc}
+#hud .oreRead .resourceGem{margin-left:1px}
+#hud[data-clock=settle]{--phase-accent:#e0a1ff;--phase-clock:#f7dfff}
+#hud[data-clock=settle] #timerText{font-size:18px;letter-spacing:.02em}
+#hud[data-clock=live] #timerText{font:750 clamp(15px,1.6vw,20px)/1.35 system-ui;letter-spacing:0}
+#hud[data-clock=live] #timebar{visibility:hidden}
+#menuPanel .missionGoal{color:#dafa92;font-size:clamp(12px,1.4vw,17px);font-weight:700;line-height:1.3;margin:5px 0 0}
+#drawer .handInstruction{font-size:clamp(11px,1.3vw,15px);text-align:center;color:#e7f5de;font-weight:600;padding-top:5px;line-height:1.2;text-shadow:0 1px 4px #031016;white-space:nowrap;pointer-events:none}
+.handInstruction span{color:#dafa92}
+#drawer:has(.heldToken) .handInstruction{visibility:hidden}
+#app .carrierTray [data-mine]{min-width:49px;padding-inline:3px}
+.carrierTray [data-mine] small{white-space:nowrap}
+#menuPanel .reportNote{color:#daf593;font-size:clamp(11px,1.1vw,14px);line-height:1.4;margin:2px 0 7px}
+.reportRoutes .secondary{border-radius:3px;font-weight:650}
+@media(max-width:760px){
+  #app #hud{width:clamp(282px,47vw,332px);gap:4px;grid-template-columns:1fr 86px 1fr}
+  #hud .score .oreRead b{font-size:15px}
+  #hud .oreRead .resourceGem{display:none}
+  #app #phaseLabel{font-size:9px;letter-spacing:0}
+  .reportRoutes{gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .reportRoutes button{white-space:nowrap}
+  #app .carrierTray [data-mine]{min-width:43px;padding-inline:2px}
+}
+@media(max-width:590px){
+  #fieldLocation .overline{display:none}
+  #fieldLocation #fieldName{max-width:19vw;font-size:11px}
+}

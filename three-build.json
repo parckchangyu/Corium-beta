@@ -1,7 +1,7 @@
 {
-  "source": "fd865b511cbe126c4982142895308dd24ff5048f",
+  "source": "9c18bcd89e2500e50cf12e2cce0edb98460ae0e8",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.334",
+  "version": "1.344",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -187,7 +187,7 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "v1.241 engine with full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; approved deployment prices and Union names retained",
+  "simulation": "30s command simulated at 16x after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; approved deployment prices and Union names retained",
   "balanceRevision": "1b5d4d34644aa5a877064bd646f98392baa5bba559d42082c6b2f7be48d162ca",
   "art": "Owner-authorized BETA 60 elites and three faction crews, 819 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; finer pixel actor/carrier layer and outline-only selection",
   "signaturePilot": [
