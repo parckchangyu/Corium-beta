@@ -48,7 +48,7 @@
       "portrait": "territos/v17/portraits/U01.webp",
       "token": "territos/v17/tokens/U01.webp",
       "portraitHash": "d15772fdb21f3e3b5482b294b9b3be2c4427ecbdcdb20ab552121536a0a36d41",
-      "tokenHash": "77435704ded1da32a030a2d2cc3497df04afadf68974e584769c6ff5a5a47c24",
+      "tokenHash": "9d9b68890aa5faa906472466433efd294fdab37f348ec074bee41ea6ff5f21df",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "b39e6c6e21cdf14788c37d2c88b983936afd9ea6ac36e0131b795bfc834ddf92"
@@ -89,7 +89,7 @@
       "portrait": "territos/v17/portraits/U02.webp",
       "token": "territos/v17/tokens/U02.webp",
       "portraitHash": "ded3d98435ade2f92f6850670a98882fdbd8ad0b9693a3c6a0a67c74ef774153",
-      "tokenHash": "cc5706ffce140d1d66da0be83ec9a4c3a0249ac185f9cf87e94d521b7be47a2a",
+      "tokenHash": "3d647cf698366139cf3d79eda1b01f68c94096d6e5adb8e7c2cbbb1ae0284df6",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "94919deebfa75d309fe195daa768971c9345f8ed9ff385d5d164c51b60ccbd78"
@@ -129,7 +129,7 @@
       "portrait": "territos/v17/portraits/U03.webp",
       "token": "territos/v17/tokens/U03.webp",
       "portraitHash": "0b11fc54b4fd1d8f894d019f4d0df0f76186d1f719d15cbf11ba640f825181fc",
-      "tokenHash": "d49895f1ec734270a004a97636c3759b018a91ffc9547cec80a9288836af5c4f",
+      "tokenHash": "6aa7afddacd5aa60cab799465b9fbff3d8b9c03eeed90592c7c4ad34624ba610",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "62962813f7be7115de47571daf7dc0b2bb83248592100228b72d1f04b42d1d3e"
@@ -170,7 +170,7 @@
       "portrait": "territos/v17/portraits/U04.webp",
       "token": "territos/v17/tokens/U04.webp",
       "portraitHash": "13e26ab2499b261eefe345b1449ea81edd24425900d7ee544c99c2d9110b6d50",
-      "tokenHash": "fa43854108ab908edc363ae3c00bcc2af2f85f3f66ea02a2271d70a21e446521",
+      "tokenHash": "cb52883adc08249a11bad6c24e15f49a7850adcb35c907b312d81fbda2d3f839",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "805d8972ec67db1997de3a4991ac364d1107f533d0c3e77ebc42ad52377c2ae2"
@@ -210,7 +210,7 @@
       "portrait": "territos/v17/portraits/U05.webp",
       "token": "territos/v17/tokens/U05.webp",
       "portraitHash": "3deb154e8c34040dfe28005873a513863fd53533287707f22ce979ef819d95fa",
-      "tokenHash": "0060d8fc5cd5edfeba5db79a0c1e589e9dd91a585fcc941ed9bf82c893a5adb4",
+      "tokenHash": "6bbb0c2352060a60ad9da7cac57c9696868281bc15ed5b1974bc2edcb2d3b9a5",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "ea014c685261b2b6a81a0baed4f88288e5337825a5461bca8cef0ff54f41c4bd"
@@ -250,7 +250,7 @@
       "portrait": "territos/v17/portraits/U06.webp",
       "token": "territos/v17/tokens/U06.webp",
       "portraitHash": "3244326c2753abfd19443f1b7e55665d87965a30169621d530d96610be5d4289",
-      "tokenHash": "27a12e59ce9208239583d3689104493c3f0f52b09aa9ba6f51757295f2859fe7",
+      "tokenHash": "523d3449771f33f3f3ec9c35aa67ad6d3994c4f09836e7f282ef2803faf47231",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "6fbce87285bad9349f50b419c87a1695a1f8f20fe318ba94646fe3e346df31c0"
@@ -290,7 +290,7 @@
       "portrait": "territos/v17/portraits/U07.webp",
       "token": "territos/v17/tokens/U07.webp",
       "portraitHash": "7e098213f1f2d81949db5e79089a1a4654b4a0391bae7d3c1a6dc584c5156a78",
-      "tokenHash": "09038900ce228bbaf11292e7902822f2176c40aace63bed4f3ee8ebb9eea05fb",
+      "tokenHash": "8146aa9f023df51e8effa71c8cfd752261ef081a4e5e58c90306806c4442149b",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "dfa93b22f9f540511fd88514a9dec1f2a14cb67cc616e0b67ad4a779d514abc8"
@@ -330,7 +330,7 @@
       "portrait": "territos/v17/portraits/U08.webp",
       "token": "territos/v17/tokens/U08.webp",
       "portraitHash": "d3f4a813a3dcc1a69a2172cf73148bd40bd4685bc23262173330e54952600dff",
-      "tokenHash": "9de870ec9beb020953d421671ab6b1d52490413e9473b0dc135bd41146d5912e",
+      "tokenHash": "c54c62eb642addeb3cc3f1950f4f979b31a07af4b03cea1d549f1f387a692da2",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "57ff0dfd0b90a256150ca8d69f344a0cef771289a392bd224af51df2d7fc3b38"
@@ -371,7 +371,7 @@
       "portrait": "territos/v17/portraits/U09.webp",
       "token": "territos/v17/tokens/U09.webp",
       "portraitHash": "48c7241c383690063bde3d5acb9c50ff859644cbbbdddb4e7db6f60e59002023",
-      "tokenHash": "a8ae202b25866a57fabe4a5a84c1b544ada6e7bbf6a9e5071a6d4f058ebb1e15",
+      "tokenHash": "1ec2985fd67b248c37e13fd8237a9b0250a08b01008cd2d6bb0df8356e46876c",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "af4fd55413ce5c0de6fcf67f0f2c80fa71a8794c575f5b3e8933c0123c011e4d"
@@ -411,7 +411,7 @@
       "portrait": "territos/v17/portraits/U10.webp",
       "token": "territos/v17/tokens/U10.webp",
       "portraitHash": "d3c19775ea68fb415ee5b315d63fcb85f4f80afd28ef3a7fe63f30aa7175e206",
-      "tokenHash": "c2a2353d6ac0be37db56f307bee9b67e8e3a71a98a110f13dafc39ab5d60dd38",
+      "tokenHash": "a52ed3390aac7beae647bf362e2313917730dfc9f42492d35f691e574edafb9d",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "0fad1f93874c51b06a7725fde8167c334adb66c1430a412ca51abb4e67eefc5f"
@@ -451,7 +451,7 @@
       "portrait": "territos/v17/portraits/U11.webp",
       "token": "territos/v17/tokens/U11.webp",
       "portraitHash": "c4e6699eaf0809c5ef4a7760e400c8598c13d3f88901c08575faf4e5c2f907b2",
-      "tokenHash": "7e51a6f804737132001b6cf7335b5f3d26e80ec100de170f67f7149915597e9c",
+      "tokenHash": "a1b29c8e41cb3e4acb665c26f5a623254e73317b76e6621e21c391474a42d78e",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "9cb539bca3f15f34956374f2a664e01eadd548d34e973293e96e98515f97614d"
@@ -491,7 +491,7 @@
       "portrait": "territos/v17/portraits/U12.webp",
       "token": "territos/v17/tokens/U12.webp",
       "portraitHash": "92744419d1f7f1391849ab3737ffbc4b64083f2881d670043cad4ff3756efbce",
-      "tokenHash": "393a646485a459d2fb0f0f99a750924459aa0435b996d21f4de11bd83d646f42",
+      "tokenHash": "772daa1a4f23898f80dd24191c26d79382fc7bfb670fb8223d976db1b971589a",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "ca3b9920e320cfbb712b2d036152e55ef2892c995840dd62d426d4394dd29465"
@@ -532,7 +532,7 @@
       "portrait": "territos/v17/portraits/U13.webp",
       "token": "territos/v17/tokens/U13.webp",
       "portraitHash": "0fe0423c17510c454a7467817a3336ba7063420264b85bbfa70688e82e476c53",
-      "tokenHash": "934ef67f5162262692e1e02f256a113a2d4bb4cbb80b6e2a518db6b4150600e3",
+      "tokenHash": "42fbd38afad7b15d1786c071430d3b3496d2e28b89685d403057d0b32466c111",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "60c5055c219438846775973041e0263ea4f169d932921b314fe2692fb3da52c6"
@@ -572,7 +572,7 @@
       "portrait": "territos/v17/portraits/U14.webp",
       "token": "territos/v17/tokens/U14.webp",
       "portraitHash": "ce1c39abeb3da04c3d7d554418c54901f0167599e25d2df593075ab79d208342",
-      "tokenHash": "2b4acc75020fd2ccc2b4ea639ac8654891726851f7e64a497a4a542e3509f773",
+      "tokenHash": "8136394b4ddbf91b084d4dacebcb6a7e57fb1bdb89d3f10fa4b87c5cbad92bc0",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "e3f7808af49d8edff8a42a98c11d2491ef3cd858dafb7c22289e51e313dc5de5"
@@ -612,7 +612,7 @@
       "portrait": "territos/v17/portraits/U15.webp",
       "token": "territos/v17/tokens/U15.webp",
       "portraitHash": "b63994b440279b801e61bbc90f5eb7750e51dfe4c30c9d350e0eea91e946d82c",
-      "tokenHash": "f33a7a5adcf8c5c1022d10f97795fb352edf394510059d87b9bc310982a98f34",
+      "tokenHash": "396a8e99a242aa4dd80af536ee5055ae264d49dd3ca91bc16a3416ddc78f0aef",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "464935833c5e3371ef51184ae2853277cd847ed0fab61a5be67eb4ad188f0588"
@@ -653,7 +653,7 @@
       "portrait": "territos/v17/portraits/U16.webp",
       "token": "territos/v17/tokens/U16.webp",
       "portraitHash": "1b32c55ca53659bd231234a3ad330b6818bd1fb24ad4fdd0a5decec4163a8a7a",
-      "tokenHash": "f3d22910a616de27999a4a5c302a6e3365866b0e6a5ebdaaae39889989787f93",
+      "tokenHash": "56f14738fea5c2c660a1a73821bef871bd72b6b314c10bacbda8b835c5b5c2a9",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "6adc51d83a7f76f08b65d42ebbc90da72ea29ef391c5217d60cc039eb92d880b"
@@ -694,7 +694,7 @@
       "portrait": "territos/v17/portraits/U17.webp",
       "token": "territos/v17/tokens/U17.webp",
       "portraitHash": "fba602e71d00f6b4e78c8913ace164544c0d6efd05897952d4daff75c6283aae",
-      "tokenHash": "a433a06baf8ac1a25fe146528cf61da9c9e2971884dad60a8901fbe978dd7d16",
+      "tokenHash": "b82851a856930c8f40af925c0f75eab601dcae4085cf19db0d50612571fb5a1b",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "911674f10cae3669c9889bf8d6fe501be4a9ad2956337c5e583f155e9e8fcb0c"
@@ -734,7 +734,7 @@
       "portrait": "territos/v17/portraits/U18.webp",
       "token": "territos/v17/tokens/U18.webp",
       "portraitHash": "041da4ca162044e260257ef04cdb4792afd165c82582c1130c37ac8919a241f6",
-      "tokenHash": "bea312d893debf8fb4db2136f3fc95c618ec81f488b5e2051ea1e43946a2ec42",
+      "tokenHash": "1ce5b5ce231c8c7de433da1104387968ba919a8cabe0dfdc6d4059993f566711",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "bc63dd20327cfefa80ae886d67269fda76b43a6d12bcd9888c5cbf9d40d9c288"
@@ -775,7 +775,7 @@
       "portrait": "territos/v17/portraits/U19.webp",
       "token": "territos/v17/tokens/U19.webp",
       "portraitHash": "67755d9aa1263e5ff78db49713b8e6424550eccc9ea21534978d5050141464c1",
-      "tokenHash": "8aab6a05f46f133ba4d2b61aac04958fa437a0cb7a5c89477b1c6bbd0be1a13a",
+      "tokenHash": "f27df6847d20152562f5e0822789200052cee5b0fe8319657f2afceb9e877066",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "f829ddb1c7c856073e5b1b55bc9efaa217571d0fae8b63a0bdd64f21f314266e"
@@ -816,7 +816,7 @@
       "portrait": "territos/v17/portraits/U20.webp",
       "token": "territos/v17/tokens/U20.webp",
       "portraitHash": "eefb1cc036bb354257a83b75c1fa289bf4f0fa8b48ccb98bf6d4ffcc05525737",
-      "tokenHash": "051b0e114137f094fa25441249915c17cd0382d8207223e11cb3b2dae50d5125",
+      "tokenHash": "a2fd630ecd13310ec74525e3a07cec45253c24cac2807e7b3affaa3e5e7fe103",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "c2a2efc896efb77869a24ba99c9fdf6dd00f8087c64bfca8e84574169377125d"
@@ -856,7 +856,7 @@
       "portrait": "territos/v17/portraits/B01.webp",
       "token": "territos/v17/tokens/B01.webp",
       "portraitHash": "c38ea36527759def44e9193bf93864bb92b64933c5e22215780f88f169917f66",
-      "tokenHash": "76514bd43563be6ad63b3bb542324cedb068d801b7517c38a50ba6b2aaeaa59f",
+      "tokenHash": "5f2cc00d8b124a7cc66fc0fe4b673f6d1cc31c93062625858b26e653dcce9cd2",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "b9204fb17ab5c3aad23ef63030488adc56e94edc50aa1bcacc687915471d8565"
@@ -897,7 +897,7 @@
       "portrait": "territos/v17/portraits/B02.webp",
       "token": "territos/v17/tokens/B02.webp",
       "portraitHash": "016555159c0b786d48b2f32ae6f0755966ca77d6d2981b6f7775919ae3eed100",
-      "tokenHash": "35ec37be3482750ab21642742bd644f56897caf54a064ad668cba64eb6749078",
+      "tokenHash": "f56569f406df71ecda56686c9a0d91408b9184fc900b2654938a64dcd12f53b0",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "02989fc7a0570bc2e0cc767cc9f8aba25fd5c212a4147c158018ba646877dfad"
@@ -937,7 +937,7 @@
       "portrait": "territos/v17/portraits/B03.webp",
       "token": "territos/v17/tokens/B03.webp",
       "portraitHash": "ae944cbd096412dd676a000ecfc079bfbade95bd6dcd993cd23f9785a3bc1ab0",
-      "tokenHash": "269f5d3ed732e01e58bcd1f715ad58feeda68194e6bf9a0cddbfc33fec6994d5",
+      "tokenHash": "3212e6cf0a95e3e63c1a69452859ca677414d7090076f322b6a6970b6e7d7d19",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "eda357937b81cf55987ce32fe321e4ecb3217e32fce24b3b50fb78fe09255333"
@@ -977,7 +977,7 @@
       "portrait": "territos/v17/portraits/B04.webp",
       "token": "territos/v17/tokens/B04.webp",
       "portraitHash": "7d9b2b7308766054eeadc2cd705ef6d4eccce68fb6bfc7629fa8e0c6c6c43d61",
-      "tokenHash": "98cd1a6e97cb226b878090a01a5f9d7d83169a1a725762b33a1813afbac8b4c2",
+      "tokenHash": "0938b3cf5c89e5bdcbb8c5bdcbb9da9103b8e616f1491740e646268b88b14599",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "1f9b949ba597f44a8e3f51eeef20d451161d4cccfb0b64b83ba33a5dd54a5cad"
@@ -1017,7 +1017,7 @@
       "portrait": "territos/v17/portraits/B05.webp",
       "token": "territos/v17/tokens/B05.webp",
       "portraitHash": "9ea8fb69ede82991af1defe47316c3212dd66e36042627085c3b709faa77a384",
-      "tokenHash": "aa4955dfc67418046bed74f16a9a444254eb1169936d93d254eceaa722b12721",
+      "tokenHash": "f248f7b3d763e5b7dee8e9889aad48723931c394cfced66d05f6de84eccf6b7c",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "a1737b151fbb0956c7e60b952261fafbfa517f9b4dc7339e9f725b894eacc3dd"
@@ -1057,7 +1057,7 @@
       "portrait": "territos/v17/portraits/B06.webp",
       "token": "territos/v17/tokens/B06.webp",
       "portraitHash": "65a2490212a2146a36684c1ef5660f230e6bfcd4485cf1d88aaf211f5df9a3aa",
-      "tokenHash": "626061b909594eeda59cc4fc38cc5369b761e41475e3fdc49ef080bade68fea5",
+      "tokenHash": "0a0387632b02205f5b205d55c106add33dae254a9bb32557e65f88844dc08710",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "f106e86ad46e4f02170de0aad307dfb28b1cbdd68a91b6b018c9080df5f1961c"
@@ -1098,7 +1098,7 @@
       "portrait": "territos/v17/portraits/B07.webp",
       "token": "territos/v17/tokens/B07.webp",
       "portraitHash": "20d58465306cbd5bc8656b30600b66b4810b6c426e756f8b8327c21febf5b74c",
-      "tokenHash": "eda03979a41a4c1b30b531002a8abc8a701c0cea56d53311fdf0d1ead5534d38",
+      "tokenHash": "7670101dd4042bf4ae612828c29071b1a7c6e672eec522a3c95c9438d67f13c9",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "e6dd0133178656bc71132766f021e885d21aba51a9e9a39b9e02266f9d0a21f8"
@@ -1139,7 +1139,7 @@
       "portrait": "territos/v17/portraits/B08.webp",
       "token": "territos/v17/tokens/B08.webp",
       "portraitHash": "01a86735e09dcf3e94e74e32b9ceb56240f885c9cec3bc31ab1ec83a48d1dc6f",
-      "tokenHash": "49ef94007997dd30c6a42b6918dba6d22f9c3aa55d6ce41fee943a9bead6c068",
+      "tokenHash": "9c94dded347235b0c332271d4a72e337ef5e76d05c8b75bc20a5e04561281588",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "331c6dccf451fdc523b2453a7cb7f7f7c8d30195846ed441352f6d5b504457ba"
@@ -1179,7 +1179,7 @@
       "portrait": "territos/v17/portraits/B09.webp",
       "token": "territos/v17/tokens/B09.webp",
       "portraitHash": "a423343aec262735e5275e7fed15db6d45da0eb456269342d1cac35b287bc3e8",
-      "tokenHash": "8ac6adf12deead9621f6eae18995a3f722e0514aa5b8811026b84a947edddbc7",
+      "tokenHash": "f05c1e57ee2061e585324b6583d4257a2d6c88b3c657064024b3cd6c1eac522e",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "04c239994c2474b193adcf3eca81511cf2935508e54a4f105c69c1b316f492c5"
@@ -1219,7 +1219,7 @@
       "portrait": "territos/v17/portraits/B10.webp",
       "token": "territos/v17/tokens/B10.webp",
       "portraitHash": "1b6ffbe5a77eb12005b99eafabf8a61eea86681449650c9f27f03e0b9aa97384",
-      "tokenHash": "b2c456c380bf4377d6e7b96c921f04a6332a1fe12670d9cdbdc159440d5c7da5",
+      "tokenHash": "dffd04eda23f7fb83407bbd8132f7c32804c58d91030a861925f3c57ef07cbe6",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "2308de165b67baff8acdbc2066ddf72c274a1a17db22f9a1065d3cefdffc4daf"
@@ -1260,7 +1260,7 @@
       "portrait": "territos/v17/portraits/B11.webp",
       "token": "territos/v17/tokens/B11.webp",
       "portraitHash": "2ad5c141944c6288843c6b0e33581a91280393d2fe5795f6c8f0174d703491b4",
-      "tokenHash": "cfd971eeaa009b9282197515e063873d8760ff153f583d9aa36ee5088569dd3d",
+      "tokenHash": "d33ed81ed76a274b55f8b839c32570ff60074f3ada7d558f6d98a938a0b8f397",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "af18df3a32b668473898c2640acb2480f588673e9569495ac6fbb0bc4faf8955"
@@ -1301,7 +1301,7 @@
       "portrait": "territos/v17/portraits/B12.webp",
       "token": "territos/v17/tokens/B12.webp",
       "portraitHash": "88acc5fb27374f1878176152b60f21d3a6049a70b0d84ae15d3365c7901b2597",
-      "tokenHash": "af60cba1d2ef6468f004231dd2b59d377f69dea956345f28386447338fe8b734",
+      "tokenHash": "02539b5ff7328fa15f864fee9b8368e331dd19cb31a2e71096901fd4ededbade",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "93792415359c750a4e2dd8974d23518f76ec2de8247b092af1c7ac69db5018aa"
@@ -1342,7 +1342,7 @@
       "portrait": "territos/v17/portraits/B13.webp",
       "token": "territos/v17/tokens/B13.webp",
       "portraitHash": "fee622db692f3c3d22b3e83e3b761aa394b8c1dad2a7cd49a2c38bd12d8eaaea",
-      "tokenHash": "e30a4c3f0ffab3fad8e30bdfca0341c9883c16a52969e412feacafd8957d26ea",
+      "tokenHash": "5dfff5902dbf830630fae56b3d617f22dd20a4aa07a0338bca27a028bf497dc8",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "9328c8e42a9e128b6c3f87d035045404529a847ac3dcfbd1d43f0bff7d384126"
@@ -1383,7 +1383,7 @@
       "portrait": "territos/v17/portraits/B14.webp",
       "token": "territos/v17/tokens/B14.webp",
       "portraitHash": "3bf85dbaac7dffa666b62c4bcb5a8f5b1fb6c3624a32d64766cc316d279cf989",
-      "tokenHash": "395d7000cf439d7723c408f07dd4444c20385356fc7692f3971356682c274484",
+      "tokenHash": "7dc19e3b644fe52ea024fbec86f0f3544a1f15bea574ee42b2680f9ebe7d1043",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "b4853e0a4d4361bfd30001755714f0a9e48d478b5279656c4dcf5b48a9533f1f"
@@ -1423,7 +1423,7 @@
       "portrait": "territos/v17/portraits/B15.webp",
       "token": "territos/v17/tokens/B15.webp",
       "portraitHash": "a6589a401acdaa31bf8fd91e0fd2dc622e9143b4480a7e5872840d5277df839a",
-      "tokenHash": "5aa7f43bbdab2a819c1f00427d3cd95c54de94d54c65c250bc2df8574eb8823f",
+      "tokenHash": "acbe274435796b05ea25f6b14352986cc2d75f16697748147ce74f93d42b33e0",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "b83a4441df04e9fa2a9fc7083ea198d2b628a76b33b71dc8e68bb84e1a1cf08e"
@@ -1464,7 +1464,7 @@
       "portrait": "territos/v17/portraits/B16.webp",
       "token": "territos/v17/tokens/B16.webp",
       "portraitHash": "b98bd91519e5c460d552b4cbb2984e7a9f19d923961d03eb939f3741225cf1c9",
-      "tokenHash": "53e4e84b67f9b86ee20848ab3d7b5e939d61f6be2027ebc71f7597fc0a43b7c6",
+      "tokenHash": "435052ce7823b039890ec09bc98036d6095534fb00f7421fbc3686d4f642f501",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "590f784fd5372a2c1995e343682f38ffcc112c54ad75f8366b304eb48459f23e"
@@ -1504,7 +1504,7 @@
       "portrait": "territos/v17/portraits/B17.webp",
       "token": "territos/v17/tokens/B17.webp",
       "portraitHash": "60df4024907f9e25704196bfd8ac5d770290de37d53fb85a55516836721fbd44",
-      "tokenHash": "3891620930729bb6008b988bfc5d5c0386a099f5c749cd22454c1c1976e53a1b",
+      "tokenHash": "894add6f176cd0f77d408f53f111284f81868a4471e3f4069d56ce4086187746",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "48a0e539d02b2b858e315ed92208eb1f8abcd39d8062c4a99ada4ded21cb277f"
@@ -1544,7 +1544,7 @@
       "portrait": "territos/v17/portraits/B18.webp",
       "token": "territos/v17/tokens/B18.webp",
       "portraitHash": "98ffec460bf445aba8ace30cb4033748ad366be07947b964ae138172ab056875",
-      "tokenHash": "089e54e0d75c07f6975a38ffa57c246ed5234dd17ac3e7c7669c13d813372af3",
+      "tokenHash": "b6047a7c97780b40fa9abcfe29a083b74860909ddd81c68491a0b08b09f8cad2",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "cbfe4d85f3b51ad9f0addf648259a8b40136c1f3905a35fef10db18aa9b8ca22"
@@ -1584,7 +1584,7 @@
       "portrait": "territos/v17/portraits/B19.webp",
       "token": "territos/v17/tokens/B19.webp",
       "portraitHash": "a2605b5d56d40f5c21b1a51eedbf05913d4e97ef11bb43b61f48f5a5398cdc1a",
-      "tokenHash": "08d787660f6195d3284317fb22623f15a03e3bb0a2f95ccfaee4e4856747dc20",
+      "tokenHash": "80a0bc4fcfc17dcf5bf98d1f64a73ddf896a5089a44e0d5ca9001ffe44f4b82e",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "2746d747bf99facc616e6d2e69ed8ed4c6e7393d325f9a82d37b6cac3eedab10"
@@ -1624,7 +1624,7 @@
       "portrait": "territos/v17/portraits/B20.webp",
       "token": "territos/v17/tokens/B20.webp",
       "portraitHash": "328bdc79e566c4a58410029ec7c2243c660af90813b643e369ee4ffc9a99f4e9",
-      "tokenHash": "5ceb8c1f254e8973dd3e95c40fd9276ec0b0146d93c9d68982ad7a6a9c3ac8bb",
+      "tokenHash": "2fdffafee0cfbc2ab9130a45c5878f2a63e5fe28f657207d24a533446f3fdc01",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "0871a156cc4e9e800132581a60aa8d953c1c6689ef4522cabe7bf2c5d531f371"
@@ -1665,7 +1665,7 @@
       "portrait": "territos/v17/portraits/A01.webp",
       "token": "territos/v17/tokens/A01.webp",
       "portraitHash": "d4fa95d9df6a8dfd8037b813c7909a78143bc4b7aab2db24314e698f91405c3b",
-      "tokenHash": "409d0c9eac4849423a93f209ee260fe0c20e6c27f7cb6b8f34184514dd76d5bf",
+      "tokenHash": "2efd21c92564cfb6a64028d3efdb27f66e77fb39f05de5cf3bfe78d2108da4c6",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "7669eca690cea38c9f8965c6eeda6ab94e53a82eda594c5e7953f2f637457f96"
@@ -1705,7 +1705,7 @@
       "portrait": "territos/v17/portraits/A02.webp",
       "token": "territos/v17/tokens/A02.webp",
       "portraitHash": "6839dd170de7be623e0d657a9a776819cf3c9e7a36b4e239661724920cc8cb31",
-      "tokenHash": "a2512fe751d2b994ad41df7bd67bb8a1e70425ac54240661444380f771883190",
+      "tokenHash": "72dff988fc24fd24b311a7e2f417374078e5a5d76d67ee7d7d393e1eef25b116",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "c940778b8f30adca82e0568e3c3bf0dfd0a03928793228f090db261bafd5b8fe"
@@ -1745,7 +1745,7 @@
       "portrait": "territos/v17/portraits/A03.webp",
       "token": "territos/v17/tokens/A03.webp",
       "portraitHash": "222e92ae9f13777a8e0c3a319474d758cdc8f3d0a75e1cf04fe91df2a5b78165",
-      "tokenHash": "26802ddc7a3d32554d99ad1d9693cd5b7c8a125d8bb5549db612108f6f7cb7c4",
+      "tokenHash": "7de2a63364e4e691e4b494088212ac34f2e47148377f5857344d91858ba6af82",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "849e49675a9326d9690e0613072cfd84ef43498ebe95305db33b45bb8f6170f6"
@@ -1785,7 +1785,7 @@
       "portrait": "territos/v17/portraits/A04.webp",
       "token": "territos/v17/tokens/A04.webp",
       "portraitHash": "2b30018f83091267a724e9f595e80b46ab74ddcf1d8200c544c8a5922c2f9824",
-      "tokenHash": "6d3567d5e448d84cdca7af958855797a372a28d4b8ca1c8c40022219cbd0dddb",
+      "tokenHash": "7b55cab89421db8ef9565b1d86ffe6be761a2a373f57c31d1cde61f5efcfdf15",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "2e14306afdb685e023c2bb6a1eefee7bd9690d649a650c3adabbe0df38ba7d5b"
@@ -1826,7 +1826,7 @@
       "portrait": "territos/v17/portraits/A05.webp",
       "token": "territos/v17/tokens/A05.webp",
       "portraitHash": "93f37394cdce580786fdf3fc845a143fd3b4a2d04db2895cc0e122706c3e6873",
-      "tokenHash": "cd285e3b4d8b074650abe429872a05feb2cfa6a12fea3d2c654cda34369aa5c7",
+      "tokenHash": "57f4e463138c7542119f60033f20ed9a97e71ee87fb122c0cfae80e511fe1d36",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "758c28e22ec3bb1beb9fe28cff4778bbc64d272cb63aefbe01067b441c9003d8"
@@ -1866,7 +1866,7 @@
       "portrait": "territos/v17/portraits/A06.webp",
       "token": "territos/v17/tokens/A06.webp",
       "portraitHash": "8acc182db5fd924f08b179a3931904f6d353afbf7e0f1d727580c1524d75cdd5",
-      "tokenHash": "105bf4339cc0bba58fdd6a3239cb36a9b20a11931850ff5c3d5c4fb3503327bb",
+      "tokenHash": "a256af066ea3461aa97f792ea08bbe8f9cf9f838b42749215b955e1ebcfb1ece",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "700f8913b7d64b228c4e84d9f09a263dd798c5315019fe1f68aa3d3f7a1db89a"
@@ -1907,7 +1907,7 @@
       "portrait": "territos/v17/portraits/A07.webp",
       "token": "territos/v17/tokens/A07.webp",
       "portraitHash": "e8c326edbe4e0137e22b9d790f54c981a5afdf94228309fccd2dafdf4b1ca5a6",
-      "tokenHash": "b55bddd962929f40f7d122ef47a4d7cbcfe084a7f496f675efc157e67f9d18fa",
+      "tokenHash": "ce44869b922a6fd7ac902d59b6ea6c52750b17d2e3060c9eb65a9640dc4851a9",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "d44ed5a4578ad65ef8060cb2f3f1dda66089ef8a7629546c85b9a4ad33df3e37"
@@ -1947,7 +1947,7 @@
       "portrait": "territos/v17/portraits/A08.webp",
       "token": "territos/v17/tokens/A08.webp",
       "portraitHash": "ed207ca80baa49ae0d5a4e5c799f5d25285360634dfe34efdf92c9007115888f",
-      "tokenHash": "09fda7b37ed1d62cf29c7ed8119d8a124c86929434280c03902b8c852cde7192",
+      "tokenHash": "30c71875919c720c638e7a851e3a52722e0d6769835045ba69fbd205a997fb11",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "b55aeb0bfc76dc13aab84edc6b0bd4d60e70c4c70ba7c33dc9c0effed15e6f65"
@@ -1987,7 +1987,7 @@
       "portrait": "territos/v17/portraits/A09.webp",
       "token": "territos/v17/tokens/A09.webp",
       "portraitHash": "f3506b980889c10095dddfbaafe7b2148b05c5316bf194980834c3571b0d249c",
-      "tokenHash": "63fb422d2fdb165767a3e93d89d9c27eeb63d26d4eff65c919ff695565d8a1d2",
+      "tokenHash": "b5d6e1eca7b356acb9c2337fd9c85c6b30c4c88a99cf546a33b3a85b7ff3ddc8",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "50605e25ce9c3363303581ee5a3b98c49c3d63284c5d5da126617c568c622387"
@@ -2027,7 +2027,7 @@
       "portrait": "territos/v17/portraits/A10.webp",
       "token": "territos/v17/tokens/A10.webp",
       "portraitHash": "0e6b91fd22e8c1d0326ca746864eee5da4e82d6118134188eb5c758eeba8a278",
-      "tokenHash": "d9c1e775517b6a29d98958ed2abff2e2ccef5c8523a41899c0ab3d6aaba80411",
+      "tokenHash": "7a033826ee2b0895ad9f869cda87758bc0fff4da11e61c72c6c76dd35dc6cf97",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "750bf1694d2280ea972aa3f7ea39ae02adc06dbb06113159fa3ba1e91f4c9a15"
@@ -2068,7 +2068,7 @@
       "portrait": "territos/v17/portraits/A11.webp",
       "token": "territos/v17/tokens/A11.webp",
       "portraitHash": "265f5f0e064d30fe54e3a675457de4b382f9145a55bcf275322f97565d1ba21d",
-      "tokenHash": "7a747d288caa6d649943857822faecb9638462e7cc50bd6f0567d50d5ed27cad",
+      "tokenHash": "55f01cdf90b159853ad94e350673ff396d8bab0f06428e40486fc5806c020eb8",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "ac5ef106204002996e231a3a45eba291f908d986d0c23385e8104030e2f6338c"
@@ -2108,7 +2108,7 @@
       "portrait": "territos/v17/portraits/A12.webp",
       "token": "territos/v17/tokens/A12.webp",
       "portraitHash": "dcd4342606ab69ad4a0c01f98406f4df30feea6d3820cc9b084cccc17aadcd93",
-      "tokenHash": "f39f9b1405a8f5e7baf7667de483de925eb6dcbe3438233d11f727b09830a7fb",
+      "tokenHash": "303f9dbd1b3198f2e4993ca8d75915a0aa6cb7d414cde05df578cbbe78acc319",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "0073e34b148988a85a3c9133365aefdc0cc7708c2500c3702c7808dd5f3e6cef"
@@ -2149,7 +2149,7 @@
       "portrait": "territos/v17/portraits/A13.webp",
       "token": "territos/v17/tokens/A13.webp",
       "portraitHash": "c22c3950411d8ea20c942077a1fb5f832c6f7f7c6b978a9f29a9108baceb1fc4",
-      "tokenHash": "1b274381cb860d691eced9a7528892af3ca104109e2ef9c101e31c52751bb218",
+      "tokenHash": "cc860b358c133c5fc5df1c32e2eae366b98bb2ba55d5f246b6fbe62a6da625c6",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "c82771515cfa47733753907b4d2c9295db51fe7e460c348e8618185dfd5a7ba0"
@@ -2189,7 +2189,7 @@
       "portrait": "territos/v17/portraits/A14.webp",
       "token": "territos/v17/tokens/A14.webp",
       "portraitHash": "38619e6b2dd87ea7d9491d06174b53f3e7db9c9d66555abb9015c0ac7c7328f9",
-      "tokenHash": "ec1de0ed11536d15345b1af37732c999f5b2ae39e4a773f9f94cf8b6184217ef",
+      "tokenHash": "f1f3b8c2f51e4d471cb83ebde79b1c022ced4961fd2e490a55f91c28ba6643d1",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "47cc3e2a7c0cfa960575fbb9781a23a37843316c2a412a8ada9952940f21227f"
@@ -2229,7 +2229,7 @@
       "portrait": "territos/v17/portraits/A15.webp",
       "token": "territos/v17/tokens/A15.webp",
       "portraitHash": "ca6960b7981b513e21261de4d987cdfa50c4a35c277424262ae35107e3a7e291",
-      "tokenHash": "619fb0c86c993693e06aa5a8a1508642dd78652aba6afa505fb07ec1a2b33277",
+      "tokenHash": "65ed1a666c7b30a5a33cffd7b5db65b16d05327ae2d34e5da4f2f862b12847fa",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "df88e18754142880998b24412788ec00d0bcdaba7f234b3a0cba88958a12bd36"
@@ -2270,7 +2270,7 @@
       "portrait": "territos/v17/portraits/A16.webp",
       "token": "territos/v17/tokens/A16.webp",
       "portraitHash": "9de9bdc5deeb198acb0b9f6483fb7c5b7722a8286fe9d4f2d3e5a7ebf7b35edc",
-      "tokenHash": "0e5701c628e541d3c50e0069bdc204a068d78eb51e23f35ebb82882f11ed14a2",
+      "tokenHash": "42c6bf3b17f06bfd837226fc882ecdc3c3974ccb8870a73b5f3f4283f3406f05",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "c954ecc690aac832c45699349276aedbd1c6ecb7af3e1f1a2984966e794a447a"
@@ -2311,7 +2311,7 @@
       "portrait": "territos/v17/portraits/A17.webp",
       "token": "territos/v17/tokens/A17.webp",
       "portraitHash": "3ac258f4d4b2c3f4d1f6bf8dc76c789633fcbf222fb237b250667b51c0199b93",
-      "tokenHash": "a15744173faf0fd32e16fd0caa46efb8f3cc547c22978b862d72d555f818e999",
+      "tokenHash": "8aac0d7b51ff609bb6a58971ffca4f0f8fc31d96b436ecadc05cddd98e9b21a8",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "248b6a7db0690c1bb232f554cf4795812aeed54bf1a1b17ebc3032dc63a63627"
@@ -2351,7 +2351,7 @@
       "portrait": "territos/v17/portraits/A18.webp",
       "token": "territos/v17/tokens/A18.webp",
       "portraitHash": "17d3d9f5ea9251d2deec2f469c106fe0fd4838b653243ce8ff1bcc4b44de2b02",
-      "tokenHash": "edf0c87a8efaf67d18b45be9cfec2bd9e786820e5ce3b52674cd6918aaca7703",
+      "tokenHash": "842eb37e0d78d3e55b1d86d3fd5354a5813b8e535bada0997878a1b867a35a9c",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "b0e5faa930d56bb659a870ca1839d57c4ccbdeb09ce51e4bfabfff63c6304d52"
@@ -2392,7 +2392,7 @@
       "portrait": "territos/v17/portraits/A19.webp",
       "token": "territos/v17/tokens/A19.webp",
       "portraitHash": "ae02bedbc38f2eff90564eccced068d7c924eec6b176709bcec512362ab939fc",
-      "tokenHash": "7e59aafafc2cf6157dbbdfb8a349da0a5d4b7683d232a6103eba8c02b0f6890b",
+      "tokenHash": "3c2ce9c574223dd728d7e8757a67acea5c43c2b05d0b9bd930978f48bc77d3f8",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "803f389b50f7c62ce215d9c0eba4a8b15fed4a2ec478fd82cb23e92c3402d17c"
@@ -2432,7 +2432,7 @@
       "portrait": "territos/v17/portraits/A20.webp",
       "token": "territos/v17/tokens/A20.webp",
       "portraitHash": "906339f8449467969f4d0ae95b4a7c7e98994bf41a0ec8f157defbb3d73bdba9",
-      "tokenHash": "4855c12ed0272287e58c713c42714b083db2a5153ecc521047aa92daedff5504",
+      "tokenHash": "f8f63c99021529f41cf6a23af4014615c9c57403d582b94f187130436c96de83",
       "portraitStyle": "actual-glb-bust",
       "tokenStyle": "actual-glb-relief",
       "identityModelSha256": "16f308c50ee550ce61121e8eb9bb5a7c4b4f68c561ea2cc29a8d449a760d5449"
