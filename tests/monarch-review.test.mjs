@@ -5,17 +5,21 @@ import {readFileSync} from 'node:fs';
 import {movement,abilities,actives} from '../tools/monarch/rules.mjs';
 import {version,books,catalog,sourceFile} from '../tools/monarch/stage.mjs';
 
-function review(){
+import {tune} from '../tools/monarch/balance.mjs';
+import {playFiles} from '../tools/monarch/battle.mjs';
+function review(play=false){
  const el=()=>({style:{},classList:{add(){},remove(){}},clientWidth:844,clientHeight:390,addEventListener(){},getContext:()=>({setTransform(){}})});
  const store={getItem(){return null},setItem(){}};
  const ctx=vm.createContext({performance,atob,structuredClone,localStorage:store,sessionStorage:store,document:{getElementById:el,addEventListener(){}},window:{addEventListener(){}},devicePixelRatio:1,requestAnimationFrame(){},setTimeout(){}});
  const run=s=>vm.runInContext(s,ctx),load=(file,transform=x=>x)=>run(transform(readFileSync(new URL('../dist/territos/'+file+'.js',import.meta.url),'utf8')));
  load('captains');load('factions/registry');load('factions/abilities',abilities);load('factions/actives',actives);
- for(const file of ['roles','union','black_comet','astra'])load('factions/'+file);
- run(readFileSync(sourceFile,'utf8'));
- for(const file of ['season','rewards','environment','combat-art','sound'])load('v17/'+file);
- load('battle-v15',movement);load('legacy');load('commander');
- load('v17/expedition',books);load('v17/skill-catalog',catalog);
+ const adapt=path=>src=>play&&playFiles[path+'.js']?playFiles[path+'.js'](src):src;
+ for(const file of ['roles','union','black_comet','astra'])load('factions/'+file,adapt('factions/'+file));
+ run(adapt('factions/monarch')(readFileSync(sourceFile,'utf8')));
+ if(play)tune(run('UNITS'));
+ for(const file of ['season','rewards','environment','combat-art','sound'])load('v17/'+file,adapt('v17/'+file));
+ load('battle-v15',src=>adapt('battle-v15')(movement(src)));load('legacy');load('commander',adapt('commander'));
+ load('v17/expedition',src=>adapt('v17/expedition')(books(src)));load('v17/skill-catalog',catalog);
  run(`function updateHUD(){} function renderMenu(){} mute=true;
  stage=1;start();state.phase='action';state.round=1;state.troops=[];state.captains=[];
  state.site=[0,2];state.mines=[];state.obstacles=[];state.report={moved:0,blocked:0,loot:0,losses:0,kills:0};
@@ -119,4 +123,101 @@ test('repeat steps and a later inherited record cannot exceed +20 or refill spen
  assert.equal(r("speed(a)-a.spd"),20);
  assert.equal(r("state.passiveMetrics.succession.total"),20);
  assert.equal(r("FieldAbilities.emit('actionEnd',a);speed(a)-a.spd"),0);
+});
+
+test('four-faction local playtest has 5 starters, 4 campaign and 11 supply units per faction',()=>{
+ const r=review(true);
+ assert.equal(r('FactionRegistry.active().length'),4);
+ assert.equal(r('reviewFactions().length'),4);
+ assert.equal(r('SkillCatalog.publicUnits().length'),80);
+ assert.equal(r('CampaignRewards.policy.size'),80);
+ assert.equal(r('Supply.pools()[0].units.length'),44);
+ assert.ok(r('PROFILE_DB.startsWith("corium_trial1400_")'));
+ assert.equal(r('FactionRegistry.validate()'),undefined);
+ for(const f of r('FactionRegistry.active().map(f=>f.id)')){
+   assert.equal(r(`SQUAD_STARTERS.${f}.length`),5);
+   assert.equal(r(`new Set(SQUAD_STARTERS.${f}.map(unitById).map(u=>u.role)).size`),5);
+   assert.equal(r(`Supply.pools().find(p=>p.id==='${f}').units.length`),11);
+   assert.equal(r(`FactionRegistry.roster('${f}').filter(u=>CampaignRewards.policy.get(u.id).kind==='campaign').length`),4);
+ }
+});
+test('four campaigns pay exactly one own-faction elite per region and recover independently',()=>{
+ const r=review(true);
+ r(`let d=profileShape(SESSION_DEFAULT());
+ function pay(f,n,id){return CampaignRewards.settle(d,{mode:'campaign',faction:f,id:(id??(f+'-'+n)).replaceAll('_','-'),stageId:n,seasonId:'s1',epoch:d.rewardBook.epoch,version:CampaignRewards.version})}`);
+ assert.equal(r("pay('monarch',5)"),null);
+ assert.equal(r("pay('invalid',1)"),null);
+ for(const f of ['monarch','black_comet','union','astra']){
+   assert.equal(r(`CampaignRewards.progress(d,'${f}').limit`),1);
+   for(let n=1;n<=20;n++){
+     const receipt=r(`pay('${f}',${n})`);
+     assert.ok(receipt.first);
+     assert.equal(receipt.members.length,n%5===0?1:0);
+     if(n%5===0)assert.equal(r(`unitById('${receipt.members[0].id}').faction`),f);
+     r('d=profileShape(JSON.parse(JSON.stringify(d)))');
+   }
+   assert.equal(r(`d.owned.${f}.length`),9);
+   const credits=r('d.credits');
+   assert.equal(r(`pay('${f}',20).members.length`),1);
+   assert.equal(r('d.credits'),credits);
+   assert.equal(r(`pay('${f}',20,'${f}-repeat').members.length`),0);
+ }
+ assert.equal(r('Object.keys(d.rewardBook.first).length'),80);
+ assert.equal(r('d.owned.monarch.includes("M20")'),true);
+});
+test('real start, deployment and relay AI work on either side using three-faction release settings',()=>{
+ const r=review(true);
+ r(`globalThis.CORIUM_RELEASE={economy:{...defaultTrooperEconomy(),strategies:{union:{},astra:{},black_comet:{}},factions:{}}};
+    function launch(f,n){
+      prefFaction=f;stage=n;deck=SQUAD_STARTERS[f].slice();start({mode:'campaign'});
+      const side=f==='monarch'?0:1,id=(side?state.enemyHand:state.hand)[0],spot=border(state.site[side]).find(p=>deploymentCell(side,p));
+      if(!deployElite(side,id,spot))return false;
+      const u=state.captains.find(c=>c.side===side);
+      orderEliteAI(u);
+      return u.faction==='monarch'&&state.factionBalance.monarch.inherit===20&&state.attempt.faction===f;
+    }`);
+ assert.ok(r("launch('union',5)"));
+ assert.ok(r("launch('monarch',1)"));
+});
+test('resonance and two adjacent aid casters heal 10% once, limited by missing HP',()=>{
+ const r=review(true);
+ r(`const target=knight('A02',3,3),helpers=[knight('A08',4,3),knight('A20',2,3)];
+ target.curhp=target.hp*.50;
+ const finishTurn=()=>[target,...helpers].forEach(c=>FieldAbilities.emit('actionEnd',c));
+ finishTurn();finishTurn();`);
+ assert.ok(r('Math.abs(target.curhp/target.hp-.60)<1e-6'));
+ assert.equal(r('state.passiveMetrics.aid.count'),2);
+ r('state.round++;target.curhp=target.hp-1;finishTurn()');
+ assert.equal(r('target.curhp'),r('target.hp'));
+});
+test('stage 1 retains the introductory campaign limit and permits full LAB formations',()=>{
+ const r=review(true);
+ r(`function auto(assisted){
+    stage=1;start({teams:['union','monarch'],openingFunds:[1600,1600],campaignDifficulty:assisted});
+    draw(1);AIplan(1);
+    return state.captains.filter(u=>u.side===1).length;
+ }`);
+ assert.equal(r('auto(true)'),1);
+ assert.equal(r('auto(false)'),3);
+});
+test('the candidate keeps distinct prices and asymmetric class and skill distributions',()=>{
+ const r=review(true);
+ const rosters={union:[200,6,3,5,3,3],black_comet:[170,2,6,4,6,2],astra:[235,4,2,4,4,6],monarch:[215,4,7,2,5,2]};
+ for(const [id,[avg,...roles]] of Object.entries(rosters)){
+   const rows=r(`FactionRegistry.roster('${id}')`);
+   assert.equal(rows.length,20);
+   assert.deepEqual(['수호','돌격','화력','제어','지원'].map(k=>rows.filter(u=>u.role===k).length),roles);
+   assert.equal(rows.reduce((n,u)=>n+u.cost,0),avg*20);
+   assert.ok(rows.every(u=>u.activeSkills.includes('C09')&&u.activeSkills.filter(k=>/^C/.test(k)).length===2&&u.activeSkills.length<=3));
+   assert.equal(rows.filter(u=>u.activeSkills.length===3).length,8);
+ }
+});
+test('salvage on an empty trooper and 80% plunder on a carrier load are mutually exclusive',()=>{
+ const r=review(true);
+ r("const captain=knight('B03',2,2);const loot=v=>FieldAbilities.emit('kill',captain,v);state.corium[0]=0");
+ r("loot({side:1,carry:0});loot({side:1,carry:10})");
+ assert.equal(r("state.corium[0]"),11);
+ r("loot({side:0,carry:10});loot({side:1,foreman:true,carry:10});loot({id:'U14',side:1,carry:10})");
+ assert.equal(r("state.corium[0]"),11);
+ assert.ok(r("SkillCatalog.entries().find(x=>x.id==='plunder').description.includes('3코리움')"));
 });

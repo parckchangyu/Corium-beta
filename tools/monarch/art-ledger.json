@@ -1,0 +1,215 @@
+{
+  "source": "Artlist · CORIUM — Unit Remaster V3",
+  "model": "Nano Banana 3 · 4061 · 2K · 2:3",
+  "date": "2026-12-14",
+  "scope": "CORIUM 1.400 내부 검토. 사용자 계정의 생성 원본을 사용한다. 외부 배포 전 라이선스와 아트 승인을 별도 확인한다.",
+  "jobs": [
+    {
+      "id": "U14",
+      "generation": "01a27476-f400-7866-9c45-496407238daf",
+      "source": "01a26abb-5bd4-739e-8f57-8c5500ba6b33",
+      "credits": 125,
+      "prompt": "Isolate ONLY figure two from the left, the blue uniformed man with a beard, white breastplate and copper shoulder coils. Add a broad short white and navy defensive bracer plate over the empty forearm, clear even in a raised isometric view. Keep the other hand free. Deliver one centered continuous full body, unchanged face, hair, boots, proportions exactly five heads tall, original colors, hand-painted miniature finish, original front view and gray seamless studio background. Everything else identical. Fit entirely in frame, generous clearance, no other figures, no text, no base, no smoke or effects.",
+      "sha256": "bf7b347540bfc2900daac3f07ca4455a18b241fff6367f6d715e0d0d03d0bd63",
+      "status": "장비 검토 전용 · 기존 GLB와 원화 유지"
+    },
+    {
+      "id": "U18",
+      "generation": "01a27476-f403-70af-a6a2-e277ef37ce11",
+      "source": "01a26abb-5bd4-7e0f-839e-b44748ec3d6f",
+      "credits": 125,
+      "prompt": "Isolate ONLY figure two from the left, the older Black man in navy with the orange battery pack. Widen the outer rim of his existing circular forearm emitter into an unmistakable broad short defensive buckler with a raised navy and brushed-metal perimeter. Keep the battery visible. Deliver one centered continuous full body, unchanged face, hair, boots, proportions exactly five heads tall, original colors, hand-painted miniature finish, original front view and gray seamless studio background. Everything else identical. Fit entirely in frame, generous clearance, no other figures, no text, no base, no smoke or effects.",
+      "sha256": "5115d3b57063283f4cc2ad8840ce63d484949a2364010a962bee88d8c0cad769",
+      "status": "장비 검토 전용 · 기존 GLB와 원화 유지"
+    },
+    {
+      "id": "B03",
+      "generation": "01a27476-f45e-7557-ab5a-f488482ebec3",
+      "source": "01a26abb-5c8d-7063-8df5-1ea6542ef515",
+      "credits": 125,
+      "prompt": "Isolate ONLY figure three from the left, the gray-haired goggled scrap pirate with the red twin boiler pack. Broaden the boiler side vents into paired flared industrial pressure ports visible past both shoulders from the front. Retain his existing hand prop, goggles and ragged silhouette. Deliver one centered continuous full body, unchanged face, hair, boots, proportions exactly five heads tall, original colors, hand-painted miniature finish, original front view and gray seamless studio background. Everything else identical. Fit entirely in frame, generous clearance, no other figures, no text, no base, no smoke or effects.",
+      "sha256": "138a32c1737bf4be10bc780b106975d43070b1dd28df06fc458e7e0466550d12",
+      "status": "장비 검토 전용 · 기존 GLB와 원화 유지"
+    },
+    {
+      "id": "M01",
+      "generation": "01a27482-0472-77ad-99b6-5ab835e3b13e",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Royal vanguard guardian. Hero of this set. Three restrained, integrated crown teeth form the top edge of a broad horizontal eye slit. A conspicuous scuffed folding heraldic kite shield on its left arm with a tiny split along the lower rim. Wide triangular collar. Free hand closed at rest. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "338514bb6b31a960a772fd7f6e726ecda12ee6d65e71e992b8069c296e5fa001",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M02",
+      "generation": "01a27482-046e-7423-9ea5-8c07b06ace5a",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Vanguard standard bearer. Fluted cylindrical helm with two amber eye slits. TWO short forked ivory pennants on shoulder stalks, a short asymmetric muted midnight blue half mantle hanging on only one side, slim rectangular arm buckler. One step forward. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "177494df23c530974d953cc38a536000355f4ccdafc64458058966d2f9873c97",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M03",
+      "generation": "01a27482-0470-78a6-bd0f-e2cf5f0d302a",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Heavy guardian of the march. Triangular pointed helm, overlapped broad folding wing-like silver forearm shields, close against the arms. Layered angular flanks, triangular toes. Powerful wide stance but trim waist. No flying wings. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "c0aef42cd870732b5e13037e3ae7250f98a33141142d6ec222c852fbbd281d25",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M04",
+      "generation": "01a27482-047a-79ce-af69-a50bb85fb509",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Light flanking escort. Very low angular helmet brow, dark T-shaped inset. A narrow articulated shield plate rides on TWO large parallel exposed brass drive shafts on the outside of the right arm. Narrow pointed pauldrons, split-toe feet. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "0b85d781c4c917115a115affd28f8cf560e4ddd1ccbbf9e13f3fa9b2d1295e29",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M05",
+      "generation": "01a27482-0483-7cd9-9354-bf36db7a77d0",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Spearhead assault champion. ONE forward leaning short silver rhino-like horn integrated into helmet visor, amber V sight. Large visible heel accelerators. One sleek short tournament lance pointing down and outward at rest. Forward-leaning sprinter stance. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "a59269d0999d148da597fc10d26a2dbe967390ba43b75b1346175480f0d1bd0a",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M06",
+      "generation": "01a27482-057a-7a62-8c70-73eaaf18db26",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Light pursuit knight. Distinctive forked chin guard on a long dark inset visor, short dorsal stabilizer fin, swept pointed elbows and ribbed hip. Holds a single slim falchion down by its side. A narrow, long running silhouette. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "3376b58768b1fa3e3391b39d998151be630c4715a6e04521d661a28092fb9d41",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M07",
+      "generation": "01a27482-0572-7e44-bc43-df80a3d6aa7f",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Relay assault knight. Long brushed silver segmented horsehair-style metal plume swept sideways, paired prominent rotary nozzles on the sides of the waist, slim segmented flared spaulders. A narrow straight sword held point down at one side. Ballet-like poised runner, machine only. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "49efc7de3a45f22dbee7a9fe66b82095bbe621397b1575ceb71cac9a1e735277",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M08",
+      "generation": "01a27482-057e-7e6d-b0cf-214fec82e659",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Independent duelist. Flat chamfered octagonal faceplate with offset slit, one oversized obliquely sloping shoulder plate with a dark enamel stripe; other shoulder very small. Single broad angular short blade held low. Agile asymmetrical stance. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "3bdb9236bc3d032dffa47269a29facdc27f23f2dee0d59869606d3e7c9dbca91",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M09",
+      "generation": "01a27482-0567-706e-8a80-cba01b42dc0e",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Linebreaker for holding a breach. Brick-shaped enclosed bevor with TEN narrow vertical gold grooves across its brow band, extra thick plated greaves. Split waist plates. One compact hammer angled down. Feet firmly planted. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "7d291e1f37a9b0e3e84a56ef901fc8ca9e01e511b55b9aaf9c45fcc7ef4f9f24",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M10",
+      "generation": "01a27482-0582-742a-b25c-0e071bf32968",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Shock champion. Stylized lion-mane radiator fins framing a closed HELMET with a strong gold mechanical jawline. No animal face. Stepped metal gauntlets with heavy blunt knuckles, arms clear of torso in a pugilist stance. Distinct taper at the ankles. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "cce39910343ffdf25b78ba4ca10becc69a2e840ffb20ee96ca0f2cbdc506517f",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M11",
+      "generation": "01a27482-066e-7503-a0b7-5d7b18a98b1d",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Fastest unburdened pathfinder. Aerodynamic smooth crescent-shaped swept back helmet crown, thin amber eye slit, tiny swept shoulder vanes, tall, exceptionally light spring-jointed shins, a short slim trailing foil held low. Ready to dart off. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "6acc3bb7c57a28e034615dbfbba6dd8a731bb8bc6ef80e389eb580ed5f7af7ac",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M12",
+      "generation": "01a27482-06b7-79dc-8dcd-de12f6d31714",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Mobile long-range spotter. Wide binocular horizontal viewing slit. One large hinged mechanical sight ring mounted over the shoulder, compact folded optical projector on opposite forearm, tripod-shaped foot pads. Slim, upright and precise. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "51853ec6eed5b47875d0f0e8254288a464c0c16a1c26396d64422816cc4b5183",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M13",
+      "generation": "01a27482-06ba-7ad4-8b45-410fc186c489",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Close fire escort. Nested round helmet plates with large lateral amber lenses. Chunky paired short range emitter pods integrated along the outer forearms, held down and separated. Smooth circular drum breastplate. No effects. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "4169195a03ee60a9d8f91283205fdcec45860004693cf789947c502ee360f8cc",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M14",
+      "generation": "01a27482-06b8-7498-9556-ca5af7e28130",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Route marshal. Ratcheted visor and ONE long narrow split midnight blue swallowtail banner attached to one short upright mast behind shoulder, silk folds hanging nearly to the hip with thin gold border. Amber signal lamp raised on opposite wrist. Flag stays fully in frame. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "c3ce2ddd905e901bd633e756ae6dfac13b6c9b765a7ab1b166bfaafdfb6c9aab",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M15",
+      "generation": "01a27482-0778-76ce-b685-f7cdea9d8304",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Displacement engineer. Large round exposed concentric resonance discs on BOTH shoulders like polished compact speaker cones, small angular helmet with a cropped chin plate, squared braced legs, heavy ringed gloves held clear of sides. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "00d697c0b1a771838cd8bdb465e38ed755b1891ce09e4ae1c9c858392f3caf69",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M16",
+      "generation": "01a27482-07a2-7c8d-bef3-73e2a0998814",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Pristine first-generation perimeter interceptor. A seamless immaculate blank matte silver faceplate with a tiny vertical amber slit, thin swept antenna behind one ear, sharp small shoulder tabs, delicate folding containment array opened partway on the right hand. Very lightweight. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "8163e61e4a9ec0608e27c565db6a09326170a1c7e31d408988cc34720c646c49",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M17",
+      "generation": "01a27482-07d1-7d77-aacd-dd6dd8636c49",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Close blockade knight. Three dark diagonal visor louvers, dark black metal circles framing BOTH kneecaps. Squared forearms tipped in blunt wedge shaped guards. Right fist clenched and slightly forward, staggered feet. Narrow fluted breastplate. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "99c79b4dba705e9036c71a3100ef8172b175a59bc0828ee116de828aa832fd2e",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M18",
+      "generation": "01a27482-07e0-7da7-8175-86a8cc50fbf1",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Rear interdiction signals knight. Thin laurel-leaf-shaped mechanical receivers flare horizontally at both temples, slender forearm guards and folded signal vanes on one forearm, tapering ribbed back shell. Round amber single central eye. Hands open. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "78e6e799487cd45b3e18996cd206835d7ddb00000241003a05942cfa23619de6",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M19",
+      "generation": "01a27482-085f-7c20-97ce-3ef5f0f2222f",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Field maintenance knight. Short segmented skirt of armor plates, two clearly visible folding service manipulator arms stowed up behind shoulders with tiny clamps, short domed helm with a black crossbar visor, brass repair spindle held in one hand. Capable and gentle. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "86a14dfc3de82efe5d3303b3b3ee0da9f1c28d32e4cf0cd7b5d95f200345a51d",
+      "status": "시험판 전용 2D"
+    },
+    {
+      "id": "M20",
+      "generation": "01a27482-0913-7766-9622-35a544b41fcd",
+      "source": "01a26ac7-416c-7a91-9db3-864458092f34",
+      "credits": 125,
+      "prompt": "Use this original CORIUM reference ONLY to lock the precise hand-painted wargame miniature rendering, soft matte brush texture, subtle imperfect contours, low contrast, lens distance, diffuse light, small contact shadow and neutral medium grey seamless background. Completely replace the figure with one original autonomous mechanical royal knight. Mobile logistics and recovery attendant. TWO large round optical ports like amber binocular eyes on a compact silver helm. Rectangular fold-out tool case wings on the back clearly visible beside hips, short utility apron of square metal panels, visible small caliper in hand. Friendly but regal. Series design: EXACTLY five helmet heights from head to sole, helmet itself 20 percent of body height excluding ornaments, slender athletic articulated medieval automaton, compact torso, dark graphite exposed gears at joints, muted satin silver plates, restrained champagne-gold edging, small dull amber optics, same small embossed crown-over-sword-and-laurel chest crest. Full enclosed mechanical helm. No humans, faces, hair, skin, clerics, crosses, magic or energy effects. No chrome glare, no saturated colors or harsh black outlines. Centered near frontal full body, feet apart, gaze toward us, complete silhouette about 80 percent of frame height. Single figure only. No plinth, props on floor, text, captions, diagrams or borders.",
+      "sha256": "d468390ec2ff7b156b41ae3ae2fe4ee76afa021428a88d3eb72f252d73041dd5",
+      "status": "시험판 전용 2D"
+    }
+  ]
+}

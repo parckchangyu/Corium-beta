@@ -27,7 +27,7 @@ export async function build(input,out){
   input=resolve(input);out=resolve(out);
   if(out===input||out.startsWith(input+'/')||input.startsWith(out+'/'))throw Error('Use separate sibling paths');
   const meta=JSON.parse(await readFile(join(input,'three-build.json')));
-  if(meta.renderer!=='three'||meta.version!=='1.348')throw Error('Recheck the adapter against the new release before updating');
+  if(meta.renderer!=='three'||meta.version!=='1.350')throw Error('Recheck the adapter against the new release before updating');
   await mkdir(out);
   await cp(input,out,{recursive:true});
   const patch=async(path,fn)=>{
@@ -60,7 +60,7 @@ export async function build(input,out){
       }`));
   const htmlFile=join(out,'index.html'),original=await readFile(htmlFile,'utf8');
   let html=one(original,'<script src="./territos/v16/portraits.js','<script src="./territos/factions/monarch.js?v=1.400"></script><script src="./territos/v16/portraits.js');
-  html=one(html,'v1.348 · BETA','v'+version+' · 도감 검토').replaceAll('1.348',version);
+  html=one(html,'v1.350 · BETA','v'+version+' · 도감 검토').replaceAll('1.350',version);
   html=one(html,'</head>',`<style>.knightReview{position:absolute;inset:15% 6% 13%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#f0d39b;font-weight:700;gap:6px}.knightReview img{height:48%;max-width:75%}.knightReview p{margin:0;color:#d3e6ed;font-size:12px;max-width:21em;word-break:keep-all;line-height:1.5}.eliteExhibit[data-model-state=pending] .eliteModelTools{display:none}.eliteExhibit[data-model-state=pending] .eliteModelStage::after{display:none}.eliteExhibit[data-model-state=pending] [data-model-status]{position:absolute;inset:auto 0 3%;transform:none;font-size:11px;text-align:center;color:#9ab6c0}</style></head>`);
   await writeFile(htmlFile,html);
   await writeFile(join(out,'three-build.json'),JSON.stringify({...meta,version,reviewOnly:true,baseVersion:meta.version,reviewRoster:80,playableRoster:60},null,2)+'\n');

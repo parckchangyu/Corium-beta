@@ -68,8 +68,9 @@ globalThis.CoriumThree=(()=>{
     const i=Math.floor(x),j=Math.floor(y),u=smooth((x-i-.15)/.70),v=smooth((y-j-.15)/.70);
     return (heightData[j*8+i]*(1-u)+heightData[j*8+i+1]*u)*(1-v)+(heightData[(j+1)*8+i]*(1-u)+heightData[(j+1)*8+i+1]*u)*v;
   }
+  const isCoast=stage=>stage>=1&&stage<=5;
   const surfaceAPI={
-    modeFor:stage=>stage===1&&!!heightData,
+    modeFor:stage=>isCoast(stage)&&!!heightData,
     resolveRotation:(_stage,rotation)=>rotation,
     surface:()=>({base:0,min:Math.min(...heightData),max:Math.max(...heightData),standingHeight:heightAt,height:heightAt,tileHeight:(x,y)=>heightData[Math.round(y)*8+Math.round(x)]||0,edges:[],levels:[0],divisions:12}),
     regularGrid:(plane,unproject)=>{
@@ -215,10 +216,73 @@ globalThis.CoriumThree=(()=>{
       fragmentShader:'uniform float t;uniform vec3 base;uniform vec3 foam;varying vec3 wp;void main(){float a=sin(wp.x*2.4+wp.z*1.2+t*.68)+sin(wp.x*.8-wp.z*2.0+t*.42);float b=sin(wp.x*8.0+wp.z*4.0+sin(wp.z*.8+t)*2.0+t*.8);float crest=smoothstep(1.5,1.95,a+.18*b);vec3 col=mix(base*.67,base*1.24,(a+2.0)*.25);gl_FragColor=vec4(mix(col,foam,crest*.44),1.0); #include <colorspace_fragment> }'.replace(' #include','\n#include').replace('fragment> }','fragment>\n}')});
     const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;i.water=m;
   }
+  // Paint only on the playable floor. Terrain and props retain normal depth
+  // testing, and the miniature pass covers the paint at each visible pixel.
+  function markMineFloor(i,material){
+    const uniforms=i.mineMarks??={
+      workTiles:{value:Array.from({length:4},()=>new T.Vector3(-10,-10,0))},
+      workOpacity:{value:0},workProjection:{value:new T.Vector2()}
+    };
+    material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,uniforms);
+      shader.vertexShader='uniform vec2 workProjection; varying vec2 workGrid;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nworkGrid=position.xz+vec2(3.5)-position.y*workProjection;');
+      shader.fragmentShader='varying vec2 workGrid; uniform vec3 workTiles[4]; uniform float workOpacity;\n'+
+        shader.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+          if(workOpacity>0.0){
+            vec2 cell=floor(workGrid+0.5);
+            float side=-1.0;
+            for(int k=0;k<4;k++){
+              if(all(equal(cell,workTiles[k].xy)))side=workTiles[k].z;
+            }
+            // Rounded, inset corners stay legible at both phone and desktop zoom.
+            vec2 d=abs(workGrid-cell);
+            float edge=max(d.x,d.y);
+            float corner=length(vec2(edge-0.415,max(0.0,0.21-min(d.x,d.y))));
+            float aa=clamp(max(fwidth(workGrid.x),fwidth(workGrid.y)),0.004,0.037);
+            if(side>=0.0 && edge<0.495){
+              vec3 tint=side<0.5?vec3(0.965,0.86,1.0):
+                        (side<1.5?vec3(0.44,1.0,0.89):vec3(1.0,0.60,0.46));
+              float width=max(0.017,aa*0.62);
+              float rim=width+max(0.013,aa*0.6);
+              float ink=1.0-smoothstep(width-aa*0.51,width+aa*0.51,corner);
+              float shadow=1.0-smoothstep(rim-aa*0.51,rim+aa*0.51,corner);
+              vec3 base=mix(gl_FragColor.rgb,tint,(workOpacity>0.9?0.22:0.10)*(1.0-smoothstep(0.40,0.43,edge)));
+              vec3 paint=mix(mix(base,vec3(0.15,0.09,0.20),0.65*shadow),tint,ink);
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,paint,workOpacity);
+            }
+          }`);
+    };
+    material.customProgramCacheKey=()=> 'corium-mine-floor-v1';
+    return material;
+  }
+  function updateMineMarks(i,e,current,showcase){
+    const marks=i.mineMarks;
+    if(!marks)return;
+    marks.workOpacity.value=0;
+    if(showcase||e.preview||!current.mineFaces)return;
+    // On the coast the pick grid stays straight across slopes. Project the
+    // actual floor fragment to that datum. Other maps have flat raised tiles.
+    const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+    marks.workProjection.value.set(c-s,c+s).multiplyScalar(e.master?HEIGHT/46:0);
+    let n=0;
+    for(const [index,faces] of current.mineFaces.entries()){
+      if(!current.mines[index])continue;
+      for(const p of faces){
+        const owner=current.captains.find(u=>u.live&&u.x===p.x&&u.y===p.y)||
+          current.troops.find(t=>t.hp>0&&t.mode==='mining'&&t.mine===index&&t.x===p.x&&t.y===p.y);
+        marks.workTiles.value[n++].set(p.x,p.y,owner?owner.side+1:0);
+      }
+    }
+    while(n<4)marks.workTiles.value[n++].set(-10,-10,0);
+    marks.workOpacity.value=e.mineOpacity;
+  }
   function addNative(i){
     for(const group of raw.groups){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(group.positions,3));g.setAttribute('normal',new T.BufferAttribute(group.normals,3));g.setAttribute('uv',new T.BufferAttribute(group.uv,2));g.setIndex(new T.BufferAttribute(group.indices,1));g.computeBoundingSphere();
       coastArtAttributes(g,group);const m=coastMaterial(group);
+      if(group.painted)markMineFloor(i,m);
       const o=ownMesh(i.ground,g,m);o.name='Blender V022 / '+group.name;
     }
     i.nativeTriangles=raw.triangles;
@@ -242,7 +306,8 @@ globalThis.CoriumThree=(()=>{
       }}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
-    ownMesh(board,g,new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));
+    const floor=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide});
+    ownMesh(board,g,e.preview?floor:markMineFloor(i,floor));
     if(!e.preview&&typeof TerrainRelief!=='undefined'){
       const rim=TerrainRelief.perimeter(e.stage);if(rim?.points&&rim?.indices){
         const p=[],rgb=[];for(const q of rim.points){p.push(q.x-3.5,q.z/HEIGHT,q.y-3.5);const t=c.clone().lerp(new T.Color(style.cliff),clamp((q.z-(surface?.base||0))/55)*.7);rgb.push(t.r,t.g,t.b)}
@@ -255,7 +320,7 @@ globalThis.CoriumThree=(()=>{
     i.reliefGridLine=null;
     // The 8x8 tactical datum is independent of visual hill heights.
     // 18 unique, perfectly straight lines share the exact camera and pick plane.
-    if(e.stage===1&&e.master){
+    if(isCoast(e.stage)&&e.master){
       const p=[];for(let k=0;k<=8;k++){const a=k-4;p.push(-4,0,a,4,0,a,a,0,-4,a,0,4)}
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x233a31,transparent:true,opacity:.38,depthTest:false,depthWrite:false,toneMapped:false}));line.visible=false;
@@ -274,9 +339,9 @@ globalThis.CoriumThree=(()=>{
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
     if(i.stage===e.stage)return;
-    clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;
+    clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
-    if(e.stage===1&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
+    if(isCoast(e.stage)&&raw){coastalWater(i);addNative(i);coastExterior(i)}else {createWater(i,style);makeSurface(i,e,style)}
     grid(i,e);
   }
   // CORIUM v1.307: three independent authored native carrier silhouettes.
@@ -642,7 +707,7 @@ globalThis.CoriumThree=(()=>{
     return half(a).concat(half(a.slice().reverse()));
   }
   function carrierVisual(e,side,p){
-    if(!T||e.preview||((e.stage!==1||!e.master)&&!(e.state.teams[side]==='union'&&externalUnion)))return p;
+    if(!T||e.preview||((!isCoast(e.stage)||!e.master)&&!(e.state.teams[side]==='union'&&externalUnion)))return p;
     let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
     if(cached[side])return cached[side];
     const faction=e.state.teams[side],base=e.plane(p.wx,p.wy),delta=unprojectDelta(e,p.x-base.x,0);
@@ -948,7 +1013,7 @@ globalThis.CoriumThree=(()=>{
   function mineModel(g,e,p){
     const big=p.rich===true,seed=p.x*17+p.y*43;
     g.userData.mineTier=big?'large':'small';g.userData.mineYield=big?20:10;
-    if(e.stage===1&&coastPlan){g.userData.coastMine=true;coastContact(g,e,p,big?.49:.36)}
+    if(isCoast(e.stage)&&coastPlan){g.userData.coastMine=true;coastContact(g,e,p,big?.49:.36)}
     const rgeo=geom('coastal-faceted-rock',coastRockGeometry),cg=geom('coastal-prism',coastCrystalGeometry);
     const palette=[0x51455e,0x71637a,0x46394f,0x87758d];
     // Large has its own mineral foundation, tall central spire and radiating crystals.
@@ -977,22 +1042,62 @@ globalThis.CoriumThree=(()=>{
     const b=new T.Box3().setFromObject(g,true),s=b.getSize(new T.Vector3());
     g.userData.mineHeight=s.y;g.userData.mineSize=[s.x,s.y,s.z];
   }
+  // Separate collision stones from the purple mine bases. Fractured ledges
+  // share the cliff atlas, light direction and projection of the island rim.
   function coastProp(g,e,p){
     coastContact(g,e,p,.48);
-    const seed=p.x*17+p.y*43,rgeo=geom('coastal-faceted-rock',coastRockGeometry);
-    const palette=[0x887964,0x9e9179,0x4d6753,0xb5a28a];
-    const main=part(g,rgeo,mat(palette[seed%4]),-.045,.20,.02,.31,.29,.28);main.rotation.set(.17,seed*.31,-.17);
-    const second=part(g,rgeo,mat(palette[(seed+1)%4]),.20,.13,.06,.19,.18,.18);second.rotation.y=seed*.27+.3;
-    for(let j=0;j<3;j++){const a=j*2.4+seed,rr=.27;const o=part(g,rgeo,mat(palette[(seed+j+2)%4]),Math.cos(a)*rr,.055,Math.sin(a)*rr,.08,.064,.072);o.rotation.y=a}
+    const seed=p.x*17+p.y*43,coords=[],tones=[];
+    function slab(x,z,w,d,h,angle,variant){
+      const sides=8,c=Math.cos(angle),s=Math.sin(angle);
+      const rand=n=>artRand(seed+variant*67,n);
+      const rings=[[-.08,.81],[.17,1],[.65,.92],[.72,.83],[.91,.79],[1,.57]];
+      const levels=rings.map(([y,r],j)=>Array.from({length:sides},(_,k)=>{
+        const a=k*TAU/sides+.22*(rand(k)-.5),radius=r*(.86+.22*rand(k+10)+.06*rand(k+33+j));
+        const u=w*(Math.cos(a)*radius+.16*y),v=d*(Math.sin(a)*radius-.07*y);
+        return [x+c*u-s*v,h*(y+.13*(rand(k+21)-.5)-.12*Math.cos(a)*y),z+s*u+c*v];
+      }));
+      function tri(a,b,c,tone){
+        for(const v of [a,b,c]){coords.push(...v);tones.push(tone)}
+      }
+      for(let k=0;k<sides;k++){
+        const n=(k+1)%sides;
+        for(let j=0;j<levels.length-1;j++){
+          const a=levels[j],b=levels[j+1],tone=[.56,.96,.58,1.03,1.18][j];
+          tri(a[k],b[k],a[n],tone);tri(a[n],b[k],b[n],tone);
+        }
+        tri(levels[5][k],[x,h*1.07,z],levels[5][n],1.26);
+      }
+    }
+    const turn=artRand(seed,2)*TAU;
+    slab(-.095,-.04,.292,.276,.47,turn,0);
+    slab(.17,.077,.216,.186,.29,turn+.73,1);
+    slab(-.11,.23,.156,.113,.17,turn-.36,2);
+    slab(.245,-.16,.12,.098,.13,turn+1.5,3);
+    for(let k=0;k<5;k++){
+      const a=turn+k*2.4;
+      slab(.354*Math.cos(a),.354*Math.sin(a),.068,.052,.05+.04*artRand(seed,k),a,k+4);
+    }
+    const geo=new T.BufferGeometry(),positions=new Float32Array(coords);
+    geo.setAttribute('position',new T.BufferAttribute(positions,3));geo.computeVertexNormals();
+    coastArtAttributes(geo,{name:'Sandstone obstacle',rgb:[1,1,1],positions,
+      normals:geo.getAttribute('normal').array,indices:Uint16Array.from(tones,(_,k)=>k)});
+    const uv=geo.getAttribute('coastUV'),color=geo.getAttribute('color');
+    for(let k=0;k<tones.length;k++){
+      uv.setXY(k,uv.getX(k)*1.22+p.x*.26,uv.getY(k)*1.22+p.y*.31);
+      const light=tones[k]*Math.min(1,.64+positions[k*3+1]*3);
+      color.setXYZ(k,color.getX(k)*light,color.getY(k)*light,color.getZ(k)*light);
+    }
+    geo.setAttribute('uv',uv);geo.deleteAttribute('coastUV');geo.deleteAttribute('coastMix');
+    ownMesh(g,geo,new T.MeshBasicMaterial({map:cliffTexture,vertexColors:true,side:T.DoubleSide,toneMapped:false})).name='Coastal sandstone cover';
   }
   function props(i,e,current,time){
     const list=[...(current.mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
     for(const r of current.environment?.rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
     const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
-      if(e.stage===1&&coastPlan)coastScatter(i,e,current);
+      if(isCoast(e.stage)&&coastPlan)coastScatter(i,e,current);
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
         if(p.kind==='mine'){mineModel(g,e,p);continue}
-        if(e.stage===1&&coastPlan){coastProp(g,e,p);continue}
+        if(isCoast(e.stage)&&coastPlan){coastProp(g,e,p);continue}
         for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}
       }
     }
@@ -1421,14 +1526,14 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
-      const pixel=e.stage===1&&!e.preview;
+      const pixel=isCoast(e.stage)&&!e.preview;
       // Keep hand-authored terrain texels, not a low-resolution whole-frame upscale.
       // Auto uses a Retina-aware pixel budget. Low keeps the older coast optimization.
       const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
       const artRatio=low?(pixel?Math.min(ratio,.67,Math.sqrt(220000/(w*h))):Math.min(ratio,1)):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
       if(i.w!==w||i.h!==h||i.requestedRatio!==ratio||i.ratio!==artRatio){i.requestedRatio=ratio;i.ratio=artRatio;i.renderer.setPixelRatio(artRatio);i.renderer.setSize(w,h,false)}
       i.canvas.style.imageRendering=low&&pixel?'pixelated':'auto';
-      setCamera(i,e,w,h);terrain(i,e);i.water.uniforms.t.value=e.reduced?0:time;
+      setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);i.water.uniforms.t.value=e.reduced?0:time;
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       i.e=e;i.current=current;
@@ -1448,10 +1553,10 @@ globalThis.CoriumThree=(()=>{
     const points=[];for(let j=0;j<a.count;j++)points.push({x:a.getX(j)+3.5,y:a.getZ(j)+3.5,z:a.getY(j)});
     return {columns:8,rows:8,cells:64,segments:a.count/2,points,material:'pixel-v1306',opacity:i.gridAppearance?.inner??.16,outerOpacity:i.gridAppearance?.outer??.29,mode:i.gridAppearance?.mode??'idle',overlaySegments:i.overlayGridSegments||0};
   }
-  function coastInfo(){const i=last;if(i?.stage!==1||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
-  function exteriorInfo(){const i=last;if(i?.stage!==1||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
+  function coastInfo(){const i=last;if(!isCoast(i?.stage)||!coastPlan)return null;return {revision:coastPlan.revision,cells:coastPlan.rows.flat().length,presets:Object.keys(coastPlan.presets).length,texture:[nativeTexture.image.width,nativeTexture.image.height],pixelRevision:pixelPlan.revision,texelsPerTile:pixelPlan.texelsPerTile,nearest:nativeTexture.magFilter===T.NearestFilter,decor:i.coastDecorInfo||[],exterior:i.coastExteriorCount||0,mines:i.props.children.filter(g=>g.userData.coastMine).length};}
+  function exteriorInfo(){const i=last;if(!isCoast(i?.stage)||!exteriorPlan)return null;return {revision:'pixel-v1306',sourceShoreRevision:exteriorPlan.revision,shoreSize:[shoreTexture.image.width,shoreTexture.image.height],cliffSize:[cliffTexture.image.width,cliffTexture.image.height],sandSize:[sandTexture.image.width,sandTexture.image.height],waterSize:[waterTexture.image.width,waterTexture.image.height],sourceTriangles:exteriorPlan.sourceTriangles,landFraction:exteriorPlan.landFraction,details:i.exteriorDetails||[]};}
   function carrierInfo(){
-    const i=last;if(!i||i.stage!==1)return [];
+    const i=last;if(!isCoast(i?.stage))return [];
     const e=i.e,rows=[];
     for(const row of i.ships){
       const v=row.visual;if(!v)continue;
