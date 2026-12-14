@@ -497,3 +497,13 @@ body:has(#aimCancel[data-skill=C09]:not([hidden])) :is(#left,#hud,#readyBtn,#fie
 @media(prefers-reduced-motion:reduce){
   #hud[data-phase] :is(#phaseLabel,#timerText,#timefill){transition:none}
 }
+
+/* Skills stay in combat order. The border distinguishes shared, faction and role sources. */
+#eliteSkillCount{margin-inline-start:6px;color:#a8c4d0;font:inherit}
+#eliteSkillLinks [data-category="세력 전용"] i{border-color:#f0c37d}
+#eliteSkillLinks [data-category="병과"] i{border-color:#8ddeca}
+.eliteFieldNotes{margin:12px 0;padding:10px 12px;border-left:2px solid #97d9d0;background:#0e2631}
+.eliteFieldNotes b{color:#b5f1dc}.eliteFieldNotes strong{color:#ffcd92;margin-right:5px}
+.eliteFieldNotes p{margin:4px 0}
+.holderToggle{padding:5px 10px;font:inherit;font-size:12px;background:#17323f;color:#c8ede1;border:1px solid #53737e;border-radius:4px}
+#collectionList .collectUnit small{white-space:normal;line-height:1.25}

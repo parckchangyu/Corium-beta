@@ -1039,7 +1039,9 @@ globalThis.CoriumThree=(()=>{
       const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
         pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
       for(const c of current.skillCues||[]){
-        paint.color=tone(c.side);drawSkill(c,time-c.at,paint);
+        paint.color=tone(c.side);
+        paint.actorId=c.caster==null?null:current.captains.find(u=>u.side===c.side&&u.deployment===c.caster)?.id;
+        drawSkill(c,time-c.at,paint);
       }
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }

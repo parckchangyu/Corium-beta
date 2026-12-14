@@ -1,6 +1,6 @@
 const SkillBook=(()=>{
   const filters={kind:'active',category:'',query:'',faction:'',role:'',effect:''};
-  let selected=null,listScroll=0,returnTo=null;
+  let selected=null,listScroll=0,returnTo=null,sourceUnit=null,showAll=false;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const data=()=>SkillCatalog.entries();
   const key=s=>s.kind+'/'+s.id;
@@ -27,17 +27,24 @@ const SkillBook=(()=>{
     ).join('')||'<p>검색 결과가 없습니다</p>';
     $('skillRows').onclick=e=>{const b=e.target.closest('[data-skill-key]');if(!b)return;listScroll=pane.scrollTop;open(b.dataset.skillKey)};
   }
-  function open(id,back=null){const s=get(id);if(!s)return;selected=id;returnTo=back;mark(s);uiSound('open');showMenu('skills')}
-  function listBack(){const back=returnTo;returnTo=null;selected=null;if(back){back();return}render();pane.scrollTop=listScroll}
+  function open(id,back=null,unit=null,all=false){const s=get(id);if(!s)return;sourceUnit=unit;showAll=all;selected=id;returnTo=back;mark(s);uiSound('open');showMenu('skills')}
+  function listBack(){const back=returnTo;returnTo=null;sourceUnit=null;selected=null;if(back){back();return}render();pane.scrollTop=listScroll}
   function links(u){
     const box=$('eliteSkillLinks'),skills=data().filter(s=>s.holders.some(v=>v.id===u.id));
     const activeOrder=new Map(FieldAbilities.activeList(u).map((s,i)=>[s.id,i])),passiveOrder=new Map(FieldAbilities.list(u).map((s,i)=>[s.id,i]));
     const rank=s=>s.kind==='active'?(activeOrder.get(s.id)??99):100+(passiveOrder.get(s.id)??99);
     skills.sort((a,b)=>rank(a)-rank(b));
-    box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'액티브':'패시브'} 스킬" title="${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
-    box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite())};
+    const counts=$('eliteSkillCount');
+    if(counts)counts.textContent=`액티브 ${skills.filter(s=>s.kind==='active').length} · 패시브 ${skills.filter(s=>s.kind==='passive').length}`;
+    box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'액티브':'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
+    box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite(),u.id)};
   }
   function detail(s){
+    const matching=sourceUnit?s.holders:SkillCatalog.matchingHolders(s,filters).holders;
+    const holders=showAll?s.holders:matching;
+    const caster=s.holders.find(u=>u.id===sourceUnit)||(!showAll&&matching.length<s.holders.length?matching[0]:null);
+    const toggle=matching.length<s.holders.length?`<button class="holderToggle" type="button" id="holderToggle">${showAll?'검색 조건만':'전체 '+s.holders.length+'명'}</button>`:'';
+
     pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span></div>
       <section class="bookDetail"><article><small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
       <p>${esc(s.description)}</p><dl>${SkillCatalog.facts(s).map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
@@ -45,16 +52,17 @@ const SkillBook=(()=>{
       ${s.tactic?`<p class="skillHint"><b>전술</b> ${esc(s.tactic)}</p>`:''}</article>
       <section class="demoBox" aria-label="스킬 시연"><iframe id="skillFrame" title="${esc(s.name)} 시연 전장"></iframe>
       <div class="demoActions"><button id="demoPlay" disabled>${s.kind==='active'?'시연하기':'발동 시연'}</button><button id="demoReset" disabled>초기화</button></div><output id="demoRead" aria-live="polite">전장을 준비하는 중</output></section></section>
-      <h3 class="subhead">사용 가능 엘리트 <small>${s.holders.length}</small></h3><div class="bookHolders">${s.holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
+      <h3 class="subhead">사용 가능 엘리트 <small>${holders.length}</small> ${toggle}</h3><div class="bookHolders">${holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
       ${s.history.length?`<details><summary>변경 이력</summary>${s.history.map(h=>`<p>${esc(h.version)}　${esc(h.text)}</p>`).join('')}</details>`:''}`;
     $('bookBack').onclick=listBack;
+    if(toggle)$('holderToggle').onclick=()=>{const top=pane.scrollTop;showAll=!showAll;detail(s);pane.scrollTop=top};
     for(const b of pane.querySelectorAll('[data-holder]'))b.onclick=()=>{
-      const scroll=pane.scrollTop,back=returnTo;
-      Expedition.openElite(b.dataset.holder,()=>{open(key(s),back);pane.scrollTop=scroll});
+      const scroll=pane.scrollTop,back=returnTo,source=sourceUnit,all=showAll;
+      Expedition.openElite(b.dataset.holder,()=>{open(key(s),back,source,all);pane.scrollTop=scroll});
     };
-    mountDemo(s);
+    mountDemo(s,caster);
   }
-  function mountDemo(s){
+  function mountDemo(s,caster){
     const frame=$('skillFrame'),run=$('demoPlay'),reset=$('demoReset'),read=$('demoRead');
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
     const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
@@ -68,7 +76,7 @@ const SkillBook=(()=>{
         read.textContent=message;run.disabled=['playing','unavailable'].includes(phase);reset.disabled=phase==='unavailable';
         run.textContent=phase==='done'?'다시 보기':s.kind==='active'?'시연하기':'발동 시연';
       };
-      demo.mount({id:s.id,kind:s.kind,template:s.template,holder:s.holders[0]?.id,description:s.description,
+      demo.mount({id:s.id,kind:s.kind,template:s.template,holder:caster?.id??s.holders[0]?.id,description:s.description,
         landscape:window.matchMedia('(orientation: landscape)'),preferences:{...profileData.menuPrefs},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
       run.onclick=()=>demo.play();reset.onclick=()=>demo.reset();
     };
@@ -76,13 +84,13 @@ const SkillBook=(()=>{
   }
   function render(){
     const s=selected&&get(selected);if(s){detail(s);return}selected=null;
-    const units=FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id));
+    const units=SkillCatalog.publicUnits();
     const select=(name,label,options)=>`<select data-filter="${name}" aria-label="${label}"><option value="">전체 ${label}</option>${options.map(([k,v])=>`<option value="${esc(k)}"${filters[name]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
     pane.innerHTML=`<div class="sectionCode">FIELD MANUAL</div><header class="pageHeading"><h2>스킬</h2><small id="skillTotal"></small></header>
       <div class="bookTabs">${[['active','액티브'],['passive','패시브']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
       <div class="bookFilters"><input id="skillSearch" type="search" placeholder="스킬 · 효과 · 엘리트 검색" aria-label="스킬 검색" value="${esc(filters.query)}">
       ${select('category','분류',SkillCatalog.categories[filters.kind].map(v=>[v,v]))}
-      ${select('faction','세력',FactionRegistry.active().map(f=>[f.id,f.n]))}
+      ${select('faction','세력',FactionRegistry.active().filter(f=>units.some(u=>u.faction===f.id)).map(f=>[f.id,f.n]))}
       ${select('role','병과',[...new Set(units.map(u=>u.role))].map(v=>[v,v]))}
       ${select('effect','효과',['공격','방어','이동','제어','회복','강화','설치'].map(v=>[v,v+'형']))}</div><div id="skillRows"></div>`;
     for(const b of pane.querySelectorAll('[data-kind]'))b.onclick=()=>{filters.kind=b.dataset.kind;filters.category='';uiSound('select');render()};

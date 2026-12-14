@@ -165,8 +165,8 @@ await patch('territos/v17/shell.js',s=>{
 await patch('territos/v16/world.js',s=>one(s,"'./territos/v17/tokens/'+u.id+'.webp'","'./territos/v17/tokens/'+u.id+'.webp?v=1322'"));
 await patch('territos/v17/skill-book.js',s=>{
   s=one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures');
-  // All 60 elites share C09. Show the U01 pilot in the emergency evade demonstration.
-  return one(s,'holder:s.holders[0]?.id',"holder:(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id");
+  // Prefer a linked or filtered holder, otherwise show U01 in the emergency evade demonstration.
+  return one(s,'holder:caster?.id??s.holders[0]?.id',"holder:caster?.id??(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id");
 });
 await patch('territos/v17/skill-demo.js',s=>{
   s=span(s,'  function paint(){','  function projection(',[

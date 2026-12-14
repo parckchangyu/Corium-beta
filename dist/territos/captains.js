@@ -183,7 +183,7 @@ const UNITS = [
     "id": "U08",
     "name": "잉가 달",
     "faction": "union",
-    "role": "돌격",
+    "role": "제어",
     "attack_type": "근접",
     "hp": 275,
     "atk": 108,
@@ -198,12 +198,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C05"
     ],
     "growthModifiers": {},
-    "specialty": "장창 제대",
-    "tactics": "방패병 옆 두 번째 줄에서 장창으로 협공한다",
-    "weakness": "진형이 벌어지면 효율이 떨어진다"
+    "specialty": "장창 길목 봉쇄",
+    "tactics": "속박으로 진입로 한쪽을 닫고 옆길로 들어올 엘리트를 예측 공격한다",
+    "weakness": "아군과 멀어지면 교차 조준을 잃는다"
   },
   {
     "id": "U09",
@@ -312,7 +312,7 @@ const UNITS = [
     "id": "U13",
     "name": "니아 키마니",
     "faction": "union",
-    "role": "제어",
+    "role": "화력",
     "attack_type": "사격",
     "hp": 215,
     "atk": 91,
@@ -327,19 +327,19 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C05",
+      "C03",
       "SU01"
     ],
     "growthModifiers": {},
-    "specialty": "전방 관측",
-    "tactics": "높은 기동으로 사수 옆을 잡아 교차 조준을 유지한다",
-    "weakness": "혼자서는 저지력이 낮다"
+    "specialty": "기동 포격 관측",
+    "tactics": "돌진으로 사선을 잡고 밀집한 적을 직접 맞혀 확산 피해를 준다",
+    "weakness": "흩어진 적에게는 확산과 위성 포격의 효율이 떨어진다"
   },
   {
     "id": "U14",
     "name": "파리드 아민",
     "faction": "union",
-    "role": "제어",
+    "role": "수호",
     "attack_type": "사격",
     "hp": 295,
     "atk": 89,
@@ -355,12 +355,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C07"
     ],
     "growthModifiers": {},
-    "specialty": "중장갑 대치",
-    "tactics": "코일의 파쇄력과 원거리 장갑으로 중거리 수호를 압박한다",
-    "weakness": "기동형 습격대에 뒤처진다"
+    "specialty": "장갑 전초",
+    "tactics": "아군과 나란히 서서 보호막으로 후열에 향한 기본 공격을 대신 받는다",
+    "weakness": "공격자의 시야에서 벗어나면 동료를 지킬 수 없다"
   },
   {
     "id": "U15",
@@ -444,7 +444,7 @@ const UNITS = [
     "id": "U18",
     "name": "엘리 아사레",
     "faction": "union",
-    "role": "지원",
+    "role": "수호",
     "attack_type": "사격",
     "hp": 250,
     "atk": 73,
@@ -455,17 +455,17 @@ const UNITS = [
     "cost": 185,
     "art": "마른 체형의 45세 남성이 파란 정규군 기술 장갑을 착용한다. 깊고 짙은 갈색 피부와 촘촘한 짧은 검은 머리, 회색이 섞인 수염을 열린 헬멧 아래 보여준다. 높은 세로형 축전 배낭과 짧은 보호막 투사기를 대비시키고 전력 연결부는 굵지만 깔끔하게 밀폐된 군용 부품으로 정리한다.",
     "personalPassives": [
-      "screen",
-      "linked"
+      "brace",
+      "shell"
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C04"
     ],
     "growthModifiers": {},
-    "specialty": "전력 엄호",
-    "tactics": "축전기를 밀집 진형 중앙에 놓아 엄호와 협공을 겸한다",
-    "weakness": "부대가 갈라지면 두 효과가 약해진다"
+    "specialty": "반발 방벽",
+    "tactics": "전열 옆에서 첫 타격을 대신 받고 넉백으로 적을 밀어낸다",
+    "weakness": "상대 뒤에 빈칸이 없으면 간격을 벌리기 어렵다"
   },
   {
     "id": "U19",
@@ -551,7 +551,7 @@ const UNITS = [
     "id": "B02",
     "name": "누더기",
     "faction": "black_comet",
-    "role": "수호",
+    "role": "돌격",
     "attack_type": "근접",
     "hp": 395,
     "atk": 87,
@@ -562,23 +562,23 @@ const UNITS = [
     "cost": 180,
     "art": "큰 체격의 중년 여성 해적이 크기도 형태도 다른 연합군 폐장갑을 겹겹이 묶어 입었다. 빨간 천과 끊어진 안전벨트가 틈을 묶고, 한쪽 어깨 뒤로 낡은 견인 릴이 솟아 있다. 기계 손으로 케이블을 쥔 호위 자세.",
     "personalPassives": [
-      "rage"
+      "cargo"
     ],
     "activeSkills": [
       "C09",
-      "C01",
+      "C03",
       "SB01"
     ],
     "growthModifiers": {},
-    "specialty": "고철 호위",
-    "tactics": "폐장갑 케이블로 돌아오는 운반대를 따라간다",
-    "weakness": "호위 대상 없이 혼자 싸우면 약하다"
+    "specialty": "화물 급습",
+    "tactics": "돌진으로 귀환로에 붙어 적재 중인 트루퍼를 노리고 남는 타격을 잇는다",
+    "weakness": "빈 운반로에서 과부하를 쓰면 체력만 낭비한다"
   },
   {
     "id": "B03",
     "name": "콧김",
     "faction": "black_comet",
-    "role": "수호",
+    "role": "화력",
     "attack_type": "사격",
     "hp": 440,
     "atk": 119,
@@ -596,9 +596,9 @@ const UNITS = [
       "C08"
     ],
     "growthModifiers": {},
-    "specialty": "보일러 거점",
-    "tactics": "광산 옆에서 방열 포격으로 출입구를 누른다",
-    "weakness": "광산에서 멀어질수록 공격 효율이 낮다"
+    "specialty": "보일러 방출",
+    "tactics": "광산 옆에서 격노를 켜고 서로 붙은 운반대에 확산 피해를 준다",
+    "weakness": "광산을 떠나거나 표적이 흩어지면 화력이 줄어든다"
   },
   {
     "id": "B04",
@@ -724,13 +724,13 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03",
+      "C01",
       "SB01"
     ],
     "growthModifiers": {},
-    "specialty": "피스톤 돌파",
-    "tactics": "전투 중 손상된 상태에서 긴 돌입로를 확보한다",
-    "weakness": "낮은 체력을 유지하는 만큼 마무리 공격에 취약하다"
+    "specialty": "과부하 돌파",
+    "tactics": "이동 뒤 강타로 고립된 적을 몰아붙이고 체력에 여유가 있을 때 과부하를 쓴다",
+    "weakness": "접근에 실패하면 강타를 쓰기 어렵다"
   },
   {
     "id": "B09",
@@ -973,7 +973,7 @@ const UNITS = [
     "id": "B18",
     "name": "약팔이",
     "faction": "black_comet",
-    "role": "지원",
+    "role": "제어",
     "attack_type": "사격",
     "hp": 280,
     "atk": 101,
@@ -984,22 +984,22 @@ const UNITS = [
     "cost": 170,
     "art": "키가 큰 성인 해적의 등에 폐의무 수액 거치대와 산업 펌프가 비뚤게 결합되어 있다. 붉은 관은 기계 팔의 주입 단자에 연결되고 병과 펌프는 헝겊과 철사로 고정되어 있다. 한 손으로 다트 장치를 들고 다른 기계 손으로 관의 밸브를 조절하는 자세.",
     "personalPassives": [
-      "rage"
+      "finish"
     ],
     "activeSkills": [
       "C09",
-      "C05"
+      "C04"
     ],
     "growthModifiers": {},
-    "specialty": "수액 다트",
-    "tactics": "돌격대 한 칸 뒤에서 응급 처치 후 부상 시 응사한다",
-    "weakness": "전열과 떨어지면 치료가 끊긴다"
+    "specialty": "퇴로 교란",
+    "tactics": "넉백으로 호위를 밀어내고 체력이 낮은 적의 퇴로를 예측해 막는다",
+    "weakness": "상대가 물러날 빈칸이 없으면 호위를 떼기 어렵다"
   },
   {
     "id": "B19",
     "name": "딴죽",
     "faction": "black_comet",
-    "role": "지원",
+    "role": "제어",
     "attack_type": "사격",
     "hp": 240,
     "atk": 110,
@@ -1014,12 +1014,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C05"
     ],
     "growthModifiers": {},
-    "specialty": "단말 엄호",
-    "tactics": "운반대와 후열 사이에서 엄호를 제공하고 멀리 사격한다",
-    "weakness": "스스로는 엄호막을 받지 못한다"
+    "specialty": "단말 교란",
+    "tactics": "속박으로 운반병을 세우고 호위 엘리트가 향할 칸을 예측 공격한다",
+    "weakness": "아군과 떨어지면 엄호막을 살리기 어렵다"
   },
   {
     "id": "B20",
@@ -1041,12 +1041,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C08"
+      "C07"
     ],
     "growthModifiers": {},
     "specialty": "배터리 중계",
-    "tactics": "정비가 필요한 채굴대와 아군 사수가 겹치는 곳에 선다",
-    "weakness": "빠른 전선 전환을 따라가기 어렵다"
+    "tactics": "보호막을 켜고 후퇴하는 아군과 트루퍼 곁에서 구호와 정비를 잇는다",
+    "weakness": "아군이 흩어지면 회복 대상을 놓친다"
   },
   {
     "id": "A01",
@@ -1095,12 +1095,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C01"
     ],
     "growthModifiers": {},
-    "specialty": "반월 장막",
-    "tactics": "수피 장막으로 전진하는 운반대 옆을 지킨다",
-    "weakness": "혼자서는 상대를 처리하기 느리다"
+    "specialty": "반월 호위",
+    "tactics": "광산 옆에서 아군에게 향한 공격을 대신 받고 파고든 적에게 강타를 쓴다",
+    "weakness": "광산 밖에서 원거리 공격을 받으면 강타로 대응하기 어렵다"
   },
   {
     "id": "A03",
@@ -1183,7 +1183,7 @@ const UNITS = [
     "id": "A06",
     "name": "타르마에스",
     "faction": "astra",
-    "role": "돌격",
+    "role": "제어",
     "attack_type": "근접",
     "hp": 310,
     "atk": 143,
@@ -1198,12 +1198,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C05"
     ],
     "growthModifiers": {},
-    "specialty": "심재 장창",
-    "tactics": "고립된 측면에서 두 칸 사거리로 길을 끊는다",
-    "weakness": "밀집 대형에서는 단독 보너스가 없다"
+    "specialty": "측면 차단",
+    "tactics": "혼자 측면을 지키며 속박과 예측 공격으로 본대가 회복할 시간을 번다",
+    "weakness": "아군과 붙어 싸우면 단독 습격의 이득이 사라진다"
   },
   {
     "id": "A07",
@@ -1236,7 +1236,7 @@ const UNITS = [
     "id": "A08",
     "name": "나이세라",
     "faction": "astra",
-    "role": "돌격",
+    "role": "지원",
     "attack_type": "근접",
     "hp": 330,
     "atk": 130,
@@ -1251,12 +1251,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C01"
+      "C04"
     ],
     "growthModifiers": {},
-    "specialty": "가지 장병기",
-    "tactics": "동료와 한 칸 간격으로 적을 압박해 협공한다",
-    "weakness": "혼자 이동하는 동안 화력이 줄어든다"
+    "specialty": "반월 엄호",
+    "tactics": "아군 곁에서 근접한 적을 밀어내고 액션이 끝날 때 동료를 회복한다",
+    "weakness": "대신 맞아 줄 수 없어 집중 공격을 받는 동료를 구하기 어렵다"
   },
   {
     "id": "A09",
@@ -1394,7 +1394,7 @@ const UNITS = [
     "id": "A14",
     "name": "에사리엘",
     "faction": "astra",
-    "role": "제어",
+    "role": "지원",
     "attack_type": "사격",
     "hp": 260,
     "atk": 105,
@@ -1409,12 +1409,12 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C05"
+      "C03"
     ],
     "growthModifiers": {},
-    "specialty": "굴절판 엄호",
-    "tactics": "아군 사수 옆에서 먼 공격에 응사하며 보호한다",
-    "weakness": "혼자 공격을 받으면 오래 버티지 못한다"
+    "specialty": "굴절판 호위",
+    "tactics": "돌진으로 부상한 아군 옆에 붙어 엄호막을 펼치고 액션 종료 시 구호를 잇는다",
+    "weakness": "직선 경로가 막히면 동료에게 제때 닿기 어렵다"
   },
   {
     "id": "A15",

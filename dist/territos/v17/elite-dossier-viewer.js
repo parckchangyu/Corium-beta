@@ -14,7 +14,7 @@ function release(v){
 export function close(){release(current)}
 export async function mount(host,id){
  close();
- if(!host?.isConnected||!/^[UBA](0[1-9]|1[0-9]|20)$/.test(id))return;
+ if(!host?.isConnected||!/^[UBAM](0[1-9]|1[0-9]|20)$/.test(id))return;
  const v={host,id,closed:false,yaw:initial,auto:!globalThis.CORIUM_VIEW?.reduceMotion,last:0};current=v;
  const status=host.querySelector('[data-model-status]'),stage=host.querySelector('[data-model-stage]');
  const update=()=>{host.dataset.yaw=String(v.yaw);host.querySelector('[data-model-auto]')?.setAttribute('aria-pressed',String(v.auto));};
@@ -28,6 +28,10 @@ export async function mount(host,id){
  try{
   const res=await fetch(new URL('unit-art-v1313.json',root));if(!res.ok)throw Error('Catalog unavailable');
   const catalog=await res.json();
+  if(!catalog.units.some(u=>u.id===id)){
+    if(!v.closed){host.dataset.modelState='pending';status.textContent='모델 준비 중'}
+    return;
+  }
   if(v.closed)return;
   const art=await loadEliteArt(T,catalog,root);
   if(v.closed){art.dispose();return}v.art=art;

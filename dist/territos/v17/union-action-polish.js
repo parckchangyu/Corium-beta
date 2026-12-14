@@ -896,6 +896,18 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }else if(['deploy','retreat','dodge','heal'].includes(name)){
    const a=Math.sin(Math.PI*progress);set('chest',name==='deploy'?4*c.weight*a:name==='heal'?-3*a:2*a);weight=.92;blend=name==='deploy'?0:.08;
  }
+ // Distinguish the new front line from the two-handed sighting stance.
+ if(id==='U14'&&(phase==='guard'||phase==='idle')){
+   const [x,y,z]=offsets.chest;
+   set('chest',x+3,y-8,z-3); // Keep both hands attached to the joined model.
+ }
+ if(id==='U18'&&(phase==='guard'||phase==='idle')){
+   const strength=name==='guard'?1:.43;
+   set('left_upper_arm',-20*strength,-9*strength,7*strength);
+   set('left_forearm',-17*strength,0,4*strength);
+ }
+ if(id==='U13'&&phase==='guard')set('right_upper_arm',-17,5,-3);
+ if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  return result();
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.

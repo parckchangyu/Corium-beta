@@ -36,9 +36,14 @@ const SkillCatalog=(()=>{
     push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
     swap:'다른 아군 엘리트를 선택합니다',shield:'자신에게 즉시 적용됩니다',boost:'자신에게 즉시 적용됩니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
   function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}
+  // Both books share season visibility. A new faction needs no second roster.
+  function publicUnits(){
+    const seasons=new Set(Expedition.available().map(s=>s.id));
+    return FactionRegistry.active().flatMap(f=>FactionRegistry.roster(f.id)).filter(u=>visible(u,seasons));
+  }
   function entries(){
     const seasons=new Set(Expedition.available().map(s=>s.id));
-    const factions=FactionRegistry.active(),units=factions.flatMap(f=>FactionRegistry.roster(f.id)).filter(u=>visible(u,seasons));
+    const factions=FactionRegistry.active(),units=publicUnits();
     const shipped=globalThis.CORIUM_RELEASE?.economy||{},roles={...defaultTrooperEconomy().rolePassives,...shipped.rolePassives};
     const result=[];
     for(const kind of Object.keys(categories)){
@@ -61,11 +66,31 @@ const SkillCatalog=(()=>{
     }
     return result.sort(compare);
   }
-  function filter(rows,{kind,category='',faction='',role='',effect='',query=''}){
-    const q=query.trim().toLocaleLowerCase();
-    return rows.filter(s=>s.kind===kind&&(!category||s.category===category)&&(!effect||s.tags.includes(effect))&&
-      (!faction||s.factionId===faction||s.holders.some(u=>u.faction===faction))&&(!role||s.role===role||s.holders.some(u=>u.role===role))&&
-      (!q||[s.name,s.english,s.description,...s.tags,...s.holders.map(u=>u.name)].some(v=>v?.toLocaleLowerCase().includes(q)))).sort(compare);
+  const normalized=v=>String(v??'').normalize('NFC').toLocaleLowerCase().replace(/\s+/g,'');
+  function matchesUnit(u,q){
+    return [u.id,u.name,u.role,u.specialty,FactionRegistry.get(u.faction)?.n].some(v=>normalized(v).includes(q));
+  }
+  function searchUnits(pool,query){
+    const q=normalized(query);
+    if(!q)return pool;
+    const linked=new Set(entries().filter(s=>[s.id,s.name,s.english].some(v=>normalized(v).includes(q)))
+      .flatMap(s=>s.holders.map(u=>u.id)));
+    return pool.filter(u=>matchesUnit(u,q)||linked.has(u.id));
+  }
+  function matchingHolders(s,{faction,role,query}){
+    const q=normalized(query);
+    const bySkill=!q||[s.id,s.name,s.english,s.description,...s.tags].some(v=>normalized(v).includes(q));
+    // The same person must satisfy every chosen facet, including a holder name.
+    const holders=s.holders.filter(u=>(!faction||u.faction===faction)&&(!role||u.role===role)&&(bySkill||matchesUnit(u,q)));
+    return {holders,bySkill};
+  }
+  function filter(rows,filters){
+    const {kind,category,faction,role,effect}=filters;
+    return rows.filter(s=>{
+      if(s.kind!==kind||category&&s.category!==category||effect&&!s.tags.includes(effect))return false;
+      const {holders,bySkill}=matchingHolders(s,filters);
+      return holders.length>0||(!s.holders.length&&bySkill&&(!faction||s.factionId===faction)&&(!role||s.role===role));
+    }).sort(compare);
   }
   function facts(s){
     if(s.kind==='passive')return [];
@@ -78,5 +103,5 @@ const SkillCatalog=(()=>{
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
     return list;
   }
-  return {categories,entries,filter,facts,conditions};
+  return {categories,entries,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
 })();
