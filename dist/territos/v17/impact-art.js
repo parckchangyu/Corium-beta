@@ -99,13 +99,14 @@ export function contactPose(u,time,yaw=0,weight=1,powered=false){
     set(key+'foot',-.83*leg-step+heel,0,roll*.18);
   }
   return {result,t,take,delta,shift:[(-push*x-slip*z)*mass,(-push*z+slip*x)*mass],
-    pitch:pitch*mass,turn:turn*mass,roll:roll*mass,bend:bend*mass,kick};
+    side:sign,pitch:pitch*mass,turn:turn*mass,roll:roll*mass,bend:bend*mass,kick};
 }
 
 export function layerContact(plan,frame,c){
   if(!frame)return;
   const braced=!!plan.delivery?.brace,layer=plan.name!=='hit';
-  const strength=layer?.43:braced?.72:1;
+  const trading=layer&&!!plan.balance;
+  const strength=trading?.68:layer?.43:braced?.72:1;
   plan.reaction=frame.result;plan.responseIndex=frame.take;
   if(braced&&!layer){
     const stance=plan.delivery.brace;
@@ -113,11 +114,20 @@ export function layerContact(plan,frame,c){
     stance.flinch*=frame.result==='intercept'?.43:frame.result==='graze'?.61:1;
   }
   for(const [key,angles] of Object.entries(frame.delta)){
+    if(trading&&key==='pelvis')continue;
     const arm=key.includes('_arm')||key.endsWith('forearm');
     if((layer||braced)&&(arm||key.includes('thigh')||key.includes('shin')||key.includes('foot')))continue;
     const amount=arm?c.arms[key.startsWith('right')?0:1]:1;
     const base=plan.offsets[key]||[0,0,0];
     plan.offsets[key]=base.map((v,j)=>v+angles[j]*strength*amount);
+  }
+  if(trading){
+    // The struck shoulder yields first and the head catches up. Keep the
+    // shared prop, hips and both foot targets on their attacking paths.
+    const yieldSide=frame.side*frame.kick*(frame.result==='intercept'?2:6);
+    plan.offsets.chest[2]+=yieldSide;
+    plan.offsets.head[2]-=.44*yieldSide;
+    return;
   }
   plan.shift=plan.shift.map((v,j)=>Math.max(-.14,Math.min(.14,v+strength*frame.shift[j])));
 }
@@ -259,25 +269,6 @@ export function exchangePose(id,u,plan,time,progress,previous){
      add('pelvis',2*shock+2*follow,hand*style.turn*tuck*.23);
      const rear=hand>0?'right_':'left_';
      add(rear+'thigh',-4*follow);add(rear+'shin',6*follow);add(rear+'foot',-2*follow);
-   }
-   // The shoulders brake first, the back heel settles later. Never move
-   // the hands independently on a rig where both hands share one prop.
-   if(plan.rhythm&&!planted){
-     const drive=plan.rhythm==='drive',check=plan.rhythm==='check',finish=plan.rhythm==='finish';
-     const strength=finish?1.32:drive?1:check?-.63:.24;
-     const load=wind?Math.sin(Math.PI*progress):1-smooth((progress-.06)/.55);
-     const release=wind?0:Math.sin(Math.PI*smooth((progress-.11)/.83));
-     const lead=hand>0?'left_':'right_',back=hand>0?'right_':'left_';
-     const lean=force*strength*((wind?-9:v.shot?-6:8)*load-4*release);
-     const turn=hand*force*strength*(wind?-11*load:7*load+10*release);
-     const bend=force*(wind?(drive?11:check?2:6)*load:(finish?9:drive?7:check?1:4)*release);
-     add('pelvis',lean*.29,turn*.38,hand*strength*2*load);
-     add('chest',lean*.71,turn*.62,-hand*strength*3*release);
-     add('head',-lean*.77,-turn*.78);
-     add(lead+'thigh',-bend);add(lead+'shin',bend*1.68);add(lead+'foot',-.68*bend);
-     add(back+'thigh',-bend*.4);add(back+'shin',bend*.8);add(back+'foot',-.4*bend);
-     plan.shift[0]=Math.max(-.14,Math.min(.14,plan.shift[0]+hand*strength*.036*(load-release)*force));
-     plan.shift[1]=Math.max(-.14,Math.min(.14,plan.shift[1]+strength*(wind?-.06:v.shot?-.038:.052)*load*force));
    }
    plan.exchange={shock,carry,follow};
  }

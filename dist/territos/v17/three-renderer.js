@@ -856,7 +856,8 @@ globalThis.CoriumThree=(()=>{
       }
       row.g.position.copy(q);const from=troop?{x:u.ix,y:u.iy}:{x:u.sx,y:u.sy};
       const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
-      const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45);
+      const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45)+(troop?0:.05)
+        &&(troop||!strike||u.strike.at<u.windup.at);
       let aim=windup?{x:u.windup.tx,y:u.windup.ty}:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
       // Aim only at the active cast/release. Never expose a hidden mine's target.
       if(!troop&&!e.reduced){

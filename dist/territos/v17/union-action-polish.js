@@ -4,7 +4,8 @@ import {contactPose,layerContact,exchangePose} from './impact-art.js';
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
-import {guarding} from './elite-motion-events.js';
+import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
+import {guarding,preparing} from './elite-motion-events.js';
 import {fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
 import {stageBody,finishMotion} from './elite-performance.js';
@@ -876,10 +877,11 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    }
    return plan;
  }
+ const style=bodyStyle(u.role);
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
  // A three-beat weight transfer crosses four authored stances. It changes
  // recovery and preparation only, never the scheduled instant of contact.
- const winding=!options.terminal&&['idle','guard','attack','critical'].includes(name)&&wa>=0&&wa<wd;
+ const winding=!options.terminal&&['idle','guard','attack','critical'].includes(name)&&preparing(u,now);
  // A standalone preview can supply preparation and contact separately.
  // Keep its next pose in sequence when there is no battle stamp to read.
  const linked=winding&&elapsed>=wa;
@@ -889,7 +891,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(winding){
    step=count%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
    const anticipation=clamp(wa/wd);
-   const gather=[.47,.31,.57,.64][step]+(accent==='drive'?.11:accent==='check'?-.12:0);
+   const gather=clamp([.47,.31,.57,.64][step]+style.gather+(accent==='drive'?.11:accent==='check'?-.12:0),.13,.86);
    bodyTime=anticipation<gather?.69*smooth(anticipation/gather):.69+.31*smooth((anticipation-gather)/(1-gather));
    const q=smooth(bodyTime),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.84*q;
    set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
@@ -898,7 +900,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    variant=c.variants[idx];const critical=name==='critical',k=critical?1.23:1;
    const span=Math.min(d,Math.max(.20,strike?.duration||.30)*(critical?1.72:1.22));
    const hold=accent==='finish'?Math.min(.055,span*.16):0;
-   const q=attackBeat(step,Math.max(0,elapsed-hold),span-hold,critical,c.weight);
+   const q=releaseTime(attackBeat(step,Math.max(0,elapsed-hold),span-hold,critical,c.weight),style);
    // Contact pose starts at the real impact timestamp. Subsequent hits
    // restart the next authored variant instead of inventing a new strike.
    bodyTime=q;
@@ -965,6 +967,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(!options.terminal&&!motion.skillId){
    if(plan.delivery?.attack)plan.rhythm=accent;
    exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
+   transfer(plan,u,style);
  }
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
@@ -1052,21 +1055,8 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  hip.position.x+=plan.shift[0];hip.position.z+=plan.shift[1];
  const v=plan.delivery;
- if(v?.attack&&!v.shot&&!v.brace){
-   const heavy=v.family==='shield'||v.family==='fist';
-   const step=heavy?[.351,.389,.321,.366][v.i]:v.thrust?.105:v.family==='twin'?.247:.188;
-   const reach=v.prep?smooth((v.t-.12)/.88):1-smooth((v.t-.12)/.72);
-   // Limit the visual advance to this tile and keep a trailing leg back.
-   const travel=Math.min(step,.446-plan.shift[1])*reach;
-   hip.position.z+=travel;
-   if(heavy||v.family==='twin'){
-     const trailing=v.hand>0?'right_':'left_';
-     const drive=.65*travel;
-     r.nodes.get(trailing+'thigh').rotateX(drive);
-     r.nodes.get(trailing+'foot').rotateX(-drive);
-   }
- }
- deliver(T,r,plan.delivery);
+ if(plan.balance)hip.position.z+=plan.balance.travel;
+ deliver(T,r,v,plan.balance);
  let blend=1;
  if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
    for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.slerp(a.q,1-blend);b.position.lerp(a.p,1-blend);b.scale.lerp(a.s,1-blend)}
@@ -1103,6 +1093,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,balance:plan.balance,focus:plan.focus,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

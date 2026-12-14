@@ -88,7 +88,33 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    center(-4*k,3*memory.stop.sign*k,0);lower(6*k,3*memory.stop.sign*k);
    shift(0,-.017*k);plan.accent='plant';plan.plantAge=stop;
  }
- if(name==='idle'&&plan.phase==='idle'){
+ // Only read visible, current positions in the action phase. No queued
+ // destinations, hidden cast targets or off-screen intent drive the gaze.
+ if(battle?.phase==='action'&&name==='idle'&&plan.phase==='idle'&&!options.terminal){
+   let distance=3.7,yaw=0;
+   for(const other of battle.captains||[]){
+     if(other.side===u.side||!other.live||other.hidden||other.curhp<=0)continue;
+     const dx=other.x-u.x,dz=other.y-u.y,r=Math.hypot(dx,dz);
+     if(!(r>.02&&r<distance))continue;
+     const a=Math.atan2(dx,dz)-angle,turn=Math.atan2(sin(a),cos(a));
+     if(abs(turn)>1.67)continue;
+     distance=r;yaw=turn;
+   }
+   if(distance<3.7){
+     const mech=f==='M',pressure=ease((3.7-distance)/2.1);
+     const sinceAction=Math.min(since(now,u.strike?.at),since(now,u.impact?.at));
+     const age=Math.max(0,Math.min(now,sinceAction));
+     const lock=pressure*ease(age/(mech?.09:.17)),follow=pressure*ease((age-.09)/.36);
+     const side=limit(yaw,-1,1);
+     const breath=mech?0:plan.rest?.air??0;
+     add('head',(2.5-breath)*lock,side*(28*lock-7*follow),-1.5*side*lock);
+     add('chest',(5+1.6*breath)*follow,side*8*follow,2*side*follow);
+     add('pelvis',2*follow,side*3*follow);
+     lower((plated?6:4)*follow);shift(.019*side*follow,.018*follow);
+     plan.focus={lock,follow,yaw:side};plan.accent='watch';
+   }
+ }
+ if(name==='idle'&&plan.phase==='idle'&&!plan.focus){
    // Give each figure a different, slow check of its surroundings. Use
    // absolute time so repeated pauses and seeking are stable.
    const cycle=5.4+(seed%8)*.38,clock=now+(seed%37)*.31;

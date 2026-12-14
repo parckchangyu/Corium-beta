@@ -258,7 +258,7 @@ export function braceGuard(id,plan,profile,now,still=false){
 
 // Place the two soles independently from the miniature's bind pose. Different
 // models already stand at different widths and have different ankle offsets.
-function plantGuardFeet(T,r,g){
+function plantFeet(T,r,g,stepping=false){
  const hip=r.nodes.get('pelvis'),origin=r.rest.get('pelvis').p;
  hip.position.y=origin.y-g.depth;
  const inv=hip.quaternion.clone().invert();
@@ -266,21 +266,24 @@ function plantGuardFeet(T,r,g){
    const prefix=side>0?'left_':'right_',get=k=>r.nodes.get(prefix+k);
    const a=get('thigh'),b=get('shin'),c=get('foot');
    const sole=a.position.clone().add(b.position).add(c.position);
-   const x=side*Math.max(g.wide?.204:.185,Math.abs(sole.x)+.035);
-   const z=.32*sole.z-.043+side*g.lead*(g.wide?.099:.112);
-   const target=new T.Vector3(x,sole.y,z).add(origin).sub(hip.position);
+   const front=side===g.lead;
+   const x=stepping?sole.x+side*g.width:side*Math.max(g.wide?.204:.185,Math.abs(sole.x)+.035);
+   const z=stepping?sole.z+(front?g.front:g.back):.32*sole.z-.043+side*g.lead*(g.wide?.099:.112);
+   const y=stepping&&front?sole.y+g.lift:sole.y;
+   const target=new T.Vector3(x,y,z).add(origin).sub(hip.position);
    target.sub(a.position.clone().applyQuaternion(hip.quaternion));
-   const l=b.position.length(),m=c.position.length(),d=Math.min(l+m-.0001,target.length());
+   const l=b.position.length(),m=c.position.length(),d=Math.max(Math.abs(l-m)+.0001,Math.min(l+m-.0001,target.length()));
    const axis=target.normalize(),along=(l*l-m*m+d*d)/(2*d);
    const pole=new T.Vector3(side*(side===g.lead?.38:.66),0,1);
    pole.addScaledVector(axis,-pole.dot(axis)).normalize();
    const knee=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)));
    const upper=new T.Quaternion().setFromUnitVectors(b.position.clone().normalize(),knee.clone().normalize());
    const lower=new T.Quaternion().setFromUnitVectors(c.position.clone().normalize(),axis.multiplyScalar(d).sub(knee).normalize());
-   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),side*(side===g.lead?.11:.26));
-   a.quaternion.copy(inv).multiply(upper);
-   b.quaternion.copy(upper).invert().multiply(lower);
-   c.quaternion.copy(lower).invert().multiply(flat);
+   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),side*(front?.11:.26)*(stepping?g.support:1));
+   const plant=stepping?smooth(g.support/.25):1;
+   a.quaternion.slerp(inv.clone().multiply(upper),plant);
+   b.quaternion.slerp(upper.invert().multiply(lower),plant);
+   c.quaternion.slerp(lower.invert().multiply(flat),plant);
  }
 }
 
@@ -315,12 +318,12 @@ function cover(T,r,g){
  }
 }
 
-export function deliver(T,r,v){
+export function deliver(T,r,v,balance){
  if(!v)return;
  if(v.brace){
-   plantGuardFeet(T,r,v.brace);
+   plantFeet(T,r,v.brace);
    cover(T,r,v.brace);
- }
+ }else if(balance?.support>0)plantFeet(T,r,balance,true);
  if(v.fold!=null){
    if(r.id==='M01'&&v.fold>0){
      // The lip of M01’s left plate sits below the elbow at full compression.

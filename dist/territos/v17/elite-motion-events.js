@@ -2,6 +2,12 @@ import {hitSpan} from './impact-art.js';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
+// A fractional windup can end between 50 ms battle steps. Wait at most
+// one step for the simulation to clear the cue or stamp the next strike.
+export function preparing(u,now){
+ const w=u.windup,age=elapsed(now,w?.at);
+ return age>=0&&age<(w?.duration??.18)+.05&&!(u.strike?.at>=w.at&&u.strike.at<=now);
+}
 // Only the local player's plans are visible before action begins.
 export function guarding(u,p,battle){
  if(p.moving||u.live===false)return false;
@@ -33,17 +39,21 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  if(dodge)return tagged(dodge,release);
  const critical=u.strike?.result==='predicted'&&(battle?.economy?.tactics?.predicted??1)>1?active('critical',u.strike.at):null;
  const skill=release&&release.effect!=='evade'?active('skill',release.at):null;
- if(skill&&(!critical||release.at>=u.strike.at))return tagged(skill,release);
+ const attack=active('attack',u.strike?.at);
+ const newer=(critical||Number.isInteger(u.strike?.beat))&&u.strike.at<=now&&u.strike.at>release?.at;
+ if(skill&&!newer)return tagged(skill,release);
  if(critical)return critical;
  const ageHit=elapsed(now,u.impact?.at),span=u.impact?.result?hitSpan(u.impact):d('hit');
  const hit=d('hit')>0&&ageHit>=0&&ageHit<span?clip('hit',d('hit')*ageHit/span):null;
- const attack=active('attack',u.strike?.at);
- // Overlay recoil during an exchange without swallowing the next strike.
- if(attack&&u.impact?.result&&(u.strike.at>=u.impact.at||
-    !p.moving&&(now-u.strike.at<.105||u.strike.finishing)))return attack;
+ // An overlapping hit can bend the upper body without recycling the feet.
+ // Do not leave a strike active once its own recovery clip has ended.
+ if(attack&&u.impact?.result){
+   const overlap=u.impact.at-u.strike.at;
+   const recovery=Math.max(.2,u.strike.duration||.30)*1.22;
+   if(overlap<=0||!p.moving&&(overlap<recovery||u.strike.finishing))return attack;
+ }
  // Recoil is still layered on the torso during a visible preparation.
- if(hit&&u.impact?.result&&!p.moving&&u.windup&&elapsed(now,u.windup.at)>=0&&
-    now-u.windup.at<u.windup.duration)return clip('idle',0);
+ if(hit&&u.impact?.result&&!p.moving&&preparing(u,now))return clip('idle',0);
  // Preserve the current footfall when a moving unit takes contact.
  if(hit&&u.impact?.result&&p.moving&&d('walk'))return clip('walk',now%d('walk'));
  if(hit||attack)return hit||attack;
