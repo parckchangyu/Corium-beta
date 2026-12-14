@@ -103,6 +103,7 @@ async function installBattle(out,beta){
     release.economy.strategies.monarch={};
     units=tune([...roster,...additions]);
     revision=createHash('sha256').update(JSON.stringify({units,economy:release.economy})).digest('hex');
+    if(beta)release.balanceVersion=revision;
     const header='globalThis.CORIUM_RELEASE=Object.freeze('+JSON.stringify(release)+');\n';
     return header+'const UNITS = '+JSON.stringify(units,null,2)+';\n'+src.slice(b);
   });
@@ -135,6 +136,7 @@ async function installBattle(out,beta){
     });
     await patch('three-build.json',s=>JSON.stringify({...JSON.parse(s),playableRoster:units.length,
       balanceRevision:revision,unitArtHash,monarchArt:'2D',activeSkills:23,passiveSkills:24},null,2)+'\n');
+    if(process.env.GITHUB_SHA)await patch('beta-build.json',s=>JSON.stringify({...JSON.parse(s),balance:revision})+'\n');
     return;
   }
   await patch('index.html',s=>one(s,'1.400 · 도감 검토','1.400 · 4세력 시험판')

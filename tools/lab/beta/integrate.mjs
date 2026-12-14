@@ -12,7 +12,7 @@ export async function integrate(read,write,local){
   };
   const update=async(name,fn)=>write('territos/'+name+'.js',await fn(await read('territos/'+name+'.js')));
   await update('v17/season',async s=>await local('routes.js')+'\n'+s.replace(/const SQUAD_STARTERS=.*?;/,
-    'const SQUAD_STARTERS=Object.fromEntries(FactionRegistry.active().map(f=>[f.id,SeasonRoutes[f.id].start]));'));
+    'const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));'));
   await update('v17/rewards',()=>local('season-rewards.js'));
   await update('battle-v15',async s=>s+'\n;'+await local('field-study.js'));
   await update('commander',s=>{

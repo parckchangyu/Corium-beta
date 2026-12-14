@@ -16,4 +16,4 @@ const factions=runInNewContext(season+';Object.keys(SQUAD_STARTERS)');
 const squads=Object.fromEntries(factions.map(id=>[id,routes[id].start]));
 await writeFile(join(out,'territos/v17/season.js'),season.replace(/const SQUAD_STARTERS=.*?;/,'const SQUAD_STARTERS='+JSON.stringify(squads)+';'));
 const engine=await readFile(join(source,'territos/battle-v15.js'),'utf8');
-await writeFile(join(out,'territos/battle-v15.js'),engine+(engine.includes('function campaignProfile(')?'\n;'+await mod('field-study.js'):''));
+await writeFile(join(out,'territos/battle-v15.js'),engine+(engine.includes('function campaignProfile(')&&!engine.includes('const FieldStudy=')?'\n;'+await mod('field-study.js'):''));

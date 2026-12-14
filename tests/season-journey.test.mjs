@@ -87,3 +87,16 @@ test('real behavior changes a LAB prior only when opted in, limits players and r
   assert.ok(!JSON.stringify(warm).includes('player1'));
   for(const row of warm.weights)assert.ok(row.every(x=>x>0)&&Math.abs(row.reduce((s,v)=>s+v)-1)<1e-8);
 });
+
+test('BETA deck size and all four starter squads load without a browser registry in the LAB',async()=>{
+  const {integrate}=await import('../tools/lab/beta/integrate.mjs');
+  const output=new Map();
+  await integrate(path=>text('dist/'+path),(path,s)=>output.set(path,s),path=>text('tools/lab/beta/'+path));
+  const source=output.get('territos/v17/season.js');
+  const model=runInNewContext(source+';JSON.stringify({size:DECK_SIZE,teams:SQUAD_STARTERS})');
+  const {size,teams}=JSON.parse(model);
+  assert.equal(size,5);
+  assert.deepEqual(Object.keys(teams).sort(),['astra','black_comet','monarch','union']);
+  assert.deepEqual(teams.monarch,['M02','M06','M13','M16','M20']);
+  assert.ok(Object.values(teams).every(ids=>ids.length===size&&new Set(ids).size===size));
+});
