@@ -41,8 +41,20 @@ dialog.coriumPanel.compact{width:min(460px,92vw)}
 @media(max-height:425px){.coriumPanel header{padding:7px 14px}.coriumPanel article{padding:9px 14px}.coriumPanel p{margin:4px 0 7px}.coriumPanel section{margin:6px 0;padding:8px}}
 .coriumPanel progress{width:100%;height:8px;display:block;accent-color:#ddf98a;margin:7px 0}
 #menuPanel .routeRow .clearedMission{color:#d8f98c;background:#b4d5652a}
-#menuPanel .regionReward{display:inline-flex;align-items:center;gap:6px;color:#deefab;border:1px solid #9bad764a;background:#102735cc;border-radius:6px;min-height:25px;margin-top:4px;padding:1px 8px;font-size:12px}
-#menuPanel .regionReward img{width:24px;height:24px;border-radius:4px;object-fit:cover}
+#rewardDialog .stageTokenReward{display:flex;align-items:center;gap:10px;margin:10px 0;padding:4px 8px;background:linear-gradient(90deg,#81c4cf1c,transparent 93%)}
+#rewardDialog .stageTokenReward small{display:block;margin-bottom:2px;color:#d8f68f;font-weight:600}
+#rewardDialog .stageTokenReward b{display:block;font-size:16px;color:#f4f8f2}
+#rewardDialog .rewardToken{display:grid;place-items:center;width:62px;height:62px;flex:none}
+#rewardDialog .rewardToken span,#rewardDialog .rewardToken img{display:block;width:100%;height:100%;object-fit:contain}
+/* Monarch uses a faction shield around its existing full-length token art. */
+#rewardDialog .rewardToken.monarch{clip-path:polygon(50% 0,92% 15%,88% 70%,77% 84%,50% 100%,23% 84%,12% 70%,8% 15%);background:linear-gradient(120deg,#996633,#feeab6 45%,#a17240 75%,#efce86)}
+#rewardDialog .rewardToken.monarch span{clip-path:inherit;width:91%;height:91%;background:#8c7965}
+#rewardDialog .rewardToken.monarch img{object-fit:cover;object-position:center 12%;transform:scale(1.8);transform-origin:center 28%;filter:contrast(1.14) sepia(.23)}
+@media(max-height:375px){
+  #rewardDialog:has(.stageTokenReward){padding:9px 14px;max-height:94dvh}
+  #rewardDialog .stageTokenReward{padding:2px 5px;margin:6px 0}
+  #rewardDialog .rewardToken{width:52px;height:52px}
+}
 #menuPanel .missionGoal span{font-size:11px;color:#d0e2e5}
 #menuPanel .missionRewardHeading{flex-wrap:nowrap;gap:7px;white-space:nowrap}
 #menuPanel .missionRewardHeading h2{font-size:clamp(14px,2.05vw,24px)}

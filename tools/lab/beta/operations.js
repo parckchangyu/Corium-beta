@@ -51,7 +51,7 @@ function stageScreen(){
   if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);
   const chapters=Expedition.season().chapters,zone=sectorFor(stage),master=profileData.master;
   const index=Math.floor((stage-1)/5),mission=missionNumber(stage),cleared=completedStage(stage);
-  const def=CampaignRewards.reward(stage,prefFaction),boss=CampaignRewards.reward(index*5+5,prefFaction).units[0];
+  const def=CampaignRewards.reward(stage,prefFaction);
   const foe=CampaignRewards.opponent(prefFaction,stage),difficulty=campaignProfiles[mission-1].level;
   const label=master?'마스터 연습 · 보상 없음':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
   $('main').dataset.region=zone.terrain;
@@ -67,8 +67,7 @@ function stageScreen(){
       <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
         const done=completedStage(id),locked=!accessStage(id);
         return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):done?'✓':''}</button>`;
-      }).join('')}</div></div>`).join('')}</div>
-      <button id="regionReward" class="regionReward"><img alt="" src="${PortraitArt.url(boss)}">5단계 · ${unitById(boss).name}　${profileData.owned[prefFaction].includes(boss)?'보유 중':'합류'}</button>`)+
+      }).join('')}</div></div>`).join('')}</div>`)+
       (canLaunch()?'':'<small>보유 엘리트 5명을 편성하세요</small>');
   stageControls(true);Expedition.bindModes();
   if(arenaOpen){
@@ -82,7 +81,6 @@ function stageScreen(){
       stage=n;save();renderMenu();
     });
     $('rewardPreview').onclick=()=>RewardUI.preview(stage);
-    $('regionReward').onclick=()=>RewardUI.preview(index*5+5);
     RewardUI.returnButton();
   }
 }
