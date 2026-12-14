@@ -43,6 +43,17 @@ export function groveProfile(x,z){
   return {cover,lift:margin*ease(centre/.39)*base};
 }
 
+// Follow the edges of the moss banks in world space. The same soft pockets
+// colour the low growth and the tips above it in all five operations.
+function groveViolet(x,z){
+  const r=Math.max(Math.abs(x),Math.abs(z));
+  if(r>=4.65)return 0;
+  const cover=groveProfile(x,z).cover;
+  const bankShade=1-ease(Math.abs(cover-.425)/.48);
+  const breaks=.52+.23*Math.sin(2.3*x+1.6*z)+.21*Math.cos(1.5*x-2.2*z)+.1*Math.sin(4.6*z-.87*x);
+  return (.075+.925*bankShade)*(.10+.90*ease((breaks-.195)/.64))*(1-ease((r-3.58)/1.07));
+}
+
 const fields=new Map();
 export function surface(stage){
   if(fields.has(stage))return fields.get(stage);
@@ -94,10 +105,19 @@ function terrainGeometry(T,stage){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
   geo.setAttribute('bakeHeight',new T.Float32BufferAttribute(uvHeight,1));
+  if(id===2){
+    const tint=new Float32Array(n*n);
+    for(let k=0;k<tint.length;k++)tint[k]=groveViolet(p[3*k],p[3*k+2]);
+    geo.setAttribute('mossTint',new T.BufferAttribute(tint,1));
+  }
   geo.setIndex(idx);geo.computeVertexNormals();return geo;
 }
 const vertexShader=`
   attribute float bakeHeight;
+  #if REGION == 2
+    attribute float mossTint;
+    varying float violet;
+  #endif
   uniform vec2 axisA,axisB;
   varying vec2 uvA,uvB,land;
   varying float grade;
@@ -109,6 +129,7 @@ const vertexShader=`
     #include <begin_vertex>
     uvA=viewUV(axisA);uvB=viewUV(axisB);land=position.xz;
     #if REGION == 2
+      violet=mossTint;
       // Grazing light catches the high side of a hummock, with cooler hollows.
       float heightLight=clamp(position.y*.96,-.15,.19);
       grade=clamp(dot(normal.xz,vec2(-1.07,-.72))+heightLight,-.46,.48)
@@ -121,6 +142,7 @@ const vertexShader=`
 const fragmentShader=`
   #if REGION == 2
     uniform vec3 deposits[3];
+    varying float violet;
   #endif
   uniform sampler2D viewA,viewB;
   uniform vec4 atlasA,atlasB;
@@ -146,6 +168,17 @@ const fragmentShader=`
       float gust=smoothstep(.32,1.,wind)*(.5+.5*sin(land.y*1.8-t*.36));
       c=mix(c,vec3(1.,.56,.30),rim*(.025+.115*gust));
     #elif REGION == 2
+      // Keep the canopy blue-green. Only attenuate excess violet, leaving
+      // the white points of light, neutral bark and bright leaves intact.
+      float excess=max(0.,c.b-max(c.g,c.r*.78));
+      float outside=smoothstep(3.58,4.8,r);
+      float sap=smoothstep(.035,.175,excess);
+      c=max(vec3(0.),c+outside*excess*vec3(-.027,.056,-.205));
+      // Pigment in the shade, with some green still showing on lit moss.
+      float luma=dot(c,vec3(.2126,.7152,.0722));
+      float shade=1.-smoothstep(.13,.43,luma);
+      vec3 heather=vec3(1.32,.54,2.30)*luma+vec3(.016,0.,.044)*shade;
+      c=mix(c,heather,violet*(.18+.43*shade));
       // Short reflected light on the moss under the actual ore. No fixed
       // mine locations in the diffuse plates, including during an ebb.
       float spill=0.;
@@ -158,8 +191,7 @@ const fragmentShader=`
       float sway=sin(2.1*land.x+1.7*land.y+.95*sin(t*.87+land.y));
       float shaft=smoothstep(.5,1.,sway)*(.5+.5*sin(t*.55+land.x));
       c*=.997+shaft*(.05+rim*.16);
-      float sap=smoothstep(.035,.175,c.b-max(c.g,c.r*.7));
-      c+=sap*vec3(.043,.012,.13)*(.5+.5*sin(t*1.75+land.x+land.y));
+      c+=sap*(1.-.28*outside)*vec3(.043,.012,.13)*(.5+.5*sin(t*1.75+land.x+land.y));
     #elif REGION == 3
       float lava=smoothstep(.17,.62,c.r-c.b)*smoothstep(3.96,4.55,r);
       float flow=sin(land.x*4.+land.y*9.+t*2.6+.8*sin(land.y*15.+t));
@@ -185,12 +217,12 @@ export function grovePlants(surface){
     [0x183d32,0x44845a,0x92c36b,0xd1dc80],
     [0x143734,0x317654,0x73b875,0xbbdd88],
     [0x163336,0x256c60,0x51ab85,0xade3a4],
-    [0x223443,0x345762,0x6482a2,0xbcabe5]
+    [0x243345,0x48547a,0x967fc3,0xd6bbef]
   ].map(p=>p.map(k=>[linear(k>>16),linear(k>>8&255),linear(k&255)]));
   let state=0;
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   const height=(x,z)=>surface.height(x+3.5,z+3.5)/unit;
-  function frond(x,z,a,h,len,w,pal,fern){
+  function frond(x,z,a,h,len,w,pal,fern,violet){
     const dx=Math.cos(a),dz=Math.sin(a),base=height(x,z)-.014;
     const l=.69+.43*rand(),lean=(rand()-.5)*.43;
     function point(t,side,drop,index,tint){
@@ -198,7 +230,8 @@ export function grovePlants(surface){
       const lift=h*(1.55*t-.67*t*t)-drop;
       positions.push(x+dx*reach-dz*across,base+lift,z+dz*reach+dx*across);
       const c=pal[index],light=l*tint;
-      colors.push(c[0]*light,c[1]*light,c[2]*light);
+      const k=t*t*violet,tip=palette[3][index];
+      colors.push((c[0]+(tip[0]-c[0])*k)*light,(c[1]+(tip[1]-c[1])*k)*light,(c[2]+(tip[2]-c[2])*k)*light);
       bend.push(t*t*h);
       return bend.length-1;
     }
@@ -229,6 +262,7 @@ export function grovePlants(surface){
     const fern=kind==='f',broad=kind!=='s';
     const count=fern?4:broad?6:8,angle=rand()*tau;
     const color=kind==='v'?3:rich>.77&&rand()<.65?0:broad?2:1;
+    const violet=ease((groveViolet(x,z)-.18)/.48);
     shadows.push([x,z,h*(fern?1.05:.83)]);
     for(let j=0;j<count;j++){
       const a=angle+j*2.39996+.43*rand();
@@ -236,7 +270,7 @@ export function grovePlants(surface){
       const length=b*(.22+outer*(fern?1.16:broad?.8:.57));
       const w=b*(fern?.082:broad?.163:.087)*(.78+.48*rand());
       const base=b*outer*.18;
-      frond(x+base*Math.cos(a),z+base*Math.sin(a),a,b*(1.12-.49*outer),length,w,palette[color],fern);
+      frond(x+base*Math.cos(a),z+base*Math.sin(a),a,b*(1.12-.49*outer),length,w,palette[color],fern,violet);
     }
   }
   const clear=(x,z)=>Math.hypot(x-Math.floor(x)-.5,z-Math.floor(z)-.5);
