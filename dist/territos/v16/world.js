@@ -1048,7 +1048,7 @@ const TerritosWorld = (() => {
         if(hit.sacrifice!=null)drawLoss(hit.sacrifice,'희생 ');
         let other=hit.amount;
         for(const [kind,amount] of Object.entries(hit.parts||{})){
-          drawLoss(amount,tacticalLabel[kind]?tacticalLabel[kind]+' ':'',damageColors[kind]);
+          drawLoss(amount,'',damageColors[kind]);
           other-=amount;
         }
         if(other>1e-7)drawLoss(other);
