@@ -1,4 +1,4 @@
-name: CORIUM 1.417 LAB valid-before
+name: CORIUM 1.417 LAB tune-first
 on:
   push:
     branches: [research/four-factions-v1417]
@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: 12
       matrix:
-        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39]
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -52,8 +52,10 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          if [ "$SHARD" = 0 ]; then node tools/lab/four/run.mjs live check 12 0 1 check; fi
-          node tools/lab/four/run.mjs live validation 212152 "$SHARD" 40 "$RUNNER_TEMP/rows" 4
+          node tools/lab/four/snapshot.mjs live trial
+          node tools/lab/four/rules.test.mjs live trial
+          if [ "$SHARD" = 0 ]; then node tools/lab/four/run.mjs trial check 12 0 1 check; fi
+          node tools/lab/four/run.mjs trial train 37848 "$SHARD" 20 "$RUNNER_TEMP/rows" 4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lab-${{ matrix.shard }}
@@ -101,12 +103,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'lab-*' --dir "$RUNNER_TEMP/shards"
-          test "$(find "$RUNNER_TEMP/shards" -name 'manifest-*.json' | wc -l)" = 40
+          test "$(find "$RUNNER_TEMP/shards" -name 'manifest-*.json' | wc -l)" = 20
+          node tools/lab/four/snapshot.mjs live trial
           mkdir -p "$RUNNER_TEMP/report"
-          node tools/lab/four/summary.mjs live "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report/valid-before.json" holdout 155040
+          node tools/lab/four/summary.mjs trial "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report/tune-first.json" train 31008
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: valid-before
+          name: tune-first
           path: ${{ runner.temp }}/report/
           retention-days: 30
           compression-level: 7
