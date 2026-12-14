@@ -32,7 +32,7 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster4',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster5',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
       drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){

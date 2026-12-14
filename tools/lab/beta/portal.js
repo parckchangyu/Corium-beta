@@ -11,6 +11,7 @@
   let user=null,masterKey='',pendingPin='',auth=null,closing=false,cloudReady=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
+    agreement:'AI 학습 동의가 필요합니다.',
     auth:'아이디와 비밀번호를 확인하세요. 이미 가입한 아이디라면 로그인하세요.',
     credentials:'영문 소문자·숫자·밑줄 3~20자와 비밀번호 8자 이상을 사용하세요.',
     denied:'소유자 계정에서만 열 수 있어요. 마스터 모드를 다시 켜세요.',
@@ -20,6 +21,7 @@
   }[e.message]||'서버 연결을 확인하고 다시 시도하세요.');
   function panel(title,html,compact=true,required=false){
     closeView();closeView=()=>{};lockLogin=required;
+    dialog.className='coriumPanel';dialog.setAttribute('aria-label',title);
     dialog.classList.toggle('compact',compact);
     dialog.innerHTML='<header><div><small>CORIUM　/　BETA</small><b></b></div>'+
       (required?'':'<button type="button" id="labClose">닫기</button>')+'</header><article>'+html+
@@ -84,29 +86,73 @@
   addEventListener('storage',e=>{
     if(e.key===AUTH&&auth&&stored()?.session!==auth.session)location.reload();
   });
-  function signIn(reason=''){
-    panel('베타 계정',`<p>처음이면 계정을 만드세요. 같은 아이디로 다른 기기에서도 이어서 플레이할 수 있어요.</p>
-      <form id="betaCredentials"><div class="fields">
-        <input name="login" aria-label="아이디" placeholder="아이디" required pattern="[a-zA-Z0-9_]{3,20}" maxlength="20" autocomplete="username" autocapitalize="none">
-        <input name="password" aria-label="비밀번호" placeholder="비밀번호 8자 이상" type="password" required minlength="8" maxlength="72" autocomplete="current-password">
-      </div>
-      <p>아이디는 영문·숫자·밑줄 3~20자예요. 비밀번호는 따로 보관하세요.</p>
-      <label><input type="checkbox" id="researchConsent"> 전투 데이터를 AI 학습에 제공 (선택)</label>
-      <p>베타 운영자는 아이디, 편성, 라운드, 자원, 승패를 실시간으로 확인합니다. 전투 기록은 30일 보관하며 계정 메뉴에서 삭제할 수 있습니다. 이 기기에 로그인 상태가 유지됩니다.</p>
-      <div class="row"><button type="submit" value="login" class="primaryAction">로그인</button>
-      <button type="submit" value="signup">계정 만들기</button></div></form>`,true,true);
+  const terms='battle-ai-v1';
+  const agreement=`<div class="agreeRow">
+    <label><input id="researchConsent" required type="checkbox">[필수] AI 학습용 전투 데이터 제공 동의</label>
+    <button id="seeTerms" type="button" aria-expanded="false" aria-controls="termsInfo">보기</button></div>
+    <p id="termsInfo" hidden>운영자가 아이디·편성·라운드·자원·승패를 확인합니다. AI는 아이디를 제외한 전투 데이터를 학습합니다. 기록은 30일간 보관하며 계정에서 삭제할 수 있습니다. 동의해야 베타를 플레이할 수 있습니다.</p>`;
+  function authScreen(title,fields){
+    closeView();closeView=()=>{};lockLogin=true;
+    dialog.className='coriumPanel authScreen';
+    dialog.setAttribute('aria-label',title);
+    dialog.innerHTML=`<div class="authFrame">
+      <div class="entryBrand" tabindex="-1" autofocus>${icon('brand')}<b>CORIUM</b><small>BETA</small></div>
+      ${fields}<div class="hint" id="cloudHint" role="status"></div></div>`;
+    if($('seeTerms'))$('seeTerms').onclick=()=>{
+      const info=$('termsInfo');info.hidden=!info.hidden;
+      $('seeTerms').setAttribute('aria-expanded',String(!info.hidden));
+      $('seeTerms').textContent=info.hidden?'보기':'접기';
+    };
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  function busy(form,on){
+    for(const button of form.querySelectorAll('button'))button.disabled=on;
+    form.toggleAttribute('aria-busy',on);
+  }
+  function signIn(reason='',create=false,name=''){
+    const op=create?'signup':'login',title=create?'계정 만들기':'로그인';
+    authScreen(title,`<form id="betaCredentials">
+      <input name="login" aria-label="아이디" placeholder="${create?'아이디 (영문·숫자·밑줄 3~20자)':'아이디'}" required pattern="[a-zA-Z0-9_]{3,20}" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" autocorrect="off">
+      <input name="password" aria-label="비밀번호" placeholder="${create?'비밀번호 (8자 이상)':'비밀번호'}" type="password" required minlength="8" maxlength="72" autocomplete="${create?'new':'current'}-password">
+      ${create?agreement:''}
+      <button type="submit" value="${op}" class="primaryAction">${title}</button>
+      <button type="button" class="switchAuth" id="switchAuth">${create?'로그인으로 돌아가기':'계정 만들기'}</button>
+    </form>`);
     notice(reason);
-    $('betaCredentials').onsubmit=async e=>{
-      e.preventDefault();const form=e.target,op=e.submitter?.value||'login';
-      if(form.dataset.busy)return;
-      form.dataset.busy='1';notice('계정 확인 중…');
+    const form=$('betaCredentials');
+    form.elements.login.value=name;
+    $('switchAuth').onclick=()=>signIn('',!create,form.elements.login.value);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(form.hasAttribute('aria-busy')||!form.reportValidity())return;
+      busy(form,true);notice('계정 확인 중…');
       try{
-        const t=await request(op,{name:form.elements.login.value.toLowerCase(),password:form.elements.password.value});
-        form.elements.password.value='';remember(t);await loadAccount($('researchConsent').checked);
-      }catch(err){notice(errorText(err))}finally{delete form.dataset.busy}
+        const t=await request(op,{name:form.elements.login.value.toLowerCase(),password:form.elements.password.value,
+          ...(create?{agreement:terms}:{})});
+        form.elements.password.value='';remember(t);await loadAccount();
+      }catch(err){notice(errorText(err))}finally{busy(form,false)}
     };
   }
-  const saveKey=()=>NS+'draft:'+user.id,consentKey=()=>NS+'learn:'+user.id;
+  function requireAgreement(){
+    authScreen('베타 이용 동의',`<form id="agreeForm"><strong id="betaName"></strong>
+      ${agreement}
+      <button type="submit" class="primaryAction">계속하기</button>
+      <button type="button" class="switchAuth" id="changeAccount">다른 계정으로 로그인</button>
+    </form>`);
+    $('betaName').textContent=user.name;
+    $('changeAccount').onclick=logout;
+    $('agreeForm').onsubmit=async e=>{
+      e.preventDefault();const form=e.target;
+      if(form.hasAttribute('aria-busy')||!form.reportValidity())return;
+      busy(form,true);
+      try{
+        await call('agree',{agreement:terms,account:user.id});
+        await loadAccount();
+      }catch(err){notice(errorText(err))}finally{busy(form,false)}
+    };
+  }
+  const saveKey=()=>NS+'draft:'+user.id;
   function portable(raw){
     const data=copyData(raw);delete data.master;
     const keep=['stage','unlocked','credits','faction','deck','presets','activePreset','menuPrefs','progressVersion','sound','growth','journal','owned','rewardBook'];
@@ -121,12 +167,12 @@
     if(!await profileWrite(name,()=>({data,result:true})))throw Error('storage');
     loadProfile(name);sessionStorage.removeItem(SESSION_KEY);
     profileData.master=false;profileBaseline.master=false;
-    showMenu('home');header();dialog.close();
+    showMenu('home');header();dialog.close();dialog.replaceChildren();
     return user.revision?JSON.stringify(portable(data)):'';
   }
-  async function loadAccount(consent){
-    const a=await call('account');user=a;
-    if(consent!==undefined)localStorage.setItem(consentKey(),consent?'yes':'no');
+  async function loadAccount(account){
+    const a=account||await call('account');user=a;
+    if(!a.learningAccepted){cloudReady=false;return requireAgreement()}
     const draft=JSON.parse(localStorage.getItem(saveKey())||'null');
     let data=a.progress||SESSION_DEFAULT();
     if(draft&&draft.rev===a.revision)data=draft.data;
@@ -156,6 +202,7 @@
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
     cloudReady=true;
+    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),__CLIPS__)}
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
   }
@@ -194,23 +241,40 @@
     const {lv,amount,cost}=levelState();
     panel(user.name,`<section><b>지휘관 Lv.${lv}　·　${amount} / ${cost} XP</b>
     <progress max="${cost}" value="${amount}"></progress>
-    <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><label><input type="checkbox" id="useData"> AI 학습에 전투 데이터 제공 (이 기기)</label>
-      <p>베타 운영자가 아이디와 전투 기록을 확인합니다. 학습에는 아이디를 입력하지 않습니다. 선택은 다음 전투부터 적용됩니다.</p>
+    <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다.</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
     $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
-    $('useData').checked=localStorage.getItem(consentKey())==='yes';
-    $('useData').onchange=e=>localStorage.setItem(consentKey(),e.target.checked?'yes':'no');
     $('syncAccount').onclick=async()=>{try{await sync();if(retryAt)throw Error();await loadAccount()}catch(e){notice(errorText(e))}};
     $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다.'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
         notice('전투 기록 삭제 완료')}catch(e){notice(errorText(e))}};
-    $('stopSession').onclick=async()=>{
-      await sync();if(conflict||retryAt){notice('먼저 동기화를 확인하세요.');return}
-      closing=true;await lockLab();
-      try{await call('logout')}catch{}
-      localStorage.removeItem(AUTH);sessionStorage.removeItem(SESSION_KEY);location.reload();
-    };
+    $('stopSession').onclick=logout;
   }
+  async function logout(){
+    if(closing)return;
+    if(cloudReady){
+      await sync();
+      if(conflict||retryAt){
+        accountView();notice('먼저 동기화를 확인하세요.');return;
+      }
+    }
+    closing=true;
+    await lockLab();
+    // Remove this browser's session even if the network is offline.
+    const token=auth?.access;
+    if(stored()?.session===auth?.session)localStorage.removeItem(AUTH);
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.setItem('corium:beta:logout','1');
+    if(token)await Promise.race([request('logout',{},token,true).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1000))]);
+    location.reload();
+  }
+  globalThis.betaSessionRow=()=>{
+    if(!user?.learningAccepted)return;
+    const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+    row.className='settingRow';label.textContent=user.name;
+    button.id='settingsLogout';button.type='button';button.textContent='로그아웃';button.onclick=logout;
+    row.append(label,button);$('toggleSound').parentNode.before(row);
+  };
   const permitted=()=>!!(masterKey&&profileData.master&&user);
   async function lockLab(){
     const key=masterKey;masterKey='';pendingPin='';header();
@@ -382,7 +446,7 @@
   }
   let lastTerminal=Promise.resolve();
   globalThis.campaignPolicy=async zone=>{
-    if(!user||closing)return null;
+    if(!cloudReady||!user||closing)return null;
     // Finish a queued result before requesting a new strategy. On timeout
     // the game remains playable using a clearly identified offline profile.
     track();
@@ -405,7 +469,7 @@
     if(!now)return;
     if(previous!==now){
       previous=now;seq=0;previousRound=0;lastReport=0;
-      learning=localStorage.getItem(consentKey())==='yes';
+      learning=user.learningAccepted===true;
     }
     if(now.winner!==null){
       if(!now.betaReported){now.betaReported=true;publish(now,['win','loss','draw'][now.winner]||'left',true)}
@@ -416,6 +480,7 @@
     const prefix=NS+'result:'+user.id+':';
     for(const k of Object.keys(localStorage).filter(k=>k.startsWith(prefix)).slice(0,8)){
       const r=JSON.parse(localStorage.getItem(k));if(!r)continue;
+      if(r.consent!==true){localStorage.removeItem(k);continue}
       call('report',r).then(()=>localStorage.removeItem(k)).catch(()=>{});
     }
   }
@@ -425,13 +490,19 @@
   });
   window.addEventListener('online',retryResults);
   setInterval(track,1000);setInterval(retryResults,60000);
-  panel('베타 계정','<p>로그인과 진행 기록을 확인하고 있어요.</p>',true,true);
+  /* SCENERY */
+  let sceneryReady=false;
+  const opening=window.coriumOpening;
   try{
     auth=stored();
-    if(!auth)return signIn();
-    await loadAccount();retryResults();
+    const [a]=await Promise.all([auth?call('account'):null,opening]);
+    if(!a)return signIn();
+    await loadAccount(a);retryResults();
   }catch(e){
+    await opening;
     if(e.status===401&&stored()?.session===auth?.session)localStorage.removeItem(AUTH);
     signIn(errorText(e));
+  }finally{
+    $('coriumBoot')?.remove();
   }
 })();

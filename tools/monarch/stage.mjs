@@ -51,7 +51,7 @@ export async function installBooks(out,meta,beta=false){
   await patch('v17/elite-stories.js',s=>s+'\nfor(const u of MonarchRoster)EliteStories[u.id]='+storyFields+';\n');
   await patch('v16/portraits.js',s=>crest.toString()+'\n'+one(s,'return portraits.get(id)',"return crest(id)||portraits.get(id)"));
   await patch('v17/shell.js',s=>one(s,'(u,back=false)=>tokenBase+',"(u,back=false)=>crest(u.id)||tokenBase+"));
-  await patch('v17/elite-dossier-viewer.js',s=>one(s,"status.textContent='모델 준비 중'",`status.textContent='모델 준비 중';
+  if(!beta)await patch('v17/elite-dossier-viewer.js',s=>one(s,"status.textContent='모델 준비 중'",`status.textContent='모델 준비 중';
       if(id.startsWith('M')){
         const u=unitById(id);
         stage.querySelector('.eliteModelFallback').remove();

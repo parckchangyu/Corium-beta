@@ -2,7 +2,7 @@
 import {crewEntries,poseCrew,crewReaction} from './crew-motion.js';
 import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js';
 import {loadMercerArt} from './mercer-glb-v1314.js';
-import {createUnitArt} from './unit-art-v1313.js';
+import {createUnitArt} from './unit-art-v1313.js?v=1401';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
 import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js';
@@ -27,8 +27,18 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  const base=v4?createUnitArt(T,catalog):await loadMercerArt(T,catalog,root);
  const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
  const crews=crewEntries(manifest,catalog);
- for(const m of [...manifest.models,...crews]){
-   if((!crews.includes(m)&&(!safeId(m.id)||!known.has(m.id)))||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
+ const royal=manifest.monarch||[],royalUnits=catalog.monarch||[];
+ if(royal.length||(v4&&royalUnits.length)){
+   if(!v4||royal.length!==20||royalUnits.length!==20||
+      new Set([...manifest.models,...crews,...royal].map(m=>m.sha256)).size!==83)throw Error('Incomplete Monarch models');
+   for(let i=0;i<20;i++){
+     const id='M'+String(i+1).padStart(2,'0'),u=royalUnits[i],m=royal[i];
+     if(u.id!==id||u.faction!=='monarch'||m.id!==id||m.provider!=='Higgsfield'||m.bones!==15)throw Error('Invalid Monarch ID '+id);
+     oldInfo.set(id,{...u,revision:catalog.revision,signature:m.sha256.slice(0,16),triangles:m.triangles});
+   }
+ }
+ for(const m of [...manifest.models,...crews,...royal]){
+   if((!crews.includes(m)&&!royal.includes(m)&&(!safeId(m.id)||!known.has(m.id)))||entries.has(m.id)||m.file!=='elites/'+m.id+'.glb'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(m.height)||!CLIPS.every(n=>m.clips.includes(n)))throw Error('Elite entry '+m.id);
    if(v4&&(m.style!==manifest.style||m.bones!==15))throw Error('Mismatched V4 model '+m.id);
    entries.set(m.id,m);
  }
@@ -63,7 +73,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
    return rec.promise;
  }
- function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:'artlist-'+manifest.style,anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
+ function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:(m.provider==='Higgsfield'?'higgsfield-':'artlist-')+manifest.style,anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
  function promote(row,id,rec){
    if(ended||row._retired||!rec?.asset||row.external)return;
    const scene=cloneSkeleton(rec.asset.scene),head=scene.getObjectByName(entries.get(id).headBone);
@@ -140,5 +150,5 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    for(const id of ids||[])if(entries.has(id)&&!records.has(id))warmQueue.add(id);
    drainWarm();
  }
- return {...base,instantiate,animate,pose,disposeRow,dispose,info,prefetch,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
+ return {...base,hasModel:id=>entries.has(id),instantiate,animate,pose,disposeRow,dispose,info,prefetch,whenReady:request,externalEntries:()=>[...entries.values()],externalStatus:()=>Object.fromEntries([...entries].map(([id])=>[id,{status:records.get(id)?.status??'unloaded',error:records.get(id)?.error??null}]))};
 }

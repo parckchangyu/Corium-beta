@@ -53,6 +53,7 @@ export async function integrate(read,write,local){
     return one(s,"restore=origin;showMenu('stages');preview(n,origin)","restore=origin;arenaOpen=false;showMenu('stages');preview(n,origin,u.faction)");
   });
   await update('v17/shell',async s=>{
+    s=one(s,'  bindSettings();','  bindSettings();\n  globalThis.betaSessionRow?.();');
     s=span(s,'function launchCampaign(){','function deckScreen(){',await local('operations.js'));
     s=one(s,"  updateCreditReadout();\n  const musicButton",`  showLevel();
   updateCreditReadout();

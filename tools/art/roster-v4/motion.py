@@ -53,14 +53,15 @@ try:
         pg.goto(f'http://127.0.0.1:{server.server_port}/{preview.name}')
         pg.wait_for_function("window.ready===true",timeout=30000)
         result=pg.evaluate('testAll()')
-        assert len(result)==63,len(result)
         manifest=json.loads((root/'assets/three/elite-glb-manifest.json').read_text())
+        expect=63+len(manifest.get('monarch',[]))
+        assert len(result)==expect and expect in (63,83),len(result)
         crew_states='idle walk mine haul attack hit heal mine'
         if len(manifest.get('troopers',[]))==3:crew_states+=' death'
         for id,states in result.items():
             required=crew_states if id.startswith('T-') else 'idle walk guard attack critical hit heal deploy cast skill dodge death retreat'
             assert states==required.split(),(id,states)
-        print(f'Verified 60 x 13 elite poses, 3 x {len(crew_states.split())} crew samples',flush=True)
+        print(f'Verified {expect-3} x 13 elite poses, 3 x {len(crew_states.split())} crew samples',flush=True)
         (out/'observations.json').write_text(json.dumps(result,indent=2))
         film='--film' in sys.argv
         if film:

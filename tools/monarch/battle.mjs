@@ -68,7 +68,7 @@ export async function play(input,out){
 }
 export async function seasonBeta(out){
   const meta=JSON.parse(await readFile(join(out,'three-build.json')));
-  if(meta.version!==version||meta.renderer!=='three')throw Error('Expected the 1.400 Three BETA');
+  if(![version,'1.401'].includes(meta.version)||meta.renderer!=='three')throw Error('Expected the 1.400 Three BETA');
   await installBooks(out,meta,true);
   await installBattle(out,true);
 }
@@ -81,7 +81,7 @@ async function installBattle(out,beta){
   // The BETA portal owns saves, campaign unlocks and per-faction starters.
   for(const [path,fn] of Object.entries(playFiles)){
     if(beta&&[season,rewards,rewardUI,expedition,commander].includes(fn))continue;
-    await patch('territos/'+path,fn);
+    await patch('territos/'+path,beta&&fn===render?src=>render(src,true):fn);
   }
   // The lab reads captains.js before it imports any faction modules. Emit
   // exactly the same roster for the lab, the browser and the skill catalog.
@@ -113,15 +113,15 @@ async function installBattle(out,beta){
   }
   await patch('territos/v16/portraits.js',s=>one(s,'return crest(id)||portraits.get(id)','return portraits.get(id)'));
   await patch('territos/v17/shell.js',s=>one(s,'=>crest(u.id)||tokenBase+',"=>u.faction==='monarch'?(back?crest(u.id):PortraitArt.url(u.id)):tokenBase+"));
-  await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,"if(id.startsWith('M')){","if(id.startsWith('M')){status.textContent='2D 원화 · 3D 변환 대기';"));
+  if(!beta)await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,"if(id.startsWith('M')){","if(id.startsWith('M')){status.textContent='2D 원화 · 3D 변환 대기';"));
   if(beta){
-    await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,'v1.400 · 검토안','모나크 · 왕실 기계 기사단').replace('2D 원화 · 3D 변환 대기','기체 원화'));
     await patch('territos/v17/shell.js',s=>one(s,'세 세력의 캐리어','네 세력의 캐리어'));
     await patch('index.html',s=>one(s,'.knightReview img{height:48%', '.knightReview img{height:62%;border-radius:6px'));
     // Preserve the original GLB signatures while reflecting the 1.400 balance in the asset metadata.
     let unitArtHash;
     await patch('assets/three/unit-art-v1313.json',s=>{
       const data=JSON.parse(s);
+      data.monarch=units.filter(u=>u.faction==='monarch').map(({id,name,role,attack_type,faction})=>({id,name,role,attack_type,faction}));
       for(const d of data.units){
         const u=units.find(u=>u.id===d.id);
         // The v1.313 fallback derives its dimensions from historical class,
@@ -135,7 +135,7 @@ async function installBattle(out,beta){
       return next;
     });
     await patch('three-build.json',s=>JSON.stringify({...JSON.parse(s),playableRoster:units.length,
-      balanceRevision:revision,unitArtHash,monarchArt:'2D',activeSkills:23,passiveSkills:24},null,2)+'\n');
+      balanceRevision:revision,unitArtHash,monarchArt:'3D',activeSkills:23,passiveSkills:24},null,2)+'\n');
     if(process.env.GITHUB_SHA)await patch('beta-build.json',s=>JSON.stringify({...JSON.parse(s),balance:revision})+'\n');
     return;
   }

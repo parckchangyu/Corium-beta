@@ -644,11 +644,18 @@ export function createUnitArt(T,catalog){
     cache.set(id,model);return model;
   }
   function instantiate(id,side=0){
-    const a=asset(id),u=a.u,P=palette(u),g=new T.Group(),body=new T.Group(),head=new T.Group(),limbs=[];
+    const external=catalog.monarch?.find(unit=>unit.id===id);
+    const a=external?{u:external,trooper:false,scale:[1,1,1],weapon:external.role}:asset(id);
+    const u=a.u,g=new T.Group(),body=new T.Group(),head=new T.Group(),limbs=[];
+    if(external){
+      g.name=id+' / '+u.name;g.add(body);
+      g.userData.unitArt={id,revision:catalog.revision};
+    }else{
     g.name=id+' / '+u.name;g.userData.unitArt={id,revision:catalog.revision,signature:a.signature,weapon:a.weapon,gear:u.design.gear,triangles:a.triangles,sculpt:a.sculpt||null};g.add(body);
     const mesh=j=>new T.Mesh(a.parts[j].g,mat);body.add(mesh(0));head.position.set(0,a.neckY,0);head.add(mesh(1));body.add(head);
     for(let j=0;j<2;j++){const arm=new T.Group(),leg=new T.Group();arm.position.set(...a.origins[j].arm);leg.position.set(...a.origins[j].leg);arm.add(mesh(2+j));leg.add(mesh(4+j));body.add(arm,leg);limbs.push({arm,leg,s:j===0?-1:1});}
     body.scale.y=a.scale[1];
+    }
     const cg=new T.Mesh(gem(),new T.MeshBasicMaterial({color:0xb879ef,toneMapped:false}));cg.position.set(0,.60,-.25);cg.scale.set(.091,.127,.091);cg.visible=false;cg.userData.ownMaterial=true;body.add(cg);
     const outline=new T.Mesh(torus(),new T.MeshBasicMaterial({color:side?0xff9178:0x7ce6ef,transparent:true,opacity:.72,depthWrite:false,toneMapped:false}));outline.rotation.x=Math.PI/2;outline.position.y=.016;outline.scale.set(.205,.205,.060);outline.userData.ownMaterial=true;g.add(outline);
     const scale=a.trooper?.61:.96;g.scale.setScalar(scale);

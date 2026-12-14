@@ -22,7 +22,7 @@ const root=new URL('./assets/three/',location.href);
 const data=await fetch(new URL('unit-art-v1313.json',root)).then(r=>r.json());
 const art=await loadEliteArt(T,data,root);
 const entries=art.externalEntries();
-const remastered=entries.length===63&&entries.every(e=>e.style==='miniature-5');
+const remastered=[63,83].includes(entries.length)&&entries.every(e=>e.style==='miniature-5');
 if(remastered)document.querySelector('footer span').textContent='시즌 1　 /　5등신 리뉴얼　·　베타 적용 전 검수용';
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,preserveDrawingBuffer:true});
 renderer.setSize(504,169,false);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;

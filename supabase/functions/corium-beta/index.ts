@@ -42,9 +42,15 @@ function observation(b){
   return {id:b.id,build:b.build,stage:b.stage,round:b.round,seq:b.seq,status:b.status,faction:b.faction,
     enemy:b.enemy,consent,summary,...(consent&&validX(b.sample)?{sample:b.sample}:{})};
 }
+// Only the Auth admin API writes app_metadata. Never infer consent from
+// user-editable metadata, an existing session or a previous browser flag.
+const agreement='battle-ai-v1';
+const receipt=()=>({version:agreement,accepted_at:new Date().toISOString()});
+const accepted=user=>user.app_metadata?.corium_beta_ai?.version===agreement;
 async function action(b,req){
   const op=b.op;
   if(op==='signup'||op==='login'){
+    if(op==='signup')ensure(b.agreement===agreement,'agreement');
     const name=String(b.name||'').trim().toLowerCase();
     ensure(/^[a-z0-9_]{3,20}$/.test(name)&&typeof b.password==='string'&&b.password.length>=8&&enc.encode(b.password).length<=72,'credentials');
     const ip=(req.headers.get('x-forwarded-for')||'local').split(',')[0];
@@ -54,7 +60,7 @@ async function action(b,req){
     ensure(row&&(op==='signup'?!row.user_id:row.user_id),'auth',401);
     const credentials={email:row.alias,password:b.password};
     if(op==='signup'){
-      const u=await upstream('/auth/v1/admin/users',{...credentials,email_confirm:true});
+      const u=await upstream('/auth/v1/admin/users',{...credentials,email_confirm:true,app_metadata:{corium_beta_ai:receipt()}});
       ensure(await rpc('corium_bind_login',{p_user_id:u.id,p_login_id:name,p_alias:row.alias}),'auth',401);
     }
     const t=await auth('token?grant_type=password',credentials);
@@ -73,10 +79,24 @@ async function action(b,req){
   const [account]=await db('player_login_ids?user_id=eq.'+id+'&select=login_id');
   ensure(account,'auth',401);
   if(op==='logout'){await auth('logout?scope=local',{},token);return {ok:true}}
-  if(op==='account'){
-    const [save]=await db('beta_campaign_saves?player=eq.'+id+'&select=revision,progress');
-    return {id,name:account.login_id,revision:save?.revision||0,progress:save?.progress||null};
+  if(op==='agree'){
+    ensure(b.account===id&&b.agreement===agreement,'agreement');
+    if(!accepted(user)){
+      await gate('agree:'+id,6,60);
+      const updated=await upstream('/auth/v1/admin/users/'+id,{app_metadata:{corium_beta_ai:receipt()}},'PUT');
+      ensure(accepted(updated),'agreement',503);
+    }
+    return {ok:true};
   }
+  if(op==='account'){
+    if(!accepted(user))return {id,name:account.login_id,learningAccepted:false};
+    const [save]=await db('beta_campaign_saves?player=eq.'+id+'&select=revision,progress');
+    return {id,name:account.login_id,learningAccepted:true,revision:save?.revision||0,progress:save?.progress||null};
+  }
+  if(op==='erase'){
+    await db('beta_observations?player=eq.'+id,null,'DELETE');return {ok:true};
+  }
+  ensure(accepted(user),'agreement',403);
   if(op==='save'){
     await gate('save:'+id,90,60);
     ensure(b.account===id&&safeInt(b.revision,2147483646)&&b.progress&&typeof b.progress==='object'&&!Array.isArray(b.progress));
@@ -91,11 +111,9 @@ async function action(b,req){
   }
   if(op==='report'){
     ensure(b.account===id&&JSON.stringify(b).length<=3500);
+    ensure(b.consent===true,'agreement',403);
     await gate('report:'+id,90,60);
     return {stored:await rpc('beta_ingest',{p:id,r:observation(b)})};
-  }
-  if(op==='erase'){
-    await db('beta_observations?player=eq.'+id,null,'DELETE');return {ok:true};
   }
   async function policy(zone){
     const [studies,recent]=await Promise.all([
