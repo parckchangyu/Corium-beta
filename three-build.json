@@ -1,7 +1,7 @@
 {
-  "source": "d16bd86c00dc7baac80811f9207b67985b974f8e",
+  "source": "a90893895c70f9a5f5e75ae78d8066e2e5b84031",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.412",
+  "version": "1.413",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -191,12 +191,13 @@
     "bones": 6,
     "texture": 1024
   },
-  "carrierArtRevision": "carrier-union-glb-v1 + carrier-v1308 fallbacks",
+  "ultimateSkills": 4,
+  "carrierArtRevision": "fleet-v1413 + carrier-v1308 fallbacks",
   "carrierDesigns": {
-    "monarch": "royal sky fortress",
+    "monarch": "Trojan orbital carrier",
     "union": "Union assault dropship",
-    "astra": "biotech timber arcship",
-    "black_comet": "asymmetric gravity-forge citadel"
+    "astra": "antlered wooden ark",
+    "black_comet": "salvaged steampunk pirate ship"
   },
   "carrierKeyColors": {
     "monarch": "#e3cea0",
@@ -230,7 +231,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "1943fb343f907bc5aa3f61b947028fb3ac96c75717f756fb4e787b5c8fb3e833",
+    "manifestHash": "e7008c36b2712526837917ae5bb7459111a02b4f25294fb3037716512f5aa6d9",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",
@@ -241,5 +242,9 @@
     ],
     "unchangedModels": 60
   },
-  "eliteIdentityManifestHash": "cb84a11ceeb1f4a246baf63337c6ed627a03f065929aa2c3bb8a08d13e9137c5"
+  "eliteIdentityManifestHash": "9cf3a95fddfc304d72d0d2772aeb3964dc94dc10601c9f8ec35397c596175f8a",
+  "dotPixels": {
+    "portraits": 64,
+    "tokens": 112
+  }
 }

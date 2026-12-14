@@ -39,7 +39,7 @@ swap:'<path d="M3 8h16l-4-4m6 12H5l4 4"/>',
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
-const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back:u.id+'.webp?v=1406');
+const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back+'?v=1413':u.id+'.webp?v=1413');
 
 const pane=$('menuPanel');
 function toggleAudio(){mute=!mute;sound=!mute;save();syncSoundPreference();renderMenu()}
@@ -248,7 +248,7 @@ function deckScreen(){
     i===0?`<div class="vacantSeat vacantCaptain">${icon('crown')} 캡틴</div>`:'<div class="vacantSeat">빈 탑승석</div>');
   pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>덱 빌딩</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
   <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>스쿼드</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-label="${squadNames[n-1]} 스쿼드" title="${squadNames[n-1]}" aria-pressed="${activePreset===n}">${squadCodes[n-1]}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
-  ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트</h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
+  ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name} · 10R</small></h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
   <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
   pane.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>selectPreset(+b.dataset.p));

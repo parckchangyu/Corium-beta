@@ -195,7 +195,7 @@ const TerritosWorld = (() => {
   function returnToken(g,e,u,now){
     const age=now-u.boardAt-.62;if(age<0||age>.39||u.side||e.reduced)return;
     let im=returnedTokens.get(u.id);
-    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1406';returnedTokens.set(u.id,im)}
+    if(!im){im=new Image();im.src='./territos/v17/tokens/'+u.id+'.webp?v=1413';returnedTokens.set(u.id,im)}
     if(!im.complete||!im.naturalWidth)return;
     const slot=$('tags').querySelector('[data-deploy="'+u.id+'"]'),fallback=$('left').querySelector('button:not(.filled)')||$('left');
     const target=(drawer&&slot?slot:fallback).getBoundingClientRect(),canvas=g.canvas.getBoundingClientRect();
@@ -945,6 +945,7 @@ const TerritosWorld = (() => {
       deliveryArt(g,e,presentation?.deliveryCues??current.deliveryCues,time);
       for(const object of objects)object.drawOverlay?.();
       commandMarks(g,e,current,time);
+      if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);
       for(const [unit,hit] of current.damageCues||[]){
         const age=Math.max(0,time-hit.at);if(age>=.58)continue;
         const pos=targetAlive(unit)?CombatArt.position(unit,time):hit;

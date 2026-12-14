@@ -2,7 +2,7 @@ const SkillBook=(()=>{
   const filters={kind:'passive',category:'',query:'',faction:'',role:'',effect:''};
   let selected=null,listScroll=0,returnTo=null,sourceUnit=null,showAll=false;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const data=()=>SkillCatalog.entries();
+  const data=()=>[...SkillCatalog.entries(),...SkillCatalog.ultimates()];
   const key=s=>s.kind+'/'+s.id;
   const get=id=>data().find(s=>key(s)===id);
   const own=u=>usableRoster(u.faction).includes(u.id);
@@ -45,14 +45,14 @@ const SkillBook=(()=>{
     const caster=s.holders.find(u=>u.id===sourceUnit)||(!showAll&&matching.length<s.holders.length?matching[0]:null);
     const toggle=matching.length<s.holders.length?`<button class="holderToggle" type="button" id="holderToggle">${showAll?'검색 조건만':'전체 '+s.holders.length+'명'}</button>`:'';
 
-    pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span></div>
-      <section class="bookDetail"><article><small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
+    pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span></div>
+      <section class="bookDetail" data-skill-type="${s.kind}"><article><small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
       <p>${esc(s.description)}</p><dl>${SkillCatalog.facts(s).map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
       ${s.kind==='active'&&s.effect?`<p class="ruleNote">${['액션 중 직접 사용하면 즉시 발동',SkillCatalog.conditions[s.effect],s.target!=='self'?'시야를 막는 장애물 너머로 지정할 수 없습니다':'',s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서는 공격 시전이 제한됩니다':''].filter(Boolean).join(' · ')}</p>`:''}
       ${s.tactic?`<p class="skillHint"><b>전술</b> ${esc(s.tactic)}</p>`:''}</article>
       <section class="demoBox" aria-label="스킬 시연"><iframe id="skillFrame" title="${esc(s.name)} 시연 전장"></iframe>
       <output id="demoRead" aria-live="off">전장을 준비하는 중</output></section></section>
-      <h3 class="subhead">사용 가능 엘리트 <small>${holders.length}</small> ${toggle}</h3><div class="bookHolders">${holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
+      <h3 class="subhead">${s.kind==='ultimate'?'캡틴 지정 시 사용 가능':'사용 가능 엘리트'} <small>${holders.length}</small> ${toggle}</h3><div class="bookHolders">${holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
       ${s.history.length?`<details><summary>변경 이력</summary>${s.history.map(h=>`<p>${esc(h.version)}　${esc(h.text)}</p>`).join('')}</details>`:''}`;
     $('bookBack').onclick=listBack;
     if(toggle)$('holderToggle').onclick=()=>{const top=pane.scrollTop;showAll=!showAll;detail(s);pane.scrollTop=top};
@@ -63,6 +63,7 @@ const SkillBook=(()=>{
     mountDemo(s,caster);
   }
   function mountDemo(s,caster){
+    globalThis.CoriumThree?.release(c);
     const frame=$('skillFrame'),read=$('demoRead');
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
     const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|three-renderer|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
@@ -87,7 +88,7 @@ const SkillBook=(()=>{
     const units=SkillCatalog.publicUnits();
     const select=(name,label,options)=>`<select data-filter="${name}" aria-label="${label}"><option value="">전체 ${label}</option>${options.map(([k,v])=>`<option value="${esc(k)}"${filters[name]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
     pane.innerHTML=`<div class="sectionCode">FIELD MANUAL</div><header class="pageHeading"><h2>스킬</h2><small id="skillTotal"></small></header>
-      <div class="bookTabs">${[['passive','패시브'],['active','액티브']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
+      <div class="bookTabs">${[['passive','패시브'],['active','액티브'],['ultimate','필살기']].map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===filters.kind}">${v}</button>`).join('')}</div>
       <div class="bookFilters"><input id="skillSearch" type="search" placeholder="스킬 · 효과 · 엘리트 검색" aria-label="스킬 검색" value="${esc(filters.query)}">
       ${select('category','분류',SkillCatalog.categories[filters.kind].map(v=>[v,v]))}
       ${select('faction','세력',reviewFactions().filter(f=>units.some(u=>u.faction===f.id)).sort(SkillCatalog.factionOrder).map(f=>[f.id,f.n]))}

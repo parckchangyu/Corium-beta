@@ -32,6 +32,20 @@
       "physicalIPhoneQA": "pending"
     },
     {
+      "id": "astra",
+      "file": "carriers/astra.glb",
+      "bytes": 859392,
+      "triangles": 17604,
+      "sha256": "4a8d988e830f2f57132ac05af5a4a39df0c780ff5751106b0b4332c047672482",
+      "sourceFront": "-Z",
+      "yaw": 3.141592653589793,
+      "length": 3.02,
+      "source": "Artlist concept, Higgsfield Tripo H3.1, mobile PBR textures",
+      "sourceSha256": "4ab99d140d29917994ceb8d2561756169631eff09644d5e4c571f8dc84952f8f",
+      "scope": "beta",
+      "physicalIPhoneQA": "pending"
+    },
+    {
       "id": "monarch",
       "file": "carriers/monarch.glb",
       "bytes": 921408,

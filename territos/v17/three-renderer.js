@@ -39,7 +39,7 @@ globalThis.CoriumThree=(()=>{
       ({makeSquire,poseSquire,workSquire}=await import(new URL('monarch-squire.js?v=1412',root).href));
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?v=1411',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?v=1413',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
@@ -1672,7 +1672,7 @@ globalThis.CoriumThree=(()=>{
         if(current.squadIds?.[u.side]?.[0]===u.id)icons.push({kind:'crown',color:'#ffce6c'});
         if(current.phase==='command'&&u.side===0){
           const ordered=typeof hasFieldOrder==='function'&&hasFieldOrder(u);
-          icons.push({kind:'command',text:u.order?.kind==='guard'?'⛨':ordered?'✓':'!',color:ordered?'#9bf2cf':'#ffbd66'});
+          icons.push({kind:'command',text:ordered?'✓':'!',color:ordered?'#9bf2cf':'#ffbd66'});
         }
         if(u.suppressedRound!=null&&u.suppressedRound>=current.round)icons.push({kind:'suppressed',text:'↓',color:'#f6ac64'});
       }

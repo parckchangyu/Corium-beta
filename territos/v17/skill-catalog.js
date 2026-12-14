@@ -2,7 +2,7 @@
 const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
-  const categories={passive:['세력','병과','개인'],active:['공통','세력 전용']};
+  const categories={passive:['세력','병과','개인'],active:['공통','세력 전용'],ultimate:['캡틴']};
   const factions=['union','black_comet','astra','monarch'],roles=['수호','돌격','화력','제어','지원'];
   const rank=(values,key)=>{const i=values.indexOf(key);return i<0?values.length:i};
   const factionOrder=(a,b)=>rank(factions,a.id)-rank(factions,b.id);
@@ -12,7 +12,7 @@ const SkillCatalog=(()=>{
     const order=categories[a.kind];
     const group=rank(order,a.category)-rank(order,b.category);
     if(group)return group;
-    if(a.category==='세력'||a.category==='세력 전용')
+    if(a.kind==='ultimate'||a.category==='세력'||a.category==='세력 전용')
       return rank(factions,a.factionId)-rank(factions,b.factionId)||compare(a,b);
     if(a.category==='병과')return roleOrder(a.role,b.role)||compare(a,b);
     if(a.category==='공통')return Number(b.id==='C09')-Number(a.id==='C09')||compare(a,b);
@@ -69,7 +69,7 @@ const SkillCatalog=(()=>{
     const factions=reviewFactions(),units=publicUnits();
     const shipped=globalThis.CORIUM_RELEASE?.economy||{},roles={...defaultTrooperEconomy().rolePassives,...shipped.rolePassives};
     const result=[];
-    for(const kind of Object.keys(categories)){
+    for(const kind of ['passive','active']){
       const owners=new Map();
       for(const u of units)for(const s of (kind==='active'?FieldAbilities.activeList:FieldAbilities.list)(u)){
         if(!owners.has(s.id))owners.set(s.id,[]);owners.get(s.id).push(u);
@@ -115,7 +115,23 @@ const SkillCatalog=(()=>{
       return holders.length>0||(!s.holders.length&&bySkill&&(!faction||s.factionId===faction)&&(!role||s.role===role));
     }).sort(bookOrder);
   }
+  function ultimates(){
+    const units=publicUnits();
+    const meta={
+      union:['STEEL WING','공격','폭격까지 2초가 걸립니다. 적의 이동 경로를 읽고 아군을 먼저 빼세요.'],
+      black_comet:['CAN OPENER','제어','상대가 승리에 필요한 코리움을 모으기 직전에 사용하세요.'],
+      astra:['REVOCA OMNER','이동 제어','적이 전진한 틈에 귀환시켜 광산을 확보하세요.'],
+      monarch:['M00.EXE','강화','발동한 라운드부터 시간이 흐릅니다. 전선에 도착한 뒤 사용하세요.']
+    };
+    return factions.map(factionId=>{
+      const s=CaptainOrders.specials[factionId],[english,tags,tactic]=meta[factionId];
+      return {kind:'ultimate',id:factionId,category:'캡틴',template:'captain',factionId,
+        name:s.name,description:s.text,icon:'crown',english,tags:tags.split(' '),tactic,
+        holders:units.filter(u=>u.faction===factionId),history:[]};
+    }).filter(s=>s.holders.length);
+  }
   function facts(s){
+    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · 10라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];
     if(s.kind==='passive')return [];
     const list=[['대상',targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
     if(s.radius)list.push(['효과 반경',s.radius+'칸']);
@@ -126,5 +142,5 @@ const SkillCatalog=(()=>{
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
     return list;
   }
-  return {categories,entries,unitSkills,factionOrder,roleOrder,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
+  return {categories,entries,ultimates,unitSkills,factionOrder,roleOrder,filter,facts,conditions,publicUnits,searchUnits,matchingHolders};
 })();

@@ -3,6 +3,7 @@ import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 const designs={
  union:['Union assault dropship','UNION / ASSAULT CARRIER','#59cce9'],
  black_comet:['Salvaged steampunk pirate ship','BLACK COMET / IRON MAW','#e97e70'],
+ astra:['Antlered wooden ark','ASTRA / LIVING ARK','#8ce6ac'],
  monarch:['Trojan horse orbital carrier','MONARCH / TROJAN CARRIER','#ffc05c']
 };
 export async function loadCarriers(T,root){
