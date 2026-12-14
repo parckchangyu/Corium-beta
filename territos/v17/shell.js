@@ -118,6 +118,7 @@ function stageScreen(){
   const chapters=Expedition.season().chapters;
   const district=chapters.find(c=>c.missions.some(m=>m.id===stage))||chapters[0];
   const zone=district.zone;
+  $('main').dataset.region=zone.terrain;
   pane.innerHTML=`${Expedition.playModes()}<div class="sectionCode">${zone.latin}</div><div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기"><span>${icon('crate')} ◇${CampaignRewards.reward(stage)[profileData.rewardBook.first['s1/'+stage]?'repeat':'first']}</span></button></div>
   <p class="missionGoal">코리움 ${CFG.goal.toLocaleString('ko-KR')} 선점 또는 적 캐리어 격침</p>
   <p class="storySmall">${zone.rule}</p>
