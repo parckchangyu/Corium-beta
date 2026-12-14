@@ -62,3 +62,19 @@
   #app #modal.open.carrierDock{left:50%}
   #app:has(#modal.open.carrierDock) #readyBtn{visibility:hidden}
 }
+
+/* Keep round readiness and per-unit confirmation on distinct touch targets. */
+@media(max-width:890px){
+  #app #modal.open.eliteDock{gap:3px;left:calc(50% - 46px);max-width:calc(100% - 132px)}
+  #app .eliteDock .commandActions{gap:2px}
+  #app .eliteDock .commandActions button{padding-inline:4px;font-size:11px}
+  #app .eliteDock [data-skills]{white-space:nowrap}
+}
+@media(max-width:735px){
+  #app #modal.open.eliteDock{left:50%;max-width:calc(100% - 20px)}
+  #app:has(#modal.open.eliteDock) #readyBtn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}
+}
+@media(max-width:610px){
+  #app .eliteDock .commandActions button{padding-inline:2px}
+  #app .eliteDock .commandName{max-width:70px;margin-right:1px}
+}
