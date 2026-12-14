@@ -83,8 +83,9 @@ export async function integrate(read,write,local){
   });
   await update('v17/expedition',async s=>{
     s=span(s,'  // Growth costs,','  const opt=',`  const growthAdapter={get:growth,status:u=>EliteGrowth.status(profileData,u.id)};`);
-    s=span(s,'<button type="button" id="sheetGrow"','<button type="button" id="sheetInfo"','');
-    s=span(s,'<p id="growState"','<dialog class="eliteInfoDialog"','');
+    s=span(s,'<div class="eliteDossierActions expActions">','<dialog class="eliteInfoDialog"','');
+    s=one(s,'</span></div><div class="eliteHeaderNumbers">',
+      `</span><button type="button" id="sheetInfo" aria-haspopup="dialog" aria-label="\${u.name} 정보" title="정보">\${icon('info')}</button></div><div class="eliteHeaderNumbers">`);
     s=one(s,'  function elites(){',await local('growth-ui.js')+'\n  function elites(){');
     s=one(s,'레벨 <b>${g.level}<small>/${g.maxLevel}</small></b>', '레벨 <b id="eliteLevel">${g.level}<small>/${g.maxLevel}</small></b>${growthButton(u,g)}');
     s=one(s,'<b>0 조각</b>','<b>${fragmentText(g)}</b>');

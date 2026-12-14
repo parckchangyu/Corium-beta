@@ -1,5 +1,6 @@
 // The battle and the study worker must share the same rules. Install them
 // before the worker is assembled and leave the frozen legacy client intact.
+import {installVolley} from './volley.mjs';
 export async function installCaptain(read,write,local){
   let s;
   const one=(a,b)=>{
@@ -18,6 +19,7 @@ export async function installCaptain(read,write,local){
     await write('territos/'+path,s+(script?'\n;\n'+await local(script):''));
   };
   await patch('battle-v15.js',()=>{
+    installVolley({one,span,after});
     after('state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];','CaptainOrders.init();');
     after('cp.isSquadCaptain=state.squadIds[side][0]===id;','CaptainOrders.deployed(cp);');
     span('function deployCost(side,id){','function recallRemaining(cp)', 'function deployCost(side,id){return unitById(id).cost}\n');
@@ -46,7 +48,7 @@ export async function installCaptain(read,write,local){
     // and cargo paths without triggering on-hit passives or friendly rewards.
     one('||baseImmune(target)||target.fell','||(!hit.steelwing&&baseImmune(target))||target.fell');
     before('    if(target.id&&berthProtection(target))hit.damage', '    if(hit.steelwing){group.push(hit);continue}\n');
-    one('}else{damageTrooper(target,damage);dead=target.hp===0}', '}else{if(group.some(h=>h.steelwing))target.hp=0;else damageTrooper(target,damage);dead=target.hp===0}');
+    one('}else{damageTrooper(target,damage);dead=target.hp===0}', '}else{if(group.some(h=>h.steelwing))target.hp=Math.max(0,target.hp-damage);else damageTrooper(target,damage);dead=target.hp===0}');
     one('if(hit.source.id)hit.source.damageDealt','if(hit.source.id&&hit.source.side!==target.side)hit.source.damageDealt');
     one('if(lost>0){RolePassives.confirmed','if(lost>0&&!hit.steelwing){RolePassives.confirmed');
     one('if(source.id&&target.id)source.eliteKills','if(source.id&&target.id&&source.side!==target.side)source.eliteKills');
@@ -73,16 +75,36 @@ export async function installCaptain(read,write,local){
 
   await patch('factions/actives.js',()=>after('row(s).healing+=n;if(n){t.healedAt=state.elapsed;',
     "if(typeof DeploymentHUD!=='undefined')DeploymentHUD.heal(t,n);"));
-  await patch('factions/abilities.js',()=>after('metric(type,u,amount);',
-    "\n    if(typeof DeploymentHUD!=='undefined'&&['aid','medic','root','resonance'].includes(type))DeploymentHUD.heal(from,amount);"));
+  await patch('factions/abilities.js',()=>{
+    // The skill must move the caster itself, never the ally in a swap or
+    // a unit moved passively by knockback, a pull, or a normal route.
+    one('    s.apply(unit,target,hits);',`    const startCell=cellKey(unit);
+    s.apply(unit,target,hits);
+    if(cellKey(unit)!==startCell&&['dash','evade','swap','breakthrough'].includes(s.effect))
+      followAfterSkill(unit);`);
+    after('metric(type,u,amount);',
+    "\n    if(typeof DeploymentHUD!=='undefined'&&['aid','medic','root','resonance'].includes(type))DeploymentHUD.heal(from,amount);");
+  });
   const roster=await local('deployment-hud.js');
-  await patch('v17/tactics.js',()=>{
+  await patch('v17/expedition.js',()=>{
     // Format visible prose only, preserving decimal points, IDs and abbreviations.
     s+=String.raw`
 function descriptionLines(value){
-  return String(value??'').replace(/([가-힣0-9%)’])\.(?=\s|$)\s*/g,'$1\n').trimEnd();
+  return String(value??'').replace(/([가-힣0-9%)’”]|%p|M00\.EXE)\.(?=[’”"']?(?:\s|$|<br\b))([’”"']?)\s*/g,'$1$2\n').trimEnd();
 }
 `;
+  });
+  await patch('v17/tactics.js',()=>{
+    // Keep capacity, yield and congestion in the accessible name and the manual.
+    span('  const routeButtons=routes.map(', "    ['전투','채굴','수용량'].map((name,i)=>`<button data-up",`  const routeButtons=routes.map((v,i)=>
+    \`<button data-mine="\${i}" aria-pressed="\${v}"><b>\${i+1}</b><small data-assigned></small></button>\`).join('');
+  const tools=ops?recruit+'<div class="mineRoutes">'+routeButtons+'</div><button data-hand>손패</button>':
+`);
+    span("  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew>",
+      "  for(const button of modal.querySelectorAll('[data-carrier-page]'))",
+      "  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small>');\n");
+    one("assigned[i]+'기/'+load.capacity+'칸 · +'+coriumMineYield(i)","assigned[i]+'기'");
+    one("TROOPER ${count} / ${cap} · LV.${1+up[2]}","트루퍼 ${count}/${cap} · Lv.${1+up[2]}");
     one("${s.description||''}","${descriptionLines(s.description)}");
     one('${p.describe(FieldAbilities.settings(u),u)}','${descriptionLines(p.describe(FieldAbilities.settings(u),u))}');
     one("effect.name+' · '+effect.detail","effect.name+' · '+descriptionLines(effect.detail)");

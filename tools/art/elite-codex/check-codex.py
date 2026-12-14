@@ -83,7 +83,8 @@ try:
    assert page.locator("#sheetSource,#sheetLore,.eliteDossier details").count()==0
    assert page.locator("#sheetBack").get_attribute("aria-label")=="뒤로 가기"
    assert page.locator(".eliteModelIdentity #sheetBack").count()==1
-   assert page.locator(".eliteDossierActions button").all_inner_texts()==["정보"]
+   assert page.locator(".eliteDossierActions").count()==0
+   assert page.locator(".eliteTitleLine #sheetInfo").get_attribute("aria-label").endswith("정보")
    expected_skills=page.evaluate("id=>SkillCatalog.entries().filter(s=>s.holders.some(u=>u.id===id)).map(s=>({key:s.kind+'/'+s.id,name:s.name,kind:s.kind}))",uid)
    buttons=page.locator("#eliteSkillLinks [data-skill-key]")
    assert buttons.count()==len(expected_skills)
@@ -101,11 +102,15 @@ try:
    layout=page.evaluate("""()=>{
      const panel=document.querySelector('#menuPanel');panel.scrollTop=0;
      const bound=panel.getBoundingClientRect(),box=sel=>document.querySelector(sel).getBoundingClientRect();
-     const rects=Object.fromEntries(['.eliteModelStage','.eliteDossierHeader','#sheetToken','.eliteQuickStats','.eliteSkillSection','.eliteDossierActions','#sheetBack'].map(sel=>{const q=box(sel);return [sel,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height}]}));
+     const rects=Object.fromEntries(['.eliteModelStage','.eliteDossierHeader','#sheetToken','.eliteQuickStats','.eliteSkillSection','.eliteDossierProgress','#sheetInfo','#sheetBack'].map(sel=>{const q=box(sel);return [sel,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height}]}));
      for(const [k,q] of Object.entries(rects))if(q.left<bound.left-2||q.right>bound.right+2||q.top<bound.top-2||q.bottom>bound.bottom+3)throw Error('Dossier clipped '+k+' '+JSON.stringify({q,bound}));
      if(rects['#sheetBack'].right>=rects['.eliteModelStage'].left)throw Error('Back button overlaps the model');
      if(rects['.eliteModelStage'].height<150||rects['.eliteModelStage'].right>rects['.eliteDossierHeader'].left+1)throw Error('Dossier model/info collision');
      if(document.querySelectorAll('.eliteQuickStats>div').length!==6)throw Error('Missing basic stats');
+     const stats=rects['.eliteQuickStats'],bar=rects['.eliteDossierProgress'],skills=rects['.eliteSkillSection'];
+     if(skills.top-stats.bottom<8||bar.left>=stats.left-1&&stats.top-bar.bottom<8)throw Error('Dossier spacing '+JSON.stringify(rects));
+     const last=box('#eliteSkillLinks button:last-child');
+     if(last.bottom>bound.bottom+3||last.right>bound.right+2)throw Error('Skill clipped');
      return rects;
    }""")
    page.locator("#sheetToken").click()
@@ -139,7 +144,7 @@ try:
    route=page.locator('#eliteInfoDialog p.supplyRoute')
    assert '›' not in route.inner_text() and route.locator('span:last-child').inner_text().strip()
    notes=page.locator("#eliteInfoDialog .eliteFieldNotes")
-   expected_notes=page.evaluate("id=>{const u=unitById(id);return [u.role,u.specialty,u.tactics,u.weakness]}",uid)
+   expected_notes=page.evaluate("id=>{const u=unitById(id);return [u.role,u.specialty,descriptionLines(u.tactics),descriptionLines(u.weakness)]}",uid)
    text=notes.inner_text()
    assert all(value and value in text for value in expected_notes),(uid,expected_notes,text)
    page.locator("#eliteInfoClose").click()

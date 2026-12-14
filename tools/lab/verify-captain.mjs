@@ -66,6 +66,90 @@ function suite(){
     assert.ok(!v.live&&!w.live&&z.live&&!t.hp&&chief.hp===0&&activeTroops(1).filter(t=>t.foreman&&inHomeBerth(t)).length===1);assert.equal(state.winner,null);
     assert.ok(!state.wings.length);assert.equal(u.eliteKills,1);
   }
+  // Play real skills during the existing five-strike clock. No mock damage.
+  function duel(range=2){
+    const [a,,b]=setup('union');
+    Object.assign(state,{phase:'action',time:0,elapsed:1,pause:false,settlingCommand:false,
+      obstacles:[],mines:[],troops:[],captains:[a,b],tacticalStats:null});
+    Object.assign(a,{x:2,y:3,rng:range,atk:100,spd:50,teamBonus:0,personalPassives:[],
+      activeSkills:['C03','C09','C08'],commands:['attack'],actionIndex:0,actionAt:0,
+      attackClosed:false,shotsFired:0});
+    Object.assign(b,{x:2+Math.min(2,range),y:3,defense:0,teamBonus:0,personalPassives:[]});
+    a.order={kind:'attack',occupied:true,originalId:b.id,originalDeployment:b.deployment,
+      to:tilePosition(b),budget:5,remaining:5};
+    function strike(){
+      const hits=[];
+      state.elapsed+=2;state.time=a.shotsFired*2;
+      advanceQueuedCommand(a,hits,[],[]);
+      settleHits(hits);
+      return hits;
+    }
+    return {a,b,strike,move:(x,y,id='C03')=>FieldAbilities.playerSkill(a.side,a,{x,y},id)};
+  }
+  assert.deepEqual(['hit','predicted','graze','evade','blocked','miss','outside'].map(k=>tacticalLabel[k]),
+    ['타격','적중','스침','회피','차단','불발','불발']);
+  for(const result of ['graze','evade']){
+    const {a,b,strike,move}=duel();
+    const first=strike()[0];assert.equal(first.result,'hit');
+    b.y=4;if(result==='evade')b.x=3;
+    const before=b.curhp;
+    strike();
+    assert.equal(a.order.result,result);assert.equal(a.order.remaining,3);
+    near(before-b.curhp,result==='evade'?0:first.damage/2);
+    const at=a.actionAt;
+    assert.ok(move(result==='evade'?3:4,3));
+    assert.equal(a.actionAt,at);assert.equal(a.shotsFired,2);assert.equal(a.order.remaining,3);
+    for(let i=3;i<=5;i++){
+      const [hit]=strike();assert.equal(hit.result,'hit');assert.equal(hit.target,b);
+      near(hit.damage,first.damage);assert.equal(a.shotsFired,i);
+    }
+    assert.equal(a.order.remaining,0);assert.notEqual(currentCommand(a),'attack');
+  }
+  {
+    const {a,b,strike,move}=duel(1);
+    b.y=4;strike();assert.equal(a.order.result,'graze');
+    assert.ok(move(2,4,'C09'));assert.equal(strike()[0].result,'hit');
+  }
+  for(const end of [[2,5],[2,3]]){
+    const {a,b,strike,move}=duel();
+    b.x=3;b.y=4;strike();assert.equal(a.order.result,'evade');
+    if(end[1]===3)assert.ok(FieldAbilities.playerSkill(0,a,a,'C08'));
+    else assert.ok(move(...end));
+    assert.equal(strike().length,0);assert.equal(a.order.result,'evade');
+    assert.equal(a.order.remaining,3);
+  }
+  {
+    const {a,b,strike,move}=duel();
+    b.y=4;strike();assert.ok(move(3,3));  // Still diagonal, even with range two.
+    assert.equal(strike()[0].result,'graze');
+    const newcomer=makeCaptain('U02',1,4,3);
+    state.captains.push(newcomer);assert.equal(resolveTile(a).target,newcomer);
+    const [hit]=strike();assert.equal(hit.protecting,newcomer);assert.equal(hit.target,b);
+  }
+  {
+    const {a,b,strike}=duel();
+    a.order.occupied=false;a.order.originalId=null;
+    assert.equal(strike()[0].result,'predicted');
+  }
+  for(const cause of ['block','range','empty']){
+    const {a,b,strike,move}=duel();
+    if(cause==='block')state.obstacles=[[3,3]];
+    if(cause==='range')b.x=5;
+    if(cause==='empty'){a.order.occupied=false;a.order.originalId=null;b.y=4}
+    strike();assert.ok(a.attackClosed);assert.equal(a.order.remaining,0);
+    assert.equal(a.feedback.text,cause==='block'?'차단':'불발');
+    assert.ok(move(2,4));assert.equal(attackCanContinue(a),false);
+  }
+  {
+    const [u,v,w,z]=setup('union');
+    state.economy.tactics.steelwing=.5;
+    cast(u,{x:3,y:4});const [a,b,c]=state.wings[0].tiles;
+    const t=activeTroops(1).find(t=>!t.foreman);
+    Object.assign(w,a,{curhp:80});Object.assign(v,b,{curhp:36});Object.assign(t,c,{hp:24});
+    w.curhp=60;state.elapsed+=2;CaptainOrders.tick();
+    near(w.curhp,30);near(v.curhp,18);near(t.hp,12);
+    assert.ok(w.live&&v.live);
+  }
   {
     const [u]=setup('black_comet');
     state.corium[1]=1003;cast(u);near(state.corium[1],753);

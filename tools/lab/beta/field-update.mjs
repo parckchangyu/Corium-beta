@@ -127,7 +127,6 @@ function produceTrooper(side){`);
       const value=FieldAbilities.stat(cp,k,sources);
       const tone=value>cp[k]?'buff':value<cp[k]?'debuff':'';
       return '<div class="statLine"><span>'+label+'</span><b class="'+tone+'" title="'+sources.map(x=>x.id).join(', ')+'">'+format(value*factor)+(factor===100?'%':'')+'</b></div>';`);
-    replace('대장 · 공격 면역 · 채굴 전담','대장 전사 시 즉시 재생산');
     replace("name:'협동',icon:'link'","name:'협동',icon:'skill-cooperation'");
     replace("name:'제압',icon:'lock'","name:'제압',icon:'skill-suppression'");
     replace('function handToken(u,index){',`function isOnboardCaptain(id){return state.commanders[0].id===id}

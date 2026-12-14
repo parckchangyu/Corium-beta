@@ -1,13 +1,16 @@
-# CORIUM Three.js BETA v1.421
+# CORIUM Three.js BETA v1.423
 
 기존 베타 주소에서 아이디로 가입하고 진행도를 저장한다. PUBLIC 변경은 없다.
 
 ## 전투 화면과 교범
 
 - 왼쪽의 아군·적군 출격 목록에서 초상을 누르면 해당 엘리트의 명령창이 열린다. 능력치와 패시브는 한 번 눌러 열고 바깥을 눌러 닫는다. 적 캐리어를 누르면 전투·채굴·수용량 강화 단계를 확인할 수 있다.
-- 스킬과 판정은 시전자, 피해와 회복은 대상 초상 옆에 표시한다. 트루퍼 전투 텍스트는 표시하지 않는다. 액션 중 머리 위에는 체력바만 두고, 광산 번호는 실제 채굴 칸에 표시한다.
+- 시전자에게는 기술명, 대상에게는 판정과 실제 체력 변화를 표시한다. 트루퍼 전투 텍스트는 표시하지 않는다. 액션 중 머리 위에는 체력바만 두고, 광산 번호는 실제 채굴 칸에 표시한다.
 - 남은 타격 횟수는 액션 중 공격 아이콘에서 확인한다. 캡틴의 특수 명령은 아이콘 안에 해금까지 남은 라운드를 표시한다.
-- 전술 교범은 26개 주제다. 탭이나 좌우 버튼을 누르거나 본문을 가로로 쓸어서 넘긴다.
+- 전술 교범은 27개 주제다. 탭이나 좌우 버튼을 누르거나 본문을 가로로 쓸어서 넘긴다.
+
+- 스침과 회피 뒤 공격자가 직접 이동기를 써서 원래 적과 상하좌우 한 칸 거리에 도착하면 남은 횟수만 타격한다. 차단과 불발은 해당 공격을 종료한다.
+- 스틸윙은 2초 뒤 세 칸 안의 피아에게 폭격 시점 현재 체력의 100%를 적용한다. 비율은 배포 데이터의 `economy.tactics.steelwing`에서 결정한다.
 
 ## 플레이와 접근
 
@@ -92,7 +95,7 @@ node tools/lab/beta/study-snapshot.mjs "$PLAYER" ../current-study
 for split in train holdout; do
   node tools/lab/campaign-ai.mjs ../current-study "../current-$split.json" "$split" 2 combined 4
 done
-node tools/lab/beta/season-snapshot.mjs ../current-study 1.421 ../current-train.json ../current-holdout.json > ../simulation.json
+node tools/lab/beta/season-snapshot.mjs ../current-study 1.423 ../current-train.json ../current-holdout.json > ../simulation.json
 python tools/lab/check-beta-portal.py "$PLAYER" ../portal-qa
 ```
 

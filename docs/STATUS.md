@@ -1,5 +1,11 @@
 # CORIUM v1.241 개발·검증 현황
 
+## Three.js BETA v1.423 · 타격 판정과 전투 표시
+
+- [v1.422 배포](https://github.com/parckchangyu/Corium-beta/actions/runs/49417988016)의 25차 액션을 유지하고 스침·회피 이후 이동기로 이어가는 타격과 차단·불발 종료 규칙을 반영한다
+- 전술 교범에 여섯 판정과 이동기 예시를 수록한다. 출격 초상 옆에는 상태 아이콘과 기술명 또는 대상의 실제 체력 변화를 표시한다
+- 메인 메뉴 일곱 개를 한 줄에 배치하고 도감의 정보 아이콘을 이름 옆으로 옮긴다. 광산에는 번호와 배치 수만 남기고 모나크 인장 자체의 왕관을 제거한다
+
 ## Three.js BETA v1.422 · 엘리트 액션 1~25차 통합
 
 - [v1.421 배포](https://github.com/parckchangyu/Corium-beta/actions/runs/49415321797) 기준으로 [연출 통합본](https://github.com/parckchangyu/Corium-beta/commit/1c897f0dfbb711999d4a2ce05a84a6ab73459dee)을 반영했다.

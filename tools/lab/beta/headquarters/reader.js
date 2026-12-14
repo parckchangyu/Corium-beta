@@ -40,7 +40,7 @@ function readFaction(id){
         row.className='hqSentence';
         for(const phrase of sentence.split('\n')){
           const run=document.createElement('span');
-          run.textContent=phrase;
+          run.textContent=descriptionLines(phrase);
           if(row.childNodes.length)row.append(' ');
           row.append(run);
         }

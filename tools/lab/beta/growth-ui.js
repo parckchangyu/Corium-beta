@@ -49,7 +49,7 @@
     const reset=$('resetGrowth');
     reset.hidden=g.level===1||!profileData.owned[u.faction].includes(u.id);
     reset.onclick=()=>{
-      if(!confirm(u.name+' 레벨을 1로 초기화할까요?\n사용한 전용 조각 '+g.invested+'개를 모두 돌려받습니다.'+(g.promoted?' 승급 외형은 유지됩니다.':'')))return;
+      if(!confirm(u.name+' 레벨을 1로 초기화할까요?\n사용한 전용 조각 '+g.invested+'개를 모두 돌려받습니다'+(g.promoted?'\n승급 외형은 유지됩니다':'')))return;
       apply('reset');
     };
   }

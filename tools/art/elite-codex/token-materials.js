@@ -40,7 +40,6 @@ function shield(ctx){
     ctx.restore();
   }
   ctx.fillStyle=metal(ctx,brass);
-  ctx.fill(new Path2D('M194 53 L212 62 L224 41 L236 62 L254 53 L246 76 H202 Z M202 79 H246 V83 H202 Z'));
   ctx.fill(new Path2D('M224 354 L241 375 L224 397 L207 375 Z'));
   ctx.fillStyle='#511827';ctx.fill(new Path2D('M224 361 L235 375 L224 389 L213 375 Z'));
   ctx.fillStyle='#d56b61';ctx.fill(new Path2D('M224 361 L222 374 L213 375 Z'));ctx.restore();

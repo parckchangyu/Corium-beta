@@ -2,8 +2,12 @@
 // The charge is a property of a side in a single match, never a roster stat.
 const CaptainOrders=(()=>{
   const unlock=11, flight=2, reign=3;
+  function steelwingRate(economy=globalThis.CORIUM_RELEASE?.economy){
+    const rate=economy?.tactics?.steelwing??globalThis.CORIUM_RELEASE?.economy?.tactics?.steelwing??1;
+    return Math.max(0,Math.min(1,rate));
+  }
   const specials={
-    union:{name:'스틸윙',icon:'skill-union',text:'지정한 V자 3칸에 2초 뒤 폭격이 떨어진다. 피아 구분 없이 해당 칸의 엘리트와 트루퍼가 즉사한다.'},
+    union:{name:'스틸윙',icon:'skill-union',get text(){return '지정한 V자 3칸에 2초 뒤 폭격이 떨어집니다. 폭격 순간 그 칸에 있는 아군과 적군은 각각 현재 체력의 '+Math.round(steelwingRate()*100)+'%를 잃습니다'}},
     black_comet:{name:'깡통따기',icon:'skill-black_comet',text:'상대가 보유한 코리움의 25%를 없앤다. 사라진 코리움은 가져올 수 없다.'},
     astra:{name:'레보카 옴네르',icon:'skill-astra',text:'적군의 명령을 끊고 전원을 캐리어로 돌려보낸다. 엘리트는 체력을 유지하고 다음 라운드부터 기본 비용으로 다시 출격한다.'},
     monarch:{name:'M00.EXE',icon:'skill-monarch',text:'사용 라운드를 포함해 3라운드 동안 캡틴의 체력과 기본 공격력, 기본 방어력이 각각 200% 증가한다.'}
@@ -135,8 +139,9 @@ const CaptainOrders=(()=>{
   }
   function targets(){return [...state.captains.filter(v=>v.live),...state.troops.filter(t=>t.hp>0)]}
   function impact({source,tiles}){
+    const rate=steelwingRate(state.economy);
     const hits=targets().filter(t=>tiles.some(p=>p.x===t.x&&p.y===t.y)).map(target=>({
-      source,target,steelwing:true,damage:target.id?target.curhp:target.hp
+      source,target,steelwing:true,steelwingRate:rate,damage:(target.id?target.curhp:target.hp)*rate
     }));
     if(hits.length)settleHits(hits);
     for(const p of tiles)vfx('hit',p.x,p.y,source.side);
@@ -178,5 +183,5 @@ const CaptainOrders=(()=>{
     actions.sort((a,b)=>Number(a.u.faction==='astra')-Number(b.u.faction==='astra'));
     for(const {u,tiles} of actions)apply(u,tiles);
   }
-  return {specials,unlock,init,owner,available,remaining,deployed,newRound,wing,issue,begin,tick};
+  return {specials,steelwingRate,unlock,init,owner,available,remaining,deployed,newRound,wing,issue,begin,tick};
 })();

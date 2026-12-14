@@ -39,6 +39,33 @@ try:
     page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
     assert page.evaluate("()=>!globalThis.PIXI&&!globalThis.CoriumPixi&&![...document.scripts].some(s=>/pixi-|coastal-master-v020/.test(s.src))")
     assert page.locator("#main").evaluate("m=>getComputedStyle(m).backgroundImage.includes('territos-orbit.webp')&&!m.querySelector('video')")
+    # The same seven actions must fit on the smallest landscape layout.
+    for width,height in [(568,320),(667,375),(932,430),(844,390)]:
+      page.set_viewport_size({"width":width,"height":height})
+      page.evaluate("()=>document.fonts.ready.then(()=>true)")
+      layout=page.evaluate("""()=>{
+        const rect=s=>document.querySelector(s).getBoundingClientRect();
+        const buttons=[...document.querySelectorAll('.homeActions button')].map(b=>b.getBoundingClientRect());
+        const copy=rect('.homeCopy'),row=rect('.homeActions'),mast=rect('.mast'),footer=rect('#homeFooter');
+        const centers=buttons.map(b=>b.top+b.height/2);
+        return {count:buttons.length,drift:Math.max(...centers)-Math.min(...centers),
+          fits:buttons.every((b,i)=>b.right<=innerWidth+1&&(!i||buttons[i-1].right<=b.left+1)),
+          space:[copy.top-mast.bottom,row.top-copy.bottom,footer.top-row.bottom],
+          clean:!document.querySelector('#planetMission,.orbitalPin')&&!document.querySelector('.homeCopy p').textContent.includes('.')};
+      }""")
+      report.setdefault("home",{})[width]=layout
+      top,bottom,foot=layout["space"]
+      assert layout["clean"] and layout["count"]==7 and layout["fits"] and layout["drift"]<2,layout
+      assert min(top,bottom,foot)>=-1 and abs(top-bottom)<3,layout
+    page.screenshot(path=out/"home-landscape.png")
+    page.locator('.homeLinks [data-page="archive"]').tap()
+    page.locator('[data-rule]').filter(has_text='타격 판정').tap()
+    assert page.locator('#archiveBody strong').all_text_contents()==['100%','200%','50%','0%','0%','0%']
+    page.locator('[data-step="1"]').tap()
+    assert page.locator('.followBoards figure').count()==3
+    page.locator('.followBoards').scroll_into_view_if_needed()
+    page.screenshot(path=out/"follow-guide.png")
+    page.locator("#homeLink").tap()
     page.locator("#homeStart").tap()
     # Verify the release actually includes all four region paintings.
     report["regionArt"]=page.evaluate("""async ()=>{
@@ -143,7 +170,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.422 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.423 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -293,6 +320,12 @@ try:
     frame(page,"coastal-carrier-arrival")
     report["final"]=page.evaluate("()=>({render:CoriumThree.state(),phase:state.phase,round:state.round,resources:state.corium,bridge:PresentationBridge.latest()?.stage})")
     assert report["final"]["render"]["legacyFrames"]==0 and not report["final"]["render"]["pixiLoaded"]
+    page.evaluate("()=>showCarrier()")
+    assert page.locator('.mineRoutes button').evaluate_all(
+      r"""bs=>bs.length===3&&bs.every((b,i)=>b.firstElementChild.textContent===String(i+1)&&/^\d+기$/.test(b.lastElementChild.textContent)&&b.children.length===2)""")
+    assert page.locator('.carrierDock .berthTip').count()==0
+    page.screenshot(path=out/"carrier-orders.png")
+    page.evaluate("()=>hidePanels()")
     # Test real deployment (the unchanged simulation creates a live unit).
     report["deployment"]=page.evaluate("""()=>{
       if(state.phase!=='command')commandStart();
@@ -309,6 +342,30 @@ try:
       return rows;
     }""")
     frame(page,"coastal-elite-deployed")
+    # Exercise the real roster renderer with separate presentation-only objects.
+    report["rosterFeedback"]=page.evaluate("""()=>{
+      const original=state;
+      const u=state.captains.find(c=>c.live&&c.id==='U01');
+      const a={...u,deployment:101,feedback:null},b={...u,deployment:102,side:1,feedback:null};
+      try{
+        state={...state,captains:[a,b],elapsed:10,skillCues:[],ultimateCues:[],passiveCues:[],damageCues:new Map()};
+        const read=()=>{updateSlots();return [...document.querySelectorAll('.deployedSide')].map(x=>x.querySelector('.slotReadout').textContent).join('|')};
+        const results=[];
+        DeploymentHUD.strike({source:a,target:b,result:'hit'},5);
+        results.push(read());
+        const text=document.querySelector('#left [data-side="1"] .slotReadout em');
+        if(!text||getComputedStyle(text).backgroundColor!=='rgba(0, 0, 0, 0)'||getComputedStyle(text).color!=='rgb(255, 82, 82)')throw Error('Hit style');
+        state.elapsed++;
+        state.passiveCues.push({unit:a,type:'resonance',at:state.elapsed});
+        DeploymentHUD.heal(a,2);results.push(read());
+        state.elapsed+=.35;results.push(read());
+        state.elapsed+=2;
+        DeploymentHUD.strike({source:a,target:b,steelwing:true,steelwingRate:.5},20);
+        results.push(read());
+        return results;
+      }finally{state=original;updateSlots()}
+    }""")
+    assert report["rosterFeedback"]==['|타격 −5','공명|','회복 +2|','|체력 −50%'],report["rosterFeedback"]
     # The real deployed elite's command portrait and clickable artifact must
     # point to the rendered asset whose model signature matches its live rig.
     deployed=report["deployment"]["id"]
