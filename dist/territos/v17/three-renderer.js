@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional,createTrails,drawStrike;
+  let regional,createTrails,drawStrike,createSkillObjects;
   let T,unitArt,drawSkill,drawPassive,externalUnion=null,unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -33,8 +33,8 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=performance1',root).href),import(new URL('strike-art.js',root).href)]);
-      ({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance1',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href)]);
+      ({createSkillObjects}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1322',root).href);unionFlight=mod.unionFlight;externalUnion=await mod.loadUnionCarrier(T,root);carrierLoadState=externalUnion?'ready':'legacy';}
@@ -117,7 +117,7 @@ globalThis.CoriumThree=(()=>{
     const rim=new T.DirectionalLight(0x97b8ef,.65);rim.position.set(5,5,-8);scene.add(rim);
     const camera=new T.OrthographicCamera(-10,10,10,-10,.1,150);
     const i={canvas,input,renderer,scene,camera,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
-    scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);
+    scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);i.skillObjects=createSkillObjects(T,i.fx);
     canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();i.lost=true;problem='WebGL context lost';});
     canvas.addEventListener('webglcontextrestored',()=>{i.lost=false;problem='';});
     instances.set(input,i);return i;
@@ -1138,7 +1138,7 @@ globalThis.CoriumThree=(()=>{
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
-    const paint={point,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
@@ -1166,6 +1166,7 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    i.skillObjects.draw(current,time,paint,i.actorsByUnit);
     if(current.skillCues?.length||current.passiveCues?.length){
       for(const c of current.skillCues||[]){
         paint.color=tone(c.side);
@@ -1173,13 +1174,11 @@ globalThis.CoriumThree=(()=>{
       }
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
-    for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
+    for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
     for(const [u,c] of current.damageCues||[]){const t=(time-c.at)/.48;if(t>=0&&t<1&&Number.isFinite(u.x))pulse(i,point(u.x,u.y,.36),0xffba91,.15+.27*t,(1-t)*.68,true)}
     for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
     for(const u of current.fallen||[]){const t=(time-u.at)/.9;if(t>=0&&t<1){pulse(i,point(u.x,u.y,.08),0xffb093,.25+t*.65,(1-t)*.6);for(let n=0;n<5;n++){const a=n*2.4;spark(i,point(u.x+Math.cos(a)*t*.5,u.y+Math.sin(a)*t*.5,.12+Math.sin(t*Math.PI)*.3),0xffcf9b,.055*(1-t),1-t)}}}
-    // Visualize persistent barriers, actual mining and cargo receipts, and hull events.
-    for(const key of current.wallCells||[]){const x=key%8,y=Math.floor(key/8);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const m=effect(i,box(),0x91d9ff,.23);if(m){m.position.copy(point(x,y,.36));m.scale.set(.88,.72,.88)}}
     for(const u of current.troops||[]){
       if(u.hp<=0)continue;
       const chip=(time-(u.chippedAt??-10))/.27,unload=(time-(u.unloadedAt??-10))/.42;
@@ -1601,9 +1600,9 @@ globalThis.CoriumThree=(()=>{
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(f==='union'&&externalUnion)return [f,externalUnion.info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function projected(x,y,z=0){if(!last)return null;const p=new T.Vector3(x-3.5,z,y-3.5).project(last.camera);return {x:(p.x+1)*last.w/2,y:(1-p.y)*last.h/2}}
-  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);i.trails.dispose();for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
+  function release(input){const i=instances.get(input);if(!i)return;i.region?.dispose();clearGroup(i.ground);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}i.actorsByUnit.clear();clearGroup(i.actors);clearGroup(i.props);i.trails.dispose();i.skillObjects.dispose();for(const o of i.effects)o.material.dispose();freePixelPass(i);i.renderer.dispose();i.canvas.remove();instances.delete(input);if(last===i)last=null}
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalUnion?.dispose();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}

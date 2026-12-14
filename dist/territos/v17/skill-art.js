@@ -4,7 +4,7 @@ const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
 const castSpan={C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
 const lifeSpan={C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
 const ink={U:0x6cdeff,B:0xff7739,A:0x68f9b0,M:0xffce64};
-export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon}){
+export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
  if((c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact')return;
  const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id,house=key[1];
@@ -19,6 +19,15 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  const dot=(p,s=.06,col=white)=>{if(particles)spark(p,col,s,alpha)};
  const spoke=(p,d,h,j)=>off(p,d*Math.cos(j),h,d*Math.sin(j));
  const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b,middle=off(b,0,.34);
+ // The 3D view supplies the physical prop, telegraph and impact. Keep only
+ // complementary trails. The stand-alone line painter still supports replays.
+ if(physical&&!cast){
+   if(['FA02','FB01','FB02','SB01','SB02','FM01','C07','C08','SM01'].includes(key))return;
+   if(!impact&&['FA01','SM02'].includes(key))return;
+   if(key==='FU01'){ring(b,.55-.22*q,red,.65);return}
+   if(key==='C05'){ring(b,.5-.22*q,white,.57);return}
+   if(key==='SU01'&&!impact){ring(b,r*(1-t),red,.6);return}
+ }
  if(reduced){if(!cast)ring(b,r*.65,color,.65);return}
  const angle=Math.atan2(b.z-a.z,b.x-a.x);
  const rel=(p,z,x,h)=>off(p,Math.cos(angle)*z-Math.sin(angle)*x,h,Math.sin(angle)*z+Math.cos(angle)*x);

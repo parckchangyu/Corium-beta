@@ -45,7 +45,7 @@ export async function installBooks(out,meta,beta=false){
   await patch('v17/expedition.js',s=>one(books(s),"['공속',displayAttackSpeed(u.spd)]","['속도',u.spd]"));
   await patch('v17/skill-catalog.js',catalog);
   await patch('v17/skill-book.js',s=>one(books(s),"['burst','bomb','orbital','trap']","['burst','bomb','orbital','trap','bell']"));
-  await patch('v17/skill-demo.js',demo);
+  await patch('v17/skill-demo.js',s=>demo(s,beta));
   // Keep concept-art notes out of the player's character history.
   const storyFields=beta?'[u.memory]':'[u.memory,u.art]';
   await patch('v17/elite-stories.js',s=>s+'\nfor(const u of MonarchRoster)EliteStories[u.id]='+storyFields+';\n');

@@ -81,7 +81,7 @@ try:
                 checks = page.evaluate("""slot=>{
                   state.elapsed+=1;
                   state.skillCues=state.captains.filter(u=>u.activeSkills[slot]).map(u=>{
-                    const id=u.activeSkills[slot],s=SeasonActives.entries.get(id);
+                    const id=u.activeSkills[slot],s=SeasonActives.entries.get(id).rule;
                     const dst={x:u.x+(s.target==='self'?0:1),y:u.y};
                     const arrival=s.effect==='push'?{...dst,x:dst.x+1}:s.effect==='pull'?{...dst,x:dst.x-.5}:undefined;
                     return {id,effect:s.effect,side:0,phase:'release',caster:u.deployment,

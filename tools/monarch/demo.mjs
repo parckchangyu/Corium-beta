@@ -37,7 +37,7 @@ function paintOrders(w,h,dpr){
     g.fillStyle=u.side?'#ff8678':'#8fe1b4';g.fillRect(x-r,y+r,2*r*Math.max(0,hp(u)/(u.id?u.hp:u.maxhp)),3);
   }
 }
-export function demo(src){
+export function demo(src,withModels=false){
   src=one(src,"'damage burst dash","'standard breakthrough oath bell damage burst dash");
   src=one(src,"'sacrifice pursuit splash","'succession sacrifice pursuit splash");
   src=one(src,"'dash','evade','swap','evac'","'standard','breakthrough','oath','dash','evade','swap','evac'");
@@ -71,5 +71,8 @@ export function demo(src){
     const knight=t==='standard'?ally:actor;
     if(Succession.speed(knight))notes.push(knight.name+' 속도 '+knight.spd+' → '+FieldAbilities.stat(knight,'spd'));
     if(metric?.absorbed)`);
+  // The independent roster review uses flat tokens. The Three.js BETA ships
+  // all 20 royal GLBs, so stay in the same 5x5 renderer as the other houses.
+  if(withModels)return src;
   return one(src,'  function paintScene(width,height,dpr){',paintOrders.toString()+"\n  function paintScene(width,height,dpr){\n    if(actor.faction==='monarch')return paintOrders(width,height,dpr);");
 }
