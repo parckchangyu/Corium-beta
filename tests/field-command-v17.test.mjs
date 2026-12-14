@@ -2499,7 +2499,7 @@ test('early-ready playback respects pause, input locks, cancellation and real vi
 
 test('only later campaign enemies consider an undefended dock, using actual legal hull orders',()=>{
   const r=engine();
-  r(`stage=5;startBase({sites:[0,2]});state.round=4`);
+  r(`stage=1;startBase({sites:[0,2]});state.round=4`);
   assert.ok(r('!undefendedCampaignDock()'));
   r(`stage=10;startBase({sites:[0,2]});state.troops=[];state.obstacles=[];
     state.mines=[[3,3],[1,1],[6,6]];state.captains=[];
@@ -2673,4 +2673,39 @@ test('the six two-round shared actives have no ally targets, with no retired ski
   assert.ok(run("SeasonActives.current(enemy,'bind')&&!SeasonActives.current(u,'shield')"));
   run("state.elapsed+=.02");
   assert.ok(run("!SeasonActives.current(enemy,'bind')"));
+});
+
+test('campaign difficulty restarts in every sector and ignores hidden orders',()=>{
+  const r=engine();
+  for(let n=1;n<=20;n++){
+    r(`stage=${n};startBase({sites:[0,2],environmentSeed:14})`);
+    assert.equal(r('campaignLevel()'),[1,3,5,7,10][(n-1)%5]);
+    assert.equal(r('undefendedCampaignDock()'),(n-1)%5>=2);
+    assert.equal(r('campaignSeat(0)'),false);
+  }
+  r(`stage=20;startBase({sites:[0,2]});state.round=4;
+    const enemy=makeCaptain('U01',0,3,7);state.captains=[enemy];
+    const originalPlan=JSON.stringify(assessCampaign());
+    enemy.route=[{x:3,y:6}];enemy.order={kind:'guard'};state.hand=[];
+    state.mineSelection[0]=[true,true,true];state.carrierOrder[0]={site:3};`);
+  assert.ok(r('JSON.stringify(assessCampaign())===originalPlan'));
+  r('state.carrierHP[0]=200');
+  assert.equal(r('assessCampaign().mode'),'raid');
+  r('enemy.y=1');
+  assert.equal(r('assessCampaign().mode'),'defend');
+  r('enemy.y=7;state.carrierHP[0]=1600;state.corium[1]=3000');
+  assert.equal(r('assessCampaign().mode'),'bank');
+  assert.ok(r('campaignFeatures().length===11&&campaignFeatures().every(n=>Number.isFinite(n)&&n>=0&&n<=1)'));
+  r("state.matchMode='duel'");assert.ok(r('!campaignSeat(1)'));
+});
+test('an advanced campaign opponent reroutes from blocked faces and withdraws at a legal berth',()=>{
+  const r=engine();
+  r(`stage=5;startBase({sites:[0,2]});state.round=6;
+    state.captains=state.mineFaces[0].map((t,i)=>makeCaptain(['U01','U06'][i],0,t.x,t.y));
+    state.mineSelection[1]=[true,false,false];chooseCampaignRoutes(assessCampaign())`);
+  assert.ok(r('!state.mineSelection[1][0]&&state.mineSelection[1].some(Boolean)'));
+  r(`state.obstacles=[];state.wallCells.clear();
+    const damaged=makeCaptain('B01',1,3,1);damaged.curhp=5;
+    state.captains=[damaged,makeCaptain('U01',0,4,6)];orderEliteAI(damaged,false,assessCampaign())`);
+  assert.ok(r('damaged.commands.includes("withdraw")&&plannedWithdrawalBase(damaged)'));
 });

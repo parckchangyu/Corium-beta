@@ -1,0 +1,128 @@
+// New campaigns and repeatable battles use the same atomic receipt ledger.
+const CampaignRewards=(()=>{
+  const version=2,starters=SQUAD_STARTERS,policy=new Map();
+  const factions=FactionRegistry.active().map(f=>f.id);
+  for(const f of factions){
+    const plan=SeasonRoutes[f],roster=FactionRegistry.roster(f);
+    if(!plan)throw Error('Missing season acquisition plan for '+f);
+    const ids=[...plan.start,...plan.boss];
+    if(new Set(ids).size!==9||!ids.every(id=>roster.some(u=>u.id===id)))throw Error('Invalid roster plan '+f);
+    for(const u of roster){
+      const boss=plan.boss.indexOf(u.id);
+      policy.set(u.id,boss>=0?{kind:'campaign',stage:5*(boss+1)}:{kind:plan.start.includes(u.id)?'starter':'pack'});
+    }
+  }
+  const valid=n=>Number.isInteger(n)&&n>=1&&n<=SEASON_COUNT;
+  const key=(f,n)=>'s1/'+f+'/'+n;
+  const eventKey=(n,id)=>'join-'+n+'-'+id.toLowerCase();
+  const done=(d,f,n)=>!!d.rewardBook.first[key(f,n)];
+  const allowed=(d,f,n)=>valid(n)&&(missionNumber(n)===1||done(d,f,n-1));
+  const next=(d,f,n)=>{
+    if(!valid(n))return 1;
+    let m=n-missionNumber(n)+1;
+    while(m<n&&allowed(d,f,m+1))m++;
+    return m;
+  };
+  function reward(n,f){
+    const i=missionNumber(n)-1;
+    return {first:[30,35,40,45,65][i],repeat:[12,14,16,18,24][i],
+      xp:[60,70,80,90,120][i],repeatXP:[20,25,30,35,40][i],
+      units:i===4?(f?[f]:factions).map(team=>SeasonRoutes[team].boss[Math.floor((n-1)/5)]):[]};
+  }
+  const arena={win:110,draw:55,loss:35,gold:32};
+  const xpValue=x=>Number.isSafeInteger(x)&&x>=0&&x<=1000000000?x:0;
+  function level(xp){
+    let amount=xpValue(xp),lv=1;
+    for(let cost=100;cost<300;cost+=20){
+      if(amount<cost)return {lv,amount,cost};
+      amount-=cost;lv++;
+    }
+    return {lv:lv+Math.floor(amount/300),amount:amount%300,cost:300};
+  }
+  const bonus=n=>n%5===0?120:80;
+  function normalize(data){
+    const clean=(ids,f)=>[...new Set(Array.isArray(ids)?ids:[])].filter(id=>unitById(id)?.faction===f);
+    const faction=factions.includes(data.faction)?data.faction:factions[0];
+    data.faction=faction;
+    data.owned=Object.fromEntries(factions.map(f=>[f,[...new Set([...clean(data.owned?.[f],f),...starters[f]])]]));
+    const old=data.rewardBook||{};
+    const b=data.rewardBook={version,epoch:typeof old.epoch==='string'?old.epoch:'original',first:{},attempts:{},xp:xpValue(old.xp)};
+    if(old.version===version){
+      for(const f of factions)for(let n=1;n<=SEASON_COUNT;n++){
+        const k=key(f,n),status=old.first?.[k];
+        if((status==='paid'||status==='legacy')&&allowed(data,f,n))b.first[k]=status;
+      }
+    }else{
+      // No faction existed on historical clears. Credit only the saved fleet,
+      // keeping the old collection, never minting retroactive gold or XP.
+      for(let n=1;n<=SEASON_COUNT;n++){
+        if(n<data.unlocked||data.journal?.s1?.completed?.includes(n)||old.first?.['s1/'+n])
+          b.first[key(faction,n)]='legacy';
+      }
+    }
+    for(const [id,r] of Object.entries(old.attempts||{})){
+      if(!/^[a-zA-Z0-9-]{1,100}$/.test(id)||!valid(r?.stageId))continue;
+      b.attempts[id]={stageId:r.stageId,faction:factions.includes(r.faction)?r.faction:faction,
+        first:r.first===true,mode:r.mode==='arena'?'arena':'campaign',base:xpValue(r.base),extra:xpValue(r.extra),
+        total:xpValue(r.total),xp:xpValue(r.xp),level:xpValue(r.level),prior:xpValue(r.prior),
+        members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))};
+    }
+    for(const f of factions)for(const n of [5,10,15,20]){
+      if(!done(data,f,n))continue;
+      const id=reward(n,f).units[0];if(!data.owned[f].includes(id))data.owned[f].push(id);
+    }
+    const seats=(ids,f)=>{
+      const filtered=clean(ids,f).filter(id=>data.master||data.owned[f].includes(id));
+      if(ids?.length>=DECK_SIZE&&filtered.length<DECK_SIZE)
+        for(const id of starters[f])if(!filtered.includes(id))filtered.push(id);
+      return filtered.slice(0,DECK_SIZE);
+    };
+    data.deck=seats(data.deck??starters[faction],faction);
+    const presets={};
+    for(const f of factions)for(const slot of [1,2,3]){
+      const k=f+'|'+slot;if(Array.isArray(data.presets?.[k]))presets[k]=seats(data.presets[k],f);
+    }
+    data.presets=presets;
+    data.credits=Number.isSafeInteger(data.credits)&&data.credits>=0?data.credits:350;
+    // Retain the old scalar only as a serialization bound. Access uses first.
+    data.unlocked=SEASON_COUNT;
+    if(!data.master)data.stage=next(data,faction,data.stage);
+    return data;
+  }
+  function settle(d,a){
+    if(!a||a.test||a.seasonId!=='s1'||a.version!==version||a.epoch!==d.rewardBook.epoch||
+      !valid(a.stageId)||!factions.includes(a.faction)||!['campaign','arena'].includes(a.mode)||
+      !['win','draw','loss'].includes(a.result)||!/^[a-zA-Z0-9-]{1,100}$/.test(a.id))return null;
+    const b=d.rewardBook,n=a.stageId,f=a.faction,practice=a.mode==='arena',won=a.result==='win';
+    if(Object.hasOwn(b.attempts,a.id))return b.attempts[a.id];
+    if(!practice&&!allowed(d,f,n))return null;
+    const first=!practice&&won&&!done(d,f,n),def=reward(n,f),members=[];
+    const base=practice?(won?arena.gold:0):won?(first?def.first:def.repeat):0;
+    const xp=!won&&a.round<4?0:practice?arena[a.result]:won?(first?def.xp:def.repeatXP):a.result==='draw'?15:10;
+    const prior=level(b.xp).lv;
+    b.xp+=xp;
+    const lv=level(b.xp).lv;
+    let extra=0;
+    for(let l=prior+1;l<=lv;l++)extra+=bonus(l);
+    if(first){
+      b.first[key(f,n)]='paid';
+      const log=d.journal.s1??={completed:[],unlocked:[],read:[]};
+      if(!log.completed.includes(n))log.completed.push(n);
+      for(const id of def.units){
+        const owned=d.owned[f].includes(id);
+        if(!owned)d.owned[f].push(id);
+        members.push({id,status:owned?'record':'joined'});
+      }
+      const records=['intro','chapter-'+Math.ceil(n/5),'mission-'+n,...members.map(m=>eventKey(n,m.id))];
+      if(log.completed.length===SEASON_COUNT)records.push('epilogue');
+      for(const v of records)if(!log.unlocked.includes(v))log.unlocked.push(v);
+    }
+    d.credits+=base+extra;
+    return b.attempts[a.id]={stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior};
+  }
+  function opponent(f,n){
+    const pool=['astra','black_comet','union','monarch'].filter(id=>factions.includes(id)&&id!==f);
+    return pool[Math.floor((n-1)/5)%pool.length];
+  }
+  return {version,starters,policy,reward,eventKey,normalize,settle,done,allowed,next,level,bonus,arena,opponent};
+})();

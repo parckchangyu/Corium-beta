@@ -1,0 +1,138 @@
+"""Exercise the built BETA in two isolated browsers. No production player data."""
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from functools import partial
+from playwright.sync_api import sync_playwright
+import json, os, re, sys, uuid
+
+root,out=map(Path,sys.argv[1:3])
+out.mkdir(exist_ok=True,parents=True)
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root.resolve())))
+Thread(target=srv.serve_forever,daemon=True).start()
+address=f'http://127.0.0.1:{srv.server_port}/?portal'
+pin=re.search(r"practiceCode'\).value!=='(\d+)'",(root/'territos/v17/shell.js').read_text())[1]
+accounts={};reports=[];errors=[];opened=[]
+def api(route):
+    req=route.request
+    def reply(obj,status=200):
+        route.fulfill(status=status,json=obj,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'})
+    if req.method=='OPTIONS': return reply({})
+    data=req.post_data_json;op=data['op']
+    if op in ['signup','login','refresh']:
+        name=data.get('name',data.get('refresh'))
+        if op=='signup': accounts[name]=dict(name=name,id=str(uuid.uuid4()),revision=0,progress=None)
+        if name not in accounts:return reply({'error':'auth'},401)
+        return reply(dict(access=name,refresh=name,expires=3600))
+    n=req.headers['authorization'].split()[1]
+    a=accounts[n]
+    if op=='account':return reply(a)
+    if op=='save':
+        assert data['account']==a['id'] and 'master' not in data['progress']
+        if data['revision']!=a['revision']:return reply({'error':'conflict'},409)
+        a.update(revision=a['revision']+1,progress=data['progress']);return reply(dict(revision=a['revision']))
+    if op=='report':
+        assert data['account']==a['id']
+        reports.append(data);return reply({'stored':True})
+    if op=='policy':return reply(dict(source='lab',weights=[[0,1,0,0],[1,0,0,0],[0,0,1,0]]))
+    if op=='policyStats':return reply(dict(lab=120,labShare=1,players=0,human=0,share=0,ai=0,aiShare=0))
+    if op=='open':
+        opened.append(n)
+        if n!='pilot' or data.get('pin')!=pin:return reply({'error':'denied'},403)
+        return reply({'key':'session-for-test'})
+    if op in ['stats','activity','patch','train']:
+        assert n=='pilot' and data.get('key')=='session-for-test'
+        if op=='stats':return reply({'sim':{'n':120,'ore':120,'hull':0,'missions':[{'win':i*4,'n':24} for i in range(1,6)]}})
+        if op=='activity':return reply({'now':1,'rows':[]})
+        if op=='train':return reply({'lab':120,'human':0,'labTest':{'count':120,'accuracy':.5,'brier':.25,'baseline':.25}})
+    return reply({'ok':True})
+def device():
+    ctx=browser.new_context(viewport={'width':844,'height':390},is_mobile=True,has_touch=True)
+    ctx.route('**/functions/v1/corium-beta',api)
+    page=ctx.new_page()
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('console',lambda m:print('console',m.text[:180],flush=True) if m.type=='error' else None)
+    page.set_default_timeout(18000);page.goto(address,wait_until='domcontentloaded')
+    page.locator('#betaCredentials').wait_for()
+    return page
+def login(p,name,action):
+    p.locator('[name=login]').fill(name);p.locator('[name=password]').fill('offline-only')
+    p.locator('[value='+action+']').click()
+    p.locator('.accountLink').wait_for()
+    assert p.locator('.accountLink').inner_text()==name
+    assert not p.get_by_text('AI 연구소',exact=True).first.is_visible()
+def unlock(p):
+    p.evaluate("showMenu('settings')")
+    p.locator('#practiceCode').fill(pin);p.locator('#masterBtn').click()
+def screen(p,s):
+    p.screenshot(path=out/(s+'.png'))
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
+    p=device();screen(p,'login');login(p,'pilot','signup')
+    p.wait_for_timeout(1100)
+    p.evaluate('async()=>{stage=6;await storeProfile()}')
+    p.wait_for_timeout(2200)
+    assert accounts['pilot']['progress']['stage']==6
+    p.evaluate("()=>{const k='corium:beta:v2:auth',a=JSON.parse(localStorage.getItem(k));a.until=0;localStorage.setItem(k,JSON.stringify(a))}")
+    p.reload(wait_until='domcontentloaded');p.locator('.accountLink').wait_for()
+    assert p.evaluate('stage')==6
+    q=device();login(q,'pilot','login')
+    assert q.evaluate('stage')==6
+    q.evaluate('async()=>{stage=11;await storeProfile()}')
+    q.wait_for_timeout(1800)
+    p.evaluate('async()=>{stage=1;await storeProfile()}');p.wait_for_timeout(2000)
+    assert accounts['pilot']['progress']['stage']==11
+    p.locator('.accountLink').click();p.locator('#syncAccount').click();p.locator('#keepCloud').click()
+    p.wait_for_function('()=>stage===11')
+    q.context.close()
+    unlock(p);p.get_by_text('AI 연구소',exact=True).first.wait_for()
+    p.evaluate("showMenu('home')")
+    for width,height in [(844,390),(667,375),(568,320)]:
+        p.set_viewport_size({'width':width,'height':height});p.wait_for_timeout(250)
+        screen(p,'home-'+str(width))
+        boxes=p.evaluate("Array.from(document.querySelectorAll('.mast button,.mastEnd a,.mastEnd .balance')).filter(x=>x.offsetWidth).map(x=>[x.getBoundingClientRect().left,x.getBoundingClientRect().right])")
+        assert all(x[0]>=-1 and x[1]<=width+1 for x in boxes),boxes
+        assert p.evaluate("Array.from(document.querySelectorAll('.labLink:not(.accountLink)')).every(x=>x.clientWidth>=x.scrollWidth)")
+    p.set_viewport_size({'width':844,'height':390})
+    p.get_by_text('AI 연구소',exact=True).first.click()
+    p.locator('#fitModel').click();p.get_by_text('검증 결과와 가중치를 저장했어요.').wait_for();screen(p,'ai')
+    p.locator('#labClose').click()
+    p.get_by_text('밸런스 연구소',exact=True).first.click()
+    p.locator('#runPair').click()
+    p.wait_for_function("()=>document.querySelector('#cloudHint').textContent.includes('완료')||document.querySelector('#cloudHint').textContent.includes('실패')",timeout=110000)
+    print('paired:',p.locator('#cloudHint').inner_text(),p.locator('#patchSummary').inner_text(),flush=True)
+    screen(p,'patch');assert p.locator('#savePatch').is_visible()
+    p.locator('#savePatch').click();p.locator('#labClose').click()
+    p.evaluate("showMenu('settings')");p.locator('#masterBtn').click()
+    assert p.locator('.mastEnd .labLink:visible').count()==1
+    p.locator('.accountLink').click();p.locator('#stopSession').click()
+    p.locator('#betaCredentials').wait_for()
+    login(p,'tester','signup');assert p.evaluate('stage')==1
+    unlock(p);p.wait_for_timeout(600)
+    assert p.locator('.mastEnd .labLink:visible').count()==1
+    p.locator('#masterBtn').click();p.evaluate("showMenu('home')")
+    p.locator('#homeStart').click()
+    assert p.locator('[data-stage]:not(.lockedMission)').count()==4
+    screen(p,'operations')
+    p.locator('[data-stage="6"]').click()
+    p.locator('[data-stage="10"]').click()
+    assert p.locator('#rewardDialog').is_visible()
+    p.locator('.rewardClose').click()
+    p.locator('#arenaMode').click()
+    screen(p,'arena')
+    p.locator('#go').click()
+    if p.locator('#cinemaSkip').is_visible():p.locator('#cinemaSkip').click()
+    p.wait_for_timeout(2400)
+    assert p.evaluate("state.rival.source==='lab'&&state.teams[0]!==state.teams[1]&&state.attempt.mode==='arena'")
+    assert reports and all(x['account']==accounts['tester']['id'] and 'sample' not in x for x in reports)
+    p.evaluate('async()=>{state.round=5;state.corium[0]=CFG.goal;await end()}')
+    p.wait_for_timeout(2400)
+    assert p.evaluate("profileData.rewardBook.xp===110&&profileData.credits===462&&Object.keys(profileData.rewardBook.first).length===0")
+    assert any(r['status']=='win' and r['summary']['mode']=='arena' and 'patterns' not in r['summary'] for r in reports)
+    assert opened==['pilot','tester'],opened
+    assert not errors,errors
+    print('PASS: two devices, signup, auto login, revision conflict, account isolation, master access, game reports and simulation')
+    browser.close()
+srv.shutdown()
