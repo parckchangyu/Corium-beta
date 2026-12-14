@@ -118,31 +118,23 @@ function mineWorkTiles(mines,stageId){
     return [...dirs].map(d=>({x:x+offsets[d][0],y:y+offsets[d][1]}));
   });
 }
-// The route indicator and the workers use the same congestion rate. Count
-// assigned haulers too, so the warning does not blink on every return trip.
+// Mining is local to a marked tile. Travelling, hauling and opposing
+// crews never slow it down. The map reports the busiest tile of each mine.
+function mineTileFactor(match,side,index,tile){
+  let working=0;
+  for(const t of match.troops){
+    if(t.hp>0&&t.side===side&&t.mine===index&&t.mode==='mining'&&t.x===tile.x&&t.y===tile.y)working++;
+  }
+  const excess=Math.max(0,working-3);
+  return 1/(1+excess*match.economy.mineCrowdingPercent/100);
+}
 function mineLoad(match,side,index){
   const faces=match.mineFaces[index],capacity=faces.length;
-  let assigned=0,peak=0,available=0;
+  let assigned=0,factor=1;
   if(match.mineSelection[side][index]){
     for(const t of match.troops)if(t.hp>0&&t.side===side&&t.mine===index)assigned++;
+    if(assigned>3)for(const p of faces)factor=Math.min(factor,mineTileFactor(match,side,index,p));
   }
-  if(assigned>1&&capacity>1){
-    for(const p of faces){
-      const key=cellKey(p);
-      if(match.wallCells?.has(key)||match.captains.some(u=>u.live&&u.side!==side&&cellKey(u)===key))continue;
-      let workers=0,contested=false;
-      for(const t of match.troops){
-        if(t.hp<=0||t.mine!==index||t.mode!=='mining'||cellKey(t)!==key)continue;
-        if(t.side!==side)contested=true;else workers++;
-      }
-      if(!contested){available++;peak=Math.max(peak,workers)}
-    }
-  }
-  // At the default 10%, two workers take 1.1x the time. Every further
-  // worker adds 0.5x, so total extraction per face approaches 2x solo.
-  const crowd=Math.max(peak,Math.ceil(assigned/Math.max(1,available)));
-  const extra=Math.max(0,crowd-1)+4*Math.max(0,crowd-2);
-  const factor=1/(1+extra*match.economy.mineCrowdingPercent/100);
   return {assigned,capacity,factor,loss:Math.round(100*(1-factor))};
 }
 function activeTroops(side){return state.troops.filter(t=>t.side===side&&t.hp>0)}
@@ -1248,7 +1240,7 @@ function troopStep(t,dt,eliteHits,hits){
     if(attacker){troopAttack(t,attacker,hits);return}
     // Enemy elites never interrupt mining by mere proximity.
     const old=t.progress;
-    const efficiency=mineLoad(state,t.side,t.mine).factor;
+    const efficiency=mineTileFactor(state,t.side,t.mine,t);
     t.workRate=(1+state.upgrades[t.side][1]*.12)*(state.environment.kind==='vein'&&t.mine===state.environment.current?state.environment.rules.multiplier:1)*efficiency;
     t.progress+=dt*t.workRate;
     const contact=CombatArt.miningContactPhase;

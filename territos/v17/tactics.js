@@ -339,7 +339,7 @@ function renderCarrier(){
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
   const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움" class="${i===0?'richMine':''}">${icon('mine')}${i+1}<small data-assigned></small></button>`).join('');
-  const tools=ops?recruit+`<div class="actionSet"><small>동시 채굴 · 밀집 시 감속</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
+  const tools=ops?recruit+`<div class="actionSet"><small>칸당 4기부터 감속</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
@@ -382,7 +382,7 @@ function syncCarrier(){
       const load=loads[i];
       button.querySelector('[data-assigned]').textContent=assigned[i]+'기/'+load.capacity+'칸 · +'+coriumMineYield(i);
       button.classList.toggle('congested',load.loss>0);
-      button.title=load.loss?'채굴 속도 −'+load.loss+'% · 다른 광산도 선택해 분산하세요':'같은 칸에서 아군 모두 동시에 채굴합니다';
+      button.title=load.loss?'혼잡한 칸의 채굴 속도 −'+load.loss+'% · 다른 광산도 선택해 분산하세요':'한 칸에서 3기까지 정상 속도로 채굴합니다';
       button.disabled=!canManageField();
       button.setAttribute('aria-label',`${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움 · ${load.capacity}칸 · 배정 ${assigned[i]}기 · 감속 ${load.loss}%`);
     }

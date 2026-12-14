@@ -121,7 +121,9 @@ const FieldSound = (() => {
     movementMix[key]=[clip,.80+i%5*.13,.26];notes[key]=notes[clip]||notes.hit;
     workGap[key]=.36;background.add(key);
   });
+  const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
+    if(phaseSwitch(kind))return 4;
     if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
     if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
     if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
@@ -181,7 +183,15 @@ const FieldSound = (() => {
     if(manifest||manifestLoading||typeof fetch!=='function'||now()-manifestFailedAt<30)return manifestLoading;
     manifestLoading=fetch(root+'sfx-manifest.json',{cache:'no-cache'}).then(r=>{
       if(!r.ok)throw Error('SFX manifest unavailable');return r.json();
-    }).then(data=>{manifest=validateManifest(data);return manifest})
+    }).then(data=>{
+      manifest=validateManifest(data);
+      // Decode the two short switches before the first live phase change.
+      for(const name of ['phaseUp','phaseDown']){
+        const item=manifest.cues[name]?.main;
+        if(item)customSource(item.asset);
+      }
+      return manifest;
+    })
       .catch(error=>{manifestFailedAt=now();console.warn('[CORIUM optional SFX]',error);return null}).finally(()=>{manifestLoading=null});
     return manifestLoading;
   }
@@ -374,7 +384,7 @@ const FieldSound = (() => {
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
     let source=makeBank(),clip=sampleName(mix?.[0]||kind,kind);
     if(!clip){
-      if(kind==='phaseUp'||kind==='phaseDown'){
+      if(phaseSwitch(kind)){
         source=phaseBank;clip=kind;
       }else{
         if(!emergencyBank)emergencyBank=synthBank(Object.keys(notes));
@@ -725,7 +735,7 @@ const FieldMusic=(()=>{
     if(gesture)slot.blocked=false;
     if(changed||(!phaseFrame&&(Math.abs(phaseWeight-(mode==='command'?.86:1))>.001||Math.abs(intensity-Number(mode==='action'))>.001)))phaseMix(mode);
     if(mode==='action')ensureTension(next);
-    if(transition)duck(mode==='action'?.63:.83,130);
+    if(transition)duck(mode==='action'?.63:.76,190);
     refreshLevels();play(slot);
   }
   function update(gesture=false){try{updateMusic(gesture)}finally{FieldAmbience.update(gesture)}}

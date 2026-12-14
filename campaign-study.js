@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"1.400","balanceVersion":"e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":1600},"engineVersion":"1.403","balanceVersion":"e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4"});
 const UNITS = [
   {
     "id": "U01",
@@ -3842,31 +3842,23 @@ function mineWorkTiles(mines,stageId){
     return [...dirs].map(d=>({x:x+offsets[d][0],y:y+offsets[d][1]}));
   });
 }
-// The route indicator and the workers use the same congestion rate. Count
-// assigned haulers too, so the warning does not blink on every return trip.
+// Mining is local to a marked tile. Travelling, hauling and opposing
+// crews never slow it down. The map reports the busiest tile of each mine.
+function mineTileFactor(match,side,index,tile){
+  let working=0;
+  for(const t of match.troops){
+    if(t.hp>0&&t.side===side&&t.mine===index&&t.mode==='mining'&&t.x===tile.x&&t.y===tile.y)working++;
+  }
+  const excess=Math.max(0,working-3);
+  return 1/(1+excess*match.economy.mineCrowdingPercent/100);
+}
 function mineLoad(match,side,index){
   const faces=match.mineFaces[index],capacity=faces.length;
-  let assigned=0,peak=0,available=0;
+  let assigned=0,factor=1;
   if(match.mineSelection[side][index]){
     for(const t of match.troops)if(t.hp>0&&t.side===side&&t.mine===index)assigned++;
+    if(assigned>3)for(const p of faces)factor=Math.min(factor,mineTileFactor(match,side,index,p));
   }
-  if(assigned>1&&capacity>1){
-    for(const p of faces){
-      const key=cellKey(p);
-      if(match.wallCells?.has(key)||match.captains.some(u=>u.live&&u.side!==side&&cellKey(u)===key))continue;
-      let workers=0,contested=false;
-      for(const t of match.troops){
-        if(t.hp<=0||t.mine!==index||t.mode!=='mining'||cellKey(t)!==key)continue;
-        if(t.side!==side)contested=true;else workers++;
-      }
-      if(!contested){available++;peak=Math.max(peak,workers)}
-    }
-  }
-  // At the default 10%, two workers take 1.1x the time. Every further
-  // worker adds 0.5x, so total extraction per face approaches 2x solo.
-  const crowd=Math.max(peak,Math.ceil(assigned/Math.max(1,available)));
-  const extra=Math.max(0,crowd-1)+4*Math.max(0,crowd-2);
-  const factor=1/(1+extra*match.economy.mineCrowdingPercent/100);
   return {assigned,capacity,factor,loss:Math.round(100*(1-factor))};
 }
 function activeTroops(side){return state.troops.filter(t=>t.side===side&&t.hp>0)}
@@ -4972,7 +4964,7 @@ function troopStep(t,dt,eliteHits,hits){
     if(attacker){troopAttack(t,attacker,hits);return}
     // Enemy elites never interrupt mining by mere proximity.
     const old=t.progress;
-    const efficiency=mineLoad(state,t.side,t.mine).factor;
+    const efficiency=mineTileFactor(state,t.side,t.mine,t);
     t.workRate=(1+state.upgrades[t.side][1]*.12)*(state.environment.kind==='vein'&&t.mine===state.environment.current?state.environment.rules.multiplier:1)*efficiency;
     t.progress+=dt*t.workRate;
     const contact=CombatArt.miningContactPhase;

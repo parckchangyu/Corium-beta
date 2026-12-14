@@ -1,7 +1,7 @@
 {
-  "source": "5b756aec91d01b1c199d6da6651375debcd6cac0",
+  "source": "50e98435ba06232c257a219707dd1b6764ad2d0d",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.400",
+  "version": "1.403",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -89,10 +89,10 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "01d7ffee68aa3bacf404334248d4ebc2d736e441c10a5f84133b6064dc344ef9",
-  "unitArtDesigns": 63,
+  "unitArtHash": "1bcb6f86e64cd9af7c1286cd82a87f516731d52dd78cc2570644d7a0bd93e9cd",
+  "unitArtDesigns": 83,
   "externalElites": {
-    "candidates": 63,
+    "candidates": 83,
     "approved": [
       "A01",
       "A02",
@@ -153,7 +153,27 @@
       "U17",
       "U18",
       "U19",
-      "U20"
+      "U20",
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M05",
+      "M06",
+      "M07",
+      "M08",
+      "M09",
+      "M10",
+      "M11",
+      "M12",
+      "M13",
+      "M14",
+      "M15",
+      "M16",
+      "M17",
+      "M18",
+      "M19",
+      "M20"
     ],
     "troopers": [
       "T-astra",
@@ -191,7 +211,7 @@
   },
   "simulation": "40s command simulated at 16x after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
   "balanceRevision": "e3e8707f71c2b2e523a20b35e1e859fa4315ef38db925424fa9d02dca08d60a4",
-  "art": "Owner-authorized BETA 60 elites and three faction crews, 819 clips; real-model portraits and tokens; 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; finer pixel actor/carrier layer and outline-only selection",
+  "art": "80 elites and 3 faction crews, 1079 clips. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; finer pixel actor/carrier layer and outline-only selection",
   "signaturePilot": [
     "U01",
     "B08",
@@ -200,7 +220,7 @@
   "portraitStyle": "actual-glb-bust",
   "tokenStyle": "actual-glb-relief",
   "playableRoster": 80,
-  "monarchArt": "2D",
+  "monarchArt": "3D",
   "activeSkills": 23,
   "passiveSkills": 24,
   "unitArtAssets": {

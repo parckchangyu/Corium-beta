@@ -32,7 +32,7 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster4',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=roster5',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=roster4',root).href)]);
       drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
@@ -881,7 +881,7 @@ globalThis.CoriumThree=(()=>{
   }
 }
   function actorModel(u,faction){
-    if(faction==='monarch')return royalPiece(u);
+    if(faction==='monarch'&&!unitArt.hasModel?.(u.id))return royalPiece(u);
     return unitArt.instantiate(u.id||('T-'+faction),u.side||0);
   }
   function actors(i,e,current,time,showcase){
@@ -906,7 +906,13 @@ globalThis.CoriumThree=(()=>{
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
       const faction=u.faction||current.teams[u.side],troop=!u.id;
-      let row=i.actorsByUnit.get(u);if(!row){row=actorModel(u,faction);i.actorsByUnit.set(u,row);i.actors.add(row.g)}
+      let row=i.actorsByUnit.get(u);
+      if(!row){
+        row=actorModel(u,faction);
+        // Scale once, at the feet, for both rigged crew and the Monarch shuttle.
+        if(troop){row.scale*=.70;row.g.scale.multiplyScalar(.70)}
+        i.actorsByUnit.set(u,row);i.actors.add(row.g);
+      }
       const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
       if(exit){
         updateModelSelection(row,false,u.side);
@@ -1379,6 +1385,9 @@ globalThis.CoriumThree=(()=>{
       row.outline.scale.set(.205,.205,.060);
     }
   }
+  // Keep the planned destination readable over bright coast terrain while
+  // leaving the unit at its current position fully opaque.
+  const planGhostOpacity=.68;
   function disposeGhost(row){row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row);freeObject(row.g);}
   function clearPlanGhosts(i){for(const row of i.planGhosts.values())disposeGhost(row);i.planGhosts.clear();}
   function updatePlanGhosts(i,e,current,time,showcase){
@@ -1402,10 +1411,10 @@ globalThis.CoriumThree=(()=>{
           if(!mesh.isMesh||mesh===row.cargo)return;
           const old=mesh.material,clones=(Array.isArray(old)?old:[old]).map(m=>{
             const copy=row.monarch?m:m.clone();
-            copy.transparent=true;copy.opacity=.30;copy.depthWrite=false;
-            if(copy.color)copy.color.lerp(new T.Color(0xb7e6ec),.23);
-            if(copy.isMeshStandardMaterial){copy.roughness=1;copy.metalness=0;copy.emissive.setHex(0x5d9cac);copy.emissiveIntensity=.23}
-            copy.needsUpdate=true;return copy;
+            copy.transparent=true;copy.opacity=planGhostOpacity;copy.depthWrite=false;
+            if(copy.color)copy.color.lerp(new T.Color(0x8addeb),.34);
+            if(copy.isMeshStandardMaterial){copy.roughness=1;copy.metalness=0;copy.emissive.setHex(0x277e98);copy.emissiveIntensity=.36}
+            row.ghostMaterial=copy;copy.needsUpdate=true;return copy;
           });
           mesh.material=Array.isArray(old)?clones:clones[0];mesh.userData.ownMaterial=true;
           // All body materials come from shared source art; do not dispose them.
@@ -1419,7 +1428,7 @@ globalThis.CoriumThree=(()=>{
   function commandArtInfo(){
     const i=last;if(!i)return null;
     return {selected:[...i.actorsByUnit].filter(([u,row])=>row.selected).map(([u,row])=>({id:u.id,side:u.side,materialMeshes:0,outlineOnly:true,visible:row.g.visible})),
-      ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:.30}))};
+      ghosts:[...i.planGhosts].map(([u,row])=>({id:u.id,side:u.side,destination:row.destination,visible:row.g.visible,styled:!!row.ghostStyled,external:!!row.external,signature:row.g.userData.unitArt?.signature,opacity:row.ghostMaterial?.opacity}))};
   }
   // Field-only pixel art. Terrain/UI remain at the normal Retina-aware resolution.
   // Preserve the actual depth of solid terrain in the small actor framebuffer,

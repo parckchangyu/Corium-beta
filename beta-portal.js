@@ -1,25 +1,78 @@
+// Installed iOS can deliver a portrait-sized status bar before the first
+// landscape layout. Leave browser tabs, text entry and user zoom alone.
+(()=>{
+  if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches&&
+    !matchMedia('(display-mode: fullscreen)').matches)return;
+  const app=document.getElementById('app'),vp=window.visualViewport;
+  const meta=document.querySelector('meta[name=viewport]');
+  if(!app||!meta)return;
+  const original=meta.content;
+  app.dataset.installed='';
+  let frame,after,settled,resetting=false,retried=false;
+  function repair(){
+    if(document.hidden||innerHeight>=innerWidth||document.activeElement?.matches('input,textarea,select,[contenteditable]')||
+       vp&&Math.abs(vp.scale-1)>.01)return;
+    if(scrollY||scrollX||vp?.offsetTop||vp?.offsetLeft)window.scrollTo(0,0);
+    const h=Math.round(vp?.height||innerHeight);
+    if(h>0&&h<=innerHeight+1&&(!vp||Math.abs(vp.width-innerWidth)<2)){
+      const value=h+'px';
+      if(app.style.getPropertyValue('--play-height')!==value)app.style.setProperty('--play-height',value);
+    }
+    // A shorter viewport with no scroll offset can be outside the DOM.
+    // Ask WebKit to renegotiate edge-to-edge once after rotation has settled.
+    // Never stretch the canvas past the region that actually accepts touches.
+    const short=Math.min(screen.width,screen.height),long=Math.max(screen.width,screen.height);
+    if(!retried&&!resetting&&navigator.standalone&&Math.abs(innerWidth-long)<3&&
+       short-h>=18&&short-h<=82&&Math.abs(h-innerHeight)<2&&original.includes('viewport-fit=cover')){
+      retried=resetting=true;
+      meta.content=original.replace('viewport-fit=cover','viewport-fit=auto');
+      requestAnimationFrame(()=>{
+        meta.content=original;
+        resetting=false;
+        schedule();
+      });
+    }
+  }
+  function schedule(){
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(repair);
+    clearTimeout(after);clearTimeout(settled);
+    after=setTimeout(repair,180);settled=setTimeout(repair,800);
+  }
+  function resume(){retried=false;schedule()}
+  for(const name of ['pageshow','orientationchange'])window.addEventListener(name,resume);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
+  document.addEventListener('focusout',schedule);
+  window.addEventListener('resize',schedule);
+  vp?.addEventListener('resize',schedule);
+  vp?.addEventListener('scroll',schedule);
+  schedule();
+})();
+
 // Installed only by the Three.js BETA builder. Ordinary players never receive
 // an owner token, authorization decisions or other players' saves.
 (async function betaPortal(){
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return;
-  const build='1.400',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.403',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
-  let user=null,masterKey='',pendingPin='',auth=null,closing=false,cloudReady=false;
+  let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
+    agreement:'AI 학습 동의가 필요합니다.',
     auth:'아이디와 비밀번호를 확인하세요. 이미 가입한 아이디라면 로그인하세요.',
     credentials:'영문 소문자·숫자·밑줄 3~20자와 비밀번호 8자 이상을 사용하세요.',
-    denied:'소유자 계정에서만 열 수 있어요. 마스터 모드를 다시 켜세요.',
-    locked:'설정에서 마스터 모드를 다시 켜세요.',claim:'처음 한 번만 소유자 연결 코드가 필요해요.',
+    denied:'관리자 계정에서만 사용할 수 있어요.',
+    locked:'마스터 코드를 확인하세요.',
     rate:'잠시 후 다시 시도하세요.',conflict:'다른 기기의 저장본이 있어요. 동기화를 확인하세요.',
     missing:'현재 빌드의 검증 표본이 부족해요.',large:'저장할 데이터가 너무 커요.'
   }[e.message]||'서버 연결을 확인하고 다시 시도하세요.');
   function panel(title,html,compact=true,required=false){
     closeView();closeView=()=>{};lockLogin=required;
+    dialog.className='coriumPanel';dialog.setAttribute('aria-label',title);
     dialog.classList.toggle('compact',compact);
     dialog.innerHTML='<header><div><small>CORIUM　/　BETA</small><b></b></div>'+
       (required?'':'<button type="button" id="labClose">닫기</button>')+'</header><article>'+html+
@@ -84,29 +137,73 @@
   addEventListener('storage',e=>{
     if(e.key===AUTH&&auth&&stored()?.session!==auth.session)location.reload();
   });
-  function signIn(reason=''){
-    panel('베타 계정',`<p>처음이면 계정을 만드세요. 같은 아이디로 다른 기기에서도 이어서 플레이할 수 있어요.</p>
-      <form id="betaCredentials"><div class="fields">
-        <input name="login" aria-label="아이디" placeholder="아이디" required pattern="[a-zA-Z0-9_]{3,20}" maxlength="20" autocomplete="username" autocapitalize="none">
-        <input name="password" aria-label="비밀번호" placeholder="비밀번호 8자 이상" type="password" required minlength="8" maxlength="72" autocomplete="current-password">
-      </div>
-      <p>아이디는 영문·숫자·밑줄 3~20자예요. 비밀번호는 따로 보관하세요.</p>
-      <label><input type="checkbox" id="researchConsent"> 전투 데이터를 AI 학습에 제공 (선택)</label>
-      <p>베타 운영자는 아이디, 편성, 라운드, 자원, 승패를 실시간으로 확인합니다. 전투 기록은 30일 보관하며 계정 메뉴에서 삭제할 수 있습니다. 이 기기에 로그인 상태가 유지됩니다.</p>
-      <div class="row"><button type="submit" value="login" class="primaryAction">로그인</button>
-      <button type="submit" value="signup">계정 만들기</button></div></form>`,true,true);
+  const terms='battle-ai-v1';
+  const agreement=`<div class="agreeRow">
+    <label><input id="researchConsent" required type="checkbox">[필수] AI 학습용 전투 데이터 제공 동의</label>
+    <button id="seeTerms" type="button" aria-expanded="false" aria-controls="termsInfo">보기</button></div>
+    <p id="termsInfo" hidden>운영자가 아이디·편성·라운드·자원·승패를 확인합니다. AI는 아이디를 제외한 전투 데이터를 학습합니다. 기록은 30일간 보관하며 계정에서 삭제할 수 있습니다. 동의해야 베타를 플레이할 수 있습니다.</p>`;
+  function authScreen(title,fields){
+    closeView();closeView=()=>{};lockLogin=true;
+    dialog.className='coriumPanel authScreen';
+    dialog.setAttribute('aria-label',title);
+    dialog.innerHTML=`<div class="authFrame">
+      <div class="entryBrand" tabindex="-1" autofocus>${icon('brand')}<b>CORIUM</b><small>BETA</small></div>
+      ${fields}<div class="hint" id="cloudHint" role="status"></div></div>`;
+    if($('seeTerms'))$('seeTerms').onclick=()=>{
+      const info=$('termsInfo');info.hidden=!info.hidden;
+      $('seeTerms').setAttribute('aria-expanded',String(!info.hidden));
+      $('seeTerms').textContent=info.hidden?'보기':'접기';
+    };
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  function busy(form,on){
+    for(const button of form.querySelectorAll('button'))button.disabled=on;
+    form.toggleAttribute('aria-busy',on);
+  }
+  function signIn(reason='',create=false,name=''){
+    const op=create?'signup':'login',title=create?'계정 만들기':'로그인';
+    authScreen(title,`<form id="betaCredentials">
+      <input name="login" aria-label="아이디" placeholder="${create?'아이디 (영문·숫자·밑줄 3~20자)':'아이디'}" required pattern="[a-zA-Z0-9_]{3,20}" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" autocorrect="off">
+      <input name="password" aria-label="비밀번호" placeholder="${create?'비밀번호 (8자 이상)':'비밀번호'}" type="password" required minlength="8" maxlength="72" autocomplete="${create?'new':'current'}-password">
+      ${create?agreement:''}
+      <button type="submit" value="${op}" class="primaryAction">${title}</button>
+      <button type="button" class="switchAuth" id="switchAuth">${create?'로그인으로 돌아가기':'계정 만들기'}</button>
+    </form>`);
     notice(reason);
-    $('betaCredentials').onsubmit=async e=>{
-      e.preventDefault();const form=e.target,op=e.submitter?.value||'login';
-      if(form.dataset.busy)return;
-      form.dataset.busy='1';notice('계정 확인 중…');
+    const form=$('betaCredentials');
+    form.elements.login.value=name;
+    $('switchAuth').onclick=()=>signIn('',!create,form.elements.login.value);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(form.hasAttribute('aria-busy')||!form.reportValidity())return;
+      busy(form,true);notice('계정 확인 중…');
       try{
-        const t=await request(op,{name:form.elements.login.value.toLowerCase(),password:form.elements.password.value});
-        form.elements.password.value='';remember(t);await loadAccount($('researchConsent').checked);
-      }catch(err){notice(errorText(err))}finally{delete form.dataset.busy}
+        const t=await request(op,{name:form.elements.login.value.toLowerCase(),password:form.elements.password.value,
+          ...(create?{agreement:terms}:{})});
+        form.elements.password.value='';remember(t);await loadAccount();
+      }catch(err){notice(errorText(err))}finally{busy(form,false)}
     };
   }
-  const saveKey=()=>NS+'draft:'+user.id,consentKey=()=>NS+'learn:'+user.id;
+  function requireAgreement(){
+    authScreen('베타 이용 동의',`<form id="agreeForm"><strong id="betaName"></strong>
+      ${agreement}
+      <button type="submit" class="primaryAction">계속하기</button>
+      <button type="button" class="switchAuth" id="changeAccount">다른 계정으로 로그인</button>
+    </form>`);
+    $('betaName').textContent=user.name;
+    $('changeAccount').onclick=logout;
+    $('agreeForm').onsubmit=async e=>{
+      e.preventDefault();const form=e.target;
+      if(form.hasAttribute('aria-busy')||!form.reportValidity())return;
+      busy(form,true);
+      try{
+        await call('agree',{agreement:terms,account:user.id});
+        await loadAccount();
+      }catch(err){notice(errorText(err))}finally{busy(form,false)}
+    };
+  }
+  const saveKey=()=>NS+'draft:'+user.id;
   function portable(raw){
     const data=copyData(raw);delete data.master;
     const keep=['stage','unlocked','credits','faction','deck','presets','activePreset','menuPrefs','progressVersion','sound','growth','journal','owned','rewardBook'];
@@ -120,13 +217,15 @@
     localStorage.setItem(PROFILE_DB,JSON.stringify(db));
     if(!await profileWrite(name,()=>({data,result:true})))throw Error('storage');
     loadProfile(name);sessionStorage.removeItem(SESSION_KEY);
-    profileData.master=false;profileBaseline.master=false;
-    showMenu('home');header();dialog.close();
+    setMaster(masterKey);
+    showMenu('home');header();dialog.close();dialog.replaceChildren();
     return user.revision?JSON.stringify(portable(data)):'';
   }
-  async function loadAccount(consent){
-    const a=await call('account');user=a;
-    if(consent!==undefined)localStorage.setItem(consentKey(),consent?'yes':'no');
+  async function loadAccount(account){
+    const {masterKey:grant,...a}=account||await call('account');
+    user=a;masterKey=grant||'';
+    if(masterKey&&localStorage.getItem(lockFlag())===auth.session)await lockLab();
+    if(!a.learningAccepted){cloudReady=false;return requireAgreement()}
     const draft=JSON.parse(localStorage.getItem(saveKey())||'null');
     let data=a.progress||SESSION_DEFAULT();
     if(draft&&draft.rev===a.revision)data=draft.data;
@@ -151,11 +250,11 @@
     }
   }
   async function activate(data,dirty){
-    await lockLab();
     cloudReady=false;conflict=false;retryAt=0;
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
     cloudReady=true;
+    if(!sceneryReady){sceneryReady=true;bindScenery($('main'),{"orbit":"./corium-orbit.mp4?v=1.403","quay":"./corium-quay.mp4?v=1.403","quarry":"./corium-quarry.mp4?v=1.403","grove":"./corium-grove.mp4?v=1.403","core":"./corium-core.mp4?v=1.403"})}
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
   }
@@ -194,57 +293,117 @@
     const {lv,amount,cost}=levelState();
     panel(user.name,`<section><b>지휘관 Lv.${lv}　·　${amount} / ${cost} XP</b>
     <progress max="${cost}" value="${amount}"></progress>
-    <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><label><input type="checkbox" id="useData"> AI 학습에 전투 데이터 제공 (이 기기)</label>
-      <p>베타 운영자가 아이디와 전투 기록을 확인합니다. 학습에는 아이디를 입력하지 않습니다. 선택은 다음 전투부터 적용됩니다.</p>
+    <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다.</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
     $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
-    $('useData').checked=localStorage.getItem(consentKey())==='yes';
-    $('useData').onchange=e=>localStorage.setItem(consentKey(),e.target.checked?'yes':'no');
     $('syncAccount').onclick=async()=>{try{await sync();if(retryAt)throw Error();await loadAccount()}catch(e){notice(errorText(e))}};
     $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다.'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
         notice('전투 기록 삭제 완료')}catch(e){notice(errorText(e))}};
-    $('stopSession').onclick=async()=>{
-      await sync();if(conflict||retryAt){notice('먼저 동기화를 확인하세요.');return}
-      closing=true;await lockLab();
-      try{await call('logout')}catch{}
-      localStorage.removeItem(AUTH);sessionStorage.removeItem(SESSION_KEY);location.reload();
-    };
+    $('stopSession').onclick=logout;
   }
+  async function logout(){
+    if(closing)return;
+    if(cloudReady){
+      await sync();
+      if(conflict||retryAt){
+        accountView();notice('먼저 동기화를 확인하세요.');return;
+      }
+    }
+    closing=true;
+    await lockLab();
+    // Remove this browser's session even if the network is offline.
+    const token=auth?.access;
+    if(stored()?.session===auth?.session)localStorage.removeItem(AUTH);
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.setItem('corium:beta:logout','1');
+    if(token)await Promise.race([request('logout',{},token,true).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1000))]);
+    location.reload();
+  }
+  globalThis.betaSessionRow=()=>{
+    if(!user?.learningAccepted)return;
+    const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+    row.className='settingRow';label.textContent=user.name;
+    button.id='settingsLogout';button.type='button';button.textContent='로그아웃';button.onclick=logout;
+    row.append(label,button);$('toggleSound').parentNode.before(row);
+  };
   const permitted=()=>!!(masterKey&&profileData.master&&user);
-  async function lockLab(){
-    const key=masterKey;masterKey='';pendingPin='';header();
-    if(key)await call('close',{key}).catch(()=>{});
+  const lockFlag=()=>NS+'lock:'+user.id;
+  function setMaster(key){
+    masterKey=key;
+    // Neither the grant nor the practice switch belongs in a campaign save.
+    if(!profileBaseline||!profileData)return;
+    profileBaseline.master=profileData.master=!!key;
+    if(!key&&cloudReady)stage=CampaignRewards.next(profileData,prefFaction,stage);
+    header();
   }
-  async function unlock(pin,claim){
+  async function lockLab(){
+    const key=masterKey;
+    setMaster('');
+    if(!key)return;
+    localStorage.setItem(lockFlag(),auth.session);
     try{
-      const result=await call('open',{pin,claim});
-      if(!profileData.master||closing)return;
-      masterKey=result.key;pendingPin='';header();dialog.close();toast('연구소 연결 완료');
+      await call('close',{key},true);
+      if(!masterKey)localStorage.removeItem(lockFlag());
     }catch(e){
-      if(e.message!=='claim'){pendingPin='';toast(errorText(e));return}
-      pendingPin=pin;
-      panel('연구소 소유자 연결',`<p>현재 계정 <strong id="labName"></strong>을 관리자로 등록합니다. 개인 연결 코드는 처음 한 번만 입력하세요.</p>
-        <form id="claimForm" class="row"><input type="password" autocomplete="off" aria-label="연결 코드" placeholder="소유자 연결 코드" required><button class="primaryAction">연결</button></form>`);
-      $('labName').textContent=user.name;
-      $('claimForm').onsubmit=e=>{e.preventDefault();unlock(pendingPin,e.target.querySelector('input').value.trim())};
-      closeView=()=>{pendingPin=''};
-      if(claim)notice('연결 코드 또는 유효기간을 확인하세요.');
+      if(e.status!==403)toast('이 기기에서 잠갔어요. 연결되면 서버 잠금을 다시 확인해요.');
     }
   }
-  document.addEventListener('submit',e=>{
-    if(e.target.id!=='practiceForm'||!user)return;
-    const pin=$('practiceCode')?.value;
-    setTimeout(()=>{if(!profileData.master)lockLab();else if(pin)unlock(pin)});
-  },true);
+  async function verifyMaster(){
+    if(!user||!cloudReady||closing||changing||document.hidden)return;
+    if(!masterKey){
+      if(localStorage.getItem(lockFlag())===auth.session){
+        const {masterKey:key}=await call('account');
+        if(!masterKey&&!changing&&key){masterKey=key;await lockLab()}
+      }
+      return;
+    }
+    await lab('check');
+  }
+  for(const event of ['online','pageshow','focus'])window.addEventListener(event,()=>verifyMaster().catch(()=>{}));
+  document.addEventListener('visibilitychange',()=>verifyMaster().catch(()=>{}));
+  window.addEventListener('storage',e=>{
+    if(user&&e.key===lockFlag()&&e.newValue===auth?.session&&masterKey)endAccess();
+  });
+  function endAccess(){
+    setMaster('');
+    if(dialog.open&&!lockLogin)dialog.close();
+    if(!$('main').classList.contains('hide'))renderMenu();
+  }
+  document.addEventListener('beta-master',async e=>{
+    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing)return;
+    const button=$('masterBtn'),input=$('practiceCode');
+    const note=$('practiceNote');
+    changing=button.disabled=true;
+    try{
+      if(masterKey){
+        const done=lockLab();
+        renderMenu();uiSound('confirm');toast('마스터 모드와 연구소 해제');
+        await done;
+      }else{
+        if(!/^\d{4}$/.test(input?.value||''))throw Error('locked');
+        note.textContent='확인 중…';
+        const {key}=await call('open',{pin:input.value});
+        if(!key)throw Error('denied');
+        if(closing||!e.target.isConnected||activeProfile!==':beta:'+user.id){
+          await call('close',{key});return;
+        }
+        localStorage.removeItem(lockFlag());setMaster(key);
+        renderMenu();uiSound('confirm');toast('마스터 모드 · 두 연구소 열림');
+      }
+    }catch(err){
+      note.textContent=errorText(err);input?.select();uiSound('error');
+    }finally{changing=button.disabled=false}
+  });
   const fmt=p=>Number.isFinite(p)?(100*p).toFixed(1)+'%':'—';
   const teams=()=>FactionRegistry.active().map(f=>f.id);
   const teamName=id=>FactionRegistry.active().find(f=>f.id===id)?.n||id;
   const when=iso=>new Date(iso).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const lab=(op,args={})=>{
     if(!permitted())throw Error('locked');
-    return call(op,{build,key:masterKey,...args}).catch(e=>{
-      if(e.status===403){lockLab();dialog.close();toast(errorText(e))}
+    const key=masterKey;
+    return call(op,{build,key,...args}).catch(e=>{
+      if(key===masterKey&&[401,403].includes(e.status)){endAccess();toast('연구소 접속이 닫혔어요. 설정에서 다시 열 수 있어요.')}
       throw e;
     });
   };
@@ -262,8 +421,25 @@
       testPatch(data);
     }catch(e){notice(errorText(e))}
   }
+  // Use the same live definitions as the books, never a hand-maintained list.
+  function rosterSummary(sim){
+    const host=$('labRoster'),skills=SkillCatalog.entries();
+    const active=skills.filter(s=>s.kind==='active').length;
+    host.textContent='BETA v'+build+'　·　'+teams().length+'세력　·　엘리트 '+UNITS.length+'기　·　액티브 '+active+'종　·　패시브 '+(skills.length-active)+'종';
+    for(const id of teams()){
+      const roster=FactionRegistry.roster(id),group=sim?.factions?.[id];
+      const box=document.createElement('div');
+      const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;box.append(el)};
+      add('strong',teamName(id)+' · '+roster.length+'기');
+      add('span','평균 출격 '+Math.round(roster.reduce((n,u)=>n+u.cost,0)/roster.length));
+      if(group?.n)add('span','AI '+group.win+'승 / '+group.n+'판');
+      $('labFactions').append(box);
+    }
+    $('labBasis').textContent=sim?.training?'학습 '+sim.training+'판 · 독립 검증 '+sim.n+'판 · 캠페인 AI 기준':'현재 빌드의 캠페인 AI 검증 자료를 불러오지 못했어요.';
+  }
+  const rosterBlock='<b id="labRoster"></b><div class="labGrid" id="labFactions"></div><small id="labBasis"></small>';
   function watch(data,current){
-    dialog.querySelector('article').innerHTML=`<div class="row"><b id="feedTitle">전투 기록 연결 중…</b><small id="updated"></small></div>
+    dialog.querySelector('article').innerHTML=`${rosterBlock}<div class="row"><b id="feedTitle">전투 기록 연결 중…</b><small id="updated"></small></div>
       <div class="scroll"><table><thead><tr><th>계정</th><th>작전</th><th>세력</th><th>라운드</th><th>결과</th><th>최근 수신</th><th>학습 동의</th></tr></thead><tbody id="liveRows"></tbody></table></div>
       <section><b>AI 대전 · 전술 자동 학습</b><p id="tacticalStats">학습 표본을 확인하고 있어요.</p>
       <p>매 대전 전 채굴·중앙 쟁탈·기지 압박·호위 비중을 초반, 중반, 후반으로 나눠 다시 학습합니다. 캠페인은 고정 난이도를 사용합니다.</p></section>
@@ -271,6 +447,7 @@
       <p>이 빌드의 연구소 경기와 학습에 동의한 완료 경기를 사용합니다. 연습·중도 이탈·무승부는 제외합니다. 사용자 검증은 5명부터 계정별로 분리합니다.</p>
       <div id="networkResult"></div><div class="row"><button class="primaryAction" id="fitModel">모델 학습 및 검증</button><small>연구용 · 실전 자동 적용 꺼짐</small></div></section>
       <p>전체 빌드 최근 80건 · 클라이언트 보고 기준 · 4초 간격 갱신</p><div class="hint" id="cloudHint" role="status"></div>`;
+    rosterSummary(data.sim);
     const result=r=>{
       $('networkResult').textContent=r?
         '학습 '+r.lab+'판 + 실전 '+r.human+'판　·　연구소 검증 '+(r.labTest?.count||0)+'판 '+fmt(r.labTest?.accuracy)+
@@ -312,17 +489,28 @@
   }
   function testPatch(data){
     const sim=data.sim;
-    dialog.querySelector('article').innerHTML=`<p id="simIntro"></p><div class="meters" id="simMeters"></div>
+    dialog.querySelector('article').innerHTML=`${rosterBlock}<p id="simIntro"></p><div class="meters" id="simMeters"></div>
       <p id="victories"></p>
+      <details><summary>세력별 상대 전적</summary><div id="labDuels"></div></details>
       <section><b>능력치 패치 비교</b>
+        <div class="row"><select id="labFaction" aria-label="세력"></select></div>
         <div class="row"><select id="labUnit" aria-label="엘리트"></select>
         <select id="labStat" aria-label="능력치"><option value="hp">체력</option><option value="atk">공격력</option></select>
         <select id="labAmount" aria-label="변경량"><option value="5">+5%</option><option value="10">+10%</option><option value="-5">−5%</option><option value="-10">−10%</option></select>
         <select id="labStage" aria-label="전장"></select><button id="runPair" class="primaryAction">대조 실험</button>
         <button id="stopPair" hidden>중단</button></div>
-        <p>같은 시드와 편성으로 진영을 교대합니다. 후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다.</p>
+        <p id="labAbilities"></p>
+        <p>나머지 세 세력과 같은 시드와 편성으로 진영을 교대합니다. 후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다.</p>
         <div id="patchSummary"></div><button id="savePatch" hidden>검증 후보 저장</button></section>
         <div class="hint" id="cloudHint" role="status"></div>`;
+    rosterSummary(sim);
+    for(const id of teams()){
+      const list=sim?.matchups?.[id];
+      if(!list)continue;
+      const line=document.createElement('p');
+      line.textContent=teamName(id)+' AI　'+teams().filter(t=>list[t]?.n).map(t=>teamName(t)+' 상대 '+list[t].win+'승/'+list[t].n+'판').join(' · ');
+      $('labDuels').append(line);
+    }
     $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 단계별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
     if(sim){
       sim.missions.forEach((r,i)=>{
@@ -332,10 +520,26 @@
       });
       $('victories').textContent='자원 '+sim.ore+'판 · 캐리어 '+sim.hull+'판 · 기타 '+(sim.n-sim.ore-sim.hull)+'판　/　고정 전술 봇 상대';
     }
-    for(const u of UNITS)$('labUnit').add(new Option(u.id+' '+u.name,u.id));
+    const fleet=$('labFaction'),units=$('labUnit');
+    fleet.add(new Option('전체 세력',''));
+    for(const id of teams())fleet.add(new Option(teamName(id),id));
+    function describe(){
+      const u=UNITS.find(u=>u.id===units.value);
+      const names=items=>items.map(s=>s.name).join(' · ');
+      $('labAbilities').textContent=teamName(u.faction)+' · '+u.role+' · 출격 '+u.cost+' · 체력 '+u.hp+' · 공격 '+u.atk+
+        ' · 방어 '+Math.round(u.defense*100)+'% · 속도 '+u.spd+' · 이동 '+u.mov+' · 사거리 '+u.rng+
+        '\n패시브　'+names(FieldAbilities.list(u))+'\n액티브　'+names(FieldAbilities.activeList(u));
+    }
+    function listUnits(){
+      units.replaceChildren();
+      for(const u of UNITS)if(!fleet.value||fleet.value===u.faction)units.add(new Option(u.id+' '+u.name,u.id));
+      describe();
+    }
+    listUnits();
+    fleet.addEventListener('change',listUnits);units.addEventListener('change',describe);
     for(let i=1;i<=SEASON_COUNT;i++)$('labStage').add(new Option(missionTitle(i),i));
     let worker,candidate;
-    const fields=['labUnit','labStat','labAmount','labStage'];
+    const fields=['labFaction','labUnit','labStat','labAmount','labStage'];
     const report=r=>{$('patchSummary').textContent=r.unit+' · '+(r.stat==='hp'?'체력':'공격력')+' '+r.old+' → '+r.value+'　/　'+missionTitle(r.stage)+'　/　기준 '+r.baseline+'승 → 후보 '+r.trial+'승 (각 '+r.games+'판 · 탐색용)'};
     if(data.patch)report(data.patch);
     function stop(){
@@ -343,7 +547,7 @@
       if($('runPair')){$('runPair').disabled=false;$('stopPair').hidden=true;fields.forEach(id=>$(id).disabled=false)}
     }
     closeView=()=>{view++;stop()};
-    fields.forEach(id=>$(id).onchange=()=>{$('savePatch').hidden=true;candidate=null});
+    fields.forEach(id=>$(id).onchange=()=>{$('savePatch').hidden=true;candidate=null;$('patchSummary').textContent=''});
     $('stopPair').onclick=()=>{stop();notice('중단했어요.')};
     $('runPair').onclick=()=>{
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
@@ -382,7 +586,7 @@
   }
   let lastTerminal=Promise.resolve();
   globalThis.campaignPolicy=async zone=>{
-    if(!user||closing)return null;
+    if(!cloudReady||!user||closing)return null;
     // Finish a queued result before requesting a new strategy. On timeout
     // the game remains playable using a clearly identified offline profile.
     track();
@@ -405,7 +609,7 @@
     if(!now)return;
     if(previous!==now){
       previous=now;seq=0;previousRound=0;lastReport=0;
-      learning=localStorage.getItem(consentKey())==='yes';
+      learning=user.learningAccepted===true;
     }
     if(now.winner!==null){
       if(!now.betaReported){now.betaReported=true;publish(now,['win','loss','draw'][now.winner]||'left',true)}
@@ -416,6 +620,7 @@
     const prefix=NS+'result:'+user.id+':';
     for(const k of Object.keys(localStorage).filter(k=>k.startsWith(prefix)).slice(0,8)){
       const r=JSON.parse(localStorage.getItem(k));if(!r)continue;
+      if(r.consent!==true){localStorage.removeItem(k);continue}
       call('report',r).then(()=>localStorage.removeItem(k)).catch(()=>{});
     }
   }
@@ -425,13 +630,71 @@
   });
   window.addEventListener('online',retryResults);
   setInterval(track,1000);setInterval(retryResults,60000);
-  panel('베타 계정','<p>로그인과 진행 기록을 확인하고 있어요.</p>',true,true);
+  // Only the visible menu owns a decoder. The original art and text masks stay
+// in place until a matching movie actually starts, including on iOS Low Power.
+function bindScenery(main,clips){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const connection=navigator.connection;
+  let current='',layer,unlocked=false;
+  function soundLevel(){
+    const clip=layer;
+    if(!clip||!unlocked)return;
+    const volume=Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.sfxVolume??100)/100));
+    if(mute||volume===0||document.hidden){clip.muted=true;return}
+    try{clip.volume=volume}catch{}
+    if(!clip.muted&&!clip.paused)return;
+    clip.muted=false;
+    clip.play().catch(()=>{
+      if(layer!==clip)return;
+      clip.muted=true;clip.play().catch(()=>{});
+    });
+  }
+  for(const event of ['click','keydown','touchend']){
+    window.addEventListener(event,()=>{unlocked=true;soundLevel()},{capture:true,passive:true});
+  }
+  function update(){
+    const {screen,region}=main.dataset;
+    const id=screen==='home'?'orbit':screen==='stages'?region:'';
+    const key=!document.hidden&&!main.classList.contains('hide')&&!reduce.matches&&!globalThis.CORIUM_VIEW?.reduceMotion&&!connection?.saveData&&!matchMedia('(orientation:portrait)').matches?id:'';
+    if(current===key){soundLevel();return}
+    current=key;
+    if(layer){
+      const old=layer;layer=null;old.remove();
+      if(old.tagName==='VIDEO'){old.pause();old.removeAttribute('src');old.load()}
+    }
+    if(!key)return;
+    const src=clips[key];
+    if(!src)return;
+    const clip=document.createElement('video');layer=clip;
+    clip.loop=true;clip.muted=true;clip.defaultMuted=true;clip.playsInline=true;
+    clip.className='coriumScenery';clip.setAttribute('aria-hidden','true');
+    clip.onplaying=()=>clip.classList.add('visible');
+    const fallback=()=>{if(layer===clip){clip.remove();layer=null}};
+    clip.onerror=fallback;
+    main.prepend(clip);clip.src=src;
+    clip.play().then(soundLevel).catch(fallback);
+  }
+  new MutationObserver(update).observe(main,{attributes:true,attributeFilter:['data-screen','data-region','class']});
+  document.addEventListener('visibilitychange',update);
+  window.addEventListener('resize',update);
+  window.addEventListener('pageshow',update);
+  reduce.addEventListener('change',update);
+  connection?.addEventListener('change',update);
+  update();
+}
+
+  let sceneryReady=false;
+  const opening=window.coriumOpening;
   try{
     auth=stored();
-    if(!auth)return signIn();
-    await loadAccount();retryResults();
+    const [a]=await Promise.all([auth?call('account'):null,opening]);
+    if(!a)return signIn();
+    await loadAccount(a);retryResults();
   }catch(e){
+    await opening;
     if(e.status===401&&stored()?.session===auth?.session)localStorage.removeItem(AUTH);
     signIn(errorText(e));
+  }finally{
+    $('coriumBoot')?.remove();
   }
 })();

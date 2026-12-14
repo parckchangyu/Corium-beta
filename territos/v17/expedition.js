@@ -51,25 +51,34 @@ const Expedition=(()=>{
     if(u){
       const g=growthAdapter.status(u),f=FactionRegistry.get(u.faction);
       pane.innerHTML=`<div class="eliteSheet eliteDossier ${owned(u)?'':'unowned'}"><section class="eliteExhibit" id="eliteExhibit" aria-label="${u.name} 3D 모델">
-<div class="eliteModelStage" data-model-stage><div class="eliteModelTop"><div class="eliteModelIdentity"><button type="button" id="sheetBack" class="eliteBack" aria-label="뒤로 가기" title="뒤로 가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><span class="sectionCode eliteUnitCode">${u.id}</span></div><span class="eliteOrbitHint">360° · 드래그</span></div><div class="eliteModelFallback" aria-hidden="true">3D MODEL</div></div>
+<div class="eliteModelStage" data-model-stage><div class="eliteModelTop"><div class="eliteModelIdentity"><button type="button" id="sheetBack" class="eliteBack" aria-label="뒤로 가기" title="뒤로 가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div><span class="eliteOrbitHint"></span></div><div class="eliteModelFallback" aria-hidden="true">3D MODEL</div></div>
 <div class="eliteModelTools"><button type="button" data-model-left aria-label="왼쪽으로 회전">◀</button><button type="button" data-model-reset>정면</button><button type="button" data-model-right aria-label="오른쪽으로 회전">▶</button><button type="button" data-model-auto aria-pressed="false">자동 회전</button><small data-model-status role="status">모델 불러오는 중</small></div>
 </section>
 <article class="eliteDossierRead">
-<header class="eliteDossierHeader"><div class="eliteNameBlock"><div class="eliteFactionLine">${f.n} · ${u.role} <span class="eliteOwnership ${owned(u)?'owned':'locked'}" role="img" aria-label="${owned(u)?'보유':'미보유'}" title="${owned(u)?'보유':'미보유'}">${icon(owned(u)?'check':'lock')}</span></div><h2>${u.name}</h2><div class="eliteHeaderNumbers"><span>소환 <b class="eliteCorium">◆ ${u.cost}</b></span><span>레벨 <b>${g.level}<small>/${g.maxLevel}</small></b></span></div></div><figure class="eliteTokenDisplay"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}</button></figure></header>
+<header class="eliteDossierHeader"><div class="eliteNameBlock"><div class="eliteFactionLine">${f.n} · ${u.role} <span class="eliteOwnership ${owned(u)?'owned':'locked'}" role="img" aria-label="${owned(u)?'보유':'미보유'}" title="${owned(u)?'보유':'미보유'}">${icon(owned(u)?'check':'lock')}</span></div><div class="eliteTitleLine"><small class="sectionCode eliteUnitCode">${u.id}</small><h2>${u.name}</h2></div><div class="eliteHeaderNumbers"><span>소환 <b class="eliteCorium">◆ ${u.cost}</b></span><span>레벨 <b>${g.level}<small>/${g.maxLevel}</small></b></span></div></div><figure class="eliteTokenDisplay"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(u)}</button></figure></header>
 <div class="fragmentRead eliteDossierProgress"><div><span>조각 경험치</span><b>0 조각</b></div><div class="fragmentTrack" aria-hidden="true"></div></div>
 <dl class="eliteQuickStats" aria-label="기본 능력치">${[['체력',u.hp],['공격',u.atk],['방어',Number((u.defense*100).toFixed(2))+'%'],['속도',u.spd],['사거리',u.rng],['이동',u.mov]].map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')}</dl>
 <section class="eliteSkillSection" aria-label="보유 스킬"><h3>보유 스킬 <small id="eliteSkillCount"></small></h3><div class="skillLinks" id="eliteSkillLinks"></div></section>
 <div class="eliteDossierActions expActions"><button type="button" id="sheetGrow" aria-expanded="false" aria-controls="growState">${icon('stats')}성장</button><button type="button" id="sheetInfo" aria-haspopup="dialog">${icon('info')}정보</button></div>
 <p id="growState" hidden>조각을 모아 레벨을 올리는 기능은 준비 중입니다</p>
-<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><section class="eliteFieldNotes"><b>${u.role} · ${u.specialty}</b><p>${u.tactics}</p><p><strong>약점</strong> ${u.weakness}</p></section><button id="supplyRoute" class="supplyRoute">${({starter:"기본 편성",campaign:"작전 전용",pack:"보급 전용"})[CampaignRewards.policy.get(u.id)?.kind]} · 합류 경로 보기</button><p>${EliteStories[u.id]?.join('<br>')||f.lore}</p></dialog>
+<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><p class="unitRecord"><span class="recordLabel">유닛 서사</span><span>${EliteStories[u.id]?.join('<br>')||f.lore}</span></p>
+<section class="eliteFieldNotes">
+  <p class="unitRecord"><span class="recordLabel">유닛 특징</span><span><b>${u.role} · ${u.specialty}</b>${u.tactics}</span></p>
+  <p class="unitRecord"><span class="recordLabel">유닛 약점</span><span>${u.weakness}</span></p>
+</section>
+<button type="button" id="supplyRoute" class="unitRecord supplyRoute" aria-haspopup="dialog">
+  <span class="recordLabel">획득 경로</span><span>${RewardUI.routeLabel(u)}</span><span aria-hidden="true">›</span>
+</button>
+
+</dialog>
 </article></div>`;
       SkillBook.links(u);
       if(globalThis.EliteDossier)EliteDossier.mount($("eliteExhibit"),u.id);
       $('sheetToken').onclick=()=>inspectToken(u.id);
       $('sheetBack').onclick=()=>{if(sheetOrigin){const back=sheetOrigin;sheetOrigin=null;selected=null;back();return}selected=null;elites();pane.scrollTop=collectionScroll};
       const info=$('eliteInfoDialog');
-      $('supplyRoute').onclick=()=>{info.close();RewardUI.acquisition(u,()=>openElite(u.id,sheetOrigin))};
-      $('sheetInfo').onclick=()=>{uiSound('open');if(!info.open)info.showModal()};
+      $('supplyRoute').onclick=()=>{const back=sheetOrigin;info.close();RewardUI.acquisition(u,()=>openElite(u.id,back))};
+      $('sheetInfo').onclick=()=>{uiSound('open');if(!info.open){info.showModal();info.scrollTop=0}};
       $('eliteInfoClose').onclick=()=>{uiSound('close');info.close()};
       info.addEventListener('click',e=>{if(e.target===info){const b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}});
       info.addEventListener('close',()=>{$('sheetInfo')?.focus({preventScroll:true})});
@@ -115,10 +124,17 @@ const Expedition=(()=>{
   }
   function archive(){
     const s=season(),factions=reviewFactions();
-    pane.innerHTML=`<div class="sectionCode">ARCHIVE &nbsp;/&nbsp; TERRITOS</div><h2>아카이브</h2><div class="factionTabs archiveTabs">${[['universe','세계관'],['factions','세력 기록'],['chronicles','시즌 시나리오'],['timeline','연대기']].map(([key,name])=>`<button data-archive="${key}" aria-pressed="${archiveTab===key}">${name}</button>`).join('')}</div><div id="archiveBody"></div>`;
+    pane.innerHTML=`<div class="sectionCode">ARCHIVE &nbsp;/&nbsp; TERRITOS</div><h2>아카이브</h2><div class="factionTabs archiveTabs">${[['rules','룰북'],['universe','세계관'],['factions','세력 기록'],['chronicles','시즌 시나리오'],['timeline','연대기']].map(([key,name])=>`<button data-archive="${key}" aria-pressed="${archiveTab===key}">${name}</button>`).join('')}</div><div id="archiveBody"></div>`;
     pane.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>{archiveTab=b.dataset.archive;archive();uiSound('select')});
     const body=$('archiveBody');
     if(rememberRecords(s))storeProfile();
+    if(archiveTab==='rules'){
+      body.innerHTML='<h3>동시 지휘 전술</h3><p>두 지휘관이 각자 명령을 내리면 양측 부대가 동시에 움직입니다. 전투가 시작되면 스킬로 실시간 개입할 수 있습니다.</p>'+
+        '<h3>명령 단계</h3><p>트루퍼의 운반로를 정하고 엘리트의 이동과 공격을 예약하세요. 상대가 이동할 칸을 예측해 공격하면 치명타를 노릴 수 있습니다.</p>'+
+        '<h3>액션 단계</h3><p>예약한 명령이 실행됩니다. 공격이 닿기 전에 긴급 회피를 쓰거나, 속박으로 퇴로를 막으세요.</p>'+
+        '<h3>승리</h3><p>목표량의 코리움을 먼저 모으거나 적 캐리어를 파괴하세요. 출격에 쓴 코리움만큼 승리에 필요한 자원도 다시 모아야 합니다.</p>';
+      return;
+    }
     if(archiveTab==='universe'){body.innerHTML='<h3>테리토스와 코리움</h3><p>새로 발견된 행성 테리토스에는 보랏빛 코리움 광맥이 있다 각 원정대가 채취와 수송로 확보에 나섰다</p><p>캐리어는 원정대의 공중 정박지다 트루퍼가 광물을 운반하고 엘리트가 수송로를 지킨다 코리움의 기원은 아직 확인되지 않았다</p><h3>탐사 지역</h3><p>'+s.chapters.map(c=>c.title).join(' · ')+'</p><h3>원정대 기록</h3><p>'+s.relatedElites.map(unitById).filter(u=>u&&factions.some(f=>f.id===u.faction)).map(u=>u.name).join(' · ')+'</p>';return}
     if(archiveTab==='factions'){
       const f=factions.find(f=>f.id===archiveRecord)||factions[0];

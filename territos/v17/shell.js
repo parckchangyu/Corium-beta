@@ -252,8 +252,9 @@ function settingsScreen(){
   <div class="settingRow"><span>게임 초기화</span><button type="button" id="resetProgress">처음부터 시작</button></div>
   ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}
   <!-- beta-access --><form class="practiceMode" id="practiceForm"><label for="practiceCode">마스터 모드</label>
-  ${profileData.master?'':'<input id="practiceCode" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="마스터 코드" placeholder="코드 4자리">'}<button id="masterBtn" type="submit">${profileData.master?'해제':'권한 부여'}</button><small role="status" id="practiceNote"></small></form><!-- /beta-access -->`;
+  ${profileData.master?'':'<input id="practiceCode" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="마스터 코드" placeholder="코드 4자리">'}<button id="masterBtn" type="submit">${profileData.master?'해제':'코드 확인'}</button><small role="status" id="practiceNote"></small></form><!-- /beta-access -->`;
   bindSettings();
+  globalThis.betaSessionRow?.();
   $('resetProgress').onclick=async()=>{
     if(!window.confirm('현재 지휘관의 스테이지 진행도, 모집한 엘리트, 편성, 크레딧과 환경설정을 초기화할까요? 초기화하면 되돌릴 수 없습니다'))return;
     if(!await resetCurrentProfile()){rejectAction('저장에 실패해 초기화할 수 없습니다');return}
@@ -264,11 +265,7 @@ function settingsScreen(){
   /* beta-access */
   $('practiceForm').onsubmit=event=>{
     event.preventDefault();
-    if(!profileData.master&&$('practiceCode').value!=='0328'){
-      $('practiceNote').textContent='코드를 확인하세요';$('practiceCode').select();uiSound('error');return;
-    }
-    profileData.master=!profileData.master;if(!profileData.master)stage=Math.min(stage,unlocked);
-    save();uiSound('confirm');renderMenu();toast(profileData.master?'마스터 모드 켜짐':'마스터 모드 해제');
+    event.currentTarget.dispatchEvent(new Event('beta-master',{bubbles:true}));
   };
   /* /beta-access */
   if(hasOld)$('legacyForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;try{if(await resumeOldProfile(sanitizeName(form.commander.value),form.password.value)){showMenu('home');toast('기존 편성을 불러왔습니다')}else toast('이름과 비밀번호를 확인하세요')}catch{toast('저장된 프로필을 읽을 수 없습니다')}};
