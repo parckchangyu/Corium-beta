@@ -35,7 +35,17 @@ function readFaction(id){
     get('h2').textContent=entry.title;
     get('.hqText').replaceChildren(...entry.paragraphs.map(text=>{
       const p=document.createElement('p');
-      p.textContent=text;
+      for(const sentence of text.split(/(?<=[.!?]) +/)){
+        const row=document.createElement('span');
+        row.className='hqSentence';
+        for(const phrase of sentence.split('\n')){
+          const run=document.createElement('span');
+          run.textContent=phrase;
+          if(row.childNodes.length)row.append(' ');
+          row.append(run);
+        }
+        p.append(row);
+      }
       p.classList.toggle('speech',text.startsWith('“'));
       return p;
     }));

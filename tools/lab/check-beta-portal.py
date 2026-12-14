@@ -122,9 +122,34 @@ def headquarters(p):
     assert p.locator('.homeLinks button').all_inner_texts()==names[1:]
     p.locator('.homeLinks [data-page="archive"]').click()
     assert p.locator('.menuLeft button:visible').all_inner_texts()==names
-    assert p.locator('[data-archive="rules"]').get_attribute('aria-pressed')=='true'
-    p.locator('[data-archive="universe"]').click()
-    assert "네 세력은 같은 순간" in p.locator('#archiveBody').inner_text()
+    assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
+    assert p.locator('[data-rule]').count()==26 and not p.locator('[data-archive]').count()
+    nav=p.locator('.guideLayout nav')
+    assert nav.evaluate('n=>n.scrollWidth>n.clientWidth')
+    def topic(label):
+        button=nav.get_by_role('button',name=label,exact=True)
+        button.click()
+        assert button.get_attribute('aria-pressed')=='true'
+        return p.locator('#archiveBody').inner_text()
+    assert '810개' in topic('성장')
+    assert '0.1%p' in p.locator('#archiveBody').inner_text()
+    assert p.locator('.ruleExample').count()==1
+    assert '캡틴 지정' in topic('캡틴')
+    p.locator('[data-step="1"]').click()
+    assert nav.locator('[aria-pressed=true]').inner_text()=='특수 명령'
+    rules=p.locator('#archiveBody').inner_text()
+    assert all(word in rules for word in ['11라운드','전투당 한 번'])
+    rules=topic('세력별 명령')
+    assert all(word in rules for word in ['스틸윙','깡통따기','레보카 옴네르','M00.EXE'])
+    assert '즉시 철수' in topic('철수') and '즉시 철수' not in topic('승리 조건')
+    assert '적중' in topic('타격 판정')
+    assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','0%']
+    p.locator('#menuShop').click()
+    assert p.locator('.packs .packArt').first.locator('img').count()==1
+    assert '모나크 인장' in p.locator('.packs').inner_text() and '확률' not in p.locator('.packs').inner_text()
+    assert p.locator('.packs').evaluate('x=>x.scrollWidth>x.clientWidth && x.scrollHeight<=x.clientHeight+1')
+    p.locator('.supplyScroll button').last.click()
+    p.wait_for_function("document.querySelector('.packs').scrollLeft>0")
     p.locator('#menuElites').click()
     for team in ['union','black_comet','astra','monarch']:
         p.locator(f'[data-house-tab="{team}"]').click()
@@ -144,7 +169,7 @@ def headquarters(p):
         assert p.locator('#eliteQuery').input_value()=='01'
         p.locator('#eliteQuery').fill('')
     p.locator('#menuArchive').click()
-    assert p.locator('[data-archive="rules"]').get_attribute('aria-pressed')=='true'
+    assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
     for key in ['Deck','Skills','Shop','Settings']:
         p.locator('#menu'+key).click()
         assert p.locator('#menu'+key).get_attribute('aria-current')=='page'
@@ -243,6 +268,17 @@ with sync_playwright() as pw:
     p.evaluate("showMenu('home')")
     p.locator('#homeStart').click()
     assert p.locator('[data-stage]:not(.lockedMission)').count()==4
+    assert p.locator('.missionGoal').inner_text()==p.evaluate('FactionRegistry.get(CampaignRewards.opponent(prefFaction,stage)).n')
+    assert p.evaluate("""()=>{
+      const key='s1/'+prefFaction+'/1',first=profileData.rewardBook.first;
+      first[key]='paid';
+      try{
+        stageScreen();
+        const button=n=>document.querySelector('[data-stage="'+n+'"]');
+        return button(1).textContent.trim()==='1'&&!button(1).querySelector('svg')&&
+          button(1).className===button(2).className&&button(3).classList.contains('lockedMission');
+      }finally{delete first[key];stageScreen()}
+    }""")
     assert not p.locator('#regionReward').count()
     screen(p,'operations')
     tokens=p.evaluate("""async ()=>{

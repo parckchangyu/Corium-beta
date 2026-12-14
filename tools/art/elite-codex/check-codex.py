@@ -83,7 +83,7 @@ try:
    assert page.locator("#sheetSource,#sheetLore,.eliteDossier details").count()==0
    assert page.locator("#sheetBack").get_attribute("aria-label")=="뒤로 가기"
    assert page.locator(".eliteModelIdentity #sheetBack").count()==1
-   assert page.locator(".eliteDossierActions button").all_inner_texts()==["성장","정보"]
+   assert page.locator(".eliteDossierActions button").all_inner_texts()==["정보"]
    expected_skills=page.evaluate("id=>SkillCatalog.entries().filter(s=>s.holders.some(u=>u.id===id)).map(s=>({key:s.kind+'/'+s.id,name:s.name,kind:s.kind}))",uid)
    buttons=page.locator("#eliteSkillLinks [data-skill-key]")
    assert buttons.count()==len(expected_skills)
@@ -144,8 +144,7 @@ try:
    assert all(value and value in text for value in expected_notes),(uid,expected_notes,text)
    page.locator("#eliteInfoClose").click()
    assert not page.locator("#eliteInfoDialog").evaluate("d=>d.open")
-   page.locator("#sheetGrow").click();assert page.locator("#growState").is_visible()
-   page.locator("#sheetGrow").click();assert not page.locator("#growState").is_visible()
+   assert page.locator("#sheetGrow,#growState,#levelUp").count()==0
    page.screenshot(path=str(out/f"{uid}-dossier.png"))
    linked=[]
    if uid=="U04":
@@ -179,7 +178,12 @@ try:
       if(render.mode!=='three'||render.stage!==0||!models.some(a=>a.id===u.id&&a.external&&a.visible))throw Error(id+' missing 3D actor');
       if(id==='cooperation'&&(!u.teamBonus||v.motion.actual.length!==2))throw Error('formation');
       if(id==='resonance'&&u.curhp<=u.initialHP)throw Error('recovery');
-      if(id==='plunder'&&(!state.plundered[0]||state.plundered[0]!==state.corium[0]||state.troops[0].hp!==0))throw Error('loot');
+      if(id==='plunder'){
+        // The demo's single loaded crew leaves the roster on the confirmed kill.
+        const loot=40*FieldAbilities.settings(u).cargoRate;
+        if(!(loot>0)||state.plundered[0]!==loot||state.corium[0]!==loot||
+           state.passiveMetrics.plunder.count!==1||state.troops.length!==0)throw Error('loot');
+      }
       if(id==='succession'&&(!Succession.active(u,u)||!Succession.speed(u)||!models.some(a=>a.id===v.id&&a.external)))throw Error('inheritance');
       return {models:models.map(a=>a.id),metric:state.passiveMetrics[id]};
     }""",passive)

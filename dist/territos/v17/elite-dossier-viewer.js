@@ -1,6 +1,6 @@
 // Elite dossier: actual field models, never a second character mesh.
 import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?v=roster5';
+import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?v=regalia1';
 const root=new URL('../../assets/three/',import.meta.url);
 let current=null;
 const tau=2*Math.PI,initial=.32;
@@ -72,7 +72,7 @@ export async function mount(host,id){
   const row=art.instantiate(id,0);v.row=row;
   if(row.outline)row.outline.visible=false;if(row.cargo)row.cargo.visible=false;
   if(row.external?.shadow)row.external.shadow.visible=false;
-  row.g.scale.setScalar(1);art.animate(row,{id,side:0,serial:0,carry:0,mode:'to'},{moving:false},0,true,true);
+  row.g.scale.setScalar(1);art.animate(row,{id,promoted:host.dataset.promoted==='true',side:0,serial:0,carry:0,mode:'to'},{moving:false},0,true,true);
   row.g.updateMatrixWorld(true);
   const b=new T.Box3().setFromObject(row.body,true),center=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3());
   if(!Number.isFinite(size.y)||size.y<=0)throw Error('Invalid model bounds');

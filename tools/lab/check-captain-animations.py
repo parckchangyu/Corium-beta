@@ -57,7 +57,7 @@ try:
         for i,(house,id,marks) in enumerate([('union','U09',[(.28,'reticle'),(1.66,'steelwing'),(2.09,'fire')]),
            ('black_comet','B08',[(.32,'breaker'),(.53,'freight')]),('astra','A05',[(.25,'arbor'),(.51,'rosette')]),('monarch','M01',[(.35,'diadem'),(3.2,'diadem')])]):
             page.evaluate("""([house,id,i])=>{
-              state.phase='action';state.pause=true;state.round=10;state.teams=[house,'union'];state.squadIds=[[id],['U02']];
+              state.phase='action';state.pause=true;state.round=CaptainOrders.unlock;state.teams=[house,'union'];state.squadIds=[[id],['U02']];
               state.elapsed=35+6*i;state.captains=[makeCaptain(id,0,2,3),makeCaptain('U02',1,4,3)];
               state.troops=[];state.corium=[1000,1000];state.winner=null;state.fallen=[];state.boarders=[];state.skillCues=[];
               state.castQueue=[];state.damageCues.clear();shots.length=0;state.mines=[[4,4],[2,5],[5,2]];state.formationDirty=true;
@@ -124,7 +124,7 @@ try:
                 if house=='astra':
                     assert any(side==1 and motion=='retreat' and accent=='recall' for side,motion,accent in d['actors'])
             if house=='monarch':
-                assert page.evaluate("""()=>{state.round=13;CaptainOrders.newRound();paintFixture();return !CoriumThree.state().skillObjects.diadem}""")
+                assert page.evaluate("""()=>{state.round=CaptainOrders.unlock+3;CaptainOrders.newRound();paintFixture();return !CoriumThree.state().skillObjects.diadem}""")
         browser.close()
         print('End',errors,flush=True)
         assert not errors

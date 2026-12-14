@@ -1,4 +1,5 @@
 import {installHeadquarters} from './headquarters/install.mjs';
+import {installFieldUpdate} from './field-update.mjs';
 import {installCaptain} from './captain.mjs';
 import {integrate} from './integrate.mjs';
 // Only the BETA builder includes the account panel and local what-if worker.
@@ -14,6 +15,7 @@ export async function installPortal(root,version){
   const html=(await read('index.html')).replace(/<link rel="stylesheet" href="\.\/beta-portal\.css[^"]*">/,'').replace(/<script src="\.\/beta-portal\.js[^"]*"><\/script>/,'');
   await integrate(read,write,local);
   await installCaptain(read,write,local);
+  await installFieldUpdate(read,write);
   const factions=Array.from(html.matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g),m=>m[1]);
   if(factions.length<5)throw Error('Missing registry');
   const files=['territos/captains.js',...factions,'territos/v17/season.js','territos/v17/environment.js',

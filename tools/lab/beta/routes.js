@@ -6,3 +6,16 @@ const SeasonRoutes={
   astra:{start:['A02','A07','A11','A15','A17'],boss:['A01','A13','A05','A09']},
   monarch:{start:['M02','M06','M13','M16','M20'],boss:['M07','M19','M05','M12']}
 };
+
+// Offsets in season order exclude the player. Each region uses all three
+// rivals and consecutive stages never repeat, including across boundaries.
+const seasonOpponents=[
+  [2,1,3,1,2],
+  [3,2,1,2,3],
+  [1,3,2,3,1],
+  [2,1,3,2,1]
+].flat();
+function seasonOpponent(faction,stage){
+  const teams=Object.keys(SeasonRoutes);
+  return teams[(teams.indexOf(faction)+seasonOpponents[stage-1])%teams.length];
+}

@@ -1,11 +1,21 @@
-#left .orderMark{padding:1px 3px;background:#061924ea;color:#dbfaaf;font-size:10px}
+#left .orderMark{inset:auto 0 0;line-height:1.25;white-space:nowrap;text-align:center;padding:1px 0;background:#061924ea;color:#dbfaaf;font-size:10px}
 #modal.open.eliteDock .commandActions{gap:clamp(1px,.4vw,6px)}
 #modal.open.eliteDock .commandActions>button{white-space:nowrap;padding-inline:clamp(3px,.55vw,9px);min-height:44px}
 #modal.open.eliteDock .commandActions>[data-ultimate]{color:#ffdf8e;background:#59442644;border:1px solid #c69e5880;border-radius:5px}
-#modal.open.eliteDock [data-ultimate] i{display:flex;gap:3px;align-items:center}
-#modal.open.eliteDock [data-ultimate] b{font:700 10px system-ui}
+#modal.open.eliteDock .commandActions>[data-ultimate]:disabled{opacity:1;color:#778683;border-color:#79919550;background:#101f24}
+.eliteDock .commandDial{display:grid;place-items:center;position:relative;isolation:isolate;font-style:normal}
+.eliteDock .commandDial em:not([hidden]){
+  display:grid;place-items:center;position:absolute;inset:-3px;pointer-events:none;
+  border-radius:50%;background:conic-gradient(#0a192480 var(--charge),#050d14eb 0);
+  color:#fff;font:700 11px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000
+}
+.eliteDock .commandDial em[hidden]{display:none}
+.eliteDock .commandActions [data-counting][data-order]::after{display:none}
+.eliteDock [data-ultimate][data-status=spent] i{opacity:.52}
+.eliteDock [data-ultimate][data-status=spent] span{text-decoration:line-through}
 #modal.open.eliteDock [data-ultimate][data-status=queued]{color:#edffaf;border-color:#dbf88d}
-#modal.open.eliteDock [data-ultimate]:is([data-status=locked],[data-status=spent]){color:#d6c9ac;background:#171e23}
+.onboardCaptain{display:inline-flex;vertical-align:middle;align-items:center;color:#ffdf8e;margin-right:3px}
+.onboardCaptain svg,.handName .onboardCaptain svg,.manifestList .onboardCaptain svg{width:1.05em;height:1.05em;stroke:currentColor}
 @media(max-width:850px){
  #modal.open.eliteDock{max-width:96%;gap:2px}
  #modal.open.eliteDock .commandActions>button{font-size:11px;padding-inline:3px;min-width:36px}
@@ -29,3 +39,63 @@ img:is([src*="/portraits/"],[src*="/tokens/"],[src*="/carriers/"],[src*="/figure
 .bookDetail[data-skill-type=ultimate] dt{flex:none}
 .bookDetail[data-skill-type=ultimate] dd{word-break:keep-all}
 .captainSeatNote{color:#f2dba0;font-weight:500}
+
+/* The two teams share one fixed column. Readouts never displace a portrait. */
+#app #left{
+  --portrait:clamp(26px,calc(13.5dvh - 17px),48px);
+  --row-gap:clamp(2px,calc(2dvh - 4px),6px);
+  top:48.8%;width:var(--portrait);gap:clamp(4px,1.7dvh,12px);pointer-events:none
+}
+#left .deployedSide{display:grid;justify-items:center;gap:var(--row-gap);width:100%;--team:#a5eef6}
+#left .deployedSide[data-side="1"]{--team:#ffac98}
+#left .deployedSide>small{
+  color:var(--team);font:750 clamp(10px,2.8dvh,13px)/1.15 system-ui;
+  white-space:nowrap;text-shadow:0 1px 3px #061723,0 0 4px #061723
+}
+#left .slotWrap>button{
+  width:var(--portrait);height:var(--portrait);border-radius:22%;pointer-events:auto
+}
+#left .slotWrap>button.filled{border-color:var(--team);box-shadow:0 1px 4px #06192473}
+#left .slotWrap>button[data-slot-health=warning]{border-color:#e8ac54}
+#left .slotWrap>button[data-slot-health=critical]{border-color:#ff786b}
+#left .slotWrap>button.active{outline:2px solid #dbfaaf;outline-offset:0}
+#left .slotWrap>button:disabled{pointer-events:none;opacity:.45}
+#left .slotWrap>button[data-enemy-slot]:empty{background:#311f2459;border-color:#ffb59e87}
+#left .slotDetails{
+  position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);
+  display:flex;align-items:center;width:max-content;gap:4px;pointer-events:none
+}
+#left .slotDetails .slotEffects{
+  --effect:min(19px,calc((var(--portrait) - 1px)/2));
+  position:static;grid-template-rows:repeat(2,var(--effect));row-gap:1px
+}
+#left .slotDetails .slotEffects:empty{display:none}
+#left .slotEffects>button{height:var(--effect);width:var(--effect);pointer-events:auto}
+#left .slotReadout{
+  display:grid;justify-items:start;
+  font:750 clamp(10px,3.05dvh,14px)/1.18 system-ui;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 2px #03131c
+}
+#left .slotNumbers{display:flex;align-items:center}
+#left .slotReadout em{display:block;font-style:normal;padding:1px 3px;border-radius:3px;background:#041723c9}
+#left .slotReadout .strike{color:#eef8ff}
+#left .slotReadout :is(.special,.critical){color:#ffdf85}
+#left .slotReadout .miss{color:#c7d5dc}
+#left .slotReadout .activeSkill{color:var(--team)}
+#left .slotReadout .trait{color:#d8ddff}
+#left .slotReadout .loss{color:#ff9883}
+#left .slotReadout .gain{color:#91f3ad}
+@keyframes slotIn{from{opacity:.35;transform:translateY(2px)}}
+@media(prefers-reduced-motion:no-preference){
+  #left .slotReadout em{animation:slotIn .12s ease-out}
+}
+#app #elitePopover{max-height:min(65dvh,calc(100dvh - 88px));scrollbar-width:thin}
+#modal.open.enemyCarrier{gap:clamp(6px,1.4vw,16px);color:#f3f7f8}
+.enemyCarrier .commandName small{color:#ffbba5}
+.enemyCarrier .enemyLevel{display:grid;gap:3px;min-width:clamp(62px,10vw,105px);font-variant-numeric:tabular-nums}
+.enemyLevel small{color:#bacfcf;font-size:11px}
+.enemyLevel strong{white-space:nowrap;font-size:clamp(11px,1.5vw,14px)}
+.enemyLevel meter{display:block;width:100%;height:6px;border:none;background:#355364;border-radius:2px}
+.enemyLevel meter::-webkit-meter-bar{background:#355364;border:none}
+.enemyLevel meter::-webkit-meter-optimum-value{background:#ffb59e}
+.enemyLevel meter::-moz-meter-bar{background:#ffb59e}

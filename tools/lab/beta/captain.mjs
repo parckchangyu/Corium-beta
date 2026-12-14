@@ -20,7 +20,10 @@ export async function installCaptain(read,write,local){
   await patch('battle-v15.js',()=>{
     after('state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];','CaptainOrders.init();');
     after('cp.isSquadCaptain=state.squadIds[side][0]===id;','CaptainOrders.deployed(cp);');
-    after('function deployCost(side,id){','\n  if(state.commanders?.[side]?.returns[id])return 0;');
+    span('function deployCost(side,id){','function recallRemaining(cp)', 'function deployCost(side,id){return unitById(id).cost}\n');
+    one(',redeployRate:.30','');
+    one('  if(state.withdrawals[side][id])state.withdrawals[side][id].discount=false;\n','');
+    one('{discount:true,nextRound:state.round+CFG.recallRounds}', '{nextRound:state.round+CFG.recallRounds}');
     after('function troopStep(t,dt,eliteHits,hits){','\n  if(t.returnedRound===state.round)return;');
     one("function commandStart(){if(selection?.mode==='skill')hidePanels();state.round++;",
       "function commandStart(){if(['skill','ultimate'].includes(selection?.mode))hidePanels();state.round++;CaptainOrders.newRound();");
@@ -36,6 +39,9 @@ export async function installCaptain(read,write,local){
     if(m?.arrived&&!m.failure&&dockedSite(state,cp.side)==null)continue;
     const permitted=m?.arrived&&!m.failure&&m.goal&&!dist(cp,m.goal)&&canWithdraw(cp);`);
     before('  cp.removedAt=cp.boardAt=state.elapsed;', '  cp.ultimatePlan=null;\n');
+    after('const actual=damage>0?lost*hit.damage/damage:0;', "\n      if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual);");
+    after("if(!selection?.mode&&onCarrierHull(x,y)){showCarrier();return}",
+      "\n    if(!selection?.mode&&onCarrierHull(x,y,1)){inspectEnemyCarrier();return}");
     // A strike resolves against occupants at impact. Reuse the normal death
     // and cargo paths without triggering on-hit passives or friendly rewards.
     one('||baseImmune(target)||target.fell','||(!hit.steelwing&&baseImmune(target))||target.fell');
@@ -65,13 +71,64 @@ export async function installCaptain(read,write,local){
     before('  if(down&&!down.moved&&(!down.aim', '  if(down?.moved&&down.board)CaptainHUD.drop(down.board,e.offsetX,e.offsetY);\n');
   },'captain-engine.js');
 
+  await patch('factions/actives.js',()=>after('row(s).healing+=n;if(n){t.healedAt=state.elapsed;',
+    "if(typeof DeploymentHUD!=='undefined')DeploymentHUD.heal(t,n);"));
+  await patch('factions/abilities.js',()=>after('metric(type,u,amount);',
+    "\n    if(typeof DeploymentHUD!=='undefined'&&['aid','medic','root','resonance'].includes(type))DeploymentHUD.heal(from,amount);"));
+  const roster=await local('deployment-hud.js');
   await patch('v17/tactics.js',()=>{
+    // Format visible prose only, preserving decimal points, IDs and abbreviations.
+    s+=String.raw`
+function descriptionLines(value){
+  return String(value??'').replace(/([가-힣0-9%)’])\.(?=\s|$)\s*/g,'$1\n').trimEnd();
+}
+`;
+    one("${s.description||''}","${descriptionLines(s.description)}");
+    one('${p.describe(FieldAbilities.settings(u),u)}','${descriptionLines(p.describe(FieldAbilities.settings(u),u))}');
+    one("effect.name+' · '+effect.detail","effect.name+' · '+descriptionLines(effect.detail)");
+
     one('u.side===0&&u.live&&!u.commandComplete','u.side===0&&u.live&&!hasFieldOrder(u)');
-    span('  const marks=u=>','  const indicators=list.map(slotConditions);','  const marks=CaptainHUD.mark;\n');
+    span('function updateSlots(){','const baseHidePanels=hidePanels;',roster+'\n');
+    after("if(popup==='carrier')syncCarrier();","\n  if(popup==='enemyCarrier')syncEnemyCarrier();");
     after('function slotConditions(u){\n  const effects=[];','\n  CaptainHUD.effects(u,effects);');
     after('function infoContent(cp){',"\n  if(eliteInfo==='ultimate')return CaptainHUD.info(cp);");
     one('[data-mode],[data-skills],[data-recall]','[data-mode],[data-skills]');
     one("button.hasAttribute('data-recall')?'withdraw':button.dataset.mode","button.dataset.mode");
+    one('eliteAnchor,eliteInput=null;', 'eliteAnchor;');
+    one('eliteAnchor=null;eliteInput=null;', 'eliteAnchor=null;');
+    one('openEliteInfo(kind,anchor,input=null)', 'openEliteInfo(kind,anchor)');
+    one('eliteAnchor=anchor;eliteInput=input;', 'eliteAnchor=anchor;');
+    span("document.addEventListener('pointerdown',e=>{\n  if(eliteInfo", 'function remainingStrikes(cp){', `function dismissEliteInfo(event){
+  if(!eliteInfo||event.target.closest('#elitePopover,[data-info-elite]'))return;
+  if(eliteInfo.startsWith('active/')&&event.target.closest('[data-skills]'))return;
+  closeEliteInfo();
+}
+document.addEventListener('pointerdown',dismissEliteInfo,true);
+document.addEventListener('click',dismissEliteInfo,true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&eliteAnchor?.hasAttribute('data-info-elite')){
+    event.stopImmediatePropagation();closeEliteInfo();
+  }
+},true);
+window.addEventListener('resize',()=>LandscapeGate.blocked()?closeEliteInfo():placeEliteInfo());
+function bindEliteInfo(button){
+  const kind=button.dataset.infoElite,active=eliteInfo===kind;
+  button.setAttribute('aria-expanded',String(active));
+  if(active){
+    // The command dock is rebuilt when the phase changes. Keep the same panel.
+    eliteAnchor=button;button.setAttribute('aria-describedby','elitePopover');
+    placeEliteInfo();
+  }
+  button.onclick=()=>eliteInfo===kind?closeEliteInfo():openEliteInfo(kind,button);
+}
+`);
+    one('closeEliteInfo();const cp=selection,editable=',"if(!eliteAnchor?.hasAttribute('data-info-elite'))closeEliteInfo();\n  const cp=selection,editable=");
+    one('forEach(bindEliteInfoHold)', 'forEach(bindEliteInfo)');
+    // The battle owns the volley budget. Never predict a count during planning.
+    span('function remainingStrikes(cp){','function syncCaptain(){');
+    span("  const counter=m.querySelector('.strikeCount');","  const done=m.querySelector('.unitDone');");
+    one(`\${mode==='attack'?'<span class="strikeCount"></span>':''}\${icon(['move','strike','guard'][i])}`,
+      `\${mode==='attack'?CaptainHUD.dial('strike','strikeRemaining'):icon(mode)}`);
     span("  const done=m.querySelector('.unitDone');","    for(const mode of ['attack','guard'])","  CaptainHUD.sync(cp,m);\n  if(!cp.side){\n");
     span('    const rounds=recallRemaining(cp);',"  for(const btn of m.querySelectorAll('[data-skills]'))","  }\n");
     span('    (cp.side===0?`<button data-recall=', '  commandDock(cp.name','    CaptainHUD.action(cp);\n');
@@ -80,11 +137,14 @@ export async function installCaptain(read,write,local){
     span("  const recall=modal.querySelector('[data-recall]');","  for(const button of modal.querySelectorAll('[data-skills]'))","  CaptainHUD.bind(cp,modal);\n");
   },'captain-hud.js');
   await patch('v16/world.js',()=>{
-    after('      commandMarks(g,e,current,time);',"\n      if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose,captions);");
+    after('      commandMarks(g,e,current,time);',"\n      if(typeof CaptainHUD!=='undefined')CaptainHUD.paint(g,e,current,time,tileLine,pose);");
   });
   await patch('v17/three-renderer.js',()=>one("text:u.order?.kind==='guard'?'⛨':ordered?'✓':'!'","text:ordered?'✓':'!'"));
+  await patch('v17/season.js',()=>{
+    one("위험 구역을 벗어나세요.'", "위험 구역을 벗어나세요'");
+  });
   await patch('v17/shell.js',()=>{
-    one('탑승 엘리트</h3>', '탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name} · 10R</small></h3>');
+    one('탑승 엘리트</h3>', '탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name}</small></h3>');
   });
   // A captain is a deployment role. Its special never becomes a permanent
   // assignment in an elite's dossier, or one of its ordinary actives.
@@ -103,18 +163,22 @@ export async function installCaptain(read,write,local){
     return factions.map(factionId=>{
       const s=CaptainOrders.specials[factionId],[english,tags,tactic]=meta[factionId];
       return {kind:'ultimate',id:factionId,category:'캡틴',template:'captain',factionId,
-        name:s.name,description:s.text,icon:'crown',english,tags:tags.split(' '),tactic,
+        name:s.name,description:s.text,icon:s.icon,english,tags:tags.split(' '),tactic,
         holders:units.filter(u=>u.faction===factionId),history:[]};
     }).filter(s=>s.holders.length);
   }
 `);
     after('  function facts(s){',`
-    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · 10라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];`);
+    if(s.kind==='ultimate')return [['발동','출격한 캡틴 · '+CaptainOrders.unlock+'라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];`);
     one('return {categories,entries,unitSkills','return {categories,entries,ultimates,unitSkills');
   });
   await patch('v17/skill-book.js',()=>{
+    one('esc(s.description)','esc(descriptionLines(s.description))');
+    one('esc(s.tactic)','esc(descriptionLines(s.tactic))');
+    one('esc(b)}</dd>', 'esc(descriptionLines(b))}</dd>');
+    one('desc.textContent=s.description;', 'desc.textContent=descriptionLines(s.description);');
     one("const data=()=>SkillCatalog.entries();","const data=()=>[...SkillCatalog.entries(),...SkillCatalog.ultimates()];");
-    one("['active','액티브']","['active','액티브'],['ultimate','필살기']");
+    one("['active','액티브']","['active','액티브'],['ultimate','특수 명령']");
     one("s.kind==='active'?'ACTIVE':'PASSIVE'","s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'");
     one('<section class="bookDetail">','<section class="bookDetail" data-skill-type="${s.kind}">');
     // The preview owns a separate WebGL renderer. Release the hidden

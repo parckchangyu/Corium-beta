@@ -1,39 +1,70 @@
 // Input and drawing stay outside the deterministic combat worker.
 const CaptainHUD=(()=>{
   const mark=u=>state.phase==='command'?(hasFieldOrder(u)?'✓':'미지정'):'';
-  const identity=u=>[u.side?'적군':null,CaptainOrders.owner(u)?'캡틴':u.side?null:'아군',!u.side&&mark(u)].filter(Boolean).join(' · ');
+  const identity=u=>(u.side?'적군':'아군')+' · '+u.role;
   const special=u=>CaptainOrders.specials[u.faction];
   function effects(u,out){
     if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
     // The speed bonus is a faction passive, outside SeasonActives.current().
     const inherited=u.faction==='monarch'?Succession.speed(u):0;
-    if(inherited>0)out.push({id:'succession',name:'계승',icon:'speed',
+    if(inherited>0)out.push({id:'succession',name:'계승',icon:'skill-succession',
       detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
-    if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'crown',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
-    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:'crown',detail:'액션 시작 시 발동'});
+    if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'skill-monarch',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
+    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:special(u).icon,detail:'액션 시작 시 발동'});
   }
   function info(u){
     const s=special(u);
-    return `<strong>${s.name}</strong><p>${s.text}</p><small>출격한 캡틴 · 10라운드부터 전투당 1회</small>`;
+    return `<strong>${s.name}</strong><p>${descriptionLines(s.text)}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
+  }
+  function dial(symbol,kind){
+    return `<i class="commandDial" aria-hidden="true">${icon(symbol)}<em class="${kind}" hidden></em></i>`;
+  }
+  function countdown(button,left,total,description){
+    const counter=button.querySelector('.commandDial em');
+    const text=left>0?String(left):'';
+    if(counter.textContent!==text){
+      counter.textContent=text;
+      counter.hidden=!text;
+      button.toggleAttribute('data-counting',!!text);
+    }
+    if(text){
+      const angle=(360*(1-left/total)).toFixed(2)+'deg';
+      if(counter.style.getPropertyValue('--charge')!==angle)counter.style.setProperty('--charge',angle);
+    }
+    if(button.getAttribute('aria-label')!==description)button.setAttribute('aria-label',description);
+  }
+  function strikes(u,modal){
+    const button=modal.querySelector('[data-mode="attack"]');
+    if(!button)return;
+    const order=u.order;
+    const visible=state.phase==='action'&&order?.kind==='attack'&&!u.attackClosed&&
+      (u.commands?.indexOf('attack')??-1)>=(u.actionIndex??0);
+    const total=visible?(order.structure==='rock'?1:order.budget):0;
+    const left=visible?Math.max(0,Math.min(total-u.shotsFired,order.remaining??total)):0;
+    const seq=button.dataset.order;
+    countdown(button,left,total,left?'공격 · 남은 타격 '+left+'회':seq?seq+'번째 공격':'공격');
   }
   function action(u){
     if(!u.live||!CaptainOrders.owner(u))return '';
     const s=special(u);
-    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${s.text}"><i>${icon('crown')}<b></b></i><span>${s.name}</span></button>`;
+    return `<button type="button" data-ultimate="${u.faction}" aria-label="${s.name}" title="${descriptionLines(s.text)}">${dial(s.icon,'ultimateCount')}<span>${s.name}</span></button>`;
   }
   function sync(u,modal){
+    strikes(u,modal);
     const tag=modal.querySelector('.commandName small'),caption=identity(u);
     if(tag&&tag.textContent!==caption)tag.textContent=caption;
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
-    const r=CaptainOrders.owner(u);
-    const status=r.spent?'spent':state.round<CaptainOrders.unlock?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
-    const note=({locked:'10R',queued:'예약',spent:CaptainOrders.remaining(u)?CaptainOrders.remaining(u)+'R':'사용함'})[status]||'';
-    if(b.dataset.status===status&&b.querySelector('b').textContent===note)return;
-    b.dataset.status=status;b.querySelector('b').textContent=note;
+    const r=CaptainOrders.owner(u),left=Math.max(0,CaptainOrders.unlock-state.round);
+    const status=r.spent?'spent':left?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
+    const disabled=!!u.side||!CaptainOrders.available(u);
+    if(b.dataset.status===status&&b.dataset.wait===String(left)&&b.disabled===disabled)return;
+    b.dataset.status=status;b.dataset.wait=left;b.disabled=disabled;
     b.setAttribute('aria-pressed',String(status==='queued'));
-    b.setAttribute('aria-label',[special(u).name,note].filter(Boolean).join(' · '));
+    const note={locked:left+'라운드 후 사용 가능',queued:'예약',spent:'사용 완료'}[status];
+    countdown(b,status==='locked'?left:0,CaptainOrders.unlock-1,
+      ['특수 명령',special(u).name,note].filter(Boolean).join(' · '));
   }
   function bind(u,modal){
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
@@ -82,7 +113,7 @@ const CaptainHUD=(()=>{
     }
     updateHUD();uiSound('confirm');
   }
-  function paint(g,e,scene,time,tileLine,pose,captions){
+  function paint(g,e,scene,time,tileLine,pose){
     if(!scene.commanders||scene!==state)return;
     const s=e.scale,clock=scene.elapsed;
     const label=(x,y,text,color)=>{
@@ -105,41 +136,10 @@ const CaptainHUD=(()=>{
     if(selection?.mode==='ultimate')zone(CaptainOrders.wing(0,pointer.preview),false);
     for(const u of scene.captains)if(u.live&&!u.side&&u.ultimatePlan)zone(u.ultimatePlan.tiles,false);
     for(const strike of scene.wings){
-      // The native renderer paints the armed tiles under actor silhouettes.
       if(!globalThis.CoriumDirection)zone(strike.tiles,true);
-      const p=e.gridPoint(strike.tiles[0].x,strike.tiles[0].y);
-      // Keep the countdown beside the formation. Follow the same projected
-      // feet as the combat UI through zoom, rotation and terrain changes.
-      const feet=scene.captains.filter(u=>u.live).map(u=>e.point(u.x,u.y));
-      const side=p.x>W/2?-1:1;
-      const pads=[[side*47,9],[-side*47,9],[0,28],[side*64,-14],[-side*64,-14],[0,-78]];
-      let best=null;
-      for(const [dx,dy] of pads){
-        const x=p.x+dx*s,y=p.y+dy*s;
-        const bad=feet.reduce((n,v)=>n+Number(Math.abs(v.x-x)<20+18*s&&y>v.y-75*s&&y<v.y+7*s),0);
-        const edge=x<30||y<52||x>W-30||y>H-23;
-        const penalty=bad*10+(edge?80:0)+Math.hypot(dx,dy)/100;
-        if(!best||best.penalty>penalty)best={x,y,penalty};
-      }
-      const left=Math.max(0,strike.at-clock),k=1-Math.min(1,left/2);
-      const x=best.x,y=best.y;
-      g.save();
-      g.strokeStyle=left<.5?'#ffc591':'#ffe4c8';g.lineWidth=2;
-      g.beginPath();g.moveTo(x-13,y+8);g.lineTo(x-13+26*k,y+8);g.stroke();
-      label(x,y,left.toFixed(1)+'s','#ffe3bb');
-      g.restore();
     }
     for(const cue of scene.ultimateCues){
-      const age=clock-cue.at,p=e.point(cue.x,cue.y),color=cue.side?'#ffb49b':'#ccffac';
-      if(age<2){
-        const name=CaptainOrders.specials[cue.faction].name;
-        const size=Math.max(11,Math.min(16,12*s)),gap=Math.max(16,size+2);
-        g.font='bold '+size+'px system-ui';
-        const width=Math.max(g.measureText(name).width,g.measureText(cue.detail).width);
-        const y=Math.max(43,p.y-83*s)-gap/2;
-        const q=captions?.place(cue,p.x,y,width,gap+size+3)||{x:p.x,y};
-        label(q.x,q.y-gap/2,name,color);label(q.x,q.y+gap/2,cue.detail,'#fff');
-      }
+      const age=clock-cue.at,color=cue.side?'#ffb49b':'#ccffac';
       const t=age-(cue.faction==='union'?2:0);
       if(t<0||t>.72)continue;
       g.save();g.globalAlpha=1-t/.72;g.strokeStyle=cue.faction==='union'?'#ffad61':color;
@@ -151,5 +151,5 @@ const CaptainHUD=(()=>{
     }
     g.restore();
   }
-  return {mark,identity,effects,info,action,sync,bind,target,pick,drag,drop,paint};
+  return {mark,identity,effects,info,dial,action,sync,bind,target,pick,drag,drop,paint};
 })();

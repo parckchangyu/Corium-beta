@@ -98,6 +98,7 @@ async function installBattle(out,beta,engineVersion=version){
     if(a<0||b<=a)throw Error('Check deployed roster format');
     const release=structuredClone(vm.runInNewContext(src+';globalThis.CORIUM_RELEASE'));
     release.engineVersion=engineVersion;release.balanceVersion=beta?'1.400':'1.400-trial';
+    if(beta)release.economy.carrierHP=800;
     release.economy.factions.union.perAlly=.30;
     release.economy.factions.monarch={stride:10,inherit:20};
     release.economy.strategies.monarch={};
