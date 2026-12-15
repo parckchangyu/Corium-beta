@@ -118,7 +118,7 @@ globalThis.CoriumThree=(()=>{
     const key=new T.DirectionalLight(0xfff3dc,2.65);key.position.set(-6,12,8);scene.add(key);
     const rim=new T.DirectionalLight(0x97b8ef,.65);rim.position.set(5,5,-8);scene.add(rim);
     const camera=new T.OrthographicCamera(-10,10,10,-10,.1,150);
-    const i={canvas,input,renderer,scene,camera,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
+    const i={canvas,input,renderer,scene,camera,hemi,ground:new T.Group(),actors:new T.Group(),props:new T.Group(),fx:new T.Group(),actorsByUnit:new Map(),planGhosts:new Map(),ships:[],effects:[],used:0,stage:null,frames:0,propKey:'',nativeTriangles:0,w:0,h:0,ratio:0};
     i.wind=climate.grassUniforms(T);
     scene.add(i.ground,i.actors,i.props,i.fx);i.trails=createTrails(T,i.fx);i.skillObjects=createSkillObjects(T,i.fx);
     canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(i.disposed)return;i.lost=true;problem='WebGL context lost';});
@@ -382,6 +382,8 @@ globalThis.CoriumThree=(()=>{
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
     if(i.stage===e.stage)return;
+    i.groundLight=climate.groundLight(e.preview?0:e.stage);
+    i.hemi.groundColor.setHex(i.groundLight.ground);
     i.region?.dispose();i.region=null;i.water=null;
     clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
@@ -753,6 +755,32 @@ globalThis.CoriumThree=(()=>{
     const half=ps=>{const h=[];for(const p of ps){while(h.length>=2&&cross(h[h.length-2],h[h.length-1],p)<=1e-8)h.pop();h.push(p)}h.pop();return h};
     return half(a).concat(half(a.slice().reverse()));
   }
+  // Additional hull inertia on the existing voyage. Ease in and out before
+  // computing the projected corners, so picking and clearance follow the bank.
+  function carrierTrim(e,side,faction){
+    const leg=e.state.voyages?.[side];
+    if(!leg||e.reduced||e.state.carrierHP?.[side]<=0)return null;
+    const t=(e.time-leg.at)/1.2;
+    if(!(t>0&&t<1))return null;
+    const dir=Math.sign(leg.delta)||1;
+    const arc=(a,b,c)=>smooth((t-a)/(b-a))*(1-smooth((t-b)/(c-b)));
+    if(faction==='black_comet'){
+      // Punch out early, then counter-bank hard on a short final approach.
+      const drive=arc(0,.24,.83),brake=arc(.62,.84,1);
+      return {lift:.103*drive-.038*brake,pitch:-.084*drive+.087*brake,roll:dir*(-.12*drive+.057*brake)};
+    }
+    if(faction==='astra'){
+      // A long climbing glide, nose already level before the descent.
+      const glide=arc(0,.54,1);
+      return {lift:.185*glide,pitch:-.052*arc(0,.28,.63)+.043*arc(.51,.75,.97),roll:-dir*.069*glide};
+    }
+    if(faction==='monarch'){
+      // Rise vertically before turning. Set the heavy hull down in two beats.
+      const rise=arc(0,.35,.92),seat=arc(.75,.91,1);
+      return {lift:.136*rise-.046*seat,pitch:-.035*rise+.056*arc(.47,.71,.95),roll:-dir*.043*arc(.14,.52,.86)};
+    }
+    return null;
+  }
   function carrierVisual(e,side,p){
     if(!T||e.preview||(!e.master&&!externalCarriers.has(e.state.teams[side])))return p;
     let cached=carrierPoseCache.get(e);if(!cached){cached=[];carrierPoseCache.set(e,cached)}
@@ -762,12 +790,13 @@ globalThis.CoriumThree=(()=>{
     const nx=radialX/len,nz=radialZ/len;
     const sink=e.state.carrierHP?.[side]<=0?clamp((e.time-e.state.elapsed)/1.15):0;
     const flight=faction==='union'&&externalCarriers.has(faction)&&unionFlight?unionFlight(e,side,p):null;
+    const trim=flight||carrierTrim(e,side,faction);
     const bob=e.reduced?0:Math.sin(e.time*(flight?1.45:1.7)+side)*(flight?.phase==='docked'?.024:.035);
     const originalY=(base.y-p.y)/e.scale/HEIGHT+.12;
     // Less excessive hover on the coastal stage, but retain transit lift.
-    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48+(flight?.lift||0);
+    const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48+(trim?.lift||0);
     let x=radialX+delta.x,z=radialZ+delta.y;
-    const rotation=[sink*.22+(flight?.pitch||0),Math.atan2(radialX,radialZ)+Math.PI/2,(p.roll||0)+(flight?.roll||0)],euler=new T.Euler(...rotation);
+    const rotation=[sink*.22+(trim?.pitch||0),Math.atan2(radialX,radialZ)+Math.PI/2,(p.roll||0)+(trim?.roll||0)],euler=new T.Euler(...rotation);
     const corners=localShipCorners(faction).map(v=>v.clone().multiplyScalar(COAST_HULL_SCALE).applyEuler(euler));
     // Convert the projection of the *entire* bounding volume onto the exact
     // board datum, using the same inverse projection as tactical picking.
@@ -862,6 +891,11 @@ globalThis.CoriumThree=(()=>{
       }
       if(row.appearance){row.body.scale.setScalar(1);row.body.rotation.z=0;row.appearance=null}
       row.exit=exit;
+      if(row.external?.bounce){
+        const light=row.external.bounce.value;
+        if(showcase||e.preview)light.set(0,0,0);
+        else light.fromArray(i.groundLight.gain);
+      }
       if(exit){
         row.mineClock=null;
         updateModelSelection(row,false,u.side);
@@ -966,6 +1000,8 @@ globalThis.CoriumThree=(()=>{
         row.g.rotation.y=row.turnFrom+Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom))*f;
       }else row.turnAt=null;
       if(facing&&!planned&&!p.moving)facing.yaw=row.g.rotation.y;
+      if(fieldElite)movement.commandTurn(row,p,time,!!planned,
+        !e.reduced&&!launch&&(!heading||heading.released)&&u.side===0&&!p.moving&&(!aim||!!planned));
       row.lastYaw=row.g.rotation.y;row.faced=true;
       if(troop){
         row.mineClock=null;
@@ -1272,6 +1308,7 @@ globalThis.CoriumThree=(()=>{
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
     const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+      bay:side=>{const row=i.ships[side];return row?.g.localToWorld(new T.Vector3(0,row.size.y*.48,0))},
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
       if(!Number.isFinite(sh.x)||!Number.isFinite(sh.tx))continue;
@@ -1317,7 +1354,6 @@ globalThis.CoriumThree=(()=>{
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
     for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
-    for(const c of current.deliveryCues||[]){const t=(time-c.at)/.75;if(t>=0&&t<1)spark(i,point(c.x,c.y,.3+t*.7),0xe6a6ff,.09*(1-t),1-t)}
     if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
     // The elite rig owns its contact, landing and material fragments.
     for(const u of current.fallen||[]){
@@ -1332,7 +1368,7 @@ globalThis.CoriumThree=(()=>{
     }
     for(const u of current.troops||[]){
       if(u.hp<=0)continue;
-      const chip=(time-(u.chippedAt??-10))/.27,unload=(time-(u.unloadedAt??-10))/.42;
+      const chip=(time-(u.chippedAt??-10))/.27;
       if(chip>=0&&chip<1&&current.mines?.[u.mine]&&!e.reduced&&paint.particles){
         const [x,y]=current.mines[u.mine],worker=i.actorsByUnit.get(u);
         // Freeze the chip origin when struck, including the last stroke before hauling.
@@ -1344,7 +1380,6 @@ globalThis.CoriumThree=(()=>{
           spark(i,q,n%2?0xffe0ff:0xc088ff,.049*(1-chip),1-chip);
         }
       }
-      if(unload>=0&&unload<1&&i.ships[u.side]){const a=point(u.x,u.y,.3),b=i.ships[u.side].g.position.clone().add(new T.Vector3(0,.25,0));spark(i,a.lerp(b,smooth(unload)).add(new T.Vector3(0,Math.sin(unload*Math.PI)*.35,0)),0xd3a1ff,.075,1-unload*.7)}
     }
     for(const side of [0,1]){const ship=i.ships[side]?.g;if(!ship)continue;
       const hit=current.hullHits?.[side],age=(time-(hit?.at??-10))/.42,p=ship.position.clone().add(new T.Vector3(0,.2,0));
@@ -1832,6 +1867,23 @@ globalThis.CoriumThree=(()=>{
       h.rect.right=Math.max(h.rect.right,best+half+2);
     }
   }
+  // Keep the HP anchor, width and fill intact. Only fade the columns where
+  // the bar (including its 1.5px frame) crosses another actor's face.
+  function protectFaces(hud){
+    const faces=[...hud.values()].filter(h=>!h.hidden&&Number.isFinite(h.headY));
+    for(const h of hud.values()){
+      const b=h.bar;if(!b)continue;
+      for(const f of faces){
+        if(f===h)continue;
+        const dy=Math.max(0,b.y-1.5-f.headY,f.headY-b.y-b.height-1.5);
+        if(dy>=f.headRadius)continue;
+        const dx=Math.sqrt(f.headRadius*f.headRadius-dy*dy);
+        if(f.x+dx<=b.x-1.5||f.x-dx>=b.x+b.width+1.5)continue;
+        (h.faceBands??=[]).push([Math.floor(f.x-dx),Math.ceil(f.x+dx)]);
+      }
+      h.faceBands?.sort((a,b)=>a[0]-b[0]);
+    }
+  }
   function buildUnitHud(i,e,current,time,showcase){
     const previous=i.unitHud,hud=new Map();i.unitHud=hud;if(showcase)return;
     const vp=new T.Matrix4().multiplyMatrices(i.camera.projectionMatrix,i.camera.matrixWorldInverse),items=[];
@@ -1876,7 +1928,39 @@ globalThis.CoriumThree=(()=>{
       const headRadius=clampPx((a.body.bottom-a.body.top)*.12,3,12);
       hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons,headY:a.headY,headRadius});
     }
+    protectFaces(hud);
     if(current.phase==='command')placeCommandIcons(hud,previous,i.w);
+  }
+  // Sample the last drawn pose only on input. A head can lean into the
+  // next tile during a strike; a hand or trailing garment is not a target.
+  function bodyHit(input,current,x,y){
+    const i=instances.get(input);
+    if(!i?.unitHud||i.current!==current)return null;
+    const v=new T.Vector3();
+    function project(bone){
+      v.setFromMatrixPosition(bone.matrixWorld).project(i.camera);
+      return {x:(v.x+1)*i.w*.5,y:(1-v.y)*i.h*.5,z:v.z};
+    }
+    let best=null,nearest=Infinity;
+    for(const u of current.captains){
+      const h=i.unitHud.get(u);
+      if(!u.live||!h||h.hidden)continue;
+      const b=h.body;
+      if(x<b.left||x>b.right||y<b.top||y>b.bottom)continue;
+      const nodes=i.actorsByUnit.get(u)?.external?.polish?.nodes;
+      if(!nodes)continue;
+      let a=project(nodes.get('head'));
+      for(const name of ['chest','pelvis']){
+        const end=project(nodes.get(name)),dx=end.x-a.x,dy=end.y-a.y;
+        const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1));
+        const depth=a.z+t*(end.z-a.z),radius=h.headRadius*(name==='chest'?1:1.22);
+        if(depth<nearest&&(x-a.x-t*dx)**2+(y-a.y-t*dy)**2<=radius*radius){
+          nearest=depth;best=u;
+        }
+        a=end;
+      }
+    }
+    return best;
   }
   // Reuse the actual posed model bounds at tap time, including height and zoom.
   function ghostHit(x,y,owners){
@@ -1966,5 +2050,5 @@ globalThis.CoriumThree=(()=>{
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalCarriers.forEach(ship=>ship.dispose());externalCarriers.clear();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
+  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

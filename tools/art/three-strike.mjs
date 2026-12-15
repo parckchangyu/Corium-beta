@@ -38,7 +38,7 @@ export function adaptThreeStrike(source){
 }
 function advanceMotionCues(){`],
     ["e.kind==='step'&&(u.id?!u.live:u.hp<=0)","e.kind==='step'&&(u.id?!u.live||u.locomotion?.at!==e.stepAt:u.hp<=0)"],
-    ['shots.push({eliteId:source.id,','shots.push({eliteId:source.id,rng:source.rng,'],
+    ['shots.push({eliteId:source.id,','shots.push({eliteId:source.id,rng:source.rng,take:source.strike?.take,deployment:source.deployment,'],
     ["queueMotionCue(.45,'landing',cp,side,'deploy');",
      "queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');"],
     ["audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);",
@@ -73,6 +73,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
     // the elapsed interval to decide how much momentum carries over.
     const beat=gap===0?prev.beat:gap>0?((prev.beat||0)+1)%12:0;
     source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result,
+      take:gap===0?prev.take??0:gap>0?(prev.take??0)+1:0,
       beat:beat??0,interval:gap===0?prev.interval:gap>0?gap:null};
   }`],
     ["parts[kind]=(parts[kind]||0)+actual;",`parts[kind]=(parts[kind]||0)+actual;

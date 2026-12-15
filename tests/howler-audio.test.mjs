@@ -105,6 +105,8 @@ test('opposite prediction criticals retain both pans and tails within the shared
     sound.silence();
     assert.ok(sound.play('receive/predicted'));assert.equal(hit(xs[0]),false);
     assert.ok(sound.play('receive/hit',pos(xs[0])));
+    // Independent contacts on opposite sides still coalesce within each side.
+    assert.ok(sound.play('receive/hit',pos(xs[1])));
     assert.equal(sound.play('receive/hit',pos(xs[1])),false);
     sound.silence();f.advance(500);assert.equal(sound.status().activeLayers,0);
   }

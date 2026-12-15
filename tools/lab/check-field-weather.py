@@ -184,21 +184,26 @@ try:
               }
               const idle=read(0);
               ally.order=plan(ally,1);enemy.order=plan(enemy,1);
-              const queued=read(.1);
+              const begin=read(.01),mid=read(.08),paused=read(.08),queued=read(.20);
               ally.order=null;enemy.order=plan(enemy,-1);
-              const retarget=read(.2);
+              const cancel=read(.21),returning=read(.28),retarget=read(.40);
               state.phase='action';
               enemy.order=plan(enemy,1);
-              const waiting=read(.3);
-              enemy.strike={at:start+.4,sx:enemy.x,sy:enemy.y,tx:enemy.x,ty:enemy.y+1,duration:.31,result:'hit'};
-              const hit=read(.4),settle=read(1.4);
+              const waiting=read(.45);
+              enemy.strike={at:start+.5,sx:enemy.x,sy:enemy.y,tx:enemy.x,ty:enemy.y+1,duration:.31,result:'hit'};
+              const hit=read(.5),settle=read(1.4);
               state.phase='command';state.round++;enemy.order=null;
               const next=read(1.45),repeat=read(1.45);
-              return {idle,queued,retarget,waiting,hit,settle,next,repeat};
+              return {idle,begin,mid,paused,queued,cancel,returning,retarget,waiting,hit,settle,next,repeat};
             }""", reduce)
             east = math.pi/2
             for name, pair in turns.items():
-                expected = [0, east] if name == 'queued' else (
+                if not reduce and name in ['mid', 'paused', 'returning']:
+                    assert 0 < pair[0] < east and abs(pair[1]-east) < 1e-6, turns
+                    assert turns['mid'] == turns['paused'], turns
+                    continue
+                aimed = name == 'queued' or (name in ['begin', 'mid', 'paused'] if reduce else name == 'cancel')
+                expected = [0, east] if aimed else (
                     [east, 0] if name in ['hit', 'settle', 'next', 'repeat'] else [east, east])
                 assert all(abs(a-b) < 1e-6 for a, b in zip(pair, expected)), (reduce, name, turns)
             report['facingReduced' if reduce else 'facing'] = turns

@@ -1,4 +1,4 @@
-import {transferBeat,resetBeat} from './crew-motion.js';
+import {transferBeat,resetBeat,heavyLoad} from './crew-motion.js';
 // T-monarch / 시종. Local +Z is the prow. The hull, engine nacelles, sensor,
 // clamps and ore have independent pivots. Small engraved panels share a draw.
 import {contactPose} from './impact-art.js';
@@ -168,6 +168,7 @@ export function makeSquire(T,row,side){
     Object.assign(mesh.userData,{ownGeometry:true,ownMaterial:true});
     triangles+=mesh.geometry.attributes.position.count/3;
     (name==='Corium'?row.cargo:row.body).add(mesh);
+    if(name==='Corium')s.ore=mesh;
     if(name.endsWith('Wing'))s.wings.push(mesh);
     if(name.endsWith('Clamp'))s.clamps.push(mesh);
     if(name==='Optic')s.eye=mesh;
@@ -179,21 +180,21 @@ export function makeSquire(T,row,side){
 
 export function poseSquire(row,u,p,time,reduced,exit){
   const {body,cargo,squire:s}=row,info=row.g.userData.unitArt;
-  const reacting=crewReaction(u,time,reduced),loaded=!!u.carry;
+  const reacting=crewReaction(u,time,reduced),loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!exit;
   const mining=!exit&&!reacting&&u.mode==='mining',flying=!exit&&!mining&&!!p?.moving;
   const motion=exit?.name||reacting?.name||(mining?'mine':loaded?'haul':flying?'walk':'idle');
   const now=reduced?0:time,phase=(u.serial||0)*.85+now*3.23;
   const {look,lens}=restCycle(info.id,u,now),hover=reduced?0:sin(phase);
   const {i,draw,hit,pull}=mining&&!reduced?mineBeat(u,time,row.mineClock):{i:0,draw:0,hit:0,pull:0};
   const bank=[.23,-.32,.14,-.18][i],lift=[1,.77,1.32,.84][i];
-  const drive=flying&&!reduced?(loaded?.72:1):0,drift=cos(phase*.67)*drive;
+  const drive=flying&&!reduced?(heavy?.59:loaded?.72:1):0,drift=cos(phase*.67)*drive;
   const braking=drive*Math.max(0,((p.progress??0)-.71)/.29)**2;
   const shock=reacting?sin(pi*reacting.progress):0;
   const contact=!reduced&&!exit?contactPose(u,time,row.g.rotation.y,1,true):null;
   info.reaction=contact?.result;info.responseIndex=contact?.take;
   const knock=contact?0:motion==='hit'?shock:0,bump=motion==='attack'?shock:0;
   const roll=bank*(draw-.25*hit)+.12*drift+.31*knock;
-  body.position.set(.016*drift,.365+.023*hover+.072*lift*draw-.047*hit-.026*loaded+.015*drive,.091*hit-.045*draw-.062*knock+.049*bump);
+  body.position.set(.016*drift,.365+.023*hover+.072*lift*draw-.047*hit-(heavy?.052:.026*loaded)+.015*drive,.091*hit-.045*draw-.062*knock+.049*bump);
   body.rotation.set(.176*drive-.25*braking+.19*hit-.15*draw-.087*pull-.25*knock+.17*bump,
     .07*drift+(motion==='idle'&&!reduced?.145*look:0),roll);
   s.eye.position.x=motion==='idle'&&!reduced?.009*look:0;
@@ -203,7 +204,7 @@ export function poseSquire(row,u,p,time,reduced,exit){
     wing.rotation.set(-.11*drive+.165*draw-.15*hit+.26*braking,-sign*(.13*drive+.11*knock),
       sign*(.034*hover-.153*drive+.28*draw-.19*hit-.34*knock)-roll*.52);
     wing.position.x=sign*(.135+.028*draw-.023*drive+.016*hit);
-    s.clamps[j].rotation.z=sign*((loaded?.13:.46)-.59*draw-.24*pull);
+    s.clamps[j].rotation.z=sign*((heavy?.29:loaded?.13:.46)-.59*draw-.24*pull);
   }
   if(contact){
     const {pitch,turn,roll,shift,bend}=contact;
@@ -216,6 +217,20 @@ export function poseSquire(row,u,p,time,reduced,exit){
     }
   }
   cargo.visible=loaded&&!exit;
+  // Fan two separate peaks out above the jaws. Both pivots stay inside
+  // the socket and the second peak reuses the authored ore and material.
+  if(heavy&&!s.extraOre&&s.ore){
+    const shard=s.extraOre=s.ore.clone(false);
+    shard.userData.ownGeometry=shard.userData.ownMaterial=false;
+    shard.position.x=.044;shard.rotation.z=-.24;shard.scale.set(.79,1.18,1);
+    cargo.add(shard);
+  }
+  if(s.extraOre){
+    s.extraOre.visible=heavy;
+    s.ore.position.x=heavy?-.044:0;s.ore.rotation.z=heavy?.21:0;
+    if(heavy)s.ore.scale.set(.83,1.53,1.09);
+    else s.ore.scale.setScalar(1);
+  }
   // The mounted crystal trails the hull, then the clamps take up the load.
   const sway=contact&&loaded?sin(pi*contact.t)*(.025*contact.turn-.016*contact.roll):0;
   cargo.rotation.z=-roll*.21-.44*sway;
@@ -227,7 +242,7 @@ export function poseSquire(row,u,p,time,reduced,exit){
   }
   if(flying&&loaded&&!reacting&&!reduced){
     const brake=Math.sin(Math.PI*Math.max(0,Math.min(1,p.progress??.5)));
-    body.rotation.x+=.087*brake;
+    body.rotation.x+=(heavy?.146:.087)*brake;
     cargo.rotation.z+=.14*brake*Math.sin(phase-.55);
   }
   const transfer=transferBeat(u,time,reduced,exit);

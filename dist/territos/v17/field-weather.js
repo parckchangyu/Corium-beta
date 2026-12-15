@@ -5,6 +5,17 @@ const clamp=x=>Math.min(1,Math.max(0,x));
 const fract=x=>x-Math.floor(x);
 const noise=n=>fract(sin(n*127.1+41.81)*43758.5453);
 const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=7&&p.y>=0&&p.y<=7;
+// Linear-light gains on the lower part of the sculpt. Neutral on display stands.
+// The hemi affects lit materials. The hem tint also reaches baked, unlit GLBs.
+const reflected=[
+  {ground:0x526e72,gain:[-.045,.128,.158]}, // sea
+  {ground:0x86604b,gain:[.155,.049,-.052]}, // iron
+  {ground:0x656183,gain:[.061,-.026,.164]}, // grove
+  {ground:0x915141,gain:[.215,.028,-.082]}  // core
+];
+export function groundLight(stage){
+  return reflected[Math.floor((stage-1)/5)]??{ground:0x6b6859,gain:[0,0,0]};
+}
 const soil=[0x865634,0x5c3526,0x403336,0x352537];
 const dust=[0xeeca89,0xc58f67,0xb3c97b,0xffaf52];
 const hullTint={union:0x92dcff,black_comet:0xffaa5a,astra:0x9cf9cd,monarch:0xffdf8a};
@@ -268,15 +279,16 @@ export function createWeather(T,i,ground){
   // No timers. All layers use the existing spatial mixer and voice limits.
   function sound(s,t,w){
     const audible=!s.pause&&s.winner==null&&['command','action'].includes(s.phase);
-    const emit=(kind,p)=>{
+    const emit=(kind,p,faction)=>{
       if(!audible||typeof globalThis.audio!=='function')return;
-      globalThis.audio('field/'+kind,{x:p.x+3.5,y:p.z+3.5});
+      globalThis.audio('field/'+kind,{x:p.x+3.5,y:p.z+3.5,faction});
     };
     if(audible)globalThis.CoriumAudio?.weather?.(t,w.power,r.x*w.x+r.z*w.z);
     for(const [u,row] of i.actorsByUnit){
       if(!u.id||!u.live||u.hidden||!row.g.visible)continue;
-      const gesture=row.g.userData.unitArt?.motionPolish?.habit;
-      if(gesture&&!row.gesture)emit('gear',row.g.position);
+      const pose=row.g.userData.unitArt?.motionPolish;
+      const gesture=pose?.habit||(['adjust','check','servo','calibrate'].includes(pose?.accent)&&pose.accent);
+      if(gesture&&!row.gesture)emit('gear',row.g.position,u.faction||s.teams?.[u.side]);
       row.gesture=gesture;
     }
     for(const [side,row] of i.ships.entries()){

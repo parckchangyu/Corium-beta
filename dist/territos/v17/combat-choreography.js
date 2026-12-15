@@ -81,6 +81,48 @@ export function poseSkill(key,casting,t,c,set,shift=()=>{}){
  return style;
 }
 
+// Advance once per performed skill on this rig. A delayed release closes
+// its cast, even if the legs have changed from walking to planted.
+export function skillTake(memory,motion){
+ const {skillId:key,startedAt:at,name}=motion;
+ if(!Number.isFinite(at)||!Object.hasOwn(SKILL_POSES,key)||key==='C09')return;
+ const takes=memory.skillTakes??=new Map(),last=takes.get(key);
+ if(last&&last.at===at)return last.index;
+ const release=last?.casting&&name==='skill'&&at>=last.at&&at-last.at<1;
+ const index=!last||at<last.at?0:release?last.index:(last.index+1)%4;
+ takes.set(key,{index,at,casting:name==='cast'});
+ return index;
+}
+
+// Keep the authored action, stance and exact contact. Vary the shoulder
+// lead, height and settling beat. Guard and hit responses still own the feet.
+export function phraseSkill(plan,index,c){
+ const d=plan.delivery;
+ if(index==null||!d?.skill)return;
+ plan.variation=index;
+ const protecting=['C07','FU02','SM01','FA01','FA02'].includes(d.key);
+ const [lean,turn,bank,recover]=[
+   [3,5,-2,.37],[-5,-13,6,.51],[9,3,-5,.33],[-3,14,5,.60]
+ ][index];
+ const load=d.casting?ease(d.t/.78):1-ease((d.t-.085)/recover);
+ const catchUp=d.casting?0:ease((d.t-.08)/recover)*(1-ease((d.t-recover-.08)/.29));
+ const size=protecting?1:.71;
+ const pitch=(lean*load+(protecting?6:-4)*catchUp)*size;
+ const twist=turn*d.hand*(load-.52*catchUp)*size;
+ const tilt=bank*d.hand*(load+.33*catchUp)*size;
+ const {chest,head}=plan.offsets;
+ chest[0]+=pitch;chest[1]+=twist;chest[2]+=tilt;
+ head[0]-=.58*pitch;head[1]-=.69*twist;head[2]-=.42*tilt;
+ // Change the free hand's opening only on the protective gestures.
+ // The fitted solve owns both hands for welded equipment.
+ if(protecting&&c.arms.some(Boolean)){
+   const side=d.hand>0?'right':'left';
+   const elbow=plan.offsets[side+'_forearm'];
+   elbow[0]-=(5+index*4)*catchUp;
+   d.reach=Math.max(0,Math.min(1,d.reach+[.05,-.13,.16,-.08][index]*catchUp));
+ }
+}
+
 // Three separate gestures each with their own contact angles, recovery,
 // guard, weight and stride. Never use a unit ID hash to pick a gesture.
 const profiles={

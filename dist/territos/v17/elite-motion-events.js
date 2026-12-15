@@ -81,7 +81,15 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  // A resolved impact can overlay the moving torso. The feet keep walking.
  if(!(hit&&u.impact?.result&&p.moving&&d('walk'))){
    if(hit||attack)return hit||attack;
-   const heal=active('heal',u.healedAt);if(heal)return heal;
+   // Recovery can span a whole step (including the last plant). Do not
+   // start a full-body gesture halfway through its tail on arrival.
+   if(!watching&&!p.moving&&!preparing(u,now)&&Number.isFinite(u.healedAt)){
+     const crossedStep=u.locomotion?.at===u.stepAt&&Number.isFinite(u.stepAt)&&
+       u.healedAt<u.stepAt+u.stepDuration;
+     if(!crossedStep){
+       const heal=active('heal',u.healedAt);if(heal)return heal;
+     }
+   }
  }
  if(p.moving&&d('walk'))return walk();
  if(!showcase&&!p.moving&&u.stepAt==null){
