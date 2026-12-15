@@ -182,6 +182,34 @@ function suite(){
     settleHits([{source:state.captains[2],target:u,steelwing:true,damage:u.curhp}]);
     assert.ok(!CaptainOrders.available(u)&&!CaptainOrders.available(state.captains[1]));assert.equal(state.winner,null);
   }
+  // The approved rows run from 01 to 20. Exercise both the shipped roster
+  // and a stale duel snapshot on an unobstructed four-direction board.
+  {
+    const steps={
+      U:'24323433121232333233',B:'34324554231435433334',
+      A:'23234322213122233232',M:'44345444344234353443'
+    };
+    setup('union');
+    Object.assign(state,{troops:[],mines:[],obstacles:[]});
+    state.environment.rocks=[];
+    for(const [prefix,row] of Object.entries(steps))for(const [i,digit] of [...row].entries()){
+      const id=prefix+String(i+1).padStart(2,'0'),base=unitById(id),mov=Number(digit);
+      assert.equal(base.mov,mov,id);
+      state.eliteStats=[{[id]:{...base,mov:mov===1?5:1,hp:base.hp+10}}];
+      const u=makeCaptain(id,0,1,1);
+      state.captains=[u];
+      assert.equal(u.hp,base.hp+10,id);
+      assert.equal(FieldAbilities.stat(u,'mov'),mov,id);
+      const routes=movementRoutes(u);
+      for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+        const d=Math.abs(x-u.x)+Math.abs(y-u.y);
+        assert.equal(routes.get(cellKey({x,y}))?.length,d<=mov?d:undefined,id+' '+x+','+y);
+      }
+      assert.ok(!planMove(u,{x:2+mov,y:1}),id);
+      assert.ok(planMove(u,{x:1+mov,y:1}),id);
+      assert.equal(motionPlan(u).budget,mov,id);
+    }
+  }
   // Confirm the published ranges, including upgrades, preview, orders and impact.
   {
     const two=new Set(['U04','U10','U11','U13','U14','U15','U17',
@@ -292,4 +320,4 @@ vm.runInNewContext(`(function(){
   ${code}
   (${suite})();
 })()`,{assert,document:{getElementById:()=>el},performance:{now:()=>0},setTimeout(){},window:{}});
-console.log('PASS · captain match rules, simultaneous actions, death, withdrawal, redeployment, expiry and AI');
+console.log('PASS · 80 elite movement and range checks, captain match rules, simultaneous actions, death, withdrawal, redeployment, expiry and AI');
