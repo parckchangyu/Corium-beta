@@ -1,0 +1,6 @@
+    ${!back?`<p class="eliteStory">${descriptionLines(EliteStories[u.id].join('\n'))}</p>`:''}
+    ${back&&!skill?`<dl class="tokenFacts">
+      <dt>특징</dt><dd><b>${u.specialty}</b> · ${descriptionLines(u.tactics)}</dd>
+      <dt>약점</dt><dd>${descriptionLines(u.weakness)}</dd>
+      <dt>획득 경로</dt><dd>${descriptionLines(RewardUI.routeLabel(u))}</dd>
+    </dl>`:''}

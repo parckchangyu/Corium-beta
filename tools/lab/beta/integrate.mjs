@@ -17,6 +17,10 @@ export async function integrate(read,write,local){
     'const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));');
   });
   await update('v17/rewards',()=>local('season-rewards.js'));
+  // The archive, hand and supply reveal share inspectToken. A selected skill
+  // temporarily occupies the notes area on the reverse.
+  await update('v17/tactics',async s=>span(s,'    ${back&&!skill&&EliteStories[u.id]?', '    ${skill?`<div class="skillNote">',
+    await local('token-details.html')));
   await update('battle-v15',async s=>{
     // Read one immutable squad snapshot for all deployments. The LAB and
     // skill demo have no account and retain the original level-one roster.
