@@ -7,7 +7,7 @@ export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
 import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
 import {guarding,preparing} from './elite-motion-events.js';
-import {fitting,fitMotion,deliver,braceGuard} from './armament.js';
+import {attackFitting,fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
 import {stageBody,finishMotion} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
@@ -957,7 +957,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  const plan=result();
  if(!motion.skillId&&phase!=='guard')stageBody(id,c,plan,bodyTime,name==='critical');
- fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step);
+ fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step,u.rng);
  if(!options.showcase&&!options.terminal&&(phase==='guard'||(
     ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
    braceGuard(id,plan,c,now);
@@ -969,7 +969,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    if(plan.delivery?.attack)plan.rhythm=accent;
    exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
    transfer(plan,u,style);
-   if(p.field)finishExchange(plan,p,u,now,fitting(id,step).hand,!c.arms.some(Boolean));
+   if(p.field)finishExchange(plan,p,u,now,plan.delivery?.hand??attackFitting(id,step,u.rng).hand,!c.arms.some(Boolean));
  }
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
@@ -1095,6 +1095,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,delivery:v?.attack?v.kind:undefined,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

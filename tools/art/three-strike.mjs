@@ -1,7 +1,27 @@
+import {attackFitting} from '../../dist/territos/v17/armament.js';
+import {PERFORMANCE} from '../../dist/territos/v17/elite-performance.js';
+
+// Emit the same grip for the classic-script audio mixer, including Monarch.
+// This runs in the builder, never per-frame or on the simulation worker.
+export function attackSounds(){
+  const close={pole:'spear',tool:'spear',claw:'hook',club:'baton'};
+  const short={heavy:'auto',dual:'pistol',mount:'cannon',device:'field'};
+  const cue=id=>{
+    const {kind,family,shot}=attackFitting(id,0);
+    if(!shot)return close[family]??family;
+    if(kind==='spell')return 'vine';
+    if(kind==='bow')return 'bow';
+    if(kind==='aim')return 'scope';
+    return id==='U17'?'pistol':short[family]??'optic';
+  };
+  return Object.keys(PERFORMANCE).map(id=>[id,cue(id)]);
+}
+
 // Keep the source's primary contact when the same tick also hits a neighbour.
 // Every recipient still gets its own impact, shot, damage, audio and effects.
 export function adaptThreeStrike(source){
   const anchors=[
+    ['shots.push({eliteId:source.id,','shots.push({eliteId:source.id,rng:source.rng,'],
     ["queueMotionCue(.45,'landing',cp,side,'deploy');",
      "queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');"],
     ["audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);",

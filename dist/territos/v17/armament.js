@@ -1,5 +1,6 @@
 // Model-space fittings for the approved miniatures. Side, bind pitch and
 // transverse offset describe the scanned prop, independent of combat stats.
+import {basicRange} from './basic-attacks.js';
 import {LAND} from './deployment.js';
 const fittings={
  U01:['shield',-1,0,61], U02:['shield',1], U03:['fist',1], U04:['rifle',-1,-60,19],
@@ -32,8 +33,39 @@ export function fitting(id,i){
  const cut=sequence?.[i]==='S'||family==='claw';
  return {family,hand,pitch,yaw:change?-yaw:yaw,thrust,cut};
 }
-const ranged=new Set(['rifle','heavy','dual','bow','mount','device']);
+// Only the basic attack and overwatch use the contact grip. Keep the
+// scanned prop and its original hand for skills, walking and deployment.
+const grips={
+ U16:'hammer',U18:'fist',U19:'hammer',U20:'fist',
+ B12:'fist',B14:'fist',B15:'club',B16:'club',B17:'fist',B20:'claw',
+ A11:'twin',A18:'fist',
+ M14:'hammer',M16:'shield',M18:'fist',M19:'tool',M20:'fist'
+};
+export function attackFitting(id,i,range=basicRange(id)){
+ const cfg=fitting(id,i),shot=range>1;
+ if(!shot&&grips[id]){
+   cfg.family=grips[id];
+   if(id==='B12')cfg.hand=-1;
+   cfg.cut=['claw','twin','club'].includes(cfg.family);
+   cfg.thrust=cfg.family==='tool';
+   if(cfg.family==='club')cfg.pitch=74;
+   if(cfg.thrust)cfg.pitch=-78;
+ }
+ const {family,thrust,cut}=cfg;
+ let kind;
+ if(!shot)kind=family==='shield'||family==='pole'?family:thrust?'thrust':cut?'sweep':family==='hammer'?'slam':'close';
+ else if(family==='bow')kind='bow';
+ else if(family==='staff'||id==='A19')kind='spell';
+ else if(range===3)kind='aim';
+ else kind=family==='mount'?'lob':'shot';
+ return {...cfg,range,shot,kind};
+}
 const labels={
+ slam:['drop','low-crush','high-crush','overhead'],
+ spell:['gather','weave','raise','release'],
+ bow:['draw','low-draw','rise','full-draw'],
+ aim:['line','kneel','track','steady'],
+ lob:['arc','anchor','loft','press'],
  shield:['set-push','low-shove','step-press','check-drive'],
  pole:['probe','low-lunge','high-line','long-step'],
  shot:['settle','low-brace','snap-back','stepped'],
@@ -119,15 +151,16 @@ function articulatedEntry(house,age,plan,v){
  Object.assign(v,{e:supported?e:0,drive:.126,kick:0});
 }
 
-export function fitMotion(id,plan,motion,t,now,entry,variant){
+export function fitMotion(id,plan,motion,t,now,entry,variant,range){
  const prep=plan.phase==='windup',attack=prep||['critical','attack'].includes(plan.name);
  const skill=!!motion.skillId&&['skill','cast','dodge'].includes(plan.name),deploy=plan.name==='deploy';
  const walk=plan.name==='walk';
  if(!attack&&!skill&&!walk&&!deploy)return;
  const i=attack?variant:walk?Math.floor(now/.60)%4:0;
- const cfg=fitting(id,i),{family,hand,thrust,cut}=cfg;
- const shot=ranged.has(family),kind=labels[family]?family:thrust?'thrust':cut?'sweep':shot?'shot':'close';
- const v=plan.delivery={...cfg,kind,i,t,attack,prep,skill,deploy,walk,shot};
+ const cfg=attack?attackFitting(id,i,range):fitting(id,i);
+ const {family,hand,cut,kind}=cfg;
+ const shot=attack?cfg.shot:['rifle','heavy','dual','bow','mount','device'].includes(family);
+ const v=plan.delivery={...cfg,i,t,attack,prep,skill,deploy,walk,shot};
  // Keep the individual effort, posture and foot lead authored in stageBody.
  if(attack){
    plan.variant=family+'-'+labels[kind][i];plan.variantIndex=i;
@@ -136,14 +169,19 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
    // Check, low plant, rising beat, committed step. Change the anticipation
    // and brake independently while keeping the exact same contact time.
    const start=[.49,.61,.34,.67][i],stop=[.125,.27,.088,.31][i];
-   const drive=prep?smooth((t-start)/(1-start)):1-smooth((t-stop)/[.48,.44,.46,.59][i]);
-   const kick=prep?0:sin(PI*clamp(t/[.39,.55,.34,.64][i]));
+   // Long aiming settles early. A caster gathers until late in the windup
+   // and opens the free hand on contact, without a mechanical recoil.
+   const spell=kind==='spell',aim=kind==='aim',draw=kind==='bow';
+   const gather=aim?start*.52:spell?.64:start;
+   const drive=prep?smooth((t-gather)/(1-gather)):1-smooth((t-stop)/[.48,.44,.46,.59][i]);
+   const kick=prep||spell?0:sin(PI*clamp(t/[.39,.55,.34,.64][i]));
+   const release=prep?0:smooth(t/.24);
    const strong=plan.name==='critical'?1.15:1;
    const load=[.87,1.23,.73,1.08][i]*strong;
    const k=(shot?14:11)*e*load+drive*(shot?1:6),lead=hand*(shot?-1:1);
-   const turn=shot?hand*16:cut?hand*(i%2?-1:1)*(17-34*drive):hand*(9-25*drive);
+   const turn=spell?hand*(28-36*drive):draw?hand*(19+14*drive):shot?hand*(aim?12:16):cut?hand*(i%2?-1:1)*(17-34*drive):hand*(9-25*drive);
    const roll=hand*[-4,8,3,-7][i]*e;
-   const lean=(shot?10*e-8*kick:12*drive-6*(e-drive))*load;
+   const lean=(spell?8*drive-7*(e-drive):shot?10*e-(draw?2:aim?5:8)*kick:12*drive-6*(e-drive))*load;
    const add=(name,x,y=0,z=0)=>{
      const a=plan.offsets[name]||[0,0,0];
      plan.offsets[name]=[x+a[0]*.54,y+a[1]*.52,z+a[2]*.55];
@@ -160,7 +198,7 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
    }
    plan.shift[0]=plan.shift[0]*.54+lead*.013*e*load;
    plan.shift[1]=plan.shift[1]*.47+(shot?-.027*kick:.061*drive*load);
-   Object.assign(v,{e,drive,kick});
+   Object.assign(v,{e,drive,kick,release});
  }else if(walk){
    // Envelope and first derivative meet at every complete stride.
    const w=sin(t*PI)**2,step=sin(t*PI*2),a=[1,-.45,.52,-1][i]*w;
@@ -224,7 +262,7 @@ function solve(T,r,side,point,pitch,yaw,roll,weight,cross=0){
 // Hold a low silhouette throughout overwatch. The 0.36s source clip ends
 // once, so breathing and discrete glances follow battle time, not clip time.
 export function braceGuard(id,plan,profile,now,still=false){
- const cfg=fitting(id,0),g=cfg.family,s=cfg.hand;
+ const cfg=attackFitting(id,0),g=cfg.family,s=cfg.hand;
  const seed=Number(id.slice(1))+id.charCodeAt(0),wide=g==='shield'||g==='heavy'||g==='hammer';
  const lead=g==='shield'||g==='pole'?s:-s;
  const cycle=now*(2*PI/(2.37+.13*(seed%7)))+seed;
@@ -236,7 +274,7 @@ export function braceGuard(id,plan,profile,now,still=false){
  const returnBeat=hit?sin(PI*clamp((plan.t-.06)/.19)):0;
  const keep=1-.40*effort,headTurn=look*(g==='shield'?10:15);
  const depth=(wide?.157:g==='pole'?.139:.147)+.004*((seed%3)-1)-.005*breath-.043*effort+.012*flinch+.009*returnBeat;
- const lean=(wide?33:ranged.has(g)?30:36)+profile.guard[0]*.24+breath*1.4;
+ const lean=(wide?33:cfg.shot?30:36)+profile.guard[0]*.24+breath*1.4;
  const turn=(g==='shield'?-s*17:s*19)+profile.guard[1]*.28+2*sway;
  const tilt=lead*4+profile.guard[2]*.23+1.3*sway;
  const offsets=plan.offsets;
@@ -295,7 +333,7 @@ function cover(T,r,g){
  if(family==='shield'){
    hold(s,s*.062,g.id==='U01'?.215:.171,.321,pitch-4,yaw,-s*6);
    close();
- }else if(family==='pole'){
+ }else if(family==='pole'||family==='club'||family==='tool'){
    hold(s,s*.195,.129,.212,pitch+(pitch>0?-26:18),yaw-s*17,-s*8);
    hold(-s,-s*.063,.20,.325,-68,s*14,s*9);
  }else if(family==='rifle'||family==='heavy'){
@@ -402,9 +440,32 @@ export function deliver(T,r,v,balance){
  }
 
  const tuck=v.deploy||v.walk||v.skill&&!v.aim;
- if(g==='rifle'||g==='heavy'||g==='dual'||g==='device'){
+ if(v.kind==='spell'){
+   const rise=1-d,open=v.release;
+   if(g==='staff'){
+     hold(s,s*(.232-.081*d),.176+h*.57+.092*rise,.128+.158*d,
+       pitch*d-9*rise+7*open,yaw-8*s*d,turn*7);
+     hold(-s,-s*(.068+.175*d),.245+h*.42-.088*d,.158+.14*d,
+       -93+39*d,s*(22-33*d),s*(17-33*open));
+   }else{
+     // A19 channels through the palm, with a delayed secondary wrist.
+     hold(s,s*(.224-.124*d),.291+h*.61-.061*d,.133+.22*d,-91+39*d,-s*15,turn*12);
+     hold(-s,-s*(.157+.055*open),.155+.086*rise,.18+.077*open,-65,-s*16,-s*18);
+   }
+ }else if(v.kind==='bow'){
+   // The drawing hand travels back during preparation, then clears the
+   // string. Keep the bow arm extended through the release.
+   hold(s,s*.088,.221+h*.73,.248+.098*d,pitch+5*v.release,yaw,turn*8);
+   hold(-s,-s*(.062+.09*d+.064*v.release),.244+h*.73,
+     .26-.224*d-.062*v.release,-73,24*s,12*s);
+ }else if(v.attack&&g==='mount'){
+   const loft=v.kind==='lob',brace=loft?.033:.065;
+   hold(s,s*.178,.188+h*.54+brace+.052*d,.142+.107*d-.054*k,-48-17*d,-s*12,s*12,.85);
+   hold(-s,-s*.12,.145+.032*d,.157+.062*d,-66,-s*17,-s*9);
+ }else if(g==='rifle'||g==='heavy'||g==='dual'||g==='device'){
    const low=tuck?.105:0,y=.251+h*.64-low+(g==='heavy'?-.065:g==='device'?-.023:0);
-   const reach=.197+.046*d-.056*k,gun=g==='dual'||g==='device';
+   const aim=v.kind==='aim',gun=g==='dual'||g==='device'||v.attack&&r.id==='U17';
+   const reach=.197+(aim?.024:.046)*d-(aim?.032:.056)*k;
    hold(s,s*(gun?.14:.072),y,reach+(gun?.118:0),pitch-8*k+low*210,yaw,turn*(i+1)*1.75);
    if(gun){
      if(g==='dual')hold(-s,-s*.17,y-.053,reach-.021,pitch+14+k*5,-yaw,s*7);

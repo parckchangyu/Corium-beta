@@ -27,7 +27,7 @@ export async function integrate(read,write,local){
     s=one(s,'function statsFor(id){let u=unitById(id);return {...u}}',`function statsFor(id,side=0){
   // Growth never changes range. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng};
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,attack_type:base.attack_type};
 }
 `);
     s=one(s,'let u=statsFor(id);','let u=statsFor(id,side);');

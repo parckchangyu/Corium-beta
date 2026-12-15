@@ -194,10 +194,13 @@ function suite(){
     for(const base of UNITS){
       const id=base.id,range=three.has(id)?3:two.has(id)?2:1;
       assert.equal(base.rng,range,id);
-      state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4}}];
+      const type=range===1?'근접':'원거리';
+      assert.equal(base.attack_type,type,id);
+      state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4,attack_type:range===1?'사격':'근접'}}];
       const u=makeCaptain(id,0,3,3),target=makeCaptain('U01',1,3+range,3);
       state.captains=[u,target];
       assert.equal(u.hp,base.hp+10);
+      assert.equal(u.attack_type,type,id);
       assert.equal(FieldAbilities.stat(u,'rng'),range,id);
       const outside={x:4+range,y:3},cells=attackPreview(u).cells;
       assert.ok(cells.some(p=>cellKey(p)===cellKey(target)),id);

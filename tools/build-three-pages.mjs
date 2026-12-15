@@ -9,7 +9,7 @@ import {readFile,writeFile,cp,mkdir,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {adaptThreeStrike} from './art/three-strike.mjs';
+import {adaptThreeStrike,attackSounds} from './art/three-strike.mjs';
 import {stageBetaRoster} from './art/roster-v4/beta.mjs';
 const output=path.resolve(process.argv[2]||'build/three-beta');
 const native=path.resolve(process.argv[3]||'');
@@ -72,8 +72,8 @@ await cp('dist/territos/v17/mercer-glb-v1314.js',asset('assets/three','mercer-gl
 await cp('dist/territos/v17/crew-motion.js',asset('assets/three','crew-motion.js'));
 await cp('dist/territos/v17/elite-glb-loader-v1.js',asset('assets/three','elite-glb-loader-v1.js'));
 await cp('dist/territos/v17/elite-motion-events.js',asset('assets/three','elite-motion-events.js'));
-for(const file of ['field-weather.js','battle-life.js','combat-choreography.js','elite-performance.js','life-motion.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
-for(const file of ['field-weather.js','battle-life.js','elite-performance.js','life-motion.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js'])execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
+for(const file of ['basic-attacks.js','field-weather.js','battle-life.js','combat-choreography.js','elite-performance.js','life-motion.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
+for(const file of ['basic-attacks.js','field-weather.js','battle-life.js','elite-performance.js','life-motion.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js'])execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
 await cp('dist/territos/v17/union-action-polish.js',asset('assets/three','union-action-polish.js'));
 const externalElites=await stageBetaRoster(process.cwd(),asset('assets/three'),unitPlan);
 await stageMonarch(process.cwd(),asset('assets/three'),externalElites);
@@ -215,6 +215,10 @@ await patch('territos/battle-v15.js',s=>{
 // Output-only presentation metadata. Preserve all authoritative source files and
 // all damage, position, phase, resource and targeting calculations.
 await patch('territos/battle-v15.js',adaptThreeStrike);
+await patch('territos/v17/combat-art.js',s=>{
+  s=span(s,'  const rows={','  // Pelvis','');
+  return span(s,'  const names=new Map();','  function trace(',`  const names=new Map(${JSON.stringify(attackSounds())});\n`);
+});
 await patch('territos/factions/actives.js',s=>one(s,"...(phase==='release'?{label:s.name,caster:u.deployment}:{}),id:s.id","...(phase==='release'?{label:s.name}:{}),caster:u.deployment,id:s.id"));
 await patch('territos/factions/abilities.js',s=>one(s,'if(t.id)t.curhp+=actual;else t.hp+=actual;','if(t.id)t.curhp+=actual;else t.hp+=actual;if(actual>0)t.healedAt=state.elapsed;'));
 await patch('territos/factions/astra.js',s=>one(s,"if(amount>0){u.curhp+=amount;FieldAbilities.cue('resonance',u,amount)}","if(amount>0){u.curhp+=amount;u.healedAt=state.elapsed;FieldAbilities.cue('resonance',u,amount)}"));

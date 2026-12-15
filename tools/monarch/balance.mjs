@@ -1,11 +1,5 @@
+import {basicRange} from '../../dist/territos/v17/basic-attacks.js';
 // Season 1 BETA values shared with the four-faction lab. HP ATK DEF% SPD MOV COST.
-// Only basic attacks use these ranges. Keep skill targeting and attack animations independent.
-const basicRanges={
-  U04:2,U08:1,U09:3,U10:2,U11:2,U12:3,U13:2,U14:2,U15:2,U16:1,U17:2,U18:1,U19:1,U20:1,
-  B03:1,B07:1,B09:3,B10:2,B11:2,B12:1,B13:1,B14:1,B15:1,B16:1,B17:1,B18:2,B19:2,B20:1,
-  A03:2,A06:1,A08:1,A09:3,A10:2,A11:1,A12:3,A13:2,A14:2,A15:2,A16:1,A17:2,A18:1,A19:2,A20:2,
-  M12:3,M13:2,M14:1,M16:1,M18:1,M19:1,M20:1
-};
 export const candidate={
   U01:[440,85,31,124,2,240], U02:[375,83,26,152,3,215],
   U03:[400,94,29,164,2,205],U04:[375,89,25,136,2,220],
@@ -46,7 +40,8 @@ export function tune(units,{mobile=true}={}){
   for(const u of units){
     if(seen.has(u.id))throw Error('Duplicate elite '+u.id);
     seen.add(u.id);
-    u.rng=basicRanges[u.id]??u.rng;
+    u.rng=basicRange(u.id);
+    u.attack_type=u.rng===1?'근접':'원거리';
     if(u.id==='U11')u.tactics='광산에서 두 칸 떨어진 자리를 먼저 잡고 접근하는 적을 노린다';
     if(u.id==='B07')u.tactics='적 운반대가 돌아오는 길목에 붙어 적재한 트루퍼를 노린다';
     if(u.id==='B10')u.weakness='세 칸 밖에서 공격하는 적에게는 먼저 접근해야 한다';

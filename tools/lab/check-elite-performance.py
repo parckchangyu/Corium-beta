@@ -181,15 +181,27 @@ try:
                 assert abs(old[5]) < .03 and abs(new[5]) < .03, (old, new)
             assert all(a[1] == 'idle' and not a[2] for a in guard['reset']), guard
             for i in range(4):
-                batch = page.evaluate("""()=>{
+                batch = page.evaluate("""take=>{
                   state.elapsed+=1;shots.length=0;
                   for(const u of state.captains){
-                    const target={x:u.x+1,y:u.y,sx:u.x+1,sy:u.y,side:1};
+                    // Alternate adjacent and max-range targets. A bow or a
+                    // spell must never turn into a lunge against a neighbour.
+                    const dx=take%2?u.rng:1, x=u.x+dx<8?u.x+dx:u.x-dx;
+                    const target={x,y:u.y,sx:x,sy:u.y,side:1};
                     animateStrike(u,target,false,target,'hit');
                   }
                   const rows=paintFixture();
+                  for(const u of state.captains){
+                    const p=rows.find(r=>r.id===u.id)?.motionPolish;
+                    const shot=shots.find(s=>s.eliteId===u.id);
+                    const ranged=['spell','bow','shot','aim','lob'].includes(p?.delivery);
+                    if(!p?.delivery || ranged!==(u.rng>1) || u.strike.melee===ranged ||
+                       shot?.rng!==u.rng || shot?.kind!==(ranged?'원거리':'근접') ||
+                       (ranged && p.balance.travel!==0) || (!ranged && p.balance.travel<=0))
+                      throw Error('Attack mismatch '+JSON.stringify([u.id,u.rng,p?.delivery,u.strike,shot]));
+                  }
                   return rows.map(a=>[a.id,a.motion,a.motionPolish?.variant,a.motionPolish?.signature]);
-                }""")
+                }""", i)
                 assert len(batch) == 5 and all(a[1] == 'attack' and a[2] and a[3] for a in batch), batch
                 results.extend(batch)
             if start % 20 == 0:
