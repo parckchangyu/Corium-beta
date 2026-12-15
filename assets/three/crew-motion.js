@@ -1,4 +1,4 @@
-import {contactPose,hitSpan} from './impact-art.js';
+import {contactPose,hitSpan} from './impact-art.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
@@ -18,6 +18,21 @@ const profiles={
  'T-black_comet':[1.34,.16,1.035,-.253],
  'T-astra':[1.21,.055,.907,-.223]
 };
+// Use the actual yield, including in paused/reduced views. The heavy pack
+// shares the fitted crystal's geometry and material and adds no idle draws.
+export const heavyLoad=amount=>amount>=20;
+function fitPack(row,heavy){
+ const cargo=row.cargo;
+ if(heavy&&!row.extraOre&&cargo.isMesh){
+   const shard=row.extraOre=cargo.clone(false);
+   shard.userData.ownMaterial=false;
+   shard.position.set(1.38,-.18,-.21);
+   shard.scale.set(.84,.78,.86);
+   shard.rotation.set(.12,0,-.31);
+   cargo.add(shard);
+ }
+ if(row.extraOre)row.extraOre.visible=heavy;
+}
 // The battle clock can pause or rewind. Pick the latest live cue each frame.
 // For a simultaneous exchange keep the worker facing its own target.
 export function crewReaction(u,time,reduced){
@@ -64,7 +79,7 @@ function crewBones(rig){
 export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
  const [tempo,lean,height,depth]=profiles[row.art.u.id];
- const loaded=!!u.carry,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
+ const loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!terminal,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
  const reaction=crewReaction(u,time,reduced);
  let state='idle',clip='idle',t=phase%d.idle;
  if(terminal){
@@ -115,7 +130,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
      row.body.position.y=.014*(1-Math.cos(2*step));
    }
  }
- row.body.rotation.x=loaded&&!terminal&&!reduced?lean:0;
+ row.body.rotation.x=loaded&&!terminal&&!reduced?lean+(heavy?.071:0):0;
  row.g.userData.unitArt.reaction=contact?.result;
  row.g.userData.unitArt.responseIndex=contact?.take;
  if(contact&&a.scene){
@@ -135,6 +150,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    row.body.position.z+=contact.shift[1]*.76;
  }
  row.cargo.visible=loaded&&!terminal;
+ fitPack(row,heavy);
  // A loaded pack settles after each footfall. Keep the cargo motion
  // absolute so a paused or scrubbed battle cannot accumulate transforms.
  const moving=loaded&&!terminal&&(!reaction||mobileHit)&&!reduced&&p.moving&&!working;
@@ -146,14 +162,15 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    const pull=Math.sin(Math.PI*Math.max(0,Math.min(1,p.progress??.5)));
    const brace=Math.max(0,Math.sin(beat-.66))**2;
    row.body.rotation.x+=.022*Math.cos(beat-.45)+.053*pull;
-   row.body.position.y-=.025*brace;
+   row.body.position.y-=(heavy?.039:.025)*brace;
    row.cargo.position.z-=.033*pull;
    row.cargo.position.x=.021*Math.sin(beat*.5-.74);
    row.cargo.position.y+=.012*(1-Math.cos(beat-.51));
    row.cargo.rotation.z+=.028*Math.sin(beat*.5-.29);
    row.body.position.x=.019*Math.sin(beat*.5)+(mobileHit?contact.shift[0]*.76:0);
  }
- row.cargo.rotation.y=reduced?0:phase*1.7;
+ // Keep a double load astride the pack, even at the crest of a step.
+ row.cargo.rotation.y=reduced?0:heavy?.13*Math.sin(phase*1.7):phase*1.7;
  const load=transferBeat(u,time,reduced,terminal);
  row.g.userData.unitArt.transfer=load?.phase;
  if(load&&a.scene){
@@ -167,12 +184,12 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    }
    row.cargo.position.x=leading*.09*(1-q)**2;
    if(loaded){
-     row.cargo.position.y+=.139*settle-.24*(1-q)**3;
+     row.cargo.position.y+=(heavy?.083:.139)*settle-.24*(1-q)**3;
      row.cargo.position.z+=.31*(1-q)**2;
      row.cargo.rotation.z+=.24*lock;
    }
    if(!reaction||reaction.name==='heal'){
-     row.body.position.y-=.043*settle;
+     row.body.position.y-=(heavy?.062:.043)*settle;
      row.body.rotation.x+=.185*bend-.067*lock;
      row.body.rotation.z=.048*lock;
      const joints=crewBones(a),grip=row.art.u.id==='T-astra'?.72:1;
@@ -187,6 +204,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
      }
    }
  }
+ if(heavy)row.cargo.position.x-=.056;
  const reset=resetBeat(u,time,reduced,terminal);
  if(reset&&!working&&(!reaction||reaction.name==='heal')){
    row.body.rotation.z+=.087*reset;

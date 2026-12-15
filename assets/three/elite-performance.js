@@ -344,7 +344,9 @@ export function finishMotion(id,plan,motion,t,now){
      [.43, 3,  9, -3,  3,.39],
      [.58,14,-14,  9, -5,.54],
      [.31, 8, 18, -7,  5,.33],
-     [.63,11, -8, -9,  8,.64]
+     [.63,11, -8, -9,  8,.64],
+     [.52, 5, 22,-11, -3,.60],
+     [.26,17, -6,  6,  2,.27]
    ][d.i];
    const rush=d.prep?0:beat(-.12,.056,.29),settle=d.prep?0:beat(.13,brake,.985);
    const force=(plan.name==='critical'?1.36:1)*(.72+carry*.4);

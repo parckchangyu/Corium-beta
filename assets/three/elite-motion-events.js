@@ -1,5 +1,5 @@
-import {hitSpan} from './impact-art.js';
-import {afterStrikeStep} from './battle-life.js';
+import {hitSpan} from './impact-art.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {afterStrikeStep} from './battle-life.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
@@ -81,7 +81,15 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  // A resolved impact can overlay the moving torso. The feet keep walking.
  if(!(hit&&u.impact?.result&&p.moving&&d('walk'))){
    if(hit||attack)return hit||attack;
-   const heal=active('heal',u.healedAt);if(heal)return heal;
+   // Recovery can span a whole step (including the last plant). Do not
+   // start a full-body gesture halfway through its tail on arrival.
+   if(!watching&&!p.moving&&!preparing(u,now)&&Number.isFinite(u.healedAt)){
+     const crossedStep=u.locomotion?.at===u.stepAt&&Number.isFinite(u.stepAt)&&
+       u.healedAt<u.stepAt+u.stepDuration;
+     if(!crossedStep){
+       const heal=active('heal',u.healedAt);if(heal)return heal;
+     }
+   }
  }
  if(p.moving&&d('walk'))return walk();
  if(!showcase&&!p.moving&&u.stepAt==null){

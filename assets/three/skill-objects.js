@@ -1,13 +1,13 @@
-export {crewTraffic} from './crew-motion.js';
-export {makeSquire,poseSquire} from './monarch-squire.js';
-import {finishField} from './field-finish.js';
-export {returnPath} from './field-finish.js';
-import {drawImpacts} from './impact-art.js';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js';
-import {fitting} from './armament.js';
-import {stageArrivals} from './deployment.js';
-export {flight} from './deployment.js';
-import {sculpture,surface} from './skill-sculptures.js';
+export {crewTraffic} from './crew-motion.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {finishField} from './field-finish.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+export {returnPath} from './field-finish.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {drawImpacts} from './impact-art.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {fitting} from './armament.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {stageArrivals} from './deployment.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+export {flight} from './deployment.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {sculpture,surface} from './skill-sculptures.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.

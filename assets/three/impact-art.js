@@ -102,11 +102,33 @@ export function contactPose(u,time,yaw=0,weight=1,powered=false){
     side:sign,pitch:pitch*mass,turn:turn*mass,roll:roll*mass,bend:bend*mass,kick};
 }
 
+// A received heal is a breath or a short servo reset, not a new stride.
+// Keep the loaded stance, held item and locomotion clock on their own paths.
+export function layerRecovery(plan,id,age,duration){
+  if(!(duration>0&&age>=0&&age<duration))return;
+  if(!['walk','guard','idle','cast','skill'].includes(plan.name)||plan.phase==='windup')return;
+  const t=age/duration,mech=id[0]==='M';
+  const pulse=(a,b,c)=>smooth((t-a)/(b-a))*(1-smooth((t-b)/(c-b)));
+  const intake=pulse(0,mech?.09:.17,.44),lift=pulse(.09,mech?.32:.42,.89);
+  const easeOut=pulse(.40,.65,1);
+  const amount=plan.delivery?.skill ? .32 : plan.delivery?.brace ? .68 : 1;
+  const side=plan.delivery?.hand??1;
+  const chest=plan.offsets.chest??=[0,0,0],head=plan.offsets.head??=[0,0,0];
+  chest[0]+=(5*intake-9*lift+2*easeOut)*amount;
+  chest[1]+=side*amount*(mech?8*(intake-lift):4*(lift-easeOut));
+  head[0]+=amount*((mech?9:6)*intake-5*lift+3*easeOut);
+  plan.recoveryLayer=true;
+}
+
 export function layerContact(plan,frame,c){
   if(!frame)return;
   const braced=!!plan.delivery?.brace,layer=plan.name!=='hit';
   const trading=layer&&!!plan.balance;
-  const strength=trading?.68:layer?.43:braced?.72:1;
+  // Protect a skill's release silhouette. The torso gives more easily
+  // during the gather and return, without moving its contact or its stance.
+  const casting=plan.delivery?.skill;
+  const strength=trading ? .68 : casting ? (plan.phase==='release' ? .28 : braced ? .38 : .56)
+    : layer ? .43 : braced ? .72 : 1;
   plan.reaction=frame.result;plan.responseIndex=frame.take;
   if(braced&&!layer){
     const stance=plan.delivery.brace;
@@ -114,7 +136,7 @@ export function layerContact(plan,frame,c){
     stance.flinch*=frame.result==='intercept'?.43:frame.result==='graze'?.61:1;
   }
   for(const [key,angles] of Object.entries(frame.delta)){
-    if(trading&&key==='pelvis')continue;
+    if((trading||casting)&&key==='pelvis')continue;
     const arm=key.includes('_arm')||key.endsWith('forearm');
     if((layer||braced)&&(arm||key.includes('thigh')||key.includes('shin')||key.includes('foot')))continue;
     const amount=arm?c.arms[key.startsWith('right')?0:1]:1;
@@ -129,7 +151,7 @@ export function layerContact(plan,frame,c){
     plan.offsets.head[2]-=.44*yieldSide;
     return;
   }
-  plan.shift=plan.shift.map((v,j)=>Math.max(-.14,Math.min(.14,v+strength*frame.shift[j])));
+  if(!casting)plan.shift=plan.shift.map((v,j)=>Math.max(-.14,Math.min(.14,v+strength*frame.shift[j])));
 }
 
 // The target supplies the material, independent of the attacker's trails.

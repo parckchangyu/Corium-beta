@@ -33,7 +33,7 @@ function audio(kind,position=0){
       }
     }
   }
-  FieldSound.play(kind,spatial,kind==='step'&&position?.id?position:null);
+  FieldSound.play(kind,spatial,(kind==='step'&&position?.id)||kind==='field/gear'?position:null);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}
 // A live match samples one of the four opposing site assignments once.
@@ -1373,11 +1373,12 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
     // the elapsed interval to decide how much momentum carries over.
     const beat=gap===0?prev.beat:gap>0?((prev.beat||0)+1)%12:0;
     source.strike={at:now,sx:a.x,sy:a.y,tx:b.x,ty:b.y,duration,melee:kind==='근접',result,
+      take:gap===0?prev.take??0:gap>0?(prev.take??0)+1:0,
       beat:beat??0,interval:gap===0?prev.interval:gap>0?gap:null};
   }
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
-  shots.push({eliteId:source.id,rng:source.rng,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
+  shots.push({eliteId:source.id,rng:source.rng,take:source.strike?.take,deployment:source.deployment,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter,result});
   const impact=result==='graze'?b:CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
@@ -1747,7 +1748,7 @@ function engagement(hits,units=state.captains,localClock=null){
     if(order.structure){
       if(outcome.result!=='structure'){tacticalFeedback(cp,outcome.result,aim);order.remaining=0;cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};
-      animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),aim);
+      animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),cp);
       if(outcome.rock){
         RegionEnvironment.hitRock(outcome.rock);
         cp.attackClosed=true;order.remaining=0;
@@ -2105,6 +2106,10 @@ function plannedUnitAt(x,y,tile){
   return globalThis.CoriumThree?.ghostHit?.(x,y,owners)||null;
 }
 function fieldBodyAt(x,y){
+  if(!selection?.mode){
+    const posed=globalThis.CoriumThree?.bodyHit?.(c,state,x,y);
+    if(posed)return posed;
+  }
   const env=viewEnv();
   const body=state.captains.filter(cp=>cp.live).map(cp=>{const at=CombatArt.position(cp,state.elapsed+frameRemainder);const age=env.time-cp.entryAt;const visible=age>=0&&age<.58&&!env.reduced&&!cp.impact&&!cp.strike&&cp.stepAt==null?TerritosWorld.passagePoint(env,cp,env.time,true,age):env.point(at.x,at.y);return {cp,p:visible}})
     .sort((a,b)=>b.p.y-a.p.y).find(({p})=>{

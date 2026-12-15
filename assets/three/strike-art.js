@@ -1,5 +1,5 @@
-import {attackFitting} from './armament.js';
-import {PERFORMANCE} from './elite-performance.js';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {PERFORMANCE} from './elite-performance.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
@@ -53,16 +53,27 @@ export function createTrails(T,parent){
 // Snapshot once per actual hit. In particular, an arcing trail must not
 // follow a unit into a later cell or flip when another order turns it around.
 // Mesh-local points on the visible edge of each fitted prop. They follow
-// the animated wrist throughout the four stances, including the off hand.
+// the animated wrist throughout all six stances. Positive-Y endpoints on
+// the upright props become the leading end when the pose turns forward.
 const accents={
+ ...stowedTips,
+ U06:[.128,-.173,.197],U07:[-.022,-.173,.184],U08:[-.007,.519,.081],
+ B02:[.027,.479,.059],B03:[-.032,.528,.147],B07:[.029,.467,.042],
+ A04:[-.020,-.194,.163],A06:[.044,.621,.040],A08:[.038,.444,.040],
+ M09:[-.055,-.115,.162],
  U04:[-.102,-.18,.131],U09:[-.057,-.355,.138],U10:[.002,-.289,.213],U12:[-.061,-.353,.179],
- U13:[.015,-.431,-.017],U14:[-.005,-.327,.034],U16:[.082,-.269,.09],U17:[.039,-.177,.055],
- B09:[-.065,-.282,.175],B10:[-.027,-.183,.157],B19:[-.054,-.217,.092],B20:[.012,-.205,.169],
- A11:[-.049,-.179,.079],
+ U13:[.015,-.431,-.017],U14:[-.005,-.327,.034],U15:[-.067,-.408,.033],U16:[.082,-.269,.09],U17:[.039,-.177,.055],
+ B09:[-.065,-.282,.175],B19:[-.054,-.217,.092],B20:[.012,-.205,.169],
  // A03 rests on the handle. A19 releases from the open palm.
  A13:[.065,.419,.051],A14:[.075,.341,.060],A15:[-.017,.372,.076],
  A17:[.086,.419,.105],A20:[.065,.390,-.020],
  A16:[.048,.385,.055],B15:[.061,.489,.044],B16:[.010,.262,.060]
+};
+// Independent right/left bind-space samples, not mirror copies.
+const pairedTips={
+ A05:[[-.145,-.282,.285],[-.036,-.392,.075]],
+ A11:[[.020,-.448,.010],[-.018,-.448,.018]],
+ B10:[[-.027,-.178,.169],[.033,-.179,.160]]
 };
 // These five mounts are bound to the torso. Their effects must follow
 // the shoulder even when the wrist is moving into a supporting gesture.
@@ -73,21 +84,29 @@ const mounts={
 const origins=new WeakMap();
 function snapshot(sh,source,row,target){
  const cache=origins.get(sh);if(cache)return cache;
- const rig=row?.external?.polish;
- const variant=Math.max(0,rig?.memory.index??0),fit=attackFitting(sh.eliteId,variant,sh.rng);
+ // A late first render may find the actor already in the next tile. Check
+ // its feet separately so a long tip beyond the tile still qualifies.
+ const root=row?.g?.position;
+ const departed=root&&Math.hypot(root.x-source.x,root.z-source.z)>.52;
+ const rig=departed?null:row?.external?.polish;
+ const variant=Number.isInteger(sh.take)?attackPose(sh.eliteId,sh.deployment,sh.take):Math.max(0,rig?.memory?.index??0);
+ const fit=attackFitting(sh.eliteId,variant,sh.rng);
  const mount=fit.shot&&mounts[sh.eliteId];
- const joint=rig?.nodes.get(mount?'chest':fit.hand<0?'right_hand':'left_hand');
- const tip=mount||accents[sh.eliteId];
- const p=joint&&tip?joint.localToWorld(source.clone().set(tip[0]*(fit.family==='dual'?-fit.hand:1),tip[1],tip[2])):joint?.getWorldPosition(source.clone());
- const tolerance=!fit.shot?1.22:tip?1.12:.76;
- const start=p&&p.distanceTo(source)<tolerance?p:source;
- const other=fit.family==='twin'&&rig?.nodes.get(fit.hand<0?'left_hand':'right_hand');
- const second=other?other.getWorldPosition(source.clone()):start;
+ function edge(hand,fallback){
+   const joint=rig?.nodes.get(mount?'chest':hand<0?'right_hand':'left_hand');
+   if(!joint)return fallback;
+   const tip=mount||pairedTips[sh.eliteId]?.[hand<0?0:1]||accents[sh.eliteId];
+   const p=tip?joint.localToWorld(source.clone().set(...tip)):joint.getWorldPosition(source.clone());
+   const tolerance=!fit.shot?(tip?1.48:1.22):tip?1.12:.76;
+   return p.distanceTo(source)<tolerance?p:fallback;
+ }
+ const start=edge(fit.hand,source);
+ const second=fit.family==='twin'?edge(-fit.hand,start):start;
  // Resolve the leading edge once. Preserve the original lane, including grazes.
  const near=sh.targetLane!=null?.089:.15;
  const contact=target.clone(),angle=Math.atan2(target.z-source.z,target.x-source.x);
  contact.x-=Math.cos(angle)*near;contact.z-=Math.sin(angle)*near;
- contact.y+=[.035,-.071,.085,-.024][variant];
+ contact.y+=[.035,-.071,.085,-.024,.066,-.052][variant];
  const rec={start,variant,fit,second,contact};
  origins.set(sh,rec);return rec;
 }
@@ -185,7 +204,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
      // Cut plane rotates with the authored swing. Trim from the tail on recovery.
      const trail=(f,origin=start,sign=1)=>{
        const u=out*.73+f*(1-.73*out),v=wave(u);
-       const bank=[.18,-.16,-.238,.41][variant]*sign;
+       const bank=[.18,-.16,-.238,.41,.285,-.095][variant]*sign;
        const endpoint=offset(b,.12*out,-.19*flip*out*sign,-.6*bank*out);
        return offset(origin.clone().lerp(endpoint,u),.073*v,
          (.19*flip+.17*lateral)*v*sign,(bank+.13*up)*v);

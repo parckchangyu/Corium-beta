@@ -24,7 +24,7 @@ const accents={
  finish:{depth:.122,side:.063,stride:1,bank:1.08}
 };
 function stride(v){
- if(v.family==='shield'||v.family==='fist')return [.351,.389,.321,.366][v.i];
+ if(v.family==='shield'||v.family==='fist')return [.351,.389,.321,.366,.335,.302][v.i];
  return v.thrust?.105:v.family==='twin'?.247:.188;
 }
 
@@ -50,7 +50,11 @@ export function transfer(plan,u,style){
  const brake=prep||t>=.97?0:Math.sin(Math.PI*smooth((t-.12)/.85));
  const reach=shot?0:Math.min(.39,stride(v)*style.reach*a.stride);
  const travel=reach*(hips+.44*catchUp);
- const depth=style.sink*((a.depth+(shot?.011:0))*load+.042*coil+.021*brake+.74*last.depth*catchUp);
+ const opening=v.approach==='opening',arrival=v.approach==='arrival',quick=v.approach==='volley';
+ const width=v.i===4?.079:v.i===5?.025:.045;
+ const sink=v.i===4?-.013:v.i===5?.029:0;
+ const depth=style.sink*((a.depth+sink+(shot?.011:0)+(arrival?.015:quick?-.009:0))*load+
+   (opening?.061:.042)*coil+.021*brake+.74*last.depth*catchUp);
  const side=lead*((a.side+(shot?.015*a.bank:0))*load-.034*coil+.62*last.side*catchUp);
  const twist=hand*style.turn*(a.bank*(14*shoulders+8*brake)-10*coil+8*last.bank*catchUp);
  const tilt=(shot?4:10)*a.bank*shoulders-6*coil-4*brake+3*catchUp;
@@ -61,7 +65,7 @@ export function transfer(plan,u,style){
  add('head',-.76*tilt,-.84*twist,-.62*roll);
  plan.shift[0]=clamp(plan.shift[0]+side,-.14,.14);
  plan.shift[1]=clamp(plan.shift[1]-.044*coil+(shot?0:.026)*a.bank*load,-.14,.14);
- plan.balance={lead,support,pivot:plan.arrivalPivot||0,depth:clamp(depth,0,.164),width:.045*style.width*support,
+ plan.balance={lead,support,pivot:plan.arrivalPivot||0,depth:clamp(depth,0,.164),width:width*style.width*support,
    travel:Math.min(.446-plan.shift[1],travel),catchUp,
    front:(.086+reach*.89)*support,back:(.014+reach*.47)*support,
    lift:prep?.048*Math.sin(Math.PI*step)*(1-catchUp):.027*Math.sin(Math.PI*step)};

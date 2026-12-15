@@ -107,26 +107,56 @@ export function finishExchange(plan,p,u,t,hand,joined=false){
   plan.recovery=m.kind;
 }
 
-// A spare interval in the existing idle cycle. Avoid starting a second
-// gesture during a scan, an active order, a guard, or a captain signal.
-export function habit(f,age,seed,hand,add){
+// One unhurried gesture per window, with one whole window left to breathe.
+// The three deployment slots advance through different gestures. Their starts,
+// durations and follow-through vary without consuming battle randomness.
+const gestures=['scan','check','shift','signature','tilt','adjust',null];
+const precedes=(a,b)=>a.deployment===b.deployment?a.id<b.id:(a.deployment??0)<(b.deployment??0);
+export function idleGesture(u,battle,now,seed){
+  let lane=0,leader=u;
+  for(const ally of battle.captains||[]){
+    if(ally.side!==u.side||ally.live===false||ally.hidden)continue;
+    if(precedes(ally,u))lane++;
+    if(precedes(ally,leader))leader=ally;
+  }
+  const slot=Math.floor(now/3.5),round=Math.floor(slot/7);
+  // Strides 1, 2, 4 each visit every slot exactly once. Change the order
+  // on repeat without replaying the gesture at the cycle boundary.
+  const index=(slot%7)*(1<<(round%3))%7;
+  const start=(leader.deployment||0)+(leader.side||0)*3;
+  const kind=gestures[(index+lane+start)%7];
+  if(!kind)return;
+  const take=(seed+round+index)%4;
+  const delay=.12+.43*((lane+slot)%3)+.044*((seed+slot*3)%11);
+  const age=(now-3.5*slot-delay)/(.93+.061*take);
+  if(age<0||age>=1.72)return;
+  return {kind,age,take};
+}
+
+export function habit(f,age,seed,hand,add,joined=false){
   const k=beat(age,3.89,4.35,5.30),late=beat(age,4.14,4.63,5.32);
-  if(k<=0||seed%4===0)return;
-  const loose=hand>0?'right_':'left_';
+  const echo=seed%4>=2?beat(age,4.65,4.91,5.32):0;
+  if(k<=0&&late<=0)return;
+  const loose=hand>0?'right_':'left_',dir=seed%2?hand:-hand;
   if(f==='U'){
+    // The joined scans inspect the harness with a chin dip and torso twist.
+    if(joined){
+      add('chest',6*k,11*dir*late,5*dir*k);
+      add('head',12*late+5*echo,-14*dir*k);return 'harness';
+    }
     add(loose+'upper_arm',-29*k,12*hand*k);add(loose+'forearm',-35*late);
-    add('head',13*late,-10*hand*k);return 'wrist';
+    add(loose+'hand',6*echo,-8*hand*echo);add('head',13*late,-10*hand*k+4*dir*echo);return 'wrist';
   }
   if(f==='B'){
-    add('head',-7*k,17*hand*late,16*hand*(2*k-late));
-    add('chest',-5*k,8*hand*late);add(loose+'upper_arm',-17*late,0,11*hand*k);return 'roll';
+    add('head',-7*k,17*dir*late,12*dir*(2*k-late));
+    add('chest',-5*k,8*dir*late,6*dir*echo);add(loose+'upper_arm',-17*late,0,11*hand*k);return 'roll';
   }
   if(f==='A'){
     add(loose+'upper_arm',-18*k,0,-19*hand*k);add(loose+'forearm',-18*late,19*hand*late);
-    add('head',-9*late,-11*hand*k);add('chest',-5*k);return 'listen';
+    add('head',-9*late,-11*dir*k,7*dir*echo);add('chest',-5*k);return 'listen';
   }
   const lock=beat(age,3.99,4.16,4.48)+.56*beat(age,4.48,4.57,4.9);
-  add('head',4*k,18*hand*lock);add('chest',-5*late,-6*hand*late);
+  add('head',4*k-5*echo,18*dir*lock);add('chest',-5*late,-6*dir*late);
   add(loose+'forearm',-17*lock);return 'index';
 }
 
@@ -152,3 +182,5 @@ export function shadeCloth(shader,drift){
     transformed.xz+=hemDrift*rear*(hem+.57*hair);
   `);
 }
+
+export {commandTurn} from './field-direction.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';

@@ -1,4 +1,5 @@
-import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js';
+import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
+import {heavyLoad} from './crew-motion.js?rev=2f686bcca38c6ad74cef4ef2f91774bf5554762a';
 // World-space follow-through. No timers, hits, RNG, audio or mutations of
 // simulation objects. Both the skill theatre and the board use this pass.
 const {sin,cos,PI}=Math;
@@ -271,7 +272,7 @@ function renewal(base,age,key,put,detail){
    for(const j of pair)tone(put,'gilt',ring(p,t*3+j*PI/2,.28,0),.15*w);
  }
 }
-function handling(row,u,base,t,key,paint,put,detail){
+function handling(row,u,base,t,key,paint,put,detail,cues){
  const load=t-(u.loadedAt??Infinity),drop=t-(u.unloadedAt??Infinity);
  const sq=!!row.squire,rot=row.g.rotation.y;
  const anchor=ring(base,rot,sq?-.057:-.15,sq?.411:.68);
@@ -294,15 +295,17 @@ function handling(row,u,base,t,key,paint,put,detail){
    }
    if(detail)range(3,a=>put('alloyChip',ring(anchor,a,.19*(1-f),.044),.035*lift,f*6,a));
  }else if(!u.carry&&drop>=0&&drop<.52){
-   const f=clamp(drop/.52),ship=paint.hull?.(u.side);
-   const q=span(anchor,ship?up(ship,.44):up(anchor,.39),ease(f),.28*sin(PI*f));
-   put('freight',q,.67*(1-ease((f-.62)/.38)),rot+1.9*f);
-   if(detail&&ship&&f>.52){
-     const end=up(ship,.44),w=clamp((f-.52)/.48);
-     paint.pulse?.(end,0xb69bff,.08+.31*w,sin(PI*w)*.69);
-     for(const d of pair)put('splinter',ring(end,rot+d*1.57,.17*(1-w),.2*(1-w)),.47*sin(PI*w),w*3,d);
-   }
-   tone(put,palette[key][0],q,.172,beat(f,.29,.81,1));
+   // The two crews can reuse a lane on the same tick. Match the berth too.
+   // Once released, ore stays on its own path as the worker turns away.
+   const cue=cues?.find(c=>c.at===u.unloadedAt&&c.lane===u.lane&&
+     ((c.x===u.x&&c.y===u.y)||(c.x===u.ix&&c.y===u.iy)));
+   const f=drop/.52,heavy=heavyLoad(cue?.amount),bay=paint.bay?.(u.side);
+   const start=cue&&paint.lanePoint?up(paint.lanePoint(cue.x,cue.y,cue.lane),sq?.035:.112):anchor;
+   const end=bay||up(paint.hull?.(u.side)||start,.44);
+   const travel=ease(f/.88),yaw=angle(start,end);
+   const q=span(start,end,travel,(heavy?.18:.32)*sin(PI*travel));
+   // One solid crate. The ship already owns the receipt wink and sound.
+   put('freight',q,(heavy?.83:.59)*(1-ease((f-.73)/.27)),yaw+.43*travel,-.21*sin(PI*travel));
  }
 }
 // One small surface accent following the moving feet, or the downwash
@@ -350,7 +353,7 @@ export function finishField(state,time,paint,actors,put){
      const age=time-(u.healedAt??Infinity);
      if(age>=0&&age<.73)renewal(base,age,key,put,detail);
    }else{
-     handling(row,u,base,time,key,paint,put,detail);
+     handling(row,u,base,time,key,paint,put,detail,state.deliveryCues);
      if(detail&&wakes<10&&wake(u,base,time,paint.region,put))wakes++;
    }
  }

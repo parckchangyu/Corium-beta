@@ -255,9 +255,26 @@ const TerritosWorld = (() => {
     if(b){
       const ratio=v=>Math.max(0,Math.min(1,Number(v)||0));
       const hp=trooper?ratio(u.hp/u.maxhp):ratio(u.curhp/u.hp);
-      g.fillStyle='#11212beb';g.fillRect(b.x-1.5,b.y-1.5,b.width+3,b.height+3);
-      if(!trooper){g.fillStyle='#e2e9b7';g.fillRect(b.x,b.y,b.width*ratio((u.displayhp??u.curhp)/u.hp),b.height)}
-      g.fillStyle=teamColors[u.side];g.fillRect(b.x,b.y,b.width*hp,b.height);
+      function drawBar(){
+        g.fillStyle='#11212beb';g.fillRect(b.x-1.5,b.y-1.5,b.width+3,b.height+3);
+        if(!trooper){g.fillStyle='#e2e9b7';g.fillRect(b.x,b.y,b.width*ratio((u.displayhp??u.curhp)/u.hp),b.height)}
+        g.fillStyle=teamColors[u.side];g.fillRect(b.x,b.y,b.width*hp,b.height);
+      }
+      if(!h.faceBands)drawBar();
+      else{
+        const right=Math.ceil(b.x+b.width+1.5);
+        let left=Math.floor(b.x-1.5);
+        function segment(to,alpha){
+          if(to<=left)return;
+          g.save();g.beginPath();g.rect(left,b.y-2,to-left,b.height+4);g.clip();
+          g.globalAlpha*=alpha;drawBar();g.restore();left=to;
+        }
+        for(const [from,to] of h.faceBands){
+          segment(from,1);
+          segment(Math.min(right,to),.26);
+        }
+        segment(right,1);
+      }
     }
     for(const a of h.icons){
       g.save();g.translate(a.x,a.y);g.strokeStyle='#17252d';g.fillStyle=a.color;

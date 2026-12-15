@@ -257,6 +257,23 @@ const FieldSound = (() => {
   dress('field/gear','cloth',.79,.20,'latch',1.07,.095,.105);
   dress('field/bay','latch',.68,.21,'engine',.68,.16,.056);
   dress('field/vent','engine',.59,.19);
+  // A short material accent belongs to the first and braking contacts only.
+  // Keep the same voice, pan, cooldown and cancellation as the existing cue.
+  dress('step/union','cloth',1.06,.115,'latch',1.15,.064,.018);
+  dress('step/black_comet','body',1.14,.11,'links',1.21,.056,.024);
+  dress('step/astra','cloth',1.22,.116,'bark',1.32,.058,.011);
+  dress('step/monarch','plate',.88,.121,'latch',.96,.046,.038);
+  dress('field/gear/union','cloth',.94,.185,'latch',1.17,.104,.103);
+  dress('field/gear/black_comet','cloth',.77,.16,'links',.94,.10,.078);
+  dress('field/gear/astra','cloth',1.1,.132,'leaves',1.22,.082,.044);
+  dress('field/gear/monarch','plate',.78,.162,'latch',.87,.092,.073);
+  function fieldRecipe(kind,actor){
+    const stride=kind==='step'&&actor?.locomotion;
+    if(actor?.faction&&(kind==='field/gear'||stride&&(!stride.entry||!stride.exit))){
+      return fieldMix[kind+'/'+actor.faction]??fieldMix[kind];
+    }
+    return fieldMix[kind];
+  }
   let fieldBank=null,fieldFailedAt=-Infinity;
   function prepareField(){
     if(fieldBank||now()-fieldFailedAt<30)return;
@@ -573,25 +590,25 @@ const FieldSound = (() => {
     for(const voice of [...active])voice.stop();
     last.clear();lastStep=null;
   }
-  function play(kind,position=0,stepper=null){
+  function play(kind,position=0,actor=null){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
     const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
     const rank=priority(kind,battle),sp=spatial(position,rank);
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
-    // Only clearly separated critical impacts get independent 75 ms windows.
-    // A central or unpositioned impact shares both to avoid doubling at center.
-    const keys=kind==='receive/predicted'
-      ?sp.pan<=-.16?['critical/L']:sp.pan>=.16?['critical/R']:['critical/L','critical/R']
+    // Give two distant fights a lane each. Central or unpositioned cues
+    // occupy both lanes. Keep each cue's own gap, priority and layer budget.
+    const keys=kind.startsWith('receive/')||kind.startsWith('weapon/')||kind.startsWith('guard/')
+      ?sp.pan<=-.16?[kind+'/L']:sp.pan>=.16?[kind+'/R']:[kind+'/L',kind+'/R']
       :[kind];
     // One continuous runner may exceed the crowd cadence. Coalesce duplicate
     // contacts, other walkers, and foremen under the ordinary 260 ms gate.
-    const walking=kind==='step'&&stepper?.deployment!=null;
-    const nextStep=walking&&stepper.locomotion?.entry&&stepper.deployment===lastStep?.deployment&&stepper.stepAt>lastStep.at;
+    const walking=kind==='step'&&actor?.deployment!=null;
+    const nextStep=walking&&actor.locomotion?.entry&&actor.deployment===lastStep?.deployment&&actor.stepAt>lastStep.at;
     const gap=workGap[kind]??(kind==='step'?(nextStep?.09:.26):kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045);
     if(battle&&keys.some(key=>at-(last.get(key)??-Infinity)<gap)){dropped++;return false}
-    const field=fieldBank?.state()==='loaded'?fieldMix[kind]:null;
+    const field=fieldBank?.state()==='loaded'?fieldRecipe(kind,actor):null;
     if(kind.startsWith('field/')&&!field)return false;
     let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
@@ -622,7 +639,7 @@ const FieldSound = (() => {
       if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
     }
     for(const key of keys)last.set(key,at);
-    if(kind==='step')lastStep=walking?{deployment:stepper.deployment,at:stepper.stepAt}:null;
+    if(kind==='step')lastStep=walking?{deployment:actor.deployment,at:actor.stepAt}:null;
     lastSpatial={kind,...sp};
     const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
