@@ -4,7 +4,7 @@ import {basicRange} from './basic-attacks.js';
 import {LAND} from './deployment.js';
 const fittings={
  U01:['shield',-1,0,61], U02:['shield',1], U03:['fist',1], U04:['rifle',-1,-60,19],
- U05:['fist',-1], U06:['blade',1,-59,-27,'SSTS'], U07:['hammer',-1,-71], U08:['pole',-1,82],
+ U05:['fist',-1], U06:['blade',1,-59,-27,'SSTSST'], U07:['hammer',-1,-71], U08:['pole',-1,82],
  U09:['rifle',-1,-69,10], U10:['heavy',-1,-44,5], U11:['mount',1], U12:['rifle',-1,-63,14],
  U13:['rifle',1,-81], U14:['heavy',1,-77], U15:['device',1,-50], U16:['heavy',1,-39,-21],
  U17:['rifle',1,-62], U18:['device',-1,-43], U19:['mount',-1], U20:['device',1,-18],
@@ -14,13 +14,13 @@ const fittings={
  B13:['claw',1,-66], B14:['device',-1,-48], B15:['staff',1,37], B16:['staff',1,24],
  B17:['mount',1], B18:['device',-1,-61], B19:['rifle',-1,-72,10], B20:['rifle',1,-69],
  A01:['shield',1,0,-58], A02:['fist',1], A03:['staff',1,39], A04:['hammer',-1,-56],
- A05:['twin',-1,-59,21,'SSST'], A06:['pole',1,85], A07:['fist',-1], A08:['pole',1,86],
+ A05:['twin',-1,-59,21,'SSSTSS'], A06:['pole',1,85], A07:['fist',-1], A08:['pole',1,86],
  A09:['bow',1,2,-55], A10:['mount',1], A11:['dual',-1,-57], A12:['mount',-1],
  A13:['staff',1,31], A14:['staff',1,44], A15:['staff',-1,29], A16:['pole',1,83],
  A17:['staff',1,32], A18:['device',1,-28], A19:['device',-1,-11], A20:['staff',-1,48],
  M01:['shield',1,0,-46], M02:['shield',-1], M03:['shield',1,0,-60], M04:['fist',-1],
- M05:['pole',-1,-33,21], M06:['blade',-1,-64,15,'TTST'], M07:['blade',1,-73,-6,'TSTS'],
- M08:['blade',-1,-32,-32,'SSST'], M09:['hammer',-1,-66], M10:['fist',1], M11:['blade',1,-64,-15,'TSTT'],
+ M05:['pole',-1,-33,21], M06:['blade',-1,-64,15,'TTSTST'], M07:['blade',1,-73,-6,'TSTSTS'],
+ M08:['blade',-1,-32,-32,'SSSTTS'], M09:['hammer',-1,-66], M10:['fist',1], M11:['blade',1,-64,-15,'TSTTST'],
  M12:['mount',-1], M13:['dual',1,-54], M14:['device',1,-20], M15:['shield',-1],
  M16:['rifle',-1,-63], M17:['fist',1], M18:['heavy',1,-46], M19:['mount',1], M20:['dual',1,-44]
 };
@@ -61,18 +61,33 @@ export function attackFitting(id,i,range=basicRange(id)){
  return {...cfg,range,shot,kind};
 }
 const labels={
- slam:['drop','low-crush','high-crush','overhead'],
- spell:['gather','weave','raise','release'],
- bow:['draw','low-draw','rise','full-draw'],
- aim:['line','kneel','track','steady'],
- lob:['arc','anchor','loft','press'],
- shield:['set-push','low-shove','step-press','check-drive'],
- pole:['probe','low-lunge','high-line','long-step'],
- shot:['settle','low-brace','snap-back','stepped'],
- sweep:['cross','reverse','rising','overhand'],
- thrust:['point','low-point','riposte','deep-point'],
- close:['drive','return','lift','drop']
+ slam:['drop','low-crush','high-crush','overhead','side-fall','short-drop'],
+ spell:['gather','weave','raise','release','fan','fold'],
+ bow:['draw','low-draw','rise','full-draw','lean','tight-draw'],
+ aim:['line','kneel','track','steady','bank','tuck'],
+ lob:['arc','anchor','loft','press','veer','dip'],
+ shield:['set-push','low-shove','step-press','check-drive','flare','wedge'],
+ pole:['probe','low-lunge','high-line','long-step','wide-line','short-step'],
+ shot:['settle','low-brace','snap-back','stepped','tilt','close-brace'],
+ sweep:['cross','reverse','rising','overhand','wide','inside'],
+ thrust:['point','low-point','riposte','deep-point','outside','short-point'],
+ close:['drive','return','lift','drop','hook','tuck']
 };
+// Even and odd slots stay interleaved for alternating grips. Every six
+// contacts visit all six poses. Rotate by two for the next pass, so each pose
+// sees all three weight transfers in 18 hits. Change the order on each new
+// phrase without reading render history or consuming the simulation RNG.
+const phrases=[
+ [0,3,4,1,2,5],[2,1,0,5,4,3],[4,5,0,3,2,1],
+ [0,5,2,1,4,3],[4,3,2,5,0,1],[2,3,0,1,4,5]
+];
+export function attackPose(id,deployment,take){
+ // Adjacent roster slots often deploy together. Keep their opening hands
+ // staggered even when both the unit number and deployment increment.
+ const seed=deployment==null?0:deployment*7+Number(id.slice(1))*8+id.charCodeAt(0);
+ const phrase=phrases[(Math.floor(take/18)+Math.floor(seed/6))%phrases.length];
+ return (phrase[take%6]+seed+2*Math.floor(take/6))%6;
+}
 // Local pose targets in degrees. Left and right leg pairs are independent.
 // time, pitch, yaw, bank, head, L thigh/shin, R thigh/shin, arms, elbow,
 // flare, off-hand reach, gear blend, hip drift and displacement.
@@ -94,7 +109,7 @@ const drops={
 // Fold the actual miniature. Joint positions are relative to the rest rig,
 // never to the preceding frame. Knees, trunk, shoulders and wrists unlatch
 // on offset beats. Gear stays skinned to the same hand throughout.
-const stowedTips={
+export const stowedTips={
  M05:[-.167,-.232,.332],M06:[-.080,-.262,.199],M07:[-.032,-.443,-.105],
  M08:[.178,-.232,.320],M11:[.004,-.447,-.009]
 };
@@ -151,7 +166,7 @@ function articulatedEntry(house,age,plan,v){
  Object.assign(v,{e:supported?e:0,drive:.126,kick:0});
 }
 
-export function fitMotion(id,plan,motion,t,now,entry,variant,range){
+export function fitMotion(id,plan,motion,t,now,entry,variant,range,approach){
  const prep=plan.phase==='windup',attack=prep||['critical','attack'].includes(plan.name);
  const skill=!!motion.skillId&&['skill','cast','dodge'].includes(plan.name),deploy=plan.name==='deploy';
  const walk=plan.name==='walk';
@@ -167,22 +182,27 @@ export function fitMotion(id,plan,motion,t,now,entry,variant,range){
    plan.variant=family+'-'+labels[kind][i];plan.variantIndex=i;
    plan.weight=0;plan.linked=null;
    const e=prep?smooth(t*2.3):1-smooth((t-.38)/.62);
-   // Check, low plant, rising beat, committed step. Change the anticipation
-   // and brake independently while keeping the exact same contact time.
-   const start=[.49,.61,.34,.67][i],stop=[.125,.27,.088,.31][i];
+   // The last two stances open wide into a side lean or compress and
+   // rebound. The actor's approach only colours the pose inside the beat.
+   const start=[.49,.61,.34,.67,.55,.25][i],stop=[.125,.27,.088,.31,.21,.075][i];
    // Long aiming settles early. A caster gathers until late in the windup
    // and opens the free hand on contact, without a mechanical recoil.
    const spell=kind==='spell',aim=kind==='aim',draw=kind==='bow';
    const gather=aim?start*.52:spell?.64:start;
-   const drive=prep?smooth((t-gather)/(1-gather)):1-smooth((t-stop)/[.48,.44,.46,.59][i]);
-   const kick=prep||spell?0:sin(PI*clamp(t/[.39,.55,.34,.64][i]));
+   const drive=prep?smooth((t-gather)/(1-gather)):1-smooth((t-stop)/[.48,.44,.46,.59,.61,.35][i]);
+   const kick=prep||spell?0:sin(PI*clamp(t/[.39,.55,.34,.64,.58,.30][i]));
    const release=prep?0:smooth(t/.24);
    const strong=plan.name==='critical'?1.15:1;
-   const load=[.87,1.23,.73,1.08][i]*strong;
+   const load=[.87,1.23,.73,1.08,.96,1.19][i]*strong;
+   const open=i===4,compact=i===5;
+   const approachLean=approach==='arrival'?7:approach==='volley'?-3:approach==='opening'?-5:approach==='finish'?6:0;
+   const bank=open?-.039:compact?.026:0;
    const k=(shot?14:11)*e*load+drive*(shot?1:6),lead=hand*(shot?-1:1);
-   const turn=spell?hand*(28-36*drive):draw?hand*(19+14*drive):shot?hand*(aim?12:16):cut?hand*(i%2?-1:1)*(17-34*drive):hand*(9-25*drive);
-   const roll=hand*[-4,8,3,-7][i]*e;
-   const lean=(spell?8*drive-7*(e-drive):shot?10*e-(draw?2:aim?5:8)*kick:12*drive-6*(e-drive))*load;
+   const turn=(spell?hand*(28-36*drive):draw?hand*(19+14*drive):shot?hand*(aim?12:16):cut?hand*(i%2?-1:1)*(17-34*drive):hand*(9-25*drive))
+     +hand*(open?14-8*drive:compact?-11:0);
+   const roll=hand*[-4,8,3,-7,-14,11][i]*e;
+   const lean=(spell?8*drive-7*(e-drive):shot?10*e-(draw?2:aim?5:8)*kick:12*drive-6*(e-drive))*load
+     +(approachLean+(open?-4:compact?6:0))*e;
    const add=(name,x,y=0,z=0)=>{
      const a=plan.offsets[name]||[0,0,0];
      plan.offsets[name]=[x+a[0]*.54,y+a[1]*.52,z+a[2]*.55];
@@ -192,14 +212,14 @@ export function fitMotion(id,plan,motion,t,now,entry,variant,range){
    add('head',-lean*.69+(shot?6*e:0),-turn*e*.84,-roll*.7);
    for(const s of [-1,1]){
      const l=s>0?'left_':'right_',bend=k*(s===lead?1:.64);
-     const step=s*lead*([8,11,6,14][i]*e+drive*4);
+     const step=s*lead*([8,11,6,14,9,4][i]*e+drive*4);
      add(l+'thigh',-bend-step,-s*5*e,s*e*4);
      add(l+'shin',bend*1.77);
      add(l+'foot',step-.77*bend,0,-s*e*4);
    }
-   plan.shift[0]=plan.shift[0]*.54+lead*.013*e*load;
+   plan.shift[0]=plan.shift[0]*.54+lead*(.013*load+bank)*e;
    plan.shift[1]=plan.shift[1]*.47+(shot?-.027*kick:.061*drive*load);
-   Object.assign(v,{e,drive,kick,release});
+   Object.assign(v,{e,drive,kick,release,approach});
  }else if(walk){
    // Envelope and first derivative meet at every complete stride.
    const w=sin(t*PI)**2,step=sin(t*PI*2),a=[1,-.45,.52,-1][i]*w;
@@ -393,10 +413,11 @@ export function deliver(T,r,v,balance){
  }
  if(v.e<=0)return;
  const {family:g,hand:s,pitch,yaw,i,t,e,drive:d,kick:k}=v;
- const h=v.attack?[.012,-.102,.091,-.029][i]:0,turn=i%2?-1:1;
+ const h=v.attack?[.012,-.102,.091,-.029,.061,-.068][i]:0,turn=i%2?-1:1;
+ const arc=v.attack&&i===4?.059:v.attack&&i===5?-.038:0;
  const cross=v.cross||0;
  const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,
-   [x+side*.028*cross,y+.068*cross,z],p,a,bank,clamp(e*w),cross);
+   [x+side*(.028*cross+arc*(side===s?1:.55)),y+.068*cross,z],p,a,bank,clamp(e*w),cross);
  const ready=()=>hold(-s,-s*.134,.145,.173,-52,9*s,0,v.skill?.37:.91);
  // The prop follows its fitted wrist. Leave the other hand free to cue a
  // release, so two users of the same skill need not share a casting arm.
@@ -474,7 +495,7 @@ export function deliver(T,r,v,balance){
      else ready();
    }else hold(-s,-s*.008,y-.046,reach+.102,-76,-21*s,s*22,v.skill&&!v.aim?.52:1);
  }else if(g==='shield'){
-   const pivot=v.attack?[0,.065,-.043,.04][i]:0;
+   const pivot=v.attack?[0,.065,-.043,.04,.011,.015][i]:0;
    hold(s,s*(.17-.097*d+pivot),.065+h+.053*d,.157+.215*d,pitch+3-6*d-46*h,yaw+3*turn,turn*4);
    if(v.attack)hold(-s,-s*(.138+.092*d),.136-h*.7,.187-.122*d,-49+27*d,14*s,5*s);
    else ready();
@@ -486,8 +507,8 @@ export function deliver(T,r,v,balance){
  }else if(v.cut||g==='hammer'){
    const wind=1-d,follow=v.prep?0:smooth((t-.01)/.37),lift=g==='hammer'||i===3;
    const sweep=g==='twin'?1:turn;
-   const across=lift?.06:sweep*(.229*wind-.201*follow);
-   const raise=lift?.26:i===2?-.172:i===1?.055:.143;
+   const across=lift?.06+arc*(wind-follow)*2:sweep*(.229*wind-.201*follow);
+   const raise=lift?.26-arc:i===2?-.172:i===1?.055:i===4?.204:i===5?-.096:.143;
    hold(s,s*(.098+across),.115+raise*(wind-follow*.7)+(.04+h*.69)*d,.17+.165*d,pitch-raise*198*(wind-follow*.63),yaw+s*sweep*(48*wind-37*follow),s*8*sweep);
    if(g==='twin')hold(-s,-s*(.166+.10*d),.15-.12*d+.092*follow,.083+.17*wind,pitch+29-29*follow,-yaw-17*s,-21*s);
    else ready();

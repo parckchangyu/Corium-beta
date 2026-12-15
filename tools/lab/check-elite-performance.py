@@ -232,7 +232,7 @@ try:
             }""")
             assert [r[0] for r in crossing] == group, crossing
             routes.extend(crossing)
-            for i in range(4):
+            for i in range(6):
                 batch = page.evaluate("""take=>{
                   state.elapsed+=1;shots.length=0;
                   for(const u of state.captains){
@@ -249,6 +249,7 @@ try:
                     const ranged=['spell','bow','shot','aim','lob'].includes(p?.delivery);
                     if(!p?.delivery || ranged!==(u.rng>1) || u.strike.melee===ranged ||
                        shot?.rng!==u.rng || shot?.kind!==(ranged?'원거리':'근접') ||
+                       u.strike.take!==take || shot.take!==take || shot.deployment!==u.deployment ||
                        (ranged && p.balance.travel!==0) || (!ranged && p.balance.travel<=0))
                       throw Error('Attack mismatch '+JSON.stringify([u.id,u.rng,p?.delivery,u.strike,shot]));
                   }
@@ -282,10 +283,10 @@ try:
                 assert all(a[1]==a[2] and a[3] for a in checks), checks
                 results.extend(checks)
             print(group, len(results), flush=True)
-        assert len(results) == 80*4+192
-        assert len({(a[0],a[2]) for a in results if a[1]=='attack'}) == 320
+        assert len(results) == 80*6+192
+        assert len({(a[0],a[2]) for a in results if a[1]=='attack'}) == 480
         assert len({a[1] for a in results if a[1]!='attack'}) == 23
-        assert len({(a[0], tuple(a[3])) for a in results if a[1]=='attack'}) == 320
+        assert len({(a[0], tuple(a[3])) for a in results if a[1]=='attack'}) == 480
         # Three lanes on one small vein plus the large one. A hit or a
         # return order must remove only that worker's extension.
         if os.getenv('CORIUM_QA_PER_FACTION') == '1':

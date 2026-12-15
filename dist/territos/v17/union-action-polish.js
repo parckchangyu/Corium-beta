@@ -1,16 +1,16 @@
 import {finishExchange} from './battle-life.js';
 import {supportVertices} from './final-pose.js';
-import {contactPose,layerContact,exchangePose} from './impact-art.js';
+import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
 import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
 import {guarding,preparing} from './elite-motion-events.js';
-import {attackFitting,fitMotion,deliver,braceGuard} from './armament.js';
+import {attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
 import {stageBody,finishMotion} from './elite-performance.js';
-import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js';
 const rows={
   "U01": [
     "shield-vanguard",
@@ -847,27 +847,40 @@ export function motionMemory(){return {lastStrike:null,index:-1,time:null}}
 // Hold only the attacking rig at its contact pose. The battle, target,
 // commands and nearby actors keep running on their own clocks.
 export function attackBeat(index,elapsed,span,critical,weight=1){
- const n=index&3;
- const stop=Math.min(span*.23,(critical?.061:[.027,.014,.033,.045][n])*clamp(weight,.82,1.15));
+ const n=index%6;
+ const stop=Math.min(span*.23,(critical?.061:[.027,.014,.033,.045,.038,.018][n])*clamp(weight,.82,1.15));
  const q=clamp((elapsed-stop)/Math.max(.001,span-stop));
- const release=critical?.44:[.36,.27,.47,.42][n];
+ const release=critical?.44:[.36,.27,.47,.42,.52,.22][n];
  // The quick second release and delayed third follow-through read as a phrase.
  return q<release?.54*(q/release):.54+.46*(q-release)/(1-release);
 }
+function approachBeat(u,winding,ordinal){
+ const {strike,windup,locomotion,stepDuration}=u;
+ if(!winding&&strike?.finishing)return 'finish';
+ const at=winding?windup.at+windup.duration:strike?.at;
+ const previous=winding?strike?.at:at-strike?.interval;
+ const landed=locomotion?.at+stepDuration;
+ if(at>=landed&&at-landed<.62&&(!ordinal||landed>previous))return 'arrival';
+ if(!ordinal)return 'opening';
+ return at-previous>0&&at-previous<.70?'volley':'reset';
+}
 const lowerBody=new Set(['pelvis','left_thigh','left_shin','left_foot','right_thigh','right_shin','right_foot']);
 export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
- if(!motion.walk)return planLayer(id,u,p,now,battle,motion,durations,memory,options);
+ if(memory.time!==null&&now<memory.time-1e-7)memory.skillTakes?.clear();
+ const take=motion.skillId&&!options.reduced&&!options.showcase&&!options.terminal
+   ?skillTake(memory,motion):undefined;
+ if(!motion.walk)return planLayer(id,u,p,now,battle,motion,durations,memory,options,take);
  // Keep the real route history, including corners and the final plant.
  // The concurrent gesture runs on its own release clock and must never
  // clear the walker's last step or advance the strike sequence twice.
  const gait=planLayer(id,u,p,now,battle,motion.walk,durations,memory,options);
  if(!gait)return null;
- const gesture=planLayer(id,u,p,now,battle,motion,durations,motionMemory(),options);
+ const gesture=planLayer(id,u,p,now,battle,motion,durations,motionMemory(),options,take);
  for(const joint of lowerBody)gesture.offsets[joint]=gait.offsets[joint];
  const {clip,t,weight,shift,stride,accent,rewind}=gait;
  return {...gesture,clip,t,weight,shift,stride,accent,rewind,stepBlend:gait.blend};
 }
-function planLayer(id,u,p,now,battle,motion,durations,memory,options){
+function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
  const c=ROSTER_MOTION[id];if(!c)return null;
  const rewind=memory.time!==null&&now<memory.time-1e-7;
  if(rewind){memory.previousStrike=null;memory.lastStrike=null;memory.index=-1}
@@ -876,7 +889,8 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options){
  if(strike&&elapsed>=0&&memory.lastStrike!==strike.at){
    memory.previousStrike=strike.interval>0?strike.at-strike.interval:memory.lastStrike;
    memory.lastStrike=strike.at;
-   memory.index=Number.isInteger(strike.beat)?strike.beat%4:(memory.index+1)%4;
+   memory.index=Number.isInteger(strike.take)?attackPose(id,u.deployment,strike.take)
+     :Number.isInteger(strike.beat)?strike.beat%4:(memory.index+1)%4;
  }
  const name=motion.name,d=durations[name]||1,progress=clamp(motion.time/d);
  let shift=[0,0],bodyTime=progress;
@@ -893,19 +907,24 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options){
  }
  const style=bodyStyle(u.role);
  const wa=age(now,u.windup?.at),wd=Math.max(.001,u.windup?.duration||.18);
- // A three-beat weight transfer crosses four authored stances. It changes
+ // A three-beat weight transfer crosses six authored stances. It changes
  // recovery and preparation only, never the scheduled instant of contact.
  const winding=!options.terminal&&['idle','guard','attack','critical'].includes(name)&&preparing(u,now);
  // A standalone preview can supply preparation and contact separately.
  // Keep its next pose in sequence when there is no battle stamp to read.
  const linked=winding&&elapsed>=wa;
  const next=Number.isInteger(strike?.beat)?(linked?(strike.beat+1)%12:0):(memory.index+1)%4;
- const count=winding?next:(strike?.beat??step);
+ // No renderer counters for live strikes. The initial preparation precedes
+ // its first take. Legacy clip previews with no stamps retain their cycle.
+ const ordinal=winding?(linked&&Number.isInteger(strike?.take)?strike.take+1
+   :!strike&&u.deployment!=null?0:null):strike?.take;
+ const count=ordinal??(winding?next:(strike?.beat??step));
  const accent=strike?.finishing&&!winding?'finish':['plant','check','drive'][count%3];
  if(winding){
-   step=count%4;idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
+   step=ordinal==null?count%4:attackPose(id,u.deployment,ordinal);
+   idx=step%3;variant=c.variants[idx];clip='attack';phase='windup';
    const anticipation=clamp(wa/wd);
-   const gather=clamp([.47,.31,.57,.64][step]+style.gather+(accent==='drive'?.11:accent==='check'?-.12:0),.13,.86);
+   const gather=clamp([.47,.31,.57,.64,.59,.24][step]+style.gather+(accent==='drive'?.11:accent==='check'?-.12:0),.13,.86);
    bodyTime=anticipation<gather?.69*smooth(anticipation/gather):.69+.31*smooth((anticipation-gather)/(1-gather));
    const q=smooth(bodyTime),v=c.beats[idx];t=(durations.attack||.42)*c.contact*.84*q;
    set('chest',-v[0]*.42*q,-v[1]*.55*q,-v[2]*.25*q);
@@ -974,13 +993,28 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options){
    plan.blend=Math.min(.075,(u.stepDuration||.5)*.21);
  }
  if(!motion.skillId&&phase!=='guard')stageBody(id,c,plan,bodyTime,name==='critical');
- fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step,u.rng);
+ const approach=ordinal!=null&&(winding||name==='attack'||name==='critical')?approachBeat(u,winding,ordinal):undefined;
+ fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step,u.rng,approach);
  if(!options.showcase&&!options.terminal&&(phase==='guard'||(
     ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
    braceGuard(id,plan,c,now);
  }
  if(phase==='idle')plan.rest=restCycle(id,u,now);
  finishMotion(id,plan,motion,bodyTime,now);
+ if((name==='skill'||name==='cast')&&plan.delivery?.skill&&!options.showcase&&!options.terminal){
+   if(guarding(u,p,battle)){
+     // The guard solve owns both feet. Keep the skill's reach for the
+     // second solve so an active shield can still open above the stance.
+     const {chest,head=[0,0,0]}=plan.offsets,reach=plan.delivery.e;
+     braceGuard(id,plan,c,now);
+     plan.delivery.e=reach;
+     for(let i=0;i<3;i++){
+       plan.offsets.chest[i]+=.54*chest[i];
+       plan.offsets.head[i]+=.54*head[i];
+     }
+   }
+   phraseSkill(plan,take,c);
+ }
  lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,motion.startedAt==null?options:{...options,releasedAt:motion.startedAt});
  if(!options.terminal&&!motion.skillId){
    if(plan.delivery?.attack)plan.rhythm=accent;
@@ -988,6 +1022,8 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options){
    transfer(plan,u,style);
    if(p.field)finishExchange(plan,p,u,now,plan.delivery?.hand??attackFitting(id,step,u.rng).hand,!c.arms.some(Boolean));
  }
+ if(!options.terminal&&!options.showcase&&Number.isFinite(u.healedAt))
+   layerRecovery(plan,id,now-u.healedAt,durations.heal);
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
  }
@@ -1039,7 +1075,9 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
  // A short, local advance closes the gap between two adjacent models.
  // Blend it with the pelvis, so an interrupt never teleports the rear foot.
- const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
+ // Blend on assigning or cancelling a stance, even when the clip stays idle.
+ const stance=plan.accent?.startsWith('order-')?'/'+plan.accent:'';
+ const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name)+stance,rewind=plan.rewind;
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
  const walking=plan.clip==='walk';

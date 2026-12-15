@@ -46,8 +46,23 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  }
  // Never retain a child frame's fetch promises in the persistent player.
  const bytesCache=globalThis.coriumModelDownloads??=new Map();
- const geometry=new T.PlaneGeometry(.60,.60);geometry.rotateX(-Math.PI/2);
- const shadowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;void main(){float a=1.-smoothstep(.08,.50,length(q-.5));gl_FragColor=vec4(.025,.033,.045,a*.30);}'});
+ const geometry=new T.PlaneGeometry(.80,.80);geometry.rotateX(-Math.PI/2);
+ // Project the existing contact plane onto the fixed key-light axis.
+ // One shared draw, independent of model heading, with a short soft penumbra.
+ const shadowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+   vertexShader:`varying vec2 q;
+     void main(){
+       vec3 delta=mat3(modelMatrix)*position;
+       q=delta.xz/max(.0001,length(modelMatrix[0].xyz));
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`varying vec2 q;
+     void main(){
+       float contact=1.-smoothstep(.046,.279,length(q));
+       vec2 a=vec2(dot(q,vec2(.6,-.8))-.102,dot(q,vec2(.8,.6)));
+       float penumbra=1.-smoothstep(.12,1.,length(a/vec2(.293,.199)));
+       gl_FragColor=vec4(.025,.033,.045,.232*contact+.137*penumbra);
+     }`});
  function releaseAsset(a){
    const geos=new Set(),mats=new Set(),tex=new Set(),skins=new Set();
    a.scene.traverse(x=>{if(x.isMesh){geos.add(x.geometry);for(const m of Array.isArray(x.material)?x.material:[x.material]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)tex.add(v);}if(x.isSkinnedMesh)skins.add(x.skeleton);}});
@@ -91,12 +106,21 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    // A screen-door fade keeps the low-resolution depth buffer accurate.
    // Compile it with the rig so the first elimination has no shader stall.
    // Never edit the cached GLB material or another deployment's uniforms.
-   const dissolve={value:0},drift={value:new T.Vector2()},materials=new Map();
+   const dissolve={value:0},bounce={value:new T.Vector3()},drift={value:new T.Vector2()},materials=new Map();
    function owned(src){
      if(materials.has(src))return materials.get(src);
      const m=src.clone();
      m.onBeforeCompile=shader=>{
        shadeCloth(shader,drift);
+       shader.uniforms.groundBounce=bounce;
+       shader.vertexShader='varying float groundMask;\n'+shader.vertexShader.replace(
+         '#include <project_vertex>',
+         `groundMask=1.-smoothstep(.04,.48,transformed.y);
+          #include <project_vertex>`);
+       shader.fragmentShader='uniform vec3 groundBounce;\nvarying float groundMask;\n'+shader.fragmentShader.replace(
+         '#include <color_fragment>',
+         `#include <color_fragment>
+          diffuseColor.rgb*=vec3(1.)+groundMask*groundBounce;`);
        shader.uniforms.collapseFade=dissolve;
        shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
          '#include <alphatest_fragment>',
@@ -113,7 +137,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.art.trooper)scene.traverse(x=>{
      if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
    });
-   row.external={scene,skins,shadow,dissolve,drift,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   row.external={scene,skins,shadow,dissolve,bounce,drift,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
