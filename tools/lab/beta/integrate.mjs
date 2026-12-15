@@ -25,9 +25,9 @@ export async function integrate(read,write,local){
     // Read one immutable squad snapshot for all deployments. The LAB and
     // skill demo have no account and retain the original level-one roster.
     s=one(s,'function statsFor(id){let u=unitById(id);return {...u}}',`function statsFor(id,side=0){
-  // Growth never changes range. Older duel snapshots may still carry pre-patch values.
+  // Growth never changes basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,attack_type:base.attack_type};
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov,attack_type:base.attack_type};
 }
 `);
     s=one(s,'let u=statsFor(id);','let u=statsFor(id,side);');
