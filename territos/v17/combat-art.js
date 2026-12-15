@@ -1,10 +1,5 @@
 // Profiles describe the equipment in each portrait. Timing comes from the resolved strike.
 const EliteWeapons=(()=>{
-  const rows={
-    union:'shield field baton optic fist twin hammer spear scope auto cannon optic aim coil field rifle tool field tool pistol',
-    black_comet:'shield hook field baton fist twin spear fist scope auto cannon coil hook rifle field pistol tool dart tool coil',
-    astra:'shield living living blade twin spear fist spear bow cannon disc scope vine living living vine living living living living'
-  };
   // Pelvis, shoulder, wrist, off hand, knee, muzzle height, hand reach; art pixels are at battlefield scale 1.
   const types={
     shield:[.30,-.38,.19,-.91,.78,20,10],field:[-.19,-.44,.35,.62,.30,22,12],
@@ -20,11 +15,7 @@ const EliteWeapons=(()=>{
     bow:[-.29,-.61,-.24,.83,.49,28,16],disc:[.28,-.91,.69,.37,.47,23,15],
     vine:[.34,-.73,.82,-.55,.55,23,17]
   };
-  const names=new Map();
-  for(const [fleet,line] of Object.entries(rows)){
-    const prefix={union:'U',black_comet:'B',astra:'A'}[fleet];
-    line.split(' ').forEach((name,i)=>names.set(prefix+String(i+1).padStart(2,'0'),name));
-  }
+  const names=new Map([["U01","shield"],["U02","shield"],["U03","fist"],["U04","optic"],["U05","fist"],["U06","blade"],["U07","hammer"],["U08","spear"],["U09","scope"],["U10","auto"],["U11","cannon"],["U12","scope"],["U13","optic"],["U14","auto"],["U15","field"],["U16","hammer"],["U17","pistol"],["U18","fist"],["U19","hammer"],["U20","fist"],["B01","shield"],["B02","spear"],["B03","spear"],["B04","fist"],["B05","fist"],["B06","hook"],["B07","spear"],["B08","fist"],["B09","scope"],["B10","pistol"],["B11","cannon"],["B12","fist"],["B13","hook"],["B14","fist"],["B15","baton"],["B16","baton"],["B17","fist"],["B18","field"],["B19","optic"],["B20","hook"],["A01","shield"],["A02","fist"],["A03","vine"],["A04","hammer"],["A05","twin"],["A06","spear"],["A07","fist"],["A08","spear"],["A09","bow"],["A10","cannon"],["A11","twin"],["A12","scope"],["A13","vine"],["A14","vine"],["A15","vine"],["A16","spear"],["A17","vine"],["A18","fist"],["A19","vine"],["A20","vine"],["M01","shield"],["M02","shield"],["M03","shield"],["M04","fist"],["M05","spear"],["M06","blade"],["M07","blade"],["M08","blade"],["M09","hammer"],["M10","fist"],["M11","blade"],["M12","scope"],["M13","pistol"],["M14","hammer"],["M15","shield"],["M16","shield"],["M17","fist"],["M18","fist"],["M19","spear"],["M20","fist"]]);
   function trace(g,type,s,t,weight,color,edge){
     g.strokeStyle=color;g.fillStyle=edge;g.lineWidth=s*weight*(1-t)+s*.7;
     const r=s*(6+11*t),a=1-t;

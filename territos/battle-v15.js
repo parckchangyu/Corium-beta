@@ -33,7 +33,7 @@ function audio(kind,position=0){
       }
     }
   }
-  FieldSound.play(kind,spatial);
+  FieldSound.play(kind,spatial,kind==='step'&&position?.id?position:null);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}
 // A live match samples one of the four opposing site assignments once.
@@ -46,7 +46,7 @@ function initialCarrierSites(scenario={}){
 function statsFor(id,side=0){
   // Growth never changes basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov};
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov,attack_type:base.attack_type};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
@@ -1096,7 +1096,7 @@ function stepElites(movers,clock=state.elapsed){
     holder.passing=false;holder.stepAt=clock;holder.stepDuration=interval;holder.sx=from.x;holder.sy=from.y;
     holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;
     holder.locomotion={at:clock,entry:false,exit:false,index:0};state.formationDirty=true;
-    motionNote(holder,'충돌 밀림');queueMotionCue(interval*.50,'step',holder,holder.side);
+    motionNote(holder,'충돌 밀림');queueEliteStep(holder);
   }
   for(const {cp,next,exchange} of accepted){
     if(pushed.has(cp))continue;
@@ -1110,7 +1110,6 @@ function stepElites(movers,clock=state.elapsed){
     if(cp.faction==='monarch')FieldAbilities.emit('acceptedStep',cp);
     if(m.replans)m.repairedSteps=(m.repairedSteps||0)+1;
     cp.walkIndex=Math.min(cp.route.length,m.actual.length);
-    queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);
     if(cellKey(cp)===cellKey(m.goal)){
       m.arrived=true;if(state.tacticalStats)state.tacticalStats.units[cp.id].arrivals++;if(!cp.side)state.report.moved++;stopMotion(cp);
     }else if(!m.path.length&&m.alternateGoal){
@@ -1119,6 +1118,7 @@ function stepElites(movers,clock=state.elapsed){
     }else if(!m.path.length||!m.remaining)stopMotion(cp,'경로 차단');
     else m.status='moving';
     cp.locomotion.exit=m.status==='moving'&&m.path.length>0;
+    queueEliteStep(cp);
   }
   for(const cp of movers){
     const end=cp.stepAt+cp.stepDuration;
@@ -1377,7 +1377,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
   }
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
-  shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
+  shots.push({eliteId:source.id,rng:source.rng,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter,result});
   const impact=result==='graze'?b:CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
@@ -1596,6 +1596,7 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
   return {result:dist(to,old)===1?'graze':'evade',target:old};
 }
 function tacticalFeedback(cp,result,to){
+  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
   if(cp.order.result===result)return;
   cp.order.result=result;
   if(result==='predicted')audio('predicted',to);
@@ -1903,6 +1904,14 @@ function battleTick(dt){
 function queueMotionCue(delay,kind,unit,side,effect){
   state.motionCues.push({at:state.elapsed+delay,kind,unit,side,effect});
 }
+function queueEliteStep(unit){
+  // Match groundHistory's second print (the braking boot on arrival).
+  // The first action tick may have started this step one tick in the past.
+  const start=unit.locomotion.entry?0:.045,end=unit.locomotion.exit?0:.045;
+  const contact=start+.75*(1-start-end);
+  const at=unit.stepAt+unit.stepDuration*contact;
+  state.motionCues.push({at,kind:'step',unit,side:unit.side,stepAt:unit.stepAt});
+}
 function advanceMotionCues(){
   const pending=state.motionCues;
   for(let i=pending.length-1;i>=0;i--){
@@ -1911,7 +1920,7 @@ function advanceMotionCues(){
     const u=e.unit;
     if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
     if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
-    if(e.kind==='step'&&(u.id?!u.live:u.hp<=0))continue;
+    if(e.kind==='step'&&(u.id?!u.live||u.locomotion?.at!==e.stepAt:u.hp<=0))continue;
     audio(e.kind,u||border(state.site[e.side??0])[1]);
     if(e.effect)vfx(e.effect,u.x,u.y,e.side);
   }

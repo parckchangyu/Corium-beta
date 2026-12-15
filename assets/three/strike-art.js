@@ -1,4 +1,4 @@
-import {fitting} from './armament.js';
+import {attackFitting} from './armament.js';
 import {PERFORMANCE} from './elite-performance.js';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
@@ -58,17 +58,28 @@ const accents={
  U04:[-.102,-.18,.131],U09:[-.057,-.355,.138],U10:[.002,-.289,.213],U12:[-.061,-.353,.179],
  U13:[.015,-.431,-.017],U14:[-.005,-.327,.034],U16:[.082,-.269,.09],U17:[.039,-.177,.055],
  B09:[-.065,-.282,.175],B10:[-.027,-.183,.157],B19:[-.054,-.217,.092],B20:[.012,-.205,.169],
- A11:[-.049,-.179,.079]
+ A11:[-.049,-.179,.079],
+ // A03 rests on the handle. A19 releases from the open palm.
+ A13:[.065,.419,.051],A14:[.075,.341,.060],A15:[-.017,.372,.076],
+ A17:[.086,.419,.105],A20:[.065,.390,-.020],
+ A16:[.048,.385,.055],B15:[.061,.489,.044],B16:[.010,.262,.060]
+};
+// These five mounts are bound to the torso. Their effects must follow
+// the shoulder even when the wrist is moving into a supporting gesture.
+const mounts={
+ U11:[.148,.222,-.008], B11:[.212,.391,.041], A10:[.386,.445,.134],
+ A12:[-.306,.337,.195], M12:[-.247,.303,-.051]
 };
 const origins=new WeakMap();
 function snapshot(sh,source,row,target){
  const cache=origins.get(sh);if(cache)return cache;
  const rig=row?.external?.polish;
- const variant=Math.max(0,rig?.memory.index??0),fit=fitting(sh.eliteId,variant);
- const hand=rig?.nodes.get(fit.hand<0?'right_hand':'left_hand');
- const tip=accents[sh.eliteId];
- const p=hand&&tip?hand.localToWorld(source.clone().set(tip[0]*(fit.family==='dual'?-fit.hand:1),tip[1],tip[2])):hand?.getWorldPosition(source.clone());
- const tolerance=sh.kind==='근접'?1.22:tip?1.12:.76;
+ const variant=Math.max(0,rig?.memory.index??0),fit=attackFitting(sh.eliteId,variant,sh.rng);
+ const mount=fit.shot&&mounts[sh.eliteId];
+ const joint=rig?.nodes.get(mount?'chest':fit.hand<0?'right_hand':'left_hand');
+ const tip=mount||accents[sh.eliteId];
+ const p=joint&&tip?joint.localToWorld(source.clone().set(tip[0]*(fit.family==='dual'?-fit.hand:1),tip[1],tip[2])):joint?.getWorldPosition(source.clone());
+ const tolerance=!fit.shot?1.22:tip?1.12:.76;
  const start=p&&p.distanceTo(source)<tolerance?p:source;
  const other=fit.family==='twin'&&rig?.nodes.get(fit.hand<0?'left_hand':'right_hand');
  const second=other?other.getWorldPosition(source.clone()):start;
@@ -150,7 +161,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
    spark(b,0xfff6da,.092*scale*bright,.92*bright);
    seg(offset(b,0,-.13*bright,-.07*flip),offset(b,0,.13*bright,.07*flip),.047*scale,accent,bright);
  }
- if(sh.kind==='근접'){
+ if(!fit.shot){
    if(fit.thrust){
      const tip=offset(b,.10+out*.17,lateral*.037,up*.073);
      seg(start.clone().lerp(tip,out*.88),tip,thick*.76);
@@ -189,15 +200,22 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
    }
  }else{
    // Contact is at t=0. These are decaying tracers, not a delayed second hit.
+   const spell=fit.kind==='spell',bow=fit.kind==='bow',aim=fit.kind==='aim';
+   const height=fit.kind==='lob'?.79:spell?.32:bow?.19:.036;
    const path=f=>{
      const u=t*.88+(1-t*.88)*f;
-     const height=style==='lob'?.79:style==='lift'?.43:style==='draw'?.19:.036;
-     return offset(start.clone().lerp(b,u),0,lateral*wave(u)*.34,height*wave(u));
+     const sway=spell?.17*Math.sin(2*Math.PI*u)*flip:aim?0:lateral*.16;
+     return offset(start.clone().lerp(b,u),0,sway*wave(u),height*wave(u));
    };
-   ribbon(path,thick*(style==='sight'?.48:.74),accent,fade);
-   if(faction==='A'||faction==='M'||style==='brace'||style==='scan'||style==='draw')
+   ribbon(path,thick*(aim?.48:bow?.54:.74),accent,fade);
+   if(faction==='A'||faction==='M'||style==='brace'||style==='scan')
      signature(path,thick*.81);
-   if(t<.40)spark(start,accent,.088*scale*(1-t/.4),1-t/.4);
+   if(spell){
+     // Open a pair of leaf veins from the animated hand or staff tip.
+     // No extra projectile, damage event or delayed contact.
+     for(const side of [-1,1])ribbon(f=>offset(start,.27*f*fade,
+       side*.105*wave(f)*fade,.14*f*fade),thick*.54,ink,fade);
+   }else if(!bow&&t<.40)spark(start,accent,.088*scale*(1-t/.4),1-t/.4);
  }
  // Metallic splinters, ember tails, branching leaf curves, heraldic points.
  const count=receipts?1:heavy?5:3;

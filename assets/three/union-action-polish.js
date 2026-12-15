@@ -1,3 +1,4 @@
+import {finishExchange} from './battle-life.js';
 import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact,exchangePose} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
@@ -6,7 +7,7 @@ export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
 import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
 import {guarding,preparing} from './elite-motion-events.js';
-import {fitMotion,deliver,braceGuard} from './armament.js';
+import {attackFitting,fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
 import {stageBody,finishMotion} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
@@ -853,7 +854,20 @@ export function attackBeat(index,elapsed,span,critical,weight=1){
  // The quick second release and delayed third follow-through read as a phrase.
  return q<release?.54*(q/release):.54+.46*(q-release)/(1-release);
 }
+const lowerBody=new Set(['pelvis','left_thigh','left_shin','left_foot','right_thigh','right_shin','right_foot']);
 export function planMotion(id,u,p,now,battle,motion,durations,memory,options={}){
+ if(!motion.walk)return planLayer(id,u,p,now,battle,motion,durations,memory,options);
+ // Keep the real route history, including corners and the final plant.
+ // The concurrent gesture runs on its own release clock and must never
+ // clear the walker's last step or advance the strike sequence twice.
+ const gait=planLayer(id,u,p,now,battle,motion.walk,durations,memory,options);
+ if(!gait)return null;
+ const gesture=planLayer(id,u,p,now,battle,motion,durations,motionMemory(),options);
+ for(const joint of lowerBody)gesture.offsets[joint]=gait.offsets[joint];
+ const {clip,t,weight,shift,stride,accent,rewind}=gait;
+ return {...gesture,clip,t,weight,shift,stride,accent,rewind,stepBlend:gait.blend};
+}
+function planLayer(id,u,p,now,battle,motion,durations,memory,options){
  const c=ROSTER_MOTION[id];if(!c)return null;
  const rewind=memory.time!==null&&now<memory.time-1e-7;
  if(rewind){memory.previousStrike=null;memory.lastStrike=null;memory.index=-1}
@@ -955,8 +969,12 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }
  if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  const plan=result();
+ if(name==='walk'&&motion.stride!=null){
+   plan.stride=motion.stride;
+   plan.blend=Math.min(.075,(u.stepDuration||.5)*.21);
+ }
  if(!motion.skillId&&phase!=='guard')stageBody(id,c,plan,bodyTime,name==='critical');
- fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step);
+ fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step,u.rng);
  if(!options.showcase&&!options.terminal&&(phase==='guard'||(
     ['attack','critical','hit'].includes(name)&&guarding(u,p,battle)))){
    braceGuard(id,plan,c,now);
@@ -968,6 +986,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    if(plan.delivery?.attack)plan.rhythm=accent;
    exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
    transfer(plan,u,style);
+   if(p.field)finishExchange(plan,p,u,now,plan.delivery?.hand??attackFitting(id,step,u.rng).hand,!c.arms.some(Boolean));
  }
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
@@ -1023,11 +1042,22 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name),rewind=plan.rewind;
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
- if(rewind||options.reduced||options.showcase)r.transition=null;
- else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0)r.transition={at:now,span:plan.blend,planted:r.planted,from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
- r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;
+ const walking=plan.clip==='walk';
+ if(rewind||options.reduced||options.showcase)r.transition=r.stepBlend=null;
+ else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0){
+   r.transition={at:now,span:plan.blend,planted:r.planted,
+     from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
+   // Starting or ending a gesture neither restarts nor cuts short the
+   // transition into the first step, even on the very next frame.
+   if(!walking)r.stepBlend=null;
+   else if(!r.walking)r.stepBlend=motion.walk?{...r.transition,span:plan.stepBlend}:r.transition;
+ }
+ r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;r.walking=walking;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
- for(const tr of r.samplers.get(plan.clip)||[]){const v=tr.sample.evaluate(Math.max(0,plan.t));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize()}
+ for(const tr of r.samplers.get(plan.clip)||[]){
+   if(motion.walk&&!lowerBody.has(tr.node.name))continue;
+   const v=tr.sample.evaluate(Math.max(0,plan.t));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize();
+ }
  // Dedicated skill poses own their neutral frame, including the pelvis.
  const hip=r.nodes.get('pelvis');
  if(plan.weight===0)hip.position.copy(r.rest.get('pelvis').p);
@@ -1058,9 +1088,18 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  if(plan.balance)hip.position.z+=plan.balance.travel;
  deliver(T,r,v,plan.balance);
  let blend=1;
- if(r.transition){blend=smooth((now-r.transition.at)/r.transition.span);if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
-   for(const [k,b] of r.nodes){const a=r.transition.from.get(k);b.quaternion.slerp(a.q,1-blend);b.position.lerp(a.p,1-blend);b.scale.lerp(a.s,1-blend)}
+ if(r.transition||r.stepBlend){
+   if(r.transition)blend=smooth((now-r.transition.at)/r.transition.span);
+   if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
+   const stride=r.stepBlend?smooth((now-r.stepBlend.at)/r.stepBlend.span):1;
+   for(const [k,b] of r.nodes){
+     const leg=walking&&lowerBody.has(k),amount=1-(leg?stride:blend);
+     if(amount===0)continue;
+     const a=(leg?r.stepBlend:r.transition).from.get(k);
+     b.quaternion.slerp(a.q,amount);b.position.lerp(a.p,amount);b.scale.lerp(a.s,amount);
+   }
    if(blend>=1)r.transition=null;
+   if(stride>=1)r.stepBlend=null;
  }
  let correction=0;
  if(plan.collapse){
@@ -1093,6 +1132,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,balance:plan.balance,focus:plan.focus,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,delivery:v?.attack?v.kind:undefined,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

@@ -61,7 +61,7 @@ export function transfer(plan,u,style){
  add('head',-.76*tilt,-.84*twist,-.62*roll);
  plan.shift[0]=clamp(plan.shift[0]+side,-.14,.14);
  plan.shift[1]=clamp(plan.shift[1]-.044*coil+(shot?0:.026)*a.bank*load,-.14,.14);
- plan.balance={lead,support,depth:clamp(depth,0,.164),width:.045*style.width*support,
+ plan.balance={lead,support,pivot:plan.arrivalPivot||0,depth:clamp(depth,0,.164),width:.045*style.width*support,
    travel:Math.min(.446-plan.shift[1],travel),catchUp,
    front:(.086+reach*.89)*support,back:(.014+reach*.47)*support,
    lift:prep?.048*Math.sin(Math.PI*step)*(1-catchUp):.027*Math.sin(Math.PI*step)};

@@ -1,5 +1,5 @@
 {
-  "source": "5b28d971809665a543e5361e07109ce2406df89f",
+  "source": "ed2fb82743e0708246bbff1107d753964a4c5b85",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
   "version": "1.427",
   "renderer": "three",
@@ -89,7 +89,7 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "d832f912a7a20ea9d8d9f34e147431991a0ef136e8cb92a56f7e4463890008c3",
+  "unitArtHash": "71af35d22a24c570954d869b66c3756fce5460bfebde29e43a374e6e004bd98d",
   "unitArtDesigns": 84,
   "mechanicalCrew": "T-monarch-squire-01",
   "externalElites": {
@@ -212,7 +212,7 @@
     "hitbox": "projected native hull"
   },
   "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
-  "balanceRevision": "9e0840cf1bc5292442bc65c2af9b6e7cc7f0c52bc94e417a54bb157eef8f6f9b",
+  "balanceRevision": "c59a6f2712de7e3fc47f1b09dad20ad8514000b591c300e80b5835012eea71a4",
   "art": "80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [
     "U01",

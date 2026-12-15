@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.427","balanceVersion":"9e0840cf1bc5292442bc65c2af9b6e7cc7f0c52bc94e417a54bb157eef8f6f9b"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.427","balanceVersion":"c59a6f2712de7e3fc47f1b09dad20ad8514000b591c300e80b5835012eea71a4"});
 const UNITS = [
   {
     "id": "U01",
@@ -264,7 +264,7 @@ const UNITS = [
     "name": "나디아 누르",
     "faction": "union",
     "role": "수호",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 375,
     "atk": 89,
     "rng": 2,
@@ -393,7 +393,7 @@ const UNITS = [
     "name": "클라라 볼프",
     "faction": "union",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 212,
     "atk": 142,
     "rng": 3,
@@ -420,7 +420,7 @@ const UNITS = [
     "name": "마테오 레온",
     "faction": "union",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 294,
     "atk": 121,
     "rng": 2,
@@ -444,7 +444,7 @@ const UNITS = [
     "name": "린 메이전",
     "faction": "union",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 230,
     "atk": 158,
     "rng": 2,
@@ -470,7 +470,7 @@ const UNITS = [
     "name": "사미르 알리",
     "faction": "union",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 231,
     "atk": 144,
     "rng": 3,
@@ -496,7 +496,7 @@ const UNITS = [
     "name": "니아 키마니",
     "faction": "union",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 253,
     "atk": 106,
     "rng": 2,
@@ -523,7 +523,7 @@ const UNITS = [
     "name": "파리드 아민",
     "faction": "union",
     "role": "수호",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 355,
     "atk": 92,
     "rng": 2,
@@ -550,7 +550,7 @@ const UNITS = [
     "name": "알마 세라노",
     "faction": "union",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 218,
     "atk": 89,
     "rng": 2,
@@ -574,7 +574,7 @@ const UNITS = [
     "name": "쩐 민득",
     "faction": "union",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 254,
     "atk": 98,
     "rng": 1,
@@ -601,7 +601,7 @@ const UNITS = [
     "name": "노라 베넷",
     "faction": "union",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 239,
     "atk": 73,
     "rng": 2,
@@ -628,7 +628,7 @@ const UNITS = [
     "name": "엘리 아사레",
     "faction": "union",
     "role": "수호",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 332,
     "atk": 85,
     "rng": 1,
@@ -655,7 +655,7 @@ const UNITS = [
     "name": "마르타 노박",
     "faction": "union",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 282,
     "atk": 80,
     "rng": 1,
@@ -682,7 +682,7 @@ const UNITS = [
     "name": "뤼크 모렐",
     "faction": "union",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 250,
     "atk": 98,
     "rng": 1,
@@ -762,7 +762,7 @@ const UNITS = [
     "name": "콧김",
     "faction": "black_comet",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 270,
     "atk": 135,
     "rng": 1,
@@ -920,7 +920,7 @@ const UNITS = [
     "name": "돌부처",
     "faction": "black_comet",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 172,
     "atk": 169,
     "rng": 3,
@@ -947,7 +947,7 @@ const UNITS = [
     "name": "납작코",
     "faction": "black_comet",
     "role": "돌격",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 234,
     "atk": 161,
     "rng": 2,
@@ -971,7 +971,7 @@ const UNITS = [
     "name": "뻥쟁이",
     "faction": "black_comet",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 228,
     "atk": 185,
     "rng": 2,
@@ -996,7 +996,7 @@ const UNITS = [
     "name": "까칠",
     "faction": "black_comet",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 205,
     "atk": 153,
     "rng": 1,
@@ -1051,7 +1051,7 @@ const UNITS = [
     "name": "잔챙이",
     "faction": "black_comet",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 201,
     "atk": 110,
     "rng": 1,
@@ -1078,7 +1078,7 @@ const UNITS = [
     "name": "입방정",
     "faction": "black_comet",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 221,
     "atk": 116,
     "rng": 1,
@@ -1104,7 +1104,7 @@ const UNITS = [
     "name": "뺀질이",
     "faction": "black_comet",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 188,
     "atk": 133,
     "rng": 1,
@@ -1131,7 +1131,7 @@ const UNITS = [
     "name": "잔소리",
     "faction": "black_comet",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 240,
     "atk": 89,
     "rng": 1,
@@ -1157,7 +1157,7 @@ const UNITS = [
     "name": "약팔이",
     "faction": "black_comet",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 226,
     "atk": 114,
     "rng": 2,
@@ -1183,7 +1183,7 @@ const UNITS = [
     "name": "딴죽",
     "faction": "black_comet",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 205,
     "atk": 111,
     "rng": 2,
@@ -1209,7 +1209,7 @@ const UNITS = [
     "name": "짠돌이",
     "faction": "black_comet",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 249,
     "atk": 102,
     "rng": 1,
@@ -1290,7 +1290,7 @@ const UNITS = [
     "name": "오르사네온",
     "faction": "astra",
     "role": "수호",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 486,
     "atk": 102,
     "rng": 2,
@@ -1446,7 +1446,7 @@ const UNITS = [
     "name": "엘루미안",
     "faction": "astra",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 277,
     "atk": 128,
     "rng": 3,
@@ -1472,7 +1472,7 @@ const UNITS = [
     "name": "바르카논",
     "faction": "astra",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 396,
     "atk": 149,
     "rng": 2,
@@ -1496,7 +1496,7 @@ const UNITS = [
     "name": "시아레트",
     "faction": "astra",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 290,
     "atk": 120,
     "rng": 1,
@@ -1523,7 +1523,7 @@ const UNITS = [
     "name": "노르에실",
     "faction": "astra",
     "role": "화력",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 306,
     "atk": 137,
     "rng": 3,
@@ -1550,7 +1550,7 @@ const UNITS = [
     "name": "메르바인",
     "faction": "astra",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 337,
     "atk": 95,
     "rng": 2,
@@ -1578,7 +1578,7 @@ const UNITS = [
     "name": "에사리엘",
     "faction": "astra",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 302,
     "atk": 90,
     "rng": 2,
@@ -1604,7 +1604,7 @@ const UNITS = [
     "name": "카르에바",
     "faction": "astra",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 400,
     "atk": 100,
     "rng": 2,
@@ -1630,7 +1630,7 @@ const UNITS = [
     "name": "로에니크",
     "faction": "astra",
     "role": "제어",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 287,
     "atk": 102,
     "rng": 1,
@@ -1655,7 +1655,7 @@ const UNITS = [
     "name": "아일메라",
     "faction": "astra",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 296,
     "atk": 72,
     "rng": 2,
@@ -1682,7 +1682,7 @@ const UNITS = [
     "name": "벨루가스",
     "faction": "astra",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "근접",
     "hp": 431,
     "atk": 71,
     "rng": 1,
@@ -1709,7 +1709,7 @@ const UNITS = [
     "name": "이오베나",
     "faction": "astra",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 303,
     "atk": 86,
     "rng": 2,
@@ -1736,7 +1736,7 @@ const UNITS = [
     "name": "테라비온",
     "faction": "astra",
     "role": "지원",
-    "attack_type": "사격",
+    "attack_type": "원거리",
     "hp": 366,
     "atk": 94,
     "rng": 2,
@@ -2118,7 +2118,7 @@ const UNITS = [
     "name": "제5대 라비엔",
     "faction": "monarch",
     "role": "제어",
-    "attack_type": "원거리",
+    "attack_type": "근접",
     "hp": 298,
     "atk": 117,
     "defense": 0.17,
@@ -2174,7 +2174,7 @@ const UNITS = [
     "name": "초대 니벨",
     "faction": "monarch",
     "role": "제어",
-    "attack_type": "원거리",
+    "attack_type": "근접",
     "hp": 242,
     "atk": 106,
     "defense": 0.13,
@@ -2228,7 +2228,7 @@ const UNITS = [
     "name": "제3대 브레아",
     "faction": "monarch",
     "role": "제어",
-    "attack_type": "원거리",
+    "attack_type": "근접",
     "hp": 259,
     "atk": 116,
     "defense": 0.14,
@@ -2255,7 +2255,7 @@ const UNITS = [
     "name": "제4대 엘리온",
     "faction": "monarch",
     "role": "지원",
-    "attack_type": "원거리",
+    "attack_type": "근접",
     "hp": 291,
     "atk": 98,
     "defense": 0.17,
@@ -2283,7 +2283,7 @@ const UNITS = [
     "name": "제2대 밀렌",
     "faction": "monarch",
     "role": "지원",
-    "attack_type": "원거리",
+    "attack_type": "근접",
     "hp": 247,
     "atk": 102,
     "defense": 0.14,
@@ -3386,11 +3386,6 @@ const RegionEnvironment=(()=>{
 ;
 // Profiles describe the equipment in each portrait. Timing comes from the resolved strike.
 const EliteWeapons=(()=>{
-  const rows={
-    union:'shield field baton optic fist twin hammer spear scope auto cannon optic aim coil field rifle tool field tool pistol',
-    black_comet:'shield hook field baton fist twin spear fist scope auto cannon coil hook rifle field pistol tool dart tool coil',
-    astra:'shield living living blade twin spear fist spear bow cannon disc scope vine living living vine living living living living'
-  };
   // Pelvis, shoulder, wrist, off hand, knee, muzzle height, hand reach; art pixels are at battlefield scale 1.
   const types={
     shield:[.30,-.38,.19,-.91,.78,20,10],field:[-.19,-.44,.35,.62,.30,22,12],
@@ -3406,11 +3401,7 @@ const EliteWeapons=(()=>{
     bow:[-.29,-.61,-.24,.83,.49,28,16],disc:[.28,-.91,.69,.37,.47,23,15],
     vine:[.34,-.73,.82,-.55,.55,23,17]
   };
-  const names=new Map();
-  for(const [fleet,line] of Object.entries(rows)){
-    const prefix={union:'U',black_comet:'B',astra:'A'}[fleet];
-    line.split(' ').forEach((name,i)=>names.set(prefix+String(i+1).padStart(2,'0'),name));
-  }
+  const names=new Map([["U01","shield"],["U02","shield"],["U03","fist"],["U04","optic"],["U05","fist"],["U06","blade"],["U07","hammer"],["U08","spear"],["U09","scope"],["U10","auto"],["U11","cannon"],["U12","scope"],["U13","optic"],["U14","auto"],["U15","field"],["U16","hammer"],["U17","pistol"],["U18","fist"],["U19","hammer"],["U20","fist"],["B01","shield"],["B02","spear"],["B03","spear"],["B04","fist"],["B05","fist"],["B06","hook"],["B07","spear"],["B08","fist"],["B09","scope"],["B10","pistol"],["B11","cannon"],["B12","fist"],["B13","hook"],["B14","fist"],["B15","baton"],["B16","baton"],["B17","fist"],["B18","field"],["B19","optic"],["B20","hook"],["A01","shield"],["A02","fist"],["A03","vine"],["A04","hammer"],["A05","twin"],["A06","spear"],["A07","fist"],["A08","spear"],["A09","bow"],["A10","cannon"],["A11","twin"],["A12","scope"],["A13","vine"],["A14","vine"],["A15","vine"],["A16","spear"],["A17","vine"],["A18","fist"],["A19","vine"],["A20","vine"],["M01","shield"],["M02","shield"],["M03","shield"],["M04","fist"],["M05","spear"],["M06","blade"],["M07","blade"],["M08","blade"],["M09","hammer"],["M10","fist"],["M11","blade"],["M12","scope"],["M13","pistol"],["M14","hammer"],["M15","shield"],["M16","shield"],["M17","fist"],["M18","fist"],["M19","spear"],["M20","fist"]]);
   function trace(g,type,s,t,weight,color,edge){
     g.strokeStyle=color;g.fillStyle=edge;g.lineWidth=s*weight*(1-t)+s*.7;
     const r=s*(6+11*t),a=1-t;
@@ -3775,7 +3766,7 @@ function audio(kind,position=0){
       }
     }
   }
-  FieldSound.play(kind,spatial);
+  FieldSound.play(kind,spatial,kind==='step'&&position?.id?position:null);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}
 // A live match samples one of the four opposing site assignments once.
@@ -3788,7 +3779,7 @@ function initialCarrierSites(scenario={}){
 function statsFor(id,side=0){
   // Growth never changes basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov};
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov,attack_type:base.attack_type};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
@@ -4838,7 +4829,7 @@ function stepElites(movers,clock=state.elapsed){
     holder.passing=false;holder.stepAt=clock;holder.stepDuration=interval;holder.sx=from.x;holder.sy=from.y;
     holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;
     holder.locomotion={at:clock,entry:false,exit:false,index:0};state.formationDirty=true;
-    motionNote(holder,'충돌 밀림');queueMotionCue(interval*.50,'step',holder,holder.side);
+    motionNote(holder,'충돌 밀림');queueEliteStep(holder);
   }
   for(const {cp,next,exchange} of accepted){
     if(pushed.has(cp))continue;
@@ -4852,7 +4843,6 @@ function stepElites(movers,clock=state.elapsed){
     if(cp.faction==='monarch')FieldAbilities.emit('acceptedStep',cp);
     if(m.replans)m.repairedSteps=(m.repairedSteps||0)+1;
     cp.walkIndex=Math.min(cp.route.length,m.actual.length);
-    queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);
     if(cellKey(cp)===cellKey(m.goal)){
       m.arrived=true;if(state.tacticalStats)state.tacticalStats.units[cp.id].arrivals++;if(!cp.side)state.report.moved++;stopMotion(cp);
     }else if(!m.path.length&&m.alternateGoal){
@@ -4861,6 +4851,7 @@ function stepElites(movers,clock=state.elapsed){
     }else if(!m.path.length||!m.remaining)stopMotion(cp,'경로 차단');
     else m.status='moving';
     cp.locomotion.exit=m.status==='moving'&&m.path.length>0;
+    queueEliteStep(cp);
   }
   for(const cp of movers){
     const end=cp.stepAt+cp.stepDuration;
@@ -5119,7 +5110,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
   }
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
-  shots.push({eliteId:source.id,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
+  shots.push({eliteId:source.id,rng:source.rng,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
     lane:source.id?null:(source.lane??source.variant),targetLane:target.id?null:(target.lane??target.variant),
     life:duration,duration,kind,counter,result});
   const impact=result==='graze'?b:CombatArt.position(target,now);vfx('hit',impact.x,impact.y,source.side,target.lane);
@@ -5338,6 +5329,7 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
   return {result:dist(to,old)===1?'graze':'evade',target:old};
 }
 function tacticalFeedback(cp,result,to){
+  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
   if(cp.order.result===result)return;
   cp.order.result=result;
   if(result==='predicted')audio('predicted',to);
@@ -5645,6 +5637,14 @@ function battleTick(dt){
 function queueMotionCue(delay,kind,unit,side,effect){
   state.motionCues.push({at:state.elapsed+delay,kind,unit,side,effect});
 }
+function queueEliteStep(unit){
+  // Match groundHistory's second print (the braking boot on arrival).
+  // The first action tick may have started this step one tick in the past.
+  const start=unit.locomotion.entry?0:.045,end=unit.locomotion.exit?0:.045;
+  const contact=start+.75*(1-start-end);
+  const at=unit.stepAt+unit.stepDuration*contact;
+  state.motionCues.push({at,kind:'step',unit,side:unit.side,stepAt:unit.stepAt});
+}
 function advanceMotionCues(){
   const pending=state.motionCues;
   for(let i=pending.length-1;i>=0;i--){
@@ -5653,7 +5653,7 @@ function advanceMotionCues(){
     const u=e.unit;
     if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
     if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
-    if(e.kind==='step'&&(u.id?!u.live:u.hp<=0))continue;
+    if(e.kind==='step'&&(u.id?!u.live||u.locomotion?.at!==e.stepAt:u.hp<=0))continue;
     audio(e.kind,u||border(state.site[e.side??0])[1]);
     if(e.effect)vfx(e.effect,u.x,u.y,e.side);
   }
