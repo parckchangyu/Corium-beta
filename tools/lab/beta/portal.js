@@ -579,7 +579,8 @@
   function track(){
     if(!cloudReady||closing||!user)return;
     if(!syncing&&Date.now()>retryAt)sync();
-    const now=state?.attempt&&!state.attempt.test&&state.attempt.profile===activeProfile&&!profileData.master?state:null;
+    const now=state?.attempt&&!state.attempt.test&&!state.attempt.fragmentsOnly&&
+      state.attempt.profile===activeProfile&&!profileData.master?state:null;
     if(previous&&previous!==now){
       if(!previous.betaReported)publish(previous,['win','loss','draw'][previous.winner]||'left',true);
       previous=null;

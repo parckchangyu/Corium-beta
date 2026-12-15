@@ -24,8 +24,8 @@ const EliteGrowth=(()=>{
     entry.fragments+=amount;
     (data.growth??={})[id]=entry;
   }
-  function change(data,unit,expected,action){
-    if(!data.owned[unit.faction]?.includes(unit.id))return false;
+  function change(data,unit,expected,action,master=false){
+    if(!master&&!data.owned[unit.faction]?.includes(unit.id))return false;
     const entry=clean(data.growth?.[unit.id]||{tier:1,level:1});
     if(expected!==entry.level)return false;
     if(action==='up'){

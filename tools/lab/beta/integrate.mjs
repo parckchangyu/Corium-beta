@@ -67,9 +67,12 @@ export async function integrate(read,write,local){
   startBase({...scenario,eliteStats:squads});`);
     s=one(s,'  state.attempt=Object.freeze','  if(scenario.rival)state.rival=scenario.rival;\n  state.attempt=Object.freeze');
     s=one(s,"mode:state.matchMode,seasonId:'s1'","mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1'");
-    s=one(s,'||state.stageId>unlocked','||(!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))');
+    // Capture the reward scope at launch. Never turn a test, study or duel into a paying match.
+    s=one(s,'test:practice||','fragmentsOnly:practice,test:');
+    s=one(s,'||state.stageId>unlocked','||(!practice&&!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))');
     s=one(s,'  const attempt=match.attempt;',`  const attempt=match.attempt&&{...match.attempt,captain:match.commanders?.[0]?.deployed?match.commanders[0].id:null,result:['win','loss','draw'][match.winner],round:match.round};`);
-    s=one(s,"if(match.winner!==0||!",'if(!attempt?.result||!');
+    s=one(s,"if(match.winner!==0||!",`if(attempt?.fragmentsOnly&&(attempt.result!=='win'||!attempt.captain))return;
+  if(!attempt?.result||!`);
     s=one(s,"attempt.mode!=='campaign'||match.settling","!['campaign','arena'].includes(attempt.mode)||match.settling");
     s=one(s,'  prefFaction = faction;\n  activePreset',`  prefFaction = faction;
   if(!profileData.master)stage=CampaignRewards.next(profileData,faction,stage);
@@ -78,12 +81,16 @@ export async function integrate(read,write,local){
     s=one(s,"['either','pack'].includes(CampaignRewards.policy.get(u.id)?.kind)",
       "CampaignRewards.policy.get(u.id)?.kind!=='campaign'||data.owned[f.id]?.includes(u.id)");
     s=one(s,'growth[id]={tier:v.tier,level:v.level}',"growth[id]=EliteGrowth.clean(v)");
-    s=one(s,'data=>drawPack(data,pool,quantity)','data=>drawPack(data,Supply.pools(data).find(p=>p.id===faction),quantity)');
+    s=one(s,`const results=practice?drawPack(copyData(profileData),pool,quantity,true):
+    await economicChange(name,profileData.rewardBook.epoch,data=>drawPack(data,pool,quantity));`,
+      `const results=await economicChange(name,profileData.rewardBook.epoch,data=>
+    drawPack(data,Supply.pools(data).find(p=>p.id===faction),quantity,practice));`);
     s=one(s,"['credits','owned','rewardBook','journal','unlocked']","['credits','owned','rewardBook','journal','unlocked','growth']");
     s=one(s,'  duplicateCredit:40,\n','');
-    s=span(s,'    const duplicate=ids.includes(u.id),refund=', '  }\n  return results;',`    const duplicate=ids.includes(u.id);
-    if(!duplicate)ids.push(u.id);
-    else EliteGrowth.credit(data,u.id,EliteGrowth.duplicate);
+    s=span(s,'    const duplicate=ids.includes(u.id),refund=', '  }\n  return results;',`    // Free draws keep their original within-pack duplicate rule without granting ownership.
+    const duplicate=ids.includes(u.id)||(practice&&results.some(item=>item.id===u.id));
+    if(duplicate)EliteGrowth.credit(data,u.id,EliteGrowth.duplicate);
+    else if(!practice)ids.push(u.id);
     results.push({id:u.id,duplicate,practice,fragments:duplicate?EliteGrowth.duplicate:0});`);
     return await local('elite-growth.js')+'\n'+s;
   });

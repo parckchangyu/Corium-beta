@@ -113,7 +113,7 @@ function produceTrooper(side){`);
   });
   await patch('v17/tactics',()=>{
     replace("seen.duplicate?('중복 확보'+(seen.refund?' · ◇'+seen.refund+' 환급':'')):'신규 엘리트 확보'",
-      "(seen.practice?'연습 · ':'')+(seen.duplicate?'조각 +'+seen.fragments:'신규 엘리트 확보')");
+      "seen.duplicate?'조각 +'+seen.fragments:seen.practice?'마스터 체험 · 미보유':'신규 엘리트 확보'");
     replace('function inspectToken(id,acquisition=null){','function inspectToken(id,acquisition=null,side=0){');
     replace('const u=unitById(id);let skill=null;',`const onField=!acquisition&&$('main').classList.contains('hide');
   const u=onField?statsFor(id,side):EliteGrowth.stats(unitById(id),EliteGrowth.status(profileData,id));

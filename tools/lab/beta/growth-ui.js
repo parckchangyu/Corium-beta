@@ -13,7 +13,7 @@
     }).join('');
   }
   function growthButton(u,g){
-    if(!profileData.owned[u.faction].includes(u.id))return '';
+    if(!owned(u))return '';
     if(g.ready)return '<button type="button" id="levelUp" aria-label="레벨 올리기 · 조각 '+g.cost+'개 사용">UP</button>';
     if(g.level===g.maxLevel&&!g.promoted)return '<button type="button" id="levelUp" aria-label="승급 외형 해금">승급</button>';
     return '';
@@ -25,7 +25,8 @@
       if(pending||name!==activeProfile||!info.isConnected)return;
       pending=true;
       if(up)up.disabled=true;
-      const ok=await economicChange(name,epoch,data=>EliteGrowth.change(data,u,g.level,action));
+      const ok=await economicChange(name,epoch,data=>
+        name===activeProfile&&EliteGrowth.change(data,u,g.level,action,profileData.master));
       if(name!==activeProfile||!info.isConnected)return;
       if(!ok)rejectAction('조각과 저장 상태를 확인하세요');
       else if(action==='promote')toast('승급 외형을 해금했습니다');
@@ -47,7 +48,7 @@
     }
     if(up)up.onclick=()=>apply(g.ready?'up':'promote');
     const reset=$('resetGrowth');
-    reset.hidden=g.level===1||!profileData.owned[u.faction].includes(u.id);
+    reset.hidden=g.level===1||!owned(u);
     reset.onclick=()=>{
       if(!confirm(u.name+' 레벨을 1로 초기화할까요?\n사용한 전용 조각 '+g.invested+'개를 모두 돌려받습니다'+(g.promoted?'\n승급 외형은 유지됩니다':'')))return;
       apply('reset');

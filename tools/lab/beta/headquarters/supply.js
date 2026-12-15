@@ -9,8 +9,8 @@ function shopScreen(){
     ${pools.map(({id,name,unitCost,units,art})=>`<section>
       <div class="packArt"><img draggable="false" src="${id==='mixed'?'./territos/v17/hq/supply-crate.webp':tokenUrl(unitById(art[0]))}" alt=""></div>
       <h3>${name}</h3><small>${id==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small>
-      <button type="button" data-pack="${id}" data-count="1">1회 · ◇ ${unitCost}</button>
-      <button type="button" data-pack="${id}" data-count="10">10회 · ◇ ${unitCost*10}</button>
+      <button type="button" data-pack="${id}" data-count="1">1회 · ${profileData.master?'무료':'◇ '+unitCost}</button>
+      <button type="button" data-pack="${id}" data-count="10">10회 · ${profileData.master?'무료':'◇ '+unitCost*10}</button>
     </section>`).join('')}</div>`:'<p>모집할 수 있는 엘리트가 없습니다</p>'}
   </div>`;
   RewardUI.returnButton();

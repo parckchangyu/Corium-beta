@@ -140,3 +140,64 @@ test('80 elite progressions, cap bonus, promotion, refunds, stale clicks and acc
     assert.equal(d.growth[id].fragments,32);
   }
 });
+
+test('Master supply and deployed captain wins persist only fragments in the account',async()=>{
+  const built=new Map();
+  await integrate(p=>read('dist/'+p),(p,s)=>built.set(p,s),p=>read('tools/lab/beta/'+p));
+  const units=runInNewContext(read('dist/territos/captains.js')+';UNITS').filter(u=>u.faction==='union');
+  const storage=()=>{
+    const values=new Map();
+    return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  };
+  const ctx={assert,legacyMissions:[1],UNITS:units,unitById:id=>units.find(u=>u.id===id),
+    FactionRegistry:{active:()=>[{id:'union'}],roster:()=>units},localStorage:storage(),sessionStorage:storage(),
+    document:{getElementById:()=>null,querySelector:()=>null},previousProgress:()=>null,
+    setTimeout:fn=>fn(),Feedback:{reduced:()=>true,confirm(){}},uiSound(){},end(){},menu:'home',
+    crypto:{randomUUID:()=>String(++serial)}};
+  let serial=0;
+  await runInNewContext(read('tools/lab/beta/routes.js')+`
+    const SEASON_COUNT=20,DECK_SIZE=5,missionNumber=n=>(n-1)%5+1,SQUAD_STARTERS={union:SeasonRoutes.union.start};
+    let state=null;
+    function start(s){
+      state={matchMode:s.mode,teams:['union'],stageId:stage,round:8,winner:0,carrierHP:[800,0],
+        commanders:[{id:deck[0],deployed:true}]};
+    }
+  `+built.get('territos/v17/rewards.js')+built.get('territos/commander.js')+`
+  ;(async()=>{
+    profileBaseline.master=profileData.master=true;
+    const balance=()=>JSON.stringify([profileData.credits,profileData.owned,profileData.rewardBook.first,
+      profileData.rewardBook.xp,profileData.journal]);
+    const original=balance(),count=id=>EliteGrowth.status(profileData,id).fragments;
+    const pick=id=>{Math.random=()=>Supply.pools()[0].units.findIndex(u=>u.id===id)/Supply.pools()[0].units.length};
+    pick('U01');await packOffer('mixed',1);assert.equal(count('U01'),10);
+    pick('U03');await packOffer('mixed',10);assert.equal(count('U03'),90);
+    assert.equal(balance(),original);
+    stage=5;deck[0]='U02';
+    const match=async(opts={},winner=0,deployed=true)=>{
+      start({mode:'campaign',...opts});
+      state.winner=winner;state.commanders[0].deployed=deployed;
+      await settleMatch(state);
+    };
+    await match();
+    assert.ok(state.receipt.fragmentsOnly);
+    const replay={...state.attempt,result:'win',captain:'U02'};
+    await payAttempt(replay);
+    assert.equal(count('U02'),1);
+    await match({rival:{}});assert.equal(count('U02'),2);
+    await match({},1);await match({},2);await match({},0,false);
+    for(const opts of [{test:true},{tacticalStudy:true},{openingFunds:20},{economy:{}},{mode:'duel'}])await match(opts);
+    assert.equal(count('U02'),2);
+    assert.equal(Object.keys(profileData.rewardBook.attempts).length,2);
+    assert.equal(balance(),original);
+    const unit=unitById('U03');
+    assert.ok(await economicChange(activeProfile,profileData.rewardBook.epoch,
+      data=>EliteGrowth.change(data,unit,1,'up',profileData.master)));
+    loadProfile(activeProfile);
+    assert.equal(profileData.master,false);
+    assert.equal(balance(),original);
+    assert.equal(count('U01'),10);assert.equal(count('U02'),2);assert.equal(count('U03'),75);
+    assert.equal(profileData.growth.U03.level,2);
+    assert.ok(!EliteGrowth.advance(profileData,unit,2));
+    await payAttempt(replay);assert.equal(count('U02'),2);
+  })()`,ctx);
+});
