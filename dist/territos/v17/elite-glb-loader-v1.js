@@ -1,3 +1,4 @@
+import {secondary,shadeCloth} from './battle-life.js';
 import {isolateFootWeights} from './elite-performance.js';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
 import {crewEntries,poseCrew,crewReaction} from './crew-motion.js';
@@ -90,11 +91,12 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    // A screen-door fade keeps the low-resolution depth buffer accurate.
    // Compile it with the rig so the first elimination has no shader stall.
    // Never edit the cached GLB material or another deployment's uniforms.
-   const dissolve={value:0},materials=new Map();
+   const dissolve={value:0},drift={value:new T.Vector2()},materials=new Map();
    function owned(src){
      if(materials.has(src))return materials.get(src);
      const m=src.clone();
      m.onBeforeCompile=shader=>{
+       shadeCloth(shader,drift);
        shader.uniforms.collapseFade=dissolve;
        shader.fragmentShader='uniform float collapseFade;\n'+shader.fragmentShader.replace(
          '#include <alphatest_fragment>',
@@ -111,7 +113,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    if(!row.art.trooper)scene.traverse(x=>{
      if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(owned):owned(x.material);
    });
-   row.external={scene,skins,shadow,dissolve,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
+   row.external={scene,skins,shadow,dissolve,drift,materials,mixer:new T.AnimationMixer(scene),motions:rec.motions,durations:Object.fromEntries([...rec.motions].map(([name,c])=>[name,c.duration])),name:null};
    row.external.polish=makePoseRig(T,scene,rec.motions,id);
    row.g.userData.unitArt=meta(id);
  }
@@ -188,6 +190,9 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
      return;
    }
    if(u.promoted&&!row.external.regalia)dressUniform(row,u.id);
+   const drift=row.external.drift.value;
+   if(reduced||showcase||terminal||!p.field)drift.set(0,0);
+   else drift.set(...secondary(u.id,p,time,row.g.rotation.y));
    const motion=selectEliteMotion(u,p,time,battle,row.external.durations,{reduced,showcase,terminal});
    const age=terminal?.name==='death'&&!reduced?time-terminal.at:0;
    const out=Math.min(1,Math.max(0,(age-.84)/.34));

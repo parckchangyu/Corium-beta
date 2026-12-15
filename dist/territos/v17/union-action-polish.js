@@ -1,3 +1,5 @@
+import {finishExchange} from './battle-life.js';
+import {fitting} from './armament.js';
 import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact,exchangePose} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
@@ -968,6 +970,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    if(plan.delivery?.attack)plan.rhythm=accent;
    exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
    transfer(plan,u,style);
+   if(p.field)finishExchange(plan,p,u,now,fitting(id,step).hand);
  }
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
@@ -1093,6 +1096,6 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
- row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,balance:plan.balance,focus:plan.focus,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+ row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

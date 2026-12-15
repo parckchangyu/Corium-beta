@@ -1,3 +1,4 @@
+import {habit} from './battle-life.js';
 import {collapse} from './final-pose.js';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
@@ -123,6 +124,8 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    const scan=beat(age,.18,.53,1.62),look=beat(age,.08,.43,1.44);
    const settle=beat(age,1.19,1.63,2.31),mech=f==='M';
    const settleGear=beat(age,2.36,2.79,3.87);
+   if(battle?.phase==='command'&&!options.terminal&&!p.miss)
+     plan.habit=habit(f,age,seed+n,s,add);
    if((n+seed)%3===1){
      const arm=s>0?'right_':'left_';
      const grip=beat(age,2.55,2.95,3.43);

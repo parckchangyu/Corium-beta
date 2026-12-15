@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let regional,crewTraffic,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
+  let movement,regional,crewTraffic,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -33,7 +33,8 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance421',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance421',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href),import(new URL('battle-life.js',root).href)]);
+      movement=life;
       ({crewTraffic,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
@@ -902,6 +903,12 @@ globalThis.CoriumThree=(()=>{
         if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
         }
+      }
+      if(fieldElite&&!launch&&!e.reduced){
+        p.field=true;
+        p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
+        p.miss=movement.missedBeat(u,time);
+        if(p.miss&&!p.moving&&!windup)aim=p.miss;
       }
       const firing=troop&&!u.foreman&&strike&&time-u.strike.at<(u.strike.duration??.19);
       if(troop&&!firing&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
@@ -1886,5 +1893,5 @@ globalThis.CoriumThree=(()=>{
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalCarriers.forEach(ship=>ship.dispose());externalCarriers.clear();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
+  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

@@ -35,6 +35,7 @@ function followAfterSkill(u){
   return {result:dist(to,old)===1?'graze':'evade',target:old};
 }
 function tacticalFeedback(cp,result,to){
+  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
   if(cp.order.result===result)return;
   cp.order.result=result;
   if(result==='predicted')audio('predicted',to);

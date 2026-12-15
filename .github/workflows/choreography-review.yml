@@ -1,7 +1,7 @@
 name: CORIUM field choreography review
 on:
   push:
-    branches: ['art/elite-choreography']
+    branches: ['art/elite-choreography', 'art/living-battlefield-26-35']
     paths:
       - 'dist/**'
       - 'tests/**'
