@@ -875,6 +875,10 @@ globalThis.CoriumThree=(()=>{
         row.g.position.copy(q);unitArt.animate(row,u,p,time,e.reduced,showcase,current,exit);continue;
       }
       const age=time-(u.entryAt??-100),fieldElite=!e.preview&&!troop&&!showcase;
+      // Match the command clock's endpoint tolerance. For example,
+      // (43.5 - 43.2) / .30 is just below one. The next attack already
+      // owns that frame. Leave the handoff between two live steps alone.
+      if(fieldElite&&p.moving&&!u.locomotion?.exit&&time+1e-8>=u.stepAt+u.stepDuration)p.moving=false;
       // Latch the actual outbound vector once per deployment. +Z is the
       // normalized model front; world X/Z correspond to grid x/y.
       // Do not derive elite launch heading from player/enemy or camera angle.
@@ -900,7 +904,13 @@ globalThis.CoriumThree=(()=>{
         &&(troop||!strike||u.strike.at<u.windup.at);
       const preparation=windup?{x:u.windup.tx,y:u.windup.ty}:null;
       const course=p.moving?{x:u.x,y:u.y}:null;
-      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course||u.order?.to;
+      // The previous attack order stays on the actor until the next command
+      // phase. After an attack → move, do not turn back on the first idle
+      // frame. A fresh strike, preparation or live cast still owns the aim.
+      const moveIndex=fieldElite&&current.phase==='action'&&u.order?.kind==='attack'
+        ?u.commands?.indexOf('move'):-1;
+      const movedLast=moveIndex>0&&u.actionIndex>=moveIndex&&u.commands.indexOf('attack')<moveIndex;
+      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course||(movedLast?null:u.order?.to);
       if(fieldElite&&!launch&&!e.reduced){
         p.field=true;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);

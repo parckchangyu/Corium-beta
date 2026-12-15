@@ -184,7 +184,7 @@ try:
             # Exercise both transitions on every real rig. The first attack
             # faces +Z, the step goes +X, and the next contact faces +Z again.
             crossing = page.evaluate("""()=>{
-              const at=state.elapsed+1,d=.375;
+              const at=Math.ceil(state.elapsed)+1.2,d=.30;
               const sample=t=>{state.elapsed=t;return paintFixture()};
               const snap=(u,at)=>({at,duration:u.rng===1?.31:.26,beat:0,result:'hit',
                 melee:u.rng===1,sx:u.x,sy:u.y,tx:u.x,ty:u.y+1});
@@ -199,18 +199,35 @@ try:
               read(at+d*.90);
               for(const u of state.captains)u.strike=snap(u,at+d);
               const last=read(at+d),settled=read(at+d+.18);
+              // The engine retains order.to after the final command. It
+              // must not turn an idle actor toward an earlier target.
+              const leave=at+1;
+              for(const u of state.captains){
+                u.stepAt=leave;u.locomotion.at=leave;
+                u.commands=['attack','move'];u.actionIndex=1;
+                u.order={kind:'attack',to:{x:u.sx,y:u.y+1}};
+                u.strike={...snap(u,leave),sx:u.sx,tx:u.sx};
+              }
+              read(leave);
+              const approach=read(leave+d*.90);
+              for(const u of state.captains)u.actionIndex=2;
+              const stop=read(leave+d),rest=read(leave+d+.4);
               for(const u of state.captains){
                 u.strike=null;u.stepAt=null;u.locomotion=null;u.sx=u.x;
+                u.commands=[];u.order=null;u.actionIndex=0;
               }
-              sample(at+1);
+              sample(leave+1);
               return first.map((a,i)=>{
                 const b=walk[i],c=last[i];
+                if(stop[i].name!=='idle'||rest[i].name!=='idle'||
+                   [approach[i],stop[i],rest[i]].some(r=>Math.abs(r.yaw-Math.PI/2)>1e-5))
+                  throw Error('Turn after arrival '+JSON.stringify([approach[i],stop[i],rest[i]]));
                 if(a.name!=='attack'||b.name!=='walk'||c.name!=='attack'||
                    Math.abs(a.yaw)>1e-5||Math.abs(b.yaw-Math.PI/2)>1e-5||Math.abs(c.yaw)>1e-5||
                    !(c.pivot>.34)||settled[i].pivot!==0||!b.pose||
                    JSON.stringify(b.pose)!==JSON.stringify(repeat[i].pose))
                   throw Error('Step transition '+JSON.stringify([a,b,repeat[i],c,settled[i]]));
-                return [a.id,a.yaw,b.yaw,c.yaw,c.pivot];
+                return [a.id,a.yaw,b.yaw,c.yaw,c.pivot,stop[i].yaw,rest[i].yaw];
               });
             }""")
             assert [r[0] for r in crossing] == group, crossing
