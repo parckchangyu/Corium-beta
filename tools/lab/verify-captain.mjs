@@ -185,7 +185,7 @@ function suite(){
   // Confirm the published ranges, including upgrades, preview, orders and impact.
   {
     const two=new Set(['U04','U10','U11','U13','U14','U15','U17',
-      'B11','B18','B19','A03','A10','A13','A14','A15','A17','A19','A20','M13']);
+      'B10','B11','B18','B19','A03','A10','A13','A14','A15','A17','A19','A20','M13']);
     const three=new Set(['U09','U12','B09','A09','A12','M12']);
     assert.equal(UNITS.length,80);
     setup('union');
