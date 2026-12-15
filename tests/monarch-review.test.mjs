@@ -37,6 +37,23 @@ function review(play=false){
  const speed=u=>FieldAbilities.stat(u,'spd');`);
  return run;
 }
+test('range calibration respects the holder range and never boosts adjacent hits',()=>{
+ const r=review(true);
+ const rows=r(`UNITS.filter(u=>u.personalPassives.includes('sight')).map(u=>{
+   const source=knight(u.id,1,4);
+   const damage=d=>FieldAbilities.impact(source,{side:1,hp:500,x:1+d,y:4},100);
+   return [u.id,u.rng,damage(1),damage(2),damage(3)];
+ })`);
+ for(const [id,range,adjacent,second,third] of rows){
+   const short=id==='U11';
+   assert.equal(range,short?2:3,id);
+   assert.equal(adjacent,100,id);
+   assert.equal(second,short?118:100,id);
+   assert.equal(third,short?100:118,id);
+ }
+ assert.ok(rows.some(([id])=>id==='U11'));
+});
+
 test('v1.400 review books expose 80 elites, 23 actives and 24 passives without admitting new recruits',()=>{
  const r=review();
  assert.equal(version,'1.400');

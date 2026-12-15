@@ -2,6 +2,7 @@ import {one} from './rules.mjs';
 
 // Use the same 3D field, models, royal marks and cues as the rest of the roster.
 export function demo(src){
+  src=one(src,"t==='sight'?5:", "t==='sight'?actor.x+Math.min(3,actor.rng):");
   src=one(src,"'damage burst dash","'standard breakthrough oath bell damage burst dash");
   src=one(src,"'sacrifice pursuit splash","'succession sacrifice pursuit splash");
   src=one(src,"'dash','evade','swap','evac'","'standard','breakthrough','oath','dash','evade','swap','evac'");
