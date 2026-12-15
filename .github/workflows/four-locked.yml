@@ -1,0 +1,171 @@
+name: CORIUM 1.426 LAB · 1M locked movement and range
+on:
+  push:
+    branches: [research/four-factions-v1426]
+    paths: ['.github/workflows/four-locked.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trials:
+    timeout-minutes: 240
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 19
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 35c494a8e9ddf168f8e8ad2545fd473c53a089d9
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Pin the 40-second simulation and verify parity on both types of match
+        run: |
+          echo "72a59d43020ef62413bd283c3d7135224fe2874d34fcb3992e2faeca737f08e8  tools/lab/sim.mjs" | sha256sum -c -
+          echo "b323b38d1a88a04a831eb753cc65286192fe99172334dd43117e9b609d45fa56  tools/lab/elite-observer.mjs" | sha256sum -c -
+          if [ "${{ matrix.shard }}" = 0 ]; then node tools/lab/four/run.mjs live check 12 0 1 check; fi
+      - name: Matched trials 1 of 5
+        env:
+          WORKER: ${{ matrix.shard }}
+        run: |
+          part=$((WORKER+0))
+          node tools/lab/four/run.mjs live validation 500000 "$part" 95 "$RUNNER_TEMP/rows0" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-0-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows0/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+          compression-level: 0
+      - name: Matched trials 2 of 5
+        env:
+          WORKER: ${{ matrix.shard }}
+        run: |
+          part=$((WORKER+19))
+          node tools/lab/four/run.mjs live validation 500000 "$part" 95 "$RUNNER_TEMP/rows1" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-1-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows1/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+          compression-level: 0
+      - name: Matched trials 3 of 5
+        env:
+          WORKER: ${{ matrix.shard }}
+        run: |
+          part=$((WORKER+38))
+          node tools/lab/four/run.mjs live validation 500000 "$part" 95 "$RUNNER_TEMP/rows2" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-2-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows2/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+          compression-level: 0
+      - name: Matched trials 4 of 5
+        env:
+          WORKER: ${{ matrix.shard }}
+        run: |
+          part=$((WORKER+57))
+          node tools/lab/four/run.mjs live validation 500000 "$part" 95 "$RUNNER_TEMP/rows3" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-3-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows3/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+          compression-level: 0
+      - name: Matched trials 5 of 5
+        env:
+          WORKER: ${{ matrix.shard }}
+        run: |
+          part=$((WORKER+76))
+          node tools/lab/four/run.mjs live validation 500000 "$part" 95 "$RUNNER_TEMP/rows4" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-4-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows4/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+          compression-level: 0
+  collect:
+    runs-on: ubuntu-24.04
+    needs: trials
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 35c494a8e9ddf168f8e8ad2545fd473c53a089d9
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Gather results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'lab-*' --dir "$RUNNER_TEMP/shards"
+          test "$(find "$RUNNER_TEMP/shards" -name 'manifest-*.json' | wc -l)" = 95
+          mkdir -p "$RUNNER_TEMP/report"
+          node tools/lab/four/summary.mjs live "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report/balance-1426.json" holdout 465120
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: balance-1426
+          path: ${{ runner.temp }}/report/
+          retention-days: 30
+          compression-level: 7
