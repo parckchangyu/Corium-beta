@@ -115,10 +115,21 @@ try:
    }""")
    page.locator("#sheetToken").click()
    page.wait_for_function("document.querySelector('#recruitOverlay')?.classList.contains('open')")
+   front=page.locator('#recruitOverlay .materialLine + .eliteStory')
+   expected_story=page.evaluate("id=>descriptionLines(EliteStories[id].join('\\n'))",uid)
+   assert expected_story and front.text_content()==expected_story,uid
+   facts=page.locator('#recruitOverlay .materialLine + .tokenFacts')
+   assert facts.count()==0
    if uid in ("A06","M01","B01","U02","B08","B13"):
     page.locator("#flipToken").click()
     reverse=page.locator(".tokenReverse")
     reverse.wait_for()
+    assert front.count()==0 and facts.locator('dt').all_text_contents()==['특징','약점','획득 경로'],uid
+    expected_facts=page.evaluate("""id=>{
+      const u=unitById(id);
+      return [u.specialty+' · '+descriptionLines(u.tactics),descriptionLines(u.weakness),RewardUI.routeLabel(u)];
+    }""",uid)
+    assert all(expected_facts) and facts.locator('dd').all_text_contents()==expected_facts,uid
     page.wait_for_function("document.querySelector('.tokenReverse img')?.naturalWidth>0")
     marks=reverse.locator(".skillMarks button")
     assert marks.count()==len(expected_skills)
@@ -133,6 +144,12 @@ try:
      mark=reverse.locator(f'[data-kind="{kind}"]').last
      name=mark.get_attribute("aria-label");mark.click()
      assert name in page.locator(".skillNote").inner_text()
+     assert facts.count()==0
+    mark.click()
+    assert facts.locator('dd').all_text_contents()==expected_facts
+    page.locator("#flipToken").click()
+    front.wait_for()
+    assert front.text_content()==expected_story and facts.count()==0
    page.evaluate("closeToken()")
    page.wait_for_function("!document.querySelector('#recruitOverlay').classList.contains('open')")
    page.locator("#sheetInfo").click()

@@ -9,6 +9,9 @@ export function movement(src){
   return one(src,key,key+"\n    if(cp.faction==='monarch')FieldAbilities.emit('acceptedStep',cp);");
 }
 export function abilities(src){
+  // U11 has a two-cell basic attack. Do not extend the bonus to the other holders at two cells.
+  src=one(src,"'3칸 이상 떨어진 적에게 피해가 18% 증가합니다',.18,(u,t)=>attackDistance(u,t)>=3",
+    "'3칸 이상 떨어진 적에게 피해가 18% 증가합니다. 린 메이전은 2칸에서 적용됩니다',.18,(u,t)=>u.id==='U11'?attackDistance(u,t)===2:attackDistance(u,t)>=3");
   src=one(src,"['evade','dash','swap']","['evade','dash','swap','breakthrough']");
   return one(src,"['burst','bomb','orbital','trap']","['burst','bomb','orbital','trap','bell']");
 }

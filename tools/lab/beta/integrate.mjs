@@ -17,11 +17,17 @@ export async function integrate(read,write,local){
     'const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([id,plan])=>[id,plan.start]));');
   });
   await update('v17/rewards',()=>local('season-rewards.js'));
+  // The archive, hand and supply reveal share inspectToken. A selected skill
+  // temporarily occupies the notes area on the reverse.
+  await update('v17/tactics',async s=>span(s,'    ${back&&!skill&&EliteStories[u.id]?', '    ${skill?`<div class="skillNote">',
+    await local('token-details.html')));
   await update('battle-v15',async s=>{
     // Read one immutable squad snapshot for all deployments. The LAB and
     // skill demo have no account and retain the original level-one roster.
     s=one(s,'function statsFor(id){let u=unitById(id);return {...u}}',`function statsFor(id,side=0){
-  return {...(state?.eliteStats?.[side]?.[id]??unitById(id))};
+  // Growth never changes range. Older duel snapshots may still carry pre-patch values.
+  const base=unitById(id);
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng};
 }
 `);
     s=one(s,'let u=statsFor(id);','let u=statsFor(id,side);');

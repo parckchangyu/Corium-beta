@@ -308,3 +308,31 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
 .followBoards .foe{color:#ffac98;background:#bb554455}
 .followBoards figcaption{font-size:.93em;word-break:keep-all;text-align:center}
 .followBoards figcaption b{display:block;margin-bottom:.25em;color:#eff7f6}
+
+/* Keep the identity and flip button steady as the notes change sides. */
+#recruitOverlay .artifactRead{width:min(43vw,440px);padding:4px 0 5px 5px}
+.artifactRead:has(.eliteStory,.tokenFacts){
+  max-height:84dvh;overflow-y:auto;overscroll-behavior:contain
+}
+.artifactRead :is(.eliteStory,.tokenFacts){
+  margin:clamp(10px,3dvh,18px) 0;min-height:6.5em;
+  color:#d1ded7;font-size:clamp(12px,1.45vw,16px);line-height:1.5;
+  word-break:keep-all;white-space:pre-line
+}
+.artifactRead .tokenFacts{
+  display:grid;grid-template-columns:max-content minmax(0,1fr);
+  align-content:start;gap:.45em 1em;line-height:1.4
+}
+.tokenFacts dt{color:var(--signal);font-weight:700}
+.tokenFacts dd{margin:0;text-wrap:balance}
+.tokenFacts b{font-weight:650;color:var(--snow)}
+@media(max-height:400px){
+  #recruitOverlay .artifactRead:has(.eliteStory,.tokenFacts) .sectionCode{display:block}
+  .artifactRead :is(.eliteStory,.tokenFacts){margin:6px 0;line-height:1.35;min-height:6.3em}
+  .artifactRead .artifactControls{margin-top:10px}
+}
+@media(max-height:355px){
+  #recruitOverlay .artifactRead:has(.eliteStory,.tokenFacts) .sectionCode{display:none}
+  .artifactRead :is(h2,.materialLine,.found){margin-block:4px}
+  .artifactRead .tokenFacts{gap:.3em .7em}
+}

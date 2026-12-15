@@ -182,6 +182,33 @@ function suite(){
     settleHits([{source:state.captains[2],target:u,steelwing:true,damage:u.curhp}]);
     assert.ok(!CaptainOrders.available(u)&&!CaptainOrders.available(state.captains[1]));assert.equal(state.winner,null);
   }
+  // Confirm the published ranges, including upgrades, preview, orders and impact.
+  {
+    const two=new Set(['U04','U10','U11','U13','U14','U15','U17',
+      'B10','B11','B18','B19','A03','A10','A13','A14','A15','A17','A19','A20','M13']);
+    const three=new Set(['U09','U12','B09','A09','A12','M12']);
+    assert.equal(UNITS.length,80);
+    setup('union');
+    Object.assign(state,{troops:[],mines:[],obstacles:[]});
+    state.environment.rocks=[];
+    for(const base of UNITS){
+      const id=base.id,range=three.has(id)?3:two.has(id)?2:1;
+      assert.equal(base.rng,range,id);
+      state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4}}];
+      const u=makeCaptain(id,0,3,3),target=makeCaptain('U01',1,3+range,3);
+      state.captains=[u,target];
+      assert.equal(u.hp,base.hp+10);
+      assert.equal(FieldAbilities.stat(u,'rng'),range,id);
+      const outside={x:4+range,y:3},cells=attackPreview(u).cells;
+      assert.ok(cells.some(p=>cellKey(p)===cellKey(target)),id);
+      assert.ok(!cells.some(p=>cellKey(p)===cellKey(outside)),id);
+      assert.equal(cells.some(p=>p.x===4&&p.y===4),range<3,id);
+      assert.ok(!planAttack(u,outside),id);
+      assert.equal(resolveTile(u,{to:outside}).result,'outside',id);
+      assert.ok(planAttack(u,target,target),id);
+      assert.equal(resolveTile(u).result,'hit',id);
+    }
+  }
   // Symmetric for both teams on all four sides, regardless of weapon range.
   for(const site of [0,1,2,3])for(const side of [0,1]){
     const roster=setup('union'),u=roster.find(c=>c.side===side),foe=1-side;
