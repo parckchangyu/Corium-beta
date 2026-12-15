@@ -1,5 +1,11 @@
 // Season 1 BETA values shared with the four-faction lab. HP ATK DEF% SPD MOV COST.
-// Ranges and personal abilities stay with their role-specific assignments.
+// Only basic attacks use these ranges. Keep skill targeting and attack animations independent.
+const basicRanges={
+  U09:3,U11:2,U12:3,U13:2,U15:2,
+  B09:3,B11:2,B12:1,B15:1,B16:1,B19:2,
+  A03:2,A09:3,A10:2,A12:3,A14:2,A16:1,A20:2,
+  M12:3
+};
 export const candidate={
   U01:[440,85,31,124,2,240], U02:[375,83,26,152,3,215],
   U03:[400,94,29,164,2,205],U04:[375,89,25,136,2,220],
@@ -40,6 +46,9 @@ export function tune(units,{mobile=true}={}){
   for(const u of units){
     if(seen.has(u.id))throw Error('Duplicate elite '+u.id);
     seen.add(u.id);
+    u.rng=basicRanges[u.id]??u.rng;
+    if(u.id==='U11')u.tactics='광산에서 두 칸 떨어진 자리를 먼저 잡고 접근하는 적을 노린다';
+    if(u.id==='B12')u.tactics='중장갑 적에게 바짝 붙어 코일 방전을 집중한다';
     if(u.faction==='monarch'){
       if(mobile&&mobileHP[u.id])u.hp=mobileHP[u.id];
       continue;
