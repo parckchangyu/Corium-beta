@@ -54,7 +54,13 @@ function inspectToken(id,acquisition=null,side=0){
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
     <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u,skill):tokenFront(u)}</div>
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
-    ${back&&!skill&&EliteStories[u.id]?`<p class="eliteStory">${EliteStories[u.id].map(line=>`<span>${line}</span>`).join('')}</p>`:''}
+    ${!back?`<p class="eliteStory">${descriptionLines(EliteStories[u.id].join('\n'))}</p>`:''}
+    ${back&&!skill?`<dl class="tokenFacts">
+      <dt>특징</dt><dd><b>${u.specialty}</b> · ${descriptionLines(u.tactics)}</dd>
+      <dt>약점</dt><dd>${descriptionLines(u.weakness)}</dd>
+      <dt>획득 경로</dt><dd>${descriptionLines(RewardUI.routeLabel(u))}</dd>
+    </dl>`:''}
+
     ${skill?`<div class="skillNote">${skill.startsWith('passive-')?passiveRows(u,skill.slice(8)):activeDescription(u,skill)}</div>`:''}
     ${seen?`<p class="found">${(seen.practice?'연습 · ':'')+(seen.duplicate?'조각 +'+seen.fragments:'신규 엘리트 확보')} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
