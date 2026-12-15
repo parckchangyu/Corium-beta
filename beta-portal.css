@@ -175,6 +175,30 @@ dialog.coriumPanel.authScreen::backdrop{background:#04121e;backdrop-filter:none}
 #coriumBoot video{object-fit:contain;background:#040e17}
 #coriumBoot:not(.waiting):has(video) .bootMark{animation-delay:.42s}
 
+/* One landscape row keeps each candidate's cost and attack range visible
+   before the player decides whether to replace the active preset. */
+dialog.squadPreview{
+  width:min(720px,92vw);max-width:calc(100vw - var(--padX) - var(--padR));max-height:91dvh;
+  margin:auto;padding:clamp(10px,3.5dvh,22px);color:var(--snow);font:500 clamp(12px,1.65vw,15px)/1.35 Pretendard,sans-serif;
+  background:linear-gradient(150deg,#142f3c,#081824);border:1px solid #66818b;border-radius:7px;overflow:auto;
+}
+.squadPreview::backdrop{background:#04121dcb;backdrop-filter:blur(4px)}
+.squadPreview :is(header,footer,.squadFigures){display:flex;align-items:center;gap:8px}
+.squadPreview header,.squadPreview .squadFigures{justify-content:space-between}
+.squadPreview header h2{margin:0;font-size:clamp(17px,2.5vw,23px)}
+.squadPreview header b,.squadPreview strong{color:var(--lime)}
+.squadPreview ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1vw,10px);margin:3dvh 0;padding:0;list-style:none}
+.squadPreview li{position:relative;display:flex;align-items:center;flex-direction:column;text-align:center;gap:3px;background:#7198a118;padding:0 0 6px}
+.squadPreview li img{width:100%;height:clamp(58px,22dvh,122px);object-fit:contain;background:#03121c6b}
+.squadPreview li b{margin-top:3px;word-break:keep-all;letter-spacing:-.04em}
+.squadPreview li span{position:absolute;left:0;top:0;padding:2px 5px;color:#16281b;background:var(--lime);font-size:11px;font-weight:750}
+.squadPreview li:first-child span{background:#f2cf8b}
+.squadPreview li small,.squadPreview .squadFigures{color:#c2d8dc;font-size:clamp(11px,1.5vw,14px)}
+.squadPreview footer{border-top:1px solid var(--hair);margin-top:3dvh;padding-top:3dvh}
+.squadPreview footer span{margin-right:auto}
+.squadPreview footer button{padding:5px 16px;min-height:40px;font-size:inherit}
+.squadPreview #cancelSquad{background:#163441;color:var(--snow);border:1px solid #567179}
+
 #left .orderMark{inset:auto 0 0;line-height:1.25;white-space:nowrap;text-align:center;padding:1px 0;background:#061924ea;color:#dbfaaf;font-size:10px}
 #modal.open.eliteDock .commandActions{gap:clamp(1px,.4vw,6px)}
 #modal.open.eliteDock .commandActions>button{white-space:nowrap;padding-inline:clamp(3px,.55vw,9px);min-height:44px}

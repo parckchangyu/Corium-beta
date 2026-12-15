@@ -791,8 +791,8 @@ const TerritosWorld = (() => {
     const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
     const e=tacticalView(terrain);
     e.plannedMoves=plannedMoveVisuals(current,showcase);
-    commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};
-    e.gridMode=!showcase&&(selectedTag||selection?.mode||(current.phase==="command"&&selection?.order?.kind==="guard"))?"targeting":"idle";
+    commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live&&selection.side===0?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};
+    e.gridMode=!showcase&&(selectedTag||commandVisualReport.rangeMode)?"targeting":"idle";
     e.mineOpacity=(selection?.mode||selectedTag)?0.38:popup==="carrier"?1:0.82;
     const g=globalThis.CoriumThree.begin(input,w,h,ratio,e,current,time,showcase,showcase?[]:shots);
     if(!g)return;

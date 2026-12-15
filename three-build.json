@@ -1,7 +1,7 @@
 {
-  "source": "2f686bcca38c6ad74cef4ef2f91774bf5554762a",
+  "source": "89f7d9ab800749823aa930907bcb696ab1fb3379",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.428",
+  "version": "1.438",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -211,7 +211,7 @@
     "scale": 0.86,
     "hitbox": "projected native hull"
   },
-  "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
+  "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed deposits with mirrored opening-axis work tiles, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
   "balanceRevision": "c59a6f2712de7e3fc47f1b09dad20ad8514000b591c300e80b5835012eea71a4",
   "art": "80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [

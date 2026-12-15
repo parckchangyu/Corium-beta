@@ -170,15 +170,15 @@ function storyBrief(zone){
   const m=missionNumber(stage);
   if(m===1)return regionBrief(zone);
   const tips={
-    none:['첫 수송대를 지키며 중앙 대형 광산으로 길을 여세요',
+    none:['중앙으로 확장할 때 엘리트로 수송대를 호위하세요',
       '중앙을 두고 교전할 때 캐리어를 비우지 마세요',
       '적 기지를 압박해 수비를 끌어내고 중앙을 차지하세요',
       '7라운드부터 6라운드마다 캐리어 기습에 대비하세요'],
-    rockfall:['첫 낙석 전에 우회로를 확보하세요',
+    rockfall:['첫 낙석 전에 수송대의 우회로를 지키세요',
       '낙석 직후 적이 노리는 열린 길을 경계하세요',
       '바위로 길이 좁아지면 수송대를 두 길로 나누세요',
       '9라운드부터 낙석 두 번마다 기습에 대비하세요'],
-    vein:['공명이 옮겨 가기 전에 다음 광산을 확인하세요',
+    vein:['공명이 옮겨 갈 때 수송대를 호위하세요',
       '공명 광산에 적이 몰리면 다른 광산을 확보하세요',
       '적이 공명을 따라올 때 빈 수송로를 노리세요',
       '10라운드부터 기습과 다음 공명 광산 선점에 대비하세요'],
@@ -235,6 +235,119 @@ function reportReward(r){
     (r.members.length?RewardUI.memberRows(r.members,state.teams[0]):'')+'</div>';
 }
 
+// The opening two cards are shuffled. Evaluate every possible pair, including
+// pairs without the captain. At most C(20,5) squads and no battle simulation.
+function recommendSquad(faction,owned,current,budget){
+  const available=FactionRegistry.roster(faction).filter(u=>owned.includes(u.id));
+  if(available.length<DECK_SIZE)return null;
+  const captain=available.find(u=>u.id===current[0]);
+  const pool=available.filter(u=>u!==captain),members=captain?[captain]:[];
+  let best=null;
+  function compare(a,b){
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]-b[i];
+    return 0;
+  }
+  function visit(start){
+    const remaining=DECK_SIZE-members.length;
+    if(remaining){
+      for(let i=start;i<=pool.length-remaining;i++){
+        members.push(pool[i]);
+        visit(i+1);
+        members.pop();
+      }
+      return;
+    }
+    const roles=new Set(members.map(u=>u.role)).size,ranges=new Set(members.map(u=>u.rng)).size;
+    const melee=members.filter(u=>u.rng===1).length,ranged=DECK_SIZE-melee;
+    let singles=0,pairs=0,total=0,cheapest=Infinity;
+    for(const [i,u] of members.entries()){
+      total+=u.cost;
+      if(u.cost<=budget)singles++;
+      for(let j=0;j<i;j++){
+        const price=u.cost+members[j].cost;
+        if(price<=budget)pairs++;
+        cheapest=Math.min(price,cheapest);
+      }
+    }
+    // Cover both engagement distances and as many roles as possible. Then
+    // prefer flexible opening hands, retaining current seats when tied.
+    const kept=members.filter(u=>current.includes(u.id)).length;
+    const rank=[Number(melee>0&&ranged>0),roles,ranges,Math.min(melee,ranged),
+      singles,pairs,-cheapest,kept,-total];
+    if(!best||compare(rank,best.rank)>0)
+      best={rank,ids:members.map(u=>u.id),roles,melee,ranged,cheapest};
+  }
+  visit(0);
+  if(!best)return null;
+  // Leave retained members in their original order, including the captain.
+  best.ids.sort((a,b)=>{
+    const position=id=>current.includes(id)?current.indexOf(id):DECK_SIZE;
+    return position(a)-position(b);
+  });
+  return best;
+}
+function previewSquad(){
+  const proposal=recommendSquad(prefFaction,usableRoster(prefFaction),deck,CFG.openingCorium);
+  if(!proposal)return rejectAction('편성할 수 있는 엘리트가 부족합니다');
+  const {ids,roles,melee,ranged,cheapest}=proposal;
+  const additions=ids.filter(id=>!deck.includes(id)).length;
+  const dialog=document.createElement('dialog');
+  dialog.className='squadPreview';
+  dialog.setAttribute('aria-labelledby','squadPreviewTitle');
+  const row=(id,i)=>{
+    const u=unitById(id);
+    const badge=i===0?'<span>캡틴</span>':!deck.includes(id)?'<span>추가</span>':'';
+    return `<li data-member="${id}"><img src="${PortraitArt.url(id)}" alt="">${badge}<b>${u.name}</b>
+      <small>${u.role} · 사거리 ${u.rng}</small><strong aria-label="출격 비용 ${u.cost} 코리움">◆${u.cost}</strong></li>`;
+  };
+  dialog.innerHTML=`<header><h2 id="squadPreviewTitle">자동 편성</h2><b>${FactionRegistry.get(prefFaction).n} · ${squadNames[activePreset-1]} 스쿼드</b></header>
+    <ol>${ids.map(row).join('')}</ol>
+    <div class="squadFigures"><span>병과 ${roles}종 · 근접 ${melee}명 · 원거리 ${ranged}명</span><span>2인 출격 최소 ◆${cheapest} · 시작 ◆${CFG.openingCorium}</span></div>
+    <footer><span>${additions?'새로 탑승할 엘리트 '+additions+'명':'현재 편성과 같습니다'}</span>
+      <button type="button" id="cancelSquad" autofocus>${additions?'취소':'닫기'}</button>
+      ${additions?'<button type="button" id="applySquad" class="primary">편성 적용</button>':''}</footer>`;
+  pane.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  const cancel=dialog.querySelector('#cancelSquad'),apply=dialog.querySelector('#applySquad');
+  cancel.onclick=()=>dialog.close();
+  const profile=profileData,key=prefFaction+'|'+activePreset,previous=deck.slice();
+  if(apply)apply.onclick=async()=>{
+    if(!dialog.open||apply.disabled)return;
+    if(profile!==profileData||key!==prefFaction+'|'+activePreset||!sameData(deck,previous)||
+      !ids.every(id=>usableRoster(prefFaction).includes(id))){
+      dialog.close();return rejectAction('편성이 변경됐습니다 다시 확인하세요');
+    }
+    cancel.disabled=apply.disabled=true;
+    dialog.oncancel=event=>event.preventDefault();
+    const stored=profile.presets[key];
+    deck=ids.slice();
+    let saved;
+    try{saved=await savePreset()}catch{saved=false}
+    // A stale save can reload the profile from another tab. Never overwrite
+    // the refreshed deck with our rollback or leave a locked modal on top.
+    if(profile!==profileData){
+      if(dialog.isConnected){
+        dialog.close();renderMenu(true);
+        rejectAction('편성이 변경됐습니다 다시 확인하세요');
+      }
+      return;
+    }
+    if(!saved){
+      if(stored)profile.presets[key]=stored;
+      else delete profile.presets[key];
+      if(key===prefFaction+'|'+activePreset&&sameData(deck,ids)){
+        deck=previous;profile.deck=previous.slice();
+      }
+    }
+    if(!dialog.isConnected)return;
+    dialog.close();renderMenu(true);
+    $('autoFill')?.focus({preventScroll:true});
+    if(saved){Feedback.enter(pane.querySelector('.boardedGrid'));uiSound('formation')}
+    else rejectAction('편성을 저장할 수 없습니다');
+  };
+  dialog.showModal();
+}
+
 function deckScreen(){
   const pool=UNITS.filter(u=>u.faction===prefFaction),owned=usableRoster(prefFaction);
   const captain=deck[0];
@@ -250,7 +363,7 @@ function deckScreen(){
   const seats=Array.from({length:DECK_SIZE},(_,i)=>deck[i]?tile(unitById(deck[i]),true):
     i===0?`<div class="vacantSeat vacantCaptain">${icon('crown')} 캡틴</div>`:'<div class="vacantSeat">빈 탑승석</div>');
   pane.innerHTML=`<div class="sectionCode">FORMATION &nbsp;/&nbsp; HANGAR</div><header class="pageHeading"><h2>스쿼드 편성</h2><span>${deck.length} / ${DECK_SIZE} 탑승</span></header>
-  <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>스쿼드</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-label="${squadNames[n-1]} 스쿼드" title="${squadNames[n-1]}" aria-pressed="${activePreset===n}">${squadCodes[n-1]}</button>`).join('')}<button id="autoFill">자동 편성</button></div>
+  <div class="factionTabs">${FactionRegistry.active().map(p=>[p.id,p]).map(([key,f])=>`<button aria-pressed="${key===prefFaction}" data-f="${key}">${f.n}</button>`).join('')}</div><div class="presetLine"><span>스쿼드</span>${[1,2,3].map(n=>`<button data-p="${n}" aria-label="${squadNames[n-1]} 스쿼드" title="${squadNames[n-1]}" aria-pressed="${activePreset===n}">${squadCodes[n-1]}</button>`).join('')}<button id="autoFill" aria-haspopup="dialog">자동 편성</button></div>
   ${Expedition.formationSummary()}<h3 class="subhead">탑승 엘리트 <small class="captainSeatNote">캡틴 · ${CaptainOrders.specials[prefFaction].name}</small></h3><div class="crewGrid boardedGrid">${seats.join('')}</div>
   <h3 class="subhead">대기 명단 <small>보유 ${owned.length} / ${FactionRegistry.get(prefFaction).elites.length}</small></h3><div class="crewGrid">${pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')}</div>`;
   pane.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>changeFaction(b.dataset.f));
@@ -265,7 +378,7 @@ function deckScreen(){
   pane.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickFighter(b.dataset.pick));
   pane.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{const scroll=pane.scrollTop;Expedition.openElite(b.dataset.unit,()=>{showMenu('deck');pane.scrollTop=scroll})});
   $('formationCollection').onclick=()=>Expedition.collectionFor(prefFaction);
-  $('autoFill').onclick=async()=>{const candidates=pool.filter(u=>owned.includes(u.id)).map(u=>u.id);deck=(candidates.includes(captain)?[captain,...candidates.filter(id=>id!==captain)]:candidates).slice(0,DECK_SIZE);const saved=await savePreset();renderMenu(true);if(saved){Feedback.enter(pane.querySelector('.boardedGrid'));uiSound('formation')}else rejectAction('편성을 저장할 수 없습니다')};
+  $('autoFill').onclick=previewSquad;
 }
 let lastSupplyOffset=0;
 function shopScreen(){
@@ -400,7 +513,7 @@ function showBattleReport(pane){
   const rows=[['확보한 코리움','earned'],['그중 중앙 광산','rich'],['사용한 코리움','spent'],['최종 코리움','ore'],['캐리어 체력','hull'],['출격 엘리트','deployed'],['전사','lost']];
   pane.dataset.outcome=report.tie?'draw':report.win?'win':'loss';
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
-  pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':state.rival?'AI 대전 · '+[...new Set(state.rival.picks.slice(0,FieldStudy.period(state.round)+1))].map(i=>FieldStudy.labels[i]).join(' → '):missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.rival?'<button class="primary" id="againAI">다시 대전</button>':!report.duel&&!report.win?'<button class="primary" id="retryStage">재도전</button>':''}${state.receipt?`<button id="editSquad">스쿼드 변경</button>${report.win&&!state.rival&&missionNumber(state.stageId)<5?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="${report.win||report.duel?'primary':'secondary'}" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
+  pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':state.rival?'AI 대전 · '+[...new Set(state.rival.picks.slice(0,FieldStudy.period(state.round)+1))].map(i=>FieldStudy.labels[i]).join(' → '):missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.rival?'<button class="primary" id="againAI">다시 대전</button>':!report.duel&&!report.win?'<button class="primary" id="retryStage">재도전</button>':''}${!report.duel?`<button id="editSquad">스쿼드 변경</button>${report.win&&!state.rival&&missionNumber(state.stageId)<5&&accessStage(state.stageId+1)?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="${report.win||report.duel?'primary':'secondary'}" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
     <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0">${state.receipt?reportReward(state.receipt):state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}
     <p class="reportNote">${descriptionLines(note)}</p><table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
     <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;

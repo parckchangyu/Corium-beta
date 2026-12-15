@@ -9,7 +9,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const SKILL_RESPONSE_SECONDS=3;
-const CFG={command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:300,command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+stage*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -57,7 +57,7 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,
     }
   }
   const strategies=Object.fromEntries(FactionRegistry.all().map(p=>[p.id,p.ai]));
-  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [300,300],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || (teams[1]==='monarch'?SQUAD_STARTERS.monarch.slice():FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id)),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
+  state={teams,strategies:JSON.parse(JSON.stringify(scenario.economy?.strategies||globalThis.CORIUM_RELEASE?.economy?.strategies||strategies)),formationDirty:true,lastPlunder:[null,null],deposits:[0,0],lostCargo:0,cooldowns:{},castQueue:[],skillSides:scenario.skillSides||[1],skillMetrics:{},skillCues:[],zones:[],wallCells:new Set(),passiveMetrics:{},passiveCues:[],factionBalance:JSON.parse(JSON.stringify(scenario.economy?.factions||globalThis.CORIUM_RELEASE?.economy?.factions||FactionRegistry.defaults())),engineVersion:globalThis.CORIUM_RELEASE?.engineVersion || '1.241',balanceVersion:globalThis.CORIUM_RELEASE?.balanceVersion || 'shipped',round:1,phase:'command',left:CFG.command,corium:scenario.openingFunds?.slice() || [CFG.openingCorium,CFG.openingCorium],captains:[],troops:[],mineWorkers:settings.mines.map(()=>0),deliveryCues:[],damageCues:new Map(),mines:settings.mines,obstacles:settings.obstacles,site:initialCarrierSites(scenario),spawns:[0,0],redeployRound:[{},{}],withdrawals:[{},{}],hand:[],library:deck.slice(),enemyLibrary:scenario.enemyDeck?.slice(0,DECK_SIZE) || (teams[1]==='monarch'?SQUAD_STARTERS.monarch.slice():FactionRegistry.roster(teams[1]).slice(0,DECK_SIZE).map(u=>u.id)),used:[],enemyHand:[],upgrades:[[0,0,0],[0,0,0]],mineSelection:[[],[]],ready:[false,false],carrierOrder:[null,null],time:0,elapsed:0,fallen:[],boarders:[],voyages:[null,null],hatchAt:[-10,-10],motionCues:[],economy:JSON.parse(JSON.stringify(scenario.economy||globalThis.CORIUM_RELEASE?.economy||defaultTrooperEconomy())),winner:null,events:[],killCount:0};
   state.strategies.monarch??={...strategies.monarch};
   state.factionBalance.monarch??={...FactionRegistry.get('monarch').balance};
   state.royalMarks=[];
@@ -73,7 +73,7 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,
   }
   const hull=state.economy.carrierHP??800;
   state.carrierMaxHP=hull;state.carrierHP=[hull,hull];state.hullHits=[null,null];state.hullImpacts=[[],[]];
-  state.mineFaces=mineWorkTiles(state.mines,stage);
+  state.mineFaces=mineWorkTiles(state.mines,stage,state.site[0]);
   state.environment=RegionEnvironment.create(stage,scenario.environmentSeed??Math.floor(Math.random()*4294967296),state.economy,state.obstacles);
   RegionEnvironment.begin();
   // Establish supply from a nearby small mine before spawning either crew.
@@ -109,9 +109,9 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,
   $('main').classList.add('hide');selection=null;drawer=false;hidePanels();cam=defaultBattleCamera();$('readyBtn').disabled=false;audio('deploy');updateHUD();}
 function makeStage(n){return seasonMap(n)}
 function shuffle(a,random=Math.random){for(let i=a.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}function draw(side){let hand=side===0?state.hand:state.enemyHand,lib=side===0?state.library:state.enemyLibrary;if(hand.length<3&&lib.length)hand.push(lib.shift())};
-// Fixed world directions, independent of the camera, carrier berth and player.
-// Each entry specifies the large mine's axis and the two small mine faces.
-function mineWorkTiles(mines,stageId){
+// Lock the two small work tiles to the opening axis once per match.
+// Reversing seats preserves the whole board. The center keeps its authored axis.
+function mineWorkTiles(mines,stageId,openingSite=0){
   const pattern=[
     'HNS','HNS','VEW','VNS','VNS',
     'VNS','VNS','VNS','VNS','VNS',
@@ -120,7 +120,8 @@ function mineWorkTiles(mines,stageId){
   ][stageId-1]||'HNS';
   const offsets={N:[0,-1],S:[0,1],W:[-1,0],E:[1,0]};
   return mines.map(([x,y],i)=>{
-    const dirs=i===0?(pattern[0]==='H'?'WE':'NS'):pattern[i];
+    const dirs=i===0?(pattern[0]==='H'?'WE':'NS'):
+      openingSite%2?(x<4?'W':'E'):(y<4?'N':'S');
     return [...dirs].map(d=>({x:x+offsets[d][0],y:y+offsets[d][1]}));
   });
 }
@@ -214,6 +215,9 @@ function spawnTrooper(side,foreman=false){
   if(living.length>=troopCapacity(side))return false;
   const berths=border(state.site[side]).filter(p=>valid(p.x,p.y));
   if(!berths.length)return false;
+  const smallFaces=state.mineFaces?.slice(1).flat()||[];
+  const approach=p=>Math.min(...smallFaces.map(face=>dist(p,face)));
+  if(approach(berths[0])>approach(berths.at(-1)))berths.reverse();
   const serial=state.spawns[side]++,tile=berths[serial%berths.length];
   const lanes=new Set(living.map(t=>t.lane));
   let lane=0;while(lanes.has(lane))lane++;
@@ -338,12 +342,19 @@ function recordCommand(cp,key){
   if(typeof Feedback!=='undefined')Feedback.order(cp,'queue',key);
 }
 function cancelCommand(cp,key){
+  const index=cp.commands?.indexOf(key)??-1;
   cp.commands=(cp.commands||[]).filter(k=>k!==key);
   if(typeof Feedback!=='undefined')Feedback.order(cp,'cancel',key);
   if(key==='move'){cp.route=[];cp.holdOrdered=false}
-  else if(key==='attack'||key==='guard')cp.order=null;
+  else if(key==='attack'||key==='guard'){
+    cp.order=null;cp.pursuitAim=null;cp.pursuitMark=null;
+  }
   else if(cp.skillTargets)delete cp.skillTargets[key];
-  if(state.phase==='command'&&key!=='withdraw')revalidateWithdrawal(cp);
+  if(state.phase!=='command'||index<0||key==='withdraw')return [];
+  const moved=key==='move'||key.startsWith('skill/')&&changesPlannedPosition(FieldAbilities.skillFor(cp,key.slice(6))?.effect);
+  const dropped=moved?reviewFollowingOrders(cp,index):[];
+  revalidateWithdrawal(cp);
+  return dropped;
 }
 function plannedOrigin(cp,key){
   let pos=cp;
@@ -353,7 +364,7 @@ function plannedOrigin(cp,key){
     if(k==='move')pos=cp.route.at(-1)||pos;
     else if(k.startsWith('skill/')){
       const target=cp.skillTargets?.[k],effect=FieldAbilities.skillFor(cp,k.slice(6))?.effect;
-      if(target&&(effect==='dash'||effect==='swap'))pos=target;
+      if(target&&changesPlannedPosition(effect))pos=target;
     }
   }
   return pos;
@@ -364,7 +375,7 @@ function planMove(cp,tile){
   if(!route)return false;
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'move');cp.route=route;cp.holdOrdered=!route.length;
-  if(cp.order)cp.order.expected=tilePosition(attackOrigin(cp));
+  reviewFollowingOrders(cp,cp.commands.indexOf('move')+1);
   revalidateWithdrawal(cp);
   return true;
 }
@@ -444,11 +455,46 @@ function planHullAttack(cp){
   cp.order={kind:'attack',structure:'carrier',side,to,site:state.site[side],expected:tilePosition(attackOrigin(cp))};
   return true;
 }
+function changesPlannedPosition(effect){
+  return effect==='dash'||effect==='swap'||effect==='breakthrough';
+}
+function canReserveAttack(cp,origin,to,rock){
+  return !inHomeBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&lineOfSight(origin,to,rock,null,cp);
+}
+function reviewFollowingOrders(cp,index){
+  // Replay only the suffix against its retained prefix. Each validator sees
+  // the position before its slot, never a later move or an already queued skill.
+  const dropped=[];
+  for(const key of cp.commands.splice(index)){
+    let legal=true;
+    if(key==='move'&&cp.route.length){
+      const route=movementRoutes(cp).get(cellKey(cp.route.at(-1)));
+      legal=!!route;
+      if(legal){cp.route=route;cp.holdOrdered=!route.length}
+    }else if(key.startsWith('skill/')){
+      legal=FieldAbilities.valid(cp.side,cp,cp.skillTargets[key],key.slice(6),true);
+    }else if(key==='attack'){
+      const order=cp.order,origin=attackOrigin(cp);
+      if(order.structure==='carrier'){
+        const aim=carrierAim(cp,order.side,origin);
+        legal=!!aim&&order.site===state.site[order.side];
+        if(legal)order.to=aim;
+      }else{
+        // Keep the original tile and occupant metadata, even on predictions.
+        legal=canReserveAttack(cp,origin,order.to,order.structure==='rock');
+      }
+      if(legal)order.expected=tilePosition(origin);
+    }
+    if(legal)cp.commands.push(key);
+    else{cancelCommand(cp,key);dropped.push(key)}
+  }
+  return dropped;
+}
 function planAttack(cp,tile,target=null){
   if(!canPlan(cp)||target&&(!targetAlive(target)||target.side===cp.side))return false;
   const to=tilePosition(target||tile),origin=attackOrigin(cp);
   const rock=!target&&RegionEnvironment.rockAt(to);
-  if(inHomeBerth(cp,origin)||!basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))||!lineOfSight(origin,to,!!rock,null,cp))return false;
+  if(!canReserveAttack(cp,origin,to,!!rock))return false;
   if(cp.order?.kind==='guard')cancelCommand(cp,'guard');
   recordCommand(cp,'attack');
   if(rock){
@@ -615,10 +661,10 @@ function orderEliteAI(cp,interdict=false,plan=null){
   for(const path of movementRoutes(cp,false).values()){
     const at=path.at(-1)||cp;
     const key=cellKey(at);
-    let score=-(mineDistance[key]<0?64:mineDistance[key])*.45-path.length*.08;
+    let score=-(mineDistance[key]<0?64:mineDistance[key])*(plan?.intercept?1.25:.45)-path.length*.08;
     if(intercept&&intercept[key]>=0)score-=Math.max(0,intercept[key]-1)*2;
     if(RegionEnvironment.inside(at))score-=cp.curhp<=state.environment.rules.damage?18:4;
-    if(allies.length && (cp.role==='수호'||cp.role==='지원'))score-=Math.min(...allies.map(t=>dist(t,at)))*.55;
+    if(!plan?.intercept && allies.length && (cp.role==='수호'||cp.role==='지원'))score-=Math.min(...allies.map(t=>dist(t,at)))*.55;
     if(cp.role==='수호'||cp.role==='지원'){
       const adjacent=partners.filter(u=>attackDistance(u.route.at(-1)||u,at)<=1);
       if(cp.role==='수호'&&adjacent.some(u=>u.role==='화력'||u.role==='지원'))score+=2.4;
@@ -2106,7 +2152,7 @@ function plannedUnitAt(x,y,tile){
   return globalThis.CoriumThree?.ghostHit?.(x,y,owners)||null;
 }
 function fieldBodyAt(x,y){
-  if(!selection?.mode){
+  if(!selection?.mode||selection.mode==='attack'){
     const posed=globalThis.CoriumThree?.bodyHit?.(c,state,x,y);
     if(posed)return posed;
   }
@@ -2347,6 +2393,30 @@ const StoryOrders=(()=>{
     setMineRoute(1,0,true);
     plan.central=true;
   }
+  // Mission 2 teaches escorting. React to a cluster at a public mine,
+  // never to a player's assignments, future destinations or queued orders.
+  function scoutConvoy(plan){
+    if(state.round<3||plan.mode==='bank'||plan.mode==='defend'||plan.mode==='raid')return;
+    const guards=state.captains.filter(u=>u.side===0&&u.live);
+    const crew=activeTroops(0),visible=crew.filter(t=>!baseImmune(t));
+    let best=1;
+    for(const {i,blocked} of plan.route){
+      if(blocked)continue;
+      const faces=state.mineFaces[i];
+      if(guards.some(u=>faces.some(p=>attackDistance(u,p)<=2)))continue;
+      const exposed=visible.filter(t=>faces.some(p=>attackDistance(t,p)<=1)).length;
+      if(exposed<=best)continue;
+      best=exposed;
+      plan.target=i;
+    }
+    if(best<2)return;
+    plan.mode='contest';
+    plan.pressure=true;
+    plan.intercept=true;
+    // After the opening, an exposed expansion can draw a second paid
+    // responder. No extra income, free deployment, or forced withdrawal.
+    if(!guards.length&&state.round>=5&&crew.length>=5)plan.profile.escorts=2;
+  }
   function orders(plan){
     const {mission}=plan.profile;
     if(!mission)return plan;
@@ -2355,9 +2425,15 @@ const StoryOrders=(()=>{
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
     }
     contestCenter(plan);
+    if(mission===2)scoutConvoy(plan);
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
-      if(state.round>=(mission===1?10:7)&&!state.captains.some(u=>u.side===0&&u.live))plan.mode='raid';
+      const raidAt=mission===1?10:7;
+      if(state.round>=raidAt&&!state.captains.some(u=>u.side===0&&u.live)){
+        plan.mode='raid';
+        // Allow a second paid sortie four rounds after raids unlock.
+        if(state.round>=raidAt+4)plan.profile.escorts=2;
+      }
       return plan;
     }
     const {expand}=schedule(mission);
