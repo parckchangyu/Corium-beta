@@ -1,6 +1,6 @@
 // Public expedition content. Only released seasons and factions enter the menu.
 const Expedition=(()=>{
-  const book={"season":1,"planet":"테리토스","title":"테리토스 원정","prologue":["코리움은 우주 곳곳에 묻혀 있다. 평생을 찾아다녀도 한 줌을 손에 넣기 어려울 만큼 드물고, 거래가 성사될 때마다 그 값이 치솟는다.","어느 날, 별들 사이로 거대한 에너지 파동이 번졌다. 네 세력은 같은 순간 그 파동이 시작된 행성을 발견했다.","테리토스. 한 행성의 코리움 추정 매장량이 억 단위에 이른 것은 관측 이래 처음이었다."],"factions":[{"id":"union","name":"연합군","slogan":"인류의 내일은 우리가 확보한다.","entries":[{"id":"s1-union-01","chapter":1,"label":"기원","keyword":"인류의 통합","title":"마지막 국경","paragraphs":["지구의 자원이 고갈되자\n광산 하나를 두고 여러 나라가 전쟁을 벌였다.","어느 광산은 한 달 사이 네 번이나 주인이 바뀌었다. 마지막으로 갱도에 들어간 부대가 찾아낸 건\n낡은 채굴 일지 한 권이었다.","마지막 광석을 실어 낸 날은 전쟁이 시작되기 석 달 전이었다.","오랜 전쟁 끝에 지구의 모든 나라가\n국경을 허물고 하나의 깃발 아래 섰다. 인류는 스스로를 연합군이라 불렀다."],"art":"art/union/01.webp","textSide":"left"},{"id":"s1-union-02","chapter":2,"label":"문명","keyword":"통합 군사 문명","title":"하나의 깃발","paragraphs":["통합사령부가 처음 내린 명령 가운데 하나는\n지구상의 모든 철도에 같은 폭의 선로를 깔라는 것이었다.","옛 국경마다 짐을 부려야 했던 화물열차가\n이제 대륙을 가로질러 궤도항까지 달렸다. 지구 곳곳에서 만든 부품들이\n궤도 조선소에 모여 한 척의 배가 됐다.","그렇게 건조한 함선 수천 척이\n자원을 찾아 태양계 너머로 떠났다."],"art":"art/union/02.webp","textSide":"left"},{"id":"s1-union-03","chapter":3,"label":"신념","keyword":"연대와 책임","title":"무너지지 않는 전선","paragraphs":["연합군의 교대 보고는 언제나 새로 도착한 부대가 올린다.","“이 시각부로 전선을 인계받았다.”","그 한마디가 오기 전까지는\n교대 시각이 아무리 지나도 먼저 자리를 뜨는 부대가 없다. 오늘 내가 버틴 자리에서\n내일은 전우가 버텨 줄 것을 알기 때문이다.","그러나 지구에서 멀리 떨어진 몇몇 행성에는\n끝내 교대 병력이 오지 않았다."],"art":"art/union/03.webp","textSide":"left"},{"id":"s1-union-04","chapter":4,"label":"출항","keyword":"자원 확보","title":"인류의 원정","paragraphs":["연합군은 해마다 새 광산을 열었다. 문을 닫는 광산은 그보다 많았다.","테리토스에서 온 파동을 분석한 결과가 통합사령부에 전달됐다. 단 하나의 행성에\n인류가 몇 세대에 걸쳐 쓸 코리움이 묻혀 있었다.","그날 밤 지구의 모든 궤도항에 같은 명령이 하달됐다.","“제1원정함대를 소집하라. 테리토스의 광맥을 확보하고 지구까지 수송로를 개통한다.”"],"art":"art/union/04.webp","textSide":"left"},{"id":"s1-union-05","chapter":5,"label":"도착","keyword":"테리토스","title":"제1원정함대","paragraphs":["테리토스의 밤을 지나던 함대 아래로 보랏빛 해안선이 드러났다. 날이 밝자 수평선 끝까지 이어진 광맥의 전모가 보였다.","제1원정함대는 만 어귀에 전진기지를 세웠다. 해안부두에 연합기가 오르고,\n첫 수송분을 실은 트루퍼들이 줄지어 돌아왔다.","그날 저녁 지구로 보낸 전황 보고에는 짧은 한 줄이 덧붙었다.","“미식별 비행체 다수, 해안부두로 접근 중.”"],"art":"art/union/05.webp","textSide":"right"},{"id":"s1-union-06","chapter":6,"label":"교전","keyword":"해안부두","title":"첫 번째 전선","paragraphs":["첫 수송선이 부두를 떠나던 순간,\n폭음과 함께 관제탑의 유리창이 일제히 터졌다.","부두 끝에서 교전이 시작됐다. 지휘망에 부상자 수가 올라오는 동안에도\n바다 위의 수송선은 좀처럼 속도를 내지 못했다.","전진기지에 남아 있던 마지막 예비대가 연기 속으로 사라졌다. 곧 잡음 사이로 익숙한 보고가 들렸다.","“이 시각부로 해안부두의 전선을 인계받았다.”"],"art":"art/union/06.webp","textSide":"left"}],"belief":"연대와 책임"},{"id":"black_comet","name":"블랙코멧","slogan":"빼앗을 수 있다면 네 것이다.","entries":[{"id":"s1-black_comet-01","chapter":1,"label":"기원","keyword":"버려진 원정대","title":"원정 종료","paragraphs":["연합군이 보낸 원정대는\n광맥이 마를 때마다 지구에 귀환을 요청했다. 며칠 뒤면 빈 수송선이 그들을 데리러 왔다.","어느 날부터인가 배가 오지 않았다. 남은 자원보다 귀환에 드는 비용이\n더 큰 행성부터 보급이 끊겼다.","마지막으로 수신한 전문은 두 단어였다.","“원정 종료.”","기지에는 아직 저녁 배식을 기다리는 줄이 길게 늘어서 있었다."],"art":"art/black_comet/01.webp","textSide":"left"},{"id":"s1-black_comet-02","chapter":2,"label":"문명","keyword":"무법과 개조","title":"고철 시장","paragraphs":["버려진 원정대들은 폐선 열 척을 뜯어 한 척을 띄웠다. 검은 매연을 길게 끌고 다니며 화물선을 털던 그 배들을\n사람들은 블랙코멧이라 불렀다.","해적선들이 선체를 맞대자 그 사이로 장터가 들어섰다. 배 한 척이 늘 때마다 골목도 하나씩 늘었다.","지금도 고철 시장에선 엔진을 고치는 집과\n사람 팔을 갈아 끼우는 집이 같은 부품 창고를 쓴다."],"art":"art/black_comet/02.webp","textSide":"left"},{"id":"s1-black_comet-03","chapter":3,"label":"신념","keyword":"약육강식","title":"왕좌 없는 자들","paragraphs":["블랙코멧의 배가 항구에 닿을 때쯤이면\n전리품은 벌써 몇 차례 주인이 바뀌어 있다.","남의 배에서 빼앗은 물건을\n제 배에서 빼앗겼다고 호소할 곳은 없다. 선장이라도 마찬가지다.","고철 시장에서는 어제까지 함대를 거느리던 자가\n빈 소매를 늘어뜨린 채 새 팔 값을 흥정하는 광경도 흔하다.","그자가 어제까지 쓰던 팔은 오늘 새 선장이 차고 다닌다."],"art":"art/black_comet/03.webp","textSide":"left"},{"id":"s1-black_comet-04","chapter":4,"label":"출항","keyword":"부의 독점","title":"우주에서 가장 비싼 돌","paragraphs":["고철 시장에서 코리움 한 줌이면 웬만한 함선 한 척을 샀다. 그런 돌이 억 단위로 묻힌 행성이 발견됐다.","테리토스의 좌표가 퍼진 날,\n시장에서 가장 먼저 동이 난 건 채굴기였다. 그다음은 채굴기를 빼앗긴 놈들이 사들인 고속정이었다.","서로의 목에 현상금을 걸었던 선장들이\n한자리에 모여 휴전을 선언했다.","기한은 테리토스에 닿을 때까지였다."],"art":"art/black_comet/04.webp","textSide":"left"},{"id":"s1-black_comet-05","chapter":5,"label":"도착","keyword":"테리토스","title":"보랏빛 황금","paragraphs":["해무가 걷히자 절벽을 따라 보랏빛 줄기가 드러났다. 갑판 위에서 누군가 휘파람을 불었다.","저 절벽 한 면이면 함대를 살 수 있었다. 고개를 돌리니 그런 절벽이\n해안을 따라 수백 개나 늘어서 있었다.","선장들이 차례로 공동 통신망을 끊었다.","마지막까지 남은 목소리가 웃으며 말했다.","“다들 계산은 끝났나 보군.”"],"art":"art/black_comet/05.webp","textSide":"left"},{"id":"s1-black_comet-06","chapter":6,"label":"교전","keyword":"해안부두","title":"사냥 개시","paragraphs":["첫 폭발에 갑판이 들썩였다. 난간 너머로 해안부두가 불타고 있었다.","열린 화물칸으로 트루퍼들이 캐 온 코리움이 쏟아졌다. 그 위로는 방금 빼앗아 온 상자들이 떨어졌다. 선창이 꽉 차자 선원들이 제 침상을 뜯어 바다에 던졌다.","두 번째 폭발이 선체를 뒤흔들었다. 갑판에서 다급한 고함이 터졌다.","“얼마나 더 실어?”","“배가 안 뜰 때까지!”"],"art":"art/black_comet/06.webp","textSide":"left"}],"belief":"약육강식"},{"id":"astra","name":"아스트라","slogan":"강이 닿는 곳까지 우리의 책임도 이어진다.","entries":[{"id":"s1-astra-01","chapter":1,"label":"기원","keyword":"최초의 공명","title":"강보다 먼저 온 소리","paragraphs":["강이 마을을 삼키기 반나절 전,\n흰 사슴들이 일제히 물가를 떠났다. 하류의 하늘은 맑았다.","아스트라의 선조들도 뿔 안쪽에서 낯선 울림을 느꼈다. 그들은 아이들을 업고 사슴을 따라 산으로 올랐다.","산 너머에서 둑이 터질 때 일어난 진동이\n나무뿌리를 타고 강물보다 먼저 마을에 닿은 것이다.","그들은 숲과 나누는 이 감각을 ‘공명’이라 불렀다."],"art":"art/astra/01.webp","textSide":"left"},{"id":"s1-astra-02","chapter":2,"label":"문명","keyword":"자연과의 공생","title":"다리를 기르는 사람들","paragraphs":["아스트라에서 다리를 놓으려면\n강 양쪽에 묘목을 한 그루씩 심는다.","나무에 물이 오르는 소리를 들으며 해마다 조금씩 가지를 휜다. 두 줄기가 강 한가운데서 맞닿는 날이면\n묘목을 심은 이들이 손주와 함께 강을 건넌다.","수액의 흐름을 바꾸고 나이테 사이에\n공기를 가두는 법을 익히기까지 수많은 다리가 자랐다.","마침내 나무 한 그루가 제 안에 숲을 품고\n별과 별 사이를 건넜다."],"art":"art/astra/02.webp","textSide":"left"},{"id":"s1-astra-03","chapter":3,"label":"신념","keyword":"공존과 보존","title":"하류의 의자","paragraphs":["광산을 열자는 청이 들어오면\n아스트라는 그 땅을 지나는 물에 잎을 띄운다.","잎이 거쳐 간 마을은 아무리 멀리 있어도\n회의에 대표를 보낼 수 있다. 마지막 마을의 대표가 도착하면 의자를 하나 더 놓는다.","그 자리에 앉은 이는 물속에 뿌리를 내린 나무와\n그 그늘에 알을 낳는 물고기를 대신해 말한다.","모든 마을이 찬성해도\n그가 고개를 저으면 광산은 열리지 않는다."],"art":"art/astra/03.webp","textSide":"left"},{"id":"s1-astra-04","chapter":4,"label":"출항","keyword":"자연자본의 수호","title":"숲의 경계","paragraphs":["별을 건너온 파동에 방주의 나이테가 울렸다. 테리토스의 광맥은 바다에서 시작해 대륙 깊숙이 뻗어 있었다.","코리움의 가치를 아는 이라면 누구든 그곳으로 향할 터였다. 채굴이 시작되기 전에 숲과 물길을 지키러 가자는 청이\n의회에 올랐다.","“테리토스에는 우리 마을이 하나도 없습니다.”","마지막 의자에 앉은 이가 자리에서 일어섰다.","“그럼 그곳에선 누가 이 의자를 놓아 줍니까?”","그날 방주가 떠났다."],"art":"art/astra/04.webp","textSide":"left"},{"id":"s1-astra-05","chapter":5,"label":"도착","keyword":"테리토스","title":"밀물","paragraphs":["테리토스의 해안에서 방주가 속도를 늦췄다. 수면 아래 보랏빛 광맥 사이로\n물고기 떼가 은빛 등을 뒤집었다.","강과 바다가 만나는 곳에 이르자\n열린 선창에서 고향의 잎 하나가 수면에 내려앉았다.","마침 밀물이었다.","잎은 바다를 등지고 광맥을 따라\n낯선 숲 안으로 천천히 거슬러 올라갔다.","방주의 해도 위에 그 잎이 지나간 길을 따라\n긴 선이 그어졌다."],"art":"art/astra/05.webp","textSide":"left"},{"id":"s1-astra-06","chapter":6,"label":"교전","keyword":"해안부두","title":"침묵하는 숲","paragraphs":["해안부두에서 시작된 채굴기의 진동이 강 상류까지 번졌다. 아스트라는 전 항로에 채굴 중단을 요구했다.","회신을 기다리던 사이,\n물가에 선 이들이 일제히 뿔을 감싸 쥐었다. 폭발음은 잠시 뒤에 들렸다.","공명이 끊겼다. 조금 전까지 뿌리 하나하나의 떨림이 느껴지던 숲이었다.","방주의 문이 열렸다. 물가에 내린 첫 대열이 포화 속으로 달려갔다.","“잎이 닿은 곳까지 지킨다.”"],"art":"art/astra/06.webp","textSide":"left"}],"belief":"공존과 보존"},{"id":"monarch","name":"모나크","slogan":"맹세는 기체보다 오래 남는다.","entries":[{"id":"s1-monarch-01","chapter":1,"label":"기원","keyword":"남겨진 자들","title":"주인 없는 왕국","paragraphs":["한때 이 별에는 기계를 만드는 이들이 살았다. 그들은 광석을 캐는 기계와 도시를 세우는 기계,\n왕의 말을 적는 기계와 성문을 지키는 기사를 만들었다.","어느 날 창조주들은 모두 별을 떠났다. 어디로 갔는지, 무엇을 찾아 떠났는지\n왕실 기록은 그날부터 비어 있다.","오랜 세월이 흘러 마지막 예비 기체가 성문에 섰다.","다음 교대 시각까지 하룻밤이 남아 있었다."],"art":"art/monarch/01.webp","textSide":"right"},{"id":"s1-monarch-02","chapter":2,"label":"문명","keyword":"기계 왕국의 탄생","title":"첫 번째 교대","paragraphs":["그날 밤 공방의 기계들은\n빈 궁전에서 청동 기둥을 뽑아 녹였다. 새벽종이 울리자 그들이 직접 만든 기사가 성문에 도착했다.","모나크의 달력은 그날을 왕국의 첫날로 삼는다.","기계들은 서로를 수리하고 새 기체를 설계했다. 수천 년에 걸쳐 창조주의 기술을 뛰어넘은 뒤에도\n옛 왕실의 법과 예법을 이어 갔다.","왕국의 첫 기사단은 창조주가 남긴 왕좌 앞에서\n모나크에 충성을 맹세했다."],"art":"art/monarch/02.webp","textSide":"left"},{"id":"s1-monarch-03","chapter":3,"label":"신념","keyword":"계승과 의무","title":"맹세의 주인","paragraphs":["새 기체에 선대의 기억을 옮기고 나면\n기록관은 아직 지키지 못한 맹세를 한 줄씩 읽는다.","“북문이 다시 열리는 날, 내가 그 길을 호위하겠다.”","기록관이 묻는다. “누가 한 맹세인가.”","“선대가 했습니다.”","그렇게 답하는 동안에는\n아무리 정교한 기체라도 제작 번호로 불린다.","“제가 했습니다.”","그제야 기록관은 선대의 이름으로 그를 부른다."],"art":"art/monarch/03.webp","textSide":"right"},{"id":"s1-monarch-04","chapter":4,"label":"출항","keyword":"동력원 확보","title":"왕국의 하루","paragraphs":["모나크의 왕도에서 서쪽 거리가 깨어나는 시각이면\n동쪽 공방의 손들이 일제히 멈춘다. 나사 하나를 반쯤 돌린 채로.","기사의 심장부터 성채의 용광로까지\n모든 동력은 코리움에서 나온다. 남은 양으로는 도시의 절반씩만 깨울 수 있었다.","테리토스의 매장량을 보고받은 왕실은 한 가지를 물었다.","“온 왕국이 한꺼번에 깨어 있을 수 있는 날이 며칠인가.”","답을 들은 왕실은 원정 기사단을 소집했다."],"art":"art/monarch/04.webp","textSide":"left"},{"id":"s1-monarch-05","chapter":5,"label":"도착","keyword":"테리토스","title":"은빛 왕관","paragraphs":["천공성채가 테리토스의 밤을 가로질렀다. 얕은 바다 밑으로 코리움 광맥이 수없이 갈라졌다가\n먼 해안에서 다시 하나로 모였다.","왕도에 도착을 알리자 서쪽 구역에서만 회신이 왔다. 동쪽은 아직 정지 중이었다.","기사단은 같은 전보를 한 통 더 남겼다. 동쪽 공방의 손들이 남은 반 바퀴를 돌릴 시각에 맞춰서였다.","“광맥 확인. 전 기사단이 지상으로 내려간다.”"],"art":"art/monarch/05.webp","textSide":"left"},{"id":"s1-monarch-06","chapter":6,"label":"교전","keyword":"해안부두","title":"왕국의 11분","paragraphs":["해안부두에서 교전이 시작되자\n천공성채가 기사단에 첫 손실을 보고했다.","기체 세 기와 코리움 한 상자.","검게 그을린 부두 끝에 상자가 보였다. 천공성채는 그 안에 든 코리움을 왕국의 시간으로 환산해\n전 기사단에 전송했다.","11분.","동쪽에서 손을 만드는 이와 서쪽에서 그 손을 달고 일하는 이가\n처음으로 악수를 나눌 수 있는 시간이었다.","은빛 기사들이 다시 포화 속으로 걸어 들어갔다."],"art":"art/monarch/06.webp","textSide":"left"}],"belief":"계승과 의무"}]},artRevision="1.422";
+  const book={"season":1,"planet":"테리토스","title":"테리토스 원정","prologue":["코리움은 우주 곳곳에 묻혀 있다. 평생을 찾아다녀도 한 줌을 손에 넣기 어려울 만큼 드물고, 거래가 성사될 때마다 그 값이 치솟는다.","어느 날, 별들 사이로 거대한 에너지 파동이 번졌다. 네 세력은 같은 순간 그 파동이 시작된 행성을 발견했다.","테리토스. 한 행성의 코리움 추정 매장량이 억 단위에 이른 것은 관측 이래 처음이었다."],"factions":[{"id":"union","name":"연합군","slogan":"인류의 내일은 우리가 확보한다.","entries":[{"id":"s1-union-01","chapter":1,"label":"기원","keyword":"인류의 통합","title":"마지막 국경","paragraphs":["지구의 자원이 고갈되자\n광산 하나를 두고 여러 나라가 전쟁을 벌였다.","어느 광산은 한 달 사이 네 번이나 주인이 바뀌었다. 마지막으로 갱도에 들어간 부대가 찾아낸 건\n낡은 채굴 일지 한 권이었다.","마지막 광석을 실어 낸 날은 전쟁이 시작되기 석 달 전이었다.","오랜 전쟁 끝에 지구의 모든 나라가\n국경을 허물고 하나의 깃발 아래 섰다. 인류는 스스로를 연합군이라 불렀다."],"art":"art/union/01.webp","textSide":"left"},{"id":"s1-union-02","chapter":2,"label":"문명","keyword":"통합 군사 문명","title":"하나의 깃발","paragraphs":["통합사령부가 처음 내린 명령 가운데 하나는\n지구상의 모든 철도에 같은 폭의 선로를 깔라는 것이었다.","옛 국경마다 짐을 부려야 했던 화물열차가\n이제 대륙을 가로질러 궤도항까지 달렸다. 지구 곳곳에서 만든 부품들이\n궤도 조선소에 모여 한 척의 배가 됐다.","그렇게 건조한 함선 수천 척이\n자원을 찾아 태양계 너머로 떠났다."],"art":"art/union/02.webp","textSide":"left"},{"id":"s1-union-03","chapter":3,"label":"신념","keyword":"연대와 책임","title":"무너지지 않는 전선","paragraphs":["연합군의 교대 보고는 언제나 새로 도착한 부대가 올린다.","“이 시각부로 전선을 인계받았다.”","그 한마디가 오기 전까지는\n교대 시각이 아무리 지나도 먼저 자리를 뜨는 부대가 없다. 오늘 내가 버틴 자리에서\n내일은 전우가 버텨 줄 것을 알기 때문이다.","그러나 지구에서 멀리 떨어진 몇몇 행성에는\n끝내 교대 병력이 오지 않았다."],"art":"art/union/03.webp","textSide":"left"},{"id":"s1-union-04","chapter":4,"label":"출항","keyword":"자원 확보","title":"인류의 원정","paragraphs":["연합군은 해마다 새 광산을 열었다. 문을 닫는 광산은 그보다 많았다.","테리토스에서 온 파동을 분석한 결과가 통합사령부에 전달됐다. 단 하나의 행성에\n인류가 몇 세대에 걸쳐 쓸 코리움이 묻혀 있었다.","그날 밤 지구의 모든 궤도항에 같은 명령이 하달됐다.","“제1원정함대를 소집하라. 테리토스의 광맥을 확보하고 지구까지 수송로를 개통한다.”"],"art":"art/union/04.webp","textSide":"left"},{"id":"s1-union-05","chapter":5,"label":"도착","keyword":"테리토스","title":"제1원정함대","paragraphs":["테리토스의 밤을 지나던 함대 아래로 보랏빛 해안선이 드러났다. 날이 밝자 수평선 끝까지 이어진 광맥의 전모가 보였다.","제1원정함대는 만 어귀에 전진기지를 세웠다. 해안부두에 연합기가 오르고,\n첫 수송분을 실은 트루퍼들이 줄지어 돌아왔다.","그날 저녁 지구로 보낸 전황 보고에는 짧은 한 줄이 덧붙었다.","“미식별 비행체 다수, 해안부두로 접근 중.”"],"art":"art/union/05.webp","textSide":"right"},{"id":"s1-union-06","chapter":6,"label":"교전","keyword":"해안부두","title":"첫 번째 전선","paragraphs":["첫 수송선이 부두를 떠나던 순간,\n폭음과 함께 관제탑의 유리창이 일제히 터졌다.","부두 끝에서 교전이 시작됐다. 지휘망에 부상자 수가 올라오는 동안에도\n바다 위의 수송선은 좀처럼 속도를 내지 못했다.","전진기지에 남아 있던 마지막 예비대가 연기 속으로 사라졌다. 곧 잡음 사이로 익숙한 보고가 들렸다.","“이 시각부로 해안부두의 전선을 인계받았다.”"],"art":"art/union/06.webp","textSide":"left"}],"belief":"연대와 책임"},{"id":"black_comet","name":"블랙코멧","slogan":"빼앗을 수 있다면 네 것이다.","entries":[{"id":"s1-black_comet-01","chapter":1,"label":"기원","keyword":"버려진 원정대","title":"원정 종료","paragraphs":["연합군이 보낸 원정대는\n광맥이 마를 때마다 지구에 귀환을 요청했다. 며칠 뒤면 빈 수송선이 그들을 데리러 왔다.","어느 날부터인가 배가 오지 않았다. 남은 자원보다 귀환에 드는 비용이\n더 큰 행성부터 보급이 끊겼다.","마지막으로 수신한 전문은 두 단어였다.","“원정 종료.”","기지에는 아직 저녁 배식을 기다리는 줄이 길게 늘어서 있었다."],"art":"art/black_comet/01.webp","textSide":"left"},{"id":"s1-black_comet-02","chapter":2,"label":"문명","keyword":"무법과 개조","title":"고철 시장","paragraphs":["버려진 원정대들은 폐선 열 척을 뜯어 한 척을 띄웠다. 검은 매연을 길게 끌고 다니며 화물선을 털던 그 배들을\n사람들은 블랙코멧이라 불렀다.","해적선들이 선체를 맞대자 그 사이로 장터가 들어섰다. 배 한 척이 늘 때마다 골목도 하나씩 늘었다.","지금도 고철 시장에선 엔진을 고치는 집과\n사람 팔을 갈아 끼우는 집이 같은 부품 창고를 쓴다."],"art":"art/black_comet/02.webp","textSide":"left"},{"id":"s1-black_comet-03","chapter":3,"label":"신념","keyword":"약육강식","title":"왕좌 없는 자들","paragraphs":["블랙코멧의 배가 항구에 닿을 때쯤이면\n전리품은 벌써 몇 차례 주인이 바뀌어 있다.","남의 배에서 빼앗은 물건을\n제 배에서 빼앗겼다고 호소할 곳은 없다. 선장이라도 마찬가지다.","고철 시장에서는 어제까지 함대를 거느리던 자가\n빈 소매를 늘어뜨린 채 새 팔 값을 흥정하는 광경도 흔하다.","그자가 어제까지 쓰던 팔은 오늘 새 선장이 차고 다닌다."],"art":"art/black_comet/03.webp","textSide":"left"},{"id":"s1-black_comet-04","chapter":4,"label":"출항","keyword":"부의 독점","title":"우주에서 가장 비싼 돌","paragraphs":["고철 시장에서 코리움 한 줌이면 웬만한 함선 한 척을 샀다. 그런 돌이 억 단위로 묻힌 행성이 발견됐다.","테리토스의 좌표가 퍼진 날,\n시장에서 가장 먼저 동이 난 건 채굴기였다. 그다음은 채굴기를 빼앗긴 놈들이 사들인 고속정이었다.","서로의 목에 현상금을 걸었던 선장들이\n한자리에 모여 휴전을 선언했다.","기한은 테리토스에 닿을 때까지였다."],"art":"art/black_comet/04.webp","textSide":"left"},{"id":"s1-black_comet-05","chapter":5,"label":"도착","keyword":"테리토스","title":"보랏빛 황금","paragraphs":["해무가 걷히자 절벽을 따라 보랏빛 줄기가 드러났다. 갑판 위에서 누군가 휘파람을 불었다.","저 절벽 한 면이면 함대를 살 수 있었다. 고개를 돌리니 그런 절벽이\n해안을 따라 수백 개나 늘어서 있었다.","선장들이 차례로 공동 통신망을 끊었다.","마지막까지 남은 목소리가 웃으며 말했다.","“다들 계산은 끝났나 보군.”"],"art":"art/black_comet/05.webp","textSide":"left"},{"id":"s1-black_comet-06","chapter":6,"label":"교전","keyword":"해안부두","title":"사냥 개시","paragraphs":["첫 폭발에 갑판이 들썩였다. 난간 너머로 해안부두가 불타고 있었다.","열린 화물칸으로 트루퍼들이 캐 온 코리움이 쏟아졌다. 그 위로는 방금 빼앗아 온 상자들이 떨어졌다. 선창이 꽉 차자 선원들이 제 침상을 뜯어 바다에 던졌다.","두 번째 폭발이 선체를 뒤흔들었다. 갑판에서 다급한 고함이 터졌다.","“얼마나 더 실어?”","“배가 안 뜰 때까지!”"],"art":"art/black_comet/06.webp","textSide":"left"}],"belief":"약육강식"},{"id":"astra","name":"아스트라","slogan":"강이 닿는 곳까지 우리의 책임도 이어진다.","entries":[{"id":"s1-astra-01","chapter":1,"label":"기원","keyword":"최초의 공명","title":"강보다 먼저 온 소리","paragraphs":["강이 마을을 삼키기 반나절 전,\n흰 사슴들이 일제히 물가를 떠났다. 하류의 하늘은 맑았다.","아스트라의 선조들도 뿔 안쪽에서 낯선 울림을 느꼈다. 그들은 아이들을 업고 사슴을 따라 산으로 올랐다.","산 너머에서 둑이 터질 때 일어난 진동이\n나무뿌리를 타고 강물보다 먼저 마을에 닿은 것이다.","그들은 숲과 나누는 이 감각을 ‘공명’이라 불렀다."],"art":"art/astra/01.webp","textSide":"left"},{"id":"s1-astra-02","chapter":2,"label":"문명","keyword":"자연과의 공생","title":"다리를 기르는 사람들","paragraphs":["아스트라에서 다리를 놓으려면\n강 양쪽에 묘목을 한 그루씩 심는다.","나무에 물이 오르는 소리를 들으며 해마다 조금씩 가지를 휜다. 두 줄기가 강 한가운데서 맞닿는 날이면\n묘목을 심은 이들이 손주와 함께 강을 건넌다.","수액의 흐름을 바꾸고 나이테 사이에\n공기를 가두는 법을 익히기까지 수많은 다리가 자랐다.","마침내 나무 한 그루가 제 안에 숲을 품고\n별과 별 사이를 건넜다."],"art":"art/astra/02.webp","textSide":"left"},{"id":"s1-astra-03","chapter":3,"label":"신념","keyword":"공존과 보존","title":"하류의 의자","paragraphs":["광산을 열자는 청이 들어오면\n아스트라는 그 땅을 지나는 물에 잎을 띄운다.","잎이 거쳐 간 마을은 아무리 멀리 있어도\n회의에 대표를 보낼 수 있다. 마지막 마을의 대표가 도착하면 의자를 하나 더 놓는다.","그 자리에 앉은 이는 물속에 뿌리를 내린 나무와\n그 그늘에 알을 낳는 물고기를 대신해 말한다.","모든 마을이 찬성해도\n그가 고개를 저으면 광산은 열리지 않는다."],"art":"art/astra/03.webp","textSide":"left"},{"id":"s1-astra-04","chapter":4,"label":"출항","keyword":"자연자본의 수호","title":"숲의 경계","paragraphs":["별을 건너온 파동에 방주의 나이테가 울렸다. 테리토스의 광맥은 바다에서 시작해 대륙 깊숙이 뻗어 있었다.","코리움의 가치를 아는 이라면 누구든 그곳으로 향할 터였다. 채굴이 시작되기 전에 숲과 물길을 지키러 가자는 청이\n의회에 올랐다.","“테리토스에는 우리 마을이 하나도 없습니다.”","마지막 의자에 앉은 이가 자리에서 일어섰다.","“그럼 그곳에선 누가 이 의자를 놓아 줍니까?”","그날 방주가 떠났다."],"art":"art/astra/04.webp","textSide":"left"},{"id":"s1-astra-05","chapter":5,"label":"도착","keyword":"테리토스","title":"밀물","paragraphs":["테리토스의 해안에서 방주가 속도를 늦췄다. 수면 아래 보랏빛 광맥 사이로\n물고기 떼가 은빛 등을 뒤집었다.","강과 바다가 만나는 곳에 이르자\n열린 선창에서 고향의 잎 하나가 수면에 내려앉았다.","마침 밀물이었다.","잎은 바다를 등지고 광맥을 따라\n낯선 숲 안으로 천천히 거슬러 올라갔다.","방주의 해도 위에 그 잎이 지나간 길을 따라\n긴 선이 그어졌다."],"art":"art/astra/05.webp","textSide":"left"},{"id":"s1-astra-06","chapter":6,"label":"교전","keyword":"해안부두","title":"침묵하는 숲","paragraphs":["해안부두에서 시작된 채굴기의 진동이 강 상류까지 번졌다. 아스트라는 전 항로에 채굴 중단을 요구했다.","회신을 기다리던 사이,\n물가에 선 이들이 일제히 뿔을 감싸 쥐었다. 폭발음은 잠시 뒤에 들렸다.","공명이 끊겼다. 조금 전까지 뿌리 하나하나의 떨림이 느껴지던 숲이었다.","방주의 문이 열렸다. 물가에 내린 첫 대열이 포화 속으로 달려갔다.","“잎이 닿은 곳까지 지킨다.”"],"art":"art/astra/06.webp","textSide":"left"}],"belief":"공존과 보존"},{"id":"monarch","name":"모나크","slogan":"맹세는 기체보다 오래 남는다.","entries":[{"id":"s1-monarch-01","chapter":1,"label":"기원","keyword":"남겨진 자들","title":"주인 없는 왕국","paragraphs":["한때 이 별에는 기계를 만드는 이들이 살았다. 그들은 광석을 캐는 기계와 도시를 세우는 기계,\n왕의 말을 적는 기계와 성문을 지키는 기사를 만들었다.","어느 날 창조주들은 모두 별을 떠났다. 어디로 갔는지, 무엇을 찾아 떠났는지\n왕실 기록은 그날부터 비어 있다.","오랜 세월이 흘러 마지막 예비 기체가 성문에 섰다.","다음 교대 시각까지 하룻밤이 남아 있었다."],"art":"art/monarch/01.webp","textSide":"right"},{"id":"s1-monarch-02","chapter":2,"label":"문명","keyword":"기계 왕국의 탄생","title":"첫 번째 교대","paragraphs":["그날 밤 공방의 기계들은\n빈 궁전에서 청동 기둥을 뽑아 녹였다. 새벽종이 울리자 그들이 직접 만든 기사가 성문에 도착했다.","모나크의 달력은 그날을 왕국의 첫날로 삼는다.","기계들은 서로를 수리하고 새 기체를 설계했다. 수천 년에 걸쳐 창조주의 기술을 뛰어넘은 뒤에도\n옛 왕실의 법과 예법을 이어 갔다.","왕국의 첫 기사단은 창조주가 남긴 왕좌 앞에서\n모나크에 충성을 맹세했다."],"art":"art/monarch/02.webp","textSide":"left"},{"id":"s1-monarch-03","chapter":3,"label":"신념","keyword":"계승과 의무","title":"맹세의 주인","paragraphs":["새 기체에 선대의 기억을 옮기고 나면\n기록관은 아직 지키지 못한 맹세를 한 줄씩 읽는다.","“북문이 다시 열리는 날, 내가 그 길을 호위하겠다.”","기록관이 묻는다. “누가 한 맹세인가.”","“선대가 했습니다.”","그렇게 답하는 동안에는\n아무리 정교한 기체라도 제작 번호로 불린다.","“제가 했습니다.”","그제야 기록관은 선대의 이름으로 그를 부른다."],"art":"art/monarch/03.webp","textSide":"right"},{"id":"s1-monarch-04","chapter":4,"label":"출항","keyword":"동력원 확보","title":"왕국의 하루","paragraphs":["모나크의 왕도에서 서쪽 거리가 깨어나는 시각이면\n동쪽 공방의 손들이 일제히 멈춘다. 나사 하나를 반쯤 돌린 채로.","기사의 심장부터 성채의 용광로까지\n모든 동력은 코리움에서 나온다. 남은 양으로는 도시의 절반씩만 깨울 수 있었다.","테리토스의 매장량을 보고받은 왕실은 한 가지를 물었다.","“온 왕국이 한꺼번에 깨어 있을 수 있는 날이 며칠인가.”","답을 들은 왕실은 원정 기사단을 소집했다."],"art":"art/monarch/04.webp","textSide":"left"},{"id":"s1-monarch-05","chapter":5,"label":"도착","keyword":"테리토스","title":"은빛 왕관","paragraphs":["천공성채가 테리토스의 밤을 가로질렀다. 얕은 바다 밑으로 코리움 광맥이 수없이 갈라졌다가\n먼 해안에서 다시 하나로 모였다.","왕도에 도착을 알리자 서쪽 구역에서만 회신이 왔다. 동쪽은 아직 정지 중이었다.","기사단은 같은 전보를 한 통 더 남겼다. 동쪽 공방의 손들이 남은 반 바퀴를 돌릴 시각에 맞춰서였다.","“광맥 확인. 전 기사단이 지상으로 내려간다.”"],"art":"art/monarch/05.webp","textSide":"left"},{"id":"s1-monarch-06","chapter":6,"label":"교전","keyword":"해안부두","title":"왕국의 11분","paragraphs":["해안부두에서 교전이 시작되자\n천공성채가 기사단에 첫 손실을 보고했다.","기체 세 기와 코리움 한 상자.","검게 그을린 부두 끝에 상자가 보였다. 천공성채는 그 안에 든 코리움을 왕국의 시간으로 환산해\n전 기사단에 전송했다.","11분.","동쪽에서 손을 만드는 이와 서쪽에서 그 손을 달고 일하는 이가\n처음으로 악수를 나눌 수 있는 시간이었다.","은빛 기사들이 다시 포화 속으로 걸어 들어갔다."],"art":"art/monarch/06.webp","textSide":"left"}],"belief":"계승과 의무"}]},artRevision="1.423";
 // Runs inside Expedition. Use the roster's own crest, keep the collection
 // mounted behind the dialog and return focus without resetting its filters.
 function readFaction(id){
@@ -43,7 +43,7 @@ function readFaction(id){
         row.className='hqSentence';
         for(const phrase of sentence.split('\n')){
           const run=document.createElement('span');
-          run.textContent=phrase;
+          run.textContent=descriptionLines(phrase);
           if(row.childNodes.length)row.append(' ');
           row.append(run);
         }
@@ -79,7 +79,7 @@ function readFaction(id){
 
 
   const seasons=[{id:'s1',title:'FIRST CONTACT',subtitle:'테리토스 원정',planet:'테리토스',released:true,
-    prologue:book.prologue.join('</p><p>'),
+    prologue:book.prologue.map(descriptionLines).join('</p><p>'),
     chapters:SECTORS.map((zone,i)=>({id:'chapter-'+(i+1),title:zone.name,zone,missions:zone.stages.map((name,j)=>({id:1+j+SECTORS.slice(0,i).reduce((sum,prior)=>sum+prior.stages.length,0),name}))})),
     get relatedFactions(){return reviewFactions().filter(f=>!f.season||f.season===this.id).map(f=>f.id)},get relatedElites(){return this.relatedFactions.map(id=>FactionRegistry.get(id).elites[0])},
     epilogue:null,timeline:['네 세력의 테리토스 동시 발견','원정 함대 출항','테리토스 도착','해안부두 첫 교전']}];
@@ -193,7 +193,7 @@ function readFaction(id){
     const reset=$('resetGrowth');
     reset.hidden=g.level===1||!profileData.owned[u.faction].includes(u.id);
     reset.onclick=()=>{
-      if(!confirm(u.name+' 레벨을 1로 초기화할까요?\n사용한 전용 조각 '+g.invested+'개를 모두 돌려받습니다.'+(g.promoted?' 승급 외형은 유지됩니다.':'')))return;
+      if(!confirm(u.name+' 레벨을 1로 초기화할까요?\n사용한 전용 조각 '+g.invested+'개를 모두 돌려받습니다'+(g.promoted?'\n승급 외형은 유지됩니다':'')))return;
       apply('reset');
     };
   }
@@ -210,19 +210,17 @@ function readFaction(id){
 <div class="eliteModelStage" data-model-stage><div class="eliteModelFallback" data-model-status role="status">모델 불러오는 중</div></div>
 </section>
 <article class="eliteDossierRead">
-<header class="eliteDossierHeader"><div class="eliteNameBlock"><div class="eliteFactionLine">${f.n} · ${u.role}</div><div class="eliteTitleLine"><small class="sectionCode eliteUnitCode" ${g.promoted?'data-promoted aria-label="'+u.id+' 승급"':''}>${u.id}</small><h2>${u.name}</h2><span class="eliteOwnership ${owned(u)?'owned':'locked'}" role="img" aria-label="${owned(u)?'보유':'미보유'}" title="${owned(u)?'보유':'미보유'}">${icon(owned(u)?'check':'lock')}</span></div><div class="eliteHeaderNumbers"><span>소환 <b class="eliteCorium">◆ ${u.cost}</b></span><span>레벨 <b id="eliteLevel">${g.level}<small>/${g.maxLevel}</small></b>${growthButton(u,g)}</span></div></div><figure class="eliteTokenDisplay"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(EliteGrowth.stats(u,g))}</button></figure></header>
+<header class="eliteDossierHeader"><div class="eliteNameBlock"><div class="eliteFactionLine">${f.n} · ${u.role}</div><div class="eliteTitleLine"><small class="sectionCode eliteUnitCode" ${g.promoted?'data-promoted aria-label="'+u.id+' 승급"':''}>${u.id}</small><h2>${u.name}</h2><span class="eliteOwnership ${owned(u)?'owned':'locked'}" role="img" aria-label="${owned(u)?'보유':'미보유'}" title="${owned(u)?'보유':'미보유'}">${icon(owned(u)?'check':'lock')}</span><button type="button" id="sheetInfo" aria-haspopup="dialog" aria-label="${u.name} 정보" title="정보">${icon('info')}</button></div><div class="eliteHeaderNumbers"><span>소환 <b class="eliteCorium">◆ ${u.cost}</b></span><span>레벨 <b id="eliteLevel">${g.level}<small>/${g.maxLevel}</small></b>${growthButton(u,g)}</span></div></div><figure class="eliteTokenDisplay"><button id="sheetToken" class="sheetToken" aria-label="${u.name} 토큰 열기">${tokenFront(EliteGrowth.stats(u,g))}</button></figure></header>
 <div class="fragmentRead eliteDossierProgress"><div><span>조각 경험치</span><b>${fragmentText(g)}</b></div><div class="fragmentTrack" aria-hidden="true"><i style="width:${fragmentWidth(g)}%"></i></div></div>
 <dl class="eliteQuickStats" aria-label="기본 능력치와 성장 증가량" aria-live="polite">${growthStats(u,g)}</dl>
 <section class="eliteSkillSection" aria-label="보유 스킬"><h3>보유 스킬 <small id="eliteSkillCount"></small></h3><div class="skillLinks" id="eliteSkillLinks"></div></section>
-<div class="eliteDossierActions expActions">
-<button type="button" id="sheetInfo" aria-haspopup="dialog">${icon('info')}정보</button></div>
 
-<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><p class="unitRecord unitStory">${EliteStories[u.id]?.map(line=>/[.!?…]$/.test(line)?line:line+'.').join(' ')||f.lore}</p>
+<dialog class="eliteInfoDialog" id="eliteInfoDialog" aria-labelledby="eliteInfoTitle"><header><div><small class="sectionCode">${u.id}</small><h3 id="eliteInfoTitle">${u.name} · 정보</h3></div><button type="button" id="eliteInfoClose" aria-label="정보 닫기">${icon('cancel')}</button></header><p class="unitRecord unitStory">${descriptionLines(EliteStories[u.id]?.join('\n')||f.lore)}</p>
 <section class="eliteFieldNotes">
-  <p class="unitRecord"><span class="recordLabel">유닛 특징</span><span><b>${u.role} · ${u.specialty}</b>${u.tactics}</span></p>
-  <p class="unitRecord"><span class="recordLabel">유닛 약점</span><span>${u.weakness}</span></p>
+  <p class="unitRecord"><span class="recordLabel">유닛 특징</span><span><b>${u.role} · ${u.specialty}</b>${descriptionLines(u.tactics)}</span></p>
+  <p class="unitRecord"><span class="recordLabel">유닛 약점</span><span>${descriptionLines(u.weakness)}</span></p>
 </section>
-<p class="unitRecord supplyRoute"><span class="recordLabel">획득 경로</span><span>${RewardUI.routeLabel(u)}</span></p>
+<p class="unitRecord supplyRoute"><span class="recordLabel">획득 경로</span><span>${descriptionLines(RewardUI.routeLabel(u))}</span></p>
 <button type="button" id="resetGrowth" hidden>레벨 초기화</button>
 
 </dialog>
@@ -252,8 +250,8 @@ function readFaction(id){
       <header class="houseHero">
         ${crest(current.id)}
         <div class="houseLore"><h2>${current.n}<small>${house.title}</small></h2>
-          <p>${file.slogan}</p>
-          <div class="briefingLine"><strong>${file.belief}</strong><span class="readPrompt">세력 기록 ›</span><button type="button" class="readFaction" aria-label="${current.n} 세력 기록 열기" aria-haspopup="dialog"></button></div>
+          <p>${descriptionLines(file.slogan)}</p>
+          <div class="briefingLine"><strong>${descriptionLines(file.belief)}</strong><span class="readPrompt">세력 기록 ›</span><button type="button" class="readFaction" aria-label="${current.n} 세력 기록 열기" aria-haspopup="dialog"></button></div>
         </div>
         <img class="houseShip" src="./assets/three/carriers/banner-${current.id}.webp?v=1413" alt="${current.n} 캐리어">
       </header>
@@ -331,7 +329,7 @@ function readFaction(id){
         ['이동 후 공격','이동을 먼저 정하면 도착할 칸에서 공격합니다. 이동 잔상을 눌러 다음 명령을 추가할 수 있습니다.'],
         ['공격 후 이동','공격을 먼저 정하면 지금 있는 칸에서 연속 타격을 마친 뒤 이동합니다.'],
         ['확인과 취소','버튼의 작은 숫자는 실행 순서입니다. 예약한 명령을 다시 누르면 취소됩니다. 왼쪽 초상의 체크는 명령이 있다는 뜻입니다.']],
-        '기지에서는 공격할 수 없습니다. 기지 밖으로 이동을 먼저 예약한 뒤 공격할 칸을 고르세요.'],
+        '아군 기지에서는 공격할 수 없습니다. 기지 밖으로 이동을 먼저 예약한 뒤 공격할 칸을 고르세요.'],
       ['이동','어디까지 이동할 수 있나요?',[
         ['경로 지정','이동을 누른 뒤 표시된 칸을 고르세요. 이동력만큼 상하좌우로 움직입니다.'],
         ['통과 제한','광산, 장애물, 적 엘리트가 있는 칸은 통과할 수 없습니다.'],
@@ -346,20 +344,28 @@ function readFaction(id){
         ['공격 지정','공격을 누르고 적이 있는 칸이나 빈칸을 고르세요. 기본 공격은 지정한 칸을 노립니다.'],
         ['사거리','사거리 1은 주변 8칸, 2는 대각선을 포함해 두 칸까지입니다. 3 이상은 상하좌우 직선으로만 공격합니다.'],
         ['시야','장애물이나 다른 엘리트가 사이에 있으면 공격이 막힙니다. 아군 엘리트도 시야를 가리지만 트루퍼는 가리지 않습니다.']],
-        '적이 앞으로 나올 것 같다면 지금 비어 있는 도착 칸을 지정해 예측 치명타를 노리세요.'],
+        '적이 앞으로 나올 것 같다면 빈칸을 미리 지정해 적중을 노리세요. 적 엘리트가 그 칸에 들어오면 예측 치명타가 터집니다'],
       ['연속 타격','공격 아이콘의 숫자는 무엇인가요?',[
         ['공격 횟수','속도를 10으로 나눈 뒤 반올림한 횟수만큼 타격합니다. 공격력을 횟수로 나눈 값이 한 번의 기본 위력입니다.'],
-        ['전투 표시','공격한 쪽 초상 옆에 판정과 준 피해가 뜹니다. 받은 피해는 빨간색 −, 회복은 초록색 +로 표시됩니다.'],
+        ['전투 표시','초상 오른쪽 위에는 스킬과 상태 아이콘이 뜹니다. 아래에는 시전자의 스킬명이나 대상의 실제 체력 변화가 뜹니다. 받은 피해는 ‘타격 −5’, 회복은 ‘회복 +5’처럼 표시합니다. 트루퍼는 표시를 생략합니다'],
         ['남은 타격','액션 중 공격 아이콘에 남은 횟수가 표시됩니다. 한 번 타격할 때마다 숫자가 줄어들고 공격이 끝나면 사라집니다.'],
-        ['피해 계산','타격할 때마다 사거리, 시야와 적의 위치를 확인합니다. 적중 판정 후 방어력과 보호 효과를 적용합니다.']],
+        ['피해 계산','타격할 때마다 사거리, 시야와 적의 위치를 확인합니다. 타격 판정 후 방어력과 보호 효과를 적용합니다.']],
         '공격력 100, 속도 50이면 5회 공격합니다. 한 번의 기본 위력은 20입니다.'],
       ['타격 판정','같은 공격인데 피해가 왜 다른가요?',[
-        ['일반 적중','적이 있던 칸에 타격 순간에도 적이 있습니다. 빈칸으로 들어온 트루퍼도 일반 적중입니다.',pct('hit')],
-        ['예측 치명타','지정한 빈칸에 타격 순간 적 엘리트가 들어옵니다. 피해량 앞에 ‘적중’이 뜹니다.',pct('predicted')],
-        ['스침','지정한 칸이 비고 원래 적이 상하좌우 한 칸 옆에 있습니다. 그 위치까지 사거리와 시야가 닿아야 합니다.',pct('graze')],
-        ['완전 회피','표적이 두 칸 이상 벗어나거나 사거리 밖으로 빠집니다. 대각선 한 칸은 가로와 세로를 더해 두 칸으로 셉니다.',pct('evade')],
-        ['빗나감·차단','예상한 빈칸에 적이 오지 않거나 장애물이나 다른 엘리트가 공격 경로를 가립니다.','0%']],
-        '한 타격의 기본 위력이 20이면 방어력을 적용하기 전 일반 적중은 20, 예측 치명타는 40, 스침은 10입니다.'],
+        ['타격','적이 있던 칸에 타격 순간에도 적이 있습니다. 빈칸으로 들어온 트루퍼에게도 같은 위력을 적용합니다',pct('hit')],
+        ['적중','미리 노린 빈칸에 적 엘리트가 들어오면 예측 치명타가 터집니다',pct('predicted')],
+        ['스침','지정한 칸이 비고 원래 적이 그 칸의 상하좌우 한 칸 옆에 있습니다. 적에게 사거리와 시야가 닿아야 합니다',pct('graze')],
+        ['회피','원래 적이 사거리 안에 있지만 지정한 칸에서 가로와 세로를 합쳐 두 칸 이상 벗어났습니다. 대각선 한 칸도 두 칸으로 셉니다',pct('evade')],
+        ['차단','장애물이나 다른 엘리트가 공격 경로를 가립니다. 아군 엘리트도 경로를 막을 수 있습니다','0%'],
+        ['불발','적이 사거리 밖으로 빠지거나 노린 빈칸에 적이 오지 않았습니다. 공격이 끝나고 남은 타격도 사라집니다','0%']],
+        '한 번의 기본 위력이 20이면 방어 효과를 적용하기 전 타격은 20, 적중은 40, 스침은 10입니다'],
+      ['이동기 활용','스침이나 회피가 뜨면 어떻게 따라붙나요?',[
+        ['남은 타격','공격 아이콘의 숫자를 확인하세요. 스침이나 회피가 뜬 뒤 타격이 남아 있다면 공격자의 이동기를 직접 사용하세요'],
+        ['도착 위치','이동을 마친 내 유닛의 바로 위, 아래, 왼쪽, 오른쪽 중 한 칸에 원래 노린 적이 있어야 합니다'],
+        ['원거리 유닛','원거리 유닛도 같은 조건을 따릅니다. 대각선 한 칸이나 직선 두 칸으로는 따라붙을 수 없습니다'],
+        ['다음 타격','원래 적이 있는 칸을 향해 다음 공격부터 타격으로 이어집니다. 이미 사용한 횟수는 돌아오지 않습니다'],
+        ['차단과 불발','차단이나 불발이 뜨면 이동기를 써도 해당 공격을 되살릴 수 없습니다']],
+        '5회 공격 중 두 번째에 회피가 떴습니다. 세 번째 타격 전에 돌진으로 원래 적 바로 옆에 붙으면 남은 세 번을 이어갈 수 있습니다. 같은 상황에서 불발이 떴다면 남은 세 번은 사라집니다'],
       ['경계','길목을 어떻게 지키나요?',[
         ['위치 고정','기지 밖에서 경계를 누르면 이동, 공격과 예약 스킬을 취소하고 현재 칸을 지킵니다.'],
         ['반응 범위','사거리와 관계없이 인접 8칸을 감시합니다. 적이 머무는 동안 공격 속도에 맞춰 일반 타격 위력의 '+pct('intercept')+'로 계속 공격합니다.'],
@@ -370,12 +376,12 @@ function readFaction(id){
         ['액티브','커맨드에서 예약하거나 액션 중 직접 사용합니다. 아이콘 속 숫자는 다시 사용할 수 있을 때까지 남은 라운드입니다.'],
         ['긴급 회피','액션 중에만 인접 8방향의 빈칸 하나로 즉시 이동합니다. 미리 예약할 수 없고 재사용까지 3라운드가 걸립니다.'],
         ['이동 제한','속박 중에도 공격할 수 있습니다. 제압에 걸리면 다음 액션 동안 이동과 이동 스킬이 제한됩니다.']],
-        '긴급 회피로 옆 칸에 도착해도 적의 사거리와 시야 안이라면 스침 피해를 받을 수 있습니다.'],
+        '‘긴급 회피’는 이동 스킬이고 ‘회피’는 타격 판정입니다. 여덟 방향으로 이동할 수 있지만 공격을 이어가려면 원래 적이 도착 칸의 상하좌우 한 칸 안에 있어야 합니다'],
       ['병과','병과마다 어떤 역할을 맡나요?',[
         ['수호 · 희생','인접 아군과 자신이 모두 공격자의 사거리와 시야 안에 있으면 아군에게 향한 단일 기본 공격 피해를 대신 받습니다.'],
-        ['돌격 · 추격','기본 공격의 표적이 전사하면 사거리와 시야 안의 다음 적에게 남은 타격을 이어갑니다.'],
+        ['돌격 · 추격','기본 공격의 표적이 전사하면 사거리와 시야 안의 다음 적에게 남은 타격을 이어갑니다. 이동기로 따라붙을 때는 원래 적만 노릴 수 있습니다'],
         ['화력 · 확산','직접 명중하면 표적 주변 8칸의 다른 적 하나에도 피해를 줍니다.'],
-        ['제어 · 제압','예측 치명타를 맞은 적 엘리트는 다음 액션에 이동할 수 없습니다.'],
+        ['제어 · 제압','적중(예측 치명타)을 받은 적 엘리트는 다음 액션에 이동할 수 없습니다.'],
         ['지원 · 구호','액션 종료 시 주변 8칸에서 체력 비율이 가장 낮은 다른 아군 엘리트 한 명을 회복시킵니다.']]],
       ['세력 특성','같은 병과라도 세력에 따라 무엇이 달라지나요?',[
         ['연합군 · 협동','주변 8칸에 아군 엘리트가 많을수록 공격력과 방어력이 증가합니다.'],
@@ -383,7 +389,7 @@ function readFaction(id){
         ['아스트라 · 공명','액션 종료 시 최대 체력에 비례해 체력을 회복합니다.'],
         ['모나크 · 계승','두 칸 이상 이동하면 속도가 오릅니다. 지난 라운드의 다른 아군 기동 기록이나 왕의 깃발을 밟으면 더 큰 보너스를 받습니다. 큰 값 하나만 적용됩니다.']]],
       ['캡틴','캡틴은 무엇이 다른가요?',[
-        ['캡틴 지정','스쿼드의 첫 번째 탑승석에서 지정합니다. 탑승 명단과 토큰에서 왕관을 찾으세요.'],
+        ['캡틴 지정','스쿼드의 첫 번째 탑승석에서 지정합니다. 손패와 탑승 명단에서 캡틴 이름 옆에만 왕관이 표시됩니다'],
         ['지휘 권한','출격한 캡틴만 세력의 특수 명령을 사용할 수 있습니다. 전사하면 다른 엘리트가 권한을 이어받지 못합니다.'],
         ['승리 보상','캠페인이나 AI 대전에서 이기면 실제로 출격한 캡틴이 전용 조각 1개를 받습니다. 철수하거나 전사해도 출격 기록은 남습니다.']],
         '한 판에 캡틴을 두 번 출격시켜도 승리 보상은 1개입니다. 손패에만 남아 있었다면 받지 못합니다.'],
@@ -402,8 +408,9 @@ function readFaction(id){
       ['캐리어','기지를 어떻게 운영하나요?',[
         ['운용','아군 캐리어를 누르면 트루퍼를 생산하고 광산별 경로를 바꾸거나 손패를 열 수 있습니다.'],
         ['적 캐리어','공격 대상을 고르기 전에 적 캐리어를 누르면 전투, 채굴, 수용량 강화 단계를 볼 수 있습니다.'],
+        ['선체 공격','원거리 유닛도 적 캐리어가 정박한 사이트 네 칸 중 하나에 있어야 선체를 공격할 수 있습니다. 이동을 먼저 예약하면 도착할 칸에서 공격합니다. 타격 전에 네 칸을 벗어나거나 적 캐리어가 떠나면 불발로 끝납니다'],
         ['정박지 이동','커맨드에서 캐리어를 선택하고 빈 부두를 눌러 이동을 예약하세요. 액션이 시작되면 출항합니다.'],
-        ['기지 보호','캐리어가 정박한 기지에서 아군 엘리트가 받는 피해는 절반으로 줄고 아군 트루퍼는 피해를 받지 않습니다. 기지 안에서는 기본 공격과 경계를 할 수 없습니다.'],
+        ['기지 보호','캐리어가 정박한 기지에서 아군 엘리트가 받는 피해는 절반으로 줄고 아군 트루퍼는 피해를 받지 않습니다. 아군 기지 안에서는 기본 공격과 경계를 할 수 없습니다.'],
         ['선체 피해','캐리어가 직접 공격받아도 보유 코리움은 줄지 않습니다. 체력이 0이 되면 격침됩니다.']]],
       ['철수','엘리트를 캐리어로 어떻게 돌려보내나요?',[
         ['즉시 철수','정박한 아군 캐리어의 기지에 있는 엘리트를 캐리어로 끌어 놓으세요.'],
@@ -462,15 +469,30 @@ function readFaction(id){
     const guide=pane.querySelector('.fieldGuide'),nav=guide.querySelector('nav');
     const buttons=[...nav.children],body=$('archiveBody'),steps=guide.querySelectorAll('[data-step]');
     let current=0,start=null;
+    function followExample(){
+      const positions=[
+        ['회피','노린 칸에서 대각선으로 이동',3,5,[]],
+        ['타격 −5','바로 아래에 원래 적이 있어 성공',4,-1,[1,3,5,7]],
+        ['대각선','도착 후 적이 대각선에 있어 실패',9,-1,[6,10]]
+      ];
+      return '<div class="followBoards">'+positions.map(([title,caption,me,aim,cross])=>{
+        const cells=Array.from({length:12},(_,i)=>{
+          const unit=i===me?'나':i===7?'적':i===aim?'◎':'';
+          return `<i class="${cross.includes(i)?'near ':''}${i===me?'self':i===7?'foe':''}">${unit}</i>`;
+        });
+        return `<figure><div aria-hidden="true">${cells.join('')}</div><figcaption><b>${title}</b>${caption}</figcaption></figure>`;
+      }).join('')+'</div>';
+    }
     function read(i,focus=false){
       if(i<0||i>=rules.length)return;
-      const [,title,rows,example]=rules[i];
+      const [topic,title,rows,example]=rules[i];
       current=i;
       buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
       steps[0].disabled=i===0;steps[1].disabled=i===rules.length-1;
       guide.querySelector('.guidePager span').textContent=padded(i+1)+' / '+rules.length;
       body.innerHTML=`<h3 id="ruleTitle">${title}</h3>`+rows.map(([label,detail,rate])=>
         `<section><h4>${label}${rate?`<strong>${rate}</strong>`:''}</h4><p>${descriptionLines(detail)}</p></section>`).join('')+
+        (topic==='이동기 활용'?followExample():'')+
         (example?`<aside class="ruleExample"><b>예시</b><p>${descriptionLines(example)}</p></aside>`:'');
       body.scrollTop=0;
       if(focus)buttons[i].focus({preventScroll:true});
@@ -562,4 +584,8 @@ function bindSettings(){
   for(const input of pane.querySelectorAll('[data-volume]')){input.oninput=()=>{p[input.dataset.volume]=input.valueAsNumber;input.nextElementSibling.textContent=input.value+'%';apply()};input.onchange=persist}
   $('qualityMode').onclick=e=>{p.quality=p.quality==='low'?'auto':'low';e.currentTarget.textContent=p.quality==='low'?'절전':'자동';apply();persist()};
   $('frameLimit').onclick=e=>{p.fps=p.fps===30?60:30;e.currentTarget.textContent=p.fps+' FPS';apply();persist()};
+}
+
+function descriptionLines(value){
+  return String(value??'').replace(/([가-힣0-9%)’”]|%p|M00\.EXE)\.(?=[’”"']?(?:\s|$|<br\b))([’”"']?)\s*/g,'$1$2\n').trimEnd();
 }

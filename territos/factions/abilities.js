@@ -144,7 +144,10 @@ const FieldAbilities = (() => {
     recordCommand(u,cmd);revalidateWithdrawal(u);u.mode=null;u.targetSkillId=null;return true;
   }
   function release(side,unit,target,s,hits){
+    const startCell=cellKey(unit);
     s.apply(unit,target,hits);
+    if(cellKey(unit)!==startCell&&['dash','evade','swap','breakthrough'].includes(s.effect))
+      followAfterSkill(unit);
     state.cooldowns[key(unit)+'/'+s.id]={round:state.round+s.cooldownRounds,start:phaseClock()};
     emit('skill',unit,{target});
   }

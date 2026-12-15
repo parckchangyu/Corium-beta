@@ -230,74 +230,99 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&inspectedEffect)clo
 // Presentation only. Key by the deployed object, even in a mirror match or after recall.
 // A trooper never owns a portrait, and a hit on one never generates a readout.
 const DeploymentHUD=(()=>{
-  const outgoing=new WeakMap(),recovery=new WeakMap();
-  const number=n=>Math.max(1,Math.round(n));
+  const streams=new WeakMap();
   const visible=(event,life)=>event&&state.elapsed>=event.at&&state.elapsed-event.at<life;
+  const number=n=>Math.max(1,Math.round(n));
+  function stream(u){
+    if(!streams.has(u))streams.set(u,{queue:[],seen:{}});
+    return streams.get(u);
+  }
+  function push(u,event){
+    const feed=stream(u),q=feed.queue;
+    // Coalesce simultaneous damage of one kind only. Never net healing against it.
+    const other=event.amount&&q.find(e=>e.at===event.at&&e.kind===event.kind);
+    if(other){other.amount+=event.amount;return}
+    if(event.icon)feed.icon=event;
+    if(event.kind==='special'||event.kind==='steelwing'){
+      feed.current=null;q.unshift(event);
+    }else if(event.icon)q.unshift(event);
+    else q.push(event);
+    if(q.length>6)q.splice(1,1);
+  }
   function strike(hit,amount){
-    const u=hit.source;
-    if(!u.id||!hit.target.id||u.side===hit.target.side||amount<=0)return;
-    let event=outgoing.get(u);
-    if(event?.at!==state.elapsed){
-      event={at:state.elapsed,parts:new Map()};outgoing.set(u,event);
+    const u=hit.target;
+    if(!hit.source.id||!u.id||amount<=0)return;
+    if(hit.steelwing){
+      push(u,{at:state.elapsed,kind:'steelwing',text:'체력 −'+Math.round(hit.steelwingRate*100)+'%'});
+      return;
     }
-    const kind=hit.spread?'hit':hit.result||'hit';
-    event.parts.set(kind,(event.parts.get(kind)||0)+amount);
+    const kind=!hit.spread&&['predicted','graze','intercept'].includes(hit.result)?hit.result:'hit';
+    push(u,{at:state.elapsed,kind,amount});
   }
-  function heal(u,n){
-    if(!u.id||n<=0)return;
-    const previous=recovery.get(u);
-    recovery.set(u,{at:state.elapsed,amount:n+(previous?.at===state.elapsed?previous.amount:0)});
+  function heal(u,amount){
+    if(u.id&&amount>0)push(u,{at:state.elapsed,kind:'gain',amount});
   }
-  function passive(c){
-    const role=RolePassives.get(c.unit.role);
-    if(c.type==='cooperation')return '협동 +'+Number((c.amount*100).toFixed(2))+'%';
-    if(c.type==='plunder')return '약탈 +'+Math.round(c.amount);
-    if(c.type==='resonance')return '공명';
-    if(c.type==='succession')return '계승 +'+c.amount;
-    return c.label||(role?.id===c.type?role.name:'');
-  }
-  function message(box,kind,text,stamp){
-    const key=text?kind+'|'+text+'|'+stamp:'';
-    if(box.dataset.key===key)return;
-    box.dataset.key=key;box.replaceChildren();
-    if(!text)return;
-    const label=document.createElement('em');
-    label.className=kind;label.textContent=text;box.append(label);
-  }
-  function readout(row,u){
-    const [skill,numbers]=row.querySelector('.slotReadout').children;
-    const [result,loss,gain]=numbers.children;
-    const attack=outgoing.get(u),hp=state.damageCues.get(u),restored=recovery.get(u);
-    const order=state.ultimateCues?.find(c=>c.side===u.side&&CaptainOrders.owner(u)&&visible(c,2));
+  function cues(u){
+    const feed=stream(u),seen=feed.seen;
+    function once(kind,event,text,symbol){
+      if(!text||seen[kind]===event)return;
+      seen[kind]=event;
+      push(u,{at:event.at,kind,text,icon:symbol});
+    }
+    if(visible(u.feedback,1.2))once('miss',u.feedback,u.feedback.text);
+    if(u.evadedAt!=null&&state.elapsed-u.evadedAt<.58&&seen.evade!==u.evadedAt){
+      seen.evade=u.evadedAt;push(u,{at:u.evadedAt,kind:'miss',text:tacticalLabel.evade});
+    }
+    if(!u.live)return;
+    const trait=state.passiveCues.findLast(c=>c.unit===u&&c.type!=='workshop'&&visible(c,1.1));
+    if(trait)once('trait',trait,trait.label||({cooperation:'협동',plunder:'약탈',resonance:'공명',succession:'계승'})[trait.type],'skill-'+trait.type);
     const cast=state.skillCues.findLast(c=>c.caster===u.deployment&&c.side===u.side&&c.label&&
       !(c.side&&c.effect==='trap')&&visible(c,1.45));
-    const trait=state.passiveCues.findLast(c=>c.unit===u&&c.type!=='workshop'&&visible(c,1.1));
-    const note=visible(u.feedback,1.2)?u.feedback:null;
-    const cue=order||cast||trait;
-    message(skill,order?'special':cast?'activeSkill':'trait',
-      order?CaptainOrders.specials[order.faction].name+' · '+order.detail:cast?.label||(trait?passive(trait):''),cue?.at);
-    const dealt=visible(attack,.58)&&(!note||attack.at>note.at);
-    const parts=dealt?[...attack.parts].map(([type,n])=>(tacticalLabel[type]||'타격')+' '+number(n)):[];
-    message(result,dealt?(attack.parts.has('predicted')?'critical':'strike'):'miss',
-      dealt?parts.join(' · '):note?.text,dealt?attack.at:note?.at);
-    const total=hp&&(hp.amount+(hp.sacrifice||0));
-    message(loss,'loss',visible(hp,.58)?(total?'−'+number(total):hp.protected?'0':''):'',hp?.at);
-    message(gain,'gain',visible(restored,1.1)?'+'+number(restored.amount):'',restored?.at);
+    if(cast)once('activeSkill',cast,cast.label,SeasonActives.entries.get(cast.id)?.rule.icon);
+    const order=state.ultimateCues?.findLast(c=>c.side===u.side&&c.caster===u.deployment&&visible(c,2));
+    if(order){
+      const special=CaptainOrders.specials[order.faction];
+      once('special',order,special.name,special.icon);
+    }
+  }
+  function readout(row,u){
+    const box=row.querySelector('.slotReadout'),feed=u&&stream(u);
+    if(feed){
+      const q=feed.queue;
+      while(q.length&&!visible(q[0],1.8))q.shift();
+      if(!u.live&&q.length){
+        const last=q.find(e=>e.kind==='steelwing')||q.findLast(e=>e.amount&&e.kind!=='gain');
+        if(last){feed.current=null;q.splice(0,q.length,last)}
+      }
+      const duration=q.length ? .28 : (feed.current?.icon||feed.current?.kind==='gain' ? 1.1 : .58);
+      if(!feed.current||state.elapsed-feed.since>=duration){
+        feed.current=q.shift();feed.since=state.elapsed;
+      }
+    }
+    const e=feed?.current;
+    if(box.event===e)return;
+    box.event=e;box.replaceChildren();
+    if(!e)return;
+    const label=document.createElement('em');label.className=e.kind;
+    label.textContent=e.text||(e.kind==='gain'?'회복 +':tacticalLabel[e.kind]+' −')+number(e.amount);
+    box.append(label);
   }
   function mount(left){
     left.innerHTML=['아군','적군'].map((label,side)=>
       `<section class="deployedSide" data-side="${side}" aria-label="${label} 출격 목록">
       <small>${label}</small>`+[0,1,2].map(i=>
         `<div class="slotWrap"><button type="button" ${side?'data-enemy-slot':'data-slot'}="${i}"></button>
-        <div class="slotDetails"><div class="slotEffects"></div><div class="slotReadout">
-        <div></div><div class="slotNumbers"><div></div><div></div><div></div></div></div></div></div>`).join('')+'</section>').join('');
+        <div class="slotDetails"><div class="slotEffects"></div><div class="slotReadout"></div></div></div>`).join('')+'</section>').join('');
   }
   function portrait(row,u,side,index){
     const b=row.firstElementChild,icons=row.querySelector('.slotEffects'),mine=!side;
-    const effects=mine&&u?.live?slotConditions(u):[];
+    const effects=u?.live?slotConditions(u).filter(e=>mine||!['board','ultimate'].includes(e.id)&&
+      (e.id!=='overwatch'||state.phase==='action')):[];
+    const cue=u&&stream(u).icon;
+    const symbol=visible(cue,1.45)&&!effects.some(e=>e.icon===cue.icon)?cue.icon:'';
     const mark=mine&&u?.live?CaptainHUD.mark(u):'';
     const health=!u?'empty':u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
-    const key=[u?.deployment,u?.id,u?.live,health,mark,u===selection,...effects.map(e=>e.id+e.name)].join('|');
+    const key=[u?.deployment,u?.id,u?.live,health,mark,symbol,u===selection,...effects.map(e=>e.id+e.name)].join('|');
     if(b.dataset.content===key)return;
     b.dataset.content=key;
     b.className=u?'filled'+(selection===u?' active':''):'';
@@ -314,6 +339,10 @@ const DeploymentHUD=(()=>{
       button.setAttribute('aria-label',u.name+' · '+e.name);button.innerHTML=icon(e.icon);
       button.onclick=()=>inspectSlotEffect(u,e.id);return button;
     }));
+    if(symbol){
+      const glyph=document.createElement('i');
+      glyph.setAttribute('aria-hidden','true');glyph.innerHTML=icon(symbol);icons.prepend(glyph);
+    }
     b.onclick=()=>{
       if(u?.live)showCaptain(u);
       else if(!u&&mine){
@@ -331,9 +360,9 @@ const DeploymentHUD=(()=>{
       const list=units.length>3?units.filter(u=>u.live):units;
       const rows=left.children[side].querySelectorAll('.slotWrap');
       for(let i=0;i<rows.length;i++){
-        const row=rows[i],u=list[i];portrait(row,u,side,i);
-        if(u)readout(row,u);
-        else for(const label of row.querySelectorAll('.slotReadout em'))message(label.parentElement,'','');
+        const row=rows[i],u=list[i];
+        if(u)cues(u);
+        portrait(row,u,side,i);readout(row,u);
       }
     }
     refreshSlotEffect();
@@ -453,15 +482,15 @@ function renderCarrier(){
   const tabs='<div class="carrierTabs">'+[['ops','운용'],['up','강화']].map(([id,name])=>
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
-  const routeButtons=routes.map((v,i)=>`<button data-mine="${i}" aria-pressed="${v}" aria-label="${coriumMineName(i)} 경로 · ${coriumMineYield(i)} 코리움" class="${i===0?'richMine':''}">${icon('mine')}${i+1}<small data-assigned></small></button>`).join('');
-  const tools=ops?recruit+`<div class="actionSet"><small>칸당 4기부터 감속</small><div>${routeButtons}</div></div><button data-hand>손패</button>`:
+  const routeButtons=routes.map((v,i)=>
+    `<button data-mine="${i}" aria-pressed="${v}"><b>${i+1}</b><small data-assigned></small></button>`).join('');
+  const tools=ops?recruit+'<div class="mineRoutes">'+routeButtons+'</div><button data-hand>손패</button>':
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
   modal.insertAdjacentHTML('beforeend','<button class="cmdClose" aria-label="캐리어 명령 닫기">×</button>');
   modal.lastElementChild.onclick=hidePanels;
-  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small><small>대장 전사 시 즉시 재생산</small>');
-  if(ops&&state.phase==='command')modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small class="berthTip">빈 부두 탭 · 이동 예약</small>');
+  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew></small>');
   for(const button of modal.querySelectorAll('[data-carrier-page]'))button.onclick=()=>{
     carrierPage=button.dataset.carrierPage;uiSound('open');renderCarrier();
   };
@@ -489,13 +518,13 @@ function syncCarrier(){
   const key=[carrierPage,count,cap,money,...up,...assigned,...loads.map(l=>l.loss),state.pause].join('|');
   if(key===carrierReadout)return;
   carrierReadout=key;
-  modal.querySelector('[data-crew]').textContent=`TROOPER ${count} / ${cap} · LV.${1+up[2]}`;
+  modal.querySelector('[data-crew]').textContent=`트루퍼 ${count}/${cap} · Lv.${1+up[2]}`;
   const cost=state.economy.recruitCost,recruit=modal.querySelector('[data-recruit]');
   if(recruit){
     for(const button of modal.querySelectorAll('[data-mine]')){
       const i=Number(button.dataset.mine);
       const load=loads[i];
-      button.querySelector('[data-assigned]').textContent=assigned[i]+'기/'+load.capacity+'칸 · +'+coriumMineYield(i);
+      button.querySelector('[data-assigned]').textContent=assigned[i]+'기';
       button.classList.toggle('congested',load.loss>0);
       button.title=load.loss?'혼잡한 칸의 채굴 속도 −'+load.loss+'% · 다른 광산도 선택해 분산하세요':'한 칸에서 3기까지 정상 속도로 채굴합니다';
       button.disabled=!canManageField();
@@ -725,10 +754,6 @@ $('tacticsMenu').onclick=()=>{syncBattleAudioLabels();syncBattleGrainTools();con
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LandscapeGate.blocked()){if(tokenGesture){cancelTokenGesture();return}if(overlay.classList.contains('open')){$('inspectClose').click();return}if($('main').classList.contains('hide'))hidePanels();else if(menu!=='home'){showMenu('home');uiSound('close')}}});
 showMenu('home');
 requestAnimationFrame(frame);
-
-function descriptionLines(value){
-  return String(value??'').replace(/([가-힣0-9%)’])\.(?=\s|$)\s*/g,'$1\n').trimEnd();
-}
 
 ;
 // Input and drawing stay outside the deterministic combat worker.

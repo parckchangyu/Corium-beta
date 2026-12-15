@@ -429,10 +429,8 @@ function foeAt(cp,to){
   return choice;
 }
 function carrierAim(cp,side,origin=attackOrigin(cp)){
-  if(inHomeBerth(cp,origin))return null;
-  const range=FieldAbilities.stat(cp,'rng');
-  return border(state.site[side]).filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,false,null,cp))
-    .sort((a,b)=>dist(origin,a)-dist(origin,b))[0];
+  if(!cp.live||side!==1-cp.side||dockedSite(state,side)==null||!isBaseCell(side,origin))return null;
+  return tilePosition(origin);
 }
 function planHullAttack(cp){
   if(!canPlan(cp))return false;
@@ -1128,6 +1126,7 @@ function stepElites(movers,clock=state.elapsed){
   }
 }
 function damageCarrier(source,side,power){
+  if(!carrierAim(source,side,source))return;
   const actual=Math.max(0,Math.min(state.carrierHP[side],power));
   if(!actual)return;
   state.carrierHP[side]-=actual;source.damageDealt=(source.damageDealt||0)+actual;
@@ -1432,7 +1431,7 @@ function settleHits(hits){
     if(target.id){
       target.curhp=Math.max(0,target.curhp-damage);target.dodge=.18;
       dead=target.curhp===0;target.live=!dead;
-    }else{if(group.some(h=>h.steelwing))target.hp=0;else damageTrooper(target,damage);dead=target.hp===0}
+    }else{if(group.some(h=>h.steelwing))target.hp=Math.max(0,target.hp-damage);else damageTrooper(target,damage);dead=target.hp===0}
     const lost=hpBefore-(target.id?target.curhp:target.hp);
     if(target.id){
       target.damageTaken=(target.damageTaken||0)+lost;
@@ -1559,17 +1558,29 @@ const roundAttackFactor=1;
 function attackCount(cp){return Math.max(1,Math.round(FieldAbilities.stat(cp,'spd')/10))}
 const volleyWindow=10;
 function volleyPower(cp,volleys){return FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys}
-const tacticalLabel={hit:'',predicted:'적중',graze:'스침',evade:'완전 회피',miss:'빗나감',
-  outside:'사거리 이탈',blocked:'공격 차단',intercept:'경계',protected:'기지 보호'};
+const tacticalLabel={hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
+  outside:'불발',blocked:'차단',intercept:'경계',protected:'기지 보호'};
+function followAfterSkill(u){
+  const order=u.order, aim=u.pursuitAim||order;
+  if(!u.live||state.phase!=='action'||currentCommand(u)!=='attack'||u.attackClosed||
+     order?.kind!=='attack'||!order.remaining||!aim.followWindow||inHomeBerth(u))return;
+  const enemy=state.captains.find(v=>v.live&&v.side!==u.side&&v.id===aim.originalId&&
+    v.deployment===aim.originalDeployment);
+  // Only the caster can reacquire. Lock a new cell once, never track the unit.
+  if(!enemy||dist(u,enemy)!==1||!lineOfSight(u,enemy))return;
+  aim.to=tilePosition(enemy);aim.occupied=true;aim.followWindow=false;
+  order.result=null;u.windup=null;delete order.forecastUntil;
+}
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
+  if(order.structure==='carrier'){
+    return order.site===state.site[order.side]&&carrierAim(cp,order.side,cp)
+      ?{result:'structure',hull:order.side}:{result:'miss'};
+  }
   const to=order.to,range=FieldAbilities.stat(cp,'rng');
   if(!basicAttackInRange(cp,to,range))return {result:'outside'};
   if(order.structure==='rock'){
     const rock=RegionEnvironment.rockAt(to);
     return rock&&lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
-  }
-  if(order.structure==='carrier'){
-    return state.site[order.side]===order.site&&lineOfSight(cp,to)?{result:'structure',hull:order.side}:{result:'miss'};
   }
   const occupant=foeAt(cp,to);
   const old=!occupant&&order.originalId&&state.captains.find(u=>u.id===order.originalId&&u.deployment===order.originalDeployment&&u.live&&u.side!==cp.side);
@@ -1578,28 +1589,17 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
   // A prediction critical rewards reading another elite's orders, never a crew itinerary.
   if(occupant)return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
   if(!old)return {result:'miss'};
-  if(dist(to,old)>=2){
-    const reaches=state.economy.tactics.evade>0&&basicAttackInRange(cp,old,range)&&lineOfSight(cp,old);
-    return {result:'evade',target:reaches?old:null};
-  }
-  if(!basicAttackInRange(cp,old,range))return {result:'evade'};
+  if(!basicAttackInRange(cp,old,range))return {result:'outside'};
   if(!lineOfSight(cp,old))return {result:'blocked'};
-  return {result:'graze',target:old};
+  return {result:dist(to,old)===1?'graze':'evade',target:old};
 }
 function tacticalFeedback(cp,result,to){
   if(cp.order.result===result)return;
   cp.order.result=result;
-  // Damage is labeled once on the recipient, after defense and mitigation.
-  if(result==='hit'||result==='intercept'||result==='graze'||result==='predicted'){
-    if(result==='predicted')audio('predicted',to);
-    if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
-    return;
-  }
-  if(result==='evade'||result==='miss'){
-    if(cp.order.zeroShown)return;
-    cp.order.zeroShown=true;
-  }
-  cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
+  if(result==='predicted')audio('predicted',to);
+  if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
+  if(['miss','outside','blocked','protected'].includes(result))
+    cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
 function roleImpact(source,target,power,hits,meta){
@@ -1621,6 +1621,9 @@ function orderedStrike(cp,outcome,to,hits,power){
   const {target}=outcome;
   const result=outcome.result==='predicted'&&target&&!target.id?'hit':outcome.result;
   const ordinaryPower=power*state.economy.tactics.hit;
+  const aimed=cp.pursuitAim||cp.order;
+  aimed.followWindow=!!(cp.order.remaining&&target?.id&&(result==='evade'||result==='graze'));
+  if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(target&&baseImmune(target)){
     tacticalFeedback(cp,'protected',to);
     const row=state.tacticalStats?.units[cp.id];if(row)row.protected=(row.protected||0)+1;return;
@@ -1631,7 +1634,7 @@ function orderedStrike(cp,outcome,to,hits,power){
   tacticalFeedback(cp,result,to);
   const row=state.tacticalStats?.units[cp.id];
   if(row)row[result]=(row[result]||0)+1;
-  if(!target)return;
+  if(!target||result==='evade')return;
   power*=state.economy.tactics[result];
   if(power<=0)return;
   if(result==='hit'||result==='predicted'||result==='graze'){
@@ -1739,7 +1742,7 @@ function engagement(hits,units=state.captains,localClock=null){
     cp.windup=null;cp.shotsFired++;order.remaining=volleys-cp.shotsFired;
     const power=volleyPower(cp,volleys);
     if(order.structure){
-      if(outcome.result!=='structure'){cp.attackClosed=true;continue}
+      if(outcome.result!=='structure'){tacticalFeedback(cp,outcome.result,aim);order.remaining=0;cp.attackClosed=true;continue}
       const target={...aim,side:1-cp.side};
       animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),aim);
       if(outcome.rock){
@@ -1752,10 +1755,7 @@ function engagement(hits,units=state.captains,localClock=null){
       continue;
     }
     orderedStrike(cp,outcome,aim,hits,power);
-    if(!outcome.target){
-      const reachable=basicAttackInRange(cp,aim,FieldAbilities.stat(cp,'rng'))&&lineOfSight(cp,aim);
-      cp.attackClosed=!reachable||!inboundElite(cp,aim)&&!crewCanReach(cp,aim);
-    }
+    if(!outcome.target){cp.attackClosed=true;order.remaining=0}
   }
 }
 function attackCanContinue(cp){
@@ -1765,7 +1765,7 @@ function attackCanContinue(cp){
   if(outcome.result!=='blocked'&&cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
     RolePassives.pursuit(cp);if(!cp.attackClosed)return true;
   }
-  if(outcome.result==='miss'&&!cp.order.structure){
+  if(!cp.shotsFired&&outcome.result==='miss'&&!cp.order.occupied&&!cp.order.structure){
     if(inboundElite(cp,aim))return true;
     if(cp.order.forecastUntil==null||state.time>=cp.order.forecastUntil){
       cp.order.forecast=crewCanReach(cp,aim);cp.order.forecastUntil=state.time+.3;
@@ -1791,7 +1791,7 @@ function advanceQueuedCommand(cp,hits,movers,deferredAttacks){
     const age=state.time-cp.actionAt;
     if(cmd==='attack'){
       const aim=cp.pursuitAim?.to||cp.order?.to;
-      if(aim&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){
+      if(aim&&!cp.shotsFired&&!cp.order.occupied&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){
         deferredAttacks.push(cp);return;
       }
       if(attackCanContinue(cp)){
@@ -2140,7 +2140,7 @@ function handleTap(x,y) {
       finishTargeting(unit);return;
     }
     if(!body&&(onCarrierHull(x,y,1)||isBaseCell(1,tile)&&!foeAt(unit,tile))){
-      if(!planHullAttack(unit)){rejectAction('적 캐리어 정박지가 사거리 또는 시야 밖입니다');return}
+      if(!planHullAttack(unit)){rejectAction('적 정박지 4칸 안에서만 캐리어를 공격할 수 있습니다');return}
       finishTargeting(unit);return;
     }
     const enemyTroops=state.troops.filter(t=>t.side!==unit.side&&t.hp>0);
@@ -2444,8 +2444,12 @@ const FieldStudy=(()=>{
 // The charge is a property of a side in a single match, never a roster stat.
 const CaptainOrders=(()=>{
   const unlock=11, flight=2, reign=3;
+  function steelwingRate(economy=globalThis.CORIUM_RELEASE?.economy){
+    const rate=economy?.tactics?.steelwing??globalThis.CORIUM_RELEASE?.economy?.tactics?.steelwing??1;
+    return Math.max(0,Math.min(1,rate));
+  }
   const specials={
-    union:{name:'스틸윙',icon:'skill-union',text:'지정한 V자 3칸에 2초 뒤 폭격이 떨어진다. 피아 구분 없이 해당 칸의 엘리트와 트루퍼가 즉사한다.'},
+    union:{name:'스틸윙',icon:'skill-union',get text(){return '지정한 V자 3칸에 2초 뒤 폭격이 떨어집니다. 폭격 순간 그 칸에 있는 아군과 적군은 각각 현재 체력의 '+Math.round(steelwingRate()*100)+'%를 잃습니다'}},
     black_comet:{name:'깡통따기',icon:'skill-black_comet',text:'상대가 보유한 코리움의 25%를 없앤다. 사라진 코리움은 가져올 수 없다.'},
     astra:{name:'레보카 옴네르',icon:'skill-astra',text:'적군의 명령을 끊고 전원을 캐리어로 돌려보낸다. 엘리트는 체력을 유지하고 다음 라운드부터 기본 비용으로 다시 출격한다.'},
     monarch:{name:'M00.EXE',icon:'skill-monarch',text:'사용 라운드를 포함해 3라운드 동안 캡틴의 체력과 기본 공격력, 기본 방어력이 각각 200% 증가한다.'}
@@ -2577,8 +2581,9 @@ const CaptainOrders=(()=>{
   }
   function targets(){return [...state.captains.filter(v=>v.live),...state.troops.filter(t=>t.hp>0)]}
   function impact({source,tiles}){
+    const rate=steelwingRate(state.economy);
     const hits=targets().filter(t=>tiles.some(p=>p.x===t.x&&p.y===t.y)).map(target=>({
-      source,target,steelwing:true,damage:target.id?target.curhp:target.hp
+      source,target,steelwing:true,steelwingRate:rate,damage:(target.id?target.curhp:target.hp)*rate
     }));
     if(hits.length)settleHits(hits);
     for(const p of tiles)vfx('hit',p.x,p.y,source.side);
@@ -2620,5 +2625,5 @@ const CaptainOrders=(()=>{
     actions.sort((a,b)=>Number(a.u.faction==='astra')-Number(b.u.faction==='astra'));
     for(const {u,tiles} of actions)apply(u,tiles);
   }
-  return {specials,unlock,init,owner,available,remaining,deployed,newRound,wing,issue,begin,tick};
+  return {specials,steelwingRate,unlock,init,owner,available,remaining,deployed,newRound,wing,issue,begin,tick};
 })();

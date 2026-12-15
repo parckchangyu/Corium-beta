@@ -40,7 +40,7 @@ Object.assign(symbols,{"skill-sight":"<path d=\"M2 12Q12 0 22 12Q12 24 2 12ZM15 
 function icon(key){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[key]}</svg>`}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tokenBase='./territos/v17/tokens/';
-const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back+'?v=1419':u.id+'.webp?v=1419');
+const tokenUrl=(u,back=false)=>tokenBase+(back?FactionRegistry.get(u.faction).visuals.back:u.id+'.webp')+'?v='+(u.id[0]==='M'?1423:1419);
 
 const pane=$('menuPanel');
 function toggleAudio(){mute=!mute;sound=!mute;save();syncSoundPreference();renderMenu()}
@@ -90,10 +90,8 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !formationPicker.hidden) closeFormation(true);
 });
 function homeScreen(){
-  const zone=sectorFor(stage);
-  pane.innerHTML=`<section class="heroWords"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>관측 이래 최초로 억 단위의 코리움이 발견됐다.<br>테리토스의 해안에서 네 세력의 전쟁이 시작된다.</p><button class="primary launchMain" id="homeStart">${icon('play')}${Expedition.nav[0][2]}<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></section>
-    <button class="orbitalPin" id="planetMission" aria-label="${missionTitle(stage)} 작전 선택"><span class="targetRing"></span><span class="leader"></span><span class="mapLabel"><small>SECTOR &nbsp;${padded(SECTORS.indexOf(zone)+1)}</small><b>${zone.name}</b></span></button>`;
-  $('homeStart').onclick=$('planetMission').onclick=()=>showMenu('stages');
+  pane.innerHTML=`<section class="heroWords"><div class="homeCopy"><div class="seasonKicker"><span></span> SEASON &nbsp;01 <i></i> FIRST CONTACT</div><h1>TERRITOS<span>테리토스 원정</span></h1><p>관측 이래 최초로 억 단위의 코리움이 발견됐다<br>테리토스의 해안에서 네 세력의 전쟁이 시작된다</p></div><div class="homeActions"><button class="primary launchMain" id="homeStart">${icon('play')}${Expedition.nav[0][2]}<i class="endSlashes"></i></button><div class="homeLinks">${Expedition.nav.slice(1).map(([page,,label,,symbol])=>`<button data-page="${page}">${icon(symbol)}${label}</button>`).join('')}</div></div></section>`;
+  $('homeStart').onclick=()=>showMenu('stages');
   pane.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showMenu(b.dataset.page));
 }
 const quickFormation=formationSwitch.closest('.quickFormation');
@@ -113,7 +111,7 @@ function stageControls(open){
 // viewport, so the stage controls stay in place even after text wraps.
 function regionBrief(zone){
   return `<p class="storySmall regionBrief">${SECTORS.map(s=>
-    `<span${s.terrain===zone.terrain?'':' aria-hidden="true"'}>${s.rule}</span>`
+    `<span${s.terrain===zone.terrain?'':' aria-hidden="true"'}>${descriptionLines(s.rule)}</span>`
   ).join('')}</p>`;
 }
 // Inserted in the BETA menu at build time. Sessions keep the last campaign
@@ -281,7 +279,7 @@ function shopScreen(){
       <h3>${name}</h3><small>${id==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small>
       <button type="button" data-pack="${id}" data-count="1">1회 · ◇ ${unitCost}</button>
       <button type="button" data-pack="${id}" data-count="10">10회 · ◇ ${unitCost*10}</button>
-    </section>`).join('')}</div>`:'<p>모집할 수 있는 엘리트가 없습니다.</p>'}
+    </section>`).join('')}</div>`:'<p>모집할 수 있는 엘리트가 없습니다</p>'}
   </div>`;
   RewardUI.returnButton();
   const track=pane.querySelector('.packs');
@@ -403,7 +401,7 @@ function showBattleReport(pane){
   const metric=([label,key])=>`<tr><td>${number(home[key])}</td><th scope="row">${label}</th><td>${number(away[key])}</td></tr>`;
   pane.innerHTML=`<article class="battleReport"><header><div><small>${report.duel?'친구대전':state.rival?'AI 대전 · '+[...new Set(state.rival.picks.slice(0,FieldStudy.period(state.round)+1))].map(i=>FieldStudy.labels[i]).join(' → '):missionTitle(state.stageId)}</small><h2>${report.title}</h2><p>${report.reason} · ${state.round}라운드 · ${Math.floor(duration/60)}분 ${duration%60}초</p></div><div class="reportRoutes">${state.rival?'<button class="primary" id="againAI">다시 대전</button>':!report.duel&&!report.win?'<button class="primary" id="retryStage">재도전</button>':''}${state.receipt?`<button id="editSquad">스쿼드 변경</button>${report.win&&!state.rival&&missionNumber(state.stageId)<5?'<button id="nextMission">다음 작전</button>':''}`:''}<button class="${report.win||report.duel?'primary':'secondary'}" id="backLobby">${report.duel?'대전 목록':'작전 선택'}</button></div></header>
     <div class="reportBody"><section><h3>전투 요약</h3><div class="reportScroll" role="region" aria-label="전투 요약 통계" tabindex="0">${state.receipt?reportReward(state.receipt):state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}
-    <p class="reportNote">${note}</p><table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
+    <p class="reportNote">${descriptionLines(note)}</p><table class="matchTotals"><thead><tr><th>아군 · ${home.faction}</th><td></td><th>적군 · ${away.faction}</th></tr></thead><tbody>${rows.map(metric).join('')}</tbody></table></div></section>
     <section class="squadReport"><div class="reportSwitch"><h3>스쿼드 기록</h3><div>${['아군','적군'].map((label,i)=>`<button type="button" data-report-side="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div class="reportRoster reportScroll" role="region" aria-label="엘리트별 전투 기록" tabindex="0"></div></section></div></article>`;
   const statuses={active:'생존',fallen:'전사',recalled:'철수',reserve:'미출격'};
   function roster(side){

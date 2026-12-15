@@ -52,24 +52,27 @@
 // Installed only by the Three.js BETA builder. Ordinary players never receive
 // an owner token, authorization decisions or other players' saves.
 (async function betaPortal(){
+  function revealStatus(){
+    document.querySelector('.mastEnd')?.classList.add('unfoldStatus');
+  }
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
-  if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return;
-  const build='1.422',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
+  const build='1.423',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
   let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
-    agreement:'AI 학습 동의가 필요합니다.',
-    auth:'아이디와 비밀번호를 확인하세요. 이미 가입한 아이디라면 로그인하세요.',
-    credentials:'영문 소문자·숫자·밑줄 3~20자와 비밀번호 8자 이상을 사용하세요.',
-    denied:'관리자 계정에서만 사용할 수 있어요.',
-    locked:'마스터 코드를 확인하세요.',
-    rate:'잠시 후 다시 시도하세요.',conflict:'다른 기기의 저장본이 있어요. 동기화를 확인하세요.',
-    missing:'현재 빌드의 검증 표본이 부족해요.',large:'저장할 데이터가 너무 커요.'
-  }[e.message]||'서버 연결을 확인하고 다시 시도하세요.');
+    agreement:'AI 학습 동의가 필요합니다',
+    auth:'아이디와 비밀번호를 확인하세요\n이미 가입한 아이디라면 로그인하세요',
+    credentials:'영문 소문자·숫자·밑줄 3~20자와 비밀번호 8자 이상을 사용하세요',
+    denied:'관리자 계정에서만 사용할 수 있어요',
+    locked:'마스터 코드를 확인하세요',
+    rate:'잠시 후 다시 시도하세요',conflict:'다른 기기의 저장본이 있어요\n동기화를 확인하세요',
+    missing:'현재 빌드의 검증 표본이 부족해요',large:'저장할 데이터가 너무 커요'
+  }[e.message]||'서버 연결을 확인하고 다시 시도하세요');
   function panel(title,html,compact=true,required=false){
     closeView();closeView=()=>{};lockLogin=required;
     dialog.className='coriumPanel';dialog.setAttribute('aria-label',title);
@@ -167,7 +170,7 @@
   const agreement=`<div class="agreeRow">
     <label><input id="researchConsent" required type="checkbox">[필수] AI 학습용 전투 데이터 제공 동의</label>
     <button id="seeTerms" type="button" aria-expanded="false" aria-controls="termsInfo">보기</button></div>
-    <p id="termsInfo" hidden>운영자가 아이디·편성·라운드·자원·승패를 확인합니다. AI는 아이디를 제외한 전투 데이터를 학습합니다. 기록은 30일간 보관하며 계정에서 삭제할 수 있습니다. 동의해야 베타를 플레이할 수 있습니다.</p>`;
+    <p id="termsInfo" hidden>운영자가 아이디·편성·라운드·자원·승패를 확인합니다<br>AI는 아이디를 제외한 전투 데이터를 학습합니다<br>기록은 30일간 보관하며 계정에서 삭제할 수 있습니다<br>동의해야 베타를 플레이할 수 있습니다</p>`;
   function authScreen(title,fields){
     closeView();closeView=()=>{};lockLogin=true;
     dialog.className='coriumPanel authScreen';
@@ -244,7 +247,7 @@
     if(!await profileWrite(name,()=>({data,result:true})))throw Error('storage');
     loadProfile(name);sessionStorage.removeItem(SESSION_KEY);
     setMaster(masterKey);
-    showMenu('home');header();dialog.close();dialog.replaceChildren();
+    showMenu('home');header();dialog.close();dialog.replaceChildren();revealStatus();
     return user.revision?JSON.stringify(portable(data)):'';
   }
   async function loadAccount(account){
@@ -260,7 +263,7 @@
     }else if(!a.revision){
       const legacy=readProfiles()[LOCAL_COMMAND]?.data;
       if(legacy&&!localStorage.getItem(NS+'imported')&&(legacy.credits!==350||legacy.journal?.s1?.completed?.length||legacy.rewardBook?.xp>0||Object.values(legacy.owned||{}).some(ids=>ids.length>5))){
-        panel('이전 진행 기록 발견','<p>이 기기의 기존 베타 기록을 현재 계정에 복사할까요? 원본은 유지됩니다.</p><div class="row"><button id="keepLocal" class="primaryAction">기록 이어가기</button><button id="newLocal">새로 시작</button></div>',true,true);
+        panel('이전 진행 기록 발견','<p>이 기기의 기존 베타 기록을 현재 계정에 복사할까요? 원본은 유지됩니다</p><div class="row"><button id="keepLocal" class="primaryAction">기록 이어가기</button><button id="newLocal">새로 시작</button></div>',true,true);
         $('keepLocal').onclick=()=>{localStorage.setItem(NS+'imported',a.id);activate(legacy,true)};
         $('newLocal').onclick=()=>activate(SESSION_DEFAULT(),true);return;
       }
@@ -269,7 +272,7 @@
   }
   function resolveConflict(draft){
     conflict=true;cloudReady=false;header();
-    panel('저장 기록 선택','<p>다른 기기에서도 저장했어요. 계속 사용할 기록을 직접 선택하세요. 선택하지 않은 기록은 이 기기에 백업됩니다.</p><div class="row"><button id="keepCloud" class="primaryAction"></button><button id="keepDraft"></button></div>',true,true);
+    panel('저장 기록 선택','<p>다른 기기에서도 저장했어요<br>계속 사용할 기록을 직접 선택하세요<br>선택하지 않은 기록은 이 기기에 백업됩니다</p><div class="row"><button id="keepCloud" class="primaryAction"></button><button id="keepDraft"></button></div>',true,true);
     for(const [id,label,record,other] of [['keepCloud','서버',user.progress,draft.data],['keepDraft','이 기기',draft.data,user.progress]]){
       const button=$(id);button.textContent=label+' · 작전 '+record.stage+' / '+record.credits+' G';
       button.onclick=()=>{localStorage.setItem(NS+'backup:'+user.id,JSON.stringify(other));localStorage.removeItem(saveKey());activate(record,id==='keepDraft')};
@@ -278,7 +281,7 @@
   async function activate(data,dirty){
     cloudReady=false;conflict=false;retryAt=0;
     try{lastSave=await install(data)}
-    catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요.');return}
+    catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요');return}
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
@@ -298,7 +301,7 @@
         if(JSON.stringify(latest)===serial)localStorage.removeItem(saveKey());
         else localStorage.setItem(saveKey(),JSON.stringify({data:latest,rev:user.revision}));
       }catch(e){
-        if(e.status===409){conflict=true;toast('다른 기기에서 저장했습니다. 계정에서 기록을 확인하세요')}
+        if(e.status===409){conflict=true;toast('다른 기기에서 저장했습니다\n계정에서 기록을 확인하세요')}
         else retryAt=Date.now()+8000;
       }finally{header();syncing=null}
     })();
@@ -318,12 +321,12 @@
     const {lv,amount,cost}=levelState();
     panel(user.name,`<section><b>지휘관 Lv.${lv}　·　${amount} / ${cost} XP</b>
     <progress max="${cost}" value="${amount}"></progress>
-    <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다.</p>
+    <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
     if(transfer)$('syncAccount').parentElement.append(transfer);
     $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
     $('syncAccount').onclick=async()=>{try{await sync();if(retryAt)throw Error();await loadAccount()}catch(e){notice(errorText(e))}};
-    $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다.'))try{await call('erase');
+    $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
         notice('전투 기록 삭제 완료')}catch(e){notice(errorText(e))}};
     $('stopSession').onclick=logout;
@@ -333,7 +336,7 @@
     if(cloudReady){
       await sync();
       if(conflict||retryAt){
-        accountView();notice('먼저 동기화를 확인하세요.');return;
+        accountView();notice('먼저 동기화를 확인하세요');return;
       }
     }
     closing=true;
@@ -372,7 +375,7 @@
       await call('close',{key},true);
       if(!masterKey)localStorage.removeItem(lockFlag());
     }catch(e){
-      if(e.status!==403)toast('이 기기에서 잠갔어요. 연결되면 서버 잠금을 다시 확인해요.');
+      if(e.status!==403)toast('이 기기에서 잠갔어요\n연결되면 서버 잠금을 다시 확인해요');
     }
   }
   async function verifyMaster(){
@@ -429,7 +432,7 @@
     if(!permitted())throw Error('locked');
     const key=masterKey;
     return call(op,{build,key,...args}).catch(e=>{
-      if(key===masterKey&&[401,403].includes(e.status)){endAccess();toast('연구소 접속이 닫혔어요. 설정에서 다시 열 수 있어요.')}
+      if(key===masterKey&&[401,403].includes(e.status)){endAccess();toast('연구소 접속이 닫혔어요\n설정에서 다시 열 수 있어요')}
       throw e;
     });
   };
@@ -461,16 +464,16 @@
       if(group?.n)add('span','AI '+group.win+'승 / '+group.n+'판');
       $('labFactions').append(box);
     }
-    $('labBasis').textContent=sim?.training?'학습 '+sim.training+'판 · 독립 검증 '+sim.n+'판 · 캠페인 AI 기준':'현재 빌드의 캠페인 AI 검증 자료를 불러오지 못했어요.';
+    $('labBasis').textContent=sim?.training?'학습 '+sim.training+'판 · 독립 검증 '+sim.n+'판 · 캠페인 AI 기준':'현재 빌드의 캠페인 AI 검증 자료를 불러오지 못했어요';
   }
   const rosterBlock='<b id="labRoster"></b><div class="labGrid" id="labFactions"></div><small id="labBasis"></small>';
   function watch(data,current){
     dialog.querySelector('article').innerHTML=`${rosterBlock}<div class="row"><b id="feedTitle">전투 기록 연결 중…</b><small id="updated"></small></div>
       <div class="scroll"><table><thead><tr><th>계정</th><th>작전</th><th>세력</th><th>라운드</th><th>결과</th><th>최근 수신</th><th>학습 동의</th></tr></thead><tbody id="liveRows"></tbody></table></div>
-      <section><b>AI 대전 · 전술 자동 학습</b><p id="tacticalStats">학습 표본을 확인하고 있어요.</p>
-      <p>매 대전 전 채굴·중앙 쟁탈·기지 압박·호위 비중을 초반, 중반, 후반으로 나눠 다시 학습합니다. 캠페인은 고정 난이도를 사용합니다.</p></section>
+      <section><b>AI 대전 · 전술 자동 학습</b><p id="tacticalStats">학습 표본을 확인하고 있어요</p>
+      <p>매 대전 전 채굴·중앙 쟁탈·기지 압박·호위 비중을 초반, 중반, 후반으로 나눠 다시 학습합니다<br>캠페인은 고정 난이도를 사용합니다</p></section>
       <section><b>4라운드 전황으로 승리 가능성 예측</b>
-      <p>이 빌드의 연구소 경기와 학습에 동의한 완료 경기를 사용합니다. 연습·중도 이탈·무승부는 제외합니다. 사용자 검증은 5명부터 계정별로 분리합니다.</p>
+      <p>이 빌드의 연구소 경기와 학습에 동의한 완료 경기를 사용합니다<br>연습·중도 이탈·무승부는 제외합니다<br>사용자 검증은 5명부터 계정별로 분리합니다</p>
       <div id="networkResult"></div><div class="row"><button class="primaryAction" id="fitModel">모델 학습 및 검증</button><small>연구용 · 실전 자동 적용 꺼짐</small></div></section>
       <p>전체 빌드 최근 80건 · 클라이언트 보고 기준 · 4초 간격 갱신</p><div class="hint" id="cloudHint" role="status"></div>`;
     rosterSummary(data.sim);
@@ -483,11 +486,11 @@
     result(data.model);
     const showPolicy=()=>lab('policyStats').then(r=>{
       if(current())$('tacticalStats').textContent='연구소 '+r.lab+'판 ('+fmt(r.labShare)+') · 유저 '+r.players+'명 '+r.human+'판 ('+fmt(r.share)+') · 실전 AI '+r.ai+'판 ('+fmt(r.aiShare)+')　/　최근 동의 1,000판 중 계정당 8판까지';
-    }).catch(()=>{if(current())$('tacticalStats').textContent='학습 표본을 불러오지 못했습니다.'});
+    }).catch(()=>{if(current())$('tacticalStats').textContent='학습 표본을 불러오지 못했습니다'});
     showPolicy();let refreshCount=0;
     $('fitModel').onclick=async e=>{
       const button=e.currentTarget;button.disabled=true;notice('학습 중…');
-      try{const report=await lab('train');if(current()){result(report);notice('검증 결과와 가중치를 저장했어요.')}}
+      try{const report=await lab('train');if(current()){result(report);notice('검증 결과와 가중치를 저장했어요')}}
       catch(err){if(current())notice(errorText(err))}finally{button.disabled=false}
     };
     let timer;
@@ -526,7 +529,7 @@
         <select id="labStage" aria-label="전장"></select><button id="runPair" class="primaryAction">대조 실험</button>
         <button id="stopPair" hidden>중단</button></div>
         <p id="labAbilities"></p>
-        <p>나머지 세 세력과 같은 시드와 편성으로 진영을 교대합니다. 후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다.</p>
+        <p>나머지 세 세력과 같은 시드와 편성으로 진영을 교대합니다<br>후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다</p>
         <div id="patchSummary"></div><button id="savePatch" hidden>검증 후보 저장</button></section>
         <div class="hint" id="cloudHint" role="status"></div>`;
     rosterSummary(sim);
@@ -537,7 +540,7 @@
       line.textContent=teamName(id)+' AI　'+teams().filter(t=>list[t]?.n).map(t=>teamName(t)+' 상대 '+list[t].win+'승/'+list[t].n+'판').join(' · ');
       $('labDuels').append(line);
     }
-    $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 스테이지별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다.';
+    $('simIntro').textContent=sim?build+' · 캠페인 AI 독립 검증 '+sim.n+'판 · 스테이지별 AI 승률':'현재 빌드에 등록된 검증 결과가 없습니다';
     if(sim){
       sim.missions.forEach((r,i)=>{
         const el=document.createElement('div');el.textContent='STAGE '+(i+1);
@@ -574,7 +577,7 @@
     }
     closeView=()=>{view++;stop()};
     fields.forEach(id=>$(id).onchange=()=>{$('savePatch').hidden=true;candidate=null;$('patchSummary').textContent=''});
-    $('stopPair').onclick=()=>{stop();notice('중단했어요.')};
+    $('stopPair').onclick=()=>{stop();notice('중단했어요')};
     $('runPair').onclick=()=>{
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
@@ -582,14 +585,14 @@
       worker=new Worker('./campaign-study.js?v='+build);
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
-        stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다.');
+        stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
         candidate=r;report(r);$('savePatch').hidden=false;notice('대조 실험 완료');
       };
       worker.onerror=()=>{stop();notice('실험 실행 실패')};
       worker.postMessage({unit:$('labUnit').value,stat:$('labStat').value,percent:+$('labAmount').value,stage:+$('labStage').value});
     };
     $('savePatch').onclick=async()=>{
-      try{if(candidate){await lab('patch',{data:candidate});$('savePatch').hidden=true;notice('연구용 패치 후보를 저장했어요.')}}
+      try{if(candidate){await lab('patch',{data:candidate});$('savePatch').hidden=true;notice('연구용 패치 후보를 저장했어요')}}
       catch(e){notice(errorText(e))}
     };
   }
