@@ -32,17 +32,27 @@ const count=+ns,shard=+offset,shards=+total,n=+threads;
 assert([count,n,shard,shards].every(Number.isSafeInteger)&&count>0&&n>=1&&shard>=0&&shard<shards);
 const start=Math.floor(count*shard/shards),end=Math.floor(count*(shard+1)/shards);
 const spec={units,seed:14231512,deckSize,stage:1,stageCount:20,factionIds:factions,economy:release.economy,engineVersion:'1.423',balanceVersion:release.balanceVersion};
-assert(['check','train','validation'].includes(mode));
+assert(['check','train','validation','reach'].includes(mode));
 assert.equal(release.economy.carrierHP,800);
 assert.equal(release.economy.tactics.steelwing,1);
 function scenario(pair,leg){
   return scheduled(spec,pair,leg,mode==='validation'?'holdout':'train',mode==='check'?6:mode==='validation'?155040:31008);
 }
-function host(){
+function host(roster=structuredClone(units)){
   // Same mounted scripts and controller as the browser worker. No rendering, network or external state.
   const setup='const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},addEventListener(){}}; const document={getElementById:()=>element},window={},globalThis={CORIUM_RELEASE:release,CORIUM_VIEW:{particles:false}},performance={now:()=>0};function setTimeout(){} function renderMenu(){} function updateHUD(){} function uiSound(){}';
   const observer=installEliteObserver.toString().replace('const bonus=cooperationBonus(source);','const bonus=cooperationBonus(source); const bins=row(source).links??=[0,0,0];bins[bonus>=.50?2:bonus>0?1:0]++;');
-  return Function('UNITS','release', [setup,seeded,observer,headless(code),'return '+driveMatch].join('\n;\n'))(structuredClone(units),release);
+  const direction=mode==='reach'?`{
+    const stat=FieldAbilities.stat;
+    FieldAbilities.stat=function(u,key,...args){
+      const value=stat(u,key,...args);
+      return key==='rng'&&u.labLine&&value===2?2+2*Number.EPSILON:value;
+    };
+    const origin={x:0,y:0},t={...UNITS.find(v=>v.id==='A10'),rng:2,labLine:true};
+    const v=FieldAbilities.stat(t,'rng');
+    if(!basicAttackInRange(origin,{x:2,y:0},v)||basicAttackInRange(origin,{x:3,y:0},v)||basicAttackInRange(origin,{x:1,y:1},v)||!basicAttackInRange(origin,{x:2,y:2},2))throw Error('directional control');
+  }`:'';
+  return Function('UNITS','release',[setup,seeded,observer,headless(code),direction,'return '+driveMatch].join('\n;\n'))(roster,release);
 }
 function match(run,q){
   const r=run(structuredClone(q)),w=r.commandWindows;
@@ -51,7 +61,11 @@ function match(run,q){
   assert(['win','loss','draw','timeout'].includes(r.outcome));
   return r;
 }
-if(mode==='check'){
+if(mode==='reach'){
+  assert(!trial);
+  const {reach}=await import('./reach.mjs');
+  await reach({spec,host,match,n,shard,shards,out,count});
+}else if(mode==='check'){
   const run=host();
   for(let i=0;i<count*2;i++){
     const q=scenario(i>>1,i%2),a=match(run,q),b=simulate({units,scenario:q,engineDir:root});
