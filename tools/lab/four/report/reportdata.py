@@ -14,6 +14,9 @@ def pack(label):
   d['raw']={i:{k:round(vv,3) for k,vv in v.items()} for i,v in g['factions'].items()}
   d['play']={i:[round(50*r['games']/g['units'][i]['n'],2),round(r['dealt']/r['deploys'],1),round(r['alive']/r['deploys'],1),round(r['crew']/r['deploys'],2),round(g['units'][i].get('carrier-destroyed',0)*50/g['units'][i]['n'],2)] for i,r in g['deployed'].items()}
   if name=='standard':
+   d['opponents']={k:score(r) for k,r in g['opponents'].items()}
+   d['threeActive']={k:[r['games'],round(100*r['win']/r['games'],2),round(r['phases']/r['games'],1)]for k,r in g['fieldTrios'].items()}
+   assert len(d['opponents'])==4800 and len(d['threeActive'])==4560
    encoded=['']*62016
    for squad,r in g['squads'].items():
     i='UBAM'.index(squad[0])*15504+sum(math.comb(int(key[1:])-1,pos) for pos,key in enumerate(squad.split('+'),1))

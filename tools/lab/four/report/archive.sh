@@ -18,14 +18,14 @@ node extract.mjs live
 node extract.mjs final
 python3 - <<'PY'
 import json,os
-json.dump({'base-train':49428029614,'base-valid':49428131961,'reach':49428396830,'trial-train':49429684246,'trial-valid':int(os.environ['GITHUB_RUN_ID'])},open('ids.json','w'))
+json.dump({'base-train':49428029614,'base-valid':49428131961,'reach':49428396830,'trial-train':49429684246,'trial-valid':int(os.environ.get('VERIFIED_TRIAL_RUN',os.environ['GITHUB_RUN_ID'])),'qa':49435697220,'qa423':49433609978},open('ids.json','w'))
 PY
 python3 check.py base-train trial-train base-valid trial-valid
 python3 impact.py
-python3 reportdata.py "$RUNNER_TEMP/review/CORIUM-1423-Lab.html"
+python3 reportdata.py "$RUNNER_TEMP/review/CORIUM-1424-Lab.html"
 python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
 from stats import *
-print('## 1.423 밸런스 연구소 100만 판')
+print('## 1.424 밸런스 연구소 100만 판 · 1.423 기준 전투 일치 확인')
 for mode,title in [('standard','일반전'),('trio','3기 선출격전')]:
  print('\n###',title,'\n')
  print('|세력|기존|최종 후보|\n|---|---:|---:|')

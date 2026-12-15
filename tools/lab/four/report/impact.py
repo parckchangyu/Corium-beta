@@ -15,7 +15,7 @@ def measure(reach):
    delta('range3',{'actual':1,'short':-1},[k])
   if kind=='four':delta('range4',{'actual':1,'short':-1},[k])
   if kind in ('runner','factor'):
-   delta('move',{'actual':1,'slow':-1},['m'+str(m),k,('high' if m>=4 else 'low'),('melee' if r==1 else 'ranged')]+(['both'] if m>=3 and r>=3 else []))
+   delta('move',{'actual':1,'slow':-1},['m'+str(m),k,('high' if m>=4 else 'low'),('melee' if r==1 else 'ranged')]+(['both'] if m>=3 and r>=3 else [])+(['mobile'] if m>=4 and r>=2 else []))
   if kind=='factor':
    keys=[k,'r'+str(r),'m'+str(m)]
    if r>=3 and m>=3:keys.append('both')
