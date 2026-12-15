@@ -24,8 +24,8 @@ const EliteGrowth=(()=>{
     entry.fragments+=amount;
     (data.growth??={})[id]=entry;
   }
-  function change(data,unit,expected,action){
-    if(!data.owned[unit.faction]?.includes(unit.id))return false;
+  function change(data,unit,expected,action,master=false){
+    if(!master&&!data.owned[unit.faction]?.includes(unit.id))return false;
     const entry=clean(data.growth?.[unit.id]||{tier:1,level:1});
     if(expected!==entry.level)return false;
     if(action==='up'){
@@ -334,9 +334,10 @@ function drawPack(data,pool,quantity,practice=false){
   const results=[];
   for(let n=0;n<quantity;n++){
     const u=pool.units[Math.floor(Math.random()*pool.units.length)],ids=data.owned[u.faction];
-    const duplicate=ids.includes(u.id);
-    if(!duplicate)ids.push(u.id);
-    else EliteGrowth.credit(data,u.id,EliteGrowth.duplicate);
+    // Free draws keep their original within-pack duplicate rule without granting ownership.
+    const duplicate=ids.includes(u.id)||(practice&&results.some(item=>item.id===u.id));
+    if(duplicate)EliteGrowth.credit(data,u.id,EliteGrowth.duplicate);
+    else if(!practice)ids.push(u.id);
     results.push({id:u.id,duplicate,practice,fragments:duplicate?EliteGrowth.duplicate:0});
   }
   return results;
@@ -348,8 +349,8 @@ async function packOffer(faction,quantity=1){
   let practice=false;
   /* beta-access */ practice=!!profileData.master; /* /beta-access */
   supplyPending=true;
-  const results=practice?drawPack(copyData(profileData),pool,quantity,true):
-    await economicChange(name,profileData.rewardBook.epoch,data=>drawPack(data,Supply.pools(data).find(p=>p.id===faction),quantity));
+  const results=await economicChange(name,profileData.rewardBook.epoch,data=>
+    drawPack(data,Supply.pools(data).find(p=>p.id===faction),quantity,practice));
   if(!results||name!==activeProfile){supplyPending=false;return rejectAction('잔액과 저장 상태를 확인하세요')}
   if(typeof updateCreditReadout==='function')updateCreditReadout();
   const offer=document.querySelector(`[data-pack="${faction}"][data-count="${quantity}"]`);
@@ -376,7 +377,7 @@ start=function(scenario={}){
   if(scenario.rival)state.rival=scenario.rival;
   state.attempt=Object.freeze({id:receiptId(),profile:activeProfile,epoch:profileData.rewardBook.epoch,
     mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
-    test:practice||!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||(!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))});
+    fragmentsOnly:practice,test:!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||(!practice&&!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))});
 };
 const pendingKey=()=>PROFILE_DB+'-pending-'+activeProfile;
 function cachePending(attempt,remove=false){
@@ -392,6 +393,7 @@ function payAttempt(attempt){
 }
 async function settleMatch(match){
   const attempt=match.attempt&&{...match.attempt,captain:match.commanders?.[0]?.deployed?match.commanders[0].id:null,result:['win','loss','draw'][match.winner],round:match.round};
+  if(attempt?.fragmentsOnly&&(attempt.result!=='win'||!attempt.captain))return;
   if(!attempt?.result||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||!['campaign','arena'].includes(attempt.mode)||match.settling||match.receipt)return;
   match.settling=true;cachePending(attempt);
   try{

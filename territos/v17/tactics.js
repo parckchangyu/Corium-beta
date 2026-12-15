@@ -62,7 +62,7 @@ function inspectToken(id,acquisition=null,side=0){
     </dl>`:''}
 
     ${skill?`<div class="skillNote">${skill.startsWith('passive-')?passiveRows(u,skill.slice(8)):activeDescription(u,skill)}</div>`:''}
-    ${seen?`<p class="found">${(seen.practice?'연습 · ':'')+(seen.duplicate?'조각 +'+seen.fragments:'신규 엘리트 확보')} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
+    ${seen?`<p class="found">${seen.duplicate?'조각 +'+seen.fragments:seen.practice?'마스터 체험 · 미보유':'신규 엘리트 확보'} · ${acquisition.index+1}/${acquisition.items.length}</p>`:''}
     <div class="artifactControls"><button id="flipToken">${icon('flip')} 뒤집기</button>${acquisition?`<button id="nextToken">${more?'다음 엘리트':'확인'}</button>`:''}</div></div>
     <button id="inspectClose" class="closeInspect" aria-label="${acquisition?'모집 결과 닫기':'상세 닫기'}">${icon('cancel')}</button></section>`;
     $('flipToken').onclick=()=>{

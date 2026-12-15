@@ -196,14 +196,14 @@ function stageScreen(){
   const index=Math.floor((stage-1)/5),cleared=completedStage(stage);
   const def=CampaignRewards.reward(stage,prefFaction);
   const foe=CampaignRewards.opponent(prefFaction,stage);
-  const label=master?'마스터 연습 · 보상 없음':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
+  const label=master?'승리 시 출격한 캡틴 조각 +1':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
   $('main').dataset.region=zone.terrain;
   pane.innerHTML=Expedition.playModes()+(arenaOpen?
     `<div class="arenaBox"><div class="sectionCode">AI　/　${zone.latin}</div><h2>AI 대전</h2>
       <p class="storySmall">연구소 전술을 바탕으로 상대의 편성과 운영이 매판 달라집니다</p>
       <div class="arenaZones">${chapters.map((c,i)=>`<button data-zone="${i}" aria-pressed="${i===index}">${c.title}</button>`).join('')}</div>
-      <div class="arenaPrize">${master?'마스터 연습 · 보상 없음':'승리 +110 XP　◇32　·　무승부 +55 XP　·　패배 +35 XP'}</div>
-      <p class="storySmall">${master?'지역 내 무작위 전장 · 작전 진척도 유지':'승리하면 출격한 캡틴의 전용 조각을 1개 받습니다'}<br>패배·무승부는 4라운드부터 지급합니다<br>중도 이탈 시 보상이 없습니다</p></div>`:
+      <div class="arenaPrize">${master?'승리 시 출격한 캡틴 조각 +1':'승리 +110 XP　◇32　·　무승부 +55 XP　·　패배 +35 XP'}</div>
+      <p class="storySmall">${master?'마스터 모드에서는 전용 조각만 받습니다':'승리하면 출격한 캡틴의 전용 조각을 1개 받습니다<br>패배·무승부는 4라운드부터 지급합니다'}<br>중도 이탈 시 보상이 없습니다</p></div>`:
     `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
       <p class="missionGoal">${FactionRegistry.get(foe).n}</p>
       ${storyBrief(zone)}
@@ -228,6 +228,7 @@ function stageScreen(){
   }
 }
 function reportReward(r){
+  if(r.fragmentsOnly)return '<div class="reportReward"><b>캡틴 · '+unitById(r.captain).name+' 조각 +1</b></div>';
   const extra=r.extra?'　Lv.'+r.prior+' → '+r.level+' · 레벨 보상 ◇'+r.extra:'';
   return '<div class="reportReward"><b>+'+r.xp+' XP　◇'+r.base+'</b>'+extra+
     (r.captain?'<div>캡틴 · '+unitById(r.captain).name+' 조각 +1</div>':'')+
@@ -277,8 +278,8 @@ function shopScreen(){
     ${pools.map(({id,name,unitCost,units,art})=>`<section>
       <div class="packArt"><img draggable="false" src="${id==='mixed'?'./territos/v17/hq/supply-crate.webp':tokenUrl(unitById(art[0]))}" alt=""></div>
       <h3>${name}</h3><small>${id==='mixed'?'전체 세력':'지정 세력'} · ${units.length}명</small>
-      <button type="button" data-pack="${id}" data-count="1">1회 · ◇ ${unitCost}</button>
-      <button type="button" data-pack="${id}" data-count="10">10회 · ◇ ${unitCost*10}</button>
+      <button type="button" data-pack="${id}" data-count="1">1회 · ${profileData.master?'무료':'◇ '+unitCost}</button>
+      <button type="button" data-pack="${id}" data-count="10">10회 · ${profileData.master?'무료':'◇ '+unitCost*10}</button>
     </section>`).join('')}</div>`:'<p>모집할 수 있는 엘리트가 없습니다</p>'}
   </div>`;
   RewardUI.returnButton();

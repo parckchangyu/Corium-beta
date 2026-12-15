@@ -66,6 +66,7 @@ const CampaignRewards=(()=>{
         first:r.first===true,mode:r.mode==='arena'?'arena':'campaign',base:xpValue(r.base),extra:xpValue(r.extra),
         total:xpValue(r.total),xp:xpValue(r.xp),level:xpValue(r.level),prior:xpValue(r.prior),
         ...(policy.has(r.captain)?{captain:r.captain}:{}),
+        ...(r.fragmentsOnly===true?{fragmentsOnly:true}:{}),
         members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))};
     }
     for(const f of factions)for(const n of [5,10,15,20]){
@@ -96,6 +97,15 @@ const CampaignRewards=(()=>{
       !['win','draw','loss'].includes(a.result)||!/^[a-zA-Z0-9-]{1,100}$/.test(a.id))return null;
     const b=d.rewardBook,n=a.stageId,f=a.faction,practice=a.mode==='arena',won=a.result==='win';
     if(Object.hasOwn(b.attempts,a.id))return b.attempts[a.id];
+    // Master battles can use borrowed captains and locked stages. Save only
+    // the fragment and its receipt, including on retries after a reload.
+    if(a.fragmentsOnly===true){
+      const captain=a.captain;
+      if(!won||!policy.has(captain)||unitById(captain)?.faction!==f)return null;
+      EliteGrowth.credit(d,captain,1);
+      return b.attempts[a.id]={stageId:n,faction:f,mode:a.mode,captain,fragmentsOnly:true,
+        first:false,base:0,extra:0,total:0,xp:0,level:level(b.xp).lv,prior:level(b.xp).lv,members:[]};
+    }
     if(!practice&&!allowed(d,f,n))return null;
     // Record the winning captain before a story unlock can change the roster.
     const captain=won&&d.owned[f].includes(a.captain)&&unitById(a.captain)?.faction===f?a.captain:null;

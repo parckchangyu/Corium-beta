@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.426',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.427',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -630,7 +630,8 @@
   function track(){
     if(!cloudReady||closing||!user)return;
     if(!syncing&&Date.now()>retryAt)sync();
-    const now=state?.attempt&&!state.attempt.test&&state.attempt.profile===activeProfile&&!profileData.master?state:null;
+    const now=state?.attempt&&!state.attempt.test&&!state.attempt.fragmentsOnly&&
+      state.attempt.profile===activeProfile&&!profileData.master?state:null;
     if(previous&&previous!==now){
       if(!previous.betaReported)publish(previous,['win','loss','draw'][previous.winner]||'left',true);
       previous=null;
