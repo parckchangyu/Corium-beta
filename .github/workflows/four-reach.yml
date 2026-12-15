@@ -1,0 +1,108 @@
+name: CORIUM 1.425 LAB reach
+on:
+  push:
+    branches: [research/four-factions-v1425]
+    paths: ['.github/workflows/four-reach.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trials:
+    timeout-minutes: 95
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ff9716d8ae709ef862c41d585dcb5535bcf88c2a
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Matched pairs with four separate workers
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = 0 ]; then node tools/lab/four/run.mjs live check 12 0 1 check; fi
+          node tools/lab/four/run.mjs live reach 18300 "$SHARD" 20 "$RUNNER_TEMP/rows" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows/
+          retention-days: 7
+          compression-level: 6
+  collect:
+    runs-on: ubuntu-24.04
+    needs: trials
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ff9716d8ae709ef862c41d585dcb5535bcf88c2a
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Gather results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'lab-*' --dir "$RUNNER_TEMP/shards"
+          test "$(find "$RUNNER_TEMP/shards" -name 'reach-*.json' | wc -l)" = 80
+          mkdir -p "$RUNNER_TEMP/report"
+          node tools/lab/four/reach-summary.mjs live "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report/reach.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reach
+          path: ${{ runner.temp }}/report/
+          retention-days: 30
+          compression-level: 7
