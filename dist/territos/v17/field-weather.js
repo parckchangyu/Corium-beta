@@ -150,7 +150,9 @@ function batch(T,group,capacity,name,air){
 }
 
 export function createWeather(T,i,ground){
-  const record=groundHistory(),haze=batch(T,i.ground,LIMITS.air,'Drift and exhaust',true);
+  // Air shares miniature depth so a vent above the hull stays visible. The
+  // ground color pass is composited underneath every opaque actor pixel.
+  const record=groundHistory(),haze=batch(T,i.actors,LIMITS.air,'Drift and exhaust',true);
   const ink=batch(T,i.ground,1450,'Battle wear',false),r=new T.Vector3(),up=new T.Vector3(),point=new T.Vector3();
   const wind=i.wind;
   let report={},used=0,cap;
@@ -222,13 +224,13 @@ export function createWeather(T,i,ground){
     if(ratio<.56){
       const severe=ratio<.27;
       for(let k=0;k<(low?3:severe?8:5);k++){
-        const q=fract(t*.79+k*.38197),p=at(.12,.35,-.21);
+        const q=fract(t*.79+k*.38197),p=at(.09,.46,-.15);
         const a=.038+.075*q;
-        fleck(p.x+q*wind.x*.49+.035*sin(10*q+k),p.y+.53*q,p.z+q*wind.z*.49,a,a*.92,
+        fleck(p.x+q*wind.x*.49+.035*sin(10*q+k),p.y+.62*q,p.z+q*wind.z*.49,a,a*.92,
           severe?0x302e34:0x6f7279,.58*(1-q),k+.56*q);
       }
       if(severe){
-        const p=at(.12,.42,-.21);
+        const p=at(.09,.485,-.15);
         for(let j=0;j<3;j++)fleck(p.x+.054*(j-1),p.y+.023*sin(t*11+j),p.z,.037,.047+.022*sin(t*14+j),j===1?0xffdb82:0xf48642,.88,.74);
       }
     }

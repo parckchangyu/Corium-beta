@@ -899,6 +899,14 @@ globalThis.CoriumThree=(()=>{
         &&(troop||!strike||u.strike.at<u.windup.at);
       const preparation=windup?{x:u.windup.tx,y:u.windup.ty}:null;
       let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      if(fieldElite&&!launch&&!e.reduced){
+        p.field=true;
+        p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
+        p.miss=movement.missedBeat(u,time);
+        // A first attack can fail without a wind-up or a strike. Face its
+        // tile during recovery, leaving a live skill free to take priority.
+        if(p.miss&&!p.moving&&!windup)aim=p.miss;
+      }
       // Aim only at the active cast/release. Never expose a hidden mine's target.
       if(!troop&&!e.reduced){
         const pending=current.castQueue?.findLast(c=>c.unit===u&&c.at>=time);
@@ -908,17 +916,11 @@ globalThis.CoriumThree=(()=>{
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
         }
       }
-      if(fieldElite&&!launch&&!e.reduced){
-        p.field=true;
-        p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
-        p.miss=movement.missedBeat(u,time);
-        if(p.miss&&!p.moving&&!windup)aim=p.miss;
-      }
       const firing=troop&&!u.foreman&&strike&&time-u.strike.at<(u.strike.duration??.19);
       if(troop&&!firing&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
       // Hold the landing yaw through idle/queued commands, including late GLB
       // promotion. Release only for an actual movement or attack after launch.
-      if(fieldElite&&heading&&!launch&&(p.moving||strike||windup))heading.released=true;
+      if(fieldElite&&heading&&!launch&&(p.moving||strike||windup||p.miss))heading.released=true;
       if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
       else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const mining=troop&&!firing&&u.mode==='mining';
         const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}

@@ -1,5 +1,6 @@
 """Living battlefield regression. Use an isolated, built Three.js player."""
 import json
+import math
 import os
 import sys
 from functools import partial
@@ -38,7 +39,7 @@ try:
             page.locator('#cinemaSkip').tap()
         page.wait_for_function("CoriumThree.state().stage===1 && CoriumThree.state().frames>3", timeout=60000)
         page.evaluate("""()=>{
-          Object.assign(state,{pause:true,phase:'action',round:11,elapsed:30,site:[0,2],
+          Object.assign(state,{pause:true,phase:'action',round:11,elapsed:29,site:[0,2],
             captains:[],troops:[],mines:[[3,3],[1,4],[5,2]],obstacles:[],teams:['union','black_comet'],
             skillCues:[],ultimateCues:[],fallen:[],castQueue:[],ready:[false,false],formationDirty:true});
           state.carrierHP=[.21*state.carrierMaxHP,.47*state.carrierMaxHP];
@@ -52,9 +53,33 @@ try:
             return {weather:s.weather,draws:s.drawCalls,actors:CoriumThree.actorInfo().filter(u=>u.visible)
               .map(u=>[u.id,u.motionPolish?.cross,u.motionPolish?.recovery])}
           };
-          sampleField(30);
+          sampleField(29);
         }""")
-        page.wait_for_function("sampleField(30).actors.length===2", timeout=60000)
+        page.wait_for_function("sampleField(29).actors.length===2", timeout=60000)
+        # A miss on the first command releases the launch heading. A skill
+        # during the same recovery must turn toward its own target.
+        report['recoveryAim'] = page.evaluate("""()=>{
+          const [a,b]=state.captains, read=()=>CoriumThree.actorInfo().find(r=>r.id===a.id);
+          const locked=read().launchReleased===false;
+          a.order={kind:'attack',to:{x:a.x,y:a.y+1}};
+          tacticalFeedback(a,'miss',a.order.to);
+          sampleField(29.06);
+          const miss=read();
+          const cue={id:'C01',effect:'damage',side:a.side,x:b.x,y:b.y,src:{x:a.x,y:a.y},radius:0};
+          state.castQueue=[{unit:a,id:cue.id,target:b,at:29.27}];
+          state.skillCues=[{...cue,phase:'cast',at:29.07}];
+          sampleField(29.15);
+          const cast=read();
+          state.castQueue=[];
+          state.skillCues=[{...cue,phase:'release',at:29.27,caster:a.deployment}];
+          sampleField(29.29);
+          const release=read();
+          a.order=null;state.skillCues=[];
+          return {locked,unlocked:miss.launchReleased,miss:miss.yaw,cast:cast.yaw,release:release.yaw};
+        }""")
+        aim = report['recoveryAim']
+        assert aim['locked'] and aim['unlocked'] and abs(aim['miss']) < 1e-6, aim
+        assert all(abs(aim[phase]-math.pi/2) < 1e-6 for phase in ('cast', 'release')), aim
         report['exchange'] = page.evaluate("""()=>{
           const [a,b]=state.captains;
           for(const [u,v] of [[a,b],[b,a]])u.strike={at:30,duration:.31,sx:u.x,sy:u.y,tx:v.x,ty:v.y,melee:true,result:'hit'};
@@ -63,6 +88,26 @@ try:
         values = [row[1] for row in report['exchange']['actors']]
         assert values[0] and values[0] == -values[1], report
         page.screenshot(path=output/'exchange.png')
+        # Counting submitted quads misses an air layer hidden behind the hull.
+        # Compare the same rendered frame with and without critical damage.
+        report['hullFirePixels'] = page.evaluate("""()=>{
+          const world=c.previousElementSibling, surface=document.createElement('canvas');
+          surface.width=W;surface.height=H;
+          const ctx=surface.getContext('2d',{willReadFrequently:true});
+          const capture=hp=>{
+            state.carrierHP[0]=hp;
+            sampleField(30.095);
+            ctx.drawImage(world,0,0,W,H);
+            return ctx.getImageData(0,0,W,H).data;
+          };
+          const hp=state.carrierHP[0],before=capture(state.carrierMaxHP),after=capture(hp);
+          let lit=0;
+          for(let j=0;j<before.length;j+=4){
+            if(after[j]-before[j]>60 && after[j]-after[j+2]>50)lit++;
+          }
+          return lit;
+        }""")
+        assert report['hullFirePixels'] > 0, report
         for result in ['blocked', 'evade', 'miss']:
             info = page.evaluate("""kind=>{
               const [a,b]=state.captains;
@@ -96,13 +141,25 @@ try:
         page.set_viewport_size({'width': 667, 'height': 308})
         page.evaluate("CORIUM_VIEW.quality='low'")
         for area in [1, 6, 11, 16]:
-            info = page.evaluate("n=>sampleField(41+n/10,n)", area)
+            # Paused games still repaint from the active stage. Switch it too,
+            # so an animation frame cannot overwrite the capture with stage 1.
+            page.evaluate("""n=>{
+              stage=n;
+              $('fieldName').textContent=missionTitle(stage);
+              updateHUD();
+              sampleField(41+n/10,n);
+            }""", area)
+            page.wait_for_function("""n=>{
+              const s=CoriumThree.state();
+              return s.stage===n && (n===1 ? s.nativeTriangles>0 :
+                s.region?.key===sectorFor(n).terrain && s.region.ready);
+            }""", arg=area, timeout=60000)
+            info = page.evaluate("n=>sampleField(41.02+n/10,n)", area)
             assert 0 < info['weather']['air'] <= 23, info
             report[f'area-{area}'] = info
-            page.wait_for_timeout(400)
-            page.evaluate("n=>sampleField(41.02+n/10,n)", area)
             page.screenshot(path=output/f'area-{area}.png')
-        page.evaluate("CORIUM_VIEW.reduceMotion=true")
+            assert page.evaluate("CoriumThree.state().stage") == area
+        page.evaluate("stage=1;CORIUM_VIEW.reduceMotion=true")
         reduced = page.evaluate("sampleField(44)")
         assert reduced['weather']['ground'] == reduced['weather']['air'] == 0, reduced
         report['reduced'] = reduced
