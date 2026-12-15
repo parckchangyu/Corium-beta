@@ -83,6 +83,49 @@ test('Howler voice budget reserves important feedback and bounds repeated work s
   assert.equal(sound.status().activeVoices,4);
   f.setHidden(true);assert.equal(sound.play('win'),false);sound.silence();
 });
+test('opposite prediction criticals retain both pans and tails within the shared voice budget',async()=>{
+  for(const xs of [[84,760],[760,84]]){
+    const f=fixture(),{sound}=f.api;await sound.unlock();
+    const bank=f.instances.find(h=>h.options.src[0].endsWith('field-foley.mp3'));
+    const pos=x=>({x,y:210,width:844,height:390});
+    const hit=x=>sound.play('receive/predicted',pos(x));
+    for(let i=0;i<16;i++)sound.play('select');
+    assert.ok(hit(xs[0]));assert.ok(hit(xs[1]));
+    assert.equal(sound.status().stolen,2);
+    assert.equal(sound.status().activeVoices,16);
+    assert.equal(hit(422),false);
+    f.advance(74);
+    assert.equal(hit(xs[0]),false);assert.equal(hit(xs[1]),false);
+    const pans=xs.map(x=>sound.spatial(pos(x)).pan);
+    assert.deepEqual([...bank.ids.values()].map(row=>row.pan),[...pans,...pans]);
+    assert.ok(sound.status().activeLayers<=24);
+    f.advance(2);
+    assert.ok(hit(421));assert.equal(hit(423),false);
+    assert.equal(hit(xs[0]),false);assert.equal(hit(xs[1]),false);
+    sound.silence();
+    assert.ok(sound.play('receive/predicted'));assert.equal(hit(xs[0]),false);
+    assert.ok(sound.play('receive/hit',pos(xs[0])));
+    assert.equal(sound.play('receive/hit',pos(xs[1])),false);
+    sound.silence();f.advance(500);assert.equal(sound.status().activeLayers,0);
+  }
+});
+test('fast linked steps keep their cadence while other walkers and repeated contacts stay capped',async()=>{
+  const f=fixture(),{sound}=f.api;await sound.unlock();
+  const step=(deployment,stepAt)=>sound.play('step',0,{deployment,stepAt,locomotion:{entry:stepAt>0}});
+  assert.ok(step(1,0));
+  for(let i=1;i<=5;i++){
+    f.advance(150);
+    assert.equal(step(2,i*.15),false);
+    assert.equal(sound.play('step'),false);
+    assert.equal(step(1,(i-1)*.15),false);
+    assert.ok(step(1,i*.15));
+  }
+  f.advance(150);assert.equal(step(1,.9),false);
+  assert.equal(sound.status().activeVoices,6);
+  sound.silence();
+  assert.ok(sound.play('step'));f.advance(150);assert.equal(step(1,1.05),false);
+  f.advance(111);assert.ok(step(1,1.2));
+});
 test('Howler BGM authorizes on gesture, crossfades at most two tracks and resumes the same ID',async()=>{
   const f=fixture(),{music,sound}=f.api;music.update();
   assert.equal(music.status().tracks[0].playing,false);
@@ -373,4 +416,25 @@ test('Overlapping signals never multiply the dip. Silence cancels the envelope a
   assert.equal(sound.status().focus,0);
   assert.equal(bank.ids.size,n);
   assert.equal(sound.status().activeVoices,0);
+});
+
+test('wind uses one existing ambience loop and bay sounds obey the spatial mix and pause',async()=>{
+  const f=fixture(),{music,sound}=f.api;
+  f.setMatch(true);await sound.unlock();music.update(true);f.advance(0);f.advance(720);
+  const before=f.api.state().ambience;
+  f.ctx.CoriumAudio.weather(2,.93,-1);
+  const loop=f.instances.find(h=>h.options.src[0].endsWith('coastal-docks.wav'));
+  assert.equal(loop.ids.size,1);
+  const voice=loop.ids.get(before.id);
+  assert.ok(voice.pan<0&&voice.pan>=-.18);assert.ok(voice.volume>before.volume);
+  for(const kind of ['field/gear','field/bay','field/vent']){
+    assert.equal(sound.play(kind,{x:690,y:300,width:844,height:390}),true);
+    assert.equal(sound.play(kind),false);
+  }
+  assert.ok(sound.status().lastSpatial.pan>0);
+  f.ctx.state.pause=true;music.update();f.advance(3800);
+  assert.equal(sound.play('field/vent'),false);
+  assert.equal(loop.playing(before.id),false);
+  assert.equal(sound.status().activeVoices,0);
+  f.ctx.state.pause=false;f.ctx.mute=true;assert.equal(sound.play('field/bay'),false);
 });

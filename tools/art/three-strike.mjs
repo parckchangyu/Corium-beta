@@ -1,7 +1,44 @@
+import {attackFitting} from '../../dist/territos/v17/armament.js';
+import {PERFORMANCE} from '../../dist/territos/v17/elite-performance.js';
+
+// Emit the same grip for the classic-script audio mixer, including Monarch.
+// This runs in the builder, never per-frame or on the simulation worker.
+export function attackSounds(){
+  const close={pole:'spear',tool:'spear',claw:'hook',club:'baton'};
+  const short={heavy:'auto',dual:'pistol',mount:'cannon',device:'field'};
+  const cue=id=>{
+    const {kind,family,shot}=attackFitting(id,0);
+    if(!shot)return close[family]??family;
+    if(kind==='spell')return 'vine';
+    if(kind==='bow')return 'bow';
+    if(kind==='aim')return 'scope';
+    return id==='U17'?'pistol':short[family]??'optic';
+  };
+  return Object.keys(PERFORMANCE).map(id=>[id,cue(id)]);
+}
+
 // Keep the source's primary contact when the same tick also hits a neighbour.
 // Every recipient still gets its own impact, shot, damage, audio and effects.
 export function adaptThreeStrike(source){
   const anchors=[
+    // Keep the shared simulation unchanged. Only the Three.js player
+    // aligns elite step audio with the second print and cancels stale cues.
+    ['FieldSound.play(kind,spatial);',"FieldSound.play(kind,spatial,kind==='step'&&position?.id?position:null);"],
+    ["queueMotionCue(interval*.50,'step',holder,holder.side);","queueEliteStep(holder);"],
+    ["    queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);\n",''],
+    ["cp.locomotion.exit=m.status==='moving'&&m.path.length>0;",
+     "cp.locomotion.exit=m.status==='moving'&&m.path.length>0;\n    queueEliteStep(cp);"],
+    ['function advanceMotionCues(){',`function queueEliteStep(unit){
+  // Match groundHistory's second print (the braking boot on arrival).
+  // The first action tick may have started this step one tick in the past.
+  const start=unit.locomotion.entry?0:.045,end=unit.locomotion.exit?0:.045;
+  const contact=start+.75*(1-start-end);
+  const at=unit.stepAt+unit.stepDuration*contact;
+  state.motionCues.push({at,kind:'step',unit,side:unit.side,stepAt:unit.stepAt});
+}
+function advanceMotionCues(){`],
+    ["e.kind==='step'&&(u.id?!u.live:u.hp<=0)","e.kind==='step'&&(u.id?!u.live||u.locomotion?.at!==e.stepAt:u.hp<=0)"],
+    ['shots.push({eliteId:source.id,','shots.push({eliteId:source.id,rng:source.rng,'],
     ["queueMotionCue(.45,'landing',cp,side,'deploy');",
      "queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');"],
     ["audio('withdraw',cp);queueMotionCue(.64,'boarding',cp,side);",

@@ -1,7 +1,7 @@
 name: CORIUM field choreography review
 on:
   push:
-    branches: ['art/elite-choreography']
+    branches: ['art/elite-choreography', 'art/living-battlefield-26-35']
     paths:
       - 'dist/**'
       - 'tests/**'
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           result=0
-          for suite in skill-objects captain-animations elite-performance; do
+          for suite in field-weather skill-objects captain-animations elite-performance; do
             "$RUNNER_TEMP/qa/bin/python" "tools/lab/check-$suite.py" "$RUNNER_TEMP/player" "$RUNNER_TEMP/review/$suite" || result=1
           done
           exit "$result"

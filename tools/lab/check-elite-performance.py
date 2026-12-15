@@ -23,6 +23,7 @@ server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(site
 Thread(target=server.serve_forever, daemon=True).start()
 errors = []
 results = []
+routes = []
 try:
     with sync_playwright() as pw:
         def open_field():
@@ -180,16 +181,79 @@ try:
                 assert old[3] != new[3] and old[4] == new[4], (old, new)
                 assert abs(old[5]) < .03 and abs(new[5]) < .03, (old, new)
             assert all(a[1] == 'idle' and not a[2] for a in guard['reset']), guard
+            # Exercise both transitions on every real rig. The first attack
+            # faces +Z, the step goes +X, and the next contact faces +Z again.
+            crossing = page.evaluate("""()=>{
+              const at=Math.ceil(state.elapsed)+1.2,d=.30;
+              const sample=t=>{state.elapsed=t;return paintFixture()};
+              const snap=(u,at)=>({at,duration:u.rng===1?.31:.26,beat:0,result:'hit',
+                melee:u.rng===1,sx:u.x,sy:u.y,tx:u.x,ty:u.y+1});
+              for(const u of state.captains){
+                u.sx=u.x-1;u.sy=u.y;u.stepAt=at;u.stepDuration=d;
+                u.locomotion={at,entry:false,exit:false,index:0};
+                u.strike={...snap(u,at),sx:u.sx,tx:u.sx};
+              }
+              const read=t=>sample(t).map(a=>({id:a.id,name:a.motion,yaw:a.yaw,
+                pivot:a.motionPolish?.balance?.pivot,pose:a.motionPolish?.signature}));
+              const first=read(at),walk=read(at+d/2),repeat=read(at+d/2);
+              read(at+d*.90);
+              for(const u of state.captains)u.strike=snap(u,at+d);
+              const last=read(at+d),settled=read(at+d+.18);
+              // The engine retains order.to after the final command. It
+              // must not turn an idle actor toward an earlier target.
+              const leave=at+1;
+              for(const u of state.captains){
+                u.stepAt=leave;u.locomotion.at=leave;
+                u.commands=['attack','move'];u.actionIndex=1;
+                u.order={kind:'attack',to:{x:u.sx,y:u.y+1}};
+                u.strike={...snap(u,leave),sx:u.sx,tx:u.sx};
+              }
+              read(leave);
+              const approach=read(leave+d*.90);
+              for(const u of state.captains)u.actionIndex=2;
+              const stop=read(leave+d),rest=read(leave+d+.4);
+              for(const u of state.captains){
+                u.strike=null;u.stepAt=null;u.locomotion=null;u.sx=u.x;
+                u.commands=[];u.order=null;u.actionIndex=0;
+              }
+              sample(leave+1);
+              return first.map((a,i)=>{
+                const b=walk[i],c=last[i];
+                if(stop[i].name!=='idle'||rest[i].name!=='idle'||
+                   [approach[i],stop[i],rest[i]].some(r=>Math.abs(r.yaw-Math.PI/2)>1e-5))
+                  throw Error('Turn after arrival '+JSON.stringify([approach[i],stop[i],rest[i]]));
+                if(a.name!=='attack'||b.name!=='walk'||c.name!=='attack'||
+                   Math.abs(a.yaw)>1e-5||Math.abs(b.yaw-Math.PI/2)>1e-5||Math.abs(c.yaw)>1e-5||
+                   !(c.pivot>.34)||settled[i].pivot!==0||!b.pose||
+                   JSON.stringify(b.pose)!==JSON.stringify(repeat[i].pose))
+                  throw Error('Step transition '+JSON.stringify([a,b,repeat[i],c,settled[i]]));
+                return [a.id,a.yaw,b.yaw,c.yaw,c.pivot,stop[i].yaw,rest[i].yaw];
+              });
+            }""")
+            assert [r[0] for r in crossing] == group, crossing
+            routes.extend(crossing)
             for i in range(4):
-                batch = page.evaluate("""()=>{
+                batch = page.evaluate("""take=>{
                   state.elapsed+=1;shots.length=0;
                   for(const u of state.captains){
-                    const target={x:u.x+1,y:u.y,sx:u.x+1,sy:u.y,side:1};
+                    // Alternate adjacent and max-range targets. A bow or a
+                    // spell must never turn into a lunge against a neighbour.
+                    const dx=take%2?u.rng:1, x=u.x+dx<8?u.x+dx:u.x-dx;
+                    const target={x,y:u.y,sx:x,sy:u.y,side:1};
                     animateStrike(u,target,false,target,'hit');
                   }
                   const rows=paintFixture();
+                  for(const u of state.captains){
+                    const p=rows.find(r=>r.id===u.id)?.motionPolish;
+                    const shot=shots.find(s=>s.eliteId===u.id);
+                    const ranged=['spell','bow','shot','aim','lob'].includes(p?.delivery);
+                    if(!p?.delivery || ranged!==(u.rng>1) || u.strike.melee===ranged ||
+                       shot?.rng!==u.rng || shot?.kind!==(ranged?'원거리':'근접') ||
+                       (ranged && p.balance.travel!==0) || (!ranged && p.balance.travel<=0))
+                      throw Error('Attack mismatch '+JSON.stringify([u.id,u.rng,p?.delivery,u.strike,shot]));
+                  }
                   return rows.map(a=>[a.id,a.motion,a.motionPolish?.variant,a.motionPolish?.signature]);
-                }""")
+                }""", i)
                 assert len(batch) == 5 and all(a[1] == 'attack' and a[2] and a[3] for a in batch), batch
                 results.extend(batch)
             if start % 20 == 0:
@@ -295,4 +359,4 @@ try:
         browser.close()
 finally:
     server.shutdown()
-    (out/'performance.json').write_text(json.dumps(dict(errors=errors, results=results)))
+    (out/'performance.json').write_text(json.dumps(dict(errors=errors, results=results, routes=routes)))

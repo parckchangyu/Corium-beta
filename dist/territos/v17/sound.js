@@ -29,6 +29,7 @@ const FieldSound = (() => {
   };
   // END GENERATED SAMPLE INDEX
   const active=new Set(),last=new Map(),variation=new Map();
+  let lastStep=null;
   // Short, gain-staged edits of the same licensed local recordings.
   const movementMix={blast:['fall',.65,.85],shield:['tag',.78,.58],impact:['hit',.84,.75],predicted:['tag',1.33,.50],plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
     departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
@@ -43,8 +44,8 @@ const FieldSound = (() => {
   const tails={purchase:['confirm',1.2,.32,.07],found:['tag',1.18,.34,.09],upgrade:['tag',1.36,.35,.095],
     sinking:['hit',.65,.53,.115],corePulse:['mineHit',.78,.32,.08],rockBreak:['mineHit',1.12,.38,.035]};
   const important=new Set(['win','sinking','found','purchase','upgrade','blast','corePulse','shield','error']);
-  const background=new Set(['mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
-  const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
+  const background=new Set(['field/gear','field/bay','field/vent','mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
+  const workGap={'field/gear':1.8,'field/bay':.85,'field/vent':3.4,mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
     phaseUp:[[95,49,.30],[190,580,.16],[61,37,.24,.09]],phaseDown:[[420,250,.16],[670,420,.19,.08]],
     select:[[650,480,.06]],open:[[330,510,.10],[590,775,.14,.035]],close:[[580,405,.08],[350,245,.10,.025]],
@@ -252,6 +253,10 @@ const FieldSound = (() => {
     const sample=({tag:'latch',coin:'links',leaf:'leaves',fall:'rock',hit:'body',slash:'cut',deploy:'engine',select:'cloth',mineHit:'plate'})[clip];
     dress('passive/'+name,sample,1,.18);
   }
+  // Reuse short licensed foley at worker priority. Never use a UI fallback.
+  dress('field/gear','cloth',.79,.20,'latch',1.07,.095,.105);
+  dress('field/bay','latch',.68,.21,'engine',.68,.16,.056);
+  dress('field/vent','engine',.59,.19);
   let fieldBank=null,fieldFailedAt=-Infinity;
   function prepareField(){
     if(fieldBank||now()-fieldFailedAt<30)return;
@@ -566,17 +571,28 @@ const FieldSound = (() => {
     if(mixFrame!==null)cancelAnimationFrame(mixFrame);
     mixFrame=null;pressure=0;dips.clear();
     for(const voice of [...active])voice.stop();
-    last.clear();
+    last.clear();lastStep=null;
   }
-  function play(kind,position=0){
+  function play(kind,position=0,stepper=null){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
     const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
     const rank=priority(kind,battle),sp=spatial(position,rank);
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
-    if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
+    // Only clearly separated critical impacts get independent 75 ms windows.
+    // A central or unpositioned impact shares both to avoid doubling at center.
+    const keys=kind==='receive/predicted'
+      ?sp.pan<=-.16?['critical/L']:sp.pan>=.16?['critical/R']:['critical/L','critical/R']
+      :[kind];
+    // One continuous runner may exceed the crowd cadence. Coalesce duplicate
+    // contacts, other walkers, and foremen under the ordinary 260 ms gate.
+    const walking=kind==='step'&&stepper?.deployment!=null;
+    const nextStep=walking&&stepper.locomotion?.entry&&stepper.deployment===lastStep?.deployment&&stepper.stepAt>lastStep.at;
+    const gap=workGap[kind]??(kind==='step'?(nextStep?.09:.26):kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045);
+    if(battle&&keys.some(key=>at-(last.get(key)??-Infinity)<gap)){dropped++;return false}
     const field=fieldBank?.state()==='loaded'?fieldMix[kind]:null;
+    if(kind.startsWith('field/')&&!field)return false;
     let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
       if(phaseSwitch(kind)){
@@ -605,7 +621,9 @@ const FieldSound = (() => {
       for(const v of active)if(v.rank<=rank&&(!victim||v.rank<victim.rank))victim=v;
       if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
     }
-    last.set(kind,at);lastSpatial={kind,...sp};
+    for(const key of keys)last.set(key,at);
+    if(kind==='step')lastStep=walking?{deployment:stepper.deployment,at:stepper.stepAt}:null;
+    lastSpatial={kind,...sp};
     const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
       for(const timer of voice.timers)clearTimeout(timer);
@@ -690,7 +708,17 @@ const FieldAmbience=(()=>{
   const blocked=()=>audioUnavailable()||!!match()?.pause||globalThis.Howler?.ctx?.state==='interrupted'||muted();
   const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(stage)?.music:null};
   const target=()=>phase==='action'?.72:1;
-  function gain(r){if(r?.id!=null&&r.howl)r.howl.volume(Math.max(0,Math.min(1,r.profile.gain*gameVolume()*r.weight)),r.id)}
+  function air(r){return r.profile.gain*gameVolume()*r.weight*(r.gust??1)}
+  function weather(time,power,pan){
+    const r=row;
+    if(!r||r.exiting||r.id==null||blocked()||!r.howl?.playing(r.id))return;
+    if(r.lastAir<=time&&time-r.lastAir<.12)return;
+    r.lastAir=time;
+    r.gust=.90+.21*power;
+    r.howl.stereo?.(Math.max(-.18,Math.min(.18,pan*power*.17)),r.id);
+    gain(r);
+  }
+  function gain(r){if(r?.id!=null&&r.howl)r.howl.volume(Math.max(0,Math.min(1,air(r))),r.id)}
   function refreshLevels(){if(row)gain(row)}
   function cancel(r){if(r.frame)cancelAnimationFrame(r.frame);r.frame=0;r.target=null}
   function release(r=row){
@@ -763,8 +791,8 @@ const FieldAmbience=(()=>{
     row.exiting=false;if(gesture)row.blocked=false;
     ensure(row);refreshLevels();
   }
-  function status(){return {channel:'game',scene:row?.scene||null,phase,authorized,playing:!!row?.howl&&row.id!=null&&row.howl.playing(row.id),id:row?.id??null,weight:row?.weight??0,volume:row?row.profile.gain*gameVolume()*row.weight:0,errors}}
-  return {update,suspend,refreshLevels,status};
+  function status(){return {channel:'game',scene:row?.scene||null,phase,authorized,playing:!!row?.howl&&row.id!=null&&row.howl.playing(row.id),id:row?.id??null,weight:row?.weight??0,volume:row?air(row):0,errors}}
+  return {update,suspend,refreshLevels,status,weather};
 })();
 
 const FieldMusic=(()=>{
@@ -991,7 +1019,7 @@ function uiSound(kind){
     await unlocking;if(!mute)FieldSound.play(cue);
   },0);
 }
-globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status(),ambience:FieldAmbience.status()}),spatial:FieldSound.spatial});
+globalThis.CoriumAudio=Object.freeze({weather:FieldAmbience.weather,state:()=>({sfx:FieldSound.status(),music:FieldMusic.status(),ambience:FieldAmbience.status()}),spatial:FieldSound.spatial});
 function syncSoundPreference(){
   if(mute){pendingUiCue=null;clearTimeout(uiTimer);uiTimer=null;FieldSound.silence()}
   else uiSound('select');

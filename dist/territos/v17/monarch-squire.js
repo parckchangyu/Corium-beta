@@ -1,4 +1,4 @@
-import {transferBeat} from './crew-motion.js';
+import {transferBeat,resetBeat} from './crew-motion.js';
 // T-monarch / 시종. Local +Z is the prow. The hull, engine nacelles, sensor,
 // clamps and ore have independent pivots. Small engraved panels share a draw.
 import {contactPose} from './impact-art.js';
@@ -220,6 +220,16 @@ export function poseSquire(row,u,p,time,reduced,exit){
   const sway=contact&&loaded?sin(pi*contact.t)*(.025*contact.turn-.016*contact.roll):0;
   cargo.rotation.z=-roll*.21-.44*sway;
   cargo.position.y=loaded&&!reduced?.005*hover:0;
+  const reset=!mining&&(!reacting||reacting.name==='heal')?resetBeat(u,time,reduced,exit):0;
+  if(reset){
+    body.position.y+=.055*Math.abs(reset);
+    for(const [j,wing] of s.wings.entries())wing.rotation.z+=(j?-1:1)*.21*reset;
+  }
+  if(flying&&loaded&&!reacting&&!reduced){
+    const brake=Math.sin(Math.PI*Math.max(0,Math.min(1,p.progress??.5)));
+    body.rotation.x+=.087*brake;
+    cargo.rotation.z+=.14*brake*Math.sin(phase-.55);
+  }
   const transfer=transferBeat(u,time,reduced,exit);
   info.transfer=transfer?.phase;
   cargo.position.z=0;

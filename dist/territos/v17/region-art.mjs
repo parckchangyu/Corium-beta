@@ -297,19 +297,21 @@ export function grovePlants(surface){
   return {positions,colors,bend,indices,shadows};
 }
 
-function mountUnderstory(T,ground,surface,t,ownMesh){
+import {grassGLSL} from './field-weather.js';
+function mountUnderstory(T,ground,surface,t,ownMesh,wind){
   const p=grovePlants(surface),g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p.positions,3));
   g.setAttribute('pigment',new T.Float32BufferAttribute(p.colors,3));
   g.setAttribute('bend',new T.Float32BufferAttribute(p.bend,1));
   g.setIndex(p.indices);
-  const m=new T.ShaderMaterial({uniforms:{t},side:T.DoubleSide,toneMapped:false,
-    vertexShader:`attribute vec3 pigment;attribute float bend;
+  const m=new T.ShaderMaterial({uniforms:{t,...wind},side:T.DoubleSide,toneMapped:false,
+    vertexShader:grassGLSL+`attribute vec3 pigment;attribute float bend;
       varying vec3 rgb;uniform float t;
       void main(){
         vec3 p=position;rgb=pigment;
         float wave=sin(t*1.29+p.x*1.23+p.z*1.64+.54*sin(p.z*2.3-t*.85));
-        p.xz+=vec2(.104,.057)*wave*bend;
+        p.xz+=vec2(.031,.016)*wave*bend;
+        p+=sweepGrass(p.xz,bend);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`varying vec3 rgb;
@@ -357,7 +359,7 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
   const m=new T.ShaderMaterial({uniforms:u,defines:{REGION:id},vertexShader,fragmentShader,toneMapped:false});
   const geo=terrainGeometry(T,e.stage);
   const mesh=ownMesh(i.ground,geo,markMineFloor(i,m));mesh.name='S1 '+key+' / ground';
-  if(id===2)mountUnderstory(T,i.ground,surface(e.stage),u.t,ownMesh);
+  if(id===2)mountUnderstory(T,i.ground,surface(e.stage),u.t,ownMesh,i.wind);
   const reliefTriangles=geo.index.count/3;
   const cache=new Map();
   function request(q){

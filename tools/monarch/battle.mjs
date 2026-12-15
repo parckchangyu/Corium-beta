@@ -132,6 +132,7 @@ async function installBattle(out,beta,engineVersion=version){
         // The v1.313 fallback derives its dimensions from historical class,
         // HP and armor. Those geometry inputs must not follow a balance patch.
         const prior={U14:'제어',U18:'지원',B02:'수호',B03:'수호'};
+        d.attack_type=u.attack_type;
         d.geometry={guard:(prior[d.id]??d.role)==='수호',hp:d.stats.hp,defense:d.stats.defense};
         for(const stat of ['hp','atk','defense','rng','mov','spd','cost'])d.stats[stat]=u[stat];
       }

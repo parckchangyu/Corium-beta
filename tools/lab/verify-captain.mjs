@@ -195,11 +195,13 @@ function suite(){
     for(const [prefix,row] of Object.entries(steps))for(const [i,digit] of [...row].entries()){
       const id=prefix+String(i+1).padStart(2,'0'),base=unitById(id),mov=Number(digit);
       assert.equal(base.mov,mov,id);
-      state.eliteStats=[{[id]:{...base,mov:mov===1?5:1,hp:base.hp+10}}];
+      state.eliteStats=[{[id]:{...base,mov:mov===1?5:1,rng:4,attack_type:base.rng>1?'근접':'원거리',hp:base.hp+10}}];
       const u=makeCaptain(id,0,1,1);
       state.captains=[u];
       assert.equal(u.hp,base.hp+10,id);
       assert.equal(FieldAbilities.stat(u,'mov'),mov,id);
+      assert.equal(u.rng,base.rng,id);
+      assert.equal(u.attack_type,base.rng>1?'원거리':'근접',id);
       const routes=movementRoutes(u);
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
         const d=Math.abs(x-u.x)+Math.abs(y-u.y);
@@ -222,10 +224,13 @@ function suite(){
     for(const base of UNITS){
       const id=base.id,range=three.has(id)?3:two.has(id)?2:1;
       assert.equal(base.rng,range,id);
-      state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4}}];
+      const type=range===1?'근접':'원거리';
+      assert.equal(base.attack_type,type,id);
+      state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4,attack_type:range===1?'사격':'근접'}}];
       const u=makeCaptain(id,0,3,3),target=makeCaptain('U01',1,3+range,3);
       state.captains=[u,target];
       assert.equal(u.hp,base.hp+10);
+      assert.equal(u.attack_type,type,id);
       assert.equal(FieldAbilities.stat(u,'rng'),range,id);
       const outside={x:4+range,y:3},cells=attackPreview(u).cells;
       assert.ok(cells.some(p=>cellKey(p)===cellKey(target)),id);

@@ -18,14 +18,14 @@ const scores={
  U13:['scan','L',-24, 13, 9,.35,.41,0x84f4ff],
  U14:['brace','L',-15,18,24,.42,1.06,0x97a1ff],
  U15:['scan','L',-41, -6,11,.24,.68,0xff8d82],
- U16:['snap','L',-21,  4,14,.27,.72,0x5ff5d2],
- U17:['lift','L',-19, 24,16,.45,.63,0x80ffc7],
- U18:['wall','L',-30, 16,18,.26,.83,0x88e6ff],
- U19:['scan','L', 16,-24,15,.38,.77,0xffcf77],
- U20:['snap','L',-34,  8,10,.17,.54,0xa4caff],
+ U16:['drop', 'L',-21,  4,14,.27,.72,0x5ff5d2],
+ U17:['snap', 'L',-19, 24,16,.45,.63,0x80ffc7],
+ U18:['punch','L',-30, 16,18,.26,.83,0x88e6ff],
+ U19:['drop', 'L', 16,-24,15,.38,.77,0xffcf77],
+ U20:['punch','L',-34,  8,10,.17,.54,0xa4caff],
  B01:['hook','L',-43,-12,26,.43,1.16,0xff973a],
  B02:['drive','L',-25, 11,20,.24,.99,0xff7245],
- B03:['brace','R',16, 20,24,.45,1.22,0xffa13f],
+ B03:['drive','R',16, 20,24,.45,1.22,0xffa13f],
  B04:['lift','R', 25, 25,18,.36,1.15,0xffcb4c],
  B05:['punch','L',-14,-9,25,.32,1.12,0xff632a],
  B06:['cut', 'R', 67, 16,16,.16,1.03,0xff9655],
@@ -34,15 +34,15 @@ const scores={
  B09:['sight','R',13, -3,21,.47,.64,0xffcc89],
  B10:['snap','R', 26, 12,17,.22,.95,0xff9137],
  B11:['lob', 'R',  7, 58,30,.48,1.24,0xff622c],
- B12:['brace','R',26, -9,15,.25,.91,0xc5a2ff],
+ B12:['punch','R',26, -9,15,.25,.91,0xc5a2ff],
  B13:['hook','L',-52, 16,23,.39,1.05,0xffbd65],
- B14:['lob', 'R', 43, 31,11,.21,.72,0xff8f55],
- B15:['scan','L',-30,-16,13,.25,.57,0xffd140],
- B16:['snap','L',-37, 13,12,.19,.77,0xff924f],
- B17:['lift','R', 26, 12,19,.51,.68,0xffc276],
- B18:['wall','R', 22,  6,17,.29,.96,0xff5c36],
+ B14:['punch','R', 43, 31,11,.21,.72,0xff8f55],
+ B15:['cut',  'L',-30,-16,13,.25,.57,0xffd140],
+ B16:['cut',  'L',-37, 13,12,.19,.77,0xff924f],
+ B17:['punch','R', 26, 12,19,.51,.68,0xffc276],
+ B18:['snap', 'R', 22,  6,17,.29,.96,0xff5c36],
  B19:['scan','R', 41,  5,12,.23,.66,0xffb24e],
- B20:['lift','L',-21, 30,21,.31,1.13,0xff7f42],
+ B20:['hook', 'L',-21, 30,21,.31,1.13,0xff7f42],
  A01:['wall','R', 13, -4,29,.49,.76,0x66ffc0],
  A02:['cut', 'R', 44, 27,18,.31,.74,0xbefca5],
  A03:['lift','L',-27, 22,14,.52,.69,0xf5db8c],
@@ -60,7 +60,7 @@ const scores={
  A15:['lift','R', 21, 28,22,.50,.82,0xffdc83],
  A16:['cut', 'L',-42, 22,14,.26,.95,0x6cf3c3],
  A17:['lift','L',-33, 26,15,.46,.82,0xa3ff9a],
- A18:['draw','R', 37,  9,20,.41,.93,0xbafacb],
+ A18:['punch','R', 37,  9,20,.41,.93,0xbafacb],
  A19:['scan','R', 44, 11,10,.34,.52,0xffee93],
  A20:['lift','R', 46, 37,16,.39,1.06,0xa8ff79],
  M01:['wall','L',-28, -7,25,.42,.83,0xffdc79],
@@ -76,13 +76,13 @@ const scores={
  M11:['cut', 'L',-48, 13,12,.15,.94,0xffe193],
  M12:['sight','R', 8,  9,17,.44,.71,0xffd787],
  M13:['brace','R',16,  8,19,.26,.84,0xffba48],
- M14:['scan','R', 25,-11,17,.43,.67,0xffed9f],
+ M14:['drop', 'R', 25,-11,17,.43,.67,0xffed9f],
  M15:['wall','R', 36,  2,26,.40,.91,0xffca78],
- M16:['draw','R', 23,  9,14,.32,.68,0xffb953],
+ M16:['wall', 'R', 23,  9,14,.32,.68,0xffb953],
  M17:['hook','R', 44,-15,24,.33,1.02,0xffad4c],
- M18:['scan','R', 32, 17,15,.31,.76,0xffde91],
- M19:['lift','R', 13, 26,18,.48,.73,0xffeeac],
- M20:['snap','R', 21, -6,12,.25,.59,0xffc468]
+ M18:['punch','R', 32, 17,15,.31,.76,0xffde91],
+ M19:['drive','R', 13, 26,18,.48,.73,0xffeeac],
+ M20:['punch','R', 21, -6,12,.25,.59,0xffc468]
 };
 export const PERFORMANCE=Object.freeze(Object.fromEntries(Object.entries(scores).map(([id,[style,hand,arc,rise,load,peak,carry,tint]])=>
  [id,Object.freeze({style,hand,arc,rise,load,peak,carry,tint})])));
@@ -348,7 +348,7 @@ export function finishMotion(id,plan,motion,t,now){
    ][d.i];
    const rush=d.prep?0:beat(-.12,.056,.29),settle=d.prep?0:beat(.13,brake,.985);
    const force=(plan.name==='critical'?1.36:1)*(.72+carry*.4);
-   const resist=d.shot?-1:1,coil=d.prep?beat(0,apex,1):0;
+   const resist=d.kind==='spell'?.32:d.kind==='bow'?-.22:d.shot?-1:1,coil=d.prep?beat(0,apex,1):0;
    const reach=d.drive,twist=hand*turn*(coil-.47*reach-.81*settle);
    body(force*(resist*(7*rush+2*reach)-6*coil+4*settle),
      twist*(d.shot?.46:1),hand*bank*(coil+.63*reach-.62*settle));
