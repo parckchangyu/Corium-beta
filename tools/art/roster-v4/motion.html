@@ -62,14 +62,15 @@ async function verify(){
   const row=await obtain(id),u={id,side:0,deployment:1,x:1,y:1,serial:1},p={x:1,y:1},b={phase:'action',economy:{tactics:{predicted:2}},time:0};
   if(remastered&&(!row.external||row.g.userData.unitArt.sourceSha256!==entries.find(m=>m.id===id)?.sha256))throw Error('Model mismatch '+id);
   row.g.visible=false;
-  const play=(time,moving=false,terminal=null)=>{
+  const sample=(time,moving=false,terminal=null)=>{
    art.animate(row,u,{...p,moving},time,false,false,b,terminal);
    row.g.updateMatrixWorld(true);
    row.g.traverse(o=>{if(!o.matrixWorld.elements.every(Number.isFinite))throw Error('Transform '+id)});
    const m=row.g.userData.unitArt.motion;
    if(!m)throw Error('No pose '+id);
-   (poses[id]??=[]).push(m);
+   return m;
   };
+  const play=(...args)=>(poses[id]??=[]).push(sample(...args));
   play(2);play(3,true);
   if(id.startsWith('T-')){
    u.mode='mining';play(4);u.mode='back';u.carry=10;play(5,true);
@@ -85,6 +86,12 @@ async function verify(){
    continue;
   }
   u.commands=['guard'];u.actionIndex=0;play(4);
+  // A heal during guard keeps the stance. End that command before sampling
+  // the independent full-body heal below, just as the action phase does.
+  u.healedAt=4.05;
+  if(sample(4.2)!=='guard')throw Error('Guard interrupted by healing '+id);
+  delete u.healedAt;
+  u.commands=[];
   u.strike={at:5};play(5.04);u.strike={at:6,result:'predicted'};play(6.04);
   u.impact={at:7,sx:2,sy:3};play(7.1);u.healedAt=8;play(8.1);u.entryAt=9;play(9.1);
   b.skillCues=[{id:'C07',side:0,phase:'cast',src:{x:1,y:1},at:10}];b.castQueue=[{id:'C07',unit:u,at:10.2}];play(10.1);
