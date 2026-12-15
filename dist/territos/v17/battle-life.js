@@ -21,6 +21,24 @@ export function afterStrikeStep(u,t){
     t-at>=Math.min(.055,.20*(u.stepDuration||.30));
 }
 
+// A command preview belongs to the local player. Remote orders must not
+// affect even the first frame of action before the public windup or hit.
+export function previewAim(u,phase){
+  if(phase==='command'&&u.side===0&&u.order?.kind==='attack')return u.order.to;
+}
+
+// The last step stays on a unit across rounds. Use its direction once,
+// including a step completed between frames, then remember visible turns
+// on the rendered actor. Cancelling a preview restores this same heading.
+export function fieldFacing(row,u){
+  const last=row.fieldFacing;
+  if(last&&last.step===u.stepAt&&last.entry===u.entryAt)return last;
+  const dx=u.x-u.sx,dz=u.y-u.sy;
+  const yaw=Number.isFinite(u.stepAt)&&Math.hypot(dx,dz)>.01
+    ?Math.atan2(dx,dz):u.side?PI:0;
+  return row.fieldFacing={entry:u.entryAt,step:u.stepAt,yaw};
+}
+
 // Non-contact outcomes are intentionally absent from strike and impact.
 // A presentation receipt is keyed by the deployed object, never by roster ID.
 const misses=new WeakMap();

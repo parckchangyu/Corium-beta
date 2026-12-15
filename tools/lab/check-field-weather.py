@@ -165,6 +165,66 @@ try:
         report['reduced'] = reduced
         page.evaluate("CORIUM_VIEW.reduceMotion=false;CORIUM_VIEW.particles=false")
         assert page.evaluate("sampleField(45).weather.air") == 0
+        # Both actors previously walked east. Only the local order can turn
+        # a miniature before contact. Clearing the order must not turn it back
+        # to the old step once an actual attack has faced south.
+        for reduce in [False, True]:
+            turns = page.evaluate("""reduced=>{
+              CORIUM_VIEW.reduceMotion=reduced;
+              const [ally,enemy]=state.captains, start=reduced?52:46;
+              const read=dt=>{
+                sampleField(start+dt);
+                const actors=CoriumThree.actorInfo();
+                return [ally,enemy].map(u=>actors.find(r=>r.id===u.id&&r.visible).yaw);
+              };
+              const plan=(u,dy)=>({kind:'attack',to:{x:u.x,y:u.y+dy}});
+              state.phase='command';
+              for(const u of [ally,enemy]){
+                Object.assign(u,{order:null,strike:null,sx:u.x-1,sy:u.y,stepAt:start-.5,stepDuration:.3});
+              }
+              const idle=read(0);
+              ally.order=plan(ally,1);enemy.order=plan(enemy,1);
+              const queued=read(.1);
+              ally.order=null;enemy.order=plan(enemy,-1);
+              const retarget=read(.2);
+              state.phase='action';
+              enemy.order=plan(enemy,1);
+              const waiting=read(.3);
+              enemy.strike={at:start+.4,sx:enemy.x,sy:enemy.y,tx:enemy.x,ty:enemy.y+1,duration:.31,result:'hit'};
+              const hit=read(.4),settle=read(1.4);
+              state.phase='command';state.round++;enemy.order=null;
+              const next=read(1.45),repeat=read(1.45);
+              return {idle,queued,retarget,waiting,hit,settle,next,repeat};
+            }""", reduce)
+            east = math.pi/2
+            for name, pair in turns.items():
+                expected = [0, east] if name == 'queued' else (
+                    [east, 0] if name in ['hit', 'settle', 'next', 'repeat'] else [east, east])
+                assert all(abs(a-b) < 1e-6 for a, b in zip(pair, expected)), (reduce, name, turns)
+            report['facingReduced' if reduce else 'facing'] = turns
+        # A shield fired late in a step still has a release cue when its
+        # caster walks on. That cue's origin is not a target behind the unit.
+        shield = page.evaluate("""()=>{
+          CORIUM_VIEW.reduceMotion=false;
+          state.phase='action';
+          const a=state.captains[0],read=t=>{
+            sampleField(t);
+            const r=CoriumThree.actorInfo().find(r=>r.id===a.id&&r.visible);
+            return [r.yaw,r.motion,r.motionPolish.clip];
+          };
+          const step=(at,y,index)=>Object.assign(a,{sx:a.x,sy:y-1,y,stepAt:at,stepDuration:.3,
+            locomotion:{at,index,entry:index>0,exit:index===0}});
+          step(54,5,0);
+          read(54.18);
+          state.skillCues=[{id:'C07',effect:'shield',side:a.side,phase:'release',caster:a.deployment,
+            at:54.24,x:a.x,y:a.y,src:{x:a.x,y:a.y}}];
+          const first=read(54.26);
+          step(54.3,6,1);
+          return [first,read(54.35),read(54.48),read(54.58)];
+        }""")
+        assert all(abs(yaw) < 1e-6 and name == 'skill' and clip == 'walk'
+                   for yaw, name, clip in shield), shield
+        report['movingShield'] = shield
         browser.close()
         assert not errors, errors
 finally:

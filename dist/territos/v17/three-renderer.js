@@ -904,13 +904,10 @@ globalThis.CoriumThree=(()=>{
         &&(troop||!strike||u.strike.at<u.windup.at);
       const preparation=windup?{x:u.windup.tx,y:u.windup.ty}:null;
       const course=p.moving?{x:u.x,y:u.y}:null;
-      // The previous attack order stays on the actor until the next command
-      // phase. After an attack → move, do not turn back on the first idle
-      // frame. A fresh strike, preparation or live cast still owns the aim.
-      const moveIndex=fieldElite&&current.phase==='action'&&u.order?.kind==='attack'
-        ?u.commands?.indexOf('move'):-1;
-      const movedLast=moveIndex>0&&u.actionIndex>=moveIndex&&u.commands.indexOf('attack')<moveIndex;
-      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course||(movedLast?null:u.order?.to);
+      const facing=fieldElite&&movement.fieldFacing(row,u);
+      // Field actors turn on public events. A queued attack can point elsewhere
+      // than the resolved strike and can outlive a later movement command.
+      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course;
       if(fieldElite&&!launch&&!e.reduced){
         p.field=true;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
@@ -923,7 +920,10 @@ globalThis.CoriumThree=(()=>{
       if(!troop&&!e.reduced){
         const pending=current.castQueue?.findLast(c=>c.unit===u&&c.at>=time);
         const recent=current.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.caster!=null&&c.caster===u.deployment&&c.at<=time&&time-c.at<.32&&(!strike||c.at>=u.strike.at));
-        const target=pending?.id==='SB02'&&u.side?null:pending?.target??recent;
+        // A self-cast has no direction. Its release tile can already be
+        // behind the actor when the next step starts during the same cue.
+        const directed=recent&&(recent.src?.x!==recent.x||recent.src?.y!==recent.y);
+        const target=pending?.id==='SB02'&&u.side?null:pending?.target??(directed?recent:null);
         if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
         }
@@ -932,10 +932,16 @@ globalThis.CoriumThree=(()=>{
       if(troop&&!firing&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
       // Hold the landing yaw through idle/queued commands, including late GLB
       // promotion. Release only for an actual movement or attack after launch.
-      if(fieldElite&&heading&&!launch&&(p.moving||strike||windup||p.miss))heading.released=true;
+      if(fieldElite&&heading&&!launch&&(p.moving||u.stepAt!=null||strike||windup||p.miss))heading.released=true;
+      const planned=!aim&&(fieldElite?movement.previewAim(u,current.phase):u.order?.to);
+      if(planned)aim=planned;
       if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
-      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){const mining=troop&&!firing&&u.mode==='mining';
-        const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz)}
+      else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){
+        const mining=troop&&!firing&&u.mode==='mining';
+        const dx=aim.x-(mining?q.x+3.5:p.moving?p.x:u.x),dz=aim.y-(mining?q.z+3.5:p.moving?p.y:u.y);
+        if(Math.hypot(dx,dz)>.001)row.g.rotation.y=Math.atan2(dx,dz);
+        else if(facing&&!p.moving)row.g.rotation.y=facing.yaw;
+      }else if(facing)row.g.rotation.y=facing.yaw;
       else if(Number.isFinite(from.x)&&Number.isFinite(from.y)&&Math.hypot(u.x-from.x,u.y-from.y)>.01)row.g.rotation.y=Math.atan2(u.x-from.x,u.y-from.y);
       else if(!row.faced)row.g.rotation.y=u.side?Math.PI:0;
       // Turn during the plant. Keep a single origin for the whole cue, even
@@ -959,6 +965,7 @@ globalThis.CoriumThree=(()=>{
         const f=smooth(clamp((p.progress??1)/.32));
         row.g.rotation.y=row.turnFrom+Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom))*f;
       }else row.turnAt=null;
+      if(facing&&!planned&&!p.moving)facing.yaw=row.g.rotation.y;
       row.lastYaw=row.g.rotation.y;row.faced=true;
       if(troop){
         row.mineClock=null;
@@ -1786,8 +1793,47 @@ globalThis.CoriumThree=(()=>{
     });
     return Number.isFinite(b.top)?b:null;
   }
+  // Slide only the order glyph along its own bar. The back rank can be
+  // directly behind that glyph, especially on a short landscape viewport.
+  function placeCommandIcons(hud,previous,width){
+    const rows=[...hud.values()].filter(h=>!h.hidden);
+    for(const [u,h] of hud){
+      const icon=h.icons?.find(it=>it.kind==='command');
+      if(!icon||!h.bar)continue;
+      const half=icon.size/2,ink=icon.text==='!'?half*.55:half+1;
+      const faces=[],blocked=[];
+      for(const other of rows){
+        if(other!==h&&Math.abs(icon.y-other.headY)<half+other.headRadius)
+          faces.push(other);
+        const b=other.bar;
+        if(b&&icon.y+half>b.y-1.5&&icon.y-half<b.y+b.height+1.5)
+          blocked.push([b.x-1.5-ink,b.x+b.width+1.5+ink]);
+        for(const it of other.icons)if(it!==icon&&Math.abs(it.y-icon.y)<half+it.size/2+1){
+          const gap=it.size/2+ink+1;
+          blocked.push([it.x-gap,it.x+gap]);
+        }
+      }
+      if(!faces.some(f=>Math.abs(icon.x-f.x)<ink+f.headRadius+2))continue;
+      const left=Math.max(h.bar.x,ink),right=Math.min(h.bar.x+h.bar.width,width-ink);
+      const old=previous?.get(u),lastIcon=old?.icons?.find(it=>it.kind==='command');
+      const anchor=lastIcon?h.x+(lastIcon.x-old.x):icon.x;
+      // Prefer the previous side through idle sway. Consider bar edges and
+      // the exact limits of narrow gaps between other bars and insignia.
+      let best=icon.x,score=-Infinity;
+      for(const x of [icon.x,anchor,left,right,...blocked.flat()]){
+        if(x<left||x>right||blocked.some(([l,r])=>x>l&&x<r))continue;
+        let clearance=2;
+        for(const f of faces)clearance=Math.min(clearance,Math.abs(x-f.x)-ink-f.headRadius);
+        const value=clearance-.05*Math.abs(x-anchor)-.02*Math.abs(x-icon.x);
+        if(value>score){best=x;score=value}
+      }
+      icon.x=best;
+      h.rect.left=Math.min(h.rect.left,best-half-2);
+      h.rect.right=Math.max(h.rect.right,best+half+2);
+    }
+  }
   function buildUnitHud(i,e,current,time,showcase){
-    const hud=new Map();i.unitHud=hud;if(showcase)return;
+    const previous=i.unitHud,hud=new Map();i.unitHud=hud;if(showcase)return;
     const vp=new T.Matrix4().multiplyMatrices(i.camera.projectionMatrix,i.camera.matrixWorldInverse),items=[];
     const clampPx=(n,a,b)=>Math.max(a,Math.min(b,n));
     for(const [u,row] of i.actorsByUnit){
@@ -1818,7 +1864,8 @@ globalThis.CoriumThree=(()=>{
       const x=headX>=body.left&&headX<=body.right?headX:(body.left+body.right)/2;
       const bottom=body.top-4;
       const rect={left:x-width/2,right:x+width/2,top:bottom-height,bottom};
-      items.push({u,body,chief,barWidth,barHeight,icons,iconSize,iconW,gap,x,rect});
+      const headY=joint?(1-joint.y)*i.h*.5:NaN;
+      items.push({u,body,chief,barWidth,barHeight,icons,iconSize,iconW,gap,x,rect,headY});
     }
     // Never offset a health bar to make room for another unit.
     for(const a of items){
@@ -1826,8 +1873,10 @@ globalThis.CoriumThree=(()=>{
       const bar=a.chief?null:{x:x-a.barWidth/2,y:rect.bottom-a.barHeight-2,width:a.barWidth,height:a.barHeight};
       const iconBottom=bar?bar.y-a.gap:rect.bottom-2,iconY=iconBottom-a.iconSize/2;
       const icons=a.icons.map((it,j)=>({...it,x:x-a.iconW/2+a.iconSize/2+j*(a.iconSize+3),y:iconY,size:a.iconSize}));
-      hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons});
+      const headRadius=clampPx((a.body.bottom-a.body.top)*.12,3,12);
+      hud.set(a.u,{hidden:false,body:a.body,rect,x,bar,icons,headY:a.headY,headRadius});
     }
+    if(current.phase==='command')placeCommandIcons(hud,previous,i.w);
   }
   // Reuse the actual posed model bounds at tap time, including height and zoom.
   function ghostHit(x,y,owners){

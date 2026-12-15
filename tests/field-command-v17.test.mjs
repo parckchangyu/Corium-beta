@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {adaptThreeStrike} from '../tools/art/three-strike.mjs';
 import {selectEliteMotion} from '../dist/territos/v17/elite-motion-events.js';
+import {groundHistory} from '../dist/territos/v17/field-weather.js';
 
 const root=new URL('../dist/',import.meta.url);
 const read=name=>readFileSync(new URL(name,root),'utf8');
@@ -1076,6 +1077,58 @@ function tacticalBoard(adapt){
     const aim=()=>planAttack(a,b,b);`);
   return r;
 }
+test('each elite step schedules its second footprint from the movement clock, including the first action tick',()=>{
+  for(const [duration,tiles] of [[.5,1],[.5,3],[.375,3],[.3,3],[.15,3]]){
+    const r=tacticalBoard(adaptThreeStrike),history=groundHistory(),slow=groundHistory();
+    r(`planMove(a,{x:1,y:${3+tiles}});phaseAction();state.stepTime=${duration};
+      const heard=[];mute=false;
+      FieldSound.play=(kind,pan,actor)=>{if(kind==='step'&&actor===a)heard.push(state.elapsed)}`);
+    const state=r('state'),a=r('a'),scheduled=[];
+    for(let i=0;i<34;i++){
+      const before=a.stepAt;
+      r('tick(.05)');
+      if(before!==a.stepAt){
+        const cues=state.motionCues.filter(c=>c.kind==='step'&&c.unit===a);
+        assert.equal(cues.length,1);scheduled.push(cues[0].at);
+      }
+      // Compare a 20 Hz display that misses the second contact before
+      // a fast handoff against a 60 Hz display rendering between fixed ticks.
+      slow.sample(state,state.elapsed);
+      for(let j=0;j<3;j++)history.sample(state,state.elapsed+j/60);
+    }
+    const prints=history.sample(state,state.elapsed+2/60).steps;
+    assert.deepEqual(slow.sample(state,state.elapsed).steps,prints);
+    const heard=r('heard');
+    assert.equal(prints.length,tiles*2);assert.equal(heard.length,tiles);
+    assert.deepEqual(scheduled,prints.filter((_,i)=>i%2).map(p=>p.at));
+    for(let i=0;i<tiles;i++)assert.ok(heard[i]>=scheduled[i]-1e-8&&heard[i]-scheduled[i]<.05);
+    assert.equal(a.y,3+tiles);
+  }
+});
+test('an evasive step interrupts a pending boot without printing or playing the old landing',()=>{
+  const r=tacticalBoard(adaptThreeStrike),history=groundHistory();
+  r(`planMove(a,{x:1,y:6});phaseAction();let heard=0;
+    audio=(kind,actor)=>{if(kind==='step'&&actor===a)heard++};
+    for(let i=0;i<4;i++)tick(.05)`);
+  const state=r('state');
+  assert.equal(history.sample(state,state.elapsed).steps.length,1);
+  assert.ok(r("FieldAbilities.playerSkill(0,a,{x:2,y:4},'C09')"));
+  for(let i=0;i<10;i++){
+    r('tick(.05)');
+    assert.equal(history.sample(state,state.elapsed).steps.length,1);
+  }
+  assert.equal(r('heard'),0);
+});
+test('pause holds elite footfalls and death discards the pending contact',()=>{
+  const r=tacticalBoard(adaptThreeStrike);
+  r(`planMove(a,{x:1,y:4});phaseAction();let heard=0;
+    audio=(kind,actor)=>{if(kind==='step'&&actor===a)heard++};tick(.05);
+    state.pause=true;for(let i=0;i<10;i++)tick(.05)`);
+  assert.equal(r("state.motionCues.filter(c=>c.kind==='step').length"),1);
+  r('state.pause=false;a.live=false;state.elapsed+=.5;advanceMotionCues()');
+  assert.equal(r('heard'),0);
+  assert.equal(r("state.motionCues.filter(c=>c.kind==='step').length"),0);
+});
 for(const [name,x,y,result,multiplier] of [
   ['stationary',4,3,'hit',1],['one step along the firing lane',5,3,'graze',.5],['one step off the firing lane',4,4,'evade',0],['two orthogonal steps',4,5,'evade',0],
   ['diagonal displacement',5,4,'evade',0],['returned to original after a route',4,3,'hit',1]

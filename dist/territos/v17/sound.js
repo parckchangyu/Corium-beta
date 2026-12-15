@@ -29,6 +29,7 @@ const FieldSound = (() => {
   };
   // END GENERATED SAMPLE INDEX
   const active=new Set(),last=new Map(),variation=new Map();
+  let lastStep=null;
   // Short, gain-staged edits of the same licensed local recordings.
   const movementMix={blast:['fall',.65,.85],shield:['tag',.78,.58],impact:['hit',.84,.75],predicted:['tag',1.33,.50],plunder:['coin',1.23,.68],resonance:['leaf',.8,.72],recharge:['confirm',1.18,.55],step:['haul',1.22,.22],landing:['fall',.91,.53],boarding:['close',.8,.54],
     departure:['deploy',.67,.66],thrust:['deploy',.55,.35],docking:['withdraw',.74,.60]};
@@ -570,16 +571,26 @@ const FieldSound = (() => {
     if(mixFrame!==null)cancelAnimationFrame(mixFrame);
     mixFrame=null;pressure=0;dips.clear();
     for(const voice of [...active])voice.stop();
-    last.clear();
+    last.clear();lastStep=null;
   }
-  function play(kind,position=0){
+  function play(kind,position=0,stepper=null){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
     const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
     const rank=priority(kind,battle),sp=spatial(position,rank);
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     if(battle&&inMatch&&typeof state!=='undefined'&&state?.pause)return false;
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
-    if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
+    // Only clearly separated critical impacts get independent 75 ms windows.
+    // A central or unpositioned impact shares both to avoid doubling at center.
+    const keys=kind==='receive/predicted'
+      ?sp.pan<=-.16?['critical/L']:sp.pan>=.16?['critical/R']:['critical/L','critical/R']
+      :[kind];
+    // One continuous runner may exceed the crowd cadence. Coalesce duplicate
+    // contacts, other walkers, and foremen under the ordinary 260 ms gate.
+    const walking=kind==='step'&&stepper?.deployment!=null;
+    const nextStep=walking&&stepper.locomotion?.entry&&stepper.deployment===lastStep?.deployment&&stepper.stepAt>lastStep.at;
+    const gap=workGap[kind]??(kind==='step'?(nextStep?.09:.26):kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045);
+    if(battle&&keys.some(key=>at-(last.get(key)??-Infinity)<gap)){dropped++;return false}
     const field=fieldBank?.state()==='loaded'?fieldMix[kind]:null;
     if(kind.startsWith('field/')&&!field)return false;
     let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
@@ -610,7 +621,9 @@ const FieldSound = (() => {
       for(const v of active)if(v.rank<=rank&&(!victim||v.rank<victim.rank))victim=v;
       if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
     }
-    last.set(kind,at);lastSpatial={kind,...sp};
+    for(const key of keys)last.set(key,at);
+    if(kind==='step')lastStep=walking?{deployment:stepper.deployment,at:stepper.stepAt}:null;
+    lastSpatial={kind,...sp};
     const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
       if(!active.delete(voice))return;
       for(const timer of voice.timers)clearTimeout(timer);

@@ -25,6 +25,18 @@ export function groundHistory(){
     if(pool.length>=(step?LIMITS.steps:LIMITS.traces))pool.shift();
     pool.push({kind,x:p.x,y:p.y,at,round,seed:at*13+p.x*41+p.y*83,...extra});
   }
+  function footprints(stamp,t){
+    // Invert CombatArt.position's short ease ramps at the two boot contacts.
+    const {sx,sy,dx,dy,len,angle,at,d,entry,exit,passing}=stamp;
+    const start=entry?0:.045,end=exit?0:.045;
+    while(stamp.count<2){
+      const f=stamp.count?.75:.25,contact=at+d*(start+f*(1-start-end));
+      if(t+1e-7<contact)break;
+      const j=stamp.count++,side=(j?-.074:.074)+(passing?.22*sin(PI*f):0);
+      add('step',{x:sx+dx*(f+.10)-side*dy/len,y:sy+dy*(f+.10)+side*dx/len},
+        contact,{angle,brake:j===1&&!exit});
+    }
+  }
   function sample(state,t){
     const logical=state.elapsed??t;
     if(scene!==state||logical<clock-1e-6||state.round<round)reset();
@@ -63,25 +75,30 @@ export function groundHistory(){
           else add('wear',at,hit.at,{count:1});
         }
       }
+      // Evades and skill relocations explicitly clear the walking chain.
+      // Legacy replays may have no locomotion field at all.
+      const chain=u.locomotion;
+      if(chain===null||chain&&chain.at!==u.stepAt||state.phase==='command'){
+        walked.delete(u);continue;
+      }
       const d=u.stepDuration,q=(t-u.stepAt)/d;
       if(!Number.isFinite(u.stepAt)||!(d>0&&q>=0&&q<1.5)||!Number.isFinite(u.sx)||!Number.isFinite(u.sy))continue;
-      const dx=u.x-u.sx,dy=u.y-u.sy,len=Math.hypot(dx,dy);
-      if(len<.1||len>1.5)continue;
-      const angle=Math.atan2(dy,dx);
       let stamp=walked.get(u);
-      if(stamp?.at!==u.stepAt){stamp={at:u.stepAt,count:0};walked.set(u,stamp)}
-      // The forward boot reaches its two extremes at 1/4 and 3/4 of
-      // a cycle. Invert CombatArt.position's short ease ramps at those
-      // distances and mark the real passing lane, even on a skipped frame.
-      const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
-      const start=chain?.entry?0:.045,end=chain?.exit?0:.045;
-      while(stamp.count<2){
-        const f=stamp.count?.75:.25,contact=start+f*(1-start-end);
-        if(q+1e-7<contact)break;
-        const j=stamp.count++,side=(j?-.074:.074)+(u.passing?.22*sin(PI*f):0);
-        add('step',{x:u.sx+dx*(f+.10)-side*dy/len,y:u.sy+dy*(f+.10)+side*dx/len},u.stepAt+d*contact,
-          {angle,brake:j===1&&!chain?.exit});
+      if(stamp?.at!==u.stepAt){
+        const {sx,sy,x,y,passing}=u,dx=x-sx,dy=y-sy,len=Math.hypot(dx,dy);
+        if(len<.1||len>1.5)continue;
+        // A fast handoff can replace the old tile before its second print
+        // was rendered. Only finish an observed, contiguous step on this route.
+        if(stamp?.exit&&chain?.entry&&stamp.round===round&&stamp.index+1===chain.index&&
+           stamp.x===sx&&stamp.y===sy){
+          const gap=u.stepAt-stamp.at-stamp.d;
+          if(gap>=-1e-7&&gap<=.05+1e-7)footprints(stamp,t);
+        }
+        stamp={at:u.stepAt,round,count:0,sx,sy,x,y,dx,dy,len,d,angle:Math.atan2(dy,dx),
+          passing,entry:chain?.entry,exit:chain?.exit,index:chain?.index};
+        walked.set(u,stamp);
       }
+      if(stamp.round===round&&stamp.count<2)footprints(stamp,t);
     }
     return {traces,steps};
   }

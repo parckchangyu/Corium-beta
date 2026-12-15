@@ -87,3 +87,26 @@ test('a passing pair leaves alternating prints on its own lane, once per boot',(
   assert.ok(prints[2].brake&&prints[3].brake);
   assert.equal(h.sample({...state,elapsed:1},1).steps.length,0);
 });
+test('a skipped boot keeps its original lane only across a continuous turn on the same route',()=>{
+  for(const change of ['turn','new round','new action','gap','different origin','new route']){
+    const u={...actor('A03',1,.15,0,true),passing:true};
+    const h=groundHistory(),state={round:1,phase:'action',captains:[u],elapsed:1.10};
+    const prints=h.sample(state,state.elapsed).steps;
+    assert.equal(prints.length,1);
+    if(change==='new round')state.round++;
+    if(change==='new action'){
+      state.phase='command';h.sample(state,1.11);state.phase='action';
+    }
+    const at=change==='gap'?1.25:1.15;
+    Object.assign(u,{sx:change==='different origin'?2:3,sy:3,x:3,y:4,passing:false,
+      stepAt:at,locomotion:{at,index:change==='new route'?0:1,entry:true,exit:false}});
+    state.elapsed=at;
+    for(let i=0;i<3;i++)h.sample(state,at);
+    assert.equal(prints.length,change==='turn'?2:1,change);
+    if(change==='turn'){
+      assert.equal(prints[1].angle,0);assert.ok(prints[1].y>3);
+      assert.ok(prints[1].at>1.10&&prints[1].at<at);
+      assert.equal(prints[1].brake,false);
+    }
+  }
+});

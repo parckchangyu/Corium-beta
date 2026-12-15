@@ -33,7 +33,7 @@ function audio(kind,position=0){
       }
     }
   }
-  FieldSound.play(kind,spatial);
+  FieldSound.play(kind,spatial,kind==='step'&&position?.id?position:null);
 }
 function rejectAction(message){uiSound('error');toast(message,'error')}
 // A live match samples one of the four opposing site assignments once.
@@ -1056,7 +1056,7 @@ function stepElites(movers,clock=state.elapsed){
     holder.passing=false;holder.stepAt=clock;holder.stepDuration=interval;holder.sx=from.x;holder.sy=from.y;
     holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;
     holder.locomotion={at:clock,entry:false,exit:false,index:0};state.formationDirty=true;
-    motionNote(holder,'충돌 밀림');queueMotionCue(interval*.50,'step',holder,holder.side);
+    motionNote(holder,'충돌 밀림');queueEliteStep(holder);
   }
   for(const {cp,next,exchange} of accepted){
     if(pushed.has(cp))continue;
@@ -1069,7 +1069,6 @@ function stepElites(movers,clock=state.elapsed){
     state.formationDirty=true;m.actual.push(next);m.remaining--;m.path.shift();m.waits=0;
     if(m.replans)m.repairedSteps=(m.repairedSteps||0)+1;
     cp.walkIndex=Math.min(cp.route.length,m.actual.length);
-    queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);
     if(cellKey(cp)===cellKey(m.goal)){
       m.arrived=true;if(state.tacticalStats)state.tacticalStats.units[cp.id].arrivals++;if(!cp.side)state.report.moved++;stopMotion(cp);
     }else if(!m.path.length&&m.alternateGoal){
@@ -1078,6 +1077,7 @@ function stepElites(movers,clock=state.elapsed){
     }else if(!m.path.length||!m.remaining)stopMotion(cp,'경로 차단');
     else m.status='moving';
     cp.locomotion.exit=m.status==='moving'&&m.path.length>0;
+    queueEliteStep(cp);
   }
   for(const cp of movers){
     const end=cp.stepAt+cp.stepDuration;
@@ -1816,6 +1816,14 @@ function battleTick(dt){
 function queueMotionCue(delay,kind,unit,side,effect){
   state.motionCues.push({at:state.elapsed+delay,kind,unit,side,effect});
 }
+function queueEliteStep(unit){
+  // Match groundHistory's second print (the braking boot on arrival).
+  // The first action tick may have started this step one tick in the past.
+  const start=unit.locomotion.entry?0:.045,end=unit.locomotion.exit?0:.045;
+  const contact=start+.75*(1-start-end);
+  const at=unit.stepAt+unit.stepDuration*contact;
+  state.motionCues.push({at,kind:'step',unit,side:unit.side,stepAt:unit.stepAt});
+}
 function advanceMotionCues(){
   const pending=state.motionCues;
   for(let i=pending.length-1;i>=0;i--){
@@ -1824,7 +1832,7 @@ function advanceMotionCues(){
     const u=e.unit;
     if(e.kind==='boarding'&&!state.boarders.includes(u))continue;
     if(e.kind==='landing'&&(!u.live||u.stepAt!=null||u.impact||u.strike))continue;
-    if(e.kind==='step'&&(u.id?!u.live:u.hp<=0))continue;
+    if(e.kind==='step'&&(u.id?!u.live||u.locomotion?.at!==e.stepAt:u.hp<=0))continue;
     audio(e.kind,u||border(state.site[e.side??0])[1]);
     if(e.effect)vfx(e.effect,u.x,u.y,e.side);
   }

@@ -31,13 +31,35 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  // source tile and a queue entry with the actual unit reference.
  const cast=casting&&cues.findLast(c=>c.phase==='cast'&&c.side===u.side&&c.at<=now&&c.id===casting.id&&
    (c.caster!=null?c.caster===u.deployment:c.src?.x===u.x&&c.src?.y===u.y));
- const tagged=(m,c)=>({...m,skillId:c.id,effect:c.effect,startedAt:c.at});
+ // The GLB contains one right/left pair. Skills and ordinary walking
+ // must sample the same tile travel, including acceleration and braking.
+ const walk=()=>{
+   const duration=d('walk');
+   if(!Number.isFinite(u.stepAt))return clip('walk',now%duration);
+   const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
+   const travel=p.travel??p.progress??(now-u.stepAt)/(u.stepDuration||duration);
+   return {...clip('walk',travel*duration),stride:chain?.index??0};
+ };
+ const tagged=(m,c)=>{
+   const skill={...m,skillId:c.id,effect:c.effect,startedAt:c.at};
+   // Only an actual route owns the feet. Evades and forced displacements
+   // use the dedicated pose even though their position is interpolated.
+   if(!showcase&&m.name!=='dodge'&&p.moving&&d('walk')&&u.locomotion&&u.locomotion.at===u.stepAt)skill.walk=walk();
+   return skill;
+ };
  if(cast&&(!release||cast.at>release.at)){
    const span=Math.max(.001,casting.at-cast.at);
    return tagged(clip('cast',elapsed(now,cast.at)/span*d('cast')),cast);
  }
  const dodge=release?.effect==='evade'?active('dodge',release.at):null;
- if(dodge)return tagged(dodge,release);
+ if(dodge){
+   // Keep the evasive push-off. A new strike may take over as the foot
+   // lands (the final ease ramp of CombatArt.position). Clip-only previews
+   // have no tile progress, so use the recovery half of the pose.
+   const landing=u.stepAt===release.at&&Number.isFinite(p.travel)
+     ?p.travel>=.95:dodge.time>=d('dodge')*.5;
+   if(!landing||!(u.strike?.at>release.at&&u.strike.at<=now))return tagged(dodge,release);
+ }
  const departed=afterStrikeStep(u,now);
  const critical=!departed&&u.strike?.result==='predicted'&&(battle?.economy?.tactics?.predicted??1)>1?active('critical',u.strike.at):null;
  const skill=release&&release.effect!=='evade'?active('skill',release.at):null;
@@ -61,16 +83,7 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
    if(hit||attack)return hit||attack;
    const heal=active('heal',u.healedAt);if(heal)return heal;
  }
- // The GLB contains one right/left pair. Drive it with the rendered
- // distance along this tile, including acceleration and final braking.
- // Only standalone clip previews without a step use the free-running loop.
- if(p.moving&&d('walk')){
-   const duration=d('walk');
-   if(!Number.isFinite(u.stepAt))return clip('walk',now%duration);
-   const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
-   const travel=p.travel??p.progress??(now-u.stepAt)/(u.stepDuration||duration);
-   return {...clip('walk',travel*duration),stride:chain?.index??0};
- }
+ if(p.moving&&d('walk'))return walk();
  if(!showcase&&!p.moving&&u.stepAt==null){
    const age=elapsed(now,u.entryAt);
    // Secondary compression, hinges and recovery use the same battle clock.
