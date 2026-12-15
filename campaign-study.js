@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.424","balanceVersion":"c39d5a58ae40d9c2ea155e110603d0267b2b9d42bbd59b5ce07f876aacd86f5f"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.425","balanceVersion":"b0d9b28a7401a82819423734ad69b20112726192bcf8c30568352892d35f972f"});
 const UNITS = [
   {
     "id": "U01",
@@ -370,7 +370,7 @@ const UNITS = [
     "attack_type": "근접",
     "hp": 296,
     "atk": 108,
-    "rng": 2,
+    "rng": 1,
     "mov": 2,
     "spd": 196,
     "defense": 0.18,
@@ -396,7 +396,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 212,
     "atk": 142,
-    "rng": 4,
+    "rng": 3,
     "mov": 2,
     "spd": 146,
     "defense": 0.1,
@@ -447,7 +447,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 230,
     "atk": 158,
-    "rng": 3,
+    "rng": 2,
     "mov": 1,
     "spd": 122,
     "defense": 0.13,
@@ -462,7 +462,7 @@ const UNITS = [
     ],
     "growthModifiers": {},
     "specialty": "고정 곡사포",
-    "tactics": "광산 세 칸 밖에 포대를 미리 자리 잡힌다",
+    "tactics": "광산에서 두 칸 떨어진 자리를 먼저 잡고 접근하는 적을 노린다",
     "weakness": "전선 이동을 따라가기 어렵다"
   },
   {
@@ -499,7 +499,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 253,
     "atk": 106,
-    "rng": 3,
+    "rng": 2,
     "mov": 3,
     "spd": 180,
     "defense": 0.14,
@@ -553,7 +553,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 218,
     "atk": 89,
-    "rng": 3,
+    "rng": 2,
     "mov": 3,
     "spd": 199,
     "defense": 0.12,
@@ -577,7 +577,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 254,
     "atk": 98,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 185,
     "defense": 0.16,
@@ -631,7 +631,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 332,
     "atk": 85,
-    "rng": 2,
+    "rng": 1,
     "mov": 2,
     "spd": 166,
     "defense": 0.23,
@@ -658,7 +658,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 282,
     "atk": 80,
-    "rng": 2,
+    "rng": 1,
     "mov": 2,
     "spd": 171,
     "defense": 0.2,
@@ -685,7 +685,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 250,
     "atk": 98,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 195,
     "defense": 0.17,
@@ -765,7 +765,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 270,
     "atk": 135,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 188,
     "defense": 0.12,
@@ -868,7 +868,7 @@ const UNITS = [
     "attack_type": "근접",
     "hp": 233,
     "atk": 138,
-    "rng": 2,
+    "rng": 1,
     "mov": 4,
     "spd": 240,
     "defense": 0.1,
@@ -884,7 +884,7 @@ const UNITS = [
     ],
     "growthModifiers": {},
     "specialty": "말뚝 창 요격",
-    "tactics": "두 칸 거리에서 돌아오는 적 운반대를 노린다",
+    "tactics": "적 운반대가 돌아오는 길목에 붙어 적재한 트루퍼를 노린다",
     "weakness": "적재하지 않은 적에게 추가 피해가 없다"
   },
   {
@@ -923,7 +923,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 172,
     "atk": 169,
-    "rng": 4,
+    "rng": 3,
     "mov": 2,
     "spd": 151,
     "defense": 0.06,
@@ -950,7 +950,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 234,
     "atk": 161,
-    "rng": 1,
+    "rng": 2,
     "mov": 4,
     "spd": 236,
     "defense": 0.11,
@@ -964,7 +964,7 @@ const UNITS = [
     "growthModifiers": {},
     "specialty": "밀착 산탄",
     "tactics": "짧은 총구 두 개로 전열 틈을 파고들어 반격한다",
-    "weakness": "떨어져 있는 적에게 발사할 수 없다"
+    "weakness": "세 칸 밖에서 공격하는 적에게는 먼저 접근해야 한다"
   },
   {
     "id": "B11",
@@ -974,7 +974,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 228,
     "atk": 185,
-    "rng": 3,
+    "rng": 2,
     "mov": 2,
     "spd": 138,
     "defense": 0.12,
@@ -999,7 +999,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 205,
     "atk": 153,
-    "rng": 3,
+    "rng": 1,
     "mov": 3,
     "spd": 230,
     "defense": 0.08,
@@ -1015,7 +1015,7 @@ const UNITS = [
     ],
     "growthModifiers": {},
     "specialty": "코일 방전",
-    "tactics": "중장갑에 사격을 모으고 전열 뒤에서 쏜다",
+    "tactics": "중장갑 적에게 바짝 붙어 코일 방전을 집중한다",
     "weakness": "근접 기습을 오래 버티지 못한다"
   },
   {
@@ -1026,7 +1026,7 @@ const UNITS = [
     "attack_type": "근접",
     "hp": 260,
     "atk": 125,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 197,
     "defense": 0.13,
@@ -1054,7 +1054,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 201,
     "atk": 110,
-    "rng": 2,
+    "rng": 1,
     "mov": 4,
     "spd": 226,
     "defense": 0.1,
@@ -1081,7 +1081,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 221,
     "atk": 116,
-    "rng": 3,
+    "rng": 1,
     "mov": 3,
     "spd": 206,
     "defense": 0.1,
@@ -1107,7 +1107,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 188,
     "atk": 133,
-    "rng": 3,
+    "rng": 1,
     "mov": 3,
     "spd": 184,
     "defense": 0.07,
@@ -1134,7 +1134,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 240,
     "atk": 89,
-    "rng": 2,
+    "rng": 1,
     "mov": 4,
     "spd": 196,
     "defense": 0.14,
@@ -1186,7 +1186,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 205,
     "atk": 111,
-    "rng": 3,
+    "rng": 2,
     "mov": 3,
     "spd": 213,
     "defense": 0.09,
@@ -1212,7 +1212,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 249,
     "atk": 102,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 184,
     "defense": 0.13,
@@ -1293,7 +1293,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 486,
     "atk": 102,
-    "rng": 3,
+    "rng": 2,
     "mov": 2,
     "spd": 140,
     "defense": 0.18,
@@ -1370,7 +1370,7 @@ const UNITS = [
     "attack_type": "근접",
     "hp": 363,
     "atk": 110,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 196,
     "defense": 0.14,
@@ -1423,7 +1423,7 @@ const UNITS = [
     "attack_type": "근접",
     "hp": 372,
     "atk": 98,
-    "rng": 2,
+    "rng": 1,
     "mov": 2,
     "spd": 213,
     "defense": 0.15,
@@ -1449,7 +1449,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 277,
     "atk": 128,
-    "rng": 4,
+    "rng": 3,
     "mov": 2,
     "spd": 198,
     "defense": 0.1,
@@ -1475,7 +1475,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 396,
     "atk": 149,
-    "rng": 3,
+    "rng": 2,
     "mov": 1,
     "spd": 121,
     "defense": 0.16,
@@ -1499,7 +1499,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 290,
     "atk": 120,
-    "rng": 2,
+    "rng": 1,
     "mov": 3,
     "spd": 227,
     "defense": 0.13,
@@ -1581,7 +1581,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 302,
     "atk": 90,
-    "rng": 3,
+    "rng": 2,
     "mov": 2,
     "spd": 204,
     "defense": 0.13,
@@ -1633,7 +1633,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 287,
     "atk": 102,
-    "rng": 3,
+    "rng": 1,
     "mov": 3,
     "spd": 218,
     "defense": 0.1,
@@ -1685,7 +1685,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 431,
     "atk": 71,
-    "rng": 2,
+    "rng": 1,
     "mov": 2,
     "spd": 130,
     "defense": 0.19,
@@ -1739,7 +1739,7 @@ const UNITS = [
     "attack_type": "사격",
     "hp": 366,
     "atk": 94,
-    "rng": 3,
+    "rng": 2,
     "mov": 2,
     "spd": 180,
     "defense": 0.16,
@@ -2124,7 +2124,7 @@ const UNITS = [
     "defense": 0.17,
     "spd": 232,
     "mov": 4,
-    "rng": 2,
+    "rng": 1,
     "cost": 225,
     "personalPassives": [
       "linked"
@@ -2180,7 +2180,7 @@ const UNITS = [
     "defense": 0.13,
     "spd": 249,
     "mov": 5,
-    "rng": 2,
+    "rng": 1,
     "cost": 180,
     "personalPassives": [
       "lone"
@@ -2234,7 +2234,7 @@ const UNITS = [
     "defense": 0.14,
     "spd": 241,
     "mov": 4,
-    "rng": 2,
+    "rng": 1,
     "cost": 195,
     "personalPassives": [
       "shell"
@@ -2261,7 +2261,7 @@ const UNITS = [
     "defense": 0.17,
     "spd": 229,
     "mov": 4,
-    "rng": 2,
+    "rng": 1,
     "cost": 225,
     "personalPassives": [
       "medic"
@@ -2289,7 +2289,7 @@ const UNITS = [
     "defense": 0.14,
     "spd": 238,
     "mov": 4,
-    "rng": 2,
+    "rng": 1,
     "cost": 180,
     "personalPassives": [
       "workshop"
@@ -2561,7 +2561,7 @@ const EliteTraits=(()=>{
   attack('linked','교차 조준','주변 1칸에 아군 엘리트가 있으면 피해가 14% 증가합니다',.14,u=>neighborsOf(u).length>0);
   attack('drill','장갑 파쇄','기본 방어력이 28% 이상인 적 엘리트에게 피해가 24% 증가합니다',.24,(u,t)=>t.id&&t.defense>=.28);
   attack('charge','돌입 충격','이번 액션에 실제로 2칸 이상 이동한 뒤 피해가 22% 증가합니다',.22,u=>state.phase==='action'&&u.motion?.actual.length>=2);
-  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다',.18,(u,t)=>attackDistance(u,t)>=3);
+  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다. 린 메이전은 2칸에서 적용됩니다',.18,(u,t)=>u.id==='U11'?attackDistance(u,t)===2:attackDistance(u,t)>=3);
   attack('cargo','화물 사냥','코리움을 운반 중인 적 트루퍼에게 피해가 38% 증가합니다',.38,(u,t)=>!t.id&&t.carry>0);
   attack('finish','틈새 포착','남은 체력이 40% 이하인 적에게 피해가 22% 증가합니다',.22,(u,t)=>(t.id?t.curhp/t.hp:t.hp/t.maxhp)<=.4);
   attack('lone','단독 습격','주변 1칸에 아군 엘리트가 없으면 피해가 16% 증가합니다',.16,u=>!neighborsOf(u).length);
@@ -3786,7 +3786,9 @@ function initialCarrierSites(scenario={}){
   return [home,(home+2)%4];
 }
 function statsFor(id,side=0){
-  return {...(state?.eliteStats?.[side]?.[id]??unitById(id))};
+  // Growth never changes range. Older duel snapshots may still carry pre-patch values.
+  const base=unitById(id);
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];

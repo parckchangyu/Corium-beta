@@ -213,7 +213,7 @@ const EliteTraits=(()=>{
   attack('linked','교차 조준','주변 1칸에 아군 엘리트가 있으면 피해가 14% 증가합니다',.14,u=>neighborsOf(u).length>0);
   attack('drill','장갑 파쇄','기본 방어력이 28% 이상인 적 엘리트에게 피해가 24% 증가합니다',.24,(u,t)=>t.id&&t.defense>=.28);
   attack('charge','돌입 충격','이번 액션에 실제로 2칸 이상 이동한 뒤 피해가 22% 증가합니다',.22,u=>state.phase==='action'&&u.motion?.actual.length>=2);
-  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다',.18,(u,t)=>attackDistance(u,t)>=3);
+  attack('sight','거리 보정','3칸 이상 떨어진 적에게 피해가 18% 증가합니다. 린 메이전은 2칸에서 적용됩니다',.18,(u,t)=>u.id==='U11'?attackDistance(u,t)===2:attackDistance(u,t)>=3);
   attack('cargo','화물 사냥','코리움을 운반 중인 적 트루퍼에게 피해가 38% 증가합니다',.38,(u,t)=>!t.id&&t.carry>0);
   attack('finish','틈새 포착','남은 체력이 40% 이하인 적에게 피해가 22% 증가합니다',.22,(u,t)=>(t.id?t.curhp/t.hp:t.hp/t.maxhp)<=.4);
   attack('lone','단독 습격','주변 1칸에 아군 엘리트가 없으면 피해가 16% 증가합니다',.16,u=>!neighborsOf(u).length);

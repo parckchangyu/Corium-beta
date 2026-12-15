@@ -170,7 +170,7 @@ function drawCaptainDemo(g,e,project,badge){
         schedule(2.16,()=>stepElites([actor]));
       }
       if(!['succession','aid','medic','workshop','root','resonance','cooperation'].includes(t)){
-        enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?5:t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
+        enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?actor.x+Math.min(3,actor.rng):t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
         // A guardian must be outside the attacker's reach to show screen instead of sacrifice.
         if(t==='screen'){enemy.x=3;enemy.y=3}
         target=enemy;

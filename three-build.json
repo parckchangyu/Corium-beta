@@ -1,7 +1,7 @@
 {
-  "source": "5f7ad187755f04d239678044b58d61992cd512db",
+  "source": "478e0393fa41477e4d38475420845534f21b5646",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.424",
+  "version": "1.425",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -89,7 +89,7 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "1bcb6f86e64cd9af7c1286cd82a87f516731d52dd78cc2570644d7a0bd93e9cd",
+  "unitArtHash": "1c4e399a17c45eec0eb9fe4cff8261b42fed0d0835c44235ed0789c5d58288a4",
   "unitArtDesigns": 84,
   "mechanicalCrew": "T-monarch-squire-01",
   "externalElites": {
@@ -212,7 +212,7 @@
     "hitbox": "projected native hull"
   },
   "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed rich/small deposits, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
-  "balanceRevision": "c39d5a58ae40d9c2ea155e110603d0267b2b9d42bbd59b5ce07f876aacd86f5f",
+  "balanceRevision": "b0d9b28a7401a82819423734ad69b20112726192bcf8c30568352892d35f972f",
   "art": "80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [
     "U01",
@@ -231,7 +231,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "a1b3bd1c34e67dce367a876834bbfc74086067755ae09292a7c9f6539fe3e5e8",
+    "manifestHash": "136cc0d3fb751177ef3c36aecb0ffeeb42075cdcc94edeb1a5e0b5a04a0f2f30",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",
