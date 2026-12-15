@@ -70,6 +70,9 @@ try:
   data=snapshot();report["guardNotSelected"]=data
   assert not data["orders"]["guardCells"] and data["orders"]["rangeMode"] is None
   assert page.evaluate("state.captains[0].order.kind==='guard'")
+  page.evaluate("""()=>{state.pause=false;selection=state.captains[2];if(!planGuard(selection))throw Error('Enemy guard rejected');state.pause=true}""")
+  data=snapshot();report["enemyGuard"]=data
+  assert not data["orders"]["guardCells"] and data["orders"]["rangeMode"] is None
   assert not errors,errors;report["passed"]=True;browser.close()
 finally:
  srv.shutdown();(out/"command-art-report.json").write_text(json.dumps(report,indent=2)+"\n")

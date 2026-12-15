@@ -27,6 +27,31 @@ with sync_playwright() as pw:
       state.obstacles=[];state.mines=[];state.troops=[];state.ready=[false,false];state.phase='command';state.site=[0,2];state.events=[];
       const a=makeCaptain('U01',0,2,3), b=makeCaptain('U01',1,4,3);
       state.captains=[a,b]; state.formationDirty=true;
+      // Exercise the actual dock and accessible names in an isolated round,
+      // without requesting a second model in this fallback-manifest check.
+      const previous=state;
+      try{
+        state={...previous,teams:['union','union'],round:11,commanders:previous.commanders.map(r=>({...r,id:'U01'}))};
+        const ally=makeCaptain('U01',0,2,3),enemy=makeCaptain('U01',1,4,3);
+        state.captains=[ally,enemy];
+        const center={x:3,y:3};
+        if(!planMove(enemy,center)||!planAttack(enemy,ally,ally)||!FieldAbilities.playerSkill(1,enemy,ally,'C04')||
+           !CaptainOrders.issue(enemy,center))throw Error('Could not queue hidden orders');
+        if(!planMove(ally,center)||!planAttack(ally,enemy,enemy))throw Error('Could not queue local orders');
+        updateSlots();
+        const panel=$('modal');
+        $('left').querySelector('[data-enemy-slot="0"]').click();
+        if(selection!==enemy||!panel.querySelector('[data-health]')||!panel.querySelector('[data-ultimate]')||
+           panel.querySelector('[data-order],[data-status="QUEUED"],[data-status="queued"],[aria-label*="번째"],[aria-label*="예약"]'))
+          throw Error('Enemy plan leaked through the dock');
+        $('left').querySelector('[data-slot="0"]').click();
+        const move=panel.querySelector('[data-mode="move"][data-order="1"]');
+        if(!move||!panel.querySelector('[data-mode="attack"][data-order="2"][aria-label="2번째 공격"]'))
+          throw Error('Local order numbers missing');
+        move.click();
+        if(ally.order||hasFieldOrder(ally)||panel.querySelector('[data-order]')||!$('toast').textContent.includes('공격 예약 취소'))
+          throw Error('Stale attack after move cancellation');
+      }finally{hidePanels();state=previous;updateSlots()}
       const paint=()=>{TerritosWorld.render(c,W,H,state,1,cam,state.elapsed,false,DPR);return CoriumThree.actorInfo().filter(r=>r.id==='U01').sort((a,b)=>a.side-b.side).map(r=>r.motion)};
       const observations={idle:paint()};
       if(!planMove(a,{x:3,y:3})||!planAttack(a,b,b)||!planGuard(b))throw Error('Cannot schedule field commands');

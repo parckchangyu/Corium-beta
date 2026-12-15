@@ -8,6 +8,8 @@ function setup(stage,round=1){
     mineSelection:[[],[false,true,false]],mineFaces:[[{x:0}],[{x:1}],[{x:2}]]};
   const script=readFileSync(new URL('../tools/lab/beta/story-orders.js',import.meta.url),'utf8');
   const rules=runInNewContext(script+';StoryOrders',{state,campaignSeat:side=>side===1&&!state.duel,missionNumber:n=>(n-1)%5+1,
+    attackDistance:(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)),
+    baseImmune:t=>!!t.docked,
     activeTroops:side=>state.troops.filter(t=>t.side===side&&t.hp>0),
     setMineRoute:(side,i,on)=>{state.mineSelection[side][i]=on},
     RegionEnvironment:{inside:t=>t.x===0}});
@@ -75,7 +77,12 @@ test('idle pressure ends on deployment and the fourth miner is paid for only on 
     assert.equal(rules.orders(plan('gather')).mode,'gather');
     state.round++;
     assert.equal(rules.orders(plan('gather')).mode,'raid');
+    state.round=at+3;
+    assert.equal(rules.orders(plan('gather')).profile.escorts,1);
+    state.round++;
+    assert.equal(rules.orders(plan('gather')).profile.escorts,2);
     state.captains.push({side:0,live:true});
+    assert.equal(rules.orders(plan('gather')).profile.escorts,1);
     assert.equal(rules.orders(plan('gather')).mode,'gather');
   }
   const coast=setup(4,25);
@@ -143,5 +150,37 @@ test('central reaction respects difficulty, blocked cells, home defense and aren
     assert.equal(!!ordered.central,stage>=4);
     assert.equal(ordered.profile.crew,Math.max(3,stage+1));
     assert.equal(rules.orders(plan('raid')).mode,'raid');
+  }
+});
+
+test('mission 2 contests visible unescorted convoys and pays for reinforcements only after expansion',()=>{
+  for(const stage of [2,7,12,17]){
+    const {state,plan,rules}=setup(stage,2);
+    state.mineFaces=[[{x:3,y:3}],[{x:1,y:6}],[{x:6,y:1}]];
+    state.troops=Array.from({length:5},(_,i)=>({side:0,hp:35,x:1,y:6,mode:'back',docked:i>1}));
+    const order=()=>rules.orders(plan('gather'));
+    assert.equal(order().mode,'gather');
+    state.round=3;
+    assert.equal(order().target,1);
+    assert.equal(order().profile.escorts,stage===17?0:1);
+    state.round=5;
+    const rally=order();
+    assert.ok(rally.pressure&&rally.intercept);
+    assert.equal(rally.profile.escorts,2);
+    state.troops.pop();
+    assert.equal(order().profile.escorts,1);
+    state.troops[0].docked=true;
+    assert.equal(order().mode,'gather');
+    state.troops[0].docked=false;
+    state.captains.push({side:0,live:true,x:3,y:5});
+    assert.equal(order().mode,'gather');
+    state.captains[0].x=7;
+    assert.equal(order().mode,'contest');
+    assert.equal(order().profile.escorts,1);
+    for(const mode of ['defend','raid','bank'])assert.equal(rules.orders(plan(mode)).mode,mode);
+    const blocked=plan('gather');blocked.route[1].blocked=true;
+    assert.equal(rules.orders(blocked).intercept,undefined);
+    state.rival={};
+    assert.equal(order().mode,'gather');
   }
 });

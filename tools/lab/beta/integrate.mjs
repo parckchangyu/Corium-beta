@@ -22,6 +22,10 @@ export async function integrate(read,write,local){
   await update('v17/tactics',async s=>span(s,'    ${back&&!skill&&EliteStories[u.id]?', '    ${skill?`<div class="skillNote">',
     await local('token-details.html')));
   await update('battle-v15',async s=>{
+    // Share the live starting budget with the squad preview. Scenario overrides still win.
+    s=one(s,'const CFG={command:', 'const CFG={openingCorium:300,command:');
+    s=one(s,'scenario.openingFunds?.slice() || [300,300]',
+      'scenario.openingFunds?.slice() || [CFG.openingCorium,CFG.openingCorium]');
     // Read one immutable squad snapshot for all deployments. The LAB and
     // skill demo have no account and retain the original level-one roster.
     s=one(s,'function statsFor(id){let u=unitById(id);return {...u}}',`function statsFor(id,side=0){
@@ -49,6 +53,12 @@ export async function integrate(read,write,local){
     s=one(s,'const lastReserve=profile.level===3','const lastReserve=!profile.mission&&profile.level===3');
     s=one(s,'if(profile.level>=7&&count>=3',
       'if((!profile.mission&&profile.level>=7||plan.pressure&&profile.level>=5)&&count>=3');
+    // A convoy interception has a concrete objective. The support class
+    // should advance to that lane instead of shadowing a friendly hauler.
+    s=one(s,'mineDistance[key])*.45-path.length*.08;',
+      'mineDistance[key])*(plan?.intercept?1.25:.45)-path.length*.08;');
+    s=one(s,"if(allies.length && (cp.role==='수호'||cp.role==='지원'))",
+      "if(!plan?.intercept && allies.length && (cp.role==='수호'||cp.role==='지원'))");
     s=one(s,'if(target && (!attack || (interdict||strategy.cargo)&&target.carry)){',
       'if(target && (plan?.pressure || !attack || (interdict||strategy.cargo)&&target.carry)){');
     s=one(s,'score+=target.carry?4+(strategy.cargo||0):2;',
@@ -146,7 +156,11 @@ export async function integrate(read,write,local){
   };`);
     s=one(s,"'해제':'권한 부여'","'해제':'코드 확인'");
     s=one(s,'  bindSettings();','  bindSettings();\n  globalThis.betaSessionRow?.();');
-    s=span(s,'function launchCampaign(){','function deckScreen(){',await local('operations.js'));
+    s=span(s,'function launchCampaign(){','function deckScreen(){',
+      await local('operations.js')+'\n'+await local('squad.js'));
+    s=one(s,'id="autoFill"','id="autoFill" aria-haspopup="dialog"');
+    s=span(s,"  $('autoFill').onclick=",'}\nfunction shopScreen(){',
+      "  $('autoFill').onclick=previewSquad;");
     s=one(s,"  updateCreditReadout();\n  const musicButton",`  showLevel();
   updateCreditReadout();
   const musicButton`);
@@ -154,7 +168,11 @@ export async function integrate(read,write,local){
     s=one(s,"i<stageLimit()?'lit':''","completedStage(i+1)?'lit':''");
     s=one(s,"report.duel?'친구대전':missionTitle(state.stageId)","report.duel?'친구대전':state.rival?'AI 대전 · '+[...new Set(state.rival.picks.slice(0,FieldStudy.period(state.round)+1))].map(i=>FieldStudy.labels[i]).join(' → '):missionTitle(state.stageId)");
     s=one(s,"!report.duel&&!report.win?'<button", "state.rival?'<button class=\"primary\" id=\"againAI\">다시 대전</button>':!report.duel&&!report.win?'<button");
-    s=one(s,"state.stageId<SEASON_COUNT?'<button","report.win&&!state.rival&&missionNumber(state.stageId)<5?'<button");
+    // A master victory without deploying the captain has no receipt. Use
+    // campaign access for navigation and reserve the receipt for rewards.
+    s=one(s,'${state.receipt?`<button id="editSquad">','${!report.duel?`<button id="editSquad">');
+    s=one(s,"state.stageId<SEASON_COUNT?'<button",
+      "report.win&&!state.rival&&missionNumber(state.stageId)<5&&accessStage(state.stageId+1)?'<button");
     s=span(s,'${state.receipt?`<div class="reportReward">','    <p class="reportNote">',`\${state.receipt?reportReward(state.receipt):state.rewardFailed?'<button id="retryReward">보상 저장 재시도</button>':state.settling?'보상 저장 중':''}`);
     s=one(s,"  if($('retryStage'))",`  if($('againAI'))$('againAI').onclick=()=>{arenaOpen=true;showMenu('stages');launchArena()};
   if($('retryStage'))`);

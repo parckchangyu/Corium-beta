@@ -1319,7 +1319,9 @@ globalThis.CoriumThree=(()=>{
       const life=(sh.life||0)+(sh.eliteId&&Number.isFinite(fraction)?step*(1-fraction):0);
       const t=clamp(1-life/(sh.duration||.35)),color=sh.result==='predicted'?0xffd178:(fleet[sh.faction]||fleet.union)[2];
       if(sh.eliteId){
-        const owner=current.captains.find(u=>u.side===sh.side&&u.id===sh.eliteId);
+        // Withdrawn deployments remain in the battle history. A late effect
+        // without its original rig must use the recorded point, never a new pose.
+        const owner=current.captains.find(u=>u.side===sh.side&&u.id===sh.eliteId&&u.deployment===sh.deployment);
         if(drawStrike(sh,t,i.actorsByUnit.get(owner),paint))continue;
       }
       const a=point(sh.x,sh.y,.48),b=point(sh.tx,sh.ty,.40);

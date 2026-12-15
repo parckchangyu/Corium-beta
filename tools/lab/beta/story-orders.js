@@ -60,6 +60,30 @@ const StoryOrders=(()=>{
     setMineRoute(1,0,true);
     plan.central=true;
   }
+  // Mission 2 teaches escorting. React to a cluster at a public mine,
+  // never to a player's assignments, future destinations or queued orders.
+  function scoutConvoy(plan){
+    if(state.round<3||plan.mode==='bank'||plan.mode==='defend'||plan.mode==='raid')return;
+    const guards=state.captains.filter(u=>u.side===0&&u.live);
+    const crew=activeTroops(0),visible=crew.filter(t=>!baseImmune(t));
+    let best=1;
+    for(const {i,blocked} of plan.route){
+      if(blocked)continue;
+      const faces=state.mineFaces[i];
+      if(guards.some(u=>faces.some(p=>attackDistance(u,p)<=2)))continue;
+      const exposed=visible.filter(t=>faces.some(p=>attackDistance(t,p)<=1)).length;
+      if(exposed<=best)continue;
+      best=exposed;
+      plan.target=i;
+    }
+    if(best<2)return;
+    plan.mode='contest';
+    plan.pressure=true;
+    plan.intercept=true;
+    // After the opening, an exposed expansion can draw a second paid
+    // responder. No extra income, free deployment, or forced withdrawal.
+    if(!guards.length&&state.round>=5&&crew.length>=5)plan.profile.escorts=2;
+  }
   function orders(plan){
     const {mission}=plan.profile;
     if(!mission)return plan;
@@ -68,9 +92,15 @@ const StoryOrders=(()=>{
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
     }
     contestCenter(plan);
+    if(mission===2)scoutConvoy(plan);
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
-      if(state.round>=(mission===1?10:7)&&!state.captains.some(u=>u.side===0&&u.live))plan.mode='raid';
+      const raidAt=mission===1?10:7;
+      if(state.round>=raidAt&&!state.captains.some(u=>u.side===0&&u.live)){
+        plan.mode='raid';
+        // Allow a second paid sortie four rounds after raids unlock.
+        if(state.round>=raidAt+4)plan.profile.escorts=2;
+      }
       return plan;
     }
     const {expand}=schedule(mission);

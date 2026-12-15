@@ -1,11 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {attackFitting,attackPose} from '../dist/territos/v17/armament.js';
 import {basicRange} from '../dist/territos/v17/basic-attacks.js';
 import {planMotion,motionMemory,ROSTER_MOTION} from '../dist/territos/v17/union-action-polish.js';
 import {drawStrike} from '../dist/territos/v17/strike-art.js';
 
 const roster=Object.keys(ROSTER_MOTION);
+test('a strike after redeployment uses the current rig and never borrows a different deployment',()=>{
+ const source=readFileSync(new URL('../dist/territos/v17/three-renderer.js',import.meta.url),'utf8');
+ const seen=[];
+ const fx=vm.runInNewContext(source.slice(source.indexOf('function fx('),source.indexOf('const GRID_TONES'))+';fx',{
+   fleet:{union:[0,0,0]},clamp:x=>Math.max(0,Math.min(1,x)),
+   drawStrike(sh,t,row){seen.push(row);return true}
+ });
+ const scene={trails:{begin(){},end(){}},skillObjects:{draw(){}},ships:[],effects:[]};
+ for(const id of roster){
+   const first={id,side:0,deployment:1,live:false},next={id,side:0,deployment:3,live:true};
+   const other={id,side:1,deployment:2,live:true};
+   const current={captains:[first,other,next],elapsed:4};
+   const oldRig={deployment:1},newRig={deployment:3};
+   scene.actorsByUnit=new Map([[first,oldRig],[other,{}],[next,newRig]]);
+   const shot={eliteId:id,side:0,x:0,y:1,tx:1,ty:1,life:.2};
+   seen.length=0;
+   fx(scene,{preview:true,stage:1},current,4,[{...shot,deployment:3},{...shot,deployment:1},
+      {...shot,deployment:2},{...shot,deployment:4}]);
+   assert.equal(seen.length,4);
+   assert.equal(seen[0],newRig,id);
+   assert.equal(seen[1],oldRig,id);
+   assert.equal(seen[2],undefined,id);
+   assert.equal(seen[3],undefined,id);
+ }
+});
 const d={attack:.52,critical:.68,idle:2.4};
 function sample(u,now,memory=motionMemory(),name='attack',options={}){
  return planMotion(u.id,u,{},now,{phase:'action'},{name,time:Math.max(0,now-(u.strike?.at??now))},d,memory,options);

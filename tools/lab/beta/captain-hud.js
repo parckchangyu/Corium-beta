@@ -1,10 +1,16 @@
 // Input and drawing stay outside the deterministic combat worker.
 const CaptainHUD=(()=>{
-  const mark=u=>state.phase==='command'?(hasFieldOrder(u)?'✓':'미지정'):'';
+  const mark=u=>u.side===0&&state.phase==='command'?(hasFieldOrder(u)?'✓':'미지정'):'';
   const identity=u=>(u.side?'적군':'아군')+' · '+u.role;
   const special=u=>CaptainOrders.specials[u.faction];
+  function cancel(u,key){
+    const dropped=cancelCommand(u,key);
+    if(!dropped.length)return;
+    const labels=dropped.map(k=>k==='attack'?'공격':k==='move'?'이동':FieldAbilities.skillFor(u,k.slice(6))?.name||'스킬');
+    toast(labels.join(' · ')+' 예약 취소 — 대상을 다시 선택하세요','error');
+  }
   function effects(u,out){
-    if(u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
+    if(!u.side&&u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
     // The speed bonus is a faction passive, outside SeasonActives.current().
     const inherited=u.faction==='monarch'?Succession.speed(u):0;
@@ -12,7 +18,7 @@ const CaptainHUD=(()=>{
       detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
     const rounds=CaptainOrders.remaining(u);
     if(rounds)out.push({id:'reign',name:'M00.EXE · '+rounds+'R',icon:'skill-monarch',detail:'체력 · 기본 공격력 · 기본 방어력 +200%'});
-    if(u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:special(u).icon,detail:'액션 시작 시 발동'});
+    if(!u.side&&u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:special(u).icon,detail:'액션 시작 시 발동'});
   }
   function info(u){
     const s=special(u);
@@ -39,8 +45,9 @@ const CaptainHUD=(()=>{
     const button=modal.querySelector('[data-mode="attack"]');
     if(!button)return;
     const order=u.order;
+    const first=u.actionIndex??0,slot=u.commands?.indexOf('attack')??-1;
     const visible=state.phase==='action'&&order?.kind==='attack'&&!u.attackClosed&&
-      (u.commands?.indexOf('attack')??-1)>=(u.actionIndex??0);
+      (u.side?slot===first:slot>=first);
     const total=visible?(order.structure==='rock'?1:order.budget):0;
     const left=visible?Math.max(0,Math.min(total-u.shotsFired,order.remaining??total)):0;
     const seq=button.dataset.order;
@@ -57,7 +64,7 @@ const CaptainHUD=(()=>{
     if(tag&&tag.textContent!==caption)tag.textContent=caption;
     const b=modal.querySelector('[data-ultimate]');if(!b)return;
     const r=CaptainOrders.owner(u),left=Math.max(0,CaptainOrders.unlock-state.round);
-    const status=r.spent?'spent':left?'locked':u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
+    const status=r.spent?'spent':left?'locked':!u.side&&u.ultimatePlan?'queued':!u.side&&CaptainOrders.available(u)?'ready':'idle';
     const disabled=!!u.side||!CaptainOrders.available(u);
     if(b.dataset.status===status&&b.dataset.wait===String(left)&&b.disabled===disabled)return;
     b.dataset.status=status;b.dataset.wait=left;b.disabled=disabled;
@@ -151,5 +158,5 @@ const CaptainHUD=(()=>{
     }
     g.restore();
   }
-  return {mark,identity,effects,info,dial,action,sync,bind,target,pick,drag,drop,paint};
+  return {mark,identity,cancel,effects,info,dial,action,sync,bind,target,pick,drag,drop,paint};
 })();

@@ -40,19 +40,24 @@ test('a posed head or torso beats the rear rank, but an arm and a retired model 
   assert.equal(hit(input,current,335,135),null);
 });
 
-test('taps and withdrawal drags share pose picking without overriding tile and skill modes',()=>{
+test('attack and inspection pick the same posed unit, preserving empty, move and skill taps',()=>{
   const base='function fieldBodyAt(x,y){\n  return fallback;\n}';
-  const globals={state:{},c:{},selection:null,CoriumThree:{bodyHit:()=>42},fallback:7};
+  const front={id:'A02',side:1},rear={id:'A01',side:1};
+  const globals={state:{},c:{},selection:null,CoriumThree:{bodyHit:()=>front},fallback:rear};
   const at=vm.runInNewContext(adaptThreePicking(base)+';fieldBodyAt',globals);
-  assert.equal(at(1,2),42);
-  for(const mode of ['move','attack','skill','ultimate']){
-    globals.selection={mode};assert.equal(at(1,2),7);
+  assert.equal(at(457,192),front);
+  for(const mode of ['move','skill','ultimate']){
+    globals.selection={mode};assert.equal(at(457,192),rear);
   }
-  globals.selection={mode:null};
+  globals.selection={id:'U04',side:0,mode:'attack'};
+  assert.equal(at(457,192),front);
   globals.CoriumThree.bodyHit=()=>null;
-  assert.equal(at(1,2),7);
+  assert.equal(at(457,192),rear);
+  globals.fallback=undefined;
+  assert.equal(at(457,192),undefined);
+  globals.fallback=rear;
   globals.CoriumThree=null;
-  assert.equal(at(1,2),7);
+  assert.equal(at(457,192),rear);
   assert.throws(()=>adaptThreePicking(base+base),/ambiguous/);
 });
 

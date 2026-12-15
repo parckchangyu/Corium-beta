@@ -242,6 +242,74 @@ function suite(){
       assert.equal(resolveTile(u).result,'hit',id);
     }
   }
+  // Cancel only the invalid suffix. An earlier attack, a valid forecast and
+  // unrelated skills retain their original targets and queue positions.
+  function orderFixture(id='U04',x=2,y=3){
+    setup(unitById(id).faction);
+    const u=makeCaptain(id,0,x,y),v=makeCaptain('U01',1,5,3);
+    Object.assign(state,{captains:[u,v],troops:[],mines:[],obstacles:[]});
+    state.environment.rocks=[];
+    return [u,v];
+  }
+  {
+    const [u,v]=orderFixture();
+    assert.ok(planMove(u,{x:3,y:3})&&planAttack(u,v,v));
+    assert.deepEqual(cancelCommand(u,'move'),['attack']);
+    assert.ok(!hasFieldOrder(u)&&!u.order&&!u.commands.length);
+    phaseAction();
+    assert.ok(!u.commands.length&&!u.order);
+  }
+  {
+    const [u]=orderFixture(),to={x:4,y:4};
+    assert.ok(planMove(u,{x:3,y:3})&&planAttack(u,to));
+    const original=u.order;
+    cancelCommand(u,'move');
+    assert.ok(u.order===original&&!u.order.occupied&&!dist(u.order.expected,u)&&!dist(u.order.to,to));
+    assert.ok(planMove(u,{x:1,y:3}));
+    cancelCommand(u,'move');
+    assert.deepEqual(u.commands,['attack']);
+    assert.equal(u.order,original);
+  }
+  {
+    const [u]=orderFixture();
+    state.obstacles=[[3,3],[4,3]];state.environment.rocks=[{x:3,y:3},{x:4,y:3}];
+    assert.ok(planMove(u,{x:3,y:4})&&planAttack(u,{x:4,y:3}));
+    assert.equal(u.order.structure,'rock');
+    assert.deepEqual(cancelCommand(u,'move'),['attack']); // sight blocked
+  }
+  {
+    const [u]=orderFixture('U04',3,7);
+    assert.ok(planMove(u,{x:3,y:6})&&planAttack(u,{x:4,y:6}));
+    assert.deepEqual(cancelCommand(u,'move'),['attack']); // home berth
+  }
+  {
+    const [u,v]=orderFixture('U10');
+    assert.ok(FieldAbilities.playerSkill(0,u,{x:3,y:3},'C03')&&planAttack(u,v,v));
+    assert.deepEqual(cancelCommand(u,'skill/C03'),['attack']);
+    assert.ok(!hasFieldOrder(u)&&!u.pursuitMark);
+    assert.ok(planMove(u,{x:3,y:3})&&FieldAbilities.playerSkill(0,u,{x:3,y:4},'C03')&&planAttack(u,v,v));
+    assert.deepEqual(cancelCommand(u,'move'),['skill/C03','attack']);
+    assert.ok(!hasFieldOrder(u)&&!u.skillTargets['skill/C03']);
+    assert.ok(FieldAbilities.playerSkill(0,u,{x:4,y:3},'C03')&&planMove(u,{x:4,y:4})&&planAttack(u,v,v));
+    assert.deepEqual(cancelCommand(u,'skill/C03'),['move','attack']);
+    assert.ok(!u.route.length&&!hasFieldOrder(u));
+  }
+  {
+    const [u,v]=orderFixture('M05'),landing={x:4,y:3};
+    Succession.mark(makeCaptain('M02',0,1,2),landing,0);
+    assert.ok(FieldAbilities.playerSkill(0,u,landing,'FM02')&&planAttack(u,v,v));
+    assert.deepEqual(cancelCommand(u,'skill/FM02'),['attack']);
+    assert.ok(!hasFieldOrder(u));
+  }
+  {
+    const [u,v]=orderFixture('A11'),ally=makeCaptain('A02',0,4,3);
+    state.captains.push(ally);
+    assert.ok(FieldAbilities.playerSkill(0,u,ally,'SA02')&&planAttack(u,v,v));
+    assert.ok(FieldAbilities.playerSkill(0,u,u,'C07'));
+    assert.deepEqual(cancelCommand(u,'skill/SA02'),['attack']);
+    assert.deepEqual(u.commands,['skill/C07']);
+    assert.equal(u.skillTargets['skill/C07'],u);
+  }
   // Symmetric for both teams on all four sides, regardless of weapon range.
   for(const site of [0,1,2,3])for(const side of [0,1]){
     const roster=setup('union'),u=roster.find(c=>c.side===side),foe=1-side;
@@ -262,6 +330,8 @@ function suite(){
     assert.ok(!planHullAttack(u));
     damageCarrier(u,foe,44);assert.equal(state.carrierHP[foe],800);
     assert.ok(planMove(u,inside));assert.ok(planHullAttack(u));
+    assert.deepEqual(cancelCommand(u,'move'),['attack']);
+    assert.ok(planMove(u,inside)&&planHullAttack(u));
     assert.equal(resolveTile(u).result,'miss'); // Occupancy blocked the first step.
     Object.assign(u,inside);assert.equal(resolveTile(u).hull,foe);
     assert.equal(carrierAim(u,side,u),null);

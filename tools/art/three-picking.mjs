@@ -1,9 +1,10 @@
 // Run after installPortal has installed the shared tap/drag entry point.
-// Keep tile orders, skill targeting and the original fallback unchanged.
+// Inspecting and attacking a visible miniature must agree. Leave movement,
+// skills and the fallback for taps outside a posed body unchanged.
 export function adaptThreePicking(source){
   const anchor='function fieldBodyAt(x,y){\n';
   if(source.split(anchor).length!==2)throw Error('Missing or ambiguous fieldBodyAt');
-  return source.replace(anchor,anchor+`  if(!selection?.mode){
+  return source.replace(anchor,anchor+`  if(!selection?.mode||selection.mode==='attack'){
     const posed=globalThis.CoriumThree?.bodyHit?.(c,state,x,y);
     if(posed)return posed;
   }
