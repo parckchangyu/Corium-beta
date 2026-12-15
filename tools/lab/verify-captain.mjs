@@ -184,16 +184,15 @@ function suite(){
   }
   // Confirm the published ranges, including upgrades, preview, orders and impact.
   {
-    const groups=[['B12','B15','B16','A16'],
-      ['U11','U13','U15','B11','B19','A03','A10','A14','A20'],
-      ['U09','U12','B09','A09','A12','M12']];
-    assert.ok(UNITS.every(u=>[1,2,3].includes(u.rng)));
-    assert.deepEqual(UNITS.filter(u=>u.rng===3).map(u=>u.id).sort(),groups[2].slice().sort());
+    const two=new Set(['U04','U10','U11','U13','U14','U15','U17',
+      'B11','B18','B19','A03','A10','A13','A14','A15','A17','A19','A20','M13']);
+    const three=new Set(['U09','U12','B09','A09','A12','M12']);
+    assert.equal(UNITS.length,80);
     setup('union');
     Object.assign(state,{troops:[],mines:[],obstacles:[]});
     state.environment.rocks=[];
-    for(const [index,ids] of groups.entries())for(const id of ids){
-      const base=unitById(id),range=index+1;
+    for(const base of UNITS){
+      const id=base.id,range=three.has(id)?3:two.has(id)?2:1;
       assert.equal(base.rng,range,id);
       state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4}}];
       const u=makeCaptain(id,0,3,3),target=makeCaptain('U01',1,3+range,3);
