@@ -1,5 +1,4 @@
 import {finishExchange} from './battle-life.js';
-import {fitting} from './armament.js';
 import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact,exchangePose} from './impact-art.js';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
@@ -8,7 +7,7 @@ export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
 import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
 import {guarding,preparing} from './elite-motion-events.js';
-import {fitMotion,deliver,braceGuard} from './armament.js';
+import {fitting,fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
 import {stageBody,finishMotion} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill} from './combat-choreography.js';
@@ -970,7 +969,7 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
    if(plan.delivery?.attack)plan.rhythm=accent;
    exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
    transfer(plan,u,style);
-   if(p.field)finishExchange(plan,p,u,now,fitting(id,step).hand);
+   if(p.field)finishExchange(plan,p,u,now,fitting(id,step).hand,!c.arms.some(Boolean));
  }
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);

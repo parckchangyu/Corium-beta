@@ -43,23 +43,25 @@ export function crossBeat(u,battle,p,t,view){
   }
   return 0;
 }
-export function finishExchange(plan,p,u,t,hand){
+export function finishExchange(plan,p,u,t,hand,joined=false){
   const add=(key,x,y=0,z=0)=>{
     const a=plan.offsets[key]??=[0,0,0];a[0]+=x;a[1]+=y;a[2]+=z;
   };
-  const arm=hand>0?'right_':'left_';
+  const arm=hand>0?'left_':'right_';
+  const limb=(key,...angles)=>{if(!joined)add(arm+key,...angles)};
   if(plan.phase==='windup'||plan.phase==='guard'||p.moving)return;
   if(['attack','critical'].includes(plan.name)){
     const k=p.cross||0;
     if(k){
-      add(arm+'upper_arm',-18*k,4*hand*k,8*hand*k);
-      add(arm+'forearm',7*k,0,-4*hand*k);
+      // Deliver the offset to the final two-bone solve, which otherwise
+      // replaces the early rotation of the wrist on the contact frame.
+      if(plan.delivery)plan.delivery.cross=k;
       add('chest',-4*k,6*hand*k);add('head',3*k,-4*hand*k);
       plan.cross=k;
     }
     if(u.strike?.result==='graze'){
       const slip=beat(t-u.strike.at,0,.11,.30);
-      add('chest',2*slip,13*hand*slip);add(arm+'upper_arm',4*slip,11*hand*slip);
+      add('chest',2*slip,13*hand*slip);limb('upper_arm',4*slip,11*hand*slip);
     }
   }
   // Never override the start of a skill, a real hit, a turn or locomotion.
@@ -69,11 +71,11 @@ export function finishExchange(plan,p,u,t,hand){
   const melee=u.attack_type==='근접';
   if(m.kind==='evade'){
     add('chest',k*(melee?11:4),hand*k*(melee?23:12));
-    add(arm+'upper_arm',-k*(melee?29:12),hand*k*17);add('head',-4*k,-hand*13*late);
+    limb('upper_arm',-k*(melee?29:12),hand*k*17);add('head',-4*k,-hand*13*late);
   }else if(m.kind==='blocked'){
-    add('chest',-8*k,-5*hand*k);add(arm+'forearm',-29*k);add(arm+'upper_arm',12*k);
+    add('chest',-8*k,-5*hand*k);limb('forearm',-29*k);limb('upper_arm',12*k);
   }else{
-    add('head',13*late);add('chest',6*late);add(arm+'upper_arm',19*k);add(arm+'forearm',9*late);
+    add('head',13*late);add('chest',6*late);limb('upper_arm',19*k);limb('forearm',9*late);
   }
   plan.recovery=m.kind;
 }
@@ -83,7 +85,7 @@ export function finishExchange(plan,p,u,t,hand){
 export function habit(f,age,seed,hand,add){
   const k=beat(age,3.89,4.35,5.30),late=beat(age,4.14,4.63,5.32);
   if(k<=0||seed%4===0)return;
-  const loose=hand>0?'left_':'right_';
+  const loose=hand>0?'right_':'left_';
   if(f==='U'){
     add(loose+'upper_arm',-29*k,12*hand*k);add(loose+'forearm',-35*late);
     add('head',13*late,-10*hand*k);return 'wrist';

@@ -203,14 +203,14 @@ export function fitMotion(id,plan,motion,t,now,entry,variant){
 
 // Joint targets are in the actor's local frame. The pole vector keeps the
 // elbow below the shoulder while both wrists share a prop alignment.
-function solve(T,r,side,point,pitch,yaw,roll,weight){
+function solve(T,r,side,point,pitch,yaw,roll,weight,cross=0){
  const prefix=side>0?'left_':'right_',bone=k=>r.nodes.get(prefix+k);
  const a=bone('upper_arm'),b=bone('forearm'),c=bone('hand'),hip=r.nodes.get('pelvis'),chest=r.nodes.get('chest');
  const parent=hip.quaternion.clone().multiply(chest.quaternion);
  const arm=a.position.clone().applyQuaternion(parent).add(chest.position.clone().applyQuaternion(hip.quaternion));
  const v=new T.Vector3(...point).sub(arm),l=b.position.length(),m=c.position.length(),d=Math.min(l+m-.0001,Math.max(Math.abs(l-m)+.001,v.length()));
  const n=v.normalize(),x=(l*l-m*m+d*d)/(2*d),h=Math.sqrt(Math.max(0,l*l-x*x));
- const pole=new T.Vector3(side*.74,-1,-.41);
+ const pole=new T.Vector3(side*(.74+.27*cross),-1+.78*cross,-.41);
  pole.addScaledVector(n,-pole.dot(n)).normalize();
  const elbow=n.clone().multiplyScalar(x).addScaledVector(pole,h);
  const rot=(from,to)=>new T.Quaternion().setFromUnitVectors(from.clone().normalize(),to.normalize());
@@ -354,7 +354,9 @@ export function deliver(T,r,v,balance){
  if(v.e<=0)return;
  const {family:g,hand:s,pitch,yaw,i,t,e,drive:d,kick:k}=v;
  const h=v.attack?[.012,-.102,.091,-.029][i]:0,turn=i%2?-1:1;
- const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,[x,y,z],p,a,bank,clamp(e*w));
+ const cross=v.cross||0;
+ const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,
+   [x+side*.028*cross,y+.068*cross,z],p,a,bank,clamp(e*w),cross);
  const ready=()=>hold(-s,-s*.134,.145,.173,-52,9*s,0,v.skill?.37:.91);
  // The prop follows its fitted wrist. Leave the other hand free to cue a
  // release, so two users of the same skill need not share a casting arm.

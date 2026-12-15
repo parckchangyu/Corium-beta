@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           result=0
-          for suite in skill-objects captain-animations elite-performance; do
+          for suite in field-weather skill-objects captain-animations elite-performance; do
             "$RUNNER_TEMP/qa/bin/python" "tools/lab/check-$suite.py" "$RUNNER_TEMP/player" "$RUNNER_TEMP/review/$suite" || result=1
           done
           exit "$result"

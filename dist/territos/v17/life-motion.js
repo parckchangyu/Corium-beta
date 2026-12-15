@@ -125,7 +125,10 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    const settle=beat(age,1.19,1.63,2.31),mech=f==='M';
    const settleGear=beat(age,2.36,2.79,3.87);
    if(battle?.phase==='command'&&!options.terminal&&!p.miss)
-     plan.habit=habit(f,age,seed+n,s,add);
+     plan.habit=habit(f,age,seed+n,s,(key,...args)=>{
+       // Keep both grips connected on the fused two-hand scans.
+       if(!['U07','U10','U11','U12','U14'].includes(id)||!key.includes('_'))add(key,...args);
+     });
    if((n+seed)%3===1){
      const arm=s>0?'right_':'left_';
      const grip=beat(age,2.55,2.95,3.43);

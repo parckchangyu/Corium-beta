@@ -142,7 +142,13 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  row.cargo.position.set(0,height,depth);
  row.cargo.rotation.z=moving?.084*Math.sin(beat-.57):0;
  if(moving&&a.scene){
-   row.body.rotation.x+=.022*Math.cos(beat-.45);
+   // Two hands carry the load, then catch up as the carrier brakes.
+   const pull=Math.sin(Math.PI*Math.max(0,Math.min(1,p.progress??.5)));
+   const brace=Math.max(0,Math.sin(beat-.66))**2;
+   row.body.rotation.x+=.022*Math.cos(beat-.45)+.053*pull;
+   row.body.position.y-=.025*brace;
+   row.cargo.position.z-=.033*pull;
+   row.cargo.position.x=.021*Math.sin(beat*.5-.74);
    row.cargo.position.y+=.012*(1-Math.cos(beat-.51));
    row.cargo.rotation.z+=.028*Math.sin(beat*.5-.29);
    row.body.position.x=.019*Math.sin(beat*.5)+(mobileHit?contact.shift[0]*.76:0);
@@ -155,6 +161,10 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    const leading=((u.serial||0)%2?1:-1);
    row.body.rotation.y+=leading*.13*settle;
    row.body.position.z+=.031*bend;
+   if(!loaded&&(!reaction||reaction.name==='heal')){
+     row.body.rotation.y-=leading*.185*Math.sin(Math.PI*q)**2;
+     row.body.rotation.x-=.081*lock;
+   }
    row.cargo.position.x=leading*.09*(1-q)**2;
    if(loaded){
      row.cargo.position.y+=.139*settle-.24*(1-q)**3;
@@ -177,6 +187,19 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
      }
    }
  }
+ const reset=resetBeat(u,time,reduced,terminal);
+ if(reset&&!working&&(!reaction||reaction.name==='heal')){
+   row.body.rotation.z+=.087*reset;
+   row.body.rotation.x-=.09*Math.abs(reset);
+   row.body.position.y-=.019*Math.abs(reset);
+ }
+}
+
+// The miner may already have left. Overlay only a small upper-body release.
+export function resetBeat(u,time,reduced,terminal){
+ const t=(time-u.unloadedAt-.41)/.49;
+ if(reduced||terminal||u.carry||!Number.isFinite(u.unloadedAt)||!(t>0&&t<1))return 0;
+ return (u.serial%2?1:-1)*Math.sin(Math.PI*t)**2;
 }
 
 // The authoritative contact clock is passed in by the field renderer. This

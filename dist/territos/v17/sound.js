@@ -43,8 +43,8 @@ const FieldSound = (() => {
   const tails={purchase:['confirm',1.2,.32,.07],found:['tag',1.18,.34,.09],upgrade:['tag',1.36,.35,.095],
     sinking:['hit',.65,.53,.115],corePulse:['mineHit',.78,.32,.08],rockBreak:['mineHit',1.12,.38,.035]};
   const important=new Set(['win','sinking','found','purchase','upgrade','blast','corePulse','shield','error']);
-  const background=new Set(['mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
-  const workGap={mineHit:.16,pickup:.23,haul:.44,deposit:.21};
+  const background=new Set(['field/gear','field/bay','field/vent','mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
+  const workGap={'field/gear':1.8,'field/bay':.85,'field/vent':3.4,mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
     phaseUp:[[95,49,.30],[190,580,.16],[61,37,.24,.09]],phaseDown:[[420,250,.16],[670,420,.19,.08]],
     select:[[650,480,.06]],open:[[330,510,.10],[590,775,.14,.035]],close:[[580,405,.08],[350,245,.10,.025]],
@@ -252,6 +252,10 @@ const FieldSound = (() => {
     const sample=({tag:'latch',coin:'links',leaf:'leaves',fall:'rock',hit:'body',slash:'cut',deploy:'engine',select:'cloth',mineHit:'plate'})[clip];
     dress('passive/'+name,sample,1,.18);
   }
+  // Reuse short licensed foley at worker priority. Never use a UI fallback.
+  dress('field/gear','cloth',.79,.20,'latch',1.07,.095,.105);
+  dress('field/bay','latch',.68,.21,'engine',.68,.16,.056);
+  dress('field/vent','engine',.59,.19);
   let fieldBank=null,fieldFailedAt=-Infinity;
   function prepareField(){
     if(fieldBank||now()-fieldFailedAt<30)return;
@@ -577,6 +581,7 @@ const FieldSound = (() => {
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
     if(battle&&at-(last.get(kind)??-Infinity)<(workGap[kind]??(kind==='step'?.26:kind.startsWith('guard')?.11:kind==='contact'?.1:kind==='rifle'?.065:.045))){dropped++;return false}
     const field=fieldBank?.state()==='loaded'?fieldMix[kind]:null;
+    if(kind.startsWith('field/')&&!field)return false;
     let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
       if(phaseSwitch(kind)){
@@ -690,7 +695,17 @@ const FieldAmbience=(()=>{
   const blocked=()=>audioUnavailable()||!!match()?.pause||globalThis.Howler?.ctx?.state==='interrupted'||muted();
   const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(stage)?.music:null};
   const target=()=>phase==='action'?.72:1;
-  function gain(r){if(r?.id!=null&&r.howl)r.howl.volume(Math.max(0,Math.min(1,r.profile.gain*gameVolume()*r.weight)),r.id)}
+  function air(r){return r.profile.gain*gameVolume()*r.weight*(r.gust??1)}
+  function weather(time,power,pan){
+    const r=row;
+    if(!r||r.exiting||r.id==null||blocked()||!r.howl?.playing(r.id))return;
+    if(r.lastAir<=time&&time-r.lastAir<.12)return;
+    r.lastAir=time;
+    r.gust=.90+.21*power;
+    r.howl.stereo?.(Math.max(-.18,Math.min(.18,pan*power*.17)),r.id);
+    gain(r);
+  }
+  function gain(r){if(r?.id!=null&&r.howl)r.howl.volume(Math.max(0,Math.min(1,air(r))),r.id)}
   function refreshLevels(){if(row)gain(row)}
   function cancel(r){if(r.frame)cancelAnimationFrame(r.frame);r.frame=0;r.target=null}
   function release(r=row){
@@ -763,8 +778,8 @@ const FieldAmbience=(()=>{
     row.exiting=false;if(gesture)row.blocked=false;
     ensure(row);refreshLevels();
   }
-  function status(){return {channel:'game',scene:row?.scene||null,phase,authorized,playing:!!row?.howl&&row.id!=null&&row.howl.playing(row.id),id:row?.id??null,weight:row?.weight??0,volume:row?row.profile.gain*gameVolume()*row.weight:0,errors}}
-  return {update,suspend,refreshLevels,status};
+  function status(){return {channel:'game',scene:row?.scene||null,phase,authorized,playing:!!row?.howl&&row.id!=null&&row.howl.playing(row.id),id:row?.id??null,weight:row?.weight??0,volume:row?air(row):0,errors}}
+  return {update,suspend,refreshLevels,status,weather};
 })();
 
 const FieldMusic=(()=>{
@@ -991,7 +1006,7 @@ function uiSound(kind){
     await unlocking;if(!mute)FieldSound.play(cue);
   },0);
 }
-globalThis.CoriumAudio=Object.freeze({state:()=>({sfx:FieldSound.status(),music:FieldMusic.status(),ambience:FieldAmbience.status()}),spatial:FieldSound.spatial});
+globalThis.CoriumAudio=Object.freeze({weather:FieldAmbience.weather,state:()=>({sfx:FieldSound.status(),music:FieldMusic.status(),ambience:FieldAmbience.status()}),spatial:FieldSound.spatial});
 function syncSoundPreference(){
   if(mute){pendingUiCue=null;clearTimeout(uiTimer);uiTimer=null;FieldSound.silence()}
   else uiSound('select');

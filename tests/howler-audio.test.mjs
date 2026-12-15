@@ -374,3 +374,24 @@ test('Overlapping signals never multiply the dip. Silence cancels the envelope a
   assert.equal(bank.ids.size,n);
   assert.equal(sound.status().activeVoices,0);
 });
+
+test('wind uses one existing ambience loop and bay sounds obey the spatial mix and pause',async()=>{
+  const f=fixture(),{music,sound}=f.api;
+  f.setMatch(true);await sound.unlock();music.update(true);f.advance(0);f.advance(720);
+  const before=f.api.state().ambience;
+  f.ctx.CoriumAudio.weather(2,.93,-1);
+  const loop=f.instances.find(h=>h.options.src[0].endsWith('coastal-docks.wav'));
+  assert.equal(loop.ids.size,1);
+  const voice=loop.ids.get(before.id);
+  assert.ok(voice.pan<0&&voice.pan>=-.18);assert.ok(voice.volume>before.volume);
+  for(const kind of ['field/gear','field/bay','field/vent']){
+    assert.equal(sound.play(kind,{x:690,y:300,width:844,height:390}),true);
+    assert.equal(sound.play(kind),false);
+  }
+  assert.ok(sound.status().lastSpatial.pan>0);
+  f.ctx.state.pause=true;music.update();f.advance(3800);
+  assert.equal(sound.play('field/vent'),false);
+  assert.equal(loop.playing(before.id),false);
+  assert.equal(sound.status().activeVoices,0);
+  f.ctx.state.pause=false;f.ctx.mute=true;assert.equal(sound.play('field/bay'),false);
+});
