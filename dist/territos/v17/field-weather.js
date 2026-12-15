@@ -70,10 +70,17 @@ export function groundHistory(){
       const angle=Math.atan2(dy,dx);
       let stamp=walked.get(u);
       if(stamp?.at!==u.stepAt){stamp={at:u.stepAt,count:0};walked.set(u,stamp)}
-      while(stamp.count<2&&q>=[.29,.93][stamp.count]){
-        const j=stamp.count++,f=j?.93:.29,side=j?.074:-.074;
-        add('step',{x:u.sx+dx*f-side*dy/len,y:u.sy+dy*f+side*dx/len},u.stepAt+d*f,
-          {angle,brake:j===1&&!u.locomotion?.exit});
+      // The forward boot reaches its two extremes at 1/4 and 3/4 of
+      // a cycle. Invert CombatArt.position's short ease ramps at those
+      // distances and mark the real passing lane, even on a skipped frame.
+      const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
+      const start=chain?.entry?0:.045,end=chain?.exit?0:.045;
+      while(stamp.count<2){
+        const f=stamp.count?.75:.25,contact=start+f*(1-start-end);
+        if(q+1e-7<contact)break;
+        const j=stamp.count++,side=(j?-.074:.074)+(u.passing?.22*sin(PI*f):0);
+        add('step',{x:u.sx+dx*(f+.10)-side*dy/len,y:u.sy+dy*(f+.10)+side*dx/len},u.stepAt+d*contact,
+          {angle,brake:j===1&&!chain?.exit});
       }
     }
     return {traces,steps};

@@ -56,7 +56,8 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      const desired=Number.isFinite(u.sx)&&Number.isFinite(u.sy)&&Number.isFinite(u.x)&&Number.isFinite(u.y)
        ?Math.atan2(u.x-u.sx,u.y-u.sy):angle;
      const change=prev&&now-prev.last<.19?desired-prev.yaw:0;
-     memory.step={at:u.stepAt,turn:Math.atan2(sin(change),cos(change)),yaw:angle};
+     memory.step={at:u.stepAt,turn:Math.atan2(sin(change),cos(change)),yaw:angle,
+       end:u.stepAt+u.stepDuration,course:desired};
    }
    const m=memory.step;m.last=now;m.yaw=angle;memory.stop=null;
    const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
@@ -67,26 +68,46 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    center((10*start-8*brake)*mass,-14*turn,9*turn);
    add('head',-3*brake,22*turn);lower(mass*(5*start+9*brake),s*(4*brake-3*start));
    shift(-.036*turn,.032*start-.024*brake);
-   const stride=Math.floor(now/.6+seed*.25);
-   const spring=Math.sin(2*Math.PI*now/.6),late=Math.sin(2*Math.PI*now/.6-.82);
-   const gait=[.32,-.95,.74,-.41][stride&3]*Math.sin(Math.PI*(now/.6+seed*.25))**2;
+   const stride=plan.stride??Math.floor(now/.6);
+   const spring=sin(2*Math.PI*t),late=sin(2*Math.PI*t-.82);
+   const gait=[.32,-.95,.74,-.41][(stride+seed)&3]*sin(Math.PI*t)**2;
+   // Movement allowance is a range, not a speed. Match the time the engine
+   // actually assigned this step, and keep momentum through intermediate cells.
+   const pace=limit((.50-(u.stepDuration||.50))/.20);
+   const run=pace*(chain?.entry?1:ease(q/.32))*(chain?.exit?1:1-ease((q-.62)/.38));
+   center((plated?4.3:7.4)*run,0,0);
+   lower(3.8*run);
    // Hips lead into a corner. The shoulder load and held gear lag by half a step.
    add('pelvis',1.6*late,3.4*spring,1.35*gait);
    add('chest',1.9*gait,-3.2*late,plated?1.3*late:-2.1*spring);
    add('head',-2.1*gait,2.8*late+4*turn);
    for(const j of [-1,1]){
      const arm=j===1?'left_':'right_';
-     add(arm+'forearm',j*((plated?1.6:4.7)*late+gait*2.1));
+     add(arm+'forearm',j*((plated?1.6:4.7)*late+gait*2.1)-run*(6+j*4*spring));
      add(arm+'foot',j*(4.8*start-5.6*brake));
    }
    plan.accent=abs(turn)>.12?'pivot':brake>.12?'brake':start>.12?'push':'stride';
  }else if(memory.step&&!memory.stop){
-   memory.stop={at:now-memory.step.last<.15?now:-Infinity,sign:sin(memory.step.last*9)>0?1:-1};memory.step=null;
+   const m=memory.step;
+   const at=Number.isFinite(m.end)?m.end:now-m.last<.15?now:-Infinity;
+   // A mid-stride skill or impact is not an arrival.
+   if(!p.moving&&now+1e-7>=at)memory.stop={at,course:m.course};
+   memory.step=null;
  }
  const stop=since(now,memory.stop?.at);
- if(stop>=0&&stop<.21&&['idle','guard','attack','skill','cast'].includes(name)){
+ if(stop>=-1e-7&&stop<.21&&!p.moving&&['idle','guard','attack','critical','skill','cast'].includes(name)){
+   const arc=memory.stop.course-angle;
+   const turn=limit(Math.atan2(sin(arc),cos(arc)) / (Math.PI/2),-1,1);
    const k=(1-ease(stop/.21))*(name==='idle'?1:.48);
-   center(-4*k,3*memory.stop.sign*k,0);lower(6*k,3*memory.stop.sign*k);
+   center(-4*k,3*turn*k,0);lower(6*k,3*turn*k);
+   // The strike already faces its public target. Let the support foot
+   // and hips finish the pivot underneath, with no advance target reading.
+   if(plan.delivery?.attack&&!plan.delivery.prep){
+     const pivot=turn*(1-ease(stop/.163));
+     add('pelvis',2*k,13*pivot);
+     add('chest',-2*k,-13*pivot);
+     plan.arrivalPivot=.37*pivot;
+   }
    shift(0,-.017*k);plan.accent='plant';plan.plantAge=stop;
  }
  // Only read visible, current positions in the action phase. No queued

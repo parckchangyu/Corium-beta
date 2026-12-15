@@ -1,4 +1,5 @@
 import {hitSpan} from './impact-art.js';
+import {afterStrikeStep} from './battle-life.js';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
@@ -37,9 +38,10 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  }
  const dodge=release?.effect==='evade'?active('dodge',release.at):null;
  if(dodge)return tagged(dodge,release);
- const critical=u.strike?.result==='predicted'&&(battle?.economy?.tactics?.predicted??1)>1?active('critical',u.strike.at):null;
+ const departed=afterStrikeStep(u,now);
+ const critical=!departed&&u.strike?.result==='predicted'&&(battle?.economy?.tactics?.predicted??1)>1?active('critical',u.strike.at):null;
  const skill=release&&release.effect!=='evade'?active('skill',release.at):null;
- const attack=active('attack',u.strike?.at);
+ const attack=departed?null:active('attack',u.strike?.at);
  const newer=(critical||Number.isInteger(u.strike?.beat))&&u.strike.at<=now&&u.strike.at>release?.at;
  if(skill&&!newer)return tagged(skill,release);
  if(critical)return critical;
@@ -54,10 +56,21 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
  }
  // Recoil is still layered on the torso during a visible preparation.
  if(hit&&u.impact?.result&&!p.moving&&preparing(u,now))return clip('idle',0);
- // Preserve the current footfall when a moving unit takes contact.
- if(hit&&u.impact?.result&&p.moving&&d('walk'))return clip('walk',now%d('walk'));
- if(hit||attack)return hit||attack;
- const heal=active('heal',u.healedAt);if(heal)return heal;
+ // A resolved impact can overlay the moving torso. The feet keep walking.
+ if(!(hit&&u.impact?.result&&p.moving&&d('walk'))){
+   if(hit||attack)return hit||attack;
+   const heal=active('heal',u.healedAt);if(heal)return heal;
+ }
+ // The GLB contains one right/left pair. Drive it with the rendered
+ // distance along this tile, including acceleration and final braking.
+ // Only standalone clip previews without a step use the free-running loop.
+ if(p.moving&&d('walk')){
+   const duration=d('walk');
+   if(!Number.isFinite(u.stepAt))return clip('walk',now%duration);
+   const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
+   const travel=p.travel??p.progress??(now-u.stepAt)/(u.stepDuration||duration);
+   return {...clip('walk',travel*duration),stride:chain?.index??0};
+ }
  if(!showcase&&!p.moving&&u.stepAt==null){
    const age=elapsed(now,u.entryAt);
    // Secondary compression, hinges and recovery use the same battle clock.
@@ -65,7 +78,6 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
    const duration=u.id?.[0]==='M'?1.19:u.id?.[0]==='U'?1.14:d('deploy');
    if(d('deploy')&&age>=0&&age<duration&&(!watching||age<.58))return clip('deploy',age);
  }
- if(p.moving)return clip('walk',now%d('walk'));
  if(watching){
    const age=Number.isFinite(u.actionAt)?Math.max(0,(battle.time??0)-u.actionAt):d('guard');
    return clip('guard',age);

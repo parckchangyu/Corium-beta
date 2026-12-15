@@ -894,11 +894,13 @@ globalThis.CoriumThree=(()=>{
         q.copy(row.appearance.foot);row.g.userData.dropHeight=row.appearance.lift;
       }
       row.g.position.copy(q);const from=troop?{x:u.ix,y:u.iy}:{x:u.sx,y:u.sy};
-      const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45;
+      const strike=u.strike&&time>=u.strike.at&&time-u.strike.at<.45&&
+        !(fieldElite&&movement.afterStrikeStep(u,time));
       const windup=u.windup&&time>=u.windup.at&&time-u.windup.at<(u.windup.duration??.45)+(troop?0:.05)
         &&(troop||!strike||u.strike.at<u.windup.at);
       const preparation=windup?{x:u.windup.tx,y:u.windup.ty}:null;
-      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:p.moving?{x:u.x,y:u.y}:u.order?.to;
+      const course=p.moving?{x:u.x,y:u.y}:null;
+      let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course||u.order?.to;
       if(fieldElite&&!launch&&!e.reduced){
         p.field=true;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
@@ -941,7 +943,7 @@ globalThis.CoriumThree=(()=>{
       }else row.pivotAt=null;
       // Turn the chassis through the shortest arc during a change of
       // course. Contact, cast and spawn heading stay frame-accurate.
-      if(!e.reduced&&p.moving&&!strike&&!windup&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
+      if(!e.reduced&&course&&aim===course&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
         const a=row.g.rotation.y;
         if(row.turnAt!==u.stepAt||!Number.isFinite(row.turnFrom)){row.turnAt=u.stepAt;row.turnFrom=row.lastYaw}
         const f=smooth(clamp((p.progress??1)/.32));

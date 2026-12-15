@@ -156,11 +156,12 @@ export function fitMotion(id,plan,motion,t,now,entry,variant,range){
  const skill=!!motion.skillId&&['skill','cast','dodge'].includes(plan.name),deploy=plan.name==='deploy';
  const walk=plan.name==='walk';
  if(!attack&&!skill&&!walk&&!deploy)return;
- const i=attack?variant:walk?Math.floor(now/.60)%4:0;
- const cfg=attack?attackFitting(id,i,range):fitting(id,i);
+ const i=attack?variant:walk?(motion.stride??Math.floor(now/.60))%4:0;
+ // The accents change each tile, but a carried prop stays in the same hand.
+ const cfg=attack?attackFitting(id,i,range):fitting(id,walk?0:i);
  const {family,hand,cut,kind}=cfg;
  const shot=attack?cfg.shot:['rifle','heavy','dual','bow','mount','device'].includes(family);
- const v=plan.delivery={...cfg,i,t,attack,prep,skill,deploy,walk,shot};
+ const v=plan.delivery={...cfg,i:walk?0:i,t,attack,prep,skill,deploy,walk,shot};
  // Keep the individual effort, posture and foot lead authored in stageBody.
  if(attack){
    plan.variant=family+'-'+labels[kind][i];plan.variantIndex=i;
@@ -308,7 +309,8 @@ function plantFeet(T,r,g,stepping=false){
    const x=stepping?sole.x+side*g.width:side*Math.max(g.wide?.204:.185,Math.abs(sole.x)+.035);
    const z=stepping?sole.z+(front?g.front:g.back):.32*sole.z-.043+side*g.lead*(g.wide?.099:.112);
    const y=stepping&&front?sole.y+g.lift:sole.y;
-   const target=new T.Vector3(x,y,z).add(origin).sub(hip.position);
+   const pivot=stepping?(g.pivot||0)*(front?.42:1):0;
+   const target=new T.Vector3(x,y,z-Math.sin(pivot)*x).add(origin).sub(hip.position);
    target.sub(a.position.clone().applyQuaternion(hip.quaternion));
    const l=b.position.length(),m=c.position.length(),d=Math.max(Math.abs(l-m)+.0001,Math.min(l+m-.0001,target.length()));
    const axis=target.normalize(),along=(l*l-m*m+d*d)/(2*d);
@@ -317,7 +319,7 @@ function plantFeet(T,r,g,stepping=false){
    const knee=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)));
    const upper=new T.Quaternion().setFromUnitVectors(b.position.clone().normalize(),knee.clone().normalize());
    const lower=new T.Quaternion().setFromUnitVectors(c.position.clone().normalize(),axis.multiplyScalar(d).sub(knee).normalize());
-   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),side*(front?.11:.26)*(stepping?g.support:1));
+   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),pivot+side*(front?.11:.26)*(stepping?g.support:1));
    const plant=stepping?smooth(g.support/.25):1;
    a.quaternion.slerp(inv.clone().multiply(upper),plant);
    b.quaternion.slerp(upper.invert().multiply(lower),plant);

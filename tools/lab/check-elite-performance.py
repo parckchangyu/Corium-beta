@@ -23,6 +23,7 @@ server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(site
 Thread(target=server.serve_forever, daemon=True).start()
 errors = []
 results = []
+routes = []
 try:
     with sync_playwright() as pw:
         def open_field():
@@ -180,6 +181,40 @@ try:
                 assert old[3] != new[3] and old[4] == new[4], (old, new)
                 assert abs(old[5]) < .03 and abs(new[5]) < .03, (old, new)
             assert all(a[1] == 'idle' and not a[2] for a in guard['reset']), guard
+            # Exercise both transitions on every real rig. The first attack
+            # faces +Z, the step goes +X, and the next contact faces +Z again.
+            crossing = page.evaluate("""()=>{
+              const at=state.elapsed+1,d=.375;
+              const sample=t=>{state.elapsed=t;return paintFixture()};
+              const snap=(u,at)=>({at,duration:u.rng===1?.31:.26,beat:0,result:'hit',
+                melee:u.rng===1,sx:u.x,sy:u.y,tx:u.x,ty:u.y+1});
+              for(const u of state.captains){
+                u.sx=u.x-1;u.sy=u.y;u.stepAt=at;u.stepDuration=d;
+                u.locomotion={at,entry:false,exit:false,index:0};
+                u.strike={...snap(u,at),sx:u.sx,tx:u.sx};
+              }
+              const read=t=>sample(t).map(a=>({id:a.id,name:a.motion,yaw:a.yaw,
+                pivot:a.motionPolish?.balance?.pivot,pose:a.motionPolish?.signature}));
+              const first=read(at),walk=read(at+d/2),repeat=read(at+d/2);
+              read(at+d*.90);
+              for(const u of state.captains)u.strike=snap(u,at+d);
+              const last=read(at+d),settled=read(at+d+.18);
+              for(const u of state.captains){
+                u.strike=null;u.stepAt=null;u.locomotion=null;u.sx=u.x;
+              }
+              sample(at+1);
+              return first.map((a,i)=>{
+                const b=walk[i],c=last[i];
+                if(a.name!=='attack'||b.name!=='walk'||c.name!=='attack'||
+                   Math.abs(a.yaw)>1e-5||Math.abs(b.yaw-Math.PI/2)>1e-5||Math.abs(c.yaw)>1e-5||
+                   !(c.pivot>.34)||settled[i].pivot!==0||!b.pose||
+                   JSON.stringify(b.pose)!==JSON.stringify(repeat[i].pose))
+                  throw Error('Step transition '+JSON.stringify([a,b,repeat[i],c,settled[i]]));
+                return [a.id,a.yaw,b.yaw,c.yaw,c.pivot];
+              });
+            }""")
+            assert [r[0] for r in crossing] == group, crossing
+            routes.extend(crossing)
             for i in range(4):
                 batch = page.evaluate("""take=>{
                   state.elapsed+=1;shots.length=0;
@@ -307,4 +342,4 @@ try:
         browser.close()
 finally:
     server.shutdown()
-    (out/'performance.json').write_text(json.dumps(dict(errors=errors, results=results)))
+    (out/'performance.json').write_text(json.dumps(dict(errors=errors, results=results, routes=routes)))

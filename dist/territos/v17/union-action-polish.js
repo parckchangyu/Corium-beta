@@ -956,6 +956,10 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  }
  if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  const plan=result();
+ if(name==='walk'&&motion.stride!=null){
+   plan.stride=motion.stride;
+   plan.blend=Math.min(.075,(u.stepDuration||.5)*.21);
+ }
  if(!motion.skillId&&phase!=='guard')stageBody(id,c,plan,bodyTime,name==='critical');
  fitMotion(id,plan,motion,bodyTime,now,u.entryAt,step,u.rng);
  if(!options.showcase&&!options.terminal&&(phase==='guard'||(

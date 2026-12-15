@@ -12,6 +12,15 @@ export function breeze(t,x=0,z=0){
   return {x:cos(angle)*power,z:sin(angle)*power,power};
 }
 
+// A strike and the following step can share a simulation tick. Retain the
+// contact pose briefly, then release the old aim and clip together. An
+// already finished step must not resurrect the tail of a critical hit.
+export function afterStrikeStep(u,t){
+  const at=u.strike?.at,start=u.stepAt;
+  return Number.isFinite(at)&&Number.isFinite(start)&&start>=at&&t>=start&&
+    t-at>=Math.min(.055,.20*(u.stepDuration||.30));
+}
+
 // Non-contact outcomes are intentionally absent from strike and impact.
 // A presentation receipt is keyed by the deployed object, never by roster ID.
 const misses=new WeakMap();
