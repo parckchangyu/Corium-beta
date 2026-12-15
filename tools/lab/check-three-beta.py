@@ -148,7 +148,7 @@ try:
       if(royals.length!==20||SkillCatalog.entries().filter(s=>s.kind==='active').length!==23||SkillCatalog.entries().filter(s=>s.kind==='passive').length!==24)throw Error('Season 1 roster or skills');
       await Promise.all(royals.map(async u=>{
         const pic=new Image();pic.src=PortraitArt.url(u.id);await pic.decode();
-        if(!pic.naturalWidth||!tokenUrl(u).includes(u.id+'.webp'))throw Error('Monarch token '+u.id);
+        if(!pic.naturalWidth||!tokenUrl(u).endsWith(u.id+'.webp?v=1423')||!tokenUrl(u,true).endsWith('monarch-back.webp?v=1423'))throw Error('Monarch token '+u.id);
       }));
       for(const u of UNITS.filter(u=>u.faction!=='monarch')){
         const a=byId.get(u.id),b=assets.units[u.id];

@@ -220,10 +220,10 @@ await patch('territos/factions/abilities.js',s=>one(s,'if(t.id)t.curhp+=actual;e
 await patch('territos/factions/astra.js',s=>one(s,"if(amount>0){u.curhp+=amount;FieldAbilities.cue('resonance',u,amount)}","if(amount>0){u.curhp+=amount;u.healedAt=state.elapsed;FieldAbilities.cue('resonance',u,amount)}"));
 await patch('territos/v16/portraits.js',s=>one(s,"u.id+'.webp'","u.id+'.webp?v=1413'"));
 await patch('territos/v17/shell.js',s=>{
-  s=one(s,"visuals.back:u.id+'.webp'","visuals.back+'?v=1423':u.id+'.webp?v=1423'");
+  s=one(s,"visuals.back:u.id+'.webp')","visuals.back:u.id+'.webp')+'?v='+(u.id[0]==='M'?1423:1419)");
   return one(s,"function renderMenu(keepDeckPosition=false){","function renderMenu(keepDeckPosition=false){\n  if(menu==='stages')globalThis.CoriumThree?.prefetchElites?.(deck.slice());");
 });
-await patch('territos/v16/world.js',s=>one(s,"'./territos/v17/tokens/'+u.id+'.webp'","'./territos/v17/tokens/'+u.id+'.webp?v=1423'"));
+await patch('territos/v16/world.js',s=>one(s,"'./territos/v17/tokens/'+u.id+'.webp'","'./territos/v17/tokens/'+u.id+'.webp?v='+(u.id[0]==='M'?1423:1419)"));
 await patch('territos/v17/skill-book.js',s=>{
   s=one(s,'elite-motion|pixi-compositor|pixi-vfx|pixi-map|figures','elite-motion|three-renderer|figures');
   // Prefer a linked or filtered holder, otherwise show U01 in the emergency evade demonstration.
