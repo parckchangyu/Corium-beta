@@ -1,0 +1,127 @@
+name: CORIUM 1.423 LAB trial-valid
+on:
+  push:
+    branches: [research/four-factions-v1423]
+    paths: ['.github/workflows/four-trial-valid.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trials:
+    timeout-minutes: 95
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/four/report/*
+            tools/monarch/*.mjs
+            tools/monarch/trial-values.json
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a227f59c1156d55d23dbf27ce9043b1ecaca36c1
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Matched pairs with four separate workers
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          node tools/lab/four/snapshot.mjs live trial
+          node tools/lab/four/rules.test.mjs live trial
+          if [ "$SHARD" = 0 ]; then node tools/lab/four/run.mjs trial check 12 0 1 check; fi
+          node tools/lab/four/run.mjs trial validation 182152 "$SHARD" 36 "$RUNNER_TEMP/rows" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows/
+          retention-days: 7
+          compression-level: 0
+  collect:
+    runs-on: ubuntu-24.04
+    needs: trials
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/four/report/*
+            tools/monarch/*.mjs
+            tools/monarch/trial-values.json
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a227f59c1156d55d23dbf27ce9043b1ecaca36c1
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Gather results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'lab-*' --dir "$RUNNER_TEMP/shards"
+          test "$(find "$RUNNER_TEMP/shards" -name 'manifest-*.json' | wc -l)" = 36
+          node tools/lab/four/snapshot.mjs live trial
+          mkdir -p "$RUNNER_TEMP/report"
+          node tools/lab/four/summary.mjs trial "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report/trial-valid.json" holdout 155040
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trial-valid
+          path: ${{ runner.temp }}/report/
+          retention-days: 30
+          compression-level: 7
+      - name: Verify the full million and assemble the comparison
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/lab/four/report/archive.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: CORIUM-1423-Lab
+          path: ${{ runner.temp }}/review/
+          retention-days: 30
+          if-no-files-found: error

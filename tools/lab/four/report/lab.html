@@ -1,0 +1,147 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CORIUM · 1.423 밸런스 연구소</title>
+<style>
+*{box-sizing:border-box}body{--bg:#09111b;--panel:#132131;--line:#283b50;--blue:#7adafe;--soft:#aec3d6;--ink:#f2f6fb;margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:15px/1.64 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;letter-spacing:-.12px;word-break:keep-all;font-variant-numeric:tabular-nums}main{max-width:1120px;margin:auto;padding:22px 25px 64px}header,nav,.row,.flex{display:flex;align-items:center;gap:9px}header,.flex{justify-content:space-between}header{padding-bottom:15px;border-bottom:1px solid var(--line);letter-spacing:3px;font-weight:800}header span,.tag{font:bold 12px/1.4 ui-monospace,monospace;letter-spacing:1px;color:var(--blue)}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,37px);letter-spacing:-1.4px;margin:14px 0 0}h2{font-size:21px;line-height:1.4;margin:26px 0 8px}h3{font-size:17px;margin:17px 0 7px}.sub,p,small,.hint,footer{color:var(--soft)}p{margin:7px 0 13px}small,.hint,footer{font-size:13px}.row{flex-wrap:wrap;margin:14px 0}button,select,input{background:var(--panel);border:1px solid var(--line);font:inherit;font-weight:500;font-size:14px;color:var(--ink);border-radius:7px;padding:9px 13px;min-height:42px;max-width:100%}button,select,summary{cursor:pointer}button.on,button:hover{color:var(--blue);background:#153346;border-color:var(--blue)}nav{flex-wrap:wrap;gap:3px;margin:16px 0 19px;border-bottom:1px solid var(--line)}nav button{background:none;font-weight:700;color:var(--soft);border:0;border-radius:0;border-bottom:3px solid transparent;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.card,.box{border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:16px}.card{border-top:3px solid var(--f,var(--line))}.number{font-weight:750;font-size:clamp(24px,3.2vw,33px);line-height:1.45;letter-spacing:-1px;margin:4px 0}.track{height:6px;background:#32475d;border-radius:5px;position:relative;margin:7px 0 10px}.track:after{position:absolute;content:"";height:12px;width:1px;background:white;left:50%;top:-3px}.track i{display:block;background:var(--f);border-radius:3px;height:6px}.info{background:#10293a;border-radius:0 8px 8px 0;border-left:3px solid var(--blue);padding:14px 16px;margin:15px 0}.info b,.accent,a{color:var(--blue)}.up{color:#75e0bd}.down{color:#ffa993}.scroll{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:10px;margin:11px 0 12px}table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;text-align:right;white-space:nowrap}th,td{background:#0f1a27;padding:10px 13px;border-bottom:1px solid #223346}tr:last-child td{border-bottom:0}td:first-child,th:first-child{position:sticky;left:0;text-align:left;z-index:1;box-shadow:1px 0 var(--line)}th{background:#192838;color:#bfd1e3;font-size:12.5px}td button,details button{background:none;padding:5px 7px;min-height:30px}.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}summary{font-weight:650;padding:13px 0}details{border-bottom:1px solid var(--line)}details p{margin-top:0}footer{border-top:1px solid var(--line);margin-top:32px;padding-top:14px}label{display:flex;gap:7px;align-items:center}label select{min-width:90px;flex:1}input{min-width:110px}.unitid{font:700 12px ui-monospace,monospace;padding-right:6px}
+@media(max-width:760px){main{padding:15px 13px 50px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card,.box{padding:11px}.twin{grid-template-columns:100%;gap:0}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}nav button{padding:8px 2px;background:#111e2a;font-size:13px}td,th{padding:10px 9px}.row{gap:7px}button,select,input{padding:8px 10px;font-size:13px}label{max-width:100%}.scroll{font-size:13px}.card .flex{flex-wrap:wrap;gap:4px;font-size:13px}header{font-size:13px}header span{font-size:11px}.hint,small{font-size:12.5px}}
+</style></head><body><main>
+<header>CORIUM<span>1.423　/　BALANCE LAB</span></header>
+<h1>네 세력의 전투 밸런스</h1><div class="sub" id="lead"></div><nav></nav><section id="view"></section>
+<footer>해안부두 스테이지 1 · 기본 능력치 · 세력별 20기 · 연구소 패치 후보<br>무승부는 0.5승으로 계산했어. 가로로 긴 표는 옆으로 밀어서 확인할 수 있어.</footer>
+</main><script id="database" type="application/json">__DATA__</script><script>
+
+const D=JSON.parse(document.getElementById('database').textContent),names={union:'연합군',black_comet:'블랙코멧',astra:'아스트라',monarch:'모나크'},colors={union:'#80c5ff',black_comet:'#ff957c',astra:'#87dbac',monarch:'#f0cd83'},fs=Object.keys(names),U=D.current,ids=Object.keys(U),stats=['hp','atk','cost','mov','rng'],roles=['수호','돌격','화력','제어','지원'];
+const $=k=>document.getElementById(k),num=n=>n.toLocaleString('ko-KR'),pct=(x,k=2)=>x.toFixed(k)+'%',pt=(x,k=2)=>`<span class="${x>0?'up':x<0?'down':''}">${x>0?'+':''}${x.toFixed(k)}%p</span>`,mean=items=>items.reduce((a,b)=>a+b,0)/items.length,team=f=>`<b style="color:${colors[f]}">${names[f]}</b>`;
+const table=(labels,rows)=>`<div class="scroll"><table><thead><tr>${labels.map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const unit=k=>`<button onclick="selectUnit('${k}')"><span class="unitid" style="color:${colors[U[k].faction]}">${k}</span>${U[k].name}</button>`,comb=(a,b)=>[a,b].sort().join('+'),opt=(data,cur)=>Object.entries(data).map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v}</option>`).join(''),card=(label,main,caption)=>`<div class="card"><small>${label}</small><div class="number">${main}</div><small>${caption}</small></div>`,pool=f=>ids.filter(k=>U[k].faction===f),pickList=arr=>Object.fromEntries(arr.map(k=>[k,k+' '+U[k].name])),change=(a,b)=>a===b?a:`<small>${a} → </small><b>${b}</b>`,wr=(a,b)=>change(pct(a[0],1),pct(b[0],1));
+const tabs=['세력 비교','사거리와 이동','80기 변경표','유닛과 조합','스킬','실험 조건'];
+let tab=0,mode='standard',scope='',filter='',role='',sorting='id',query='',chosen=['U01','U02','U03','U04','U05'];
+$('lead').innerText=D.preview?'화면 검사용 예시':'AI 대전 1,000,000판 · 5인 편성 62,016개 · 선출격 3인조 4,560개';
+function render(){
+ document.querySelector('nav').innerHTML=tabs.map((t,i)=>`<button class="${i===tab?'on':''}" onclick="go(${i})">${t}</button>`).join('');
+ $('view').innerHTML=[overview,reach,roster,detail,skills,method][tab]();
+ if(tab===2)fill();
+ if(tab===3)picker();
+}
+function go(i){tab=i;render();scrollTo(0,0)}
+function selectUnit(id){chosen=[id,...pool(U[id].faction).filter(k=>k!==id).slice(0,4)];go(3)}
+function overview(){
+ const a=D.new[mode],b=D.old[mode],r=g=>Math.max(...fs.map(f=>g.factions[f][0]))-Math.min(...fs.map(f=>g.factions[f][0]));
+ const tri=mode==='trio';
+ let s=`<div class="row">${[['standard','일반전'],['trio','3기 선출격전']].map(([key,label])=>`<button class="${mode===key?'on':''}" onclick="mode='${key}';render()">${label}</button>`).join('')}</div>
+ <p>${tri?'1,500코리움에서 정해진 세 명의 출격 비용을 지불하고 시작해. 이후 나머지 두 명도 합류할 수 있어.':'300코리움으로 시작하고 AI가 출격 순서와 투자 시점을 정해.'} 검증용 경기만 전후 각 ${num(a.games)}판 비교했어.</p>`;
+ s+='<div class="grid">'+fs.map(f=>{
+  const old=b.factions[f],now=a.factions[f];
+  return `<div class="card" style="--f:${colors[f]}"><div class="flex">${team(f)} ${pt(now[0]-old[0],1)}</div><div class="number">${pct(now[0])}</div><div class="track"><i style="width:${now[0]}%"></i></div><small>기존 ${pct(old[0])}<br>후보 95% 구간 ±${now[2].toFixed(2)}%p</small></div>`;
+ }).join('')+'</div>';
+ s+=`<div class="info">최고·최저 승률 차이　<b>${r(b).toFixed(2)}%p → ${r(a).toFixed(2)}%p</b><br><small>흰 선은 승률 50%야. 승률은 함께 편성된 동료, 상대, AI의 운영을 모두 반영해.</small></div>`;
+ s+='<h2>세력별 상성</h2><p>왼쪽 세력의 승률을 기존 → 최종 후보 순서로 표시했어.</p>'+table(['기준 세력',...fs.map(team)],fs.map(f=>[team(f),...fs.map(t=>f===t?'—':wr(b.matchups[f+'/'+t],a.matchups[f+'/'+t]))]));
+ s+='<h2>승리 경로</h2><p>전체 출전 경기 중 각 조건으로 이긴 비율이야. 50라운드가 지나면 점수로 승패를 판정해.</p>';
+ const reason=(g,f,k)=>pct(50*(g.raw[f][k]||0)/g.raw[f].n,1);
+ s+=table(['세력','캐리어 파괴','코리움 목표 달성','판정승'],fs.map(f=>[team(f),...['carrier-destroyed','ore-goal','round-score'].map(k=>change(reason(b,f,k),reason(a,f,k)))]));
+ s+='<h2>비용과 전장 기여</h2>'+table(['세력','평균 출격 비용','판당 출격','평균 생존','지출 100당 피해','트루퍼 처치','중앙 광산 반입량'],fs.map(f=>{let d=a.raw[f],prices=ref=>mean(pool(f).map(k=>ref[k].cost)).toFixed(1);return [team(f),change(prices(D.prior),prices(U)),(d.deploys/d.n/2).toFixed(2)+'회',(d.alive/d.deploys).toFixed(0)+'초',(100*d.damage/d.spent).toFixed(1),(d.crewKills/d.n/2).toFixed(1)+'기',(d.central/d.n/2).toFixed(1)]}));
+ s+='<p class="hint">생존은 출격 후 사망·철수·종료까지야. 지출 100당 피해는 적 유닛에게 준 피해를 실제 엘리트 출격 지출로 나눈 값이야. 캐리어 피해와 회복은 포함하지 않아.</p>';
+ const passive=(g,i)=>{let d=g.raw[fs[i]],q=g.passives[['cooperation','plunder','resonance','succession'][i]];return i===0?pct(100*d.adj2/(d.adj0+d.adj1+d.adj2),1):((i===3?q.events:q.amount)/(2*d.n)).toFixed(2)};
+ s+='<h2>세력 고유 효과</h2>'+table(['세력','관측 기준','기존','후보'],fs.map((f,i)=>[team(f),['협동 +50% 타격 비중','판당 약탈 코리움','판당 공명 회복량','판당 계승 발동 횟수'][i],passive(b,i),passive(a,i)]));
+ s+='<p class="hint">협동은 일반 피해 판정이 접수될 때 양옆을 포함한 인접 8칸에 아군 엘리트 두 기가 있었는지 봤어. 계승에는 두 칸 이동 강화와 기동 기록·깃발에 진입한 강화가 포함돼.</p>';
+ s+='<h2>세력 안의 편성 격차</h2><p>각 유닛 포함 덱의 승률이 세력 평균과 얼마나 다른지 절댓값을 구해 20기에서 평균 냈어.</p>';
+ const spread=(g,f)=>mean(pool(f).map(k=>Math.abs(g.units[k][0]-g.factions[f][0]))).toFixed(2)+'%p';
+ return s+table(['세력','기존 편차','후보 편차','후보 최고','후보 최저'],fs.map(f=>{const list=pool(f).sort((x,y)=>a.units[y][0]-a.units[x][0]);return [team(f),spread(b,f),spread(a,f),...[list[0],list.at(-1)].map(k=>unit(k)+' '+pct(a.units[k][0],1))]}));
+}
+
+
+const movementKey=k=>D.prior[k].mov>1&&(D.prior[k].rng>1||D.prior[k].mov>=4)?'move-'+k:null;
+const rangeKey=k=>D.prior[k].rng===4?'range4-'+k:D.prior[k].rng===3?'range3-'+k:D.prior[k].rng===2&&D.prior[k].mov>=2?'range-'+k:null;
+function effect(key,extra=''){
+ const q=key&&D.effects[key+extra];if(!q)return '—';
+ return `${pt(q[1])} <small>±${q[9].toFixed(2)}</small>`;
+}
+function effectTable(rows){
+ return table(['대조 조건','승률 차이와 오차폭','대진 쌍','캐리어 승리','자원 승리','트루퍼 처치 차이'],rows.map(([key,title])=>{let v=D.effects[key+scope];return v?[title,effect(key,scope),num(v[0]),pt(v[2]),pt(v[3]),v[6].toFixed(2)]:[title,'—','—','—','—','—']}));
+}
+function reach(){
+ let s='<h2>한 칸의 가치</h2><p>1.423 기본 수치에서 한 명만 바꾸고 나머지 아홉 명, 시작 위치, AI, 시드를 고정했어. 수치 변화가 팀 승률에 미치는 영향을 보여 줘. 연두색은 왼쪽 조건이 유리하다는 뜻이야.</p>';
+ s+=`<div class="row">${[['','전체'],['/regular','일반전'],['/opening','3기 선출격전']].map(([k,t])=>`<button class="${scope===k?'on':''}" onclick="scope='${k}';render()">${t}</button>`).join('')}</div>`;
+ s+='<div class="info"><b>수치 읽는 법</b><br>이동 4 대 3에서 +3%p라면 같은 유닛이 4칸을 움직일 수 있을 때 팀 승률이 3%p 높았다는 뜻이야. ±는 대진별 차이의 95% 근사 오차폭이야. 구간에 0이 들어오면 우열을 단정하기 어려워.</div>';
+ s+='<h2>이동 한 칸 차이</h2>'+effectTable([['move-high','이동 4·5 대 한 칸 감소'],['move-m5','이동 5 대 4'],['move-m4','이동 4 대 3'],['move-m3','이동 3 대 2'],['move-m2','이동 2 대 1']]);
+ s+='<p class="hint">이동 4·5칸은 해당 유닛 전원, 2·3칸은 기본 사거리 2 이상인 유닛을 대상으로 했어. 트루퍼 처치 차이는 실험 대상 한 기가 경기당 기록한 값이야.</p>';
+ s+='<h2>기본 사거리와 공격 방향</h2><p>사거리 1·2는 대각선으로도 공격할 수 있고, 3·4는 같은 행이나 열의 적만 노릴 수 있어. 스킬 사거리는 고정했어.</p>';
+ s+=effectTable([['range4','4 직선 대 3 직선'],['range3','3 직선 대 2 대각선 포함'],['straight','3 직선 대 2 직선'],['diagonal','2 대각선 포함 대 2 직선'],['range-r2','2 대 1']]);
+ s+='<div class="hint">직선 전용 2칸은 거리를 줄인 효과와 대각선을 허용한 효과를 분리하기 위한 실험 조건이야. 실제 게임에 추가한 규칙은 없어.</div>';
+ s+='<h2>이동과 사거리가 모두 3칸 이상인 8기</h2>';
+ s+=effectTable([['move-both','이동만 한 칸 차이'],['range-both','사거리만 한 칸 차이'],['joint-both','둘 다 한 칸 차이'],['interaction-both','두 능력의 상호작용']]);
+ s+='<p class="hint">상호작용은 두 수치가 모두 높을 때의 승률에서 한 가지씩만 높을 때의 승률을 각각 빼고, 둘 다 낮을 때의 승률을 더했어. 0보다 크면 두 능력을 함께 살릴 때 추가 이득이 있다는 뜻이야.</p>';
+ const list=ids.filter(k=>D.prior[k].mov>=3&&D.prior[k].rng>=3);
+ s+=table(['유닛','이동 / 사거리','이동만','사거리만','두 수치 모두'],list.map(k=>[unit(k),D.prior[k].mov+' / '+D.prior[k].rng,...['move','range','joint'].map(t=>effect(t+'-'+k,scope))]));
+ return s+'<p class="hint">위 8기 표는 같은 대진에서 네 조건을 전부 시험한 기록이야. 유닛 상세의 사거리 3칸 비교는 방향을 분리한 별도 대진을 써서 숫자가 조금 달라질 수 있어. 개별 유닛 표본은 작으므로 동료와 상대 세력별 결과도 같이 봐줘.</p>';
+}
+function roster(){
+ return `<h2>엘리트 80기 조정 내역</h2><p>기존 → 최종 후보 순서야. 이름을 누르면 해당 유닛의 조합과 실험 결과가 열려.</p>
+ <div class="row"><select aria-label="세력" onchange="filter=this.value;fill()">${opt({'':'전체 세력',...names},filter)}</select>
+ <select aria-label="병과" onchange="role=this.value;fill()">${opt({'':'전체 병과',...Object.fromEntries(roles.map(x=>[x,x]))},role)}</select>
+ <select aria-label="정렬" onchange="sorting=this.value;fill()">${opt({id:'번호순',mov:'이동순',rng:'사거리순',cost:'비용순',wr:'편성 승률순',trio:'선출격 승률순'},sorting)}</select>
+ <input id="search" aria-label="검색" placeholder="이름 또는 ID" oninput="query=this.value;fill()"></div><div id="list"></div>
+ <p class="hint">편성 승률은 일반전 덱에 들어간 모든 경기 기준이야. 전장에 실제 출격했는지는 유닛 상세에서 확인할 수 있어. 선출격 승률은 처음 세 명으로 지정된 경기만 포함해.</p>`;
+}
+function fill(){
+ $('search').value=query;
+ const list=ids.filter(k=>(!filter||U[k].faction===filter)&&(!role||U[k].role===role)&&(k+U[k].name).toLowerCase().replaceAll(' ','').includes(query.toLowerCase().replaceAll(' ','')));
+ const value=k=>sorting==='wr'?D.new.standard.units[k][0]:sorting==='trio'?D.new.trio.units[k][0]:sorting==='id'?0:U[k][sorting];
+ list.sort((a,b)=>value(b)-value(a));
+ $('list').innerHTML=`<small>${list.length}기</small>`+table(['유닛','병과','비용','체력','공격력','이동','사거리','편성 승률','선출격 승률'],list.map(k=>[unit(k),U[k].role,...['cost','hp','atk','mov','rng'].map(stat=>change(D.prior[k][stat],U[k][stat])),...['standard','trio'].map(g=>wr(D.old[g].units[k],D.new[g].units[k]))]));
+}
+function detail(){
+ const k=chosen[0],u=U[k],f=u.faction,other=pool(f).filter(x=>x!==k),a=D.new.standard,b=D.old.standard,t=D.new.trio,log=a.play[k];
+ let s=`<div class="row"><label>기준 유닛<select aria-label="기준 유닛" onchange="selectUnit(this.value)">${opt(pickList(ids),k)}</select></label></div><div class="box">${team(f)}　${u.role}　${k}<h2 style="margin:3px 0">${u.name}</h2>
+ <div class="sub">비용 ${u.cost}　체력 ${u.hp}　공격력 ${u.atk}　방어 ${pct(100*u.defense,0)}<br>이동 ${u.mov}　기본 사거리 ${u.rng}　속도 ${u.spd}</div><p class="hint">${[...u.activeSkills,...u.personalPassives].map(i=>D.skills[i].name).join(' · ')}</p></div>`;
+ s+='<div class="grid">'+[[a.units[k],b.units[k],'5인 편성'],[t.units[k],D.old.trio.units[k],'3기 선출격'],[a.captains[k],b.captains[k],'캡틴 편성']].map(([y,x,title])=>card(title,pct(y[0]),'기존 '+pct(x[0],1)+' · '+num(y[1])+'판')).join('')+card('실제 출격',pct(log[0],1),'일반전 편성 중')+'</div>';
+ s+=`<p>후보 1회 출격당 평균 생존 ${num(log[2])}초 · 준 피해 ${num(log[1])} · 트루퍼 처치 ${log[3]}기</p>`;
+ const panel=[[movementKey(k),'이동 한 칸'],[rangeKey(k),'기본 사거리 한 칸'],['joint-'+k,'두 수치 모두'],['straight-'+k,'직선 거리만 3 대 2'],['diagonal-'+k,'2칸 대각선 허용 효과']].filter(([key])=>key&&D.effects[key]);
+ if(panel.length)s+='<h3>이 유닛의 한 칸 차이</h3><p class="hint">기존 수치와 한 칸 줄인 수치의 팀 승률 차이야. ±는 95% 근사 오차폭이야.</p>'+table(['조건','전체','일반전','3기 선출격전'],panel.map(([key,title])=>[title,...['','/regular','/opening'].map(z=>effect(key,z))]));
+ s+='<div class="twin"><div><h3>상대별 편성 승률</h3>'+table(['상대','기존','후보'],fs.filter(x=>f!==x).map(x=>[team(x),pct(b.vs[k+'/'+x][0],1),pct(a.vs[k+'/'+x][0],1)]))+'</div>';
+ s+='<div><h3>동료 병과별 편성 승률</h3>'+table(['병과','후보','대전 수'],roles.map(r=>{let y=a.partners[k+'/'+r];return y?[r,pct(y[0],1),num(y[1])]:[r,'—','—']}))+'</div></div>';
+ s+='<div id="picker"></div><h2>함께 편성한 동료 19기</h2><p>동시 편성은 같은 덱에 들어간 기록이고 동시 출격은 액션 시작 때 둘 다 살아 있던 판이야. 동시 출격은 AI 선택과 경기 길이의 영향도 받아.</p>';
+ const gap=id=>a.duos[comb(k,id)][0]-a.factions[f][0]-19/18*(a.units[k][0]+a.units[id][0]-2*a.factions[f][0]);
+ return s+table(['동료','동시 편성','기존','후보','조합 차이','동시 출격','출격 판 승률'],other.sort((x,y)=>a.duos[comb(k,y)][0]-a.duos[comb(k,x)][0]).map(id=>{let key=comb(k,id),d=a.duos[key],w=a.field[key];return [unit(id),num(d[1]),pct(b.duos[key][0],1),pct(d[0],1),pt(gap(id),1),w?num(w[0]):'—',w?pct(w[1],1):'—']}))+'<p class="hint">조합 차이는 각 유닛이 포함된 덱의 평균 성적에서 예상한 값보다 두 명이 함께 편성된 실제 승률이 얼마나 높은지 보여 줘. 다른 세 명과 상대의 영향도 남아 있어.</p>';
+}
+
+
+function choose(i,id){let j=chosen.indexOf(id);if(j>=0)chosen[j]=chosen[i];chosen[i]=id;picker()}
+function record(key){
+ let idx='UBAM'.indexOf(key[0])*15504;
+ key.split('+').forEach((s,i)=>{let n=Number(s.slice(1))-1,v=1;for(let j=1;j<=i+1;j++)v=v*(n+1-j)/j;idx+=Math.round(v)});
+ return idx;
+}
+function picker(){
+ const opts=i=>`<select aria-label="동료 ${i}" onchange="choose(${i},this.value)">${opt(pickList(pool(U[chosen[0]].faction).filter(k=>!chosen.slice(0,i).includes(k))),chosen[i])}</select>`;
+ const key=chosen.slice(0,3).sort().join('+'),before=D.old.trio.trios[key],after=D.new.trio.trios[key];
+ const idx=record(chosen.slice().sort().join('+')),wins=g=>(g.standard.decks.charCodeAt(idx)-65)/2;
+ $('picker').innerHTML=`<h2>선출격 3인조 조회</h2><div class="row"><b>${U[chosen[0]].name}</b>${opts(1)}${opts(2)}</div>
+ <div class="info">기존과 후보 각 ${after[1]}판　<b>${pct(before[0],1)} → ${pct(after[0],1)}</b><br><small>이 세 명이 먼저 출격한 기록이야. 경기 중 추가 출격이 가능해. 세부 조합은 표본이 작아 순위를 매기기 어려워.</small></div>
+ <h3>두 명을 더해 일반전 5인 덱 조회</h3><div class="row">${opts(3)}${opts(4)}</div><div class="info">${chosen.map(id=>U[id].name).join(' · ')}<br>10판 중 환산 승수　<b>${wins(D.old)}승 → ${wins(D.new)}승</b><br><small>각각 한 번씩 캡틴을 맡고 진영을 바꿔 두 판씩 치렀어. 선출격 세 명은 고정하지 않아.</small></div>`;
+}
+function skills(){
+ const a=D.new.standard,items=Object.values(D.skills);
+ const facts=t=>{const x=t.facts.find(f=>f[1].includes('×')||f[1].includes('%'))?.[1];return x?.includes('×')?'공격력의 '+Math.round(Number(x.split('×')[1])*100)+'%':x||'—'};
+ let s='<h2>공용 효과의 기준</h2><p>고정 회복 3종은 대상의 최대 체력에 비례해. 피해와 보호막은 시전자의 공격력, 생명 흡수의 회복량은 실제 피해를 기준으로 해. 이동 거리와 시전 사거리, 지속 시간, 재사용 라운드는 원래 단위를 유지했어.</p>';
+ s+=table(['개인 패시브','기존','회복 대상','최대 체력 기준'],[['응급 처치',42,'아군 엘리트','12%'],['현장 정비',32,'아군 트루퍼','75%'],['광맥 착근',30,'자신','8%']]);
+ s+='<p class="hint">받는 회복량 보정을 한 번 적용하고 잃은 체력까지만 회복해. 아르바녹의 광맥 착근은 최대 6.4%야.</p><h2>액티브 23종</h2><p>공격력에 비례하던 기술은 기존과 후보 값을 같은 백분율로 맞춰 표시했어. 시전 수와 회당 효과는 최종 후보 일반전 기준이야.</p>';
+ s+=table(['스킬','기존','후보','보유','시전 수','회당 피해','회당 회복·흡수·경감'],items.filter(t=>t.kind==='active').sort((x,y)=>x.id.localeCompare(y.id)).map(t=>{let q=a.skills[t.id]||{},n=q.casts||0,each=x=>x&&n?(x/n).toFixed(1):'—',x=facts(D.beforeSkills[t.id]),y=facts(t);return [t.name,x,x===y?y:`<b class="accent">${y}</b>`,t.holders.length+'기',num(n),each(q.damage),each((q.healing||0)+(q.absorbed||0)+(q.prevented||0))]}));
+ return s+'<h2>스킬별 조건과 보유자</h2>'+items.map(t=>`<details><summary>${t.name}　<small>${t.kind==='active'?'액티브':'패시브'} · ${t.holders.length}기</small></summary><p>${t.desc}</p><small>${t.facts.map(a=>a.join(' ')).join(' · ')}</small><div class="row">${t.holders.map(unit).join('')}</div></details>`).join('');
+}
+function method(){
+ const a=D.old.standard,b=D.new.standard,c=D.old.trio,d=D.new.trio;
+ let s='<h2>100만 판의 구성</h2>'+table(['실험','기존','후보','합계'],[['조정용 일반전','62,016','62,016','124,032'],['조정용 선출격','13,680','13,680','27,360'],['검증용 일반전','310,080','310,080','620,160'],['검증용 선출격','54,224','54,224','108,448'],['사거리·이동 대조','여러 조건','—','120,000'],['총합','440,000','440,000','1,000,000']]);
+ s+='<p>기존·1차 후보의 조정용 경기와 사거리·이동 대조 실험으로 수치를 정했어. 세력과 유닛 비교에는 별도로 고정한 검증군만 사용했어. 이전 버전의 경기는 모두 제외했어.</p>';
+ s+='<h3>전장과 승리 조건</h3><p>해안부두 스테이지 1, 8×8 전장, 캐리어 체력 800, 목표 3,500코리움, 명령 40초, 계산 간격 0.05초, 최대 50라운드야. 성장 보정 없이 기본 수치로 비교했어. 캐리어 공격은 상대 정박지 네 칸에서만 가능해.</p>';
+ s+='<h3>편성과 대진</h3><p>네 세력의 서로 다른 6대진을 사용했어. 진영당 20기 중 5기를 뽑는 15,504개 편성과 3기를 뽑는 1,140개 조합을 모두 사용했어. 모든 덱과 모든 상대 덱의 교차 대결까지는 포함하지 않았어. 진영 교대 시 시드, 맵, 좌석별 명령 우선권은 고정했어. 캠페인 AI와 채굴 견제 AI를 번갈아 사용했어.</p>';
+ s+=table(['검증군','경기 수','무승부','시간 초과','0번 자리 승률','선명령 승률'],[a,b,c,d].map((v,i)=>[['일반전 기존','일반전 후보','선출격 기존','선출격 후보'][i],num(v.games),v.outcomes.draw||0,v.outcomes.timeout||0,pct(100*v.seat0/v.games),pct(100*v.first/v.games)]));
+ s+='<h3>한 유닛만 바꿔 본 실험</h3>'+table(['대상','대진 수','조건 수','진영 교대 포함'],[['이동·사거리 모두 2 이상','9,600',4,'76,800'],['이동 4 이상 · 사거리 1','3,600',2,'14,400'],['사거리 3 · 방향 분리','4,200',3,'25,200'],['사거리 4','900',2,'3,600']]);
+ s+='<p>같은 시드로 각 조건에서 진영을 바꾸고, 그 두 판의 평균을 한 쌍으로 묶었어. 승률의 오차폭은 쌍별 평균의 표준오차에 1.96을 곱했어. 대조군은 같은 대진끼리 뺀 차이를 썼어. 여러 유닛을 동시에 비교한 데 대한 보정은 없고, 사람 간 대전이나 다른 전장에 그대로 적용할 수 없어.</p>';
+ s+='<h3>조합 차이 계산</h3><p>동료 두 명의 개별 편성 승률에서 각각 세력 평균을 뺀 뒤, 두 차이의 합에 19/18을 곱해서 세력 평균에 더하면 함께 편성했을 때의 예상값이 돼. 고정한 유닛이 한 명이면 남은 후보 19명, 두 명이면 18명인 점을 반영했어.</p>';
+ if(D.train)s+='<h3>1차 후보 조정용 일반전</h3>'+table(['세력','기존','1차 후보'],fs.map(f=>[team(f),pct(D.train['base-train'].standard[f]),pct(D.train['trial-train'].standard[f])]));
+ s+=`<h3>검증 기록</h3><p class="hint">배포 소스 4ca2c544 · 배포본 a227f59c · 실험 시드 14231512, 14231513<br>기준 수치 ${D.old.hash.slice(0,12)} · 후보 수치 ${D.new.hash.slice(0,12)}</p>`;
+ return s+Object.entries(D.runs).map(([key,id])=>`<p><a href="https://github.com/parckchangyu/Corium-beta/actions/runs/${id}">${({'base-train':'기존 조정군','base-valid':'기존 검증군',reach:'이동·사거리 대조','trial-train':'1차 후보 조정군','trial-valid':'최종 후보 검증군',qa:'게임 빌드와 브라우저 검사'})[key]}</a></p>`).join('');
+}
+render();
+
+</script></body></html>
