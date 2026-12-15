@@ -170,7 +170,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.423 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.424 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:185,B14:225,A14:215,M09:250};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -366,6 +366,16 @@ try:
       }finally{state=original;updateSlots()}
     }""")
     assert report["rosterFeedback"]==['|타격 −5','공명|','회복 +2|','|체력 −50%'],report["rosterFeedback"]
+    # At 844x390 the full six-slot roster fits one row below center.
+    report["rosterLayout"]=page.evaluate("""()=>{
+      const bounds=el=>el.getBoundingClientRect(), app=bounds(document.querySelector('#app'));
+      const list=bounds(document.querySelector('#left'));
+      const slots=[...document.querySelectorAll('#left .slotWrap')].map(bounds);
+      const step=slots[1].top-slots[0].top, shift=list.top+list.height/2-(app.top+app.height/2);
+      if(slots.length!==6||step<=0||Math.abs(shift-step)>1||slots[5].bottom>app.bottom-5)
+        throw Error('Roster position '+JSON.stringify({step,shift,list,app}));
+      return {step,shift,bottomGap:app.bottom-slots[5].bottom};
+    }""")
     # The real deployed elite's command portrait and clickable artifact must
     # point to the rendered asset whose model signature matches its live rig.
     deployed=report["deployment"]["id"]
