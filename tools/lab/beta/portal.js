@@ -473,11 +473,11 @@
       <section><b>능력치 패치 비교</b>
         <div class="row"><select id="labFaction" aria-label="세력"></select></div>
         <div class="row"><select id="labUnit" aria-label="엘리트"></select>
-        <select id="labStat" aria-label="능력치"><option value="hp">체력</option><option value="atk">공격력</option></select>
+        <select id="labStat" aria-label="능력치"><option value="hp">체력</option><option value="atk">공격력</option><option value="mov">이동</option><option value="rng">기본 사거리</option></select>
         <select id="labAmount" aria-label="변경량"><option value="5">+5%</option><option value="10">+10%</option><option value="-5">−5%</option><option value="-10">−10%</option></select>
         <select id="labStage" aria-label="전장"></select><button id="runPair" class="primaryAction">대조 실험</button>
         <button id="stopPair" hidden>중단</button></div>
-        <p id="labAbilities"></p>
+        <p id="labAbilities"></p><p id="labDistance" hidden></p>
         <p>나머지 세 세력과 같은 시드와 편성으로 진영을 교대합니다<br>후보는 연구용으로만 저장되며 정식 수치에는 영향을 주지 않습니다</p>
         <div id="patchSummary"></div><button id="savePatch" hidden>검증 후보 저장</button></section>
         <div class="hint" id="cloudHint" role="status"></div>`;
@@ -501,8 +501,23 @@
     const fleet=$('labFaction'),units=$('labUnit');
     fleet.add(new Option('전체 세력',''));
     for(const id of teams())fleet.add(new Option(teamName(id),id));
+    const measured=()=>['mov','rng'].includes($('labStat').value);
+    const percentOptions=$('labAmount').innerHTML;
+    const picker=()=>{
+      const stat=$('labStat').value,u=UNITS.find(x=>x.id===units.value),amount=$('labAmount');
+      const help=$('labDistance');help.hidden=!measured();
+      if(!measured()){if(amount.dataset.tiles){amount.innerHTML=percentOptions;delete amount.dataset.tiles}return}
+      const saved=amount.value;amount.replaceChildren();amount.dataset.tiles='1';
+      const max=stat==='rng'?4:5;
+      if(u[stat]>1)amount.add(new Option('−1칸',-1));
+      if(u[stat]<max)amount.add(new Option('+1칸',1));
+      if([...amount.options].some(o=>o.value===saved))amount.value=saved;
+      help.textContent=(stat==='rng'?'기본 사거리 1·2는 대각선 포함, 3·4는 직선 전용 · 스킬 사거리는 그대로':'이동력만 변경 · 이동 스킬의 거리는 그대로')+' · 칸 수 실험은 이 화면에서만 비교';
+    };
+    $('labStat').addEventListener('change',picker);
     function describe(){
       const u=UNITS.find(u=>u.id===units.value);
+      picker();
       const names=items=>items.map(s=>s.name).join(' · ');
       $('labAbilities').textContent=teamName(u.faction)+' · '+u.role+' · 출격 '+u.cost+' · 체력 '+u.hp+' · 공격 '+u.atk+
         ' · 방어 '+Math.round(u.defense*100)+'% · 속도 '+u.spd+' · 이동 '+u.mov+' · 사거리 '+u.rng+
@@ -518,7 +533,7 @@
     for(let i=1;i<=SEASON_COUNT;i++)$('labStage').add(new Option(missionTitle(i),i));
     let worker,candidate;
     const fields=['labFaction','labUnit','labStat','labAmount','labStage'];
-    const report=r=>{$('patchSummary').textContent=r.unit+' · '+(r.stat==='hp'?'체력':'공격력')+' '+r.old+' → '+r.value+'　/　'+missionTitle(r.stage)+'　/　기준 '+r.baseline+'승 → 후보 '+r.trial+'승 (각 '+r.games+'판 · 탐색용)'};
+    const report=r=>{$('patchSummary').textContent=r.unit+' · '+({hp:'체력',atk:'공격력',mov:'이동',rng:'기본 사거리'})[r.stat]+' '+r.old+' → '+r.value+'　/　'+missionTitle(r.stage)+'　/　기준 '+r.baseline+'승 → 후보 '+r.trial+'승 (각 '+r.games+'판 · 탐색용)'};
     if(data.patch)report(data.patch);
     function stop(){
       worker?.terminate();worker=null;
@@ -531,14 +546,14 @@
       stop();$('runPair').disabled=true;$('stopPair').hidden=false;$('savePatch').hidden=true;
       fields.forEach(id=>$(id).disabled=true);
       notice('실제 전투 엔진 실행 중…');
-      worker=new Worker('./campaign-study.js?v='+build);
+      worker=new Worker('./campaign-study.js?v='+build+'&balance='+globalThis.CORIUM_RELEASE.balanceVersion);
       worker.onmessage=({data:r})=>{
         if(r.progress){notice(r.progress);return}
-        stop();if(r.error)return notice('검증 실패 · 저장하지 않았습니다');
-        candidate=r;report(r);$('savePatch').hidden=false;notice('대조 실험 완료');
+        stop();if(r.error)return notice(r.stale?'현재 빌드와 연구소 버전이 달라요 · 새로고침 후 다시 시도하세요':'검증 실패 · 저장하지 않았습니다');
+        candidate=measured()?null:r;report(r);$('savePatch').hidden=measured();notice('대조 실험 완료');
       };
       worker.onerror=()=>{stop();notice('실험 실행 실패')};
-      worker.postMessage({unit:$('labUnit').value,stat:$('labStat').value,percent:+$('labAmount').value,stage:+$('labStage').value});
+      worker.postMessage({unit:$('labUnit').value,stat:$('labStat').value,[measured()?'step':'percent']:+$('labAmount').value,stage:+$('labStage').value,version:globalThis.CORIUM_RELEASE.engineVersion,balance:globalThis.CORIUM_RELEASE.balanceVersion});
     };
     $('savePatch').onclick=async()=>{
       try{if(candidate){await lab('patch',{data:candidate});$('savePatch').hidden=true;notice('연구용 패치 후보를 저장했어요')}}

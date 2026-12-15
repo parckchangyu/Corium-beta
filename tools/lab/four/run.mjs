@@ -15,7 +15,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const source='4ca2c544129d5239cb65ec0a0ce4f476d4a27822', page='a227f59c1156d55d23dbf27ce9043b1ecaca36c1';
 const engine=engineSignature(root);
 const trial=JSON.parse(read('beta-build.json')).lab===true;
-assert.equal(engine,trial?'3ac27504eacf8592d427cdf5db88b0d961d88521980f803fefef44d42ced1f6b':'4cf9aceeb3d50a3332758c7c01b806a1dadf1a252be319591c7f56365776008a');
+assert.equal(engine,trial?'7d1d54fee05b8062c1fac31281233b9f542c0257f4edbad8d86c24d58fa20e08':'4cf9aceeb3d50a3332758c7c01b806a1dadf1a252be319591c7f56365776008a');
 assert.equal(JSON.parse(read('beta-build.json')).source,source);
 const [units,release]=JSON.parse(vm.runInNewContext(read('territos/captains.js')+';JSON.stringify([UNITS,globalThis.CORIUM_RELEASE])'));
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');

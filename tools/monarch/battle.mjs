@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {build,installBooks,version} from './stage.mjs';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
+import {applyTrial,recoveryRules,ratioLabels} from './rebalance.mjs';
 import {tune} from './balance.mjs';
 import {metrics} from './metrics.mjs';
 import {one} from './rules.mjs';
@@ -107,6 +108,7 @@ async function installBattle(out,beta,engineVersion=version){
     release.economy.factions.monarch={stride:10,inherit:20};
     release.economy.strategies.monarch={};
     units=tune([...roster,...additions]);
+    if(beta)applyTrial(units,release.economy);
     revision=createHash('sha256').update(JSON.stringify({units,economy:release.economy})).digest('hex');
     if(beta)release.balanceVersion=revision;
     const header='globalThis.CORIUM_RELEASE=Object.freeze('+JSON.stringify(release)+');\n';
@@ -120,6 +122,8 @@ async function installBattle(out,beta,engineVersion=version){
   await patch('territos/v17/shell.js',s=>one(s,'=>crest(u.id)||tokenBase+',beta?'=>tokenBase+':"=>u.faction==='monarch'?(back?crest(u.id):PortraitArt.url(u.id)):tokenBase+"));
   if(!beta)await patch('territos/v17/elite-dossier-viewer.js',s=>one(s,"if(id.startsWith('M')){","if(id.startsWith('M')){status.textContent='2D 원화 · 3D 변환 대기';"));
   if(beta){
+    await patch('territos/factions/abilities.js',recoveryRules);
+    for(const p of ['territos/v17/skill-catalog.js','territos/v17/tactics.js'])await patch(p,ratioLabels);
     await patch('territos/v17/shell.js',s=>one(s,'세 세력의 캐리어','네 세력의 캐리어'));
     await patch('index.html',s=>one(s,'.knightReview img{height:48%', '.knightReview img{height:62%;border-radius:6px'));
     // Preserve the original GLB signatures while reflecting the 1.400 balance in the asset metadata.

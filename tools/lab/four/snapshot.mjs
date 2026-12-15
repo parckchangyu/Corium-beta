@@ -1,0 +1,23 @@
+// Make a disposable research snapshot. Never touch the source checkout or saved games.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import {createHash} from 'node:crypto';
+import {applyTrial,recoveryRules,ratioLabels} from '../../monarch/rebalance.mjs';
+import assert from 'node:assert/strict';
+const [root,dest]=process.argv.slice(2);
+assert(!fs.existsSync(dest)&&!path.resolve(dest).startsWith(path.resolve(root)+'/'));
+const read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const write=(f,s)=>{const p=path.join(dest,f);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,s)};
+const file='territos/captains.js',src=read(file);
+const [units,release]=JSON.parse(vm.runInNewContext(src+';JSON.stringify([UNITS,globalThis.CORIUM_RELEASE])'));
+assert.equal(release.balanceVersion,'c39d5a58ae40d9c2ea155e110603d0267b2b9d42bbd59b5ce07f876aacd86f5f');
+applyTrial(units,release.economy);
+release.balanceVersion=createHash('sha256').update(JSON.stringify({units,economy:release.economy})).digest('hex');
+fs.cpSync(root,dest,{recursive:true});
+assert(src.includes('const ART = {'));
+write(file,'globalThis.CORIUM_RELEASE=Object.freeze('+JSON.stringify(release)+');\nconst UNITS = '+JSON.stringify(units,null,2)+';\n'+src.slice(src.indexOf('const ART = {')));
+write('territos/factions/abilities.js',recoveryRules(read('territos/factions/abilities.js')));
+for(const f of ['territos/v17/skill-catalog.js','territos/v17/tactics.js'])write(f,ratioLabels(read(f)));
+write('beta-build.json',JSON.stringify({...JSON.parse(read('beta-build.json')),balance:release.balanceVersion,lab:true}));
+console.log('LAB candidate',release.balanceVersion);

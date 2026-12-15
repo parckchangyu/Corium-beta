@@ -40,7 +40,7 @@ function suite(){
     const [u,,w]=setup('union','union',[],[{U01:snapshot}]);
     assert.ok(u.id===w.id&&u.id===base.id);
     assert.ok(u.curhp===572&&u.hp===572&&u.atk===111&&u.defense===.34&&u.promoted);
-    assert.ok(w.curhp===base.hp&&w.hp===440&&w.atk===85&&w.defense===.31&&!w.promoted);
+    assert.ok(w.curhp===base.hp&&w.hp===base.hp&&w.atk===base.atk&&w.defense===.31&&!w.promoted);
     assert.ok(withdrawElite(0,u));commandStart();
     assert.ok(state.commanders[0].deployed);
     assert.ok(deployElite(0,u.id,border(0)[1]));
