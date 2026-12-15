@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.425","balanceVersion":"b0d9b28a7401a82819423734ad69b20112726192bcf8c30568352892d35f972f"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.426","balanceVersion":"9e0840cf1bc5292442bc65c2af9b6e7cc7f0c52bc94e417a54bb157eef8f6f9b"});
 const UNITS = [
   {
     "id": "U01",
@@ -217,7 +217,7 @@ const UNITS = [
     "hp": 375,
     "atk": 83,
     "rng": 1,
-    "mov": 3,
+    "mov": 4,
     "spd": 152,
     "defense": 0.26,
     "cost": 215,
@@ -244,7 +244,7 @@ const UNITS = [
     "hp": 400,
     "atk": 94,
     "rng": 1,
-    "mov": 2,
+    "mov": 3,
     "spd": 164,
     "defense": 0.29,
     "cost": 205,
@@ -371,7 +371,7 @@ const UNITS = [
     "hp": 296,
     "atk": 108,
     "rng": 1,
-    "mov": 2,
+    "mov": 3,
     "spd": 196,
     "defense": 0.18,
     "cost": 215,
@@ -397,7 +397,7 @@ const UNITS = [
     "hp": 212,
     "atk": 142,
     "rng": 3,
-    "mov": 2,
+    "mov": 1,
     "spd": 146,
     "defense": 0.1,
     "cost": 245,
@@ -605,7 +605,7 @@ const UNITS = [
     "hp": 239,
     "atk": 73,
     "rng": 2,
-    "mov": 2,
+    "mov": 3,
     "spd": 178,
     "defense": 0.14,
     "cost": 165,
@@ -659,7 +659,7 @@ const UNITS = [
     "hp": 282,
     "atk": 80,
     "rng": 1,
-    "mov": 2,
+    "mov": 3,
     "spd": 171,
     "defense": 0.2,
     "cost": 155,
@@ -792,7 +792,7 @@ const UNITS = [
     "hp": 302,
     "atk": 112,
     "rng": 1,
-    "mov": 3,
+    "mov": 2,
     "spd": 199,
     "defense": 0.18,
     "cost": 160,
@@ -869,7 +869,7 @@ const UNITS = [
     "hp": 233,
     "atk": 138,
     "rng": 1,
-    "mov": 4,
+    "mov": 5,
     "spd": 240,
     "defense": 0.1,
     "cost": 165,
@@ -951,7 +951,7 @@ const UNITS = [
     "hp": 234,
     "atk": 161,
     "rng": 2,
-    "mov": 4,
+    "mov": 3,
     "spd": 236,
     "defense": 0.11,
     "cost": 170,
@@ -975,7 +975,7 @@ const UNITS = [
     "hp": 228,
     "atk": 185,
     "rng": 2,
-    "mov": 2,
+    "mov": 1,
     "spd": 138,
     "defense": 0.12,
     "cost": 225,
@@ -1000,7 +1000,7 @@ const UNITS = [
     "hp": 205,
     "atk": 153,
     "rng": 1,
-    "mov": 3,
+    "mov": 4,
     "spd": 230,
     "defense": 0.08,
     "cost": 185,
@@ -1055,7 +1055,7 @@ const UNITS = [
     "hp": 201,
     "atk": 110,
     "rng": 1,
-    "mov": 4,
+    "mov": 5,
     "spd": 226,
     "defense": 0.1,
     "cost": 225,
@@ -1082,7 +1082,7 @@ const UNITS = [
     "hp": 221,
     "atk": 116,
     "rng": 1,
-    "mov": 3,
+    "mov": 4,
     "spd": 206,
     "defense": 0.1,
     "cost": 135,
@@ -1135,7 +1135,7 @@ const UNITS = [
     "hp": 240,
     "atk": 89,
     "rng": 1,
-    "mov": 4,
+    "mov": 3,
     "spd": 196,
     "defense": 0.14,
     "cost": 135,
@@ -1161,7 +1161,7 @@ const UNITS = [
     "hp": 226,
     "atk": 114,
     "rng": 2,
-    "mov": 4,
+    "mov": 3,
     "spd": 220,
     "defense": 0.11,
     "cost": 145,
@@ -1213,7 +1213,7 @@ const UNITS = [
     "hp": 249,
     "atk": 102,
     "rng": 1,
-    "mov": 3,
+    "mov": 4,
     "spd": 184,
     "defense": 0.13,
     "cost": 140,
@@ -1527,7 +1527,7 @@ const UNITS = [
     "hp": 306,
     "atk": 137,
     "rng": 3,
-    "mov": 2,
+    "mov": 1,
     "spd": 156,
     "defense": 0.11,
     "cost": 260,
@@ -1554,7 +1554,7 @@ const UNITS = [
     "hp": 337,
     "atk": 95,
     "rng": 2,
-    "mov": 3,
+    "mov": 2,
     "spd": 178,
     "defense": 0.15,
     "cost": 245,
@@ -1905,7 +1905,7 @@ const UNITS = [
     "atk": 129,
     "defense": 0.13,
     "spd": 257,
-    "mov": 5,
+    "mov": 4,
     "rng": 1,
     "cost": 210,
     "personalPassives": [
@@ -1960,7 +1960,7 @@ const UNITS = [
     "atk": 131,
     "defense": 0.12,
     "spd": 246,
-    "mov": 5,
+    "mov": 4,
     "rng": 1,
     "cost": 185,
     "personalPassives": [
@@ -1987,7 +1987,7 @@ const UNITS = [
     "atk": 128,
     "defense": 0.19,
     "spd": 216,
-    "mov": 4,
+    "mov": 3,
     "rng": 1,
     "cost": 250,
     "personalPassives": [
@@ -2041,7 +2041,7 @@ const UNITS = [
     "atk": 121,
     "defense": 0.12,
     "spd": 264,
-    "mov": 5,
+    "mov": 4,
     "rng": 1,
     "cost": 170,
     "personalPassives": [
@@ -2068,7 +2068,7 @@ const UNITS = [
     "atk": 126,
     "defense": 0.14,
     "spd": 223,
-    "mov": 4,
+    "mov": 2,
     "rng": 3,
     "cost": 245,
     "personalPassives": [
@@ -2096,7 +2096,7 @@ const UNITS = [
     "atk": 134,
     "defense": 0.13,
     "spd": 229,
-    "mov": 4,
+    "mov": 3,
     "rng": 2,
     "cost": 205,
     "personalPassives": [
@@ -2151,7 +2151,7 @@ const UNITS = [
     "atk": 118,
     "defense": 0.16,
     "spd": 218,
-    "mov": 4,
+    "mov": 3,
     "rng": 1,
     "cost": 220,
     "personalPassives": [
@@ -2206,7 +2206,7 @@ const UNITS = [
     "atk": 122,
     "defense": 0.15,
     "spd": 230,
-    "mov": 4,
+    "mov": 3,
     "rng": 1,
     "cost": 200,
     "personalPassives": [
@@ -2288,7 +2288,7 @@ const UNITS = [
     "atk": 102,
     "defense": 0.14,
     "spd": 238,
-    "mov": 4,
+    "mov": 3,
     "rng": 1,
     "cost": 180,
     "personalPassives": [
@@ -3786,9 +3786,9 @@ function initialCarrierSites(scenario={}){
   return [home,(home+2)%4];
 }
 function statsFor(id,side=0){
-  // Growth never changes range. Older duel snapshots may still carry pre-patch values.
+  // Growth never changes basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng};
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];

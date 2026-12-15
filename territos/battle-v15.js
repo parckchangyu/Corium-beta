@@ -44,9 +44,9 @@ function initialCarrierSites(scenario={}){
   return [home,(home+2)%4];
 }
 function statsFor(id,side=0){
-  // Growth never changes range. Older duel snapshots may still carry pre-patch values.
+  // Growth never changes basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng};
+  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {}){if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
