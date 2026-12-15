@@ -170,7 +170,7 @@ try:
     }""")
     frame(page,"coastal-stage1")
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.423 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.424 · BETA"
     candidate=Path(__file__).resolve().parents[1]/"monarch"/"trial-values.json"
     sheet=json.loads(candidate.read_text()) if candidate.is_file() else None
     if sheet:
@@ -380,6 +380,16 @@ try:
       }finally{state=original;updateSlots()}
     }""")
     assert report["rosterFeedback"]==['|타격 −5','공명|','회복 +2|','|체력 −50%'],report["rosterFeedback"]
+    # At 844x390 the full six-slot roster fits one row below center.
+    report["rosterLayout"]=page.evaluate("""()=>{
+      const bounds=el=>el.getBoundingClientRect(), app=bounds(document.querySelector('#app'));
+      const list=bounds(document.querySelector('#left'));
+      const slots=[...document.querySelectorAll('#left .slotWrap')].map(bounds);
+      const step=slots[1].top-slots[0].top, shift=list.top+list.height/2-(app.top+app.height/2);
+      if(slots.length!==6||step<=0||Math.abs(shift-step)>1||slots[5].bottom>app.bottom-5)
+        throw Error('Roster position '+JSON.stringify({step,shift,list,app}));
+      return {step,shift,bottomGap:app.bottom-slots[5].bottom};
+    }""")
     # The real deployed elite's command portrait and clickable artifact must
     # point to the rendered asset whose model signature matches its live rig.
     deployed=report["deployment"]["id"]

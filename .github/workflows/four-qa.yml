@@ -1,4 +1,4 @@
-name: CORIUM 1.423 LAB build and browser tests
+name: CORIUM 1.424 LAB build and browser tests
 on:
   push:
     branches: [research/four-factions-v1423]
@@ -62,12 +62,25 @@ jobs:
           jq -r '.approved[] | .sha256 + "  " + .id + ".glb"' approvals.json | sha256sum -c -
       - name: Build the real Three.js player and continuous coastal floor
         run: CORIUM_MAP_PYTHON="$RUNNER_TEMP/three-qa/bin/python" node tools/build-three-pages.mjs "$RUNNER_TEMP/three-player" "$RUNNER_TEMP/three-native" "$RUNNER_TEMP/three-npm/package"
-      - name: Verify the 80-unit LAB, experiment worker, combat rules and 1.423 player agree
+      - name: Verify the 80-unit LAB, experiment worker, combat rules and 1.424 player agree
         run: |
           jq -e '.balanceRevision=="3c17f20e6142b742efd5e309d9464c3d043147abe4fa41c50162d4bc20e1dca3"' "$RUNNER_TEMP/three-player/three-build.json"
           jq -e '.balance=="3c17f20e6142b742efd5e309d9464c3d043147abe4fa41c50162d4bc20e1dca3"' "$RUNNER_TEMP/three-player/beta-build.json"
           node --input-type=module -e "import {engineSignature} from './tools/lab/sim.mjs'; import assert from 'node:assert/strict';assert.equal(engineSignature(process.argv[1]), '7d1d54fee05b8062c1fac31281233b9f542c0257f4edbad8d86c24d58fa20e08')" "$RUNNER_TEMP/three-player"
           node tools/lab/four/worker.test.mjs "$RUNNER_TEMP/three-player"
+      - name: Check the frozen million against BETA 1.424 and replay all six matchups
+        run: |
+          set -euo pipefail
+          for item in live423:a227f59c1156d55d23dbf27ce9043b1ecaca36c1 live424:4379cf0f79198863e8313d5eba58a17d950bf431; do
+            dest="$RUNNER_TEMP/${item%:*}"
+            mkdir -p "$dest"
+            git archive "${item#*:}" index.html beta-build.json campaign-study.js territos/captains.js territos/factions territos/battle-v15.js territos/v17/{season,environment,combat-art,tactics,skill-catalog}.js | tar -xf - -C "$dest"
+          done
+          jq -e '.version=="1.424"' "$RUNNER_TEMP/three-player/three-build.json"
+          node tools/lab/four/snapshot.mjs "$RUNNER_TEMP/live423" "$RUNNER_TEMP/frozen"
+          node tools/lab/four/rules.test.mjs "$RUNNER_TEMP/live424" "$RUNNER_TEMP/three-player"
+          node tools/lab/four/worker.test.mjs "$RUNNER_TEMP/live424" --check-only
+          node tools/lab/four/compare-release.mjs "$RUNNER_TEMP/live423" "$RUNNER_TEMP/live424" "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/three-player"
       - name: Install Chromium WebGL browser
         run: |
           "$RUNNER_TEMP/three-qa/bin/python" -m playwright install --with-deps chromium

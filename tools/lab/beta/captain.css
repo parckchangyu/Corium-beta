@@ -44,7 +44,11 @@ img:is([src*="/portraits/"],[src*="/tokens/"],[src*="/carriers/"],[src*="/figure
 #app #left{
   --portrait:clamp(26px,calc(13.5dvh - 17px),48px);
   --row-gap:clamp(2px,calc(2dvh - 4px),6px);
-  top:50%;transform:translateY(-50%);width:var(--portrait);gap:clamp(12px,4.5dvh,28px);pointer-events:none
+  /* Move both teams down one row, keeping the last portrait above the home indicator. */
+  --slot-step:calc(var(--portrait) + var(--row-gap));
+  --space-below:calc(var(--play-height,100dvh) / 2 - max(6px,env(safe-area-inset-bottom,0px)));
+  top:50%;transform:translateY(min(-50% + var(--slot-step),var(--space-below) - 100%));
+  width:var(--portrait);gap:clamp(12px,4.5dvh,28px);pointer-events:none
 }
 #left .deployedSide{display:grid;justify-items:center;gap:var(--row-gap);width:100%;--team:#a5eef6}
 #left .deployedSide[data-side="1"]{--team:#ffac98}
