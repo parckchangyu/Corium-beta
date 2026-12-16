@@ -3,20 +3,18 @@ import {collapse,outcomePose} from './final-pose.js';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
 import {characterFor,characterPose} from './elite-character.js';
-import {companyPose,maintenance} from './field-company.js';
+import {captainSignal,readiness,companyPose,maintenance} from './field-company.js';
+import {fieldAlert} from './field-alert.js';
+import {fieldStrain} from './field-strain.js';
+import {fieldCulture} from './field-culture.js';
+import {turnWeight,duelBeat} from './equipment-motion.js';
 import {fitting,joinedArms} from './armament.js';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>limit(x)**2*(3-2*limit(x));
 const beat=(x,a,b,c)=>ease((x-a)/(b-a))*(1-ease((x-b)/(c-b)));
 const since=(now,at)=>Number.isFinite(at)?now-at:Infinity;
-const families={U:'union',B:'black_comet',A:'astra',M:'monarch'};
-export function captainSignal(u,state,now){
- if(!u.id||!state?.ultimateCues?.length)return;
- return state.ultimateCues.findLast(e=>e.side===u.side&&e.faction===(u.faction||families[u.id[0]])&&
-   (e.caster!=null?e.caster===u.deployment:e.owner?e.owner===u.id:state.commanders?.[u.side]?.id===u.id)
-   &&now>=e.at&&now-e.at<.87);
-}
+export {captainSignal};
 // Keep the take local to the rendered rig. The simulation consumes no
 // additional random numbers or actions, even when the same frame is redrawn.
 export function performanceTake(memory,name,stamp,seed){
@@ -44,13 +42,6 @@ function attention(u,p,battle,now,angle,guard){
  }
  if(total>0)return {pressure,side:yaw/total};
 }
-function readiness(u,battle){
- if(u.side!==0)return;
- if(battle.ready?.[0]||u.commandComplete)return 'ready';
- if(u.order?.kind==='attack')return 'attack';
- if(u.route?.length)return 'move';
- if(u.holdOrdered||u.commands?.length||u.order?.kind)return 'hold';
-}
 export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const {family,hand:s}=fitting(id,0),d=plan.offsets,name=plan.name,f=id[0];
  const plated=family==='heavy'||family==='shield'||family==='hammer',long=family==='staff'||family==='pole';
@@ -77,10 +68,12 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  if(varied)plan.variation=pick;
  const leadSign=pick%2?1:-1;
  const angle=p.yaw??0,joined=joinedArms(id);
+ const cue=captainSignal(u,battle,now);
  const temperament=characterFor(id)?.temper;
  plan.temperament=temperament;
  if(p.lookAhead&&(name==='idle'||name==='guard')){
    const lead=p.lookAhead;
+   if(!options.showcase&&!options.terminal&&!cue)plan.turnWeight=turnWeight(id,u,p,now,battle,add);
    add('head',1.8*abs(lead),14*lead);
    add('chest',1.5*abs(lead),8*lead,2*lead);
    add('pelvis',0,-5*lead);
@@ -101,6 +94,9 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    const brake=chain?.exit?0:beat(q,.58,.91,1.18);
    const turn=limit(m.turn/1.57,-1,1)*beat(q,-.11,.14,.54);
    const mass=plated?1.24:long?.94:1;
+   const arc=p.turn??m.turn;
+   if(abs(arc)>.001&&!options.showcase&&!options.terminal&&!cue)
+     plan.turnWeight=turnWeight(id,u,{...p,moving:true,turn:arc,progress:q},now,battle,add);
    center((10*start-8*brake)*mass,-14*turn,9*turn);
    add('head',-3*brake,22*turn);lower(mass*(5*start+9*brake),s*(4*brake-3*start));
    shift(-.036*turn,.032*start-.024*brake);
@@ -160,7 +156,6 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  }
  // The foot has already arrived. Let the torso overshoot, then take the
  // load out of the elbows a fraction later. No displacement or contact delay.
- const cue=captainSignal(u,battle,now);
  const coast=plated?.45:long?.41:.34;
  if(stop>=0&&stop<coast&&!p.moving&&!cue&&!options.terminal&&!p.miss&&
     plan.phase==='idle'&&battle?.phase!=='ended'&&!(u.impact?.at>=memory.stop.at)){
@@ -183,16 +178,39 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const idle=name==='idle'&&plan.phase==='idle'&&!options.terminal&&!cue&&!p.miss&&!p.moving&&plan.plantAge==null&&!plan.inertia;
  const guard=name==='guard'&&!cue&&!options.terminal;
  const order=idle&&battle?.phase==='command'?readiness(u,battle):undefined;
+ // Keep one primary beat per idle rig. Faction variants borrow the same
+ // interval as the gesture they replace. Duel accents keep the public gaze.
+ let gesture;
  if(idle&&!order&&!options.showcase){
-   const action=companyPose(u,battle,now,angle,temperament,add,joined,s);
+   const action=companyPose(u,battle,now,angle,temperament,add,joined,s,p.companyFrame);
    if(action)plan.company=action;
+   if(battle?.phase==='command'){
+     if(!action)gesture=idleGesture(u,battle,now,seed);
+     if(p.field&&!p.lookAhead&&(action||gesture)){
+       const culture=fieldCulture(id,u,p,now,battle,add,action,gesture);
+       if(culture)plan.culture=culture;
+     }
+   }
  }
- if(guard||idle&&!plan.company&&battle?.phase==='action'){
-   const gaze=attention(u,p,battle,now,angle,guard);
-   if(gaze&&guard){
+ const free=p.field&&!options.showcase&&!plan.company&&!order&&!p.lookAhead&&!gesture&&!p.moving&&!p.miss;
+ if(free&&battle?.phase==='action'&&(idle||guard&&plan.phase==='guard')){
+   const duel=duelBeat(id,u,p,now,battle,add);
+   if(duel)plan.duel=duel;
+ }
+ const gaze=(guard||idle&&!plan.company&&battle?.phase==='action')&&attention(u,p,battle,now,angle,guard);
+ if(free&&idle&&!plan.duel){
+   const alert=fieldAlert(id,u,p,now,battle,add,!!gaze);
+   if(alert)plan.alert=alert;
+   else{
+     const strain=fieldStrain(id,u,p,now,battle,add,!!gaze);
+     if(strain)plan.fieldStrain=strain;
+   }
+ }
+ if(gaze&&!plan.alert&&!plan.fieldStrain){
+   if(guard){
      const {pressure:q,side}=gaze;
      add('head',3*q,22*side*q);add('chest',2*q,8*side*q);plan.accent='track';
-   }else if(gaze){
+   }else{
      const {pressure,side}=gaze,mech=f==='M';
      const sinceAction=Math.min(since(now,u.strike?.at),since(now,u.impact?.at));
      const age=Math.max(0,Math.min(now,sinceAction));
@@ -205,7 +223,7 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      plan.focus={lock,follow,yaw:side};plan.accent='watch';
    }
  }
- if(idle&&!plan.company&&battle?.phase==='command'){
+ if(idle&&!plan.company&&!plan.culture&&!plan.alert&&!plan.fieldStrain&&battle?.phase==='command'){
    const mech=f==='M';
    // Planning only changes the local player's stance. Routes never steer
    // another actor's eyes or reveal an opponent's command.
@@ -225,7 +243,6 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      }
      plan.accent='order-'+order;
    }else{
-     const gesture=idleGesture(u,battle,now,seed);
      characterPose(id,'idle',{now,seed,hand:s,add,gesture});
      if(gesture){
        const detail=maintenance(u,battle,now,angle,gesture,add,joined,s);

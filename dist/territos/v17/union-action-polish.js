@@ -1076,7 +1076,8 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  // A short, local advance closes the gap between two adjacent models.
  // Blend it with the pelvis, so an interrupt never teleports the rear foot.
  // Blend on assigning or cancelling a stance, even when the clip stays idle.
- const stance=plan.accent?.startsWith('order-')?'/'+plan.accent:'';
+ const beat=plan.name==='idle'&&(plan.company?.kind||plan.culture?.kind||plan.alert?.kind||plan.fieldStrain?.kind);
+ const stance=plan.accent?.startsWith('order-')?'/'+plan.accent:beat?'/'+beat:'';
  const key=(motion.skillId||'')+'/'+(motion.startedAt??'')+'/'+plan.clip+'/'+(plan.variantIndex??'-')+'/'+(plan.phase==='windup'?'windup':plan.name)+stance,rewind=plan.rewind;
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
@@ -1171,6 +1172,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
  row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,delivery:v?.attack?v.kind:undefined,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,
-   temperament:plan.temperament,company:plan.company,inertia:plan.inertia,outcome:plan.outcome,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
+   temperament:plan.temperament,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
+   alert:plan.alert,fieldStrain:plan.fieldStrain,inertia:plan.inertia,outcome:plan.outcome,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

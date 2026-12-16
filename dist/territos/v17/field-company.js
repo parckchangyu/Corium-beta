@@ -1,6 +1,22 @@
 // Read only public positions and receipts, never planned paths or targets.
 // Each gesture runs on battle time so pausing and replay do not add impulses.
 import {hitSpan} from './impact-art.js';
+import {missedBeat} from './battle-life.js';
+import {preparing,selectEliteMotion} from './elite-motion-events.js';
+const families={U:'union',B:'black_comet',A:'astra',M:'monarch'};
+export function captainSignal(u,state,now){
+ if(!u.id||!state?.ultimateCues?.length)return;
+ return state.ultimateCues.findLast(e=>e.side===u.side&&e.faction===(u.faction||families[u.id[0]])&&
+   (e.caster!=null?e.caster===u.deployment:e.owner?e.owner===u.id:state.commanders?.[u.side]?.id===u.id)
+   &&now>=e.at&&now-e.at<.87);
+}
+export function readiness(u,battle){
+ if(u.side!==0)return;
+ if(battle.ready?.[0]||u.commandComplete)return 'ready';
+ if(u.order?.kind==='attack')return 'attack';
+ if(u.route?.length)return 'move';
+ if(u.holdOrdered||u.commands?.length||u.order?.kind)return 'hold';
+}
 const visible=u=>u.live!==false&&!u.hidden&&!(u.curhp<=0)&&!(u.hp<=0);
 const earlier=(a,b)=>(a.deployment??0)-(b.deployment??0)||(a.id<b.id?-1:a.id>b.id?1:0);
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -37,17 +53,37 @@ function witnessed(u,battle,now){
  if(latest)return {target:source,point:Number.isFinite(latest.x)&&Number.isFinite(latest.y)?latest:source,age:now-latest.at};
 }
 
-// One pair per side, with a different caller on successive occasions.
-// Only the pair trades in a regular idle window. Everyone else keeps theirs.
-function exchange(u,battle,now){
- const slot=Math.floor(now/3.5),cycle=Math.floor(slot/3);
- if(slot%3!==1+u.side||battle.captains?.length<2)return;
- const peers=(battle.captains||[]).filter(a=>a.side===u.side&&visible(a)).sort(earlier);
- const captain=battle.commanders?.[u.side]?.id??peers.find(a=>a.isSquadCaptain)?.id;
+// A frame gets one shared decision per side. Reuse the actual actor clips
+// and the public motion selector. A rig still loading cannot send a cue.
+const previewDurations={idle:2.6,walk:.48,attack:.42,critical:.58,guard:.54,hit:.27,dodge:.32,heal:.64,deploy:.62,cast:.40,skill:.62};
+function available(u,battle,now,start,frame){
+ if(readiness(u,battle)||captainSignal(u,battle,now)||preparing(u,now)||missedBeat(u,now))return false;
+ if(u.entryAt>start-1.19||u.stepAt<=now&&u.stepAt+(u.stepDuration??.48)+.45>start)return false;
+ if(u.impact?.at<=now&&u.impact.at>start-2.12||u.strike?.at<=now&&u.strike.at>start-1.72)return false;
+ if(witnessed(u,battle,now))return false;
+ const durations=frame?frame.rig(u):previewDurations;
+ return !!durations&&selectEliteMotion(u,{},now,battle,durations).name==='idle';
+}
+
+// Four uneven opportunities. Jitter successive passages on the battle clock,
+// so a pause, resize or reversed draw order cannot advance either performer.
+const openings=[0,9.73,21.16,31.68];
+function exchange(side,battle,now,frame){
+ const time=now-3.82-side*3.5;
+ if(time<0||!battle.captains||battle.captains.length<2)return;
+ const pass=Math.floor(time/42),local=time-pass*42;
+ let index=3;
+ while(index>0&&local<openings[index])index--;
+ const cycle=pass*4+index;
+ const elapsed=local-openings[index]-(pass*(index+3)%11)*.067;
+ if(elapsed<=0||elapsed>=2.10)return;
+ const start=now-elapsed;
+ const peers=battle.captains.filter(a=>a.side===side&&visible(a)&&!(a.entryAt>start)).sort(earlier);
+ const captain=battle.commanders?.[side]?.id??peers.find(a=>a.isSquadCaptain)?.id;
  let best=Infinity,first,second;
  for(let i=0;i<peers.length;i++)for(let j=i+1;j<peers.length;j++){
    const a=peers[i],b=peers[j],d=distance(a,b);
-   if(!(d>.01&&d<=4)||a.entryAt>slot*3.5||b.entryAt>slot*3.5)continue;
+   if(!(d>.01&&d<=4))continue;
    const captainPair=captain&&(a.id===captain||b.id===captain);
    const score=d+((i*3+j*7+cycle*5)%11)*.22-(captainPair&&cycle%2===0?4:0);
    if(score<best){
@@ -56,13 +92,18 @@ function exchange(u,battle,now){
      first=reverse?b:a;second=reverse?a:b;
    }
  }
- if(u!==first&&u!==second)return;
- const answer=u===second;
- return {target:answer?first:second,answer,captain:first.id===captain,
-   age:now-slot*3.5-.38-(cycle%4)*.14-(answer?.31:0)};
+ // Never redirect half of an exchange when its original partner becomes busy.
+ if(!first||!available(first,battle,now,start,frame)||!available(second,battle,now,start,frame))return;
+ const take=(cycle+(first.deployment||0)+2*(second.deployment||0))&3;
+ const span=1.72+take*.12,delay=.225+((take+index)%4)*.052;
+ if(elapsed>=span)return;
+ const syncAge=elapsed*1.58/span;
+ // The reply begins after the signal and settles before the caller relaxes.
+ const reply=(elapsed-delay)*1.58/(span-delay-.065);
+ return {first,second,captain:first.id===captain,take,syncAge,reply};
 }
 
-export function companyPose(u,battle,now,yaw,part,add,joined,hand){
+export function companyPose(u,battle,now,yaw,part,add,joined,hand,frame){
  if(!visible(u)||!['command','action'].includes(battle?.phase))return;
  const mech=u.id?.[0]==='M',quick=part==='tense'||part==='fiery';
  const hit=u.impact,age=now-hit?.at;
@@ -112,14 +153,20 @@ export function companyPose(u,battle,now,yaw,part,add,joined,hand){
    }
  }
  if(battle.phase!=='command')return;
- const pair=exchange(u,battle,now);
- if(!pair)return;
- const t=pair.age,side=glance(u,pair.target,yaw);
- const turn=beat(t,0,mech?.15:.31,1.37),body=beat(t,.10,.43,1.58);
- const nod=beat(t,.32,.57,.96)*(pair.answer?1:.48);
- add('head',(pair.captain?16:11)*nod-(pair.answer?0:5)*turn,31*side*turn,-4*side*body);
- add('chest',pair.captain?6*nod:2*nod,10*side*body,2*side*body);
- return {kind:pair.answer?'answer':'signal',peer:pair.target.id,captain:pair.captain};
+ const pair=frame?(frame[u.side]??=exchange(u.side,battle,now,frame)||false):exchange(u.side,battle,now);
+ if(!pair||u!==pair.first&&u!==pair.second)return;
+ const answer=u===pair.second,target=answer?pair.first:pair.second;
+ const {take,syncAge,captain}=pair,t=answer?pair.reply:syncAge;
+ if(t<=0||t>=1.58)return;
+ const side=glance(u,target,yaw);
+ const turn=beat(t,0,mech?.15:.24+.037*take,1.37),body=beat(t,.10,.43,1.58);
+ const nod=beat(t,.32,.57,.96)*(answer?1:.48);
+ const again=take===2||take===3?beat(t,.78,1.03,1.31):0;
+ const tilt=take&1?-1:1;
+ add('head',(captain?16:11)*nod-(answer?0:5)*turn+(answer?6:-3)*again,
+   side*(31*turn-8*again),-4*side*body+tilt*3*turn);
+ add('chest',(captain?6:2)*nod+2*again,10*side*body,2*side*body);
+ return {kind:answer?'answer':'signal',peer:target.id,captain,take,age:t,syncAge};
 }
 
 // During a gear check, pause at the grip, listen, then return to the task.

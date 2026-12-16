@@ -147,26 +147,31 @@ export function effectCrowding(state,time,reduced,shots){
   for(const c of state.skillCues||[]){
     if((c.phase!=='release'&&c.phase!=='impact')||privateTrap(c)||!valid(c))continue;
     const t=(time-c.at)/(c.phase==='impact'?.76:c.id==='C09'?.36:.53);
-    if(t>=0&&t<1)events.push({cue:c,x:c.x,y:c.y,weight:1-smooth(t)});
+    if(t>=0&&t<1)events.push({cue:c,x:c.x,y:c.y,weight:1-smooth(t),load:0});
   }
   for(const c of state.passiveCues||[]){
     const t=(time-c.at)/.66;
-    if(t>=0&&t<1&&valid(c))events.push({cue:c,x:c.x,y:c.y,weight:.26*(1-t)});
+    if(t>=0&&t<1&&valid(c))events.push({cue:c,x:c.x,y:c.y,weight:.26*(1-t),load:0});
   }
   for(const sh of shots||[]){
     if(sh.life>0&&Number.isFinite(sh.tx)&&Number.isFinite(sh.ty))
-      events.push({cue:sh,x:sh.tx,y:sh.ty,weight:clamp(sh.life/(sh.duration||.35))});
+      events.push({cue:sh,x:sh.tx,y:sh.ty,weight:clamp(sh.life/(sh.duration||.35)),load:0});
   }
   if(events.length<2)return null;
   // At one cell only the outer fringes meet. Beyond the diagonal each
   // exchange keeps its own light budget, regardless of camera angle.
   const density=new Map();
-  for(const a of events){
-    let load=0;
-    for(const b of events){
-      if(a===b)continue;
-      const d2=(a.x-b.x)**2+(a.y-b.y)**2;
-      if(d2<2)load+=b.weight*(1-.5*d2)**2;
+  // Each pair shares one distance. Earlier neighbours have already added
+  // their weight to a.load, so both sums stay in the original cue order.
+  for(let i=0;i<events.length;i++){
+    const a=events[i];
+    let load=a.load;
+    for(let j=i+1;j<events.length;j++){
+      const b=events[j],d2=(a.x-b.x)**2+(a.y-b.y)**2;
+      if(d2>=2)continue;
+      const overlap=(1-.5*d2)**2;
+      load+=b.weight*overlap;
+      b.load+=a.weight*overlap;
     }
     if(load>0)density.set(a.cue,load/(.75+load));
   }

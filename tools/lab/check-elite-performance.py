@@ -70,17 +70,34 @@ try:
             state.elapsed=t;
             return paintFixture().map(row=>({id:row.id,temper:row.motionPolish.temperament,
               kind:row.motionPolish.company?.kind,peer:row.motionPolish.company?.peer,
-              pose:row.motionPolish.signature}));
+              culture:row.motionPolish.culture?.kind,alert:row.motionPolish.alert?.kind,
+              strain:row.motionPolish.fieldStrain?.kind,pose:row.motionPolish.signature}));
           };
           const dialogue=read(36.55);
+          const caller=state.captains.find(u=>u.id===dialogue.find(r=>r.kind==='signal')?.id);
+          if(!caller)throw Error('missing visible sender '+JSON.stringify(dialogue));
+          const previous=caller.order;
+          caller.order={kind:'attack',to:{x:4,y:3}};
+          const busy=read(36.58);
+          caller.order=previous;
           state.phase='action';
           const u=state.captains[0];
           u.impact={at:38,x:u.x,y:u.y,sx:4,sy:u.y,result:'predicted',take:0,loss:12};
           const contact=read(38.34),settled=read(38.98),later=read(40.25);
-          return {dialogue,contact,settled,later};
+          const oldEnv=state.environment,oldRound=state.round;
+          state.environment={...oldEnv,kind:'rockfall',cues:[{type:'fall',x:3,y:4,at:41}]};
+          const fall=read(41.45);
+          state.environment=null;state.round=15;
+          const late=read(120);
+          state.round=oldRound;state.environment=oldEnv;
+          return {dialogue,busy,contact,settled,later,fall,late};
         }""")
         assert all(r['temper'] for r in company['dialogue'])
         assert sorted(r['kind'] for r in company['dialogue'] if r.get('kind') in ('answer','signal'))==['answer','signal'],company
+        assert {r['culture'] for r in company['dialogue'] if r.get('culture')}=={'hand-signal','check-flank'},company
+        assert all(r.get('kind') not in ('answer','signal') and not r.get('culture') for r in company['busy']),company
+        assert any(r.get('alert')=='fall' for r in company['fall']),company
+        assert all(r.get('strain')=='weathered' for r in company['late']),company
         assert [(r['id'],r['peer']) for r in company['contact'] if r.get('kind')=='witness']==[('U03','U01')],company
         assert next(r for r in company['settled'] if r['id']=='U01')['kind']=='shoulder',company
         assert all(not r.get('kind') for r in company['later']),company

@@ -110,6 +110,11 @@ export function finishExchange(plan,p,u,t,hand,joined=false){
 // One unhurried gesture per window, with one whole window left to breathe.
 // The three deployment slots advance through different gestures. Their starts,
 // durations and follow-through vary without consuming battle randomness.
+// Shared boundaries keep neighbouring takes distinct even for long gestures.
+// Each phrase lasts 24.5 s, with different lengths for the seven inner beats.
+const bars=[[0,3.16,7.31,10.43,14.12,17.36,21.44,24.5],
+            [0,4.21,7.36,10.47,14.71,17.85,21.08,24.5],
+            [0,3.37,6.48,10.36,13.69,17.24,20.30,24.5]];
 const gestures=['scan','check','shift','signature','tilt','adjust',null];
 const precedes=(a,b)=>a.deployment===b.deployment?a.id<b.id:(a.deployment??0)<(b.deployment??0);
 export function idleGesture(u,battle,now,seed){
@@ -119,16 +124,22 @@ export function idleGesture(u,battle,now,seed){
     if(precedes(ally,u))lane++;
     if(precedes(ally,leader))leader=ally;
   }
-  const slot=Math.floor(now/3.5),round=Math.floor(slot/7);
+  if(now<0)return;
+  const round=Math.floor(now/24.5),local=now-round*24.5;
+  const bar=bars[(round+(u.side||0))%bars.length];
+  let slot=0;
+  while(slot<6&&local>=bar[slot+1])slot++;
   // Strides 1, 2, 4 each visit every slot exactly once. Change the order
   // on repeat without replaying the gesture at the cycle boundary.
-  const index=(slot%7)*(1<<(round%3))%7;
+  const index=slot*(1<<(round%3))%7;
   const start=(leader.deployment||0)+(leader.side||0)*3;
   const kind=gestures[(index+lane+start)%7];
   if(!kind)return;
   const take=(seed+round+index)%4;
-  const delay=.12+.43*((lane+slot)%3)+.044*((seed+slot*3)%11);
-  const age=(now-3.5*slot-delay)/(.93+.061*take);
+  const span=(.93+.061*take)*(1+.018*((seed+round*3+slot)%5-2));
+  const room=bar[slot+1]-bar[slot]-1.72*span;
+  const delay=room*(.08+.29*((lane+slot+round)%3)+.023*((seed+slot*3+round*7)%11));
+  const age=(local-bar[slot]-delay)/span;
   if(age<0||age>=1.72)return;
   return {kind,age,take};
 }

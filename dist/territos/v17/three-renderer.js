@@ -872,6 +872,9 @@ globalThis.CoriumThree=(()=>{
       for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
     const traffic=!e.reduced&&!showcase&&current.troops?.length>1?crewTraffic(current.troops,time):null;
+    const companyFrame=!e.reduced&&!showcase&&!e.preview&&current.phase==='command'?
+      {rig:v=>i.actorsByUnit.get(v)?.external?.durations}:null;
+    const peerYaw=v=>i.actorsByUnit.get(v)?.fieldFacing?.yaw;
     const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
@@ -943,7 +946,7 @@ globalThis.CoriumThree=(()=>{
       // than the resolved strike and can outlive a later movement command.
       let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course;
       if(fieldElite&&!launch&&!e.reduced){
-        p.field=true;
+        p.field=true;p.companyFrame=companyFrame;p.peerYaw=peerYaw;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
         p.miss=movement.missedBeat(u,time);
         // A first attack can fail without a wind-up or a strike. Face its
@@ -997,7 +1000,8 @@ globalThis.CoriumThree=(()=>{
         const a=row.g.rotation.y;
         if(row.turnAt!==u.stepAt||!Number.isFinite(row.turnFrom)){row.turnAt=u.stepAt;row.turnFrom=row.lastYaw}
         const f=smooth(clamp((p.progress??1)/.32));
-        row.g.rotation.y=row.turnFrom+Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom))*f;
+        p.turn=Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom));
+        row.g.rotation.y=row.turnFrom+p.turn*f;
       }else row.turnAt=null;
       if(facing&&!planned&&!p.moving)facing.yaw=row.g.rotation.y;
       if(fieldElite)movement.commandTurn(row,p,time,!!planned,
@@ -1302,7 +1306,7 @@ globalThis.CoriumThree=(()=>{
   function pulse(i,p,color,r,opacity,vertical=false){const m=effect(i,ring(),color,opacity);if(!m)return;m.position.copy(p);m.scale.setScalar(Math.max(.035,r));if(!vertical)m.rotation.x=Math.PI/2}
   function spark(i,p,color,r,opacity){const m=effect(i,crystal(),color,opacity);if(m){m.position.copy(p);m.scale.setScalar(Math.max(.015,r))}}
   function beam(i,a,b,color,r,opacity){const d=b.clone().sub(a),len=d.length();if(len<.001)return;const m=effect(i,cylinder(),color,opacity);if(m){m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());m.scale.set(r,len,r)}}
-  function fx(i,e,current,time,shots){
+  function fx(i,e,current,time,shots,showcase,low){
     i.used=0;
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
@@ -1310,6 +1314,7 @@ globalThis.CoriumThree=(()=>{
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
     const paint={point,lanePoint,crowding:i.skillObjects.crowding(current,time,e.reduced,shots),
       region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+      ships:e.preview||showcase?null:i.ships,low,
       bay:side=>{const row=i.ships[side];return row?.g.localToWorld(new T.Vector3(0,row.size.y*.48,0))},
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
@@ -2009,7 +2014,7 @@ globalThis.CoriumThree=(()=>{
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       if(i.current!==current||time<i.lastArtTime)i.skillObjects.clearArrivals();
       i.lastArtTime=time;
-      ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
+      ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots,showcase,low);
       i.weather?.step(e,current,time,low,showcase);
       i.e=e;i.current=current;
       for(const [u,row] of i.actorsByUnit){

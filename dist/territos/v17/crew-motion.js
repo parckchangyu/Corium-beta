@@ -33,22 +33,21 @@ function fitPack(row,heavy){
  }
  if(row.extraOre)row.extraOre.visible=heavy;
 }
-// The battle clock can pause or rewind. Pick the latest live cue each frame.
-// For a simultaneous exchange keep the worker facing its own target.
+// Select before checking expiry: an older gesture must not resume when a
+// newer one ends. Strict comparisons preserve attack > hit > heal on ties.
 export function crewReaction(u,time,reduced){
  if(reduced)return null;
- const strike=u.strike, duration=strike?.duration;
- const events=[
-   ['attack',u.foreman?null:strike?.at,Number.isFinite(duration)&&duration>0?duration:.19],
-   ['hit',u.impact?.at,u.impact?.result?hitSpan(u.impact):.24],
-   ['heal',u.healedAt,.8]
- ];
- let latest=null;
- for(const [name,at,span] of events){
-   if(Number.isFinite(at)&&at<=time&&(!latest||at>latest.at))
-     latest={name,at,progress:(time-at)/span};
- }
- return latest&&latest.progress<1?latest:null;
+ const strike=u.foreman?null:u.strike,hit=u.impact;
+ let at=-Infinity,name;
+ if(Number.isFinite(strike?.at)&&strike.at<=time){at=strike.at;name='attack'}
+ if(Number.isFinite(hit?.at)&&hit.at<=time&&hit.at>at){at=hit.at;name='hit'}
+ if(Number.isFinite(u.healedAt)&&u.healedAt<=time&&u.healedAt>at){at=u.healedAt;name='heal'}
+ if(!name)return null;
+ let span=.8;
+ if(name==='attack')span=Number.isFinite(strike.duration)&&strike.duration>0?strike.duration:.19;
+ if(name==='hit')span=hit.result?hitSpan(hit):.24;
+ const progress=(time-at)/span;
+ return progress<1?{name,at,progress}:null;
 }
 // Phase from stable identity and battle time. Inhale, suspend, exhale and
 // rest have different lengths. A second, delayed curve carries the shoulders.
