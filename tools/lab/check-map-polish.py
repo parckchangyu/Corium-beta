@@ -1,6 +1,8 @@
 """Capture deterministic map fixtures from a built Three.js player.
 CHROME_BIN=/tmp/chromium python tools/lab/check-map-polish.py PLAYER OUTPUT
 MAP_FAST=1 checks each region opener. MAP_DPR=2 enables Retina captures.
+MAP_TURN=1 records 36 world-space headings and one close view per region.
+
 """
 import base64
 import json
@@ -57,7 +59,7 @@ SETUP = """()=>{
     const info=CoriumThree.state();
     if(info.mode!=='three')throw Error(info.reason||'Renderer unavailable');
     return info.stage===stage && (stage<=5?info.nativeTriangles===63516:
-      info.region?.ready && info.region.view===orbit) &&
+      info.region?.ready && info.region.view===Math.floor(orbit+.5)%4) &&
       CoriumThree.actorInfo().filter(r=>r.visible).length===8;
   };
   window.captureMap=wide=>{
@@ -78,6 +80,8 @@ SETUP = """()=>{
     for(let x=0;x<8;x++)for(let y=0;y<8;y++){
       const p=CoriumThree.projected(x,y),g=env.gridPoint(x,y),pick=env.pickGrid(p.x,p.y);
       if(pick.x!==x||pick.y!==y)throw Error('Cell selection shifted');
+      const foot=env.point(x,y),cell=env.pickGrid(foot.x,foot.y);
+      if(cell.x!==x||cell.y!==y)throw Error('Projected feet left their cell');
       err=Math.max(err,Math.hypot(p.x-g.x,p.y-g.y));
     }
     if(!(err<.001))throw Error('Projection drift '+err);
@@ -108,6 +112,8 @@ def capture(page, output, report, name, wide=False):
     if 'small' in name:
         assert frame['reduced'] and frame['viewport'] == [667, 308], frame
         assert frame['weather']['air'] == frame['weather']['ground'] == 0, frame
+    elif 'orbit' in name:
+        assert frame['viewport']==[844,570], frame
     else:
         assert frame['viewport'] == [844, 390], frame
     report['frames'][name] = frame
@@ -115,12 +121,13 @@ def capture(page, output, report, name, wide=False):
 
 
 def run(root, output):
-    fast = os.getenv('MAP_FAST') == '1'
+    turn = os.getenv('MAP_TURN') == '1'
+    fast = turn or os.getenv('MAP_FAST') == '1'
     dpr = float(os.getenv('MAP_DPR', '1'))
     openers = [1, 6, 11, 16]
     stages = openers if fast else range(1, 21)
     output.mkdir(parents=True, exist_ok=True)
-    report = dict(passed=False, fast=fast, errors=[], frames={}, otherMissing=[])
+    report = dict(passed=False, fast=fast, turn=turn, errors=[], frames={}, otherMissing=[])
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(root)))
     Thread(target=server.serve_forever, daemon=True).start()
 
@@ -146,12 +153,29 @@ def run(root, output):
             page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'",timeout=90000)
             page.evaluate(SETUP)
             for n in stages:
-                page.evaluate('n=>setupMap(n,false)', n)
+                page.evaluate('n=>{setupMap(n,false);cam.zoom=null;}', n)
                 page.wait_for_function('()=>readyMap(0)',timeout=120000,polling=160)
                 capture(page, output, report, f'stage-{n:02}')
-                capture(page, output, report, f'stage-{n:02}-wide', True)
+                if turn:
+                    page.evaluate('cam.zoom=2.08')
+                    capture(page, output, report, f'stage-{n:02}-close')
+                    page.set_viewport_size({'width':844,'height':570})
+                    page.evaluate("()=>{cam.zoom=null;if(!resize())throw Error('Turntable size')}")
+
+                    for step in range(36):
+                        angle = step/9
+                        if step%9 in (0,5):
+                            page.wait_for_function('q=>readyMap(q)',arg=angle,timeout=60000,polling=110)
+                        else:
+                            page.evaluate('q=>{cam.orbit=q}',angle)
+                        key = f'stage-{n:02}-orbit-{step:02}'
+                        capture(page,output,report,key)
+                        assert abs(report['frames'][key]['rotation']-angle)<.0001
+                    page.set_viewport_size({'width':844,'height':390})
+                else:
+                    capture(page, output, report, f'stage-{n:02}-wide', True)
             page.set_viewport_size({'width':667,'height':308})
-            for idx,n in enumerate(openers):
+            for idx,n in enumerate([] if turn else openers):
                 page.evaluate('n=>setupMap(n,true)',n)
                 for angle in ([idx] if fast else range(4)):
                     page.wait_for_function('q=>readyMap(q)',arg=angle,timeout=120000,polling=160)

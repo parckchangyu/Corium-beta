@@ -1,3 +1,9 @@
+import {land,grade} from './diorama-land.mjs';
+export {land,grade};
+export {scatter} from './diorama-cover.mjs';
+export {dressMine} from './mine-diorama.mjs';
+export {dressObstacle} from './diorama-obstacles.mjs';
+export {mountRim} from './diorama-rim.mjs';
 // Season 1. The simulation owns every coordinate, durable rock and event.
 // All dimensions are in cells, including the orthographic Blender projection.
 const keys=['quay','quarry','grove','core'];
@@ -55,6 +61,7 @@ function groveViolet(x,z){
 }
 
 const fields=new Map();
+// Original authoring surface for the baked plate UVs. Live relief is land(stage).
 export function surface(stage){
   if(fields.has(stage))return fields.get(stage);
   const table=TerrainRelief.visualSurface(stage);
@@ -86,7 +93,7 @@ export function surface(stage){
 // One continuous mesh. The rim is outside the logical grid. The reference
 // height drives the UVs, the current operation's height drives actual depth.
 function terrainGeometry(T,stage){
-  const id=index(stage),ref=surface(5*id+1),live=surface(stage);
+  const id=index(stage),ref=surface(5*id+1),live=land(stage);
   const coord=Array.from({length:97},(_,i)=>i/12-4);
   for(let j=1;j<=28;j++){const r=4+.125*j;coord.unshift(-r);coord.push(r)}
   for(const r of [8,9,11,14,18,24,32]){coord.unshift(-r);coord.push(r)}
@@ -110,24 +117,26 @@ function terrainGeometry(T,stage){
     for(let k=0;k<tint.length;k++)tint[k]=groveViolet(p[3*k],p[3*k+2]);
     geo.setAttribute('mossTint',new T.BufferAttribute(tint,1));
   }
-  geo.setIndex(idx);geo.computeVertexNormals();return geo;
+  geo.setIndex(idx);geo.computeVertexNormals();
+  geo.setAttribute('soil',new T.BufferAttribute(grade(geo,stage),3));
+  return geo;
 }
 const vertexShader=`
-  attribute float bakeHeight;
+  attribute float bakeHeight;attribute vec3 soil;
   #if REGION == 2
     attribute float mossTint;
     varying float violet;
   #endif
   uniform vec2 axisA,axisB;
   varying vec2 uvA,uvB,land;
-  varying float grade;
+  varying float grade;varying vec3 soilLight; varying vec2 relief;
   vec2 viewUV(vec2 az){
     vec2 p=vec2(dot(position.xz,vec2(az.y,-az.x)),dot(position.xz,az));
     return vec2(p.x,-p.y*(23.0/42.0)+bakeHeight*0.836725)/vec2(28.,18.)+.5;
   }
   void main(){
     #include <begin_vertex>
-    uvA=viewUV(axisA);uvB=viewUV(axisB);land=position.xz;
+    uvA=viewUV(axisA);uvB=viewUV(axisB);land=position.xz;soilLight=soil;relief=vec2(position.y,length(normal.xz));
     #if REGION == 2
       violet=mossTint;
       // Grazing light catches the high side of a hummock, with cooler hollows.
@@ -155,7 +164,7 @@ const fragmentShader=`
   uniform vec4 flux;
   uniform vec3 base;
   varying vec2 uvA,uvB,land;
-  varying float grade;
+  varying float grade;varying vec3 soilLight; varying vec2 relief;
   void main(){
     float r=max(abs(land.x),abs(land.y));
     float rim=smoothstep(4.05,6.1,r);
@@ -168,7 +177,24 @@ const fragmentShader=`
     float edge=smoothstep(3.1,5.2,r);
     float haze=smoothstep(4.35,10.5,r);
     float drift=sin(dot(cell,vec2(.85,.37))-climateTime*.47+.72*sin(cell.y*1.5-climateTime*.12));
-    c*=landTint*(1.+grade)*(1.-.11*edge);
+    c*=landTint*(1.+grade*(.16+.84*edge))*(1.-.11*edge)*soilLight;
+    float infield=1.-smoothstep(2.88,3.56,r);
+    float noiseHash=fract(sin(dot(floor(cell*39.),vec2(12.2,54.12)))*1476.);
+    float shale=relief.x*29.+cell.x*.75+sin(cell.y*3.7+cell.x*.67)*.43+.29*noiseHash;
+    float rockface=smoothstep(.09,.31,relief.y)*infield;
+    float lode=sin(shale*2.75)+.35*cos(shale*6.4)-.2;
+    float stone=clamp(rockface*(.75+noiseHash*.6),0.,1.);
+    #if REGION == 1
+      c*=1.+stone*(.21*floor(lode*2.5)*.5-.084);
+      c+=vec3(.19,.063,.026)*stone*smoothstep(.74,.84,lode);
+    #elif REGION == 3
+      float seam=abs(cell.x*.78-cell.y*.43+.21*sin(cell.y*2.7)+.109*cos(9.*cell.x)+.11*noiseHash+.44);
+      c*=1.+stone*(.21*floor(lode*2.5)*.5-.067);
+      c+=vec3(.5,.091,.025)*(1.-smoothstep(.011,.059,seam))*infield*(.51+.43*sin(cell.y*6.));
+    #elif REGION == 2
+      c*=1.+infield*(.18*noiseHash-.08);
+      c+=vec3(.005,.031,.007)*infield*smoothstep(.069,.17,relief.x);
+    #endif
     // Keep the central plane readable. Reserve high contrast for live actors.
     float greyscale=dot(c,vec3(.2126,.7152,.0722));
     c=mix(c,vec3(greyscale),.047*(1.-edge));
@@ -405,7 +431,7 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
   const m=new T.ShaderMaterial({uniforms:u,defines:{REGION:id},vertexShader,fragmentShader,toneMapped:false});
   const geo=terrainGeometry(T,e.stage);
   const mesh=ownMesh(i.ground,geo,markMineFloor(i,m));mesh.name='S1 '+key+' / ground';
-  if(id===2)mountUnderstory(T,i.ground,surface(e.stage),u.t,ownMesh,i.wind,i.atmosphere?.uniforms);
+  if(id===2)mountUnderstory(T,i.ground,land(e.stage),u.t,ownMesh,i.wind,i.atmosphere?.uniforms);
   const reliefTriangles=geo.index.count/3;
   const cache=new Map();
   function request(q){

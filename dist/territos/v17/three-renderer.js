@@ -79,7 +79,7 @@ globalThis.CoriumThree=(()=>{
     passage,
     modeFor:stage=>isCoast(stage)?!!heightData:!!regional&&stage>=6&&stage<=20,
     resolveRotation:(_stage,rotation)=>rotation,
-    surface:(stage=1)=>!isCoast(stage)&&regional?regional.surface(stage):({base:0,min:Math.min(...heightData),max:Math.max(...heightData),standingHeight:heightAt,height:heightAt,tileHeight:(x,y)=>heightData[Math.round(y)*8+Math.round(x)]||0,edges:[],levels:[0],divisions:12}),
+    surface:(stage=1)=>regional?regional.land(stage):({base:0,min:Math.min(...heightData),max:Math.max(...heightData),standingHeight:heightAt,height:heightAt,tileHeight:(x,y)=>heightData[Math.round(y)*8+Math.round(x)]||0,edges:[],levels:[0],divisions:12}),
     regularGrid:(plane,unproject)=>{
       const tileOutline=(x,y)=>[[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]].map(p=>plane(...p));
       return {tileOutline,segments:(x,y)=>{const p=tileOutline(x,y);return p.map((a,i)=>[a,p[(i+1)%4]])},pick:(sx,sy)=>{const q=unproject(sx,sy),x=Math.floor(q.x+.5),y=Math.floor(q.y+.5);return x>=0&&x<8&&y>=0&&y<8?{x,y}:{x:-1,y:-1}}};
@@ -355,7 +355,13 @@ globalThis.CoriumThree=(()=>{
           ${floor?`
             float dapple=sin(dot(cell,vec2(.55,.89))-climateTime*.17+.61*sin(cell.y*1.24+climateTime*.22));
             float cloud=smoothstep(-.19,.73,dapple);
+            // Windward ridges on warm dry sand, cooler damp hollows.
+            float lee=1.-smoothstep(-.096,.026,coastCell.y);
+            float sand=smoothstep(.025,.14,outgoingLight.r-outgoingLight.b);
+            float ripples=sin(25.*(cell.x+.56*cell.y)+3.7*sin(1.55*cell.y+.76*cell.x)+coastCell.y*14.);
             outgoingLight*=1.035-.155*cloud*intensityMap-.075*smoothstep(2.6,4.1,zone);
+            outgoingLight*=mix(vec3(1.),vec3(.72,.89,.97),lee*.64);
+            outgoingLight*=1.+sand*(.047*step(.59,ripples)-.035*step(.71,-ripples));
           `:`
             float wet=1.-smoothstep(-1.07,-.49,coastCell.y-.085*streak);
             float salt=step(.84,streak)*step(-.94,coastCell.y);
@@ -367,7 +373,24 @@ globalThis.CoriumThree=(()=>{
   function addNative(i){
     for(const group of raw.groups){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(group.positions,3));g.setAttribute('normal',new T.BufferAttribute(group.normals,3));g.setAttribute('uv',new T.BufferAttribute(group.uv,2));g.setIndex(new T.BufferAttribute(group.indices,1));g.computeBoundingSphere();
-      coastArtAttributes(g,group);const m=coastMaterial(group);
+      coastArtAttributes(g,group);
+      // The 96x96 painted surface and the grass / stones authored on top
+      // share the new bed. Do not mutate the stage-independent Blender buffers.
+      if(group.painted||group.name.startsWith('V021')){
+        const pos=g.getAttribute('position').clone(),surface=regional.land(i.stage);
+        for(let k=0;k<pos.count;k++){
+          const x=pos.getX(k)+3.5,y=pos.getZ(k)+3.5;
+          if(x<=0||x>=7||y<=0||y>=7)continue;
+          const h=surface.height(x,y);
+          pos.setY(k,group.painted?h/HEIGHT:pos.getY(k)+(h-heightAt(x,y))/HEIGHT);
+        }
+        g.setAttribute('position',pos);g.computeBoundingSphere();
+        if(group.painted){
+          const color=g.getAttribute('color'),grade=regional.grade(g,i.stage);
+          for(let k=0;k<color.array.length;k++)color.array[k]*=grade[k];
+        }
+      }
+      const m=coastMaterial(group);
       m.color.fromArray(i.atmosphere.profile.tint);
       if(group.painted)markMineFloor(i,m);
       if(group.painted||coastRockGroup(group.name))shadeCoast(i,m,group.painted);
@@ -431,13 +454,14 @@ globalThis.CoriumThree=(()=>{
     i.hemi.groundColor.setHex(i.groundLight.ground);
     i.atmosphere?.dispose();i.atmosphere=null;
     i.region?.dispose();i.region=null;i.water=null;
-    clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
+    clearGroup(i.ground);clearGroup(i.props);clearPlanGhosts(i);for(const row of i.actorsByUnit.values()){clearModelSelection(row);unitArt.disposeRow?.(row)}clearGroup(i.actors);i.actorsByUnit.clear();i.ships=[];i.propKey='';i.nativeTriangles=0;i.coastDecor=null;i.cover=null;i.lowDetail=null;i.coastDecorInfo=[];i.exteriorDetails=[];i.stage=e.stage;i.mineMarks=null;
     const style=e.preview?{soil:0x557079,cliff:0x304551,water:0x10232c,foam:0x354c59}:regions[clamp(Math.floor((e.stage-1)/5),0,3)];
     if(mapLighting&&((isCoast(e.stage)&&raw)||(!e.preview&&e.master)))i.atmosphere=mapLighting.lighting(T,i,e.stage,(x,y)=>height(e,x,y));
     if(isCoast(e.stage)&&raw){coastalWater(i);addNative(i);coastExterior(i)}
     else if(e.master&&!e.preview&&regional)i.region=regional.mount(T,root,i,e,style,ownMesh,markMineFloor);
     else {createWater(i,style);makeSurface(i,e,style)}
     i.weather=e.preview?null:climate.createWeather(T,i,(x,y)=>height(e,x,y));
+    if(!e.preview&&e.master&&regional)regional.mountRim(T,i.ground,e.stage,i.atmosphere.profile);
     grid(i,e);
   }
   // CORIUM v1.307: three independent authored native carrier silhouettes.
@@ -1325,12 +1349,27 @@ globalThis.CoriumThree=(()=>{
   function props(i,e,current,time){
     const list=[...(current.mines||[]).map((p,index)=>({kind:'mine',x:p[0],y:p[1],rich:index===0})),...(current.obstacles||[]).filter(p=>!e.preview||(p[0]>=1&&p[0]<=5&&p[1]>=3&&p[1]<=7)).map(p=>({kind:'rock',x:p[0],y:p[1]}))];
     for(const r of current.environment?.rocks||[])if(!list.some(p=>p.x===r.x&&p.y===r.y))list.push({kind:'rock',x:r.x,y:r.y});
-    const key=JSON.stringify(list);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
+    const key=JSON.stringify([list,current.mineFaces]);if(key!==i.propKey){clearGroup(i.props);i.propKey=key;
       if(isCoast(e.stage)&&coastPlan)coastScatter(i,e,current);
+      const details=regional&&e.master&&!e.preview;
+      const ground=(x,y)=>height(e,x,y);
+      if(i.lowDetail){freeObject(i.lowDetail);i.lowDetail=null;i.cover=null}
+      if(details){
+        i.lowDetail=new T.Group();i.ground.add(i.lowDetail);
+        i.cover=regional.scatter(T,i.lowDetail,e.stage,ground,current);
+      }
       for(const p of list){const g=new T.Group();i.props.add(g);g.position.copy(pos(e,p.x,p.y));g.name=p.kind+':'+p.x+','+p.y;
-        if(p.kind==='mine'){mineModel(g,e,p);continue}
-        if(isCoast(e.stage)&&coastPlan){coastProp(g,e,p);continue}
-        if(i.region){coastContact(g,e,p,.63);regional.obstacle(T,g,e.stage,p,artRand,ownMesh);continue}
+        if(p.kind==='mine'){
+          mineModel(g,e,p);
+          if(details)regional.dressMine(T,g,e,p,ground);
+          continue;
+        }
+        if(isCoast(e.stage)&&coastPlan||i.region){
+          if(i.region){coastContact(g,e,p,.63);regional.obstacle(T,g,e.stage,p,artRand,ownMesh)}
+          else coastProp(g,e,p);
+          if(details)regional.dressObstacle(T,g,e,p,ground);
+          continue;
+        }
         for(let n=0;n<3;n++){const a=n*2.4;part(g,rock(),mat(regions[clamp(Math.floor((e.stage-1)/5),0,3)]?.cliff||0x61717d),Math.cos(a)*.16,.17,Math.sin(a)*.14,.30,.34,.28)}
       }
     }
@@ -1624,15 +1663,37 @@ globalThis.CoriumThree=(()=>{
     if(!pass){
       const material=new T.ShaderMaterial({
         depthTest:false,depthWrite:false,toneMapped:false,transparent:true,
-        uniforms:{art:{value:null},mixAmount:{value:0}},
+        uniforms:{art:{value:null},mixAmount:{value:0},focus:{value:new T.Vector4()},az:{value:new T.Vector2()}},
         vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`uniform sampler2D art;
           uniform float mixAmount;
+          uniform vec4 focus;
+          uniform vec2 az;
+          vec3 tapArt(ivec2 p,ivec2 limit){
+            return texelFetch(art,clamp(p,ivec2(0),limit),0).rgb;
+          }
           void main(){
             // Nearest sample per 2x2 block, mixed over the original artwork.
             ivec2 p=ivec2(gl_FragCoord.xy)/2*2;
             vec3 tile=texelFetch(art,p,0).rgb;
-            gl_FragColor=vec4(tile,mixAmount);
+            // Camera-relative focal falloff on the scenery, never the 8x8
+            // field. Preserve the exact actor pass, tactical ink and depth.
+            vec2 uv=(gl_FragCoord.xy-focus.xy)*vec2(1./42.,-1./23.)*focus.z;
+            vec2 world=.5*vec2(dot(uv,az),dot(uv,vec2(-az.y,az.x)));
+            float r=max(abs(world.x),abs(world.y));
+            float outer=smoothstep(4.22,6.6,r);
+            float softness=outer*(.52+.48*smoothstep(.8,6.4,abs(uv.y)));
+            float alpha=mixAmount;
+            if(softness>.005 && focus.w>0.){
+              ivec2 limit=textureSize(art,0)-1;
+              int k=int(1.+focus.w*softness*2.);
+              ivec2 a=ivec2(k,0),b=ivec2(0,k);
+              vec3 diffuse=(tapArt(p+a,limit)+tapArt(p-a,limit)+tapArt(p+b,limit)+tapArt(p-b,limit))*.25;
+              tile=mix(tile,diffuse,.77*softness);
+              alpha=mix(alpha,.9,softness);
+            }
+            tile*=1.-.26*outer;
+            gl_FragColor=vec4(tile,alpha);
           }`
       });
       const scene=new T.Scene(),quad=new T.Mesh(pp.quad.geometry,material);
@@ -1644,6 +1705,11 @@ globalThis.CoriumThree=(()=>{
       pass.material.uniforms.art.value=pass.texture=new T.FramebufferTexture(w,h);
     }
     // A 2x2 block covers more of the world on lower-density displays.
+    const pivot=i.e.plane(3.5,3.5),yaw=(i.e.rotation||0)*Math.PI/2;
+    const c=Math.cos(yaw),s=Math.sin(yaw),density=i.ratio;
+    pass.material.uniforms.az.value.set(c+s,c-s);
+    pass.material.uniforms.focus.value.set(pivot.x*density,h-pivot.y*density,1/(i.e.scale*density),
+      globalThis.CORIUM_VIEW?.quality==='low'?0:density);
     pass.material.uniforms.mixAmount.value=.16*Math.min(2,i.ratio);
     i.renderer.copyFramebufferToTexture(pass.texture);
     i.renderer.render(pass.scene,pp.camera);
@@ -2053,6 +2119,7 @@ globalThis.CoriumThree=(()=>{
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       i.weather?.step(e,current,time,low,showcase);
       i.atmosphere?.step(e,current,time,low);
+      i.cover?.step(current,time,e.reduced,low,i.actorsByUnit);
       i.e=e;i.current=current;
       for(const [u,row] of i.actorsByUnit){
         if(row.g.visible)stylizeFieldActor(row.g);

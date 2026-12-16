@@ -33,7 +33,7 @@ export const profiles=Object.freeze(rows.map(([name,tint,key,sky,fog,haze,streng
 // A single indexed batch for raking shadows. Each end of the ellipse follows
 // the actual relief. Airborne actors, hidden orders and ghosts never cast one.
 function contactBatch(T,i,height,p){
-  const capacity=64,sides=10,points=capacity*(sides+1);
+  const capacity=144,sides=12,points=capacity*(sides+1);
   const xyz=new Float32Array(points*3),fade=new Float32Array(points),index=[];
   for(let n=0;n<capacity;n++){
     const j=n*(sides+1);
@@ -61,16 +61,40 @@ function contactBatch(T,i,height,p){
     point(0,0,0);fade[at]=k;
     for(let m=0;m<sides;m++)point(m+1,disk[m][0],disk[m][1]);
   }
+  // A second, tapered cast anchors miniatures. Project each station onto
+  // the relief so a shadow can run up a bank without bridging a depression.
+  // All silhouettes reuse the existing dynamic contact batch.
+  function cast(x,z,r,length,weight){
+    const distance=length*(.37+.74*p.reach);
+    for(let band=0;band<3&&count<capacity;band++){
+      const head=band===2,offset=distance*(head?.86:band?.48:.15);
+      const half=distance*(head?.25:band?.38:.28),width=r*(head?.61:band?1:.69);
+      const at=count++*(sides+1);
+      for(let j=-1;j<sides;j++){
+        const u=offset+(j<0?0:disk[j][0]*half),v=j<0?0:disk[j][1]*width;
+        const X=x+u*.6+v*.8,Z=z-u*.8+v*.6;
+        pos.setXYZ(at+1+j,X,height(X+3.5,Z+3.5)+.019,Z);
+      }
+      fade[at]=weight*(head?.77:1);
+    }
+  }
   function step(low){
     count=0;
     for(const [u,{g}] of i.actorsByUnit){
       if(!g.visible||u.hidden||u.live===false||(!u.id&&(!u.hp||low))||g.userData.dropHeight>.08)continue;
-      add(g.position.x,g.position.z,u.id?.29:.14,u.id?.27:.21);
+      const x=g.position.x,z=g.position.z;
+      add(x,z,u.id?.34:.16,u.id?.46:.3);
+      if(!low&&u.id)cast(x,z,.24,.77,.31);
     }
     for(const g of i.props.children){
       if(!g.visible)continue;
       if(g.position.y>height(g.position.x+3.5,g.position.z+3.5)+.14)continue;
-      add(g.position.x,g.position.z,g.name.startsWith('mine:')?.48:.39,.26);
+      const rock=g.userData.rock?.body;
+      if(rock?.position.y>.08)continue;
+      const x=g.position.x,z=g.position.z,tier=g.userData.mineTier;
+      const r=tier==='small'?.26:tier==='large'?.46:.4;
+      add(x,z,r,.35);
+      if(!low)cast(x,z,r*.88,tier==='small'?.45:tier==='large'?.94:.72*(rock?.scale.y??1),.29);
     }
     mesh.visible=count>0;geo.setDrawRange(0,count*sides*3);
     pos.needsUpdate=alpha.needsUpdate=true;
