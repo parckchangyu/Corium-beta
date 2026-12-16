@@ -58,8 +58,8 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.501',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
-  const NS='corium:beta:v2:', AUTH=NS+'auth';
+  const build='1.502',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
   let signupSession=null;
@@ -213,6 +213,10 @@
           ...(create?{agreement:terms}:{})});
         form.elements.password.value='';remember(t);
         signupSession=create?auth.session:null;
+        // Retain the question across a reload of this signup session only.
+        // A full store should still allow the in-memory offer to appear.
+        if(signupSession)try{localStorage.setItem(PENDING_OFFER,signupSession)}catch{}
+        else localStorage.removeItem(PENDING_OFFER);
         await loadAccount();
       }catch(err){notice(errorText(err))}finally{busy(form,false)}
     };
@@ -290,9 +294,12 @@
     if(dirty){lastSave='';sync()}
     // Only an explicit signup offers training. Returning accounts, consent
     // renewals and initial zero-revision imports from ordinary login do not.
-    if(signupSession&&signupSession===auth?.session){
-      signupSession=null;
-      globalThis.TrainingProfile?.offer();
+    const session=auth?.session;
+    if(session&&(signupSession===session||localStorage.getItem(PENDING_OFFER)===session)){
+      globalThis.TrainingProfile?.offer(()=>{
+        if(signupSession===session)signupSession=null;
+        if(localStorage.getItem(PENDING_OFFER)===session)localStorage.removeItem(PENDING_OFFER);
+      });
     }
   }
   function currentAccount(owner,session){
@@ -750,7 +757,7 @@ const TrainingProgress=(()=>{
   function get(){
     const book=read();
     for(const patch of pending.get(profileData)||[])TrainingLedger.advance(book,patch);
-    return {completed:book.completed,cursor:book.cursor,claimed:book.claimed};
+    return {completed:book.completed,cursor:book.cursor,checkpoints:book.checkpoints,claimed:book.claimed};
   }
   async function edit(action){
     const name=activeProfile,owner=profileData,epoch=owner?.rewardBook.epoch;
@@ -840,7 +847,7 @@ globalThis.TrainingProfile=(()=>{
     document.body.append(dialog);dialog.showModal();
     return current;
   }
-  function offer(){
+  function offer(onChosen){
     if(active()||!activeProfile||!profileData)return;
     const {dialog}=panel('튜토리얼 선택',
       '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
@@ -856,6 +863,7 @@ globalThis.TrainingProfile=(()=>{
         dialog.querySelector('p').textContent='선택을 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요';
         return;
       }
+      onChosen?.();
       close();
       if(start)showMenu('training');
     }
@@ -1022,7 +1030,7 @@ globalThis.TrainingProfile=(()=>{
   }
   function findMine(indices,title,text){
     return {
-      title,text,left:indices.includes(1),
+      title,text,left:indices.includes(1),checkpoint:true,restore:start,
       enter(){hidePanels();inspected=false},
       tiles:()=>indices.map(i=>{
         const [x,y]=state.mines[i];
@@ -1042,27 +1050,30 @@ globalThis.TrainingProfile=(()=>{
     findMine([0],'가운데 1번 광산을 누르세요','보랏빛 결정이 코리움이에요\n전장 가운데에 가장 큰 광산이 있어요'),
     findMine([1,2],'작은 광산도 찾아보세요','2번과 3번은 소형 광산이에요\n둘 중 한 곳을 눌러 보세요'),
     {title:'전장은 가로 8칸, 세로 8칸이에요',text:'바닥의 선을 따라 한 칸씩 세어 보세요\n병력이 움직일 거리도 이 칸으로 재요',next:'시점 돌리기'},
-    {title:'다른 각도에서 볼까요?',focus:'#stage',
+    {checkpoint:true,restore:start,title:'다른 각도에서 볼까요?',focus:'#stage',
       text:'전장에 두 손가락을 대고 비튼 뒤 떼세요\n아래 회전 버튼을 눌러도 돼요',
       enter(){initialOrbit=cam.orbit||0},
       done:()=>Math.abs((cam.orbit||0)-initialOrbit)>.12&&!globalThis.CoriumFieldBusy?.(),
       choices:[['90° 회전',()=>{cam.orbit=(initialOrbit+1)%4}]]},
-    {title:'코리움 3,500을 먼저 모으세요',text:'지금 가진 코리움이 3,500에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요',
+    {checkpoint:true,restore:start,title:'코리움 3,500을 먼저 모으세요',text:'지금 가진 코리움이 3,500에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요',
       enter:()=>hidePanels(),focus:ore,next:'다른 승리 방법'},
     {title:'적 캐리어를 격침해도 이겨요',text:'적 캐리어의 내구도 800을 모두 깎으면 승리해요\n우리 캐리어가 먼저 파괴되면 패배해요',
       focus:'#score1 .hullRead,#score0 .hullRead'}
   ];
 
+  function sendTeam(){
+    start();leader=activeTroops(0).find(t=>t.foreman);balance=state.corium[0];
+  }
   const mining=[
     {checkpoint:true,title:'트루퍼가 출발을 기다려요',
       text:'처음에는 대장 1기와 일반 트루퍼 2기가 있어요\n이들이 알아서 코리움을 캐고 운반해요',
-      enter(){start();leader=activeTroops(0).find(t=>t.foreman);balance=state.corium[0]},
+      enter:sendTeam,
       tiles:()=>[{x:leader.x,y:leader.y,label:'대장'}],next:'채굴 칸 보기'},
     {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),
       text:'바닥에 광산 번호가 적힌 곳이 채굴 칸이에요\n대형 광산에서는 한 기가 한 번에 코리움 20을 실어요',next:'소형 광산 보기'},
     {title:'2번과 3번은 한 칸씩이에요',tiles:faces([1,2]),
       text:'소형 광산에서는 한 기가 한 번에 10을 실어요\n지금은 아군 기지에서 3번 광산이 가장 가까워요',next:'대장 따라가기'},
-    {title:'3번 광산으로 이동 중이에요',text:'가까운 소형 광산으로 가는 경로가 이미 켜져 있어요\n트루퍼가 채굴 칸에 도착하는 걸 지켜보세요',
+    {checkpoint:true,restore:sendTeam,title:'3번 광산으로 이동 중이에요',text:'가까운 소형 광산으로 가는 경로가 이미 켜져 있어요\n트루퍼가 채굴 칸에 도착하는 걸 지켜보세요',
       play:true,done:()=>leader.mode==='mining'},
     {title:'대장이 채굴을 시작했어요',text:'조금만 기다려 보세요\n코리움을 다 캐면 짐을 싣고 스스로 돌아와요',
       play:true,done:()=>leader.mode==='back'&&leader.carry>0},
@@ -1071,7 +1082,12 @@ globalThis.TrainingProfile=(()=>{
     {title:'이제 캐리어로 돌아가요',text:'아군 보유량은 그대로 300이에요\n대장이 짐을 내려놓을 때 숫자가 어떻게 바뀌는지 보세요',
       focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
     {title:'첫 입고로 310이 됐어요',text:'대장이 가져온 10이 보유량에 더해졌어요\n다른 두 기도 돌아오는 대로 한 번씩 입고해요',focus:ore,next:'채굴 경로 바꾸기'},
-    carrier(0,'아군 캐리어를 누르세요','이제 가운데 대형 광산에도 트루퍼를 보내 볼게요'),
+    {...carrier(0,'아군 캐리어를 누르세요','이제 가운데 대형 광산에도 트루퍼를 보내 볼게요'),
+      checkpoint:true,restore(){
+        sendTeam();
+        // Recreate the first delivery with the same fixed-step mining clock.
+        for(let i=0;i<1200&&leader.unloadedAt==null;i++)tick(BATTLE_STEP);
+      }},
     {title:'1번 경로를 켜세요',text:'운용 탭에서 광산 번호 1을 누르세요\n기존 3번 경로도 함께 유지돼요',
       focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
     {title:'두 광산으로 나뉘었어요',text:'번호 아래를 보세요\n1번에 1기, 3번에 2기가 배정됐어요\n이제 1번을 한 번 더 눌러 경로를 끄세요',
@@ -1122,23 +1138,32 @@ globalThis.TrainingProfile=(()=>{
     tap('마테오 레온을 눌러 보세요','잠깐 누르면 토큰을 크게 볼 수 있어요\n아직 코리움은 들지 않아요',token,()=>overlay.classList.contains('open')),
     tap('토큰을 뒤집어 보세요','앞면의 초상과 이름을 확인했으면 뒤집기를 눌러 보세요','#flipToken',()=>!!pick('#recruitOverlay .tokenReverse')),
     tap('능력치를 확인하세요','이동력과 사거리를 확인한 뒤 오른쪽 위의 ×를 누르세요','#inspectClose',()=>!overlay.classList.contains('open')),
-    {title:'출격 비용은 200이에요',text:'코리움 300에서 200을 쓰면 얼마가 남을까요?',
+    {checkpoint:true,restore(){h.start({deck:roster});showDrawer()},title:'출격 비용은 200이에요',text:'코리움 300에서 200을 쓰면 얼마가 남을까요?',
       choices:[['100',()=>true],['200',()=>{h.note('출격 비용 200을 빼 보세요');return false}]]},
     {title:'토큰을 끌어서 놓으세요',text:'마테오 레온의 토큰을 누른 채 전장의 출격 칸으로 옮긴 뒤 손을 떼세요',focus:token,
       berth:t=>!dist(t,home),tiles:[{...home,label:'출격'}],done:()=>state.captains.some(u=>u.id==='U10'&&u.live)},
     {title:'첫 출격 성공',text:()=>`코리움 ${state.corium[0]}이 남았어요\n왼쪽 초상에서 명령을 내렸는지도 확인할 수 있어요`,focus:slot+',#score0'}
   ];
+  function movementSetup(){
+    setup(home,{x:4,y:0});planMove(b,target);lock();
+  }
   const movements=[
     {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 40초 동안 명령을 정해요\n설명을 읽는 동안 훈련 시계는 멈춰 있어요',focus:'#phaseLabel',
-      enter(){setup(home,{x:4,y:0});planMove(b,target);lock()}},
-    tap('마테오 레온을 선택하세요','왼쪽 아군 초상을 누르세요\n전장에서 직접 눌러도 같은 창이 열려요',slot,()=>selection===a),
+      enter:movementSetup},
+    {title:'마테오 레온을 선택하세요',text:'왼쪽 아군 초상이나 전장의 마테오 레온을 누르세요',
+      focus:slot,allowStage:true,tiles:[home],done(){
+        // A drag to the carrier is a valid withdrawal in the live engine.
+        if(!a.live){h.goto(0);h.note('철수한 마테오를 다시 출격시켰어요');return false}
+        return selection===a;
+      }},
     mode('move','이동을 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
     move({x:4,y:6},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
     {title:'①은 첫 번째 명령이에요',text:'아직 출발하지 않았어요\n반투명한 잔상은 도착할 위치예요',focus:'[data-mode="move"]'},
     {title:'잔상을 눌러 보세요',text:'도착할 칸의 잔상에서도 명령을 수정할 수 있어요',enter:hidePanels,
       tiles:()=>[{x:4,y:6,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
     tap('이동을 다시 누르세요','①이 붙은 명령을 다시 누르면 예약이 취소돼요','[data-mode="move"]',()=>!a.route.length),
-    mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),
+    {...mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),checkpoint:true,
+      restore(){movementSetup();showCaptain(a)}},
     move(front,'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
     ready(),
     {title:'이제 액션이에요',text:'양쪽 명령이 동시에 실행돼요\n앞쪽에서 적도 다가오고 있어요',play:true,
@@ -1153,7 +1178,7 @@ globalThis.TrainingProfile=(()=>{
     mode('attack','공격을 누르세요','공격할 수 있는 칸이 표시돼요'),
     fire('통뼈가 있는 칸을 누르세요','명령은 지정한 칸을 기준으로 판정해요'),
     ready(),
-    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,done:()=>b.curhp<b.hp},
+    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,hold:true,done:()=>b.curhp<b.hp},
     {title:'타격 · 100%',text:()=>`적군 초상 옆에 타격이 떴어요\n공속 ${displayAttackSpeed(a.spd)}를 반올림한 ${attackCount(a)}회로 피해를 나눠 줘요`,focus:other},
     {checkpoint:true,title:'이동 뒤 공격해 볼까요?',text:'한 번에 여러 명령을 예약할 수 있어요\n먼저 이동을 누르세요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
     move(flank,'옆 칸으로 이동하세요','도착한 위치에서 다음 공격의 사거리를 계산해요'),
@@ -1161,7 +1186,7 @@ globalThis.TrainingProfile=(()=>{
     fire('두 번째 명령을 지정하세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'① 이동　② 공격',text:'이동한 뒤 사거리가 닿으면 공격해요\n준비되면 두 명령을 실행해 볼게요',focus:'[data-mode="move"],[data-mode="attack"]'},
     ready(),
-    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',play:true,done:()=>b.curhp<b.hp},
+    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',play:true,hold:true,done:()=>b.curhp<b.hp},
     {checkpoint:true,title:'이번엔 공격부터',text:'같은 상황에서 공격을 먼저 예약해 보세요',enter:contact,focus:'[data-mode="attack"]',done:()=>a.mode==='attack'},
     fire('지금 위치에서 공격하세요','출발하기 전의 사거리가 기준이에요'),
     mode('move','이동을 누르세요','공격을 마친 뒤 이동할 칸을 정할게요'),
@@ -1179,7 +1204,7 @@ globalThis.TrainingProfile=(()=>{
     tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
     tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
     {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
-    {title:'액티브 스킬은 언제 쓸까요?',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
+    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬은 언제 쓸까요?',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
       enter:()=>showCaptain(a),focus:'[data-skills="C03"]'},
     tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
     {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
@@ -1208,17 +1233,22 @@ globalThis.TrainingProfile=(()=>{
     return !!a.order?.followWindow;
   }
   function remember(){injury=b.curhp;shots=a.order.remaining}
-  function resumed(){return b.curhp<injury&&a.order?.remaining<shots&&BattleRead.get(a)?.kind==='relock'}
+  function resumed(){
+    // The final volley clears a.order as the next command phase begins.
+    // Read the original order retained by the pursuit cue for that same hit.
+    const cue=BattleRead.get(a);
+    return cue?.kind==='relock'&&cue.target===b&&b.curhp<injury&&cue.order.remaining<shots;
+  }
   const evade=[
     {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
     skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
     choose({x:4,y:6},'회피','한 칸 물러나세요','적의 사거리는 1이에요\n뒤로 물러나면 두 칸이 돼요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
-    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,done:()=>state.time>.65},
-    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,done:slip},
+    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,done:()=>state.time>.65},
+    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,done:slip},
     {title:'공격이 멈췄어요',text:()=>`회피 −0이 한 번 뜨고 ${a.order.remaining}회가 남았어요\n이때 이동 스킬로 적의 상하좌우에 붙으면 남은 공격을 이어 갈 수 있어요`,enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
     dash('적 바로 앞으로 돌진하세요','표시된 빈칸으로 들어가세요\n장애물이 사이를 막으면 추격할 수 없어요'),
-    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,done:resumed},
+    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,done:resumed},
     {title:'추격 성공',text:()=>`추격으로 피해를 줬어요\n남은 공격은 ${a.order?.remaining||0}회예요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요`,focus:other}
   ];
   const timed=[
@@ -1264,7 +1294,7 @@ globalThis.TacticsTraining=function(h){
     if(planAttack(hero,p))finishTargeting(hero);
   });
   const reserved=()=>hero.order?.kind==='attack';
-  const play=(title,text,done)=>({title,text,play:true,
+  const play=(title,text,done)=>({title,text,play:true,hold:true,
     enter(){hidePanels();if(state.phase==='command')phaseAction()},done});
   const watch=(seconds=1)=>play('공격 판정을 살펴보세요','적의 위치와 피해 표시를 확인하세요',
     ()=>state.time>=seconds||state.phase!=='action');
@@ -1460,7 +1490,7 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',{x:3,y:2});showCaptain(hero)}},
     moveTo(dock,'적 정박지에 진입하세요','적 캐리어가 정박한 네 칸 중 표시한 칸을 누르세요'),
     mode('attack','공격을 누르세요','이동 후에 적 기지에서 선체를 공격하도록 예약해요'),
-    {title:'적 캐리어를 지정하세요',text:'공격 전에 적 캐리어가 떠나거나 아군이 정박지를 벗어나면 불발이에요',
+    {title:'적 캐리어를 지정하세요',text:'타격 전에 적 캐리어가 떠나거나 마테오가 적 기지를 벗어나면 공격이 끝나요',
       tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
     ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
@@ -1666,10 +1696,10 @@ globalThis.TrainingMock=(()=>{
     const teams=FactionRegistry.active(),drafts=new Map(teams.map(team=>[team.id,[]]));
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
     visit={root,teams,drafts,team:drafts.has(prefFaction)?prefFaction:teams[0].id,
-      abort,field:$('fieldName').textContent,lobby:$('lobbyBtn').textContent,won:false};
+      abort,field:$('fieldName').textContent,lobby:$('lobbyBtn').textContent,winSave:null};
     $('main').classList.add('hide');
     $('app').append(root);
-    root.addEventListener('click',click);
+    root.addEventListener('click',click,{signal:abort.signal});
     $('lobbyBtn').addEventListener('click',exitBattle,options);
     window.addEventListener('keydown',onKey,options);
     setup();
@@ -1770,7 +1800,9 @@ globalThis.TrainingMock=(()=>{
   function report(){
     if(!visit||state?.matchMode!=='training-mock'||state.winner===null)return;
     const {root}=visit,{sides:[us,them],win,tie,reason}=battleSummary(state);
-    visit.won||=win;
+    // Persist the first victory while the report is on screen. Replays keep
+    // this same write, including when the next battle is lost or abandoned.
+    if(win&&!visit.winSave)visit.winSave=globalThis.Training.recordWin().catch(()=>false);
     const units=state.captains.filter(u=>!u.side);
     const sum=key=>units.reduce((n,u)=>n+(u[key]||0),0);
     const alive=units.filter(u=>u.live).length,chains=sum('trainingChains'),casts=sum('trainingCasts');
@@ -1798,7 +1830,7 @@ globalThis.TrainingMock=(()=>{
     root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>
       <p>${reason} · ${state.round}라운드<span>${win?'모의 작전을 완수했어요':'다음 모의전에서 새로운 작전을 시도해 보세요'}</span></p>
       <button type="button" data-mock-retry>다시 편성</button>
-      <button type="button" class="primary" data-mock-leave>${visit.won?'훈련 완료':'훈련 목록'}</button></header>
+      <button type="button" class="primary" data-mock-leave>${win?'훈련 완료':'훈련 목록'}</button></header>
       <div class="mockReview"><section aria-label="최종 결과">${sidesSummary(us,them)}</section>
       <ul tabindex="0" aria-label="지휘 평가">${rows.join('')}</ul></div>`;
     root.hidden=false;
@@ -1833,10 +1865,13 @@ globalThis.TrainingMock=(()=>{
     $('fieldName').textContent=visit.field;$('lobbyBtn').textContent=visit.lobby;
     FieldMusic.update();
   }
-  function finish(){
-    const {root,abort,won}=visit;
-    abort.abort();clearBattle();root.remove();visit=null;
-    globalThis.Training.finishMock(won);
+  async function finish(){
+    const {root,abort,winSave}=visit;
+    abort.abort();
+    root.inert=true;
+    const retry=winSave&&!(await winSave);
+    clearBattle();root.remove();visit=null;
+    globalThis.Training.finishMock(!!retry);
   }
   return {start,report};
 })();
@@ -1870,7 +1905,7 @@ globalThis.Training=(()=>{
   const active=()=>!!session||mock;
   function hub(){
     if(owner!==profileData){selected=null;owner=profileData}
-    const {completed,cursor,claimed}=profile(),next=upcoming();
+    const {completed,cursor,claimed,checkpoints}=profile(),next=upcoming();
     selected??=next.slice(0,2);
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const crate=globalThis.SupplyReveal.preview('mixed');
@@ -1883,7 +1918,7 @@ globalThis.Training=(()=>{
       <small>${t.key}</small><b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
       <article><small>훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
-        const past=completed.includes(id),resume=cursor?.id===id;
+        const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
         return `<button type="button" data-lesson="${id}" class="${id===next&&!complete?'recommended':''}">
         ${topic.items.length>1?`<span>${id.slice(2)}　${title}</span>`:''}
         <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
@@ -1903,6 +1938,9 @@ globalThis.Training=(()=>{
   }
   async function collect(button){
     if(claiming||profile().claimed)return;
+    if(supplyPending||globalThis.SupplyReveal?.busy){
+      toast('보급 결과를 확인한 뒤 수령하세요');return;
+    }
     claiming=true;button.disabled=true;
     try{
       const results=await TrainingProfile.claim();
@@ -1943,13 +1981,17 @@ globalThis.Training=(()=>{
   function leave(){
     if(!session)return;
     const {root,abort,previous}=session;
-    abort.abort();root.remove();unfocus();cleanField();
+    clearPointer();abort.abort();root.remove();unfocus();cleanField();
     $('fieldName').textContent=previous;delete app.dataset.training;session=null;
     showMenu('training');FieldMusic.update();
   }
   function record(id){
     const {cursor}=profile();
     return TrainingProfile.save({completed:[id],...(!cursor||cursor.id===id?{cursor:null}:{})});
+  }
+  async function recordWin(){
+    if(!mock||state?.matchMode!=='training-mock'||state.winner!==0)return false;
+    return profile().completed.includes('11')||await record('11');
   }
   async function finishMock(won){
     mock=false;
@@ -1960,7 +2002,7 @@ globalThis.Training=(()=>{
   function start(id,timed=false,restart=false){
     if(!ids.includes(id)||active()||claiming||state?.winner===null)return;
     selected=id.slice(0,2);
-    const {cursor,completed}=profile(),replay=completed.includes(id);
+    const {cursor,completed,checkpoints}=profile(),replay=completed.includes(id);
     if(id==='11'){
       mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
       TrainingMock.start();return;
@@ -1971,15 +2013,20 @@ globalThis.Training=(()=>{
     const steps=factory(h)[id],root=document.createElement('section');
     root.id='training';root.setAttribute('aria-label','훈련 '+id);
     root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　훈련 목록</button><button type="button" data-reset>다시 시작</button></div>
-      <div class="trainMarks"></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
+      <div class="trainMarks"></div><div class="trainPointer" role="status" hidden></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
     session={root,id,steps,replay,timed,abort,previous:$('fieldName').textContent,
-      coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks')};
+      coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     document.body.append(root);app.dataset.training=id;
     for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
     window.addEventListener('keydown',escape,options);
     root.addEventListener('click',click,{signal:abort.signal});
-    const index=!restart&&!replay&&cursor?.id===id&&steps[cursor.step]?.checkpoint?cursor.step:0;
+    // Check immediately after the button's own handler, before a second click
+    // can spend supplies in the same frame.
+    window.addEventListener('click',settleControl,{signal:abort.signal});
+    const saved=checkpoints?.[id]??(cursor?.id===id?cursor.step:0);
+    const index=!restart&&!replay&&steps[saved]?.checkpoint?saved:0;
+    if(index)steps[index].restore?.();
     go(index);
     const run=()=>{
       if(abort.signal.aborted)return;
@@ -1992,13 +2039,75 @@ globalThis.Training=(()=>{
     const el=session?.coach.querySelector('.trainNote');
     if(el)el.textContent=message;
   }
+  function settleControl(e){
+    const s=session;
+    if(!s||s.root.contains(e.target)||s.current.play||s.hold)return;
+    const item=s.current;
+    check();
+    if(session===s&&item===s.current&&e.target===c&&item.done&&(item.allowStage||s.focus==='#stage'))pointHere();
+  }
+  function clearPointer(){
+    const s=session;
+    clearTimeout(s.tipTimer);
+    s.marks.classList.remove('pointChoices');
+    s.tip.hidden=true;s.tip.textContent='';
+  }
+  // This lives outside the coach. Point at the current control even when
+  // the HUD is rebuilt or the viewport changes while the hint is visible.
+  function pointHere(){
+    const s=session;
+    if(s.current.play||s.hold)return;
+    clearPointer();
+    const drag=s.focus.includes('data-deploy')&&s.tiles.length;
+    const tileCount=s.marks.querySelectorAll('button').length;
+    const group=tileCount>1;
+    s.marks.classList.toggle('pointChoices',group);
+    const rotate=s.focus==='#stage'&&s.coach.querySelector('[data-answer]')&&!s.tiles.length;
+    const destination=s.focus==='#stage'&&s.tiles.length&&!tileCount;
+    s.tip.textContent=drag||destination?'여기서 끌어 주세요':
+      group?'한 칸을 고르세요':rotate?'회전하려면 누르세요':'여기를 누르세요';
+    s.tip.hidden=false;
+    placePointer();
+    s.tipTimer=setTimeout(()=>{if(session===s)clearPointer()},2400);
+  }
+  function placePointer(){
+    const s=session,tip=s.tip;
+    if(tip.hidden)return;
+    const anchors=[...s.marks.querySelectorAll('button.trainMark')];
+    if(!anchors.length){
+      const focus=s.focus&&s.focus!=='#stage'?document.querySelector(s.focus):null;
+      const target=focus||s.marks.firstElementChild||s.coach.querySelector('select,[data-answer]');
+      if(!target||target===c){tip.hidden=true;return}
+      anchors.push(target);
+    }
+    // Give every answer equal emphasis in prediction exercises.
+    const boxes=anchors.map(n=>n.getBoundingClientRect());
+    if(!boxes[0].width||!boxes[0].height){clearPointer();return}
+    const x=(Math.min(...boxes.map(b=>b.left))+Math.max(...boxes.map(b=>b.right)))/2;
+    const y=Math.min(...boxes.map(b=>b.top)),bottom=Math.max(...boxes.map(b=>b.bottom));
+    const gap=anchors[0].classList.contains('trainMark')?24:8;
+    const w=tip.offsetWidth,h=tip.offsetHeight;
+    const left=Math.min(innerWidth-w-6,Math.max(6,x-w/2));
+    const below=y<gap+h+4;
+    const top=below?bottom+gap:y-gap-h;
+    tip.classList.toggle('below',below);
+    tip.style.left=left+'px';tip.style.top=top+'px';
+    tip.style.setProperty('--arrow',Math.min(w-6,Math.max(6,x-left))+'px');
+  }
   function guard(e){
     const s=session;
-    if(!s||s.root.contains(e.target)||LandscapeGate.blocked())return;
+    if(!s||LandscapeGate.blocked())return;
+    if(s.root.contains(e.target)){
+      if(e.type==='pointerdown'&&s.current.done&&!e.target.closest('button,select,option'))pointHere();
+      return;
+    }
     if(e.target.closest('#inspectClose')&&s.focus!=='#flipToken')return;
-    if(s.current.free||s.current.done&&s.focus&&e.target.closest(s.focus))return;
+    if(s.current.free||s.current.done&&!s.hold&&(s.focus&&e.target.closest(s.focus)||s.current.allowStage&&e.target===c)){
+      if(!s.tip.hidden)clearPointer();
+      return;
+    }
     e.stopImmediatePropagation();e.preventDefault();
-    if(e.type==='pointerdown'&&s.current.done)note('표시된 곳을 확인해 보세요');
+    if(e.type==='pointerdown'&&s.current.done)pointHere();
   }
   function escape(e){
     if(e.key!=='Escape'||LandscapeGate.blocked())return;
@@ -2009,6 +2118,7 @@ globalThis.Training=(()=>{
     if(!b||!b.isConnected||LandscapeGate.blocked())return;
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
+    if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
     if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null)return s.tiles[b.dataset.tile].click();
     if(b.hasAttribute('data-continue')){leave();start(upcoming());return}
@@ -2021,11 +2131,23 @@ globalThis.Training=(()=>{
   function go(index){
     const s=session;
     if(!s)return;
-    unfocus();s.index=index;s.root.dataset.step=index;
+    clearPointer();unfocus();s.hold=false;s.index=index;s.root.dataset.step=index;
     const end=index>=s.steps.length;
     let item=s.steps[index];
-    if(end){
-      if(!s.replay)record(s.id);
+    const saving=end&&!s.replay&&!s.saved;
+    if(saving){
+      item={wide:true,title:'훈련 기록 저장 중'};
+      const owner=profileData;
+      record(s.id).catch(()=>false).then(ok=>{
+        if(session!==s||s.current!==item){
+          if(!active()&&owner===profileData&&menu==='training')renderMenu();
+          return;
+        }
+        if(ok){s.saved=true;go(index);return}
+        s.coach.querySelector('h3').textContent='훈련 기록을 저장하지 못했어요';
+        s.coach.insertAdjacentHTML('beforeend','<footer><button type="button" data-save-retry>다시 저장</button></footer>');
+      });
+    }else if(end){
       const complete=profile().completed.length===ids.length;
       selected=upcoming().slice(0,2);
       item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
@@ -2043,8 +2165,9 @@ globalThis.Training=(()=>{
         <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
     }).join('');
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
-    const buttons=end?`<button data-exit>훈련 목록</button>${profile().completed.length===ids.length?'':'<button data-continue>다음 훈련　›</button>'}`:
+    const buttons=saving?'':end?`<button data-exit>훈련 목록</button>${profile().completed.length===ids.length?'':'<button data-continue>다음 훈련　›</button>'}`:
       item.choices?item.choices.map(([name],i)=>`<button data-answer="${i}">${name}</button>`).join(''):
+      item.hold?'<button type="button" data-wait disabled>다음　›</button>':
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     s.coach.innerHTML=`<small>훈련　${s.id}　 /　 ${Math.min(index+1,s.steps.length)} · ${s.steps.length}</small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
@@ -2056,11 +2179,18 @@ globalThis.Training=(()=>{
     const s=session;
     if(!s||!state||state.pause||LandscapeGate.blocked())return;
     const item=s.current;
-    if(item.done?.()&&item===s.current)go(s.index+1);
+    if(s.hold||!item.done?.()||item!==s.current)return;
+    if(item.hold){
+      s.hold=true;
+      const next=s.coach.querySelector('[data-wait]');
+      next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
+      return;
+    }
+    go(s.index+1);
   }
   function step(dt){
     const s=session;
-    if(!s)return;
+    if(!s||s.hold)return;
     if(s.current.play)tick(dt);
     else if(state.phase==='command'){state.elapsed+=dt;advanceMotionCues()}
     check();
@@ -2071,6 +2201,7 @@ globalThis.Training=(()=>{
     if(s.focus)for(const el of document.querySelectorAll(s.focus)){
       if(!el.hasAttribute('data-coach')&&el!==c)el.setAttribute('data-coach','');
     }
+    if(!s.tip.hidden)placePointer();
     if(!s.tiles.length)return;
     const env=viewEnv();
     s.tiles.forEach((t,i)=>{
@@ -2081,5 +2212,5 @@ globalThis.Training=(()=>{
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,finishMock,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

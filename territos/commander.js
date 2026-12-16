@@ -460,6 +460,7 @@ function drawPack(data,pool,quantity,practice=false){
   return results;
 }
 async function packOffer(faction,quantity=1){
+  if(globalThis.Training?.claiming?.())return rejectAction('훈련 수료 보상을 먼저 확인하세요');
   if(supplyPending||globalThis.SupplyReveal?.busy||!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
   const pool=Supply.pools().find(p=>p.id===faction);if(!pool)return;
   const total=pool.unitCost*quantity,name=activeProfile;

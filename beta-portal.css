@@ -858,6 +858,7 @@ html.portrait-locked #supplyReveal,html.portrait-locked #supplyReveal::backdrop{
 .trainCoach footer{margin-top:.7em;display:flex;gap:6px;flex-wrap:wrap}
 #training .trainCoach button{flex:auto;font-size:1em}
 #training .trainCoach button:last-child{background:var(--spot);color:#0d242d}
+#training .trainCoach [data-wait]{opacity:.45}
 .trainNote:not(:empty){padding-top:5px;font-size:.93em;color:#fed397}
 .trainMark{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 #training button.trainMark{padding:0;border:0;min-height:0;background:none;box-shadow:none}
@@ -877,6 +878,9 @@ html.portrait-locked #supplyReveal,html.portrait-locked #supplyReveal::backdrop{
   .trainLessons{margin-top:1.4vh}
 }
 
+@media(max-width:540px) and (orientation:landscape){
+  .trainCoach:not(.wide,.inspect):has(footer){width:36vw;max-height:80%}
+}
 .trainCoach.left{right:auto;left:max(1.4vw,env(safe-area-inset-left))}
 /* Adjacent isometric tiles overlap at the corners of their bounding boxes. */
 #training button.trainMark{pointer-events:none}
@@ -884,6 +888,23 @@ html.portrait-locked #supplyReveal,html.portrait-locked #supplyReveal::backdrop{
 
 #app[data-training] #timerText{font-size:clamp(13px,4.2vh,22px)}
 @media (orientation:portrait){#training{display:none}}
+/* A missed tap points back to the control without resizing the lesson. */
+#training .trainPointer{
+  position:absolute;z-index:3;pointer-events:none;white-space:nowrap;
+  font-size:clamp(12px,1.55vw,19px);font-weight:850;line-height:1.35;
+  color:#e4ff93;text-align:center;letter-spacing:-.03em;
+  text-shadow:-1px 0 1px #071c29,1px 0 1px #071c29,0 -1px 1px #071c29,0 1px 1px #071c29,0 1px 5px #00131c;
+  padding:0 2px 10px;
+}
+#training .trainPointer::after{
+  content:"";position:absolute;left:var(--arrow);bottom:3px;
+  width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;
+  transform:translateX(-50%) rotate(45deg);filter:drop-shadow(0 1px 2px #05121e)
+}
+#training .trainPointer.below{padding-block:10px 0}
+#training .trainPointer.below::after{top:3px;transform:translateX(-50%) rotate(225deg)}
+#training .pointChoices+.trainPointer::after{display:none}
+#training .pointChoices button.trainMark b{background:var(--spot);color:#102230}
 
 #training .lessonValues{display:grid;gap:3px;margin:7px 0;font-variant-numeric:tabular-nums}
 #training .lessonValues>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:#8fbdb815;border-radius:4px;font-size:12px}
