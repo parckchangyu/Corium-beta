@@ -39,10 +39,11 @@ const SkillBook=(()=>{
     box.innerHTML=skills.map(s=>`<button type="button" class="eliteSkillIcon ${s.kind}" data-category="${esc(s.category)}" data-skill-key="${esc(key(s))}" aria-label="${esc(s.name)} · ${s.kind==='active'?'액티브':'패시브'} 스킬" title="${esc(s.category)} · ${esc(s.name)}"><i aria-hidden="true">${icon(s.icon||'spark')}</i><b>${esc(s.name)}</b></button>`).join('')||'<small>보유 스킬 없음</small>';
     box.onclick=e=>{const b=e.target.closest('[data-skill-key]');if(b)open(b.dataset.skillKey,Expedition.rememberElite(),u.id)};
   }
-  function detail(s){
-    const matching=sourceUnit?s.holders:SkillCatalog.matchingHolders(s,filters).holders;
-    const holders=showAll?s.holders:matching;
-    const caster=s.holders.find(u=>u.id===sourceUnit)||(!showAll&&matching.length<s.holders.length?matching[0]:null);
+  function detail(entry){
+    const matching=sourceUnit?entry.holders:SkillCatalog.matchingHolders(entry,filters).holders;
+    const holders=showAll?entry.holders:matching;
+    const caster=entry.holders.find(u=>u.id===sourceUnit)||(!showAll&&matching.length<entry.holders.length?matching[0]:null);
+    const s=caster&&entry.kind==='passive'?{...entry,description:entry.describeFor(caster)}:entry;
     const toggle=matching.length<s.holders.length?`<button class="holderToggle" type="button" id="holderToggle">${showAll?'검색 조건만':'전체 '+s.holders.length+'명'}</button>`:'';
 
     pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span></div>
@@ -55,7 +56,7 @@ const SkillBook=(()=>{
       <h3 class="subhead">${s.kind==='ultimate'?'캡틴 지정 시 사용 가능':'사용 가능 엘리트'} <small>${holders.length}</small> ${toggle}</h3><div class="bookHolders">${holders.map(u=>`<button data-holder="${esc(u.id)}" class="crewTile ${own(u)?'':'unowned'}" aria-label="${esc(u.name)} · ${own(u)?'보유':'미보유'}"><img loading="lazy" alt="" src="${esc(PortraitArt.url(u.id))}"><span><b>${esc(u.name)}</b><small>${esc(FactionRegistry.get(u.faction).n)} · ${esc(u.role)} · ◆${u.cost}</small></span>${own(u)?'':icon('lock')}</button>`).join('')||'<p>현재 배정된 엘리트가 없습니다</p>'}</div>
       ${s.history.length?`<details><summary>변경 이력</summary>${s.history.map(h=>`<p>${esc(h.version)}　${esc(h.text)}</p>`).join('')}</details>`:''}`;
     $('bookBack').onclick=listBack;
-    if(toggle)$('holderToggle').onclick=()=>{const top=pane.scrollTop;showAll=!showAll;detail(s);pane.scrollTop=top};
+    if(toggle)$('holderToggle').onclick=()=>{const top=pane.scrollTop;showAll=!showAll;detail(entry);pane.scrollTop=top};
     for(const b of pane.querySelectorAll('[data-holder]'))b.onclick=()=>{
       const scroll=pane.scrollTop,back=returnTo,source=sourceUnit,all=showAll;
       Expedition.openElite(b.dataset.holder,()=>{open(key(s),back,source,all);pane.scrollTop=scroll});

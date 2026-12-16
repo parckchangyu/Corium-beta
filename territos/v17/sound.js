@@ -723,7 +723,7 @@ const FieldAmbience=(()=>{
   const gameVolume=()=>Math.max(0,Math.min(1,(globalThis.CORIUM_VIEW?.sfxVolume??100)/100));
   const match=()=>document.getElementById('main')?.classList.contains?.('hide')&&typeof state!=='undefined'?state:null;
   const blocked=()=>audioUnavailable()||!!match()?.pause||globalThis.Howler?.ctx?.state==='interrupted'||muted();
-  const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(stage)?.music:null};
+  const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(s.stageId??stage)?.music:null};
   const target=()=>phase==='action'?.72:1;
   function air(r){return r.profile.gain*gameVolume()*r.weight*(r.gust??1)}
   function weather(time,power,pan){
@@ -972,7 +972,7 @@ const FieldMusic=(()=>{
     const match=inMatch&&typeof state!=='undefined'?state:null;
     const blocked=audioUnavailable()||!!match?.pause||globalThis.Howler?.ctx?.state==='interrupted';
     if(blocked){if(!wasBlocked)FieldSound.silence();wasBlocked=true;suspend();return}
-    const next=inMatch?sectorFor(stage).music:'first-light',mode=match?.phase||null;
+    const next=inMatch?sectorFor(match?.stageId??stage).music:'first-light',mode=match?.phase||null;
     const transition=!wasBlocked&&phaseMatch===match&&!!match&&['command','action'].includes(phase)&&['command','action'].includes(mode)&&phase!==mode;
     const changed=mode!==phase;
     wasBlocked=false;phaseMatch=match;phase=mode;

@@ -116,7 +116,8 @@ function regionBrief(zone){
 }
 // Inserted in the BETA menu at build time. Sessions keep the last campaign
 // selection even when the player takes a detour to a repeatable AI battle.
-let arenaOpen=false,joiningAI=false,lastTactic=-1;
+let arenaOpen=false,arenaRegion=null,joiningAI=false,lastTactic=-1;
+const selectedArenaRegion=()=>arenaRegion??Math.floor((stage-1)/5);
 const accessStage=n=>profileData.master||CampaignRewards.allowed(profileData,prefFaction,n);
 const completedStage=n=>CampaignRewards.done(profileData,prefFaction,n);
 const levelState=()=>CampaignRewards.level(profileData.rewardBook.xp);
@@ -138,14 +139,13 @@ function launchCampaign(){
   BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage);
 }
 async function launchArena(){
-  if(joiningAI||!canLaunch()||menu!=='stages')return;
-  const selected=stage,f=prefFaction,btn=$('go');
+  if(joiningAI||!arenaOpen||!canLaunch()||menu!=='stages')return;
+  const zone=selectedArenaRegion(),f=prefFaction,btn=$('go');
   joiningAI=true;
   if(btn){btn.disabled=true;btn.textContent='전술 불러오는 중…'}
   try{
-    const zone=Math.floor((selected-1)/5);
     const strategy=await globalThis.campaignPolicy?.(zone);
-    if(menu!=='stages'||stage!==selected||prefFaction!==f||!arenaOpen||!canLaunch()||btn!==$('go'))return;
+    if(menu!=='stages'||selectedArenaRegion()!==zone||prefFaction!==f||!arenaOpen||!canLaunch()||btn!==$('go'))return;
     const rival=FieldStudy.schedule(strategy||{weights:[[.34,.28,.18,.20],[.18,.31,.3,.21],[.27,.2,.36,.17]],source:'offline'},lastTactic);
     lastTactic=rival.picks[0];
     const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -159,8 +159,8 @@ async function launchArena(){
     const previous=state;
     // All layouts in the selected biome are available in this unranked mode.
     const layout=zone*5+1+Math.floor(Math.random()*5);
-    stage=layout;start({mode:'campaign',rival,teams:[f,enemy],enemyDeck:opposition});
-    if(!state||state===previous){stage=selected;return}
+    start({mode:'campaign',rival,arenaLayout:layout,teams:[f,enemy],enemyDeck:opposition});
+    if(!state||state===previous)return;
     BattleCinema.begin('launch');$('fieldName').textContent='AI 대전 · '+sectorFor(layout).name;
     if(!strategy)toast('연구소 연결 대기 · 기본 AI로 진행합니다');
   }finally{joiningAI=false;if(btn?.isConnected){btn.disabled=false;btn.textContent='AI 대전 시작'}}
@@ -192,8 +192,9 @@ function storyBrief(zone){
 }
 function stageScreen(){
   if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);
-  const chapters=Expedition.season().chapters,zone=sectorFor(stage),master=profileData.master;
-  const index=Math.floor((stage-1)/5),cleared=completedStage(stage);
+  const index=arenaOpen?selectedArenaRegion():Math.floor((stage-1)/5);
+  const chapters=Expedition.season().chapters,zone=sectorFor(index*5+1),master=profileData.master;
+  const cleared=completedStage(stage);
   const def=CampaignRewards.reward(stage,prefFaction);
   const foe=CampaignRewards.opponent(prefFaction,stage);
   const label=master?'승리 시 출격한 캡틴 조각 +1':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
@@ -216,7 +217,7 @@ function stageScreen(){
   if(arenaOpen){
     $('go').textContent='AI 대전 시작';$('go').onclick=launchArena;
     pane.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{
-      stage=CampaignRewards.next(profileData,prefFaction,Number(b.dataset.zone)*5+5);renderMenu();
+      arenaRegion=Number(b.dataset.zone);renderMenu();
     });
   }else{
     pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{
@@ -310,10 +311,10 @@ function previewSquad(){
   dialog.onclose=()=>dialog.remove();
   const cancel=dialog.querySelector('#cancelSquad'),apply=dialog.querySelector('#applySquad');
   cancel.onclick=()=>dialog.close();
-  const profile=profileData,key=prefFaction+'|'+activePreset,previous=deck.slice();
+  const profile=profileData,presets=profile.presets,key=prefFaction+'|'+activePreset,previous=deck.slice();
   if(apply)apply.onclick=async()=>{
     if(!dialog.open||apply.disabled)return;
-    if(profile!==profileData||key!==prefFaction+'|'+activePreset||!sameData(deck,previous)||
+    if(profile!==profileData||profile.presets!==presets||key!==prefFaction+'|'+activePreset||!sameData(deck,previous)||
       !ids.every(id=>usableRoster(prefFaction).includes(id))){
       dialog.close();return rejectAction('편성이 변경됐습니다 다시 확인하세요');
     }
@@ -323,9 +324,9 @@ function previewSquad(){
     deck=ids.slice();
     let saved;
     try{saved=await savePreset()}catch{saved=false}
-    // A stale save can reload the profile from another tab. Never overwrite
-    // the refreshed deck with our rollback or leave a locked modal on top.
-    if(profile!==profileData){
+    // A stale save can reload the account. Expired practice access can also
+    // swap the presets on the same profile while the storage lock is pending.
+    if(profile!==profileData||profile.presets!==presets){
       if(dialog.isConnected){
         dialog.close();renderMenu(true);
         rejectAction('편성이 변경됐습니다 다시 확인하세요');
@@ -358,7 +359,7 @@ function deckScreen(){
     const inspect=`<button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 엘리트 상세">${portrait}${leader?'':caption}</button>`;
     const picker=leader?`<label class="captainPicker"><b>${u.name}</b><small>${icon('crown')}캡틴 · ${u.role}<i aria-hidden="true"></i></small>
       <select id="squadCaptain" aria-label="캡틴 선택">${deck.map(id=>`<option value="${id}" ${id===captain?'selected':''}>${unitById(id).name}</option>`).join('')}</select></label>`:'';
-    return `<div class="crewTile ${aboard?'aboard':''} ${leader?'captainSeat':''} ${owned.includes(u.id)?'':'unowned'}">${inspect}${picker}<button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${aboard?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?aboard?'−':'＋':icon('lock')}</button></div>`;
+    return `<div class="crewTile ${aboard?'aboard':''} ${leader?'captainSeat':''} ${owned.includes(u.id)?'':'unowned'}">${inspect}${picker}<button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${aboard?'제외':'탑승'}" ${aboard||owned.includes(u.id)?'':'disabled'}>${aboard?'−':owned.includes(u.id)?'＋':icon('lock')}</button></div>`;
   };
   const seats=Array.from({length:DECK_SIZE},(_,i)=>deck[i]?tile(unitById(deck[i]),true):
     i===0?`<div class="vacantSeat vacantCaptain">${icon('crown')} 캡틴</div>`:'<div class="vacantSeat">빈 탑승석</div>');

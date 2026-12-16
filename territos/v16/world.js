@@ -924,7 +924,7 @@ const TerritosWorld = (() => {
     const objects=[...current.captains.filter(u=>u.live).map(u=>stampUnit(g,e,u,time,false,showcase,own,enemy)),...current.troops.filter(u=>u.hp>0).map(u=>stampUnit(g,e,u,time,true,showcase,own,enemy))];
     if(!showcase)formationArt(g,e,current,time);
     if(!showcase){
-      if(popup==='carrier' && current.phase==='command')for(let site=0;site<4;site++){
+      if(popup==='carrier' && canPlanCarrier())for(let site=0;site<4;site++){
         if(current.site.includes(site)||Math.abs(site-current.site[0])===2)continue;
         const cells=border(site),a=e.gridPoint(cells[0].x,cells[0].y),b=e.gridPoint(cells[3].x,cells[3].y);
         const x=(a.x+b.x)/2,y=(a.y+b.y)/2;

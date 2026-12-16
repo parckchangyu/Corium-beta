@@ -78,10 +78,15 @@ const SkillCatalog=(()=>{
         const s=kind==='active'?SeasonActives.configured(rule,shipped.skills||{}):rule;
         const factionId=s.faction||FactionRegistry.all().find(f=>f.passives.includes(s.id))?.id;
         if(!visible(s,seasons)||factionId&&!factions.some(f=>f.id===factionId))continue;
-        const holders=(owners.get(s.id)||[]).sort(compare),f=FactionRegistry.get(factionId||holders[0]?.faction);
+        const holders=(owners.get(s.id)||[]).sort(compare);
         const info=traits[s.id]||[],meta=s.catalog||{},template=meta.previewTemplate||s.effect||s.id;
-        const description=kind==='active'?s.description:s.describe?.(shipped.factions?.[f?.id]||f?.balance||{},holders[0],roles);
-        result.push({...s,kind,factionId,holders,description:description||'',english:s.english||info[0]||'',template,
+        // A shared passive may scale differently for each assigned elite.
+        const describeFor=holder=>{
+          if(kind==='active')return s.description||'';
+          const f=FactionRegistry.get(factionId||holder?.faction);
+          return s.describe?.(shipped.factions?.[f?.id]||f?.balance||{},holder,roles)||'';
+        };
+        result.push({...s,kind,factionId,holders,describeFor,description:describeFor(holders[0]),english:s.english||info[0]||'',template,
           category:s.category||({role:'병과',personal:'개인',faction:'세력'}[s.scope])||'공통',
           tags:meta.tags||(tags[s.effect]||info[1]||'').split(' ').filter(Boolean),tactic:meta.tactic||s.policy||info[2]||'',
           history:(meta.history||[]).filter(h=>visible(h,seasons)),revision:meta.revision||'',season:s.season||'s1'});
@@ -102,9 +107,11 @@ const SkillCatalog=(()=>{
   }
   function matchingHolders(s,{faction,role,query}){
     const q=normalized(query);
-    const bySkill=!q||[s.id,s.name,s.english,s.description,...s.tags].some(v=>normalized(v).includes(q));
+    const perHolder=s.kind==='passive'&&s.holders.length&&s.describeFor;
+    const bySkill=!q||[s.id,s.name,s.english,perHolder?'':s.description,...s.tags].some(v=>normalized(v).includes(q));
     // The same person must satisfy every chosen facet, including a holder name.
-    const holders=s.holders.filter(u=>(!faction||u.faction===faction)&&(!role||u.role===role)&&(bySkill||matchesUnit(u,q)));
+    const holders=s.holders.filter(u=>(!faction||u.faction===faction)&&(!role||u.role===role)&&
+      (bySkill||matchesUnit(u,q)||(perHolder&&normalized(s.describeFor(u)).includes(q))));
     return {holders,bySkill};
   }
   function filter(rows,filters){

@@ -75,7 +75,7 @@ const BattleCinema=(()=>{
     if(!el||!state||Feedback.reduced()){done?.();return}
     active={kind,scene:state,age:0,previous:null,span:kind==='launch'?2.35:1.25,done};
     el.hidden=false;el.onclick=finish;el.focus({preventScroll:true});document.body.classList.add('fieldReel');
-    el.querySelector('strong').textContent=kind==='launch'?missionName(stage):'';
+    el.querySelector('strong').textContent=kind==='launch'?missionName(state.stageId):'';
     el.querySelector('small').textContent=kind==='launch'?'작전 개시':'';
     if(kind==='launch')audio('launch');
     else if(state.endReason?.includes('goal')||state.endReason?.startsWith('round-score')){

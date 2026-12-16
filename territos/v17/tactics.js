@@ -489,8 +489,9 @@ function renderCarrier(){
     `<button data-carrier-page="${id}" aria-pressed="${id===carrierPage}">${name}</button>`).join('')+'</div>';
   const recruit='<button data-recruit><b>트루퍼 생산</b><small></small></button>';
   const routeButtons=routes.map((v,i)=>
-    `<button data-mine="${i}" aria-pressed="${v}"><b>${i+1}</b><small data-assigned></small></button>`).join('');
-  const tools=ops?recruit+'<div class="mineRoutes">'+routeButtons+'</div><button data-hand>손패</button>':
+    `<button data-mine="${i}" aria-pressed="${v}" aria-describedby="mineRouteHint"><b>${i+1}</b><small data-assigned></small></button>`).join('');
+  const routeHint='<small id="mineRouteHint">경로 변경 시 채굴 재시작</small>';
+  const tools=ops?recruit+'<div class="mineRoutes">'+routeButtons+routeHint+'</div><button data-hand>손패</button>':
     ['전투','채굴','수용량'].map((name,i)=>`<button data-up="${i}"><b>${name} <span></span></b><small></small><em></em></button>`).join('');
   commandDock('캐리어','정박지 '+ 'ABCD'[state.site[0]],tabs+'<div class="carrierTray">'+tools+'</div>');
   const modal=$('modal');modal.classList.add('carrierDock');
