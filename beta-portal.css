@@ -63,6 +63,11 @@ dialog.coriumPanel.compact{width:min(460px,92vw)}
 #menuPanel .missionRewardHeading{flex-wrap:nowrap;gap:7px;white-space:nowrap}
 #menuPanel .missionRewardHeading h2{font-size:clamp(14px,2.05vw,24px)}
 #menuPanel .missionRewardHeading button{font-size:clamp(10px,1.3vw,14px);padding:4px 6px}
+@media(max-width:739px){
+  #main[data-screen=stages] #menuPanel .missionRewardHeading{flex-wrap:wrap;height:auto;gap:0 6px}
+  #main[data-screen=stages] #menuPanel .missionRewardHeading h2{font-size:clamp(14px,2.05vw,24px)}
+  #main[data-screen=stages] #menuPanel #rewardPreview{min-height:24px;padding-inline:0;flex:0 0 auto}
+}
 #menuPanel .operationModes{gap:clamp(6px,1.1vw,13px)}
 #menuPanel .operationModes button{font-size:clamp(11px,1.5vw,16px)}
 #menuPanel .arenaBox{max-width:560px;padding:10px 0;display:grid;gap:8px}

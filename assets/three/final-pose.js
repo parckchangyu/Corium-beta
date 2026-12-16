@@ -1,4 +1,4 @@
-import {fitting,joinedArms} from './armament.js?rev=27bec221cb78a1304dbf5429c30a30919990e370';
+import {fitting,joinedArms} from './armament.js?rev=3a69815949d1f018c9249bfacc30a36d06238382';
 // Authored in local rig space, degrees. +Z is forward. Sample the simulation
 // clock directly, including holds, dropped frames and replays.
 const clamp=x=>Math.min(1,Math.max(0,x));
