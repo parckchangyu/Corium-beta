@@ -58,10 +58,11 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.465',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.500',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
+  let signupSession=null;
   let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false,refreshing=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
@@ -210,7 +211,9 @@
       try{
         const t=await request(op,{name:form.elements.login.value.toLowerCase(),password:form.elements.password.value,
           ...(create?{agreement:terms}:{})});
-        form.elements.password.value='';remember(t);await loadAccount();
+        form.elements.password.value='';remember(t);
+        signupSession=create?auth.session:null;
+        await loadAccount();
       }catch(err){notice(errorText(err))}finally{busy(form,false)}
     };
   }
@@ -285,6 +288,12 @@
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
+    // Only an explicit signup offers training. Returning accounts, consent
+    // renewals and initial zero-revision imports from ordinary login do not.
+    if(signupSession&&signupSession===auth?.session){
+      signupSession=null;
+      globalThis.TrainingProfile?.offer();
+    }
   }
   function currentAccount(owner,session){
     return user===owner&&auth?.session===session&&activeProfile===':beta:'+owner.id&&stored()?.session===session;
@@ -360,6 +369,7 @@
     }
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
+  window.addEventListener('corium-training-saved',checkpoint);
   function accountView(){
     const {lv,amount,cost}=levelState();
     panel(user.name,`<section><b>지휘관 Lv.${lv}　·　${amount} / ${cost} XP</b>
@@ -729,4 +739,1347 @@
   }finally{
     $('coriumBoot')?.remove();
   }
+})();
+
+;// Use the same IndexedDB transaction and cloud revision stream as campaign
+// rewards. Resolve queued edits against the persisted account, never a snapshot
+// captured before another tab's claim, victory, or guide dismissal.
+const TrainingProgress=(()=>{
+  const pending=new WeakMap();
+  const read=()=>TrainingLedger.clean(profileData?.rewardBook?.training);
+  function get(){
+    const book=read();
+    for(const patch of pending.get(profileData)||[])TrainingLedger.advance(book,patch);
+    return {completed:book.completed,cursor:book.cursor,claimed:book.claimed};
+  }
+  async function edit(action){
+    const name=activeProfile,owner=profileData,epoch=owner?.rewardBook.epoch;
+    if(!name||!owner)return false;
+    const ok=await economicChange(name,epoch,data=>{
+      if(name!==activeProfile||owner!==profileData)return false;
+      const book=TrainingLedger.clean(data.rewardBook.training);
+      const result=action(book,data);
+      if(result)data.rewardBook.training=book;
+      return result;
+    });
+    if(name!==activeProfile||owner!==profileData)return false;
+    if(ok)globalThis.dispatchEvent?.(new Event('corium-training-saved'));
+    return ok;
+  }
+  async function save(value){
+    if(!profileData||!value)return false;
+    const patch={};
+    if(Array.isArray(value.completed))patch.completed=[...value.completed];
+    if(Object.hasOwn(value,'cursor'))patch.cursor=value.cursor?{...value.cursor}:null;
+    const owner=profileData,queue=pending.get(owner)||new Set();
+    pending.set(owner,queue);
+    queue.add(patch);
+    try{
+      const ok=await edit(book=>{TrainingLedger.advance(book,patch);return true});
+      if(!ok&&owner===profileData)toast('훈련 기록을 저장하지 못했어요','error');
+      return !!ok;
+    }finally{queue.delete(patch)}
+  }
+  async function claim(){
+    const owner=profileData,name=activeProfile;
+    if(!owner||!name)return null;
+    await waitForProfileWrites(name);
+    if(owner!==profileData||name!==activeProfile)return null;
+    return await edit((book,data)=>TrainingLedger.redeem(data,book,globalThis.Training?.ids))||null;
+  }
+  return {read,get,save,claim,edit};
+})();
+
+;// Guides observe a rendered screen or a committed result. They never synthesize
+// taps, buy supplies, spend fragments, change the squad, or start a battle.
+globalThis.TrainingProfile=(()=>{
+  const {get,save,claim,read,edit}=TrainingProgress;
+  const titles={stages:'작전 선택',archive:'전술 교범',deck:'스쿼드 편성',elites:'세력 본부',skills:'스킬 교본',shop:'보급고'};
+  const tours={
+    stages:[
+      ['.operationModes','플레이 방식','캠페인에서 지역별 작전을 진행하거나 AI 대전에서 매번 다른 편성에 도전하세요'],
+      ['[data-stage][aria-pressed=true],.arenaZones [aria-pressed=true]','전장 선택','지역마다 지형이 달라요\n캠페인에서는 한 스테이지를 깨면 같은 지역의 다음 스테이지가 열려요'],
+      ['#go','출격 준비','같은 세력의 엘리트 5명을 편성하면 출격할 수 있어요']],
+    archive:[
+      ['.guideLayout nav button[aria-pressed=true]','궁금한 규칙 찾기','주제 목록을 옆으로 밀어 이동과 공격, 경계, 채굴 규칙을 찾아보세요'],
+      ['.guidePager','교범 넘기기','화살표를 누르거나 본문을 옆으로 밀어 다음 주제로 넘어가세요']],
+    deck:[
+      ['.factionTabs [aria-pressed=true]','세력 선택','한 세력에서 5명을 고르세요\n대기 명단의 ＋로 태우고 탑승 명단의 −로 내릴 수 있어요'],
+      ['#squadCaptain,.boardedGrid > :first-child','캡틴 지정','첫 번째 탑승석의 이름을 눌러 캡틴을 정하세요\n출격한 캡틴은 11라운드부터 특수 명령을 쓸 수 있어요'],
+      ['#autoFill','자동 편성','조합이 고민될 때 추천 명단을 먼저 확인하세요\n적용해야 현재 편성이 바뀌어요']],
+    elites:[
+      ['.houseTabs [aria-pressed=true],.eliteFactionLine','세력과 엘리트','세력별 명단에서 원하는 엘리트를 고르면 능력치와 보유 스킬을 볼 수 있어요'],
+      ['#eliteQuery,#sheetInfo','모집과 성장','이름이나 스킬로 찾아보세요\n엘리트 정보에서 획득 경로를 확인하고 전용 조각으로 레벨을 올리세요']],
+    skills:[
+      ['.bookTabs [aria-pressed=true],.bookDetail h2','스킬 분류','자동으로 발동하는 패시브, 직접 쓰는 액티브, 캡틴의 특수 명령을 살펴보세요'],
+      ['#skillSearch,.demoBox','시연 보기','스킬이나 엘리트 이름으로 검색한 뒤 스킬을 선택하면 발동 조건과 전장 시연을 볼 수 있어요']],
+    shop:[
+      ['[data-pack="mixed"][data-count="1"]','통합 상자','여러 세력에서 한 명을 모집해요\n열기 전에 횟수와 골드 비용을 확인하세요'],
+      ['.packs section:nth-child(2) h3','세력 상자','원하는 세력의 상자를 골라 모집할 수 있어요\n상품 목록은 옆으로 밀어 보세요'],
+      ['.packs section:nth-child(2) [data-count="10"]','10회 모집','이미 보유한 엘리트가 나오면 한 명당 전용 조각 10개를 받아요']]
+  };
+  const active=()=>menu==='training'||globalThis.Training?.active?.()||$('main').classList.contains('hide');
+  let current=null,replayPage='';
+  function close(){
+    if(!current)return;
+    const {dialog,controller,scroll}=current;current=null;
+    controller.abort();dialog.close();dialog.remove();
+    for(const [node,x,y] of scroll)if(node.isConnected){node.scrollLeft=x;node.scrollTop=y}
+  }
+  function panel(label,html,cancel=close){
+    close();
+    const dialog=document.createElement('dialog'),controller=new AbortController();
+    dialog.id='onboarding';dialog.setAttribute('aria-label',label);
+    dialog.innerHTML='<i class="guideSpot" aria-hidden="true" hidden></i><section aria-live="polite">'+html+'</section>';
+    const scroll=[pane,...pane.querySelectorAll('.packs,.guideLayout nav,.eliteDossierRead,.reportScroll')]
+      .map(node=>[node,node.scrollLeft,node.scrollTop]);
+    current={dialog,controller,scroll};
+    dialog.oncancel=e=>{e.preventDefault();cancel()};
+    // Escape belongs to this dialog, not the global return-to-home handler.
+    dialog.onkeydown=e=>{if(e.key==='Escape')e.stopPropagation()};
+    document.body.append(dialog);dialog.showModal();
+    return current;
+  }
+  function offer(){
+    if(active()||!activeProfile||!profileData)return;
+    const {dialog}=panel('튜토리얼 선택',
+      '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
+      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>건너뛰면 메뉴와 상황별 자동 안내도 꺼져요<br>훈련은 언제든 다시 시작할 수 있어요</p>'+
+      '<footer><button data-guide-skip>건너뛰기</button><button data-guide-start autofocus>훈련 시작</button></footer>',()=>choose(false));
+    async function choose(start){
+      if(dialog.hasAttribute('aria-busy'))return;
+      dialog.setAttribute('aria-busy','true');
+      const ok=await edit(book=>{book.guides=start;return true});
+      if(!dialog.open)return;
+      if(!ok){
+        dialog.removeAttribute('aria-busy');
+        dialog.querySelector('p').textContent='선택을 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요';
+        return;
+      }
+      close();
+      if(start)showMenu('training');
+    }
+    dialog.querySelector('[data-guide-skip]').onclick=()=>choose(false);
+    dialog.querySelector('[data-guide-start]').onclick=()=>choose(true);
+  }
+  function settings(){
+    const anchor=pane.querySelector('h2');
+    if(!anchor||$('guideToggle'))return;
+    anchor.insertAdjacentHTML('afterend',
+      '<div class="settingRow guideSettings"><span>메뉴 · 상황별 자동 안내</span>'+
+      '<button type="button" id="guideToggle" aria-label="메뉴 · 상황별 자동 안내"></button>'+
+      '<button type="button" id="guideReplay">안내 다시 보기</button></div>');
+    const toggle=$('guideToggle');
+    function sync(){
+      const enabled=read().guides;
+      toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=enabled?'켜짐':'꺼짐';
+    }
+    sync();
+    toggle.onclick=async()=>{
+      toggle.disabled=true;
+      const enable=!read().guides;
+      if(!await edit(book=>{book.guides=enable;return true}))toast('안내 설정을 저장하지 못했어요','error');
+      sync();toggle.disabled=false;
+    };
+    $('guideReplay').onclick=()=>{
+      const {dialog}=panel('안내 다시 보기',
+        '<small>메뉴 안내</small><h2>안내 다시 보기</h2><div class="guidePages">'+
+        Object.entries(titles).map(([page,title])=>'<button data-guide-page="'+page+'">'+title+'</button>').join('')+
+        '</div><footer><button data-guide-reset>안내 기록 초기화</button><button data-guide-close>닫기</button></footer>');
+      dialog.querySelector('[data-guide-close]').onclick=close;
+      dialog.querySelector('[data-guide-reset]').onclick=async e=>{
+        const b=e.currentTarget;b.disabled=true;
+        const ok=await edit(book=>{book.seen=[];return true});
+        if(!dialog.open)return;
+        close();
+        toast(ok?'메뉴와 상황별 안내 기록만 지웠어요':'안내 기록을 지우지 못했어요');
+      };
+      for(const b of dialog.querySelectorAll('[data-guide-page]'))b.onclick=()=>{
+        close();replayPage=b.dataset.guidePage;showMenu(replayPage);
+      };
+    };
+  }
+  function position(dialog,target){
+    if(!dialog.open||LandscapeGate.blocked())return;
+    const spot=dialog.firstElementChild,box=dialog.lastElementChild;
+    const r=target.getBoundingClientRect(),gap=14;
+    const W=dialog.clientWidth,H=dialog.clientHeight;
+    const style=getComputedStyle(dialog),minX=parseFloat(style.paddingLeft),maxX=W-parseFloat(style.paddingRight)-box.offsetWidth;
+    const minY=parseFloat(style.paddingTop),maxY=H-parseFloat(style.paddingBottom)-box.offsetHeight;
+    const w=box.offsetWidth,h=box.offsetHeight;
+    const cx=(r.right+r.left-w)/2,cy=(r.top+r.bottom-h)/2;
+    const candidates=[[r.right+gap,cy],[r.left-gap-w,cy],[cx,r.bottom+gap],[cx,r.top-gap-h]];
+    const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+    let best,score=Infinity;
+    for(const [x,y] of candidates){
+      const left=clamp(x,minX,maxX),top=clamp(y,minY,maxY);
+      const overlap=Math.max(0,Math.min(left+w,r.right+gap)-Math.max(left,r.left-gap))*
+        Math.max(0,Math.min(top+h,r.bottom+gap)-Math.max(top,r.top-gap));
+      const cost=overlap+Math.abs(left-x)+Math.abs(top-y);
+      if(cost<score){score=cost;best={left,top}}
+    }
+    Object.assign(spot.style,{top:r.top-4+'px',left:r.left-4+'px',width:r.width+8+'px',height:r.height+8+'px'});
+    box.style.left=best.left+'px';box.style.top=best.top+'px';
+  }
+  function tour(title,rows,marks=[]){
+    const steps=rows.map(([selector,...copy])=>[document.querySelector(selector),...copy]).filter(([el])=>el);
+    if(!steps.length||current||active()||document.querySelector('dialog[open]'))return;
+    const {dialog,controller}=panel(title,'<small></small><h2></h2><p></p><footer>'+
+      '<button data-guide-skip>건너뛰기</button><button data-guide-prev>이전</button>'+
+      '<button data-guide-next autofocus>다음</button></footer>');
+    dialog.dataset.guide=marks[0]||'replay';
+    dialog.firstElementChild.hidden=false;
+    const prev=dialog.querySelector('[data-guide-prev]'),next=dialog.querySelector('[data-guide-next]');
+    let index=0;
+    function place(){
+      if(!dialog.open)return;
+      const el=steps[index][0];
+      if(!el.isConnected)return close();
+      position(dialog,el);
+    }
+    function move(n){
+      index=n;
+      const [target,heading,copy]=steps[n];
+      dialog.querySelector('small').textContent=title+(steps.length>1?'　'+(n+1)+' / '+steps.length:'');
+      dialog.querySelector('h2').textContent=heading;
+      dialog.querySelector('p').textContent=copy;
+      prev.hidden=!n;next.textContent=n+1===steps.length?'확인':'다음';
+      target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      place();requestAnimationFrame(place);
+    }
+    dialog.querySelector('[data-guide-skip]').onclick=close;
+    prev.onclick=()=>move(index-1);
+    next.onclick=()=>index+1===steps.length?close():move(index+1);
+    window.addEventListener('resize',()=>requestAnimationFrame(place),{signal:controller.signal});
+    move(0);
+    // The panel underneath may still be completing its entrance animation.
+    setTimeout(place,380);
+    if(marks.length)edit(book=>{
+      book.seen=[...new Set([...book.seen,...marks])];
+      return true;
+    });
+  }
+  function hints(rows){
+    const book=read();
+    if(!book.guides||active())return;
+    const events=rows.filter(([id])=>!book.seen.includes(id));
+    if(events.length)tour('실전 안내',events.map(([, ...row])=>row),events.map(([id])=>id));
+  }
+  function report(){
+    if(!state?.attempt||state.attempt.test||state.attempt.profile!==activeProfile||!state.receipt)return;
+    const {receipt:r,winner}=state,rows=[];
+    if(winner===0)rows.push(['win','.reportReward','첫 승리','승리 보상과 전투 기록을 확인하세요\n스쿼드 기록에서 엘리트별 활약도 볼 수 있어요']);
+    if(winner===1)rows.push(['loss','.squadReport h3','첫 패배','스쿼드 기록에서 피해를 많이 받은 엘리트를 확인해 보세요\n다음에는 이동할 칸이나 출격 순서를 바꿔 보세요']);
+    if(r.captain)rows.push(['captain','.reportReward','캡틴 조각 +1','출격한 캡틴 '+unitById(r.captain).name+'의 조각을 받았어요\n세력 본부에서 모은 조각을 확인하세요']);
+    if(r.level>r.prior)rows.push(['commander','#commanderProgress','지휘관 레벨 상승','전투 경험치로 지휘관 레벨이 올랐어요\n레벨 보상 골드가 함께 지급됐어요']);
+    hints(rows);
+  }
+  function screen(){
+    if(current&&current.dialog.dataset.guide)close();
+    if(active())return;
+    if(menu==='settings')return settings();
+    const manual=replayPage===menu;replayPage='';
+    const book=read();
+    if(!manual&&!book.guides)return;
+    if(menu==='result')return report();
+    if(Object.hasOwn(tours,menu)&&(manual||!book.seen.includes(menu)))
+      return tour(titles[menu],tours[menu],manual?[]:[menu]);
+    if(menu==='stages'&&!arenaOpen&&stage>5){
+      const zone=sectorFor(stage);
+      hints([[zone.terrain,'.regionBrief',zone.name+' 첫 진입',zone.rule]]);
+    }
+  }
+  function duplicate(results){
+    if(menu!=='shop'||active())return;
+    const r=results.find(r=>r.duplicate&&r.fragments>0);
+    // The shop redraws the offer list as soon as SupplyReveal.open resolves.
+    if(r)queueMicrotask(()=>hints([['duplicate','#menuElites','전용 조각 +'+r.fragments,
+      unitById(r.id).name+' 중복 모집으로 전용 조각을 받았어요\n세력 본부에서 레벨을 올릴 때 사용하세요']]));
+  }
+  function growth(action,unit){
+    if(menu!=='elites'||active())return;
+    if(action==='up')hints([['up','#eliteLevel','엘리트 레벨 상승',unit.name+'의 능력치가 올랐어요\n초록색 숫자가 성장한 만큼의 증가량이에요']]);
+    if(action==='promote')hints([['promote','#eliteExhibit .eliteModelStage','승급 완료','새 외형을 해금했어요\n레벨을 초기화해도 승급 외형은 유지돼요']]);
+  }
+  return Object.freeze({get,save,claim,offer,screen,duplicate,growth});
+})();
+
+;globalThis.IntroTraining=function(h){
+  let inspected,initialOrbit,leader,balance;
+  const ore='#score0 .oreRead';
+  const start=()=>h.start({sites:[0,2],funds:300});
+  function carrier(side,title,text){
+    return {
+      title,text,left:side===1,focus:'#stage',enter:()=>hidePanels(),
+      tiles(){
+        // The hull is offshore. A berth marker would point to a trooper.
+        const {wx,wy}=TerritosWorld.pose(viewEnv(),side);
+        return [{x:wx-.5,y:wy-.5,label:side?'적 캐리어':'아군 캐리어',
+          click:()=>side?inspectEnemyCarrier():showCarrier()}];
+      },
+      done:()=>popup===(side?'enemyCarrier':'carrier')
+    };
+  }
+  function findMine(indices,title,text){
+    return {
+      title,text,left:indices.includes(1),
+      enter(){hidePanels();inspected=false},
+      tiles:()=>indices.map(i=>{
+        const [x,y]=state.mines[i];
+        return {x,y,label:(i+1)+'번',click(){inspected=true}};
+      }),
+      done:()=>inspected
+    };
+  }
+  const faces=indices=>()=>indices.flatMap(i=>state.mineFaces[i].map(p=>({...p,label:(i+1)+'번'})));
+  const landing=[
+    {checkpoint:true,wide:true,title:'테리토스에 착륙했어요',enter:start,
+      text:'지휘관님, 해안에 무사히 도착했어요\n이 행성에 묻힌 코리움을 차지하려고 네 세력이 모였어요',next:'전장 둘러보기'},
+    carrier(0,'아군 캐리어를 눌러 보세요','우리를 여기까지 데려온 함선이에요\n아군 표시나 함선을 눌러 보세요'),
+    {title:'이곳이 아군의 기지예요',text:'캐리어에서 병력을 내보내고\n광산에서 가져온 코리움을 보관해요',focus:'#modal .commandName',next:'상대 확인하기'},
+    carrier(1,'적 캐리어를 찾아보세요','건너편에 적도 도착했어요\n적 캐리어를 누르면 어떤 정보가 보일까요?'),
+    {title:'적의 강화 현황이에요',text:'적이 전투와 채굴에 얼마나 투자했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .enemyLevel',next:'광산 찾기'},
+    findMine([0],'가운데 1번 광산을 누르세요','보랏빛 결정이 코리움이에요\n전장 가운데에 가장 큰 광산이 있어요'),
+    findMine([1,2],'작은 광산도 찾아보세요','2번과 3번은 소형 광산이에요\n둘 중 한 곳을 눌러 보세요'),
+    {title:'전장은 가로 8칸, 세로 8칸이에요',text:'바닥의 선을 따라 한 칸씩 세어 보세요\n병력이 움직일 거리도 이 칸으로 재요',next:'시점 돌리기'},
+    {title:'다른 각도에서 볼까요?',focus:'#stage',
+      text:'전장에 두 손가락을 대고 비튼 뒤 떼세요\n아래 회전 버튼을 눌러도 돼요',
+      enter(){initialOrbit=cam.orbit||0},
+      done:()=>Math.abs((cam.orbit||0)-initialOrbit)>.12&&!globalThis.CoriumFieldBusy?.(),
+      choices:[['90° 회전',()=>{cam.orbit=(initialOrbit+1)%4}]]},
+    {title:'코리움 3,500을 먼저 모으세요',text:'지금 가진 코리움이 3,500에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요',
+      enter:()=>hidePanels(),focus:ore,next:'다른 승리 방법'},
+    {title:'적 캐리어를 격침해도 이겨요',text:'적 캐리어의 내구도 800을 모두 깎으면 승리해요\n우리 캐리어가 먼저 파괴되면 패배해요',
+      focus:'#score1 .hullRead,#score0 .hullRead'}
+  ];
+
+  const mining=[
+    {checkpoint:true,title:'트루퍼가 출발을 기다려요',
+      text:'처음에는 대장 1기와 일반 트루퍼 2기가 있어요\n이들이 알아서 코리움을 캐고 운반해요',
+      enter(){start();leader=activeTroops(0).find(t=>t.foreman);balance=state.corium[0]},
+      tiles:()=>[{x:leader.x,y:leader.y,label:'대장'}],next:'채굴 칸 보기'},
+    {title:'1번 광산에는 채굴 칸이 2개예요',tiles:faces([0]),
+      text:'바닥에 광산 번호가 적힌 곳이 채굴 칸이에요\n대형 광산에서는 한 기가 한 번에 코리움 20을 실어요',next:'소형 광산 보기'},
+    {title:'2번과 3번은 한 칸씩이에요',tiles:faces([1,2]),
+      text:'소형 광산에서는 한 기가 한 번에 10을 실어요\n지금은 아군 기지에서 3번 광산이 가장 가까워요',next:'대장 따라가기'},
+    {title:'3번 광산으로 이동 중이에요',text:'가까운 소형 광산으로 가는 경로가 이미 켜져 있어요\n트루퍼가 채굴 칸에 도착하는 걸 지켜보세요',
+      play:true,done:()=>leader.mode==='mining'},
+    {title:'대장이 채굴을 시작했어요',text:'조금만 기다려 보세요\n코리움을 다 캐면 짐을 싣고 스스로 돌아와요',
+      play:true,done:()=>leader.mode==='back'&&leader.carry>0},
+    {title:'코리움 10을 실었어요',text:'아직 캐리어에 도착하기 전이에요\n지금 아군의 보유량은 얼마일까요?',focus:ore,
+      choices:[['300',()=>{}],['310',()=>{h.note('운반 중인 짐은 아직 보유량에 들어가지 않아요');return false}]]},
+    {title:'이제 캐리어로 돌아가요',text:'아군 보유량은 그대로 300이에요\n대장이 짐을 내려놓을 때 숫자가 어떻게 바뀌는지 보세요',
+      focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
+    {title:'첫 입고로 310이 됐어요',text:'대장이 가져온 10이 보유량에 더해졌어요\n다른 두 기도 돌아오는 대로 한 번씩 입고해요',focus:ore,next:'채굴 경로 바꾸기'},
+    carrier(0,'아군 캐리어를 누르세요','이제 가운데 대형 광산에도 트루퍼를 보내 볼게요'),
+    {title:'1번 경로를 켜세요',text:'운용 탭에서 광산 번호 1을 누르세요\n기존 3번 경로도 함께 유지돼요',
+      focus:'[data-mine="0"]',done:()=>state.mineSelection[0][0]},
+    {title:'두 광산으로 나뉘었어요',text:'번호 아래를 보세요\n1번에 1기, 3번에 2기가 배정됐어요\n이제 1번을 한 번 더 눌러 경로를 끄세요',
+      focus:'[data-mine="0"]',done:()=>!state.mineSelection[0][0]},
+    {title:'3번에 다시 3기를 배정했어요',text:'경로를 바꾸면 채굴 중인 아군 모두 처음부터 다시 캐요\n이미 실은 짐은 그대로 가져와요',
+      focus:'#mineRouteHint',next:'혼잡할 때는?'},
+    {title:'한 칸에 몇 기가 일하나요?',enter:()=>hidePanels(),tiles:faces([2]),
+      text:'지금처럼 3기까지는 괜찮아요\n같은 칸에서 아군 4기 이상이 함께 캐면 느려져요\n그때는 다른 경로도 열어 나눠 보내세요'}
+  ];
+  return {'01':landing,'02':mining};
+};
+
+;globalThis.BasicTraining=function(h){
+  const roster=['U10',...SQUAD_STARTERS.union.filter(id=>id!=='U10')];
+  const slot='#left [data-slot="0"]',other='[data-enemy-slot="0"]',token='[data-deploy="U10"]';
+  const home={x:4,y:7},front={x:4,y:5},flank={x:5,y:5},target={x:4,y:3};
+  const pick=sel=>document.querySelector(sel);
+  let a,b,injury,shots,escaped;
+  function setup(my=front,their=target){
+    h.start({deck:roster,funds:100});state.troops=[];
+    a=h.spawn('U10',my.x,my.y);
+    b=h.spawn('B01',their.x,their.y,1);
+    state.ready[1]=false;
+  }
+  function lock(){state.ready[1]=true;updateHUD()}
+  function contact(){
+    setup();lock();showCaptain(a);
+  }
+  const tap=(title,text,focus,done)=>({title,text,focus,done});
+  const mode=(key,title,text)=>tap(title,text,'[data-mode="'+key+'"]',()=>a.mode===key);
+  const skill=(key,title,text)=>tap(title,text,'[data-skills="'+key+'"]',()=>a.mode==='skill'&&a.targetSkillId===key);
+  function choose(p,label,title,text,run,done){
+    return {title,text,tiles:()=>[{...p,label,click(){
+      if(run())finishTargeting(a);
+      else h.note('지금은 이 칸을 지정할 수 없어요');
+    }}],done};
+  }
+  const move=(p,title,text)=>choose(p,'이동',title,text,()=>planMove(a,p),()=>a.route.some(t=>dist(t,p)===0));
+  const fire=(title,text)=>choose(target,'공격',title,text,()=>planAttack(a,b,b),()=>a.order?.kind==='attack');
+  const dash=(title,text)=>choose(target,'돌진',title,text,()=>FieldAbilities.playerSkill(0,a,target,'C03'),
+    ()=>a.commands?.includes('skill/C03')||a.y===3);
+  const ready=()=>tap('준비 완료를 누르세요','양쪽이 준비되면 남은 채굴량을 정산하고 동시에 움직여요','#readyBtn',()=>state.ready[0]||state.phase==='action');
+  const deploy=[
+    {checkpoint:true,title:'다섯 명이 탑승했어요',text:'스쿼드에 편성한 다섯 명 중 최대 세 명까지 함께 출격할 수 있어요\n왼쪽에 아군 출격 칸이 세 개 보이죠?',focus:'#left [data-slot]',
+      enter(){h.start({deck:roster})}},
+    tap('첫 번째 ＋를 누르세요','출격을 기다리는 엘리트의 토큰을 열어 볼게요',slot,()=>drawer),
+    {title:'토큰 두 개로 시작해요',text:'다섯 개를 섞어 두 개를 먼저 받아요\n다음 라운드마다 한 개씩, 손에는 최대 세 개까지 들어와요',focus:'#tags'},
+    tap('마테오 레온을 눌러 보세요','잠깐 누르면 토큰을 크게 볼 수 있어요\n아직 코리움은 들지 않아요',token,()=>overlay.classList.contains('open')),
+    tap('토큰을 뒤집어 보세요','앞면의 초상과 이름을 확인했으면 뒤집기를 눌러 보세요','#flipToken',()=>!!pick('#recruitOverlay .tokenReverse')),
+    tap('능력치를 확인하세요','이동력과 사거리를 확인한 뒤 오른쪽 위의 ×를 누르세요','#inspectClose',()=>!overlay.classList.contains('open')),
+    {title:'출격 비용은 200이에요',text:'코리움 300에서 200을 쓰면 얼마가 남을까요?',
+      choices:[['100',()=>true],['200',()=>{h.note('출격 비용 200을 빼 보세요');return false}]]},
+    {title:'토큰을 끌어서 놓으세요',text:'마테오 레온의 토큰을 누른 채 전장의 출격 칸으로 옮긴 뒤 손을 떼세요',focus:token,
+      berth:t=>!dist(t,home),tiles:[{...home,label:'출격'}],done:()=>state.captains.some(u=>u.id==='U10'&&u.live)},
+    {title:'첫 출격 성공',text:()=>`코리움 ${state.corium[0]}이 남았어요\n왼쪽 초상에서 명령을 내렸는지도 확인할 수 있어요`,focus:slot+',#score0'}
+  ];
+  const movements=[
+    {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 40초 동안 명령을 정해요\n설명을 읽는 동안 훈련 시계는 멈춰 있어요',focus:'#phaseLabel',
+      enter(){setup(home,{x:4,y:0});planMove(b,target);lock()}},
+    tap('마테오 레온을 선택하세요','왼쪽 아군 초상을 누르세요\n전장에서 직접 눌러도 같은 창이 열려요',slot,()=>selection===a),
+    mode('move','이동을 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
+    move({x:4,y:6},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
+    {title:'①은 첫 번째 명령이에요',text:'아직 출발하지 않았어요\n반투명한 잔상은 도착할 위치예요',focus:'[data-mode="move"]'},
+    {title:'잔상을 눌러 보세요',text:'도착할 칸의 잔상에서도 명령을 수정할 수 있어요',enter:hidePanels,
+      tiles:()=>[{x:4,y:6,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
+    tap('이동을 다시 누르세요','①이 붙은 명령을 다시 누르면 예약이 취소돼요','[data-mode="move"]',()=>!a.route.length),
+    mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),
+    move(front,'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
+    ready(),
+    {title:'이제 액션이에요',text:'양쪽 명령이 동시에 실행돼요\n앞쪽에서 적도 다가오고 있어요',play:true,
+      done:()=>state.phase==='action'&&b.y===3&&state.time>=1.5},
+    {title:'다음 명령을 준비하세요',text:'적과 두 칸 떨어졌어요\n다음 커맨드에서 이 거리를 이용해 볼게요'}
+  ];
+  const attack=[
+    {checkpoint:true,title:'적의 초상을 누르세요',text:'아래쪽 적군 목록에서 통뼈를 골라 보세요',enter(){setup();lock()},focus:other,done:()=>selection===b},
+    tap('상세 스탯을 누르세요','적의 사거리를 먼저 읽으면 안전한 위치를 고를 수 있어요','[data-info-elite="stats"]',()=>eliteInfo==='stats'),
+    {title:'적의 사거리는 1이에요',text:'사거리 1은 주변 여덟 칸, 2는 가로와 세로로 두 칸 이내인 정사각형이에요\n사거리 3은 상하좌우 직선으로 닿아요'},
+    tap('우리 엘리트를 선택하세요','마테오 레온의 사거리는 2예요\n지금 거리에서는 우리만 공격할 수 있어요',slot,()=>selection===a),
+    mode('attack','공격을 누르세요','공격할 수 있는 칸이 표시돼요'),
+    fire('통뼈가 있는 칸을 누르세요','명령은 지정한 칸을 기준으로 판정해요'),
+    ready(),
+    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,done:()=>b.curhp<b.hp},
+    {title:'타격 · 100%',text:()=>`적군 초상 옆에 타격이 떴어요\n공속 ${displayAttackSpeed(a.spd)}를 반올림한 ${attackCount(a)}회로 피해를 나눠 줘요`,focus:other},
+    {checkpoint:true,title:'이동 뒤 공격해 볼까요?',text:'한 번에 여러 명령을 예약할 수 있어요\n먼저 이동을 누르세요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
+    move(flank,'옆 칸으로 이동하세요','도착한 위치에서 다음 공격의 사거리를 계산해요'),
+    mode('attack','이번엔 공격을 누르세요','이동할 위치에서 통뼈까지 닿는지 보세요'),
+    fire('두 번째 명령을 지정하세요','통뼈가 서 있는 칸을 누르세요'),
+    {title:'① 이동　② 공격',text:'이동한 뒤 사거리가 닿으면 공격해요\n준비되면 두 명령을 실행해 볼게요',focus:'[data-mode="move"],[data-mode="attack"]'},
+    ready(),
+    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',play:true,done:()=>b.curhp<b.hp},
+    {checkpoint:true,title:'이번엔 공격부터',text:'같은 상황에서 공격을 먼저 예약해 보세요',enter:contact,focus:'[data-mode="attack"]',done:()=>a.mode==='attack'},
+    fire('지금 위치에서 공격하세요','출발하기 전의 사거리가 기준이에요'),
+    mode('move','이동을 누르세요','공격을 마친 뒤 이동할 칸을 정할게요'),
+    move(flank,'같은 옆 칸을 누르세요','이번에는 이동이 두 번째 명령이에요'),
+    {title:'① 공격　② 이동',text:'첫 타격 직후에는 아직 제자리예요\n예약한 공격을 마쳐야 이동을 시작해요',focus:'[data-mode="move"],[data-mode="attack"]'},
+    ready(),
+    {title:'끝까지 지켜보세요',text:'제자리에서 공격한 뒤 이동하는 순서를 확인하세요',play:true,done:()=>a.x===5&&b.curhp<b.hp},
+    {title:'같은 두 명령, 다른 결과',text:'먼저 거리를 좁힐 때는 이동부터\n지금 위치가 유리하면 공격부터 예약하세요'}
+  ];
+  const passive='[data-info-elite="passive"]';
+  const info=[
+    {checkpoint:true,title:'패시브를 열어 보세요',text:'지휘관이 누르지 않아도 조건이 맞으면 자동으로 적용되는 능력이에요',
+      enter(){contact();b=h.spawn('U01',5,5)},focus:passive,done:()=>eliteInfo==='passive'},
+    {title:'세력과 병과',text:'연합군은 세력 패시브 협동을 공유해요\n화력 병과의 마테오 레온에게는 병과 패시브 확산도 있어요'},
+    tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
+    tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
+    {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
+    {title:'액티브 스킬은 언제 쓸까요?',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
+      enter:()=>showCaptain(a),focus:'[data-skills="C03"]'},
+    tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
+    {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
+  ];
+  const queue=[
+    {checkpoint:true,title:'세 명령을 이어 보세요',text:'이동과 공격 사이에 스킬을 넣어 먼 거리의 적에게 접근해 볼게요',enter(){setup(home,{x:4,y:2});lock();showCaptain(a)}},
+    mode('move','① 이동부터 예약하세요','이동을 누르세요'),
+    move(front,'표시된 칸까지 전진하세요','두 칸 이동해도 아직 사거리가 한 칸 모자라요'),
+    skill('C03','② 돌진을 누르세요','이번에는 예약 시전이에요\n돌진을 미리 정하면 이동 다음에 실행돼요'),
+    dash('빈칸까지 돌진하세요','이동을 마칠 위치에서 직선으로 두 칸 앞을 지정하세요'),
+    mode('attack','③ 공격을 누르세요','돌진이 끝날 위치에서 공격 범위를 계산해요'),
+    choose({x:4,y:2},'공격','통뼈를 지정하세요','이제 바로 앞에 적이 있어요',()=>planAttack(a,b,b),()=>a.order?.kind==='attack'),
+    {title:'① 이동　② 돌진　③ 공격',text:'버튼의 숫자가 실제 실행 순서예요\n경계를 고르면 이 세 명령은 모두 취소돼요',focus:'[data-mode="move"],[data-skills="C03"],[data-mode="attack"]'},
+    ready(),
+    {title:'순서대로 실행 중',text:'두 칸 걸은 뒤 돌진하고 마지막에 공격해요',play:true,done:()=>a.y===3&&b.curhp<b.hp},
+    {title:'첫 타격 성공',text:'스킬로 위치가 바뀌면 다음 명령의 사거리도 바뀌어요'}
+  ];
+  function incoming(){
+    setup(front,{x:4,y:4});planAttack(b,a,a);lock();phaseAction();showCaptain(a);
+  }
+  function pursuit(){
+    setup();planAttack(a,b,b);lock();phaseAction();showCaptain(a);escaped=false;
+  }
+  function slip(){
+    if(!escaped&&a.shotsFired&&FieldAbilities.playerSkill(1,b,{x:4,y:2},'C09'))escaped=true;
+    return !!a.order?.followWindow;
+  }
+  function remember(){injury=b.curhp;shots=a.order.remaining}
+  function resumed(){return b.curhp<injury&&a.order?.remaining<shots&&BattleRead.get(a)?.kind==='relock'}
+  const evade=[
+    {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
+    skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
+    choose({x:4,y:6},'회피','한 칸 물러나세요','적의 사거리는 1이에요\n뒤로 물러나면 두 칸이 돼요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
+    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,done:()=>state.time>.65},
+    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,done:slip},
+    {title:'공격이 멈췄어요',text:()=>`회피 −0이 한 번 뜨고 ${a.order.remaining}회가 남았어요\n이때 이동 스킬로 적의 상하좌우에 붙으면 남은 공격을 이어 갈 수 있어요`,enter:remember,focus:slot},
+    skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
+    dash('적 바로 앞으로 돌진하세요','표시된 빈칸으로 들어가세요\n장애물이 사이를 막으면 추격할 수 없어요'),
+    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,done:resumed},
+    {title:'추격 성공',text:()=>`추격으로 피해를 줬어요\n남은 공격은 ${a.order?.remaining||0}회예요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요`,focus:other}
+  ];
+  const timed=[
+    {title:'실전 연습',text:'첫 타격 직후 적이 회피해요\n시계가 멈추지 않는 동안 돌진을 써서 추격하세요',next:'도전 시작',enter:contact},
+    {title:'추격하세요',text:'적이 회피하면 돌진으로 바로 앞 칸에 붙으세요',enter:pursuit,play:true,focus:'[data-skills="C03"],#stage',
+      done(){
+        if(slip()&&injury==null)remember();
+        if(resumed())return true;
+        if(!a.order?.remaining||state.phase!=='action'||a.y!==5&&a.y!==3){
+          h.goto(3);return false;
+        }
+        return false;
+      }},
+    {title:'추격 성공',text:'적이 이탈한 뒤 남은 공격을 다시 연결했어요',choices:[['훈련 완료',()=>{h.goto(4);return false}]]},
+    {title:'추격 기회를 놓쳤어요',text:'회피 −0이 뜬 뒤 돌진으로 적이 떠난 원래 칸에 붙어 보세요',
+      choices:[['재도전',()=>{injury=undefined;h.goto(1);return false}]]}
+  ];
+  return {'03':deploy,'04':movements,'05':attack,'08A':info,'08B':queue,'08C':h.timed?timed:evade};
+};
+
+;// Keep the battlefield and its orders real. Only the opposing plans are scripted.
+globalThis.TacticsTraining=function(h){
+  let hero,first,second,last;
+  const rear={x:4,y:3},side={x:5,y:3},gate={x:4,y:4},right={x:5,y:4},left={x:3,y:5};
+  const mark=(p,label,click)=>({x:p.x,y:p.y,label,click});
+  function field(id='U10'){
+    h.start();
+    state.troops=[];
+    hero=h.spawn(id,4,5);
+  }
+  function enemy(id,p,destination,hp){
+    const u=h.spawn(id,p.x,p.y,1);
+    if(hp!=null)u.curhp=u.displayhp=hp;
+    if(destination){
+      state.ready[1]=false;
+      planMove(u,destination);
+      state.ready[1]=true;
+    }
+    return u;
+  }
+  const mode=(id,title,text)=>({title,text,focus:'[data-mode="'+id+'"]',done:()=>hero.mode===id});
+  const attack=(p,label)=>mark(p,label,()=>{
+    if(planAttack(hero,p))finishTargeting(hero);
+  });
+  const reserved=()=>hero.order?.kind==='attack';
+  const play=(title,text,done)=>({title,text,play:true,
+    enter(){hidePanels();if(state.phase==='command')phaseAction()},done});
+  const watch=(seconds=1)=>play('공격 판정을 살펴보세요','적의 위치와 피해 표시를 확인하세요',
+    ()=>state.time>=seconds||state.phase!=='action');
+  const ready=()=>({title:'준비 완료를 누르세요',text:'이제 두 진영이 동시에 행동해요',
+    enter(){hidePanels()},focus:'#readyBtn',done:()=>state.ready[0]||state.phase==='action'});
+
+  const shots=[
+    {checkpoint:true,title:'적이 다른 칸으로 가면?',text:'마테오가 통뼈의 현재 칸을 노려요\n첫 타격은 기본 피해의 100%예요\n그다음 통뼈가 두 칸 이동해요',
+      enter(){field();enemy('B01',rear,right);planAttack(hero,rear)},
+      tiles:[mark(rear,'공격'),mark(right,'도착')],next:'공격 보기'},
+    watch(),
+    {title:'스침 · 50%',text:'통뼈가 움직여도 마테오의 사거리 안에 보여요\n처음 노린 적이 몇 칸을 이동했든 남은 공격은 절반의 피해를 줘요',next:'사거리 밖이라면?'},
+    {checkpoint:true,title:'이번에는 근접 공격이에요',text:'존 머서의 사거리는 한 칸이에요\n바로 앞의 통뼈가 한 칸 물러나요',
+      enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
+      tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
+    watch(1.15),
+    {title:'회피 · −0',text:'통뼈가 사거리 밖으로 나가 피해가 멈췄어요\n남은 공격이 있을 때 이동 스킬로 같은 적 옆에 붙으면 추격할 수 있어요',next:'빈칸을 노리면?'},
+    {checkpoint:true,title:'빈칸 옆에 적이 있어요',text:'이번에는 마테오가 빈칸을 공격해요\n통뼈는 그 옆에서 움직이지 않아요',
+      enter(){field();enemy('B01',side);planAttack(hero,rear)},
+      tiles:[mark(rear,'공격')],next:'공격 보기'},
+    watch(.5),
+    {title:'불발 · 피해 없음',text:'노린 빈칸에 적이 들어오지 않았어요\n옆 칸에 있는 통뼈에게는 스침도 발생하지 않아요',next:'앞이 막히면?'},
+    {checkpoint:true,title:'아군이 사선에 들어와요',text:'마테오와 통뼈 사이로 존 머서가 이동해요\n첫 타격 뒤에 어떤 일이 생길까요?',
+      enter(){field();enemy('B01',rear);planMove(h.spawn('U01',right.x,right.y),gate);planAttack(hero,rear)},
+      tiles:[mark(gate,'이동'),mark(rear,'공격')],next:'공격 보기'},
+    watch(.55),
+    {title:'차단 · 피해 중단',text:'사거리 안이라도 장애물이나 다른 엘리트가 가리면 공격이 막혀요\n아군 엘리트도 사선을 막아요',next:'예측 공격 연습'},
+    {checkpoint:true,...mode('attack','공격을 누르세요','통뼈가 표시된 빈칸으로 이동해요\n마테오로 도착 지점을 먼저 노려 보세요'),
+      enter(){field();enemy('B01',side,rear);showCaptain(hero)},tiles:[mark(rear,'도착')]},
+    {title:'빈칸을 누르세요',text:'통뼈가 들어올 칸에 공격을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
+    ready(),watch(.8),
+    {title:'적중 · 200%',text:'예약할 때 비어 있던 칸에 적 엘리트가 들어왔어요\n이렇게 이동을 예측해 맞히면 두 배의 피해를 줘요',next:'직접 예측하기'}
+  ];
+  const exercise=shots.length;
+  const success=()=>hero.order?.result==='predicted';
+  shots.push(
+    {checkpoint:true,...mode('attack','이번엔 직접 노려 보세요','통뼈가 마테오를 향해 한 칸 다가올 거예요\n공격을 눌러 적중에 도전하세요'),
+      enter(){field();enemy('B01',rear,gate);showCaptain(hero)}},
+    {title:'어느 칸을 공격할까요?',text:'통뼈가 마테오를 향해 한 칸 다가와요\n세 칸 중 한 곳을 고르세요',
+      tiles:[attack(rear,'A'),attack(side,'B'),attack(gate,'C')],done:reserved},
+    ready(),watch(),
+    {title:()=>success()?'예측 성공 · 200%':hero.order?.result==='graze'?'타격 뒤 스침':'불발',
+      text:()=>success()?'통뼈의 이동을 정확히 읽었어요\n적이 들어올 빈칸을 노려 두 배의 피해를 줬어요':
+        hero.order?.result==='graze'?'현재 위치를 노려 첫 타격 뒤에는 스쳤어요\n이번엔 통뼈가 들어올 빈칸을 노려 보세요':
+        '통뼈가 그 칸으로 가지 않았어요\n마테오와의 거리가 한 칸 가까워지는 곳을 찾아보세요',
+      get choices(){return success()?[['훈련 마치기',()=>{}]]:[['다시 도전',()=>{h.goto(exercise);return false}]]}}
+  );
+
+  const stance=()=>({title:'경계를 누르세요',text:'이 라운드에는 경계만 수행해요\n기존 이동과 공격은 모두 취소돼요',
+    focus:'[data-mode="guard"]',done:()=>hero.order?.kind==='guard'&&hero.commands.join()==='guard'&&!hero.route.length});
+  const guard=[
+    {checkpoint:true,title:'중앙 통로를 지키세요',text:'사거리가 긴 마테오도 경계할 때는 대각선을 포함한 주변 여덟 칸만 지켜요',
+      enter(){
+        field();
+        first=enemy('B06',rear,gate,1);
+        second=enemy('B07',side,right,12);
+      },tiles:()=>guardPreview(hero),next:'명령 예약하기'},
+    {...mode('move','먼저 이동을 누르세요','이동과 공격을 예약한 뒤 경계로 바꿔 볼게요'),enter(){showCaptain(hero)}},
+    {title:'옆 칸으로 이동을 예약하세요',text:'표시된 칸을 누르세요',
+      tiles:[mark(left,'이동',()=>{if(planMove(hero,left))finishTargeting(hero)})],done:()=>hero.route.length>0},
+    mode('attack','공격을 누르세요','이동 명령 뒤에 공격을 추가하세요'),
+    {title:'히죽을 공격하세요',text:'히죽이 있는 칸을 눌러 두 번째 명령을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
+    stance(),
+    {title:'경계만 남았어요',text:'이동과 공격이 사라졌죠?\n경계는 단독 명령이라 순서 번호가 붙지 않아요',focus:'[data-mode="guard"]',next:'진입 막기'},
+    ready(),
+    play('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
+    {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 있어요\n새 공격 명령 없이도 장다리를 상대할 수 있을까요?',next:'계속 지켜보기'},
+    play('대상을 바꿨어요','경계는 상대가 사라지면 범위 안의 다른 적을 찾아요',()=>second.curhp<12),
+    {title:'장다리의 체력이 줄었어요',text:'경계는 행동 단계가 끝날 때까지 이어져요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
+    play('첫 라운드 마무리','장다리가 경계 범위 안에 남아 있어요',()=>state.round===2),
+    {title:'한 라운드 더 지키세요',text:'성깔이 통로로 접근해요\n이동이나 공격을 예약하지 않고 바로 경계를 눌러 보세요',
+      enter(){last=enemy('B08',rear,gate,1);showCaptain(hero)},focus:'[data-mode="guard"]',done:stance().done},
+    ready(),
+    play('남은 적을 막으세요','경계 범위에 남은 적과 새로 들어오는 적을 차례로 공격해요',()=>!second.live&&!last.live),
+    {title:'두 라운드 방어 성공',text:'마테오가 자리를 지키며 적 세 명을 막았어요\n적이 들어올 길목을 고르고 라운드마다 경계를 다시 명령하세요'}
+  ];
+  return {'06':shots,'07':guard};
+};
+
+;// The practice roster and all decisions are local to this lesson visit.
+globalThis.AdvancedTraining=function(h){
+  let hero,worker,rival,started,choice,projections,first,enemy,health;
+  const home={x:4,y:7},front={x:4,y:5},dock={x:3,y:0},wing={x:4,y:3};
+  const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
+  const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
+  const money=n=>Math.round(n).toLocaleString('ko-KR');
+  const ordered=id=>[id,...SQUAD_STARTERS.union.filter(it=>it!==id)];
+  const count=()=>activeTroops(0).length;
+  const spawn=(id,p,side=0)=>h.spawn(id,p.x,p.y,side);
+  function place(t,p,fields={}){
+    Object.assign(t,p,{ix:p.x,iy:p.y,face:null,move:0,mode:'to',progress:0},fields);
+    return t;
+  }
+  const here=(p,label,click)=>({...p,label,click});
+  const atBase=(id='U10')=>state.captains.find(u=>u.id===id&&!u.side&&u.live);
+  const moveTo=(p,label,text)=>({title:label,text,tiles:[here(p,'이동',()=>{
+    if(planMove(hero,p))finishTargeting(hero);
+  })],done:()=>hero.route.some(t=>!dist(t,p))});
+  const mode=(id,title,text)=>({title,text,focus:'[data-mode="'+id+'"]',done:()=>hero.mode===id});
+  const ready=text=>({title:'준비 완료를 누르세요',text,focus:'#readyBtn',done:()=>state.ready[0]||state.phase==='action'});
+  const tab=(page,title,text)=>({title,text,focus:'[data-carrier-page="'+page+'"]',done:()=>carrierPage===page});
+  const run=(title,text,done)=>({title,text,play:true,enter(){hidePanels();started=state.elapsed},done});
+  const again=index=>()=>{h.goto(index);return false};
+  const stats=(...rows)=>'<div class="lessonValues">'+rows.map(([key,value])=>'<div><span>'+key+'</span><b>'+value+'</b></div>').join('')+'</div>';
+  function injured(p){
+    h.start({funds:300});
+    hero=spawn('U10',p);
+    hero.curhp=hero.displayhp=52;
+    showCaptain(hero);
+  }
+  function returnCargo(t,x,y,move=0){
+    return place(t,{x,y},{mode:'back',carry:coriumMineYield(0),cargoOrigin:0,move});
+  }
+
+  const operations=[
+    {checkpoint:true,title:'아군 캐리어를 눌러 보세요',text:'캐리어에서 트루퍼를 생산하고 광산별로 이동 경로를 정할 수 있어요',
+      enter(){h.start()},focus:'#stage',tiles:[here(home,'캐리어',()=>showCarrier())],done:()=>popup==='carrier'},
+    {title:'트루퍼 3/3',text:'앞 숫자는 현재 인원, 뒤 숫자는 수용량이에요\n처음에는 대장 1기와 일반 트루퍼 2기가 함께 출발해요',focus:crew},
+    {title:'트루퍼가 일하는 곳',text:'광산 번호 아래 숫자가 배정 인원이에요\n경로를 정해 주면 스스로 채굴하고 캐리어로 돌아와요',
+      focus:'[data-mine] [data-assigned]',next:'교전 보기'},
+    {...run('인접하면 자동 교전','광산 근처에서 두 트루퍼가 만났어요\n별도 명령 없이 서로 공격하는 모습을 보세요',()=>worker.hp<worker.maxhp&&rival.hp<rival.maxhp),
+      enter(){
+        hidePanels();
+        worker=place(activeTroops(0).find(t=>!t.foreman),{x:4,y:4});
+        rival=place(activeTroops(1).find(t=>!t.foreman),wing);
+      }},
+    {title:'엘리트가 오면 호위가 필요해요',text:'트루퍼끼리는 맞서 싸워요\n적 엘리트에게 공격받으면 반격할 수 없어요',
+      html:()=>stats(['아군 체력',Math.ceil(worker.hp)+' / '+worker.maxhp],['적군 체력',Math.ceil(rival.hp)+' / '+rival.maxhp]),next:'대장 전사 상황'},
+    {title:'대장은 자동으로 충원돼요',text:'대장도 피해를 받아요\n전사하면 캐리어에서 무료로 새 대장이 나와 3/3을 유지해요',
+      enter(){activeTroops(0).find(t=>t.foreman).hp=0;replenishCrew(new Set([0]));showCarrier()},
+      focus:crew+',#score0',next:'일반 트루퍼 전사 상황'},
+    {title:'빈자리 1개를 채우세요',text:'일반 트루퍼가 전사해 2/3이 됐어요\n트루퍼 생산을 눌러 코리움 50으로 한 기를 보충하세요',
+      enter(){worker.hp=0;replenishCrew(new Set([0]));updateHUD()},
+      focus:'[data-recruit]',done:()=>count()===3},
+    {title:'다시 3/3이 됐어요',text:'수용량이 가득 차면 더 생산할 수 없어요\n인원을 더 늘리려면 캐리어를 강화하세요',focus:crew+',#score0'}
+  ];
+
+  const upgrades=[
+    {checkpoint:true,...tab('up','강화 탭을 누르세요','트루퍼 3기와 코리움 500이 있어요\n먼저 수송대를 5기로 늘려 봐요'),
+      enter(){h.start({funds:500});showCarrier()}},
+    {title:'수용량을 늘리세요',text:'수용량을 눌러 코리움 150으로 두 자리를 여세요',focus:capacity,done:()=>troopCapacity(0)===5},
+    tab('ops','현재 인원은 3/5예요','새로 생긴 두 자리는 아직 비어 있어요\n운용 탭으로 돌아가세요'),
+    {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 누르세요\n한 기에 50씩 총 100이 들어요',focus:'[data-recruit]',done:()=>count()===5},
+    tab('up','5/5 · 수송대 완성','코리움이 250 남았어요\n강화 탭에서 채굴 속도를 높여 봐요'),
+    {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 채굴 속도가 12%p 올라요\n왕복 이동 시간은 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
+    {title:'전투를 한 단계 올리세요',text:'트루퍼의 최대 체력이 3 늘고 트루퍼끼리 싸울 때 공격력과 방어력이 올라요',focus:combat,done:()=>state.upgrades[0][0]===1},
+    {title:'강화 비용도 승리에 영향을 줘요',text:'코리움 450을 써서 50이 남았어요\n승리 목표 3,500까지 모아야 할 양도 그만큼 늘었어요',
+      focus:crew+',#score0',html:()=>stats(['트루퍼',count()+' / '+troopCapacity(0)],['목표까지',money(CFG.goal-state.corium[0])])}
+  ];
+
+  const reserve=[
+    {checkpoint:true,title:'손패를 여세요',text:'캐리어의 운용 탭에서 손패를 누르세요\n출격 가능한 엘리트를 볼 수 있어요',focus:'[data-hand]',
+      enter(){h.start({funds:500});showCarrier()},done:()=>drawer},
+    {title:'토큰을 교체해 보세요',text:'코리움 300으로 손패 전체를 다시 뽑아요\n같은 엘리트가 또 나올 수도 있어요',
+      focus:'#shuffleBtn',done:()=>state.coriumSpent[0]===CFG.tokenSwapCost},
+    {title:'출격 비용도 남겨 두세요',text:'코리움 200이 남았어요\n원하는 토큰을 뽑아도 비용이 부족하면 출격할 수 없어요',focus:'#score0',next:'철수 연습'},
+    {checkpoint:true,title:'체력이 낮은 마테오를 철수시키세요',text:'이미 아군 기지에 있어요\n마테오를 누른 채 아군 캐리어 위로 끌어 놓으세요',
+      enter(){injured(home);hidePanels()},focus:'#stage',tiles:[here(home,'철수')],
+      done:()=>!hero.live,choices:[['철수 시범',()=>withdrawElite(0,hero)]]},
+    {title:'마테오가 손패에 돌아왔어요',text:'커맨드에서 바로 철수했으니 다음 라운드부터 재출격할 수 있어요\n다시 철수하려면 3라운드를 기다려요',
+      enter(){showDrawer()},focus:'[data-deploy="U10"] .redeployWait',next:'이동 후 철수'},
+    {checkpoint:true,...mode('move','이번엔 기지 밖에 있어요','이동을 눌러 먼저 아군 기지로 돌아갈 경로를 정하세요'),enter(){injured(front)}},
+    moveTo(home,'기지로 복귀하세요','표시한 아군 정박지 칸을 누르세요\n도착할 칸에 마테오의 잔상이 생겨요'),
+    {title:'잔상을 캐리어로 끌어 놓으세요',text:'기지에 있는 잔상을 끌면 도착 후 철수를 예약해요\n다시 끌면 예약이 취소돼요',
+      enter(){hidePanels()},focus:'#stage',tiles:[here(home,'잔상')],done:()=>hero.commands.includes('withdraw'),
+      choices:[['철수 예약 시범',()=>hero.commands.includes('withdraw')||planWithdraw(hero)]]},
+    ready('기지로 이동한 뒤 철수할 거예요\n밀려나거나 길이 막혀 예약한 칸에 도착하지 못하면 탑승할 수 없어요'),
+    run('도착 후 철수','마테오가 기지에 도착해 탑승하는 모습을 지켜보세요',()=>!hero.live&&state.round>1),
+    {title:'마테오를 재출격시키세요',text:'손패에서 마테오를 아군 기지로 끌어 놓으세요\n처음과 같은 코리움 200이 들어요',
+      enter(){showDrawer()},focus:'[data-deploy="U10"]',tiles:[here(home,'재출격')],done:()=>!!atBase()},
+    {title:'재출격하면 체력이 가득 차요',text:'자진 철수한 마테오의 체력이 회복됐어요\n아스트라의 강제 귀환은 예외로, 귀환 당시 체력을 유지해요',
+      enter(){showCaptain(atBase())},focus:'[data-health]',html:()=>stats(['철수 전',52],['재출격 후',atBase().curhp+' / '+atBase().hp])}
+  ];
+
+  function sail(){
+    const env=viewEnv(),mid=border(1).map(p=>env.gridPoint(p.x,p.y)).reduce((a,p)=>({x:a.x+p.x/4,y:a.y+p.y/4}),{x:0,y:0});
+    handleTap(mid.x,mid.y);
+  }
+  const carrier=[
+    {checkpoint:true,title:'기지 네 칸을 확인하세요',text:'캐리어가 정박해 있는 동안 아군 기지에서 엘리트는 공격 피해를 절반만 받고 트루퍼는 피해를 받지 않아요',
+      enter(){h.start();hero=spawn('U10',home)},tiles:()=>border(0).map(p=>here(p,'기지'))},
+    {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
+    {title:'아군 캐리어를 선택하세요',text:'준비 완료 전에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
+      focus:'#stage',tiles:[here({x:3,y:7},'캐리어',()=>showCarrier())],done:()=>popup==='carrier'},
+    {title:'비어 있는 B 부두를 누르세요',text:'정박지를 옮기면 출격 위치와 트루퍼의 복귀 경로가 바뀌어요',
+      tiles:[here({x:7,y:3.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
+    ready('액션이 시작되면 B 부두로 출항해요\n기존 기지에 남은 마테오의 보호도 사라져요'),
+    run('캐리어 이동 중','새 정박지 네 칸이 아군 기지가 돼요',()=>dockedSite(state,0)===1),
+    {title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
+      enter(){state.upgrades[1]=[1,2,1];hidePanels()},focus:'#stage',tiles:[here(dock,'적 캐리어',()=>inspectEnemyCarrier())],done:()=>popup==='enemyCarrier'},
+    {title:'적의 강화 현황',text:'적은 전투와 수용량보다 채굴을 한 단계 더 올렸어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.enemyLevel',next:'선체 공격'},
+    {checkpoint:true,...mode('move','적 캐리어의 체력이 5 남았어요','원거리 엘리트도 선체를 공격하려면 적 기지에 들어가야 해요\n이동을 누르세요'),
+      enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',{x:3,y:2});showCaptain(hero)}},
+    moveTo(dock,'적 정박지에 진입하세요','적 캐리어가 정박한 네 칸 중 표시한 칸을 누르세요'),
+    mode('attack','공격을 누르세요','이동 후에 적 기지에서 선체를 공격하도록 예약해요'),
+    {title:'적 캐리어를 지정하세요',text:'공격 전에 적 캐리어가 떠나거나 아군이 정박지를 벗어나면 불발이에요',
+      tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
+    ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
+    run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
+    {title:'적 캐리어 격침',text:'적 캐리어 체력을 0으로 만들면 코리움을 3,500까지 모으기 전에도 승리해요'}
+  ];
+
+  // Three projections start from the same unopposed central route. Use the
+  // game's fixed step, pathing, congestion, mining and unloading rules. Only
+  // the selected purchase is committed to the live exercise afterwards.
+  const growth=['트루퍼 2기','채굴 강화','저축'];
+  function invest(index){
+    if(index===0){produceTrooper(0);produceTrooper(0)}
+    if(index===1)applyTrooperUpgrade(0,1);
+  }
+  function forecast(_,index){
+    const live=state;
+    try{
+      state={...live,upgrades:live.upgrades.map(row=>row.slice()),troops:live.troops.map(t=>({...t})),
+        spawns:live.spawns.slice(),corium:live.corium.slice(),coriumSpent:[0,0],deposits:[0,0],
+        richDeposits:[0,0],deliveryCues:[],mineWorkers:live.mineWorkers.slice(),tacticalStats:null};
+      invest(index);
+      state.settlingCommand=true;
+      const balances=[state.corium[0]],steps=Math.round(CFG.command/BATTLE_STEP);
+      for(let i=1;i<=steps*3;i++){
+        state.elapsed+=BATTLE_STEP;
+        for(const t of state.troops)troopStep(t,BATTLE_STEP);
+        countMineWorkers();
+        if(i===steps||i===steps*3)balances.push(state.corium[0]);
+      }
+      return balances;
+    }finally{state=live}
+  }
+  function compare(){
+    return '<table class="lessonForecast"><thead><tr><th>투자</th><th>직후</th><th>40초 후</th><th>120초 후</th></tr></thead><tbody>'+
+      projections.map((row,i)=>'<tr'+(i===choice?' class="chosen"':'')+'><th>'+(i===choice?'✓ ':'')+growth[i]+'</th>'+
+        row.map(n=>'<td>'+money(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  }
+  function central(){
+    state.mineSelection[0]=state.mines.map((v,i)=>!i);
+    distributeTroopers(0);
+  }
+  function escort(){
+    if(!deployElite(0,'U10',home))return false;
+    hero=atBase();
+    planMove(hero,{x:4,y:6});planAttack(hero,enemy,enemy);
+  }
+  const investment=[
+    {checkpoint:true,title:'1 / 3　안전한 중앙 광산',wide:true,
+      text:'코리움 300 · 트루퍼 3/5\n적이 없는 중앙 광산을 오래 쓸 수 있어요\n120초 뒤 보유량을 늘리려면 어떻게 할까요?',
+      enter(){
+        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();
+        projections=growth.map(forecast);
+      },
+      choices:growth.map((name,i)=>[name+(i===2?'':' · 100'),()=>{choice=i;invest(i);updateHUD()}])},
+    {title:'시간에 따른 보유 코리움',wide:true,text:'40초 뒤엔 저축이 앞서지만, 120초 동안 수송로를 지키면 트루퍼 두 기의 추가 입고가 생산비를 넘어요',
+      html:compare,choices:[['다른 선택 보기',again(0)],['다음 문제',()=>{}]]},
+    {checkpoint:true,title:'2 / 3　위험한 수송로',
+      text:'코리움 200 · 트루퍼 5/5\n적이 코리움 20을 실은 트루퍼를 노려요\n체력이 6 남은 수송대를 지켜 보세요',
+      enter(){
+        h.start({funds:200,deck:ordered('U10')});
+        state.upgrades[0][2]=1;spawnTrooper(0);spawnTrooper(0);central();
+        worker=returnCargo(activeTroops(0).find(t=>!t.foreman),4,6);
+        worker.hp=6;
+        enemy=spawn('B01',{x:4,y:4},1);
+        state.ready[1]=false;
+        planMove(enemy,front);planAttack(enemy,worker,worker);state.ready[1]=true;
+      },
+      tiles:[here({x:4,y:6},'수송'),here({x:4,y:4},'적')],
+      choices:[['채굴 강화 · 100',()=>applyTrooperUpgrade(0,1)],['마테오 호위 · 200',escort],['저축',()=>{}]]},
+    {title:'수송로 교전',text:'트루퍼가 적의 공격을 견디고 캐리어에 도착하는지 지켜보세요',
+      enter(){phaseAction();hidePanels()},play:true,done:()=>worker.hp<=0||state.deposits[0]>0},
+    {title:()=>worker.hp>0?'호위에 성공했어요':'짐을 잃었어요',text:()=>worker.hp>0?'마테오가 공격을 받아 주는 사이 트루퍼가 안전하게 입고했어요':'입고 전에 쓰러지면 짐을 잃어요\n위험한 구간에서는 엘리트를 보내 수송대를 보호하세요',
+      html:()=>stats([worker.hp>0?'호위 성공 · 입고':'트루퍼 전사 · 입고','+'+state.deposits[0]],['남은 트루퍼',count()+' / 5'],['보유 코리움',state.corium[0]]),
+      choices:[['다른 선택 보기',again(2)],['다음 문제',()=>{}]]},
+    {checkpoint:true,title:'3 / 3　결승선 앞에서',text:'아군 3,460 · 적군 3,480\n아군은 두 기가 20씩, 적군은 한 기가 20을 싣고 복귀 중이에요\n아군이 먼저 도착해요',
+      enter(){
+        h.start({funds:3460,deck:ordered('U10')});state.corium[1]=3480;
+        state.upgrades[0][2]=1;
+        const [a,b]=activeTroops(0),[e]=activeTroops(1);
+        returnCargo(a,3,5,1.32);returnCargo(b,4,5,1.32);returnCargo(e,4,3,.76);
+        updateHUD();
+      },
+      choices:[['트루퍼 생산 · 50',()=>produceTrooper(0)],['그대로 입고',()=>{}],['마테오 출격 · 200',()=>deployElite(0,'U10',home)]]},
+    run('입고 경쟁','먼저 3,500에 도달하는 쪽이 이겨요\n두 캐리어의 보유량을 확인하세요',()=>state.winner!==null),
+    {title:'마지막 지출이 만든 차이',text:()=>state.winner===0?'40을 그대로 입고해 적보다 먼저 3,500을 달성했어요':'코리움 '+state.coriumSpent[0]+'을 써서 40을 입고해도 승리까지 '+(CFG.goal-state.corium[0])+'이 부족했어요',
+      html:()=>stats([state.winner===0?'승리 · 아군':'패배 · 아군',money(state.corium[0])],['적군',money(state.corium[1])]),
+      choices:[['다시 도전',again(5)],['판단 정리',()=>{}]]},
+    {title:'투자하기 전에 확인하세요',text:'생산비를 회수할 시간이 있나요?\n채굴한 자원을 안전하게 운반할 수 있나요?\n지금 들어올 짐만으로 이길 수 있나요?'}
+  ];
+
+  const designation=[
+    {checkpoint:true,title:'훈련 스쿼드의 캡틴을 정하세요',wide:true,
+      text:'스쿼드 편성에서 첫 번째 탑승석의 이름을 눌러 캡틴을 정해요\n이번에는 존 머서를 선택해 보세요',
+      enter(){h.start({deck:ordered('U10')});first='U10'},
+      html:()=>'<label class="lessonCaptain">'+icon('crown')+'<span>01　캡틴</span><select data-lesson-captain aria-label="훈련 캡틴 선택">'+
+        ordered('U10').map(id=>'<option value="'+id+'">'+unitById(id).name+'</option>').join('')+'</select></label>',
+      done(){
+        const selected=document.querySelector('[data-lesson-captain]')?.value;
+        if(!selected||selected===first)return false;
+        first=selected;
+        if(selected!=='U01'){h.note('이번 훈련에서는 존 머서를 선택하세요');return false}
+        return true;
+      }},
+    {checkpoint:true,title:'왕관이 있는 토큰을 출격시키세요',text:'왕관은 캡틴 표시예요\n존 머서의 토큰을 아군 기지로 끌어 놓으세요',
+      enter(){h.start({deck:ordered('U01')});showDrawer()},focus:'[data-deploy="U01"]',tiles:[here(home,'출격')],done:()=>!!atBase('U01')},
+    {title:'출격한 캡틴의 특수 명령',text:'세력의 필살기는 출격한 캡틴만 쓸 수 있어요\n전투 중에는 캡틴을 바꿀 수 없고 전사해도 다른 엘리트가 이어받지 못해요',
+      enter(){hero=atBase('U01');showCaptain(hero)},focus:ultimate},
+    {title:'캡틴 전용 조각',text:'캠페인이나 AI 대전에서 승리하면 출격한 캡틴의 조각을 1개 받아요\n철수하거나 전사해도 출격 기록은 남아요'},
+    {title:'두 번 출격했다면?',text:'한 전투에서 존 머서를 두 번 출격시켜 이겼어요\n전용 조각은 몇 개일까요?',
+      choices:[['0개',()=>{h.note('한 번이라도 출격했다면 기록이 남아요');return false}],['1개',()=>{}],['2개',()=>{h.note('여러 번 출격해도 승리 보상은 한 번만 받아요');return false}]]},
+    {title:'승리한 전투당 한 개예요',text:'캡틴을 손패에만 두면 받을 수 없어요\n이 훈련에서는 실제 조각을 지급하지 않아요'}
+  ];
+  function changeRound(n){
+    state.round=n;CaptainOrders.newRound();updateHUD();
+  }
+  function wingTarget(){
+    return {title:'V자의 꼭짓점을 누르세요',text:'표시한 지점을 누르면 V자 모양으로 세 칸을 지정해요',
+      tiles:[here(wing,'폭격',()=>CaptainHUD.target(hero,wing))],done:()=>!!hero.ultimatePlan};
+  }
+  const countdown=[
+    {checkpoint:true,title:'아이콘에 적힌 10',text:'지금은 1라운드예요\n필살기 아이콘의 숫자는 사용 가능해질 때까지 남은 라운드예요',
+      enter(){h.start();hero=spawn('U01',front);showCaptain(hero)},focus:ultimate,next:'5라운드로'},
+    {title:'5라운드 · 6 남음',text:'라운드가 지날 때마다 숫자가 하나씩 줄어요\n늦게 출격해도 전투 라운드를 기준으로 해요',
+      enter(){changeRound(5)},focus:ultimate,next:'10라운드로'},
+    {title:'10라운드 · 1 남음',text:'다음 라운드에 필살기를 사용할 수 있어요',enter(){changeRound(10)},focus:ultimate,next:'11라운드로'},
+    {title:'11라운드 · 스틸윙 해금',text:'숫자가 사라졌어요\n스틸윙을 눌러 폭격을 예약해 보세요',
+      enter(){changeRound(11)},focus:ultimate,done:()=>hero.mode==='ultimate'},
+    wingTarget(),
+    {title:'예약을 취소해 보세요',text:'커맨드에서 예약하면 액션 시작과 동시에 발동해요\n준비 완료 전에 스틸윙을 다시 누르세요',
+      focus:ultimate,done:()=>!hero.ultimatePlan},
+    {title:'예약 취소는 횟수를 쓰지 않아요',text:'액션 중에도 직접 발동할 수 있어요\n코리움 소모 없이 전투당 한 번만 쓸 수 있고 재출격해도 횟수는 돌아오지 않아요'}
+  ];
+
+  function special(faction){
+    h.start({faction,enemy:faction==='union'?'black_comet':'union',round:11});
+    hero=spawn(state.squadIds[0][0],front);
+  }
+  function instant(){
+    planGuard(hero);phaseAction();showCaptain(hero);
+  }
+  const cast=()=>state.commanders[0].spent;
+  const specialSteps=[
+    {checkpoint:true,title:'연합군 · 스틸윙',text:'적 엘리트 세 명이 모여 있어요\n스틸윙을 눌러 폭격을 예약하세요',focus:ultimate,
+      enter(){
+        special('union');
+        CaptainOrders.wing(0,wing).forEach((p,i)=>spawn(state.squadIds[1][i],p,1));
+        showCaptain(hero);
+      },done:()=>hero.mode==='ultimate'},
+    wingTarget(),
+    ready('폭격은 발동 2초 뒤에 떨어져요\n그 순간 V자 안에 있는 아군도 피해를 받아요'),
+    run('폭격까지 2초','폭격 범위와 적의 위치를 확인하세요',()=>cast()&&!state.wings.length),
+    {title:'폭격 순간의 위치가 중요해요',text:'세 칸 안의 유닛은 현재 체력의 100%를 잃어요\n미리 빠져나가면 폭격을 피할 수 있어요',
+      html:()=>stats(['적 엘리트 생존',state.captains.filter(u=>u.side&&u.live).length+' / 3']),next:'블랙코멧'},
+    {checkpoint:true,title:'블랙코멧 · 깡통따기',text:'적군이 코리움 3,200을 모았어요\n지금은 액션 중이에요\n깡통따기를 눌러 즉시 발동하세요',
+      enter(){
+        special('black_comet');state.corium=[2600,3200];spawn('U01',wing,1);instant();
+      },focus:ultimate,done:cast},
+    run('깡통따기 발동','적군의 코리움이 얼마나 줄었는지 확인하세요',()=>state.elapsed-started>=1.5),
+    {title:'적 코리움 25% 제거',text:'적의 코리움 800이 사라졌어요\n아군 보유량은 그대로예요',focus:score,
+      html:()=>stats(['적군','3,200 → '+money(state.corium[1])],['아군',money(state.corium[0])]),next:'아스트라'},
+    {checkpoint:true,title:'아스트라 · 레보카 옴네르',text:'적 엘리트와 트루퍼가 접근했어요\n레보카 옴네르를 눌러 적의 명령을 끊고 전원을 돌려보내세요',
+      enter(){
+        special('astra');enemy=spawn('U01',{x:4,y:4},1);
+        enemy.curhp=enemy.displayhp=120;state.ready[1]=false;planAttack(enemy,hero,hero);
+        activeTroops(1).forEach((t,i)=>place(t,[{x:2,y:3},wing,{x:5,y:3}][i]));
+        instant();
+      },focus:ultimate,done:cast},
+    run('적 부대 강제 귀환','적 엘리트와 트루퍼가 함께 귀환해요',()=>state.elapsed-started>=1.5),
+    {title:'모두 적 캐리어로 돌아갔어요',text:'강제로 귀환한 적 엘리트는 체력이 그대로예요\n다음 라운드부터 원래 비용을 내고 재출격할 수 있어요',
+      html:()=>stats([enemy.name+' 귀환 체력',Math.ceil(state.commanders[1].returns[enemy.id].hp)+' / '+enemy.hp],['재출격 비용','◆ '+deployCost(1,enemy.id)]),
+      next:'모나크'},
+    {checkpoint:true,title:'모나크 · M00.EXE',text:'강화 전 캡틴의 체력을 확인하세요\nM00.EXE를 눌러 강화를 예약하세요',
+      enter(){
+        special('monarch');enemy=spawn('U01',{x:4,y:4},1);
+        health=hero.hp;showCaptain(hero);
+      },focus:ultimate,html:()=>stats([hero.name+' 체력',health]),done:()=>!!hero.ultimatePlan},
+    mode('attack','강화와 함께 공격하세요','공격을 눌러 바로 앞의 적을 노리세요'),
+    {title:'적 존 머서를 누르세요',text:'액션이 시작되면 필살기가 발동하고 강화된 상태로 공격해요',
+      tiles:[here({x:4,y:4},'공격',()=>{if(planAttack(hero,enemy,enemy))finishTargeting(hero)})],done:()=>hero.order?.kind==='attack'},
+    ready('체력과 기본 공격력, 기본 방어력이 각각 200% 증가해요'),
+    run('캡틴 강화 중','캡틴의 체력과 강화 효과를 확인하세요',()=>hero.ascended&&state.time>=.75),
+    {title:'사용한 라운드부터 3라운드',text:'11라운드에 사용했으니 13라운드까지 강화돼요\n14라운드에 원래 능력치로 돌아와요',
+      enter(){showCaptain(hero)},focus:'[data-health]',html:()=>stats(['최대 체력',health+' → '+hero.hp],['기본 공격력 · 기본 방어력','+200%'])}
+  ];
+  return {'09A':operations,'09B':upgrades,'09C':reserve,'09D':carrier,'09E':investment,
+    '10A':designation,'10B':countdown,'10C':specialSteps};
+};
+
+;// The last lesson borrows only the catalog and combat engine. Each setup
+// belongs to this visit, including the unused drafts from other factions.
+globalThis.TrainingMock=(()=>{
+  let visit;
+  const number=n=>Math.round(n).toLocaleString('ko-KR');
+  const image=id=>`<img alt="" draggable="false" src="${PortraitArt.url(id)}">`;
+  const faction=id=>FactionRegistry.get(id).n;
+  function start(){
+    if(visit||state?.winner===null)return;
+    const root=document.createElement('section');
+    root.id='trainingMock';
+    root.setAttribute('role','dialog');
+    root.setAttribute('aria-modal','true');
+    root.setAttribute('aria-label','실전 모의전');
+    const teams=FactionRegistry.active(),drafts=new Map(teams.map(team=>[team.id,[]]));
+    const abort=new AbortController(),options={capture:true,signal:abort.signal};
+    visit={root,teams,drafts,team:drafts.has(prefFaction)?prefFaction:teams[0].id,
+      abort,field:$('fieldName').textContent,lobby:$('lobbyBtn').textContent,won:false};
+    $('main').classList.add('hide');
+    $('app').append(root);
+    root.addEventListener('click',click);
+    $('lobbyBtn').addEventListener('click',exitBattle,options);
+    window.addEventListener('keydown',onKey,options);
+    setup();
+  }
+  function setup(){
+    const {root,teams}=visit;
+    root.dataset.view='setup';
+    delete root.dataset.outcome;
+    root.hidden=false;
+    root.innerHTML=`<header>
+      <div><small>훈련 11　/　해안 부두</small><h2>실전 모의전</h2></div>
+      <p>지휘관님, 직접 스쿼드를 편성하고 첫 번째 모의 작전을 수행하세요
+        <span>훈련 전용 80명 · 레벨 1　/　코리움 ${number(CFG.goal)} 확보 또는 적 캐리어 격침</span></p>
+      <button type="button" data-mock-leave>훈련 목록</button>
+    </header>
+    <div class="mockFormation">
+      <section><nav aria-label="세력">${teams.map(t=>
+        `<button type="button" data-mock-team="${t.id}">${t.n}</button>`).join('')}</nav>
+        <div class="mockUnits" role="group" aria-label="엘리트 선택"></div></section>
+      <aside><div class="mockTop"><b aria-live="polite"></b>
+        <button type="button" data-mock-fill>추천 편성</button></div>
+        <div class="mockSeats" role="group" aria-label="캡틴 지정"></div>
+        <small class="mockHint" role="status"></small>
+        <button type="button" class="primary" data-mock-go>${icon('play')}모의전 시작</button></aside>
+    </div>`;
+    roster();
+    root.querySelector('[data-mock-team][aria-pressed=true]').focus({preventScroll:true});
+  }
+  function roster(){
+    const {root,team}=visit;
+    for(const b of root.querySelectorAll('[data-mock-team]'))b.setAttribute('aria-pressed',b.dataset.mockTeam===team);
+    const grid=root.querySelector('.mockUnits');
+    grid.innerHTML=FactionRegistry.roster(team).map(u=>
+      `<button type="button" data-mock-unit="${u.id}" aria-label="${u.name}, ${u.role}, 사거리 ${u.rng}, 출격 비용 ${u.cost}">
+        ${image(u.id)}<span><b>${u.name}</b><small>${u.role} · ◆${u.cost}</small></span>
+        <i aria-hidden="true"></i></button>`).join('');
+    grid.scrollTop=0;
+    refresh();
+  }
+  function refresh(){
+    const {root,team,drafts}=visit,picks=drafts.get(team);
+    for(const b of root.querySelectorAll('[data-mock-unit]')){
+      const i=picks.indexOf(b.dataset.mockUnit);
+      b.setAttribute('aria-pressed',i>=0);
+      b.querySelector('i').textContent=i===0?'★':i>0?'✓':'';
+    }
+    root.querySelector('.mockTop b').textContent=`스쿼드　${picks.length} / ${DECK_SIZE}`;
+    root.querySelector('.mockSeats').innerHTML=Array.from({length:DECK_SIZE},(_,i)=>{
+      if(!picks[i])return `<div><span>0${i+1}</span>${i?'빈 탑승석':'캡틴'}</div>`;
+      const u=unitById(picks[i]);
+      return `<button type="button" data-mock-captain="${u.id}" aria-pressed="${i===0}"
+          aria-label="${u.name} ${i===0?'캡틴':'캡틴으로 지정'}">
+        ${image(u.id)}<b>${u.name}</b><small>◆${u.cost}</small>${icon('crown')}</button>`;
+    }).join('');
+    root.querySelector('.mockHint').innerHTML=`탑승석을 눌러 캡틴 지정<br>상대　${faction(seasonOpponent(team,1))} · 초급 AI`;
+    root.querySelector('[data-mock-go]').disabled=picks.length!==DECK_SIZE;
+  }
+  function click(e){
+    const button=e.target.closest('button');
+    if(!button||button.disabled||LandscapeGate.blocked())return;
+    const {drafts,team,root}=visit,picks=drafts.get(team);
+    const d=button.dataset;
+    if('mockLeave' in d)return finish();
+    if('mockRetry' in d){clearBattle();setup();return}
+    if('mockGo' in d)return launch();
+    if(d.mockTeam){visit.team=d.mockTeam;roster();return}
+    if('mockFill' in d)drafts.set(team,SQUAD_STARTERS[team].slice());
+    else if(d.mockUnit){
+      const i=picks.indexOf(d.mockUnit);
+      if(i>=0)picks.splice(i,1);
+      else if(picks.length<DECK_SIZE)picks.push(d.mockUnit);
+      else{
+        root.querySelector('.mockHint').textContent='교체하려면 편성한 엘리트를 명단에서 한 번 더 누르세요';
+        return;
+      }
+    }else if(d.mockCaptain){
+      const i=picks.indexOf(d.mockCaptain);
+      if(i>0)[picks[0],picks[i]]=[picks[i],picks[0]];
+    }
+    refresh();
+    if(d.mockCaptain)root.querySelector('[data-mock-captain]').focus({preventScroll:true});
+  }
+  function launch(){
+    const {root,drafts,team}=visit,ids=drafts.get(team),enemy=seasonOpponent(team,1);
+    if(ids.length!==DECK_SIZE||root.hidden)return;
+    const previous=state;
+    startBase({mode:'training-mock',test:true,tacticalStudy:true,campaignDifficulty:true,
+      enemyDeck:SQUAD_STARTERS[enemy].slice()},1,{deck:ids.slice(),prefFaction:team});
+    if(!state||state===previous){
+      root.querySelector('.mockHint').textContent='스쿼드 편성을 다시 확인하세요';
+      return;
+    }
+    $('fieldName').textContent='실전 모의전';
+    $('lobbyBtn').textContent='모의전 종료';
+    root.dataset.view='battle';root.hidden=true;
+    globalThis.CoriumThree?.prefetchElites?.([...ids,...state.squadIds[1]]);
+  }
+  function report(){
+    if(!visit||state?.matchMode!=='training-mock'||state.winner===null)return;
+    const {root}=visit,{sides:[us,them],win,tie,reason}=battleSummary(state);
+    visit.won||=win;
+    const units=state.captains.filter(u=>!u.side);
+    const sum=key=>units.reduce((n,u)=>n+(u[key]||0),0);
+    const alive=units.filter(u=>u.live).length,chains=sum('trainingChains'),casts=sum('trainingCasts');
+    // Squad IDs are disjoint because the two factions are always different.
+    const predictions=state.squadIds[0].reduce((n,id)=>n+(state.tacticalStats.units[id]?.predicted||0),0);
+    const row=(label,facts,tip)=>`<li><strong>${label}</strong><div><b>${facts}</b><p>${tip}</p></div></li>`;
+    const rows=[
+      row('채굴과 투자',`채굴 ${number(state.tacticalStats.sides[0].mined)}　·　입고 ${number(state.deposits[0])}　·　사용 ${number(us.spent)}`,
+        us.ore>them.ore?'상대보다 많은 코리움을 확보했어요\n추가 지출 전에는 승리까지 남은 양을 확인하세요':
+        us.rich<them.rich?'상대가 중앙 광산에서 더 많이 실어 왔어요\n수송로를 지킬 수 있을 때 중앙을 노려 보세요':
+        '채굴량과 함께 실제 보유량을 확인하세요\n출격이나 강화에 쓴 코리움은 보유량에서 빠져요'),
+      row('출격과 생존',`출격 ${units.length}회　·　전장 생존 ${alive}명　·　전사 ${us.lost}회`,
+        !units.length?'엘리트 없이 운영했어요\n수송로에 위협이 보이면 한 명을 보내 호위해 보세요':
+        us.lost?'위험한 엘리트는 기지로 이동시켜 캐리어로 철수하면 다시 출격시킬 수 있어요':
+        '출격한 엘리트를 잃지 않았어요\n다음에는 어느 수송로에 지원이 필요한지도 살펴보세요'),
+      row('전술 연계',`연속 명령 ${chains}회　·　예측 적중 ${predictions}타`,
+        predictions?'적이 들어올 칸을 읽었어요\n같은 자리에서도 공격과 이동의 순서에 따라 결과가 달라져요':
+        chains?'이동 잔상에서 공격 범위를 확인하고 적이 들어올 빈칸에 공격을 예약해 보세요':
+        '같은 엘리트에게 이동과 공격을 연달아 예약하면 도착한 칸에서 공격해요'),
+      row('실시간 대응',`액션 중 직접 사용한 스킬 ${casts}회　·　필살기 ${state.commanders[0].spent?'사용':'미사용'}`,
+        casts?'액션 중 직접 개입했어요\n다음 교전에서는 스킬을 쓴 뒤 남은 재사용 시간도 확인하세요':
+        '적의 공격이 보이면 액션 중에 긴급 회피를 누르고 인접한 빈칸을 골라 보세요')
+    ];
+    root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
+    root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>
+      <p>${reason} · ${state.round}라운드<span>${win?'모의 작전을 완수했어요':'다음 모의전에서 새로운 작전을 시도해 보세요'}</span></p>
+      <button type="button" data-mock-retry>다시 편성</button>
+      <button type="button" class="primary" data-mock-leave>${visit.won?'훈련 완료':'훈련 목록'}</button></header>
+      <div class="mockReview"><section aria-label="최종 결과">${sidesSummary(us,them)}</section>
+      <ul tabindex="0" aria-label="지휘 평가">${rows.join('')}</ul></div>`;
+    root.hidden=false;
+    root.querySelector('[data-mock-leave]').focus({preventScroll:true});
+    FieldMusic.update();
+  }
+  function sidesSummary(us,them){
+    return [us,them].map((s,i)=>`<div><small>${i?'적군':'아군'}　${s.faction}</small>
+      <b>◆ ${number(s.ore)}</b><span>캐리어 체력　${number(s.hull)}</span></div>`).join('');
+  }
+  function exitBattle(e){
+    if(state?.matchMode!=='training-mock')return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(state.winner===null&&confirm('모의전을 종료하고 훈련 목록으로 돌아갈까요?'))finish();
+  }
+  function onKey(e){
+    const {root}=visit;
+    if(root.hidden||LandscapeGate.blocked())return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish()}
+    if(e.key!=='Tab')return;
+    const controls=[...root.querySelectorAll('button:enabled,[tabindex="0"]')];
+    const first=controls[0],last=controls.at(-1);
+    if(!root.contains(e.target)||e.target===(e.shiftKey?first:last)){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+  }
+  function clearBattle(){
+    if(state?.matchMode!=='training-mock')return;
+    hidePanels();
+    state=null;selection=null;particles=[];shots=[];frameRemainder=0;
+    BattleCinema.finish();$('toast').classList.remove('show');
+    $('fieldName').textContent=visit.field;$('lobbyBtn').textContent=visit.lobby;
+    FieldMusic.update();
+  }
+  function finish(){
+    const {root,abort,won}=visit;
+    abort.abort();clearBattle();root.remove();visit=null;
+    globalThis.Training.finishMock(won);
+  }
+  return {start,report};
+})();
+
+;// Course order and progress share stable IDs with the portable reward ledger.
+globalThis.Training=(()=>{
+  const topics=[
+    ['전장 살펴보기','테리토스에 착륙해 캐리어와 광산을 찾고 승리 조건을 익혀요'],
+    ['코리움 채굴','트루퍼를 따라가며 채굴과 운송을 확인하고 광산을 지정해요'],
+    ['첫 출격','토큰의 앞뒷면을 살펴보고 엘리트를 출격시켜요'],
+    ['이동과 명령','경로를 바꾸고 준비를 마쳐 두 진영의 동시 행동을 지켜봐요'],
+    ['공격과 순서','적의 사거리를 읽고 이동과 공격의 순서를 바꿔 봐요'],
+    ['공격 판정','빈칸을 노리는 예측 공격과 사거리 이탈을 직접 실험해요'],
+    ['경계','기존 명령을 경계로 바꾸고 적의 진입을 막아요'],
+    ['스킬','패시브와 액티브를 구분하고 액션 도중 직접 개입해요',['패시브와 액티브','명령 ① ② ③','긴급 회피와 추격']],
+    ['캐리어와 자원','출격과 강화에 쓸 코리움을 결정하고 결과를 비교해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','실전 문제 · 자원 투자']],
+    ['캡틴과 필살기','캡틴을 지정하고 세력별 필살기를 실습해요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
+    ['실전 모의전','80명의 엘리트 중 원하는 다섯 명을 편성해 AI에게 승리하세요']
+  ].map(([name,desc,lessons],i)=>{
+    const key=String(i+1).padStart(2,'0');
+    return {key,name,desc,items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
+  });
+  const all=topics.flatMap(t=>t.items),ids=Object.freeze(all.map(item=>item.id));
+  const profile=()=>TrainingProfile.get();
+  function upcoming(){
+    const {cursor,completed}=profile();
+    return cursor?.id||ids.find(id=>!completed.includes(id))||'11';
+  }
+  const app=$('app'),fixed=()=>.999;
+  let session,mock=false,claiming=false,selected,owner;
+  const active=()=>!!session||mock;
+  function hub(){
+    if(owner!==profileData){selected=null;owner=profileData}
+    const {completed,cursor,claimed}=profile(),next=upcoming();
+    selected??=next.slice(0,2);
+    const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
+    const crate=globalThis.SupplyReveal.preview('mixed');
+    pane.innerHTML=`<section class="trainHub">
+      <header><h2>훈련</h2><strong>${completed.length} / ${ids.length}</strong>
+      <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
+      <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
+      <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
+      ${topics.map(t=>`<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}">
+      <small>${t.key}</small><b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
+      <article><small>훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
+      <div class="trainLessons">${topic.items.map(({id,title})=>{
+        const past=completed.includes(id),resume=cursor?.id===id;
+        return `<button type="button" data-lesson="${id}" class="${id===next&&!complete?'recommended':''}">
+        ${topic.items.length>1?`<span>${id.slice(2)}　${title}</span>`:''}
+        <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
+        (past&&id==='08C'?'<button type="button" data-timed>실전 연습　·　멈춤 없이 재도전　›</button>':'');
+      }).join('')}</div></article></div></section>`;
+    const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
+    const current=list.querySelector('[aria-pressed=true]');
+    list.scrollTop=current.offsetTop-list.clientHeight/2+current.offsetHeight/2;
+    box.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b||claiming)return;
+      if(b.dataset.topic){selected=b.dataset.topic;hub()}
+      if(b.dataset.lesson)start(b.dataset.lesson);
+      if(b.hasAttribute('data-timed'))start('08C',true);
+      if(b.hasAttribute('data-diploma'))collect(b);
+    };
+  }
+  async function collect(button){
+    if(claiming||profile().claimed)return;
+    claiming=true;button.disabled=true;
+    try{
+      const results=await TrainingProfile.claim();
+      if(results)await SupplyReveal.open(results,'mixed');
+      else if(!profile().claimed)toast('저장 상태를 확인하고 다시 받아 주세요','error');
+    }finally{
+      claiming=false;
+      if(menu==='training'&&!active())renderMenu();
+    }
+  }
+  function cleanField(){
+    if(overlay.classList.contains('open'))closeToken();
+    hidePanels();$('toast').classList.remove('show');
+    BattleCinema.finish();state=null;selection=null;particles=[];shots=[];frameRemainder=0;
+  }
+  function field({faction='union',enemy='black_comet',deck=SQUAD_STARTERS[faction],enemyDeck=SQUAD_STARTERS[enemy],
+    funds=300,round=1,sites=[0,2]}={}){
+    cleanField();
+    startBase({mode:'tutorial',test:true,sites,environmentSeed:7,skillSides:[],campaignDifficulty:false,
+      openingFunds:Array.isArray(funds)?funds:[funds,funds],enemyDeck:enemyDeck.slice(),
+      deckRandom:[fixed,fixed]},1,{deck:deck.slice(),prefFaction:faction});
+    if(!state)throw Error('Invalid training squad');
+    state.round=round;state.ready[1]=true;
+    $('fieldName').textContent='훈련 '+session.id;
+    updateHUD();resize();return state;
+  }
+  function spawn(id,x,y,side=0){
+    const u=makeCaptain(id,side,x,y);
+    for(const cards of side?[state.enemyHand,state.enemyLibrary]:[state.hand,state.library]){
+      const i=cards.indexOf(id);if(i!==-1)cards.splice(i,1);
+    }
+    u.entryAt=-2;u.deploymentCost=deployCost(side,id);u.isSquadCaptain=state.squadIds[side][0]===id;
+    CaptainOrders.deployed(u);state.captains.push(u);state.formationDirty=true;updateHUD();return u;
+  }
+  function unfocus(){
+    for(const node of document.querySelectorAll('[data-coach]'))node.removeAttribute('data-coach');
+  }
+  function leave(){
+    if(!session)return;
+    const {root,abort,previous}=session;
+    abort.abort();root.remove();unfocus();cleanField();
+    $('fieldName').textContent=previous;delete app.dataset.training;session=null;
+    showMenu('training');FieldMusic.update();
+  }
+  function record(id){
+    const {cursor}=profile();
+    return TrainingProfile.save({completed:[id],...(!cursor||cursor.id===id?{cursor:null}:{})});
+  }
+  async function finishMock(won){
+    mock=false;
+    if(won)await record('11');
+    selected=upcoming().slice(0,2);
+    showMenu('training');
+  }
+  function start(id,timed=false,restart=false){
+    if(!ids.includes(id)||active()||claiming||state?.winner===null)return;
+    selected=id.slice(0,2);
+    const {cursor,completed}=profile(),replay=completed.includes(id);
+    if(id==='11'){
+      mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
+      TrainingMock.start();return;
+    }
+    const h={start:field,spawn,goto:go,note,timed};
+    const factory=id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
+      (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
+    const steps=factory(h)[id],root=document.createElement('section');
+    root.id='training';root.setAttribute('aria-label','훈련 '+id);
+    root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　훈련 목록</button><button type="button" data-reset>다시 시작</button></div>
+      <div class="trainMarks"></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
+    const abort=new AbortController(),options={capture:true,signal:abort.signal};
+    session={root,id,steps,replay,timed,abort,previous:$('fieldName').textContent,
+      coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks')};
+    document.body.append(root);app.dataset.training=id;
+    for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
+    window.addEventListener('keydown',escape,options);
+    root.addEventListener('click',click,{signal:abort.signal});
+    const index=!restart&&!replay&&cursor?.id===id&&steps[cursor.step]?.checkpoint?cursor.step:0;
+    go(index);
+    const run=()=>{
+      if(abort.signal.aborted)return;
+      if(!LandscapeGate.blocked()){check();layout()}
+      requestAnimationFrame(run);
+    };
+    requestAnimationFrame(run);
+  }
+  function note(message){
+    const el=session?.coach.querySelector('.trainNote');
+    if(el)el.textContent=message;
+  }
+  function guard(e){
+    const s=session;
+    if(!s||s.root.contains(e.target)||LandscapeGate.blocked())return;
+    if(e.target.closest('#inspectClose')&&s.focus!=='#flipToken')return;
+    if(s.current.free||s.current.done&&s.focus&&e.target.closest(s.focus))return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(e.type==='pointerdown'&&s.current.done)note('표시된 곳을 확인해 보세요');
+  }
+  function escape(e){
+    if(e.key!=='Escape'||LandscapeGate.blocked())return;
+    e.preventDefault();e.stopImmediatePropagation();leave();
+  }
+  function click(e){
+    const b=e.target.closest('button');
+    if(!b||!b.isConnected||LandscapeGate.blocked())return;
+    const s=session,item=s.current;
+    if(b.hasAttribute('data-exit'))return leave();
+    if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
+    if(b.dataset.tile!=null)return s.tiles[b.dataset.tile].click();
+    if(b.hasAttribute('data-continue')){leave();start(upcoming());return}
+    if(b.dataset.answer!=null){
+      if(item.choices[b.dataset.answer][1]()===false||s.current!==item)return;
+    }
+    go(s.index+1);
+  }
+  const value=v=>typeof v==='function'?v():v;
+  function go(index){
+    const s=session;
+    if(!s)return;
+    unfocus();s.index=index;s.root.dataset.step=index;
+    const end=index>=s.steps.length;
+    let item=s.steps[index];
+    if(end){
+      if(!s.replay)record(s.id);
+      const complete=profile().completed.length===ids.length;
+      selected=upcoming().slice(0,2);
+      item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
+        text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?'\n훈련 목록에서 통합 상자를 받아 주세요':'')};
+    }
+    s.current=item;
+    item.enter?.();
+    if(s.current!==item)return;
+    if(!s.replay&&!end&&(index===0||item.checkpoint))TrainingProfile.save({cursor:{id:s.id,step:index}});
+    s.focus=value(item.focus)||'';
+    s.tiles=value(item.tiles)||[];
+    s.marks.innerHTML=s.tiles.map(({label,click},i)=>{
+      const tag=click?'button':'span';
+      return `<${tag} class="trainMark" ${click?`type="button" data-tile="${i}"`:''}>
+        <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
+    }).join('');
+    s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
+    const buttons=end?`<button data-exit>훈련 목록</button>${profile().completed.length===ids.length?'':'<button data-continue>다음 훈련　›</button>'}`:
+      item.choices?item.choices.map(([name],i)=>`<button data-answer="${i}">${name}</button>`).join(''):
+      item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
+    s.coach.innerHTML=`<small>훈련　${s.id}　 /　 ${Math.min(index+1,s.steps.length)} · ${s.steps.length}</small>
+      <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
+      <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
+    s.coach.scrollTop=0;
+    if(state){updateHUD();layout()}
+  }
+  function check(){
+    const s=session;
+    if(!s||!state||state.pause||LandscapeGate.blocked())return;
+    const item=s.current;
+    if(item.done?.()&&item===s.current)go(s.index+1);
+  }
+  function step(dt){
+    const s=session;
+    if(!s)return;
+    if(s.current.play)tick(dt);
+    else if(state.phase==='command'){state.elapsed+=dt;advanceMotionCues()}
+    check();
+  }
+  function layout(){
+    const s=session;
+    if(!s||!W||!H||!state)return;
+    if(s.focus)for(const el of document.querySelectorAll(s.focus)){
+      if(!el.hasAttribute('data-coach')&&el!==c)el.setAttribute('data-coach','');
+    }
+    if(!s.tiles.length)return;
+    const env=viewEnv();
+    s.tiles.forEach((t,i)=>{
+      const el=s.marks.children[i],{x,y}=env.gridPoint(t.x,t.y),corners=env.tileOutline(t.x,t.y);
+      const w=Math.max(...corners.map(p=>Math.abs(p.x-x)))*2,h=Math.max(...corners.map(p=>Math.abs(p.y-y)))*2;
+      Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+      el.querySelector('polygon').setAttribute('points',corners.map(p=>[p.x-x+w/2,p.y-y+h/2].join(',')).join(' '));
+    });
+  }
+  menuScreens.training=hub;
+  return Object.freeze({ids,active,start,finishMock,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

@@ -924,7 +924,7 @@ function predictionBrackets(g,e,tile){
         if(current.phase==='action'&&currentCommand(u)==='attack'){
           const outcome=resolveTile(u);
           if(outcome.result==='graze')aim=outcome.target;
-          if(outcome.result==='blocked'||outcome.result==='evade')continue;
+          if(outcome.result==='blocked'||outcome.result==='evade'||outcome.result==='spent')continue;
         }else if(!lineOfSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
         if(typeof BattleRead!=='undefined'&&BattleRead.waiting(u)){
           predictionBrackets(g,e,aim);continue;

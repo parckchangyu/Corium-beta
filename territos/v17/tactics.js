@@ -40,8 +40,8 @@ const RelockGuide=(function makeRelockGuide(){
       return;
     }
     b.dataset.relock=value;
-    effects.dataset.relock='재조준 '+value+'타';
-    b.setAttribute('aria-description','이동기로 재조준 가능 · 남은 타격 '+value+'회');
+    effects.dataset.relock='추격 '+value+'타';
+    b.setAttribute('aria-description','이동기로 추격 가능 · 남은 타격 '+value+'회');
   }
   function buttons(modal,unit){
     const legal=options(unit);
@@ -49,7 +49,7 @@ const RelockGuide=(function makeRelockGuide(){
       const enabled=legal.some(x=>x.skill===b.dataset.skills);
       if(b.hasAttribute('data-relock')===enabled)continue;
       b.toggleAttribute('data-relock',enabled);
-      if(enabled)b.setAttribute('aria-description','재조준 가능');
+      if(enabled)b.setAttribute('aria-description','추격 가능');
       else b.removeAttribute('aria-description');
     }
   }
@@ -372,6 +372,10 @@ const DeploymentHUD=(()=>{
     if(feed){
       const q=feed.queue;
       while(q.length&&!visible(q[0],1.8))q.shift();
+      if(state.matchMode==='tutorial'&&q.length){
+        const i=q.findIndex(e=>e.kind==='evade'||e.kind==='relock');
+        if(i!==-1){feed.current=q.splice(i,1)[0];feed.since=state.elapsed}
+      }
       if(!u.live&&q.length){
         const last=q.find(e=>e.kind==='steelwing')||q.findLast(e=>e.amount&&e.kind!=='gain');
         if(last){feed.current=null;q.splice(0,q.length,last)}
@@ -524,7 +528,7 @@ function updateHUD(){
   $('timefill').style.width=100*Math.min(1,Math.max(0,left)/(windowSeconds||1))+'%';
   if(key===lastHud&&scoreMatch[0]===state)return;lastHud=key;
   FieldMusic.update();
-  if(!action&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
+  if(!action&&state.matchMode!=='tutorial'&&state.phase==='command'&&state.round===2&&defenseHintMatch!==state&&undefendedCampaignDock()){
     defenseHintMatch=state;
     toast('다음 라운드부터 적이 빈 기지를 노립니다 · 엘리트를 출격시키세요');
   }
@@ -538,11 +542,11 @@ function updateHUD(){
     }
   }
   const live=action&&!remaining;
-  const clock=live?'진행 중':'00:'+padded(remaining);
+  const clock=state.matchMode==='tutorial'&&!action?'제한 없음':live?'진행 중':'00:'+padded(remaining);
   if($('timerText').textContent!==clock)$('timerText').textContent=clock;
   $('hud').dataset.clock=live?'live':action?'response':'plan';
   const phaseName=action?(live?'액션':state.actionMinimum?'경계':'스킬 대응'):'커맨드';
-  const phaseText=`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':phaseName}`;
+  const phaseText=state.matchMode==='tutorial'?(action?'액션':'커맨드'):`R${padded(state.round)}/${CFG.roundLimit} · ${state.pause?'일시정지':phaseName}`;
   if($('phaseLabel').textContent!==phaseText)$('phaseLabel').textContent=phaseText;
   const phaseStep=action?(section===1?'move':'attack'):'command';
   $('hud').dataset.step=phaseStep;
@@ -642,7 +646,7 @@ function activeDescription(u,id){
   const s=FieldAbilities.skillFor(u,id);
   if(!s)return '';
   const relative=['mark','cover','boost','overdrive'].includes(s.effect);
-  const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'시전 '+s.castTime+'초':''].filter(Boolean).join(' · ');
+  const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'예약 시전 '+s.castTime+'초':'',s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전'].filter(Boolean).join(' · ');
   return s?`<b>${s.name||s.id}</b><p>${descriptionLines(s.description)}</p>${detail?`<small>${detail}</small><br>`:''}<small>${s.category||'액티브'} · 사거리 ${s.range??0} · ${s.radius?'주변 '+s.radius+'칸':'단일'} · ${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
 function passiveRows(u,passiveId=null){
@@ -716,7 +720,8 @@ function syncCaptain(){
     const key=button.dataset.mode||'skill/'+button.dataset.skills;
     const index=cp.side===0?(cp.commands?.indexOf(key,first)??-1):-1;
     const label=button.dataset.baseLabel??=(button.getAttribute('aria-label')||{move:'이동',attack:'공격',guard:'경계'}[key]||key);
-    const order=index<0?'':String(index-first+1);
+    const order=index<0||key==='guard'?'':String(index-first+1);
+    if(key==='guard')button.setAttribute('aria-pressed',String(index>=0));
     button.classList.toggle('executing',state.phase==='action'&&index===first&&cp.actionAt!=null);
     if((button.dataset.order||'')!==order){
       if(order)button.dataset.order=order;else delete button.dataset.order;

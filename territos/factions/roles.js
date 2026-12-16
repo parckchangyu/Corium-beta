@@ -23,7 +23,7 @@ const RolePassives=(()=>{
   }
   register('수호',{id:'sacrifice',name:'희생',icon:'guard',sfx:'landing',
     describe:(_faction,_unit,values=settings())=>'인접한 아군 엘리트와 자신이 모두 공격자의 사거리와 시야 안에 있으면, 아군에게 향한 단일 기본공격 피해의 '+pct(values.sacrifice)+'를 자기 방어력으로 대신 받습니다'});
-  register('돌격',{id:'pursuit',name:'추격',icon:'move',sfx:'step',
+  register('돌격',{id:'pursuit',name:'연쇄',icon:'move',sfx:'step',
     describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
     describe:(_faction,_unit,values=settings())=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(values.splash)+'를 가합니다'});

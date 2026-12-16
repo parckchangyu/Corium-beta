@@ -253,7 +253,7 @@ const SeasonActives=(()=>{
     // Preserve cardinal ordering when risks tie; diagonal destinations are also legal candidates.
     return [...neighbors(u.x,u.y),...[-1,1].flatMap(dx=>[-1,1].map(dy=>({x:u.x+dx,y:u.y+dy})))].filter(p=>p.x>=0&&p.x<8&&p.y>=0&&p.y<8);
   }
-  function react(u,enemies){
+  function react(u,enemies,roundStage=stage){const stage=state.matchMode==='training-mock'?state.stageId:roundStage;
     if(state.phase!=='action'||state.elapsed<(u.nextEvasionThink||0)||FieldAbilities.status(u,'C09').name!=='READY')return;
     u.nextEvasionThink=state.elapsed+(stage<6?1.65:stage<16?1.15:.82)+(u.id.charCodeAt(2)%4)*.10;
     const risk=evadeDanger(u,u,enemies);if(risk<(stage<6?2.5:2))return;

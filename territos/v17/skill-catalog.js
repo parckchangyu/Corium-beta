@@ -23,7 +23,7 @@ const SkillCatalog=(()=>{
     orbital:'공격',evac:'이동 방어',overdrive:'강화 공격',trap:'공격 설치',drain:'공격 회복',swap:'이동'};
   const traits={
     sacrifice:['Sacrifice','방어','보호할 아군과 수호병 모두 적의 사거리 안에 두세요'],
-    pursuit:['Pursuit','공격','첫 표적 뒤에 잔여 타격이 닿을 적을 남겨 두세요'],
+    pursuit:['Chain Attack','공격','첫 표적 뒤에 잔여 타격이 닿을 적을 남겨 두세요'],
     splash:['Splash','공격','적 두 기가 붙어 있을 때 사용하세요'],
     suppression:['Suppression','제어','적 엘리트가 진입할 빈칸을 예측해 사격하세요'],
     aid:['Relief','회복','부상당한 아군 곁에서 액션을 마치세요'],
@@ -47,7 +47,7 @@ const SkillCatalog=(()=>{
     root:['Vein Rooting','회복','광산 곁에서 액션을 끝내세요']
   };
   const targetNames={enemy:'적 유닛',ally:'아군 유닛',self:'자신',tile:'지정 칸',area:'지정 구역'};
-  const conditions={evade:'속박 중에는 사용할 수 없습니다 장애물과 유닛을 통과할 수 없으며 도착 칸이 공격 범위 안이면 피해를 받습니다',dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
+  const conditions={evade:'속박 중에는 사용할 수 없습니다 장애물과 유닛을 통과할 수 없으며 노린 칸을 벗어나도 공격 범위와 시야 안에 남으면 스침 피해를 받습니다',dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
     push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
     swap:'다른 아군 엘리트를 선택합니다',shield:'자신에게 즉시 적용됩니다',boost:'자신에게 즉시 적용됩니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
   function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}

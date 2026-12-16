@@ -420,13 +420,14 @@ async function pickFighter(id){
 }
 // Only released factions enter recruitment. An optional recruitment flag excludes a released display-only package.
 const Supply={
+  title:id=>(id==='mixed'?'통합':FactionRegistry.get(id).n)+' 상자',
   pools(data=profileData){
     const factions=FactionRegistry.active().filter(f=>f.recruitable!==false);
     const recruitable=f=>FactionRegistry.roster(f.id).filter(u=>CampaignRewards.policy.get(u.id)?.kind!=='campaign'||data.owned[f.id]?.includes(u.id));
     const units=factions.flatMap(recruitable);
     return [
-      {id:'mixed',name:'혼합 보급',unitCost:80,units,art:factions.flatMap(f=>recruitable(f).slice(0,1).map(u=>u.id))},
-      ...factions.map(f=>({id:f.id,name:f.n+' '+f.obj,unitCost:120,units:recruitable(f),art:recruitable(f).slice(0,1).map(u=>u.id)}))
+      {id:'mixed',name:Supply.title('mixed'),material:'전체 세력',unitCost:80,units},
+      ...factions.map(f=>({id:f.id,name:Supply.title(f.id),material:f.n+' '+f.obj,unitCost:120,units:recruitable(f)}))
     ].filter(pool=>pool.units.length);
   }
 };
@@ -459,23 +460,23 @@ function drawPack(data,pool,quantity,practice=false){
   return results;
 }
 async function packOffer(faction,quantity=1){
-  if(supplyPending||!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
+  if(supplyPending||globalThis.SupplyReveal?.busy||!activeProfile||![1,10].includes(quantity)||document.getElementById('recruitOverlay')?.classList?.contains?.('open'))return;
   const pool=Supply.pools().find(p=>p.id===faction);if(!pool)return;
   const total=pool.unitCost*quantity,name=activeProfile;
   let practice=false;
   /* beta-access */ practice=!!profileData.master; /* /beta-access */
   supplyPending=true;
+  try{
   const results=await economicChange(name,profileData.rewardBook.epoch,data=>
     drawPack(data,Supply.pools(data).find(p=>p.id===faction),quantity,practice));
-  if(!results||name!==activeProfile){supplyPending=false;return rejectAction('잔액과 저장 상태를 확인하세요')}
+  if(!results||name!==activeProfile)return rejectAction('잔액과 저장 상태를 확인하세요');
   if(typeof updateCreditReadout==='function')updateCreditReadout();
   const offer=document.querySelector(`[data-pack="${faction}"][data-count="${quantity}"]`);
-  supplyPending=true;uiSound('purchase');Feedback.confirm(offer);
+  Feedback.confirm(offer);
   if(!practice)Feedback.delta($('creditReadout').parentElement,-total,'◇');
-  setTimeout(()=>{
-    supplyPending=false;
-    if(menu==='shop'&&offer?.isConnected)showReveal(results,0);
-  },Feedback.reduced()?0:175);
+  await globalThis.SupplyReveal.open(results,faction);
+  if(name===activeProfile&&menu==='shop')renderMenu();
+  }finally{supplyPending=false}
 }
 function canLaunch(){return pendingSquad!==profileData&&deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
 const startBase=start;

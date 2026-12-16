@@ -61,13 +61,13 @@ const RewardUI=(()=>{
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
     if(kind==='starter')return fleet+' 기본 편성 · 보급';
     if(kind==='campaign')return fleet+' · '+missionTitle(n)+' 첫 승리 후 보급 가능';
-    return fleet+' 보급 또는 혼합 보급';
+    return Supply.title(u.faction)+' 또는 '+Supply.title('mixed');
   }
   function acquisition(u,origin){
     const {kind,stage:n}=CampaignRewards.policy.get(u.id),fleet=FactionRegistry.get(u.faction).n;
     const category={starter:'기본 지급',campaign:'캠페인 해금',either:'캠페인 · 보급',pack:'보급 전용'}[kind];
     const pools=Supply.pools().filter(p=>p.units.some(e=>e.id===u.id));
-    const paths=pools.map(p=>p.id==='mixed'?'혼합 보급':fleet+' 보급').join(' · ')||routeLabel(u);
+    const paths=pools.map(p=>p.name).join(' · ')||routeLabel(u);
     const route=n?fleet+' 세력으로 시즌 1 · '+stageTitle(n)+' 최초 클리어':'';
     const text=kind==='starter'?'원정 시작 시 기본 합류':kind==='campaign'?route+' 시 합류 · 해금 후 보급 가능':kind==='either'?route+' 또는 '+paths:paths+'에서 모집';
     const actions=[];
@@ -76,7 +76,7 @@ const RewardUI=(()=>{
     actions.push(['능력·스킬 보기',()=>{if(origin)origin();else Expedition.openElite(u.id);pane.querySelector('.eliteSkillSection')?.scrollIntoView({block:'nearest'})}]);
     open(u.name,`<div class="unlockIdentity">${picture(u.id)}<p>${fleet} · ${u.role}<br>${category}</p></div><p>${text}</p>
       ${kind==='either'?'<p>먼저 모집하면 작전 최초 클리어 시 ◇'+CampaignRewards.substitute+'</p>':''}
-      ${pools.map(p=>`<small>${p.id==='mixed'?'혼합':fleet} 보급 · 1/${p.units.length} (${(100/p.units.length).toFixed(2)}%)</small>`).join(' ')}`,actions);
+      ${pools.map(p=>`<small>${p.name} · 1/${p.units.length} (${(100/p.units.length).toFixed(2)}%)</small>`).join(' ')}`,actions);
   }
   function returnButton(){
     if(!restore)return;

@@ -385,5 +385,5 @@ export function shadeCloth(shader,drift){
   `);
 }
 
-export {commandTurn} from './field-direction.js?rev=b4edf400c42414cab18835512c74afab0a5b2e85';
-export {retreatStep} from './walk-cycle.js?rev=b4edf400c42414cab18835512c74afab0a5b2e85';
+export {commandTurn} from './field-direction.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+export {retreatStep} from './walk-cycle.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';

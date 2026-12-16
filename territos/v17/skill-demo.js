@@ -135,7 +135,17 @@ function drawCaptainDemo(g,e,project,badge){
         ally.inheritedAt=state.round;ally.inheritedSpeed=20;
         schedule(1,()=>strike(enemy,ally));
       }
-      if(t==='evade'){enemy=foe(4,5);target=point(2,4);schedule(.78,()=>strike(enemy,actor))}
+      if(t==='evade'){
+        enemy=foe(4,5,actor.id==='U10'?'U04':'U10');target=point(1,5);
+        enemy.order={kind:'attack',to:tilePosition(actor),occupied:true,
+          originalId:actor.id,originalDeployment:actor.deployment};
+        schedule(.78,()=>{
+          const hits=[],outcome=resolveTile(enemy);
+          orderedStrike(enemy,outcome,enemy.order.to,hits,volleyPower(enemy,attackCount(enemy)));
+          settleHits(hits);
+          result=outcome.result==='evade'?'회피 −0':tacticalLabel[outcome.result];
+        });
+      }
       if(t==='trap'){route(enemy,[target]);schedule(1.1,()=>stepElites([enemy]))}
       if(t==='bind'){
         route(enemy,[point(enemy.x,enemy.y-1)]);schedule(.7,()=>stepElites([enemy]));schedule(skill.duration+skill.castTime+.7,()=>stepElites([enemy]));
@@ -237,7 +247,7 @@ function drawCaptainDemo(g,e,project,badge){
       const value=state.passiveMetrics[spec.id]?.total;
       if(!value)return '';
       if(t==='plunder')return '적 트루퍼 처치 · 코리움 +'+number(state.plundered[0]);
-      if(t==='pursuit')return '첫 대상 처치 · 다음 적에게 연속 타격';
+      if(t==='pursuit')return '연쇄 · 첫 대상 처치 후 다음 적에게 연속 타격';
       if(t==='suppression')return '예측 치명타 · 다음 액션 이동 불가';
       const label=['aid','medic','root','resonance','workshop'].includes(t)?'체력 +':
         ['brace','screen','shell'].includes(t)?'피해 감소 ':t==='sacrifice'?'대신 받은 피해 ':
@@ -291,7 +301,7 @@ function drawCaptainDemo(g,e,project,badge){
   function paintScene(width,height,dpr){
     const {scale,project}=projection(width,height);
     if(type()==='evade')pickDirection=(x,y)=>{
-      for(const p of neighbors(actor.x,actor.y)){
+      for(const p of SeasonActives.evasionCells(actor)){
         const at=project(p.x,p.y);
         if(Math.abs(x-at.x)/(42*scale)+Math.abs(y-at.y)/(23*scale)<=1&&FieldAbilities.valid(0,actor,p,'C09'))return p;
       }
@@ -307,7 +317,7 @@ function drawCaptainDemo(g,e,project,badge){
       TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00');
     }
     if(tIsEvade()&&!attempted){const a=project(actor.x,actor.y);
-      for(const p of neighbors(actor.x,actor.y)){if(!FieldAbilities.valid(0,actor,p,'C09'))continue;
+      for(const p of SeasonActives.evasionCells(actor)){if(!FieldAbilities.valid(0,actor,p,'C09'))continue;
         const b=project(p.x,p.y);g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.scale(scale,scale);
         g.beginPath();g.moveTo(-6,-5);g.lineTo(2,0);g.lineTo(-6,5);g.strokeStyle='#dffff2';g.lineWidth=2.5;g.stroke();g.restore()}}
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));

@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.465","balanceVersion":"6404ee68ee67af28d0293dcfa110aea788f1d2638e58f39a9d914ef3a2284922"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":2},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.500","balanceVersion":"6404ee68ee67af28d0293dcfa110aea788f1d2638e58f39a9d914ef3a2284922"});
 const UNITS = [
   {
     "id": "U01",
@@ -2888,7 +2888,7 @@ const RolePassives=(()=>{
   }
   register('수호',{id:'sacrifice',name:'희생',icon:'guard',sfx:'landing',
     describe:(_faction,_unit,values=settings())=>'인접한 아군 엘리트와 자신이 모두 공격자의 사거리와 시야 안에 있으면, 아군에게 향한 단일 기본공격 피해의 '+pct(values.sacrifice)+'를 자기 방어력으로 대신 받습니다'});
-  register('돌격',{id:'pursuit',name:'추격',icon:'move',sfx:'step',
+  register('돌격',{id:'pursuit',name:'연쇄',icon:'move',sfx:'step',
     describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
     describe:(_faction,_unit,values=settings())=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(values.splash)+'를 가합니다'});
@@ -5388,7 +5388,7 @@ function attackCount(cp){return Math.max(1,Math.round(FieldAbilities.stat(cp,'sp
 const volleyWindow=10;
 function volleyPower(cp,volleys){return FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys}
 const tacticalLabel={hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
-  outside:'불발',blocked:'차단',intercept:'경계',protected:'기지 보호'};
+  blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
   const order=u.order, aim=u.pursuitAim||order;
   if(!u.live||state.phase!=='action'||currentCommand(u)!=='attack'||u.attackClosed||
@@ -5403,24 +5403,34 @@ function followAfterSkill(u){
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
   if(order.structure==='carrier'){
     return order.site===state.site[order.side]&&carrierAim(cp,order.side,cp)
-      ?{result:'structure',hull:order.side}:{result:'miss'};
+      ?{result:'structure',hull:order.side}:{result:'spent'};
   }
   const to=order.to,range=FieldAbilities.stat(cp,'rng');
-  if(!basicAttackInRange(cp,to,range))return {result:'outside'};
   if(order.structure==='rock'){
     const rock=RegionEnvironment.rockAt(to);
-    return rock&&lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
+    if(!rock||!basicAttackInRange(cp,to,range))return {result:'spent'};
+    return lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
   }
   const occupant=foeAt(cp,to);
-  const old=!occupant&&order.originalId&&state.captains.find(u=>u.id===order.originalId&&u.deployment===order.originalDeployment&&u.live&&u.side!==cp.side);
-  // A target stepping closer is itself eligible for a graze, never cover for another unit.
+  const old=!occupant&&order.originalId&&state.captains.find(u=>u.live&&u.side!==cp.side&&
+    u.id===order.originalId&&u.deployment===order.originalDeployment);
+  if(!occupant&&!old&&(order.occupied||order.originalId||cp.shotsFired))return {result:'spent'};
+  if(!old&&!basicAttackInRange(cp,to,range))return {result:'spent'};
+  // Never fire through an occupied lane. The original elite can step
+  // towards us without becoming its own screen.
   if(!lineOfSight(cp,to,false,null,cp,old))return {result:'blocked'};
-  // A prediction critical rewards reading another elite's orders, never a crew itinerary.
-  if(occupant)return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
-  if(!old)return {result:'miss'};
-  if(!basicAttackInRange(cp,old,range))return {result:'outside'};
-  if(!lineOfSight(cp,old))return {result:'blocked'};
-  return {result:dist(to,old)===1?'graze':'evade',target:old};
+  if(old){
+    if(!basicAttackInRange(cp,old,range))return {result:'evade',target:old};
+    if(!lineOfSight(cp,old))return {result:'blocked'};
+    return {result:'graze',target:old};
+  }
+  if(!occupant)return {result:'miss'};
+  return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
+}
+function closeVolley(cp){
+  cp.windup=null;cp.attackClosed=true;cp.order.remaining=0;
+  (cp.pursuitAim||cp.order).followWindow=false;
+  return false;
 }
 function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
@@ -5429,7 +5439,7 @@ function tacticalFeedback(cp,result,to,target){
   if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
-  if(['miss','outside','blocked','protected'].includes(result))
+  if(['miss','blocked','protected'].includes(result))
     cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
@@ -5565,6 +5575,7 @@ function engagement(hits,units=state.captains,localClock=null){
     RolePassives.pursuit(cp);
     if(cp.attackClosed)continue;
     const outcome=resolveTile(cp),aim=outcome.result==='graze'?outcome.target:cp.pursuitAim?.to||order.to;
+    if(outcome.result==='spent'){closeVolley(cp);continue}
     if(remaining>1e-8){
       if(outcome.result==='evade'){cp.windup=null;continue}
       if((outcome.target||outcome.result==='structure')&&!cp.windup)cp.windup={at:state.elapsed,duration:remaining,tx:aim.x,ty:aim.y};
@@ -5586,7 +5597,7 @@ function engagement(hits,units=state.captains,localClock=null){
       continue;
     }
     orderedStrike(cp,outcome,aim,hits,power);
-    if(!outcome.target){cp.attackClosed=true;order.remaining=0}
+    if(!outcome.target)closeVolley(cp);
   }
 }
 function attackCanContinue(cp){
@@ -5596,7 +5607,8 @@ function attackCanContinue(cp){
   if(outcome.result!=='blocked'&&cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
     RolePassives.pursuit(cp);if(!cp.attackClosed)return true;
   }
-  if(!cp.shotsFired&&outcome.result==='miss'&&!cp.order.occupied&&!cp.order.structure){
+  if(outcome.result==='spent')return closeVolley(cp);
+  if(outcome.result==='miss'){
     if(inboundElite(cp,aim))return true;
     if(cp.order.forecastUntil==null||state.time>=cp.order.forecastUntil){
       cp.order.forecast=crewCanReach(cp,aim);cp.order.forecastUntil=state.time+.3;
@@ -5605,8 +5617,7 @@ function attackCanContinue(cp){
   }
   if(!cp.shotsFired){orderedStrike(cp,outcome,aim,[],0);cp.shotsFired++}
   else tacticalFeedback(cp,outcome.result,aim);
-  cp.windup=null;
-  cp.attackClosed=true;cp.order.remaining=0;return false;
+  return closeVolley(cp);
 }
 // Complete a finite order and dispatch its successor on the same simulation tick.
 // An active cast, a real movement step or an attack cadence still owns its time.

@@ -49,7 +49,7 @@ const SkillBook=(()=>{
     pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span></div>
       <section class="bookDetail" data-skill-type="${s.kind}"><article><small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
       <p>${esc(descriptionLines(s.description))}</p><dl>${SkillCatalog.facts(s).map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(descriptionLines(b))}</dd></div>`).join('')}</dl>
-      ${s.kind==='active'&&s.effect?`<p class="ruleNote">${['액션 중 직접 사용하면 즉시 발동',SkillCatalog.conditions[s.effect],s.target!=='self'?'시야를 막는 장애물 너머로 지정할 수 없습니다':'',s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서는 공격 시전이 제한됩니다':''].filter(Boolean).join(' · ')}</p>`:''}
+      ${s.kind==='active'&&s.effect?`<p class="ruleNote">${[s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전',SkillCatalog.conditions[s.effect],s.target!=='self'?'시야를 막는 장애물 너머로 지정할 수 없습니다':'',s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서는 공격 시전이 제한됩니다':''].filter(Boolean).join(' · ')}</p>`:''}
       ${s.tactic?`<p class="skillHint"><b>전술</b> ${esc(descriptionLines(s.tactic))}</p>`:''}</article>
       <section class="demoBox" aria-label="스킬 시연"><iframe id="skillFrame" title="${esc(s.name)} 시연 전장"></iframe>
       <output id="demoRead" aria-live="off">전장을 준비하는 중</output></section></section>
@@ -124,7 +124,7 @@ const SkillBook=(()=>{
     const tip=document.createElement('aside');tip.id='heldSkillTip';tip.setAttribute('role','tooltip');
     const title=document.createElement('b'),desc=document.createElement('p'),facts=document.createElement('small');
     title.textContent=s.name;desc.textContent=descriptionLines(s.description);
-    facts.textContent=SkillCatalog.facts(s).filter(([k])=>!['대상','예약 시전'].includes(k)).map(([k,v])=>k+' '+v).join(' · ');
+    facts.textContent=(s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전')+' · '+SkillCatalog.facts(s).filter(([k])=>!['대상','예약 시전'].includes(k)).map(([k,v])=>k+' '+v).join(' · ');
     tip.append(title,desc,facts);$('app').append(tip);press.tip=tip;consumed=button;button.setAttribute('aria-describedby',tip.id);
     press.observer=new MutationObserver(()=>{if(!button.isConnected)clear()});
     press.observer.observe($('app'),{childList:true,subtree:true});

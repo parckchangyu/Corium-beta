@@ -48,7 +48,8 @@ function statsFor(id,side=0){
   const base=unitById(id);
   return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov,attack_type:base.attack_type};
 }
-function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {},campaignStage=stage){
+function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {},campaignStage=stage,squad={deck,prefFaction}){
+  const {deck,prefFaction}=squad;
   const stage=scenario.rival?scenario.arenaLayout??campaignStage:campaignStage;
   if(deck.length!==DECK_SIZE||new Set(deck).size!==DECK_SIZE||deck.some(id=>unitById(id)?.faction!==prefFaction)){toast(`동일 세력 ${DECK_SIZE}기를 편성하세요`);return}frameRemainder=0;lastSlots='';particles=[];shots=[]; $('pauseBtn').textContent='일시정지'; let settings=makeStage(stage);
   const teams=[prefFaction,scenario.teams?.[1]||unitById(scenario.enemyDeck?.[0])?.faction||campaignFaction(stage)];
@@ -288,6 +289,7 @@ function spendCorium(side,amount){
 function deployCost(side,id){return unitById(id).cost}
 function recallRemaining(cp){return Math.max(0,(state.withdrawals[cp.side][cp.id]?.nextRound||0)-state.round)}
 function deploymentCell(side,t){
+  if(state.matchMode==='tutorial'&&!side&&!Training.berth(t))return false;
   return isBaseCell(side,t) &&
     !state.captains.some(cp=>cp.live && dist(cp,t)===0);
 }
@@ -616,7 +618,7 @@ function campaignProfile(){
 }
 function campaignLevel(){return campaignProfile().level}
 function campaignSeat(side){
-  return side===1&&state.matchMode==='campaign'&&state.campaignDifficulty;
+  return side===1&&['campaign','training-mock'].includes(state.matchMode)&&state.campaignDifficulty;
 }
 function undefendedCampaignDock(){
   return campaignSeat(1)&&campaignLevel()>=5&&!state.captains.some(u=>u.live&&u.side===0);
@@ -1018,7 +1020,7 @@ function phaseAction(){
     cp.commands=(cp.commands||[]).filter(key=>key.startsWith('skill/')?cp.skillTargets?.[key]:
       key==='move'?cp.route.length||cp.holdOrdered:key==='withdraw'||cp.order?.kind===key);
     if(cp.route.length&&!cp.exchangeLeader&&!cp.commands.includes('move'))(cp.commands??=[]).unshift('move');
-    if(cp.order)recordCommand(cp,cp.order.kind);
+    if(cp.order)recordCommand(cp,cp.order.kind);if(state.matchMode==='training-mock'&&!cp.side&&cp.commands.length>1)cp.trainingChains=(cp.trainingChains||0)+1;
     cp.actionIndex=0;cp.actionAt=null;cp.exchangeAt=null;cp.skillStarted=false;cp.nextMoveAt=0;cp.commandTransition=null;
     if(cp.suppressedRound===state.round&&cp.motion.path.length>=cp.motion.budget)RolePassives.metric('suppressedBudgetUsed',1);
     if(state.tacticalStats){const row=state.tacticalStats.units[cp.id]??={moves:0,arrivals:0,guards:0,orders:0,landed:0,damage:0,guardDamage:0};if(cp.route.length)row.moves++;if(cp.order?.kind==='guard')row.guards++;if(cp.order?.kind==='attack')row.orders++}
@@ -1696,8 +1698,8 @@ const BattleRead=(function makeBattleRead(){
   }
   return Object.freeze({reacquire,breakLock,receipt,waiting,get:u=>cues.get(u)||null});
 })();
-const tacticalLabel={relock:'재조준',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
-  outside:'불발',blocked:'차단',intercept:'경계',protected:'기지 보호'};
+const tacticalLabel={relock:'추격',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
+  blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
   const order=u.order, aim=u.pursuitAim||order;
   if(!u.live||state.phase!=='action'||currentCommand(u)!=='attack'||u.attackClosed||
@@ -1713,24 +1715,34 @@ function followAfterSkill(u){
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
   if(order.structure==='carrier'){
     return order.site===state.site[order.side]&&carrierAim(cp,order.side,cp)
-      ?{result:'structure',hull:order.side}:{result:'miss'};
+      ?{result:'structure',hull:order.side}:{result:'spent'};
   }
   const to=order.to,range=FieldAbilities.stat(cp,'rng');
-  if(!basicAttackInRange(cp,to,range))return {result:'outside'};
   if(order.structure==='rock'){
     const rock=RegionEnvironment.rockAt(to);
-    return rock&&lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
+    if(!rock||!basicAttackInRange(cp,to,range))return {result:'spent'};
+    return lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
   }
   const occupant=foeAt(cp,to);
-  const old=!occupant&&order.originalId&&state.captains.find(u=>u.id===order.originalId&&u.deployment===order.originalDeployment&&u.live&&u.side!==cp.side);
-  // A target stepping closer is itself eligible for a graze, never cover for another unit.
+  const old=!occupant&&order.originalId&&state.captains.find(u=>u.live&&u.side!==cp.side&&
+    u.id===order.originalId&&u.deployment===order.originalDeployment);
+  if(!occupant&&!old&&(order.occupied||order.originalId||cp.shotsFired))return {result:'spent'};
+  if(!old&&!basicAttackInRange(cp,to,range))return {result:'spent'};
+  // Never fire through an occupied lane. The original elite can step
+  // towards us without becoming its own screen.
   if(!lineOfSight(cp,to,false,null,cp,old))return {result:'blocked'};
-  // A prediction critical rewards reading another elite's orders, never a crew itinerary.
-  if(occupant)return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
-  if(!old)return {result:'miss'};
-  if(!basicAttackInRange(cp,old,range))return {result:'outside'};
-  if(!lineOfSight(cp,old))return {result:'blocked'};
-  return {result:dist(to,old)===1?'graze':'evade',target:old};
+  if(old){
+    if(!basicAttackInRange(cp,old,range))return {result:'evade',target:old};
+    if(!lineOfSight(cp,old))return {result:'blocked'};
+    return {result:'graze',target:old};
+  }
+  if(!occupant)return {result:'miss'};
+  return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
+}
+function closeVolley(cp){
+  cp.windup=null;cp.attackClosed=true;cp.order.remaining=0;
+  (cp.pursuitAim||cp.order).followWindow=false;
+  return false;
 }
 function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
@@ -1738,7 +1750,7 @@ function tacticalFeedback(cp,result,to,target){
   globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
   if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
-  if(['miss','outside','blocked','protected'].includes(result))
+  if(['miss','blocked','protected'].includes(result))
     cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
 }
 // One defense evaluation at the actual recipient. Split pieces use the same tick and kill ledger.
@@ -1875,6 +1887,7 @@ function engagement(hits,units=state.captains,localClock=null){
     RolePassives.pursuit(cp);
     if(cp.attackClosed)continue;
     const outcome=resolveTile(cp),aim=outcome.result==='graze'?outcome.target:cp.pursuitAim?.to||order.to;
+    if(outcome.result==='spent'){closeVolley(cp);continue}
     if(remaining>1e-8){
       if(outcome.result==='evade'){cp.windup=null;continue}
       if((outcome.target||outcome.result==='structure')&&!cp.windup)cp.windup={at:state.elapsed,duration:remaining,tx:aim.x,ty:aim.y};
@@ -1896,7 +1909,7 @@ function engagement(hits,units=state.captains,localClock=null){
       continue;
     }
     orderedStrike(cp,outcome,aim,hits,power);
-    if(!outcome.target){cp.attackClosed=true;order.remaining=0}
+    if(!outcome.target)closeVolley(cp);
   }
 }
 function attackCanContinue(cp){
@@ -1906,7 +1919,8 @@ function attackCanContinue(cp){
   if(outcome.result!=='blocked'&&cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
     RolePassives.pursuit(cp);if(!cp.attackClosed)return true;
   }
-  if(!cp.shotsFired&&outcome.result==='miss'&&!cp.order.occupied&&!cp.order.structure){
+  if(outcome.result==='spent')return closeVolley(cp);
+  if(outcome.result==='miss'){
     if(inboundElite(cp,aim))return true;
     if(cp.order.forecastUntil==null||state.time>=cp.order.forecastUntil){
       cp.order.forecast=crewCanReach(cp,aim);cp.order.forecastUntil=state.time+.3;
@@ -1915,8 +1929,7 @@ function attackCanContinue(cp){
   }
   if(!cp.shotsFired){orderedStrike(cp,outcome,aim,[],0);cp.shotsFired++}
   else tacticalFeedback(cp,outcome.result,aim);
-  cp.windup=null;
-  cp.attackClosed=true;cp.order.remaining=0;return false;
+  return closeVolley(cp);
 }
 // Complete a finite order and dispatch its successor on the same simulation tick.
 // An active cast, a real movement step or an attack cadence still owns its time.
@@ -2209,10 +2222,11 @@ function frame(now) {
   if (state.winner!==null) frameRemainder=0;
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
-    frameRemainder+=dt>.25?0:dt;
+    frameRemainder+=state.matchMode==='tutorial'?Math.min(.1,dt):(dt>.25?0:dt);
     while(frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
-      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);
+      frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);
+      if(state.matchMode==='tutorial')Training.step(BATTLE_STEP);else tick(BATTLE_STEP);
       globalThis.PresentationBridge?.sync(state,stage);
       if(typeof PhaseCue!=='undefined'&&(state.phase!==phaseBefore||state.round!==roundBefore||state.winner!==null))PhaseCue.frame(false);
       if(state.winner!==null){frameRemainder=0;break}
