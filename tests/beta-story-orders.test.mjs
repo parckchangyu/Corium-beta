@@ -9,7 +9,7 @@ function setup(stage,round=1){
   const script=readFileSync(new URL('../tools/lab/beta/story-orders.js',import.meta.url),'utf8');
   const rules=runInNewContext(script+';StoryOrders',{state,campaignSeat:side=>side===1&&!state.duel,missionNumber:n=>(n-1)%5+1,
     attackDistance:(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)),
-    baseImmune:t=>!!t.docked,
+    baseImmune:t=>!!t.docked,inHomeBerth:u=>!!u.docked,
     activeTroops:side=>state.troops.filter(t=>t.side===side&&t.hp>0),
     setMineRoute:(side,i,on)=>{state.mineSelection[side][i]=on},
     RegionEnvironment:{inside:t=>t.x===0}});
@@ -71,7 +71,7 @@ test('final mission flank leaves one escort, and never overrides defense or bank
     }
   }
 });
-test('idle pressure ends on deployment and the fourth miner is paid for only on short routes',()=>{
+test('idle pressure ends on field deployment and the fourth miner is paid for only on short routes',()=>{
   for(const [stage,at] of [[1,10],[2,7]]){
     const {state,rules,plan}=setup(stage,at-1);
     assert.equal(rules.orders(plan('gather')).mode,'gather');
@@ -182,5 +182,39 @@ test('mission 2 contests visible unescorted convoys and pays for reinforcements 
     assert.equal(rules.orders(blocked).intercept,undefined);
     state.rival={};
     assert.equal(order().mode,'gather');
+  }
+});
+
+test('deployment in the berth does not protect exposed routes or stop mission 2 raids',()=>{
+  for(const id of [2,7,12,17]){
+    const {state,rules,plan}=setup(id,5);
+    state.mineFaces=[[{x:3,y:3},{x:3,y:5}],[{x:1,y:1}],[{x:6,y:6}]];
+    state.troops=Array.from({length:5},()=>({side:0,hp:35,x:3,y:3,mode:'back'}));
+    const guard={side:0,live:true,docked:true,x:7,y:3};
+    state.captains=[guard,{...guard,side:1,docked:false},{...guard,live:false,docked:false}];
+    const order=()=>rules.orders(plan('gather'));
+    assert.equal(order().profile.escorts,2);
+    guard.docked=false; // In the field but still too far from the convoy.
+    assert.equal(order().profile.escorts,2);
+    Object.assign(guard,{x:3,y:6}); // Covers the second face of the same mine.
+    assert.equal(order().profile.escorts,1);
+    assert.equal(order().intercept,undefined);
+    Object.assign(guard,{docked:true,x:7,y:3});
+    state.troops=[];state.round=6;
+    assert.equal(order().mode,'gather');
+    state.round=7;
+    assert.equal(order().mode,'raid');
+    state.round=11;
+    assert.equal(order().profile.escorts,2);
+    guard.docked=false;
+    assert.equal(order().mode,'gather');
+    assert.equal(order().profile.escorts,1);
+    guard.live=false;
+    assert.equal(order().mode,'raid');
+    state.rival={};
+    assert.equal(order().mode,'gather');
+    const intro=setup(id-1,14);
+    intro.state.captains=[{side:0,live:true,docked:true}];
+    assert.equal(intro.rules.orders(intro.plan('gather')).mode,'gather');
   }
 });

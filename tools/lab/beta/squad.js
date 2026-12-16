@@ -73,10 +73,10 @@ function previewSquad(){
   dialog.onclose=()=>dialog.remove();
   const cancel=dialog.querySelector('#cancelSquad'),apply=dialog.querySelector('#applySquad');
   cancel.onclick=()=>dialog.close();
-  const profile=profileData,key=prefFaction+'|'+activePreset,previous=deck.slice();
+  const profile=profileData,presets=profile.presets,key=prefFaction+'|'+activePreset,previous=deck.slice();
   if(apply)apply.onclick=async()=>{
     if(!dialog.open||apply.disabled)return;
-    if(profile!==profileData||key!==prefFaction+'|'+activePreset||!sameData(deck,previous)||
+    if(profile!==profileData||profile.presets!==presets||key!==prefFaction+'|'+activePreset||!sameData(deck,previous)||
       !ids.every(id=>usableRoster(prefFaction).includes(id))){
       dialog.close();return rejectAction('편성이 변경됐습니다 다시 확인하세요');
     }
@@ -86,9 +86,9 @@ function previewSquad(){
     deck=ids.slice();
     let saved;
     try{saved=await savePreset()}catch{saved=false}
-    // A stale save can reload the profile from another tab. Never overwrite
-    // the refreshed deck with our rollback or leave a locked modal on top.
-    if(profile!==profileData){
+    // A stale save can reload the account. Expired practice access can also
+    // swap the presets on the same profile while the storage lock is pending.
+    if(profile!==profileData||profile.presets!==presets){
       if(dialog.isConnected){
         dialog.close();renderMenu(true);
         rejectAction('편성이 변경됐습니다 다시 확인하세요');

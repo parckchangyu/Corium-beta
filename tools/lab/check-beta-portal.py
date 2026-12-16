@@ -142,9 +142,11 @@ def headquarters(p):
     rules=topic('세력별 명령')
     assert all(word in rules for word in ['스틸윙','깡통따기','레보카 옴네르','M00.EXE'])
     assert '즉시 철수' in topic('철수') and '즉시 철수' not in topic('승리 조건')
+    assert '스틸윙 폭격은 기지 보호와 보호막을 무시합니다' in topic('캐리어')
+    assert '이미 실은 코리움은 그대로 운반합니다' in topic('채굴')
     assert '적중' in topic('타격 판정')
     assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','0%','0%']
-    assert '상하좌우' in topic('이동기 활용') and p.locator('.followBoards figure').count()==3
+    assert '위, 아래, 왼쪽, 오른쪽' in topic('이동기 활용') and p.locator('.followBoards figure').count()==3
     p.locator('#menuShop').click()
     assert p.locator('.packs .packArt').first.locator('img').count()==1
     assert '모나크 인장' in p.locator('.packs').inner_text() and '확률' not in p.locator('.packs').inner_text()
@@ -228,7 +230,7 @@ with sync_playwright() as pw:
     p.wait_for_function("document.querySelectorAll('#labFactions strong').length===4")
     assert p.locator('#labFactions strong').count()==4
     assert '80기' in p.locator('#labRoster').inner_text()
-    p.locator('#fitModel').click();p.get_by_text('검증 결과와 가중치를 저장했어요.').wait_for();screen(p,'ai')
+    p.locator('#fitModel').click();p.get_by_text('검증 결과와 가중치를 저장했어요').wait_for();screen(p,'ai')
     p.locator('#labClose').click()
     p.locator('#labToggle').click()
     p.get_by_text('밸런스 연구소',exact=True).first.click()
@@ -309,16 +311,32 @@ with sync_playwright() as pw:
     screen(p,'stage-reward')
     p.locator('.rewardClose').click()
     p.locator('#arenaMode').click()
+    p.locator('[data-zone="2"]').click()
+    assert p.evaluate('stage')==6
+    p.locator('#backSingle').click()
+    assert p.locator('[data-stage="6"]').get_attribute('aria-pressed')=='true'
+    p.locator('#arenaMode').click()
+    assert p.locator('[data-zone="2"]').get_attribute('aria-pressed')=='true'
     screen(p,'arena')
     p.locator('#go').click()
-    if p.locator('#cinemaSkip').is_visible():p.locator('#cinemaSkip').click()
+    p.wait_for_function("state?.attempt?.mode==='arena'")
+    if p.locator('#cinemaSkip').is_visible():
+        assert p.locator('#cinemaSkip strong').inner_text()==p.evaluate('missionName(state.stageId)')
+        p.locator('#cinemaSkip').click()
     p.wait_for_timeout(2400)
     assert p.evaluate("state.rival.source==='lab'&&state.teams[0]!==state.teams[1]&&state.attempt.mode==='arena'")
+    assert p.evaluate("stage===6 && state.stageId>=11 && state.stageId<=15 && state.attempt.stageId===state.stageId")
     assert reports and all(x['account']==accounts['tester']['id'] and x['consent'] is True for x in reports)
     p.evaluate('async()=>{state.round=5;state.corium[0]=CFG.goal;await end()}')
     p.wait_for_timeout(2400)
     assert p.evaluate("profileData.rewardBook.xp===110&&profileData.credits===462&&Object.keys(profileData.rewardBook.first).length===0")
     assert any(r['status']=='win' and r['summary']['mode']=='arena' and 'patterns' in r['summary'] for r in reports)
+    if p.locator('#cinemaSkip').is_visible():p.locator('#cinemaSkip').click()
+    p.locator('#openBattleReport').click()
+    p.locator('#backLobby').click()
+    p.locator('#backSingle').click()
+    assert p.evaluate('stage')==6
+    assert p.locator('[data-stage="6"]').get_attribute('aria-pressed')=='true'
     assert opened==['pilot','tester'],opened
     assert not errors,errors
     print('PASS: two devices, signup, auto login, revision conflict, account isolation, master access, game reports and simulation')

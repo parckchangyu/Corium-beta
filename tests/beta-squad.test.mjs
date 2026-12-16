@@ -80,6 +80,19 @@ test('BETA squad review, cancellation and failed save preserve the active deck a
   preview();await apply.onclick();
   assert.equal(dialog.open,false);
   assert.deepEqual(ctx.deck,other);
+  // Involuntary practice expiry replaces the preset bank without replacing
+  // the profile object. A stale failure must not put locked seats back.
+  apply.disabled=false;
+  ctx.deck=before.slice();
+  ctx.profileData.presets={'union|1':other};
+  ctx.savePreset=async()=>{
+    ctx.profileData.presets={'union|1':before.slice()};
+    ctx.deck=before.slice();
+    return false;
+  };
+  preview();await apply.onclick();
+  assert.equal(dialog.open,false);
+  assert.deepEqual(ctx.profileData.presets['union|1'],before);
 });
 
 test('BETA battle actions depend on outcome, campaign access and mode, independent of reward receipts',()=>{
@@ -115,3 +128,105 @@ test('BETA battle actions depend on outcome, campaign access and mode, independe
   ctx.battleSummary=()=>({win:true,duel:true,sides:[side,side]});
   assert.deepEqual(buttons(),['backLobby']);
 });
+
+// Execute the shipped account switch and profile writer, including sync and
+// delayed storage paths. The service itself is never contacted.
+function profileSession(program){
+  const storage=()=>{
+    const map=new Map();
+    return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+  };
+  const portal=read('tools/lab/beta/portal.js');
+  const accountSwitch=portal.slice(portal.indexOf('  function setMaster('),portal.indexOf('  async function lockLab('));
+  const ctx={assert,legacyMissions:[1],UNITS:units,unitById:id=>units.find(u=>u.id===id),
+    FactionRegistry:{...registry,active:()=>['union','astra'].map(id=>({id}))},
+    document:{getElementById:()=>null},sessionStorage:storage(),localStorage:storage(),
+    pane:{querySelector:()=>null},Feedback:{enter(){}},uiSound(){},previousProgress:()=>null,start(){},end(){},header(){},renderMenu(){},rejectAction(){},toast(){}};
+  return runInNewContext(read('tools/lab/beta/routes.js')+`
+    const SEASON_COUNT=20,DECK_SIZE=5,missionNumber=n=>(n-1)%5+1;
+    const SQUAD_STARTERS=Object.fromEntries(Object.entries(SeasonRoutes).map(([k,p])=>[k,p.start]));
+    let masterKey='',cloudReady=true;
+  `+built.get('territos/v17/rewards.js')+built.get('territos/commander.js')+accountSwitch+`
+    const seats=()=>JSON.stringify([prefFaction,activePreset,deck,profileData.presets,stage]);
+    const persisted=()=>readProfiles()[activeProfile].data;
+    (async()=>{${program}})();
+  `,ctx);
+}
+
+test('Master seats stay out of campaign storage through reload, profile switches and expiry',()=>profileSession(`
+  selectPreset(2);
+  assert.ok(selectSquadCaptain('U17'));
+  stage=11;savePreset();
+  const normal=seats(),account=activeProfile;
+  setMaster('grant');
+  deck=['U12','U15','U19','U01','U06'];savePreset();
+  assert.ok(canLaunch());
+  assert.ok(selectSquadCaptain('U19'));
+  selectPreset(3,'astra');
+  deck=['A01','A02','A03','A04','A05'];stage=20;savePreset();
+  const master=seats();
+  assert.equal(persisted().deck[0],'U17');
+  assert.equal(persisted().faction,'union');
+  assert.equal(persisted().activePreset,2);
+  assert.equal(persisted().stage,11);
+  assert.equal(persisted().master,false);
+  assert.ok(!persisted().presets['astra|3']);
+  assert.ok(!persisted().owned.union.includes('U19'));
+  setMaster('');
+  assert.equal(seats(),normal);assert.ok(canLaunch());
+  assert.equal(selectSquadCaptain('U19'),false);
+  loadProfile(account);
+  assert.equal(seats(),normal);
+  setMaster('fresh-grant');
+  assert.equal(seats(),master);assert.ok(canLaunch());
+  selectPreset(2,'union');assert.equal(deck[0],'U19');
+  setMaster('');
+  assert.equal(seats(),normal);
+  const other=':beta:other',db=readProfiles();
+  db[other]={data:SESSION_DEFAULT()};localStorage.setItem(PROFILE_DB,JSON.stringify(db));
+  profileDb=db;loadProfile(other);setMaster('other-grant');
+  assert.equal(prefFaction,'union');assert.equal(activePreset,1);
+  assert.equal(deck[0],'U01');assert.ok(!profileData.presets['union|2']);
+`));
+
+test('Old locked full formations recover from owned starters and preserve intentional partial seats',()=>profileSession(`
+  const locked=['U17','U12','U15','U19','U01'];
+  const old=SESSION_DEFAULT();old.deck=locked;
+  old.presets={'union|1':locked,'union|2':['U06','U12'],'union|3':[]};
+  profileDb[activeProfile].data=old;loadProfile(activeProfile);
+  assert.ok(canLaunch());assert.equal(deck[0],'U17');
+  assert.ok(profileData.presets['union|1'].every(id=>usableRoster('union').includes(id)));
+  assert.equal(profileData.presets['union|2'].join(),'U06');
+  assert.equal(profileData.presets['union|3'].length,0);
+  setMaster('grant');setMaster('');
+  selectPreset(2);assert.equal(deck.join(),'U06');assert.ok(!canLaunch());
+  await pickFighter('U12');assert.equal(deck.join(),'U06');
+  deck.push('U12');await pickFighter('U12');assert.equal(deck.join(),'U06');
+`));
+
+test('Failed captain saves restore seats, preset and launch state without reverting another profile',()=>profileSession(`
+  const write=profileWrite,first=seats();
+  profileWrite=()=>false;
+  assert.equal(selectSquadCaptain('U06'),false);
+  assert.equal(seats(),first);assert.ok(canLaunch());
+  assert.equal(profileData.deck[0],'U01');assert.equal(profileBaseline.deck[0],'U01');
+  profileWrite=write;selectPreset(2);assert.ok(selectSquadCaptain('U17'));
+  const prior=seats();
+  let finish;
+  profileWrite=()=>new Promise(resolve=>{finish=resolve});
+  const pending=selectSquadCaptain('U06');
+  assert.ok(!canLaunch());assert.equal(selectSquadCaptain('U10'),false);
+  finish(false);assert.equal(await pending,false);
+  assert.equal(seats(),prior);assert.ok(canLaunch());
+  profileWrite=()=>Promise.reject(Error('storage'));
+  assert.equal(await selectSquadCaptain('U06'),false);
+  assert.equal(seats(),prior);assert.equal(profileBaseline.deck[0],'U17');
+  await pickFighter('U01');assert.equal(seats(),prior);
+  profileWrite=()=>new Promise(resolve=>{finish=resolve});
+  const stale=selectSquadCaptain('U06');
+  profileWrite=write;loadProfile(activeProfile);selectPreset(1);
+  const refreshed=seats();finish(false);await stale;
+  assert.equal(seats(),refreshed);assert.ok(canLaunch());
+  assert.ok(selectSquadCaptain('U06'));loadProfile(activeProfile);
+  assert.equal(deck[0],'U06');
+`));

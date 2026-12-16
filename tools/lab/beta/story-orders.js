@@ -82,7 +82,9 @@ const StoryOrders=(()=>{
     plan.intercept=true;
     // After the opening, an exposed expansion can draw a second paid
     // responder. No extra income, free deployment, or forced withdrawal.
-    if(!guards.length&&state.round>=5&&crew.length>=5)plan.profile.escorts=2;
+    // The target lane was already checked above. A guard on a different
+    // lane cannot protect this one just by being alive.
+    if(state.round>=5&&crew.length>=5)plan.profile.escorts=2;
   }
   function orders(plan){
     const {mission}=plan.profile;
@@ -96,7 +98,9 @@ const StoryOrders=(()=>{
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
       const raidAt=mission===1?10:7;
-      if(state.round>=raidAt&&!state.captains.some(u=>u.side===0&&u.live)){
+      // The introductory mission still gives credit for any deployment.
+      // In mission 2 only a living elite outside the berth deters the raid.
+      if(state.round>=raidAt&&!state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)))){
         plan.mode='raid';
         // Allow a second paid sortie four rounds after raids unlock.
         if(state.round>=raidAt+4)plan.profile.escorts=2;

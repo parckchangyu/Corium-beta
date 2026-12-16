@@ -45,6 +45,36 @@ const sameData=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function profileShape(raw={}){
   return CampaignRewards.normalize({...SESSION_DEFAULT(),...raw,...cleanExpedition(raw)});
 }
+/* beta-access */
+// Practice seats are tab-local and never replace the campaign formation in
+// the durable profile. A session draft is read only after access is granted.
+const practiceSquads=new WeakMap();
+function squadFields({faction,activePreset,deck,presets,stage}){
+  return copyData({faction,activePreset:[1,2,3].includes(activePreset)?activePreset:1,deck,presets,stage});
+}
+function setPracticeSquad(enabled){
+  if(profileData.master===enabled)return;
+  const current=squadFields({faction:prefFaction,activePreset,deck,presets:profileData.presets,stage});
+  let next=current;
+  if(enabled){
+    const key=PROFILE_DB+'-practice-'+activeProfile;
+    practiceSquads.set(profileData,{key,normal:current});
+    try{
+      const draft=JSON.parse(sessionStorage.getItem(key));
+      if(draft?.epoch===profileData.rewardBook.epoch&&Array.isArray(draft.squad?.deck))next=squadFields(draft.squad);
+    }catch{}
+  }else{
+    next=practiceSquads.get(profileData)?.normal??current;
+    practiceSquads.delete(profileData);
+  }
+  // Recheck every preset against the actual roster. This also repairs old
+  // full decks containing locked seats without filling intentional vacancies.
+  const valid=profileShape({...profileData,...next,master:enabled});
+  Object.assign(profileData,squadFields(valid),{master:enabled});
+  prefFaction=profileData.faction;activePreset=profileData.activePreset;
+  deck=profileData.deck.slice();stage=profileData.stage;
+}
+/* /beta-access */
 function receiptId(){
   return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
 }
@@ -131,6 +161,10 @@ function storeProfile(){
   if(!activeProfile||!profileData)return false;
   Object.assign(profileData,{faction:prefFaction,deck:deck.slice(),stage,unlocked,sound,activePreset});
   const name=activeProfile,epoch=profileData.rewardBook.epoch,before=profileBaseline,requested=copyData(profileData);
+  /* beta-access */
+  const practice=practiceSquads.get(profileData),draft=practice&&squadFields(requested);
+  if(practice)Object.assign(requested,practice.normal,{master:false});
+  /* /beta-access */
   const keys=Object.keys(requested).filter(k=>!sameData(before[k],requested[k]));
   profileBaseline=copyData(requested);
   const write=profileWrite(name,data=>{
@@ -149,10 +183,15 @@ function storeProfile(){
     return {data,result:true};
   });
   const finish=saved=>{
+    /* beta-access */
+    if(saved&&practice&&practiceSquads.get(profileData)===practice){
+      try{sessionStorage.setItem(practice.key,JSON.stringify({epoch,squad:draft}))}catch{}
+    }
+    /* /beta-access */
     if(!saved&&activeProfile===name&&sameData(profileBaseline,requested))profileBaseline=before;
     return saved;
   };
-  return write?.then?write.then(finish):finish(write);
+  return write?.then?write.then(finish,()=>finish(false)):finish(write);
 }
 save=storeProfile;
 function replaceCurrentProfile(raw){
@@ -204,6 +243,7 @@ function openLocalCommand() {
   loadProfile(LOCAL_COMMAND);
 }
 let activePreset = 1;
+let pendingSquad=null;
 function presetDeck(faction, slot) {
   if (faction === prefFaction && slot === activePreset) return deck;
   const stored = profileData.presets[faction + '|' + slot];
@@ -223,6 +263,7 @@ function starterDeck(faction) {
   return (CampaignRewards.starters[faction]||[]).slice();
 }
 function selectPreset(slot, faction = prefFaction) {
+  if(pendingSquad===profileData)return;
   if (faction === prefFaction && slot === activePreset) return;
   const nextDeck = presetDeck(faction, slot) ?? starterDeck(faction);
   // Older profiles may hold the current formation only in the active deck.
@@ -235,13 +276,45 @@ function selectPreset(slot, faction = prefFaction) {
 }
 function changeFaction(faction) { selectPreset(1, faction); }
 function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();return storeProfile()}
+function commitManualSquad(next){
+  if(pendingSquad===profileData)return false;
+  const profile=profileData,key=prefFaction+'|'+activePreset,previous=deck,stored=profile.presets[key];
+  const before=profileBaseline;
+  pendingSquad=profile;
+  deck=next;
+  const finish=ok=>{
+    if(pendingSquad===profile)pendingSquad=null;
+    // A reload, account change or mode switch may have installed a new deck
+    // while the storage lock was pending. Never revert that newer formation.
+    if(!ok&&profileData===profile&&deck===next){
+      deck=previous;
+      profile.deck=previous.slice();
+      if(stored)profile.presets[key]=stored;
+      else delete profile.presets[key];
+    }
+    return ok;
+  };
+  try{
+    const saved=savePreset();
+    return saved?.then?saved.then(finish,()=>finish(false)):finish(saved);
+  }catch{
+    if(profileData===profile)profileBaseline=before;
+    return finish(false);
+  }
+}
 function selectSquadCaptain(id){
   const seat=deck.indexOf(id);
-  if(seat<1)return false;
-  [deck[0],deck[seat]]=[deck[seat],deck[0]];
-  return savePreset();
+  if(seat<1||!usableRoster(prefFaction).includes(id))return false;
+  const next=deck.slice();
+  [next[0],next[seat]]=[next[seat],next[0]];
+  return commitManualSquad(next);
 }
-async function pickFighter(id){let u=unitById(id),owned=usableRoster(u.faction);if(!owned.includes(id))return toast('보유하지 않은 엘리트입니다');if(deck.includes(id))deck=deck.filter(x=>x!==id);else if(deck.length<DECK_SIZE)deck.push(id);else return rejectAction(`탑승 ${DECK_SIZE}명 제한`);const saved=await savePreset();renderMenu(true);
+async function pickFighter(id){
+  if(pendingSquad===profileData)return;
+  const aboard=deck.includes(id);
+  if(!aboard&&!usableRoster(prefFaction).includes(id))return toast('보유하지 않은 엘리트입니다');
+  if(!aboard&&deck.length>=DECK_SIZE)return rejectAction(`탑승 ${DECK_SIZE}명 제한`);
+  const saved=await commitManualSquad(aboard?deck.filter(x=>x!==id):[...deck,id]);renderMenu(true);
   if(!saved){rejectAction('편성을 이 기기에 저장할 수 없습니다');return}
   const slot=pane.querySelector('[data-pick="'+id+'"]');
   Feedback.enter(slot?.closest('.crewTile'));uiSound('formation');
@@ -303,7 +376,7 @@ async function packOffer(faction,quantity=1){
     if(menu==='shop'&&offer?.isConnected)showReveal(results,0);
   },Feedback.reduced()?0:175);
 }
-function canLaunch(){return deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
+function canLaunch(){return pendingSquad!==profileData&&deck.length===DECK_SIZE&&new Set(deck).size===DECK_SIZE&&deck.every(id=>unitById(id)?.faction===prefFaction&&usableRoster(prefFaction).includes(id))}
 const startBase=start;
 start=function(scenario={}){
   if(!canLaunch())return toast(`동일 세력 보유 엘리트 ${DECK_SIZE}명을 편성하세요`);

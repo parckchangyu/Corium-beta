@@ -21,7 +21,22 @@ export async function integrate(read,write,local){
   // temporarily occupies the notes area on the reverse.
   await update('v17/tactics',async s=>span(s,'    ${back&&!skill&&EliteStories[u.id]?', '    ${skill?`<div class="skillNote">',
     await local('token-details.html')));
+  // Arena launches keep the campaign selection. The intro and both
+  // music layers use the same biome as the actual battle.
+  await update('v17/feedback',s=>one(s,'missionName(stage)','missionName(state.stageId)'));
+  await update('v17/sound',s=>{
+    s=one(s,'sectorFor(stage)?.music','sectorFor(s.stageId??stage)?.music');
+    return one(s,'sectorFor(stage).music','sectorFor(match?.stageId??stage).music');
+  });
   await update('battle-v15',async s=>{
+    // Preserve the campaign cursor through arena launch, rewards, retries and
+    // early exits. Rendering and combat must follow the match's actual map.
+    s=one(s,'function start(scenario = {}){',`function start(scenario = {},campaignStage=stage){
+  const stage=scenario.rival?scenario.arenaLayout??campaignStage:campaignStage;
+  `);
+    s=one(s,'x*113.7+stage*17.6','x*113.7+(state?.stageId??stage)*17.6');
+    s=one(s,'envFor(W,H,state,stage,','envFor(W,H,state,state.stageId,');
+    s=one(s,'function frame(now) {','function frame(now) {\n  const stage=state?.stageId;');
     // Share the live starting budget with the squad preview. Scenario overrides still win.
     s=one(s,'const CFG={command:', 'const CFG={openingCorium:300,command:');
     s=one(s,'scenario.openingFunds?.slice() || [300,300]',

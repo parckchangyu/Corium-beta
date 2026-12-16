@@ -146,7 +146,7 @@ function deckScreen(){
     const inspect=`<button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 엘리트 상세">${portrait}${leader?'':caption}</button>`;
     const picker=leader?`<label class="captainPicker"><b>${u.name}</b><small>${icon('crown')}캡틴 · ${u.role}<i aria-hidden="true"></i></small>
       <select id="squadCaptain" aria-label="캡틴 선택">${deck.map(id=>`<option value="${id}" ${id===captain?'selected':''}>${unitById(id).name}</option>`).join('')}</select></label>`:'';
-    return `<div class="crewTile ${aboard?'aboard':''} ${leader?'captainSeat':''} ${owned.includes(u.id)?'':'unowned'}">${inspect}${picker}<button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${aboard?'제외':'탑승'}" ${owned.includes(u.id)?'':'disabled'}>${owned.includes(u.id)?aboard?'−':'＋':icon('lock')}</button></div>`;
+    return `<div class="crewTile ${aboard?'aboard':''} ${leader?'captainSeat':''} ${owned.includes(u.id)?'':'unowned'}">${inspect}${picker}<button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${aboard?'제외':'탑승'}" ${aboard||owned.includes(u.id)?'':'disabled'}>${aboard?'−':owned.includes(u.id)?'＋':icon('lock')}</button></div>`;
   };
   const seats=Array.from({length:DECK_SIZE},(_,i)=>deck[i]?tile(unitById(deck[i]),true):
     i===0?`<div class="vacantSeat vacantCaptain">${icon('crown')} 캡틴</div>`:'<div class="vacantSeat">빈 탑승석</div>');
@@ -194,7 +194,7 @@ function settingsScreen(){
     if(!profileData.master&&$('practiceCode').value!=='0328'){
       $('practiceNote').textContent='코드를 확인하세요';$('practiceCode').select();uiSound('error');return;
     }
-    profileData.master=!profileData.master;if(!profileData.master)stage=Math.min(stage,unlocked);
+    setPracticeSquad(!profileData.master);if(!profileData.master)stage=Math.min(stage,unlocked);
     save();uiSound('confirm');renderMenu();toast(profileData.master?'마스터 모드 켜짐':'마스터 모드 해제');
   };
   /* /beta-access */

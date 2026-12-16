@@ -35,6 +35,32 @@ test('S1 approved class changes and complete forward and reverse skill assignmen
     assert.ok(mine.every(s=>s.description));
   }
 });
+test('passive detail, demo and search use the same elite and released recovery rates',()=>{
+  const get=boot();
+  get(read('dist/territos/v17/skill-book.js')+`
+    const pane={querySelectorAll:()=>[]},nodes={},$=id=>nodes[id]??={};
+    const icon=()=>'',PortraitArt={url:()=>''},usableRoster=()=>[],uiSound=()=>{};
+    const showMenu=()=>SkillBook.render(),profileData={menuPrefs:{}};
+    Expedition.rememberElite=()=>()=>{};
+    document.scripts=[];document.querySelector=()=>({src:'skill-book.js'});
+    window.matchMedia=()=>({matches:true});
+    function openPassive(id,skill){
+      SkillBook.links(UNITS.find(u=>u.id===id));
+      $('eliteSkillLinks').onclick({target:{closest:()=>({dataset:{skillKey:'passive/'+skill}})}});
+      let preview;
+      Object.assign($('skillFrame'),{isConnected:true,contentWindow:{SkillDemo:{mount:s=>preview=s}}});
+      $('skillFrame').onload();
+      return [preview.holder,preview.description,pane.innerHTML.includes('<p>'+preview.description+'</p>')];
+    }
+    true`);
+  for(const [id,skill,value] of [['A01','resonance','3.2%'],['A08','resonance','4%'],['A01','root','24'],['A13','root','30']]){
+    const [holder,description,visible]=get(`openPassive('${id}','${skill}')`);
+    assert.equal(holder,id);
+    assert.ok(visible&&description.includes(value),description);
+  }
+  assert.deepEqual(get("SkillCatalog.matchingHolders(SkillCatalog.entries().find(s=>s.id==='resonance'),{query:'3.2%'}).holders.map(u=>u.id)"),['A01']);
+  assert.match(get("globalThis.CORIUM_RELEASE={economy:{factions:{astra:{healRate:.06}}}};openPassive('A01','resonance')[1]"),/4\.8%/);
+});
 test('both books search the same unit, faction, skill and role even when names contain spaces',()=>{
   const get=boot();
   assert.deepEqual(get("SkillCatalog.searchUnits(UNITS,'엘리 아사레').map(u=>u.id)"),['U18']);

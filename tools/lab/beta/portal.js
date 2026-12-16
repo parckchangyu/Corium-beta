@@ -311,7 +311,7 @@
     masterKey=key;
     // Neither the grant nor the practice switch belongs in a campaign save.
     if(!profileBaseline||!profileData)return;
-    profileBaseline.master=profileData.master=!!key;
+    setPracticeSquad(!!key);
     if(!key&&cloudReady)stage=CampaignRewards.next(profileData,prefFaction,stage);
     header();
   }

@@ -37,28 +37,7 @@ export async function installFieldUpdate(read,write){
     replace('t.foreman?foremanDistances(t,goals):');
     replace('  if(!t.foreman){\n    const enemies=', '  {\n    const enemies=');
 
-    // Two contact intervals per step. A halfway check can start combat but
-    // cannot advance a crew or finish a trip.
-    replace('function troopStep(t,dt,eliteHits,hits){',`const TROOP_CONTACT_SECONDS=.72;
-const TROOP_STEP_SECONDS=2*TROOP_CONTACT_SECONDS;
-function troopStep(t,dt,eliteHits,hits){`);
-    replace(`  t.move+=dt;
-  const speed=.72;
-  if(t.move<speed)return;
-  t.move-=speed;`,`  const speed=TROOP_STEP_SECONDS,previous=t.move;
-  t.move+=dt;
-  const stepReady=t.move+1e-9>=speed;
-  if(stepReady)t.move=Math.max(0,t.move-speed);
-  else if(previous+1e-9>=TROOP_CONTACT_SECONDS||t.move+1e-9<TROOP_CONTACT_SECONDS||
-    !state.troops.some(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e)))return;`);
-    replace('  if(current===0){\n    if(returning){','  if(current===0){\n    if(!stepReady)return;\n    if(returning){');
-    replace('    if(foe){troopAttack(t,foe,hits);return}',`    if(foe){
-      if(!stepReady)t.move=Math.max(0,t.move-TROOP_CONTACT_SECONDS);
-      troopAttack(t,foe,hits);return;
-    }
-    if(!stepReady)return;`);
-    replace('1+seconds/.72','1+seconds/TROOP_STEP_SECONDS');
-    replace('remaining-=.72;','remaining-=TROOP_STEP_SECONDS;');
+    installCrewTiming(replace);
 
     // Settle the batch before producing at most one replacement per side.
     replace('function produceTrooper(side){',`function replenishCrew(lostSides){
@@ -139,4 +118,29 @@ function handToken(u,index){`);
     replace('<b>${unitById(id).name}</b>', '<b>${captainBadge(id)}${unitById(id).name}</b>');
     replace("unitById(id).name+(dead?", "(isOnboardCaptain(id)?'캡틴 · ':'')+unitById(id).name+(dead?");
   });
+}
+
+export function installCrewTiming(replace){
+  // Two contact intervals per step. A halfway check can start combat but
+  // cannot advance a crew or finish a trip.
+  replace('function troopStep(t,dt,eliteHits,hits){',`const TROOP_CONTACT_SECONDS=.72;
+const TROOP_STEP_SECONDS=2*TROOP_CONTACT_SECONDS;
+function troopStep(t,dt,eliteHits,hits){`);
+  replace(`  t.move+=dt;
+  const speed=.72;
+  if(t.move<speed)return;
+  t.move-=speed;`,`  const speed=TROOP_STEP_SECONDS,previous=t.move;
+  t.move+=dt;
+  const stepReady=t.move+1e-9>=speed;
+  if(stepReady)t.move=Math.max(0,t.move-speed);
+  else if(previous+1e-9>=TROOP_CONTACT_SECONDS||t.move+1e-9<TROOP_CONTACT_SECONDS||
+    !state.troops.some(e=>e.side!==t.side&&canHoldTrooperContact(e)&&trooperCanReach(t,e)))return;`);
+  replace('  if(current===0){\n    if(returning){','  if(current===0){\n    if(!stepReady)return;\n    if(returning){');
+  replace('    if(foe){troopAttack(t,foe,hits);return}',`    if(foe){
+      if(!stepReady)t.move=Math.max(0,t.move-TROOP_CONTACT_SECONDS);
+      troopAttack(t,foe,hits);return;
+    }
+    if(!stepReady)return;`);
+  replace('1+seconds/.72','1+seconds/TROOP_STEP_SECONDS');
+  replace('remaining-=.72;','remaining-=TROOP_STEP_SECONDS;');
 }

@@ -1,6 +1,7 @@
 // Inserted in the BETA menu at build time. Sessions keep the last campaign
 // selection even when the player takes a detour to a repeatable AI battle.
-let arenaOpen=false,joiningAI=false,lastTactic=-1;
+let arenaOpen=false,arenaRegion=null,joiningAI=false,lastTactic=-1;
+const selectedArenaRegion=()=>arenaRegion??Math.floor((stage-1)/5);
 const accessStage=n=>profileData.master||CampaignRewards.allowed(profileData,prefFaction,n);
 const completedStage=n=>CampaignRewards.done(profileData,prefFaction,n);
 const levelState=()=>CampaignRewards.level(profileData.rewardBook.xp);
@@ -22,14 +23,13 @@ function launchCampaign(){
   BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage);
 }
 async function launchArena(){
-  if(joiningAI||!canLaunch()||menu!=='stages')return;
-  const selected=stage,f=prefFaction,btn=$('go');
+  if(joiningAI||!arenaOpen||!canLaunch()||menu!=='stages')return;
+  const zone=selectedArenaRegion(),f=prefFaction,btn=$('go');
   joiningAI=true;
   if(btn){btn.disabled=true;btn.textContent='전술 불러오는 중…'}
   try{
-    const zone=Math.floor((selected-1)/5);
     const strategy=await globalThis.campaignPolicy?.(zone);
-    if(menu!=='stages'||stage!==selected||prefFaction!==f||!arenaOpen||!canLaunch()||btn!==$('go'))return;
+    if(menu!=='stages'||selectedArenaRegion()!==zone||prefFaction!==f||!arenaOpen||!canLaunch()||btn!==$('go'))return;
     const rival=FieldStudy.schedule(strategy||{weights:[[.34,.28,.18,.20],[.18,.31,.3,.21],[.27,.2,.36,.17]],source:'offline'},lastTactic);
     lastTactic=rival.picks[0];
     const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -43,8 +43,8 @@ async function launchArena(){
     const previous=state;
     // All layouts in the selected biome are available in this unranked mode.
     const layout=zone*5+1+Math.floor(Math.random()*5);
-    stage=layout;start({mode:'campaign',rival,teams:[f,enemy],enemyDeck:opposition});
-    if(!state||state===previous){stage=selected;return}
+    start({mode:'campaign',rival,arenaLayout:layout,teams:[f,enemy],enemyDeck:opposition});
+    if(!state||state===previous)return;
     BattleCinema.begin('launch');$('fieldName').textContent='AI 대전 · '+sectorFor(layout).name;
     if(!strategy)toast('연구소 연결 대기 · 기본 AI로 진행합니다');
   }finally{joiningAI=false;if(btn?.isConnected){btn.disabled=false;btn.textContent='AI 대전 시작'}}
@@ -76,8 +76,9 @@ function storyBrief(zone){
 }
 function stageScreen(){
   if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);
-  const chapters=Expedition.season().chapters,zone=sectorFor(stage),master=profileData.master;
-  const index=Math.floor((stage-1)/5),cleared=completedStage(stage);
+  const index=arenaOpen?selectedArenaRegion():Math.floor((stage-1)/5);
+  const chapters=Expedition.season().chapters,zone=sectorFor(index*5+1),master=profileData.master;
+  const cleared=completedStage(stage);
   const def=CampaignRewards.reward(stage,prefFaction);
   const foe=CampaignRewards.opponent(prefFaction,stage);
   const label=master?'승리 시 출격한 캡틴 조각 +1':(cleared?'반복':'최초')+'　+'+(cleared?def.repeatXP:def.xp)+' XP　◇'+(cleared?def.repeat:def.first);
@@ -100,7 +101,7 @@ function stageScreen(){
   if(arenaOpen){
     $('go').textContent='AI 대전 시작';$('go').onclick=launchArena;
     pane.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{
-      stage=CampaignRewards.next(profileData,prefFaction,Number(b.dataset.zone)*5+5);renderMenu();
+      arenaRegion=Number(b.dataset.zone);renderMenu();
     });
   }else{
     pane.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{

@@ -10,6 +10,26 @@ export async function installOrderValidation(read,write){
     await write(path,source);
   }
   await patch('territos/battle-v15.js',one=>{
+    // Inspecting the carrier and running the economy are still possible while
+    // waiting. Only the order that changes the destination must be locked.
+    one('function canToggleReady(){',`function canPlanCarrier(){
+  return canToggleReady()&&!state.ready[0];
+}
+function canToggleReady(){`);
+    one("if (popup==='carrier' && state.phase==='command') {","if (popup==='carrier' && canPlanCarrier()) {");
+    one("  if(cp.commands?.includes('withdraw')&&!plannedWithdrawalBase(cp))cancelCommand(cp,'withdraw');",`  if(!cp.commands?.includes('withdraw')||plannedWithdrawalBase(cp))return false;
+  cancelCommand(cp,'withdraw');
+  return true;`);
+    one("        state.events.push({type:'carrier',side:0,site});for(const cp of state.captains)if(cp.live&&cp.side===0)revalidateWithdrawal(cp);hidePanels();uiSound('confirm');toast('부두 '+ 'ABCD'[site]+' 이동 예약');return;",`        state.events.push({type:'carrier',side:0,site});
+        const cancelled=[];
+        for(const cp of state.captains){
+          if(cp.live&&cp.side===0&&revalidateWithdrawal(cp))cancelled.push(cp.name);
+        }
+        hidePanels();updateSlots();uiSound('confirm');
+        const order='부두 '+'ABCD'[site]+' 이동 예약';
+        if(cancelled.length)toast(order+' · '+cancelled.join(', ')+' 철수 예약 취소','error');
+        else toast(order);
+        return;`);
     one('function cancelCommand(cp,key){',`function cancelCommand(cp,key){
   const index=cp.commands?.indexOf(key)??-1;`);
     one("  else if(key==='attack'||key==='guard')cp.order=null;",`  else if(key==='attack'||key==='guard'){
@@ -62,6 +82,9 @@ function reviewFollowingOrders(cp,index){
   return dropped;
 }
 function planAttack(cp,tile,target=null){`);
+  });
+  await patch('territos/v16/world.js',one=>{
+    one("if(popup==='carrier' && current.phase==='command')","if(popup==='carrier' && canPlanCarrier())");
   });
   await patch('territos/v17/tactics.js',one=>{
     one("if(u.live&&['command','action'].includes(state.phase)&&u.order?.kind==='guard')",
