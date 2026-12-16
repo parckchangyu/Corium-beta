@@ -108,6 +108,9 @@ def login(p,name,action,start_training=False):
     if action=='signup':
         prompt=p.locator('#onboarding[open]')
         assert prompt.locator('h2').inner_text()=='튜토리얼을 진행하시겠습니까?'
+        if '--onboarding' in sys.argv[3:]:
+            p.reload(wait_until='domcontentloaded')
+            assert prompt.locator('h2').inner_text()=='튜토리얼을 진행하시겠습니까?'
         screen(p,'guide-offer')
         prompt.locator('[data-guide-start]' if start_training else '[data-guide-skip]').tap()
         prompt.wait_for(state='detached')
@@ -231,7 +234,13 @@ def headquarters(p):
         assert p.locator('#menu'+key).get_attribute('aria-current')=='page'
     p.locator('#homeLink').click()
 def onboarding(p):
-    p.evaluate("showMenu('training'); TrainingProfile.save({cursor:{id:'01',step:0}})")
+    p.evaluate("showMenu('training'); TrainingProfile.save({cursor:{id:'06',step:12}})")
+    p.evaluate("TrainingProfile.save({cursor:{id:'01',step:0}})")
+    p.wait_for_timeout(1200)
+    p.reload(wait_until='domcontentloaded')
+    p.locator('.accountLink').wait_for()
+    assert not p.locator('#onboarding').count()
+    assert p.evaluate("TrainingProfile.get().checkpoints")=={'06':12,'01':0}
     assert not p.evaluate("profileData.rewardBook.training.guides")
     p.evaluate("showMenu('deck')")
     assert not p.locator('#onboarding').count()

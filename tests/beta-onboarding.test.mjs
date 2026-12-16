@@ -27,13 +27,13 @@ function setup(){
 
 test('Legacy accounts stay quiet and course edits cannot change guide settings or claim flags',async()=>{
   const {progress:p,data}=setup();
-  assert.deepEqual(structuredClone(p.get()),{completed:[],cursor:null,claimed:false});
+  assert.deepEqual(structuredClone(p.get()),{completed:[],cursor:null,checkpoints:{},claimed:false});
   assert.equal(p.read().guides,false);
   assert.equal(Object.hasOwn(data.rewardBook,'training'),false);
   await p.edit(book=>{book.guides=true;book.seen=['deck','deck','unknown'];return true});
   const first=p.save({completed:['02','02','unknown'],cursor:{id:'08C',step:4}});
   const second=p.save({completed:['01'],guides:false,seen:[],claimed:true});
-  assert.deepEqual(structuredClone(p.get()),{completed:['01','02'],cursor:{id:'08C',step:4},claimed:false});
+  assert.deepEqual(structuredClone(p.get()),{completed:['01','02'],cursor:{id:'08C',step:4},checkpoints:{'08C':4},claimed:false});
   assert.ok(await first&&await second);
   assert.equal(p.read().guides,true);
   assert.deepEqual([...p.read().seen],['deck']);
@@ -41,6 +41,42 @@ test('Legacy accounts stay quiet and course edits cannot change guide settings o
   assert.equal(p.get().claimed,false);
   await p.save({cursor:{id:'08C',step:-5}});
   assert.equal(p.get().cursor,null);
+  assert.equal(p.get().checkpoints['08C'],4);
+});
+
+test('A legacy cursor survives switching lessons, restarting at zero and finishing a different lesson',async()=>{
+  const {progress:p,data}=setup();
+  data.rewardBook.training={completed:['02'],cursor:{id:'06',step:12},guides:true,seen:['deck']};
+  assert.deepEqual({...p.get().checkpoints},{'06':12});
+  const first=p.save({cursor:{id:'01',step:0}});
+  const next=p.save({cursor:{id:'08A',step:2}});
+  assert.deepEqual({...p.get().checkpoints},{'01':0,'06':12,'08A':2});
+  assert.ok(await first&&await next);
+  assert.ok(await p.save({completed:['01']}));
+  assert.deepEqual(structuredClone(p.get().cursor),{id:'08A',step:2});
+  assert.deepEqual({...data.rewardBook.training.checkpoints},{'06':12,'08A':2});
+  assert.ok(await p.save({cursor:{id:'08A',step:0}}));
+  assert.equal(p.get().checkpoints['08A'],0);
+  assert.ok(await p.save({completed:['08A']}));
+  assert.equal(p.get().cursor,null);
+  assert.deepEqual({...p.get().checkpoints},{'06':12});
+  assert.ok(await p.save({cursor:{id:'08A',step:3}}));
+  assert.equal(p.get().cursor,null);
+  assert.deepEqual({...p.get().checkpoints},{'06':12});
+  assert.equal(p.read().guides,true);
+  assert.deepEqual([...p.read().seen],['deck']);
+});
+
+test('Malformed and finished lesson checkpoints are discarded without mutating old saves',()=>{
+  const {ledger}=setup();
+  const original={completed:['01'],cursor:{id:'01',step:1},claimed:true,
+    checkpoints:{'01':6,'02':-1,'03':1.5,'04':'0','05':1000,'06':0,unknown:1}};
+  const book=ledger.clean(original);
+  assert.equal(book.cursor,null);
+  assert.deepEqual({...book.checkpoints},{'06':0});
+  assert.equal(book.claimed,true);
+  assert.equal(original.checkpoints['01'],6);
+  assert.equal(ledger.clean({cursor:{id:'06',step:'legacy'}}).cursor.step,'legacy');
 });
 
 test('Only a finished course can claim a free mixed draw, even for a master with zero gold',async()=>{

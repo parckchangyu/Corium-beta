@@ -7,7 +7,7 @@ const TrainingProgress=(()=>{
   function get(){
     const book=read();
     for(const patch of pending.get(profileData)||[])TrainingLedger.advance(book,patch);
-    return {completed:book.completed,cursor:book.cursor,claimed:book.claimed};
+    return {completed:book.completed,cursor:book.cursor,checkpoints:book.checkpoints,claimed:book.claimed};
   }
   async function edit(action){
     const name=activeProfile,owner=profileData,epoch=owner?.rewardBook.epoch;

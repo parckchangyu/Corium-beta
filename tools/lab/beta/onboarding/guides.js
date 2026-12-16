@@ -48,7 +48,7 @@ globalThis.TrainingProfile=(()=>{
     document.body.append(dialog);dialog.showModal();
     return current;
   }
-  function offer(){
+  function offer(onChosen){
     if(active()||!activeProfile||!profileData)return;
     const {dialog}=panel('튜토리얼 선택',
       '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
@@ -64,6 +64,7 @@ globalThis.TrainingProfile=(()=>{
         dialog.querySelector('p').textContent='선택을 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요';
         return;
       }
+      onChosen?.();
       close();
       if(start)showMenu('training');
     }

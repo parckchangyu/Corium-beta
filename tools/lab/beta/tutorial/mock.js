@@ -15,10 +15,10 @@ globalThis.TrainingMock=(()=>{
     const teams=FactionRegistry.active(),drafts=new Map(teams.map(team=>[team.id,[]]));
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
     visit={root,teams,drafts,team:drafts.has(prefFaction)?prefFaction:teams[0].id,
-      abort,field:$('fieldName').textContent,lobby:$('lobbyBtn').textContent,won:false};
+      abort,field:$('fieldName').textContent,lobby:$('lobbyBtn').textContent,winSave:null};
     $('main').classList.add('hide');
     $('app').append(root);
-    root.addEventListener('click',click);
+    root.addEventListener('click',click,{signal:abort.signal});
     $('lobbyBtn').addEventListener('click',exitBattle,options);
     window.addEventListener('keydown',onKey,options);
     setup();
@@ -119,7 +119,9 @@ globalThis.TrainingMock=(()=>{
   function report(){
     if(!visit||state?.matchMode!=='training-mock'||state.winner===null)return;
     const {root}=visit,{sides:[us,them],win,tie,reason}=battleSummary(state);
-    visit.won||=win;
+    // Persist the first victory while the report is on screen. Replays keep
+    // this same write, including when the next battle is lost or abandoned.
+    if(win&&!visit.winSave)visit.winSave=globalThis.Training.recordWin().catch(()=>false);
     const units=state.captains.filter(u=>!u.side);
     const sum=key=>units.reduce((n,u)=>n+(u[key]||0),0);
     const alive=units.filter(u=>u.live).length,chains=sum('trainingChains'),casts=sum('trainingCasts');
@@ -147,7 +149,7 @@ globalThis.TrainingMock=(()=>{
     root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>
       <p>${reason} · ${state.round}라운드<span>${win?'모의 작전을 완수했어요':'다음 모의전에서 새로운 작전을 시도해 보세요'}</span></p>
       <button type="button" data-mock-retry>다시 편성</button>
-      <button type="button" class="primary" data-mock-leave>${visit.won?'훈련 완료':'훈련 목록'}</button></header>
+      <button type="button" class="primary" data-mock-leave>${win?'훈련 완료':'훈련 목록'}</button></header>
       <div class="mockReview"><section aria-label="최종 결과">${sidesSummary(us,them)}</section>
       <ul tabindex="0" aria-label="지휘 평가">${rows.join('')}</ul></div>`;
     root.hidden=false;
@@ -182,10 +184,13 @@ globalThis.TrainingMock=(()=>{
     $('fieldName').textContent=visit.field;$('lobbyBtn').textContent=visit.lobby;
     FieldMusic.update();
   }
-  function finish(){
-    const {root,abort,won}=visit;
-    abort.abort();clearBattle();root.remove();visit=null;
-    globalThis.Training.finishMock(won);
+  async function finish(){
+    const {root,abort,winSave}=visit;
+    abort.abort();
+    root.inert=true;
+    const retry=winSave&&!(await winSave);
+    clearBattle();root.remove();visit=null;
+    globalThis.Training.finishMock(!!retry);
   }
   return {start,report};
 })();

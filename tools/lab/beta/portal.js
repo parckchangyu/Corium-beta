@@ -8,7 +8,7 @@
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
   const build='__BUILD__',endpoint='__ENDPOINT__';
-  const NS='corium:beta:v2:', AUTH=NS+'auth';
+  const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
   let signupSession=null;
@@ -162,6 +162,10 @@
           ...(create?{agreement:terms}:{})});
         form.elements.password.value='';remember(t);
         signupSession=create?auth.session:null;
+        // Retain the question across a reload of this signup session only.
+        // A full store should still allow the in-memory offer to appear.
+        if(signupSession)try{localStorage.setItem(PENDING_OFFER,signupSession)}catch{}
+        else localStorage.removeItem(PENDING_OFFER);
         await loadAccount();
       }catch(err){notice(errorText(err))}finally{busy(form,false)}
     };
@@ -239,9 +243,12 @@
     if(dirty){lastSave='';sync()}
     // Only an explicit signup offers training. Returning accounts, consent
     // renewals and initial zero-revision imports from ordinary login do not.
-    if(signupSession&&signupSession===auth?.session){
-      signupSession=null;
-      globalThis.TrainingProfile?.offer();
+    const session=auth?.session;
+    if(session&&(signupSession===session||localStorage.getItem(PENDING_OFFER)===session)){
+      globalThis.TrainingProfile?.offer(()=>{
+        if(signupSession===session)signupSession=null;
+        if(localStorage.getItem(PENDING_OFFER)===session)localStorage.removeItem(PENDING_OFFER);
+      });
     }
   }
   function currentAccount(owner,session){

@@ -129,11 +129,32 @@ def check(page, out):
     tap('[data-mock-go]')
     page.evaluate('state.corium[0]=CFG.goal')
     report('win')
+    # A victory belongs to the account even when the app is closed on the
+    # report before tapping either button. Do not count a queued write as saved.
+    page.evaluate("waitForProfileWrites(activeProfile)")
+    assert page.evaluate("TrainingProfile.get().completed.includes('11') && !TrainingProfile.get().claimed")
+    page.reload()
+    page.wait_for_function("globalThis.TrainingProfile?.get().completed.includes('11')", timeout=90000)
+    page.evaluate("showMenu('training')")
+    hub(True)
+    assert page.evaluate("!TrainingProfile.get().claimed && !TrainingProfile.get().cursor")
+
+    # A subsequent loss must show this round's outcome, without revoking a win.
+    enter()
+    tap('[data-mock-fill]')
+    tap('[data-mock-go]')
+    page.evaluate('state.corium[0]=CFG.goal')
+    report('win')
+    tap('[data-mock-retry]')
+    tap('[data-mock-go]')
+    page.evaluate('state.carrierHP[0]=0')
+    report('loss')
+    assert page.locator('[data-mock-leave]').inner_text() == '훈련 목록'
     tap('[data-mock-leave]')
     hub(True)
-    page.reload()
-    page.wait_for_function("TrainingProfile.get().completed.includes('11')", timeout=90000)
-    assert profile() == before
+    page.evaluate("showMenu('stages');launchCampaign()")
+    assert page.evaluate("""()=>state?.matchMode==='campaign' && state.attempt?.mode==='campaign'
+       && state.teams[0]===prefFaction && state.squadIds[0].join()===deck.join()""")
 
 
 root, out = (Path(s).resolve() for s in sys.argv[1:3])

@@ -66,6 +66,29 @@ test('A ten-pack locks further purchases until the single receipt is dismissed',
   release();await master;
 });
 
+test('A pending graduation claim blocks purchases before the first receipt opens',async()=>{
+  const source=(await build()).get('territos/commander.js');
+  const pack=source.slice(source.indexOf('let supplyPending=false'),source.indexOf('function canLaunch()'));
+  const data={credits:1200,owned:{union:[]},rewardBook:{epoch:1}};
+  let claiming=true,writes=0,shown=0;
+  const ctx={
+    activeProfile:'pilot',menu:'shop',profileData:data,document:{getElementById(){},querySelector(){}},
+    Training:{claiming:()=>claiming},
+    Supply:{pools:()=>[{id:'union',unitCost:120,units:[{id:'U10',faction:'union'}]}]},
+    EliteGrowth:{duplicate:10,credit(){}},
+    profileWrite:(_,change)=>{writes++;return change(data).result},
+    SupplyReveal:{busy:false,open:rows=>{shown+=rows.length}},
+    Feedback:{confirm(){},delta(){}},$:()=>({}),renderMenu(){},rejectAction:()=>false
+  };
+  const offer=runInNewContext(pack+';packOffer',ctx);
+  await offer('union',10);
+  await offer('union',1);
+  assert.deepEqual([writes,shown,data.credits],[0,0,1200]);
+  claiming=false;
+  await offer('union',10);
+  assert.deepEqual([writes,shown,data.credits],[1,10,0]);
+});
+
 test('Each closed and open supply chest draws the faction seal, never a random recruit',async()=>{
   const sources=await build();
   const shell=sources.get('territos/v17/shell.js');

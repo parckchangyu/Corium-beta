@@ -36,23 +36,32 @@ globalThis.BasicTraining=function(h){
     tap('마테오 레온을 눌러 보세요','잠깐 누르면 토큰을 크게 볼 수 있어요\n아직 코리움은 들지 않아요',token,()=>overlay.classList.contains('open')),
     tap('토큰을 뒤집어 보세요','앞면의 초상과 이름을 확인했으면 뒤집기를 눌러 보세요','#flipToken',()=>!!pick('#recruitOverlay .tokenReverse')),
     tap('능력치를 확인하세요','이동력과 사거리를 확인한 뒤 오른쪽 위의 ×를 누르세요','#inspectClose',()=>!overlay.classList.contains('open')),
-    {title:'출격 비용은 200이에요',text:'코리움 300에서 200을 쓰면 얼마가 남을까요?',
+    {checkpoint:true,restore(){h.start({deck:roster});showDrawer()},title:'출격 비용은 200이에요',text:'코리움 300에서 200을 쓰면 얼마가 남을까요?',
       choices:[['100',()=>true],['200',()=>{h.note('출격 비용 200을 빼 보세요');return false}]]},
     {title:'토큰을 끌어서 놓으세요',text:'마테오 레온의 토큰을 누른 채 전장의 출격 칸으로 옮긴 뒤 손을 떼세요',focus:token,
       berth:t=>!dist(t,home),tiles:[{...home,label:'출격'}],done:()=>state.captains.some(u=>u.id==='U10'&&u.live)},
     {title:'첫 출격 성공',text:()=>`코리움 ${state.corium[0]}이 남았어요\n왼쪽 초상에서 명령을 내렸는지도 확인할 수 있어요`,focus:slot+',#score0'}
   ];
+  function movementSetup(){
+    setup(home,{x:4,y:0});planMove(b,target);lock();
+  }
   const movements=[
     {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 40초 동안 명령을 정해요\n설명을 읽는 동안 훈련 시계는 멈춰 있어요',focus:'#phaseLabel',
-      enter(){setup(home,{x:4,y:0});planMove(b,target);lock()}},
-    tap('마테오 레온을 선택하세요','왼쪽 아군 초상을 누르세요\n전장에서 직접 눌러도 같은 창이 열려요',slot,()=>selection===a),
+      enter:movementSetup},
+    {title:'마테오 레온을 선택하세요',text:'왼쪽 아군 초상이나 전장의 마테오 레온을 누르세요',
+      focus:slot,allowStage:true,tiles:[home],done(){
+        // A drag to the carrier is a valid withdrawal in the live engine.
+        if(!a.live){h.goto(0);h.note('철수한 마테오를 다시 출격시켰어요');return false}
+        return selection===a;
+      }},
     mode('move','이동을 누르세요','이동력 2로 갈 수 있는 칸을 확인할게요'),
     move({x:4,y:6},'한 칸 앞으로','가로와 세로는 한 칸에 이동력 1을 써요\n대각선 한 칸은 2가 필요해요'),
     {title:'①은 첫 번째 명령이에요',text:'아직 출발하지 않았어요\n반투명한 잔상은 도착할 위치예요',focus:'[data-mode="move"]'},
     {title:'잔상을 눌러 보세요',text:'도착할 칸의 잔상에서도 명령을 수정할 수 있어요',enter:hidePanels,
       tiles:()=>[{x:4,y:6,label:'잔상',click:()=>showCaptain(a)}],done:()=>selection===a},
     tap('이동을 다시 누르세요','①이 붙은 명령을 다시 누르면 예약이 취소돼요','[data-mode="move"]',()=>!a.route.length),
-    mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),
+    {...mode('move','다시 이동을 선택하세요','이번에는 이동력을 모두 쓸 거예요'),checkpoint:true,
+      restore(){movementSetup();showCaptain(a)}},
     move(front,'두 칸 앞으로','표시된 칸까지 이동을 예약하세요'),
     ready(),
     {title:'이제 액션이에요',text:'양쪽 명령이 동시에 실행돼요\n앞쪽에서 적도 다가오고 있어요',play:true,
@@ -67,7 +76,7 @@ globalThis.BasicTraining=function(h){
     mode('attack','공격을 누르세요','공격할 수 있는 칸이 표시돼요'),
     fire('통뼈가 있는 칸을 누르세요','명령은 지정한 칸을 기준으로 판정해요'),
     ready(),
-    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,done:()=>b.curhp<b.hp},
+    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,hold:true,done:()=>b.curhp<b.hp},
     {title:'타격 · 100%',text:()=>`적군 초상 옆에 타격이 떴어요\n공속 ${displayAttackSpeed(a.spd)}를 반올림한 ${attackCount(a)}회로 피해를 나눠 줘요`,focus:other},
     {checkpoint:true,title:'이동 뒤 공격해 볼까요?',text:'한 번에 여러 명령을 예약할 수 있어요\n먼저 이동을 누르세요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
     move(flank,'옆 칸으로 이동하세요','도착한 위치에서 다음 공격의 사거리를 계산해요'),
@@ -75,7 +84,7 @@ globalThis.BasicTraining=function(h){
     fire('두 번째 명령을 지정하세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'① 이동　② 공격',text:'이동한 뒤 사거리가 닿으면 공격해요\n준비되면 두 명령을 실행해 볼게요',focus:'[data-mode="move"],[data-mode="attack"]'},
     ready(),
-    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',play:true,done:()=>b.curhp<b.hp},
+    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',play:true,hold:true,done:()=>b.curhp<b.hp},
     {checkpoint:true,title:'이번엔 공격부터',text:'같은 상황에서 공격을 먼저 예약해 보세요',enter:contact,focus:'[data-mode="attack"]',done:()=>a.mode==='attack'},
     fire('지금 위치에서 공격하세요','출발하기 전의 사거리가 기준이에요'),
     mode('move','이동을 누르세요','공격을 마친 뒤 이동할 칸을 정할게요'),
@@ -93,7 +102,7 @@ globalThis.BasicTraining=function(h){
     tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
     tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
     {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
-    {title:'액티브 스킬은 언제 쓸까요?',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
+    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬은 언제 쓸까요?',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
       enter:()=>showCaptain(a),focus:'[data-skills="C03"]'},
     tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
     {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
@@ -122,17 +131,22 @@ globalThis.BasicTraining=function(h){
     return !!a.order?.followWindow;
   }
   function remember(){injury=b.curhp;shots=a.order.remaining}
-  function resumed(){return b.curhp<injury&&a.order?.remaining<shots&&BattleRead.get(a)?.kind==='relock'}
+  function resumed(){
+    // The final volley clears a.order as the next command phase begins.
+    // Read the original order retained by the pursuit cue for that same hit.
+    const cue=BattleRead.get(a);
+    return cue?.kind==='relock'&&cue.target===b&&b.curhp<injury&&cue.order.remaining<shots;
+  }
   const evade=[
     {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
     skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
     choose({x:4,y:6},'회피','한 칸 물러나세요','적의 사거리는 1이에요\n뒤로 물러나면 두 칸이 돼요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
-    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,done:()=>state.time>.65},
-    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,done:slip},
+    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,done:()=>state.time>.65},
+    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,done:slip},
     {title:'공격이 멈췄어요',text:()=>`회피 −0이 한 번 뜨고 ${a.order.remaining}회가 남았어요\n이때 이동 스킬로 적의 상하좌우에 붙으면 남은 공격을 이어 갈 수 있어요`,enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
     dash('적 바로 앞으로 돌진하세요','표시된 빈칸으로 들어가세요\n장애물이 사이를 막으면 추격할 수 없어요'),
-    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,done:resumed},
+    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,done:resumed},
     {title:'추격 성공',text:()=>`추격으로 피해를 줬어요\n남은 공격은 ${a.order?.remaining||0}회예요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요`,focus:other}
   ];
   const timed=[

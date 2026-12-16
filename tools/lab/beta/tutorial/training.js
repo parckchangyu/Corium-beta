@@ -27,7 +27,7 @@ globalThis.Training=(()=>{
   const active=()=>!!session||mock;
   function hub(){
     if(owner!==profileData){selected=null;owner=profileData}
-    const {completed,cursor,claimed}=profile(),next=upcoming();
+    const {completed,cursor,claimed,checkpoints}=profile(),next=upcoming();
     selected??=next.slice(0,2);
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const crate=globalThis.SupplyReveal.preview('mixed');
@@ -40,7 +40,7 @@ globalThis.Training=(()=>{
       <small>${t.key}</small><b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
       <article><small>훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
-        const past=completed.includes(id),resume=cursor?.id===id;
+        const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
         return `<button type="button" data-lesson="${id}" class="${id===next&&!complete?'recommended':''}">
         ${topic.items.length>1?`<span>${id.slice(2)}　${title}</span>`:''}
         <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
@@ -60,6 +60,9 @@ globalThis.Training=(()=>{
   }
   async function collect(button){
     if(claiming||profile().claimed)return;
+    if(supplyPending||globalThis.SupplyReveal?.busy){
+      toast('보급 결과를 확인한 뒤 수령하세요');return;
+    }
     claiming=true;button.disabled=true;
     try{
       const results=await TrainingProfile.claim();
@@ -100,13 +103,17 @@ globalThis.Training=(()=>{
   function leave(){
     if(!session)return;
     const {root,abort,previous}=session;
-    abort.abort();root.remove();unfocus();cleanField();
+    clearPointer();abort.abort();root.remove();unfocus();cleanField();
     $('fieldName').textContent=previous;delete app.dataset.training;session=null;
     showMenu('training');FieldMusic.update();
   }
   function record(id){
     const {cursor}=profile();
     return TrainingProfile.save({completed:[id],...(!cursor||cursor.id===id?{cursor:null}:{})});
+  }
+  async function recordWin(){
+    if(!mock||state?.matchMode!=='training-mock'||state.winner!==0)return false;
+    return profile().completed.includes('11')||await record('11');
   }
   async function finishMock(won){
     mock=false;
@@ -117,7 +124,7 @@ globalThis.Training=(()=>{
   function start(id,timed=false,restart=false){
     if(!ids.includes(id)||active()||claiming||state?.winner===null)return;
     selected=id.slice(0,2);
-    const {cursor,completed}=profile(),replay=completed.includes(id);
+    const {cursor,completed,checkpoints}=profile(),replay=completed.includes(id);
     if(id==='11'){
       mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
       TrainingMock.start();return;
@@ -128,15 +135,20 @@ globalThis.Training=(()=>{
     const steps=factory(h)[id],root=document.createElement('section');
     root.id='training';root.setAttribute('aria-label','훈련 '+id);
     root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　훈련 목록</button><button type="button" data-reset>다시 시작</button></div>
-      <div class="trainMarks"></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
+      <div class="trainMarks"></div><div class="trainPointer" role="status" hidden></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
     session={root,id,steps,replay,timed,abort,previous:$('fieldName').textContent,
-      coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks')};
+      coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     document.body.append(root);app.dataset.training=id;
     for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
     window.addEventListener('keydown',escape,options);
     root.addEventListener('click',click,{signal:abort.signal});
-    const index=!restart&&!replay&&cursor?.id===id&&steps[cursor.step]?.checkpoint?cursor.step:0;
+    // Check immediately after the button's own handler, before a second click
+    // can spend supplies in the same frame.
+    window.addEventListener('click',settleControl,{signal:abort.signal});
+    const saved=checkpoints?.[id]??(cursor?.id===id?cursor.step:0);
+    const index=!restart&&!replay&&steps[saved]?.checkpoint?saved:0;
+    if(index)steps[index].restore?.();
     go(index);
     const run=()=>{
       if(abort.signal.aborted)return;
@@ -149,13 +161,75 @@ globalThis.Training=(()=>{
     const el=session?.coach.querySelector('.trainNote');
     if(el)el.textContent=message;
   }
+  function settleControl(e){
+    const s=session;
+    if(!s||s.root.contains(e.target)||s.current.play||s.hold)return;
+    const item=s.current;
+    check();
+    if(session===s&&item===s.current&&e.target===c&&item.done&&(item.allowStage||s.focus==='#stage'))pointHere();
+  }
+  function clearPointer(){
+    const s=session;
+    clearTimeout(s.tipTimer);
+    s.marks.classList.remove('pointChoices');
+    s.tip.hidden=true;s.tip.textContent='';
+  }
+  // This lives outside the coach. Point at the current control even when
+  // the HUD is rebuilt or the viewport changes while the hint is visible.
+  function pointHere(){
+    const s=session;
+    if(s.current.play||s.hold)return;
+    clearPointer();
+    const drag=s.focus.includes('data-deploy')&&s.tiles.length;
+    const tileCount=s.marks.querySelectorAll('button').length;
+    const group=tileCount>1;
+    s.marks.classList.toggle('pointChoices',group);
+    const rotate=s.focus==='#stage'&&s.coach.querySelector('[data-answer]')&&!s.tiles.length;
+    const destination=s.focus==='#stage'&&s.tiles.length&&!tileCount;
+    s.tip.textContent=drag||destination?'여기서 끌어 주세요':
+      group?'한 칸을 고르세요':rotate?'회전하려면 누르세요':'여기를 누르세요';
+    s.tip.hidden=false;
+    placePointer();
+    s.tipTimer=setTimeout(()=>{if(session===s)clearPointer()},2400);
+  }
+  function placePointer(){
+    const s=session,tip=s.tip;
+    if(tip.hidden)return;
+    const anchors=[...s.marks.querySelectorAll('button.trainMark')];
+    if(!anchors.length){
+      const focus=s.focus&&s.focus!=='#stage'?document.querySelector(s.focus):null;
+      const target=focus||s.marks.firstElementChild||s.coach.querySelector('select,[data-answer]');
+      if(!target||target===c){tip.hidden=true;return}
+      anchors.push(target);
+    }
+    // Give every answer equal emphasis in prediction exercises.
+    const boxes=anchors.map(n=>n.getBoundingClientRect());
+    if(!boxes[0].width||!boxes[0].height){clearPointer();return}
+    const x=(Math.min(...boxes.map(b=>b.left))+Math.max(...boxes.map(b=>b.right)))/2;
+    const y=Math.min(...boxes.map(b=>b.top)),bottom=Math.max(...boxes.map(b=>b.bottom));
+    const gap=anchors[0].classList.contains('trainMark')?24:8;
+    const w=tip.offsetWidth,h=tip.offsetHeight;
+    const left=Math.min(innerWidth-w-6,Math.max(6,x-w/2));
+    const below=y<gap+h+4;
+    const top=below?bottom+gap:y-gap-h;
+    tip.classList.toggle('below',below);
+    tip.style.left=left+'px';tip.style.top=top+'px';
+    tip.style.setProperty('--arrow',Math.min(w-6,Math.max(6,x-left))+'px');
+  }
   function guard(e){
     const s=session;
-    if(!s||s.root.contains(e.target)||LandscapeGate.blocked())return;
+    if(!s||LandscapeGate.blocked())return;
+    if(s.root.contains(e.target)){
+      if(e.type==='pointerdown'&&s.current.done&&!e.target.closest('button,select,option'))pointHere();
+      return;
+    }
     if(e.target.closest('#inspectClose')&&s.focus!=='#flipToken')return;
-    if(s.current.free||s.current.done&&s.focus&&e.target.closest(s.focus))return;
+    if(s.current.free||s.current.done&&!s.hold&&(s.focus&&e.target.closest(s.focus)||s.current.allowStage&&e.target===c)){
+      if(!s.tip.hidden)clearPointer();
+      return;
+    }
     e.stopImmediatePropagation();e.preventDefault();
-    if(e.type==='pointerdown'&&s.current.done)note('표시된 곳을 확인해 보세요');
+    if(e.type==='pointerdown'&&s.current.done)pointHere();
   }
   function escape(e){
     if(e.key!=='Escape'||LandscapeGate.blocked())return;
@@ -166,6 +240,7 @@ globalThis.Training=(()=>{
     if(!b||!b.isConnected||LandscapeGate.blocked())return;
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
+    if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
     if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null)return s.tiles[b.dataset.tile].click();
     if(b.hasAttribute('data-continue')){leave();start(upcoming());return}
@@ -178,11 +253,23 @@ globalThis.Training=(()=>{
   function go(index){
     const s=session;
     if(!s)return;
-    unfocus();s.index=index;s.root.dataset.step=index;
+    clearPointer();unfocus();s.hold=false;s.index=index;s.root.dataset.step=index;
     const end=index>=s.steps.length;
     let item=s.steps[index];
-    if(end){
-      if(!s.replay)record(s.id);
+    const saving=end&&!s.replay&&!s.saved;
+    if(saving){
+      item={wide:true,title:'훈련 기록 저장 중'};
+      const owner=profileData;
+      record(s.id).catch(()=>false).then(ok=>{
+        if(session!==s||s.current!==item){
+          if(!active()&&owner===profileData&&menu==='training')renderMenu();
+          return;
+        }
+        if(ok){s.saved=true;go(index);return}
+        s.coach.querySelector('h3').textContent='훈련 기록을 저장하지 못했어요';
+        s.coach.insertAdjacentHTML('beforeend','<footer><button type="button" data-save-retry>다시 저장</button></footer>');
+      });
+    }else if(end){
       const complete=profile().completed.length===ids.length;
       selected=upcoming().slice(0,2);
       item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
@@ -200,8 +287,9 @@ globalThis.Training=(()=>{
         <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
     }).join('');
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
-    const buttons=end?`<button data-exit>훈련 목록</button>${profile().completed.length===ids.length?'':'<button data-continue>다음 훈련　›</button>'}`:
+    const buttons=saving?'':end?`<button data-exit>훈련 목록</button>${profile().completed.length===ids.length?'':'<button data-continue>다음 훈련　›</button>'}`:
       item.choices?item.choices.map(([name],i)=>`<button data-answer="${i}">${name}</button>`).join(''):
+      item.hold?'<button type="button" data-wait disabled>다음　›</button>':
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     s.coach.innerHTML=`<small>훈련　${s.id}　 /　 ${Math.min(index+1,s.steps.length)} · ${s.steps.length}</small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
@@ -213,11 +301,18 @@ globalThis.Training=(()=>{
     const s=session;
     if(!s||!state||state.pause||LandscapeGate.blocked())return;
     const item=s.current;
-    if(item.done?.()&&item===s.current)go(s.index+1);
+    if(s.hold||!item.done?.()||item!==s.current)return;
+    if(item.hold){
+      s.hold=true;
+      const next=s.coach.querySelector('[data-wait]');
+      next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
+      return;
+    }
+    go(s.index+1);
   }
   function step(dt){
     const s=session;
-    if(!s)return;
+    if(!s||s.hold)return;
     if(s.current.play)tick(dt);
     else if(state.phase==='command'){state.elapsed+=dt;advanceMotionCues()}
     check();
@@ -228,6 +323,7 @@ globalThis.Training=(()=>{
     if(s.focus)for(const el of document.querySelectorAll(s.focus)){
       if(!el.hasAttribute('data-coach')&&el!==c)el.setAttribute('data-coach','');
     }
+    if(!s.tip.hidden)placePointer();
     if(!s.tiles.length)return;
     const env=viewEnv();
     s.tiles.forEach((t,i)=>{
@@ -238,5 +334,5 @@ globalThis.Training=(()=>{
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,finishMock,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

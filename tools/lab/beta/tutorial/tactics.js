@@ -23,7 +23,7 @@ globalThis.TacticsTraining=function(h){
     if(planAttack(hero,p))finishTargeting(hero);
   });
   const reserved=()=>hero.order?.kind==='attack';
-  const play=(title,text,done)=>({title,text,play:true,
+  const play=(title,text,done)=>({title,text,play:true,hold:true,
     enter(){hidePanels();if(state.phase==='command')phaseAction()},done});
   const watch=(seconds=1)=>play('공격 판정을 살펴보세요','적의 위치와 피해 표시를 확인하세요',
     ()=>state.time>=seconds||state.phase!=='action');

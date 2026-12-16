@@ -114,7 +114,7 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',{x:3,y:2});showCaptain(hero)}},
     moveTo(dock,'적 정박지에 진입하세요','적 캐리어가 정박한 네 칸 중 표시한 칸을 누르세요'),
     mode('attack','공격을 누르세요','이동 후에 적 기지에서 선체를 공격하도록 예약해요'),
-    {title:'적 캐리어를 지정하세요',text:'공격 전에 적 캐리어가 떠나거나 아군이 정박지를 벗어나면 불발이에요',
+    {title:'적 캐리어를 지정하세요',text:'타격 전에 적 캐리어가 떠나거나 마테오가 적 기지를 벗어나면 공격이 끝나요',
       tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
     ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),

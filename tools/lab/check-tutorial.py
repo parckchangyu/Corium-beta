@@ -42,8 +42,12 @@ def check_tutorial(page, out, timed):
     def advance(n):
         # Fast-forward the live clock between decisions without changing game state.
         page.evaluate("""n=>{
-          for(let i=0; i<800 && +$('training').dataset.step===n; i++)Training.step(BATTLE_STEP);
+          const root=$('training');
+          for(let i=0; i<800 && +root.dataset.step===n && !root.querySelector('[data-next]'); i++)
+            Training.step(BATTLE_STEP);
         }""",n)
+        if page.evaluate("n=>+$('training').dataset.step===n && !!$('training').querySelector('[data-next]')", n):
+            tap(next_btn)
     page.wait_for_function("typeof Training!=='undefined' && !!activeProfile")
     tap('.homeLinks [data-page=training]')
     before = profile()
@@ -77,6 +81,25 @@ def check_tutorial(page, out, timed):
             if course=='03' and i==7:
                 drop(1,1)
                 assert page.evaluate("state.hand.includes('U10') && !state.coriumSpent[0] && !state.attempt")
+            if course=='04' and i==9:
+                # A missed touch should point to Ready without growing the card.
+                card=page.locator('.trainCoach')
+                rect=card.bounding_box()
+                for _ in range(2):
+                    page.touchscreen.tap(width*.37, page.viewport_size['height']*.54)
+                    assert page.evaluate("""()=>{
+                      const hint=document.querySelector('.trainPointer'),r=hint.getBoundingClientRect(),
+                        target=$('readyBtn').getBoundingClientRect();
+                      return !hint.hidden && hint.textContent==='여기를 누르세요' &&
+                        getComputedStyle(hint).pointerEvents==='none' &&
+                        r.bottom<=target.top && r.top>=0 && r.left>=0 && r.right<=innerWidth &&
+                        Math.abs(r.left+r.width/2-target.left-target.width/2)<2 &&
+                        !document.querySelector('.trainNote').textContent;
+                    }""")
+                    assert card.bounding_box()==rect
+                shot('04-ready-hint')
+            if course=='04' and i==10:
+                assert page.locator('.trainPointer').is_hidden()
             if course=='05' and i==9:
                 tap('#training .trainTools [data-exit]')
                 page.wait_for_function("TrainingProfile.get().cursor?.step===9")
@@ -100,7 +123,7 @@ def check_tutorial(page, out, timed):
             else:
                 tap(action)
         step(len(actions))
-        tap('#training .trainTools [data-exit]')
+        tap('#training .trainCoach [data-exit]')
         page.wait_for_function('id=>TrainingProfile.get().completed.includes(id)',arg=course)
         assert page.evaluate('!state && !selection && !drawer && !tokenGesture') and before==profile()
         print(width,course,'OK',flush=True)

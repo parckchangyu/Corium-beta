@@ -28,7 +28,10 @@ export async function installSupply(patch,one){
       `{id:'mixed',name:Supply.title('mixed'),material:'전체 세력',unitCost:80,units}`);
     s=one(s,`{id:f.id,name:f.n+' '+f.obj,unitCost:120,units:recruitable(f),art:recruitable(f).slice(0,1).map(u=>u.id)}`,
       `{id:f.id,name:Supply.title(f.id),material:f.n+' '+f.obj,unitCost:120,units:recruitable(f)}`);
-    s=one(s,'if(supplyPending||!activeProfile||','if(supplyPending||globalThis.SupplyReveal?.busy||!activeProfile||');
+    // The graduation draw also uses this dialog. Reserve it before either
+    // IndexedDB transaction begins, including the gap before showModal().
+    s=one(s,'if(supplyPending||!activeProfile||',`if(globalThis.Training?.claiming?.())return rejectAction('훈련 수료 보상을 먼저 확인하세요');
+  if(supplyPending||globalThis.SupplyReveal?.busy||!activeProfile||`);
     s=one(s,'supplyPending=true;\n  const results=await economicChange',
       'supplyPending=true;\n  try{\n  const results=await economicChange');
     s=one(s,`if(!results||name!==activeProfile){supplyPending=false;return rejectAction('잔액과 저장 상태를 확인하세요')}`,
