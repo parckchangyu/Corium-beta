@@ -144,7 +144,7 @@ try:
             # Paused games still repaint from the active stage. Switch it too,
             # so an animation frame cannot overwrite the capture with stage 1.
             page.evaluate("""n=>{
-              stage=n;
+              stage=n;state.stageId=n;
               $('fieldName').textContent=missionTitle(stage);
               updateHUD();
               sampleField(41+n/10,n);
@@ -159,7 +159,7 @@ try:
             report[f'area-{area}'] = info
             page.screenshot(path=output/f'area-{area}.png')
             assert page.evaluate("CoriumThree.state().stage") == area
-        page.evaluate("stage=1;CORIUM_VIEW.reduceMotion=true")
+        page.evaluate("stage=1;state.stageId=1;CORIUM_VIEW.reduceMotion=true")
         reduced = page.evaluate("sampleField(44)")
         assert reduced['weather']['ground'] == reduced['weather']['air'] == 0, reduced
         report['reduced'] = reduced
