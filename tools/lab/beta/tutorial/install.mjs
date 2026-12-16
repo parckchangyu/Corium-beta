@@ -42,6 +42,14 @@ export async function installTutorial(patch,one){
   });
   await patch('territos/v17/tactics.js',s=>{
     s=one(s,"s.castTime?'시전 '+s.castTime+'초':''","s.castTime?'예약 시전 '+s.castTime+'초':'',"+timing);
+    // A guided pause freezes the readout queue as well as the battle. Show
+    // the actual evasion / pursuit receipt ahead of the caster's skill cue.
+    const purge='while(q.length&&!visible(q[0],1.8))q.shift();';
+    s=one(s,purge,purge+`
+      if(state.matchMode==='tutorial'&&q.length){
+        const i=q.findIndex(e=>e.kind==='evade'||e.kind==='relock');
+        if(i!==-1){feed.current=q.splice(i,1)[0];feed.since=state.elapsed}
+      }`);
     s=one(s,"const clock=live?", "const clock=state.matchMode==='tutorial'&&!action?'제한 없음':live?");
     s=one(s,'const phaseText=`R', "const phaseText=state.matchMode==='tutorial'?(action?'액션':'커맨드'):`R");
     return one(s,"if(!action&&state.phase==='command'&&state.round===2&&defenseHintMatch",

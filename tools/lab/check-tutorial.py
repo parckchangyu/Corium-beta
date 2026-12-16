@@ -86,7 +86,10 @@ def check_tutorial(page, out, timed):
                 assert page.evaluate("eliteInfo==='active/C09' && !selection.commands?.includes('skill/C09')")
             if course=='08B' and i==7:
                 assert page.evaluate("selection.commands.join()==='move,skill/C03,attack'")
+            if course=='08C' and i==5:
+                assert page.locator('#left [data-side="1"] .slotReadout .evade').inner_text()=='회피 −0'
             if course=='08C' and i==9:
+                assert page.locator('#left [data-side="1"] .slotReadout .relock').inner_text().startswith('추격 −')
                 assert page.evaluate("BattleRead.get(state.captains[0]).kind==='relock'")
             if (course,i) in [('03',4),('03',7),('04',5),('05',8),('08A',6),('08B',7),('08C',9)]:
                 shot(f'{course}-{i}')
