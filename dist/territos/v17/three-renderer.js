@@ -958,7 +958,7 @@ globalThis.CoriumThree=(()=>{
       let directedCast,directedRelease;
       let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course;
       if(fieldElite&&!launch&&!e.reduced){
-        p.field=true;p.companyFrame=companyFrame;p.peerYaw=peerYaw;
+        p.field=true;p.companyFrame=companyFrame;p.peerYaw=peerYaw;p.nearby=positions;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
         if(i.input.id==='stage'&&typeof BattleRead!=='undefined')
           p.relock=movement.relockFrame(u,BattleRead.get(u),time,current);
@@ -2112,6 +2112,8 @@ globalThis.CoriumThree=(()=>{
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
   return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),
+    recordVolley:(...args)=>movement?.recordVolley(...args),
+    recordCombatBeat:(...args)=>movement?.recordCombatBeat(...args),
     recordShieldBreak:(...args)=>movement?.recordShieldBreak(...args),
     recordStatusStart:(...args)=>movement?.recordStatusStart(...args),
     begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});

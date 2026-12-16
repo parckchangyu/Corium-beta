@@ -1,4 +1,8 @@
 import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js';
+import {applyTurnStep} from './turn-step.js';
+import {layerPresence} from './field-presence.js';
+import {layerVolley} from './volley-motion.js';
+import {layerCombatRest} from './combat-rest.js';
 import {layerStatus} from './status-motion.js';
 import {articulatePivot} from './field-direction.js';
 import {layerForced} from './forced-motion.js';
@@ -1045,6 +1049,9 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
    layerForced(id,plan,u,p,now,battle,options);
    if(!plan.forced&&p.pivot)articulatePivot(plan,p.pivot);
    layerStatus(id,plan,u,p,now,battle,options);
+   layerVolley(id,plan,u,p,now,battle,memory);
+   layerCombatRest(id,plan,u,p,now,battle,memory);
+   layerPresence(id,plan,u,p,now,battle);
  }
  if(p.field&&p.relock&&!options.terminal&&!options.showcase&&
     (name==='dodge'||name==='skill'||name==='idle'||name==='walk'))
@@ -1199,6 +1206,38 @@ function landStep(r,step){
  pivotLeg(r,hip,boots[1-index],step,false);
 }
 
+// Only the upper body can borrow time from an adjacent pose. The gait,
+// support leg and release clock still belong to the event on this frame.
+// Anchor to the receipt (not the first frame we happened to paint).
+export function poseHandoff(from,plan,u,motion,now){
+ const striking=from==='attack'||from==='critical'||from==='windup';
+ if(striking&&motion.skillId==='C09'&&plan.name==='dodge'){
+   // Push off immediately, turn the shoulders, then take up the arms.
+   return {at:motion.startedAt??now,head:.034,chest:.058,arms:.081,start:.32};
+ }
+ if(striking&&plan.phase==='idle'){
+   // The eyes are free to watch again while the equipment settles.
+   return {at:now,head:.078,chest:.127,arms:.162,start:0};
+ }
+ if(from!=='walk'&&from!=='dodge'&&from!=='relock')return;
+ if(plan.phase==='windup'){
+   const span=Math.min(.094,Math.max(.001,u.windup?.duration??.18));
+   return {at:u.windup?.at??now,head:.48*span,chest:.79*span,arms:span,start:0};
+ }
+ if(plan.phase==='impact'&&plan.delivery?.attack){
+   // A zero-windup contact already owns both grips and the torso. The
+   // neck alone absorbs the last part of the change in direction.
+   return {at:u.strike?.at??now,head:.045,chest:0,arms:0,start:.65};
+ }
+}
+export function handoffWeight(handoff,key,now,base){
+ if(!handoff||lowerBody.has(key))return base;
+ const span=key==='head'?handoff.head:key==='chest'?handoff.chest:handoff.arms;
+ if(!span)return base;
+ const lead=!handoff.arms?1:key==='head'?2:key==='chest'?1.5:1;
+ return lerp(lead*handoff.start,1,smooth((now-handoff.at)/span));
+}
+
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
@@ -1211,16 +1250,25 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  if(plan.name==='idle'&&r.key?.endsWith('/guard')&&plan.blend)plan.blend=.20;
  if(options.terminal&&r.time!==null)plan.blend=plan.name==='death'?.068:.095;
  const walking=plan.clip==='walk';
- if(rewind||options.reduced||options.showcase)r.transition=r.stepBlend=null;
- else if(key!==r.key&&r.time!==null&&now-r.time>=0&&now-r.time<.25&&plan.blend>0){
+ const field=p.field&&battle?.phase==='action'&&battle.winner==null&&u.live!==false&&!u.hidden&&
+   !options.reduced&&!options.terminal&&!options.showcase&&!plan.forced&&!plan.delivery?.brace;
+ if(rewind||options.reduced||options.showcase||r.time!==null&&(now-r.time>=.25||r.deployment!==u.deployment))r.transition=r.stepBlend=null;
+ else if(key!==r.key&&r.time!==null&&now>=r.time&&plan.blend>0){
    r.transition={at:now,span:plan.blend,planted:r.planted,
+     handoff:field?poseHandoff(r.lastPose,plan,u,motion,now):null,
      from:new Map([...r.nodes].map(([k,b])=>[k,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}]))};
    // Starting or ending a gesture neither restarts nor cuts short the
    // transition into the first step, even on the very next frame.
    if(!walking)r.stepBlend=null;
    else if(!r.walking)r.stepBlend=motion.walk?{...r.transition,span:plan.stepBlend}:r.transition;
  }
- r.arrivalContact=!!plan.arrival||plan.name==='hit'&&!options.showcase&&!options.reduced&&!plan.delivery?.brace;
+ if(!field&&r.transition)r.transition.handoff=null;
+ r.lastPose=field?(plan.relock?'relock':plan.phase==='windup'?'windup':plan.name):null;
+ r.deployment=u.deployment;
+ // The trailing equipment can dip below an ankle as the shoulders tuck.
+ // Follow the boots for the entire slip, including the last landing frame.
+ r.arrivalContact=!!plan.arrival||!!plan.turnStep||field&&motion.skillId==='C09'&&plan.name==='dodge'||
+   plan.name==='hit'&&!options.showcase&&!options.reduced&&!plan.delivery?.brace;
  r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;r.walking=walking;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
  // A left-leading rig samples the opposite arm swing of the same loop.
@@ -1267,17 +1315,19 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(r.transition)blend=smooth((now-r.transition.at)/r.transition.span);
    if(plan.phase==='impact'||plan.phase==='release'||plan.name==='hit')blend=Math.max(.90,blend);
    const stride=r.stepBlend?smooth((now-r.stepBlend.at)/r.stepBlend.span):1;
+   const handoff=r.transition?.handoff;
    for(const [k,b] of r.nodes){
-     const leg=walking&&lowerBody.has(k),amount=1-(leg?stride:blend);
+     const leg=walking&&lowerBody.has(k),amount=1-(leg?stride:handoffWeight(handoff,k,now,blend));
      if(amount===0)continue;
      const a=(leg?r.stepBlend:r.transition).from.get(k);
      b.quaternion.slerp(a.q,amount);b.position.lerp(a.p,amount);b.scale.lerp(a.s,amount);
    }
-   if(blend>=1)r.transition=null;
+   if(blend>=1&&(!handoff||now-handoff.at>=Math.max(handoff.head,handoff.arms)))r.transition=null;
    if(stride>=1)r.stepBlend=null;
  }
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
+ else if(plan.turnStep)applyTurnStep(T,r,plan);
  let correction=0;
  if(plan.collapse){
    const low=floorOf(row,r,false,false,true);
@@ -1310,6 +1360,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
  row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,delivery:v?.attack?v.kind:undefined,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,
+   watch:plan.watch,turnStep:plan.turnStep,presence:plan.presence,volley:plan.volley,combatRest:plan.combatRest,
    temperament:plan.temperament,personal:plan.personal,relock:plan.relock,forced:plan.forced,status:plan.status,pivot:plan.pivot,nearStride:plan.nearStride,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
    alert:plan.alert,fieldStrain:plan.fieldStrain,inertia:plan.inertia,outcome:plan.outcome,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;

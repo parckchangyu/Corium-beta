@@ -387,5 +387,7 @@ export function shadeCloth(shader,drift){
 
 export {forcedFrame} from './forced-motion.js';
 export {recordStatusStart,recordShieldBreak} from './status-motion.js';
+export {recordVolley} from './volley-motion.js';
+export {recordCombatBeat} from './combat-rest.js';
 export {commandTurn,fieldPivot,fieldPositions,faceNearest} from './field-direction.js';
 export {retreatStep} from './walk-cycle.js';

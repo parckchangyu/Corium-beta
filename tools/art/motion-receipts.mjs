@@ -10,6 +10,9 @@ export async function installMotionReceipts(patch,one){
     return one(s,absorbed,absorbed+'if(shield.strength===0)globalThis.CoriumThree?.recordShieldBreak?.(hit.target,shield,state.elapsed,hit.source);');
   });
   await patch('territos/battle-v15.js',s=>{
+    const strike='target.impact={at:now,sx:a.x,sy:a.y};',impact='if(directLoss>0){';
+    s=one(s,strike,"if(source.id)globalThis.CoriumThree?.recordCombatBeat?.(source,now,'strike');\n  "+strike);
+    s=one(s,impact,impact+"\n      if(target.id)globalThis.CoriumThree?.recordCombatBeat?.(target,state.elapsed,'impact');");
     s=one(s,'state.troops.push({side,serial,foreman,...tile',
       'state.troops.push({side,serial,foreman,...(serial>=3?{crewSpawnAt:state.elapsed}:{}),...tile');
     return one(s,'t.unloadedAt=state.elapsed;',

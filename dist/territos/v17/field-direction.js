@@ -1,3 +1,5 @@
+import {characterFor} from './elite-character.js';
+
 // Keep the local miniature's queued pose separate from the last public facing.
 // A redraw at the same clock (including pause) must never advance this curve.
 const arc=delta=>Math.atan2(Math.sin(delta),Math.cos(delta));
@@ -22,6 +24,7 @@ export function commandTurn(row,p,now,preview,enabled){
   row.g.rotation.y=turn.from+turn.delta*t*t*(3-2*t);
   // The eyes and shoulders arrive before the supporting leg.
   p.turnProgress=t;p.turn=turn.delta;
+  p.turnStep={turn:turn.delta,progress:smooth(t)};
   p.lookAhead=Math.sin(Math.PI*t)*Math.max(-1,Math.min(1,turn.delta/1.57));
 }
 
@@ -157,6 +160,20 @@ function atRest(u,p,battle,now){
   return !battle.ultimateCues?.some(c=>c.side===u.side&&c.caster===u.deployment&&c.at<=now&&now-c.at<.87);
 }
 
+// A short, repeatable reaction per observer. Only the local presentation
+// clock is used. A command preview or a real strike never waits for this.
+const response={fiery:.004,tense:.008,precise:.011,veteran:.014,proud:.018,careful:.022};
+function watchTurn(u,foe,from,goal,at,round,tracking=false){
+  const faction=u.id?.[0],delta=arc(goal-from);
+  const sample=((Number(u.id?.slice(1))||u.serial||0)*17+(u.deployment??0)*7+
+      (foe.deployment??foe.serial??0)*11+(round||0)*3)%23;
+  const lag=tracking?0:(response[characterFor(u.id)?.temper]??.015)+
+    (faction==='A'?.014:faction==='U'?.008:faction==='B'?0:.004)+sample*.001;
+  const pace=faction==='M'?.91:faction==='B'?.94:faction==='A'?1.06:1;
+  return {foe,entry:u.entryAt,at,last:at,from,delta,lag,
+    span:(.105+.167*Math.abs(delta)/Math.PI)*pace,tracking};
+}
+
 // No combat target is acquired. Only a renderer-owned row stores the look.
 // Start on the last displayed heading and follow the shorter arc through
 // the angle seam. A repeated draw of a paused frame cannot advance it.
@@ -166,14 +183,24 @@ export function faceNearest(row,u,p,battle,points,now,reduced,occupied){
     closestVisible(u,p,points,now,prev?.foe);
   if(!foe){row.watch=null;return false}
   const at=points.get(foe),goal=Math.atan2(at.x-p.x,at.y-p.y);
+  const from=Number.isFinite(row.lastYaw)?row.lastYaw:row.g.rotation.y;
   let w=prev;
   if(!w||w.foe!==foe||now<w.last||w.entry!==u.entryAt){
-    const from=Number.isFinite(row.lastYaw)?row.lastYaw:row.g.rotation.y;
-    const delta=arc(goal-from);
-    w=row.watch={foe,entry:u.entryAt,at:now,last:now,from,delta,
-      span:.105+.19*Math.abs(delta)/Math.PI};
+    w=watchTurn(u,foe,from,goal,now,battle.round);
+  }else if(u.id&&w.settled&&!reduced){
+    // A small bearing change needs only the neck. Measure from the last
+    // planted heading, not from the previous sample, so walking gradually
+    // around a sentry will eventually make it step around too.
+    const gaze=arc(goal-from);
+    if(Math.abs(gaze)<=Math.PI/10){
+      p.watch={gaze:gaze*180/Math.PI,lag:w.lag,turning:false};
+      row.g.rotation.y=from;w.last=now;
+      return true;
+    }
+    w=watchTurn(u,foe,from,goal,w.last,battle.round,true);
   }
-  const t=reduced?1:Math.min(1,(now-w.at)/w.span);
+  row.watch=w;
+  const age=now-w.at,t=reduced?1:Math.max(0,Math.min(1,(age-w.lag)/w.span));
   const delta=w.delta+arc(goal-w.from-w.delta);
   let yaw=t===1?goal:w.from+delta*smooth(t);
   if(!reduced&&Number.isFinite(row.lastYaw)){
@@ -181,11 +208,20 @@ export function faceNearest(row,u,p,battle,points,now,reduced,occupied){
     // An enemy crossing the observer's tile can reverse its bearing.
     const cap=18*Math.max(0,now-w.last);
     if(Math.abs(step)>cap)yaw=row.lastYaw+limit(step,cap);
-    if(t<1&&Math.abs(delta)>.035){
+    const remaining=arc(goal-yaw);
+    const moving=t<1&&Math.abs(delta)>.035;
+    // The eyes start before the chassis. On a threshold crossing they
+    // already have a head start and continue looking at the same actor.
+    const lead=w.tracking?1:smooth(age/(w.lag+.055));
+    p.watch={gaze:limit(remaining*180/Math.PI,18)*lead*(1-smooth(t)),lag:w.lag,turning:moving};
+    if(moving){
       p.turn=delta;p.turnProgress=t;
-      p.lookAhead=Math.sin(Math.PI*t)*limit(delta/1.57,1);
+      const leadTime=u.id?.[0]==='M'?smooth((t-.035)/.86):t;
+      p.lookAhead=Math.sin(Math.PI*leadTime)*limit(delta/1.57,1);
+      p.turnStep={turn:delta,progress:Math.max(0,Math.min(1,1-remaining/delta))};
     }
   }
+  w.settled=t===1&&Math.abs(arc(goal-yaw))<1e-6;
   w.last=now;
   row.g.rotation.y=yaw;
   return true;

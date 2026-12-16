@@ -24,7 +24,11 @@ const loads={
 // leaving the support foot, fused arms and all grip targets alone.
 export function turnWeight(id,u,p,now,battle,add){
  if(!visible(u,now)||battle?.winner!=null||p.field===false||!Number.isFinite(now))return;
- const preview=battle?.phase==='command'&&u.side===0&&!p.moving&&p.lookAhead;
+ // Automatic pivots are public on either side. A preview with no visible
+ // observation is still local to the player who placed the order.
+ const preview=!p.moving&&p.lookAhead&&
+   (battle?.phase==='command'&&u.side===0||p.watch?.turning&&
+    (battle?.phase==='command'||battle?.phase==='action'));
  if(!preview&&!(battle?.phase==='action'&&p.moving&&!(u.stepAt>now)))return;
  const {family,hand}=fitting(id,0);
  const [drag,dip,bank,span]=loads[family];
