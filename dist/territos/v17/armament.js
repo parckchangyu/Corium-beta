@@ -174,12 +174,12 @@ export function fitMotion(id,plan,motion,t,now,entry,variant,range,approach){
  const skill=!!motion.skillId&&['skill','cast','dodge'].includes(plan.name),deploy=plan.name==='deploy';
  const walk=plan.name==='walk';
  if(!attack&&!skill&&!walk&&!deploy)return;
- const i=attack?variant:walk?(motion.stride??Math.floor(now/.60))%4:0;
+ const i=attack?variant:0;
  // The accents change each tile, but a carried prop stays in the same hand.
- const cfg=attack?attackFitting(id,i,range):fitting(id,walk?0:i);
+ const cfg=attack?attackFitting(id,i,range):fitting(id,i);
  const {family,hand,cut,kind}=cfg;
  const shot=attack?cfg.shot:['rifle','heavy','dual','bow','mount','device'].includes(family);
- const v=plan.delivery={...cfg,i:walk?0:i,t,attack,prep,skill,deploy,walk,shot};
+ const v=plan.delivery={...cfg,i,t,attack,prep,skill,deploy,walk,shot};
  // Keep the individual effort, posture and foot lead authored in stageBody.
  if(attack){
    plan.variant=family+'-'+labels[kind][i];plan.variantIndex=i;
@@ -224,16 +224,10 @@ export function fitMotion(id,plan,motion,t,now,entry,variant,range,approach){
    plan.shift[1]=plan.shift[1]*.47+(shot?-.027*kick:.061*drive*load);
    Object.assign(v,{e,drive,kick,release,approach});
  }else if(walk){
-   // Envelope and first derivative meet at every complete stride.
-   const w=sin(t*PI)**2,step=sin(t*PI*2),a=[1,-.45,.52,-1][i]*w;
-   plan.offsets.pelvis[1]+=a*5;plan.offsets.chest[0]+=a*4;
-   plan.offsets.head[0]-=a*2.6;plan.shift=[a*.016,.013*w*step];
-   for(const side of [-1,1]){
-     const name=side>0?'left_':'right_';
-     const alt=(k,x)=>{const v=plan.offsets[name+k]??=[0,0,0];v[0]+=x};
-     alt('thigh',-side*7*a*step);alt('shin',8*a*Math.max(0,step*side));alt('foot',-5*a*side);
-   }
-   Object.assign(v,{e:shot?.75:.24,drive:.32+.06*step,kick:0});
+   // Both hands on a single prop share a steady grip. Free arms follow
+   // the stride clock and no longer steer the opposite knee.
+   const loose=cfg.family==='fist'||cfg.family==='claw';
+   Object.assign(v,{e:loose?.07:shot?.75:.24,drive:.32+.04*sin(t*PI*2),kick:0});
  }else if(deploy){
    if(id[0]==='M')return foldEntry(id,now-(entry??now),plan,v);
    if(drops[id[0]])return articulatedEntry(id[0],now-(entry??now),plan,v);

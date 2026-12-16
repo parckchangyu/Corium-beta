@@ -1,3 +1,4 @@
+import {placeFeet,soleProfile} from './walk-cycle.js';
 import {finishExchange} from './battle-life.js';
 import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js';
@@ -873,12 +874,12 @@ export function planMotion(id,u,p,now,battle,motion,durations,memory,options={})
  // Keep the real route history, including corners and the final plant.
  // The concurrent gesture runs on its own release clock and must never
  // clear the walker's last step or advance the strike sequence twice.
- const gait=planLayer(id,u,p,now,battle,motion.walk,durations,memory,options);
- if(!gait)return null;
+ const step=planLayer(id,u,p,now,battle,motion.walk,durations,memory,options);
+ if(!step)return null;
  const gesture=planLayer(id,u,p,now,battle,motion,durations,motionMemory(),options,take);
- for(const joint of lowerBody)gesture.offsets[joint]=gait.offsets[joint];
- const {clip,t,weight,shift,stride,accent,rewind}=gait;
- return {...gesture,clip,t,weight,shift,stride,accent,rewind,stepBlend:gait.blend};
+ for(const joint of lowerBody)gesture.offsets[joint]=step.offsets[joint];
+ const {clip,t,weight,shift,stride,accent,rewind,gait}=step;
+ return {...gesture,clip,t,weight,shift,stride,accent,rewind,gait,stepBlend:step.blend};
 }
 function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
  const c=ROSTER_MOTION[id];if(!c)return null;
@@ -945,8 +946,7 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
    const knee=Math.abs(v[0])*.30*c.weight;set('right_thigh',-knee);set('left_thigh',-knee*.75);set('right_shin',knee*1.6);set('left_shin',knee*1.3);
    weight=critical?.80:.84;blend=.035;
  }else if(name==='walk'){
-   const step=Math.sin(2*Math.PI*progress),rise=Math.abs(step);
-   weight=c.stride;set('chest',c.weight*2.6*rise,step*2.4/c.weight,-step*1.4);set('pelvis',0,step*1.6,step);set('head',-2*rise,-step*1.2);
+   weight=c.stride;
  }else if(name==='idle'){
    const rest=restCycle(id,u,now),machine=id[0]==='M';
    // Decouple the breath from the source loop and suppress organic bob
@@ -986,7 +986,6 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
    set('left_upper_arm',-20*strength,-9*strength,7*strength);
    set('left_forearm',-17*strength,0,4*strength);
  }
- if(id==='B02'&&name==='walk')set('chest',9+2*Math.abs(Math.sin(progress*Math.PI*2)),0,-2);
  const plan=result();
  if(name==='walk'&&motion.stride!=null){
    plan.stride=motion.stride;
@@ -1056,7 +1055,7 @@ export function makePoseRig(T,scene,motions,id){
        for(let k=4*j;k<4*j+4;k++)if(isFoot[bones.array[k]]&&weights.array[k]>.65){boots.push(j);break}
      }
      const stride=(a,n=96)=>{const step=Math.max(1,Math.ceil(a.length/n));return a.filter((_,i)=>i%step===0)};
-     sample={support:supportVertices(m.geometry,m.skeleton.bones),ids:stride(low),landing:id[0]==='M'?stride(low,384):null,soles:stride(boots.length?boots:low)};
+     sample={...soleProfile(m,boots),support:supportVertices(m.geometry,m.skeleton.bones),ids:stride(low),landing:id[0]==='M'?stride(low,384):null,soles:stride(boots.length?boots:low)};
      footIndexCache.set(m.geometry,sample);
    }
    feet.push({mesh:m,...sample})});
@@ -1065,8 +1064,11 @@ export function makePoseRig(T,scene,motions,id){
 function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
 function floorOf(row,r,planted=false,landing=false,fall=false){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
- for(const {mesh,ids,soles,landing:contact,support} of r.feet)for(const j of fall?support:landing&&contact?contact:planted?soles:ids){
-   mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
+ for(const {mesh,ids,soles,landing:contact,support,contacts} of r.feet){
+   const vertices=fall?support:landing&&contact?contact:r.walking&&contacts?contacts:planted?soles:ids;
+   for(const j of vertices){
+     mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
+   }
  }
  return y;
 }
@@ -1093,14 +1095,16 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  }
  r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;r.walking=walking;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
+ // A left-leading rig samples the opposite arm swing of the same loop.
+ const sampleTime=plan.gait?.lead<0?(plan.t+row.external.durations.walk*.5)%row.external.durations.walk:plan.t;
  for(const tr of r.samplers.get(plan.clip)||[]){
-   if(motion.walk&&!lowerBody.has(tr.node.name))continue;
-   const v=tr.sample.evaluate(Math.max(0,plan.t));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize();
+   if(motion.walk&&!lowerBody.has(tr.node.name)||plan.gait&&lowerBody.has(tr.node.name))continue;
+   const v=tr.sample.evaluate(Math.max(0,sampleTime));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize();
  }
  // Dedicated skill poses own their neutral frame, including the pelvis.
  const hip=r.nodes.get('pelvis');
  if(plan.weight===0)hip.position.copy(r.rest.get('pelvis').p);
- const baseline=plan.ground?(plan.weight===0?0:floorOf(row,r)):null;
+ const baseline=plan.ground?(plan.gait||plan.weight===0?0:floorOf(row,r)):null;
  for(const [k,b] of r.nodes){
    const a=r.rest.get(k);
    if(plan.weight!==1){r.delta.copy(a.q).invert().multiply(b.quaternion).normalize();b.quaternion.copy(a.q).multiply(new T.Quaternion().identity().slerp(r.delta,plan.weight));b.quaternion.normalize()}
@@ -1126,6 +1130,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const v=plan.delivery;
  if(plan.balance)hip.position.z+=plan.balance.travel;
  deliver(T,r,v,plan.balance);
+ if(plan.gait)placeFeet(T,r,plan.gait,row.g.scale.z);
  let blend=1;
  if(r.transition||r.stepBlend){
    if(r.transition)blend=smooth((now-r.transition.at)/r.transition.span);
@@ -1154,7 +1159,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    }
  }else if(plan.ground&&Number.isFinite(baseline)){
    const folding=plan.delivery?.fold!=null;
-   const y=floorOf(row,r,r.planted||r.transition?.planted||!!v?.attack,folding);
+   const y=floorOf(row,r,!!plan.gait||r.planted||r.transition?.planted||!!v?.attack,folding);
    if(Number.isFinite(y)){
      const travel=folding?.46:.17;
      correction=clamp(baseline-y,-travel,travel);

@@ -1,3 +1,4 @@
+import {stridePose} from './walk-cycle.js';
 import {habit,idleGesture} from './battle-life.js';
 import {collapse,outcomePose} from './final-pose.js';
 // The match owns the path and the hit frames. The rig may only move inside
@@ -89,48 +90,10 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
        end:u.stepAt+u.stepDuration,course:desired,duration:u.stepDuration,stride:plan.stride};
    }
    const m=memory.step;m.last=now;m.yaw=angle;memory.stop=null;
-   const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
-   const q=limit(p.progress??t),start=chain?.entry?0:beat(q,-.14,.13,.53);
-   const brake=chain?.exit?0:beat(q,.58,.91,1.18);
-   const turn=limit(m.turn/1.57,-1,1)*beat(q,-.11,.14,.54);
-   const mass=plated?1.24:long?.94:1;
    const arc=p.turn??m.turn;
+   stridePose(plan,u,p,t,now,seed,joined,m.turn,add);
    if(abs(arc)>.001&&!options.showcase&&!options.terminal&&!cue)
-     plan.turnWeight=turnWeight(id,u,{...p,moving:true,turn:arc,progress:q},now,battle,add);
-   center((10*start-8*brake)*mass,-14*turn,9*turn);
-   add('head',-3*brake,22*turn);lower(mass*(5*start+9*brake),s*(4*brake-3*start));
-   shift(-.036*turn,.032*start-.024*brake);
-   const stride=plan.stride??Math.floor(now/.6);
-   const spring=sin(2*Math.PI*t),late=sin(2*Math.PI*t-.82);
-   // Offset the shoulder rhythm from the boot cycle. Keep each foot's
-   // planted frames intact, including a diagonal step or a short stop.
-   const load=sin(Math.PI*t)**2;
-   const gait=sin(stride*2.39996+seed*.71)*load;
-   const carry=sin(stride*1.31+seed*.93)*load;
-   // Movement allowance is a range, not a speed. Match the time the engine
-   // actually assigned this step, and keep momentum through intermediate cells.
-   const pace=limit((.50-(u.stepDuration||.50))/.20);
-   const run=pace*(chain?.entry?1:ease(q/.32))*(chain?.exit?1:1-ease((q-.62)/.38));
-   center((plated?4.3:7.4)*run,0,0);
-   lower(3.8*run);
-   // Hips lead into a corner. The shoulder load and held gear lag by half a step.
-   add('pelvis',1.6*late,3.4*spring,1.35*gait);
-   add('chest',1.9*gait,-3.2*late,plated?1.3*late:-2.1*spring);
-   add('head',-2.1*gait,2.8*late+4*turn);
-   // A straight stride rolls through the shoulders. The outside shoulder
-   // catches a turn late, while a heavy rig settles over its last foot.
-   const bank=limit(m.turn/1.57,-1,1)*beat(q,.08,.34,.72);
-   const settle=chain?.exit?0:beat(q,.63,.82,1);
-   const planted=(stride&1?1:-1)*mass*settle;
-   add('chest',mass*(2.8*carry+3.2*settle),5*bank+2.7*planted,4.5*bank+2.5*planted);
-   add('head',-2*carry-2.6*settle,-3*bank-1.5*planted,-2.1*bank);
-   add('pelvis',0,-2*bank,-1.1*planted);
-   for(const j of [-1,1]){
-     const arm=j===1?'left_':'right_';
-     add(arm+'forearm',j*((plated?1.6:4.7)*late+gait*2.1)-run*(6+j*4*spring));
-     add(arm+'foot',j*(4.8*start-5.6*brake));
-   }
-   plan.accent=abs(turn)>.12?'pivot':brake>.12?'brake':start>.12?'push':'stride';
+     plan.turnWeight=turnWeight(id,u,{...p,moving:true,turn:arc,progress:p.progress??t},now,battle,add);
  }else if(memory.step&&!memory.stop){
    const m=memory.step;
    const at=Number.isFinite(m.end)?m.end:now-m.last<.15?now:-Infinity;

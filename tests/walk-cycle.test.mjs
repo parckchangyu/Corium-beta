@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {groundHistory} from '../dist/territos/v17/field-weather.js';
+import {footArc} from '../dist/territos/v17/walk-cycle.js';
+import {basicRange} from '../dist/territos/v17/basic-attacks.js';
+import {selectEliteMotion} from '../dist/territos/v17/elite-motion-events.js';
+import {motionMemory,planMotion,ROSTER_MOTION} from '../dist/territos/v17/union-action-polish.js';
+
+const durations={idle:2.4,walk:.6,skill:.62,cast:.42,hit:.24};
+const field={phase:'action'};
+function sample(id,travel,{duration=.5,entry=true,exit=true,index=2,diagonal=false,skill=false}={}){
+ const u=Object.freeze({id,live:true,deployment:4,side:0,rng:basicRange(id),sx:2,sy:2,x:diagonal?3:2,y:3,
+    stepAt:1,stepDuration:duration,locomotion:{at:1,index,entry,exit}});
+ const p=Object.freeze({moving:true,progress:.45,travel,field:true,yaw:diagonal?Math.PI/4:0});
+ const now=1+.45*duration;
+ const battle=skill?{...field,skillCues:[{caster:4,side:0,id:'C07',phase:'release',effect:'shield',at:1.05}]}:field;
+ const motion=selectEliteMotion(u,p,now,battle,durations,{});
+ return planMotion(id,u,p,now,battle,motion,durations,motionMemory());
+}
+
+test('alternating steps lock the contact point against straight and diagonal travel',()=>{
+ for(const length of [1,Math.SQRT2])for(const run of [0,.5,1])for(const heavy of [true,false]){
+   for(const [sign,start] of [[-1,.25],[1,.75]]){
+     const foot=f=>footArc(f,sign,length,run,heavy);
+     const plant=foot(start);
+     assert.ok(plant.pitch<0&&plant.z>0);
+     for(let i=0;i<=18;i++){
+       const step=i/100,held=foot(start+step);
+       assert.ok(Math.abs(held.z+step*length-plant.z)<1e-6);
+       assert.equal(held.y,0);
+     }
+     assert.ok(foot(start+.35).pitch>0);
+     assert.ok(foot(start+.62).y>.035);
+     for(let i=0;i<=100;i++){
+       const f=i/100,a=foot(f),b=footArc(f+.5,-sign,length,run,heavy);
+       for(const key of ['z','y','pitch'])assert.ok(Math.abs(a[key]-b[key])<1e-10);
+       assert.ok(Math.abs(a.z)<.205&&a.y>=0&&a.y<.08);
+     }
+   }
+ }
+});
+
+test('80 walking rigs respect actual travel, load and release while the upper body casts',()=>{
+ for(const id of Object.keys(ROSTER_MOTION)){
+   const a=sample(id,.25),b=sample(id,.75),casting=sample(id,.25,{skill:true});
+   assert.equal(casting.name,'skill',id);
+   assert.deepEqual(casting.gait,a.gait,id);
+   assert.equal(a.gait.f,.25,id);
+   assert.equal(b.gait.f,.75,id);
+   assert.ok(Math.abs(a.shift[0]-b.shift[0])<.015,id);
+   assert.ok(Math.abs(a.offsets.pelvis[2]-b.offsets.pelvis[2])<2,id);
+   assert.ok(a.offsets.pelvis[1]*a.offsets.chest[1]<0,id);
+   assert.ok(b.offsets.pelvis[1]*b.offsets.chest[1]<0,id);
+   assert.equal(sample(id,0,{entry:false}).gait.load,0,id);
+   assert.equal(sample(id,1,{exit:false}).gait.load,0,id);
+   const fast=sample(id,.25,{diagonal:true,duration:.30});
+   assert.equal(fast.gait.length,Math.SQRT2,id);
+   assert.ok(fast.gait.run>a.gait.run,id);
+   const last=sample(id,1),next=sample(id,0,{index:3});
+   for(const name of ['pelvis','chest','head']){
+     last.offsets[name].forEach((x,i)=>assert.ok(Math.abs(x-next.offsets[name][i])<1e-9,id));
+   }
+ }
+});
+
+test('staggered stances change the leading boot and the print, preserving the brake beat',()=>{
+ for(const id of ['B03','U03','A09','A12','U19']){
+   const u={id,live:true,sx:1,sy:2,x:2,y:2,stepAt:1,stepDuration:.5,
+     locomotion:{at:1,index:1,entry:true,exit:false}};
+   const {steps}=groundHistory().sample({phase:'action',round:1,captains:[u],elapsed:1.5},1.5);
+   const lead=id==='U03'?1:-1;
+   assert.equal(sample(id,.25).gait.lead,lead);
+   assert.deepEqual(steps.map(s=>s.boot),[lead,-lead]);
+   assert.deepEqual(steps.map(s=>s.brake),[false,true]);
+   assert.ok(lead*(steps[0].y-steps[1].y)>0);
+ }
+});

@@ -75,19 +75,105 @@ function crewBones(rig){
  return rig.joints;
 }
 
+// The GLBs are posed with their boots splayed. Their knees and heels have
+// unequal fore/aft offsets (especially on Black Comet). Fit each leg once,
+// in its own rest plane. Right then left, in model units: yaw correction,
+// sole depth below the ankle, toe and heel support under the rolled boot.
+const soleFit={
+ 'T-union':[[.29,.071,.105,.050],[-.34,.072,.105,.044]],
+ 'T-black_comet':[[.36,.068,.113,.046],[-.26,.072,.115,.024]],
+ 'T-astra':[[.51,.072,.113,.048],[-.12,.072,.076,.077]]
+};
+function crewRig(a,id){
+ if(a.gait!==undefined)return a.gait;
+ const bones=crewBones(a),hip=bones.get('pelvis');
+ if(bones.size!==15||!hip?.position)return a.gait=null;
+ const legs=[];
+ for(const sign of [-1,1]){
+   const side=sign>0?'left_':'right_';
+   const thigh=bones.get(side+'thigh'),shin=bones.get(side+'shin'),foot=bones.get(side+'foot');
+   if(!thigh?.position||!shin?.position||!foot?.position)return a.gait=null;
+   const k=shin.position,f=foot.position;
+   legs.push({sign,thigh,shin,foot,arm:bones.get(side+'upper_arm'),elbow:bones.get(side+'forearm'),
+     sole:soleFit[id][legs.length],width:k.x+f.x,a:Math.hypot(k.y,k.z),b:Math.hypot(f.y,f.z),
+     upper:Math.atan2(-k.z,-k.y),lower:Math.atan2(-f.z,-f.y)});
+ }
+ return a.gait={bones,hip,legs,chest:bones.get('chest'),head:bones.get('head')};
+}
+
+// Three alternating steps per tile. The parity of the actual departure
+// tile carries the supporting leg through a turn without reading the route.
+function crewStride(u,p,phase,duration){
+ const travel=p.travel??p.progress;
+ if(!Number.isFinite(travel))return phase*1.5/duration%1;
+ const start=(u.ix||0)+(u.iy||0)+(u.serial||0);
+ return ((start&1)+3*travel)*.5%1;
+}
+function walkCrew(row,rig,t,loaded,heavy,lean,healing){
+ const angle=2*Math.PI*t,drive=Math.sin(angle),weight=Math.cos(angle);
+ const pelvis=.442-.022*drive*drive-(heavy?.007:loaded?.004:0);
+ const shift=.008*weight,turn=-(loaded?.057:.096)*drive;
+ const pitch=(loaded?lean+(heavy?.054:0):.073)+.013*Math.cos(2*angle-.38);
+ const {hip,chest,head}=rig;
+ // Lean over the belt. Banking the whole model around its feet also tips
+ // the planted sole and throws the head and the crystal from side to side.
+ hip.position.y=pelvis;hip.rotation.set(0,0,0);
+ row.body.position.x=shift;
+ if(!healing){
+   chest.rotation.set(pitch,turn,.009*weight);
+   head.rotation.set(-.62*pitch,-.76*turn,-.009*weight);
+ }
+ for(const l of rig.legs){
+   const {sign,thigh,shin,foot,a,b,width,upper,lower}=l;
+   const q=(2*t+(sign>0?0:1))%2;
+   // Roll over the toe, fold the knee, then extend into heel contact.
+   const toe=easeCrew((q-.115)/.545)*(1-easeCrew((q-.72)/.48));
+   const heel=easeCrew((q-1.10)/.35)*(1-easeCrew((q-1.50)/.26));
+   const swing=q>.5&&q<1.5?Math.sin(Math.PI*(q-.5))**2:0;
+   const boot=.46*toe-.14*heel;
+   const [yaw,height,front,back]=l.sole;
+   const lift=height*Math.cos(boot)+(boot>0?front+.118*boot:-back)*Math.sin(boot)+(loaded?.063:.079)*swing;
+   const wave=sign*drive;
+   // At mid-stance the sole moves back at the board's forward speed.
+   // Round off the ends of the swing before running out of leg length.
+   const z=-.013-.248*wave*(1-.246*wave*wave);
+   const x=sign*.103-thigh.position.x-shift,down=pelvis+thigh.position.y-lift;
+   const drop=Math.sqrt(down*down+x*x-width*width);
+   const roll=Math.atan2(x,down)-Math.atan2(width,drop);
+   const knee=Math.acos(Math.max(-1,Math.min(1,(drop*drop+z*z-a*a-b*b)/(2*a*b))));
+   const reach=Math.atan2(-z,drop)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee));
+   const flex=reach-upper,bend=knee+upper-lower;
+   thigh.rotation.set(flex,0,roll,'ZXY');
+   shin.rotation.set(bend,0,0);
+   foot.rotation.set(boot-flex-bend,yaw,-roll,'XZY');
+   // A short opposite arm swing keeps the held tool close to the pack.
+   if(healing)continue;
+   const arm=sign*Math.sin(angle-.21);
+   l.arm.rotation.set(-.12-(loaded?.16:.31)*arm,0,sign*.052);
+   l.elbow.rotation.set(-.19-.11*Math.max(0,arm),0,0);
+ }
+}
+
+function saveTransform(base,v){base.push(v,v.x,v.y,v.z,v.order)}
+
 export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
  // AnimationMixer skips writes for unchanged keys on paused or scrubbed frames.
  // Undo the last additive layer before sampling any clip, including an exit.
  const base=a.crewBase;
  if(base){
-   for(let i=0;i<base.length;i+=4)base[i].set(base[i+1],base[i+2],base[i+3]);
+   for(let i=base.length-5;i>=0;i-=5)base[i].set(base[i+1],base[i+2],base[i+3],base[i+4]);
    base.length=0;
  }
  row.g.userData.unitArt.awareness=null;
  const [tempo,lean,height,depth]=profiles[row.art.u.id];
  const loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!terminal,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
  const reaction=crewReaction(u,time,reduced);
+ // A .72 s haul sometimes ends just before the next .05 s battle tick.
+ // Hold its last support pose across that gap, without advancing the actor.
+ const gap=time-u.stepAt-u.stepDuration;
+ const moving=p.moving||(!reduced&&p.travel===1&&gap>=0&&gap<=.05);
+ const cycle=moving?crewStride(u,p,phase,d.walk):0;
  let state='idle',clip='idle',t=phase%d.idle;
  if(terminal){
    state=clip=terminal.name;t=reduced?d[clip]:time-terminal.at;
@@ -97,21 +183,34 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    t=d[clip]*(clip==='attack'?.47+.53*reaction.progress:reaction.progress);
  }else if(working){
    state='mine';clip=a.scene?'idle':'attack';t=a.scene?0:(phase*tempo%1)*d.attack;
- }else if(p.moving||loaded){
+ }else if(moving||loaded){
    state=loaded?'haul':'walk';
-   if(p.moving){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
+   if(moving)clip='walk';
  }
  const contact=!reduced&&!terminal&&u.impact?.result?contactPose(u,time,row.g.rotation?.y):null;
- const mobileHit=!!(contact&&state==='hit'&&a.scene&&p.moving&&!working);
- if(mobileHit){clip='walk';t=(phase*(loaded?.88:1.12))%d.walk}
+ const mobileHit=!!(contact&&state==='hit'&&a.scene&&moving&&!working);
+ if(mobileHit)clip='walk';
  else if(contact&&state==='hit'&&a.scene){clip='idle';t=0}
+ if(clip==='walk')t=cycle*d.walk;
  if(reduced&&!terminal)pose(row,'idle',0);
  else pose(row,clip,t);
+ const rig=a.scene&&!reduced&&!terminal&&crewRig(a,row.art.u.id);
+ if(rig){
+   // Several clips only key one arm or the torso. Restore every overlay
+   // before the next mixer sample, including an unchanged or paused key.
+   const saved=a.crewBase??=[];
+   saveTransform(saved,rig.hip.position);
+   for(const bone of rig.bones.values())saveTransform(saved,bone.rotation);
+ }
+ // A deposit heal may overlap the next departure. Keep its upper-body
+ // clip while the feet continue on the same clock as a normal departure.
+ const stride=rig&&moving&&!working&&(!reaction||mobileHit||state==='heal');
+ if(stride)walkCrew(row,rig,cycle,loaded,heavy,lean,state==='heal');
  row.g.userData.unitArt.motion=state;
  row.g.userData.unitArt.mineVariant=null;
  if(a.scene&&!reduced&&!terminal&&(!reaction||mobileHit)){
    if(working)workPose(row,u,time,clock);
-   else if(!p.moving){
+   else if(!moving){
      const {air,late,look,drift}=restCycle(row.art.u.id,u,time);
      const joints=crewBones(a),b=loaded?.62:1;
      // Write absolute deltas against a fixed resting frame. A mixer may
@@ -129,15 +228,8 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
      }
      row.body.position.x=.011*drift*b;
    }
-   else if(p.moving){
-     const step=t/d.walk*Math.PI*2,cycle=Math.floor(phase*(loaded?.88:1.12)/d.walk);
-     const accent=[1,-.4,-1,.7][cycle%4]*Math.sin(step*.5)**2;
-     row.body.rotation.z=(loaded?.046:.025)*Math.sin(step)+accent*.025;
-     row.body.rotation.y=.051*accent;
-     row.body.position.y=.014*(1-Math.cos(2*step));
-   }
  }
- row.body.rotation.x=loaded&&!terminal&&!reduced?lean+(heavy?.071:0):0;
+ row.body.rotation.x=loaded&&!terminal&&!reduced&&!stride?lean+(heavy?.071:0):0;
  row.g.userData.unitArt.reaction=contact?.result;
  row.g.userData.unitArt.responseIndex=contact?.take;
  if(contact&&a.scene){
@@ -160,21 +252,15 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  fitPack(row,heavy);
  // A loaded pack settles after each footfall. Keep the cargo motion
  // absolute so a paused or scrubbed battle cannot accumulate transforms.
- const moving=loaded&&!terminal&&(!reaction||mobileHit)&&!reduced&&p.moving&&!working;
- const beat=moving?4*Math.PI*t/d.walk:0;
+ const hauling=loaded&&!terminal&&(!reaction||mobileHit)&&!reduced&&moving&&!working;
  row.cargo.position.set(0,height,depth);
- row.cargo.rotation.z=moving?.084*Math.sin(beat-.57):0;
- if(moving&&a.scene){
-   // Two hands carry the load, then catch up as the carrier brakes.
-   const pull=Math.sin(Math.PI*Math.max(0,Math.min(1,p.progress??.5)));
-   const brace=Math.max(0,Math.sin(beat-.66))**2;
-   row.body.rotation.x+=.022*Math.cos(beat-.45)+.053*pull;
-   row.body.position.y-=(heavy?.039:.025)*brace;
-   row.cargo.position.z-=.033*pull;
-   row.cargo.position.x=.021*Math.sin(beat*.5-.74);
-   row.cargo.position.y+=.012*(1-Math.cos(beat-.51));
-   row.cargo.rotation.z+=.028*Math.sin(beat*.5-.29);
-   row.body.position.x=.019*Math.sin(beat*.5)+(mobileHit?contact.shift[0]*.76:0);
+ row.cargo.rotation.z=hauling?.084*Math.sin(4*Math.PI*cycle-.57):0;
+ if(stride&&loaded){
+   // The crystal and GLB are siblings. Follow the pack from its chest
+   // pivot, including the actual upper-body reaction on mobile hits.
+   const point=row.cargo.position;
+   point.set(heavy?-.056:0,height-.64,depth);
+   point.applyEuler(rig.chest.rotation).add(rig.chest.position).add(rig.hip.position);
  }
  // Keep a double load astride the pack, even at the crest of a step.
  row.cargo.rotation.y=reduced?0:heavy?.13*Math.sin(phase*1.7):phase*1.7;
@@ -211,12 +297,13 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
      }
    }
  }
- if(heavy)row.cargo.position.x-=.056;
+ if(heavy&&(!stride||load))row.cargo.position.x-=.056;
  const reset=resetBeat(u,time,reduced,terminal);
  if(reset&&!working&&(!reaction||reaction.name==='heal')){
-   row.body.rotation.z+=.087*reset;
-   row.body.rotation.x-=.09*Math.abs(reset);
-   row.body.position.y-=.019*Math.abs(reset);
+   const pivot=stride?rig.chest:row.body;
+   pivot.rotation.z+=.087*reset;
+   pivot.rotation.x-=.09*Math.abs(reset);
+   if(!stride)row.body.position.y-=.019*Math.abs(reset);
  }
 }
 
@@ -344,7 +431,7 @@ function acknowledge(row,look,nod,duck,turn){
  const add=(name,x,y=0,z=0)=>{
    const r=joints.get(name)?.rotation;
    if(!r)return;
-   base.push(r,r.x,r.y,r.z);r.set(r.x+x,r.y+y,r.z+z);
+   saveTransform(base,r);r.set(r.x+x,r.y+y,r.z+z);
  };
  add('head',.23*duck-.19*look+.23*nod,.54*look*turn,-.07*turn*look);
  add('chest',.26*duck-.045*look,.13*look*turn,.09*turn*duck);
