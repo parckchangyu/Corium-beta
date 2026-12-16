@@ -1,4 +1,4 @@
-export {crewTraffic} from './crew-motion.js';
+export {crewTraffic,crewAwareness} from './crew-motion.js';
 export {makeSquire,poseSquire} from './monarch-squire.js';
 import {finishField} from './field-finish.js';
 export {returnPath} from './field-finish.js';
@@ -89,6 +89,7 @@ export function createSkillObjects(T,group){
     tmp.updateMatrix();m.setMatrixAt(m.count++,tmp.matrix);
   }
   return {
+    crowding:effectCrowding,
     clearArrivals(){returns.clear()},
     draw(state,time,paint,actors){
       for(const m of meshes.values())m.count=0;
@@ -134,6 +135,43 @@ const {sin,cos,PI}=Math,TAU=2*PI,clamp=x=>Math.max(0,Math.min(x,1));
 const ease=t=>1-(1-clamp(t))**3, smooth=t=>clamp(t)**2*(3-2*clamp(t));
 const ice=0x81eaff,amber=0xffbd4a,jade=0x91ffbf,red=0xff6040;
 const sidePair=[-1,1],valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
+
+// Measure overlap once in board space. Only actual releases, contacts and
+// visible passive events contribute. A reserved target or a hidden mine must
+// never dim another player's effects. Ignore the damage receipt of an action
+// here: it shares that action's contact and keeps its own result silhouette.
+const privateTrap=c=>(c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact';
+export function effectCrowding(state,time,reduced,shots){
+  if(reduced)return null;
+  const events=[];
+  for(const c of state.skillCues||[]){
+    if((c.phase!=='release'&&c.phase!=='impact')||privateTrap(c)||!valid(c))continue;
+    const t=(time-c.at)/(c.phase==='impact'?.76:c.id==='C09'?.36:.53);
+    if(t>=0&&t<1)events.push({cue:c,x:c.x,y:c.y,weight:1-smooth(t)});
+  }
+  for(const c of state.passiveCues||[]){
+    const t=(time-c.at)/.66;
+    if(t>=0&&t<1&&valid(c))events.push({cue:c,x:c.x,y:c.y,weight:.26*(1-t)});
+  }
+  for(const sh of shots||[]){
+    if(sh.life>0&&Number.isFinite(sh.tx)&&Number.isFinite(sh.ty))
+      events.push({cue:sh,x:sh.tx,y:sh.ty,weight:clamp(sh.life/(sh.duration||.35))});
+  }
+  if(events.length<2)return null;
+  // At one cell only the outer fringes meet. Beyond the diagonal each
+  // exchange keeps its own light budget, regardless of camera angle.
+  const density=new Map();
+  for(const a of events){
+    let load=0;
+    for(const b of events){
+      if(a===b)continue;
+      const d2=(a.x-b.x)**2+(a.y-b.y)**2;
+      if(d2<2)load+=b.weight*(1-.5*d2)**2;
+    }
+    if(load>0)density.set(a.cue,load/(.75+load));
+  }
+  return density;
+}
 // Locate surface points in bind space once per shared mesh. Sampling the
 // actual deformed vertices keeps the tiny lights depth-tested against armour.
 const lamps=new WeakMap();
@@ -295,68 +333,79 @@ export function stageSkills(state,time,paint,actors,put,seen){
       if(detail)around(6,(a,j)=>put('sprig',radial(p,a,.47*age,.22+sin(age*4)*(.51+j*.08)),sin(PI*age/.73),a+age*4,age*3));
     }
   }
-  function burst(p,age,r,blue){
+  function burst(p,age,r,blue,overlap){
     const t=age/.76,q=ease(t),col=blue?ice:amber,heat=blue?'plasma':'flare';
     const hue=blue?'frost':'sunburst';
+    // Keep the full ground footprint and the first contact. Narrow the
+    // airborne light and open gaps between smoke plumes for nearby actors.
+    const glow=1-.72*overlap,body=1-.43*overlap;
+    const fringe=1-smooth((overlap-.18)/.34);
     pulse(lift(p,.036),col,.11+r*q,.71*(1-t));
     if(!motion)return;
     const core=1-smooth(t/.45);
     if(core>0){
       const a=lift(p,.19+q*.21),w=r*(.45+.36*ease(t/.19));
-      put(hue,a,[1.9*w,1.4*w,core]);
-      put(hue,a,[w*1.92,w*.16,core*.89]);
-      put(heat,a,[.147*r*core,.226*r*core,.147*r*core],q);
+      put(hue,a,[1.9*w*body,1.4*w*body,core*glow]);
+      put(hue,a,[w*1.92,w*.16,core*.89*glow]);
+      put(heat,a,[.147*r*core*body,.226*r*core*body,.147*r*core*body],q);
     }
     if(blue){
-      if(t<.43)put('frost',lift(p,.65),[.44*r,1.25*r,(1-smooth(t/.43))*.93]);
+      if(t<.43)put('frost',lift(p,.65),[.44*r*body,1.25*r,(1-smooth(t/.43))*.93*glow]);
       if(detail&&t<.54)around(5,(a,j)=>{
+        if(j%2&&!fringe)return;
         const size=.75+.25*sin(j*13);
-        ribbon(u=>radial(p,a+.84*u,.11+.21*sin(u*PI)*q,.034+u*size*(1.48-t*1.61)),.088*(1-t),ice,.86*(1-t/.54));
+        ribbon(u=>radial(p,a+.84*u,.11+.21*sin(u*PI)*q,.034+u*size*(1.48-t*1.61)),.088*(1-t)*body,ice,.86*(1-t/.54)*(j%2?fringe:body));
       });
     }
     if(detail){
       // Lit dust lifts at the expanding rim. The last fragments cool and
       // settle well after the flash instead of popping out with the core.
       const front=ease(t/.62),warm=1-smooth((t-.07)/.67);
-      if(warm>0)put(hue,lift(p,.068),[r*(.66+.77*front),.18*r,warm*.63]);
+      if(warm>0)put(hue,lift(p,.068),[r*(.66+.77*front),.18*r,warm*.63*glow]);
       around(8,(a,j)=>{
+        const visibility=j%2?fringe:body;
+        if(!visibility)return;
         const k=clamp((t-j*.012)/(.75+.045*(j%4)));
         if(k<=0||k>=1)return;
         const h=sin(PI*k),at=radial(p,a+.16*k,r*(.16+(.59+.17*sin(j*4))*ease(k)),.048+r*(.19+.071*(j%5))*h);
-        const s=(1-k*k)*r;
+        const s=(1-k*k)*r*visibility;
         put(hue,at,[.082*s,.146*s,.71*(1-k)]);
         put('soot',at,.036*s,a+8*k,5*k);
-        if(k>.52)put('ash',lift(at,.044),[.143*r,.16*r,.33*h]);
+        if(k>.52)put('ash',lift(at,.044),[.143*r,.16*r,.33*h*visibility*glow]);
       });
       const peels=1-smooth(t/.67);
       if(peels>0)around(7,(a,j)=>{
+        const visibility=j%2?fringe:body;
+        if(!visibility)return;
         const k=.76+.23*sin(j*13);
         const flight=x=>radial(p,a+.118*x,r*(.096+x*.81)*k,.098+4*x*(1-x)*(.23+.33*k));
         const f=clamp(t*(1.36+.3*k));
-        ribbon(u=>flight(f*(.52+.48*u)),.027*peels,col,peels);
-        spark(flight(f),blue?ice:0xffe781,.038*peels,peels);
+        ribbon(u=>flight(f*(.52+.48*u)),.027*peels,col,peels*visibility);
+        spark(flight(f),blue?ice:0xffe781,.038*peels,peels*visibility);
       });
     }
     around(detail?9:4,(a,j)=>{
+      const visibility=detail&&j%2?fringe:body;
+      if(!visibility)return;
       const u=clamp((t-.027*(j%4))/(.53+.047*(j%3)));
       const rise=sin(PI*u),random=.76+.24*sin(j*7+.42);
       const front=radial(p,a+.24+u*.23,r*(.08+(.57-.24*blue)*ease(u))*random,
         .13+(.26+.19*blue)*ease(u)+.17*rise*cos(41*j));
       if(u>0&&u<1){
-        const s=r*rise*random*(blue?.116:.161);
+        const s=r*rise*random*(blue?.116:.161)*visibility;
         put(heat,front,[s,s*(blue?1.77:1.16),s],a+u*3,u*4);
-        if(detail)put(hue,front,[s*2.7,s*2.8,.79*rise]);
+        if(detail)put(hue,front,[s*2.7,s*2.8,.79*rise*glow]);
       }
       if(!detail)return;
       const v=clamp((t-.083-.036*(j%4))/.809),size=r*sin(PI*v)*random;
       if(v>0&&v<1){
         const smoke=radial(p,a+.15+.32*v,(blue?.35:.61)*r*ease(v),.164+v*(.44+.45*random));
-        put('ash',smoke,[size*.377,size*.32,blue?.34:.64]);
-        put('soot',smoke,size*(blue?.063:.096),a,v*2);
+        put('ash',smoke,[size*.377,size*.32,(blue?.34:.64)*glow*visibility]);
+        put('soot',smoke,size*(blue?.063:.096)*visibility,a,v*2);
       }
       const drift=ease(t/.87);
       if(drift<1)put('veil',radial(p,a,.75*r*drift,.085+.06*drift),
-        [.32*r,.157*r,sin(PI*t/.87)*.45]);
+        [.32*r,.157*r,sin(PI*t/.87)*.45*glow*visibility]);
     });
     debris(p,t,r);
   }
@@ -536,7 +585,7 @@ export function stageSkills(state,time,paint,actors,put,seen){
   for(const c of cues){
     const age=time-c.at;
     if(!(age>=0&&age<.76)||!valid(c))continue;
-    if((c.id==='SB02'||c.effect==='trap')&&c.side&&c.phase!=='impact')continue;
+    if(privateTrap(c))continue;
     if(c.phase==='cast'){
       const queued=state.castQueue?.findLast(x=>x.id===c.id&&x.at>time&&x.unit?.side===c.side&&
         (c.caster!=null?x.unit.deployment===c.caster:!valid(c.src)||x.unit.x===c.src.x&&x.unit.y===c.src.y));
@@ -557,12 +606,12 @@ export function stageSkills(state,time,paint,actors,put,seen){
       }
       continue;
     }
-    const p=floor(c);
+    const p=floor(c),overlap=paint.crowding?.get(c)||0;
     if(c.phase==='impact'){
-      if(c.id==='FB02'||c.id==='SB02'||c.id==='SU01')burst(p,age,c.radius||.64,c.id==='SU01');
+      if(c.id==='FB02'||c.id==='SB02'||c.id==='SU01')burst(p,age,c.radius||.64,c.id==='SU01',overlap);
       if(c.id==='SM02'){
         if(age<.47)chime(p,motion?-.438*cos(age*24)*(1-age/.47):0,motion?1-smooth(age/.47):1);
-        shine('gilt',lift(p,.46),.84,1-smooth(age/.59));
+        shine('gilt',lift(p,.46),.84,(1-smooth(age/.59))*(1-.68*overlap));
         if(detail)for(let j=0;j<3;j++){
           const f=(age-j*.097)/.54;
           if(f>0&&f<1){

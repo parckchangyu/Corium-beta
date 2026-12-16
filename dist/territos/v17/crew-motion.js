@@ -78,6 +78,14 @@ function crewBones(rig){
 
 export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  const a=row.external,d=a.durations;
+ // AnimationMixer skips writes for unchanged keys on paused or scrubbed frames.
+ // Undo the last additive layer before sampling any clip, including an exit.
+ const base=a.crewBase;
+ if(base){
+   for(let i=0;i<base.length;i+=4)base[i].set(base[i+1],base[i+2],base[i+3]);
+   base.length=0;
+ }
+ row.g.userData.unitArt.awareness=null;
  const [tempo,lean,height,depth]=profiles[row.art.u.id];
  const loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!terminal,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
  const reaction=crewReaction(u,time,reduced);
@@ -314,4 +322,122 @@ export function crewTraffic(units,time){
    }
  }
  return offsets;
+}
+
+// The actor loop has just sampled every walk, cargo socket and transfer. One
+// worker per side can acknowledge an escort or duck at an actual allied hit.
+// Never use an elite's facing, aim, orders, paths or other planning state.
+const easeCrew=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function acknowledge(row,look,nod,duck,turn){
+ const {squire,body,cargo}=row;
+ row.g.userData.unitArt.awareness=duck?'duck':'escort';
+ if(squire){
+   // The sensor leads a short bank. On contact, fold both wings and drop
+   // the hull, carrying the socket and its crystal with it.
+   squire.eye.position.x+=.016*turn*look;
+   body.rotation.y+=.39*look*turn;
+   body.rotation.x+=.13*duck+.12*nod-.055*look;
+   body.position.y-=.082*duck;
+   for(let j=0;j<2;j++)squire.wings[j].rotation.z+=(j?1:-1)*.23*duck+.11*look*turn;
+   return;
+ }
+ const joints=crewBones(row.external),base=row.external.crewBase??=[];
+ const add=(name,x,y=0,z=0)=>{
+   const r=joints.get(name)?.rotation;
+   if(!r)return;
+   base.push(r,r.x,r.y,r.z);r.set(r.x+x,r.y+y,r.z+z);
+ };
+ add('head',.23*duck-.19*look+.23*nod,.54*look*turn,-.07*turn*look);
+ add('chest',.26*duck-.045*look,.13*look*turn,.09*turn*duck);
+ if(duck){
+   // Flex around the ongoing stride, keeping the foot pitch and gait clock.
+   const bend=.32*duck;
+   for(const side of ['left_','right_']){
+     add(side+'thigh',-bend);add(side+'shin',2*bend);add(side+'foot',-bend);
+     add(side+'upper_arm',-.34*duck);add(side+'forearm',-.27*duck);
+   }
+   // The thigh is longer than the shin on all three rigs. Ease the hips
+   // back over the feet as the knees fold.
+   body.position.y-=.026*duck*duck;
+   body.position.z-=.017*duck;
+   cargo.position.z+=.105*duck;
+   cargo.position.x-=.033*turn*duck;
+ }
+}
+// Lock an onlooker to a resolved hit, even if workers cross mid-reaction.
+// Keep only its serial and relative direction, never a rig or battle object.
+const responders=new WeakMap();
+export function crewAwareness(battle,time,actors,reduced=false){
+ const crews=[[],[]];
+ for(const u of battle.troops||[]){
+   const row=actors.get(u);
+   if(!row)continue;
+   const info=row.g.userData.unitArt;
+   info.awareness=null;
+   if(reduced||!(time>=0)||battle.winner!=null||row.exit||u.hidden||u.hp<=0||!row.g.visible||
+      !(row.external?.scene||row.squire)||info.transfer||resetBeat(u,time)||
+      !['idle','walk','haul'].includes(info.motion))continue;
+   crews[u.side].push(u);
+ }
+ for(const [side,crew] of crews.entries()){
+   if(!crew.length)continue;
+   let observer,strength=0,flank=0;
+   const witness=(target,hit)=>{
+     const age=time-hit?.at;
+     if(target.side!==side||target.hidden||!(age>=.07&&age<.75)||
+       (hit.result!=='hit'&&hit.result!=='predicted'))return;
+     if(!responders.has(hit)){
+       let nearest=null;
+       for(const u of crew){
+         if(!u.carry||u===target||hit.at<u.loadedAt)continue;
+         const g=actors.get(u).g,p=g.position,yaw=g.rotation.y;
+         const dx=hit.x-3.5-p.x,dz=hit.y-3.5-p.z,d=Math.hypot(dx,dz);
+         if(!(d<1.85)||nearest&&(d>nearest.d||d===nearest.d&&u.serial>=nearest.serial))continue;
+         const facing=Math.sign(dx*Math.cos(yaw)-dz*Math.sin(yaw));
+         nearest={serial:u.serial,d,facing};
+       }
+       responders.set(hit,nearest);
+     }
+     const near=responders.get(hit);
+     if(!near)return;
+     const u=crew.find(u=>u.serial===near.serial&&u.carry);
+     if(!u)return;
+     const take=(u.serial+(hit.take||0))%4,t=age-.07-.023*take;
+     const pulse=easeCrew(t/(.12+.018*take))*(1-easeCrew((t-.20)/(.33+.025*take)));
+     const k=pulse*easeCrew((1.85-near.d)/.78)*(hit.result==='predicted'?1:.83);
+     if(k>strength){
+       observer=u;strength=k;flank=near.facing||((take&1)?1:-1);
+     }
+   };
+   for(const v of battle.captains||[])if(v.live!==false)witness(v,v.impact);
+   for(const v of battle.troops||[])if(v.hp>0)witness(v,v.impact);
+   for(const v of battle.fallen||[])witness(v,v.lastHit);
+   if(observer){
+     acknowledge(actors.get(observer),0,0,strength,flank);
+     continue;
+   }
+   // Stagger crews, then vary how long each worker watches and whether
+   // they acknowledge the escort with a nod before looking back.
+   const phase=time/2.08+side*.51,slot=Math.floor(phase);
+   crew.sort((a,b)=>a.serial-b.serial);
+   const u=crew[slot%crew.length],take=(u.serial+Math.floor(slot/crew.length))%4;
+   const age=(phase-slot)*2.08-.16-.09*take;
+   if(!(age>0&&age<1.22))continue;
+   const row=actors.get(u),p=row.g.position,yaw=row.g.rotation.y;
+   let angle=0,nearest=2.16;
+   for(const v of battle.captains||[]){
+     if(v.side!==side||v.live===false||v.hidden)continue;
+     const g=actors.get(v)?.g;
+     if(!g?.visible||g.userData.dropHeight>0)continue;
+     const dx=g.position.x-p.x,dz=g.position.z-p.z,d=Math.hypot(dx,dz);
+     if(d<.1||d>=nearest)continue;
+     const a=Math.atan2(dx,dz)-yaw;
+     angle=Math.atan2(Math.sin(a),Math.cos(a));nearest=d;
+   }
+   const gate=easeCrew((2.16-nearest)/.65)*easeCrew((2.72-Math.abs(angle))/.83);
+   if(!gate)continue;
+   const look=gate*easeCrew(age/(.22+.04*take))*(1-easeCrew((age-.51-.076*take)/.46));
+   const nod=(take%2?1:.38)*look*easeCrew((age-.34)/.16)*(1-easeCrew((age-.50)/.26));
+   if(look)acknowledge(row,look,nod,0,Math.max(-1,Math.min(1,angle)));
+ }
 }

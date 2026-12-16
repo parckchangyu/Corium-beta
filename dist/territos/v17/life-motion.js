@@ -1,8 +1,10 @@
 import {habit,idleGesture} from './battle-life.js';
-import {collapse} from './final-pose.js';
+import {collapse,outcomePose} from './final-pose.js';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
-import {fitting} from './armament.js';
+import {characterFor,characterPose} from './elite-character.js';
+import {companyPose,maintenance} from './field-company.js';
+import {fitting,joinedArms} from './armament.js';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>limit(x)**2*(3-2*limit(x));
@@ -74,7 +76,9 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const pick=varied?performanceTake(takes,name,stamp,seed):0;
  if(varied)plan.variation=pick;
  const leadSign=pick%2?1:-1;
- const angle=p.yaw??0;
+ const angle=p.yaw??0,joined=joinedArms(id);
+ const temperament=characterFor(id)?.temper;
+ plan.temperament=temperament;
  if(p.lookAhead&&(name==='idle'||name==='guard')){
    const lead=p.lookAhead;
    add('head',1.8*abs(lead),14*lead);
@@ -89,7 +93,7 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
        ?Math.atan2(u.x-u.sx,u.y-u.sy):angle;
      const change=prev&&now-prev.last<.19?desired-prev.yaw:0;
      memory.step={at:u.stepAt,turn:Math.atan2(sin(change),cos(change)),yaw:angle,
-       end:u.stepAt+u.stepDuration,course:desired};
+       end:u.stepAt+u.stepDuration,course:desired,duration:u.stepDuration,stride:plan.stride};
    }
    const m=memory.step;m.last=now;m.yaw=angle;memory.stop=null;
    const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
@@ -135,7 +139,7 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    const m=memory.step;
    const at=Number.isFinite(m.end)?m.end:now-m.last<.15?now:-Infinity;
    // A mid-stride skill or impact is not an arrival.
-   if(!p.moving&&now+1e-7>=at)memory.stop={at,course:m.course};
+   if(!p.moving&&now+1e-7>=at)memory.stop={at,course:m.course,duration:m.duration,stride:m.stride};
    memory.step=null;
  }
  const stop=since(now,memory.stop?.at);
@@ -154,10 +158,36 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    }
    shift(0,-.017*k);plan.accent='plant';plan.plantAge=stop;
  }
+ // The foot has already arrived. Let the torso overshoot, then take the
+ // load out of the elbows a fraction later. No displacement or contact delay.
  const cue=captainSignal(u,battle,now);
- const idle=name==='idle'&&plan.phase==='idle'&&!options.terminal&&!cue&&!p.miss&&!p.moving&&plan.plantAge==null;
+ const coast=plated?.45:long?.41:.34;
+ if(stop>=0&&stop<coast&&!p.moving&&!cue&&!options.terminal&&!p.miss&&
+    plan.phase==='idle'&&battle?.phase!=='ended'&&!(u.impact?.at>=memory.stop.at)){
+   const q=stop/coast,fast=limit((.5-(memory.stop.duration||.5))/.22);
+   const lead=memory.stop.stride%2?1:-1,load=(plated?1.16:1)*(.8+.5*fast);
+   const roll=beat(q,0,.27,.71)*load,rebound=beat(q,.32,.66,1)*load;
+   const trailing=beat(q,.09,.42,.89)*load;
+   add('chest',9*roll-4*rebound,lead*(6*roll-3*rebound),lead*(4*roll-2*rebound));
+   add('head',-6*roll+5*trailing,-lead*4*trailing);
+   if(!joined)for(const j of [-1,1]){
+     const arm=j===1?'left_':'right_',held=j===s;
+     const lag=(held?1:.69)*(trailing-.33*rebound);
+     add(arm+'upper_arm',-(long?6:11)*lag,0,3*j*lag);
+     add(arm+'forearm',-6*lag+5*rebound);
+   }
+   plan.inertia={roll,trailing};
+ }
+ if(plan.delivery?.attack&&!plan.delivery.prep&&!plan.delivery.brace&&!p.moving&&!cue&&!options.terminal)
+   characterPose(id,'recover',{t,seed,hand:plan.delivery.hand??s,add});
+ const idle=name==='idle'&&plan.phase==='idle'&&!options.terminal&&!cue&&!p.miss&&!p.moving&&plan.plantAge==null&&!plan.inertia;
  const guard=name==='guard'&&!cue&&!options.terminal;
- if(guard||idle&&battle?.phase==='action'){
+ const order=idle&&battle?.phase==='command'?readiness(u,battle):undefined;
+ if(idle&&!order&&!options.showcase){
+   const action=companyPose(u,battle,now,angle,temperament,add,joined,s);
+   if(action)plan.company=action;
+ }
+ if(guard||idle&&!plan.company&&battle?.phase==='action'){
    const gaze=attention(u,p,battle,now,angle,guard);
    if(gaze&&guard){
      const {pressure:q,side}=gaze;
@@ -175,9 +205,8 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      plan.focus={lock,follow,yaw:side};plan.accent='watch';
    }
  }
- if(idle&&battle?.phase==='command'){
-   const order=readiness(u,battle),mech=f==='M';
-   const joined=['U07','U10','U11','U12','U14'].includes(id);
+ if(idle&&!plan.company&&battle?.phase==='command'){
+   const mech=f==='M';
    // Planning only changes the local player's stance. Routes never steer
    // another actor's eyes or reveal an opponent's command.
    if(order){
@@ -190,13 +219,17 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
        add('head',3,-2*s);
      }else if(order==='ready'){
        center(3,-3*s,0);lower(4+.6*air,2*s);add('head',-2);
+       characterPose(id,'ready',{now,seed,hand:s,add});
      }else{
        center(-2,4*s,0);lower(2);add('head',1,-5*s);
      }
      plan.accent='order-'+order;
    }else{
      const gesture=idleGesture(u,battle,now,seed);
+     characterPose(id,'idle',{now,seed,hand:s,add,gesture});
      if(gesture){
+       const detail=maintenance(u,battle,now,angle,gesture,add,joined,s);
+       if(detail)plan.company={kind:detail};
        const {age,kind,take}=gesture,dir=take%2?1:-1;
        // A quick return glance or a second adjustment on the longer takes.
        const rise=beat(age,0,.44,1.38),late=beat(age,.26,.78,1.72);
@@ -330,4 +363,5 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    }
    add('head',-6*lift,0);plan.accent='command-'+f;
  }
+ if(battle?.phase==='ended')outcomePose(id,plan,u,p,now,battle,options);
 }

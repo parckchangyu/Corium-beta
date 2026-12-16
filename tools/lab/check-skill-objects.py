@@ -105,6 +105,24 @@ try:
         print(flags,flush=True)
         assert all(flags.values()), flags
         results.append(flags)
+        # Two releases and an already revealed trap. Count the actual Three.js
+        # instances on the same tick, changing only the actors' impact tiles.
+        overlap=page.evaluate("""()=>{
+          arrange('FB02');
+          state.damageCues.clear();state.passiveCues=[];state.wings=[];
+          const cast=(xs)=>{
+            state.skillCues=xs.map((x,j)=>({x,y:4,id:['FB02','SU01','SB02'][j],
+              side:j%2,at:state.elapsed-.145,phase:'impact',radius:j===2?0:1}));
+            const {plasma,flare,ash}=frameAt();
+            return {plasma,flare,ash};
+          };
+          return {apart:cast([1,4,6]),together:cast([4,4,4])};
+        }""")
+        for layer in ('plasma','flare','ash'):
+            assert 0 < overlap['together'][layer] < overlap['apart'][layer], overlap
+        print('Simultaneous impacts',overlap,flush=True)
+        results.append(overlap)
+        page.locator('canvas.corium-three-world').first.screenshot(path=out/'simultaneous.png',timeout=90000)
         assert not errors, errors
         browser.close()
 finally:

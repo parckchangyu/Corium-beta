@@ -7,7 +7,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let climate,movement,regional,crewTraffic,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
+  let climate,movement,regional,crewTraffic,crewAwareness,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -35,7 +35,7 @@ globalThis.CoriumThree=(()=>{
       T=await import(new URL('three.module.min.js',root).href);
       const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?v=performance421',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?v=sculptures1',root).href),import(new URL('strike-art.js',root).href),import(new URL('skill-objects.js',root).href),import(new URL('battle-life.js',root).href),import(new URL('field-weather.js',root).href)]);
       movement=life;climate=weather;
-      ({crewTraffic,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
         try{const mod=await import(new URL('union-carrier.js?v=1413',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
@@ -1017,6 +1017,7 @@ globalThis.CoriumThree=(()=>{
       }
       if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08||row.appearance?.size<.3);
     }
+    if(!showcase&&!e.preview)crewAwareness(current,time,i.actorsByUnit,e.reduced);
   }
   // A second, visual-only micro-prop layer. No gameplay registrations,
   // collision shapes, picking objects, or changes to the authoritative map.
@@ -1307,7 +1308,8 @@ globalThis.CoriumThree=(()=>{
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,lanePoint,crowding:i.skillObjects.crowding(current,time,e.reduced,shots),
+      region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       bay:side=>{const row=i.ships[side];return row?.g.localToWorld(new T.Vector3(0,row.size.y*.48,0))},
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
@@ -1993,6 +1995,10 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
+      // Hold the final picture after the result reel. The overlay clock
+      // restarts when its buttons appear, while the actors should stay put.
+      if(!showcase&&!e.preview&&current.phase==='ended'&&Number.isFinite(current.elapsed))
+        time=current.elapsed+(e.sequence?.kind==='result'?e.sequence.age:1.25);
       // All four districts share the same quality budget and landscape treatment.
       const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
       const artRatio=low?Math.min(ratio,1):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));

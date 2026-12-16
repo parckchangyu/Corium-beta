@@ -25,6 +25,9 @@ const fittings={
  M16:['rifle',-1,-63], M17:['fist',1], M18:['heavy',1,-46], M19:['mount',1], M20:['dual',1,-44]
 };
 const {sin,PI}=Math,D=PI/180,clamp=t=>Math.max(0,Math.min(1,t)),smooth=t=>clamp(t)**2*(3-2*clamp(t));
+// Five scans have fused upper limbs. Keep both arms in their authored pose.
+const fused=new Set(['U07','U10','U11','U12','U14']);
+export function joinedArms(id){return fused.has(id)}
 export function fitting(id,i){
  const [family,side,pitch=0,yaw=0,sequence]=fittings[id];
  const change=['dual','twin','fist'].includes(family)&&i%2;

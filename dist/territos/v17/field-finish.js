@@ -349,7 +349,9 @@ export function finishField(state,time,paint,actors,put){
      if(age>=0&&exit.name==='retreat'&&age<.58)departure(row,u,base,age,u.recalledAt===exit.at?'astra':key,paint,put,detail);
      if(age>=0&&exit.name==='death'&&age<1.15)downfall(row,u,base,age,key,put,detail);
    }else if(u.id&&!u.id.startsWith('T-')){
-     footwork(row,u,base,time,paint,put);
+     // Live routes already scatter material on both boot contacts, including
+     // braking. Keep the old clock-driven puff only for untracked previews.
+     if(!row.fieldFacing||!u.locomotion||u.locomotion.at!==u.stepAt)footwork(row,u,base,time,paint,put);
      const age=time-(u.healedAt??Infinity);
      if(age>=0&&age<.73)renewal(base,age,key,put,detail);
    }else{
