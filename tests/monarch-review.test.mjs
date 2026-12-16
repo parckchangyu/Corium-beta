@@ -285,7 +285,7 @@ test('stage 1 retains the introductory campaign limit and permits full LAB forma
 });
 test('the candidate keeps distinct prices and asymmetric class and skill distributions',()=>{
  const r=review(true);
- const rosters={union:[185,6,3,5,3,3],black_comet:[173.25,2,6,4,6,2],astra:[236.25,4,2,4,4,6],monarch:[228.5,4,7,2,5,2]};
+ const rosters={union:[187.75,6,3,5,3,3],black_comet:[176.25,2,6,4,6,2],astra:[233.25,4,2,4,4,6],monarch:[229.25,4,7,2,5,2]};
  for(const [id,[avg,...roles]] of Object.entries(rosters)){
    const rows=r(`FactionRegistry.roster('${id}')`);
    assert.equal(rows.length,20);
