@@ -2152,7 +2152,7 @@ function frame(now) {
   if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
   if(reel){
     frameRemainder=0;
-    if(resize()){cam.paintedAt=state.elapsed+reel.age;TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}
+    if(resize()){cam.paintedAt=state.elapsed+reel.age*(reel.kind==='result'&&BattleFinale.read(state,CFG.goal).ore ? .32 : 1);TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}
     return;
   }
   const showcase = !state || !$('main').classList.contains('hide');
@@ -2179,7 +2179,7 @@ function frame(now) {
   if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
   if (!state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=state.elapsed+frameRemainder;
-    if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0))cam.paintedAt=state.elapsed+1.25;
+    if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0)&&!BattleCinema.at(state))cam.paintedAt=state.elapsed+1.25;
     TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,showcase,DPR);
     lastScenePaint = now;
   }

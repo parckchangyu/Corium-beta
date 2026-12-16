@@ -267,7 +267,29 @@ const FieldSound = (() => {
   dress('field/gear/black_comet','cloth',.77,.16,'links',.94,.10,.078);
   dress('field/gear/astra','cloth',1.1,.132,'leaves',1.22,.082,.044);
   dress('field/gear/monarch','plate',.78,.162,'latch',.87,.092,.073);
+
+  // A low two-reed alarm with a second breath. Separate emitters use real
+  // presentation time so fast-forwarded command ticks can't pile up alarms.
+  notes['finale/horn']=[[155,196,.51],[157,198,.51],[309,394,.45,.018],
+    [195,150,.58,.49],[197,152,.58,.49],[391,302,.48,.51]];
+  movementMix['finale/horn']=['finale/horn',1,.28];
+  movementMix['finale/strain']=['haul',.72,.31];
+  movementMix['finale/land']=['deposit',.78,.50];
+  important.add('finale/strain');important.add('finale/horn');
+  dress('finale/strain','plate',.61,.43,'rumble',.85,.28,.084);
+  dress('finale/land','latch',.84,.48,'bronze',1.23,.39,.107);
+  // Replace the generic sinking recipe on the same priority-5 voice. All
+  // follow-up sounds are owned by it and stop on pause, mute or background.
+  dress('sink/union','engine',.64,.61,'blast',.79,.61,.246);
+  dress('sink/black_comet','links',.77,.67,'blast',1.05,.74,.145);
+  dress('sink/astra','bark',.66,.75,'leaves',.66,.68,.166);
+  dress('sink/monarch','latch',.57,.61,'bronze',.68,.62,.213);
+
   function fieldRecipe(kind,actor){
+    if(kind==='sinking'&&typeof state!=='undefined'&&state?.winner!=null&&state.winner!==2){
+      const dead=state.carrierHP?.findIndex(hp=>hp<=0);
+      if(dead>=0)return fieldMix['sink/'+state.teams?.[dead]]||fieldMix.sinking;
+    }
     const stride=kind==='step'&&actor?.locomotion;
     if(actor?.faction&&(kind==='field/gear'||stride&&(!stride.entry||!stride.exit))){
       return fieldMix[kind+'/'+actor.faction]??fieldMix[kind];
@@ -289,6 +311,7 @@ const FieldSound = (() => {
   }
   const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
+    if(kind==='finale/land')return 5;
     if(phaseSwitch(kind))return 4;
     if(kind.startsWith('finish/')||kind.startsWith('settle/'))return 4;
     if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
@@ -474,7 +497,8 @@ const FieldSound = (() => {
         for(let k=0;k<count;k++){
           const t=k/rate,u=Math.min(1,t/len),freq=from*Math.pow(to/from,u);
           phi+=2*Math.PI*freq/rate;
-          const envelope=Math.min(1,t/.005)*Math.pow(Math.max(0,1-u),1.7);
+          const envelope=name==='finale/horn'?.20*Math.sin(Math.PI*u)**1.4:
+            Math.min(1,t/.005)*Math.pow(Math.max(0,1-u),1.7);
           const wave=name==='coin'||name==='win'||name==='fall'?Math.sin(phi):2/Math.PI*Math.asin(Math.sin(phi));
           samples[offset+k]+=wave*envelope*.21;
         }
@@ -487,7 +511,7 @@ const FieldSound = (() => {
   }
   function prepare(){
     if(!allowed()||mute)return;
-    try{makeBank();prepareField();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown']);loadManifest()}catch{errors++}
+    try{makeBank();prepareField();if(!phaseBank)phaseBank=synthBank(['phaseUp','phaseDown','finale/horn']);loadManifest()}catch{errors++}
   }
   function contextChanged(){
     const ctx=watchedContext;if(!ctx||ctx!==Howler.ctx)return;
@@ -612,7 +636,7 @@ const FieldSound = (() => {
     if(kind.startsWith('field/')&&!field)return false;
     let source=field?fieldBank:makeBank(),clip=field?fieldSprite(field[0]):sampleName(mix?.[0]||kind,kind);
     if(!clip){
-      if(phaseSwitch(kind)){
+      if(phaseSwitch(kind)||kind==='finale/horn'){
         source=phaseBank;clip=kind;
       }else{
         if(!emergencyBank)emergencyBank=synthBank(Object.keys(notes));
@@ -706,7 +730,10 @@ const FieldSound = (() => {
   }
   function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,focus:pressure,
     context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',fieldBank:fieldBank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
-  return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
+  function stopAlarms(){
+    for(const v of active)if(v.kind==='finale/horn'||v.kind==='finale/strain')v.stop();
+  }
+  return {prepare,unlock,resume,play,silence,stopAlarms,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();
 // Regional diegetic ambience is an independent game-sound channel, not music.
 // Local, pre-rendered original PCM loops need no synthesis on the battle thread.
@@ -827,13 +854,37 @@ const FieldMusic=(()=>{
     if(slot.howl&&slot.id!=null)slot.howl.volume(Math.max(0,Math.min(1,.76*level()*phaseWeight*duckWeight*weight)),slot.id);
   }
   function refreshLevels(){for(const slot of slots)gain(slot,slot.weight);tensionGain()}
+
+  // Extend the existing seven-accent regional drum loop into the final
+  // command windows. Only the percussion accelerates, in three steps.
+  let finaleWeight=0,finaleAt=-1;
+  const accenting=()=>phase==='action'||phase==='command'&&finaleWeight>0;
+  function scoreFinale(scene,power){
+    if(!enabled||!awake||!authorized||!canAudio()||scene!==phaseMatch)return;
+    const time=performance.now(),dt=finaleAt<0?40:Math.min(100,time-finaleAt);
+    if(scene.winner!=null){
+      finaleWeight=0;finaleAt=-1;releaseTension();return;
+    }
+    if(dt<32||power===finaleWeight)return;
+    finaleAt=time;
+    const delta=power-finaleWeight;
+    finaleWeight+=Math.sign(delta)*Math.min(Math.abs(delta),dt/(delta>0?650:890));
+    if(!accenting()&&!phaseFrame){releaseTension();return}
+    if(!tension&&finaleWeight>0)ensureTension(wanted);
+    if(tension?.id==null)return;
+    const tempo=1+.06*Math.floor(finaleWeight*3.999);
+    if((tension.tempo??1)!==tempo){
+      tension.tempo=tempo;tension.howl.rate(tempo,tension.id);
+    }
+    tensionGain();
+  }
   function tensionGain(){
     if(tension?.id==null)return;
     const focus=globalThis.CoriumDirection?.frame(phaseMatch);
     // Let the low pulse build before a collision, clear the impact transient,
     // and bring it back under the decay. Never bypass music volume or ducking.
     const pressure=focus?(.77+.65*focus.heat+.19*focus.incoming)*(1-.62*(focus.decay??focus.peak))*(.53+.47*(focus.release??1)):1;
-    tension.howl.volume(Math.min(1,.30*level()*duckWeight*intensity*pressure),tension.id);
+    tension.howl.volume(Math.min(1,level()*duckWeight*(.30*intensity*pressure+finaleWeight*(.32-.15*intensity))),tension.id);
   }
   let lastPressure=-Infinity;
   function followAction(scene,time){
@@ -864,11 +915,11 @@ const FieldMusic=(()=>{
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return 'data:audio/wav;base64,'+btoa(binary);
   }
   function ensureTension(scene){
-    if(!awake||!authorized||!enabled||phase!=='action'||audioUnavailable()||tensionFailure===scene)return;
+    if(!awake||!authorized||!enabled||!accenting()||audioUnavailable()||tensionFailure===scene)return;
     if(tension?.scene!==scene){
       releaseTension();const row={scene,id:null,pending:false,howl:null};tension=row;
       const failed=()=>{if(tension===row){tensionFailure=scene;releaseTension()}};
-      try{row.howl=new Howl({src:[tensionSource(scene)],format:['wav'],loop:true,volume:0,pool:1,preload:true,onload:()=>{if(tension===row)ensureTension(scene)},onplay:id=>{if(tension!==row)return;row.id=id;row.pending=false;if(!awake||!enabled||phase!=='action'){row.howl.pause(id);return}FieldSound.routeMusic(row.howl,id);tensionGain()},onloaderror:failed,onplayerror:failed})}catch{failed();return}
+      try{row.howl=new Howl({src:[tensionSource(scene)],format:['wav'],loop:true,volume:0,pool:1,preload:true,onload:()=>{if(tension===row)ensureTension(scene)},onplay:id=>{if(tension!==row)return;row.id=id;row.pending=false;if(!awake||!enabled||!accenting()){row.howl.pause(id);return}FieldSound.routeMusic(row.howl,id);tensionGain()},onloaderror:failed,onplayerror:failed})}catch{failed();return}
     }
     const row=tension;if(!row?.howl||row.pending||row.howl.state()!=='loaded'||row.id!=null&&row.howl.playing(row.id))return;
     row.pending=true;row.id=row.id==null?row.howl.play():row.howl.play(row.id);tensionGain();
@@ -878,8 +929,8 @@ const FieldMusic=(()=>{
     if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;
     const from=phaseWeight,to=mode==='command'?.86:1,fromIntensity=intensity,toIntensity=mode==='action'?1:0,start=performance.now();
     FieldSound.musicPhase(mode);
-    const animate=at=>{const t=Math.min(1,Math.max(0,(at-start)/(mode==='action'?440:520)));phaseWeight=from+(to-from)*t;intensity=fromIntensity+(toIntensity-fromIntensity)*t;refreshLevels();if(t<1&&awake)phaseFrame=requestAnimationFrame(animate);else{phaseFrame=0;if(!toIntensity)releaseTension()}};
-    if(awake)animate(start);else{phaseWeight=to;intensity=toIntensity;if(!toIntensity)releaseTension()}
+    const animate=at=>{const t=Math.min(1,Math.max(0,(at-start)/(mode==='action'?440:520)));phaseWeight=from+(to-from)*t;intensity=fromIntensity+(toIntensity-fromIntensity)*t;refreshLevels();if(t<1&&awake)phaseFrame=requestAnimationFrame(animate);else{phaseFrame=0;if(!toIntensity&&!accenting())releaseTension()}};
+    if(awake)animate(start);else{phaseWeight=to;intensity=toIntensity;if(!toIntensity&&!accenting())releaseTension()}
   }
   function release(slot){
     const index=slots.indexOf(slot);if(index>=0)slots.splice(index,1);
@@ -959,7 +1010,7 @@ const FieldMusic=(()=>{
     });
   }
   function suspend(){
-    awake=false;cancelFade();
+    finaleWeight=0;finaleAt=-1;awake=false;cancelFade();
     if(phaseFrame)cancelAnimationFrame(phaseFrame);phaseFrame=0;phaseWeight=phase==='command'?.86:1;intensity=phase==='action'?1:0;releaseTension();
     if(duckFrame)cancelAnimationFrame(duckFrame);duckFrame=0;duckUntil=0;duckWeight=1;duckFrom=1;
     for(const slot of slots){if(slot.id!=null)slot.howl?.pause(slot.id);slot.pending=false}
@@ -975,6 +1026,9 @@ const FieldMusic=(()=>{
     const next=inMatch?sectorFor(match?.stageId??stage).music:'first-light',mode=match?.phase||null;
     const transition=!wasBlocked&&phaseMatch===match&&!!match&&['command','action'].includes(phase)&&['command','action'].includes(mode)&&phase!==mode;
     const changed=mode!==phase;
+    if(match!==phaseMatch||match?.winner!=null){
+      finaleWeight=0;finaleAt=-1;releaseTension();FieldSound.stopAlarms();
+    }
     wasBlocked=false;phaseMatch=match;phase=mode;
     if(changed||next!==wanted)tensionFailure=null;
     if(transition&&typeof PhaseCue==='undefined')FieldSound.play(mode==='action'?'phaseUp':'phaseDown');
@@ -1008,7 +1062,7 @@ const FieldMusic=(()=>{
     update();
   }
   function status(){return {engine:'howler',enabled,wanted,phase,awake,authorized,duckWeight,phaseWeight,intensity,tension:tension?{scene:tension.scene,playing:tension.id!=null&&tension.howl.playing(tension.id)}:null,tracks:slots.map(s=>({scene:s.scene,weight:s.weight,playing:!!s.howl&&s.id!=null&&s.howl.playing(s.id),loaded:s.howl?.state()||'unloaded',eq:!!s.eq}))}}
-  return {get enabled(){return enabled},setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,followAction,status};
+  return {get enabled(){return enabled},scoreFinale,setEnabled,toggle(){setEnabled(!enabled,true)},update,suspend,interrupt,duck,refreshLevels,recover,followAction,status};
 })();
 document.addEventListener('DOMContentLoaded',()=>{FieldSound.prepare();FieldMusic.update()},{once:true});
 function stopAudioForLifecycle(){FieldSound.silence();FieldMusic.interrupt()}
@@ -1054,3 +1108,48 @@ document.addEventListener('click',event=>{
   if(button.matches('#readyBtn,#autoFill,[data-formation],#nextToken'))return uiSound('confirm');
   uiSound('select');
 },true);
+
+;(function installFinaleSound(){
+  const history=new WeakMap();
+  function cargoArrived(scene){
+    if(!['ore-goal','simultaneous-equal-goal'].includes(scene.endReason))return false;
+    const winner=scene.winner,at=scene.elapsed;
+    if(!Number.isFinite(at))return false;
+    if(scene.troops?.some(t=>t.unloadedAt===at&&(winner===2||t.side===winner)))return true;
+    return scene.deliveryCues?.some(d=>d.at===at&&d.amount>0&&(winner===2||
+      (d.side!=null?d.side===winner:typeof isBaseCell==='function'&&isBaseCell(winner,d))));
+  }
+  function update(scene,pressure=0){
+    if(!scene||globalThis.CORIUM_SKILL_PREVIEW||!scene.carrierHP)return;
+    let row=history.get(scene);
+    if(!row){row={tier:0,alarmAt:0,ended:false};history.set(scene,row)}
+    if(row.ended||scene.pause)return;
+    const over=scene.winner!=null;
+    if(over)row.ended=true;
+    if(audioUnavailable()||!globalThis.Howler||Howler.noAudio||
+      Howler.ctx?.state==='interrupted'||typeof globalThis.Howl!=='function')return;
+    if(over){
+      FieldMusic.scoreFinale(scene,0);
+      FieldSound.stopAlarms();
+      if(cargoArrived(scene))FieldSound.play('finale/land');
+      return;
+    }
+    const now=performance.now(),side=scene.viewSide===1?1:0;
+    const hp=scene.carrierHP[side]/scene.carrierMaxHP;
+    const low=Math.min(...scene.carrierHP)/scene.carrierMaxHP;
+    const ore=Number.isFinite(pressure)?Math.max(0,Math.min(pressure,1)):0;
+    FieldMusic.scoreFinale(scene,Math.max(ore,low<=.10?1:low<=.25?.68:low<=.50?.26:0));
+    // Only a friendly hull has a warning siren. Enemy distress still raises
+    // the music, including when the local player is in the second seat.
+    const tier=hp<=0?0:hp<=.10?3:hp<=.25?2:hp<=.50?1:0;
+    if(tier===1&&!row.tier)FieldSound.play('finale/strain');
+    if(tier>=2&&(tier>row.tier||now>=row.alarmAt)){
+      if(now>=(row.lastHorn??-Infinity)+1500){
+        FieldSound.play('finale/horn');row.lastHorn=now;
+      }
+      row.alarmAt=now+(tier===3?8500:16000);
+    }
+    row.tier=tier;
+  }
+  globalThis.CoriumFinaleSound=Object.freeze({update});
+})();

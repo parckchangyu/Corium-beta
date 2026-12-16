@@ -1,5 +1,5 @@
-import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {heavyLoad} from './crew-motion.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
+import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {heavyLoad} from './crew-motion.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
 // World-space follow-through. No timers, hits, RNG, audio or mutations of
 // simulation objects. Both the skill theatre and the board use this pass.
 const {sin,cos,PI}=Math;
@@ -294,7 +294,7 @@ function handling(row,u,base,t,key,paint,put,detail,cues){
      tone(put,palette[key][0],j,.086*lift);
    }
    if(detail)range(3,a=>put('alloyChip',ring(anchor,a,.19*(1-f),.044),.035*lift,f*6,a));
- }else if(!u.carry&&drop>=0&&drop<.52){
+ }else if(!u.carry&&drop>=0&&drop<.52&&!paint.finalDrop?.(u)){
    // The two crews can reuse a lane on the same tick. Match the berth too.
    // Once released, ore stays on its own path as the worker turns away.
    const cue=cues?.find(c=>c.at===u.unloadedAt&&c.lane===u.lane&&

@@ -788,7 +788,8 @@ const TerritosWorld = (() => {
     const gate=showcase && $('authGate');
     const atLogin=Boolean(gate && !gate.classList.contains('hidden'));
     const own=showcase?(atLogin?'union':prefFaction):scene.teams[0], enemy=showcase?(atLogin?'black_comet':campaignFaction(number)):scene.teams[1];
-    const current=showcase?tableau(number,own,enemy):scene, terrain=envFor(w,h,current,number,showcase,cam,time), s=terrain.scale;
+    const current=showcase?tableau(number,own,enemy):scene, projectFinale=view=>envFor(w,h,current,number,showcase,view,time), base=projectFinale(cam),
+      terrain=base.sequence?.kind==="result"?BattleFinale.focus(base,w,h,current,cam,projectFinale,pose):base, s=terrain.scale;
     const e=tacticalView(terrain);
     e.plannedMoves=plannedMoveVisuals(current,showcase);
     commandVisualReport={moveLines:[],attackLines:[],guardCells:[],destinationTileFills:0,attackTileFills:0,rangeMode:!showcase&&selection?.live&&selection.side===0?selection.mode||(current.phase==='command'&&selection.order?.kind==='guard'?'guard':null):null};

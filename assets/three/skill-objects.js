@@ -1,13 +1,13 @@
-export {crewTraffic} from './crew-motion.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {finishField} from './field-finish.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-export {returnPath} from './field-finish.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {drawImpacts} from './impact-art.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {fitting} from './armament.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {stageArrivals} from './deployment.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-export {flight} from './deployment.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
-import {sculpture,surface} from './skill-sculptures.js?rev=d0c4df713cc8a258e5ce6941c92d803968c639f5';
+export {crewTraffic} from './crew-motion.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {finishField} from './field-finish.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+export {returnPath} from './field-finish.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {drawImpacts} from './impact-art.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {fitting} from './armament.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {stageArrivals} from './deployment.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+export {flight} from './deployment.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
+import {sculpture,surface} from './skill-sculptures.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
