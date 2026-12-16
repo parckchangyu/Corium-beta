@@ -17,10 +17,11 @@ function mineWorkTiles(mines,stageId){`,
 function mineWorkTiles(mines,stageId,openingSite=0){`);
   replace(`  return mines.map(([x,y],i)=>{
     const dirs=i===0?(pattern[0]==='H'?'WE':'NS'):pattern[i];`,
-    `  // In the central contest missions the two faces run across the
-  // opening axis. Either pair of docks has a 3–4 step approach.
+    `  // Run the work tiles across the opening axis in the central contests
+  // and in Grove 2 and Basin 2, where the former second route was 6–8 steps.
   const mission=missionNumber(stageId);
-  const center=mission===3||mission===4?(openingSite%2?'NS':'WE'):(pattern[0]==='H'?'WE':'NS');
+  const cross=mission===3||mission===4||stageId===12||stageId===17;
+  const center=cross?(openingSite%2?'NS':'WE'):(pattern[0]==='H'?'WE':'NS');
   return mines.map(([x,y],i)=>{
     const dirs=i===0?center:
       openingSite%2?(x<4?'W':'E'):(y<4?'N':'S');`);
@@ -50,8 +51,10 @@ function mineWorkTiles(mines,stageId,openingSite=0){`);
   // a work tile or forces a long detour in the grove and basin.
   const season='territos/v17/season.js';
   source=await read(season);
+  replace('[[2,3],[4,2],[4,5],[5,4],[1,5]]','[[2,2],[4,1],[4,5],[5,4],[1,4]]');
   replace('[[1,2],[1,3],[2,5],[5,2],[6,4],[6,5]]','[[1,2],[1,3],[2,5],[5,1],[6,4],[6,5]]');
   replace('[[2,4],[5,3]]','[[2,5],[5,2]]');
+  replace('[[1,2],[2,3],[3,5],[4,3],[5,5],[6,5]]','[[1,2],[1,3],[2,5],[4,2],[5,5],[6,5]]');
   replace('[[3,2],[2,4],[3,5],[5,3],[6,2]]','[[3,2],[2,5],[4,5],[6,3],[6,2]]');
   replace('[[1,2],[2,2],[2,4],[4,1],[4,5],[5,6],[6,3]]','[[1,2],[2,2],[2,4],[4,1],[4,6],[5,6],[6,3]]');
   await write(season,source);

@@ -67,3 +67,79 @@ test('BETA carrier planning pauses during settlement or pause, then accepts only
   r("tapBerth(1);tapBerth(3)");
   assert.ok(r("state.events.length===1&&state.events[0].site===3&&$('toast').textContent==='부두 D 이동 예약'"));
 });
+
+test('queued skills see past their caster’s vacated tile but not a different elite, terrain or a blocked landing',()=>{
+  const r=fixture();
+  r(`const actor=makeCaptain('U04',0,3,5),victim=makeCaptain('A02',1,3,4);
+    state.captains=[actor,victim];
+    const aim=()=>FieldAbilities.orderSkill(0,actor,victim,'C05');
+    const reset=()=>cancelCommand(actor,'skill/C05');`);
+  assert.ok(r("planMove(actor,{x:3,y:6})&&planAttack(actor,victim,victim)&&aim()"));
+  r("reset();cancelCommand(actor,'attack');actor.x=4;actor.y=6;cancelCommand(actor,'move');planMove(actor,{x:3,y:6})");
+  for(const side of [0,1]){
+    r(`state.captains.push(makeCaptain('U02',${side},3,5))`);
+    assert.ok(r("!aim()&&!planAttack(actor,victim,victim)"));
+    r('state.captains.pop()');
+  }
+  r('state.wallCells.add(cellKey({x:3,y:5}))');
+  assert.ok(r('!aim()'));
+  r("state.wallCells.clear();state.troops=[{side:1,hp:35,x:3,y:5}]");
+  assert.ok(r('aim()'));
+  r(`const runner=makeCaptain('U06',0,3,5);
+    state.captains=[runner];const dash=()=>FieldAbilities.orderSkill(0,runner,{x:3,y:4},'C03')`);
+  assert.ok(r('planMove(runner,{x:3,y:6})&&!dash()'));
+  r('state.troops=[]');
+  assert.ok(r("dash()&&runner.commands.join()==='move,skill/C03'"));
+  r('phaseAction();for(let i=0;i<30&&state.phase==="action";i++)tick(.05)');
+  assert.ok(r('runner.x===3&&runner.y===4&&state.skillMetrics.C03.casts===1'));
+});
+
+test('changing berth removes only newly locked orders and reports each affected name and action',()=>{
+  const r=fixture();
+  r(`const shooter=makeCaptain('U04',0,7,3),guard=makeCaptain('U01',0,7,2),binder=makeCaptain('U08',0,7,4),
+      foe=makeCaptain('A02',1,6,3);
+    state.captains=[shooter,guard,binder,foe];
+    const bind=()=>FieldAbilities.orderSkill(0,binder,foe,'C05');
+    const attack=()=>planAttack(shooter,foe,foe);`);
+  assert.ok(r('attack()&&planGuard(guard)&&bind()&&planGuard(foe)'));
+  r('tapBerth(1)');
+  const notice=r("$('toast').textContent");
+  for(const label of ['부두 B','예약 취소','공격','경계','속박',r('shooter.name'),r('guard.name'),r('binder.name')])assert.ok(notice.includes(label),notice);
+  assert.ok(r(`!shooter.order&&!guard.order&&!binder.skillTargets['skill/C05']&&
+    ![shooter,guard,binder].some(hasFieldOrder)&&foe.order.kind==='guard'`));
+  assert.ok(r("!attack()&&!planGuard(guard)&&!bind()&&FieldAbilities.status(binder,'C05',true).name==='BASE LOCKED'"));
+  assert.ok(r('!attackPreview(shooter).cells.length&&!guardPreview(guard).length&&!berthProtection(shooter)'));
+  r('tapBerth(3)');
+  assert.ok(r('attack()&&planGuard(guard)&&bind()'));
+});
+
+test('the berth check applies to the order slot, not the starting cell or the last move',()=>{
+  const r=fixture();
+  r(`const exiting=makeCaptain('U04',0,7,3),entering=makeCaptain('U08',0,6,2),foe=makeCaptain('A02',1,5,3);
+    state.captains=[exiting,entering,foe];`);
+  assert.ok(r(`planMove(exiting,{x:6,y:3})&&planAttack(exiting,foe,foe)&&FieldAbilities.orderSkill(0,exiting,foe,'C05')`));
+  assert.ok(r("planMove(entering,{x:7,y:2})&&FieldAbilities.orderSkill(0,entering,foe,'C05')"));
+  r('tapBerth(1)');
+  assert.ok(r(`exiting.commands.join()==='move,attack,skill/C05'&&entering.commands.join()==='move'`));
+  assert.ok(r("!$('toast').textContent.includes(exiting.name)"));
+  assert.equal(r("cancelCommand(exiting,'move').join()"),'attack,skill/C05');
+  assert.ok(r('!hasFieldOrder(exiting)&&canQueueWithdraw(entering)'));
+  r(`const old=makeCaptain('U04',0,3,7);state.captains=[old,foe];foe.x=3;foe.y=6;`);
+  assert.ok(r('berthProtection(old)&&planAttack(old,foe,foe)'));
+  r("phaseAction();tick(.05)");
+  assert.ok(r('old.shotsFired>0&&foe.curhp<foe.hp'));
+});
+
+test('a future berth cannot be walled off or used as the source of an evacuation',()=>{
+  const r=fixture();
+  r(`const builder=makeCaptain('A01',0,6,3),medic=makeCaptain('U17',0,6,4),ally=makeCaptain('U01',0,7,4);
+    state.captains=[builder,medic,ally];
+    const wall=()=>FieldAbilities.orderSkill(0,builder,{x:7,y:3},'FA02');
+    const rescue=()=>FieldAbilities.orderSkill(0,medic,ally,'SU02');`);
+  assert.ok(r('wall()&&rescue()'));
+  r('tapBerth(1)');
+  assert.ok(r('!hasFieldOrder(builder)&&!hasFieldOrder(medic)&&!wall()&&!rescue()'));
+  assert.match(r("$('toast').textContent"),/뿌리 장벽.*긴급 후송.*예약 취소/);
+  r('tapBerth(3)');
+  assert.ok(r('wall()&&rescue()'));
+});

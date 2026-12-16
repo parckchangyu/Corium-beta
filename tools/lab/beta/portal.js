@@ -11,7 +11,7 @@
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
-  let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false;
+  let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false,refreshing=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
     agreement:'AI 학습 동의가 필요합니다',
@@ -235,26 +235,69 @@
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
   }
-  async function sync(){
+  function currentAccount(owner,session){
+    return user===owner&&auth?.session===session&&activeProfile===':beta:'+owner.id&&stored()?.session===session;
+  }
+  async function flush(owner,session){
+    const name=activeProfile;
+    while(cloudReady&&!conflict&&currentAccount(owner,session)){
+      // Include every local commit, including rewards arriving during a save.
+      if(profileWrites.has(name)){await waitForProfileWrites(name);continue}
+      const data=portable(profileDb[name].data),serial=JSON.stringify(data);
+      if(serial===lastSave)return;
+      const rev=owner.revision,key=saveKey();
+      localStorage.setItem(key,JSON.stringify({data,rev}));
+      const result=await call('save',{account:owner.id,revision:rev,progress:data},document.visibilityState==='hidden'&&serial.length<15000);
+      if(!currentAccount(owner,session))return;
+      owner.revision=result.revision;lastSave=serial;retryAt=0;
+      const latest=portable(profileDb[name].data);
+      if(JSON.stringify(latest)===serial)localStorage.removeItem(key);
+      else localStorage.setItem(key,JSON.stringify({data:latest,rev:owner.revision}));
+    }
+  }
+  function sync(){
     if(!cloudReady||!user||conflict||activeProfile!==':beta:'+user.id)return;
-    if(syncing){await syncing;if(retryAt||conflict)return;return sync()}
-    const data=portable(profileDb[activeProfile].data);
-    const serial=JSON.stringify(data);if(serial===lastSave)return;
-    const rev=user.revision;
-    localStorage.setItem(saveKey(),JSON.stringify({data,rev}));
-    syncing=(async()=>{
-      try{
-        const result=await call('save',{account:user.id,revision:rev,progress:data},document.visibilityState==='hidden'&&serial.length<15000);
-        user.revision=result.revision;lastSave=serial;retryAt=0;
-        const latest=portable(profileDb[activeProfile].data);
-        if(JSON.stringify(latest)===serial)localStorage.removeItem(saveKey());
-        else localStorage.setItem(saveKey(),JSON.stringify({data:latest,rev:user.revision}));
-      }catch(e){
-        if(e.status===409){conflict=true;toast('다른 기기에서 저장했습니다\n계정에서 기록을 확인하세요')}
-        else retryAt=Date.now()+8000;
-      }finally{header();syncing=null}
-    })();
-    return syncing;
+    const owner=user,session=auth.session;
+    if(syncing?.owner===owner&&syncing.session===session)return syncing.done;
+    const batch=syncing={owner,session};
+    batch.done=flush(owner,session).catch(e=>{
+      if(!currentAccount(owner,session))return;
+      if(e.status===409){retryAt=0;conflict=true;toast('다른 기기에서 저장했습니다\n계정에서 기록을 확인하세요')}
+      else if(e.status===413){
+        // The local draft remains available. Retrying the same oversized
+        // upload on every timer tick cannot help. Manual sync can retry.
+        if(retryAt!==Infinity)toast('서버 저장 용량을 초과했어요\n진행 기록은 이 기기에 남아 있어요');
+        retryAt=Infinity;
+      }else retryAt=Date.now()+8000;
+    }).finally(()=>{
+      if(syncing===batch){syncing=null;header()}
+    });
+    return batch.done;
+  }
+  async function syncAccount(){
+    if(refreshing||closing||changing||!user||!cloudReady)return;
+    const owner=user,session=auth.session,name=activeProfile,button=$('syncAccount');
+    refreshing=button.disabled=true;
+    notice('진행 기록을 동기화하고 있어요');
+    try{
+      while(currentAccount(owner,session)){
+        await waitForProfileWrites(name);
+        if(!currentAccount(owner,session))return;
+        await sync();
+        if(!currentAccount(owner,session))return;
+        if(retryAt)throw Error(retryAt===Infinity?'large':'sync');
+        const revision=owner.revision,account=await call('account');
+        if(!currentAccount(owner,session)||account.id!==owner.id)return;
+        // The dialog may have been dismissed while the server was responding.
+        // Do not install a snapshot predating a new local edit or upload.
+        if(profileWrites.has(name)||syncing||revision!==owner.revision)continue;
+        if(conflict)checkpoint();
+        else if(JSON.stringify(portable(profileDb[name].data))!==lastSave)continue;
+        await loadAccount(account);
+        return;
+      }
+    }catch(e){notice(errorText(e))}
+    finally{refreshing=button.disabled=false}
   }
   // Persist a local recovery draft even if the tab closes during a write.
   function checkpoint(){
@@ -273,22 +316,28 @@
     <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
     if(transfer)$('syncAccount').parentElement.append(transfer);
-    $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
-    $('syncAccount').onclick=async()=>{try{await sync();if(retryAt)throw Error();await loadAccount()}catch(e){notice(errorText(e))}};
+    $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':
+      retryAt===Infinity?'서버 저장 용량 초과 · 이 기기에만 저장됨':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
+    $('syncAccount').onclick=syncAccount;
     $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
         notice('전투 기록 삭제 완료')}catch(e){notice(errorText(e))}};
     $('stopSession').onclick=logout;
   }
   async function logout(){
-    if(closing)return;
+    if(closing||refreshing||changing)return;
+    closing=true;
     if(cloudReady){
+      const owner=user,session=auth.session;
+      await waitForProfileWrites(activeProfile);
+      if(!currentAccount(owner,session)){closing=false;return}
       await sync();
+      if(!currentAccount(owner,session)){closing=false;return}
       if(conflict||retryAt){
+        closing=false;
         accountView();notice('먼저 동기화를 확인하세요');return;
       }
     }
-    closing=true;
     await lockLab();
     // Remove this browser's session even if the network is offline.
     const token=auth?.access;
@@ -349,7 +398,7 @@
     if(!$('main').classList.contains('hide'))renderMenu();
   }
   document.addEventListener('beta-master',async e=>{
-    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing)return;
+    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing||refreshing)return;
     const button=$('masterBtn'),input=$('practiceCode');
     const note=$('practiceNote');
     changing=button.disabled=true;
@@ -360,10 +409,17 @@
         await done;
       }else{
         if(!/^\d{4}$/.test(input?.value||''))throw Error('locked');
+        const owner=user,session=auth.session,pin=input.value;
         note.textContent='확인 중…';
-        const {key}=await call('open',{pin:input.value});
+        // A pending change may still roll back to the original captain.
+        // Wait before snapshotting the normal squad, including after a redraw.
+        await waitForProfileWrites(activeProfile);
+        if(!currentAccount(owner,session)||menu!=='settings')return;
+        const {key}=await call('open',{pin});
         if(!key)throw Error('denied');
-        if(closing||!e.target.isConnected||activeProfile!==':beta:'+user.id){
+        await waitForProfileWrites(activeProfile);
+        if(!currentAccount(owner,session))return;
+        if(closing||menu!=='settings'){
           await call('close',{key});return;
         }
         localStorage.removeItem(lockFlag());setMaster(key);

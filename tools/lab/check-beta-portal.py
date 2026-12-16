@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 import json, os, re, sys, uuid
 
 root,out=map(Path,sys.argv[1:3])
+pending_only='--pending-save' in sys.argv[3:]
 out.mkdir(exist_ok=True,parents=True)
 assert sorted(f.name for f in root.glob("corium-*.mp4"))==["corium-intro.mp4"]
 assert "bindScenery" not in (root/"beta-portal.js").read_text()
@@ -115,7 +116,50 @@ def unlock(p):
     p.evaluate("showMenu('settings')")
     p.locator('#practiceCode').fill(pin);p.locator('#masterBtn').click()
 def screen(p,s):
-    p.screenshot(path=out/(s+'.png'))
+    if not pending_only:
+        p.screenshot(path=out/(s+'.png'))
+def pending_reward_sync(p):
+    # Hold the same IndexedDB store that settles a battle. A manual refresh
+    # must not re-install the pre-victory cloud record over the pending write.
+    p.set_viewport_size({'width':667,'height':308})
+    p.locator('.accountLink').tap()
+    p.evaluate("""async()=>{
+      const db=await new Promise((resolve,reject)=>{
+        const req=indexedDB.open(PROFILE_DB+'-lock',1);
+        req.onsuccess=()=>resolve(req.result);
+        req.onerror=()=>reject(req.error);
+      });
+      const tx=db.transaction('mutex','readwrite'),store=tx.objectStore('mutex');
+      tx.oncomplete=()=>db.close();
+      const hold=()=>{if(!window.releaseWrite)store.get(activeProfile).onsuccess=hold};
+      hold();
+      const attempt={id:receiptId(),profile:activeProfile,epoch:profileData.rewardBook.epoch,
+        mode:'campaign',faction:'union',seasonId:'s1',stageId:1,version:CampaignRewards.version};
+      const match={attempt,commanders:[{id:'U01',deployed:true}],winner:0,round:6,
+        carrierHP:[800,800],corium:[CFG.goal,0]};
+      window.paid=settleMatch(match).then(()=>!!match.receipt);
+    }""")
+    try:
+        assert p.evaluate("Object.keys(JSON.parse(sessionStorage.getItem(pendingKey()))).length===1")
+        p.locator('#syncAccount').tap()
+        assert p.locator('#syncAccount').is_disabled()
+    finally:
+        p.evaluate('window.releaseWrite=true')
+    assert p.evaluate('window.paid')
+    p.locator('#syncAccount').wait_for(state='detached')
+    p.reload(wait_until='domcontentloaded')
+    p.locator('.accountLink').wait_for()
+    assert p.evaluate("""()=>{
+      const check=d=>d.credits===380&&d.rewardBook.xp===60&&d.rewardBook.first['s1/union/1']&&
+        EliteGrowth.status(d,'U01').fragments===1&&Object.keys(d.rewardBook.attempts).length===1;
+      return check(profileData)&&check(profileDb[activeProfile].data)&&
+        Object.keys(JSON.parse(sessionStorage.getItem(pendingKey())||'{}')).length===0;
+    }""")
+    saved=accounts['pilot']['progress']
+    assert saved['credits']==380 and saved['rewardBook']['xp']==60
+    assert saved['rewardBook']['first']['s1/union/1'] and saved['growth']['U01']['fragments']==1
+    assert not errors,errors
+    print('PASS: first clear, gold, XP and captain fragment survive concurrent sync and reload')
 def headquarters(p):
     names=['작전 선택','전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
     assert p.locator('#homeStart').inner_text().strip()==names[0]
@@ -181,6 +225,11 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     p=device();screen(p,'login');login(p,'pilot','signup')
     p.wait_for_timeout(1100)
+    if pending_only:
+        pending_reward_sync(p)
+        browser.close()
+        srv.shutdown()
+        sys.exit(0)
     p.evaluate('async()=>{stage=6;await storeProfile()}')
     p.wait_for_timeout(2200)
     assert accounts['pilot']['progress']['stage']==6

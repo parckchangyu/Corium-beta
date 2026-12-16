@@ -17,7 +17,7 @@ test('Every skill has its own glyph, including the four captain orders',()=>{
   assert.equal(crate.readUInt32LE(4)+8,crate.length);
 });
 
-test('BETA supply keeps starters and owned elites, gates unearned story rewards and credits each duplicate once',async()=>{
+async function supplyFixture(){
   const built=new Map();
   await integrate(p=>read('dist/'+p),(p,s)=>built.set(p,s),p=>read('tools/lab/beta/'+p));
   const src=built.get('territos/commander.js');
@@ -31,6 +31,11 @@ test('BETA supply keeps starters and owned elites, gates unearned story rewards 
     built.get('territos/v17/rewards.js')+part('const EliteGrowth=', 'function missionLog')+
     part('const Supply=','let supplyPending')+part('function drawPack','async function packOffer')+
     ';({Supply,drawPack,EliteGrowth,cleanExpedition,CampaignRewards,SeasonRoutes})',ctx);
+  return {api,ctx,units};
+}
+
+test('BETA supply keeps starters and owned elites, gates unearned story rewards and credits each duplicate once',async()=>{
+  const {api,ctx,units}=await supplyFixture();
   const {Supply,drawPack,EliteGrowth:g,CampaignRewards:rules}=api;
   const data=rules.normalize({faction:'union',stage:1,credits:1200,journal:{},growth:{}});
   const [mixed,...teams]=Supply.pools(data);
@@ -91,6 +96,64 @@ test('BETA supply keeps starters and owned elites, gates unearned story rewards 
   const repeat=drawPack(data,{units:[ctx.unitById(boss)],unitCost:80},1);
   assert.equal(repeat[0].fragments,10);
   assert.equal(g.status(data,boss).fragments,10);
+});
+
+test('compact receipts migrate earlier saves and replay every reward scope without a second payout',async()=>{
+  const {api:{CampaignRewards:r,SeasonRoutes:routes}}=await supplyFixture();
+  const d=r.normalize({faction:'union',stage:1,journal:{}});
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const attempts=[],receipts=[];
+  function grant(opts){
+    const a={id:'old-'+attempts.length,seasonId:'s1',epoch:d.rewardBook.epoch,version:r.version,
+      stageId:1,faction:'union',mode:'campaign',captain:'U01',round:8,result:'win',...opts};
+    const receipt=r.settle(d,a);
+    assert.ok(receipt);
+    attempts.push(a);receipts.push(plain(receipt));
+    // Recreate the v1.448 full object shape before normalizing the profile.
+    d.rewardBook.attempts[a.id]=plain(receipt);
+  }
+  for(const [faction,{start}] of Object.entries(routes)){
+    const captain=start[0];
+    for(let stageId=1;stageId<=5;stageId++)grant({stageId,faction,captain});
+    for(const mode of ['campaign','arena']){
+      for(const result of ['win','draw','loss'])grant({mode,result,faction,captain});
+      grant({mode,faction,captain,fragmentsOnly:true,stageId:20});
+    }
+  }
+  grant({captain:null});
+  const old=plain(d),migrated=r.normalize(old);
+  const saved=r.normalize(plain(migrated));
+  const before=JSON.stringify(saved);
+  assert.equal(Object.keys(saved.rewardBook.attempts).length,attempts.length);
+  for(const [i,a] of attempts.entries()){
+    const row=saved.rewardBook.attempts[a.id];
+    assert.equal(row.stageId,a.stageId);
+    if(receipts[i].first)assert.deepEqual(plain(row),receipts[i]);
+    assert.deepEqual(plain(r.settle(saved,{...a,result:'win',captain:null})),receipts[i]);
+  }
+  assert.equal(JSON.stringify(saved),before);
+  assert.equal(saved.credits,d.credits);assert.equal(saved.rewardBook.xp,d.rewardBook.xp);
+  assert.deepEqual(plain(saved.growth),plain(d.growth));
+});
+
+test('15,000 UUID receipts fit both the sync request and JSONB limits without dropping old attempts',async()=>{
+  const {api:{CampaignRewards:r}}=await supplyFixture();
+  const d=r.normalize({faction:'black_comet',stage:1,journal:{}});
+  const a={seasonId:'s1',epoch:d.rewardBook.epoch,version:r.version,stageId:20,
+    faction:'black_comet',mode:'arena',captain:'B01',round:8,result:'win'};
+  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+  const first=r.settle(d,{...a,id:id(0)});
+  for(let i=1;i<15000;i++)r.settle(d,{...a,id:id(i)});
+  const payload=JSON.stringify({op:'save',revision:1,progress:d});
+  assert.ok(Buffer.byteLength(payload)<1500000);
+  // PostgreSQL jsonb::text inserts spaces after separators.
+  assert.ok(Buffer.byteLength(JSON.stringify(d).replace(/[:,]/g,'$& '))<1600000);
+  const saved=r.normalize(JSON.parse(payload).progress);
+  assert.equal(Object.keys(saved.rewardBook.attempts).length,15000);
+  assert.deepEqual(r.settle(saved,{...a,id:id(0)}),first);
+  assert.equal(saved.growth.B01.fragments,15000);
+  assert.equal(saved.rewardBook.xp,d.rewardBook.xp);
+  assert.equal(saved.credits,d.credits);
 });
 
 test('80 elite progressions, cap bonus, promotion, refunds, stale clicks and account isolation',()=>{
@@ -181,7 +244,8 @@ test('Master supply and deployed captain wins persist only fragments in the acco
     await match();
     assert.ok(state.receipt.fragmentsOnly);
     const replay={...state.attempt,result:'win',captain:'U02'};
-    await payAttempt(replay);
+    const originalReceipt=state.receipt;
+    assert.deepEqual(await payAttempt(replay),originalReceipt);
     assert.equal(count('U02'),1);
     await match({rival:{}});assert.equal(count('U02'),2);
     await match({},1);await match({},2);await match({},0,false);
@@ -198,6 +262,6 @@ test('Master supply and deployed captain wins persist only fragments in the acco
     assert.equal(count('U01'),10);assert.equal(count('U02'),2);assert.equal(count('U03'),75);
     assert.equal(profileData.growth.U03.level,2);
     assert.ok(!EliteGrowth.advance(profileData,unit,2));
-    await payAttempt(replay);assert.equal(count('U02'),2);
+    assert.deepEqual(await payAttempt(replay),originalReceipt);assert.equal(count('U02'),2);
   })()`,ctx);
 });

@@ -230,3 +230,49 @@ test('Failed captain saves restore seats, preset and launch state without revert
   assert.ok(selectSquadCaptain('U06'));loadProfile(activeProfile);
   assert.equal(deck[0],'U06');
 `));
+
+test('Failed preset and faction changes restore the active slot, selection and saved campaign',()=>profileSession(`
+  const write=profileWrite,messages=[];
+  rejectAction=message=>messages.push(message);
+  assert.ok(selectSquadCaptain('U17'));
+  selectPreset(2);assert.ok(selectSquadCaptain('U06'));
+  selectPreset(1);stage=11;savePreset();
+  const original=seats();
+  let resolve;
+  profileWrite=()=>new Promise(done=>{resolve=done});
+  const pending=selectPreset(2);
+  assert.ok(!canLaunch());
+  assert.equal(selectPreset(1,'astra'),false);
+  assert.equal(selectSquadCaptain('U10'),false);
+  assert.equal(deck[0],'U06');
+  resolve(false);assert.equal(await pending,false);
+  assert.equal(seats(),original);assert.equal(profileData.deck[0],'U17');assert.ok(canLaunch());
+  profileWrite=()=>{throw Error('local write unavailable')};
+  assert.equal(changeFaction('astra'),false);
+  assert.equal(seats(),original);assert.equal(messages.length,2);
+  assert.equal(profileData.faction,'union');assert.equal(profileData.activePreset,1);
+  assert.equal(profileData.stage,11);
+  profileWrite=write;
+  loadProfile(activeProfile);assert.equal(seats(),original);
+  selectPreset(2);assert.equal(deck[0],'U06');
+`));
+
+test('Practice activation and subsequent settings writes wait for a failed captain edit to roll back',()=>profileSession(`
+  const write=profileWrite,prior=seats();
+  let resolve;
+  profileWrite=()=>new Promise(done=>{resolve=done});
+  const edit=selectSquadCaptain('U06');
+  profileWrite=write;
+  const entered=waitForProfileWrites(activeProfile).then(()=>setMaster('grant'));
+  sound=false;
+  const settings=storeProfile();
+  await Promise.resolve();assert.ok(!profileData.master);
+  resolve(false);
+  assert.equal(await edit,false);
+  assert.ok(await settings);await entered;
+  assert.ok(profileData.master);assert.equal(deck[0],'U01');
+  setMaster('');
+  assert.equal(seats(),prior);assert.ok(canLaunch());
+  assert.equal(persisted().deck[0],'U01');assert.equal(persisted().sound,false);
+  assert.equal(profileWrites.size,0);
+`));

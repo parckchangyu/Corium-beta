@@ -106,6 +106,7 @@ test('all 20 stages show distinct tactical cues and correctly announce flank tim
     const cue=brief().replace(/<span aria-hidden="true">[^<]*<\/span>/g,'').replace(/<[^>]*>/g,'');
     assert.ok(cue&&!/undefined|합류|단계/.test(cue));
     cues.add(cue);
+    if(n%5===2)assert.match(cue,/7라운드.*중앙/);
     if(n%5===0){
       const {rules,state,plan}=setup(n);
       while(state.round<=50&&rules.forUnit(plan(),0).mode!=='raid')state.round++;
@@ -216,5 +217,43 @@ test('deployment in the berth does not protect exposed routes or stop mission 2 
     const intro=setup(id-1,14);
     intro.state.captains=[{side:0,live:true,docked:true}];
     assert.equal(intro.rules.orders(intro.plan('gather')).mode,'gather');
+  }
+});
+
+test('mission 2 flanks an exposed central crossing only while a convoy is visible',()=>{
+  for(const stage of [2,7,12,17]){
+    const {state,rules,plan}=setup(stage,6);
+    state.mineFaces=[[{x:3,y:3},{x:3,y:5}],[{x:1,y:1}],[{x:6,y:6}]];
+    const guard={side:0,live:true,x:3,y:1};
+    const crew=[3,5].map(y=>({side:0,hp:35,mode:'back',x:3,y}));
+    // Neither queued movement nor a private route selection is observable.
+    Object.defineProperty(guard,'route',{get(){throw Error('read player order')}});
+    Object.defineProperty(state.mineSelection,0,{get(){throw Error('read player assignment')}});
+    state.captains=[guard];
+    state.troops=crew;
+    const order=(mode='gather')=>rules.orders(plan(mode));
+    assert.equal(order().mode,'gather');
+    state.round=7;
+    assert.equal(order().mode,'raid');
+    assert.equal(order().profile.escorts,1);
+    for(const mode of ['bank','defend'])assert.equal(order(mode).mode,mode);
+    state.round=11;
+    assert.equal(order().profile.escorts,2);
+    for(const y of [2,6]){
+      guard.y=y;
+      assert.equal(order().mode,'gather','escort on either face screens the crossing');
+      assert.equal(order().profile.escorts,1);
+    }
+    guard.y=1;
+    for(const change of [{side:1},{hp:0},{docked:true},{x:1,y:1}]){
+      state.troops=[crew[0],{...crew[1],...change}];
+      assert.equal(order().mode,'gather');
+    }
+    state.troops=crew;
+    state.rival={};
+    assert.equal(order().mode,'gather');
+    delete state.rival;
+    state.duel=true;
+    assert.equal(order().mode,'gather');
   }
 });

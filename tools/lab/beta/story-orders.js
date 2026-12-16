@@ -62,10 +62,15 @@ const StoryOrders=(()=>{
   }
   // Mission 2 teaches escorting. React to a cluster at a public mine,
   // never to a player's assignments, future destinations or queued orders.
-  function scoutConvoy(plan){
+  function scoutConvoy(plan,raidAt){
     if(state.round<3||plan.mode==='bank'||plan.mode==='defend'||plan.mode==='raid')return;
-    const guards=state.captains.filter(u=>u.side===0&&u.live);
+    const guards=state.captains.filter(u=>u.side===0&&u.live&&!inHomeBerth(u));
     const crew=activeTroops(0),visible=crew.filter(t=>!baseImmune(t));
+    // From round seven, an exposed group at the central crossing opens
+    // the way to the carrier. A close escort on either face holds the
+    // crossing; a lone scout elsewhere still screens its own mine.
+    const atCenter=u=>state.mineFaces[0].some(p=>attackDistance(u,p)<=1);
+    if(state.round>=raidAt&&!guards.some(atCenter)&&visible.filter(atCenter).length>=2)plan.flank=true;
     let best=1;
     for(const {i,blocked} of plan.route){
       if(blocked)continue;
@@ -94,13 +99,14 @@ const StoryOrders=(()=>{
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
     }
     contestCenter(plan);
-    if(mission===2)scoutConvoy(plan);
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
       const raidAt=mission===1?10:7;
+      if(mission===2)scoutConvoy(plan,raidAt);
       // The introductory mission still gives credit for any deployment.
-      // In mission 2 only a living elite outside the berth deters the raid.
-      if(state.round>=raidAt&&!state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)))){
+      // In mission 2 isolated defenders can also leave the crossing open.
+      const guarded=state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)));
+      if(state.round>=raidAt&&(plan.flank||!guarded)){
         plan.mode='raid';
         // Allow a second paid sortie four rounds after raids unlock.
         if(state.round>=raidAt+4)plan.profile.escorts=2;

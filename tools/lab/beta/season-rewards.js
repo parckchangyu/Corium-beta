@@ -40,6 +40,36 @@ const CampaignRewards=(()=>{
     return {lv:lv+Math.floor(amount/300),amount:amount%300,cost:300};
   }
   const bonus=n=>n%5===0?120:80;
+  // Keep every attempt ID, even on an old client that only recognises stageId.
+  // First clears and joins are read directly by the journal. Repeat receipts
+  // store the original amounts, not a reference to today's reward schedule.
+  // The team order is part of the save format, independent of roster order.
+  const receiptTeams=['union','black_comet','astra','monarch'];
+  function pack(r){
+    const team=receiptTeams.indexOf(r.faction);
+    if(team<0||r.first||r.members.length||r.total!==r.base+r.extra)return r;
+    const flags=(r.mode==='arena'?1:0)|(r.fragmentsOnly?2:0);
+    return {stageId:r.stageId,r1:[team,flags,r.base,r.extra,r.xp,r.level,r.prior,r.captain||'']};
+  }
+  function validPacked(row){
+    if(!Array.isArray(row)||row.length!==8)return false;
+    const [team,flags,base,extra,xp,level,prior,captain]=row;
+    return Number.isInteger(team)&&factions.includes(receiptTeams[team])&&
+      Number.isInteger(flags)&&flags>=0&&flags<=3&&
+      [base,extra,xp,level,prior].every(n=>xpValue(n)===n)&&
+      (captain===''||policy.has(captain));
+  }
+  function readReceipt(r){
+    if(!Array.isArray(r.r1))return r;
+    const [team,flags,base,extra,xp,level,prior,captain]=r.r1;
+    return {stageId:r.stageId,faction:receiptTeams[team],mode:flags&1?'arena':'campaign',
+      first:false,base,extra,total:base+extra,xp,level,prior,members:[],
+      ...(captain?{captain}:{}),...(flags&2?{fragmentsOnly:true}:{})};
+  }
+  function record(book,id,receipt){
+    book.attempts[id]=pack(receipt);
+    return receipt;
+  }
   function normalize(data){
     const clean=(ids,f)=>[...new Set(Array.isArray(ids)?ids:[])].filter(id=>unitById(id)?.faction===f);
     const faction=factions.includes(data.faction)?data.faction:factions[0];
@@ -62,12 +92,16 @@ const CampaignRewards=(()=>{
     }
     for(const [id,r] of Object.entries(old.attempts||{})){
       if(!/^[a-zA-Z0-9-]{1,100}$/.test(id)||!valid(r?.stageId))continue;
-      b.attempts[id]={stageId:r.stageId,faction:factions.includes(r.faction)?r.faction:faction,
+      if(validPacked(r.r1)){
+        b.attempts[id]={stageId:r.stageId,r1:r.r1.slice()};
+        continue;
+      }
+      record(b,id,{stageId:r.stageId,faction:factions.includes(r.faction)?r.faction:faction,
         first:r.first===true,mode:r.mode==='arena'?'arena':'campaign',base:xpValue(r.base),extra:xpValue(r.extra),
         total:xpValue(r.total),xp:xpValue(r.xp),level:xpValue(r.level),prior:xpValue(r.prior),
         ...(policy.has(r.captain)?{captain:r.captain}:{}),
         ...(r.fragmentsOnly===true?{fragmentsOnly:true}:{}),
-        members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))};
+        members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))});
     }
     for(const f of factions)for(const n of [5,10,15,20]){
       if(!done(data,f,n))continue;
@@ -96,15 +130,15 @@ const CampaignRewards=(()=>{
       !valid(a.stageId)||!factions.includes(a.faction)||!['campaign','arena'].includes(a.mode)||
       !['win','draw','loss'].includes(a.result)||!/^[a-zA-Z0-9-]{1,100}$/.test(a.id))return null;
     const b=d.rewardBook,n=a.stageId,f=a.faction,practice=a.mode==='arena',won=a.result==='win';
-    if(Object.hasOwn(b.attempts,a.id))return b.attempts[a.id];
+    if(Object.hasOwn(b.attempts,a.id))return readReceipt(b.attempts[a.id]);
     // Master battles can use borrowed captains and locked stages. Save only
     // the fragment and its receipt, including on retries after a reload.
     if(a.fragmentsOnly===true){
       const captain=a.captain;
       if(!won||!policy.has(captain)||unitById(captain)?.faction!==f)return null;
       EliteGrowth.credit(d,captain,1);
-      return b.attempts[a.id]={stageId:n,faction:f,mode:a.mode,captain,fragmentsOnly:true,
-        first:false,base:0,extra:0,total:0,xp:0,level:level(b.xp).lv,prior:level(b.xp).lv,members:[]};
+      return record(b,a.id,{stageId:n,faction:f,mode:a.mode,captain,fragmentsOnly:true,
+        first:false,base:0,extra:0,total:0,xp:0,level:level(b.xp).lv,prior:level(b.xp).lv,members:[]});
     }
     if(!practice&&!allowed(d,f,n))return null;
     // Record the winning captain before a story unlock can change the roster.
@@ -132,7 +166,7 @@ const CampaignRewards=(()=>{
       for(const v of records)if(!log.unlocked.includes(v))log.unlocked.push(v);
     }
     d.credits+=base+extra;
-    return b.attempts[a.id]={stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{})};
+    return record(b,a.id,{stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{})});
   }
-  return {version,starters,policy,reward,eventKey,normalize,settle,done,allowed,next,level,bonus,arena,opponent:seasonOpponent};
+  return {version,starters,policy,reward,eventKey,normalize,settle,readReceipt,done,allowed,next,level,bonus,arena,opponent:seasonOpponent};
 })();

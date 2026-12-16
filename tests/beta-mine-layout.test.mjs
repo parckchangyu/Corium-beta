@@ -39,14 +39,16 @@ function inspectOpening(n,site,seed){
   const fixed=JSON.stringify({mines,obstacles});
   const faces=JSON.stringify(mineFaces);
   const [u,v]=mineFaces[0],[x,y]=mines[0];
-  const cross=missionNumber(n)===3||missionNumber(n)===4;
+  const cross=missionNumber(n)===3||missionNumber(n)===4||n===12||n===17;
   const center=JSON.stringify(mineFaces[0]);
   const validCenter=u.x+v.x===2*x&&u.y+v.y===2*y&&(!cross||(site%2?u.x===v.x:u.y===v.y));
   const openings=[0,1].map(side=>{
     const open=state.mineSelection[side].indexOf(true),crew=activeTroops(side);
     const face=mineFaces[open][0],distance=buildOreDistances([face]);
     const distances=mineDistancesFromDock(side);
-    return {open,steps:distances[open],central:distances[0],walk:crew.map(t=>distance[cellKey(t)]).join(),
+    const toDock=buildOreDistances(border(state.site[side]));
+    const trips=mineFaces[0].map(p=>toDock[cellKey(p)]).sort((a,b)=>a-b);
+    return {open,steps:distances[open],central:distances[0],trips,walk:crew.map(t=>distance[cellKey(t)]).join(),
       starts:crew.map(cellKey),allOnDock:crew.every(t=>isBaseCell(side,t))};
   });
   const validTiles=validCenter&&mineFaces.map(cells=>cells.length).join()==='2,1,1'&&new Set(all.map(cellKey)).size===4&&
@@ -72,7 +74,18 @@ test('BETA keeps 20 fixed terrain maps and balances the three opening miners at 
       const {fixed,faces,openings:[home,away],validTiles,firstWave,connected,stable}=result;
       pairs.push(result);
       assert.equal(fixed,pairs[0].fixed,label);
-      if(result.cross){
+      if(n===2){
+        assert.deepEqual(JSON.parse(result.center),[{x:3,y:3},{x:5,y:3}]);
+        assert.deepEqual(JSON.parse(fixed).obstacles,[[1,3],[6,4]]);
+      }
+      if(n===12||n===17){
+        // An expanded crew uses the second face too. Test its return path
+        // separately so a short first route cannot hide a long detour.
+        for(const side of [home,away]){
+          assert.ok(side.trips[0]>=3&&side.trips[0]<=4,label);
+          assert.equal(side.trips[1],5,label);
+        }
+      }else if(result.cross){
         assert.equal(Math.min(home.central,away.central),3,label);
         assert.equal(Math.max(home.central,away.central),4,label);
       }else assert.equal(result.center,pairs[0].center,label);
@@ -124,23 +137,41 @@ test('BETA starts each central group on the short return route and keeps its exi
   assert.ok(changed>0&&localTies>0);
 });
 
-test('BETA central contest stages keep solo delivery within one three-person load at opposite docks',async()=>{
-  const haul=await engine(function(n,site){
-    stage=n;
-    start({mode:'duel',sites:[site,(site+2)%4],environmentSeed:391});
-    state.troops=activeTroops(0);
-    setMineRoute(0,0,true);
-    setMineRoute(0,1,false);
-    setMineRoute(0,2,false);
-    // Isolate travel from combat, rockfalls and alternating vein bonuses.
-    state.environment.current=null;
-    for(let i=1;i<=165/BATTLE_STEP;i++){
-      state.elapsed=i*BATTLE_STEP;
-      for(const t of state.troops)troopStep(t,BATTLE_STEP);
-      countMineWorkers();
+function centralHaul(n,site,count=3){
+  stage=n;
+  start({mode:'duel',sites:[site,(site+2)%4],environmentSeed:391});
+  state.troops=activeTroops(0);
+  setMineRoute(0,0,true);
+  setMineRoute(0,1,false);
+  setMineRoute(0,2,false);
+  // Isolate travel from combat, rockfalls and alternating vein bonuses.
+  state.environment.current=null;
+  state.upgrades[0][2]=state.economy.capacity.indexOf(count);
+  while(state.troops.length<count){
+    if(!spawnTrooper(0))throw Error('failed to fill crew');
+  }
+  for(let i=1;i<=165/BATTLE_STEP;i++){
+    state.elapsed=i*BATTLE_STEP;
+    for(const t of state.troops)troopStep(t,BATTLE_STEP);
+    countMineWorkers();
+  }
+  return state.richDeposits[0];
+}
+
+test('BETA Grove 2 and Basin 2 keep opposite central hauls within one crew load at both crew sizes',async()=>{
+  const haul=await engine(centralHaul);
+  for(const n of [12,17])for(const count of [3,7]){
+    const amounts=[0,1,2,3].map(site=>haul(n,site,count));
+    const label='stage '+n+' crew '+count+' deposits '+amounts;
+    assert.ok(amounts.every(value=>value>0),label);
+    for(const axis of [0,1]){
+      assert.ok(Math.abs(amounts[axis]-amounts[axis+2])<=count*20,label);
     }
-    return state.richDeposits[0];
-  });
+  }
+});
+
+test('BETA central contest stages keep solo delivery within one three-person load at opposite docks',async()=>{
+  const haul=await engine(centralHaul);
   const totals=[0,0];
   for(const n of [3,4,8,9,13,14,18,19]){
     const amounts=[0,1,2,3].map(site=>haul(n,site));
