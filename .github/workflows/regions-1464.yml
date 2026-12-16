@@ -1,0 +1,116 @@
+name: CORIUM LAB · v1.464 · four regions × five stages · 1M matched games
+on:
+  push:
+    branches: [research/regions-1464]
+    paths: ['.github/workflows/regions-1464.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trials:
+    timeout-minutes: 75
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 19
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/regions/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5c88636b1fc4537faec48d154bb4c1b00a9d0090
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            three-build.json
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Pin the 40-second simulation and verify parity on both types of match
+        run: |
+          echo "72a59d43020ef62413bd283c3d7135224fe2874d34fcb3992e2faeca737f08e8  tools/lab/sim.mjs" | sha256sum -c -
+          echo "b323b38d1a88a04a831eb753cc65286192fe99172334dd43117e9b609d45fa56  tools/lab/elite-observer.mjs" | sha256sum -c -
+          if [ "${{ matrix.shard }}" -lt 5 ]; then node tools/lab/regions/run.mjs live check 125000 "${{ matrix.shard }}" 114 check; fi
+      - name: Matched trials
+        env:
+          PART: ${{ matrix.shard }}
+        run: node tools/lab/regions/run.mjs live validation 125000 "$PART" 114 "$RUNNER_TEMP/rows" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: block-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+          compression-level: 0
+  collect:
+    runs-on: ubuntu-24.04
+    needs: trials
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/regions/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5c88636b1fc4537faec48d154bb4c1b00a9d0090
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            three-build.json
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Gather results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'block-*' --dir "$RUNNER_TEMP/shards"
+          test "$(find "$RUNNER_TEMP/shards" -name 'manifest-*.json' | wc -l)" = 114
+          mkdir -p "$RUNNER_TEMP/report"
+          node tools/lab/regions/collect.mjs live "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regions-verified
+          path: ${{ runner.temp }}/report/
+          overwrite: true
+          retention-days: 30
+          compression-level: 0
