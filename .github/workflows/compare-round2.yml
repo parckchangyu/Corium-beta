@@ -1,4 +1,4 @@
-name: CORIUM LAB · Round 2 stats and costs (1.461)
+name: CORIUM LAB · Round 2 · inclusion and support checks (1.461)
 on:
   push:
     branches: [research/roster-round2]

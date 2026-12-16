@@ -33,7 +33,7 @@ const code=files.map(read).join('\n;\n');
 const count=+ns,shard=+offset,shards=+total,n=+threads;
 assert([count,n,shard,shards].every(Number.isSafeInteger)&&count>0&&n>=1&&shard>=0&&shard<shards);
 const start=Math.floor(count*shard/shards),end=Math.floor(count*(shard+1)/shards);
-const spec={units,seed:14621216,deckSize,stage:1,stageCount:20,factionIds:factions,economy:release.economy,engineVersion:'1.461',balanceVersion:release.balanceVersion};
+const spec={units,seed:14621217,deckSize,stage:1,stageCount:20,factionIds:factions,economy:release.economy,engineVersion:'1.461',balanceVersion:release.balanceVersion};
 assert(['check','validation'].includes(mode));
 assert.equal(release.economy.carrierHP,800);
 assert.equal(release.economy.tactics.steelwing,1);
