@@ -215,6 +215,85 @@ function suite(){
     settleHits([{source:state.captains[2],target:u,steelwing:true,damage:u.curhp}]);
     assert.ok(!CaptainOrders.available(u)&&!CaptainOrders.available(state.captains[1]));assert.equal(state.winner,null);
   }
+  // Check the actual packaged stats and prices after the season builder runs.
+  {
+    const adjusted={
+      A01:{atk:90,hp:656},
+      A02:{atk:97,hp:529},
+      A03:{atk:127,hp:606},
+      A04:{atk:109,hp:547},
+      A05:{cost:270,atk:117},
+      A06:{atk:135,hp:445},
+      A07:{atk:146,hp:482},
+      A08:{atk:122,hp:464},
+      A09:{atk:157,hp:339},
+      A10:{atk:183,hp:485},
+      A11:{atk:139,hp:336},
+      A12:{atk:171,hp:382},
+      A13:{atk:116,hp:413},
+      A14:{atk:110,hp:370},
+      A15:{atk:123,hp:490},
+      A16:{atk:118,hp:332},
+      A17:{atk:90,hp:369},
+      A18:{atk:89,hp:538},
+      A19:{atk:100,hp:351},
+      A20:{atk:117,hp:457},
+      B02:{atk:112,hp:252},
+      B03:{atk:127,hp:257},
+      B05:{atk:125,hp:218,cost:220},
+      B06:{atk:128,hp:203},
+      B07:{atk:125,hp:215},
+      B08:{atk:128,hp:224,cost:200},
+      B10:{atk:133,hp:201,cost:185},
+      B11:{atk:153,hp:196},
+      B12:{atk:126,hp:176,cost:215},
+      B13:{atk:113,hp:240},
+      B14:{atk:99,hp:186},
+      B15:{atk:105,hp:204},
+      B16:{atk:120,hp:174},
+      B18:{atk:103,hp:209},
+      B19:{atk:100,hp:189},
+      B20:{atk:96,hp:237},
+      M01:{atk:91,hp:323,cost:250},
+      M02:{atk:98,hp:301,cost:235},
+      M04:{atk:102,hp:274,cost:205},
+      M05:{atk:110,hp:222,cost:265},
+      M06:{atk:106,hp:210,cost:225},
+      M07:{atk:111,hp:223,cost:245},
+      M08:{atk:108,hp:192,cost:200},
+      M09:{atk:103,hp:246,cost:270},
+      M10:{atk:123,hp:218,cost:225},
+      M11:{atk:100,hp:186,cost:185},
+      M12:{atk:104,hp:186,cost:260},
+      M13:{atk:111,hp:183,cost:220},
+      M14:{atk:97,hp:250,cost:240},
+      M15:{atk:95,hp:250,cost:240},
+      M16:{atk:87,hp:203,cost:195},
+      M17:{atk:98,hp:230,cost:220},
+      M18:{atk:101,hp:229,cost:205},
+      M19:{atk:86,hp:257,cost:235},
+      M20:{atk:89,hp:219,cost:190},
+      U01:{cost:215},
+      U02:{cost:195,atk:92,hp:405},
+      U03:{cost:185,atk:105,hp:433},
+      U04:{cost:195,atk:103,hp:422},
+      U06:{cost:145,atk:130,hp:250},
+      U08:{cost:190,atk:120,hp:320},
+      U10:{cost:200,atk:135,hp:318},
+      U11:{cost:200,atk:183,hp:259},
+      U12:{cost:205,atk:167,hp:260},
+      U14:{cost:170,atk:107,hp:399},
+      U15:{atk:99,hp:236},
+      U17:{cost:140,atk:85,hp:269},
+      U18:{cost:160,atk:99,hp:374},
+      U19:{cost:140,atk:93,hp:317},
+      U20:{cost:175,atk:114,hp:281}
+    };
+    for(const [id,fields] of Object.entries(adjusted)){
+      for(const [stat,value] of Object.entries(fields))assert.equal(unitById(id)[stat],value,id+' '+stat);
+      for(const side of [0,1])assert.equal(deployCost(side,id),unitById(id).cost,id);
+    }
+  }
   // The approved rows run from 01 to 20. Exercise both the shipped roster
   // and a stale duel snapshot on an unobstructed four-direction board.
   {
