@@ -87,7 +87,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
        if(!meshes.length||!a.scene.getObjectByName(spec.headBone)||CLIPS.some(n=>!motions.has(n)||motions.get(n).duration<=0))throw Error('Rig/clip mismatch '+id);
        a.scene.updateMatrixWorld(true);const b=new T.Box3().setFromObject(a.scene,true),size=b.getSize(new T.Vector3());
        if(!Number.isFinite(size.y)||Math.abs(b.min.y)>.04||Math.abs(size.y-spec.height)>.04)throw Error('Normalized bounds '+id);
-       if(v4)for(const g of new Set(meshes.map(m=>m.geometry)))isolateFootWeights(g);
+       if(v4)for(const g of new Set(meshes.map(m=>m.geometry)))isolateFootWeights(g,id);
        if(ended){releaseAsset(a);return null;}rec.asset=a;rec.motions=motions;rec.status='ready';return rec;
      }catch(e){releaseAsset(a);throw e;}
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});

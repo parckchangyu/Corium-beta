@@ -84,7 +84,7 @@ export function createReadImpact(){
 
 export async function installReadImpact(patch,one){
   await patch('territos/v17/three-renderer.js',s=>{
-    const start='  function fx(i,e,current,time,shots){';
+    const start='  function fx(i,e,current,time,shots,showcase,low){';
     s=one(s,start,createReadImpact.toString()+'\n'+start);
     const actors='ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);';
     s=one(s,actors,'(i.readImpact??=createReadImpact()).prepare(i,e,current,time,showcase);\n      '+actors);
@@ -99,7 +99,7 @@ export async function installReadImpact(patch,one){
     return one(s,key,key+'readImpactInfo:()=>last?.readImpact?.info(),firstRead:(unit,at)=>last?.readImpact?.first(unit,at),');
   });
   await patch('assets/three/strike-art.js',s=>{
-    s=one(s,'pulse,particles,reduced,receipts}){','pulse,particles,reduced,receipts,readLead=true}){');
+    s=one(s,'pulse,particles,reduced,receipts,crowding}){','pulse,particles,reduced,receipts,crowding,readLead=true}){');
     s=one(s,"const key=sh.result==='predicted'||sh.result==='intercept';",
       "const key=sh.result==='predicted'&&readLead||sh.result==='intercept';");
     return one(s,"const heavy=sh.result==='predicted',accent=heavy?0xffc045:score.tint;",

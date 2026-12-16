@@ -186,14 +186,6 @@ export function stageBody(id,c,plan,t,critical){
      add(lead+'_forearm',-11*extension*strength);
    }
    legs(load*(loadBeat*.71+brake*.31),step*.95,-sway*4);
- }else if(phase==='walk'){
-   const a=Math.sin(cycle),s=Math.sin(cycle+.72),toe=Math.max(0,a);
-   add('pelvis',load*.11,3*side*s,tilt*3+side*a*2);
-   add('chest',1+load*.13,-4*side*s,-2*tilt);
-   add(lead+'_forearm',(-8-6*s)*strength);
-   add(back+'_forearm',(-9+7*s)*other);add(lead+'_foot',-8*toe*carry);
-   add(back+'_foot',-8*Math.max(0,-a)*carry);
-   add('head',-load*.13,3*tilt*s,-side*a);
  }else if(phase==='idle'){
    const amt=.26+.07*Math.sin(cycle+peak*6);
    add('chest',amt*load*.19,amt*arc*.22,-amt*rise*.10);
@@ -216,7 +208,7 @@ export function stageBody(id,c,plan,t,critical){
 // rectangular hand mask also catches the outer edge of a boot. Work on the
 // decoded skin attributes once at load, before SkeletonUtils clones the model.
 // Follow triangle islands below the belt; never diffuse across empty space.
-export function isolateFootWeights(geometry){
+export function isolateFootWeights(geometry,id){
  const {position:p,skinWeight:w,skinIndex:j}=geometry.attributes;
  const index=geometry.index?.array;
  if(!index||!p||!j||!w)return 0;
@@ -229,10 +221,10 @@ export function isolateFootWeights(geometry){
    if(!map.has(key))map.set(key,i);
    parent[i]=map.get(key);
  }
- const part=new Int8Array(n);
- // The lower cut separates long implements from greaves. Keep that decision
- // when a higher cross-section connects a prop to the tunic or cloak.
- for(const top of [.32,.425,.535]){
+ const part=new Int8Array(n),sole=new Uint8Array(n),mixed=new Uint8Array(n);
+ // Check the boot before its triangles join a low cloak. The next cut
+ // separates long implements from greaves. Preserve that choice above it.
+ for(const top of [.125,.32,.425,.535]){
    for(let k=0;k<index.length;k+=3){
      const a=index[k],b=index[k+1],c=index[k+2];
      if(height[a]<top&&height[b]<top)link(a,b);
@@ -240,29 +232,63 @@ export function isolateFootWeights(geometry){
      if(height[a]<top&&height[c]<top)link(a,c);
    }
    const counts=new Uint32Array(n),arms=new Float32Array(n),ground=new Uint32Array(n);
+   const feet=top<=.32?new Uint32Array(n):null,hipLeak=top===.125?new Uint8Array(n):null;
    for(let i=0;i<n;i++)if(height[i]<top){
      const r=root(i);counts[r]++;
      if(height[i]<.09&&Math.abs(p.getX(i))<.17)ground[r]++;
-     for(let k=i*4;k<i*4+4;k++)if(j.array[k]>=3&&j.array[k]<=8)arms[r]+=w.array[k];
+     for(let k=i*4;k<i*4+4;k++){
+       const bone=j.array[k],weight=w.array[k];
+       if(bone>=3&&bone<=8)arms[r]+=weight;
+       if(height[i]<.03){
+         if(feet&&(bone===11||bone===14)&&weight>.85)feet[r]++;
+         if(hipLeak&&bone===0&&weight>.02)hipLeak[r]=1;
+       }
+     }
    }
    for(let i=0;i<n;i++)if(height[i]<top&&!part[i]){
      const r=root(i),fraction=arms[r]/counts[r];
+     if(hipLeak){
+       if(hipLeak[r]&&feet[r]>=15&&ground[r]>15)sole[i]=1;
+       continue;
+     }
      if(counts[r]>=12&&fraction>.62)part[i]=1;
      else if(ground[r]>15&&fraction<.25)part[i]=-1;
+     // A hand mask can cover most of one boot (U15). Remember the
+     // ambiguous island, giving the higher cuts a chance to resolve it.
+     else if(feet&&ground[r]>15&&feet[r]>=15)mixed[i]=1;
    }
  }
  let edits=0;
  for(let i=0;i<n;i++){
-   if(part[i]!==-1)continue;
+   if(part[i]===1)continue;
+   const calf=part[i]===0&&mixed[i],legIsland=part[i]===-1||calf;
+   if(!legIsland&&!sole[i])continue;
    const y=height[i],leg=p.getX(i)<0?9:12;
-   let caught=false;
-   for(let h=i*4;h<i*4+4;h++)if(j.array[h]>=3&&j.array[h]<=8&&w.array[h]>.001)caught=true;
-   if(!caught)continue;
+   let caught=false,belt=false;
+   for(let h=i*4;h<i*4+4;h++)if(w.array[h]>.001){
+     if(legIsland&&j.array[h]>=3&&j.array[h]<=8)caught=true;
+     if(sole[i]&&j.array[h]===0)belt=true;
+   }
+   if(!caught&&!belt)continue;
    const foot=1-ease((y-.065)/.063),thigh=ease((y-.18)/.12),hip=ease((y-.38)/.12);
-   const blend=ease((y-.43)/.105);
+   // Fade each correction back to the authored skin before its own cut.
+   const blend=!caught?ease((y-.06)/.065):calf?ease((y-.24)/.08):ease((y-.43)/.105);
+   rebind(i,blend,[[leg+2,foot],[leg+1,1-foot-thigh],[leg,thigh-hip],[0,hip]]);
+ }
+ // A17's central sash was captured by a single shin. Share its load
+ // across the belt and thighs, feathering to the original skirt edges.
+ if(id==='A17'){
+   for(let i=0;i<n;i++){
+     const x=p.getX(i),y=height[i],z=p.getZ(i);
+     const mask=ease((y-.115)/.035)*ease((.446-y)/.112)*
+       ease((x+.064)/.030)*ease((.109-x)/.033)*ease((z+.068)/.044);
+     if(mask>0)rebind(i,1-.67*mask,[[0,.2],[9,.4],[12,.4]]);
+   }
+ }
+ function rebind(i,blend,targets){
    const original=new Map();
    for(let h=i*4;h<i*4+4;h++)original.set(j.array[h],(original.get(j.array[h])||0)+w.array[h]*blend);
-   for(const [bone,weight] of [[leg+2,foot],[leg+1,1-foot-thigh],[leg,thigh-hip],[0,hip]]){
+   for(const [bone,weight] of targets){
      original.set(bone,(original.get(bone)||0)+weight*(1-blend));
    }
    const keep=[...original].sort((a,b)=>b[1]-a[1]).slice(0,4),s=keep.reduce((n,x)=>n+x[1],0);
@@ -361,7 +387,6 @@ export function finishMotion(id,plan,motion,t,now){
      .0025*step*(reach-coil)+.021*resist*rush-.032*settle);
    return;
  }
- const phase=2*Math.PI*t;
  switch(plan.name){
  case 'idle':{
    if(!plan.rest)break;
@@ -383,24 +408,6 @@ export function finishMotion(id,plan,motion,t,now){
      add(l+'forearm',-2.1*lag+side*1.3*look);
    }
    shift(.012*drift*carry,.005*breath);break;
- }
- case 'walk':{
-   const step=Math.sin(phase),lift=1-Math.cos(phase*2);
-   body(2.8*weight+lift*1.7,4*step*carry,2.6*step);
-   for(const s of [-1,1]){
-     const l=s>0?'left_':'right_',swing=Math.max(0,s*step),late=Math.max(0,s*Math.sin(phase-.46));
-     add(l+'thigh',-8*swing);add(l+'shin',12*late);
-     add(l+'foot',8*swing-12*late-6*s*Math.cos(phase),s*2*swing);
-   }
-   const spring=Math.sin(phase-.62),stamp=Math.max(0,-Math.cos(2*phase-.29));
-   add('head',-1.7*stamp*weight,-2*spring);
-   add('chest',1.9*stamp*weight,-2*spring*carry);
-   for(const sign of [-1,1]){
-     const l=sign>0?'left_':'right_';
-     add(l+'forearm',sign*3.1*spring*carry);
-     add(l+'hand',-sign*2.7*Math.sin(phase-.91));
-   }
-   shift(.016*step,.005*lift);break;
  }
  case 'deploy':{
    const pulse=beat(.30,.77,1),follow=beat(.63,.9,1);

@@ -1,3 +1,4 @@
+import {fitting,joinedArms} from './armament.js';
 // Authored in local rig space, degrees. +Z is forward. Sample the simulation
 // clock directly, including holds, dropped frames and replays.
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -5,6 +6,96 @@ const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const ramp=(t,a,b)=>ease((t-a)/(b-a));
 const pulse=(t,a,b,c)=>ramp(t,a,b)*(1-ramp(t,b,c));
 const arms=['left_','right_'];
+
+// Sample only the existing 1.25 s result reel. A last contact, landing,
+// recall or fall keeps its own pose. Never start a new action or turn a tile.
+const endings={
+ U:['salute','stoop'],B:['cheer','shrug'],A:['bloom','bow'],M:['oath','standby']
+};
+export function outcomePose(id,plan,u,p,now,battle,options={}){
+ if(battle?.phase!=='ended'||![0,1,2].includes(battle.winner)||!battle.endReason||
+    options.reduced||options.showcase||options.terminal||u.live===false||u.curhp<=0||u.hidden||
+    plan.name!=='idle'||plan.phase!=='idle'||p.moving||p.miss||plan.accent?.startsWith('command-'))return;
+ const f=id[0],reason=battle.endReason,draw=battle.winner===2,win=u.side===battle.winner;
+ const hull=reason==='carrier-destroyed'||reason==='both-carriers-lost';
+ const seed=Number(id.slice(1))*7+(u.deployment||0)*3+u.side;
+ const delay=u.isSquadCaptain?.045:.09+.031*(seed%7);
+ const t=Math.min(now-battle.elapsed,1.25)-delay;
+ if(!(t>0))return;
+ const {family,hand}=fitting(id,0),s=-hand,free=s>0?'left_':'right_';
+ const tired=u.hp>0&&Number.isFinite(u.curhp)?ease((.54-u.curhp/u.hp)/.44):0;
+ const effort=(1-.53*tired)*(reason.startsWith('round-score')?.78:1);
+ const style=draw?'pause':endings[f][win?0:1];
+ plan.accent='outcome-'+style;
+ plan.outcome={result:draw?'draw':win?'win':'loss',reason,style,effort};
+ const add=(key,x,y=0,z=0)=>{
+   const v=plan.offsets[key]??=[0,0,0];v[0]+=x;v[1]+=y;v[2]+=z;
+ };
+ // Keep both hands bound on joined scans. An occupied off hand stays
+ // near its rest position, with the movement carried through the trunk.
+ const reach=joinedArms(id)?0:['dual','twin','bow','heavy'].includes(family)?.36:1;
+ const arm=(lift,fold,open)=>{
+   if(!reach)return;
+   add(free+'upper_arm',-lift*reach,0,s*open*reach);
+   add(free+'forearm',-fold*reach);
+ };
+ const gather=pulse(t,0,.19,.42),peak=.47+.038*(seed%4);
+ const crest=pulse(t,.15,peak,.99)*effort,hold=ramp(t,.42,.90);
+ const late=pulse(t,.36,peak+.15,.96)*effort;
+ const recoil=hull?pulse(t,0,.13,.36):0;
+ const bend=(win?6:4)*gather+(tired*7+(win?0:draw?2:6))*hold;
+ for(const [i,limb] of arms.entries()){
+   const knee=bend*(i===seed%2?1:.76);
+   add(limb+'thigh',-knee);add(limb+'shin',1.84*knee);add(limb+'foot',-.84*knee);
+ }
+ // A sinking carrier draws the shoulders back before the response.
+ // A score victory begins with a look down and a quieter release.
+ add('chest',5*gather-13*recoil+4*tired*hold,s*6*gather);
+ add('head',(hull?-5:9)*gather+6*recoil,s*(hull?18:8)*gather);
+ if(draw){
+   add('head',7*hold,s*18*crest,-s*6*late);
+   add('chest',5*hold,-s*8*late);
+ }else if(win){
+   const rise=crest+(hull?.48:.26)*hold*effort;
+   if(f==='U'){
+     // Unit acknowledgment, then a compact signal above the shoulder.
+     add('chest',-10*rise,s*12*crest);
+     add('head',10*late-6*rise,-s*18*crest);
+     arm((hull?62:38)*rise,50*rise+18*late,11*crest);
+   }else if(f==='B'){
+     // A rolling shoulder carries the fist through a second, short pump.
+     const pump=pulse(t,.57,.78,1)*effort;
+     add('chest',-19*rise+6*late,-s*21*crest,s*12*late);
+     add('head',-8*crest+s*2*late,s*19*late);
+     arm((hull?81:52)*rise+22*pump,39*crest+26*pump,23*rise);
+   }else if(f==='A'){
+     // Open out from the chest, following the hand with the chin.
+     add('chest',-11*rise,s*18*late,-s*7*crest);
+     add('head',-12*late,s*15*crest,s*6*late);
+     arm(40*rise,31*crest-21*late,(hull?33:49)*late+13*rise);
+   }else{
+     // Two indexed joints lock in sequence. No organic overshoot.
+     const lock=effort*ramp(t,.28,.43),seal=effort*ramp(t,.52,.64);
+     add('chest',9*gather-13*lock,0,0);
+     add('head',15*lock-(hull?19:11)*seal);
+     arm(32*lock+(hull?19:0)*seal,49*seal,7*lock);
+   }
+ }else if(f==='U'){
+   add('chest',12*hold,-s*11*crest);add('head',14*hold,s*13*late);
+   arm(18*crest,31*late,0);
+ }else if(f==='B'){
+   add('chest',10*hold,-s*23*crest,s*12*late);
+   add('head',11*hold,s*26*(crest-late));
+   arm(31*crest-23*late,18*crest,22*crest);
+ }else if(f==='A'){
+   add('chest',17*hold,0,-s*5*late);add('head',12*late+8*hold);
+   arm(22*crest,34*crest,16*late);
+ }else{
+   add('head',18*ramp(t,.19,.33));add('chest',14*ramp(t,.44,.63));
+   arm(13*hold,16*hold,0);
+ }
+}
+
 export function fallStyle(id,u,yaw){
  const h=u.lastHit||u.impact||u;
  const angle=Math.atan2((h.sx??u.x??0)-(u.x??0),(h.sy??u.y??0)-(u.y??0))-yaw;

@@ -83,3 +83,38 @@ test('no phase interstitial covers the battlefield; HUD owns phase colors and an
   assert.match(css,/#hud\[data-phase=action\]/);
   assert.ok(hud.includes("dataset.phase=action?'action':'command'"));
 });
+
+test('the result reel snaps both final totals and hull health before controls or the popup appear',()=>{
+  const hud=read('territos/v17/tactics.js');
+  const scores=hud.slice(hud.indexOf('const scoreMatch=[]'),hud.indexOf('function updateHUD(){'));
+  for(const reduced of [false,true]){
+    const {run}=fixture(reduced);
+    run(scores+`
+      const CFG={goal:3500};
+      const performance={now:()=>0};
+      function cancelAnimationFrame(){}
+      function line(){
+        return {style:{setProperty(){}},setAttribute(){},querySelector(){return {}},
+          firstElementChild:{style:{setProperty(){}}},lastElementChild:{style:{setProperty(){}}}};
+      }
+      const rows=[0,1].map(side=>{
+        const score=$('score'+side),ore=line(),hull=line();
+        score.querySelector=sel=>sel==='.oreRead'?ore:hull;
+        return {ore,hull};
+      });
+      Object.assign(state,{corium:[3480,1400],carrierHP:[800,35],carrierMaxHP:800});
+      updateScoreReadouts();
+      state.corium[0]=3490;updateScoreReadouts();
+      state.corium[0]=3500;state.carrierHP[1]=0;state.phase='ended';state.endReason='carrier-destroyed';
+      document.body={classList:{add(){}},dataset:{}};
+      $('cinemaSkip').focus=()=>{};
+      $('cinemaSkip').querySelector=()=>({});
+      let done=false;
+      BattleCinema.begin('result',()=>done=true);
+    `);
+    assert.equal(run('rows[0].ore.firstElementChild.textContent'),'3,500');
+    assert.equal(run('rows[1].ore.firstElementChild.textContent'),'1,400');
+    assert.equal(run('rows[1].hull.firstElementChild.textContent'),'캐리어 0');
+    assert.equal(run('done'),reduced);
+  }
+});

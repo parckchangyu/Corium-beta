@@ -21,5 +21,6 @@ export function commandTurn(row,p,now,preview,enabled){
   }
   row.g.rotation.y=turn.from+turn.delta*t*t*(3-2*t);
   // The eyes and shoulders arrive before the supporting leg.
+  p.turnProgress=t;p.turn=turn.delta;
   p.lookAhead=Math.sin(Math.PI*t)*Math.max(-1,Math.min(1,turn.delta/1.57));
 }

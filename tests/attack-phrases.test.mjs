@@ -6,6 +6,7 @@ import {attackFitting,attackPose} from '../dist/territos/v17/armament.js';
 import {basicRange} from '../dist/territos/v17/basic-attacks.js';
 import {planMotion,motionMemory,ROSTER_MOTION} from '../dist/territos/v17/union-action-polish.js';
 import {drawStrike} from '../dist/territos/v17/strike-art.js';
+import {effectCrowding} from '../dist/territos/v17/skill-objects.js';
 
 const roster=Object.keys(ROSTER_MOTION);
 test('a strike after redeployment uses the current rig and never borrows a different deployment',()=>{
@@ -13,9 +14,9 @@ test('a strike after redeployment uses the current rig and never borrows a diffe
  const seen=[];
  const fx=vm.runInNewContext(source.slice(source.indexOf('function fx('),source.indexOf('const GRID_TONES'))+';fx',{
    fleet:{union:[0,0,0]},clamp:x=>Math.max(0,Math.min(1,x)),
-   drawStrike(sh,t,row){seen.push(row);return true}
+   drawStrike(sh,t,row,paint){assert.ok(paint.crowding.get(sh)>0);seen.push(row);return true}
  });
- const scene={trails:{begin(){},end(){}},skillObjects:{draw(){}},ships:[],effects:[]};
+ const scene={trails:{begin(){},end(){}},skillObjects:{crowding:effectCrowding,draw(){}},ships:[],effects:[]};
  for(const id of roster){
    const first={id,side:0,deployment:1,live:false},next={id,side:0,deployment:3,live:true};
    const other={id,side:1,deployment:2,live:true};

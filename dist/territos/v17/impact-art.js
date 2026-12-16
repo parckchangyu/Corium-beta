@@ -128,7 +128,7 @@ export function layerContact(plan,frame,c){
   // during the gather and return, without moving its contact or its stance.
   const casting=plan.delivery?.skill;
   const strength=trading ? .68 : casting ? (plan.phase==='release' ? .28 : braced ? .38 : .56)
-    : layer ? .43 : braced ? .72 : 1;
+    : layer ? .43 : braced ? .72 : plan.arrival?.carry ? .43+.57*plan.arrival.t : 1;
   plan.reaction=frame.result;plan.responseIndex=frame.take;
   if(braced&&!layer){
     const stance=plan.delivery.brace;
