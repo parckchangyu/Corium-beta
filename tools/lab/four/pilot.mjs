@@ -1,0 +1,83 @@
+// Run inside independent workers as in campaign-study.js. Never load the legacy 60-unit roster.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
+import {Worker,isMainThread,workerData} from 'node:worker_threads';
+import {headless} from './headless.mjs';
+import {scheduled} from './schedule.mjs';
+import {readDeckSize,engineSignature,driveMatch,seeded,simulate} from '../sim.mjs';
+import {installEliteObserver} from '../elite-observer.mjs';
+const [root,mode,ns,offset,total,out,threads='4']=process.argv.slice(2);
+const read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const source='a18f5674dddf33a1020e3c2ff869d911f28bca33', page='e7fff1fda004459a365af6dc5af2568bee79c528';
+const engine=engineSignature(root);
+assert.equal(engine,'fd61400743c5e95dff63f2958424cac7a9002aab788d7a2ce25685435279828e');
+assert.equal(JSON.parse(read('beta-build.json')).source,source);
+const [units,release]=JSON.parse(vm.runInNewContext(read('territos/captains.js')+';JSON.stringify([UNITS,globalThis.CORIUM_RELEASE])'));
+const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+assert.equal(release.engineVersion,'1.461');
+assert.equal(digest({units,economy:release.economy}),release.balanceVersion);
+assert.equal(release.balanceVersion,JSON.parse(read('beta-build.json')).balance);
+assert.equal(release.balanceVersion,'8921c27cfc9a0bc3e9d2ca939c8b58eb5b3f15c71adc11888f35da73b75b024b');
+assert.deepEqual([1,2,3,4,5].map(m=>units.filter(u=>u.mov===m).length),[5,19,31,20,5]);
+const factions=['union','black_comet','astra','monarch'];
+for(const f of factions)assert.equal(units.filter(u=>u.faction===f).length,20);
+assert.deepEqual([1,2,3].map(r=>units.filter(u=>u.rng===r).length),[54,20,6]);
+assert.equal(units.find(u=>u.id==='B10').rng,2);
+const deckSize=readDeckSize(root);assert.equal(deckSize,5);
+const files=[...read('index.html').matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g)].map(m=>m[1]).concat(['territos/v17/season.js','territos/v17/environment.js','territos/v17/combat-art.js','territos/battle-v15.js']);
+const code=files.map(read).join('\n;\n');
+const count=+ns,shard=+offset,shards=+total,n=+threads;
+assert([count,n,shard,shards].every(Number.isSafeInteger)&&count>0&&n>=1&&shard>=0&&shard<shards);
+const start=Math.floor(count*shard/shards),end=Math.floor(count*(shard+1)/shards);
+const spec={units,seed:14621216,deckSize,stage:1,stageCount:20,factionIds:factions,economy:release.economy,engineVersion:'1.461',balanceVersion:release.balanceVersion};
+assert(['check','validation'].includes(mode));
+assert.equal(release.economy.carrierHP,800);
+assert.equal(release.economy.tactics.steelwing,1);
+function scenario(pair,leg){
+  return scheduled(spec,pair,leg,'holdout',mode==='check'?6:7680);
+}
+function host(roster=structuredClone(units)){
+  // Same mounted scripts and controller as the browser worker. No rendering, network or external state.
+  const setup='const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},addEventListener(){}}; const document={getElementById:()=>element},window={},globalThis={CORIUM_RELEASE:release,CORIUM_VIEW:{particles:false}},performance={now:()=>0};function setTimeout(){} function renderMenu(){} function updateHUD(){} function uiSound(){}';
+  const observer=installEliteObserver.toString().replace('const bonus=cooperationBonus(source);','const bonus=cooperationBonus(source); const bins=row(source).links??=[0,0,0];bins[bonus>=.50?2:bonus>0?1:0]++;');
+  return Function('UNITS','release',[setup,seeded,observer,headless(code),'return '+driveMatch].join('\n;\n'))(roster,release);
+}
+function match(run,q){
+  const r=run(structuredClone(q)),w=r.commandWindows;
+  assert.equal(r.engineVersion,'1.461');assert.equal(r.balanceVersion,spec.balanceVersion);
+  assert.equal(r.commandSeconds,40);assert(!w.completed||w.minSeconds===40&&w.maxSeconds===40);
+  assert(['win','loss','draw','timeout'].includes(r.outcome));
+  return r;
+}
+import {apply,choices} from './choices.mjs';
+if(isMainThread){
+  const scores=await Promise.all(Array.from({length:n},(_,i)=>new Promise((resolve,reject)=>{
+    const w=new Worker(new URL(import.meta.url),{workerData:i,argv:process.argv.slice(2)});
+    w.once('error',reject);w.once('message',resolve);w.once('exit',status=>{if(status)reject(Error('worker '+status))});
+  })));
+  const rows=scores.flat().sort((a,b)=>a[0]-b[0]);
+  assert.equal(rows.length,end-start);
+  for(let i=0;i<rows.length;i++)assert.equal(rows[i][0],i+start);
+  console.log('PILOT_DATA '+gzipSync(JSON.stringify(rows)).toString('base64'));
+}else{
+  const {parentPort}=await import('node:worker_threads');
+  const runs=Object.keys(choices).map(x=>host(apply(units,x))),rows=[];
+  for(let i=start+workerData;i<end;i+=n){
+    const out=[i];
+    for(const run of runs){
+      let sum=0;
+      for(const leg of [0,1]){
+        const q=scenario(i,leg),r=match(run,q);
+        assert.notEqual(r.outcome,'timeout');
+        sum+=r.winner===null?1:r.winner===leg?2:0;
+      }
+      out.push(sum);
+    }
+    rows.push(out);
+  }
+  parentPort.postMessage(rows);
+}
