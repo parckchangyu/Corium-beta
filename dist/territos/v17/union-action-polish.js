@@ -1,4 +1,7 @@
 import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js';
+import {layerStatus} from './status-motion.js';
+import {articulatePivot} from './field-direction.js';
+import {layerForced} from './forced-motion.js';
 import {finishExchange} from './battle-life.js';
 import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js';
@@ -1038,6 +1041,11 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
    phraseSkill(plan,take,c);
  }
  lifeMotion(id,plan,u,p,now,battle,bodyTime,memory,motion.startedAt==null?options:{...options,releasedAt:motion.startedAt});
+ if(p.field&&!options.showcase&&!options.terminal&&!options.reduced){
+   layerForced(id,plan,u,p,now,battle,options);
+   if(!plan.forced&&p.pivot)articulatePivot(plan,p.pivot);
+   layerStatus(id,plan,u,p,now,battle,options);
+ }
  if(p.field&&p.relock&&!options.terminal&&!options.showcase&&
     (name==='dodge'||name==='skill'||name==='idle'||name==='walk'))
    relockPose(plan,id,u,c,p.relock);
@@ -1160,16 +1168,27 @@ function landStep(r,step){
  const {load,hipYaw}=step,hold=1-load;
  const origin=r.rest.get('pelvis');
  const axis=r.v.set(0,1,0),rotate=r.delta.setFromAxisAngle(axis,hipYaw);
- const start=axis.copy(origin.p).applyQuaternion(rotate);
  chest.quaternion.premultiply(hip.quaternion);
- hip.position.lerp(start,hold);
- hip.quaternion.slerp(rotate.multiply(origin.q),hold);
- chest.quaternion.premultiply(r.delta.copy(hip.quaternion).invert());
- for(const key of lowerBody){
-   if(key==='pelvis')continue;
-   const bone=r.nodes.get(key);
-   bone.quaternion.slerp(r.rest.get(key).q,hold);
+ if(step.kind){
+   // Keep the guard crouch and current skill reach. The shoulders catch
+   // up before the hips, with a small independent look over the shoulder.
+   rotate.setFromAxisAngle(axis,hipYaw*hold);
+   hip.quaternion.premultiply(rotate);
+   hip.position.applyQuaternion(rotate);
+   const lag=step.shoulder*hold;
+   chest.quaternion.premultiply(rotate.setFromAxisAngle(axis,lag));
+   r.nodes.get('head').quaternion.premultiply(rotate.setFromAxisAngle(axis,-lag*.68));
+ }else{
+   const start=axis.copy(origin.p).applyQuaternion(rotate);
+   hip.position.lerp(start,hold);
+   hip.quaternion.slerp(rotate.multiply(origin.q),hold);
+   for(const key of lowerBody){
+     if(key==='pelvis')continue;
+     const bone=r.nodes.get(key);
+     bone.quaternion.slerp(r.rest.get(key).q,hold);
+   }
  }
+ chest.quaternion.premultiply(r.delta.copy(hip.quaternion).invert());
  if(!step.pivot)return;
  const boots=r.pivotFeet??=[pivotBoot(r,'right_'),pivotBoot(r,'left_')];
  // Use the last support unless the other boot is already much closer to
@@ -1258,6 +1277,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(stride>=1)r.stepBlend=null;
  }
  if(plan.arrival)landStep(r,plan.arrival);
+ else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
  let correction=0;
  if(plan.collapse){
    const low=floorOf(row,r,false,false,true);
@@ -1290,7 +1310,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
  row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,delivery:v?.attack?v.kind:undefined,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,
-   temperament:plan.temperament,personal:plan.personal,relock:plan.relock,nearStride:plan.nearStride,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
+   temperament:plan.temperament,personal:plan.personal,relock:plan.relock,forced:plan.forced,status:plan.status,pivot:plan.pivot,nearStride:plan.nearStride,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
    alert:plan.alert,fieldStrain:plan.fieldStrain,inertia:plan.inertia,outcome:plan.outcome,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }

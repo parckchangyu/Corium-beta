@@ -44,7 +44,7 @@ try:
             skillCues:[],ultimateCues:[],fallen:[],castQueue:[],ready:[false,false],formationDirty:true});
           state.carrierHP=[.21*state.carrierMaxHP,.47*state.carrierMaxHP];
           state.captains=[makeCaptain('U03',0,3,4),makeCaptain('B08',1,4,4)];
-          for(const u of state.captains)u.entryAt=0;
+          for(const u of state.captains)u.entryAt=28;
           window.sampleField=(t,area=1)=>{
             state.elapsed=t;
             TerritosWorld.render(c,W,H,state,area,cam,t,false,DPR);
@@ -165,46 +165,48 @@ try:
         report['reduced'] = reduced
         page.evaluate("CORIUM_VIEW.reduceMotion=false;CORIUM_VIEW.particles=false")
         assert page.evaluate("sampleField(45).weather.air") == 0
-        # Both actors previously walked east. Only the local order can turn
-        # a miniature before contact. Clearing the order must not turn it back
-        # to the old step once an actual attack has faced south.
+        # Both last walked east. Once at rest they face one another. A local
+        # order can override that direction. A hidden order cannot. A visible
+        # strike takes priority until the attacker has recovered.
         for reduce in [False, True]:
             turns = page.evaluate("""reduced=>{
               CORIUM_VIEW.reduceMotion=reduced;
-              const [ally,enemy]=state.captains, start=reduced?52:46;
+              const [ally,enemy]=state.captains, start=reduced?51:46;
               const read=dt=>{
                 sampleField(start+dt);
                 const actors=CoriumThree.actorInfo();
                 return [ally,enemy].map(u=>actors.find(r=>r.id===u.id&&r.visible).yaw);
               };
               const plan=(u,dy)=>({kind:'attack',to:{x:u.x,y:u.y+dy}});
-              state.phase='command';
-              for(const u of [ally,enemy]){
-                Object.assign(u,{order:null,strike:null,sx:u.x-1,sy:u.y,stepAt:start-.5,stepDuration:.3});
+              Object.assign(state,{phase:'command',skillCues:[],castQueue:[],troops:[]});
+              for(const [i,u] of [ally,enemy].entries()){
+                Object.assign(u,{x:3+i,y:4,sx:2+i,sy:4,order:null,strike:null,impact:null,commands:[],
+                  actionIndex:0,locomotion:null,stepAt:start-.8,stepDuration:.3});
               }
-              const idle=read(0);
+              read(0);
+              const idle=read(.38);
               ally.order=plan(ally,1);enemy.order=plan(enemy,1);
-              const begin=read(.01),mid=read(.08),paused=read(.08),queued=read(.20);
+              const begin=read(.39),mid=read(.46),paused=read(.46),queued=read(.60);
               ally.order=null;enemy.order=plan(enemy,-1);
-              const cancel=read(.21),returning=read(.28),retarget=read(.40);
+              const cancel=read(.61),returning=read(.68),retarget=read(.93);
               state.phase='action';
               enemy.order=plan(enemy,1);
-              const waiting=read(.45);
-              enemy.strike={at:start+.5,sx:enemy.x,sy:enemy.y,tx:enemy.x,ty:enemy.y+1,duration:.31,result:'hit'};
-              const hit=read(.5),settle=read(1.4);
+              const waiting=read(.95);
+              enemy.strike={at:start+1,sx:enemy.x,sy:enemy.y,tx:enemy.x,ty:enemy.y+1,duration:.31,result:'hit'};
+              const hit=read(1),held=read(1.22),recover=read(1.56),settle=read(1.93);
               state.phase='command';state.round++;enemy.order=null;
-              const next=read(1.45),repeat=read(1.45);
-              return {idle,begin,mid,paused,queued,cancel,returning,retarget,waiting,hit,settle,next,repeat};
+              const next=read(2),repeat=read(2);
+              return {idle,begin,mid,paused,queued,cancel,returning,retarget,waiting,hit,held,recover,settle,next,repeat};
             }""", reduce)
             east = math.pi/2
+            assert turns['mid'] == turns['paused'] and turns['next'] == turns['repeat'], turns
             for name, pair in turns.items():
                 if not reduce and name in ['mid', 'paused', 'returning']:
-                    assert 0 < pair[0] < east and abs(pair[1]-east) < 1e-6, turns
-                    assert turns['mid'] == turns['paused'], turns
+                    assert 0 < pair[0] < east and abs(pair[1]+east) < 1e-6, turns
                     continue
                 aimed = name == 'queued' or (name in ['begin', 'mid', 'paused'] if reduce else name == 'cancel')
-                expected = [0, east] if aimed else (
-                    [east, 0] if name in ['hit', 'settle', 'next', 'repeat'] else [east, east])
+                attacking = name in ['hit', 'held'] or (name == 'recover' and not reduce)
+                expected = [0 if aimed else east, 0 if attacking else -east]
                 assert all(abs(a-b) < 1e-6 for a, b in zip(pair, expected)), (reduce, name, turns)
             report['facingReduced' if reduce else 'facing'] = turns
         # A shield fired late in a step still has a release cue when its

@@ -879,6 +879,9 @@ globalThis.CoriumThree=(()=>{
       }
       for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
+    const positions=!e.preview&&!showcase&&current.winner==null&&
+      (current.phase==='command'||current.phase==='action')
+      ?movement.fieldPositions(live,terminal,time,CombatArt.position,statuses,current.teams):null;
     const traffic=!e.reduced&&!showcase&&current.troops?.length>1?crewTraffic(current.troops,time):null;
     const companyFrame=!e.reduced&&!showcase&&!e.preview&&current.phase==='command'?
       {rig:v=>i.actorsByUnit.get(v)?.external?.durations}:null;
@@ -894,7 +897,7 @@ globalThis.CoriumThree=(()=>{
         if(troop){row.g.userData.trooper=true;row.scale*=.70;row.g.scale.multiplyScalar(.70)}
         i.actorsByUnit.set(u,row);i.actors.add(row.g);
       }
-      const exit=terminal.get(u),p=exit?u:showcase?u:CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      const exit=terminal.get(u),p=exit?u:showcase?u:positions?.get(u)??CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
       const pass=troop&&!exit&&traffic?.get(u);
       if(pass){
         q.x+=pass.x;q.z+=pass.y;
@@ -952,13 +955,15 @@ globalThis.CoriumThree=(()=>{
       const facing=fieldElite&&movement.fieldFacing(row,u);
       // Field actors turn on public events. A queued attack can point elsewhere
       // than the resolved strike and can outlive a later movement command.
+      let directedCast,directedRelease;
       let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course;
       if(fieldElite&&!launch&&!e.reduced){
         p.field=true;p.companyFrame=companyFrame;p.peerYaw=peerYaw;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
         if(i.input.id==='stage'&&typeof BattleRead!=='undefined')
           p.relock=movement.relockFrame(u,BattleRead.get(u),time,current);
-        p.miss=p.relock?null:movement.missedBeat(u,time);
+        p.forced=movement.forcedFrame(u,p,time,current);
+        p.miss=p.relock||p.forced?null:movement.missedBeat(u,time);
         // A first attack can fail without a wind-up or a strike. Face its
         // tile during recovery, leaving a live skill free to take priority.
         if(p.miss&&!p.moving&&!windup)aim=p.miss;
@@ -972,17 +977,27 @@ globalThis.CoriumThree=(()=>{
         const directed=recent&&(recent.src?.x!==recent.x||recent.src?.y!==recent.y);
         const target=pending?.id==='SB02'&&u.side?null:pending?.target??(directed?recent:null);
         if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
+          if(pending&&target===pending.target)directedCast=pending;
+          else if(target===recent)directedRelease=recent;
           aim=target;if(fieldElite&&heading&&!launch)heading.released=true;
         }
       }
       const firing=troop&&!u.foreman&&strike&&time-u.strike.at<(u.strike.duration??.19);
       if(troop&&!firing&&u.mode==='mining'&&current.mines[u.mine])aim={x:current.mines[u.mine][0],y:current.mines[u.mine][1]};
-      // Hold the landing yaw through idle/queued commands, including late GLB
-      // promotion. Release only for an actual movement or attack after launch.
+      // Keep the landing heading until the unit acts or settles into its watch.
       if(fieldElite&&heading&&!launch&&(p.moving||u.stepAt!=null||strike||windup||p.miss))heading.released=true;
       const planned=!aim&&(fieldElite?movement.previewAim(u,current.phase):u.order?.to);
-      if(planned)aim=planned;
-      if(fieldElite&&!launch&&!e.reduced&&(!p.moving||aim===course)){
+      if(planned){
+        aim=planned;
+        if(heading&&age>=1.26)heading.released=true;
+      }
+      // A displaced unit skids along the impulse while looking back at the
+      // encounter. Its next deliberate movement or cast owns the heading.
+      if(p.forced&&aim===course){
+        facing.yaw=Number.isFinite(row.lastYaw)?row.lastYaw:p.forced.yaw;
+        aim=null;
+      }
+      if(fieldElite&&!launch&&!e.reduced&&!p.forced&&(!p.moving||aim===course)){
         movement.retreatStep(u,p,current,facing,row.lastYaw,time);
         if(p.moving&&p.backStep)aim=null;
       }
@@ -1017,10 +1032,21 @@ globalThis.CoriumThree=(()=>{
         p.turn=Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom));
         row.g.rotation.y=row.turnFrom+p.turn*f;
       }else row.turnAt=null;
+      if(fieldElite){
+        const intercept=strike&&!windup&&u.strike.result==='intercept'&&!directedRelease;
+        movement.fieldPivot(row,p,time,current,u,directedCast,intercept?u.strike:directedRelease);
+      }
       if(p.relock)row.g.rotation.y=p.relock.yaw;
+      // Planning a shot still takes priority. While choosing a cell
+      // (no confirmed aim yet) use exactly the same view as during idle.
+      const watching=movement.faceNearest(row,u,p,current,positions,time,e.reduced,!!aim||launch);
+      if(watching){
+        if(heading)heading.released=true;
+        row.previewTurn=null;
+      }
       if(facing&&!planned&&!p.moving)facing.yaw=row.g.rotation.y;
       if(fieldElite)movement.commandTurn(row,p,time,!!planned,
-        !e.reduced&&!launch&&(!heading||heading.released)&&u.side===0&&!p.moving&&(!aim||!!planned));
+        !watching&&!e.reduced&&!launch&&(!heading||heading.released)&&u.side===0&&!p.moving&&(!aim||!!planned));
       row.lastYaw=row.g.rotation.y;row.faced=true;
       if(troop){
         row.mineClock=null;
@@ -1039,7 +1065,7 @@ globalThis.CoriumThree=(()=>{
       }
       if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08||row.appearance?.size<.3);
     }
-    if(!showcase&&!e.preview)crewAwareness(current,time,i.actorsByUnit,e.reduced);
+    if(!showcase&&!e.preview)crewAwareness(current,time,i.actorsByUnit,e.reduced,i.ships,globalThis.CORIUM_VIEW?.quality==='low');
   }
   // A second, visual-only micro-prop layer. No gameplay registrations,
   // collision shapes, picking objects, or changes to the authoritative map.
@@ -2085,5 +2111,8 @@ globalThis.CoriumThree=(()=>{
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalCarriers.forEach(ship=>ship.dispose());externalCarriers.clear();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
+  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),
+    recordShieldBreak:(...args)=>movement?.recordShieldBreak(...args),
+    recordStatusStart:(...args)=>movement?.recordStatusStart(...args),
+    begin,state,projected,release,dispose,surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

@@ -180,6 +180,7 @@ export function makeSquire(T,row,side){
 
 export function poseSquire(row,u,p,time,reduced,exit){
   const {body,cargo,squire:s}=row,info=row.g.userData.unitArt;
+  info.awareness=info.crewBeat=null;
   const reacting=crewReaction(u,time,reduced),loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!exit;
   const mining=!exit&&!reacting&&u.mode==='mining',flying=!exit&&!mining&&!!p?.moving;
   const motion=exit?.name||reacting?.name||(mining?'mine':loaded?'haul':flying?'walk':'idle');

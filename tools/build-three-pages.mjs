@@ -1,3 +1,4 @@
+import {installMotionReceipts} from './art/motion-receipts.mjs';
 import {installBattleRead} from './art/battle-read.mjs';
 import {installRelockGuide} from './art/relock-guide.mjs';
 import {installReadImpact} from './art/read-impact.mjs';
@@ -81,7 +82,10 @@ await cp('dist/territos/v17/elite-glb-loader-v1.js',asset('assets/three','elite-
 await cp('dist/territos/v17/elite-motion-events.js',asset('assets/three','elite-motion-events.js'));
 for(const file of ['basic-attacks.js','field-weather.js','battle-life.js','field-direction.js','combat-choreography.js','elite-performance.js','life-motion.js','walk-cycle.js','elite-character.js','field-company.js','field-strain.js','field-alert.js','equipment-motion.js','field-culture.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js','field-action.js','skill-art.js'])await cp('dist/territos/v17/'+file,asset('assets/three',file));
 for(const file of ['basic-attacks.js','field-weather.js','battle-life.js','field-direction.js','elite-performance.js','life-motion.js','walk-cycle.js','elite-character.js','field-company.js','field-strain.js','field-alert.js','equipment-motion.js','field-culture.js','final-pose.js','spectacle.js','field-finish.js','strike-art.js','skill-sculptures.js','skill-objects.js','monarch-squire.js','impact-art.js','combat-footwork.js','deployment.js','armament.js'])execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
-await cp('dist/territos/v17/union-action-polish.js',asset('assets/three','union-action-polish.js'));
+for(const file of ['union-action-polish.js','forced-motion.js','status-motion.js']){
+  await cp('dist/territos/v17/'+file,asset('assets/three',file));
+  execFileSync(process.execPath,['--check',asset('assets/three',file)],{stdio:'inherit'});
+}
 const externalElites=await stageBetaRoster(process.cwd(),asset('assets/three'),unitPlan);
 await stageMonarch(process.cwd(),asset('assets/three'),externalElites);
 const carrierCfg=JSON.parse(await readFile('source-assets/three/carriers/manifest.json','utf8'));
@@ -311,6 +315,16 @@ await installFinale(patch,one);
 await installRelockGuide(patch,one);
 await installBattleRead(patch,one);
 await installReadImpact(patch,one);
+await installMotionReceipts(patch,one);
 await patch('territos/v17/sound.js',adaptReadSound);
 for(const f of ['territos/v17/tactics.js','assets/three/impact-art.js','assets/three/strike-art.js','assets/three/field-finish.js','territos/v17/feedback.js','territos/v17/sound.js','territos/v16/world.js','campaign-study.js','territos/factions/monarch.js','territos/battle-v15.js','territos/v17/three-renderer.js','territos/v17/expedition.js','territos/v17/shell.js'])execFileSync(process.execPath,['--check',asset(f)],{stdio:'inherit'});
+if(process.argv.includes('--field-review')){
+  // Keep review packages out of the canonical Pages publishing path.
+  const metadata=JSON.parse(await readFile(asset('three-build.json'),'utf8'));
+  const review='P102';
+  await writeFile(asset('REVIEW_ONLY.txt'),'CORIUM '+review+' · local field review only\n');
+  await writeFile(asset('three-build.json'),JSON.stringify({...metadata,review})+'\n');
+  await patch('index.html',s=>one(s,'<span class="version">v'+metadata.version+' · BETA</span>',
+    '<span class="version">v'+metadata.version+' · '+review+'</span>'));
+}
 console.log('Three.js BETA built:',output);
