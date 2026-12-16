@@ -6,10 +6,27 @@ const ease=x=>limit(x)**2*(3-2*limit(x));
 const beat=(x,a,b,c)=>ease((x-a)/(b-a))*(1-ease((x-b)/(c-b)));
 const rad=PI/180;
 
-// These four sculpts stand with the left boot well in front. Move it
-// first and land on the rear boot to avoid dragging it into the stop.
-// Keep the same sign convention as the terrain marks (+1 = right).
-export const firstBoot=id=>id==='B03'||id==='A09'||id==='A12'||id==='U19'?-1:1;
+// Lead with the forward boot on staggered sculpts. For even stances
+// distribute the weight across both sides of each squad. Terrain marks
+// use this same sign (+1 = right), including the very last braking step.
+const leftLead=new Set([
+ 'U02','U05','U07','U08','U09','U11','U14','U16','U19','U20',
+ 'B01','B03','B05','B08','B09','B12','B13','B14','B16','B18',
+ 'A01','A03','A04','A05','A07','A09','A11','A12','A18','A20',
+ 'M02','M05','M07','M08','M10','M11','M13','M16','M18','M20'
+]);
+export const firstBoot=id=>leftLead.has(id)?-1:1;
+
+// A stance affects the reaching arm, how high the knee travels, and
+// the lag of the elbow. Footfalls and the gameplay clock stay fixed.
+const carriage={
+ veteran:{lean:-.65,swing:.85,lift:.93,lag:.24},
+ fiery:  {lean:1.35,swing:1.14,lift:1.12,lag:.02},
+ careful:{lean:.64,swing:.76,lift:.96,lag:.32},
+ precise:{lean:-.32,swing:.93,lift:1.03,lag:.08},
+ proud:  {lean:-1.25,swing:1.08,lift:1.09,lag:.19},
+ tense:  {lean:1.12,swing:.91,lift:1.04,lag:-.04}
+};
 
 export function stridePose(plan,u,p,t,now,seed,joined,turn,add){
  const {family,hand}=plan.delivery;
@@ -19,33 +36,50 @@ export function stridePose(plan,u,p,t,now,seed,joined,turn,add){
  const chain=u.locomotion?.at===u.stepAt?u.locomotion:null;
  const lead=firstBoot(u.id),f=limit(p.travel??t),q=limit(p.progress??f);
  const a=2*PI*f+(lead<0?PI:0);
+ const style=carriage[plan.temperament]||carriage.precise;
+ const machine=u.id?.[0]==='M';
+ const lag=style.lag+(heavy?.13:0)+.055*sin(seed*1.73);
+ const passing=u.passing&&p.field?beat(f,.09,.46,.89):0;
  const load=chain?.entry?1:ease(f/.19),stop=chain?.exit?1:ease((1-f)/.20);
  const speed=limit((.52-(u.stepDuration||.5))/.24);
  const run=speed*load*stop,launch=chain?.entry?0:beat(q,-.08,.16,.51);
  const brake=chain?.exit?0:beat(q,.61,.88,1.09);
  const corner=limit(turn/1.57,-1,1)*beat(q,-.04,.18,.61);
  const accent=sin((plan.stride??Math.floor(now/.6))*2.39996+seed*.71)*sin(PI*f)**2;
- const push=sin(a+.24),compress=cos(2*(a-2.26)),counter=sin(a-.18);
+ const push=sin(a+.24),compress=cos(2*(a-2.26)),counter=sin(a-.05-lag);
  const effort=1+(heavy?-.14:0)+.16*run+.066*accent;
  // The pelvis advances on the reaching side. Let the opposite shoulder
  // approach, keeping the eye line level instead of rolling the whole body.
- const pitch=(heavy?5.6:4.6)+4.2*run+5.2*launch-3.9*brake+1.05*compress+.68*accent;
- const twist=4.4*effort*push,roll=.93*counter;
+ const pitch=style.lean+(heavy?5.6:4.6)+4.2*run+5.2*launch-3.9*brake+1.05*compress+.68*accent;
+ const twist=4.4*effort*push,roll=(machine?.66:.93)*counter;
  add('pelvis',.21*pitch,twist-4*corner,roll+1.5*corner);
  add('chest',.79*pitch,-twist-5.2*effort*counter-4*corner,-1.43*roll+3.6*corner);
  add('head',-.81*pitch+.48*sin(2*a),4.4*effort*counter+16*corner,.47*roll-3.6*corner);
  plan.shift=[-.007*sin(a-.73)-.021*corner,.009*launch-.009*brake];
+ // Passing lanes put the other model on the local +X side. Tuck
+ // the near elbow, thread the shoulders, then look down the route again.
+ if(passing){
+   const yieldAngle=(coupled?9:15)*passing;
+   add('chest',2.7*passing,-yieldAngle,4.7*passing);
+   add('head',-1.8*passing,yieldAngle+7*beat(f,.03,.30,.67),-3.9*passing);
+   if(!coupled){
+     add('left_upper_arm',7*passing,-8*passing,-6*passing);
+     add('left_forearm',-12*passing);
+   }
+ }
  if(!joined)for(const sign of [-1,1]){
    const arm=sign>0?'left_':'right_';
    const range=coupled?1.8:loose?19:family==='twin'||family==='dual'?9:sign===hand?4:15;
-   const swing=sign*effort*sin(a-.19);
+   const reach=a-.07-lag+.04*sign;
+   const swing=sign*effort*style.swing*sin(reach);
    add(arm+'upper_arm',-range*swing-(coupled?0:3*run),0,sign*.075*range);
-   add(arm+'forearm',-range*(.65+.36*sign*sin(a-.5)+.55*run));
-   add(arm+'hand',-range*.13*sign*sin(a-.8));
+   add(arm+'forearm',-range*(.65+.36*sign*sin(reach-.30)+.55*run));
+   add(arm+'hand',-range*.13*sign*sin(reach-.60));
  }
  const length=Math.hypot(u.x-u.sx,u.y-u.sy);
  plan.gait={f,lead,load:load*stop,first:!chain?.entry,last:!chain?.exit,run,heavy,compress,
-   lift:1+.074*sin(seed*.93)+.065*accent,length:length>.01?Math.min(Math.SQRT2,length):1};
+   correction:supportCorrection(u,p,f,lead,turn),
+   lift:style.lift*(1+.074*sin(seed*.93)+.065*accent),length:length>.01?Math.min(Math.SQRT2,length):1};
  plan.accent=Math.abs(corner)>.12?'pivot':brake>.12?'brake':launch>.12?'push':'stride';
 }
 
@@ -125,7 +159,23 @@ export function footArc(f,sign,length,run,heavy){
  return {z,y,pitch};
 }
 
-function target(leg,gait,scale,hip){
+// Sample a separate local plane for each sole, including on a diagonal.
+// Pivot around its projected centre so the toe does not slide with pitch.
+function incline(leg,sample){
+ const {goal,offset,h,heel,toe,pitch}=leg;
+ const mid=.5*(toe+heel),x=goal.x+offset,z=goal.z+mid*cos(pitch)-h*sin(pitch);
+ const front=sample(x,z+toe-mid),rear=sample(x,z+heel-mid);
+ const left=sample(x+.05,z),right=sample(x-.05,z);
+ const rise=limit(.5*(left+right),-.12,.12);
+ const roll=leg.roll=limit(Math.atan2(left-right,.1),-.19,.19);
+ const next=leg.pitch=pitch-limit(Math.atan2(front-rear,toe-heel),-.26,.26);
+ const before=-h*cos(pitch)-mid*sin(pitch),after=-h*cos(next)-mid*sin(next);
+ goal.x=x-offset*cos(roll)+after*sin(roll);
+ goal.z=z-mid*cos(next)+h*sin(next);
+ goal.y+=rise+before-offset*sin(roll)-after*cos(roll);
+}
+
+function target(leg,gait,scale,hip,relief){
  const {sign,start,h,toe,heel,offset,goal,anchor,thigh,a,b}=leg;
  const {f,length,run,heavy,load}=gait;
  const side=sign*gait.lead;
@@ -157,6 +207,12 @@ function target(leg,gait,scale,hip){
    goal.lerp(start,1-load);
    leg.pitch=pitch*load;
  }
+ if(gait.correction){
+   const [dx,dz]=sign>0?gait.correction.left:gait.correction.right;
+   goal.x+=dx/scale;goal.z+=dz/scale;
+ }
+ leg.roll=0;
+ if(relief)incline(leg,relief);
  anchor.copy(thigh.position).applyQuaternion(hip.quaternion);
  const dx=goal.x-hip.position.x-anchor.x,dz=goal.z-hip.position.z-anchor.z;
  return goal.y-anchor.y+sqrt(Math.max(0,(a+b-.0008)**2-dx*dx-dz*dz));
@@ -181,15 +237,67 @@ function solve(r,leg,hip){
  along.copy(axis).multiplyScalar(d-split).sub(pole).normalize();
  world.setFromUnitVectors(lower,along);
  shin.quaternion.copy(parent).multiply(world);
- r.euler.set(leg.pitch,0,0,'XYZ');
+ r.euler.set(leg.pitch,0,leg.roll,'ZXY');
  foot.quaternion.copy(world).invert().multiply(r.delta.setFromEuler(r.euler));
 }
 
-export function placeFeet(T,r,gait,scale){
+export function placeFeet(T,r,gait,scale,relief){
  const rig=r.walk??={left:boot(T,r,1),right:boot(T,r,-1),
    axis:new T.Vector3(),pole:new T.Vector3(),along:new T.Vector3(),parent:new T.Quaternion(),world:new T.Quaternion()};
  const hip=r.nodes.get('pelvis'),origin=r.rest.get('pelvis').p;
  const level=origin.y-(.014+.006*gait.compress+.009*gait.run)*gait.load;
- hip.position.y=Math.min(level,target(rig.right,gait,scale,hip),target(rig.left,gait,scale,hip));
+ hip.position.y=Math.min(level,target(rig.right,gait,scale,hip,relief),target(rig.left,gait,scale,hip,relief));
  solve(r,rig.right,hip);solve(r,rig.left,hip);
+}
+
+// Corrections use board units in the actor's local axes. Near the reach
+// limit, ease off the plant instead of straightening the knee abruptly.
+function supportDelta(x,z,weight){
+ const d=Math.hypot(x,z);
+ if(d>.08)weight*=(.08+.04*Math.tanh((d-.08)/.04))/d;
+ return [x*weight,z*weight];
+}
+
+export function supportCorrection(u,p,f,lead,turn){
+ const passing=!!u.passing,arc=p.turn??turn;
+ const progress=p.progress??f;
+ if(!passing&&(!(Math.abs(arc)>.001)||progress>=.32))return null;
+ const dx=u.x-u.sx,dz=u.y-u.sy,length=Math.hypot(dx,dz);
+ if(!(f>0&&f<1&&length>.01&&length<=Math.SQRT2&&Number.isFinite(p.yaw)))return null;
+ // Work in the outgoing course frame. The renderer turns +Z towards +X,
+ // so (c*x-s*z, s*x+c*z) brings a planted point back into the rig.
+ const yaw=p.yaw-Math.atan2(dx,dz),c=cos(yaw),s=sin(yaw);
+ const run=limit((.52-(u.stepDuration||.5))/.24);
+ // Match CombatArt.position's passing arc, retaining the lateral position
+ // at mid-stance even as the body rounds the outside of the other unit.
+ const radius=passing?.22*length:0,lane=radius*sin(PI*f);
+ // Approximate sole centres in the narrower walk and wider resting poses.
+ const width=.09*lead,restX=.14*lead,restZ=-.03;
+ let front=[0,0],rear=[0,0];
+ if(f>.125&&f<.72){
+   const x=-width+lane-radius*sin(PI*.40);
+   const z=footArc(f,-1,length,run,false).z+.004;
+   const w=ease((f-.125)/.12)*(1-ease((f-.53)/.19));
+   front=supportDelta(c*x-s*z+width,s*x+c*z-z,w);
+ }
+ if(f<.24){
+   // The previous tile's last foot still carries the load. Recover its
+   // original heading from the same turn interpolation as three-renderer.
+   const entry=u.locomotion?.entry;
+   const from=yaw-(arc||0)*ease(progress/.32);
+   const x=entry?width:restX;
+   const z=entry?footArc(0,1,length,run,false).z+.004:restZ;
+   const back=entry?footArc(f,1,length,run,false).z+.004:z-f*length;
+   const a=cos(from)*x+sin(from)*z+lane,b=cos(from)*z-sin(from)*x-f*length;
+   const w=entry?1-ease((f-.085)/.155):1-ease((f-.04)/.16);
+   rear=supportDelta(c*a-s*b-x,s*a+c*b-back,w);
+ }else if(passing&&f>.58){
+   // The last step of a swap opens back into the standing pose. Project
+   // its remaining chord and the lane's final tangent onto the current yaw.
+   const delta=Math.atan(.22*PI)-yaw,q=cos(delta)-1,r=sin(delta);
+   const remain=(1-f)*length;
+   rear=supportDelta(c*lane-s*remain+q*restX+r*restZ,
+                     s*lane+(c-1)*remain-r*restX+q*restZ,ease((f-.58)/.17));
+ }
+ return lead>0?{left:rear,right:front}:{left:front,right:rear};
 }

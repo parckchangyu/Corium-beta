@@ -8,8 +8,8 @@ import {motionMemory,planMotion,ROSTER_MOTION} from '../dist/territos/v17/union-
 
 const durations={idle:2.4,walk:.6,skill:.62,cast:.42,hit:.24};
 const field={phase:'action'};
-function sample(id,travel,{duration=.5,entry=true,exit=true,index=2,diagonal=false,skill=false}={}){
- const u=Object.freeze({id,live:true,deployment:4,side:0,rng:basicRange(id),sx:2,sy:2,x:diagonal?3:2,y:3,
+function sample(id,travel,{duration=.5,entry=true,exit=true,index=2,diagonal=false,skill=false,passing=false}={}){
+ const u=Object.freeze({id,passing,live:true,deployment:4,side:0,rng:basicRange(id),sx:2,sy:2,x:diagonal?3:2,y:3,
     stepAt:1,stepDuration:duration,locomotion:{at:1,index,entry,exit}});
  const p=Object.freeze({moving:true,progress:.45,travel,field:true,yaw:diagonal?Math.PI/4:0});
  const now=1+.45*duration;
@@ -64,14 +64,43 @@ test('80 walking rigs respect actual travel, load and release while the upper bo
 });
 
 test('staggered stances change the leading boot and the print, preserving the brake beat',()=>{
- for(const id of ['B03','U03','A09','A12','U19']){
+ const balance={},temperaments=new Set();
+ for(const id of Object.keys(ROSTER_MOTION)){
    const u={id,live:true,sx:1,sy:2,x:2,y:2,stepAt:1,stepDuration:.5,
      locomotion:{at:1,index:1,entry:true,exit:false}};
    const {steps}=groundHistory().sample({phase:'action',round:1,captains:[u],elapsed:1.5},1.5);
-   const lead=id==='U03'?1:-1;
-   assert.equal(sample(id,.25).gait.lead,lead);
+   const pose=sample(id,.25),lead=pose.gait.lead;
+   assert.equal(Math.abs(lead),1);
+   if(['B03','U03','A09','A12','U19'].includes(id))assert.equal(lead,id==='U03'?1:-1);
+   balance[id[0]]=(balance[id[0]]??0)+lead;
+   temperaments.add(pose.temperament);
    assert.deepEqual(steps.map(s=>s.boot),[lead,-lead]);
    assert.deepEqual(steps.map(s=>s.brake),[false,true]);
    assert.ok(lead*(steps[0].y-steps[1].y)>0);
  }
+ assert.deepEqual(balance,{U:0,B:0,A:0,M:0});
+ assert.equal(temperaments.size,6);
+});
+
+test('each elite has repeatable carriage, moving the shoulders clear during a swap',()=>{
+ const lifts=new Set(),styles=new Map();
+ for(const id of Object.keys(ROSTER_MOTION)){
+   const normal=sample(id,.46),passing=sample(id,.46,{passing:true});
+   assert.deepEqual(sample(id,.46).gait,normal.gait,id);
+   assert.equal(normal.gait.correction,null,id);
+   assert.ok(passing.gait.correction,id);
+   assert.equal(normal.gait.lift,passing.gait.lift,id);
+   assert.ok(passing.offsets.chest[1]<normal.offsets.chest[1]-8,id);
+   assert.ok(passing.offsets.head[1]>normal.offsets.head[1]+8,id);
+   assert.deepEqual(sample(id,1,{passing:true}).offsets,sample(id,1).offsets,id);
+   if(['heavy','rifle','mount','bow'].includes(normal.delivery.family)){
+     for(const part of ['left_upper_arm','left_forearm','left_hand','right_hand']){
+       assert.deepEqual(passing.offsets[part],normal.offsets[part],id+' '+part);
+     }
+   }
+   lifts.add(normal.gait.lift.toFixed(4));
+   if(!normal.gait.heavy)styles.set(normal.temperament,normal.offsets.chest[0].toFixed(3));
+ }
+ assert.ok(lifts.size>24);
+ assert.equal(new Set(styles.values()).size,6);
 });

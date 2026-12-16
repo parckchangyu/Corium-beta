@@ -97,6 +97,14 @@ globalThis.CoriumThree=(()=>{
     i.w=w;i.h=h;
   }
   function height(e,x,y){return e.preview?0:(e.surface?.standingHeight(x,y)||0)/HEIGHT}
+  // Project model-space sole samples through the final facing and lane.
+  // Keep the actor's existing vertical offset (spawn, lane and shadow).
+  function footRelief(e,g){
+    const x=g.position.x+3.5,z=g.position.z+3.5,scale=g.scale.y;
+    const c=Math.cos(g.rotation.y)*scale,s=Math.sin(g.rotation.y)*scale;
+    const base=height(e,x,z);
+    return (dx,dz)=>(height(e,x+c*dx+s*dz,z-s*dx+c*dz)-base)/scale;
+  }
   function pos(e,x,y,lift=0){return new T.Vector3(x-3.5,height(e,x,y)+lift,y-3.5)}
   function unprojectDelta(e,dx,dy){
     const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a),vx=dx/(42*e.scale),vy=dy/(23*e.scale);
@@ -1013,6 +1021,9 @@ globalThis.CoriumThree=(()=>{
           const progress=(u.progress||0)+Math.max(0,time-current.elapsed)*(u.workRate||0);
           row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
         }
+      }
+      if(!e.preview&&!showcase&&!e.reduced&&p.moving&&row.external&&e.surface?.standingHeight){
+        p.footRelief=footRelief(e,row.g);
       }
       unitArt.animate(row,u,p,time,e.reduced,showcase,current);
       if(row.appearance){

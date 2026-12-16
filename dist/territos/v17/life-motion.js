@@ -43,6 +43,41 @@ function attention(u,p,battle,now,angle,guard){
  }
  if(total>0)return {pressure,side:yaw/total};
 }
+// Only a resolved receipt can prompt a glance. Keep its position even when
+// the injured ally moves on. A heavy hit already owns the longer witness beat.
+const present=(u,at)=>u.live&&!u.hidden&&u.curhp>0&&!(u.entryAt>at||u.deployedAt>at);
+const first=(a,b)=>(a.deployment??0)-(b.deployment??0)||(a.id<b.id?-1:a.id>b.id?1:0);
+const distance2=(u,h)=>(u.x-h.x)**2+(u.y-h.y)**2;
+function closeContact(u,battle,now){
+ if(battle?.phase!=='action'||battle.winner!=null||!present(u,now)||globalThis.CORIUM_VIEW?.quality==='low')return;
+ let contact,peer,range;
+ for(const v of battle.captains||[]){
+   if(v===u||v.side!==u.side||!present(v,now)||!v.impact)continue;
+   const h=v.impact,age=now-h.at;
+   if(!(age>.07&&age<.69&&Number.isFinite(h.at)&&Number.isFinite(h.loss)&&h.loss>0))continue;
+   if(!(Number.isFinite(h.x)&&Number.isFinite(h.y)&&h.x>=0&&h.x<=7&&h.y>=0&&h.y<=7))continue;
+   if(h.result!=='graze'&&h.result!=='intercept'&&!(h.result==='hit'&&h.loss<v.hp*.16))continue;
+   if(!present(v,h.at)||!present(u,h.at))continue;
+   const d=distance2(u,h);
+   if(!(d>.01&&d<=2.25))continue;
+   if(!contact||h.at>contact.at||h.at===contact.at&&(d<range||d===range&&first(v,peer)<0)){
+     contact=h;peer=v;range=d;
+   }
+ }
+ if(!contact)return;
+ const {at}=contact;
+ // A new action cancels a glance. Never pass it down the line if the
+ // nearest witness is busy. Deployment order breaks ties, not draw order.
+ if(u.stepAt<=now&&u.stepAt+(u.stepDuration??.48)>at||
+    u.strike?.at<=now&&u.strike.at>=at||u.impact?.at<=now&&u.impact.at>=at||
+    u.healedAt<=now&&u.healedAt>=at)return;
+ for(const w of battle.captains){
+   if(w===u||w===peer||w.side!==u.side||!present(w,at))continue;
+   const d=distance2(w,contact);
+   if(d>.01&&(d<range||d===range&&first(w,u)<0))return;
+ }
+ return {contact,peer:peer.id,range};
+}
 export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const {family,hand:s}=fitting(id,0),d=plan.offsets,name=plan.name,f=id[0];
  const plated=family==='heavy'||family==='shield'||family==='hammer',long=family==='staff'||family==='pole';
@@ -167,6 +202,29 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
    else{
      const strain=fieldStrain(id,u,p,now,battle,add,!!gaze);
      if(strain)plan.fieldStrain=strain;
+     // Allow a glance over the persistent fatigue pose, but never interrupt
+     // a threat, pincer, last survivor check or environmental cue.
+     const near=!gaze&&Number.isFinite(angle)&&(!strain||strain.kind==='weathered')&&closeContact(u,battle,now);
+     if(near){
+       const {contact:h,peer,range}=near,take=(seed+(h.take??0))&3;
+       const mech=f==='M',quick=temperament==='tense'||temperament==='fiery';
+       const delay=(quick?.075:mech?.09:.116)+.011*take;
+       const t=(now-h.at-delay)/(.44+.028*take);
+       if(t>0&&t<1){
+         const side=((h.x-u.x)*cos(angle)-(h.y-u.y)*sin(angle))/Math.sqrt(range);
+         const hurt=u.hp>0?ease(1-u.curhp/u.hp):0;
+         const strength=(h.result==='graze'?.68:h.result==='intercept'?.82:1)*(1-.26*hurt);
+         const glance=strength*(mech?ease(t/.16)-ease((t-.52)/.32):beat(t,0,.30,.93));
+         const follow=strength*beat(t,.14,plated?.55:.45,1)*(long||joined?.64:1);
+         const duck=beat(t,0,.20,.58)*(temperament==='veteran'?.5:1)*(1+.22*hurt);
+         // Union tucks its chin, Comet rolls a shoulder, Astra tips an ear.
+         // Monarch locks optics before moving the chassis. Both hands stay put.
+         add('head',mech?3*glance:(f==='U'?6:3)*duck-2*follow,
+           side*((mech?19:16)*glance-3*follow),side*(f==='A'?6:mech?0:-2)*glance);
+         add('chest',(plated?2:3)*follow,side*(f==='B'?6:4)*follow,side*(f==='B'?4:mech?0:1)*follow);
+         plan.company={kind:'glance',peer,take};
+       }
+     }
    }
  }
  if(gaze&&!plan.alert&&!plan.fieldStrain){

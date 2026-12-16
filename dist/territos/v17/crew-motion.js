@@ -12,11 +12,11 @@ export function crewEntries(manifest,catalog){
  return rows;
 }
 
-// Tempo, forward lean and the visible cargo anchor above each pack.
+// The drill, pick and long fork have different reaches and follow-through.
 const profiles={
- 'T-union':[1.68,.09,.946,-.222],
- 'T-black_comet':[1.34,.16,1.035,-.253],
- 'T-astra':[1.21,.055,.907,-.223]
+ 'T-union':{tempo:1.68,lean:.09,height:.946,depth:-.222,lag:.16,toolRange:.78},
+ 'T-black_comet':{tempo:1.34,lean:.16,height:1.035,depth:-.253,lag:.29,toolRange:.93},
+ 'T-astra':{tempo:1.21,lean:.055,height:.907,depth:-.223,lag:.09,toolRange:.67}
 };
 // Use the actual yield, including in paused/reduced views. The heavy pack
 // shares the fitted crystal's geometry and material and adds no idle draws.
@@ -106,38 +106,76 @@ function crewRig(a,id){
 function crewStride(u,p,phase,duration){
  const travel=p.travel??p.progress;
  if(!Number.isFinite(travel))return phase*1.5/duration%1;
- const start=(u.ix||0)+(u.iy||0)+(u.serial||0);
- return ((start&1)+3*travel)*.5%1;
+ // Consecutive berth and serial numbers used to cancel each other.
+ // Choose a lead foot and a small advance or delay per worker. Only
+ // change the offset during handover, never in the middle of a plant.
+ const serial=u.serial||0,mark=serial*.61803398875,half=Math.round(mark);
+ const start=(u.ix||0)+(u.iy||0)+serial+half;
+ const spread=easeCrew((Math.min(travel,1-travel)-.065)/.16);
+ const offset=Math.sin(Math.PI*(mark-half))*(.012+.066*spread);
+ return (1+((start&1)+3*travel)%2*.5+offset)%1;
 }
-function walkCrew(row,rig,t,loaded,heavy,lean,healing){
+function walkCrew(row,rig,t,loaded,heavy,profile,healing,serial,relief){
+ const {lean,lag,toolRange}=profile;
+ const take=Math.sin(2.39996*serial);
+ const delay=lag+.067*take+(heavy?.14:loaded?.076:0);
  const angle=2*Math.PI*t,drive=Math.sin(angle),weight=Math.cos(angle);
  const pelvis=.442-.022*drive*drive-(heavy?.007:loaded?.004:0);
- const shift=.008*weight,turn=-(loaded?.057:.096)*drive;
+ const shift=.008*weight,turn=-(loaded?.057:.096)*Math.sin(angle-.42*delay);
  const pitch=(loaded?lean+(heavy?.054:0):.073)+.013*Math.cos(2*angle-.38);
  const {hip,chest,head}=rig;
  // Lean over the belt. Banking the whole model around its feet also tips
  // the planted sole and throws the head and the crystal from side to side.
- hip.position.y=pelvis;hip.rotation.set(0,0,0);
+ hip.rotation.set(0,0,0);
  row.body.position.x=shift;
  if(!healing){
    chest.rotation.set(pitch,turn,.009*weight);
    head.rotation.set(-.62*pitch,-.76*turn,-.009*weight);
  }
+ const minDrop=.204;
+ let support=0,clearance=0;
  for(const l of rig.legs){
-   const {sign,thigh,shin,foot,a,b,width,upper,lower}=l;
+   const {sign}=l;
    const q=(2*t+(sign>0?0:1))%2;
    // Roll over the toe, fold the knee, then extend into heel contact.
    const toe=easeCrew((q-.115)/.545)*(1-easeCrew((q-.72)/.48));
    const heel=easeCrew((q-1.10)/.35)*(1-easeCrew((q-1.50)/.26));
    const swing=q>.5&&q<1.5?Math.sin(Math.PI*(q-.5))**2:0;
    const boot=.46*toe-.14*heel;
-   const [yaw,height,front,back]=l.sole;
-   const lift=height*Math.cos(boot)+(boot>0?front+.118*boot:-back)*Math.sin(boot)+(loaded?.063:.079)*swing;
+   const [,height,front,back]=l.sole;
+   const sole=height*Math.cos(boot)+(boot>0?front+.118*boot:-back)*Math.sin(boot);
    const wave=sign*drive;
-   // At mid-stance the sole moves back at the board's forward speed.
-   // Round off the ends of the swing before running out of leg length.
-   const z=-.013-.248*wave*(1-.246*wave*wave);
-   const x=sign*.103-thigh.position.x-shift,down=pelvis+thigh.position.y-lift;
+   // Counter actual tile travel under the flat sole. All three models
+   // share a .61 rig scale and the renderer's .70 trooper scale.
+   const distance=q<1?q:q-2;
+   const flat=1-easeCrew((Math.abs(distance)-.10)/.105);
+   const follow=-.013-.248*wave*(1-.246*wave*wave)-.055*swing;
+   l.z=follow+flat*(-.028-distance/(3*.61*.70)-follow);
+   l.pitch=boot;
+   l.lift=sole+(loaded?.063:.079)*swing;
+   if(relief){
+     // The samples include the lateral body shift. Follow the slope
+     // under each boot, fading the pitch as the knee comes forward.
+     const lane=sign*.125,center=l.z-.025*boot,heelZ=-.06,tipZ=front+.047;
+     const rear=relief(lane,center+heelZ),tip=relief(lane,center+tipZ);
+     const grade=(tip-rear)/(tipZ-heelZ);
+     const slope=Math.max(-.44,Math.min(.44,grade))*(1-.7*swing);
+     // Keep the higher edge clear when the step is steeper than the ankle.
+     const ground=Math.max(-.15,Math.min(.16,Math.max(rear-heelZ*slope,tip-tipZ*slope)));
+     l.pitch-=Math.atan(slope);
+     l.lift+=ground+sole*(Math.sqrt(1+slope*slope)-1);
+     support+=ground*easeCrew(.5+.9*sign*weight);
+     clearance=Math.max(clearance,l.lift-l.thigh.position.y+minDrop);
+   }
+ }
+ hip.position.y=Math.max(Math.min(.50,clearance),pelvis+Math.max(-.063,Math.min(.074,support)));
+ for(const l of rig.legs){
+   const {sign,thigh,shin,foot,a,b,width,upper,lower,z}=l;
+   const x=sign*.103-thigh.position.x-shift;
+   // At a terrace lip the boots can straddle different levels. Keep
+   // a little flex in the trailing knee instead of locking or stretching.
+   const limit=Math.sqrt((a+b-.001)**2+width*width-x*x-z*z);
+   const down=Math.max(minDrop,Math.min(limit,hip.position.y+thigh.position.y-l.lift));
    const drop=Math.sqrt(down*down+x*x-width*width);
    const roll=Math.atan2(x,down)-Math.atan2(width,drop);
    const knee=Math.acos(Math.max(-1,Math.min(1,(drop*drop+z*z-a*a-b*b)/(2*a*b))));
@@ -145,12 +183,14 @@ function walkCrew(row,rig,t,loaded,heavy,lean,healing){
    const flex=reach-upper,bend=knee+upper-lower;
    thigh.rotation.set(flex,0,roll,'ZXY');
    shin.rotation.set(bend,0,0);
-   foot.rotation.set(boot-flex-bend,yaw,-roll,'XZY');
+   foot.rotation.set(l.pitch-flex-bend,l.sole[0],-roll,'XZY');
    // A short opposite arm swing keeps the held tool close to the pack.
    if(healing)continue;
-   const arm=sign*Math.sin(angle-.21);
-   l.arm.rotation.set(-.12-(loaded?.16:.31)*arm,0,sign*.052);
-   l.elbow.rotation.set(-.19-.11*Math.max(0,arm),0,0);
+   const arm=sign*Math.sin(angle-delay);
+   const arc=(heavy?.135:loaded?.17:.31)*(sign<0?toolRange:1);
+   l.arm.rotation.set(-.12-arc*arm,0,sign*.052);
+   const catchUp=sign*Math.sin(angle-delay-.18);
+   l.elbow.rotation.set(-.19-.11*Math.max(0,catchUp),0,0);
  }
 }
 
@@ -166,7 +206,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    base.length=0;
  }
  row.g.userData.unitArt.awareness=null;
- const [tempo,lean,height,depth]=profiles[row.art.u.id];
+ const profile=profiles[row.art.u.id],{tempo,lean,height,depth}=profile;
  const loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!terminal,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
  const reaction=crewReaction(u,time,reduced);
  // A .72 s haul sometimes ends just before the next .05 s battle tick.
@@ -205,7 +245,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
  // A deposit heal may overlap the next departure. Keep its upper-body
  // clip while the feet continue on the same clock as a normal departure.
  const stride=rig&&moving&&!working&&(!reaction||mobileHit||state==='heal');
- if(stride)walkCrew(row,rig,cycle,loaded,heavy,lean,state==='heal');
+ if(stride)walkCrew(row,rig,cycle,loaded,heavy,profile,state==='heal',u.serial||0,p.moving?p.footRelief:null);
  row.g.userData.unitArt.motion=state;
  row.g.userData.unitArt.mineVariant=null;
  if(a.scene&&!reduced&&!terminal&&(!reaction||mobileHit)){

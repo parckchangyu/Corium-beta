@@ -1,4 +1,4 @@
-import {placeFeet,soleProfile} from './walk-cycle.js';
+import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js';
 import {finishExchange} from './battle-life.js';
 import {supportVertices} from './final-pose.js';
 import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js';
@@ -6,7 +6,7 @@ import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
 import {restCycle} from './crew-motion.js';
-import {bodyStyle,releaseTime,transfer} from './combat-footwork.js';
+import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js';
 import {guarding,preparing} from './elite-motion-events.js';
 import {attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
@@ -1019,6 +1019,11 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
    if(plan.delivery?.attack)plan.rhythm=accent;
    exchangePose(id,u,plan,now,bodyTime,memory.previousStrike??NaN);
    transfer(plan,u,style);
+   if(!options.showcase){
+     const arrival=arrivalStep(plan,u,p,now);
+     if(arrival)plan.arrival=arrival;
+     recoverStrike(plan,u);
+   }
    if(p.field)finishExchange(plan,p,u,now,plan.delivery?.hand??attackFitting(id,step,u.rng).hand,!c.arms.some(Boolean));
  }
  if(!options.terminal&&!options.showcase&&Number.isFinite(u.healedAt))
@@ -1062,16 +1067,60 @@ export function makePoseRig(T,scene,motions,id){
  return {id,nodes,rest,samplers,feet,memory:motionMemory(),time:null,key:null,transition:null,euler:new T.Euler(),delta:new T.Quaternion(),v:new T.Vector3(),inverse:new T.Matrix4()};
 }
 function updateWorld(row){row.g.updateWorldMatrix(true,false);row.g.updateMatrixWorld(true)}
-function floorOf(row,r,planted=false,landing=false,fall=false){
+function floorOf(row,r,planted=false,landing=false,fall=false,relief=null){
  updateWorld(row);r.inverse.copy(row.body.matrixWorld).invert();let y=Infinity;
  for(const {mesh,ids,soles,landing:contact,support,contacts} of r.feet){
-   const vertices=fall?support:landing&&contact?contact:r.walking&&contacts?contacts:planted?soles:ids;
+   const vertices=fall?support:landing&&contact?contact:(r.walking||r.arrivalContact)&&contacts?contacts:planted?soles:ids;
    for(const j of vertices){
-     mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);y=Math.min(y,r.v.y);
+     mesh.getVertexPosition(j,r.v).applyMatrix4(mesh.matrixWorld).applyMatrix4(r.inverse);
+     y=Math.min(y,r.v.y-(relief?relief(r.v.x,r.v.z):0));
    }
  }
  return y;
 }
+// The upper body and gaze are already at the hit. Leave the pelvis over
+// the last foot for a fraction longer. Counter-rotate the chest so the
+// direction of the strike and the two-handed grip survive the transfer.
+function landStep(r,step){
+ const hip=r.nodes.get('pelvis'),chest=r.nodes.get('chest');
+ const {load,turn}=step,hold=1-load;
+ const origin=r.rest.get('pelvis'),angle=clamp(turn,-1.12,1.12);
+ const axis=r.v.set(0,1,0),rotate=r.delta.setFromAxisAngle(axis,angle);
+ const start=origin.p.clone().applyQuaternion(rotate);
+ const side=firstBoot(r.id)>0?'left_':'right_';
+ let reach;
+ if(Math.abs(turn)>1.12){
+   // In a reversal, shift toward the planted boot instead of bending
+   // the spine through a half turn. Release it as the free foot lands.
+   const foot=origin.p.clone();
+   for(const part of ['thigh','shin','foot'])foot.add(r.rest.get(side+part).p);
+   const shift=foot.clone().applyAxisAngle(axis,turn).sub(foot.applyQuaternion(rotate));
+   const loadShift=shift.clone().clampLength(0,.115);
+   start.add(loadShift);
+   reach=shift.sub(loadShift).clampLength(0,.12).multiplyScalar(hold);
+ }
+ chest.quaternion.premultiply(hip.quaternion);
+ hip.position.lerp(start,hold);
+ hip.quaternion.slerp(rotate.multiply(origin.q),hold);
+ chest.quaternion.premultiply(r.delta.copy(hip.quaternion).invert());
+ for(const key of lowerBody){
+   if(key==='pelvis')continue;
+   const bone=r.nodes.get(key);
+   bone.quaternion.slerp(r.rest.get(key).q,hold);
+ }
+ if(reach?.lengthSq()>1e-10){
+   // Let the supporting leg take the rest of a tight pivot. Rotate
+   // the chain as a unit and cancel at the ankle to keep its sole flat.
+   const thigh=r.nodes.get(side+'thigh'),shin=r.nodes.get(side+'shin'),foot=r.nodes.get(side+'foot');
+   reach.applyQuaternion(r.delta.copy(hip.quaternion).invert());
+   const leg=foot.position.clone().applyQuaternion(shin.quaternion).add(shin.position).applyQuaternion(thigh.quaternion);
+   const aim=reach.add(leg).normalize();
+   const rotation=thigh.quaternion.clone().multiply(shin.quaternion).multiply(foot.quaternion);
+   thigh.quaternion.premultiply(r.delta.setFromUnitVectors(leg.normalize(),aim));
+   foot.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert().multiply(rotation);
+ }
+}
+
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const r=row.external.polish;if(!r)return false;
  const plan=planMotion(r.id,u,{...p,yaw:row.g.rotation.y},now,battle,motion,row.external.durations,r.memory,options);
@@ -1093,6 +1142,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(!walking)r.stepBlend=null;
    else if(!r.walking)r.stepBlend=motion.walk?{...r.transition,span:plan.stepBlend}:r.transition;
  }
+ r.arrivalContact=!!plan.arrival||plan.name==='hit'&&!options.showcase&&!options.reduced&&!plan.delivery?.brace;
  r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;r.walking=walking;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
  // A left-leading rig samples the opposite arm swing of the same loop.
@@ -1130,7 +1180,10 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const v=plan.delivery;
  if(plan.balance)hip.position.z+=plan.balance.travel;
  deliver(T,r,v,plan.balance);
- if(plan.gait)placeFeet(T,r,plan.gait,row.g.scale.z);
+ // Fade into the authored idle stance over the last fraction of travel.
+ const weight=plan.gait?.load;
+ const relief=weight&&p.footRelief?(weight===1?p.footRelief:(x,z)=>weight*p.footRelief(x,z)):null;
+ if(plan.gait)placeFeet(T,r,plan.gait,row.g.scale.z,relief);
  let blend=1;
  if(r.transition||r.stepBlend){
    if(r.transition)blend=smooth((now-r.transition.at)/r.transition.span);
@@ -1145,6 +1198,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(blend>=1)r.transition=null;
    if(stride>=1)r.stepBlend=null;
  }
+ if(plan.arrival)landStep(r,plan.arrival);
  let correction=0;
  if(plan.collapse){
    const low=floorOf(row,r,false,false,true);
@@ -1159,7 +1213,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    }
  }else if(plan.ground&&Number.isFinite(baseline)){
    const folding=plan.delivery?.fold!=null;
-   const y=floorOf(row,r,!!plan.gait||r.planted||r.transition?.planted||!!v?.attack,folding);
+   const y=floorOf(row,r,!!plan.gait||r.planted||r.transition?.planted||!!v?.attack,folding,false,relief);
    if(Number.isFinite(y)){
      const travel=folding?.46:.17;
      correction=clamp(baseline-y,-travel,travel);
