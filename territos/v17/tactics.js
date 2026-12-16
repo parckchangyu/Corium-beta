@@ -648,7 +648,7 @@ function syncCaptain(){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
       if(!button)continue;
-      const locked=inHomeBerth(cp,mode==='attack'?attackOrigin(cp):cp);
+      const locked=inOrderBerth(cp,mode==='attack'?attackOrigin(cp):cp);
       button.disabled=!canPlan(cp)||locked&&!button.dataset.clear;
       button.title=button.dataset.clear?'예약 취소':locked?'베이스를 벗어나면 공격할 수 있습니다':'';
     }

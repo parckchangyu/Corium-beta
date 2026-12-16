@@ -109,7 +109,7 @@ const FieldAbilities = (() => {
     if(['evade','dash','swap','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return {name:'PHASE LOCKED'};
     if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
-    if(inHomeBerth(u,origin)&&(s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)))return {name:'BASE LOCKED'};
+    if((planning?inOrderBerth(u,origin):inHomeBerth(u,origin))&&(s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)))return {name:'BASE LOCKED'};
     if(state.pause||(planning?state.phase==='command'&&!canPlan(u):state.phase!=='action')||s.window&&!planning&&!s.window(u))return {name:'PHASE LOCKED'};
     if(planning&&u.commands?.includes('skill/'+s.id))return {name:'QUEUED'};
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
@@ -119,7 +119,7 @@ const FieldAbilities = (() => {
     const s=skillFor(u,id);
     if(!s||side!==u.side||!u.live||!state.captains.includes(u)||!['READY','TARGETING'].includes(status(u,id,planning).name))return false;
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
-    const caster=origin===u?u:{...u,x:origin.x,y:origin.y};
+    const caster=origin===u?u:{...u,x:origin.x,y:origin.y,planningUnit:u};
     const at=target===u?caster:target;
     if(s.target==='enemy'&&(!target||!lineOfSight(caster,at)))return false;
     if(s.target==='self'&&target!==u)return false;

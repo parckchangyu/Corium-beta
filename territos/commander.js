@@ -157,6 +157,24 @@ async function localVerifier(name, pass, salt) {
 
 const LOCAL_COMMAND = ':field-command';
 let volatileStorage = false;
+// Only a committed local transaction is visible in profileDb. Account
+// refreshes must also wait for the final rollback of a rejected formation.
+const profileWrites=new Map();
+function trackProfileWrite(name,write){
+  if(!write?.then)return write;
+  const pending=profileWrites.get(name)??new Set();
+  profileWrites.set(name,pending);
+  pending.add(write);
+  const clear=()=>{
+    pending.delete(write);
+    if(!pending.size)profileWrites.delete(name);
+  };
+  write.then(clear,clear);
+  return write;
+}
+async function waitForProfileWrites(name){
+  while(profileWrites.has(name))await Promise.allSettled([...profileWrites.get(name)]);
+}
 // IndexedDB reads and writes the account in one transaction. Web Storage is the
 // synchronous boot/export mirror and the source of records from older versions.
 function profileWrite(name,edit){
@@ -184,7 +202,7 @@ function profileWrite(name,edit){
   if(!globalThis.indexedDB){
     try{return publish(prepare())}catch{return false}
   }
-  return new Promise(resolve=>{
+  return trackProfileWrite(name,new Promise(resolve=>{
     const open=indexedDB.open(PROFILE_DB+'-lock',1);
     open.onupgradeneeded=()=>open.result.createObjectStore('mutex');
     open.onerror=()=>resolve(false);
@@ -201,7 +219,7 @@ function profileWrite(name,edit){
       tx.oncomplete=()=>{db.close();resolve(publish(entry,true))};
       tx.onabort=()=>{db.close();resolve(false)};
     };
-  });
+  }));
 }
 function applySaved(data,name){
   if(name!==activeProfile)return;
@@ -215,6 +233,11 @@ function applySaved(data,name){
 }
 function storeProfile(){
   if(!activeProfile||!profileData)return false;
+  // A settings or stage change must not commit an unconfirmed squad.
+  if(pendingSquad===profileData&&pendingSquadWrite){
+    const profile=profileData;
+    return pendingSquadWrite.then(()=>profileData===profile&&storeProfile());
+  }
   Object.assign(profileData,{faction:prefFaction,deck:deck.slice(),stage,unlocked,sound,activePreset});
   const name=activeProfile,epoch=profileData.rewardBook.epoch,before=profileBaseline,requested=copyData(profileData);
   /* beta-access */
@@ -247,7 +270,7 @@ function storeProfile(){
     if(!saved&&activeProfile===name&&sameData(profileBaseline,requested))profileBaseline=before;
     return saved;
   };
-  return write?.then?write.then(finish,()=>finish(false)):finish(write);
+  return write?.then?trackProfileWrite(name,write.then(finish,()=>finish(false))):finish(write);
 }
 save=storeProfile;
 function replaceCurrentProfile(raw){
@@ -299,7 +322,7 @@ function openLocalCommand() {
   loadProfile(LOCAL_COMMAND);
 }
 let activePreset = 1;
-let pendingSquad=null;
+let pendingSquad=null,pendingSquadWrite=null;
 function presetDeck(faction, slot) {
   if (faction === prefFaction && slot === activePreset) return deck;
   const stored = profileData.presets[faction + '|' + slot];
@@ -319,8 +342,10 @@ function starterDeck(faction) {
   return (CampaignRewards.starters[faction]||[]).slice();
 }
 function selectPreset(slot, faction = prefFaction) {
-  if(pendingSquad===profileData)return;
-  if (faction === prefFaction && slot === activePreset) return;
+  if(pendingSquad===profileData)return false;
+  if (faction === prefFaction && slot === activePreset) return true;
+  const profile=profileData;
+  const prior={faction:prefFaction,activePreset,deck,stage,presets:copyData(profile.presets)};
   const nextDeck = presetDeck(faction, slot) ?? starterDeck(faction);
   // Older profiles may hold the current formation only in the active deck.
   profileData.presets[prefFaction + '|' + activePreset] = deck.slice();
@@ -328,36 +353,52 @@ function selectPreset(slot, faction = prefFaction) {
   if(!profileData.master)stage=CampaignRewards.next(profileData,faction,stage);
   activePreset = slot;
   deck = nextDeck.slice(0,DECK_SIZE);
-  storeProfile();
-  renderMenu();
-}
-function changeFaction(faction) { selectPreset(1, faction); }
-function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();return storeProfile()}
-function commitManualSquad(next){
-  if(pendingSquad===profileData)return false;
-  const profile=profileData,key=prefFaction+'|'+activePreset,previous=deck,stored=profile.presets[key];
-  const before=profileBaseline;
-  pendingSquad=profile;
-  deck=next;
+  const result=commitSquadEdit(deck,storeProfile,()=>{
+    prefFaction=prior.faction;activePreset=prior.activePreset;deck=prior.deck;stage=prior.stage;
+    Object.assign(profile,prior,{deck:deck.slice()});
+  });
   const finish=ok=>{
-    if(pendingSquad===profile)pendingSquad=null;
-    // A reload, account change or mode switch may have installed a new deck
-    // while the storage lock was pending. Never revert that newer formation.
-    if(!ok&&profileData===profile&&deck===next){
-      deck=previous;
-      profile.deck=previous.slice();
-      if(stored)profile.presets[key]=stored;
-      else delete profile.presets[key];
+    if(profileData===profile){
+      renderMenu();
+      if(!ok)rejectAction('스쿼드를 변경하지 못했습니다\n이전 편성으로 돌아갑니다');
     }
     return ok;
   };
+  if(result?.then){renderMenu();return result.then(finish)}
+  return finish(result);
+}
+function changeFaction(faction) { return selectPreset(1, faction); }
+function savePreset(){profileData.presets[prefFaction+'|'+activePreset]=deck.slice();return storeProfile()}
+function commitSquadEdit(next,saveEdit,rollback){
+  if(pendingSquad===profileData)return false;
+  const profile=profileData,before=profileBaseline;
+  pendingSquad=profile;pendingSquadWrite=null;
+  deck=next;
+  const finish=ok=>{
+    if(pendingSquad===profile){pendingSquad=null;pendingSquadWrite=null}
+    // A reload, account change or mode switch may have installed a new deck
+    // while the storage lock was pending. Never revert that newer formation.
+    if(!ok&&profileData===profile&&deck===next)rollback();
+    return ok;
+  };
   try{
-    const saved=savePreset();
-    return saved?.then?saved.then(finish,()=>finish(false)):finish(saved);
+    const saved=saveEdit();
+    if(!saved?.then)return finish(saved);
+    pendingSquadWrite=trackProfileWrite(activeProfile,saved.then(finish,()=>finish(false)));
+    return pendingSquadWrite;
   }catch{
     if(profileData===profile)profileBaseline=before;
     return finish(false);
   }
+}
+function commitManualSquad(next){
+  const profile=profileData,key=prefFaction+'|'+activePreset,previous=deck,stored=profile.presets[key];
+  return commitSquadEdit(next,savePreset,()=>{
+    deck=previous;
+    profile.deck=previous.slice();
+    if(stored)profile.presets[key]=stored;
+    else delete profile.presets[key];
+  });
 }
 function selectSquadCaptain(id){
   const seat=deck.indexOf(id);
@@ -393,8 +434,10 @@ let supplyPending=false;
 function economicChange(name,epoch,change,attemptId){
   return profileWrite(name,data=>{
     if(data.rewardBook.epoch!==epoch)return {data,result:false,replay:true};
-    if(attemptId&&Object.hasOwn(data.rewardBook.attempts,attemptId))
-      return {data,result:data.rewardBook.attempts[attemptId],replay:true};
+    if(attemptId&&Object.hasOwn(data.rewardBook.attempts,attemptId)){
+      const stored=data.rewardBook.attempts[attemptId];
+      return {data,result:CampaignRewards.readReceipt?.(stored)??stored,replay:true};
+    }
     const result=change(data);
     return {data,result,replay:!result};
   });

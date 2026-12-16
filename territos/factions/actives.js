@@ -51,9 +51,10 @@ const SeasonActives=(()=>{
     return {x:t.x+step.x,y:t.y+step.y};
   }
   const inArea=(p,t,n)=>attackDistance(p,t)<=n&&lineOfSight(p,t);
-  function dock(t){return border(state.site[t.side]).filter(p=>vacancy(p,t)).sort((a,b)=>dist(t,a)-dist(t,b)||cellKey(a)-cellKey(b))[0]}
+  function dock(t){return border(orderSite(t.side)).filter(p=>vacancy(p,t)).sort((a,b)=>dist(t,a)-dist(t,b)||cellKey(a)-cellKey(b))[0]}
+  function vacantFor(u,p){return dist(u,p)>0&&vacancy(p,u.planningUnit)}
   function dashPath(u,t){if(u.x!==t.x&&u.y!==t.y||!dist(u,t))return false;
-    for(let i=1;i<=dist(u,t);i++)if(!vacancy({x:u.x+Math.sign(t.x-u.x)*i,y:u.y+Math.sign(t.y-u.y)*i}))return false;
+    for(let i=1;i<=dist(u,t);i++)if(!vacantFor(u,{x:u.x+Math.sign(t.x-u.x)*i,y:u.y+Math.sign(t.y-u.y)*i}))return false;
     return true;
   }
   function legal(u,t,s){
@@ -65,14 +66,14 @@ const SeasonActives=(()=>{
       case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
 
       case 'dash':return dashPath(u,t);
-      case 'standard':return vacancy(t)&&!inHomeBerth(u,t)&&!inHomeBerth({side:1-u.side},t)&&!Succession.active(u,t);
+      case 'standard':return vacantFor(u,t)&&!inOrderBerth(u,t)&&!inHomeBerth({side:1-u.side},t)&&!Succession.active(u,t);
       case 'breakthrough':return !current(u,'bind')&&dashPath(u,t)&&Succession.active(u,t);
       case 'oath':return !!t.id&&t.id!==u.id&&t.side===u.side;
-      case 'wall':return vacancy(t)&&!border(state.site[0]).concat(border(state.site[1])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
-      case 'trap':return vacancy(t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
-      case 'push':case 'pull':return dist(u,t)>0&&vacancy(shiftCell(u,t,s.effect==='pull'));
+      case 'wall':return vacantFor(u,t)&&!border(orderSite(u.side)).concat(border(state.site[1-u.side])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t));
+      case 'trap':return vacantFor(u,t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
+      case 'push':case 'pull':return dist(u,t)>0&&vacantFor(u,shiftCell(u,t,s.effect==='pull'));
       case 'swap':return t!==u&&!!t.id&&vacancy(t,t)&&vacancy(u,u);
-      case 'evac':return !!t.id&&!inHomeBerth(t)&&!!dock(t);
+      case 'evac':return !!t.id&&!inOrderBerth(t)&&!!dock(t);
 
       case 'shield':case 'boost':return u===t;
       case 'overdrive':return u.curhp>u.hp*.12;

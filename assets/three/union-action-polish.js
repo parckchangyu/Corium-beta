@@ -1,16 +1,16 @@
-import {finishExchange} from './battle-life.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {supportVertices} from './final-pose.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
+import {finishExchange} from './battle-life.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {supportVertices} from './final-pose.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {restCycle} from './crew-motion.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {bodyStyle,releaseTime,transfer} from './combat-footwork.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {guarding,preparing} from './elite-motion-events.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {lifeMotion} from './life-motion.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {stageBody,finishMotion} from './elite-performance.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
+import {restCycle} from './crew-motion.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {bodyStyle,releaseTime,transfer} from './combat-footwork.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {guarding,preparing} from './elite-motion-events.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {lifeMotion} from './life-motion.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {stageBody,finishMotion} from './elite-performance.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
 const rows={
   "U01": [
     "shield-vanguard",

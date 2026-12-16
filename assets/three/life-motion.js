@@ -1,8 +1,8 @@
-import {habit,idleGesture} from './battle-life.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
-import {collapse} from './final-pose.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
+import {habit,idleGesture} from './battle-life.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
+import {collapse} from './final-pose.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
-import {fitting} from './armament.js?rev=25f3cf4e836b453eb5dc15a49141cfaa0036247a';
+import {fitting} from './armament.js?rev=e4a5f1bec529e00693af6faf18a5c9ff892c19bf';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>limit(x)**2*(3-2*limit(x));

@@ -121,10 +121,11 @@ function mineWorkTiles(mines,stageId,openingSite=0){
     'HEW','HEW','VNS','HNS','HEW'
   ][stageId-1]||'HNS';
   const offsets={N:[0,-1],S:[0,1],W:[-1,0],E:[1,0]};
-  // In the central contest missions the two faces run across the
-  // opening axis. Either pair of docks has a 3–4 step approach.
+  // Run the work tiles across the opening axis in the central contests
+  // and in Grove 2 and Basin 2, where the former second route was 6–8 steps.
   const mission=missionNumber(stageId);
-  const center=mission===3||mission===4?(openingSite%2?'NS':'WE'):(pattern[0]==='H'?'WE':'NS');
+  const cross=mission===3||mission===4||stageId===12||stageId===17;
+  const center=cross?(openingSite%2?'NS':'WE'):(pattern[0]==='H'?'WE':'NS');
   return mines.map(([x,y],i)=>{
     const dirs=i===0?center:
       openingSite%2?(x<4?'W':'E'):(y<4?'N':'S');
@@ -265,8 +266,17 @@ function dockedSite(scene,side){
 }
 function berthProtection(u){return dockedSite(state,u.side)!=null&&inHomeBerth(u)}
 function baseImmune(u){return !u.id&&berthProtection(u)}
-function inHomeBerth(u,position=u){
-  const site=state.site[u.side];
+function orderSite(side){
+  if(state.phase==='command'){
+    const trip=state.events?.filter(e=>e.type==='carrier'&&e.side===side).at(-1);
+    if(trip)return trip.site;
+  }
+  return state.site[side];
+}
+function inOrderBerth(u,position=u){
+  return inHomeBerth(u,position,orderSite(u.side));
+}
+function inHomeBerth(u,position=u,site=state.site[u.side]){
   const {x,y}=position;
   return site===0||site===2?(y===(site===0?7:0)&&x>=2&&x<=5):(x===(site===1?7:0)&&y>=2&&y<=5);
 }
@@ -405,17 +415,17 @@ function basicAttackInRange(origin,target,range){
 }
 function basicAttackCells(origin,range,shooter=origin){return attackCells(origin,range,shooter).filter(p=>basicAttackInRange(origin,p,range))}
 // A selected guard command previews precisely its eight-way line-of-sight footprint.
-function guardPreview(cp){return !cp?.live||inHomeBerth(cp)?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
+function guardPreview(cp){return !cp?.live||inOrderBerth(cp)?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
 // A single attack origin, derived only from orders committed before the attack slot.
 function attackOrigin(cp){return plannedOrigin(cp,'attack')}
 function attackPreview(cp){
   const origin=attackOrigin(cp),range=FieldAbilities.stat(cp,'rng');
-  if(inHomeBerth(cp,origin))return {origin,cells:[],rocks:[]};
+  if(inOrderBerth(cp,origin))return {origin,cells:[],rocks:[]};
   return {origin,cells:basicAttackCells(origin,range,cp),rocks:state.environment.rocks.filter(p=>basicAttackInRange(origin,p,range)&&lineOfSight(origin,p,true,null,cp))};
 }
 function targetAlive(u){return u.id?u.live:u.hp>0}
 // Integer midpoint crossings keep sight symmetric, including exact corner ties.
-function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.id?a:null,intended=null){
+function lineOfSight(a,b,rockEndpoint=false,contact=null,shooter=a.planningUnit??(a.id?a:null),intended=null){
   const endpointValid=valid(b.x,b.y)||rockEndpoint&&RegionEnvironment.rockAt(b);
   if(!endpointValid&&!contact)return false;
   const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
@@ -468,7 +478,26 @@ function changesPlannedPosition(effect){
   return effect==='dash'||effect==='swap'||effect==='breakthrough';
 }
 function canReserveAttack(cp,origin,to,rock){
-  return !inHomeBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&lineOfSight(origin,to,rock,null,cp);
+  return !inOrderBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&lineOfSight(origin,to,rock,null,cp);
+}
+function reviewBerthOrders(cp){
+  // Only revisit rules affected by a berth change. A prior move or dash
+  // may already have taken the shooter out of the new base at this slot.
+  const labels=[],boarding=cp.commands?.includes('withdraw');
+  for(const key of cp.commands?.slice()||[]){
+    let label='';
+    if(key==='guard'&&inOrderBerth(cp))label='경계';
+    if(key==='attack'&&inOrderBerth(cp,attackOrigin(cp)))label='공격';
+    if(key.startsWith('skill/')){
+      const id=key.slice(6),skill=FieldAbilities.skillFor(cp,id);
+      if(FieldAbilities.status(cp,id,true).name==='BASE LOCKED'||
+        (['wall','standard','evac'].includes(skill?.effect)&&inOrderBerth(cp,cp.skillTargets[key])))label=skill.name;
+    }
+    if(label){cancelCommand(cp,key);labels.push(label)}
+  }
+  revalidateWithdrawal(cp);
+  if(boarding&&!cp.commands.includes('withdraw'))labels.push('철수');
+  return labels;
 }
 function reviewFollowingOrders(cp,index){
   // Replay only the suffix against its retained prefix. Each validator sees
@@ -516,13 +545,13 @@ function planAttack(cp,tile,target=null){
   return true;
 }
 function planGuard(cp){
-  if(!canPlan(cp)||inHomeBerth(cp))return false;
+  if(!canPlan(cp)||inOrderBerth(cp))return false;
   for(const key of [...(cp.commands||[])])cancelCommand(cp,key);
   cancelCommand(cp,'move');cancelCommand(cp,'attack');recordCommand(cp,'guard');cp.order={kind:'guard'};return true;
 }
 function plannedWithdrawalBase(cp){
   if(!cp.commands?.includes('move')||!cp.route.length)return false;
-  const site=state.events.filter(e=>e.type==='carrier'&&e.side===cp.side).at(-1)?.site??state.site[cp.side];
+  const site=orderSite(cp.side);
   const endpoint=cp.route.at(-1),origin=plannedOrigin(cp,'withdraw');
   const atBase=p=>valid(p.x,p.y)&&border(site).some(t=>!dist(t,p));
   return atBase(endpoint)&&atBase(origin);
@@ -1659,10 +1688,11 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
   if(!lineOfSight(cp,old))return {result:'blocked'};
   return {result:dist(to,old)===1?'graze':'evade',target:old};
 }
-function tacticalFeedback(cp,result,to){
-  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
+function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
   cp.order.result=result;
+  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
+  if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
   if(['miss','outside','blocked','protected'].includes(result))
@@ -1690,7 +1720,6 @@ function orderedStrike(cp,outcome,to,hits,power){
   const ordinaryPower=power*state.economy.tactics.hit;
   const aimed=cp.pursuitAim||cp.order;
   aimed.followWindow=!!(cp.order.remaining&&target?.id&&(result==='evade'||result==='graze'));
-  if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(target&&baseImmune(target)){
     tacticalFeedback(cp,'protected',to);
     const row=state.tacticalStats?.units[cp.id];if(row)row.protected=(row.protected||0)+1;return;
@@ -1698,7 +1727,7 @@ function orderedStrike(cp,outcome,to,hits,power){
   // Keep the original tile for prediction. Wind-up, impact and particles
   // must converge on just the recipient's final tile on a graze.
   if(result==='graze'&&target)to=tilePosition(target);
-  tacticalFeedback(cp,result,to);
+  tacticalFeedback(cp,result,to,target);
   const row=state.tacticalStats?.units[cp.id];
   if(row)row[result]=(row[result]||0)+1;
   if(!target||result==='evade')return;
@@ -1803,6 +1832,7 @@ function engagement(hits,units=state.captains,localClock=null){
     if(cp.attackClosed)continue;
     const outcome=resolveTile(cp),aim=outcome.result==='graze'?outcome.target:cp.pursuitAim?.to||order.to;
     if(remaining>1e-8){
+      if(outcome.result==='evade'){cp.windup=null;continue}
       if((outcome.target||outcome.result==='structure')&&!cp.windup)cp.windup={at:state.elapsed,duration:remaining,tx:aim.x,ty:aim.y};
       continue;
     }
@@ -2210,11 +2240,13 @@ function handleTap(x,y) {
         state.events.push({type:'carrier',side:0,site});
         const cancelled=[];
         for(const cp of state.captains){
-          if(cp.live&&cp.side===0&&revalidateWithdrawal(cp))cancelled.push(cp.name);
+          if(!cp.live||cp.side!==0)continue;
+          const labels=reviewBerthOrders(cp);
+          if(labels.length)cancelled.push(cp.name+' '+labels.join('·'));
         }
         hidePanels();updateSlots();uiSound('confirm');
         const order='부두 '+'ABCD'[site]+' 이동 예약';
-        if(cancelled.length)toast(order+' · '+cancelled.join(', ')+' 철수 예약 취소','error');
+        if(cancelled.length)toast(order+' · '+cancelled.join(', ')+' 예약 취소','error');
         else toast(order);
         return;
       }
@@ -2422,10 +2454,15 @@ const StoryOrders=(()=>{
   }
   // Mission 2 teaches escorting. React to a cluster at a public mine,
   // never to a player's assignments, future destinations or queued orders.
-  function scoutConvoy(plan){
+  function scoutConvoy(plan,raidAt){
     if(state.round<3||plan.mode==='bank'||plan.mode==='defend'||plan.mode==='raid')return;
-    const guards=state.captains.filter(u=>u.side===0&&u.live);
+    const guards=state.captains.filter(u=>u.side===0&&u.live&&!inHomeBerth(u));
     const crew=activeTroops(0),visible=crew.filter(t=>!baseImmune(t));
+    // From round seven, an exposed group at the central crossing opens
+    // the way to the carrier. A close escort on either face holds the
+    // crossing; a lone scout elsewhere still screens its own mine.
+    const atCenter=u=>state.mineFaces[0].some(p=>attackDistance(u,p)<=1);
+    if(state.round>=raidAt&&!guards.some(atCenter)&&visible.filter(atCenter).length>=2)plan.flank=true;
     let best=1;
     for(const {i,blocked} of plan.route){
       if(blocked)continue;
@@ -2454,13 +2491,14 @@ const StoryOrders=(()=>{
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
     }
     contestCenter(plan);
-    if(mission===2)scoutConvoy(plan);
     // Do not let the two opening missions reward unattended harvesting.
     if(mission<3){
       const raidAt=mission===1?10:7;
+      if(mission===2)scoutConvoy(plan,raidAt);
       // The introductory mission still gives credit for any deployment.
-      // In mission 2 only a living elite outside the berth deters the raid.
-      if(state.round>=raidAt&&!state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)))){
+      // In mission 2 isolated defenders can also leave the crossing open.
+      const guarded=state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)));
+      if(state.round>=raidAt&&(plan.flank||!guarded)){
         plan.mode='raid';
         // Allow a second paid sortie four rounds after raids unlock.
         if(state.round>=raidAt+4)plan.profile.escorts=2;
