@@ -32,7 +32,7 @@ export async function installFinale(patch,one){
     'else if(!u.carry&&drop>=0&&drop<.52&&!paint.finalDrop?.(u)){'));
   await patch('territos/v17/three-renderer.js',s=>{
     const begin='  function begin(input,w,h,ratio,e,current,time,showcase,shots){';
-    const fx='fx(i,e,current,time,shots);';
+    const fx='fx(i,e,current,time,shots,showcase,low);';
     s=one(s,begin,ships+'\n'+cargo+'\n'+begin);
     s=one(s,fx,fx+'\n      (i.finaleCarriers??=createFinaleCarriers(T)).update(i,e,current,time,showcase);\n      drawFinaleCargo(i,e,current,time,showcase);');
     const draw='i.skillObjects.draw(current,time,paint,i.actorsByUnit);';
