@@ -1,7 +1,7 @@
 {
-  "source": "e4a5f1bec529e00693af6faf18a5c9ff892c19bf",
+  "source": "d0c4df713cc8a258e5ce6941c92d803968c639f5",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.459",
+  "version": "1.460",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,
@@ -89,7 +89,7 @@
     "outline": "separate"
   },
   "unitArtRevision": "unit-v1313",
-  "unitArtHash": "71af35d22a24c570954d869b66c3756fce5460bfebde29e43a374e6e004bd98d",
+  "unitArtHash": "fbb0b092408974f7a9bb6fc0bdee4caf090dcb2aa0e61d98efe158e124e71253",
   "unitArtDesigns": 84,
   "mechanicalCrew": "T-monarch-squire-01",
   "externalElites": {
@@ -212,7 +212,7 @@
     "hitbox": "projected native hull"
   },
   "simulation": "40s command settled in fixed steps immediately after both ready, 3s response floor on move/attack, full opening shuffle, spaced fixed deposits with mirrored opening-axis work tiles, noncombatant foremen, troop-only crew attacks and one-cell allied displacement; control-class prediction criticals immobilize elites for the following action phase; S1 asymmetric costs, four factions and Monarch succession",
-  "balanceRevision": "c59a6f2712de7e3fc47f1b09dad20ad8514000b591c300e80b5835012eea71a4",
+  "balanceRevision": "8921c27cfc9a0bc3e9d2ca939c8b58eb5b3f15c71adc11888f35da73b75b024b",
   "art": "80 elites, 3 humanoid crews (1079 clips) and 1 articulated Monarch ore shuttle. Monarch concept portraits with rigged battle and dossier models. 360 dossier; Union textured GLB dropship and assault-drop presentation; larger portrait-free dossier, HD field, unforced opening captain, distinct rich/small mine models; approved GLBs warmed before deployment, hidden pending real-model pose; selective nearest actor/carrier pixel layer with depth-aware compositing and projected health/status HUD; line-only reserved orders, real-model movement ghost; 20 Union motion profiles with 60 attack variations and blended poses; shared miniature filter and outline-only selection, subtle terrain pixels, two-finger camera yaw and zoom",
   "signaturePilot": [
     "U01",
@@ -231,7 +231,7 @@
     "troopers": 3,
     "portraits": 60,
     "tokenFaces": 60,
-    "manifestHash": "7b8f03d92d2a6c22fffd4258dadec500f612090df608378ff8cf66d6e5c0d1ab",
+    "manifestHash": "b49a91938a1ca2c3e382570192761419885a064d7e8212fc388cba74a18a89a7",
     "source": "eb6987d15235581047797f38c406e225ef7c3602",
     "portraitStyle": "actual-glb-bust",
     "tokenStyle": "actual-glb-relief",
