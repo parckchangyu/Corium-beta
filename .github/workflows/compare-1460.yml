@@ -1,4 +1,4 @@
-name: CORIUM LAB · compare 3 balance candidates
+name: CORIUM LAB · live control and 3 candidates (1.459)
 on:
   push:
     branches: [research/roster-1460]
@@ -27,7 +27,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 35c494a8e9ddf168f8e8ad2545fd473c53a089d9
+          ref: 2dfb74b35c8635842260c6cc4fd4da704b58b8a9
           path: live
           persist-credentials: false
           sparse-checkout: |
@@ -47,7 +47,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
-      - name: Matched comparisons on the previous season benchmark
+      - name: Matched comparisons on the current beta
         env:
           PART: ${{ matrix.shard }}
-        run: node tools/lab/four/pilot.mjs live validation 9600 "$PART" 16 validation 4
+        run: node tools/lab/four/pilot.mjs live validation 7680 "$PART" 16 validation 4
