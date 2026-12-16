@@ -40,7 +40,15 @@ test('BETA opening pairs matter even when both candidates are affordable alone',
   const owned=['U01','U05','U06','U12','U15','U17'],current=owned.filter(id=>id!=='U06');
   const pick=recommend('union',owned,current,300);
   assert.ok(pick.ids.includes('U06')&&!pick.ids.includes('U05'));
-  assert.equal(pick.cheapest,295);
+  // U17 + U15 is now affordable even in the original squad. U06 opens
+  // two additional pairs, including the 290-Corium U06 + U15 pair.
+  assert.equal(pick.cheapest,285);
+  const withU20=owned.map(id=>id==='U17'?'U20':id);
+  const alt=withU20.filter(id=>id!=='U06');
+  assert.equal(recommend('union',alt,alt,300).cheapest,320);
+  const opening=recommend('union',withU20,alt,300);
+  assert.ok(opening.ids.includes('U06')&&!opening.ids.includes('U05'));
+  assert.equal(opening.cheapest,290);
   assert.deepEqual([...recommend('union',owned,pick.ids,300).ids],[...pick.ids]);
   assert.deepEqual(current,['U01','U05','U12','U15','U17']);
 });
