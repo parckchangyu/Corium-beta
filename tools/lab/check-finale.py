@@ -48,6 +48,15 @@ def check_finale(page):
         const sunk=draw('hp0',.38);
         expect('hp0',sunk.tiers[0]===4&&sunk.tiers[1]===0&&sunk.hull==='4'&&sunk.count>0);
         expect('settled',draw('settled',1.25).count===0);
+        // Opening the result overlay restarts its UI clock. It must not
+        // replay the sinking. Closing it restores the requested sample time.
+        const overlay=document.getElementById('outcomeLayer');
+        if(!overlay||overlay.open)throw Error('Unexpected outcome dialog state');
+        overlay.open=true;
+        try{
+          expect('overlay',draw('overlay',.38).count===0);
+        }finally{overlay.open=false}
+        expect('replay',draw('replay',.38).count>0);
 
         state={...state,phase:'command',winner:null,endReason:null,carrierHP:[max,max],corium:[3480,300]};
         Object.assign(hauler,{carry:20,mode:'back',cargoOrigin:0,loadedAt:state.elapsed-1});

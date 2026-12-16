@@ -2018,10 +2018,14 @@ globalThis.CoriumThree=(()=>{
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
-      // Hold the final picture after the result reel. The overlay clock
-      // restarts when its buttons appear, while the actors should stay put.
-      if(!showcase&&!e.preview&&current.phase==='ended'&&Number.isFinite(current.elapsed))
-        time=current.elapsed+(e.sequence?.kind==='result'?e.sequence.age:1.25);
+      // The reel owns the closing pose. Only freeze behind the live outcome
+      // dialog/report. A replay can sample the sinking before either is open.
+      if(!showcase&&!e.preview&&current.phase==='ended'&&Number.isFinite(current.elapsed)){
+        if(e.sequence?.kind==='result')time=current.elapsed+e.sequence.age;
+        else if(input.id==='stage'&&e.state===current&&
+          (document.getElementById('outcomeLayer')?.open||(typeof menu!=='undefined'&&menu==='result')))
+          time=current.elapsed+1.25;
+      }
       // All four districts share the same quality budget and landscape treatment.
       const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
       const artRatio=low?Math.min(ratio,1):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
