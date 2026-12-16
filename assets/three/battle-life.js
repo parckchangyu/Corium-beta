@@ -183,4 +183,4 @@ export function shadeCloth(shader,drift){
   `);
 }
 
-export {commandTurn} from './field-direction.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0';
+export {commandTurn} from './field-direction.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';

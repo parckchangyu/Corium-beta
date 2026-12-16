@@ -1,5 +1,5 @@
 // Render-side history only. Coordinates are grid x/y until vertices are emitted.
-import {breeze} from './battle-life.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0';
+import {breeze} from './battle-life.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';
 const {sin,cos,PI,abs}=Math,TAU=2*PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const fract=x=>x-Math.floor(x);
