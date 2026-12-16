@@ -1,0 +1,122 @@
+name: CORIUM LAB · 1.463 round 2 · 1M and matched controls
+on:
+  push:
+    branches: [research/roster-round2]
+    paths: ['.github/workflows/balance-round2.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trials:
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/monarch/balance.mjs
+            dist/territos/v17/basic-attacks.js
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0f893ec465e472610b5cfb867d2efce03b227709
+          path: unmodified
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify the unmodified release and generate the patched roster
+        run: node tools/lab/four/build-roster.mjs unmodified live
+      - name: Pin the 40-second simulation and verify parity on both types of match
+        run: |
+          echo "72a59d43020ef62413bd283c3d7135224fe2874d34fcb3992e2faeca737f08e8  tools/lab/sim.mjs" | sha256sum -c -
+          echo "b323b38d1a88a04a831eb753cc65286192fe99172334dd43117e9b609d45fa56  tools/lab/elite-observer.mjs" | sha256sum -c -
+          if [ "${{ matrix.shard }}" = 0 ]; then node tools/lab/four/run.mjs live check 12 0 1 check; fi
+      - name: Matched trials
+        env:
+          PART: ${{ matrix.shard }}
+        run: node tools/lab/four/run.mjs live validation 500000 "$PART" 95 "$RUNNER_TEMP/rows" 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: paired-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rows/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+          compression-level: 0
+  collect:
+    runs-on: ubuntu-24.04
+    needs: trials
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/monarch/balance.mjs
+            dist/territos/v17/basic-attacks.js
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0f893ec465e472610b5cfb867d2efce03b227709
+          path: unmodified
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify the unmodified release and generate the patched roster
+        run: node tools/lab/four/build-roster.mjs unmodified live
+      - name: Gather results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'paired-*' --dir "$RUNNER_TEMP/shards"
+          test "$(find "$RUNNER_TEMP/shards" -name 'manifest-*.json' | wc -l)" = 95
+          mkdir -p "$RUNNER_TEMP/report"
+          node tools/lab/four/summary.mjs live "$RUNNER_TEMP/shards" "$RUNNER_TEMP/report/balance-validated.json" holdout 465120
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: balance-validated
+          path: ${{ runner.temp }}/report/
+          overwrite: true
+          retention-days: 30
+          compression-level: 7
