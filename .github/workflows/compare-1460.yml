@@ -1,4 +1,4 @@
-name: CORIUM LAB · four faction cost and stat checks (1.459)
+name: CORIUM LAB · finalist comparison (1.459)
 on:
   push:
     branches: [research/roster-1460]
