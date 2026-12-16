@@ -2172,16 +2172,6 @@ function clampPan() {
   cam.dx = Math.max(-x, Math.min(x, cam.dx));
   cam.dy = Math.max(-y, Math.min(y, cam.dy));
 }
-function setZoom(value) {
-  const floor=TerritosWorld.camera(W,H).defaultZoom,previous=currentZoom();
-  const zoom=Math.max(floor,Math.min(2.60,Number.isFinite(value)?value:previous));
-  if(zoom<previous && previous>floor){
-    const remaining=(zoom-floor)/(previous-floor);
-    cam.dx*=remaining;cam.dy*=remaining;
-  }
-  cam.zoom=zoom<=floor+1e-6?null:zoom;
-  clampPan();
-}
 function viewEnv(){return TerritosWorld.tacticalView(TerritosWorld.envFor(W,H,state,state.stageId,false,cam,cam.paintedAt??state.elapsed))}
 function worldPoint(x,y){return viewEnv().point(x,y)}
 function localPoint(x,y){
@@ -2369,24 +2359,18 @@ function fieldGesture(e){
   }
   if(gesture?.blocked||fingers.size!==2)return !!gesture;
   const [a,b]=fingers.values(),x=b.clientX-a.clientX,y=b.clientY-a.clientY;
-  const gap=Math.hypot(x,y),angle=Math.atan2(y,x);
-  if(!gesture){
-    gesture={view:cam,gap,zoom:currentZoom(),angle,twist:0,orbit:cam.orbit||0};
-    return true;
-  }
-  if(gesture.view!==cam)return true;
-  // A very small gap has no stable direction. Re-anchor when separated.
-  if(gap<12||gesture.gap<12){
-    Object.assign(gesture,{gap,angle,zoom:currentZoom(),twist:0,orbit:cam.orbit||0});
+  // Distance only tells us when the direction is unreliable. Ignore a
+  // crossing and start a fresh turn when the fingers separate again.
+  const angle=Math.hypot(x,y)<12?null:Math.atan2(y,x);
+  if(gesture&&gesture.view!==cam)return true;
+  if(!gesture||angle===null||gesture.angle===null){
+    gesture={view:cam,angle,twist:0,orbit:cam.orbit||0};
     return true;
   }
   const delta=angle-gesture.angle;
   gesture.angle=angle;
   gesture.twist+=Math.atan2(Math.sin(delta),Math.cos(delta));
-  // Small, independent thresholds absorb finger jitter without locking either axis.
-  if(Math.abs(gap-gesture.gap)>3)gesture.zooming=true;
   if(Math.abs(gesture.twist)>.05)gesture.turning=true;
-  if(gesture.zooming)setZoom(gesture.zoom*gap/gesture.gap);
   if(gesture.turning)cam.orbit=(gesture.orbit-gesture.twist/(Math.PI/2))%4;
   return true;
 }
@@ -2421,10 +2405,7 @@ c.addEventListener('pointerup',e=>{
   down=null;pointer.active=false;
 });
 c.addEventListener('pointercancel',e=>{if(fieldGesture(e))return;if(selection?.targetSkillId==='C09')hidePanels();down=null;pointer.preview=null;pointer.active=false});
-c.addEventListener('wheel',e=>{
-  e.preventDefault();
-  if(e.deltaY)setZoom(currentZoom()-Math.sign(e.deltaY)*.14);
-},{passive:false});
+c.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 if($('homeCam'))$('homeCam').onclick=()=>{resetBattleCamera();toast('기본 시점으로 복귀')};$('pauseBtn').onclick=()=>{if(!state)return;state.pause=!state.pause;updateHUD()};$('readyBtn').onclick=()=>{if(!canToggleReady())return;state.ready[0]=!state.ready[0];phasePanels();uiSound(state.ready[0]?'confirm':'close');updateHUD()};$('drawerClose').onclick=hidePanels;$('shuffleBtn').onclick=()=>{if(shuffleFieldHand())renderDrawer()};
 
 $('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');else $('main').classList.add('hide')};$('menuDeck').onclick=()=>showMenu('deck');$('menuStages').onclick=()=>showMenu('stages');$('menuSettings').onclick=()=>showMenu('settings');

@@ -1,4 +1,4 @@
-import {contactPose,hitSpan} from './impact-art.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
+import {contactPose,hitSpan} from './impact-art.js?rev=b4edf400c42414cab18835512c74afab0a5b2e85';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
