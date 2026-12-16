@@ -150,7 +150,9 @@ const fragmentShader=`
     if(tile.x<.5)p=clamp(1.-abs(mod(p,2.)-1.),.004,.996);
     return p*tile.xy+tile.zw;
   }
-  uniform float blend,t,loaded;
+  uniform float blend,t,loaded,airDensity,intensityMap,climateTime,reducedCost,thermal,surge;
+  uniform vec3 landTint,airColor,hotspot;
+  uniform vec4 flux;
   uniform vec3 base;
   varying vec2 uvA,uvB,land;
   varying float grade;
@@ -162,11 +164,23 @@ const fragmentShader=`
       c=texture2D(viewA,tileUV(uvA,atlasA)).rgb;
       if(blend>0.)c=mix(c,texture2D(viewB,tileUV(uvB,atlasB)).rgb,blend);
     }
-    c*=1.+grade;
+    vec2 cell=floor(land*54.)/54.;
+    float edge=smoothstep(3.1,5.2,r);
+    float haze=smoothstep(4.35,10.5,r);
+    float drift=sin(dot(cell,vec2(.85,.37))-climateTime*.47+.72*sin(cell.y*1.5-climateTime*.12));
+    c*=landTint*(1.+grade)*(1.-.11*edge);
+    // Keep the central plane readable. Reserve high contrast for live actors.
+    float greyscale=dot(c,vec3(.2126,.7152,.0722));
+    c=mix(c,vec3(greyscale),.047*(1.-edge));
     #if REGION == 1
       float wind=sin(dot(land,vec2(.63,1.74))-t*.43+.9*sin(land.x*.86-t*.3));
       float gust=smoothstep(.32,1.,wind)*(.5+.5*sin(land.y*1.8-t*.36));
-      c=mix(c,vec3(1.,.56,.30),rim*(.025+.115*gust));
+      float cloud=smoothstep(.01,.87,drift+.22*wind);
+      c*=1.04-intensityMap*cloud*(.13+.13*edge);
+      // Dust separates successive ridges, with a warmer stratum near the lip.
+      c=mix(c,airColor,(.013+.126*gust)*rim*intensityMap);
+      c=mix(c,airColor,haze*airDensity*(.41+.37*cloud));
+      c+=vec3(.041,.018,.007)*smoothstep(3.96,4.65,r)*(1.-smoothstep(4.8,6.7,r))*gust;
     #elif REGION == 2
       // Keep the canopy blue-green. Only attenuate excess violet, leaving
       // the white points of light, neutral bark and bright leaves intact.
@@ -190,14 +204,46 @@ const fragmentShader=`
       c+=vec3(.079,.009,.154)*spill;
       float sway=sin(2.1*land.x+1.7*land.y+.95*sin(t*.87+land.y));
       float shaft=smoothstep(.5,1.,sway)*(.5+.5*sin(t*.55+land.x));
-      c*=.997+shaft*(.05+rim*.16);
+      float veil=smoothstep(.16,.91,drift+.31*sway);
+      c*=.98+shaft*(.14+rim*.18)-.13*veil;
+      c=mix(c,airColor,(.015+.16*rim+.32*haze)*airDensity*(.61+.39*veil));
+      c+=vec3(.026,.046,.018)*shaft*(1.-rim)*(.5+.5*landTint.g);
+      c+=sap*vec3(.078,.026,.16)*intensityMap*rim;
+      if(surge>=0.){
+        // Two narrow, undulating veins cross only during a confirmed handover.
+        vec2 line=flux.zw-flux.xy,offset=cell-flux.xy;
+        float u=dot(offset,line)/max(.01,dot(line,line));
+        float dist=dot(offset,vec2(-line.y,line.x))/max(.1,length(line));
+        float path=sin(u*14.)*.094*sin(u*3.14159);
+        float root=min(abs(dist-path),abs(dist+path*1.67));
+        float tip=1.-smoothstep(.01,.34,abs(u-surge*1.3+.08));
+        float gate=smoothstep(-.04,.12,u)*(1.-smoothstep(.88,1.04,u));
+        c+=vec3(.168,.091,.35)*tip*gate*(1.-smoothstep(.012,.084,root));
+      }
       c+=sap*(1.-.28*outside)*vec3(.043,.012,.13)*(.5+.5*sin(t*1.75+land.x+land.y));
     #elif REGION == 3
-      float lava=smoothstep(.17,.62,c.r-c.b)*smoothstep(3.96,4.55,r);
+      float lava=smoothstep(.09,.39,c.r-c.b)*smoothstep(3.96,4.55,r);
       float flow=sin(land.x*4.+land.y*9.+t*2.6+.8*sin(land.y*15.+t));
       float wave=.5+.5*sin(t*1.45-1.3*length(land));
-      c+=lava*(.5+.38*flow+.43*wave)*vec3(.26,.098,.01);
-      c*=1.+rim*(.065*wave-.03);
+      // A two-texel disturbance samples molten areas only. Never refract
+      // actor pixels, directional warnings, the tactical grid or mine marks.
+      if(lava>.08&&reducedCost<.5&&loaded>0.&&blend==0.){
+        vec2 warp=floor(2.5*vec2(flow,sin(cell.y*13.+climateTime*3.)))/vec2(2016.,1296.);
+        vec3 moved=texture2D(viewA,tileUV(uvA+warp,atlasA)).rgb*landTint;
+        c=mix(c,moved,.33*lava*intensityMap);
+      }
+      float heat=.45+.62*intensityMap+thermal*.47;
+      float clinker=smoothstep(.43,.86,flow-.22*drift);
+      c*=1.-lava*(.47*(1.-intensityMap)+.29*clinker);
+      c+=lava*(.55+.32*flow+.35*wave)*vec3(.25,.10,.012)*heat;
+      c+=edge*(1.-lava)*vec3(.076,.014,.004)*heat*(.36+.4*wave+.35*thermal);
+      c=mix(c,airColor,haze*.32*airDensity);
+      if(hotspot.z>=0.){
+        // Dying glow under a resolved 2x2 pulse. No new target outline.
+        vec2 p=cell-hotspot.xy;
+        float heatLoss=(1.-smoothstep(.0,1.2,hotspot.z))*(1.-smoothstep(.22,1.,length(p)));
+        c+=heatLoss*vec3(.14,.041,.006);
+      }
     #endif
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
@@ -298,17 +344,17 @@ export function grovePlants(surface){
 }
 
 import {grassGLSL} from './field-weather.js';
-function mountUnderstory(T,ground,surface,t,ownMesh,wind){
+function mountUnderstory(T,ground,surface,t,ownMesh,wind,light){
   const p=grovePlants(surface),g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p.positions,3));
   g.setAttribute('pigment',new T.Float32BufferAttribute(p.colors,3));
   g.setAttribute('bend',new T.Float32BufferAttribute(p.bend,1));
   g.setIndex(p.indices);
-  const m=new T.ShaderMaterial({uniforms:{t,...wind},side:T.DoubleSide,toneMapped:false,
+  const m=new T.ShaderMaterial({uniforms:{t,...wind,...light},side:T.DoubleSide,toneMapped:false,
     vertexShader:grassGLSL+`attribute vec3 pigment;attribute float bend;
-      varying vec3 rgb;uniform float t;
+      varying vec3 rgb;uniform float t;uniform vec3 landTint;
       void main(){
-        vec3 p=position;rgb=pigment;
+        vec3 p=position;rgb=pigment*landTint;
         float wave=sin(t*1.29+p.x*1.23+p.z*1.64+.54*sin(p.z*2.3-t*.85));
         p.xz+=vec2(.031,.016)*wave*bend;
         p+=sweepGrass(p.xz,bend);
@@ -353,13 +399,13 @@ export function mount(T,root,i,e,style,ownMesh,markMineFloor){
     if(!alive){tex.dispose();return}
     tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;opening=tex;
   },undefined,()=>{});
-  const u={atlasA:{value:new T.Vector4()},atlasB:{value:new T.Vector4()},viewA:{value:null},viewB:{value:null},axisA:{value:new T.Vector2()},axisB:{value:new T.Vector2()},
+  const u={...i.atmosphere?.uniforms,atlasA:{value:new T.Vector4()},atlasB:{value:new T.Vector4()},viewA:{value:null},viewB:{value:null},axisA:{value:new T.Vector2()},axisB:{value:new T.Vector2()},
     blend:{value:0},t:{value:0},base:{value:new T.Color(style.soil)},loaded:{value:0}};
   if(id===2)u.deposits={value:Array.from({length:3},()=>new T.Vector3())};
   const m=new T.ShaderMaterial({uniforms:u,defines:{REGION:id},vertexShader,fragmentShader,toneMapped:false});
   const geo=terrainGeometry(T,e.stage);
   const mesh=ownMesh(i.ground,geo,markMineFloor(i,m));mesh.name='S1 '+key+' / ground';
-  if(id===2)mountUnderstory(T,i.ground,surface(e.stage),u.t,ownMesh,i.wind);
+  if(id===2)mountUnderstory(T,i.ground,surface(e.stage),u.t,ownMesh,i.wind,i.atmosphere?.uniforms);
   const reliefTriangles=geo.index.count/3;
   const cache=new Map();
   function request(q){

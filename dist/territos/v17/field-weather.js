@@ -1,5 +1,6 @@
 // Render-side history only. Coordinates are grid x/y until vertices are emitted.
 import {breeze} from './battle-life.js';
+import {LAND,TOUCH} from './deployment.js';
 const {sin,cos,PI,abs}=Math,TAU=2*PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const fract=x=>x-Math.floor(x);
@@ -18,6 +19,9 @@ export function groundLight(stage){
 }
 const soil=[0x865634,0x5c3526,0x403336,0x352537];
 const dust=[0xeeca89,0xc58f67,0xb3c97b,0xffaf52];
+// Light-catching edge of a wet sand ridge, iron flake, sap leaf or hot fissure.
+const edge=[0xffe3ac,0xeaa079,0xcebafa,0xff8545];
+const debris=[0xc99257,0x8b4734,0x6fc8a9,0x8f4532];
 const hullTint={union:0x92dcff,black_comet:0xffaa5a,astra:0x9cf9cd,monarch:0xffdf8a};
 const parts={union:0x778390,black_comet:0x984932,astra:0x7c973d,monarch:0xb4ac98};
 export const LIMITS=Object.freeze({traces:28,steps:30,air:54,lowAir:23});
@@ -54,6 +58,18 @@ export function groundHistory(){
     scene=state;clock=logical;round=state.round||0;
     for(let j=steps.length-1;j>=0;j--)if(t-steps[j].at>2.35)steps.splice(j,1);
     for(let j=traces.length-1;j>=0;j--)if(round-traces[j].round>=3)traces.splice(j,1);
+    // Match region-art's contact time. The warning alone never changes the floor.
+    for(const c of state.environment?.cues||[]){
+      const at=c.at+(c.type==='fall'?.32:0);
+      if(seen.has(c)||!valid(c)||!(at<=logical))continue;
+      if(c.type==='fall'||c.type==='break')add('rubble',c,at,{shattered:c.type==='break'});
+      else if(c.type==='pulse'){
+        const size=Math.min(8,c.size);
+        for(let dy=0;dy<size;dy++)for(let dx=0;dx<size;dx++)
+          add('fissure',{x:c.x+dx,y:c.y+dy},at);
+      }
+      seen.add(c);
+    }
     for(const c of state.ultimateCues||[]){
       // Steelwing resolves after its two-second flight. Never scorch a telegraph.
       if(c.faction!=='union'||seen.has(c)||logical+1e-7<c.at+2)continue;
@@ -82,7 +98,7 @@ export function groundHistory(){
         if(['hit','predicted'].includes(hit.result)){
           const at=valid(hit)?hit:u;
           const m=traces.find(a=>a.kind==='wear'&&Math.hypot(a.x-at.x,a.y-at.y)<.25);
-          if(m){m.count=Math.min(4,m.count+1);m.round=round}
+          if(m){m.count=Math.min(4,m.count+1);m.round=round;m.at=hit.at}
           else add('wear',at,hit.at,{count:1});
         }
       }
@@ -202,23 +218,100 @@ export function createWeather(T,i,ground){
       h*(up.x*u-r.x*v),h*(up.y*u-r.y*v),h*(up.z*u-r.z*v),c,alpha);
     used++;
   }
-  function drawTrace(m,round,t,region){
+  // Use the contact time directly so a stopped clock freezes each fragment.
+  // Gravel takes a short second hop, leaves tumble, cinders rise in the draft.
+  function kick(x,y,seed,age,region,wind,power,heading){
+    const life=region===2?.72:region===3?.61:.40;
+    if(used>=cap||age<0||age>=life)return;
+    const q=age/life,fan=heading!=null,dir=fan?heading:seed;
+    const count=Math.ceil(power*(cap===LIMITS.lowAir?3:6));
+    for(let j=0;j<count&&used<cap;j++){
+      const a=dir+(fan?1.2*sin(seed+j*2.4):j*2.4);
+      const weight=.65+.35*noise(seed+j),d=(.08+.52*q)*weight*power;
+      let height=.036+.13*power*4*q*(1-q),drift=q*.1,w=.034,h=.024;
+      let spin=a+q*3,color=j%2?debris[region]:dust[region];
+      if(region===0){
+        w+=.05*q;drift*=2.4;
+      }else if(region===1){
+        const b=q<.73?q/.73:(q-.73)/.27;
+        height=.035+(q<.73?.81:.15)*b*(1-b)*power;drift=0;spin+=4*q;
+      }else if(region===2){
+        height=.04+.29*power*sin(PI*q);drift*=3.5;
+        w=.052;h=.023*abs(cos(q*8+a))+.006;spin+=.77*sin(j+8*q);
+      }else{
+        height=.03+.39*q*power;drift*=2.1;w=.018;h=.046*(1-.65*q);
+        color=q<.48?dust[3]:edge[3];spin=.4*sin(j+7*q);
+      }
+      const px=x+d*cos(a)+wind.x*drift,py=y+d*sin(a)+wind.z*drift;
+      fleck(px-3.5,ground(px,py)+height,py-3.5,w*weight,h,color,.82*(1-q*q),spin);
+    }
+  }
+  function landing(u,row,t,region,wind){
+    const h=row.spawnFacing;
+    if(!h?.ground||h.at!==u.entryAt||!u.live||u.hidden||!row.g.visible)return;
+    const age=t-h.at-(h.faction==='monarch'?TOUCH:LAND);
+    if(age<0||age>=1.55)return;
+    const x=h.ground.x+3.5,y=h.ground.z+3.5;
+    const q=clamp(age/.23),fade=1-age/1.55;
+    // Ground response stays at the original landing even when the actor moves.
+    for(let j=0;j<7;j++){
+      const a=h.yaw+j*2.4,d=.17+q*(.09+.18*noise(h.at+j));
+      stain(x+d*cos(a),y+d*sin(a),.081,.029,a,soil[region],.50*fade);
+      stain(x+(d+.074)*cos(a),y+(d+.074)*sin(a),.047,.017,a+.6,edge[region],.51*fade*fade);
+    }
+    kick(x,y,h.yaw,age,region,wind,.83);
+  }
+  function drawTrace(m,round,t,region,wind){
     const {x,y,at,seed,kind}=m,age=t-at;
     if(age<0)return;
     const fade=[1,.62,.29][round-m.round]??0;
     if(kind==='step'){
-      const w=m.brake?.105:.071;
-      stain(x,y,w,.035,m.angle,soil[region],.48*clamp(1-age/2.35));
-      if(age<.33){
-        const q=age/.33;
-        for(let j=0;j<(m.brake?4:1);j++){
-          const a=m.angle+sin(j*4)*.95,b=q*(.11+.054*j);
-          fleck(x-3.5+b*cos(a),ground(x,y)+.04+.11*sin(q*PI),y-3.5+b*sin(a),
-            .026+.016*q,.024,dust[region],.68*(1-q),a);
+      const w=m.brake?.105:.071,a=m.angle,u=cos(a),v=sin(a),k=clamp(1-age/2.35);
+      stain(x,y,w,.035,a,soil[region],.48*k);
+      if(region===0){
+        // Compressed heel and a bright lip where the toe pushes the sand.
+        stain(x-.081*u,y-.081*v,.024,.033,a,soil[0],.38*k);
+        stain(x+w*u,y+w*v,.015,.044,a,edge[0],.64*k);
+      }else if(region===1){
+        stain(x+.063*v,y-.063*u,.051,.023,a+.32,debris[1],.52*k);
+      }else if(region===2){
+        const glow=clamp(1-age/.91);
+        for(const s of [-1,1])stain(x+s*.066*v,y-s*.066*u,.067,.022,a+s*.52,
+          s>0?edge[2]:debris[2],.72*glow);
+      }else{
+        stain(x,y,w,.015,a+.31,edge[3],.55*clamp(1-age/.46));
+      }
+      kick(x,y,seed,age,region,wind,m.brake?.59:.32,a+(m.brake?0:PI));
+      return;
+    }
+    if(kind==='rubble'){
+      // Tiny paired facets, kept below a foot's width so the broken obstacle
+      // reads as passable. The falling rock still occupies the centre.
+      const settle=clamp(age/.38),n=m.shattered?13:8;
+      for(let j=0;j<n;j++){
+        const a=seed+2.4*j,d=(m.shattered?.06:.26)+settle*(m.shattered?.36:.19)*noise(seed-j);
+        const px=x+d*cos(a),py=y+d*sin(a),w=.032+.035*noise(seed+j);
+        stain(px,py,w,w*.72,a,soil[region],.71*fade);
+        stain(px-.01,py-.014,w*.74,w*.35,a,edge[region],.61*fade);
+      }
+      return;
+    }
+    if(kind==='fissure'){
+      const heat=clamp(1-age/2.2),length=clamp(age/.35);
+      // A discontinuous cooling seam inside each spent tile, never a border.
+      for(let j=0;j<3;j++){
+        const a=seed+j*2.23;
+        let px=x,py=y;
+        for(let l=0;l<3;l++){
+          const b=a+.46*sin(seed+j+4*l),u=.067*cos(b)*length,v=.067*sin(b)*length;
+          stain(px+u,py+v,.071*length,.033,b,soil[3],.73*fade);
+          stain(px+u,py+v,.064*length,.017,b,edge[3],heat*heat*.85);
+          px+=2*u;py+=2*v;
         }
       }
       return;
     }
+    kick(x,y,seed,age,region,wind,kind==='burn'?1:.58);
     if(kind==='burn'){
       const scale=m.small?.65:1,k=fade*clamp(age/.26);
       // Irregular burnt centre, lighter displaced dirt and a broken ash rim.
@@ -275,6 +368,32 @@ export function createWeather(T,i,ground){
       for(const s of [-1,1])fleck(p.x+s*(1-q)*.23,p.y+.11*sin(q*PI),p.z,.063,.024,tint,sin(q*PI)*.92);
     }
   }
+  // Deflected exhaust sweeps the open shelf below the moving hull. Fade the
+  // land response at corners and let the shoreline shader handle sea foam.
+  function wash(side,state,t,wind,region,low){
+    const row=i.ships[side],water=i.water?.uniforms?.carrierWash?.value?.[side];
+    if(!cap||!row||!(state.carrierHP?.[side]>0)){
+      water?.set(0,0,0);return;
+    }
+    const {x,z}=row.g.position,flight=row.visual?.flight;
+    const power=.16+.84*clamp(Math.max(flight?.thrust||0,flight?.settle||0,row.thrust||0));
+    water?.set(x,z,power);
+    const distance=Math.max(abs(x),abs(z));
+    if(distance<1||power<=.16||used>=cap)return;
+    const nx=x/distance,nz=z/distance;
+    const shelf=clamp((2.7-4*Math.min(abs(nx),abs(nz)))*1.6);
+    if(shelf<=0)return;
+    const count=low?3:7;
+    for(let j=0;j<count&&used<cap;j++){
+      const q=fract(2.8*t+j*.618+side*.33),d=4.41-.5*q;
+      const spread=(j%2?1:-1)*(.24+.49*noise(j)+.34*q);
+      const px=nx*d-nz*spread+.15*wind.x*q,pz=nz*d+nx*spread+.15*wind.z*q;
+      const leaf=region===2,ember=region===3;
+      const height=.038+(leaf?.26:.12)*sin(q*PI)+(ember?.21*q:0);
+      fleck(px,height,pz,ember?.022:leaf?.049:.083,.025,j%2?edge[region]:dust[region],
+        shelf*power*sin(PI*q)*.79,leaf?6*q:ember?1.5:.27*sin(4*q+j));
+    }
+  }
   // Only cue a sound at a rising edge, including on displays skipping frames.
   // No timers. All layers use the existing spatial mixer and voice limits.
   function sound(s,t,w){
@@ -320,9 +439,11 @@ export function createWeather(T,i,ground){
       if(i.water?.uniforms.gust)i.water.uniforms.gust.value=on?w.power:0;
       sound(s,t,w);
       if(visible)for(let side=0;side<2;side++)if(i.ships[side])ship(i.ships[side],s,side,t,w,low);
+      for(let side=0;side<2;side++)wash(side,s,t,w,region,low);
       if(on){
-        for(const m of traces)drawTrace(m,s.round,t,region);
-        for(const m of steps)drawTrace(m,s.round,t,region);
+        for(const [u,row] of i.actorsByUnit)if(u.id)landing(u,row,t,region,w);
+        for(const m of traces)drawTrace(m,s.round,t,region,w);
+        for(const m of steps)drawTrace(m,s.round,t,region,w);
       }
       if(visible){
         const count=low?6:16;
@@ -334,7 +455,10 @@ export function createWeather(T,i,ground){
         }
       }
       report={history:traces.length,footfalls:steps.length,gust:w.power};
-    }else{record.reset();report={}}
+    }else{
+      for(const v of i.water?.uniforms?.carrierWash?.value||[])v.set(0,0,0);
+      record.reset();report={};
+    }
     report.ground=ink.flush();report.air=haze.flush();
   }
   return {step,info:()=>report};

@@ -44,7 +44,7 @@ const FieldSound = (() => {
   const tails={purchase:['confirm',1.2,.32,.07],found:['tag',1.18,.34,.09],upgrade:['tag',1.36,.35,.095],
     sinking:['hit',.65,.53,.115],corePulse:['mineHit',.78,.32,.08],rockBreak:['mineHit',1.12,.38,.035]};
   const important=new Set(['win','sinking','found','purchase','upgrade','blast','corePulse','shield','error']);
-  const background=new Set(['field/gear','field/bay','field/vent','mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
+  const background=new Set(['field/gear','field/bay','field/vent','field/landscape','mineHit','haul','step','rifle','guardShot','guardBlade','contact']);
   const workGap={'field/gear':1.8,'field/bay':.85,'field/vent':3.4,mineHit:.16,pickup:.23,haul:.44,deposit:.21};
   const notes={
     phaseUp:[[95,49,.30],[190,580,.16],[61,37,.24,.09]],phaseDown:[[420,250,.16],[670,420,.19,.08]],
@@ -268,6 +268,7 @@ const FieldSound = (() => {
   dress('field/gear/astra','cloth',1.1,.132,'leaves',1.22,.082,.044);
   dress('field/gear/monarch','plate',.78,.162,'latch',.87,.092,.073);
   function fieldRecipe(kind,actor){
+    if(kind==='field/landscape'&&fieldIndex[actor?.sample])return [actor.sample,actor.speed,actor.level];
     const stride=kind==='step'&&actor?.locomotion;
     if(actor?.faction&&(kind==='field/gear'||stride&&(!stride.entry||!stride.exit))){
       return fieldMix[kind+'/'+actor.faction]??fieldMix[kind];
@@ -300,7 +301,7 @@ const FieldSound = (() => {
     if(background.has(kind)||kind.startsWith('guard/'))return 0;
     return battle?1:2;
   }
-  const combat=new Set(['hit','shot','rifle','slash','fall','mine',...Object.keys(workGap)]);
+  const combat=new Set(['hit','shot','rifle','slash','fall','mine','field/landscape',...Object.keys(workGap)]);
   const root='./assets/audio/';
   let bank=null,failedAt=-Infinity,gesture=false,graph=null,phaseBank=null,emergencyBank=null;
   const MAX_VOICES=16,MAX_LAYERS=24,MAX_CUSTOM_BANKS=12;
@@ -590,6 +591,16 @@ const FieldSound = (() => {
     for(const voice of [...active])voice.stop();
     last.clear();lastStep=null;
   }
+  // Reuse the decoded field foley. Yield entirely to combat and to the
+  // four reserved work voices. A missing bank must never play a UI sound.
+  function landscape(detail,pan){
+    if(!detail){
+      for(const voice of active)if(voice.kind==='field/landscape')voice.stop();
+      return;
+    }
+    if(pressure>0||active.size>=4||[...active].some(v=>v.kind==='field/landscape'))return false;
+    return play('field/landscape',pan,detail);
+  }
   function play(kind,position=0,actor=null){
     if(typeof kind!=='string'||mute||!gesture||!allowed()||audioUnavailable())return false;
     const at=now(),fallback=kind.startsWith('ultimate/')?['fall',.66,.95]:null,mix=movementMix[kind]||fallback,battle=combat.has(kind)||!!mix||kind.startsWith('ultimate/'),work=Object.hasOwn(workGap,kind)&&!kind.startsWith('cin/')&&!kind.startsWith('receive/')&&!['passive/sacrifice','passive/aid'].includes(kind);
@@ -706,16 +717,26 @@ const FieldSound = (() => {
   }
   function status(){return {engine:'howler',version:'2.2.4',available:allowed(),webAudio:!!globalThis.Howler?.usingWebAudio,focus:pressure,
     context:globalThis.Howler?.ctx?.state||null,bank:bank?.state()||'unloaded',fieldBank:fieldBank?.state()||'unloaded',activeVoices:active.size,activeLayers:layerCount(),played,dropped,stolen,errors,limiter:!!graph,customPlayed,customBanks:customBanks.size,manifestReady:!!manifest,overrides:Object.keys(manifest?.cues||{}).length,lastSpatial,resumeAttempts,voiceBudget:MAX_VOICES,layerBudget:MAX_LAYERS}}
-  return {prepare,unlock,resume,play,silence,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
+  return {prepare,unlock,resume,play,silence,landscape,routeMusic,musicPhase,setLevels,status,spatial,validateManifest,loadManifest};
 })();
 // Regional diegetic ambience is an independent game-sound channel, not music.
 // Local, pre-rendered original PCM loops need no synthesis on the battle thread.
 const FieldAmbience=(()=>{
+  // Each row follows the five operations in order. Retune only the ambient
+  // bed, never the score or cues. Wind, swell and spacing follow the weather.
   const profiles=Object.freeze({
-    'violet-tide':{file:'coastal-docks.wav',gain:.30},
-    'oxide-freight':{file:'ferric-quarry.wav',gain:.27},
-    'sapwood-echo':{file:'sapwood-grove.wav',gain:.30},
-    'core-watcher':{file:'core-basin.wav',gain:.27}
+    'violet-tide':{file:'coastal-docks.wav',gain:.30,
+      rates:[1,1.04,.98,.94,.91],wind:[.21,.17,.29,.16,.24],spacing:[12,10,8,13,11],
+      details:[['sweep',.70,.069],['links',.66,.049],['bark',.72,.060]]},
+    'oxide-freight':{file:'ferric-quarry.wav',gain:.27,
+      rates:[.96,1.02,1.07,.91,1.10],wind:[.18,.23,.34,.16,.42],spacing:[13,11,8,12,7],
+      details:[['rock',.78,.068],['plate',.62,.043],['sweep',.75,.063]]},
+    'sapwood-echo':{file:'sapwood-grove.wav',gain:.30,
+      rates:[.93,1.05,1,.89,.97],wind:[.12,.19,.16,.10,.25],spacing:[14,9,10,13,8],
+      details:[['leaves',.73,.082],['bark',.71,.050],['leaves',1.19,.062]]},
+    'core-watcher':{file:'core-basin.wav',gain:.27,
+      rates:[.88,.92,.97,1.03,1.09],wind:[.09,.12,.19,.24,.29],spacing:[15,13,11,9,7],
+      details:[['rumble',.74,.069],['rock',.61,.050],['engine',.58,.046]]}
   });
   let row=null,authorized=false,phase=null,errors=0;
   const allowed=()=>typeof globalThis.Howl==='function'&&!!globalThis.Howler&&!Howler.noAudio;
@@ -726,12 +747,41 @@ const FieldAmbience=(()=>{
   const wanted=()=>{const s=match();return s&&s.winner==null&&['command','action'].includes(s.phase)?sectorFor(stage)?.music:null};
   const target=()=>phase==='action'?.72:1;
   function air(r){return r.profile.gain*gameVolume()*r.weight*(r.gust??1)}
+  function tune(r){
+    if(r.stage===stage)return;
+    FieldSound.landscape();
+    r.stage=stage;
+    r.index=(stage-1)%5;
+    r.seed=stage*104729;
+    r.lastAir=r.nextDetail=r.lastDetail=null;
+    r.gust=1;
+    // A change within a region keeps the same decoded loop and playhead.
+    if(r.howl)r.howl.rate(r.profile.rates[r.index],r.id??undefined);
+  }
+  function detail(r,time,pan){
+    const gap=r.profile.spacing[r.index];
+    if(r.nextDetail==null||time<r.lastAir){r.nextDetail=time+.62*gap;return}
+    if(time<r.nextDetail)return;
+    // An audio-only sequence consumes no match RNG. Never catch up missed
+    // accents after resuming or queue an accent for the next command.
+    const random=()=>((r.seed=(Math.imul(r.seed,1664525)+1013904223)>>>0)/4294967296);
+    r.nextDetail=time+gap*(.82+random()*.61);
+    if(phase!=='command'||r.weight<.85||gameVolume()===0)return;
+    const bank=r.profile.details;
+    const pick=r.lastDetail==null?Math.floor(random()*bank.length):
+      (r.lastDetail+1+Math.floor(random()*(bank.length-1)))%bank.length;
+    const [sample,speed,level]=bank[pick];
+    const side=(random()-.5)*.70+pan*.24;
+    if(FieldSound.landscape({sample,speed:speed*(.94+random()*.12),level:level*r.gust},side))r.lastDetail=pick;
+  }
   function weather(time,power,pan){
     const r=row;
     if(!r||r.exiting||r.id==null||blocked()||!r.howl?.playing(r.id))return;
-    if(r.lastAir<=time&&time-r.lastAir<.12)return;
-    r.lastAir=time;
-    r.gust=.90+.21*power;
+    if(r.lastAir!=null&&r.lastAir<=time&&time-r.lastAir<.12)return;
+    const breath=Math.sin(time*(.43+.037*r.index)+.63*r.stage);
+    const swell=r.scene==='core-watcher'?(.03+.018*r.index):.042;
+    r.gust=1+r.profile.wind[r.index]*(power-.48)+swell*breath;
+    detail(r,time,pan);r.lastAir=time;
     r.howl.stereo?.(Math.max(-.18,Math.min(.18,pan*power*.17)),r.id);
     gain(r);
   }
@@ -739,7 +789,7 @@ const FieldAmbience=(()=>{
   function refreshLevels(){if(row)gain(row)}
   function cancel(r){if(r.frame)cancelAnimationFrame(r.frame);r.frame=0;r.target=null}
   function release(r=row){
-    if(!r)return;if(row===r)row=null;cancel(r);r.howl?.unload();r.howl=null;r.id=null;r.pending=false;
+    if(!r)return;if(row===r)row=null;FieldSound.landscape();cancel(r);r.howl?.unload();r.howl=null;r.id=null;r.pending=false;
   }
   function fade(r,to,ms){
     if(row!==r||!r.howl)return;
@@ -754,6 +804,7 @@ const FieldAmbience=(()=>{
   }
   function suspend(){
     if(!row)return;
+    FieldSound.landscape();
     cancel(row);row.weight=0;gain(row);
     if(row.id!=null)row.howl?.pause(row.id);
     row.pending=false;
@@ -765,9 +816,9 @@ const FieldAmbience=(()=>{
   }
   function create(scene){
     const r={scene,profile:profiles[scene],howl:null,id:null,weight:0,target:null,frame:0,pending:false,blocked:false,exiting:false,failedAt:null};
-    row=r;
+    row=r;tune(r);
     try{
-      r.howl=new Howl({src:['./assets/audio/ambience/'+r.profile.file],format:['wav'],loop:true,volume:0,pool:1,preload:true,
+      r.howl=new Howl({src:['./assets/audio/ambience/'+r.profile.file],format:['wav'],loop:true,rate:r.profile.rates[r.index],volume:0,pool:1,preload:true,
         onload:()=>{if(row===r)ensure(r)},
         onplay:id=>{
           if(row!==r||!r.howl)return;
@@ -791,9 +842,12 @@ const FieldAmbience=(()=>{
   function update(gesture=false){
     if(gesture)authorized=true;
     if(!allowed()){release();return}
-    const scene=wanted(),s=match();phase=s?.phase||null;
+    const scene=wanted(),s=match();
+    if(phase==='command'&&s?.phase==='action')FieldSound.landscape();
+    phase=s?.phase||null;
     if(!scene||!profiles[scene]){
       if(row&&!row.exiting){
+        FieldSound.landscape();
         if(blocked()||!row.howl||row.id==null||!row.howl.playing(row.id)||row.weight<=0)release();
         else{row.exiting=true;fade(row,0,450)}
       }
@@ -805,6 +859,7 @@ const FieldAmbience=(()=>{
     if(row?.failedAt!=null&&gesture&&performance.now()-row.failedAt>=15000)release();
     if(!row)create(scene);
     if(!row?.howl)return;
+    tune(row);
     row.exiting=false;if(gesture)row.blocked=false;
     ensure(row);refreshLevels();
   }
