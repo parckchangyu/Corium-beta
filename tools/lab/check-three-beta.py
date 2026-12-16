@@ -172,7 +172,7 @@ try:
     report["finale"]=runpy.run_path(str(Path(__file__).with_name("check-finale.py")))["check_finale"](page)
     report["relock"]=runpy.run_path(str(Path(__file__).with_name("check-relock.py")))["check_relock"](page)
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.464 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.465 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:250,B14:225,A14:215,M09:275};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -296,11 +296,35 @@ try:
     assert page.locator("canvas.corium-three-world").count()==1
     # Return to real input canvas, not the offscreen projection probe.
     page.wait_for_function("()=>CoriumThree.state().stage===1&&CoriumThree.state().directDisplay",timeout=30000)
-    before=page.evaluate("()=>CoriumThree.state().frames")
-    page.evaluate("()=>setZoom(1.85)")
-    page.wait_for_function("a=>CoriumThree.state().frames>a+2",arg=before,timeout=20000)
-    frame(page,"coastal-zoom")
+    # A spreading quarter-turn rotates the live stage without changing its scale.
     page.evaluate("()=>resetBattleCamera()")
+    def camera_pose():
+        return page.evaluate("()=>[currentZoom(),viewEnv().scale,cam.orbit||0,cam.dx,cam.dy]")
+    base=camera_pose()
+    x,y=page.evaluate("()=>{const b=c.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]}")
+    session=page.context.new_cdp_session(page)
+    def touch(kind,dx,dy):
+        session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[
+            dict(id=1,x=x-45,y=y),dict(id=2,x=x-45+dx,y=y+dy)]))
+    touch('touchStart',90,0)
+    touch('touchMove',175,0)
+    spread=camera_pose()
+    touch('touchMove',100,55)
+    touch('touchMove',0,75)
+    session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+    session.detach()
+    rotated=camera_pose()
+    assert spread==base and abs(rotated[2]+1)<.01,(base,spread,rotated)
+    assert rotated[:2]==base[:2] and rotated[3:]==base[3:],(base,rotated)
+    before=page.evaluate("()=>CoriumThree.state().frames")
+    page.mouse.move(x,y)
+    page.mouse.wheel(0,-120)
+    page.wait_for_function("a=>CoriumThree.state().frames>a+2",arg=before,timeout=20000)
+    assert camera_pose()==rotated
+    report["fieldCamera"]=dict(base=base,spread=spread,rotated=rotated)
+    frame(page,"coastal-rotation")
+    page.evaluate("()=>resetBattleCamera()")
+    assert camera_pose()==base
     report["voyage"]=page.evaluate("""async()=>{
       const from=state.site[0],enemy=state.site[1],to=[(from+1)%4,(from+3)%4].find(i=>i!==enemy);
       if(state.phase!=='command')commandStart();

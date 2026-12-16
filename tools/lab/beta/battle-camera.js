@@ -32,24 +32,18 @@ function fieldGesture(e){
   }
   if(gesture?.blocked||fingers.size!==2)return !!gesture;
   const [a,b]=fingers.values(),x=b.clientX-a.clientX,y=b.clientY-a.clientY;
-  const gap=Math.hypot(x,y),angle=Math.atan2(y,x);
-  if(!gesture){
-    gesture={view:cam,gap,zoom:currentZoom(),angle,twist:0,orbit:cam.orbit||0};
-    return true;
-  }
-  if(gesture.view!==cam)return true;
-  // A very small gap has no stable direction. Re-anchor when separated.
-  if(gap<12||gesture.gap<12){
-    Object.assign(gesture,{gap,angle,zoom:currentZoom(),twist:0,orbit:cam.orbit||0});
+  // Distance only tells us when the direction is unreliable. Ignore a
+  // crossing and start a fresh turn when the fingers separate again.
+  const angle=Math.hypot(x,y)<12?null:Math.atan2(y,x);
+  if(gesture&&gesture.view!==cam)return true;
+  if(!gesture||angle===null||gesture.angle===null){
+    gesture={view:cam,angle,twist:0,orbit:cam.orbit||0};
     return true;
   }
   const delta=angle-gesture.angle;
   gesture.angle=angle;
   gesture.twist+=Math.atan2(Math.sin(delta),Math.cos(delta));
-  // Small, independent thresholds absorb finger jitter without locking either axis.
-  if(Math.abs(gap-gesture.gap)>3)gesture.zooming=true;
   if(Math.abs(gesture.twist)>.05)gesture.turning=true;
-  if(gesture.zooming)setZoom(gesture.zoom*gap/gesture.gap);
   if(gesture.turning)cam.orbit=(gesture.orbit-gesture.twist/(Math.PI/2))%4;
   return true;
 }
