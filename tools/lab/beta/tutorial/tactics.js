@@ -1,0 +1,104 @@
+// Keep the battlefield and its orders real. Only the opposing plans are scripted.
+globalThis.TacticsTraining=function(h){
+  let hero,first,second,last;
+  const rear={x:4,y:3},side={x:5,y:3},gate={x:4,y:4},right={x:5,y:4},left={x:3,y:5};
+  const mark=(p,label,click)=>({x:p.x,y:p.y,label,click});
+  function field(id='U10'){
+    h.start();
+    state.troops=[];
+    hero=h.spawn(id,4,5);
+  }
+  function enemy(id,p,destination,hp){
+    const u=h.spawn(id,p.x,p.y,1);
+    if(hp!=null)u.curhp=u.displayhp=hp;
+    if(destination){
+      state.ready[1]=false;
+      planMove(u,destination);
+      state.ready[1]=true;
+    }
+    return u;
+  }
+  const mode=(id,title,text)=>({title,text,focus:'[data-mode="'+id+'"]',done:()=>hero.mode===id});
+  const attack=(p,label)=>mark(p,label,()=>{
+    if(planAttack(hero,p))finishTargeting(hero);
+  });
+  const reserved=()=>hero.order?.kind==='attack';
+  const play=(title,text,done)=>({title,text,play:true,
+    enter(){hidePanels();if(state.phase==='command')phaseAction()},done});
+  const watch=(seconds=1)=>play('공격 판정을 살펴보세요','적의 위치와 피해 표시를 확인하세요',
+    ()=>state.time>=seconds||state.phase!=='action');
+  const ready=()=>({title:'준비 완료를 누르세요',text:'이제 두 진영이 동시에 행동해요',
+    enter(){hidePanels()},focus:'#readyBtn',done:()=>state.ready[0]||state.phase==='action'});
+
+  const shots=[
+    {checkpoint:true,title:'적이 다른 칸으로 가면?',text:'마테오가 통뼈의 현재 칸을 노려요\n첫 타격은 기본 피해의 100%예요\n그다음 통뼈가 두 칸 이동해요',
+      enter(){field();enemy('B01',rear,right);planAttack(hero,rear)},
+      tiles:[mark(rear,'공격'),mark(right,'도착')],next:'공격 보기'},
+    watch(),
+    {title:'스침 · 50%',text:'통뼈가 움직여도 마테오의 사거리 안에 보여요\n처음 노린 적이 몇 칸을 이동했든 남은 공격은 절반의 피해를 줘요',next:'사거리 밖이라면?'},
+    {checkpoint:true,title:'이번에는 근접 공격이에요',text:'존 머서의 사거리는 한 칸이에요\n바로 앞의 통뼈가 한 칸 물러나요',
+      enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
+      tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
+    watch(1.15),
+    {title:'회피 · −0',text:'통뼈가 사거리 밖으로 나가 피해가 멈췄어요\n남은 공격이 있을 때 이동 스킬로 같은 적 옆에 붙으면 추격할 수 있어요',next:'빈칸을 노리면?'},
+    {checkpoint:true,title:'빈칸 옆에 적이 있어요',text:'이번에는 마테오가 빈칸을 공격해요\n통뼈는 그 옆에서 움직이지 않아요',
+      enter(){field();enemy('B01',side);planAttack(hero,rear)},
+      tiles:[mark(rear,'공격')],next:'공격 보기'},
+    watch(.5),
+    {title:'불발 · 피해 없음',text:'노린 빈칸에 적이 들어오지 않았어요\n옆 칸에 있는 통뼈에게는 스침도 발생하지 않아요',next:'앞이 막히면?'},
+    {checkpoint:true,title:'아군이 사선에 들어와요',text:'마테오와 통뼈 사이로 존 머서가 이동해요\n첫 타격 뒤에 어떤 일이 생길까요?',
+      enter(){field();enemy('B01',rear);planMove(h.spawn('U01',right.x,right.y),gate);planAttack(hero,rear)},
+      tiles:[mark(gate,'이동'),mark(rear,'공격')],next:'공격 보기'},
+    watch(.55),
+    {title:'차단 · 피해 중단',text:'사거리 안이라도 장애물이나 다른 엘리트가 가리면 공격이 막혀요\n아군 엘리트도 사선을 막아요',next:'예측 공격 연습'},
+    {checkpoint:true,...mode('attack','공격을 누르세요','통뼈가 표시된 빈칸으로 이동해요\n마테오로 도착 지점을 먼저 노려 보세요'),
+      enter(){field();enemy('B01',side,rear);showCaptain(hero)},tiles:[mark(rear,'도착')]},
+    {title:'빈칸을 누르세요',text:'통뼈가 들어올 칸에 공격을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
+    ready(),watch(.8),
+    {title:'적중 · 200%',text:'예약할 때 비어 있던 칸에 적 엘리트가 들어왔어요\n이렇게 이동을 예측해 맞히면 두 배의 피해를 줘요',next:'직접 예측하기'}
+  ];
+  const exercise=shots.length;
+  const success=()=>hero.order?.result==='predicted';
+  shots.push(
+    {checkpoint:true,...mode('attack','이번엔 직접 노려 보세요','통뼈가 마테오를 향해 한 칸 다가올 거예요\n공격을 눌러 적중에 도전하세요'),
+      enter(){field();enemy('B01',rear,gate);showCaptain(hero)}},
+    {title:'어느 칸을 공격할까요?',text:'통뼈가 마테오를 향해 한 칸 다가와요\n세 칸 중 한 곳을 고르세요',
+      tiles:[attack(rear,'A'),attack(side,'B'),attack(gate,'C')],done:reserved},
+    ready(),watch(),
+    {title:()=>success()?'예측 성공 · 200%':hero.order?.result==='graze'?'타격 뒤 스침':'불발',
+      text:()=>success()?'통뼈의 이동을 정확히 읽었어요\n적이 들어올 빈칸을 노려 두 배의 피해를 줬어요':
+        hero.order?.result==='graze'?'현재 위치를 노려 첫 타격 뒤에는 스쳤어요\n이번엔 통뼈가 들어올 빈칸을 노려 보세요':
+        '통뼈가 그 칸으로 가지 않았어요\n마테오와의 거리가 한 칸 가까워지는 곳을 찾아보세요',
+      get choices(){return success()?[['훈련 마치기',()=>{}]]:[['다시 도전',()=>{h.goto(exercise);return false}]]}}
+  );
+
+  const stance=()=>({title:'경계를 누르세요',text:'이 라운드에는 경계만 수행해요\n기존 이동과 공격은 모두 취소돼요',
+    focus:'[data-mode="guard"]',done:()=>hero.order?.kind==='guard'&&hero.commands.join()==='guard'&&!hero.route.length});
+  const guard=[
+    {checkpoint:true,title:'중앙 통로를 지키세요',text:'사거리가 긴 마테오도 경계할 때는 대각선을 포함한 주변 여덟 칸만 지켜요',
+      enter(){
+        field();
+        first=enemy('B06',rear,gate,1);
+        second=enemy('B07',side,right,12);
+      },tiles:()=>guardPreview(hero),next:'명령 예약하기'},
+    {...mode('move','먼저 이동을 누르세요','이동과 공격을 예약한 뒤 경계로 바꿔 볼게요'),enter(){showCaptain(hero)}},
+    {title:'옆 칸으로 이동을 예약하세요',text:'표시된 칸을 누르세요',
+      tiles:[mark(left,'이동',()=>{if(planMove(hero,left))finishTargeting(hero)})],done:()=>hero.route.length>0},
+    mode('attack','공격을 누르세요','이동 명령 뒤에 공격을 추가하세요'),
+    {title:'히죽을 공격하세요',text:'히죽이 있는 칸을 눌러 두 번째 명령을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
+    stance(),
+    {title:'경계만 남았어요',text:'이동과 공격이 사라졌죠?\n경계는 단독 명령이라 순서 번호가 붙지 않아요',focus:'[data-mode="guard"]',next:'진입 막기'},
+    ready(),
+    play('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
+    {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 있어요\n새 공격 명령 없이도 장다리를 상대할 수 있을까요?',next:'계속 지켜보기'},
+    play('대상을 바꿨어요','경계는 상대가 사라지면 범위 안의 다른 적을 찾아요',()=>second.curhp<12),
+    {title:'장다리의 체력이 줄었어요',text:'경계는 행동 단계가 끝날 때까지 이어져요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
+    play('첫 라운드 마무리','장다리가 경계 범위 안에 남아 있어요',()=>state.round===2),
+    {title:'한 라운드 더 지키세요',text:'성깔이 통로로 접근해요\n이동이나 공격을 예약하지 않고 바로 경계를 눌러 보세요',
+      enter(){last=enemy('B08',rear,gate,1);showCaptain(hero)},focus:'[data-mode="guard"]',done:stance().done},
+    ready(),
+    play('남은 적을 막으세요','경계 범위에 남은 적과 새로 들어오는 적을 차례로 공격해요',()=>!second.live&&!last.live),
+    {title:'두 라운드 방어 성공',text:'마테오가 자리를 지키며 적 세 명을 막았어요\n적이 들어올 길목을 고르고 라운드마다 경계를 다시 명령하세요'}
+  ];
+  return {'06':shots,'07':guard};
+};

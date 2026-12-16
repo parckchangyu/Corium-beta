@@ -1,0 +1,140 @@
+"""Practice deployment, orders, passives and active skills on the packaged BETA using real touch input."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+
+class Files(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check_tutorial(page, out, timed):
+    page.set_default_timeout(80000)
+    cdp = page.context.new_cdp_session(page)
+    width = page.viewport_size['width']
+    def tap(selector):
+        page.locator(selector).first.tap()
+    def profile():
+        return page.evaluate("""()=>{
+          const copy=structuredClone(profileData);
+          delete copy.rewardBook.training;
+          return [prefFaction,deck,stage,activePreset,copy.gold,copy.roster,copy.rewardBook]
+        }""")
+    def drop(x, y):
+        token = page.locator('#tags [data-deploy="U10"]')
+        token.tap(trial=True)
+        box = token.bounding_box()
+        start = dict(x=box['x']+box['width']/2, y=box['y']+box['height']/2)
+        dest = page.evaluate("([x,y])=>{const p=viewEnv().gridPoint(x,y);return {x:p.x,y:p.y}}", [x,y])
+        for kind, points in [('touchStart', [start]), ('touchMove', [dest]), ('touchEnd', [])]:
+            cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': points})
+        page.wait_for_function('!tokenGesture && !selectedTag')
+    def step(i):
+        page.wait_for_function("n=>+document.querySelector('#training').dataset.step===n",arg=i)
+    def shot(key):
+        page.screenshot(path=out/f'{width}-{key}.png')
+    def advance(n):
+        # Fast-forward the live clock between decisions without changing game state.
+        page.evaluate("""n=>{
+          for(let i=0; i<800 && +$('training').dataset.step===n; i++)Training.step(BATTLE_STEP);
+        }""",n)
+    page.wait_for_function("typeof Training!=='undefined' && !!activeProfile")
+    tap('.homeLinks [data-page=training]')
+    before = profile()
+    shot('hub')
+    slot='#left [data-slot="0"]'
+    enemy='#left [data-enemy-slot="0"]'
+    tile='#training [data-tile="0"]'
+    move='[data-mode=move]'
+    fire='[data-mode=attack]'
+    dash='[data-skills=C03]'
+    evade='[data-skills=C09]'
+    ready='#readyBtn'
+    passive='[data-info-elite=passive]'
+    next_btn='#training [data-next]'
+    scripts={
+      '03':[next_btn,slot,next_btn,'[data-deploy=U10]','#flipToken','#inspectClose','[data-answer="0"]','drop',next_btn],
+      '04':[next_btn,slot,move,tile,next_btn,tile,move,move,tile,ready,'clock',next_btn],
+      '05':[enemy,'[data-info-elite=stats]',next_btn,slot,fire,tile,ready,'clock',next_btn,
+           move,tile,fire,tile,next_btn,ready,'clock',fire,tile,move,tile,next_btn,ready,'clock',next_btn],
+      '08A':[passive,next_btn,'#left [data-slot="1"]',passive,next_btn,next_btn,evade,next_btn],
+      '08B':[next_btn,move,tile,dash,tile,fire,tile,next_btn,ready,'clock',next_btn],
+      '08C':[next_btn,evade,tile,'clock','clock',next_btn,dash,tile,'clock',next_btn],
+    }
+    for course,actions in scripts.items():
+        tap(f'[data-topic="{course[:2]}"]')
+        tap(f'[data-lesson="{course}"]')
+        for i,action in enumerate(actions):
+            if action=='clock' and page.evaluate("+$('training').dataset.step")>i:
+                continue
+            step(i)
+            if course=='03' and i==7:
+                drop(1,1)
+                assert page.evaluate("state.hand.includes('U10') && !state.coriumSpent[0] && !state.attempt")
+            if course=='05' and i==9:
+                tap('#training .trainTools [data-exit]')
+                page.wait_for_function("TrainingProfile.get().cursor?.step===9")
+                tap('[data-lesson="05"]')
+                step(i)
+            if course=='08A' and i==7:
+                assert page.evaluate("eliteInfo==='active/C09' && !selection.commands?.includes('skill/C09')")
+            if course=='08B' and i==7:
+                assert page.evaluate("selection.commands.join()==='move,skill/C03,attack'")
+            if course=='08C' and i==9:
+                assert page.evaluate("BattleRead.get(state.captains[0]).kind==='relock'")
+            if (course,i) in [('03',4),('03',7),('04',5),('05',8),('08A',6),('08B',7),('08C',9)]:
+                shot(f'{course}-{i}')
+            if action=='clock':
+                advance(i)
+            elif action=='drop':
+                drop(4,7)
+            else:
+                tap(action)
+        step(len(actions))
+        tap('#training .trainTools [data-exit]')
+        page.wait_for_function('id=>TrainingProfile.get().completed.includes(id)',arg=course)
+        assert page.evaluate('!state && !selection && !drawer && !tokenGesture') and before==profile()
+        print(width,course,'OK',flush=True)
+    if timed:
+        tap('[data-topic="08"]')
+        tap('[data-timed]')
+        tap(next_btn)
+        advance(1)
+        step(3)
+        tap('[data-answer="0"]')
+        step(1)
+        tap('#training .trainTools [data-exit]')
+    assert page.locator('#training').is_hidden()
+
+
+if __name__ == '__main__':
+    root, dest = map(Path, sys.argv[1:3])
+    dest.mkdir(exist_ok=True, parents=True)
+    with ThreadingHTTPServer(('127.0.0.1', 0), partial(Files, directory=str(root))) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'), args=[
+            '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage'])
+        for w, h, timed in [(844, 390, True), (568, 320, False)]:
+            pg = browser.new_page(viewport=dict(width=w, height=h), has_touch=True, is_mobile=True)
+            errors = []
+            pg.on('pageerror', lambda e: errors.append(str(e)))
+            pg.goto(f'http://127.0.0.1:{server.server_port}/', timeout=90000)
+            pg.wait_for_function("CoriumThree.state().loadState==='ready'", timeout=90000)
+            try:
+                check_tutorial(pg, dest, timed)
+                assert not errors, errors
+                print(f'{w} × {h} tutorial OK', flush=True)
+            except Exception:
+                print(pg.locator('#training').all_inner_texts(), errors, flush=True)
+                pg.screenshot(path=dest/f'{w}-failed.png')
+                raise
+            finally:
+                pg.close()
+        browser.close()
+        server.shutdown()

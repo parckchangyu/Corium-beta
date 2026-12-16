@@ -3,6 +3,7 @@ import {join} from 'node:path';
 
 export const navigation=[
   ['stages','menuStages','작전 선택','OPERATIONS','mission'],
+  ['training','menuTraining','훈련','TRAINING','guard'],
   ['archive','menuArchive','전술 교범','FIELD MANUAL','route'],
   ['deck','menuDeck','스쿼드 편성','FORMATION','deck'],
   ['elites','menuElites','세력 본부','HEADQUARTERS','scan'],

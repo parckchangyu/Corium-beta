@@ -8,16 +8,10 @@ export function installVolley({one,span,after}){
   return tilePosition(origin);
 }
 `);
-  span("  if(order.structure==='carrier'){","  const occupant=foeAt(cp,to);");
-  after("function resolveTile(cp,order=cp.pursuitAim||cp.order){",`
-  if(order.structure==='carrier'){
-    return order.site===state.site[order.side]&&carrierAim(cp,order.side,cp)
-      ?{result:'structure',hull:order.side}:{result:'miss'};
-  }`);
   after("function damageCarrier(source,side,power){","\n  if(!carrierAim(source,side,source))return;");
   one("적 캐리어 정박지가 사거리 또는 시야 밖입니다","적 정박지 4칸 안에서만 캐리어를 공격할 수 있습니다");
   span('const tacticalLabel=', 'function resolveTile(', `const tacticalLabel={hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
-  outside:'불발',blocked:'차단',intercept:'경계',protected:'기지 보호'};
+  blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
   const order=u.order, aim=u.pursuitAim||order;
   if(!u.live||state.phase!=='action'||currentCommand(u)!=='attack'||u.attackClosed||
@@ -30,9 +24,39 @@ function followAfterSkill(u){
   order.result=null;u.windup=null;delete order.forecastUntil;
 }
 `);
-  span('  if(dist(to,old)>=2){','// One defense evaluation',`  if(!basicAttackInRange(cp,old,range))return {result:'outside'};
-  if(!lineOfSight(cp,old))return {result:'blocked'};
-  return {result:dist(to,old)===1?'graze':'evade',target:old};
+  // A spent order ends silently. In particular, killing a target is not
+  // a failed prediction. Only the original deployment can graze or evade.
+  span('function resolveTile(', '// One defense evaluation', `function resolveTile(cp,order=cp.pursuitAim||cp.order){
+  if(order.structure==='carrier'){
+    return order.site===state.site[order.side]&&carrierAim(cp,order.side,cp)
+      ?{result:'structure',hull:order.side}:{result:'spent'};
+  }
+  const to=order.to,range=FieldAbilities.stat(cp,'rng');
+  if(order.structure==='rock'){
+    const rock=RegionEnvironment.rockAt(to);
+    if(!rock||!basicAttackInRange(cp,to,range))return {result:'spent'};
+    return lineOfSight(cp,to,true)?{result:'structure',rock}:{result:'blocked'};
+  }
+  const occupant=foeAt(cp,to);
+  const old=!occupant&&order.originalId&&state.captains.find(u=>u.live&&u.side!==cp.side&&
+    u.id===order.originalId&&u.deployment===order.originalDeployment);
+  if(!occupant&&!old&&(order.occupied||order.originalId||cp.shotsFired))return {result:'spent'};
+  if(!old&&!basicAttackInRange(cp,to,range))return {result:'spent'};
+  // Never fire through an occupied lane. The original elite can step
+  // towards us without becoming its own screen.
+  if(!lineOfSight(cp,to,false,null,cp,old))return {result:'blocked'};
+  if(old){
+    if(!basicAttackInRange(cp,old,range))return {result:'evade',target:old};
+    if(!lineOfSight(cp,old))return {result:'blocked'};
+    return {result:'graze',target:old};
+  }
+  if(!occupant)return {result:'miss'};
+  return {result:order.occupied||!occupant.id?'hit':'predicted',target:occupant};
+}
+function closeVolley(cp){
+  cp.windup=null;cp.attackClosed=true;cp.order.remaining=0;
+  (cp.pursuitAim||cp.order).followWindow=false;
+  return false;
 }
 function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
@@ -41,13 +65,14 @@ function tacticalFeedback(cp,result,to,target){
   if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
-  if(['miss','outside','blocked','protected'].includes(result))
+  if(['miss','blocked','protected'].includes(result))
     cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
 }
 `);
   // Keep the volley clock and movement follow-up alive. Only the first
   // evasion plays a recovery, and a late dodge cancels an existing windup.
-  after('    if(remaining>1e-8){',`
+  one('    if(remaining>1e-8){',`    if(outcome.result==='spent'){closeVolley(cp);continue}
+    if(remaining>1e-8){
       if(outcome.result==='evade'){cp.windup=null;continue}`);
   one('  tacticalFeedback(cp,result,to);','  tacticalFeedback(cp,result,to,target);');
   after('  const ordinaryPower=power*state.economy.tactics.hit;',`
@@ -59,12 +84,13 @@ function tacticalFeedback(cp,result,to,target){
       "  if(!target||result==='evade')return;\n  power*=state.economy.tactics[result];");
   // An unspent prediction can still wait for an inbound unit. Once a real
   // strike misses, close the order even if another troop could arrive later.
-  span('    if(!outcome.target){\n      const reachable=', 'function attackCanContinue(cp)',`    if(!outcome.target){cp.attackClosed=true;order.remaining=0}
+  span('    if(!outcome.target){\n      const reachable=', 'function attackCanContinue(cp)',`    if(!outcome.target)closeVolley(cp);
   }
 }
 `);
   one("  if(outcome.result==='miss'&&!cp.order.structure){",
-      "  if(!cp.shotsFired&&outcome.result==='miss'&&!cp.order.occupied&&!cp.order.structure){");
+      "  if(outcome.result==='spent')return closeVolley(cp);\n  if(outcome.result==='miss'){");
+  one("  cp.windup=null;\n  cp.attackClosed=true;cp.order.remaining=0;return false;", "  return closeVolley(cp);");
   one("if(aim&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){",
       "if(aim&&!cp.shotsFired&&!cp.order.occupied&&!cp.order.structure&&resolveTile(cp).result==='miss'&&inboundElite(cp,aim)){");
 }

@@ -58,7 +58,34 @@ function produceTrooper(side){`);
     replace('Math.max(u.foreman?1:0,before-env.rules.damage)','Math.max(0,before-env.rules.damage)');
     replace('for(const side of lost)distributeTroopers(side);','replenishCrew(lost);');
   });
-  await patch('factions/roles',()=>replace('&&!t.foreman'));
+  await patch('factions/roles',()=>{
+    replace('&&!t.foreman');
+    // Keep the stable skill ID for saved battles, effects and telemetry.
+    replace("id:'pursuit',name:'추격'", "id:'pursuit',name:'연쇄'");
+  });
+  await patch('v17/skill-catalog',()=>{
+    replace("pursuit:['Pursuit'", "pursuit:['Chain Attack'");
+    replace('도착 칸이 공격 범위 안이면 피해를 받습니다','노린 칸을 벗어나도 공격 범위와 시야 안에 남으면 스침 피해를 받습니다');
+  });
+  await patch('v17/skill-demo',()=>{
+    // Reserve the occupied tile before C09. A straight retreat escapes the
+    // range-two shooter. A sidestep remains inside the same attack footprint.
+    replace("if(t==='evade'){enemy=foe(4,5);target=point(2,4);schedule(.78,()=>strike(enemy,actor))}",
+      `if(t==='evade'){
+        enemy=foe(4,5,actor.id==='U10'?'U04':'U10');target=point(1,5);
+        enemy.order={kind:'attack',to:tilePosition(actor),occupied:true,
+          originalId:actor.id,originalDeployment:actor.deployment};
+        schedule(.78,()=>{
+          const hits=[],outcome=resolveTile(enemy);
+          orderedStrike(enemy,outcome,enemy.order.to,hits,volleyPower(enemy,attackCount(enemy)));
+          settleHits(hits);
+          result=outcome.result==='evade'?'회피 −0':tacticalLabel[outcome.result];
+        });
+      }`);
+    replace("for(const p of neighbors(actor.x,actor.y))","for(const p of SeasonActives.evasionCells(actor))",2);
+    replace("if(t==='pursuit')return '첫 대상 처치 · 다음 적에게 연속 타격';",
+      "if(t==='pursuit')return '연쇄 · 첫 대상 처치 후 다음 적에게 연속 타격';");
+  });
   await patch('factions/abilities',()=>{
     replace('Math.max(0,target.hp-(target.foreman?1:0))','Math.max(0,target.hp)');
     replace('target?.foreman||');

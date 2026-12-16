@@ -46,7 +46,7 @@ test('remaining count, individual skills and the two outlines disappear on loss 
   const buttons=['C03','C09','C08'].map(skills=>({...button,dataset:{skills},visible:false,
     hasAttribute(){return this.visible},toggleAttribute(k,v){this.visible=v}}));
   const sync=()=>{guide.portrait(row,unit);guide.buttons({querySelectorAll:()=>buttons},unit)};
-  sync();assert.equal(effects.dataset.relock,'재조준 18타');
+  sync();assert.equal(effects.dataset.relock,'추격 18타');
   assert.deepEqual(buttons.map(b=>b.visible),[true,true,false]);
   state.cooldowns['0/U10/C03']={round:4};aim.remaining--;sync();
   assert.deepEqual(buttons.map(b=>b.visible),[false,true,false]);assert.equal(button.dataset.relock,'17');

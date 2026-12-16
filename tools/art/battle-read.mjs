@@ -64,7 +64,7 @@ export {makeBattleRead,predictionBrackets};
 export async function installBattleRead(patch,one){
   await patch('territos/battle-v15.js',s=>{
     const label='const tacticalLabel={';
-    s=one(s,label,'const BattleRead=('+makeBattleRead.toString()+')();\n'+label+"relock:'재조준',");
+    s=one(s,label,'const BattleRead=('+makeBattleRead.toString()+')();\n'+label+"relock:'추격',");
     const follow='aim.to=tilePosition(enemy);aim.occupied=true;aim.followWindow=false;';
     s=one(s,follow,follow+'\n  BattleRead.reacquire(u,aim,enemy);');
     const window='aimed.followWindow=!!(cp.order.remaining';
@@ -119,12 +119,4 @@ export async function installBattleRead(patch,one){
   #app #left .slotReadout .predicted[data-opening]{transform-origin:left center;animation:coriumReadOpen .31s ease-out}
 }
 `);
-  await patch('territos/v17/expedition.js',s=>{
-    s=one(s,'적이 앞으로 나올 것 같다면 빈칸을 미리 지정해 적중을 노리세요. 적 엘리트가 그 칸에 들어오면 예측 치명타가 터집니다',
-      '빈칸을 예약하면 금빛 모서리가 표시됩니다. 타격 순간 그 칸에 적 엘리트가 있으면 적중합니다');
-    s=one(s,'공격 아이콘의 숫자를 확인하세요. 스침이나 회피가 뜬 뒤 타격이 남아 있다면 공격자의 이동기를 직접 사용하세요',
-      '스침이나 회피 뒤 다시 조준할 수 있으면 공격자 초상 옆에 남은 타격 수가 표시됩니다. 이동기를 선택하고 이중 테두리 칸으로 이동하세요');
-    return one(s,'원래 적이 있는 칸을 향해 다음 공격부터 타격으로 이어집니다. 이미 사용한 횟수는 돌아오지 않습니다',
-      '다시 조준한 적에게 들어간 타격은 ‘재조준 −10’처럼 표시됩니다. 위력은 일반 타격과 같고 이미 사용한 횟수는 돌아오지 않습니다');
-  });
 }

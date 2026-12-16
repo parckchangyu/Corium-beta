@@ -23,16 +23,16 @@ def check_relock(page):
         result.frames.push(counts);
         expect(counts[kind]>0,kind+' absent');
       }
-      function duel(predict){
+      function duel(predict,melee=false){
         // Keep the real match out of damage/cue/cooldown settlement.
         state={...live,teams:['union','black_comet'],eliteStats:undefined,captains:[],troops:[],obstacles:[],mines:[],mineFaces:[],wallCells:new Set(),
           elapsed:1,phase:'action',time:0,winner:null,settlingCommand:false,pause:false,
           tacticalStats:null,damageCues:new Map(),cooldowns:{},skillCues:[],passiveCues:[],
           castQueue:[],skillMetrics:{},passiveMetrics:{},zones:[],motionCues:[],fallen:[],boarders:[]};
         shots=[];particles=[];
-        const a=makeCaptain('U10',0,2,3), b=makeCaptain('B01',1,4,3);
+        const a=makeCaptain(melee?'U01':'U10',0,2,3), b=makeCaptain('B01',1,melee?3:4,3);
         state.captains=[a,b];
-        Object.assign(a,{atk:50,spd:50,rng:2,teamBonus:0,personalPassives:[],activeSkills:['C09'],
+        Object.assign(a,{atk:50,spd:50,teamBonus:0,personalPassives:[],activeSkills:['C09'],
           commands:['attack'],actionIndex:0,actionAt:0,attackClosed:false,shotsFired:0});
         Object.assign(b,{defense:0,teamBonus:0,personalPassives:[]});
         a.order={kind:'attack',occupied:!predict,originalId:predict?null:b.id,
@@ -52,18 +52,24 @@ def check_relock(page):
       }
       try{
         mute=true;selection=null;globalThis.CORIUM_VIEW={...prefs,reduceMotion:false,particles:true};
-        const {a,b,strike}=duel(false);
+        const g=duel(false);
+        g.b.x=3;g.b.y=4;
+        g.strike('graze','스침 −5',5);
+        expect(g.a.strike.tx===3&&g.a.strike.ty===4,'graze must land on the moved target');
+        const {a,b,strike}=duel(false,true);
         strike('hit','타격 −10',10);
-        b.x=3;b.y=4;
+        const firstStrike=a.strike;
+        b.x=4;
         expect(strike('evade','회피 −0',0)==='3','first evasion');
         const at=b.evadedAt;
         expect(strike(null,'no repeated zero',0)==='2'&&b.evadedAt===at,'repeated evasion');
+        expect(!a.windup&&a.strike===firstStrike&&!shots.length,'empty swing after evasion');
         expect(RelockGuide.options(a).some(x=>x.cell.x===3&&x.cell.y===3),'no valid destination');
         expect(FieldAbilities.playerSkill(0,a,{x:3,y:3},'C09'),'C09');
         expect(BattleRead.get(a)?.kind==='relock'&&a.order.remaining===2,'re-aim');
         frame('relock');
-        expect(!strike('relock','재조준 −10',10),'stale guide');
-        strike('relock','재조준 −10',10);
+        expect(!strike('relock','추격 −10',10),'stale guide');
+        strike('relock','추격 −10',10);
         expect(!a.order.remaining&&a.shotsFired===5,'shot budget');
         const p=duel(true);
         p.strike('predicted','적중 −20',20);
@@ -72,6 +78,22 @@ def check_relock(page):
         frame('predicted');
         p.strike('predicted','적중 −20',20);
         expect(BattleRead.get(p.a)?.at!==state.elapsed,'repeated opener');
+        expect(RolePassives.get('돌격').name==='연쇄','chain passive name');
+        for(const keys of [['attack','move'],['move','attack']]){
+          const {a,b}=duel(false);
+          state.phase='command';state.ready=[false,false];a.commands=[];a.order=null;
+          const button=key=>$('modal').querySelector('[data-mode="'+key+'"]');
+          for(const key of keys)expect(key==='move'?planMove(a,{x:3,y:3}):planAttack(a,b,b),'plan '+key);
+          showCaptain(a);
+          expect(keys.every((key,i)=>button(key).dataset.order===String(i+1)),'sequence badges');
+          button('guard').click();
+          expect(a.commands.join()==='guard'&&!a.route.length&&a.order.kind==='guard','solo guard');
+          expect(button('guard').getAttribute('aria-pressed')==='true'&&
+            !$('modal').querySelector('[data-order]'),'guard must not display any sequence badges');
+          button('guard').click();
+          expect(!a.order&&!a.commands.length,'guard toggle');
+          hidePanels();
+        }
       }finally{
         state=live;selection=selected;shots=savedShots;particles=savedParticles;
         globalThis.CORIUM_VIEW=prefs;mute=wasMuted;effectSeed=seed;

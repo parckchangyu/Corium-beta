@@ -150,6 +150,8 @@ function planAttack(cp,tile,target=null){`);
   });
   await patch('territos/v16/world.js',one=>{
     one("if(popup==='carrier' && current.phase==='command')","if(popup==='carrier' && canPlanCarrier())");
+    one("if(outcome.result==='blocked'||outcome.result==='evade')continue;",
+        "if(outcome.result==='blocked'||outcome.result==='evade'||outcome.result==='spent')continue;");
   });
   await patch('territos/v17/tactics.js',one=>{
     one("const locked=inHomeBerth(cp,mode==='attack'?attackOrigin(cp):cp);",
@@ -158,6 +160,10 @@ function planAttack(cp,tile,target=null){`);
       "if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard')");
     one('const index=cp.commands?.indexOf(key,first)??-1;',
       'const index=cp.side===0?(cp.commands?.indexOf(key,first)??-1):-1;');
+    // Guard clears the queue. It has a toggle state but no sequence number.
+    one("const order=index<0?'':String(index-first+1);",
+      `const order=index<0||key==='guard'?'':String(index-first+1);
+    if(key==='guard')button.setAttribute('aria-pressed',String(index>=0));`);
     one("FieldAbilities.status(cp,btn.dataset.skills,state.phase==='command')",
       "FieldAbilities.status(cp,btn.dataset.skills,cp.side===0&&state.phase==='command')");
     one("cancelCommand(cp,'skill/'+id);finishTargeting(cp);","CaptainHUD.cancel(cp,'skill/'+id);finishTargeting(cp);");

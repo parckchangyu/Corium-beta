@@ -81,7 +81,7 @@ def device():
     assert not page.locator('#researchConsent').count()
     assert page.locator('.authScreen').bounding_box()['width']>=843
     return page
-def login(p,name,action):
+def login(p,name,action,start_training=False):
     if action=='signup':
         p.locator('#switchAuth').click()
         for width,height in [(568,320),(667,375),(844,390)]:
@@ -105,6 +105,15 @@ def login(p,name,action):
         p.locator('#researchConsent').check()
         p.locator('#agreeForm button[type=submit]').click()
     p.locator('.accountLink').wait_for()
+    if action=='signup':
+        prompt=p.locator('#onboarding[open]')
+        assert prompt.locator('h2').inner_text()=='튜토리얼을 진행하시겠습니까?'
+        screen(p,'guide-offer')
+        prompt.locator('[data-guide-start]' if start_training else '[data-guide-skip]').tap()
+        prompt.wait_for(state='detached')
+        assert p.evaluate('profileData.rewardBook.training.guides')==start_training
+    else:
+        assert not p.locator('#onboarding[open]').count()
     assert p.locator('.accountLink').inner_text()==name
     assert p.locator('#main video').count()==0
     assert not p.evaluate("""performance.getEntriesByType('resource').some(e=>e.name.includes('.mp4')&&!e.name.includes('corium-intro.mp4'))""")
@@ -161,7 +170,7 @@ def pending_reward_sync(p):
     assert not errors,errors
     print('PASS: first clear, gold, XP and captain fragment survive concurrent sync and reload')
 def headquarters(p):
-    names=['작전 선택','전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
+    names=['작전 선택','훈련','전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
     assert p.locator('#homeStart').inner_text().strip()==names[0]
     assert p.locator('.homeLinks button').all_inner_texts()==names[1:]
     p.locator('.homeLinks [data-page="archive"]').click()
@@ -189,7 +198,7 @@ def headquarters(p):
     assert '스틸윙 폭격은 기지 보호와 보호막을 무시합니다' in topic('캐리어')
     assert '이미 실은 코리움은 그대로 운반합니다' in topic('채굴')
     assert '적중' in topic('타격 판정')
-    assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','0%','0%']
+    assert p.locator('#archiveBody strong').all_inner_texts()==['100%','200%','50%','0%','100%','0%','0%']
     assert '위, 아래, 왼쪽, 오른쪽' in topic('이동기 활용') and p.locator('.followBoards figure').count()==3
     p.locator('#menuShop').click()
     assert p.locator('.packs .packArt').first.locator('img').count()==1
@@ -221,10 +230,113 @@ def headquarters(p):
         p.locator('#menu'+key).click()
         assert p.locator('#menu'+key).get_attribute('aria-current')=='page'
     p.locator('#homeLink').click()
+def onboarding(p):
+    p.evaluate("showMenu('training'); TrainingProfile.save({cursor:{id:'01',step:0}})")
+    assert not p.evaluate("profileData.rewardBook.training.guides")
+    p.evaluate("showMenu('deck')")
+    assert not p.locator('#onboarding').count()
+    p.evaluate("showMenu('shop'); TrainingProfile.duplicate([{id:'U01',duplicate:true,fragments:10}])")
+    assert not p.locator('#onboarding').count()
+    p.evaluate("showMenu('settings')")
+    p.locator('#guideReplay').tap()
+    p.locator('[data-guide-page=skills]').tap()
+    p.locator('[data-guide-skip]').tap()
+    assert not p.evaluate('profileData.rewardBook.training.guides')
+    p.locator('#menuSettings').tap()
+    p.locator('#guideToggle').tap()
+    p.wait_for_function("profileData.rewardBook.training.guides")
+    guide=p.locator('#onboarding[open]')
+    p.set_viewport_size({'width':568,'height':320})
+    def check(key,n):
+        guide.wait_for()
+        assert guide.get_attribute('data-guide')==key,(key,guide.get_attribute('data-guide'))
+        for i in range(n):
+            p.wait_for_timeout(250)
+            if p.locator('#onboarding[open]').count()==0:raise AssertionError((key,i,'gone'))
+            b=guide.locator('section').bounding_box()
+            r=guide.locator('.guideSpot').bounding_box()
+            w,h=p.viewport_size.values()
+            assert b['x']>=0 and b['y']>=0 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(key,i,b)
+            assert r['width']>10 and r['height']>10,(key,i,r)
+            screen(p,'spot-'+key+str(i))
+            guide.locator('[data-guide-next]').tap()
+        assert not guide.count(),key
+    for key,n in [('stages',3),('archive',2),('deck',3),('elites',2),('skills',2),('shop',3)]:
+        p.evaluate('key=>showMenu(key)',key)
+        check(key,n)
+        p.evaluate('key=>showMenu(key)',key)
+        assert not guide.count(),key
+    p.locator('[data-pack="mixed"][data-count="1"]').first.wait_for()
+    p.evaluate("""()=>{const source=Math.random;Math.random=()=>0;window.restoreRandom=()=>Math.random=source}""")
+    p.locator('[data-pack="mixed"][data-count="1"]').first.tap()
+    p.locator('#supplyReveal [data-next]').tap()
+    p.evaluate('restoreRandom()')
+    check('duplicate',1)
+    p.locator('#menuStages').tap()
+    p.locator('[data-stage="6"]').tap()
+    check('quarry',1)
+    p.locator('#menuElites').tap()
+    p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{EliteGrowth.credit(d,'U01',1000);return true});Expedition.openElite('U01')}""")
+    p.locator('#levelUp').tap()
+    check('up',1)
+    p.evaluate("""async()=>{await economicChange(activeProfile,profileData.rewardBook.epoch,d=>{d.growth.U01.level=30;return true});Expedition.openElite('U01')}""")
+    p.locator('#levelUp').tap()
+    check('promote',1)
+    p.set_viewport_size({'width':844,'height':390})
+    for key,win,number,n in [('win',0,1,2),('loss',1,1,1),('commander',0,2,1)]:
+        p.evaluate("""async ([win,number])=>{
+          stage=number;start({mode:'campaign'});
+          state.commanders[0].deployed=true;
+          state.winner=win;state.phase='ended';state.corium[win]=CFG.goal;
+          await settleMatch(state);
+          showMenu('result')
+        }""",[win,number])
+        check(key,n)
+    p.evaluate("state=null;showMenu('home')")
+    assert p.evaluate("TrainingProfile.claim()")==None
+    assert p.evaluate("""async()=>{
+      const before=profileData.credits,a=TrainingProfile;
+      const p=a.save({completed:Training.ids.slice(0,-1),cursor:{id:'11',step:2},claimed:true});
+      if(a.get().cursor.step!==2||!await p||a.get().claimed||await a.claim())return false;
+      const saveLast=a.save({completed:['11'],cursor:null});
+      const claims=await Promise.all([a.claim(),a.claim(),a.claim()]);
+      return await saveLast&&claims.filter(Boolean).length===1&&claims.find(Boolean).length===1&&a.get().claimed&&
+        a.get().completed.length===19&&before===profileData.credits&&profileData.rewardBook.training.guides;
+    }""")
+    p.wait_for_timeout(1200)
+    assert accounts['pilot']['progress']['rewardBook']['training']['claimed']
+    p.reload(wait_until='domcontentloaded')
+    p.locator('.accountLink').wait_for()
+    assert not p.locator('#onboarding').count()
+    assert p.evaluate("TrainingProfile.get().claimed&&TrainingProfile.get().completed.length===19")
+    assert p.evaluate("TrainingProfile.claim()")==None
+    q=device();login(q,'pilot','login')
+    assert q.evaluate("TrainingProfile.get().claimed&&TrainingProfile.get().completed.length===19")
+    assert q.evaluate("TrainingProfile.claim()")==None
+    q.evaluate("showMenu('deck')")
+    assert not q.locator('#onboarding').count()
+    q.evaluate("showMenu('settings')")
+    q.locator('#guideReplay').tap()
+    q.locator('[data-guide-reset]').tap()
+    q.wait_for_function("!profileData.rewardBook.training.seen.length")
+    assert q.evaluate("TrainingProfile.get().claimed&&TrainingProfile.get().completed.length===19")
+    q.evaluate("showMenu('deck')")
+    q.locator('#onboarding [data-guide-skip]').tap()
+    q.context.close()
+    r=device();login(r,'recruit','signup',True)
+    assert r.evaluate("menu==='training'&&!TrainingProfile.get().claimed")
+    assert not errors,errors
+    print('PASS: signup decisions, six guides, hints, settings replay, single claim, account isolation and cloud reload')
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     p=device();screen(p,'login');login(p,'pilot','signup')
     p.wait_for_timeout(1100)
+    if '--onboarding' in sys.argv[3:]:
+        onboarding(p)
+        browser.close()
+        srv.shutdown()
+        sys.exit(0)
     if pending_only:
         pending_reward_sync(p)
         browser.close()
@@ -263,7 +375,7 @@ with sync_playwright() as pw:
         assert p.locator('.mastEnd a').count()==0
         assert p.locator('#commanderXP').inner_text().endswith(' XP')
         assert p.locator('#commanderBar').evaluate('b=>b.value===levelState().amount&&b.max===levelState().cost')
-        assert p.locator('.homeLinks button').all_inner_texts()==['전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
+        assert p.locator('.homeLinks button').all_inner_texts()==['훈련','전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
         assert p.locator('.homeLinks button').evaluate_all('bs=>bs.every(b=>b.getBoundingClientRect().right<=innerWidth)')
         assert p.locator('#labChoices').is_hidden()
         assert controls.evaluate_all("""buttons=>buttons.every(b=>{

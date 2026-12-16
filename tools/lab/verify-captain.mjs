@@ -86,8 +86,8 @@ function suite(){
     }
     return {a,b,strike,move:(x,y,id='C03')=>FieldAbilities.playerSkill(a.side,a,{x,y},id)};
   }
-  assert.deepEqual(['hit','predicted','graze','evade','blocked','miss','outside'].map(k=>tacticalLabel[k]),
-    ['타격','적중','스침','회피','차단','불발','불발']);
+  assert.deepEqual(['hit','predicted','graze','evade','blocked','miss'].map(k=>tacticalLabel[k]),
+    ['타격','적중','스침','회피','차단','불발']);
   // Sample the preparation frames too. A resolved strike clears windup even
   // when the renderer has already shown a swing at the abandoned cell.
   for(const range of [1,2,3]){
@@ -103,8 +103,7 @@ function suite(){
     }
     const [first]=tick(0),hp=b.curhp;
     tick(1.85);assert.ok(a.windup);
-    if(range===3)b.x-=2; // Stay on the straight firing line.
-    else {b.x--;b.y++}
+    b.x++; // Step out of basic attack range while the next strike is winding up.
     tick(1.95);assert.equal(a.windup,null);
     for(const time of [2,3.9,4,5.9,6]){
       assert.equal(tick(time).length,0);
@@ -115,7 +114,8 @@ function suite(){
     }
     assert.deepEqual(cues,[3]);
     assert.equal(a.order.remaining,1);assert.ok(a.order.followWindow);
-    b.x++; // The last strike can graze the original target again.
+    // Re-enter the attacker's footprint away from the reserved cell.
+    if(range===3)b.x-=3;else {b.x--;b.y++}
     tick(7.9);assert.equal(a.windup.tx,b.x);assert.equal(a.windup.ty,b.y);
     const [last]=tick(8);assert.equal(last.result,'graze');near(last.damage,first.damage/2);
     assert.equal(a.order.remaining,0);
@@ -124,13 +124,13 @@ function suite(){
   for(const result of ['graze','evade']){
     const {a,b,strike,move}=duel();
     const first=strike()[0];assert.equal(first.result,'hit');
-    b.y=4;if(result==='evade')b.x=3;
+    if(result==='evade')b.x=5;else b.y=4;
     const before=b.curhp;
     strike();
     assert.equal(a.order.result,result);assert.equal(a.order.remaining,3);
     near(before-b.curhp,result==='evade'?0:first.damage/2);
     const at=a.actionAt;
-    assert.ok(move(result==='evade'?3:4,3));
+    assert.ok(move(4,3));
     assert.equal(a.actionAt,at);assert.equal(a.shotsFired,2);assert.equal(a.order.remaining,3);
     for(let i=3;i<=5;i++){
       const [hit]=strike();assert.equal(hit.result,'hit');assert.equal(hit.target,b);
@@ -145,7 +145,7 @@ function suite(){
   }
   for(const end of [[2,5],[2,3]]){
     const {a,b,strike,move}=duel();
-    b.x=3;b.y=4;strike();assert.equal(a.order.result,'evade');
+    b.x=5;strike();assert.equal(a.order.result,'evade');
     if(end[1]===3)assert.ok(FieldAbilities.playerSkill(0,a,a,'C08'));
     else assert.ok(move(...end));
     assert.equal(strike().length,0);assert.equal(a.order.result,'evade');
@@ -164,10 +164,9 @@ function suite(){
     a.order.occupied=false;a.order.originalId=null;
     assert.equal(strike()[0].result,'predicted');
   }
-  for(const cause of ['block','range','empty']){
+  for(const cause of ['block','empty']){
     const {a,b,strike,move}=duel();
     if(cause==='block')state.obstacles=[[3,3]];
-    if(cause==='range')b.x=5;
     if(cause==='empty'){a.order.occupied=false;a.order.originalId=null;b.y=4}
     strike();assert.ok(a.attackClosed);assert.equal(a.order.remaining,0);
     assert.equal(a.feedback.text,cause==='block'?'차단':'불발');
@@ -359,7 +358,7 @@ function suite(){
       assert.ok(!cells.some(p=>cellKey(p)===cellKey(outside)),id);
       assert.equal(cells.some(p=>p.x===4&&p.y===4),range<3,id);
       assert.ok(!planAttack(u,outside),id);
-      assert.equal(resolveTile(u,{to:outside}).result,'outside',id);
+      assert.equal(resolveTile(u,{to:outside}).result,'spent',id);
       assert.ok(planAttack(u,target,target),id);
       assert.equal(resolveTile(u).result,'hit',id);
     }
@@ -454,13 +453,13 @@ function suite(){
     assert.ok(planMove(u,inside));assert.ok(planHullAttack(u));
     assert.deepEqual(cancelCommand(u,'move'),['attack']);
     assert.ok(planMove(u,inside)&&planHullAttack(u));
-    assert.equal(resolveTile(u).result,'miss'); // Occupancy blocked the first step.
+    assert.equal(resolveTile(u).result,'spent'); // Occupancy blocked the first step.
     Object.assign(u,inside);assert.equal(resolveTile(u).hull,foe);
     assert.equal(carrierAim(u,side,u),null);
     state.voyages[foe]={at:state.elapsed};
-    assert.equal(resolveTile(u).result,'miss');delete state.voyages[foe];
+    assert.equal(resolveTile(u).result,'spent');delete state.voyages[foe];
     state.site[foe]=(site+1)%4;
-    assert.equal(resolveTile(u).result,'miss');
+    assert.equal(resolveTile(u).result,'spent');
     state.site[foe]=site;
     Object.assign(u,{commands:['attack'],actionIndex:0,actionAt:0,shotsFired:0,attackClosed:false});
     Object.assign(u.order,{budget:3,remaining:3});
@@ -470,7 +469,7 @@ function suite(){
     Object.assign(u,outside);state.time=4;
     advanceQueuedCommand(u,[],[],[]);
     assert.ok(u.attackClosed);assert.equal(u.order.remaining,0);
-    assert.equal(u.feedback.text,'불발');assert.equal(state.carrierHP[foe],after);
+    assert.equal(u.feedback?.text,undefined);assert.equal(state.carrierHP[foe],after);
   }
   {
     const [u]=setup('union');

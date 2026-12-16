@@ -8,7 +8,7 @@ const book=JSON.parse(await readFile(new URL('season1.ko.json',base),'utf8'));
 
 test('BETA home and in-page navigation keep the original IDs and the agreed reading order',()=>{
   assert.deepEqual(navigation.map(item=>item.slice(0,3)),[
-    ['stages','menuStages','작전 선택'],['archive','menuArchive','전술 교범'],
+    ['stages','menuStages','작전 선택'],['training','menuTraining','훈련'],['archive','menuArchive','전술 교범'],
     ['deck','menuDeck','스쿼드 편성'],['elites','menuElites','세력 본부'],
     ['skills','menuSkills','스킬 교본'],['shop','menuShop','보급고'],['settings','menuSettings','설정']
   ]);

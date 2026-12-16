@@ -39,7 +39,7 @@ try:
     page.wait_for_function("()=>CoriumThree.state().loadState==='ready'",timeout=60000)
     assert page.evaluate("()=>!globalThis.PIXI&&!globalThis.CoriumPixi&&![...document.scripts].some(s=>/pixi-|coastal-master-v020/.test(s.src))")
     assert page.locator("#main").evaluate("m=>getComputedStyle(m).backgroundImage.includes('territos-orbit.webp')&&!m.querySelector('video')")
-    # The same seven actions must fit on the smallest landscape layout.
+    # The same eight actions must fit on the smallest landscape layout.
     for width,height in [(568,320),(667,375),(932,430),(844,390)]:
       page.set_viewport_size({"width":width,"height":height})
       page.evaluate("()=>document.fonts.ready.then(()=>true)")
@@ -55,12 +55,12 @@ try:
       }""")
       report.setdefault("home",{})[width]=layout
       top,bottom,foot=layout["space"]
-      assert layout["clean"] and layout["count"]==7 and layout["fits"] and layout["drift"]<2,layout
+      assert layout["clean"] and layout["count"]==8 and layout["fits"] and layout["drift"]<2,layout
       assert min(top,bottom,foot)>=-1 and abs(top-bottom)<3,layout
     page.screenshot(path=out/"home-landscape.png")
     page.locator('.homeLinks [data-page="archive"]').tap()
     page.locator('[data-rule]').filter(has_text='타격 판정').tap()
-    assert page.locator('#archiveBody strong').all_text_contents()==['100%','200%','50%','0%','0%','0%']
+    assert page.locator('#archiveBody strong').all_text_contents()==['100%','200%','50%','0%','100%','0%','0%']
     page.locator('[data-step="1"]').tap()
     assert page.locator('.followBoards figure').count()==3
     page.locator('.followBoards').scroll_into_view_if_needed()
@@ -172,7 +172,7 @@ try:
     report["finale"]=runpy.run_path(str(Path(__file__).with_name("check-finale.py")))["check_finale"](page)
     report["relock"]=runpy.run_path(str(Path(__file__).with_name("check-relock.py")))["check_relock"](page)
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.465 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.500 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:250,B14:225,A14:215,M09:275};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -422,7 +422,7 @@ try:
     assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브','특수 명령']
     assert page.locator('.bookTabs [aria-pressed="true"]').get_attribute('data-kind')=='passive'
     assert page.locator('#skillRows .skillGroup h3').all_inner_texts()==['세력','병과','개인']
-    assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','추격','확산','제압','구호']
+    assert page.locator('#skillRows .skillCard b').all_inner_texts()[:9]==['협동','약탈','공명','계승','희생','연쇄','확산','제압','구호']
     page.locator('.bookTabs [data-kind="ultimate"]').click()
     assert page.locator('#skillRows .skillCard b').all_inner_texts()==['스틸윙','깡통따기','레보카 옴네르','M00.EXE']
     assert page.locator('#skillRows .skillCard').evaluate_all("rows=>rows.map(b=>b.dataset.skillKey)")==[

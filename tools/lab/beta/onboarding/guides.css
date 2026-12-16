@@ -1,0 +1,40 @@
+/* A native modal owns focus, Escape, and taps for the duration of the guide.
+   Its transparent center keeps the actual control visible at its current size. */
+#onboarding{
+  position:fixed;inset:0;box-sizing:border-box;margin:0;
+  width:100%;height:100%;max-width:none;max-height:none;border:none;
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:transparent;color:var(--snow);overflow:hidden;font-family:Pretendard,system-ui,sans-serif
+}
+#onboarding::backdrop{background:transparent}
+#onboarding[open]:not([data-guide]){display:grid;place-items:center;background:#020d16bf}
+#onboarding .guideSpot{position:absolute;pointer-events:none;border:2px solid var(--lime);border-radius:6px;
+  box-shadow:0 0 0 150vmax #020c16bc,0 0 19px #dbf88d4a inset;box-sizing:border-box}
+#onboarding section{box-sizing:border-box;width:min(370px,100%);padding:22px;
+  border:1px solid #74909580;border-top:3px solid var(--lime);border-radius:5px;
+  box-shadow:0 8px 28px #0008;background:linear-gradient(140deg,#183444,#0b202b 65%);overflow:auto;max-height:100%}
+#onboarding[data-guide] section{position:absolute;width:clamp(235px,36vw,318px);padding:clamp(12px,2vw,18px)}
+#onboarding small{display:block;font-size:11px;font-weight:740;color:var(--lime);letter-spacing:.05em}
+#onboarding h2{font-size:clamp(17px,2.3vw,22px);font-weight:800;letter-spacing:-.04em;margin:8px 0 0;line-height:1.24}
+#onboarding p{white-space:pre-line;font-size:clamp(13px,1.45vw,15px);line-height:1.5;word-break:keep-all;color:#d0dee0;margin:8px 0 0}
+#onboarding footer{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:16px}
+#onboarding button{min-height:38px;min-width:54px;border-radius:4px;background:#264653;box-shadow:none;border:0;
+  padding:7px 12px;white-space:nowrap;font:700 13px/1.16 Pretendard,system-ui,sans-serif;color:#eef6f6;letter-spacing:-.02em}
+#onboarding button[hidden],#onboarding .guideSpot[hidden]{display:none}
+#onboarding button:focus-visible{outline:2px solid white;outline-offset:2px}
+#onboarding button:active{filter:brightness(.85)}
+#onboarding footer button:first-child{margin-right:auto;color:#c3d4d8;padding-inline:2px 6px;background:none}
+#onboarding footer button:last-child{background:var(--lime);color:#102323;font-weight:800;min-width:68px}
+#onboarding .guidePages{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
+#main .guideSettings{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#main .guideSettings span{margin-right:auto}
+#main .guideSettings button{min-height:34px}
+#main #guideToggle[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+@media(max-height:350px){
+  #onboarding section{padding:14px}
+  #onboarding footer{margin-top:10px}
+  #onboarding button{min-height:34px;padding:7px 9px}
+  #onboarding[data-guide] h2{margin-top:5px;font-size:16px}
+  #onboarding p{margin-top:5px;font-size:12px}
+}

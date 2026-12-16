@@ -42,8 +42,8 @@ export function makeRelockGuide(){
       return;
     }
     b.dataset.relock=value;
-    effects.dataset.relock='재조준 '+value+'타';
-    b.setAttribute('aria-description','이동기로 재조준 가능 · 남은 타격 '+value+'회');
+    effects.dataset.relock='추격 '+value+'타';
+    b.setAttribute('aria-description','이동기로 추격 가능 · 남은 타격 '+value+'회');
   }
   function buttons(modal,unit){
     const legal=options(unit);
@@ -51,7 +51,7 @@ export function makeRelockGuide(){
       const enabled=legal.some(x=>x.skill===b.dataset.skills);
       if(b.hasAttribute('data-relock')===enabled)continue;
       b.toggleAttribute('data-relock',enabled);
-      if(enabled)b.setAttribute('aria-description','재조준 가능');
+      if(enabled)b.setAttribute('aria-description','추격 가능');
       else b.removeAttribute('aria-description');
     }
   }

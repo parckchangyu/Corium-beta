@@ -11,6 +11,7 @@
   const NS='corium:beta:v2:', AUTH=NS+'auth';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
+  let signupSession=null;
   let user=null,masterKey='',changing=false,auth=null,closing=false,cloudReady=false,refreshing=false;
   let closeView=()=>{},syncing=null,conflict=false,lastSave='',retryAt=0,lockLogin=true;
   const errorText=e=>({
@@ -159,7 +160,9 @@
       try{
         const t=await request(op,{name:form.elements.login.value.toLowerCase(),password:form.elements.password.value,
           ...(create?{agreement:terms}:{})});
-        form.elements.password.value='';remember(t);await loadAccount();
+        form.elements.password.value='';remember(t);
+        signupSession=create?auth.session:null;
+        await loadAccount();
       }catch(err){notice(errorText(err))}finally{busy(form,false)}
     };
   }
@@ -234,6 +237,12 @@
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
+    // Only an explicit signup offers training. Returning accounts, consent
+    // renewals and initial zero-revision imports from ordinary login do not.
+    if(signupSession&&signupSession===auth?.session){
+      signupSession=null;
+      globalThis.TrainingProfile?.offer();
+    }
   }
   function currentAccount(owner,session){
     return user===owner&&auth?.session===session&&activeProfile===':beta:'+owner.id&&stored()?.session===session;
@@ -309,6 +318,7 @@
     }
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
+  window.addEventListener('corium-training-saved',checkpoint);
   function accountView(){
     const {lv,amount,cost}=levelState();
     panel(user.name,`<section><b>지휘관 Lv.${lv}　·　${amount} / ${cost} XP</b>
