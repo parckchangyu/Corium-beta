@@ -1,5 +1,5 @@
 import {stridePose} from './walk-cycle.js';
-import {habit,idleGesture} from './battle-life.js';
+import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js';
 import {collapse,outcomePose} from './final-pose.js';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
@@ -8,7 +8,7 @@ import {captainSignal,readiness,companyPose,maintenance} from './field-company.j
 import {fieldAlert} from './field-alert.js';
 import {fieldStrain} from './field-strain.js';
 import {fieldCulture} from './field-culture.js';
-import {turnWeight,duelBeat} from './equipment-motion.js';
+import {turnWeight,duelBeat,nearStride} from './equipment-motion.js';
 import {fitting,joinedArms} from './armament.js';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -78,6 +78,50 @@ function closeContact(u,battle,now){
  }
  return {contact,peer:peer.id,range};
 }
+// Time to unload, shoulder lag, resistance to acceleration. A two-handed
+// fitting moves with the shoulder girdle, never by offsetting a single grip.
+const carryWeight={
+ shield:[.434,.44,1.15], heavy:[.464,.48,1.26], hammer:[.446,.46,1.21],
+ pole:[.403,.42,1.02], staff:[.399,.41,.88], bow:[.352,.36,.78],
+ rifle:[.392,.41,.95], mount:[.430,.45,1.09], device:[.372,.4,.85],
+ dual:[.342,.36,.74], twin:[.354,.37,.81], fist:[.310,.32,.65],
+ claw:[.324,.33,.71], blade:[.368,.38,.88]
+};
+function loadPose(plan,p,joined,add){
+ const {family,hand}=plan.delivery,{first,last,lead,run,f,phase}=plan.gait;
+ const [,lag,mass]=carryWeight[family]||carryWeight.blade;
+ const q=limit(p.progress??f),fast=1+.26*run;
+ const wind=first?beat(q,0,.102,.266):0;
+ const launch=first?beat(q,.048,.223,.476):0;
+ const release=first?beat(q,.131,.298,.54):0;
+ const check=last?beat(q,.656,.896,1):0;
+ const brace=last?beat(q,.763,.935,1):0;
+ // Load the trailing knee before the heel rolls up. Settle over the
+ // leading foot on arrival. The IK solver still owns both contact points.
+ plan.gait.compression=.016*wind+.014*brace;
+ plan.gait.push=launch*fast;
+ plan.shift[1]+=.010*launch-.006*wind-.009*check;
+ add('pelvis',1.3*wind-1.1*check,lead*(1.9*launch-1.4*brace));
+ add('chest',4.8*wind+1.3*launch-3.3*check,lead*(3.3*wind-2.4*release));
+ add('head',-3.1*wind-1.8*release+2.3*brace);
+ // Keep the load half a beat behind the hands even on a continuous run.
+ // Use a periodic drive so the last sample of a tile meets the next.
+ const cycle=2*Math.PI*(phase??f),stride=plan.gait.load;
+ const sway=(sin(cycle-lag)-sin(cycle))*lead*stride;
+ const trail=mass*(launch-.61*release-.84*check+.46*brace);
+ const fixed=joined||family==='heavy'||family==='mount'||family==='rifle'||family==='bow';
+ if(fixed){
+   add('chest',-2.6*trail+1.7*mass*sway,1.5*hand*trail);
+   add('head',2.2*trail-1.4*mass*sway,-1.35*hand*trail);
+ }else{
+   const both=family==='twin'||family==='dual'||family==='fist'||family==='claw';
+   for(const j of [-1,1]){
+     const arm=j>0?'left_':'right_',amount=j===hand||both?mass:.43;
+     add(arm+'upper_arm',amount*(6.2*j*sway+4.2*trail));
+     add(arm+'forearm',amount*(-5.5*launch+4.8*release-5.1*brace));
+   }
+ }
+}
 export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const {family,hand:s}=fitting(id,0),d=plan.offsets,name=plan.name,f=id[0];
  const plated=family==='heavy'||family==='shield'||family==='hammer',long=family==='staff'||family==='pole';
@@ -124,9 +168,21 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      memory.step={at:u.stepAt,turn:Math.atan2(sin(change),cos(change)),yaw:angle,
        end:u.stepAt+u.stepDuration,course:desired,duration:u.stepDuration,stride:plan.stride};
    }
-   const m=memory.step;m.last=now;m.yaw=angle;memory.stop=null;
+   const m=memory.step;
+   if(p.backStep){m.course=Math.atan2(u.sx-u.x,u.sy-u.y);m.turn=0}
+   m.last=now;m.yaw=angle;memory.stop=null;
    const arc=p.turn??m.turn;
    stridePose(plan,u,p,t,now,seed,joined,m.turn,add);
+   if(p.field&&!options.showcase&&!options.terminal&&!options.reduced&&!cue){
+     loadPose(plan,p,joined,add);
+     if(p.backStep){
+       const brace=plan.gait.load;
+       plan.gait.compression+=.019*brace;
+       plan.gait.lift*=1-.26*brace;
+       add('chest',-4*brace,s*7*brace);add('head',2*brace,-s*6*brace);
+       plan.nearStride={kind:'backstep'};
+     }else nearStride(id,u,p,battle,plan,now,add);
+   }
    if(abs(arc)>.001&&!options.showcase&&!options.terminal&&!cue)
      plan.turnWeight=turnWeight(id,u,{...p,moving:true,turn:arc,progress:p.progress??t},now,battle,add);
  }else if(memory.step&&!memory.stop){
@@ -154,22 +210,27 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  }
  // The foot has already arrived. Let the torso overshoot, then take the
  // load out of the elbows a fraction later. No displacement or contact delay.
- const coast=plated?.45:long?.41:.34;
+ const [coast,delay,mass]=carryWeight[family]||carryWeight.blade;
  if(stop>=0&&stop<coast&&!p.moving&&!cue&&!options.terminal&&!p.miss&&
     plan.phase==='idle'&&battle?.phase!=='ended'&&!(u.impact?.at>=memory.stop.at)){
    const q=stop/coast,fast=limit((.5-(memory.stop.duration||.5))/.22);
-   const lead=memory.stop.stride%2?1:-1,load=(plated?1.16:1)*(.8+.5*fast);
-   const roll=beat(q,0,.27,.71)*load,rebound=beat(q,.32,.66,1)*load;
-   const trailing=beat(q,.09,.42,.89)*load;
-   add('chest',9*roll-4*rebound,lead*(6*roll-3*rebound),lead*(4*roll-2*rebound));
-   add('head',-6*roll+5*trailing,-lead*4*trailing);
-   if(!joined)for(const j of [-1,1]){
+   const lead=memory.stop.stride%2?1:-1,load=mass*(.8+.5*fast);
+   const roll=beat(q,0,.24,.66)*load,rebound=beat(q,.32,.65,1)*load;
+   const peak=.32+.5*delay;
+   const trailing=beat(q,.10,peak,.96)*load,settle=beat(q,peak,.81,1)*load;
+   const fixed=joined||['heavy','mount','rifle','bow'].includes(family);
+   add('chest',8*roll-3*rebound,lead*(5*roll-2*rebound),lead*(2*roll-rebound));
+   add('head',-6*roll+4*trailing,-lead*3*trailing);
+   if(fixed){
+     add('chest',3.8*trailing-2.3*settle,s*(2.4*trailing-1.8*settle));
+     add('head',-3.3*trailing+2*settle,-s*2*trailing);
+   }else for(const j of [-1,1]){
      const arm=j===1?'left_':'right_',held=j===s;
-     const lag=(held?1:.69)*(trailing-.33*rebound);
+     const lag=(held?1:.61)*(trailing-.37*settle);
      add(arm+'upper_arm',-(long?6:11)*lag,0,3*j*lag);
-     add(arm+'forearm',-6*lag+5*rebound);
+     add(arm+'forearm',-6*lag+4*settle);
    }
-   plan.inertia={roll,trailing};
+   plan.inertia={roll,trailing,settle};
  }
  if(plan.delivery?.attack&&!plan.delivery.prep&&!plan.delivery.brace&&!p.moving&&!cue&&!options.terminal)
    characterPose(id,'recover',{t,seed,hand:plan.delivery.hand??s,add});
@@ -268,6 +329,10 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      if(gesture){
        const detail=maintenance(u,battle,now,angle,gesture,add,joined,s);
        if(detail)plan.company={kind:detail};
+       if(p.field&&!p.lookAhead&&!options.showcase&&!options.reduced){
+         const personal=personalHabit(id,u,now,characterFor(id),gesture,add,joined,s,family);
+         if(personal)plan.personal=personal;
+       }
        const {age,kind,take}=gesture,dir=take%2?1:-1;
        // A quick return glance or a second adjustment on the longer takes.
        const rise=beat(age,0,.44,1.38),late=beat(age,.26,.78,1.72);
@@ -310,6 +375,10 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      }
    }
  }
+ if(idle&&p.field&&battle?.phase==='command'&&!options.showcase&&!options.reduced){
+   const peer=plan.company?.peer??plan.culture?.peer;
+   idleTransition(memory,plan,u.deployment,now,order||peer||plan.culture?.kind||'personal');
+ }else memory.commandPose=null;
  if(name==='dodge'){
    const burst=beat(t,-.06,.19,.58),air=beat(t,.13,.44,.78),catchUp=beat(t,.49,.74,1);
    const style=plated?'brace':long?'pivot':f==='M'?'glide':family==='twin'||family==='blade'?'slip':'sidestep';

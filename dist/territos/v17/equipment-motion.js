@@ -78,10 +78,10 @@ function nearest(u,captains,yaw,now){
  if(focus>0)return {peer,focus};
 }
 
-function quietSince(u,now,battle){
+function quietSince(u,now,battle,inStep=false){
  if(captainSignal(u,battle,now)||missedBeat(u,now))return now;
  let start=Math.max(u.entryAt??-Infinity,u.deployedAt??-Infinity)+1.19;
- if(u.stepAt!=null&&u.stepAt<=now)start=Math.max(start,u.stepAt+(u.stepDuration??.5)+.45);
+ if(!inStep&&u.stepAt!=null&&u.stepAt<=now)start=Math.max(start,u.stepAt+(u.stepDuration??.5)+.45);
  if(u.windup?.at<=now)start=Math.max(start,u.windup.at+(u.windup.duration??.18)+.05);
  if(u.strike?.at<=now)start=Math.max(start,u.strike.at+(u.strike.result==='predicted'?.69:.54));
  if(u.impact?.at<=now)start=Math.max(start,u.impact.at+hitSpan(u.impact));
@@ -94,6 +94,111 @@ function quietSince(u,now,battle){
  return start;
 }
 
+// Observe the position already displayed on the board. Never read the
+// destination of a pending command, or one of the opponent's later steps.
+function movingPeer(v,now){
+ if(!(v.stepAt<=now&&now<v.stepAt+v.stepDuration&&v.locomotion?.at===v.stepAt)||
+    !Number.isFinite(v.sx)||!Number.isFinite(v.sy)||typeof CombatArt==='undefined')return;
+ return CombatArt.position(v,now);
+}
+
+// A step across or away from a neighbouring rival. The stance opens
+// towards the rival while the planted foot keeps its world-space target.
+export function nearStride(id,u,p,battle,plan,now,add){
+ const {gait}=plan;
+ if(!gait||!p.field||!p.moving||p.miss||u.passing||battle?.phase!=='action'||battle.winner!=null||
+    !visible(u,now)||!battle.captains?.length||globalThis.CORIUM_VIEW?.quality==='low'||
+    !(u.stepAt<=now&&u.locomotion?.at===u.stepAt&&gait.f>=0&&gait.f<=1))return;
+ if(now<quietSince(u,now,battle,true))return;
+ const vx=u.x-u.sx,vy=u.y-u.sy,len=Math.hypot(vx,vy);
+ if(!(len>.01&&len<=Math.SQRT2))return;
+ const t=gait.f,x=p.x??u.sx+vx*t,y=p.y??u.sy+vy*t;
+ const yaw=p.yaw??Math.atan2(vx,vy),sin=Math.sin(yaw),cos=Math.cos(yaw);
+ const turning=Math.abs(p.turn||0)>.6;
+ const release=turning&&gait.first?ease(((p.progress??t)-.22)/.24):1;
+ let peer,back,peak=0,left=0,right=0;
+ for(const v of battle.captains){
+   if(v.side===u.side||!visible(v,now)||v.stepAt>now)continue;
+   const pos=movingPeer(v,now);
+   if(!pos&&v.stepAt+v.stepDuration>now)continue;
+   const dx=(pos??v).x-x,dy=(pos??v).y-y,d=Math.hypot(dx,dy);
+   if(!(d>.25&&d<2.3))continue;
+   const forward=signed((dx*sin+dy*cos)/d);
+   if(forward>=.58)continue;
+   const lateral=dx*cos-dy*sin;
+   // When flanked on both sides, keep the chest centred instead of
+   // snapping between equally close neighbours in consecutive frames.
+   const through=pos&&Math.abs((v.sx-x)*cos-(v.sy-y)*sin-lateral)>.01;
+   const side=(turning&&(p.progress??t)<.32||through)?signed(lateral/.54):
+     Math.abs(lateral)<.01?plan.delivery.hand:Math.sign(lateral);
+   const q=side*ease((2.3-d)/.75)*ease((.58-forward)/.48);
+   left=Math.max(left,q);right=Math.max(right,-q);
+   if(Math.abs(q)>peak||Math.abs(q)===peak&&peer&&earlier(v,peer)<0){
+     peak=Math.abs(q);peer=v;back=ease((-forward-.46)/.48);
+   }
+ }
+ const focus=release*Math.abs(left-right),sign=Math.sign(left-right);
+ if(!peer||focus<.001)return;
+ // Do not release the pose at a tile boundary during a continuous run.
+ const watch=focus*(gait.first?ease(t/(id[0]==='M'?.24:.29)):1)*(gait.last?1-ease((t-.6)/.4):1);
+ const brace=focus*(gait.first?ease(t/.39):1)*(gait.last?1-ease((t-.69)/.31):1);
+ if(!(watch>0||brace>0))return;
+ const weight=(gait.heavy?.86:1)*brace;
+ const open=sign*(.21+.13*back)*weight;
+ gait.nearYaw=open;
+ gait.lift*=1-(.1+.09*back)*weight;
+ plan.shift[0]-=.011*(1-back)*sign*weight;
+ plan.shift[1]-=.019*back*weight;
+ add('pelvis',-2*back*weight,sign*(14+12*back)*weight,-1.15*sign*weight);
+ add('chest',(4-10*back)*weight,sign*(27+18*back)*weight,2.5*sign*weight);
+ add('head',(7*back-2)*watch,sign*(35+22*back)*watch,-2*sign*watch);
+ plan.nearStride={kind:back>.5?'withdraw':'sidestep',peer:peer.id};
+}
+
+// A defender reacts to a closing footstep before the idle face-off can
+// begin. The opponent may still pass by without striking.
+function meetStep(u,now,battle,yaw,add){
+ if(globalThis.CORIUM_VIEW?.quality==='low'||!(now>quietSince(u,now,battle)))return;
+ const facing=yaw(u),sin=Math.sin(facing),cos=Math.cos(facing);
+ let peer,focus,side,t,range=2.16;
+ for(const v of battle.captains){
+   if(u.side===v.side||!visible(v,now))continue;
+   const pos=movingPeer(v,now);
+   if(!pos||v.passing)continue;
+   const dx=pos.x-u.x,dy=pos.y-u.y,d=Math.hypot(dx,dy);
+   if(!(d>.45&&d<=range)||d===range&&peer&&earlier(v,peer)>=0)continue;
+   const forward=(dx*sin+dy*cos)/d,closing=Math.hypot(v.sx-u.x,v.sy-u.y)-d;
+   if(!(forward>.36&&closing>.015&&now>quietSince(v,now,battle,true)))continue;
+   const q=ease((forward-.36)/.55)*ease((2.16-d)/.75)*ease((closing-.015)/.28);
+   if(!q)continue;
+   focus=q;peer=v;side=(dx*cos-dy*sin)/d;range=d;t=pos.progress;
+ }
+ if(!peer)return;
+ // One response per closing step. Break ties in deployment order, even
+ // if the renderer visits a different model first on the next frame.
+ const dist=v=>Math.hypot(v.x-peer.sx,v.y-peer.sy),d=dist(u);
+ for(const v of battle.captains){
+   if(v===u||v.side!==u.side||!visible(v,now)||v.stepAt>now||v.stepAt+v.stepDuration>now)continue;
+   const gap=dist(v);
+   if(gap<d||gap===d&&earlier(v,u)<0)return;
+ }
+ if(companyPose(peer,battle,now,yaw(peer),characterFor(peer.id).temper,ignorePose,true,1))return;
+ const {family,hand}=fitting(u.id,0);
+ const guard=family==='heavy'||family==='shield'||family==='hammer';
+ const plant=focus*beat(t,.19,.64,1),lift=focus*beat(t,.085,.51,.93);
+ if(!(plant>0||lift>0))return;
+ const pivot=Math.abs(side)>.12?Math.sign(side):hand;
+ add('head',-3*lift,side*9*lift,-pivot*1.7*lift);
+ add('chest',(guard?6:3.5)*plant,pivot*5*plant,1.8*pivot*plant);
+ add('pelvis',1.5*plant,-pivot*2*plant,-pivot*1.2*plant);
+ for(const j of [-1,1]){
+   const leg=j>0?'left_':'right_',bend=plant*(j===pivot?5:2.8);
+   add(leg+'thigh',-bend);add(leg+'shin',bend*1.95);
+   add(leg+'foot',-.95*bend,j===pivot?4*j*lift:0);
+ }
+ return {kind:'meet',peer:peer.id};
+}
+
 const identity=u=>u.id.charCodeAt(0)+Number(u.id.slice(1))*7+(u.deployment??0)*11;
 const ignorePose=()=>{};
 // Only reciprocal neighbours trade looks. Use a shared clock and staggered
@@ -102,6 +207,10 @@ export function duelBeat(id,u,p,now,battle,add){
  if(battle?.phase!=='action'||battle.winner!=null||!visible(u,now)||p.moving||p.miss||p.field===false||
     !battle.captains?.length||!Number.isFinite(now))return;
  const yaw=v=>(v===u?p.yaw:p.peerYaw?.(v))??bearing(v,now);
+ if(p.field){
+   const meet=meetStep(u,now,battle,yaw,add);
+   if(meet)return meet;
+ }
  const pair=nearest(u,battle.captains,yaw,now);
  if(!pair||nearest(pair.peer,battle.captains,yaw,now)?.peer!==u)return;
  const {peer}=pair;

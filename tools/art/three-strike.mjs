@@ -1,4 +1,5 @@
 import {attackFitting} from '../../dist/territos/v17/armament.js';
+import {bootBeats} from '../../dist/territos/v17/walk-cycle.js';
 import {PERFORMANCE} from '../../dist/territos/v17/elite-performance.js';
 
 // Emit the same grip for the classic-script audio mixer, including Monarch.
@@ -28,11 +29,12 @@ export function adaptThreeStrike(source){
     ["    queueMotionCue(cp.stepDuration*.50,'step',cp,cp.side);\n",''],
     ["cp.locomotion.exit=m.status==='moving'&&m.path.length>0;",
      "cp.locomotion.exit=m.status==='moving'&&m.path.length>0;\n    queueEliteStep(cp);"],
-    ['function advanceMotionCues(){',`function queueEliteStep(unit){
+    ['function advanceMotionCues(){',`${bootBeats}
+function queueEliteStep(unit){
   // Match groundHistory's second print (the braking boot on arrival).
   // The first action tick may have started this step one tick in the past.
   const start=unit.locomotion.entry?0:.045,end=unit.locomotion.exit?0:.045;
-  const contact=start+.75*(1-start-end);
+  const contact=start+bootBeats(unit).rear*(1-start-end);
   const at=unit.stepAt+unit.stepDuration*contact;
   state.motionCues.push({at,kind:'step',unit,side:unit.side,stepAt:unit.stepAt});
 }

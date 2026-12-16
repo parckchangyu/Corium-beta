@@ -1,5 +1,5 @@
 // Render-side history only. Coordinates are grid x/y until vertices are emitted.
-import {firstBoot} from './walk-cycle.js';
+import {firstBoot,bootBeats,retreatPrint} from './walk-cycle.js';
 import {breeze} from './battle-life.js';
 const {sin,cos,PI,abs}=Math;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -44,7 +44,7 @@ export function groundHistory(){
     const {sx,sy,dx,dy,len,angle,at,d,entry,exit,passing}=stamp;
     const start=entry?0:.045,end=exit?0:.045;
     while(stamp.count<2){
-      const f=stamp.count?.75:.25,contact=at+d*(start+f*(1-start-end));
+      const f=stamp.count?stamp.rear:stamp.front,contact=at+d*(start+f*(1-start-end));
       if(t+1e-7<contact)break;
       const boot=stamp.count?-stamp.lead:stamp.lead,side=.074*boot+(passing?.22*sin(PI*f):0);
       stamp.count++;
@@ -109,11 +109,16 @@ export function groundHistory(){
           const gap=u.stepAt-stamp.at-stamp.d;
           if(gap>=-1e-7&&gap<=.05+1e-7)footprints(stamp,t);
         }
-        stamp={at:u.stepAt,round,count:0,lead:firstBoot(u.id),sx,sy,x,y,dx,dy,len,d,angle:Math.atan2(dy,dx),
+        stamp={at:u.stepAt,round,count:0,lead:firstBoot(u.id),...bootBeats(u),sx,sy,x,y,dx,dy,len,d,angle:Math.atan2(dy,dx),
           passing,entry:chain?.entry,exit:chain?.exit,index:chain?.index};
         walked.set(u,stamp);
       }
-      if(stamp.round===round&&stamp.count<2)footprints(stamp,t);
+      if(stamp.round===round&&stamp.count<2){
+        if(!stamp.count&&retreatPrint(u)){
+          stamp.lead=-firstBoot(u.id);stamp.angle=Math.atan2(-stamp.dy,-stamp.dx);
+        }
+        footprints(stamp,t);
+      }
     }
     return {traces,steps};
   }

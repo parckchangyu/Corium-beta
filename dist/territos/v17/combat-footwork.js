@@ -81,14 +81,19 @@ export function arrivalStep(plan,u,p,time){
  const end=u.stepAt+u.stepDuration,at=hit?u.impact?.at:u.strike?.at;
  if(!(at<=time&&time>=end-1e-7&&at-end<=.051&&at>=end-(hit?.46:1e-7)))return;
  const elapsed=Math.max(0,time-Math.max(at,end));
- const course=Math.atan2(u.x-u.sx,u.y-u.sy);
+ const course=p.backStep?Math.atan2(u.sx-u.x,u.sy-u.y):Math.atan2(u.x-u.sx,u.y-u.sy);
  const arc=Number.isFinite(course)&&Number.isFinite(p.yaw)?course-p.yaw:0;
  const turn=Math.atan2(Math.sin(arc),Math.cos(arc));
  const duration=hit?(u.impact.result==='predicted'?.115:.079):v.shot?.087:.127;
  const span=duration+.046*Math.abs(turn)/Math.PI;
  if(elapsed>=span)return;
- const t=smooth(elapsed/span);
- return {turn,t,hit,carry:hit&&at<end,load:t+(1-t)*(hit?.04:v.shot?.095:.138)};
+ const progress=elapsed/span,t=smooth(progress);
+ // The hip stops well before a full reversal. Roll the spare angle
+ // into a pivot at contact, fading it as the free knee comes down.
+ const hipYaw=clamp(turn,-1.12,1.12),excess=turn-hipYaw;
+ const pivot=(1-progress)**1.5*smooth(Math.abs(excess)/.45);
+ const toeYaw=clamp(excess,-.69,.69)*pivot;
+ return {turn,t,hipYaw,pivot,toeYaw,hit,carry:hit&&at<end,load:t+(1-t)*(hit?.04:v.shot?.095:.138)};
 }
 
 // The leading shoulder checks the actual outcome. Recover a braced load

@@ -980,6 +980,10 @@ globalThis.CoriumThree=(()=>{
       if(fieldElite&&heading&&!launch&&(p.moving||u.stepAt!=null||strike||windup||p.miss))heading.released=true;
       const planned=!aim&&(fieldElite?movement.previewAim(u,current.phase):u.order?.to);
       if(planned)aim=planned;
+      if(fieldElite&&!launch&&!e.reduced&&(!p.moving||aim===course)){
+        movement.retreatStep(u,p,current,facing,row.lastYaw,time);
+        if(p.moving&&p.backStep)aim=null;
+      }
       if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
       else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){
         const mining=troop&&!firing&&u.mode==='mining';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groundHistory} from '../dist/territos/v17/field-weather.js';
-import {footArc} from '../dist/territos/v17/walk-cycle.js';
+import {bootBeats,footArc} from '../dist/territos/v17/walk-cycle.js';
 import {basicRange} from '../dist/territos/v17/basic-attacks.js';
 import {selectEliteMotion} from '../dist/territos/v17/elite-motion-events.js';
 import {motionMemory,planMotion,ROSTER_MOTION} from '../dist/territos/v17/union-action-polish.js';
@@ -103,4 +103,45 @@ test('each elite has repeatable carriage, moving the shoulders clear during a sw
  }
  assert.ok(lifts.size>24);
  assert.equal(new Set(styles.values()).size,6);
+});
+
+test('each rig has its own pair of heel strikes, linked to the shoulder cycle and prints',()=>{
+ const early=new Set(),late=new Set(),intervals=new Set();
+ for(const id of Object.keys(ROSTER_MOTION)){
+   const u={id,side:0,live:true,sx:2,sy:1,x:2,y:2,stepAt:1,stepDuration:.5,
+     locomotion:{at:1,index:2,entry:true,exit:true}};
+   const beats=bootBeats(u),{front,rear}=beats;
+   early.add(front); late.add(rear); intervals.add((rear-front).toFixed(4));
+   assert.ok(front>.19&&front<.29&&rear>.73&&rear<.79,id);
+   assert.deepEqual(bootBeats({...u,stepAt:2,locomotion:{at:2,index:3,entry:true,exit:false}}),beats,id);
+   assert.notDeepEqual(bootBeats({...u,side:1}),beats,id);
+   const history=groundHistory(),state={phase:'action',round:1,captains:[u]};
+   for(const [f,sign,phase,count] of [[front,-1,.25,1],[rear,1,.75,2]]){
+     const {gait}=sample(id,f);
+     assert.deepEqual(gait.beats,beats,id);
+     assert.ok(Math.abs(gait.phase-phase)<1e-9,id);
+     const foot=q=>footArc(q,sign,gait.length,gait.run,gait.heavy,beats);
+     const heel=foot(f),held=foot(f+.18);
+     assert.ok(heel.pitch<0&&heel.y===0&&held.y===0,id);
+     assert.ok(Math.abs(heel.z-held.z-.18)<1e-8,id);
+     const at=u.stepAt+u.stepDuration*f;
+     assert.equal(history.sample(state,at-.0001).steps.length,count-1,id);
+     const prints=history.sample(state,at).steps;
+     assert.equal(prints.length,count,id);
+     assert.equal(prints.at(-1).at,at,id);
+     assert.equal(prints.at(-1).boot,-sign*gait.lead,id);
+   }
+   assert.deepEqual(history.sample(state,1.5).steps,
+     groundHistory().sample(state,1.5).steps,id);
+ }
+ assert.equal(early.size,80);
+ assert.equal(late.size,80);
+ assert.ok(intervals.size>30);
+});
+
+test('legacy step events keep their original two contacts',()=>{
+ const u={id:'U06',live:true,sx:2,sy:1,x:2,y:2,stepAt:1,stepDuration:.5};
+ assert.deepEqual(bootBeats(u),{front:.25,rear:.75});
+ const {steps}=groundHistory().sample({phase:'action',round:1,captains:[u]},1.5);
+ assert.deepEqual(steps.map(p=>p.at),[.25,.75].map(f=>1+.5*(.045+f*.91)));
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {firstBoot,footArc,supportCorrection} from '../dist/territos/v17/walk-cycle.js';
+import {bootBeats,firstBoot,footArc,supportCorrection} from '../dist/territos/v17/walk-cycle.js';
 
 const source=readFileSync(new URL('../dist/territos/v17/combat-art.js',import.meta.url),'utf8');
 const position=vm.runInNewContext(source+'\nCombatArt.position');
@@ -26,7 +26,7 @@ function sample(id,dx,dy,turn,passing,stepDuration,exit){
    const run=Math.min(1,(.52-stepDuration)/.24);
    const arriving=passing&&!front&&f>=.75;
    const lateral=x+sign*(arriving?.147:.093);
-   const forward=z+(arriving?1-f-.04:footArc(f,sign*lead,1,run,false).z+.008);
+   const forward=z+(arriving?1-f-.04:footArc(f,sign*lead,1,run,false,bootBeats(u)).z+.008);
    return {x:p.x+cos(p.yaw)*lateral+sin(p.yaw)*forward,
            z:p.y-sin(p.yaw)*lateral+cos(p.yaw)*forward};
  };
@@ -61,5 +61,16 @@ test('straight steps and completed turns skip correction, even after a reversal'
    const f=i/100,t=f/.32,yaw=PI*(1-t*t*(3-2*t));
    const {left,right}=supportCorrection(u,{yaw},f,-1,-PI);
    assert.ok(hypot(...left)<=.121&&hypot(...right)<=.121);
+ }
+});
+
+test('early contacts support the turn as soon as the heel arrives',()=>{
+ for(const id of ['U06','B04','A07','M03']){
+   const beats=bootBeats({id,stepAt:0,locomotion:{at:0}});
+   for(const turn of [-PI/2,0,PI/2]){
+     const passing=turn===0,point=sample(id,1,0,turn,passing,.5,!passing);
+     const at=passing?.045+.91*beats.front:beats.front;
+     assert.ok(travel(point(at,true),point(at+.16,true))<.005,id);
+   }
  }
 });

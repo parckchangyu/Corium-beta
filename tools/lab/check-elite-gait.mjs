@@ -6,7 +6,7 @@ import {surface} from '../../dist/territos/v17/region-art.mjs';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {firstBoot} from '../../dist/territos/v17/walk-cycle.js';
+import {firstBoot,bootBeats} from '../../dist/territos/v17/walk-cycle.js';
 import {basicRange} from '../../dist/territos/v17/basic-attacks.js';
 import {selectEliteMotion} from '../../dist/territos/v17/elite-motion-events.js';
 import {isolateFootWeights} from '../../dist/territos/v17/elite-performance.js';
@@ -78,17 +78,25 @@ for(const id of ids){
  const pose=await actor(id);
  for(const [at,d,continuous] of [[0,.5,true],[1,.3,true],[2,.5,false]]){
    const series=Array.from({length:101},(_,i)=>pose(at,d,i/100,continuous));
-   const drift=(side,i)=>{
-     const a=series[i][side],b=series[i+22][side];
+   const beats=bootBeats({id,side:0,stepAt:at,locomotion:{at}});
+   const drift=(side,i,span=22)=>{
+     const a=series[i][side],b=series[i+span][side];
      return Math.hypot(a.x-b.x,a.z-b.z);
    };
    const [lead,rear]=firstBoot(id)>0?['r','l']:['l','r'];
    const result={id,d,continuous,first:drift(lead,27),second:drift(rear,77),
+     // Keep the original windows above, and measure each boot's own
+     // planted interval with room for the heel roll and the final brake.
+     contact:Math.max(Math.abs(series[Math.ceil(100*beats.front)][lead].y),
+       Math.abs(series[Math.ceil(100*beats.rear)][rear].y)),
+     leadPlant:drift(lead,Math.round(100*beats.front)+2,18),
+     rearPlant:drift(rear,Math.round(100*beats.rear)+2,18),
      roll:span(series.map(s=>s.roll)),head:span(series.map(s=>s.headX)),
      ground:Math.max(...series.map(({r,l})=>Math.abs(Math.min(r.y,l.y))))};
    const why=JSON.stringify(result);
    assert.ok(result.roll<2&&result.head<.04&&result.ground<.004,why);
    assert.ok(result.first<.004&&result.second<(continuous?.004:.05),why);
+   assert.ok(result.contact<.004&&result.leadPlant<.004&&result.rearPlant<(continuous?.004:.05),why);
    for(const side of ['r','l'])assert.ok(Math.max(...series.map(s=>s[side].y))>.032,why);
    results.push(result);
  }
@@ -107,7 +115,7 @@ for(const id of ids){
 for(const [d,continuous] of [[.5,true],[.3,true],[.5,false]]){
  const subset=results.filter(r=>r.d===d&&r.continuous===continuous);
  const stats={d,continuous,models:subset.length};
- for(const key of ['first','second','roll','head','ground']){
+ for(const key of ['first','second','contact','leadPlant','rearPlant','roll','head','ground']){
    const values=subset.map(r=>r[key]).sort((a,b)=>a-b);
    stats[key]={median:(values[39]+values[40])/2,max:values.at(-1)};
  }

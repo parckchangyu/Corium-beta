@@ -1078,27 +1078,63 @@ function floorOf(row,r,planted=false,landing=false,fall=false,relief=null){
  }
  return y;
 }
-// The upper body and gaze are already at the hit. Leave the pelvis over
-// the last foot for a fraction longer. Counter-rotate the chest so the
-// direction of the strike and the two-handed grip survive the transfer.
+// Wide stances can have a boot well off the ankle axis.
+// Cache both sole centres in body space and the scratch vectors once.
+function pivotBoot(r,side){
+ const ankle=r.rest.get('pelvis').p.clone();
+ for(const part of ['thigh','shin','foot'])ankle.add(r.rest.get(side+part).p);
+ const sole=ankle.clone();
+ for(const {bounds} of r.feet){
+   const b=bounds[side+'foot'];
+   if(!Number.isFinite(b.ground))continue;
+   sole.x=(b.x0+b.x1)*.5;
+   sole.z=(b.z0+b.z1)*.5;
+   break;
+ }
+ return {sign:side==='left_'?1:-1,sole,tip:sole.clone().sub(ankle),radius:Math.hypot(sole.x,sole.z),
+   thigh:r.nodes.get(side+'thigh'),shin:r.nodes.get(side+'shin'),foot:r.nodes.get(side+'foot'),
+   leg:ankle.clone(),reach:ankle,at:sole.clone(),toe:r.delta.clone()};
+}
+
+function pivotLeg(r,hip,boot,step,plant){
+ const {thigh,shin,foot,sign,sole,tip,leg,reach,at,toe}=boot;
+ const {turn,pivot,toeYaw}=step,axis=r.v.set(0,1,0);
+ toe.copy(thigh.quaternion).multiply(shin.quaternion).multiply(foot.quaternion);
+ toe.premultiply(r.delta.setFromAxisAngle(axis,toeYaw));
+ if(!plant){
+   // Lift the free knee through the turn. Its sole levels again just
+   // before the stance takes the load of the follow-through.
+   shin.rotateX(.71*pivot);
+   thigh.rotateX(-.355*pivot);
+ }
+ leg.copy(foot.position).applyQuaternion(shin.quaternion).add(shin.position).applyQuaternion(thigh.quaternion);
+ at.copy(tip).applyQuaternion(toe).add(leg).add(thigh.position).applyQuaternion(hip.quaternion).add(hip.position);
+ reach.copy(sole).applyAxisAngle(axis,turn).sub(at);
+ reach.y=0;
+ reach.multiplyScalar(pivot);
+ if(plant){
+   const weight=at.copy(reach).multiplyScalar(.365).clampLength(0,.109*pivot);
+   hip.position.add(weight);
+   reach.sub(weight);
+ }
+ // Rotate the chain as a unit. Limit lateral travel so the boot cannot
+ // cross under the opposite knee. Bone lengths and grip stay unchanged.
+ reach.clampLength(0,(plant?.198:.218)*pivot);
+ reach.applyQuaternion(r.delta.copy(hip.quaternion).invert());
+ const room=Math.max(0,leg.x*sign+(plant?.073:.016));
+ reach.x=sign*Math.max(-room,reach.x*sign);
+ const aim=reach.add(leg).normalize();
+ thigh.quaternion.premultiply(r.delta.setFromUnitVectors(leg.normalize(),aim));
+ foot.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert().multiply(toe);
+}
+
+// Let the hips trail the strike. Hold the upper body at the resolved yaw.
 function landStep(r,step){
  const hip=r.nodes.get('pelvis'),chest=r.nodes.get('chest');
- const {load,turn}=step,hold=1-load;
- const origin=r.rest.get('pelvis'),angle=clamp(turn,-1.12,1.12);
- const axis=r.v.set(0,1,0),rotate=r.delta.setFromAxisAngle(axis,angle);
- const start=origin.p.clone().applyQuaternion(rotate);
- const side=firstBoot(r.id)>0?'left_':'right_';
- let reach;
- if(Math.abs(turn)>1.12){
-   // In a reversal, shift toward the planted boot instead of bending
-   // the spine through a half turn. Release it as the free foot lands.
-   const foot=origin.p.clone();
-   for(const part of ['thigh','shin','foot'])foot.add(r.rest.get(side+part).p);
-   const shift=foot.clone().applyAxisAngle(axis,turn).sub(foot.applyQuaternion(rotate));
-   const loadShift=shift.clone().clampLength(0,.115);
-   start.add(loadShift);
-   reach=shift.sub(loadShift).clampLength(0,.12).multiplyScalar(hold);
- }
+ const {load,hipYaw}=step,hold=1-load;
+ const origin=r.rest.get('pelvis');
+ const axis=r.v.set(0,1,0),rotate=r.delta.setFromAxisAngle(axis,hipYaw);
+ const start=axis.copy(origin.p).applyQuaternion(rotate);
  chest.quaternion.premultiply(hip.quaternion);
  hip.position.lerp(start,hold);
  hip.quaternion.slerp(rotate.multiply(origin.q),hold);
@@ -1108,17 +1144,14 @@ function landStep(r,step){
    const bone=r.nodes.get(key);
    bone.quaternion.slerp(r.rest.get(key).q,hold);
  }
- if(reach?.lengthSq()>1e-10){
-   // Let the supporting leg take the rest of a tight pivot. Rotate
-   // the chain as a unit and cancel at the ankle to keep its sole flat.
-   const thigh=r.nodes.get(side+'thigh'),shin=r.nodes.get(side+'shin'),foot=r.nodes.get(side+'foot');
-   reach.applyQuaternion(r.delta.copy(hip.quaternion).invert());
-   const leg=foot.position.clone().applyQuaternion(shin.quaternion).add(shin.position).applyQuaternion(thigh.quaternion);
-   const aim=reach.add(leg).normalize();
-   const rotation=thigh.quaternion.clone().multiply(shin.quaternion).multiply(foot.quaternion);
-   thigh.quaternion.premultiply(r.delta.setFromUnitVectors(leg.normalize(),aim));
-   foot.quaternion.copy(thigh.quaternion).multiply(shin.quaternion).invert().multiply(rotation);
- }
+ if(!step.pivot)return;
+ const boots=r.pivotFeet??=[pivotBoot(r,'right_'),pivotBoot(r,'left_')];
+ // Use the last support unless the other boot is already much closer to
+ // the turning axis. The same choice applies when seeking into the move.
+ let index=firstBoot(r.id)>0?1:0;
+ if(boots[index].radius>boots[1-index].radius+.025)index=1-index;
+ pivotLeg(r,hip,boots[index],step,true);
+ pivotLeg(r,hip,boots[1-index],step,false);
 }
 
 export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
@@ -1146,7 +1179,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  r.key=key;r.time=now;r.planted=!!plan.delivery?.brace;r.walking=walking;
  for(const [k,b] of r.nodes){const a=r.rest.get(k);b.quaternion.copy(a.q);b.position.copy(a.p);b.scale.copy(a.s)}
  // A left-leading rig samples the opposite arm swing of the same loop.
- const sampleTime=plan.gait?.lead<0?(plan.t+row.external.durations.walk*.5)%row.external.durations.walk:plan.t;
+ const sampleTime=plan.gait?((1+plan.gait.phase+(plan.gait.lead<0?.5:0))%1)*row.external.durations.walk:plan.t;
  for(const tr of r.samplers.get(plan.clip)||[]){
    if(motion.walk&&!lowerBody.has(tr.node.name)||plan.gait&&lowerBody.has(tr.node.name))continue;
    const v=tr.sample.evaluate(Math.max(0,sampleTime));tr.node[tr.prop].fromArray(v);if(tr.prop==='quaternion')tr.node.quaternion.normalize();
@@ -1231,7 +1264,7 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
  const signature=['pelvis','chest','right_upper_arm','left_upper_arm','right_thigh','left_shin'].flatMap(k=>r.nodes.get(k).quaternion.toArray().map(n=>Math.round(n*10000)));
  row.g.userData.unitArt.motion=motion.name;
  row.g.userData.unitArt.motionPolish={revision:plan.revision,style:plan.style,travel:plan.shift,rhythm:plan.rhythm,delivery:v?.attack?v.kind:undefined,balance:plan.balance,focus:plan.focus,cross:plan.cross,recovery:plan.recovery,habit:plan.habit,
-   temperament:plan.temperament,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
+   temperament:plan.temperament,personal:plan.personal,nearStride:plan.nearStride,company:plan.company,culture:plan.culture,duel:plan.duel,turnWeight:plan.turnWeight,
    alert:plan.alert,fieldStrain:plan.fieldStrain,inertia:plan.inertia,outcome:plan.outcome,exchange:plan.exchange,strain:plan.strain,skillId:motion.skillId,variant:plan.variant,phase:plan.phase,accent:plan.accent,plantAge:plan.plantAge,collapse:plan.collapse,variation:plan.variation,reaction:plan.reaction,responseIndex:plan.responseIndex,braced:!!plan.delivery?.brace,clip:plan.clip,blend,groundCorrection:correction,signature};
  return true;
 }
