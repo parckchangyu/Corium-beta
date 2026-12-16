@@ -29,6 +29,8 @@
 #app button[aria-pressed="true"] { border-color:#9bd9d9; }
 #phaseLabel { letter-spacing:.07em; }
 #terrainGrainTools { display:none!important; }
+/* The skip control occupies the ready button's corner during both reels. */
+.fieldReel #readyBtn{visibility:hidden}
 
 /* Economy and clock. A numeric countdown only describes guaranteed time. */
 #app #hud{width:var(--hud-width);gap:clamp(5px,1vw,12px);grid-template-columns:1fr clamp(94px,12vw,128px) 1fr}

@@ -1,10 +1,13 @@
 // Render-side history only. Coordinates are grid x/y until vertices are emitted.
-import {breeze} from './battle-life.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';
-const {sin,cos,PI,abs}=Math,TAU=2*PI;
+import {firstBoot,bootBeats,retreatPrint} from './walk-cycle.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
+import {breeze} from './battle-life.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
+const {sin,cos,PI,abs}=Math;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const fract=x=>x-Math.floor(x);
 const noise=n=>fract(sin(n*127.1+41.81)*43758.5453);
-const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=7&&p.y>=0&&p.y<=7;
+// Grid centers stop at 0 and 7. The outside boot still lands inside its tile.
+const valid=(p,margin=0)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&
+  p.x>=-margin&&p.x<=7+margin&&p.y>=-margin&&p.y<=7+margin;
 // Linear-light gains on the lower part of the sculpt. Neutral on display stands.
 // The hemi affects lit materials. The hem tint also reaches baked, unlit GLBs.
 const reflected=[
@@ -31,8 +34,8 @@ export function groundHistory(){
     seen=new WeakSet();walked=new WeakMap();traces.length=steps.length=0;
   }
   function add(kind,p,at,extra={}){
-    if(!valid(p)||!Number.isFinite(at))return;
     const step=kind==='step',pool=step?steps:traces;
+    if(!valid(p,step?.25:0)||!Number.isFinite(at))return;
     if(pool.length>=(step?LIMITS.steps:LIMITS.traces))pool.shift();
     pool.push({kind,x:p.x,y:p.y,at,round,seed:at*13+p.x*41+p.y*83,...extra});
   }
@@ -41,11 +44,12 @@ export function groundHistory(){
     const {sx,sy,dx,dy,len,angle,at,d,entry,exit,passing}=stamp;
     const start=entry?0:.045,end=exit?0:.045;
     while(stamp.count<2){
-      const f=stamp.count?.75:.25,contact=at+d*(start+f*(1-start-end));
+      const f=stamp.count?stamp.rear:stamp.front,contact=at+d*(start+f*(1-start-end));
       if(t+1e-7<contact)break;
-      const j=stamp.count++,side=(j?-.074:.074)+(passing?.22*sin(PI*f):0);
+      const boot=stamp.count?-stamp.lead:stamp.lead,side=.074*boot+(passing?.22*sin(PI*f):0);
+      stamp.count++;
       add('step',{x:sx+dx*(f+.10)-side*dy/len,y:sy+dy*(f+.10)+side*dx/len},
-        contact,{angle,brake:j===1&&!exit});
+        contact,{angle,boot,brake:stamp.count===2&&!exit});
     }
   }
   function sample(state,t){
@@ -105,15 +109,74 @@ export function groundHistory(){
           const gap=u.stepAt-stamp.at-stamp.d;
           if(gap>=-1e-7&&gap<=.05+1e-7)footprints(stamp,t);
         }
-        stamp={at:u.stepAt,round,count:0,sx,sy,x,y,dx,dy,len,d,angle:Math.atan2(dy,dx),
+        stamp={at:u.stepAt,round,count:0,lead:firstBoot(u.id),...bootBeats(u),sx,sy,x,y,dx,dy,len,d,angle:Math.atan2(dy,dx),
           passing,entry:chain?.entry,exit:chain?.exit,index:chain?.index};
         walked.set(u,stamp);
       }
-      if(stamp.round===round&&stamp.count<2)footprints(stamp,t);
+      if(stamp.round===round&&stamp.count<2){
+        if(!stamp.count&&retreatPrint(u)){
+          stamp.lead=-firstBoot(u.id);stamp.angle=Math.atan2(-stamp.dy,-stamp.dx);
+        }
+        footprints(stamp,t);
+      }
     }
     return {traces,steps};
   }
   return {sample,reset};
+}
+
+// The sole, displaced material and settling fragments share one contact clock.
+// Offsets are in tiles. Keep scatter on the outside of each boot and throw
+// material forward on braking, backwards on push-off. No simulation RNG.
+const contactLife=[.34,.42,.55,.46];
+export function surfaceContact(mark,age,region,wind,stain,lift,low=false){
+  if(!(age>=0&&age<contactLife[region]))return;
+  const {x,y,boot,angle,brake,seed}=mark;
+  const t=age/contactLife[region],fade=1-t,force=brake?1:.77;
+  const a=angle+boot*((brake?.57:2.17)+.42*noise(seed));
+  const dx=cos(a),dy=sin(a),reach=force*(.22+.09*noise(seed+1));
+  if(region===0){
+    // Broken, spreading wet rim. Droplets land before its last glint fades.
+    const r=force*(.062+.18*t*(2-t));
+    for(let j=-1;j<=1;j++){
+      const b=a+j*.79;
+      stain(x+r*cos(b),y+r*sin(b),.017,.32*r,b,0xade5e7,.76*fade);
+    }
+    const q=t/.77;
+    if(q<1){
+      const h=4*q*(1-q)*force;
+      lift(x+dx*reach*q,y+dy*reach*q,.03+.16*h,.025,.035,0xc4f5ff,.89*(1-q*q),q*2);
+      if(brake&&!low)lift(x+dy*.16*q,y-dx*.16*q,.03+.09*h,.022,.025,0x8ed8eb,.78*(1-q),-q);
+    }
+  }else if(region===1){
+    // Two arcs with a common touchdown, then a short skid on the rubble.
+    const arc=clamp(t/.59),skip=clamp((t-.59)/.25),roll=clamp((t-.84)/.16);
+    const r=reach*(.71*arc+.21*skip+.08*roll),px=x+dx*r,py=y+dy*r;
+    const h=force*(.56*arc*(1-arc)+.13*skip*(1-skip));
+    stain(px,py,.044,.026,a,0x452e2b,.48*(1-roll));
+    lift(px,py,.03+h,.037,.027,0xe3b180,.91*(1-roll),seed+t*6);
+    if(brake&&!low){
+      stain(x+dx*.064,y+dy*.064,.11,.024,a,0xce9562,.55*fade);
+      lift(x-dy*.19*t,y+dx*.19*t,.028+.28*t*fade,.031,.023,0x866050,.86*fade,seed-t*5);
+    }
+  }else if(region===2){
+    // Pressed blades recover in place. The loose leaf rolls edge-on in the gust.
+    const flex=sin(PI*Math.sqrt(t)),sway=sin(PI*t),r=.062+reach*flex;
+    for(let j=0;j<2;j++){
+      const b=a+boot*(j-.5)*(.44+.94*flex);
+      stain(x+.107*cos(b),y+.107*sin(b),.068,.022,b,0x8eb76c,.71*flex);
+    }
+    lift(x+r*dx+.16*t*wind.x,y+r*dy+.16*t*wind.z,
+      .032+(.17+.08*wind.power)*sway*force,.053,.009+.021*abs(cos(t*8)),
+      boot>0?0xc0dd83:0xd9b4f1,.92*(1-t*t),a+boot*t*4);
+  }else{
+    // Cooling hairline in the dark crust and one ascending ember.
+    const r=force*.11*(1-fade**3),heat=fade*fade;
+    stain(x+dx*r,y+dy*r,r,.022,a,0xfb773d,.96*heat);
+    stain(x+dx*2*r,y+dy*2*r,.055,.016,a+boot*.81,0xffc967,.79*heat);
+    lift(x+dx*.09+.11*t*wind.x,y+dy*.09+.11*t*wind.z,
+      .036+.27*t*(2-t)*force,.027-.014*t,.046-.023*t,0xffbc63,fade,.26*sin(t*6+seed));
+  }
 }
 
 // The wind front bends the tips in world space. The root is fixed.
@@ -202,23 +265,13 @@ export function createWeather(T,i,ground){
       h*(up.x*u-r.x*v),h*(up.y*u-r.y*v),h*(up.z*u-r.z*v),c,alpha);
     used++;
   }
+  function lift(x,y,altitude,w,h,c,alpha,a){
+    if(used<cap)fleck(x-3.5,ground(x,y)+altitude,y-3.5,w,h,c,alpha,a);
+  }
   function drawTrace(m,round,t,region){
     const {x,y,at,seed,kind}=m,age=t-at;
     if(age<0)return;
     const fade=[1,.62,.29][round-m.round]??0;
-    if(kind==='step'){
-      const w=m.brake?.105:.071;
-      stain(x,y,w,.035,m.angle,soil[region],.48*clamp(1-age/2.35));
-      if(age<.33){
-        const q=age/.33;
-        for(let j=0;j<(m.brake?4:1);j++){
-          const a=m.angle+sin(j*4)*.95,b=q*(.11+.054*j);
-          fleck(x-3.5+b*cos(a),ground(x,y)+.04+.11*sin(q*PI),y-3.5+b*sin(a),
-            .026+.016*q,.024,dust[region],.68*(1-q),a);
-        }
-      }
-      return;
-    }
     if(kind==='burn'){
       const scale=m.small?.65:1,k=fade*clamp(age/.26);
       // Irregular burnt centre, lighter displaced dirt and a broken ash rim.
@@ -322,7 +375,16 @@ export function createWeather(T,i,ground){
       if(visible)for(let side=0;side<2;side++)if(i.ships[side])ship(i.ships[side],s,side,t,w,low);
       if(on){
         for(const m of traces)drawTrace(m,s.round,t,region);
-        for(const m of steps)drawTrace(m,s.round,t,region);
+        for(const m of steps){
+          const age=t-m.at;
+          if(age>=0)stain(m.x,m.y,m.brake?.105:.071,.035,m.angle,soil[region],.48*clamp(1-age/2.35));
+        }
+        // Fresh contacts get first claim on the remaining air slots. Stains
+        // and particles still use the two existing batches at both qualities.
+        if(visible)for(let j=steps.length-1;j>=0;j--){
+          const m=steps[j];
+          surfaceContact(m,t-m.at,region,w,stain,lift,low);
+        }
       }
       if(visible){
         const count=low?6:16;

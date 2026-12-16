@@ -2042,11 +2042,19 @@ function battleTick(dt){
 function queueMotionCue(delay,kind,unit,side,effect){
   state.motionCues.push({at:state.elapsed+delay,kind,unit,side,effect});
 }
+function bootBeats(u){
+ const {id,locomotion}=u;
+ if(!locomotion||locomotion.at!==u.stepAt||typeof id!=='string')return {front:.25,rear:.75};
+ const group='UBAM'.indexOf(id[0]),n=Number(id.slice(1));
+ if(group<0||!(n>0&&n<=20))return {front:.25,rear:.75};
+ const key=20*group+n-1+29*(u.side||0);
+ return {front:.235+((key*31+7)%80-39.5)*.0009,rear:.76+((key*53+17)%80-39.5)*.0006};
+}
 function queueEliteStep(unit){
   // Match groundHistory's second print (the braking boot on arrival).
   // The first action tick may have started this step one tick in the past.
   const start=unit.locomotion.entry?0:.045,end=unit.locomotion.exit?0:.045;
-  const contact=start+.75*(1-start-end);
+  const contact=start+bootBeats(unit).rear*(1-start-end);
   const at=unit.stepAt+unit.stepDuration*contact;
   state.motionCues.push({at,kind:'step',unit,side:unit.side,stepAt:unit.stepAt});
 }

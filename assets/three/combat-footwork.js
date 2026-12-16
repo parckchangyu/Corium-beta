@@ -70,3 +70,50 @@ export function transfer(plan,u,style){
    front:(.086+reach*.89)*support,back:(.014+reach*.47)*support,
    lift:prep?.048*Math.sin(Math.PI*step)*(1-catchUp):.027*Math.sin(Math.PI*step)};
 }
+
+// Only a completed public step can transfer its load. Measure from the
+// event on the battle clock, even if the first rendered frame was late.
+export function arrivalStep(plan,u,p,time){
+ const v=plan.delivery,hit=plan.name==='hit';
+ if(p.moving||!p.field||v?.brace||!Number.isFinite(u.stepAt)||
+    u.locomotion?.at!==u.stepAt||u.locomotion.exit||
+    !(hit||v?.attack&&!v.prep))return;
+ const end=u.stepAt+u.stepDuration,at=hit?u.impact?.at:u.strike?.at;
+ if(!(at<=time&&time>=end-1e-7&&at-end<=.051&&at>=end-(hit?.46:1e-7)))return;
+ const elapsed=Math.max(0,time-Math.max(at,end));
+ const course=p.backStep?Math.atan2(u.sx-u.x,u.sy-u.y):Math.atan2(u.x-u.sx,u.y-u.sy);
+ const arc=Number.isFinite(course)&&Number.isFinite(p.yaw)?course-p.yaw:0;
+ const turn=Math.atan2(Math.sin(arc),Math.cos(arc));
+ const duration=hit?(u.impact.result==='predicted'?.115:.079):v.shot?.087:.127;
+ const span=duration+.046*Math.abs(turn)/Math.PI;
+ if(elapsed>=span)return;
+ const progress=elapsed/span,t=smooth(progress);
+ // The hip stops well before a full reversal. Roll the spare angle
+ // into a pivot at contact, fading it as the free knee comes down.
+ const hipYaw=clamp(turn,-1.12,1.12),excess=turn-hipYaw;
+ const pivot=(1-progress)**1.5*smooth(Math.abs(excess)/.45);
+ const toeYaw=clamp(excess,-.69,.69)*pivot;
+ return {turn,t,hipYaw,pivot,toeYaw,hit,carry:hit&&at<end,load:t+(1-t)*(hit?.04:v.shot?.095:.138)};
+}
+
+// The leading shoulder checks the actual outcome. Recover a braced load
+// slowly, a light one early. Both hands keep their existing fitted grip.
+const recovery={
+ // peak, pitch, unwind, bank
+ shield:[.69,7, 2, 4], slam:[.75,9, 5, 3], pole:[.62,4, 8, 1],
+ sweep:[.66,3,13,-5], thrust:[.60,6,7,-2], close:[.55,5,9,3],
+ aim:[.75,2,3,1], shot:[.56,4,4,2], lob:[.70,6,3,3],
+ bow:[.68,2,10,-3], spell:[.77,-4,8,-2]
+};
+export function recoverStrike(plan,u){
+ const v=plan.delivery;
+ if(!v?.attack||v.prep||v.brace||!(v.t>.32&&v.t<1))return;
+ const [peak,pitch,turn,bank]=recovery[v.kind];
+ const result=u.strike?.result;
+ const force=result==='predicted'?1.24:result==='graze'?.56:result==='intercept'?.71:1;
+ const weight=smooth((v.t-.32)/(peak-.32))*(1-smooth((v.t-peak)/(1-peak)))*force;
+ const pull=v.hand*weight*(result==='graze'?-1:1);
+ const chest=plan.offsets.chest,head=plan.offsets.head;
+ chest[0]+=pitch*weight;chest[1]-=turn*pull;chest[2]+=bank*pull;
+ head[0]-=.72*pitch*weight;head[1]+=.71*turn*pull;head[2]-=.54*bank*pull;
+}

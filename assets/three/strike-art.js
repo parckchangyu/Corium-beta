@@ -1,5 +1,5 @@
-import {attackFitting,attackPose,stowedTips} from './armament.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';
-import {PERFORMANCE} from './elite-performance.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
+import {PERFORMANCE} from './elite-performance.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
@@ -116,7 +116,7 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 const wakes={
  U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
 };
-export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,particles,reduced,receipts,readLead=true}){
+export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,particles,reduced,receipts,crowding,readLead=true}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
  const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
@@ -126,7 +126,10 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
  const {arc,rise,style,carry}=score;
  const faction=sh.eliteId[0],[ink,core]=wakes[faction];
  const key=sh.result==='predicted'&&readLead||sh.result==='intercept';
- const ribbon=(path,w,col,o,white=key?1:core)=>strip(path,w,col,o,white);
+ // Preserve the contact point and the defender's coloured result. Shorten
+ // the visual weight of the afterimage where several trails converge.
+ const overlap=crowding?.get(sh)||0;
+ const ribbon=(path,w,col,o,white=key?1:core)=>strip(path,w*(1-.36*overlap),col,o*(1-.61*overlap),white);
  const heavy=sh.result==='predicted'&&readLead,accent=sh.result==='predicted'?0xffc045:score.tint;
  const scale=(heavy?1.27:sh.result==='intercept'?.54:sh.result==='graze'?.71:1)*(variant===2?1.09:1),angle=Math.atan2(b.z-a.z,b.x-a.x);
  const dx=Math.cos(angle),dz=Math.sin(angle),flip=variant%2?-1:1;
@@ -165,13 +168,15 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
    const u=clamp(t/.93),fan=heavy?4:3;
    const heat=heavy?0xff61ad:0x86deff;
    for(let j=0;j<fan;j++){
+     const brightness=j<2?1:clamp(1-1.8*overlap);
+     if(!brightness)continue;
      const side=(j%2?1:-1)*flip,v=clamp((u-j*.024)*1.08);
      if(v<=0||v>=1)continue;
      const path=q=>offset(b,(block?-.44:.60)*q,
        side*(.25+.095*j)*q,.07+(.32+.084*(j%3))*4*q*(1-q)-.42*q*q);
      const head=path(v),bias=Math.min(v,.29*(1-v)+.025);
-     ribbon(x=>path(v-(1-x)*bias),.025+.018*(1-v),heat,.88*(1-v*v));
-     if(j<2)spark(head,heat,.045*(1-v),.85*(1-v*v));
+     ribbon(x=>path(v-(1-x)*bias),.025+.018*(1-v),heat,.88*(1-v*v)*brightness);
+     if(j<2)spark(head,heat,.045*(1-v),.85*(1-v*v)*(1-.58*overlap));
    }
  }
  // A very brief compression, followed by separating streaks. One event.

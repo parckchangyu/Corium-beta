@@ -480,6 +480,32 @@ hidePanels=function(){closeSlotEffect();closeEliteInfo();cancelTokenGesture();if
 
 let lastHud='',defenseHintMatch;
 const scoreMatch=[];
+function updateScoreReadouts(final=false){
+  for(const side of [0,1]){
+    const ore=Math.floor(state.corium[side]),fraction=Math.max(0,Math.min(1,ore/CFG.goal));
+    const amount=ore.toLocaleString('ko-KR'),goal=CFG.goal.toLocaleString('ko-KR');
+    const score=$('score'+side),fresh=scoreMatch[side]!==state;
+    if(fresh){
+      score.innerHTML=`<span class="oreRead" role="img"><b></b><small class="oreGoal"></small><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
+      scoreMatch[side]=state;
+    }
+    const oreRead=score.querySelector('.oreRead'),num=oreRead.firstElementChild;
+    if(final||fresh||score.dataset.ore!==String(ore)){
+      oreRead.querySelector('.oreGoal').textContent='/ '+goal;
+      const prev=Number(score.dataset.ore);score.dataset.ore=String(ore);
+      oreRead.setAttribute('aria-label',`코리움 ${amount}, 목표 ${goal}`);
+      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,final||fresh);
+      if(!final&&!fresh&&ore<prev)Feedback.delta(score,ore-prev);
+    }
+    const hp=Math.ceil(state.carrierHP[side]);
+    if(fresh||score.dataset.hp!==String(hp)){
+      const was=Number(score.dataset.hp);score.dataset.hp=String(hp);
+      const hull=score.querySelector('.hullRead');hull.firstElementChild.textContent='캐리어 '+hp.toLocaleString('ko-KR');
+      hull.lastElementChild.style.setProperty('--hp',hp/state.carrierMaxHP*100+'%');
+      if(!final&&!fresh&&hp<was)Feedback.play(hull,[{color:'#ffe3ae'},{color:'inherit'}],350);
+    }
+  }
+}
 function updateHUD(){
   if(!state||state.settlingCommand)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const action=state.phase==='action';
@@ -504,30 +530,7 @@ function updateHUD(){
   }
   const region=$('regionStatus');
   region.textContent=RegionEnvironment.status(state.environment,state.round);region.hidden=!region.textContent;
-  for(const side of [0,1]){
-    const ore=Math.floor(state.corium[side]),fraction=Math.max(0,Math.min(1,ore/CFG.goal));
-    const amount=ore.toLocaleString('ko-KR'),goal=CFG.goal.toLocaleString('ko-KR');
-    const score=$('score'+side),fresh=scoreMatch[side]!==state;
-    if(fresh){
-      score.innerHTML=`<span class="oreRead" role="img"><b></b><small class="oreGoal"></small><i class="resourceGem"></i></span><span class="hullRead" title="캐리어 내구도"><span></span><i></i></span>`;
-      scoreMatch[side]=state;
-    }
-    const oreRead=score.querySelector('.oreRead'),num=oreRead.firstElementChild;
-    if(fresh||score.dataset.ore!==String(ore)){
-      oreRead.querySelector('.oreGoal').textContent='/ '+goal;
-      const prev=Number(score.dataset.ore);score.dataset.ore=String(ore);
-      oreRead.setAttribute('aria-label',`코리움 ${amount}, 목표 ${goal}`);
-      num.style.setProperty('--ore-progress',Math.round(fraction*fraction*100)+'%');Feedback.amount(num,ore,fresh);
-      if(!fresh&&ore<prev)Feedback.delta(score,ore-prev);
-    }
-    const hp=Math.ceil(state.carrierHP[side]);
-    if(fresh||score.dataset.hp!==String(hp)){
-      const was=Number(score.dataset.hp);score.dataset.hp=String(hp);
-      const hull=score.querySelector('.hullRead');hull.firstElementChild.textContent='캐리어 '+hp.toLocaleString('ko-KR');
-      hull.lastElementChild.style.setProperty('--hp',hp/state.carrierMaxHP*100+'%');
-      if(!fresh&&hp<was)Feedback.play(hull,[{color:'#ffe3ae'},{color:'inherit'}],350);
-    }
-  }
+  updateScoreReadouts();
   for(const side of [0,1]){
     const el=$('score'+side),at=state.lastPlunder[side];
     if(!Feedback.reduced()&&at!=null&&el.dataset.plunder!==String(at)&&state.elapsed-at<.25){

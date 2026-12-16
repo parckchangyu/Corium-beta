@@ -1,5 +1,5 @@
-import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';
-import {heavyLoad} from './crew-motion.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba';
+import {wingPass,salvage,grove,mantle,footwork,contactAccents} from './spectacle.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
+import {heavyLoad} from './crew-motion.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5';
 // World-space follow-through. No timers, hits, RNG, audio or mutations of
 // simulation objects. Both the skill theatre and the board use this pass.
 const {sin,cos,PI}=Math;
@@ -323,8 +323,62 @@ export function wake(u,base,time,region,put){
  else return false;
  return true;
 }
+// Measured on the centred, +Z-forward GLBs. Fractional hull coordinates
+// for a pair of hinges and the inboard stern, waist and bow impact points.
+// The pirate ship's tall sail is not its deck.
+const mounts={
+ union:{hinge:[.19,.40,-.06],rail:[[.38,.22,-.25],[.26,.33,-.09],[.18,.30,.25]]},
+ black_comet:{hinge:[.22,.08,-.27],rail:[[.27,.08,-.25],[.33,-.04,-.09],[.25,.04,.28]]},
+ astra:{hinge:[.16,.31,-.04],rail:[[.3,.22,-.29],[.27,.19,-.05],[.29,.25,.23]]},
+ monarch:{hinge:[.12,.25,.03],rail:[[.24,.34,-.25],[.23,.19,-.04],[.14,.22,.24]]}
+};
+function carrierLife(state,time,paint,put,side){
+ const row=paint.ships[side],g=row?.g,key=row?.faction,rig=mounts[key];
+ if(!rig||!g?.visible||!g.userData.externalCarrier||!(state.carrierHP?.[side]>0))return;
+ // Use only actual boarding and unloading. A whole recalled squad operates
+ // one hatch. Its late close leaves the incoming recall trail readable.
+ let board=0;
+ for(const u of state.boarders||[]){
+   if(u.side!==side||!u.id||u.live!==false||u.hidden||!Number.isFinite(u.boardAt))continue;
+   const t=time-u.boardAt;
+   board=Math.max(board,u.recalledAt===u.boardAt?beat(t,.60,.84,1.02):beat(t,.31,.56,.94));
+ }
+ const cargo=Number.isFinite(row.unload)?beat(time-row.unload,.37,.52,.82):0;
+ const hit=state.hullHits?.[side],age=time-hit?.at;
+ const struck=hit?.amount>0&&age>0&&age<.49;
+ if(!struck&&!board&&!cargo)return;
+ const yaw=g.rotation.y,size=row.size,scale=g.scale.x;
+ g.updateWorldMatrix(true,false);
+ const socket=([x,y,z],sign=1)=>g.position.clone().set(sign*x*size.x,y*size.y,z*size.z).applyMatrix4(g.matrixWorld);
+ if(struck){
+   // The existing beam owns the contact. Small material fragments peel
+   // from the nearest rail and fall back inside the hull's footprint.
+   const from=hit.from&&paint.point(hit.from.x,hit.from.y,0);
+   const along=from?(from.x-g.position.x)*sin(yaw)+(from.z-g.position.z)*cos(yaw):0;
+   const at=socket(rig.rail[Math.round(clamp(.5+along/(scale*size.z))*2)]);
+   for(let j=0;j<(paint.low?1:3);j++){
+     const t=(age-j*.024)/.44;
+     if(!(t>0&&t<1))continue;
+     const arc=4*t*(1-t),leaf=key==='astra',flick=leaf?.19*sin(t*2*PI):0;
+     const p=ring(at,yaw+(j-1)*1.48+flick,.23*t,(.21+.072*j)*arc-.08*t*t);
+     put(palette[key][1],p,scale*(leaf?.15:.12)*beat(t,0,.18,1),yaw+j+t*4,t*(leaf?2:7),j-t*3);
+   }
+ }
+ // One short stroke for freight, both hinges for returning personnel.
+ // Never add a second crate, receipt light or sound.
+ for(const d of pair){
+   const open=Math.max(board,d>0?.69*cargo:0);
+   if(open<.005||paint.low&&d<0)continue;
+   const p=socket(rig.hinge,d),s=scale*open;
+   if(key==='union')put('mantlet',p,[1.42*s,s,s],yaw+d*PI/2,-1.57+1.32*open);
+   else if(key==='black_comet')put('ratchet',p,1.16*s,yaw+d*open*2.53);
+   else if(key==='astra')put('petal',p,1.24*s,yaw+d*(1.23+.64*open),-.49*open);
+   else put('vane',p,s,yaw,-.38,-d*(1.28-.82*open));
+ }
+}
 export function finishField(state,time,paint,actors,put){
  const detail=paint.particles&&!paint.reduced;
+ if(detail&&paint.ships)for(let side=0;side<2;side++)carrierLife(state,time,paint,put,side);
  for(const c of state.ultimateCues||[]){
    const age=time-c.at;
    if(age<0||age>=2.8)continue;
@@ -349,7 +403,9 @@ export function finishField(state,time,paint,actors,put){
      if(age>=0&&exit.name==='retreat'&&age<.58)departure(row,u,base,age,u.recalledAt===exit.at?'astra':key,paint,put,detail);
      if(age>=0&&exit.name==='death'&&age<1.15)downfall(row,u,base,age,key,put,detail);
    }else if(u.id&&!u.id.startsWith('T-')){
-     footwork(row,u,base,time,paint,put);
+     // Live routes already scatter material on both boot contacts, including
+     // braking. Keep the old clock-driven puff only for untracked previews.
+     if(!row.fieldFacing||!u.locomotion||u.locomotion.at!==u.stepAt)footwork(row,u,base,time,paint,put);
      const age=time-(u.healedAt??Infinity);
      if(age>=0&&age<.73)renewal(base,age,key,put,detail);
    }else{

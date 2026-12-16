@@ -72,6 +72,9 @@ const BattleCinema=(()=>{
   }
   function begin(kind,done){
     if(kind==='result'&&state)BattleFinale.finish(state);
+    // The winning tick exits before the ordinary HUD refresh. Snap the
+    // two final readouts without restarting the clock or command controls.
+    if(kind==='result'&&state&&typeof updateScoreReadouts==='function')updateScoreReadouts(true);
     const el=button();
     if(!el||!state||Feedback.reduced()){done?.();return}
     active={kind,scene:state,age:0,previous:null,span:kind==='launch'?2.35:1.25,done};

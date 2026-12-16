@@ -4,7 +4,7 @@ const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
 const castSpan={C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
 const lifeSpan={C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
 const ink={U:0x6cdeff,B:0xff7739,A:0x68f9b0,M:0xffce64};
-export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false}){
+export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false,crowding}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
  if((c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact')return;
  const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id,house=key[1];
@@ -15,8 +15,10 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  const r=Math.max(.48,Number(c.radius)||.58),mint=0x78ffbc,gold=0xffca66,red=0xff7041,white=0xe3fcfd,accent=ink[house]??color;
  const off=(p,x=0,y=0,z=0)=>{const v=p.clone();v.x+=x;v.y+=y;v.z+=z;return v};
  const ring=(p,R,col=color,opacity=1,vertical=false)=>pulse(p,col,R,opacity*alpha,vertical);
- const line=(p,v,w=.023,col=color,opacity=1)=>beam(p,v,col,w,opacity*alpha);
- const dot=(p,s=.06,col=white)=>{if(particles)spark(p,col,s,alpha)};
+ // Tighten airborne details while preserving the ground radius and timing.
+ const air=1-.54*(crowding?.get(c)||0);
+ const line=(p,v,w=.023,col=color,opacity=1)=>beam(p,v,col,w,opacity*alpha*air);
+ const dot=(p,s=.06,col=white)=>{if(particles)spark(p,col,s,alpha*air)};
  const spoke=(p,d,h,j)=>off(p,d*Math.cos(j),h,d*Math.sin(j));
  const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b,middle=off(b,0,.34);
  // The 3D view supplies the physical prop, telegraph and impact. Keep only
@@ -36,7 +38,7 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  if(reduced){if(!cast)ring(b,r*.65,color,.65);return}
  const angle=Math.atan2(b.z-a.z,b.x-a.x);
  const rel=(p,z,x,h)=>off(p,Math.cos(angle)*z-Math.sin(angle)*x,h,Math.sin(angle)*z+Math.cos(angle)*x);
- const path=(fn,width,col=accent,v=1)=>{if(particles&&ribbon)ribbon(fn,width,col,alpha*v)};
+ const path=(fn,width,col=accent,v=1)=>{if(particles&&ribbon)ribbon(fn,width*air,col,alpha*v*air)};
  const arc=(p,radius,h,ang,span,w,col=accent)=>path(f=>spoke(p,radius,h,ang+span*f),w,col);
  const signs=[-1,1];
  function rays(p,count,length,col,h=0,angle0=0){
@@ -243,9 +245,9 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
 }
 
 // Passive events remain secondary to aim, actor silhouettes and active telegraphs.
-export function drawPassive(c,age,{point,pulse,beam,spark,ribbon,particles,reduced}){
+export function drawPassive(c,age,{point,pulse,beam,spark,ribbon,particles,reduced,crowding}){
  if(!Number.isFinite(c.x)||!Number.isFinite(c.y)||age<0||age>=.66)return;
- const t=age/.66,q=1-(1-t)**2,a=(1-t)*.84;
+ const t=age/.66,q=1-(1-t)**2,a=(1-t)*.84*(1-.8*(crowding?.get(c)||0));
  const b=point(c.x,c.y,.24),owner=c.unit&&Number.isFinite(c.unit.x)&&Number.isFinite(c.unit.y)?point(c.unit.x,c.unit.y,.38):b;
  const ice=0x9fe7ff,gold=0xffcd72,green=0x88ffbd,ore=0xd6a5ff;
  const at=(p,x=0,y=0,z=0)=>{const v=p.clone();v.x+=x;v.y+=y;v.z+=z;return v};

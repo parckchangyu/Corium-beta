@@ -143,7 +143,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let climate,movement,regional,crewTraffic,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
+  let climate,movement,regional,crewTraffic,crewAwareness,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -169,12 +169,12 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href),import(new URL('strike-art.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href),import(new URL('skill-objects.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href),import(new URL('battle-life.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href),import(new URL('field-weather.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href),import(new URL('strike-art.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href),import(new URL('skill-objects.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href),import(new URL('battle-life.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href),import(new URL('field-weather.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href)]);
       movement=life;climate=weather;
-      ({crewTraffic,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
+      ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?rev=74ca4d07511ec3f76694bf1bf306dcc51e0f06ba',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?rev=05285ba46410c8c0ca8c6d10ecf5c1b8b94bcfe5',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
@@ -233,6 +233,14 @@ globalThis.CoriumThree=(()=>{
     i.w=w;i.h=h;
   }
   function height(e,x,y){return e.preview?0:(e.surface?.standingHeight(x,y)||0)/HEIGHT}
+  // Project model-space sole samples through the final facing and lane.
+  // Keep the actor's existing vertical offset (spawn, lane and shadow).
+  function footRelief(e,g){
+    const x=g.position.x+3.5,z=g.position.z+3.5,scale=g.scale.y;
+    const c=Math.cos(g.rotation.y)*scale,s=Math.sin(g.rotation.y)*scale;
+    const base=height(e,x,z);
+    return (dx,dz)=>(height(e,x+c*dx+s*dz,z-s*dx+c*dz)-base)/scale;
+  }
   function pos(e,x,y,lift=0){return new T.Vector3(x-3.5,height(e,x,y)+lift,y-3.5)}
   function unprojectDelta(e,dx,dy){
     const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a),vx=dx/(42*e.scale),vy=dy/(23*e.scale);
@@ -1102,6 +1110,9 @@ globalThis.CoriumThree=(()=>{
       for(const u of current.boarders||[])if(u.id&&(!statuses[u.id]||statuses[u.id].status==='ready')&&time-u.boardAt>=0&&time-u.boardAt<.58&&!live.includes(u)){terminal.set(u,{name:'retreat',at:u.boardAt});live.push(u)}
     }
     const traffic=!e.reduced&&!showcase&&current.troops?.length>1?crewTraffic(current.troops,time):null;
+    const companyFrame=!e.reduced&&!showcase&&!e.preview&&current.phase==='command'?
+      {rig:v=>i.actorsByUnit.get(v)?.external?.durations}:null;
+    const peerYaw=v=>i.actorsByUnit.get(v)?.fieldFacing?.yaw;
     const keep=new Set(live);
     for(const [u,row] of i.actorsByUnit)if(!keep.has(u)){clearModelSelection(row);row.monarch?row.texture?.dispose():unitArt.disposeRow?.(row);freeObject(row.g);i.actorsByUnit.delete(u)}
     for(const u of live){
@@ -1173,9 +1184,11 @@ globalThis.CoriumThree=(()=>{
       // than the resolved strike and can outlive a later movement command.
       let aim=windup?preparation:strike?{x:u.strike.tx,y:u.strike.ty}:course;
       if(fieldElite&&!launch&&!e.reduced){
-        p.field=true;
+        p.field=true;p.companyFrame=companyFrame;p.peerYaw=peerYaw;
         p.cross=movement.crossBeat(u,current,p,time,i.camera.position);
-        p.miss=movement.missedBeat(u,time);
+        if(i.input.id==='stage'&&typeof BattleRead!=='undefined')
+          p.relock=movement.relockFrame(u,BattleRead.get(u),time,current);
+        p.miss=p.relock?null:movement.missedBeat(u,time);
         // A first attack can fail without a wind-up or a strike. Face its
         // tile during recovery, leaving a live skill free to take priority.
         if(p.miss&&!p.moving&&!windup)aim=p.miss;
@@ -1199,6 +1212,10 @@ globalThis.CoriumThree=(()=>{
       if(fieldElite&&heading&&!launch&&(p.moving||u.stepAt!=null||strike||windup||p.miss))heading.released=true;
       const planned=!aim&&(fieldElite?movement.previewAim(u,current.phase):u.order?.to);
       if(planned)aim=planned;
+      if(fieldElite&&!launch&&!e.reduced&&(!p.moving||aim===course)){
+        movement.retreatStep(u,p,current,facing,row.lastYaw,time);
+        if(p.moving&&p.backStep)aim=null;
+      }
       if(fieldElite&&heading&&(launch||!heading.released))row.g.rotation.y=heading.yaw;
       else if(aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)){
         const mining=troop&&!firing&&u.mode==='mining';
@@ -1223,12 +1240,14 @@ globalThis.CoriumThree=(()=>{
       }else row.pivotAt=null;
       // Turn the chassis through the shortest arc during a change of
       // course. Contact, cast and spawn heading stay frame-accurate.
-      if(!e.reduced&&course&&aim===course&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
+      if(!e.reduced&&!p.relock&&course&&aim===course&&row.faced&&Number.isFinite(row.lastYaw)&&!launch){
         const a=row.g.rotation.y;
         if(row.turnAt!==u.stepAt||!Number.isFinite(row.turnFrom)){row.turnAt=u.stepAt;row.turnFrom=row.lastYaw}
         const f=smooth(clamp((p.progress??1)/.32));
-        row.g.rotation.y=row.turnFrom+Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom))*f;
+        p.turn=Math.atan2(Math.sin(a-row.turnFrom),Math.cos(a-row.turnFrom));
+        row.g.rotation.y=row.turnFrom+p.turn*f;
       }else row.turnAt=null;
+      if(p.relock)row.g.rotation.y=p.relock.yaw;
       if(facing&&!planned&&!p.moving)facing.yaw=row.g.rotation.y;
       if(fieldElite)movement.commandTurn(row,p,time,!!planned,
         !e.reduced&&!launch&&(!heading||heading.released)&&u.side===0&&!p.moving&&(!aim||!!planned));
@@ -1240,6 +1259,9 @@ globalThis.CoriumThree=(()=>{
           row.mineClock={cycles:CombatArt.miningCycles(progress,u.variant),contact:CombatArt.miningContactPhase};
         }
       }
+      if(!e.preview&&!showcase&&!e.reduced&&p.moving&&row.external&&e.surface?.standingHeight){
+        p.footRelief=footRelief(e,row.g);
+      }
       if(row.monarch)animateRoyal(i,row,u,time,null,p,e.reduced);else unitArt.animate(row,u,p,time,e.reduced,showcase,current);
       if(row.appearance){
         row.body.scale.setScalar(Math.max(.001,row.appearance.size));
@@ -1247,6 +1269,7 @@ globalThis.CoriumThree=(()=>{
       }
       if(row.external?.shadow)row.external.shadow.visible=!(row.g.userData.dropHeight>.08||row.appearance?.size<.3);
     }
+    if(!showcase&&!e.preview)crewAwareness(current,time,i.actorsByUnit,e.reduced);
   }
   // A second, visual-only micro-prop layer. No gameplay registrations,
   // collision shapes, picking objects, or changes to the authoritative map.
@@ -1612,13 +1635,15 @@ function createReadImpact(){
   }
   return {prepare,primary,first,draw,info:()=>({predicted:leads.size,relock:marks.length-leads.size})};
 }
-  function fx(i,e,current,time,shots){
+  function fx(i,e,current,time,shots,showcase,low){
     i.used=0;
     const tone=side=>side?0xffa06f:0x8ae8ff;
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+    const paint={point,lanePoint,crowding:i.skillObjects.crowding(current,time,e.reduced,shots),
+      region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
+      ships:e.preview||showcase?null:i.ships,low,
       bay:side=>{const row=i.ships[side];return row?.g.localToWorld(new T.Vector3(0,row.size.y*.48,0))},
       ribbon:i.trails.ribbon,pulse:(...v)=>pulse(i,...v),beam:(...v)=>beam(i,...v),spark:(...v)=>spark(i,...v)};
     for(const sh of shots||[]){
@@ -2574,6 +2599,14 @@ function drawFinaleCargo(i,e,current,time,showcase){
     if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
+      // The reel owns the closing pose. Only freeze behind the live outcome
+      // dialog/report. A replay can sample the sinking before either is open.
+      if(!showcase&&!e.preview&&current.phase==='ended'&&Number.isFinite(current.elapsed)){
+        if(e.sequence?.kind==='result')time=current.elapsed+e.sequence.age;
+        else if(input.id==='stage'&&e.state===current&&
+          (document.getElementById('outcomeLayer')?.open||(typeof menu!=='undefined'&&menu==='result')))
+          time=current.elapsed+1.25;
+      }
       // All four districts share the same quality budget and landscape treatment.
       const low=globalThis.CORIUM_VIEW?.quality==='low',budget=h<=540?1350000:2400000;
       const artRatio=low?Math.min(ratio,1):Math.min(2,Math.max(1,ratio),Math.max(1,Math.sqrt(budget/Math.max(1,w*h))));
@@ -2585,7 +2618,7 @@ function drawFinaleCargo(i,e,current,time,showcase){
       if(i.current!==current||time<i.lastArtTime)i.skillObjects.clearArrivals();
       i.lastArtTime=time;
       (i.readImpact??=createReadImpact()).prepare(i,e,current,time,showcase);
-      ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
+      ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots,showcase,low);
       (i.finaleCarriers??=createFinaleCarriers(T)).update(i,e,current,time,showcase);
       drawFinaleCargo(i,e,current,time,showcase);
       i.weather?.step(e,current,time,low,showcase);
