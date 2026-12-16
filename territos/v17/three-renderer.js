@@ -169,12 +169,12 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href),import(new URL('strike-art.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href),import(new URL('skill-objects.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href),import(new URL('battle-life.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href),import(new URL('field-weather.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href),import(new URL('strike-art.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href),import(new URL('skill-objects.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href),import(new URL('battle-life.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href),import(new URL('field-weather.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href)]);
       movement=life;climate=weather;
       ({crewTraffic,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?rev=a18f5674dddf33a1020e3c2ff869d911f28bca33',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?rev=dd4d1c801ac68a18ae67667df4f55e67aa4a77e0',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
@@ -1531,6 +1531,87 @@ globalThis.CoriumThree=(()=>{
   function pulse(i,p,color,r,opacity,vertical=false){const m=effect(i,ring(),color,opacity);if(!m)return;m.position.copy(p);m.scale.setScalar(Math.max(.035,r));if(!vertical)m.rotation.x=Math.PI/2}
   function spark(i,p,color,r,opacity){const m=effect(i,crystal(),color,opacity);if(m){m.position.copy(p);m.scale.setScalar(Math.max(.015,r))}}
   function beam(i,a,b,color,r,opacity){const d=b.clone().sub(a),len=d.length();if(len<.001)return;const m=effect(i,cylinder(),color,opacity);if(m){m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());m.scale.set(r,len,r)}}
+function createReadImpact(){
+  const marks=[],leads=new Map();
+  let enabled=false;
+  function prepare(i,e,current,time,showcase){
+    marks.length=0;leads.clear();
+    enabled=i.input.id==='stage'&&!showcase&&!e.preview&&!e.reduced&&
+      globalThis.CORIUM_VIEW?.particles!==false&&typeof BattleRead!=='undefined';
+    if(!enabled)return;
+    for(const source of current.captains||[]){
+      const cue=BattleRead.get(source);
+      if(!cue||!Number.isFinite(cue.x)||!Number.isFinite(cue.y))continue;
+      const dt=time-cue.at;
+      if(!(dt>=0&&dt<(cue.kind==='predicted'?.46:.235)))continue;
+      if(cue.kind==='predicted')leads.set(source,cue);
+      else if(cue.kind!=='relock')continue;
+      marks.push(cue);
+    }
+  }
+  // Several contact categories can share one receipt. Identify the opening
+  // by target AND tick and leave every non-prediction contact untouched.
+  function first(target,at){
+    if(!enabled)return undefined;
+    for(const cue of leads.values())if(cue.target===target&&cue.at===at)return true;
+    return false;
+  }
+  function primary(source,shot){
+    if(!enabled)return true;
+    const cue=leads.get(source);
+    return !!cue&&source.strike?.at===cue.at&&shot.tx===cue.x&&shot.ty===cue.y&&
+      (shot.take==null||shot.take===source.strike.take);
+  }
+  // Close the same four corner marks used to order this attack. Align the
+  // squares to the board even when the player has rotated the camera.
+  function lock(i,paint,cue,dt,heavy){
+    const close=smooth(dt/(heavy?.089:.12));
+    const fade=1-smooth((dt-(heavy?.135:.11))/(heavy?.16:.125));
+    if(fade<=0)return;
+    const r=.455-(heavy?.138:.087)*close;
+    const len=(heavy?.225:.181)-.035*close,w=(heavy?.052:.043)*(.65+.35*fade);
+    const tone=heavy?(dt<.068?0xffdb76:0xff389b):0x60ffbb;
+    for(const a of [-1,1])for(const b of [-1,1]){
+      for(let j=0;j<2;j++){
+        const bar=effect(i,box(),tone,.93*fade);if(!bar)return;
+        const x=a*(r-(j?len:0)*.5),z=b*(r-(j?0:len)*.5);
+        bar.position.copy(paint.point(cue.x+x,cue.y+z,.073));
+        bar.scale.set(j?len+w:w,.034,j?w:len+w);
+      }
+    }
+  }
+  // Short ballistic slivers kick on the second audio transient. Travel
+  // direction comes from the source at impact, not the moving actor.
+  function shards(i,paint,cue,dt){
+    const age=dt-.064;if(age<0||age>.27)return;
+    const cx=cue.x-(cue.sx??cue.x),cz=cue.y-(cue.sy??cue.y);
+    const angle=Math.atan2(cz,cx),root=paint.point(cue.x,cue.y,.48);
+    const low=globalThis.CORIUM_VIEW?.quality==='low';
+    for(let j=0;j<(low?4:8);j++){
+      const span=.207+.021*(j%4),t=clamp(age/span);if(t>=1)continue;
+      const a=angle+(j%2?1:-1)*(.28+.196*(j>>1));
+      const dx=Math.cos(a),dz=Math.sin(a),dist=.49+.113*((j*7)%4);
+      const path=q=>{
+        const p=root.clone(),s=.105+dist*q*(1.78-.78*q);
+        p.x+=dx*s;p.z+=dz*s;
+        p.y+=(.76+.18*(j%3))*q-1.16*q*q;
+        return p;
+      };
+      const tint=j%3===1?0xff4298:0xffcd63;
+      const tail=Math.max(0,t-.24*(1-.62*t));
+      if(t>0)paint.ribbon(f=>path(tail+(t-tail)*f),.043*(1-.58*t),tint,1-t*t,.54);
+      if(j<4)spark(i,path(t),tint,.054*(1-t),1-t*t);
+    }
+  }
+  function draw(i,paint,time){
+    for(const cue of marks){
+      const dt=time-cue.at,heavy=cue.kind==='predicted';
+      lock(i,paint,cue,dt,heavy);
+      if(heavy)shards(i,paint,cue,dt);
+    }
+  }
+  return {prepare,primary,first,draw,info:()=>({predicted:leads.size,relock:marks.length-leads.size})};
+}
   function fx(i,e,current,time,shots){
     i.used=0;
     const tone=side=>side?0xffa06f:0x8ae8ff;
@@ -1552,6 +1633,7 @@ globalThis.CoriumThree=(()=>{
         // Withdrawn deployments remain in the battle history. A late effect
         // without its original rig must use the recorded point, never a new pose.
         const owner=current.captains.find(u=>u.side===sh.side&&u.id===sh.eliteId&&u.deployment===sh.deployment);
+        paint.readLead=sh.result!=='predicted'||i.readImpact.primary(owner,sh);
         if(drawStrike(sh,t,i.actorsByUnit.get(owner),paint))continue;
       }
       const a=point(sh.x,sh.y,.48),b=point(sh.tx,sh.ty,.40);
@@ -1560,7 +1642,7 @@ globalThis.CoriumThree=(()=>{
       pulse(i,b,color,.12+.34*t,(1-t)*.7,true);
       // One brief directional accent on actual predicted contact. Use the
       // existing effect pool, with no camera displacement or simulation pause.
-      if(sh.result==='predicted'&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
+      if(sh.result==='predicted'&&paint.readLead&&!e.reduced&&globalThis.CORIUM_VIEW?.particles!==false){
         const k=sh.kind==='근접'?t:(t-.28)/.72;
         if(k>=0&&k<1){
           const angle=Math.atan2(sh.ty-sh.y,sh.tx-sh.x);
@@ -1662,6 +1744,7 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    i.readImpact.draw(i,paint,time);
     i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
   }
@@ -2501,6 +2584,7 @@ function drawFinaleCargo(i,e,current,time,showcase){
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       if(i.current!==current||time<i.lastArtTime)i.skillObjects.clearArrivals();
       i.lastArtTime=time;
+      (i.readImpact??=createReadImpact()).prepare(i,e,current,time,showcase);
       ships(i,e,current,time,showcase);actors(i,e,current,time,showcase);props(i,e,current,time);fx(i,e,current,time,shots);
       (i.finaleCarriers??=createFinaleCarriers(T)).update(i,e,current,time,showcase);
       drawFinaleCargo(i,e,current,time,showcase);
@@ -2552,5 +2636,5 @@ function drawFinaleCargo(i,e,current,time,showcase){
   function dispose(){for(const input of [...instances.keys()])release(input);meshes.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());unitArt?.dispose();externalCarriers.forEach(ship=>ship.dispose());externalCarriers.clear();nativeTexture?.dispose();waterTexture?.dispose();shoreTexture?.dispose();cliffTexture?.dispose();sandTexture?.dispose();for(const a of carrierAssets.values())for(const g of a.geometry)g.dispose();carrierAssets.clear();carrierBounds.clear();meshes.clear();materials.clear();last=null}
   addEventListener('pagehide',ev=>{if(!ev.persisted)dispose()});
   function prefetchElites(ids){load.then(()=>{if(ready)unitArt?.prefetch?.(ids)});}
-  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),begin,state,projected,release,dispose,finaleInfo:()=>({...last?.finaleCarriers?.info(),cargo:last?.finaleCargo??0}),surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
+  return Object.freeze({recordMiss:(...args)=>movement?.recordMiss(...args),begin,state,projected,release,dispose,readImpactInfo:()=>last?.readImpact?.info(),firstRead:(unit,at)=>last?.readImpact?.first(unit,at),finaleInfo:()=>({...last?.finaleCarriers?.info(),cargo:last?.finaleCargo??0}),surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

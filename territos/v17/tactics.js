@@ -1,3 +1,79 @@
+const RelockGuide=(function makeRelockGuide(){
+  const movers=new Set(['evade','dash','swap','breakthrough']);
+  function options(unit,only){
+    const order=unit?.order,aim=unit?.pursuitAim||order;
+    if(!aim?.followWindow||!unit.live||unit.side!==0||state.phase!=='action'||state.pause||
+      state.winner!=null||order?.kind!=='attack'||currentCommand(unit)!=='attack'||
+      unit.attackClosed||!(order.remaining>0))return [];
+    const enemy=state.captains.find(other=>other.live&&other.side!==unit.side&&
+      other.id===aim.originalId&&other.deployment===aim.originalDeployment);
+    if(!enemy||!dist(aim.to,enemy))return [];
+
+    // Only four possible final squares, including an ally for an exchange.
+    // Use the same aim resolution and validation as an actual field tap.
+    const adjacent=neighbors(enemy.x,enemy.y).filter(p=>dist(p,unit)>0&&
+      valid(p.x,p.y)&&!inHomeBerth(unit,p)&&lineOfSight(p,enemy));
+    const out=[];
+    for(const base of FieldAbilities.activeList(unit)){
+      if(!movers.has(base.effect)||only&&only!==base.id)continue;
+      // Querying a cooling skill's progress would advance the shared clock.
+      if(state.cooldowns[FieldAbilities.key(unit)+'/'+base.id]?.round>state.round)continue;
+      if(base.effect==='breakthrough'&&!state.royalMarks?.length)continue;
+      const skill=FieldAbilities.skillFor(unit,base.id);
+      for(const cell of adjacent){
+        const target=SeasonActives.targetAt(unit,skill,cell);
+        if(target&&FieldAbilities.valid(unit.side,unit,target,skill.id))
+          out.push({skill:skill.id,cell});
+      }
+    }
+    return out;
+  }
+  function portrait(row,unit){
+    const b=row.firstElementChild;
+    const count=unit?.order?.remaining;
+    const value=count&&options(unit).length?String(count):'';
+    if((b.dataset.relock||'')===value)return;
+    const effects=row.querySelector('.slotEffects');
+    if(!value){
+      delete b.dataset.relock;delete effects.dataset.relock;
+      b.removeAttribute('aria-description');
+      return;
+    }
+    b.dataset.relock=value;
+    effects.dataset.relock='재조준 '+value+'타';
+    b.setAttribute('aria-description','이동기로 재조준 가능 · 남은 타격 '+value+'회');
+  }
+  function buttons(modal,unit){
+    const legal=options(unit);
+    for(const b of modal.querySelectorAll('[data-skills]')){
+      const enabled=legal.some(x=>x.skill===b.dataset.skills);
+      if(b.hasAttribute('data-relock')===enabled)continue;
+      b.toggleAttribute('data-relock',enabled);
+      if(enabled)b.setAttribute('aria-description','재조준 가능');
+      else b.removeAttribute('aria-description');
+    }
+  }
+  function paint(g,e,unit,id){
+    // Recompute during targeting even if the player opened the skill before
+    // the first graze. The exact projected top face also follows orbit/relief.
+    for(const {cell:p} of options(unit,id)){
+      const corners=e.tileOutline(p.x,p.y),c=e.gridPoint(p.x,p.y);
+      g.save();g.lineJoin='round';
+      for(const ratio of [.94,.71]){
+        g.beginPath();
+        corners.forEach(({x,y},i)=>{
+          const a=c.x+(x-c.x)*ratio,b=c.y+(y-c.y)*ratio;
+          if(i)g.lineTo(a,b);else g.moveTo(a,b);
+        });
+        g.closePath();
+        g.strokeStyle='#093c3fd9';g.lineWidth=Math.max(3,4.1*e.scale);g.stroke();
+        g.strokeStyle='#91ffda';g.lineWidth=Math.max(1.5,2.25*e.scale);g.stroke();
+      }
+      g.restore();
+    }
+  }
+  return Object.freeze({options,portrait,buttons,paint});
+})();
 const overlay=$('recruitOverlay');
 let returnFocus, fieldInspection=false;
 function closeToken(){
@@ -247,23 +323,23 @@ const DeploymentHUD=(()=>{
     const feed=stream(u),q=feed.queue;
     // Coalesce simultaneous damage of one kind only. Never net healing against it.
     const other=event.amount&&q.find(e=>e.at===event.at&&e.kind===event.kind);
-    if(other){other.amount+=event.amount;return}
+    if(other){other.amount+=event.amount;if(event.opening)other.opening=true;return}
     if(event.icon)feed.icon=event;
-    if(event.kind==='special'||event.kind==='steelwing'){
+    if(event.opening||event.kind==='special'||event.kind==='steelwing'){
       feed.current=null;q.unshift(event);
     }else if(event.icon)q.unshift(event);
     else q.push(event);
     if(q.length>6)q.splice(1,1);
   }
-  function strike(hit,amount){
+  function strike(hit,amount,presentation){
     const u=hit.target;
     if(!hit.source.id||!u.id||amount<=0)return;
     if(hit.steelwing){
       push(u,{at:state.elapsed,kind:'steelwing',text:'체력 −'+Math.round(hit.steelwingRate*100)+'%'});
       return;
     }
-    const kind=!hit.spread&&['predicted','graze','intercept'].includes(hit.result)?hit.result:'hit';
-    push(u,{at:state.elapsed,kind,amount});
+    const kind=presentation==='relock'?'relock':!hit.spread&&['predicted','graze','intercept'].includes(hit.result)?hit.result:'hit';
+    push(u,{at:state.elapsed,kind,amount,opening:presentation==='opening'});
   }
   function heal(u,amount){
     if(u.id&&amount>0)push(u,{at:state.elapsed,kind:'gain',amount});
@@ -277,7 +353,7 @@ const DeploymentHUD=(()=>{
     }
     if(visible(u.feedback,1.2))once('miss',u.feedback,u.feedback.text);
     if(u.evadedAt!=null&&state.elapsed-u.evadedAt<.58&&seen.evade!==u.evadedAt){
-      seen.evade=u.evadedAt;push(u,{at:u.evadedAt,kind:'miss',text:tacticalLabel.evade});
+      seen.evade=u.evadedAt;push(u,{at:u.evadedAt,kind:'evade',text:tacticalLabel.evade+' −0'});
     }
     if(!u.live)return;
     const trait=state.passiveCues.findLast(c=>c.unit===u&&c.type!=='workshop'&&visible(c,1.1));
@@ -310,6 +386,7 @@ const DeploymentHUD=(()=>{
     box.event=e;box.replaceChildren();
     if(!e)return;
     const label=document.createElement('em');label.className=e.kind;
+    if(e.opening&&!Feedback.reduced())label.dataset.opening='true';
     label.textContent=e.text||(e.kind==='gain'?'회복 +':tacticalLabel[e.kind]+' −')+number(e.amount);
     box.append(label);
   }
@@ -368,7 +445,7 @@ const DeploymentHUD=(()=>{
       for(let i=0;i<rows.length;i++){
         const row=rows[i],u=list[i];
         if(u)cues(u);
-        portrait(row,u,side,i);readout(row,u);
+        portrait(row,u,side,i);if(!side)RelockGuide.portrait(row,u);readout(row,u);
       }
     }
     refreshSlotEffect();
@@ -643,7 +720,7 @@ function syncCaptain(){
       button.setAttribute('aria-label',order?order+'번째 '+label:label);
     }
   }
-  CaptainHUD.sync(cp,m);
+  CaptainHUD.sync(cp,m);RelockGuide.buttons(m,cp);
   if(!cp.side){
     for(const mode of ['attack','guard']){
       const button=m.querySelector('[data-mode="'+mode+'"]');
@@ -721,7 +798,7 @@ function renderCaptain(){
       if(ordered){CaptainHUD.cancel(cp,b.dataset.mode);renderCaptain();updateSlots();uiSound('confirm');return}
       if(guard){planGuard(cp);renderCaptain();updateSlots();Feedback.confirm(modal.querySelector('[data-mode=guard]'));uiSound('guardOrder');return}
       closeEliteInfo();pointer.preview=null;cp.mode=b.dataset.mode;modal.className='';popup='';uiSound('select');
-      delete $('aimCancel').dataset.skill;$('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 암석 · 캐리어 선택　×';
+      delete $('aimCancel').dataset.skill;$('aimCancel').hidden=false;$('aimCancel').textContent=move?'이동할 칸 선택　×':'적 · 빈칸 · 암석 · 캐리어 선택　×';
     };
   }
   syncCaptain();

@@ -1536,7 +1536,8 @@ function settleHits(hits){
     let directLoss=0;
     for(const hit of group){
       const actual=damage>0?lost*hit.damage/damage:0;
-      if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual);
+      const presentation=BattleRead.receipt(hit,actual);
+      if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual,presentation);
       if(hit.source.id&&hit.source.side!==target.side)hit.source.damageDealt=(hit.source.damageDealt||0)+actual;
       if(hit.protecting){
         const receipt=damageReceipt(target);
@@ -1653,7 +1654,49 @@ const roundAttackFactor=1;
 function attackCount(cp){return Math.max(1,Math.round(FieldAbilities.stat(cp,'spd')/10))}
 const volleyWindow=10;
 function volleyPower(cp,volleys){return FieldAbilities.stat(cp,'atk')*roundAttackFactor/volleys}
-const tacticalLabel={hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
+const BattleRead=(function makeBattleRead(){
+  const cues=new WeakMap(),locked=new WeakMap(),opened=new WeakSet();
+  function cue(source,kind,target,aim){
+    const strike=source.strike?.at===state.elapsed?source.strike:null;
+    cues.set(source,{kind,at:state.elapsed,target,order:source.order,
+      x:aim.to.x,y:aim.to.y,sx:strike?.sx??source.x,sy:strike?.sy??source.y});
+  }
+  function reacquire(source,aim,enemy){
+    if(globalThis.CORIUM_SKILL_PREVIEW)return;
+    // Called only after the existing followAfterSkill check has succeeded.
+    // A pursuit passive, a replacement occupying this tile, or another
+    // deployment of the same elite cannot inherit the lock.
+    locked.set(aim,{enemy,deployment:enemy.deployment,order:source.order});
+    cue(source,'relock',enemy,aim);
+    audio('read/relock',source);
+  }
+  function breakLock(aim){
+    if(aim)locked.delete(aim);
+  }
+  function receipt(hit,amount){
+    const {source,target,result}=hit,order=source.order,aim=source.pursuitAim||order;
+    if(globalThis.CORIUM_SKILL_PREVIEW||!(amount>0)||!source.id||!target.id||
+       !order||order.kind!=='attack'||!aim?.to||hit.spread||hit.protecting||
+       hit.skill||hit.steelwing||hit.counter||source.side===target.side)return null;
+    if(result==='predicted'&&state.economy.tactics.predicted>1&&!opened.has(order)){
+      opened.add(order);
+      cue(source,'predicted',target,aim);
+      audio('read/impact',target);
+      return 'opening';
+    }
+    if(result!=='hit')return null;
+    const active=locked.get(aim);
+    if(active?.order===order&&active.enemy===target&&active.deployment===target.deployment&&
+       target.x===aim.to.x&&target.y===aim.to.y)return 'relock';
+    return null;
+  }
+  function waiting(unit){
+    const o=unit.order;
+    return o?.kind==='attack'&&o.occupied===false&&!o.structure&&!unit.pursuitAim&&!opened.has(o);
+  }
+  return Object.freeze({reacquire,breakLock,receipt,waiting,get:u=>cues.get(u)||null});
+})();
+const tacticalLabel={relock:'재조준',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
   outside:'불발',blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
   const order=u.order, aim=u.pursuitAim||order;
@@ -1664,6 +1707,7 @@ function followAfterSkill(u){
   // Only the caster can reacquire. Lock a new cell once, never track the unit.
   if(!enemy||dist(u,enemy)!==1||!lineOfSight(u,enemy))return;
   aim.to=tilePosition(enemy);aim.occupied=true;aim.followWindow=false;
+  BattleRead.reacquire(u,aim,enemy);
   order.result=null;u.windup=null;delete order.forecastUntil;
 }
 function resolveTile(cp,order=cp.pursuitAim||cp.order){
@@ -1693,7 +1737,6 @@ function tacticalFeedback(cp,result,to,target){
   cp.order.result=result;
   globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
   if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
-  if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
   if(['miss','outside','blocked','protected'].includes(result))
     cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
@@ -1719,6 +1762,7 @@ function orderedStrike(cp,outcome,to,hits,power){
   const result=outcome.result==='predicted'&&target&&!target.id?'hit':outcome.result;
   const ordinaryPower=power*state.economy.tactics.hit;
   const aimed=cp.pursuitAim||cp.order;
+  if(result==='evade'||result==='graze')BattleRead.breakLock(aimed);
   aimed.followWindow=!!(cp.order.remaining&&target?.id&&(result==='evade'||result==='graze'));
   if(target&&baseImmune(target)){
     tacticalFeedback(cp,'protected',to);
@@ -2274,6 +2318,7 @@ function handleTap(x,y) {
     if(!planAttack(unit,tile,target)){
       rejectAction('주황색 공격 범위에서 선택하세요');return;
     }
+    if(BattleRead.waiting(unit))audio('read/arm',unit.order.to);
     finishTargeting(unit);return;
   }
   if (cp) {showCaptain(cp);return}

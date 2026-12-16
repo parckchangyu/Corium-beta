@@ -218,6 +218,20 @@ const TerritosWorld = (() => {
     displayScene={...line,teams:[own,enemy],site:[0,2],captains,troops,events:[]};
     return displayScene;
   }
+function predictionBrackets(g,e,tile){
+  const points=e.tileOutline(tile.x,tile.y);
+  const mid=e.gridPoint(tile.x,tile.y);
+  const inner=points.map(p=>({x:mid.x+.91*(p.x-mid.x),y:mid.y+.91*(p.y-mid.y)}));
+  g.save();g.lineCap='square';g.lineJoin='bevel';g.beginPath();
+  for(let i=0;i<4;i++){
+    const v=inner[i],a=inner[(i+3)%4],b=inner[(i+1)%4];
+    g.moveTo(v.x+(a.x-v.x)*.26,v.y+(a.y-v.y)*.26);
+    g.lineTo(v.x,v.y);g.lineTo(v.x+(b.x-v.x)*.26,v.y+(b.y-v.y)*.26);
+  }
+  const w=Math.min(3.5,Math.max(1.8,2.15*e.scale));
+  g.lineWidth=w+1.6;g.strokeStyle='#372a1cac';g.stroke();
+  g.lineWidth=w;g.strokeStyle='#ffdc88';g.stroke();g.restore();
+}
   function tileLine(g,e,x,y,color,fill) {
     const corners=e.tileOutline?e.tileOutline(x,y):[e.gridPoint(x-.5,y-.5),e.gridPoint(x+.5,y-.5),
       e.gridPoint(x+.5,y+.5),e.gridPoint(x-.5,y+.5)];
@@ -839,6 +853,7 @@ const TerritosWorld = (() => {
         if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,planning)){
           for(const p of attackCells(aim,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
         }
+        if(!planning&&current===state&&typeof RelockGuide!=='undefined')RelockGuide.paint(g,e,selection,skill.id);
       }else if(planning&&selection.mode==='move'){
         const {routes}=moveHighlights(selection);
         for(const path of routes.values())if(path.length){
@@ -911,6 +926,9 @@ const TerritosWorld = (() => {
           if(outcome.result==='graze')aim=outcome.target;
           if(outcome.result==='blocked'||outcome.result==='evade')continue;
         }else if(!lineOfSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
+        if(typeof BattleRead!=='undefined'&&BattleRead.waiting(u)){
+          predictionBrackets(g,e,aim);continue;
+        }
         const p=e.gridPoint(aim.x,aim.y),r=6*s;
         g.beginPath();g.ellipse(p.x,p.y,r,r*.54,0,0,Math.PI*2);
         for(const sign of [-1,1]){

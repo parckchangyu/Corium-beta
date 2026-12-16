@@ -15,7 +15,16 @@ export const hitSpan=event=>profiles[outcome(event?.result)].span;
 export function contactPose(u,time,yaw=0,weight=1,powered=false){
   const e=u.impact;
   if(!Number.isFinite(e?.at))return null;
-  const result=outcome(e.result),age=time-e.at,t=age/hitSpan(e);
+  const result=outcome(e.result),age=time-e.at,duration=hitSpan(e);
+  const reading=result==='predicted'?globalThis.CoriumThree?.firstRead?.(u,e.at):undefined;
+  let reactionAge=age;
+  if(reading===true){
+    // Catch the extension peak for 50 ms, then rejoin the normal recovery.
+    if(age<.035)reactionAge=age*(.055/.035);
+    else if(age<.085)reactionAge=.055;
+    else reactionAge=.055+(age-.085)*(duration-.055)/(duration-.085);
+  }
+  const t=reactionAge/duration;
   if(!(t>=0&&t<1))return null;
   const a=(e.sx??u.x??0)-(e.x??u.x??0),b=(e.sy??u.y??0)-(e.y??u.y??0);
   const mag=Math.hypot(a,b),cs=Math.cos(yaw),sn=Math.sin(yaw);
@@ -27,7 +36,7 @@ export function contactPose(u,time,yaw=0,weight=1,powered=false){
   const beat=(a,b,c)=>smooth((t-a)/(b-a))*(1-smooth((t-b)/(c-b)));
   const kick=beat(-.115,[.069,.11,.043,.09][take],[.45,.38,.42,.5][take]);
   const catchUp=beat(.07,[.38,.45,.32,.411][take],.88),settle=beat(.39,.69,1);
-  const mass=1/Math.sqrt(weight);
+  const mass=(reading===false?.61:1)/Math.sqrt(weight);
   let pitch,turn,roll,bend,sweep,nod,stop,push,slip=0;
   switch(result){
   case 'intercept':{
@@ -206,6 +215,15 @@ export function drawImpacts(state,time,paint,put,actors){
         p.x+=dx*d+dz*side*size;p.z+=dz*d-dx*side*size;p.y+=up*size;
         return p;
       };
+      if(key==='predicted'&&globalThis.CoriumThree?.firstRead?.(unit,event.at)===false){
+        // Subsequent hits keep a pink receipt and a small amber chip.
+        const f=1-age/.16;
+        if(f>0){
+          put(style.light,at(0,0),[.24*size,.145*size,.76*f]);
+          if(particles&&!reduced)put('giltChip',at(.16*(1-f),.12*(1-f)),.046*f*size,angle,4*f);
+        }
+        continue;
+      }
       if(!reduced&&particles)debris(unit,state,key,age,take,at,angle,size,put);
       if(t>=1)continue;
       const shade=style.tint,f=1-t,ease=1-f**3,flash=f*f;

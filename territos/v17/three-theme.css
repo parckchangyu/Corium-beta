@@ -118,3 +118,33 @@
   #hud .score[data-finish=cargo]:not([data-still]) .oreRead{animation:coriumFreight 1.38s ease-in-out infinite}
   #hud .score[data-hull-tier="3"]:not([data-still]) .hullRead span{animation:coriumBeacon 1.56s ease-in-out infinite}
 }
+
+/* A steady ring leaves critical HP borders, incoming damage and cue icons
+   visible. The count occupies only the existing status row beside the image. */
+#app #left .slotWrap>button[data-slot][data-relock]{
+  box-shadow:0 0 0 1.6px #91ffda,0 0 7px #4ee7b98c
+}
+#app #left .slotWrap>button.active[data-relock]{outline-offset:2px}
+#app #left .slotDetails .slotEffects[data-relock]{grid-auto-columns:max-content}
+#app #left .slotEffects[data-relock]::after{
+  content:attr(data-relock);pointer-events:none;align-self:center;
+  color:#a2ffda;background:#0a3031ed;border-radius:3px;
+  padding:0 4px;font:750 clamp(9px,2.7dvh,12px)/1.25 system-ui;
+  white-space:nowrap;letter-spacing:-.035em;font-variant-numeric:tabular-nums
+}
+#app #modal.eliteDock .commandActions button[data-skills][data-relock]{
+  color:#a2ffda;box-shadow:inset 0 0 0 1.5px #91ffda;background-color:#15433f
+}
+
+/* One emphatic portrait beat. Other receipts retain the original cadence. */
+#app #left .slotReadout .relock{color:#9ef7d4}
+#app #left .slotReadout .evade{color:#d1e1ed}
+#app #left .slotReadout .predicted{color:#ff87cf}
+@keyframes coriumReadOpen{
+  0%{color:#fff5c5;transform:scale(1.14)}
+  32%{color:#ffaad7;text-shadow:0 0 5px #fa589d,0 1px 3px #041721}
+  100%{color:#ff87cf;transform:scale(1)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #app #left .slotReadout .predicted[data-opening]{transform-origin:left center;animation:coriumReadOpen .31s ease-out}
+}

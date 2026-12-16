@@ -147,7 +147,10 @@ const FieldSound = (() => {
     'receive/intercept':['tag',1.27,.29,'hit',1.45,.21,.035],
     'receive/graze':['slash',1.31,.4,'haul',1.22,.23,.04],
     'receive/hit':['hit',1,.63,'haul',1.13,.29,.048],
-    'receive/predicted':['hit',.72,.8,'fall',.78,.59,.085]
+    'receive/predicted':['hit',1,.63,'haul',1.13,.29,.048],
+    'read/arm':['tag',.91,.25,'close',1.19,.18,.057],
+    'read/impact':['hit',.72,.83,'fall',.79,.59,.064],
+    'read/relock':['close',1.14,.25,'tag',1.1,.32,.046]
   };
   for(const faction of ['union','black_comet','astra','monarch']){
     performances['finish/'+faction]=['hit',.8,.58,'fall',.9,.27,.063];
@@ -229,7 +232,10 @@ const FieldSound = (() => {
     'receive/intercept':['plate',1.09,.28,'cloth',1.15,.16,.045],
     'receive/graze':['cut',1.18,.35,'plate',1.11,.15,.039],
     'receive/hit':['body',1,.57,'plate',.94,.23,.041],
-    'receive/predicted':['body',.82,.81,'rock',.88,.53,.064],
+    'receive/predicted':['body',1,.57,'plate',.94,.23,.041],
+    'read/arm':['latch',1.16,.41,'plate',1.23,.22,.057],
+    'read/impact':['body',.75,.94,'rock',1.08,.61,.064],
+    'read/relock':['plate',1.12,.26,'latch',1.42,.43,.046],
     shot:['crack',.89,.44],rifle:['crack',1.14,.25],slash:['cut',.99,.42],
     blast:['blast',1.10,.59],shield:['plate',.93,.46],impact:['body',.87,.47],
     hit:['body',1,.45],fall:['rock',.90,.42],contact:['body',1.12,.32],
@@ -318,7 +324,7 @@ const FieldSound = (() => {
     if(kind.startsWith('cin/S')&&!/\/(?:contact|heal|end)$/.test(kind))return 4;
     if(important.has(kind)||['passive/sacrifice','passive/aid'].includes(kind)||kind.startsWith('cin/')&&!/\/(?:contact|heal|end)$/.test(kind))return 3;
     if(kind.startsWith('cin/'))return 2;
-    if(kind==='receive/predicted')return 3;
+    if(kind.startsWith('read/'))return kind==='read/impact'?4:3;
     if(kind.startsWith('receive/'))return 2;
     if(background.has(kind)||kind.startsWith('guard/'))return 0;
     return battle?1:2;
@@ -417,6 +423,7 @@ const FieldSound = (() => {
   }
   function layerCount(){return [...active].reduce((sum,v)=>sum+v.layers.size,0)}
   function duckFor(kind,rank){
+    if(kind==='read/impact')return volume()>0?[.72,205]:null;
     if(kind.startsWith('ultimate/'))return [.30,900];
     if(rank>=4&&kind.startsWith('cin/'))return [kind.endsWith('/cast')?.62:.40,kind.endsWith('/cast')?300:750];
     if(['win','lossResult','drawResult','sinking'].includes(kind))return [.42,780];
@@ -623,7 +630,7 @@ const FieldSound = (() => {
     if(globalThis.Howler?.ctx?.state==='interrupted')return false;
     // Give two distant fights a lane each. Central or unpositioned cues
     // occupy both lanes. Keep each cue's own gap, priority and layer budget.
-    const keys=kind.startsWith('receive/')||kind.startsWith('weapon/')||kind.startsWith('guard/')
+    const keys=kind==='read/impact'||kind==='read/relock'||kind.startsWith('receive/')||kind.startsWith('weapon/')||kind.startsWith('guard/')
       ?sp.pan<=-.16?[kind+'/L']:sp.pan>=.16?[kind+'/R']:[kind+'/L',kind+'/R']
       :[kind];
     // One continuous runner may exceed the crowd cadence. Coalesce duplicate
@@ -662,7 +669,10 @@ const FieldSound = (() => {
       for(const v of active)if(v.rank<=rank&&(!victim||v.rank<victim.rank))victim=v;
       if(!victim||rank===0){dropped++;return false}victim.stop();stolen++;
     }
-    for(const key of keys)last.set(key,at);
+    for(const key of keys){
+      last.set(key,at);
+      if(kind==='read/impact')last.set(key.replace('read/impact','receive/predicted'),at);
+    }
     if(kind==='step')lastStep=walking?{deployment:actor.deployment,at:actor.stepAt}:null;
     lastSpatial={kind,...sp};
     const voice={battle,work,kind,rank,sp,layers:new Set(),timers:new Set(),pending:0,stop(){
@@ -715,7 +725,8 @@ const FieldSound = (() => {
       voice.timers.add(timer);
     };
     schedule('tail',tail?{howl:source,sprite:field?fieldSprite(tail[0]):sampleName(tail[0],kind,false),speed:tail[1],level:tail[2],delay:tail[3]*1000}:null);
-    schedule('accent',null);
+    schedule('accent',field&&kind==='read/impact'
+      ?{howl:source,sprite:fieldSprite('latch'),speed:1.04,level:.23,delay:12}:null);
     if(override)layer(override.howl,override.sprite,override.speed,override.level,true);
     else if(field)layer(source,clip,field[1],field[2]);
     else layer(source,clip,source===bank?(mix?.[1]||1):1,source===bank?(mix?.[2]??.85):.7);
