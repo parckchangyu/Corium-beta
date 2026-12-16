@@ -1,0 +1,16 @@
+/* Score and cargo carry the warning. No extra map labels or input overlays. */
+#hud .score[data-finish] .oreRead b{color:#ffdf88;text-shadow:0 1px 3px #08131c,0 0 8px #e9aa586b}
+#hud .score[data-finish=cargo] .oreRead b,#hud .score[data-finish=won] .oreRead b{color:#ffefb2}
+#hud .score[data-finish=cargo] .resourceGem,#hud .score[data-finish=won] .resourceGem{filter:drop-shadow(0 0 3px #ffe99b)}
+#hud .score[data-hull-tier="1"] .hullRead{color:#efd197}
+#hud .score:is([data-hull-tier="2"],[data-hull-tier="3"],[data-hull-tier="4"]) .hullRead{color:#ffab86}
+#hud .score[data-hull-tier="3"] .hullRead{color:#ff967e;text-shadow:0 0 5px #dd4425b0}
+#hud .score[data-hull-tier] .hullRead i{background:linear-gradient(to right,currentColor var(--hp),#463a41 var(--hp))}
+#hud .score[data-hull-tier="3"] .hullRead i{box-shadow:0 0 4px #fa6d5788}
+@keyframes coriumFreight{0%,100%{filter:brightness(1)}49%{filter:brightness(1.24) drop-shadow(0 0 3px #ffcf765c)}}
+@keyframes coriumBeacon{0%,100%{text-shadow:0 0 1px #4f1818}45%{text-shadow:0 0 6px #fb542a;color:#ffe0be}}
+@media(prefers-reduced-motion:no-preference){
+  #hud .score[data-finish=near]:not([data-still]) .oreRead{animation:coriumFreight 2.4s ease-in-out infinite}
+  #hud .score[data-finish=cargo]:not([data-still]) .oreRead{animation:coriumFreight 1.38s ease-in-out infinite}
+  #hud .score[data-hull-tier="3"]:not([data-still]) .hullRead span{animation:coriumBeacon 1.56s ease-in-out infinite}
+}
