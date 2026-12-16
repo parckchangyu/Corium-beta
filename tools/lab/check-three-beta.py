@@ -323,6 +323,9 @@ try:
     page.evaluate("()=>showCarrier()")
     assert page.locator('.mineRoutes button').evaluate_all(
       r"""bs=>bs.length===3&&bs.every((b,i)=>b.firstElementChild.textContent===String(i+1)&&/^\d+기$/.test(b.lastElementChild.textContent)&&b.children.length===2)""")
+    hint=page.locator('.mineRoutes #mineRouteHint')
+    assert hint.is_visible() and hint.text_content()=='경로 변경 시 채굴 재시작'
+    assert page.locator('.mineRoutes button[aria-describedby="mineRouteHint"]').count()==3
     assert page.locator('.carrierDock .berthTip').count()==0
     page.screenshot(path=out/"carrier-orders.png")
     page.evaluate("()=>hidePanels()")

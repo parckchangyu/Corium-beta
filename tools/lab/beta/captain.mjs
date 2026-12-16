@@ -97,8 +97,9 @@ function descriptionLines(value){
   await patch('v17/tactics.js',()=>{
     // Keep capacity, yield and congestion in the accessible name and the manual.
     span('  const routeButtons=routes.map(', "    ['전투','채굴','수용량'].map((name,i)=>`<button data-up",`  const routeButtons=routes.map((v,i)=>
-    \`<button data-mine="\${i}" aria-pressed="\${v}"><b>\${i+1}</b><small data-assigned></small></button>\`).join('');
-  const tools=ops?recruit+'<div class="mineRoutes">'+routeButtons+'</div><button data-hand>손패</button>':
+    \`<button data-mine="\${i}" aria-pressed="\${v}" aria-describedby="mineRouteHint"><b>\${i+1}</b><small data-assigned></small></button>\`).join('');
+  const routeHint='<small id="mineRouteHint">경로 변경 시 채굴 재시작</small>';
+  const tools=ops?recruit+'<div class="mineRoutes">'+routeButtons+routeHint+'</div><button data-hand>손패</button>':
 `);
     span("  modal.querySelector('.commandName').insertAdjacentHTML('beforeend','<small data-crew>",
       "  for(const button of modal.querySelectorAll('[data-carrier-page]'))",

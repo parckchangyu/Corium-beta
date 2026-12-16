@@ -117,5 +117,8 @@ img:is([src*="/portraits/"],[src*="/tokens/"],[src*="/carriers/"],[src*="/figure
 }
 #app .carrierDock .mineRoutes [data-mine] small{font:550 11px/1.2 system-ui;color:inherit}
 #app .carrierDock .mineRoutes [aria-pressed=true]{color:var(--lime);box-shadow:inset 0 -2px currentColor}
+#app .carrierDock #mineRouteHint{
+  grid-column:1/-1;text-align:center;color:#ffe29e;font:550 clamp(10px,1.28vw,12px)/1.25 system-ui
+}
 #app .carrierDock .commandName{max-width:none}
 #app .carrierDock [data-crew]{font-size:clamp(9px,1.25vw,11px)}
