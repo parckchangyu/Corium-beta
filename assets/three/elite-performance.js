@@ -346,6 +346,18 @@ export function finishMotion(id,plan,motion,t,now){
        body(16*push+19*land,-14*push+11*land,14*push-10*land,.84);
        legs(17*push+26*land,11*push-6*land,6*land,1);
        shift(.018*land,-.024*push+.036*land);
+       // Look past the carrying shoulder, then catch its weight. Keep the
+       // existing slip's legs and grips, and free the gaze for a new lock.
+       const heavy=d.family==='shield'||d.family==='heavy'||d.family==='hammer';
+       const check=beat(0,.11,.36),catchLoad=beat(.29,heavy?.59:.50,.86);
+       const settle=beat(.53,heavy?.77:.70,.98);
+       // A low, long fitting needs clearance on the catch. Lift the
+       // shoulder instead of digging the far end into the terrain.
+       const long=d.family==='rifle'||d.family==='pole'||d.family==='staff';
+       const dip=long?-2.6*catchLoad+settle:6*catchLoad-3*settle;
+       const bank=hand*((heavy?2:long?3:7)*check-(long?1:heavy?2:4)*catchLoad);
+       add('chest',dip,-(long?1.6:4)*hand*check,bank);
+       add('head',-4*check-.73*dip,(heavy?9:13)*hand*check,-.84*bank);
      }else{
        const [push,brake,yaw,weight]=({C01:[14,9,15,14],C03:[17,13,-9,15],C04:[17,9,-13,12],
          C05:[-10,8,14,9],C07:[-7,9,-6,11],C08:[-13,15,7,17]})[key];

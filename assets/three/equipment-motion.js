@@ -1,8 +1,8 @@
-import {fitting} from './armament.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {missedBeat} from './battle-life.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {characterFor} from './elite-character.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {captainSignal,companyPose} from './field-company.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {hitSpan} from './impact-art.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {fitting} from './armament.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {missedBeat} from './battle-life.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {characterFor} from './elite-character.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {captainSignal,companyPose} from './field-company.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {hitSpan} from './impact-art.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const beat=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
@@ -24,7 +24,11 @@ const loads={
 // leaving the support foot, fused arms and all grip targets alone.
 export function turnWeight(id,u,p,now,battle,add){
  if(!visible(u,now)||battle?.winner!=null||p.field===false||!Number.isFinite(now))return;
- const preview=battle?.phase==='command'&&u.side===0&&!p.moving&&p.lookAhead;
+ // Automatic pivots are public on either side. A preview with no visible
+ // observation is still local to the player who placed the order.
+ const preview=!p.moving&&p.lookAhead&&
+   (battle?.phase==='command'&&u.side===0||p.watch?.turning&&
+    (battle?.phase==='command'||battle?.phase==='action'));
  if(!preview&&!(battle?.phase==='action'&&p.moving&&!(u.stepAt>now)))return;
  const {family,hand}=fitting(id,0);
  const [drag,dip,bank,span]=loads[family];

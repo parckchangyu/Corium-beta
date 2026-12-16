@@ -125,6 +125,7 @@ const SeasonActives=(()=>{
     if(old&&active(old)&&old.strength>strength)return;
     effects[s.effect]={id:s.id,strength,...(s.durationUnit==='turn'?{expiresRound:state.round+s.duration}:{until:state.elapsed+s.duration})};
     if(typeof SignatureFX!=='undefined')SignatureFX.applied(effects[s.effect]);
+    globalThis.CoriumThree?.recordStatusStart?.(effects[s.effect],state.elapsed);
   }
   function active(effect,scene=state,time=scene.elapsed){
     return effect.expiresRound!=null?scene.round<effect.expiresRound:effect.until>time;
@@ -153,7 +154,7 @@ const SeasonActives=(()=>{
       case 'burst':pulse({source:u,s,x:t.x,y:t.y},hits);break;
       case 'heal':heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s);break;
       case 'cover':for(const v of friends)status(v,{...s,source:u});break;
-      case 'push':case 'pull':relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
+      case 'push':case 'pull':cue.displaced=t.id?t.deployment:null;relocate(t,shiftCell(u,t,s.effect==='pull'));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evade':evade(u,t,cue);row(s).moves++;break;
 
@@ -201,7 +202,7 @@ const SeasonActives=(()=>{
     const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
     if(mark){hit.damage*=1+mark.strength;hit.potential*=1+mark.strength}
     if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n;if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,cover.id,hit.target,hit.source,n)}
-    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){vfx('shield',hit.target.x,hit.target.y,hit.target.side);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n);else audio('absorb',hit.target)}}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){if(shield.strength===0)globalThis.CoriumThree?.recordShieldBreak?.(hit.target,shield,state.elapsed,hit.source);vfx('shield',hit.target.x,hit.target.y,hit.target.side);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n);else audio('absorb',hit.target)}}
   }
   function confirmed(hit,actual){
     const mark=current(hit.target,'mark');if(mark&&typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,mark.id,hit.target,hit.source,actual);

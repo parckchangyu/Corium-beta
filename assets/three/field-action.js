@@ -1,7 +1,7 @@
 // The native art uses separate arm and leg groups. Combine the 15-joint
 // choreography on their pivots without changing the simulation or root cell.
-import {selectEliteMotion} from './elite-motion-events.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {planMotion,motionMemory} from './union-action-polish.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {selectEliteMotion} from './elite-motion-events.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {planMotion,motionMemory} from './union-action-polish.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 const duration={idle:2.6,walk:.48,attack:.42,critical:.58,guard:.54,hit:.27,dodge:.32,heal:.64,death:.98,deploy:.62,retreat:.58,cast:.40,skill:.62};
 const rad=Math.PI/180;
 export function prepareFieldPose(row){

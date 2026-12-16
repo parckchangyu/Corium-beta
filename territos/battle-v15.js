@@ -230,7 +230,7 @@ function spawnTrooper(side,foreman=false){
   const lanes=new Set(living.map(t=>t.lane));
   let lane=0;while(lanes.has(lane))lane++;
   const maxhp=35+state.upgrades[side][0]*state.economy.trooperCombat.hpPerLevel;
-  state.troops.push({side,serial,foreman,...tile,ix:tile.x,iy:tile.y,lane,variant:(serial+1)%7,hp:maxhp,maxhp,
+  state.troops.push({side,serial,foreman,...(serial>=3?{crewSpawnAt:state.elapsed}:{}),...tile,ix:tile.x,iy:tile.y,lane,variant:(serial+1)%7,hp:maxhp,maxhp,
     carry:0,progress:0,mode:'to',mine:null,move:0,hit:0});
   distributeTroopers(side);
   return true;
@@ -1405,6 +1405,7 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
 
         t.cargoOrigin=null;
         state.deposits[t.side]+=t.carry;state.corium[t.side]+=t.carry;t.unloadedAt=state.elapsed;
+        if(state.corium[t.side]>=CFG.goal&&state.corium[t.side]-t.carry<CFG.goal)t.goalAt=state.elapsed;
   if(state.tacticalStats){state.tacticalStats.sides[t.side].arrivals++;}
 
         const recovered=Math.min(t.maxhp-t.hp,t.maxhp*state.economy.deliveryHealPercent/100);
@@ -1470,6 +1471,7 @@ function animateStrike(source,target,counter=false,aim=null,result=null,spread=f
       take:gap===0?prev.take??0:gap>0?(prev.take??0)+1:0,
       beat:beat??0,interval:gap===0?prev.interval:gap>0?gap:null};
   }
+  if(source.id)globalThis.CoriumThree?.recordCombatBeat?.(source,now,'strike');
   target.impact={at:now,sx:a.x,sy:a.y};
   if(shots.length>=96)shots.shift();
   shots.push({eliteId:source.id,rng:source.rng,take:source.strike?.take,deployment:source.deployment,x:a.x,y:a.y,tx:b.x,ty:b.y,side:source.side,faction:factionOf(source),
@@ -1539,6 +1541,7 @@ function settleHits(hits){
     for(const hit of group){
       const actual=damage>0?lost*hit.damage/damage:0;
       const presentation=BattleRead.receipt(hit,actual);
+      if(state.phase==='action'&&!globalThis.CORIUM_SKILL_PREVIEW)globalThis.CoriumThree?.recordVolley?.(hit,actual,presentation,BattleRead.get(hit.source),state.elapsed);
       if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual,presentation);
       if(hit.source.id&&hit.source.side!==target.side)hit.source.damageDealt=(hit.source.damageDealt||0)+actual;
       if(hit.protecting){
@@ -1573,6 +1576,7 @@ function settleHits(hits){
       if(lost>0&&!hit.steelwing){RolePassives.confirmed(hit,actual);SeasonActives.confirmed(hit,actual)}
     }
     if(directLoss>0){
+      if(target.id)globalThis.CoriumThree?.recordCombatBeat?.(target,state.elapsed,'impact');
       const receipt=damageReceipt(target);
       // Mixed or redirected damage must not label the entire number as a critical.
       const critical=target.id&&state.economy.tactics.predicted>1&&

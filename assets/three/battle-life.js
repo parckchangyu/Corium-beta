@@ -385,5 +385,9 @@ export function shadeCloth(shader,drift){
   `);
 }
 
-export {commandTurn} from './field-direction.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-export {retreatStep} from './walk-cycle.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+export {forcedFrame} from './forced-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+export {recordStatusStart,recordShieldBreak} from './status-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+export {recordVolley} from './volley-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+export {recordCombatBeat} from './combat-rest.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+export {commandTurn,fieldPivot,fieldPositions,faceNearest} from './field-direction.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+export {retreatStep} from './walk-cycle.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';

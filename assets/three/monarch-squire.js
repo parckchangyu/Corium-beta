@@ -1,8 +1,8 @@
-import {transferBeat,resetBeat,heavyLoad} from './crew-motion.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {transferBeat,resetBeat,heavyLoad} from './crew-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 // T-monarch / 시종. Local +Z is the prow. The hull, engine nacelles, sensor,
 // clamps and ore have independent pivots. Small engraved panels share a draw.
-import {contactPose} from './impact-art.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {restCycle,crewReaction,mineBeat} from './crew-motion.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {contactPose} from './impact-art.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {restCycle,crewReaction,mineBeat} from './crew-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 const pi=Math.PI,sin=Math.sin,cos=Math.cos;
 const steel=0x8795aa,silver=0xcdced1,white=0xede9dc,ink=0x162033,
   navy=0x304668,edge=0x596a7d,brass=0x96602f,gold=0xdaad5f,sun=0xffe3a2;
@@ -180,6 +180,7 @@ export function makeSquire(T,row,side){
 
 export function poseSquire(row,u,p,time,reduced,exit){
   const {body,cargo,squire:s}=row,info=row.g.userData.unitArt;
+  info.awareness=info.crewBeat=null;
   const reacting=crewReaction(u,time,reduced),loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!exit;
   const mining=!exit&&!reacting&&u.mode==='mining',flying=!exit&&!mining&&!!p?.moving;
   const motion=exit?.name||reacting?.name||(mining?'mine':loaded?'haul':flying?'walk':'idle');

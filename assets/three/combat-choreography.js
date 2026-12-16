@@ -94,6 +94,64 @@ export function skillTake(memory,motion){
  return index;
 }
 
+// Caster accents in local degrees. Columns are the preparation peak, the
+// release peak, the catch, then trunk pitch/turn/bank and the gaze target.
+// C09 has no cast. Its landing is sampled with the slip step in finishMotion.
+const accents={
+ C01:[.64,.16,.50, 11,  7,-3,  6, 0], // wind back, drive down, lift the chin
+ C03:[.47,.12,.44, -8,  5,-6, -4, 4], // stay low through launch, rise to brake
+ C04:[.56,.21,.47,  6,-11, 4,  3, 5],
+ C05:[.46,.36,.67, -8,  6, 3,  5, 0],
+ C07:[.59,.26,.64, -7, -4,-2, -4, 8],
+ C08:[.66,.15,.46,-10,  5, 4, -9, 0],
+ // Union checks the marked line, flank, sky and returning ally.
+ FU01:[.32,.14,.60,  5, -9, 3,  2, 8],
+ FU02:[.40,.24,.69,  7,  5, 4,  3,15],
+ SU01:[.51,.16,.54,  9,  8, 2,-15,-3],
+ SU02:[.42,.30,.71, -5,-14, 4,  4,12],
+ // The winch catches the returned load. The throw carries past the hand.
+ FB01:[.64,.42,.69,-12, -9, 5,  5, 4],
+ FB02:[.59,.19,.53,  8, 12,-7, -7, 6],
+ SB01:[.62,.12,.40,-11,  5, 7, -6, 0],
+ SB02:[.49,.28,.65,  7, -6, 4, 14,-7],
+ // Astra follows the rising or crossing gesture back to centre.
+ FA01:[.54,.38,.72, -5, -9, 5,  9, 8],
+ FA02:[.68,.30,.65,-11,  3,-2,-11, 0],
+ SA01:[.45,.44,.74, -9,  7, 3,  5,-5],
+ SA02:[.56,.32,.64, -3, 14, 6,  0,13],
+ // Monarch settles the chassis, then locks the optics.
+ FM01:[.63,.17,.51, 10, -5, 2, 10, 3],
+ FM02:[.50,.12,.47, -6, -9,-4, -3, 6],
+ SM01:[.38,.24,.68,  6, 10, 2,  7,10],
+ SM02:[.69,.14,.42, 12,  2, 0,  8, 0]
+};
+const timing=[0,.045,-.035,.075];
+function accentSkill(d,c,index,chest,head){
+ const {key,casting,t,hand,family}=d;
+ const score=accents[key];
+ if(!score)return;
+ const [gather,release,catchAt,pitch,turn,roll,look,scan]=score;
+ const heavy=family==='heavy'||family==='hammer'||family==='shield';
+ const extended=family==='bow'||family==='rifle'||family==='staff'||family==='pole';
+ const lag=timing[index]+(heavy?.034:extended?.016:0)+.04*(c.weight-1);
+ const peak=(casting?gather:release)+lag*.6;
+ const stop=casting?1:catchAt+lag;
+ // Keep the exact cast seam and release frame. Only the head leads during
+ // preparation. The torso catches the load before the look settles.
+ const lead=ease(t/(peak*.66))*(1-ease((t-peak)/(stop-peak)));
+ const swing=ease(t/peak)*(1-ease((t-peak)/(stop-peak)));
+ const rebound=casting?0:ease((t-peak)/(stop-peak))*(1-ease((t-stop)/(.98-stop)));
+ const weight=(d.brace?.55:1)/Math.sqrt(c.weight);
+ const reboundScale=key[1]==='B'?.71:key[1]==='A'?.32:.48;
+ const travel=weight*(casting?-.79*swing:swing-reboundScale*rebound);
+ const bend=pitch*travel,twist=hand*turn*travel*(extended?.70:1),bank=hand*roll*travel*(heavy?.62:1);
+ chest[0]+=bend;chest[1]+=twist;chest[2]+=bank;
+ const focus=weight*(casting?lead:(key[1]==='M'?.6*rebound:.33*lead-.46*rebound));
+ head[0]+=look*focus-.72*bend;
+ head[1]+=hand*scan*focus-.78*twist;
+ head[2]-=.67*bank;
+}
+
 // Keep the authored action, stance and exact contact. Vary the shoulder
 // lead, height and settling beat. Guard and hit responses still own the feet.
 export function phraseSkill(plan,index,c){
@@ -113,6 +171,7 @@ export function phraseSkill(plan,index,c){
  const {chest,head}=plan.offsets;
  chest[0]+=pitch;chest[1]+=twist;chest[2]+=tilt;
  head[0]-=.58*pitch;head[1]-=.69*twist;head[2]-=.42*tilt;
+ accentSkill(d,c,index,chest,head);
  // Change the free hand's opening only on the protective gestures.
  // The fitted solve owns both hands for welded equipment.
  if(protecting&&c.arms.some(Boolean)){

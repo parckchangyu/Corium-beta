@@ -1,15 +1,15 @@
-import {stridePose} from './walk-cycle.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {collapse,outcomePose} from './final-pose.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {stridePose} from './walk-cycle.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {habit,idleGesture,personalHabit,idleTransition} from './battle-life.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {collapse,outcomePose} from './final-pose.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 // The match owns the path and the hit frames. The rig may only move inside
 // its own footprint. All accents are sampled, never integrated per frame.
-import {characterFor,characterPose} from './elite-character.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {captainSignal,readiness,companyPose,maintenance} from './field-company.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {fieldAlert} from './field-alert.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {fieldStrain} from './field-strain.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {fieldCulture} from './field-culture.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {turnWeight,duelBeat,nearStride} from './equipment-motion.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {fitting,joinedArms} from './armament.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {characterFor,characterPose} from './elite-character.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {captainSignal,readiness,companyPose,maintenance} from './field-company.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {fieldAlert} from './field-alert.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {fieldStrain} from './field-strain.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {fieldCulture} from './field-culture.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {turnWeight,duelBeat,nearStride} from './equipment-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {fitting,joinedArms} from './armament.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 const {sin,cos,abs}=Math;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>limit(x)**2*(3-2*limit(x));
@@ -32,7 +32,8 @@ function attention(u,p,battle,now,angle,guard){
  let pressure=0,yaw=0,total=0;
  for(const other of battle?.captains||[]){
    if(other.side===u.side||!other.live||other.hidden||other.curhp<=0)continue;
-   const at=other.stepAt!=null&&typeof CombatArt!=='undefined'?CombatArt.position(other,now):other;
+   const at=p.nearby?p.nearby.get(other):other.stepAt!=null&&typeof CombatArt!=='undefined'?CombatArt.position(other,now):other;
+   if(!at)continue;
    const dx=at.x-(p.x??u.x),dz=at.y-(p.y??u.y),r=Math.hypot(dx,dz);
    if(!(r>.02&&r<radius))continue;
    const a=Math.atan2(dx,dz)-angle,turn=Math.atan2(sin(a),cos(a));
@@ -151,6 +152,12 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  const cue=captainSignal(u,battle,now);
  const temperament=characterFor(id)?.temper;
  plan.temperament=temperament;
+ const watching=p.field&&p.watch&&!options.showcase&&!options.terminal&&!cue&&
+   (name==='idle'||name==='guard')&&plan.phase!=='windup';
+ if(watching)plan.watch=p.watch;
+ if(p.turnStep&&p.field&&!options.showcase&&!options.terminal&&!cue&&
+    (plan.phase==='idle'||plan.phase==='guard')&&Math.abs(p.turnStep.turn)>.45&&
+    p.turnStep.progress>0&&p.turnStep.progress<1)plan.turnStep=p.turnStep;
  if(p.lookAhead&&(name==='idle'||name==='guard')){
    const lead=p.lookAhead;
    if(!options.showcase&&!options.terminal&&!cue)plan.turnWeight=turnWeight(id,u,p,now,battle,add);
@@ -240,7 +247,7 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
  // Keep one primary beat per idle rig. Faction variants borrow the same
  // interval as the gesture they replace. Duel accents keep the public gaze.
  let gesture;
- if(idle&&!order&&!options.showcase){
+ if(idle&&!order&&!options.showcase&&!p.watch?.turning){
    const action=companyPose(u,battle,now,angle,temperament,add,joined,s,p.companyFrame);
    if(action)plan.company=action;
    if(battle?.phase==='command'){
@@ -251,12 +258,18 @@ export function lifeMotion(id,plan,u,p,now,battle,t,memory,options){
      }
    }
  }
- const free=p.field&&!options.showcase&&!plan.company&&!order&&!p.lookAhead&&!gesture&&!p.moving&&!p.miss;
+ const free=p.field&&!options.showcase&&!plan.company&&!order&&!p.lookAhead&&!p.watch?.turning&&!gesture&&!p.moving&&!p.miss;
  if(free&&battle?.phase==='action'&&(idle||guard&&plan.phase==='guard')){
    const duel=duelBeat(id,u,p,now,battle,add);
    if(duel)plan.duel=duel;
  }
  const gaze=(guard||idle&&!plan.company&&battle?.phase==='action')&&attention(u,p,battle,now,angle,guard);
+ if(watching&&!gesture&&!plan.company&&!plan.duel&&p.watch.gaze){
+   // Reserve the yaw for the nearest visible unit, keeping the existing
+   // readiness crouch without double-counting its weighted group bearing.
+   add('head',0,p.watch.gaze);
+   if(gaze)gaze.side=0;
+ }
  if(free&&idle&&!plan.duel){
    const alert=fieldAlert(id,u,p,now,battle,add,!!gaze);
    if(alert)plan.alert=alert;

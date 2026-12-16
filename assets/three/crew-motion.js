@@ -1,4 +1,4 @@
-import {contactPose,hitSpan} from './impact-art.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {contactPose,hitSpan} from './impact-art.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 // Season one Tripo crews. The backpack is part of the source mesh.
 // Their worker simulation, board position and cargo count stay authoritative.
 const crewIds=['T-union','T-black_comet','T-astra'];
@@ -205,7 +205,7 @@ export function poseCrew(row,u,p,time,reduced,terminal,pose,clock){
    for(let i=base.length-5;i>=0;i-=5)base[i].set(base[i+1],base[i+2],base[i+3],base[i+4]);
    base.length=0;
  }
- row.g.userData.unitArt.awareness=null;
+ row.g.userData.unitArt.awareness=row.g.userData.unitArt.crewBeat=null;
  const profile=profiles[row.art.u.id],{tempo,lean,height,depth}=profile;
  const loaded=!!u.carry,heavy=heavyLoad(u.carry)&&!terminal,working=u.mode==='mining',phase=time+(u.serial||0)*.127;
  const reaction=crewReaction(u,time,reduced);
@@ -454,6 +454,14 @@ export function crewTraffic(units,time){
 // worker per side can acknowledge an escort or duck at an actual allied hit.
 // Never use an elite's facing, aim, orders, paths or other planning state.
 const easeCrew=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function crewJoints(row){
+ const joints=crewBones(row.external),base=row.external.crewBase??=[];
+ return (name,x,y=0,z=0)=>{
+   const r=joints.get(name)?.rotation;
+   if(!r)return;
+   saveTransform(base,r);r.set(r.x+x,r.y+y,r.z+z);
+ };
+}
 function acknowledge(row,look,nod,duck,turn){
  const {squire,body,cargo}=row;
  row.g.userData.unitArt.awareness=duck?'duck':'escort';
@@ -467,12 +475,7 @@ function acknowledge(row,look,nod,duck,turn){
    for(let j=0;j<2;j++)squire.wings[j].rotation.z+=(j?1:-1)*.23*duck+.11*look*turn;
    return;
  }
- const joints=crewBones(row.external),base=row.external.crewBase??=[];
- const add=(name,x,y=0,z=0)=>{
-   const r=joints.get(name)?.rotation;
-   if(!r)return;
-   saveTransform(base,r);r.set(r.x+x,r.y+y,r.z+z);
- };
+ const add=crewJoints(row);
  add('head',.23*duck-.19*look+.23*nod,.54*look*turn,-.07*turn*look);
  add('chest',.26*duck-.045*look,.13*look*turn,.09*turn*duck);
  if(duck){
@@ -490,21 +493,131 @@ function acknowledge(row,look,nod,duck,turn){
    cargo.position.x-=.033*turn*duck;
  }
 }
+
+// Work in the local frame of the assigned berth. The outside carrier can
+// dock along any edge. Neither the camera nor the next mining route matters.
+function dockBearing(row,point){
+ if(!point)return Math.PI;
+ const {position,rotation}=row.g;
+ return Math.atan2(point.x-position.x,point.z-position.z)-rotation.y;
+}
+// Recruits and replacement chiefs step out of the hatch. The tactical
+// root and shadow stay on the berth, and any actual step or hit owns the rig.
+function disembark(row,u,age,ship,low){
+ const {body,squire}=row,info=row.g.userData.unitArt;
+ const lead=(u.serial+u.side)%2?1:-1,chief=!!u.foreman;
+ const astra=info.id==='T-astra',comet=info.id==='T-black_comet';
+ const t=age/((chief?.55:.61)+(astra?.064:comet?-.035:0)+.012*(u.serial%3));
+ if(!(t>=0&&t<1))return false;
+ const a=dockBearing(row,ship),side=Math.sin(a),back=Math.cos(a);
+ const exit=1-easeCrew(t/(squire?.72:.45));
+ const land=easeCrew((t-.28)/.20)-easeCrew((t-.48)/(astra?.46:.33));
+ const lift=easeCrew((t-.44)/.29)-easeCrew((t-.73)/.27);
+ info.crewBeat=chief?'foreman-return':'step-off';
+ body.position.x+=.56*side*exit;
+ body.position.z+=.56*back*exit;
+ if(squire){
+   const open=1-easeCrew((t-.09)/.48);
+   body.position.y+=.13*land-.17*exit-.032*lift;
+   body.rotation.x+=.21*exit-.12*land;
+   body.rotation.z+=lead*(.18*land-.064*lift);
+   for(let i=0;i<2;i++){
+     const wing=squire.wings[i],sign=i?1:-1;
+     wing.rotation.z+=sign*(.94*open-.18*land);
+     wing.position.x-=sign*.05*open;
+     if(!low)wing.rotation.y+=sign*.37*open;
+   }
+   if(chief)squire.eye.position.x+=.018*lead*lift;
+   return true;
+ }
+ const add=crewJoints(row),brace=land*(comet?.4:astra?.21:.31);
+ const high=1-easeCrew(t/.43);
+ body.position.y+=(astra?.42:comet?.21:.32)*high-.20*brace*brace;
+ add('chest',brace-.085*lift,-.18*side*exit,lead*(comet?.21:.09)*land);
+ add('head',-.52*brace-(chief?.19:.085)*lift,-.36*side*exit,lead*.09*lift);
+ for(const sign of [-1,1]){
+   const limb=sign>0?'left_':'right_',front=sign===lead;
+   const knee=brace+(front?.25*high:.39*(1-easeCrew((t-.22)/.38)));
+   const kick=front?.31*high:-.29*(1-easeCrew((t-.17)/.43));
+   add(limb+'thigh',-knee-kick);
+   add(limb+'shin',2*knee);
+   add(limb+'foot',kick-knee);
+   add(limb+'upper_arm',kick-.27*land-(chief&&sign>0?.44*lift:0),0,
+     sign*(astra?.48:comet?.29:.17)*(high+land));
+   if(!low)add(limb+'forearm',-.36*land-(chief&&sign>0?.63*lift:0));
+ }
+ return true;
+}
+
+// Only the load that crossed the target gets the closing beat. Anchor its
+// witness by final cell and serial, independent of draw order and replay time.
+function bankSalute(battle,time,actors,ships,low){
+ const side=battle.winner,t=Math.min(1.25,time-battle.elapsed);
+ if(battle.phase!=='ended'||battle.endReason!=='ore-goal'||!(t>.39)||!(side===0||side===1))return;
+ const eligible=u=>u.side===side&&u.hp>0&&!u.hidden&&u.live!==false;
+ const last=battle.troops?.find(u=>eligible(u)&&u.goalAt===battle.elapsed&&u.unloadedAt===battle.elapsed&&!u.carry);
+ if(!last)return;
+ const available=u=>{
+   const r=actors.get(u);
+   if(r?.g.visible&&!r.exit&&(r.external?.scene||r.squire)&&
+      ['idle','walk','haul','heal'].includes(r.g.userData.unitArt.motion))return r;
+ };
+ const row=available(last);
+ if(!row)return;
+ const a=dockBearing(row,ships?.[side]?.g?.position);
+ const flank=Math.sin(a);
+ const look=easeCrew((t-.39)/.36),nod=easeCrew((t-.69)/.17)-easeCrew((t-.86)/.23);
+ const wave=easeCrew((t-.78)/.24)-.33*easeCrew((t-1.03)/.21);
+ // Let the bank, heal and empty harness settle before lifting the free arm.
+ if(row.squire){
+   row.body.rotation.x-=.29*look-.21*nod;
+   row.body.rotation.y+=.44*flank*look;
+   for(let i=0;i<2;i++)row.squire.wings[i].rotation.z+=(i?1:-1)*.53*wave;
+ }else{
+   const add=crewJoints(row);
+   add('head',-.39*look+.26*nod,.53*flank*look);
+   add('chest',-.12*look,.18*flank*look);
+   add('left_upper_arm',-.91*wave,0,.45*wave);
+   if(!low)add('left_forearm',-.71*wave);
+ }
+ row.g.userData.unitArt.crewBeat='bank-goal';
+ if(t<=.76)return;
+ let witness,best=4;
+ for(const u of battle.troops){
+   if(u===last||!eligible(u)||u.mode==='mining')continue;
+   const d=(u.x-last.x)**2+(u.y-last.y)**2;
+   if(d<best||d===best&&(!witness||u.serial<witness.serial)){witness=u;best=d}
+ }
+ const peer=witness&&available(witness);
+ if(!peer)return;
+ const face=Math.sin(dockBearing(peer,row.g.position));
+ const answer=easeCrew((t-.76)/.22),dip=easeCrew((t-.91)/.15)-easeCrew((t-1.06)/.19);
+ if(peer.squire){
+   peer.body.rotation.x+=.26*dip-.11*answer;
+   peer.squire.eye.position.x+=.019*answer*face;
+ }else crewJoints(peer)('head',.32*dip-.11*answer,.68*answer*face);
+ peer.g.userData.unitArt.crewBeat='bank-answer';
+}
 // Lock an onlooker to a resolved hit, even if workers cross mid-reaction.
 // Keep only its serial and relative direction, never a rig or battle object.
 const responders=new WeakMap();
-export function crewAwareness(battle,time,actors,reduced=false){
+export function crewAwareness(battle,time,actors,reduced=false,ships,low=false){
  const crews=[[],[]];
  for(const u of battle.troops||[]){
    const row=actors.get(u);
    if(!row)continue;
    const info=row.g.userData.unitArt;
-   info.awareness=null;
+   info.awareness=info.crewBeat=null;
    if(reduced||!(time>=0)||battle.winner!=null||row.exit||u.hidden||u.hp<=0||!row.g.visible||
       !(row.external?.scene||row.squire)||info.transfer||resetBeat(u,time)||
       !['idle','walk','haul'].includes(info.motion))continue;
+   if(u.crewSpawnAt!=null&&time-u.crewSpawnAt<.7&&u.stepAt==null&&!u.carry&&info.motion==='idle'&&
+      !(u.strike?.at>=u.crewSpawnAt||u.impact?.at>=u.crewSpawnAt)&&
+      disembark(row,u,time-u.crewSpawnAt,ships?.[u.side]?.g?.position,low))continue;
    crews[u.side].push(u);
  }
+ if(reduced)return;
+ if(battle.winner!=null)return bankSalute(battle,time,actors,ships,low);
  for(const [side,crew] of crews.entries()){
    if(!crew.length)continue;
    let observer,strength=0,flank=0;

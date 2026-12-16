@@ -1,5 +1,6 @@
-import {hitSpan} from './impact-art.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
-import {afterStrikeStep} from './battle-life.js?rev=df1b8e7380e119ce0606560bdb92d46902efee4c';
+import {hitSpan} from './impact-art.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {afterStrikeStep} from './battle-life.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
+import {forcedFrame} from './forced-motion.js?rev=2fa5a365fe129933cdbddfdb737725f239665d59';
 // Pure presentation selector. All timestamps use the battle elapsed clock.
 export const COMMON_CLIPS=Object.freeze(['idle','walk','attack','guard','hit','dodge','critical','heal','death','deploy','retreat','cast','skill']);
 const elapsed=(now,at)=>Number.isFinite(at)?now-at:Infinity;
@@ -91,7 +92,12 @@ export function selectEliteMotion(u,p,now,battle,durations,{reduced=false,showca
      }
    }
  }
- if(p.moving&&d('walk'))return walk();
+ if(p.moving&&d('walk')){
+   // Keep the neutral stance under the forced slide. No recycled stride
+   // or fake heel strikes, even when the target is simultaneously hit.
+   if(!showcase&&(p.forced??forcedFrame(u,p,now,battle)))return clip('idle',0);
+   return walk();
+ }
  if(!showcase&&!p.moving&&u.stepAt==null){
    const age=elapsed(now,u.entryAt);
    // Secondary compression, hinges and recovery use the same battle clock.
