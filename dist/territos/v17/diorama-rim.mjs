@@ -1,3 +1,5 @@
+import {sculptureData} from './sculptures.mjs';
+
 // The four cross-sections belong to the exterior mesh only. Each has a
 // complete buried foot. In local coordinates z always points away from
 // the board. Keeping y below (z-4)*tan(elevation) protects every camera yaw.
@@ -10,7 +12,7 @@ const beds=[
   [0x692637,0x3c2539,0x442d43,0x574457,0x453b54,0xee632f]
 ];
 
-export function mountRim(T,group,stage,profile){
+export function mountRim(T,group,stage,{profile,uniforms}){
   const id=Math.floor((stage-1)/5),palette=beds[id],tint=profile?.tint??[1,1,1];
   const pos=[],paint=[],cache=new Map();
   let sx,sz,seed;
@@ -227,13 +229,56 @@ export function mountRim(T,group,stage,profile){
     seed=0xa5fcbe3+k*0x52db47+stage*0xb32c8d;
     [coast,iron,forest,vents][id](k);
   }
+  // The rim and the corner sculptures share a draw and a depth pass.
+  const detail=sculptureData(stage),start=pos.length/3;
   const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  geo.setAttribute('pigment',new T.Float32BufferAttribute(paint,3));
+  function combined(first,next){
+    const a=new Float32Array(first.length+next.length);
+    a.set(first);a.set(next,first.length);
+    return new T.BufferAttribute(a,3);
+  }
+  const motion=new Float32Array((start+detail.light.length)*2);
+  for(let j=0;j<detail.light.length;j++){
+    const glow=detail.light[j];
+    motion[(start+j)*2]=glow;
+    motion[(start+j)*2+1]=detail.moving[j];
+    for(let k=0;k<3;k++)detail.rgb[3*j+k]*=tint[k]*(1-glow)+glow;
+  }
+  geo.setAttribute('position',combined(pos,detail.xyz));
+  geo.setAttribute('pigment',combined(paint,detail.rgb));
+  geo.setAttribute('motion',new T.BufferAttribute(motion,2));
   const mat=new T.ShaderMaterial({
-    side:T.DoubleSide,toneMapped:false,
-    vertexShader:`attribute vec3 pigment; varying vec3 rgb,model;
-      void main(){rgb=pigment;model=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    side:T.DoubleSide,toneMapped:false,uniforms:{clock:uniforms.climateTime},
+    vertexShader:`attribute vec3 pigment; attribute vec2 motion;
+      uniform float clock;
+      varying vec3 rgb,model;
+      void main(){
+        model=position;
+        vec3 p=position;
+        if(motion.y==1.){
+          // Rigid rotation in the brass drum's plane. The axle, cable and
+          // trusses are stationary, even when the world camera is moving.
+          const vec3 centre=vec3(-3.62,.492,5.70);
+          const vec3 across=vec3(-.70710678,0.,.70710678);
+          vec2 uv=vec2(dot(p-centre,across),p.y-centre.y);
+          float angle=clock*.42;
+          vec2 shift=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*uv-uv;
+          p+=across*shift.x;p.y+=shift.y;
+        }else if(motion.y==2.){
+          float flex=smoothstep(.0,.56,length(p.xz-vec2(3.76,-5.48)));
+          p.y+=.033*flex*sin(clock*1.48+p.z*1.22);
+        }
+        if(motion.y>0.){
+          p.x=sign(p.x)*max(abs(p.x),max(2.865,.56*abs(p.z)+.04));
+          p.y=min(p.y,(abs(p.z)-4.03)*.61);
+        }
+        rgb=pigment;
+        if(motion.x>0.){
+          float power=motion.y==3.?1.23+.71*sin(clock*4.+model.y*16.):1.54+.34*sin(clock*1.93+p.x*.7+p.z*1.1);
+          rgb*=mix(1.,power,motion.x);
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
     fragmentShader:`varying vec3 rgb,model;
       void main(){
         vec3 g=floor(model*vec3(39.,48.,39.));

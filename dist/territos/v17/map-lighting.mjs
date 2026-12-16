@@ -2,6 +2,7 @@
 // The stage number is the only input. Restoring a match needs no extra state.
 import {mountLandmarks} from './map-landmarks.mjs';
 import {mountWildlife} from './map-wildlife.mjs';
+import {inlay,size} from './ground-inlay.mjs';
 import {breeze} from './battle-life.js';
 
 const rows=[
@@ -102,6 +103,34 @@ function contactBatch(T,i,height,p){
   return {step,dispose(){mesh.removeFromParent();geo.dispose();mat.dispose()}};
 }
 
+// Start with neutral pigment. A stage switch can discard an unfinished
+// worker without leaving a texture referenced by the following match.
+export function groundStamp(T,stage){
+  const map=new T.DataTexture(new Uint8Array([128,0,0,0]),1,1,T.RGBAFormat);
+  map.magFilter=map.minFilter=T.NearestFilter;
+  map.generateMipmaps=false;map.needsUpdate=true;
+  let worker=null,closed=false;
+  const uniform={value:map};
+  function finish(data){
+    if(closed||uniform.value!==map)return;
+    worker?.terminate();worker=null;
+    // Replacing a GPU texture avoids resizing its immutable allocation.
+    const full=new T.DataTexture(data,size,size,T.RGBAFormat);
+    full.magFilter=full.minFilter=T.NearestFilter;
+    full.generateMipmaps=false;full.needsUpdate=true;
+    uniform.value=full;map.dispose();
+  }
+  const fallback=()=>{if(!closed&&uniform.value===map)finish(inlay(stage))};
+  try{
+    worker=new Worker(new URL('./ground-inlay-worker.mjs',import.meta.url),{type:'module'});
+    worker.onmessage=e=>finish(e.data);
+    worker.onerror=e=>{e.preventDefault();fallback()};
+    worker.postMessage(stage);
+  }catch{fallback()}
+  return {uniform,get ready(){return uniform.value!==map},
+    dispose(){if(closed)return;closed=true;worker?.terminate();worker=null;uniform.value.dispose()}};
+}
+
 export function lighting(T,i,stage,height){
   const profile=profiles[stage-1];
   if(!profile)return null;
@@ -111,8 +140,9 @@ export function lighting(T,i,stage,height){
   i.key.color.setHex(key).lerp(new T.Color(0xfff3dc),.43);
   i.rim.color.setHex(sky);i.rim.intensity=.66+strength*.29;
   i.hemi.color.setHex(sky).lerp(new T.Color(0xc7e8ff),.68);
+  const stamp=groundStamp(T,stage);
   const uniforms={
-    landTint:{value:new T.Vector3(...tint)},airColor:{value:new T.Color(fog)},
+    inlayMap:stamp.uniform,landTint:{value:new T.Vector3(...tint)},airColor:{value:new T.Color(fog)},
     airDensity:{value:haze},intensityMap:{value:strength},climateTime:{value:0},
     reducedCost:{value:0},thermal:{value:0},flux:{value:new T.Vector4()},
     surge:{value:-1},hotspot:{value:new T.Vector3(0,0,-1)}
@@ -148,5 +178,5 @@ export function lighting(T,i,stage,height){
     const frame={time:clock,dt,scene,e,low,reduced,rotation:e.rotation||0,wind:breeze(clock),profile};
     contacts.step(low);landmarks.step(frame);wildlife.step(frame);
   }
-  return {profile,uniforms,step,dispose(){contacts.dispose();landmarks.dispose();wildlife.dispose()}};
+  return {profile,uniforms,stamp,step,dispose(){stamp.dispose();contacts.dispose();landmarks.dispose();wildlife.dispose()}};
 }

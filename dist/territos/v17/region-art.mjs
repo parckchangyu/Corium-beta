@@ -153,7 +153,7 @@ const fragmentShader=`
     uniform vec3 deposits[3];
     varying float violet;
   #endif
-  uniform sampler2D viewA,viewB;
+  uniform sampler2D viewA,viewB,inlayMap;
   uniform vec4 atlasA,atlasB;
   vec2 tileUV(vec2 p,vec4 tile){
     if(tile.x<.5)p=clamp(1.-abs(mod(p,2.)-1.),.004,.996);
@@ -271,6 +271,25 @@ const fragmentShader=`
         c+=heatLoss*vec3(.14,.041,.006);
       }
     #endif
+    // Pigment is fixed to the actual terrain as the camera changes atlas.
+    // Composite before the mining digits and before the separate actor pass.
+    if(r<4.){
+      vec4 a=texture2D(inlayMap,land*.125+.5);
+      c*=a.r*2.;
+      #if REGION == 1
+        c*=mix(vec3(1.),vec3(.51,.73,.97),a.a);
+        c=mix(c,c*vec3(.75,.78,.55)+vec3(.32,.18,.068),a.g);
+        c+=vec3(.55,.37,.14)*a.b;
+      #elif REGION == 2
+        c*=mix(vec3(1.),vec3(.94,1.29,.71),a.a);
+        c=mix(c,c*vec3(.36,.69,.78)+vec3(.009,.118,.176),a.g);
+        c+=mix(vec3(.12,.25,.092),vec3(.16,.41,.46),a.g)*a.b;
+      #elif REGION == 3
+        float heat=.73+.27*sin(3.7*cell.x+cell.y*4.3-climateTime*1.56);
+        c+=vec3(.22,.026,.003)*a.g*heat+vec3(.71,.135,.018)*a.b*(.58+heat);
+        c+=vec3(.089,.07,.102)*a.a;
+      #endif
+    }
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }`;

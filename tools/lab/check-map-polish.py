@@ -58,7 +58,7 @@ SETUP = """()=>{
     renderMap();
     const info=CoriumThree.state();
     if(info.mode!=='three')throw Error(info.reason||'Renderer unavailable');
-    return info.stage===stage && (stage<=5?info.nativeTriangles===63516:
+    return info.stage===stage && info.inlayReady && (stage<=5?info.nativeTriangles===63516:
       info.region?.ready && info.region.view===Math.floor(orbit+.5)%4) &&
       CoriumThree.actorInfo().filter(r=>r.visible).length===8;
   };

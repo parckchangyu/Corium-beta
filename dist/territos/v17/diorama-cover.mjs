@@ -85,6 +85,37 @@ export function scatter(T,group,stage,h,state){
       }
     }
   }
+  // The ridges of the five arms curve independently, catching a thin
+  // strip of sunlight above the darker, sand-coloured underside.
+  function seaStar(x,y,dir){
+    const radius=.157+.025*rand(),core=point(x,y,.057);
+    const edge=(a,r,z)=>point(x+r*cos(a),y+r*sin(a),z);
+    const orange=pick([0xee8655,0xd76f42,0xe88b49]);
+    shadow(x,y,radius*1.14);
+    for(let j=0;j<5;j++){
+      const a=dir+j*turn/5,r=radius*(.85+.15*rand());
+      const ridge=edge(a,r*.57,.045),tip=edge(a+.23*rand()-.115,r,.014);
+      for(const sign of [-1,1]){
+        const notch=edge(a+sign*PI/5,radius*.34,.025);
+        const bend=edge(a+sign*.23,r*.56,.018);
+        const heel=edge(a+sign*.24,r*.58,.002);
+        tri(core,notch,ridge,sign>0?0xffb972:orange);
+        tri(notch,bend,ridge,orange);
+        tri(ridge,bend,tip,sign>0?0xffb268:0xca5637);
+        tri(heel,bend,tip,0x913c32);
+        tri(notch,bend,heel,0x913c32);
+      }
+      tri(edge(a-.15,r*.39,.053),edge(a+.15,r*.39,.053),ridge,0xffdea3);
+    }
+  }
+  function seaGlass(x,y,dir){
+    for(let j=0;j<3;j++){
+      const a=dir+.94*j,w=.093-.017*j;
+      const u=x+.17*cos(a),v=y+.17*sin(a);
+      shadow(u,v,w*1.24);
+      plate(u,v,w,w*.81,-.006,w*.92,j===1?0x8cdcc1:0x54bfb7,0xd9ffd5,0x21665e);
+    }
+  }
   function mushrooms(x,y,dir){
     const count=1+Math.floor(rand()*3);
     for(let j=0;j<count;j++){
@@ -93,6 +124,84 @@ export function scatter(T,group,stage,h,state){
       shadow(dx,dy,w*1.26);
       plate(dx,dy,.028,.028,0,z,0xbebcae,0xddd4af,0x928b8c,false,4);
       plate(dx,dy,w,w*.94,z-.016,w*.64,j===0?0xc687cf:0xb4a5e4,0xf6d9f7,0x76578b,false,7);
+    }
+  }
+
+  // Joined bent stems and fluted petals move as a single rooted plant.
+  // Motion weights are shared at both ends of every joint.
+  function bluebells(x,y,dir){
+    const first=pos.length,flowers=rand()<.45?3:2;
+    for(let j=0;j<flowers;j++){
+      const theta=dir+.96*j,dx=cos(theta),dy=sin(theta);
+      const reach=j===0?.155:.182,high=j===0?.156:.096+.029*rand();
+      const r=j===0?.087:.058;
+      const at=(a,b,z,w)=>[...point(x+dx*a-dy*b,y+dy*a+dx*b,z),w];
+      const stalk=[at(.02,0,0,0),at(reach*.69,0,high*.47,.32),at(reach,0,high,.86)];
+      for(const side of [-1,1]){
+        const knee=at(reach*.69,side*.021,high*.47,.32);
+        tri(stalk[0],knee,stalk[1],0x31756c);
+        tri(stalk[1],knee,stalk[2],0x92dca8);
+        tri(stalk[0],knee,at(reach*.79,side*.064,high*.62,.49),0x479c82);
+      }
+      const petal=(a,k,z)=>at(reach+r*k*cos(a),r*k*sin(a),high+r*z,.86);
+      const center=petal(0,0,.28);
+      for(let n=0;n<5;n++){
+        const a=n*turn/5;
+        const outer=petal(a,1,.47),left=petal(a-PI/5,.55,.17),right=petal(a+PI/5,.55,.17);
+        tri(stalk[2],left,outer,0x4584bc);
+        tri(stalk[2],outer,right,0x6dcfee);
+        tri(center,left,outer,0x9af6eb);
+        tri(center,outer,right,0x68bff5);
+      }
+      tri(petal(0,.31,.51),petal(2,.32,.51),petal(4,.32,.51),0xf6ffd9);
+    }
+    plants.push({x,y,first,end:pos.length,phase:.53*x+.24*y});
+  }
+
+  // A vein of pyrite cleaves into low, bevelled cubes. In the basin
+  // the same cooling front fractures into dark blades of volcanic glass.
+  function outcrop(x,y,dir){
+    const count=3+Math.floor(rand()*2);
+    const seam=hot?0xff913a:0xf5cd77;
+    shadow(x,y,.263,.235);
+    const ground=hot?0xa33524:0x663832;
+    plate(x,y,.233,.165,-.009,.045,ground,seam,ground,true,7);
+    for(let j=0;j<count;j++){
+      const a=dir+j*2.4,dx=cos(a),dy=sin(a),len=j===0?1:.53+rand()*.34;
+      const reach=j===0?.048:.124,high=(hot?.18:.139)*len;
+      const width=(hot?.064:.085)*len;
+      const at=(d,w,z)=>point(x+dx*(reach+d)-dy*w,y+dy*(reach+d)+dx*w,z);
+      if(hot){
+        const toe=at(-.061,0,-.005),outer=at(.072,0,.022);
+        const tip=at(.101*len,0,high),ridge=at(.019*len,0,high*.93);
+        for(const side of [-1,1]){
+          const flank=at(.002,side*width,.031),edge=at(.021,side*width*.53,high*.7);
+          tri(toe,flank,ridge,side<0?0x59283b:0x242034);
+          tri(flank,edge,ridge,0x211b33);
+          tri(outer,flank,edge,side<0?0xff912d:0xcf3522);
+          tri(outer,edge,tip,side<0?0x3d344d:0x15182a);
+          tri(ridge,edge,tip,side<0?0x9685a3:0x595779);
+        }
+        tri(at(.023,-.036,.058),at(.044,.033,.057),at(.122*len,0,.035),seam);
+        tri(at(.031,-.021,.06),at(.04,.016,.06),at(.109*len,0,.042),0xffce58);
+      }else{
+        const quartz=j===1||j===3;
+        const face=quartz?0xe1c099:0xe3b35e,lip=quartz?0xffe5cb:0xffe388;
+        const ring=(k,f)=>Array.from({length:4},(_,i)=>{
+          const a=PI/4+i*PI/2,u=cos(a)*k*width,v=sin(a)*k*width;
+          return at(u+f*.029,v,high*f-.012+.34*u-.21*v);
+        });
+        const foot=ring(1,0),cut=ring(1,.84),top=ring(.77,1);
+        for(let n=0;n<4;n++){
+          const b=(n+1)%4,side=quartz?0xbb8770:0xa36a34;
+          const light=.66+.29*cos(n*PI/2+a);
+          tri(foot[n],foot[b],cut[n],side,light);
+          tri(foot[b],cut[b],cut[n],side,light);
+          tri(cut[n],cut[b],top[n],lip,light+.34);
+          tri(cut[b],top[b],top[n],lip,light+.34);
+        }
+        tri(top[0],top[1],top[2],face);tri(top[2],top[3],top[0],face,.87);
+      }
     }
   }
 
@@ -156,12 +265,23 @@ export function scatter(T,group,stage,h,state){
       used.push(p);seed=p.seed;
       const dir=rand()*turn;
       if(organic){
-        const detail=rand()<.51;
-        tuft(x,y,dir,.71+rand()*.29);
-        if(detail)(forest?mushrooms:shells)(x,y,dir);
+        const detail=rand();
+        const shore=Math.max(Math.abs(x-3.5),Math.abs(y-3.5))>1.87;
+        if(!forest&&shore&&detail>.51){
+          seaStar(x+.072*cos(dir),y+.072*sin(dir),dir);
+          tuft(x-.15*cos(dir),y-.15*sin(dir),dir+PI,.52);
+        }else{
+          tuft(x,y,dir,.71+rand()*.29);
+          if(detail<.51)(forest?mushrooms:shells)(x,y,dir);
+          if(forest&&detail>.6)bluebells(x,y,dir);
+          if(!forest&&(detail<.36||detail>.65))seaGlass(x,y,dir+PI*.81);
+        }
         const tx=x+.325*cos(dir+PI),ty=y+.325*sin(dir+PI);
         if(rand()<.69&&clear(tx,ty,.17))tuft(tx,ty,dir+.5,.54);
-      }else mineral(x,y,dir);
+      }else{
+        mineral(x,y,dir);
+        if(rand()<(hot?.73:.59))outcrop(x,y,dir);
+      }
     }
   }
   function batch(points,rgb,contact){

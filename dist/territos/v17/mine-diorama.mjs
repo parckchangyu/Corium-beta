@@ -9,31 +9,39 @@ function bandedPrism(T,original){
     xyz.push(p.x,p.y,p.z);
     col.setHex(tint).multiplyScalar(k);rgb.push(col.r,col.g,col.b);
   }
-  const cut=[.38,.56,.46,.51,.41,.48];
+  // The slant of a growth line carries through both sides of a ridge.
+  // Alternate cool transmission and plum shadow around the six faces.
+  const cut=[.32,.58,.39,.54,.27,.49];
   for(let i=0;i<6;i++){
-    const j=i*18,n=(i+1)%6,k=[.64,.89,.47,.81,.54,1][i];
+    const j=i*18,n=(i+1)%6,k=[.46,1.04,.31,.88,.38,1.16][i];
     const [foot,waist,other,rim,right,edge,tip,base]=[0,1,2,7,5,11,13,15].map(d=>read(j+d));
-    const band=(p,q,r,s,bottom,top,gain)=>{
+    const band=(p,q,r,s,bottom,top,gain,reflection=1)=>{
       vertex(p,bottom,gain);vertex(r,top,gain);vertex(q,bottom,gain);
-      vertex(q,bottom,gain);vertex(r,top,gain);vertex(s,top,gain);
+      vertex(q,bottom,gain*reflection);vertex(r,top,gain*reflection);vertex(s,top,gain*reflection);
     };
-    band(foot,other,waist,right,0x281131,0x7540b4,k);
+    band(foot,other,waist,right,0x15092e,0x58268f,k);
     let u=waist,v=right;
-    for(const [level,bottom,top,gain] of [
-      [0,0x7138af,0x994ed3,1],[.078,0xbb76ec,0xf6d4ff,1.2],
-      [.15,0x6a30ac,0x7e40cb,.92],[1,0x9c5add,0xd29aff,1]
+    for(const [level,bottom,top,gain,reflection] of [
+      [0,0x512187,0xa33ced,1,.58],[.075,0xd38dff,0xfff3ff,1.48,1.18],
+      [.17,0x491080,0x7631cf,.68,.52],[1,0x9541f6,0xc483ff,1,.65]
     ]){
       const l=waist.clone().lerp(rim,level===1?1:cut[i]+level);
       const r=right.clone().lerp(edge,level===1?1:cut[n]+level);
-      const p=u.clone().lerp(v,.115),q=l.clone().lerp(r,.115);
-      // One narrow reflective face along a natural crystal edge.
       if(i%2===0){
-        band(u,p,l,q,0xae66ed,0xfbeaff,k*1.26);
-        band(p,v,q,r,bottom,top,gain*k);
-      }else band(u,v,l,r,bottom,top,gain*k);
+        // A long tapered reflection breaks at the bright internal stratum.
+        const p=u.clone().lerp(v,.17),q=l.clone().lerp(r,level===1?.37:.17);
+        band(u,p,l,q,0x9654e6,0xb3eaff,level===1?1.42:.79);
+        band(p,v,q,r,bottom,top,gain*k,reflection);
+      }else band(u,v,l,r,bottom,top,gain*k,reflection);
       u=l;v=r;
     }
-    vertex(rim,0xe9c8ff,k);vertex(tip,0xfffaff,1.18);vertex(edge,0xc596f8,k);
+    // Split the crown into an ink-dark bevel, a refracted facet and a
+    // bright tip. All cuts are inside the original triangular plane.
+    const l=rim.clone().lerp(tip,.18),r=edge.clone().lerp(tip,.18);
+    band(rim,edge,l,r,0x5421b2,0xd789ff,k,.67);
+    const glint=l.clone().lerp(r,.26);
+    vertex(l,0xb364ff,k);vertex(tip,0xe7fcff,1.27);vertex(glint,0xbdeaff,k*1.52);
+    vertex(glint,0x9e55ff,k);vertex(tip,0xf4efff,.56+k*.78);vertex(r,0xede1ff,k);
     vertex(base,0x361751,1);vertex(foot,0x361751,1);vertex(other,0x361751,1);
   }
   const geo=new T.BufferGeometry();
@@ -81,13 +89,29 @@ export function dressMine(T,g,e,p,ground){
   // A buried wedge of country rock spans the gap between the original
   // crystal cluster and the actual slope. Break the outer edge into scree.
   const count=big?12:9,arc=2*PI/count,start=rand()*2*PI;
+  // Tiny paired shoots grow out of selected seams. Keep their crystals
+  // inside the scree footprint and bake them into the existing bed batch.
+  function bud(angle,r,width,h,lean){
+    const root=point(angle,r,.041),tip=point(angle+lean,r+.042,h);
+    const ring=[],gain=[.58,1.1,.63,.89,.46];
+    for(let j=0;j<5;j++){
+      const a=angle+j*2*PI/5,dx=cos(a)*width*size,dz=sin(a)*width*size;
+      ring.push([[root[0]+dx,root[1],root[2]+dz],
+        [tip[0]+dx*.81,tip[1]-h*.24*size,tip[2]+dz*.81]]);
+    }
+    for(let j=0;j<5;j++){
+      const [a,b]=ring[j],[c,d]=ring[(j+1)%5];
+      tri(a,b,c,0x522078,gain[j]);tri(c,b,d,0xb057ec,gain[j]);
+      tri(b,tip,d,0xdbccff,gain[j]);
+    }
+  }
   for(let i=0;i<count;i++){
     const angle=start+arc*(i+.14*rand()),sweep=arc*(.74+rand()*.23);
     const sun=.83-.24*cos(angle+.66),radius=.36+.085*rand();
-    const h=.074+.067*rand(),tip=rand()*.035;
+    const h=.058+.085*rand(),tip=rand()*.05;
     const cols=[];
     for(let j=0;j<=2;j++){
-      const a=angle+sweep*j/2,r=radius+(j===1?.027:-.014*rand());
+      const a=angle+sweep*j/2,r=radius+(j===1?.027:-.035*rand());
       const top=h+tip*(j-1)*.5;
       cols.push([
         point(a,r,-.048),point(a,r-.006,.019),point(a,r-.028,top*.66),
@@ -101,7 +125,11 @@ export function dressMine(T,g,e,p,ground){
       strip(a[1],a[2],b[1],b[2],side,k);
       strip(a[2],a[3],b[2],b[3],vein?0xb460ec:edge,vein?1.12:k);
       strip(a[3],a[4],b[3],b[4],cap,k);
-      strip(a[4],a[5],b[4],b[5],cap,k+.22);
+      strip(a[4],a[5],b[4],b[5],vein?0x683791:cap,k*.87);
+    }
+    if(vein){
+      bud(angle+.32*sweep,.352,.049,.189+.041*sin(i+start),-.071);
+      if(big)bud(angle+.69*sweep,.338,.035,.153+.036*cos(i+start),.059);
     }
     // A few loose offcuts catch the light below the chipped rim.
     if(radius<.408){

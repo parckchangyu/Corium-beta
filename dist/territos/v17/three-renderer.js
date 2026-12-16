@@ -183,6 +183,11 @@ globalThis.CoriumThree=(()=>{
         'vec3 light=mix(landTint,vec3(1.),.21);c*=light;\n'+
         'float sparkle=step(.84,spray)*step(.69,wave)*smoothstep(1.2,1.8,d);\n'+
         'c+=sparkle*light*.39;\n'+
+        // Warm rotating reflection from the striped beacon, sea side only.
+        'vec2 ray=p-vec2(3.58,-5.73);float reach=length(ray);\n'+
+        'if(reach<4.7&&d>.0){float a=time*.69;float across=abs(dot(ray,vec2(-sin(a),cos(a))));\n'+
+        'float cone=1.-smoothstep(.04,.11+.18*reach,across);float front=smoothstep(.0,.28,dot(ray,vec2(cos(a),sin(a))));\n'+
+        'c+=vec3(.39,.196,.056)*cone*front*(1.-smoothstep(.4,4.7,reach))*(.48+.51*wave+.49*glint); }\n'+
         'c=mix(c,foam*light,min(.94,wash));gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}'});
     const mesh=ownMesh(i.ground,new T.PlaneGeometry(100,100),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=-1.08;mesh.renderOrder=2;i.water=m;
   }
@@ -347,7 +352,7 @@ globalThis.CoriumThree=(()=>{
       Object.assign(shader.uniforms,i.atmosphere.uniforms);
       shader.vertexShader='varying vec3 coastCell;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>','#include <begin_vertex>\ncoastCell=position;');
-      shader.fragmentShader='varying vec3 coastCell;uniform float climateTime,intensityMap;\n'+
+      shader.fragmentShader='varying vec3 coastCell;uniform sampler2D inlayMap;uniform float climateTime,intensityMap;\n'+
         shader.fragmentShader.replace('#include <opaque_fragment>',`
           vec2 cell=floor(coastCell.xz*46.)/46.;
           float zone=max(abs(cell.x),abs(cell.y));
@@ -361,6 +366,14 @@ globalThis.CoriumThree=(()=>{
             float ripples=sin(25.*(cell.x+.56*cell.y)+3.7*sin(1.55*cell.y+.76*cell.x)+coastCell.y*14.);
             outgoingLight*=1.035-.155*cloud*intensityMap-.075*smoothstep(2.6,4.1,zone);
             outgoingLight*=mix(vec3(1.),vec3(.72,.89,.97),lee*.64);
+            if(zone<4.){
+              vec4 pigment=texture2D(inlayMap,coastCell.xz*.125+.5);
+              float speck=.58+.42*sin(cell.x*9.8+cell.y*7.6+climateTime*1.95);
+              outgoingLight*=pigment.r*2.;
+              outgoingLight=mix(outgoingLight,outgoingLight*vec3(.29,.7,.76)+vec3(.013,.148,.19),pigment.g);
+              outgoingLight+=vec3(.43,.55,.53)*pigment.b*(.33+speck);
+              outgoingLight+=vec3(.086,.046,.012)*pigment.a;
+            }
             outgoingLight*=1.+sand*(.047*step(.59,ripples)-.035*step(.71,-ripples));
           `:`
             float wet=1.-smoothstep(-1.07,-.49,coastCell.y-.085*streak);
@@ -461,7 +474,7 @@ globalThis.CoriumThree=(()=>{
     else if(e.master&&!e.preview&&regional)i.region=regional.mount(T,root,i,e,style,ownMesh,markMineFloor);
     else {createWater(i,style);makeSurface(i,e,style)}
     i.weather=e.preview?null:climate.createWeather(T,i,(x,y)=>height(e,x,y));
-    if(!e.preview&&e.master&&regional)regional.mountRim(T,i.ground,e.stage,i.atmosphere.profile);
+    if(!e.preview&&e.master&&regional)regional.mountRim(T,i.ground,e.stage,i.atmosphere);
     grid(i,e);
   }
   // CORIUM v1.307: three independent authored native carrier silhouettes.
@@ -1682,7 +1695,8 @@ globalThis.CoriumThree=(()=>{
             vec2 world=.5*vec2(dot(uv,az),dot(uv,vec2(-az.y,az.x)));
             float r=max(abs(world.x),abs(world.y));
             float outer=smoothstep(4.22,6.6,r);
-            float softness=outer*(.52+.48*smoothstep(.8,6.4,abs(uv.y)));
+            // Keep the side silhouettes sharp in the focal band.
+            float softness=outer*(.16+.84*smoothstep(1.5,6.55,abs(uv.y)));
             float alpha=mixAmount;
             if(softness>.005 && focus.w>0.){
               ivec2 limit=textureSize(art,0)-1;
@@ -1692,7 +1706,7 @@ globalThis.CoriumThree=(()=>{
               tile=mix(tile,diffuse,.77*softness);
               alpha=mix(alpha,.9,softness);
             }
-            tile*=1.-.26*outer;
+            tile*=1.-.19*outer;
             gl_FragColor=vec4(tile,alpha);
           }`
       });
@@ -2157,7 +2171,7 @@ globalThis.CoriumThree=(()=>{
   function carrierArtInfo(){return Object.fromEntries(Object.keys(carrierStyles).map(f=>{if(externalCarriers.has(f))return [f,externalCarriers.get(f).info];const a=carrierAsset(f);return [f,{revision:CARRIER_ART_REV,concept:a.meta.concept,name:a.meta.id,parts:a.parts,triangles:a.triangles,size:a.size,aspect:a.size[2]/a.size[0],batches:a.geometry.length,keyColor:'#'+a.meta.key.toString(16).padStart(6,'0'),supportColor:'#'+a.meta.support.toString(16).padStart(6,'0'),keyVertices:a.keyVertices,supportVertices:a.supportVertices,colors:a.colors,tech:a.meta.tech}]}))}
   function unitArtInfo(){return unitArt?.info()||[]}
   function actorInfo(){return last?[...last.actorsByUnit].map(([u,r])=>({...r.g.userData.unitArt,side:u.side,visible:r.g.visible,awaitingExternal:!!r.awaitingExternal,cargo:r.cargo.visible,position:r.g.position.toArray(),yaw:r.g.rotation.y,launchYaw:r.spawnFacing?.yaw??null,launchReleased:r.spawnFacing?.released??null,dropHeight:r.g.userData.dropHeight??0,scale:r.scale,hud:last.unitHud?.get(u)??null})):[]}
-  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,atmosphere:i?.atmosphere?.profile.name??null,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},weather:i?.weather?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
+  function state(){const i=last;return {mode:problem?'failed':ready?'three':'loading',reason:problem,loadState,revision:T?.REVISION??null,unitArtRevision:unitArt?.revision??null,externalElites:unitArt?.externalStatus?.()??{},carrierLoadState,frames:i?.frames||0,stage:i?.stage??null,region:i?.region?.info()??null,atmosphere:i?.atmosphere?.profile.name??null,inlayReady:i?.atmosphere?.stamp.ready??false,nativeTriangles:i?.nativeTriangles||0,nativeBatches:raw?.groups.length||0,actors:i?.actorsByUnit.size||0,props:i?.props.children.length||0,ships:i?.ships.length||0,effects:i?.used||0,skillObjects:i?.skillObjects?.info()??{},weather:i?.weather?.info()??{},triangles:i?.renderer.info.render.triangles||0,drawCalls:i?.renderer.info.render.calls||0,lastSubmitMs:i?.lastSubmitMs||0,worldRatio:i?.ratio||0,gridOverlaySegments:i?.overlayGridSegments||0,bufferPixels:i?i.canvas.width*i.canvas.height:0,directDisplay:!!i?.canvas.isConnected,legacyFrames:0,pixiLoaded:!!globalThis.PIXI}};
   function passage(u){
     const row=last?.actorsByUnit.get(u),v=row?.appearance?.foot;
     return v?projected(v.x+3.5,v.z+3.5,v.y):null;
