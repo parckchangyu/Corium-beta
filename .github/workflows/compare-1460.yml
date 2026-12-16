@@ -1,0 +1,53 @@
+name: CORIUM LAB · compare 3 balance candidates
+on:
+  push:
+    branches: [research/roster-1460]
+    paths: ['.github/workflows/compare-1460.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trials:
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lab/four/*
+            tools/lab/sim.mjs
+            tools/lab/elite-observer.mjs
+            dist/territos/v17/season.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 35c494a8e9ddf168f8e8ad2545fd473c53a089d9
+          path: live
+          persist-credentials: false
+          sparse-checkout: |
+            index.html
+            beta-build.json
+            territos/captains.js
+            territos/battle-v15.js
+            territos/factions/*.js
+            territos/v17/skill-catalog.js
+            territos/v17/tactics.js
+            territos/v17/season.js
+            territos/v17/environment.js
+            territos/v17/combat-art.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Matched comparisons on the previous season benchmark
+        env:
+          PART: ${{ matrix.shard }}
+        run: node tools/lab/four/pilot.mjs live validation 9600 "$PART" 16 validation 4
