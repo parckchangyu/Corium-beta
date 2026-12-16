@@ -79,7 +79,25 @@ with sync_playwright() as pw:
     shot('wing')
     special.tap()
     assert page.locator('#left .orderMark').first.inner_text()=='미지정'
-    page.evaluate("""()=>{hidePanels();const u=state.captains[0],t={x:u.x,y:u.y};u.y-=2;
+    page.evaluate("""()=>{const u=state.captains[0];u.y-=2;showCaptain(u);updateHUD()}""")
+    # Re-selecting a portrait while paused used to leave Move disabled and
+    # Attack and Guard inert even though they looked enabled after resuming.
+    page.locator('#tacticsMenu').tap()
+    page.locator('#pauseBtn').tap()
+    assert page.locator('#modal [data-mode]:disabled').count()==3
+    page.locator('#left [data-slot="0"]').tap()
+    page.locator('#tacticsMenu').tap()
+    page.locator('#pauseBtn').tap()
+    assert page.locator('#modal [data-mode]:enabled').count()==3
+    page.locator('#modal [data-mode=guard]').tap()
+    assert page.evaluate("selection.commands.join()==='guard'")
+    assert page.locator('#modal [data-mode=guard]').get_attribute('data-order') is None
+    page.locator('#modal [data-mode=guard]').tap()
+    for action in ('attack','move'):
+        page.locator(f'#modal [data-mode={action}]').tap()
+        assert page.evaluate('selection.mode')==action
+        page.locator('#aimCancel').tap()
+    page.evaluate("""()=>{hidePanels();const u=state.captains[0],t={x:u.x,y:u.y+2};
       if(!planMove(u,t))throw Error('move');updateHUD()}""")
     page.wait_for_timeout(460)
     drag(True)

@@ -20,6 +20,9 @@ export async function installCaptain(read,write,local){
   };
   await patch('battle-v15.js',()=>{
     installVolley({one,span,after});
+    // A portrait can be selected during a pause. Refresh both the disabled
+    // state and the command handlers, which capture editability on render.
+    after('state.pause=!state.pause;', "if(popup==='captain'&&selection?.live)renderCaptain();");
     after('state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];','CaptainOrders.init();');
     after('cp.isSquadCaptain=state.squadIds[side][0]===id;','CaptainOrders.deployed(cp);');
     span('function deployCost(side,id){','function recallRemaining(cp)', 'function deployCost(side,id){return unitById(id).cost}\n');

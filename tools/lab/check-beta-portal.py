@@ -172,10 +172,34 @@ def pending_reward_sync(p):
     assert saved['rewardBook']['first']['s1/union/1'] and saved['growth']['U01']['fragments']==1
     assert not errors,errors
     print('PASS: first clear, gold, XP and captain fragment survive concurrent sync and reload')
+def operation_reward_layout(p):
+    # Exercise public and master labels on each region's first unlocked map.
+    size=p.viewport_size
+    try:
+        for w,h in [(568,320),(667,308)]:
+            p.set_viewport_size({'width':w,'height':h})
+            clipped=p.evaluate("""()=>{
+              const before=stage, failures=[];
+              try{
+                for(const id of [1,6,11,16]){
+                  stage=id;stageScreen();
+                  const row=document.querySelector('.missionRewardHeading'),button=$('rewardPreview');
+                  if(button.scrollWidth>button.clientWidth+1 || row.scrollWidth>row.clientWidth+1 ||
+                      row.scrollHeight>row.clientHeight+1)failures.push([id,button.textContent]);
+                }
+              }finally{stage=before;stageScreen()}
+              return failures;
+            }""")
+            assert not clipped,(w,clipped)
+    finally:
+        p.set_viewport_size(size)
 def headquarters(p):
     names=['작전 선택','훈련','전술 교범','스쿼드 편성','세력 본부','스킬 교본','보급고','설정']
     assert p.locator('#homeStart').inner_text().strip()==names[0]
     assert p.locator('.homeLinks button').all_inner_texts()==names[1:]
+    p.locator('#homeStart').click()
+    operation_reward_layout(p)
+    p.locator('#homeLink').click()
     p.locator('.homeLinks [data-page="archive"]').click()
     assert p.locator('.menuLeft button:visible').all_inner_texts()==names
     assert p.locator('[data-rule="0"]').get_attribute('aria-pressed')=='true'
@@ -441,6 +465,7 @@ with sync_playwright() as pw:
     p.evaluate("showMenu('home')")
     p.locator('#homeStart').click()
     assert p.locator('[data-stage]:not(.lockedMission)').count()==4
+    operation_reward_layout(p)
     assert p.locator('.missionGoal').inner_text()==p.evaluate('FactionRegistry.get(CampaignRewards.opponent(prefFaction,stage)).n')
     assert p.evaluate("""()=>{
       const key='s1/'+prefFaction+'/1',first=profileData.rewardBook.first;
