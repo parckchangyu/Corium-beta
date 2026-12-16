@@ -34,20 +34,25 @@ function followAfterSkill(u){
   if(!lineOfSight(cp,old))return {result:'blocked'};
   return {result:dist(to,old)===1?'graze':'evade',target:old};
 }
-function tacticalFeedback(cp,result,to){
-  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
+function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
   cp.order.result=result;
+  globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
+  if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
   if(result==='predicted')audio('predicted',to);
   if(result==='predicted'||result==='graze')vfx(result,to.x,to.y,cp.side);
   if(['miss','outside','blocked','protected'].includes(result))
     cp.feedback={at:state.elapsed,text:tacticalLabel[result],color:'#B0B8C4'};
 }
 `);
+  // Keep the volley clock and movement follow-up alive. Only the first
+  // evasion plays a recovery, and a late dodge cancels an existing windup.
+  after('    if(remaining>1e-8){',`
+      if(outcome.result==='evade'){cp.windup=null;continue}`);
+  one('  tacticalFeedback(cp,result,to);','  tacticalFeedback(cp,result,to,target);');
   after('  const ordinaryPower=power*state.economy.tactics.hit;',`
   const aimed=cp.pursuitAim||cp.order;
-  aimed.followWindow=!!(cp.order.remaining&&target?.id&&(result==='evade'||result==='graze'));
-  if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;`);
+  aimed.followWindow=!!(cp.order.remaining&&target?.id&&(result==='evade'||result==='graze'));`);
   one("if(outcome.result!=='structure'){cp.attackClosed=true;continue}",
       "if(outcome.result!=='structure'){tacticalFeedback(cp,outcome.result,aim);order.remaining=0;cp.attackClosed=true;continue}");
   one('  if(!target)return;\n  power*=state.economy.tactics[result];',

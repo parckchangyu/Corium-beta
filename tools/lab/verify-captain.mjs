@@ -74,7 +74,7 @@ function suite(){
     Object.assign(a,{x:2,y:3,rng:range,atk:100,spd:50,teamBonus:0,personalPassives:[],
       activeSkills:['C03','C09','C08'],commands:['attack'],actionIndex:0,actionAt:0,
       attackClosed:false,shotsFired:0});
-    Object.assign(b,{x:2+Math.min(2,range),y:3,defense:0,teamBonus:0,personalPassives:[]});
+    Object.assign(b,{x:2+range,y:3,defense:0,teamBonus:0,personalPassives:[]});
     a.order={kind:'attack',occupied:true,originalId:b.id,originalDeployment:b.deployment,
       to:tilePosition(b),budget:5,remaining:5};
     function strike(){
@@ -88,6 +88,39 @@ function suite(){
   }
   assert.deepEqual(['hit','predicted','graze','evade','blocked','miss','outside'].map(k=>tacticalLabel[k]),
     ['타격','적중','스침','회피','차단','불발','불발']);
+  // Sample the preparation frames too. A resolved strike clears windup even
+  // when the renderer has already shown a swing at the abandoned cell.
+  for(const range of [1,2,3]){
+    const {a,b}=duel(range);
+    const cues=[];
+    globalThis.CoriumThree={recordMiss(u,result,at){if(u===a&&result==='evade')cues.push(at)}};
+    function tick(time){
+      state.time=time;state.elapsed=time+1;
+      const hits=[];
+      advanceQueuedCommand(a,hits,[],[]);
+      settleHits(hits);
+      return hits;
+    }
+    const [first]=tick(0),hp=b.curhp;
+    tick(1.85);assert.ok(a.windup);
+    if(range===3)b.x-=2; // Stay on the straight firing line.
+    else {b.x--;b.y++}
+    tick(1.95);assert.equal(a.windup,null);
+    for(const time of [2,3.9,4,5.9,6]){
+      assert.equal(tick(time).length,0);
+      assert.equal(a.windup,null);
+      assert.equal(a.order.result,'evade');
+      assert.equal(b.evadedAt,3);
+      assert.equal(b.curhp,hp);
+    }
+    assert.deepEqual(cues,[3]);
+    assert.equal(a.order.remaining,1);assert.ok(a.order.followWindow);
+    b.x++; // The last strike can graze the original target again.
+    tick(7.9);assert.equal(a.windup.tx,b.x);assert.equal(a.windup.ty,b.y);
+    const [last]=tick(8);assert.equal(last.result,'graze');near(last.damage,first.damage/2);
+    assert.equal(a.order.remaining,0);
+    delete globalThis.CoriumThree;
+  }
   for(const result of ['graze','evade']){
     const {a,b,strike,move}=duel();
     const first=strike()[0];assert.equal(first.result,'hit');
