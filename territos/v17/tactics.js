@@ -438,7 +438,9 @@ function updateHUD(){
   if(!state||state.settlingCommand)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const action=state.phase==='action';
   // The internal action budget is a safety estimate. Only count down a guaranteed window.
-  const windowSeconds=action?(state.responseWindow||state.actionMinimum||0):CFG.command;
+  // A response countdown is meaningful only when no finite orders remain.
+  const executing=action&&state.captains.some(u=>u.live&&currentCommand(u)&&currentCommand(u)!=='guard');
+  const windowSeconds=action?(executing?0:state.responseWindow||state.actionMinimum||0):CFG.command;
   const left=action?Math.max(0,windowSeconds-state.time):state.left;
   const remaining=Math.ceil(Math.max(0,left-1e-8));
   if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;

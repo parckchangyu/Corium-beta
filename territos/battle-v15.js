@@ -681,6 +681,26 @@ function chooseCampaignRoutes(plan){
   for(const i of picks)setMineRoute(1,i,true);
   for(const m of route)if(!picks.includes(m.i))setMineRoute(1,m.i,false);
 }
+// Only use visible enemy positions and friendly reservations.
+function holdForAlly(cp,partners,opponents){
+  if(cp.role!=='수호'||inHomeBerth(cp)||RegionEnvironment.inside(cp))return false;
+  const adjacent=partners.filter(a=>attackDistance(cp,a)<=1&&
+    attackDistance(cp,a.route?.at(-1)||a)<=1&&a.role!=='수호');
+  if(!adjacent.length)return false;
+  const defense=FieldAbilities.stat(cp,'defense');
+  let threat=0;
+  for(const e of opponents){
+    if(inHomeBerth(e))continue;
+    const range=FieldAbilities.stat(e,'rng');
+    const sees=u=>basicAttackInRange(e,u,range)&&lineOfSight(e,u);
+    if(!sees(cp))continue;
+    const covered=adjacent.filter(sees);
+    if(!covered.length)continue;
+    const urgent=covered.some(a=>a.curhp<=a.hp*.55||['지원','저격','화력'].includes(a.role));
+    threat+=FieldAbilities.stat(e,'atk')*(urgent?1.4:1);
+  }
+  return threat>0&&(threat*defense>=cp.atk*.48||threat>=cp.curhp);
+}
 function orderEliteAI(cp,interdict=false,plan=null){
   const range=FieldAbilities.stat(cp,'rng');
   const strategy=state.strategies[cp.faction];
@@ -701,6 +721,16 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(cp.role==='돌격')return (foe.id?foe.curhp:foe.hp)<cp.atk&&crowds.get(foe)?1.6:0;
     if(cp.role==='제어')return foe.id&&foe.mov>=3&&foe.suppressedRound!==state.round+1?1.5:0;
     return 0;
+  }
+  function targetValue(foe,at){
+    if(cp.role==='저격'&&foe.id){
+      const priority=({지원:2.6,저격:2.3,화력:2,제어:1.1})[foe.role]||0;
+      return priority+(!lineOfSight(at,foe,false,null,cp)?1:0)+(foe.curhp<=cp.atk?1.3:0)+(1-foe.curhp/foe.hp);
+    }
+    const value=roleValue(foe);
+    if(cp.role==='돌격'&&foe.curhp<cp.atk)return value+1;
+    if(cp.role==='화력'&&crowds.get(foe)&&!opponents.concat(miners).some(t=>t!==foe&&attackDistance(foe,t)<=1&&lineOfSight(foe,t)&&lineOfSight(at,t,false,null,cp)))return 0;
+    return value;
   }
   const reservations=state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&u.route.length);
   const reservedGoals=new Set(reservations.map(u=>cellKey(u.route.at(-1))));
@@ -758,14 +788,14 @@ function orderEliteAI(cp,interdict=false,plan=null){
     let attack=null;
     if(opponents.length){
       const ordered=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id));
-      const foe=ordered.filter(e=>basicAttackInRange(at,e,range)&&basicAttackSight(at,e,false,null,cp)).sort((a,b)=>roleValue(b)-roleValue(a))[0]||ordered[0],gap=attackDistance(at,foe);
+      const foe=ordered.filter(e=>basicAttackInRange(at,e,range)&&basicAttackSight(at,e,false,null,cp)).sort((a,b)=>targetValue(b,at)-targetValue(a,at))[0]||ordered[0],gap=attackDistance(at,foe);
       const steps=approach.get(foe)[key];
       const reachable=basicAttackInRange(at,foe,range)&&basicAttackSight(at,foe,false,null,cp);
       if(!reachable)score-=Math.max(1,steps<0?64:steps)*1.3;
-      if(reachable){score+=8+gap*.12+roleValue(foe);attack={kind:'attack',target:foe}}
+      if(reachable){score+=8+gap*.12+(cp.role==='저격'?Math.min(1.25,targetValue(foe,at)*.4):roleValue(foe));attack={kind:'attack',target:foe}}
     }
     const target=miners.filter(t=>basicAttackInRange(at,t,range)&&basicAttackSight(at,t,false,null,cp)).sort((a,b)=>b.carry-a.carry||roleValue(b)-roleValue(a)||a.hp-b.hp||a.lane-b.lane)[0];
-    if(target && (plan?.pressure || !attack || (interdict||strategy.cargo)&&target.carry)){
+    if(target && (plan?.pressure || !attack || (interdict||strategy.cargo||cp.faction==='monarch')&&target.carry)){
       score+=plan?.pressure?(target.carry?16:12):target.carry?4+(strategy.cargo||0):2;
       attack={kind:'suppress',to:{x:target.x,y:target.y}};
     }
@@ -795,6 +825,8 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(chosen.path.length&&roll(31)<.65)planMove(cp,chosen.path[0]);else planGuard(cp);
     return;
   }
+  if(!raid&&chosen.attack?.kind!=='carrier'&&
+      !(chosen.attack?.target?.curhp<=cp.atk)&&holdForAlly(cp,partners,opponents)&&planGuard(cp))return;
   cp.route=chosen.path;if(cp.route.length)recordCommand(cp,'move');
   if(chosen.attack?.kind==='carrier'){planHullAttack(cp);return}
   if(chosen.attack?.kind==='rock'){planAttack(cp,chosen.attack.to);return}
@@ -802,7 +834,8 @@ function orderEliteAI(cp,interdict=false,plan=null){
   if(!target&&!cp.route.length&&roll(19)<.45){planGuard(cp);return}
   if(!aim)return;
   const shared=state.captains.some(u=>u.side===cp.side&&u!==cp&&u.order?.to&&dist(u.order.to,aim)===0);
-  if(target&&(shared||roll(23)<(plan?.profile.level===5 ? .08 : .22))&&level>=4){
+  const precise=cp.role==='저격'&&target&&targetValue(target,origin)>=2;
+  if(target&&!precise&&(shared||roll(23)<(plan?.profile.level===5 ? .08 : .22))&&level>=4){
     const forward=target.sx==null?null:{x:target.x+Math.sign(target.x-target.sx),y:target.y+Math.sign(target.y-target.sy)};
     const choices=[forward,...neighbors(target.x,target.y).sort((a,b)=>dist(a,cp)-dist(b,cp))];
     const prediction=choices.find(t=>t&&dist(t,target)===1&&!foeAt(cp,t)&&basicAttackInRange(origin,t,range)&&basicAttackSight(origin,t,false,null,cp));
@@ -1875,7 +1908,10 @@ function currentCommand(cp){return cp.commands?.[cp.actionIndex]}
 function finishCommand(cp){
   const from=currentCommand(cp);if(typeof Feedback!=='undefined')Feedback.order(cp,'complete',from);
   cp.actionIndex++;cp.actionAt=null;cp.skillStarted=false;
-  if(from==='attack')cp.windup=null;
+  if(from==='attack'){
+    cp.windup=null;
+    if(cp.order?.kind==='attack'&&cp.order.remaining>0)closeVolley(cp);
+  }
   const to=currentCommand(cp);
   cp.commandTransition=to?{from,to,at:state.elapsed}:null;
 }
@@ -1899,7 +1935,10 @@ function engagement(hits,units=state.captains,localClock=null){
     RolePassives.pursuit(cp);
     if(cp.attackClosed)continue;
     const outcome=resolveTile(cp),aim=outcome.result==='graze'?outcome.target:cp.pursuitAim?.to||order.to;
-    if(outcome.result==='spent'){closeVolley(cp);continue}
+    if(outcome.result==='spent'){
+      if(!volleyMayResume(cp,'spent')){closeVolley(cp);continue}
+      outcome.result='miss';
+    }
     if(remaining>1e-8){
       if(outcome.result==='evade'){cp.windup=null;continue}
       if((outcome.target||outcome.result==='structure')&&!cp.windup)cp.windup={at:state.elapsed,duration:remaining,tx:aim.x,ty:aim.y};
@@ -1921,8 +1960,28 @@ function engagement(hits,units=state.captains,localClock=null){
       continue;
     }
     orderedStrike(cp,outcome,aim,hits,power);
-    if(!outcome.target)closeVolley(cp);
+    if(!outcome.target&&!volleyMayResume(cp,outcome.result))closeVolley(cp);
   }
+}
+// Losing one firing opportunity must not discard a live target or the
+// rest of a predicted volley. No extra time, extra damage or free retarget.
+function volleyMayResume(cp,result){
+  if(cp.order.structure)return false;
+  const aim=cp.pursuitAim||cp.order;
+  if(result==='blocked'){
+    const original=aim.originalId&&state.captains.find(u=>u.live&&u.side!==cp.side&&
+      u.id===aim.originalId&&u.deployment===aim.originalDeployment);
+    return !!(foeAt(cp,aim.to)||original||inboundElite(cp,aim.to))&&
+      (cp.shotsFired>0||lineOfSight(cp,aim.to,false,null,null));
+  }
+  if(result!=='spent'&&result!=='miss')return false;
+  if(!basicAttackInRange(cp,aim.to,FieldAbilities.stat(cp,'rng')))return false;
+  if(inboundElite(cp,aim.to))return true;
+  if(aim.originalId)return false;
+  if(cp.order.forecastUntil==null||state.time>=cp.order.forecastUntil){
+    cp.order.forecast=crewCanReach(cp,aim.to);cp.order.forecastUntil=state.time+.3;
+  }
+  return cp.order.forecast;
 }
 function attackCanContinue(cp){
   if(inHomeBerth(cp)||cp.attackClosed||cp.shotsFired>=cp.order.budget)return false;
@@ -1931,13 +1990,11 @@ function attackCanContinue(cp){
   if(outcome.result!=='blocked'&&cp.role==='돌격'&&cp.pursuitMark&&!targetAlive(cp.pursuitMark)){
     RolePassives.pursuit(cp);if(!cp.attackClosed)return true;
   }
-  if(outcome.result==='spent')return closeVolley(cp);
-  if(outcome.result==='miss'){
-    if(inboundElite(cp,aim))return true;
-    if(cp.order.forecastUntil==null||state.time>=cp.order.forecastUntil){
-      cp.order.forecast=crewCanReach(cp,aim);cp.order.forecastUntil=state.time+.3;
-    }
-    if(cp.order.forecast)return true;
+  if(!cp.attackClosed&&volleyMayResume(cp,outcome.result))return true;
+  if(outcome.result==='spent'){
+    if(!cp.order.structure&&cp.shotsFired<cp.order.budget)
+      cp.feedback={at:state.elapsed,text:'표적 이탈',color:'#B0B8C4'};
+    return closeVolley(cp);
   }
   if(!cp.shotsFired){orderedStrike(cp,outcome,aim,[],0);cp.shotsFired++}
   else tacticalFeedback(cp,outcome.result,aim);
