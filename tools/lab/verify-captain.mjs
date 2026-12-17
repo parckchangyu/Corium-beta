@@ -128,6 +128,9 @@ function suite(){
     a.activeSkills=['C01'];
     b.defense=.25;
     b.order=guarding?{kind:'guard'}:null;
+    const intercepted=[];
+    orderedStrike(a,{result:'intercept',target:b},tilePosition(b),intercepted,100);
+    near(intercepted[0].damage,guarding?22.5:30);
     const hp=b.curhp;
     assert.ok(FieldAbilities.playerSkill(0,a,b,'C01'));
     near(hp-b.curhp,guarding?90:120);
@@ -308,8 +311,8 @@ function suite(){
       B06:{atk:133,hp:207,defense:0.09,cost:165},
       B07:{atk:128,hp:220,defense:0.1,cost:170},
       B08:{atk:122,hp:230,defense:0.11,cost:175},
-      B09:{atk:204,hp:198,defense:0.06,cost:200},
-      B10:{atk:125,hp:203,defense:0.11,cost:180},
+      B09:{atk:204,hp:198,defense:0.06,cost:210},
+      B10:{atk:125,hp:203,defense:0.11,cost:190},
       B11:{atk:178,hp:216,defense:0.11,cost:185},
       B12:{atk:135,hp:185,defense:0.08,cost:215},
       B13:{atk:108,hp:255,defense:0.13,cost:160},
@@ -317,8 +320,8 @@ function suite(){
       B15:{atk:103,hp:222,defense:0.11,cost:140},
       B16:{atk:114,hp:195,defense:0.08,cost:140},
       B17:{atk:91,hp:286,defense:0.16,cost:135},
-      B18:{atk:102,hp:230,defense:0.11,cost:155},
-      B19:{atk:102,hp:220,defense:0.1,cost:145},
+      B18:{atk:102,hp:230,defense:0.11,cost:165},
+      B19:{atk:102,hp:220,defense:0.1,cost:155},
       B20:{atk:91,hp:260,defense:0.15,cost:140},
       A01:{atk:115,hp:609,defense:0.32,cost:250},
       A02:{atk:97,hp:478,defense:0.28,cost:225},
