@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.503',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.505',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1045,12 +1045,12 @@ globalThis.TrainingProfile=(()=>{
       text:'지휘관님, 해안에 무사히 도착했어요\n이 행성에 묻힌 코리움을 차지하려고 네 세력이 모였어요',next:'전장 둘러보기'},
     carrier(0,'아군 캐리어를 눌러 보세요','우리를 여기까지 데려온 함선이에요\n아군 표시나 함선을 눌러 보세요'),
     {title:'이곳이 아군의 기지예요',text:'캐리어에서 병력을 내보내고\n광산에서 가져온 코리움을 보관해요',focus:'#modal .commandName',next:'상대 확인하기'},
-    carrier(1,'적 캐리어를 찾아보세요','건너편에 적도 도착했어요\n적 캐리어를 누르면 어떤 정보가 보일까요?'),
+    carrier(1,'적 캐리어를 찾아보세요','건너편에 적도 도착했어요\n적 캐리어를 눌러 정찰하세요'),
     {title:'적의 강화 현황이에요',text:'적이 전투와 채굴에 얼마나 투자했는지\n언제든 이렇게 확인할 수 있어요',left:true,focus:'#modal .enemyLevel',next:'광산 찾기'},
     findMine([0],'가운데 1번 광산을 누르세요','보랏빛 결정이 코리움이에요\n전장 가운데에 가장 큰 광산이 있어요'),
     findMine([1,2],'작은 광산도 찾아보세요','2번과 3번은 소형 광산이에요\n둘 중 한 곳을 눌러 보세요'),
-    {title:'전장은 가로 8칸, 세로 8칸이에요',text:'바닥의 선을 따라 한 칸씩 세어 보세요\n병력이 움직일 거리도 이 칸으로 재요',next:'시점 돌리기'},
-    {checkpoint:true,restore:start,title:'다른 각도에서 볼까요?',focus:'#stage',
+    {title:'바닥의 선을 보세요',text:'병력은 이 선으로 나뉜 칸을 따라 움직여요\n공격할 때도 한 칸을 콕 집어 노려요',next:'시점 돌리기'},
+    {checkpoint:true,restore:start,title:'전장을 돌려 보세요',focus:'#stage',
       text:'전장에 두 손가락을 대고 비튼 뒤 떼세요\n아래 회전 버튼을 눌러도 돼요',
       enter(){initialOrbit=cam.orbit||0},
       done:()=>Math.abs((cam.orbit||0)-initialOrbit)>.12&&!globalThis.CoriumFieldBusy?.(),
@@ -1077,11 +1077,11 @@ globalThis.TrainingProfile=(()=>{
       play:true,done:()=>leader.mode==='mining'},
     {title:'대장이 채굴을 시작했어요',text:'조금만 기다려 보세요\n코리움을 다 캐면 짐을 싣고 스스로 돌아와요',
       play:true,done:()=>leader.mode==='back'&&leader.carry>0},
-    {title:'코리움 10을 실었어요',text:'아직 캐리어에 도착하기 전이에요\n지금 아군의 보유량은 얼마일까요?',focus:ore,
-      choices:[['300',()=>{}],['310',()=>{h.note('운반 중인 짐은 아직 보유량에 들어가지 않아요');return false}]]},
-    {title:'이제 캐리어로 돌아가요',text:'아군 보유량은 그대로 300이에요\n대장이 짐을 내려놓을 때 숫자가 어떻게 바뀌는지 보세요',
+    {title:'대장이 짐을 실었어요',text:'운반 중인 코리움은 아직 쓸 수 없어요',
+      tiles:()=>[{x:leader.x,y:leader.y,label:'운반 중'}],next:'귀환 지켜보기'},
+    {title:'캐리어로 돌아가는 중',text:'대장이 짐을 내릴 때 아군 코리움 표시를 보세요',
       focus:ore,play:true,done:()=>leader.unloadedAt!=null&&state.corium[0]>balance},
-    {title:'첫 입고로 310이 됐어요',text:'대장이 가져온 10이 보유량에 더해졌어요\n다른 두 기도 돌아오는 대로 한 번씩 입고해요',focus:ore,next:'채굴 경로 바꾸기'},
+    {title:'첫 입고 완료',text:'보유량이 늘었어요\n이제 이 코리움으로 병력을 출격시키거나 강화할 수 있어요',focus:ore,next:'채굴 경로 바꾸기'},
     {...carrier(0,'아군 캐리어를 누르세요','이제 가운데 대형 광산에도 트루퍼를 보내 볼게요'),
       checkpoint:true,restore(){
         sendTeam();
@@ -1093,9 +1093,9 @@ globalThis.TrainingProfile=(()=>{
     {title:'두 광산으로 나뉘었어요',text:'번호 아래를 보세요\n1번에 1기, 3번에 2기가 배정됐어요\n이제 1번을 한 번 더 눌러 경로를 끄세요',
       focus:'[data-mine="0"]',done:()=>!state.mineSelection[0][0]},
     {title:'3번에 다시 3기를 배정했어요',text:'경로를 바꾸면 채굴 중인 아군 모두 처음부터 다시 캐요\n이미 실은 짐은 그대로 가져와요',
-      focus:'#mineRouteHint',next:'혼잡할 때는?'},
-    {title:'한 칸에 몇 기가 일하나요?',enter:()=>hidePanels(),tiles:faces([2]),
-      text:'지금처럼 3기까지는 괜찮아요\n같은 칸에서 아군 4기 이상이 함께 캐면 느려져요\n그때는 다른 경로도 열어 나눠 보내세요'}
+      focus:'#mineRouteHint',next:'채굴 칸 살펴보기'},
+    {title:'붐비면 나눠 보내세요',enter:()=>hidePanels(),tiles:faces([2]),
+      text:'같은 칸에서 아군 4기 이상이 함께 캐면 느려져요\n그땐 다른 광산으로 가는 길도 열어 주세요'}
   ];
   return {'01':landing,'02':mining};
 };
@@ -1138,8 +1138,8 @@ globalThis.TrainingProfile=(()=>{
     tap('마테오 레온을 눌러 보세요','잠깐 누르면 토큰을 크게 볼 수 있어요\n아직 코리움은 들지 않아요',token,()=>overlay.classList.contains('open')),
     tap('토큰을 뒤집어 보세요','앞면의 초상과 이름을 확인했으면 뒤집기를 눌러 보세요','#flipToken',()=>!!pick('#recruitOverlay .tokenReverse')),
     tap('능력치를 확인하세요','이동력과 사거리를 확인한 뒤 오른쪽 위의 ×를 누르세요','#inspectClose',()=>!overlay.classList.contains('open')),
-    {checkpoint:true,restore(){h.start({deck:roster});showDrawer()},title:'출격 비용은 200이에요',text:'코리움 300에서 200을 쓰면 얼마가 남을까요?',
-      choices:[['100',()=>true],['200',()=>{h.note('출격 비용 200을 빼 보세요');return false}]]},
+    {checkpoint:true,restore(){h.start({deck:roster});showDrawer()},title:'마테오의 출격 준비',
+      text:()=>'마테오를 전장에 배치하면 코리움 '+deployCost(0,'U10')+'을 써요',focus:token+',#score0',next:'출격하기'},
     {title:'토큰을 끌어서 놓으세요',text:'마테오 레온의 토큰을 누른 채 전장의 출격 칸으로 옮긴 뒤 손을 떼세요',focus:token,
       berth:t=>!dist(t,home),tiles:[{...home,label:'출격'}],done:()=>state.captains.some(u=>u.id==='U10'&&u.live)},
     {title:'첫 출격 성공',text:()=>`코리움 ${state.corium[0]}이 남았어요\n왼쪽 초상에서 명령을 내렸는지도 확인할 수 있어요`,focus:slot+',#score0'}
@@ -1151,7 +1151,7 @@ globalThis.TrainingProfile=(()=>{
     {checkpoint:true,title:'지금은 커맨드예요',text:'실전에서는 40초 동안 명령을 정해요\n설명을 읽는 동안 훈련 시계는 멈춰 있어요',focus:'#phaseLabel',
       enter:movementSetup},
     {title:'마테오 레온을 선택하세요',text:'왼쪽 아군 초상이나 전장의 마테오 레온을 누르세요',
-      focus:slot,allowStage:true,tiles:[home],done(){
+      focus:slot,allowStage:true,tiles:[{...home,click:()=>showCaptain(a)}],done(){
         // A drag to the carrier is a valid withdrawal in the live engine.
         if(!a.live){h.goto(0);h.note('철수한 마테오를 다시 출격시켰어요');return false}
         return selection===a;
@@ -1173,15 +1173,15 @@ globalThis.TrainingProfile=(()=>{
   const attack=[
     {checkpoint:true,title:'적의 초상을 누르세요',text:'아래쪽 적군 목록에서 통뼈를 골라 보세요',enter(){setup();lock()},focus:other,done:()=>selection===b},
     tap('상세 스탯을 누르세요','적의 사거리를 먼저 읽으면 안전한 위치를 고를 수 있어요','[data-info-elite="stats"]',()=>eliteInfo==='stats'),
-    {title:'적의 사거리는 1이에요',text:'사거리 1은 주변 여덟 칸, 2는 가로와 세로로 두 칸 이내인 정사각형이에요\n사거리 3은 상하좌우 직선으로 닿아요'},
+    {title:'통뼈는 근접전에 강해요',text:'바로 옆 칸까지 붙으면 대각선에서도 공격해요\n한 칸 더 떨어져 싸워 보세요'},
     tap('우리 엘리트를 선택하세요','마테오 레온의 사거리는 2예요\n지금 거리에서는 우리만 공격할 수 있어요',slot,()=>selection===a),
     mode('attack','공격을 누르세요','공격할 수 있는 칸이 표시돼요'),
     fire('통뼈가 있는 칸을 누르세요','명령은 지정한 칸을 기준으로 판정해요'),
     ready(),
     {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,hold:true,done:()=>b.curhp<b.hp},
-    {title:'타격 · 100%',text:()=>`적군 초상 옆에 타격이 떴어요\n공속 ${displayAttackSpeed(a.spd)}를 반올림한 ${attackCount(a)}회로 피해를 나눠 줘요`,focus:other},
-    {checkpoint:true,title:'이동 뒤 공격해 볼까요?',text:'한 번에 여러 명령을 예약할 수 있어요\n먼저 이동을 누르세요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
-    move(flank,'옆 칸으로 이동하세요','도착한 위치에서 다음 공격의 사거리를 계산해요'),
+    {title:'첫 타격 성공',text:'적군 초상 옆에 타격이 떴어요\n적이 그 칸에 남아 있으면 연속으로 맞아요',focus:other},
+    {checkpoint:true,title:'이동과 공격을 이어 보세요',text:'한 번에 여러 명령을 예약할 수 있어요\n먼저 이동을 누르세요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
+    move(flank,'옆 칸으로 이동하세요','이동을 마친 칸에서 다음 공격이 시작돼요'),
     mode('attack','이번엔 공격을 누르세요','이동할 위치에서 통뼈까지 닿는지 보세요'),
     fire('두 번째 명령을 지정하세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'① 이동　② 공격',text:'이동한 뒤 사거리가 닿으면 공격해요\n준비되면 두 명령을 실행해 볼게요',focus:'[data-mode="move"],[data-mode="attack"]'},
@@ -1204,7 +1204,7 @@ globalThis.TrainingProfile=(()=>{
     tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
     tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
     {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
-    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬은 언제 쓸까요?',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
+    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬을 확인하세요',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
       enter:()=>showCaptain(a),focus:'[data-skills="C03"]'},
     tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
     {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
@@ -1215,7 +1215,7 @@ globalThis.TrainingProfile=(()=>{
     move(front,'표시된 칸까지 전진하세요','두 칸 이동해도 아직 사거리가 한 칸 모자라요'),
     skill('C03','② 돌진을 누르세요','이번에는 예약 시전이에요\n돌진을 미리 정하면 이동 다음에 실행돼요'),
     dash('빈칸까지 돌진하세요','이동을 마칠 위치에서 직선으로 두 칸 앞을 지정하세요'),
-    mode('attack','③ 공격을 누르세요','돌진이 끝날 위치에서 공격 범위를 계산해요'),
+    mode('attack','③ 공격을 누르세요','돌진이 끝나는 칸에서 공격할 수 있는 곳을 보세요'),
     choose({x:4,y:2},'공격','통뼈를 지정하세요','이제 바로 앞에 적이 있어요',()=>planAttack(a,b,b),()=>a.order?.kind==='attack'),
     {title:'① 이동　② 돌진　③ 공격',text:'버튼의 숫자가 실제 실행 순서예요\n경계를 고르면 이 세 명령은 모두 취소돼요',focus:'[data-mode="move"],[data-skills="C03"],[data-mode="attack"]'},
     ready(),
@@ -1242,14 +1242,14 @@ globalThis.TrainingProfile=(()=>{
   const evade=[
     {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
     skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
-    choose({x:4,y:6},'회피','한 칸 물러나세요','적의 사거리는 1이에요\n뒤로 물러나면 두 칸이 돼요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
+    choose({x:4,y:6},'회피','한 칸 물러나세요','뒤쪽 빈칸으로 피하면 적의 사거리에서 벗어나요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
     {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,done:()=>state.time>.65},
     {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,done:slip},
-    {title:'공격이 멈췄어요',text:()=>`회피 −0이 한 번 뜨고 ${a.order.remaining}회가 남았어요\n이때 이동 스킬로 적의 상하좌우에 붙으면 남은 공격을 이어 갈 수 있어요`,enter:remember,focus:slot},
+    {title:'공격이 멈췄어요',text:'회피 −0이 한 번 떴어요\n남은 공격이 있을 때 이동기로 적의 상하좌우 한 칸에 붙어 보세요',enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
     dash('적 바로 앞으로 돌진하세요','표시된 빈칸으로 들어가세요\n장애물이 사이를 막으면 추격할 수 없어요'),
     {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,done:resumed},
-    {title:'추격 성공',text:()=>`추격으로 피해를 줬어요\n남은 공격은 ${a.order?.remaining||0}회예요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요`,focus:other}
+    {title:'추격 성공',text:'적군 초상 옆에 재조준이 떴어요\n같은 적에게 남은 공격을 이어 갔어요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요',focus:other}
   ];
   const timed=[
     {title:'실전 연습',text:'첫 타격 직후 적이 회피해요\n시계가 멈추지 않는 동안 돌진을 써서 추격하세요',next:'도전 시작',enter:contact},
@@ -1302,22 +1302,22 @@ globalThis.TacticsTraining=function(h){
     enter(){hidePanels()},focus:'#readyBtn',done:()=>state.ready[0]||state.phase==='action'});
 
   const shots=[
-    {checkpoint:true,title:'적이 다른 칸으로 가면?',text:'마테오가 통뼈의 현재 칸을 노려요\n첫 타격은 기본 피해의 100%예요\n그다음 통뼈가 두 칸 이동해요',
+    {checkpoint:true,title:'통뼈가 움직여요',text:'마테오가 통뼈의 현재 칸을 노려요\n첫 타격 뒤 통뼈가 옆으로 빠져요',
       enter(){field();enemy('B01',rear,right);planAttack(hero,rear)},
       tiles:[mark(rear,'공격'),mark(right,'도착')],next:'공격 보기'},
     watch(),
-    {title:'스침 · 50%',text:'통뼈가 움직여도 마테오의 사거리 안에 보여요\n처음 노린 적이 몇 칸을 이동했든 남은 공격은 절반의 피해를 줘요',next:'사거리 밖이라면?'},
+    {title:'스침 · 50%',text:'통뼈가 움직여도 마테오의 사거리 안에 보여요\n처음 노린 적이 몇 칸을 이동했든 남은 공격은 절반의 피해를 줘요',next:'근접 공격 보기'},
     {checkpoint:true,title:'이번에는 근접 공격이에요',text:'존 머서의 사거리는 한 칸이에요\n바로 앞의 통뼈가 한 칸 물러나요',
       enter(){field('U01');enemy('B01',gate,rear);planAttack(hero,gate)},
       tiles:[mark(gate,'공격'),mark(rear,'도착')],next:'공격 보기'},
     watch(1.15),
-    {title:'회피 · −0',text:'통뼈가 사거리 밖으로 나가 피해가 멈췄어요\n남은 공격이 있을 때 이동 스킬로 같은 적 옆에 붙으면 추격할 수 있어요',next:'빈칸을 노리면?'},
+    {title:'회피 · −0',text:'통뼈가 사거리 밖으로 나가 피해가 멈췄어요\n남은 공격이 있을 때 이동 스킬로 같은 적 옆에 붙으면 추격할 수 있어요',next:'빈칸 공격 보기'},
     {checkpoint:true,title:'빈칸 옆에 적이 있어요',text:'이번에는 마테오가 빈칸을 공격해요\n통뼈는 그 옆에서 움직이지 않아요',
       enter(){field();enemy('B01',side);planAttack(hero,rear)},
       tiles:[mark(rear,'공격')],next:'공격 보기'},
     watch(.5),
-    {title:'불발 · 피해 없음',text:'노린 빈칸에 적이 들어오지 않았어요\n옆 칸에 있는 통뼈에게는 스침도 발생하지 않아요',next:'앞이 막히면?'},
-    {checkpoint:true,title:'아군이 사선에 들어와요',text:'마테오와 통뼈 사이로 존 머서가 이동해요\n첫 타격 뒤에 어떤 일이 생길까요?',
+    {title:'불발 · 피해 없음',text:'노린 빈칸에 적이 들어오지 않았어요\n옆 칸에 있는 통뼈에게는 스침도 발생하지 않아요',next:'사선 확인하기'},
+    {checkpoint:true,title:'아군이 사선에 들어와요',text:'마테오와 통뼈 사이로 존 머서가 이동해요\n첫 타격 뒤 통뼈의 피해 표시를 지켜보세요',
       enter(){field();enemy('B01',rear);planMove(h.spawn('U01',right.x,right.y),gate);planAttack(hero,rear)},
       tiles:[mark(gate,'이동'),mark(rear,'공격')],next:'공격 보기'},
     watch(.55),
@@ -1333,8 +1333,8 @@ globalThis.TacticsTraining=function(h){
   shots.push(
     {checkpoint:true,...mode('attack','이번엔 직접 노려 보세요','통뼈가 마테오를 향해 한 칸 다가올 거예요\n공격을 눌러 적중에 도전하세요'),
       enter(){field();enemy('B01',rear,gate);showCaptain(hero)}},
-    {title:'어느 칸을 공격할까요?',text:'통뼈가 마테오를 향해 한 칸 다가와요\n세 칸 중 한 곳을 고르세요',
-      tiles:[attack(rear,'A'),attack(side,'B'),attack(gate,'C')],done:reserved},
+    {title:'한발 앞서 조준하세요',text:'통뼈가 마테오 쪽으로 한 칸 다가와요\n적이 들어올 칸에 공격을 예약하세요',
+      tiles:[{...attack(rear,'현재'),aboveUnit:true},attack(side,'빈칸'),attack(gate,'빈칸')],done:reserved},
     ready(),watch(),
     {title:()=>success()?'예측 성공 · 200%':hero.order?.result==='graze'?'타격 뒤 스침':'불발',
       text:()=>success()?'통뼈의 이동을 정확히 읽었어요\n적이 들어올 빈칸을 노려 두 배의 피해를 줬어요':
@@ -1361,7 +1361,7 @@ globalThis.TacticsTraining=function(h){
     {title:'경계만 남았어요',text:'이동과 공격이 사라졌죠?\n경계는 단독 명령이라 순서 번호가 붙지 않아요',focus:'[data-mode="guard"]',next:'진입 막기'},
     ready(),
     play('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
-    {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 있어요\n새 공격 명령 없이도 장다리를 상대할 수 있을까요?',next:'계속 지켜보기'},
+    {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 남아 있어요\n마테오가 다음에 누구를 노리는지 보세요',next:'계속 지켜보기'},
     play('대상을 바꿨어요','경계는 상대가 사라지면 범위 안의 다른 적을 찾아요',()=>second.curhp<12),
     {title:'장다리의 체력이 줄었어요',text:'경계는 행동 단계가 끝날 때까지 이어져요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
     play('첫 라운드 마무리','장다리가 경계 범위 안에 남아 있어요',()=>state.round===2),
@@ -1376,7 +1376,7 @@ globalThis.TacticsTraining=function(h){
 
 ;// The practice roster and all decisions are local to this lesson visit.
 globalThis.AdvancedTraining=function(h){
-  let hero,worker,rival,started,choice,projections,first,enemy,health;
+  let hero,worker,rival,started,first,enemy,health;
   const home={x:4,y:7},front={x:4,y:5},dock={x:3,y:0},wing={x:4,y:3};
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
   const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
@@ -1437,12 +1437,11 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start({funds:500});showCarrier()}},
     {title:'수용량을 늘리세요',text:'수용량을 눌러 코리움 150으로 두 자리를 여세요',focus:capacity,done:()=>troopCapacity(0)===5},
     tab('ops','현재 인원은 3/5예요','새로 생긴 두 자리는 아직 비어 있어요\n운용 탭으로 돌아가세요'),
-    {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 누르세요\n한 기에 50씩 총 100이 들어요',focus:'[data-recruit]',done:()=>count()===5},
-    tab('up','5/5 · 수송대 완성','코리움이 250 남았어요\n강화 탭에서 채굴 속도를 높여 봐요'),
-    {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 채굴 속도가 12%p 올라요\n왕복 이동 시간은 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
-    {title:'전투를 한 단계 올리세요',text:'트루퍼의 최대 체력이 3 늘고 트루퍼끼리 싸울 때 공격력과 방어력이 올라요',focus:combat,done:()=>state.upgrades[0][0]===1},
-    {title:'강화 비용도 승리에 영향을 줘요',text:'코리움 450을 써서 50이 남았어요\n승리 목표 3,500까지 모아야 할 양도 그만큼 늘었어요',
-      focus:crew+',#score0',html:()=>stats(['트루퍼',count()+' / '+troopCapacity(0)],['목표까지',money(CFG.goal-state.corium[0])])}
+    {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 눌러 빈자리를 채우세요',focus:'[data-recruit]',done:()=>count()===5},
+    tab('up','5/5 · 수송대 완성','강화 탭에서 채굴 속도를 높여 봐요'),
+    {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 광산에서 짐을 더 빨리 실어요\n이동 속도는 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
+    {title:'전투를 한 단계 올리세요',text:'트루퍼가 더 오래 버티고 적 트루퍼에게 더 큰 피해를 줘요',focus:combat,done:()=>state.upgrades[0][0]===1},
+    {title:'수송대 준비 완료',text:'강화에 쓴 코리움은 보유량에서 빠져요\n승리가 가까워지면 다음 입고까지 아껴 두세요',focus:crew+',#score0'}
   ];
 
   const reserve=[
@@ -1497,37 +1496,6 @@ globalThis.AdvancedTraining=function(h){
     {title:'적 캐리어 격침',text:'적 캐리어 체력을 0으로 만들면 코리움을 3,500까지 모으기 전에도 승리해요'}
   ];
 
-  // Three projections start from the same unopposed central route. Use the
-  // game's fixed step, pathing, congestion, mining and unloading rules. Only
-  // the selected purchase is committed to the live exercise afterwards.
-  const growth=['트루퍼 2기','채굴 강화','저축'];
-  function invest(index){
-    if(index===0){produceTrooper(0);produceTrooper(0)}
-    if(index===1)applyTrooperUpgrade(0,1);
-  }
-  function forecast(_,index){
-    const live=state;
-    try{
-      state={...live,upgrades:live.upgrades.map(row=>row.slice()),troops:live.troops.map(t=>({...t})),
-        spawns:live.spawns.slice(),corium:live.corium.slice(),coriumSpent:[0,0],deposits:[0,0],
-        richDeposits:[0,0],deliveryCues:[],mineWorkers:live.mineWorkers.slice(),tacticalStats:null};
-      invest(index);
-      state.settlingCommand=true;
-      const balances=[state.corium[0]],steps=Math.round(CFG.command/BATTLE_STEP);
-      for(let i=1;i<=steps*3;i++){
-        state.elapsed+=BATTLE_STEP;
-        for(const t of state.troops)troopStep(t,BATTLE_STEP);
-        countMineWorkers();
-        if(i===steps||i===steps*3)balances.push(state.corium[0]);
-      }
-      return balances;
-    }finally{state=live}
-  }
-  function compare(){
-    return '<table class="lessonForecast"><thead><tr><th>투자</th><th>직후</th><th>40초 후</th><th>120초 후</th></tr></thead><tbody>'+
-      projections.map((row,i)=>'<tr'+(i===choice?' class="chosen"':'')+'><th>'+(i===choice?'✓ ':'')+growth[i]+'</th>'+
-        row.map(n=>'<td>'+money(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-  }
   function central(){
     state.mineSelection[0]=state.mines.map((v,i)=>!i);
     distributeTroopers(0);
@@ -1538,17 +1506,15 @@ globalThis.AdvancedTraining=function(h){
     planMove(hero,{x:4,y:6});planAttack(hero,enemy,enemy);
   }
   const investment=[
-    {checkpoint:true,title:'1 / 3　안전한 중앙 광산',wide:true,
-      text:'코리움 300 · 트루퍼 3/5\n적이 없는 중앙 광산을 오래 쓸 수 있어요\n120초 뒤 보유량을 늘리려면 어떻게 할까요?',
+    {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n트루퍼 생산을 두 번 누르세요',
       enter(){
-        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();
-        projections=growth.map(forecast);
+        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
       },
-      choices:growth.map((name,i)=>[name+(i===2?'':' · 100'),()=>{choice=i;invest(i);updateHUD()}])},
-    {title:'시간에 따른 보유 코리움',wide:true,text:'40초 뒤엔 저축이 앞서지만, 120초 동안 수송로를 지키면 트루퍼 두 기의 추가 입고가 생산비를 넘어요',
-      html:compare,choices:[['다른 선택 보기',again(0)],['다음 문제',()=>{}]]},
-    {checkpoint:true,title:'2 / 3　위험한 수송로',
-      text:'코리움 200 · 트루퍼 5/5\n적이 코리움 20을 실은 트루퍼를 노려요\n체력이 6 남은 수송대를 지켜 보세요',
+      focus:'[data-recruit]',done:()=>count()===5},
+    {...run('중앙 광산으로 출발','새로 합류한 트루퍼도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',
+      ()=>activeTroops(0).some(t=>t.mode==='mining')),hold:true},
+    {checkpoint:true,title:'수송대가 매복에 걸렸어요',
+      text:'짐을 실은 트루퍼가 한 대만 더 맞으면 쓰러져요\n호위를 보내거나 그대로 돌파하세요',
       enter(){
         h.start({funds:200,deck:ordered('U10')});
         state.upgrades[0][2]=1;spawnTrooper(0);spawnTrooper(0);central();
@@ -1559,13 +1525,14 @@ globalThis.AdvancedTraining=function(h){
         planMove(enemy,front);planAttack(enemy,worker,worker);state.ready[1]=true;
       },
       tiles:[here({x:4,y:6},'수송'),here({x:4,y:4},'적')],
-      choices:[['채굴 강화 · 100',()=>applyTrooperUpgrade(0,1)],['마테오 호위 · 200',escort],['저축',()=>{}]]},
-    {title:'수송로 교전',text:'트루퍼가 적의 공격을 견디고 캐리어에 도착하는지 지켜보세요',
+      choices:[['마테오 호위',escort],['단독 돌파',()=>{}]]},
+    {title:'수송로 교전',text:'트루퍼가 캐리어까지 무사히 돌아오는지 지켜보세요',
       enter(){phaseAction();hidePanels()},play:true,done:()=>worker.hp<=0||state.deposits[0]>0},
-    {title:()=>worker.hp>0?'호위에 성공했어요':'짐을 잃었어요',text:()=>worker.hp>0?'마테오가 공격을 받아 주는 사이 트루퍼가 안전하게 입고했어요':'입고 전에 쓰러지면 짐을 잃어요\n위험한 구간에서는 엘리트를 보내 수송대를 보호하세요',
-      html:()=>stats([worker.hp>0?'호위 성공 · 입고':'트루퍼 전사 · 입고','+'+state.deposits[0]],['남은 트루퍼',count()+' / 5'],['보유 코리움',state.corium[0]]),
-      choices:[['다른 선택 보기',again(2)],['다음 문제',()=>{}]]},
-    {checkpoint:true,title:'3 / 3　결승선 앞에서',text:'아군 3,460 · 적군 3,480\n아군은 두 기가 20씩, 적군은 한 기가 20을 싣고 복귀 중이에요\n아군이 먼저 도착해요',
+    {title:()=>worker.hp>0?'호위 성공':'짐을 잃었어요',
+      text:()=>worker.hp>0?'마테오가 공격을 막아 주는 사이 트루퍼가 짐을 내렸어요':'트루퍼가 쓰러지면 실은 짐도 사라져요\n다시 지휘해서 마테오를 보내 보세요',
+      focus:'#score0',choices:[['다시 지휘',again(2)],['마지막 수송',()=>{}]]},
+    {checkpoint:true,title:'마지막 수송대가 돌아와요',
+      text:'우리 짐이 먼저 도착하면 이겨요\n지금 마테오를 출격시키면 그만큼 보유량이 줄어요',
       enter(){
         h.start({funds:3460,deck:ordered('U10')});state.corium[1]=3480;
         state.upgrades[0][2]=1;
@@ -1573,12 +1540,11 @@ globalThis.AdvancedTraining=function(h){
         returnCargo(a,3,5,1.32);returnCargo(b,4,5,1.32);returnCargo(e,4,3,.76);
         updateHUD();
       },
-      choices:[['트루퍼 생산 · 50',()=>produceTrooper(0)],['그대로 입고',()=>{}],['마테오 출격 · 200',()=>deployElite(0,'U10',home)]]},
-    run('입고 경쟁','먼저 3,500에 도달하는 쪽이 이겨요\n두 캐리어의 보유량을 확인하세요',()=>state.winner!==null),
-    {title:'마지막 지출이 만든 차이',text:()=>state.winner===0?'40을 그대로 입고해 적보다 먼저 3,500을 달성했어요':'코리움 '+state.coriumSpent[0]+'을 써서 40을 입고해도 승리까지 '+(CFG.goal-state.corium[0])+'이 부족했어요',
-      html:()=>stats([state.winner===0?'승리 · 아군':'패배 · 아군',money(state.corium[0])],['적군',money(state.corium[1])]),
-      choices:[['다시 도전',again(5)],['판단 정리',()=>{}]]},
-    {title:'투자하기 전에 확인하세요',text:'생산비를 회수할 시간이 있나요?\n채굴한 자원을 안전하게 운반할 수 있나요?\n지금 들어올 짐만으로 이길 수 있나요?'}
+      focus:score,choices:[['출격 보류',()=>{}],['마테오 출격',()=>deployElite(0,'U10',home)]]},
+    run('입고 경쟁','두 캐리어의 코리움 표시를 지켜보세요',()=>state.winner!==null),
+    {title:()=>state.winner===0?'채굴 승리':'적이 먼저 목표를 달성했어요',
+      text:()=>state.winner===0?'출격을 미룬 덕에 마지막 짐이 도착하자마자 승리했어요':'아군이 먼저 도착했지만 출격 비용 때문에 목표에 못 미쳤어요\n이번에는 출격을 미뤄 보세요',
+      focus:score,choices:[['다시 지휘',again(5)],['훈련 마치기',()=>{}]]}
   ];
 
   const designation=[
@@ -1598,10 +1564,7 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start({deck:ordered('U01')});showDrawer()},focus:'[data-deploy="U01"]',tiles:[here(home,'출격')],done:()=>!!atBase('U01')},
     {title:'출격한 캡틴의 특수 명령',text:'세력의 필살기는 출격한 캡틴만 쓸 수 있어요\n전투 중에는 캡틴을 바꿀 수 없고 전사해도 다른 엘리트가 이어받지 못해요',
       enter(){hero=atBase('U01');showCaptain(hero)},focus:ultimate},
-    {title:'캡틴 전용 조각',text:'캠페인이나 AI 대전에서 승리하면 출격한 캡틴의 조각을 1개 받아요\n철수하거나 전사해도 출격 기록은 남아요'},
-    {title:'두 번 출격했다면?',text:'한 전투에서 존 머서를 두 번 출격시켜 이겼어요\n전용 조각은 몇 개일까요?',
-      choices:[['0개',()=>{h.note('한 번이라도 출격했다면 기록이 남아요');return false}],['1개',()=>{}],['2개',()=>{h.note('여러 번 출격해도 승리 보상은 한 번만 받아요');return false}]]},
-    {title:'승리한 전투당 한 개예요',text:'캡틴을 손패에만 두면 받을 수 없어요\n이 훈련에서는 실제 조각을 지급하지 않아요'}
+    {title:'존 머서의 출격이 기록됐어요',text:'캠페인이나 AI 대전에서 이기면 출격한 캡틴의 조각을 전투당 하나 받아요\n훈련에서는 지급되지 않아요',focus:'#left [data-slot="0"]'}
   ];
   function changeRound(n){
     state.round=n;CaptainOrders.newRound();updateHUD();
@@ -1878,6 +1841,7 @@ globalThis.TrainingMock=(()=>{
 
 ;// Course order and progress share stable IDs with the portable reward ledger.
 globalThis.Training=(()=>{
+  const emblems=['mission','mine','deploy','route','strike','pin','guard','spark','crate','crown','deck'];
   const topics=[
     ['전장 살펴보기','테리토스에 착륙해 캐리어와 광산을 찾고 승리 조건을 익혀요'],
     ['코리움 채굴','트루퍼를 따라가며 채굴과 운송을 확인하고 광산을 지정해요'],
@@ -1887,12 +1851,12 @@ globalThis.Training=(()=>{
     ['공격 판정','빈칸을 노리는 예측 공격과 사거리 이탈을 직접 실험해요'],
     ['경계','기존 명령을 경계로 바꾸고 적의 진입을 막아요'],
     ['스킬','패시브와 액티브를 구분하고 액션 도중 직접 개입해요',['패시브와 액티브','명령 ① ② ③','긴급 회피와 추격']],
-    ['캐리어와 자원','출격과 강화에 쓸 코리움을 결정하고 결과를 비교해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','실전 문제 · 자원 투자']],
+    ['캐리어와 자원','트루퍼를 생산하고 캐리어를 지키며 마지막 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 지정하고 세력별 필살기를 실습해요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','80명의 엘리트 중 원하는 다섯 명을 편성해 AI에게 승리하세요']
   ].map(([name,desc,lessons],i)=>{
     const key=String(i+1).padStart(2,'0');
-    return {key,name,desc,items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
+    return {key,name,desc,emblem:emblems[i],items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
   });
   const all=topics.flatMap(t=>t.items),ids=Object.freeze(all.map(item=>item.id));
   const profile=()=>TrainingProfile.get();
@@ -1904,6 +1868,7 @@ globalThis.Training=(()=>{
   let session,mock=false,claiming=false,selected,owner;
   const active=()=>!!session||mock;
   function hub(){
+    const scroll=pane.querySelector('.trainTopics')?.scrollTop;
     if(owner!==profileData){selected=null;owner=profileData}
     const {completed,cursor,claimed,checkpoints}=profile(),next=upcoming();
     selected??=next.slice(0,2);
@@ -1915,22 +1880,22 @@ globalThis.Training=(()=>{
       <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
       ${topics.map(t=>`<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}">
-      <small>${t.key}</small><b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
-      <article><small>훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
+      <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
+      <article data-chapter="${topic.key}"><small>${icon(topic.emblem)}훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
         const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
-        return `<button type="button" data-lesson="${id}" class="${id===next&&!complete?'recommended':''}">
-        ${topic.items.length>1?`<span>${id.slice(2)}　${title}</span>`:''}
+        return `<button type="button" data-lesson="${id}" class="${topic.items.length===1||id===next&&!complete?'recommended':''}">
+        ${topic.items.length>1?`<span><em>${id.slice(2)}</em>${title}</span>`:''}
         <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
         (past&&id==='08C'?'<button type="button" data-timed>실전 연습　·　멈춤 없이 재도전　›</button>':'');
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
     const current=list.querySelector('[aria-pressed=true]');
-    list.scrollTop=current.offsetTop-list.clientHeight/2+current.offsetHeight/2;
+    list.scrollTop=scroll??(current.offsetTop-list.clientHeight/2+current.offsetHeight/2);
     box.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
-      if(b.dataset.topic){selected=b.dataset.topic;hub()}
+      if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
       if(b.dataset.lesson)start(b.dataset.lesson);
       if(b.hasAttribute('data-timed'))start('08C',true);
       if(b.hasAttribute('data-diploma'))collect(b);
@@ -2120,7 +2085,11 @@ globalThis.Training=(()=>{
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
     if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
-    if(b.dataset.tile!=null)return s.tiles[b.dataset.tile].click();
+    if(b.dataset.tile!=null){
+      s.tiles[b.dataset.tile].click();
+      if(session===s&&s.current===item)check();
+      return;
+    }
     if(b.hasAttribute('data-continue')){leave();start(upcoming());return}
     if(b.dataset.answer!=null){
       if(item.choices[b.dataset.answer][1]()===false||s.current!==item)return;
@@ -2154,14 +2123,24 @@ globalThis.Training=(()=>{
         text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?'\n훈련 목록에서 통합 상자를 받아 주세요':'')};
     }
     s.current=item;
+    setPlayback(!!item.play);
     item.enter?.();
     if(s.current!==item)return;
+    // A manual deployment/withdrawal ends on its resting pose. Do not leave
+    // the model suspended over the ship while the player reads the result.
+    if(!item.play&&state?.phase==='command'&&state.hatchAt[0]===state.elapsed){
+      for(const u of state.captains)if(!u.side&&u.entryAt===state.elapsed)u.entryAt-=2;
+      state.hatchAt[0]-=2;
+      state.boarders=state.boarders.filter(u=>u.side||u.boardAt!==state.elapsed);
+      state.motionCues=state.motionCues.filter(e=>e.side||!['landing','boarding'].includes(e.kind));
+    }
     if(!s.replay&&!end&&(index===0||item.checkpoint))TrainingProfile.save({cursor:{id:s.id,step:index}});
     s.focus=value(item.focus)||'';
     s.tiles=value(item.tiles)||[];
-    s.marks.innerHTML=s.tiles.map(({label,click},i)=>{
+    s.projections=[];
+    s.marks.innerHTML=s.tiles.map(({label,click,aboveUnit},i)=>{
       const tag=click?'button':'span';
-      return `<${tag} class="trainMark" ${click?`type="button" data-tile="${i}"`:''}>
+      return `<${tag} class="trainMark${aboveUnit?' aboveUnit':''}" ${click?`type="button" aria-label="${label||value(item.title)}" data-tile="${i}"`:''}>
         <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
     }).join('');
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
@@ -2169,7 +2148,9 @@ globalThis.Training=(()=>{
       item.choices?item.choices.map(([name],i)=>`<button data-answer="${i}">${name}</button>`).join(''):
       item.hold?'<button type="button" data-wait disabled>다음　›</button>':
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
-    s.coach.innerHTML=`<small>훈련　${s.id}　 /　 ${Math.min(index+1,s.steps.length)} · ${s.steps.length}</small>
+    const at=Math.min(index+1,s.steps.length);
+    s.coach.style.setProperty('--progress',100*at/s.steps.length+'%');
+    s.coach.innerHTML=`<small>${icon(emblems[Number(s.id.slice(0,2))-1])}훈련 ${s.id}<span>${at} / ${s.steps.length}</span></small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
@@ -2181,18 +2162,23 @@ globalThis.Training=(()=>{
     const item=s.current;
     if(s.hold||!item.done?.()||item!==s.current)return;
     if(item.hold){
-      s.hold=true;
+      s.hold=true;setPlayback(false);
       const next=s.coach.querySelector('[data-wait]');
       next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
       return;
     }
     go(s.index+1);
   }
+  // Stop both fixed steps and the sub-frame interpolation clock. Keep
+  // rendering so that rotation, selection, drag previews and resize work.
+  const playing=()=>!!session?.current?.play&&!session.hold;
+  function setPlayback(play){
+    if(!play)frameRemainder=0;
+    session.root.dataset.playing=String(play);
+  }
   function step(dt){
-    const s=session;
-    if(!s||s.hold)return;
-    if(s.current.play)tick(dt);
-    else if(state.phase==='command'){state.elapsed+=dt;advanceMotionCues()}
+    if(!playing())return;
+    tick(dt);
     check();
   }
   function layout(){
@@ -2207,10 +2193,16 @@ globalThis.Training=(()=>{
     s.tiles.forEach((t,i)=>{
       const el=s.marks.children[i],{x,y}=env.gridPoint(t.x,t.y),corners=env.tileOutline(t.x,t.y);
       const w=Math.max(...corners.map(p=>Math.abs(p.x-x)))*2,h=Math.max(...corners.map(p=>Math.abs(p.y-y)))*2;
-      Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
-      el.querySelector('polygon').setAttribute('points',corners.map(p=>[p.x-x+w/2,p.y-y+h/2].join(',')).join(' '));
+      // Both the stage and the overlay use viewport CSS pixels. Place the
+      // origin explicitly so no pressed-button transform can move the hit area.
+      const left=x-w/2,top=y-h/2,points=corners.map(p=>[p.x-left,p.y-top].join(',')).join(' ');
+      const projection=left+','+top+','+w+','+h+' '+points;
+      if(s.projections[i]===projection)return;
+      s.projections[i]=projection;
+      Object.assign(el.style,{left:left+'px',top:top+'px',width:w+'px',height:h+'px'});
+      el.querySelector('polygon').setAttribute('points',points);
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

@@ -169,12 +169,12 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href),import(new URL('strike-art.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href),import(new URL('skill-objects.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href),import(new URL('battle-life.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href),import(new URL('field-weather.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href),import(new URL('strike-art.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href),import(new URL('skill-objects.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href),import(new URL('battle-life.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href),import(new URL('field-weather.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href)]);
       movement=life;climate=weather;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?rev=3a69815949d1f018c9249bfacc30a36d06238382',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?rev=5ef106df02ea4ef913780f99c13113adccf74710',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
@@ -942,7 +942,10 @@ globalThis.CoriumThree=(()=>{
     const y=Math.max(.24,originalY-.12)+(p.lift||0)/HEIGHT+bob-sink*.48+(trim?.lift||0);
     let x=radialX+delta.x,z=radialZ+delta.y;
     const rotation=[sink*.22+(trim?.pitch||0),Math.atan2(radialX,radialZ)+Math.PI/2,(p.roll||0)+(trim?.roll||0)],euler=new T.Euler(...rotation);
-    const corners=localShipCorners(faction).map(v=>v.clone().multiplyScalar(COAST_HULL_SCALE).applyEuler(euler));
+    // Scale the entire GLB hull and its attached effects together. Projection,
+    // grid clearance and picking must use the same scale as the rendered ship.
+    const scale=COAST_HULL_SCALE*(faction==='black_comet'&&externalCarriers.has(faction)?1.085:1);
+    const corners=localShipCorners(faction).map(v=>v.clone().multiplyScalar(scale).applyEuler(euler));
     // Convert the projection of the *entire* bounding volume onto the exact
     // board datum, using the same inverse projection as tactical picking.
     const footprint=(x,z)=>corners.map(v=>{
@@ -961,7 +964,7 @@ globalThis.CoriumThree=(()=>{
     const screen=corners.map(v=>{const q=e.plane(x+v.x+3.5,z+v.z+3.5);return {x:q.x,y:q.y-(y+v.y)*HEIGHT*e.scale}});
     const hull=convexHull(screen),anchor=e.plane(x+3.5,z+3.5);
     const pose={...p,logicalWx:p.wx,logicalWy:p.wy,wx:x+3.5,wy:z+3.5,x:anchor.x,y:anchor.y-y*HEIGHT*e.scale,
-      visual:{x,y,z,scale:COAST_HULL_SCALE,rotation,hull,clearance,push,footprint:points,side,faction,flight}};
+      visual:{x,y,z,scale,rotation,hull,clearance,push,footprint:points,side,faction,flight}};
     cached[side]=pose;return pose;
   }
   function carrierHit(p,x,y){

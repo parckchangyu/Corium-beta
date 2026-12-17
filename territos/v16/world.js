@@ -853,7 +853,6 @@ function predictionBrackets(g,e,tile){
         if(aim&&FieldAbilities.valid(selection.side,selection,SeasonActives.targetAt(selection,skill,aim),skill.id,planning)){
           for(const p of attackCells(aim,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
         }
-        if(!planning&&current===state&&typeof RelockGuide!=='undefined')RelockGuide.paint(g,e,selection,skill.id);
       }else if(planning&&selection.mode==='move'){
         const {routes}=moveHighlights(selection);
         for(const path of routes.values())if(path.length){

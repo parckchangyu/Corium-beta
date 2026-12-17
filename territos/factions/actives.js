@@ -11,7 +11,7 @@ const SeasonActives=(()=>{
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
     entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
-  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,2,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,3,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
   define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
   define('C05','속박','Bind','bind','enemy',3,0,0,5,.15,2,'대상의 이동을 제한합니다. 공격은 가능합니다','이동 중인 적과 운반병','lock','mineHit');

@@ -1702,7 +1702,7 @@ const BattleRead=(function makeBattleRead(){
   }
   return Object.freeze({reacquire,breakLock,receipt,waiting,get:u=>cues.get(u)||null});
 })();
-const tacticalLabel={relock:'추격',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
+const tacticalLabel={relock:'재조준',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
   blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
   const order=u.order, aim=u.pursuitAim||order;
@@ -2226,7 +2226,8 @@ function frame(now) {
   if (state.winner!==null) frameRemainder=0;
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
-    frameRemainder+=state.matchMode==='tutorial'?Math.min(.1,dt):(dt>.25?0:dt);
+    if(state.matchMode==='tutorial'){frameRemainder=Training.playing()?frameRemainder+Math.min(.1,dt):0}
+    else frameRemainder+=dt>.25?0:dt;
     while(frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);
