@@ -1,16 +1,10 @@
 #training .lessonValues{display:grid;gap:3px;margin:7px 0;font-variant-numeric:tabular-nums}
-#training .lessonValues>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:#8fbdb815;border-radius:4px;font-size:12px}
-#training .lessonValues b,#training .lessonForecast .chosen{color:#87f3d8}
-#training .lessonForecast{margin:7px auto;width:100%;font-size:13px;font-variant-numeric:tabular-nums;border-collapse:collapse}
-#training .lessonForecast td,#training .lessonForecast th{padding:4px 7px;text-align:right;border-bottom:1px solid #d7fdf51e}
-#training .lessonForecast th:first-child{text-align:left}
-#training .lessonForecast .chosen{background:#53c2bc24;font-weight:bold}
+#training .lessonValues>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:linear-gradient(90deg,#8fbdb821,#8fbdb809);border-left:2px solid #91d5cd90;font-size:12px}
+#training .lessonValues b{color:#87f3d8}
 #training .lessonCaptain{display:flex;gap:9px;align-items:center;justify-content:center;padding:8px 0;color:#ffd886}
 #training .lessonCaptain svg{width:20px;height:20px}
-#training .lessonCaptain select{min-height:40px;min-width:140px;padding:0 10px;border:1px solid #e9c16c;border-radius:6px;color:#fff6d7;background:#182431;font:inherit}
+#training .lessonCaptain select{min-height:40px;min-width:140px;padding:0 10px;border:1px solid #e9c16c;border-radius:0;color:#fff6d7;background:#182431;font:inherit}
 @media(max-height:350px),(max-width:680px){
-  #training .lessonForecast{font-size:11px;margin:4px auto}
-  #training .lessonForecast td,#training .lessonForecast th{padding:2px 5px}
   #training .lessonValues>div{padding:2px 5px;font-size:11px}
   #app[data-training="09E"]~#training .trainCoach:not(.wide){width:32vw;max-height:80%}
   #app[data-training="09E"]~#training .trainCoach button{padding:4px 6px}

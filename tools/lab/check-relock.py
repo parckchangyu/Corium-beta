@@ -5,7 +5,7 @@ def check_relock(page):
     return page.evaluate("""()=>{
       const live=state, selected=selection, savedShots=shots, savedParticles=particles;
       const prefs=globalThis.CORIUM_VIEW, wasMuted=mute, seed=effectSeed;
-      const result={hits:[],guide:[],frames:[]};
+      const result={hits:[],frames:[]};
       function expect(ok,label){
         if(!ok)throw Error('Re-aim '+label+' '+JSON.stringify(result));
       }
@@ -42,11 +42,14 @@ def check_relock(page):
           shots=[];state.elapsed+=2;state.time=a.shotsFired*2;
           advanceQueuedCommand(a,hits,[],[]);settleHits(hits);DeploymentHUD.update();
           const chip=document.querySelector('#left [data-side="1"] .slotReadout em');
-          const count=document.querySelector('#left [data-slot="0"]').dataset.relock;
-          result.hits.push(chip?.textContent||'');result.guide.push(count||'');
+          const attacker=document.querySelector('#left [data-slot="0"]').closest('.slotWrap');
+          expect(!document.querySelector('#left [data-relock],#modal [data-relock]'),'pursuit highlight');
+          const effects=attacker.querySelector('.slotEffects');
+          expect(![attacker.innerText,getComputedStyle(effects,'::after').content].some(s=>s.includes('추격')),'pursuit prompt');
+          result.hits.push(chip?.textContent||'');
           expect(Math.abs(hp-b.curhp-damage)<1e-6,'damage '+damage);
           expect(kind?chip?.classList.contains(kind)&&chip.textContent===label:!chip,'expected '+label);
-          return count;
+          return a.order.remaining;
         }
         return {a,b,strike};
       }
@@ -60,16 +63,16 @@ def check_relock(page):
         strike('hit','타격 −10',10);
         const firstStrike=a.strike;
         b.x=4;
-        expect(strike('evade','회피 −0',0)==='3','first evasion');
+        expect(strike('evade','회피 −0',0)===3,'first evasion');
         const at=b.evadedAt;
-        expect(strike(null,'no repeated zero',0)==='2'&&b.evadedAt===at,'repeated evasion');
+        expect(strike(null,'no repeated zero',0)===2&&b.evadedAt===at,'repeated evasion');
         expect(!a.windup&&a.strike===firstStrike&&!shots.length,'empty swing after evasion');
-        expect(RelockGuide.options(a).some(x=>x.cell.x===3&&x.cell.y===3),'no valid destination');
+        expect(a.order.followWindow,'follow window remains open');
         expect(FieldAbilities.playerSkill(0,a,{x:3,y:3},'C09'),'C09');
         expect(BattleRead.get(a)?.kind==='relock'&&a.order.remaining===2,'re-aim');
         frame('relock');
-        expect(!strike('relock','추격 −10',10),'stale guide');
-        strike('relock','추격 −10',10);
+        expect(strike('relock','재조준 −10',10)===1,'first resumed hit');
+        strike('relock','재조준 −10',10);
         expect(!a.order.remaining&&a.shotsFired===5,'shot budget');
         const p=duel(true);
         p.strike('predicted','적중 −20',20);

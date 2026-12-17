@@ -63,7 +63,9 @@ def check_tutorial(page, out, timed):
     passive='[data-info-elite=passive]'
     next_btn='#training [data-next]'
     scripts={
-      '03':[next_btn,slot,next_btn,'[data-deploy=U10]','#flipToken','#inspectClose','[data-answer="0"]','drop',next_btn],
+      '02':[next_btn,next_btn,next_btn,'clock','clock',next_btn,'clock',next_btn,tile,
+            '[data-mine="0"]','[data-mine="0"]',next_btn,next_btn],
+      '03':[next_btn,slot,next_btn,'[data-deploy=U10]','#flipToken','#inspectClose',next_btn,'drop',next_btn],
       '04':[next_btn,slot,move,tile,next_btn,tile,move,move,tile,ready,'clock',next_btn],
       '05':[enemy,'[data-info-elite=stats]',next_btn,slot,fire,tile,ready,'clock',next_btn,
            move,tile,fire,tile,next_btn,ready,'clock',fire,tile,move,tile,next_btn,ready,'clock',next_btn],
@@ -78,6 +80,11 @@ def check_tutorial(page, out, timed):
             if action=='clock' and page.evaluate("+$('training').dataset.step")>i:
                 continue
             step(i)
+            if (course,i) in [('02',5),('03',6)]:
+                assert page.locator('#training [data-answer]').count()==0
+                assert page.evaluate("state.corium[0]===300")
+            if course=='02' and i==7:
+                assert page.evaluate("state.corium[0]===310 && state.deposits[0]===10")
             if course=='03' and i==7:
                 drop(1,1)
                 assert page.evaluate("state.hand.includes('U10') && !state.coriumSpent[0] && !state.attempt")
@@ -112,7 +119,7 @@ def check_tutorial(page, out, timed):
             if course=='08C' and i==5:
                 assert page.locator('#left [data-side="1"] .slotReadout .evade').inner_text()=='회피 −0'
             if course=='08C' and i==9:
-                assert page.locator('#left [data-side="1"] .slotReadout .relock').inner_text().startswith('추격 −')
+                assert page.locator('#left [data-side="1"] .slotReadout .relock').inner_text().startswith('재조준 −')
                 assert page.evaluate("BattleRead.get(state.captains[0]).kind==='relock'")
             if (course,i) in [('03',4),('03',7),('04',5),('05',8),('08A',6),('08B',7),('08C',9)]:
                 shot(f'{course}-{i}')

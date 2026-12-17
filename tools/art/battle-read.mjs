@@ -64,7 +64,7 @@ export {makeBattleRead,predictionBrackets};
 export async function installBattleRead(patch,one){
   await patch('territos/battle-v15.js',s=>{
     const label='const tacticalLabel={';
-    s=one(s,label,'const BattleRead=('+makeBattleRead.toString()+')();\n'+label+"relock:'추격',");
+    s=one(s,label,'const BattleRead=('+makeBattleRead.toString()+')();\n'+label+"relock:'재조준',");
     const follow='aim.to=tilePosition(enemy);aim.occupied=true;aim.followWindow=false;';
     s=one(s,follow,follow+'\n  BattleRead.reacquire(u,aim,enemy);');
     const window='aimed.followWindow=!!(cp.order.remaining';

@@ -1,5 +1,6 @@
 // Course order and progress share stable IDs with the portable reward ledger.
 globalThis.Training=(()=>{
+  const emblems=['mission','mine','deploy','route','strike','pin','guard','spark','crate','crown','deck'];
   const topics=[
     ['전장 살펴보기','테리토스에 착륙해 캐리어와 광산을 찾고 승리 조건을 익혀요'],
     ['코리움 채굴','트루퍼를 따라가며 채굴과 운송을 확인하고 광산을 지정해요'],
@@ -9,12 +10,12 @@ globalThis.Training=(()=>{
     ['공격 판정','빈칸을 노리는 예측 공격과 사거리 이탈을 직접 실험해요'],
     ['경계','기존 명령을 경계로 바꾸고 적의 진입을 막아요'],
     ['스킬','패시브와 액티브를 구분하고 액션 도중 직접 개입해요',['패시브와 액티브','명령 ① ② ③','긴급 회피와 추격']],
-    ['캐리어와 자원','출격과 강화에 쓸 코리움을 결정하고 결과를 비교해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','실전 문제 · 자원 투자']],
+    ['캐리어와 자원','트루퍼를 생산하고 캐리어를 지키며 마지막 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 지정하고 세력별 필살기를 실습해요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','80명의 엘리트 중 원하는 다섯 명을 편성해 AI에게 승리하세요']
   ].map(([name,desc,lessons],i)=>{
     const key=String(i+1).padStart(2,'0');
-    return {key,name,desc,items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
+    return {key,name,desc,emblem:emblems[i],items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
   });
   const all=topics.flatMap(t=>t.items),ids=Object.freeze(all.map(item=>item.id));
   const profile=()=>TrainingProfile.get();
@@ -26,6 +27,7 @@ globalThis.Training=(()=>{
   let session,mock=false,claiming=false,selected,owner;
   const active=()=>!!session||mock;
   function hub(){
+    const scroll=pane.querySelector('.trainTopics')?.scrollTop;
     if(owner!==profileData){selected=null;owner=profileData}
     const {completed,cursor,claimed,checkpoints}=profile(),next=upcoming();
     selected??=next.slice(0,2);
@@ -37,22 +39,22 @@ globalThis.Training=(()=>{
       <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
       ${topics.map(t=>`<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}">
-      <small>${t.key}</small><b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
-      <article><small>훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
+      <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
+      <article data-chapter="${topic.key}"><small>${icon(topic.emblem)}훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
         const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
-        return `<button type="button" data-lesson="${id}" class="${id===next&&!complete?'recommended':''}">
-        ${topic.items.length>1?`<span>${id.slice(2)}　${title}</span>`:''}
+        return `<button type="button" data-lesson="${id}" class="${topic.items.length===1||id===next&&!complete?'recommended':''}">
+        ${topic.items.length>1?`<span><em>${id.slice(2)}</em>${title}</span>`:''}
         <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
         (past&&id==='08C'?'<button type="button" data-timed>실전 연습　·　멈춤 없이 재도전　›</button>':'');
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
     const current=list.querySelector('[aria-pressed=true]');
-    list.scrollTop=current.offsetTop-list.clientHeight/2+current.offsetHeight/2;
+    list.scrollTop=scroll??(current.offsetTop-list.clientHeight/2+current.offsetHeight/2);
     box.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
-      if(b.dataset.topic){selected=b.dataset.topic;hub()}
+      if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
       if(b.dataset.lesson)start(b.dataset.lesson);
       if(b.hasAttribute('data-timed'))start('08C',true);
       if(b.hasAttribute('data-diploma'))collect(b);
@@ -242,7 +244,11 @@ globalThis.Training=(()=>{
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
     if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
-    if(b.dataset.tile!=null)return s.tiles[b.dataset.tile].click();
+    if(b.dataset.tile!=null){
+      s.tiles[b.dataset.tile].click();
+      if(session===s&&s.current===item)check();
+      return;
+    }
     if(b.hasAttribute('data-continue')){leave();start(upcoming());return}
     if(b.dataset.answer!=null){
       if(item.choices[b.dataset.answer][1]()===false||s.current!==item)return;
@@ -276,14 +282,24 @@ globalThis.Training=(()=>{
         text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?'\n훈련 목록에서 통합 상자를 받아 주세요':'')};
     }
     s.current=item;
+    setPlayback(!!item.play);
     item.enter?.();
     if(s.current!==item)return;
+    // A manual deployment/withdrawal ends on its resting pose. Do not leave
+    // the model suspended over the ship while the player reads the result.
+    if(!item.play&&state?.phase==='command'&&state.hatchAt[0]===state.elapsed){
+      for(const u of state.captains)if(!u.side&&u.entryAt===state.elapsed)u.entryAt-=2;
+      state.hatchAt[0]-=2;
+      state.boarders=state.boarders.filter(u=>u.side||u.boardAt!==state.elapsed);
+      state.motionCues=state.motionCues.filter(e=>e.side||!['landing','boarding'].includes(e.kind));
+    }
     if(!s.replay&&!end&&(index===0||item.checkpoint))TrainingProfile.save({cursor:{id:s.id,step:index}});
     s.focus=value(item.focus)||'';
     s.tiles=value(item.tiles)||[];
-    s.marks.innerHTML=s.tiles.map(({label,click},i)=>{
+    s.projections=[];
+    s.marks.innerHTML=s.tiles.map(({label,click,aboveUnit},i)=>{
       const tag=click?'button':'span';
-      return `<${tag} class="trainMark" ${click?`type="button" data-tile="${i}"`:''}>
+      return `<${tag} class="trainMark${aboveUnit?' aboveUnit':''}" ${click?`type="button" aria-label="${label||value(item.title)}" data-tile="${i}"`:''}>
         <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
     }).join('');
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
@@ -291,7 +307,9 @@ globalThis.Training=(()=>{
       item.choices?item.choices.map(([name],i)=>`<button data-answer="${i}">${name}</button>`).join(''):
       item.hold?'<button type="button" data-wait disabled>다음　›</button>':
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
-    s.coach.innerHTML=`<small>훈련　${s.id}　 /　 ${Math.min(index+1,s.steps.length)} · ${s.steps.length}</small>
+    const at=Math.min(index+1,s.steps.length);
+    s.coach.style.setProperty('--progress',100*at/s.steps.length+'%');
+    s.coach.innerHTML=`<small>${icon(emblems[Number(s.id.slice(0,2))-1])}훈련 ${s.id}<span>${at} / ${s.steps.length}</span></small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
@@ -303,18 +321,23 @@ globalThis.Training=(()=>{
     const item=s.current;
     if(s.hold||!item.done?.()||item!==s.current)return;
     if(item.hold){
-      s.hold=true;
+      s.hold=true;setPlayback(false);
       const next=s.coach.querySelector('[data-wait]');
       next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
       return;
     }
     go(s.index+1);
   }
+  // Stop both fixed steps and the sub-frame interpolation clock. Keep
+  // rendering so that rotation, selection, drag previews and resize work.
+  const playing=()=>!!session?.current?.play&&!session.hold;
+  function setPlayback(play){
+    if(!play)frameRemainder=0;
+    session.root.dataset.playing=String(play);
+  }
   function step(dt){
-    const s=session;
-    if(!s||s.hold)return;
-    if(s.current.play)tick(dt);
-    else if(state.phase==='command'){state.elapsed+=dt;advanceMotionCues()}
+    if(!playing())return;
+    tick(dt);
     check();
   }
   function layout(){
@@ -329,10 +352,16 @@ globalThis.Training=(()=>{
     s.tiles.forEach((t,i)=>{
       const el=s.marks.children[i],{x,y}=env.gridPoint(t.x,t.y),corners=env.tileOutline(t.x,t.y);
       const w=Math.max(...corners.map(p=>Math.abs(p.x-x)))*2,h=Math.max(...corners.map(p=>Math.abs(p.y-y)))*2;
-      Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
-      el.querySelector('polygon').setAttribute('points',corners.map(p=>[p.x-x+w/2,p.y-y+h/2].join(',')).join(' '));
+      // Both the stage and the overlay use viewport CSS pixels. Place the
+      // origin explicitly so no pressed-button transform can move the hit area.
+      const left=x-w/2,top=y-h/2,points=corners.map(p=>[p.x-left,p.y-top].join(',')).join(' ');
+      const projection=left+','+top+','+w+','+h+' '+points;
+      if(s.projections[i]===projection)return;
+      s.projections[i]=projection;
+      Object.assign(el.style,{left:left+'px',top:top+'px',width:w+'px',height:h+'px'});
+      el.querySelector('polygon').setAttribute('points',points);
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

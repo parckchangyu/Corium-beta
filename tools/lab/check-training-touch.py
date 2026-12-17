@@ -1,0 +1,116 @@
+"""Check the paused tutorial clock, touch hit areas and pressed positions in the packaged BETA prediction lesson."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+
+class Files(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def assert_still(page):
+    # Check both clocks across rendered frames. A paused simulation alone
+    # still jitters if the fraction of the next step reaches the camera.
+    page.wait_for_function("!Training.playing() && cam.paintedAt===state.elapsed")
+    samples = page.evaluate("""async () => {
+      const list=[];
+      for(let i=0;i<8;i++){
+        await new Promise(requestAnimationFrame);
+        list.push([state.elapsed,cam.paintedAt,frameRemainder]);
+      }
+      return list;
+    }""")
+    assert all(elapsed == painted == samples[0][0] and fraction == 0
+               for elapsed, painted, fraction in samples), samples
+    return samples[0][0]
+
+
+def verify(page):
+    page.locator('.homeLinks [data-page=training]').tap()
+    # Resume at the prediction exercise in a fresh, local browser profile.
+    first = page.evaluate("""async () => {
+      const step=TacticsTraining({})['06'].findLastIndex(s=>s.checkpoint);
+      await TrainingProfile.save({cursor:{id:'06',step}});
+      Training.start('06');
+      return step;
+    }""")
+    start = assert_still(page)
+    page.locator('[data-mode=attack]').tap()
+    page.wait_for_function("n=>+$('training').dataset.step===n", arg=first+1)
+    hits = page.evaluate("""() => [[4,3],[5,3],[4,4]].map(([col,row])=>{
+      const {x,y}=viewEnv().gridPoint(col,row);
+      return document.elementFromPoint(x,y)?.closest('[data-tile]')?.dataset.tile;
+    })""")
+    assert hits == ['0', '1', '2'], hits
+
+    cdp = page.context.new_cdp_session(page)
+    selector = '#training [data-tile="2"]'
+    marker = page.locator(selector+' polygon')
+    before = marker.bounding_box()
+    x, y = before['x']+before['width']/2, before['y']+before['height']/2
+
+    def touch(kind, *points):
+        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': list(points)})
+
+    # Headless Chromium can defer :active until touchend. Also exercise the
+    # pressed CSS during contact, as on devices that apply it immediately.
+    cdp.send('DOM.enable')
+    cdp.send('CSS.enable')
+    root = cdp.send('DOM.getDocument')['root']['nodeId']
+    node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': selector})['nodeId']
+    touch('touchStart', dict(x=x, y=y))
+    cdp.send('CSS.forcePseudoState', {'nodeId': node, 'forcedPseudoClasses': ['active']})
+    page.wait_for_timeout(180)  # Hold past the global 130 ms button transition.
+    page.wait_for_function("""el=>el.matches(':active') &&
+      !el.getAnimations().some(a=>a.transitionProperty==='transform' && a.playState==='running')
+    """, arg=page.locator(selector).element_handle())
+    held = marker.bounding_box()
+    assert max(abs(held[k]-v) for k, v in before.items()) < 0.5, (before, held)
+    cdp.send('CSS.forcePseudoState', {'nodeId': node, 'forcedPseudoClasses': []})
+    touch('touchMove', dict(x=x+4, y=y))
+    touch('touchEnd')
+    page.wait_for_function("n=>+$('training').dataset.step===n", arg=first+2)
+    page.wait_for_timeout(200)
+    result = page.evaluate("""() => {
+      const hero=state.captains[0];
+      return [+$('training').dataset.step,hero.commands,hero.order?.to];
+    }""")
+    assert result == [first+2, ['attack'], {'x': 4, 'y': 4}], result
+    page.locator('#readyBtn').tap()
+    # Require real playback to start, then finish the example using the same
+    # fixed steps as the game. Software-rendered frames may take seconds.
+    page.wait_for_function("""([n,t])=>+$('training').dataset.step===n &&
+      state.phase==='action' && state.elapsed>t""", arg=[first+3, start])
+    page.evaluate("""() => {
+      for(let i=0; i<100 && Training.playing(); i++) Training.step(BATTLE_STEP);
+    }""")
+    next_button = page.locator('#training [data-next]')
+    assert next_button.is_visible() and next_button.is_enabled()
+    assert assert_still(page) > start
+    assert page.evaluate("state.captains[0].order.result==='predicted'")
+
+
+if __name__ == '__main__':
+    handler = partial(Files, directory=str(Path(sys.argv[1]).resolve()))
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as web, sync_playwright() as pw:
+        Thread(target=web.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'), args=[
+            '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage'])
+        for w, h in [(844, 390), (568, 320)]:
+            page = browser.new_page(viewport=dict(width=w, height=h), has_touch=True, is_mobile=True)
+            errors = []
+            page.on('pageerror', lambda err: errors.append(str(err)))
+            page.goto(f'http://127.0.0.1:{web.server_port}/', timeout=90000)
+            page.wait_for_function("CoriumThree.state().loadState==='ready' && !!activeProfile", timeout=90000)
+            verify(page)
+            assert not errors, errors
+            page.close()
+            print(f'{w} × {h} prediction touch and tutorial freeze OK', flush=True)
+        browser.close()
+        web.shutdown()

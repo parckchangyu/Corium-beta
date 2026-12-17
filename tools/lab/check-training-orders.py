@@ -61,7 +61,7 @@ def verify(page):
           return {label,chip,damage:hp-enemy.curhp};
         }""", remaining)
         assert outcome['label'] == '추격 성공', (remaining, outcome)
-        assert outcome['damage'] > 0 and outcome['chip'].startswith('추격 −'), (remaining, outcome)
+        assert outcome['damage'] > 0 and outcome['chip'].startswith('재조준 −'), (remaining, outcome)
 
 
 if __name__ == '__main__':

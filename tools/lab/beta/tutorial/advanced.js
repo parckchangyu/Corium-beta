@@ -1,6 +1,6 @@
 // The practice roster and all decisions are local to this lesson visit.
 globalThis.AdvancedTraining=function(h){
-  let hero,worker,rival,started,choice,projections,first,enemy,health;
+  let hero,worker,rival,started,first,enemy,health;
   const home={x:4,y:7},front={x:4,y:5},dock={x:3,y:0},wing={x:4,y:3};
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
   const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
@@ -61,12 +61,11 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start({funds:500});showCarrier()}},
     {title:'수용량을 늘리세요',text:'수용량을 눌러 코리움 150으로 두 자리를 여세요',focus:capacity,done:()=>troopCapacity(0)===5},
     tab('ops','현재 인원은 3/5예요','새로 생긴 두 자리는 아직 비어 있어요\n운용 탭으로 돌아가세요'),
-    {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 누르세요\n한 기에 50씩 총 100이 들어요',focus:'[data-recruit]',done:()=>count()===5},
-    tab('up','5/5 · 수송대 완성','코리움이 250 남았어요\n강화 탭에서 채굴 속도를 높여 봐요'),
-    {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 채굴 속도가 12%p 올라요\n왕복 이동 시간은 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
-    {title:'전투를 한 단계 올리세요',text:'트루퍼의 최대 체력이 3 늘고 트루퍼끼리 싸울 때 공격력과 방어력이 올라요',focus:combat,done:()=>state.upgrades[0][0]===1},
-    {title:'강화 비용도 승리에 영향을 줘요',text:'코리움 450을 써서 50이 남았어요\n승리 목표 3,500까지 모아야 할 양도 그만큼 늘었어요',
-      focus:crew+',#score0',html:()=>stats(['트루퍼',count()+' / '+troopCapacity(0)],['목표까지',money(CFG.goal-state.corium[0])])}
+    {title:'트루퍼 두 기를 생산하세요',text:'트루퍼 생산을 두 번 눌러 빈자리를 채우세요',focus:'[data-recruit]',done:()=>count()===5},
+    tab('up','5/5 · 수송대 완성','강화 탭에서 채굴 속도를 높여 봐요'),
+    {title:'채굴을 한 단계 올리세요',text:'채굴을 누르면 광산에서 짐을 더 빨리 실어요\n이동 속도는 그대로예요',focus:mine,done:()=>state.upgrades[0][1]===1},
+    {title:'전투를 한 단계 올리세요',text:'트루퍼가 더 오래 버티고 적 트루퍼에게 더 큰 피해를 줘요',focus:combat,done:()=>state.upgrades[0][0]===1},
+    {title:'수송대 준비 완료',text:'강화에 쓴 코리움은 보유량에서 빠져요\n승리가 가까워지면 다음 입고까지 아껴 두세요',focus:crew+',#score0'}
   ];
 
   const reserve=[
@@ -121,37 +120,6 @@ globalThis.AdvancedTraining=function(h){
     {title:'적 캐리어 격침',text:'적 캐리어 체력을 0으로 만들면 코리움을 3,500까지 모으기 전에도 승리해요'}
   ];
 
-  // Three projections start from the same unopposed central route. Use the
-  // game's fixed step, pathing, congestion, mining and unloading rules. Only
-  // the selected purchase is committed to the live exercise afterwards.
-  const growth=['트루퍼 2기','채굴 강화','저축'];
-  function invest(index){
-    if(index===0){produceTrooper(0);produceTrooper(0)}
-    if(index===1)applyTrooperUpgrade(0,1);
-  }
-  function forecast(_,index){
-    const live=state;
-    try{
-      state={...live,upgrades:live.upgrades.map(row=>row.slice()),troops:live.troops.map(t=>({...t})),
-        spawns:live.spawns.slice(),corium:live.corium.slice(),coriumSpent:[0,0],deposits:[0,0],
-        richDeposits:[0,0],deliveryCues:[],mineWorkers:live.mineWorkers.slice(),tacticalStats:null};
-      invest(index);
-      state.settlingCommand=true;
-      const balances=[state.corium[0]],steps=Math.round(CFG.command/BATTLE_STEP);
-      for(let i=1;i<=steps*3;i++){
-        state.elapsed+=BATTLE_STEP;
-        for(const t of state.troops)troopStep(t,BATTLE_STEP);
-        countMineWorkers();
-        if(i===steps||i===steps*3)balances.push(state.corium[0]);
-      }
-      return balances;
-    }finally{state=live}
-  }
-  function compare(){
-    return '<table class="lessonForecast"><thead><tr><th>투자</th><th>직후</th><th>40초 후</th><th>120초 후</th></tr></thead><tbody>'+
-      projections.map((row,i)=>'<tr'+(i===choice?' class="chosen"':'')+'><th>'+(i===choice?'✓ ':'')+growth[i]+'</th>'+
-        row.map(n=>'<td>'+money(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-  }
   function central(){
     state.mineSelection[0]=state.mines.map((v,i)=>!i);
     distributeTroopers(0);
@@ -162,17 +130,15 @@ globalThis.AdvancedTraining=function(h){
     planMove(hero,{x:4,y:6});planAttack(hero,enemy,enemy);
   }
   const investment=[
-    {checkpoint:true,title:'1 / 3　안전한 중앙 광산',wide:true,
-      text:'코리움 300 · 트루퍼 3/5\n적이 없는 중앙 광산을 오래 쓸 수 있어요\n120초 뒤 보유량을 늘리려면 어떻게 할까요?',
+    {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n트루퍼 생산을 두 번 누르세요',
       enter(){
-        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();
-        projections=growth.map(forecast);
+        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
       },
-      choices:growth.map((name,i)=>[name+(i===2?'':' · 100'),()=>{choice=i;invest(i);updateHUD()}])},
-    {title:'시간에 따른 보유 코리움',wide:true,text:'40초 뒤엔 저축이 앞서지만, 120초 동안 수송로를 지키면 트루퍼 두 기의 추가 입고가 생산비를 넘어요',
-      html:compare,choices:[['다른 선택 보기',again(0)],['다음 문제',()=>{}]]},
-    {checkpoint:true,title:'2 / 3　위험한 수송로',
-      text:'코리움 200 · 트루퍼 5/5\n적이 코리움 20을 실은 트루퍼를 노려요\n체력이 6 남은 수송대를 지켜 보세요',
+      focus:'[data-recruit]',done:()=>count()===5},
+    {...run('중앙 광산으로 출발','새로 합류한 트루퍼도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',
+      ()=>activeTroops(0).some(t=>t.mode==='mining')),hold:true},
+    {checkpoint:true,title:'수송대가 매복에 걸렸어요',
+      text:'짐을 실은 트루퍼가 한 대만 더 맞으면 쓰러져요\n호위를 보내거나 그대로 돌파하세요',
       enter(){
         h.start({funds:200,deck:ordered('U10')});
         state.upgrades[0][2]=1;spawnTrooper(0);spawnTrooper(0);central();
@@ -183,13 +149,14 @@ globalThis.AdvancedTraining=function(h){
         planMove(enemy,front);planAttack(enemy,worker,worker);state.ready[1]=true;
       },
       tiles:[here({x:4,y:6},'수송'),here({x:4,y:4},'적')],
-      choices:[['채굴 강화 · 100',()=>applyTrooperUpgrade(0,1)],['마테오 호위 · 200',escort],['저축',()=>{}]]},
-    {title:'수송로 교전',text:'트루퍼가 적의 공격을 견디고 캐리어에 도착하는지 지켜보세요',
+      choices:[['마테오 호위',escort],['단독 돌파',()=>{}]]},
+    {title:'수송로 교전',text:'트루퍼가 캐리어까지 무사히 돌아오는지 지켜보세요',
       enter(){phaseAction();hidePanels()},play:true,done:()=>worker.hp<=0||state.deposits[0]>0},
-    {title:()=>worker.hp>0?'호위에 성공했어요':'짐을 잃었어요',text:()=>worker.hp>0?'마테오가 공격을 받아 주는 사이 트루퍼가 안전하게 입고했어요':'입고 전에 쓰러지면 짐을 잃어요\n위험한 구간에서는 엘리트를 보내 수송대를 보호하세요',
-      html:()=>stats([worker.hp>0?'호위 성공 · 입고':'트루퍼 전사 · 입고','+'+state.deposits[0]],['남은 트루퍼',count()+' / 5'],['보유 코리움',state.corium[0]]),
-      choices:[['다른 선택 보기',again(2)],['다음 문제',()=>{}]]},
-    {checkpoint:true,title:'3 / 3　결승선 앞에서',text:'아군 3,460 · 적군 3,480\n아군은 두 기가 20씩, 적군은 한 기가 20을 싣고 복귀 중이에요\n아군이 먼저 도착해요',
+    {title:()=>worker.hp>0?'호위 성공':'짐을 잃었어요',
+      text:()=>worker.hp>0?'마테오가 공격을 막아 주는 사이 트루퍼가 짐을 내렸어요':'트루퍼가 쓰러지면 실은 짐도 사라져요\n다시 지휘해서 마테오를 보내 보세요',
+      focus:'#score0',choices:[['다시 지휘',again(2)],['마지막 수송',()=>{}]]},
+    {checkpoint:true,title:'마지막 수송대가 돌아와요',
+      text:'우리 짐이 먼저 도착하면 이겨요\n지금 마테오를 출격시키면 그만큼 보유량이 줄어요',
       enter(){
         h.start({funds:3460,deck:ordered('U10')});state.corium[1]=3480;
         state.upgrades[0][2]=1;
@@ -197,12 +164,11 @@ globalThis.AdvancedTraining=function(h){
         returnCargo(a,3,5,1.32);returnCargo(b,4,5,1.32);returnCargo(e,4,3,.76);
         updateHUD();
       },
-      choices:[['트루퍼 생산 · 50',()=>produceTrooper(0)],['그대로 입고',()=>{}],['마테오 출격 · 200',()=>deployElite(0,'U10',home)]]},
-    run('입고 경쟁','먼저 3,500에 도달하는 쪽이 이겨요\n두 캐리어의 보유량을 확인하세요',()=>state.winner!==null),
-    {title:'마지막 지출이 만든 차이',text:()=>state.winner===0?'40을 그대로 입고해 적보다 먼저 3,500을 달성했어요':'코리움 '+state.coriumSpent[0]+'을 써서 40을 입고해도 승리까지 '+(CFG.goal-state.corium[0])+'이 부족했어요',
-      html:()=>stats([state.winner===0?'승리 · 아군':'패배 · 아군',money(state.corium[0])],['적군',money(state.corium[1])]),
-      choices:[['다시 도전',again(5)],['판단 정리',()=>{}]]},
-    {title:'투자하기 전에 확인하세요',text:'생산비를 회수할 시간이 있나요?\n채굴한 자원을 안전하게 운반할 수 있나요?\n지금 들어올 짐만으로 이길 수 있나요?'}
+      focus:score,choices:[['출격 보류',()=>{}],['마테오 출격',()=>deployElite(0,'U10',home)]]},
+    run('입고 경쟁','두 캐리어의 코리움 표시를 지켜보세요',()=>state.winner!==null),
+    {title:()=>state.winner===0?'채굴 승리':'적이 먼저 목표를 달성했어요',
+      text:()=>state.winner===0?'출격을 미룬 덕에 마지막 짐이 도착하자마자 승리했어요':'아군이 먼저 도착했지만 출격 비용 때문에 목표에 못 미쳤어요\n이번에는 출격을 미뤄 보세요',
+      focus:score,choices:[['다시 지휘',again(5)],['훈련 마치기',()=>{}]]}
   ];
 
   const designation=[
@@ -222,10 +188,7 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start({deck:ordered('U01')});showDrawer()},focus:'[data-deploy="U01"]',tiles:[here(home,'출격')],done:()=>!!atBase('U01')},
     {title:'출격한 캡틴의 특수 명령',text:'세력의 필살기는 출격한 캡틴만 쓸 수 있어요\n전투 중에는 캡틴을 바꿀 수 없고 전사해도 다른 엘리트가 이어받지 못해요',
       enter(){hero=atBase('U01');showCaptain(hero)},focus:ultimate},
-    {title:'캡틴 전용 조각',text:'캠페인이나 AI 대전에서 승리하면 출격한 캡틴의 조각을 1개 받아요\n철수하거나 전사해도 출격 기록은 남아요'},
-    {title:'두 번 출격했다면?',text:'한 전투에서 존 머서를 두 번 출격시켜 이겼어요\n전용 조각은 몇 개일까요?',
-      choices:[['0개',()=>{h.note('한 번이라도 출격했다면 기록이 남아요');return false}],['1개',()=>{}],['2개',()=>{h.note('여러 번 출격해도 승리 보상은 한 번만 받아요');return false}]]},
-    {title:'승리한 전투당 한 개예요',text:'캡틴을 손패에만 두면 받을 수 없어요\n이 훈련에서는 실제 조각을 지급하지 않아요'}
+    {title:'존 머서의 출격이 기록됐어요',text:'캠페인이나 AI 대전에서 이기면 출격한 캡틴의 조각을 전투당 하나 받아요\n훈련에서는 지급되지 않아요',focus:'#left [data-slot="0"]'}
   ];
   function changeRound(n){
     state.round=n;CaptainOrders.newRound();updateHUD();

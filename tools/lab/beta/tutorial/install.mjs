@@ -30,7 +30,7 @@ export async function installTutorial(patch,one){
     s=one(s,'function deploymentCell(side,t){',
       "function deploymentCell(side,t){\n  if(state.matchMode==='tutorial'&&!side&&!Training.berth(t))return false;");
     s=one(s,'frameRemainder+=dt>.25?0:dt;',
-      "frameRemainder+=state.matchMode==='tutorial'?Math.min(.1,dt):(dt>.25?0:dt);");
+      "if(state.matchMode==='tutorial'){frameRemainder=Training.playing()?frameRemainder+Math.min(.1,dt):0}\n    else frameRemainder+=dt>.25?0:dt;");
     return one(s,'frameRemainder-BATTLE_STEP);tick(BATTLE_STEP);',
       "frameRemainder-BATTLE_STEP);\n      if(state.matchMode==='tutorial')Training.step(BATTLE_STEP);else tick(BATTLE_STEP);");
   });

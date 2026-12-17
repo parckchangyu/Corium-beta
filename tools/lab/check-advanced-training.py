@@ -191,26 +191,30 @@ def check(page, out):
     finish('09D')
 
     enter('09E')
-    for choice in range(3):
-        answer(choice)
-        step(1)
-        assert coach.locator('tr.chosen').count() == 1
-        totals = coach.locator('tbody tr td:last-child').all_text_contents()
-        assert int(totals[0]) > int(totals[2]) > int(totals[1])
-        shot('forecast')
-        answer(int(choice == 2))
-    for choice in range(3):
+    tap('[data-recruit]')
+    tap('[data-recruit]')
+    step(1)
+    page.evaluate("""()=>{
+      for(let n=0;n<600 && !document.querySelector('#training [data-next]');n++)
+        Training.step(.05);
+    }""")
+    assert page.evaluate("""()=>activeTroops(0).length===5 && state.corium[0]===200 &&
+      activeTroops(0).every(t=>t.mine===0) && activeTroops(0).some(t=>t.mode==='mining')""")
+    shot('central-mine')
+    advance()
+    for choice in (1, 0):
+        step(2)
         answer(choice)
         play(4)
-        assert page.evaluate('state.deposits[0]') == (20 if choice == 1 else 0)
-        answer(int(choice == 2))
-    for choice in (0, 2, 1):
+        assert page.evaluate('state.deposits[0]') == (20 if choice == 0 else 0)
+        answer(int(choice == 0))
+    for choice in (1, 0):
+        step(5)
         answer(choice)
         play(7)
-        assert page.evaluate('state.winner') == (0 if choice == 1 else 1)
-        assert page.evaluate('state.corium[0]') == [3450, 3500, 3300][choice]
-        answer(int(choice == 1))
-    advance()
+        assert page.evaluate('state.winner') == choice
+        assert page.evaluate('state.corium[0]') == [3500, 3300][choice]
+        answer(int(choice == 0))
     finish('09E')
 
     enter('10A')
@@ -220,10 +224,8 @@ def check(page, out):
     step(2)
     assert page.evaluate('state.commanders[0].deployed')
     advance()
-    advance()
-    answer(2)
-    step(4)
-    answer(1)
+    step(3)
+    assert coach.locator('[data-answer]').count() == 0
     advance()
     finish('10A')
 
