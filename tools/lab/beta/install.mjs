@@ -1,4 +1,4 @@
-import {installAlliedMovement} from './tools/lab/beta/allied-movement.mjs';
+import {installAlliedMovement} from './allied-movement.mjs';
 import {installMineLayout} from './mine-layout.mjs';
 import {installActionAI} from './action-ai.mjs';
 import {installGuard} from './guard.mjs';
