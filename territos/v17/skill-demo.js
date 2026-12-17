@@ -251,7 +251,7 @@ function drawCaptainDemo(g,e,project,badge){
       if(result)return result;
       const value=state.passiveMetrics[spec.id]?.total;
       if(!value)return '';
-      if(t==='ricochet')return '우회 사격 · 적 지원병에게 피해 '+number(enemy.initialHP-hp(enemy));
+      if(t==='ricochet')return spec.name+' · 적 지원병에게 피해 '+number(enemy.initialHP-hp(enemy));
       if(t==='plunder')return '적 트루퍼 처치 · 코리움 +'+number(state.plundered[0]);
       if(t==='pursuit')return '연쇄 · 첫 대상 처치 후 다음 적에게 연속 타격';
       if(t==='suppression')return '예측 치명타 · 다음 액션 이동 불가';

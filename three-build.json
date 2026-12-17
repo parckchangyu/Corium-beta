@@ -1,7 +1,7 @@
 {
-  "source": "d6be560bab9a62de7439eaf5ceb7d238f490cd89",
+  "source": "b0725be9bf693fc73da855863fafe8958a4cffda",
   "base": "31917d3c159c939d18ce5f3079c9c868c9d88529",
-  "version": "1.506",
+  "version": "1.507",
   "renderer": "three",
   "three": "0.180.0",
   "nativeTriangles": 63516,

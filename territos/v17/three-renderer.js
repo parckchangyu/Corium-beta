@@ -169,12 +169,12 @@ globalThis.CoriumThree=(()=>{
   const load=(async()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href),import(new URL('strike-art.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href),import(new URL('skill-objects.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href),import(new URL('battle-life.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href),import(new URL('field-weather.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href),import(new URL('strike-art.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href),import(new URL('skill-objects.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href),import(new URL('battle-life.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href),import(new URL('field-weather.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href)]);
       movement=life;climate=weather;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([

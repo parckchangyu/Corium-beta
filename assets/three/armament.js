@@ -1,7 +1,7 @@
 // Model-space fittings for the approved miniatures. Side, bind pitch and
 // transverse offset describe the scanned prop, independent of combat stats.
-import {basicRange} from './basic-attacks.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
-import {LAND} from './deployment.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {basicRange} from './basic-attacks.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
+import {LAND} from './deployment.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
 const fittings={
  U01:['shield',-1,0,61], U02:['shield',1], U03:['fist',1], U04:['rifle',-1,-60,19],
  U05:['fist',-1], U06:['blade',1,-59,-27,'SSTSST'], U07:['hammer',-1,-71], U08:['pole',-1,82],
