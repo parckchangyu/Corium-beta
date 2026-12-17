@@ -100,6 +100,84 @@ function suite(){
   }
   assert.deepEqual(['hit','predicted','graze','evade','blocked','miss'].map(k=>tacticalLabel[k]),
     ['타격','적중','스침','회피','차단','불발']);
+  // Resolve real queued moves on a clear board, including the animation clock.
+  function crossing(points,goals,prepare=()=>{}){
+    setup('union','black_comet');
+    const allies=points.map(([x,y],i)=>makeCaptain(['U01','U02','U03'][i],0,x,y));
+    const enemy=makeCaptain('B02',1,6,6);
+    Object.assign(state,{captains:[...allies,enemy],mines:[],troops:[],ready:[false,false],obstacles:[],skillSides:[]});
+    state.environment.rocks=[];
+    for(const u of allies)u.mov=3;
+    for(const [i,g] of goals.entries())if(g)assert.ok(planMove(allies[i],{x:g[0],y:g[1]}));
+    prepare(allies,enemy);
+    phaseAction();
+    for(let i=0;i<54;i++){
+      battleStep(BATTLE_STEP);
+      const live=state.captains.filter(u=>u.live);
+      assert.equal(new Set(live.map(cellKey)).size,live.length);
+      for(const u of allies){
+        assert.ok(u.motion.remaining>=0);
+        assert.ok(valid(u.x,u.y));
+      }
+    }
+    return allies;
+  }
+  {
+    const [a,b]=crossing([[2,3],[3,3]],[[4,3],null]);
+    assert.ok(a.motion.arrived,'stationary ally blocking transit');
+    assert.equal(b.motion.forcedSteps.length,1);
+    assert.equal(dist(b,b.motion.start),1);
+    assert.equal(b.feedback.text,'길 양보');
+    assert.equal(state.report.blocked,0);
+  }
+  for(const [start,end] of [
+    [[[2,3],[3,3]],[[3,3],[2,3]]],
+    [[[2,3],[5,3]],[[5,3],[2,3]]],
+    [[[2,3],[4,3]],[[4,3],[2,3]]],
+    [[[2,3],[3,2]],[[4,3],[3,4]]],
+    [[[1,3],[2,3],[3,3]],[[3,3],[4,3],[5,3]]]
+  ]){
+    const units=crossing(start,end);
+    for(const [i,u] of units.entries()){
+      assert.ok(u.motion.arrived,JSON.stringify({start,end,i,reason:u.motion.failure}));
+      assert.equal(u.motion.actual.length,dist(u.motion.start,u));
+      assert.equal(u.motion.budget-u.motion.remaining,u.motion.actual.length);
+      assert.equal(currentCommand(u),undefined);
+    }
+  }
+  {
+    const [a,b]=crossing([[2,3],[3,3]],[[3,3],null]);
+    assert.equal(a.x,3);assert.equal(b.x,2);
+  }
+  {
+    const [a,b]=crossing([[2,3],[4,3]],[[3,3],[3,3]]);
+    assert.equal([a,b].filter(u=>u.motion.arrived).length,1);
+  }
+  {
+    const [a,b]=crossing([[2,3],[3,3]],[[4,3],null],([a,b])=>{b.suppressedRound=state.round});
+    assert.equal(dist(b,b.motion.start),0);
+    assert.ok(!b.motion.forcedSteps);
+  }
+  {
+    const [a,b]=crossing([[2,3],[3,3]],[[4,3],null],()=>{
+      state.obstacles=[[3,2],[3,4]];
+    });
+    assert.ok(!b.motion.forcedSteps&&!a.motion.arrived);
+    assert.equal(dist(b,b.motion.start),0);
+  }
+  {
+    const [a,b]=crossing([[2,3],[3,3]],[[4,3],null],([a,b])=>{b.side=1});
+    assert.equal(dist(b,b.motion.start),0);
+    assert.ok(!b.motion.forcedSteps&&!a.motion.arrived);
+  }
+  {
+    const [a,b]=crossing([[2,3],[3,3]],[[4,3],null],([a],enemy)=>{
+      enemy.x=5;enemy.y=3;
+      assert.ok(planAttack(a,enemy,enemy));
+    });
+    assert.ok(a.motion.arrived&&a.shotsFired>0);
+    assert.equal(b.motion.forcedSteps.length,1);
+  }
   // Round 5, B12 at 23 strikes. A response timer expiring cannot cut off the volley.
   {
     setup('black_comet','union');
@@ -688,4 +766,4 @@ assert.equal(readClock('attack',1.5),'액션 진행 중');
 assert.equal(readClock('attack',3.1),'액션 진행 중');
 assert.equal(readClock(null,1.5),'스킬 대응 00:02');
 assert.equal(readClock('guard',1.5,10),'경계 00:09');
-console.log('PASS · 80 elites, captain rules, AI, interrupted volleys, R05 B12 and HUD timing');
+console.log('PASS · 80 elites, captain rules, AI, allied crossings and yielding, interrupted volleys, R05 B12 and HUD timing');

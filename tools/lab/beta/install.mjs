@@ -1,3 +1,4 @@
+import {installAlliedMovement} from './tools/lab/beta/allied-movement.mjs';
 import {installMineLayout} from './mine-layout.mjs';
 import {installActionAI} from './action-ai.mjs';
 import {installGuard} from './guard.mjs';
@@ -26,6 +27,7 @@ export async function installPortal(root,version){
   await installSniperRules(read,write);
   await installGuard(read,write);
   await installActionAI(read,write);
+  await installAlliedMovement(read,write);
   const factions=Array.from(html.matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g),m=>m[1]);
   if(factions.length<5)throw Error('Missing registry');
   const files=['territos/captains.js',...factions,'territos/v17/season.js','territos/v17/environment.js',
