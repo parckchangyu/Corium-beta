@@ -5,7 +5,7 @@ export async function installSniperRules(read,write){
   const patch=async(path,edit)=>write(path,edit(await read(path)));
   await patch('territos/factions/roles.js',s=>{
     const next="  register('제어',";
-    s=one(s,next,`  register('저격',{id:'ricochet',name:'우회 사격',icon:'ricochet',sfx:'tag',
+    s=one(s,next,`  register('저격',{id:'ricochet',name:'무시',icon:'ricochet',sfx:'tag',
     describe:()=>'기본 공격으로 앞을 가로막는 아군과 적군, 장애물을 넘어 목표를 맞힙니다. 중간에 있는 유닛은 피해를 받지 않습니다'});
 `+next);
     // Cue only once per volley, even if several rounds take the same arc.
