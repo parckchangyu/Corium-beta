@@ -1022,7 +1022,7 @@ function scheduleAlliedMoves(fleet){
       for(let i=0;i<units.length&&ok;i++){
         if(!(mask&(1<<i)))continue;
         const cell=paths[i][++next[i]],occupant=here.indexOf(cell);
-        const exchange=occupant>=0&&paths[i].length===2&&paths[occupant].length===2&&pos[i]===0&&pos[occupant]===0&&(mask&(1<<occupant))&&paths[occupant][1]===here[i];
+        const exchange=occupant>=0&&(mask&(1<<occupant))&&paths[occupant][pos[occupant]+1]===here[i];
         ok=cell!=null&&!stationary.has(cell)&&!targets.has(cell)&&(occupant<0||exchange);
         targets.add(cell);score++;
       }
@@ -1135,10 +1135,8 @@ function repairRoute(cp,occupied){
 // No inverse path is generated for a distant mover. Reserve one legal
 // adjacent displacement at the moment of collision, not at planning time.
 function directAlliedExchange(a,b){
-  return a.side===b.side&&dist(a,b)===1&&a.route.length===1&&b.route.length===1&&
-    a.motion.actual.length===0&&b.motion.actual.length===0&&
-    dist(a.motion.start,b.motion.start)===1&&
-    cellKey(a.motion.goal)===cellKey(b.motion.start)&&cellKey(b.motion.goal)===cellKey(a.motion.start);
+  // Caller verified unique reciprocal intents on this tick.
+  return a.side===b.side&&dist(a,b)===1&&!RolePassives.suppressed(a)&&!RolePassives.suppressed(b);
 }
 function alliedPushCell(mover,holder,occupied,claims,reserved){
   const dx=holder.x-mover.x,dy=holder.y-mover.y;
@@ -1146,7 +1144,7 @@ function alliedPushCell(mover,holder,occupied,claims,reserved){
   // backward into the entering unit's cell (that would be another swap).
   const cells=[{x:holder.x-dy,y:holder.y+dx},{x:holder.x+dy,y:holder.y-dx},{x:holder.x+dx,y:holder.y+dy}];
   if(holder.side===1)[cells[0],cells[1]]=[cells[1],cells[0]];
-  return cells.find(p=>valid(p.x,p.y)&&!occupied.has(cellKey(p))&&!claims.has(cellKey(p))&&!reserved.has(cellKey(p)))||null;
+  return cells.find(p=>valid(p.x,p.y)&&!mover.motion.path.some(step=>!dist(step,p))&&!occupied.has(cellKey(p))&&!claims.has(cellKey(p))&&!reserved.has(cellKey(p)))||null;
 }
 function stepElites(movers,clock=state.elapsed){
   const live=state.captains.filter(c=>c.live);
@@ -1180,15 +1178,12 @@ function stepElites(movers,clock=state.elapsed){
     const tiedAcrossSides=nearest.some(i=>i.cp.side!==nearest[0].cp.side);
     const winner=tiedAcrossSides?null:nearest.reduce((a,b)=>a.cp.id<b.cp.id?a:b);
     const terrain=!valid(next.x,next.y)||dist(cp,next)!==1;
-    // An allied endpoint occupied by a genuinely stationary ally may be
-    // entered by displacing that ally one adjacent cell. For a distant
-    // head-on crossing, stable identity resolves which unit yields a cell.
+    // An idle ally may yield one cell along the route or at the goal.
     // Already-arrived movers keep their contested destination.
     if(!terrain&&!opposed&&winner===intent&&holder?.side===cp.side&&!exchange&&!pushed.has(cp)&&!pushed.has(holder)&&
       !RolePassives.suppressed(holder)&&!SeasonActives.current(holder,'bind')&&!(clock+1e-8<holder.stepAt+holder.stepDuration)){
-      const reciprocal=intents.get(holder)?.key===cellKey(cp)&&group.length===1&&claims.get(cellKey(cp))?.length===1;
-      const stationary=!intents.has(holder)&&!(holder.route?.length)&&(!holder.motion||holder.motion.status==='done')&&cellKey(cp.motion.goal)===key;
-      if(stationary||(reciprocal&&cp.id.localeCompare(holder.id)<0)){
+      const stationary=!intents.has(holder)&&!holder.route?.length&&(!holder.motion||holder.motion.status==='done');
+      if(stationary&&!holder.motion?.forcedSteps?.length){
         const to=alliedPushCell(cp,holder,occupied,claims,reserved);
         if(to){pushed.set(holder,{to,mover:cp});reserved.add(cellKey(to));accepted.push({...intent,exchange:false});continue}
       }
@@ -1202,7 +1197,12 @@ function stepElites(movers,clock=state.elapsed){
   for(const {cp,key,wait,opposed,illegal} of blocked){
     if(pushed.has(cp))continue;
     const m=cp.motion;m.contacts++;
-    if(wait&&m.waits++<2){m.status='waiting';motionNote(cp,'이동 대기');retry=true;continue}
+    const ally=occupied.get(key);
+    const leaving=ally?.side===cp.side&&currentCommand(ally)==='move'&&ally.motion?.path.length&&
+      !SeasonActives.current(ally,'bind')&&!RolePassives.suppressed(ally);
+    // Fast followers may retry several times within a single step animation.
+    // The move command still has its original three-second deadline.
+    if(wait&&(m.waits++<2||leaving&&clock+1e-8<ally.nextMoveAt)){m.status='waiting';motionNote(cp,'이동 대기');retry=true;continue}
     if(opposed)m.banned.add(cellKey(cp)*64+key);
     if(illegal||!m.remaining||m.replans>=4){stopMotion(cp,'경로 차단');continue}
     m.replans++;
@@ -1219,12 +1219,12 @@ function stepElites(movers,clock=state.elapsed){
     const from=tilePosition(holder);
     if(holder.motion){
       (holder.motion.forcedSteps??=[]).push({from,to:tilePosition(to),by:mover.id,at:clock});
-      if(holder.motion.status!=='done')stopMotion(holder,'충돌 밀림');
+      // A voluntary mover never enters this branch.
     }
     holder.passing=false;holder.stepAt=clock;holder.stepDuration=interval;holder.sx=from.x;holder.sy=from.y;
     holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;
     holder.locomotion={at:clock,entry:false,exit:false,index:0};state.formationDirty=true;
-    motionNote(holder,'충돌 밀림');queueEliteStep(holder);
+    motionNote(holder,'길 양보');queueEliteStep(holder);
   }
   for(const {cp,next,exchange} of accepted){
     if(pushed.has(cp))continue;
