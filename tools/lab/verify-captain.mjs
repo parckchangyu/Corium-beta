@@ -88,6 +88,25 @@ function suite(){
   }
   assert.deepEqual(['hit','predicted','graze','evade','blocked','miss'].map(k=>tacticalLabel[k]),
     ['타격','적중','스침','회피','차단','불발']);
+  // Heavy Strike must block both reservations and immediate casts for two
+  // intervening rounds. A turn boundary never grants an early action.
+  {
+    const {a,b}=duel(1);
+    a.activeSkills=['C01'];
+    assert.equal(SeasonActives.defaults().C01.cooldownRounds,3);
+    assert.equal(globalThis.CORIUM_RELEASE.economy.skills.C01.cooldownRounds,3);
+    assert.equal(FieldAbilities.skillFor(a,'C01').cooldownRounds,3);
+    assert.equal(FieldAbilities.skillFor(a,'C01').power,1.2);
+    const first=state.round;
+    assert.ok(FieldAbilities.playerSkill(0,a,b,'C01'));
+    for(let i=1;i<=3;i++){
+      state.round=first+i;
+      state.phase='command';
+      assert.equal(FieldAbilities.valid(0,a,b,'C01',true),i===3);
+      state.phase='action';
+      assert.equal(FieldAbilities.playerSkill(0,a,b,'C01'),i===3);
+    }
+  }
   // Sample the preparation frames too. A resolved strike clears windup even
   // when the renderer has already shown a swing at the abandoned cell.
   for(const range of [1,2,3]){

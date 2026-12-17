@@ -118,7 +118,7 @@ try:
           const after=paint();if(after.includes('retreat'))throw Error('Retired actor retained');
           return {observations,polished,after,field:CoriumThree.state(),scope:'actual guard sampled at phase entry before intercept/hit; actual commands and controlled prediction/deployment/death presentation cues; temporary C07 grant, roster restored'};
         }""".replace("U01",unit))
-        pg.screenshot(path=str(out/f"{unit}-field-review.png"))
+        pg.screenshot(path=str(out/f"{unit}-field-review.png"),timeout=120000)
         data.update(errors=errors,sha256=sha,approved=approved,deployed=False)
         (out/f"{unit}-field-events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
         print("Field motions:",json.dumps(data["observations"],ensure_ascii=False),flush=True)

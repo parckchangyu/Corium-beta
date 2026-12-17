@@ -60,6 +60,8 @@ try:
      const e=TerritosWorld.tacticalView(TerritosWorld.envFor(844,390,sc,1,false,view,10));
      const p=TerritosWorld.pose(e,0),v=p.visual;
      if(!v||v.clearance<.1199||!Number.isFinite(v.push))throw Error('Invalid carrier projection '+id);
+     const expected=.86*(id==='black_comet'?1.085:1);
+     if(Math.abs(v.scale-expected)>1e-6||!CoriumThree.carrierHit(p,p.x,p.y))throw Error('Carrier size or center '+id);
      for(let y=0;y<8;y++)for(let x=0;x<8;x++){
       const q=e.gridPoint(x,y);
       if(CoriumThree.carrierHit(p,q.x,q.y))throw Error('Carrier hit at '+[id,site,turn,age,x,y]);

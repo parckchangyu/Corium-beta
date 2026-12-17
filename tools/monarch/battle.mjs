@@ -83,8 +83,13 @@ async function installBattle(out,beta,engineVersion=version){
     if(beta&&[season,rewards,rewardUI,expedition,commander].includes(fn))continue;
     await patch('territos/'+path,beta&&fn===render?src=>render(src,true):fn);
   }
-  // The lab reads captains.js before it imports any faction modules. Emit
-  // exactly the same roster for the lab, the browser and the skill catalog.
+  // LAB's readEconomy loads registry defaults in isolation. Match those
+  // to the live release table before hashing and packaging the study worker.
+  const heavyStrikeCooldown=3;
+  if(beta)await patch('territos/factions/actives.js',src=>{
+    const start="define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,";
+    return one(src,start+'2,',start+heavyStrikeCooldown+',');
+  });
   let additions,units,revision;
   await patch('territos/factions/monarch.js',src=>{
     const split=src.indexOf('UNITS.push(...MonarchRoster);');
@@ -100,6 +105,7 @@ async function installBattle(out,beta,engineVersion=version){
     release.engineVersion=engineVersion;release.balanceVersion=beta?'1.400':'1.400-trial';
     if(beta){
       release.economy.carrierHP=800;
+      release.economy.skills.C01.cooldownRounds=heavyStrikeCooldown;
       // Fraction of each occupant's current HP removed when Steel Wing lands.
       release.economy.tactics.steelwing=1;
     }
