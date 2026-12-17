@@ -554,3 +554,6 @@ body:has(#aimCancel[data-skill=C09]:not([hidden])) :is(#left,#hud,#readyBtn,#fie
 .eliteFieldNotes p{margin:4px 0}
 .holderToggle{padding:5px 10px;font:inherit;font-size:12px;background:#17323f;color:#c8ede1;border:1px solid #53737e;border-radius:4px}
 #collectionList .collectUnit small{white-space:normal;line-height:1.25}
+
+@media(max-width:980px){.skillGroup[aria-label="병과"] .skillGroupCards{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:799px){.skillGroup[aria-label="병과"] .skillGroupCards{grid-template-columns:repeat(3,1fr)}}

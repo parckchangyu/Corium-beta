@@ -2,7 +2,7 @@
 const FieldSound={play:(kind,pan)=>SkillDemo.sound(kind,pan)};
 globalThis.SkillDemo=(()=>{
   const activeTypes=new Set('standard breakthrough oath bell damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
-  const passiveTypes=new Set('succession sacrifice pursuit splash suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
+  const passiveTypes=new Set('succession sacrifice pursuit splash ricochet suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
   const frames=new Map();
   let customTrigger=null,cycle=0,inView=true,observer=null;
   let spec,actor,ally,enemy,target,skill,phase='idle',raf=0,previous=0,remainder=0,releaseAt,end,events=[],result='',lastMessage='',attempted=false;
@@ -179,7 +179,12 @@ function drawCaptainDemo(g,e,project,badge){
         });
         schedule(2.16,()=>stepElites([actor]));
       }
-      if(!['succession','aid','medic','workshop','root','resonance','cooperation'].includes(t)){
+      if(t==='ricochet'){
+        state.obstacles.push([3,5]);
+        foe(4,5);
+        target=enemy=foe(5,5,'U17');
+        actor.order={kind:'attack',to:tilePosition(enemy),occupied:true};
+      }else if(!['succession','aid','medic','workshop','root','resonance','cooperation'].includes(t)){
         enemy=['plunder','cargo'].includes(t)?crew(1,3,5):foe(t==='sight'?actor.x+Math.min(3,actor.rng):t==='shell'?4:3,5,t==='drill'?(UNITS.find(u=>u.defense>=.28)?.id||'U01'):t==='shell'?'U10':'U06');
         // A guardian must be outside the attacker's reach to show screen instead of sacrifice.
         if(t==='screen'){enemy.x=3;enemy.y=3}
@@ -228,7 +233,7 @@ function drawCaptainDemo(g,e,project,badge){
     }
     if(['screen','sacrifice','brace','shell'].includes(t)){strike(enemy,ally||actor);return}
     if(t==='pursuit')actor.pursuitMark=enemy;
-    if(t==='suppression'){
+    if(t==='suppression'||t==='ricochet'){
       const hits=[];
       orderedStrike(actor,resolveTile(actor),actor.order.to,hits,volleyPower(actor,attackCount(actor)));
       settleHits(hits);
@@ -246,6 +251,7 @@ function drawCaptainDemo(g,e,project,badge){
       if(result)return result;
       const value=state.passiveMetrics[spec.id]?.total;
       if(!value)return '';
+      if(t==='ricochet')return '우회 사격 · 적 지원병에게 피해 '+number(enemy.initialHP-hp(enemy));
       if(t==='plunder')return '적 트루퍼 처치 · 코리움 +'+number(state.plundered[0]);
       if(t==='pursuit')return '연쇄 · 첫 대상 처치 후 다음 적에게 연속 타격';
       if(t==='suppression')return '예측 치명타 · 다음 액션 이동 불가';
@@ -431,7 +437,8 @@ function drawCaptainDemo(g,e,project,badge){
   function wake(){if(!raf&&visible())raf=requestAnimationFrame(loop)}
   function startCycle(){
     cycle++;
-    send('playing',type()==='succession'?'선봉 이동 · 경로 기록':type()==='plunder'?'적 트루퍼 · 코리움 '+enemy.carry:
+    send('playing',type()==='ricochet'?'장애물과 앞줄 너머의 지원병을 조준':
+      type()==='succession'?'선봉 이동 · 경로 기록':type()==='plunder'?'적 트루퍼 · 코리움 '+enemy.carry:
       type()==='cooperation'?'아군 접근 중':actor.name+' · '+spec.name);
   }
   function reset(){

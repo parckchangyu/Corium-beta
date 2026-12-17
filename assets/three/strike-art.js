@@ -1,5 +1,5 @@
-import {attackFitting,attackPose,stowedTips} from './armament.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {PERFORMANCE} from './elite-performance.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {PERFORMANCE} from './elite-performance.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
@@ -228,10 +228,16 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
    const height=fit.kind==='lob'?.79:spell?.32:bow?.19:.036;
    const path=f=>{
      const u=t*.88+(1-t*.88)*f;
+     // Keep the muzzle and contact snapshots fixed. Bank to the same
+     // side on successive shots so the arc reads even along the camera axis.
+     if(sh.bypass){
+       const arch=4*u*(1-u);
+       return offset(start.clone().lerp(b,u),0,.32*arch,1.22*arch);
+     }
      const sway=spell?.17*Math.sin(2*Math.PI*u)*flip:aim?0:lateral*.16;
      return offset(start.clone().lerp(b,u),0,sway*wave(u),height*wave(u));
    };
-   ribbon(path,thick*(aim?.48:bow?.54:.74),accent,fade);
+   ribbon(path,thick*(sh.bypass?.74:aim?.48:bow?.54:.74),accent,fade);
    if(faction==='A'||faction==='M'||style==='brace'||style==='scan')
      signature(path,thick*.81);
    if(spell){

@@ -27,6 +27,8 @@ const RolePassives=(()=>{
     describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
     describe:(_faction,_unit,values=settings())=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(values.splash)+'를 가합니다'});
+  register('저격',{id:'ricochet',name:'우회 사격',icon:'ricochet',sfx:'tag',
+    describe:()=>'기본 공격으로 앞을 가로막는 아군과 적군, 장애물을 넘어 목표를 맞힙니다. 중간에 있는 유닛은 피해를 받지 않습니다'});
   register('제어',{id:'suppression',name:'제압',icon:'stats',sfx:'tag',
     describe:()=>'예측 치명타를 받은 적 엘리트는 다음 액션 페이즈 동안 이동할 수 없습니다. 같은 라운드에는 중첩되지 않습니다.'});
   register('지원',{id:'aid',name:'구호',icon:'sprout',sfx:'recharge',
@@ -65,6 +67,10 @@ const RolePassives=(()=>{
     const {source,target}=hit;
     if(hit.protecting){FieldAbilities.cue('sacrifice',target,actual,target,hit.protecting);metric('protectedRaw',hit.protectedRaw*actual/hit.damage)}
     if(hit.spread)FieldAbilities.cue('splash',source,actual,target);
+    if(hit.bypass&&source.order&&!source.order.bypassShown){
+      source.order.bypassShown=true;
+      FieldAbilities.cue('ricochet',source,actual,target);
+    }
     if(hit.pursuing){metric('pursuitDamage',actual);metric('pursuitHits',1)}
     if(hit.suppress&&!hit.protecting&&target.id&&target.live&&target.curhp>0&&target.suppressedRound!==state.round+1&&settings().suppression>0){
       target.suppressedRound=state.round+1;FieldAbilities.cue('suppression',source,1,target);

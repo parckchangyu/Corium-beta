@@ -513,7 +513,7 @@ const FigureArt = (() => {
       ctx.fillStyle=p.glow;ctx.fillRect(-k*.45,-k*1.55,k*.9,k*.25);ctx.restore();return;
     }
     const serial=unit ? FactionRegistry.index(unit.id) : Math.abs(variant||0)%6;
-    const role=unit ? roles.indexOf(unit.role) : 1;
+    const role=unit ? roles.indexOf(unit.role==='저격'?'화력':unit.role) : 1;
     const work=trooper&&mining&&!firing?'mine':trooper&&carrying?'haul':'patrol';
     const gait=fraction(Number.isFinite(stridePhase)?stridePhase:time*(work==='haul'?1.5:1.85)+serial*.14);
     const stroke=fraction(Number.isFinite(miningPhase)?miningPhase:time*1.05+serial*.091);

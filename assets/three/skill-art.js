@@ -283,6 +283,16 @@ export function drawPassive(c,age,{point,pulse,beam,spark,ribbon,particles,reduc
    stroke(f=>at(up.clone().lerp(owner,(1-q)*(1-f)),0,s*.12*(1-f)),gold);
    line(at(up,-.24,s*.13),up,gold);
  }break;
+ case 'ricochet':{
+   // A single contracting sight on the hit cell, independent of later movement.
+   const center=at(b,0,-.16),r=.38-.16*q;
+   ring(center,r,ice,false);
+   for(const s of [-1,1]){
+     line(at(center,s*(r-.06)),at(center,s*(r+.09)),ice);
+     line(at(center,0,0,s*(r-.06)),at(center,0,0,s*(r+.09)),ice);
+   }
+   break;
+ }
  case 'splash':
    stroke(f=>at(b,.42*q*Math.cos(TAU*f),.26*Math.sin(t*Math.PI),.42*q*Math.sin(TAU*f)),gold);
    if(c.unit?.id==='U13')for(const sign of [-1,1])line(at(up,sign*.21),at(up,sign*.09),ice);

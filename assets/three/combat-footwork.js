@@ -8,6 +8,7 @@ const styles={
  제어:{gather:.1,spring:-.08,settle:.08,width:.97,sink:.93,turn:1.31,reach:.96},
  지원:{gather:-.05,spring:.04,settle:.18,width:.91,sink:.83,turn:1.09,reach:.83}
 };
+styles.저격=styles.화력;
 export const bodyStyle=role=>styles[role]??neutral;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));

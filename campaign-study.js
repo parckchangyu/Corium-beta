@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.505","balanceVersion":"be685bafc6594fc6d18d89528e8378d12e5e14343bb01541049a4ce561323c0d"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.506","balanceVersion":"e6228c729b61dda24d8b4308b8bca2656068fa25fd608b8b52c34b8c0959afac"});
 const UNITS = [
   {
     "id": "U01",
@@ -392,7 +392,7 @@ const UNITS = [
     "id": "U09",
     "name": "클라라 볼프",
     "faction": "union",
-    "role": "화력",
+    "role": "저격",
     "attack_type": "원거리",
     "hp": 212,
     "atk": 142,
@@ -469,7 +469,7 @@ const UNITS = [
     "id": "U12",
     "name": "사미르 알리",
     "faction": "union",
-    "role": "화력",
+    "role": "저격",
     "attack_type": "원거리",
     "hp": 278,
     "atk": 186,
@@ -919,7 +919,7 @@ const UNITS = [
     "id": "B09",
     "name": "돌부처",
     "faction": "black_comet",
-    "role": "화력",
+    "role": "저격",
     "attack_type": "원거리",
     "hp": 206,
     "atk": 204,
@@ -1445,7 +1445,7 @@ const UNITS = [
     "id": "A09",
     "name": "엘루미안",
     "faction": "astra",
-    "role": "화력",
+    "role": "저격",
     "attack_type": "원거리",
     "hp": 404,
     "atk": 194,
@@ -1522,7 +1522,7 @@ const UNITS = [
     "id": "A12",
     "name": "노르에실",
     "faction": "astra",
-    "role": "화력",
+    "role": "저격",
     "attack_type": "원거리",
     "hp": 484,
     "atk": 225,
@@ -2062,7 +2062,7 @@ const UNITS = [
     "id": "M12",
     "name": "제3대 헤리온",
     "faction": "monarch",
-    "role": "화력",
+    "role": "저격",
     "attack_type": "원거리",
     "hp": 186,
     "atk": 104,
@@ -2788,7 +2788,7 @@ const SeasonActives=(()=>{
   function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&(s.effect==='grove'||!baseImmune(v)))}
   function score(u,s,t,enemies){
     const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
-    const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&lineOfSight(v,p):trooperCanReach(v,p)).length;
+    const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&basicAttackSight(v,p):trooperCanReach(v,p)).length;
     const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
     switch(s.effect){
       case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
@@ -2797,8 +2797,8 @@ const SeasonActives=(()=>{
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
       case 'oath':case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
-      case 'boost':return current(u,'boost')?0:Number(u.order?.kind==='attack'||u.order?.kind==='guard'||enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v)));
-      case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&lineOfSight(u,v))&&!current(u,'boost'));
+      case 'boost':return current(u,'boost')?0:Number(u.order?.kind==='attack'||u.order?.kind==='guard'||enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&basicAttackSight(u,v)));
+      case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&basicAttackSight(u,v))&&!current(u,'boost'));
       case 'standard':return state.captains.some(v=>v.live&&v.side===u.side&&v!==u&&v.route?.some(p=>!dist(p,t)))?2:0;
       case 'breakthrough':case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
@@ -2819,7 +2819,7 @@ const SeasonActives=(()=>{
     let danger=state.environment?.warning&&RegionEnvironment.inside(p,state.environment.warning)?5:0;
     for(const z of state.zones)if(z.source.side!==u.side&&['bomb','orbital'].includes(z.effect)&&inArea(z,p,z.s.radius))danger+=4;
     for(const foe of enemies){
-      if(inHomeBerth(foe)||!lineOfSight(foe,p))continue;
+      if(inHomeBerth(foe)||!basicAttackSight(foe,p))continue;
       if(foe.id&&basicAttackInRange(foe,p,FieldAbilities.stat(foe,'rng')))danger+=attackDistance(foe,p)<=1?2:1;
       else if(!foe.id&&dist(foe,p)===1)danger+=.5;
     }
@@ -2892,6 +2892,8 @@ const RolePassives=(()=>{
     describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
     describe:(_faction,_unit,values=settings())=>'직접 명중 시 대상 주변 8칸의 다른 적 하나에 해당 타격 위력의 '+pct(values.splash)+'를 가합니다'});
+  register('저격',{id:'ricochet',name:'우회 사격',icon:'ricochet',sfx:'tag',
+    describe:()=>'기본 공격으로 앞을 가로막는 아군과 적군, 장애물을 넘어 목표를 맞힙니다. 중간에 있는 유닛은 피해를 받지 않습니다'});
   register('제어',{id:'suppression',name:'제압',icon:'stats',sfx:'tag',
     describe:()=>'예측 치명타를 받은 적 엘리트는 다음 액션 페이즈 동안 이동할 수 없습니다. 같은 라운드에는 중첩되지 않습니다.'});
   register('지원',{id:'aid',name:'구호',icon:'sprout',sfx:'recharge',
@@ -2930,6 +2932,10 @@ const RolePassives=(()=>{
     const {source,target}=hit;
     if(hit.protecting){FieldAbilities.cue('sacrifice',target,actual,target,hit.protecting);metric('protectedRaw',hit.protectedRaw*actual/hit.damage)}
     if(hit.spread)FieldAbilities.cue('splash',source,actual,target);
+    if(hit.bypass&&source.order&&!source.order.bypassShown){
+      source.order.bypassShown=true;
+      FieldAbilities.cue('ricochet',source,actual,target);
+    }
     if(hit.pursuing){metric('pursuitDamage',actual);metric('pursuitHits',1)}
     if(hit.suppress&&!hit.protecting&&target.id&&target.live&&target.curhp>0&&target.suppressedRound!==state.round+1&&settings().suppression>0){
       target.suppressedRound=state.round+1;FieldAbilities.cue('suppression',source,1,target);
@@ -3743,7 +3749,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const SKILL_RESPONSE_SECONDS=3;
-const CFG={openingCorium:300,command:40,action:15,actionSafety:60,goal:3500,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:300,command:40,action:15,actionSafety:60,goal:4000,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+(state?.stageId??stage)*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -3778,9 +3784,9 @@ function initialCarrierSites(scenario={}){
   return [home,(home+2)%4];
 }
 function statsFor(id,side=0){
-  // Growth never changes basic range or movement. Older duel snapshots may still carry pre-patch values.
+  // Growth never changes role, basic range or movement. Older duel snapshots may still carry pre-patch values.
   const base=unitById(id);
-  return {...(state?.eliteStats?.[side]?.[id]??base),rng:base.rng,mov:base.mov,attack_type:base.attack_type};
+  return {...(state?.eliteStats?.[side]?.[id]??base),role:base.role,rng:base.rng,mov:base.mov,attack_type:base.attack_type};
 }
 function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,deployment:(state.nextEliteSerial=(state.nextEliteSerial||0)+1),deployedAt:state?.elapsed||0,curhp:u.hp,route:[],walkIndex:0,shotsFired:0,order:null,live:true,anim:0,displayhp:u.hp,dodge:0,actionTick:0,cool:0}}function start(scenario = {},campaignStage=stage){
   const stage=scenario.rival?scenario.arenaLayout??campaignStage:campaignStage;
@@ -4136,10 +4142,17 @@ function hasFieldOrder(cp){
   return Boolean(cp.ultimatePlan||cp.holdOrdered||cp.route.length||cp.order||cp.commands?.some(k=>k==='withdraw'||k.startsWith('skill/')));
 }
 function attackDistance(a,b){return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))}
-function attackCells(origin,range,shooter=null){
+function canBypassCover(shooter,target){
+  return shooter?.role==='저격'&&valid(target.x,target.y);
+}
+function basicAttackSight(a,b,rock=false,contact=null,shooter=a.planningUnit??(a.id?a:null),intended=null){
+  if(!rock&&canBypassCover(shooter,b))return true;
+  return lineOfSight(a,b,rock,contact,shooter,intended);
+}
+function attackCells(origin,range,shooter=null,sight=lineOfSight){
   const cells=[],radius=Math.floor(range);
   for(let y=Math.max(0,origin.y-radius);y<=Math.min(7,origin.y+radius);y++)
-    for(let x=Math.max(0,origin.x-radius);x<=Math.min(7,origin.x+radius);x++)if(lineOfSight(origin,{x,y},false,null,shooter))cells.push({x,y});
+    for(let x=Math.max(0,origin.x-radius);x<=Math.min(7,origin.x+radius);x++)if(sight(origin,{x,y},false,null,shooter))cells.push({x,y});
   return cells;
 }
 // Basic fire has its own footprint. Skills and area effects retain attackCells.
@@ -4147,7 +4160,7 @@ function basicAttackInRange(origin,target,range){
   const dx=Math.abs(origin.x-target.x),dy=Math.abs(origin.y-target.y);
   return Math.max(dx,dy)<=range&&(range<=2||dx===0||dy===0);
 }
-function basicAttackCells(origin,range,shooter=origin){return attackCells(origin,range,shooter).filter(p=>basicAttackInRange(origin,p,range))}
+function basicAttackCells(origin,range,shooter=origin){return attackCells(origin,range,shooter,basicAttackSight).filter(p=>basicAttackInRange(origin,p,range))}
 // A selected guard command previews precisely its eight-way line-of-sight footprint.
 function guardPreview(cp){return !cp?.live||inOrderBerth(cp)?[]:attackCells(cp,1).filter(p=>attackDistance(cp,p)===1)}
 // A single attack origin, derived only from orders committed before the attack slot.
@@ -4212,7 +4225,7 @@ function changesPlannedPosition(effect){
   return effect==='dash'||effect==='swap'||effect==='breakthrough';
 }
 function canReserveAttack(cp,origin,to,rock){
-  return !inOrderBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&lineOfSight(origin,to,rock,null,cp);
+  return !inOrderBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&basicAttackSight(origin,to,rock,null,cp);
 }
 function reviewBerthOrders(cp){
   // Only revisit rules affected by a berth change. A prior move or dash
@@ -4430,7 +4443,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   const reservations=state.captains.filter(u=>u!==cp&&u.live&&u.side===cp.side&&u.route.length);
   const reservedGoals=new Set(reservations.map(u=>cellKey(u.route.at(-1))));
   const reservedPath=new Set(reservations.flatMap(u=>u.route.map(cellKey)));
-  const approach=new Map(opponents.map(foe=>[foe,oreDistance('approach'+cellKey(foe)+'/'+range,basicAttackCells(foe,range))]));
+  const approach=new Map(opponents.map(foe=>[foe,oreDistance('approach'+cellKey(foe)+'/'+range,basicAttackCells(foe,range,cp))]));
   let best=-Infinity,chosen;
   for(const path of movementRoutes(cp,false).values()){
     const at=path.at(-1)||cp;
@@ -4441,12 +4454,12 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(!plan?.intercept && allies.length && (cp.role==='수호'||cp.role==='지원'))score-=Math.min(...allies.map(t=>dist(t,at)))*.55;
     if(cp.role==='수호'||cp.role==='지원'){
       const adjacent=partners.filter(u=>attackDistance(u.route.at(-1)||u,at)<=1);
-      if(cp.role==='수호'&&adjacent.some(u=>u.role==='화력'||u.role==='지원'))score+=2.4;
+      if(cp.role==='수호'&&adjacent.some(u=>u.role==='화력'||u.role==='저격'||u.role==='지원'))score+=2.4;
       if(cp.role==='지원'&&adjacent.length)score+=Math.max(...adjacent.map(u=>(1-u.curhp/u.hp)*4));
     }
     if(reservedGoals.has(key))score-=5;
     score-=path.filter(p=>reservedPath.has(cellKey(p))).length*.35;
-    const exposed=opponents.filter(e=>basicAttackInRange(e,at,FieldAbilities.stat(e,'rng'))&&lineOfSight(e,at)).length;
+    const exposed=opponents.filter(e=>basicAttackInRange(e,at,FieldAbilities.stat(e,'rng'))&&basicAttackSight(e,at)).length;
     score-=exposed*(range>1?1.1:.35);
     if(cp.faction==='union'&&partners.length){
       // A guard can cover the gunner's intended position even while the
@@ -4454,12 +4467,12 @@ function orderEliteAI(cp,interdict=false,plan=null){
       const protectedLine=partners.some(u=>formationNeighbors(u.route?.at(-1)||u,at)&&
         (u.role==='수호'&&cp.rng>=2||cp.role==='수호'&&u.rng>=2));
       if(protectedLine)score+=1.15;
-      if(cp.role==='화력'&&exposed>1)score-=.75;
+      if((cp.role==='화력'||cp.role==='저격')&&exposed>1)score-=.75;
     }
     if(cp.faction==='monarch'&&path.length){
       // Prefer relay paths that end in a legal attack. Do not reward
       // pointless loops or stepping out into several fields of fire.
-      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&lineOfSight(at,u,false,null,cp));
+      const arriving=opponents.some(u=>basicAttackInRange(at,u,range)&&basicAttackSight(at,u,false,null,cp));
       const inherited=path.some(p=>Succession.active(cp,p));
       if(arriving||mineDistance[key]>=0&&mineDistance[key]<mineDistance[cellKey(cp)])
         score+=(inherited?1.35:path.length>=2?.52:0)*(exposed>1?.25:1);
@@ -4483,13 +4496,13 @@ function orderEliteAI(cp,interdict=false,plan=null){
     let attack=null;
     if(opponents.length){
       const ordered=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id));
-      const foe=ordered.filter(e=>basicAttackInRange(at,e,range)&&lineOfSight(at,e,false,null,cp)).sort((a,b)=>roleValue(b)-roleValue(a))[0]||ordered[0],gap=attackDistance(at,foe);
+      const foe=ordered.filter(e=>basicAttackInRange(at,e,range)&&basicAttackSight(at,e,false,null,cp)).sort((a,b)=>roleValue(b)-roleValue(a))[0]||ordered[0],gap=attackDistance(at,foe);
       const steps=approach.get(foe)[key];
-      const reachable=basicAttackInRange(at,foe,range)&&lineOfSight(at,foe,false,null,cp);
+      const reachable=basicAttackInRange(at,foe,range)&&basicAttackSight(at,foe,false,null,cp);
       if(!reachable)score-=Math.max(1,steps<0?64:steps)*1.3;
       if(reachable){score+=8+gap*.12+roleValue(foe);attack={kind:'attack',target:foe}}
     }
-    const target=miners.filter(t=>basicAttackInRange(at,t,range)&&lineOfSight(at,t,false,null,cp)).sort((a,b)=>b.carry-a.carry||roleValue(b)-roleValue(a)||a.hp-b.hp||a.lane-b.lane)[0];
+    const target=miners.filter(t=>basicAttackInRange(at,t,range)&&basicAttackSight(at,t,false,null,cp)).sort((a,b)=>b.carry-a.carry||roleValue(b)-roleValue(a)||a.hp-b.hp||a.lane-b.lane)[0];
     if(target && (plan?.pressure || !attack || (interdict||strategy.cargo)&&target.carry)){
       score+=plan?.pressure?(target.carry?16:12):target.carry?4+(strategy.cargo||0):2;
       attack={kind:'suppress',to:{x:target.x,y:target.y}};
@@ -4503,7 +4516,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
       if(rock){attack={kind:'rock',to:tilePosition(rock)};score+=2}
     }
     if(!attack){
-      const face=faces.filter(v=>basicAttackInRange(at,v,range)&&lineOfSight(at,v,false,null,cp)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
+      const face=faces.filter(v=>basicAttackInRange(at,v,range)&&basicAttackSight(at,v,false,null,cp)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(face)attack={kind:'suppress',to:face};
     }
     if(score>best){best=score;chosen={path,attack}}
@@ -4530,7 +4543,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
   if(target&&(shared||roll(23)<(plan?.profile.level===5 ? .08 : .22))&&level>=4){
     const forward=target.sx==null?null:{x:target.x+Math.sign(target.x-target.sx),y:target.y+Math.sign(target.y-target.sy)};
     const choices=[forward,...neighbors(target.x,target.y).sort((a,b)=>dist(a,cp)-dist(b,cp))];
-    const prediction=choices.find(t=>t&&dist(t,target)===1&&!foeAt(cp,t)&&basicAttackInRange(origin,t,range)&&lineOfSight(origin,t,false,null,cp));
+    const prediction=choices.find(t=>t&&dist(t,target)===1&&!foeAt(cp,t)&&basicAttackInRange(origin,t,range)&&basicAttackSight(origin,t,false,null,cp));
     if(prediction&&planAttack(cp,prediction))return;
   }
   planAttack(cp,aim);
@@ -5226,8 +5239,10 @@ function leaveBody(unit,source) {
 }
 // Impacts collected in one fixed tick share the same living participants and death settlement.
 function queueHit(hits,source,target,damage,cue,counter=false,rawPower=damage){
-  if(!source.id&&target.id||source.id&&inHomeBerth(source)||!lineOfSight(source,target)||baseImmune(target))return;
-  const hit={source,target,potential:rawPower,cue,counter};
+  if(!source.id&&target.id||source.id&&inHomeBerth(source)||baseImmune(target))return;
+  const bypass=!lineOfSight(source,target);
+  if(bypass&&(!canBypassCover(source,target)||!basicAttackInRange(source,target,FieldAbilities.stat(source,'rng'))))return;
+  const hit={source,target,potential:rawPower,cue,counter,bypass};
   hit.damage=FieldAbilities.impact(source,target,damage,hit);
   if(hits)hits.push(hit);else settleHits([hit]);
 }
@@ -5416,12 +5431,11 @@ function resolveTile(cp,order=cp.pursuitAim||cp.order){
     u.id===order.originalId&&u.deployment===order.originalDeployment);
   if(!occupant&&!old&&(order.occupied||order.originalId||cp.shotsFired))return {result:'spent'};
   if(!old&&!basicAttackInRange(cp,to,range))return {result:'spent'};
-  // Never fire through an occupied lane. The original elite can step
-  // towards us without becoming its own screen.
-  if(!lineOfSight(cp,to,false,null,cp,old))return {result:'blocked'};
+  // The original elite can step towards us without becoming its own screen.
+  if(!basicAttackSight(cp,to,false,null,cp,old))return {result:'blocked'};
   if(old){
     if(!basicAttackInRange(cp,old,range))return {result:'evade',target:old};
-    if(!lineOfSight(cp,old))return {result:'blocked'};
+    if(!basicAttackSight(cp,old))return {result:'blocked'};
     return {result:'graze',target:old};
   }
   if(!occupant)return {result:'miss'};

@@ -908,7 +908,7 @@ function predictionBrackets(g,e,tile){
         const target=cp.order?.kind==='attack'?cp.order.to:null;
         if(!target)continue;
         const from=attackOrigin(cp);
-        if(!lineOfSight(from,target,cp.order.structure==='rock',null,cp))continue;
+        if(!basicAttackSight(from,target,cp.order.structure==='rock',null,cp))continue;
         const a=e.gridPoint(from.x,from.y),b=e.gridPoint(target.x,target.y);
         commandVisualReport.attackLines.push({id:cp.id,side:cp.side,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},focused});
         g.save();g.strokeStyle='#ffac83';g.globalAlpha=focused?.96:.62;g.setLineDash([4*s,3*s]);g.lineWidth=Math.max(1,1.45*s);
@@ -924,7 +924,7 @@ function predictionBrackets(g,e,tile){
           const outcome=resolveTile(u);
           if(outcome.result==='graze')aim=outcome.target;
           if(outcome.result==='blocked'||outcome.result==='evade'||outcome.result==='spent')continue;
-        }else if(!lineOfSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
+        }else if(!basicAttackSight(attackOrigin(u),aim,u.order.structure==='rock',null,u))continue;
         if(typeof BattleRead!=='undefined'&&BattleRead.waiting(u)){
           predictionBrackets(g,e,aim);continue;
         }

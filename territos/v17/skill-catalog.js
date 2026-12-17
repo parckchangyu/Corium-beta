@@ -3,7 +3,7 @@ const SkillCatalog=(()=>{
   const alphabet=new Intl.Collator('ko-KR');
   const compare=(a,b)=>alphabet.compare(a.name,b.name)||(a.id<b.id?-1:a.id>b.id?1:0);
   const categories={passive:['세력','병과','개인'],active:['공통','세력 전용'],ultimate:['캡틴']};
-  const factions=['union','black_comet','astra','monarch'],roles=['수호','돌격','화력','제어','지원'];
+  const factions=['union','black_comet','astra','monarch'],roles=['수호','돌격','화력','저격','제어','지원'];
   const rank=(values,key)=>{const i=values.indexOf(key);return i<0?values.length:i};
   const factionOrder=(a,b)=>rank(factions,a.id)-rank(factions,b.id);
   const roleOrder=(a,b)=>rank(roles,a)-rank(roles,b);
@@ -25,6 +25,7 @@ const SkillCatalog=(()=>{
     sacrifice:['Sacrifice','방어','보호할 아군과 수호병 모두 적의 사거리 안에 두세요'],
     pursuit:['Chain Attack','공격','첫 표적 뒤에 잔여 타격이 닿을 적을 남겨 두세요'],
     splash:['Splash','공격','적 두 기가 붙어 있을 때 사용하세요'],
+    ricochet:['Arcing Shot','공격','앞줄에 가려진 적 지원병을 노리세요'],
     suppression:['Suppression','제어','적 엘리트가 진입할 빈칸을 예측해 사격하세요'],
     aid:['Relief','회복','부상당한 아군 곁에서 액션을 마치세요'],
     cooperation:['Cooperation','강화 방어','아군 엘리트와 인접하게 전선을 세우세요'],

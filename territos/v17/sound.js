@@ -117,7 +117,7 @@ const FieldSound = (() => {
     cooperation:'tag',plunder:'coin',resonance:'leaf',sacrifice:'fall',pursuit:'slash',splash:'hit',
     suppression:'tag',aid:'leaf',screen:'deploy',brace:'fall',shell:'mineHit',linked:'tag',drill:'mineHit',
     charge:'hit',sight:'select',cargo:'coin',finish:'slash',lone:'tag',mine:'coin',rage:'hit',
-    medic:'leaf',workshop:'mineHit',root:'leaf'
+    medic:'leaf',workshop:'mineHit',root:'leaf',ricochet:'tag'
   };
   Object.entries(passiveClips).forEach(([id,clip],i)=>{
     const key='passive/'+id;

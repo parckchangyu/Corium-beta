@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {finishField} from './field-finish.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-export {returnPath} from './field-finish.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {drawImpacts} from './impact-art.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {fitting} from './armament.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {stageArrivals} from './deployment.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-export {flight} from './deployment.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
-import {sculpture,surface} from './skill-sculptures.js?rev=5ef106df02ea4ef913780f99c13113adccf74710';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {finishField} from './field-finish.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+export {returnPath} from './field-finish.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {drawImpacts} from './impact-art.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {fitting} from './armament.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {stageArrivals} from './deployment.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+export {flight} from './deployment.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
+import {sculpture,surface} from './skill-sculptures.js?rev=d6be560bab9a62de7439eaf5ceb7d238f490cd89';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.

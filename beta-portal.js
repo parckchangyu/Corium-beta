@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.505',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.506',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1015,6 +1015,7 @@ globalThis.TrainingProfile=(()=>{
 ;globalThis.IntroTraining=function(h){
   let inspected,initialOrbit,leader,balance;
   const ore='#score0 .oreRead';
+  const goal=CFG.goal.toLocaleString('ko-KR');
   const start=()=>h.start({sites:[0,2],funds:300});
   function carrier(side,title,text){
     return {
@@ -1055,7 +1056,7 @@ globalThis.TrainingProfile=(()=>{
       enter(){initialOrbit=cam.orbit||0},
       done:()=>Math.abs((cam.orbit||0)-initialOrbit)>.12&&!globalThis.CoriumFieldBusy?.(),
       choices:[['90° 회전',()=>{cam.orbit=(initialOrbit+1)%4}]]},
-    {checkpoint:true,restore:start,title:'코리움 3,500을 먼저 모으세요',text:'지금 가진 코리움이 3,500에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요',
+    {checkpoint:true,restore:start,title:`코리움 ${goal}을 먼저 모으세요`,text:`지금 가진 코리움이 ${goal}에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요`,
       enter:()=>hidePanels(),focus:ore,next:'다른 승리 방법'},
     {title:'적 캐리어를 격침해도 이겨요',text:'적 캐리어의 내구도 800을 모두 깎으면 승리해요\n우리 캐리어가 먼저 파괴되면 패배해요',
       focus:'#score1 .hullRead,#score0 .hullRead'}
@@ -1321,7 +1322,7 @@ globalThis.TacticsTraining=function(h){
       enter(){field();enemy('B01',rear);planMove(h.spawn('U01',right.x,right.y),gate);planAttack(hero,rear)},
       tiles:[mark(gate,'이동'),mark(rear,'공격')],next:'공격 보기'},
     watch(.55),
-    {title:'차단 · 피해 중단',text:'사거리 안이라도 장애물이나 다른 엘리트가 가리면 공격이 막혀요\n아군 엘리트도 사선을 막아요',next:'예측 공격 연습'},
+    {title:'차단 · 피해 중단',text:'장애물과 아군·적군 엘리트가 사선을 막아요\n저격 병과는 기본 공격으로 그 너머를 쏠 수 있어요',next:'예측 공격 연습'},
     {checkpoint:true,...mode('attack','공격을 누르세요','통뼈가 표시된 빈칸으로 이동해요\n마테오로 도착 지점을 먼저 노려 보세요'),
       enter(){field();enemy('B01',side,rear);showCaptain(hero)},tiles:[mark(rear,'도착')]},
     {title:'빈칸을 누르세요',text:'통뼈가 들어올 칸에 공격을 예약하세요',tiles:[attack(rear,'공격')],done:reserved},
@@ -1493,7 +1494,7 @@ globalThis.AdvancedTraining=function(h){
       tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
     ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
-    {title:'적 캐리어 격침',text:'적 캐리어 체력을 0으로 만들면 코리움을 3,500까지 모으기 전에도 승리해요'}
+    {title:'적 캐리어 격침',text:`적 캐리어 체력을 0으로 만들면 코리움을 ${money(CFG.goal)}까지 모으기 전에도 승리해요`}
   ];
 
   function central(){
@@ -1534,7 +1535,8 @@ globalThis.AdvancedTraining=function(h){
     {checkpoint:true,title:'마지막 수송대가 돌아와요',
       text:'우리 짐이 먼저 도착하면 이겨요\n지금 마테오를 출격시키면 그만큼 보유량이 줄어요',
       enter(){
-        h.start({funds:3460,deck:ordered('U10')});state.corium[1]=3480;
+        const cargo=coriumMineYield(0);
+        h.start({funds:[CFG.goal-2*cargo,CFG.goal-cargo],deck:ordered('U10')});
         state.upgrades[0][2]=1;
         const [a,b]=activeTroops(0),[e]=activeTroops(1);
         returnCargo(a,3,5,1.32);returnCargo(b,4,5,1.32);returnCargo(e,4,3,.76);
