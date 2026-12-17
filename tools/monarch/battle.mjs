@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {build,installBooks,version} from './stage.mjs';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
+import {tuneGuard} from './guard-balance.mjs';
 import {tune} from './balance.mjs';
 import {metrics} from './metrics.mjs';
 import {one} from './rules.mjs';
@@ -113,6 +114,7 @@ async function installBattle(out,beta,engineVersion=version){
     release.economy.factions.monarch={stride:10,inherit:20};
     release.economy.strategies.monarch={};
     units=tune([...roster,...additions],{snipers:beta});
+    if(beta)tuneGuard(units);
     revision=createHash('sha256').update(JSON.stringify({units,economy:release.economy})).digest('hex');
     if(beta)release.balanceVersion=revision;
     const header='globalThis.CORIUM_RELEASE=Object.freeze('+JSON.stringify(release)+');\n';

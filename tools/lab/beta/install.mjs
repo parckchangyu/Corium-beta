@@ -1,4 +1,5 @@
 import {installMineLayout} from './mine-layout.mjs';
+import {installGuard} from './guard.mjs';
 import {installSniperRules} from './sniper-rules.mjs';
 import {installOrderValidation} from './order-validation.mjs';
 import {installHeadquarters} from './headquarters/install.mjs';
@@ -22,6 +23,7 @@ export async function installPortal(root,version){
   await installMineLayout(read,write);
   await installOrderValidation(read,write);
   await installSniperRules(read,write);
+  await installGuard(read,write);
   const factions=Array.from(html.matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g),m=>m[1]);
   if(factions.length<5)throw Error('Missing registry');
   const files=['territos/captains.js',...factions,'territos/v17/season.js','territos/v17/environment.js',

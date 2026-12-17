@@ -48,11 +48,11 @@ function suite(){
     assert.equal(state.endReason,winner===2?'simultaneous-equal-goal':'ore-goal');
   }
   {
-    const base=unitById('U01'),snapshot={...base,hp:572,atk:111,defense:.34,promoted:true};
+    const base=unitById('U01'),snapshot={...base,hp:572,atk:111,defense:.38,promoted:true};
     const [u,,w]=setup('union','union',[],[{U01:snapshot}]);
     assert.ok(u.id===w.id&&u.id===base.id);
-    assert.ok(u.curhp===572&&u.hp===572&&u.atk===111&&u.defense===.34&&u.promoted);
-    assert.ok(w.curhp===base.hp&&w.hp===440&&w.atk===85&&w.defense===.31&&!w.promoted);
+    assert.ok(u.curhp===572&&u.hp===572&&u.atk===111&&u.defense===.38&&u.promoted);
+    assert.ok(w.curhp===base.hp&&w.hp===440&&w.atk===85&&w.defense===.35&&!w.promoted);
     assert.ok(withdrawElite(0,u));commandStart();
     assert.ok(state.commanders[0].deployed);
     assert.ok(deployElite(0,u.id,border(0)[1]));
@@ -100,6 +100,38 @@ function suite(){
   }
   assert.deepEqual(['hit','predicted','graze','evade','blocked','miss'].map(k=>tacticalLabel[k]),
     ['타격','적중','스침','회피','차단','불발']);
+  // A defense stat remains visible for previews, but only protects the actual guarding recipient.
+  for(const role of new Set(UNITS.map(u=>u.role))){
+    for(const kind of ['move','attack','guard',null]){
+      const {a,b}=duel(1);
+      Object.assign(b,{role,defense:.37,order:kind?{kind}:null});
+      const hits=[];
+      normalImpact(a,b,100,hits,{});
+      near(hits[0].damage,kind==='guard'?63:100);
+      near(FieldAbilities.stat(b,'defense'),.37);
+      state.phase='command';
+      near(FieldAbilities.defenseOnHit(b),0);
+    }
+  }
+  for(const guarding of [true,false]){
+    const {a,b}=duel(2);
+    const ward={...b,id:'U03',x:3,y:4,role:'수호',defense:.4,order:guarding?{kind:'guard'}:null};
+    b.order=guarding?null:{kind:'guard'};b.defense=.2;
+    state.captains.push(ward);
+    const hits=[];
+    normalImpact(a,b,100,hits,{});
+    assert.equal(hits[0].target,ward);
+    near(hits[0].damage,guarding?100*(1-FieldAbilities.stat(ward,'defense')):100);
+  }
+  for(const guarding of [false,true]){
+    const {a,b}=duel(1);
+    a.activeSkills=['C01'];
+    b.defense=.25;
+    b.order=guarding?{kind:'guard'}:null;
+    const hp=b.curhp;
+    assert.ok(FieldAbilities.playerSkill(0,a,b,'C01'));
+    near(hp-b.curhp,guarding?90:120);
+  }
   // Heavy Strike must block both reservations and immediate casts for two
   // intervening rounds. A turn boundary never grants an early action.
   {
@@ -248,86 +280,86 @@ function suite(){
   // Check the actual packaged stats and prices after the season builder runs.
   {
     const adjusted={
-      U01:{atk:85,hp:440,cost:190},
-      U02:{atk:92,hp:405,cost:195},
-      U03:{atk:105,hp:433,cost:185},
-      U04:{atk:112,hp:461,cost:185},
-      U05:{atk:108,hp:258,cost:215},
-      U06:{atk:130,hp:250,cost:145},
-      U07:{atk:102,hp:274,cost:230},
-      U08:{atk:120,hp:320,cost:190},
-      U09:{atk:142,hp:212,cost:245},
-      U10:{atk:135,hp:318,cost:200},
-      U11:{atk:202,hp:277,cost:195},
-      U12:{atk:186,hp:278,cost:195},
-      U13:{atk:85,hp:207,cost:260},
-      U14:{atk:125,hp:440,cost:170},
-      U15:{atk:99,hp:236,cost:145},
-      U16:{atk:84,hp:225,cost:195},
-      U17:{atk:111,hp:320,cost:140},
-      U18:{atk:113,hp:408,cost:160},
-      U19:{atk:114,hp:365,cost:140},
-      U20:{atk:121,hp:294,cost:175},
-      B01:{atk:100,hp:327,cost:170},
-      B02:{atk:112,hp:252,cost:155},
-      B03:{atk:127,hp:257,cost:185},
-      B04:{atk:131,hp:344,cost:160},
-      B05:{atk:110,hp:205,cost:235},
-      B06:{atk:128,hp:203,cost:155},
-      B07:{atk:125,hp:215,cost:165},
-      B08:{atk:110,hp:206,cost:215},
-      B09:{atk:204,hp:206,cost:190},
-      B10:{atk:117,hp:189,cost:200},
-      B11:{atk:153,hp:196,cost:225},
-      B12:{atk:92,hp:142,cost:250},
-      B13:{atk:113,hp:240,cost:170},
-      B14:{atk:99,hp:186,cost:225},
-      B15:{atk:105,hp:204,cost:135},
-      B16:{atk:120,hp:174,cost:140},
-      B17:{atk:100,hp:265,cost:135},
-      B18:{atk:103,hp:209,cost:145},
-      B19:{atk:105,hp:198,cost:130},
-      B20:{atk:96,hp:237,cost:140},
-      A01:{atk:122,hp:750,cost:240},
-      A02:{atk:98,hp:536,cost:230},
-      A03:{atk:163,hp:722,cost:230},
-      A04:{atk:111,hp:555,cost:245},
-      A05:{atk:92,hp:255,cost:290},
-      A06:{atk:137,hp:451,cost:265},
-      A07:{atk:133,hp:449,cost:235},
-      A08:{atk:159,hp:570,cost:225},
-      A09:{atk:194,hp:404,cost:270},
-      A10:{atk:229,hp:584,cost:255},
-      A11:{atk:123,hp:301,cost:225},
-      A12:{atk:225,hp:484,cost:230},
-      A13:{atk:121,hp:430,cost:240},
-      A14:{atk:114,hp:385,cost:215},
-      A15:{atk:128,hp:510,cost:225},
-      A16:{atk:102,hp:294,cost:205},
-      A17:{atk:111,hp:435,cost:210},
-      A18:{atk:121,hp:640,cost:205},
-      A19:{atk:92,hp:323,cost:210},
-      A20:{atk:155,hp:563,cost:215},
-      M01:{atk:91,hp:323,cost:250},
-      M02:{atk:98,hp:301,cost:235},
-      M03:{atk:107,hp:434,cost:245},
-      M04:{atk:102,hp:274,cost:205},
-      M05:{atk:93,hp:198,cost:275},
-      M06:{atk:106,hp:210,cost:225},
-      M07:{atk:111,hp:223,cost:245},
-      M08:{atk:108,hp:192,cost:200},
-      M09:{atk:97,hp:235,cost:275},
-      M10:{atk:123,hp:218,cost:225},
-      M11:{atk:100,hp:186,cost:185},
-      M12:{atk:104,hp:186,cost:260},
-      M13:{atk:111,hp:183,cost:220},
-      M14:{atk:97,hp:250,cost:240},
-      M15:{atk:81,hp:233,cost:255},
-      M16:{atk:87,hp:203,cost:195},
-      M17:{atk:92,hp:219,cost:225},
-      M18:{atk:101,hp:229,cost:205},
-      M19:{atk:86,hp:257,cost:235},
-      M20:{atk:99,hp:237,cost:185}
+      U01:{atk:85,hp:440,defense:0.35,cost:190},
+      U02:{atk:90,hp:410,defense:0.32,cost:195},
+      U03:{atk:98,hp:435,defense:0.34,cost:185},
+      U04:{atk:102,hp:450,defense:0.3,cost:195},
+      U05:{atk:118,hp:270,defense:0.17,cost:195},
+      U06:{atk:130,hp:245,defense:0.12,cost:165},
+      U07:{atk:113,hp:285,defense:0.19,cost:205},
+      U08:{atk:108,hp:300,defense:0.18,cost:190},
+      U09:{atk:164,hp:212,defense:0.1,cost:220},
+      U10:{atk:151,hp:300,defense:0.15,cost:200},
+      U11:{atk:198,hp:260,defense:0.12,cost:210},
+      U12:{atk:180,hp:245,defense:0.11,cost:205},
+      U13:{atk:137,hp:215,defense:0.12,cost:220},
+      U14:{atk:109,hp:430,defense:0.28,cost:190},
+      U15:{atk:98,hp:240,defense:0.12,cost:150},
+      U16:{atk:92,hp:240,defense:0.16,cost:180},
+      U17:{atk:94,hp:320,defense:0.17,cost:160},
+      U18:{atk:101,hp:410,defense:0.29,cost:175},
+      U19:{atk:96,hp:355,defense:0.21,cost:155},
+      U20:{atk:99,hp:305,defense:0.18,cost:175},
+      B01:{atk:102,hp:360,defense:0.28,cost:165},
+      B02:{atk:122,hp:270,defense:0.14,cost:155},
+      B03:{atk:150,hp:275,defense:0.12,cost:165},
+      B04:{atk:116,hp:365,defense:0.25,cost:155},
+      B05:{atk:124,hp:230,defense:0.12,cost:190},
+      B06:{atk:133,hp:207,defense:0.09,cost:165},
+      B07:{atk:128,hp:220,defense:0.1,cost:170},
+      B08:{atk:122,hp:230,defense:0.11,cost:175},
+      B09:{atk:204,hp:198,defense:0.06,cost:200},
+      B10:{atk:125,hp:203,defense:0.11,cost:180},
+      B11:{atk:178,hp:216,defense:0.11,cost:185},
+      B12:{atk:135,hp:185,defense:0.08,cost:215},
+      B13:{atk:108,hp:255,defense:0.13,cost:160},
+      B14:{atk:101,hp:195,defense:0.1,cost:215},
+      B15:{atk:103,hp:222,defense:0.11,cost:140},
+      B16:{atk:114,hp:195,defense:0.08,cost:140},
+      B17:{atk:91,hp:286,defense:0.16,cost:135},
+      B18:{atk:102,hp:230,defense:0.11,cost:155},
+      B19:{atk:102,hp:220,defense:0.1,cost:145},
+      B20:{atk:91,hp:260,defense:0.15,cost:140},
+      A01:{atk:115,hp:609,defense:0.32,cost:250},
+      A02:{atk:97,hp:478,defense:0.28,cost:225},
+      A03:{atk:125,hp:566,defense:0.27,cost:250},
+      A04:{atk:106,hp:492,defense:0.3,cost:240},
+      A05:{atk:114,hp:248,defense:0.13,cost:265},
+      A06:{atk:124,hp:365,defense:0.14,cost:255},
+      A07:{atk:139,hp:378,defense:0.18,cost:240},
+      A08:{atk:115,hp:426,defense:0.17,cost:230},
+      A09:{atk:190,hp:287,defense:0.1,cost:265},
+      A10:{atk:211,hp:378,defense:0.14,cost:270},
+      A11:{atk:149,hp:270,defense:0.13,cost:230},
+      A12:{atk:205,hp:304,defense:0.1,cost:255},
+      A13:{atk:113,hp:348,defense:0.15,cost:240},
+      A14:{atk:102,hp:335,defense:0.15,cost:220},
+      A15:{atk:116,hp:392,defense:0.18,cost:230},
+      A16:{atk:105,hp:265,defense:0.11,cost:205},
+      A17:{atk:99,hp:370,defense:0.16,cost:215},
+      A18:{atk:98,hp:435,defense:0.2,cost:225},
+      A19:{atk:91,hp:300,defense:0.14,cost:210},
+      A20:{atk:112,hp:396,defense:0.17,cost:235},
+      M01:{atk:91,hp:323,defense:0.29,cost:240},
+      M02:{atk:96,hp:320,defense:0.28,cost:225},
+      M03:{atk:103,hp:425,defense:0.31,cost:240},
+      M04:{atk:100,hp:300,defense:0.26,cost:210},
+      M05:{atk:107,hp:205,defense:0.15,cost:265},
+      M06:{atk:113,hp:215,defense:0.13,cost:220},
+      M07:{atk:115,hp:230,defense:0.17,cost:235},
+      M08:{atk:113,hp:200,defense:0.12,cost:205},
+      M09:{atk:108,hp:250,defense:0.19,cost:245},
+      M10:{atk:125,hp:222,defense:0.13,cost:240},
+      M11:{atk:105,hp:195,defense:0.12,cost:190},
+      M12:{atk:152,hp:190,defense:0.1,cost:265},
+      M13:{atk:144,hp:205,defense:0.12,cost:240},
+      M14:{atk:98,hp:250,defense:0.17,cost:230},
+      M15:{atk:90,hp:245,defense:0.16,cost:235},
+      M16:{atk:93,hp:210,defense:0.13,cost:215},
+      M17:{atk:96,hp:226,defense:0.15,cost:210},
+      M18:{atk:101,hp:235,defense:0.14,cost:210},
+      M19:{atk:85,hp:270,defense:0.18,cost:220},
+      M20:{atk:90,hp:250,defense:0.16,cost:185}
     };
     for(const [id,fields] of Object.entries(adjusted)){
       for(const [stat,value] of Object.entries(fields))assert.equal(unitById(id)[stat],value,id+' '+stat);
