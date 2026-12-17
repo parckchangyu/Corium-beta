@@ -28,6 +28,9 @@ const FieldAbilities = (() => {
     for(const id of u.personalPassives||[]){const p=passives.get(id);if(p?.enabled&&p.modify&&!FactionRegistry.get(u.faction).passives.includes(id))add(id,p.modify(u,name))}
     return sum;
   }
+  function defenseOnHit(u){
+    return state.phase==='action'&&u.order?.kind==='guard'?stat(u,'defense'):0;
+  }
   function stat(u,name,sources){
     let n=u[name]+modifier(u,name,sources);
     const boost=name==='atk'&&u.activeEffects&&SeasonActives.current(u,'boost');
@@ -179,7 +182,7 @@ const FieldAbilities = (() => {
     }
   }
   function definitions(kind){return Array.from(kind==='active'?skills.values():passives.values(),s=>({...s}))}
-  return {definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,playerSkill,request,flush};
+  return {definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,defenseOnHit,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,orderSkill,playerSkill,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.

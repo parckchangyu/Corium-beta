@@ -1,4 +1,4 @@
-import {characterFor} from './elite-character.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
+import {characterFor} from './elite-character.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
 
 // Keep the local miniature's queued pose separate from the last public facing.
 // A redraw at the same clock (including pause) must never advance this curve.

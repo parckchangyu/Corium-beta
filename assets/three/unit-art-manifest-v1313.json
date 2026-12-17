@@ -23,7 +23,7 @@
       "stats": {
         "hp": 440,
         "atk": 85,
-        "defense": 0.31,
+        "defense": 0.35,
         "rng": 1,
         "mov": 2,
         "spd": 124,
@@ -71,9 +71,9 @@
         "FU02"
       ],
       "stats": {
-        "hp": 405,
-        "atk": 92,
-        "defense": 0.26,
+        "hp": 410,
+        "atk": 90,
+        "defense": 0.32,
         "rng": 1,
         "mov": 4,
         "spd": 152,
@@ -111,9 +111,9 @@
         "C04"
       ],
       "stats": {
-        "hp": 433,
-        "atk": 105,
-        "defense": 0.29,
+        "hp": 435,
+        "atk": 98,
+        "defense": 0.34,
         "rng": 1,
         "mov": 3,
         "spd": 164,
@@ -152,13 +152,13 @@
         "FU02"
       ],
       "stats": {
-        "hp": 461,
-        "atk": 112,
-        "defense": 0.25,
+        "hp": 450,
+        "atk": 102,
+        "defense": 0.3,
         "rng": 2,
         "mov": 2,
         "spd": 136,
-        "cost": 185
+        "cost": 195
       },
       "anatomy": {
         "headScale": 0.64,
@@ -192,13 +192,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 258,
-        "atk": 108,
+        "hp": 270,
+        "atk": 118,
         "defense": 0.17,
         "rng": 1,
         "mov": 3,
         "spd": 215,
-        "cost": 215
+        "cost": 195
       },
       "anatomy": {
         "headScale": 0.61,
@@ -232,13 +232,13 @@
         "C03"
       ],
       "stats": {
-        "hp": 250,
+        "hp": 245,
         "atk": 130,
-        "defense": 0.11,
+        "defense": 0.12,
         "rng": 1,
         "mov": 4,
         "spd": 239,
-        "cost": 145
+        "cost": 165
       },
       "anatomy": {
         "headScale": 0.61,
@@ -272,13 +272,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 274,
-        "atk": 102,
-        "defense": 0.18,
+        "hp": 285,
+        "atk": 113,
+        "defense": 0.19,
         "rng": 1,
         "mov": 3,
         "spd": 170,
-        "cost": 230
+        "cost": 205
       },
       "anatomy": {
         "headScale": 0.61,
@@ -312,8 +312,8 @@
         "C05"
       ],
       "stats": {
-        "hp": 320,
-        "atk": 120,
+        "hp": 300,
+        "atk": 108,
         "defense": 0.18,
         "rng": 1,
         "mov": 3,
@@ -354,12 +354,12 @@
       ],
       "stats": {
         "hp": 212,
-        "atk": 142,
+        "atk": 164,
         "defense": 0.1,
         "rng": 3,
         "mov": 1,
         "spd": 146,
-        "cost": 245
+        "cost": 220
       },
       "anatomy": {
         "headScale": 0.61,
@@ -393,9 +393,9 @@
         "C03"
       ],
       "stats": {
-        "hp": 318,
-        "atk": 135,
-        "defense": 0.18,
+        "hp": 300,
+        "atk": 151,
+        "defense": 0.15,
         "rng": 2,
         "mov": 2,
         "spd": 219,
@@ -433,13 +433,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 277,
-        "atk": 202,
-        "defense": 0.13,
+        "hp": 260,
+        "atk": 198,
+        "defense": 0.12,
         "rng": 2,
         "mov": 1,
         "spd": 122,
-        "cost": 195
+        "cost": 210
       },
       "anatomy": {
         "headScale": 0.61,
@@ -473,13 +473,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 278,
-        "atk": 186,
-        "defense": 0.13,
+        "hp": 245,
+        "atk": 180,
+        "defense": 0.11,
         "rng": 3,
         "mov": 2,
         "spd": 176,
-        "cost": 195
+        "cost": 205
       },
       "anatomy": {
         "headScale": 0.61,
@@ -514,13 +514,13 @@
         "SU01"
       ],
       "stats": {
-        "hp": 207,
-        "atk": 85,
-        "defense": 0.14,
+        "hp": 215,
+        "atk": 137,
+        "defense": 0.12,
         "rng": 2,
         "mov": 3,
         "spd": 180,
-        "cost": 260
+        "cost": 220
       },
       "anatomy": {
         "headScale": 0.61,
@@ -554,13 +554,13 @@
         "C07"
       ],
       "stats": {
-        "hp": 440,
-        "atk": 125,
-        "defense": 0.24,
+        "hp": 430,
+        "atk": 109,
+        "defense": 0.28,
         "rng": 2,
         "mov": 2,
         "spd": 156,
-        "cost": 170
+        "cost": 190
       },
       "anatomy": {
         "headScale": 0.61,
@@ -594,13 +594,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 236,
-        "atk": 99,
+        "hp": 240,
+        "atk": 98,
         "defense": 0.12,
         "rng": 2,
         "mov": 3,
         "spd": 199,
-        "cost": 145
+        "cost": 150
       },
       "anatomy": {
         "headScale": 0.61,
@@ -635,13 +635,13 @@
         "FU01"
       ],
       "stats": {
-        "hp": 225,
-        "atk": 84,
+        "hp": 240,
+        "atk": 92,
         "defense": 0.16,
         "rng": 1,
         "mov": 3,
         "spd": 185,
-        "cost": 195
+        "cost": 180
       },
       "anatomy": {
         "headScale": 0.61,
@@ -677,12 +677,12 @@
       ],
       "stats": {
         "hp": 320,
-        "atk": 111,
-        "defense": 0.14,
+        "atk": 94,
+        "defense": 0.17,
         "rng": 2,
         "mov": 3,
         "spd": 178,
-        "cost": 140
+        "cost": 160
       },
       "anatomy": {
         "headScale": 0.61,
@@ -716,13 +716,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 408,
-        "atk": 113,
-        "defense": 0.23,
+        "hp": 410,
+        "atk": 101,
+        "defense": 0.29,
         "rng": 1,
         "mov": 2,
         "spd": 166,
-        "cost": 160
+        "cost": 175
       },
       "anatomy": {
         "headScale": 0.61,
@@ -757,13 +757,13 @@
         "SU02"
       ],
       "stats": {
-        "hp": 365,
-        "atk": 114,
-        "defense": 0.2,
+        "hp": 355,
+        "atk": 96,
+        "defense": 0.21,
         "rng": 1,
         "mov": 3,
         "spd": 171,
-        "cost": 140
+        "cost": 155
       },
       "anatomy": {
         "headScale": 0.61,
@@ -798,9 +798,9 @@
         "FU01"
       ],
       "stats": {
-        "hp": 294,
-        "atk": 121,
-        "defense": 0.17,
+        "hp": 305,
+        "atk": 99,
+        "defense": 0.18,
         "rng": 1,
         "mov": 3,
         "spd": 195,
@@ -838,13 +838,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 327,
-        "atk": 100,
-        "defense": 0.2,
+        "hp": 360,
+        "atk": 102,
+        "defense": 0.28,
         "rng": 1,
         "mov": 3,
         "spd": 168,
-        "cost": 170
+        "cost": 165
       },
       "anatomy": {
         "headScale": 0.64,
@@ -879,8 +879,8 @@
         "SB01"
       ],
       "stats": {
-        "hp": 252,
-        "atk": 112,
+        "hp": 270,
+        "atk": 122,
         "defense": 0.14,
         "rng": 1,
         "mov": 4,
@@ -919,13 +919,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 257,
-        "atk": 127,
+        "hp": 275,
+        "atk": 150,
         "defense": 0.12,
         "rng": 1,
         "mov": 3,
         "spd": 188,
-        "cost": 185
+        "cost": 165
       },
       "anatomy": {
         "headScale": 0.64,
@@ -959,13 +959,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 344,
-        "atk": 131,
-        "defense": 0.18,
+        "hp": 365,
+        "atk": 116,
+        "defense": 0.25,
         "rng": 1,
         "mov": 2,
         "spd": 199,
-        "cost": 160
+        "cost": 155
       },
       "anatomy": {
         "headScale": 0.64,
@@ -999,13 +999,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 205,
-        "atk": 110,
-        "defense": 0.11,
+        "hp": 230,
+        "atk": 124,
+        "defense": 0.12,
         "rng": 1,
         "mov": 4,
         "spd": 229,
-        "cost": 235
+        "cost": 190
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1039,13 +1039,13 @@
         "C03"
       ],
       "stats": {
-        "hp": 203,
-        "atk": 128,
-        "defense": 0.08,
+        "hp": 207,
+        "atk": 133,
+        "defense": 0.09,
         "rng": 1,
         "mov": 5,
         "spd": 272,
-        "cost": 155
+        "cost": 165
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1080,13 +1080,13 @@
         "FB01"
       ],
       "stats": {
-        "hp": 215,
-        "atk": 125,
+        "hp": 220,
+        "atk": 128,
         "defense": 0.1,
         "rng": 1,
         "mov": 5,
         "spd": 240,
-        "cost": 165
+        "cost": 170
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1121,13 +1121,13 @@
         "SB01"
       ],
       "stats": {
-        "hp": 206,
-        "atk": 110,
-        "defense": 0.1,
+        "hp": 230,
+        "atk": 122,
+        "defense": 0.11,
         "rng": 1,
         "mov": 4,
         "spd": 211,
-        "cost": 215
+        "cost": 175
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1161,13 +1161,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 206,
+        "hp": 198,
         "atk": 204,
         "defense": 0.06,
         "rng": 3,
         "mov": 2,
         "spd": 151,
-        "cost": 190
+        "cost": 210
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1201,13 +1201,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 189,
-        "atk": 117,
+        "hp": 203,
+        "atk": 125,
         "defense": 0.11,
         "rng": 2,
         "mov": 3,
         "spd": 236,
-        "cost": 200
+        "cost": 190
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1242,13 +1242,13 @@
         "FB02"
       ],
       "stats": {
-        "hp": 196,
-        "atk": 153,
-        "defense": 0.12,
+        "hp": 216,
+        "atk": 178,
+        "defense": 0.11,
         "rng": 2,
         "mov": 1,
         "spd": 138,
-        "cost": 225
+        "cost": 185
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1283,13 +1283,13 @@
         "FB02"
       ],
       "stats": {
-        "hp": 142,
-        "atk": 92,
+        "hp": 185,
+        "atk": 135,
         "defense": 0.08,
         "rng": 1,
         "mov": 4,
         "spd": 230,
-        "cost": 250
+        "cost": 215
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1324,13 +1324,13 @@
         "FB01"
       ],
       "stats": {
-        "hp": 240,
-        "atk": 113,
+        "hp": 255,
+        "atk": 108,
         "defense": 0.13,
         "rng": 1,
         "mov": 3,
         "spd": 197,
-        "cost": 170
+        "cost": 160
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1365,13 +1365,13 @@
         "SB02"
       ],
       "stats": {
-        "hp": 186,
-        "atk": 99,
+        "hp": 195,
+        "atk": 101,
         "defense": 0.1,
         "rng": 1,
         "mov": 5,
         "spd": 226,
-        "cost": 225
+        "cost": 215
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1405,13 +1405,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 204,
-        "atk": 105,
-        "defense": 0.1,
+        "hp": 222,
+        "atk": 103,
+        "defense": 0.11,
         "rng": 1,
         "mov": 4,
         "spd": 206,
-        "cost": 135
+        "cost": 140
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1446,9 +1446,9 @@
         "SB02"
       ],
       "stats": {
-        "hp": 174,
-        "atk": 120,
-        "defense": 0.07,
+        "hp": 195,
+        "atk": 114,
+        "defense": 0.08,
         "rng": 1,
         "mov": 3,
         "spd": 184,
@@ -1486,9 +1486,9 @@
         "C03"
       ],
       "stats": {
-        "hp": 265,
-        "atk": 100,
-        "defense": 0.14,
+        "hp": 286,
+        "atk": 91,
+        "defense": 0.16,
         "rng": 1,
         "mov": 3,
         "spd": 196,
@@ -1526,13 +1526,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 209,
-        "atk": 103,
+        "hp": 230,
+        "atk": 102,
         "defense": 0.11,
         "rng": 2,
         "mov": 3,
         "spd": 220,
-        "cost": 145
+        "cost": 165
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1566,13 +1566,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 198,
-        "atk": 105,
-        "defense": 0.09,
+        "hp": 220,
+        "atk": 102,
+        "defense": 0.1,
         "rng": 2,
         "mov": 3,
         "spd": 213,
-        "cost": 130
+        "cost": 155
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1606,9 +1606,9 @@
         "C07"
       ],
       "stats": {
-        "hp": 237,
-        "atk": 96,
-        "defense": 0.13,
+        "hp": 260,
+        "atk": 91,
+        "defense": 0.15,
         "rng": 1,
         "mov": 4,
         "spd": 184,
@@ -1647,13 +1647,13 @@
         "FA02"
       ],
       "stats": {
-        "hp": 750,
-        "atk": 122,
-        "defense": 0.23,
+        "hp": 609,
+        "atk": 115,
+        "defense": 0.32,
         "rng": 1,
         "mov": 2,
         "spd": 131,
-        "cost": 240
+        "cost": 250
       },
       "anatomy": {
         "headScale": 0.62,
@@ -1687,13 +1687,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 536,
-        "atk": 98,
-        "defense": 0.2,
+        "hp": 478,
+        "atk": 97,
+        "defense": 0.28,
         "rng": 1,
         "mov": 3,
         "spd": 160,
-        "cost": 230
+        "cost": 225
       },
       "anatomy": {
         "headScale": 0.64,
@@ -1727,13 +1727,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 722,
-        "atk": 163,
-        "defense": 0.18,
+        "hp": 566,
+        "atk": 125,
+        "defense": 0.27,
         "rng": 2,
         "mov": 2,
         "spd": 140,
-        "cost": 230
+        "cost": 250
       },
       "anatomy": {
         "headScale": 0.64,
@@ -1767,13 +1767,13 @@
         "C01"
       ],
       "stats": {
-        "hp": 555,
-        "atk": 111,
-        "defense": 0.21,
+        "hp": 492,
+        "atk": 106,
+        "defense": 0.3,
         "rng": 1,
         "mov": 3,
         "spd": 180,
-        "cost": 245
+        "cost": 240
       },
       "anatomy": {
         "headScale": 0.64,
@@ -1808,13 +1808,13 @@
         "SA01"
       ],
       "stats": {
-        "hp": 255,
-        "atk": 92,
-        "defense": 0.12,
+        "hp": 248,
+        "atk": 114,
+        "defense": 0.13,
         "rng": 1,
         "mov": 4,
         "spd": 244,
-        "cost": 290
+        "cost": 265
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1848,13 +1848,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 451,
-        "atk": 137,
+        "hp": 365,
+        "atk": 124,
         "defense": 0.14,
         "rng": 1,
         "mov": 3,
         "spd": 196,
-        "cost": 265
+        "cost": 255
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1889,13 +1889,13 @@
         "SA01"
       ],
       "stats": {
-        "hp": 449,
-        "atk": 133,
-        "defense": 0.17,
+        "hp": 378,
+        "atk": 139,
+        "defense": 0.18,
         "rng": 1,
         "mov": 2,
         "spd": 170,
-        "cost": 235
+        "cost": 240
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1929,13 +1929,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 570,
-        "atk": 159,
-        "defense": 0.15,
+        "hp": 426,
+        "atk": 115,
+        "defense": 0.17,
         "rng": 1,
         "mov": 2,
         "spd": 213,
-        "cost": 225
+        "cost": 230
       },
       "anatomy": {
         "headScale": 0.61,
@@ -1969,13 +1969,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 404,
-        "atk": 194,
+        "hp": 287,
+        "atk": 190,
         "defense": 0.1,
         "rng": 3,
         "mov": 2,
         "spd": 198,
-        "cost": 270
+        "cost": 265
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2009,13 +2009,13 @@
         "C05"
       ],
       "stats": {
-        "hp": 584,
-        "atk": 229,
-        "defense": 0.16,
+        "hp": 378,
+        "atk": 211,
+        "defense": 0.14,
         "rng": 2,
         "mov": 1,
         "spd": 121,
-        "cost": 255
+        "cost": 270
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2050,13 +2050,13 @@
         "SA02"
       ],
       "stats": {
-        "hp": 301,
-        "atk": 123,
+        "hp": 270,
+        "atk": 149,
         "defense": 0.13,
         "rng": 1,
         "mov": 3,
         "spd": 227,
-        "cost": 225
+        "cost": 230
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2090,13 +2090,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 484,
-        "atk": 225,
-        "defense": 0.11,
+        "hp": 304,
+        "atk": 205,
+        "defense": 0.1,
         "rng": 3,
         "mov": 1,
         "spd": 156,
-        "cost": 230
+        "cost": 255
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2131,8 +2131,8 @@
         "FA02"
       ],
       "stats": {
-        "hp": 430,
-        "atk": 121,
+        "hp": 348,
+        "atk": 113,
         "defense": 0.15,
         "rng": 2,
         "mov": 2,
@@ -2171,13 +2171,13 @@
         "C03"
       ],
       "stats": {
-        "hp": 385,
-        "atk": 114,
-        "defense": 0.13,
+        "hp": 335,
+        "atk": 102,
+        "defense": 0.15,
         "rng": 2,
         "mov": 2,
         "spd": 204,
-        "cost": 215
+        "cost": 220
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2211,13 +2211,13 @@
         "C04"
       ],
       "stats": {
-        "hp": 510,
-        "atk": 128,
+        "hp": 392,
+        "atk": 116,
         "defense": 0.18,
         "rng": 2,
         "mov": 2,
         "spd": 150,
-        "cost": 225
+        "cost": 230
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2252,9 +2252,9 @@
         "SA02"
       ],
       "stats": {
-        "hp": 294,
-        "atk": 102,
-        "defense": 0.1,
+        "hp": 265,
+        "atk": 105,
+        "defense": 0.11,
         "rng": 1,
         "mov": 3,
         "spd": 218,
@@ -2293,13 +2293,13 @@
         "FA01"
       ],
       "stats": {
-        "hp": 435,
-        "atk": 111,
-        "defense": 0.14,
+        "hp": 370,
+        "atk": 99,
+        "defense": 0.16,
         "rng": 2,
         "mov": 3,
         "spd": 172,
-        "cost": 210
+        "cost": 215
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2333,13 +2333,13 @@
         "C07"
       ],
       "stats": {
-        "hp": 640,
-        "atk": 121,
-        "defense": 0.19,
+        "hp": 435,
+        "atk": 98,
+        "defense": 0.2,
         "rng": 1,
         "mov": 2,
         "spd": 130,
-        "cost": 205
+        "cost": 225
       },
       "anatomy": {
         "headScale": 0.61,
@@ -2374,9 +2374,9 @@
         "FA01"
       ],
       "stats": {
-        "hp": 323,
-        "atk": 92,
-        "defense": 0.12,
+        "hp": 300,
+        "atk": 91,
+        "defense": 0.14,
         "rng": 2,
         "mov": 3,
         "spd": 212,
@@ -2414,13 +2414,13 @@
         "C08"
       ],
       "stats": {
-        "hp": 563,
-        "atk": 155,
-        "defense": 0.16,
+        "hp": 396,
+        "atk": 112,
+        "defense": 0.17,
         "rng": 2,
         "mov": 2,
         "spd": 180,
-        "cost": 215
+        "cost": 235
       },
       "anatomy": {
         "headScale": 0.61,

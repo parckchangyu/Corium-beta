@@ -1,24 +1,24 @@
-import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {applyTurnStep} from './turn-step.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {layerPresence} from './field-presence.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {layerVolley} from './volley-motion.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {layerCombatRest} from './combat-rest.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {layerStatus} from './status-motion.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {articulatePivot} from './field-direction.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {layerForced} from './forced-motion.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {finishExchange} from './battle-life.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {supportVertices} from './final-pose.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
+import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {applyTurnStep} from './turn-step.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {layerPresence} from './field-presence.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {layerVolley} from './volley-motion.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {layerCombatRest} from './combat-rest.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {layerStatus} from './status-motion.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {articulatePivot} from './field-direction.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {layerForced} from './forced-motion.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {finishExchange} from './battle-life.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {supportVertices} from './final-pose.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {restCycle} from './crew-motion.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {guarding,preparing} from './elite-motion-events.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {lifeMotion} from './life-motion.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {stageBody,finishMotion} from './elite-performance.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
-import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=b0725be9bf693fc73da855863fafe8958a4cffda';
+import {restCycle} from './crew-motion.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {guarding,preparing} from './elite-motion-events.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {lifeMotion} from './life-motion.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {stageBody,finishMotion} from './elite-performance.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=3002d4fe3874dad9a73c6024978cdb6f1e3ee1ed';
 const rows={
   "U01": [
     "shield-vanguard",

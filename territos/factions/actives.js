@@ -133,7 +133,7 @@ const SeasonActives=(()=>{
   function current(t,kind){const e=t.activeEffects?.[kind];return e&&active(e)?e:null}
   function deal(u,t,s,hits,origin=u){
     if(baseImmune(t)||!lineOfSight(origin,t))return;
-    const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.stat(t,'defense'):Math.min(.6,state.upgrades[t.side][0]*.02);
+    const raw=FieldAbilities.stat(u,'atk')*s.power,armor=t.id?FieldAbilities.defenseOnHit(t):Math.min(.6,state.upgrades[t.side][0]*.02);
     const power=raw*(1-armor)*(t.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
     const hit={source:u,target:t,potential:raw,cue:s.sfx,skill:s.id};
     hit.damage=FieldAbilities.impact(u,t,power,hit);hits.push(hit);

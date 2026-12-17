@@ -1769,7 +1769,7 @@ function tacticalFeedback(cp,result,to,target){
 function roleImpact(source,target,power,hits,meta){
   if(!source.id&&target.id||power<=0||baseImmune(target))return;
   const start=hits.length;
-  if(target.id)queueHit(hits,source,target,power*(1-FieldAbilities.stat(target,'defense')),source.id&&source.attack_type==='근접'?'slash':source.id?'shot':'rifle',false,power);
+  if(target.id)queueHit(hits,source,target,power*(1-FieldAbilities.defenseOnHit(target)),source.id&&source.attack_type==='근접'?'slash':source.id?'shot':'rifle',false,power);
   else strikeTrooper(source,target,power,hits);
   if(hits.length>start)Object.assign(hits[start],meta);
 }
@@ -1778,7 +1778,7 @@ function normalImpact(source,target,power,hits,meta){
   const ward=RolePassives.protector(target,source);
   if(!ward){roleImpact(source,target,power,hits,meta);return}
   const share=RolePassives.settings().sacrifice;
-  roleImpact(source,ward,power*share,hits,{...meta,aim:tilePosition(ward),protecting:target,fullyRedirected:share===1,protectedRaw:power*share*(1-FieldAbilities.stat(target,'defense'))});
+  roleImpact(source,ward,power*share,hits,{...meta,aim:tilePosition(ward),protecting:target,fullyRedirected:share===1,protectedRaw:power*share*(1-FieldAbilities.defenseOnHit(target))});
   roleImpact(source,target,power*(1-share),hits,meta);
 }
 function orderedStrike(cp,outcome,to,hits,power){
@@ -1810,7 +1810,7 @@ function orderedStrike(cp,outcome,to,hits,power){
     return;
   }
   const n=hits.length;
-  if(target.id)queueHit(hits,cp,target,power*(1-FieldAbilities.stat(target,'defense')),cp.attack_type==='근접'?'slash':'shot',false,power);
+  if(target.id)queueHit(hits,cp,target,power*(1-FieldAbilities.defenseOnHit(target)),cp.attack_type==='근접'?'slash':'shot',false,power);
   else strikeTrooper(cp,target,power,hits);
   if(hits.length>n){hits[n].aim=to;hits[n].result=result}
 }

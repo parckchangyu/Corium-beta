@@ -194,7 +194,7 @@ function slotConditions(u){
   CaptainHUD.effects(u,effects);
   // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard'){
-    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'});
+    effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'});
   }
   if(u.teamBonus>0)effects.push({id:'cooperation',name:'협동',icon:'skill-cooperation',detail:'인접한 아군 효과로 공격력 · 방어력 '+Math.round(u.teamBonus*100)+'% 증가'});
   if(berthProtection(u))effects.push({id:'berth',name:'기지 보호',icon:'guard',detail:'정박한 캐리어의 베이스에서 받는 공격 피해 50% 감소'});
@@ -588,7 +588,7 @@ function infoContent(cp){
   if(eliteInfo.startsWith('active/'))return activeDescription(cp,eliteInfo.slice(7));
   const num=n=>Number(n.toFixed(2));
   return `<div class="statLine"><span>체력</span><b>${Math.ceil(cp.curhp)} / ${cp.hp}</b></div>`+
-    [['atk','공격력'],['defense','방어력'],['mov','이동력'],['rng','사거리'],['spd','공속']].map(([k,label])=>{
+    [['atk','공격력'],['defense','경계 시 방어력'],['mov','이동력'],['rng','사거리'],['spd','공속']].map(([k,label])=>{
       const format=k==='spd'?displayAttackSpeed:num;
       const factor=k==='defense'?100:1,sources=[];
       const value=FieldAbilities.stat(cp,k,sources);

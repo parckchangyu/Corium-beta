@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.507',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.517',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -1210,6 +1210,57 @@ globalThis.TrainingProfile=(()=>{
     tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
     {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
   ];
+  // Append after the existing checkpoints so saved 08A progress still resumes correctly.
+  let ally,back,injured;
+  function drill(id){
+    h.start({deck:[id,...SQUAD_STARTERS.union.filter(x=>x!==id)].slice(0,5)});
+    state.troops=[];
+    a=h.spawn(id,4,5);
+  }
+  function ranks(id){
+    drill(id);
+    b=h.spawn('B07',4,3,1);
+    back=id==='U10'?h.spawn('B17',5,3,1):h.spawn('B17',4,2,1);
+    showCaptain(a);
+  }
+  const lesson=(role,text,enter)=>({checkpoint:true,title:()=>role+' · '+RolePassives.get(role).name,
+    text,enter,next:'전투 보기'});
+  const observe=(title,text,done)=>({title,text,play:true,hold:true,enter(){hidePanels();phaseAction()},done});
+  const damaged=u=>u.curhp<u.hp;
+  info.push(
+    lesson('수호','존 머서와 옆의 아군이 모두 적의 사거리와 시야 안에 있어요. 적이 아군을 노려요',()=>{
+      drill('U01');ally=h.spawn('U17',5,5);b=h.spawn('B11',4,3,1);
+      planGuard(a);state.ready[1]=false;planAttack(b,ally,ally);lock();
+    }),
+    observe('머서가 대신 맞아요','아군에게 향한 단일 기본 공격을 대신 받아요\n경계 중인 머서의 방어력이 적용돼요',()=>damaged(a)&&!damaged(ally)),
+    lesson('돌격','장다리의 체력이 얼마 없어요\n처치한 뒤 남은 타격이 어디로 가는지 보세요',()=>{
+      drill('U06');b=h.spawn('B07',4,4,1);b.curhp=b.displayhp=1;
+      back=h.spawn('B17',5,4,1);planAttack(a,b,b);
+    }),
+    observe('다음 적으로 이어져요','기본 공격으로 적을 처치하면 사거리와 시야 안의 다른 적에게 남은 타격을 이어 가요',()=>!b.live&&damaged(back)),
+    lesson('제어','적이 한 칸 앞으로 움직여요\n알마가 적이 도착할 빈칸을 미리 노려요',()=>{
+      drill('U15');b=h.spawn('B07',4,3,1);
+      state.ready[1]=false;planMove(b,{x:4,y:4});lock();planAttack(a,{x:4,y:4});
+    }),
+    observe('예측 치명타로 이동 봉쇄','제압에 걸린 적 엘리트는 다음 액션 동안 이동할 수 없어요',()=>b.suppressedRound===state.round+1),
+    lesson('지원','노라 옆에 다친 아군이 있어요\n액션이 끝날 때 아군의 체력을 확인하세요',()=>{
+      drill('U17');ally=h.spawn('U06',5,5);injured=ally.curhp=ally.displayhp=Math.floor(ally.hp/2);
+      planMove(ally,{x:5,y:4});
+    }),
+    observe('부상자를 회복해요',()=>'주변 8칸에서 체력 비율이 가장 낮은 다른 아군 한 명이 최대 체력의 '+Math.round(RolePassives.settings().aid*100)+'%를 회복해요',()=>ally.curhp>injured),
+    lesson('화력','장다리와 잔소리가 나란히 서 있어요. 마테오가 장다리를 공격해요',()=>{
+      ranks('U10');planAttack(a,b,b);
+    }),
+    observe('나란히 선 두 명이 맞았어요',()=>'직접 명중하면 표적 주변 8칸의 다른 적 한 명에게도 타격 위력의 '+Math.round(RolePassives.settings().splash*100)+'%를 줘요',()=>damaged(b)&&damaged(back)),
+    {checkpoint:true,title:()=>'저격 · '+RolePassives.get('저격').name,
+      text:'이번엔 뒤쪽 지원병만 노려 보세요\n저격은 상하좌우로 최대 3칸까지 기본 공격을 해요',
+      enter(){ranks('U09')},next:'클라라로 조준하기'},
+    mode('attack','공격을 누르세요','저격의 기본 공격은 장애물과 아군·적군을 넘어가요. 대각선은 조준할 수 없어요'),
+    choose({x:4,y:2},'저격','뒤쪽 잔소리를 누르세요','앞줄 장다리 너머의 지원병을 지정하세요',()=>planAttack(a,back,back),()=>a.order?.kind==='attack'),
+    ready(),
+    observe('지원병만 맞았어요','총알이 앞줄을 넘어갔어요\n중간에 있던 장다리의 체력은 그대로예요',()=>damaged(back)&&!damaged(b)),
+    {title:'누구를 먼저 노릴까요?',text:'뭉친 적 둘을 함께 노릴 땐 화력\n앞줄 너머 한 명을 노릴 땐 저격을 선택하세요'}
+  );
   const queue=[
     {checkpoint:true,title:'세 명령을 이어 보세요',text:'이동과 공격 사이에 스킬을 넣어 먼 거리의 적에게 접근해 볼게요',enter(){setup(home,{x:4,y:2});lock();showCaptain(a)}},
     mode('move','① 이동부터 예약하세요','이동을 누르세요'),
@@ -1344,9 +1395,32 @@ globalThis.TacticsTraining=function(h){
       get choices(){return success()?[['훈련 마치기',()=>{}]]:[['다시 도전',()=>{h.goto(exercise);return false}]]}}
   );
 
-  const stance=()=>({title:'경계를 누르세요',text:'이 라운드에는 경계만 수행해요\n기존 이동과 공격은 모두 취소돼요',
+  const stance=()=>({title:'경계를 누르세요',text:'이 라운드에는 경계만 수행해요\n예약한 명령은 모두 취소돼요',
     focus:'[data-mode="guard"]',done:()=>hero.order?.kind==='guard'&&hero.commands.join()==='guard'&&!hero.route.length});
+  // Pause both drills on the first real hit. No cooldown or HP carries over.
+  let unguarded;
+  function crossfire(attackBack){
+    field();
+    const shooter=enemy('B11',rear);
+    state.ready[1]=false;
+    planAttack(shooter,hero,hero);
+    state.ready[1]=true;
+    if(attackBack)planAttack(hero,shooter,shooter);
+    else showCaptain(hero);
+  }
+  const loss=()=>hero.hp-hero.curhp;
+  const armor=()=>Number((100*FieldAbilities.stat(hero,'defense')).toFixed(1))+'%';
   const guard=[
+    {checkpoint:true,title:'방어력은 경계할 때만 적용돼요',text:'이동·공격·대기 중에는 방어력이 적용되지 않아요\n같은 공격을 두 번 받아 볼게요',enter(){crossfire(true)},next:'공격할 때 보기'},
+    play('마테오가 공격 중이에요','뻥쟁이의 첫 타격을 맞으면 잠시 멈출게요',()=>loss()>0),
+    {title:()=>'공격 중 받은 피해 '+unguarded.toFixed(1),enter(){unguarded=loss()},
+      text:()=>'마테오의 방어력은 '+armor()+'예요\n지금은 공격 중이라 피해를 그대로 받았어요',next:'같은 공격에 경계하기'},
+    {title:'경계를 누르세요',enter(){crossfire(false)},text:'같은 위치에서 같은 공격을 받아 볼게요\n이번에는 마테오가 자리를 지켜요',
+      focus:'[data-mode="guard"]',done:stance().done},
+    ready(),
+    play('경계 중에는 방어력이 적용돼요','이번에도 첫 타격 직후에 멈출게요',()=>loss()>0),
+    {title:()=>'첫 타격 피해 '+unguarded.toFixed(1)+' → '+loss().toFixed(1),
+      text:()=>'경계로 피해가 '+armor()+' 줄었어요\n두 칸 떨어진 적은 자동 공격 범위 밖이에요',next:'통로 지키기'},
     {checkpoint:true,title:'중앙 통로를 지키세요',text:'사거리가 긴 마테오도 경계할 때는 대각선을 포함한 주변 여덟 칸만 지켜요',
       enter(){
         field();
@@ -1364,13 +1438,13 @@ globalThis.TacticsTraining=function(h){
     play('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
     {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 남아 있어요\n마테오가 다음에 누구를 노리는지 보세요',next:'계속 지켜보기'},
     play('대상을 바꿨어요','경계는 상대가 사라지면 범위 안의 다른 적을 찾아요',()=>second.curhp<12),
-    {title:'장다리의 체력이 줄었어요',text:'경계는 행동 단계가 끝날 때까지 이어져요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
+    {title:'장다리의 체력이 줄었어요',text:'경계는 이번 액션이 끝날 때까지만 유지돼요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
     play('첫 라운드 마무리','장다리가 경계 범위 안에 남아 있어요',()=>state.round===2),
-    {title:'한 라운드 더 지키세요',text:'성깔이 통로로 접근해요\n이동이나 공격을 예약하지 않고 바로 경계를 눌러 보세요',
+    {title:'한 라운드 더 지키세요',text:'지난 라운드의 경계가 풀렸어요\n방어력을 다시 적용하려면 경계를 누르세요',
       enter(){last=enemy('B08',rear,gate,1);showCaptain(hero)},focus:'[data-mode="guard"]',done:stance().done},
     ready(),
     play('남은 적을 막으세요','경계 범위에 남은 적과 새로 들어오는 적을 차례로 공격해요',()=>!second.live&&!last.live),
-    {title:'두 라운드 방어 성공',text:'마테오가 자리를 지키며 적 세 명을 막았어요\n적이 들어올 길목을 고르고 라운드마다 경계를 다시 명령하세요'}
+    {title:'두 라운드 방어 성공',text:'경계할 때만 방어력이 적용돼요\n주변 8칸에 들어온 적은 자동으로 공격해요'}
   ];
   return {'06':shots,'07':guard};
 };
@@ -1635,7 +1709,7 @@ globalThis.AdvancedTraining=function(h){
     mode('attack','강화와 함께 공격하세요','공격을 눌러 바로 앞의 적을 노리세요'),
     {title:'적 존 머서를 누르세요',text:'액션이 시작되면 필살기가 발동하고 강화된 상태로 공격해요',
       tiles:[here({x:4,y:4},'공격',()=>{if(planAttack(hero,enemy,enemy))finishTargeting(hero)})],done:()=>hero.order?.kind==='attack'},
-    ready('체력과 기본 공격력, 기본 방어력이 각각 200% 증가해요'),
+    ready('체력과 기본 공격력·방어력이 200% 증가해요\n강화된 방어력도 경계할 때만 적용돼요'),
     run('캡틴 강화 중','캡틴의 체력과 강화 효과를 확인하세요',()=>hero.ascended&&state.time>=.75),
     {title:'사용한 라운드부터 3라운드',text:'11라운드에 사용했으니 13라운드까지 강화돼요\n14라운드에 원래 능력치로 돌아와요',
       enter(){showCaptain(hero)},focus:'[data-health]',html:()=>stats(['최대 체력',health+' → '+hero.hp],['기본 공격력 · 기본 방어력','+200%'])}
@@ -1851,8 +1925,8 @@ globalThis.Training=(()=>{
     ['이동과 명령','경로를 바꾸고 준비를 마쳐 두 진영의 동시 행동을 지켜봐요'],
     ['공격과 순서','적의 사거리를 읽고 이동과 공격의 순서를 바꿔 봐요'],
     ['공격 판정','빈칸을 노리는 예측 공격과 사거리 이탈을 직접 실험해요'],
-    ['경계','기존 명령을 경계로 바꾸고 적의 진입을 막아요'],
-    ['스킬','패시브와 액티브를 구분하고 액션 도중 직접 개입해요',['패시브와 액티브','명령 ① ② ③','긴급 회피와 추격']],
+    ['경계','경계 전후의 피해를 비교하고 주변 8칸을 지켜요'],
+    ['병과와 스킬','여섯 병과의 전투를 보고 스킬을 직접 사용해요',['병과별 전투와 스킬','명령 ① ② ③','긴급 회피와 추격']],
     ['캐리어와 자원','트루퍼를 생산하고 캐리어를 지키며 마지막 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
     ['캡틴과 필살기','캡틴을 지정하고 세력별 필살기를 실습해요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
     ['실전 모의전','80명의 엘리트 중 원하는 다섯 명을 편성해 AI에게 승리하세요']

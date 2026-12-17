@@ -22,7 +22,7 @@ const RolePassives=(()=>{
       .sort((a,b)=>Number(!!b.id)-Number(!!a.id)||(b.carry||0)-(a.carry||0)||attackDistance(origin,a)-attackDistance(origin,b)||compare(a,b))[0];
   }
   register('수호',{id:'sacrifice',name:'희생',icon:'guard',sfx:'landing',
-    describe:(_faction,_unit,values=settings())=>'인접한 아군 엘리트와 자신이 모두 공격자의 사거리와 시야 안에 있으면, 아군에게 향한 단일 기본공격 피해의 '+pct(values.sacrifice)+'를 자기 방어력으로 대신 받습니다'});
+    describe:(_faction,_unit,values=settings())=>'인접한 아군 엘리트와 자신이 모두 공격자의 사거리와 시야 안에 있으면, 아군에게 향한 단일 기본공격 피해의 '+pct(values.sacrifice)+'를 대신 받습니다. 경계 중이면 수호 자신의 방어력을 적용합니다'});
   register('돌격',{id:'pursuit',name:'연쇄',icon:'move',sfx:'step',
     describe:()=>'기본공격 대상이 죽으면 남은 타격을 사거리와 시야 안의 다음 적에게 이어갑니다'});
   register('화력',{id:'splash',name:'확산',icon:'strike',sfx:'hit',
