@@ -100,6 +100,75 @@ function suite(){
   }
   assert.deepEqual(['hit','predicted','graze','evade','blocked','miss'].map(k=>tacticalLabel[k]),
     ['타격','적중','스침','회피','차단','불발']);
+  // Round 5, B12 at 23 strikes. A response timer expiring cannot cut off the volley.
+  {
+    setup('black_comet','union');
+    const a=makeCaptain('B12',0,3,4),b=makeCaptain('U01',1,4,4);
+    Object.assign(state,{round:5,captains:[a,b],troops:[],ready:[false,false],obstacles:[],skillSides:[]});
+    state.environment.rocks=[];
+    assert.ok(planAttack(a,b,b));
+    phaseAction();
+    const order=a.order;
+    assert.equal(order.budget,23);
+    for(let i=0;i<30;i++)battleStep(BATTLE_STEP);
+    assert.equal(order.remaining,19);
+    assert.equal(Math.ceil(state.responseWindow-state.time),2);
+    for(let i=0;i<44;i++)battleStep(BATTLE_STEP);
+    assert.equal(state.phase,'action');assert.ok(order.remaining>0);
+    for(let i=0;i<240&&state.phase==='action';i++)battleStep(BATTLE_STEP);
+    assert.equal(order.remaining,0);assert.equal(state.round,6);
+    assert.ok(b.curhp<b.hp&&b.live);
+  }
+  // A moving screen blocks one scheduled hit, never the later ones.
+  {
+    const {a,b,strike}=duel();
+    const first=strike()[0].damage;
+    const screen=makeCaptain('B07',1,3,3);
+    state.captains.push(screen);
+    const hp=b.curhp;
+    assert.equal(strike().length,0);
+    near(b.curhp,hp);
+    assert.equal(a.order.remaining,3);
+    assert.equal(currentCommand(a),'attack');
+    screen.y=4;
+    for(let i=0;i<3;i++)near(strike()[0].damage,first);
+    assert.equal(a.order.remaining,0);
+    near(hp-b.curhp,first*3);
+  }
+  // Real incoming movers can occupy an empty reservation after a missed shot.
+  {
+    const {a,b,strike}=duel();
+    a.order.originalId=null;a.order.occupied=false;
+    b.y=4;b.motion={path:[{x:4,y:3}]};
+    state.time=0;
+    assert.ok(attackCanContinue(a));
+    const hits=[];engagement(hits,[a],1);
+    assert.equal(hits.length,0);assert.equal(a.order.remaining,4);
+    b.y=3;b.motion.path=[];
+    assert.equal(strike()[0].result,'predicted');
+  }
+  {
+    const {a,b,strike}=duel();
+    strike();b.live=false;
+    strike();assert.equal(a.order.remaining,0);
+    assert.equal(a.feedback.text,'표적 이탈');
+    assert.notEqual(currentCommand(a),'attack');
+  }
+  {
+    setup('union','black_comet');
+    const tank=makeCaptain('U01',0,4,5),ally=makeCaptain('U09',0,5,5);
+    const gun=makeCaptain('B11',1,4,3);
+    Object.assign(state,{captains:[tank,ally,gun],troops:[],ready:[false,false],obstacles:[],skillSides:[]});
+    state.environment.rocks=[];
+    assert.ok(holdForAlly(tank,[ally],[gun]));
+    orderEliteAI(tank);
+    assert.equal(tank.order?.kind,'guard');
+    assert.ok(!holdForAlly(tank,[],[gun]));
+    const sniper=makeCaptain('U09',0,4,5),front=makeCaptain('B02',1,4,4),support=makeCaptain('B17',1,4,2);
+    state.captains=[sniper,front,support];
+    orderEliteAI(sniper);
+    assert.equal(sniper.order.originalId,support.id);
+  }
   // A defense stat remains visible for previews, but only protects the actual guarding recipient.
   for(const role of new Set(UNITS.map(u=>u.role))){
     for(const kind of ['move','attack','guard',null]){
@@ -601,4 +670,22 @@ vm.runInNewContext(`(function(){
   ${code}
   (${suite})();
 })()`,{assert,document:{getElementById:()=>el},performance:{now:()=>0},setTimeout(){},window:{}});
-console.log('PASS · 80 elite movement and range checks, captain match rules, simultaneous actions, death, withdrawal, redeployment, expiry and AI');
+
+// Exercise the actual HUD clock expressions with no renderer or animation state.
+const hud=read('territos/v17/tactics.js');
+const clockLines=['executing','windowSeconds','left','remaining','live','clock','phaseName'].map(name=>{
+  const line=hud.slice(hud.indexOf('function updateHUD(){')).split('\n').find(s=>s.startsWith('  const '+name+'='));
+  assert.ok(line,name);
+  return line;
+});
+function readClock(command,time,guard=0){
+  return vm.runInNewContext(clockLines.join('\n')+'\nphaseName+" "+clock',{
+    action:true,currentCommand:()=>command,padded:n=>String(n).padStart(2,'0'),
+    state:{time,captains:[{live:true}],responseWindow:guard?0:3,actionMinimum:guard}
+  });
+}
+assert.equal(readClock('attack',1.5),'액션 진행 중');
+assert.equal(readClock('attack',3.1),'액션 진행 중');
+assert.equal(readClock(null,1.5),'스킬 대응 00:02');
+assert.equal(readClock('guard',1.5,10),'경계 00:09');
+console.log('PASS · 80 elites, captain rules, AI, interrupted volleys, R05 B12 and HUD timing');

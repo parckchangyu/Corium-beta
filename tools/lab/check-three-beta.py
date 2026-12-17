@@ -172,7 +172,7 @@ try:
     report["finale"]=runpy.run_path(str(Path(__file__).with_name("check-finale.py")))["check_finale"](page)
     report["relock"]=runpy.run_path(str(Path(__file__).with_name("check-relock.py")))["check_relock"](page)
     report["initial"]=page.evaluate("()=>({render:CoriumThree.state(),units:state.captains.length,troops:state.troops.length,phase:state.phase,round:state.round,mines:state.mines,obstacles:state.obstacles})")
-    assert page.locator(".version").first.text_content().strip()=="v1.517 · BETA"
+    assert page.locator(".version").first.text_content().strip()=="v1.518 · BETA"
     report["roster"]=page.evaluate("""()=>{const names={M16:"초대 니벨",M09:"제17대 트리스",U01:"존 머서",U02:"아다 오코예",U04:"나디아 누르",U05:"루카스 리마",U08:"잉가 달",U09:"클라라 볼프",U10:"마테오 레온",U12:"사미르 알리",U13:"니아 키마니",U14:"파리드 아민",U18:"엘리 아사레",U19:"마르타 노박"},costs={B12:215,B14:215,A14:220,M09:245};if(UNITS.length!==80||UNITS.filter(u=>u.faction==="union").some(u=>Array.from(u.name).length>6))throw Error("Roster identity");for(const [id,name] of Object.entries(names))if(unitById(id).name!==name)throw Error("Roster name "+id);for(const [id,cost] of Object.entries(costs))if(unitById(id).cost!==cost)throw Error("Roster price "+id);return {count:UNITS.length,names,costs};}""")
     report["projection"]=page.evaluate("""()=>{
       const tests=[],carrierCases=[];const expected=seasonMap(1);
@@ -417,6 +417,28 @@ try:
     report["unitLinks"]=page.evaluate("id=>({id,portrait:PortraitArt.url(id),token:tokenUrl(unitById(id)),live:CoriumThree.actorInfo().find(r=>r.id===id&&r.side===0)})",deployed)
     page.evaluate("()=>{closeToken();hidePanels()}")
     page.wait_for_function("()=>!document.querySelector('#recruitOverlay').classList.contains('open')",timeout=10000)
+    # Recreate the player's R05 HUD without advancing the live WebGL scene.
+    report["volleyClock"]=page.evaluate("""()=>{
+      const saved=state;
+      try{
+        const unit={...saved.captains.find(u=>u.live&&u.id==='U01'),...unitById('B12'),
+          commands:['attack'],actionIndex:0,actionAt:0,attackClosed:false,shotsFired:4,
+          order:{kind:'attack',budget:23,remaining:19,to:{x:4,y:4}}};
+        state={...saved,phase:'action',time:1.5,round:5,pause:false,settlingCommand:false,
+          responseWindow:3,actionMinimum:0,captains:[unit]};
+        const panel=document.createElement('div');
+        panel.innerHTML='<button data-mode="attack"><i class="commandDial"><em></em></i></button>';
+        function read(){
+          updateHUD();CaptainHUD.sync(unit,panel);
+          return [document.getElementById('phaseLabel').textContent,
+            document.getElementById('timerText').textContent,panel.querySelector('em').textContent];
+        }
+        const active=read();
+        unit.actionIndex=1;unit.order.remaining=0;
+        return [active,read()];
+      }finally{state=saved;updateHUD()}
+    }""")
+    assert report["volleyClock"]==[['R05/50 · 액션','진행 중','19'],['R05/50 · 스킬 대응','00:02','']],report["volleyClock"]
     # Use the real encyclopedia and iframe controls, not a mocked demo.
     page.evaluate("()=>showMenu('skills')")
     assert page.locator('.bookTabs button').all_inner_texts()==['패시브','액티브','특수 명령']
