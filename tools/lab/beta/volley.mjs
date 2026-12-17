@@ -42,12 +42,11 @@ function followAfterSkill(u){
     u.id===order.originalId&&u.deployment===order.originalDeployment);
   if(!occupant&&!old&&(order.occupied||order.originalId||cp.shotsFired))return {result:'spent'};
   if(!old&&!basicAttackInRange(cp,to,range))return {result:'spent'};
-  // Never fire through an occupied lane. The original elite can step
-  // towards us without becoming its own screen.
-  if(!lineOfSight(cp,to,false,null,cp,old))return {result:'blocked'};
+  // The original elite can step towards us without becoming its own screen.
+  if(!basicAttackSight(cp,to,false,null,cp,old))return {result:'blocked'};
   if(old){
     if(!basicAttackInRange(cp,old,range))return {result:'evade',target:old};
-    if(!lineOfSight(cp,old))return {result:'blocked'};
+    if(!basicAttackSight(cp,old))return {result:'blocked'};
     return {result:'graze',target:old};
   }
   if(!occupant)return {result:'miss'};

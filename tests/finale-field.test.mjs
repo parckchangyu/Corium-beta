@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../tools/art/finale-field.js',import.meta.url),'utf8');
-const goal=3500;
+const goal=4000;
 function data(){
   return {phase:'command',carrierMaxHP:900,carrierHP:[900,900],elapsed:4,
-    corium:[3324,3325],troops:[],winner:null,viewSide:0};
+    corium:[3799,3800],troops:[],winner:null,viewSide:0};
 }
 const ui=new Function('CFG','border',src+'\nreturn BattleFinale;')({goal},x=>[{x,y:0}]);
 const read=s=>ui.read(s,goal);
@@ -14,7 +14,7 @@ const haul=(side,carry)=>({side,carry,mode:'back',hp:1});
 test('near, a possible finish, spending and interception change only presentation',()=>{
   const s=data();
   assert.deepEqual(read(s).finish,['','near']);
-  s.corium=[3480,3460];
+  s.corium=[goal-20,goal-40];
   const a=haul(0,12),b=haul(0,8),c=haul(1,40);
   s.troops.push(a,b,c,{...a,mode:'mining',carry:300},{...a,hp:0,carry:500});
   const snapshot=JSON.stringify(s),both=read(s);
@@ -27,7 +27,7 @@ test('near, a possible finish, spending and interception change only presentatio
 });
 
 test('only the actual last delivery is shown, including a same-step casualty',()=>{
-  const s={...data(),phase:'ended',winner:1,endReason:'ore-goal',corium:[3490,3502]};
+  const s={...data(),phase:'ended',winner:1,endReason:'ore-goal',corium:[goal-10,goal+2]};
   s.troops=[{side:1,unloadedAt:3.95},{side:0,unloadedAt:4}];
   assert.deepEqual(read(s).finish,['','won']);assert.equal(read(s).deposits.length,0);
   assert.equal(ui.title(s),'적군 코리움 목표 달성');
@@ -40,7 +40,7 @@ test('only the actual last delivery is shown, including a same-step casualty',()
 });
 
 test('simultaneous results and destroyed carriers follow the recorded winner and reason',()=>{
-  const s={...data(),phase:'ended',winner:2,endReason:'simultaneous-equal-goal',corium:[3500,3500]};
+  const s={...data(),phase:'ended',winner:2,endReason:'simultaneous-equal-goal',corium:[goal,goal]};
   assert.equal(ui.title(s),'양측 채굴 목표 달성');assert.deepEqual(read(s).finish,['won','won']);
   s.endReason='both-carriers-lost';s.carrierHP=[0,0];
   assert.equal(ui.title(s),'양측 캐리어 격침');
@@ -51,7 +51,7 @@ test('simultaneous results and destroyed carriers follow the recorded winner and
 });
 
 test('result framing targets the correct berth, preserves player pan and honors reduced motion',()=>{
-  const s={...data(),phase:'ended',winner:0,endReason:'ore-goal',corium:[3500,2000]};
+  const s={...data(),phase:'ended',winner:0,endReason:'ore-goal',corium:[goal,2000]};
   const cam=Object.freeze({dx:-33,dy:12,orbit:1.2,zoom:1.45});
   const base={...cam,sequence:{kind:'result',age:.65}};
   const project=c=>({...c}),pose=(v,side)=>({x:v.dx+100+side*600,y:v.dy+56});

@@ -117,7 +117,7 @@ globalThis.AdvancedTraining=function(h){
       tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
     ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
-    {title:'적 캐리어 격침',text:'적 캐리어 체력을 0으로 만들면 코리움을 3,500까지 모으기 전에도 승리해요'}
+    {title:'적 캐리어 격침',text:`적 캐리어 체력을 0으로 만들면 코리움을 ${money(CFG.goal)}까지 모으기 전에도 승리해요`}
   ];
 
   function central(){
@@ -158,7 +158,8 @@ globalThis.AdvancedTraining=function(h){
     {checkpoint:true,title:'마지막 수송대가 돌아와요',
       text:'우리 짐이 먼저 도착하면 이겨요\n지금 마테오를 출격시키면 그만큼 보유량이 줄어요',
       enter(){
-        h.start({funds:3460,deck:ordered('U10')});state.corium[1]=3480;
+        const cargo=coriumMineYield(0);
+        h.start({funds:[CFG.goal-2*cargo,CFG.goal-cargo],deck:ordered('U10')});
         state.upgrades[0][2]=1;
         const [a,b]=activeTroops(0),[e]=activeTroops(1);
         returnCargo(a,3,5,1.32);returnCargo(b,4,5,1.32);returnCargo(e,4,3,.76);

@@ -1,6 +1,7 @@
 globalThis.IntroTraining=function(h){
   let inspected,initialOrbit,leader,balance;
   const ore='#score0 .oreRead';
+  const goal=CFG.goal.toLocaleString('ko-KR');
   const start=()=>h.start({sites:[0,2],funds:300});
   function carrier(side,title,text){
     return {
@@ -41,7 +42,7 @@ globalThis.IntroTraining=function(h){
       enter(){initialOrbit=cam.orbit||0},
       done:()=>Math.abs((cam.orbit||0)-initialOrbit)>.12&&!globalThis.CoriumFieldBusy?.(),
       choices:[['90° 회전',()=>{cam.orbit=(initialOrbit+1)%4}]]},
-    {checkpoint:true,restore:start,title:'코리움 3,500을 먼저 모으세요',text:'지금 가진 코리움이 3,500에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요',
+    {checkpoint:true,restore:start,title:`코리움 ${goal}을 먼저 모으세요`,text:`지금 가진 코리움이 ${goal}에 도달하면 이겨요\n병력이나 강화에 쓴 만큼은 보유량에서 빠져요`,
       enter:()=>hidePanels(),focus:ore,next:'다른 승리 방법'},
     {title:'적 캐리어를 격침해도 이겨요',text:'적 캐리어의 내구도 800을 모두 깎으면 승리해요\n우리 캐리어가 먼저 파괴되면 패배해요',
       focus:'#score1 .hullRead,#score0 .hullRead'}

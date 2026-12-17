@@ -58,14 +58,14 @@ def check_finale(page):
         }finally{overlay.open=false}
         expect('replay',draw('replay',.38).count>0);
 
-        state={...state,phase:'command',winner:null,endReason:null,carrierHP:[max,max],corium:[3480,300]};
+        state={...state,phase:'command',winner:null,endReason:null,carrierHP:[max,max],corium:[CFG.goal-20,300]};
         Object.assign(hauler,{carry:20,mode:'back',cargoOrigin:0,loadedAt:state.elapsed-1});
         const cargo=draw('cargo');
         expect('cargo',cargo.finish==='cargo'&&cargo.cargo>0&&cargo.hull===undefined);
         state.corium[0]--;
         const short=draw('short');
         expect('short',short.finish==='near'&&short.cargo===0);
-        state.corium[0]=3500;
+        state.corium[0]=CFG.goal;
         state.phase='ended';state.winner=0;state.endReason='ore-goal';
         Object.assign(hauler,{carry:0,mode:'to',unloadedAt:state.elapsed});
         expect('won',draw('won',.38).finish==='won');

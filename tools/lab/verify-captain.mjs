@@ -35,6 +35,18 @@ function suite(){
     state.pause=true;assert.ok(!CaptainOrders.available(u));state.pause=false;
     return state.captains.slice();
   }
+  // Test both sides and same-tick arrivals against the BETA victory threshold.
+  assert.equal(CFG.goal,4000);
+  for(const [home,away,winner] of [[4000,3999,0],[3999,4000,1],[4000,4000,2]]){
+    setup('union');
+    state.corium=[3999,3999];
+    battleStep(BATTLE_STEP);
+    assert.equal(state.winner,null);
+    state.corium=[home,away];
+    battleStep(BATTLE_STEP);
+    assert.equal(state.winner,winner);
+    assert.equal(state.endReason,winner===2?'simultaneous-equal-goal':'ore-goal');
+  }
   {
     const base=unitById('U01'),snapshot={...base,hp:572,atk:111,defense:.34,promoted:true};
     const [u,,w]=setup('union','union',[],[{U01:snapshot}]);
@@ -364,13 +376,16 @@ function suite(){
     for(const base of UNITS){
       const id=base.id,range=three.has(id)?3:two.has(id)?2:1;
       assert.equal(base.rng,range,id);
+      assert.equal(base.role==='저격',three.has(id),id);
+      if(three.has(id))assert.equal(RolePassives.get(base.role).id,'ricochet',id);
       const type=range===1?'근접':'원거리';
       assert.equal(base.attack_type,type,id);
-      state.eliteStats=[{[id]:{...base,hp:base.hp+10,rng:4,attack_type:range===1?'사격':'근접'}}];
+      state.eliteStats=[{[id]:{...base,hp:base.hp+10,role:'화력',rng:4,attack_type:range===1?'사격':'근접'}}];
       const u=makeCaptain(id,0,3,3),target=makeCaptain('U01',1,3+range,3);
       state.captains=[u,target];
       assert.equal(u.hp,base.hp+10);
       assert.equal(u.attack_type,type,id);
+      assert.equal(u.role,base.role,id);
       assert.equal(FieldAbilities.stat(u,'rng'),range,id);
       const outside={x:4+range,y:3},cells=attackPreview(u).cells;
       assert.ok(cells.some(p=>cellKey(p)===cellKey(target)),id);
@@ -380,6 +395,22 @@ function suite(){
       assert.equal(resolveTile(u,{to:outside}).result,'spent',id);
       assert.ok(planAttack(u,target,target),id);
       assert.equal(resolveTile(u).result,'hit',id);
+      if(three.has(id)){
+        // Insert both kinds of cover after planning. Only the rear unit is hit.
+        const front=makeCaptain('U01',1,5,3);
+        state.captains.push(front);state.obstacles=[[4,3]];
+        assert.ok(!lineOfSight(u,target)&&attackPreview(u).cells.some(p=>!dist(p,target)),id);
+        assert.ok(canReserveAttack(u,u,target,false),id);
+        const outcome=resolveTile(u),hits=[];
+        assert.equal(outcome.result,'hit',id);
+        orderedStrike(u,outcome,u.order.to,hits,10);
+        assert.equal(hits.length,1,id);
+        assert.ok(hits[0].bypass&&hits[0].target===target,id);
+        settleHits(hits);
+        assert.ok(target.curhp<target.hp&&front.curhp===front.hp&&shots.at(-1).bypass,id);
+        assert.deepEqual(state.obstacles,[[4,3]]);
+        state.obstacles=[];
+      }
     }
   }
   // Cancel only the invalid suffix. An earlier attack, a valid forecast and

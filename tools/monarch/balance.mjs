@@ -58,12 +58,13 @@ const monarchStats={
   M20:{atk:99,hp:237,cost:185}
 };
 export const mobileHP=Object.fromEntries(Object.entries(monarchStats).map(([id,s])=>[id,s.hp]));
-export function tune(units,{mobile=true}={}){
+export function tune(units,{mobile=true,snipers=false}={}){
   const seen=new Set();
   for(const u of units){
     if(seen.has(u.id))throw Error('Duplicate elite '+u.id);
     seen.add(u.id);
     u.rng=basicRange(u.id);
+    if(snipers&&u.rng===3)u.role='저격';
     u.attack_type=u.rng===1?'근접':'원거리';
     if(u.id==='U11')u.tactics='광산에서 두 칸 떨어진 자리를 먼저 잡고 접근하는 적을 노린다';
     if(u.id==='B07')u.tactics='적 운반대가 돌아오는 길목에 붙어 적재한 트루퍼를 노린다';

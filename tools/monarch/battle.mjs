@@ -112,7 +112,7 @@ async function installBattle(out,beta,engineVersion=version){
     release.economy.factions.union.perAlly=.30;
     release.economy.factions.monarch={stride:10,inherit:20};
     release.economy.strategies.monarch={};
-    units=tune([...roster,...additions]);
+    units=tune([...roster,...additions],{snipers:beta});
     revision=createHash('sha256').update(JSON.stringify({units,economy:release.economy})).digest('hex');
     if(beta)release.balanceVersion=revision;
     const header='globalThis.CORIUM_RELEASE=Object.freeze('+JSON.stringify(release)+');\n';
@@ -140,6 +140,7 @@ async function installBattle(out,beta,engineVersion=version){
         const prior={U14:'제어',U18:'지원',B02:'수호',B03:'수호'};
         d.attack_type=u.attack_type;
         d.geometry={guard:(prior[d.id]??d.role)==='수호',hp:d.stats.hp,defense:d.stats.defense};
+        d.role=u.role;
         for(const stat of ['hp','atk','defense','rng','mov','spd','cost'])d.stats[stat]=u[stat];
       }
       const next=JSON.stringify(data)+'\n';
@@ -147,7 +148,7 @@ async function installBattle(out,beta,engineVersion=version){
       return next;
     });
     await patch('three-build.json',s=>JSON.stringify({...JSON.parse(s),playableRoster:units.length,
-      balanceRevision:revision,unitArtHash,monarchArt:'3D',activeSkills:23,passiveSkills:24},null,2)+'\n');
+      balanceRevision:revision,unitArtHash,monarchArt:'3D',activeSkills:23,passiveSkills:25},null,2)+'\n');
     if(process.env.GITHUB_SHA)await patch('beta-build.json',s=>JSON.stringify({...JSON.parse(s),balance:revision})+'\n');
     return;
   }

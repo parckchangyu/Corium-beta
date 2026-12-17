@@ -10,6 +10,7 @@ import {installCaptain} from '../tools/lab/beta/captain.mjs';
 import {installFieldUpdate} from '../tools/lab/beta/field-update.mjs';
 import {installMineLayout} from '../tools/lab/beta/mine-layout.mjs';
 import {installOrderValidation} from '../tools/lab/beta/order-validation.mjs';
+import {installSniperRules} from '../tools/lab/beta/sniper-rules.mjs';
 import {installBattleRead} from '../tools/art/battle-read.mjs';
 
 // Apply the production rule adapters in memory. The worker is packaged
@@ -22,7 +23,7 @@ patch('territos/battle-v15.js',s=>battle(movement(s)));
 patch('territos/factions/abilities.js',abilities);
 patch('territos/factions/actives.js',actives);
 patch('territos/factions/black_comet.js',plunder);
-for(const fn of [integrate,installCaptain,installFieldUpdate,installMineLayout,installOrderValidation])
+for(const fn of [integrate,installCaptain,installFieldUpdate,installMineLayout,installOrderValidation,installSniperRules])
   await fn(read,write,p=>file('tools/lab/beta/'+p));
 const bundle=()=>['captains','factions/registry','factions/abilities','factions/actives','factions/roles',
   'factions/union','factions/black_comet','factions/astra','factions/monarch',
@@ -36,7 +37,7 @@ function fixture(src){
     tune,updateHUD(){},uiSound(){},setTimeout(){},clearTimeout(){}});
   const run=code=>vm.runInContext(code,ctx);
   run(src);
-  run(`tune(UNITS);mute=true;
+  run(`tune(UNITS,{snipers:true});mute=true;
     let a,b;
     function reset(id='U10',x=4,y=3){
       start({mode:'duel',sites:[0,2],skillSides:[]});
@@ -69,6 +70,22 @@ for(const [name,src] of Object.entries({worker,player})){
     assert.equal(r("reset('U09');aim();b.y=4;fire()"),'evade'); // range 3 is axial
     assert.equal(r('reset();aim();state.captains.push(makeCaptain("U04",0,3,3));fire()'),'blocked');
     assert.ok(r("reset();aim();b.x=3;b.deployment++;fire();a.attackClosed&&!a.feedback&&!a.shotsFired"));
+  });
+  test(name+' snipers bypass cover on each basic shot without damaging the screen',()=>{
+    const r=fixture(src);
+    assert.ok(r(`reset('U09',5,3);state.obstacles=[[3,3]];
+      const front=makeCaptain('B01',1,4,3);state.captains.push(front);
+      !lineOfSight(a,b)&&attackPreview(a).cells.some(p=>!dist(p,b))&&!attackPreview(a).cells.some(p=>p.x===3&&p.y===3)`));
+    assert.equal(r('aim();fire()'),'hit');
+    assert.ok(r('state.passiveMetrics.ricochet.count===1&&front.curhp===front.hp&&b.hp-b.curhp===10'));
+    assert.ok(r('fire();state.passiveMetrics.ricochet.count===1&&front.curhp===front.hp'));
+    assert.ok(r('state.obstacles=[];front.y=4;fire();lineOfSight(a,b)&&b.hp-b.curhp===30'));
+    assert.equal(r("reset('U09',5,3);aim();state.captains.push(makeCaptain('U04',0,3,3));b.x=4;fire()"),'graze');
+    assert.equal(r('state.passiveMetrics.ricochet.count'),1);
+    assert.equal(r('b.hp-b.curhp'),r('5*(1+cooperationBonus(a))'));
+    assert.equal(r("reset('U09',5,4);state.obstacles=[[3,3]];aim({x:5,y:3});b.y=3;fire()"),'predicted');
+    assert.ok(r('state.passiveMetrics.ricochet.count===1&&b.hp-b.curhp===20'));
+    assert.ok(r("reset('U10');state.obstacles=[[3,3]];!planAttack(a,b)"));
   });
   test(name+' evades once, consumes the volley clock, then follows the original target after C09',()=>{
     const r=fixture(src);

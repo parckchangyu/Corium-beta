@@ -18,6 +18,7 @@ export async function installFieldUpdate(read,write){
   };
   await patch('v17/season',()=>replace('carrierHP:1600','carrierHP:800'));
   await patch('battle-v15',()=>{
+    replace('goal:3500,tokenSwapCost:', 'goal:4000,tokenSwapCost:');
     replace('state.economy.carrierHP??1600','state.economy.carrierHP??800');
     replace('state.hullLossRemainder=[0,0];state.hullOreLost=[0,0];');
     remove('// Split volleys and a single blow','function damageCarrier(');
