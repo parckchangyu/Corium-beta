@@ -107,6 +107,57 @@ globalThis.BasicTraining=function(h){
     tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
     {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
   ];
+  // Append after the existing checkpoints so saved 08A progress still resumes correctly.
+  let ally,back,injured;
+  function drill(id){
+    h.start({deck:[id,...SQUAD_STARTERS.union.filter(x=>x!==id)].slice(0,5)});
+    state.troops=[];
+    a=h.spawn(id,4,5);
+  }
+  function ranks(id){
+    drill(id);
+    b=h.spawn('B07',4,3,1);
+    back=id==='U10'?h.spawn('B17',5,3,1):h.spawn('B17',4,2,1);
+    showCaptain(a);
+  }
+  const lesson=(role,text,enter)=>({checkpoint:true,title:()=>role+' · '+RolePassives.get(role).name,
+    text,enter,next:'전투 보기'});
+  const observe=(title,text,done)=>({title,text,play:true,hold:true,enter(){hidePanels();phaseAction()},done});
+  const damaged=u=>u.curhp<u.hp;
+  info.push(
+    lesson('수호','존 머서와 옆의 아군이 모두 적의 사거리와 시야 안에 있어요. 적이 아군을 노려요',()=>{
+      drill('U01');ally=h.spawn('U17',5,5);b=h.spawn('B11',4,3,1);
+      planGuard(a);state.ready[1]=false;planAttack(b,ally,ally);lock();
+    }),
+    observe('머서가 대신 맞아요','아군에게 향한 단일 기본 공격을 대신 받아요\n경계 중인 머서의 방어력이 적용돼요',()=>damaged(a)&&!damaged(ally)),
+    lesson('돌격','장다리의 체력이 얼마 없어요\n처치한 뒤 남은 타격이 어디로 가는지 보세요',()=>{
+      drill('U06');b=h.spawn('B07',4,4,1);b.curhp=b.displayhp=1;
+      back=h.spawn('B17',5,4,1);planAttack(a,b,b);
+    }),
+    observe('다음 적으로 이어져요','기본 공격으로 적을 처치하면 사거리와 시야 안의 다른 적에게 남은 타격을 이어 가요',()=>!b.live&&damaged(back)),
+    lesson('제어','적이 한 칸 앞으로 움직여요\n알마가 적이 도착할 빈칸을 미리 노려요',()=>{
+      drill('U15');b=h.spawn('B07',4,3,1);
+      state.ready[1]=false;planMove(b,{x:4,y:4});lock();planAttack(a,{x:4,y:4});
+    }),
+    observe('예측 치명타로 이동 봉쇄','제압에 걸린 적 엘리트는 다음 액션 동안 이동할 수 없어요',()=>b.suppressedRound===state.round+1),
+    lesson('지원','노라 옆에 다친 아군이 있어요\n액션이 끝날 때 아군의 체력을 확인하세요',()=>{
+      drill('U17');ally=h.spawn('U06',5,5);injured=ally.curhp=ally.displayhp=Math.floor(ally.hp/2);
+      planMove(ally,{x:5,y:4});
+    }),
+    observe('부상자를 회복해요',()=>'주변 8칸에서 체력 비율이 가장 낮은 다른 아군 한 명이 최대 체력의 '+Math.round(RolePassives.settings().aid*100)+'%를 회복해요',()=>ally.curhp>injured),
+    lesson('화력','장다리와 잔소리가 나란히 서 있어요. 마테오가 장다리를 공격해요',()=>{
+      ranks('U10');planAttack(a,b,b);
+    }),
+    observe('나란히 선 두 명이 맞았어요',()=>'직접 명중하면 표적 주변 8칸의 다른 적 한 명에게도 타격 위력의 '+Math.round(RolePassives.settings().splash*100)+'%를 줘요',()=>damaged(b)&&damaged(back)),
+    {checkpoint:true,title:()=>'저격 · '+RolePassives.get('저격').name,
+      text:'이번엔 뒤쪽 지원병만 노려 보세요\n저격은 상하좌우로 최대 3칸까지 기본 공격을 해요',
+      enter(){ranks('U09')},next:'클라라로 조준하기'},
+    mode('attack','공격을 누르세요','저격의 기본 공격은 장애물과 아군·적군을 넘어가요. 대각선은 조준할 수 없어요'),
+    choose({x:4,y:2},'저격','뒤쪽 잔소리를 누르세요','앞줄 장다리 너머의 지원병을 지정하세요',()=>planAttack(a,back,back),()=>a.order?.kind==='attack'),
+    ready(),
+    observe('지원병만 맞았어요','총알이 앞줄을 넘어갔어요\n중간에 있던 장다리의 체력은 그대로예요',()=>damaged(back)&&!damaged(b)),
+    {title:'누구를 먼저 노릴까요?',text:'뭉친 적 둘을 함께 노릴 땐 화력\n앞줄 너머 한 명을 노릴 땐 저격을 선택하세요'}
+  );
   const queue=[
     {checkpoint:true,title:'세 명령을 이어 보세요',text:'이동과 공격 사이에 스킬을 넣어 먼 거리의 적에게 접근해 볼게요',enter(){setup(home,{x:4,y:2});lock();showCaptain(a)}},
     mode('move','① 이동부터 예약하세요','이동을 누르세요'),

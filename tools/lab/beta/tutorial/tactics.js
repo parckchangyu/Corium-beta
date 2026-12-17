@@ -72,9 +72,32 @@ globalThis.TacticsTraining=function(h){
       get choices(){return success()?[['훈련 마치기',()=>{}]]:[['다시 도전',()=>{h.goto(exercise);return false}]]}}
   );
 
-  const stance=()=>({title:'경계를 누르세요',text:'이 라운드에는 경계만 수행해요\n기존 이동과 공격은 모두 취소돼요',
+  const stance=()=>({title:'경계를 누르세요',text:'이 라운드에는 경계만 수행해요\n예약한 명령은 모두 취소돼요',
     focus:'[data-mode="guard"]',done:()=>hero.order?.kind==='guard'&&hero.commands.join()==='guard'&&!hero.route.length});
+  // Pause both drills on the first real hit. No cooldown or HP carries over.
+  let unguarded;
+  function crossfire(attackBack){
+    field();
+    const shooter=enemy('B11',rear);
+    state.ready[1]=false;
+    planAttack(shooter,hero,hero);
+    state.ready[1]=true;
+    if(attackBack)planAttack(hero,shooter,shooter);
+    else showCaptain(hero);
+  }
+  const loss=()=>hero.hp-hero.curhp;
+  const armor=()=>Number((100*FieldAbilities.stat(hero,'defense')).toFixed(1))+'%';
   const guard=[
+    {checkpoint:true,title:'방어력은 경계할 때만 적용돼요',text:'이동·공격·대기 중에는 방어력이 적용되지 않아요\n같은 공격을 두 번 받아 볼게요',enter(){crossfire(true)},next:'공격할 때 보기'},
+    play('마테오가 공격 중이에요','뻥쟁이의 첫 타격을 맞으면 잠시 멈출게요',()=>loss()>0),
+    {title:()=>'공격 중 받은 피해 '+unguarded.toFixed(1),enter(){unguarded=loss()},
+      text:()=>'마테오의 방어력은 '+armor()+'예요\n지금은 공격 중이라 피해를 그대로 받았어요',next:'같은 공격에 경계하기'},
+    {title:'경계를 누르세요',enter(){crossfire(false)},text:'같은 위치에서 같은 공격을 받아 볼게요\n이번에는 마테오가 자리를 지켜요',
+      focus:'[data-mode="guard"]',done:stance().done},
+    ready(),
+    play('경계 중에는 방어력이 적용돼요','이번에도 첫 타격 직후에 멈출게요',()=>loss()>0),
+    {title:()=>'첫 타격 피해 '+unguarded.toFixed(1)+' → '+loss().toFixed(1),
+      text:()=>'경계로 피해가 '+armor()+' 줄었어요\n두 칸 떨어진 적은 자동 공격 범위 밖이에요',next:'통로 지키기'},
     {checkpoint:true,title:'중앙 통로를 지키세요',text:'사거리가 긴 마테오도 경계할 때는 대각선을 포함한 주변 여덟 칸만 지켜요',
       enter(){
         field();
@@ -92,13 +115,13 @@ globalThis.TacticsTraining=function(h){
     play('먼저 들어온 적을 공격해요','경계 범위 안에 들어온 적을 자동으로 공격해요\n한 번에 기본 타격의 30%를 줘요',()=>!first.live),
     {title:'첫 번째 적이 쓰러졌어요',text:'오른쪽에 장다리가 남아 있어요\n마테오가 다음에 누구를 노리는지 보세요',next:'계속 지켜보기'},
     play('대상을 바꿨어요','경계는 상대가 사라지면 범위 안의 다른 적을 찾아요',()=>second.curhp<12),
-    {title:'장다리의 체력이 줄었어요',text:'경계는 행동 단계가 끝날 때까지 이어져요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
+    {title:'장다리의 체력이 줄었어요',text:'경계는 이번 액션이 끝날 때까지만 유지돼요\n아직 장다리가 통로를 노리고 있어요',next:'다음 라운드까지 지키기'},
     play('첫 라운드 마무리','장다리가 경계 범위 안에 남아 있어요',()=>state.round===2),
-    {title:'한 라운드 더 지키세요',text:'성깔이 통로로 접근해요\n이동이나 공격을 예약하지 않고 바로 경계를 눌러 보세요',
+    {title:'한 라운드 더 지키세요',text:'지난 라운드의 경계가 풀렸어요\n방어력을 다시 적용하려면 경계를 누르세요',
       enter(){last=enemy('B08',rear,gate,1);showCaptain(hero)},focus:'[data-mode="guard"]',done:stance().done},
     ready(),
     play('남은 적을 막으세요','경계 범위에 남은 적과 새로 들어오는 적을 차례로 공격해요',()=>!second.live&&!last.live),
-    {title:'두 라운드 방어 성공',text:'마테오가 자리를 지키며 적 세 명을 막았어요\n적이 들어올 길목을 고르고 라운드마다 경계를 다시 명령하세요'}
+    {title:'두 라운드 방어 성공',text:'경계할 때만 방어력이 적용돼요\n주변 8칸에 들어온 적은 자동으로 공격해요'}
   ];
   return {'06':shots,'07':guard};
 };

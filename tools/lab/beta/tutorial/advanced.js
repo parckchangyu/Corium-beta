@@ -258,7 +258,7 @@ globalThis.AdvancedTraining=function(h){
     mode('attack','강화와 함께 공격하세요','공격을 눌러 바로 앞의 적을 노리세요'),
     {title:'적 존 머서를 누르세요',text:'액션이 시작되면 필살기가 발동하고 강화된 상태로 공격해요',
       tiles:[here({x:4,y:4},'공격',()=>{if(planAttack(hero,enemy,enemy))finishTargeting(hero)})],done:()=>hero.order?.kind==='attack'},
-    ready('체력과 기본 공격력, 기본 방어력이 각각 200% 증가해요'),
+    ready('체력과 기본 공격력·방어력이 200% 증가해요\n강화된 방어력도 경계할 때만 적용돼요'),
     run('캡틴 강화 중','캡틴의 체력과 강화 효과를 확인하세요',()=>hero.ascended&&state.time>=.75),
     {title:'사용한 라운드부터 3라운드',text:'11라운드에 사용했으니 13라운드까지 강화돼요\n14라운드에 원래 능력치로 돌아와요',
       enter(){showCaptain(hero)},focus:'[data-health]',html:()=>stats(['최대 체력',health+' → '+hero.hp],['기본 공격력 · 기본 방어력','+200%'])}
