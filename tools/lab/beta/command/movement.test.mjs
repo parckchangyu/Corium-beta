@@ -82,14 +82,41 @@ function fixture(){
       ally.route=[{x:3,y:4}];ally.motion=motionPlan(ally);
       stepElites([ally]);
       assert.equal(Succession.speed(ally),FieldAbilities.settings(ally).inherit);
+      // The follower also leaves its own normal path mark for the next round.
+      s.round++;assert.ok(Succession.active(ally,ally));assert.ok(Succession.active(u,ally));
       s.round++;assert.ok(!Succession.active(ally,ally));
     }
     assert.equal(ally.curhp,ally.hp);
     assert.ok(metric.damage>0&&Math.abs(metric.damage-(before-enemy.curhp))<1e-7);
     return JSON.stringify([metric,u.curhp,enemy.curhp,ally.curhp,u.x,u.y]);
   }
-  return {position,tick,cast,F:FieldAbilities,S:SeasonActives};
+  function follow(id,holder,side,reverse){
+    const {s,u,ally,target,enemy}=position(id,holder,side);
+    if(id==='FB03')Object.assign(ally,makeCaptain('B17',side,3,5));
+    if(reverse)s.captains.reverse();
+    s.phase='command';s.ready=[false,false];
+    assert.ok(FieldAbilities.playerSkill(side,u,id==='FB03'?enemy:target,id));
+    assert.ok(planMove(ally,{x:3,y:4}));
+    phaseAction();
+    battleStep(BATTLE_STEP);
+    assert.equal(ally.y,5);assert.equal(u.y,4);assert.equal(u.x,3);
+    assert.equal(ally.motion.remaining,ally.motion.budget);
+    for(let i=0;i<12;i++)battleStep(BATTLE_STEP);
+    assert.equal(s.skillMetrics[id].casts,1);assert.equal(s.skillMetrics[id].failed,0);
+    assert.equal(u.x,id==='FB03'?2:1);assert.equal(u.y,4);
+    assert.equal(ally.x,3);assert.equal(ally.y,4);
+    if(id==='FM05')assert.equal(Succession.speed(ally),FieldAbilities.settings(ally).inherit);
+  }
+  return {position,tick,cast,follow,marks:Succession.active,F:FieldAbilities,S:SeasonActives};
 }
+
+test('Adjacent followers wait for a queued retreat instead of swapping the caster off its square',()=>{
+  for(const worker of [false,true]){
+    const e=runtime(worker);
+    for(const reverse of [false,true])for(const [id,holder] of [['FM05','M06'],['FM05','M16'],['FB03','B06'],['FB03','B15']])
+      e.follow(id,holder,0,reverse);
+  }
+});
 
 test('Snare and backstep · both owners and sides agree across ordered/live casts and study worker',()=>{
   const p=runtime(false),worker=runtime(true);
@@ -143,7 +170,7 @@ test('Hidden snare · first enemy only, cap drain to settled HP, preserve strong
 });
 
 test('Backstep · clear orthogonal lane required even for a reservation and burst only covers the origin',()=>{
-  const {position,F}=runtime(false);
+  const {position,F,marks}=runtime(false);
   const {s,u,add,target}=position('FM05','M16');
   assert.ok(!F.valid(0,u,{x:2,y:3},'FM05'));
   assert.ok(!F.valid(0,u,{x:0,y:4},'FM05'));
@@ -158,6 +185,7 @@ test('Backstep · clear orthogonal lane required even for a reservation and burs
   const far=add('U12',1,1,3);
   assert.ok(F.playerSkill(0,u,target,'FM05'));
   assert.equal(far.curhp,far.hp);
+  s.round++;assert.ok(!marks(u,{x:3,y:4}));
 });
 
 test('A hidden snare emits no targeting cue and cannot be found by probing empty tiles',()=>{

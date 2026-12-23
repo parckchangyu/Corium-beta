@@ -6,7 +6,7 @@ export const rows=[
    '퇴로를 예측해 덫을 깔거나, 적을 덫 위로 밀어내세요','resonance','설치 제어 공격 회복',
    'M3 4l4 5-4 1 6 5-4 1 7 5 7-5-4-1 6-5-4-1 4-5M12 3l-3 7 3 4 3-4-3-7ZM12 14v7'],
   ['FM05',['M06','M16'],'퇴로 각인','Royal Reversal','backstep','tile',2,1,.55,0,.15,3,
-   '출발 칸 주변의 적을 타격하고 상하좌우로 빠져나옵니다. 이번 라운드에 다른 아군 기사가 출발 칸을 밟으면 계승합니다',
+   '출발 칸 주변을 타격하고 상하좌우로 빠져나옵니다. 다음 라운드가 끝나기 전에 다른 아군 기사가 출발 칸을 밟으면 계승합니다',
    '적이 선봉을 에워싸면 길을 열고 후속 기사를 진입시키세요','thrust','이동 공격 강화',
    'M2 6l4 3 3-5 3 5 4-3-2 8H4L2 6ZM5 17h7m2 3 7-5-4-3M2 21h6']
 ];
@@ -30,7 +30,7 @@ export function engine(s,one){
         for(const foe of living()){
           if(foe.side!==u.side&&inArea(u,foe,s.radius))deal(u,foe,s,hits);
         }
-        Succession.mark(u,from,0);
+        Succession.mark(u,from,0);Succession.mark(u,from,1);
         relocate(u,t);Succession.enter(u,0);row(s).moves++;
         break;
       }`);
@@ -86,6 +86,17 @@ ${anchor}`);
 
 export function battle(s,one){
   s=one(s,"return effect==='dash'||effect==='swap'","return effect==='backstep'||effect==='dash'||effect==='swap'");
+  // A caster preparing to leave is not an idle swap partner. Otherwise an
+  // adjacent follower swaps at tick 1 and invalidates the caster's whole lane.
+  const exchange='    ally.route=[tilePosition(mover)];';
+  s=one(s,exchange,`    if(['skill/FM05','skill/FB03'].includes(ally.commands?.[0]))continue;
+${exchange}`);
+  const claim='    const key=cellKey(next),intent={cp,next,key};';
+  s=one(s,claim,`${claim}
+    const departing=occupied.get(key);
+    if(departing?.side===cp.side&&state.castQueue?.some(r=>r.unit===departing&&(r.id==='FM05'||r.id==='FB03'))){
+      m.status='waiting';motionNote(cp,'이동 대기');continue;
+    }`);
   const anchor="(['wall','standard','evac'].includes(skill?.effect)";
   return one(s,anchor,`(['backstep','snare'].includes(skill?.effect)&&
          (inOrderBerth(cp,cp.skillTargets[key])||inOrderBerth({side:1-cp.side},cp.skillTargets[key])))||

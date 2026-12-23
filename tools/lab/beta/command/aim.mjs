@@ -48,7 +48,7 @@ function drawSkillAim(g,e,skill,unit,origin,planning,aim,tiles){
       t.id?'사격 후 1칸 후퇴':'약탈 +'+t.carry+' · 1칸 후퇴';
   }else if(effect==='backstep'){
     for(const p of attackCells(origin,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
-    if(active){arrow(origin,target,true);text='이탈 · 출발 칸 계승'}
+    if(active){arrow(origin,target,true);text='다음 라운드까지 계승'}
   }else if(active&&(effect==='flash'||effect==='fuse')){
     const n=state.captains.filter(v=>v.live&&v.side!==unit.side&&
       attackDistance(target,v)<=skill.radius&&lineOfSight(target,v)).length;
