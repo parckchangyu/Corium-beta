@@ -42,7 +42,7 @@ const CampaignMissions=(()=>{
     ['우회 수송','광산 2곳 입고','서로 다른 광산 2곳에서 캐리어까지 운반하세요','7라운드 전에 중앙을 지키세요. 경로를 바꾸면 채굴이 다시 시작되니 짐을 실은 뒤 바꾸세요',2,(_,m)=>m.origins.size],
     ['깨진 엄폐물','적 엘리트 1기 처치','적 엘리트 1기를 처치하세요','적 캡틴은 저격수입니다. 암석 뒤에서도 같은 가로줄과 세로줄은 피하세요',1,s=>kills(s)],
     ['골짜기 매복','적중 1회','적 엘리트의 이동을 예측해 적중 피해를 주세요','길이 좁아지는 곳을 찾고 적이 들어올 빈칸에 공격을 예약하세요',1,(_,m)=>m.predictions],
-    ['채석장 돌파','필살기 1회','아군 캡틴의 필살기를 사용하세요','9라운드부터 기습에 대비하세요. 캡틴을 지켜 11라운드에 필살기로 받아치세요',1,s=>Number(s.commanders[0].spent)],
+    ['채석장 돌파','필살기 1회','아군 캡틴의 필살기를 사용하세요','9라운드부터 기습에 대비하세요. 캡틴을 지켜 11라운드에 필살기로 받아치세요',1,s=>Number(!!s.commanders?.[0]?.spent)],
 
     ['공명의 시작','공명 채굴 2곳','서로 다른 광산 2곳에서 공명 중에 채굴을 마치세요','공명 광산은 더 빨리 캘 수 있습니다. 다음 공명 광산으로 이동할 시간을 계산하세요',2,(_,m)=>m.resonance.size],
     ['수송로 차단','적 수송 2회 차단','코리움을 운반 중인 적 트루퍼 2기를 처치하세요','7라운드부터 중앙을 호위하고 짐을 실은 적이 지나갈 길목을 노리세요',2,(_,m)=>m.convoy],
@@ -63,16 +63,35 @@ const CampaignMissions=(()=>{
     const [title,short,goal,hint,required,read]=objectives[stage-1];
     return {title,short,goal,hint,required,read,deck:squads[enemy][stage-1].split(' ')};
   }
-  function progress(match){
+  // Keep field, review and settlement on the very same objective readers.
+  // On STAGE 5 the hull threshold can still be lost, even after a full round.
+  const labels=['중앙 입고','경계 타격','전방 집결','선체 공격','선체 유지',
+    '암석 파괴','광산 입고','적 처치','예측 적중','필살기',
+    '공명 채굴','수송 차단','중앙 입고','적 처치','광산 입고',
+    '맥동 회피','기지 이동','전방 집결','선체 공격','적 격침'];
+  function measure(match){
     if(!match?.missionStats||match.matchMode!=='campaign'||match.rival)return null;
-    const mission=plan(match.stageId,match.teams[1]);
-    const actual=Math.max(0,mission.read(match,match.missionStats));
-    return {...mission,value:Math.floor(actual+1e-8),done:actual+1e-8>=mission.required};
+    const row=objectives[match.stageId-1];
+    if(!row)return null;
+    const required=row[4],actual=Math.max(0,row[5](match,match.missionStats));
+    return {value:Math.floor(actual+1e-8),required,done:actual+1e-8>=required};
+  }
+  function progress(match){
+    const measured=measure(match);
+    return measured&&{...plan(match.stageId,match.teams[1]),...measured};
+  }
+  function counter(match){
+    const m=measure(match);
+    if(!m)return null;
+    const keep=match.stageId===5,met=m.done&&!keep;
+    const label=labels[match.stageId-1],prefix=met?'✓ ':keep?'◇ ':'☆ ';
+    const count=keep?m.value+(m.done?' ≥ ':' < ')+m.required:m.value+'/'+m.required;
+    return {text:prefix+label+' '+count,met,goal:objectives[match.stageId-1][2]};
   }
   function result(match){
     const r=progress(match);
     if(!r)return '';
     return `<p class="missionOutcome" data-goal="${r.done?'done':'miss'}"><strong>선택 목표 ${r.done?'달성':'미달성'}</strong> · ${r.short}<span>${r.value} / ${r.required}</span></p>`;
   }
-  return {plan,progress,result};
+  return {plan,progress,result,counter};
 })();

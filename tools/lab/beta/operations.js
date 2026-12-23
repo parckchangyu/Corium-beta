@@ -80,11 +80,12 @@ function storyBrief(zone){
 function missionStrip(foe){
   const intel=CampaignMissions.plan(stage,foe);
   const rival=FactionRegistry.get(foe).n;
+  const earned=CampaignRewards.medal(profileData,prefFaction,stage);
   const sniper=intel.deck.some(id=>unitById(id).role==='저격');
   return `<button type="button" class="missionStrip" id="missionBrief" aria-haspopup="dialog"
     aria-label="작전 정보 · ${intel.title} · ${rival}${sniper?' · 적 저격병 편성':''} · 선택 목표 ${intel.short}">
     <span class="missionGoal">${rival}</span>${sniper?'<span class="marksmanWarning">저격</span>':''}
-    <span class="missionSide">선택 · ${intel.short}</span><span class="briefOpen">상세 ›</span>
+    <span class="missionSide"${earned?' data-earned':''}>${earned?'★':'훈장'} · ${intel.short}</span><span class="briefOpen">상세 ›</span>
   </button>`;
 }
 function openMissionBrief(){
@@ -104,9 +105,11 @@ function openMissionBrief(){
       <b>${u.name}</b><span>${i===0?'캡틴 · ':''}${u.role}</span></li>`).join('')}</ol>
     <p class="missionAdvice">${hint}.${missionNumber(stage)===1?' 계속 기지에 머물면 적이 10라운드부터 선체를 노릴 수 있습니다.':''}</p>
     <dl><dt>승리 조건</dt><dd>코리움 ${CFG.goal.toLocaleString('ko-KR')} 확보 또는 적 캐리어 격침</dd>
-      <dt>선택 목표</dt><dd>${intel.goal}<small>승패와 보상에 영향 없이 이번 전투 결과에만 표시됩니다</small></dd></dl>`;
+      <dt>선택 목표</dt><dd>${intel.goal}<small>${MissionHonors.requirement()}</small></dd></dl>
+    ${MissionHonors.collection()}${MissionHonors.prep()}`;
   document.body.append(dialog);
   dialog.querySelector('button').onclick=()=>dialog.close();
+  MissionHonors.bindPrep(dialog);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   dialog.showModal();
 }
@@ -128,9 +131,10 @@ function stageScreen(){
     `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
       ${missionStrip(foe)}
       ${storyBrief(zone)}
-      <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
+      <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}${MissionHonors.region(c.missions)}</span><div>${c.missions.map(({id})=>{
         const done=completedStage(id),locked=!accessStage(id);
-        return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':''}">${missionNumber(id)}${locked?icon('lock'):''}</button>`;
+        const medal=CampaignRewards.medal(profileData,prefFaction,id);
+        return `<button data-stage="${id}" ${medal?'data-medal ':''}aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}${medal?' 훈장 획득':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':''}">${missionNumber(id)}${locked?icon('lock'):''}</button>`;
       }).join('')}</div></div>`).join('')}</div>`)+
       (canLaunch()?'':'<small>보유 엘리트 5명을 편성하세요</small>');
   stageControls(true);Expedition.bindModes();

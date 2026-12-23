@@ -107,6 +107,57 @@ const StoryOrders=(()=>{
     state.garrisonPush=trailing&&(!!state.garrisonPush||state.garrisonWait>=3);
     return state.garrisonPush;
   }
+  // Watch only deployed elites on public tiles. A miner's lone escort
+  // outside the dock does not count as an assault. Stop defending as soon
+  // as the landing party leaves, with no persistent lock on a target.
+  function defendDock(plan){
+    if(!state.missionStats||state.rival||state.matchMode!=='campaign'||!state.campaignDifficulty)return false;
+    const {mission}=plan.profile,home=border(state.site[1]);
+    const threats=[];
+    for(const u of state.captains){
+      if(!u.live||u.side!==0||inHomeBerth(u))continue;
+      const aim=home.reduce((a,b)=>dist(u,b)<dist(u,a)?b:a);
+      const gap=attackDistance(u,aim);
+      if(gap>2)continue;
+      threats.push({x:u.x,y:u.y,hp:u.curhp,aim,aboard:gap===0});
+    }
+    const landed=threats.filter(t=>t.aboard).length;
+    // Keep the opening lesson forgiving: two actual landings are needed
+    // and the ordinary first deployment time and cap still apply.
+    if(mission===1?landed<2:!landed&&threats.length<2)return false;
+    plan.dockWatch=threats;
+    plan.mode='defend';
+    // This changes the cap only. The engine still checks the ordinary
+    // hand, funds, free berths and deployment timers before charging.
+    if(mission>1){
+      const limit=mission===2?2:3;
+      const slots=Math.min(limit,threats.length+Number(landed>0));
+      plan.profile.escorts=Math.max(plan.profile.escorts,slots);
+    }
+    return true;
+  }
+  // A shot at an empty berth is a normal prediction. The attacker can
+  // feint, change lanes, or stop short and leave it empty. Occupied berths
+  // take priority. Never stand in our own berth to shoot.
+  function coverDock(cp,threats,routes){
+    const claimed=new Set(state.captains.filter(u=>u.live&&u.side===cp.side&&u!==cp)
+      .map(u=>cellKey(u.route.at(-1)||u)));
+    let best=-Infinity,chosen;
+    for(const path of routes.values()){
+      const at=path.at(-1)||cp;
+      if(inOrderBerth(cp,at)||claimed.has(cellKey(at)))continue;
+      for(const t of threats){
+        const ready=canReserveAttack(cp,at,t.aim,false);
+        const score=(ready?18:0)+(t.aboard?13:0)-t.hp*.012-path.length*.17-
+          attackDistance(at,t.aim)*1.5-(RegionEnvironment.inside(at)?4:0);
+        if(score<=best)continue;
+        const to=ready?t.aim:canReserveAttack(cp,at,t,false)?{x:t.x,y:t.y}:null;
+        best=score;
+        chosen={path,attack:to?{kind:'cover',to}:null};
+      }
+    }
+    return chosen;
+  }
   function orders(plan){
     const {mission}=plan.profile;
     if(!mission)return plan;
@@ -117,6 +168,7 @@ const StoryOrders=(()=>{
       // ahead and docked, threaten the carrier from round 10 onward.
       if(state.round>=state.pressureStart+3&&state.round>=10&&plan.mode!=='defend')plan.mode='raid';
     }else state.pressureStart=null;
+    if(defendDock(plan))return plan;
     if(mission===1){
       const home=state.mineSelection[1];
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
@@ -161,5 +213,5 @@ const StoryOrders=(()=>{
     const since=state.round-regions[state.environment.kind].push;
     return since>=0&&since%6<2?{...plan,mode:'raid'}:plan;
   }
-  return {profile,orders,canReroute,forUnit};
+  return {profile,orders,canReroute,forUnit,coverDock};
 })();

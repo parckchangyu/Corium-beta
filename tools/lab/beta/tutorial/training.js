@@ -34,7 +34,7 @@ globalThis.Training=(()=>{
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
-      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><strong>${completed.length} / ${ids.length}</strong>
+      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><strong>${completed.length} / ${ids.length}</strong>
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
@@ -56,6 +56,7 @@ globalThis.Training=(()=>{
       if(!b||claiming)return;
       if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
       if(b.hasAttribute('data-convoy'))preview();
+      if(b.hasAttribute('data-challenge'))start('D1',false,true,()=>showMenu('training'));
       if(b.dataset.lesson)start(b.dataset.lesson);
       if(b.hasAttribute('data-timed'))start('08C',true);
       if(b.hasAttribute('data-diploma'))collect(b);
@@ -129,7 +130,7 @@ globalThis.Training=(()=>{
     return start('00',false,true,previousExit);
   }
   function start(id,timed=false,restart=false,previousExit=null){
-    const trial=id==='00'&&typeof previousExit==='function';
+    const trial=(id==='00'||id==='D1')&&typeof previousExit==='function';
     if(!trial&&!ids.includes(id)||active()||claiming||state?.winner===null)return false;
     if(!trial)selected=id.slice(0,2);
     const {cursor,completed,checkpoints}=trial?{}:profile(),replay=trial||completed.includes(id);
@@ -138,7 +139,7 @@ globalThis.Training=(()=>{
       TrainingMock.start();return;
     }
     const h={start:field,spawn,goto:go,note,timed,exit:leave};
-    const factory=trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
+    const factory=id==='D1'?DockTrials:trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
       (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
     const steps=factory(h)[id],root=document.createElement('section');
     root.id='training';root.setAttribute('aria-label','훈련 '+id);
@@ -148,6 +149,7 @@ globalThis.Training=(()=>{
     session={root,id,steps,replay,timed,previousExit,abort,previous:$('fieldName').textContent,
       coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     document.body.append(root);app.dataset.training=id;
+    if(id==='D1')root.classList.add('oneOrder');
     for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
     window.addEventListener('keydown',escape,options);
     root.addEventListener('click',click,{signal:abort.signal});
@@ -250,7 +252,7 @@ globalThis.Training=(()=>{
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
-    if(b.hasAttribute('data-reset')){if(s.previousExit)return go(0);leave();start(s.id,s.timed,true);return}
+    if(b.hasAttribute('data-reset')){if(s.previousExit)return go(s.id==='D1'&&s.index>=3?3:0);leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null){
       s.tiles[b.dataset.tile].click();
       if(session===s&&s.current===item)check();
@@ -316,7 +318,7 @@ globalThis.Training=(()=>{
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     const at=Math.min(index+1,s.steps.length);
     s.coach.style.setProperty('--progress',100*at/s.steps.length+'%');
-    s.coach.innerHTML=`<small>${s.previousExit?icon('mine')+'첫 작전 체험':icon(emblems[Number(s.id.slice(0,2))-1])+'훈련 '+s.id}<span>${at} / ${s.steps.length}</span></small>
+    s.coach.innerHTML=`<small>${s.id==='D1'?icon('guard')+'한 수 도전':s.previousExit?icon('mine')+'첫 작전 체험':icon(emblems[Number(s.id.slice(0,2))-1])+'훈련 '+s.id}<span>${at} / ${s.steps.length}</span></small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;

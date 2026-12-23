@@ -69,7 +69,15 @@ test('every optional objective tracks a single sortie, independently of victory 
     const s={stageId,missionStats:m,matchMode:'campaign',teams:['union',opponent('union',stageId)],winner:0,
       captains:[{side:0},{side:1,eliteKills:8}],commanders:[{spent:false}],carrierMaxHP:800,carrierHP:[599,800],richDeposits:[59,300]};
     assert.match(missions.result(s),/선택 목표 미달성/);
+    const first=missions.counter(s);
+    assert.equal(first.met,false);
+    assert.equal(first.goal,missions.progress(s).goal);
+    assert.doesNotMatch(first.text,/undefined|NaN/);
+    if(stageId===5)assert.match(first.text,/599 < 600/);
     samples[stageId-1](s,m);
+    assert.equal(missions.counter(s).met,stageId!==5);
+    assert.match(missions.counter(s).text,stageId===5?/600 ≥ 600/:/^✓/);
+    assert.equal(missions.counter({...s,rival:{}}),null);
     s.winner=1;
     const before=structuredClone(s);
     assert.match(missions.result(s),/선택 목표 달성/);

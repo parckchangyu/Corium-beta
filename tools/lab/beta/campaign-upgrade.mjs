@@ -1,10 +1,25 @@
 import {readFile} from 'node:fs/promises';
 const local=name=>readFile(new URL(name,import.meta.url),'utf8');
 
+// Keep the ordinary difficulty roll, movement costs and order validators.
+// The fallback scorer handles a blocked exit or an exhausted garrison.
+export function installDockDefense(s,one){
+  s=one(s,'  for(const path of movementRoutes(cp,false).values()){',`  const routes=movementRoutes(cp,false);
+  if(plan?.dockWatch)chosen=StoryOrders.coverDock(cp,plan.dockWatch,routes);
+  for(const path of chosen?[]:routes.values()){`);
+  // The optional ally-cover adapter must not replace a reserved dock shot
+  // with a stationary guard. Older simulation fixtures omit that adapter.
+  if(s.includes('function holdForAlly('))
+    s=one(s,"  if(!raid&&chosen.attack?.kind!=='carrier'&&","  if(!plan?.dockWatch&&!raid&&chosen.attack?.kind!=='carrier'&&");
+  return one(s,"  if(chosen.attack?.kind==='carrier'){planHullAttack(cp);return}",`  if(chosen.attack?.kind==='cover'){planAttack(cp,chosen.attack.to);return}
+  if(chosen.attack?.kind==='carrier'){planHullAttack(cp);return}`);
+}
+
 // The planner is shared with the what-if worker. The counters below are
 // transient and opt-in for real campaign launches, never part of a save.
 export async function installCampaignUpgrade(patch,one){
   function battle(s){
+    s=installDockDefense(s,one);
     const change=(a,b)=>{s=one(s,a,b)};
     change('    if(inHomeBerth(cp,at)){\n      if(score>best)',`    if(inHomeBerth(cp,at)){
       // In a prolonged losing standoff, assess the same approach cost on

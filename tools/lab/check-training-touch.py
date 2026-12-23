@@ -96,6 +96,30 @@ def verify(page):
     assert page.evaluate("state.captains[0].order.result==='predicted'")
 
 
+def check_challenges(page):
+    page.locator('#training [data-exit]').tap()
+    before = page.evaluate('JSON.stringify(TrainingProfile.get())')
+    page.locator('[data-challenge]').tap()
+    # Run all six alternative orders through the real fixed-step engine.
+    outcomes = page.evaluate("""() => {
+      const answer=n=>document.querySelector('#training [data-answer="'+n+'"]').click();
+      const rows=[];
+      for(const options of [[0,1,2],[2,0,1]]){
+        for(const [i,n] of options.entries()){
+          answer(n);
+          for(let frame=0;frame<220&&Training.playing();frame++)Training.step(BATTLE_STEP);
+          const results=document.querySelectorAll('#training .oneResults dd');
+          rows.push([+$('training').dataset.step,results.length,+results[i].textContent]);
+          answer(i===2?1:0);
+        }
+      }
+      return rows;
+    }""")
+    assert [x[:2] for x in outcomes] == [[step, n] for step in [2, 5] for n in [1, 2, 3]], outcomes
+    assert [x[2] > 0 for x in outcomes] == [True, True, False, False, False, True], outcomes
+    assert page.evaluate("!state && !Training.active() && JSON.stringify(TrainingProfile.get())") == before
+
+
 if __name__ == '__main__':
     handler = partial(Files, directory=str(Path(sys.argv[1]).resolve()))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as web, sync_playwright() as pw:
@@ -109,6 +133,7 @@ if __name__ == '__main__':
             page.goto(f'http://127.0.0.1:{web.server_port}/', timeout=90000)
             page.wait_for_function("CoriumThree.state().loadState==='ready' && !!activeProfile", timeout=90000)
             verify(page)
+            check_challenges(page)
             assert not errors, errors
             page.close()
             print(f'{w} × {h} prediction touch and tutorial freeze OK', flush=True)

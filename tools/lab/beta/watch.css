@@ -1,0 +1,21 @@
+#app #toolbar #watchToggle{background:#0b2230c9;position:relative;display:grid;place-items:center;color:#d4f3f1;outline-offset:2px;width:clamp(36px,4.5vw,44px);height:clamp(36px,4.5vw,44px);border-radius:100%;padding:0}
+#watchToggle svg{width:62%;height:62%;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#app #toolbar #watchToggle[aria-pressed=true]{background:#25484deb;color:#d6feaa;border-color:#ddfc9b}
+#app #toolbar #watchToggle[data-watch="1"]{color:#ffda87;border-color:#e6ac52}
+#app #toolbar #watchToggle[data-watch="2"]{color:#ffd3ac;border-color:#ff8965;background:#651e16e3}
+#app #toolbar #watchToggle[data-watch]:not([data-watch="0"])::after{content:"!";width:14px;height:14px;border-radius:50%;font:900 12px/14px system-ui;position:absolute;right:-2px;top:-2px;color:#371507;background:#ffd885}
+#app #toolbar #watchToggle[data-watch="2"]::after{background:#ff957a}
+#watchText{font:750 clamp(10px,1.32vw,14px)/1.25 system-ui;color:#fcd279;letter-spacing:-.01em}
+#watchText:empty,#fieldLocation:has(#watchText:not(:empty)) .overline{display:none}
+#score0[data-watch="1"] .hullRead{color:#ffda94}
+#score0[data-watch="2"] .hullRead,#fieldLocation:has(~#hud [data-watch="2"]) #watchText{color:#ffa282}
+#fieldLocation:has(~#hud [data-watch="0"]) #watchText{color:#baf8ea}
+@media(max-width:620px){#app #toolbar #watchToggle{width:34px;height:34px}}
+@media(prefers-reduced-motion:no-preference){
+html:not(.reduceFx) #app:not(.fieldReel) #watchToggle[data-watch="2"]::after{animation:beaconBrief .62s ease-out 2}
+}
+@keyframes beaconBrief{from{box-shadow:0 0 0 0 #ff77549e}to{box-shadow:0 0 0 7px #ff775400}}
+#fieldLocation #missionMeter{color:#ffe1a5;font:700 clamp(11px,1.36vw,14px)/1.18 system-ui;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #021523}
+#fieldLocation #missionMeter[data-met=true]{color:#ddffab}
+#fieldLocation #missionMeter:not([hidden])~.overline,#fieldLocation #missionMeter:not([hidden])~#watchText:not(:empty)~#fieldName{display:none}
+@container (max-width:116px){#fieldLocation #missionMeter{font-size:10px;letter-spacing:-.045em}}

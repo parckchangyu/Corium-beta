@@ -93,19 +93,37 @@ const ExpeditionProgress=(()=>{
     focus?.focus({preventScroll:true});
     if(!deck.includes(id))toast(deck.length===DECK_SIZE?'교체할 대원을 내린 후 '+u.name+'의 ＋를 누르세요':u.name+'의 ＋를 눌러 탑승시키세요');
   }
+  function growthPath(data,id){
+    const g=EliteGrowth.status(data,id);
+    if(!g.cost||data.master)return '';
+    if(g.ready){
+      const u=unitById(id),before=EliteGrowth.stats(u,g),after=EliteGrowth.stats(u,{...g,level:g.level+1});
+      const attack=after.atk-before.atk;
+      return 'Lv.'+g.level+' → '+(g.level+1)+' · 체력 +'+(after.hp-before.hp)+
+        (attack?' · 공격 +'+attack:' · 방어 +'+Number(((after.defense-before.defense)*100).toFixed(2))+'%p');
+    }
+    const left=g.cost-g.fragments;
+    return '다음 레벨까지 '+left+'조각 · 캡틴 출격 후 승리 +1'+
+      (CampaignRewards.hasRegion(data)?'':' · 첫 지역 완주 시 캡틴 +10');
+  }
   function summary(r){
-    const id=r.regionCaptain||r.captain;
+    const a=state?.attempt;
+    const leaderId=r.mode==='campaign'&&!r.fragmentsOnly&&a?.profile===activeProfile&&
+      a.epoch===profileData.rewardBook.epoch&&profileData.owned[r.faction]?.includes(a.leader)?a.leader:null;
+    const id=r.regionCaptain||r.captain||leaderId;
     const g=id&&EliteGrowth.status(profileData,id);
     const caption=g&&(g.ready?'성장 가능':g.cost?g.fragments+' / '+g.cost+' 조각':'최고 레벨');
     const bonus=r.regionCaptain?'<div>첫 지역 완주 · '+unitById(r.regionCaptain).name+' 조각 +10</div>':'';
     const leader=id?'<button type="button" data-grow="'+id+'" '+(g.ready?'data-ready':'')+'>'+unitById(id).name+' · '+caption+' ›</button>':'';
     const recruits=r.members.filter(m=>m.status==='joined').map(m=>
       '<button type="button" data-board="'+m.id+'">'+unitById(m.id).name+' 편성 ›</button>').join('');
-    return !id&&!recruits?'':bonus+'<div class="reportProgress">'+leader+recruits+'</div>';
+    const hint=leaderId&&growthPath(profileData,id);
+    return !id&&!recruits?'':bonus+'<div class="reportProgress">'+leader+recruits+'</div>'+
+      (hint?'<small class="captainPath">'+hint+'</small>':'');
   }
   function bindReport(panel){
     for(const b of panel.querySelectorAll('[data-board]'))b.onclick=()=>formation(b.dataset.board);
     for(const b of panel.querySelectorAll('[data-grow]'))b.onclick=()=>Expedition.openElite(b.dataset.grow,()=>showMenu('result'));
   }
-  return {supplyInfo,openPool,formation,summary,bindReport};
+  return {supplyInfo,openPool,formation,summary,bindReport,growthPath};
 })();

@@ -219,3 +219,26 @@
 #training .trainPointer.below::after{top:3px;transform:translateX(-50%) rotate(225deg)}
 #training .pointChoices+.trainPointer::after{display:none}
 #training .pointChoices button.trainMark b{background:var(--spot);color:#102230}
+
+#main .trainHub [data-challenge]{color:var(--lime);border-color:#acce7680;background:#162f28}
+#training.oneOrder .trainCoach:not(.wide){width:clamp(173px,28vw,365px);max-height:79%}
+#training.oneOrder .trainCoach:not(.wide) footer{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#training.oneOrder .trainCoach footer button{padding-inline:.3em}
+#training.oneOrder .trainCoach:not(.wide) footer button:last-child{grid-column:1/-1;background:#203e4c;color:#e1eef1;box-shadow:none;border-color:#55818c}
+@media(max-width:760px){
+  .trainHub header progress{display:none}
+  #main .trainHub header{gap:1vw;white-space:nowrap}
+  #main .trainHub header button{padding-inline:.9vw}
+}
+@media(max-width:550px){
+  #main .trainHub header img{display:none}
+  #main .trainHub header button{font-size:11px}
+}
+
+#app[data-training="D1"] #readyBtn{visibility:hidden}
+.oneResults{display:flex;margin:.6em 0 0;gap:.35em}
+.oneResults>div{display:flex;flex:1;align-items:center;justify-content:space-between;gap:3px;border-top:1px solid #92bfc16b;padding:.4em .15em;color:#b7d3d7;font-size:.95em}
+.oneResults>div.recent{color:var(--spot);border-color:var(--spot)}
+.oneResults dt{white-space:nowrap}
+.oneResults dd{margin:0;font:700 1.04em var(--mono)}
+@media(max-width:580px){.oneResults>div{font-size:11px;flex-direction:column}.oneOrder .trainCoach.wide{padding:10px}}

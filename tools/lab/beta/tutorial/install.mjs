@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 // and ordinary battles never run on the instructor's clock.
 export async function installTutorial(patch,one){
   const load=name=>readFile(new URL(name,import.meta.url),'utf8');
-  const scripts=['intro','lessons','tactics','advanced','mock','training'];
+  const scripts=['intro','lessons','tactics','advanced','mock','challenge','training'];
   const styles=['training','advanced','mock'];
   const code=await Promise.all(scripts.map(name=>load(name+'.js')));
   const css=await Promise.all(styles.map(name=>load(name+'.css')));
