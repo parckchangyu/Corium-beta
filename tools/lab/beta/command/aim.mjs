@@ -7,7 +7,7 @@ function drawSkillAim(g,e,skill,unit,origin,planning,aim,tiles){
   const helper={
     rescue:'구조할 아군 · 2~3칸',heist:'화물 탈취 또는 이탈 사격',
     flash:'0.6초 뒤 실명',fuse:'이동해도 추적 · 1.5초',
-    snare:'첫 진입자 속박 · 흡수',backstep:'출발 칸 주변 타격'
+    snare:'첫 진입자 속박 · 흡수',backstep:'출발 칸에 계승 표식'
   }[effect];
   if(!helper)return;
   const project=p=>e.point(p.x,p.y);
@@ -50,7 +50,13 @@ function drawSkillAim(g,e,skill,unit,origin,planning,aim,tiles){
       t.id?'사격 후 1칸 후퇴':'약탈 +'+t.carry+' · 1칸 후퇴';
   }else if(effect==='backstep'){
     for(const p of attackCells(origin,skill.radius))tileLine(g,e,p.x,p.y,'#ffc47d','#ffab503a');
-    if(active){arrow(origin,target,true);text='다음 라운드까지 계승'}
+    // This is the tile the caster leaves, not the destination of the retreat.
+    // The next allied knight uses that tile; the caster's arrow only shows their escape.
+    tileLine(g,e,origin.x,origin.y,'#8fe9ee','#7fe8ef55');
+    if(active){
+      arrow(origin,target,true);
+      text='다른 아군 기사 · 출발 칸 밟으면 계승';
+    }
   }else if(active&&(effect==='flash'||effect==='fuse')){
     const n=state.captains.filter(v=>v.live&&v.side!==unit.side&&
       attackDistance(target,v)<=skill.radius&&lineOfSight(target,v)).length;
