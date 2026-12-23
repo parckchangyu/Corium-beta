@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 // Player-only additions. Keep the LAB worker, skill gallery and match engine independent.
 export async function installRecovery(patch,one){
   const local=name=>readFile(new URL(name,import.meta.url),'utf8');
-  const [js,css]=await Promise.all(['recovery.js','recovery.css'].map(local));
+  const [js,css,clock]=await Promise.all(['recovery.js','recovery.css','frame-clock.js'].map(local));
   await patch('beta-portal.js',s=>one(s,'  function guard(e){\n    const s=session;',`  function guard(e){
     if(e.target.closest?.('.fieldRecovery'))return;
     const s=session;`)+'\n;'+js);
@@ -14,7 +14,12 @@ export async function installRecovery(patch,one){
     s=one(s,"  state.phase='ended';","  state.phase='ended';\n  globalThis.CoriumRecovery?.clear(state);");
     s=one(s,'    hidePanels();\n    state = null;','    globalThis.CoriumRecovery?.clear(state);\n    hidePanels();\n    state = null;');
     const anchor='  if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }';
-    return one(s,anchor,anchor+'\n  if(globalThis.CoriumRecovery?.hold(now)){frameRemainder=0;return}');
+    s=one(s,'function frame(now) {',clock+'\nfunction frame(now) {');
+    s=one(s,'else frameRemainder+=dt>.25?0:dt;','else frameRemainder+=BattleFrameClock.advance(state,dt);');
+    return one(s,anchor,`  if(document.hidden||LandscapeGate.blocked()||globalThis.CoriumRecovery?.hold(now)){
+    BattleFrameClock.reset();frameRemainder=0;return;
+  }
+  if(reel||state?.pause||state?.winner!==null)BattleFrameClock.reset();`);
   });
   await patch('territos/v17/three-renderer.js',s=>{
     s=one(s,'  const load=(async()=>{', "  async function loadField(){\n    problem='';loadState='loading';");

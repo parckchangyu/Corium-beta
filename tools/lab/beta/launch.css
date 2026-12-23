@@ -46,6 +46,7 @@
   #main[data-screen=deck] .crewGrid{gap:4px}
   #main[data-screen=deck] .crewTile{display:grid;grid-template-columns:1fr 33px;grid-template-rows:36px auto;align-items:stretch}
   #main[data-screen=deck] .crewInspect{grid-column:1/-1;grid-row:1/-1;display:grid;grid-template-rows:36px 1fr;gap:1px;padding:1px 2px 4px;justify-items:center;text-align:center;width:100%}
+  #main[data-screen=deck] .captainSeat .crewInspect{grid-row:1;grid-template-rows:35px;padding:1px 0 0}
   #main[data-screen=deck] .crewInspect img{height:35px;width:35px;object-fit:contain}
   #main[data-screen=deck] .crewInspect b,#main[data-screen=deck] .captainPicker b{font-size:clamp(11px,1.4vw,14px);line-height:1.15}
   #main[data-screen=deck] .crewPick{grid-column:2;grid-row:1;position:relative;align-self:start}

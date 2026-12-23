@@ -91,6 +91,8 @@ function openMissionBrief(){
   const foe=CampaignRewards.opponent(prefFaction,stage);
   const intel=CampaignMissions.plan(stage,foe);
   const roster=intel.deck.map(unitById);
+  const hint=prefFaction==='monarch'&&stage===1?
+    '중앙 광산의 채굴 경로를 켜고 첫 기사는 가까운 소형 광산의 수송로를 지키세요':intel.hint;
   const rival=FactionRegistry.get(foe).n;
   const dialog=document.createElement('dialog');
   dialog.id='missionCard';
@@ -100,7 +102,7 @@ function openMissionBrief(){
     <div class="missionRosterTitle"><b>적군 · ${rival}</b><span>캡틴 필살기 · ${CaptainOrders.specials[foe].name}</span></div>
     <ol>${roster.map((u,i)=>`<li data-role="${u.role}"><img alt="" src="${PortraitArt.url(u.id)}">
       <b>${u.name}</b><span>${i===0?'캡틴 · ':''}${u.role}</span></li>`).join('')}</ol>
-    <p class="missionAdvice">${intel.hint}.${missionNumber(stage)===1?' 계속 기지에 머물면 적이 10라운드부터 선체를 노릴 수 있습니다.':''}</p>
+    <p class="missionAdvice">${hint}.${missionNumber(stage)===1?' 계속 기지에 머물면 적이 10라운드부터 선체를 노릴 수 있습니다.':''}</p>
     <dl><dt>승리 조건</dt><dd>코리움 ${CFG.goal.toLocaleString('ko-KR')} 확보 또는 적 캐리어 격침</dd>
       <dt>선택 목표</dt><dd>${intel.goal}<small>승패와 보상에 영향 없이 이번 전투 결과에만 표시됩니다</small></dd></dl>`;
   document.body.append(dialog);

@@ -85,3 +85,19 @@ test('Only the matching campaign, account, build and unclaimed attempt can resum
   book.attempts['same-match']={stageId:1};
   assert.ok(!check(row));
 });
+
+test('A visible low frame rate advances in bounded steps without replaying hidden time',()=>{
+  const handlers={},battle={};
+  const clock=runInNewContext(src('tools/lab/beta/frame-clock.js')+';BattleFrameClock',
+    {document:{addEventListener:(name,fn)=>{handlers[name]=fn}}});
+  assert.equal(clock.advance(battle,.5),0);
+  assert.equal(clock.advance(battle,.05),.05);
+  assert.equal(clock.advance(battle,.47),0);
+  assert.equal(clock.advance(battle,.48),.2);
+  assert.equal(clock.advance(battle,.47),.2);
+  handlers.visibilitychange();
+  assert.equal(clock.advance(battle,.47),0);
+  assert.equal(clock.advance(battle,35),0);
+  assert.equal(clock.advance(battle,.47),0);
+  assert.equal(clock.advance({},.47),0);
+});
