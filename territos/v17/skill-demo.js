@@ -1,7 +1,7 @@
 // Runs only inside the encyclopedia frame. Coordinates 1..5 × 3..7 are a closed window of the stock board.
 const FieldSound={play:(kind,pan)=>SkillDemo.sound(kind,pan)};
 globalThis.SkillDemo=(()=>{
-  const activeTypes=new Set('standard breakthrough oath bell damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
+  const activeTypes=new Set('crossfire linkGuard raid strip bloom sap relay cleave standard breakthrough oath bell damage burst dash evade push bind heal shield boost mark cover pull bomb grove wall orbital evac overdrive trap drain swap'.split(' '));
   const passiveTypes=new Set('succession sacrifice pursuit splash ricochet suppression aid cooperation plunder resonance screen brace shell linked drill charge sight cargo finish lone mine rage medic workshop root'.split(' '));
   const frames=new Map();
   let customTrigger=null,cycle=0,inView=true,observer=null;
@@ -97,6 +97,66 @@ function drawCaptainDemo(g,e,project,badge){
   }
 }
 
+  // Reuse the isolated miniature and its fixed timestep. The sequence is a
+  // choice of real immediate casts; no damage, shield or heal is scripted.
+  function pairScenario(){
+    // A tap can arrive before the isolated engine or its first model loads.
+    const reverse=spec.reverse??(frameElement?.dataset.reverse==='1');
+    const at=(when,u,p,id)=>schedule(when,()=>{
+      const cast=FieldAbilities.playerSkill(0,u,p,id);
+      result=FieldAbilities.skillFor(u,id).name+(cast?'':' · 대상 없음');
+    });
+    const place=(x,y)=>{actor.x=x;actor.y=y};
+    let subject,shield=false;
+    releaseAt=.4;end=2.35;
+    customTrigger=()=>true;
+    switch(actor.faction){
+      case 'union':{
+        state.teams[1]='black_comet';
+        place(2,5);
+        ally=unit('U05',0,3,4);target=subject=enemy=unit('B10',1,3,5);
+        at(reverse?1.3:.5,actor,enemy,'FU01');
+        at(reverse?.5:1.3,ally,enemy,'C01');
+        break;
+      }
+      case 'black_comet':{
+        place(1,5);
+        ally=unit('B16',0,3,6);subject=enemy=unit('U10',1,4,5);target=point(3,5);
+        at(reverse?.5:1.3,actor,enemy,'FB01');
+        at(reverse?1.3:.5,ally,target,'SB02');
+        break;
+      }
+      case 'astra':{
+        place(2,6);
+        ally=unit('A11',0,2,5);subject=unit('A02',0,4,5);subject.curhp-=145;
+        target=point(2,5);
+        at(.45,actor,target,'FA01');
+        at(1.05,ally,reverse?actor:subject,'SA02');
+        end=2.1;
+        break;
+      }
+      case 'monarch':{
+        place(4,4);
+        ally=subject=unit('M06',0,2,5);
+        const guard=unit('M01',0,3,6);
+        target=point(4,5);
+        at(.4,actor,target,'FM01');
+        at(reverse?1.55:.95,ally,target,'C03');
+        at(reverse?.95:1.55,guard,ally,'SM01');
+        shield=true;end=2.65;
+        break;
+      }
+      default:return false;
+    }
+    pairReading=()=>{
+      const metric=shield?'보호막 '+number(subject.activeEffects?.shield?.strength||0):
+        'HP '+number(subject.initialHP)+' → '+number(Math.max(0,hp(subject)));
+      return (result?result+'　':'')+subject.name+' · '+metric;
+    };
+    return true;
+  }
+  let pairReading;
+
   function scenario(){
     const economy=structuredClone({...defaultTrooperEconomy(),...globalThis.CORIUM_RELEASE?.economy});
     state={captains:[],troops:[],teams:[unitById(spec.holder).faction,'union'],elapsed:0,time:0,round:1,phase:'action',winner:null,
@@ -110,6 +170,7 @@ function drawCaptainDemo(g,e,project,badge){
     const friend=()=>unit(actor.id==='U06'?'U07':'U06',0,2,4);
     const foe=(x,y,id='U06')=>unit(id,1,x,y);
     ally=null;enemy=null;target=actor;
+    if(spec.kind==='pair')return pairScenario();
     if(spec.kind==='ultimate'){captainScenario();return true}
     if(active){
       if(!skill||!activeTypes.has(t)&&!frames.has(t))return false;
@@ -121,6 +182,29 @@ function drawCaptainDemo(g,e,project,badge){
       if(t==='grove'||t==='drain')actor.curhp=Math.floor(actor.hp*.55);
       target={self:actor,enemy,ally,tile:point(t==='dash'?4:3,5),area:tilePosition(ally||enemy||actor)}[skill.target];
       
+      if(t==='crossfire'){
+        ally=unit('U16',0,3,4);
+        enemy.activeEffects={mark:{id:'FU01',strength:FieldAbilities.skillFor(ally,'FU01').power,until:4}};
+      }
+      if(t==='linkGuard')schedule(1,()=>strike(enemy,ally));
+      if(t==='raid'){
+        state.captains.splice(state.captains.indexOf(enemy),1);
+        target=enemy=crew(1,3,5);enemy.mode='back';enemy.carry=60;
+      }
+      if(t==='strip')enemy.activeEffects={shield:{id:'C07',strength:35,until:5}};
+      if(t==='bloom')ally.activeEffects={bind:{id:'C05',strength:0,until:5},mark:{id:'FU01',strength:.2,until:4}};
+      if(t==='sap'){
+        ally=unit('A04',0,2,4);ally.curhp=ally.hp*.42;
+        const other=unit('A08',0,1,5);other.curhp=other.hp*.64;
+      }
+      if(t==='relay'){
+        state.captains.splice(state.captains.indexOf(ally),1);
+        target=ally=unit('M06',0,3,4);
+      }
+      if(t==='cleave'){
+        ally=unit('M03',0,2,4);
+        Succession.mark(ally,actor,0);Succession.enter(actor,0);
+      }
       if(t==='standard'){
         ally=unit(actor.id==='M05'?'M07':'M05',0,3,4);
         route(ally,[point(3,5)]);schedule(1,()=>stepElites([ally]));
@@ -244,6 +328,7 @@ function drawCaptainDemo(g,e,project,badge){
     }
   }
   function outcomes(){
+    if(spec.kind==='pair')return pairReading();
     if(spec.kind==='ultimate')return captainResult();
     const t=type(),notes=[],metric=state.skillMetrics[spec.id];
     // A holder may also have other traits. Report only the selected passive's contribution.
@@ -261,6 +346,16 @@ function drawCaptainDemo(g,e,project,badge){
       return spec.name+' · '+label+number(value);
     }
     if(t==='standard'&&metric?.casts)notes.push('왕실 표식 설치');
+    if(metric?.casts){
+      if(t==='crossfire')notes.push(ally.name+' 조준 · 표식 연계');
+      if(t==='linkGuard')notes.push('두 기 결속 · 잔여 보호막 '+number(actor.activeEffects.shield.strength+ally.activeEffects.shield.strength));
+      if(t==='raid')notes.push('남은 적 화물 '+number(enemy.carry));
+      if(t==='strip')notes.push('보호막 탈취 '+number(actor.activeEffects?.shield?.strength||0));
+      if(t==='bloom'&&!ally.activeEffects.bind&&!ally.activeEffects.mark)notes.push('속박 · 표식 해제');
+      if(t==='sap')notes.push('총 회복 '+number(metric.healing));
+      if(t==='relay')notes.push(ally.name+' 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'));
+      if(t==='cleave'&&state.royalMarks.some(m=>m.round===state.round+1))notes.push('다음 라운드 기동 기록');
+    }
     const knight=t==='standard'?ally:actor;
     if(Succession.speed(knight))notes.push(knight.name+' 속도 '+knight.spd+' → '+FieldAbilities.stat(knight,'spd'));
     if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
@@ -415,9 +510,19 @@ function drawCaptainDemo(g,e,project,badge){
     if(destination){target=destination;releaseAt=BATTLE_STEP}
   });
   const visible=()=>spec&&frameElement?.isConnected&&!document.hidden&&inView&&spec.landscape.matches;
+  let rate=1,paused=false;
+  function playback(action){
+    if(!spec||!cycle||phase==='unavailable')return null;
+    if(action==='rate')rate=rate===1?.5:1;
+    if(action==='pause')paused=!paused;
+    if(action==='replay'){paused=false;play()}
+    previous=0;
+    if(!paused)wake();
+    return {rate,paused};
+  }
   function loop(ms){
     raf=0;
-    if(!visible())return;
+    if(!visible()||paused)return;
     if(phase==='loading'){
       const renderer=globalThis.CoriumThree,info=renderer.state();
       if(info.mode==='failed'||Object.values(info.externalElites).some(v=>v.status==='failed')){
@@ -427,7 +532,7 @@ function drawCaptainDemo(g,e,project,badge){
       if(info.mode==='three'&&models.length>=all().length&&models.every(a=>a.visible&&!a.awaitingExternal))startCycle();
     }
     if(phase==='playing'||phase==='done'){
-      remainder+=previous?Math.min(.15,(ms-previous)/1000):0;previous=ms;
+      remainder+=previous?rate*Math.min(.15,(ms-previous)/1000):0;previous=ms;
       while(remainder>=BATTLE_STEP&&['playing','done'].includes(phase)){remainder-=BATTLE_STEP;step()}
       if(phase==='done'&&state.elapsed>=end+.85){reset();return}
     }
@@ -466,5 +571,9 @@ function drawCaptainDemo(g,e,project,badge){
   addEventListener('resize',()=>{if(spec&&state)paint()});
   addEventListener('corium-three-ready',()=>{if(spec&&state)paint()});
   addEventListener('pagehide',()=>{observer?.disconnect();globalThis.CoriumThree?.dispose();cancelAnimationFrame(raf);raf=0;spec?.landscape.removeEventListener('change',resume);spec=null;state=null;events=[]});
-  return {mount,play,reset,audioPosition,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
+  function pairOrder(reverse){
+    if(spec?.kind!=='pair')return;
+    spec.reverse=reverse;reset();
+  }
+  return {mount,play,reset,pairOrder,audioPosition,playback,sound:(kind,pan)=>spec?.sound(kind,pan),register:(id,setup)=>frames.set(id,setup)};
 })();

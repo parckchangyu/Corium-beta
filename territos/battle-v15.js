@@ -298,6 +298,56 @@ function deploymentCell(side,t){
   return isBaseCell(side,t) &&
     !state.captains.some(cp=>cp.live && dist(cp,t)===0);
 }
+const CoriumLead=globalThis.CoriumLead=(function installOpeningRules(){
+  const doctrine={
+    '수호':['전열 고정','경계 방어력 +7%p','defense',.07,()=>true],
+    '돌격':['선봉 신호','속도 +7','spd',7,()=>true],
+    '화력':['일제 사격','공격력 +5%','atk',.05,()=>true],
+    '저격':['정밀 관측','사거리 2 이상 공격력 +8%','atk',.08,u=>u.rng>=2],
+    '제어':['근접 봉쇄','사거리 1 속도 +11','spd',11,u=>u.rng===1],
+    '지원':['의무 지원','받는 회복량 +20%','heal',.2,()=>true]
+  };
+  const describe=id=>{
+    const spec=doctrine[unitById(id)?.role];
+    return spec?{name:spec[0],text:'첫 출격부터 2라운드 · 다른 아군 엘리트 '+spec[1]}:null;
+  };
+  function start(u){
+    if(!u.isSquadCaptain||!['campaign','arena'].includes(state.matchMode))return;
+    const c=state.commanders[u.side];
+    if(c.leadUntil==null){c.leadStart=state.round;c.leadUntil=state.round+1}
+  }
+  function active(u){
+    if(!u?.id||!u.live||!state?.captains?.includes(u))return;
+    const c=state.commanders?.[u.side];
+    if(!c||!(c.leadStart<=state.round&&c.leadUntil>=state.round)||u.id===c.id)return;
+    const spec=doctrine[unitById(c.id)?.role];
+    return spec?.[4](u)?spec:null;
+  }
+  function bonus(u,stat,sources){
+    if(!['defense','spd','atk','heal'].includes(stat))return 0;
+    const spec=active(u);
+    if(!spec||spec[2]!==stat)return 0;
+    const delta=stat==='atk'?u.atk*spec[3]:spec[3];
+    if(sources)sources.push({id:spec[0],delta});
+    return delta;
+  }
+  function available(){
+    return canManageField()&&state.winner===null&&['campaign','arena'].includes(state.matchMode)&&
+      state.phase==='command'&&state.round===1&&!state.ready[0]&&!state.openingClosed&&
+      state.hand.length===2&&state.library.length===3&&new Set([...state.hand,...state.library]).size===5;
+  }
+  function exchange(id){
+    if(!available())return false;
+    const index=state.hand.indexOf(id);
+    if(index<0)return false;
+    // The library was shuffled once with the match seed. Draw before returning
+    // the token, preserve the other opening token, and do not disturb AI RNG.
+    state.hand[index]=state.library.shift();state.library.push(id);
+    state.openingClosed=true;
+    return true;
+  }
+  return Object.freeze({start,describe,active,bonus,available,exchange});
+})();
 function deployElite(side,id,t){
   if(!canManageField() || state.phase==='command' && state.ready[side])return false;
   const hand=side===0?state.hand:state.enemyHand, index=hand.indexOf(id);
@@ -306,7 +356,7 @@ function deployElite(side,id,t){
   if(state.corium[side]<cost)return false;
   const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
   if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
-cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);
+cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);CoriumLead.start(cp);if(side===0)state.openingClosed=true;
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
@@ -865,7 +915,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
 function shuffleFieldHand(){
   if(!canManageField()||!state.hand.length)return false;
   if(state.corium[0]<CFG.tokenSwapCost){rejectAction('코리움 부족');return false}
-  const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
+  state.openingClosed=true;const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
   state.library.push(...state.hand);state.hand=[];shuffle(state.library);
   for(let i=0;i<n;i++)draw(0);
   uiSound(FactionRegistry.get(state.teams[0]).audio.flip);updateHUD();return true;
@@ -1438,7 +1488,7 @@ function troopStep(t,dt,eliteHits,hits){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);
+      t.carry=coriumMineYield(t.mine);t.raided=false;
       if(state.missionStats&&t.side===0&&state.environment.kind==='vein'&&t.mine===state.environment.current)state.missionStats.resonance.add(t.mine);
   if(state.tacticalStats){const a=state.tacticalStats.sides[t.side];a.loads++;a.mined+=t.carry;}
 t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
@@ -2424,7 +2474,14 @@ function handleTap(x,y) {
     const tile=localPoint(x,y),s=FieldAbilities.skillFor(selection,selection.targetSkillId);
     const target=SeasonActives.targetAt(selection,s,tile,body);
     const unit=selection;
-    if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction('유효한 스킬 대상을 선택하세요');else if(state.winner===null)finishTargeting(unit);
+    if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction(({
+      crossfire:'다른 아군도 공격할 수 있는 적을 고르세요',
+      linkGuard:'두 칸 안의 다른 아군 엘리트를 고르세요',
+      raid:'두 칸 안에서 아직 털리지 않은 적 운반병을 고르세요',
+      bloom:'다치거나 속박·표식에 걸린 아군을 고르세요',
+      relay:'최대 속도를 계승하지 않은 다른 아군 기사를 고르세요',
+      strip:'바로 옆의 적을 고르세요',cleave:'바로 옆의 적을 고르세요'
+    })[s.effect]||'유효한 스킬 대상을 선택하세요');else if(state.winner===null)finishTargeting(unit);
     return;
   }
   const tile=localPoint(x,y);

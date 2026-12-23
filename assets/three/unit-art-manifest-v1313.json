@@ -18,7 +18,8 @@
       "sculpt": "approved-glb-mercer-face-detail",
       "skillIds": [
         "C09",
-        "C04"
+        "C04",
+        "FU04"
       ],
       "stats": {
         "hp": 440,
@@ -390,7 +391,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C03"
+        "C03",
+        "FU03"
       ],
       "stats": {
         "hp": 300,
@@ -470,7 +472,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C08"
+        "C08",
+        "FU03"
       ],
       "stats": {
         "hp": 245,
@@ -713,7 +716,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C04"
+        "C04",
+        "FU04"
       ],
       "stats": {
         "hp": 410,
@@ -996,7 +1000,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C01"
+        "C01",
+        "FB04"
       ],
       "stats": {
         "hp": 230,
@@ -1036,7 +1041,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C03"
+        "C03",
+        "FB03"
       ],
       "stats": {
         "hp": 207,
@@ -1402,7 +1408,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05"
+        "C05",
+        "FB03"
       ],
       "stats": {
         "hp": 222,
@@ -1483,7 +1490,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C03"
+        "C03",
+        "FB04"
       ],
       "stats": {
         "hp": 286,
@@ -1724,7 +1732,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C08"
+        "C08",
+        "FA04"
       ],
       "stats": {
         "hp": 566,
@@ -1926,7 +1935,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C04"
+        "C04",
+        "FA03"
       ],
       "stats": {
         "hp": 426,
@@ -2330,7 +2340,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C07"
+        "C07",
+        "FA03"
       ],
       "stats": {
         "hp": 435,
@@ -2411,7 +2422,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C08"
+        "C08",
+        "FA04"
       ],
       "stats": {
         "hp": 396,

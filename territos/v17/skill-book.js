@@ -46,7 +46,11 @@ const SkillBook=(()=>{
     const s=caster&&entry.kind==='passive'?{...entry,description:entry.describeFor(caster)}:entry;
     const toggle=matching.length<s.holders.length?`<button class="holderToggle" type="button" id="holderToggle">${showAll?'검색 조건만':'전체 '+s.holders.length+'명'}</button>`:'';
 
-    pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span></div>
+    pane.innerHTML=`<div class="bookTrail"><button id="bookBack">‹ 뒤로</button><span>${s.kind==='ultimate'?'CAPTAIN':s.kind==='active'?'ACTIVE':'PASSIVE'} SKILLS</span><div class="castTransport" role="group" aria-label="스킬 시연 제어">
+        <button type="button" data-cast="replay" aria-label="처음부터 다시 보기" disabled>↺</button>
+        <button type="button" data-cast="pause" aria-label="일시 정지" disabled>Ⅱ</button>
+        <button type="button" data-cast="rate" aria-label="절반 속도로 재생" disabled>1×</button>
+      </div></div>
       <section class="bookDetail" data-skill-type="${s.kind}"><article><small class="sectionCode">${esc(s.english)}</small><h2>${icon(s.icon||'spark')}${esc(s.name)}</h2><small>${esc(origin(s))}</small>
       <p>${esc(descriptionLines(s.description))}</p><dl>${SkillCatalog.facts(s).map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(descriptionLines(b))}</dd></div>`).join('')}</dl>
       ${s.kind==='active'&&s.effect?`<p class="ruleNote">${[s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전',SkillCatalog.conditions[s.effect],s.target!=='self'?'시야를 막는 장애물 너머로 지정할 수 없습니다':'',s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)?'아군 베이스에서는 공격 시전이 제한됩니다':''].filter(Boolean).join(' · ')}</p>`:''}
@@ -66,6 +70,9 @@ const SkillBook=(()=>{
   function mountDemo(s,caster){
     globalThis.CoriumThree?.release(c);
     const frame=$('skillFrame'),read=$('demoRead');
+    mountPreview(s,caster,frame,read);
+  }
+  function mountPreview(s,caster,frame,read){
     // A fresh realm loads only the engine and miniature renderer. It never boots a match or profile.
     const scripts=Array.from(document.scripts,x=>x.src).filter(url=>url&&/\/territos\/(?:captains\.js|factions\/[^/]+\.js|v17\/(?:season|signature-fx|combat-art|elite-motion|three-renderer|figures\/rig)\.js|v16\/(?:figures|world)\.js|battle-v15\.js)(?:\?|$)/.test(url));
     scripts.push(document.querySelector('script[src*="/skill-book.js"]').src.replace('skill-book.js','skill-demo.js'));
@@ -76,6 +83,22 @@ const SkillBook=(()=>{
       const onStatus=(phase,message,cycle)=>{
         if(!frame.isConnected)return;
         frame.dataset.phase=phase;
+        if(frame.id==='skillFrame'){
+          const controls=frame.closest('.bookDetail')?.previousElementSibling;
+          for(const button of controls?.querySelectorAll('[data-cast]')||[]){
+            button.disabled=!['playing','done'].includes(phase);
+            button.onclick=()=>{
+              const status=demo.playback(button.dataset.cast);
+              if(!status)return;
+              const pause=controls.querySelector('[data-cast="pause"]');
+              const rate=controls.querySelector('[data-cast="rate"]');
+              pause.textContent=status.paused?'▶':'Ⅱ';
+              pause.setAttribute('aria-label',status.paused?'계속 재생':'일시 정지');
+              rate.textContent=status.rate+'×';
+              rate.setAttribute('aria-label',status.rate===1?'절반 속도로 재생':'기본 속도로 재생');
+            };
+          }
+        }
         frame.dataset.cycle=cycle;
         read.textContent=message;
       };
@@ -100,7 +123,7 @@ const SkillBook=(()=>{
     $('skillSearch').oninput=e=>{filters.query=e.target.value;rows()};rows();
   }
   function resetRead(){try{localStorage.removeItem(readKey())}catch{}}
-  return {render,links,resetRead};
+  return {render,links,resetRead,mountPreview};
 })();
 
 // Detail navigation, target selection and immediate self-casts all share the short click.

@@ -85,7 +85,7 @@ const BattleCinema=(()=>{
     if(kind==='launch'){
       const zone=sectorFor(state.stageId);
       el.dataset.region=zone.terrain;
-      el.querySelector('small').textContent=(state.rival?'AI 대전　':'')+zone.name+'　/　'+({none:'중앙 광산',rockfall:'낙석 경계',vein:'공명 광맥',pulse:'맥동 경보'})[zone.mechanic];
+      el.querySelector('small').textContent=(state.rival?'AI · '+RivalDirector.title(state.teams[1],state.rival.picks[0])+'　':'')+zone.name+'　/　'+({none:'중앙 광산',rockfall:'낙석 경계',vein:'공명 광맥',pulse:'맥동 경보'})[zone.mechanic];
       if(!state.rival)el.querySelector('strong').textContent=missionName(state.stageId)+'　'+CampaignMissions.plan(state.stageId,state.teams[1]).title;
       audio('launch');
     }

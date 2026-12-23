@@ -539,6 +539,7 @@ const Recruitment=(()=>{
     const owned=data.owned[team];
     if(!pool?.units.some(u=>u.id===id)||owned.includes(id))return null;
     owned.push(id);
+    TreasuryBook.removeWish(data,id);
     data.rewardBook.recruitment[team].used++;
     return {id,duplicate:false,fragments:0,practice:false,chosen:true};
   }
@@ -580,7 +581,7 @@ function drawPack(data,pool,quantity,practice=false){
     // Free draws keep their original within-pack duplicate rule without granting ownership.
     const duplicate=ids.includes(u.id)||(practice&&results.some(item=>item.id===u.id));
     if(duplicate)EliteGrowth.credit(data,u.id,EliteGrowth.duplicate);
-    else if(!practice)ids.push(u.id);
+    else if(!practice){ids.push(u.id);TreasuryBook.removeWish(data,u.id)}
     results.push({id:u.id,duplicate,practice,fragments:duplicate?EliteGrowth.duplicate:0});
   }
   if(!practice)Recruitment.count(data,pool,quantity);
@@ -623,6 +624,7 @@ start=function(scenario={}){
   state.attempt=Object.freeze({id:receiptId(),profile:activeProfile,leader:deck[0],epoch:profileData.rewardBook.epoch,
     mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
     fragmentsOnly:practice,test:!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||(!practice&&!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))});
+  if(scenario.encounter)state.encounter=scenario.encounter;
   globalThis.CoriumRecovery?.saveRound(state);
 };
 const pendingKey=()=>PROFILE_DB+'-pending-'+activeProfile;
@@ -642,7 +644,10 @@ async function settleMatch(match){
   if(attempt?.fragmentsOnly&&(attempt.result!=='win'||!attempt.captain))return;
   if(!attempt?.result||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||!['campaign','arena'].includes(attempt.mode)||match.settling||match.receipt)return;
   if(match.missionStats)attempt.objectiveMet=MissionHonors.qualified(match);
-  match.settling=true;cachePending(attempt);
+  if(attempt.result==='win'&&!attempt.fragmentsOnly)
+    attempt.participants=[...new Set((match.captains||[]).filter(u=>u.side===0&&match.squadIds?.[0]?.includes(u.id)).map(u=>u.id))];
+  match.settling=true;if(match.encounter&&!attempt.fragmentsOnly)attempt.engagement=RivalRecord.snapshot(match);
+  cachePending(attempt);
   try{
     const receipt=await payAttempt(attempt);
     if(receipt){match.receipt=receipt;cachePending(attempt,true)}

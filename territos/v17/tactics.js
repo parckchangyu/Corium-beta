@@ -25,7 +25,7 @@ function insignia(id){return trim[id[0]]?.[Number(id.slice(1))-1]}
   // Only menu previews use the account. Field tokens get their own side's
   // immutable deployment snapshot, even if both sides picked the same ID.
   function token(u){
-    return tokenFront({...u,promoted:promoted(u.id)});
+    return tokenFront({...u,promoted:promoted(u.id)},true);
   }
   return {pin,portrait,token};
 })();
@@ -41,8 +41,11 @@ function closeToken(){
   Feedback.leave(overlay,()=>{overlay.classList.remove('open');overlay.replaceChildren()});
 }
 function displayAttackSpeed(speed){return (speed/10).toFixed(1)}
-function tokenFront(u){
-  return `<span class="tokenFront" ${u.promoted?'data-promoted':''} data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${RankInsignia.pin(u.id,u.promoted)}</span>`;
+function tokenFront(u,personal=false){
+  const coat=personal&&profileData?.rewardBook?.treasury?.finish?.[u.id];
+  const foil=coat?'data-coat="'+coat+'" style="--cut:url('+tokenUrl(u)+')"':'';
+
+  return `<span class="tokenFront" ${foil} ${u.promoted?'data-promoted':''} data-material="${u.faction}"><img draggable="false" alt="" src="${tokenUrl(u)}">${RankInsignia.pin(u.id,u.promoted)}</span>`;
 }
 function isOnboardCaptain(id){return state.commanders[0].id===id}
 function captainBadge(id){
@@ -54,7 +57,7 @@ function handToken(u,index){
   return `<div class="inHand" style="--angle:${angle}deg">
     <button type="button" class="handToken" data-deploy="${u.id}" data-waiting="${waiting}" aria-haspopup="dialog"
       aria-label="${isOnboardCaptain(u.id)?"캡틴 · ":""}${u.name}, 출격 비용 ${cost} 코리움. 탭하여 자세히 보기${waiting?', 다음 커맨드부터 출격':', 전장으로 끌어서 출격'}">
-      ${tokenFront(u)}
+      ${tokenFront(u,true)}
       <span class="handCaption"><span class="handName">${captainBadge(u.id)}${u.name}</span><span class="handCost"><i aria-hidden="true"></i>${cost}</span></span>
       ${waiting?'<span class="redeployWait">다음 커맨드</span>':''}
     </button></div>`;
@@ -84,7 +87,7 @@ function inspectToken(id,acquisition=null,side=0){
   function paint(flip=false){
     const seen=acquisition?.items[acquisition.index],more=acquisition&&acquisition.index+1<acquisition.items.length;
     overlay.innerHTML=`<section class="artifactInspect" role="dialog" aria-modal="true" aria-label="${u.name} · ${faction.n} · ${u.role}" style="--signal:${faction.color}">
-    <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u,skill):tokenFront(u)}</div>
+    <div class="artifactLight"></div><div class="artifactArt ${flip?'turning':''}">${back?tokenBack(u,skill):tokenFront(u,!onField||side===0)}</div>
     <div class="artifactRead"><div class="sectionCode">${acquisition?'SUPPLY DROP':'ELITE ARCHIVE'} &nbsp;/&nbsp; ${u.id}</div><h2>${u.name}</h2><p class="materialLine">${faction.n} <i></i> ${u.role}</p>
     ${!back?`<p class="eliteStory">${descriptionLines(EliteStories[u.id].join('\n'))}</p>`:''}
     ${back&&!skill?`<dl class="tokenFacts">
@@ -147,7 +150,45 @@ function cancelTokenGesture(returnToHand=false){
 window.addEventListener('blur',cancelTokenGesture);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTokenGesture()});
 window.addEventListener('resize',()=>{if(LandscapeGate.blocked()){cancelTokenGesture();if(selection?.targetSkillId==='C09')hidePanels()}});
+const OpeningHand=(function configureHand(){
+  const tray=$('drawer'),btn=document.createElement('button');
+  btn.type='button';btn.id='openingSwap';btn.hidden=true;
+  $('shuffleBtn').before(btn);
+  btn.onclick=()=>{
+    if(!CoriumLead.available())return;
+    cancelTokenGesture();
+    const picking=tray.classList.toggle('pickingOpening');
+    btn.setAttribute('aria-pressed',String(picking));
+    btn.textContent=picking?'취소':'1장 무료 교환';
+    const line=tray.querySelector('.handInstruction');
+    if(line)line.textContent=picking?'돌려보낼 토큰을 선택하세요':'토큰을 출격 칸으로 끌기 · 탭하면 상세 보기';
+    for(const b of tray.querySelectorAll('[data-deploy]')){
+      b.setAttribute('aria-label',unitById(b.dataset.deploy).name+(picking?' 교환':' 상세 보기'));
+    }
+    uiSound('open');
+  };
+  function reset(){
+    tray.classList.remove('pickingOpening');
+    btn.hidden=!drawer||!CoriumLead.available();
+    btn.setAttribute('aria-pressed','false');
+    btn.textContent='1장 무료 교환';
+  }
+  function choose(b){
+    if(!tray.classList.contains('pickingOpening'))return false;
+    const id=b.dataset.deploy,index=state.hand.indexOf(id);
+    if(CoriumLead.exchange(id)){
+      const next=state.hand[index];renderDrawer();updateHUD();
+      uiSound(FactionRegistry.get(state.teams[0]).audio.flip);
+      toast(unitById(id).name+' → '+unitById(next).name);
+      const card=tray.querySelector('[data-deploy="'+next+'"]');
+      if(card)Feedback.play(card,[{transform:'perspective(480px) rotateY(-78deg)',opacity:.4},{transform:'perspective(480px) rotateY(0)',opacity:1}],270);
+    }else renderDrawer();
+    return true;
+  }
+  return {reset,choose,stale:()=>btn.hidden===CoriumLead.available()};
+})();
 function renderDrawer(){
+  OpeningHand.reset();
   cancelTokenGesture();
   const tray=$('drawer');
   tray.querySelector('.handInstruction')?.remove();
@@ -160,13 +201,14 @@ function renderDrawer(){
     b.onclick=()=>{
       if(dragged){dragged=false;return}
       if(drawer&&!tokenGesture){
+        if(OpeningHand.choose(b))return;
         b.focus({preventScroll:true});
         inspectToken(b.dataset.deploy);
       }
     };
     b.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')dragged=false};
     b.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0||tokenGesture)return;
+      if(tray.classList.contains('pickingOpening')||!e.isPrimary||e.button!==0||tokenGesture)return;
       dragged=false;
       tokenGesture={button:b,pointerId:e.pointerId,x:e.clientX,y:e.clientY,preview:null};
       b.setPointerCapture(e.pointerId);
@@ -485,6 +527,7 @@ function updateHUD(){
   const windowSeconds=action?(executing?0:state.responseWindow||state.actionMinimum||0):CFG.command;
   const left=action?Math.max(0,windowSeconds-state.time):state.left;
   const remaining=Math.ceil(Math.max(0,left-1e-8));
+  if(drawer&&OpeningHand.stale())renderDrawer();
   if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
   if(popup==='carrier')syncCarrier();
   if(popup==='enemyCarrier')syncEnemyCarrier();
@@ -613,7 +656,7 @@ let eliteInfo='',eliteInfoKey='',eliteAnchor;
 function activeDescription(u,id){
   const s=FieldAbilities.skillFor(u,id);
   if(!s)return '';
-  const relative=['mark','cover','boost','overdrive'].includes(s.effect);
+  const relative=['mark','cover','boost','overdrive','raid'].includes(s.effect);
   const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'예약 시전 '+s.castTime+'초':'',s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전'].filter(Boolean).join(' · ');
   return s?`<b>${s.name||s.id}</b><p>${descriptionLines(s.description)}</p>${detail?`<small>${detail}</small><br>`:''}<small>${s.category||'액티브'} · 사거리 ${s.range??0} · ${s.radius?'주변 '+s.radius+'칸':'단일'} · ${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
@@ -755,7 +798,10 @@ function renderCaptain(){
     }
     closeEliteInfo();
     if(s.effect==='evade'&&!SeasonActives.evasionCells(cp).some(t=>FieldAbilities.valid(cp.side,cp,t,id))){toast('이동 가능한 칸 없음');return}
-    if(s.target==='self'){if(FieldAbilities.playerSkill(0,cp,cp,id))finishTargeting(cp)}
+    if(s.target==='self'){if(FieldAbilities.playerSkill(0,cp,cp,id))finishTargeting(cp);
+      else if(s.effect==='sap')rejectAction(cp.curhp<=cp.hp*.10?'체력이 10%보다 많아야 합니다':'두 칸 안에 부상당한 다른 아군이 필요합니다');
+      else if(s.effect==='overdrive')rejectAction('체력이 12%보다 많아야 합니다');
+      else rejectAction('지금은 시전할 수 없습니다')}
     else{
       const aiming=cp.mode==='skill'&&cp.targetSkillId===id;
       cp.mode=aiming?null:'skill';cp.targetSkillId=aiming?null:id;
@@ -831,6 +877,8 @@ const CaptainHUD=(()=>{
     if(!u.side&&u.commands?.slice(state.phase==='command'?0:u.actionIndex).includes('withdraw'))
       out.push({id:'board',name:'철수',icon:'withdraw',detail:'도착 후 철수 예약됨'});
     // The speed bonus is a faction passive, outside SeasonActives.current().
+    const lead=CoriumLead.active(u);
+    if(lead)out.push({id:'lead',name:lead[0],icon:'crown',detail:lead[1]+' · '+state.commanders[u.side].leadUntil+'R까지'});
     const inherited=u.faction==='monarch'?Succession.speed(u):0;
     if(inherited>0)out.push({id:'succession',name:'계승',icon:'skill-succession',
       detail:'속도 +'+inherited+' · 이번 액션 종료까지'});
@@ -839,8 +887,8 @@ const CaptainHUD=(()=>{
     if(!u.side&&u.ultimatePlan)out.push({id:'ultimate',name:special(u).name,icon:special(u).icon,detail:'액션 시작 시 발동'});
   }
   function info(u){
-    const s=special(u);
-    return `<strong>${s.name}</strong><p>${descriptionLines(s.text)}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
+    const s=special(u),lead=CoriumLead.describe(u.id);
+    return '<strong>'+lead.name+'</strong><p>'+lead.text+'</p>'+`<strong>${s.name}</strong><p>${descriptionLines(s.text)}</p><small>출격한 캡틴 · ${CaptainOrders.unlock}라운드부터 전투당 1회</small>`;
   }
   function dial(symbol,kind){
     return `<i class="commandDial" aria-hidden="true">${icon(symbol)}<em class="${kind}" hidden></em></i>`;

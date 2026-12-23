@@ -1,8 +1,8 @@
 // Match the simulation's cast, release and (where present) delayed impact.
 // Every active shares the same renderer in 8x8 play and 5x5 demonstrations.
 const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
-const castSpan={C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
-const lifeSpan={C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
+const castSpan={FU03:.22,FU04:.15,FB03:.20,FB04:.20,FA03:.18,FA04:.25,FM03:.18,FM04:.16,C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
+const lifeSpan={FU03:.57,FU04:.84,FB03:.72,FB04:.55,FA03:.79,FA04:.88,FM03:.82,FM04:.56,C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
 const ink={U:0x6cdeff,B:0xff7739,A:0x68f9b0,M:0xffce64};
 export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false,crowding}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
@@ -118,6 +118,71 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
    }
    break;
  // Union. Range ticks, reticles, angular field boundaries and extraction gates.
+
+ // Cue coordinates are snapshots of the participants at the instant of release.
+ case 'FU03':{
+   const origins=c.partner?[a,point(c.partner.x,c.partner.y,.46)]:[a];
+   for(const origin of origins){
+     const front=origin.clone().lerp(middle,clamp(t*4));
+     line(origin,front,.013,accent,.66);
+     line(origin.clone().lerp(middle,clamp(t*4-.35)),front,.033,white);
+     dot(front,.075,gold);
+   }
+   for(let j=0;j<4;j++)arc(b,.47-.25*q,.1,j*TAU/4+.14,.98,.044,accent);
+   break;
+ }
+ case 'FU04':{
+   const start=off(a,0,-.36);
+   for(const p of [start,b])for(let j=0;j<6;j++){
+     const v=TAU*j/6,h=.07+.39*wave;
+     line(spoke(p,.41,h,v),spoke(p,.41,h,v+TAU/6),.024,accent);
+     line(spoke(p,.41,0,v),spoke(p,.41,h,v),.015,white,.77);
+   }
+   line(start,b,.025,accent);dot(start.clone().lerp(b,t),.085,white);break;
+ }
+ case 'FB03':
+   for(let j=0;j<5;j++){
+     const k=clamp(t*1.55-j*.115),p=middle.clone().lerp(a,k);
+     p.y+=Math.sin(k*Math.PI)*(.25+j*.08);
+     line(off(p,-.05,.05),off(p,.05,-.05),.048,j%2?red:gold);dot(p,.055,white);
+   }
+   ring(b,.43*(1-t),red);break;
+ case 'FB04':
+   for(const s of signs){
+     const v=rel(middle,0,s*.31*(1-q),.17-.37*q);
+     line(rel(middle,0,s*.38,.26),v,.037,gold);
+     if(c.salvage)line(v,v.clone().lerp(a,q),.028,red);
+   }
+   rays(b,6,.41,red,.41*wave,.2);break;
+ case 'FA03':
+   for(let j=0;j<6;j++){
+     const v=TAU*j/6+t*.86,p=spoke(b,.34*(1-t),.13+1.1*(1-q),v);
+     line(p,off(p,0,.11),.023,mint);dot(p,.04,white);
+     arc(b,.19+.36*q,.11*wave,v,.51,.038,mint);
+   }
+   ring(middle,.25*wave,mint,.82,true);break;
+ case 'FA04':
+   for(const v of c.links||[]){
+     const goal=point(v.x,v.y,.32);
+     for(const sign of signs){
+       const curve=f=>{const p=a.clone().lerp(goal,f);p.y+=.28*Math.sin(f*Math.PI);p.x+=sign*.12*Math.sin(f*TAU);return p};
+       path(f=>curve(f*q),.044,sign<0?mint:white,.84);
+       dot(curve(q),.063,mint);
+     }
+     ring(off(goal,0,-.21),.34*wave,mint);
+   }break;
+ case 'FM03':{
+   const center=off(middle,0,.31+.24*q);line(a,center,.018,gold);
+   for(let j=0;j<10;j++){
+     const v=t+TAU*j/10;
+     line(spoke(center,.32,j%2?.03:.22,v),spoke(center,.32,j%2?.22:.03,v+TAU/10),.025,j%2?white:gold);
+   }
+   ring(center,.33,gold);break;
+ }
+ case 'FM04':
+   path(f=>rel(middle,.55*Math.sin(f*Math.PI)-.27,.56-f*1.12,.49-f*.76),.084,gold);
+   for(let j=0;j<4;j++)line(spoke(b,.41,.05,TAU*j/4),spoke(b,.41,.05,TAU*(j+1)/4),.035,white);
+   rays(b,4,.53,gold,.32*wave);break;
  case 'FU01':
    ring(middle,.47-.23*q,gold,.72,true);
    for(let n=0;n<4;n++){

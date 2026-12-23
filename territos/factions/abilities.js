@@ -9,7 +9,7 @@ const FieldAbilities = (() => {
   function settings(u){return state?.factionBalance?.[u.faction]||globalThis.CORIUM_RELEASE?.economy?.factions?.[u.faction]||FactionRegistry.get(u.faction).balance}
   function recoveryAmount(target,amount){
     const missing=target.id?target.hp-target.curhp:target.maxhp-target.hp;
-    return Math.max(0,Math.min(missing,amount*(target.healingReceived??1)));
+    return Math.max(0,Math.min(missing,amount*(target.healingReceived??1)*(1+CoriumLead.bonus(target,"heal"))));
   }
   function emit(event,u,detail){
     if(!u?.id)return;
@@ -32,7 +32,7 @@ const FieldAbilities = (() => {
     return state.phase==='action'&&u.order?.kind==='guard'?stat(u,'defense'):0;
   }
   function stat(u,name,sources){
-    let n=u[name]+modifier(u,name,sources);
+    let n=u[name]+modifier(u,name,sources)+CoriumLead.bonus(u,name,sources);
     const boost=name==='atk'&&u.activeEffects&&SeasonActives.current(u,'boost');
     if(boost){const delta=n*boost.strength;n+=delta;if(sources)sources.push({id:boost.id,delta})}
     if(name==='mov')return Math.max(0,RolePassives.movement(u,n,sources));

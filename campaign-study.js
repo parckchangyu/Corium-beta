@@ -180,7 +180,7 @@ const element={classList:{add(){},remove(){}},style:{},getContext(){return {}},a
       engineVersion:state.engineVersion,balanceVersion:state.balanceVersion};
   }finally{if(originalAIplan)AIplan=originalAIplan;study?.restore();Math.random=originalRandom}
 }
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.560","balanceVersion":"987b2e4198e6f40449bceec891ed2c82ff83ab21b30fe83cc5aded5cd5c023d4"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3},"FU03":{"range":3,"radius":0,"power":0.85,"duration":0,"castTime":0.22,"cooldownRounds":2},"FU04":{"range":2,"radius":0,"power":0.52,"duration":4,"castTime":0.15,"cooldownRounds":3},"FB03":{"range":2,"radius":0,"power":0.5,"duration":0,"castTime":0.2,"cooldownRounds":3},"FB04":{"range":1,"radius":0,"power":0.68,"duration":4,"castTime":0.2,"cooldownRounds":2},"FA03":{"range":3,"radius":0,"power":0.56,"duration":0,"castTime":0.18,"cooldownRounds":2},"FA04":{"range":0,"radius":2,"power":0.68,"duration":0,"castTime":0.25,"cooldownRounds":3},"FM03":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.18,"cooldownRounds":3},"FM04":{"range":1,"radius":0,"power":0.76,"duration":0,"castTime":0.16,"cooldownRounds":2}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.570","balanceVersion":"e191aaee0883072dc8faf557516c12c0dd8194be8e9d16e1e61234692390fc61"});
 const UNITS = [
   {
     "id": "U01",
@@ -201,7 +201,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "FU04"
     ],
     "growthModifiers": {},
     "specialty": "방패 교두보",
@@ -432,7 +433,8 @@ const UNITS = [
     "personalPassives": [],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FU03"
     ],
     "growthModifiers": {},
     "specialty": "기관총 호송",
@@ -484,7 +486,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C08"
+      "C08",
+      "FU03"
     ],
     "growthModifiers": {},
     "specialty": "장갑 정밀 사격",
@@ -643,7 +646,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "FU04"
     ],
     "growthModifiers": {},
     "specialty": "반발 방벽",
@@ -827,7 +831,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C01"
+      "C01",
+      "FB04"
     ],
     "growthModifiers": {},
     "specialty": "리벳 파쇄",
@@ -853,7 +858,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FB03"
     ],
     "growthModifiers": {},
     "specialty": "가위 기습",
@@ -1092,7 +1098,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C05"
+      "C05",
+      "FB03"
     ],
     "growthModifiers": {},
     "specialty": "도청 추격",
@@ -1145,7 +1152,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FB04"
     ],
     "growthModifiers": {},
     "specialty": "야전 수리",
@@ -1302,7 +1310,8 @@ const UNITS = [
     "personalPassives": [],
     "activeSkills": [
       "C09",
-      "C08"
+      "C08",
+      "FA04"
     ],
     "growthModifiers": {},
     "specialty": "수피 방사기",
@@ -1434,7 +1443,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "FA03"
     ],
     "growthModifiers": {},
     "specialty": "반월 엄호",
@@ -1697,7 +1707,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C07",
+      "FA03"
     ],
     "growthModifiers": {},
     "specialty": "수피 직조",
@@ -1750,7 +1761,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C08"
+      "C08",
+      "FA04"
     ],
     "growthModifiers": {},
     "specialty": "합주 지휘",
@@ -1831,7 +1843,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C07",
+      "FM03"
     ],
     "growthModifiers": {},
     "specialty": "행군 방벽",
@@ -1995,7 +2008,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C01"
+      "C01",
+      "FM04"
     ],
     "growthModifiers": {},
     "specialty": "돌파 유지",
@@ -2049,7 +2063,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FM04"
     ],
     "growthModifiers": {},
     "specialty": "선행 정찰",
@@ -2296,7 +2311,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FM03"
     ],
     "growthModifiers": {},
     "specialty": "시종 호송",
@@ -2357,7 +2373,7 @@ const FieldAbilities = (() => {
   function settings(u){return state?.factionBalance?.[u.faction]||globalThis.CORIUM_RELEASE?.economy?.factions?.[u.faction]||FactionRegistry.get(u.faction).balance}
   function recoveryAmount(target,amount){
     const missing=target.id?target.hp-target.curhp:target.maxhp-target.hp;
-    return Math.max(0,Math.min(missing,amount*(target.healingReceived??1)));
+    return Math.max(0,Math.min(missing,amount*(target.healingReceived??1)*(1+CoriumLead.bonus(target,"heal"))));
   }
   function emit(event,u,detail){
     if(!u?.id)return;
@@ -2380,7 +2396,7 @@ const FieldAbilities = (() => {
     return state.phase==='action'&&u.order?.kind==='guard'?stat(u,'defense'):0;
   }
   function stat(u,name,sources){
-    let n=u[name]+modifier(u,name,sources);
+    let n=u[name]+modifier(u,name,sources)+CoriumLead.bonus(u,name,sources);
     const boost=name==='atk'&&u.activeEffects&&SeasonActives.current(u,'boost');
     if(boost){const delta=n*boost.strength;n+=delta;if(sources)sources.push({id:boost.id,delta})}
     if(name==='mov')return Math.max(0,RolePassives.movement(u,n,sources));
@@ -2614,6 +2630,22 @@ const SeasonActives=(()=>{
   define('FM02','기사단 돌파','Knightly Advance','breakthrough','tile',3,0,0,0,.1,2,'직선상의 빈 아군 기동 기록 또는 깃발까지 돌파해 계승합니다. 속박 중에는 쓸 수 없습니다.','막히지 않은 직선 경로','speed','thrust');
   define('SM01','서약의 방패','Oath Shield','oath','ally',2,0,.75,4,.15,2,'다른 아군 엘리트에게 보호막을 줍니다. 대상이 계승 중이면 흡수량이 1.5배가 됩니다.','먼저 진입한 아군','guard','guard');
   define('SM02','심판의 종','Judgment Bell','bell','area',3,1,.70,1,.25,3,'지정 구역에 공진 신호를 예고합니다. 지연 후 중심의 적에게는 1.5배 피해를 줍니다.','이동 경로가 제한된 적','strike','impact');
+  define(...["FU03","교차 포화","Crossfire","crossfire","enemy",3,0,0.85,0,0.22,2,"다른 아군 엘리트도 기본 공격할 수 있는 적을 함께 조준합니다. 집중 사격 표식이 남아 있으면 위력이 1.5배가 됩니다","먼저 아군의 사거리를 겹치고 표식을 남기세요","skill-FU03","shot"]);
+  entries.get("FU03").rule.catalog={"tags":["공격","강화"],"revision":"1.570"};
+  define(...["FU04","방패 결속","Shield Link","linkGuard","ally",2,0,0.52,4,0.15,3,"다른 아군 엘리트와 자신에게 각각 보호막을 씌웁니다. 기존 보호막과 겹치면 강한 쪽만 남습니다","돌입할 동료를 지정하고 함께 전진하세요","skill-FU04","shield"]);
+  entries.get("FU04").rule.catalog={"tags":["방어"],"revision":"1.570"};
+  define(...["FB03","반타작","Cut the Load","raid","enemy",2,0,0.5,0,0.2,3,"적 트루퍼가 실은 코리움의 절반을 즉시 빼앗습니다. 소수점 이하는 버리며 한 화물은 한 번만 털 수 있습니다","광산에서 떠난 직후를 노리세요. 빈손이거나 정박 칸에 있는 트루퍼는 털 수 없습니다","skill-FB03","haul"]);
+  entries.get("FB03").rule.catalog={"tags":["제어","약탈"],"revision":"1.570"};
+  define(...["FB04","부품 뜯기","Salvage","strip","enemy",1,0,0.68,4,0.2,2,"적을 타격하기 전에 남은 보호막을 위력 한도까지 뜯어 자신의 보호막으로 사용합니다. 보호막이 없는 적도 타격합니다","상대가 보호막을 두른 직후 접근하세요. 내 보호막이 더 강하면 그대로 유지됩니다","skill-FB04","impact"]);
+  entries.get("FB04").rule.catalog={"tags":["공격","방어"],"revision":"1.570"};
+  define(...["FA03","이슬 정화","Dewfall","bloom","ally",3,0,0.56,0,0.18,2,"자신 또는 아군 한 기의 속박과 집중 사격 표식을 지우고 체력을 회복합니다. 병과의 제압은 해제되지 않습니다","속박된 선봉이나 운반병을 풀어 주세요. 부상만 입은 아군도 회복합니다","skill-FA03","resonance"]);
+  entries.get("FA03").rule.catalog={"tags":["회복","방어"],"revision":"1.570"};
+  define(...["FA04","수액 나눔","Sap Exchange","sap","self",0,2,0.68,0,0.25,3,"자신의 최대 체력 10%를 써서 주변의 다른 아군 중 체력 비율이 낮은 두 기까지 회복합니다","반경 안에 부상자가 있어야 합니다. 두 명이 다쳤을 때 효율이 높습니다","skill-FA04","resonance"]);
+  entries.get("FA04").rule.catalog={"tags":["회복"],"revision":"1.570"};
+  define(...["FM03","계승 칙령","Royal Writ","relay","ally",3,0,0,0,0.18,3,"다른 아군 모나크 엘리트 발밑에 왕실 표식을 새겨 이번 라운드의 계승 속도를 즉시 최대로 높입니다","첫 타격 전에 전달하세요. 이미 발사한 공격의 횟수는 늘지 않습니다","skill-FM03","recharge"]);
+  entries.get("FM03").rule.catalog={"tags":["이동","강화"],"revision":"1.570"};
+  define(...["FM04","왕로 개척","Crown Trail","cleave","enemy",1,0,0.76,0,0.16,2,"적을 베고 그 칸에 다음 라운드의 기동 기록을 남깁니다. 자신이 계승으로 가속 중이면 위력이 1.5배가 됩니다","먼저 계승을 받고 길을 여세요. 다음 라운드에 후속 기사가 빈칸을 이어 밟을 수 있습니다","skill-FM04","slash"]);
+  entries.get("FM04").rule.catalog={"tags":["공격","이동"],"revision":"1.570"};
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
   function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
     const s={...rule,...table?.[rule.id]};
@@ -2636,12 +2668,32 @@ const SeasonActives=(()=>{
     for(let i=1;i<=dist(u,t);i++)if(!vacantFor(u,{x:u.x+Math.sign(t.x-u.x)*i,y:u.y+Math.sign(t.y-u.y)*i}))return false;
     return true;
   }
+
+  function spotter(u,t){
+    // A second, live elite with a clear basic shot. Preview shadows must not count as allies.
+    return state.captains.find(v=>v.side===u.side&&v.live&&v.id!==u.id&&!inOrderBerth(v)&&
+      basicAttackInRange(v,t,FieldAbilities.stat(v,'rng'))&&basicAttackSight(v,t,false,null,v,t));
+  }
+  function patients(u,s){
+    return living().filter(v=>v.side===u.side&&v.id!==u.id&&hp(v)<maxHP(v)&&inArea(u,v,s.radius))
+      .sort((a,b)=>hp(a)/maxHP(a)-hp(b)/maxHP(b)||FieldAbilities.key(a).localeCompare(FieldAbilities.key(b))).slice(0,2);
+  }
+  function cargoShare(t,s){return !t.id&&!t.raided?Math.min(t.carry||0,Math.floor((t.carry||0)*s.power)):0}
+  const harmful=t=>current(t,'bind')||current(t,'mark');
+  const shieldLeft=t=>current(t,'shield')?.strength||0;
   function legal(u,t,s){
     if(s.faction&&s.faction!==u.faction)return false;
     if(!lineOfSight(u,t)||s.target==='enemy'&&baseImmune(t))return false;
     if(['swap','evac','push','pull'].includes(s.effect)&&RolePassives.suppressed(t))return false;
     if(['swap','evade','dash','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return false;
     switch(s.effect){
+      case 'crossfire':return !!spotter(u,t);
+      case 'linkGuard':return !!t.id&&t.id!==u.id;
+      case 'raid':return cargoShare(t,s)>0;
+      case 'strip':case 'cleave':return true;
+      case 'bloom':return !!harmful(t)||hp(t)<maxHP(t);
+      case 'sap':return u.curhp>u.hp*.10&&patients(u,s).length>0;
+      case 'relay':return !!t.id&&t.id!==u.id&&t.faction==='monarch'&&Succession.speed(t)<FieldAbilities.settings(t).inherit;
       case 'evade':return attackDistance(u,t)===1&&!current(u,'bind')&&vacancy(t);
 
       case 'dash':return dashPath(u,t);
@@ -2728,6 +2780,50 @@ const SeasonActives=(()=>{
     row(s).casts++;const cue=feedback(u,t,s,'release');
     const friends=living().filter(v=>v.side===u.side&&inArea(t,v,s.radius));
     switch(s.effect){
+      case 'crossfire':{
+        cue.partner=tilePosition(spotter(u,t));
+        deal(u,t,{...s,power:s.power*(current(t,'mark')?1.5:1)},hits);
+        break;
+      }
+      case 'linkGuard':
+        for(const v of [u,t])status(v,{...s,effect:'shield',source:u});
+        break;
+      case 'raid':{
+        const n=cargoShare(t,s);
+        t.carry-=n;t.raided=true;
+        state.corium[u.side]+=n;state.plundered[u.side]+=n;
+        if(!u.side&&state.report)state.report.loot+=n;
+        row(s).cargoLost+=n;cue.amount=n;
+        FieldAbilities.cue('plunder',u,n,t);
+        break;
+      }
+      case 'strip':{
+        const atk=FieldAbilities.stat(u,'atk'),n=Math.min(shieldLeft(t),atk*s.power);
+        if(n>0){
+          const old=t.activeEffects.shield;
+          old.strength-=n;cue.salvage=n;
+          if(old.strength===0)globalThis.CoriumThree?.recordShieldBreak?.(t,old,state.elapsed,u);
+          status(u,{...s,effect:'shield',source:u,power:n/atk});
+        }
+        deal(u,t,s,hits);
+        break;
+      }
+      case 'bloom':
+        if(t.activeEffects){delete t.activeEffects.bind;delete t.activeEffects.mark}
+        heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s);
+        break;
+      case 'sap':{
+        const group=patients(u,s),amount=FieldAbilities.stat(u,'atk')*s.power;
+        u.curhp-=u.hp*.10;
+        cue.links=group.map(v=>tilePosition(v));
+        for(const v of group)heal(u,v,amount,s);
+        break;
+      }
+      case 'relay':Succession.mark(u,t,0);Succession.enter(t,0);break;
+      case 'cleave':
+        Succession.mark(u,t,1);
+        deal(u,t,{...s,power:s.power*(Succession.speed(u)?1.5:1)},hits);
+        break;
       case 'damage':case 'drain':deal(u,t,s,hits);break;
       case 'burst':pulse({source:u,s,x:t.x,y:t.y},hits);break;
       case 'heal':heal(u,t,FieldAbilities.stat(u,'atk')*s.power,s);break;
@@ -2794,6 +2890,17 @@ const SeasonActives=(()=>{
     const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&basicAttackSight(v,p):trooperCanReach(v,p)).length;
     const injury=t.id||t.serial!=null?1-hp(t)/maxHP(t):0;
     switch(s.effect){
+      case 'crossfire':return 2+injury+(current(t,'mark')?5:0);
+      case 'linkGuard':return [u,t].reduce((n,v)=>n+(shieldLeft(v)?0:risk(v)),0);
+      case 'raid':return cargoShare(t,s);
+      case 'strip':return 1+injury+(shieldLeft(t)?4:0);
+      case 'bloom':return (harmful(t)?6:0)+injury*5;
+      case 'sap':{
+        const worth=patients(u,s).reduce((n,v)=>n+FieldAbilities.recoveryAmount(v,FieldAbilities.stat(u,'atk')*s.power),0);
+        return u.curhp>u.hp*.32&&worth>u.hp*.1?worth:0;
+      }
+      case 'relay':return t.shotsFired?0:(t.order?.kind==='attack'?5:0)+risk(t);
+      case 'cleave':return 1+injury+Number(t.carry>0);
       case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
       case 'evac':return injury>.57&&risk(t)?injury*10:0;
       case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
@@ -2816,6 +2923,14 @@ const SeasonActives=(()=>{
   function targetAt(u,s,p,body){
     if(s.target==='self')return u;
     if(s.target==='area'||s.target==='tile')return p;
+    if(s.effect==='bloom'){
+      const eligible=v=>v&&v.side===u.side&&targetAlive(v)&&(harmful(v)||hp(v)<maxHP(v));
+      return eligible(body)?body:living().find(v=>eligible(v)&&!dist(v,p));
+    }
+    if(s.effect==='raid'){
+      const loaded=v=>v&&v.side!==u.side&&v.hp>0&&cargoShare(v,s)>0;
+      return loaded(body)?body:state.troops.find(v=>loaded(v)&&!dist(v,p));
+    }
     return [body,...living().filter(v=>!dist(v,p))].find(v=>v&&((v.side===u.side)===(s.target==='ally')));
   }
   function evadeDanger(u,p,enemies){
@@ -4048,6 +4163,56 @@ function deploymentCell(side,t){
   return isBaseCell(side,t) &&
     !state.captains.some(cp=>cp.live && dist(cp,t)===0);
 }
+const CoriumLead=globalThis.CoriumLead=(function installOpeningRules(){
+  const doctrine={
+    '수호':['전열 고정','경계 방어력 +7%p','defense',.07,()=>true],
+    '돌격':['선봉 신호','속도 +7','spd',7,()=>true],
+    '화력':['일제 사격','공격력 +5%','atk',.05,()=>true],
+    '저격':['정밀 관측','사거리 2 이상 공격력 +8%','atk',.08,u=>u.rng>=2],
+    '제어':['근접 봉쇄','사거리 1 속도 +11','spd',11,u=>u.rng===1],
+    '지원':['의무 지원','받는 회복량 +20%','heal',.2,()=>true]
+  };
+  const describe=id=>{
+    const spec=doctrine[unitById(id)?.role];
+    return spec?{name:spec[0],text:'첫 출격부터 2라운드 · 다른 아군 엘리트 '+spec[1]}:null;
+  };
+  function start(u){
+    if(!u.isSquadCaptain||!['campaign','arena'].includes(state.matchMode))return;
+    const c=state.commanders[u.side];
+    if(c.leadUntil==null){c.leadStart=state.round;c.leadUntil=state.round+1}
+  }
+  function active(u){
+    if(!u?.id||!u.live||!state?.captains?.includes(u))return;
+    const c=state.commanders?.[u.side];
+    if(!c||!(c.leadStart<=state.round&&c.leadUntil>=state.round)||u.id===c.id)return;
+    const spec=doctrine[unitById(c.id)?.role];
+    return spec?.[4](u)?spec:null;
+  }
+  function bonus(u,stat,sources){
+    if(!['defense','spd','atk','heal'].includes(stat))return 0;
+    const spec=active(u);
+    if(!spec||spec[2]!==stat)return 0;
+    const delta=stat==='atk'?u.atk*spec[3]:spec[3];
+    if(sources)sources.push({id:spec[0],delta});
+    return delta;
+  }
+  function available(){
+    return canManageField()&&state.winner===null&&['campaign','arena'].includes(state.matchMode)&&
+      state.phase==='command'&&state.round===1&&!state.ready[0]&&!state.openingClosed&&
+      state.hand.length===2&&state.library.length===3&&new Set([...state.hand,...state.library]).size===5;
+  }
+  function exchange(id){
+    if(!available())return false;
+    const index=state.hand.indexOf(id);
+    if(index<0)return false;
+    // The library was shuffled once with the match seed. Draw before returning
+    // the token, preserve the other opening token, and do not disturb AI RNG.
+    state.hand[index]=state.library.shift();state.library.push(id);
+    state.openingClosed=true;
+    return true;
+  }
+  return Object.freeze({start,describe,active,bonus,available,exchange});
+})();
 function deployElite(side,id,t){
   if(!canManageField() || state.phase==='command' && state.ready[side])return false;
   const hand=side===0?state.hand:state.enemyHand, index=hand.indexOf(id);
@@ -4056,7 +4221,7 @@ function deployElite(side,id,t){
   if(state.corium[side]<cost)return false;
   const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
   if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
-cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);
+cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);CoriumLead.start(cp);if(side===0)state.openingClosed=true;
   spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
@@ -4614,7 +4779,7 @@ function orderEliteAI(cp,interdict=false,plan=null){
 function shuffleFieldHand(){
   if(!canManageField()||!state.hand.length)return false;
   if(state.corium[0]<CFG.tokenSwapCost){rejectAction('코리움 부족');return false}
-  const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
+  state.openingClosed=true;const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
   state.library.push(...state.hand);state.hand=[];shuffle(state.library);
   for(let i=0;i<n;i++)draw(0);
   uiSound(FactionRegistry.get(state.teams[0]).audio.flip);updateHUD();return true;
@@ -5184,7 +5349,7 @@ function troopStep(t,dt,eliteHits,hits){
       audio('mineHit',pan);
     }
     if(t.progress>=5){
-      t.carry=coriumMineYield(t.mine);
+      t.carry=coriumMineYield(t.mine);t.raided=false;
       if(state.missionStats&&t.side===0&&state.environment.kind==='vein'&&t.mine===state.environment.current)state.missionStats.resonance.add(t.mine);
   if(state.tacticalStats){const a=state.tacticalStats.sides[t.side];a.loads++;a.mined+=t.carry;}
 t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;

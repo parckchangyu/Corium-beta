@@ -143,8 +143,8 @@ const SkillCatalog=(()=>{
     if(s.kind==='passive')return [];
     const list=[['대상',targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
     if(s.radius)list.push(['효과 반경',s.radius+'칸']);
-    const powerLabel={oath:'기본 보호막 흡수',heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
-    if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
+    const powerLabel={raid:'화물 탈취',strip:'타격 및 탈취 상한',bloom:'회복',sap:'한 기당 회복',linkGuard:'한 기당 보호막',oath:'기본 보호막 흡수',heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
+    if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark','raid'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
     if(s.duration)list.push([['orbital','bomb','bell'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
     if(s.castTime)list.push(['예약 시전',s.castTime+'초']);
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);

@@ -1,4 +1,4 @@
-globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.560","balanceVersion":"987b2e4198e6f40449bceec891ed2c82ff83ab21b30fe83cc5aded5cd5c023d4"});
+globalThis.CORIUM_RELEASE=Object.freeze({"economy":{"skills":{"C01":{"range":1,"radius":0,"power":1.2,"duration":0,"castTime":0.25,"cooldownRounds":3},"C03":{"range":2,"radius":0,"power":0,"duration":0,"castTime":0.1,"cooldownRounds":2},"C04":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0.15,"cooldownRounds":2},"C05":{"range":3,"radius":0,"power":0,"duration":5,"castTime":0.15,"cooldownRounds":2},"C07":{"range":0,"radius":0,"power":0.85,"duration":4,"castTime":0.15,"cooldownRounds":2},"C08":{"range":0,"radius":0,"power":0.5,"duration":1,"castTime":0.15,"cooldownRounds":2},"FU01":{"range":3,"radius":0,"power":0.2,"duration":4,"castTime":0.25,"cooldownRounds":2},"FU02":{"range":0,"radius":1,"power":0.22,"duration":4,"castTime":0.15,"cooldownRounds":2},"FB01":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.25,"cooldownRounds":2},"FB02":{"range":3,"radius":1,"power":0.85,"duration":0.8,"castTime":0.2,"cooldownRounds":2},"FA01":{"range":3,"radius":1,"power":0.27,"duration":3,"castTime":0.25,"cooldownRounds":2},"FA02":{"range":3,"radius":0,"power":0,"duration":2,"castTime":0.25,"cooldownRounds":2},"SU01":{"range":5,"radius":1,"power":1.25,"duration":1.1,"castTime":0.35,"cooldownRounds":3},"SU02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.3,"cooldownRounds":3},"SB01":{"range":0,"radius":0,"power":0.55,"duration":4,"castTime":0.15,"cooldownRounds":2},"SB02":{"range":2,"radius":0,"power":1.3,"duration":8,"castTime":0.25,"cooldownRounds":2},"SA01":{"range":2,"radius":0,"power":0.8,"duration":0,"castTime":0.25,"cooldownRounds":2},"SA02":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.2,"cooldownRounds":2},"C09":{"range":1,"radius":0,"power":0,"duration":0,"castTime":0,"cooldownRounds":3},"FU03":{"range":3,"radius":0,"power":0.85,"duration":0,"castTime":0.22,"cooldownRounds":2},"FU04":{"range":2,"radius":0,"power":0.52,"duration":4,"castTime":0.15,"cooldownRounds":3},"FB03":{"range":2,"radius":0,"power":0.5,"duration":0,"castTime":0.2,"cooldownRounds":3},"FB04":{"range":1,"radius":0,"power":0.68,"duration":4,"castTime":0.2,"cooldownRounds":2},"FA03":{"range":3,"radius":0,"power":0.56,"duration":0,"castTime":0.18,"cooldownRounds":2},"FA04":{"range":0,"radius":2,"power":0.68,"duration":0,"castTime":0.25,"cooldownRounds":3},"FM03":{"range":3,"radius":0,"power":0,"duration":0,"castTime":0.18,"cooldownRounds":3},"FM04":{"range":1,"radius":0,"power":0.76,"duration":0,"castTime":0.16,"cooldownRounds":2}},"recruitCost":50,"mineCrowdingPercent":10,"deliveryHealPercent":30,"trooperCombat":{"hpPerLevel":3,"contactDamage":16,"eliteDamageTakenPercent":100,"attackPercent":60},"rolePassives":{"sacrifice":1,"splash":0.25,"suppression":1,"aid":0.03},"tactics":{"hit":1,"predicted":2,"graze":0.5,"intercept":0.3,"evade":0,"guardRange":1,"guardUses":1,"steelwing":1},"capacity":[3,5,7,9,11,13,15,17,19,21],"expansionCost":[150,200,270,370,500,670,910,1230,1650],"factions":{"union":{"perAlly":0.3,"maxBonus":0.5},"black_comet":{"cargoRate":0.8},"astra":{"healRate":0.04},"monarch":{"stride":10,"inherit":20}},"strategies":{"union":{"formation":1.25},"black_comet":{"cargo":2.4},"astra":{"survival":2},"monarch":{}},"environment":{"rockfall":{"period":3,"count":1,"hits":3,"max":7},"vein":{"period":3,"multiplier":2},"pulse":{"period":3,"size":2,"damage":30}},"carrierHP":800},"engineVersion":"1.570","balanceVersion":"e191aaee0883072dc8faf557516c12c0dd8194be8e9d16e1e61234692390fc61"});
 const UNITS = [
   {
     "id": "U01",
@@ -19,7 +19,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "FU04"
     ],
     "growthModifiers": {},
     "specialty": "방패 교두보",
@@ -250,7 +251,8 @@ const UNITS = [
     "personalPassives": [],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FU03"
     ],
     "growthModifiers": {},
     "specialty": "기관총 호송",
@@ -302,7 +304,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C08"
+      "C08",
+      "FU03"
     ],
     "growthModifiers": {},
     "specialty": "장갑 정밀 사격",
@@ -461,7 +464,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "FU04"
     ],
     "growthModifiers": {},
     "specialty": "반발 방벽",
@@ -645,7 +649,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C01"
+      "C01",
+      "FB04"
     ],
     "growthModifiers": {},
     "specialty": "리벳 파쇄",
@@ -671,7 +676,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FB03"
     ],
     "growthModifiers": {},
     "specialty": "가위 기습",
@@ -910,7 +916,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C05"
+      "C05",
+      "FB03"
     ],
     "growthModifiers": {},
     "specialty": "도청 추격",
@@ -963,7 +970,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FB04"
     ],
     "growthModifiers": {},
     "specialty": "야전 수리",
@@ -1120,7 +1128,8 @@ const UNITS = [
     "personalPassives": [],
     "activeSkills": [
       "C09",
-      "C08"
+      "C08",
+      "FA04"
     ],
     "growthModifiers": {},
     "specialty": "수피 방사기",
@@ -1252,7 +1261,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C04"
+      "C04",
+      "FA03"
     ],
     "growthModifiers": {},
     "specialty": "반월 엄호",
@@ -1515,7 +1525,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C07",
+      "FA03"
     ],
     "growthModifiers": {},
     "specialty": "수피 직조",
@@ -1568,7 +1579,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C08"
+      "C08",
+      "FA04"
     ],
     "growthModifiers": {},
     "specialty": "합주 지휘",
@@ -1649,7 +1661,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C07"
+      "C07",
+      "FM03"
     ],
     "growthModifiers": {},
     "specialty": "행군 방벽",
@@ -1813,7 +1826,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C01"
+      "C01",
+      "FM04"
     ],
     "growthModifiers": {},
     "specialty": "돌파 유지",
@@ -1867,7 +1881,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FM04"
     ],
     "growthModifiers": {},
     "specialty": "선행 정찰",
@@ -2114,7 +2129,8 @@ const UNITS = [
     ],
     "activeSkills": [
       "C09",
-      "C03"
+      "C03",
+      "FM03"
     ],
     "growthModifiers": {},
     "specialty": "시종 호송",

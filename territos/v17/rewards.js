@@ -1,3 +1,87 @@
+// A private, bounded, cosmetic record. Gold, XP and first clears still use
+// CampaignRewards. Never write player choices, taps or another profile's name.
+const RivalRecord=(()=>{
+  const day=86400000,weekOf=t=>Math.floor((t-4*day)/(7*day)); // Mon 00:00 UTC
+  function stamp(time=Date.now()){
+    const d=new Date(time);
+    return {week:weekOf(time),month:d.getUTCFullYear()*100+d.getUTCMonth()+1};
+  }
+  const tasks=[
+    ['중앙 운송대','중앙 입고 180',180,m=>m.richDeposits[0]],
+    ['철벽 함대','선체 600 이상 유지',600,m=>m.carrierHP[0]],
+    ['결정타','적 엘리트 1기 처치',1,m=>m.captains.reduce((s,c)=>s+(c.side===0?c.eliteKills||0:0),0)],
+    ['포위망','적 선체 피해 120',120,m=>m.carrierMaxHP-m.carrierHP[1]]
+  ];
+  function goal(week,match){
+    const [name,label,target,measure]=tasks[week%tasks.length];
+    return {name,label,target,value:match?Math.floor(measure(match)+1e-8):0};
+  }
+  function snapshot(match){
+    // The player may retry a failed save after the week or month has rolled over.
+    const {week,month}=stamp(match.recordEndedAt??=Date.now());
+    const {target,value}=goal(week,match);
+    return {month,week,met:value>=target,foe:match.squadIds[1][0]};
+  }
+  const whole=(x,limit=1e8)=>Number.isSafeInteger(x)&&x>=0&&x<=limit;
+  const monthKey=n=>whole(n,999912)&&n>=200001&&n%100>=1&&n%100<=12;
+  const weekKey=n=>whole(n,500000)&&n>=1500;
+  const blank=month=>({month,win:0,loss:0,draw:0,leaders:[]});
+  function clean(source,receipts){
+    const months=[],weeks=[],recent=[];
+    if(Array.isArray(source?.months))for(const row of source.months){
+      if(!monthKey(row?.month)||months.some(s=>s.month===row.month)||
+        ![row.win,row.loss,row.draw].every(n=>whole(n)))continue;
+      const leaders=Array.isArray(row.leaders)?[...new Set(row.leaders)].filter(id=>unitById(id)).slice(0,row.win):[];
+      months.push({...blank(row.month),win:row.win,draw:row.draw,loss:row.loss,leaders});
+      if(months.length===12)break;
+    }
+    if(Array.isArray(source?.weeks))for(const week of source.weeks){
+      if(weekKey(week)&&!weeks.includes(week))weeks.push(week);
+      if(weeks.length===53)break;
+    }
+    if(Array.isArray(source?.recent))for(const item of source.recent){
+      if(!monthKey(item?.month)||typeof item.id!=='string'||!Object.hasOwn(receipts,item.id)||
+          !whole(item.round,50)||!item.round||!unitById(item.leader)||!unitById(item.foe)||
+          !['win','draw','loss'].includes(item.result)||recent.some(r=>r.id===item.id))continue;
+      const {id,month,round,result,leader,foe}=item;
+      recent.push({id,month,round,result,leader,foe});
+      if(recent.length===8)break;
+    }
+    return {months,weeks,recent};
+  }
+  // Called inside the existing epoch + receipt guarded settlement transaction.
+  function earn(data,a){
+    const stats=a.engagement;
+    if(!monthKey(stats?.month)||!weekKey(stats.week)||data.master||a.fragmentsOnly||a.test||
+      !whole(a.round,50)||!a.round||!data.owned[a.faction]?.includes(a.leader)||
+      !unitById(stats.foe)||unitById(stats.foe).faction===a.faction)return;
+    const {month,week}=stats,book=data.rewardBook;
+    const h=book.rivals??=clean(null,book.attempts);
+    const row=h.months.find(m=>m.month===month)??blank(month);
+    if(!h.months.includes(row)){
+      h.months.push(row);
+      h.months.sort((a,b)=>b.month-a.month);
+      h.months.length=Math.min(h.months.length,12);
+    }
+    row[a.result]++;
+    if(a.result==='win'){
+      if(!row.leaders.includes(a.leader))row.leaders.push(a.leader);
+      if(stats.met===true&&!h.weeks.includes(week)){
+        h.weeks.push(week);h.weeks.sort((a,b)=>b-a);
+        h.weeks.length=Math.min(h.weeks.length,53);
+      }
+    }
+    h.recent.unshift({id:a.id,month,round:a.round,result:a.result,leader:a.leader,foe:stats.foe});
+    if(h.recent.length>8)h.recent.pop();
+  }
+  function current(data,now=Date.now()){
+    const h=data.rewardBook.rivals??clean(null,{}),{month,week}=stamp(now);
+    const row=h.months.find(m=>m.month===month)??blank(month);
+    return {...h,row,week,earned:h.weeks.includes(week),goal:goal(week)};
+  }
+  return {snapshot,goal,clean,earn,current,stamp};
+})();
+
 // Only account-owned, portable fields live here. No UI flags on the roster,
 // master draft, active match, or individual battle receipts.
 const TrainingLedger=(()=>{
@@ -178,6 +262,7 @@ const CampaignRewards=(()=>{
         ...(r.fragmentsOnly===true?{fragmentsOnly:true}:{}),
         members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))});
     }
+    if(old.rivals)b.rivals=RivalRecord.clean(old.rivals,b.attempts);
     if(old.version===version&&old.medals){
       for(const f of factions)for(let n=1;n<=SEASON_COUNT;n++){
         const k=key(f,n),id=old.medals[k];
@@ -190,6 +275,14 @@ const CampaignRewards=(()=>{
     for(const f of factions)for(const n of [5,10,15,20]){
       if(!done(data,f,n))continue;
       const id=reward(n,f).units[0];if(!data.owned[f].includes(id))data.owned[f].push(id);
+    }
+    // Optional identity for owned squads only. The token is cosmetic.
+    for(const f of factions)for(const n of [1,2,3]){
+      const k=f+'|'+n, row=old.hangar?.[k];
+      if(!row)continue;
+      const name=typeof row.name==='string'&&/^[가-힣A-Za-z0-9 _-]{1,10}$/.test(row.name)?row.name.trim():'';
+      const token=data.owned[f].includes(row.token)?row.token:null;
+      if(name||token)(b.hangar??={})[k]={name,token};
     }
     const seats=(ids,f)=>{
       const filtered=clean(ids,f).filter(id=>data.master||data.owned[f].includes(id));
@@ -207,6 +300,7 @@ const CampaignRewards=(()=>{
     // Retain the old scalar only as a serialization bound. Access uses first.
     data.unlocked=SEASON_COUNT;
     if(!data.master)data.stage=next(data,faction,data.stage);
+    TreasuryBook.restore(data,old.treasury);
     return data;
   }
   function settle(d,a){
@@ -237,6 +331,7 @@ const CampaignRewards=(()=>{
     if(regionCaptain)EliteGrowth.credit(d,regionCaptain,10);
     const base=practice?(won?arena.gold:0):won?(first?def.first:def.repeat):0;
     const xp=!won&&a.round<4?0:practice?arena[a.result]:won?(first?def.xp:def.repeatXP):a.result==='draw'?15:10;
+    RivalRecord.earn(d,a);
     const prior=level(b.xp).lv;
     b.xp+=xp;
     const lv=level(b.xp).lv;
@@ -258,8 +353,105 @@ const CampaignRewards=(()=>{
     if(!practice&&won&&!d.master&&a.objectiveMet===true&&!medal(d,f,n)){
       (b.medals??={})[key(f,n)]=a.id;
     }
+    TreasuryBook.win(d,a);
     d.credits+=base+extra;
     return record(b,a.id,{stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{}),...(regionCaptain?{regionCaptain}:{})});
   }
   return {version,starters,policy,reward,eventKey,normalize,settle,readReceipt,done,medal,medalCount,hasRegion,allowed,next,level,bonus,arena,opponent:seasonOpponent};
+})();
+
+// The ledger belongs to the same transaction as paid draws and match receipts.
+// No reward, unlock, or unit modification is performed while rendering a view.
+const TreasuryBook=(()=>{
+  const series={
+    union:{picks:['U16','U12','U05'],sets:[['집중 사격대','U16','U05','U04'],['철벽의 조준선','U02','U12','U17']]},
+    black_comet:{picks:['B16','B13','B17'],sets:[['고철 덫','B16','B13','B15'],['불붙은 엔진','B02','B17','B12']]},
+    astra:{picks:['A19','A12','A07'],sets:[['생명의 교차점','A19','A11','A02'],['광맥 파수꾼','A13','A12','A14']]},
+    monarch:{picks:['M01','M15','M20'],sets:[['계승의 서약','M02','M06','M01'],['침묵의 종','M15','M16','M12']]}
+  };
+  const milestones=[[8,40],[12,60],[16,80],[20,120]];
+  const finishes=['기본','은박','오로라'];
+  const has=(d,id)=>d.owned[unitById(id)?.faction]?.includes(id)===true;
+  const regular=id=>CampaignRewards.policy.get(id)?.kind==='pack';
+  const book=d=>d.rewardBook.treasury;
+  const units=f=>FactionRegistry.roster(f).map(u=>u.id);
+  function offers(d,f){
+    if(!Object.hasOwn(series,f)||book(d).picked)return [];
+    return [...new Set([...series[f].picks,...units(f)])].filter(id=>
+      unitById(id)?.faction===f&&regular(id)&&!has(d,id)).slice(0,3);
+  }
+  const ready=d=>!d.master&&!book(d).picked&&Object.keys(d.rewardBook.first).length>0;
+  function choose(d,f,id){
+    if(!ready(d)||!offers(d,f).includes(id))return null;
+    d.owned[f].push(id);
+    book(d).picked=id;
+    removeWish(d,id);
+    return {id,duplicate:false,fragments:0,practice:false,chosen:true};
+  }
+  function rewards(d,f){
+    if(!Object.hasOwn(series,f))return [];
+    const base=milestones.map(([need,gold])=>({key:f+'-'+need,need,count:d.owned[f].length,gold}));
+    const sets=series[f].sets.map(([name,...ids],i)=>({
+      name,ids,key:f+'-s'+i,count:ids.filter(id=>has(d,id)).length,need:ids.length,gold:20
+    }));
+    return [...base,...sets].map(row=>({...row,claimed:book(d).paid.includes(row.key),earned:row.count>=row.need}));
+  }
+  function claim(d,f,key){
+    if(d.master)return false;
+    const row=rewards(d,f).find(r=>r.key===key);
+    if(!row?.earned||row.claimed||!Number.isSafeInteger(d.credits+row.gold))return false;
+    d.credits+=row.gold;
+    book(d).paid.push(key);
+    return row.gold;
+  }
+  function removeWish(d,id){
+    const row=book(d);
+    if(row)row.wishes=row.wishes.filter(k=>k!==id);
+  }
+  function wish(d,id,value){
+    if(d.master||!CampaignRewards.policy.has(id)||has(d,id)||typeof value!=='boolean')return false;
+    const row=book(d);
+    if(row.wishes.includes(id)===value)return true;
+    if(value)row.wishes.push(id);else removeWish(d,id);
+    return true;
+  }
+  function win(d,a){
+    if(d.master||a.result!=='win'||!Array.isArray(a.participants))return;
+    const row=book(d);
+    // Per elite, not per sortie. A recalled unit cannot earn two marks.
+    for(const id of new Set(a.participants.slice(0,DECK_SIZE))){
+      if(!d.owned[a.faction].includes(id))continue;
+      row.wins[id]=Math.min(999999,(row.wins[id]||0)+1);
+    }
+    row.wishes=row.wishes.filter(id=>!has(d,id));
+  }
+  function unlocked(d,id){
+    const n=book(d).wins[id]||0;
+    return n>=10?2:n>=3?1:0;
+  }
+  function coating(d,id,value){
+    if(d.master||!has(d,id)||!Number.isInteger(value)||value<0||value>unlocked(d,id))return false;
+    if(value)book(d).finish[id]=value;else delete book(d).finish[id];
+    return true;
+  }
+  function restore(d,old){
+    const b=d.rewardBook;
+    const row=b.treasury={picked:null,paid:[],wishes:[],wins:{},finish:{}};
+    if(!old)return;
+    if(regular(old.picked)&&has(d,old.picked))row.picked=old.picked;
+    for(const f of Object.keys(series)){
+      for(const r of rewards(d,f))if(Array.isArray(old.paid)&&old.paid.includes(r.key))row.paid.push(r.key);
+      for(const id of units(f)){
+        if(!has(d,id)){
+          if(Array.isArray(old.wishes)&&old.wishes.includes(id))row.wishes.push(id);
+          continue;
+        }
+        const n=old.wins?.[id];
+        if(Number.isSafeInteger(n)&&n>0)row.wins[id]=Math.min(999999,n);
+        const finish=old.finish?.[id];
+        if(Number.isInteger(finish)&&finish>0&&finish<=unlocked(d,id))row.finish[id]=finish;
+      }
+    }
+  }
+  return {offers,ready,choose,claim,rewards,has,wish,removeWish,win,restore,finishes,coating,unlocked};
 })();
