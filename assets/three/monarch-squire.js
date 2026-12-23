@@ -1,8 +1,8 @@
-import {transferBeat,resetBeat,heavyLoad} from './crew-motion.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {transferBeat,resetBeat,heavyLoad} from './crew-motion.js?rev=00314e2bee2125aae422669a974747ac069b669a';
 // T-monarch / 시종. Local +Z is the prow. The hull, engine nacelles, sensor,
 // clamps and ore have independent pivots. Small engraved panels share a draw.
-import {contactPose} from './impact-art.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {restCycle,crewReaction,mineBeat} from './crew-motion.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {contactPose} from './impact-art.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {restCycle,crewReaction,mineBeat} from './crew-motion.js?rev=00314e2bee2125aae422669a974747ac069b669a';
 const pi=Math.PI,sin=Math.sin,cos=Math.cos;
 const steel=0x8795aa,silver=0xcdced1,white=0xede9dc,ink=0x162033,
   navy=0x304668,edge=0x596a7d,brass=0x96602f,gold=0xdaad5f,sun=0xffe3a2;

@@ -81,7 +81,14 @@ const BattleCinema=(()=>{
     el.hidden=false;el.onclick=finish;el.focus({preventScroll:true});document.body.classList.add('fieldReel');
     el.querySelector('strong').textContent=kind==='launch'?missionName(state.stageId):'';
     el.querySelector('small').textContent=kind==='launch'?'작전 개시':BattleFinale.title(state);
-    if(kind==='launch')audio('launch');
+    delete el.dataset.region;
+    if(kind==='launch'){
+      const zone=sectorFor(state.stageId);
+      el.dataset.region=zone.terrain;
+      el.querySelector('small').textContent=(state.rival?'AI 대전　':'')+zone.name+'　/　'+({none:'중앙 광산',rockfall:'낙석 경계',vein:'공명 광맥',pulse:'맥동 경보'})[zone.mechanic];
+      if(!state.rival)el.querySelector('strong').textContent=missionName(state.stageId)+'　'+CampaignMissions.plan(state.stageId,state.teams[1]).title;
+      audio('launch');
+    }
     else if(state.endReason?.includes('goal')||state.endReason?.startsWith('round-score')){
       document.body.dataset.resultScores=state.winner===2||state.endReason.startsWith('round-score')?'both':String(state.winner);
       for(const side of [0,1])if(document.body.dataset.resultScores==='both'||state.winner===side)

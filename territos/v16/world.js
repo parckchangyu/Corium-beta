@@ -57,6 +57,11 @@ const TerritosWorld = (() => {
     // Keep the wide launch framing, then settle on a centered battlefield.
     // Rendering, units and tactical picking all share this projection.
     const center=presentationCenter(fit,sequence,reduced);
+    if(!reduced&&sequence?.kind==='launch'){
+      const u=launchProgress(sequence),arc=fit.scale*Math.sin(Math.PI*u)**2;
+      const [x,y]=[[18,-8],[-30,9],[25,11],[0,-24]][Math.floor((number-1)/5)]||[0,0];
+      center.x+=x*arc;center.y+=y*arc;
+    }
     const ox=snap(center.x+(showcase?0:cam.dx)),oy=snap(center.y+(showcase?0:cam.dy));
     const relief=TerrainRelief.forStage(number),masterAPI=globalThis.CoriumThree?.surfaceAPI;
     rotation=masterAPI?.resolveRotation(number,rotation,scene,time,reduced,showcase)??rotation;

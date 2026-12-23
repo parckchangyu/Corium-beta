@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.539',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.549',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -972,7 +972,7 @@ globalThis.TrainingProfile=(()=>{
     if(active()||!activeProfile||!profileData)return;
     const {dialog}=panel('튜토리얼 선택',
       '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
-      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>언제든 훈련 목록에서 다시 시작할 수 있어요</p><label class="guideOption"><input type="checkbox" data-skip-tips>훈련을 건너뛰어도 메뉴 안내 받기</label>'+
+      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>언제든 훈련 목록에서 다시 시작할 수 있어요</p><label class="guideOption"><input type="checkbox" data-skip-tips>건너뛰어도 메뉴와 첫 전투 안내 받기</label>'+
       '<footer><button data-guide-skip>건너뛰기</button><button data-guide-start autofocus>훈련 시작</button></footer>',()=>choose(false));
     async function choose(start){
       if(dialog.hasAttribute('aria-busy'))return;
@@ -2109,6 +2109,111 @@ globalThis.DockTrials=function(h){
   ]};
 };
 
+;// Three paired, disposable training fields. Compare real outcomes from the
+// same order validators, map, clock and environment events used in a match.
+globalThis.DistrictTrials=function(h){
+  const records=[new Map(),new Map(),new Map()];
+  let hero,rock,to,workers,initial,order,value;
+  const mark=(tile,label,aboveUnit=false)=>({x:tile.x,y:tile.y,label,aboveUnit});
+  const choice=(label,plan)=>[label,()=>{
+    if(!plan()){h.note('이 명령을 내릴 수 없어요\n다시 시작해 주세요');return false}
+    order=label;
+  }];
+  function field(mapId,environmentSeed){
+    order='';value='';
+    const drill=h.start({mapId,environmentSeed,deck:['U06','U01','U04','U10','U17']});
+    drill.troops=[];
+    drill.round=drill.environment.rules.period;
+    RegionEnvironment.begin();
+    // An adjacent, walkable pair avoids assumptions about future cover edits.
+    const inside=p=>RegionEnvironment.inside(p);
+    rock=drill.environment.rocks.find(r=>r.at!=null);
+    const positions=rock?neighbors(rock.x,rock.y):Array.from({length:64},(_,i)=>({x:i%8,y:i>>3})).filter(inside);
+    for(const at of positions){
+      if(!valid(at.x,at.y)||inHomeBerth({side:0},at))continue;
+      to=neighbors(at.x,at.y).find(p=>valid(p.x,p.y)&&!inside(p)&&!inHomeBerth({side:0},p));
+      if(!to)continue;
+      hero=h.spawn('U06',at.x,at.y);
+      initial=hero.curhp;
+      return;
+    }
+    throw Error('Missing playable terrain training pair on map '+mapId);
+  }
+  function quarry(){
+    field(6,776);
+    // This is a damaged rock with one hit left. Its destruction and the
+    // actual opening of the tile are resolved by the ordinary attack path.
+    while(rock.hp>1)RegionEnvironment.hitRock(rock);
+  }
+  function grove(){
+    order='';value='';
+    const drill=h.start({mapId:15});
+    workers=activeTroops(0);
+    drill.troops=workers;
+    const lanes=border(0).flatMap(p=>neighbors(p.x,p.y))
+      .filter(p=>valid(p.x,p.y)&&!inHomeBerth({side:0},p)).sort((a,b)=>a.x-b.x);
+    for(const [i,t] of workers.entries()){
+      const {x,y}=lanes[i%lanes.length];
+      Object.assign(t,{x,y,ix:x,iy:y,face:null,mode:'back',mine:i,
+        carry:coriumMineYield(i),cargoOrigin:i,move:0});
+    }
+    initial=drill.deposits[0];
+  }
+  function depart(){
+    if(!canPlanCarrier()||state.site.includes(1))return false;
+    state.events.push({type:'carrier',side:0,site:1});
+    return true;
+  }
+  function play(text,done=()=>state.round>state.environment.rules.period){
+    return {title:()=>order+' · 실행 중',text,left:true,play:true,
+      enter(){hidePanels();phaseAction()},
+      done:()=>done()||state.winner!==null};
+  }
+  const again=i=>['다른 수 보기',()=>{h.goto(i*3);return false}];
+  function result(i,read,title,text,label){
+    const list=records[i];
+    return {
+      wide:true,title,text,
+      enter(){BattleCinema.finish();hidePanels();value=read();list.set(order,value)},
+      html:()=>'<dl class="oneResults" aria-label="'+label+'">'+
+        Array.from(list,([name,v])=>'<div class="'+(name===order?'recent':'')+'"><dt>'+name+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>',
+      choices:[again(i),i===2?['마치기',()=>{h.exit();return false}]:['다음 지역　›',()=>true]]
+    };
+  }
+  const move=()=>planMove(hero,to);
+  return {D2:[
+    {title:'적철 채석장 · 낙석',enter:quarry,
+      text:'한 번만 더 맞으면 부서질 암석이에요\n뒤따르는 수송대의 길을 열려면?',
+      tiles:()=>[mark(rock,'낙석'),mark(to,'우회')],
+      choices:[choice('암석 공격',()=>planAttack(hero,rock)),choice('옆길 우회',move)]},
+    play('낙석 칸에 길이 열리는지 확인하세요'),
+    result(0,()=>RegionEnvironment.rockAt(rock)?'막힘':'개방',
+      ()=>value==='개방'?'수송로를 열었어요':'엘리트만 이동했어요',
+      ()=>value==='개방'?'마지막 일격으로 바위를 없앴어요\n다음 수송대는 이 칸을 지날 수 있어요':
+        '옆길로 돌아가면 엘리트는 곧바로 움직일 수 있어요\n원래 길에는 암석이 남아요','낙석 칸 상태'),
+
+    {title:'수액림 · 세 광산',enter:grove,
+      text:'세 광산의 짐이 정박지 한 칸 앞에 있어요\n3초 안에 모두 입고하려면?',
+      tiles:()=>workers.map((t,i)=>mark(t,(i+1)+'번',true)),
+      choices:[choice('즉시 이동',depart),choice('정박 유지',()=>true)]},
+    play('짐을 내릴 때만 코리움이 늘어요',()=>state.elapsed+1e-8>=3),
+    result(1,()=>workers.filter(t=>t.unloadedAt!=null).length+'/3',
+      ()=>'입고 '+value+' · 코리움 +'+(state.deposits[0]-initial),
+      ()=>value==='3/3'?'세 광산의 짐이 모두 도착했어요\n이제 다음 수송로에 맞춰 캐리어를 옮겨도 돼요':
+        '캐리어를 먼저 옮기면 짐도 새 정박지로 향해요\n운반 중인 짐은 아직 입고로 세지 않아요','3초 안에 입고한 광산'),
+
+    {title:'행성핵 분지 · 맥동',enter(){field(16,497)},
+      text:'액션이 끝날 때 붉은 구역에 맥동이 와요\n피해 없이 넘길 한 수는?',
+      tiles:()=>[mark(hero,'위험',true),mark(to,'안전')],
+      choices:[choice('경계로 버티기',()=>planGuard(hero)),choice('안전 칸 이동',move)]},
+    play('액션이 끝날 때 유닛의 위치를 보세요'),
+    result(2,()=>Math.round(initial-hero.curhp),
+      ()=>value?'맥동 피해 '+value:'맥동을 피했어요',
+      ()=>value?'맥동은 액션 종료 시점의 위치를 확인해요\n경보가 뜨면 먼저 탈출 경로를 잡으세요':
+        '구역을 빠져나와 체력을 지켰어요\n다음 맥동은 상단 경보에서 확인하세요','맥동 피해')
+  ]};
+};
+
 ;// Course order and progress share stable IDs with the portable reward ledger.
 globalThis.Training=(()=>{
   const emblems=['mission','mine','deploy','route','strike','pin','guard','spark','crate','crown','deck'];
@@ -2145,7 +2250,7 @@ globalThis.Training=(()=>{
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
-      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><strong>${completed.length} / ${ids.length}</strong>
+      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><button type="button" data-district-trial>지역 도전</button><strong>${completed.length} / ${ids.length}</strong>
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
@@ -2168,6 +2273,7 @@ globalThis.Training=(()=>{
       if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
       if(b.hasAttribute('data-convoy'))preview();
       if(b.hasAttribute('data-challenge'))start('D1',false,true,()=>showMenu('training'));
+      if(b.hasAttribute('data-district-trial'))district();
       if(b.dataset.lesson)start(b.dataset.lesson);
       if(b.hasAttribute('data-timed'))start('08C',true);
       if(b.hasAttribute('data-diploma'))collect(b);
@@ -2194,11 +2300,11 @@ globalThis.Training=(()=>{
     BattleCinema.finish();state=null;selection=null;particles=[];shots=[];frameRemainder=0;
   }
   function field({faction='union',enemy='black_comet',deck=TrainingStarters[faction],enemyDeck=TrainingStarters[enemy],
-    funds=300,round=1,sites=[0,2]}={}){
+    funds=300,round=1,sites=[0,2],mapId=1,environmentSeed=7}={}){
     cleanField();
-    startBase({mode:'tutorial',test:true,convoyTrial:session.id==='00',sites,environmentSeed:7,skillSides:[],campaignDifficulty:false,
+    startBase({mode:'tutorial',test:true,convoyTrial:session.id==='00',sites,environmentSeed,skillSides:[],campaignDifficulty:false,
       openingFunds:Array.isArray(funds)?funds:[funds,funds],enemyDeck:enemyDeck.slice(),
-      deckRandom:[fixed,fixed]},1,{deck:deck.slice(),prefFaction:faction});
+      deckRandom:[fixed,fixed]},mapId,{deck:deck.slice(),prefFaction:faction});
     if(!state)throw Error('Invalid training squad');
     state.round=round;state.ready[1]=true;
     $('fieldName').textContent='훈련 '+session.id;
@@ -2240,8 +2346,13 @@ globalThis.Training=(()=>{
   function preview(previousExit=()=>showMenu('training')){
     return start('00',false,true,previousExit);
   }
-  function start(id,timed=false,restart=false,previousExit=null){
-    const trial=(id==='00'||id==='D1')&&typeof previousExit==='function';
+  // These visits have a disposable field and never own a course checkpoint.
+  function district(zone=1,back=()=>showMenu('training')){
+    if(![1,2,3].includes(zone))return false;
+    return start('D2',false,true,back,3*(zone-1));
+  }
+  function start(id,timed=false,restart=false,previousExit=null,entry=0){
+    const trial=(id==='00'||id==='D1'||id==='D2')&&typeof previousExit==='function';
     if(!trial&&!ids.includes(id)||active()||claiming||state?.winner===null)return false;
     if(!trial)selected=id.slice(0,2);
     const {cursor,completed,checkpoints}=trial?{}:profile(),replay=trial||completed.includes(id);
@@ -2250,7 +2361,7 @@ globalThis.Training=(()=>{
       TrainingMock.start();return;
     }
     const h={start:field,spawn,goto:go,note,timed,exit:leave};
-    const factory=id==='D1'?DockTrials:trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
+    const factory=id==='D2'?DistrictTrials:id==='D1'?DockTrials:trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
       (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
     const steps=factory(h)[id],root=document.createElement('section');
     root.id='training';root.setAttribute('aria-label','훈련 '+id);
@@ -2260,7 +2371,8 @@ globalThis.Training=(()=>{
     session={root,id,steps,replay,timed,previousExit,abort,previous:$('fieldName').textContent,
       coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     document.body.append(root);app.dataset.training=id;
-    if(id==='D1')root.classList.add('oneOrder');
+    if(id==='D1'||id==='D2')root.classList.add('oneOrder');
+    if(id==='D2')root.classList.add('districtTrial');
     for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
     window.addEventListener('keydown',escape,options);
     root.addEventListener('click',click,{signal:abort.signal});
@@ -2268,7 +2380,7 @@ globalThis.Training=(()=>{
     // can spend supplies in the same frame.
     window.addEventListener('click',settleControl,{signal:abort.signal});
     const saved=checkpoints?.[id]??(cursor?.id===id?cursor.step:0);
-    const index=!restart&&!replay&&steps[saved]?.checkpoint?saved:0;
+    const index=id==='D2'&&[3,6].includes(entry)?entry:!restart&&!replay&&steps[saved]?.checkpoint?saved:0;
     if(index)steps[index].restore?.();
     go(index);
     const run=()=>{
@@ -2364,7 +2476,7 @@ globalThis.Training=(()=>{
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
-    if(b.hasAttribute('data-reset')){if(s.previousExit)return go(s.id==='D1'&&s.index>=3?3:0);leave();start(s.id,s.timed,true);return}
+    if(b.hasAttribute('data-reset')){if(s.previousExit)return go(s.id==='D1'||s.id==='D2'?s.index-s.index%3:0);leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null){
       s.tiles[b.dataset.tile].click();
       if(session===s&&s.current===item)check();
@@ -2430,7 +2542,7 @@ globalThis.Training=(()=>{
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     const at=Math.min(index+1,s.steps.length);
     s.coach.style.setProperty('--progress',100*at/s.steps.length+'%');
-    s.coach.innerHTML=`<small>${s.id==='D1'?icon('guard')+'한 수 도전':s.previousExit?icon('mine')+'첫 작전 체험':icon(emblems[Number(s.id.slice(0,2))-1])+'훈련 '+s.id}<span>${at} / ${s.steps.length}</span></small>
+    s.coach.innerHTML=`<small>${s.id==='D2'?icon('route')+'지역 도전':s.id==='D1'?icon('guard')+'한 수 도전':s.previousExit?icon('mine')+'첫 작전 체험':icon(emblems[Number(s.id.slice(0,2))-1])+'훈련 '+s.id}<span>${at} / ${s.steps.length}</span></small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
@@ -2484,7 +2596,7 @@ globalThis.Training=(()=>{
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,preview,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,preview,district,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();
 
 ;// Keep round checkpoints out of portable progress. The same attempt ID is
@@ -2739,13 +2851,84 @@ globalThis.DockWatch=(()=>{
     const onSite=view.attackers.filter(a=>a.breach).length;
     return onSite?'정박지 침투 '+onSite+'기':view.level?'진입 가능 '+view.attackers.length+'기':'진입 가능한 적 없음';
   }
+  // The mine selected now may be different from the origin of a returning
+  // load. Only the settlement event can turn a pending load into a check.
+  function cargo(s){
+    if(!s?.missionStats?.origins||s.matchMode!=='campaign'||s.rival||![7,15].includes(s.stageId))return null;
+    const states=[0,1,2].map(i=>s.missionStats.origins.has(i)?2:0);
+    for(const t of s.troops)if(t.side===0&&t.hp>0&&t.carry>0&&states[t.cargoOrigin]===0){
+      states[t.cargoOrigin]=1;
+    }
+    return states;
+  }
+  const cargoLabels=['대기','운반','입고'];
+  function displayCargo(s){
+    const list=$('cargoTrack'),states=s&&cargo(s);
+    if(!states){if(!list.hidden)list.hidden=true;return}
+    if(list.hidden)list.hidden=false;
+    const key=states.join('');
+    if(list.dataset.status===key)return;
+    list.dataset.status=key;
+    list.innerHTML=states.map((n,i)=>'<span data-load="'+n+'">'+(i+1)+' '+(n===0?'○':cargoLabels[n])+'</span>').join('');
+    list.title=states.map((n,i)=>(i+1)+'번 광산 '+cargoLabels[n]).join(' · ');
+    list.setAttribute('aria-label',list.title);
+  }
+  // Hints use the guide preference. Reposition only when the active control
+  // or viewport changes, never in response to a pan or a field animation.
+  const cues={deploy:'＋로 출격',unit:'아군 선택',order:'이동 선택',ready:'명령 실행'};
+  let anchor=null,lastSize='';
+  function coach(s,view){
+    const cue=$('fieldCue'),app=$('app');
+    let next='',slot=0;
+    if(view&&s.stageId===1&&s.round===1&&!s.rival&&!s.ready[0]&&!s.pause&&!drawer&&!selectedTag&&
+        !document.body.classList.contains('fieldReel')&&$('battleTools').hidden){
+      view.guides??=TrainingProgress.read().guides&&!CampaignRewards.done(profileData,s.teams[0],1);
+      if(view.guides){
+        const allies=s.captains.filter(u=>u.live&&u.side===0);
+        if(selection?.mode==='move')next='aim';
+        else if(popup==='captain'&&selection?.side===0&&!selection.mode&&!hasFieldOrder(selection))next='order';
+        else if(!selection?.mode&&(!popup||popup==='captain'&&selection?.side===0)){
+          slot=allies.findIndex(u=>!hasFieldOrder(u));
+          next=!allies.length?'deploy':slot<0?'ready':'unit';
+        }
+      }
+    }
+    if(!next&&!anchor)return;
+    const size=next&&[W,H,popup].join('|');
+    if(next===app.dataset.cue&&lastSize===size&&anchor?.isConnected&&
+        (next!=='unit'||anchor.dataset.slot===String(slot)))return;
+    if(anchor)delete anchor.dataset.prompted;
+    lastSize=size;
+    anchor=next==='order'?$('modal').querySelector('[data-mode="move"]'):
+      next==='aim'?$('aimCancel'):next==='ready'?$('readyBtn'):
+      next?$('left').querySelector('[data-slot="'+Math.max(0,slot)+'"]'):null;
+    if(!anchor){delete app.dataset.cue;cue.hidden=true;cue.textContent='';return}
+    const button=anchor;
+    button.dataset.prompted=next;
+    app.dataset.cue=next;
+    // Targeting already owns a live one-line instruction on aimCancel.
+    if(next==='aim'){cue.hidden=true;cue.textContent='';return}
+    cue.textContent=cues[next];cue.hidden=false;cue.style.visibility='hidden';
+    requestAnimationFrame(()=>{
+      if(anchor!==button||!button.isConnected)return;
+      const rect=button.getBoundingClientRect(),base=app.getBoundingClientRect();
+      const aside=next==='unit'||next==='deploy'||next==='ready';
+      const x=next==='ready'?rect.left-8-cue.offsetWidth:aside?rect.right+8:(rect.left+rect.right-cue.offsetWidth)/2;
+      const y=aside?(rect.top+rect.bottom-cue.offsetHeight)/2:rect.top-cue.offsetHeight-9;
+      cue.style.left=Math.max(3,x-base.left)+'px';
+      cue.style.top=Math.max(3,y-base.top)+'px';
+      cue.style.visibility='';
+    });
+  }
   function refresh(s){
     const button=$('watchToggle');
     if(!button)return;
     const score=$('score0'),marker=$('watchText');
     const visible=s&&s.matchMode==='campaign'&&s.winner===null&&s.phase==='command'&&!s.settlingCommand;
     const meter=$('missionMeter');
-    const item=visible&&CampaignMissions.counter(s);
+    const hauling=s&&s.matchMode==='campaign'&&s.phase==='action'&&s.winner===null&&[7,15].includes(s.stageId)&&!s.rival;
+    const item=(visible||hauling)&&CampaignMissions.counter(s);
+    displayCargo(item&&s);
     if(meter.hidden===!!item)meter.hidden=!item;
     if(item&&meter.textContent!==item.text){
       meter.textContent=item.text;
@@ -2754,12 +2937,14 @@ globalThis.DockWatch=(()=>{
       meter.setAttribute('aria-label','선택 목표 · '+item.goal+' · '+item.text);
     }
     if(!visible){
+      coach(null,null);
       if(!button.hidden)button.hidden=true;
       if(marker.textContent)marker.textContent='';
       if(score.hasAttribute('data-watch'))delete score.dataset.watch;
       return;
     }
     const view=inspect(s);
+    coach(s,view);
     const status=description(view);
     button.hidden=false;
     const alert=view.level===2?'침투':view.level?'접근':'';
@@ -2793,6 +2978,17 @@ globalThis.DockWatch=(()=>{
       }
     }
     view.prior=view.level;
+    if(view.guides&&$('app').dataset.cue==='unit'){
+      const u=s.captains.find(u=>u.live&&u.side===0&&!hasFieldOrder(u));
+      if(u){
+        const pts=e.tileOutline(u.x,u.y);
+        g.save();g.beginPath();
+        for(const p of pts)g.lineTo(p.x,p.y);
+        g.closePath();g.lineJoin='round';
+        g.strokeStyle='#0e2530';g.lineWidth=4;g.stroke();
+        g.strokeStyle='#defca2';g.lineWidth=2;g.stroke();g.restore();
+      }
+    }
     if((!view.enabled&&!view.level)||selectedTag||popup==='carrier'||selection?.mode)return;
     const corners=(tile,color,size)=>{
       const pts=e.tileOutline(tile.x,tile.y);
@@ -2811,6 +3007,24 @@ globalThis.DockWatch=(()=>{
       if(!risk&&!view.enabled)continue;
       corners(tile,risk===2?'#ff7754':risk?'#ffc76b':'#82eadb',risk===2?.48:risk?.26:.15);
     }
+    // Screen-space pointers use the live camera projection, including after
+    // rotation. Their position does not depend on an enemy's hidden orders.
+    for(const {unit,path,breach} of view.attackers){
+      const source=e.gridPoint(unit.x,unit.y);
+      const dock=path.length?e.gridPoint(path.at(-1).x,path.at(-1).y):source;
+      const axis=Math.atan2(source.y-dock.y,source.x-dock.x);
+      const off=source.x<74||source.x>W-28||source.y<64||source.y>H-60;
+      const angle=off?Math.atan2(source.y-H/2,source.x-W/2):breach?(source.x<W/2?Math.PI:0):axis;
+      const origin=off||breach?source:dock;
+      const offset=off?0:breach?-22:18;
+      g.save();
+      g.translate(Math.max(74,Math.min(W-28,origin.x+offset*Math.cos(angle))),
+        Math.max(64,Math.min(H-60,origin.y+offset*Math.sin(angle))));
+      g.rotate(angle);
+      g.beginPath();g.moveTo(-5,-6);g.lineTo(6,0);g.lineTo(-5,6);g.lineTo(-2,0);g.closePath();
+      g.lineWidth=3;g.strokeStyle='#201c1f';g.stroke();g.fillStyle=breach?'#ff7651':'#ffcf79';g.fill();
+      g.restore();
+    }
     if(view.enabled)for(const {unit,path} of view.attackers){
       if(!path.length)continue;
       const points=[unit,...path].map(u=>e.gridPoint(u.x,u.y));
@@ -2823,7 +3037,7 @@ globalThis.DockWatch=(()=>{
   }
   const button=$('watchToggle');
   if(button)button.onclick=activate;
-  return Object.freeze({predict,refresh,draw});
+  return Object.freeze({predict,cargo,refresh,draw});
 })();
 
 ;// Single-match, read-only debrief. No timestamps or command queues leave the device.
@@ -2885,6 +3099,26 @@ globalThis.CoriumReview=(()=>{
     if(r.lost.some(Boolean))return '엘리트 전사 · 아군 '+r.lost[0]+'기 · 적군 '+r.lost[1]+'기';
     return '두 세력의 코리움 격차 유지';
   }
+  // Follow the actual win condition. An earlier salvo can do more damage
+  // than the sinking shot, or be incidental to a later ore comeback.
+  function turningPoint(s){
+    const log=s.fieldRecord,{rounds,base}=log;
+    if(s.endReason==='carrier-destroyed'){
+      const i=rounds.length-1,r=rounds[i],side=1-s.winner;
+      if(r.after.hull[side]===0)return {i,label:'격침',graph:'hull',
+        text:['아군','적군'][side]+' 캐리어 격침 · 선체 피해 '+fmt(r.hit[side])};
+    }
+    if((s.endReason==='ore-goal'||s.endReason==='round-score')&&[0,1].includes(s.winner)){
+      const lead=frame=>frame.ore[s.winner]-frame.ore[1-s.winner];
+      for(let i=rounds.length-1;i>=0;i--){
+        const after=lead(rounds[i].after),before=lead(i?rounds[i-1].after:base);
+        if(after>0&&before<=0)return {i,label:before<0?'역전':'선두',graph:'ore',
+          text:['아군','적군'][s.winner]+' 코리움 '+(before<0?'역전':'선두')+' · '+fmt(after)+' 우세'};
+      }
+    }
+    const i=pivotal(log),hull=rounds[i].hit.some(Boolean);
+    return {i,label:hull?'최대 피격':'최대 변동',graph:hull?'hull':'ore',text:explain(rounds[i])};
+  }
   const make=(parent,name,cls,text)=>{
     const el=document.createElement(name);
     if(cls)el.className=cls;
@@ -2897,20 +3131,31 @@ globalThis.CoriumReview=(()=>{
     if(!log?.rounds.length||s.winner===null||pane.querySelector('#viewRounds'))return;
     const host=pane.querySelector('.reportSwitch');
     if(!host)return;
-    const btn=make(host,'button','viewRounds','전투 복기 ›');
+    const turning=turningPoint(s),peak=log.rounds[turning.i];
+    const btn=make(host,'button','viewRounds',tag(peak.round)+' 복기 ›');
     btn.type='button';btn.id='viewRounds';btn.setAttribute('aria-haspopup','dialog');
+    btn.title=turning.text;
+    btn.setAttribute('aria-label','전투 복기 · '+tag(peak.round)+' · '+btn.title);
     host.insertBefore(btn,host.querySelector('div'));
     btn.onclick=()=>open(s);
+    const note=pane.querySelector('.reportNote');
+    if(note){
+      const jump=make(note,'button','roundHighlight');
+      jump.type='button';jump.setAttribute('aria-haspopup','dialog');
+      make(jump,'b','',tag(peak.round));
+      make(jump,'span','',btn.title+' ›');
+      jump.onclick=btn.onclick;
+    }
   }
   function open(s){
     if(s!==state||s.winner===null||!s.fieldRecord?.rounds.length||document.querySelector('.roundReview'))return;
-    const log=s.fieldRecord,rounds=log.rounds,peak=pivotal(log),last=rounds.length-1;
+    const log=s.fieldRecord,rounds=log.rounds,turning=turningPoint(s),peak=turning.i,last=rounds.length-1;
     const panel=make(document.body,'dialog','roundReview');
     panel.setAttribute('aria-label','전투 복기');
     panel.innerHTML=`<header><b>전투 복기</b><span class="rrLocation"></span><span class="rrGoal"></span><button type="button" class="rrBack" aria-label="전투 복기 닫기">닫기 <span aria-hidden="true">×</span></button></header>
     <div class="rrMain"><section class="rrMap">
       <div class="rrGrid" role="group" aria-label="전장 배치"></div>
-      <div class="rrKey"><b>아군</b><b>적군</b>◆ 광산 · 이동은 선으로 표시</div>
+      <div class="rrKey"><b>아군</b><b>적군</b>◆ 광산 · 선은 시작·끝 요약</div>
     </section>
     <section class="rrData">
       <div class="rrHead"><b class="rrTitle" aria-live="polite"></b><button type="button" class="rrFocus"></button></div>
@@ -2923,6 +3168,18 @@ globalThis.CoriumReview=(()=>{
       <button type="button" data-step="1" aria-label="다음 라운드">›</button>
       <button type="button" class="rrCompare" aria-pressed="false">시작 배치</button></footer>`;
     const q=sel=>panel.querySelector(sel);
+    const replay=$('retryStage')||$('againAI');
+    const canRepeat=()=>s.winner===0&&!s.rival&&s.matchMode==='campaign'&&s.stageId&&
+      menu==='result'&&s.teams[0]===prefFaction&&accessStage(s.stageId)&&canLaunch();
+    if(replay||canRepeat()){
+      const retry=make(q('footer'),'button','rrRetry',s.rival?'다시 대전':'재도전');
+      retry.type='button';
+      retry.onclick=()=>{
+        if(s!==state||!panel.open)return;
+        if(replay?.isConnected&&!replay.disabled){panel.close();replay.click()}
+        else if(canRepeat()){panel.close();stage=s.stageId;launchCampaign()}
+      };
+    }
     const grid=q('.rrGrid'),range=q('input'),graph=q('.rrGraph svg'),focus=q('.rrFocus'),compare=q('.rrCompare');
     const prev=q('[data-step="-1"]'),next=q('[data-step="1"]');
     let pos=peak,opening=false,watching=null;
@@ -2930,8 +3187,8 @@ globalThis.CoriumReview=(()=>{
     range.max=String(rounds.length);
     const history=[log.base,...rounds.map(r=>r.after)];
     const chart=q('.rrGraph'),auto=q('.rrPlay');
-    let graphKey=rounds[peak].hit.some(Boolean)?'hull':'ore',timer=null;
-    focus.textContent=(graphKey==='hull'?'최대 피격 ':'최대 변동 ')+tag(rounds[peak].round);
+    let graphKey=turning.graph,timer=null;
+    focus.textContent=turning.label+' '+tag(rounds[peak].round);
     function graphSeries(key){
       graphKey=key;
       graph.replaceChildren();
@@ -3021,13 +3278,13 @@ globalThis.CoriumReview=(()=>{
       range.setAttribute('aria-valuetext',r.round+'라운드');
       prev.disabled=!pos;next.disabled=pos===last;
       q('.rrRound').textContent=tag(r.round)+' / '+rounds.length;
-      q('.rrTitle').textContent=opening?tag(r.round)+' · 명령 전 배치':explain(r);
+      q('.rrTitle').textContent=opening?tag(r.round)+' · 명령 전 배치':pos===peak?turning.text:explain(r);
       q('.rrGoal').textContent=show.goal||'';
       q('.rrGraph').style.setProperty('--time',100*(pos+(opening?0:1))/rounds.length+'%');
       focus.setAttribute('aria-pressed',String(pos===peak&&!opening));
       compare.textContent=opening?'종료 배치':'시작 배치';
       compare.setAttribute('aria-pressed',String(opening));
-      q('.rrKey').lastChild.textContent=opening?'◆ 광산 · 라운드 시작':'◆ 광산 · 라운드 종료';
+      q('.rrKey').lastChild.textContent=opening?'◆ 광산 · 시작 배치':'◆ 광산 · 선은 시작·끝 요약';
       const tbody=q('tbody');tbody.replaceChildren();
       function metric(name,values,key=false){
         const tr=make(tbody,'tr',key?'rrBold':'');
@@ -3060,5 +3317,5 @@ globalThis.CoriumReview=(()=>{
     panel.onclose=()=>{pause();document.removeEventListener('visibilitychange',pauseHidden);panel.remove();$('viewRounds')?.focus({preventScroll:true})};
     draw(pos);panel.showModal();q('.rrBack').focus({preventScroll:true});
   }
-  return Object.freeze({init,record,shot,pivotal,explain,bind});
+  return Object.freeze({init,record,shot,pivotal,turningPoint,explain,bind});
 })();

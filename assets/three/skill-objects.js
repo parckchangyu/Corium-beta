@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {finishField} from './field-finish.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-export {returnPath} from './field-finish.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {drawImpacts} from './impact-art.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {fitting} from './armament.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {stageArrivals} from './deployment.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-export {flight} from './deployment.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
-import {sculpture,surface} from './skill-sculptures.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {finishField} from './field-finish.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+export {returnPath} from './field-finish.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {drawImpacts} from './impact-art.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {fitting} from './armament.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {stageArrivals} from './deployment.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+export {flight} from './deployment.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {sculpture,surface} from './skill-sculptures.js?rev=00314e2bee2125aae422669a974747ac069b669a';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
@@ -108,6 +108,7 @@ export function createSkillObjects(T,group){
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);
       finishField(state,time,paint,actors,put);
+      globalThis.CoriumBattleArt?.props(state,time,paint,actors,put);
       if(!paint.reduced&&actors)for(const [unit,row] of actors){
         if(!row.g?.visible||unit.live===false||unit.hp<=0)continue;
         const info=row.g.userData.unitArt;

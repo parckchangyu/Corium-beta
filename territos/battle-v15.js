@@ -359,6 +359,7 @@ function movementRoutes(cp,allowFriendlyTransit=true){
 }
 // Keep the order list on the deployed elite. A confirmed target creates one slot.
 function recordCommand(cp,key){
+  globalThis.CoriumDisplayReport?.accepted(state,cp.side);
   const keys=cp.commands??=[];
   if(!keys.includes(key)){
     // Boarding is terminal: new field orders must execute before it.

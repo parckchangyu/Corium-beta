@@ -1,6 +1,7 @@
 // Elite dossier: actual field models, never a second character mesh.
 import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=00314e2bee2125aae422669a974747ac069b669a';
+import {finishActor} from '../../assets/three/field-light.js?rev=00314e2bee2125aae422669a974747ac069b669a';
 const root=new URL('../../assets/three/',import.meta.url);
 let current=null;
 const tau=2*Math.PI,initial=.32;
@@ -37,7 +38,7 @@ function miniaturePass(renderer){
  const display=new T.Mesh(quad,material);display.frustumCulled=false;scene.add(display);
  return {
   resize(w,h){
-   const ratio=miniatureStyle.ratio(renderer.getPixelRatio());
+   const ratio=Math.min(1.44,renderer.getPixelRatio());
    image.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
    renderer.domElement.dataset.miniatureWidth=image.width;
   },
@@ -73,6 +74,7 @@ export async function mount(host,id){
   if(row.outline)row.outline.visible=false;if(row.cargo)row.cargo.visible=false;
   if(row.external?.shadow)row.external.shadow.visible=false;
   row.g.scale.setScalar(1);art.animate(row,{id,promoted:host.dataset.promoted==='true',side:0,serial:0,carry:0,mode:'to'},{moving:false},0,true,true);
+  finishActor(row.g,({U:'union',B:'black_comet',A:'astra',M:'monarch'})[id[0]]);
   row.g.updateMatrixWorld(true);
   const b=new T.Box3().setFromObject(row.body,true),center=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3());
   if(!Number.isFinite(size.y)||size.y<=0)throw Error('Invalid model bounds');
@@ -81,7 +83,7 @@ export async function mount(host,id){
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));v.canvas.setAttribute('aria-label',id+' 3D 모델');v.canvas.tabIndex=0;
   v.pixel=miniaturePass(renderer);stage.appendChild(v.canvas);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,50);
-  const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLight(0xfff3dc,2.65),rim=new T.DirectionalLight(0x97b8ef,.65);
+  const hemi=new T.HemisphereLight(0xc7e8ff,0x6b6859,2.05),key=new T.DirectionalLight(0xffe6be,3.05),rim=new T.DirectionalLight(0xa4ccff,1.28);
   key.position.set(-6,12,8);rim.position.set(5,5,-8);scene.add(hemi,key,rim,row.g);
   const orbitTilt=Math.atan2(.65,2.9),widthEnvelope=Math.hypot(size.x,size.z);
   // Fit the complete rotating silhouette, not the widest square canvas.
