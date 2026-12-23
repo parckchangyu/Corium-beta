@@ -16,6 +16,9 @@ const CampaignRewards=(()=>{
   const key=(f,n)=>'s1/'+f+'/'+n;
   const eventKey=(n,id)=>'join-'+n+'-'+id.toLowerCase();
   const done=(d,f,n)=>!!d.rewardBook.first[key(f,n)];
+  // A regional clear is account-wide. Existing first-clear keys survive
+  // reinstallation and migration, and are read before the current receipt.
+  const hasRegion=d=>factions.some(f=>[5,10,15,20].some(n=>done(d,f,n)));
   const allowed=(d,f,n)=>valid(n)&&(missionNumber(n)===1||done(d,f,n-1));
   const next=(d,f,n)=>{
     if(!valid(n))return 1;
@@ -77,6 +80,15 @@ const CampaignRewards=(()=>{
     data.owned=Object.fromEntries(factions.map(f=>[f,[...new Set([...clean(data.owned?.[f],f),...starters[f]])]]));
     const old=data.rewardBook||{};
     const b=data.rewardBook={version,epoch:typeof old.epoch==='string'?old.epoch:'original',first:{},attempts:{},xp:xpValue(old.xp)};
+    // Only paid faction draws count. Keep earned but unspent choices through
+    // sync, account switches and chained draws in different browser tabs.
+    if(old.recruitment){
+      b.recruitment={};
+      for(const team of factions){
+        const row=old.recruitment[team],draws=xpValue(row?.draws);
+        if(draws)b.recruitment[team]={draws,used:Math.min(Math.floor(draws/10),xpValue(row.used))};
+      }
+    }
     if(old.version===version){
       for(const f of factions)for(let n=1;n<=SEASON_COUNT;n++){
         const k=key(f,n),status=old.first?.[k];
@@ -100,6 +112,7 @@ const CampaignRewards=(()=>{
         first:r.first===true,mode:r.mode==='arena'?'arena':'campaign',base:xpValue(r.base),extra:xpValue(r.extra),
         total:xpValue(r.total),xp:xpValue(r.xp),level:xpValue(r.level),prior:xpValue(r.prior),
         ...(policy.has(r.captain)?{captain:r.captain}:{}),
+        ...(r.first===true&&policy.has(r.regionCaptain)?{regionCaptain:r.regionCaptain}:{}),
         ...(r.fragmentsOnly===true?{fragmentsOnly:true}:{}),
         members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))});
     }
@@ -145,6 +158,12 @@ const CampaignRewards=(()=>{
     const captain=won&&d.owned[f].includes(a.captain)&&unitById(a.captain)?.faction===f?a.captain:null;
     if(captain)EliteGrowth.credit(d,captain,1);
     const first=!practice&&won&&!done(d,f,n),def=reward(n,f),members=[];
+    // This grant is independent of the per-win deployed-captain fragment.
+    // A reserve captain can receive the 10-fragment completion bonus only.
+    const leader=a.leader||captain;
+    const regionCaptain=first&&n%5===0&&!hasRegion(d)&&d.owned[f].includes(leader)&&
+      unitById(leader)?.faction===f?leader:null;
+    if(regionCaptain)EliteGrowth.credit(d,regionCaptain,10);
     const base=practice?(won?arena.gold:0):won?(first?def.first:def.repeat):0;
     const xp=!won&&a.round<4?0:practice?arena[a.result]:won?(first?def.xp:def.repeatXP):a.result==='draw'?15:10;
     const prior=level(b.xp).lv;
@@ -166,7 +185,7 @@ const CampaignRewards=(()=>{
       for(const v of records)if(!log.unlocked.includes(v))log.unlocked.push(v);
     }
     d.credits+=base+extra;
-    return record(b,a.id,{stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{})});
+    return record(b,a.id,{stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{}),...(regionCaptain?{regionCaptain}:{})});
   }
-  return {version,starters,policy,reward,eventKey,normalize,settle,readReceipt,done,allowed,next,level,bonus,arena,opponent:seasonOpponent};
+  return {version,starters,policy,reward,eventKey,normalize,settle,readReceipt,done,hasRegion,allowed,next,level,bonus,arena,opponent:seasonOpponent};
 })();

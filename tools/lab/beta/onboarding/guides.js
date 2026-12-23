@@ -52,12 +52,12 @@ globalThis.TrainingProfile=(()=>{
     if(active()||!activeProfile||!profileData)return;
     const {dialog}=panel('튜토리얼 선택',
       '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
-      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>건너뛰면 메뉴와 상황별 자동 안내도 꺼져요<br>훈련은 언제든 다시 시작할 수 있어요</p>'+
+      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>언제든 훈련 목록에서 다시 시작할 수 있어요</p><label class="guideOption"><input type="checkbox" data-skip-tips>훈련을 건너뛰어도 메뉴 안내 받기</label>'+
       '<footer><button data-guide-skip>건너뛰기</button><button data-guide-start autofocus>훈련 시작</button></footer>',()=>choose(false));
     async function choose(start){
       if(dialog.hasAttribute('aria-busy'))return;
       dialog.setAttribute('aria-busy','true');
-      const ok=await edit(book=>{book.guides=start;return true});
+      const ok=await edit(book=>{book.guides=start||dialog.querySelector('[data-skip-tips]').checked;return true});
       if(!dialog.open)return;
       if(!ok){
         dialog.removeAttribute('aria-busy');

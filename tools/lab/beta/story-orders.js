@@ -91,9 +91,32 @@ const StoryOrders=(()=>{
     // lane cannot protect this one just by being alive.
     if(state.round>=5&&crew.length>=5)plan.profile.escorts=2;
   }
+  // Both garrisons are visible. A patrol pacing the first tile in front
+  // of the AI berth still counts as a home guard. The player must actually
+  // stay docked. Observe three consecutive windows while losing on ore.
+  function breakout(){
+    if(state.rival||state.matchMode!=='campaign'||!state.campaignDifficulty)return false;
+    if(state.garrisonRound===state.round)return !!state.garrisonPush;
+    const player=state.captains.filter(u=>u.live&&u.side===0);
+    const ours=state.captains.filter(u=>u.live&&u.side===1);
+    const trailing=state.corium[1]<state.corium[0]&&player.length>0&&player.every(u=>inHomeBerth(u));
+    const atHome=ours.length>0&&ours.every(u=>inHomeBerth(u)||border(state.site[1]).some(p=>attackDistance(u,p)<=1));
+    const previous=state.garrisonRound===state.round-1?state.garrisonWait:0;
+    state.garrisonRound=state.round;
+    state.garrisonWait=trailing&&atHome?previous+1:0;
+    state.garrisonPush=trailing&&(!!state.garrisonPush||state.garrisonWait>=3);
+    return state.garrisonPush;
+  }
   function orders(plan){
     const {mission}=plan.profile;
     if(!mission)return plan;
+    if(breakout()){
+      plan.breakout=true;
+      state.pressureStart??=state.round;
+      // Give a sortie three rounds to close the gap. If the player remains
+      // ahead and docked, threaten the carrier from round 10 onward.
+      if(state.round>=state.pressureStart+3&&state.round>=10&&plan.mode!=='defend')plan.mode='raid';
+    }else state.pressureStart=null;
     if(mission===1){
       const home=state.mineSelection[1];
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
@@ -103,10 +126,11 @@ const StoryOrders=(()=>{
     if(mission<3){
       const raidAt=mission===1?10:7;
       if(mission===2)scoutConvoy(plan,raidAt);
-      // The introductory mission still gives credit for any deployment.
-      // In mission 2 isolated defenders can also leave the crossing open.
+      // A deployed starter prevents the automatic raid. A prolonged
+      // losing standoff can still trigger the conditional sortie above.
       const guarded=state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)));
-      if(state.round>=raidAt&&(plan.flank||!guarded)){
+      const standoff=mission===1&&plan.breakout&&plan.mode==='raid';
+      if(state.round>=raidAt&&(plan.flank||!guarded||standoff)){
         plan.mode='raid';
         // Allow a second paid sortie four rounds after raids unlock.
         if(state.round>=raidAt+4)plan.profile.escorts=2;

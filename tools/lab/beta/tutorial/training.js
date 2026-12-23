@@ -34,7 +34,7 @@ globalThis.Training=(()=>{
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
-      <header><h2>훈련</h2><strong>${completed.length} / ${ids.length}</strong>
+      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><strong>${completed.length} / ${ids.length}</strong>
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
@@ -55,6 +55,7 @@ globalThis.Training=(()=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
       if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
+      if(b.hasAttribute('data-convoy'))preview();
       if(b.dataset.lesson)start(b.dataset.lesson);
       if(b.hasAttribute('data-timed'))start('08C',true);
       if(b.hasAttribute('data-diploma'))collect(b);
@@ -104,10 +105,11 @@ globalThis.Training=(()=>{
   }
   function leave(){
     if(!session)return;
-    const {root,abort,previous}=session;
+    const {root,abort,previous,previousExit}=session;
     clearPointer();abort.abort();root.remove();unfocus();cleanField();
     $('fieldName').textContent=previous;delete app.dataset.training;session=null;
-    showMenu('training');FieldMusic.update();
+    if(previousExit)previousExit();else showMenu('training');
+    FieldMusic.update();
   }
   function record(id){
     const {cursor}=profile();
@@ -123,23 +125,27 @@ globalThis.Training=(()=>{
     selected=upcoming().slice(0,2);
     showMenu('training');
   }
-  function start(id,timed=false,restart=false){
-    if(!ids.includes(id)||active()||claiming||state?.winner===null)return;
-    selected=id.slice(0,2);
-    const {cursor,completed,checkpoints}=profile(),replay=completed.includes(id);
+  function preview(previousExit=()=>showMenu('training')){
+    return start('00',false,true,previousExit);
+  }
+  function start(id,timed=false,restart=false,previousExit=null){
+    const trial=id==='00'&&typeof previousExit==='function';
+    if(!trial&&!ids.includes(id)||active()||claiming||state?.winner===null)return false;
+    if(!trial)selected=id.slice(0,2);
+    const {cursor,completed,checkpoints}=trial?{}:profile(),replay=trial||completed.includes(id);
     if(id==='11'){
       mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
       TrainingMock.start();return;
     }
-    const h={start:field,spawn,goto:go,note,timed};
-    const factory=id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
+    const h={start:field,spawn,goto:go,note,timed,exit:leave};
+    const factory=trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
       (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
     const steps=factory(h)[id],root=document.createElement('section');
     root.id='training';root.setAttribute('aria-label','훈련 '+id);
-    root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　훈련 목록</button><button type="button" data-reset>다시 시작</button></div>
+    root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　${trial?'체험 종료':'훈련 목록'}</button><button type="button" data-reset>다시 시작</button></div>
       <div class="trainMarks"></div><div class="trainPointer" role="status" hidden></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
-    session={root,id,steps,replay,timed,abort,previous:$('fieldName').textContent,
+    session={root,id,steps,replay,timed,previousExit,abort,previous:$('fieldName').textContent,
       coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     document.body.append(root);app.dataset.training=id;
     for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
@@ -158,6 +164,7 @@ globalThis.Training=(()=>{
       requestAnimationFrame(run);
     };
     requestAnimationFrame(run);
+    return true;
   }
   function note(message){
     const el=session?.coach.querySelector('.trainNote');
@@ -243,7 +250,7 @@ globalThis.Training=(()=>{
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
-    if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
+    if(b.hasAttribute('data-reset')){if(s.previousExit)return go(0);leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null){
       s.tiles[b.dataset.tile].click();
       if(session===s&&s.current===item)check();
@@ -309,7 +316,7 @@ globalThis.Training=(()=>{
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     const at=Math.min(index+1,s.steps.length);
     s.coach.style.setProperty('--progress',100*at/s.steps.length+'%');
-    s.coach.innerHTML=`<small>${icon(emblems[Number(s.id.slice(0,2))-1])}훈련 ${s.id}<span>${at} / ${s.steps.length}</span></small>
+    s.coach.innerHTML=`<small>${s.previousExit?icon('mine')+'첫 작전 체험':icon(emblems[Number(s.id.slice(0,2))-1])+'훈련 '+s.id}<span>${at} / ${s.steps.length}</span></small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
@@ -363,5 +370,5 @@ globalThis.Training=(()=>{
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,preview,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

@@ -1,0 +1,69 @@
+#menuPanel .supplyBay .packs button.supplyDetails{
+  align-self:stretch;display:flex;align-items:center;justify-content:space-evenly;gap:2px;
+  height:clamp(27px,7.4dvh,46px);color:#c1d2d3;font-size:clamp(10px,1.29vw,17px);
+  font-weight:500;border:1px solid #92acba30;background:#06152480;white-space:nowrap
+}
+#menuPanel .supplyDetails b{color:var(--alloy)}
+#menuPanel .supplyBay .packs button.supplyDetails[data-ready],#menuPanel .reportProgress button[data-ready]{
+  color:var(--lime);border-color:var(--lime);background:#c3f87114
+}
+#menuPanel .supplyBay small{margin-bottom:.25em}
+.supplyCatalog{
+  box-sizing:border-box;width:min(92vw,1000px);height:92dvh;max-height:none;margin:auto;
+  background:#0b1d2a;color:#eef7f6;border:1px solid #587280;border-radius:9px;
+  padding:3dvh 2.6vw;box-shadow:0 15px 60px #0007;font-size:clamp(12px,1.6vw,19px);
+  overflow:hidden
+}
+.supplyCatalog[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:1dvh}
+.supplyCatalog::backdrop{background:#020b14da}
+html.portrait-locked .supplyCatalog,html.portrait-locked .supplyCatalog::backdrop{visibility:hidden}
+.supplyCatalog :is(header,footer){display:flex;align-items:center;gap:1.3vw}
+.supplyCatalog h2,.supplyCatalog p{margin:0}
+.supplyCatalog h2{color:var(--seal);font-size:1.4em}
+.supplyCatalog :is(header span,footer span){margin-right:auto}
+.supplyCatalog small{color:#b3c9d2;font-size:.9em}
+.supplyCatalog button,.reportProgress button{
+  border:1px solid #8da7b85c;background:#142e40;color:#edf3f5;cursor:pointer;
+  border-radius:5px;padding:.5em .8em;font-size:inherit;font-weight:700;min-height:32px;
+}
+.supplyCatalog :is(header,footer) button{white-space:nowrap}
+.supplyCatalog [data-close]{width:2.4em;padding:.25em}
+.supplyCatalog button.primary{color:#06202b;background:var(--lime,#d1f68e)}
+.supplyCatalog button:disabled{opacity:.45}
+.supplyRoster{
+  display:grid;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:minmax(5.1em,max-content);
+  grid-template-columns:repeat(auto-fill,minmax(min(25vw,185px),1fr));gap:.5em;padding:.4em 3px;
+  border-block:1px solid #9bbaca33;touch-action:pan-y
+}
+.supplyRoster button{display:flex;gap:.6em;align-items:center;padding:.5em;min-width:0;text-align:left;height:auto;min-height:5.1em;white-space:normal}
+.supplyRoster button[aria-pressed=true]{border-color:var(--seal);background:#254658}
+.supplyRoster img{flex:none;width:3em;height:3em;image-rendering:pixelated;object-fit:contain}
+.supplyRoster span{display:grid;gap:.2em;line-height:1.2;min-width:0;word-break:keep-all}
+.supplyRoster em{font-size:.9em;font-style:normal;color:#cadde2}
+.supplyRoster [data-missing] em{color:var(--lime,#d1f68e)}
+.reportProgress{display:flex;gap:5px;flex-wrap:wrap;margin:.35em 0}
+#menuPanel .reportProgress button{min-height:30px;font-size:clamp(11px,1.38vw,16px);padding:.35em .5em;white-space:normal}
+#menuPanel .crewTile.arrivalFocus{outline:2px solid var(--lime);outline-offset:-2px;background:#c3f87116}
+#menuPanel .eliteDossier .eliteGain{font-weight:800}
+#menuPanel .growthNext{color:var(--lime);font-size:clamp(11px,1.34vw,17px);line-height:1.35;margin:.45em 0}
+#supplyReveal .supplyReceipt button[hidden]{display:none}
+@media(max-height:330px){
+  #menuPanel .supplyBay .packs button.supplyDetails{height:23px}
+  #menuPanel .supplyBay button[data-pack]{height:28px}
+  #menuPanel .supplyBay .packs h3{margin:.12em 0}
+  .supplyCatalog{height:96dvh;padding:2dvh 2vw}
+}
+/* Each current campaign receipt contains a single local recruit. Preserve
+   the original grid for imported receipts with several members. */
+.reportReward .rewardMembers:has(>div:only-child){display:block;margin:.25em 0}
+.reportReward .rewardMembers>div:only-child{
+  display:flex;gap:.45em;align-items:center;padding:.24em .5em;text-align:left;
+  box-shadow:inset 2px 0 var(--lime)
+}
+.reportReward .rewardMembers>div:only-child img{width:2.4em;height:2.4em;image-rendering:pixelated}
+.reportReward .rewardMembers>div:only-child small{color:#c5d9df;margin-left:auto;white-space:nowrap}
+#menuPanel .reportProgress button{flex:1 1 0;min-width:0;height:auto;word-break:keep-all}
+@media(max-height:340px){
+  #menuPanel .reportReward{font-size:11px;line-height:1.2}
+  #menuPanel .reportProgress button{font-size:10px;padding:.3em}
+}

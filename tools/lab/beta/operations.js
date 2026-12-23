@@ -18,7 +18,8 @@ function launchCampaign(){
   if(!accessStage(stage)||!canLaunch())return;
   const previous=state,enemy=CampaignRewards.opponent(prefFaction,stage);
   arenaOpen=false;
-  start({mode:'campaign',teams:[prefFaction,enemy],enemyDeck:CampaignRewards.starters[enemy].slice()});
+  const mission=CampaignMissions.plan(stage,enemy);
+  start({mode:'campaign',teams:[prefFaction,enemy],enemyDeck:mission.deck,campaignMission:true});
   if(!state||state===previous)return;
   BattleCinema.begin('launch');$('fieldName').textContent=missionTitle(stage);
 }
@@ -74,6 +75,39 @@ function storyBrief(zone){
   const notes=SECTORS.map(s=>s.rule);
   return `<p class="storySmall regionBrief">${notes.map(rule=>`<span aria-hidden="true">${rule}</span>`).join('')}<span>${tips[zone.mechanic][m-2]}</span></p>`;
 }
+// The compact row preserves the region hint and opens the full briefing
+// without moving the stage grid or triggering a new game.
+function missionStrip(foe){
+  const intel=CampaignMissions.plan(stage,foe);
+  const rival=FactionRegistry.get(foe).n;
+  const sniper=intel.deck.some(id=>unitById(id).role==='저격');
+  return `<button type="button" class="missionStrip" id="missionBrief" aria-haspopup="dialog"
+    aria-label="작전 정보 · ${intel.title} · ${rival}${sniper?' · 적 저격병 편성':''} · 선택 목표 ${intel.short}">
+    <span class="missionGoal">${rival}</span>${sniper?'<span class="marksmanWarning">저격</span>':''}
+    <span class="missionSide">선택 · ${intel.short}</span><span class="briefOpen">상세 ›</span>
+  </button>`;
+}
+function openMissionBrief(){
+  const foe=CampaignRewards.opponent(prefFaction,stage);
+  const intel=CampaignMissions.plan(stage,foe);
+  const roster=intel.deck.map(unitById);
+  const rival=FactionRegistry.get(foe).n;
+  const dialog=document.createElement('dialog');
+  dialog.id='missionCard';
+  dialog.setAttribute('aria-labelledby','missionCardTitle');
+  dialog.innerHTML=`<header><div><small>${missionTitle(stage)}</small><h2 id="missionCardTitle">${intel.title}</h2></div>
+      <button type="button" aria-label="작전 정보 닫기" autofocus>닫기 ×</button></header>
+    <div class="missionRosterTitle"><b>적군 · ${rival}</b><span>캡틴 필살기 · ${CaptainOrders.specials[foe].name}</span></div>
+    <ol>${roster.map((u,i)=>`<li data-role="${u.role}"><img alt="" src="${PortraitArt.url(u.id)}">
+      <b>${u.name}</b><span>${i===0?'캡틴 · ':''}${u.role}</span></li>`).join('')}</ol>
+    <p class="missionAdvice">${intel.hint}.${missionNumber(stage)===1?' 계속 기지에 머물면 적이 10라운드부터 선체를 노릴 수 있습니다.':''}</p>
+    <dl><dt>승리 조건</dt><dd>코리움 ${CFG.goal.toLocaleString('ko-KR')} 확보 또는 적 캐리어 격침</dd>
+      <dt>선택 목표</dt><dd>${intel.goal}<small>승패와 보상에 영향 없이 이번 전투 결과에만 표시됩니다</small></dd></dl>`;
+  document.body.append(dialog);
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.showModal();
+}
 function stageScreen(){
   if(!accessStage(stage))stage=CampaignRewards.next(profileData,prefFaction,stage);
   const index=arenaOpen?selectedArenaRegion():Math.floor((stage-1)/5);
@@ -90,7 +124,7 @@ function stageScreen(){
       <div class="arenaPrize">${master?'승리 시 출격한 캡틴 조각 +1':'승리 +110 XP　◇32　·　무승부 +55 XP　·　패배 +35 XP'}</div>
       <p class="storySmall">${master?'마스터 모드에서는 전용 조각만 받습니다':'승리하면 출격한 캡틴의 전용 조각을 1개 받습니다<br>패배·무승부는 4라운드부터 지급합니다'}<br>중도 이탈 시 보상이 없습니다</p></div>`:
     `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
-      <p class="missionGoal">${FactionRegistry.get(foe).n}</p>
+      ${missionStrip(foe)}
       ${storyBrief(zone)}
       <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
         const done=completedStage(id),locked=!accessStage(id);
@@ -108,6 +142,7 @@ function stageScreen(){
       const n=Number(b.dataset.stage);if(!accessStage(n))return RewardUI.preview(n);
       stage=n;save();renderMenu();
     });
+    $('missionBrief').onclick=openMissionBrief;
     $('rewardPreview').onclick=()=>RewardUI.preview(stage);
     RewardUI.returnButton();
   }

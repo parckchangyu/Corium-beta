@@ -75,7 +75,8 @@
     labs.hidden=!(user&&profileData.master&&masterKey);
     if(labs.hidden)setLabs(false);
     accountLink.hidden=!user;
-    accountLink.textContent=user?user.name+(conflict?' !':retryAt?' ·':''):'계정';
+    accountLink.textContent=user?user.name+(conflict?' · 충돌':retryAt?' · 저장 대기':''):'계정';
+    if(user&&$('syncLabel'))$('syncLabel').textContent=saveStatus();
   }
   async function request(op,data={},token,keepalive=false){
     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',
@@ -226,12 +227,88 @@
     }
     await activate(data,!!draft||!a.revision);
   }
+  const backupKey=()=>NS+'backup:'+user.id;
+  const readyToMove=()=>cloudReady&&!conflict&&!closing&&!refreshing&&!changing&&currentAccount(user,auth.session);
+  function saveStatus(){
+    return conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':
+      retryAt===Infinity?'서버 저장 용량 초과 · 이 기기에만 저장됨':retryAt?'이 기기에 저장됨 · 서버 저장 대기 중':
+      syncing||profileWrites.has(activeProfile)?'저장 중…':'동기화 완료 · 저장 버전 '+user.revision;
+  }
+  function summary(data,other){
+    const count=Object.values(data.owned||{}).reduce((n,ids)=>n+ids.length,0);
+    const unlocked=Object.keys(data.rewardBook?.first||{}).length;
+    const ids=[...new Set([...Object.keys(data.growth||{}),...Object.keys(other?.growth||{})])];
+    const fmt=(d,id)=>[d?.growth?.[id]?.level||1,d?.growth?.[id]?.fragments||0];
+    const changed=ids.filter(id=>String(fmt(data,id))!==String(fmt(other,id)));
+    const sample=changed.slice(0,3).map(id=>{
+      const [lv,f]=fmt(data,id);return (unitById(id)?.name||id)+' Lv.'+lv+' · 조각 '+f;
+    });
+    return [teamName(data.faction)+' · 작전 '+data.stage+' · '+data.credits+' G',
+      '완료 '+unlocked+' · 보유 '+count+'명 · '+(data.rewardBook?.xp||0)+' XP',
+      ...sample,...(changed.length>3?['외 '+(changed.length-3)+'명']:[])].join('\n');
+  }
+  async function openTransfer(event){
+    event.preventDefault();
+    if(!readyToMove())return notice('동기화 상태를 확인하고 다시 시도하세요');
+    const name=activeProfile,owner=user;
+    try{
+      await waitForProfileWrites(name);
+      if(owner!==user||!readyToMove()||!dialog.open)return;
+      checkpoint();
+      const data=portable(profileDb[name].data);
+      sessionStorage.setItem(NS+'transfer',JSON.stringify({id:user.id,session:auth.session,revision:user.revision,data}));
+      location.assign(transfer.href);
+    }catch{notice('기록을 준비하지 못했어요 · 저장 공간을 확인해 주세요')}
+  }
+  async function restoreBackup(record,music){
+    if(!readyToMove()||!record||profileData.master)return toast('일반 모드에서 동기화 상태를 확인하세요');
+    const name=activeProfile,owner=user;
+    try{
+      await waitForProfileWrites(name);
+      if(syncing)await syncing.done;
+      if(user!==owner||!readyToMove())return;
+      if(!Array.isArray(record.deck)||!FactionRegistry.active().some(f=>f.id===record.faction)||
+        !Number.isSafeInteger(record.credits)||record.credits<0||!record.rewardBook||!record.owned)
+        throw Error('invalid');
+      const data=profileShape({...portable(record),master:false}),prev=portable(profileDb[name].data);
+      if(!confirm('이 기록을 적용할까요? 현재 기록은 이 기기에 백업돼요\n\n'+summary(data,prev)))return;
+      localStorage.setItem(backupKey(),JSON.stringify(prev));
+      changing=true;
+      if(!await replaceCurrentProfile(data))throw Error('storage');
+      sessionStorage.removeItem(SESSION_KEY);
+      if(['on','off'].includes(music))FieldMusic.setEnabled(music==='on');
+      dialog.close();showMenu('home');checkpoint();await sync();
+      toast(conflict?'동기화에서 사용할 기록을 선택하세요':retryAt?'이 기기에 복원됨 · 서버 저장 대기 중':'기록을 복원했어요');
+    }catch{toast('기록 형식과 저장 공간을 확인하세요')}
+    finally{changing=false}
+  }
+  async function checkImport(){
+    if(location.hash!=='#restore-profile')return false;
+    history.replaceState(null,'',location.pathname+location.search);
+    const key=NS+'pendingImport';
+    try{
+      const incoming=JSON.parse(sessionStorage.getItem(key));sessionStorage.removeItem(key);
+      if(!incoming||incoming.id!==user.id||incoming.session!==auth.session){
+        toast('현재 계정과 일치하는 백업을 선택하세요');return true;
+      }
+      await restoreBackup(incoming.data,incoming.music);
+    }catch{toast('백업 파일을 다시 선택하세요')}
+    return true;
+  }
   function resolveConflict(draft){
     conflict=true;cloudReady=false;header();
     panel('저장 기록 선택','<p>다른 기기에서도 저장했어요<br>계속 사용할 기록을 직접 선택하세요<br>선택하지 않은 기록은 이 기기에 백업됩니다</p><div class="row"><button id="keepCloud" class="primaryAction"></button><button id="keepDraft"></button></div>',true,true);
     for(const [id,label,record,other] of [['keepCloud','서버',user.progress,draft.data],['keepDraft','이 기기',draft.data,user.progress]]){
-      const button=$(id);button.textContent=label+' · 작전 '+record.stage+' / '+record.credits+' G';
-      button.onclick=()=>{localStorage.setItem(NS+'backup:'+user.id,JSON.stringify(other));localStorage.removeItem(saveKey());activate(record,id==='keepDraft')};
+      const button=$(id);button.classList.add('recoveryChoice');
+      button.textContent=label+' · 저장 버전 '+(id==='keepCloud'?user.revision:draft.rev)+'\n'+summary(record,other);
+      button.onclick=async()=>{
+        try{
+          localStorage.setItem(backupKey(),JSON.stringify(other));
+          if(id==='keepDraft')localStorage.setItem(saveKey(),JSON.stringify({data:record,rev:user.revision}));
+          else localStorage.removeItem(saveKey());
+          await activate(record,id==='keepDraft');
+        }catch{notice('백업할 공간이 부족해요 · 공간을 확보한 뒤 다시 선택하세요')}
+      };
     }
   }
   async function activate(data,dirty){
@@ -241,6 +318,7 @@
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
+    if(await checkImport())return;
     // Only an explicit signup offers training. Returning accounts, consent
     // renewals and initial zero-revision imports from ordinary login do not.
     const session=auth?.session;
@@ -249,7 +327,7 @@
         if(signupSession===session)signupSession=null;
         if(localStorage.getItem(PENDING_OFFER)===session)localStorage.removeItem(PENDING_OFFER);
       });
-    }
+    }else globalThis.CoriumRecovery?.offer(build,activeProfile);
   }
   function currentAccount(owner,session){
     return user===owner&&auth?.session===session&&activeProfile===':beta:'+owner.id&&stored()?.session===session;
@@ -332,9 +410,16 @@
     <progress max="${cost}" value="${amount}"></progress>
     <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
-    if(transfer)$('syncAccount').parentElement.append(transfer);
-    $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':
-      retryAt===Infinity?'서버 저장 용량 초과 · 이 기기에만 저장됨':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
+    const actions=$('syncAccount').parentElement;
+    if(transfer){transfer.href='./transfer.html?account=1';transfer.onclick=openTransfer;actions.append(transfer)}
+    if(localStorage.getItem(backupKey())){
+      const restore=link('이전 기록 복원',()=>{
+        try{restoreBackup(JSON.parse(localStorage.getItem(backupKey())))}
+        catch{notice('이 기기의 백업을 읽지 못했어요')}
+      },actions);
+      restore.id='restoreLastBackup';
+    }
+    $('syncLabel').textContent=saveStatus();
     $('syncAccount').onclick=syncAccount;
     $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
@@ -360,6 +445,7 @@
     const token=auth?.access;
     if(stored()?.session===auth?.session)localStorage.removeItem(AUTH);
     sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem('corium:beta:v2:transfer');sessionStorage.removeItem('corium:beta:v2:pendingImport');
     sessionStorage.setItem('corium:beta:logout','1');
     if(token)await Promise.race([request('logout',{},token,true).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1000))]);
     location.reload();
@@ -621,6 +707,22 @@
   // Sample match changes, never raw login data or queued commands. The
   // sequence number prevents retries from overwriting a final observation.
   let previous=null,lastReport=0,seq=0,previousRound=0,learning=false;
+  // The observation service only advances playing rows with a larger sequence.
+  // Reloading a resumable campaign must not commit a terminal leave result.
+  function beginReport(match){
+    seq=0;previousRound=0;lastReport=0;learning=user.learningAccepted===true;
+    try{
+      const prior=JSON.parse(localStorage.getItem(NS+'report-position:'+user.id));
+      if(prior?.id===match.attempt.id&&Number.isSafeInteger(prior.seq))seq=prior.seq;
+    }catch{}
+  }
+  window.addEventListener('corium-campaign-discard',event=>{
+    const match=event.detail;
+    if(user&&cloudReady&&!previous&&match?.attempt?.profile===activeProfile&&
+       currentAccount(user,auth.session)&&match.winner===null){
+      beginReport(match);publish(match,'left',true);
+    }
+  });
   function publish(match,status,final=false){
     const pair=fn=>[0,1].map(i=>Math.max(0,Math.floor(fn(i))));
     const item={id:match.attempt.id,account:user.id,build,stage:match.stageId,round:match.round,seq:++seq,
@@ -630,6 +732,11 @@
         crew:pair(i=>match.troops.filter(t=>t.hp>0&&t.side===i).length)},
       ...(learning&&match.aiSample?{sample:match.aiSample}:{})};
     lastReport=Date.now();previousRound=match.round;
+    try{
+      const key=NS+'report-position:'+user.id;
+      if(final)localStorage.removeItem(key);
+      else localStorage.setItem(key,JSON.stringify({id:match.attempt.id,seq}));
+    }catch{}
     const k=NS+'result:'+user.id+':'+item.id;
     if(final)localStorage.setItem(k,JSON.stringify(item));
     const sent=call('report',item,final).then(()=>{if(final)localStorage.removeItem(k)}).catch(()=>{});
@@ -660,8 +767,7 @@
     }
     if(!now)return;
     if(previous!==now){
-      previous=now;seq=0;previousRound=0;lastReport=0;
-      learning=user.learningAccepted===true;
+      previous=now;beginReport(now);
     }
     if(now.winner!==null){
       if(!now.betaReported){now.betaReported=true;publish(now,['win','loss','draw'][now.winner]||'left',true)}
@@ -678,7 +784,9 @@
   }
   window.addEventListener('pagehide',event=>{
     if(closing||!cloudReady)return;
-    checkpoint();track();if(!event.persisted&&previous&&previous.winner===null)publish(previous,'left',true);
+    checkpoint();track();
+    if(!event.persisted&&previous&&previous.winner===null&&!globalThis.CoriumRecovery?.pending(previous))
+      publish(previous,'left',true);
   });
   window.addEventListener('online',retryResults);
   setInterval(track,1000);setInterval(retryResults,60000);

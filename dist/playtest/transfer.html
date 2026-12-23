@@ -1,41 +1,76 @@
 <!doctype html>
 <html lang="ko">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><title>CORIUM BETA · 기기 진행 기록 이전</title>
-<style>body{max-width:32em;margin:8vh auto;padding:0 1.2em;background:#0c191b;color:#edf2eb;font:1rem/1.6 system-ui}button,input{font:inherit}button{padding:.6em 1em}a{color:#d3ef8e}p[role]{color:#f4d98a}</style>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0 auto;max-width:42rem;background:#081a25;color:#edf2eb;font:1rem/1.5 system-ui;padding:clamp(1em,6vh,3em) max(1.2em,env(safe-area-inset-left)) 1em}
+h1{font-size:1.5rem;margin:0}p{margin:.65em 0;color:#c1d7db}button,label,a{display:inline-block;border-radius:.35em;border:1px solid #527380;font:inherit;color:inherit;background:#153342;padding:.55em .9em;cursor:pointer}a{text-decoration:none}button{color:#09202a;background:#d5f995;font-weight:700}input{max-width:100%;width:15em}p[role]{color:#f4d98a}strong{color:#d5f995;letter-spacing:.12em;font-size:.78rem}section{display:flex;flex-wrap:wrap;gap:.5em;align-items:center}
+</style>
+<strong>CORIUM　/　BETA</strong>
 <h1>기기 진행 기록 이전</h1>
-<p>기존 BETA에서 편성·보유 엘리트·진행도·음향 설정을 저장하세요 새 BETA에서 같은 파일을 열면 이 기기에 적용됩니다</p>
-<button id="save">진행 기록 저장</button>
-<p><label>이 기기로 가져오기 <input id="load" type="file" accept=".json,application/json"></label></p>
-<p role="status" id="status"></p><a href="/game">게임 열기</a>
+<p id="about">편성·보유 엘리트·성장·작전 기록과 음향 설정을 저장하거나 이 기기로 가져올 수 있어요</p>
+<section><button id="save">진행 기록 저장</button>
+<label>가져오기 <input id="load" type="file" accept=".json,application/json"></label>
+<a id="back" href="/game">게임 열기</a></section>
+<p role="status" id="status"></p>
 <script>
 const fields=['faction','deck','stage','unlocked','credits','owned','presets','activePreset','sound','progressVersion','menuPrefs','journal','growth','rewardBook'];
 const message=text=>document.getElementById('status').textContent=text;
+const ns='corium:beta:v2:',accountPage=new URLSearchParams(location.search).has('account');
+const collect=data=>Object.fromEntries(fields.map(k=>[k,data[k]]));
+function source(){
+  const auth=JSON.parse(localStorage.getItem(ns+'auth')||'null');
+  if(accountPage||auth){
+    const snapshot=JSON.parse(sessionStorage.getItem(ns+'transfer')||'null');
+    if(!accountPage||!auth?.session||!snapshot?.id||auth.session!==snapshot.session||!snapshot.data)
+      throw Error('session');
+    return snapshot;
+  }
+  const profiles=JSON.parse(localStorage.getItem('corium_profiles_v15')||'{}');
+  const active=sessionStorage.getItem('corium_session_v15');
+  if(active?.startsWith(':beta:'))throw Error('session');
+  const data=(profiles[active]||profiles[':field-command'])?.data;
+  if(!data)throw Error('session');
+  return {data};
+}
+const sessionError='게임으로 돌아가 현재 계정에서 기록 이전을 다시 열어 주세요';
+try{
+  if(accountPage){
+    document.getElementById('back').href='./?portal=1';
+    const {data}=source();
+    document.getElementById('about').textContent='현재 계정 · 작전 '+data.stage+' · '+data.credits+' G · '+(data.rewardBook?.xp||0)+' XP\n이 계정으로 만든 백업만 가져올 수 있어요';
+    document.getElementById('about').style.whiteSpace='pre-line';
+  }
+}catch{message(sessionError)}
 document.getElementById('save').onclick=()=>{
   try {
-    const profiles=JSON.parse(localStorage.getItem('corium_profiles_v15')||'{}');
-    const active=sessionStorage.getItem('corium_session_v15');
-    const data=(profiles[active]||profiles[':field-command'])?.data;
-    if(!data)return message('이 브라우저에서 먼저 기존 BETA의 메인 화면을 한 번 열어 주세요');
-    const formation=Object.fromEntries(fields.map(k=>[k,data[k]]));
+    const {data,id,revision}=source(),formation=collect(data);
     const music=localStorage.getItem('corium_music_v17');
-    const file=new Blob([JSON.stringify({format:'corium-beta-1',formation,music})],{type:'application/json'});
+    const envelope=id?{format:'corium-beta-2',accountId:id,revision,savedAt:Date.now()}:{format:'corium-beta-1'};
+    const file=new Blob([JSON.stringify({...envelope,formation,music})],{type:'application/json'});
     const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download='CORIUM-BETA-save.json';
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-    message('새 BETA에서 저장한 파일을 선택하세요');
-  } catch {message('기기 저장소에서 진행 기록을 읽지 못했습니다')}
+    message('진행 기록 파일을 저장했어요');
+  } catch(e){message(e.message==='session'?sessionError:'기기 저장소에서 진행 기록을 읽지 못했어요')}
 };
 document.getElementById('load').onchange=async event=>{
   try {
     const file=event.target.files[0];if(!file)return;
     if(file.size>5*1024*1024)throw Error();
-    const {format,formation,music}=JSON.parse(await file.text());
-    if(format!=='corium-beta-1'||!formation||!Array.isArray(formation.deck)||typeof formation.faction!=='string')throw Error();
-    const clean=Object.fromEntries(fields.map(k=>[k,formation[k]]));
+    const {format,formation,music,accountId}=JSON.parse(await file.text());
+    if(!formation||!Array.isArray(formation.deck)||typeof formation.faction!=='string')throw Error();
+    const clean=collect(formation);
+    if(accountPage||localStorage.getItem(ns+'auth')){
+      const {session,id}=source();
+      if(format!=='corium-beta-2'||accountId!==id)return message('현재 계정에서 만든 백업 파일을 선택하세요');
+      sessionStorage.setItem(ns+'pendingImport',JSON.stringify({data:clean,music,id,session}));
+      location.assign('./?portal=1#restore-profile');return;
+    }
+    if(format!=='corium-beta-1')return message('계정 백업은 로그인 후 계정 메뉴에서 가져오세요');
     sessionStorage.setItem('corium_profiles_v15-import',JSON.stringify(clean));
-    const hash='#formation=file'+
-      (['on','off'].includes(music)?'&music='+music:'');
+    const hash='#formation=file'+(['on','off'].includes(music)?'&music='+music:'');
     location.assign('/game'+hash);
-  } catch {message('CORIUM BETA에서 저장한 진행 기록 파일을 선택해 주세요')}
+  } catch(e){message(e.message==='session'?sessionError:'CORIUM BETA에서 저장한 진행 기록 파일을 선택해 주세요')}
+  finally{event.target.value=''}
 };
 </script></html>

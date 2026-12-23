@@ -1,0 +1,9 @@
+.coriumPanel .recoveryChoice{white-space:pre-line;flex:1 1 12rem;height:auto;min-height:54px;line-height:1.45;text-align:left;padding:.7em;overflow-wrap:anywhere}
+.coriumPanel #syncLabel{color:#ace8dc}
+dialog.fieldRecovery{box-sizing:border-box;color:#f0f7fb;background:#0c202d;border:1px solid #456376;border-top:3px solid #98dacc;padding:clamp(15px,4vh,26px);width:min(405px,90vw);max-height:90dvh;font:500 clamp(13px,3.4vh,16px)/1.5 Pretendard,system-ui,sans-serif;box-shadow:0 10px 50px #0008}
+dialog.fieldRecovery::backdrop{background:#04111dd9}
+.fieldRecovery h2{font-size:1.33em;font-weight:800;line-height:1.3;margin:0}
+.fieldRecovery p{white-space:pre-line;color:#c4d7e4;margin:8px 0 16px}
+.fieldRecovery footer{display:flex;flex-wrap:wrap;gap:8px}
+.fieldRecovery button{min-height:42px;width:auto;flex:1 0 auto;padding:.5em .8em;background:#173042;border:1px solid #446074;color:white;border-radius:4px;cursor:pointer;font:inherit;font-weight:700}
+.fieldRecovery button:first-child{background:#d6f88c;border-color:#d6f88c;color:#0b1c27}

@@ -474,7 +474,7 @@ with sync_playwright() as pw:
         stageScreen();
         const button=n=>document.querySelector('[data-stage="'+n+'"]');
         return button(1).textContent.trim()==='1'&&!button(1).querySelector('svg')&&
-          button(1).className===button(2).className&&button(3).classList.contains('lockedMission');
+          button(1).classList.contains('clearedMission')&&!button(2).classList.contains('clearedMission')&&button(3).classList.contains('lockedMission');
       }finally{delete first[key];stageScreen()}
     }""")
     assert not p.locator('#regionReward').count()

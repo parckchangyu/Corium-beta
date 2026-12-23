@@ -1482,8 +1482,86 @@ globalThis.CoriumThree=(()=>{
         }
       }
     }
+    if(!e.preview&&!showcase)regionalDetails(i,e,current,time,paint);
     i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
+  }
+  // Regional details spend only the effect slots left after combat and never
+  // enter the pick list. All offsets are in board space, including at 90° yaw.
+  function regionalDetails(i,e,current,time,paint){
+    const env=current.environment;
+    if(!env||!paint.particles||e.reduced||i.used>=200)return;
+    const limit=Math.min(220,i.used+(paint.low?6:15)),p=paint.point;
+    if(env.kind==='none'){
+      for(const u of current.troops||[]){
+        if(i.used+2>limit)break;
+        if(!u.carry||u.hp<=0||u.mode!=='back')continue;
+        const actor=i.actorsByUnit.get(u)?.g;
+        if(!actor?.visible)continue;
+        const a=actor.position.clone();a.y+=.024;
+        const flicker=.5+.5*Math.sin(time*5+(u.serial||0));
+        pulse(i,a,0xc08aff,.16+flicker*.04,.21+.19*flicker);
+        const b=a.clone();b.x+=.075;b.z-=.025;b.y+=.045;
+        spark(i,b,0xe6baff,.045,.6);
+      }
+    }else if(env.kind==='rockfall'){
+      for(const c of env.cues||[]){
+        const t=(time-c.at)/.8;
+        if(c.type!=='fall'||t<0||t>=1)continue;
+        for(let n=0;n<7&&i.used<limit;n++){
+          const angle=n*2.4+c.x+c.y,r=.35+t*(.25+.035*n);
+          const h=.035+.23*4*t*(1-t);
+          spark(i,p(c.x+Math.cos(angle)*r,c.y+Math.sin(angle)*r,h),n%2?0xe4ab7d:0xe67e51,.052-.025*t,.84*(1-t));
+        }
+      }
+    }else if(env.kind==='vein'&&env.current!=null&&env.next!=null){
+      const a=current.mines[env.current],b=current.mines[env.next];
+      if(!a||!b)return;
+      const count=paint.low?3:6;
+      for(let n=0;n<count&&i.used<limit;n++){
+        const t=(time*.32+n/count)%1;
+        const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t+.08*Math.sin(13*t);
+        spark(i,p(x,y,.07),n%2?0xb0f3d9:0xdfbaff,.044,.75*Math.sin(t*Math.PI));
+      }
+    }else if(env.kind==='pulse'&&env.warning){
+      const {x,y,size}=env.warning,late=current.phase==='action'?clamp(1-current.left/2):0;
+      const strength=.22+.1*Math.sin(time*4)+late*.55;
+      const span=size-.22;
+      for(let n=0;n<4&&i.used+3<=limit;n++){
+        const dx=n%2?-1:1,dy=n<2?1:-1;
+        const corner=p(x+(size-1)/2-dx*span/2,y+(size-1)/2-dy*span/2,.065);
+        let from=corner;
+        for(const [a,b] of [[.16,.05],[.2,.18],[.39,.26]]){
+          const to=corner.clone();to.x+=dx*a;to.z+=dy*b;
+          beam(i,from,to,0xff8c4e,.024,strength);from=to;
+        }
+      }
+    }
+  }
+  function sightHints(g,e,scene){
+    if(scene.phase!=='command'||typeof selection==='undefined'||!selection?.live||
+       selection.side!==0||selection.mode!=='attack'||typeof attackOrigin!=='function')return;
+    const u=selection,origin=attackOrigin(u),range=FieldAbilities.stat(u,'rng');
+    if(range<2||inOrderBerth(u,origin))return;
+    const seen=new Set(),bypass=u.role==='저격',k=Math.max(3,Math.min(7,e.scale*5));
+    g.save();g.lineWidth=2;g.lineJoin='round';
+    for(const target of scene.captains){
+      if(!target.live||target.side===u.side||!basicAttackInRange(origin,target,range))continue;
+      const contact={};
+      if(lineOfSight(origin,target,false,contact,u,target)||!Number.isFinite(contact.x))continue;
+      const key=contact.x+','+contact.y;
+      if(seen.has(key))continue;
+      seen.add(key);
+      const p=e.point(contact.x,contact.y);
+      // A broken cross marks cover. The marksman's bent arrow clears it.
+      const lines=bypass?[[[-1,.6],[0,-.7],[1,.6]],[[.15,.6],[1,.6],[1,-.3]]]:
+        [[[-.8,-.8],[.8,.8]],[[-.8,.8],[.8,-.8]]];
+      g.beginPath();
+      for(const line of lines)line.forEach(([dx,dy],j)=>g[j?'lineTo':'moveTo'](p.x+k*dx,p.y+k*dy));
+      g.lineWidth=4;g.strokeStyle='#081920';g.stroke();
+      g.lineWidth=2;g.strokeStyle=bypass?'#c9ff96':'#ffbc87';g.stroke();
+    }
+    g.restore();
   }
   const GRID_TONES=Object.freeze({
     showcase:{inner:.08,outer:.18},
@@ -2076,6 +2154,7 @@ globalThis.CoriumThree=(()=>{
       updatePlanGhosts(i,e,current,time,showcase);
       buildUnitHud(i,e,current,time,showcase);
       const drawStart=performance.now();actorPixelPass(i,w,h);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
+      if(!e.preview&&!showcase)sightHints(g,e,current);
       return g;
     }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
   }

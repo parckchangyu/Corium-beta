@@ -4,6 +4,21 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const mode=process.argv[2];
 if(!['small','large','check'].includes(mode))throw Error('Use npm run build:bump -- small or large');
+// The Three.js BETA is versioned independently of the archived Pixi input.
+if(process.argv.includes('--three')){
+  const files=['tools/build-three-pages.mjs','tools/lab/check-three-beta.py','.github/workflows/pages-player.yml'];
+  const current=read(files[0]).match(/base:baseline,version:'(\d+\.\d{3})'/)?.[1];
+  if(!current)throw Error('Missing BETA revision');
+  const label=(Number(current)+({small:1,large:10,check:0})[mode]/1000).toFixed(3);
+  const edits=files.map(file=>{
+    const src=read(file);
+    if(!src.includes(current))throw Error('Missing BETA marker '+file);
+    return [file,src.replaceAll(current,label)];
+  });
+  if(mode!=='check')for(const [file,content] of edits)writeFileSync(new URL('../'+file,import.meta.url),content);
+  console.log('CORIUM Three.js BETA v'+label);
+  process.exit(0);
+}
 const pkg=JSON.parse(read('package.json'));
 const [major,minor,patch]=pkg.version.split('.').map(Number);
 if(!Number.isInteger(major)||!Number.isInteger(minor)||minor>999||patch!==0)throw Error('Expected major.minor.0');

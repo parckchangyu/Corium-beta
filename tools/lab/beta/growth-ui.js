@@ -12,6 +12,12 @@
       return '<div><dt>'+label+'</dt><dd>'+base+bonus+'</dd></div>';
     }).join('');
   }
+  function growthPreview(u,g){
+    if(!g.ready)return '';
+    const a=EliteGrowth.stats(u,g),b=EliteGrowth.stats(u,{...g,level:g.level+1});
+    return 'Lv.'+(g.level+1)+'  체력 +'+(b.hp-a.hp)+' · 공격 +'+(b.atk-a.atk)+
+      ' · 방어 +'+Number(((b.defense-a.defense)*100).toFixed(2))+'%p';
+  }
   function growthButton(u,g){
     if(!owned(u))return '';
     if(g.ready)return '<button type="button" id="levelUp" aria-label="레벨 올리기 · 조각 '+g.cost+'개 사용">UP</button>';
@@ -20,6 +26,11 @@
   }
   function bindGrowth(u,g,info){
     const up=$('levelUp'),name=activeProfile,epoch=profileData.rewardBook.epoch;
+    if(g.ready&&!pane.querySelector('.growthNext')){
+      const preview=document.createElement('p');
+      preview.className='growthNext';preview.textContent=growthPreview(u,g);
+      pane.querySelector('.eliteQuickStats').after(preview);
+    }
     let pending=false;
     async function apply(action){
       if(pending||name!==activeProfile||!info.isConnected)return;
@@ -41,6 +52,10 @@
         up.remove();lv.insertAdjacentHTML('afterend',growthButton(u,next));
         pane.querySelector('.eliteQuickStats').innerHTML=growthStats(u,next);
         pane.querySelector('.eliteDossierProgress b').textContent=fragmentText(next);
+        const preview=pane.querySelector('.growthNext');
+        if(preview){preview.textContent=growthPreview(u,next);preview.hidden=!next.ready}
+        $('sheetToken').innerHTML=tokenFront(EliteGrowth.stats(u,next));
+        toast(u.name+' · '+growthPreview(u,g));
         pane.querySelector('.fragmentTrack i').style.width=fragmentWidth(next)+'%';
         bindGrowth(u,next,info);
         $('levelUp')?.focus({preventScroll:true});

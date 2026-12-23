@@ -49,7 +49,7 @@ globalThis.SupplyReveal=(()=>{
     if(current)return current;
     if(![1,10].includes(items?.length))return Promise.resolve();
     const many=items.length===10,reduced=Feedback.reduced();
-    const title=Supply.title(id);
+    const title=items[0].chosen?'선택 영입':Supply.title(id);
     const dialog=document.createElement('dialog');
     dialog.id='supplyReveal';
     dialog.setAttribute('aria-labelledby','supplyTitle');
@@ -58,7 +58,7 @@ globalThis.SupplyReveal=(()=>{
     dialog.innerHTML=`<section class="supplyReceipt">
       <header><span></span><h2 id="supplyTitle">${title}</h2><span class="supplyCount"></span></header>
       <div class="supplyStage" aria-live="polite" aria-atomic="true"></div>
-      <footer><button type="button" data-skip>건너뛰기</button><button type="button" data-next hidden>다음</button></footer>
+      <footer><button type="button" data-skip>건너뛰기</button><button type="button" data-arrival hidden></button><button type="button" data-next hidden>다음</button></footer>
     </section>`;
     const receipt=dialog.querySelector('section'),panel=dialog.querySelector('.supplyStage');
     const next=dialog.querySelector('[data-next]'),skip=dialog.querySelector('[data-skip]');
@@ -84,7 +84,7 @@ globalThis.SupplyReveal=(()=>{
       }
     });
     inspection.observe(inspector,{attributes:true,attributeFilter:['aria-hidden']});
-    function finish(){
+    function finish(guide=true){
       cancelAnimationFrame(frame);silence();
       inspection.disconnect();
       document.removeEventListener('visibilitychange',pause);
@@ -93,7 +93,7 @@ globalThis.SupplyReveal=(()=>{
       home.insertBefore(inspector,anchor?.parentNode===home?anchor:null);
       dialog.onclose=null;
       dialog.close();dialog.remove();current=null;resolve();
-      globalThis.TrainingProfile?.duplicate?.(items);
+      if(guide)globalThis.TrainingProfile?.duplicate?.(items);
     }
     function present(summary){
       cancelAnimationFrame(frame);
@@ -106,6 +106,17 @@ globalThis.SupplyReveal=(()=>{
         panel.querySelector('canvas').remove();
       }else{
         panel.innerHTML=summary?items.map(tile).join(''):tile(items[index],0);
+      }
+      const arrival=receipt.querySelector('[data-arrival]');
+      const item=!summary&&items[index];
+      arrival.hidden=!item||item.practice||typeof ExpeditionProgress==='undefined';
+      if(!arrival.hidden){
+        arrival.textContent=item.duplicate?'성장 보기':'편성하기';
+        arrival.onclick=()=>{
+          finish(false);
+          if(item.duplicate)Expedition.openElite(item.id,()=>showMenu('shop'));
+          else ExpeditionProgress.formation(item.id);
+        };
       }
       next.hidden=false;skip.hidden=summary||!many;
       const last=index===items.length-1;
