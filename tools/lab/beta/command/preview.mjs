@@ -30,16 +30,18 @@ export function expandDemo(source,one){
       }`;
   const receipt=`    if(metric?.casts){
       if(t==='crossfire')notes.push(ally.name+' 조준 · 표식 연계');
-      if(t==='rescue'&&ally.y===4&&!ally.activeEffects.bind)notes.push('속박 해제 · 1칸 구조 · 보호막 부여');
-      if(t==='heist'&&actor.x===1)notes.push('화물 탈취 · 1칸 후퇴');
+      if(t==='rescue'&&ally.y===4&&!ally.activeEffects.bind)return metric.absorbed?'보호막 흡수 '+number(metric.absorbed):'속박 해제 · 1칸 구조 · 보호막';
+      if(t==='heist'&&actor.x===1)return '코리움 +'+number(state.plundered[0])+' · 1칸 후퇴';
       if(t==='strip')notes.push('보호막 탈취 '+number(actor.activeEffects?.shield?.strength||0));
-      if(t==='bloom'&&!ally.activeEffects.bind&&!ally.activeEffects.mark)notes.push('속박 · 표식 해제');
-      if(t==='sap')notes.push('총 회복 '+number(metric.healing));
+      if(t==='bloom'&&!ally.activeEffects.bind&&!ally.activeEffects.mark)return '속박·표식 해제 · 회복 '+number(metric.healing);
+      if(t==='sap')return '총 회복 '+number(metric.healing);
       if(t==='relay')notes.push(ally.name+' 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'));
       if(t==='cleave'&&state.royalMarks.some(m=>m.round===state.round+1))notes.push('다음 라운드 기동 기록');
     }`;
   source=one(source,"const activeTypes=new Set('standard","const activeTypes=new Set('crossfire rescue heist strip bloom sap relay cleave standard");
   source=one(source,"      if(t==='standard'){",setup+"\n      if(t==='standard'){");
+  source=one(source,"if(metric?.moves)notes.push('위치 이동 '+metric.moves+'기');",
+    "if(metric?.moves&&!['evade','backstep'].includes(t))notes.push(t==='swap'?'위치 교환':'이동 '+metric.moves+'기');");
   return one(source,"    const knight=t==='standard'",receipt+"\n    const knight=t==='standard'");
 }
 export function expandCatalog(source,one){

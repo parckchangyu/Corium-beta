@@ -4,6 +4,9 @@ import {orders} from './skills.mjs';
 import {expandActives} from './engine.mjs';
 import {expandDemo,expandCatalog} from './preview.mjs';
 import * as control from './control.mjs';
+import {captions,pages,bookCSS} from './book.mjs';
+import * as escort from './escort.mjs';
+import {engine as intent} from './intent.mjs';
 import * as movement from './movement.mjs';
 import {choreography,skillArt,feedback,objects,renderer,sound} from './visuals.mjs';
 import {battleRules,abilityRules} from './opening.mjs';
@@ -35,27 +38,32 @@ function season(s,one){
 export async function installCommand(patch,one){
   let live,artHash;
   const adapt=(kind,s)=>movement[kind](control[kind](s,one),one);
-  const rules=s=>feedback(adapt('engine',expandActives(s,one)),one);
+  const rules=s=>{
+    const active=adapt('engine',expandActives(s,one));
+    const tactics=intent(feedback(active,one),one);
+    return captions(escort.engine(tactics,one),one);
+  };
   const abilities=s=>one(adapt('abilities',abilityRules(s,one)),
     "['dash','evade','swap','breakthrough'].includes(s.effect)",
     "['dash','evade','swap','breakthrough','heist'].includes(s.effect)");
-  const battle=s=>adapt('battle',battleRules(s,one));
+  const battle=s=>escort.battle(adapt('battle',battleRules(s,one)),one);
   await patch('territos/captains.js',s=>(live=season(s,one)).output);
   await patch('territos/factions/actives.js',rules);
   await patch('territos/factions/abilities.js',abilities);
   await patch('territos/battle-v15.js',s=>one(aimInput(battle(s),one),
     "rejectAction('유효한 스킬 대상을 선택하세요')",
     `rejectAction(({
-      crossfire:'다른 아군도 공격할 수 있는 적을 고르세요',
-      rescue:target&&RolePassives.suppressed(target)?'제압된 아군은 당길 수 없습니다':'2~3칸 거리의 아군과 당겨올 빈칸이 필요합니다',
-      heist:'등 뒤를 비우고 적 엘리트나 짐을 실은 운반병을 고르세요',
-      flash:'세 칸 안에서 시야가 닿는 칸을 고르세요',
-      fuse:'폭탄이 붙지 않은 적 엘리트를 고르세요',
-      snare:'세 칸 안의 빈칸에 설치하세요',
-      backstep:'속박·제압 중에는 이동할 수 없습니다 · 직선 두 칸 안의 빈칸을 고르세요',
-      bloom:'다치거나 속박·표식에 걸린 아군을 고르세요',
-      relay:'최대 속도를 계승하지 않은 다른 아군 기사를 고르세요',
-      strip:'바로 옆의 적을 고르세요',cleave:'바로 옆의 적을 고르세요'
+      crossfire:'아군과 사거리가 겹친 적 선택',
+      rescue:target&&RolePassives.suppressed(target)?'제압 중 구조 불가':'2~3칸 거리 아군 · 당겨올 칸 필요',
+      heist:'뒤 한 칸 확보 · 적 엘리트나 화물 선택',
+      flash:'시야 안 3칸 이내',
+      fuse:'폭탄 없는 적 엘리트 선택',
+      snare:'3칸 내 빈칸 선택',
+      backstep:'속박·제압 해제 후 직선 2칸 내 빈칸 선택',
+      bloom:'부상·속박·표식 아군 선택',
+      relay:'최대 계승 전인 다른 기사 선택',
+      oath:'2칸 내 다른 아군 선택 · 강한 보호막 중첩 불가',
+      strip:'인접한 적 선택',cleave:'인접한 적 선택'
     })[s.effect]||'유효한 스킬 대상을 선택하세요')`));
   // installPortal emits the study worker before the player-only adapters.
   // Apply only the rules and the roster to that frozen source, never the DOM.
@@ -76,8 +84,8 @@ export async function installCommand(patch,one){
     balanceRevision:live.balance,unitArtHash:artHash},null,2)+'\n');
   if(process.env.GITHUB_SHA)await patch('beta-build.json',s=>JSON.stringify({...JSON.parse(s),balance:live.balance})+'\n');
   await patch('territos/v17/skill-catalog.js',s=>adapt('catalog',expandCatalog(s,one)));
-  await patch('territos/v17/skill-demo.js',s=>playback(adapt('demo',expandDemo(s,one)),one));
-  await patch('territos/v17/skill-book.js',s=>buttons(s,one));
+  await patch('territos/v17/skill-demo.js',s=>escort.demo(playback(adapt('demo',expandDemo(s,one)),one),one));
+  await patch('territos/v17/skill-book.js',s=>pages(buttons(s,one),one));
   await patch('territos/v17/shell.js',s=>{
     const paths=Object.fromEntries(orders.map(({id,path})=>['skill-'+id,'<path d="'+path+'"/>']));
     return one(s,'Object.assign(symbols,{"skill-sight"', 'Object.assign(symbols,'+JSON.stringify(paths)+');\nObject.assign(symbols,{"skill-sight"');
@@ -89,9 +97,9 @@ export async function installCommand(patch,one){
   }
   await patch('territos/v16/world.js',s=>aimWorld(s,one));
   await patch('territos/v17/tactics.js',s=>aimHUD(handUI(s,one),one));
-  await patch('beta-portal.css',s=>s+'\n'+handCss+transportCSS);
+  await patch('beta-portal.css',s=>s+'\n'+handCss+transportCSS+bookCSS);
   await patch('territos/v17/expedition.js',s=>{
-    s=one(s,"        ['손패 교체',","        ['한 장 무료 교환','캠페인과 AI 대전 첫 커맨드에서 출격이나 유료 교체 전에 한 번만 쓸 수 있습니다. 반납한 토큰은 대기열 맨 뒤로 갑니다'],\n        ['손패 교체',");
-    return one(s,"        ['캡틴 지정','스쿼드의 첫 번째","        ['지휘 효과','캠페인과 AI 대전에서 캡틴이 처음 출격한 라운드와 다음 라운드에 다른 아군 엘리트를 강화합니다. 병과에 따라 달라지며 재출격으로 갱신되지 않습니다'],\n        ['캡틴 지정','스쿼드의 첫 번째");
+    s=one(s,"        ['손패 교체',","        ['한 장 무료 교환','캠페인·AI 대전 첫 커맨드에서 출격·유료 교체 전 1회. 반납한 토큰은 맨 뒤로 이동'],\n        ['손패 교체',");
+    return one(s,"        ['캡틴 지정','스쿼드의 첫 번째","        ['지휘 효과','캠페인·AI 대전에서 캡틴 첫 출격부터 2라운드간 다른 아군 엘리트 강화. 병과별 효과 적용 · 재출격 시 갱신 불가'],\n        ['캡틴 지정','스쿼드의 첫 번째");
   });
 }

@@ -27,12 +27,19 @@ def check(page, ids, width, capture):
     before = read(profile)
     read("()=>showMenu('skills')")
     tap('.bookTabs [data-kind="active"]')
-    assert read("()=>SkillCatalog.entries().filter(e=>e.kind==='active').length") == 35
+    assert read("""()=>{
+        const rows=SkillCatalog.entries().filter(e=>e.kind==='active');
+        return rows.length===35 && rows.every(s=>s.brief?.length>0 && s.brief.length<=32)
+            && rows.find(s=>s.id==='SM01').name==='왕실 호위'
+    }""")
     for sid in ids:
         page.locator('#skillSearch').fill(sid)
         tap(f'[data-skill-key="active/{sid}"]')
         page.wait_for_function("()=>document.querySelector('#skillFrame')?.dataset.phase==='playing'")
         assert page.locator('.bookHolders button').count() == 2
+        assert page.locator('.actionLine').inner_text().strip()
+        assert not page.locator('.actionMore').evaluate('el=>el.open')
+        assert page.locator('.bookDetail dl').evaluate('dl=>dl.scrollWidth<=dl.clientWidth+1')
         frame = page.locator('#skillFrame').element_handle().content_frame()
         tap('[data-cast="rate"]')
         tap('[data-cast="replay"]')
@@ -48,6 +55,12 @@ def check(page, ids, width, capture):
         print(sid, page.locator('#demoRead').inner_text(), flush=True)
         tap('[data-cast="pause"]')
         frame.wait_for_function("value=>state.elapsed!==value", arg=timer)
+        if sid == 'SM01':
+            frame.wait_for_function("()=>state.skillMetrics.SM01?.ripostes===1")
+            assert frame.evaluate("()=>state.skillMetrics.SM01.damage>0")
+            tap('.actionMore summary')
+            assert '반격' in page.locator('.actionMore').inner_text()
+            tap('.actionMore summary')
         tap('#bookBack')
     assert read(profile) == before
     read("()=>showMenu('home')")
@@ -78,7 +91,7 @@ if __name__ == '__main__':
     cli.add_argument('build', type=Path)
     cli.add_argument('--shots', type=Path)
     cli.add_argument('--size', default='568x320')
-    cli.add_argument('--ids', nargs='+', default='FU04 FB03 FU05 FB05 FA05 FM05 FU03 FB04 FA03 FA04 FM03 FM04'.split())
+    cli.add_argument('--ids', nargs='+', default='SM01 SA02 FU04 FB03 FU05 FB05 FA05 FM05 FU03 FB04 FA03 FA04 FM03 FM04'.split())
     options = cli.parse_args()
     if options.shots:
         options.shots.mkdir(parents=True, exist_ok=True)

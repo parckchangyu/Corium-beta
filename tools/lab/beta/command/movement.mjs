@@ -129,7 +129,7 @@ ${start}`);
     'const area=skill&&skill.radius&&attackDistance(actor.demoDeparture||target,p)<=skill.radius;');
   const outcome="    const knight=t==='standard'?ally:actor;";
   return one(s,outcome,`    if(t==='snare'&&metric?.casts)notes.push(SeasonActives.current(enemy,'bind')?'가시 덫 발동 · 속박 ${rootSeconds}초':'가시 덫 설치');
-    if(t==='backstep'&&metric?.casts)notes.push(Succession.speed(ally)?'출발 칸 계승':'출발 칸에 기동 기록');
+    if(t==='backstep'&&metric?.casts)return Succession.speed(ally)?'계승 · 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'):'출발 칸 각인 · 피해 '+number(metric.damage);
     const knight=t==='standard'||t==='backstep'?ally:actor;`);
 }
 

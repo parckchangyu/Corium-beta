@@ -1,3 +1,5 @@
+import {polishDock} from './dock.mjs';
+
 // Draw during targeting only. The engine supplies the destination used on release.
 // Pointer motion never writes to a command, changes the selection or spends a cooldown.
 function drawSkillAim(g,e,skill,unit,origin,planning,aim,tiles){
@@ -56,7 +58,7 @@ function drawSkillAim(g,e,skill,unit,origin,planning,aim,tiles){
   }
   const cancel=$('aimCancel');
   if(cancel&&!cancel.hidden&&cancel.dataset.skill===skill.id){
-    const label=skill.name+' · '+text+'　×';
+    const label=skill.name+' · '+text;
     if(cancel.textContent!==label)cancel.textContent=label;
   }
 }
@@ -97,5 +99,5 @@ export function aimHUD(s,one){
     detail:'혼자 있으면 피해 절반 · 폭발까지 '+Math.max(0,fuse.until-state.elapsed).toFixed(1)+'초'});`);
   s=one(s,"debuff:['mark','bind'].includes(kind)","debuff:['mark','bind','flash'].includes(kind)");
   s=one(s,"bind:'이동 불가'}[kind]", "bind:'이동 불가',flash:'실명 · 기본 공격과 경계 차단'}[kind]");
-  return one(s,"s.duration?'지속 '+s.duration","s.duration?(['flash','fuse'].includes(s.effect)?'폭발까지 ':'지속 ')+s.duration");
+  return polishDock(s,one);
 }
