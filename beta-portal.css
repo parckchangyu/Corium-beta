@@ -1146,3 +1146,207 @@ html.portrait-locked #supplyReveal,html.portrait-locked #supplyReveal::backdrop{
   #trainingMock .mockReview li{grid-template-columns:1fr}
   #trainingMock .mockReview section span{font-size:var(--minor)}
 }
+
+.coriumPanel .recoveryChoice{white-space:pre-line;flex:1 1 12rem;height:auto;min-height:54px;line-height:1.45;text-align:left;padding:.7em;overflow-wrap:anywhere}
+.coriumPanel #syncLabel{color:#ace8dc}
+dialog.fieldRecovery{box-sizing:border-box;color:#f0f7fb;background:#0c202d;border:1px solid #456376;border-top:3px solid #98dacc;padding:clamp(15px,4vh,26px);width:min(405px,90vw);max-height:90dvh;font:500 clamp(13px,3.4vh,16px)/1.5 Pretendard,system-ui,sans-serif;box-shadow:0 10px 50px #0008}
+dialog.fieldRecovery::backdrop{background:#04111dd9}
+.fieldRecovery h2{font-size:1.33em;font-weight:800;line-height:1.3;margin:0}
+.fieldRecovery p{white-space:pre-line;color:#c4d7e4;margin:8px 0 16px}
+.fieldRecovery footer{display:flex;flex-wrap:wrap;gap:8px}
+.fieldRecovery button{min-height:42px;width:auto;flex:1 0 auto;padding:.5em .8em;background:#173042;border:1px solid #446074;color:white;border-radius:4px;cursor:pointer;font:inherit;font-weight:700}
+.fieldRecovery button:first-child{background:#d6f88c;border-color:#d6f88c;color:#0b1c27}
+
+#menuPanel .supplyBay .packs button.supplyDetails{
+  align-self:stretch;display:flex;align-items:center;justify-content:space-evenly;gap:2px;
+  height:clamp(27px,7.4dvh,46px);color:#c1d2d3;font-size:clamp(10px,1.29vw,17px);
+  font-weight:500;border:1px solid #92acba30;background:#06152480;white-space:nowrap
+}
+#menuPanel .supplyDetails b{color:var(--alloy)}
+#menuPanel .supplyBay .packs button.supplyDetails[data-ready],#menuPanel .reportProgress button[data-ready]{
+  color:var(--lime);border-color:var(--lime);background:#c3f87114
+}
+#menuPanel .supplyBay small{margin-bottom:.25em}
+.supplyCatalog{
+  box-sizing:border-box;width:min(92vw,1000px);height:92dvh;max-height:none;margin:auto;
+  background:#0b1d2a;color:#eef7f6;border:1px solid #587280;border-radius:9px;
+  padding:3dvh 2.6vw;box-shadow:0 15px 60px #0007;font-size:clamp(12px,1.6vw,19px);
+  overflow:hidden
+}
+.supplyCatalog[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:1dvh}
+.supplyCatalog::backdrop{background:#020b14da}
+html.portrait-locked .supplyCatalog,html.portrait-locked .supplyCatalog::backdrop{visibility:hidden}
+.supplyCatalog :is(header,footer){display:flex;align-items:center;gap:1.3vw}
+.supplyCatalog h2,.supplyCatalog p{margin:0}
+.supplyCatalog h2{color:var(--seal);font-size:1.4em}
+.supplyCatalog :is(header span,footer span){margin-right:auto}
+.supplyCatalog small{color:#b3c9d2;font-size:.9em}
+.supplyCatalog button,.reportProgress button{
+  border:1px solid #8da7b85c;background:#142e40;color:#edf3f5;cursor:pointer;
+  border-radius:5px;padding:.5em .8em;font-size:inherit;font-weight:700;min-height:32px;
+}
+.supplyCatalog :is(header,footer) button{white-space:nowrap}
+.supplyCatalog [data-close]{width:2.4em;padding:.25em}
+.supplyCatalog button.primary{color:#06202b;background:var(--lime,#d1f68e)}
+.supplyCatalog button:disabled{opacity:.45}
+.supplyRoster{
+  display:grid;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:minmax(5.1em,max-content);
+  grid-template-columns:repeat(auto-fill,minmax(min(25vw,185px),1fr));gap:.5em;padding:.4em 3px;
+  border-block:1px solid #9bbaca33;touch-action:pan-y
+}
+.supplyRoster button{display:flex;gap:.6em;align-items:center;padding:.5em;min-width:0;text-align:left;height:auto;min-height:5.1em;white-space:normal}
+.supplyRoster button[aria-pressed=true]{border-color:var(--seal);background:#254658}
+.supplyRoster img{flex:none;width:3em;height:3em;image-rendering:pixelated;object-fit:contain}
+.supplyRoster span{display:grid;gap:.2em;line-height:1.2;min-width:0;word-break:keep-all}
+.supplyRoster em{font-size:.9em;font-style:normal;color:#cadde2}
+.supplyRoster [data-missing] em{color:var(--lime,#d1f68e)}
+.reportProgress{display:flex;gap:5px;flex-wrap:wrap;margin:.35em 0}
+#menuPanel .reportProgress button{min-height:30px;font-size:clamp(11px,1.38vw,16px);padding:.35em .5em;white-space:normal}
+#menuPanel .crewTile.arrivalFocus{outline:2px solid var(--lime);outline-offset:-2px;background:#c3f87116}
+#menuPanel .eliteDossier .eliteGain{font-weight:800}
+#menuPanel .growthNext{color:var(--lime);font-size:clamp(11px,1.34vw,17px);line-height:1.35;margin:.45em 0}
+#supplyReveal .supplyReceipt button[hidden]{display:none}
+@media(max-height:330px){
+  #menuPanel .supplyBay .packs button.supplyDetails{height:23px}
+  #menuPanel .supplyBay button[data-pack]{height:28px}
+  #menuPanel .supplyBay .packs h3{margin:.12em 0}
+  .supplyCatalog{height:96dvh;padding:2dvh 2vw}
+}
+/* Each current campaign receipt contains a single local recruit. Preserve
+   the original grid for imported receipts with several members. */
+.reportReward .rewardMembers:has(>div:only-child){display:block;margin:.25em 0}
+.reportReward .rewardMembers>div:only-child{
+  display:flex;gap:.45em;align-items:center;padding:.24em .5em;text-align:left;
+  box-shadow:inset 2px 0 var(--lime)
+}
+.reportReward .rewardMembers>div:only-child img{width:2.4em;height:2.4em;image-rendering:pixelated}
+.reportReward .rewardMembers>div:only-child small{color:#c5d9df;margin-left:auto;white-space:nowrap}
+#menuPanel .reportProgress button{flex:1 1 0;min-width:0;height:auto;word-break:keep-all}
+@media(max-height:340px){
+  #menuPanel .reportReward{font-size:11px;line-height:1.2}
+  #menuPanel .reportProgress button{font-size:10px;padding:.3em}
+}
+
+/* Keep the existing vertical space for region and timing hints. */
+#main[data-screen=stages] #menuPanel .missionStrip{
+  display:flex;align-items:center;gap:6px;width:100%;min-height:26px;padding:1px 0;
+  font-weight:600;font-size:clamp(11px,1.25vw,15px);line-height:1.2;white-space:nowrap;border:0;
+  background:transparent;color:#e0f1f2;letter-spacing:-.03em;text-align:left
+}
+#main[data-screen=stages] #menuPanel .missionStrip .missionGoal{margin:0}
+#menuPanel .missionStrip .missionSide{font-size:clamp(11px,1.3vw,15px);color:#e6f0f2}
+#menuPanel .missionStrip .briefOpen{font-size:clamp(11px,1.3vw,15px);color:#a5dae7;margin-left:auto}
+#menuPanel .missionStrip .marksmanWarning{font-size:clamp(10px,1.15vw,13px);color:#ffc689}
+#menuPanel .missionStrip:hover .briefOpen,#menuPanel .missionStrip:focus-visible .briefOpen{color:#dafa92}
+#missionCard{
+  width:min(586px,94vw);box-sizing:border-box;max-height:91vh;max-height:91dvh;
+  overscroll-behavior:contain;border:1px solid #57777c;padding:clamp(13px,2.5vh,23px) clamp(15px,3vw,26px);
+  border-radius:8px;background:linear-gradient(140deg,#102d3b,#081b26 70%);color:#f1f8f4;
+  margin:auto;box-shadow:0 12px 65px #020d17b5;font-size:clamp(12px,1.6vw,15px);word-break:keep-all
+}
+#missionCard::backdrop{background:#021018c9}
+#missionCard header,#missionCard .missionRosterTitle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#missionCard header{border-bottom:1px solid #51717a;padding-bottom:10px}
+#missionCard header small{font-size:.85em;color:#afd1d7}
+#missionCard h2{font-size:1.55em;margin:3px 0 0;color:#ebf4ec;line-height:1.15}
+#missionCard button{padding:6px 11px;border:1px solid #51717a;background:#153646;color:#d8e8e7;border-radius:4px;font-size:1em;min-height:34px}
+#missionCard .missionRosterTitle{margin:10px 0 6px}
+#missionCard .missionRosterTitle span{color:#e4cb94;font-size:.9em}
+#missionCard ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;padding:0;margin:0}
+#missionCard li{display:flex;align-items:center;flex-direction:column;gap:3px;text-align:center;background:#122f3d;padding:5px 2px 7px;border-top:2px solid #507789}
+#missionCard li img{width:clamp(38px,13vh,63px);aspect-ratio:1;object-fit:cover}
+#missionCard li b{font-size:clamp(11px,1.34vw,14px);line-height:1.2;letter-spacing:-.03em}
+#missionCard li span{color:#b6d3df;font-size:.9em;margin-top:auto}
+#missionCard li:first-child{background:#37372d;border-color:#dec27d}
+#missionCard li:first-child span{color:#ffe09b}
+#missionCard li[data-role=저격] span{color:#ffbf89}
+#missionCard .missionAdvice{margin:10px 0;padding:0;line-height:1.45;color:#d5e7ef}
+#missionCard dl{margin:0;border-top:1px solid #395867;display:grid;grid-template-columns:auto 1fr;gap:6px 15px;padding-top:10px;line-height:1.35}
+#missionCard dt{font-weight:700;color:#dafa92}
+#missionCard dd{margin:0}
+#missionCard dd small{display:block;margin-top:3px;color:#a3bcc4;font-size:.88em}
+#menuPanel .missionOutcome{font-size:clamp(11px,1.18vw,14px);margin:3px 0 8px;line-height:1.4;color:#d6e8ea}
+#menuPanel .missionOutcome strong{color:#dafa92}
+#menuPanel .missionOutcome[data-goal=miss] strong{color:#e3c594}
+#menuPanel .missionOutcome span{display:inline-block;margin-left:6px;font-variant-numeric:tabular-nums;color:#bcd4d9}
+@media(max-height:350px){
+  #main[data-screen=stages] #menuPanel .missionStrip{min-height:22px;gap:4px}
+  #missionCard{padding-block:9px;max-height:95dvh}
+  #missionCard header{padding-bottom:5px}
+  #missionCard .missionRosterTitle{margin:5px 0}
+  #missionCard li{padding-block:3px}
+  #missionCard .missionAdvice{margin:6px 0}
+  #missionCard dl{padding-top:6px;row-gap:4px}
+}
+
+/* The trial is independent from sign-up, saves and the 19 lesson records. */
+#betaCredentials:has(#guestConvoy){grid-template-columns:repeat(2,minmax(0,1fr))}
+#betaCredentials:has(#guestConvoy) :is(input,#switchAuth){grid-column:1/-1}
+#betaCredentials #guestConvoy{margin-top:4px;background:#0b2736d9;border:1px solid #aedfc6;color:#dbffcd;font-size:clamp(13px,1.75vw,16px);font-weight:750;border-radius:7px;white-space:nowrap}
+.guideOption{display:flex;align-items:center;gap:6px;font-size:.92em;min-height:34px}
+.guideOption input{width:18px;height:18px;accent-color:#bfe780}
+#app[data-training="00"]~#training[data-step="0"] .trainMarks>span b{top:100%;bottom:auto;color:#f0d7ff;border-color:#bd94db}
+#app[data-training="00"]~#training[data-step="0"] .trainMarks>span b::after{display:none}
+#app[data-training="00"]~#training[data-step="1"] .trainCoach{max-height:77%;top:12%}
+#app[data-training="00"]~#training[data-step="1"] .trainCoach button{padding-inline:5px}
+@media(max-width:800px){
+  #main .trainHub header progress{width:12vw}
+  #main .trainHub header button{padding-inline:6px}
+}
+#main[data-screen=stages] #friends{display:none}
+#main[data-screen=stages] .operationModes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#main [data-stage]{position:relative}
+#main [data-stage].clearedMission::after{content:'✓';position:absolute;top:-2px;right:0;color:#c3fe9c;font:800 11px/1.2 system-ui;text-shadow:0 1px 2px #032629,0 -1px 2px #032629}
+#main [data-stage][aria-pressed=true]{box-shadow:inset 0 -3px #c8f787}
+#left .slotWrap>button[data-slot]{position:relative;overflow:visible}
+#left .slotWrap>button[data-slot]::before{content:'';position:absolute;inset:calc(-.45 * var(--row-gap)) -7px;touch-action:manipulation}
+/* Keep all five active seats on-screen. Only reserves scroll. */
+#main[data-screen=deck] #menuPanel{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto auto auto auto auto minmax(0,1fr);
+  align-content:start;column-gap:10px;row-gap:clamp(4px,1.2vh,12px);
+  overflow:hidden;padding:0 0 3px
+}
+#main[data-screen=deck] #menuPanel>*{grid-column:1/-1;margin:0;min-width:0}
+#main[data-screen=deck] #menuPanel .sectionCode{display:none}
+#main[data-screen=deck] #menuPanel .factionTabs{grid-column:1}
+#main[data-screen=deck] #menuPanel .presetLine{grid-column:2}
+#main[data-screen=deck] .subhead{padding-bottom:2px}
+#main[data-screen=deck] .formationFacts{font-size:clamp(12px,1.4vw,17px);line-height:1.3}
+#main[data-screen=deck] .formationFacts summary{cursor:pointer;min-height:20px}
+#main[data-screen=deck] #menuPanel:has(.formationFacts[open]){display:block;overflow-y:auto}
+#main[data-screen=deck] #menuPanel:has(.formationFacts[open])>*{margin-bottom:7px}
+#main[data-screen=deck] .crewGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px 7px}
+#main[data-screen=deck] .boardedGrid>*{grid-column:auto}
+#main[data-screen=deck] .crewGrid:last-child{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;align-content:start;scrollbar-width:thin;scrollbar-color:#5f8891 transparent}
+#main[data-screen=deck] .crewPick{padding:0;width:33px;min-height:34px;flex:none}
+#main[data-screen=deck] .crewTile span,#main[data-screen=deck] .crewInspect b,#main[data-screen=deck] .captainPicker b{min-width:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+#main[data-screen=deck] .crewInspect{gap:5px}
+#main[data-screen=deck] .crewInspect small{white-space:nowrap}
+@media(max-width:1050px){
+  #main[data-screen=deck] .crewGrid{gap:4px}
+  #main[data-screen=deck] .crewTile{display:grid;grid-template-columns:1fr 33px;grid-template-rows:36px auto;align-items:stretch}
+  #main[data-screen=deck] .crewInspect{grid-column:1/-1;grid-row:1/-1;display:grid;grid-template-rows:36px 1fr;gap:1px;padding:1px 2px 4px;justify-items:center;text-align:center;width:100%}
+  #main[data-screen=deck] .captainSeat .crewInspect{grid-row:1;grid-template-rows:35px;padding:1px 0 0}
+  #main[data-screen=deck] .crewInspect img{height:35px;width:35px;object-fit:contain}
+  #main[data-screen=deck] .crewInspect b,#main[data-screen=deck] .captainPicker b{font-size:clamp(11px,1.4vw,14px);line-height:1.15}
+  #main[data-screen=deck] .crewPick{grid-column:2;grid-row:1;position:relative;align-self:start}
+  #main[data-screen=deck] .captainPicker{grid-column:1/-1;grid-row:2;align-items:center;text-align:center;padding:2px 0 4px}
+  #main[data-screen=deck] .captainPicker small,#main[data-screen=deck] .crewInspect small{font-size:10px;margin-top:2px}
+  #main[data-screen=deck] .factionTabs,#main[data-screen=deck] .presetLine{gap:4px}
+  #main[data-screen=deck] .factionTabs button,#main[data-screen=deck] .presetLine button{font-size:clamp(12px,1.6vw,15px);padding:5px clamp(4px,.9vw,10px);white-space:nowrap;min-height:30px}
+  #main[data-screen=deck] .presetLine button{min-width:31px}
+}
+@media(max-height:540px){
+  #main[data-screen=deck] #menuPanel{grid-template-rows:auto auto auto auto auto minmax(0,1fr);row-gap:clamp(2px,.9vh,5px)}
+  #main[data-screen=deck] .pageHeading{display:none}
+  #main[data-screen=deck] .subhead{font-size:12px;padding:0}
+  #main[data-screen=deck] .presetLine span{display:none}
+  #main[data-screen=deck] #autoFill{margin-left:1px}
+  #main[data-screen=deck] .formationFacts summary{min-height:17px}
+}
+@media(max-width:570px){
+  #main[data-screen=deck] #menuPanel{column-gap:3px}
+  #main[data-screen=deck] .factionTabs,#main[data-screen=deck] .presetLine{gap:2px}
+  #main[data-screen=deck] .factionTabs button,#main[data-screen=deck] .presetLine button{font-size:11px;padding-inline:3px;min-width:24px}
+}

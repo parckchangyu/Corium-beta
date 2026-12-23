@@ -166,15 +166,16 @@ globalThis.CoriumThree=(()=>{
     return {groups,triangles};
   }
   const fetchOk=async name=>{const r=await fetch(new URL(name,root));if(!r.ok)throw Error(name+' HTTP '+r.status);return r};
-  const load=(async()=>{
+  async function loadField(){
+    problem='';loadState='loading';
     try{
       T=await import(new URL('three.module.min.js',root).href);
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href),import(new URL('strike-art.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href),import(new URL('skill-objects.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href),import(new URL('battle-life.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href),import(new URL('field-weather.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href),import(new URL('strike-art.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href),import(new URL('skill-objects.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href),import(new URL('battle-life.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href),import(new URL('field-weather.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href)]);
       movement=life;climate=weather;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
       if(!preview){
-        try{const mod=await import(new URL('union-carrier.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
+        try{const mod=await import(new URL('union-carrier.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671',root).href);unionFlight=mod.unionFlight;({ships:externalCarriers,state:carrierLoadState}=await mod.loadCarriers(T,root));}
         catch(err){carrierLoadState='fallback';console.warn('[CORIUM CARRIER]',err);}
 
         const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art]=await Promise.all([
@@ -202,7 +203,18 @@ globalThis.CoriumThree=(()=>{
       }
       ready=true;loadState='ready';globalThis.dispatchEvent(new Event('corium-three-ready'));
     }catch(e){problem=String(e.message||e);loadState='failed';console.error('[CORIUM THREE]',e)}
-  })();
+  }
+  let load=loadField();
+  function fieldAvailability(input,match){
+    const i=instances.get(input);
+    if(problem||i?.lost)return 'failed';
+    if(!ready)return 'loading';
+    return i?.current===match&&i.frames>0?'painted':'ready';
+  }
+  function retryField(input){
+    if(loadState==='failed'){load=loadField();return}
+    if(ready){problem='';release(input)}
+  }
   function heightAt(x,y){
     if(!heightData||x<=0||y<=0||x>=7||y>=7)return 0;
     const i=Math.floor(x),j=Math.floor(y),u=smooth((x-i-.15)/.70),v=smooth((y-j-.15)/.70);
@@ -1798,9 +1810,87 @@ function createReadImpact(){
         }
       }
     }
+    if(!e.preview&&!showcase)regionalDetails(i,e,current,time,paint);
     i.readImpact.draw(i,paint,time);
     i.trails.end();
     for(let n=i.used;n<i.effects.length;n++)i.effects[n].visible=false;
+  }
+  // Regional details spend only the effect slots left after combat and never
+  // enter the pick list. All offsets are in board space, including at 90° yaw.
+  function regionalDetails(i,e,current,time,paint){
+    const env=current.environment;
+    if(!env||!paint.particles||e.reduced||i.used>=200)return;
+    const limit=Math.min(220,i.used+(paint.low?6:15)),p=paint.point;
+    if(env.kind==='none'){
+      for(const u of current.troops||[]){
+        if(i.used+2>limit)break;
+        if(!u.carry||u.hp<=0||u.mode!=='back')continue;
+        const actor=i.actorsByUnit.get(u)?.g;
+        if(!actor?.visible)continue;
+        const a=actor.position.clone();a.y+=.024;
+        const flicker=.5+.5*Math.sin(time*5+(u.serial||0));
+        pulse(i,a,0xc08aff,.16+flicker*.04,.21+.19*flicker);
+        const b=a.clone();b.x+=.075;b.z-=.025;b.y+=.045;
+        spark(i,b,0xe6baff,.045,.6);
+      }
+    }else if(env.kind==='rockfall'){
+      for(const c of env.cues||[]){
+        const t=(time-c.at)/.8;
+        if(c.type!=='fall'||t<0||t>=1)continue;
+        for(let n=0;n<7&&i.used<limit;n++){
+          const angle=n*2.4+c.x+c.y,r=.35+t*(.25+.035*n);
+          const h=.035+.23*4*t*(1-t);
+          spark(i,p(c.x+Math.cos(angle)*r,c.y+Math.sin(angle)*r,h),n%2?0xe4ab7d:0xe67e51,.052-.025*t,.84*(1-t));
+        }
+      }
+    }else if(env.kind==='vein'&&env.current!=null&&env.next!=null){
+      const a=current.mines[env.current],b=current.mines[env.next];
+      if(!a||!b)return;
+      const count=paint.low?3:6;
+      for(let n=0;n<count&&i.used<limit;n++){
+        const t=(time*.32+n/count)%1;
+        const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t+.08*Math.sin(13*t);
+        spark(i,p(x,y,.07),n%2?0xb0f3d9:0xdfbaff,.044,.75*Math.sin(t*Math.PI));
+      }
+    }else if(env.kind==='pulse'&&env.warning){
+      const {x,y,size}=env.warning,late=current.phase==='action'?clamp(1-current.left/2):0;
+      const strength=.22+.1*Math.sin(time*4)+late*.55;
+      const span=size-.22;
+      for(let n=0;n<4&&i.used+3<=limit;n++){
+        const dx=n%2?-1:1,dy=n<2?1:-1;
+        const corner=p(x+(size-1)/2-dx*span/2,y+(size-1)/2-dy*span/2,.065);
+        let from=corner;
+        for(const [a,b] of [[.16,.05],[.2,.18],[.39,.26]]){
+          const to=corner.clone();to.x+=dx*a;to.z+=dy*b;
+          beam(i,from,to,0xff8c4e,.024,strength);from=to;
+        }
+      }
+    }
+  }
+  function sightHints(g,e,scene){
+    if(scene.phase!=='command'||typeof selection==='undefined'||!selection?.live||
+       selection.side!==0||selection.mode!=='attack'||typeof attackOrigin!=='function')return;
+    const u=selection,origin=attackOrigin(u),range=FieldAbilities.stat(u,'rng');
+    if(range<2||inOrderBerth(u,origin))return;
+    const seen=new Set(),bypass=u.role==='저격',k=Math.max(3,Math.min(7,e.scale*5));
+    g.save();g.lineWidth=2;g.lineJoin='round';
+    for(const target of scene.captains){
+      if(!target.live||target.side===u.side||!basicAttackInRange(origin,target,range))continue;
+      const contact={};
+      if(lineOfSight(origin,target,false,contact,u,target)||!Number.isFinite(contact.x))continue;
+      const key=contact.x+','+contact.y;
+      if(seen.has(key))continue;
+      seen.add(key);
+      const p=e.point(contact.x,contact.y);
+      // A broken cross marks cover. The marksman's bent arrow clears it.
+      const lines=bypass?[[[-1,.6],[0,-.7],[1,.6]],[[.15,.6],[1,.6],[1,-.3]]]:
+        [[[-.8,-.8],[.8,.8]],[[-.8,.8],[.8,-.8]]];
+      g.beginPath();
+      for(const line of lines)line.forEach(([dx,dy],j)=>g[j?'lineTo':'moveTo'](p.x+k*dx,p.y+k*dy));
+      g.lineWidth=4;g.strokeStyle='#081920';g.stroke();
+      g.lineWidth=2;g.strokeStyle=bypass?'#c9ff96':'#ffbc87';g.stroke();
+    }
+    g.restore();
   }
   const GRID_TONES=Object.freeze({
     showcase:{inner:.08,outer:.18},
@@ -2625,7 +2715,7 @@ function drawFinaleCargo(i,e,current,time,showcase){
     const g=input.getContext('2d',{alpha:true});if(!g)return null;
     if(input.width!==Math.round(w*ratio))input.width=Math.round(w*ratio);if(input.height!==Math.round(h*ratio))input.height=Math.round(h*ratio);
     g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
-    if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'3D renderer: '+problem:'3D 전장 불러오는 중',w/2,h/2);return null}
+    if(!ready){g.fillStyle='#d0e3e7';g.font='14px system-ui';g.textAlign='center';g.fillText(problem?'전장을 불러올 수 없어요':'3D 전장 불러오는 중',w/2,h/2);return null}
     try{
       const i=instances.get(input)||makeInstance(input);last=i;if(i.lost)return null;
       // The reel owns the closing pose. Only freeze behind the live outcome
@@ -2660,8 +2750,9 @@ function drawFinaleCargo(i,e,current,time,showcase){
       updatePlanGhosts(i,e,current,time,showcase);
       buildUnitHud(i,e,current,time,showcase);
       const drawStart=performance.now();actorPixelPass(i,w,h);i.lastSubmitMs=performance.now()-drawStart;i.frames++;if(i.gridLine)drawPixelGrid(g,i,e,showcase);else i.overlayGridSegments=0;
+      if(!e.preview&&!showcase)sightHints(g,e,current);
       return g;
-    }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('3D renderer: '+problem,10,25);return null}
+    }catch(err){if(problem!==String(err.message||err)){problem=String(err.message||err);console.error('[CORIUM THREE]',err)}g.fillStyle='#fff';g.font='14px system-ui';g.fillText('전장 화면을 다시 연결해 주세요',10,25);return null}
   }
   function gridInfo(){
     const i=last,a=i?.gridLine?.geometry.getAttribute('position');if(!a)return null;
@@ -2703,5 +2794,5 @@ function drawFinaleCargo(i,e,current,time,showcase){
     recordCombatBeat:(...args)=>movement?.recordCombatBeat(...args),
     recordShieldBreak:(...args)=>movement?.recordShieldBreak(...args),
     recordStatusStart:(...args)=>movement?.recordStatusStart(...args),
-    begin,state,projected,release,dispose,readImpactInfo:()=>last?.readImpact?.info(),firstRead:(unit,at)=>last?.readImpact?.first(unit,at),finaleInfo:()=>({...last?.finaleCarriers?.info(),cargo:last?.finaleCargo??0}),surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
+    fieldAvailability,retryField,begin,state,projected,release,dispose,readImpactInfo:()=>last?.readImpact?.info(),firstRead:(unit,at)=>last?.readImpact?.first(unit,at),finaleInfo:()=>({...last?.finaleCarriers?.info(),cargo:last?.finaleCargo??0}),surfaceAPI,load,gridInfo,coastInfo,exteriorInfo,carrierVisual,carrierHit,carrierInfo,carrierArtInfo,unitArtInfo,actorInfo,mineInfo,prefetchElites,ghostHit,bodyHit,unitHud,unitHudInfo,pixelLayerInfo,miniatureStyle,commandArtInfo});
 })();

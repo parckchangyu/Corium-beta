@@ -1,4 +1,4 @@
-import {hitSpan} from './impact-art.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
+import {hitSpan} from './impact-art.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
 
 // Presence and strength stay on the effect. Only keep the presentation
 // clock and the original bearing here, even during a pause or a late draw.

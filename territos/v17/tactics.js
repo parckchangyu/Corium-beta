@@ -309,7 +309,16 @@ const DeploymentHUD=(()=>{
         feed.current=q.shift();feed.since=state.elapsed;
       }
     }
-    const e=feed?.current;
+    let e=feed?.current;
+    if(!e&&u?.live&&u===selection&&u.faction==='union'&&!u.side&&u.route?.length&&state.phase==='command'){
+      const nearby=(p,future)=>state.captains.filter(a=>a!==u&&a.live&&!a.side&&formationNeighbors(p,
+        future&&a.commands?.includes('move')&&a.route.length?a.route.at(-1):a)).length;
+      const before=nearby(u,false),after=nearby(u.route.at(-1),true);
+      if(before!==after){
+        const text='협동 '+before+' → '+after;
+        e=box.event?.text===text?box.event:{kind:'trait',text};
+      }
+    }
     if(box.event===e)return;
     box.event=e;box.replaceChildren();
     if(!e)return;

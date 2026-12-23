@@ -101,6 +101,9 @@ const FieldSound = (() => {
   for(const [key,clip,rate] of [['order/dispatch','tag',1.42],['order/complete','confirm',1.24]]){
     movementMix[key]=[clip,rate,.23];notes[key]=notes[clip];workGap[key]=.16;
   }
+  movementMix['cargo/final']=['deposit',.92,.83];
+  tails['cargo/final']=['fall',.68,.32,.125];
+  notes['cargo/final']=notes.deposit;important.add('cargo/final');
   tails.launch=['haul',.68,.25,.11];tails.lossResult=['tag',.75,.30,.17];
   const weapons={
     shield:['fall',1.10],field:['deploy',1.45],baton:['hit',1.31],optic:['shot',1.32],fist:['hit',.78],
@@ -317,7 +320,7 @@ const FieldSound = (() => {
   }
   const phaseSwitch=kind=>kind==='phaseUp'||kind==='phaseDown';
   function priority(kind,battle){
-    if(kind==='finale/land')return 5;
+    if(kind==='finale/land'||kind==='cargo/final')return 5;
     if(phaseSwitch(kind))return 4;
     if(kind.startsWith('finish/')||kind.startsWith('settle/'))return 4;
     if(['win','lossResult','drawResult','sinking'].includes(kind)||kind.startsWith('ultimate/'))return 5;
@@ -583,6 +586,7 @@ const FieldSound = (() => {
   function gainFor(voice){
     if(!voice.battle||voice.rank>=5||phaseSwitch(voice.kind))return 1;
     if(voice.kind.startsWith('finish/')||voice.kind.startsWith('settle/'))return 1-.26*pressure;
+    if(voice.kind==='read/impact')return 1;
     if(voice.rank>=3)return 1-.33*pressure;
     return 1-(voice.rank===0?.81:.70)*pressure;
   }
@@ -687,6 +691,11 @@ const FieldSound = (() => {
       voice.layers.clear();voice.pending=0;
     }};
     if(kind.startsWith('ultimate/'))focusSound(kind,at);
+    if(kind==='read/impact'){
+      dips.set('precision',at-.21);
+      if(mixFrame!==null)cancelAnimationFrame(mixFrame);
+      mixTick();
+    }
     voice.gain=gainFor(voice);
     active.add(voice);
     function doneIfIdle(){if(!voice.layers.size&&!voice.pending)voice.stop()}
@@ -1142,7 +1151,7 @@ document.addEventListener('click',event=>{
     if(over){
       FieldMusic.scoreFinale(scene,0);
       FieldSound.stopAlarms();
-      if(cargoArrived(scene))FieldSound.play('finale/land');
+      if(cargoArrived(scene))FieldSound.play(scene.endReason==='ore-goal'&&scene.troops?.some(t=>t.side===scene.winner&&t.goalAt===scene.elapsed)?'cargo/final':'finale/land');
       return;
     }
     const now=performance.now(),side=scene.viewSide===1?1:0;

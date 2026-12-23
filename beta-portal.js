@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.519',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.529',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -126,7 +126,8 @@
     labs.hidden=!(user&&profileData.master&&masterKey);
     if(labs.hidden)setLabs(false);
     accountLink.hidden=!user;
-    accountLink.textContent=user?user.name+(conflict?' !':retryAt?' ·':''):'계정';
+    accountLink.textContent=user?user.name+(conflict?' · 충돌':retryAt?' · 저장 대기':''):'계정';
+    if(user&&$('syncLabel'))$('syncLabel').textContent=saveStatus();
   }
   async function request(op,data={},token,keepalive=false){
     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',
@@ -204,6 +205,19 @@
     const form=$('betaCredentials');
     form.elements.login.value=name;
     $('switchAuth').onclick=()=>signIn('',!create,form.elements.login.value);
+    if(!create){
+      const entry=document.createElement('button');
+      entry.type='button';entry.id='guestConvoy';entry.textContent='첫 작전 체험';
+      entry.setAttribute('aria-label','첫 작전 체험 · 로그인 없이 플레이');
+      $('switchAuth').before(entry);
+      entry.onclick=()=>{
+        if(form.hasAttribute('aria-busy'))return;
+        const name=form.elements.login.value;
+        dialog.close();form.reset();
+        const back=()=>{showMenu('home');signIn('',false,name)};
+        if(!Training.preview(back))back();
+      };
+    }
     form.onsubmit=async e=>{
       e.preventDefault();
       if(form.hasAttribute('aria-busy')||!form.reportValidity())return;
@@ -277,12 +291,88 @@
     }
     await activate(data,!!draft||!a.revision);
   }
+  const backupKey=()=>NS+'backup:'+user.id;
+  const readyToMove=()=>cloudReady&&!conflict&&!closing&&!refreshing&&!changing&&currentAccount(user,auth.session);
+  function saveStatus(){
+    return conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':
+      retryAt===Infinity?'서버 저장 용량 초과 · 이 기기에만 저장됨':retryAt?'이 기기에 저장됨 · 서버 저장 대기 중':
+      syncing||profileWrites.has(activeProfile)?'저장 중…':'동기화 완료 · 저장 버전 '+user.revision;
+  }
+  function summary(data,other){
+    const count=Object.values(data.owned||{}).reduce((n,ids)=>n+ids.length,0);
+    const unlocked=Object.keys(data.rewardBook?.first||{}).length;
+    const ids=[...new Set([...Object.keys(data.growth||{}),...Object.keys(other?.growth||{})])];
+    const fmt=(d,id)=>[d?.growth?.[id]?.level||1,d?.growth?.[id]?.fragments||0];
+    const changed=ids.filter(id=>String(fmt(data,id))!==String(fmt(other,id)));
+    const sample=changed.slice(0,3).map(id=>{
+      const [lv,f]=fmt(data,id);return (unitById(id)?.name||id)+' Lv.'+lv+' · 조각 '+f;
+    });
+    return [teamName(data.faction)+' · 작전 '+data.stage+' · '+data.credits+' G',
+      '완료 '+unlocked+' · 보유 '+count+'명 · '+(data.rewardBook?.xp||0)+' XP',
+      ...sample,...(changed.length>3?['외 '+(changed.length-3)+'명']:[])].join('\n');
+  }
+  async function openTransfer(event){
+    event.preventDefault();
+    if(!readyToMove())return notice('동기화 상태를 확인하고 다시 시도하세요');
+    const name=activeProfile,owner=user;
+    try{
+      await waitForProfileWrites(name);
+      if(owner!==user||!readyToMove()||!dialog.open)return;
+      checkpoint();
+      const data=portable(profileDb[name].data);
+      sessionStorage.setItem(NS+'transfer',JSON.stringify({id:user.id,session:auth.session,revision:user.revision,data}));
+      location.assign(transfer.href);
+    }catch{notice('기록을 준비하지 못했어요 · 저장 공간을 확인해 주세요')}
+  }
+  async function restoreBackup(record,music){
+    if(!readyToMove()||!record||profileData.master)return toast('일반 모드에서 동기화 상태를 확인하세요');
+    const name=activeProfile,owner=user;
+    try{
+      await waitForProfileWrites(name);
+      if(syncing)await syncing.done;
+      if(user!==owner||!readyToMove())return;
+      if(!Array.isArray(record.deck)||!FactionRegistry.active().some(f=>f.id===record.faction)||
+        !Number.isSafeInteger(record.credits)||record.credits<0||!record.rewardBook||!record.owned)
+        throw Error('invalid');
+      const data=profileShape({...portable(record),master:false}),prev=portable(profileDb[name].data);
+      if(!confirm('이 기록을 적용할까요? 현재 기록은 이 기기에 백업돼요\n\n'+summary(data,prev)))return;
+      localStorage.setItem(backupKey(),JSON.stringify(prev));
+      changing=true;
+      if(!await replaceCurrentProfile(data))throw Error('storage');
+      sessionStorage.removeItem(SESSION_KEY);
+      if(['on','off'].includes(music))FieldMusic.setEnabled(music==='on');
+      dialog.close();showMenu('home');checkpoint();await sync();
+      toast(conflict?'동기화에서 사용할 기록을 선택하세요':retryAt?'이 기기에 복원됨 · 서버 저장 대기 중':'기록을 복원했어요');
+    }catch{toast('기록 형식과 저장 공간을 확인하세요')}
+    finally{changing=false}
+  }
+  async function checkImport(){
+    if(location.hash!=='#restore-profile')return false;
+    history.replaceState(null,'',location.pathname+location.search);
+    const key=NS+'pendingImport';
+    try{
+      const incoming=JSON.parse(sessionStorage.getItem(key));sessionStorage.removeItem(key);
+      if(!incoming||incoming.id!==user.id||incoming.session!==auth.session){
+        toast('현재 계정과 일치하는 백업을 선택하세요');return true;
+      }
+      await restoreBackup(incoming.data,incoming.music);
+    }catch{toast('백업 파일을 다시 선택하세요')}
+    return true;
+  }
   function resolveConflict(draft){
     conflict=true;cloudReady=false;header();
     panel('저장 기록 선택','<p>다른 기기에서도 저장했어요<br>계속 사용할 기록을 직접 선택하세요<br>선택하지 않은 기록은 이 기기에 백업됩니다</p><div class="row"><button id="keepCloud" class="primaryAction"></button><button id="keepDraft"></button></div>',true,true);
     for(const [id,label,record,other] of [['keepCloud','서버',user.progress,draft.data],['keepDraft','이 기기',draft.data,user.progress]]){
-      const button=$(id);button.textContent=label+' · 작전 '+record.stage+' / '+record.credits+' G';
-      button.onclick=()=>{localStorage.setItem(NS+'backup:'+user.id,JSON.stringify(other));localStorage.removeItem(saveKey());activate(record,id==='keepDraft')};
+      const button=$(id);button.classList.add('recoveryChoice');
+      button.textContent=label+' · 저장 버전 '+(id==='keepCloud'?user.revision:draft.rev)+'\n'+summary(record,other);
+      button.onclick=async()=>{
+        try{
+          localStorage.setItem(backupKey(),JSON.stringify(other));
+          if(id==='keepDraft')localStorage.setItem(saveKey(),JSON.stringify({data:record,rev:user.revision}));
+          else localStorage.removeItem(saveKey());
+          await activate(record,id==='keepDraft');
+        }catch{notice('백업할 공간이 부족해요 · 공간을 확보한 뒤 다시 선택하세요')}
+      };
     }
   }
   async function activate(data,dirty){
@@ -292,6 +382,7 @@
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
+    if(await checkImport())return;
     // Only an explicit signup offers training. Returning accounts, consent
     // renewals and initial zero-revision imports from ordinary login do not.
     const session=auth?.session;
@@ -300,7 +391,7 @@
         if(signupSession===session)signupSession=null;
         if(localStorage.getItem(PENDING_OFFER)===session)localStorage.removeItem(PENDING_OFFER);
       });
-    }
+    }else globalThis.CoriumRecovery?.offer(build,activeProfile);
   }
   function currentAccount(owner,session){
     return user===owner&&auth?.session===session&&activeProfile===':beta:'+owner.id&&stored()?.session===session;
@@ -383,9 +474,16 @@
     <progress max="${cost}" value="${amount}"></progress>
     <p>다음 레벨까지 ${cost-amount} XP · 보상 ${CampaignRewards.bonus(lv+1)} 골드</p></section><p id="syncLabel"></p><p>전투 기록은 AI 학습에 사용되며 30일간 보관됩니다</p>
       <div class="row"><button id="syncAccount">동기화</button><button id="stopSession">로그아웃</button><button id="clearHistory">전투 기록 삭제</button></div>`);
-    if(transfer)$('syncAccount').parentElement.append(transfer);
-    $('syncLabel').textContent=conflict?'다른 기기와 저장 충돌 · 동기화에서 선택하세요':
-      retryAt===Infinity?'서버 저장 용량 초과 · 이 기기에만 저장됨':retryAt?'저장 대기 중':'저장 버전 '+user.revision;
+    const actions=$('syncAccount').parentElement;
+    if(transfer){transfer.href='./transfer.html?account=1';transfer.onclick=openTransfer;actions.append(transfer)}
+    if(localStorage.getItem(backupKey())){
+      const restore=link('이전 기록 복원',()=>{
+        try{restoreBackup(JSON.parse(localStorage.getItem(backupKey())))}
+        catch{notice('이 기기의 백업을 읽지 못했어요')}
+      },actions);
+      restore.id='restoreLastBackup';
+    }
+    $('syncLabel').textContent=saveStatus();
     $('syncAccount').onclick=syncAccount;
     $('clearHistory').onclick=async()=>{if(confirm('전투 기록을 삭제할까요? 캠페인 진행은 유지됩니다'))try{await call('erase');
         for(const key of Object.keys(localStorage))if(key.startsWith(NS+'result:'+user.id+':'))localStorage.removeItem(key);
@@ -411,6 +509,7 @@
     const token=auth?.access;
     if(stored()?.session===auth?.session)localStorage.removeItem(AUTH);
     sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem('corium:beta:v2:transfer');sessionStorage.removeItem('corium:beta:v2:pendingImport');
     sessionStorage.setItem('corium:beta:logout','1');
     if(token)await Promise.race([request('logout',{},token,true).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1000))]);
     location.reload();
@@ -672,6 +771,22 @@
   // Sample match changes, never raw login data or queued commands. The
   // sequence number prevents retries from overwriting a final observation.
   let previous=null,lastReport=0,seq=0,previousRound=0,learning=false;
+  // The observation service only advances playing rows with a larger sequence.
+  // Reloading a resumable campaign must not commit a terminal leave result.
+  function beginReport(match){
+    seq=0;previousRound=0;lastReport=0;learning=user.learningAccepted===true;
+    try{
+      const prior=JSON.parse(localStorage.getItem(NS+'report-position:'+user.id));
+      if(prior?.id===match.attempt.id&&Number.isSafeInteger(prior.seq))seq=prior.seq;
+    }catch{}
+  }
+  window.addEventListener('corium-campaign-discard',event=>{
+    const match=event.detail;
+    if(user&&cloudReady&&!previous&&match?.attempt?.profile===activeProfile&&
+       currentAccount(user,auth.session)&&match.winner===null){
+      beginReport(match);publish(match,'left',true);
+    }
+  });
   function publish(match,status,final=false){
     const pair=fn=>[0,1].map(i=>Math.max(0,Math.floor(fn(i))));
     const item={id:match.attempt.id,account:user.id,build,stage:match.stageId,round:match.round,seq:++seq,
@@ -681,6 +796,11 @@
         crew:pair(i=>match.troops.filter(t=>t.hp>0&&t.side===i).length)},
       ...(learning&&match.aiSample?{sample:match.aiSample}:{})};
     lastReport=Date.now();previousRound=match.round;
+    try{
+      const key=NS+'report-position:'+user.id;
+      if(final)localStorage.removeItem(key);
+      else localStorage.setItem(key,JSON.stringify({id:match.attempt.id,seq}));
+    }catch{}
     const k=NS+'result:'+user.id+':'+item.id;
     if(final)localStorage.setItem(k,JSON.stringify(item));
     const sent=call('report',item,final).then(()=>{if(final)localStorage.removeItem(k)}).catch(()=>{});
@@ -711,8 +831,7 @@
     }
     if(!now)return;
     if(previous!==now){
-      previous=now;seq=0;previousRound=0;lastReport=0;
-      learning=user.learningAccepted===true;
+      previous=now;beginReport(now);
     }
     if(now.winner!==null){
       if(!now.betaReported){now.betaReported=true;publish(now,['win','loss','draw'][now.winner]||'left',true)}
@@ -729,7 +848,9 @@
   }
   window.addEventListener('pagehide',event=>{
     if(closing||!cloudReady)return;
-    checkpoint();track();if(!event.persisted&&previous&&previous.winner===null)publish(previous,'left',true);
+    checkpoint();track();
+    if(!event.persisted&&previous&&previous.winner===null&&!globalThis.CoriumRecovery?.pending(previous))
+      publish(previous,'left',true);
   });
   window.addEventListener('online',retryResults);
   setInterval(track,1000);setInterval(retryResults,60000);
@@ -851,12 +972,12 @@ globalThis.TrainingProfile=(()=>{
     if(active()||!activeProfile||!profileData)return;
     const {dialog}=panel('튜토리얼 선택',
       '<small>CORIUM　/　첫 작전</small><h2>튜토리얼을 진행하시겠습니까?</h2>'+
-      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>건너뛰면 메뉴와 상황별 자동 안내도 꺼져요<br>훈련은 언제든 다시 시작할 수 있어요</p>'+
+      '<p>훈련에서 출격과 전투를 직접 익혀 보세요<br>언제든 훈련 목록에서 다시 시작할 수 있어요</p><label class="guideOption"><input type="checkbox" data-skip-tips>훈련을 건너뛰어도 메뉴 안내 받기</label>'+
       '<footer><button data-guide-skip>건너뛰기</button><button data-guide-start autofocus>훈련 시작</button></footer>',()=>choose(false));
     async function choose(start){
       if(dialog.hasAttribute('aria-busy'))return;
       dialog.setAttribute('aria-busy','true');
-      const ok=await edit(book=>{book.guides=start;return true});
+      const ok=await edit(book=>{book.guides=start||dialog.querySelector('[data-skip-tips]').checked;return true});
       if(!dialog.open)return;
       if(!ok){
         dialog.removeAttribute('aria-busy');
@@ -1102,7 +1223,7 @@ globalThis.TrainingProfile=(()=>{
 };
 
 ;globalThis.BasicTraining=function(h){
-  const roster=['U10',...SQUAD_STARTERS.union.filter(id=>id!=='U10')];
+  const roster=['U10',...TrainingStarters.union.filter(id=>id!=='U10')];
   const slot='#left [data-slot="0"]',other='[data-enemy-slot="0"]',token='[data-deploy="U10"]';
   const home={x:4,y:7},front={x:4,y:5},flank={x:5,y:5},target={x:4,y:3};
   const pick=sel=>document.querySelector(sel);
@@ -1213,7 +1334,7 @@ globalThis.TrainingProfile=(()=>{
   // Append after the existing checkpoints so saved 08A progress still resumes correctly.
   let ally,back,injured;
   function drill(id){
-    h.start({deck:[id,...SQUAD_STARTERS.union.filter(x=>x!==id)].slice(0,5)});
+    h.start({deck:[id,...TrainingStarters.union.filter(x=>x!==id)].slice(0,5)});
     state.troops=[];
     a=h.spawn(id,4,5);
   }
@@ -1456,7 +1577,7 @@ globalThis.AdvancedTraining=function(h){
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
   const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
   const money=n=>Math.round(n).toLocaleString('ko-KR');
-  const ordered=id=>[id,...SQUAD_STARTERS.union.filter(it=>it!==id)];
+  const ordered=id=>[id,...TrainingStarters.union.filter(it=>it!==id)];
   const count=()=>activeTroops(0).length;
   const spawn=(id,p,side=0)=>h.spawn(id,p.x,p.y,side);
   function place(t,p,fields={}){
@@ -1805,7 +1926,7 @@ globalThis.TrainingMock=(()=>{
     if('mockRetry' in d){clearBattle();setup();return}
     if('mockGo' in d)return launch();
     if(d.mockTeam){visit.team=d.mockTeam;roster();return}
-    if('mockFill' in d)drafts.set(team,SQUAD_STARTERS[team].slice());
+    if('mockFill' in d)drafts.set(team,TrainingStarters[team].slice());
     else if(d.mockUnit){
       const i=picks.indexOf(d.mockUnit);
       if(i>=0)picks.splice(i,1);
@@ -1826,7 +1947,7 @@ globalThis.TrainingMock=(()=>{
     if(ids.length!==DECK_SIZE||root.hidden)return;
     const previous=state;
     startBase({mode:'training-mock',test:true,tacticalStudy:true,campaignDifficulty:true,
-      enemyDeck:SQUAD_STARTERS[enemy].slice()},1,{deck:ids.slice(),prefFaction:team});
+      enemyDeck:TrainingStarters[enemy].slice()},1,{deck:ids.slice(),prefFaction:team});
     if(!state||state===previous){
       root.querySelector('.mockHint').textContent='스쿼드 편성을 다시 확인하세요';
       return;
@@ -1951,7 +2072,7 @@ globalThis.Training=(()=>{
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
-      <header><h2>훈련</h2><strong>${completed.length} / ${ids.length}</strong>
+      <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><strong>${completed.length} / ${ids.length}</strong>
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
@@ -1972,6 +2093,7 @@ globalThis.Training=(()=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
       if(b.dataset.topic&&b.dataset.topic!==selected){selected=b.dataset.topic;hub()}
+      if(b.hasAttribute('data-convoy'))preview();
       if(b.dataset.lesson)start(b.dataset.lesson);
       if(b.hasAttribute('data-timed'))start('08C',true);
       if(b.hasAttribute('data-diploma'))collect(b);
@@ -1997,7 +2119,7 @@ globalThis.Training=(()=>{
     hidePanels();$('toast').classList.remove('show');
     BattleCinema.finish();state=null;selection=null;particles=[];shots=[];frameRemainder=0;
   }
-  function field({faction='union',enemy='black_comet',deck=SQUAD_STARTERS[faction],enemyDeck=SQUAD_STARTERS[enemy],
+  function field({faction='union',enemy='black_comet',deck=TrainingStarters[faction],enemyDeck=TrainingStarters[enemy],
     funds=300,round=1,sites=[0,2]}={}){
     cleanField();
     startBase({mode:'tutorial',test:true,sites,environmentSeed:7,skillSides:[],campaignDifficulty:false,
@@ -2021,10 +2143,11 @@ globalThis.Training=(()=>{
   }
   function leave(){
     if(!session)return;
-    const {root,abort,previous}=session;
+    const {root,abort,previous,previousExit}=session;
     clearPointer();abort.abort();root.remove();unfocus();cleanField();
     $('fieldName').textContent=previous;delete app.dataset.training;session=null;
-    showMenu('training');FieldMusic.update();
+    if(previousExit)previousExit();else showMenu('training');
+    FieldMusic.update();
   }
   function record(id){
     const {cursor}=profile();
@@ -2040,23 +2163,27 @@ globalThis.Training=(()=>{
     selected=upcoming().slice(0,2);
     showMenu('training');
   }
-  function start(id,timed=false,restart=false){
-    if(!ids.includes(id)||active()||claiming||state?.winner===null)return;
-    selected=id.slice(0,2);
-    const {cursor,completed,checkpoints}=profile(),replay=completed.includes(id);
+  function preview(previousExit=()=>showMenu('training')){
+    return start('00',false,true,previousExit);
+  }
+  function start(id,timed=false,restart=false,previousExit=null){
+    const trial=id==='00'&&typeof previousExit==='function';
+    if(!trial&&!ids.includes(id)||active()||claiming||state?.winner===null)return false;
+    if(!trial)selected=id.slice(0,2);
+    const {cursor,completed,checkpoints}=trial?{}:profile(),replay=trial||completed.includes(id);
     if(id==='11'){
       mock=true;if(!replay)TrainingProfile.save({cursor:{id,step:0}});
       TrainingMock.start();return;
     }
-    const h={start:field,spawn,goto:go,note,timed};
-    const factory=id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
+    const h={start:field,spawn,goto:go,note,timed,exit:leave};
+    const factory=trial?FirstConvoy:id==="01"||id==="02"?IntroTraining:id==="06"||id==="07"?TacticsTraining:
       (id.startsWith('09')||id.startsWith('10')?AdvancedTraining:BasicTraining);
     const steps=factory(h)[id],root=document.createElement('section');
     root.id='training';root.setAttribute('aria-label','훈련 '+id);
-    root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　훈련 목록</button><button type="button" data-reset>다시 시작</button></div>
+    root.innerHTML=`<div class="trainTools"><button type="button" data-exit>‹　${trial?'체험 종료':'훈련 목록'}</button><button type="button" data-reset>다시 시작</button></div>
       <div class="trainMarks"></div><div class="trainPointer" role="status" hidden></div><div class="trainCoach" role="region" aria-live="polite"></div>`;
     const abort=new AbortController(),options={capture:true,signal:abort.signal};
-    session={root,id,steps,replay,timed,abort,previous:$('fieldName').textContent,
+    session={root,id,steps,replay,timed,previousExit,abort,previous:$('fieldName').textContent,
       coach:root.querySelector('.trainCoach'),marks:root.querySelector('.trainMarks'),tip:root.querySelector('.trainPointer')};
     document.body.append(root);app.dataset.training=id;
     for(const event of ['click','pointerdown'])window.addEventListener(event,guard,options);
@@ -2075,6 +2202,7 @@ globalThis.Training=(()=>{
       requestAnimationFrame(run);
     };
     requestAnimationFrame(run);
+    return true;
   }
   function note(message){
     const el=session?.coach.querySelector('.trainNote');
@@ -2136,6 +2264,7 @@ globalThis.Training=(()=>{
     tip.style.setProperty('--arrow',Math.min(w-6,Math.max(6,x-left))+'px');
   }
   function guard(e){
+    if(e.target.closest?.('.fieldRecovery'))return;
     const s=session;
     if(!s||LandscapeGate.blocked())return;
     if(s.root.contains(e.target)){
@@ -2160,7 +2289,7 @@ globalThis.Training=(()=>{
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
-    if(b.hasAttribute('data-reset')){leave();start(s.id,s.timed,true);return}
+    if(b.hasAttribute('data-reset')){if(s.previousExit)return go(0);leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null){
       s.tiles[b.dataset.tile].click();
       if(session===s&&s.current===item)check();
@@ -2226,7 +2355,7 @@ globalThis.Training=(()=>{
       item.done?'':`<button data-next>${item.next||'다음'}　›</button>`;
     const at=Math.min(index+1,s.steps.length);
     s.coach.style.setProperty('--progress',100*at/s.steps.length+'%');
-    s.coach.innerHTML=`<small>${icon(emblems[Number(s.id.slice(0,2))-1])}훈련 ${s.id}<span>${at} / ${s.steps.length}</span></small>
+    s.coach.innerHTML=`<small>${s.previousExit?icon('mine')+'첫 작전 체험':icon(emblems[Number(s.id.slice(0,2))-1])+'훈련 '+s.id}<span>${at} / ${s.steps.length}</span></small>
       <h3>${value(item.title)}</h3><p>${value(item.text)||''}</p>${value(item.html)||''}
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
@@ -2280,5 +2409,199 @@ globalThis.Training=(()=>{
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,preview,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();
+
+;// Keep round checkpoints out of portable progress. The same attempt ID is
+// restored, so existing reward receipts still prevent double settlement.
+globalThis.CoriumRecovery=(()=>{
+  const script=document.querySelector('script[src*="beta-portal.js"]');
+  const build=script&&new URL(script.src).searchParams.get('v');
+  const table='rounds';
+  let cache,offered='',warned=false,savedId=null;
+  function open(){
+    if(cache)return cache;
+    cache=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('corium-beta-campaign',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore(table);
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result;
+        db.onversionchange=()=>{db.close();cache=null};
+        resolve(db);
+      };
+    });
+    return cache;
+  }
+  async function transaction(write,run){
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(table,write?'readwrite':'readonly');
+      tx.onabort=()=>reject(tx.error);
+      const req=run(tx.objectStore(table));
+      tx.oncomplete=()=>resolve(req.result);
+    });
+  }
+  function eligible(match){
+    const a=match?.attempt;
+    return !!(a&&build&&a.profile===activeProfile&&activeProfile?.startsWith(':beta:')&&
+      !profileData.master&&!a.test&&!a.fragmentsOnly&&!match.rival&&
+      a.mode==='campaign'&&match.matchMode==='campaign'&&a.epoch===profileData.rewardBook.epoch&&
+      !Object.hasOwn(profileData.rewardBook.attempts,a.id));
+  }
+  function saveRound(match){
+    if(!eligible(match)||match.phase!=='command'||match.winner!==null)return;
+    const failed=()=>{
+      if(!warned){warned=true;toast('이 기기에서 라운드를 저장할 수 없어요')}
+    };
+    try{
+      // Clone immediately at the boundary. A transaction may not start until
+      // after the next action, and targets, Sets and Maps must keep identity.
+      const row={build,match:structuredClone(match)};
+      transaction(true,s=>s.put(row,match.attempt.profile)).then(()=>{
+        savedId=match.attempt.id;
+      }).catch(failed);
+    }catch{failed()}
+  }
+  function clear(match){
+    const a=match?.attempt;
+    if(!a?.profile?.startsWith(':beta:')||a.mode!=='campaign'||a.test||a.fragmentsOnly)return;
+    if(savedId===a.id)savedId=null;
+    transaction(true,s=>{
+      const req=s.get(a.profile);
+      req.onsuccess=()=>{if(req.result?.match?.attempt?.id===a.id)s.delete(a.profile)};
+      return req;
+    }).catch(()=>{});
+  }
+  function valid(row){
+    const m=row?.match,a=m?.attempt;
+    return row?.build===build&&eligible(m)&&m.phase==='command'&&m.winner===null&&
+      a.stageId===m.stageId&&a.version===CampaignRewards.version&&a.faction===m.teams[0]&&
+      CampaignRewards.allowed(profileData,a.faction,a.stageId)&&m.round>=1&&m.round<=CFG.roundLimit&&
+      m.wallCells instanceof Set&&m.damageCues instanceof Map&&m.squadIds[0].length===DECK_SIZE&&
+      m.squadIds[0].every(id=>profileData.owned[a.faction]?.includes(id));
+  }
+  function prompt(title,description,choices){
+    const d=document.createElement('dialog');
+    d.className='fieldRecovery';d.setAttribute('aria-label',title);
+    d.innerHTML='<h2></h2><p></p><footer></footer>';
+    d.querySelector('h2').textContent=title;d.querySelector('p').textContent=description;
+    d.oncancel=e=>e.preventDefault();
+    for(const [label,act] of choices){
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.onclick=()=>{d.close();d.remove();act()};d.querySelector('footer').append(b);
+    }
+    document.body.append(d);d.showModal();
+    return d;
+  }
+  async function offer(version,owner){
+    if(!owner?.startsWith(':beta:')||profileData.master||offered===owner||version!==build)return;
+    offered=owner;
+    try{
+      const row=await transaction(false,s=>s.get(owner));
+      if(!row||owner!==activeProfile||menu!=='home'||state?.winner===null||document.querySelector('dialog[open]'))return;
+      const m=row.match;
+      if(!valid(row)){clear(m);return}
+      prompt('중단한 작전을 이어갈까요?',FactionRegistry.get(m.teams[0]).n+' · '+missionTitle(m.stageId)+
+        '\n'+m.round+'라운드 커맨드 시작 시점 · 코리움 '+m.corium[0]+' / '+m.corium[1]+
+        '\n이 라운드에서 내렸던 명령은 다시 지정해 주세요',[
+        ['이어하기',()=>{
+          if(!valid(row)||activeProfile!==owner||state?.winner===null)return;
+          // Only the battlefield is restored. Keep all newer account data.
+          savedId=m.attempt.id;
+          showMenu('stages');state=m;Object.freeze(state.attempt);
+          frameRemainder=0;lastSlots='';particles=[];shots=[];hidePanels();
+          $('main').classList.add('hide');$('fieldName').textContent=missionTitle(m.stageId);
+          resetBattleCamera();updateHUD();FieldMusic.update();
+        }],
+        ['작전 종료',()=>{
+          clear(m);
+          window.dispatchEvent(new CustomEvent('corium-campaign-discard',{detail:m}));
+        }]
+      ]);
+    }catch{/* Storage can be unavailable on a temporary browser profile. */}
+  }
+  let shield=null,waiting=null,at=0,slow=false;
+  function closeShield(){if(shield){shield.close();shield.remove();shield=null}}
+  function goBack(){
+    if(state?.matchMode==='tutorial'){document.querySelector('#training [data-exit]')?.click();return}
+    if(state?.matchMode==='training-mock'){$('lobbyBtn').click();return}
+    BattleCinema.finish();clear(state);hidePanels();
+    state=null;particles=[];shots=[];frameRemainder=0;
+    showMenu('stages');FieldMusic.update();
+  }
+  function hold(now){
+    if(!state||state.winner!==null||!$('main').classList.contains('hide')){
+      closeShield();waiting=null;return false;
+    }
+    const engine=globalThis.CoriumThree;
+    const status=engine?.fieldAvailability?.(c,state)||'failed';
+    if(status==='painted'){
+      closeShield();waiting=null;return false;
+    }
+    if(waiting!==state){closeShield();waiting=state;at=now;slow=false}
+    if(status==='ready'&&resize()){
+      cam.paintedAt=state.elapsed;
+      TerritosWorld.render(c,W,H,state,state.stageId,cam,cam.paintedAt,false,DPR);
+      return true;
+    }
+    const failed=status==='failed'||now-at>15000;
+    if(failed&&!slow){closeShield();slow=true}
+    if(!shield){
+      const retry=()=>{
+        shield=null;waiting=null;
+        if(!engine?.retryField||status==='loading'){location.reload();return}
+        engine.retryField(c);
+      };
+      const tutorial=['tutorial','training-mock'].includes(state.matchMode);
+      shield=failed?prompt('전장을 불러오지 못했어요','전투 시간은 멈춰 있어요\n연결을 확인한 뒤 다시 시도해 주세요',[
+        ['다시 시도',retry],[tutorial?'훈련 목록':'작전 선택',()=>{shield=null;waiting=null;goBack()}]
+      ]):prompt('전장 준비 중','화면이 준비되면 전투가 시작돼요',[]);
+    }
+    return true;
+  }
+  const pending=match=>!!savedId&&savedId===match?.attempt?.id;
+  return Object.freeze({saveRound,clear,offer,hold,pending});
+})();
+
+;// A disposable tactical exercise. All three answers run the real combat / ore clock.
+globalThis.FirstConvoy=function(h){
+  let worker,hero,foe,choice,won;
+  const lane={x:4,y:5};
+  function reset(){
+    choice='';won=false;
+    h.start({funds:[3980,3900],deck:['U01','U04','U06','U10','U17'],enemyDeck:['B01','B06','B12','B19','B20']});
+    $('fieldName').textContent='마지막 수송';
+    state.upgrades[0][2]=1;
+    worker=activeTroops(0).find(t=>!t.foreman);
+    Object.assign(worker,{x:4,y:6,ix:4,iy:6,face:null,mode:'back',carry:coriumMineYield(0),cargoOrigin:0,move:0,hp:6});
+    state.troops=[worker];
+    hero=h.spawn('U01',3,5);foe=h.spawn('B01',4,4,1);
+    foe.curhp=foe.displayhp=1;
+    state.ready[1]=false;
+    planMove(foe,lane);planAttack(foe,worker,worker);
+    state.ready[1]=true;
+  }
+  const escort=()=>{choice='경계';return planGuard(hero)};
+  const predict=()=>{choice='예측 공격';return planAttack(hero,lane)};
+  const pass=()=>{choice='대기'};
+  function select(){h.goto(1)}
+  const cargo=()=>({x:worker.x,y:worker.y,aboveUnit:true,label:'운송 중 +20'});
+  return {'00':[
+    {title:'마지막 수송',enter:reset,text:'승리까지 20이 부족해요\n운반대를 지킬 수호병을 눌러 주세요',
+      tiles:()=>[cargo(),{x:3,y:5,label:'수호병 선택',aboveUnit:true,click:select}],done:()=>false},
+    {title:'길목을 지켜라',text:'적이 표시된 칸으로 접근해요\n주변 8칸을 경계하거나 진입할 칸을 미리 공격하세요',
+      tiles:[{...lane,label:'적 진입'}],choices:[['대기',pass],['경계',escort],['예측 공격',predict]]},
+    {title:()=>choice+' 명령',text:()=>choice==='경계'?'적이 주변 8칸에 들어오면 반격해요':
+        choice==='예측 공격'?'지금은 빈칸이지만 적이 들어오는 순간을 노려요':'수호병이 움직이지 않아요\n운반대가 위험해질 수 있어요',
+      tiles:()=>choice==='경계'?guardPreview(hero):choice==='예측 공격'?[lane]:[],
+      choices:[['변경',()=>{h.goto(0);return false}],['준비 완료',()=>true]]},
+    {title:'동시 행동',text:'트루퍼가 캐리어까지 갈 수 있을까요?',play:true,
+      enter(){hidePanels();phaseAction()},done:()=>state.winner!==null||worker.hp<=0||state.elapsed>=9},
+    {title:()=>won?'마지막 수송 +20　3,980 → 4,000':'수송이 끊겼어요',wide:true,
+      enter(){won=state.winner===0;BattleCinema.finish()},
+      text:()=>won?(choice==='경계'?'경계로 길목의 적을 막았어요':'예측 적중으로 적을 먼저 쓰러뜨렸어요')+'\n광석이 캐리어에 입고돼 승리했어요':
+        '짐을 실은 트루퍼가 길목에서 쓰러졌어요\n경계나 예측 공격으로 호위해 보세요',
+      choices:[['다시 지휘',()=>{h.goto(0);return false}],['체험 종료',()=>{h.exit();return false}]]}
+  ]};
+};

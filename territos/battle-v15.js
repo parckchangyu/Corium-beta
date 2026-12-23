@@ -69,6 +69,9 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];CaptainOrders.init();
   state.coriumSpent=[0,0];state.plundered=[0,0];
+  if(scenario.campaignMission&&state.matchMode==='campaign'&&!scenario.rival){
+    state.missionStats={front:0,safe:0,sails:0,guard:0,predictions:0,rocks:0,resonance:new Set(),convoy:0,origins:new Set()};
+  }
   state.richDeposits=[0,0];state.compressedSeconds=0;state.settlingCommand=false;
   // Captain identity stays in squadIds[side][0]; all five cards share the opening shuffle.
   for(const [side,pile] of [state.library,state.enemyLibrary].entries()){
@@ -782,6 +785,15 @@ function orderEliteAI(cp,interdict=false,plan=null){
       continue;
     }
     if(inHomeBerth(cp,at)){
+      // In a prolonged losing standoff, assess the same approach cost on
+      // the dock as in the field. No funds, actions or damage are changed.
+      if(plan?.breakout&&opponents.length){
+        const foe=opponents.slice().sort((a,b)=>attackDistance(a,at)-attackDistance(b,at)||a.curhp-b.curhp||a.id.localeCompare(b.id))[0];
+        if(!basicAttackInRange(at,foe,range)||!basicAttackSight(at,foe,false,null,cp)){
+          const steps=approach.get(foe)[key];
+          score-=Math.max(1,steps<0?64:steps)*1.3;
+        }
+      }
       if(score>best){best=score;chosen={path,attack:null}}
       continue;
     }
@@ -904,6 +916,11 @@ function campaignOrders(interdict){
       return (cover?4:0)+(active().some(c=>c.role===u.role)?0:2)-deployCost(1,id)/500;
     };
     if(profile.level>=7)affordable.sort((a,b)=>score(b)-score(a));
+    if(profile.mission&&state.matchMode==='campaign'&&!state.rival){
+      const featured=id=>Number(unitById(id).role==='저격'&&!active().some(u=>u.role==='저격'))*2+
+        Number(state.round>=8&&id===state.squadIds[1][0]);
+      affordable.sort((a,b)=>featured(b)-featured(a));
+    }
     const spot=border(state.site[1]).find(p=>deploymentCell(1,p));
     if(!spot||!affordable.length||!deployElite(1,affordable[0],spot))break;
   }
@@ -1043,6 +1060,7 @@ function phaseAction(){
   state.phase='action';state.left=CFG.action;state.time=0;state.ready=[false,false];
   for(const e of state.events)if(e.type==='carrier'){
     const from=state.site[e.side],delta=(e.site-from+6)%4-2;
+    if(state.missionStats&&e.side===0&&e.site!==from)state.missionStats.sails++;
     state.site[e.side]=e.site;
     state.voyages[e.side]={from,delta,at:state.elapsed};
     audio('departure',border(state.site[e.side])[1]);
@@ -1279,6 +1297,7 @@ function end(){
   }
   state.settlingCommand=false;
   state.phase='ended';
+  globalThis.CoriumRecovery?.clear(state);
   resultStarted=performance.now();
   if(state.carrierHP.some(hp=>hp<=0))audio('sinking');
   hidePanels();
@@ -1412,6 +1431,7 @@ function troopStep(t,dt,eliteHits,hits){
     }
     if(t.progress>=5){
       t.carry=coriumMineYield(t.mine);
+      if(state.missionStats&&t.side===0&&state.environment.kind==='vein'&&t.mine===state.environment.current)state.missionStats.resonance.add(t.mine);
   if(state.tacticalStats){const a=state.tacticalStats.sides[t.side];a.loads++;a.mined+=t.carry;}
 t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=state.elapsed;
       t.haulStarted=false;audio('pickup',pan);vfx('mine',t.x,t.y,t.side);
@@ -1441,6 +1461,7 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
         state.deliveryCues.push({at:state.elapsed,x:t.x,y:t.y,lane:t.lane,amount:t.carry});
         // A route change during the return leg must not reattribute this load.
         if(t.cargoOrigin===0)state.richDeposits[t.side]+=t.carry;
+        if(state.missionStats&&t.side===0&&Number.isInteger(t.cargoOrigin))state.missionStats.origins.add(t.cargoOrigin);
   if(state.tacticalStats){if(t.cargoOrigin===0)state.tacticalStats.sides[t.side].central+=t.carry;}
 
         t.cargoOrigin=null;
@@ -1450,7 +1471,7 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
 
         const recovered=Math.min(t.maxhp-t.hp,t.maxhp*state.economy.deliveryHealPercent/100);
         if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
-        audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
+        if(t.goalAt!==state.elapsed)audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
       }
       t.carry=0;t.mode='to';t.progress=0;t.face=null;
     }else if(miningCellAt(t)&&!miningBlocked(t,t)&&!rivalAtFace(t,t)){
@@ -1585,6 +1606,10 @@ function settleHits(hits){
       const presentation=BattleRead.receipt(hit,actual);
       if(state.phase==='action'&&!globalThis.CORIUM_SKILL_PREVIEW)globalThis.CoriumThree?.recordVolley?.(hit,actual,presentation,BattleRead.get(hit.source),state.elapsed);
       if(typeof DeploymentHUD!=='undefined')DeploymentHUD.strike(hit,actual,presentation);
+      if(state.missionStats&&actual>0&&hit.source.side===0&&target.side===1){
+        if(hit.result==='intercept')state.missionStats.guard++;
+        if(hit.result==='predicted'&&target.id&&!hit.spread)state.missionStats.predictions++;
+      }
       if(hit.source.id&&hit.source.side!==target.side)hit.source.damageDealt=(hit.source.damageDealt||0)+actual;
       if(hit.protecting){
         const receipt=damageReceipt(target);
@@ -1638,6 +1663,7 @@ function settleHits(hits){
     const totals=new Map();
     for(const hit of group)totals.set(hit.source,(totals.get(hit.source)||0)+Math.max(0,hit.damage));
     const source=[...totals].sort(([a,x],[b,y])=>y-x||(FieldAbilities.key(a)<FieldAbilities.key(b)?-1:1))[0][0];
+    if(state.missionStats&&source.side===0&&target.side===1&&!target.id&&target.carry>0)state.missionStats.convoy++;
     if(source.id&&target.id&&source.side!==target.side)source.eliteKills=(source.eliteKills||0)+1;
     if(target.id)state.formationDirty=true;else lostCrew.add(target.side);
     target.removedAt=state.elapsed;
@@ -1791,6 +1817,9 @@ function closeVolley(cp){
 }
 function tacticalFeedback(cp,result,to,target){
   if(cp.order.result===result)return;
+  if(cp.order.result==='blocked'&&target&&['hit','predicted','graze'].includes(result)){
+    cp.feedback={at:state.elapsed,text:'사선 확보'+(cp.order.remaining?' · 잔여 '+cp.order.remaining+'타':''),color:'#9ce1c9'};
+  }
   cp.order.result=result;
   globalThis.CoriumThree?.recordMiss?.(cp,result,state.elapsed,to);
   if(result==='evade'&&target?.id)target.evadedAt=state.elapsed;
@@ -1952,6 +1981,7 @@ function engagement(hits,units=state.captains,localClock=null){
       animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),cp);
       if(outcome.rock){
         RegionEnvironment.hitRock(outcome.rock);
+        if(state.missionStats&&cp.side===0&&outcome.rock.hp<=0)state.missionStats.rocks++;
         cp.attackClosed=true;order.remaining=0;
       }
       else {
@@ -2210,9 +2240,16 @@ settleHits(hits);if(state.winner!==null)return;
     for(const cp of state.captains)if(cp.live)FieldAbilities.emit('actionEnd',cp);
     if(state.tacticalStats&&!state.tacticalStats.damage)state.tacticalStats.silent++;
     state.castQueue.length=0;
+    if(state.missionStats){
+      const allies=state.captains.filter(u=>u.live&&u.side===0);
+      const front=allies.filter(u=>!inHomeBerth(u)).length;
+      state.missionStats.front=Math.max(state.missionStats.front,front);
+      if(front&&state.environment.warning&&!allies.some(u=>RegionEnvironment.inside(u)))state.missionStats.safe++;
+    }
     RegionEnvironment.finish();
     if(state.round>=CFG.roundLimit){end();return}
     commandStart();
+    globalThis.CoriumRecovery?.saveRound(state);
   }
   if(state.phase==='action'){
     state.actionBudget??=CFG.action;
@@ -2267,13 +2304,34 @@ function onCarrierHull(x,y,side=0) {
   return Math.abs(length)<96&&Math.abs(width)<23;
 }
 let lastScenePaint=0,frameRemainder=0,resultStarted=-Infinity;
+// A foreground GPU slower than four frames/s must still be able to finish
+// a crossing. Never accumulate elapsed background or loading time.
+const BattleFrameClock=(()=>{
+  let previous=null,slow=false;
+  const reset=()=>{previous=null;slow=false};
+  document.addEventListener?.('visibilitychange',reset);
+  function advance(scene,dt){
+    if(previous!==scene){previous=scene;slow=false;return 0}
+    if(!Number.isFinite(dt)||dt<0||dt>2){slow=false;return 0}
+    if(dt<=.25){slow=false;return dt}
+    // Discard an isolated stall. Cap consecutive slow frames at four ticks.
+    const step=slow ? .2 : 0;
+    slow=true;
+    return step;
+  }
+  return {advance,reset};
+})();
+
 function frame(now) {
   const stage=state?.stageId;
   requestAnimationFrame(frame);
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
   const reel=typeof BattleCinema!=='undefined'?BattleCinema.frame(now):null;
-  if (document.hidden || LandscapeGate.blocked()) { frameRemainder=0; return; }
+  if(document.hidden||LandscapeGate.blocked()||globalThis.CoriumRecovery?.hold(now)){
+    BattleFrameClock.reset();frameRemainder=0;return;
+  }
+  if(reel||state?.pause||state?.winner!==null)BattleFrameClock.reset();
   if(reel){
     frameRemainder=0;
     if(resize()){cam.paintedAt=state.elapsed+reel.age*(reel.kind==='result'&&BattleFinale.read(state,CFG.goal).ore ? .32 : 1);TerritosWorld.render(c,W,H,state,stage,cam,cam.paintedAt,false,DPR)}
@@ -2292,7 +2350,7 @@ function frame(now) {
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
     if(state.matchMode==='tutorial'){frameRemainder=Training.playing()?frameRemainder+Math.min(.1,dt):0}
-    else frameRemainder+=dt>.25?0:dt;
+    else frameRemainder+=BattleFrameClock.advance(state,dt);
     while(frameRemainder+1e-9>=BATTLE_STEP){
       const phaseBefore=state.phase,roundBefore=state.round;
       frameRemainder=Math.max(0,frameRemainder-BATTLE_STEP);
@@ -2497,6 +2555,7 @@ $('menuPlay').onclick=()=>{if(!state||state.winner!==null)showMenu('stages');els
 
 $('lobbyBtn').onclick = () => {
   if (state && state.winner === null && confirm('진행 중인 작전을 종료하고 로비로 돌아갈까?')) {
+    globalThis.CoriumRecovery?.clear(state);
     hidePanels();
     state = null;
     selection = null;
@@ -2601,9 +2660,32 @@ const StoryOrders=(()=>{
     // lane cannot protect this one just by being alive.
     if(state.round>=5&&crew.length>=5)plan.profile.escorts=2;
   }
+  // Both garrisons are visible. A patrol pacing the first tile in front
+  // of the AI berth still counts as a home guard. The player must actually
+  // stay docked. Observe three consecutive windows while losing on ore.
+  function breakout(){
+    if(state.rival||state.matchMode!=='campaign'||!state.campaignDifficulty)return false;
+    if(state.garrisonRound===state.round)return !!state.garrisonPush;
+    const player=state.captains.filter(u=>u.live&&u.side===0);
+    const ours=state.captains.filter(u=>u.live&&u.side===1);
+    const trailing=state.corium[1]<state.corium[0]&&player.length>0&&player.every(u=>inHomeBerth(u));
+    const atHome=ours.length>0&&ours.every(u=>inHomeBerth(u)||border(state.site[1]).some(p=>attackDistance(u,p)<=1));
+    const previous=state.garrisonRound===state.round-1?state.garrisonWait:0;
+    state.garrisonRound=state.round;
+    state.garrisonWait=trailing&&atHome?previous+1:0;
+    state.garrisonPush=trailing&&(!!state.garrisonPush||state.garrisonWait>=3);
+    return state.garrisonPush;
+  }
   function orders(plan){
     const {mission}=plan.profile;
     if(!mission)return plan;
+    if(breakout()){
+      plan.breakout=true;
+      state.pressureStart??=state.round;
+      // Give a sortie three rounds to close the gap. If the player remains
+      // ahead and docked, threaten the carrier from round 10 onward.
+      if(state.round>=state.pressureStart+3&&state.round>=10&&plan.mode!=='defend')plan.mode='raid';
+    }else state.pressureStart=null;
     if(mission===1){
       const home=state.mineSelection[1];
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
@@ -2613,10 +2695,11 @@ const StoryOrders=(()=>{
     if(mission<3){
       const raidAt=mission===1?10:7;
       if(mission===2)scoutConvoy(plan,raidAt);
-      // The introductory mission still gives credit for any deployment.
-      // In mission 2 isolated defenders can also leave the crossing open.
+      // A deployed starter prevents the automatic raid. A prolonged
+      // losing standoff can still trigger the conditional sortie above.
       const guarded=state.captains.some(u=>u.side===0&&u.live&&(mission===1||!inHomeBerth(u)));
-      if(state.round>=raidAt&&(plan.flank||!guarded)){
+      const standoff=mission===1&&plan.breakout&&plan.mode==='raid';
+      if(state.round>=raidAt&&(plan.flank||!guarded||standoff)){
         plan.mode='raid';
         // Allow a second paid sortie four rounds after raids unlock.
         if(state.round>=raidAt+4)plan.profile.escorts=2;

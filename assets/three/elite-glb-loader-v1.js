@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
-import {isolateFootWeights} from './elite-performance.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
+import {secondary,shadeCloth} from './battle-life.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {isolateFootWeights} from './elite-performance.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
-import {createUnitArt} from './unit-art-v1313.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {createUnitArt} from './unit-art-v1313.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){

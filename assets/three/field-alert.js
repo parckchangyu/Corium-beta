@@ -1,5 +1,5 @@
-import {breeze} from './battle-life.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
-import {characterFor} from './elite-character.js?rev=77c390d5d0cabf7ebbaa6eed0b2778411bf0ae8e';
+import {breeze} from './battle-life.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {characterFor} from './elite-character.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
 
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const beat=(t,a,b,c)=>smooth((t-a)/(b-a))*(1-smooth((t-b)/(c-b)));

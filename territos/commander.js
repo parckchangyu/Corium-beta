@@ -419,6 +419,34 @@ async function pickFighter(id){
   slot?.focus({preventScroll:true});
 }
 // Only released factions enter recruitment. An optional recruitment flag excludes a released display-only package.
+// All changes run inside economicChange against the last persisted account.
+// A voucher number binds the selection to the next *unspent* choice so a
+// second tab cannot accidentally redeem the same choice for a different ID.
+const Recruitment=(()=>{
+  function status(data,team){
+    const {draws=0,used=0}=data.rewardBook.recruitment?.[team]||{};
+    return {progress:draws%10,available:Math.floor(draws/10)-used,serial:used+1};
+  }
+  function count(data,pool,quantity){
+    if(pool.id==='mixed'||!SeasonRoutes[pool.id]||pool.unitCost<=0)return;
+    const journal=data.rewardBook.recruitment??={};
+    const row=journal[pool.id]??={draws:0,used:0};
+    row.draws+=quantity;
+  }
+  function choose(data,team,id,serial){
+    if(!Object.hasOwn(SeasonRoutes,team)||data.master)return null;
+    const ticket=status(data,team);
+    if(ticket.available<1||ticket.serial!==serial)return null;
+    const pool=Supply.pools(data).find(p=>p.id===team);
+    const owned=data.owned[team];
+    if(!pool?.units.some(u=>u.id===id)||owned.includes(id))return null;
+    owned.push(id);
+    data.rewardBook.recruitment[team].used++;
+    return {id,duplicate:false,fragments:0,practice:false,chosen:true};
+  }
+  return {status,count,choose};
+})();
+
 const Supply={
   title:id=>(id==='mixed'?'통합':FactionRegistry.get(id).n)+' 상자',
   pools(data=profileData){
@@ -457,6 +485,7 @@ function drawPack(data,pool,quantity,practice=false){
     else if(!practice)ids.push(u.id);
     results.push({id:u.id,duplicate,practice,fragments:duplicate?EliteGrowth.duplicate:0});
   }
+  if(!practice)Recruitment.count(data,pool,quantity);
   return results;
 }
 async function packOffer(faction,quantity=1){
@@ -493,9 +522,10 @@ start=function(scenario={}){
   let practice=false;
   /* beta-access */ practice=!!profileData.master; /* /beta-access */
   if(scenario.rival)state.rival=scenario.rival;
-  state.attempt=Object.freeze({id:receiptId(),profile:activeProfile,epoch:profileData.rewardBook.epoch,
+  state.attempt=Object.freeze({id:receiptId(),profile:activeProfile,leader:deck[0],epoch:profileData.rewardBook.epoch,
     mode:scenario.rival?'arena':state.matchMode,faction:state.teams[0],seasonId:'s1',stageId:state.stageId,version:CampaignRewards.version,
     fragmentsOnly:practice,test:!!(scenario.test||scenario.tacticalStudy||scenario.openingFunds||scenario.economy)||scenario.mode!=='campaign'||(!practice&&!scenario.rival&&!CampaignRewards.allowed(profileData,prefFaction,state.stageId))});
+  globalThis.CoriumRecovery?.saveRound(state);
 };
 const pendingKey=()=>PROFILE_DB+'-pending-'+activeProfile;
 function cachePending(attempt,remove=false){
