@@ -17,20 +17,21 @@ export function playback(s,one){
   return one(s,'return {mount,play,reset,audioPosition,sound:', 'return {mount,play,reset,audioPosition,playback,sound:');
 }
 export function buttons(s,one){
-  s=one(s,'<output id="demoRead"',`<div class="castTransport" role="group" aria-label="스킬 시연 제어">
+  s=one(s,' SKILLS</span></div>',` SKILLS</span><div class="castTransport" role="group" aria-label="스킬 시연 제어">
         <button type="button" data-cast="replay" aria-label="처음부터 다시 보기" disabled>↺</button>
         <button type="button" data-cast="pause" aria-label="일시 정지" disabled>Ⅱ</button>
         <button type="button" data-cast="rate" aria-label="절반 속도로 재생" disabled>1×</button>
-      </div><output id="demoRead"`);
+      </div></div>`);
   return one(s,'        frame.dataset.phase=phase;',`        frame.dataset.phase=phase;
         if(frame.id==='skillFrame'){
-          for(const button of frame.parentElement.querySelectorAll('[data-cast]')){
+          const controls=frame.closest('.bookDetail')?.previousElementSibling;
+          for(const button of controls?.querySelectorAll('[data-cast]')||[]){
             button.disabled=!['playing','done'].includes(phase);
             button.onclick=()=>{
               const status=demo.playback(button.dataset.cast);
               if(!status)return;
-              const pause=frame.parentElement.querySelector('[data-cast="pause"]');
-              const rate=frame.parentElement.querySelector('[data-cast="rate"]');
+              const pause=controls.querySelector('[data-cast="pause"]');
+              const rate=controls.querySelector('[data-cast="rate"]');
               pause.textContent=status.paused?'▶':'Ⅱ';
               pause.setAttribute('aria-label',status.paused?'계속 재생':'일시 정지');
               rate.textContent=status.rate+'×';
@@ -40,9 +41,8 @@ export function buttons(s,one){
         }`);
 }
 export const transportCSS=`
-.bookDetail .demoBox{position:relative}
-.castTransport{position:absolute;right:5px;top:5px;display:flex;gap:4px}
-.castTransport button{min-width:32px;min-height:32px;padding:2px 5px;background:#07141cd9;border:1px solid #83bac066;color:#e0f6f9;font:700 14px system-ui;font-variant-numeric:tabular-nums;border-radius:5px}
+.bookTrail .castTransport{margin-left:auto;display:flex;gap:5px;align-items:center}
+.bookTrail .castTransport button{min-width:42px;min-height:32px;padding:2px 5px;background:#07141cd9;border:1px solid #83bac066;color:#e0f6f9;font:700 14px system-ui;font-variant-numeric:tabular-nums;border-radius:5px}
 .castTransport button:focus-visible,.castTransport button:active{color:var(--lime);outline:1px solid currentColor}
 .castTransport button:disabled{opacity:.35}
 `;

@@ -472,6 +472,8 @@ try:
     report["skillBefore"]=demo.evaluate("()=>CoriumThree.state()")
     demo.locator("canvas.corium-three-world").screenshot(path=out/"skill-demo.png")
     assert page.locator('.demoBox button').count()==0
+    assert page.locator('.bookTrail [data-cast]').evaluate_all(
+        "rows=>rows.filter(b=>!b.disabled).map(b=>b.dataset.cast)")==['replay','pause','rate']
     demo.wait_for_function("id=>state.skillMetrics[id]?.casts>0||state.skillCues.length>0",arg=active,timeout=30000)
     demo.wait_for_function("()=>CoriumThree.state().effects>0",timeout=12000)
     demo.locator("canvas.corium-three-world").screenshot(path=out/"skill-effect.png")
