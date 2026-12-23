@@ -65,7 +65,9 @@ try:
    assert swipe(.75,.25)>c
    canvas.press("Home");assert float(stage.get_attribute("data-yaw"))==0
    assert stage.locator('.eliteOrbitHint,.eliteModelStage button').count()==0
-   assert abs(int(canvas.get_attribute('data-miniature-width'))-bounds['width']*.96)<=1.5
+   # The dossier now uses the same high-density ceiling as a short battlefield.
+   density=min(1.44,page.evaluate("window.devicePixelRatio"))
+   assert abs(int(canvas.get_attribute('data-miniature-width'))-bounds['width']*density)<=1.5
    assert page.locator(".eliteDossier .eliteBust,.eliteDossier .eliteIdentityPair,.eliteDossier img.eliteModelFallback").count()==0
    assert page.locator(".eliteTitleLine > .eliteUnitCode").inner_text()==uid
    assert page.locator(".eliteModelTop .eliteUnitCode").count()==0
@@ -80,7 +82,10 @@ try:
    assert not page.locator(".eliteOwnership").inner_text().strip()
    assert not page.locator("[data-model-status]").is_visible()
    assert page.locator(".eliteTokenDisplay figcaption").count()==0
-   assert page.locator("#sheetSource,#sheetLore,.eliteDossier details").count()==0
+   assert page.locator("#sheetLore,.eliteDossier details").count()==0
+   assert page.locator("#eliteInfoDialog .eliteLinks #sheetSource").count()==1
+   assert not page.locator("#sheetSource").is_visible()
+   assert not page.locator("#sheetBoard").is_visible()
    assert page.locator("#sheetBack").get_attribute("aria-label")=="뒤로 가기"
    assert page.locator(".eliteModelIdentity #sheetBack").count()==1
    assert page.locator(".eliteDossierActions").count()==0
@@ -154,6 +159,8 @@ try:
    page.wait_for_function("!document.querySelector('#recruitOverlay').classList.contains('open')")
    page.locator("#sheetInfo").click()
    assert page.locator("#eliteInfoDialog").evaluate("d=>d.open")
+   assert page.locator("#sheetSource").is_visible()
+   assert page.locator("#sheetBoard").is_visible()==page.evaluate("id=>profileData.owned[unitById(id).faction].includes(id)",uid)
    # Validate lore and the new class/tactics/weakness block independently.
    assert page.locator('#eliteInfoDialog .recordLabel').all_inner_texts()==['유닛 특징','유닛 약점','획득 경로']
    assert page.locator('#eliteInfoDialog > p.unitStory').inner_text().strip()
