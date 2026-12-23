@@ -18,6 +18,14 @@ function replace(source,from,to){
   return next;
 }
 
+// Reuse the shader's palette and ID mapping without importing the 3D loader
+// or its dependencies on the login, collection or formation screens.
+export function rankSource(loader,script){
+  const palette=loader.match(/const trim=Object\.freeze\(\{[\s\S]*?\}\);\s*export function insignia\(id\)\{[^}]+\}/)?.[0];
+  if(!palette||palette.match(/0x[0-9a-f]{6}\b/gi)?.length!==80)throw Error('Missing equipment enamel for the 80 elites');
+  return replace(script,'/* equipment enamel */',palette.replace('export function','function'));
+}
+
 // Adapt the fully staged BETA, keeping the release source, route IDs, save keys
 // and dossier/skill callbacks unchanged. Ship the prose with the menu script.
 // Only the selected scene makes an image request.
@@ -29,9 +37,17 @@ export async function installHeadquarters(root,version){
   const book=JSON.parse(await local('season1.ko.json'));
   const reader=await local('reader.js');
   const css=await local('headquarters.css');
+  const loader=await readFile(join(root,'assets/three/elite-glb-loader-v1.js'),'utf8');
+  const regalia=rankSource(loader,await local('regalia.js'));
+  await patch('territos/v17/tactics.js',s=>regalia+'\n'+replace(s,
+    'src="${tokenUrl(u)}"></span>', 'src="${tokenUrl(u)}">${RankInsignia.pin(u.id,u.promoted)}</span>'));
   await cp(new URL('./art/',import.meta.url),join(root,'territos/v17/hq/art'),{recursive:true});
   await cp(new URL('./supply-crate.webp',import.meta.url),join(root,'territos/v17/hq/supply-crate.webp'));
-  await patch('territos/v17/reward-ui.js',s=>replace(s,"card?.querySelector('summary')","card?.querySelector('[data-pack]')"));
+  await patch('territos/v17/reward-ui.js',s=>{
+    s=replace(s,'const picture=id=>`<img alt="" src="${PortraitArt.url(id)}">`;',
+      'const picture=id=>RankInsignia.portrait(id,`<img alt="" src="${PortraitArt.url(id)}">`);');
+    return replace(s,"card?.querySelector('summary')","card?.querySelector('[data-pack]')");
+  });
   await patch('beta-portal.css',s=>s+'\n'+css);
   await patch('index.html',s=>{
     const tabs=navigation.map(([,id,name,,icon])=>`<button id="${id}"><i data-icon="${icon}"></i>${name}</button>`).join('');
@@ -43,6 +59,8 @@ export async function installHeadquarters(root,version){
     </div><button id="mainAudio"`);
   });
   await patch('territos/v17/shell.js',s=>{
+    s=replace(s,'${portrait}${leader?', '${RankInsignia.portrait(u.id,portrait)}${leader?');
+    s=replace(s,'<img src="${PortraitArt.url(id)}" alt="">${badge}', '${RankInsignia.portrait(id,`<img src="${PortraitArt.url(id)}" alt="">`)}${badge}');
     s=replace(s,'게임 시작<i class="endSlashes">','${Expedition.nav[0][2]}<i class="endSlashes">');
     s=replace(s,'새로 발견된 행성, 테리토스<br>보랏빛 코리움 광맥을 향해 네 세력의 캐리어가 집결한다',
       '관측 이래 최초로 억 단위의 코리움이 발견됐다<br>테리토스의 해안에서 네 세력의 전쟁이 시작된다');
@@ -58,6 +76,8 @@ export async function installHeadquarters(root,version){
   });
   await patch('territos/v17/skill-book.js',s=>replace(s,'<h2>스킬</h2>','<h2>스킬 교본</h2>'));
   await patch('territos/v17/expedition.js',s=>{
+    const avatar='<img loading="lazy" decoding="async" src="${PortraitArt.url(u.id)}" alt="">';
+    s=replace(s,avatar,'${RankInsignia.portrait(u.id,`'+avatar+'`)}');
     s=replace(s,/  const nav=\[[\s\S]*?\];/,'  const nav='+JSON.stringify(navigation)+';');
     s=replace(s,/prologue:'[^']*'/,"prologue:book.prologue.map(descriptionLines).join('</p><p>')");
     s=replace(s,"timeline:['테리토스 발견','각 원정대의 테리토스 진입']",

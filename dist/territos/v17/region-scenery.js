@@ -543,8 +543,27 @@ function finishSurface(material,kind,uniforms,preamble,operation){
 
 // Keep the height field unchanged. The diffuse treatment is a function of
 // continuous world coordinates, across all 112 interior terrain boundaries.
-const floorProgram=`
+// Use one sand ramp on both sides of the imported terrain boundary.
+// The flat part of the shore blend samples the same field UVs as the board.
+const sandProgram=`
   uniform vec3 operationTint;
+  vec3 gradeSand(vec3 c,vec2 p,float edge){
+      float outer=smoothstep(3.45,5.2,edge);
+      vec3 paint=c*operationTint;
+      // A warm edge to the sand, greener grass. Cut the highest-frequency
+      // contrast in the centre, keeping the natural contact with the cliff.
+      float grass=smoothstep(-.105,.028,c.g-c.r);
+      vec3 base=mix(vec3(.51,.325,.136),vec3(.195,.256,.064),grass);
+      paint=mix(paint,base,(1.-outer)*.29);
+      paint*=mix(vec3(1.035,.968,.86),vec3(.88,1.045,.74),grass);
+      float coastSun=smoothstep(-3.7,3.4,p.x-.15*p.y);
+      paint*=mix(vec3(1.06,.98,.80),vec3(.89,.86,.98),coastSun);
+      float lee=smoothstep(3.2,4.35,edge);
+      paint*=mix(vec3(1.),vec3(.865,.895,.976),lee);
+      return paint;
+  }
+`;
+const floorProgram=sandProgram+`
   uniform float coastTime,quietCore,ridgeDetail;
   uniform vec4 mineral[3];
   uniform vec4 coverRock[7];
@@ -561,12 +580,7 @@ const floorProgram=`
     float outer=smoothstep(3.45,5.2,edge);
     vec3 paint=c*operationTint;
     #if BIO_REGION == 0
-      // A warm edge to the sand, greener grass. Cut the highest-frequency
-      // contrast in the centre, keeping the natural contact with the cliff.
-      float grass=smoothstep(-.105,.028,c.g-c.r);
-      vec3 base=mix(vec3(.51,.325,.136),vec3(.195,.256,.064),grass);
-      paint=mix(paint,base,(1.-outer)*.29);
-      paint*=mix(vec3(1.035,.968,.86),vec3(.896,1.045,.836),grass);
+      paint=gradeSand(c,p,edge);
     #elif BIO_REGION == 1
       paint=mix(paint,vec3(.53,.244,.103),.17*(1.-outer));
       paint*=mix(vec3(1.05,.989,.87),vec3(1.098,.922,.874),outer);
@@ -604,7 +618,7 @@ const floorProgram=`
       float big=j==0?1.:0.;
       castAmount=max(castAmount,propShadow(d,.42+.44*big,.19+.13*big)*mineral[j].z);
       float light=max(0.,1.-dot(d,d)*mix(3.2,1.64,big));
-      glow+=light*light*mineral[j].z*mineral[j].w*vec3(.155,.043,.275);
+      glow+=light*light*mineral[j].z*mineral[j].w*vec3(.32,.075,.54);
     }
     for(int j=0;j<7;++j){
       if(j>=liveRocks)break;
@@ -620,7 +634,7 @@ const floorProgram=`
   }
 `;
 
-const wetProgram=`
+const wetProgram=sandProgram+`
   uniform float coastTime;
   vec3 strataLight(vec3 c,vec3 p){
     float wet=1.-smoothstep(-.92,-.37,p.y);
@@ -628,8 +642,20 @@ const wetProgram=`
     float seam=smoothstep(.86,.96,fract(layer*7.));
     float shine=smoothstep(.55,.96,sin(2.2*p.x+6.*p.z-coastTime*1.21));
     vec3 stone=c*mix(vec3(1.10,.995,.945),vec3(.56,.77,.90),wet);
+    // Use the visible facet of the original terrain. Its dusk-facing
+    // shelves catch sky blue while the other side carries the last sunlight.
+    vec3 surface=cross(dFdx(p),dFdy(p));
+    vec3 n=surface*inversesqrt(max(dot(surface,surface),1.e-14));
+    float key=dot(n,vec3(-.782,.612,.117));
+    float cliff=1.-smoothstep(.72,.99,n.y);
+    float sun=smoothstep(.10,.88,key);
+    vec3 arc=mix(vec3(.49,.59,.91),vec3(1.54,1.06,.69),sun);
+    stone*=mix(vec3(1.),arc,.96*cliff);
     stone+=wet*shine*vec3(.024,.079,.092);
-    return stone*(1.+(.21*seam-.022));
+    stone+=cliff*sun*sun*vec3(.149,.058,.017)*(.50+.78*seam);
+    float edge=max(abs(p.x),abs(p.z));
+    float toSand=(1.-smoothstep(4.,4.78,edge))*smoothstep(.5,.88,n.y);
+    return mix(stone*(1.+(.18*seam-.022)),gradeSand(c,p.xz,edge),toSand);
   }
 `;
 
@@ -663,7 +689,10 @@ function tide(water,grade,uniforms,variant){
     float reef=1.-smoothstep(-.38,.21,dot(normalize(cameraPosition.xz),outward));
     surface=mix(surface,shallow,.60*reef*(1.-smoothstep(.75,1.48,dReef)));
     surface=mix(surface,foam,reef*laceReef*(.23+.62*wave));
-    surface+=sun*vec3(.32,.296,.187)*smoothstep(.08,.76,d);
+    float lane=1.-smoothstep(.37,2.8,abs(.48*p.x-.87*p.y+1.2));
+    float glitter=smoothstep(.76,.99,ripple)*smoothstep(.57,.85,spray);
+    surface+=sun*vec3(.52,.396,.197)*smoothstep(.08,.76,d);
+    surface+=vec3(.44,.199,.081)*lane*lane*glitter;
     surface=mix(surface,vec3(.72,.96,.95),edge*(.15+.58*bubbles));
     gl_FragColor.rgb=surface;
     #include <colorspace_fragment>
@@ -692,8 +721,8 @@ export function finishPrism(material){
         float head=smoothstep(.742,.784,zCrystal);
         float band=1.-smoothstep(.007,.036,abs(zCrystal-.76));
         outgoingLight*=mix(vec3(.48,.34,.66),vec3(.93,.68,1.16),veinGlow);
-        outgoingLight+=vec3(.42,.21,.61)*veinGlow*(.64*lines+.82*rim*rim+.41*band);
-        outgoingLight+=vec3(.72,.46,.76)*head*(.32+.47*lines+.28*normal.y);
+        outgoingLight+=vec3(.54,.25,.79)*veinGlow*(.70*lines+.86*rim*rim+.57*band);
+        outgoingLight+=vec3(.92,.57,.99)*head*(.41+.47*lines+.34*normal.y);
         #include <opaque_fragment>
       `);
   };
@@ -717,7 +746,7 @@ export function mountScenery(T,i,e,ownMesh){
       finishSurface(m,'field-'+art.zone,floor,'#define BIO_REGION '+art.zone+'\n'+floorProgram,
         'gl_FragColor.rgb=lightDistrict(gl_FragColor.rgb,biotopePos.xz);');
     }else if(key.startsWith('coast-pixel-v1306-')){
-      finishSurface(m,'wet',shared,wetProgram,'gl_FragColor.rgb=strataLight(gl_FragColor.rgb,biotopePos);');
+      finishSurface(m,'wet',floor,wetProgram,'gl_FragColor.rgb=strataLight(gl_FragColor.rgb,biotopePos);');
     }
   }
   tide(i.water,grade,shared,art.variant);

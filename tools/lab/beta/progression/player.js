@@ -42,7 +42,7 @@ const ExpeditionProgress=(()=>{
       const g=EliteGrowth.status(owner,u.id);
       const status=!owned?'미보유':g.ready?'성장 가능':g.fragments+(g.cost?' / '+g.cost:'')+' 조각';
       return `<button type="button" data-elite-id="${u.id}" ${owned?'':'data-missing'} aria-pressed="false">
-        <img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · 사거리 ${u.rng}</small><em>${status}</em></span>
+        ${RankInsignia.portrait(u.id,`<img src="${PortraitArt.url(u.id)}" alt="">`)}<span><b>${u.name}</b><small>${u.role} · 사거리 ${u.rng}</small><em>${status}</em></span>
       </button>`;
     };
     sheet.innerHTML=`<header><h2 id="catalogTitle">${pool.name}</h2><span>미보유 ${newUnits.length} / ${pool.units.length}명</span>

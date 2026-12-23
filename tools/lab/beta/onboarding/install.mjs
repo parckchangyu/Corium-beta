@@ -13,8 +13,8 @@ export async function installOnboarding(patch,one){
     '  if(changing)Feedback.enter(pane,',
     '  globalThis.TrainingProfile?.screen();\n  if(changing)Feedback.enter(pane,'));
   await patch('territos/v17/expedition.js',s=>one(s,
-    '      }else elites();\n    }\n    if(up)up.onclick=',
-    '      }else elites();\n      if(ok)globalThis.TrainingProfile?.growth(action,u);\n    }\n    if(up)up.onclick='));
+    '    }\n    if(up)up.onclick=',
+    '      if(ok)globalThis.TrainingProfile?.growth(action,u);\n    }\n    if(up)up.onclick='));
   await patch('beta-portal.js',s=>s+'\n;'+profile+'\n;'+guides);
   await patch('beta-portal.css',s=>s+'\n'+css);
 }

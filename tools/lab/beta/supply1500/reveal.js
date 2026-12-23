@@ -29,7 +29,7 @@ globalThis.SupplyReveal=(()=>{
     const kind=item.duplicate?'shards':item.practice?'practice':'new';
     return `<button class="supplyTile" data-result="${kind}" type="button" data-detail="${item.id}"
         style="--arrival:${index*45}ms;--house:${team.color}" aria-label="${badge(item)} · ${u.name} 상세 보기">
-      <strong>${badge(item)}</strong>${tokenFront(u)}
+      <strong>${badge(item)}</strong>${RankInsignia.token(u)}
       <span class="recruitName">${u.name}</span>
       <small>${team.n} · ${u.role}</small>
     </button>`;

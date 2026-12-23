@@ -1156,13 +1156,13 @@ globalThis.CoriumThree=(()=>{
     // the central frontage of all four carrier sites, regardless of ownership.
     const shell=i.ground.children.filter(o=>o.isMesh&&/Blender V022 \/ (?:Sandstone|V013 shore blend)/.test(o.name));
     const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
-    for(const sx of [-1,1])for(const sz of [-1,1])for(let j=0;j<5;j++){
+    for(const sx of [-1,1])for(const sz of [-1,1])for(let j=0;j<17;j++){
       const seed=(sx+2)*100+(sz+2)*20+j,x=sx*(4.21+.54*artRand(seed,1)),z=sz*(4.12+.53*artRand(seed,2));
       ray.set(new T.Vector3(x,2,z),down);ray.far=4;
       const hit=ray.intersectObjects(shell,false)[0];
       if(!hit||hit.point.y<-.48||Math.abs(hit.face?.normal?.y||0)<.53)continue;
-      const size=.9+.22*artRand(seed,3);
-      edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU});
+      const size=1.+.82*artRand(seed,3);
+      edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU,color:j%4===0?0xffe787:0xfffcd6});
       if(j%2===0)edgeStones.push({x:x+sx*.06,y:hit.point.y+.024,z:z+sz*.045,sx:.059,sy:.027,sz:.046,angle:artRand(seed,6)*TAU,color:0xb6a48b});
     }
     const foliageMat=()=>grassMaterial(i);

@@ -266,6 +266,28 @@ dialog.hqReader[open]{display:grid;grid-template-rows:clamp(34px,8vh,70px) minma
 .eliteDossier .eliteUnitCode[data-promoted]{color:#ffda87}
 .eliteDossier .eliteUnitCode[data-promoted]::after{content:" ✦"}
 .tokenFront[data-promoted] img{filter:drop-shadow(0 0 1.5px #ffdd8c) drop-shadow(0 0 4px #ffe19666)}
+/* A gilt clasp with the same enamel as the miniature. Never intercept a
+   tap, resize the original image or tint its face and identification marks. */
+.rankPortrait{display:inline-flex;flex:none;position:relative;font-style:normal}
+.squadPreview .rankPortrait{width:100%}
+.rankClasp{
+  position:absolute;right:0;bottom:0;pointer-events:none;
+  width:clamp(12px,29%,20px);aspect-ratio:1;filter:drop-shadow(0 1px 1px #00101c);
+  background:linear-gradient(154deg,#fff8cf 0 28%,#e9af52 47%,#94521f 68%,#ffe6a4 79%);
+  clip-path:polygon(0 25%,26% 28%,50% 0,74% 28%,100% 25%,93% 60%,50% 100%,7% 60%)
+}
+.rankClasp::before,.rankClasp::after{
+  content:"";position:absolute;inset:21% 24% 25%;transform:rotate(45deg);background:#11202c
+}
+.rankClasp::after{inset:27% 30% 31%;background:linear-gradient(130deg,#ffffff6b,transparent 43%,#0003),var(--enamel)}
+.tokenFront .rankClasp{width:clamp(14px,24%,39px);right:5%;bottom:4%}
+@media(prefers-reduced-motion:no-preference){
+  .rankClasp.justEarned{animation:claspLight .76s ease-out}
+}
+@keyframes claspLight{
+  25%{filter:brightness(1.95);scale:1.2}
+  65%{filter:brightness(1.18);scale:1}
+}
 @container (max-width:745px){
  .eliteDossier .eliteQuickStats:has(.eliteGain)>div{padding-inline:3px;gap:2px}
  .eliteQuickStats .eliteGain{margin-inline-start:.2em;font-size:10px}

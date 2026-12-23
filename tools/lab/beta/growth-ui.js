@@ -59,7 +59,11 @@
         pane.querySelector('.fragmentTrack i').style.width=fragmentWidth(next)+'%';
         bindGrowth(u,next,info);
         $('levelUp')?.focus({preventScroll:true});
-      }else elites();
+      }else{
+        elites();
+        if(ok&&action==='promote'&&!Feedback.reduced())
+          $('sheetToken')?.querySelector('.rankClasp')?.classList.add('justEarned');
+      }
     }
     if(up)up.onclick=()=>apply(g.ready?'up':'promote');
     const reset=$('resetGrowth');
