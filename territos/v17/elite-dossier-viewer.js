@@ -1,7 +1,7 @@
 // Elite dossier: actual field models, never a second character mesh.
 import * as T from '../../assets/three/three.module.min.js';
-import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {finishActor} from '../../assets/three/field-light.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
+import {loadEliteArt} from '../../assets/three/elite-glb-loader-v1.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {finishActor} from '../../assets/three/field-light.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
 const root=new URL('../../assets/three/',import.meta.url);
 let current=null;
 const tau=2*Math.PI,initial=.32;

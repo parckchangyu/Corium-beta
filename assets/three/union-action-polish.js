@@ -1,24 +1,24 @@
-import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {applyTurnStep} from './turn-step.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {layerPresence} from './field-presence.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {layerVolley} from './volley-motion.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {layerCombatRest} from './combat-rest.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {layerStatus} from './status-motion.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {articulatePivot} from './field-direction.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {layerForced} from './forced-motion.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {finishExchange} from './battle-life.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {supportVertices} from './final-pose.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
+import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {applyTurnStep} from './turn-step.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {layerPresence} from './field-presence.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {layerVolley} from './volley-motion.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {layerCombatRest} from './combat-rest.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {layerStatus} from './status-motion.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {articulatePivot} from './field-direction.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {layerForced} from './forced-motion.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {finishExchange} from './battle-life.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {supportVertices} from './final-pose.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {restCycle} from './crew-motion.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {guarding,preparing} from './elite-motion-events.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {lifeMotion} from './life-motion.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {stageBody,finishMotion} from './elite-performance.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
-import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619';
+import {restCycle} from './crew-motion.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {guarding,preparing} from './elite-motion-events.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {lifeMotion} from './life-motion.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
 const rows={
   "U01": [
     "shield-vanguard",
@@ -1329,6 +1329,9 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(blend>=1&&(!handoff||now-handoff.at>=Math.max(handoff.head,handoff.arms)))r.transition=null;
    if(stride>=1)r.stepBlend=null;
  }
+ // A contact can interrupt the handoff before the wrists finish blending.
+ // Fit to the actual sampled bones, leaving the lower-body solve untouched.
+ if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
  else if(plan.turnStep)applyTurnStep(T,r,plan);

@@ -1,3 +1,5 @@
+import {hitSpan} from './impact-art.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5';
+
 // Performance direction for the signed 15-joint miniatures. Values are authored,
 // never assigned by ID order. Local +Z is forward, -X is the right side.
 // Gesture, lead, lateral sweep, vertical arc, supporting knee load, accent time,
@@ -442,4 +444,144 @@ export function finishMotion(id,plan,motion,t,now){
    }break;
  }
  }
+}
+
+// Direction of the fitted barrel in its own hand's bind frame. For the long
+// guns use the major axis of the distal, wrist-weighted barrel vertices. For
+// short or forked fittings use the grip-to-muzzle line. B10 alternates two
+// different pistols. Joined scans and chest mounts keep the original solve.
+const bores={
+ U04:[-.382,-.798,.467],U09:[-.195,-.917,.347],U13:[.035,-.999,-.039],
+ U17:[.206,-.934,.290],B09:[-.250,-.806,.537],B19:[-.269,-.940,.208],
+ B10:[-.217,-.823,.525]
+};
+const secondPistol=[.215,-.841,.497];
+// The same six nominal contact heights and inset as the elite shot trail.
+// No live opponent, hidden order, line of sight or hit test is consulted.
+const heightBias=[.035,-.071,.085,-.024,.066,-.052];
+const radians=Math.PI/180;
+
+function sightRig(T,nodes){
+ const arm=key=>({upper:nodes.get(key+'upper_arm'),fore:nodes.get(key+'forearm'),hand:nodes.get(key+'hand')});
+ return {right:arm('right_'),left:arm('left_'),chest:new T.Quaternion(),parent:new T.Quaternion(),
+   turn:new T.Quaternion(),world:new T.Quaternion(),tmp:new T.Vector3(),wrist:new T.Vector3(),
+   shoulder:new T.Vector3(),from:new T.Vector3(),to:new T.Vector3()};
+}
+
+// Both shoulders are children of the chest. Rotate the supporting arm just
+// enough to follow the new grip around the firing wrist. Its elbow bend, bone
+// lengths and the wrist's existing roll stay intact. All inputs are local.
+function followGrip(s,arm){
+ const {from,to,shoulder,parent,chest,tmp,turn,wrist,world}=s;
+ shoulder.copy(arm.upper.position).applyQuaternion(chest);
+ parent.copy(chest).multiply(arm.upper.quaternion);
+ from.copy(arm.fore.position).applyQuaternion(parent);
+ from.add(tmp.copy(arm.hand.position).applyQuaternion(parent.multiply(arm.fore.quaternion)));
+ to.copy(from).add(shoulder).sub(wrist).applyQuaternion(world).add(wrist).sub(shoulder);
+ parent.copy(chest).invert();
+ from.applyQuaternion(parent).normalize();to.applyQuaternion(parent).normalize();
+ arm.upper.quaternion.premultiply(turn.setFromUnitVectors(from,to)).normalize();
+}
+
+function fitBarrel(T,r,delivery,actor,root,axis){
+ const {prep,t,hand,i,kick}=delivery;
+ const lock=prep?ease((t-.18)/.69):1-ease((t-.28)/.49);
+ if(!(lock>0))return;
+ const shot=actor.strike,scale=root.scale.z;
+ let distance=delivery.range,side=0;
+ if(!prep){
+   if(!shot||shot.melee)return;
+   const dx=shot.tx-shot.sx,dz=shot.ty-shot.sy,yaw=root.rotation.y;
+   const sin=Math.sin(yaw),cos=Math.cos(yaw);
+   distance=dx*sin+dz*cos;side=dx*cos-dz*sin;
+   // A missing, overlapping or already passed target is not a sight line.
+   if(!(distance>.38&&Math.abs(side)<.5*distance))return;
+ }
+ if(!(distance>0&&scale>0))return;
+ const s=r.sight??=sightRig(T,r.nodes);
+ const {chest,parent,from,to,turn,tmp,wrist,world}=s;
+ const arm=hand<0?s.right:s.left;
+ const hip=r.nodes.get('pelvis'),spine=r.nodes.get('chest');
+ chest.copy(hip.quaternion).multiply(spine.quaternion);
+ parent.copy(chest).multiply(arm.upper.quaternion);
+ wrist.copy(arm.upper.position).applyQuaternion(chest);
+ wrist.add(tmp.copy(arm.fore.position).applyQuaternion(parent));
+ wrist.add(tmp.copy(arm.hand.position).applyQuaternion(parent.multiply(arm.fore.quaternion)));
+ // The wrist-to-target vector is transformed into the forearm's frame.
+ // Rotating directly in that frame preserves twist even at steep angles.
+ const raise=prep?0:(r.id==='B10'?.092:delivery.kind==='aim'?.037:.062)*kick;
+ to.set(side/scale,(.467+heightBias[i])/scale,(distance-.15)/scale);
+ to.sub(hip.position).sub(tmp.copy(spine.position).applyQuaternion(hip.quaternion)).sub(wrist);
+ if(!(to.z>.12))return;
+ to.y+=raise*to.z;
+ from.set(axis[0],axis[1],axis[2]).normalize().applyQuaternion(arm.hand.quaternion);
+ to.normalize().applyQuaternion(parent.invert());
+ turn.setFromUnitVectors(from,to);
+ // Bound the added wrist excursion during short-range shots and interrupts.
+ const limit=24*radians,angle=2*Math.acos(Math.min(1,turn.w));
+ if(!(angle>1e-6))return;
+ turn.slerp(world.identity(),1-lock*Math.min(1,limit/angle));
+ arm.hand.quaternion.premultiply(turn).normalize();
+ if(r.id!=='B10'&&r.id!=='U17'){
+   world.multiplyQuaternions(turn,parent).premultiply(parent.invert());
+   followGrip(s,hand<0?s.left:s.right);
+ }
+}
+
+const wave=(t,a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
+function addRotation(r,key,x,y,z){
+ r.euler.set(x*radians,y*radians,z*radians,'XYZ');
+ r.nodes.get(key).quaternion.multiply(r.delta.setFromEuler(r.euler)).normalize();
+}
+
+// Called after the fitting and the interrupt blend on a fresh pose. Each
+// gesture uses public clip time, so paused draws and seeks add no momentum.
+export function settleUpperBody(T,r,plan,u,p,now,root){
+ const v=plan.delivery;
+ if(plan.forced||plan.relock||plan.gait||v?.brace||v?.skill||p.moving||p.forced||p.miss||p.backStep)return;
+ const firing=v?.attack,hit=plan.reaction&&u.impact;
+ if(!firing&&!(hit&&plan.name==='hit'))return;
+ let pitch=0,yaw=0,bank=0,nod=0;
+ const mechanical=r.id[0]==='M';
+ if(firing){
+   const {t,prep,hand,shot,kind}=v;
+   const load=prep?wave(t,0,.46,1):0;
+   const release=prep?0:wave(t,0,shot?.17:.26,.53);
+   const catchUp=prep?0:wave(t,.27,mechanical?.52:.63,.96);
+   const settle=prep?0:wave(t,.52,.77,1);
+   const hard=kind==='shield'||kind==='slam',aim=kind==='aim';
+   const force=plan.name==='critical'?1.22:1;
+   // Inhale on the lift, unload into the plant, then return the chin after
+   // the ribs. Servo-driven armour uses a shorter opposed braking stroke.
+   pitch=force*((mechanical?0:-2.4)*load+(shot?-2.3:hard?4.4:3.1)*release+
+     (mechanical?-2.7:shot?3.6:-2.8)*catchUp+(mechanical?1.1:-1.35)*settle);
+   yaw=hand*(aim?1.3:hard?4.6:2.8)*(load-.8*release+.52*catchUp);
+   bank=hand*(shot?1.4:3.5)*(release-.72*catchUp);
+   nod=(mechanical?.7:1.8)*(settle-catchUp);
+ }
+ if(hit){
+   const age=(now-hit.at)/hitSpan(hit);
+   if(age>0&&age<1){
+     const dx=hit.sx-(hit.x??u.x),dz=hit.sy-(hit.y??u.y),angle=root.rotation.y;
+     const lateral=dx*Math.cos(angle)-dz*Math.sin(angle);
+     const side=Math.abs(lateral)>.08?Math.sign(lateral):0;
+     const degree=plan.reaction==='intercept'?.36:plan.reaction==='graze'?.52:plan.reaction==='predicted'?1.24:1;
+     const mass=degree*(firing?.59:1)*(mechanical?.66:1);
+     const absorb=mass*wave(age,0,.135,.42),catchUp=mass*wave(age,.13,.39,.81);
+     const recover=mass*wave(age,.38,.68,1);
+     // The struck shoulder folds first. The chin follows it and settles
+     // later. A simultaneous shot keeps its grip and does not fire again.
+     yaw+=side*(-4.8*absorb+2.6*catchUp);
+     bank+=side*(3.4*absorb-1.9*recover);
+     pitch+=2.7*catchUp-1.5*recover;
+     nod+=-2*absorb+5.3*catchUp-2.6*recover;
+   }
+ }
+ if(pitch||yaw||bank||nod){
+   addRotation(r,'chest',pitch,yaw,bank);
+   addRotation(r,'head',nod-.78*pitch,-.71*yaw,-.82*bank);
+ }
+ const axis=bores[r.id];
+ if(axis&&firing&&v.shot)
+   fitBarrel(T,r,v,u,root,r.id==='B10'&&v.hand>0?secondPistol:axis);
 }

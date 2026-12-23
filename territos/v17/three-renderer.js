@@ -519,7 +519,7 @@ globalThis.CoriumThree=(()=>{
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
   const fleet={monarch:[0xc3cfda,0x292f44,0xffbd51],union:[0x718e9d,0x263d4b,0x5ce8ff],black_comet:[0x8c4643,0x28242d,0xff854c],astra:[0x7eab82,0x304a40,0x97f6b5]};
   const regions=[{soil:0xaca578,cliff:0x646b52,water:0x174756,foam:0x519b9b},{soil:0xae755c,cliff:0x63443d,water:0x3e3439,foam:0x816053},{soil:0x668b5d,cliff:0x435e48,water:0x203e37,foam:0x51836c},{soil:0x81728d,cliff:0x4a405d,water:0x242035,foam:0x826ab1}];
-  let climate,scenery,lighting,movement,regional,crewTraffic,crewAwareness,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
+  let climate,scenery,headlands,lighting,movement,regional,crewTraffic,crewAwareness,createTrails,drawStrike,createSkillObjects,flight,makeSquire,poseSquire,returnPath;
   let T,unitArt,drawSkill,drawPassive,externalCarriers=new Map(),unionFlight=null,carrierLoadState='legacy',raw,nativeTexture,coastPlan,shoreTexture,cliffTexture,sandTexture,waterTexture,pixelPlan,exteriorPlan,heightData,ready=false,problem='',last=null,instances=new Map(),loadState='loading';
   const meshes=new Map(), materials=new Map();
   function decode(buffer){
@@ -551,7 +551,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('strike-art.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('skill-objects.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('battle-life.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('field-weather.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('field-light.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('strike-art.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('skill-objects.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('battle-life.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('field-weather.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('field-light.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -559,11 +559,11 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
-        const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art,sceneryModule]=await Promise.all([
+        const [bin,manifest,tex,plan,cliff,sand,shore,ext,water,pixel,art,sceneryModule,coastModule]=await Promise.all([
           fetchOk('coastal.bytes').then(r=>r.arrayBuffer()),fetchOk('stage1.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-floor-v1306.png',root).href),
           fetchOk('coastal-tiles-v1302.json').then(r=>r.json()),
@@ -573,13 +573,13 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('region-scenery.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('region-scenery.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href),import(new URL('coast-relief.js?rev=4fa6238b4383fb617c95c9f3f79f2a7b9f0548f5',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
         unionFlight=fleet.flight;remainingCarriers=fleet.remaining;
         loadStep(4,'첫 화면 구성 중');
-        regional=art;scenery=sceneryModule;
+        regional=art;scenery=sceneryModule;headlands=coastModule;
         if(ext.schema!==1||ext.revision!=='exterior-v1303'||ext.sourceTriangles!==63516||ext.span!==16||ext.seaLevel!==-1.08||ext.distanceRange!==2)throw Error('Coastal exterior provenance');
         exteriorPlan=ext;cliffTexture=cliff;sandTexture=sand;shoreTexture=shore;
         if(pixel.revision!=='pixel-v1306'||pixel.texelsPerTile!==64||pixel.presets!==27)throw Error('Pixel material catalog');pixelPlan=pixel;waterTexture=water;
@@ -650,7 +650,7 @@ globalThis.CoriumThree=(()=>{
   const cylinder=()=>geom('cylinder',()=>new T.CylinderGeometry(1,1,1,9)),ring=()=>geom('ring',()=>new T.TorusGeometry(1,.045,5,32));
   function mat(color,emissive=false){const key=color+'/'+emissive;if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness:.76,metalness:emissive?.18:.24,emissive:emissive?color:0,emissiveIntensity:emissive?.65:0}));return materials.get(key)}
   function part(parent,g,m,x,y,z,sx,sy,sz){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-  function freeObject(o){const gs=new Set(),ms=new Set();o.traverse(x=>{if(x.userData.ownGeometry&&x.geometry)gs.add(x.geometry);if(x.userData.ownMaterial&&x.material)for(const m of Array.isArray(x.material)?x.material:[x.material])ms.add(m)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());o.removeFromParent()}
+  function freeObject(o){const gs=new Set(),ms=new Set();o.traverse(x=>{if(x.isInstancedMesh)x.dispose();if(x.userData.ownGeometry&&x.geometry)gs.add(x.geometry);if(x.userData.ownMaterial&&x.material)for(const m of Array.isArray(x.material)?x.material:[x.material])ms.add(m)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());o.removeFromParent()}
   function ownMesh(group,g,m){const o=new T.Mesh(g,m);o.userData.ownGeometry=true;o.userData.ownMaterial=true;o.receiveShadow=true;group.add(o);return o}
   function setCamera(i,e,w,h){
     const a=(e.rotation||0)*Math.PI/2,co=Math.cos(a),si=Math.sin(a),k=PIX*e.scale,p=(e.plane||e.point)(3.5,3.5);
@@ -964,6 +964,7 @@ globalThis.CoriumThree=(()=>{
     i.weather=e.preview?null:climate.createWeather(T,i,(x,y)=>height(e,x,y));
     grid(i,e);
     i.scenery=e.master&&!e.preview?scenery.mountScenery(T,i,e,ownMesh):null;
+    i.headlands=i.scenery&&isCoast(e.stage)?headlands.mountHeadlands(T,i,e.stage,cliffTexture,ownMesh):null;
     if(!e.preview&&i.lighting){
       i.lighting.season(e.stage);
       i.ground.traverse(o=>{
@@ -1913,6 +1914,52 @@ globalThis.CoriumThree=(()=>{
       a.setXYZ(k,x*f,y*f,z*f);
     }g.computeVertexNormals();return g;
   }
+  // Instances share one prism in object space. Keep that coordinate system
+  // for the facet shader and Raycaster's contact point on every crystal.
+  function oreBatch(g,name,geometry,material,transforms){
+    const body=new T.InstancedMesh(geometry,material,transforms.length),o=new T.Object3D();
+    body.name=name;
+    transforms.forEach(({x,y,z,rx=0,ry=0,rz=0,sx,sy,sz,color},j)=>{
+      o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(sx,sy,sz);o.updateMatrix();
+      body.setMatrixAt(j,o.matrix);
+      if(color!=null)body.setColorAt(j,new T.Color(color));
+    });
+    body.castShadow=body.receiveShadow=true;
+    body.computeBoundingBox();body.computeBoundingSphere();
+    g.add(body);
+    return body;
+  }
+  function crystalHalo(g){
+    const key='ore-halo';
+    if(!materials.has(key)){
+      const m=new T.ShaderMaterial({
+        uniforms:{intensity:{value:.58}},transparent:true,depthWrite:false,
+        blending:T.AdditiveBlending,toneMapped:false,
+        vertexShader:`
+          varying vec2 glowUV;
+          void main(){
+            glowUV=uv*2.-1.;
+            vec4 centre=modelViewMatrix*vec4(0.,0.,0.,1.);
+            centre.xy+=position.xy;
+            gl_Position=projectionMatrix*centre;
+          }`,
+        fragmentShader:`
+          varying vec2 glowUV;
+          uniform float intensity;
+          void main(){
+            vec2 p=floor(glowUV*30.+.5)/30.;
+            float r=length(p);
+            float halo=pow(max(0.,1.-r),2.);
+            float lobe=(1.-smoothstep(.014,.076,abs(p.x)))*.22+(1.-smoothstep(.02,.057,abs(p.y)))*.42;
+            float intensityAtPixel=(halo+.32*lobe*max(0.,1.-r))*intensity;
+            gl_FragColor=vec4(.72,.17,.98,intensityAtPixel);
+          }`
+      });
+      materials.set(key,m);
+    }
+    const halo=new T.Mesh(geom('ore-bloom-card',()=>new T.PlaneGeometry(.94,.94)),materials.get(key));
+    halo.position.y=.55;halo.name='Corium / refracted light';halo.frustumCulled=false;g.add(halo);
+  }
   // Rich and regular deposits are deliberately distinct meshes with the same one-cell collision.
   function mineModel(g,e,p){
     const big=p.rich===true,seed=p.x*17+p.y*43;
@@ -1923,28 +1970,34 @@ globalThis.CoriumThree=(()=>{
     const palette=e.stage>=16?[0x312638,0x513e51,0x49334f,0xbe694d]:e.stage>=11?[0x314d47,0x497864,0x384256,0x738c6a]:
       e.stage>=6?[0x6a3b3d,0x965847,0x523644,0xba7954]:[0x51455e,0x71637a,0x46394f,0x87758d];
     // Large has its own mineral foundation, tall central spire and radiating crystals.
-    const count=big?8:4,rr=big?.29:.17;
+    const count=big?8:4,rr=big?.29:.17,stones=[];
     for(let j=0;j<count;j++){
       const a=j*TAU/count+seed*.4,r=rr*(.78+.19*artRand(seed,j));
-      const rock=part(g,rgeo,mat(palette[j%4]),Math.cos(a)*r,.055,Math.sin(a)*r,big?.125:.10,big?.10:.064,big?.12:.088);
-      rock.rotation.set(.13,a,.12);
+      stones.push({x:Math.cos(a)*r,y:.055,z:Math.sin(a)*r,rx:.13,ry:a,rz:.12,
+        sx:big?.125:.10,sy:big?.10:.064,sz:big?.12:.088,color:palette[j%4]});
     }
-    part(g,rgeo,mat(0x51495e),0,big?.08:.05,0,big?.32:.21,big?.13:.075,big?.31:.20);
+    stones.push({x:0,y:big?.08:.05,z:0,sx:big?.32:.21,sy:big?.13:.075,sz:big?.31:.20,color:0x51495e});
+    oreBatch(g,'Corium / mineral bed',rgeo,mat(0xffffff),stones);
     const key=big?'rich-prism':'regular-prism';
     if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:big?.29:.43,metalness:.12,emissive:big?0x743cce:0x492176,emissiveIntensity:big?.32:.13}));
-    const cm=materials.get(key),n=big?9:3;
+    const cm=materials.get(key),n=big?9:3,prisms=[];
     scenery?.finishPrism?.(cm);
     for(let j=0;j<n;j++){
       const a=j*2.399963+seed*.1,r=j===0?0:big?(j<5?.17:.29):.12;
       const h=big?(j===0?.77:j<5?.48+.09*artRand(seed,j):.25+.07*artRand(seed,j)):(j===0?.35:.17+.07*artRand(seed,j));
       const w=big?(j===0?.15:j<5?.10:.065):(j===0?.09:.055);
-      const o=part(g,cg,cm,Math.cos(a)*r,big?.10:.065,Math.sin(a)*r,w,h,w*.92);
-      o.userData.vein=true;
-      o.rotation.set(Math.sin(a)*(j===0?.06:.24),a,Math.cos(a)*(j===0?.06:.22));
+      prisms.push({x:Math.cos(a)*r,y:big?.10:.065,z:Math.sin(a)*r,
+        sx:w,sy:h,sz:w*.92,rx:Math.sin(a)*(j===0?.06:.24),ry:a,rz:Math.cos(a)*(j===0?.06:.22)});
     }
+    oreBatch(g,'Corium / faceted ore',cg,cm,prisms).userData.vein=true;
     if(big){
-      // Bright ore seams on the base; no oversized opaque effect and no extra cell.
-      for(let j=0;j<5;j++){const a=j*TAU/5;const o=part(g,box(),mat(0xa475df,true),Math.cos(a)*.20,.13,Math.sin(a)*.20,.13,.012,.025);o.rotation.y=-a}
+      const seams=[];
+      for(let j=0;j<5;j++){
+        const a=j*TAU/5;
+        seams.push({x:Math.cos(a)*.20,y:.13,z:Math.sin(a)*.20,ry:-a,sx:.13,sy:.012,sz:.025});
+      }
+      oreBatch(g,'Corium / seams',box(),mat(0xa475df,true),seams);
+      if(e.master&&!e.preview)crystalHalo(g);
     }
     g.updateMatrixWorld(true);
     const b=new T.Box3().setFromObject(g,true),s=b.getSize(new T.Vector3());
@@ -2011,6 +2064,9 @@ globalThis.CoriumThree=(()=>{
       }
     }
     if(i.region)regional.animateProps(i.props,current,e,time);
+    const corona=materials.get('ore-halo');
+    if(corona)corona.uniforms.intensity.value=globalThis.CORIUM_VIEW?.quality==='low'?0:
+      e.reduced?.68:.68+.08*Math.sin(time*1.7);
     for(const [key,base,amp] of [['rich-prism',.32,.13],['regular-prism',.13,.035]]){
       const m=materials.get(key);if(m)m.emissiveIntensity=base+(e.reduced?0:amp*(.5+.5*Math.sin(time*1.7)));
     }
@@ -3161,6 +3217,7 @@ function drawFinaleCargo(i,e,current,time,showcase){
       setCamera(i,e,w,h);terrain(i,e);updateMineMarks(i,e,current,showcase);if(i.water)i.water.uniforms.t.value=e.reduced?0:time;
       i.region?.step(e,time);
       i.scenery?.step(e,current,time);
+      i.headlands?.step(time,low,e.reduced);
       if(i.reliefGridLine&&!e.preview){i.gridAppearance=gridAppearance(e,showcase);i.reliefGridLine.material.opacity=i.gridAppearance.inner;}
       if(i.current!==current||time<i.lastArtTime)i.skillObjects.clearArrivals();
       i.lastArtTime=time;
