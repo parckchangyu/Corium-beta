@@ -310,7 +310,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05"
+        "C05",
+        "FU05"
       ],
       "stats": {
         "hp": 300,
@@ -594,7 +595,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05"
+        "C05",
+        "FU05"
       ],
       "stats": {
         "hp": 240,
@@ -920,7 +922,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C08"
+        "C08",
+        "FB05"
       ],
       "stats": {
         "hp": 275,
@@ -1531,7 +1534,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C04"
+        "C04",
+        "FB05"
       ],
       "stats": {
         "hp": 230,
@@ -1854,7 +1858,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C05"
+        "C05",
+        "FA05"
       ],
       "stats": {
         "hp": 365,
@@ -2218,7 +2223,8 @@
       "sculpt": null,
       "skillIds": [
         "C09",
-        "C04"
+        "C04",
+        "FA05"
       ],
       "stats": {
         "hp": 392,

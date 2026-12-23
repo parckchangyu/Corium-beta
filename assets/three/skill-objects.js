@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {finishField} from './field-finish.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-export {returnPath} from './field-finish.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {drawImpacts} from './impact-art.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {fitting} from './armament.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {stageArrivals} from './deployment.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-export {flight} from './deployment.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {sculpture,surface} from './skill-sculptures.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {finishField} from './field-finish.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+export {returnPath} from './field-finish.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {drawImpacts} from './impact-art.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {fitting} from './armament.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {stageArrivals} from './deployment.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+export {flight} from './deployment.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {sculpture,surface} from './skill-sculptures.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
@@ -141,7 +141,7 @@ const sidePair=[-1,1],valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
 // visible passive events contribute. A reserved target or a hidden mine must
 // never dim another player's effects. Ignore the damage receipt of an action
 // here: it shares that action's contact and keeps its own result silhouette.
-const privateTrap=c=>(c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact';
+const privateTrap=c=>(c.effect==='trap'||c.id==='SB02'||c.effect==='snare'||c.id==='FA05')&&c.side&&c.phase!=='impact';
 export function effectCrowding(state,time,reduced,shots){
   if(reduced)return null;
   const events=[];
@@ -424,12 +424,55 @@ export function stageSkills(state,time,paint,actors,put,seen){
   for(const z of state.zones||[]){
     if(!valid(z)||!active(z,state,time))continue;
     const side=z.side??z.source?.side;
-    if(z.effect==='trap'&&side)continue;
+    if((z.effect==='trap'||z.effect==='snare')&&side)continue;
     const p=floor(z),duration=z.s?.duration;
     const start=z.createdAt??(z.until-duration);
     const age=Number.isFinite(start)?Math.max(0,time-start):ageOf(z);
     const t=duration>0?clamp(age/duration):1;
     switch(z.effect){
+    case 'flash':
+    case 'fuse':{
+      const attached=z.effect==='fuse',host=attached&&valid(z.host)&&z.host.live?z.host:null;
+      const tile=host||z,center=floor(tile),ink=attached?red:ice;
+      for(const cell of paint.dangerCells?.(tile,z.s?.radius??1)||[tile]){
+        const at=floor(cell);
+        if(side)put('warningCell',at,.95);
+        put('warningCorners',lift(at,.025),motion?.94-.27*t:.93);
+      }
+      const head=host&&actors?.get(host)?.g;
+      const goal=host?radial(head?.position||center,head?.rotation?.y??0,.317,.61):lift(center,.157);
+      const from=origin(z,z.source,lift(valid(z.source)?floor(z.source):center,.53));
+      const travel=motion?clamp(age/(attached?.22:.29)):1;
+      const arc=f=>lift(from.clone().lerp(goal,f),(attached?1.68:2.9)*f*(1-f));
+      const at=arc(travel);
+      if(detail&&travel<1)ribbon(v=>arc(Math.max(0,travel-.37*(1-v))),.051,ink,.84);
+      if(attached){
+        // Lit end of the fuse burns towards its socket, never a strobe.
+        put('bomb',at,.74,.16+travel*PI,0,-.17);
+        const tip=lift(at,.129+.216*(1-t));
+        paint.beam(lift(at,.128),tip,amber,.019,.92);
+        shine('sunburst',tip,.142+.05*t,.86);
+        put('cinder',tip,1.36,.7);
+      }else{
+        put('beacon',at,1.23,travel*PI,.4*sin(PI*travel));
+        shine('frost',lift(at,.19),.15+.19*t,.47+.41*t);
+      }
+      pulse(lift(center,.053),ink,.44,.63);
+      const countdown=motion?.44-.34*t:.26;
+      around(4,a=>put('reticle',radial(center,a,countdown,.082),.84,a+PI));
+      break;
+    }
+    case 'snare':{
+      const v=grow(age,.27);
+      shadow(p,.31*v);
+      put('sigil',lift(p,.029),v*.81);
+      around(4,a=>{
+        put('root',p,[v*.71,v*.27,v*.71],a+.22);
+        put('sprig',radial(p,a,.19,.08),.94*v,a,-.34);
+      });
+      shine('pollen',lift(p,.17),.18,.39+.12*sin(clock*3));
+      break;
+    }
     case 'wall':
       if(!state.wallCells||state.wallCells.has(z.y*8+z.x))wall(p,age);
       break;
@@ -516,6 +559,31 @@ export function stageSkills(state,time,paint,actors,put,seen){
       if(!v||!active(v,state,time)||(kind==='shield'&&v.strength<=0))continue;
       const age=ageOf(v),k=grow(age,.23),s=k*scale;
       switch(v.id){
+      case 'FU04':
+        // The tow completes in .28s; the guard remains on the rescued ally.
+        around(4,a=>{
+          const turn=a+PI/4;
+          put('mantlet',radial(p,turn,.36*scale,.06*scale),[.79*scale,s,.74*scale],turn,-.32);
+        });
+        break;
+      case 'FU05':{
+        // A crossed sight and a short orbit, clear of the HP bar.
+        const hub=lift(p,.81*scale);
+        for(const dir of sidePair){
+          const a=clock*1.45+dir*PI/2,tip=radial(hub,a,.382*scale,.013);
+          put('glint',tip,1.33,a,.2,dir*.1);
+          const tail=radial(hub,a-.69,.365*scale,.013);
+          paint.beam(lift(tail,.077),lift(tip,-.077),ice,.023,.89);
+          paint.beam(lift(tail,-.077),lift(tip,.077),ice,.026,.92);
+        }
+        break;
+      }
+      case 'FA05':
+        around(4,a=>{
+          put('root',p,[.9*scale,.44*s,.9*scale],a);
+          put('sprig',radial(p,a,.23*scale,.31*s),s,a+.57);
+        });
+        break;
       case 'C05':{
         const cinch=motion?smooth(age/.32):1,slack=1-cinch;
         const rad=scale*(.87+.62*slack+.055*sin(PI*age*10)*slack);
@@ -599,7 +667,8 @@ export function stageSkills(state,time,paint,actors,put,seen){
       const hand=grip(queued.unit,c.id!=='FB01');
       if(!hand)continue;
       const v=clamp(age/Math.max(.001,queued.at-c.at));
-      if(c.id==='FB02')put('bomb',hand,.49*ease(v*3),.34,0,-.21);
+      if(c.id==='FU05')put('beacon',hand,ease(v*3),.34,0,-.21);
+      else if(c.id==='FB02'||c.id==='FB05')put('bomb',hand,.49*ease(v*3),.34,0,-.21);
       else if(c.id==='FB01')put('hook',hand,.68*ease(v*3),0,.89);
       const hue=({U:'frost',B:'sunburst',A:'pollen',M:'gilt'})[c.id[1]]||'frost';
       shine(hue,hand,.166*ease(v*2),v*.78);
@@ -614,7 +683,13 @@ export function stageSkills(state,time,paint,actors,put,seen){
     }
     const p=floor(c),overlap=paint.crowding?.get(c)||0;
     if(c.phase==='impact'){
-      if(c.id==='FB02'||c.id==='SB02'||c.id==='SU01')burst(p,age,c.radius||.64,c.id==='SU01',overlap);
+      if(c.id==='FU05'){
+        const f=1-smooth(age/.29);
+        shine('ivoryFlash',lift(p,.43),.58,f*.73*(1-.5*overlap));
+        shine('frost',lift(p,.21),.93,f*.49);
+      }
+      if(c.id==='FA05')shine('pollen',lift(p,.26),.42,1-smooth(age/.53));
+      if(c.id==='FB05'||c.id==='FB02'||c.id==='SB02'||c.id==='SU01')burst(p,age,c.radius||.64,c.id==='SU01',overlap);
       if(c.id==='SM02'){
         if(age<.47)chime(p,motion?-.438*cos(age*24)*(1-age/.47):0,motion?1-smooth(age/.47):1);
         shine('gilt',lift(p,.46),.84,(1-smooth(age/.59))*(1-.68*overlap));
@@ -643,6 +718,47 @@ export function stageSkills(state,time,paint,actors,put,seen){
       }
     }
     switch(c.id){
+    case 'FU04':{
+      if(age>.43)break;
+      const landing=valid(c.landing)?floor(c.landing):end;
+      const anchor=grip(caster(c))||lift(src,.48);
+      const latch=lift(p.clone().lerp(landing,f),.43);
+      const gain=1-smooth((age-.28)/.15);
+      const at=anchor.clone().lerp(latch,gain);
+      if(gain>0){
+        put('hook',at,.61*gain,yaw,PI/2,.35);
+        paint.beam(anchor,at,ice,.019,gain*.92);
+        shine('frost',at,.18,.68*gain);
+        if(detail)for(let j=1;j<5;j++)put('link',anchor.clone().lerp(at,(j-.9*f)/5),.71*gain,yaw-PI/2,j%2?PI/2:0);
+      }
+      break;
+    }
+    case 'FB03':{
+      const landing=valid(c.landing)?floor(c.landing):src;
+      if(age<.35&&detail)for(const d of sidePair){
+        const h=age/.35;
+        put('veil',radial(src,yaw+d*1.74,h*.33,.066),[.23,.09,.5*sin(PI*h)]);
+      }
+      if(c.amount>0&&age<.53){
+        const reach=smooth(age/.51);
+        const chip=lift(p.clone().lerp(landing,reach),.29+.46*sin(PI*reach));
+        put('oreJaw',chip,1.48*sin(PI*reach),yaw+q*PI);
+        shine('gilt',chip,.29,sin(PI*reach)*.86);
+      }
+      break;
+    }
+    case 'FM05':
+      if(age<.54){
+        const power=1-smooth((age-.28)/.26);
+        put('resonance',lift(src,.048),[.46*power,power,.46*power],PI/4);
+        around(4,a=>put('glint',radial(src,a,.39*power,.06+.16*power),power*1.28,a));
+        shine('gilt',lift(src,.12),.42,power*.55);
+        for(const d of sidePair){
+          const flank=radial(src.clone().lerp(p,f),yaw+d*PI/2,.22,.14);
+          put(d>0?'wing':'wingLeft',flank,.81*power,yaw+PI,0,d*.29);
+        }
+      }
+      break;
     case 'C01':
       if(t===1)break;
       shine('gilt',lift(p,.168),.51,1-smooth(t/.54));

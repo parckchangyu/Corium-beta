@@ -441,7 +441,7 @@ function plannedOrigin(cp,key){
     if(k==='move')pos=cp.route.at(-1)||pos;
     else if(k.startsWith('skill/')){
       const target=cp.skillTargets?.[k],effect=FieldAbilities.skillFor(cp,k.slice(6))?.effect;
-      if(target&&changesPlannedPosition(effect))pos=target;
+      if(target&&changesPlannedPosition(effect))pos=effect==='heist'?SeasonActives.landing(effect,pos,target):target;
     }
   }
   return pos;
@@ -540,7 +540,7 @@ function planHullAttack(cp){
   return true;
 }
 function changesPlannedPosition(effect){
-  return effect==='dash'||effect==='swap'||effect==='breakthrough';
+  return effect==='backstep'||effect==='dash'||effect==='swap'||effect==='heist'||effect==='breakthrough';
 }
 function canReserveAttack(cp,origin,to,rock){
   return !inOrderBerth(cp,origin)&&basicAttackInRange(origin,to,FieldAbilities.stat(cp,'rng'))&&basicAttackSight(origin,to,rock,null,cp);
@@ -556,6 +556,8 @@ function reviewBerthOrders(cp){
     if(key.startsWith('skill/')){
       const id=key.slice(6),skill=FieldAbilities.skillFor(cp,id);
       if(FieldAbilities.status(cp,id,true).name==='BASE LOCKED'||
+        (['backstep','snare'].includes(skill?.effect)&&
+         (inOrderBerth(cp,cp.skillTargets[key])||inOrderBerth({side:1-cp.side},cp.skillTargets[key])))||
         (['wall','standard','evac'].includes(skill?.effect)&&inOrderBerth(cp,cp.skillTargets[key])))label=skill.name;
     }
     if(label){cancelCommand(cp,key);labels.push(label)}
@@ -1063,6 +1065,7 @@ function assignAlliedExchanges(){
     const goal=cellKey(mover.route.at(-1)),ally=stationary.get(goal);
     if(!ally||ally.side!==mover.side||RolePassives.suppressed(ally)||mover.route.length!==1||dist(mover,ally)!==1)continue;
     if(fleet.some(cp=>cp!==mover&&cp.side===mover.side&&cp.route.length&&cellKey(cp.route.at(-1))===goal))continue;
+    if(['skill/FM05','skill/FB03'].includes(ally.commands?.[0]))continue;
     ally.route=[tilePosition(mover)];
     ally.exchangeLeader=mover;receivers.add(ally);
   }
@@ -1236,6 +1239,10 @@ function stepElites(movers,clock=state.elapsed){
     const next=m.path[0];
     if(!next||m.remaining<1){stopMotion(cp,'경로 차단');continue}
     const key=cellKey(next),intent={cp,next,key};
+    const departing=occupied.get(key);
+    if(departing?.side===cp.side&&state.castQueue?.some(r=>r.unit===departing&&(r.id==='FM05'||r.id==='FB03'))){
+      m.status='waiting';motionNote(cp,'이동 대기');continue;
+    }
     intents.set(cp,intent);
     if(!claims.has(key))claims.set(key,[]);
     claims.get(key).push(intent);
@@ -1901,7 +1908,17 @@ function normalImpact(source,target,power,hits,meta){
   roleImpact(source,ward,power*share,hits,{...meta,aim:tilePosition(ward),protecting:target,fullyRedirected:share===1,protectedRaw:power*share*(1-FieldAbilities.defenseOnHit(target))});
   roleImpact(source,target,power*(1-share),hits,meta);
 }
+function flashDenies(cp){
+  const blind=SeasonActives.current(cp,'flash');
+  if(!blind)return false;
+  const metric=SeasonActives.row(blind);
+  metric.deniedShots=(metric.deniedShots||0)+1;
+  cp.windup=null;
+  cp.feedback={at:state.elapsed,text:'실명',color:'#ffedad'};
+  return true;
+}
 function orderedStrike(cp,outcome,to,hits,power){
+  if(power>0&&outcome.target&&outcome.result!=='evade'&&flashDenies(cp))return;
   const {target}=outcome;
   const result=outcome.result==='predicted'&&target&&!target.id?'hit':outcome.result;
   const ordinaryPower=power*state.economy.tactics.hit;
@@ -2003,6 +2020,8 @@ function finishCommand(cp){
   cp.commandTransition=to?{from,to,at:state.elapsed}:null;
 }
 function eliteActionsPending(){
+  // Keep the visible countdown on the action clock, including skill-only turns.
+  if(state.zones?.some(z=>z.effect==='flash'||z.effect==='fuse'))return true;
   if(state.wings?.length)return true;
   if(state.time+1e-8<(state.responseWindow||0)&&state.captains.some(cp=>cp.live))return true;
   if(state.time+1e-8<(state.actionMinimum||0)&&state.captains.some(cp=>cp.live&&cp.order?.kind==='guard'))return true;
@@ -2027,6 +2046,7 @@ function engagement(hits,units=state.captains,localClock=null){
       outcome.result='miss';
     }
     if(remaining>1e-8){
+      if(SeasonActives.current(cp,'flash')){cp.windup=null;continue}
       if(outcome.result==='evade'){cp.windup=null;continue}
       if((outcome.target||outcome.result==='structure')&&!cp.windup)cp.windup={at:state.elapsed,duration:remaining,tx:aim.x,ty:aim.y};
       continue;
@@ -2035,6 +2055,7 @@ function engagement(hits,units=state.captains,localClock=null){
     const power=volleyPower(cp,volleys);
     if(order.structure){
       if(outcome.result!=='structure'){tacticalFeedback(cp,outcome.result,aim);order.remaining=0;cp.attackClosed=true;continue}
+      if(flashDenies(cp))continue;
       const target={...aim,side:1-cp.side};
       animateStrike(cp,target,false,aim);audio(weaponCue(cp,cp.attack_type==='근접'?'slash':'shot'),cp);
       if(outcome.rock){
@@ -2266,6 +2287,8 @@ function battleStep(dt){if(!state||state.winner!==null||state.pause)return;dt=Ma
   if(state.phase==='action'){SeasonActives.ai();battleTick(dt);if(state.winner!==null)return}
   if(state.skillCues.length)state.skillCues=state.skillCues.filter(c=>state.elapsed-c.at<(c.label?1.45:.85));
   for(const u of [...state.captains,...state.troops]){
+    const blind=u.live&&SeasonActives.current(u,'flash');
+    if(blind&&state.phase==='action')SeasonActives.row(blind).controlSeconds+=dt;
     const bind=SeasonActives.current(u,'bind');if(bind&&targetAlive(u))SeasonActives.row(bind).controlSeconds+=dt;
   }
   for(const trooper of state.troops)troopStep(trooper,dt,eliteHits,hits);
@@ -2466,6 +2489,14 @@ function fieldBodyAt(x,y){
     })?.cp;
   return body;
 }
+function previewPoint(x,y){
+  const tile=localPoint(x,y);
+  if(selection?.mode!=='skill')return tile;
+  const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
+  if(!skill||skill.target==='tile'||skill.target==='area')return tile;
+  const t=SeasonActives.targetAt(selection,skill,tile,fieldBodyAt(x,y));
+  return t?tilePosition(t):null;
+}
 function handleTap(x,y) {
   if (!state || LandscapeGate.blocked() || state.winner!==null || selectedTag) return;
   if(selection?.mode==='ultimate'){CaptainHUD.target(selection,localPoint(x,y));return}
@@ -2476,8 +2507,12 @@ function handleTap(x,y) {
     const unit=selection;
     if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction(({
       crossfire:'다른 아군도 공격할 수 있는 적을 고르세요',
-      linkGuard:'두 칸 안의 다른 아군 엘리트를 고르세요',
-      raid:'두 칸 안에서 아직 털리지 않은 적 운반병을 고르세요',
+      rescue:target&&RolePassives.suppressed(target)?'제압된 아군은 당길 수 없습니다':'2~3칸 거리의 아군과 당겨올 빈칸이 필요합니다',
+      heist:'등 뒤를 비우고 적 엘리트나 짐을 실은 운반병을 고르세요',
+      flash:'세 칸 안에서 시야가 닿는 칸을 고르세요',
+      fuse:'폭탄이 붙지 않은 적 엘리트를 고르세요',
+      snare:'세 칸 안의 빈칸에 설치하세요',
+      backstep:'속박·제압 중에는 이동할 수 없습니다 · 직선 두 칸 안의 빈칸을 고르세요',
       bloom:'다치거나 속박·표식에 걸린 아군을 고르세요',
       relay:'최대 속도를 계승하지 않은 다른 아군 기사를 고르세요',
       strip:'바로 옆의 적을 고르세요',cleave:'바로 옆의 적을 고르세요'
@@ -2603,14 +2638,14 @@ c.addEventListener('pointerdown',e=>{
   c.setPointerCapture(e.pointerId);
   if(fieldGesture(e))return;
   const aim=['move','skill','ultimate'].includes(selection?.mode)?selection:null;
-  if(aim)pointer.preview=localPoint(e.offsetX,e.offsetY);
+  if(aim)pointer.preview=previewPoint(e.offsetX,e.offsetY);
   down={x:e.offsetX,y:e.offsetY,cx:cam.dx,cy:cam.dy,aim,moved:false};
   if(!aim)down.board=CaptainHUD.pick(e.offsetX,e.offsetY);
   pointer.active=true;
 });
 c.addEventListener('pointermove',e=>{
   if(fieldGesture(e))return;
-  if(['move','skill','ultimate'].includes(selection?.mode))pointer.preview=localPoint(e.offsetX,e.offsetY);
+  if(['move','skill','ultimate'].includes(selection?.mode))pointer.preview=previewPoint(e.offsetX,e.offsetY);
   if(!down||down.aim)return;
   const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
   if(Math.hypot(dx,dy)>8)down.moved=true;

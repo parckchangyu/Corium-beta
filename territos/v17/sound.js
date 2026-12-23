@@ -59,6 +59,9 @@ const FieldSound = (() => {
   };
   // Wind-up, contact and decay use different sources. Pitch and spacing identify the material.
   const cinematicLayers={
+    FU04:['haul','withdraw','close',1.19,.072],FU05:['open','rifle','tag',1.13,.054],
+    FB03:['close','slash','haul',1.24,.047],FB05:['haul','fall','mineHit',.73,.096],
+    FA05:['leaf','mineHit','leaf',.92,.118],FM05:['tag','deploy','slash',1.06,.046],
     C01:['haul','slash','hit',.72,.042], C02:['mineHit','fall','haul',.74,.088],
     C03:['withdraw','deploy','haul',1.39,.032], C04:['haul','hit','fall',.92,.06],
     C05:['tag','haul','close',1.39,.09], C06:['open','leaf','confirm',1.3,.085],
@@ -73,7 +76,7 @@ const FieldSound = (() => {
     SA01:['leaf','withdraw','leaf',.72,.13], SA02:['leaf','coin','confirm',.89,.16]
   };
   for(const [id,[wind,contact,decay,pitch,delay]] of Object.entries(cinematicLayers)){
-    const delayed=['SU01','FB02','SB02','SM02'].includes(id),direct=['C01','SA01'].includes(id);
+    const delayed=['SU01','FB02','SB02','SM02','FU05','FB05','FA05'].includes(id),direct=['C01','SA01'].includes(id);
     for(const [phase,clip,layer,speed,level] of [
       ['cast',wind,null,pitch*1.23,.43],['release',delayed?'tag':contact,delayed?null:direct?wind:decay,pitch,delayed?.4:.72],
       ['impact',direct?(id==='C01'?'hit':'leaf'):contact,direct?null:decay,pitch,.82],
@@ -178,6 +181,9 @@ const FieldSound = (() => {
     fieldMix[key]=[main,rate,gain*trim,tail,speed,(level||0)*trim,delay];
   };
   const skillMaterials={
+    FU04:['latch','links','plate','sweep',1.1],FU05:['latch','sweep','crack','plate',1.24],
+    FB03:['cloth','cut','links','latch',1.18],FB05:['links','latch','blast','rumble',.93],
+    FA05:['leaves','bark','bark','leaves',1.04],FM05:['plate','jet','body','bronze',1.09],
     // wind, release, contact, decay, rate
     C01:['cloth','cut','body','rock',.88],C03:['cloth','sweep','body','cloth',1.14],
     C04:['cut','body','rock','sweep',.95],C05:['links','latch','plate','links',1.07],
@@ -192,7 +198,7 @@ const FieldSound = (() => {
     SM01:['rise','latch','plate','bronze',.94],SM02:['plate','sweep','bronze','rumble',.85]
   };
   for(const [id,[wind,launch,hit,tail,rate]] of Object.entries(skillMaterials)){
-    const delayed=['SU01','FB02','SB02','SM02'].includes(id);
+    const delayed=['SU01','FB02','SB02','SM02','FU05','FB05','FA05'].includes(id);
     const direct=id==='C01'||id==='SA01';
     const cue=(phase,...args)=>dress('cin/'+id+'/'+phase,...args);
     cue('cast',wind,rate,.29);

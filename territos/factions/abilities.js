@@ -110,9 +110,12 @@ const FieldAbilities = (() => {
       return {name:'COOLDOWN',remaining:Math.max(0,cd.round-state.round),progress};
     }
     if(['evade','dash','swap','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return {name:'PHASE LOCKED'};
+    if(s.effect==='heist'&&(RolePassives.suppressed(u)||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
-    if((planning?inOrderBerth(u,origin):inHomeBerth(u,origin))&&(s.target==='enemy'||['burst','bomb','orbital','trap','bell'].includes(s.effect)))return {name:'BASE LOCKED'};
+    if(s.effect==='backstep'&&(RolePassives.suppressed(u)||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
+    if((s.effect==='snare'||s.effect==='backstep')&&(inOrderBerth(u,origin)||inOrderBerth({side:1-u.side},origin)))return {name:'BASE LOCKED'};
+    if((planning?inOrderBerth(u,origin):inHomeBerth(u,origin))&&(s.target==='enemy'||s.effect==='flash'||['burst','bomb','orbital','trap','bell'].includes(s.effect)))return {name:'BASE LOCKED'};
     if(state.pause||(planning?state.phase==='command'&&!canPlan(u):state.phase!=='action')||s.window&&!planning&&!s.window(u))return {name:'PHASE LOCKED'};
     if(planning&&u.commands?.includes('skill/'+s.id))return {name:'QUEUED'};
     if(state.castQueue.some(r=>r.unit===u&&r.id===s.id))return {name:'CASTING'};
@@ -149,7 +152,7 @@ const FieldAbilities = (() => {
   function release(side,unit,target,s,hits){
     const startCell=cellKey(unit);
     s.apply(unit,target,hits);
-    if(cellKey(unit)!==startCell&&['dash','evade','swap','breakthrough'].includes(s.effect))
+    if(cellKey(unit)!==startCell&&(s.effect==='backstep'||['dash','evade','swap','breakthrough','heist'].includes(s.effect)))
       followAfterSkill(unit);
     state.cooldowns[key(unit)+'/'+s.id]={round:state.round+s.cooldownRounds,start:phaseClock()};
     emit('skill',unit,{target});

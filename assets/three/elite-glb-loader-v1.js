@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {isolateFootWeights} from './elite-performance.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
+import {secondary,shadeCloth} from './battle-life.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {isolateFootWeights} from './elite-performance.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {createUnitArt} from './unit-art-v1313.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {createUnitArt} from './unit-art-v1313.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
 // One restrained enamel accent per approved ID. Only the cool, painted
 // surfaces of the original diffuse map are tinted. Faces keep their albedo.
 const trim=Object.freeze({

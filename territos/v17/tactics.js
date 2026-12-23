@@ -266,6 +266,9 @@ function showManifest(){
 function slotConditions(u){
   const effects=[];
   CaptainHUD.effects(u,effects);
+  const fuse=state.zones?.find(z=>z.effect==='fuse'&&z.host===u);
+  if(fuse)effects.push({id:'FB05',name:'도화선',icon:'skill-FB05',debuff:true,
+    detail:'혼자 있으면 피해 절반 · 폭발까지 '+Math.max(0,fuse.until-state.elapsed).toFixed(1)+'초'});
   // Overwatch stays active until cancellation or the round ends; firing has no shot cap.
   if(u.live&&(state.phase==='action'||!u.side&&state.phase==='command')&&u.order?.kind==='guard'){
     effects.push({id:'overwatch',name:'경계',icon:'guard',detail:(state.phase==='command'?'예약됨 · ':'')+'경계 중에만 방어력 적용 · 이번 액션 종료까지 연속 경계 · 주변 8칸 · 기본 타격의 30% · 횟수 제한 없음'});
@@ -278,8 +281,8 @@ function slotConditions(u){
     const active=SeasonActives.current(u,kind);if(!active||kind==='shield'&&active.strength<=0)continue;
     const rule=SeasonActives.entries.get(active.id)?.rule;if(!rule)continue;
     const percent=Math.round(active.strength*100)+'%';
-    const detail={shield:'남은 보호막 '+Math.ceil(active.strength),boost:'공격력 '+percent+' 증가',cover:'받는 피해 '+percent+' 감소',mark:'받는 피해 '+percent+' 증가',bind:'이동 불가'}[kind]||rule.description;
-    effects.push({id:active.id,name:rule.name,icon:rule.icon,detail:detail+' · '+(active.expiresRound!=null?(active.expiresRound===state.round+1?'이번 턴 종료까지':(active.expiresRound-state.round)+'턴 남음'):Math.ceil(active.until-state.elapsed)+'초 남음'),debuff:['mark','bind'].includes(kind)});
+    const detail={shield:'남은 보호막 '+Math.ceil(active.strength),boost:'공격력 '+percent+' 증가',cover:'받는 피해 '+percent+' 감소',mark:'받는 피해 '+percent+' 증가',bind:'이동 불가',flash:'실명 · 기본 공격과 경계 차단'}[kind]||rule.description;
+    effects.push({id:active.id,name:rule.name,icon:rule.icon,detail:detail+' · '+(active.expiresRound!=null?(active.expiresRound===state.round+1?'이번 턴 종료까지':(active.expiresRound-state.round)+'턴 남음'):Math.ceil(active.until-state.elapsed)+'초 남음'),debuff:['mark','bind','flash'].includes(kind)});
   }
   return effects;
 }
@@ -357,7 +360,7 @@ const DeploymentHUD=(()=>{
     const trait=state.passiveCues.findLast(c=>c.unit===u&&c.type!=='workshop'&&visible(c,1.1));
     if(trait)once('trait',trait,trait.label||({cooperation:'협동',plunder:'약탈',resonance:'공명',succession:'계승'})[trait.type],'skill-'+trait.type);
     const cast=state.skillCues.findLast(c=>c.caster===u.deployment&&c.side===u.side&&c.label&&
-      !(c.side&&c.effect==='trap')&&visible(c,1.45));
+      !(c.side&&(c.effect==='trap'||c.effect==='snare'&&c.phase!=='impact'))&&visible(c,1.45));
     if(cast)once('activeSkill',cast,cast.label,SeasonActives.entries.get(cast.id)?.rule.icon);
     const order=state.ultimateCues?.findLast(c=>c.side===u.side&&c.caster===u.deployment&&visible(c,2));
     if(order){
@@ -656,8 +659,8 @@ let eliteInfo='',eliteInfoKey='',eliteAnchor;
 function activeDescription(u,id){
   const s=FieldAbilities.skillFor(u,id);
   if(!s)return '';
-  const relative=['mark','cover','boost','overdrive','raid'].includes(s.effect);
-  const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?'지속 '+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'예약 시전 '+s.castTime+'초':'',s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전'].filter(Boolean).join(' · ');
+  const relative=['mark','cover','boost','overdrive'].includes(s.effect);
+  const detail=[s.power?(relative?'효과 '+Math.round(s.power*100)+'%':'공격력 × '+s.power):'',s.duration?(['flash','fuse'].includes(s.effect)?'폭발까지 ':'지속 ')+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',s.castTime?'예약 시전 '+s.castTime+'초':'',s.effect==='evade'?'액션 중 즉시 시전만 가능 · 예약 불가':'커맨드 예약 시전 · 액션 중 즉시 시전'].filter(Boolean).join(' · ');
   return s?`<b>${s.name||s.id}</b><p>${descriptionLines(s.description)}</p>${detail?`<small>${detail}</small><br>`:''}<small>${s.category||'액티브'} · 사거리 ${s.range??0} · ${s.radius?'주변 '+s.radius+'칸':'단일'} · ${s.cooldownRounds}라운드 쿨타임</small>`:'';
 }
 function passiveRows(u,passiveId=null){

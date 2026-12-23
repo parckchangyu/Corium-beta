@@ -1,12 +1,12 @@
 // Match the simulation's cast, release and (where present) delayed impact.
 // Every active shares the same renderer in 8x8 play and 5x5 demonstrations.
 const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
-const castSpan={FU03:.22,FU04:.15,FB03:.20,FB04:.20,FA03:.18,FA04:.25,FM03:.18,FM04:.16,C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
-const lifeSpan={FU03:.57,FU04:.84,FB03:.72,FB04:.55,FA03:.79,FA04:.88,FM03:.82,FM04:.56,C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
+const castSpan={FU05:.20,FB05:.25,FA05:.15,FM05:.15,FU03:.22,FU04:.15,FB03:.20,FB04:.20,FA03:.18,FA04:.25,FM03:.18,FM04:.16,C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
+const lifeSpan={FU05:.60,FB05:.42,FA05:.41,FM05:.64,FU03:.57,FU04:.84,FB03:.72,FB04:.55,FA03:.79,FA04:.88,FM03:.82,FM04:.56,C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
 const ink={U:0x6cdeff,B:0xff7739,A:0x68f9b0,M:0xffce64};
 export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false,crowding}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
- if((c.effect==='trap'||c.id==='SB02')&&c.side&&c.phase!=='impact')return;
+ if((c.effect==='trap'||c.id==='SB02'||c.effect==='snare'||c.id==='FA05')&&c.side&&c.phase!=='impact')return;
  const cast=c.phase==='cast',impact=c.phase==='impact',key=c.id,house=key[1];
  const life=cast?castSpan[key]??.25:impact?.63:lifeSpan[key]??.62;
  if(age>=life)return;
@@ -35,7 +35,13 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
    if(key==='C05'){ring(b,.5-.22*q,white,.57);return}
    if(key==='SU01'&&!impact){ring(b,r*(1-t),red,.6);return}
  }
- if(reduced){if(!cast)ring(b,r*.65,color,.65);return}
+ if(reduced){
+   if(cast)return;
+   if(key==='FM05')ring(off(a,0,-.375),r,gold,.65);
+   else if(key==='FU04')ring(c.landing?point(c.landing.x,c.landing.y,.085):end,.34,accent,.65);
+   else ring(b,r*.65,color,.65);
+   return;
+ }
  const angle=Math.atan2(b.z-a.z,b.x-a.x);
  const rel=(p,z,x,h)=>off(p,Math.cos(angle)*z-Math.sin(angle)*x,h,Math.sin(angle)*z+Math.cos(angle)*x);
  const path=(fn,width,col=accent,v=1)=>{if(particles&&ribbon)ribbon(fn,width*air,col,alpha*v*air)};
@@ -132,21 +138,95 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
    break;
  }
  case 'FU04':{
-   const start=off(a,0,-.36);
-   for(const p of [start,b])for(let j=0;j<6;j++){
-     const v=TAU*j/6,h=.07+.39*wave;
-     line(spoke(p,.41,h,v),spoke(p,.41,h,v+TAU/6),.024,accent);
-     line(spoke(p,.41,0,v),spoke(p,.41,h,v),.015,white,.77);
+   const dest=c.landing?point(c.landing.x,c.landing.y,.085):end;
+   const base=b.clone().lerp(dest,clamp(age/.28));
+   if(!physical){
+     line(a,off(base,0,.36),.023,white);
+     dot(a.clone().lerp(off(base,0,.36),1-q),.06,accent);
    }
-   line(start,b,.025,accent);dot(start.clone().lerp(b,t),.085,white);break;
+   for(const sign of signs){
+     const h=.34*wave;
+     line(rel(base,0,.27*sign,h),rel(base,0,0,h+.16),.031,accent);
+     arc(base,.34,.045,angle+sign*TAU/4-.77,1.54,.055,white);
+   }
+   break;
  }
- case 'FB03':
-   for(let j=0;j<5;j++){
-     const k=clamp(t*1.55-j*.115),p=middle.clone().lerp(a,k);
-     p.y+=Math.sin(k*Math.PI)*(.25+j*.08);
-     line(off(p,-.05,.05),off(p,.05,-.05),.048,j%2?red:gold);dot(p,.055,white);
+ case 'FU05':{
+   if(!impact){
+     if(!physical)ring(b,.92*r,accent);
+     break;
+   }
+   // A single low flare. The hit stays below the health bar.
+   const f=1-clamp(age/.31),core=off(b,0,.35);
+   if(f>0)for(const d of signs){
+     line(off(core,d*.72*(1-f),0),off(core,d*1.04,0),.048*f,white,.9);
+     line(off(core,0,d*.25*(1-f)),off(core,0,d*.46),.034*f,white,.7);
+   }
+   rays(b,8,r,accent,.2*wave,TAU/16);
+   ring(b,r*q,white,.66);break;
+ }
+ case 'FB03':{
+   const dest=c.landing?point(c.landing.x,c.landing.y,.46):a;
+   for(const sign of signs){
+     const from=rel(a,0,sign*.18,-.24),to=rel(dest,0,sign*.12,-.14);
+     line(from.clone().lerp(to,t),from.clone().lerp(to,q),.033,red);
+   }
+   if(c.amount>0){
+     for(let j=0;j<4;j++){
+       const k=clamp(t*1.55-j*.115),p=middle.clone().lerp(dest,k);
+       p.y+=Math.sin(k*Math.PI)*(.25+j*.08);
+       line(off(p,-.05,.05),off(p,.05,-.05),.048,j%2?0xeebbff:gold);dot(p,.055,white);
+     }
+   }else{
+     path(f=>rel(middle,.12*Math.sin(Math.PI*f),.36-.72*f,.29-.55*f),.09*(1-t),gold);
+     rays(middle,5,.38,red,.11*wave);
    }
    ring(b,.43*(1-t),red);break;
+ }
+ case 'FB05':{
+   if(!impact){
+     if(!physical)ring(b,r,red);
+     break;
+   }
+   if(!physical)ring(b,r*q,gold);
+   for(let j=0;j<6;j++){
+     const v=TAU*j/6+.17,tip=spoke(b,r*.74*q,.41*wave,v);
+     line(spoke(b,.33*r*q,.2*wave,v),tip,.019*(1-t),red);
+     dot(tip,.049*(1-t),gold);
+   }
+   break;
+ }
+ case 'FA05':{
+   if(!impact){
+     if(!physical)ring(b,.32*wave,mint);
+     break;
+   }
+   for(const sign of signs){
+     path(f=>spoke(b,.41-.12*q,f*.54*q,sign*(f*3.11+q)),.055,mint);
+   }
+   if(c.drain!==false){
+     const curve=f=>rel(middle.clone().lerp(a,f),0,.08*Math.sin(f*TAU),.23*Math.sin(f*Math.PI));
+     const k=clamp(t*1.38);
+     path(f=>curve(clamp(k-(1-f)*.32)),.064,mint);
+     dot(curve(k),.073,white);
+   }
+   break;
+ }
+ case 'FM05':{
+   const origin=off(a,0,-.375);
+   const v=clamp(age/.28);
+   for(const sign of signs){
+     const trail=f=>rel(origin.clone().lerp(b,v*(t+(1-t)*f)),0,sign*(.16+.09*(1-f)),.18+.11*f);
+     path(trail,.068,sign>0?gold:white);
+     line(trail(0),trail(1),.019,gold);
+   }
+   for(let j=0;j<4;j++){
+     const ang=TAU*j/4;
+     line(spoke(origin,.43,.06,ang),spoke(origin,.43,.06,ang+TAU/4),.035,white);
+     arc(origin,r*q,.15*wave,ang+.11,1.25,.049,gold);
+   }
+   break;
+ }
  case 'FB04':
    for(const s of signs){
      const v=rel(middle,0,s*.31*(1-q),.17-.37*q);

@@ -551,7 +551,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('strike-art.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('skill-objects.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('battle-life.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('field-weather.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('field-light.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('strike-art.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('skill-objects.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('battle-life.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('field-weather.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('field-light.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -559,7 +559,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -573,7 +573,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('region-scenery.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href),import(new URL('coast-relief.js?rev=7bf57e0faff23a0a37768008b6607f2c919a7e7e',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('region-scenery.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('coast-relief.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -1648,7 +1648,7 @@ globalThis.CoriumThree=(()=>{
         // A self-cast has no direction. Its release tile can already be
         // behind the actor when the next step starts during the same cue.
         const directed=recent&&(recent.src?.x!==recent.x||recent.src?.y!==recent.y);
-        const target=pending?.id==='SB02'&&u.side?null:pending?.target??(directed?recent:null);
+        const target=(pending?.id==='SB02'||pending?.id==='FA05')&&u.side?null:pending?.target??(directed?recent:null);
         if(target&&!(u.side&&target.effect==='trap')&&Number.isFinite(target.x)&&Number.isFinite(target.y)&&Math.hypot(target.x-u.x,target.y-u.y)>.01){
           if(pending&&target===pending.target)directedCast=pending;
           else if(target===recent)directedRelease=recent;
@@ -2167,7 +2167,11 @@ function createReadImpact(){
     const point=(x,y,h=.3)=>pos(e,x,y,h);
     i.trails.begin(i.camera);
     const lanePoint=(x,y,lane)=>{const foot=worldFoot(e,{x,y},lane);foot.y+=.268;return foot};
-    const paint={point,lanePoint,crowding:i.skillObjects.crowding(current,time,e.reduced,shots),
+    const dangerCells=(cell,r)=>{
+      const cells=attackCells({x:cell.x,y:cell.y},r);
+      return e.preview?cells.filter(p=>p.x>=1&&p.x<=5&&p.y>=3&&p.y<=7):cells;
+    };
+    const paint={point,lanePoint,dangerCells,crowding:i.skillObjects.crowding(current,time,e.reduced,shots),
       region:Math.floor((e.stage-1)/5),receipts:true,hull:side=>i.ships[side]?.g.position,physical:true,reduced:e.reduced,particles:globalThis.CORIUM_VIEW?.particles!==false,
       ships:e.preview||showcase?null:i.ships,low,
       bay:side=>{const row=i.ships[side];return row?.g.localToWorld(new T.Vector3(0,row.size.y*.48,0))},
@@ -2224,7 +2228,7 @@ function createReadImpact(){
       for(const c of current.passiveCues||[])drawPassive(c,time-c.at,paint);
     }
     royalSignals(i,current,point);
-    for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='trap'&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
+    for(const z of current.zones||[]){const side=z.side??z.source?.side??0;if(z.effect==='wall'||z.effect==='flash'||z.effect==='fuse'||(z.effect==='trap'||z.effect==='snare')&&side)continue;if(!Number.isFinite(z.x)||!Number.isFinite(z.y))continue;pulse(i,point(z.x,z.y,.07),tone(side),Math.max(.38,z.radius??z.s?.radius??.5),.30)}
     if(!e.preview&&regional)regional.events(i,e,current,time,{point,pulse,spark,beam,effect,rock,box});
     // The elite rig owns its contact, landing and material fragments.
     for(const u of current.fallen||[]){
