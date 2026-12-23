@@ -21,10 +21,10 @@ const RivalDirector=(()=>{
   // A fraction of opponents deliberately field a pair from the squad guide.
   // The captain still comes from the full faction, and no skill is added here.
   const pairings={
-    union:[['FU02','FU04'],['FU01','FU03'],['C05','SU01'],['FU02','SU02']],
-    black_comet:[['FB03','C05'],['SB02','FB01'],['FB04','C01'],['C05','FB02']],
-    astra:[['FA04','FA03'],['FA01','SA02'],['C05','돌격'],['FA01','수호']],
-    monarch:[['FM01','C03'],['FM01','FM02'],['FM03','FM04'],['FM02','SM01']]
+    union:[['FU02','FU04'],['FU01','FU03'],['FU05','돌격'],['FU02','SU02']],
+    black_comet:[['FB03','C05'],['SB02','FB01'],['FB04','C01'],['FB05','FB01']],
+    astra:[['FA04','FA03'],['FA01','SA02'],['FA05','C04'],['FA01','수호']],
+    monarch:[['FM05','FM02'],['FM01','FM02'],['FM03','FM04'],['FM02','SM01']]
   };
   const fits=(unit,key)=>unit.role===key||unit.activeSkills?.includes(key);
   function title(team,choice){return names[team]?.[choice]||FieldStudy.labels[choice]}

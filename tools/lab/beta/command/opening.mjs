@@ -55,10 +55,14 @@ export function battleRules(s,one){
   s=one(s,'function deployElite(side,id,t){', 'const CoriumLead=globalThis.CoriumLead=('+installOpeningRules.toString()+')();\nfunction deployElite(side,id,t){');
   s=one(s,'CaptainOrders.deployed(cp);','CaptainOrders.deployed(cp);CoriumLead.start(cp);if(side===0)state.openingClosed=true;');
   s=one(s,'const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);','state.openingClosed=true;const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);');
+  s=one(s,"if(target&&changesPlannedPosition(effect))pos=target;","if(target&&changesPlannedPosition(effect))pos=effect==='heist'?SeasonActives.landing(effect,pos,target):target;");
+  s=one(s,"effect==='swap'||effect==='breakthrough';","effect==='swap'||effect==='heist'||effect==='breakthrough';");
   return one(s,'t.carry=coriumMineYield(t.mine);','t.carry=coriumMineYield(t.mine);t.raided=false;');
 }
 
 export function abilityRules(s,one){
   s=one(s,'amount*(target.healingReceived??1)','amount*(target.healingReceived??1)*(1+CoriumLead.bonus(target,"heal"))');
+  s=one(s,"if(s.effect==='evade'&&(planning||",`if(s.effect==='heist'&&(RolePassives.suppressed(u)||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
+    if(s.effect==='evade'&&(planning||`);
   return one(s,'let n=u[name]+modifier(u,name,sources);','let n=u[name]+modifier(u,name,sources)+CoriumLead.bonus(u,name,sources);');
 }

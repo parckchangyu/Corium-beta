@@ -7,6 +7,8 @@ import {join} from 'node:path';
 import {orders} from './skills.mjs';
 import {seeded} from '../../sim.mjs';
 
+// Area, delayed and movement scenarios have dedicated fixtures in control.test and movement.test.
+const targeted=orders.filter(o=>!o.id.endsWith('05'));
 const read=f=>readFileSync(join(process.env.CORIUM_PLAYER,f),'utf8');
 const factions=[...read('index.html').matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g)].map(m=>m[1]);
 const source=['territos/captains.js',...factions,'territos/v17/season.js',
@@ -30,7 +32,7 @@ function fixture(){
   }
   function field(id,holder,side=0){
     const base=unitById(holder),s=setup(base.faction);
-    s.phase='action';s.troops=[];
+    s.phase='action';s.troops=[];s.mines=[];
     const make=(id,team,x,y)=>{const c=makeCaptain(id,team,x,y);s.captains.push(c);return c};
     const u=make(holder,side,3,4),v=make(id==='FM03'?'M06':'U16',side,4,3),t=make('A02',1-side,4,4);
     t.hp=t.curhp=1800;
@@ -38,6 +40,7 @@ function fixture(){
     assert.ok(sk);
     v.curhp=20;
     v.activeEffects={bind:{id:'C05',strength:0,until:6},mark:{id:'FU01',strength:.2,until:6}};
+    if(id==='FU04'){v.x=3;v.y=2}
     if(id==='FB04')t.activeEffects={shield:{id:'C07',strength:21,until:6}};
     const crew={side:1-side,hp:40,maxhp:40,x:3,y:5,carry:65,mode:'back',serial:2};
     if(id==='FB03')s.troops.push(crew);
@@ -62,8 +65,8 @@ function fixture(){
     assert.ok(!FieldAbilities.playerSkill(side,u,target,id));
     switch(id){
       case 'FU03':assert.ok(s.skillCues.some(c=>c.partner));assert.ok(metric.damage>0);break;
-      case 'FU04':assert.equal(v.activeEffects.shield.strength,u.activeEffects.shield.strength);break;
-      case 'FB03':assert.equal(s.corium[side],before+32);assert.equal(target.carry,33);assert.equal(s.plundered[side],32);break;
+      case 'FU04':assert.equal(v.y,3);assert.ok(!v.activeEffects.bind&&v.activeEffects.shield.strength>0);assert.ok(!u.activeEffects?.shield);break;
+      case 'FB03':assert.equal(s.corium[side],before+65);assert.equal(target.carry,0);assert.equal(s.plundered[side],65);assert.equal(u.y,3);assert.equal(metric.moves,1);break;
       case 'FB04':assert.equal(t.activeEffects.shield.strength,0);assert.equal(u.activeEffects.shield.strength,21);assert.ok(metric.damage>0);break;
       case 'FA03':assert.ok(!v.activeEffects.bind&&!v.activeEffects.mark&&metric.healing>0);break;
       case 'FA04':assert.ok(v.curhp>20&&Math.abs(u.curhp-u.hp*.9)<1e-8);break;
@@ -72,14 +75,14 @@ function fixture(){
     }
     return JSON.stringify([metric,Math.round(t.curhp),s.corium[side],s.plundered[side]]);
   }
-  return {setup,field,cast,lead:CoriumLead,shuffleFieldHand,deployElite,makeCaptain,border,
+  return {setup,field,cast,plannedOrigin,cancelCommand,lead:CoriumLead,shuffleFieldHand,deployElite,makeCaptain,border,
     F:FieldAbilities,S:SeasonActives,units:UNITS,unitById};
 }
 
-test('31 actives · 24 faction orders × 2 distinct owners, no 4th skill, matching frozen worker',()=>{
+test('35 actives · 28 faction orders × 2 distinct owners, no 4th skill, matching frozen worker',()=>{
   const {S,units}=engine();
   const study=read('campaign-study.js');
-  assert.equal(S.entries.size,31);
+  assert.equal(S.entries.size,35);
   assert.equal(units.length,80);
   for(const u of units){
     assert.ok(u.activeSkills.length<=3&&u.activeSkills[0]==='C09');
@@ -95,14 +98,14 @@ test('31 actives · 24 faction orders × 2 distinct owners, no 4th skill, matchi
 
 test('8×8 board · both holders on both sides · queued & instant outcomes agree',()=>{
   const e=engine();
-  for(const {id,holders} of orders)for(const holder of holders)for(const side of [0,1]){
+  for(const {id,holders} of targeted)for(const holder of holders)for(const side of [0,1]){
     assert.equal(e.cast(id,holder,side,true),e.cast(id,holder,side,false),id);
   }
 });
 
 test('Every order has a valid AI scenario',()=>{
   const {field,S}=engine();
-  for(const {id,holders} of orders){
+  for(const {id,holders} of targeted){
     const {s,u}=field(id,holders[0],1);
     s.skillSides=[1];S.ai();
     assert.ok(u.commands?.includes('skill/'+id),id);
@@ -110,7 +113,7 @@ test('Every order has a valid AI scenario',()=>{
 });
 test('Losing the second line, cargo, health or valid ally invalidates a cast without charging it',()=>{
   const {field,F}=engine();
-  for(const {id,holders} of orders){
+  for(const {id,holders} of targeted){
     const {s,u,v,target}=field(id,holders[0]);
     assert.ok(F.request(0,u,target,id));
     if(id==='FU03')v.live=false;
@@ -169,4 +172,75 @@ test('Targeting a shared tile finds a wounded ally or loaded enemy behind a heal
       assert.ok(F.valid(u.side,u,chosen,id));
     }
   }
+});
+
+test('Heist projects its own retreat, leaves the victim in place, and never creates a cargo payout on an elite',()=>{
+  const e=engine();
+  for(const side of [0,1])for(const holder of ['B06','B15']){
+    const {s,u,t}=e.field('FB03',holder,side);
+    const ore=s.corium.slice();
+    s.phase='command';assert.ok(e.F.playerSkill(side,u,t,'FB03'));
+    const at=e.plannedOrigin(u,'attack');
+    assert.equal(at.x,2);assert.equal(at.y,4);
+    e.cancelCommand(u,'skill/FB03');assert.equal(e.plannedOrigin(u,'attack'),u);
+    s.phase='action';
+    assert.ok(e.F.playerSkill(side,u,t,'FB03'));
+    assert.equal(u.x,at.x);assert.equal(u.y,at.y);
+    assert.equal(t.x,4);assert.equal(t.y,4);assert.ok(t.curhp<1800);
+    assert.deepEqual(s.corium,ore);assert.equal(s.skillMetrics.FB03.cargoLost,0);
+    assert.equal(s.skillMetrics.FB03.moves,1);
+  }
+});
+
+test('Rescue and heist have no partial effect if the landing tile closes after reservation',()=>{
+  const e=engine();
+  for(const [id,holder] of [['FU04','U01'],['FB03','B06']]){
+    for(const blocker of ['wall','trooper','mine','elite']){
+      const {s,u,target,t}=e.field(id,holder);
+      const p=e.S.landing(id==='FU04'?'rescue':'heist',u,target);
+      const ore=s.corium.slice(),before=[target.x,target.y,target.carry,u.x,u.y];
+      assert.ok(e.F.request(0,u,target,id));
+      if(blocker==='wall')s.wallCells.add(p.y*8+p.x);
+      if(blocker==='mine')s.mines.push([p.x,p.y]);
+      if(blocker==='trooper')s.troops.push({...p,side:0,hp:5,maxhp:35,serial:9});
+      if(blocker==='elite')Object.assign(t,p);
+      s.elapsed=.5;
+      const hits=[];e.F.flush(hits);
+      assert.equal(hits.length,0);assert.equal(s.skillMetrics[id].failed,1);
+      assert.deepEqual([target.x,target.y,target.carry,u.x,u.y],before);
+      assert.equal(s.skillMetrics[id].casts,0);assert.deepEqual(s.corium,ore);
+      assert.equal(e.F.status(u,id).name,'READY');
+      if(id==='FU04')assert.ok(target.activeEffects.bind&&!target.activeEffects.shield);
+    }
+  }
+});
+
+test('Rescue clears bind but never bypasses suppression on the target',()=>{
+  const e=engine();
+  for(const side of [0,1]){
+    const {s,u,v}=e.field('FU04','U18',side);
+    v.suppressedRound=v.suppressionActive=s.round;
+    assert.ok(!e.F.playerSkill(side,u,v,'FU04'));
+    assert.ok(v.activeEffects.bind&&!v.activeEffects.shield);
+    assert.equal(v.y,2);assert.equal(e.F.status(u,'FU04').name,'READY');
+    delete v.suppressedRound;delete v.suppressionActive;
+    assert.ok(e.F.playerSkill(side,u,v,'FU04'));
+    assert.equal(v.y,3);assert.ok(!v.activeEffects.bind);
+  }
+});
+
+test('A rescue needs separation, heist cannot double-dip or evade a bind, and a full haul pays once',()=>{
+  const e=engine();
+  const {u,v}=e.field('FU04','U18');
+  v.y=3;assert.ok(!e.F.valid(0,u,v,'FU04'));
+  const {s,u:actor,target}=e.field('FB03','B15');
+  const balance=s.corium[0];
+  actor.activeEffects={bind:{until:3,id:'C05'}};
+  assert.ok(!e.F.valid(0,actor,target,'FB03'));delete actor.activeEffects.bind;
+  const partner=e.makeCaptain('B06',0,4,5);s.captains.push(partner);
+  assert.ok(e.F.valid(0,partner,target,'FB03'));
+  assert.ok(e.F.playerSkill(0,actor,target,'FB03'));
+  assert.ok(!e.F.playerSkill(0,partner,target,'FB03'));
+  assert.equal(s.corium[0],balance+65);assert.equal(s.skillMetrics.FB03.cargoLost,65);
+  assert.equal(target.carry,0);assert.equal(e.F.status(partner,'FB03').name,'READY');
 });

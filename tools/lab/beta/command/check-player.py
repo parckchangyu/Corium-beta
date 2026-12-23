@@ -27,7 +27,7 @@ def check(page, ids, width, capture):
     before = read(profile)
     read("()=>showMenu('skills')")
     tap('.bookTabs [data-kind="active"]')
-    assert read("()=>SkillCatalog.entries().filter(e=>e.kind==='active').length") == 31
+    assert read("()=>SkillCatalog.entries().filter(e=>e.kind==='active').length") == 35
     for sid in ids:
         page.locator('#skillSearch').fill(sid)
         tap(f'[data-skill-key="active/{sid}"]')
@@ -78,7 +78,7 @@ if __name__ == '__main__':
     cli.add_argument('build', type=Path)
     cli.add_argument('--shots', type=Path)
     cli.add_argument('--size', default='568x320')
-    cli.add_argument('--ids', nargs='+', default='FU03 FU04 FB03 FB04 FA03 FA04 FM03 FM04'.split())
+    cli.add_argument('--ids', nargs='+', default='FU04 FB03 FU05 FB05 FA05 FM05 FU03 FB04 FA03 FA04 FM03 FM04'.split())
     options = cli.parse_args()
     if options.shots:
         options.shots.mkdir(parents=True, exist_ok=True)

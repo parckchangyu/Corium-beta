@@ -46,7 +46,7 @@ export function handUI(s,one){
   s=one(s,'if(drawer&&!tokenGesture){','if(drawer&&!tokenGesture){\n        if(OpeningHand.choose(b))return;');
   s=one(s,'if(!e.isPrimary||e.button!==0||tokenGesture)return;',"if(tray.classList.contains('pickingOpening')||!e.isPrimary||e.button!==0||tokenGesture)return;");
   s=one(s,"if(drawer)$('shuffleBtn').disabled=","if(drawer&&OpeningHand.stale())renderDrawer();\n  if(drawer)$('shuffleBtn').disabled=");
-  s=one(s,"['mark','cover','boost','overdrive']","['mark','cover','boost','overdrive','raid']");
+  s=one(s,"!(c.side&&c.effect==='trap')","!(c.side&&(c.effect==='trap'||c.effect==='snare'&&c.phase!=='impact'))");
   s=one(s,"    const inherited=u.faction==='monarch'?",`    const lead=CoriumLead.active(u);
     if(lead)out.push({id:'lead',name:lead[0],icon:'crown',detail:lead[1]+' · '+state.commanders[u.side].leadUntil+'R까지'});
     const inherited=u.faction==='monarch'?`);

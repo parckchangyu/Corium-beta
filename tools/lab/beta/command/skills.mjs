@@ -1,3 +1,5 @@
+import {rows as control} from './control.mjs';
+import {rows as movement} from './movement.mjs';
 // One source for the live roster, study worker, icons, codex and balance snapshot.
 // id, holders, localized name, English name, effect, target, range, radius,
 // power, seconds, windup, rounds, description, tip, audio, tags, glyph
@@ -6,14 +8,14 @@ const rows=[
    '다른 아군 엘리트도 기본 공격할 수 있는 적을 함께 조준합니다. 집중 사격 표식이 남아 있으면 위력이 1.5배가 됩니다',
    '먼저 아군의 사거리를 겹치고 표식을 남기세요','shot','공격 강화',
    'M3 4l7 5m4 6 7 5M3 20l7-5m4-6 7-5M12 7l5 5-5 5-5-5zM2 2v5m20 10v5M2 17v5M22 2v5'],
-  ['FU04',['U01','U18'],'방패 결속','Shield Link','linkGuard','ally',2,0,.52,4,.15,3,
-   '다른 아군 엘리트와 자신에게 각각 보호막을 씌웁니다. 기존 보호막과 겹치면 강한 쪽만 남습니다',
-   '돌입할 동료를 지정하고 함께 전진하세요','shield','방어',
-   'M2 5l5-2 5 2v7l-5 6-5-6ZM12 5l5-2 5 2v7l-5 6-5-6M5 10h4m6 0h4M7 21h10'],
-  ['FB03',['B06','B15'],'반타작','Cut the Load','raid','enemy',2,0,.5,0,.2,3,
-   '적 트루퍼가 실은 코리움의 절반을 즉시 빼앗습니다. 소수점 이하는 버리며 한 화물은 한 번만 털 수 있습니다',
-   '광산에서 떠난 직후를 노리세요. 빈손이거나 정박 칸에 있는 트루퍼는 털 수 없습니다','haul','제어 약탈',
-   'M3 8l6-4 6 4-6 4-6-4v8l6 4 3-2M9 12v8m4-7h9l-4-4m4 4-4 4'],
+  ['FU04',['U01','U18'],'구조 와이어','Rescue Line','rescue','ally',3,0,.54,3,.15,3,
+   '2~3칸 떨어진 아군 엘리트의 속박을 풀고 내 쪽으로 한 칸 당깁니다. 구조한 아군에게 보호막을 줍니다',
+   '아군이 끌려올 칸을 비우세요. 속박은 풀 수 있지만 제압된 아군은 당길 수 없습니다','shield','방어 이동',
+   'M3 3h6v6H3zM6 6l6 6v4a4 4 0 1 0 8 0v-2l-3 2M12 4h8v8m0-8-6 6M4 13v7h6'],
+  ['FB03',['B06','B15'],'털고 튀기','Hit and Run','heist','enemy',2,0,.50,0,.2,3,
+   '적 트루퍼의 화물을 전부 빼앗거나 적 엘리트를 사격한 뒤 적 반대편으로 한 칸 빠집니다',
+   '등 뒤에 빈칸을 남기세요. 빈손인 트루퍼나 정박한 운반병은 노릴 수 없습니다','haul','공격 이동 약탈',
+   'M3 11l5-5v3h5v4H8v3zM15 4l5-2 3 5-5 3-3-6ZM15 14l5-2 3 5-5 4-3-7ZM3 20h8'],
   ['FB04',['B05','B17'],'부품 뜯기','Salvage','strip','enemy',1,0,.68,4,.2,2,
    '적을 타격하기 전에 남은 보호막을 위력 한도까지 뜯어 자신의 보호막으로 사용합니다. 보호막이 없는 적도 타격합니다',
    '상대가 보호막을 두른 직후 접근하세요. 내 보호막이 더 강하면 그대로 유지됩니다','impact','공격 방어',
@@ -35,8 +37,8 @@ const rows=[
    '먼저 계승을 받고 길을 여세요. 다음 라운드에 후속 기사가 빈칸을 이어 밟을 수 있습니다','slash','공격 이동',
    'M5 17 15 4l6-2-2 6L7 19ZM3 13l8 8M2 22l5-5m6 0h9l-3-3m3 3-3 3']
 ];
-export const orders=rows.map(([id,holders,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,audio,tags,path])=>({
+export const orders=[...rows,...control,...movement].map(([id,holders,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,audio,tags,path])=>({
   id,holders,path,settings:{range,radius,power,duration,castTime,cooldownRounds},
   definition:[id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,'skill-'+id,audio],
-  catalog:{tags:tags.split(' '),revision:'1.570'}
+  catalog:{tags:tags.split(' '),revision:['FU04','FB03'].includes(id)||id.endsWith('05')?'1.580':'1.570'}
 }));
