@@ -91,11 +91,24 @@ export function createLighting(T,i){
     const groups=[i.ground,i.props,i.fx],visible=groups.map(g=>g.visible),hidden=[];
     try{
       groups.forEach(g=>g.visible=false);
-      i.actors.traverseVisible(o=>{
+      // The terrain never casts on itself. Only the raised headlands
+      // contribute a static silhouette, without camera-dependent cutaways.
+      const bank=i.headlands?.caster;
+      if(bank?.visible){
+        i.ground.visible=true;
+        for(const o of i.ground.children)if(o!==bank&&o.visible){
+          hidden.push(o);o.visible=false;
+        }
+      }
+      // The same depth target grounds the ore and cover. Exclude contact
+      // cards, guidance decals and all other transparent surfaces.
+      if(i.props.children.length)i.props.visible=true;
+      const omit=o=>{
         if(o.isPoints||o.isMesh && (o.material?.transparent||o.material?.depthWrite===false||o.userData.noCast)){
           hidden.push(o);o.visible=false;
         }
-      });
+      };
+      i.actors.traverseVisible(omit);i.props.traverseVisible(omit);
       r.setRenderTarget(target);scene.overrideMaterial=depth;scene.background=null;
       r.render(scene,light);frameCount++;armed=true;last=time;
     }finally{

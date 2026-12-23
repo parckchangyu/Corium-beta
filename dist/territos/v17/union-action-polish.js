@@ -17,7 +17,7 @@ import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat
 import {guarding,preparing} from './elite-motion-events.js';
 import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js';
 import {lifeMotion} from './life-motion.js';
-import {stageBody,finishMotion} from './elite-performance.js';
+import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js';
 import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js';
 const rows={
   "U01": [
@@ -1329,6 +1329,9 @@ export function applyPolishedPose(T,row,u,p,now,battle,motion,options){
    if(blend>=1&&(!handoff||now-handoff.at>=Math.max(handoff.head,handoff.arms)))r.transition=null;
    if(stride>=1)r.stepBlend=null;
  }
+ // A contact can interrupt the handoff before the wrists finish blending.
+ // Fit to the actual sampled bones, leaving the lower-body solve untouched.
+ if(field)settleUpperBody(T,r,plan,u,p,now,row.g);
  if(plan.arrival)landStep(r,plan.arrival);
  else if(plan.pivot&&plan.pivot.kind!=='cast')landStep(r,plan.pivot);
  else if(plan.turnStep)applyTurnStep(T,r,plan);

@@ -52,6 +52,13 @@ jobs:
           npm pack three@0.180.0 --ignore-scripts --registry=https://registry.npmjs.org --json > pack.json
           node --input-type=module -e 'import fs from "node:fs";import {createHash} from "node:crypto";const [m]=JSON.parse(fs.readFileSync("pack.json"));if(m.version!=="0.180.0"||m.filename!=="three-0.180.0.tgz")throw Error("Unexpected Three package");const s="sha512-"+createHash("sha512").update(fs.readFileSync(m.filename)).digest("base64");if(s!==m.integrity)throw Error("Three archive integrity")'
           tar -xzf three-0.180.0.tgz
+      - name: Verify weapon direction and foot placement on flat and sloped ground
+        run: |
+          set -euo pipefail
+          export CORIUM_THREE_DIR="$RUNNER_TEMP/three-npm/package"
+          node --test tests/elite-upper-body.test.mjs
+          node tools/lab/check-planted-step.mjs
+          node tools/lab/check-planted-step.mjs --bank
       - name: Round-trip Monarch shuttle geometry and four movement clips
         run: node tools/monarch/export-squire.mjs "$RUNNER_TEMP/three-npm/package" "$RUNNER_TEMP/T-monarch.glb"
       - name: Install deterministic map painter and browser QA tools
@@ -227,7 +234,7 @@ jobs:
           review="$RUNNER_TEMP/three-wave3-review"
           mkdir -p "$review"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name corium-three-player --dir "$review"
-          test "$(jq -r .version "$review/three-build.json")" = '1.550'
+          test "$(jq -r .version "$review/three-build.json")" = '1.560'
           test "$(jq -r .source "$review/three-build.json")" = "$GITHUB_SHA"
           jq -e '(.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$review/assets/three/elite-glb-manifest.json" >/dev/null
           python3 -m venv "$RUNNER_TEMP/facing"
@@ -269,7 +276,7 @@ jobs:
           test "$(jq -r .source "$RUNNER_TEMP/three-player/beta-build.json")" = "$GITHUB_SHA"
           test "$(jq -r .id "$RUNNER_TEMP/three-player/assets/identity/beta/manifest.webmanifest")" = '../../../?app=corium-beta'
           test -s "$RUNNER_TEMP/three-player/three-beta/index.html"
-          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.550'
+          test "$(jq -r '.version' "$RUNNER_TEMP/three-player/three-build.json")" = '1.560'
           manifest="$RUNNER_TEMP/three-player/assets/three/elite-glb-manifest.json"
           echo "f5188b7c3d80596d168e4b6c326fccb07f217825c13d9678645a20bfc8ebea09  $manifest" | sha256sum -c -
           jq -e '.style=="miniature-5" and (.reviewOnly|not) and (.models|length)==60 and (.monarch|length)==20 and (.troopers|length)==3' "$manifest" >/dev/null

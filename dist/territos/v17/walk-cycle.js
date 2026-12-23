@@ -127,8 +127,16 @@ export function stridePose(plan,u,p,t,now,seed,joined,turn,add){
    add(arm+'hand',-range*.13*sign*sin(reach-.60));
  }
  const length=Math.hypot(u.x-u.sx,u.y-u.sy);
+ // The renderer eases its shortest yaw arc over the first .32 of the
+ // clock, whereas footsteps use distance. The acceleration ramps change
+ // where an early heel strike falls in the turn.
+ const bend=!p.backStep&&!u.passing&&Number.isFinite(p.turn)&&Math.abs(p.turn)>.001&&f<.68;
+ const ramp=chain?.entry?0:.045;
+ const strike=ramp+beats.front*(1-ramp-(chain?.exit?0:.045));
  plan.gait={f,phase,beats,lead,load:load*stop,first:!chain?.entry,last:!chain?.exit,run,heavy,compress,
-   reverse:!!p.backStep,correction:p.backStep?null:supportCorrection(u,p,f,lead,turn,beats),
+   reverse:!!p.backStep,correction:p.backStep||bend?null:supportCorrection(u,p,f,lead,turn,beats),
+   bend:bend?{arc:p.turn,turned:p.turn*ease(q/.32),atHeel:p.turn*(1-ease(strike/.32))}:null,
+   lane:u.passing&&Number.isFinite(p.yaw)?p.yaw-Math.atan2(u.x-u.sx,u.y-u.sy):null,
    lift:style.lift*(1+.074*sin(seed*.93)+.065*accent),length:length>.01?Math.min(Math.SQRT2,length):1};
  plan.accent=Math.abs(corner)>.12?'pivot':brake>.12?'brake':launch>.12?'push':'stride';
 }
@@ -213,21 +221,97 @@ export function footArc(f,sign,length,run,heavy,beats){
 // Sample a separate local plane for each sole, including on a diagonal.
 // Pivot around its projected centre so the toe does not slide with pitch.
 function incline(leg,sample){
- const {goal,offset,h,heel,toe,pitch}=leg;
- const mid=.5*(toe+heel),x=goal.x+offset,z=goal.z+mid*cos(pitch)-h*sin(pitch);
- const front=sample(x,z+toe-mid),rear=sample(x,z+heel-mid);
- const left=sample(x+.05,z),right=sample(x-.05,z);
+ const {goal,offset,h,heel,toe,pitch,yaw}=leg;
+ // Terrain is expressed in body axes. On a pivot, probe along the
+ // planted boot's own length and width rather than across its instep.
+ const c=cos(yaw),s=sin(yaw),mid=.5*(toe+heel),reach=mid*cos(pitch)-h*sin(pitch);
+ const x=goal.x+offset*c+reach*s,z=goal.z+reach*c-offset*s;
+ const front=sample(x+s*(toe-mid),z+c*(toe-mid)),rear=sample(x+s*(heel-mid),z+c*(heel-mid));
+ const left=sample(x+c*.05,z-s*.05),right=sample(x-c*.05,z+s*.05);
  const rise=limit(.5*(left+right),-.12,.12);
  const roll=leg.roll=limit(Math.atan2(left-right,.1),-.19,.19);
  const next=leg.pitch=pitch-limit(Math.atan2(front-rear,toe-heel),-.26,.26);
  const before=-h*cos(pitch)-mid*sin(pitch),after=-h*cos(next)-mid*sin(next);
- goal.x=x-offset*cos(roll)+after*sin(roll);
- goal.z=z-mid*cos(next)+h*sin(next);
+ const across=offset*cos(roll)-after*sin(roll),along=mid*cos(next)-h*sin(next);
+ goal.x=x-c*across-s*along;
+ goal.z=z+s*across-c*along;
  goal.y+=rise+before-offset*sin(roll)-after*cos(roll);
 }
 
-function target(leg,gait,scale,hip,relief){
- const {sign,start,h,toe,heel,offset,goal,anchor,thigh,a,b}=leg;
+// In a turn the outgoing course and the boot have different axes. Rotate
+// each contact back through the root yaw using this rig's actual ankle,
+// not the nominal footprint used for the board overlay.
+function turnPlant(leg,gait,scale){
+ const {sign,start,goal,offset}=leg,{f,beats,length,bend}=gait;
+ const {arc,turned,atHeel}=bend;
+ const front=sign*gait.lead<0;
+ let angle=arc-turned;
+ let x=goal.x,z=goal.z,weight,yaw;
+ if(front){
+   const age=f-beats.front;
+   weight=ease((age+.18)/.18)*(1-ease((age-.20)/.19));
+   // The knee already starts to tuck on lift, before heel weight ramps up.
+   if(age<0)angle=atHeel;
+   // A long inside step on a sharp corner would plant the boot across the
+   // opposite shin. Shorten and widen the step *before* the heel touches.
+   // Keep that adjustment in world space until the weight leaves the heel.
+   const c=cos(atHeel),s=sin(atHeel);
+   const reach=footArc(beats.front,-1,length,gait.run,gait.heavy,beats).z/scale-.025;
+   const width=(gait.heavy?.098:.089)-sign*offset;
+   const clearance=Math.max(0,.076-c*width-sign*s*reach);
+   const out=sign*Math.min(.064,c*clearance);
+   const back=Math.min(0,sign*s*clearance);
+   x=cos(angle)*(goal.x+out)+sin(angle)*(goal.z+back);
+   z=cos(angle)*(goal.z+back)-sin(angle)*(goal.x+out);
+   yaw=angle;
+ }else{
+   if(f>=.22)return;
+   weight=1-ease((f-.045)/.175);
+   // Subtract root travel along the new course, not the previous heading.
+   // The old toe stays put until push-off, including from a wide idle stance.
+   const d=f*length/scale;
+   const a=gait.first?start.x:goal.x;
+   const delta=gait.first?0:footArc(0,1,length,gait.run,gait.heavy,beats).z-footArc(f,1,length,gait.run,gait.heavy,beats).z;
+   const b=gait.first?start.z:goal.z+delta/scale;
+   x=cos(turned)*a-sin(turned)*b-d*sin(angle);
+   z=cos(turned)*b+sin(turned)*a-d*cos(angle);
+   yaw=-turned;
+ }
+ goal.x+=(x-goal.x)*weight;
+ goal.z+=(z-goal.z)*weight;
+ // Tuck the swinging knee in the fastest part of a reversal. Sweeping
+ // a fully extended leg around the root would fling the boot sideways.
+ if(front&&f<beats.front){
+   const tuck=ease((Math.abs(arc)-1.25)/1.88)*beat(f,0,.128,beats.front);
+   goal.z*=1-.62*tuck;
+   goal.y+=.026*tuck;
+ }
+ // Let the ankle roll into a pivot rather than winding it through a full
+ // reversal. The knee still follows the pelvis and keeps its original span.
+ const size=Math.abs(yaw);
+ leg.yaw+=weight*Math.sign(yaw)*(size<.48?size:.48+.36*Math.tanh((size-.48)/.36));
+}
+
+// During a swap the root travels on a half sine, not on the line through
+// the tile centres. Plant the inside boot near the first contact and the
+// outside boot nearer the widest part of the curve.
+function passingPlant(leg,gait,scale){
+ const {goal,sign}=leg,{lane,f,beats,length}=gait;
+ const age=f-beats.front;
+ const weight=ease((age+.15)/.15)*(1-ease((age-.205)/.20));
+ if(!weight)return;
+ const radius=.22*length/scale;
+ const lateral=radius*(sin(PI*f)-(sign>0?sin(PI*beats.front):1));
+ const x=goal.x+lateral+sign*(sign>0?.024:.036);
+ const c=cos(lane),s=sin(lane);
+ const a=c*x-s*goal.z,b=s*x+c*goal.z;
+ goal.x+=(a-goal.x)*weight;
+ goal.z+=(b-goal.z)*weight;
+ leg.yaw-=weight*limit(Math.atan2(s,c),-.57,.57);
+}
+
+export function bootTarget(leg,gait,scale,relief){
+ const {sign,start,h,toe,heel,offset,goal}=leg;
  const {f,length,run,heavy,load}=gait;
  const side=sign*gait.lead;
  const direction=gait.reverse?-1:1;
@@ -238,6 +322,7 @@ function target(leg,gait,scale,hip,relief){
  // Open the swinging foot toward a nearby opponent, with both contacts
  // still facing along the path. The supporting foot never twists.
  leg.yaw=gait.nearYaw?gait.nearYaw*ease((rise-.012)/.034)*load:0;
+ const sweep=leg.yaw;
  // Rotate around the contacting edge of the sole, not the ankle centre.
  const edge=pitch>0?toe:heel;
  const x=sign*(heavy?.098:.089)-offset;
@@ -249,22 +334,28 @@ function target(leg,gait,scale,hip,relief){
  const departing=side>0&&gait.first&&f<.35;
  const landing=side>0&&gait.last&&f>.50;
  if(departing||landing){
-   const blend=landing?ease((f-.51)/.24):1-ease((f-.06)/.24);
+   const blend=landing?ease((f-.50)/(gait.beats.rear-.50)):1-ease((f-.06)/.24);
    const travel=direction*(landing?1-f:-f)*length/scale;
-   const limitZ=travel>0?.19:-.218;
+   // The last backwards contact lands on the toe. An offset, long boot
+   // rolls down as the hip catches up rather than skating under a rigid ankle.
+   const roll=landing&&gait.reverse?.45*ease((-start.z-travel-.155)/.20):0;
+   const curl=h*sin(roll)+toe*(1-cos(roll));
+   const limitZ=travel>0?.24:landing?-.329-curl:-.218;
    const room=Math.abs(limitZ-start.z);
-   const reach=Math.min(room*.68,Math.abs(travel));
-   const cushion=Math.max(.001,room*.32);
+   const reach=Math.min(room*(landing?.91:.68),Math.abs(travel));
+   const cushion=Math.max(.001,room*(landing?.09:.32));
    const dz=reach+cushion*Math.tanh((Math.abs(travel)-reach)/cushion);
    goal.x+=(start.x-x)*blend;
-   goal.z+=(start.z+Math.sign(travel)*dz-z)*blend;
-   goal.y+=(start.y+rise-y)*blend;
-   leg.pitch=pitch*(1-blend);
+   goal.z+=(start.z+Math.sign(travel)*dz+curl-z)*blend;
+   goal.y+=(start.y+rise+h*(cos(roll)-1)+toe*sin(roll)-y)*blend;
+   leg.pitch=pitch*(1-blend)+roll*blend;
  }else{
    goal.lerp(start,1-load);
    leg.pitch=pitch*load;
  }
- if(gait.correction){
+ if(gait.bend)turnPlant(leg,gait,scale);
+ else if(side<0&&gait.lane!=null)passingPlant(leg,gait,scale);
+ else if(gait.correction){
    const [dx,dz]=sign>0?gait.correction.left:gait.correction.right;
    goal.x+=dx/scale;goal.z+=dz/scale;
  }
@@ -278,9 +369,18 @@ function target(leg,gait,scale,hip,relief){
  }
  // The lifted boot sweeps out on the open side. Widen the other
  // swing less, so the feet can pass without scuffing at close range.
- goal.x+=sign*.068*Math.abs(leg.yaw)+.035*leg.yaw;
+ goal.x+=sign*.068*Math.abs(sweep)+.035*sweep;
+ // Maintain a lane for each knee and sole, even on narrow, offset boots.
+ const centre=leg.yaw?offset*cos(leg.yaw)+.5*(toe+heel)*sin(leg.yaw):offset;
+ const floor=Math.max(.046,.057-sign*centre);
+ if(sign*goal.x<floor+.009)goal.x=sign*(floor+.009+.009*Math.tanh((sign*goal.x-floor-.009)/.009));
  leg.roll=0;
  if(relief)incline(leg,relief);
+}
+
+function target(leg,gait,scale,hip,relief){
+ const {anchor,thigh,goal,a,b}=leg;
+ bootTarget(leg,gait,scale,relief);
  anchor.copy(thigh.position).applyQuaternion(hip.quaternion);
  const dx=goal.x-hip.position.x-anchor.x,dz=goal.z-hip.position.z-anchor.z;
  return goal.y-anchor.y+sqrt(Math.max(0,(a+b-.0008)**2-dx*dx-dz*dz));
@@ -305,7 +405,7 @@ function solve(r,leg,hip){
  along.copy(axis).multiplyScalar(d-split).sub(pole).normalize();
  world.setFromUnitVectors(lower,along);
  shin.quaternion.copy(parent).multiply(world);
- r.euler.set(leg.pitch,leg.yaw,leg.roll,'ZXY');
+ r.euler.set(leg.pitch,leg.yaw,leg.roll,'YZX');
  foot.quaternion.copy(world).invert().multiply(r.delta.setFromEuler(r.euler));
 }
 
@@ -313,6 +413,14 @@ export function placeFeet(T,r,gait,scale,relief){
  const rig=r.walk??={left:boot(T,r,1),right:boot(T,r,-1),
    axis:new T.Vector3(),pole:new T.Vector3(),along:new T.Vector3(),parent:new T.Quaternion(),world:new T.Quaternion()};
  const hip=r.nodes.get('pelvis'),origin=r.rest.get('pelvis').p;
+ if(gait.last&&(gait.reverse||gait.lane!=null)){
+   const leg=gait.lead>0?rig.left:rig.right;
+   // Counterbalance the long final stride in a swap or retreat before
+   // solving the reach of both knees. Do not stretch the actual bones.
+   const k=gait.reverse?-.075*ease((-leg.start.z+(1-gait.f)*gait.length/scale-.2)/.18):
+     .056*ease((leg.start.z+.14)/.10);
+   hip.position.z+=k*beat(gait.f,.46,.70,.98);
+ }
  const level=origin.y-(.014+.006*gait.compress+.009*gait.run)*gait.load-(gait.compression||0);
  hip.position.y=Math.min(level,target(rig.right,gait,scale,hip,relief),target(rig.left,gait,scale,hip,relief));
  solve(r,rig.right,hip);solve(r,rig.left,hip);
