@@ -551,7 +551,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href),import(new URL('strike-art.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href),import(new URL('skill-objects.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href),import(new URL('battle-life.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href),import(new URL('field-weather.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href),import(new URL('field-light.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('strike-art.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('skill-objects.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('battle-life.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('field-weather.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('field-light.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -559,7 +559,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -573,7 +573,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=00314e2bee2125aae422669a974747ac069b669a',root).href),import(new URL('region-scenery.js?rev=00314e2bee2125aae422669a974747ac069b669a',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href),import(new URL('region-scenery.js?rev=dba43a441a9ae3dd477990e7ac7a9c615c7ad619',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -1813,13 +1813,13 @@ globalThis.CoriumThree=(()=>{
     // the central frontage of all four carrier sites, regardless of ownership.
     const shell=i.ground.children.filter(o=>o.isMesh&&/Blender V022 \/ (?:Sandstone|V013 shore blend)/.test(o.name));
     const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
-    for(const sx of [-1,1])for(const sz of [-1,1])for(let j=0;j<5;j++){
+    for(const sx of [-1,1])for(const sz of [-1,1])for(let j=0;j<17;j++){
       const seed=(sx+2)*100+(sz+2)*20+j,x=sx*(4.21+.54*artRand(seed,1)),z=sz*(4.12+.53*artRand(seed,2));
       ray.set(new T.Vector3(x,2,z),down);ray.far=4;
       const hit=ray.intersectObjects(shell,false)[0];
       if(!hit||hit.point.y<-.48||Math.abs(hit.face?.normal?.y||0)<.53)continue;
-      const size=.9+.22*artRand(seed,3);
-      edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU});
+      const size=1.+.82*artRand(seed,3);
+      edgeGrass.push({x,y:hit.point.y+.012,z,sx:size,sy:size,sz:size,angle:artRand(seed,5)*TAU,color:j%4===0?0xffe787:0xfffcd6});
       if(j%2===0)edgeStones.push({x:x+sx*.06,y:hit.point.y+.024,z:z+sz*.045,sx:.059,sy:.027,sz:.046,angle:artRand(seed,6)*TAU,color:0xb6a48b});
     }
     const foliageMat=()=>grassMaterial(i);

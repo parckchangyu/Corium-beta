@@ -1,7 +1,7 @@
 // Focused dialogs keep the stage grid and the two independent report panes in view.
 const RewardUI=(()=>{
   const layer=()=>document.getElementById('rewardDialog');
-  const picture=id=>`<img alt="" src="${PortraitArt.url(id)}">`;
+  const picture=id=>RankInsignia.portrait(id,`<img alt="" src="${PortraitArt.url(id)}">`);
   let restore=null;
   function back(){
     if(!restore)return;
@@ -37,7 +37,7 @@ const RewardUI=(()=>{
     const available=profileData.master||target===n;
     const members=def.units.map(id=>{
       const unit=unitById(id),owned=profileData.owned[fleet].includes(id);
-      return `<div class="stageTokenReward"><span class="rewardToken ${unit.faction}"><span><img src="${tokenUrl(unit)}" alt=""></span></span>
+      return `<div class="stageTokenReward"><span class="rewardToken ${unit.faction}">${RankInsignia.token(unit)}</span>
         <span><small>${owned?'보유 중':'최초 보상'}</small><b>${unit.name}</b></span></div>`;
     }).join('');
     const note=processed?'최초 보상 완료':available?'최초 보상 미수령':missionTitle(n-1)+' 클리어 후 개방';

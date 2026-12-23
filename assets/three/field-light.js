@@ -67,7 +67,7 @@ export function createLighting(T,i){
             vec2 d=vec2(sunTexel*.58,0.);
             float a=crShadow(crSun.xy+d.xy)+crShadow(crSun.xy-d.xy)
                     +crShadow(crSun.xy+d.yx)+crShadow(crSun.xy-d.yx);
-            lit=mix(lit,lit*vec3(.374,.392,.499)+horizon,a*.25*sunGain);
+            lit=mix(lit,lit*vec3(.28,.334,.477)+horizon,a*.25*sunGain);
           }
           return lit;
         }
@@ -182,7 +182,11 @@ export function fitRunningLights(T,row){
   for(const s of [-1,1])for(const z of rails){
     put(s,y,z,-s,0,side,row.faction==='astra'?.17:row.faction==='union'?.35:.24);
   }
-  if(!vertices.length)return;
+  const run=fitMachinery(T,row,ray);
+  if(!vertices.length){
+    row.runLights=(time,reduced,px,hp,max,thrust)=>run?.(time,reduced,thrust,hp/max);
+    return;
+  }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   g.setAttribute('lamp',new T.Float32BufferAttribute(inks,3));
@@ -202,9 +206,151 @@ export function fitRunningLights(T,row){
   const lamp=new T.Points(g,m);lamp.name='Hull running lights';lamp.userData.ownGeometry=lamp.userData.ownMaterial=lamp.userData.noCast=true;
   hull.add(lamp);
   row.runLights=(time,reduced,px,hp,max,thrust)=>{
+    run?.(time,reduced,thrust,hp/max);
     lamp.visible=hp>0;
     const fade=hp/max,dim=fade<.1?.31:fade<.25?.6:1;
     u.power.value=dim*(reduced?1:.92+.08*Math.sin(time*2.87)+.19*thrust);
     u.resolution.value=px*hull.scale.x;
+  };
+}
+
+// Mechanical add-ons share one instanced batch per carrier. Hull dimensions,
+// hit-testing, animation time and the approved carrier model remain unchanged.
+function fitMachinery(T,row,ray) {
+  const hull=row.g,size=row.size,key=row.faction,parts=[],anchors=[];
+  const metal=0x8a99a5,brass=0xf8b654,steel=0x425268,black=0x1c2637;
+  const point=new T.Vector3(),axis=new T.Vector3();
+  const socket=(s,y,z)=>{
+    point.set(s*size.x,y*size.y,z*size.z);
+    ray.set(point,axis.set(-s,0,0));
+    const hit=ray.intersectObject(hull,true)[0];
+    if(!hit||s*hit.point.x<.13*size.x)return null;
+    return hit.point.addScaledVector(axis,-.018);
+  };
+  const box=(p,x,y,z,w,h,l,c,rx=0,rz=0)=>{
+    const part={x:p.x+x,y:p.y+y,z:p.z+z,w,h,l,c,rx,rz};
+    parts.push(part);return part;
+  };
+  // A pin must meet the body under the rail even on a tapered hull. Ray
+  // samples are taken before any hardware is attached, in hull coordinates.
+  const bridge=(s,target,y,z,h,l)=>{
+    const skin=socket(s,y,z);
+    if(!skin)return;
+    const gap=Math.max(0,(target.x-skin.x)*s);
+    if(gap<.018)return;
+    const base={x:target.x-s*(gap*.5+.022),y:skin.y,z:skin.z};
+    box(base,0,0,0,gap+.055,h,l,steel);
+    box(base,0,h*.4,0,gap+.055,h*.16,l*.85,metal);
+  };
+  const {sin,cos,PI}=Math;
+  for(const s of [-1,1]){
+    if(key==='union'){
+      // Twin cranks driving one coupling rod. Pick the rail tangent with
+      // two additional ray samples so neither end cuts into the boiler.
+      const mid=socket(s,-.105,-.018);
+      if(!mid)continue;
+      const width=.29*size.z;
+      for(const z of [-.16,.135]){
+        const hit=socket(s,-.105,z);
+        if(hit)mid.x=s*Math.max(s*mid.x,s*hit.x);
+      }
+      for(const z of [-.153,-.012,.119])bridge(s,mid,-.105,z,.105,.078);
+      box(mid,0,0,0,.065,.145,width+.19,black);
+      box(mid,.035*s,.064,0,.044,.028,width+.18,brass);
+      const pins=[];
+      for(const end of [-1,1]){
+        const z=end*width*.5;
+        box(mid,.04*s,0,z,.07,.171,.171,steel,.785);
+        box(mid,.075*s,0,z,.04,.119,.119,metal,.785);
+        pins.push(box(mid,.107*s,0,z,.04,.069,.069,brass));
+      }
+      const rod=box(mid,.09*s,0,0,.044,.047,width,0xffca79);
+      anchors.push((t,drive,health)=>{
+        const a=t*4.2+(s<0?PI/2:0),r=.043+.023*drive;
+        rod.z=mid.z+sin(a)*r;rod.y=mid.y+cos(a)*r;
+        pins.forEach((p,i)=>{p.z=rod.z+(i-.5)*width;p.y=rod.y;p.rx=a});
+        rod.c=health<.27?0xca7549:0xffdc96;
+      });
+    }else if(key==='black_comet'){
+      for(const [j,z] of [-.24,-.10,.09].entries()){
+        const at=socket(s,j===1?-.04:-.062,z);if(!at)continue;
+        const w=(j===1?.113:.088)*size.z,h=.13+.034*j;
+        bridge(s,at,-.04,z,.056,w*.66);
+        bridge(s,at,j===1?-.04:-.062,z+w*.22/size.z,.051,w*.43);
+        box(at,0,.01,0,.057,.052,w+.045,0x372d2d);
+        const plate=box(at,.036*s,-h*.46,0,.055,h,w,[0xa05b33,0x6d7983,0xbb764b][j]);
+        const trim=box(at,.065*s,-h*.73,0,.019,.024,w*.87,j===1?0xffad54:0xd9c09b);
+        anchors.push((t,drive,health)=>{
+          const swing=s*(.12+.09*j+(.055+.18*drive+(1-health)*.09)*sin(t*(4.2+j)+j+s));
+          plate.rz=trim.rz=swing;
+          plate.x=at.x+s*.034+h*.46*sin(swing);plate.y=at.y-h*.46*cos(swing);
+          trim.x=at.x+s*.066+h*.73*sin(swing);trim.y=at.y-h*.73*cos(swing);
+        });
+      }
+    }else if(key==='astra'){
+      for(let j=0;j<7;j++){
+        const at=socket(s,.012+.061*sin(j*.89),-.285+.086*j);if(!at)continue;
+        box(at,0,0,0,.054,.084,.138,0x613d2a,-.38*cos(j*.89));
+        const bud=box(at,.035*s,0,0,.048,.034,.112,0xf1a94e,-.38*cos(j*.89));
+        anchors.push((t,drive,health)=>{
+          const flow=.5+.5*cos(3.15*t-j*.97);
+          bud.h=.033+.031*flow;bud.c=health<=0?0x6e4d31:health<.25?0xb87137:flow>.81?0xffedaa:flow>.48?0xffb849:0xc97628;
+        });
+      }
+    }else if(key==='monarch'){
+      for(const z of [-.214,.167]){
+        const at=socket(s,-.255,z)||socket(s,-.164,z);if(!at)continue;
+        box(at,0,-.016,0,.145,.163,.205,0x4b5976);
+        box(at,.039*s,-.092,0,.157,.04,.223,0xb2d0ff);
+        for(const i of [-1,1]){
+          const blade=box(at,.082*s,-.014,.069*i,.045,.158,.046,0xe5cc8b);
+          anchors.push((t,drive)=>{blade.rx=i*(.22+.41*drive+.049*sin(t*3.2))});
+        }
+        const jet=box(at,.04*s,-.124,0,.077,.061,.12,0x70bdff);
+        anchors.push((t,drive,health)=>{
+          jet.h=health<=0?.001:.054+.109*drive+.014*sin(t*7.16+s);
+          jet.y=at.y-.09-.5*jet.h;
+          jet.c=health<.25?0xed885a:drive>.3?0xb7f7ff:0x57bdff;
+        });
+      }
+    }
+  }
+  if(!parts.length)return null;
+  const g=new T.BoxGeometry(1,1,1),a=g.attributes.normal,face=[];
+  for(let k=0;k<a.count;k++){
+    const brightness=.68+.32*a.getY(k)-.076*a.getZ(k);
+    face.push(brightness,brightness,brightness);
+  }
+  g.setAttribute('color',new T.Float32BufferAttribute(face,3));
+  const material=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+  const batch=new T.InstancedMesh(g,material,parts.length);
+  batch.userData.ownGeometry=batch.userData.ownMaterial=batch.userData.noCast=true;
+  batch.name='Carrier drive / '+key;batch.frustumCulled=false;
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  g.addEventListener('dispose',()=>batch.dispose());
+  const pose=new T.Object3D(),ink=new T.Color();
+  hull.add(batch);
+  let stamp=-1,lastDrive=-1,lastHealth=-1;
+  return (time,reduced,thrust,health)=>{
+    batch.visible=globalThis.CORIUM_VIEW?.quality!=='low';
+    if(!batch.visible)return;
+    const drive=reduced||health<=0?0:Math.min(1,Math.max(0,thrust||row.visual?.flight?.thrust||0));
+    const t=reduced?0:health<=0?Math.max(0,stamp):Math.floor(time*24)/24;
+    if(stamp===t&&lastDrive===drive&&lastHealth===health)return;
+    stamp=t;lastDrive=drive;lastHealth=health;
+    for(const animate of anchors)animate(t,drive,health);
+    let colors=false;
+    parts.forEach((p,j)=>{
+      pose.position.set(p.x,p.y,p.z);pose.rotation.set(p.rx,0,p.rz);
+      pose.scale.set(p.w,p.h,p.l);pose.updateMatrix();
+      batch.setMatrixAt(j,pose.matrix);
+      if(p.tint!==p.c||p.offline!==(health<=0)){
+        p.offline=health<=0;
+        batch.setColorAt(j,ink.setHex(p.c).multiplyScalar(p.offline?.38:1));
+        p.tint=p.c;colors=true;
+      }
+    });
+    batch.instanceMatrix.needsUpdate=true;
+    if(colors)batch.instanceColor.needsUpdate=true;
   };
 }

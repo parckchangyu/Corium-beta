@@ -162,7 +162,7 @@ const ExpeditionProgress=(()=>{
       const g=EliteGrowth.status(owner,u.id);
       const status=!owned?'미보유':g.ready?'성장 가능':g.fragments+(g.cost?' / '+g.cost:'')+' 조각';
       return `<button type="button" data-elite-id="${u.id}" ${owned?'':'data-missing'} aria-pressed="false">
-        <img src="${PortraitArt.url(u.id)}" alt=""><span><b>${u.name}</b><small>${u.role} · 사거리 ${u.rng}</small><em>${status}</em></span>
+        ${RankInsignia.portrait(u.id,`<img src="${PortraitArt.url(u.id)}" alt="">`)}<span><b>${u.name}</b><small>${u.role} · 사거리 ${u.rng}</small><em>${status}</em></span>
       </button>`;
     };
     sheet.innerHTML=`<header><h2 id="catalogTitle">${pool.name}</h2><span>미보유 ${newUnits.length} / ${pool.units.length}명</span>
@@ -568,7 +568,7 @@ globalThis.SupplyReveal=(()=>{
     const kind=item.duplicate?'shards':item.practice?'practice':'new';
     return `<button class="supplyTile" data-result="${kind}" type="button" data-detail="${item.id}"
         style="--arrival:${index*45}ms;--house:${team.color}" aria-label="${badge(item)} · ${u.name} 상세 보기">
-      <strong>${badge(item)}</strong>${tokenFront(u)}
+      <strong>${badge(item)}</strong>${RankInsignia.token(u)}
       <span class="recruitName">${u.name}</span>
       <small>${team.n} · ${u.role}</small>
     </button>`;
@@ -1202,7 +1202,7 @@ function previewSquad(){
   const row=(id,i)=>{
     const u=unitById(id);
     const badge=i===0?'<span>캡틴</span>':!deck.includes(id)?'<span>추가</span>':'';
-    return `<li data-member="${id}"><img src="${PortraitArt.url(id)}" alt="">${badge}<b>${u.name}</b>
+    return `<li data-member="${id}">${RankInsignia.portrait(id,`<img src="${PortraitArt.url(id)}" alt="">`)}${badge}<b>${u.name}</b>
       <small>${u.role} · 사거리 ${u.rng}</small><strong aria-label="출격 비용 ${u.cost} 코리움">◆${u.cost}</strong></li>`;
   };
   dialog.innerHTML=`<header><h2 id="squadPreviewTitle">자동 편성</h2><b>${FactionRegistry.get(prefFaction).n} · ${squadNames[activePreset-1]} 스쿼드</b></header>
@@ -1260,7 +1260,7 @@ function deckScreen(){
     const leader=aboard&&u.id===captain;
     const portrait='<img src="'+PortraitArt.url(u.id)+'" alt="">';
     const caption='<span><b>'+u.name+'</b><small>'+u.role+' · ◆'+u.cost+'</small></span>';
-    const inspect=`<button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 엘리트 상세">${portrait}${leader?'':caption}</button>`;
+    const inspect=`<button class="crewInspect" data-unit="${u.id}" aria-label="${u.name} 엘리트 상세">${RankInsignia.portrait(u.id,portrait)}${leader?'':caption}</button>`;
     const picker=leader?`<label class="captainPicker"><b>${u.name}</b><small>${icon('crown')}${u.role} · ◆${u.cost}<i aria-hidden="true"></i></small>
       <select id="squadCaptain" aria-label="캡틴 선택">${deck.map(id=>`<option value="${id}" ${id===captain?'selected':''}>${unitById(id).name}</option>`).join('')}</select></label>`:'';
     return `<div class="crewTile ${aboard?'aboard':''} ${leader?'captainSeat':''} ${owned.includes(u.id)?'':'unowned'}">${inspect}${picker}<button class="crewPick" data-pick="${u.id}" aria-label="${u.name} ${aboard?'제외':'탑승'}" ${aboard||owned.includes(u.id)?'':'disabled'}>${aboard?'−':owned.includes(u.id)?'＋':icon('lock')}</button></div>`;
