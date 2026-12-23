@@ -17,6 +17,34 @@ function view(s,speed=3){
 }
 const hostile=(x,y)=>({live:true,side:1,x,y,id:'B01',curhp:220,hp:220,deployment:2});
 
+test('Cargo indicators follow original loads until real deposits, never a changed route, enemy or defeated worker',()=>{
+  const s=frame();s.stageId=15;s.missionStats={origins:new Set()};
+  const carrier={side:0,hp:20,carry:10,mine:0,cargoOrigin:2};
+  s.troops=[carrier,{...carrier,side:1,cargoOrigin:1},{...carrier,hp:0,cargoOrigin:0}];
+  assert.deepEqual(watch.cargo(s),[0,0,1]);
+  assert.equal(s.missionStats.origins.size,0);
+  carrier.hp=0;assert.deepEqual(watch.cargo(s),[0,0,0]);
+  carrier.hp=10;carrier.mine=1;assert.deepEqual(watch.cargo(s),[0,0,1]);
+  s.missionStats.origins.add(2);assert.deepEqual(watch.cargo(s),[0,0,2]);
+  carrier.cargoOrigin=0;assert.deepEqual(watch.cargo(s),[1,0,2]);
+  s.stageId=7;assert.deepEqual(watch.cargo(s),[1,0,2]);
+  s.stageId=11;assert.equal(watch.cargo(s),null);
+  s.stageId=15;s.rival={};assert.equal(watch.cargo(s),null);
+  s.rival=null;s.matchMode='duel';assert.equal(watch.cargo(s),null);
+});
+
+test('Review selects the last lead change for ore and the final round for sinking',()=>{
+  const s=frame();review.init(s);
+  review.shot(s,1,700);s.carrierHP[1]=100;
+  for(const score of [[500,400],[510,540],[700,610],[830,800]]){
+    s.corium=score;review.record(s);s.round++;
+  }
+  s.winner=0;s.endReason='round-score';
+  assert.deepEqual(review.turningPoint(s),{i:2,label:'역전',graph:'ore',text:'아군 코리움 역전 · 90 우세'});
+  s.carrierHP[1]=0;review.shot(s,1,100);review.record(s);s.endReason='carrier-destroyed';
+  assert.deepEqual(review.turningPoint(s),{i:4,label:'격침',graph:'hull',text:'적군 캐리어 격침 · 선체 피해 100'});
+});
+
 test('Dock warning uses four-way movement, real terrain, living blockers and existing berths',()=>{
   const s=frame(),u=hostile(3,5);s.captains.push(u);
   assert.equal(view(s,1).level,0);

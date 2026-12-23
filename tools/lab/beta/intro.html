@@ -12,12 +12,14 @@
   const soundButton=document.getElementById('openingSound');
   const less=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let returning=false;
-  try{const k='corium:beta:logout';returning=!!sessionStorage.getItem(k);sessionStorage.removeItem(k)}catch{}
+  const seen='corium:beta:opening';
+  try{const k='corium:beta:logout';returning=!!sessionStorage.getItem(k)||sessionStorage.getItem(seen)==='1';sessionStorage.removeItem(k)}catch{}
   // Start at first paint. Download game scripts and refresh the saved session in parallel.
   window.coriumOpening=new Promise(done=>{
     let timer,video,ended=false;
     function finish(){
       if(ended)return;ended=true;
+      try{sessionStorage.setItem(seen,'1')}catch{}
       clearTimeout(timer);
       if(video){video.pause();video.remove()}
       root.classList.remove('playing');root.classList.add('waiting');skip.hidden=soundButton.hidden=true;

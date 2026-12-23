@@ -448,7 +448,13 @@ function tooling(B,key){
 // Origin at the centre of mass for the small ballistic arcs in impact-art.
 function fragment(B,key){
   const {quad,face,blade,branch}=B;
-  if(key==='leafChip'){
+  if(key==='spentBrass'){
+    // Visible under zoom. The rear rim and the dark end of the spent case
+    // distinguish a tumbling casing from a second projectile.
+    B.drum(0,.027,.108,gold,.023,7);
+    B.drum(-.046,.032,.017,brass,.032,7);
+    B.drum(.055,.019,.003,ink,.019,7);
+  }else if(key==='leafChip'){
     blade([0,-.12,-.84],0,1.72,.42,.32,0x50cf99,0xe5ffae);
     branch([[0,-.16,-.95,.05],[0,.29,-.05,.058],[0,.2,.74,.01]],[mint,jade],4);
   }else if(key==='alloyChip'){

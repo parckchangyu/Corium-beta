@@ -120,6 +120,60 @@ def check_challenges(page):
     assert page.evaluate("!state && !Training.active() && JSON.stringify(TrainingProfile.get())") == before
 
 
+def check_districts(page):
+    before = page.evaluate("JSON.stringify([TrainingProfile.get(),profileData.rewardBook,stage,deck])")
+    page.locator('[data-district-trial]').tap()
+    rows = page.evaluate("""() => {
+      const answer=n=>document.querySelector('#training [data-answer="'+n+'"]').click();
+      const rows=[];
+      for(let zone=0;zone<3;zone++){
+        for(let option=0;option<2;option++){
+          const id=state.stageId;
+          answer(option);
+          for(let i=0;i<260&&Training.playing();i++)Training.step(BATTLE_STEP);
+          const outcomes=[...document.querySelectorAll('.oneResults dd')].map(e=>e.textContent);
+          rows.push([id,+$('training').dataset.step,outcomes]);
+          answer(option);
+        }
+      }
+      return rows;
+    }""")
+    assert rows == [
+        [6, 2, ['개방']], [6, 2, ['개방', '막힘']],
+        [15, 5, ['0/3']], [15, 5, ['0/3', '3/3']],
+        [16, 8, ['30']], [16, 8, ['30', '0']],
+    ], rows
+    assert page.evaluate("!state && !Training.active() && JSON.stringify([TrainingProfile.get(),profileData.rewardBook,stage,deck])") == before
+
+    # Resolve actual deliveries on a disposable field. No profile submission,
+    # and a miner reassigned in transit still earns credit for its original load.
+    readings = page.evaluate("""() => {
+      const foe=CampaignRewards.opponent(prefFaction,15),mission=CampaignMissions.plan(15,foe);
+      startBase({mode:'campaign',test:true,campaignMission:true,enemyDeck:mission.deck,
+        teams:[prefFaction,foe],sites:[0,2],environmentSeed:7,campaignDifficulty:false,skillSides:[]},15);
+      state.troops=activeTroops(0);
+      const read=()=>{
+        updateHUD();
+        const list=$('cargoTrack');
+        return [list.dataset.status,CampaignMissions.progress(state).value,
+          $('missionMeter').textContent,state.deposits[0],!list.hidden&&list.scrollWidth<=list.clientWidth+1];
+      };
+      const rows=[read()];
+      for(const [i,t] of state.troops.entries()){
+        Object.assign(t,{x:2+i,y:7,mode:'back',mine:(i+1)%3,carry:coriumMineYield(i),
+          cargoOrigin:i,move:TROOP_STEP_SECONDS-BATTLE_STEP});
+      }
+      rows.push(read());state.phase='action';
+      for(const t of state.troops){troopStep(t,BATTLE_STEP,[],[]);rows.push(read())}
+      return rows;
+    }""")
+    assert readings == [
+        ['000', 0, '☆ 광산 입고 0/3', 0, True], ['111', 0, '☆ 광산 입고 0/3', 0, True],
+        ['211', 1, '☆ 광산 입고 1/3', 20, True], ['221', 2, '☆ 광산 입고 2/3', 30, True],
+        ['222', 3, '✓ 광산 입고 3/3', 40, True],
+    ], readings
+
+
 if __name__ == '__main__':
     handler = partial(Files, directory=str(Path(sys.argv[1]).resolve()))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as web, sync_playwright() as pw:
@@ -134,8 +188,9 @@ if __name__ == '__main__':
             page.wait_for_function("CoriumThree.state().loadState==='ready' && !!activeProfile", timeout=90000)
             verify(page)
             check_challenges(page)
+            check_districts(page)
             assert not errors, errors
             page.close()
-            print(f'{w} × {h} prediction touch and tutorial freeze OK', flush=True)
+            print(f'{w} × {h} prediction touch, tutorial freeze, district trials and receipts OK', flush=True)
         browser.close()
         web.shutdown()

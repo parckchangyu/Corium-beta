@@ -21,7 +21,26 @@ export async function installLaunchUpgrade(patch,one){
     }` )+'\n;'+convoy;
   });
   await patch('beta-portal.css',s=>s+'\n'+style);
+  await patch('territos/v17/feedback.js',s=>one(s,"    if(kind==='launch')audio('launch');",`    delete el.dataset.region;
+    if(kind==='launch'){
+      const zone=sectorFor(state.stageId);
+      el.dataset.region=zone.terrain;
+      el.querySelector('small').textContent=(state.rival?'AI 대전　':'')+zone.name+'　/　'+({none:'중앙 광산',rockfall:'낙석 경계',vein:'공명 광맥',pulse:'맥동 경보'})[zone.mechanic];
+      if(!state.rival)el.querySelector('strong').textContent=missionName(state.stageId)+'　'+CampaignMissions.plan(state.stageId,state.teams[1]).title;
+      audio('launch');
+    }`));
   await patch('territos/v17/shell.js',s=>{
+    s=one(s,"const scroll=pane.scrollTop;Expedition.openElite(b.dataset.unit,()=>{showMenu('deck');pane.scrollTop=scroll})",`
+      const id=b.dataset.unit,scroll=pane.scrollTop,reserves=pane.querySelector('.crewGrid:last-child').scrollTop;
+      const expanded=pane.querySelector('.formationFacts')?.open;
+      Expedition.openElite(id,()=>{
+        showMenu('deck');
+        if(expanded)pane.querySelector('.formationFacts').open=true;
+        pane.scrollTop=scroll;pane.querySelector('.crewGrid:last-child').scrollTop=reserves;
+        pane.querySelector('[data-unit="'+id+'"]')?.focus({preventScroll:true});
+      })`);
+    s=one(s,"  const scroll=sameDeck?pane.scrollTop:0;","  const scroll=sameDeck?pane.scrollTop:0;\n  const reserves=sameDeck&&pane.querySelector('.crewGrid:last-child')?.scrollTop;");
+    s=one(s,"\n  pane.scrollTop=scroll;\n","\n  pane.scrollTop=scroll;\n  if(reserves)pane.querySelector('.crewGrid:last-child').scrollTop=reserves;\n");
     s=one(s,"locked?'lockedMission':''","locked?'lockedMission':done?'clearedMission':''");
     s=one(s,"<small>'+u.role+'</small></span>","<small>'+u.role+' · ◆'+u.cost+'</small></span>");
     s=one(s,'캡틴 · ${u.role}<i','${u.role} · ◆${u.cost}<i');
@@ -46,7 +65,29 @@ export async function installLaunchUpgrade(patch,one){
     s=one(s,"report.win||report.duel?'primary':'secondary'","report.duel||report.win&&!state.rival&&!(missionNumber(state.stageId)<5&&accessStage(state.stageId+1))?'primary':'secondary'");
     return s;
   });
+  await patch('territos/v17/expedition.js',s=>{
+    s=one(s,'    return ()=>{openElite(id,origin);pane.scrollTop=scroll;if(key)',`
+    const details=pane.querySelector('.eliteDossierRead')?.scrollTop;
+    return ()=>{openElite(id,origin);pane.scrollTop=scroll;
+      if(details)pane.querySelector('.eliteDossierRead').scrollTop=details;
+      if(key)`);
+    s=one(s,'selected=null;elites();pane.scrollTop=collectionScroll',`const id=selected;selected=null;elites();pane.scrollTop=collectionScroll;
+      pane.querySelector('[data-elite="'+id+'"]')?.focus({preventScroll:true})`);
+    return one(s,"      $('eliteInfoClose').onclick=",`      $('sheetSource').onclick=()=>{info.close();RewardUI.acquisition(u,rememberElite())};
+      const board=$('sheetBoard');board.hidden=!profileData.owned[u.faction].includes(u.id);
+      board.onclick=()=>{info.close();ExpeditionProgress.formation(u.id)};
+      $('eliteInfoClose').onclick=`);
+  });
   await patch('territos/v16/world.js',s=>{
+    // Use the very same projection as terrain, models and HUD anchors. Each
+    // region enters on a different axis and eases back to its ordinary frame.
+    const center='    const center=presentationCenter(fit,sequence,reduced);';
+    s=one(s,center,center+`
+    if(!reduced&&sequence?.kind==='launch'){
+      const u=launchProgress(sequence),arc=fit.scale*Math.sin(Math.PI*u)**2;
+      const [x,y]=[[18,-8],[-30,9],[25,11],[0,-24]][Math.floor((number-1)/5)]||[0,0];
+      center.x+=x*arc;center.y+=y*arc;
+    }`);
     const anchor="      if(current.phase==='command')for(const cp of current.captains){";
     s=one(s,anchor,'      companyHints(g,e,current,selection);\n'+anchor);
     s=one(s,'  let moveOverlay;',hints+'\n  let moveOverlay;');

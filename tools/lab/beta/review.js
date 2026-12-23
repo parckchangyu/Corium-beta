@@ -57,6 +57,26 @@ globalThis.CoriumReview=(()=>{
     if(r.lost.some(Boolean))return '엘리트 전사 · 아군 '+r.lost[0]+'기 · 적군 '+r.lost[1]+'기';
     return '두 세력의 코리움 격차 유지';
   }
+  // Follow the actual win condition. An earlier salvo can do more damage
+  // than the sinking shot, or be incidental to a later ore comeback.
+  function turningPoint(s){
+    const log=s.fieldRecord,{rounds,base}=log;
+    if(s.endReason==='carrier-destroyed'){
+      const i=rounds.length-1,r=rounds[i],side=1-s.winner;
+      if(r.after.hull[side]===0)return {i,label:'격침',graph:'hull',
+        text:['아군','적군'][side]+' 캐리어 격침 · 선체 피해 '+fmt(r.hit[side])};
+    }
+    if((s.endReason==='ore-goal'||s.endReason==='round-score')&&[0,1].includes(s.winner)){
+      const lead=frame=>frame.ore[s.winner]-frame.ore[1-s.winner];
+      for(let i=rounds.length-1;i>=0;i--){
+        const after=lead(rounds[i].after),before=lead(i?rounds[i-1].after:base);
+        if(after>0&&before<=0)return {i,label:before<0?'역전':'선두',graph:'ore',
+          text:['아군','적군'][s.winner]+' 코리움 '+(before<0?'역전':'선두')+' · '+fmt(after)+' 우세'};
+      }
+    }
+    const i=pivotal(log),hull=rounds[i].hit.some(Boolean);
+    return {i,label:hull?'최대 피격':'최대 변동',graph:hull?'hull':'ore',text:explain(rounds[i])};
+  }
   const make=(parent,name,cls,text)=>{
     const el=document.createElement(name);
     if(cls)el.className=cls;
@@ -69,20 +89,31 @@ globalThis.CoriumReview=(()=>{
     if(!log?.rounds.length||s.winner===null||pane.querySelector('#viewRounds'))return;
     const host=pane.querySelector('.reportSwitch');
     if(!host)return;
-    const btn=make(host,'button','viewRounds','전투 복기 ›');
+    const turning=turningPoint(s),peak=log.rounds[turning.i];
+    const btn=make(host,'button','viewRounds',tag(peak.round)+' 복기 ›');
     btn.type='button';btn.id='viewRounds';btn.setAttribute('aria-haspopup','dialog');
+    btn.title=turning.text;
+    btn.setAttribute('aria-label','전투 복기 · '+tag(peak.round)+' · '+btn.title);
     host.insertBefore(btn,host.querySelector('div'));
     btn.onclick=()=>open(s);
+    const note=pane.querySelector('.reportNote');
+    if(note){
+      const jump=make(note,'button','roundHighlight');
+      jump.type='button';jump.setAttribute('aria-haspopup','dialog');
+      make(jump,'b','',tag(peak.round));
+      make(jump,'span','',btn.title+' ›');
+      jump.onclick=btn.onclick;
+    }
   }
   function open(s){
     if(s!==state||s.winner===null||!s.fieldRecord?.rounds.length||document.querySelector('.roundReview'))return;
-    const log=s.fieldRecord,rounds=log.rounds,peak=pivotal(log),last=rounds.length-1;
+    const log=s.fieldRecord,rounds=log.rounds,turning=turningPoint(s),peak=turning.i,last=rounds.length-1;
     const panel=make(document.body,'dialog','roundReview');
     panel.setAttribute('aria-label','전투 복기');
     panel.innerHTML=`<header><b>전투 복기</b><span class="rrLocation"></span><span class="rrGoal"></span><button type="button" class="rrBack" aria-label="전투 복기 닫기">닫기 <span aria-hidden="true">×</span></button></header>
     <div class="rrMain"><section class="rrMap">
       <div class="rrGrid" role="group" aria-label="전장 배치"></div>
-      <div class="rrKey"><b>아군</b><b>적군</b>◆ 광산 · 이동은 선으로 표시</div>
+      <div class="rrKey"><b>아군</b><b>적군</b>◆ 광산 · 선은 시작·끝 요약</div>
     </section>
     <section class="rrData">
       <div class="rrHead"><b class="rrTitle" aria-live="polite"></b><button type="button" class="rrFocus"></button></div>
@@ -95,6 +126,18 @@ globalThis.CoriumReview=(()=>{
       <button type="button" data-step="1" aria-label="다음 라운드">›</button>
       <button type="button" class="rrCompare" aria-pressed="false">시작 배치</button></footer>`;
     const q=sel=>panel.querySelector(sel);
+    const replay=$('retryStage')||$('againAI');
+    const canRepeat=()=>s.winner===0&&!s.rival&&s.matchMode==='campaign'&&s.stageId&&
+      menu==='result'&&s.teams[0]===prefFaction&&accessStage(s.stageId)&&canLaunch();
+    if(replay||canRepeat()){
+      const retry=make(q('footer'),'button','rrRetry',s.rival?'다시 대전':'재도전');
+      retry.type='button';
+      retry.onclick=()=>{
+        if(s!==state||!panel.open)return;
+        if(replay?.isConnected&&!replay.disabled){panel.close();replay.click()}
+        else if(canRepeat()){panel.close();stage=s.stageId;launchCampaign()}
+      };
+    }
     const grid=q('.rrGrid'),range=q('input'),graph=q('.rrGraph svg'),focus=q('.rrFocus'),compare=q('.rrCompare');
     const prev=q('[data-step="-1"]'),next=q('[data-step="1"]');
     let pos=peak,opening=false,watching=null;
@@ -102,8 +145,8 @@ globalThis.CoriumReview=(()=>{
     range.max=String(rounds.length);
     const history=[log.base,...rounds.map(r=>r.after)];
     const chart=q('.rrGraph'),auto=q('.rrPlay');
-    let graphKey=rounds[peak].hit.some(Boolean)?'hull':'ore',timer=null;
-    focus.textContent=(graphKey==='hull'?'최대 피격 ':'최대 변동 ')+tag(rounds[peak].round);
+    let graphKey=turning.graph,timer=null;
+    focus.textContent=turning.label+' '+tag(rounds[peak].round);
     function graphSeries(key){
       graphKey=key;
       graph.replaceChildren();
@@ -193,13 +236,13 @@ globalThis.CoriumReview=(()=>{
       range.setAttribute('aria-valuetext',r.round+'라운드');
       prev.disabled=!pos;next.disabled=pos===last;
       q('.rrRound').textContent=tag(r.round)+' / '+rounds.length;
-      q('.rrTitle').textContent=opening?tag(r.round)+' · 명령 전 배치':explain(r);
+      q('.rrTitle').textContent=opening?tag(r.round)+' · 명령 전 배치':pos===peak?turning.text:explain(r);
       q('.rrGoal').textContent=show.goal||'';
       q('.rrGraph').style.setProperty('--time',100*(pos+(opening?0:1))/rounds.length+'%');
       focus.setAttribute('aria-pressed',String(pos===peak&&!opening));
       compare.textContent=opening?'종료 배치':'시작 배치';
       compare.setAttribute('aria-pressed',String(opening));
-      q('.rrKey').lastChild.textContent=opening?'◆ 광산 · 라운드 시작':'◆ 광산 · 라운드 종료';
+      q('.rrKey').lastChild.textContent=opening?'◆ 광산 · 시작 배치':'◆ 광산 · 선은 시작·끝 요약';
       const tbody=q('tbody');tbody.replaceChildren();
       function metric(name,values,key=false){
         const tr=make(tbody,'tr',key?'rrBold':'');
@@ -232,5 +275,5 @@ globalThis.CoriumReview=(()=>{
     panel.onclose=()=>{pause();document.removeEventListener('visibilitychange',pauseHidden);panel.remove();$('viewRounds')?.focus({preventScroll:true})};
     draw(pos);panel.showModal();q('.rrBack').focus({preventScroll:true});
   }
-  return Object.freeze({init,record,shot,pivotal,explain,bind});
+  return Object.freeze({init,record,shot,pivotal,turningPoint,explain,bind});
 })();

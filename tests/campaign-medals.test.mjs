@@ -71,6 +71,49 @@ test('80 independent medals survive normalization and have zero effect on XP, go
   assert.deepEqual(structuredClone(restored),structuredClone(r.normalize(control)));
 });
 
+test('Each starting captain can grow after five deployed victories, or five rematches if left in reserve',()=>{
+  for(const f of teams)for(const deployed of [true,false]){
+    const {ctx,r,g,p,match,data}=fixture(),id=r.starters[f][0];
+    const progress=[];
+    for(let n=1;n<=20;n++){
+      assert.equal(r.allowed(data,f,n),true);
+      const m=ctx.state=match(f,n);
+      if(!deployed||n>5)delete m.attempt.captain;
+      const before=g.status(data,id).fragments;
+      const receipt=r.settle(data,{...m.attempt,objectiveMet:false});
+      assert.equal(r.medalCount(data,f),0);
+      assert.equal(receipt.regionCaptain,n===5?id:undefined);
+      assert.equal(g.status(data,id).fragments-before,(deployed&&n<=5?1:0)+(n===5?10:0));
+      if(n<=5)progress.push(g.status(data,id).fragments);
+      if(n!==5)continue;
+      const html=p.summary(receipt);
+      assert.ok(html.includes('data-grow="'+id+'"'));
+      assert.equal((html.match(/조각 \+10/g)||[]).length,1);
+      assert.equal(g.status(data,id).ready,deployed);
+      const needed=deployed?0:5;
+      if(needed)assert.match(html,/캡틴 출격 승리 5회/);
+      for(let attempt=0;attempt<needed;attempt++){
+        const again=match(f,5,'retry-'+attempt);
+        assert.equal(r.settle(data,again.attempt).regionCaptain,undefined);
+        assert.equal(g.status(data,id).ready,attempt===needed-1);
+      }
+      assert.ok(g.advance(data,unitById(id),1));
+      assert.equal(g.status(data,id).level,2);
+      assert.equal(g.status(data,id).fragments,0);
+      assert.match(p.growthPath(data,id),/Lv\.3.*캡틴 출격 승리 15회/);
+    }
+    assert.deepEqual(progress,deployed?[1,2,3,4,15]:[0,0,0,0,10]);
+  }
+});
+
+test('Supply comparisons show signed base stats from the selected and pinned units',()=>{
+  const {p}=fixture();
+  const a={name:'기준',hp:200,atk:20,rng:2,mov:3,cost:40};
+  const b={name:'선택',hp:180,atk:30,rng:2,mov:2,cost:50};
+  assert.match(p.compare(b,a),/기준 대비.*체력 -20.*공격 \+10.*사거리 0.*이동 -1.*비용 \+10/);
+  assert.match(p.compare(a,b),/선택 대비.*체력 \+20.*공격 -10/);
+});
+
 test('failed objectives cannot be upgraded by resubmission, but a new repeat victory earns a permanent medal',()=>{
   const {h,r,match,data}=fixture();
   const m=match();
@@ -148,6 +191,7 @@ test('each tip names a current squad member, growth guidance follows the first r
     assert.doesNotMatch(h.tip(6,roster),/공격 \d/);
   }
   assert.match(p.growthPath(data,'U01'),/15조각.*첫 지역/);
+  assert.match(p.growthPath(data,'U01',11),/남은 작전 5회.*성장 가능/);
   for(let n=1;n<=5;n++)r.settle(data,match('union',n).attempt);
   assert.match(p.growthPath(data,'U01'),/Lv.1 → 2.*체력/);
   assert.ok(g.advance(data,unitById('U01'),1));

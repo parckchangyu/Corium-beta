@@ -48,7 +48,7 @@ const MissionHonors=(()=>{
       case 7:case 11:case 15:return swift.name+' · 이동 '+swift.mov+'칸으로 다음 광산을 먼저 확보하세요';
       case 8:case 14:return power.name+' · 공격 '+power.atk+' · 부상당한 적 엘리트를 노리세요';
       case 9:return reach.name+' · 사거리 '+reach.rng+' 안에서 적이 진입할 빈칸을 노리세요';
-      case 10:return '캡틴 '+leader.name+' · 출격 비용 ◆'+leader.cost+' · 필살기를 쓰기 전에 출격하세요';
+      case 10:return '캡틴 '+leader.name+' · 출격 비용 ◆'+leader.cost+' 확보 후 11라운드에 필살기로 반격하세요';
       case 12:return reach.name+' · 사거리 '+reach.rng+' 안에서 짐을 실은 적 트루퍼를 노리세요';
       case 16:return swift.name+' · 이동 '+swift.mov+'칸으로 맥동 경보 지역에서 빠져나오세요';
     }
@@ -59,7 +59,7 @@ const MissionHonors=(()=>{
     const status=!g?'':g.ready?'성장 가능':g.cost?'조각 '+g.fragments+'/'+g.cost:'최고 레벨';
     const growth=g&&!profileData.master?'<button type="button" data-captain-growth="'+leader.id+'" '+(g.ready?'data-ready':'')+
       '>캡틴 '+leader.name+' · '+status+' ›</button>':'';
-    const hint=growth&&ExpeditionProgress.growthPath(profileData,leader.id);
+    const hint=growth&&ExpeditionProgress.growthPath(profileData,leader.id,stage);
     return '<div class="missionPrep"><p><b>내 편성</b> '+tip(stage,units)+'</p>'+
       (hint?'<small class="captainPath">'+hint+'</small>':'')+
       growth+'<button type="button" data-prepare>편성 변경 ›</button></div>';

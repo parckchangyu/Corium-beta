@@ -30,6 +30,16 @@ html.portrait-locked .supplyCatalog,html.portrait-locked .supplyCatalog::backdro
 .supplyCatalog [data-close]{width:2.4em;padding:.25em}
 .supplyCatalog button.primary{color:#06202b;background:var(--lime,#d1f68e)}
 .supplyCatalog button:disabled{opacity:.45}
+.supplyFilters{display:flex;align-items:center;gap:1.25vw}
+.supplyFilters small{margin-right:auto}
+.supplyFilters label{display:flex;align-items:center;gap:3px;white-space:nowrap;min-height:30px}
+.supplyFilters input{width:15px;height:15px;accent-color:var(--seal)}
+.supplyFilters select{color:#d6e8f1;background:#102535;border:1px solid #577380;border-radius:4px;padding:3px 6px;min-height:30px;font:inherit}
+.supplyCatalog [data-pin][aria-pressed=true]{color:var(--seal);border-color:currentColor}
+.supplyCatalog footer span{line-height:1.4;word-break:keep-all;min-width:0;color:#dfedf3;font-size:.95em;font-variant-numeric:tabular-nums}
+.supplyRoster button[hidden]{display:none}
+.reportProgress [data-grow] progress{display:block;width:100%;height:4px;margin:.2em 0 0;accent-color:var(--lime)}
+@media(max-width:640px){.supplyCatalog footer button{padding:.4em .55em}}
 .supplyRoster{
   display:grid;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:minmax(5.1em,max-content);
   grid-template-columns:repeat(auto-fill,minmax(min(25vw,185px),1fr));gap:.5em;padding:.4em 3px;

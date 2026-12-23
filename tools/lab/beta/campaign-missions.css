@@ -8,6 +8,20 @@
 #menuPanel .missionStrip .missionSide{font-size:clamp(11px,1.3vw,15px);color:#e6f0f2}
 #menuPanel .missionStrip .briefOpen{font-size:clamp(11px,1.3vw,15px);color:#a5dae7;margin-left:auto}
 #menuPanel .missionStrip .marksmanWarning{font-size:clamp(10px,1.15vw,13px);color:#ffc689}
+#menuPanel .briefPortrait{width:clamp(19px,5.6dvh,30px);height:clamp(19px,5.6dvh,30px);object-fit:cover;border-radius:50%;border:1px solid #e5c879}
+#missionCard,#cinemaSkip{--district:#a1e9fb}
+:is(#missionCard,#cinemaSkip)[data-region=quarry]{--district:#ffb88c}
+:is(#missionCard,#cinemaSkip)[data-region=grove]{--district:#bce894}
+:is(#missionCard,#cinemaSkip)[data-region=core]{--district:#ff9f79}
+#missionCard .missionSurvey{display:flex;align-items:center;gap:2.5%;padding:5px 0;border-bottom:1px solid #395867}
+#missionCard .missionSurvey svg{width:clamp(84px,14vw,112px);color:var(--district)}
+#missionCard .missionSurvey div{display:grid;gap:4px}
+#missionCard .missionSurvey strong{color:var(--district)}
+#missionCard .missionSurvey small{font-size:.92em;color:#e7edf1}
+#missionCard .missionSurvey button{white-space:nowrap;margin-left:auto;color:var(--district)}
+#cinemaSkip[data-region] small{letter-spacing:.085em;color:var(--district)}
+#cinemaSkip[data-region] strong{letter-spacing:-.035em;line-height:1.3;margin-top:.08em}
+#cinemaSkip[data-region] span{padding:6px 12px;border:1px solid #d7ebf388;border-radius:4px;background:#06182791}
 #menuPanel .missionStrip:hover .briefOpen,#menuPanel .missionStrip:focus-visible .briefOpen{color:#dafa92}
 #missionCard{
   width:min(586px,94vw);box-sizing:border-box;max-height:91vh;max-height:91dvh;
@@ -16,6 +30,19 @@
   margin:auto;box-shadow:0 12px 65px #020d17b5;font-size:clamp(12px,1.6vw,15px);word-break:keep-all
 }
 #missionCard::backdrop{background:#021018c9}
+#missionCard[data-region=quay]{--land:url(./territos/v17/regions-v1350/quay.webp)}
+#missionCard[data-region=quarry]{--land:url(./territos/v17/regions-v1350/quarry.webp)}
+#missionCard[data-region=grove]{--land:url(./territos/v17/regions-v1350/grove.webp)}
+#missionCard[data-region=core]{--land:url(./territos/v17/regions-v1350/core.webp)}
+#missionCard[data-region]{
+  border-top:2px solid var(--district);
+  background:linear-gradient(180deg,#071c2980,#081d2bf5 43%,#071b28 60%),
+    linear-gradient(95deg,#0e2939 12%,#071c2aa1 46%,#071c2a38 82%),var(--land) right center/cover #102d3b
+}
+#missionCard[data-region] header small{color:var(--district);font-weight:700}
+#missionCard[data-region] header,#missionCard[data-region] .missionSurvey{border-color:#cedddf3b}
+#missionCard .missionSurvey svg{filter:drop-shadow(0 1px 2px #03111e)}
+#missionCard[data-region] li:first-child{box-shadow:inset 0 -2px #dfc08155}
 #missionCard header,#missionCard .missionRosterTitle{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #missionCard header{border-bottom:1px solid #51717a;padding-bottom:10px}
 #missionCard header small{font-size:.85em;color:#afd1d7}

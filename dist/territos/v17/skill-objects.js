@@ -108,6 +108,7 @@ export function createSkillObjects(T,group){
       stageSkills(state,time,paint,actors,put,seen);
       stageArrivals(time,paint,actors,put,returns);
       finishField(state,time,paint,actors,put);
+      globalThis.CoriumBattleArt?.props(state,time,paint,actors,put);
       if(!paint.reduced&&actors)for(const [unit,row] of actors){
         if(!row.g?.visible||unit.live===false||unit.hp<=0)continue;
         const info=row.g.userData.unitArt;

@@ -16,6 +16,7 @@ const {values}=parseArgs({options:{
   orders:{type:'string',default:'idle,active'},
   seeds:{type:'string',default:'32'},
   from:{type:'string',default:'1'},
+  study:{type:'string',default:'base'},
   raw:{type:'boolean',default:false}
 }});
 const read=p=>readFileSync(join(values.player,p),'utf8');
@@ -29,13 +30,21 @@ if(startAt<0&&!shell.includes('enemyDeck:CampaignRewards.starters[enemy].slice()
 // supplied build. The fallback mirrors v1.519 before per-stage decks.
 const source=files.map(read).concat(startAt<0?'const CampaignMissions=null;':shell.slice(startAt,endAt)).join('\n;\n');
 const element={classList:{add(){},remove(){}},addEventListener(){},getContext(){return {}},style:{}};
+// Use the packaged growth formula, never a LAB estimate. The optional
+// studies perturb one input without drawing a single additional random number.
+const study=values.study;
+if(!['base','level10','hand','foe','sentry'].includes(study))throw Error('Unknown study '+study);
+const commander=study==='level10'?read('territos/commander.js'):'';
+const growth=commander.match(/const EliteGrowth=\(\(\)=>\{[\s\S]*?\n\}\)\(\);/)?.[0];
+if(study==='level10'&&!growth)throw Error('Expected EliteGrowth in commander');
 const makeEngine=compileFunction(`
 function renderMenu(){}function updateHUD(){}function uiSound(){}function showOutcomePopup(){}
 ${source}
+${growth||""}
 ${captainCounter.toString()}
 return {teams:Object.keys(SQUAD_STARTERS),simulate:${simulate.toString()}};
-`,['Math','seeded','document','performance','window','setTimeout']);
-const engine=makeEngine(Object.create(Math),seeded,{getElementById:()=>element},{now:()=>0},{},()=>{});
+`,['Math','seeded','document','performance','window','setTimeout','study']);
+const engine=makeEngine(Object.create(Math),seeded,{getElementById:()=>element},{now:()=>0},{},()=>{},study);
 const teams=values.teams==='all'?engine.teams:values.teams.split(',');
 const stages=values.stages==='first'?[1,6,11,16]:values.stages==='all'?Array.from({length:20},(_,i)=>i+1):values.stages.split(',').map(Number);
 const orders=values.orders.split(','),count=Number(values.seeds),from=Number(values.from);
@@ -49,6 +58,7 @@ for(const team of teams)for(const n of stages)for(const order of orders){
   let wins=0,draws=0,losses=0,objective=0,snipers=0;
   for(let seed=from;seed<from+count;seed++){
     const row=engine.simulate(team,n,seed,order);
+    row.study=study;
     if(values.raw)console.log(JSON.stringify(row));
     if(row.winner===0)wins++;else if(row.winner===1)losses++;else draws++;
     if(row.objective)objective++;
@@ -61,8 +71,10 @@ for(const team of teams)for(const n of stages)for(const order of orders){
 function simulate(team,n,seed,order){
   stage=n;Math.random=seeded(seed);prefFaction=team;mute=true;deck=SQUAD_STARTERS[team].slice();
   const enemy=seasonOpponent(team,n);
-  const enemyDeck=CampaignMissions?CampaignMissions.plan(n,enemy).deck:SQUAD_STARTERS[enemy].slice();
-  start({mode:'campaign',teams:[team,enemy],enemyDeck,campaignMission:!!CampaignMissions});
+  const enemyDeck=study==='foe'?SQUAD_STARTERS[enemy].slice():CampaignMissions?CampaignMissions.plan(n,enemy).deck:SQUAD_STARTERS[enemy].slice();
+  const eliteStats=study==='level10'?[EliteGrowth.squad({growth:Object.fromEntries(deck.map(id=>[id,{level:10,tier:1}]))},deck)]:undefined;
+  start({mode:'campaign',teams:[team,enemy],enemyDeck,campaignMission:!!CampaignMissions,eliteStats});
+  if(study==='hand') [state.hand[1],state.library[0]]=[state.library[0],state.hand[1]];
   const site=state.site[0],hand=state.hand.slice();
   // The first two cards and the first open berth are used before tick 1.
   // Ties in price retain opening hand order. No rerolls or extra funds.
@@ -129,6 +141,8 @@ function simulate(team,n,seed,order){
 function captainCounter({team,n,seed,order,site,hand,enemy,enemyDeck},cheapest){
   const captain=deck[0],small=state.mineSelection[0].findIndex(Boolean),far=small===1?2:1;
   const deployed=[],skillOrders=[];
+  const opening={r11:false,firstDelivery:null,firstDeliveryRound:null,emptyRounds:[],captainCost:null,captainInHand:null,bank:null};
+  let delivery=0;
   let ordered=0,moves=0,attacks=0,guards=0,issued=0;
   const units=()=>state.captains.filter(u=>u.live&&u.side===0);
   const home=border(site);
@@ -175,7 +189,7 @@ function captainCounter({team,n,seed,order,site,hand,enemy,enemyDeck},cheapest){
     }
   }
   function advance(cp,index){
-    const r=state.round,raid=r>=11&&order!=='troopers';
+    const r=state.round,raid=r>=11&&order!=='troopers'&&!(study==='sentry'&&index===0);
     const mine=index===1&&order==='dual'?far:index===0&&['counter','skills'].includes(order)?small:0;
     const close=threaten(),protect=close.length&&!raid&&order!=='dual';
     const options=protect?neighbors(close[0].x,close[0].y).filter(p=>valid(p.x,p.y)&&!inHomeBerth(cp,p)):state.mineFaces[mine];
@@ -207,12 +221,21 @@ function captainCounter({team,n,seed,order,site,hand,enemy,enemyDeck},cheapest){
   while(state.winner===null){
     if(state.phase==='command'&&state.round>ordered){
       if(!canToggleReady())throw Error('Ready unavailable at round '+state.round);
+      if(state.round>=2&&state.round<=11){
+        if(state.deposits[0]===delivery)opening.emptyRounds.push(state.round-1);
+        delivery=state.deposits[0];
+      }
+      if(state.round===11)Object.assign(opening,{r11:true,bank:state.corium[0],captainCost:deployCost(0,captain),captainInHand:state.hand.includes(captain)});
       supply();issue();units().forEach(advance);
       state.ready[0]=true;ordered=state.round;
     }
     tick(BATTLE_STEP);
+    if(opening.firstDelivery===null&&state.deposits[0]>0){
+      opening.firstDelivery=Number(state.elapsed.toFixed(3));
+      opening.firstDeliveryRound=state.round;
+    }
   }
-  return {team,stage:n,order,seed,site,deck,hand,enemy,enemyDeck,moves,attacks,guards,deployed,
+  return {team,stage:n,order,seed,site,deck,hand,opening,enemy,enemyDeck,moves,attacks,guards,deployed,
     spent:state.coriumSpent,deposits:state.deposits,rich:state.richDeposits,hp:state.carrierHP,
     winner:state.winner,round:state.round,score:state.corium,reason:state.endReason,
     issued,skillOrders,commander:state.commanders[0],upgrades:state.upgrades[0],objective:CampaignMissions?.progress(state).done,enemySniper:state.captains.some(u=>u.side===1&&u.role==='저격')};

@@ -1072,6 +1072,10 @@ function planLayer(id,u,p,now,battle,motion,durations,memory,options,take){
  if(!options.terminal&&name!=='dodge'&&(name==='hit'||u.impact?.result)){
    layerContact(plan,contactPose(u,now,p.yaw,c.weight),c);
  }
+ // Apply upper-body inertia to the freshly sampled gesture. The planted
+ // feet, contact solver and grip constraints are all evaluated afterwards.
+ if(p.field&&!options.terminal&&!options.showcase&&!options.reduced&&!motion.skillId)
+   globalThis.CoriumBattleArt?.articulate(plan,u,p,now,battle);
  return plan;
 }
 // Actual bone poses, evaluated on each instance. Never mutate shared clips.

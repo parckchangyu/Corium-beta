@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 // Apply to the player after the portal and recovery adapters. Keep the editor,
 // skill preview and local visual test harness on their existing eager startup path.
 export async function installMobile(patch,one){
+  const diagnostic=await readFile(new URL('./display-report.js',import.meta.url),'utf8');
   const display=await readFile(new URL('./mobile-display.js',import.meta.url),'utf8');
   await patch('index.html',s=>{
     s=one(s,'<link rel="preload" as="image" href="./territos/v17/figures/berths.webp">\n','');
@@ -24,6 +25,11 @@ export async function installMobile(patch,one){
 #menuPanel .settingRow :focus-visible,#menuPanel .screenSettings>summary:focus-visible,#guestConvoy:focus-visible{
   outline:2px solid #dbf88d;outline-offset:3px
 }
+.fieldNotes{margin-block:12px;color:#c4d6de}
+.fieldNotes nav{display:flex;flex-wrap:wrap;gap:4px 14px}
+.fieldNotes a,.fieldNotes summary{color:#e6edad;line-height:44px}
+.fieldNotes pre{white-space:pre-wrap;user-select:text;-webkit-user-select:text;background:#112634;padding:9px;font-size:12px}
+.screenSettings .sceneStats{line-height:1.45;color:#adc6d4;font-size:12px;margin:5px 0 9px}
 .fieldRecovery .fieldLoading{color:#b9efdd;font-size:.93em}
 .fieldLoading progress{display:block;width:100%;height:8px;margin-top:6px;accent-color:#d6f88c}
 `);
@@ -49,6 +55,7 @@ export async function installMobile(patch,one){
     }
     const blocked=audioUnavailable()||!!match?.pause||`));
   await patch('territos/battle-v15.js',s=>{
+    s=one(s,'function recordCommand(cp,key){','function recordCommand(cp,key){\n  globalThis.CoriumDisplayReport?.accepted(state,cp.side);');
     s=one(s,"  if(typeof SignatureFX!=='undefined')SignatureFX.ready()",
       "  if(scenario.convoyTrial)state.convoyTrial=true;\n  if(!scenario.convoyTrial&&typeof SignatureFX!=='undefined')SignatureFX.ready()");
     s=one(s,"if(typeof EliteMotion!=='undefined'){\n    for(const faction of new Set(teams))",
@@ -168,12 +175,19 @@ function scenePaintDue(now,rate){
   });
   await patch('assets/three/region-art.mjs',s=>one(s,"from './field-weather.js';","from './"+weather+"';"));
 
-  await patch('territos/commander.js',s=>display+'\n'+one(s,
+  await patch('territos/commander.js',s=>diagnostic+'\n'+display+'\n'+one(s,
     "globalThis.CORIUM_VIEW=profileData.menuPrefs;\n  document.documentElement?.classList?.toggle?.('reduceFx',profileData.menuPrefs.reduceMotion);",
     "globalThis.CORIUM_VIEW=MobileDisplay.settings(profileData.menuPrefs);\n  document.documentElement?.classList?.toggle?.('reduceFx',globalThis.CORIUM_VIEW.reduceMotion);"));
   await patch('territos/v17/skill-book.js',s=>one(s,'preferences:{...profileData.menuPrefs}','preferences:{...globalThis.CORIUM_VIEW}'));
   await patch('territos/v17/shell.js',s=>{
     s=one(s,'profileData.menuPrefs.reduceMotion','globalThis.CORIUM_VIEW?.reduceMotion');
+    s=one(s,'<div class="settingRow"><span>게임 초기화</span>',
+      '<details class="fieldNotes"><summary>크레딧 · 오류 확인</summary>'+
+      '<nav aria-label="크레딧">'+
+      [['음악과 효과음','audio/CREDITS.txt'],['글꼴','Pretendard-LICENSE.txt'],['Three.js','three/THREE-LICENSE.txt'],['Howler','vendor/howler-2.2.4-LICENSE.txt']]
+        .map(([label,url])=>'<a target="_blank" rel="noopener noreferrer" href="./assets/'+url+'">'+label+'</a>').join('')+
+      '</nav><p>문제가 생기면 아래 정보와 발생한 상황을 함께 알려 주세요<br>계정 정보는 포함되지 않아요</p>'+
+      '<pre>${globalThis.CoriumDisplayReport?.details()||""}</pre></details><div class="settingRow"><span>게임 초기화</span>');
     s=one(s,'<button id="toggleSound">','<button id="toggleSound" aria-label="게임음" aria-pressed="${!mute}">');
     return one(s,'<button id="toggleMusic" aria-pressed=','<button id="toggleMusic" aria-label="탐사 배경음악" aria-pressed=');
   });
@@ -183,6 +197,7 @@ function scenePaintDue(now,rate){
       s=one(s,anchor+'profileData.menuPrefs;',anchor+'globalThis.CORIUM_VIEW;');
     }
     s=one(s,'<details><summary>화면 · 조작</summary>','<details class="screenSettings"><summary>화면 · 조작 · 이 기기에 저장</summary>');
+    s=one(s,"toggle('particles','파티클')+", "(globalThis.CoriumDisplayReport?.label()||'')+toggle('particles','파티클')+");
     s=one(s,'<button data-pref=','<button type="button" aria-label="${name}" data-pref=');
     s=one(s,'<button id="qualityMode">','<button type="button" id="qualityMode" aria-pressed="${p.quality===\'low\'}" aria-label="그래픽 절전 모드">');
     s=one(s,'<button id="frameLimit">','<button type="button" id="frameLimit" aria-pressed="${p.fps===30}" aria-label="최대 프레임 30 FPS 제한">');

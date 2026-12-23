@@ -37,8 +37,16 @@ export function createTrails(T,parent){
    }
    used++;
  }
+ // Keep short result marks legible from either diagonal. A line in a
+ // fixed vertical world plane can collapse to a dot on a camera turn.
+ const right=new T.Vector3(),up=new T.Vector3();
+ ribbon.face=(p,x,y,lift=0)=>p.clone().addScaledVector(right,x).addScaledVector(up,y).addScaledVector(eye,-lift);
  return {
-   begin(camera){used=0;camera.getWorldDirection(eye)},
+   begin(camera){
+     used=0;camera.getWorldDirection(eye);
+     right.setFromMatrixColumn(camera.matrixWorld,0).normalize();
+     up.setFromMatrixColumn(camera.matrixWorld,1).normalize();
+   },
    ribbon,
    end(){
      mesh.visible=used>0;geo.setDrawRange(0,used*steps*(lanes-1)*6);
@@ -116,7 +124,7 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 const wakes={
  U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
 };
-export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,particles,reduced,receipts,crowding}){
+export function drawStrike(sh,t,row,{point,lanePoint,low,ribbon:strip,spark,pulse,particles,reduced,receipts,crowding}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
  const a=point(sh.x,sh.y,.46),target=sh.targetLane!=null&&lanePoint?
@@ -263,5 +271,10 @@ export function drawStrike(sh,t,row,{point,lanePoint,ribbon:strip,spark,pulse,pa
      return offset(b,0,s*.4*(1-out)*Math.cos(theta),s*.39*(1-out)*Math.sin(theta));
    },thick*.56,0xffc139,fade);
  }
+ // The secondary material pass borrows the original event snapshot. No
+ // re-sampling of animated mounts, roster lookups or future attack data.
+ if(!low&&(sh.result!=='predicted'||heavy)&&overlap<.39&&(!crowding||crowding.size<=6))
+   globalThis.CoriumBattleArt?.shot(point,sh,t,start,b,fit,variant,
+     row?.g?.userData?.unitArt?.motionPolish?.rhythm==='finish',ribbon);
  return true;
 }

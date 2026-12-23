@@ -19,3 +19,24 @@ html:not(.reduceFx) #app:not(.fieldReel) #watchToggle[data-watch="2"]::after{ani
 #fieldLocation #missionMeter[data-met=true]{color:#ddffab}
 #fieldLocation #missionMeter:not([hidden])~.overline,#fieldLocation #missionMeter:not([hidden])~#watchText:not(:empty)~#fieldName{display:none}
 @container (max-width:116px){#fieldLocation #missionMeter{font-size:10px;letter-spacing:-.045em}}
+#cargoTrack:not([hidden]){
+  display:flex;gap:3px;align-items:center;max-width:170px;color:#e4eff2;
+  font:700 clamp(10px,1.24vw,13px)/1.3 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap
+}
+#cargoTrack span{flex:1;text-align:center;border-bottom:2px dotted currentColor;background:#07172094}
+#cargoTrack [data-load="1"]{border-bottom-style:dashed;color:#ffdb91}
+#cargoTrack [data-load="2"]{border-bottom-style:solid;color:#dafa96}
+#cargoTrack:not([hidden])~#fieldName{display:none}
+@container (max-width:128px){
+  #cargoTrack:not([hidden]){gap:2px;font-size:10px;letter-spacing:-.045em}
+  #fieldLocation:has(#cargoTrack:not([hidden])) #watchText{font-size:10px}
+}
+#fieldCue{
+  position:absolute;z-index:12;pointer-events:none;padding:4px 7px;
+  color:#e5ffad;background:#0c2531ed;border-left:2px solid #dafa92;border-radius:2px;
+  font:750 clamp(11px,1.3vw,15px)/1.24 system-ui;white-space:nowrap
+}
+.fieldReel #fieldCue,#app.draggingToken #fieldCue,#app:has(#main:not(.hide)) #fieldCue{display:none}
+#app #left [data-prompted],#app #modal [data-prompted]{outline:2px solid #dbffa6;outline-offset:1px;box-shadow:0 0 0 4px #17272099}
+#app #readyBtn[data-prompted]{background:#dafe93;box-shadow:inset 0 -3px #7cad3f}
+#app #aimCancel[data-prompted]{border-color:#dcff9d;box-shadow:0 0 0 2px #112f3f66;color:#dcff9d}

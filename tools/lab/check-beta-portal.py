@@ -1,5 +1,10 @@
-"""Exercise the built BETA in two isolated browsers. No production player data."""
+"""Exercise the built BETA in isolated browsers. No production player data.
+
+After OUTPUT EVIDENCE, use --backup-restore to repeat backup/restore three
+times, or --rollback PREVIOUS_OUTPUT to switch between builds at one origin.
+"""
 from pathlib import Path
+from urllib.parse import urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from functools import partial
@@ -65,11 +70,15 @@ def api(route):
     return reply({'ok':True})
 def device():
     ctx=browser.new_context(viewport={'width':844,'height':390},is_mobile=True,has_touch=True)
+    # Playwright runs the most recent matching handler first. Only our mock
+    # API and the ephemeral game server are allowed to satisfy requests.
+    ctx.route('**/*',lambda r:r.continue_() if urlsplit(r.request.url).hostname=='127.0.0.1' else r.abort())
     ctx.route('**/functions/v1/corium-beta',api)
     page=ctx.new_page()
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('console',lambda m:print('console',m.text[:180],flush=True) if m.type=='error' else None)
-    page.set_default_timeout(18000);page.goto(address,wait_until='domcontentloaded')
+    # The short intro can finish before DOMContentLoaded on software WebGL.
+    page.set_default_timeout(18000);page.goto(address,wait_until='commit')
     if 'pilot' not in accounts:
         page.locator('#coriumBoot').wait_for()
         assert not page.locator('#main').is_visible()
@@ -129,7 +138,9 @@ def unlock(p):
     p.locator('#practiceCode').fill(pin);p.locator('#masterBtn').click()
 def screen(p,s):
     if not pending_only:
-        p.screenshot(path=out/(s+'.png'))
+        # Reading the composite frame through SwiftShader can be slower
+        # than the UI interaction itself on a loaded CI runner.
+        p.screenshot(path=out/(s+'.png'),timeout=90000)
 def pending_reward_sync(p):
     # Hold the same IndexedDB store that settles a battle. A manual refresh
     # must not re-install the pre-victory cloud record over the pending write.
@@ -361,10 +372,156 @@ def onboarding(p):
     assert not errors,errors
     print('PASS: signup decisions, six guides, hints, settings replay, single claim, account isolation and cloud reload')
 
+def profile_snapshot(page):
+    return page.evaluate("""()=>{
+      const d=profileData,b=d.rewardBook;
+      return {stage,deck,credits:d.credits,first:b.first,xp:b.xp,levels:d.growth,training:b.training,
+              faction:d.faction,owned:d.owned,presets:d.presets,receipts:b.attempts};
+    }""")
+
+
+def settle_receipt(page,receipt):
+    page.evaluate("""async id=>{
+      const attempt={id,profile:activeProfile,epoch:profileData.rewardBook.epoch,mode:'campaign',
+          faction:'union',leader:'U01',seasonId:'s1',stageId:1,version:CampaignRewards.version};
+      const m={attempt,commanders:[{id:'U01',deployed:true}],winner:0,round:7,
+          carrierHP:[800,800],corium:[CFG.goal,0]};
+      await settleMatch(m);await storeProfile();
+      window.dispatchEvent(new Event('corium-training-saved'));
+    }""",receipt)
+    page.wait_for_function("!Object.keys(localStorage).some(k=>k.startsWith('corium:beta:v2:draft:'))")
+    result=profile_snapshot(page)
+    assert receipt in result['receipts']
+    assert accounts['pilot']['progress']['rewardBook']['attempts']==result['receipts']
+    return result
+
+
+def backup_restore(page):
+    account=accounts['pilot']
+
+    def checkpoint(n):
+        page.evaluate("""async n=>{
+          stage=n;await storeProfile();window.dispatchEvent(new Event('corium-training-saved'));
+        }""",n)
+
+    def saved(n):
+        page.wait_for_function("""n=>!Object.keys(localStorage).some(k=>k.startsWith('corium:beta:v2:draft:'))&&
+            document.querySelector('.accountLink')?.textContent==='pilot'&&!!activeProfile&&stage===n""",arg=n)
+        assert account['progress']['stage']==n
+
+    def transfer():
+        page.locator('.accountLink').click()
+        page.locator('a[href$="transfer.html?account=1"]').click()
+        page.locator('#save').wait_for()
+
+    def accept(dialog):
+        assert dialog.type=='confirm' and '기록' in dialog.message
+        dialog.accept()
+
+    def offline(route):
+        req=route.request
+        if req.method=='POST' and req.post_data_json['op']=='save':
+            return route.abort('internetdisconnected')
+        return api(route)
+
+    def load(data):
+        page.locator('#load').set_input_files(dict(name='copy.json',mimeType='application/json',
+                                                  buffer=json.dumps(data).encode()))
+
+    page.on('dialog',accept)
+    for n in range(1,4):
+        receipt='qa-local-'+str(n)
+        initial=settle_receipt(page,receipt)
+        assert len(initial['receipts'])==n and initial['levels']['U01']['fragments']==n
+        checkpoint(6);saved(6)
+        original=profile_snapshot(page)
+        transfer()
+        with page.expect_download() as incoming:
+            page.locator('#save').click()
+        exported=json.loads(incoming.value.path().read_text())
+        incoming.value.delete()
+        assert exported['format']=='corium-beta-2' and exported['accountId']==account['id']
+        assert exported['formation']['stage']==6 and 'master' not in exported['formation']
+        assert 'session' not in exported and 'password' not in exported
+        assert receipt in exported['formation']['rewardBook']['attempts']
+        page.locator('#back').click()
+        page.locator('.accountLink').wait_for()
+        saved(6)
+        # Simulate a failed upload and close the page before the retry timer.
+        url='**/functions/v1/corium-beta'
+        page.context.route(url,offline)
+        checkpoint(11)
+        page.wait_for_function("document.querySelector('.accountLink').textContent.includes('저장 대기')")
+        assert account['progress']['stage']==6
+        assert page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('corium:beta:v2:draft:'))")
+        page.context.unroute(url,offline)
+        page.reload(wait_until='domcontentloaded')
+        page.locator('.accountLink').wait_for()
+        saved(11)
+        # A new server revision leaves this device's draft in the backup slot.
+        account['progress']['stage']=16
+        account['revision']+=1
+        checkpoint(1)
+        page.wait_for_function("document.querySelector('.accountLink').textContent.includes('충돌')")
+        page.locator('.accountLink').click()
+        page.locator('#syncAccount').click()
+        page.locator('#keepCloud').click()
+        saved(16)
+        page.locator('.accountLink').click()
+        page.locator('#restoreLastBackup').click()
+        saved(1)
+        transfer()
+        load({**exported,'accountId':'foreign-fixture'})
+        page.wait_for_function("document.getElementById('status').textContent.includes('현재 계정')")
+        assert account['progress']['stage']==1
+        load(exported)
+        page.locator('.accountLink').wait_for()
+        saved(6)
+        assert profile_snapshot(page)==original
+        assert settle_receipt(page,receipt)==original
+        print('PASS: backup, offline recovery, conflict, import, receipt replay',n,flush=True)
+
+
+def rollback(page,previous):
+    def switch(directory):
+        # Keep one origin, the same account and the same IndexedDB database.
+        version=json.loads((directory/'three-build.json').read_text())['version']
+        srv.RequestHandlerClass=partial(Quiet,directory=str(directory.resolve()))
+        page.reload(wait_until='domcontentloaded')
+        page.locator('.accountLink').wait_for()
+        page.wait_for_function("v=>document.title.includes(v)&&!!activeProfile&&!!profileData",arg=version)
+        assert page.locator('.accountLink').inner_text()=='pilot'
+        return version
+
+    prior=switch(previous)
+    for n in range(1,4):
+        old_id='qa-old-'+str(n)
+        new_id='qa-new-'+str(n)
+        old=settle_receipt(page,old_id)
+        current=switch(root)
+        assert current!=prior and profile_snapshot(page)==old
+        assert settle_receipt(page,old_id)==old
+        new=settle_receipt(page,new_id)
+        assert len(new['receipts'])==n*2 and new['levels']['U01']['fragments']==n*2
+        assert switch(previous)==prior and profile_snapshot(page)==new
+        assert settle_receipt(page,new_id)==new
+        print('PASS: update and rollback',n,prior,current,prior,len(new['receipts']),'receipts',flush=True)
+
+
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
+    browser=pw.chromium.launch(headless=True,executable_path=os.getenv('CHROMIUM') or None,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
     p=device();screen(p,'login');login(p,'pilot','signup')
     p.wait_for_timeout(1100)
+    if '--backup-restore' in sys.argv[3:] or '--rollback' in sys.argv[3:]:
+        p.set_default_timeout(45000)
+        if '--rollback' in sys.argv[3:]:
+            rollback(p,Path(sys.argv[sys.argv.index('--rollback')+1]))
+        else:
+            backup_restore(p)
+        assert not errors,errors
+        browser.close()
+        srv.shutdown()
+        sys.exit(0)
     if '--onboarding' in sys.argv[3:]:
         onboarding(p)
         browser.close()
@@ -455,7 +612,7 @@ with sync_playwright() as pw:
     assert p.locator('.accountLink').inner_text()=='legacy'
     p.locator('.accountLink').click()
     assert not p.locator('#useData').count()
-    assert p.locator('.coriumPanel a[href$="transfer.html"]').is_visible()
+    assert p.locator('.coriumPanel a[href$="transfer.html?account=1"]').is_visible()
     p.locator('#stopSession').click()
     p.locator('#betaCredentials').wait_for()
     login(p,'tester','signup');assert p.evaluate('stage')==1

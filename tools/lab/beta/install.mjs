@@ -13,6 +13,7 @@ import {integrate} from './integrate.mjs';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {latch} from './switch/latch.mjs';
 import {driveMatch,seeded} from '../sim.mjs';
 export async function installPortal(root,version){
   const local=name=>readFile(new URL(name,import.meta.url),'utf8');
@@ -38,14 +39,14 @@ export async function installPortal(root,version){
   ${seeded}
   ${driveMatch}\n`+(await Promise.all(files.map(read))).join('\n;\n')+'\n;\n'+await local('study-worker.js');
   await write('campaign-study.js',worker);
+  const credits='assets/audio/CREDITS.txt';
+  await write(credits,(await read(credits)).replace(' See assets/audio/ambience/README.md.','')+
+    '\nPhase latches — original CORIUM mechanical synthesis, generated from scratch.\n');
   const switchBank=JSON.parse(await local('switch/manifest.json'));
   const sfxFile='assets/audio/sfx-manifest.json',audio=JSON.parse(await read(sfxFile));
   await mkdir(join(root,'assets/audio/sfx'),{recursive:true});
   for(const name of ['action','command']){
-    const id='switch-'+name,record=switchBank.assets[id],file=id+'.wav';
-    const bytes=await readFile(new URL('./switch/'+file,import.meta.url));
-    if(record.file!=='assets/audio/sfx/'+file||createHash('sha256').update(bytes).digest('hex')!==record.sha256)
-      throw Error('Phase sample mismatch '+id);
+    const id='switch-'+name,{bytes,record}=latch(name);
     await write(record.file,bytes);
     audio.assets[id]=record;
   }

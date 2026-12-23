@@ -242,3 +242,16 @@
 .oneResults dt{white-space:nowrap}
 .oneResults dd{margin:0;font:700 1.04em var(--mono)}
 @media(max-width:580px){.oneResults>div{font-size:11px;flex-direction:column}.oneOrder .trainCoach.wide{padding:10px}}
+
+/* D2 is unscored, like D1. It shares neither the course meter nor its save slot. */
+#app[data-training="D2"] #readyBtn{visibility:hidden}
+#main .trainHub [data-district-trial]{background:#183144;color:#a4e5f4;border-color:#8bcddb78}
+#training.districtTrial .trainCoach:not(.wide) footer button:last-child{grid-column:auto}
+#training.districtTrial .trainCoach:not(.wide) footer button{background:#203e4c;color:#e1eef1;border:1px solid #55818c;box-shadow:none}
+#training.districtTrial .trainCoach:not(.wide) footer button:is(:focus-visible,:hover){background:#30535d;color:var(--spot)}
+@media(max-width:960px){#main .trainHub header progress{display:none}}
+@media(max-width:660px){
+  #main .trainHub header h2,#main .trainHub header img{display:none}
+  #main .trainHub header [data-diploma]{font-size:11px}
+  #main .trainHub header button{font-size:11px}
+}

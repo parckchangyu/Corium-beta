@@ -82,11 +82,34 @@ function missionStrip(foe){
   const rival=FactionRegistry.get(foe).n;
   const earned=CampaignRewards.medal(profileData,prefFaction,stage);
   const sniper=intel.deck.some(id=>unitById(id).role==='저격');
+  const captain=unitById(intel.deck[0]);
   return `<button type="button" class="missionStrip" id="missionBrief" aria-haspopup="dialog"
-    aria-label="작전 정보 · ${intel.title} · ${rival}${sniper?' · 적 저격병 편성':''} · 선택 목표 ${intel.short}">
+    aria-label="작전 정보 · ${intel.title} · ${rival} 캡틴 ${captain.name}${sniper?' · 적 저격병 편성':''} · 선택 목표 ${intel.short}">
+    <img class="briefPortrait" src="${PortraitArt.url(captain.id)}" alt="" data-captain="${captain.id}">
     <span class="missionGoal">${rival}</span>${sniper?'<span class="marksmanWarning">저격</span>':''}
     <span class="missionSide"${earned?' data-earned':''}>${earned?'★':'훈장'} · ${intel.short}</span><span class="briefOpen">상세 ›</span>
   </button>`;
+}
+// Show the fixed terrain only. Falling rocks and pulse targets are resolved
+// in play, so drawing them here would promise the wrong opening layout.
+function missionSurvey(n){
+  const {mines,obstacles}=seasonMap(n),zone=sectorFor(n);
+  const danger={none:'중앙 광산 2배',rockfall:'낙석 · 암석 차단',vein:'공명 · 채굴 가속',pulse:'맥동 · 구역 피해'};
+  const grid=Array.from({length:9},(_,i)=>'M0 '+i+'h8M'+i+' 0v8').join('');
+  const reward=CampaignRewards.reward(n,prefFaction);
+  const prize=profileData.master?'출격한 캡틴 조각 +1':(completedStage(n)?
+    '반복 승리 · '+reward.repeatXP+' XP　◇'+reward.repeat:
+    '첫 승리 · '+reward.xp+' XP　◇'+reward.first+(reward.units.length?'　'+unitById(reward.units[0]).name+
+      (profileData.owned[prefFaction].includes(reward.units[0])?' 보유 중':' 합류'):''));
+  return `<section class="missionSurvey"><svg viewBox="-6 -3.5 12 7" role="img" aria-label="금색 대형 광산 1곳, 보라색 소형 광산 2곳, 고정 장애물 ${obstacles.length}개">
+      <g transform="matrix(.71 .40 -.71 .40 0 -3.2)">
+        <rect width="8" height="8" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width=".1"/>
+        <path d="${grid}" stroke="currentColor" stroke-opacity=".33" stroke-width=".055"/>
+        ${obstacles.map(([x,y])=>`<rect x="${x+.07}" y="${y+.07}" width=".86" height=".86" fill="currentColor"/>`).join('')}
+        ${mines.map(([x,y],i)=>`<rect x="${x}" y="${y}" width="1" height="1" fill="${i?'#d6a9ff':'#fff1b7'}" stroke="#441e6d" stroke-width=".12"/>`).join('')}
+      </g></svg>
+      <div><strong>${danger[zone.mechanic]}</strong><small>${prize}</small></div>
+      <button type="button" data-trial>한 수 도전 ›</button></section>`;
 }
 function openMissionBrief(){
   const foe=CampaignRewards.opponent(prefFaction,stage);
@@ -97,9 +120,11 @@ function openMissionBrief(){
   const rival=FactionRegistry.get(foe).n;
   const dialog=document.createElement('dialog');
   dialog.id='missionCard';
+  dialog.dataset.region=sectorFor(stage).terrain;
   dialog.setAttribute('aria-labelledby','missionCardTitle');
   dialog.innerHTML=`<header><div><small>${missionTitle(stage)}</small><h2 id="missionCardTitle">${intel.title}</h2></div>
       <button type="button" aria-label="작전 정보 닫기" autofocus>닫기 ×</button></header>
+    ${missionSurvey(stage)}
     <div class="missionRosterTitle"><b>적군 · ${rival}</b><span>캡틴 필살기 · ${CaptainOrders.specials[foe].name}</span></div>
     <ol>${roster.map((u,i)=>`<li data-role="${u.role}"><img alt="" src="${PortraitArt.url(u.id)}">
       <b>${u.name}</b><span>${i===0?'캡틴 · ':''}${u.role}</span></li>`).join('')}</ol>
@@ -109,6 +134,21 @@ function openMissionBrief(){
     ${MissionHonors.collection()}${MissionHonors.prep()}`;
   document.body.append(dialog);
   dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.onkeydown=e=>e.stopPropagation();
+  const owner=activeProfile,n=stage,epoch=profileData.rewardBook.epoch;
+  dialog.querySelector('[data-trial]').onclick=()=>{
+    if(!dialog.open||menu!=='stages'||n!==stage||owner!==activeProfile||epoch!==profileData.rewardBook.epoch)return;
+    const scroll=dialog.scrollTop,zone=Math.floor((n-1)/5);
+    const back=()=>{
+      if(owner!==activeProfile||epoch!==profileData?.rewardBook.epoch)return;
+      showMenu('stages');
+      if(stage===n&&!arenaOpen){
+        openMissionBrief();$('missionCard').scrollTop=scroll;
+        $('missionCard').querySelector('[data-trial]').focus({preventScroll:true});
+      }
+    };
+    if(zone?Training.district(zone,back):Training.start('D1',false,true,back))dialog.close();
+  };
   MissionHonors.bindPrep(dialog);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   dialog.showModal();

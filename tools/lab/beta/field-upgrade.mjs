@@ -23,7 +23,7 @@ async function installWatch(patch,one,asset){
   await patch('beta-portal.js',s=>s+'\n;'+watch);
   await patch('beta-portal.css',s=>s+'\n'+css);
   await patch('index.html',s=>{
-    s=one(s,'<div id="fieldLocation">','<div id="fieldLocation"><span id="missionMeter" hidden></span><span id="watchText" role="status"></span>');
+    s=one(s,'<div id="fieldLocation">','<span id="fieldCue" role="status" hidden></span><div id="fieldLocation"><span id="missionMeter" hidden></span><span id="cargoTrack" role="status" hidden></span><span id="watchText" role="status"></span>');
     return one(s,'<div id="toolbar">','<div id="toolbar"><button id="watchToggle" type="button" hidden aria-label="정박지 전술 시야" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4l9-2 9 2v7c0 5-5 9-9 11-4-2-9-6-9-11z"/><path d="M6 11Q12 3 18 11Q12 19 6 11Z"/><circle cx="12" cy="11" r="1.5"/></svg></button>');
   });
   await patch('territos/v17/tactics.js',s=>one(s,'function updateHUD(){','function updateHUD(){\n  globalThis.DockWatch?.refresh(state);'));

@@ -8,7 +8,14 @@
     "rightsRecord": "design/asset-provenance.json#field-foley",
     "recipe": "Seed 160415. Filtered noise, resonances and synthetic reflections. 30 mono sounds at 32 kHz separated by 85 ms gaps. MP3 at 96 kb/s."
   },
+  "phase1549": {
+    "creator":"CORIUM",
+    "source":"tools/lab/beta/switch/latch.mjs",
+    "license":"Original CORIUM synthesis with no external samples",
+    "recipe":"Two metal strikes, spring recoil, filtered slide and short room reflections. Mono 32kHz PCM16, deterministic per phase. Replaces both legacy phase cuts at build time."
+  },
   "betaPhaseSwitch": {
+    "scope":"Archive through BETA v1.539. The current player reads only the cue routing and gains.",
     "creator":"Cristian Lucchetta","title":"Space Launch - Switches, Click, Clack",
     "source":"Artlist Max Business · 2026-12-14","license":"Artlist subscription, edited in-game BETA use only",
     "track":"https://artlist.io/sfx/track/space-launch---switches-click-clack-/71211",

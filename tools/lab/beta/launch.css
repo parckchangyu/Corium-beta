@@ -13,6 +13,9 @@
   #main .trainHub header button{padding-inline:6px}
 }
 #main[data-screen=stages] #friends{display:none}
+.eliteLinks{display:flex;gap:8px;margin-top:12px}
+.eliteInfoDialog .eliteLinks button{padding:6px 10px;min-height:34px;border-radius:5px;border:1px solid #b7d6d777;color:#dbf5ee;background:#1d3a47;font-size:12px}
+.eliteInfoDialog .eliteLinks #sheetBoard{color:var(--lime)}
 #main[data-screen=stages] .operationModes{grid-template-columns:repeat(2,minmax(0,1fr))}
 #main [data-stage]{position:relative}
 #main [data-stage].clearedMission::after{content:'✓';position:absolute;top:-2px;right:0;color:#c3fe9c;font:800 11px/1.2 system-ui;text-shadow:0 1px 2px #032629,0 -1px 2px #032629}

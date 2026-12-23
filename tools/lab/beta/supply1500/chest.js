@@ -73,6 +73,57 @@ const SupplyChest=(()=>{
       g.save();g.setTransform((a-x0)/unit,(b-y0)/unit,(c-x0)/unit,(d-y0)/unit,x0,y0);
       g.fillStyle=color;g.fill(stamps.get(id),'evenodd');g.restore();
     }
+    // The cut of the armour also identifies each faction without the tint.
+    // Side details stay fixed while both engraved lid rails follow the hinge.
+    function sidePanel(){
+      if(id==='mixed'||id==='union'){
+        for(let z=-17;z<21;z+=6){
+          side(p[3],59,-30,z,3,16);side(p[0],59,-29,z,3,16);
+        }
+        if(id==='union')for(const z of [-30,24]){
+          side(p[3],59,-34,z,6,26);side(p[4],59,-34,z,2,26);
+          for(const y of [-32,-12])side(p[1],59,y,z+2,2,2);
+        }
+      }else if(id==='black_comet'){
+        face(p[0],[59,-33,-32],[59,-34,-5],[59,-9,6],[59,-13,-31]);
+        face(p[3],[59,-31,-32],[59,-31,-6],[59,-9,6],[59,-13,-31]);
+        face(p[2],[59,-32,0],[59,-32,31],[59,-11,31],[59,-9,7]);
+        for(let k=0;k<6;k++)side(k%2?rim[2]:rim[4],59,-32+k*4,-4+k*2,4,2);
+        for(const z of [8,17])face(gold[3],[59,-29,z],[59,-29,z+5],[59,-14,z+12],[59,-14,z+7]);
+      }else if(id==='astra'){
+        for(const k of [-1,1])for(const z of [0,11,22]){
+          const a=k*z;
+          face(p[2],[59,-34,a],[59,-22,a+k*10],[59,-9,a],[59,-22,a+k*3]);
+          face(p[4],[59,-34,a],[59,-22,a+k*10],[59,-23,a+k*6]);
+        }
+        face(p[5],[59,-31,0],[59,-22,4],[59,-12,0],[59,-22,-4]);
+      }else if(id==='monarch'){
+        for(const z of [-32,-16,0,16]){
+          side(p[3],59,-33,z,13,24);side(p[4],59,-13,z,13,4);
+          face(p[2],[59,-33,z],[59,-33,z+13],[59,-15,z+13]);
+          side(gold[3],59,-33,z+10,3,24);
+        }
+      }
+    }
+    function rails(){
+      if(id==='mixed')return;
+      for(const x of [-47,37]){
+        top(p[0],x,14,-32,10,64);
+        if(id==='union'){
+          top(p[3],x+2,14,-32,6,64);
+          for(const z of [-18,-10,8,16])top(p[5],x+2,14,z,6,3);
+        }else if(id==='black_comet'){
+          for(let z=-32;z<=16;z+=16)
+            face(gold[3],[x,14,z+6],[x,14,z+14],[x+10,14,z+8],[x+10,14,z]);
+        }else if(id==='astra'){
+          for(let z=-31;z<31;z+=16)
+            face(p[4],[x+5,14,z],[x+10,14,z+6],[x+5,14,z+16],[x,14,z+6]);
+        }else if(id==='monarch'){
+          top(gold[3],x+4,14,-32,2,64);
+          for(let z=-30;z<=18;z+=16)top(p[4],x+1,14,z,8,12);
+        }
+      }
+    }
 
     g.fillStyle='#03071588';g.beginPath();g.ellipse(cx,cy+37,69,23,.14,0,Math.PI*2);g.fill();
     if(burst)halo(cx,cy-20,115,p[5],burst*.53);
@@ -93,9 +144,7 @@ const SupplyChest=(()=>{
       front(p[4],x+2,-35,37,1,25);
       if(x>0){
         side(p[1],59,-35,-34,68,28);
-        for(let z=-17;z<21;z+=6){
-          side(p[3],59,-30,z,3,16);side(p[0],59,-29,z,3,16);
-        }
+        sidePanel();
       }
       for(const y of [-43,-10]){
         box(rim,x-1,y,30,12,8,9);
@@ -124,6 +173,7 @@ const SupplyChest=(()=>{
     if(above()){
       top(p[1],-55,14,-33,110,66);
       top(p[2],-54,14,-32,108,64);
+      rails();
       for(const x of [-58,47]){
         box(rim,x,12,-37,11,5,74);
         top(rim[1],x+2,17,-27,7,54);
