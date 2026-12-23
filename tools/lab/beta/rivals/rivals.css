@@ -1,0 +1,115 @@
+/* Rival dossiers and the account-only season ledger share the district art. */
+.rvStamp{width:22px;height:22px;color:#8aa6b0;flex:none}
+.rvStamp.lit{color:#fdcd75;filter:drop-shadow(0 0 4px #e9914938)}
+#menuPanel button.rvChip,#missionCard button.rvChip,#menuPanel .rvReport button{
+  display:flex;align-items:center;gap:6px;justify-content:flex-start;text-align:left;
+  border:1px solid #94c5c044;border-radius:4px;color:#cee9ea;font:600 clamp(11px,1.32vw,14px)/1.28 system-ui;
+  background:linear-gradient(95deg,#173644,#152833a8);padding:5px 8px;min-height:32px;width:100%
+}
+#missionCard button.rvChip{margin-top:8px}
+#menuPanel button.rvChip b,#missionCard .rvChip b{margin-left:auto;color:#dbf594;white-space:nowrap}
+#menuPanel .rvReport{display:grid;gap:3px;margin:0 0 6px}
+#app .reportSwitch [data-counter]{
+  color:#afe8ef;background:#112d40cf;white-space:nowrap;font-weight:750;
+  border:1px solid #95d3ec80;border-radius:4px;padding:5px 10px;min-height:30px;
+  font-size:clamp(11px,1.4vw,14px);margin-inline-end:auto
+}
+#app .reportSwitch [data-counter]:hover{background:#224158}
+#app .reportSwitch:has([data-counter]) .viewRounds{margin-inline-end:0}
+#app .reportSwitch:has([data-counter])>div{white-space:nowrap}
+@media(max-width:750px){
+  #app .reportSwitch:has([data-counter]){gap:4px}
+  #app .reportSwitch:has([data-counter]) button{padding-inline:6px}
+}
+@media(max-width:550px){
+  #app .reportSwitch:has([data-counter]) h3{display:none}
+}
+#menuPanel .rvReport [data-ledger]{padding:2px 5px;font-size:clamp(10px,1.25vw,13px);min-height:29px}
+#menuPanel .rvReport button:hover,#menuPanel .rvChip:hover{border-color:#dafa92a0}
+.rvDiff{color:#9ed4dd;margin:3px 0;font-size:clamp(11px,1.3vw,14px);line-height:1.45}
+.rvDiff b{display:block;color:#ffdfa1}
+dialog.rvDesk{
+  --rv:#a5e1df;box-sizing:border-box;margin:auto;
+  width:min(92vw,740px);max-width:calc(98vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height:93vh;max-height:93dvh;overflow:hidden;overscroll-behavior:contain;
+  color:#edf8f7;border:1px solid #526e7c;border-top:2px solid var(--rv);border-radius:6px;
+  font:500 clamp(12px,1.5vw,16px)/1.35 system-ui;word-break:keep-all;
+  box-shadow:0 15px 70px #000a;padding:0 clamp(12px,2.2vw,24px);
+  background:linear-gradient(180deg,#05162245,#081f2ef5 44%,#071926),
+    linear-gradient(95deg,#0e2939 10%,#071c2aa1 48%,#071c2a38 82%),var(--land) center 45%/cover #142f40
+}
+.rvDesk[data-region=quay]{--land:url(./territos/v17/regions-v1350/quay.webp)}
+.rvDesk[data-region=quarry]{--rv:#ffc294;--land:url(./territos/v17/regions-v1350/quarry.webp)}
+.rvDesk[data-region=grove]{--rv:#cbbbff;--land:url(./territos/v17/regions-v1350/grove.webp)}
+.rvDesk[data-region=core]{--rv:#ffc6cd;--land:url(./territos/v17/regions-v1350/core.webp)}
+dialog.rvDesk[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.rvDesk::backdrop{background:#020e17c7}
+.rvDesk header,.rvDesk footer{display:flex;align-items:center;gap:6px;padding:clamp(7px,2vh,17px) 0}
+.rvDesk header{border-bottom:1px solid #bbcdda45;justify-content:space-between}
+.rvDesk header small{color:var(--rv);font-weight:700;letter-spacing:.02em}
+.rvDesk h2{font-size:clamp(17px,2.3vw,26px);line-height:1.12;margin:3px 0 0}
+.rvDesk h3{font-size:1em;color:var(--rv);margin:clamp(5px,1.7vh,16px) 0 5px;line-height:1.3}
+.rvDesk p{margin:4px 0 0}
+.rvPair{color:#bed5de}
+.rvPair b{color:#ffdb91}
+.rvDesk small{color:#b8cdd4;font-size:.92em}
+.rvDesk footer{justify-content:flex-end;border-top:1px solid #bbcdda45;font-size:.94em;color:#c1d8df}
+.rvDesk footer span{margin-right:auto}
+.rvDesk button{
+  border:1px solid #567685;color:#deefef;background:#163443e6;border-radius:4px;
+  font:inherit;font-weight:650;letter-spacing:-.02em;min-height:34px;padding:5px 12px;cursor:pointer
+}
+.rvDesk :is(header,footer) button{white-space:nowrap}
+.rvDesk :is([data-fight],[data-save]):enabled{background:#dafa92;border-color:#dafa92;color:#102635}
+.rvDesk button:disabled{opacity:.6}
+.rvDesk button:hover:not(:disabled),.rvDesk button:focus-visible{outline:1px solid var(--rv);outline-offset:-2px}
+.rvDesk button[aria-pressed=true]{box-shadow:inset 0 -2px #dafa92;background:#2e493f;color:#e4f9ae;border-color:#dafa92}
+.rvBody{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:clamp(6px,1.8vh,16px) 1px}
+.rvFive{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.rvFive>div,.rvFive>button{
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  font-size:clamp(11px,1.4vw,15px);letter-spacing:-.035em;
+  background:linear-gradient(160deg,#244150de,#102431f5);padding:5px 2px 6px;border:1px solid #6188955e;
+  text-align:center;border-radius:4px
+}
+.rvFive>[data-ace]{border-color:var(--rv);background:linear-gradient(165deg,#425359b0,#183646)}
+.rvFive>:first-child small:first-of-type,.rvFive>[data-ace] small:last-child{color:#ffd88e}
+.rvFive img{width:clamp(44px,15vh,100px);height:clamp(44px,15vh,100px);max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 4px #00142399)}
+.rvAlternates>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.rvAlternates button{
+  font-size:clamp(11px,1.25vw,14px);padding:3px;display:flex;align-items:center;
+  gap:4px;justify-content:center;letter-spacing:-.035em;text-align:left;line-height:1.2
+}
+.rvAlternates button small{display:block;margin-top:2px}
+.rvAlternates img,.rvRecent img{width:clamp(26px,4vw,39px);height:clamp(26px,4vw,39px);object-fit:cover}
+.rvLedger{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rvLedger section{
+  display:flex;align-items:center;gap:clamp(5px,1.2vw,18px);padding:clamp(6px,1.7vh,12px);
+  border:1px solid #8fbfc952;border-radius:5px;background:linear-gradient(145deg,#26516de8,#102330f5)
+}
+.rvLedger .rvStamp{width:clamp(32px,6vw,70px);height:auto}
+.rvLedger section:nth-child(2){background:linear-gradient(145deg,#514543c9,#102330f0)}
+.rvLedger section div{display:grid;gap:2px;flex:1}
+.rvLedger b{font-size:1.25em;color:#f5e8c8}
+.rvLedger progress{width:100%;height:5px;accent-color:#dafa92}
+.rvLedger+h3 small{float:right;font-weight:400}
+.rvRecent{list-style:none;margin:0;padding:0}
+.rvRecent li{
+  display:grid;grid-template-columns:2.2em 1.35fr repeat(2,minmax(0,1fr));align-items:center;
+  border-bottom:1px solid #5877865e;min-height:32px;font-size:.92em;padding:2px
+}
+.rvRecent li:only-child:not([data-result]){display:block}
+.rvRecent li b{color:#c4daf2}
+.rvRecent [data-result=win] b{color:#daf592}
+.rvRecent [data-result=loss] b{color:#ffb48e}
+.rvRecent span{display:flex;align-items:center;gap:4px}
+.rvBadges{display:flex;flex-wrap:wrap;gap:5px}
+.rvBadges span{display:flex;align-items:center;color:#f5ddb0;font-size:.9em;border:1px solid #d9ba7157;border-radius:4px;padding:2px 6px}
+@media(max-height:360px){
+  .rvDesk header,.rvDesk footer{padding:5px 0}
+  .rvDesk button{min-height:31px;padding:5px 9px}
+  .rvDesk .rvFive>button,.rvDesk .rvAlternates button{padding:2px}
+  .rvFive>div,.rvFive>button{line-height:1.12}
+  .rvBody .rvFive img{width:43px;height:43px}
+  #menuPanel button.rvChip{line-height:1.12;padding:3px;min-height:29px}
+}

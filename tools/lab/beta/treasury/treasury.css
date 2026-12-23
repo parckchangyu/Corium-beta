@@ -1,0 +1,184 @@
+/* Casing, illumination and foil are procedural. Portraits, emblems, tokens
+   and demonstration models use the game's existing faction art. */
+#menuPanel .vaultEntry{
+  display:inline-flex;align-items:center;justify-content:center;gap:.36em;
+  white-space:nowrap;font-weight:750;font-size:clamp(11px,1.28vw,17px);
+  min-width:0;min-height:clamp(28px,5.5dvh,44px);line-height:1.1;
+  color:#d7f4eb;background:#152e39bf;border:1px solid #405d68;border-radius:4px;padding:3px .8em
+}
+#menuPanel .vaultEntry[data-lit]{color:var(--lime);background:#213634;border-color:#8ea959}
+#menuPanel .houseFilters .vaultEntry{padding:3px .54em}
+.vaultReport{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-block:5px}
+dialog.vaultDialog{
+  --unit:clamp(12px,min(1.68vw,3.78dvh),20px);
+  --space:clamp(5px,min(1.1vw,1.7dvh),16px);
+  --pale:color-mix(in srgb,var(--alloy) 15%,transparent);
+  --line:color-mix(in srgb,var(--alloy) 28%,#0e202b);
+  --height:clamp(30px,7.5dvh,48px);
+  --dark:#081923;
+  position:fixed;inset:0;margin:auto;width:min(1080px,calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width:none;max-height:none;height:min(650px,calc(100dvh - 16px - env(safe-area-inset-bottom)));
+  padding:var(--space);overflow:hidden;border:1px solid var(--line);border-radius:9px;
+  background:radial-gradient(ellipse at 8% 5%,var(--pale),transparent 65%),#061722;
+  color:#f4faf9;box-shadow:0 12px 48px #0009;
+  font-size:var(--unit);font-weight:500;line-height:1.36;font-variant-numeric:tabular-nums
+}
+.vaultDialog[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--space)}
+.vaultDialog::backdrop{background:#010810bf;backdrop-filter:blur(4px)}
+.vaultDialog *{box-sizing:border-box;min-width:0;min-height:0}
+.vaultDialog h2,.vaultDialog p,.vaultDialog article{margin:0;padding:0;line-height:1.3;color:inherit;word-break:keep-all}
+.vaultDialog h2{font-size:1.27em}
+.vaultDialog p{font-size:1em}
+.vaultDialog small{font-size:max(.85em,10px);color:#c4d5dc}
+.vaultDialog img{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none}
+.vaultDialog button{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:.4em;
+  width:auto;height:auto;margin:0;padding:.32em .78em;min-height:var(--height);
+  border:1px solid #94c1d045;border-radius:4px;box-shadow:none;
+  color:#e2eef1;background:#112936;font:inherit;font-weight:720;line-height:1.2;white-space:nowrap
+}
+.vaultDialog button:focus-visible{outline:2px solid white;outline-offset:-3px}
+.vaultDialog button:is([aria-pressed=true],:active){color:var(--alloy);border-color:var(--alloy);background:var(--pale)}
+.vaultDialog button.vaultPrimary{background:var(--alloy);color:var(--dark);border-color:transparent}
+.vaultDialog button:disabled{opacity:.63;cursor:default}
+.vaultDialog header,.vaultDialog nav,.vaultStage,.vaultActions,.vaultCoats{
+  display:flex;align-items:stretch;gap:var(--space)
+}
+.vaultDialog header button{flex:1 1 0;padding-inline:0;background:transparent}
+.vaultDialog header button[data-close]{flex:0 0 var(--height);font-size:1.4em;padding:0}
+.vaultDialog header small{font-size:.83em;font-weight:500;color:inherit}
+.vaultDialog nav{border-bottom:1px solid var(--line);gap:0}
+.vaultDialog nav button,.vaultDialog nav button[aria-pressed=true]{
+  border:none;border-radius:0;background:none;padding:.25em 1.1em
+}
+.vaultDialog nav button[aria-pressed=true]{box-shadow:inset 0 -2px var(--alloy)}
+.vaultDialog nav button[data-ready]::after{
+  content:"";position:absolute;right:.35em;top:28%;width:.4em;height:.4em;
+  background:var(--lime);transform:rotate(45deg)
+}
+.vaultDialog nav output{margin-left:auto;color:var(--alloy);align-self:center;font-size:.95em}
+.vaultStage{overflow:auto;overscroll-behavior:contain}
+.vaultStage[data-page=pick],.vaultStage[data-page=sets]{flex-direction:column}
+.vaultChoices{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space)}
+.vaultChoices button,.vaultDisplay,.vaultDone{
+  background-image:linear-gradient(0deg,#04121fd4,transparent 45%),radial-gradient(ellipse at center 24%,var(--pale),transparent 67%),
+    repeating-linear-gradient(112deg,transparent 0 15px,#abd3ea06 15px 16px)
+}
+.vaultChoices button{
+  display:grid;grid-template-rows:minmax(0,1fr) auto auto;
+  min-height:0;gap:.18em;padding:0 .3em .5em;background-color:#0d1f2c
+}
+.vaultChoices button[aria-pressed=true]{background:radial-gradient(ellipse at center 36%,var(--line),#0d2231 86%);box-shadow:inset 0 -3px var(--alloy)}
+.vaultChoices b{font-size:1.14em}
+.vaultDialog .tokenFront{
+  display:block;position:relative;width:auto;min-width:0;max-width:100%;height:100%;max-height:none;
+  aspect-ratio:1;margin:auto;justify-self:center;filter:drop-shadow(0 .32em .28em #03080aab)
+}
+.vaultDialog .tokenFront img{display:block;width:100%;height:100%;object-fit:contain}
+.vaultChoices button[aria-pressed=true] .tokenFront,.vaultDisplay .tokenFront{animation:vault-light .33s ease-out both}
+.vaultChoice,.vaultDone{display:flex;align-items:center;justify-content:space-between;gap:var(--space)}
+.vaultChoice small{color:var(--alloy)}
+.vaultChoice p{margin-top:.14em}
+.vaultActions{flex-shrink:0}
+.vaultDone{height:100%;justify-content:center;gap:4%}
+.vaultDone .tokenFront,.vaultDone svg{width:32%;height:auto;max-height:93%;margin:0;color:var(--alloy)}
+.vaultDone button{display:inline-flex;margin-right:.3em}
+.vaultDone p{margin-block:1em;color:#c4d5dc}
+.vaultDisplay{
+  flex:0 0 39%;display:grid;grid-template-rows:minmax(0,1fr) auto auto auto auto;
+  align-items:center;justify-items:center;gap:.27em;padding-bottom:.2em
+}
+.vaultDisplay small{color:#d3e4ee}
+.vaultCoats{gap:.25em}
+.vaultCoats button,.vaultDisplay button{padding-inline:.68em}
+.vaultCoats button{font-size:.94em;min-height:clamp(26px,6.8dvh,42px)}
+.vaultGrid{flex:1;display:flex;flex-direction:column;gap:var(--space)}
+.vaultGrid>div,.vaultGroups article>div,.vaultGoals>div{
+  display:flex;align-items:center;justify-content:space-between;gap:.4em
+}
+.vaultGrid section{
+  flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:clamp(3px,.85dvh,7px)
+}
+.vaultGrid section button{
+  min-height:0;padding:0;overflow:hidden;background:linear-gradient(143deg,var(--pale),#0002);
+  border-color:var(--line)
+}
+.vaultGrid section button[aria-pressed=true]{border-color:var(--alloy);box-shadow:inset 0 0 0 1px var(--alloy)}
+.vaultGrid section img{height:100%;width:100%;object-fit:contain}
+.vaultGrid strong,.vaultGrid section small{
+  position:absolute;inset:auto auto 0 0;padding:.06em .38em;
+  font-size:max(.7em,10px);background:#05121bc9;color:#e1f2fb;font-family:var(--mono)
+}
+.vaultGrid strong{inset:0 0 auto auto;color:#ffdf75;font-size:1em}
+.vaultDialog .vacant img{filter:grayscale(1) brightness(.67)}
+.vaultDialog .vacant small{color:#adbfce}
+.vaultGoals,.vaultGroups{display:grid;grid-template-columns:1fr 1fr;gap:var(--space)}
+.vaultGoals>div{background:#0f2935;padding:.35em .65em}
+.vaultGoals progress{flex:1;min-width:1em;width:auto;height:.5em;accent-color:var(--alloy)}
+.vaultGroups{flex:1}
+.vaultGroups article{display:flex;flex-direction:column;gap:.4em;padding:.6em;background:#112a3388;border:1px solid var(--line)}
+.vaultGroups section,.vaultNotes>div{flex:1;display:flex;gap:.25em}
+.vaultGroups section button,.vaultNotes>div button{
+  flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;
+  padding:.23em;gap:.14em;border-color:transparent;background:#091a28
+}
+.vaultGroups button img,.vaultNotes button img{justify-self:center;height:100%}
+.vaultGroups button small,.vaultNotes button small{display:block;font-weight:500}
+.vaultMini,.vaultNotes{display:flex;flex-direction:column}
+.vaultMini{flex:1 1 55%;background:#10232c}
+.vaultMini iframe{border:0;width:100%;flex:1}
+.vaultMini output{display:block;text-align:center;color:var(--alloy);padding:.51em .1em;font-size:.95em}
+.vaultNotes{flex:1 1 42%;gap:var(--space);padding:.45em}
+.vaultNotes p{color:#c9dce7}
+.vaultNotes h2{color:var(--alloy)}
+.vaultNotes>button{width:100%}
+.vaultNotes>div{max-height:36%}
+.vaultHalo{
+  position:absolute;inset:0;pointer-events:none;z-index:3;display:grid;place-items:center;
+  background:radial-gradient(ellipse,currentColor,transparent 64%);animation:vault-halo 1.4s ease-out both
+}
+.vaultHalo svg{width:45%;opacity:.8;filter:drop-shadow(0 0 4px #fff)}
+.tokenFront[data-coat]{isolation:isolate}
+.tokenFront[data-coat]::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  -webkit-mask:var(--cut) center/contain no-repeat;mask:var(--cut) center/contain no-repeat;
+  mix-blend-mode:screen;background:linear-gradient(118deg,#adc6e92e 0 36%,#fff9 42%,#92dcff47 47%,#f5f9ff70 50%,#adc6e92e 57%);
+  background-size:270% 100%;background-position:43%;animation:vault-foil 4.7s ease-in-out infinite
+}
+.tokenFront[data-coat="2"]::after{
+  background-image:linear-gradient(116deg,#4779dc55 20%,#80fecd60 32%,#f99ee790 39%,#fff7bb80 43%,#fff7 46%,#71e6fb70 50%,#b673ff5c 54%,#498be750 61%,#43dd9c60)
+}
+@keyframes vault-light{from{opacity:.5;transform:translateY(3%) rotateY(34deg)}to{opacity:1;transform:none}}
+@keyframes vault-foil{0%,60%{background-position:100% 0}92%,100%{background-position:0 0}}
+@keyframes vault-halo{from{transform:scale(.6);opacity:0}25%{opacity:.72}to{transform:scale(1.5);opacity:0}}
+.reduceFx :is(.vaultDialog .tokenFront,.vaultHalo),.reduceFx .tokenFront[data-coat]::after{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .vaultDialog .tokenFront,.vaultHalo,.tokenFront[data-coat]::after{animation:none!important}
+}
+@media(max-width:680px){
+  .vaultDialog header button{gap:.19em}
+  .vaultDialog nav button,.vaultDialog nav button[aria-pressed=true]{padding-inline:.78em}
+  .vaultDialog .vaultGroups button small{font-size:10px}
+  .vaultDisplay button{padding-inline:.45em}
+  .vaultDialog .vaultNotes{padding:0}
+  .vaultDialog .vaultGroups article{padding:.4em}
+  #menuPanel .houseFilters .vaultEntry{padding-inline:.35em}
+}
+@media(orientation:portrait){
+  dialog.vaultDialog[open],dialog.vaultDialog::backdrop{visibility:hidden;pointer-events:none}
+}
+#supplyReveal .vaultEngraving{display:none}
+#supplyReveal[data-phase=token] .vaultEngraving{
+  position:absolute;display:block;top:44%;left:50%;width:min(116dvh,84vw);height:auto;
+  translate:-50% -50%;pointer-events:none;z-index:-1;color:var(--house);
+  background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--house) 29%,transparent),transparent);
+  filter:drop-shadow(0 0 1dvh color-mix(in srgb,var(--house) 38%,transparent))
+}
+@media(prefers-reduced-motion:no-preference){
+  #supplyReveal[data-phase=token]:not(.still) .vaultEngraving{animation:vault-arrival .63s ease-out both}
+}
+@keyframes vault-arrival{
+  0%{opacity:0;transform:scale(.68)}
+  58%{opacity:1;transform:scale(1.055)}
+  100%{opacity:.92;transform:none}
+}

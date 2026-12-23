@@ -1,0 +1,155 @@
+/* The color of each physical token carries through to the formation table. */
+:is(.hangar,.hangarLine)[data-team=union]{--fg:#95dfff;--fgGlow:70,177,227}
+:is(.hangar,.hangarLine)[data-team=black_comet]{--fg:#ffc585;--fgGlow:240,126,45}
+:is(.hangar,.hangarLine)[data-team=astra]{--fg:#a5f4c8;--fgGlow:74,191,139}
+:is(.hangar,.hangarLine)[data-team=monarch]{--fg:#dbceff;--fgGlow:158,143,230}
+#main .hangarLine{display:flex;align-items:center;gap:clamp(5px,1vw,14px)}
+#main .hangarLine .formationFacts{margin:0 auto 0 0;white-space:nowrap}
+#main .hangarLine .formationFacts[open]{white-space:normal;order:3;width:100%}
+#main .hangarLine:has(details[open]){flex-wrap:wrap;justify-content:flex-end}
+#main .hangarLine>button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:30px;
+  color:var(--fg);border:1px solid rgba(var(--fgGlow),.48);border-radius:3px;background:linear-gradient(105deg,rgba(var(--fgGlow),.16),rgba(var(--fgGlow),.04));box-shadow:none;
+  font-size:clamp(12px,1.5vw,15px);font-weight:700;padding:2px 9px;white-space:nowrap}
+#main .hangarLine>button img{width:23px;height:23px;object-fit:contain}
+#main .hangarLine b{max-width:8em;text-overflow:ellipsis;overflow:hidden;color:var(--snow)}
+#main .hangarLine>button em{font-style:normal}
+#main .hangarLine>button span{color:#c0cfd1;font-size:.94em;border-left:1px solid #c0cfd144;padding-left:6px}
+.formationRow button{min-width:0}
+.formationRow button strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#factionReadout{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.hangar::backdrop{background:#020912d9}
+dialog.hangar{
+  --fgGap:clamp(5px,1.2vh,12px);
+  --fgLine:#abc5ce38;
+  position:fixed;inset:0;margin:auto;
+  width:min(1080px,calc(100vw - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right))));
+  height:min(700px,calc(100vh - max(6px,env(safe-area-inset-top)) - max(6px,env(safe-area-inset-bottom))));
+  max-width:none;max-height:none;padding:var(--fgGap) clamp(9px,1.6vw,23px);
+  box-sizing:border-box;overflow:hidden;
+  background:linear-gradient(120deg,#0b1e2d99,#080e16b8),radial-gradient(ellipse at 5% 13%,rgba(var(--fgGlow),.36),transparent 53%),#081520;
+  box-shadow:0 22px 86px #000c,inset 0 1px 0 rgba(var(--fgGlow),.3);
+  color:#c3d4da;border:1px solid rgba(var(--fgGlow),.5);border-radius:8px;
+  font:500 clamp(12px,1.55vw,16px)/1.38 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere
+}
+dialog.hangar[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:var(--fgGap)}
+.hangar *{min-width:0;box-sizing:border-box}
+.hangar :is(h2,h3,h4,b,strong){color:#f1f6fa;font-weight:750;line-height:1.25}
+.hangar :is(h2,h3,h4,p){margin:0}
+.hangar p{padding:3px 0}
+.hangar small{font-size:.9em;color:#a7bdc8;font-weight:550;line-height:1.25}
+.hangar em{font-style:normal}
+.hangar :is(button,input,select){
+  min-height:clamp(30px,7vh,39px);padding:4px .72em;border:1px solid #52748590;color:#dcecf0;font:650 1em/1.2 system-ui,sans-serif;
+  background:#18303e;border-radius:4px;box-shadow:none;white-space:nowrap;letter-spacing:0
+}
+.hangar input,.hangar select{background-color:#071722;color:#e7f5ff;font-size:max(1em,16px)}
+.hangar button:disabled{opacity:.46}
+.hangar button[aria-pressed=true],.hangar button:enabled:active{border-color:var(--fg);color:var(--fg);background:rgba(var(--fgGlow),.17)}
+.hangar :focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+.hangar[aria-busy=true]{pointer-events:none}
+.hangar :is(header,footer,nav,h3,.fgControls){display:flex;align-items:center;gap:var(--fgGap)}
+.hangar header{justify-content:space-between}
+.hangar h2{font-size:1.24em}
+.hangar h2 em,.hangar strong,.hangar p b,.hangar .gain{color:var(--fg)}
+.hangar .loss{color:#ffad9c}
+.hangar h3{font-size:1.06em;margin-bottom:.42em}
+.hangar h3 small{margin-left:auto}
+.hangar h4{font-size:1em}
+.hangar nav button{color:#b7cdd4;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:4px clamp(7px,1.6vw,22px)}
+.hangar nav button[aria-pressed=true]{background:linear-gradient(transparent,rgba(var(--fgGlow),.13))}
+.hangar [data-close]{font:500 22px/1 system-ui;padding:0;width:36px;background:transparent}
+.hangar .fgLineup{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--fgGap)}
+.hangar .fgLineup button{
+  padding:5px;display:grid;gap:3px;justify-items:center;align-content:center;position:relative;isolation:isolate;
+  background:linear-gradient(125deg,rgba(var(--fgGlow),.12),transparent 60%),radial-gradient(ellipse at 50% 42%,rgba(var(--fgGlow),.22),transparent 72%),#101b26;
+  border:1px solid rgba(var(--fgGlow),.36);border-radius:5px;white-space:normal
+}
+.hangar .fgLineup button:first-child{border-top-color:#f9ca70}
+.hangar .fgLineup button:first-child small{color:#ffda88}
+.hangar .fgLineup button[aria-pressed=true]{border-color:var(--fg);box-shadow:inset 0 -3px var(--fg)}
+.hangar .fgLineup button::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(120deg,transparent 0 9px,#cdeaff06 9px 10px);z-index:-1}
+.hangar .fgLineup .tokenFront{display:block;width:clamp(44px,12vh,100px);height:clamp(44px,12vh,100px);object-fit:contain;filter:drop-shadow(0 5px 4px #000a)}
+.hangar .fgLineup span:not(.tokenFront),.hangar .fgOptions span{display:grid;gap:2px}
+.hangar .fgLineup em{color:var(--fg);font-size:.9em;line-height:1.2}
+.hangar .fgLocked img,.hangar img.fgLocked{filter:grayscale(.92);opacity:.76}
+.hangar .fgContent,.hangar .fgOptions,.hangar .fgCompare{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#58798a transparent}
+.hangar .fgContent{border-block:1px solid var(--fgLine)}
+.hangar .fgContent>section{padding-block:var(--fgGap)}
+.hangar :is(.fgStudy,.fgShare,.fgSwap){display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2.25vw,26px)}
+.hangar .fgStudy article{border-left:2px solid rgba(var(--fgGlow),.65);padding:5px 10px;background:#bfdeef09;margin-bottom:6px}
+.hangar .fgStudy article h4 small{display:inline-block;margin-left:.45em;font-weight:550}
+.hangar .fgStudy article>b{display:block;font-size:.94em;color:var(--fg);margin:2px 0}
+.hangar .fgStudy p+h3{margin-top:8px}
+.hangar .fgStudy .fgLead{padding:6px 0;border-top:1px solid var(--fgLine);margin-top:5px}
+.hangar .fgThemes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.hangar .fgStudy article.fgTheme{display:grid;align-content:start;gap:4px;border:0;text-align:center;padding:5px}
+.hangar .fgTheme>div{display:flex;justify-content:center}
+.hangar .fgTheme img{width:20%;max-width:48px;aspect-ratio:1;object-fit:contain}
+.hangar .fgTheme button{padding:3px;white-space:normal;font-size:.92em}
+.hangar .fgPairs{display:grid;grid-template-columns:1fr 1fr;gap:2px var(--fgGap)}
+.hangar .fgPairs>button{display:grid;grid-template-columns:1fr auto 3.4em;align-items:center;gap:5px;text-align:left;white-space:normal;border-color:transparent;min-height:0;padding:.4em;background:#c0deef0a}
+.hangar .fgPairs small{text-align:right}
+.hangar .fgPairs [data-ready]{background:rgba(var(--fgGlow),.16)}
+.hangar .fgPairs [data-ready] :is(b,small){color:var(--fg)}
+.hangar .fgSwap{height:100%;grid-template-columns:1fr 1.3fr}
+.hangar .fgSwap>div:first-child{display:grid;grid-template-rows:auto 1fr;gap:var(--fgGap);min-height:0}
+.hangar .fgSwap select{font-size:1em}
+.hangar .fgOptions{display:grid;grid-auto-rows:max-content;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
+.hangar .fgOptions button{display:flex;min-height:clamp(42px,6vw,57px);gap:3px;align-items:center;text-align:left;white-space:normal;padding:4px}
+.hangar .fgOptions img{height:clamp(34px,5vw,46px);width:clamp(34px,5vw,46px);flex:none;object-fit:contain}
+.hangar .fgOptions small{font-size:.85em}
+.hangar .fgControls :is(input,select){flex:1}
+.hangar .fgControls button{padding-inline:.65em}
+.hangar .fgStats{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.hangar .fgStats div{display:grid;gap:2px;justify-items:center;padding:4px 0;background:#ccdfff0a;font-variant-numeric:tabular-nums}
+.hangar .fgStats span{font-size:.88em}
+.hangar .fgShare>div{display:grid;align-content:start;gap:var(--fgGap)}
+.hangar .fgShare label{display:grid;grid-template-columns:4.7em 1fr;align-items:center}
+.hangar footer span{margin-right:auto;font-weight:650;color:#e1eff5}
+.hangar [data-apply]:enabled,.hangar [data-save]{background:var(--fg);color:#0c1c24}
+@media(max-height:510px){
+  #main .hangarLine>button{min-height:26px;padding-block:1px}
+  #main .hangarLine>button img{width:19px;height:19px}
+  .hangar .fgLineup button{display:flex;align-items:center;text-align:left;gap:4px;min-height:clamp(54px,16vh,80px)}
+  .hangar .fgLineup .tokenFront{display:block;width:clamp(40px,6vw,69px);height:clamp(40px,6vw,69px);flex:none}
+  .hangar .fgLineup small,.hangar .fgLineup em{font-size:.82em}
+  .hangar .fgLineup b{font-size:.93em}
+}
+@media(max-width:760px){
+  #main .hangarLine b{max-width:5.2em}
+  #main .hangarLine>button{gap:4px;padding-inline:6px}
+  .hangar .fgOptions{grid-template-columns:1fr}
+  .hangar .fgSwap{grid-template-columns:.78fr 1.22fr}
+  .hangar .fgLineup button{display:grid;text-align:center;padding:3px 1px;gap:2px}
+  .hangar .fgLineup .tokenFront{display:block;width:33px;height:33px}
+  .hangar .fgLineup span:not(.tokenFront){gap:0}
+  .hangar .fgLineup em{display:none}
+  .hangar .fgPairs>button{font-size:.92em;padding:.3em}
+  .hangar .fgShare>div{gap:4px}
+  .hangar .fgShare :is(input,select){min-height:29px;padding:2px 6px}
+}
+@media(max-width:610px){
+  #main .hangarLine>button span{display:none}
+  .hangar .fgControls button{padding-inline:.4em}
+  .hangar nav button{padding-inline:.56em}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) .hangar.arriving .fgLineup .tokenFront{animation:hangarShow .22s ease-out both}
+  html:not(.reduceFx) .hangar.arriving .fgLineup button:nth-child(2) .tokenFront{animation-delay:25ms}
+  html:not(.reduceFx) .hangar.arriving .fgLineup button:nth-child(3) .tokenFront{animation-delay:50ms}
+  html:not(.reduceFx) .hangar.arriving .fgLineup button:nth-child(4) .tokenFront{animation-delay:75ms}
+  html:not(.reduceFx) .hangar.arriving .fgLineup button:nth-child(5) .tokenFront{animation-delay:100ms}
+  @keyframes hangarShow{from{opacity:.35;transform:translateY(-4px) scale(.9)}}
+}
+
+
+.hangar .fgTags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.hangar .fgTags button{color:var(--fg);font-size:.92em;background:rgba(var(--fgGlow),.1);padding:2px .54em;min-height:26px}
+.hangar .fgPairs button[aria-pressed=true]{border-color:var(--fg)}
+html.portrait-locked .hangar,html.portrait-locked .hangar::backdrop{visibility:hidden}
+@media(max-height:345px) and (orientation:landscape){
+  .hangar .fgPairs>button{padding:3px;font-size:11px}
+  .hangar .fgContent:has(.fgPairs){display:grid;align-items:start}
+  .hangar .fgContent>section:has(.fgPairs){padding-block:3px}
+  .hangar .fgLineup button{min-height:48px}
+}

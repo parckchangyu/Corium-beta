@@ -1,0 +1,32 @@
+import {readFile} from 'node:fs/promises';
+
+const source=file=>readFile(new URL(file,import.meta.url),'utf8');
+
+export async function installHangar(patch,one){
+  const [rules,ui,style]=await Promise.all(['rules.js','hangar.js','hangar.css'].map(source));
+  await patch('territos/v17/rewards.js',s=>one(s,'    const seats=(ids,f)=>{',`    // Optional identity for owned squads only. The token is cosmetic.
+    for(const f of factions)for(const n of [1,2,3]){
+      const k=f+'|'+n, row=old.hangar?.[k];
+      if(!row)continue;
+      const name=typeof row.name==='string'&&/^[가-힣A-Za-z0-9 _-]{1,10}$/.test(row.name)?row.name.trim():'';
+      const token=data.owned[f].includes(row.token)?row.token:null;
+      if(name||token)(b.hangar??={})[k]={name,token};
+    }
+    const seats=(ids,f)=>{`));
+  await patch('territos/v17/shell.js',s=>{
+    s=one(s,'const formationPicker =',rules+'\n'+ui+'\nconst formationPicker =');
+    s=one(s,'${Expedition.formationSummary()}', '${Hangar.line(Expedition.formationSummary())}');
+    s=one(s,"$('autoFill').onclick=previewSquad;","$('autoFill').onclick=previewSquad;\n  Hangar.bind();");
+    s=one(s,"'교체할 대원을 내린 후 '+u.name+'의 ＋를 누르세요'","u.name+'의 ⇄를 눌러 교체하세요'");
+    s=one(s,'const current = faction === prefFaction && slot === activePreset;',
+      'const current = faction === prefFaction && slot === activePreset;\n      const label=Hangar.label(faction,slot);');
+    s=one(s,'${squadNames[slot-1]} 스쿼드,','${label} 스쿼드,');
+    s=one(s,'<strong>${squadNames[slot-1]}</strong>','<strong title="${label}">${label}</strong>');
+    s=one(s,'${squadNames[activePreset-1]} 스쿼드','${Hangar.label()} 스쿼드');
+    s=one(s,"+squadNames[activePreset-1]+' 스쿼드 · '","+Hangar.label()+' 스쿼드 · '");
+    s=one(s,'${squadNames[n-1]} 스쿼드" title="${squadNames[n-1]}"','${Hangar.label(prefFaction,n)} 스쿼드" title="${Hangar.label(prefFaction,n)}"');
+    s=one(s,"$('factionPortraits').innerHTML=deck.slice(0,3).map(id=>","$('factionPortraits').innerHTML=Hangar.portraits().map(id=>");
+    return s;
+  });
+  await patch('beta-portal.css',s=>s+'\n'+style);
+}
