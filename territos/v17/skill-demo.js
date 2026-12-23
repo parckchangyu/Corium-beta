@@ -374,6 +374,7 @@ function drawCaptainDemo(g,e,project,badge){
         t==='splash'?'주변 피해 ':'추가 피해 +';
       return spec.name+' · '+label+number(value);
     }
+    if(t==='oath'&&metric?.casts)return metric.ripostes?'반격 · 피해 '+number(metric.damage):'계승 · 보호막 ×1.5';
     if(t==='flash'&&metric?.casts){
       if(SeasonActives.current(enemy,'flash'))notes.push('실명 · 타격 차단 '+(metric.deniedShots||0)+'회');
       else if(metric.deniedShots)notes.push('타격 '+metric.deniedShots+'회 차단 · 실명 종료');
@@ -386,22 +387,22 @@ function drawCaptainDemo(g,e,project,badge){
     if(t==='standard'&&metric?.casts)notes.push('왕실 표식 설치');
     if(metric?.casts){
       if(t==='crossfire')notes.push(ally.name+' 조준 · 표식 연계');
-      if(t==='rescue'&&ally.y===4&&!ally.activeEffects.bind)notes.push('속박 해제 · 1칸 구조 · 보호막 부여');
-      if(t==='heist'&&actor.x===1)notes.push('화물 탈취 · 1칸 후퇴');
+      if(t==='rescue'&&ally.y===4&&!ally.activeEffects.bind)return metric.absorbed?'보호막 흡수 '+number(metric.absorbed):'속박 해제 · 1칸 구조 · 보호막';
+      if(t==='heist'&&actor.x===1)return '코리움 +'+number(state.plundered[0])+' · 1칸 후퇴';
       if(t==='strip')notes.push('보호막 탈취 '+number(actor.activeEffects?.shield?.strength||0));
-      if(t==='bloom'&&!ally.activeEffects.bind&&!ally.activeEffects.mark)notes.push('속박 · 표식 해제');
-      if(t==='sap')notes.push('총 회복 '+number(metric.healing));
+      if(t==='bloom'&&!ally.activeEffects.bind&&!ally.activeEffects.mark)return '속박·표식 해제 · 회복 '+number(metric.healing);
+      if(t==='sap')return '총 회복 '+number(metric.healing);
       if(t==='relay')notes.push(ally.name+' 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'));
       if(t==='cleave'&&state.royalMarks.some(m=>m.round===state.round+1))notes.push('다음 라운드 기동 기록');
     }
     if(t==='snare'&&metric?.casts)notes.push(SeasonActives.current(enemy,'bind')?'가시 덫 발동 · 속박 3초':'가시 덫 설치');
-    if(t==='backstep'&&metric?.casts)notes.push(Succession.speed(ally)?'출발 칸 계승':'출발 칸에 기동 기록');
+    if(t==='backstep'&&metric?.casts)return Succession.speed(ally)?'계승 · 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'):'출발 칸 각인 · 피해 '+number(metric.damage);
     const knight=t==='standard'||t==='backstep'?ally:actor;
     if(Succession.speed(knight))notes.push(knight.name+' 속도 '+knight.spd+' → '+FieldAbilities.stat(knight,'spd'));
     if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
     if(metric?.prevented)notes.push('피해 감소 '+number(metric.prevented));
     if(t==='evade'&&metric?.moves)notes.push(FieldAbilities.status(actor,spec.id).remaining+'라운드 대기',basicAttackInRange(enemy,actor,FieldAbilities.stat(enemy,'rng'))?'적 사거리 안':'적 사거리 밖');
-    if(metric?.moves)notes.push('위치 이동 '+metric.moves+'기');
+    if(metric?.moves&&!['evade','backstep'].includes(t))notes.push(t==='swap'?'위치 교환':'이동 '+metric.moves+'기');
     if(state.plundered[0])notes.push('코리움 +'+number(state.plundered[0]));
     for(const u of all()){
       const diff=hp(u)-u.initialHP;if(Math.abs(diff)>.01)notes.push(describe(u)+' HP '+(diff>0?'+':'')+number(diff));

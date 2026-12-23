@@ -551,7 +551,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('strike-art.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('skill-objects.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('battle-life.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('field-weather.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('field-light.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('strike-art.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('skill-objects.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('battle-life.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('field-weather.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('field-light.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -559,7 +559,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -573,7 +573,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('region-scenery.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href),import(new URL('coast-relief.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('region-scenery.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href),import(new URL('coast-relief.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -671,6 +671,33 @@ globalThis.CoriumThree=(()=>{
   function unprojectDelta(e,dx,dy){
     const a=(e.rotation||0)*Math.PI/2,c=Math.cos(a),s=Math.sin(a),vx=dx/(42*e.scale),vy=dy/(23*e.scale);
     return {x:((c+s)*vx+(c-s)*vy)/2,y:((s-c)*vx+(c+s)*vy)/2};
+  }
+
+function skillTravel(age){
+  const u=clamp(age/.28),r=.09;
+  return u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)**2/(2*r*(1-r)):(u-r*.5)/(1-r);
+}
+function skillBank(id,v){
+  return (id==='SA02'?.456:id==='FB03'?.173:.078)*Math.sin(Math.PI*v);
+}
+  // Swap partners pass on opposite shoulders instead of clipping through
+  // one another at mid-stride. Sample ground height again on a hillside.
+  // A later order, a displaced caster or a reused deployment cannot inherit
+  // a turn. Leave the authoritative position and normal stride untouched.
+  function skillFoot(e,battle,u,p,q,time){
+    if(!p.moving||e.reduced||u.stepDuration!==.28||u.locomotion||u.deployment==null)return;
+    const age=time-u.stepAt;
+    if(!(age>0&&age<.28))return;
+    const c=battle.skillCues?.findLast(c=>c.phase==='release'&&c.side===u.side&&c.at===u.stepAt&&
+      (c.id==='SA02'&&(c.caster===u.deployment||c.displaced===u.deployment)||
+        (c.id==='FB03'||c.id==='FM05')&&c.caster===u.deployment));
+    if(!c)return;
+    const to=c.id==='FB03'?c.landing:c.caster===u.deployment?c:c.src;
+    if(!to||to.x!==u.x||to.y!==u.y)return;
+    const dx=u.x-u.sx,dz=u.y-u.sy,len=Math.hypot(dx,dz);
+    if(!(len>.08))return;
+    const v=p.travel??skillTravel(age),side=skillBank(c.id,v)/len;
+    q.copy(pos(e,p.x-dz*side,p.y+dx*side));
   }
   function worldFoot(e,p,lane=null){
     if(lane==null)return pos(e,p.x,p.y);
@@ -901,6 +928,43 @@ globalThis.CoriumThree=(()=>{
     }
     i.nativeTriangles=raw.triangles;
   }
+
+  function theatreTile(quad,x,y){
+    const X=x-3.5,Z=y-3.5,seed=x*73+y*19;
+    const noise=(a,b)=>Math.sin(a*127.1+b*311.7+seed);
+    const focus=1.12-.052*((x-3)**2+(y-5)**2);
+    const stone=new T.Color(0x3a505b).multiplyScalar(focus+.046*Math.sin(seed));
+    const rim=new T.Color(0x937951),sand=new T.Color(0xd9bb79);
+    const along=(d,u,v,h=0)=>[X+d[0]*v-d[1]*u,h,Z+d[1]*v+d[0]*u];
+    const n=10,edge=.461;
+    // Sparse mineral flecks and broad shifts in tone, clear under telegraphs.
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+      const l=edge*(2*i/n-1),r=edge*(2*(i+1)/n-1);
+      const a=edge*(2*j/n-1),b=edge*(2*(j+1)/n-1);
+      const grain=.048*noise(i,j)+.041*noise(i>>1,j>>1);
+      const tone=stone.clone().multiplyScalar(1+grain-.07*(l+a));
+      quad([[X+l,0,Z+a],[X+r,0,Z+a],[X+r,0,Z+b],[X+l,0,Z+b]],tone);
+    }
+    for(const d of [[1,0],[0,1],[-1,0],[0,-1]]){
+      const border=Math.abs(x-3+d[0])>2||Math.abs(y-5+d[1])>2;
+      const strip=(l,r,v,w,h,k,color)=>quad([along(d,l,v,h),along(d,l,w,k),along(d,r,w,k),along(d,r,v,h)],color);
+      // Small cut edge, continuous under the grid at every viewing angle.
+      quad([along(d,-edge,edge),along(d,-.5,.5,-.023),along(d,.5,.5,-.023),along(d,edge,edge)],
+        border?rim:stone.clone().multiplyScalar(d[0]+d[1]>0?.55:1.28));
+      if(!border)continue;
+      for(let j=0;j<8;j++){
+        const l=j/8-.5,r=(j+1)/8-.5;
+        const foot=-.183-.018*noise(j,d[0]);
+        strip(l,r,.5,.5,-.023,-.078,stone.clone().multiplyScalar(.56+.13*noise(j,1)));
+        strip(l,r,.5,.5,-.078,-.102,j===0||j===7?rim:stone.clone().multiplyScalar(.94));
+        strip(l,r,.5,.5,-.102,foot,stone.clone().multiplyScalar(.33+.11*noise(j,2)));
+      }
+      for(const side of [-1,1]){
+        const m=.382*side;
+        strip(m-.066,m+.066,.425,.452,.002,.002,sand);
+      }
+    }
+  }
   function makeSurface(i,e,style){
     const board=new T.Group();i.ground.add(board);
     const start=e.preview?{x:1,y:3,n:5}:{x:0,y:0,n:8};
@@ -909,6 +973,7 @@ globalThis.CoriumThree=(()=>{
     const c=new T.Color(style.soil),tmp=new T.Color();
     function quad(p,color){for(const xyz of p){a.push(...xyz);tmp.copy(color);colors.push(tmp.r,tmp.g,tmp.b)}indices.push(v,v+2,v+1,v,v+3,v+2);v+=4}
     for(let y=start.y;y<start.y+start.n;y++)for(let x=start.x;x<start.x+start.n;x++){
+      if(e.preview){theatreTile(quad,x,y);continue}
       const z=tile(x,y),X=x-3.5,Z=y-3.5;
       const tint=c.clone().multiplyScalar(.86+.19*((Math.sin(x*73+y*19+e.stage*3)+1)/2));
       quad([[X-.5,z,Z-.5],[X+.5,z,Z-.5],[X+.5,z,Z+.5],[X-.5,z,Z+.5]],tint);
@@ -948,7 +1013,7 @@ globalThis.CoriumThree=(()=>{
       for(const [a,b] of edges)for(let j=0;j<4;j++)for(const t of [j/4,(j+1)/4]){const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t;p.push(u-3.5,gridHeight(u,v,x,y)+.025,v-3.5)}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x263b33,transparent:true,opacity:e.preview?.56:.16,depthWrite:false}));line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.reliefGridLine=line;
+    const line=new T.LineSegments(g,new T.LineBasicMaterial({color:0x263b33,transparent:true,opacity:e.preview?.23:.16,depthWrite:false}));line.userData.ownGeometry=line.userData.ownMaterial=true;i.ground.add(line);i.reliefGridLine=line;
   }
   function clearGroup(group){for(const o of [...group.children])freeObject(o)}
   function terrain(i,e){
@@ -1571,6 +1636,7 @@ globalThis.CoriumThree=(()=>{
         i.actorsByUnit.set(u,row);i.actors.add(row.g);
       }
       const exit=terminal.get(u),p=exit?u:showcase?u:positions?.get(u)??CombatArt.position(u,time),lane=troop?(u.lane??u.variant):null,q=worldFoot(e,p,lane);
+      if(!troop&&!exit&&!showcase)skillFoot(e,current,u,p,q,time);
       const pass=troop&&!exit&&traffic?.get(u);
       if(pass){
         q.x+=pass.x;q.z+=pass.y;

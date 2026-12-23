@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-import {finishField} from './field-finish.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-export {returnPath} from './field-finish.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-import {drawImpacts} from './impact-art.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-import {fitting} from './armament.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-import {stageArrivals} from './deployment.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-export {flight} from './deployment.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
-import {sculpture,surface} from './skill-sculptures.js?rev=0ac979a88e12ff6f0f57dd09b3a39ed3782d06c9';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {finishField} from './field-finish.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+export {returnPath} from './field-finish.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {drawImpacts} from './impact-art.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {fitting} from './armament.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {stageArrivals} from './deployment.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+export {flight} from './deployment.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
+import {sculpture,surface} from './skill-sculptures.js?rev=8a9e7ec3e6c37c5e1641e2a3cdae28f25cbd750f';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
@@ -284,6 +284,14 @@ const active=(v,state,t)=>v.expiresRound!=null?state.round<v.expiresRound:v.unti
 
 // Zones and live statuses own persistent models. Cues are only one-shot
 // animation events and may have already aged out of the battle's short queue.
+
+function skillTravel(age){
+  const u=clamp(age/.28),r=.09;
+  return u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)**2/(2*r*(1-r)):(u-r*.5)/(1-r);
+}
+function skillBank(id,v){
+  return (id==='SA02'?.456:id==='FB03'?.173:.078)*Math.sin(Math.PI*v);
+}
 export function stageSkills(state,time,paint,actors,put,seen){
   const {point,reduced,particles,pulse,spark,ribbon}=paint;
   const motion=!reduced,detail=motion&&particles,clock=motion?time:0;
@@ -683,6 +691,25 @@ export function stageSkills(state,time,paint,actors,put,seen){
     }
     const p=floor(c),overlap=paint.crowding?.get(c)||0;
     if(c.phase==='impact'){
+      if(c.id==='SM01'&&c.riposte&&motion&&valid(c.src)&&age<.4){
+        const src=floor(c.src),yaw=Math.atan2(p.x-src.x,p.z-src.z);
+        const parry=1-smooth((age-.06)/.16),attack=clamp((age-.168)/.228);
+        if(parry>0){
+          const guard=radial(src,yaw,.34+.13*(1-parry),.42);
+          // The flash is a reflection on the shield. Its arc can outlive
+          // the shield itself if the blow consumed the last hit point.
+          shine('gilt',guard,.39,parry*.71);
+          if(detail)for(const d of sidePair)put(d>0?'wing':'wingLeft',guard,.88*parry,yaw,0,d*(.66-.51*parry));
+        }
+        if(attack>0&&attack<1){
+          const power=1-attack,at=lift(p,.39),glow=c.inherited?'ivoryFlash':'gilt';
+          shine(glow,at,.35,power*.71*(1-.52*overlap));
+          if(detail&&overlap<.48)around(c.inherited?5:3,(a,j)=>{
+            const chip=radial(p,a+yaw,.16+.25*ease(attack),.36+.21*sin(PI*attack)+.06*(j%2));
+            put('giltChip',chip,.089*power,a+attack*3,attack*6);
+          });
+        }
+      }
       if(c.id==='FU05'){
         const f=1-smooth(age/.29);
         shine('ivoryFlash',lift(p,.43),.58,f*.73*(1-.5*overlap));
@@ -717,6 +744,30 @@ export function stageSkills(state,time,paint,actors,put,seen){
         shine(hue,arm,.174+.122*open,.79*(1-open));
       }
     }
+
+    // A short kick at the starting foot, a separate plant at the landing.
+    // The latter remains visible if the skill takes a new order immediately.
+    if(detail&&overlap<.55&&(c.id==='FM05'||c.id==='FB03'||c.id==='FU04'||c.id==='SA02')){
+      const swap=c.id==='SA02',tow=c.id==='FU04';
+      const from=tow?p:src,to=valid(c.landing)?floor(c.landing):p;
+      const aim=Math.atan2(to.x-from.x,to.z-from.z);
+      const kick=age/.18,plant=(age-.228)/.218;
+      if(kick<1&&!swap)for(const d of sidePair){
+        const dust=radial(from,aim+PI+d*.65,.1+.26*ease(kick),.045+.036*kick);
+        put('veil',dust,[.115+.075*kick,.075,.52*sin(PI*kick)]);
+      }
+      if(plant>0&&plant<1){
+        const gain=sin(PI*plant),tint=swap?'pollen':tow?'frost':c.id==='FM05'?'gilt':'sunburst';
+        for(const d of sidePair){
+          const at=radial(to,aim+d*1.12,.17+.25*ease(plant),.045);
+          put(tint,at,[.18,.082,gain*.68]);
+          if(swap){
+            const opposite=radial(src,aim+PI+d*1.12,.17+.25*ease(plant),.045);
+            put('gilt',opposite,[.18,.082,gain*.66]);
+          }else if(!paint.low)put('veil',at,[.141+.073*plant,.084,.45*gain]);
+        }
+      }
+    }
     switch(c.id){
     case 'FU04':{
       if(age>.43)break;
@@ -735,15 +786,13 @@ export function stageSkills(state,time,paint,actors,put,seen){
     }
     case 'FB03':{
       const landing=valid(c.landing)?floor(c.landing):src;
-      if(age<.35&&detail)for(const d of sidePair){
-        const h=age/.35;
-        put('veil',radial(src,yaw+d*1.74,h*.33,.066),[.23,.09,.5*sin(PI*h)]);
-      }
-      if(c.amount>0&&age<.53){
-        const reach=smooth(age/.51);
-        const chip=lift(p.clone().lerp(landing,reach),.29+.46*sin(PI*reach));
-        put('oreJaw',chip,1.48*sin(PI*reach),yaw+q*PI);
-        shine('gilt',chip,.29,sin(PI*reach)*.86);
+      if(motion&&c.amount>0&&age<.421){
+        const reach=age/.421;
+        const chip=lift(p.clone().lerp(landing,reach),.41+.29*sin(PI*reach));
+        put('oreJaw',chip,1.55*sin(PI*reach),yaw+q*PI);
+        shine('gilt',chip,.24,sin(PI*reach)*.72);
+      }else if(!c.amount&&age<.15){
+        shine('sunburst',grip(caster(c),false)||lift(src,.42),.31,.73*(1-age/.15));
       }
       break;
     }
@@ -751,11 +800,11 @@ export function stageSkills(state,time,paint,actors,put,seen){
       if(age<.54){
         const power=1-smooth((age-.28)/.26);
         put('resonance',lift(src,.048),[.46*power,power,.46*power],PI/4);
-        around(4,a=>put('glint',radial(src,a,.39*power,.06+.16*power),power*1.28,a));
-        shine('gilt',lift(src,.12),.42,power*.55);
-        for(const d of sidePair){
-          const flank=radial(src.clone().lerp(p,f),yaw+d*PI/2,.22,.14);
-          put(d>0?'wing':'wingLeft',flank,.81*power,yaw+PI,0,d*.29);
+        shine('gilt',lift(src,.12),.36,power*.38);
+        if(motion)for(const d of sidePair){
+          const v=skillTravel(age),wing=sin(PI*clamp(age/.382));
+          const flank=radial(src.clone().lerp(p,v),yaw+d*PI/2,.19-skillBank(c.id,v)*d,.14);
+          put(d>0?'wing':'wingLeft',flank,.93*wing,yaw+PI,0,d*(.62-.48*wing));
         }
       }
       break;
@@ -837,10 +886,15 @@ export function stageSkills(state,time,paint,actors,put,seen){
         if(v>0&&v<1)put('sprig',pos,s*1.25,yaw+PI+v*3,v*4);
       }break;
     case 'SA02':
-      if(t<1)for(const base of [src,p])around(6,a=>{
-        if(a===0)shine('pollen',lift(base,.41),.48,.79*sin(PI*t));
-        put('petal',radial(base,a+f*1.86,.259,.031),sin(PI*t)*.81,a+f*1.86,-.78);
-      });break;
+      if(detail&&t<1)for(const d of sidePair){
+        const base=d>0?p:src,angle=yaw+(d<0?PI:0);
+        const gain=sin(PI*t)*(1-.47*overlap);
+        around(3,a=>{
+          const turn=a+angle+1.36*f;
+          put('petal',radial(base,turn,.294,.02),.67*gain,turn,-.74+.33*f);
+        });
+        shine(d>0?'pollen':'gilt',lift(base,.14),.36,.56*gain);
+      }break;
     }
   }
 }

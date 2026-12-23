@@ -4,6 +4,14 @@ const TAU=Math.PI*2,clamp=t=>Math.min(1,Math.max(0,t));
 const castSpan={FU05:.20,FB05:.25,FA05:.15,FM05:.15,FU03:.22,FU04:.15,FB03:.20,FB04:.20,FA03:.18,FA04:.25,FM03:.18,FM04:.16,C01:.25,C02:.35,C03:.1,C04:.15,C05:.15,C06:.2,C07:.15,C08:.15,C09:0,FU01:.25,FU02:.15,FB01:.25,FB02:.2,FA01:.25,FA02:.25,SU01:.35,SU02:.30,SB01:.15,SB02:.25,SA01:.25,SA02:.20,FM01:.15,FM02:.1,SM01:.15,SM02:.25};
 const lifeSpan={FU05:.60,FB05:.42,FA05:.41,FM05:.64,FU03:.57,FU04:.84,FB03:.72,FB04:.55,FA03:.79,FA04:.88,FM03:.82,FM04:.56,C01:.43,C03:.38,C04:.41,C05:.66,C07:.69,C08:.58,C09:.34,FU01:.56,FU02:.71,SU01:1.1,SU02:.55,FB01:.48,FB02:.8,SB01:.51,SB02:.43,FA01:.86,FA02:.63,SA01:.60,SA02:.48,FM01:.61,FM02:.39,SM01:.72,SM02:1};
 const ink={U:0x6cdeff,B:0xff7739,A:0x68f9b0,M:0xffce64};
+
+function skillTravel(age){
+  const u=clamp(age/.28),r=.09;
+  return u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)**2/(2*r*(1-r)):(u-r*.5)/(1-r);
+}
+function skillBank(id,v){
+  return (id==='SA02'?.456:id==='FB03'?.173:.078)*Math.sin(Math.PI*v);
+}
 export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,ribbon,physical=false,crowding}){
  if(age<0||!Number.isFinite(age)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
  if((c.effect==='trap'||c.id==='SB02'||c.effect==='snare'||c.id==='FA05')&&c.side&&c.phase!=='impact')return;
@@ -23,7 +31,7 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  const end=c.arrival?point(c.arrival.x,c.arrival.y,.085):b,middle=off(b,0,.34);
  // The 3D view supplies the physical prop, telegraph and impact. Keep only
  // complementary trails. The stand-alone line painter still supports replays.
- if(physical&&!cast){
+ if(physical&&!cast&&!(key==='SM01'&&impact&&c.riposte)){
    if(key==='SM02'&&impact)return;
    if(key==='SU01'&&impact){
      if(!reduced&&particles&&t<.43)line(b,off(b,0,1.86*(1-t)),.037*(1-t),white,.91);
@@ -37,8 +45,12 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  }
  if(reduced){
    if(cast)return;
-   if(key==='FM05')ring(off(a,0,-.375),r,gold,.65);
-   else if(key==='FU04')ring(c.landing?point(c.landing.x,c.landing.y,.085):end,.34,accent,.65);
+   if(key==='SM01'&&impact&&c.riposte){
+     ring(off(a,0,-.38),.31,gold,.79);ring(b,.27,c.inherited?white:gold,.78);
+   }
+   else if(key==='FM05')ring(off(a,0,-.375),r,gold,.65);
+   else if(key==='FU04'||key==='FB03')ring(c.landing?point(c.landing.x,c.landing.y,.085):end,.34,accent,.65);
+   else if(key==='SA02'){ring(end,.34,gold,.63);ring(b,.34,mint,.63)}
    else ring(b,r*.65,color,.65);
    return;
  }
@@ -47,6 +59,33 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  const path=(fn,width,col=accent,v=1)=>{if(particles&&ribbon)ribbon(fn,width*air,col,alpha*v*air)};
  const arc=(p,radius,h,ang,span,w,col=accent)=>path(f=>spoke(p,radius,h,ang+span*f),w,col);
  const signs=[-1,1];
+ // The return stroke is its own event. It starts at the blocked ally even
+ // when the original knight has already moved or left the board.
+ if(key==='SM01'&&impact&&c.riposte){
+   if(age>=.45)return;
+   const glow=c.inherited?white:gold;
+   const v=clamp((age-.046)/.143),fade=1-clamp((age-.18)/.19);
+   const from=a.clone().lerp(middle,Math.min(.36,.32/Math.max(.01,Math.hypot(a.x-b.x,a.z-b.z))));
+   const edge=from.clone().lerp(middle,v),tip=rel(edge,.08,0,.035);
+   if(age<.25){
+     const latch=1-age/.25;
+     line(rel(from,0,-.18,.13),rel(from,0,.18,.13),.031,gold,latch);
+     for(const s of signs)line(rel(from,0,s*.18,.13),off(from,0,-.18),.038,glow,latch);
+   }
+   if(v>0&&fade>0){
+     const h=from.clone().lerp(middle,clamp(v-.63+.63*(1-fade)));
+     line(h,tip,.067,gold,.94*fade);line(off(h,0,.029),off(tip,0,.029),.025,white,fade);
+     for(const s of signs)line(rel(edge,-.14,s*.084,0),tip,.037,glow,fade);
+   }
+   const f=clamp((age-.168)/.281);
+   if(f>0){
+     const cut=1-(1-f)**3;
+     line(rel(middle,0,.31-.63*cut,.33-.68*cut),rel(middle,0,.31-.63*f,.33-.68*f),.071,white,1-f);
+     for(const s of signs)line(rel(middle,0,s*.12,.08),rel(middle,0,s*.46*cut,.23*cut),.032,gold,1-f);
+     ring(b,.16+.24*cut,gold,.65*(1-f));
+   }
+   return;
+ }
  function rays(p,count,length,col,h=0,angle0=0){
    for(let j=0;j<count;j++){
      const k=angle0+j*TAU/count;
@@ -56,6 +95,11 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  if(cast){
    // Tighten at the feet first. No target damage or blast during the tell.
    const at=off(a,0,-.38),d=.38-.18*t;
+   if(key==='SA02'||key==='SM01'){
+     const col=key==='SA02'?mint:gold;
+     line(off(at,0,.12),off(at,0,.31).lerp(middle,t),.018,col,.83);
+     ring(b,.38-.115*t,col,.81);
+   }
    if(house==='U'){
      for(const sign of signs)line(rel(at,sign*d,-d,.04),rel(at,sign*d,d,.04),.018,accent);
    }else if(house==='B'){
@@ -167,21 +211,31 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  }
  case 'FB03':{
    const dest=c.landing?point(c.landing.x,c.landing.y,.46):a;
-   for(const sign of signs){
-     const from=rel(a,0,sign*.18,-.24),to=rel(dest,0,sign*.12,-.14);
-     line(from.clone().lerp(to,t),from.clone().lerp(to,q),.033,red);
+   const yaw=Math.atan2(dest.z-a.z,dest.x-a.x);
+   const wake=(v,d)=>spoke(a.clone().lerp(dest,v),skillBank(key,v)+d*.124,-.313,yaw+TAU/4);
+   const v=skillTravel(age),tail=skillTravel(age-.123);
+   if(v>tail)for(const d of signs){
+     const curve=f=>wake(tail+f*(v-tail),d);
+     line(curve(.46),curve(1),.03,d>0?red:gold);
+     path(curve,.053,red,.74);
    }
    if(c.amount>0){
-     for(let j=0;j<4;j++){
-       const k=clamp(t*1.55-j*.115),p=middle.clone().lerp(dest,k);
-       p.y+=Math.sin(k*Math.PI)*(.25+j*.08);
-       line(off(p,-.05,.05),off(p,.05,-.05),.048,j%2?0xeebbff:gold);dot(p,.055,white);
+     // A loot trail curves back to the raider. A shot travels outwards.
+     for(let j=0;j<3;j++){
+       const k=clamp((age-.048*j)/.421);
+       if(k<=0||k>=1)continue;
+       const gem=f=>off(middle.clone().lerp(dest,f),0,Math.sin(f*Math.PI)*(.29+j*.072));
+       const p=gem(k);
+       line(gem(Math.max(0,k-.14)),p,.03,j===1?0xeebbff:gold);
+       dot(p,.063,white);
      }
    }else{
-     path(f=>rel(middle,.12*Math.sin(Math.PI*f),.36-.72*f,.29-.55*f),.09*(1-t),gold);
-     rays(middle,5,.38,red,.11*wave);
+     const f=clamp(age/.105),hit=clamp((age-.072)/.214);
+     if(f>0&&hit<1)line(a.clone().lerp(middle,clamp(f-.56+.56*hit)),a.clone().lerp(middle,f),.046,gold,1-hit);
+     if(hit>0&&hit<1)for(const d of signs)line(middle,rel(middle,.18,d*.31*hit,.19*hit),.032,red,1-hit);
    }
-   ring(b,.43*(1-t),red);break;
+   if(age<.21)ring(b,.34*(1-age/.21),red);
+   break;
  }
  case 'FB05':{
    if(!impact){
@@ -214,16 +268,26 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
  }
  case 'FM05':{
    const origin=off(a,0,-.375);
-   const v=clamp(age/.28);
-   for(const sign of signs){
-     const trail=f=>rel(origin.clone().lerp(b,v*(t+(1-t)*f)),0,sign*(.16+.09*(1-f)),.18+.11*f);
-     path(trail,.068,sign>0?gold:white);
-     line(trail(0),trail(1),.019,gold);
+   const v=skillTravel(age),tail=skillTravel(age-.145);
+   if(v>tail)for(const sign of signs){
+     const trail=f=>{
+       const u=tail+(v-tail)*f;
+       return rel(origin.clone().lerp(b,u),0,skillBank(key,u)+sign*(.14+.14*(1-f)),.09+.155*f);
+     };
+     path(trail,.061,sign>0?gold:white);
+     line(trail(.31),trail(1),.023,gold);
    }
-   for(let j=0;j<4;j++){
+   // The crown is planted on the vacated cell. The hit fans out here.
+   const burst=clamp(age/.33);
+   if(burst<1)for(let j=0;j<4;j++){
      const ang=TAU*j/4;
-     line(spoke(origin,.43,.06,ang),spoke(origin,.43,.06,ang+TAU/4),.035,white);
-     arc(origin,r*q,.15*wave,ang+.11,1.25,.049,gold);
+     arc(origin,r*(1-(1-burst)**3),.145*Math.sin(burst*Math.PI),ang+.11,1.25,.051*(1-burst),gold);
+   }
+   const h=Math.sin(Math.PI*clamp((age-.05)/.53));
+   if(h>0)for(const d of signs){
+     const tip=off(origin,d*.242,.284*h),dip=off(origin,d*.116,.148*h),heel=off(origin,d*.172,.057);
+     line(off(origin,0,.33*h),dip,.04,white,h);line(dip,tip,.039,gold,h);
+     line(tip,heel,.034,gold,h);line(heel,off(origin,0,.057),.042,gold,h);
    }
    break;
  }
@@ -343,11 +407,25 @@ export function drawSkill(c,age,{point,color,reduced,particles,pulse,beam,spark,
    }
    path(f=>rel(middle.clone().lerp(a,f),0,.11*Math.sin(TAU*f+t*6),.24*Math.sin(f*Math.PI)),.068);
    ring(a,.23*q,mint,1,true);break;
- case 'SA02':
+ case 'SA02':{
+   const head=skillTravel(age),tail=skillTravel(age-.133);
    for(const s of signs){
-     const step=z=>rel(a.clone().lerp(middle,z),0,s*.22*Math.sin(Math.PI*z),s*.23*Math.sin(TAU*z));
-     path(step,.066,s>0?mint:gold);dot(step(s>0?t:1-t),.083);
-   }break;
+     const col=s>0?mint:gold,from=s>0?a:middle,to=s>0?middle:a;
+     const step=v=>rel(from.clone().lerp(to,v),0,s*skillBank(key,v),-.31+.125*Math.sin(Math.PI*v));
+     if(head>tail){
+       const curve=f=>step(tail+f*(head-tail));
+       path(curve,.071,col);
+       line(curve(.48),curve(1),.029,col,.83);
+       dot(curve(.91),.069,white);
+     }
+     const settle=clamp((age-.225)/.248);
+     if(settle>0){
+       const foot=off(to,0,-.36);
+       ring(foot,.17+.23*Math.sin(settle*Math.PI/2),col,1-settle);
+     }
+   }
+   break;
+ }
  // Monarch. A planted standard, a pair of advancing rails, a folded
  // escutcheon and a bell whose strike only appears at the actual pulse.
  case 'FM01':{

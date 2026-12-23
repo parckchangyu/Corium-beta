@@ -1647,7 +1647,7 @@ function settleHits(hits){
     hit.potential??=hit.damage;
     if(hit.steelwing){group.push(hit);continue}
     if(target.id&&berthProtection(target))hit.damage*=.5;
-    SeasonActives.mitigation(hit);group.push(hit);
+    SeasonActives.mitigation(hit,hits);group.push(hit);
     if(hit.damage>0){if(hit.skill){target.impact={at:state.elapsed,sx:source.x,sy:source.y};vfx('hit',target.x,target.y,target.side,target.lane)}
       else {animateStrike(source,target,counter,hit.aim,hit.result,hit.spread,hit.bypass);audio(weaponCue(source,cue,hit.result==='intercept'),source)}}
   }
@@ -2506,16 +2506,17 @@ function handleTap(x,y) {
     const target=SeasonActives.targetAt(selection,s,tile,body);
     const unit=selection;
     if(!FieldAbilities.playerSkill(0,unit,target,unit.targetSkillId))rejectAction(({
-      crossfire:'다른 아군도 공격할 수 있는 적을 고르세요',
-      rescue:target&&RolePassives.suppressed(target)?'제압된 아군은 당길 수 없습니다':'2~3칸 거리의 아군과 당겨올 빈칸이 필요합니다',
-      heist:'등 뒤를 비우고 적 엘리트나 짐을 실은 운반병을 고르세요',
-      flash:'세 칸 안에서 시야가 닿는 칸을 고르세요',
-      fuse:'폭탄이 붙지 않은 적 엘리트를 고르세요',
-      snare:'세 칸 안의 빈칸에 설치하세요',
-      backstep:'속박·제압 중에는 이동할 수 없습니다 · 직선 두 칸 안의 빈칸을 고르세요',
-      bloom:'다치거나 속박·표식에 걸린 아군을 고르세요',
-      relay:'최대 속도를 계승하지 않은 다른 아군 기사를 고르세요',
-      strip:'바로 옆의 적을 고르세요',cleave:'바로 옆의 적을 고르세요'
+      crossfire:'아군과 사거리가 겹친 적 선택',
+      rescue:target&&RolePassives.suppressed(target)?'제압 중 구조 불가':'2~3칸 거리 아군 · 당겨올 칸 필요',
+      heist:'뒤 한 칸 확보 · 적 엘리트나 화물 선택',
+      flash:'시야 안 3칸 이내',
+      fuse:'폭탄 없는 적 엘리트 선택',
+      snare:'3칸 내 빈칸 선택',
+      backstep:'속박·제압 해제 후 직선 2칸 내 빈칸 선택',
+      bloom:'부상·속박·표식 아군 선택',
+      relay:'최대 계승 전인 다른 기사 선택',
+      oath:'2칸 내 다른 아군 선택 · 강한 보호막 중첩 불가',
+      strip:'인접한 적 선택',cleave:'인접한 적 선택'
     })[s.effect]||'유효한 스킬 대상을 선택하세요');else if(state.winner===null)finishTargeting(unit);
     return;
   }

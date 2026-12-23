@@ -1667,17 +1667,154 @@ html:not(.reduceFx) #app:not(.fieldReel) #watchToggle[data-watch="2"]::after{ani
 .fieldLoading progress{display:block;width:100%;height:8px;margin-top:6px;accent-color:#d6f88c}
 
 
+
+#modal.open.eliteDock{
+  --side:#8ce7cd;
+  background:linear-gradient(165deg,#193940f7,#081c26f9 52%,#0b242ff7);
+  border:1px solid #69999499;border-top-color:#9bd0c7bb;border-radius:9px;
+  box-shadow:0 4px 15px #05141db0,inset 0 1px #ceeae516;
+  padding:5px 7px;gap:5px
+}
+#modal.open.eliteDock.enemyDock{--side:#ffb49d;border-top-color:#d79580}
+#modal.open.eliteDock .commandPortrait img{border-radius:5px;box-shadow:0 0 0 1px #7faba679}
+#modal.open.eliteDock .commandName{flex-shrink:1;margin-right:1px;padding-right:7px;min-width:0}
+#modal.open.eliteDock .commandName small:first-child{color:var(--side);font-weight:700}
+#modal.open.eliteDock .commandName strong{color:#f5fffc;line-height:1.2}
+#modal.open.eliteDock [data-health]{font-variant-numeric:tabular-nums;color:#d8e7e4}
+#modal.open.eliteDock [data-health]::after{
+  content:'';display:block;margin-top:2px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,var(--side) var(--vital),#30454c var(--vital))
+}
+#modal.open.eliteDock .commandName [data-health].wounded{--side:#ff997a;color:#ffc2a4}
+#modal.open.eliteDock .commandActions{gap:clamp(2px,.45vw,6px)}
+#modal.open.eliteDock .commandActions>button{
+  min-width:42px;min-height:45px;gap:4px;padding:5px 6px;border-radius:5px;font-size:clamp(12px,1vw,14px)
+}
+#modal.open.eliteDock .commandActions svg{width:18px;height:18px}
+#modal.open.eliteDock .commandActions [data-info-elite]{min-width:36px;color:#b2caca}
+#modal.open.eliteDock .commandActions [data-mode]{
+  border:0;background:linear-gradient(#a2bec518,#94acb708);box-shadow:inset 0 1px #c5e7ea18
+}
+#modal.open.eliteDock .commandActions [data-skills]{
+  color:#a9c5c9;background:#071b2677;box-shadow:inset 0 0 0 1px #c5e7ea18
+}
+#modal.open.eliteDock [data-skills][data-status=READY]{
+  background:linear-gradient(#265159,#13353f);box-shadow:inset 0 0 0 1px #7cd8d65c,inset 0 2px #cafff31a;
+  color:#e7fffa
+}
+#modal.open.eliteDock [data-skills][data-status=READY] svg{color:#97f4e5}
+#modal.open.eliteDock [data-skills][data-status=COOLDOWN] i{width:19px;height:19px;isolation:isolate}
+#modal.open.eliteDock [data-skills][data-status=COOLDOWN] svg{visibility:hidden}
+#modal.open.eliteDock [data-skills][data-status=COOLDOWN] i::before{
+  inset:-1px;background:radial-gradient(closest-side,#0b1d29 78%,transparent 81%),conic-gradient(#ffc989 var(--charge),#395665 0)
+}
+#modal.open.eliteDock [data-skills][data-status=COOLDOWN] em{color:#ffda9c;font:800 12px/1 system-ui}
+#modal.open.eliteDock .commandActions>button:is([data-order],[aria-pressed=true],[aria-expanded=true],[data-status=QUEUED],[data-status=CASTING]){
+  background:linear-gradient(#394d36,#1d3833);box-shadow:inset 0 0 0 1px #b2da7b99;color:var(--lime)
+}
+#modal.open.eliteDock .commandActions [data-order]::after{
+  top:-3px;right:-1px;height:14px;min-width:14px;line-height:14px;font-size:11px;box-shadow:0 1px 3px #00151a
+}
+#modal.open.eliteDock .commandActions>button:focus-visible,#app #aimCancel:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+#app :is(#elitePopover,#heldSkillTip):has(.battleSkill){
+  border:1px solid #73bcb58a;border-top-color:#8fd9ce;background:linear-gradient(155deg,#16353efa,#081c26fa);
+  border-radius:7px;max-width:min(306px,90vw);min-width:min(210px,90vw);padding:9px 11px;box-shadow:0 4px 16px #061a2480
+}
+#app .battleSkill>div{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#app .battleSkill>div b{font-size:14px;color:#f5fff9}
+#app .battleSkill>div span{font-size:11px;font-weight:700;color:var(--lime)}
+#app .battleSkill p{font-size:12px;line-height:1.4;margin:4px 0 5px;color:#dbedeb;word-break:keep-all}
+#app .battleSkill small{display:flex;gap:4px 0;flex-wrap:wrap;color:#ffda9b;font-size:11px;line-height:1.25;font-weight:600}
+#app .battleSkill small span{white-space:nowrap}
+#app .battleSkill small span+span:before{content:'·';padding:0 5px;color:#92b3b5}
+#app #aimCancel{
+  border:1px solid #92d4ca;background:linear-gradient(115deg,#1b4047f7,#081d29f7);
+  min-height:37px;box-shadow:0 3px 12px #05141da0;line-height:1.2
+}
+#app #aimCancel[data-skill]::after{
+  content:'취소 ×';margin-left:11px;padding-left:10px;border-left:1px solid #87b7b48c;color:#f4fffa;white-space:nowrap
+}
+@media(max-width:850px){
+  #modal.open.eliteDock .commandActions>button{min-width:40px;font-size:12px;padding-inline:5px}
+  #modal.open.eliteDock .commandActions [data-info-elite]{min-width:34px}
+  #modal.open.eliteDock .commandName{max-width:95px}
+}
+@media(max-width:680px){
+  #modal.open.eliteDock{padding:4px;gap:3px}
+  #modal.open.eliteDock .commandActions{gap:2px}
+  #modal.open.eliteDock .commandActions>button{min-width:36px;font-size:11px;padding-inline:3px}
+  #modal.open.eliteDock .commandActions [data-info-elite]{min-width:30px}
+  #modal.open.eliteDock .commandName{max-width:79px;padding-right:4px}
+  #modal.open.eliteDock .commandActions svg{width:16px;height:16px}
+}
+@media(max-width:550px){
+  #modal.open.eliteDock .commandActions>button{min-width:32px;font-size:10px;padding-inline:2px}
+  #modal.open.eliteDock .commandActions{flex-wrap:wrap;justify-content:center}
+  #modal.open.eliteDock .commandName{min-width:53px}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) #app :is(#aimCancel:not([hidden]),#heldSkillTip:has(.battleSkill)){animation:commandReveal .15s ease-out}
+  html:not(.reduceFx) #modal.eliteDock [data-order]::after{animation:commandReveal .17s ease-out}
+  html:not(.reduceFx) #app :is(.eliteDock button,.drawerActions button,#aimCancel,.handToken){transition:filter .11s ease,scale .11s ease}
+  html:not(.reduceFx) #app :is(.eliteDock button,.drawerActions button,#aimCancel,.handToken):enabled:active{scale:.965}
+}
+#app :is(.eliteDock button,.drawerActions button,#aimCancel,.handToken):enabled:active{filter:brightness(1.25)}
+@keyframes commandReveal{from{opacity:.3;translate:0 3px}to{opacity:1;translate:0 0}}
+
 #drawer .drawerActions #openingSwap:not([hidden]){background:#c9f38e;color:#10271c;font-weight:800;box-shadow:inset 0 1px 0 #f4ffdc,0 2px 7px #06140bbb;border:1px solid #e2ffbc;min-height:32px;padding:4px 10px;white-space:nowrap}
 #drawer .drawerActions #openingSwap[hidden],#drawer.pickingOpening :is(#shuffleBtn,#manifestBtn){display:none}
 #drawer.pickingOpening .handToken{filter:drop-shadow(0 0 6px #c7ff7780);cursor:pointer}
-#drawer.pickingOpening .handInstruction{color:#d4ffa5;font-weight:800}
 #drawer.pickingOpening .handToken:focus-visible{outline:2px solid #e3ffb3}
+#drawer .drawerActions{gap:6px}
+#drawer .drawerActions button{min-height:33px;border-radius:8px;box-shadow:inset 0 0 0 1px #adcec13d;background:linear-gradient(#183842ee,#081e26ef)}
+#drawer .drawerActions #drawerClose{width:34px;border-radius:50%}
+#drawer .drawerActions #openingSwap[aria-pressed=true]{color:#e1f7ff;background:#17383e;border-color:#9bdad6}
+#drawer #tags .handCaption{font-size:clamp(11px,3dvh,15px);padding-top:5px;color:#fff8e6}
+#drawer #tags .handCost{font-size:1em;color:#f3d4ff;font-weight:800}
+#drawer .handInstruction{letter-spacing:.02em;color:#cfe1df;padding-top:4px}
+#drawer.pickingOpening .handInstruction{color:#ddffaf;font-weight:800}
+#drawer.pickingOpening .handToken .tokenFront{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) #drawer .inHand{animation-name:handDeal}
+  html:not(.reduceFx) #drawer.pickingOpening .handToken{animation:commandReveal .16s ease-out}
+}
+@keyframes handDeal{from{opacity:.78;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(max-width:740px){#drawer .drawerActions{gap:4px}#drawer .drawerActions button:not(#drawerClose){font-size:11px;white-space:nowrap;padding-inline:6px}}
 
 .bookTrail .castTransport{margin-left:auto;display:flex;gap:5px;align-items:center}
 .bookTrail .castTransport button{min-width:42px;min-height:32px;padding:2px 5px;background:#07141cd9;border:1px solid #83bac066;color:#e0f6f9;font:700 14px system-ui;font-variant-numeric:tabular-nums;border-radius:5px}
 .castTransport button:focus-visible,.castTransport button:active{color:var(--lime);outline:1px solid currentColor}
 .castTransport button:disabled{opacity:.35}
+
+#menuPanel [data-house=union]{--houseInk:#90d9ff}
+#menuPanel [data-house=black_comet]{--houseInk:#ffab75}
+#menuPanel [data-house=astra]{--houseInk:#85efc2}
+#menuPanel [data-house=monarch]{--houseInk:#f3d499}
+#menuPanel .skillCard>i,#menuPanel .actionTitle svg{color:var(--houseInk,var(--lime));background:linear-gradient(145deg,#274550,#0e222c);box-shadow:inset 0 0 0 1px #bddaff26;border-radius:5px}
+#menuPanel .skillCard[data-unread]::after{background:var(--houseInk,var(--lime))}
+#menuPanel .skillCard:active{border-color:var(--houseInk,var(--lime));background:#23404b}
+#menuPanel .actionTitle,#menuPanel .actionMore summary{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#menuPanel .actionTitle h2{margin:0;line-height:1.15;font-size:clamp(17px,2.7vw,28px)}
+#menuPanel .actionTitle svg{width:1.5em;height:1.5em;padding:.23em}
+#menuPanel .actionTitle small,#menuPanel .actionMore small{color:var(--houseInk,var(--lime));font-size:clamp(11px,1.3vw,14px)}
+#menuPanel .bookDetail .actionLine{margin:8px 0;line-height:1.45;color:#f4fafc;font-size:clamp(12px,1.53vw,17px);word-break:keep-all;text-wrap:pretty}
+#menuPanel .bookDetail[data-skill-type=active] dl{grid-template-columns:repeat(2,minmax(0,1fr));margin:5px 0;gap:2px clamp(8px,1.45vw,20px);font-variant-numeric:tabular-nums}
+#menuPanel .bookDetail[data-skill-type=active] dl>div{gap:2px;min-height:clamp(22px,5.5dvh,34px);line-height:1.25;word-break:keep-all}
+#menuPanel .bookDetail[data-skill-type=active] :is(dt,dd){font-size:clamp(11px,1.36vw,15px)}
+#menuPanel .actionMore{padding:0;margin:0;color:#c9dadd;font-size:clamp(12px,1.33vw,15px)}
+#menuPanel .actionMore summary{cursor:pointer;min-height:33px;list-style:none}
+.actionMore summary::-webkit-details-marker{display:none}
+.actionMore summary span:after{content:' ＋'}
+.actionMore[open] summary span:after{content:' －'}
+#menuPanel .actionMore p{margin:5px 0;word-break:keep-all;font-size:inherit}
+#menuPanel .bookDetail[data-skill-type=active] .demoBox{border-color:#647e87;box-shadow:0 5px 20px #010c1733}
+#menuPanel .bookDetail[data-skill-type=active] output{color:var(--houseInk,#e0edf0);font-size:clamp(11px,1.4vw,15px);min-height:2.8em}
+@media(orientation:landscape) and (max-height:420px){
+ #menuPanel .bookTrail{margin-block:3px 6px}
+ #menuPanel .bookDetail .demoBox iframe{height:clamp(128px,calc(100dvh - 174px),230px)}
+ #menuPanel .bookDetail .demoBox output{min-height:2.4em;padding:4px}
+ #menuPanel .bookDetail[data-skill-type=active] dl>div{min-height:19px;padding:2px 0}
+}
 
 /* Casing, illumination and foil are procedural. Portraits, emblems, tokens
    and demonstration models use the game's existing faction art. */

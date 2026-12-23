@@ -1,6 +1,6 @@
 // Season-one definitions are shared by the collection, player, AI and archived LAB engines.
 const SeasonActives=(()=>{
-  const entries=new Map();
+  const entries=new Map(),briefs={"C01":"적 한 기에 강한 일격","C03":"빈칸까지 직선 돌진","C04":"적을 뒤로 한 칸 밀기","C05":"이동 봉쇄 · 공격은 가능","C07":"받는 피해를 보호막으로 흡수","C08":"이번 라운드 공격력 증가","C09":"주변 8방향 빈칸으로 즉시 회피","FU01":"표식이 찍힌 적에게 추가 피해","FU02":"주변 아군과 트루퍼 피해 감소","FU03":"아군과 사거리가 겹친 적 타격 · 표식 시 ×1.5","FU04":"아군 속박 해제 후 한 칸 당겨 보호막 부여","FU05":"적 엘리트의 기본 공격과 경계를 2초간 무력화","SU01":"예고한 구역을 위성으로 폭격","SU02":"아군 엘리트를 베이스로 후송","FB01":"적을 내 쪽으로 한 칸 당기기","FB02":"잠시 후 폭발하는 폭탄 투척","FB03":"화물 탈취 또는 엘리트 사격 후 한 칸 후퇴","FB04":"위력만큼 적 보호막을 빼앗은 뒤 타격","FB05":"적을 따라가며 폭발 · 한 명만 맞으면 피해 절반","SB01":"최대 체력 12%를 소모해 공격력 증가","SB02":"적이 밟으면 폭발하는 지뢰 설치","FA01":"구역 안 아군을 매초 회복","FA02":"장벽으로 양쪽의 이동 차단","FA03":"속박과 표식 제거 후 회복 · 제압은 유지","FA04":"최대 체력 10%를 써서 부상자 최대 2기 회복","FA05":"첫 적을 3초 속박 · 준 피해만큼 회복","SA01":"준 피해의 절반만큼 내 체력 회복","SA02":"다른 아군 엘리트와 자리 교환","FM01":"깃발을 밟은 다른 아군 기사에게 계승","FM02":"기동 기록이나 깃발까지 직선 돌파 후 계승","FM03":"이번 라운드 아군 기사 한 기의 계승 속도 최대","FM04":"참격 후 다음 라운드에 기동 기록 · 계승 시 ×1.5","FM05":"주변 타격 후 후퇴 · 출발 칸에 계승 기회","SM01":"아군 보호막과 반격 1회 · 계승 시 보호막 ×1.5","SM02":"예고한 구역을 타격 · 중심 피해 ×1.5"};
   function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx){
     const faction={U:'union',B:'black_comet',A:'astra',M:'monarch'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
@@ -9,7 +9,7 @@ const SeasonActives=(()=>{
       // Retain S-prefixed keys for saved cooldowns, tuning, sound and animation.
       category:faction?'세력 전용':'공통',
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
-    entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
+    rule.brief=briefs[id];entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
   define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,3,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
@@ -33,7 +33,7 @@ const SeasonActives=(()=>{
 
   define('FM01','왕의 깃발','Royal Standard','standard','tile',3,0,0,1,.15,2,'이번 라운드 빈칸에 왕실 표식을 남깁니다. 다른 아군 기사가 진입하면 계승이 발동합니다.','후속대가 들어갈 빈칸','pin','skill');
   define('FM02','기사단 돌파','Knightly Advance','breakthrough','tile',3,0,0,0,.1,2,'직선상의 빈 아군 기동 기록 또는 깃발까지 돌파해 계승합니다. 속박 중에는 쓸 수 없습니다.','막히지 않은 직선 경로','speed','thrust');
-  define('SM01','서약의 방패','Oath Shield','oath','ally',2,0,.75,4,.15,2,'다른 아군 엘리트에게 보호막을 줍니다. 대상이 계승 중이면 흡수량이 1.5배가 됩니다.','먼저 진입한 아군','guard','guard');
+  define('SM01','왕실 호위','Royal Escort','oath','ally',2,0,.75,4,.15,2,'아군 엘리트에게 보호막 부여 · 계승 중 흡수량 ×1.5. 보호막으로 기본 공격이나 경계를 막으면 한 번 반격. 호위 기사 생존과 아군의 시야 필요','먼저 진입한 아군','guard','guard');
   define('SM02','심판의 종','Judgment Bell','bell','area',3,1,.70,1,.25,3,'지정 구역에 공진 신호를 예고합니다. 지연 후 중심의 적에게는 1.5배 피해를 줍니다.','이동 경로가 제한된 적','strike','impact');
   define(...["FU03","교차 포화","Crossfire","crossfire","enemy",3,0,0.85,0,0.22,2,"다른 아군 엘리트도 기본 공격할 수 있는 적을 함께 조준합니다. 집중 사격 표식이 남아 있으면 위력이 1.5배가 됩니다","먼저 아군의 사거리를 겹치고 표식을 남기세요","skill-FU03","shot"]);
   entries.get("FU03").rule.catalog={"tags":["공격","강화"],"revision":"1.570"};
@@ -59,6 +59,28 @@ const SeasonActives=(()=>{
   entries.get("FA05").rule.catalog={"tags":["설치","제어","공격","회복"],"revision":"1.580"};
   define(...["FM05","퇴로 각인","Royal Reversal","backstep","tile",2,1,0.55,0,0.15,3,"출발 칸 주변을 타격하고 상하좌우로 빠져나옵니다. 다음 라운드가 끝나기 전에 다른 아군 기사가 출발 칸을 밟으면 계승합니다","적이 선봉을 에워싸면 길을 열고 후속 기사를 진입시키세요","skill-FM05","thrust"]);
   entries.get("FM05").rule.catalog={"tags":["이동","공격","강화"],"revision":"1.580"};
+  entries.get('SM01').rule.catalog={tags:['방어','공격'],revision:'1.590'};
+  // Bind a single reaction to this exact shield, never to a unit's next shield.
+  const escorts=new WeakMap();
+  function canEscort(u,t,s){
+    if(!t.id||t.id===u.id||t.side!==u.side)return false;
+    const old=current(t,'shield');
+    return !old||old.strength<=0||(!escorts.has(old)&&old.strength<=s.power*FieldAbilities.stat(u,'atk')*(Succession.speed(t)?1.5:1));
+  }
+  function riposte(hit,shield,hits){
+    const escort=escorts.get(shield),enemy=hit.source,ally=hit.target;
+    if(!escort||!hits||hit.skill||hit.spread||hit.protecting||!enemy?.id||enemy.side===ally.side)return;
+    const {guard,deployment,inherited,s}=escort;
+    if(!guard.live||guard.deployment!==deployment||!state.captains.includes(guard)||!targetAlive(enemy))return;
+    const n=hits.length;
+    // Use the protected tile's line of fire, and resolve in the same damage batch.
+    deal(guard,enemy,s,hits,ally);
+    if(hits.length===n)return;
+    escorts.delete(shield);
+    const cue=feedback(guard,enemy,s,'impact'),m=row(s);
+    Object.assign(cue,{src:tilePosition(ally),riposte:true,inherited,label:'호위 반격'});
+    m.ripostes=(m.ripostes||0)+1;
+  }
   function defaults(){return Object.fromEntries([...entries].map(([id,e])=>[id,{...e.tuning}]))}
   function configured(rule,table=state?.economy?.skills||globalThis.CORIUM_RELEASE?.economy?.skills){
     const s={...rule,...table?.[rule.id]};
@@ -137,7 +159,7 @@ const SeasonActives=(()=>{
       case 'backstep':return departureLane(u,t);
       case 'standard':return vacantFor(u,t)&&!inOrderBerth(u,t)&&!inHomeBerth({side:1-u.side},t)&&!Succession.active(u,t);
       case 'breakthrough':return !current(u,'bind')&&dashPath(u,t)&&Succession.active(u,t);
-      case 'oath':return !!t.id&&t.id!==u.id&&t.side===u.side;
+      case 'oath':return canEscort(u,t,s);
       case 'wall':return vacantFor(u,t)&&!border(orderSite(u.side)).concat(border(state.site[1-u.side])).some(p=>!dist(p,t))&&!state.zones.some(z=>!dist(z,t)&&(z.effect!=='snare'||z.source.side===u.side));
       case 'trap':return vacantFor(u,t)&&!state.zones.some(z=>z.effect==='trap'&&!dist(z,t));
       case 'push':case 'pull':return dist(u,t)>0&&vacantFor(u,shiftCell(u,t,s.effect==='pull'));
@@ -156,6 +178,7 @@ const SeasonActives=(()=>{
     const cue={...(phase==='release'?{label:s.name}:{}),caster:u.deployment,id:s.id,effect:s.effect,phase,at:state.elapsed,src:{x:u.x,y:u.y},x:t.x,y:t.y,side:u.side,radius:s.radius};
     // A concealed trap must not rotate a visible rig, displace a public cue or play audio.
     if(s.id==='FA05'&&u.side&&phase!=='impact')return cue;
+    if(s.id==='SA02'&&phase==='release')cue.displaced=t.deployment;
     if(cues.length>=30)cues.shift();
     cues.push(cue);
     if(['FM01','FM02','SM01','SM02','FU04','FU05','FB03','FB05','FA05','FM05'].includes(s.id)){
@@ -305,7 +328,13 @@ const SeasonActives=(()=>{
       }
       case 'standard':Succession.mark(u,t,0);break;
       case 'breakthrough':relocate(u,t);Succession.enter(u,0);row(s).moves++;break;
-      case 'oath':status(t,{...s,effect:'shield',source:u,power:s.power*(Succession.speed(t)?1.5:1)});break;
+      case 'oath':{
+        const inherited=!!Succession.speed(t),old=current(t,'shield');
+        status(t,{...s,effect:'shield',source:u,power:s.power*(inherited?1.5:1)});
+        const shield=current(t,'shield');
+        if(shield&&shield!==old)escorts.set(shield,{guard:u,deployment:u.deployment,inherited,s});
+        break;
+      }
       case 'swap':{const from={x:u.x,y:u.y};relocate(u,t);relocate(t,from);cue.arrival=from;row(s).moves+=2;break}
       case 'overdrive':u.curhp-=u.hp*.12;status(u,{...s,effect:'boost',source:u});break;
       case 'shield':case 'mark':case 'boost':case 'bind':status(t,{...s,source:u});break;
@@ -374,11 +403,11 @@ const SeasonActives=(()=>{
       return !expired;
     });
   }
-  function mitigation(hit){
+  function mitigation(hit,hits){
     const mark=current(hit.target,'mark'),cover=current(hit.target,'cover'),shield=current(hit.target,'shield');
     if(mark){hit.damage*=1+mark.strength;hit.potential*=1+mark.strength}
     if(cover){const n=hit.damage*cover.strength;hit.damage-=n;row(cover).prevented+=n;if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,cover.id,hit.target,hit.source,n)}
-    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){if(shield.strength===0)globalThis.CoriumThree?.recordShieldBreak?.(hit.target,shield,state.elapsed,hit.source);vfx('shield',hit.target.x,hit.target.y,hit.target.side);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n);else audio('absorb',hit.target)}}
+    if(shield){const n=Math.min(hit.damage,shield.strength);hit.damage-=n;shield.strength-=n;row(shield).absorbed+=n;if(n>0){riposte(hit,shield,hits);if(shield.strength===0)globalThis.CoriumThree?.recordShieldBreak?.(hit.target,shield,state.elapsed,hit.source);vfx('shield',hit.target.x,hit.target.y,hit.target.side);if(typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,shield.id,hit.target,hit.source,n);else audio('absorb',hit.target)}}
   }
   function confirmed(hit,actual){
     const mark=current(hit.target,'mark');if(mark&&typeof SignatureFX!=='undefined'&&hit.source)SignatureFX.response(state,mark.id,hit.target,hit.source,actual);
@@ -389,6 +418,71 @@ const SeasonActives=(()=>{
     if(s.effect==='drain')heal(hit.source,hit.source,actual*.5,s,hit.target);
   }
   function areaTargets(u,s,t){return living().filter(v=>inArea(t,v,s.radius)&&(s.effect==='grove'||!baseImmune(v)))}
+  // Only public, stationary warnings. A fuse travels with its host.
+  function warned(u,p){
+    return state.environment?.warning&&RegionEnvironment.inside(p,state.environment.warning)||
+      state.zones.some(z=>z.source.side!==u.side&&['bomb','orbital','bell'].includes(z.effect)&&inArea(z,p,z.s.radius));
+  }
+  function rescueValue(u,t,risk){
+    if(t.id===u.id||warned(u,u))return 0;
+    const here=risk(u),there=risk(t),hazard=warned(u,t);
+    const patient=t.curhp+shieldLeft(t),reserve=u.curhp+shieldLeft(u);
+    if(here>there||reserve<patient*1.2||reserve<u.hp*.45)return 0;
+    if(!hazard&&(here===there||patient>t.hp*.72))return 0;
+    // Do not cancel an ally's own escape from a pulse.
+    if(t.motion?.status==='moving'&&t.motion.path.length&&!warned(u,t.motion.path[0])&&risk(t.motion.path[0])<=here)return 0;
+    return (hazard?6:0)+there-here+4*(1-patient/t.hp);
+  }
+  function advanceValue(u,t,enemies){
+    if(warned(u,t))return 0;
+    const goal=u.motion?.status==='moving'&&u.motion.goal;
+    if(goal&&dist(goal,t))return 0;
+    const aim=u.order?.kind==='attack'&&!u.attackClosed&&u.order.to;
+    const range=FieldAbilities.stat(u,'rng');
+    const reaches=(p,v)=>basicAttackInRange(p,v,range)&&basicAttackSight(p,v);
+    if(aim&&reaches(u,aim)&&!reaches(t,aim))return 0;
+    if(aim&&reaches(t,aim)&&!u.shotsFired)return 6;
+    if(goal)return 4;
+    const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
+    return Math.max(0,nearest(u)-Math.max(range,nearest(t)));
+  }
+  function flagValue(u,t,enemies,departure=false){
+    if(warned(u,t))return 0;
+    let best=0;
+    for(const v of state.captains){
+      if(!v.live||v.side!==u.side||v.id===u.id||v.faction!=='monarch'||
+        Succession.speed(v)>=FieldAbilities.settings(v).inherit||Succession.active(v,t))continue;
+      const step=v.motion?.status==='moving'?v.motion.path.findIndex(p=>!dist(p,t)):-1;
+      if(step>=0)best=Math.max(best,5-step+(v.order?.kind==='attack'&&!v.shotsFired?2:0));
+      // On a backstep the old square becomes empty before the knight enters.
+      if(!v.activeSkills?.includes('FM02')||current(v,'bind')||
+        !dashPath(departure?{...v,planningUnit:u}:v,t))continue;
+      const dash=FieldAbilities.skillFor(v,'FM02');
+      if(attackDistance(v,t)<=dash.range&&FieldAbilities.status(v,dash.id).name==='READY')
+        best=Math.max(best,advanceValue(v,t,enemies));
+    }
+    return best;
+  }
+  function reactToOpening(u,enemies){
+    const id=u.activeSkills.find(k=>['FB03','SA02','FM01','FM02','FM05'].includes(k));
+    if(!id||state.phase!=='action'||state.castQueue.some(q=>q.unit===u)||
+      FieldAbilities.status(u,id).name!=='READY')return false;
+    const cmd=currentCommand(u);
+    // Idle raiders can steal with their usual order. Only pre-empt a queue
+    // for cargo about to leave range, a rescue or a timely knight combo.
+    if(id==='FB03'&&(!cmd||cmd.startsWith('skill/')))return false;
+    if(id==='FM05'&&(!cmd||cmd==='move'||cmd.startsWith('skill/')||
+      !warned(u,u)&&!flagValue(u,u,enemies,true)))return false;
+    const skill=FieldAbilities.skillFor(u,id);
+    const options=id==='FB03'?enemies.filter(haulable):id==='SA02'?state.captains:attackCells(u,skill.range);
+    let best=null,value=0;
+    for(const t of options){
+      if(!FieldAbilities.valid(u.side,u,t,id))continue;
+      const n=score(u,skill,t,enemies);
+      if(n>value){best=t;value=n}
+    }
+    return best&&FieldAbilities.playerSkill(u.side,u,best,id);
+  }
   function score(u,s,t,enemies){
     const nearest=p=>Math.min(8,...enemies.map(v=>attackDistance(p,v)));
     const risk=p=>enemies.filter(v=>v.id?basicAttackInRange(v,p,FieldAbilities.stat(v,'rng'))&&basicAttackSight(v,p):trooperCanReach(v,p)).length;
@@ -400,7 +494,11 @@ const SeasonActives=(()=>{
         return current(t,'bind')?7:escape>0?3+escape:injury>.55&&risk(t)&&escape>=0?2:0;
       }
       case 'heist':{
+        if(warned(u,landing(s.effect,u,t)))return 0;
         if(!t.id)return 10+Math.min(20,t.carry);
+        // Give nearby miners a chance to load. Still take a finishing shot or retreat when hurt.
+        if(t.curhp>FieldAbilities.stat(u,'atk')*s.power&&u.curhp>u.hp*.4&&
+          enemies.some(v=>!v.id&&!v.raided&&(haulable(v)||v.mode==='mining')&&attackDistance(u,v)<=s.range+1))return 0;
         const relief=risk(u)-risk(landing(s.effect,u,t));
         return relief<0?0:1+relief+injury;
       }
@@ -414,7 +512,11 @@ const SeasonActives=(()=>{
       case 'cleave':return 1+injury+Number(t.carry>0);
       case 'heal':return FieldAbilities.recoveryAmount(t,FieldAbilities.stat(u,'atk')*s.power)/10;
       case 'evac':return injury>.57&&risk(t)?injury*10:0;
-      case 'swap':return injury>.35&&risk(t)>risk(u)?8:0;
+      case 'swap':{
+        // A wounded caster can also rotate behind a fresh frontline ally.
+        const rotate=t.rng===1&&!t.shotsFired&&!u.shotsFired&&u.curhp<u.hp*.4;
+        return rescueValue(u,t,risk)||(rotate?rescueValue(t,u,risk):0);
+      }
       case 'flash':return areaTargets(u,s,t).reduce((n,v)=>{
         if(!v.id||v.side===u.side||current(v,'flash'))return n;
         return n+(v.order?.kind==='attack'||v.order?.kind==='guard'?4:1)+(dist(t,v)===0 ? .25 : 0);
@@ -422,7 +524,8 @@ const SeasonActives=(()=>{
       case 'fuse':return 1+injury+2*areaTargets(u,s,t).filter(v=>v.id&&v!==t&&v.side!==u.side).length;
       case 'grove':return areaTargets(u,s,t).filter(v=>v.side===u.side).reduce((n,v)=>n+Math.min(50,maxHP(v)-hp(v)),0)/10;
       case 'cover':return areaTargets(u,s,t).filter(v=>v.side===u.side&&risk(v)).length;
-      case 'oath':case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
+      case 'oath':return shieldLeft(t)?0:risk(t)*(1+injury+(Succession.speed(t)?0.5:0));
+      case 'shield':return current(t,'shield')?0:risk(t)*(1+injury);
       case 'boost':return current(u,'boost')?0:Number(u.order?.kind==='attack'||u.order?.kind==='guard'||enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&basicAttackSight(u,v)));
       case 'overdrive':return Number(u.curhp>u.hp*.4&&enemies.some(v=>basicAttackInRange(u,v,FieldAbilities.stat(u,'rng'))&&basicAttackSight(u,v))&&!current(u,'boost'));
       case 'snare':{
@@ -437,12 +540,19 @@ const SeasonActives=(()=>{
       }
       case 'backstep':{
         const nearby=enemies.filter(e=>!baseImmune(e)&&inArea(u,e,s.radius));
-        if(!nearby.length)return 0;
+        if(!nearby.length||warned(u,t))return 0;
         const safer=risk(u)-risk(t),gap=nearest(t)-nearest(u);
-        return Math.max(0,nearby.length+2*safer+gap+(Succession.active(u,t)?2:0));
+        const counter=Succession.active(u,t)?2:0;
+        const opening=flagValue(u,u,enemies,true);
+        // Give a following knight room to enter. Avoid stepping into the
+        // lane between the knight and the mark when alternatives exist.
+        const blocks=opening&&state.captains.some(v=>v.live&&v.side===u.side&&v.id!==u.id&&
+          v.activeSkills?.includes('FM02')&&dist(v,t)+dist(t,u)===dist(v,u));
+        return Math.max(0,nearby.length+2*safer+gap+counter+(opening?(blocks?-2:2):0));
       }
-      case 'standard':return state.captains.some(v=>v.live&&v.side===u.side&&v!==u&&v.route?.some(p=>!dist(p,t)))?2:0;
-      case 'breakthrough':case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
+      case 'standard':return flagValue(u,t,enemies);
+      case 'breakthrough':return advanceValue(u,t,enemies);
+      case 'dash':return Math.max(0,nearest(u)-Math.max(u.rng,nearest(t)));
       case 'trap':case 'wall':return enemies.reduce((n,e)=>n+Number(attackDistance(e,t)===1&&(e.motion?.path?.some(p=>!dist(p,t))||e.carry>0)),0);
       case 'bell':case 'bomb':case 'orbital':case 'burst':return areaTargets(u,s,t).filter(v=>v.side!==u.side).reduce((n,e)=>n+1+(e.carry>0?.25:0),0);
       case 'bind':return current(t,'bind')?0:Number(t.carry>0||t.motion?.status==='moving');
@@ -518,13 +628,15 @@ const SeasonActives=(()=>{
     for(const u of state.captains){
       if(!u.live||!state.skillSides.includes(u.side)||!u.activeSkills?.length)continue;
       const enemies=living().filter(v=>v.side!==u.side);
+      if(reactToOpening(u,enemies))continue;
       if(u.activeSkills.includes('C09'))react(u,enemies);
       if(u.commandComplete)continue;
       // Slot order is for display. Check a situational faction skill before a repeatable self buff.
       for(const base of FieldAbilities.activeList(u).sort((a,b)=>Number(!!b.faction)-Number(!!a.faction))){
         if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;
         const s=configured(base);
-        const future=(s.effect==='backstep'||s.effect==='snare')?plannedOrigin(u,'skill/'+s.id):u;
+        if(state.phase==='action'&&['swap','standard','breakthrough'].includes(s.effect))continue;
+        const future=['heist','backstep','snare'].includes(s.effect)?plannedOrigin(u,'skill/'+s.id):u;
         const position=future===u?u:{...u,...tilePosition(future),planningUnit:u};
         const targets=s.target==='self'?[u]:s.target==='area'||s.target==='tile'?attackCells(position,s.range):living();
         let best=null,value=0;

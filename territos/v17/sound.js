@@ -209,6 +209,8 @@ const FieldSound = (() => {
     cue('heal','leaves',1.04,.28);
     cue('end',tail,rate,.22);
   }
+  dress('cin/SM01/impact','plate',1.15,.72,'cut',1.21,.59,.123);
+  tails['cin/SM01/impact']=['slash',1.28,.37,.127];
   const houses={
     union:['cloth','latch','jet','plate'],black_comet:['cut','links','engine','rock'],
     astra:['leaves','cloth','choir','bark'],monarch:['sweep','plate','bronze','latch']

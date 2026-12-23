@@ -910,7 +910,7 @@ function predictionBrackets(g,e,tile){
   }
   const cancel=$('aimCancel');
   if(cancel&&!cancel.hidden&&cancel.dataset.skill===skill.id){
-    const label=skill.name+' · '+text+'　×';
+    const label=skill.name+' · '+text;
     if(cancel.textContent!==label)cancel.textContent=label;
   }
 }
