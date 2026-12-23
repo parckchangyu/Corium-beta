@@ -166,6 +166,7 @@ const Hangar=(()=>{
       const scroll=q('.fgOptions')?.scrollTop||0;
       modal.innerHTML=tabBar()+lineup(ids)+`<div class="fgContent">${content}</div>
         <footer><span role="status" aria-live="polite"></span>
+        ${count?'<button data-replace-missing>미보유 교체 ›</button>':''}
         ${dirty?'<button data-reset>원래 편성</button>':''}
         <button data-apply ${!dirty||count||!valid(ids,team)?'disabled':''}>${candidate&&sameData(work,baseline)&&work[seat]?'한 명 교체':'편성 적용'}</button></footer>`;
       if(tab==='share'){
@@ -265,6 +266,12 @@ const Hangar=(()=>{
         const on=await locked(()=>globalThis.CoriumTreasury.toggle(d.wish));
         if(stale())return;
         notice=on===null?'찜 목록을 확인하세요':on?'찜 목록에 추가했습니다':'찜을 해제했습니다';
+      }else if('replaceMissing' in d){
+        // Preserve the imported order and any tentative replacement. Never write until Apply.
+        const ids=preview(),first=ids.findIndex(id=>!owned().includes(id));
+        if(first<0)return;
+        choose(ids);seat=first;tab='swap';mineOnly=true;
+        return render('[data-seat="'+seat+'"]');
       }else if('seat' in d){
         seat=+d.seat;tab='swap';
       }else if('tag' in d){

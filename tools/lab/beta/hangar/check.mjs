@@ -72,3 +72,84 @@ for(const input of ['CR1-U0101010101','CR1-U0102030400','CR1-U0102030421','CR1-X
   assert.equal(rules.decode(input),null);
 }
 console.log({combinations,checks,captains:80,openingHands:800});
+
+
+// User-facing import needs a separate ownership boundary and explicit saved order,
+// not merely a syntactically valid transport code. Use the assembled Hangar, with
+// the real roster and a disposable profile, replacing persistence and DOM only.
+async function recipient(team,start){
+  const own=start.slice(),savedDecks=new Map(),writes=[];
+  let dialog;
+  const trigger={isConnected:true,focus(){}},swapTrigger={focus(){}};
+  const profile={rewardBook:{epoch:1},presets:{},owned:{[team]:own}};
+  const status={textContent:''},nodes=new Map();
+  function query(selector){
+    if(selector==='[role=status]')return status;
+    if(selector==='.fgOptions')return {scrollTop:0,querySelector:()=>null};
+    if(!nodes.has(selector))nodes.set(selector,{value:'',focus(){},select(){},setSelectionRange(){}});
+    return nodes.get(selector);
+  }
+  const doc={
+    querySelector:()=>dialog?.open?dialog:null,
+    createElement:()=>({dataset:{},open:false,classList:{add(){},remove(){}},
+      setAttribute(){},removeAttribute(){},querySelector:query,querySelectorAll:()=>[],addEventListener(){},
+      showModal(){this.open=true},close(){this.open=false;this.onclose?.()},remove(){},
+      innerHTML:''}),
+    body:{append(node){dialog=node}}
+  };
+  const sandbox={...context,document:doc,MutationObserver:class{observe(){}disconnect(){}},
+    FactionRegistry:{...context.FactionRegistry,get:id=>({n:id})},
+    FieldAbilities:{activeList:u=>u.activeSkills.map(id=>({id,name:id}))},
+    SkillCatalog:{entries:()=>[]},EliteGrowth:{stats:u=>u,status:()=>({level:1})},
+    pendingSquad:null,activeProfile:'recipient',profileData:profile,prefFaction:team,activePreset:1,
+    deck:own.slice(),usableRoster:()=>own.slice(),squadNames:['편성'],squadCodes:['01'],
+    tokenUrl:()=>'',tokenFront:()=>'<i></i>',sameData:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
+    $:id=>id==='hangarStudy'?trigger:swapTrigger,pane:{querySelectorAll:()=>[],querySelector:()=>null},
+    menu:'deck',renderMenu(){},rejectAction(){},Feedback:{enter(){}},uiSound(){},
+    async commitManualSquad(ids){writes.push([...ids]);sandbox.deck=[...ids];savedDecks.set(team,[...ids]);return true}
+  };
+  const hangarStart=shell.indexOf('const Hangar='),end='return {label,line,bind,portraits};\n})();';
+  const hangarEnd=shell.indexOf(end,hangarStart);
+  assert.ok(hangarStart>=0&&hangarEnd>=0);
+  const assembled=shell.slice(shell.indexOf('const FormationTactics='),hangarEnd+end.length);
+  const api=runInNewContext(assembled+';({FormationTactics,Hangar})',sandbox);
+  const click=(key,value='')=>dialog.onclick({target:{closest:()=>({dataset:{[key]:value},disabled:false,getAttributeNames:()=>[],getAttribute:()=>''})}});
+  const importCode=async ids=>{
+    await click('nav','share');
+    dialog.oninput({target:{matches:q=>q==='[data-input]',value:api.FormationTactics.encode(ids,team)}});
+    await click('load');
+  };
+  api.Hangar.bind();trigger.onclick();
+  const moved=[own[1],own[0],...own.slice(2)];
+  await importCode(moved);
+  assert.ok(dialog.innerHTML.includes('미리 보는 편성')||status.textContent.includes('미리 보는 편성'));
+  assert.ok(!dialog.innerHTML.includes('data-replace-missing'));
+  assert.equal(writes.length,0);
+  await click('apply');
+  assert.deepEqual(savedDecks.get(team),moved);
+  assert.deepEqual(sandbox.deck,moved);
+  // Reopen from the same saved deck. One unowned same-faction ID is only a preview.
+  api.Hangar.bind();trigger.onclick();
+  assert.ok(dialog.innerHTML.includes('aria-label="1번 캡틴 '+unitById(moved[0]).name+' '));
+  const locked=teams[team].find(u=>!own.includes(u.id)).id;
+  const mixed=[locked,...moved.slice(1)];
+  await importCode(mixed);
+  assert.match(dialog.innerHTML,/data-replace-missing/);
+  assert.match(dialog.innerHTML,/data-apply disabled/);
+  assert.match(status.textContent,/미보유 1명/);
+  await click('apply'); // Even a direct event cannot bypass the ownership boundary.
+  assert.equal(writes.length,1);
+  assert.deepEqual(sandbox.deck,moved);
+  await click('replaceMissing');
+  assert.match(dialog.innerHTML,/data-nav="swap" aria-pressed="true"/);
+  assert.match(dialog.innerHTML,/data-seat="0" aria-pressed="true"/);
+  assert.match(dialog.innerHTML,/data-mine aria-pressed="true"/);
+  assert.match(dialog.innerHTML,new RegExp('data-add="'+moved[0]+'"'));
+  assert.ok(!dialog.innerHTML.includes('data-add="'+locked+'"'));
+  await click('add',moved[0]);
+  assert.ok(!dialog.innerHTML.includes('data-replace-missing'));
+  assert.equal(writes.length,1);
+  assert.deepEqual(sandbox.deck,moved);
+}
+for(const [team,start] of Object.entries(SQUAD_STARTERS))await recipient(team,Array.from(start));
+console.log('4 disposable recipient source/DOM-stub cases passed');
