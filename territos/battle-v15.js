@@ -104,8 +104,10 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,
   }
   for(let n=0;n<2;n++){draw(0);draw(1)}
   for(let side=0;side<2;side++){for(let i=0;i<3;i++)spawnTrooper(side,i===0)}
-  if(typeof SignatureFX!=='undefined')SignatureFX.ready().catch(()=>{});
-  if(typeof EliteMotion!=='undefined'){
+  globalThis.CoriumReview?.init(state);
+  if(scenario.convoyTrial)state.convoyTrial=true;
+  if(!scenario.convoyTrial&&typeof SignatureFX!=='undefined')SignatureFX.ready().catch(()=>{});
+  if(!scenario.convoyTrial&&typeof EliteMotion!=='undefined'){
     for(const faction of new Set(teams)){
       if(faction==='monarch')continue;
       ShipArt.preload(FactionRegistry.get(faction).carrier.art);EliteMotion.preload(FactionRegistry.get(faction).visuals.rig);
@@ -740,7 +742,9 @@ function orderEliteAI(cp,interdict=false,plan=null){
   const reservedPath=new Set(reservations.flatMap(u=>u.route.map(cellKey)));
   const approach=new Map(opponents.map(foe=>[foe,oreDistance('approach'+cellKey(foe)+'/'+range,basicAttackCells(foe,range,cp))]));
   let best=-Infinity,chosen;
-  for(const path of movementRoutes(cp,false).values()){
+  const routes=movementRoutes(cp,false);
+  if(plan?.dockWatch)chosen=StoryOrders.coverDock(cp,plan.dockWatch,routes);
+  for(const path of chosen?[]:routes.values()){
     const at=path.at(-1)||cp;
     const key=cellKey(at);
     let score=-(mineDistance[key]<0?64:mineDistance[key])*(plan?.intercept?1.25:.45)-path.length*.08;
@@ -837,9 +841,10 @@ function orderEliteAI(cp,interdict=false,plan=null){
     if(chosen.path.length&&roll(31)<.65)planMove(cp,chosen.path[0]);else planGuard(cp);
     return;
   }
-  if(!raid&&chosen.attack?.kind!=='carrier'&&
+  if(!plan?.dockWatch&&!raid&&chosen.attack?.kind!=='carrier'&&
       !(chosen.attack?.target?.curhp<=cp.atk)&&holdForAlly(cp,partners,opponents)&&planGuard(cp))return;
   cp.route=chosen.path;if(cp.route.length)recordCommand(cp,'move');
+  if(chosen.attack?.kind==='cover'){planAttack(cp,chosen.attack.to);return}
   if(chosen.attack?.kind==='carrier'){planHullAttack(cp);return}
   if(chosen.attack?.kind==='rock'){planAttack(cp,chosen.attack.to);return}
   const target=chosen.attack?.target,aim=target||chosen.attack?.to,origin=cp.route.at(-1)||cp;
@@ -1277,7 +1282,8 @@ function damageCarrier(source,side,power){
   if(!carrierAim(source,side,source))return;
   const actual=Math.max(0,Math.min(state.carrierHP[side],power));
   if(!actual)return;
-  state.carrierHP[side]-=actual;source.damageDealt=(source.damageDealt||0)+actual;
+  state.carrierHP[side]-=actual;
+  globalThis.CoriumReview?.shot(state,side,actual);source.damageDealt=(source.damageDealt||0)+actual;
   const serial=(state.hullHits[side]?.serial||0)+1;
   const hit={at:state.elapsed,amount:actual,lost:0,serial,from:tilePosition(source)};
   state.hullHits[side]=hit;
@@ -1297,6 +1303,7 @@ function end(){
   }
   state.settlingCommand=false;
   state.phase='ended';
+  globalThis.CoriumReview?.record(state);
   globalThis.CoriumRecovery?.clear(state);
   resultStarted=performance.now();
   if(state.carrierHP.some(hp=>hp<=0))audio('sinking');
@@ -2247,6 +2254,7 @@ settleHits(hits);if(state.winner!==null)return;
       if(front&&state.environment.warning&&!allies.some(u=>RegionEnvironment.inside(u)))state.missionStats.safe++;
     }
     RegionEnvironment.finish();
+    globalThis.CoriumReview?.record(state);
     if(state.round>=CFG.roundLimit){end();return}
     commandStart();
     globalThis.CoriumRecovery?.saveRound(state);
@@ -2304,6 +2312,15 @@ function onCarrierHull(x,y,side=0) {
   return Math.abs(length)<96&&Math.abs(width)<23;
 }
 let lastScenePaint=0,frameRemainder=0,resultStarted=-Infinity;
+let nextScenePaint=0,previousRate=0;
+function scenePaintDue(now,rate){
+  const period=1000/rate;
+  if(rate!==previousRate||now-nextScenePaint>=period){
+    previousRate=rate;nextScenePaint=now+period;return true;
+  }
+  if(now+0.5<nextScenePaint)return false;
+  nextScenePaint+=period;return true;
+}
 // A foreground GPU slower than four frames/s must still be able to finish
 // a crossing. Never accumulate elapsed background or loading time.
 const BattleFrameClock=(()=>{
@@ -2360,7 +2377,9 @@ function frame(now) {
       if(state.winner!==null){frameRemainder=0;break}
     }
   }
-  if(globalThis.CORIUM_VIEW?.fps===30&&now-lastScenePaint<32)return;
+  const waitingForOrder=state.matchMode==='tutorial'&&!Training.playing();
+  const paintRate=waitingForOrder?15:globalThis.CORIUM_VIEW?.fps===30?30:60;
+  if(!scenePaintDue(now,paintRate))return;
   if (!state.pause || now-lastScenePaint>=80) {
     cam.paintedAt=state.elapsed+frameRemainder;
     if(state?.phase==='ended'&&state.carrierHP.some(hp=>hp<=0)&&!BattleCinema.at(state))cam.paintedAt=state.elapsed+1.25;
@@ -2676,6 +2695,57 @@ const StoryOrders=(()=>{
     state.garrisonPush=trailing&&(!!state.garrisonPush||state.garrisonWait>=3);
     return state.garrisonPush;
   }
+  // Watch only deployed elites on public tiles. A miner's lone escort
+  // outside the dock does not count as an assault. Stop defending as soon
+  // as the landing party leaves, with no persistent lock on a target.
+  function defendDock(plan){
+    if(!state.missionStats||state.rival||state.matchMode!=='campaign'||!state.campaignDifficulty)return false;
+    const {mission}=plan.profile,home=border(state.site[1]);
+    const threats=[];
+    for(const u of state.captains){
+      if(!u.live||u.side!==0||inHomeBerth(u))continue;
+      const aim=home.reduce((a,b)=>dist(u,b)<dist(u,a)?b:a);
+      const gap=attackDistance(u,aim);
+      if(gap>2)continue;
+      threats.push({x:u.x,y:u.y,hp:u.curhp,aim,aboard:gap===0});
+    }
+    const landed=threats.filter(t=>t.aboard).length;
+    // Keep the opening lesson forgiving: two actual landings are needed
+    // and the ordinary first deployment time and cap still apply.
+    if(mission===1?landed<2:!landed&&threats.length<2)return false;
+    plan.dockWatch=threats;
+    plan.mode='defend';
+    // This changes the cap only. The engine still checks the ordinary
+    // hand, funds, free berths and deployment timers before charging.
+    if(mission>1){
+      const limit=mission===2?2:3;
+      const slots=Math.min(limit,threats.length+Number(landed>0));
+      plan.profile.escorts=Math.max(plan.profile.escorts,slots);
+    }
+    return true;
+  }
+  // A shot at an empty berth is a normal prediction. The attacker can
+  // feint, change lanes, or stop short and leave it empty. Occupied berths
+  // take priority. Never stand in our own berth to shoot.
+  function coverDock(cp,threats,routes){
+    const claimed=new Set(state.captains.filter(u=>u.live&&u.side===cp.side&&u!==cp)
+      .map(u=>cellKey(u.route.at(-1)||u)));
+    let best=-Infinity,chosen;
+    for(const path of routes.values()){
+      const at=path.at(-1)||cp;
+      if(inOrderBerth(cp,at)||claimed.has(cellKey(at)))continue;
+      for(const t of threats){
+        const ready=canReserveAttack(cp,at,t.aim,false);
+        const score=(ready?18:0)+(t.aboard?13:0)-t.hp*.012-path.length*.17-
+          attackDistance(at,t.aim)*1.5-(RegionEnvironment.inside(at)?4:0);
+        if(score<=best)continue;
+        const to=ready?t.aim:canReserveAttack(cp,at,t,false)?{x:t.x,y:t.y}:null;
+        best=score;
+        chosen={path,attack:to?{kind:'cover',to}:null};
+      }
+    }
+    return chosen;
+  }
   function orders(plan){
     const {mission}=plan.profile;
     if(!mission)return plan;
@@ -2686,6 +2756,7 @@ const StoryOrders=(()=>{
       // ahead and docked, threaten the carrier from round 10 onward.
       if(state.round>=state.pressureStart+3&&state.round>=10&&plan.mode!=='defend')plan.mode='raid';
     }else state.pressureStart=null;
+    if(defendDock(plan))return plan;
     if(mission===1){
       const home=state.mineSelection[1];
       plan.route.sort((a,b)=>Number(home[b.i])-Number(home[a.i]));
@@ -2730,7 +2801,7 @@ const StoryOrders=(()=>{
     const since=state.round-regions[state.environment.kind].push;
     return since>=0&&since%6<2?{...plan,mode:'raid'}:plan;
   }
-  return {profile,orders,canReroute,forUnit};
+  return {profile,orders,canReroute,forUnit,coverDock};
 })();
 
 ;// Shared by the BETA and the offline research runner. Read the board only

@@ -1,3 +1,123 @@
+// An honor is a reference to a paid battle, never a second reward. The
+// attempt owner and campaign counters must both belong to this match.
+const MissionHonors=(()=>{
+  const current=match=>{
+    const a=match?.attempt;
+    return !!(a&&activeProfile&&a.profile===activeProfile&&a.epoch===profileData?.rewardBook.epoch&&
+      !a.test&&!a.fragmentsOnly&&!profileData.master&&a.mode==='campaign'&&a.seasonId==='s1'&&
+      match.missionStats&&match.matchMode==='campaign'&&!match.rival&&
+      a.faction===match.teams[0]&&a.stageId===match.stageId);
+  };
+  const qualified=match=>current(match)&&match.winner===0&&CampaignMissions.progress(match)?.done===true;
+  const badge='<svg aria-hidden="true" class="missionBadge" viewBox="0 0 16 18" fill="currentColor">'+
+    '<path d="M2 0h5l3 5H5zm7 0h5l-3 5H9l-1-2zM5 6h6l3 3v5l-3 3H5l-3-3V9z"/>'+
+    '<path fill="#203342" d="M8 7l1.2 2.8L12 10l-2.2 2 1 3L8 13.4 5.2 15l1-3L4 10l2.8-.2z"/></svg>';
+  function region(missions){
+    const count=missions.filter(({id})=>CampaignRewards.medal(profileData,prefFaction,id)).length;
+    return '<small class="regionMedals" '+(count===missions.length?'data-full ':'')+
+      'aria-label="지역 훈장 '+count+'개 / '+missions.length+'개">'+badge+count+'/'+missions.length+'</small>';
+  }
+  function collection(){
+    const teams=FactionRegistry.active(),limit=SEASON_COUNT;
+    let total=0;
+    const parts=teams.map(f=>{
+      const count=CampaignRewards.medalCount(profileData,f.id);
+      total+=count;
+      return '<span '+(f.id===prefFaction?'aria-current="true" ':'')+(count===limit?'data-full':'')+'>'+
+        f.n+' <b>'+count+'/'+limit+'</b></span>';
+    });
+    return '<div class="honorCollection"><strong>'+badge+' 훈장 '+total+'/'+(teams.length*limit)+'</strong>'+parts.join('')+'</div>';
+  }
+  function requirement(){
+    if(profileData.master)return '마스터 모드에서는 훈장을 기록하지 않습니다';
+    if(CampaignRewards.medal(profileData,prefFaction,stage))return '훈장 획득 완료 · 세력별로 작전당 1개씩 기록됩니다';
+    return '한 전투에서 목표를 달성하고 승리하면 훈장 획득 · 추가 보상 없음';
+  }
+  function tip(n,units){
+    if(units.length<DECK_SIZE)return '출전하려면 엘리트 '+(DECK_SIZE-units.length)+'명을 더 편성하세요';
+    const best=rank=>units.reduce((a,b)=>rank(a)>=rank(b)?a:b);
+    const tank=best(u=>u.hp/(1-u.defense)),swift=best(u=>u.mov),reach=best(u=>u.rng);
+    const power=best(u=>u.atk),cheap=best(u=>-u.cost),leader=units[0];
+    switch(n){
+      case 1:case 13:return tank.name+' · 체력 '+tank.hp+' · 중앙 수송로 앞을 지키세요';
+      case 2:return tank.name+' · 체력 '+tank.hp+' · 적이 인접 8칸을 지나갈 길목에서 경계하세요';
+      case 3:case 18:return cheap.name+' · 출격 비용 ◆'+cheap.cost+' · 전방 집결에 필요한 자원을 남기세요';
+      case 4:case 19:case 20:return power.name+' · 공격 '+power.atk+' · 적 정박지에 진입해 선체를 노리세요';
+      case 5:case 17:return tank.name+' · 체력 '+tank.hp+' · 아군 정박지 입구를 막으세요';
+      case 6:return reach.name+' · 사거리 '+reach.rng+' 안에 보이는 암석을 직접 공격하세요';
+      case 7:case 11:case 15:return swift.name+' · 이동 '+swift.mov+'칸으로 다음 광산을 먼저 확보하세요';
+      case 8:case 14:return power.name+' · 공격 '+power.atk+' · 부상당한 적 엘리트를 노리세요';
+      case 9:return reach.name+' · 사거리 '+reach.rng+' 안에서 적이 진입할 빈칸을 노리세요';
+      case 10:return '캡틴 '+leader.name+' · 출격 비용 ◆'+leader.cost+' · 필살기를 쓰기 전에 출격하세요';
+      case 12:return reach.name+' · 사거리 '+reach.rng+' 안에서 짐을 실은 적 트루퍼를 노리세요';
+      case 16:return swift.name+' · 이동 '+swift.mov+'칸으로 맥동 경보 지역에서 빠져나오세요';
+    }
+  }
+  function prep(){
+    const units=deck.map(id=>unitById(id)).filter(Boolean).map(u=>EliteGrowth.stats(u,EliteGrowth.status(profileData,u.id)));
+    const leader=units[0],g=leader&&EliteGrowth.status(profileData,leader.id);
+    const status=!g?'':g.ready?'성장 가능':g.cost?'조각 '+g.fragments+'/'+g.cost:'최고 레벨';
+    const growth=g&&!profileData.master?'<button type="button" data-captain-growth="'+leader.id+'" '+(g.ready?'data-ready':'')+
+      '>캡틴 '+leader.name+' · '+status+' ›</button>':'';
+    const hint=growth&&ExpeditionProgress.growthPath(profileData,leader.id);
+    return '<div class="missionPrep"><p><b>내 편성</b> '+tip(stage,units)+'</p>'+
+      (hint?'<small class="captainPath">'+hint+'</small>':'')+
+      growth+'<button type="button" data-prepare>편성 변경 ›</button></div>';
+  }
+  function bindPrep(dialog){
+    const owner=activeProfile,epoch=profileData.rewardBook.epoch,team=prefFaction,n=stage;
+    const valid=()=>owner===activeProfile&&epoch===profileData?.rewardBook.epoch&&team===prefFaction&&n===stage;
+    dialog.querySelector('[data-prepare]').onclick=()=>{
+      dialog.close();
+      if(valid())showMenu('deck');
+    };
+    const growth=dialog.querySelector('[data-captain-growth]');
+    if(growth)growth.onclick=()=>{
+      dialog.close();
+      if(valid())Expedition.openElite(growth.dataset.captainGrowth,()=>{
+        if(!valid())return;
+        showMenu('stages');openMissionBrief();
+      });
+    };
+  }
+  // Prefer a previously cleared mission. Completing an objective is never
+  // a prerequisite for the regular route or for unlocking the next stage.
+  function next(data,f,n){
+    for(let i=1;i<SEASON_COUNT;i++){
+      const candidate=(n+i-1)%SEASON_COUNT+1;
+      if(CampaignRewards.done(data,f,candidate)&&!CampaignRewards.medal(data,f,candidate))return candidate;
+    }
+    return null;
+  }
+  function bindResult(panel,match){
+    const outcome=panel.querySelector('.missionOutcome');
+    if(!outcome||!current(match)||!match.receipt)return;
+    const {stageId:n,faction:f,id}=match.attempt;
+    const medal=CampaignRewards.medal(profileData,f,n),earned=medal===id;
+    const count=CampaignRewards.medalCount(profileData,f,n-missionNumber(n)+1,5);
+    const target=medal?next(profileData,f,n):n;
+    const title=earned?'훈장 획득':medal?'훈장 보유':'';
+    const complete=CampaignRewards.medalCount(profileData,f)===SEASON_COUNT;
+    const progress=complete?'세력 '+SEASON_COUNT+'/'+SEASON_COUNT:count+'/5'+(count===5&&!target?' 완료':'');
+    const line=document.createElement('span');
+    line.className='honorResult';
+    if(medal)line.dataset.earned='';
+    line.innerHTML='<b>'+badge+title+'</b> '+progress;
+    panel.querySelector('.reportBody>section>h3').append(line);
+    if(!medal&&match.winner!==0)outcome.append(' · 훈장 획득에는 승리가 필요합니다');
+    if(!target||prefFaction!==f)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=medal?'다음 훈장 ›':'훈장 재도전 ›';
+    button.onclick=()=>{
+      if(!current(match)||state!==match||prefFaction!==f||menu!=='result')return;
+      stage=target;arenaOpen=false;save();showMenu('stages');openMissionBrief();
+    };
+    line.append(button);
+  }
+  return {qualified,region,collection,requirement,tip,prep,bindPrep,bindResult,next};
+})();
+
 // The shop and after-action report use the same profile transactions as
 // ordinary supply drops. Opening a preview never makes a purchase or claim.
 const ExpeditionProgress=(()=>{
@@ -93,21 +213,39 @@ const ExpeditionProgress=(()=>{
     focus?.focus({preventScroll:true});
     if(!deck.includes(id))toast(deck.length===DECK_SIZE?'교체할 대원을 내린 후 '+u.name+'의 ＋를 누르세요':u.name+'의 ＋를 눌러 탑승시키세요');
   }
+  function growthPath(data,id){
+    const g=EliteGrowth.status(data,id);
+    if(!g.cost||data.master)return '';
+    if(g.ready){
+      const u=unitById(id),before=EliteGrowth.stats(u,g),after=EliteGrowth.stats(u,{...g,level:g.level+1});
+      const attack=after.atk-before.atk;
+      return 'Lv.'+g.level+' → '+(g.level+1)+' · 체력 +'+(after.hp-before.hp)+
+        (attack?' · 공격 +'+attack:' · 방어 +'+Number(((after.defense-before.defense)*100).toFixed(2))+'%p');
+    }
+    const left=g.cost-g.fragments;
+    return '다음 레벨까지 '+left+'조각 · 캡틴 출격 후 승리 +1'+
+      (CampaignRewards.hasRegion(data)?'':' · 첫 지역 완주 시 캡틴 +10');
+  }
   function summary(r){
-    const id=r.regionCaptain||r.captain;
+    const a=state?.attempt;
+    const leaderId=r.mode==='campaign'&&!r.fragmentsOnly&&a?.profile===activeProfile&&
+      a.epoch===profileData.rewardBook.epoch&&profileData.owned[r.faction]?.includes(a.leader)?a.leader:null;
+    const id=r.regionCaptain||r.captain||leaderId;
     const g=id&&EliteGrowth.status(profileData,id);
     const caption=g&&(g.ready?'성장 가능':g.cost?g.fragments+' / '+g.cost+' 조각':'최고 레벨');
     const bonus=r.regionCaptain?'<div>첫 지역 완주 · '+unitById(r.regionCaptain).name+' 조각 +10</div>':'';
     const leader=id?'<button type="button" data-grow="'+id+'" '+(g.ready?'data-ready':'')+'>'+unitById(id).name+' · '+caption+' ›</button>':'';
     const recruits=r.members.filter(m=>m.status==='joined').map(m=>
       '<button type="button" data-board="'+m.id+'">'+unitById(m.id).name+' 편성 ›</button>').join('');
-    return !id&&!recruits?'':bonus+'<div class="reportProgress">'+leader+recruits+'</div>';
+    const hint=leaderId&&growthPath(profileData,id);
+    return !id&&!recruits?'':bonus+'<div class="reportProgress">'+leader+recruits+'</div>'+
+      (hint?'<small class="captainPath">'+hint+'</small>':'');
   }
   function bindReport(panel){
     for(const b of panel.querySelectorAll('[data-board]'))b.onclick=()=>formation(b.dataset.board);
     for(const b of panel.querySelectorAll('[data-grow]'))b.onclick=()=>Expedition.openElite(b.dataset.grow,()=>showMenu('result'));
   }
-  return {supplyInfo,openPool,formation,summary,bindReport};
+  return {supplyInfo,openPool,formation,summary,bindReport,growthPath};
 })();
 
 // The shop renders one still of the same chest used in the reveal. Coordinates
@@ -664,7 +802,7 @@ const CampaignMissions=(()=>{
     ['우회 수송','광산 2곳 입고','서로 다른 광산 2곳에서 캐리어까지 운반하세요','7라운드 전에 중앙을 지키세요. 경로를 바꾸면 채굴이 다시 시작되니 짐을 실은 뒤 바꾸세요',2,(_,m)=>m.origins.size],
     ['깨진 엄폐물','적 엘리트 1기 처치','적 엘리트 1기를 처치하세요','적 캡틴은 저격수입니다. 암석 뒤에서도 같은 가로줄과 세로줄은 피하세요',1,s=>kills(s)],
     ['골짜기 매복','적중 1회','적 엘리트의 이동을 예측해 적중 피해를 주세요','길이 좁아지는 곳을 찾고 적이 들어올 빈칸에 공격을 예약하세요',1,(_,m)=>m.predictions],
-    ['채석장 돌파','필살기 1회','아군 캡틴의 필살기를 사용하세요','9라운드부터 기습에 대비하세요. 캡틴을 지켜 11라운드에 필살기로 받아치세요',1,s=>Number(s.commanders[0].spent)],
+    ['채석장 돌파','필살기 1회','아군 캡틴의 필살기를 사용하세요','9라운드부터 기습에 대비하세요. 캡틴을 지켜 11라운드에 필살기로 받아치세요',1,s=>Number(!!s.commanders?.[0]?.spent)],
 
     ['공명의 시작','공명 채굴 2곳','서로 다른 광산 2곳에서 공명 중에 채굴을 마치세요','공명 광산은 더 빨리 캘 수 있습니다. 다음 공명 광산으로 이동할 시간을 계산하세요',2,(_,m)=>m.resonance.size],
     ['수송로 차단','적 수송 2회 차단','코리움을 운반 중인 적 트루퍼 2기를 처치하세요','7라운드부터 중앙을 호위하고 짐을 실은 적이 지나갈 길목을 노리세요',2,(_,m)=>m.convoy],
@@ -685,18 +823,37 @@ const CampaignMissions=(()=>{
     const [title,short,goal,hint,required,read]=objectives[stage-1];
     return {title,short,goal,hint,required,read,deck:squads[enemy][stage-1].split(' ')};
   }
-  function progress(match){
+  // Keep field, review and settlement on the very same objective readers.
+  // On STAGE 5 the hull threshold can still be lost, even after a full round.
+  const labels=['중앙 입고','경계 타격','전방 집결','선체 공격','선체 유지',
+    '암석 파괴','광산 입고','적 처치','예측 적중','필살기',
+    '공명 채굴','수송 차단','중앙 입고','적 처치','광산 입고',
+    '맥동 회피','기지 이동','전방 집결','선체 공격','적 격침'];
+  function measure(match){
     if(!match?.missionStats||match.matchMode!=='campaign'||match.rival)return null;
-    const mission=plan(match.stageId,match.teams[1]);
-    const actual=Math.max(0,mission.read(match,match.missionStats));
-    return {...mission,value:Math.floor(actual+1e-8),done:actual+1e-8>=mission.required};
+    const row=objectives[match.stageId-1];
+    if(!row)return null;
+    const required=row[4],actual=Math.max(0,row[5](match,match.missionStats));
+    return {value:Math.floor(actual+1e-8),required,done:actual+1e-8>=required};
+  }
+  function progress(match){
+    const measured=measure(match);
+    return measured&&{...plan(match.stageId,match.teams[1]),...measured};
+  }
+  function counter(match){
+    const m=measure(match);
+    if(!m)return null;
+    const keep=match.stageId===5,met=m.done&&!keep;
+    const label=labels[match.stageId-1],prefix=met?'✓ ':keep?'◇ ':'☆ ';
+    const count=keep?m.value+(m.done?' ≥ ':' < ')+m.required:m.value+'/'+m.required;
+    return {text:prefix+label+' '+count,met,goal:objectives[match.stageId-1][2]};
   }
   function result(match){
     const r=progress(match);
     if(!r)return '';
     return `<p class="missionOutcome" data-goal="${r.done?'done':'miss'}"><strong>선택 목표 ${r.done?'달성':'미달성'}</strong> · ${r.short}<span>${r.value} / ${r.required}</span></p>`;
   }
-  return {plan,progress,result};
+  return {plan,progress,result,counter};
 })();
 
 function launchCampaign(){
@@ -765,11 +922,12 @@ function storyBrief(zone){
 function missionStrip(foe){
   const intel=CampaignMissions.plan(stage,foe);
   const rival=FactionRegistry.get(foe).n;
+  const earned=CampaignRewards.medal(profileData,prefFaction,stage);
   const sniper=intel.deck.some(id=>unitById(id).role==='저격');
   return `<button type="button" class="missionStrip" id="missionBrief" aria-haspopup="dialog"
     aria-label="작전 정보 · ${intel.title} · ${rival}${sniper?' · 적 저격병 편성':''} · 선택 목표 ${intel.short}">
     <span class="missionGoal">${rival}</span>${sniper?'<span class="marksmanWarning">저격</span>':''}
-    <span class="missionSide">선택 · ${intel.short}</span><span class="briefOpen">상세 ›</span>
+    <span class="missionSide"${earned?' data-earned':''}>${earned?'★':'훈장'} · ${intel.short}</span><span class="briefOpen">상세 ›</span>
   </button>`;
 }
 function openMissionBrief(){
@@ -789,9 +947,11 @@ function openMissionBrief(){
       <b>${u.name}</b><span>${i===0?'캡틴 · ':''}${u.role}</span></li>`).join('')}</ol>
     <p class="missionAdvice">${hint}.${missionNumber(stage)===1?' 계속 기지에 머물면 적이 10라운드부터 선체를 노릴 수 있습니다.':''}</p>
     <dl><dt>승리 조건</dt><dd>코리움 ${CFG.goal.toLocaleString('ko-KR')} 확보 또는 적 캐리어 격침</dd>
-      <dt>선택 목표</dt><dd>${intel.goal}<small>승패와 보상에 영향 없이 이번 전투 결과에만 표시됩니다</small></dd></dl>`;
+      <dt>선택 목표</dt><dd>${intel.goal}<small>${MissionHonors.requirement()}</small></dd></dl>
+    ${MissionHonors.collection()}${MissionHonors.prep()}`;
   document.body.append(dialog);
   dialog.querySelector('button').onclick=()=>dialog.close();
+  MissionHonors.bindPrep(dialog);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   dialog.showModal();
 }
@@ -813,9 +973,10 @@ function stageScreen(){
     `<div class="missionRewardHeading"><h2>${missionTitle(stage)}</h2><button id="rewardPreview" aria-label="작전 보상 보기">${label}</button></div>
       ${missionStrip(foe)}
       ${storyBrief(zone)}
-      <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}</span><div>${c.missions.map(({id})=>{
+      <div class="routes">${chapters.map(c=>`<div class="routeRow"><span>${c.title}${MissionHonors.region(c.missions)}</span><div>${c.missions.map(({id})=>{
         const done=completedStage(id),locked=!accessStage(id);
-        return `<button data-stage="${id}" aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):''}</button>`;
+        const medal=CampaignRewards.medal(profileData,prefFaction,id);
+        return `<button data-stage="${id}" ${medal?'data-medal ':''}aria-label="${missionTitle(id)}${locked?' 잠김':done?' 완료':''}${medal?' 훈장 획득':''}" aria-pressed="${id===stage}" class="${locked?'lockedMission':done?'clearedMission':''}">${missionNumber(id)}${locked?icon('lock'):''}</button>`;
       }).join('')}</div></div>`).join('')}</div>`)+
       (canLaunch()?'':'<small>보유 엘리트 5명을 편성하세요</small>');
   stageControls(true);Expedition.bindModes();
@@ -1032,7 +1193,7 @@ function shopScreen(){
 
 function settingsScreen(){
   const hasOld=Object.entries(profileDb).some(([key,a])=>key!==LOCAL_COMMAND&&a?.hash);
-  pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>게임음</span><button id="toggleSound">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
+  pane.innerHTML=`<div class="sectionCode">SYSTEM &nbsp;/&nbsp; ${document.querySelector('.version').textContent}</div><h2>설정</h2><div class="settingRow"><span>게임음</span><button id="toggleSound" aria-label="게임음" aria-pressed="${!mute}">${mute?'꺼짐':'켜짐'}</button></div><div class="settingRow"><span>탐사 배경음악</span><button id="toggleMusic" aria-label="탐사 배경음악" aria-pressed="${FieldMusic.enabled}">${FieldMusic.enabled?'켜짐':'꺼짐'}</button></div>${settingsControls()}<div class="settingRow"><span>진행 데이터</span><b>${volatileStorage?'이번 세션':'이 브라우저에 저장'}</b></div>
   <div class="settingRow"><span>게임 초기화</span><button type="button" id="resetProgress">처음부터 시작</button></div>
   ${hasOld?`<details><summary>기존 지휘관 진행도 열기</summary><form id="legacyForm"><label>지휘관 이름<input name="commander" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>불러오기</button></form></details>`:''}
   <!-- beta-access --><form class="practiceMode" id="practiceForm"><label for="practiceCode">마스터 모드</label>
@@ -1061,7 +1222,7 @@ function updateCreditReadout(){
   cancelAnimationFrame(creditFrame);
   creditTarget=target;
   const show=value=>{shownCredits=value;el.textContent=value===null?'∞':value.toLocaleString('ko-KR')};
-  if(target===null||shownCredits===null||profileData.menuPrefs.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(target===null||shownCredits===null||globalThis.CORIUM_VIEW?.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches){
     show(target);return;
   }
   const from=shownCredits,start=performance.now();
@@ -1142,6 +1303,7 @@ function showBattleReport(pane){
   }
   for(const b of pane.querySelectorAll('[data-report-side]'))b.onclick=()=>roster(+b.dataset.reportSide);
   roster(0);ExpeditionProgress.bindReport(pane);
+  globalThis.CoriumReview?.bind(pane,state);
   const recruit=pane.querySelector('[data-board]');
   if(recruit&&report.win&&!state.rival&&missionNumber(state.stageId)===5){
     const view=document.createElement('button');
@@ -1150,6 +1312,7 @@ function showBattleReport(pane){
     $('editSquad').replaceWith(view);
     $('backLobby').className='secondary';
   }
+  MissionHonors.bindResult(pane,state);
   if($('againAI'))$('againAI').onclick=()=>{arenaOpen=true;showMenu('stages');launchArena()};
   if($('retryStage'))$('retryStage').onclick=()=>{stage=state.stageId;launchCampaign()};
   if($('nextMission'))$('nextMission').onclick=()=>{stage=state.stageId+1;save();showMenu('stages')};

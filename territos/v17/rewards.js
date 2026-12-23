@@ -69,6 +69,14 @@ const CampaignRewards=(()=>{
   const key=(f,n)=>'s1/'+f+'/'+n;
   const eventKey=(n,id)=>'join-'+n+'-'+id.toLowerCase();
   const done=(d,f,n)=>!!d.rewardBook.first[key(f,n)];
+  // A medal points to the first qualifying victory, including repeat
+  // victories. A legacy clear alone is not proof of the optional objective.
+  const medal=(d,f,n)=>d.rewardBook.medals?.[key(f,n)]||null;
+  const medalCount=(d,f,start=1,length=SEASON_COUNT)=>{
+    let count=0;
+    for(let n=start;n<start+length;n++)if(medal(d,f,n))count++;
+    return count;
+  };
   // A regional clear is account-wide. Existing first-clear keys survive
   // reinstallation and migration, and are read before the current receipt.
   const hasRegion=d=>factions.some(f=>[5,10,15,20].some(n=>done(d,f,n)));
@@ -170,6 +178,15 @@ const CampaignRewards=(()=>{
         ...(r.fragmentsOnly===true?{fragmentsOnly:true}:{}),
         members:(Array.isArray(r.members)?r.members:[]).filter(m=>policy.has(m?.id)).map(m=>({id:m.id,status:m.status==='joined'?'joined':'record'}))});
     }
+    if(old.version===version&&old.medals){
+      for(const f of factions)for(let n=1;n<=SEASON_COUNT;n++){
+        const k=key(f,n),id=old.medals[k];
+        if(!b.first[k]||typeof id!=='string'||!Object.hasOwn(b.attempts,id))continue;
+        const receipt=readReceipt(b.attempts[id]);
+        if(receipt.stageId===n&&receipt.faction===f&&receipt.mode==='campaign'&&
+            !receipt.fragmentsOnly&&receipt.base>0)(b.medals??={})[k]=id;
+      }
+    }
     for(const f of factions)for(const n of [5,10,15,20]){
       if(!done(data,f,n))continue;
       const id=reward(n,f).units[0];if(!data.owned[f].includes(id))data.owned[f].push(id);
@@ -238,8 +255,11 @@ const CampaignRewards=(()=>{
       if(log.completed.length===SEASON_COUNT)records.push('epilogue');
       for(const v of records)if(!log.unlocked.includes(v))log.unlocked.push(v);
     }
+    if(!practice&&won&&!d.master&&a.objectiveMet===true&&!medal(d,f,n)){
+      (b.medals??={})[key(f,n)]=a.id;
+    }
     d.credits+=base+extra;
     return record(b,a.id,{stageId:n,faction:f,mode:a.mode,first,base,extra,total:base+extra,members,xp,level:lv,prior,...(captain?{captain}:{}),...(regionCaptain?{regionCaptain}:{})});
   }
-  return {version,starters,policy,reward,eventKey,normalize,settle,readReceipt,done,hasRegion,allowed,next,level,bonus,arena,opponent:seasonOpponent};
+  return {version,starters,policy,reward,eventKey,normalize,settle,readReceipt,done,medal,medalCount,hasRegion,allowed,next,level,bonus,arena,opponent:seasonOpponent};
 })();

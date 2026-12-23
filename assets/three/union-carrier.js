@@ -6,7 +6,7 @@ const designs={
  astra:['Antlered wooden ark','ASTRA / LIVING ARK','#8ce6ac'],
  monarch:['Trojan horse orbital carrier','MONARCH / TROJAN CARRIER','#ffc05c']
 };
-export async function loadCarriers(T,root){
+export async function loadCarriers(T,root,teams){
  const ships=new Map();
  const response=await fetch(new URL('carrier-glb-manifest.json',root),{cache:'no-cache'});
  if(response.status===404)return {ships,state:'legacy'};
@@ -15,12 +15,17 @@ export async function loadCarriers(T,root){
  if(cfg.schema!==1||!Array.isArray(cfg.models))throw Error('Carrier manifest schema');
  // Each faction falls back independently. An empty manifest selects all legacy models.
  let failed=false;
+ async function batch(remaining){
  await Promise.all(cfg.models.map(async spec=>{
+  if(teams&&teams.includes(spec.id)===remaining)return;
   if(!Object.hasOwn(designs,spec.id))return;
   try{ships.set(spec.id,await loadCarrier(T,root,spec))}
   catch(err){failed=true;console.warn('[CORIUM CARRIER]',spec.id,err)}
  }));
- return {ships,state:failed?'fallback':ships.size?'ready':'legacy'};
+ return failed?'fallback':ships.size?'ready':'legacy';
+ }
+ const state=await batch(false);
+ return {ships,state,remaining:teams?()=>batch(true):null};
 }
 async function loadCarrier(T,root,spec){
  const [concept,name,keyColor]=designs[spec.id];

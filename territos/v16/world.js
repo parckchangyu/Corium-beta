@@ -926,6 +926,7 @@ function predictionBrackets(g,e,tile){
           commandVisualReport.guardCells.push({x:tile.x,y:tile.y});
         }
       }
+      globalThis.DockWatch?.draw(g,e,current);
       companyHints(g,e,current,selection);
       if(current.phase==='command')for(const cp of current.captains){
         if(!cp.live||cp.side!==0)continue;

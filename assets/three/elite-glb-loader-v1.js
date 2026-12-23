@@ -1,14 +1,14 @@
-import {secondary,shadeCloth} from './battle-life.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
-import {isolateFootWeights} from './elite-performance.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {secondary,shadeCloth} from './battle-life.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {isolateFootWeights} from './elite-performance.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
 // Approved external miniature GLBs never show legacy geometry while loading; unconverted units retain their original art.
-import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
-import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
-import {loadMercerArt} from './mercer-glb-v1314.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
-import {createUnitArt} from './unit-art-v1313.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {crewEntries,poseCrew,crewReaction} from './crew-motion.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {prepareFieldPose,finishFieldPose,createPack} from './field-action.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {loadMercerArt} from './mercer-glb-v1314.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {createUnitArt} from './unit-art-v1313.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
 import {GLTFLoader} from './examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from './examples/jsm/utils/SkeletonUtils.js';
-import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
-import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=7a209dead6ff60ebd249766e0c27f0b2b8b8d671';
+import {COMMON_CLIPS as CLIPS,selectEliteMotion} from './elite-motion-events.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
+import {makePoseRig,applyPolishedPose} from './union-action-polish.js?rev=c7ab650ee9466d98b55526ca84dc1d5ec2bf6bfd';
 const clipTime=(t,d)=>Math.min(Math.max(0,t),Math.max(0,d-.00001));
 const safeId=id=>/^[UBA](0[1-9]|1[0-9]|20)$/.test(id);
 export function prepareMiniatureMaterial(T,m){
@@ -27,7 +27,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
  if(v4&&(known.size!==60||manifest.models.length!==60||new Set(manifest.models.map(m=>m.sha256)).size!==60))throw Error('Incomplete five-head roster');
  // V4 always supplies U01. Skip the superseded 1.6 MB GLB and its decoder.
  const base=v4?createUnitArt(T,catalog):await loadMercerArt(T,catalog,root);
- const entries=new Map(),records=new Map(),oldInfo=new Map(base.info().map(x=>[x.id,x]));let ended=false;
+ const entries=new Map(),records=new Map(),oldInfo=new Map(v4?[]:base.info().map(x=>[x.id,x]));let ended=false;
  const crews=crewEntries(manifest,catalog);
  const royal=manifest.monarch||[],royalUnits=catalog.monarch||[];
  if(royal.length||(v4&&royalUnits.length)){
@@ -93,7 +93,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    })().catch(e=>{rec.status='failed';rec.error=String(e.message||e);console.error('[CORIUM elite]',id,rec.error);return null;});
    return rec.promise;
  }
- function meta(id){const old=oldInfo.get(id),m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:(m.provider==='Higgsfield'?'higgsfield-':'artlist-')+manifest.style,anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
+ function meta(id){const old=oldInfo.get(id)??base.info(id)[0],m=entries.get(id);return {...old,signature:m.sha256.slice(0,16),sourceSha256:m.sha256,triangles:m.triangles,bones:m.bones,clips:m.clips,sculpt:(m.provider==='Higgsfield'?'higgsfield-':'artlist-')+manifest.style,anatomy:null,external:true,modelStatus:records.get(id)?.status??'unloaded'};}
  function promote(row,id,rec){
    if(ended||row._retired||!rec?.asset||row.external)return;
    const scene=cloneSkeleton(rec.asset.scene),head=scene.getObjectByName(entries.get(id).headBone);
@@ -234,7 +234,7 @@ export async function loadEliteArt(T,catalog,root=new URL('./',import.meta.url))
    x.shadow.removeFromParent();row.external=null;
  }
  function dispose(){ended=true;for(const r of records.values())if(r.asset)releaseAsset(r.asset);geometry.dispose();shadowMat.dispose();base.dispose();}
- function info(){return [...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}
+ function info(){return [...(v4?base.info():[]),...oldInfo.values()].map(a=>entries.has(a.id)&&records.get(a.id)?.status==='ready'?meta(a.id):entries.has(a.id)?{...a,requestedExternal:true,modelStatus:records.get(a.id)?.status??'unloaded'}:a);}
  // Warm the opening hand and the remaining squad without blocking the game loop.
  // Two background requests at a time; explicitly deployed units still get immediate priority.
  let warming=0;const warmQueue=new Set();

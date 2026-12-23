@@ -1,3 +1,31 @@
+// Local overrides belong to this display, never to a squad, cloud revision or save.
+// Keep inheriting each untouched option from the user's existing account settings.
+const MobileDisplay=(()=>{
+  const key='corium:beta:display:v1';
+  const valid=(k,v)=>k==='fps'?[30,60].includes(v):k==='quality'?['auto','low'].includes(v):
+    ['particles','reduceMotion','vibration'].includes(k)&&typeof v==='boolean';
+  function read(){
+    try{
+      const stored=JSON.parse(localStorage.getItem(key));
+      if(stored&&typeof stored==='object'&&!Array.isArray(stored))
+        return Object.fromEntries(Object.entries(stored).filter(([k,v])=>valid(k,v)));
+    }catch{}
+    return {};
+  }
+  function settings(account){
+    const overrides=read();
+    if(!('reduceMotion' in overrides)&&globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      overrides.reduceMotion=true;
+    return {...account,...overrides};
+  }
+  function save(k,v){
+    if(!valid(k,v))return false;
+    try{localStorage.setItem(key,JSON.stringify({...read(),[k]:v}));return true}
+    catch{return false}
+  }
+  return Object.freeze({settings,save});
+})();
+
 // The BETA account owns progression. Never mutate UNITS, even for mirrored teams.
 const EliteGrowth=(()=>{
   const cap=30,duplicate=10;
@@ -285,8 +313,8 @@ function loadProfile(name){
   activeProfile=name;
   profileData=profileShape(profileDb[name].data);
   profileBaseline=copyData(profileData);
-  globalThis.CORIUM_VIEW=profileData.menuPrefs;
-  document.documentElement?.classList?.toggle?.('reduceFx',profileData.menuPrefs.reduceMotion);
+  globalThis.CORIUM_VIEW=MobileDisplay.settings(profileData.menuPrefs);
+  document.documentElement?.classList?.toggle?.('reduceFx',globalThis.CORIUM_VIEW.reduceMotion);
   prefFaction=profileData.faction;
   deck=profileData.deck.slice();
   stage = profileData.stage;
@@ -543,6 +571,7 @@ async function settleMatch(match){
   const attempt=match.attempt&&{...match.attempt,captain:match.commanders?.[0]?.deployed?match.commanders[0].id:null,result:['win','loss','draw'][match.winner],round:match.round};
   if(attempt?.fragmentsOnly&&(attempt.result!=='win'||!attempt.captain))return;
   if(!attempt?.result||!(match.carrierHP.some(hp=>hp<=0)||match.corium.some(ore=>ore>=CFG.goal)||match.round>=CFG.roundLimit)||!attempt||attempt.test||!['campaign','arena'].includes(attempt.mode)||match.settling||match.receipt)return;
+  if(match.missionStats)attempt.objectiveMet=MissionHonors.qualified(match);
   match.settling=true;cachePending(attempt);
   try{
     const receipt=await payAttempt(attempt);

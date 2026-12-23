@@ -282,6 +282,10 @@ const FieldSound = (() => {
   notes['finale/horn']=[[155,196,.51],[157,198,.51],[309,394,.45,.018],
     [195,150,.58,.49],[197,152,.58,.49],[391,302,.48,.51]];
   movementMix['finale/horn']=['finale/horn',1,.28];
+  movementMix['watch/near']=['haul',.87,.23];
+  movementMix['watch/breach']=['haul',.68,.34];
+  dress('watch/near','latch',.82,.38,'plate',.75,.19,.118);
+  dress('watch/breach','plate',.64,.53,'bronze',.78,.34,.13);
   movementMix['finale/strain']=['haul',.72,.31];
   movementMix['finale/land']=['deposit',.78,.50];
   important.add('finale/strain');important.add('finale/horn');
@@ -1041,6 +1045,10 @@ const FieldMusic=(()=>{
     if(!canAudio())return;
     const inMatch=document.getElementById('main')?.classList.contains?.('hide');
     const match=inMatch&&typeof state!=='undefined'?state:null;
+    if(!inMatch&&(document.getElementById('coriumBoot')||document.querySelector('.authScreen[open]'))){
+      if(awake)suspend();
+      return;
+    }
     const blocked=audioUnavailable()||!!match?.pause||globalThis.Howler?.ctx?.state==='interrupted';
     if(blocked){if(!wasBlocked)FieldSound.silence();wasBlocked=true;suspend();return}
     const next=inMatch?sectorFor(match?.stageId??stage).music:'first-light',mode=match?.phase||null;

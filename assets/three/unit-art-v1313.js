@@ -687,8 +687,8 @@ export function createUnitArt(T,catalog){
     if(a.signaturePose)sculptPose(row,time,p.moving,strike,reduced);
     row.cargo.visible=!!u.carry;row.outline.visible=!showcase;
   }
-  function info(){
-    return all.map(u=>{const a=asset(u.id);return {id:u.id,faction:u.faction,name:u.name,role:u.role,weapon:a.weapon,gear:u.design.gear,signature:a.signature,triangles:a.triangles,parts:a.partCount,revision:catalog.revision,sculpt:a.sculpt||null,skillIds:u.skills||[],stats:u.stats||null,anatomy:{...a.anatomy,headUnits:a.anatomy.adultHeight/a.anatomy.headHeight}}});
+  function info(id){
+    return (id?[byId.get(id)]:all).map(u=>{const a=asset(u.id);return {id:u.id,faction:u.faction,name:u.name,role:u.role,weapon:a.weapon,gear:u.design.gear,signature:a.signature,triangles:a.triangles,parts:a.partCount,revision:catalog.revision,sculpt:a.sculpt||null,skillIds:u.skills||[],stats:u.stats||null,anatomy:{...a.anatomy,headUnits:a.anatomy.adultHeight/a.anatomy.headHeight}}});
   }
   function dispose(){for(const a of cache.values())for(const b of a.parts)b.g.dispose();for(const g of geometries.values())g.dispose();mat.dispose();cache.clear();geometries.clear()}
   return {instantiate,animate,info,dispose,revision:catalog.revision,asset,byId};

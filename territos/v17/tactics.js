@@ -444,6 +444,7 @@ function updateScoreReadouts(final=false){
   }
 }
 function updateHUD(){
+  globalThis.DockWatch?.refresh(state);
   if(!state||state.settlingCommand)return;if(selection&&!selection.live)hidePanels();updateSlots();
   const action=state.phase==='action';
   // The internal action budget is a safety estimate. Only count down a guaranteed window.

@@ -80,7 +80,7 @@ const SkillBook=(()=>{
         read.textContent=message;
       };
       demo.mount({id:s.id,name:s.name,kind:s.kind,template:s.template,holder:caster?.id??(s.id==='C09'&&s.holders.find(u=>u.id==='U01')||s.holders[0])?.id,description:s.description,
-        landscape:window.matchMedia('(orientation: landscape)'),preferences:{...profileData.menuPrefs},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
+        landscape:window.matchMedia('(orientation: landscape)'),preferences:{...globalThis.CORIUM_VIEW},sound:(kind,pan)=>{if(!mute)FieldSound.play(kind,pan)},onStatus});
     };
     frame.srcdoc=`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="${esc(document.baseURI)}"><style>*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden;background:#10232c}</style><canvas id="stage" aria-label="5×5 스킬 시연 전장"></canvas><script>globalThis.CORIUM_SKILL_PREVIEW=true<\/script>${scripts.map(src=>`<script src="${esc(src)}"><\/script>`).join('')}</html>`;
   }
