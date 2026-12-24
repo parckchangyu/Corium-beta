@@ -27,3 +27,5 @@ Regional ambience — original CORIUM procedural audio design, created for v1.23
 Field Foley — original procedural effects by CORIUM.
 
 Phase latches — original CORIUM mechanical synthesis, generated from scratch.
+
+CORIUM • engagement.mp3 — 28 original sound effects edited from four OpenAI Sound generations, 2026-12-24. No music.

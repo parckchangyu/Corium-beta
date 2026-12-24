@@ -1,5 +1,5 @@
-import {attackFitting,attackPose,stowedTips} from './armament.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
-import {PERFORMANCE} from './elite-performance.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1';
+import {PERFORMANCE} from './elite-performance.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.
@@ -40,10 +40,14 @@ export function createTrails(T,parent){
  // Keep short result marks legible from either diagonal. A line in a
  // fixed vertical world plane can collapse to a dot on a camera turn.
  const right=new T.Vector3(),up=new T.Vector3();
+ const volleys=new Set();
+ ribbon.volley=key=>{if(volleys.has(key)||used>=96)return false;volleys.add(key);return true};
+ ribbon.extra=(path,w,col,o)=>{if(remaining<=0||used>=112)return false;remaining--;ribbon(path,w,col,o);return true};
+ let remaining=0;
  ribbon.face=(p,x,y,lift=0)=>p.clone().addScaledVector(right,x).addScaledVector(up,y).addScaledVector(eye,-lift);
  return {
    begin(camera){
-     used=0;camera.getWorldDirection(eye);
+     remaining=22;volleys.clear();used=0;camera.getWorldDirection(eye);
      right.setFromMatrixColumn(camera.matrixWorld,0).normalize();
      up.setFromMatrixColumn(camera.matrixWorld,1).normalize();
    },
@@ -124,6 +128,59 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 const wakes={
  U:[0x59d8ff,.76], B:[0xff7336,.54], A:[0x5bf3b0,.33], M:[0xffcd69,.57]
 };
+function salvoSpacing(id){
+  if(id==='U10'||id==='U14')return .055;
+  if(id==='U04'||id==='U13'||id==='B19')return .074;
+  return 0;
+}
+function drawSalvo(sh,t,fit,start,b,flip,accent,offset,track,spacing,stroke){
+  const age=t*(sh.duration||.26),fade=1-t;
+  const block=sh.result==='intercept',graze=sh.result==='graze';
+  const heavy=fit.kind==='lob'||fit.family==='hammer'||fit.family==='club';
+  const rim=block?0xa3ebff:0xffbb64;
+  if(fit.shot){
+    // Sliding hot segments follow the very same parabola or bank as the
+    // original tracer. Trails spread at midflight and meet at the snapshot.
+    const shots=spacing===.055?3:spacing?2:1;
+    const span=heavy?.15:fit.kind==='aim'?.072:.095;
+    for(let j=0;j<shots;j++){
+      const u=(age-spacing*j)/span;
+      if(u<0||u>=1)continue;
+      const sign=j===1?-flip:flip;
+      const head=Math.min(1,u*1.48+.07),tail=Math.max(0,u*1.48-.48);
+      stroke(f=>{
+        const v=tail+(head-tail)*f,swell=v*(1-v)*4;
+        const p=track(v);
+        return j?offset(p,0,sign*.064*swell,.053*swell):p;
+      },heavy?.088:spacing?.047:.035,j?0xffdc90:accent,1-u*u);
+      if(j&&u<.55){
+        const flash=1-u/.55;
+        stroke(f=>offset(start,.23*flash*f,.068*sign*f,.04*f),.069,0xffcc72,flash);
+      }
+    }
+  }else if(!block&&!graze&&!fit.thrust&&
+      ['blade','claw','twin'].includes(fit.family)&&t>.19&&t<.91){
+    // Curving reverse edge on recovery. No second flash at the victim.
+    const u=(t-.19)/.72,lead=1-(1-u)**2;
+    stroke(f=>{
+      const v=lead*(.31+.69*f);
+      return offset(b,-.09-.27*v*v,flip*(.32-.68*v),.22*Math.sin(v*Math.PI)-.19*v);
+    },.065*(1-.58*u),accent,Math.sin(Math.PI*u)*.96);
+  }
+  if(block||graze||heavy||(!fit.shot&&fit.family==='shield')){
+    // Braced and glancing blows break sideways. Weighty impacts kick a
+    // low pair of hot fragments out, skip once, then cool on the ground.
+    for(const side of [-1,1]){
+      if(graze&&side!==flip)continue;
+      const v0=Math.max(0,t-.17*fade);
+      stroke(f=>{
+        const u=v0+f*(t-v0),h=u<.65?1.6*u*(.65-u):2*(u-.65)*(1-u);
+        return offset(b,(block?-.49:graze?.12:.24)*u,side*(heavy?.56:.39)*u,
+          h*(side>0?1.7:1.1)-Math.min(u/.65,1)*.31);
+      },heavy?.049:.035,rim,.95*(1-t*t));
+    }
+  }
+}
 export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,pulse,particles,reduced,receipts,crowding,readLead=true}){
  const score=PERFORMANCE[sh.eliteId];
  if(!score||t<0||t>=1)return false;
@@ -150,6 +207,11 @@ export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,
  // After the contact beat the wake clears in the actual direction of the
  // exchange. Use long streaks only on a major hit or a braced deflection.
  const block=sh.result==='intercept';
+ const detailed=!low&&readLead&&overlap<.39&&(!crowding||crowding.size<=6)&&
+    !['miss','evade','blocked'].includes(sh.result)&&
+    strip.volley?.(sh.side+'/'+sh.eliteId+'/'+sh.deployment+'/'+sh.take);
+ const spacing=detailed&&fit.shot?salvoSpacing(sh.eliteId):0;
+ if(detailed&&!fit.shot)drawSalvo(sh,t,fit,start,b,flip,accent,offset,null,0,strip.extra);
  // Reuse the secondary line of a blow as a faction silhouette.
  const signature=(path,width,reverse=false)=>{
    const sign=(reverse?-1:1)*flip,alpha=.90*fade;
@@ -235,8 +297,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,
    // Contact is at t=0. These are decaying tracers, not a delayed second hit.
    const spell=fit.kind==='spell',bow=fit.kind==='bow',aim=fit.kind==='aim';
    const height=fit.kind==='lob'?.79:spell?.32:bow?.19:.036;
-   const path=f=>{
-     const u=t*.88+(1-t*.88)*f;
+   const track=u=>{
      // Keep the muzzle and contact snapshots fixed. Bank to the same
      // side on successive shots so the arc reads even along the camera axis.
      if(sh.bypass){
@@ -246,7 +307,9 @@ export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,
      const sway=spell?.17*Math.sin(2*Math.PI*u)*flip:aim?0:lateral*.16;
      return offset(start.clone().lerp(b,u),0,sway*wave(u),height*wave(u));
    };
-   ribbon(path,thick*(sh.bypass?.74:aim?.48:bow?.54:.74),accent,fade);
+   const path=f=>track(t*.88+(1-t*.88)*f);
+   ribbon(path,thick*(sh.bypass?.74:aim?.48:bow?.54:.74),accent,fade*(spacing?.58:1));
+   if(detailed)drawSalvo(sh,t,fit,start,b,flip,accent,offset,track,spacing,strip.extra);
    if(faction==='A'||faction==='M'||style==='brace'||style==='scan')
      signature(path,thick*.81);
    if(spell){
@@ -281,7 +344,7 @@ export function drawStrike(sh,t,row,{point,lanePoint,bay,low,ribbon:strip,spark,
  // The secondary material pass borrows the original event snapshot. No
  // re-sampling of animated mounts, roster lookups or future attack data.
  if(!low&&(sh.result!=='predicted'||heavy)&&overlap<.39&&(!crowding||crowding.size<=6))
-   globalThis.CoriumBattleArt?.shot(point,sh,t,start,b,fit,variant,
-     row?.g?.userData?.unitArt?.motionPolish?.rhythm==='finish',ribbon);
+   if(!strip.volley||detailed)globalThis.CoriumBattleArt?.shot(point,sh,t,start,b,fit,variant,
+     row?.g?.userData?.unitArt?.motionPolish?.rhythm==='finish',ribbon,spacing);
  return true;
 }

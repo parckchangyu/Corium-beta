@@ -1,7 +1,7 @@
 // Model-space fittings for the approved miniatures. Side, bind pitch and
 // transverse offset describe the scanned prop, independent of combat stats.
-import {basicRange} from './basic-attacks.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
-import {LAND} from './deployment.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
+import {basicRange} from './basic-attacks.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1';
+import {LAND} from './deployment.js?rev=7624ffac3b39f3b5c69da22ef8b31695e5acbbb1';
 const fittings={
  U01:['shield',-1,0,61], U02:['shield',1], U03:['fist',1], U04:['rifle',-1,-60,19],
  U05:['fist',-1], U06:['blade',1,-59,-27,'SSTSST'], U07:['hammer',-1,-71], U08:['pole',-1,82],
@@ -413,8 +413,14 @@ export function deliver(T,r,v,balance){
  const h=v.attack?[.012,-.102,.091,-.029,.061,-.068][i]:0,turn=i%2?-1:1;
  const arc=v.attack&&i===4?.059:v.attack&&i===5?-.038:0;
  const cross=v.cross||0;
- const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>solve(T,r,side,
-   [x+side*(.028*cross+arc*(side===s?1:.55)),y+.068*cross,z],p,a,bank,clamp(e*w),cross);
+ const hold=(side,x,y,z,p,a=0,bank=0,w=1)=>{
+   const cue=v.kineticGrip,offset=cue&&(side===s?cue.lead:cue.other);
+   if(offset){
+     x+=offset[0];y+=offset[1];z+=offset[2];p+=offset[3];a+=offset[4];bank+=offset[5];
+   }
+   solve(T,r,side,[x+side*(.028*cross+arc*(side===s?1:.55)),y+.068*cross,z],
+     p,a,bank,clamp(e*w),cross);
+ };
  const ready=()=>hold(-s,-s*.134,.145,.173,-52,9*s,0,v.skill?.37:.91);
  // The prop follows its fitted wrist. Leave the other hand free to cue a
  // release, so two users of the same skill need not share a casting arm.

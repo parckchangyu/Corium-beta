@@ -181,7 +181,7 @@ const SeasonActives=(()=>{
     if(s.id==='SA02'&&phase==='release')cue.displaced=t.deployment;
     if(cues.length>=30)cues.shift();
     cues.push(cue);
-    if(['FM01','FM02','SM01','SM02','FU04','FU05','FB03','FB05','FA05','FM05'].includes(s.id)){
+    if(['FM01','FM02','SM01','SM02','FU04','FU05','FB03','FB05','FA05','FM05','FU03','FB04','FA03','FA04','FM03','FM04'].includes(s.id)){
       if(!(instant&&phase==='cast'))audio('cin/'+s.id+'/'+phase,phase==='cast'?u:t);
       return cue;
     }
