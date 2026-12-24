@@ -53,7 +53,8 @@ export function project(state,seat){
   frame.library=(seat?state.enemyLibrary:state.library)??[];
   frame.enemyHand=[];frame.enemyLibrary=[];frame.used=[];
   frame.viewSide=0;
-  frame.openingClosed=!!(state.friendOpeningClosed?.[seat]??(!seat&&state.openingClosed));
+  // A private draw must not disclose the other seat's choice or free use.
+  frame.handExchanges=[state.handExchanges?.[seat]??0,0];
   if(frame.skillSides)frame.skillSides=frame.skillSides.map(local);
   if(frame.squadIds){
     // The renderer identifies the captain by slot 0. A disclosed non-leader

@@ -13,8 +13,7 @@ let cached;
 function program(source){
   if(cached&&cached.source===source)return cached;
   if(typeof source!=='string'||!source.length)throw Error('Missing packaged battle engine');
-  // The opening doctrine is shared by both human seats. Single-player free
-  // swaps and reminders stay disabled. The room handles both hands below.
+  // The opening doctrine is shared by both human seats.
   // The study worker does not load the player's drag-to-retarget extension.
   // Reuse it here, validating both reservations from their actual owner.
   let code=editing(source,one);
@@ -67,10 +66,7 @@ function launchRoom(mapId,seed,players){
   launch({mode:'friend',campaignDifficulty:false,skillSides:[],teams,eliteStats,enemyDeck:squads[1],
     environmentSeed:seed>>>0,deckRandom:[seeded(seed+1),seeded(seed+2)]});
   if(!state||state.matchMode!=='friend')throw Error('Friend battle unavailable');
-  state.friendOpeningClosed=[false,false];
   const random=[seeded(seed+3),seeded(seed+4)];
-  const hand=side=>side?state.enemyHand:state.hand;
-  const library=side=>side?state.enemyLibrary:state.library;
   const cell=p=>Number.isInteger(p?.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<8&&p.y<8
     ?{x:p.x,y:p.y}:null;
   const find=(side,id)=>state.captains.find(u=>u.live&&u.side===side&&u.id===id);
@@ -100,23 +96,6 @@ function launchRoom(mapId,seed,players){
     for(const u of state.captains)if(u.live&&u.side===side)reviewBerthOrders(u);
     return true;
   }
-  function exchange(side,id){
-    const cards=hand(side),pile=library(side),idx=cards.indexOf(id);
-    if(state.round!==1||state.phase!=='command'||state.friendOpeningClosed[side]||
-       idx<0||cards.length!==2||pile.length!==DECK_SIZE-2)return false;
-    cards[idx]=pile.shift();pile.push(id);
-    state.friendOpeningClosed[side]=true;
-    return true;
-  }
-  function redraw(side){
-    const cards=hand(side),pile=library(side),n=cards.length;
-    if(!n||state.corium[side]<CFG.tokenSwapCost)return false;
-    state.friendOpeningClosed[side]=true;
-    spendCorium(side,CFG.tokenSwapCost);
-    pile.push(...cards.splice(0));shuffle(pile,random[side]);
-    for(let i=0;i<n;i++)draw(side);
-    return true;
-  }
   function identify(t){
     if(!t||t.side!==0&&t.side!==1)return null;
     if(t.id!=null&&t.serial!=null)return null;
@@ -136,8 +115,10 @@ function launchRoom(mapId,seed,players){
     if(command&&state.ready[side])return false;
     const point=cell(op.target??op);
     switch(op.type){
-      case 'exchange':return exchange(side,op.id);
-      case 'shuffle':return redraw(side);
+      case 'shuffle':
+        // Two taps on the free button must not silently buy a paid redraw.
+        if(op.drawCount!==undefined&&op.drawCount!==state.handExchanges[side])return false;
+        return swapFullHand(side,random[side]);
       case 'trooper':return produceTrooper(side);
       case 'mine':{
         const i=op.index;
@@ -151,16 +132,18 @@ function launchRoom(mapId,seed,players){
         const i=op.index===undefined?['hp','atk','capacity'].indexOf(op.key):op.index;
         return Number.isInteger(i)&&i>=0&&i<=2&&applyTrooperUpgrade(side,i);
       }
-      case 'deploy':{
-        if(!point||!deployElite(side,op.id,point))return false;
-        state.friendOpeningClosed[side]=true;
-        return true;
-      }
+      case 'deploy':return !!point&&deployElite(side,op.id,point);
       case 'sail':return Number.isInteger(op.index)&&sail(side,op.index);
       case 'cancel':if(op.key==='sail')return sail(side,null);break;
     }
     const u=find(side,op.id);
     if(!u||op.deployment!==undefined&&op.deployment!==u.deployment)return false;
+    // Even legacy clients may supply a cell or unit. Ignore it entirely:
+    // Automatic skills resolve immediately against the server-side board.
+    if(op.type==='skill'&&typeof op.skill==='string'&&FieldAbilities.isAutomatic(op.skill)){
+      if(state.phase!=='action'||op.queued||op.retarget||!u.activeSkills.includes(op.skill))return false;
+      return FieldAbilities.playerSkill(side,u,null,op.skill);
+    }
     const reference=op.target?.id!=null||op.target?.serial!=null;
     const body=reference?identify(op.target):null;
     if(reference&&!body)return false;

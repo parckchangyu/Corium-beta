@@ -91,20 +91,45 @@ for(const side of [0,1]){
       assert.equal(s.carrierHP[foe]<hp,direct);
     }
   });
-  test('seat '+side+' · opening exchange is private, free once, then paid shuffle follows the live price',()=>{
+  test('seat '+side+' · a full redraw is free once, costs 200 thereafter and cannot swap a single card',()=>{
     const e=room(),s=e.state();
-    const hand=side?s.enemyHand:s.hand,pile=side?s.enemyLibrary:s.library,opp=side?s.hand:s.enemyHand;
-    const other=opp.slice(),[first,next]=hand,draw=pile[0];
-    assert.equal(e.act(side,{type:'exchange',id:first}),true);
-    assert.deepEqual(hand,[draw,next]);assert.equal(pile.at(-1),first);
-    assert.equal(e.act(side,{type:'exchange',id:next}),false);
-    assert.equal(s.friendOpeningClosed[1-side],false);
-    assert.equal(s.corium[side],300);
-    assert.equal(e.act(side,{type:'shuffle'}),true);
-    assert.equal(s.corium[side],0);
+    const hand=()=>side?s.enemyHand:s.hand,pile=()=>side?s.enemyLibrary:s.library;
+    const other=(side?s.hand:s.enemyHand).slice(),first=hand().slice();
+    assert.deepEqual(s.corium,[200,200]);assert.deepEqual(s.handExchanges,[0,0]);
+    assert.equal(e.act(side,{type:'exchange',id:first[0]}),false);
+    assert.deepEqual(hand(),first);
+    const shuffle={type:'shuffle',cost:0,free:true,side:1-side};
+    for(const count of [1,2]){
+      const before=hand().slice();
+      const request={...shuffle,drawCount:count-1};
+      assert(e.act(side,request));
+      assert.equal(e.act(side,request),false);
+      assert.equal(hand().length,2);assert.ok(hand().every(id=>!before.includes(id)));
+      assert.equal(new Set([...hand(),...pile()]).size,5);
+      assert.equal(s.handExchanges[side],count);assert.equal(s.handExchanges[1-side],0);
+      assert.equal(s.corium[side],count===1?200:0);
+      assert.equal(s.coriumSpent[side],count===1?0:200);
+      assert.deepEqual(side?s.hand:s.enemyHand,other);
+    }
+    s.corium[side]=199;
+    const before=hand().slice();
+    assert.equal(e.act(side,shuffle),false);
+    assert.deepEqual(hand(),before);assert.equal(s.handExchanges[side],2);
+    assert.equal(s.corium[side],199);
+    assert(e.act(1-side,shuffle));assert.equal(s.corium[1-side],200);
+    assert.equal(s.handExchanges[1-side],1);
+  });
+
+  test('seat '+side+' · deployment does not spend the free redraw and an invalid draw cannot consume it',()=>{
+    const e=room(),s=e.state();
+    deploy(e,side);
+    const funds=s.corium[side],hand=side?s.enemyHand:s.hand,pile=side?s.enemyLibrary:s.library;
+    assert.equal(hand.length,1);
     assert.equal(e.act(side,{type:'shuffle'}),false);
-    assert.equal(hand.length,2);assert.equal(new Set([...hand,...pile]).size,5);
-    assert.deepEqual(opp,other);
+    assert.deepEqual(s.handExchanges,[0,0]);
+    hand.push(pile.shift());
+    assert(e.act(side,{type:'shuffle'}));assert.equal(s.corium[side],funds);
+    assert.equal(s.handExchanges[side],1);
   });
 
   test('seat '+side+' · reject stale, foreign and malformed input, then resolve an actual move and return',()=>{
@@ -139,6 +164,23 @@ for(const side of [0,1]){
     assert.ok((side?s.enemyHand:s.hand).includes(u.id));
   });
 
+  test('seat '+side+' · all three tracks start at Lv.1 and stop charging at Lv.10',()=>{
+    const e=room(),s=e.state();
+    s.corium[side]=100000;
+    for(const index of [0,1,2]){
+      assert.equal(s.upgrades[side][index],0);
+      for(let i=1;i<=9;i++){
+        assert.ok(e.act(side,{type:'upgrade',index}));
+        assert.equal(s.upgrades[side][index],i);
+      }
+      const before=[s.corium[side],s.coriumSpent[side]];
+      assert.equal(e.act(side,{type:'upgrade',index}),false);
+      assert.equal(s.upgrades[side][index],9);
+      assert.deepEqual([s.corium[side],s.coriumSpent[side]],before);
+      assert.equal(s.upgrades[1-side][index],0);
+    }
+  });
+
   test('seat '+side+' · real troop capacity, mine assignments and upgrade spending',()=>{
     const e=room(),s=e.state();
     const before=s.mineSelection[side][0],foe=s.mineSelection[1-side].slice();
@@ -152,6 +194,66 @@ for(const side of [0,1]){
     assert.equal(s.coriumSpent[1-side],0);
     assert.equal(s.coriumSpent[side],s.economy.expansionCost[0]+s.economy.recruitCost);
   });
+
+  test('seat '+side+' · C09 takes the only legal step immediately and ignores client targets',()=>{
+    for(const target of [undefined,{x:2,y:3},{id:'U99',side:1-side}]){
+      const e=room(),s=e.state(),u=deploy(e,side);
+      const op={type:'skill',id:u.id,deployment:u.deployment,skill:'C09',target};
+      assert.equal(e.act(side,op),false);
+      assert.ok(!u.commands?.length);
+      commit(e);
+      Object.assign(u,{x:4,y:3});
+      s.troops=[];s.obstacles=[];s.environment.rocks=[];s.wallCells.clear();
+      for(let y=2;y<=4;y++)for(let x=3;x<=5;x++)if(x!==4||y!==3)s.wallCells.add(8*y+x);
+      assert.equal(e.act(side,op),false);
+      assert.equal(s.skillMetrics.C09?.casts||0,0);
+      s.wallCells.delete(8*3+5);
+      assert.equal(e.act(side,{...op,queued:true}),false);
+      assert.equal(e.act(side,{...op,retarget:true}),false);
+      assert.equal(e.act(side,{...op,deployment:u.deployment+1}),false);
+      assert.equal(e.act(side,op),true);
+      assert.deepEqual([u.x,u.y],[5,3]);
+      assert.equal(s.skillMetrics.C09.casts,1);
+      assert.equal(s.castQueue.length,0);
+      assert.ok(!u.commands.includes('skill/C09'));
+      assert.equal(e.act(side,op),false);
+    }
+  });
+
+  for(const [skill,faction,prefix,slot] of [
+    ['C01','union','U',5],['FA03','astra','A',8],['FB04','black_comet','B',5],['SA01','astra','A',5]
+  ]){
+    test('seat '+side+' · '+skill+' automatically resolves a legal target, never a reservation',()=>{
+      const squad=player(1,faction,prefix),id=prefix+'0'+slot;
+      if(slot===5)[squad.squad[2],squad.squad[4]]=[squad.squad[4],squad.squad[2]];
+      else squad.squad[2].id=id;
+      const e=room({players:[squad,squad]}),s=e.state();
+      s.corium=[300,300]; // Expensive Astra deployments are legal after mining.
+      for(const i of [0,1])assert.equal(e.act(i,{type:'deploy',id,...dock(i)}),true);
+      const u=s.captains.find(v=>v.side===side),foe=s.captains.find(v=>v.side!==side);
+      Object.assign(u,{x:4,y:3});Object.assign(foe,{x:7,y:4});
+      s.troops=[];s.wallCells.clear();s.obstacles=[];s.environment.rocks=[];
+      const op={type:'skill',id,skill,deployment:u.deployment};
+      const legacy={...op,target:{id,side:skill==='FA03'?side:1-side,x:5,y:4,curhp:1}};
+      assert.equal(e.act(side,legacy),false);
+      assert.ok(!u.commands?.length);
+      commit(e);
+      assert.equal(e.act(side,legacy),false); // A forged wound or nearby position has no effect.
+      if(skill==='FA03')u.curhp-=90;
+      else foe.x=5;
+      assert.equal(e.act(side,{...op,deployment:foe.deployment}),false);
+      assert.equal(e.act(side,{...op,skill:skill==='FA03'?'FB04':'FA03'}),false);
+      assert.equal(e.act(side,{...legacy,queued:true}),false);
+      assert.equal(e.act(side,{...legacy,retarget:true}),false);
+      const ownHp=u.curhp,foeHp=foe.curhp;
+      assert.equal(e.act(side,side?{...op,target:{id:'U99',side:1}}:op),true);
+      if(skill==='FA03')assert.ok(u.curhp>ownHp);
+      else assert.ok(foe.curhp<foeHp);
+      assert.equal(s.skillMetrics[skill].casts,1);
+      assert.equal(s.castQueue.length,0);
+      assert.equal(e.act(side,op),false);
+    });
+  }
 
   test('seat '+side+' · combat never trusts a submitted target body, skill list or damage',()=>{
     const e=room(),s=e.state(),u=deploy(e,side),foe=deploy(e,1-side);
