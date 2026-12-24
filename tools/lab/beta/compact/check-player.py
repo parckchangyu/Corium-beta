@@ -14,6 +14,7 @@ class Files(SimpleHTTPRequestHandler):
 
 
 def check(page,shots):
+    page.emulate_media(reduced_motion='reduce')
     page.evaluate('frame=()=>{}')
     page.locator('#homeStart').tap()
     page.locator('[data-stage="1"]').first.tap()
@@ -41,6 +42,8 @@ def check(page,shots):
           const buttons=[...dock.querySelectorAll('.commandActions>button')];
           const size=buttons[0].getBoundingClientRect();
           const box=dock.getBoundingClientRect();
+          if(Math.abs(box.width-.8*dock.offsetWidth)>.5||Math.abs(box.height-.8*dock.offsetHeight)>.5)
+            issues.push([model.id,'dock scale',box.width,box.height]);
           if(box.x<0||box.right>innerWidth||dock.scrollWidth>dock.clientWidth+1)issues.push([model.id,'dock',box.x,box.right,dock.scrollWidth,dock.clientWidth]);
           if(buttons.length!==skills.length+6)issues.push([model.id,'count',buttons.length,skills.length]);
           for(const b of buttons){
@@ -84,6 +87,34 @@ def check(page,shots):
             shots.mkdir(parents=True,exist_ok=True)
             page.screenshot(path=shots/f'{w}-compact.png')
         assert not results['issues'] and results['evasion'] and results['max']>=3
+        # The two popovers live outside the dock. Check each input route
+        # using screen coordinates, including long-press without casting.
+        def check_tip(selector,button):
+            tip=page.locator(selector)
+            tip.wait_for()
+            assert tip.evaluate("""el=>{
+              const b=el.getBoundingClientRect();
+              return Math.abs(b.width-.8*el.offsetWidth)<.5 && Math.abs(b.height-.8*el.offsetHeight)<.5 &&
+                b.left>=0 && b.right<=innerWidth && b.top>=0;
+            }""")
+            b=button.bounding_box()
+            r=tip.bounding_box()
+            assert r['y']+r['height']<=b['y'] and r['x']<=b['x']+b['width']/2<=r['x']+r['width']
+
+        for key in ['[data-info-elite=stats]','[data-info-elite=passive]','[data-skills=C09]']:
+            button=page.locator('.eliteDock '+key)
+            button.tap()
+            check_tip('#elitePopover',button)
+            button.tap()
+            assert not page.locator('#elitePopover').count()
+        button=page.locator('.eliteDock [data-skills]').last
+        button.hover()
+        page.mouse.down()
+        try:
+            check_tip('#heldSkillTip',button)
+        finally:
+            page.mouse.up()
+        assert not page.locator('#heldSkillTip').count()
 
 
 if __name__=='__main__':

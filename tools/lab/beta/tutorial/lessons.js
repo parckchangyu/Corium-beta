@@ -68,6 +68,8 @@ globalThis.BasicTraining=function(h){
       done:()=>state.phase==='action'&&b.y===3&&state.time>=1.5},
     {title:'다음 명령을 준비하세요',text:'적과 두 칸 떨어졌어요\n다음 커맨드에서 이 거리를 이용해 볼게요'}
   ];
+  // Stop between the first and second shots, after the recoil is visible.
+  const firstHit={play:true,hold:true,speed:.2,follow:.35,done:()=>b.curhp<b.hp};
   const attack=[
     {checkpoint:true,title:'적의 초상을 누르세요',text:'아래쪽 적군 목록에서 통뼈를 골라 보세요',enter(){setup();lock()},focus:other,done:()=>selection===b},
     tap('상세 스탯을 누르세요','적의 사거리를 먼저 읽으면 안전한 위치를 고를 수 있어요','[data-info-elite="stats"]',()=>eliteInfo==='stats'),
@@ -76,7 +78,7 @@ globalThis.BasicTraining=function(h){
     mode('attack','공격을 누르세요','공격할 수 있는 칸이 표시돼요'),
     fire('통뼈가 있는 칸을 누르세요','명령은 지정한 칸을 기준으로 판정해요'),
     ready(),
-    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',play:true,hold:true,done:()=>b.curhp<b.hp},
+    {title:'첫 타격을 지켜보세요',text:'적이 그 자리에 남아 있어요',...firstHit},
     {title:'첫 타격 성공',text:'적군 초상 옆에 타격이 떴어요\n적이 그 칸에 남아 있으면 연속으로 맞아요',focus:other},
     {checkpoint:true,title:'이동과 공격을 이어 보세요',text:'한 번에 여러 명령을 예약할 수 있어요\n먼저 이동을 누르세요',enter:contact,focus:'[data-mode="move"]',done:()=>a.mode==='move'},
     move(flank,'옆 칸으로 이동하세요','이동을 마친 칸에서 다음 공격이 시작돼요'),
@@ -84,14 +86,14 @@ globalThis.BasicTraining=function(h){
     fire('두 번째 명령을 지정하세요','통뼈가 서 있는 칸을 누르세요'),
     {title:'① 이동　② 공격',text:'이동한 뒤 사거리가 닿으면 공격해요\n준비되면 두 명령을 실행해 볼게요',focus:'[data-mode="move"],[data-mode="attack"]'},
     ready(),
-    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',play:true,hold:true,done:()=>b.curhp<b.hp},
+    {title:'이동 후 첫 타격',text:'먼저 옆으로 이동한 뒤 공격을 시작했어요',...firstHit},
     {checkpoint:true,title:'이번엔 공격부터',text:'같은 상황에서 공격을 먼저 예약해 보세요',enter:contact,focus:'[data-mode="attack"]',done:()=>a.mode==='attack'},
     fire('지금 위치에서 공격하세요','출발하기 전의 사거리가 기준이에요'),
     mode('move','이동을 누르세요','공격을 마친 뒤 이동할 칸을 정할게요'),
     move(flank,'같은 옆 칸을 누르세요','이번에는 이동이 두 번째 명령이에요'),
     {title:'① 공격　② 이동',text:'첫 타격 직후에는 아직 제자리예요\n예약한 공격을 마쳐야 이동을 시작해요',focus:'[data-mode="move"],[data-mode="attack"]'},
     ready(),
-    {title:'끝까지 지켜보세요',text:'제자리에서 공격한 뒤 이동하는 순서를 확인하세요',play:true,done:()=>a.x===5&&b.curhp<b.hp},
+    {title:'끝까지 지켜보세요',text:'제자리에서 공격한 뒤 이동하는 순서를 확인하세요',play:true,done:()=>a.x===5&&b.curhp<b.hp&&state.elapsed+1e-8>=a.stepAt+a.stepDuration},
     {title:'같은 두 명령, 다른 결과',text:'먼저 거리를 좁힐 때는 이동부터\n지금 위치가 유리하면 공격부터 예약하세요'}
   ];
   const passive='[data-info-elite="passive"]';
@@ -122,7 +124,10 @@ globalThis.BasicTraining=function(h){
   }
   const lesson=(role,text,enter)=>({checkpoint:true,title:()=>role+' · '+RolePassives.get(role).name,
     text,enter,next:'전투 보기'});
-  const observe=(title,text,done)=>({title,text,play:true,hold:true,enter(){hidePanels();phaseAction()},done});
+  // Show the exchange, including the next swing or the stagger after a
+  // splash hit. Healing at the round boundary is already a complete action.
+  const observe=(title,text,done)=>({title,text,play:true,hold:true,enter(){hidePanels();phaseAction()},
+    done:()=>done()&&(state.phase!=='action'||state.time+1e-8>=1.25)});
   const damaged=u=>u.curhp<u.hp;
   info.push(
     lesson('수호','존 머서와 옆의 아군이 모두 적의 사거리와 시야 안에 있어요. 적이 아군을 노려요',()=>{
@@ -168,7 +173,7 @@ globalThis.BasicTraining=function(h){
     choose({x:4,y:2},'공격','통뼈를 지정하세요','이제 바로 앞에 적이 있어요',()=>planAttack(a,b,b),()=>a.order?.kind==='attack'),
     {title:'① 이동　② 돌진　③ 공격',text:'버튼의 숫자가 실제 실행 순서예요\n경계를 고르면 이 세 명령은 모두 취소돼요',focus:'[data-mode="move"],[data-skills="C03"],[data-mode="attack"]'},
     ready(),
-    {title:'순서대로 실행 중',text:'두 칸 걸은 뒤 돌진하고 마지막에 공격해요',play:true,done:()=>a.y===3&&b.curhp<b.hp},
+    {title:'순서대로 실행 중',text:'두 칸 걸은 뒤 돌진하고 마지막에 공격해요',play:true,follow:.35,done:()=>a.y===3&&b.curhp<b.hp},
     {title:'첫 타격 성공',text:'스킬로 위치가 바뀌면 다음 명령의 사거리도 바뀌어요'}
   ];
   function incoming(){
@@ -192,12 +197,12 @@ globalThis.BasicTraining=function(h){
     {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
     skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
     choose({x:4,y:6},'회피','한 칸 물러나세요','뒤쪽 빈칸으로 피하면 적의 사거리에서 벗어나요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
-    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,done:()=>state.time>.65},
-    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,done:slip},
+    {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,speed:.25,done:()=>state.time>.65},
+    {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,speed:.25,done:slip},
     {title:'공격이 멈췄어요',text:'회피 −0이 한 번 떴어요\n남은 공격이 있을 때 이동기로 적의 상하좌우 한 칸에 붙어 보세요',enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
     dash('적 바로 앞으로 돌진하세요','표시된 빈칸으로 들어가세요\n장애물이 사이를 막으면 추격할 수 없어요'),
-    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,done:resumed},
+    {title:'공격을 이어 갑니다',text:'적군 초상 옆에 뜨는 판정을 확인하세요',play:true,hold:true,speed:.25,done:resumed},
     {title:'추격 성공',text:'적군 초상 옆에 재조준이 떴어요\n같은 적에게 남은 공격을 이어 갔어요\n훈련 목록에서 멈춤 없이 다시 연습할 수 있어요',focus:other}
   ];
   const timed=[

@@ -29,7 +29,7 @@ const phrases=[
  ['처음부터 다시 시작하시겠습니까?','다시 시작할까요?']
 ];
 export async function installInterface(patch){
-  const colors=await readFile(new URL('interface.css',import.meta.url),'utf8');
+  const colors=(await Promise.all(['interface.css','field-glass.css'].map(name=>readFile(new URL(name,import.meta.url),'utf8')))).join('\n');
   const shorten=src=>phrases.reduce((s,[long,short])=>s.replaceAll(long,short),src);
   for(const f of ['beta-portal.js','territos/v17/tactics.js','territos/battle-v15.js','territos/v17/shell.js'])await patch(f,shorten);
   await patch('beta-portal.css',s=>s+'\n'+colors);

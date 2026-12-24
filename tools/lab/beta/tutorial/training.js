@@ -305,6 +305,7 @@ globalThis.Training=(()=>{
         text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?(inAcademy()?'\n훈련 목록에서 첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
     }
     s.current=item;
+    s.played=0;s.finishAt=null;
     setPlayback(!!item.play);
     item.enter?.();
     if(s.current!==item)return;
@@ -342,7 +343,14 @@ globalThis.Training=(()=>{
     const s=session;
     if(!s||!state||state.pause||LandscapeGate.blocked())return;
     const item=s.current;
-    if(s.hold||!item.done?.()||item!==s.current)return;
+    if(s.hold)return;
+    if(s.finishAt===null){
+      if(!item.done?.()||item!==s.current)return;
+      // An impact can land on the very first tick. Keep the reaction in
+      // motion before pausing. Latch once, since some cues last only one tick.
+      if(item.follow)s.finishAt=s.played+item.follow;
+    }
+    if(s.finishAt!==null&&s.played+1e-8<s.finishAt&&state.phase==='action'&&state.winner===null)return;
     if(item.hold){
       s.hold=true;setPlayback(false);
       const next=s.coach.querySelector('[data-wait]');
@@ -358,8 +366,17 @@ globalThis.Training=(()=>{
     if(!play)frameRemainder=0;
     session.root.dataset.playing=String(play);
   }
+  // Scale wall time only. Keep the fixed step, targeting windows and
+  // command settlement intact. Longer examples return to normal speed.
+  function frameSeconds(dt){
+    const s=session,delta=Math.min(.1,dt);
+    if(s.timed||s.played+1e-8>=1.25)return delta;
+    const speed=s.current.speed??(state.phase==='action'?.5:1);
+    return delta*speed;
+  }
   function step(dt){
     if(!playing())return;
+    session.played+=dt;
     tick(dt);
     check();
   }
@@ -386,5 +403,5 @@ globalThis.Training=(()=>{
     });
   }
   menuScreens.training=hub;
-  return Object.freeze({ids,active,start,preview,district,finishMock,recordWin,claiming:()=>claiming,playing,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
+  return Object.freeze({ids,active,start,preview,district,finishMock,recordWin,claiming:()=>claiming,playing,frameSeconds,step,berth:t=>session?.id!=='03'||!!session.current.berth?.(t)});
 })();

@@ -40,7 +40,7 @@ globalThis.AdvancedTraining=function(h){
     {title:'트루퍼가 일하는 곳',text:'광산 번호 아래 숫자가 배정 인원이에요\n경로를 정해 주면 스스로 채굴하고 캐리어로 돌아와요',
       focus:'[data-mine] [data-assigned]',next:'교전 보기'},
     {...run('인접하면 자동 교전','광산 근처에서 두 트루퍼가 만났어요\n별도 명령 없이 서로 공격하는 모습을 보세요',()=>worker.hp<worker.maxhp&&rival.hp<rival.maxhp),
-      enter(){
+      speed:.4,enter(){
         hidePanels();
         worker=place(activeTroops(0).find(t=>!t.foreman),{x:4,y:4});
         rival=place(activeTroops(1).find(t=>!t.foreman),wing);
@@ -229,7 +229,7 @@ globalThis.AdvancedTraining=function(h){
       },done:()=>hero.mode==='ultimate'},
     wingTarget(),
     ready('폭격은 발동 2초 뒤에 떨어져요\n그 순간 V자 안에 있는 아군도 피해를 받아요'),
-    run('폭격까지 2초','폭격 범위와 적의 위치를 확인하세요',()=>cast()&&!state.wings.length),
+    {...run('폭격까지 2초','폭격 범위와 적의 위치를 확인하세요',()=>cast()&&!state.wings.length),follow:.45},
     {title:'폭격 순간의 위치가 중요해요',text:'세 칸 안의 유닛은 현재 체력의 100%를 잃어요\n미리 빠져나가면 폭격을 피할 수 있어요',
       html:()=>stats(['적 엘리트 생존',state.captains.filter(u=>u.side&&u.live).length+' / 3']),next:'블랙코멧'},
     {checkpoint:true,title:'블랙코멧 · 깡통따기',text:'적군이 코리움 3,200을 모았어요\n지금은 액션 중이에요\n깡통따기를 눌러 즉시 발동하세요',
@@ -259,7 +259,7 @@ globalThis.AdvancedTraining=function(h){
     {title:'적 존 머서를 누르세요',text:'액션이 시작되면 필살기가 발동하고 강화된 상태로 공격해요',
       tiles:[here({x:4,y:4},'공격',()=>{if(planAttack(hero,enemy,enemy))finishTargeting(hero)})],done:()=>hero.order?.kind==='attack'},
     ready('체력과 기본 공격력·방어력이 200% 증가해요\n강화된 방어력도 경계할 때만 적용돼요'),
-    run('캡틴 강화 중','캡틴의 체력과 강화 효과를 확인하세요',()=>hero.ascended&&state.time>=.75),
+    run('캡틴 강화 중','캡틴의 체력과 강화 효과를 확인하세요',()=>hero.ascended&&state.time>=1.25),
     {title:'사용한 라운드부터 3라운드',text:'11라운드에 사용했으니 13라운드까지 강화돼요\n14라운드에 원래 능력치로 돌아와요',
       enter(){showCaptain(hero)},focus:'[data-health]',html:()=>stats(['최대 체력',health+' → '+hero.hp],['기본 공격력 · 기본 방어력','+200%'])}
   ];

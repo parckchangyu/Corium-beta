@@ -50,6 +50,7 @@ globalThis.FriendField=(()=>{
         const row=old.get(identity(fresh));if(!row)continue;
         old.delete(identity(fresh));keep(fresh,row);
         if(key==='captains'||key==='troops'){
+          globalThis.CoriumVitals?.remote(scene,next,row,fresh);
           if(fresh.route?.length&&fresh.route.length===row.route?.length&&
             fresh.route.every((p,i)=>!dist(p,row.route[i])))fresh.route.forEach((p,i)=>keep(p,row.route[i]));
           for(const name of ['strike','impact','windup']){
@@ -65,6 +66,11 @@ globalThis.FriendField=(()=>{
     }
     rows('captains',u=>u.deployment);
     rows('troops',u=>u.side+'/'+u.serial);
+    // A removed trooper still appears as a damage receipt key for one impact.
+    for(const [u,hit] of next.damageCues||[]){
+      if(!u.id&&u.hp<=0&&!bindings.has(u)&&hit.at>scene.elapsed)
+        globalThis.CoriumVitals?.add(scene,u,-((hit.amount||0)+(hit.sacrifice||0)),hit.at);
+    }
     rows('fallen',u=>[u.side,u.id,u.serial,u.x,u.y,u.at].join('/'));
     for(const name of ['zones','skillCues','passiveCues','ultimateCues','deliveryCues']){
       rows(name,q=>[q.effect,q.id,q.phase,q.side,q.caster,q.x,q.y,q.at??q.createdAt,q.until,q.source?.deployment].join('/'));

@@ -1,3 +1,16 @@
+/* Keep the existing line breaks and button grid. The HUD and training
+   pointers measure the transformed rectangles in screen coordinates. */
+#app{--elite-ui-scale:.8}
+#app #modal.open.actionDock.eliteDock{
+  transform-origin:50% 100%;
+  transform:translateX(-50%) scale(var(--elite-ui-scale))
+}
+/* Both tips are positioned from their top-left corner outside the dock. */
+#app #elitePopover,#app #heldSkillTip:has(.battleSkill){
+  transform-origin:0 0;
+  transform:scale(var(--elite-ui-scale))
+}
+
 /* One fixed cell per action, including the two details and captain special.
    Size all cells together so cooldowns and order badges never move a target. */
 #app #modal.open.eliteDock .commandActions{
