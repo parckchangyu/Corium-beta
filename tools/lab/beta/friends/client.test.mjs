@@ -8,13 +8,13 @@ import vm from 'node:vm';
 const client=readFileSync(new URL('client.js',import.meta.url),'utf8');
 const frame=()=>new Promise(resolve=>setImmediate(resolve));
 
-function tab({endpoint='wss://match.test/play',hash='',host='field.test',search='',academy=false}={}){
+function tab({endpoint='wss://match.test/play',hash='',host='field.test',search='',academy=false,cold=0}={}){
   const requests=[],sockets=[],storage=new Map(),timers=new Set(),messages=[];
   class WebSocket{
     static OPEN=1;
     constructor(url){
       this.url=url;this.readyState=0;sockets.push(this);
-      queueMicrotask(()=>{this.readyState=1;this.onopen()});
+      if(sockets.length>cold)queueMicrotask(()=>{this.readyState=1;this.onopen()});
     }
     send(raw){requests.push(JSON.parse(raw))}
     reply(msg){this.onmessage({data:JSON.stringify(msg)})}
@@ -40,11 +40,12 @@ function tab({endpoint='wss://match.test/play',hash='',host='field.test',search=
     $:id=>id==='friends'?button:null,
     showMenu(name){ctx.menu=name},Expedition:{friendsScreen(){ctx.mounted=true}},
     FriendField:{active:()=>ctx.state?.matchMode==='friend',receive:s=>ctx.state=s,
-      result:result=>ctx.result=result,reset:()=>{if(ctx.state?.matchMode==='friend')ctx.state=null}},
+      result:result=>ctx.result=result,updateResult:()=>ctx.updates=(ctx.updates||0)+1,
+      reset:()=>{if(ctx.state?.matchMode==='friend')ctx.state=null}},
     FriendCodec:{decode:s=>s}
   };
   vm.runInNewContext(client.replace('__FRIEND_ENDPOINT__',JSON.stringify(endpoint)),ctx);
-  return {ctx,link:ctx.FriendLink,requests,sockets,storage,messages,run,button};
+  return {ctx,link:ctx.FriendLink,requests,sockets,storage,messages,run,button,timers};
 }
 const code='ABC1234';
 const room={code,seat:0,ready:[false,false],occupied:[true,false],rule:'owned',stage:1,status:'lobby',revision:7};
@@ -121,4 +122,71 @@ test('a seat resumed in another tab is not repeatedly reclaimed',async()=>{
   assert.equal(t.link.room(),null);
   assert.equal(t.storage.size,0);
   t.ctx.visit();assert.equal(t.sockets.length,1);
+});
+
+test('Retry initial handshakes only, never a transmitted create or join',async()=>{
+  for(const operation of ['create','join']){
+    const t=tab({cold:2});t.run(0);
+    const task=operation==='create'?t.link.create({stage:2,rule:'equal',bestOf:3}):t.link.join(code);
+    await frame();assert.equal(t.link.starting(),1);assert.equal(t.requests.length,0);
+    t.run(15000);await frame();assert.equal(t.link.starting(),2);
+    t.run(2000);await frame();t.sockets[1].close();await frame();
+    assert.equal(t.requests.length,0);t.run(4000);await frame();
+    assert.equal(t.link.starting(),0);assert.equal(t.requests.length,1);
+    assert.equal(t.requests[0].type,operation);
+    if(operation==='create')assert.equal(t.requests[0].bestOf,3);
+    const rejection=assert.rejects(task);
+    t.sockets[2].close();await rejection;
+    assert.equal(t.timers.size,0);assert.equal(t.storage.size,0);
+  }
+});
+
+test('Cancel or change account during cold startup prevents late connections',async()=>{
+  for(const stage of ['account','connect','delay','changed']){
+    const t=tab({cold:1});t.run(0);
+    const task=assert.rejects(t.link.create({stage:1,rule:'owned'}));
+    if(stage!=='account')await frame();
+    if(stage==='delay'){t.sockets[0].close();await frame()}
+    if(stage==='changed'){t.ctx.activeProfile=':beta:next';t.ctx.visit()}
+    else t.link.cancelStart();
+    await task;
+    assert.equal(t.requests.length,0);assert.equal(t.timers.size,0);
+    assert.equal(t.link.starting(),0);assert.equal(t.link.room(),null);
+  }
+  const t=tab({cold:1,hash:'#friend='+code});
+  t.run(0);await frame();t.link.cancelStart();await frame();t.ctx.visit();
+  assert.equal(t.ctx.location.hash,'');assert.equal(t.requests.length,0);
+});
+
+test('Rematch restores a finished seat, starts a fresh match, and ignores late packets',async()=>{
+  const t=tab();await create(t);
+  const ws=t.sockets[0];
+  const playing={...room,bestOf:3,match:1,score:[0,0],status:'playing',votes:null};
+  ws.reply({type:'room',room:playing});ws.reply({type:'state',match:1,data});
+  const finished={...playing,status:'finished',score:[0,1],votes:[false,false]};
+  ws.reply({type:'room',room:finished});
+  ws.reply({type:'result',match:1,winner:1,reason:'surrender'});
+  assert.equal(t.storage.size,1);
+  ws.close();await assert.rejects(t.link.rematch(true));t.run(500);await frame();
+  const resumed=t.sockets[1];
+  assert.equal(t.requests[1].type,'resume');
+  resumed.reply({type:'room',room:finished,req:2});
+  resumed.reply({type:'result',match:1,winner:1,reason:'surrender'});
+  const vote=t.link.rematch(true);await frame();
+  assert.deepEqual(t.requests[2],{req:3,type:'rematch',match:1,accept:true});
+  resumed.reply({type:'room',room:{...finished,votes:[true,false]},req:3});
+  await vote;assert(t.ctx.updates>0);
+  resumed.reply({type:'room',room:{...playing,score:[0,1],match:2}});
+  assert.equal(t.ctx.state,null);
+  resumed.reply({type:'state',match:2,data:{...data,round:1}});
+  resumed.reply({type:'state',match:1,data});
+  resumed.reply({type:'result',match:1,winner:0,reason:'surrender'});
+  assert.equal(t.ctx.state.round,1);
+  assert(t.link.act({type:'guard'}));assert.equal(t.requests[3].match,2);
+  const end=t.link.surrender();await frame();
+  assert.equal(t.requests[4].match,2);resumed.reply({type:'ok',req:5});await end;
+  resumed.reply({type:'room',room:{...finished,match:2,score:[0,2]}});
+  resumed.reply({type:'result',match:2,winner:1,reason:'surrender'});
+  resumed.reply({type:'room',room:{...finished,match:2,score:[0,2],votes:null}});
+  assert.equal(t.storage.size,0);await assert.rejects(t.link.rematch(true));
 });

@@ -25,7 +25,7 @@ globalThis.FriendLink=(()=>{
   const guestID=local?'local-'+crypto.randomUUID():null;
   let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
-  let latest=null,openedHash='',initialized=false;
+  let latest=null,openedHash='',initialized=false,warming=null;
   const pending=new Map();
   function problem(message){
     if(FriendField.active())toast(message,'error');
@@ -49,6 +49,7 @@ globalThis.FriendLink=(()=>{
     Expedition.friendsScreen();
   }
   function clear(remove){
+    cancelStart();
     clearTimeout(retry);retry=null;
     const old=ws;ws=connect=null;
     old?.close();quitPending();
@@ -62,7 +63,7 @@ globalThis.FriendLink=(()=>{
     refresh();
   }
   function schedule(){
-    if(retry||finished||leaving||!resume||!allowed()||owner!==activeProfile)return;
+    if(retry||leaving||!resume||!allowed()||owner!==activeProfile)return;
     const delay=Math.min(4000,500*2**Math.min(3,attempts++));
     retry=setTimeout(()=>{retry=null;restore()},delay);
   }
@@ -73,7 +74,9 @@ globalThis.FriendLink=(()=>{
       if(request?.type==='resume'){
         waiting=false;
         resume=null;store(null);
-        if(FriendField.active()){
+        if(finished&&room){
+          room={...room,votes:null};FriendField.updateResult();
+        }else if(FriendField.active()){
           finished=true;
           FriendField.result({winner:null,reason:'expired'});
         }else{room=null;invite='';refresh()}
@@ -83,6 +86,10 @@ globalThis.FriendLink=(()=>{
     if(msg.type==='room'){
       const r=msg.room;
       if(!r||typeof r.code!=='string'||!Array.isArray(r.ready)||!Array.isArray(r.occupied))return;
+      if(room&&room.code===r.code&&room.match!==r.match&&(finished||latest)){
+        FriendField.reset();globalThis.CoriumFeed?.reset?.();
+        latest=null;finished=false;
+      }
       room=r;invite=r.code;
       if(typeof msg.token==='string'&&msg.token&&r.seat!=null){
         resume={code:r.code,token:msg.token};store(resume);
@@ -90,9 +97,13 @@ globalThis.FriendLink=(()=>{
       if(Number.isSafeInteger(msg.seq))sequence=Math.max(sequence,msg.seq);
       if(waiting&&attempts&&FriendField.active())toast('재연결 완료');
       attempts=0;waiting=false;
+      if(finished){
+        if(!r.votes){store(null);resume=null}
+        FriendField.updateResult();
+      }
       refresh();
     }else if(msg.type==='state'){
-      if(!room||room.seat==null||finished||leaving)return;
+      if(!room||room.seat==null||finished||leaving||msg.match!=null&&msg.match!==room.match)return;
       if(state&&state.winner===null&&state.matchMode!=='friend')return;
       const next=FriendCodec.decode(msg.data);
       if(!latest)globalThis.CoriumFeed?.reset?.();
@@ -101,10 +112,10 @@ globalThis.FriendLink=(()=>{
       FriendField.receive(next);
       globalThis.CoriumFeed?.observe?.(state);
     }else if(msg.type==='result'){
-      if(leaving||finished||!room)return;
+      if(leaving||finished||!room||msg.match!=null&&msg.match!==room.match)return;
       finished=true;
       clearTimeout(retry);retry=null;
-      store(null);resume=null;
+      if(!room.votes){store(null);resume=null}
       room={...room,status:'finished'};refresh();
       if(room.seat!=null)FriendField.result(msg);
       else problem('종료된 친선전입니다.');
@@ -133,20 +144,52 @@ globalThis.FriendLink=(()=>{
         clearTimeout(timer);reject(Error('연결 종료'));
         if(ws!==socket)return;
         ws=connect=null;quitPending();
-        if(finished||leaving||owner!==activeProfile)return;
+        if(leaving||owner!==activeProfile||warming||finished&&!resume)return;
         // A second tab explicitly resumed this seat. Do not fight the new
         // connection by repeatedly reclaiming the same player.
         if(event?.code===4001){
-          clear(true);lobby();problem('다른 창에서 이 재연결 완료');return;
+          clear(true);lobby();problem('다른 창에서 접속 중');return;
         }
         if(resume){
           waiting=true;
+          if(finished)FriendField.updateResult();
           toast('재연결 중','error');
           schedule();
         }else if(room||invite)problem('친선전 연결을 확인해 주세요.');
       };
     });
     return connect;
+  }
+  function cancelStart(){
+    const job=warming;
+    if(!job)return;
+    warming=null;
+    job.wake?.();
+    const old=ws;ws=connect=null;old?.close();
+    if(job.type==='preview'){
+      invite='';
+      if(location.hash===openedHash)history.replaceState(history.state,'',location.pathname+location.search);
+    }
+    refresh();
+  }
+  // A free host may sleep. Retry only the opening handshake, never the
+  // request itself. Once sent, a lost acknowledgement is ambiguous.
+  async function handshake(job){
+    const deadline=Date.now()+75000;
+    for(;;){
+      try{return await open()}
+      catch(err){
+        if(job!==warming||owner!==activeProfile||!allowed()||Date.now()>=deadline||job.attempt>=12)throw err;
+        const delay=Math.min(8000,1000*2**job.attempt++);
+        refresh();
+        await new Promise(resolve=>{
+          const timer=setTimeout(resolve,delay);
+          job.wake=()=>{clearTimeout(timer);resolve()};
+        });
+        job.wake=null;
+        if(job!==warming)throw Error('연결 취소');
+      }
+    }
   }
   // Never replay an input after reconnect. The room responds to resume with
   // a fresh projection and its last accepted command sequence.
@@ -169,18 +212,25 @@ globalThis.FriendLink=(()=>{
     if(!allowed())throw Error('로그인이 필요합니다.');
     if(!owner)owner=activeProfile;
     if(owner!==activeProfile)throw Error('계정을 확인해 주세요.');
-    const identity=owner;
-    if(type==='create'||type==='join'){
-      const access=local?guestID:await globalThis.CoriumFriendAccess();
-      if(owner!==identity||!allowed())throw Error('계정 변경');
-      data={...data,access};
+    if(warming||waiting&&type!=='resume')throw Error('연결 중');
+    const identity=owner,first=['create','join','preview'].includes(type);
+    const job=first?{type,attempt:1}:null;
+    if(job){warming=job;refresh()}
+    try{
+      if(type==='create'||type==='join'){
+        const access=local?guestID:await globalThis.CoriumFriendAccess();
+        if(job!==warming||owner!==identity||!allowed())throw Error('연결 취소');
+        data={...data,access};
+      }
+      const socket=await (job?handshake(job):open());
+      if(job&&job!==warming||identity!==owner||identity!==activeProfile||!allowed())throw Error('연결 취소');
+      return transmit(socket,type,data);
+    }finally{
+      if(job&&warming===job){warming=null;refresh()}
     }
-    const socket=await open();
-    if(identity!==owner||identity!==activeProfile)throw Error('계정 변경');
-    return transmit(socket,type,data);
   }
   async function restore(){
-    if(!resume||finished||leaving||owner!==activeProfile)return;
+    if(!resume||leaving||owner!==activeProfile)return;
     waiting=true;
     try{await request('resume',resume)}
     catch{if(resume)schedule()}
@@ -189,7 +239,7 @@ globalThis.FriendLink=(()=>{
     if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
       problem('재연결 대기 중');return false;
     }
-    transmit(ws,'act',{op:{...op,...latest},seq:++sequence}).catch(()=>{});
+    transmit(ws,'act',{match:room.match,op:{...op,...latest},seq:++sequence}).catch(()=>{});
     return true;
   }
   async function leave(){
@@ -228,7 +278,7 @@ globalThis.FriendLink=(()=>{
     if(!/^[a-zA-Z0-9_-]{3,80}$/.test(code)){
       lobby();problem('초대 링크를 확인해 주세요.');return;
     }
-    if(ws)clear(false);
+    if(ws||warming)clear(false);
     invite=code;lobby();
     request('preview',{code}).catch(()=>{
       if(!room&&invite===code)problem('초대 링크·연결 확인');
@@ -247,11 +297,14 @@ globalThis.FriendLink=(()=>{
   setTimeout(visit,0);
   return Object.freeze({
     available:allowed,room:()=>room,code:()=>invite,
-    create:({stage,rule})=>request('create',{stage,rule}),join:code=>request('join',{code}),
-    rules:({stage,rule})=>request('rules',{stage,rule}),
+    starting:()=>warming?.attempt||0,cancelStart,waiting:()=>waiting,
+    create:({stage,rule,bestOf})=>request('create',{stage,rule,bestOf}),join:code=>request('join',{code}),
+    rules:({stage,rule,bestOf})=>request('rules',{stage,rule,bestOf}),
     ready:player=>request('ready',{player,revision:room?.revision}),
     unready:()=>request('unready'),act,
     surrender:()=>waiting||ws?.readyState!==WebSocket.OPEN?
-      Promise.reject(Error('연결 상태를 확인해 주세요.')):request('surrender'),leave
+      Promise.reject(Error('연결 확인')):request('surrender',{match:room?.match}),
+    rematch:accept=>!finished||waiting||!room?.votes||ws?.readyState!==WebSocket.OPEN?
+      Promise.reject(Error('재대결 종료')):request('rematch',{match:room.match,accept}),leave
   });
 })();

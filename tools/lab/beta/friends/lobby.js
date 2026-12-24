@@ -13,7 +13,7 @@ globalThis.CoriumLobby=(()=>{
   const participant=r=>r?.seat===0||r?.seat===1;
   const locked=r=>!!(busy||r&&(r.status!=='lobby'||participant(r)&&r.ready[r.seat]));
   const enabled=ok=>ok?'':' disabled';
-  const ruleName=rule=>rule==='equal'?'전원 레벨 1':'보유 레벨 적용';
+  const ruleName=rule=>rule==='equal'?'전원 Lv.1':'보유 레벨';
   function selectTeam(team){
     const ids=mine(team).map(u=>u.id);
     const base=team===prefFaction?deck:presetDeck(team,1)||[];
@@ -24,7 +24,7 @@ globalThis.CoriumLobby=(()=>{
   function init(){
     const teams=FactionRegistry.active().map(f=>f.id);
     draft={owner:profileData,profile:activeProfile,stage:Number.isInteger(stage)&&stage>=1&&stage<=SEASON_COUNT?stage:1,
-      rule:'owned',teams};
+      rule:'owned',bestOf:1,teams};
     selectTeam(mine(prefFaction).length>=DECK_SIZE?prefFaction:teams.find(t=>mine(t).length>=DECK_SIZE)||prefFaction);
     notice='';fault=false;busy=null;
   }
@@ -92,25 +92,29 @@ globalThis.CoriumLobby=(()=>{
   }
   async function send(method,value){
     if(busy||!active())return;
-    const token={};busy=token;
+    const token={method};busy=token;
     message('');refresh();
     try{
       await FriendLink[method](value);
     }catch{
-      if(busy===token&&!fault)message('요청 실패 · 연결을 확인하세요',true);
+      if(busy===token&&!fault)message('연결 실패 · 다시 시도',true);
     }finally{
       if(busy===token){busy=null;refresh()}
     }
   }
   function act(e){
     const b=e.target.closest('button');
-    if(!active()||!b||b.disabled||busy||!root.contains(b))return;
+    if(!active()||!b||b.disabled||!root.contains(b))return;
     const r=room(),a=b.dataset;
+    if('cancel' in a&&FriendLink.starting()){
+      busy=null;FriendLink.cancelStart();message('연결 취소');return;
+    }
+    if(busy)return;
     if('copy' in a)return copyInvite();
     if('leave' in a)return send('leave');
     if('seat' in a)return choose(+a.seat);
     if(!online())return;
-    if('create' in a&&!r&&valid())return send('create',{stage:draft.stage,rule:draft.rule});
+    if('create' in a&&!r&&valid())return send('create',{stage:draft.stage,rule:draft.rule,bestOf:draft.bestOf});
     if('join' in a&&r?.seat===null&&r.status==='lobby'&&!r.occupied[1]&&valid())return send('join',r.code);
     if(!participant(r)||r.status!=='lobby')return;
     if('unready' in a&&r.ready[r.seat])return send('unready');
@@ -129,8 +133,9 @@ globalThis.CoriumLobby=(()=>{
       selectTeam(node.value);message('');return refresh();
     }
     if(r&&(r.seat!==0||r.status!=='lobby'))return;
-    const settings={stage:draft.stage,rule:draft.rule};
+    const settings={stage:draft.stage,rule:draft.rule,bestOf:draft.bestOf};
     if(node.matches('[data-rule]'))settings.rule=node.value==='equal'?'equal':'owned';
+    else if(node.matches('[data-format]'))settings.bestOf=node.value==='3'?3:1;
     else if(node.matches('[data-stage-id]'))settings.stage=+node.value;
     else return;
     if(!Number.isInteger(settings.stage)||settings.stage<1||settings.stage>SEASON_COUNT)return;
@@ -138,24 +143,24 @@ globalThis.CoriumLobby=(()=>{
     Object.assign(draft,settings);message('');refresh();
   }
   function refresh(){
-    if(!active())return;
+    if(!active()||!activeProfile||!profileData)return;
     if(!draft||draft.owner!==profileData||draft.profile!==activeProfile)init();
-    const r=room(),pending=!r&&!!FriendLink.code(),joined=participant(r),host=!pending&&(!r||r.seat===0),
+    const r=room(),starting=FriendLink.starting(),pending=!r&&!!FriendLink.code(),joined=participant(r),host=!pending&&(!r||r.seat===0),
       open=!r||r.status==='lobby',full=!!r?.occupied?.[1],confirmed=joined&&r.ready[r.seat],
       canEdit=host&&open&&!busy,available=online(),disabled=locked(r);
     if(r){
-      if(r.code===draft.code&&(r.rule!==draft.rule||r.stage!==draft.stage)){
-        notice='설정 변경 · 다시 준비하세요';fault=false;
+      if(r.code===draft.code&&(r.rule!==draft.rule||r.stage!==draft.stage||(r.bestOf??1)!==draft.bestOf)){
+        notice='설정 변경 · 다시 준비';fault=false;
       }
-      draft.code=r.code;draft.rule=r.rule;draft.stage=r.stage;
+      draft.code=r.code;draft.rule=r.rule;draft.stage=r.stage;draft.bestOf=r.bestOf??1;
     }else if(draft.code&&!pending){init()}
-    const {rule,stage:map,faction,ids,captain,teams}=draft;
+    const {rule,stage:map,faction,ids,captain,teams,bestOf}=draft;
     const levels=ids.map(id=>confirmed&&draft.submitted?.[id]||level(id));
     const eligible=valid(),can=available&&!busy&&eligible;
     // Repeated state broadcasts must not dismiss a local editor, steal focus,
     // or restart image loading when nothing visible has changed.
     const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.ready,pending,
-      available,!!busy,eligible,rule,map,faction,ids,captain,levels]);
+      available,!!busy,eligible,rule,map,faction,ids,captain,levels,bestOf,starting]);
     if(last===fingerprint)return;
     last=fingerprint;
     dismiss();
@@ -166,10 +171,10 @@ globalThis.CoriumLobby=(()=>{
     const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
     const hint=!available?'서버 연결을 확인하세요':!eligible?'같은 세력의 대원 5명 필요':
       pending?'초대 확인 중':guest&&full?'입장 마감':
-      host&&r?.ready?.some(Boolean)?'설정 변경 시 양쪽 준비 해제':
-      confirmed?'상대 준비 대기 중':guest?'전장과 레벨 규칙을 확인하세요':'대원 선택 · 교체 또는 캡틴 지정';
+      host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':
+      confirmed?'상대 준비 대기':guest?(bestOf===3?'무승부 제외 · 2선승':'전장 · 레벨 확인'):'대원 교체 · 캡틴 지정';
     const cta=(key,label,ok)=>`<button type="button" class="flGo" data-${key}${enabled(ok)}>${label}</button>`;
-    const action=pending?cta('join','확인 중',false):!r?cta('create','방 만들기',can):
+    const action=starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):!r?cta('create','방 만들기',can):
       !open?cta('closed',status,false):guest?cta('join','입장하기',can&&!full):
       confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
     root.innerHTML=`
@@ -178,10 +183,14 @@ globalThis.CoriumLobby=(()=>{
         <label>전장<select id="flMap" data-stage-id${enabled(canEdit)}>
           ${Array.from({length:SEASON_COUNT},(_,i)=>`<option value="${i+1}"${map===i+1?' selected':''}>${missionTitle(i+1)}</option>`).join('')}
         </select></label>
-        <label>레벨 규칙<select id="flRule" data-rule${enabled(canEdit)}>
+        <label>레벨<select id="flRule" data-rule${enabled(canEdit)}>
           ${['owned','equal'].map(k=>`<option value="${k}"${rule===k?' selected':''}>${ruleName(k)}</option>`).join('')}
         </select></label>
-        <p>성장 보상 · 각인 승수 없음</p>
+        <label>방식<select id="flFormat" data-format${enabled(canEdit)}>
+          <option value="1"${bestOf===1?' selected':''}>단판</option>
+          <option value="3"${bestOf===3?' selected':''}>3판 2선승</option>
+        </select></label>
+        <p>보상 · 각인 승수 제외</p>
       </section>
       <section class="flSquad" aria-label="내 비공개 편성">
         <header><select id="flTeam" data-faction aria-label="세력 선택"${enabled(!disabled)}>
@@ -191,11 +200,16 @@ globalThis.CoriumLobby=(()=>{
           ${id===captain?'<em>캡틴</em>':''}${face(unitById(id),rule,levels[i])}</button>`).join('')}</div>
         <div class="flFoot"><div class="flNotice" role="status"></div>
           ${joined&&open&&!full?'<button type="button" data-copy>초대 링크 복사</button>':''}
-          ${r||pending?'<button type="button" data-leave'+enabled(!busy)+'>나가기</button>':''}${action}
+          ${!starting&&(r||pending)?'<button type="button" data-leave'+enabled(!busy)+'>나가기</button>':''}${action}
         </div>
         <input hidden class="flLink" type="text" readonly aria-label="초대 링크">
       </section>`;
-    root.querySelector('.flNotice').dataset.hint=hint;message(notice,fault);
+    const statusNode=root.querySelector('.flNotice');
+    statusNode.dataset.hint=hint;
+    if(starting)statusNode.textContent=starting===1?'서버 연결 중':'서버 시작 중 · 재시도 '+(starting-1);
+    else if(!fault&&busy?.method==='create'&&!r)statusNode.textContent='방 만드는 중';
+    else if(!fault&&busy?.method==='join'&&!joined)statusNode.textContent='입장 중';
+    else message(notice,fault);
     if(focused)root.querySelector('#'+focused)?.focus({preventScroll:true});
   }
   function mount(pane){

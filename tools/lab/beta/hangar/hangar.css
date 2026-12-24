@@ -172,3 +172,33 @@ html.portrait-locked .hangar,html.portrait-locked .hangar::backdrop{visibility:h
 .hangar .fgStudy [data-complete]{margin-left:auto;color:var(--fg);min-height:29px;font-size:.94em}
 .hangar .fgCompare{padding-right:3px}
 @media(max-width:600px){.hangar .fgBalance button{padding:4px}.hangar .fgBalance button span{font-size:11px}}
+
+/* Reserve all five tracks, including an entirely empty preset. */
+#main[data-screen=deck] .boardedGrid{
+  --seat-height:clamp(74px,9.5vh,96px);
+  height:var(--seat-height);grid-template-rows:var(--seat-height);align-items:stretch
+}
+#main[data-screen=deck] .boardedGrid>*{min-width:0;min-height:0;align-self:stretch}
+#main[data-screen=deck] .boardedGrid .vacantSeat{
+  display:flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;
+  background:#081e2e70;border:1px dashed #96c4d247;border-radius:3px;color:#b1c7d1;
+  font-size:clamp(11px,1.35vw,15px);padding:0
+}
+#main[data-screen=deck] .boardedGrid .vacantCaptain{color:#ffe2a1;border-color:#efc87875}
+#main[data-screen=deck] .vacantCaptain svg{width:1.3em;height:1.3em}
+#main[data-screen=deck] .emptyBench{
+  grid-column:1/-1;align-self:center;text-align:center;color:#a9c7d3;
+  font-size:clamp(11px,1.25vw,15px);padding-block:min(2vh,12px)
+}
+@media(max-width:1050px){
+  #main[data-screen=deck] .boardedGrid{--seat-height:clamp(78px,9.6vw,90px)}
+  #main[data-screen=deck] .boardedGrid .crewTile{grid-template-rows:36px minmax(0,1fr)}
+}
+/* Fade the arriving portrait in place, including quick and automatic fills. */
+#main[data-screen=deck] :is(.boardedGrid,.crewTile){translate:none!important;scale:1!important}
+@media(max-height:350px) and (max-width:1050px){
+  #main[data-screen=deck] .crewGrid:last-child .crewTile{grid-template-rows:29px auto}
+  #main[data-screen=deck] .crewGrid:last-child .crewInspect{grid-template-rows:29px auto;gap:0;padding-block:1px}
+  #main[data-screen=deck] .crewGrid:last-child .crewInspect img{height:28px;width:28px}
+  #main[data-screen=deck] .crewGrid:last-child .crewInspect small{margin-top:0}
+}

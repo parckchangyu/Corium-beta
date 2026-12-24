@@ -13,7 +13,19 @@ export async function installHangar(patch,one){
       if(name||token)(b.hangar??={})[k]={name,token};
     }
     const seats=(ids,f)=>{`));
+  const seats=await source('seats.js');
+  await patch('territos/commander.js',s=>{
+    s=one(s,'function selectSquadCaptain(id){',seats+'\nfunction selectSquadCaptain(id){');
+    s=one(s,`  const next=deck.slice();
+  [next[0],next[seat]]=[next[seat],next[0]];`,'  const next=BoardingSeats.promote(deck,id);');
+    return one(s,'commitManualSquad(aboard?deck.filter(x=>x!==id):[...deck,id])','commitManualSquad(BoardingSeats.edit(deck,id))');
+  });
   await patch('territos/v17/shell.js',s=>{
+    s=one(s,'const seats=Array.from({length:DECK_SIZE},(_,i)=>deck[i]?tile(unitById(deck[i]),true):',
+      `const bench=pool.filter(u=>owned.includes(u.id)&&!deck.includes(u.id));
+  const seats=BoardingSeats.row(deck).map((id,i)=>id?tile(unitById(id),true):`);
+    s=one(s,"pool.filter(u=>!deck.includes(u.id)).map(u=>tile(u,false)).join('')",
+      `bench.length?bench.map(u=>tile(u,false)).join(''):'<span class="emptyBench">대기 없음</span>'`);
     s=one(s,'const formationPicker =',rules+'\n'+ui+'\nconst formationPicker =');
     s=one(s,'${Expedition.formationSummary()}', '${Hangar.line(Expedition.formationSummary())}');
     s=one(s,"$('autoFill').onclick=previewSquad;","$('autoFill').onclick=previewSquad;\n  Hangar.bind();");

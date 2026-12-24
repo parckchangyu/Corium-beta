@@ -4,7 +4,7 @@
   position:absolute;z-index:5;
   top:calc(max(10px,env(safe-area-inset-top),2vh) + clamp(42px,5.6vw,58px));
   right:max(10px,env(safe-area-inset-right),1.8vw);
-  width:clamp(132px,18vw,237px);height:clamp(112px,39dvh,300px);
+  width:clamp(111px,15vw,198px);height:clamp(94px,32.5dvh,250px);
   display:flex;flex-direction:column;box-sizing:border-box;
   color:var(--feed-ink);background:linear-gradient(115deg,#081a29bd,#0b1b28a8);
   border:1px solid #c1dcea4f;border-radius:7px;
@@ -21,8 +21,8 @@
   background:#0d2637bc;border-bottom:1px solid #97b7c238
 }
 #battleFeed button{
-  box-sizing:border-box;min-height:clamp(26px,3.8dvh,40px);min-width:32px;
-  padding:2px .48em;line-height:1;background:transparent;border:none;
+  box-sizing:border-box;min-height:clamp(24px,3.5dvh,36px);min-width:32px;
+  padding:1px .35em;line-height:1;background:transparent;border:none;
   color:#e6f5fa;white-space:nowrap;font:inherit;font-weight:750;text-shadow:inherit
 }
 #battleFeed button[hidden]{display:none}
@@ -32,13 +32,23 @@
   color:#ffe392;background:#3e422f;font-weight:750;line-height:1.25
 }
 #battleFeed [data-feed-latest]{margin-left:auto;color:#e1ffac;background:#32534d96}
-#battleFeed :focus-visible{outline:1px solid #d4f996;outline-offset:-2px}
+#battleFeed :focus-visible{outline:1px solid #a6fff0;outline-offset:-2px}
+#battleFeed #feedTabs{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;
+  background:#061a2c69;box-shadow:inset 0 -1px #b5e9ff30
+}
+#feedTabs [data-feed-tab]{padding:0;color:#c7dfed}
+#feedTabs [aria-selected=true]{
+  background:linear-gradient(0deg,#40fcdf36,transparent);color:#a7fff3;
+  box-shadow:inset 0 -2px #90ffeb
+}
+#battleFeed #feedBody{display:flex;flex:1;min-height:0;flex-direction:column}
 #battleFeedRows{
   touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;
   flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#9bb5c599 transparent;
-  overflow-anchor:none;padding:.2em .47em .3em;word-break:keep-all
+  overflow-anchor:none;padding:.12em .39em .18em;word-break:keep-all
 }
-#battleFeedRows>*{margin:0;padding:.21em 0;line-height:1.35;overflow-wrap:anywhere}
+#battleFeedRows>*{margin:0;padding:.14em 0;line-height:1.35;overflow-wrap:anywhere}
 #battleFeedRows .round{
   font:inherit;font-weight:750;color:#fff1ba;display:flex;gap:.55em;align-items:center
 }
@@ -49,15 +59,17 @@
 }
 #battleFeedRows [data-team="1"]::before{background:#ff9f8f;border-radius:0;transform:rotate(45deg)}
 #battleFeedRows .loss{color:#ffd1c2}
-#battleFeedRows .land,#battleFeedRows .cargo{color:#ffe392}
+#battleFeedRows :is(.land,.cargo,.ore){color:#ffe392}
+#battleFeedRows .mining{color:#dfc0ff}
+#battleFeedRows .spend{color:#ffcfac}
 #battleFeedRows .skill,#battleFeedRows .avoid{color:#bbf6ef}
 #battleFeed.folded{width:auto;height:auto}
-#battleFeed.folded :is(#battleFeedRows,[data-feed-latest]){display:none}
+#battleFeed.folded :is(#feedBody,#feedTabs,[data-feed-latest]){display:none}
 #battleFeed.folded header{border:0;padding-right:.2em}
 #battleFeed.folded [data-feed-fold]{font-size:0;min-height:32px}
 #battleFeed.folded button i{display:inline-block;padding:0;transform:rotate(180deg);font-size:20px}
 @media(max-width:735px){
-  #battleFeed{top:calc(max(8px,env(safe-area-inset-top)) + 43px);height:min(39dvh,calc(100dvh - 188px))}
+  #battleFeed{top:calc(max(8px,env(safe-area-inset-top)) + 43px);height:min(32.5dvh,calc(100dvh - 188px))}
 }
 @media(max-width:500px){
   #app:has(#modal.open.eliteDock) #battleFeed{visibility:hidden}

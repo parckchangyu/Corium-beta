@@ -36,10 +36,13 @@ function suite(){
     return state.captains.slice();
   }
   // Test both sides and same-tick arrivals against the BETA victory threshold.
-  assert.equal(CFG.goal,4000);
-  for(const [home,away,winner] of [[4000,3999,0],[3999,4000,1],[4000,4000,2]]){
+  assert.equal(CFG.goal,5000);
+  for(const [home,away,winner] of [[5000,4999,0],[4999,5000,1],[5000,5000,2]]){
     setup('union');
-    state.corium=[3999,3999];
+    state.corium=[4000,3999];
+    battleStep(BATTLE_STEP);
+    assert.equal(state.winner,null);
+    state.corium=[4999,4999];
     battleStep(BATTLE_STEP);
     assert.equal(state.winner,null);
     state.corium=[home,away];
@@ -663,23 +666,44 @@ function suite(){
     assert.deepEqual(u.commands,['skill/C07']);
     assert.equal(u.skillTargets['skill/C07'],u);
   }
-  // Symmetric for both teams on all four sides, regardless of weapon range.
+  // One hull, four off-board cells. Exercise both sides and every basic weapon footprint.
   for(const site of [0,1,2,3])for(const side of [0,1]){
     const roster=setup('union'),u=roster.find(c=>c.side===side),foe=1-side;
     state.site[foe]=site;state.site[side]=(site+2)%4;
     Object.assign(state,{captains:[u],troops:[],mines:[],obstacles:[]});
     const dock=border(site);
     assert.equal(dock.length,4);
-    for(const range of [1,2,3,5]){
+    const outward={x:site===1?1:site===3?-1:0,y:site===0?1:site===2?-1:0};
+    const beyond=p=>({x:p.x+outward.x,y:p.y+outward.y});
+    state.wallCells=new Set();state.environment.rocks=[];
+    const hull=dock.map(beyond);
+    for(const range of [1,2,3]){
       u.rng=range;
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-        const expected=dock.some(p=>p.x===x&&p.y===y);
-        assert.equal(!!carrierAim(u,foe,{x,y}),expected);
+        const expected=hull.some(p=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<=range&&
+          (range<3||p.x===x||p.y===y));
+        const aim=carrierAim(u,foe,{x,y});
+        assert.equal(!!aim,expected,[side,site,x,y,range].join('/'));
+        if(aim)assert.ok(hull.some(p=>!dist(aim,p))&&!valid(aim.x,aim.y));
       }
     }
-    const inside=dock[1],outside={x:inside.x,y:inside.y};
-    if(site%2)outside.x=site===1?6:1;else outside.y=site===0?6:1;
-    Object.assign(u,outside);
+    const inside=dock[1],outside={x:inside.x-outward.x,y:inside.y-outward.y};
+    Object.assign(u,outside,{rng:2,role:'화력'});
+    assert.ok(planAttack(u,inside));assert.notEqual(u.order.structure,'carrier');
+    cancelCommand(u,'attack');
+    assert.ok(!planAttack(u,beyond(inside)));
+    assert.ok(planHullAttack(u));assert.deepEqual(u.order.to,beyond(inside));
+    assert.equal(resolveTile(u).hull,foe);
+    state.obstacles=dock.map(p=>[p.x,p.y]);
+    assert.equal(resolveTile(u).result,'spent');
+    damageCarrier(u,foe,44);assert.equal(state.carrierHP[foe],800);
+    state.obstacles=[];
+    Object.assign(u,{rng:3});
+    state.captains.push({...inside,side:foe,live:true,id:'screen'});
+    assert.equal(resolveTile(u).result,'spent');
+    u.role='저격';assert.equal(resolveTile(u).hull,foe);
+    state.captains.pop();cancelCommand(u,'attack');
+    Object.assign(u,{rng:1,role:'돌격'});
     assert.ok(!planHullAttack(u));
     damageCarrier(u,foe,44);assert.equal(state.carrierHP[foe],800);
     assert.ok(planMove(u,inside));assert.ok(planHullAttack(u));

@@ -28,7 +28,7 @@ def check(page,shots):
       state.captains.push(target);
       target.evadedAt=state.elapsed;
       settleHits([{source,target,damage:3,rawPower:3,result:'graze'}]);
-      state.deposits[0]+=20;
+      state.deposits[0]+=20;state.corium[0]+=20;
       state.environment.cues.push({type:'fall',x:4,y:2,at:state.elapsed});
       state.skillCues.push({caster:source.deployment,side:0,id:'C03',phase:'release',at:state.elapsed});
       state.skillCues.push({caster:target.deployment,side:1,id:'SB02',phase:'release',at:state.elapsed});
@@ -37,7 +37,7 @@ def check(page,shots):
       for(let i=0;i<15;i++)CoriumFeed.observe(state);
       window.rows=document.getElementById('battleFeedRows');
       window.feed=document.getElementById('battleFeed');
-      window.flood=n=>{for(let i=0;i<n;i++){state.deposits[0]+=1;CoriumFeed.observe(state)}};
+      window.flood=n=>{for(let i=0;i<n;i++){state.deposits[0]+=1;state.corium[0]+=1;CoriumFeed.observe(state)}};
       resize();cam.paintedAt=state.elapsed;TerritosWorld.render(c,W,H,state,state.stageId,cam,cam.paintedAt,false,DPR);
     }""")
     page.wait_for_function("rows.children.length>=8")
@@ -46,10 +46,22 @@ def check(page,shots):
     for item in ['스침','회피','입고 +20','낙석','출격','돌진','전사','→']:
         assert item in contents,item
     assert '지뢰' not in contents and contents.count('입고 +20')==1
+    tabs=page.locator('#feedTabs [data-feed-tab]')
+    assert tabs.all_text_contents()==['전체','전투','자원']
+    assert page.locator('#battleFeed').get_attribute('aria-label')=='로그'
+    assert '코리움' not in contents,contents
     for w,h in [(568,320),(844,390),(1536,864)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.wait_for_timeout(230)
         assert page.locator('#battleFeed').is_visible()
+        box=page.locator('#battleFeed').bounding_box()
+        assert box['width']<=max(132,min(w*.18,237))*.85+1
+        assert box['height']<=max(112,min(h*.39,300))*.85+1
+        assert page.evaluate("""()=>[...feed.querySelectorAll('[role=tab]')].every(button=>{
+          const b=button.getBoundingClientRect();
+          return b.width>=32&&b.height>=24&&button.scrollWidth<=button.clientWidth+1&&
+            document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===button;
+        })"""),w
         overlap=page.evaluate("""()=>{
           const a=feed.getBoundingClientRect();
           return ['#toolbar','#readyBtn','#modal'].filter(id=>{
@@ -74,10 +86,18 @@ def check(page,shots):
     assert page.evaluate("rows.children.length<=240")
     latest.tap()
     page.wait_for_function("rows.scrollHeight-rows.scrollTop-rows.clientHeight<5")
+    # One noisy category does not evict a quiet category's events.
+    tabs.nth(1).tap()
+    contents=page.locator('#battleFeedRows').text_content()
+    assert '스침' in contents and '회피' in contents and '입고' not in contents,contents
+    tabs.nth(2).tap()
+    assert page.evaluate("rows.innerText.includes('입고')&&!rows.innerText.includes('출격')")
     page.locator('[data-feed-fold]').tap()
     assert not page.locator('#battleFeedRows').is_visible()
+    assert not tabs.first.is_visible()
     page.locator('[data-feed-fold]').tap()
     assert page.locator('#battleFeedRows').is_visible()
+    assert tabs.nth(2).get_attribute('aria-selected')=='true'
     # Deployment IDs are global. Trooper serials restart on each side.
     page.evaluate("""()=>{
       CoriumFeed.reset();
@@ -152,6 +172,33 @@ def check(page,shots):
     }""")
     page.wait_for_function("rows.innerText.includes('적군 입고 +7')")
     assert page.locator('#battleFeedRows').text_content().count('적군 입고 +7')==1
+    page.evaluate("""()=>{
+      CoriumFeed.reset();
+      const bank={matchMode:'friend',elapsed:1,round:1,captains:[],troops:[],
+        deposits:[0,0],corium:[100,100],coriumSpent:[0,0],plundered:[0,0]};
+      CoriumFeed.observe(bank);
+      bank.troops=[0,1].map(side=>({side,serial:7,carry:side?10:25,loadedAt:2}));
+      bank.elapsed=2;
+      CoriumFeed.observe(bank);
+      bank.elapsed=3;bank.round=2;
+      bank.deposits[0]+=20;bank.coriumSpent[0]+=7;bank.plundered[0]+=3;
+      bank.corium[0]+=16;bank.corium[1]-=5;
+      bank.captains=[{id:'U01',deployment:1,side:0,live:true,evadedAt:3}];
+      for(let i=0;i<4;i++)CoriumFeed.observe(structuredClone(bank));
+    }""")
+    page.wait_for_function("rows.innerText.includes('코리움')")
+    assert tabs.first.get_attribute('aria-selected')=='true'
+    tabs.nth(2).tap()
+    contents=page.locator('#battleFeedRows').text_content()
+    for label in ['1 라운드','2 라운드','아군 채굴 25','적군 채굴 10','아군 입고 +20',
+                  '아군 지출 −7','아군 약탈 +3','적군 코리움 −5']:
+        assert contents.count(label)==1,(label,contents)
+    assert '회피' not in contents and '아군 코리움' not in contents,contents
+    tabs.nth(2).press('ArrowLeft')
+    assert tabs.nth(1).get_attribute('aria-selected')=='true'
+    assert page.evaluate("rows.innerText.includes('회피')&&!rows.innerText.includes('입고')")
+    tabs.first.tap()
+    assert page.evaluate("rows.innerText.includes('회피')&&rows.innerText.includes('입고')")
     page.evaluate("CoriumFeed.observe({...state,matchMode:'tutorial'})")
     assert not page.locator('#battleFeed').is_visible()
     print('PASS observed outcomes, scrolling, fold, remote snapshots and tutorial exclusion',flush=True)

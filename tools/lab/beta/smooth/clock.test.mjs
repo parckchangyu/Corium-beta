@@ -59,3 +59,29 @@ for(const stage of [1,6,11,16])for(const win of [false,true]){
     assert.equal(split.draws,1);
   });
 }
+
+test('frozen lesson drops to five paints/s, then wakes on input and plays at the chosen rate',()=>{
+  const battle=read('territos/battle-v15.js');
+  const source=battle.slice(battle.indexOf('let lastScenePaint='),battle.indexOf('function pixel(x,y)'));
+  for(const hz of [60,90,120,144]){
+    const events={},state={matchMode:'tutorial',phase:'action',elapsed:0,winner:null};
+    let draws=0,playing=false,ticks=0;
+    const ctx=vm.createContext({state,document:{},LandscapeGate:{blocked:()=>false},
+      addEventListener(name,wake){events[name]=wake},requestAnimationFrame(){},
+      resize:()=>true,$:()=>({classList:{contains:()=>true}}),
+      Training:{playing:()=>playing,frameSeconds:dt=>dt,step(dt){state.elapsed+=dt;ticks++}},
+      c:{},cam:{},W:844,H:390,DPR:1,last:0,BATTLE_STEP:.05,
+      CORIUM_VIEW:{fps:30},TerritosWorld:{render(){draws++}}});
+    vm.runInContext(source,ctx);
+    const sample=i=>ctx.frame(i*1000/hz);
+    for(let i=0;i<2*hz;i++)sample(i);
+    draws=0;
+    for(let i=2*hz;i<5*hz;i++)sample(i);
+    assert.equal(draws,15);assert.equal(ticks,0);
+    events.pointerdown();sample(5*hz);
+    assert.equal(draws,16);
+    draws=0;playing=true;
+    for(let i=5*hz+1;i<=6*hz;i++)sample(i);
+    assert.equal(draws,30);assert.equal(ticks,20);
+  }
+});

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {edgeLight,impactStrokes} from './accents.mjs';
 
 const art=name=>import(pathToFileURL(resolve(process.argv[2],'assets/three',name+'.js')));
 const {planMotion,motionMemory}=await art('union-action-polish');
@@ -12,14 +13,19 @@ function plan(id,{dt=.06,name='attack',hp=100,done=false,reduced=false}={}){
   const u={id,side:0,deployment:1,x:2,y:3,curhp:hp,hp:100,rng:attackFitting(id,0).range,
     strike:{at:1,beat:0},live:true,role:'전사',commandComplete:done};
   const p={field:true,x:2,y:3,yaw:0};
+  if(name==='walk'){
+    Object.assign(u,{stepDuration:.42,stepAt:1});
+    Object.assign(p,{travel:dt/.42,progress:dt/.42,moving:true});
+  }
   const battle={elapsed:1+dt,captains:[u],troops:[],phase:'action',skillCues:[],shots:[],
     passiveCues:[],left:8,site:[0,2],teams:['union','black_comet']};
   const before=JSON.stringify(battle);
-  const result=planMotion(id,u,p,1+dt,battle,{name,time:dt},{attack:.45,idle:1},motionMemory(),{reduced});
+  const result=planMotion(id,u,p,1+dt,battle,{name,time:dt},{attack:.45,idle:1,walk:.42},motionMemory(),{reduced});
   assert.equal(JSON.stringify(battle),before);
   return result;
 }
-for(const [id,style] of [['U06','brake'],['B10','snap'],['U09','shoulder']]){
+for(const [id,style] of [['U06','brake'],['B10','snap'],['U09','shoulder'],['U01','push'],
+    ['B02','withdraw'],['M06','withdraw'],['A09','string'],['A03','release'],['U11','release']]){
   const impact=plan(id);
   assert.equal(impact.impulse,style);
   assert.equal(impact.phase,'impact');
@@ -29,6 +35,9 @@ for(const [id,style] of [['U06','brake'],['B10','snap'],['U09','shoulder']]){
   assert.equal(plan(id,{name:'idle',dt:.53,done:true}).impulse,'restow');
   assert.equal(plan(id,{name:'idle',dt:1.3,done:true}).impulse,undefined);
 }
+assert.equal(plan('U01',{dt:.15,name:'walk'}).impulse,'carry');
+assert.equal(plan('U01',{dt:.15,name:'walk',reduced:true}).impulse,undefined);
+assert.equal(plan('U03',{dt:.15,name:'walk'}).impulse,undefined);
 class Point{
   constructor(x,z,y){Object.assign(this,{x,y,z})}
   clone(){return new Point(this.x,this.z,this.y)}
@@ -57,4 +66,34 @@ for(const [id,release,age] of [
   if(id==='FB01'||id==='SA02')assert(Math.abs(marks[0][1].x-1)<.5);
   if(id==='FM02')assert(marks.some(m=>m[0]==='edge'));
 }
-console.log('PASS weapon contacts, reduced motion, recovery, injury, four chain snapshots');
+function strokes(id,phase='impact',options={},used=0){
+  const beams=[],pool={used};
+  const event=Object.freeze({id,phase,x:1,y:2,at:1,radius:1});
+  impactStrokes(pool,{phase:'action',skillCues:[event]},1.15,{
+    particles:true,point:(...a)=>new Point(...a),
+    beam(...v){beams.push(v);pool.used++},...options
+  });
+  return beams;
+}
+const colors=new Set();
+for(const id of ['SU01','FB02','FA01','SM02']){
+  const beams=strokes(id);
+  assert.equal(beams.length,4);colors.add(beams[0][2]);
+  assert.equal(strokes(id,'cast').length,0);
+  assert.equal(strokes(id,'release').length,0);
+  for(const flag of [{particles:false},{reduced:true},{low:true},{crowding:{get:()=>1}}])
+    assert.equal(strokes(id,'impact',flag).length,0);
+  assert.equal(strokes(id,'impact',{},193).length,0);
+}
+assert.equal(colors.size,4);
+const unit={id:'U01',live:true,side:0},hit={at:1,x:2,y:3,amount:50,critical:true};
+const state={phase:'action',damageCues:new Map([[unit,hit]])},env={point:()=>({x:175,y:80})};
+const flashes=[],canvas={save(){},restore(){},fillRect(){},createRadialGradient(x,y){
+  flashes.push([x,y]);return {addColorStop(){}};
+}};
+for(const time of [.95,1.06,1.4])edgeLight(canvas,env,state,time,250,160);
+edgeLight(canvas,{...env,reduced:true},state,1.06,250,160);
+hit.critical=false;edgeLight(canvas,env,state,1.06,250,160);
+hit.amount=0;unit.live=false;edgeLight(canvas,env,state,1.06,250,160);
+assert.deepEqual(flashes,[[250,80]]);
+console.log('PASS weapon contacts, carriage, reduced motion, recovery, injury, chain and impact effects, edge light');

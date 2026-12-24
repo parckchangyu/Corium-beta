@@ -1,5 +1,6 @@
 /* Static fine rules and solid large hit targets instead of live backdrop filters. */
-#app #main{--signal:#d9fa89;--pane:#071825;--rim:#c7e5ee30;--muted:#afc4cc;--ink:#f3f6f0}
+/* The faction collection defines --ink as RGB components for its sky and portraits. */
+#app #main{--signal:var(--field-light);--lime:var(--signal);--pane:#071825;--rim:#b0e8ff3b;--muted:#bfd6e3}
 #main .mast{background:linear-gradient(180deg,#020d1773,transparent);font-variant-numeric:tabular-nums}
 #main .menuLeft{border-bottom-color:var(--rim)}
 #main .menuLeft button{font-weight:650;letter-spacing:-.025em;color:#c3d4da}

@@ -1,0 +1,193 @@
+/* The same glass as the command deck, drawn once over the existing scene.
+   Keep the original page grids, faction colours and full button hit areas. */
+#main,#trainingMock,#onboarding,dialog:is(.authScreen,.vaultDialog,.supplyCatalog,#eliteInfoDialog){
+  --ice:#92ffef;--menu-pale:#e4f6ff;--seam:#abdeff38;
+  --stripe-glass:linear-gradient(115deg,#19486199,#0b253db3 64%,#0f2d418a);
+  --surface:linear-gradient(110deg,#10314ac9,#081e32a6 64%,#0b2139ad);
+  --key-glass:linear-gradient(113deg,#b7fff4,#77f3e7 68%,#64ddec);
+  --light-edge:linear-gradient(90deg,#9effefcc,#70dfff75 65%,transparent);
+  --edge-light:inset 0 1px 0 #cbfaff17;
+  --fog:#c2d7e2;--hair:var(--seam);--snow:#f3fbff;
+  font-variant-numeric:tabular-nums;accent-color:var(--ice)
+}
+#main .mast{background:none;color:var(--snow)}
+#main .mastEnd{background:linear-gradient(90deg,transparent,#04142199 28%,#061a2c70);border-radius:2px}
+#main .mastEnd .balance{color:#f4fbff}
+#main #commanderLv,#main .homeCopy .seasonKicker,#main .sectionCode{color:var(--ice)}
+#main .mastEnd #mainAudio{color:var(--menu-pale);background:var(--surface);border-color:#96edf888}
+#app #main .menuLeft{
+  background:linear-gradient(90deg,#061b308f,#0b2439b8 60%,#07182f59);
+  box-shadow:inset 0 -1px var(--seam);border-color:transparent
+}
+#app #main .menuLeft button{font-weight:640;color:#c9dfec}
+#app #main .menuLeft button[aria-current=page],
+#main .operationModes button[aria-pressed=true],#menuPanel .guideLayout button[aria-pressed=true],
+#main .bookTabs [aria-pressed=true]{
+  color:var(--ice);background:linear-gradient(0deg,#53fbe327,transparent);
+  box-shadow:inset 0 -2px var(--ice)
+}
+#main .homeActions{
+  background:var(--light-edge) left top/40% 1px no-repeat,
+    linear-gradient(100deg,#0c2a3de5,#071d31bf 62%,#04162682);
+  border-radius:3px;box-shadow:inset 0 0 0 1px var(--seam),0 5px 14px #02112633
+}
+#main .homeActions .homeLinks button{color:#eaf8ff}
+#main .homeLinks button svg{color:#97edee}
+#main #homeFooter{border-color:#aeecff40;background:linear-gradient(90deg,transparent,#03112155,transparent)}
+#main .homeActions #homeStart,#main #opsActions #go:enabled,#main .commission footer button:enabled,
+#main .flGo:enabled,#main .trainLessons button.recommended,#trainingMock button.primary:enabled,
+.authScreen form>button.primaryAction:enabled{
+  background:var(--key-glass);
+  box-shadow:inset 0 1px #edfffecc,inset 0 -2px #04627963;
+  border-color:#bbfff8a8;border-radius:2px;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
+  color:#042431;text-shadow:none
+}
+#main #opsActions #formationSwitch,#main #formationPicker,#main .seasonList,
+#main .supplyScroll button:enabled,#main .settingRow button,#main .hangarLine button,
+#main .factionTabs button,#main .presetLine button,#main .bookTrail button,#main .guidePager button:enabled,
+#main .trainHub header button:not([data-diploma]),#trainingMock [data-mock-leave]:not(.primary),
+#main :is(.bookFilters,.houseFilters,.settingRow) :is(input[type=search],select),.authScreen form>input{
+  color:var(--menu-pale);border-color:var(--seam);border-radius:4px;
+  background:var(--stripe-glass);box-shadow:var(--edge-light)
+}
+#main #formationPicker,#main .seasonList{background-color:#071b2df5}
+#main :is(.bookFilters,.houseFilters,.settingRow) option{background-color:#092033;color:var(--snow)}
+#main :is(.bookFilters,.houseFilters) input::placeholder{color:#abc3d5}
+#main :is(.settingRow,.factionTabs,.presetLine) button[aria-pressed=true],#main .routeRow [data-stage][aria-pressed=true]{
+  background:linear-gradient(118deg,#22767a9e,#15475997);
+  border-color:#87ecf1aa;box-shadow:inset 0 -2px var(--ice);color:var(--ice)
+}
+#main #missionBrief,#main .routeRow{background:linear-gradient(90deg,#172f4245,#0a1e3685);border-color:var(--seam)}
+#main .routeRow [data-stage]:enabled{border-radius:3px}
+#main .routeRow button.lockedMission{color:#bad0dc;background-color:#0f273b8c}
+#main .settingRow{background:linear-gradient(96deg,transparent,#18354b59);border-color:var(--seam)}
+#main .settingRow input[type=range]{accent-color:var(--ice)}
+#main #resetProgress{color:#ffb4a7;border-color:#ffab995e}
+#onboarding,dialog.authScreen{--lime:var(--ice)}
+#coriumBoot .bootMark svg,.authScreen .entryBrand svg,.authScreen .entryBrand small{color:#92ffef;border-color:#92ffef91}
+#onboarding section{
+  background:var(--light-edge) top left/62% 1px no-repeat,var(--surface),#041624e0;
+  border-color:#92ffef59;border-top-width:1px;box-shadow:var(--edge-light),0 6px 18px #020a17aa
+}
+#onboarding .guideSpot{box-shadow:0 0 0 150vmax #020c16bc,inset 0 0 14px #98faff28}
+#onboarding footer button:last-child{background:var(--key-glass);color:#042431}
+
+/* Training and manuals. The lesson art and interactive map stay unobscured. */
+#main .trainHub,#trainingMock{--lime:var(--ice);--blueprint:#abeaff;--rim:var(--seam)}
+#main .trainTopics button,#main .trainLessons button:not(.recommended){
+  background:var(--surface);box-shadow:var(--edge-light);border-color:var(--seam)
+}
+#main .trainLessons button:not(.recommended){background-color:#061a2d85}
+#main .trainTopics button[aria-pressed=true]{
+  color:var(--ice);background:linear-gradient(100deg,#18636ab8,#103e52bd);box-shadow:inset 3px 0 var(--ice),var(--edge-light)
+}
+#main .trainTopics button[aria-current=step]:not([aria-pressed=true]){box-shadow:inset 2px 0 #92ffef99}
+#main .trainTopics i.trainCount{font-size:clamp(10px,1.24vw,15px);font-weight:650;line-height:1.15;color:#b4d2df;white-space:nowrap}
+#main .trainTopics [aria-current=step] i.trainCount{color:var(--ice)}
+#main .trainBody article{border-color:#94e8ff68;box-shadow:var(--edge-light);border-radius:4px;clip-path:none}
+#main .trainBody .cadetNote{color:#cee5f1;text-shadow:0 1px 3px #001427}
+#main .trainBody .cadetNote::after{display:none}
+@media(max-height:350px) and (orientation:landscape){
+  /* The resource chapter has five sub-lessons. Keep its title and objective
+     on one line, leaving room for the last selectable row on a short phone. */
+  #main .trainBody [data-chapter="09"]{padding-block:3px}
+  #main .trainBody [data-chapter="09"]>small:first-child{display:none}
+  #main .trainBody [data-chapter="09"] h3{display:inline;margin-right:.4em;font-size:16px}
+  #main .trainBody [data-chapter="09"] p{display:inline;font-size:11px}
+  #main .trainBody [data-chapter="09"] .trainLessons{gap:2px;margin-top:2px}
+}
+#main .trainHub header button[data-diploma]:disabled{box-shadow:inset 2px 0 #f4c179;background:linear-gradient(105deg,#56493975,#0b2035cd)}
+#training .trainCoach footer:has([data-review]){flex-wrap:nowrap}
+#training .trainCoach footer:has([data-review]) button{min-width:0;padding-inline:3px;white-space:nowrap;flex:1}
+#trainingMock :is(.mockTop,.mockHint){color:var(--menu-pale)}
+#menuPanel .guideLayout nav,#menuPanel .bookTabs{
+  background:linear-gradient(100deg,#122e46ac,#0b233bab);border-color:var(--seam)
+}
+#menuPanel .guideLayout #archiveBody{background:linear-gradient(100deg,#081f3466,#081d32a1);color:#e1eef6}
+#menuPanel .guideLayout #archiveBody>section:nth-child(even){background:#8ae2ff08}
+#menuPanel .guideLayout #archiveBody>section>b{color:#aef4ff}
+#main .skillGroupCards .skillCard,#main .bookHolders .crewTile,#main .demoBox{
+  border-color:var(--seam);box-shadow:var(--edge-light);background:var(--surface)
+}
+#main .bookDetail .skillHint{color:#dbedf6}
+#main .bookDetail #demoRead{background:#0314237d}
+
+/* Crate stock, faction and rarity use their own tint, independent of the HUD. */
+#menuPanel .supplyBay .packs section{
+  --metal:color-mix(in srgb,var(--alloy) 59%,transparent);
+  background:linear-gradient(90deg,var(--alloy),transparent 74%) left top/60% 1px no-repeat,
+    linear-gradient(119deg,color-mix(in srgb,var(--alloy) 13%,transparent),transparent 50%),var(--surface);
+  border-radius:5px;box-shadow:inset 0 0 0 1px var(--seam)
+}
+#menuPanel .supplyBay .packArt{
+  background:radial-gradient(ellipse at 50% 78%,color-mix(in srgb,var(--alloy) 18%,transparent),transparent 62%)
+}
+#menuPanel .supplyBay .packs button.supplyDetails:not([data-ready]){
+  border-color:var(--seam);border-radius:0;background:#0515277d;color:#d4e8f2
+}
+#menuPanel .supplyBay .packs button[data-count="1"]{color:#effaff;background:#02131d26;border-color:transparent}
+#menuPanel .supplyBay .packs button[data-count="10"]{
+  background:linear-gradient(102deg,color-mix(in srgb,var(--alloy) 23%,#0a2536),#0c253ae6);
+  box-shadow:inset 0 0 0 1px var(--metal);color:var(--snow);border-color:transparent
+}
+#menuPanel .supplyBay .packs button[data-pack]:disabled{opacity:.58}
+#menuPanel .supplyBay .packs button[data-pack]:enabled:active{color:#051829;background:var(--alloy)}
+dialog:is(.vaultDialog,.supplyCatalog,#eliteInfoDialog){
+  background:var(--light-edge) top left/43% 1px no-repeat,
+    radial-gradient(ellipse at 5% 0,var(--menu-tint,#2c829744),transparent 68%),#051827ef;
+  border-color:#93dffc75;border-radius:6px;box-shadow:var(--edge-light),0 15px 36px #01071580
+}
+dialog.vaultDialog{--menu-tint:color-mix(in srgb,var(--alloy) 17%,transparent)}
+dialog:is(.vaultDialog,.supplyCatalog,#eliteInfoDialog)::backdrop{background:#010915a8}
+.supplyCatalog .supplyRoster button:not([aria-pressed=true]){background:var(--surface);border-color:var(--seam)}
+#main .commission{background:var(--field-glass);border-color:var(--seam)}
+#main .houseTabs{background:rgb(var(--ink)/.97)}
+#main .houseHero{box-shadow:inset 0 1px var(--hairline)}
+#main #collectionList .collectUnit.crewTile{box-shadow:var(--edge-light);border-color:var(--hairline)}
+#main #collectionList .collectUnit.crewTile:is(:focus-visible,:active){border-color:var(--accent)}
+#main .eliteDossier .eliteModelStage{
+  background:var(--light-edge) left top/40% 1px no-repeat,
+    radial-gradient(ellipse at 50% 65%,#448bac55,transparent 66%),linear-gradient(120deg,#14345183,#0a213080);
+  border-radius:4px;box-shadow:inset 0 0 0 1px var(--seam)
+}
+#main .eliteDossier .eliteQuickStats{background:var(--seam);border-color:var(--seam)}
+#main .eliteQuickStats>div{background:linear-gradient(100deg,#0e3046,#0b2539)}
+#main .eliteQuickStats dd,#main .eliteDossier .eliteNameBlock h2{color:var(--snow)}
+#main .eliteDossier .eliteSkillIcon i{box-shadow:var(--edge-light)}
+#main[data-screen=deck] .crewTile:not(.arrivalFocus){background:var(--surface);box-shadow:var(--edge-light);border-radius:3px}
+#main[data-screen=deck] .crewTile.aboard{background:var(--stripe-glass)}
+#main[data-screen=deck] .crewTile.captainSeat{background:linear-gradient(105deg,#463c2dbf,#102940be)}
+@media(max-width:1050px){
+  /* The remove control spans a 33px column on phones. Keep its 44px
+     target inside the tile instead of spilling over into the next seat. */
+  #main[data-screen=deck] .crewTile{grid-template-columns:minmax(0,1fr) 44px}
+}
+
+/* Press and release in place. No background blur, continuous motion or JS
+   timers. Feedback.enter still owns the transition between whole pages. */
+@media (hover:hover){
+  #main .menuLeft button:enabled:hover,#main .homeLinks button:enabled:hover{color:var(--ice)}
+  #main .skillGroupCards .skillCard:hover,#main #collectionList .crewTile:hover,
+  #main :is(.trainTopics,.trainLessons,.settingRow) button:enabled:hover{border-color:#99edffb8;background-color:#30667d66}
+}
+#app #main button:enabled:active,#trainingMock button:enabled:active,#training .trainCoach button:enabled:active,#onboarding button:enabled:active,
+dialog:is(.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabled:active{
+  box-shadow:inset 0 0 0 1px #c5feffb3,inset 0 0 0 100vmax #98fffc20
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) :is(#main,#trainingMock,#onboarding,.trainCoach,.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabled{
+    transition:scale 125ms cubic-bezier(.2,.75,.35,1),border-color 110ms,color 110ms
+  }
+  html:not(.reduceFx) :is(#main,#trainingMock,#onboarding,.trainCoach,.supplyCatalog,.vaultDialog,.authScreen,#eliteInfoDialog) button:enabled:active{
+    scale:.978;transition-duration:40ms
+  }
+  html:not(.reduceFx) :is(.trainBody article,.guideLayout #archiveBody>h3,.eliteDossierHeader,.vaultStage,.bookDetail .skillHint,.trainCoach h3){
+    animation:menu-reveal 145ms ease-out
+  }
+}
+@keyframes menu-reveal{from{opacity:.57}to{opacity:1}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  #main,#trainingMock,#onboarding,dialog:is(.authScreen,.supplyCatalog,.vaultDialog,#eliteInfoDialog){
+    --surface:linear-gradient(#0c273b,#0a2032);--stripe-glass:var(--surface);--seam:#93bbcb8a
+  }
+}

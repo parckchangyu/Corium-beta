@@ -85,8 +85,8 @@ def check(page, out):
     assert page.evaluate("""()=>state.matchMode==='training-mock'&&state.stageId===1&&!state.attempt&&
       state.teams[0]==='monarch'&&state.teams[1]!=='monarch'&&campaignSeat(1)&&campaignLevel()===1&&
       !state.eliteStats&&state.corium[0]===300&&state.troops.filter(u=>!u.side).length===3&&
-      CFG.command===40&&CFG.goal===4000&&state.squadIds[0].some(id=>!profileData.owned.monarch.includes(id))""")
-    assert page.locator('#score0 .oreGoal, #score1 .oreGoal').all_text_contents() == ['/ 4,000'] * 2
+      CFG.command===50&&CFG.goal===5000&&state.squadIds[0].some(id=>!profileData.owned.monarch.includes(id))""")
+    assert page.locator('#score0 .oreGoal, #score1 .oreGoal').all_text_contents() == ['/ 5,000'] * 2
     assert page.evaluate("state.squadIds[0]") == expected
     assert page.evaluate("state.commanders[0].id") == expected[0]
     shot('battle')

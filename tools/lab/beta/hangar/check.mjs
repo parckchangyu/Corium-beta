@@ -180,3 +180,29 @@ async function recipient(team,start){
 }
 for(const [team,start] of Object.entries(SQUAD_STARTERS))await recipient(team,Array.from(start));
 console.log('4 disposable recipient source/DOM-stub cases passed');
+
+// The view may have gaps. Saved commands only ever contain real IDs.
+{
+  const src=read('commander.js');
+  const seats=runInNewContext(src.slice(src.indexOf('const BoardingSeats='),src.indexOf('function selectSquadCaptain('))+';BoardingSeats',{DECK_SIZE});
+  const original=[...SQUAD_STARTERS.union];
+  for(let mask=0;mask<16;mask++){
+    let ids=original;
+    for(let i=1;i<5;i++)if(mask&(1<<(i-1)))ids=seats.edit(ids,original[i]);
+    const expected=original.map((id,i)=>i&&mask&(1<<(i-1))?null:id);
+    assert.deepEqual([...seats.row(ids)],expected);
+    assert.deepEqual([...ids],expected.filter(Boolean));
+    const leader=ids.at(-1),next=seats.promote(ids,leader);
+    assert.equal(next[0],leader);
+    assert.deepEqual([...seats.row(next)].map(Boolean),expected.map(Boolean));
+    for(const id of original)if(!ids.includes(id))ids=seats.edit(ids,id);
+    assert.deepEqual([...ids],original);
+    assert.deepEqual([...seats.row(original)],original);
+  }
+  const four=seats.edit(original,original[0]);
+  assert.deepEqual([...seats.row(four)],[original[1],null,...original.slice(2)]);
+  const empty=original.reduce((ids,id)=>seats.edit(ids,id),original);
+  assert.equal(empty.length,0);
+  assert.deepEqual([...seats.row(empty)],Array(5).fill(null));
+  console.log('PASS fixed seats, captain succession and all 16 reserve combinations');
+}

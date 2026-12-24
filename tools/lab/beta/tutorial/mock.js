@@ -30,8 +30,8 @@ globalThis.TrainingMock=(()=>{
     root.hidden=false;
     root.innerHTML=`<header>
       <div><small>훈련 11　/　해안 부두</small><h2>실전 모의전</h2></div>
-      <p>지휘관님, 직접 스쿼드를 편성하고 첫 번째 모의 작전을 수행하세요
-        <span>훈련 전용 80명 · 레벨 1　/　코리움 ${number(CFG.goal)} 확보 또는 적 캐리어 격침</span></p>
+      <p>코리움 ${number(CFG.goal)} 확보 또는 적 캐리어 격침
+        <span>훈련용 80기 · 레벨 1</span></p>
       <button type="button" data-mock-leave>훈련 목록</button>
     </header>
     <div class="mockFormation">
@@ -73,7 +73,8 @@ globalThis.TrainingMock=(()=>{
           aria-label="${u.name} ${i===0?'캡틴':'캡틴으로 지정'}">
         ${image(u.id)}<b>${u.name}</b><small>◆${u.cost}</small>${icon('crown')}</button>`;
     }).join('');
-    root.querySelector('.mockHint').innerHTML=`탑승석을 눌러 캡틴 지정<br>상대　${faction(seasonOpponent(team,1))} · 초급 AI`;
+    const hint=picks.length===DECK_SIZE?'탑승석을 눌러 캡틴 지정':`${DECK_SIZE-picks.length}기 더 선택 · 추천 편성 가능`;
+    root.querySelector('.mockHint').innerHTML=`${hint}<br>상대　${faction(seasonOpponent(team,1))} · 초급 AI`;
     root.querySelector('[data-mock-go]').disabled=picks.length!==DECK_SIZE;
   }
   function click(e){
@@ -91,7 +92,7 @@ globalThis.TrainingMock=(()=>{
       if(i>=0)picks.splice(i,1);
       else if(picks.length<DECK_SIZE)picks.push(d.mockUnit);
       else{
-        root.querySelector('.mockHint').textContent='교체하려면 편성한 엘리트를 명단에서 한 번 더 누르세요';
+        root.querySelector('.mockHint').textContent='선택한 대원을 다시 누르면 해제돼요';
         return;
       }
     }else if(d.mockCaptain){
@@ -147,13 +148,13 @@ globalThis.TrainingMock=(()=>{
     ];
     root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
     root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>
-      <p>${reason} · ${state.round}라운드<span>${win?'모의 작전을 완수했어요':'다음 모의전에서 새로운 작전을 시도해 보세요'}</span></p>
-      <button type="button" data-mock-retry>다시 편성</button>
-      <button type="button" class="primary" data-mock-leave>${win?'훈련 완료':'훈련 목록'}</button></header>
+      <p>${reason} · ${state.round}라운드<span>${win?'모의전 완료':'편성을 유지한 채 재도전할 수 있어요'}</span></p>
+      <button type="button" class="${win?'':'primary'}" data-mock-retry>다시 편성</button>
+      <button type="button" class="${win?'primary':''}" data-mock-leave>${win?'훈련 완료':'훈련 목록'}</button></header>
       <div class="mockReview"><section aria-label="최종 결과">${sidesSummary(us,them)}</section>
       <ul tabindex="0" aria-label="지휘 평가">${rows.join('')}</ul></div>`;
     root.hidden=false;
-    root.querySelector('[data-mock-leave]').focus({preventScroll:true});
+    root.querySelector('header button.primary').focus({preventScroll:true});
     FieldMusic.update();
   }
   function sidesSummary(us,them){

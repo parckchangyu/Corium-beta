@@ -2,17 +2,17 @@
 globalThis.Training=(()=>{
   const emblems=['mission','mine','deploy','route','strike','pin','guard','spark','crate','crown','deck'];
   const topics=[
-    ['전장 살펴보기','테리토스에 착륙해 캐리어와 광산을 찾고 승리 조건을 익혀요'],
-    ['코리움 채굴','트루퍼를 따라가며 채굴과 운송을 확인하고 광산을 지정해요'],
-    ['첫 출격','토큰의 앞뒷면을 살펴보고 엘리트를 출격시켜요'],
-    ['이동과 명령','경로를 바꾸고 준비를 마쳐 두 진영의 동시 행동을 지켜봐요'],
-    ['공격과 순서','적의 사거리를 읽고 이동과 공격의 순서를 바꿔 봐요'],
-    ['공격 판정','빈칸을 노리는 예측 공격과 사거리 이탈을 직접 실험해요'],
-    ['경계','경계 전후의 피해를 비교하고 주변 8칸을 지켜요'],
-    ['병과와 스킬','여섯 병과의 전투를 보고 스킬을 직접 사용해요',['병과별 전투와 스킬','명령 ① ② ③','긴급 회피와 추격']],
-    ['캐리어와 자원','트루퍼를 생산하고 캐리어를 지키며 마지막 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
-    ['캡틴과 필살기','캡틴을 지정하고 세력별 필살기를 실습해요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
-    ['실전 모의전','80명의 엘리트 중 원하는 다섯 명을 편성해 AI에게 승리하세요']
+    ['전장 살펴보기','캐리어와 광산을 찾고 승리 조건을 익혀요'],
+    ['코리움 채굴','광산을 지정하고 수송대를 따라가요'],
+    ['첫 출격','토큰을 뒤집고 엘리트를 출격시켜요'],
+    ['이동과 명령','이동 경로와 동시 행동을 확인해요'],
+    ['공격과 순서','이동과 공격 순서를 바꿔 봐요'],
+    ['공격 판정','예측 공격과 사거리 이탈을 실험해요'],
+    ['경계','경계 전후의 피해를 비교해요'],
+    ['병과와 스킬','여섯 병과의 전투를 보고 스킬을 써 봐요',['병과별 전투와 스킬','명령 ① ② ③','긴급 회피와 추격']],
+    ['캐리어와 자원','캐리어를 지키고 수송을 지휘해요',['트루퍼 운용','캐리어 강화','철수와 재출격','캐리어 공방','수송로와 마지막 입고']],
+    ['캡틴과 필살기','캡틴을 정하고 필살기를 써 봐요',['캡틴 지정','필살기 해금','네 세력의 필살기']],
+    ['실전 모의전','엘리트 5기를 편성해 초급 AI를 이기세요']
   ].map(([name,desc,lessons],i)=>{
     const key=String(i+1).padStart(2,'0');
     return {key,name,desc,emblem:emblems[i],items:(lessons||[name]).map((title,j)=>({title,id:key+(lessons?'ABCDE'[j]:'')}))};
@@ -21,7 +21,7 @@ globalThis.Training=(()=>{
   const profile=()=>TrainingProfile.get();
   function upcoming(){
     const {cursor,completed}=profile();
-    return cursor?.id||ids.find(id=>!completed.includes(id))||'11';
+    return cursor&&ids.includes(cursor.id)&&!completed.includes(cursor.id)?cursor.id:ids.find(id=>!completed.includes(id))||'11';
   }
   const app=$('app'),fixed=()=>.999;
   let session,mock=false,claiming=false,selected,owner;
@@ -42,22 +42,32 @@ globalThis.Training=(()=>{
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
       ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 보상 · 세력 선택 후 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
-      ${topics.map(t=>`<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}">
-      <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
+      ${topics.map(t=>{
+        const done=t.items.filter(i=>completed.includes(i.id)).length,active=!complete&&next.startsWith(t.key);
+        const status=done===t.items.length?'<i aria-label="완료">✓</i>':
+          active?'<i class="trainCount">다음</i>':t.items.length>1?`<i class="trainCount">${done}/${t.items.length}</i>`:'';
+        return `<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}"${active?' aria-current="step"':''}>
+          <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${status}</button>`;
+      }).join('')}</div>
       <article data-chapter="${topic.key}"><small>${icon(topic.emblem)}훈련　/　${topic.key}</small><h3>${topic.name}</h3><p>${topic.desc}</p>
       <div class="trainLessons">${topic.items.map(({id,title})=>{
         const past=completed.includes(id),resume=(checkpoints?.[id]??(cursor?.id===id?cursor.step:0))>0;
         return `<button type="button" data-lesson="${id}" class="${topic.items.length===1||id===next&&!complete?'recommended':''}">
         ${topic.items.length>1?`<span><em>${id.slice(2)}</em>${title}</span>`:''}
-        <b>${past?'✓　다시 훈련':resume?'이어서 훈련':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
-        (past&&id==='08C'?'<button type="button" data-timed>실전 연습　·　멈춤 없이 재도전　›</button>':'');
+        <b>${past?'✓　복습':resume?'이어 하기':topic.items.length>1?'시작':'훈련 시작'}　›</b></button>`+
+        (past&&id==='08C'?'<button type="button" data-timed>실전 연습 · 멈춤 없이 추격　›</button>':'');
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
     if(enrolled==='pending'){
       box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">훈련용 대원은 임시 배치됩니다<br>전 과목 수료 후 전장과 친구대전이 열립니다</small>');
     }
     const current=list.querySelector('[aria-pressed=true]');
-    list.scrollTop=scroll??(current.offsetTop-list.clientHeight/2+current.offsetHeight/2);
+    const top=current.offsetTop,bottom=top+current.offsetHeight;
+    list.scrollTop=scroll==null||top<scroll||bottom>scroll+list.clientHeight?(top+bottom-list.clientHeight)/2:scroll;
+    // Keep the next lesson reachable on short landscape screens. Scroll
+    // only the article, preserving the topic rail and the page position.
+    const article=box.querySelector('article'),target=article.querySelector('button.recommended');
+    if(target)article.scrollTop=Math.max(0,target.offsetTop+target.offsetHeight+6-article.clientHeight);
     box.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||claiming)return;
@@ -195,6 +205,7 @@ globalThis.Training=(()=>{
   }
   function clearPointer(){
     const s=session;
+    clearTimeout(s.hintTimer);
     clearTimeout(s.tipTimer);
     s.marks.classList.remove('pointChoices');
     s.tip.hidden=true;s.tip.textContent='';
@@ -266,6 +277,15 @@ globalThis.Training=(()=>{
     const s=session,item=s.current;
     if(b.hasAttribute('data-exit'))return leave();
     if(b.hasAttribute('data-save-retry'))return go(s.steps.length);
+    if(b.hasAttribute('data-review')&&s.hold){
+      // Each checkpoint has the same setup used when resuming the lesson.
+      // Only skip a passive introduction. Hands-on drills need fresh input.
+      const from=s.checkpoint,again=s.index;
+      s.steps[from].restore?.();
+      go(from);
+      if(s.directReview&&session===s&&s.index===from)go(again);
+      return;
+    }
     if(b.hasAttribute('data-reset')){if(s.previousExit)return go(s.id==='D1'||s.id==='D2'?s.index-s.index%3:0);leave();start(s.id,s.timed,true);return}
     if(b.dataset.tile!=null){
       s.tiles[b.dataset.tile].click();
@@ -300,9 +320,12 @@ globalThis.Training=(()=>{
       });
     }else if(end){
       const complete=profile().completed.length===ids.length;
-      selected=upcoming().slice(0,2);
+      const next=upcoming();
+      selected=next.slice(0,2);
       item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
-        text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?(inAcademy()?'\n훈련 목록에서 첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
+        text:all.find(i=>i.id===s.id).title+'　✓　'+profile().completed.length+' / '+ids.length+
+          (!complete&&!s.previousExit?'\n다음　'+next+' · '+all.find(i=>i.id===next).title:
+            complete&&!profile().claimed?(inAcademy()?'\n훈련 목록에서 첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
     }
     s.current=item;
     s.played=0;s.finishAt=null;
@@ -317,13 +340,20 @@ globalThis.Training=(()=>{
       state.boarders=state.boarders.filter(u=>u.side||u.boardAt!==state.elapsed);
       state.motionCues=state.motionCues.filter(e=>e.side||!['landing','boarding'].includes(e.kind));
     }
-    if(!s.replay&&!end&&(index===0||item.checkpoint))TrainingProfile.save({cursor:{id:s.id,step:index}});
+    if(!end&&(index===0||item.checkpoint)){
+      s.checkpoint=index;
+      if(!s.replay){
+        // Repeating the same drill should not queue a second account write.
+        const cursor=profile().cursor;
+        if(cursor?.id!==s.id||cursor.step!==index)TrainingProfile.save({cursor:{id:s.id,step:index}});
+      }
+    }
     s.focus=value(item.focus)||'';
     s.tiles=value(item.tiles)||[];
     s.projections=[];
-    s.marks.innerHTML=s.tiles.map(({label,click,aboveUnit},i)=>{
+    s.marks.innerHTML=s.tiles.map(({label,click,aboveUnit,hull},i)=>{
       const tag=click?'button':'span';
-      return `<${tag} class="trainMark${aboveUnit?' aboveUnit':''}" ${click?`type="button" aria-label="${label||value(item.title)}" data-tile="${i}"`:''}>
+      return `<${tag} class="trainMark${hull!=null?' hullGuide':''}${aboveUnit?' aboveUnit':''}" ${click?`type="button" aria-label="${label||value(item.title)}" data-tile="${i}"`:''}>
         <svg aria-hidden="true"><polygon/></svg>${label?`<b>${label}</b>`:''}</${tag}>`;
     }).join('');
     s.coach.className='trainCoach'+(item.left?' left':'')+(item.wide?' wide':'')+(s.focus.includes('inspectClose')||s.focus.includes('flipToken')?' inspect':'');
@@ -338,6 +368,13 @@ globalThis.Training=(()=>{
       <div class="trainNote"></div>${buttons?`<footer>${buttons}</footer>`:''}`;
     s.coach.scrollTop=0;
     if(state){updateHUD();layout()}
+    // A single delayed nudge for guided actions. Never point at an answer
+    // or interrupt a live exercise, a demonstration or a practice match.
+    if(item.done&&!item.play&&!item.free&&!item.choices&&!s.timed&&!s.previousExit&&(s.focus||s.tiles.length)){
+      s.hintTimer=setTimeout(()=>{
+        if(session===s&&s.current===item&&!document.hidden&&!state?.pause&&!LandscapeGate.blocked())pointHere();
+      },6500);
+    }
   }
   function check(){
     const s=session;
@@ -355,6 +392,12 @@ globalThis.Training=(()=>{
       s.hold=true;setPlayback(false);
       const next=s.coach.querySelector('[data-wait]');
       next.removeAttribute('data-wait');next.dataset.next='';next.disabled=false;
+      if(!s.timed&&!s.previousExit&&s.checkpoint!=null){
+        const first=s.steps[s.checkpoint];
+        s.directReview=s.index===s.checkpoint+1&&!first.done&&!first.choices&&!first.play;
+        const label=s.directReview||s.index===s.checkpoint?'다시 보기':'다시 실습';
+        next.insertAdjacentHTML('beforebegin',`<button type="button" data-review>${label}</button>`);
+      }
       return;
     }
     go(s.index+1);
@@ -390,7 +433,9 @@ globalThis.Training=(()=>{
     if(!s.tiles.length)return;
     const env=viewEnv();
     s.tiles.forEach((t,i)=>{
-      const el=s.marks.children[i],{x,y}=env.gridPoint(t.x,t.y),corners=env.tileOutline(t.x,t.y);
+      const el=s.marks.children[i],ship=t.hull==null?null:TerritosWorld.pose(env,t.hull);
+      const {x,y}=ship?(ship.visual?ship:{x:ship.x,y:ship.y-(14+ship.lift)*env.scale}):env.gridPoint(t.x,t.y);
+      const corners=ship?(ship.visual?.hull||[[-35,0],[0,-15],[35,0],[0,15]].map(([a,b])=>({x:x+a*env.scale,y:y+b*env.scale}))):env.tileOutline(t.x,t.y);
       const w=Math.max(...corners.map(p=>Math.abs(p.x-x)))*2,h=Math.max(...corners.map(p=>Math.abs(p.y-y)))*2;
       // Both the stage and the overlay use viewport CSS pixels. Place the
       // origin explicitly so no pressed-button transform can move the hit area.

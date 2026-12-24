@@ -75,6 +75,22 @@ test('a timed-out command window and an entire unattended battle never delegate 
 });
 
 for(const side of [0,1]){
+  test('seat '+side+' · a floor shot never damages the hull and a direct shot uses authoritative range',()=>{
+    for(const direct of [false,true]){
+      const e=room(),s=e.state(),u=deploy(e,side),foe=1-side;
+      const op={type:'hull',id:u.id};
+      assert.equal(e.act(side,{...op,x:3,y:dock(foe).y,range:9}),false);
+      Object.assign(u,stepOut(foe),{rng:2});
+      s.obstacles=[];s.wallCells=new Set();s.environment.rocks=[];
+      const virtual={x:3,y:side?-1:8};
+      assert.equal(e.act(side,{type:'attack',id:u.id,...virtual}),false);
+      assert.equal(e.act(side,direct?op:{type:'attack',id:u.id,...dock(foe)}),true);
+      assert.deepEqual(u.order.to,direct?virtual:dock(foe));
+      const hp=s.carrierHP[foe];
+      commit(e);e.step(5);
+      assert.equal(s.carrierHP[foe]<hp,direct);
+    }
+  });
   test('seat '+side+' · opening exchange is private, free once, then paid shuffle follows the live price',()=>{
     const e=room(),s=e.state();
     const hand=side?s.enemyHand:s.hand,pile=side?s.enemyLibrary:s.library,opp=side?s.hand:s.enemyHand;

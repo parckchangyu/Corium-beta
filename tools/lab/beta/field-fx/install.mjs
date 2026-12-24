@@ -4,6 +4,7 @@ import {motion} from './motion.mjs';
 import {hull} from './hull.mjs';
 import {world,inspection} from './signals.mjs';
 import {skills,traces} from './traces.mjs';
+import {lighting,strokes} from './accents.mjs';
 
 // Only patch known sites in the final clients, after command and art adapters.
 // Validate all sources before writing any file.
@@ -12,8 +13,8 @@ export async function installFieldFX(output){
   for(const [name,apply] of [
     ['assets/three/union-action-polish.js',motion],
     ['assets/three/skill-art.js',skills],
-    ['territos/v17/three-renderer.js',(s,one)=>traces(hull(s,one),one)],
-    ['territos/v16/world.js',world],
+    ['territos/v17/three-renderer.js',(s,one)=>strokes(traces(hull(s,one),one),one)],
+    ['territos/v16/world.js',(s,one)=>lighting(world(s,one),one)],
     ['territos/battle-v15.js',inspection]
   ]){
     const file=join(output,name),src=await readFile(file,'utf8');

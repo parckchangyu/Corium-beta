@@ -183,7 +183,17 @@ def check(page, out):
     tap('[data-mode=move]')
     tile()
     tap('[data-mode=attack]')
+    step(11)
+    assert page.evaluate('''()=>{
+      const u=selection,aim=carrierAim(u,1),e=viewEnv();
+      const mark=document.querySelector('#training [data-tile]').getBoundingClientRect();
+      const floor=e.gridPoint(3,0);
+      return u.id==='U10'&&attackOrigin(u).y===1&&aim?.y===-1&&
+        onCarrierHull(mark.x+mark.width/2,mark.y+mark.height/2,1)&&!onCarrierHull(floor.x,floor.y,1);
+    }''')
+    shot('hull-pick')
     tile()
+    assert page.evaluate("state.captains.some(u=>u.order?.structure==='carrier'&&u.order.to.y===-1)")
     tap('#readyBtn')
     play(14)
     assert page.evaluate("state.winner===0 && state.endReason==='carrier-destroyed'")
@@ -210,11 +220,11 @@ def check(page, out):
         answer(int(choice == 0))
     for choice in (1, 0):
         step(5)
-        assert page.evaluate('state.corium') == [3960, 3980]
+        assert page.evaluate('state.corium') == [4960, 4980]
         answer(choice)
         play(7)
         assert page.evaluate('state.winner') == choice
-        assert page.evaluate('state.corium[0]') == [4000, 3800][choice]
+        assert page.evaluate('state.corium[0]') == [5000, 4800][choice]
         assert page.evaluate('state.endReason') == 'ore-goal'
         answer(int(choice == 0))
     finish('09E')

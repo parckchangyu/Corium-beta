@@ -4,7 +4,7 @@ globalThis.FirstConvoy=function(h){
   const lane={x:4,y:5};
   function reset(){
     choice='';won=false;
-    h.start({funds:[3980,3900],deck:['U01','U04','U06','U10','U17'],enemyDeck:['B01','B06','B12','B19','B20']});
+    h.start({funds:[CFG.goal-20,CFG.goal-100],deck:['U01','U04','U06','U10','U17'],enemyDeck:['B01','B06','B12','B19','B20']});
     $('fieldName').textContent='마지막 수송';
     state.upgrades[0][2]=1;
     worker=activeTroops(0).find(t=>!t.foreman);
@@ -32,7 +32,7 @@ globalThis.FirstConvoy=function(h){
       choices:[['변경',()=>{h.goto(0);return false}],['준비 완료',()=>true]]},
     {title:'동시 행동',text:'트루퍼가 캐리어까지 갈 수 있을까요?',play:true,
       enter(){hidePanels();phaseAction()},done:()=>state.winner!==null||worker.hp<=0||state.elapsed>=9},
-    {title:()=>won?'마지막 수송 +20　3,980 → 4,000':'수송이 끊겼어요',wide:true,
+    {title:()=>won?`마지막 수송 +20　${(CFG.goal-20).toLocaleString('ko-KR')} → ${CFG.goal.toLocaleString('ko-KR')}`:'수송이 끊겼어요',wide:true,
       enter(){won=state.winner===0;BattleCinema.finish()},
       text:()=>won?(choice==='경계'?'경계로 길목의 적을 막았어요':'예측 적중으로 적을 먼저 쓰러뜨렸어요')+'\n광석이 캐리어에 입고돼 승리했어요':
         '짐을 실은 트루퍼가 길목에서 쓰러졌어요\n경계나 예측 공격으로 호위해 보세요',

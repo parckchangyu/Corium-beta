@@ -1,7 +1,7 @@
 // The practice roster and all decisions are local to this lesson visit.
 globalThis.AdvancedTraining=function(h){
   let hero,worker,rival,started,first,enemy,health;
-  const home={x:4,y:7},front={x:4,y:5},dock={x:3,y:0},wing={x:4,y:3};
+  const home={x:4,y:7},front={x:4,y:5},firingLane={x:3,y:1},wing={x:4,y:3};
   const crew='[data-crew]',ultimate='[data-ultimate]',score='#score0,#score1';
   const mine='[data-up="1"]',capacity='[data-up="2"]',combat='[data-up="0"]';
   const money=n=>Math.round(n).toLocaleString('ko-KR');
@@ -92,6 +92,13 @@ globalThis.AdvancedTraining=function(h){
       enter(){showCaptain(atBase())},focus:'[data-health]',html:()=>stats(['철수 전',52],['재출격 후',atBase().curhp+' / '+atBase().hp])}
   ];
 
+  // Teach the actual projected pick, even after a camera turn.
+  function ship(side,label){
+    return {hull:side,label,click(){
+      const e=viewEnv(),p=TerritosWorld.pose(e,side);
+      handleTap(p.x,p.visual?p.y:p.y-(14+p.lift)*e.scale);
+    }};
+  }
   function sail(){
     const env=viewEnv(),mid=border(1).map(p=>env.gridPoint(p.x,p.y)).reduce((a,p)=>({x:a.x+p.x/4,y:a.y+p.y/4}),{x:0,y:0});
     handleTap(mid.x,mid.y);
@@ -101,20 +108,20 @@ globalThis.AdvancedTraining=function(h){
       enter(){h.start();hero=spawn('U10',home)},tiles:()=>border(0).map(p=>here(p,'기지'))},
     {title:'기지 안의 제약',text:'아군 기지 안에서는 기본 공격과 경계를 할 수 없어요\n스틸윙은 기지 보호와 보호막을 무시해요',next:'정박지 이동'},
     {title:'아군 캐리어를 선택하세요',text:'준비 완료 전에 캐리어를 눌러 빈 부두로 이동을 예약할 수 있어요',
-      focus:'#stage',tiles:[here({x:3,y:7},'캐리어',()=>showCarrier())],done:()=>popup==='carrier'},
+      focus:'#stage',tiles:[ship(0,'캐리어')],done:()=>popup==='carrier'},
     {title:'비어 있는 B 부두를 누르세요',text:'정박지를 옮기면 출격 위치와 트루퍼의 복귀 경로가 바뀌어요',
       tiles:[here({x:7,y:3.5},'B 부두',sail)],done:()=>state.events.some(e=>e.type==='carrier'&&!e.side&&e.site===1)},
     ready('액션이 시작되면 B 부두로 출항해요\n기존 기지에 남은 마테오의 보호도 사라져요'),
     run('캐리어 이동 중','새 정박지 네 칸이 아군 기지가 돼요',()=>dockedSite(state,0)===1),
-    {title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
-      enter(){state.upgrades[1]=[1,2,1];hidePanels()},focus:'#stage',tiles:[here(dock,'적 캐리어',()=>inspectEnemyCarrier())],done:()=>popup==='enemyCarrier'},
+    {left:true,title:'적 캐리어를 눌러 보세요',text:'공격 대상을 고르기 전에 적 캐리어를 누르면 강화 단계를 볼 수 있어요',
+      enter(){state.upgrades[1]=[1,2,1];hidePanels()},focus:'#stage',tiles:[ship(1,'적 캐리어')],done:()=>popup==='enemyCarrier'},
     {title:'적의 강화 현황',text:'적은 전투와 수용량보다 채굴을 한 단계 더 올렸어요\n수송로와 기지 중 어디를 노릴지 판단할 때 참고하세요',focus:'.enemyLevel',next:'선체 공격'},
-    {checkpoint:true,...mode('move','적 캐리어의 체력이 5 남았어요','원거리 엘리트도 선체를 공격하려면 적 기지에 들어가야 해요\n이동을 누르세요'),
+    {checkpoint:true,...mode('move','적 캐리어의 체력이 5 남았어요','마테오의 사거리는 2칸\n선체에서 두 칸 떨어진 곳으로 이동해요'),
       enter(){h.start();state.carrierHP[1]=5;hero=spawn('U10',{x:3,y:2});showCaptain(hero)}},
-    moveTo(dock,'적 정박지에 진입하세요','적 캐리어가 정박한 네 칸 중 표시한 칸을 누르세요'),
-    mode('attack','공격을 누르세요','이동 후에 적 기지에서 선체를 공격하도록 예약해요'),
-    {title:'적 캐리어를 지정하세요',text:'타격 전에 적 캐리어가 떠나거나 마테오가 적 기지를 벗어나면 공격이 끝나요',
-      tiles:[here({x:3,y:0},'선체 공격',()=>{if(planHullAttack(hero))finishTargeting(hero)})],done:()=>hero.order?.structure==='carrier'},
+    moveTo(firingLane,'사거리 안으로 이동','정박지 바깥 한 칸이 선체예요\n정박지에서 한 칸 뒤를 누르세요'),
+    mode('attack','공격을 누르세요','이동할 위치에서 선체까지 2칸이에요'),
+    {left:true,title:'적 캐리어를 누르세요',text:'바닥을 누르면 그 칸을 공격해요\n적이 출항하면 선체 공격은 끝나요',
+      tiles:[ship(1,'선체 공격')],done:()=>hero.order?.structure==='carrier'},
     ready('선체가 피해를 받아도 상대의 보유 코리움은 줄지 않아요'),
     run('선체 공격 중','적 캐리어의 체력을 확인하세요',()=>state.winner!==null),
     {title:'적 캐리어 격침',text:`적 캐리어 체력을 0으로 만들면 코리움을 ${money(CFG.goal)}까지 모으기 전에도 승리해요`}

@@ -2,7 +2,7 @@
 // Use stages 480 for campaign pressure, field 10000 / 100000 for independent holdouts.
 // Each pair swaps seats, including the original hands. No saved accounts are read.
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {readRoster,scenarioFor,hashValue,seeded} from '../../sim.mjs';
@@ -118,19 +118,43 @@ else{
   const seed=kind==='stages'?1610048:n>=100000?1650100:1610010;
   const commandSeconds=Number(source.match(/const CFG=\{[^}]*command:(\d+),action:/)?.[1]);
   assert.ok([40,50].includes(commandSeconds),'Unexpected packaged command clock');
+  const goal=Number(source.match(/const CFG=\{[^}]*goal:(\d+),tokenSwapCost:/)?.[1]);
+  assert.ok(goal>0);
   const rows=[],spec={kind,seed,units,commandSeconds,maxSeconds:(commandSeconds+60)*50+50};
-  await Promise.all(Array.from({length:w},(_,i)=>new Promise((ok,fail)=>{
-    const start=Math.floor(n*i/w),stop=Math.floor(n*(i+1)/w);
+  // Split one fixed scenario set, never restart the seed or split a pair.
+  const shards=Number(process.env.CORIUM_SHARDS||1), shard=Number(process.env.CORIUM_SHARD||0);
+  assert.ok(Number.isSafeInteger(shards)&&shards>=1&&n%(2*shards)===0);
+  assert.ok(Number.isSafeInteger(shard)&&shard>=0&&shard<shards);
+  const size=n/shards, offset=shard*size, meta={goal,commandSeconds,engine:hashValue(source),roster:hashValue(units),kind,seed,n,shards};
+  const merge=process.env.CORIUM_MERGE;
+  if(merge){
+    const parts=readdirSync(merge,{recursive:true}).filter(name=>name.endsWith('.json'));
+    assert.equal(parts.length,shards);
+    for(const file of parts){
+      const part=JSON.parse(readFileSync(join(merge,file),'utf8'));
+      for(const [k,v] of Object.entries(meta))assert.equal(part[k],v,k);
+      assert.equal(part.rows.length,size);
+      for(const r of part.rows)rows.push(r);
+    }
+  }else await Promise.all(Array.from({length:w},(_,i)=>new Promise((ok,fail)=>{
+    const start=offset+Math.floor(size*i/w),stop=offset+Math.floor(size*(i+1)/w);
     const job=new Worker(new URL(import.meta.url),{workerData:{...spec,source,start,stop}});
-    job.on('message',chunk=>{rows.push(...chunk);console.error(rows.length+'/'+n)});
+    job.on('message',chunk=>{rows.push(...chunk);console.error(rows.length+'/'+size)});
     job.on('error',fail);job.on('exit',code=>code?fail(Error('Worker failed '+code)):ok());
   })));
   rows.sort((a,b)=>a.index-b.index);
-  assert.equal(rows.length,n);assert.ok(rows.every((r,i)=>r.index===i));
+  assert.equal(rows.length,merge?n:size);
+  assert.ok(rows.every((r,i)=>r.index===i+(merge?0:offset)));
+  for(let i=0;i<rows.length;i+=2){
+    const a=rows[i],b=rows[i+1];
+    assert.equal(a.stage,b.stage);
+    assert.deepEqual(a.teams,[b.teams[1],b.teams[0]]);
+  }
   assert.equal(source,readFileSync(file,'utf8'),'engine changed during run');
-  const summary=report(rows);
-  const result={commandSeconds,engine:hashValue(source),roster:hashValue(units),kind,seed,n,workers:w,summary,rows};
+  const summary=shards===1||merge?report(rows):null;
+  const result={...meta,shard:merge?null:shard,workers:w,summary,rows};
   writeFileSync(dest,JSON.stringify(result)+'\n',{flag:'wx'});
-  console.log(JSON.stringify(summary,null,2));
+  if(merge)console.log('FIELD_SUMMARY '+JSON.stringify({...meta,...summary,stages:summary.stages.map(r=>r.n)}));
+  else if(summary)console.log(JSON.stringify(summary,null,2));
   if(rows.some(r=>r.outcome==='timeout'))process.exitCode=1;
 }

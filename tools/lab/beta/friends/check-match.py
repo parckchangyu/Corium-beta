@@ -77,6 +77,10 @@ def play(host,guest,rule,shots):
         tap(host,'#homeStart')
         tap(host,'#friends')
     assert host.locator('#flRule').input_value()=='owned'
+    best_of=3 if rule=='owned' else 1
+    assert host.locator('#flFormat').input_value()=='1'
+    if best_of==3:
+        host.select_option('#flFormat','3')
     if rule=='equal':
         host.select_option('#flRule',rule)
     tap(host,'[data-seat="1"]')
@@ -90,7 +94,8 @@ def play(host,guest,rule,shots):
     tap(host,'[data-copy]')
     guest.evaluate("code=>location.hash='friend='+encodeURIComponent(code)",code)
     guest.wait_for_function("FriendLink.room()?.seat===null")
-    assert guest.locator('#flRule').is_disabled() and guest.locator('#flMap').is_disabled()
+    assert all(guest.locator(key).is_disabled() for key in ('#flRule','#flMap','#flFormat'))
+    assert guest.locator('#flFormat').input_value()==str(best_of)
     assert guest.locator('#flRule').input_value()==rule
     assert ('→ 1' in guest.locator('.flUnit small').first.text_content())==(rule=='equal')
     assert guest.locator('[data-join]').is_enabled()
@@ -113,7 +118,7 @@ def play(host,guest,rule,shots):
     guest.wait_for_function("FriendLink.room()?.ready[0]")
     tap(guest,'[data-ready]')
     for p,lv in [(host,18),(guest,7)]:
-        p.wait_for_function("FriendField.active()&&state?.matchMode==='friend'&&state.phase==='command'")
+        p.wait_for_function("FriendField.active()&&state?.matchMode==='friend'&&state.phase==='command'",polling=100)
         expected=lv if rule=='owned' else 1
         assert p.evaluate("""lv=>state.squadIds[0].length===5&&state.squadIds[0].every(id=>{
           const model=EliteGrowth.stats(unitById(id),{level:lv});
@@ -144,6 +149,34 @@ def play(host,guest,rule,shots):
         assert '기권' in p.locator('#friendBattleSheet p').inner_text()
         assert p.evaluate("!state.receipt&&initialAccount===accountStamp()")
     snap(host,'win')
+    # A single vote must never start a game. Both the same validated squad
+    # and the accepted level rule survive the rematch, with fresh hands.
+    vote='#friendBattleSheet [data-rematch]'
+    tap(host,vote)
+    guest.wait_for_function("FriendLink.room().votes?.[0]&&FriendLink.room().status==='finished'",polling=100)
+    tap(host,vote)
+    guest.wait_for_function("FriendLink.room().votes?.[0]===false",polling=100)
+    tap(guest,vote)
+    host.wait_for_function("FriendLink.room().votes?.[1]",polling=100)
+    tap(host,vote)
+    for p,lv in [(host,18),(guest,7)]:
+        p.wait_for_function("""FriendLink.room().match===2&&FriendField.active()&&
+          !document.querySelector('#friendBattleSheet')&&state.round===1""",polling=100)
+        assert p.evaluate("FriendLink.room().score")==([1,0] if best_of==3 else [0,0])
+        assert p.evaluate("""lv=>!state.captains.length&&!state.receipt&&initialAccount===accountStamp()&&
+          state.squadIds[0].every(id=>state.eliteStats[0][id].hp===EliteGrowth.stats(unitById(id),{level:lv}).hp)""",
+          lv if rule=='owned' else 1)
+    assert host.evaluate("unitById(state.squadIds[0][0]).name")==lead
+    tap(guest,'#tacticsMenu')
+    tap(guest,'#lobbyBtn')
+    tap(guest,'#friendBattleSheet button.danger')
+    for p,outcome in [(host,'승리'),(guest,'패배')]:
+        title=('시리즈 ' if best_of==3 else '')+outcome
+        p.wait_for_function("label=>document.getElementById('friendHeadline')?.textContent===label",arg=title,polling=100)
+        assert p.evaluate("FriendLink.room().score")==([2,0] if best_of==3 else [1,0])
+        assert p.locator(vote).inner_text()==('새 시리즈' if best_of==3 else '재대결')
+    snap(guest,'rematch')
+    print(rule,'rematch consent, score, fresh battle and level rule OK',flush=True)
     for p in [host,guest]:
         tap(p,'#friendBattleSheet button')
         p.wait_for_function("!FriendField.active()&&!FriendLink.room()&&!state&&!!document.querySelector('.friendLobby')")
@@ -174,7 +207,7 @@ if __name__=='__main__':
         for w,h in [(844,390),(568,320)]:
             page=browser.new_page(viewport=dict(width=w,height=h),has_touch=True,is_mobile=True,locale='ko-KR')
             page.on('pageerror',lambda e:(errors.append(e.stack),print(e.stack[:450],flush=True)))
-            page.set_default_timeout(30000)
+            page.set_default_timeout(90000)
             page.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='domcontentloaded')
             pages.append(page)
         try:

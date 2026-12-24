@@ -94,6 +94,10 @@ def verify(page):
     assert next_button.is_visible() and next_button.is_enabled()
     assert assert_still(page) > start
     assert page.evaluate("state.captains[0].order.result==='predicted'")
+    page.locator('#training [data-review]').tap()
+    page.wait_for_function("n=>+$('training').dataset.step===n", arg=first)
+    assert page.evaluate("!state.captains[0].order && !state.captains[0].commands.length")
+    assert page.locator('[data-mode=attack]').is_enabled()
 
 
 def check_challenges(page):

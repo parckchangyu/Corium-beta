@@ -255,3 +255,8 @@
   #main .trainHub header [data-diploma]{font-size:11px}
   #main .trainHub header button{font-size:11px}
 }
+
+/* The ship itself is the tap target. Keep its silhouette and the score visible. */
+#training .trainMark.hullGuide b{display:none}
+#training .trainMark.hullGuide polygon{fill:#85ffea0b;stroke:#9dffec;stroke-width:1.6px}
+#training .trainMark.hullGuide:active polygon{fill:#85ffea35;stroke:#fff}

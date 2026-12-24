@@ -103,8 +103,9 @@ globalThis.FriendField=(()=>{
   }
   const orders=u=>[...(u?.commands||[]),!!u?.ultimatePlan,u?.isSquadCaptain,u?.live].join('|');
   const leg=s=>s.events.find(e=>e.type==='carrier'&&!e.side)?.site;
+  const series=r=>r?.bestOf===3?r.score[r.seat]+' : '+r.score[1-r.seat]:'';
   function labels(){
-    $('fieldName').textContent='친선전 · '+(scene.phase==='command'?
+    $('fieldName').textContent=(series(FriendLink.room())||'친선전')+' · '+(scene.phase==='command'?
       (scene.ready[1]?'상대 준비 완료':'상대 준비 중'):sectorFor(scene.stageId).name);
     $('pauseBtn').textContent='실시간 진행 중';
     $('pauseBtn').disabled=true;
@@ -162,15 +163,17 @@ globalThis.FriendField=(()=>{
     dialog.id='friendBattleSheet';
     dialog.setAttribute('aria-labelledby','friendHeadline');
     dialog.innerHTML='<style>'+
-      '#friendBattleSheet{box-sizing:border-box;width:min(376px,92vw);max-height:94dvh;margin:auto;padding:clamp(14px,5vh,24px);border:1px solid #678499;border-radius:14px;background:linear-gradient(115deg,#173043,#0c1b29);color:#eef7ff;box-shadow:0 14px 40px #0009;text-align:left}'+
+      '#friendBattleSheet{box-sizing:border-box;width:min(376px,92vw);max-height:94dvh;margin:auto;padding:clamp(14px,5vh,24px);border:1px solid #a1efeb61;border-radius:10px;background:linear-gradient(115deg,#11303cf2,#061824ed);color:#eef7ff;box-shadow:0 14px 40px #0009,inset 0 1px #dcffff40;text-align:left}'+
       '#friendBattleSheet::backdrop{background:#03121fb3}'+
       '#friendBattleSheet small{display:block;font-weight:700;color:#8be4e2;font-size:12px}'+
       '#friendBattleSheet h2{margin:6px 0;font-size:23px;line-height:1.3;color:#fff}'+
-      '#friendBattleSheet p{margin:6px 0 16px;font-size:14px;line-height:1.55;white-space:pre-line;color:#cee0ec}'+
+      '#friendBattleSheet p{margin:6px 0 12px;font-size:14px;line-height:1.45;white-space:pre-line;color:#cee0ec}'+
+      '#friendBattleSheet .flVote:not(:empty){margin:0 0 12px;color:#8be4e2;font-size:13px;font-weight:700}'+
       '#friendBattleSheet footer{display:flex;gap:8px}'+
-      '#friendBattleSheet button{flex:1;min-height:42px;border-radius:8px;background:#d4f47c;color:#122329;border:1px solid #d4f47c;font-size:15px;font-weight:800}'+
+      '#friendBattleSheet button{flex:1;min-height:42px;border-radius:6px;background:#d4f47c;color:#122329;border:1px solid #d4f47c;font-size:15px;font-weight:800}'+
+      '#friendBattleSheet button.secondary{background:#1637478c;color:#cef3f6;border-color:#a1efeb61}'+
       '#friendBattleSheet button.danger{background:transparent;border-color:#d28476;color:#ffb7a8}'+
-      '</style><small></small><h2 id="friendHeadline"></h2><p></p><footer></footer>';
+      '</style><small></small><h2 id="friendHeadline"></h2><p></p><div class="flVote" role="status"></div><footer></footer>';
     dialog.querySelector('small').textContent=label;
     dialog.querySelector('h2').textContent=headline;
     dialog.querySelector('p').textContent=note;
@@ -181,7 +184,7 @@ globalThis.FriendField=(()=>{
         if(button.disabled)return;
         button.disabled=true;
         try{await action()}
-        catch{if(dialog===panel)dialog.querySelector('p').textContent='연결을 확인하고 다시 시도하세요.'}
+        catch{if(dialog===panel)dialog.querySelector('.flVote').textContent='연결 확인 후 재시도'}
         finally{button.disabled=false}
       };
       dialog.querySelector('footer').append(button);
@@ -198,6 +201,19 @@ globalThis.FriendField=(()=>{
         ['기권하기',async()=>{await FriendLink.surrender();if(!ended)closePanel()},true]
       ]);
   }
+  function updateResult(){
+    if(!ended||!panel)return;
+    const button=panel.querySelector('[data-rematch]');
+    if(!button)return;
+    const r=FriendLink.room(),mine=r?.votes?.[r.seat],other=r?.votes?.[1-r.seat];
+    const action=r?.bestOf!==3?'재대결':r.score.includes(2)?'새 시리즈':'다음 경기';
+    const waiting=FriendLink.waiting();
+    panel.querySelector('.flVote').textContent=!r?.votes?'재대결 종료':waiting?'재연결 중':
+      mine?'상대 수락 대기 중':other?'상대가 요청했어요':'같은 편성 · 양쪽 수락 시 시작';
+    if(!r?.votes){button.remove();return}
+    button.disabled=waiting;
+    button.textContent=mine?'요청 취소':other?action+' 수락':action;
+  }
   function result({winner,reason}){
     if(ended)return;
     ended=true;
@@ -206,10 +222,18 @@ globalThis.FriendField=(()=>{
     const details=({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
       timeout:'시간 초과',expired:'초대 만료',void:'경기 취소'})[reason];
     const score=scene&&winner!=null?'코리움  '+scene.corium.map(v=>Math.floor(v).toLocaleString('ko-KR')).join('  /  '):'';
-    const note=[details,score,'랭킹·보상 제외'].filter(Boolean).join('\n');
-    sheet('친선전'+(scene?' · '+scene.round+'라운드':''),title,note,[
-      ['친선전 로비',()=>FriendLink.leave()]
-    ]);
+    const r=FriendLink.room(),tally=series(r);
+    if(active()&&tally)$('fieldName').textContent='친선전 · '+tally;
+    const note=[details,tally&&'나  '+tally+'  상대',score,'랭킹·보상 제외'].filter(Boolean).join('\n');
+    const buttons=[['친선전 로비',()=>FriendLink.leave()]];
+    if(r?.votes)buttons.push(['재대결',()=>FriendLink.rematch(!FriendLink.room()?.votes?.[r.seat])]);
+    const label=tally?'친선전 · 3판 2선승':'친선전'+(scene?' · '+scene.round+'라운드':'');
+    sheet(label,(tally&&r.score.includes(2)?'시리즈 ':'')+title,note,buttons);
+    if(r?.votes){
+      panel.querySelector('footer button').classList.add('secondary');
+      panel.querySelector('footer button:last-child').dataset.rematch='';
+      updateResult();
+    }
   }
   function reset(){
     closePanel();
@@ -229,5 +253,5 @@ globalThis.FriendField=(()=>{
     if(button.id==='readyBtn'&&canToggleReady())send({type:'ready'});
     if(button.id==='lobbyBtn')surrender();
   },true);
-  return {receive,result,reset,active,send,order,skill,target,sail,interpolate,surrender};
+  return {receive,result,updateResult,reset,active,send,order,skill,target,sail,interpolate,surrender};
 })();

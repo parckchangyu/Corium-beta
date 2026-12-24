@@ -50,8 +50,11 @@ function fixture(){
         assert.notEqual(u.order?.structure,'carrier');
       }else{
         assert.equal(u.order?.structure,'carrier');
-        assert.ok(isBaseCell(1-side,u.route.at(-1)));
-        assert.equal(dist(u.order.to,u.route.at(-1)),0);
+        const from=u.route.at(-1)||u;
+        assert.equal(attackDistance(u.order.to,from),1);
+        assert.equal(u.order.to.y,side?8:-1);
+        assert.equal(valid(u.order.to.x,u.order.to.y),false);
+        assert.equal(dist(u.order.to,carrierAim(u,1-side,from)),0);
       }
     }
   }
@@ -110,7 +113,7 @@ function fixture(){
 for(const worker of [false,true]){
   const name=worker?'worker':'player',e=runtime(worker);
   test(name+' · AI matches use the reserve without replacing campaign mission orders',e.rival);
-  test(name+' · knights only board an enemy carrier at an occupied site',()=>{
+  test(name+' · knights aim off the board only when the ship is docked',()=>{
     for(const side of [0,1])e.boarding(side);
   });
   test(name+' · do not sidestep a clear carrier shot to get closer to an unused target',()=>{
