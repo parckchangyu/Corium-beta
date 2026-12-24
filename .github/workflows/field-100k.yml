@@ -1,4 +1,4 @@
-name: BETA 1.630 field study
+name: BETA 1.631 field study
 on:
   push:
     branches: ['lab/1630-100k']
@@ -57,13 +57,13 @@ jobs:
           CORIUM_MERGE: samples
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -p 'sample-*' -D samples
-          node tools/lab/beta/field-ai/study.mjs field field-1630.json field 100000 4
-          jq 'del(.rows)' field-1630.json > summary.json
+          node tools/lab/beta/field-ai/study.mjs field field-1631.json field 100000 4
+          jq 'del(.rows)' field-1631.json > summary.json
           cat summary.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: CORIUM-1630-100k
+          name: CORIUM-1631-100k
           path: |
-            field-1630.json
+            field-1631.json
             summary.json
           retention-days: 30

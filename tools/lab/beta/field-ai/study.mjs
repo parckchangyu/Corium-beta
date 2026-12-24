@@ -48,7 +48,7 @@ function run(spec){
             const id=u.activeSkills.find(v=>skills.includes(v));
             if(!id)continue;
             const rule=FieldAbilities.skillFor(u,id);
-            const targets=id==='FM02'?state.royalMarks.filter(t=>t.side===u.side&&t.round===state.round&&t.follow):[...state.captains,...state.troops];
+            const targets=id==='FM02'?state.royalMarks.filter(t=>t.side===u.side&&t.round<=state.round&&t.follow):[...state.captains,...state.troops];
             if(targets.some(t=>FieldAbilities.valid(u.side,u,t,id)&&SeasonActives.chainHint(u,t,rule)))seen[id]++;
           }
         }
@@ -120,6 +120,7 @@ else{
   assert.ok([40,50].includes(commandSeconds),'Unexpected packaged command clock');
   const goal=Number(source.match(/const CFG=\{[^}]*goal:(\d+),tokenSwapCost:/)?.[1]);
   assert.ok(goal>0);
+  assert.ok(source.includes('openingCorium:200,command:50,')&&source.includes('tokenSwapCost:200,')&&!source.includes('openingFunds:[300,300]'));
   const rows=[],spec={kind,seed,units,commandSeconds,maxSeconds:(commandSeconds+60)*50+50};
   // Split one fixed scenario set, never restart the seed or split a pair.
   const shards=Number(process.env.CORIUM_SHARDS||1), shard=Number(process.env.CORIUM_SHARD||0);

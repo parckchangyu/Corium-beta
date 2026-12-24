@@ -111,7 +111,7 @@ export function driveMatch(options) {
     mute=true;prefFaction=options.teams[0];deck=options.decks[0].slice(0,typeof DECK_SIZE==='number'?DECK_SIZE:8);stage=options.stage;
     study=options.eliteStudy&&typeof settleHits==='function'&&typeof FieldAbilities!=='undefined'?installEliteObserver():null;
     const launch=typeof startBase==='function'?startBase:start;
-    launch({environmentSeed:options.seed,skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,openingFunds:[300,300],deckRandom:options.deckSeeds.map(seeded)});
+    launch({environmentSeed:options.seed,skillSides:[0,1],teams:options.teams,economy:options.economy,campaignDifficulty:options.campaignDifficulty??false,tacticalStudy:options.tacticalStudy,enemyDeck:options.decks[1],sites:options.sites,deckRandom:options.deckSeeds.map(seeded)});
     if(options.studyOpening){
       // Controlled three-unit lineup. Keep the normal hand/library partition and pay live costs.
       for(const side of [0,1]){
