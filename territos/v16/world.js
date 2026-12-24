@@ -25,8 +25,15 @@ globalThis.CoriumVitals=(()=>{
       hit&&hit.at>scene.elapsed?(hit.amount||0)+(hit.sacrifice||0):0;
     if(loss>0)add(scene,u,-loss,at);
     // Stat upgrades, transformation and recall are not healing.
-    if((elite?u.hp===v.hp&&v.live:u.maxhp===v.maxhp&&now>0)&&now-before+loss>1e-6)
-      add(scene,u,now-before+loss,at);
+    const gained=(elite?u.hp===v.hp&&v.live:u.maxhp===v.maxhp&&now>0)?now-before+loss:0;
+    const healed=gained>1e-6?gained:0;
+    if(healed)add(scene,u,healed,at);
+    // The old object survives reconciliation. Its portrait queue is keyed by
+    // that object, while the server receipt belongs to the new snapshot.
+    if(elite&&(loss>0||healed)&&typeof DeploymentHUD!=='undefined'){
+      const receipt=loss>0&&hit?.at>=scene.elapsed&&hit.at<=at?hit:null;
+      DeploymentHUD.remote(u,receipt,healed,at);
+    }
   }
   function draw(g,e,scene,time,w,h){
     const active=scenes.get(scene);
@@ -1309,8 +1316,10 @@ function royalCells(scene,walker){
   const focus=valid?target:single?available[0]:null;
   const k=Math.max(.72,Math.min(1.34,e.scale));
   const project=p=>e.gridPoint(p.x,p.y);
+  const landmarks=dragging?[project(origin)]:null;
   function arrow(a,b,color,offset=0,dashed=false){
     const from=project(a),to=project(b);
+    if(landmarks&&landmarks.length<8)landmarks.push(from,to);
     const len=Math.hypot(to.x-from.x,to.y-from.y),width=4.6*k;
     if(len<width*2)return;
     g.save();g.translate(from.x,from.y);g.rotate(Math.atan2(to.y-from.y,to.x-from.x));
@@ -1354,7 +1363,9 @@ function royalCells(scene,walker){
       tileLine(g,e,view.extra.x,view.extra.y,'#ffe397','#ffb23957');
       arrow(main,view.extra,'#ffe397');
     }
-    text=(editing?'예약 변경':skill.name)+' · '+view.effect;
+    if(landmarks)landmarks.push(project(main));
+    const name=dragging&&direct&&(focus.name||(focus.id?unitById(focus.id)?.name:'트루퍼'));
+    text=(editing?'예약 변경':skill.name)+(name?' · '+name:'')+' · '+view.effect;
     if(fx==='backstep')text+=' · 출발 칸에서 다른 기사 계승';
     if(view.chain)text+=' · '+view.chain;
   }else if(!available.length){
@@ -1373,7 +1384,7 @@ function royalCells(scene,walker){
   if(!cancel.hidden&&cancel.dataset.skill===skill.id){
     if(cancel.textContent!==text)cancel.textContent=text;
     if(cancel.dataset.forecast!==tone)cancel.dataset.forecast=tone;
-    if(dragging)globalThis.CoriumFieldUX?.forecast(text,tone);
+    if(dragging)globalThis.CoriumFieldUX?.forecast(text,tone,landmarks,c);
   }
 }
   function paintWorld(input,w,h,scene,number,cam,time,showcase,presentation=null,ratio=1) {

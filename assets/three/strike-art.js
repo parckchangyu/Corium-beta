@@ -1,5 +1,5 @@
-import {attackFitting,attackPose,stowedTips} from './armament.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4';
-import {PERFORMANCE} from './elite-performance.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4';
+import {attackFitting,attackPose,stowedTips} from './armament.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
+import {PERFORMANCE} from './elite-performance.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
 
 // One reusable, depth-tested strip batch per battlefield. Separate from
 // the existing tactical cues so a busy volley cannot starve delayed warnings.

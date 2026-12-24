@@ -1,5 +1,5 @@
-import {fitting,joinedArms} from './armament.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4';
-import {hitSpan} from './impact-art.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4';
+import {fitting,joinedArms} from './armament.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
+import {hitSpan} from './impact-art.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e';
 
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const visible=(v,now)=>v.live!==false&&!v.hidden&&!(v.hp<=0||v.curhp<=0||

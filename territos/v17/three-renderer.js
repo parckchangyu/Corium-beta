@@ -596,7 +596,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('strike-art.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('skill-objects.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('battle-life.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('field-weather.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('field-light.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('strike-art.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('skill-objects.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('battle-life.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('field-weather.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('field-light.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -604,7 +604,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -618,7 +618,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('region-scenery.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href),import(new URL('coast-relief.js?rev=195534ffe731ea36c70d43a75358e2dd84fd0da4',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('region-scenery.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href),import(new URL('coast-relief.js?rev=1838e9347acf6f46b0daefbe53f9a5e72dd6345e',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;

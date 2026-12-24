@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.640',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.650',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -2768,10 +2768,13 @@ globalThis.CoriumRecovery=(()=>{
       req.onerror=()=>reject(req.error);
       req.onsuccess=()=>{
         const db=req.result;
+        // Mobile browsers can close an IndexedDB connection while the page
+        // is frozen. Reopen on the next checkpoint, keeping the last good row.
+        db.onclose=()=>{cache=null};
         db.onversionchange=()=>{db.close();cache=null};
         resolve(db);
       };
-    });
+    }).catch(error=>{cache=null;throw error});
     return cache;
   }
   async function transaction(write,run){
@@ -2864,9 +2867,17 @@ globalThis.CoriumRecovery=(()=>{
           window.dispatchEvent(new CustomEvent('corium-campaign-discard',{detail:m}));
         }]
       ]);
-    }catch{/* Storage can be unavailable on a temporary browser profile. */}
+    }catch{if(offered===owner)offered=''}
   }
   let shield=null,waiting=null,at=0,slow=false;
+  // Some WebKit restores have no hidden frame between two visible frames.
+  // Close the gap for the local tutorial as well as the normal fixed clock.
+  let away=false,returning=false;
+  function resume(){away=false;returning=true}
+  globalThis.addEventListener?.('pagehide',()=>{away=true});
+  globalThis.addEventListener?.('pageshow',resume);
+  document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)resume()});
+  globalThis.matchMedia?.('(orientation: portrait)').addEventListener?.('change',()=>{returning=true});
   function closeShield(){if(shield){shield.close();shield.remove();shield=null}}
   function goBack(){
     if(state?.matchMode==='tutorial'){document.querySelector('#training [data-exit]')?.click();return}
@@ -2876,15 +2887,21 @@ globalThis.CoriumRecovery=(()=>{
     showMenu('stages');FieldMusic.update();
   }
   function hold(now){
+    const returned=returning;
+    returning=false;
     if(!state||state.winner!==null||!$('main').classList.contains('hide')){
       closeShield();waiting=null;return false;
     }
+    const local=state.matchMode!=='friend'&&state.matchMode!=='duel';
+    if(away&&local)return true;
     const engine=globalThis.CoriumThree;
     const status=engine?.fieldAvailability?.(c,state)||'failed';
     if(status==='painted'){
-      closeShield();waiting=null;return false;
+      closeShield();waiting=null;return returned&&local;
     }
     if(waiting!==state){closeShield();waiting=state;at=now;slow=false}
+    // A locked screen must not exhaust the foreground loading timeout.
+    else if(returned&&!slow)at=now;
     if(status==='ready'&&resize()){
       cam.paintedAt=state.elapsed;
       TerritosWorld.render(c,W,H,state,state.stageId,cam,cam.paintedAt,false,DPR);

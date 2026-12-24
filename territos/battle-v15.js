@@ -1958,7 +1958,7 @@ const BattleRead=(function makeBattleRead(){
   }
   return Object.freeze({reacquire,breakLock,receipt,waiting,get:u=>cues.get(u)||null});
 })();
-const tacticalLabel={relock:'재조준',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
+const tacticalLabel={relock:'추격',hit:'타격',predicted:'적중',graze:'스침',evade:'회피',miss:'불발',
   blocked:'차단',intercept:'경계',protected:'기지 보호'};
 function followAfterSkill(u){
   const order=u.order, aim=u.pursuitAim||order;
@@ -2793,6 +2793,8 @@ c.addEventListener('lostpointercapture',e=>{
   if(fingers.has(e.pointerId)){fieldGesture(e);clearFieldContact()}
 });
 globalThis.window?.addEventListener?.('blur',cancelFieldGesture);
+globalThis.window?.addEventListener?.('pagehide',cancelFieldGesture);
+globalThis.window?.addEventListener?.('resize',()=>{if(LandscapeGate.blocked())cancelFieldGesture()});
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancelFieldGesture()});
 
 c.addEventListener('pointerdown',e=>{
