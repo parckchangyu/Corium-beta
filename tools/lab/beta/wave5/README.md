@@ -56,8 +56,12 @@ units.json의 prompt는 5등신 전신 원화를 위한 Artlist 제작 지시문
 - 아스트라는 각기 다른 가지뿔, 살아 있는 피부, 뾰족한 귀, 나뭇결과 잎맥을 살립니다. 모나크는 은빛 기계 기사이며 사람의 얼굴과 마법 장식을 쓰지 않습니다.
 - 얼굴을 가린 전신으로도 병과와 대표 장비를 식별할 수 있어야 합니다. 5인 시트는 왼쪽부터 21~25번입니다.
 
-설정집은 아래와 같이 만듭니다. 세력별로 새 시안을 받을 때는 두 번째 인수인 `-` 자리에 이미지 디렉터리를 넣습니다. 시트 이름은 U, B, A, M이며 개별 원화는 유닛 ID를 사용합니다. 묶음 시트의 얼굴 위치는 데이터 디렉터리의 `centers.json`에 유닛별 x, y, width 비율로 조정할 수 있습니다.
+원화와 전장 비율 두 가지를 비교할 수 있습니다. 전장 시트의 머리 크기와 장비는 5등신 제작을 위한 시안입니다. 승인 전에 각 인물의 비율과 부품을 대조합니다. 2차 검토 시트는 ChatGPT Images로 제작했습니다. 출처와 PNG 및 WebP의 체크섬은 `sources.json`에 있습니다.
+
+- 원화는 U, B, A, M 순으로 연합군, 블랙코멧, 아스트라, 모나크입니다. 전장용은 파일명에 Field가 붙습니다.
+- `centers.json`에서 각 시트의 얼굴 중심과 폭(x, y, width), 전신 확대 영역(center, span)을 백분율로 지정합니다.
+- 아래 명령은 그림을 내장한 설정집을 만듭니다. 글만 보려면 이미지 디렉터리 자리에 `-`를 넣습니다.
 
 ```sh
-node tools/lab/beta/wave5/gallery.mjs tools/lab/beta/wave5 - /tmp/CORIUM-Wave5-Design-R2.html
+node tools/lab/beta/wave5/gallery.mjs tools/lab/beta/wave5 tools/lab/beta/wave5/art /tmp/CORIUM-Wave5-Design-R2.html
 ```

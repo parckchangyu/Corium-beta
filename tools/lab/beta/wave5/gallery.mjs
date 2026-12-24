@@ -20,7 +20,7 @@ function add(key){
 for(const f of F){
  const ids=Array.from({length:5},(_,i)=>f+(i+21));
  if(ids.some(id=>units.filter(u=>u.id===id).length!==1))throw Error('Expected '+ids.join(', '));
- add(f);
+ add(f); add(f+"Field");
  for(const id of ids)add(id);
 }
 const payload=JSON.stringify({units,skills,icons,centers,assets}).replace(/</g,'\\u003c');
@@ -29,7 +29,7 @@ const plain=units.map(u=>'<article><h2>'+esc(u.name)+' · '+esc(u.role)+'</h2><p
 const html=`<!doctype html><html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080e15"><meta name="color-scheme" content="dark">
-<title>CORIUM · 엘리트 설정집</title>
+<title>CORIUM · 엘리트 원화·설정집</title>
 <style>
 *{box-sizing:border-box}html{--accent:#91ddff;--a:145,221,255;--fg:#eff6fa;--soft:#a8b9c8;--muted:#93a7b8;--line:#a8bfd62c;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;background:#070c12;color:var(--fg);font:15px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;font-synthesis:none}
 body{margin:0;background:radial-gradient(ellipse 70% 30rem at 20% 0%,rgba(var(--a),.095),transparent),linear-gradient(115deg,#0a131c,#060b11 69%);min-height:100vh;min-height:100dvh;letter-spacing:-.015em}
@@ -137,8 +137,10 @@ header{display:none}nav{margin-top:0;justify-content:flex-start;gap:32px}nav but
 .picks b.dynasty{max-width:4.3em}.picks b{font-size:12px;word-break:keep-all;min-height:2.64em;display:flex;align-items:center;justify-content:center;text-wrap:balance}.picks .serial{font-size:10px}.picks small{display:none}.picks button{gap:3px;padding:8px 3px}.panel{padding:17px}.story{font-size:14px;line-height:1.75;margin-bottom:14px}.details{padding:13px 0}.details dd,.skill p{font-size:13px}.stats dd{font-size:14px}.stats dt{font-size:11px}.details dt{width:30px}.nameLine h2{font-size:25px}.nameLine{margin:5px 0 3px}.concept{font-size:14px;margin-bottom:10px}
 .profiles{gap:5px}.profile{grid-template-columns:26px minmax(0,1fr) minmax(0,.87fr);padding:8px 10px;gap:9px}.profile b{font-size:14px}.profile strong{font-size:12px;font-weight:550}.profile small,.profile .end small{font-size:11px}.uid{font-size:10px}.badge svg{width:18px;height:18px}.profile .col{gap:2px}}
 @media(max-width:380px){main{padding-inline:10px}.brand{font-size:15px}.vol{display:none}nav button{font-size:12px;gap:4px}nav button svg{width:15px}.tag .kicker{display:none}.panel{padding:14px}.profile{gap:7px;padding:8px 7px}.profile b{font-size:13px}.profile strong{font-size:11px}.picks b{font-size:11px}.caption span:last-child{font-size:11px}.nameLine h2{font-size:23px}.stats dd{font-size:13px}}
+@media(max-width:440px){.mode button{padding-inline:8px;min-width:28px}.mode{gap:4px}.tag h2{font-size:16px}.vol{display:none}.tag .kicker{display:none}.tag{gap:5px}}
+@media(max-width:350px){.mode button{padding-inline:6px}.mode button:last-child{padding:0}.tag svg{display:none}.tag h2{font-size:15px}}
 </style></head><body><main>
-<header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M2 19 16 1l14 18-9 9-3-4 6-6-8-10-8 10 8 13z"/></svg>CORIUM<h1>엘리트 설정집</h1></div><div class="vol">WAVE 05</div></header>
+<header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M2 19 16 1l14 18-9 9-3-4 6-6-8-10-8 10 8 13z"/></svg>CORIUM<h1>엘리트 원화·설정집</h1></div><div class="vol">WAVE 05　/　2D · R2</div></header>
 <nav aria-label="세력"></nav>
 <div class="layout"><section class="left"><div class="line"><div class="tag"></div><div class="mode"></div></div><div id="art"></div><div class="caption"></div></section>
 <section class="panel" aria-live="polite" hidden></section></div>
@@ -168,23 +170,25 @@ const factions={
 const roleIcons={'수호':factions.U[3],'돌격':'M5 4l8 8-8 8m7-16 8 8-8 8','지원':'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z','저격':'M12 4a8 8 0 1 1-.01 0M12 1v6m0 10v6M1 12h6m10 0h6M12 11v2','화력':'M11 2 4 13h6l-1 9 11-13h-7l2-7z','제어':'M8 3 3 9l5 3-5 3 5 6m8-18 5 6-5 3 5 3-5 6M12 6v12'};
 const common={C01:'강타',C09:'긴급 회피',C08:'격노',C07:'보호막',C05:'속박',C04:'넉백',C03:'돌진'};
 const nav=$('nav'),tag=$('.tag'),mode=$('.mode'),panel=$('.panel'),art=$('#art'),caption=$('.caption'),dialog=$('dialog'),large=$('#large');
-let side='U',pos=0,showFaces=false,list=[],hasArt=false;
+let side='U',pos=0,showFaces=false,field=true,list=[],hasArt=false;
 const step=n=>select((pos+n+5)%5);
 for(const [f,[ko,en,tone,icon]] of Object.entries(factions)){
  const b=btn(nav,ko,()=>{if(f!==side){side=f;pos=0;refresh();}},icon);b.dataset.f=f;b.append(ko);
 }
 el('span','count',nav,'20 ELITES');
+function fieldMode(){return field&&assets[side+"Field"]}
+function sheet(){return fieldMode()||assets[side]}
 function coord(u,i,single){
- const raw=centers[u.id]||centers[side]?.[i]||{};
+ const raw=(fieldMode()&&centers[u.id+"Field"])||centers[u.id]||centers[side]?.[i]||{};
  const c=Array.isArray(raw)?{x:raw[0],y:raw[1],width:raw[2]}:raw;
- return {x:c.x??(single?50:i*20+10),y:c.y??22,w:c.width??(single?46:9),cx:c.center??(single?50:i*20+10)};
+ return {x:c.x??(single?50:i*20+10),y:c.y??22,w:c.width??(single?46:9),span:c.span??20,cx:c.center??(single?50:i*20+10)};
 }
 function crop(parent,u,i,face){
  const single=!!assets[u.id],c=coord(u,i,single),wrap=el('span','crop',parent),img=el('img','',wrap);
  img.alt=u.name+(face?' 얼굴':' 전신');
- Object.assign(img.style,{left:'50%',top:'50%',width:(10000/(face?c.w:20))+'%',transform:'translate(-'+(face?c.x:c.cx)+'%,-'+(face?c.y:50)+'%)'});
- if(!face)img.onload=()=>{wrap.style.aspectRatio=img.naturalWidth*.2+'/'+img.naturalHeight};
- img.src=assets[u.id]||assets[side];
+ Object.assign(img.style,{left:'50%',top:'50%',width:(10000/(face?c.w:c.span))+'%',transform:'translate(-'+(face?c.x:c.cx)+'%,-'+(face?c.y:50)+'%)'});
+ if(!face)img.onload=()=>{wrap.style.aspectRatio=img.naturalWidth*c.span/100+'/'+img.naturalHeight};
+ img.src=assets[u.id]||sheet();
  return wrap;
 }
 function selectButton(parent,u,i,cls){
@@ -201,14 +205,18 @@ function refresh(){
  $('.layout').classList.toggle('noart',!hasArt);
  mode.replaceChildren();art.replaceChildren();caption.hidden=!hasArt;
  if(hasArt){
-   for(const [v,name] of [[false,'전신'],[true,side==='M'?'투구':'얼굴']])btn(mode,name,()=>{showFaces=v;refresh()},null,v===showFaces);
+   if(assets[side+'Field']){
+      btn(mode,'원화',()=>{field=false;showFaces=false;refresh()},null,!showFaces&&!field);
+      btn(mode,'전장',()=>{field=true;showFaces=false;refresh()},null,!showFaces&&field);
+    }else btn(mode,'전신',()=>{showFaces=false;refresh()},null,!showFaces);
+    btn(mode,side==='M'?'투구':'얼굴',()=>{showFaces=!showFaces;refresh()},null,showFaces);
    btn(mode,'선택한 대원 크게 보기',openLarge,'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M4 4l6 6m4 4 6 6');
    const gallery=el('div','gallery',art);
    if(showFaces){
      const boxes=el('div','faces',gallery);
      list.forEach((u,i)=>crop(selectButton(boxes,u,i,'faceCard'),u,i,true));
    }else if(assets[side]){
-     const img=el('img','group',gallery);img.src=assets[side];img.alt=ko+' · '+list.map(u=>u.name).join(', ');
+     const img=el('img','group',gallery);img.src=sheet();img.alt=ko+' · '+list.map(u=>u.name).join(', ');
      const zones=el('div','zones',gallery);
      list.forEach((u,i)=>selectButton(zones,u,i,''));
    }else{

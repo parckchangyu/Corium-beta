@@ -16,7 +16,7 @@
       "C04",
       "FU06"
     ],
-    "look": "흰 구명정의 뱃머리를 방패로 쓴다. 왼쪽 어깨와 방패 끝에 같은 주황색 수위선 세 줄이 있다.",
+    "look": "흰 구명정의 뱃머리로 방패를 만들었다. 구명환 아래 주황색 물결 세 줄이 안전 수위를 가리킨다.",
     "story": "침수된 부두에서 해원은 방패를 물에 띄워 마지막 인부까지 옮겼다. 세 번째 선이 잠기면 가장 무거운 장비부터 버린다.",
     "prompt": "Korean woman 26, powerful swimmer, square jaw, unwavering straight brows, jet black hair folded up into two broad swept fins with orange pins. White boat-bow tower shield with a life ring inset and three vivid orange waterlines, short shock baton.",
     "personalPassives": [
@@ -72,7 +72,7 @@
       "C08",
       "FU07"
     ],
-    "look": "긴 남색 외투는 왼쪽만 길게 내려온다. 어깨 위로 백색 쌍궤 총열과 호박색 측량 렌즈가 솟는다.",
+    "look": "긴 남색 외투를 걸쳤다. 흰색 쌍궤 총열 위에는 바다에서 쓰던 호박색 측량 렌즈를 옮겨 달았다.",
     "story": "등대가 꺼진 밤, 파티마는 별과 암초 사이의 각도만으로 수송선을 이끌었다. 지금도 조준경에 마지막 배가 잡혀야 자리를 뜬다.",
     "prompt": "Tall Pakistani woman 28, long diamond face, sharp upturned eyes, sleek long blue-black straight hair swept over ONE shoulder, no braids. Asymmetric navy long coat, nearly body-length sniper rifle with white twin rails, shoulder stock and large amber telescope sight.",
     "personalPassives": [
@@ -100,7 +100,7 @@
       "C05",
       "FU07"
     ],
-    "look": "허리의 노란 권선통에서 짧은 손목 발사기로 케이블이 이어진다. 벌어진 세 발톱 사이에 작살탄이 걸려 있다.",
+    "look": "허리의 노란 권선통에서 짧은 작살총으로 케이블이 이어진다. 세 갈래 촉 끝에 그물탄을 끼워 쏜다.",
     "story": "정비창을 구르는 화물통 백 개 중 토마시가 놓친 건 하나였다. 동료들은 그 통에서 건진 찌그러진 잔으로 매번 진급을 축하한다.",
     "prompt": "Czech man 25, lanky, freckles, turned-up nose, mischievous wink, tousled copper spikes. Square yellow cable drum at hip, compact three-pronged wrist harpoon PISTOL with visible muzzle, loaded net dart and coiled cable.",
     "personalPassives": [
@@ -127,7 +127,7 @@
       "C09",
       "C07"
     ],
-    "look": "양쪽 어깨의 민트색 수복제 통이 흰색 조끼를 감싼다. 걸을 때마다 허리의 작은 찻잔이 흔들린다.",
+    "look": "양쪽 어깨의 민트색 수복제 통이 흰색 조끼를 감싼다. 전투가 끝나면 쇠잔부터 꺼내 잡는다.",
     "story": "미나의 수복제가 처음 붙인 건 쪼개진 찻주전자였다. 전투가 끝나면 그 주전자로 끓인 차를 가장 많이 다친 동료에게 건넨다.",
     "prompt": "Short Kenyan woman 22, deep brown skin, round cheeks, bright smiling eyes, very close cropped black buzzcut with TWO shaved crescents, no braids. White padded vest, paired mint pressure tanks behind shoulders, compact mint injector pistol and tiny cup.",
     "personalPassives": [
@@ -155,7 +155,7 @@
       "C04",
       "FB06"
     ],
-    "look": "몸 한쪽을 덮는 빨간 수문에 황동 손잡이가 붙어 있다. 의수 안쪽에는 해체한 배의 이름이 겹겹이 긁혀 있다.",
+    "look": "오래된 수문에 달린 황동 손잡이를 그대로 살렸다. 방패 안쪽에는 해체한 배들의 이름이 새겨져 있다.",
     "story": "약탈선이 두 동강 났을 때 빗장은 수문을 뜯어 양쪽 갑판을 이었다. 지금도 방패를 세 번 두드리면 흩어진 선원들이 모인다.",
     "prompt": "Huge young man 27, flattened nose, undershot jaw, thick black dreadlocks cinched by brass rings. Rust red floodgate shield with a huge brass valve wheel bolted to mechanical left arm, squat ship hammer in right hand.",
     "personalPassives": [
@@ -183,7 +183,7 @@
       "C08",
       "FB06"
     ],
-    "look": "붉은 주름 풀무가 나팔 모양의 짧은 포신과 한 몸이다. 반동을 버티는 왼쪽 의족은 두꺼운 쇳조각 세 겹으로 만들었다.",
+    "look": "붉은 주름 풀무가 나팔 모양의 짧은 포신과 한 몸이다. 반동을 버티는 의족에는 놋쇠 마디를 덧댔다.",
     "story": "풀무는 고물 나팔로 매일 아침 선원들을 깨웠다. 나팔을 산탄포에 용접한 뒤로는 첫 음을 듣고도 늦잠을 잔 사람이 없다.",
     "prompt": "Stocky pirate woman 24, chubby cheeks, huge gold-tooth laugh, bright tangerine hair erupting in two flame-shaped side fans. GIANT short brass trumpet blunderbuss joined to a red accordion bellows, triple-plated iron peg leg.",
     "personalPassives": [
@@ -266,7 +266,7 @@
       "C09",
       "C03"
     ],
-    "look": "등에 줄무늬 돛천을 말아 메고 손목에 실타래를 찼다. 오른손 의수 끝에 가위 한 벌이 맞물려 있다.",
+    "look": "등에 줄무늬 돛천을 말아 메고 조각천을 이어 외투를 지었다. 한쪽 의수 끝에 커다란 황동 가위가 맞물려 있다.",
     "story": "쪽가위는 사흘 만에 조각천만으로 돛 한 장을 만들었다. 그 배에서 살아 돌아온 동료들은 헌 옷에서 가장 성한 한 조각을 잘라 맡긴다.",
     "prompt": "Agile woman 23, long smiling eyes, gap tooth, two plum-colored pinwheel buns above ears. Tailored patchwork sail coat and striped sail roll on back. ONE giant pair of open brass tailor shears replacing right hand, thread spool wrist. No gun.",
     "personalPassives": [
@@ -294,7 +294,7 @@
       "C04",
       "FA06"
     ],
-    "look": "방패를 이루는 세 가닥 뿌리 안에 새싹이 자란다. 어깨에 켜켜이 돋은 떡갈잎은 불에 그을린 가장자리만 검다.",
+    "look": "방패를 이루는 뿌리 사이에서 새싹이 자란다. 어깨에 켜켜이 돋은 떡갈잎은 산불에 그을려 검게 변했다.",
     "story": "산불이 번지자 카델룬은 떠나는 이들의 묘목을 방패 틈에 심었다. 마지막 가족이 고개를 넘었을 때 손잡이 곁에서 첫 잎이 벌어졌다.",
     "prompt": "Powerful man 28, broad cheekbones, kind eyes, short peacock-green curls. Low thick branching antlers curl around the temples. Blackened oak leaf pauldrons, huge three-root shield cradling a green sapling, short knotwood cudgel.",
     "personalPassives": [
@@ -322,7 +322,7 @@
       "C03",
       "FA06"
     ],
-    "look": "짧게 잡는 낫의 안쪽은 강물이 휘도는 모양이다. 한쪽 어깨에서 넓적한 청록 잎 세 장이 바람개비처럼 펼쳐진다.",
+    "look": "짧게 잡는 낫의 안쪽은 강물이 휘도는 모양이다. 한쪽 어깨의 청록 잎에 금빛 잎맥이 뻗는다.",
     "story": "오비에라는 광맥을 덮은 덩굴을 베어 물길을 냈다. 고향에 돌아오면 제일 먼저 그 물길에 발을 담그고 강의 방향이 달라졌는지 살핀다.",
     "prompt": "Lean athletic woman 24, dotted white nose markings, playful fang, high vermilion ponytail. Hooked fork antlers sweep backward. Three broad teal leaves fan over one shoulder. Single big recurved war sickle on short handgrip, running greaves.",
     "personalPassives": [
@@ -350,7 +350,7 @@
       "C08",
       "FA07"
     ],
-    "look": "몸길이만 한 검은 장궁 양끝을 상아색 가시가 감싼다. 화살통의 자줏빛 깃과 허리의 매듭끈에는 같은 깃털을 썼다.",
+    "look": "몸길이만 한 가시 장궁에 상아색 촉이 도드라진다. 화살통의 보랏빛 깃과 같은 빛깔로 치맛자락을 물들였다.",
     "story": "브린소아는 절벽 건너에 고립된 새끼 사슴에게 화살로 첫 덩굴을 보냈다. 이제는 사슴 떼가 그 덩굴 위에 놓인 다리를 건넌다.",
     "prompt": "Tall poised woman 26, long straight nose, calm golden eyes, lavender waves to shoulders, narrow stair-step antlers. Full body-length blackwood LONGBOW with ivory thorn tips, visible taut string, purple-fletched quiver, mulberry skirt.",
     "personalPassives": [
@@ -414,7 +414,7 @@
     "age": 22,
     "concept": "발자국 정원",
     "weapon": "종꽃 수액총",
-    "face": "눈가에 번지는 초록 주근깨, 웃을 때 접히는 눈, 살구색 구름머리와 고사리 끝처럼 말린 잔가지뿔"
+    "face": "눈가에 번지는 잔주근깨, 웃을 때 접히는 눈, 살구색 구름머리와 끝이 말린 잔가지뿔"
   },
   {
     "id": "M21",
@@ -433,7 +433,7 @@
       "C04",
       "FM06"
     ],
-    "look": "둥근 성문을 반으로 가른 방패 두 짝이 양팔을 감싼다. 맞물리는 모서리를 황금 톱니 열 개가 잇는다.",
+    "look": "성문을 반으로 가른 방패 두 짝이 양팔을 감싼다. 두 팔을 모으면 안쪽의 금빛 톱니가 맞물린다.",
     "story": "첫 벤하르가 지킨 성문은 오래전에 무너졌다. 열 번째 기체는 대피 행렬이 지날 때마다 두 방패를 맞대 그 문을 다시 세운다.",
     "prompt": "Massive square gatekeeper. Battlement helmet with ONE vertical amber visor. TWO enormous separate half-arch door shields enclosing forearms, toothed gold inner edges, paired black hinges, heavy tower greaves.",
     "personalPassives": [
@@ -461,7 +461,7 @@
       "C08",
       "FM06"
     ],
-    "look": "낮고 넓은 몸통에 짧은 쌍열포를 고정했다. 반대쪽 허리의 검은 육각 균형추와 접힌 발뒤꿈치 받침이 반동을 버틴다.",
+    "look": "낮고 넓은 몸통 옆에 짧은 쌍열포를 고정했다. 반대쪽 허리의 검은 육각 균형추와 넓은 발판이 반동을 버틴다.",
     "story": "선대 르켄은 포를 쏠 때마다 발밑 돌이 얼마나 밀렸는지 기록했다. 여섯 번째 르켄은 그 수치로 뒤따르는 시종들이 디딜 돌을 고른다.",
     "prompt": "Low broad recoil knight. Wedge helm, three parallel cheek exhaust vents, narrow twin optics. TWO stacked oversized SHORT cannon barrels under right arm, black hexagonal counterweight on opposite hip, splayed recoil heels.",
     "personalPassives": [
@@ -470,7 +470,7 @@
     "age": null,
     "concept": "반동의 기록",
     "weapon": "쌍열 단포",
-    "face": "아래로 꺾인 쐐기형 투구, 한쪽 뺨을 가로지르는 세 줄 배기판"
+    "face": "아래로 꺾인 쐐기형 투구와 양쪽 뺨의 한 쌍씩 열린 배기구"
   },
   {
     "id": "M23",
@@ -489,7 +489,7 @@
       "C05",
       "FM07"
     ],
-    "look": "가느다란 몸 옆에 긴 태엽총을 세운다. 개머리판 밖으로 반쯤 드러난 시계 바퀴와 왼쪽 어깨의 검푸른 반망토가 특징이다.",
+    "look": "검푸른 반망토를 한쪽에 걸쳤다. 긴 태엽총의 개머리판 아래로 금빛 시계 바퀴가 반쯤 드러난다.",
     "story": "일곱 번째 에를란은 동료가 돌아올 때까지 왕실 시계를 몰래 늦췄다. 새 기체가 물려받은 시계는 지금도 열세 분 느리다.",
     "prompt": "Very tall slender clock knight, long teardrop faceplate with a single gold aperture. Navy half cape. Body-length precision SNIPER RIFLE with rectangular scope, exposed giant brass clock wheel in the stock and long barrel.",
     "personalPassives": [
@@ -544,7 +544,7 @@
       "C09",
       "C03"
     ],
-    "look": "한쪽 손에는 입이 세 갈래인 둔기형 수리봉이 있다. 반대쪽 허리에 포갠 은색 관절 고리와 짧은 비늘 망토가 걷는 박자를 따라 울린다.",
+    "look": "한 손에 무딘 정비 집게가 달린 수리봉을 들었다. 반대쪽 허리의 은색 관절 고리들이 걷는 박자를 따라 울린다.",
     "story": "이도른은 발소리만 듣고도 어느 관절이 닳았는지 알아낸다. 여섯 선대의 발소리를 모아 둔 상자에는 자기 몫의 빈칸이 하나 남아 있다.",
     "prompt": "Compact nimble mechanic. Round comb-ridged helm with unequal binocular lenses, short scale mantle. Three bright silver spare rings nested at one hip, blunt three-jaw mechanical wrench mace held low like a club. No barrel.",
     "personalPassives": [

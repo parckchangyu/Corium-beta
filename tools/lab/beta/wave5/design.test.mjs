@@ -42,3 +42,30 @@ test('Wave 5 · visible basic weapon class matches the actual reach and unit rol
     assert.deepEqual(skills.filter(s=>s.recipients.includes(u.id)).map(s=>s.id),u.skills.slice(2));
   }
 });
+
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+
+test('Wave 5 · both sets of four review sheets have a head and full-body crop per unit',()=>{
+  const read=name=>readFileSync(new URL(name,import.meta.url));
+  const {art}=JSON.parse(read('sources.json'));
+  const centers=JSON.parse(read('centers.json'));
+  assert.deepEqual(art.map(a=>a.faction).sort(),['A','B','M','U']);
+  for(const a of art){
+    const team=units.filter(u=>u.id.startsWith(a.faction));
+    assert.equal(team.length,5);
+    for(const kind of ['original','field']){
+      const suffix=kind==='field'?'Field':'';
+      assert.equal(a[kind],a.faction+suffix+'.png');
+      const sheet=read('art/'+a.faction+suffix+'.webp');
+      assert.equal(createHash('sha256').update(sheet).digest('hex'),a[kind+'WebSha256']);
+      let last=0;
+      for(const u of team){
+        const {x,y,width,center,span}=centers[u.id+suffix];
+        assert.ok(x>0&&x<100&&y>0&&y<100&&width>0,u.id);
+        assert.ok(center>last&&center<100&&span>width&&Math.abs(x-center)<span/2,u.id);
+        last=center;
+      }
+    }
+  }
+});
