@@ -9,7 +9,7 @@ const BATTLE_STEP=.05;
 // The player may collapse the planning clock, never the simulation. Replay
 // the same 50 ms steps (including delivery, combat and victory arbitration).
 const SKILL_RESPONSE_SECONDS=3;
-const CFG={openingCorium:300,command:50,action:15,actionSafety:60,goal:5000,tokenSwapCost:300,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
+const CFG={openingCorium:200,command:50,action:15,actionSafety:60,goal:5000,tokenSwapCost:200,carrierMaxLevel:10,roundLimit:50,recallRounds:3}; let saved={};try{saved={}}catch{}let prefFaction=saved.faction||'union',deck=Array.isArray(saved.deck)?saved.deck:SQUAD_STARTERS.union.slice(),stage=saved.stage||1,unlocked=saved.unlocked||1,sound=saved.sound??true;const unitById=id=>UNITS.find(u=>u.id===id); let save=()=>{};
 const rand=(x)=>{let n=Math.sin(x*113.7+(state?.stageId??stage)*17.6)*43758.545;return n-Math.floor(n)};function blocked(x,y){return state.wallCells?.has(y*8+x)||state.obstacles.some(p=>p[0]===x&&p[1]===y)||state.mines.some(p=>p[0]===x&&p[1]===y)};const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<8&&y>=0&&y<8&&!blocked(x,y);const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);const border=(site)=>{let out=[];for(let i=2;i<=5;i++){if(site===0)out.push({x:i,y:7});if(site===1)out.push({x:7,y:i});if(site===2)out.push({x:i,y:0});if(site===3)out.push({x:0,y:i})}return out};let W=0,H=0,DPR=1,scale=1,cam=defaultBattleCamera(),pointer={active:false,from:null,moved:false},state,selection=null,selectedTag=null,popup='',drawer=false,mute= !sound,last=performance.now(),particles=[],shots=[],fx=[],floaters=[],menu='stages';
 let toastRevision=0,toastTimer;
 function toast(message,kind='notice'){
@@ -68,7 +68,7 @@ function makeCaptain(id,side,x,y){let u=statsFor(id,side);return {...u,side,x,y,
   state.matchMode=scenario.mode??'campaign';state.stageId=stage;
   state.viewSide=state.matchMode==='duel'&&scenario.viewSide===1?1:0;
   state.squadIds=[state.library.slice(),state.enemyLibrary.slice()];CaptainOrders.init();
-  state.coriumSpent=[0,0];state.plundered=[0,0];
+  state.coriumSpent=[0,0];state.handExchanges=[0,0];state.plundered=[0,0];
   if(scenario.campaignMission&&state.matchMode==='campaign'&&!scenario.rival){
     state.missionStats={front:0,safe:0,sails:0,guard:0,predictions:0,rocks:0,resonance:new Set(),convoy:0,origins:new Set()};
   }
@@ -333,23 +333,7 @@ const CoriumLead=globalThis.CoriumLead=(function installOpeningRules(){
     if(sources)sources.push({id:spec[0],delta});
     return delta;
   }
-  function available(){
-    return canManageField()&&state.winner===null&&['campaign','arena','friend'].includes(state.matchMode)&&
-      state.phase==='command'&&state.round===1&&!state.ready[0]&&!state.openingClosed&&
-      state.hand.length===2&&state.library.length===3&&new Set([...state.hand,...state.library]).size===5;
-  }
-  function exchange(id){
-    if(!available())return false;
-    const index=state.hand.indexOf(id);
-    if(index<0)return false;
-  if(state?.matchMode==='friend')return FriendField.send({type:'exchange',id});
-    // The library was shuffled once with the match seed. Draw before returning
-    // the token, preserve the other opening token, and do not disturb AI RNG.
-    state.hand[index]=state.library.shift();state.library.push(id);
-    state.openingClosed=true;
-    return true;
-  }
-  return Object.freeze({start,describe,active,bonus,available,exchange});
+  return Object.freeze({start,describe,active,bonus});
 })();
 function deployElite(side,id,t){
   if(!canManageField() || state.phase==='command' && state.ready[side])return false;
@@ -360,8 +344,8 @@ function deployElite(side,id,t){
   if(state?.matchMode==='friend')return !side&&FriendField.send({type:'deploy',id,x:t.x,y:t.y});
   const cp=makeCaptain(id,side,t.x,t.y);cp.deploymentCost=cost;
   if(state.tacticalStats){const a=state.tacticalStats.sides[side];a.spent+=cost;a.deployments.push(id);}
-cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);CoriumLead.start(cp);if(side===0)state.openingClosed=true;
-  spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);
+cp.isSquadCaptain=state.squadIds[side][0]===id;CaptainOrders.deployed(cp);CoriumLead.start(cp);
+  spendCorium(side,cost);hand.splice(index,1);state.captains.push(cp);if(cp.faction==='monarch')Succession.deployed(cp);
   state.formationDirty=true;cp.entryAt=state.elapsed;state.hatchAt[side]=state.elapsed;
   state.boarders=state.boarders.filter(u=>u.side!==side||u.id!==id);
   audio('deploy',cp);queueMotionCue(({union:.58,black_comet:.58,astra:.58,monarch:.38})[cp.faction]??.45,'landing',cp,side,'deploy');
@@ -807,7 +791,7 @@ function fieldPreference(cp,partners,opponents,miners){
       Number(exposed<=1&&wounded.some(v=>attackDistance(aim(v),at)===1))*.8;
   }
   if(cp.faction==='monarch'){
-    const relay=state.royalMarks.filter(m=>m.side===cp.side&&m.owner!==cp.id&&m.follow&&m.round===state.round);
+    const relay=state.royalMarks.filter(m=>m.side===cp.side&&m.owner!==cp.id&&m.follow&&m.round<=state.round);
     return (at,attack,exposed)=>exposed<=1&&attack?.target&&relay.some(m=>!dist(m,at))?1:0;
   }
   return null;
@@ -987,19 +971,45 @@ function orderEliteAI(cp,interdict=false,plan=null){
   planAttack(cp,aim);
 
 }
+function handPrice(side=0){
+  return state.handExchanges?.[side]?CFG.tokenSwapCost:0;
+}
+function handEligible(side=0){
+  const hand=side?state.enemyHand:state.hand,pile=side?state.enemyLibrary:state.library;
+  return canManageField()&&state.winner===null&&!(state.phase==='command'&&state.ready[side])&&
+    hand.length>=2&&pile.length>0&&state.corium[side]>=handPrice(side);
+}
+function swapFullHand(side,random=Math.random){
+  if(!handEligible(side))return false;
+  const cards=side?state.enemyHand:state.hand,pile=side?state.enemyLibrary:state.library;
+  const price=handPrice(side),old=cards.splice(0);
+  // Deal reserves first. The initial two are always different. A later
+  // three-card hand can outnumber the remaining reserves, so refill only
+  // the missing slots from the returned tokens. Preserve card identity.
+  shuffle(pile,random);
+  cards.push(...pile.splice(0,old.length));
+  shuffle(old,random);
+  const missing=old.length-cards.length;
+  if(missing)cards.push(...old.splice(0,missing));
+  pile.push(...old);
+  spendCorium(side,price);
+  state.handExchanges[side]++;
+  return true;
+}
 function shuffleFieldHand(){
   if(!canManageField()||!state.hand.length)return false;
-  if(state.corium[0]<CFG.tokenSwapCost){rejectAction('코리움 부족');return false}
-  if(state?.matchMode==='friend')return FriendField.send({type:'shuffle'});
-  state.openingClosed=true;const n=state.hand.length;spendCorium(0,CFG.tokenSwapCost);
-  state.library.push(...state.hand);state.hand=[];shuffle(state.library);
-  for(let i=0;i<n;i++)draw(0);
+  if(state?.matchMode==='friend')return handEligible(0)&&FriendField.send({type:'shuffle',drawCount:state.handExchanges[0]});
+  if(!swapFullHand(0)){
+    if(state.corium[0]<handPrice())rejectAction('코리움 부족');
+    return false;
+  }
   uiSound(FactionRegistry.get(state.teams[0]).audio.flip);updateHUD();return true;
 }
 function troopUpgradePrice(side,index){
   const level=state.upgrades[side][index];
+  if(level>=CFG.carrierMaxLevel-1)return null;
   if(index===2)return state.economy.expansionCost[level]??null;
-  if((index!==0&&index!==1)||level>=10)return null;
+  if(index!==0&&index!==1)return null;
   return Math.round(100*1.35**level/10)*10;
 }
 function applyTrooperUpgrade(side,index){
@@ -1118,6 +1128,8 @@ function screenOrders(side,units,alarm,interdict,level,fallback=null){
 function AIplan(side=1,interdict=false) {
   if(state.matchMode==='friend')return;
   if(state.ready[side])return;
+  if(state.round===1&&state.phase==='command'&&!handPrice(side)&&handEligible(side)&&
+     !(side?state.enemyHand:state.hand).some(id=>deployCost(side,id)<=state.corium[side]))swapFullHand(side);
   if(campaignSeat(side))return campaignOrders(interdict);
   const level=state.campaignDifficulty?campaignLevel():10;
   const hand=side===0?state.hand:state.enemyHand;
@@ -1413,7 +1425,7 @@ function stepElites(movers,clock=state.elapsed){
       // A voluntary mover never enters this branch.
     }
     holder.passing=false;holder.stepAt=clock;holder.stepDuration=interval;holder.sx=from.x;holder.sy=from.y;
-    holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;
+    holder.x=to.x;holder.y=to.y;holder.nextMoveAt=clock+interval;if(holder.faction==='monarch')Succession.enter(holder,0);
     holder.locomotion={at:clock,entry:false,exit:false,index:0};state.formationDirty=true;
     motionNote(holder,'길 양보');queueEliteStep(holder);
   }

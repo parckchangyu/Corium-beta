@@ -1048,18 +1048,30 @@ function edgeLight(g,e,s,time,w,h){
     }
   }
   // Project only friendly commands. Never consult an opponent's queued path.
+function royalCells(scene,walker){
+  const tiles=new Map();
+  const priority=m=>m.kind==='standard'?3:m.follow||m.kind&&m.kind!=='move'?2:1;
+  for(const m of scene.royalMarks||[]){
+    if(!(m.round<=scene.round)||!Number.isInteger(m.x)||!Number.isInteger(m.y)||
+        m.x<0||m.x>7||m.y<0||m.y>7)continue;
+    if(walker&&(m.side!==walker.side||m.owner===walker.id))continue;
+    const k=m.side*64+m.y*8+m.x,old=tiles.get(k);
+    if(!old||priority(m)>priority(old))tiles.set(k,m);
+  }
+  return tiles;
+}
+  const royalInk=["#39f2da","#ffcb51","#c68aff"];
   function companyHints(g,e,scene,u){
     if(!u?.live||u.side||scene.phase!=='command'||scene!==state||scene.matchMode==='tutorial')return;
     const faction=u.faction;
     if(faction==='monarch'&&u.mode==='move'){
-      const routes=moveHighlights(u).routes,seen=new Set();
-      for(const m of scene.royalMarks||[]){
-        const key=cellKey(m);
-        if(seen.has(key)||m.round!==scene.round||m.side!==u.side||m.owner===u.id||!routes.has(key))continue;
-        seen.add(key);
-        tileLine(g,e,m.x,m.y,'#f1faff','#d5dff328');
+      const routes=moveHighlights(u).routes;
+      for(const m of royalCells(scene,u).values()){
+        if(!routes.has(cellKey(m)))continue;
+        const ink=royalInk[m.tint]||royalInk[0];
+        tileLine(g,e,m.x,m.y,ink,ink+'29');
         const p=e.gridPoint(m.x,m.y),k=4.2*e.scale;
-        g.save();g.strokeStyle='#f5faff';g.lineWidth=1.7;
+        g.save();g.strokeStyle=ink;g.lineWidth=1.7;
         for(const y of [-.5,.35]){
           g.beginPath();g.moveTo(p.x-k,p.y+k*y);g.lineTo(p.x,p.y+k*(y-.55));
           g.lineTo(p.x+k,p.y+k*y);g.stroke();
@@ -1383,20 +1395,15 @@ function edgeLight(g,e,s,time,w,h){
         }
       }
       const planning=current.phase==='command'&&selection?.live&&!selection.side;
-      if(selection?.mode==='skill'){
+      if(selection?.mode==='skill'&&!FieldAbilities.isAutomatic(selection.targetSkillId)){
         const skill=FieldAbilities.skillFor(selection,selection.targetSkillId);
         const origin=planning?plannedOrigin(selection,'skill/'+skill.id):selection;
-        const available=[],cells=skill.effect==='evade'?SeasonActives.evasionCells(origin):attackCells(origin,skill.range);
-        if(skill.effect==='evade')tileLine(g,e,origin.x,origin.y,'#fff2bc','#ffdc761a');
+        const available=[],cells=attackCells(origin,skill.range);
         for(const p of cells){
           const target=SeasonActives.targetAt(selection,skill,p);
           const usable=target&&FieldAbilities.canAim(selection.side,selection,target,skill.id,planning);
           if(usable)available.push(target);
           tileLine(g,e,p.x,p.y,usable?'#bff1a3':'#8394a35c',usable?'#a5ce7940':'#7393ba0f');
-          if(usable&&skill.effect==='evade'){
-            const a=e.point(origin.x,origin.y),b=e.point(p.x,p.y),size=5*e.scale;
-            g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.beginPath();g.moveTo(-size,-size);g.lineTo(size,0);g.lineTo(-size,size);g.strokeStyle='#e1ffb3';g.lineWidth=2*e.scale;g.stroke();g.restore();
-          }
         }
         const aim=pointer.preview;
         drawSkillAim(g,e,skill,selection,origin,planning,aim,available);

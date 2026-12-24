@@ -1,13 +1,13 @@
-export {crewTraffic,crewAwareness} from './crew-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-export {makeSquire,poseSquire} from './monarch-squire.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-import {finishField} from './field-finish.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-export {returnPath} from './field-finish.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-import {drawImpacts} from './impact-art.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-import {fitting} from './armament.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-import {stageArrivals} from './deployment.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-export {flight} from './deployment.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
-import {sculpture,surface} from './skill-sculptures.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409';
+export {crewTraffic,crewAwareness} from './crew-motion.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+export {makeSquire,poseSquire} from './monarch-squire.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {finishField} from './field-finish.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+export {returnPath} from './field-finish.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {drawImpacts} from './impact-art.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {restCycle,mineBeat,crewReaction} from './crew-motion.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {fitting} from './armament.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {stageArrivals} from './deployment.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+export {flight} from './deployment.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
+import {sculpture,surface} from './skill-sculptures.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3';
 
 // Camera-facing, depth-tested falloff within the same instance pool. A
 // feathered flash never occludes an entire tile with a solid crystal face.
@@ -55,13 +55,53 @@ function atmosphere(T,name){
 
 // One draw per moving part type, including repeated links, petals and debris.
 // Geometry and instance buffers belong to this view (field or skill theatre).
+function royalCells(scene,walker){
+  const tiles=new Map();
+  const priority=m=>m.kind==='standard'?3:m.follow||m.kind&&m.kind!=='move'?2:1;
+  for(const m of scene.royalMarks||[]){
+    if(!(m.round<=scene.round)||!Number.isInteger(m.x)||!Number.isInteger(m.y)||
+        m.x<0||m.x>7||m.y<0||m.y>7)continue;
+    if(walker&&(m.side!==walker.side||m.owner===walker.id))continue;
+    const k=m.side*64+m.y*8+m.x,old=tiles.get(k);
+    if(!old||priority(m)>priority(old))tiles.set(k,m);
+  }
+  return tiles;
+}
+function royalStamp(T,rival){
+  const xyz=[],colors=[];
+  const vertex=(p,ink)=>{
+    xyz.push(p[0],0,p[1]);colors.push(ink,ink,ink);
+  };
+  function quad(a,b,c,d,ink){
+    for(const p of [a,b,c,c,d,a])vertex(p,ink);
+  }
+  const n=rival?4:20;
+  const polar=(i,r)=>[Math.cos(i*2*Math.PI/n)*r,Math.sin(i*2*Math.PI/n)*r];
+  for(let i=0;i<n;i++){
+    for(const [lo,hi,c] of [[.188,.222,.025],[.222,.28,1],[.28,.31,.025]]){
+      quad(polar(i,lo),polar(i+1,lo),polar(i+1,hi),polar(i,hi),c);
+    }
+  }
+  for(const sign of [-1,1]){
+    quad([0,-.106],[sign*.138,.011],[sign*.138,.102],[0,-.015],1);
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false,
+    transparent:true,opacity:.89,depthWrite:false});
+  mat.forceSinglePass=true;
+  return new T.InstancedMesh(geom,mat,64);
+}
 export function createSkillObjects(T,group){
+  const royalColors=["#39f2da","#ffcb51","#c68aff"].map(hex=>new T.Color(hex));
   const meshes=new Map(),maps=new Map(),tmp=new T.Object3D(),seen=new WeakMap(),returns=new Set();
   const ray=new T.Raycaster();
-  function put(name,p,size=1,yaw=0,pitch=0,roll=0){
+  function put(name,p,size=1,yaw=0,pitch=0,roll=0,tint=null){
     if(!size)return;
     let m=meshes.get(name);
-    if(!m&&Object.hasOwn(lights,name)){
+    if(!m&&(name==='royalTrail'||name==='royalRival'))m=royalStamp(T,name==='royalRival');
+    else if(!m&&Object.hasOwn(lights,name)){
       const {geometry,material}=atmosphere(T,name);
       m=new T.InstancedMesh(geometry,material,256);
       m.renderOrder=name==='ash'||name==='veil'?3:4;
@@ -77,7 +117,16 @@ export function createSkillObjects(T,group){
         new T.MeshStandardMaterial({...props,flatShading:true,roughness:.69,metalness:.12});
       material.forceSinglePass=true;
       const count=['vapor','rock','dust','link','slab','flare','plasma','soot','sprig','feather','shell','rib'].includes(name)?256:96;
-      m=new T.InstancedMesh(sculpture(T,name),material,count);
+      m=new T.InstancedMesh(sculpture(T,name),material,tint!=null?128:count);
+      if(tint!=null){
+        // Keep the existing woven crest and its shading, tinting only
+        // the bright metal and stitching using the same instance colour.
+        const c=m.geometry.attributes.color;
+        for(let j=0;j<c.count;j++){
+          const value=Math.max(c.getX(j),c.getY(j),c.getZ(j));
+          c.setXYZ(j,value,value,value);
+        }
+      }
     }
     if(!meshes.has(name)){
       m.name='skill:'+name;m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -86,6 +135,7 @@ export function createSkillObjects(T,group){
     if(m.count===m.instanceMatrix.count)return;
     tmp.position.copy(p);tmp.rotation.set(pitch,yaw,roll,'YXZ');
     if(Array.isArray(size))tmp.scale.set(...size);else tmp.scale.setScalar(size);
+    if(tint!=null)m.setColorAt(m.count,royalColors[tint]||royalColors[0]);
     tmp.updateMatrix();m.setMatrixAt(m.count++,tmp.matrix);
   }
   return {
@@ -124,6 +174,7 @@ export function createSkillObjects(T,group){
         if(m.visible){
           m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);
           m.instanceMatrix.needsUpdate=true;
+          if(m.instanceColor)m.instanceColor.needsUpdate=true;
         }
       }
     },
@@ -544,18 +595,23 @@ export function stageSkills(state,time,paint,actors,put,seen){
   }
   // A succession trail and a planted standard share a tile record. Remember
   // which marks came from FM01 after the short release cue disappears.
-  for(const m of state.royalMarks||[]){
-    if(m.round!==state.round||!valid(m))continue;
-    const cue=cues.find(c=>c.id==='FM01'&&c.phase==='release'&&c.side===m.side&&c.x===m.x&&c.y===m.y&&time>=c.at);
-    if(cue)seen.set(m,cue.at);
-    if(!seen.has(m))continue;
-    const age=time-seen.get(m),p=floor(m),k=grow(age,.22);
-    if(age<0)continue;
-    if(detail&&age<.52){
-      shine('gilt',lift(p,.079),.43,sin(PI*age/.52));
-      if(age<.32)debris(p,age/.32,.37);
+  if(state.royalMarks?.length){
+    const marks=royalCells(state);
+    for(const [key,m] of marks){
+      const shared=marks.has(key^64),tint=m.tint??0;
+      const p=point(m.x,m.y,.08);
+      if(shared)p.x+=m.side?.205:-.205;
+      put(m.side?'royalRival':'royalTrail',p,shared?.65:1,0,0,0,tint);
+      if(m.kind&&m.kind!=='standard')continue;
+      const cue=cues.find(c=>c.id==='FM01'&&c.phase==='release'&&c.side===m.side&&c.x===m.x&&c.y===m.y&&time>=c.at);
+      if(cue)seen.set(m,cue.at);
+      if(m.kind!=='standard'&&!seen.has(m))continue;
+      const age=seen.has(m)?time-seen.get(m):1,k=grow(age,.22);
+      if(age<0)continue;
+      p.y-=.053;
+      put('mast',p,[1,k,1],.46,0,0,tint);
+      put('standard',lift(p,.955*(k-1)),[grow(age,.4),k,1],.46+.19*sin(clock*5),.053*sin(clock*7),.055*cos(clock*4),tint);
     }
-    put('mast',p,[1,k,1],.46);put('standard',lift(p,.955*(k-1)),[grow(age,.4),k,1],.46+.19*sin(clock*5),.053*sin(clock*7),.055*cos(clock*4));
   }
 
   function equipment(u,scale){

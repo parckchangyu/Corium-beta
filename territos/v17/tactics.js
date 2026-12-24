@@ -439,69 +439,35 @@ function cancelTokenGesture(returnToHand=false){
 window.addEventListener('blur',cancelTokenGesture);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTokenGesture()});
 window.addEventListener('resize',()=>{if(LandscapeGate.blocked()){cancelTokenGesture();if(selection?.targetSkillId==='C09')hidePanels()}});
-const OpeningHand=(function configureHand(){
-  const tray=$('drawer'),btn=document.createElement('button');
-  btn.type='button';btn.id='openingSwap';btn.hidden=true;
-  $('shuffleBtn').before(btn);
-  btn.onclick=()=>{
-    if(!CoriumLead.available())return;
-    cancelTokenGesture();
-    const picking=tray.classList.toggle('pickingOpening');
-    btn.setAttribute('aria-pressed',String(picking));
-    btn.textContent=picking?'취소':'1장 무료 교환';
-    const line=tray.querySelector('.handInstruction');
-    if(line)line.textContent=picking?'교환할 토큰 선택':'끌어서 출격 · 탭하면 상세';
-    for(const b of tray.querySelectorAll('[data-deploy]')){
-      b.dataset.deployLabel??=b.getAttribute('aria-label');
-      b.setAttribute('aria-label',picking?unitById(b.dataset.deploy).name+' 교환':b.dataset.deployLabel);
-      b.setAttribute('aria-haspopup',picking?'false':'dialog');
-    }
-    uiSound('open');
-  };
-  function reset(){
-    tray.classList.remove('pickingOpening');
-    btn.hidden=!drawer||!CoriumLead.available();
-    btn.setAttribute('aria-pressed','false');
-    btn.textContent='1장 무료 교환';
+function syncHandButton(){
+  const btn=$('shuffleBtn'),cost=handPrice();
+  const label='손패 교환 · '+(cost?'◆'+cost:'무료');
+  if(btn.textContent!==label){
+    btn.textContent=label;
+    btn.setAttribute('aria-label','손패 전체 교환, '+(cost?cost+' 코리움':'무료'));
+    btn.dataset.free=String(cost===0);
   }
-  function choose(b){
-    if(!tray.classList.contains('pickingOpening'))return false;
-    const id=b.dataset.deploy,index=state.hand.indexOf(id);
-    if(CoriumLead.exchange(id)){
-      if(state.matchMode==='friend')return true;
-      const next=state.hand[index];renderDrawer();updateHUD();
-      uiSound(FactionRegistry.get(state.teams[0]).audio.flip);
-      toast(unitById(id).name+' → '+unitById(next).name);
-      const card=tray.querySelector('[data-deploy="'+next+'"]');
-      if(card)Feedback.play(card,[{transform:'perspective(480px) rotateY(-78deg)',opacity:.4},{transform:'perspective(480px) rotateY(0)',opacity:1}],270);
-    }else renderDrawer();
-    return true;
-  }
-  return {reset,choose,stale:()=>btn.hidden===CoriumLead.available()};
-})();
+  btn.disabled=!handEligible();
+}
 function renderDrawer(){
-  OpeningHand.reset();
   cancelTokenGesture();
   const tray=$('drawer');
   tray.querySelector('.handInstruction')?.remove();
   if(state.hand.length)tray.insertAdjacentHTML('beforeend','<div class="handInstruction">끌어서 출격 · 탭하면 상세</div>');
-  $('shuffleBtn').setAttribute('aria-label','손패 전체 교체, '+CFG.tokenSwapCost+' 코리움');
-  $('shuffleBtn').textContent='토큰 교체 · ◆'+CFG.tokenSwapCost;
-  $('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
+  syncHandButton();
   $('tags').innerHTML=state.hand.map((id,i)=>handToken(statsFor(id,0),i)).join('')||'<p>다음 라운드에 엘리트가 대기합니다</p>';
   $('tags').querySelectorAll('[data-deploy]').forEach(b=>{
     let dragged=false;
     b.onclick=()=>{
       if(dragged){dragged=false;return}
       if(drawer&&!tokenGesture){
-        if(OpeningHand.choose(b))return;
         b.focus({preventScroll:true});
         inspectToken(b.dataset.deploy);
       }
     };
     b.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')dragged=false};
     b.onpointerdown=e=>{
-      if(tray.classList.contains('pickingOpening')||!e.isPrimary||e.button!==0||tokenGesture)return;
+      if(!e.isPrimary||e.button!==0||tokenGesture)return;
       dragged=false;
       tokenGesture={button:b,pointerId:e.pointerId,x:e.clientX,y:e.clientY,preview:null};
       b.setPointerCapture(e.pointerId);
@@ -717,11 +683,15 @@ const DeploymentHUD=(()=>{
     const symbol=visible(cue,1.45)&&!effects.some(e=>e.icon===cue.icon)?cue.icon:'';
     const mark=mine&&u?.live?CaptainHUD.mark(u):'';
     const health=!u?'empty':u.curhp<=u.hp*.1?'critical':u.curhp<=u.hp*.5?'warning':'healthy';
-    const key=[u?.deployment,u?.id,u?.live,health,mark,symbol,u===selection,...effects.map(e=>e.id+e.name)].join('|');
+    const royalInk=u?.live&&u.faction==='monarch'?["#39f2da","#ffcb51","#c68aff"][u.royalTint??Succession.tint(u)]:null;
+    const key=[u?.deployment,u?.id,u?.live,health,mark,symbol,royalInk,u===selection,...effects.map(e=>e.id+e.name)].join('|');
     if(b.dataset.content===key)return;
     b.dataset.content=key;
     b.className=u?'filled'+(selection===u?' active':''):'';
     b.dataset.slotHealth=health;
+    b.toggleAttribute('data-royal-dot',!!royalInk);
+    if(royalInk)b.style.setProperty('--royal-ink',royalInk);
+    else b.style.removeProperty('--royal-ink');
     b.disabled=u?!u.live:!mine;
     b.setAttribute('aria-label',(mine?'아군 ':'적군 ')+(u?[u.name,u.live?'선택':'전사',
       health==='critical'?'위급':health==='warning'?'주의':'',...effects.map(e=>e.name),
@@ -780,8 +750,9 @@ function syncEnemyCarrier(){
   if(modal.dataset.enemyLevels===key&&modal.querySelector('meter[value]'))return;
   modal.dataset.enemyLevels=key;
   modal.querySelectorAll('.enemyLevel').forEach((box,i)=>{
-    const limit=i===2?state.economy.expansionCost.length:10;
-    box.querySelector('strong').textContent='Lv.'+(up[i]+1)+(i===2?' · '+troopCapacity(1)+'기':' / '+(limit+1));
+    const limit=CFG.carrierMaxLevel-1;
+    if(i===2)box.querySelector('small').textContent='수용량 · '+troopCapacity(1)+'기';
+    box.querySelector('strong').textContent='Lv.'+(up[i]+1)+' / '+CFG.carrierMaxLevel;
     const bar=box.querySelector('meter');bar.max=limit;bar.value=up[i];
     bar.setAttribute('aria-valuetext','레벨 '+(up[i]+1)+' / '+(limit+1));
   });
@@ -829,8 +800,7 @@ function updateHUD(){
   const windowSeconds=action?(executing?0:state.responseWindow||state.actionMinimum||0):CFG.command;
   const left=action?Math.max(0,windowSeconds-state.time):state.left;
   const remaining=Math.ceil(Math.max(0,left-1e-8));
-  if(drawer&&OpeningHand.stale())renderDrawer();
-  if(drawer)$('shuffleBtn').disabled=!canManageField()||!state.hand.length||state.corium[0]<CFG.tokenSwapCost;
+  if(drawer)syncHandButton();
   if(popup==='carrier')syncCarrier();
   if(popup==='enemyCarrier')syncEnemyCarrier();
   if(popup==='manifest')syncManifest();
@@ -943,7 +913,7 @@ function syncCarrier(){
   for(const button of modal.querySelectorAll('[data-up]')){
     const i=Number(button.dataset.up),price=troopUpgradePrice(0,i);
     button.disabled=!canManageField()||price==null||money<price;
-    button.querySelector('span').textContent='Lv.'+(up[i]+1);
+    button.querySelector('span').textContent='Lv.'+(up[i]+1)+'/'+CFG.carrierMaxLevel;
     button.querySelector('small').textContent=price==null?'최대 레벨':i===2?`${cap} → ${state.economy.capacity[up[2]+1]}기`:i===1?'채굴 속도 +12%p':`HP +${state.economy.trooperCombat.hpPerLevel} · 트루퍼전 공격 +${trooperAttackPower(2)} · 방어 +2%p`;
     button.querySelector('em').textContent=price==null?'':`◇${price}`+(money<price?' · 부족':'');
   }
@@ -965,11 +935,12 @@ function commandSkillState(u,id,status){
   if(name==='CASTING')return '시전 중';
   if(name==='BASE LOCKED')return '베이스 밖에서 사용';
   if(name==='PHASE LOCKED'){
-    if(id==='C09'&&state.phase!=='action')return '액션 전용';
+    if(FieldAbilities.isAutomatic(id)&&state.phase!=='action')return '액션 전용';
     if(RolePassives.suppressed(u))return '제압 중';
     if(SeasonActives.current(u,'bind'))return '속박 중';
     return '사용 대기';
   }
+  if(name==='READY'&&FieldAbilities.isAutomatic(id))return id==='C09'?'탭하면 자동 회피':'탭하면 자동 시전';
   if(name==='READY')return state.phase==='command'?'탭·끌어 예약':'탭·끌어 시전';
   return '';
 }
@@ -984,16 +955,33 @@ function activeDescription(u,id){
   const stats=[
     s.range?'사거리 '+(s.effect==='rescue'?'2~':'')+s.range:'',s.radius?'반경 '+s.radius:'',
     s.power?(bonus?bonus+Number((s.power*100).toFixed(2))+'%':'공격력 ×'+s.power):'',
-    s.duration?(delayed?'발동 ':'')+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',
+    s.id==='FM01'?'밟을 때까지':s.duration?(delayed?'발동 ':'')+s.duration+(s.durationUnit==='turn'?'턴':'초'):'',
     '재사용 '+s.cooldownRounds+'R'
   ].filter(Boolean).map(v=>'<span>'+v+'</span>').join('');
-  const label=note||(s.effect==='evade'?'액션 전용':s.category);
+  const label=note||(FieldAbilities.isAutomatic(id)?'액션 전용':s.category);
   return '<div class="battleSkill"><div><b>'+s.name+'</b><span>'+(label||'')+'</span></div>'+
     '<p>'+(s.brief||s.description)+'</p><small>'+stats+'</small></div>';
 }
+function instantTap(cp,button,id){
+  if(cp!==selection||popup!=='captain'||!canManageField()||state.phase!=='action')return;
+  const focused=document.activeElement===button;
+  const cancel=$('aimCancel');
+  cp.mode=null;cp.targetSkillId=null;pointer.preview=null;
+  cancel.hidden=true;
+  delete cancel.dataset.skill;
+  delete cancel.dataset.drag;
+  delete cancel.dataset.forecast;
+  if(!FieldAbilities.playerSkill(0,cp,null,id)){
+    rejectAction(id==='C09'?'회피할 빈칸 없음':'대상 없음');
+    return;
+  }
+  finishTargeting(cp);
+  if(focused)$('modal').querySelector('[data-skills="'+id+'"]')?.focus({preventScroll:true});
+}
 function skillAimLabel(s){
+  if(FieldAbilities.isAutomatic(s.id))return s.name+' · 자동 시전';
   const target={
-    evade:'주변 빈칸',dash:'직선 빈칸',breakthrough:'기동 기록 또는 깃발',
+    dash:'직선 빈칸',breakthrough:'다른 아군의 표식',
     oath:'호위할 아군',swap:'교대할 아군',evac:'후송할 아군',relay:'다른 아군 기사',
     crossfire:'사거리 겹친 적',bloom:'정화할 아군',pull:'끌어올 적',push:'밀어낼 적'
   }[s.effect]||{tile:'빈칸',enemy:'적',ally:'아군',area:'중심 칸'}[s.target]||'대상';
@@ -1145,7 +1133,7 @@ function renderCaptain(){
       return;
     }
     closeEliteInfo();
-    if(s.effect==='evade'&&!SeasonActives.evasionCells(cp).some(t=>FieldAbilities.valid(cp.side,cp,t,id))){toast('이동 가능한 칸 없음');return}
+    if(FieldAbilities.isAutomatic(id))return instantTap(cp,button,id);
     if(s.target==='self'){if(FieldAbilities.playerSkill(0,cp,cp,id))finishTargeting(cp);
       else if(s.effect==='sap')rejectAction(cp.curhp<=cp.hp*.10?'체력 10% 초과 필요':'2칸 내 부상 아군 없음');
       else if(s.effect==='overdrive')rejectAction('체력 12% 초과 필요');
@@ -1213,7 +1201,7 @@ function renderCaptain(){
     const planning=state.phase==='command';
     const status=FieldAbilities.status(unit,id,planning).name;
     if(!skill||!['READY','QUEUED'].includes(status)||skill.target==='self'&&status==='QUEUED')return;
-    contact={button:b,scene:state,pointer:e.pointerId,x:e.clientX,y:e.clientY,unit,id,skill,planning,
+    contact={button:b,scene:state,pressedAt:e.timeStamp,pointer:e.pointerId,x:e.clientX,y:e.clientY,unit,id,skill,planning,
       phase:state.phase,round:state.round,deployment:unit.deployment,editing:status==='QUEUED',dragging:false};
   }
   function point(g,e){
@@ -1235,6 +1223,7 @@ function renderCaptain(){
     if(!g.dragging){
       if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=9)return;
       suppress=g.button;
+      if(FieldAbilities.isAutomatic(g.id))return clear();
       if(!g.button.isConnected||popup!=='captain')return clear();
       const status=FieldAbilities.status(g.unit,g.id,g.planning).name;
       if(status!==(g.editing?'QUEUED':'READY'))return clear();
@@ -1254,7 +1243,16 @@ function renderCaptain(){
   function release(e){
     const g=contact;
     if(!g||g.pointer!==e.pointerId)return;
-    if(!g.dragging){contact=null;return}
+    if(!g.dragging){
+      contact=null;
+      if(e.pointerType==='touch'&&FieldAbilities.isAutomatic(g.id)&&e.timeStamp-g.pressedAt<410){
+        suppress=g.button;
+        e.preventDefault();
+        if(available(g)&&g.button.isConnected&&popup==='captain'&&
+          Math.hypot(e.clientX-g.x,e.clientY-g.y)<=9)g.button.click();
+      }
+      return;
+    }
     e.preventDefault();e.stopPropagation();
     if(!available(g)||!owns(g))return clear();
     const tile=point(g,e);
@@ -1276,7 +1274,7 @@ function renderCaptain(){
   document.addEventListener('pointermove',move,{capture:true,passive:false});
   document.addEventListener('pointerup',release,{capture:true,passive:false});
   document.addEventListener('click',e=>{
-    if(suppress&&e.detail&&e.target.closest?.('[data-skills]')===suppress){
+    if(suppress&&e.detail&&(e.target.closest?.('[data-skills]')===suppress||!suppress.isConnected)){
       e.preventDefault();e.stopImmediatePropagation();suppress=null;
     }
   },true);

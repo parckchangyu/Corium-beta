@@ -378,15 +378,17 @@ function replaceCurrentProfile(raw){
     return {data,result:true,reload:true};
   });
 }
-function academyProfile(){
+function academyProfile(previousTraining){
   const data=SESSION_DEFAULT();
   data.deck=[];
   for(const f of Object.keys(data.owned))data.owned[f]=[];
-  Object.assign(data.rewardBook,{commission:'pending',epoch:receiptId(),training:TrainingLedger.clean(null)});
+  const training=TrainingLedger.clean(previousTraining);
+  training.claimed=false;
+  Object.assign(data.rewardBook,{commission:'pending',epoch:receiptId(),training});
   return data;
 }
 function inAcademy(){return profileData?.rewardBook?.commission==='pending'}
-function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardBook?.commission?academyProfile():SESSION_DEFAULT())}
+function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardBook?.commission?academyProfile(profileData.rewardBook.training):SESSION_DEFAULT())}
 function loadProfile(name){
   activeProfile=name;
   profileData=profileShape(profileDb[name].data);

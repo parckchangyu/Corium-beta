@@ -1,6 +1,6 @@
 // Season-one definitions are shared by the collection, player, AI and archived LAB engines.
 const SeasonActives=(()=>{
-  const entries=new Map(),briefs={"C01":"적 한 기에 강한 일격","C03":"빈칸까지 직선 돌진","C04":"적을 뒤로 한 칸 밀기","C05":"이동 봉쇄 · 공격은 가능","C07":"받는 피해를 보호막으로 흡수","C08":"이번 라운드 공격력 증가","C09":"주변 8방향 빈칸으로 즉시 회피","FU01":"표식이 찍힌 적에게 추가 피해","FU02":"주변 아군과 트루퍼 피해 감소","FU03":"아군과 사거리가 겹친 적 타격 · 표식 시 ×1.5","FU04":"아군 속박 해제 후 한 칸 당겨 보호막 부여","FU05":"적 엘리트의 기본 공격과 경계를 2초간 무력화","SU01":"예고한 구역을 위성으로 폭격","SU02":"아군 엘리트를 베이스로 후송","FB01":"적을 내 쪽으로 한 칸 당기기","FB02":"잠시 후 폭발하는 폭탄 투척","FB03":"화물 탈취 또는 엘리트 사격 후 한 칸 후퇴","FB04":"위력만큼 적 보호막을 빼앗은 뒤 타격","FB05":"적을 따라가며 폭발 · 한 명만 맞으면 피해 절반","SB01":"최대 체력 12%를 소모해 공격력 증가","SB02":"적이 밟으면 폭발하는 지뢰 설치","FA01":"구역 안 아군을 매초 회복","FA02":"장벽으로 양쪽의 이동 차단","FA03":"속박과 표식 제거 후 회복 · 제압은 유지","FA04":"최대 체력 10%를 써서 부상자 최대 2기 회복","FA05":"첫 적을 3초 속박 · 준 피해만큼 회복","SA01":"준 피해의 절반만큼 내 체력 회복","SA02":"다른 아군 엘리트와 자리 교환","FM01":"깃발을 밟은 다른 아군 기사에게 계승","FM02":"기동 기록이나 깃발까지 직선 돌파 후 계승","FM03":"이번 라운드 아군 기사 한 기의 계승 속도 최대","FM04":"참격 후 다음 라운드에 기동 기록 · 계승 시 ×1.5","FM05":"주변 타격 후 후퇴 · 출발 칸에 계승 기회","SM01":"아군 보호막과 반격 1회 · 계승 시 보호막 ×1.5","SM02":"예고한 구역을 타격 · 중심 피해 ×1.5"};
+  const entries=new Map(),briefs={"C01":"남은 체력이 가장 적은 엘리트 우선 타격","C03":"빈칸까지 직선 돌진","C04":"적을 뒤로 한 칸 밀기","C05":"이동 봉쇄 · 공격은 가능","C07":"받는 피해를 보호막으로 흡수","C08":"이번 라운드 공격력 증가","C09":"한 칸 자동 회피 · 적 사거리 밖 우선","FU01":"표식이 찍힌 적에게 추가 피해","FU02":"주변 아군과 트루퍼 피해 감소","FU03":"아군과 사거리가 겹친 적 타격 · 표식 시 ×1.5","FU04":"아군 속박 해제 후 한 칸 당겨 보호막 부여","FU05":"적 엘리트의 기본 공격과 경계를 2초간 무력화","SU01":"예고한 구역을 위성으로 폭격","SU02":"아군 엘리트를 베이스로 후송","FB01":"적을 내 쪽으로 한 칸 당기기","FB02":"잠시 후 폭발하는 폭탄 투척","FB03":"화물 탈취 또는 엘리트 사격 후 한 칸 후퇴","FB04":"가장 많이 뺏을 수 있는 보호막 우선","FB05":"적을 따라가며 폭발 · 한 명만 맞으면 피해 절반","SB01":"최대 체력 12%를 소모해 공격력 증가","SB02":"적이 밟으면 폭발하는 지뢰 설치","FA01":"구역 안 아군을 매초 회복","FA02":"장벽으로 양쪽의 이동 차단","FA03":"정화·회복 · 해로운 효과, 낮은 체력 비율 순","FA04":"최대 체력 10%를 써서 부상자 최대 2기 회복","FA05":"첫 적을 3초 속박 · 준 피해만큼 회복","SA01":"예상 회복량이 가장 큰 적 우선 타격","SA02":"다른 아군 엘리트와 자리 교환","FM01":"다른 아군 기사가 깃발을 밟으면 계승","FM02":"다른 아군의 표식까지 직선 돌파 후 계승","FM03":"다른 아군 기사 즉시 계승 · 이번 액션만","FM04":"참격 · 다음 라운드부터 표식 활성 · 계승 시 ×1.5","FM05":"주변 타격 후 후퇴 · 출발 칸에 즉시 표식","SM01":"아군 보호막과 반격 1회 · 계승 시 보호막 ×1.5","SM02":"예고한 구역을 타격 · 중심 피해 ×1.5"};
   function define(id,name,english,effect,target,range,radius,power,duration,castTime,cooldownRounds,description,policy,icon,sfx){
     const faction={U:'union',B:'black_comet',A:'astra',M:'monarch'}[id[1]];
     const tuning={range,radius,power,duration,castTime,cooldownRounds};
@@ -11,13 +11,13 @@ const SeasonActives=(()=>{
       condition:(u,t)=>legal(u,t,configured(rule)),apply:(u,t,hits)=>activate(u,t,configured(rule),hits)};
     rule.brief=briefs[id];entries.set(id,{rule,tuning});FieldAbilities.registerSkill(rule);
   }
-  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,3,'적 한 기에 공격력 비례 피해를 줍니다','낮은 체력의 적','strike','slash');
+  define('C01','강타','Heavy Strike','damage','enemy',1,0,1.20,0,.25,3,'액션 중 누르면 사거리 안에서 남은 체력이 가장 적은 적 엘리트를 공격합니다. 없으면 트루퍼를 노립니다','낮은 체력의 적','strike','slash');
   define('C03','돌진','Dash','dash','tile',2,0,0,0,.10,2,'빈칸까지 직선으로 돌진합니다','교전 거리 확보','speed','thrust');
   define('C04','넉백','Knockback','push','enemy',1,0,0,0,.15,2,'적을 반대 방향의 빈칸으로 한 칸 밀어냅니다','아군 주변의 적','move','impact');
   define('C05','속박','Bind','bind','enemy',3,0,0,5,.15,2,'대상의 이동을 제한합니다. 공격은 가능합니다','이동 중인 적과 운반병','lock','mineHit');
   define('C07','보호막','Barrier','shield','self',0,0,.85,4,.15,2,'자신에게 피해를 먼저 흡수하는 보호막을 부여합니다','피격 직전의 자신','guard','shield');
   define('C08','격노','Enrage','boost','self',0,0,.50,1,.15,2,'이번 라운드가 끝날 때까지 자신의 공격력을 높입니다','공격을 시작하기 직전의 자신','spark','recharge');
-  define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 선택한 주변 8방향 빈칸으로 즉시 한 칸 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
+  define('C09','긴급 회피','Evasive Step','evade','tile',1,0,0,0,0,3,'액션 중 누르면 주변 8칸 중 적 사거리 밖의 빈칸으로 우선 이동합니다','공격 범위나 예고된 위험 구역에서 벗어날 때','speed','withdraw');
   define('FU01','집중 사격','Focus Fire','mark','enemy',3,0,.20,4,.25,2,'표식이 있는 적에게 가하는 피해가 증가합니다','아군 화망 안의 적','pin','shot');
   define('FU02','전술 엄호','Tactical Cover','cover','self',0,1,.22,4,.15,2,'주변 아군 엘리트와 트루퍼가 받는 피해를 줄입니다','교전 중인 호송대','cover','shield');
   define('FB01','고철 갈고리','Scrap Hook','pull','enemy',3,0,0,0,.25,2,'적을 자신 쪽의 빈칸으로 한 칸 끌어옵니다','적 운반병과 후열','hook','haul');
@@ -28,10 +28,10 @@ const SeasonActives=(()=>{
   define('SU02','긴급 후송','Emergency Evacuation','evac','ally',3,0,0,0,.30,3,'아군 엘리트를 아군 베이스의 빈칸으로 후송합니다','빈사 상태의 아군 엘리트','withdraw','departure');
   define('SB01','엔진 과부하','Engine Overdrive','overdrive','self',0,0,.55,4,.15,2,'최대 체력의 12%를 소모해 잠시 공격력을 높입니다','체력 여유가 있는 교전','engine','thrust');
   define('SB02','고물 지뢰','Scrap Mine','trap','tile',2,0,1.30,8,.25,2,'빈칸에 적이 진입하면 폭발하는 지뢰를 설치합니다','적 채굴·운반 동선','trap','blast');
-  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance');
+  define('SA01','생명 흡수','Life Drain','drain','enemy',2,0,.80,0,.25,2,'예상 회복량이 가장 큰 적을 타격합니다. 실제 가한 피해의 절반만큼 자신을 회복합니다','부상 시 가까운 적','drain','resonance');
   define('SA02','공명 전이','Resonance Shift','swap','ally',3,0,0,0,.20,2,'다른 아군 엘리트와 위치를 교환합니다','위험한 아군을 안전한 칸으로','swap','recharge');
 
-  define('FM01','왕의 깃발','Royal Standard','standard','tile',3,0,0,1,.15,2,'이번 라운드 빈칸에 왕실 표식을 남깁니다. 다른 아군 기사가 진입하면 계승이 발동합니다.','후속대가 들어갈 빈칸','pin','skill');
+  define('FM01','왕의 깃발','Royal Standard','standard','tile',3,0,0,1,.15,2,'빈칸에 깃발 설치 · 다른 아군 기사가 밟을 때까지 유지','후속대가 들어갈 빈칸','pin','skill');
   define('FM02','기사단 돌파','Knightly Advance','breakthrough','tile',3,0,0,0,.1,2,'직선상의 빈 아군 기동 기록 또는 깃발까지 돌파해 계승합니다. 속박 중에는 쓸 수 없습니다.','막히지 않은 직선 경로','speed','thrust');
   define('SM01','왕실 호위','Royal Escort','oath','ally',2,0,.75,4,.15,2,'아군 엘리트에게 보호막 부여 · 계승 중 흡수량 ×1.5. 보호막으로 기본 공격이나 경계를 막으면 한 번 반격. 호위 기사 생존과 아군의 시야 필요','먼저 진입한 아군','guard','guard');
   define('SM02','심판의 종','Judgment Bell','bell','area',3,1,.70,1,.25,3,'지정 구역에 공진 신호를 예고합니다. 지연 후 중심의 적에게는 1.5배 피해를 줍니다.','이동 경로가 제한된 적','strike','impact');
@@ -41,15 +41,15 @@ const SeasonActives=(()=>{
   entries.get("FU04").rule.catalog={"tags":["방어","이동"],"revision":"1.580"};
   define(...["FB03","털고 튀기","Hit and Run","heist","enemy",2,0,0.5,0,0.2,3,"적 트루퍼의 화물을 전부 빼앗거나 적 엘리트를 사격한 뒤 적 반대편으로 한 칸 빠집니다","등 뒤에 빈칸을 남기세요. 빈손인 트루퍼나 정박한 운반병은 노릴 수 없습니다","skill-FB03","haul"]);
   entries.get("FB03").rule.catalog={"tags":["공격","이동","약탈"],"revision":"1.580"};
-  define(...["FB04","부품 뜯기","Salvage","strip","enemy",1,0,0.68,4,0.2,2,"적을 타격하기 전에 남은 보호막을 위력 한도까지 뜯어 자신의 보호막으로 사용합니다. 보호막이 없는 적도 타격합니다","상대가 보호막을 두른 직후 접근하세요. 내 보호막이 더 강하면 그대로 유지됩니다","skill-FB04","impact"]);
+  define(...["FB04","부품 뜯기","Salvage","strip","enemy",1,0,0.68,4,0.2,2,"위력 한도 안에서 빼앗을 수 있는 보호막이 가장 큰 적을 노립니다. 같으면 남은 체력이 적은 적을 우선합니다. 보호막을 가져온 뒤 타격합니다","상대가 보호막을 두른 직후 접근하세요. 내 보호막이 더 강하면 그대로 유지됩니다","skill-FB04","impact"]);
   entries.get("FB04").rule.catalog={"tags":["공격","방어"],"revision":"1.570"};
-  define(...["FA03","이슬 정화","Dewfall","bloom","ally",3,0,0.56,0,0.18,2,"자신 또는 아군 한 기의 속박과 집중 사격 표식을 지우고 체력을 회복합니다. 병과의 제압은 해제되지 않습니다","속박된 선봉이나 운반병을 풀어 주세요. 부상만 입은 아군도 회복합니다","skill-FA03","resonance"]);
+  define(...["FA03","이슬 정화","Dewfall","bloom","ally",3,0,0.56,0,0.18,2,"자신을 포함해 해로운 효과가 걸린 아군을 우선하고, 다음은 남은 체력 비율이 낮은 순입니다. 속박과 집중 사격 표식을 지우고 회복합니다. 제압은 유지됩니다","속박된 선봉이나 운반병을 풀어 주세요. 부상만 입은 아군도 회복합니다","skill-FA03","resonance"]);
   entries.get("FA03").rule.catalog={"tags":["회복","방어"],"revision":"1.570"};
   define(...["FA04","수액 나눔","Sap Exchange","sap","self",0,2,0.68,0,0.25,3,"자신의 최대 체력 10%를 써서 주변의 다른 아군 중 체력 비율이 낮은 두 기까지 회복합니다","반경 안에 부상자가 있어야 합니다. 두 명이 다쳤을 때 효율이 높습니다","skill-FA04","resonance"]);
   entries.get("FA04").rule.catalog={"tags":["회복"],"revision":"1.570"};
-  define(...["FM03","계승 칙령","Royal Writ","relay","ally",3,0,0,0,0.18,3,"다른 아군 모나크 엘리트 발밑에 왕실 표식을 새겨 이번 라운드의 계승 속도를 즉시 최대로 높입니다","첫 타격 전에 전달하세요. 이미 발사한 공격의 횟수는 늘지 않습니다","skill-FM03","recharge"]);
+  define(...["FM03","계승 칙령","Royal Writ","relay","ally",3,0,0,0,0.18,3,"다른 아군 기사에게 즉시 최대 계승 속도 부여 · 이번 액션까지","첫 타격 전에 전달하세요. 이미 발사한 공격의 횟수는 늘지 않습니다","skill-FM03","recharge"]);
   entries.get("FM03").rule.catalog={"tags":["이동","강화"],"revision":"1.570"};
-  define(...["FM04","왕로 개척","Crown Trail","cleave","enemy",1,0,0.76,0,0.16,2,"적을 베고 그 칸에 다음 라운드의 기동 기록을 남깁니다. 자신이 계승으로 가속 중이면 위력이 1.5배가 됩니다","먼저 계승을 받고 길을 여세요. 다음 라운드에 후속 기사가 빈칸을 이어 밟을 수 있습니다","skill-FM04","slash"]);
+  define(...["FM04","왕로 개척","Crown Trail","cleave","enemy",1,0,0.76,0,0.16,2,"적을 베고 그 칸에 표식 생성 · 다음 라운드부터 다른 아군이 밟을 때까지 유지 · 계승 중 위력 ×1.5","먼저 계승을 받고 길을 여세요","skill-FM04","slash"]);
   entries.get("FM04").rule.catalog={"tags":["공격","이동"],"revision":"1.570"};
   define(...["FU05","섬광탄","Flashbang","flash","area",3,1,0,0.6,0.2,3,"섬광이 터질 때 반경 안에 있는 적 엘리트는 2초간 기본 공격과 경계 타격을 놓칩니다. 이동과 스킬은 가능합니다","경계 중인 적의 발밑을 노린 뒤 섬광이 터지면 돌입하세요","skill-FU05","blast"]);
   entries.get("FU05").rule.catalog={"tags":["제어","설치"],"revision":"1.580"};
@@ -57,7 +57,7 @@ const SeasonActives=(()=>{
   entries.get("FB05").rule.catalog={"tags":["공격","설치"],"revision":"1.580"};
   define(...["FA05","가시 덫","Briar Snare","snare","tile",3,0,0.65,8,0.15,3,"덫을 처음 밟은 적 한 기에게 피해를 주고 3초 동안 속박합니다. 시전자는 적이 잃은 체력만큼 회복합니다","퇴로를 예측해 덫을 깔거나, 적을 덫 위로 밀어내세요","skill-FA05","resonance"]);
   entries.get("FA05").rule.catalog={"tags":["설치","제어","공격","회복"],"revision":"1.580"};
-  define(...["FM05","퇴로 각인","Royal Reversal","backstep","tile",2,1,0.55,0,0.15,3,"출발 칸 주변을 타격하고 상하좌우로 빠져나옵니다. 다음 라운드가 끝나기 전에 다른 아군 기사가 출발 칸을 밟으면 계승합니다","적이 선봉을 에워싸면 길을 열고 후속 기사를 진입시키세요","skill-FM05","thrust"]);
+  define(...["FM05","퇴로 각인","Royal Reversal","backstep","tile",2,1,0.55,0,0.15,3,"주변 타격 후 직선 이탈 · 출발 칸에 다른 아군 기사가 밟을 때까지 표식 유지","적이 선봉을 에워싸면 길을 열고 후속 기사를 진입시키세요","skill-FM05","thrust"]);
   entries.get("FM05").rule.catalog={"tags":["이동","공격","강화"],"revision":"1.580"};
   entries.get('SM01').rule.catalog={tags:['방어','공격'],revision:'1.590'};
   // Bind a single reaction to this exact shield, never to a unit's next shield.
@@ -197,7 +197,7 @@ const SeasonActives=(()=>{
       t.sx=from.x;t.sy=from.y;t.locomotion=null;if(t.motion&&currentCommand(t)==='move')stopMotion(t);
       if(!t.commands?.slice(t.actionIndex||0).includes('move'))t.route=[];t.passing=false;t.walkSlots=[];
     }else{t.ix=from.x;t.iy=from.y;if(t.mode==='mining'){t.mode='to';t.progress=0}}
-    t.x=p.x;t.y=p.y;t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
+    t.x=p.x;t.y=p.y;if(t.id&&t.faction==='monarch')Succession.enter(t,0);t.stepAt=state.elapsed;t.stepDuration=.28;state.formationDirty=true;
   }
   function evade(u,t,cue){
     const from=CombatArt.position(u,state.elapsed),aim=u.order?.to||u.guardFocus;
@@ -212,7 +212,7 @@ const SeasonActives=(()=>{
       if(ally.motion){stopMotion(ally);ally.motion.goal=null;ally.motion.arrived=false;ally.motion.remaining=0}
     }
     if(u.order)delete u.order.forecastUntil;
-    u.locomotion=null;u.x=t.x;u.y=t.y;u.sx=from.x;u.sy=from.y;u.stepAt=state.elapsed;u.stepDuration=.19;
+    u.locomotion=null;u.x=t.x;u.y=t.y;if(u.faction==='monarch')Succession.enter(u,0);u.sx=from.x;u.sy=from.y;u.stepAt=state.elapsed;u.stepDuration=.19;
     state.formationDirty=true;
   }
   function status(t,s){
@@ -264,7 +264,7 @@ function chainTarget(u,t,s){
     case 'SA02':return t!==u&&t.curhp<t.hp&&field('grove',u);
     case 'FM02':{
       const trail=state.royalMarks?.find(m=>m.follow&&m.owner!==u.id&&m.side===u.side&&
-        !dist(m,t)&&m.round===state.round);
+        !dist(m,t)&&m.round<=state.round);
       const enemy=trail&&adjacent(t);
       return enemy?{trail,enemy}:null;
     }
@@ -303,10 +303,9 @@ function followUp(u,t,s,chain,cue,hits){
       break;
     }
     case 'FM02':{
-      const {enemy,trail}=chain,n=hits.length,stamp=trail.follow;
+      const {enemy}=chain,n=hits.length;
       deal(u,enemy,{...s,power:.5},hits);
       if(hits.length===n)return;
-      for(const m of state.royalMarks)if(m.follow===stamp&&m.owner===trail.owner&&m.side===u.side&&!dist(m,u))m.follow=0;
       cue.link=tilePosition(enemy);
       audio('slash',enemy);
       break;
@@ -372,9 +371,9 @@ function followUp(u,t,s,chain,cue,hits){
         for(const v of group)heal(u,v,amount,s);
         break;
       }
-      case 'relay':Succession.mark(u,t,0);Succession.enter(t,0);break;
+      case 'relay':Succession.enter(t,0,true);break;
       case 'cleave':
-        Succession.mark(u,t,1);
+        Succession.mark(u,t,1,'cleave');
         deal(u,t,{...s,power:s.power*(Succession.speed(u)?1.5:1)},hits);
         break;
       case 'damage':case 'drain':deal(u,t,s,hits);break;
@@ -391,20 +390,18 @@ function followUp(u,t,s,chain,cue,hits){
       case 'evac':relocate(t,dock(t));cue.arrival=tilePosition(t);row(s).moves++;break;
       case 'evade':evade(u,t,cue);row(s).moves++;break;
 
-      case 'dash':relocate(u,t);if(u.faction==='monarch')Succession.enter(u,0);row(s).moves++;break;
+      case 'dash':relocate(u,t);row(s).moves++;break;
       case 'backstep':{
         const from=tilePosition(u);
         for(const foe of living()){
           if(foe.side!==u.side&&inArea(u,foe,s.radius))deal(u,foe,s,hits);
         }
-        Succession.mark(u,from,0);Succession.mark(u,from,1);
-        for(const m of state.royalMarks)if(m.side===u.side&&m.owner===u.id&&!dist(m,from)&&
-          (m.round===state.round||m.round===state.round+1))m.follow=state.round+1;
-        relocate(u,t);Succession.enter(u,0);row(s).moves++;
+        Succession.mark(u,from,0,'backstep').follow=state.round+1;
+        relocate(u,t);row(s).moves++;
         break;
       }
-      case 'standard':Succession.mark(u,t,0);break;
-      case 'breakthrough':relocate(u,t);Succession.enter(u,0);row(s).moves++;break;
+      case 'standard':Succession.mark(u,t,0,'standard');break;
+      case 'breakthrough':relocate(u,t);row(s).moves++;break;
       case 'oath':{
         const inherited=!!Succession.speed(t),old=current(t,'shield');
         status(t,{...s,effect:'shield',source:u,power:s.power*(inherited?1.5:1)});
@@ -700,7 +697,7 @@ function followUp(u,t,s,chain,cue,hits){
       const value=evadeDanger(u,t,enemies);
       if(value<lowest){best=t;lowest=value}
     }
-    if(best&&risk-lowest>=1)FieldAbilities.playerSkill(u.side,u,best,'C09');
+    if(best&&risk-lowest>=1)FieldAbilities.playerSkill(u.side,u,null,'C09');
   }
 function reactToFollowUp(u,enemies){
   const id=u.activeSkills.find(key=>key==='FU03'||key==='FB01');
@@ -755,9 +752,15 @@ function mineLine(u,t,enemies){
       const enemies=living().filter(v=>v.side!==u.side);
       if(reactToFollowUp(u,enemies)||reactToOpening(u,enemies))continue;
       if(u.activeSkills.includes('C09'))react(u,enemies);
-      if(u.commandComplete)continue;
+      if(u.commandComplete&&(state.phase!=='action'||
+        !u.activeSkills.some(id=>id!=='C09'&&FieldAbilities.isAutomatic(id))))continue;
       // Slot order is for display. Check a situational faction skill before a repeatable self buff.
       for(const base of FieldAbilities.activeList(u).sort((a,b)=>Number(!!b.faction)-Number(!!a.faction))){
+        if(FieldAbilities.isAutomatic(base.id)){
+          if(base.id!=='C09'&&state.phase==='action'&&FieldAbilities.playerSkill(u.side,u,null,base.id))break;
+          continue;
+        }
+        if(u.commandComplete)continue;
         if(FieldAbilities.status(u,base.id,true).name!=='READY')continue;
         const s=configured(base);
         if(state.phase==='action'&&['swap','standard','breakthrough'].includes(s.effect))continue;
@@ -770,5 +773,5 @@ function mineLine(u,t,enemies){
       }
     }
   }
-  return {entries,chainHint,chainTarget,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells};
+  return {entries,chainHint,chainTarget,defaults,configured,feedback,landing,shiftCell,dock,spotter,patients,row,active,current,mitigation,confirmed,tickZones,expireRoundZones,ai,targetAt,evasionCells,evadeDanger};
 })();

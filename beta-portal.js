@@ -58,7 +58,7 @@
   // Offline renderer QA has no account service. Browser portal QA opts in
   // explicitly and intercepts the endpoint with an isolated test service.
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!new URLSearchParams(location.search).has('portal'))return revealStatus();
-  const build='1.630',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
+  const build='1.631',endpoint='https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta';
   const NS='corium:beta:v2:', AUTH=NS+'auth', PENDING_OFFER=NS+'training-offer';
   const dialog=document.createElement('dialog');
   dialog.className='coriumPanel';document.body.append(dialog);
@@ -379,6 +379,9 @@
     cloudReady=false;conflict=false;retryAt=0;
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요');return}
+    // Keep the account role. A previous practice session cannot automatically
+    // resume after this commander enrolls in training again.
+    if(inAcademy()&&masterKey)await lockLab();
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
@@ -398,6 +401,45 @@
       });
     }else globalThis.CoriumRecovery?.offer(build,activeProfile);
   }
+  // Reset changes both the enrollment and its epoch. A pagehide draft with a
+  // new epoch is intentionally ignored at sign-in, so commit the new run to
+  // the signed-in account before replacing either local mirror or reloading.
+  globalThis.betaResetProgress=async()=>{
+    if(!user||!auth||!readyToMove())return false;
+    const owner=user,session=auth.session,name=activeProfile,profile=profileData;
+    const stillHere=()=>currentAccount(owner,session)&&profileData===profile;
+    const main=$('main'),wasInert=main.inert;
+    changing=main.inert=true;
+    let committed=false;
+    try{
+      await waitForProfileWrites(name);
+      if(!stillHere())return false;
+      await sync();
+      if(!stillHere()||conflict||retryAt||!cloudReady||profileWrites.has(name))return false;
+      const key=saveKey(),rev=owner.revision;
+      // Carry over the latest saved lessons only. A new account has no lessons.
+      const data=profileShape(academyProfile(profileDb[name].data.rewardBook?.training));
+      // Suspend periodic, pagehide and focus saves during the revision change.
+      cloudReady=false;
+      const result=await call('save',{account:owner.id,revision:rev,progress:portable(data)});
+      if(!stillHere()||result.revision!==rev+1)return false;
+      committed=true;
+      owner.revision=result.revision;
+      try{
+        localStorage.removeItem(key);
+        localStorage.setItem(NS+'reset:'+owner.id,data.rewardBook.epoch);
+      }catch{}
+      // Sign-in reinstalls the committed server record even if storage is full.
+      try{await profileWrite(name,()=>({data,result:true,reload:true}))}catch{}
+      return currentAccount(owner,session);
+    }catch(err){
+      if(err.status===409&&stillHere())conflict=true;
+      return false;
+    }finally{
+      changing=false;main.inert=wasInert;
+      if(!committed&&currentAccount(owner,session)){cloudReady=true;header()}
+    }
+  };
   globalThis.CoriumFriendReady=()=>!!(cloudReady&&user&&auth&&!closing&&!conflict&&
     currentAccount(user,auth.session)&&!inAcademy());
   globalThis.CoriumFriendAccess=async()=>{
@@ -571,6 +613,9 @@
   for(const event of ['online','pageshow','focus'])window.addEventListener(event,()=>verifyMaster().catch(()=>{}));
   document.addEventListener('visibilitychange',()=>verifyMaster().catch(()=>{}));
   window.addEventListener('storage',e=>{
+    if(user&&e.key===NS+'reset:'+user.id&&e.newValue&&e.newValue!==profileData?.rewardBook?.epoch){
+      cloudReady=false;location.reload();return;
+    }
     if(user&&e.key===lockFlag()&&e.newValue===auth?.session&&masterKey)endAccess();
   });
   function endAccess(){
@@ -579,7 +624,7 @@
     if(!$('main').classList.contains('hide'))renderMenu();
   }
   document.addEventListener('beta-master',async e=>{
-    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing||refreshing)return;
+    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing||refreshing||inAcademy())return;
     const button=$('masterBtn'),input=$('practiceCode');
     const note=$('practiceNote');
     changing=button.disabled=true;
@@ -1151,7 +1196,7 @@ globalThis.TrainingProfile=(()=>{
   let inspected,initialOrbit,leader,balance;
   const ore='#score0 .oreRead';
   const goal=CFG.goal.toLocaleString('ko-KR');
-  const start=()=>h.start({sites:[0,2],funds:300});
+  const start=()=>h.start({sites:[0,2]});
   function carrier(side,title,text){
     return {
       title,text,left:side===1,focus:'#stage',enter:()=>hidePanels(),
@@ -1243,7 +1288,7 @@ globalThis.TrainingProfile=(()=>{
   const pick=sel=>document.querySelector(sel);
   let a,b,injury,shots,escaped;
   function setup(my=front,their=target){
-    h.start({deck:roster,funds:100});state.troops=[];
+    h.start({deck:roster});state.troops=[];
     a=h.spawn('U10',my.x,my.y);
     b=h.spawn('B01',their.x,their.y,1);
     state.ready[1]=false;
@@ -1270,7 +1315,7 @@ globalThis.TrainingProfile=(()=>{
     {checkpoint:true,title:'다섯 명이 탑승했어요',text:'스쿼드에 편성한 다섯 명 중 최대 세 명까지 함께 출격할 수 있어요\n왼쪽에 아군 출격 칸이 세 개 보이죠?',focus:'#left [data-slot]',
       enter(){h.start({deck:roster})}},
     tap('첫 번째 ＋를 누르세요','출격을 기다리는 엘리트의 토큰을 열어 볼게요',slot,()=>drawer),
-    {title:'토큰 두 개로 시작해요',text:'다섯 개를 섞어 두 개를 먼저 받아요\n다음 라운드마다 한 개씩, 손에는 최대 세 개까지 들어와요',focus:'#tags'},
+    {title:'첫 손패는 2장이에요',text:`양쪽 모두 코리움 ${CFG.openingCorium}과 토큰 2장으로 시작해요\n다음 라운드부터 1장씩, 최대 3장까지 받아요`,focus:'#tags'},
     tap('마테오 레온을 눌러 보세요','잠깐 누르면 토큰을 크게 볼 수 있어요\n아직 코리움은 들지 않아요',token,()=>overlay.classList.contains('open')),
     tap('토큰을 뒤집어 보세요','앞면의 초상과 이름을 확인했으면 뒤집기를 눌러 보세요','#flipToken',()=>!!pick('#recruitOverlay .tokenReverse')),
     tap('능력치를 확인하세요','이동력과 사거리를 확인한 뒤 오른쪽 위의 ×를 누르세요','#inspectClose',()=>!overlay.classList.contains('open')),
@@ -1342,10 +1387,10 @@ globalThis.TrainingProfile=(()=>{
     tap('존 머서를 선택하세요','두 번째 아군 초상을 눌러 다른 병과와 비교해 보세요','#left [data-slot="1"]',()=>selection===b),
     tap('패시브를 다시 열어 보세요','존 머서는 수호 병과예요',passive,()=>eliteInfo==='passive'),
     {title:'유닛마다 다른 개인 패시브',text:'존 머서는 협동과 수호 병과의 희생에 더해 개인 패시브 충격 분산도 있어요\n개인 패시브가 없는 엘리트도 있어요'},
-    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬을 확인하세요',text:'긴급 회피를 제외한 모든 액티브 스킬은 두 가지 방법으로 쓸 수 있어요\n커맨드에서 미리 정하는 예약 시전과 액션 중 바로 쓰는 즉시 시전이에요',
+    {checkpoint:true,restore(){contact();b=h.spawn('U01',5,5)},title:'액티브 스킬을 확인하세요',text:'돌진은 커맨드에서 예약할 수 있어요\n액션 중 바로 써도 돼요',
       enter:()=>showCaptain(a),focus:'[data-skills="C03"]'},
-    tap('긴급 회피를 눌러 보세요','긴급 회피만 즉시 시전 전용이에요\n지금은 커맨드라서 설명만 열리고 명령은 예약되지 않아요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
-    {title:'긴급 회피는 액션 중에만',text:'공격이 들어오는 순간에 직접 빈칸을 골라 피하세요\n재사용까지 긴급 회피는 3라운드, 돌진은 2라운드가 걸려요'}
+    tap('긴급 회피를 눌러 보세요','긴급 회피·강타·이슬 정화·부품 뜯기·생명 흡수는 액션 중 한 번 눌러 써요\n커맨드에서는 설명만 열려요','[data-skills="C09"]',()=>eliteInfo==='active/C09'&&!a.commands?.includes('skill/C09')),
+    {title:'긴급 회피는 액션 중에만',text:'한 번 누르면 적 사거리 밖의 빈칸으로 우선 이동해요\n재사용은 긴급 회피 3라운드, 돌진 2라운드예요'}
   ];
   // Append after the existing checkpoints so saved 08A progress still resumes correctly.
   let ally,back,injured;
@@ -1418,10 +1463,14 @@ globalThis.TrainingProfile=(()=>{
     setup(front,{x:4,y:4});planAttack(b,a,a);lock();phaseAction();showCaptain(a);
   }
   function pursuit(){
-    setup();planAttack(a,b,b);lock();phaseAction();showCaptain(a);escaped=false;
+    setup();
+    // Leave one safe exit in line with the two-cell dash. The opponent
+    // uses the real automatic dodge even in the timed pursuit exercise.
+    for(const x of [3,5])if(valid(x,2))state.obstacles.push([x,2]);
+    planAttack(a,b,b);lock();phaseAction();showCaptain(a);escaped=false;
   }
   function slip(){
-    if(!escaped&&a.shotsFired&&FieldAbilities.playerSkill(1,b,{x:4,y:2},'C09'))escaped=true;
+    if(!escaped&&a.shotsFired&&FieldAbilities.playerSkill(1,b,null,'C09'))escaped=true;
     return !!a.order?.followWindow;
   }
   function remember(){injury=b.curhp;shots=a.order.remaining}
@@ -1432,10 +1481,11 @@ globalThis.TrainingProfile=(()=>{
     return cue?.kind==='relock'&&cue.target===b&&b.curhp<injury&&cue.order.remaining<shots;
   }
   const evade=[
-    {checkpoint:true,title:'잠깐, 적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 예약할 수 없어요\n액션 중에만 즉시 시전할 수 있어요',enter:incoming},
-    skill('C09','긴급 회피를 누르세요','주변 여덟 방향 중 비어 있는 한 칸을 골라 옮길 수 있어요'),
-    choose({x:4,y:6},'회피','한 칸 물러나세요','뒤쪽 빈칸으로 피하면 적의 사거리에서 벗어나요',()=>FieldAbilities.playerSkill(0,a,{x:4,y:6},'C09'),()=>a.y===6),
+    {checkpoint:true,title:'적이 공격해요',text:'액션을 잠시 멈췄어요\n긴급 회피는 액션 중에만 쓸 수 있어요',enter:incoming},
+    tap('긴급 회피를 누르세요','주변 8칸 중 적 사거리 밖의 빈칸으로 바로 이동해요','[data-skills="C09"]',()=>attackDistance(a,front)===1),
     {title:'회피 · 피해 0',text:'적의 사거리에서 벗어나 공격을 피했어요\n사거리 안에 머물면 스침 피해를 받을 수 있어요',play:true,hold:true,speed:.25,done:()=>state.time>.65},
+    // Retain the next checkpoint at index 4 for existing 08C saves.
+    {title:'안전한 칸이 없다면',text:'빈칸 중 한 곳으로 무작위 이동해요\n이때도 3라운드 동안 다시 쓸 수 없어요\n빈칸이 없으면 발동하지 않아요'},
     {checkpoint:true,title:'이번엔 적이 회피해요',text:'첫 타격 뒤 적이 사거리 밖으로 빠져나가는 순간을 지켜보세요',enter:pursuit,play:true,hold:true,speed:.25,done:slip},
     {title:'공격이 멈췄어요',text:'회피 −0이 한 번 떴어요\n남은 공격이 있을 때 이동기로 적의 상하좌우 한 칸에 붙어 보세요',enter:remember,focus:slot},
     skill('C03','돌진을 누르세요','앞에서 예약했던 돌진을 이번에는 액션 중에 즉시 시전해 볼게요'),
@@ -1616,7 +1666,7 @@ globalThis.AdvancedTraining=function(h){
   const again=index=>()=>{h.goto(index);return false};
   const stats=(...rows)=>'<div class="lessonValues">'+rows.map(([key,value])=>'<div><span>'+key+'</span><b>'+value+'</b></div>').join('')+'</div>';
   function injured(p){
-    h.start({funds:300});
+    h.start();
     hero=spawn('U10',p);
     hero.curhp=hero.displayhp=52;
     showCaptain(hero);
@@ -1662,10 +1712,10 @@ globalThis.AdvancedTraining=function(h){
 
   const reserve=[
     {checkpoint:true,title:'손패를 여세요',text:'캐리어의 운용 탭에서 손패를 누르세요\n출격 가능한 엘리트를 볼 수 있어요',focus:'[data-hand]',
-      enter(){h.start({funds:500});showCarrier()},done:()=>drawer},
-    {title:'토큰을 교체해 보세요',text:'코리움 300으로 손패 전체를 다시 뽑아요\n같은 엘리트가 또 나올 수도 있어요',
-      focus:'#shuffleBtn',done:()=>state.coriumSpent[0]===CFG.tokenSwapCost},
-    {title:'출격 비용도 남겨 두세요',text:'코리움 200이 남았어요\n원하는 토큰을 뽑아도 비용이 부족하면 출격할 수 없어요',focus:'#score0',next:'철수 연습'},
+      enter(){h.start();showCarrier()},done:()=>drawer},
+    {title:'첫 교환은 무료예요',text:'손패 교환을 눌러 2장을 함께 바꿔 보세요\n전투마다 처음 한 번은 무료예요',
+      focus:'#shuffleBtn',done:()=>state.handExchanges[0]>0},
+    {title:'출격 비용도 남겨 두세요',text:()=>`코리움 ${state.corium[0]}이 그대로예요\n두 번째부터는 손패 전체를 바꿀 때마다 코리움 ${CFG.tokenSwapCost}이 들어요`,focus:'#score0',next:'철수 연습'},
     {checkpoint:true,title:'체력이 낮은 마테오를 철수시키세요',text:'이미 아군 기지에 있어요\n마테오를 누른 채 아군 캐리어 위로 끌어 놓으세요',
       enter(){injured(home);hidePanels()},focus:'#stage',tiles:[here(home,'철수')],
       done:()=>!hero.live,choices:[['철수 시범',()=>withdrawElite(0,hero)]]},
@@ -1731,7 +1781,7 @@ globalThis.AdvancedTraining=function(h){
   const investment=[
     {checkpoint:true,title:'중앙 광산이 비었어요',text:'적이 오기 전에 수송대를 늘리세요\n트루퍼 생산을 두 번 누르세요',
       enter(){
-        h.start({funds:300});state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
+        h.start();state.troops=activeTroops(0);state.upgrades[0][2]=1;central();showCarrier();
       },
       focus:'[data-recruit]',done:()=>count()===5},
     {...run('중앙 광산으로 출발','새로 합류한 트루퍼도 같은 경로로 움직여요\n선두가 광산에 도착하는 걸 지켜보세요',
@@ -2012,7 +2062,7 @@ globalThis.TrainingMock=(()=>{
         '같은 엘리트에게 이동과 공격을 연달아 예약하면 도착한 칸에서 공격해요'),
       row('실시간 대응',`액션 중 직접 사용한 스킬 ${casts}회　·　필살기 ${state.commanders[0].spent?'사용':'미사용'}`,
         casts?'액션 중 직접 개입했어요\n다음 교전에서는 스킬을 쓴 뒤 남은 재사용 시간도 확인하세요':
-        '적의 공격이 보이면 액션 중에 긴급 회피를 누르고 인접한 빈칸을 골라 보세요')
+        '적이 공격할 때 긴급 회피를 누르세요\n사거리 밖의 빈칸으로 우선 이동해요')
     ];
     root.dataset.view='report';root.dataset.outcome=win?'win':tie?'draw':'loss';
     root.innerHTML=`<header><div><small>훈련 11　/　모의전 보고서</small><h2>${win?'승리':tie?'무승부':'패배'}</h2></div>
@@ -2078,7 +2128,7 @@ globalThis.DockTrials=function(h){
       Array.from(trials[i],([name,value])=>'<div class="'+(order===name?'recent':'')+'"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
   }
   function open(first){
-    h.start({funds:300,deck:[first,'U04','U06','U10',first==='U01'?'U09':'U01'],enemyDeck:['B01','B06','B12','B19','B20']});
+    h.start({deck:[first,'U04','U06','U10',first==='U01'?'U09':'U01'],enemyDeck:['B01','B06','B12','B19','B20']});
     state.troops=[];order='';
   }
   function defense(){
@@ -2342,7 +2392,7 @@ globalThis.Training=(()=>{
     BattleCinema.finish();state=null;selection=null;particles=[];shots=[];frameRemainder=0;
   }
   function field({faction='union',enemy='black_comet',deck=TrainingStarters[faction],enemyDeck=TrainingStarters[enemy],
-    funds=300,round=1,sites=[0,2],mapId=1,environmentSeed=7}={}){
+    funds=CFG.openingCorium,round=1,sites=[0,2],mapId=1,environmentSeed=7}={}){
     cleanField();
     startBase({mode:'tutorial',test:true,convoyTrial:session.id==='00',sites,environmentSeed,skillSides:[],campaignDifficulty:false,
       openingFunds:Array.isArray(funds)?funds:[funds,funds],enemyDeck:enemyDeck.slice(),
@@ -3540,19 +3590,50 @@ globalThis.CoriumLobby=(()=>{
   const locked=r=>!!(busy||r&&(r.status!=='lobby'||participant(r)&&r.ready[r.seat]));
   const enabled=ok=>ok?'':' disabled';
   const ruleName=rule=>rule==='equal'?'전원 Lv.1':'보유 레벨';
-  function selectTeam(team){
-    const ids=mine(team).map(u=>u.id);
-    const base=team===prefFaction?deck:presetDeck(team,1)||[];
+  // The operator's sandbox must never supply a squad to a network match.
+  const normal=()=>typeof practiceSquads!=='undefined'&&practiceSquads.get(profileData)?.normal;
+  const presets=[1,2,3],names=['알파','베타','오메가'];
+  function roster(team,n){
+    const base=normal(),owned=mine(team).map(u=>u.id);
+    const list=base?(team===base.faction&&n===base.activePreset?base.deck:base.presets?.[team+'|'+n]):presetDeck(team,n);
+    const initial=base&&n===1?[...(CampaignRewards.starters[team]||[]),...owned]:[];
+    return [...new Set(list??initial)].filter(id=>owned.includes(id)).slice(0,DECK_SIZE);
+  }
+  function selectTeam(team,slot){
+    const base=normal(),selected=team===(base?.faction||prefFaction)?base?.activePreset||activePreset:1;
+    const chosen=slot||draft.slots[team]||selected;
+    const n=slot||draft.slots[team]||roster(team,chosen).length?chosen:
+      presets.find(i=>roster(team,i).length===DECK_SIZE)||chosen;
     draft.faction=team;
-    draft.ids=[...new Set([...base,...ids])].filter(id=>ids.includes(id)).slice(0,DECK_SIZE);
+    draft.slot=draft.slots[team]=n;
+    draft.ids=roster(team,n);
     draft.captain=draft.ids[0];
+    draft.edited=false;
   }
   function init(){
-    const teams=FactionRegistry.active().map(f=>f.id);
+    const teams=FactionRegistry.active().map(f=>f.id),preferred=normal()?.faction||prefFaction;
     draft={owner:profileData,profile:activeProfile,stage:Number.isInteger(stage)&&stage>=1&&stage<=SEASON_COUNT?stage:1,
-      rule:'owned',bestOf:1,teams};
-    selectTeam(mine(prefFaction).length>=DECK_SIZE?prefFaction:teams.find(t=>mine(t).length>=DECK_SIZE)||prefFaction);
+      rule:'owned',bestOf:1,teams,slots:{},input:''};
+    selectTeam(mine(preferred).length>=DECK_SIZE?preferred:teams.find(t=>mine(t).length>=DECK_SIZE)||preferred);
     notice='';fault=false;busy=null;
+  }
+  function readCode(value){
+    const s=value.trim().split('#friend=').pop().trim();
+    if(/^[a-zA-Z0-9_-]{16}$/.test(s))return s;
+    const code=s.replace(/[-\s]/g,'').toUpperCase();
+    return /^[A-HJKMNP-Z2-9]{8}$/.test(code)?code:'';
+  }
+  function enter(){
+    if(!active()||!online()||busy||room()||FriendLink.code()||!valid())return;
+    const input=root.querySelector('[data-code]');
+    if(!input)return;
+    const code=readCode(input.value);
+    if(!code){
+      message('8자리 코드를 확인하세요',true);
+      input.focus();input.select();return;
+    }
+    input.blur();
+    return send('join',code);
   }
   function message(text,bad=false){
     notice=String(text||'');fault=bad;
@@ -3596,24 +3677,25 @@ globalThis.CoriumLobby=(()=>{
         draft.ids[index]=b.dataset.reserve;
         if(captain)draft.captain=b.dataset.reserve;
       }
-      dismiss();refresh();
+      draft.edited=true;dismiss();refresh();
       root.querySelector('[data-seat="'+index+'"]')?.focus({preventScroll:true});
     };
     document.body.append(dialog);dialog.showModal();
   }
-  async function copyInvite(){
+  async function copyInvite(codeOnly=false){
     const r=room();
     if(!participant(r)||!r.code)return;
-    const url=location.origin+location.pathname+'#friend='+encodeURIComponent(r.code);
+    const url=codeOnly?r.code:location.origin+location.pathname+'#friend='+encodeURIComponent(r.code);
     try{
       await navigator.clipboard.writeText(url);
-      if(active()&&room()?.code===r.code)message('초대 링크 복사됨');
+      if(active()&&room()?.code===r.code)message(codeOnly?'코드 복사됨':'링크 복사됨');
     }catch{
       if(!active()||room()?.code!==r.code)return;
       const input=root.querySelector('.flLink');
       if(!input)return;
       input.value=url;input.hidden=false;input.focus();input.select();
-      message('선택한 링크를 복사하세요');
+      input.onblur=()=>{input.hidden=true};
+      message('선택한 내용을 복사하세요');
     }
   }
   async function send(method,value){
@@ -3636,7 +3718,13 @@ globalThis.CoriumLobby=(()=>{
       busy=null;FriendLink.cancelStart();message('연결 취소');return;
     }
     if(busy)return;
+    if('copyCode' in a)return copyInvite(true);
     if('copy' in a)return copyInvite();
+    if('preset' in a&&!locked(r)&&presets.includes(+a.preset)){
+      selectTeam(draft.faction,+a.preset);message('');return refresh();
+    }
+    if('edit' in a&&!locked(r))return showMenu('deck');
+    if('join' in a&&!r)return enter();
     if('leave' in a)return send('leave');
     if('seat' in a)return choose(+a.seat);
     if(!online())return;
@@ -3680,56 +3768,71 @@ globalThis.CoriumLobby=(()=>{
       }
       draft.code=r.code;draft.rule=r.rule;draft.stage=r.stage;draft.bestOf=r.bestOf??1;
     }else if(draft.code&&!pending){init()}
-    const {rule,stage:map,faction,ids,captain,teams,bestOf}=draft;
+    const {rule,stage:map,faction,ids,captain,teams,bestOf,slot,edited}=draft;
+    const counts=presets.map(i=>roster(faction,i).length);
     const levels=ids.map(id=>confirmed&&draft.submitted?.[id]||level(id));
     const eligible=valid(),can=available&&!busy&&eligible;
     // Repeated state broadcasts must not dismiss a local editor, steal focus,
     // or restart image loading when nothing visible has changed.
     const fingerprint=JSON.stringify([r?.code,r?.status,r?.seat,r?.occupied,r?.ready,pending,
-      available,!!busy,eligible,rule,map,faction,ids,captain,levels,bestOf,starting]);
+      available,!!busy,eligible,rule,map,faction,slot,counts,edited,ids,captain,levels,bestOf,starting]);
     if(last===fingerprint)return;
     last=fingerprint;
     dismiss();
     const focused=root.contains(document.activeElement)?document.activeElement.id:'';
     const guest=!!r&&!joined;
-    const status=pending?'초대 확인 중':!r?'새 대전':!open?(r.status==='playing'?'대전 중':'대전 종료'):
-      guest?(full?'정원 마감':'초대장'):host?'방장':'참가자';
+    const setup=!r&&!pending&&!starting;
+    const status=pending?'초대 확인 중':!r?'친선전':!open?(r.status==='playing'?'대전 중':'대전 종료'):
+      guest?(full?'입장 마감':'초대 코드'):host?'방장':'참가자';
     const seats=r?[0,1].map(i=>`<span data-on="${!!r.ready[i]}">${r.seat===i?'나':i?'참가자':'방장'} · ${r.ready[i]?'준비 완료':r.occupied[i]?'편성 중':'대기 중'}</span>`).join(''):'';
-    const hint=!available?'서버 연결을 확인하세요':!eligible?'같은 세력의 대원 5명 필요':
-      pending?'초대 확인 중':guest&&full?'입장 마감':
-      host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':
-      confirmed?'상대 준비 대기':guest?(bestOf===3?'무승부 제외 · 2선승':'전장 · 레벨 확인'):'대원 교체 · 캡틴 지정';
+    const hint=!available?'서버 연결 확인':!eligible?'대원 5명 필요':pending?'초대 확인 중':guest&&full?'입장 마감':
+      confirmed?'상대 준비 대기':edited?'임시 편성 · 프리셋 선택 시 복원':
+      host&&r?.ready?.some(Boolean)?'설정 변경 시 준비 해제':r&&!full?'친구 대기 중':'보상 · 각인 제외';
     const cta=(key,label,ok)=>`<button type="button" class="flGo" data-${key}${enabled(ok)}>${label}</button>`;
-    const action=starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):!r?cta('create','방 만들기',can):
-      !open?cta('closed',status,false):guest?cta('join','입장하기',can&&!full):
+    const action=starting?cta('cancel','연결 취소',true):pending?cta('join','확인 중',false):
+      !open?cta('closed',status,false):guest?cta('join','입장',can&&!full):
       confirmed?cta('unready','준비 취소',available&&!busy):cta('ready','준비 완료',can);
+    const code=String(r?.code||'').replace(/[^a-zA-Z0-9_-]/g,'');
+    const display=code.length===8?code.slice(0,4)+' '+code.slice(4):code;
     root.innerHTML=`
-      <section class="flSettings" aria-label="친선전 설정">
-        <header><strong>친선전</strong><span>${status}</span></header>
-        <label>전장<select id="flMap" data-stage-id${enabled(canEdit)}>
-          ${Array.from({length:SEASON_COUNT},(_,i)=>`<option value="${i+1}"${map===i+1?' selected':''}>${missionTitle(i+1)}</option>`).join('')}
-        </select></label>
-        <label>레벨<select id="flRule" data-rule${enabled(canEdit)}>
-          ${['owned','equal'].map(k=>`<option value="${k}"${rule===k?' selected':''}>${ruleName(k)}</option>`).join('')}
-        </select></label>
-        <label>방식<select id="flFormat" data-format${enabled(canEdit)}>
-          <option value="1"${bestOf===1?' selected':''}>단판</option>
-          <option value="3"${bestOf===3?' selected':''}>3판 2선승</option>
-        </select></label>
-        <p>보상 · 각인 승수 제외</p>
+      <section class="flEntry" aria-label="초대와 입장">
+        ${setup?`<button type="button" class="flGo flMake" data-create${enabled(can)}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg>코드 생성</button>
+          <div class="flOr">또는</div>
+          <label for="flCode">코드 입력</label>
+          <div class="flJoin"><input id="flCode" data-code type="text" maxlength="160" placeholder="8자리 코드"
+            autocapitalize="characters" enterkeyhint="go" spellcheck="false" autocomplete="off" autocorrect="off"${enabled(!busy)}>
+            <button type="button" data-join${enabled(can)}>입장</button></div>`:
+        `<div class="flTitle"><b>${status}</b><span>${r?r.occupied.filter(Boolean).length+' / 2':''}</span></div>
+          ${code?`<strong class="flCode" data-room-code data-long="${code.length>8}">${display}</strong>`:''}
+          ${joined&&open?`<div class="flCopies"><button type="button" data-copy-code>코드 복사</button><button type="button" data-copy>링크 복사</button></div>`:''}
+          <input hidden class="flLink" type="text" readonly aria-label="초대 복사">
+          <div class="flActions">${!starting&&(r||pending)?'<button type="button" data-leave'+enabled(!busy)+'>나가기</button>':''}${action}</div>`}
+        <div class="flNotice" role="status"></div>
       </section>
-      <section class="flSquad" aria-label="내 비공개 편성">
+      <section class="flSquad" aria-label="내 편성">
         <header><select id="flTeam" data-faction aria-label="세력 선택"${enabled(!disabled)}>
-          ${teams.map(t=>`<option value="${t}"${t===faction?' selected':''}>${FactionRegistry.get(t).n} · ${mine(t).length}명</option>`).join('')}
-        </select><span class="flSeats">${seats||'비공개 편성 · '+ids.length+' / '+DECK_SIZE}</span></header>
-        <div class="flLine">${ids.map((id,i)=>`<button type="button" id="flUnit${i}" class="flUnit" data-seat="${i}" aria-haspopup="dialog"${enabled(!disabled)}>
-          ${id===captain?'<em>캡틴</em>':''}${face(unitById(id),rule,levels[i])}</button>`).join('')}</div>
-        <div class="flFoot"><div class="flNotice" role="status"></div>
-          ${joined&&open&&!full?'<button type="button" data-copy>초대 링크 복사</button>':''}
-          ${!starting&&(r||pending)?'<button type="button" data-leave'+enabled(!busy)+'>나가기</button>':''}${action}
+          ${teams.map(t=>`<option value="${t}"${t===faction?' selected':''}>${FactionRegistry.get(t).n} · ${mine(t).length}</option>`).join('')}
+        </select><div class="flPresets" role="group" aria-label="저장된 편성">${presets.map((n,i)=>`<button type="button" id="flSlot${n}" data-preset="${n}" aria-pressed="${n===slot&&!edited}" data-empty="${!counts[i]}"${enabled(!disabled)}>${names[i]}</button>`).join('')}</div></header>
+        <div class="flLine">${Array.from({length:DECK_SIZE},(_,i)=>ids[i]?`<button type="button" id="flUnit${i}" class="flUnit" data-seat="${i}" aria-haspopup="dialog"${enabled(!disabled)}>
+          ${ids[i]===captain?'<em>캡틴</em>':''}${face(unitById(ids[i]),rule,levels[i])}</button>`:`<button type="button" data-edit class="flEmpty" aria-label="스쿼드 편성"${enabled(!disabled)}>+</button>`).join('')}</div>
+        <div class="flSeats">${seats||`<span class="flPresetTitle"></span><span>${eligible?'캡틴 · 대원 변경':'스쿼드 편성에서 저장'} · ${ids.length}/5</span>`}</div>
+        <div class="flSettings" aria-label="대전 설정">
+          <select id="flMap" aria-label="전장" data-stage-id${enabled(canEdit)}>
+            ${Array.from({length:SEASON_COUNT},(_,i)=>`<option value="${i+1}"${map===i+1?' selected':''}>${missionTitle(i+1)}</option>`).join('')}
+          </select>
+          <select id="flRule" aria-label="레벨" data-rule${enabled(canEdit)}>
+            ${['owned','equal'].map(k=>`<option value="${k}"${rule===k?' selected':''}>${ruleName(k)}</option>`).join('')}
+          </select>
+          <select id="flFormat" aria-label="방식" data-format${enabled(canEdit)}>
+            <option value="1"${bestOf===1?' selected':''}>단판</option>
+            <option value="3"${bestOf===3?' selected':''}>3판 2선승</option>
+          </select>
         </div>
-        <input hidden class="flLink" type="text" readonly aria-label="초대 링크">
       </section>`;
+    const title=root.querySelector('.flPresetTitle'),input=root.querySelector('[data-code]');
+    if(title)title.textContent=edited?'임시 편성':profileData.rewardBook?.hangar?.[faction+'|'+slot]?.name||names[slot-1]+' 스쿼드';
+    if(input)input.value=draft.input;
     const statusNode=root.querySelector('.flNotice');
     statusNode.dataset.hint=hint;
     if(starting)statusNode.textContent=starting===1?'서버 연결 중':'서버 시작 중 · 재시도 '+(starting-1);
@@ -3740,12 +3843,26 @@ globalThis.CoriumLobby=(()=>{
   }
   function mount(pane){
     dismiss();root?.remove();last='';
+    if(!busy&&!room()&&activeProfile&&profileData)init();
+    else if(!busy&&room()?.status==='lobby'&&draft?.owner===profileData&&!locked(room())&&!draft.edited){
+      selectTeam(draft.faction,draft.slot);
+    }
     root=document.createElement('section');root.className='friendLobby';
     root.setAttribute('aria-label','친선전 대기실');
     root.addEventListener('click',act);root.addEventListener('change',change);
+    root.addEventListener('input',e=>{
+      if(!e.target.matches('[data-code]'))return;
+      draft.input=e.target.value;
+      if(fault)message('');
+    });
+    root.addEventListener('keydown',e=>{
+      if(e.target.matches('[data-code]')&&e.key==='Enter'&&!e.isComposing){
+        e.preventDefault();enter();
+      }
+    });
     pane.append(root);refresh();
   }
-  function error(text){message(text||'친선전 연결을 확인하세요',true)}
+  function error(text){message(text==='만료된 초대'?'코드 오류 또는 만료':text||'친선전 연결 확인',true)}
   return Object.freeze({mount,refresh,error});
 })();
 
@@ -3774,6 +3891,9 @@ globalThis.FriendField=(()=>{
     return t.id?{...cell,side,id:t.id}:{...cell,side,serial:t.serial};
   }
   function skill(u,t,id,retarget=false){
+    // Send only the intent. The authoritative board may already have changed.
+    if(FieldAbilities.isAutomatic(id))return !retarget&&scene?.phase==='action'&&FieldAbilities.status(u,id).name==='READY'&&
+      order(u,'skill',{skill:id});
     const spec=FieldAbilities.skillFor(u,id);
     const at=spec.target==='tile'||spec.target==='area'?tilePosition(t):target(t);
     return order(u,'skill',{skill:id,target:at,retarget});
@@ -3881,7 +4001,8 @@ globalThis.FriendField=(()=>{
       return;
     }
     const phase=next.phase!==scene.phase||next.round!==scene.round;
-    const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join();
+    const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join()||
+      scene.handExchanges?.[0]!==next.handExchanges?.[0];
     const oldOrders=orders(selection),selectedMode=selection?.mode,skillId=selection?.targetSkillId;
     const routes=scene.mineSelection[0].join(),sailTo=leg(scene);
     const deployed=next.captains.find(u=>!u.side&&u.live&&!scene.captains.some(v=>v.deployment===u.deployment));

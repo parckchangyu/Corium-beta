@@ -117,7 +117,7 @@ function drawCaptainDemo(g,e,project,badge){
         place(2,5);
         ally=unit('U05',0,3,4);target=subject=enemy=unit('B10',1,3,5);
         at(reverse?1.3:.5,actor,enemy,'FU01');
-        at(reverse?.5:1.3,ally,enemy,'C01');
+        at(reverse?.5:1.3,ally,null,'C01');
         break;
       }
       case 'black_comet':{
@@ -248,7 +248,7 @@ function drawCaptainDemo(g,e,project,badge){
         schedule(1,()=>strike(enemy,ally));
       }
       if(t==='evade'){
-        enemy=foe(4,5,actor.id==='U10'?'U04':'U10');target=point(1,5);
+        enemy=foe(4,5,actor.id==='U10'?'U04':'U10');target=tilePosition(actor);
         enemy.order={kind:'attack',to:tilePosition(actor),occupied:true,
           originalId:actor.id,originalDeployment:actor.deployment};
         schedule(.78,()=>{
@@ -265,7 +265,7 @@ function drawCaptainDemo(g,e,project,badge){
       }
       if(t==='fuse'){
         foe(5,5,'U07');
-        schedule(1.05,()=>FieldAbilities.playerSkill(1,enemy,point(4,5),'C09'));
+        schedule(1.05,()=>FieldAbilities.playerSkill(1,enemy,null,'C09'));
       }
       if(t==='trap'){route(enemy,[target]);schedule(1.1,()=>stepElites([enemy]))}
       if(t==='bind'){
@@ -298,7 +298,7 @@ function drawCaptainDemo(g,e,project,badge){
           FieldAbilities.emit('actionEnd',ally);
           state.round++;
           route(actor,[point(3,5)]);
-          result='다음 라운드 · 선봉이 지나간 칸';
+          result='다음 라운드 · 다른 기사가 밟을 때까지 유지';
         });
         schedule(2.16,()=>stepElites([actor]));
       }
@@ -342,12 +342,16 @@ function drawCaptainDemo(g,e,project,badge){
   }
   function trigger(){
     if(customTrigger){attempted=customTrigger()!==false;return}
-    if(type()==='evade'){attempted=FieldAbilities.playerSkill(0,actor,target,spec.id);return}
+    if(skill&&FieldAbilities.isAutomatic(spec.id)){
+      attempted=FieldAbilities.playerSkill(0,actor,null,spec.id);
+      if(attempted&&spec.id==='C09')target=tilePosition(actor);
+      return;
+    }
     if(skill){attempted=FieldAbilities.request(0,actor,target,spec.id);return}
     const t=type();attempted=true;
     if(['aid','medic','workshop','resonance','root'].includes(t)){FieldAbilities.emit('actionEnd',actor);return}
     if(t==='succession'){
-      result='계승 · 속도 '+actor.spd+' → '+FieldAbilities.stat(actor,'spd');
+      result='표식 소모 · 이번 액션 속도 +'+Succession.speed(actor);
       return;
     }
     if(t==='cooperation'){
@@ -398,9 +402,9 @@ function drawCaptainDemo(g,e,project,badge){
     }
     if(t==='fuse'&&metric?.casts){
       const struck=all().filter(v=>v.side!==actor.side&&hp(v)<v.initialHP).length;
-      notes.push(struck?'폭발 · 적 '+struck+'기 타격':enemy.x===4?'회피한 적을 따라 이동':'도화선 부착');
+      notes.push(struck?'폭발 · 적 '+struck+'기 타격':FieldAbilities.status(enemy,'C09').remaining?'회피한 적을 따라 이동':'도화선 부착');
     }
-    if(t==='standard'&&metric?.casts)notes.push('왕실 표식 설치');
+    if(t==='standard'&&metric?.casts)notes.push(Succession.speed(ally)?'깃발 소모':'깃발 설치 · 밟을 때까지 유지');
     if(metric?.casts){
       if(t==='crossfire')notes.push(ally.name+' 조준 · 표식 연계');
       if(t==='rescue'&&ally.y===4&&!ally.activeEffects.bind)return metric.absorbed?'보호막 흡수 '+number(metric.absorbed):'속박 해제 · 1칸 구조 · 보호막';
@@ -408,11 +412,11 @@ function drawCaptainDemo(g,e,project,badge){
       if(t==='strip')notes.push('보호막 탈취 '+number(actor.activeEffects?.shield?.strength||0));
       if(t==='bloom'&&!ally.activeEffects.bind&&!ally.activeEffects.mark)return '속박·표식 해제 · 회복 '+number(metric.healing);
       if(t==='sap')return '총 회복 '+number(metric.healing);
-      if(t==='relay')notes.push(ally.name+' 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'));
-      if(t==='cleave'&&state.royalMarks.some(m=>m.round===state.round+1))notes.push('다음 라운드 기동 기록');
+      if(t==='relay')notes.push(ally.name+' 즉시 계승 · 이번 액션 속도 +'+Succession.speed(ally));
+      if(t==='cleave'&&state.royalMarks.some(m=>m.round===state.round+1))notes.push('다음 라운드부터 밟을 때까지 유지');
     }
     if(t==='snare'&&metric?.casts)notes.push(SeasonActives.current(enemy,'bind')?'가시 덫 발동 · 속박 3초':'가시 덫 설치');
-    if(t==='backstep'&&metric?.casts)return Succession.speed(ally)?'계승 · 속도 '+ally.spd+' → '+FieldAbilities.stat(ally,'spd'):'출발 칸 각인 · 피해 '+number(metric.damage);
+    if(t==='backstep'&&metric?.casts)return Succession.speed(ally)?'표식 소모 · 이번 액션 속도 +'+Succession.speed(ally):'출발 칸 표식 · 피해 '+number(metric.damage);
     const knight=t==='standard'||t==='backstep'?ally:actor;
     if(Succession.speed(knight))notes.push(knight.name+' 속도 '+knight.spd+' → '+FieldAbilities.stat(knight,'spd'));
     if(metric?.absorbed)notes.push('보호막 흡수 '+number(metric.absorbed));
@@ -458,26 +462,16 @@ function drawCaptainDemo(g,e,project,badge){
   }
   function paintScene(width,height,dpr){
     const {scale,project}=projection(width,height);
-    if(type()==='evade')pickDirection=(x,y)=>{
-      for(const p of SeasonActives.evasionCells(actor)){
-        const at=project(p.x,p.y);
-        if(Math.abs(x-at.x)/(42*scale)+Math.abs(y-at.y)/(23*scale)<=1&&FieldAbilities.valid(0,actor,p,'C09'))return p;
-      }
-    };
     const time=state.elapsed+(phase==='playing'||phase==='done'?Math.max(0,remainder):0);
     const e={preview:true,stage:0,point:project,plane:project,gridPoint:project,scale,rotation:0,time,state,reduced:globalThis.CORIUM_VIEW.reduceMotion};
     const g=CoriumThree.begin(c,width,height,dpr,e,state,time,false,shots);if(!g)return;
     for(let y=3;y<=7;y++)for(let x=1;x<=5;x++){
-      const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&attackDistance(actor.demoDeparture||actor,p)<=skill.range;
-      const evade=tIsEvade()&&FieldAbilities.valid(0,actor,p,'C09');
+      const p={x,y},aim=target&&x===target.x&&y===target.y,range=skill&&type()!=='evade'&&attackDistance(actor.demoDeparture||actor,p)<=skill.range;
+      const evade=type()==='evade'&&attempted&&aim;
       const area=skill&&skill.radius&&attackDistance(actor.demoDeparture||target,p)<=skill.radius;
       const dock=type()==='evac'&&inHomeBerth(actor,p),mine=state.mines.some(([mx,my])=>mx===x&&my===y);
       TerritosWorld.tileLine(g,e,x,y,evade?'#c2efa1':aim?'#dfd598':'#39545d',evade?'#9ff9a64d':aim?'#e8da8450':dock||mine?'#bd98df33':area?'#93d99c40':range?'#76bbd025':'#1a303a00');
     }
-    if(tIsEvade()&&!attempted){const a=project(actor.x,actor.y);
-      for(const p of SeasonActives.evasionCells(actor)){if(!FieldAbilities.valid(0,actor,p,'C09'))continue;
-        const b=project(p.x,p.y);g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.scale(scale,scale);
-        g.beginPath();g.moveTo(-6,-5);g.lineTo(2,0);g.lineTo(-6,5);g.strokeStyle='#dffff2';g.lineWidth=2.5;g.stroke();g.restore()}}
     const objects=all().filter(targetAlive).map(u=>TerritosWorld.stampUnit(g,e,u,time,!u.id,false,...state.teams));
     // The 5×5 miniature uses the same Three.js model, motion and effect pipeline.
     for(const object of objects)object.drawOverlay?.();
@@ -557,15 +551,6 @@ function drawCaptainDemo(g,e,project,badge){
       }
     }
   }
-  const tIsEvade=()=>spec?.template==='evade';
-  let pickDirection=null;
-  c.addEventListener('click',event=>{
-    if(!tIsEvade()||phase==='unavailable'||phase==='loading')return;
-    // Tapping the miniature still overrides the default direction without a reset button.
-    if(attempted)reset();
-    const rect=c.getBoundingClientRect(),destination=pickDirection?.(event.clientX-rect.left,event.clientY-rect.top);
-    if(destination){target=destination;releaseAt=BATTLE_STEP}
-  });
   const visible=()=>spec&&frameElement?.isConnected&&!document.hidden&&inView&&spec.landscape.matches;
   let rate=1,paused=false;
   function playback(action){
@@ -600,7 +585,7 @@ function drawCaptainDemo(g,e,project,badge){
   function startCycle(){
     cycle++;
     send('playing',type()==='ricochet'?'장애물과 앞줄 너머의 지원병을 조준':
-      type()==='succession'?'선봉 이동 · 경로 기록':type()==='plunder'?'적 트루퍼 · 코리움 '+enemy.carry:
+      type()==='succession'?'선봉 이동 · 기사별 색으로 표식 생성':type()==='plunder'?'적 트루퍼 · 코리움 '+enemy.carry:
       type()==='cooperation'?'아군 접근 중':actor.name+' · '+spec.name);
   }
   function reset(){

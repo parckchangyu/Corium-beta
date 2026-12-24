@@ -1614,7 +1614,7 @@ $('mainAudio').onclick=()=>{FieldMusic.toggle();renderMenu()};
 $('menuShop').onclick=()=>showMenu('shop');
 $('homeLink').onclick=()=>showMenu('home');
 const formationSwitch = $('formationSwitch');
-const squadNames=['알파','베타','시에라'],squadCodes=['A','B','C'];
+const squadNames=['알파','베타','오메가'],squadCodes=['A','B','C'];
 // Formation is a read-only projection of the live roster. Only the four
 // highlighted follow-ups have additional combat rules, resolved at cast time.
 const FormationTactics=(()=>{
@@ -1637,7 +1637,7 @@ const FormationTactics=(()=>{
     ['FB03','FB04','약탈 분담','운반병의 화물과 호위병의 보호막을 동시에 탈취'],
     ['FB04','C01','장갑 탈취','보호막을 뜯은 적에게 강타'],
     ['FA04','FA03','생명 분배','체력을 나눈 대원을 이슬 정화로 회복'],
-    ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드에 같은 칸 진입'],
+    ['FM03','FM04','연쇄 계승','계승 후 왕로 개척 · 다음 라운드부터 표식 활성'],
     ['SB02','FB01','한 칸의 함정','아군 지뢰로 끌어와 폭발 후 2초 속박'],
     ['FA01','SA02','순환 회복','씨앗 위로 부상자 교대 · 즉시 추가 회복'],
     ['FM01','FM02','왕실 선봉','깃발을 세운 뒤 빈 직선으로 돌파'],
@@ -1680,10 +1680,15 @@ const FormationTactics=(()=>{
   function analyze(ids){
     const units=ids.map(unitById),pairs=[];
     for(const [i,a] of units.entries())for(const b of units.slice(i+1)){
-      const cost=a.cost+b.cost;
-      const keep=a.cost<=b.cost?a:b;
-      const alternatives=units.filter(u=>u.id!==a.id&&u.id!==b.id&&keep.cost+u.cost<=CFG.openingCorium);
-      pairs.push({a,b,cost,gap:Math.max(0,cost-CFG.openingCorium),keep,alternatives});
+      const cost=Math.min(a.cost,b.cost);
+      const rest=units.filter(u=>u!==a&&u!==b);
+      // Opening redraw replaces both cards with two from the other three.
+      let redrawReady=0,redrawPairs=0;
+      for(const [j,x] of rest.entries())for(const y of rest.slice(j+1)){
+        redrawPairs++;
+        if(Math.min(x.cost,y.cost)<=CFG.openingCorium)redrawReady++;
+      }
+      pairs.push({a,b,cost,gap:Math.max(0,cost-CFG.openingCorium),redrawReady,redrawPairs});
     }
     pairs.sort((a,b)=>a.cost-b.cost);
     const ready=pairs.filter(p=>!p.gap).length;
@@ -1697,7 +1702,7 @@ const FormationTactics=(()=>{
       !counts.보호?'보호 수단 부족 · 조기 철수':
       !counts.기동?'낮은 기동성 · 근처 광산 사수':
       !counts.제어?'제어 부재 · 퇴로 선점':
-      !ready&&pairs.length?'첫 동시 출격에 ◆'+pairs[0].gap+' 부족':
+      !ready&&pairs.length?'첫 출격에 ◆'+pairs[0].gap+' 부족':
       !guard?'수호 부재 · 집중 공격 주의':'분산 시 고립 주의';
     return {units,pairs,ready,ranged,swift,reach,links,counts,strength:units.length?strength:'',weakness:units.length?weakness:''};
   }
@@ -1902,9 +1907,9 @@ const Hangar=(()=>{
     function hand(ids){
       const {pairs,ready}=analyze(ids);
       if(ids.length!==DECK_SIZE)return `<p>${DECK_SIZE}명 편성 후 확인 가능</p>`;
-      return `<section><h3>첫 손패 동시 출격 <strong>${ready} / ${pairs.length}</strong><small>시작 ◆${CFG.openingCorium} · 교환 전</small></h3>
+      return `<section><h3>첫 손패 출격 가능 <strong>${ready} / ${pairs.length}</strong><small>시작 ◆${CFG.openingCorium} · 교환 전</small></h3>
         <div class="fgPairs">${pairs.map(({a,b,cost,gap},i)=>`<button data-pair="${i}" ${gap?'':'data-ready'}>
-          <span>${a.name} · ${b.name}</span><b>◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
+          <span>${a.name} · ${b.name}</span><b>최소 ◆${cost}</b><small>${gap?'−'+gap:'가능'}</small></button>`).join('')}</div></section>`;
     }
     function comparison(){
       const out=work[seat],to=candidate;
@@ -1935,7 +1940,7 @@ const Hangar=(()=>{
         ${diff(gained,true)}${diff(lost,false)}
         <div class="fgStats">${[['체력','hp'],['공격','atk'],['방어','defense'],['이동','mov'],['사거리','rng'],['비용','cost']].map(x=>stat(...x)).join('')}</div>
         <p>${a?actions(a)+' → ':''}<b>${actions(b)}</b></p>
-        ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 동시 출격　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
+        ${next.units.length===DECK_SIZE&&base.units.length===DECK_SIZE?`<p>첫 손패 출격 가능　${base.ready} → <b>${next.ready} / ${next.pairs.length}</b></p>`:''}
         ${seat===0?leadTip(to):''}`;
     }
     function swap(){
@@ -1990,7 +1995,7 @@ const Hangar=(()=>{
         }
       }
       if(focus)q(focus)?.focus({preventScroll:true});
-      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'조합 선택 · 무료 교환 확인':summary));notice='';
+      message(notice||(tab==='hand'&&ids.length===DECK_SIZE?'손패 선택 · 무료 교환 결과':summary));notice='';
     }
     async function locked(action){
       busy=true;modal.setAttribute('aria-busy','true');
@@ -2054,9 +2059,8 @@ const Hangar=(()=>{
       if('pair' in d){
         const p=analyze(preview()).pairs[+d.pair];
         for(const item of modal.querySelectorAll('[data-pair]'))item.setAttribute('aria-pressed',String(button===item));
-        if(!p.gap)return message('함께 출격 가능 · 남는 코리움 ◆'+(CFG.openingCorium-p.cost));
-        if(!p.alternatives.length)return message('◆'+p.gap+' 부족 · 무료 교환으로는 동시 출격 불가');
-        return message(p.keep.name+' 유지 · 무료 교환으로 두 명 출격 '+p.alternatives.length+'/'+(DECK_SIZE-2));
+        const now=p.gap?'◆'+p.gap+' 부족':'출격 가능';
+        return message(now+' · 두 장 교환 후 출격 가능 '+p.redrawReady+'/'+p.redrawPairs);
       }
       if('copy' in d){
         const code=q('[data-code]');
@@ -2683,8 +2687,13 @@ function settingsScreen(){
   bindSettings();
   globalThis.betaSessionRow?.();
   $('resetProgress').onclick=async()=>{
-    if(!window.confirm('현재 지휘관의 스테이지 진행도, 모집한 엘리트, 편성, 크레딧과 환경설정을 초기화할까요? 초기화하면 되돌릴 수 없습니다'))return;
-    if(!await resetCurrentProfile()){rejectAction('저장에 실패해 초기화할 수 없습니다');return}
+    const again=TrainingLedger.graduated(profileData.rewardBook.training);
+    const question=again?'세력 선택부터 다시 시작할까요?':'게임을 초기화할까요?';
+    if(!window.confirm(question+'\n계정과 훈련 기록은 유지돼요\n대원·재화·작전·설정은 복구할 수 없어요'))return;
+    const reset=globalThis.betaResetProgress||resetCurrentProfile;
+    const button=$('resetProgress'),label=button.textContent;
+    button.textContent='저장 중…';button.disabled=true;
+    if(!await reset()){button.textContent=label;button.disabled=false;rejectAction('초기화 실패 · 동기화를 확인하세요');return}
     SkillBook.resetRead();FieldMusic.setEnabled(true,true);window.location.reload();
   };
   $('toggleSound').onclick=toggleAudio;

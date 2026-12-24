@@ -50,7 +50,7 @@ const SkillCatalog=(()=>{
   const targetNames={enemy:'적 유닛',ally:'아군 유닛',self:'자신',tile:'지정 칸',area:'지정 구역'};
   const conditions={snare:'정박 칸 밖의 빈칸에 설치합니다. 적에게는 발동 전까지 보이지 않습니다',
     backstep:'정박 칸과 장애물, 유닛을 지나갈 수 없습니다. 속박 또는 제압 중에는 사용할 수 없습니다',flash:'폭발 전에 범위를 벗어나면 실명하지 않습니다',fuse:'다른 폭탄이 붙어 있으면 지정할 수 없습니다. 대상이 쓰러지거나 철수하면 그 자리에 폭탄이 남습니다',rescue:'2~3칸 떨어진 다른 아군 엘리트를 당깁니다. 도착할 칸에 유닛이나 장애물이 있으면 사용할 수 없습니다',
-    heist:'속박이나 제압 중에는 이탈할 수 없습니다. 뒤로 물러날 한 칸이 비어 있어야 하며 정박 칸으로 물러날 수 없습니다',evade:'속박 중에는 사용할 수 없습니다 장애물과 유닛을 통과할 수 없으며 노린 칸을 벗어나도 공격 범위와 시야 안에 남으면 스침 피해를 받습니다',dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
+    heist:'속박이나 제압 중에는 이탈할 수 없습니다. 뒤로 물러날 한 칸이 비어 있어야 하며 정박 칸으로 물러날 수 없습니다',evade:'안전한 칸이 없으면 이동 가능한 빈칸 중 무작위로 한 칸 이동합니다. 이때도 재사용 대기가 시작됩니다. 빈칸이 없거나 속박·제압 중이면 발동하지 않습니다',dash:'직선 경로와 도착 칸이 모두 비어 있어야 합니다',wall:'베이스 밖의 빈칸에 설치합니다',trap:'기존 지뢰가 없는 빈칸에 설치합니다',
     push:'대상 뒤쪽 칸이 비어 있어야 합니다',pull:'대상을 끌어올 칸이 비어 있어야 합니다',evac:'베이스 밖의 아군 엘리트와 빈 후송 지점이 필요합니다',
     swap:'다른 아군 엘리트를 선택합니다',shield:'자신에게 즉시 적용됩니다',boost:'자신에게 즉시 적용됩니다',overdrive:'최대 체력의 12%보다 많은 체력이 필요합니다'};
   function visible(s,seasons){return s.enabled!==false&&s.active!==false&&s.released!==false&&s.public!==false&&!s.hidden&&(!s.season||seasons.has(s.season))}
@@ -143,13 +143,14 @@ const SkillCatalog=(()=>{
   function facts(s){
     if(s.kind==='ultimate')return [['발동','출격한 캡틴 · '+CaptainOrders.unlock+'라운드부터'],['횟수','전투당 1회 · 비용 없음'],['사용','커맨드 예약 또는 액션 중 직접 사용']];
     if(s.kind==='passive')return [];
-    const list=[['대상',s.effect==='fuse'?'적 엘리트':targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
+    const list=s.id==='C09'?[['대상','자동'],['이동','1칸']]:[['대상',s.effect==='fuse'?'적 엘리트':targetNames[s.target]||s.target],['시전 사거리',s.target==='self'?'자신':s.range+'칸']];
     if(s.radius)list.push([s.effect==='backstep'?'출발 칸 반경':'효과 반경',s.radius+'칸']);
     const powerLabel={fuse:'2명 이상일 때 피해',heist:'엘리트 사격',strip:'타격 및 탈취 상한',bloom:'회복',sap:'한 기당 회복',rescue:'구조 보호막',oath:'기본 보호막 흡수',heal:'기본 회복',grove:'매초 회복',shield:'보호막 흡수',boost:'공격력 증가',overdrive:'공격력 증가',cover:'받는 피해 감소',mark:'받는 피해 증가'};
     if(s.power)list.push([powerLabel[s.effect]||'방어 적용 전 피해',['boost','overdrive','cover','mark'].includes(s.effect)?Number((s.power*100).toFixed(2))+'%':'공격력 × '+s.power]);
     if(s.effect==='flash')list.push(['실명','2초']);
-    if(s.duration)list.push([['flash','fuse','orbital','bomb','bell'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
-    if(s.castTime)list.push(['예약 시전',s.castTime+'초']);
+    if(s.id==='FM01')list.push(['지속','밟을 때까지']);
+    else if(s.duration)list.push([['flash','fuse','orbital','bomb','bell'].includes(s.effect)?'발동 지연':'지속',s.duration+(s.durationUnit==='turn'?'턴':'초')]);
+    if(s.castTime&&!FieldAbilities.isAutomatic(s.id))list.push(['예약 시전',s.castTime+'초']);
     if(s.cooldownRounds)list.push(['재사용',s.cooldownRounds+'라운드']);
     return list;
   }

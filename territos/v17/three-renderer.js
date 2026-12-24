@@ -596,7 +596,7 @@ globalThis.CoriumThree=(()=>{
     try{
       T=await import(new URL('three.module.min.js',root).href);
       loadStep(2,'전투 효과와 유닛 목록 불러오는 중');
-      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('strike-art.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('skill-objects.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('battle-life.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('field-weather.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('field-light.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href)]);
+      const [{loadEliteArt},unitPlan,skillArt,strikeArt,objects,life,weather,lightModule]=await Promise.all([import(new URL('elite-glb-loader-v1.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),fetchOk('unit-art-v1313.json').then(r=>r.json()),import(new URL('skill-art.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('strike-art.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('skill-objects.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('battle-life.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('field-weather.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('field-light.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href)]);
       movement=life;climate=weather;lighting=lightModule;
       ({crewTraffic,crewAwareness,createSkillObjects,flight,makeSquire,poseSquire,returnPath}=objects);({createTrails,drawStrike}=strikeArt);drawSkill=skillArt.drawSkill;drawPassive=skillArt.drawPassive;
       unitArt=await loadEliteArt(T,unitPlan,root);
@@ -604,7 +604,7 @@ globalThis.CoriumThree=(()=>{
       const firstModels=Promise.all(firstActors.filter(id=>unitArt.hasModel(id)).map(id=>unitArt.whenReady(id)));
       if(!preview){
         const carriers=(async()=>{
-        try{const mod=await import(new URL('union-carrier.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
+        try{const mod=await import(new URL('union-carrier.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href);return {flight:mod.unionFlight,...await mod.loadCarriers(T,root,teams)};}
         catch(err){console.warn('[CORIUM CARRIER]',err);return {ships:new Map(),state:'fallback'}}
         })();
 
@@ -618,7 +618,7 @@ globalThis.CoriumThree=(()=>{
           fetchOk('coastal-exterior-v1303.json').then(r=>r.json()),
           new T.TextureLoader().loadAsync(new URL('coastal-pixel-water-v1306.png',root).href),
           fetchOk('coastal-pixel-v1306.json').then(r=>r.json()),
-          import(new URL('region-art.mjs?v=grove-7&rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('region-scenery.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href),import(new URL('coast-relief.js?rev=fdca70500398006ee6bda2e313dc6f76a8604409',root).href)]);
+          import(new URL('region-art.mjs?v=grove-7&rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('region-scenery.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href),import(new URL('coast-relief.js?rev=797bd3c6db137013b4e4f15e0817526c4170adc3',root).href)]);
         const [fleet,models]=await Promise.all([carriers,firstModels]);
         if(models.some(model=>!model))throw Error('Convoy model unavailable');
         externalCarriers=fleet.ships;carrierLoadState=fleet.state;
@@ -1678,15 +1678,6 @@ function keelLoss(faction,t){
   if(exit)row.body.scale.setScalar(1-clamp((time-exit.at)/(exit.name==='death'?.75:.55)));
 }
   function royalSignals(i,current,point){
-  const seen=new Set();
-  for(const m of current.royalMarks||[]){
-    const key=m.x+','+m.y+','+m.side;
-    if(m.round!==current.round||seen.has(key))continue;
-    seen.add(key);
-    const color=m.side?0xff8961:0xffda81;
-    pulse(i,point(m.x,m.y,.08),color,.235,.65);
-    for(const d of [-1,1])beam(i,point(m.x+d*.12,m.y+.066,.09),point(m.x,m.y-.075,.09),color,.025,.86);
-  }
   for(const u of current.captains||[]){
     if(!u.live||u.inheritedAt!==current.round||!u.inheritedSpeed)continue;
     pulse(i,point(u.x,u.y,.094),0xffd27a,.31,.64);

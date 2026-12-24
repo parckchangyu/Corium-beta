@@ -111,7 +111,7 @@ const FieldAbilities = (() => {
     }
     if(['evade','dash','swap','breakthrough'].includes(s.effect)&&RolePassives.suppressed(u))return {name:'PHASE LOCKED'};
     if(s.effect==='heist'&&(RolePassives.suppressed(u)||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
-    if(s.effect==='evade'&&(planning||state.phase!=='action'||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
+    if(isAutomatic(s.id)&&(planning||state.phase!=='action'||s.effect==='evade'&&SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     const origin=planning?plannedOrigin(u,'skill/'+s.id):u;
     if(s.effect==='backstep'&&(RolePassives.suppressed(u)||SeasonActives.current(u,'bind')))return {name:'PHASE LOCKED'};
     if((s.effect==='snare'||s.effect==='backstep')&&(inOrderBerth(u,origin)||inOrderBerth({side:1-u.side},origin)))return {name:'BASE LOCKED'};
@@ -153,9 +153,10 @@ const FieldAbilities = (() => {
     return dropped;
   }
   function request(side,u,target,id){
+    if(isAutomatic(id))return playerSkill(side,u,null,id);
     if(!valid(side,u,target,id))return false;
     const s=skillFor(u,id);
-    if(s.effect==='evade')return playerSkill(side,u,target,s.id);
+
     if(s.effect)SeasonActives.feedback(u,target,s,'cast');
     state.castQueue.push({side,unit:u,target,id:s.id,round:state.round,at:state.elapsed+(s.castTime||0)});u.mode=null;u.targetSkillId=null;return true;
   }
@@ -174,8 +175,67 @@ const FieldAbilities = (() => {
     state.cooldowns[key(unit)+'/'+s.id]={round:state.round+s.cooldownRounds,start:phaseClock()};
     emit('skill',unit,{target});
   }
+function isAutomatic(id){return id==='C09'||id==='C01'||id==='FA03'||id==='FB04'||id==='SA01'}
+function evadeTarget(u){
+  if(!u?.live||state.phase!=='action')return null;
+  const cells=SeasonActives.evasionCells(u).filter(p=>valid(u.side,u,p,'C09'));
+  if(!cells.length)return null;
+  // Troopers attack other troopers only. Their bodies still occupy cells.
+  const foes=state.captains.filter(v=>v.live&&v.side!==u.side&&!inHomeBerth(v))
+    .map(v=>({v,range:stat(v,'rng')}));
+  let best=null,margin=-Infinity,risk=Infinity;
+  for(const p of cells){
+    let gap=8,exposed=false;
+    for(const {v,range} of foes){
+      // Ignore the departing unit as a screen, including on sniper rays.
+      if(basicAttackInRange(v,p,range)&&basicAttackSight(v,p,false,null,v,u)){
+        exposed=true;break;
+      }
+      gap=Math.min(gap,attackDistance(v,p)-range);
+    }
+    if(exposed)continue;
+    const danger=SeasonActives.evadeDanger(u,p,[]);
+    if(danger<risk||danger===risk&&gap>margin){best=p;risk=danger;margin=gap}
+  }
+  // The caller elected to spend the skill. If every exit is exposed,
+  // sample the full legal set exactly once using the match's own RNG.
+  return best||cells[Math.floor(Math.random()*cells.length)];
+}
+function drainValue(u,v,raw,hp){
+  const strength=k=>SeasonActives.current(v,k)?.strength||0;
+  const armor=v.id?defenseOnHit(v):Math.min(.6,state.upgrades[v.side][0]*.02);
+  const power=raw*(1-armor)*(v.id?1:state.economy.trooperCombat.eliteDamageTakenPercent/100);
+  let loss=impact(u,v,power,null,true);
+  if(v.id&&berthProtection(v))loss*=.5;
+  loss*=1+strength('mark');
+  loss*=1-strength('cover');
+  return recoveryAmount(u,Math.max(0,Math.min(hp,loss-strength('shield')))*.5);
+}
+function quickTarget(u,id){
+  if(!u?.live||state.phase!=='action'||!isAutomatic(id))return null;
+  if(id==='C09')return evadeTarget(u);
+  const skill=skillFor(u,id);
+  if(!skill||!['READY','TARGETING'].includes(status(u,id).name))return null;
+  const power=stat(u,'atk')*skill.power;
+  let pick=null,top=-1,least=Infinity;
+  for(const v of [...state.captains,...state.troops]){
+    if(!valid(u.side,u,v,id))continue;
+    const hp=v.id?v.curhp:v.hp;
+    const rank=id==='FB04'?Math.min(power,SeasonActives.current(v,'shield')?.strength||0):
+      id==='SA01'?drainValue(u,v,power,hp):id==='C01'?Number(!!v.id):
+      Number(!!(SeasonActives.current(v,'bind')||SeasonActives.current(v,'mark')));
+    const health=id==='FA03'?hp/Math.max(1,v.id?v.hp:v.maxhp):hp;
+    if(rank>top||rank===top&&health<least){pick=v;top=rank;least=health}
+  }
+  return pick;
+}
   function playerSkill(side,u,target,id){
-    if(state?.matchMode==='friend')return !side&&valid(side,u,target,id,state.phase==='command')&&FriendField.skill(u,target,id);
+    if(state?.matchMode==='friend')return !side&&(FieldAbilities.isAutomatic(id)||valid(side,u,target,id,state.phase==='command'))&&FriendField.skill(u,target,id);
+    if(isAutomatic(id)){
+      if(side!==u?.side||state.phase!=='action')return false;
+      target=quickTarget(u,id);
+      if(!target)return false;
+    }
     if(state.phase==='command')return orderSkill(side,u,target,id);
     if(state.phase!=='action'||!valid(side,u,target,id))return false;
     const s=skillFor(u,id),hits=[];
@@ -203,7 +263,7 @@ const FieldAbilities = (() => {
     }
   }
   function definitions(kind){return Array.from(kind==='active'?skills.values():passives.values(),s=>({...s}))}
-  return {definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,defenseOnHit,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,canAim,retarget,orderSkill,playerSkill,request,flush};
+  return {isAutomatic,evadeTarget,quickTarget,definitions,hasPassive:id=>passives.has(id),list,settings,recoveryAmount,stat,defenseOnHit,emit,metric,cue,key,registerPassive,registerSkill,activeList,skillFor,impact,status,valid,canAim,retarget,orderSkill,playerSkill,request,flush};
 })();
 
 // Personal traits alter settled attacks or issue one clamped recovery at an action boundary.
