@@ -1,0 +1,10 @@
+[
+  {"id":"FU06","faction":"union","name":"연대 방벽","automatic":true,"recipients":["U21","U22"],"description":"체력 비율이 가장 낮은 부상 아군과 자신에게 4초간 보호막을 줍니다."},
+  {"id":"FU07","faction":"union","name":"관통 사격","automatic":false,"recipients":["U23","U24"],"description":"적을 쏩니다. 가로·세로·대각선으로 바로 뒤의 적도 위력의 60%를 받습니다."},
+  {"id":"FB06","faction":"black_comet","name":"끝장 추격","automatic":true,"recipients":["B21","B22"],"description":"체력 비율이 가장 낮은 적을 칩니다. 체력이 절반 이하면 위력이 1.5배가 됩니다."},
+  {"id":"FB07","faction":"black_comet","name":"교란탄","automatic":false,"recipients":["B23","B24"],"description":"적과 주변 1칸의 적에게 피해를 주고 공격력 강화를 해제합니다."},
+  {"id":"FA06","faction":"astra","name":"새싹 보호","automatic":true,"recipients":["A21","A22"],"description":"자신을 포함해 체력 비율이 가장 낮은 부상 아군을 회복합니다. 초과분은 4초간 보호막이 됩니다."},
+  {"id":"FA07","faction":"astra","name":"가시 매듭","automatic":false,"recipients":["A23","A24"],"description":"적과 인접한 적 한 기를 2초간 속박합니다. 인접한 적이 여럿이면 체력이 가장 낮은 적을 묶습니다."},
+  {"id":"FM06","faction":"monarch","name":"왕실 철벽","automatic":true,"recipients":["M21","M22"],"description":"인접한 아군 표식 칸 수에 따라 4초간 보호막을 얻습니다. 최대 2칸까지 세며 표식은 남습니다."},
+  {"id":"FM07","faction":"monarch","name":"왕의 길","automatic":false,"recipients":["M23","M24"],"description":"가로 또는 세로로 이어진 빈칸 두 곳에 즉시 표식을 남깁니다. 다른 아군 기사가 밟으면 계승합니다."}
+]

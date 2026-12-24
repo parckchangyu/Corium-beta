@@ -1,0 +1,125 @@
+{
+  "calibration": {
+    "games": 240,
+    "meanRound": 27.8875,
+    "teams": {
+      "union": {
+        "games": 120,
+        "wins": 69
+      },
+      "black_comet": {
+        "games": 120,
+        "wins": 60
+      },
+      "astra": {
+        "games": 120,
+        "wins": 57
+      },
+      "monarch": {
+        "games": 120,
+        "wins": 54
+      }
+    },
+    "casts": {
+      "FU06": 789,
+      "FU07": 591,
+      "FB06": 851,
+      "FB07": 514,
+      "FA06": 1327,
+      "FA07": 864,
+      "FM06": 1563,
+      "FM07": 439
+    },
+    "deployed": 20,
+    "baseSeed": 1631000,
+    "mixed": false
+  },
+  "validation": {
+    "baseSeed": 2631000,
+    "mixed": false,
+    "games": 240,
+    "meanRound": 26.25,
+    "teams": {
+      "union": {
+        "games": 120,
+        "wins": 59
+      },
+      "black_comet": {
+        "games": 120,
+        "wins": 63
+      },
+      "astra": {
+        "games": 120,
+        "wins": 59
+      },
+      "monarch": {
+        "games": 120,
+        "wins": 59
+      }
+    },
+    "casts": {
+      "FU06": 735,
+      "FU07": 570,
+      "FB06": 852,
+      "FB07": 561,
+      "FA06": 1285,
+      "FA07": 777,
+      "FM06": 1405,
+      "FM07": 437
+    },
+    "deployed": 20
+  },
+  "cross": {
+    "baseSeed": 2631000,
+    "mixed": true,
+    "games": 240,
+    "meanRound": 26.404166666666665,
+    "teams": {
+      "union": {
+        "games": 120,
+        "wins": 65
+      },
+      "black_comet": {
+        "games": 120,
+        "wins": 52
+      },
+      "astra": {
+        "games": 120,
+        "wins": 59
+      },
+      "monarch": {
+        "games": 120,
+        "wins": 64
+      }
+    },
+    "casts": {
+      "FU06": 373,
+      "FU07": 251,
+      "FB06": 329,
+      "FB07": 232,
+      "FA06": 622,
+      "FA07": 465,
+      "FM06": 799,
+      "FM07": 211
+    },
+    "deployed": 100,
+    "candidates": {
+      "union": {
+        "games": 60,
+        "wins": 35
+      },
+      "black_comet": {
+        "games": 60,
+        "wins": 32
+      },
+      "astra": {
+        "games": 60,
+        "wins": 28
+      },
+      "monarch": {
+        "games": 60,
+        "wins": 32
+      }
+    }
+  }
+}

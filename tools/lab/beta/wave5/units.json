@@ -1,0 +1,478 @@
+[
+  {
+    "id": "U21",
+    "faction": "union",
+    "name": "남해원",
+    "role": "수호",
+    "range": 1,
+    "move": 3,
+    "hp": 418,
+    "attack": 96,
+    "defense": 0.32,
+    "speed": 156,
+    "cost": 200,
+    "skills": [
+      "C09",
+      "C04",
+      "FU06"
+    ],
+    "look": "잿빛 머리를 목덜미에 둥글게 말아 올렸다. 왼팔에는 위가 깊게 파인 백색 선체 방패, 오른손에는 짧은 충격봉을 든다. 방패 아래 노란 수위선 세 줄이 남아 있다.",
+    "story": "침수된 부두에서 해원은 방패를 눕혀 마지막 인부까지 실어 날랐다. 그날 물이 차오른 높이를 칠해 둔 세 줄은 지금도 분대가 도하할 때 쓰는 눈금이다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Union expedition veteran. Bare head, fully visible face and hairline, no helmet or hat. Standard naval blue and cobalt armor with porcelain inserts, cyan twin chevrons and hanging metal dog tags. A broad Korean woman of 49 with a square chin, ash-grey hair rolled into a visible low side bun and a level gaze. A thick porcelain-white lifeboat bow shield strapped to her left forearm has a deep U-shaped notch at the top and three ochre waterline stripes at the foot. One short impact baton in her right fist. Heavy wide boots and a squat navy collar. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "brace"
+    ]
+  },
+  {
+    "id": "U22",
+    "faction": "union",
+    "name": "다리오 메사",
+    "role": "돌격",
+    "range": 1,
+    "move": 4,
+    "hp": 258,
+    "attack": 121,
+    "defense": 0.15,
+    "speed": 222,
+    "cost": 190,
+    "skills": [
+      "C09",
+      "C03",
+      "FU06"
+    ],
+    "look": "볕에 그을린 얼굴에 검은 곱슬머리를 한쪽으로 모았다. 코발트 갑주 위로 주황색 등반 하네스를 두르고 한 손에 넓적한 구조 도끼를 세운다.",
+    "story": "절벽 기지의 승강기가 멎자 다리오는 도끼로 바위에 발판을 팠다. 후임들은 등반 훈련을 마칠 때마다 그의 하네스에 새 매듭을 하나씩 남긴다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Union expedition veteran. Bare head, fully visible face and hairline, no helmet or hat. Standard naval blue and cobalt armor with porcelain inserts, cyan twin chevrons and hanging metal dog tags. A wiry Peruvian man of 28, sun-browned skin, wind-swept black curls gathered over one temple and a chipped front tooth. A burnt-orange climbing harness frames slim cobalt flank plates. One broad wedge-headed rescue axe held upright in his right hand, blade turned outward. Left wrist has a small belay cleat and hip carries a tightly tied rope hank. Deep tread climbing boots. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "charge"
+    ]
+  },
+  {
+    "id": "U23",
+    "faction": "union",
+    "name": "파티마 칸",
+    "role": "저격",
+    "range": 3,
+    "move": 2,
+    "hp": 226,
+    "attack": 169,
+    "defense": 0.1,
+    "speed": 164,
+    "cost": 220,
+    "skills": [
+      "C09",
+      "C08",
+      "FU07"
+    ],
+    "look": "검은 머리를 관자놀이부터 촘촘하게 땋고 오른쪽 눈썹에 은빛 흉터를 남겼다. 겨자색 사각 조준경과 흰색 평행 총열이 긴 전자소총 위로 솟는다.",
+    "story": "항로 측량사였던 파티마는 등대 불빛이 꺼진 밤에도 암초 사이로 수송선을 이끌었다. 사격을 마칠 때마다 렌즈를 돌려 가장 뒤처진 배부터 찾는다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Union expedition veteran. Bare head, fully visible face and hairline, no helmet or hat. Standard naval blue and cobalt armor with porcelain inserts, cyan twin chevrons and hanging metal dog tags. A tall lean Pakistani woman of 36 with deep brown skin, a silver scar through one brow and close black temple braids tucked into a compact knot. Hold a single long rail rifle vertically at the right flank, butt just off the ground, twin parallel ivory barrel rails and a chunky mustard-yellow rectangular scope above her shoulder. Angular navy thigh guards and a single pale forearm rest on her free arm. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "drill"
+    ]
+  },
+  {
+    "id": "U24",
+    "faction": "union",
+    "name": "토마시 크랄",
+    "role": "제어",
+    "range": 2,
+    "move": 3,
+    "hp": 247,
+    "attack": 95,
+    "defense": 0.14,
+    "speed": 194,
+    "cost": 180,
+    "skills": [
+      "C09",
+      "C05",
+      "FU07"
+    ],
+    "look": "붉은 구레나룻과 훤한 이마 아래 외눈 확대경을 달았다. Y자로 벌어진 접이식 관통 작살총과 허리의 납작한 주황색 탄창이 눈에 띈다.",
+    "story": "토마시는 정비창에서 활주로로 굴러드는 화물통을 그물로 잡았다. 동료들은 그가 놓친 단 하나의 통에서 꺼낸 찌그러진 잔으로 진급을 축하했다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Union expedition veteran. Bare head, fully visible face and hairline, no helmet or hat. Standard naval blue and cobalt armor with porcelain inserts, cyan twin chevrons and hanging metal dog tags. A stocky Czech man of 43 with a receding copper hairline, triangular red sideburns and a small clear monocular clipped beside his left eye. One compact piercing cable-bolt launcher clipped to his right forearm, arms of its bold Y-shaped fork held vertically and a barbed dart resting between the fork tips. A flat orange trapezoid magazine clips across one hip. Ivory shin caps and a high navy work apron split above the knees. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "screen"
+    ]
+  },
+  {
+    "id": "U25",
+    "faction": "union",
+    "name": "미나 오티에노",
+    "role": "지원",
+    "range": 2,
+    "move": 3,
+    "hp": 315,
+    "attack": 93,
+    "defense": 0.17,
+    "speed": 183,
+    "cost": 170,
+    "skills": [
+      "C09",
+      "C07"
+    ],
+    "look": "짧은 땋은 머리를 세 줄로 돌려 묶었다. 흰색 어깨끈에 민트색 압력통을 가로로 달고 오른손에는 피스톨형 수복기를 든다.",
+    "story": "미나는 함선의 식수관을 보수하다가 손바닥만 한 균열도 막아 내는 수복제를 만들었다. 첫 시험에 쓴 찻주전자는 아직도 의무실에서 매일 물을 끓인다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Union expedition veteran. Bare head, fully visible face and hairline, no helmet or hat. Standard naval blue and cobalt armor with porcelain inserts, cyan twin chevrons and hanging metal dog tags. A compact Kenyan woman of 32 with a round face, dark skin, three sculpted rows of short twisted braids and bright attentive eyes. A small ivory repair pistol in her right hand has a wide ceramic nozzle and a translucent mint reservoir. A horizontal mint pressure cylinder anchored to a white shoulder frame sits below the neck, projecting at the left side. Cobalt field trousers and squared knee pads. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "linked"
+    ]
+  },
+  {
+    "id": "B21",
+    "faction": "black_comet",
+    "name": "빗장",
+    "role": "수호",
+    "range": 1,
+    "move": 2,
+    "hp": 358,
+    "attack": 107,
+    "defense": 0.26,
+    "speed": 177,
+    "cost": 190,
+    "skills": [
+      "C09",
+      "C04",
+      "FB06"
+    ],
+    "look": "이마에 누런 두건을 묶은 넓은 턱의 갑판장. 낡은 수문 손잡이가 달린 철제 방패를 왼팔 의수에 고정하고 오른손에 반 토막 난 쇠망치를 쥔다.",
+    "story": "약탈선이 두 동강 났을 때 빗장은 수문을 뜯어 선원들이 건널 다리를 놓았다. 손잡이를 세 번 두드리면 아직도 옛 선원들이 갑판으로 뛰어온다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Black Comet shipwreck pirate. Asymmetric exposed cyborg joints, oxidized brass, salt-frayed red sailcloth, a worn red comet patch, a brass hoop earring and a tarnished skull coin. A massive broad-jawed deck boss of 54 with a yellow kerchief, a dark braided chin tuft and one flattened ear. A rust-red floodgate shield with clipped corners bolts directly to a bare steel left-arm prosthesis. One oversized brass handwheel projects from its face. The right fist holds a short broken ship hammer. Heavy uneven iron boots, salt-white sash over a brick-red vest. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "shell"
+    ]
+  },
+  {
+    "id": "B22",
+    "faction": "black_comet",
+    "name": "풀무",
+    "role": "화력",
+    "range": 2,
+    "move": 2,
+    "hp": 228,
+    "attack": 160,
+    "defense": 0.1,
+    "speed": 164,
+    "cost": 205,
+    "skills": [
+      "C09",
+      "C08",
+      "FB06"
+    ],
+    "look": "검댕 묻은 짧은 백발과 한쪽만 남은 눈썹이 특징이다. 허리의 붉은 주름 풀무를 놋쇠 산탄포에 붙이고, 무릎 아래엔 넓은 철제 의족을 달았다.",
+    "story": "풀무는 폐선의 녹슨 나팔로 아침마다 교대 신호를 불었다. 나팔을 포구에 붙인 뒤로는 갑판에서 늦잠을 자는 녀석이 없다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Black Comet shipwreck pirate. Asymmetric exposed cyborg joints, oxidized brass, salt-frayed red sailcloth, a worn red comet patch, a brass hoop earring and a tarnished skull coin. A thickset pirate woman of 47 with soot-stained white stubble on her scalp, one singed eyebrow and a mischievous squint. A broad brass blunderbuss with a salvaged trumpet bell rests on a red pleated bellows at her right hip, anchored by a thick waist yoke and securely gripped. A broad riveted iron prosthetic replaces her left shin. Blackened leather bib over scarlet canvas. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "mine"
+    ]
+  },
+  {
+    "id": "B23",
+    "faction": "black_comet",
+    "name": "송곳",
+    "role": "저격",
+    "range": 3,
+    "move": 2,
+    "hp": 191,
+    "attack": 188,
+    "defense": 0.07,
+    "speed": 168,
+    "cost": 215,
+    "skills": [
+      "C09",
+      "C08",
+      "FB07"
+    ],
+    "look": "긴 은색 머리채를 턱 밑으로 묶고 오른눈에 놋쇠 망원 의안을 끼웠다. 상아색 작살촉을 장착한 장총을 세우면 반대쪽 어깨의 붉은 부표와 짝을 이룬다.",
+    "story": "송곳은 표류선에서 던진 빈 병을 작살로 건져 안에 든 구조 요청을 읽었다. 그 후로 바다에 떠다니는 병은 아무리 작아도 그냥 지나치지 않는다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Black Comet shipwreck pirate. Asymmetric exposed cyborg joints, oxidized brass, salt-frayed red sailcloth, a worn red comet patch, a brass hoop earring and a tarnished skull coin. A narrow older pirate of 61 with long silver side braids tied beneath the chin, deeply creased tan cheeks and a protruding brass telescope in place of the right eye. The right hand steadies one upright harpoon rifle with a thick ivory barbed tip and a squat reel close to its stock. A single scarlet cork buoy buckled to the opposite shoulder. A hollow mechanical shin with a visible piston. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "drill"
+    ]
+  },
+  {
+    "id": "B24",
+    "faction": "black_comet",
+    "name": "딸깍이",
+    "role": "제어",
+    "range": 2,
+    "move": 3,
+    "hp": 231,
+    "attack": 100,
+    "defense": 0.11,
+    "speed": 207,
+    "cost": 180,
+    "skills": [
+      "C09",
+      "C05",
+      "FB07"
+    ],
+    "look": "짙은 남색 곱슬머리를 이마 높이에서 납작하게 잘랐다. 왼팔의 태엽 의수에 큼직한 집게탄 발사기를 달고 허리에 은빛 톱니바퀴 세 개를 꿰었다.",
+    "story": "딸깍이는 금고 속 톱니 소리만 듣고 잠금쇠를 풀어 냈다. 전리품을 나눌 때면 유독 자기 몫의 상자에서만 한 번 더 딸깍 소리가 난다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Black Comet shipwreck pirate. Asymmetric exposed cyborg joints, oxidized brass, salt-frayed red sailcloth, a worn red comet patch, a brass hoop earring and a tarnished skull coin. A sharp-faced woman of 30 with a high flat crop of inky blue curls and wide inquisitive eyes. A broad open spring jaw at the muzzle of her left forearm clamp launcher, firmly mounted on an exposed clockwork prosthesis. Three dull silver cog discs threaded tightly onto a red waist strap. A mustard canvas half-coat on the natural arm, striped knee patches, mismatched sea boots. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "cargo"
+    ]
+  },
+  {
+    "id": "B25",
+    "faction": "black_comet",
+    "name": "쪽가위",
+    "role": "지원",
+    "range": 1,
+    "move": 4,
+    "hp": 268,
+    "attack": 92,
+    "defense": 0.15,
+    "speed": 190,
+    "cost": 155,
+    "skills": [
+      "C09",
+      "C03"
+    ],
+    "look": "붉은 천으로 감싼 두 갈래 흰 상투와 이가 빠진 웃음이 특징이다. 오른손 의수 끝에 짧은 재단 가위를 달고 등에는 줄무늬 돛천을 돌돌 말아 멨다.",
+    "story": "쪽가위는 사흘 밤을 새워 찢어진 돛에 조각천을 이어 붙였다. 그 배에서 살아 돌아온 선원들은 낡은 옷을 버리기 전에 가장 멀쩡한 한 조각을 잘라 맡긴다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. A Black Comet shipwreck pirate. Asymmetric exposed cyborg joints, oxidized brass, salt-frayed red sailcloth, a worn red comet patch, a brass hoop earring and a tarnished skull coin. A short, lively sailmaker of 58, weathered brown skin, a gap-toothed smile and two round white hair knots bound with red tape. One stout pair of bronze tailoring shears forms the end of a jointed mechanical right wrist. A tightly rolled strip of faded striped sailcloth is buckled vertically along the far side of her back. A red patchwork coat, spool belt and squat buckle boots. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "workshop"
+    ]
+  },
+  {
+    "id": "A21",
+    "faction": "astra",
+    "name": "카델룬",
+    "role": "수호",
+    "range": 1,
+    "move": 2,
+    "hp": 555,
+    "attack": 109,
+    "defense": 0.31,
+    "speed": 148,
+    "cost": 245,
+    "skills": [
+      "C09",
+      "C04",
+      "FA06"
+    ],
+    "look": "낮게 굽은 한 쌍의 뿔에서 잔가지가 위로 돋아 작은 잎을 받친다. 짙은 초록 누비옷 위로 뿌리 세 가닥을 엮은 버팀방패를 메고 짧은 옹이곤봉을 든다.",
+    "story": "카델룬은 산불을 피해 떠나는 이들의 묘목을 방패 안쪽 홈에 심었다. 마지막 가족이 고개를 넘을 무렵 손잡이 곁에서 첫 잎이 벌어졌다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An Astra forest alien with a visible expressive humanoid face, pointed ears, warm living skin and paired branching stag antlers from the forehead. Leaf textiles, ivory bark armor, jade sap inlays, bronze leaf badge. A heavy, calm forest guardian of 56 with tawny skin, long side whiskers and one moss-green braid tucked into his collar. Paired low stag antlers curve like cupped hands, each branching upward into three tines that cradle a tiny leaf. A tall buttress shield of three braided roots strapped to his left arm, one sprout at the handgrip, and a compact knotwood club in the right hand. Deep pine quilting. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "mine"
+    ]
+  },
+  {
+    "id": "A22",
+    "faction": "astra",
+    "name": "오비에라",
+    "role": "돌격",
+    "range": 1,
+    "move": 4,
+    "hp": 278,
+    "attack": 133,
+    "defense": 0.14,
+    "speed": 225,
+    "cost": 200,
+    "skills": [
+      "C09",
+      "C03",
+      "FA06"
+    ],
+    "look": "목덜미를 드러낸 구리색 곱슬머리와 바깥으로 벌어진 갈고리 모양 뿔. 한쪽 어깨를 덮는 청록 잎 망토 아래로 손잡이 안쪽이 뚫린 커다란 전투 낫을 세운다.",
+    "story": "오비에라는 광맥 둘레에서 자라는 덩굴을 잘라 마을로 물길을 냈다. 봄마다 수로의 첫 갈림길에 묶이는 새 잎은 그가 무사히 돌아왔다는 신호다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An Astra forest alien with a visible expressive humanoid face, pointed ears, warm living skin and paired branching stag antlers from the forehead. Leaf textiles, ivory bark armor, jade sap inlays, bronze leaf badge. A lean young adult woman of 27 with russet skin, cropped copper curls and a lively upturned nose. Two swept-out branching stag antlers end in short inward hooks. A single broad sickle blade shaped like a folded iris leaf rises outside her right shoulder, its thick carved grip pierced with one large oval. A deep teal one-shoulder leaf mantle, ochre split trousers, close-fitting calf armor. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "finish"
+    ]
+  },
+  {
+    "id": "A23",
+    "faction": "astra",
+    "name": "브린소아",
+    "role": "저격",
+    "range": 3,
+    "move": 1,
+    "hp": 296,
+    "attack": 194,
+    "defense": 0.1,
+    "speed": 158,
+    "cost": 260,
+    "skills": [
+      "C09",
+      "C08",
+      "FA07"
+    ],
+    "look": "청회색 머리를 높이 땋고 양쪽 뿔은 높이가 다른 계단처럼 갈라진다. 접은 날개처럼 좁은 삼각형을 이루는 대형 가시 쇠뇌를 상아빛 손목 받침에 고정한다.",
+    "story": "브린소아는 절벽 건너편의 새끼 사슴에게 줄다리를 놓으려고 화살에 덩굴을 매달았다. 해마다 같은 철이면 그 다리를 건너오는 사슴이 한 마리씩 늘었다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An Astra forest alien with a visible expressive humanoid face, pointed ears, warm living skin and paired branching stag antlers from the forehead. Leaf textiles, ivory bark armor, jade sap inlays, bronze leaf badge. A tall, angular woman of 39 with cinnamon skin, slate-blue hair folded into a high plait and pale freckles. Each slender paired antler climbs in three staggered stair-step branches. A single large thorn crossbow fixed to an ivory right forearm brace points upward beside her head. Folded wing-like limbs form a narrow triangular silhouette with a heavy thistle bolt seated in the groove. Mulberry pleated tunic and pale fitted boots. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "sight"
+    ]
+  },
+  {
+    "id": "A24",
+    "faction": "astra",
+    "name": "네루하스",
+    "role": "제어",
+    "range": 2,
+    "move": 2,
+    "hp": 358,
+    "attack": 116,
+    "defense": 0.16,
+    "speed": 173,
+    "cost": 225,
+    "skills": [
+      "C09",
+      "C04",
+      "FA07"
+    ],
+    "look": "빛바랜 금발을 턱선에서 땋고 이마 양옆에는 물결치듯 두 번 굽은 뿔이 난다. 비취색 두루마기 소매 밖으로 가시 덩굴을 두 겹 감은 투척봉이 드러난다.",
+    "story": "네루하스는 조수에 쓸려 가는 두 채의 집을 덩굴 한 줄로 묶어 살렸다. 두 집안의 아이들이 엮어 준 팔찌는 지금도 그의 매듭을 풀 수 있는 유일한 열쇠다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An Astra forest alien with a visible expressive humanoid face, pointed ears, warm living skin and paired branching stag antlers from the forehead. Leaf textiles, ivory bark armor, jade sap inlays, bronze leaf badge. A long-limbed man of 44, warm umber skin, jaw-length straw-blond braids and a gentle crooked nose. Paired antlers rise in two distinct S bends with short outward forks. A short throwing staff in the right hand carries two thick coils of thorn vine clasped to its upper shaft, separated by a bronze ferrule. Tightly woven child-sized bracelets above his cuff and a jade wrap coat with an indigo hem. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "screen"
+    ]
+  },
+  {
+    "id": "A25",
+    "faction": "astra",
+    "name": "이실모르",
+    "role": "지원",
+    "range": 2,
+    "move": 3,
+    "hp": 342,
+    "attack": 96,
+    "defense": 0.15,
+    "speed": 184,
+    "cost": 200,
+    "skills": [
+      "C09",
+      "C07"
+    ],
+    "look": "흑갈색 머리를 한쪽 귀 뒤로 넘긴 얼굴 위에 고사리처럼 끝이 말린 가지뿔이 돋았다. 가슴에 흰 꽃받침을 단 살구색 외투와 손에 쥔 종꽃 모양 수액총이 한 벌이다.",
+    "story": "이실모르는 폐광에 갇힌 광부들이 남긴 발자국마다 약초 씨앗을 심었다. 다음 해 꽃이 핀 자리를 따라가 보니 오래전에 막힌 샛길이 드러났다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An Astra forest alien with a visible expressive humanoid face, pointed ears, warm living skin and paired branching stag antlers from the forehead. Leaf textiles, ivory bark armor, jade sap inlays, bronze leaf badge. A sturdy older woman of 64 with fine smile lines, warm dark skin and a chestnut bob swept behind one ear. Two branching stag antlers each curl into a fiddlehead tip above small straight side tines. A bellflower-shaped sap pistol held down at her right thigh, its thick pale petal barrel wrapped around a green glass core. A white calyx collar crowns an apricot traveling coat with a pouch of sealed seed capsules. EXACTLY five heads tall from crown to sole, excluding hair and antlers. Adult anatomy, broad hands, sturdy legs. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "root"
+    ]
+  },
+  {
+    "id": "M21",
+    "faction": "monarch",
+    "name": "제10대 벤하르",
+    "role": "수호",
+    "range": 1,
+    "move": 4,
+    "hp": 419,
+    "attack": 97,
+    "defense": 0.3,
+    "speed": 207,
+    "cost": 230,
+    "skills": [
+      "C09",
+      "C04",
+      "FM06"
+    ],
+    "look": "낮은 문루형 투구 아래로 한 줄의 호박색 눈금이 내려온다. 양쪽 팔에 아치형 공성 방패를 반쪽씩 장착하고 어깨에는 열 개의 짧은 금빛 이음을 박았다.",
+    "story": "첫 벤하르가 지킨 성문은 몇 세대 전에 무너졌다. 열 번째 기체는 대피 행렬이 지날 때마다 두 방패를 맞대 그 문을 다시 세운다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An autonomous Monarch mechanical knight. Sealed helm, no flesh or hair. Athletic articulated silver plates, graphite joints, restrained champagne-gold trim, amber drive core, small embossed crown over sword and laurel on chest. No chrome glare. A tall gate warden with a flattened gatehouse helm and one vertical amber eye slit. Each forearm carries half of an arched siege shield, flat inner edges apart, rounded outer corners, the two pieces visible as separated matching halves of a doorway. Broad squared pauldrons with small gold dovetail joins and heavily braced shins. The chest crest remains completely visible. EXACTLY five heads tall from helmet crown to sole, excluding crests. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "brace"
+    ]
+  },
+  {
+    "id": "M22",
+    "faction": "monarch",
+    "name": "제6대 르켄",
+    "role": "화력",
+    "range": 2,
+    "move": 3,
+    "hp": 237,
+    "attack": 146,
+    "defense": 0.12,
+    "speed": 226,
+    "cost": 215,
+    "skills": [
+      "C09",
+      "C08",
+      "FM06"
+    ],
+    "look": "한쪽 볼에 접힌 배기판이 세 장 달린 쐐기형 면갑. 오른쪽 겨드랑이에 짧은 쌍열포를 고정하고 반대쪽 허리에 육각형 균형추를 단다.",
+    "story": "선대 르켄은 포격 때마다 발밑 돌이 얼마나 밀렸는지 기록했다. 여섯 번째 르켄은 그 수치를 거꾸로 읽어 뒤따르는 시종들이 디딜 돌을 고른다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An autonomous Monarch mechanical knight. Sealed helm, no flesh or hair. Athletic articulated silver plates, graphite joints, restrained champagne-gold trim, amber drive core, small embossed crown over sword and laurel on chest. No chrome glare. A compact artillery knight, wedge-shaped helm with three overlapping exhaust plates on one cheek and two tiny amber optics. A short stacked twin cannon is braced beneath the right arm in an articulated recoil cradle, muzzle ends clear of the hip and right hand locked around the grip. A hexagonal counterweight at the left hip balances the silhouette. Flared ankle armor with squared heel stops. EXACTLY five heads tall from helmet crown to sole, excluding crests. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "linked"
+    ]
+  },
+  {
+    "id": "M23",
+    "faction": "monarch",
+    "name": "제8대 에를란",
+    "role": "저격",
+    "range": 3,
+    "move": 2,
+    "hp": 213,
+    "attack": 151,
+    "defense": 0.1,
+    "speed": 213,
+    "cost": 245,
+    "skills": [
+      "C09",
+      "C05",
+      "FM07"
+    ],
+    "look": "세로로 긴 면갑 한가운데 황금빛 조리개가 박혀 있다. 오른손의 장거리 시계총 옆에는 반쯤 드러난 탈진기와 길고 가느다란 사각 조준틀을 달았다.",
+    "story": "일곱 번째 에를란은 포위된 기사단이 돌아올 때까지 시곗바늘을 한 칸씩 늦췄다. 새 기체가 물려받은 시계는 왕실 표준시보다 여전히 열세 분 느리다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An autonomous Monarch mechanical knight. Sealed helm, no flesh or hair. Athletic articulated silver plates, graphite joints, restrained champagne-gold trim, amber drive core, small embossed crown over sword and laurel on chest. No chrome glare. A tall precision marksman with an elongated enclosed faceplate and one small central amber iris inside a gold aperture. A long rectangular clockwork rifle held vertically by the right side displays a partly exposed escapement wheel and a narrow rectangular sight frame against the barrel. Flat left shoulder, thin segmented hip plates, offset knee braces. A tiny watch case is fixed to the left wrist. EXACTLY five heads tall from helmet crown to sole, excluding crests. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "lone"
+    ]
+  },
+  {
+    "id": "M24",
+    "faction": "monarch",
+    "name": "제4대 실레트",
+    "role": "제어",
+    "range": 1,
+    "move": 4,
+    "hp": 258,
+    "attack": 96,
+    "defense": 0.15,
+    "speed": 234,
+    "cost": 200,
+    "skills": [
+      "C09",
+      "C01",
+      "FM07"
+    ],
+    "look": "세워 접은 편지 모양의 면갑 양옆에 짧은 향로 같은 감지기가 붙어 있다. 허리 옆에 쌍갈래 노면 각인창을 세우고 발등에는 네모난 인장을 새겼다.",
+    "story": "실레트는 선대가 남긴 곧은 길 한가운데서 작은 우회를 발견했다. 그 자리에는 세 기체가 차례로 돌봐 온 어린 나무가 자라고 있었다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An autonomous Monarch mechanical knight. Sealed helm, no flesh or hair. Athletic articulated silver plates, graphite joints, restrained champagne-gold trim, amber drive core, small embossed crown over sword and laurel on chest. No chrome glare. A spare, nimble route keeper with a folded-envelope faceplate, small amber eyes and two short fluted sensor housings at the temples. The right hand carries a stout two-pronged road-stamping pike, vertical at the side. Its broad fork has two square-ended silver dies with recessed brass edges. Matching square signets on the insteps and short pleated thigh plates leave the knees unobstructed. EXACTLY five heads tall from helmet crown to sole, excluding crests. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "finish"
+    ]
+  },
+  {
+    "id": "M25",
+    "faction": "monarch",
+    "name": "제7대 이도른",
+    "role": "지원",
+    "range": 1,
+    "move": 5,
+    "hp": 284,
+    "attack": 97,
+    "defense": 0.17,
+    "speed": 230,
+    "cost": 185,
+    "skills": [
+      "C09",
+      "C03"
+    ],
+    "look": "둥근 투구에는 낮은 빗살형 볏이 있고 턱 아래로 작은 동력추가 보인다. 오른팔에 회전식 정비봉을 붙이고 왼쪽 옆구리에 서로 크기가 다른 은색 관절 고리를 포갰다.",
+    "story": "이도른은 귀환한 기사의 걸음 소리만 듣고도 어느 관절이 닳았는지 알아낸다. 여섯 선대의 발소리를 모아 둔 상자에는 자기 몫의 빈칸이 하나 남아 있다.",
+    "prompt": "One original hand-painted sci-fi tactical miniature. An autonomous Monarch mechanical knight. Sealed helm, no flesh or hair. Athletic articulated silver plates, graphite joints, restrained champagne-gold trim, amber drive core, small embossed crown over sword and laurel on chest. No chrome glare. A lightly built royal maintenance knight with a round closed helm, low comb crest, paired dull amber optics and a small inset pendulum beneath the chin. A thick rotary service baton sits along the outside of the right forearm with a blunt three-jaw socket at its tip. Three nested graduated silver joint collars are buckled at the left flank. Narrow segmented ankles and a short split mantle of articulated metal scales. EXACTLY five heads tall from helmet crown to sole, excluding crests. Single centered full body, eye-level orthographic front view. Relaxed A stance, arms clear of torso, separated planted feet, all gear securely held or attached. Strong silhouette, entire figure and equipment inside frame with generous margins. Soft upper-left key, restrained rim light, matte brush texture and chipped edge highlights. Pure black #000000 background. No floor, base, cast shadow, text, collage, extra figures, loose objects or FX.",
+    "personalPassives": [
+      "workshop"
+    ]
+  }
+]
