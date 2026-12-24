@@ -114,3 +114,44 @@ test('Empty pools, stale epochs and account changes cannot consume a training re
   assert.equal(await claim,null);
   assert.equal(p.get().claimed,false);
 });
+
+test('Personal reset preserves training only and grants exactly one new starter faction',async()=>{
+  const {installAcademy}=await import('../tools/lab/beta/academy/install.mjs');
+  let commander='';
+  await installAcademy((file,transform)=>{
+    if(file==='territos/commander.js')commander=transform(readFileSync('dist/'+file,'utf8'));
+  },(source,from,to)=>source.replace(from,to));
+  const start=commander.indexOf('function academyProfile(');
+  assert.ok(start>=0);
+  const profile=commander.slice(start,commander.indexOf('function inAcademy()',start));
+  const starters=Object.fromEntries(['union','black_comet','astra','monarch'].map(f=>[
+    f,Array.from({length:5},(_,i)=>f+i)
+  ]));
+  let serial=0;
+  const {create,ledger}=runInNewContext(read('onboarding/ledger')+'\n'+profile+
+    '\n;({create:academyProfile,ledger:TrainingLedger})',{
+    receiptId:()=>String(++serial),CampaignRewards:{starters},
+    SESSION_DEFAULT:()=>({owned:structuredClone(starters),deck:starters.union.slice(),rewardBook:{},stage:1})
+  });
+  const ids=setup().ids;
+  const fresh=create(),first=fresh.rewardBook.training;
+  assert.equal(first.completed.length,0);
+  assert.equal(ledger.commission(fresh,first,'union'),null);
+  ledger.advance(first,{completed:ids.slice(0,-1),cursor:{id:'11',step:2}});
+  const partial=create(first),book=partial.rewardBook.training;
+  assert.equal(book.completed.length,18);
+  assert.equal(book.checkpoints['11'],2);
+  assert.equal(ledger.commission(partial,book,'union'),null);
+  ledger.advance(book,{completed:['11']});
+  assert.equal(ledger.commission(partial,book,'union').length,5);
+  for(const team of Object.keys(starters)){
+    const next=create(book),again=next.rewardBook.training;
+    assert.ok(book.claimed&&ledger.graduated(again)&&!again.claimed);
+    assert.notEqual(partial.rewardBook.epoch,next.rewardBook.epoch);
+    assert.equal(next.rewardBook.commission,'pending');
+    assert.equal(Object.values(next.owned).flat().length+next.deck.length,0);
+    assert.deepEqual([...ledger.commission(next,again,team)],starters[team]);
+    assert.equal(ledger.commission(next,again,'union'),null);
+    assert.deepEqual(Object.values(next.owned).flat(),starters[team]);
+  }
+});

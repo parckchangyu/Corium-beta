@@ -352,7 +352,9 @@
       if(!stillHere())return false;
       await sync();
       if(!stillHere()||conflict||retryAt||!cloudReady||profileWrites.has(name))return false;
-      const key=saveKey(),rev=owner.revision,data=profileShape(academyProfile());
+      const key=saveKey(),rev=owner.revision;
+      // Carry over the latest saved lessons only. A new account has no lessons.
+      const data=profileShape(academyProfile(profileDb[name].data.rewardBook?.training));
       // Suspend periodic, pagehide and focus saves during the revision change.
       cloudReady=false;
       const result=await call('save',{account:owner.id,revision:rev,progress:portable(data)});

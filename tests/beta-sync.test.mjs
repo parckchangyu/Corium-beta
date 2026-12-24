@@ -156,8 +156,8 @@ function resetFixture(master=false){
   Object.assign(ctx,{
     readyToMove:()=>ctx.cloudReady&&!ctx.changing&&!ctx.closing&&!ctx.refreshing&&!ctx.conflict,
     profileData:{master},profileShape:structuredClone,
-    academyProfile:()=>({deck:[],owned:{union:[],black_comet:[],astra:[],monarch:[]},
-      rewardBook:{epoch:'new-run',commission:'pending',training:{claimed:false,completed:[]}}}),
+    academyProfile:(previous)=>({deck:[],owned:{union:[],black_comet:[],astra:[],monarch:[]},
+      rewardBook:{epoch:'new-run',commission:'pending',training:{claimed:false,completed:previous?.completed||[]}}}),
     profileWrite:async(name,update)=>{ctx.profileDb[name].data=update().data;return true}
   });
   return test;
@@ -168,14 +168,15 @@ test('Reset waits for cloud acknowledgement, including when the owner is using p
     const {ctx,requests,button,api,edit,saved}=resetFixture(master);
     const start=Promise.withResolvers(),ack=Promise.withResolvers(),call=ctx.call;
     ctx.call=async(op,body)=>{
-      if(body.progress.rewardBook){
-        assert.deepEqual(body.progress,ctx.academyProfile());
+      if(body.progress.rewardBook?.commission==='pending'){
+        assert.deepEqual(body.progress,ctx.academyProfile(training));
         assert.equal(body.revision,5);
         start.resolve();await ack.promise;
       }
       return call(op,body);
     };
-    const finish=edit({xp:60}),reset=ctx.betaResetProgress();
+    const training={completed:['01','02'],claimed:true};
+    const finish=edit({xp:60,rewardBook:{commission:'union',training}}),reset=ctx.betaResetProgress();
     assert.equal(await ctx.betaResetProgress(),false);
     finish();await start.promise;
     assert.equal(ctx.profileDb[ctx.activeProfile].data.xp,60);
@@ -186,7 +187,7 @@ test('Reset waits for cloud acknowledgement, including when the owner is using p
     assert.deepEqual(requests,['save','save']);
     assert.equal(ctx.user.revision,6);
     assert.equal(saved.get('beta:reset:pilot'),'new-run');
-    assert.deepEqual(ctx.profileDb[ctx.activeProfile].data,ctx.academyProfile());
+    assert.deepEqual(ctx.profileDb[ctx.activeProfile].data,ctx.academyProfile(training));
     await api.sync();
     assert.equal(requests.length,2);
   }

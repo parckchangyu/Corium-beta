@@ -20,15 +20,17 @@ export async function installAcademy(patch,one){
     return s;
   });
   await patch('territos/commander.js',s=>{
-    s=one(s,'function resetCurrentProfile(){return replaceCurrentProfile(SESSION_DEFAULT())}',`function academyProfile(){
+    s=one(s,'function resetCurrentProfile(){return replaceCurrentProfile(SESSION_DEFAULT())}',`function academyProfile(previousTraining){
   const data=SESSION_DEFAULT();
   data.deck=[];
   for(const f of Object.keys(data.owned))data.owned[f]=[];
-  Object.assign(data.rewardBook,{commission:'pending',epoch:receiptId(),training:TrainingLedger.clean(null)});
+  const training=TrainingLedger.clean(previousTraining);
+  training.claimed=false;
+  Object.assign(data.rewardBook,{commission:'pending',epoch:receiptId(),training});
   return data;
 }
 function inAcademy(){return profileData?.rewardBook?.commission==='pending'}
-function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardBook?.commission?academyProfile():SESSION_DEFAULT())}`);
+function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardBook?.commission?academyProfile(profileData.rewardBook.training):SESSION_DEFAULT())}`);
     s=one(s,'return (CampaignRewards.starters[faction]||[]).slice();',`const initial=CampaignRewards.starters[faction]||[];
   if(!profileData?.rewardBook?.commission||profileData.master)return initial.slice();
   const owned=usableRoster(faction);
@@ -39,7 +41,9 @@ function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardB
   });
   await patch('territos/v17/shell.js',s=>{
     s=one(s,"if(!window.confirm('현재 지휘관의 스테이지 진행도, 모집한 엘리트, 편성, 크레딧과 환경설정을 초기화할까요? 초기화하면 되돌릴 수 없습니다'))return;",
-      String.raw`if(!window.confirm('훈련부터 다시 시작할까요?\n세력·대원·재화·진행도·설정이 초기화돼요\n계정은 유지되며 되돌릴 수 없어요'))return;`);
+      String.raw`const again=TrainingLedger.graduated(profileData.rewardBook.training);
+    const question=again?'세력 선택부터 다시 시작할까요?':'게임을 초기화할까요?';
+    if(!window.confirm(question+'\n계정과 훈련 기록은 유지돼요\n대원·재화·작전·설정은 복구할 수 없어요'))return;`);
     s=one(s,"if(!await resetCurrentProfile()){rejectAction('저장에 실패해 초기화할 수 없습니다');return}",
       `const reset=globalThis.betaResetProgress||resetCurrentProfile;
     const button=$('resetProgress'),label=button.textContent;
