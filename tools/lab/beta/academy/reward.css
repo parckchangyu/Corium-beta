@@ -1,5 +1,5 @@
 #main.cadet .menuLeft button:disabled{opacity:.36}
-#main.cadet .trainHub header [data-convoy],#main.cadet .trainHub header [data-challenge],#main.cadet .trainHub header [data-district-trial]{display:none}
+#main.cadet #practiceForm,#main.cadet .trainHub header [data-convoy],#main.cadet .trainHub header [data-challenge],#main.cadet .trainHub header [data-district-trial]{display:none}
 #main .cadetAward{margin-left:auto;color:var(--lime);font-size:clamp(10px,1.38vw,18px);white-space:nowrap}
 #main .trainHub .cadetNote{font:500 clamp(10px,1.2vw,16px)/1.4 sans-serif;color:#a8c9d1;letter-spacing:0}
 #main .commission{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;height:100%;padding:0 0 1vh;line-height:1.2}

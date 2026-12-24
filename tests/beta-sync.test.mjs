@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const commander=source('dist/territos/commander.js'),portal=source('tools/lab/beta/portal.js');
 const writes=commander.slice(commander.indexOf('const profileWrites='),commander.indexOf('function profileWrite('));
-const sync=portal.slice(portal.indexOf('  function currentAccount('),portal.indexOf("  document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()"));
+const sync=portal.slice(portal.indexOf('  globalThis.betaResetProgress='),portal.indexOf("  document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()"));
 const logout=portal.slice(portal.indexOf('  async function logout('),portal.indexOf('  globalThis.betaSessionRow='));
 
 function fixture(){
@@ -146,4 +146,65 @@ test('Oversized cloud uploads preserve the draft and pause automatic retries unt
   assert.equal(installed[0].progress.xp,60);
   assert.equal(saved.size,0);
   assert.equal(ctx.retryAt,0);
+});
+
+function resetFixture(master=false){
+  const test=fixture(),{ctx,button}=test;
+  button.inert=false;
+  ctx.NS='beta:';
+  ctx.localStorage.setItem=(k,v)=>test.saved.set(k,v);
+  Object.assign(ctx,{
+    readyToMove:()=>ctx.cloudReady&&!ctx.changing&&!ctx.closing&&!ctx.refreshing&&!ctx.conflict,
+    profileData:{master},profileShape:structuredClone,
+    academyProfile:()=>({deck:[],owned:{union:[],black_comet:[],astra:[],monarch:[]},
+      rewardBook:{epoch:'new-run',commission:'pending',training:{claimed:false,completed:[]}}}),
+    profileWrite:async(name,update)=>{ctx.profileDb[name].data=update().data;return true}
+  });
+  return test;
+}
+
+test('Reset waits for cloud acknowledgement, including when the owner is using practice mode',async()=>{
+  for(const master of [false,true]){
+    const {ctx,requests,button,api,edit,saved}=resetFixture(master);
+    const start=Promise.withResolvers(),ack=Promise.withResolvers(),call=ctx.call;
+    ctx.call=async(op,body)=>{
+      if(body.progress.rewardBook){
+        assert.deepEqual(body.progress,ctx.academyProfile());
+        assert.equal(body.revision,5);
+        start.resolve();await ack.promise;
+      }
+      return call(op,body);
+    };
+    const finish=edit({xp:60}),reset=ctx.betaResetProgress();
+    assert.equal(await ctx.betaResetProgress(),false);
+    finish();await start.promise;
+    assert.equal(ctx.profileDb[ctx.activeProfile].data.xp,60);
+    assert.equal(button.inert,true);
+    await api.sync();
+    assert.deepEqual(requests,['save']);
+    ack.resolve();assert.equal(await reset,true);
+    assert.deepEqual(requests,['save','save']);
+    assert.equal(ctx.user.revision,6);
+    assert.equal(saved.get('beta:reset:pilot'),'new-run');
+    assert.deepEqual(ctx.profileDb[ctx.activeProfile].data,ctx.academyProfile());
+    await api.sync();
+    assert.equal(requests.length,2);
+  }
+});
+
+test('Reset keeps the current run on save failure, version conflict or account switch',async()=>{
+  for(const reason of ['offline','conflict','switch']){
+    const {ctx,button}=resetFixture(true);
+    const old=ctx.profileDb[ctx.activeProfile].data;
+    ctx.call=async()=>{
+      if(reason==='switch'){ctx.auth={session:'B'};return {revision:5}}
+      throw Object.assign(Error(reason),{status:reason==='conflict'?409:503});
+    };
+    assert.equal(await ctx.betaResetProgress(),false);
+    assert.equal(ctx.user.revision,4);
+    assert.equal(ctx.profileDb[ctx.activeProfile].data,old);
+    assert.equal(ctx.conflict,reason==='conflict');
+    assert.equal(button.inert,false);
+    if(reason!=='switch')assert.equal(ctx.cloudReady,true);
+  }
 });

@@ -37,6 +37,16 @@ function resetCurrentProfile(){return replaceCurrentProfile(profileData?.rewardB
     s=one(s,'function drawPack(data,pool,quantity,practice=false){', "function drawPack(data,pool,quantity,practice=false){\n  if(data.rewardBook?.commission==='pending')return null;");
     return s;
   });
+  await patch('territos/v17/shell.js',s=>{
+    s=one(s,"if(!window.confirm('현재 지휘관의 스테이지 진행도, 모집한 엘리트, 편성, 크레딧과 환경설정을 초기화할까요? 초기화하면 되돌릴 수 없습니다'))return;",
+      String.raw`if(!window.confirm('훈련부터 다시 시작할까요?\n세력·대원·재화·진행도·설정이 초기화돼요\n계정은 유지되며 되돌릴 수 없어요'))return;`);
+    s=one(s,"if(!await resetCurrentProfile()){rejectAction('저장에 실패해 초기화할 수 없습니다');return}",
+      `const reset=globalThis.betaResetProgress||resetCurrentProfile;
+    const button=$('resetProgress'),label=button.textContent;
+    button.textContent='저장 중…';button.disabled=true;
+    if(!await reset()){button.textContent=label;button.disabled=false;rejectAction('초기화 실패 · 동기화를 확인하세요');return}`);
+    return s;
+  });
   await patch('territos/v17/shell.js',s=>one(s,'function renderMenu(keepDeckPosition=false){',`function renderMenu(keepDeckPosition=false){
   const learning=inAcademy();
   if(learning&&!['training','settings','archive','skills'].includes(menu))menu='training';

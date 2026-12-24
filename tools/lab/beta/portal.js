@@ -315,6 +315,9 @@
     cloudReady=false;conflict=false;retryAt=0;
     try{lastSave=await install(data)}
     catch{signIn('저장 공간을 확인한 뒤 다시 로그인하세요');return}
+    // Keep the account role. A previous practice session cannot automatically
+    // resume after this commander enrolls in training again.
+    if(inAcademy()&&masterKey)await lockLab();
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
@@ -334,6 +337,43 @@
       });
     }else globalThis.CoriumRecovery?.offer(build,activeProfile);
   }
+  // Reset changes both the enrollment and its epoch. A pagehide draft with a
+  // new epoch is intentionally ignored at sign-in, so commit the new run to
+  // the signed-in account before replacing either local mirror or reloading.
+  globalThis.betaResetProgress=async()=>{
+    if(!user||!auth||!readyToMove())return false;
+    const owner=user,session=auth.session,name=activeProfile,profile=profileData;
+    const stillHere=()=>currentAccount(owner,session)&&profileData===profile;
+    const main=$('main'),wasInert=main.inert;
+    changing=main.inert=true;
+    let committed=false;
+    try{
+      await waitForProfileWrites(name);
+      if(!stillHere())return false;
+      await sync();
+      if(!stillHere()||conflict||retryAt||!cloudReady||profileWrites.has(name))return false;
+      const key=saveKey(),rev=owner.revision,data=profileShape(academyProfile());
+      // Suspend periodic, pagehide and focus saves during the revision change.
+      cloudReady=false;
+      const result=await call('save',{account:owner.id,revision:rev,progress:portable(data)});
+      if(!stillHere()||result.revision!==rev+1)return false;
+      committed=true;
+      owner.revision=result.revision;
+      try{
+        localStorage.removeItem(key);
+        localStorage.setItem(NS+'reset:'+owner.id,data.rewardBook.epoch);
+      }catch{}
+      // Sign-in reinstalls the committed server record even if storage is full.
+      try{await profileWrite(name,()=>({data,result:true,reload:true}))}catch{}
+      return currentAccount(owner,session);
+    }catch(err){
+      if(err.status===409&&stillHere())conflict=true;
+      return false;
+    }finally{
+      changing=false;main.inert=wasInert;
+      if(!committed&&currentAccount(owner,session)){cloudReady=true;header()}
+    }
+  };
   function currentAccount(owner,session){
     return user===owner&&auth?.session===session&&activeProfile===':beta:'+owner.id&&stored()?.session===session;
   }
@@ -498,6 +538,9 @@
   for(const event of ['online','pageshow','focus'])window.addEventListener(event,()=>verifyMaster().catch(()=>{}));
   document.addEventListener('visibilitychange',()=>verifyMaster().catch(()=>{}));
   window.addEventListener('storage',e=>{
+    if(user&&e.key===NS+'reset:'+user.id&&e.newValue&&e.newValue!==profileData?.rewardBook?.epoch){
+      cloudReady=false;location.reload();return;
+    }
     if(user&&e.key===lockFlag()&&e.newValue===auth?.session&&masterKey)endAccess();
   });
   function endAccess(){
@@ -506,7 +549,7 @@
     if(!$('main').classList.contains('hide'))renderMenu();
   }
   document.addEventListener('beta-master',async e=>{
-    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing||refreshing)return;
+    if(e.target.id!=='practiceForm'||!user||!cloudReady||changing||closing||refreshing||inAcademy())return;
     const button=$('masterBtn'),input=$('practiceCode');
     const note=$('practiceNote');
     changing=button.disabled=true;
