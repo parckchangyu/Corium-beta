@@ -39,7 +39,7 @@ function tab({endpoint='wss://match.test/play',hash='',host='field.test',search=
     CoriumLobby:{refresh(){},error:text=>messages.push(text)},toast:text=>messages.push(text),
     $:id=>id==='friends'?button:null,
     showMenu(name){ctx.menu=name},Expedition:{friendsScreen(){ctx.mounted=true}},
-    FriendField:{active:()=>ctx.state?.matchMode==='friend',receive:s=>ctx.state=s,
+    FriendField:{active:()=>ctx.state?.matchMode==='friend',receive:(s,silent)=>{ctx.state=s;ctx.silent=silent},
       result:result=>ctx.result=result,updateResult:()=>ctx.updates=(ctx.updates||0)+1,
       reset:()=>{if(ctx.state?.matchMode==='friend')ctx.state=null}},
     FriendCodec:{decode:s=>s}
@@ -94,6 +94,9 @@ test('accepted room, rule revision, ordered operations, reconnect and exit',asyn
   const next=t.sockets[1];
   next.reply({type:'room',room:{...room,status:'playing'},req:4,seq:2});
   next.reply({type:'state',data:{...data,round:4}});
+  assert.equal(t.ctx.silent,true);
+  next.reply({type:'state',data:{...data,round:4}});
+  assert.equal(t.ctx.silent,false);
   first.reply({type:'state',data});assert.equal(t.ctx.state.round,4);
   assert(t.link.act({type:'guard',id:'U01'}));assert.equal(t.requests[4].seq,3);
   next.reply({type:'ok',req:5});next.reply({type:'result',winner:2,reason:'battle'});

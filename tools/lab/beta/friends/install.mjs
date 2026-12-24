@@ -39,7 +39,7 @@ export async function installFriends(output){
   });
   const css=await load('lobby.css');
   await patch('beta-portal.css',s=>s+'\n'+css+'\n#main[data-screen=stages] #friends[hidden]{display:none}\n');
-  const scripts=await Promise.all(['codec.js','lobby.js','field.js','client.js'].map(load));
+  const scripts=await Promise.all(['codec.js','lobby.js','effects.js','field.js','client.js'].map(load));
   const bundled=one(scripts.join('\n;\n'),'__FRIEND_ENDPOINT__',JSON.stringify(url));
   await patch('beta-portal.js',s=>{
     const anchor='  function currentAccount(owner,session){';

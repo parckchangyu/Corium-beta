@@ -52,11 +52,71 @@ def snapshots(build):
         if(!redraw.act(1,{type:'shuffle'}))throw Error('Full hand redraw failed');
         frames.push(project(redraw.state(),1));
       }
-      console.log(JSON.stringify(frames));
+      const p={faction:'union',captain:'U01',squad:['U01','U02','U10','U04','U05'].map(id=>({id,level:1}))};
+      const duel=createEngine({source,stage:1,seed:42,players:[p,p]}),s=duel.state();
+      s.corium=[2000,2000];s.troops=[];s.obstacles=[];s.mines=[];s.environment.rocks=[];
+      for(const side of [0,1]){
+        if(!duel.act(side,{type:'deploy',id:'U10',x:3,y:side?7:0}))throw Error('Missing gunner');
+        Object.assign(s.captains.find(u=>u.side===side),{x:3+side,y:2});
+      }
+      for(const side of [0,1]){
+        if(!duel.act(side,{type:'attack',id:'U10',target:{id:'U10',side:1-side}}))throw Error('Attack refused');
+        duel.act(side,{type:'ready'});
+      }
+      const exchange=[project(s,1)];
+      for(let i=0;i<40&&!s.captains[0].strike;i++)duel.step(.05);
+      if(!s.captains.every(u=>u.strike?.at===s.elapsed))throw Error('Expected crossfire');
+      exchange.push(project(s,1));
+      duel.step(.3);exchange.push(project(s,1));
+      console.log(JSON.stringify({frames,exchange}));
     """
     raw = subprocess.check_output(['node','--input-type=module','-',str(build.resolve())],
                                   input=code.encode(),cwd=Path(__file__).parent)
     return json.loads(raw)
+
+
+def check_exchange(page,exchange,shots):
+    # Forward calls to the real renderer and mixer. Inspect the render time
+    # before a slow WebGL readback can advance the browser's animation frame.
+    page.evaluate("""()=>{
+      globalThis.FriendLink={room:()=>({seat:1})};
+      FieldMusic.setEnabled(false);mute=false;FieldSound.unlock();
+      Object.assign(CORIUM_VIEW,{particles:true,reduceMotion:false,quality:'high'});
+    }""")
+    page.wait_for_function("FieldSound.status().engagementBank==='loaded'")
+    result=page.evaluate("""([before,hit,after])=>{
+      const previous=CoriumBattleArt,play=FieldSound.play,events=[],drawn=[];
+      const send=packet=>FriendField.receive(FriendCodec.decode(packet));
+      const render=age=>{
+        resize();cam.paintedAt=state.elapsed+age;
+        TerritosWorld.render(c,W,H,state,state.stageId,cam,cam.paintedAt,false,DPR);
+        if(CoriumThree.state().reason)throw Error(CoriumThree.state().reason);
+      };
+      globalThis.CoriumBattleArt={...previous,shot(...args){
+        drawn.push([args[1].side,args[2],args[9]]);
+        return previous.shot(...args);
+      }};
+      FieldSound.play=(kind,...rest)=>{
+        if(kind==='weapon/auto')events.push(kind);
+        return play(kind,...rest);
+      };
+      try{
+        send(before);send(hit);
+        const saved=shots.slice(),hp=state.captains.map(u=>u.curhp).join();
+        send(hit);
+        if(shots.length!==2||shots.some((v,i)=>v!==saved[i]))throw Error('Repeated muzzle');
+        render(.112);
+        if(hp!==state.captains.map(u=>u.curhp).join())throw Error('Render changed HP');
+        render(.29);
+        send(after);
+        return {drawn,events,expired:shots.length===0};
+      }finally{globalThis.CoriumBattleArt=previous;FieldSound.play=play}
+    }""",exchange)
+    assert len(result['events'])==2 and result['expired'],result
+    assert sorted(x[0] for x in result['drawn'])==[0,1],result
+    assert all(abs(t-.112/.26)<1e-6 and gap==.055 for _,t,gap in result['drawn']),result
+    print('PASS friend crossfire',result,flush=True)
+    page.evaluate("()=>FriendField.reset()")
 
 
 def check(page,frames,shots):
@@ -164,7 +224,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     if args.shots:
         args.shots.mkdir(exist_ok=True,parents=True)
-    frames=snapshots(args.build)
+    data=snapshots(args.build)
     handler=partial(Static,directory=str(args.build.resolve()))
     with ThreadingHTTPServer(('127.0.0.1',0),handler) as server,sync_playwright() as pw:
         server.handle_error=lambda *_:None
@@ -176,9 +236,11 @@ if __name__=='__main__':
         errors=[]
         page.on('pageerror',lambda e:(errors.append(e.stack),print(e.stack[:400],flush=True)))
         page.set_default_timeout(90000)
+        page.add_init_script("localStorage.setItem('beta_corium_music_v17','off')")
         page.goto(f'http://127.0.0.1:{server.server_port}/')
         page.wait_for_function("globalThis.CoriumThree?.state().loadState==='ready'&&!!activeProfile")
-        check(page,frames,args.shots)
+        check_exchange(page,data['exchange'],args.shots)
+        check(page,data['frames'],args.shots)
         assert not errors,errors
         print('PASS friend field controls, authority, reconciling active actors, surrender and exit')
         browser.close()

@@ -25,6 +25,7 @@ globalThis.FriendLink=(()=>{
   const guestID=local?'local-'+crypto.randomUUID():null;
   let owner=null,room=null,invite='',resume=null,ws=null,connect=null,retry=null;
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
+  let resuming=false;
   let latest=null,openedHash='',initialized=false,warming=null;
   const pending=new Map();
   function problem(message){
@@ -65,7 +66,7 @@ globalThis.FriendLink=(()=>{
       if(location.hash.startsWith('#friend='))history.replaceState(history.state,'',location.pathname+location.search);
     }
     FriendField.reset();globalThis.CoriumFeed?.reset?.();
-    latest=resume=room=null;invite='';waiting=leaving=finished=false;
+    latest=resume=room=null;invite='';waiting=leaving=finished=resuming=false;
     attempts=sequence=0;
     refresh();
   }
@@ -116,7 +117,8 @@ globalThis.FriendLink=(()=>{
       if(!latest)globalThis.CoriumFeed?.reset?.();
       latest={phase:next.phase,round:next.round};
       if(room.status!=='playing'){room={...room,status:'playing'};refresh()}
-      FriendField.receive(next);
+      FriendField.receive(next,resuming);
+      resuming=false;
       globalThis.CoriumFeed?.observe?.(state);
     }else if(msg.type==='result'){
       if(leaving||finished||!room||msg.match!=null&&msg.match!==room.match)return;
@@ -236,6 +238,7 @@ globalThis.FriendLink=(()=>{
   }
   async function restore(){
     if(!resume||leaving||owner!==activeProfile)return;
+    resuming=true;
     waiting=true;
     refresh();
     try{await request('resume',resume)}

@@ -3,6 +3,7 @@
 // and field renderer. Only a projected room snapshot can advance this match.
 globalThis.FriendField=(()=>{
   let scene=null,previous=null,received=0,offset=0,ended=false,panel=null;
+  let present=null;
   const active=()=>!!scene&&state===scene;
   function send(op){
     if(!active()||ended||!canManageField()||scene.winner!==null)return false;
@@ -36,6 +37,7 @@ globalThis.FriendField=(()=>{
   // Interpolate the art alone between packets. Bound extrapolation so a
   // broken connection cannot play a hypothetical sequence of future ticks.
   function interpolate(now){
+    if(active()&&now-received>350&&shots.length)shots=[];
     return active()&&!ended?Math.min(.15,offset+Math.max(0,now-received)/1000):0;
   }
 
@@ -114,7 +116,7 @@ globalThis.FriendField=(()=>{
     $('pauseBtn').disabled=true;
     $('lobbyBtn').textContent='기권하기';
   }
-  function receive(next){
+  function receive(next,resuming=false){
     if(next?.matchMode!=='friend'||ended)return;
     const now=performance.now();
     if(!active()){
@@ -123,7 +125,8 @@ globalThis.FriendField=(()=>{
       BattleCinema.finish();
       scene=state=next;
       closeToken();hidePanels();resetBattleCamera();
-      frameRemainder=0;lastSlots='';particles=[];shots=next.shots??[];
+      present=friendEffects();
+      frameRemainder=0;lastSlots='';particles=[];shots=present(scene,true);
       received=now;offset=0;
       $('main').classList.add('hide');
       $('battleTools').hidden=true;$('tacticsMenu').setAttribute('aria-expanded','false');
@@ -131,6 +134,8 @@ globalThis.FriendField=(()=>{
       updateHUD();labels();FieldMusic.update();
       return;
     }
+    if(next.elapsed<scene.elapsed)return;
+    const silent=resuming||now-received>500||document.hidden;
     const phase=next.phase!==scene.phase||next.round!==scene.round;
     const ready=scene.ready[0]!==next.ready[0],hand=scene.hand.join()!==next.hand.join()||
       scene.handExchanges?.[0]!==next.handExchanges?.[0];
@@ -142,7 +147,7 @@ globalThis.FriendField=(()=>{
       received=now;
     }
     reconcile(next);
-    shots=scene.shots??[];
+    shots=present(scene,silent);
     if(selection?.live&&!phase&&!ready){
       selection.mode=selectedMode;selection.targetSkillId=skillId;
     }
@@ -221,6 +226,7 @@ globalThis.FriendField=(()=>{
   function result({winner,reason}){
     if(ended)return;
     ended=true;
+    if(active())shots=[];
     if(active()){hidePanels();closeToken();$('battleTools').hidden=true}
     const title=winner===0?'승리':winner===1?'패배':winner===2?'무승부':'경기 무효';
     const details=({surrender:'기권으로 종료',forfeit:'기권으로 종료',disconnect:'연결 종료',
@@ -247,7 +253,7 @@ globalThis.FriendField=(()=>{
       $('pauseBtn').textContent=previous.pause;$('pauseBtn').disabled=previous.disabled;
       $('toast').classList.remove('show');FieldMusic.update();
     }
-    scene=previous=null;ended=false;offset=received=0;
+    scene=previous=present=null;ended=false;offset=received=0;
   }
   document.addEventListener('click',event=>{
     if(!active())return;

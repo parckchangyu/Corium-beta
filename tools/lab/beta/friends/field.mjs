@@ -2,6 +2,12 @@
 // Reuse the real field's validation and targeting. Stop before any mutation
 // of authoritative match data, including formation and cooldown bookkeeping.
 export async function installFriendField(patch,one){
+  // A friend packet can span several simulation ticks. Use the same
+  // interpolated timestamp as the actor's recoil, not the solo tick offset.
+  await patch('territos/v17/three-renderer.js',s=>one(s,
+    'const t=clamp(1-life/(sh.duration||.35)),color=',
+    `if(sh.friendAt!=null&&(time<sh.friendAt||time-sh.friendAt>=sh.duration))continue;
+      const t=sh.friendAt!=null?(time-sh.friendAt)/sh.duration:clamp(1-life/(sh.duration||.35)),color=`));
   await patch('territos/battle-v15.js',s=>{
     const after=(anchor,code)=>{s=one(s,anchor,anchor+"\n  if(state?.matchMode==='friend')"+code)};
     after('function tick(dt,limit=CFG.command/BATTLE_STEP){','return;');
