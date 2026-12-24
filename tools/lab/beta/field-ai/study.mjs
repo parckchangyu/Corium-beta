@@ -68,12 +68,44 @@ function run(spec){
     const s=scenario(spec,i);
     const {value:v,seen,first,damage}=play(s);
     assert.ok(v.corium.every(Number.isFinite)&&v.carrierHP.every(Number.isFinite));
-    results.push({index:i,stage:s.stage,site:s.sites[0],firstSide:s.firstSide,teams:s.teams,
+    assert.ok(Number.isFinite(v.seconds)&&v.seconds>0);
+    results.push({index:i,seconds:v.seconds,stage:s.stage,site:s.sites[0],firstSide:s.firstSide,teams:s.teams,
       winner:v.winner===null?null:s.teams[v.winner],outcome:v.outcome,reason:v.reason,round:v.round,boss:v.scriptedGuardian,
       chains:skills.map(k=>v.skills[k]?.chains||0),seen,first,damage});
     if(results.length===100)parentPort.postMessage(results.splice(0));
   }
   if(results.length)parentPort.postMessage(results);
+}
+
+// Keep both swapped legs in the same bucket. The site is the first
+// seat's dock. The second seat always starts at the opposite dock.
+function breakdown(rows){
+  const groups={};
+  for(let i=0;i<rows.length;i+=2){
+    const a=rows[i],b=rows[i+1],region=1+Math.floor((a.stage-1)/5);
+    assert.equal(a.site,b.site);assert.equal(a.firstSide,b.firstSide);
+    const versus=a.teams.join('/');
+    for(const key of ['total',versus,'region'+region,'dock'+a.site,'initiative'+a.firstSide,
+      versus+'/region'+region,versus+'/dock'+a.site,'region'+region+'/dock'+a.site]){
+      (groups[key]??=[]).push(a,b);
+    }
+  }
+  return Object.fromEntries(Object.entries(groups).map(([name,group])=>{
+    const n=group.length,why={},times=group.map(r=>r.seconds).sort((a,b)=>a-b);
+    const metric=f=>{
+      let sum=0,sq=0;
+      for(let i=0;i<n;i+=2){
+        const x=(Number(f(group[i]))+Number(f(group[i+1])))/2;
+        sum+=x;sq+=x*x;
+      }
+      const m=n/2,p=sum/m,ci=m<2?null:1.96*Math.sqrt(Math.max(0,sq-sum*p)/(m*(m-1)));
+      return {rate:p,paired95:ci==null?null:[Math.max(0,p-ci),Math.min(1,p+ci)]};
+    };
+    for(const r of group)why[r.reason]=(why[r.reason]||0)+1;
+    return [name,{n,why,medianSec:(times[n/2-1]+times[n/2])/2,p95Sec:times[Math.ceil(.95*n)-1],
+      seat0:metric(r=>r.outcome==='win'),...(name.includes('/')&&!name.startsWith('region')?
+        {firstTeam:metric(r=>r.winner===name.split('/')[0])}:{})}];
+  }));
 }
 
 function report(rows){
@@ -103,7 +135,7 @@ function report(rows){
     const median=k=>{const v=a.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);return v[Math.floor(v.length/2)]??null};
     stages.push({stage,n:a.length,firstDeployment:median('first'),firstHullHit:median('damage'),seat0Wins:a.filter(r=>r.outcome==='win').length});
   }
-  return {count:rows.length,win,reason:counts('reason'),outcome:counts('outcome'),seats:counts('site'),firstSide:counts('firstSide'),
+  return {count:rows.length,win,breakdown:breakdown(rows),reason:counts('reason'),outcome:counts('outcome'),seats:counts('site'),firstSide:counts('firstSide'),
     bosses:counts('boss'),meanRound:sum(r=>r.round)/rows.length,links,stages};
 }
 
@@ -121,6 +153,7 @@ else{
   const goal=Number(source.match(/const CFG=\{[^}]*goal:(\d+),tokenSwapCost:/)?.[1]);
   assert.ok(goal>0);
   assert.ok(source.includes('openingCorium:200,command:50,')&&source.includes('tokenSwapCost:200,')&&!source.includes('openingFunds:[300,300]'));
+  assert.ok(source.includes('carrierMaxLevel:10,')&&goal===5000&&units.length===80);
   const rows=[],spec={kind,seed,units,commandSeconds,maxSeconds:(commandSeconds+60)*50+50};
   // Split one fixed scenario set, never restart the seed or split a pair.
   const shards=Number(process.env.CORIUM_SHARDS||1), shard=Number(process.env.CORIUM_SHARD||0);
@@ -155,7 +188,7 @@ else{
   const summary=shards===1||merge?report(rows):null;
   const result={...meta,shard:merge?null:shard,workers:w,summary,rows};
   writeFileSync(dest,JSON.stringify(result)+'\n',{flag:'wx'});
-  if(merge)console.log('FIELD_SUMMARY '+JSON.stringify({...meta,...summary,stages:summary.stages.map(r=>r.n)}));
+  if(merge)console.log('FIELD_SUMMARY '+JSON.stringify({...meta,...summary,breakdown:undefined,stages:summary.stages.map(r=>r.n)}));
   else if(summary)console.log(JSON.stringify(summary,null,2));
   if(rows.some(r=>r.outcome==='timeout'))process.exitCode=1;
 }
