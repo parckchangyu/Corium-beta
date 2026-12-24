@@ -11,9 +11,11 @@ const token=(bytes=24)=>randomBytes(bytes).toString('base64url');
 const send=(ws,m)=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
 class Fault extends Error {}
 const check=(valid,message='요청을 확인하세요')=>{if(!valid)throw new Fault(message)};
-const settings=m=>{
+const settings=(m,current=1)=>{
   check(Number.isInteger(m.stage)&&m.stage>=1&&m.stage<=20&&['owned','equal'].includes(m.rule));
-  return {stage:m.stage,rule:m.rule};
+  const bestOf=m.bestOf===undefined?current:m.bestOf;
+  check(bestOf===1||bestOf===3,'경기 방식 확인');
+  return {stage:m.stage,rule:m.rule,bestOf};
 };
 async function profile(access){
   check(typeof access==='string'&&access.length>20&&access.length<6144,'다시 로그인하세요');
@@ -43,7 +45,10 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
       origin==='https://parckchangyu.github.io')});
   const rooms=new Map();
   function describe(r,seat){
+    // Score and votes use room seats, like ready. Only battle views and
+    // the winner in a result packet are relative to the receiving player.
     return {code:r.code,stage:r.stage,rule:r.rule,revision:r.rev,seat,status:r.status,
+      bestOf:r.bestOf,match:r.match,score:r.score,votes:r.votes,
       occupied:r.slots.map(Boolean),ready:r.slots.map(p=>!!p?.player)};
   }
   function notice(r,sender,req){
@@ -54,19 +59,36 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
   }
   function view(r,i){
     const ws=r.slots[i]?.ws;
-    if(ws?.readyState===1&&ws.bufferedAmount<128*1024)send(ws,{type:'state',data:project(r.game.state(),i)});
+    if(ws?.readyState===1&&ws.bufferedAmount<128*1024)send(ws,{type:'state',match:r.match,data:project(r.game.state(),i)});
   }
   function result(r,i){
     const {winner,reason}=r.end;
-    send(r.slots[i]?.ws,{type:'result',winner:winner===0||winner===1?winner^i:winner,reason});
+    send(r.slots[i]?.ws,{type:'result',match:r.match,winner:winner===0||winner===1?winner^i:winner,reason});
   }
   function finish(r,winner,reason){
     if(r.end)return;
     r.status='finished';r.end={winner,reason};r.expires=Date.now()+120000;
+    if(winner===0||winner===1)r.score[winner]++;
+    r.votes=reason==='battle'||reason==='surrender'?[false,false]:null;
     r.game=null;notice(r);
     for(let i=0;i<2;i++)result(r,i);
   }
+  function start(r,ws,req){
+    // Keep the two validated squads, levels and rules. Only the transient
+    // battle is replaced. A draw in a first-to-two series gives no point.
+    if(r.bestOf===1||r.score.includes(2))r.score=[0,0];
+    r.match++;r.end=r.votes=null;
+    try{
+      r.game=createEngine({source,stage:r.stage,seed:randomInt(1,2147483647),players:r.slots.map(s=>s.player)});
+    }catch{send(ws,{type:'error',req,message:'전장 준비 실패'});finish(r,null,'void');return}
+    r.status='playing';r.expires=Date.now()+100*60*1000;r.last=performance.now();r.next=r.last+80;
+    notice(r,ws,req);view(r,0);view(r,1);
+  }
+  function stopRematch(r){
+    if(r.votes){r.votes=null;notice(r)}
+  }
   function drop(r){
+    stopRematch(r);
     for(const p of r.slots)if(p?.ws)p.ws.room=null;
     rooms.delete(r.code);
   }
@@ -76,12 +98,14 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
     if(r.status==='playing')finish(r,1-i,'surrender');
     if(!i&&r.status==='lobby'){finish(r,null,'expired');drop(r);return}
     r.slots[i]=null;ws.room=null;
+    stopRematch(r);
     if(!r.slots.some(Boolean))return drop(r);
     if(r.status==='lobby'){r.rev++;r.slots[0].player=null;notice(r)}
   }
   function attach(ws,r,i,p,req){
     const old=p.ws;
     if(old&&old!==ws){old.room=null;old.close(4001)}
+    if(r.votes)r.votes[i]=false;
     r.slots[i]=p;p.ws=ws;p.lost=0;ws.room=r;ws.seat=i;
     notice(r,ws,req);
     if(r.game)view(r,i);
@@ -115,19 +139,25 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
       for(const other of rooms.values())if(!other.end)
         check(!other.slots.some(p=>p?.account.id===account.id),'참가 중인 방이 있어요');
       const p={account,seq:0,token:token()};
+      // A player opening another room explicitly gives up a pending rematch.
+      const leaveResults=()=>{
+        for(const other of rooms.values())if(other.votes&&other.slots.some(s=>s?.account.id===account.id))stopRematch(other);
+      };
       if(type==='create'){
         check(rooms.size<36,'서버 혼잡');
-        const r={...settings(m),code:token(12),rev:1,status:'lobby',slots:[null,null],expires:Date.now()+expiry};
+        const r={...settings(m),code:token(12),rev:1,status:'lobby',slots:[null,null],expires:Date.now()+expiry,
+          match:0,score:[0,0],votes:null};
+        leaveResults();
         rooms.set(r.code,r);return attach(ws,r,0,p,req);
       }
       const r=live(m.code);
-      check(r.status==='lobby'&&!r.slots[1],'입장 마감');return attach(ws,r,1,p,req);
+      check(r.status==='lobby'&&!r.slots[1],'입장 마감');leaveResults();return attach(ws,r,1,p,req);
     }
     const r=ws.room,i=ws.seat,p=r.slots[i];
     check(p?.ws===ws,'재접속 필요');
     if(r.status==='lobby'){
       if(type==='rules'){
-        check(i===0);Object.assign(r,settings(m));r.rev++;
+        check(i===0);Object.assign(r,settings(m,r.bestOf));r.rev++;
         for(const s of r.slots)if(s)s.player=null;
       }else if(type==='unready')p.player=null;
       else{
@@ -140,18 +170,19 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
           check(r.rule==='equal'||owned===level,'레벨 동기화 후 재입장');
           return {id,level:r.rule==='equal'?1:owned};
         })};
-        if(r.slots.every(s=>s?.player)){
-          try{
-            r.game=createEngine({source,stage:r.stage,seed:randomInt(1,2147483647),players:r.slots.map(s=>s.player)});
-            r.status='playing';r.expires=Date.now()+100*60*1000;r.last=performance.now();r.next=r.last+80;
-          }catch{finish(r,null,'void');return}
-        }
+        if(r.slots.every(s=>s?.player))return start(r,ws,req);
       }
       notice(r,ws,req);
-      if(r.game){view(r,0);view(r,1)}
       return;
     }
+    if(type==='rematch'){
+      check(r.votes&&m.match===r.match&&Date.now()<r.expires&&typeof m.accept==='boolean','재대결 종료');
+      r.votes[i]=m.accept;
+      if(r.votes.every(Boolean)&&r.slots.every(s=>s?.ws?.readyState===1))return start(r,ws,req);
+      return notice(r,ws,req);
+    }
     check(r.game,'대전 종료');
+    check(m.match===r.match||r.match===1&&m.match===undefined,'지난 경기');
     if(type==='surrender'){send(ws,{type:'ok',req});return finish(r,i^1,'surrender')}
     check(type==='act'&&m.op&&Number.isSafeInteger(m.seq)&&m.seq>p.seq,'이미 처리된 명령');
     p.seq=m.seq;
@@ -165,7 +196,12 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
     ws.on('pong',()=>{ws.alive=true});
     ws.on('error',()=>ws.terminate());
     ws.on('close',()=>{
-      const p=ws.room?.slots[ws.seat];if(p?.ws===ws){p.ws=null;p.lost=Date.now()}
+      const r=ws.room,p=r?.slots[ws.seat];
+      if(p?.ws===ws){
+        p.ws=null;p.lost=Date.now();
+        // An absent player must confirm again before another battle begins.
+        if(r.votes?.[ws.seat]){r.votes[ws.seat]=false;notice(r)}
+      }
     });
     let chain=Promise.resolve();
     ws.on('message',(raw,binary)=>{
@@ -181,7 +217,11 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
     const now=Date.now(),time=performance.now();
     for(const r of rooms.values()){
       try{
-        if(r.end){if(now>=r.expires)drop(r);continue}
+        if(r.end){
+          if(now>=r.expires)drop(r);
+          else if(r.votes&&r.slots.some(p=>p?.lost&&now-p.lost>=grace))stopRematch(r);
+          continue;
+        }
         if(now>=r.expires){finish(r,null,'expired');continue}
         const dead=r.slots.map(p=>p?.lost&&now-p.lost>=grace);
         if(dead.some(Boolean)){

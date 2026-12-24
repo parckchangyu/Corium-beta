@@ -86,3 +86,91 @@ test('Disconnect timeout settles once, both seats see opposite results',async t=
   const closed=await c.read(m=>m.type==='result');
   assert.equal(closed.reason,'disconnect');assert.equal(closed.winner,1);
 });
+
+for(const bestOf of [1,3])test('Both seats confirm each rematch; series and stale packets » '+bestOf,async t=>{
+  const {a,b,code,token,c}=await setup(t);
+  const settings={stage:3,rule:bestOf===3?'equal':'owned',bestOf};
+  assert.equal((await b.call('rules',settings)).type,'error');
+  assert.equal((await a.call('rules',{...settings,bestOf:5})).type,'error');
+  await b.call('ready',{revision:1,player:squad(18)});
+  const {room}=await a.call('rules',settings);
+  assert.equal(room.bestOf,bestOf);assert.deepEqual(room.ready,[false,false]);
+  const ready={revision:room.revision,player:squad(18)};
+  await a.call('ready',ready);
+  const battle=await b.call('ready',ready);
+  assert.equal(battle.room.match,1);assert.equal(battle.room.status,'playing');
+  const initial=await a.state();
+  const over=(peer,match)=>peer.read(m=>m.type==='room'&&m.room.status==='finished'&&m.room.match===match);
+  const vote=(peer,match,accept=true)=>peer.call('rematch',{match,accept});
+  assert.equal((await vote(a,1)).type,'error');
+  await b.call('surrender',{match:1});
+  assert.equal((await a.call('surrender',{match:1})).type,'error');
+  for(const peer of [a,b]){
+    const finished=(await over(peer,1)).room;
+    assert.deepEqual(finished.score,[1,0]);assert.deepEqual(finished.votes,[false,false]);
+  }
+  assert.deepEqual((await vote(b,1)).room.votes,[false,true]);
+  assert.deepEqual((await vote(b,1)).room.votes,[false,true]);
+  assert.deepEqual((await vote(b,1,false)).room.votes,[false,false]);
+  await vote(a,1);
+  a.ws.terminate();await once(a.ws,'close');
+  const restored=await c.call('resume',{code,token});
+  assert.deepEqual(restored.room.votes,[false,false]);
+  assert.deepEqual(restored.room.score,[1,0]);
+  assert.equal((await c.read(m=>m.type==='result')).winner,0);
+  assert.equal((await vote(b,1)).room.status,'finished');
+  const next=(await vote(c,1)).room;
+  assert.equal(next.status,'playing');assert.equal(next.match,2);
+  assert.deepEqual(next.score,bestOf===3?[1,0]:[0,0]);
+  const fresh=decode((await c.read(m=>m.type==='state'&&m.match===2)).data);
+  assert.equal(fresh.stageId,initial.stageId);
+  assert.deepEqual(fresh.eliteStats[0],initial.eliteStats[0]);
+  assert.deepEqual(fresh.squadIds[0],initial.squadIds[0]);
+  assert.equal(fresh.round,1);assert.equal(fresh.left,50);
+  assert.deepEqual(fresh.ready,[false,false]);assert.ok(!fresh.receipt);
+  const act={seq:1,op:{type:'ready',phase:'command',round:1}};
+  assert.equal((await b.call('act',{match:1,...act})).type,'error');
+  assert.equal((await b.call('act',{match:2,...act})).type,'ok');
+  assert.equal((await b.call('surrender')).type,'error');
+  assert.equal((await b.call('surrender',{match:1})).type,'error');
+  await c.call('surrender',{match:2});
+  assert.deepEqual((await over(b,2)).room.score,bestOf===3?[1,1]:[0,1]);
+  assert.equal((await vote(c,1)).type,'error');
+  await vote(c,2);
+  assert.equal((await vote(b,2)).room.match,3);
+  await b.call('surrender',{match:3});
+  assert.deepEqual((await over(b,3)).room.score,bestOf===3?[2,1]:[1,0]);
+  await vote(b,3);
+  const again=(await vote(c,3)).room;
+  assert.equal(again.match,4);assert.deepEqual(again.score,[0,0]);
+  await c.call('surrender',{match:4});
+  await vote(c,4);await b.call('leave');
+  const stop=await c.read(m=>m.type==='room'&&m.room.match===4&&m.room.status==='finished'&&!m.room.votes);
+  assert.equal(stop.room.occupied[1],false);
+  assert.equal((await vote(c,4)).type,'error');
+});
+
+test('A new room for the same account ends previous rematch eligibility',async t=>{
+  const {a,b,c}=await setup(t);
+  const ready={player:squad(18),revision:1};
+  await a.call('ready',ready);await b.call('ready',ready);
+  await b.call('surrender');
+  await a.call('rematch',{match:1,accept:true});
+  const newer=await c.call('create',{access:'alpha',stage:2,rule:'owned',bestOf:3});
+  assert.equal(newer.room.bestOf,3);assert.deepEqual(newer.room.score,[0,0]);
+  assert.equal((await b.call('rematch',{match:1,accept:true})).type,'error');
+  assert.equal((await a.call('rematch',{match:1,accept:true})).type,'error');
+});
+
+test('Disconnect in results expires consent without awarding a second point',async t=>{
+  const {a,b,c,code,token}=await setup(t,{grace:100});
+  const ready={player:squad(18),revision:1};
+  await a.call('ready',ready);await b.call('ready',ready);
+  await b.call('surrender');await b.call('rematch',{match:1,accept:true});
+  a.ws.terminate();
+  const ended=await b.read(m=>m.type==='room'&&m.room.status==='finished'&&!m.room.votes);
+  assert.deepEqual(ended.room.score,[1,0]);
+  const restored=await c.call('resume',{code,token});
+  assert.deepEqual(restored.room.score,[1,0]);assert.equal(restored.room.votes,null);
+  assert.equal((await c.call('rematch',{match:1,accept:true})).type,'error');
+});
