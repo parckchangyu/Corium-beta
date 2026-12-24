@@ -1627,7 +1627,7 @@ t.cargoOrigin=t.mine;t.face=cellKey(t);t.progress=0;t.mode='back';t.loadedAt=sta
   if(state.tacticalStats){state.tacticalStats.sides[t.side].arrivals++;}
 
         const recovered=Math.min(t.maxhp-t.hp,t.maxhp*state.economy.deliveryHealPercent/100);
-        if(recovered>0){t.hp+=recovered;t.healedAt=state.elapsed}
+        if(recovered>0){t.hp+=recovered;globalThis.CoriumVitals?.add(state,t,recovered);t.healedAt=state.elapsed}
         if(t.goalAt!==state.elapsed)audio('deposit',pan);vfx('cash',t.x,t.y,t.side);
       }
       t.carry=0;t.mode='to';t.progress=0;t.face=null;
@@ -1751,7 +1751,7 @@ function settleHits(hits){
       target.curhp=Math.max(0,target.curhp-damage);target.dodge=.18;
       dead=target.curhp===0;target.live=!dead;
     }else{if(group.some(h=>h.steelwing))target.hp=Math.max(0,target.hp-damage);else damageTrooper(target,damage);dead=target.hp===0}
-    const lost=hpBefore-(target.id?target.curhp:target.hp);
+    const lost=hpBefore-(target.id?target.curhp:target.hp);globalThis.CoriumVitals?.add(state,target,-lost);
     if(target.id){
       target.damageTaken=(target.damageTaken||0)+lost;
       const potential=group.reduce((sum,h)=>sum+h.potential,0);
@@ -2546,7 +2546,7 @@ function frame(now) {
   else if(state.matchMode==='friend')frameRemainder=FriendField.interpolate(now);
   else if(!state.pause){
     // Rendering is independent of battle time. Ignore long gaps from a suspended mobile tab.
-    if(state.matchMode==='tutorial'){frameRemainder=Training.playing()?frameRemainder+Math.min(.1,dt):0}
+    if(state.matchMode==='tutorial'){frameRemainder=Training.playing()?frameRemainder+Training.frameSeconds(dt):0}
     else if(!state.settlingCommand)frameRemainder+=BattleFrameClock.advance(state,dt);
     // A yielded fast-forward owns the clock until the committed boundary.
     // Do not pass partial states to the presentation bridge or action phase.

@@ -1,24 +1,24 @@
-import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {applyTurnStep} from './turn-step.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {layerPresence} from './field-presence.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {layerVolley} from './volley-motion.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {layerCombatRest} from './combat-rest.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {layerStatus} from './status-motion.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {articulatePivot} from './field-direction.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {layerForced} from './forced-motion.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {finishExchange} from './battle-life.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {supportVertices} from './final-pose.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
+import {firstBoot,placeFeet,soleProfile} from './walk-cycle.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {applyTurnStep} from './turn-step.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {layerPresence} from './field-presence.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {layerVolley} from './volley-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {layerCombatRest} from './combat-rest.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {layerStatus} from './status-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {articulatePivot} from './field-direction.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {layerForced} from './forced-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {finishExchange} from './battle-life.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {supportVertices} from './final-pose.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {contactPose,layerContact,layerRecovery,exchangePose} from './impact-art.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
 // Union v1.321: authored per-unit motion overlays on approved 15-joint GLBs.
 // No extra hits, gameplay timing changes, root-cell motion or changed source bytes.
 export const POLISH_REV='union-action-v1321';
-import {restCycle} from './crew-motion.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {guarding,preparing} from './elite-motion-events.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {lifeMotion} from './life-motion.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
-import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=7493773f5f4af194cba84566016a0c59e0bf8f3b';
+import {restCycle} from './crew-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {bodyStyle,releaseTime,transfer,arrivalStep,recoverStrike} from './combat-footwork.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {guarding,preparing} from './elite-motion-events.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {joinedArms,attackFitting,attackPose,fitMotion,deliver,braceGuard} from './armament.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {lifeMotion} from './life-motion.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {stageBody,finishMotion,settleUpperBody} from './elite-performance.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
+import {FIELD_MOTION,poseSkill,skillTake,phraseSkill} from './combat-choreography.js?rev=c1327afe6d6393645708b088ad93408915cd47dc';
 const rows={
   "U01": [
     "shield-vanguard",

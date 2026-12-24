@@ -86,7 +86,7 @@ const RegionEnvironment=(()=>{
       u[key]=Math.max(0,before-env.rules.damage);
       if(before===u[key])continue;
       u.impact={at:state.elapsed,sx:center.x,sy:center.y};
-      damageReceipt(u).amount+=before-u[key];
+      damageReceipt(u).amount+=before-u[key];globalThis.CoriumVitals?.add(state,u,u[key]-before);
       if(u.id)u.damageTaken=(u.damageTaken||0)+before-u[key];
       if(u[key]>0)continue;
       if(u.id){u.live=false;state.formationDirty=true}else{state.lostCargo+=u.carry;u.carry=0;lost.add(u.side)}

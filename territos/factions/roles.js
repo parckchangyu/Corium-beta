@@ -41,7 +41,7 @@ const RolePassives=(()=>{
       if(!target)return;
       const raw=target.hp*settings().aid*(target.healingReceived??1),actual=Math.min(raw,target.hp-target.curhp);
       if(actual<=0)return;
-      target.curhp+=actual;globalThis.CoriumFieldUX?.credit(state,u,'healed',actual);metric('aidOverheal',raw-actual);FieldAbilities.cue('aid',u,actual,target);
+      target.curhp+=actual;globalThis.CoriumVitals?.add(state,target,actual);globalThis.CoriumFieldUX?.credit(state,u,'healed',actual);metric('aidOverheal',raw-actual);FieldAbilities.cue('aid',u,actual,target);
     }}});
   function protector(target,source){
     if(!target.id||settings().sacrifice<=0)return null;
