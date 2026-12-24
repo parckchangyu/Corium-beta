@@ -1,0 +1,21 @@
+#main.cadet .menuLeft button:disabled{opacity:.36}
+#main.cadet .trainHub header [data-convoy],#main.cadet .trainHub header [data-challenge],#main.cadet .trainHub header [data-district-trial]{display:none}
+#main .cadetAward{margin-left:auto;color:var(--lime);font-size:clamp(10px,1.38vw,18px);white-space:nowrap}
+#main .trainHub .cadetNote{font:500 clamp(10px,1.2vw,16px)/1.4 sans-serif;color:#a8c9d1;letter-spacing:0}
+#main .commission{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;height:100%;padding:0 0 1vh;line-height:1.2}
+#main .commission :is(header,footer){display:flex;align-items:center;gap:1.2vw;color:#a5c8d2;font-size:clamp(10px,1.26vw,19px)}
+#main .commission header strong{color:var(--lime);letter-spacing:.08em}
+#main .commission h2{margin:0;font-size:clamp(14px,2.1vw,29px);color:white}
+#main .commission footer{justify-content:space-between}
+#main .commission footer button{background:var(--lime);color:#101e23;border:0;font-size:clamp(11px,1.5vw,21px);font-weight:800;min-height:clamp(34px,8vh,66px);padding:0 2vw;white-space:nowrap}
+#main .commission footer button:disabled{opacity:.45}
+#main .companies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8vw}
+#main .companies button{display:grid;grid-template-rows:auto auto repeat(5,minmax(0,1fr));gap:.48vh;background:linear-gradient(155deg,color-mix(in srgb,var(--team) 13%,#091828),#071621 72%);border:1px solid #38505d;border-top:3px solid var(--team);color:#deedf0;text-align:left;padding:1.3vh .84vw;min-width:0;min-height:0;position:relative}
+#main .companies button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--team);border-color:var(--team);background:color-mix(in srgb,var(--team) 17%,#071622)}
+#main .companies button[aria-pressed=true]:after{content:'✓';position:absolute;top:1vh;right:.67vw;color:var(--team);font-weight:900}
+#main .companies strong{color:var(--team);font-size:clamp(12px,1.65vw,23px)}
+#main .companies small{color:#aac0cd;font-size:clamp(9px,1.14vw,17px);padding-bottom:.75vh}
+#main .companies span{display:flex;align-items:center;min-height:0;gap:.45vw;border-top:1px solid #bed8ee1c}
+#main .companies img{height:94%;max-width:33%;aspect-ratio:1;object-fit:contain}
+#main .companies b{font-size:clamp(9px,1.14vw,17px);font-weight:600;line-height:1.06;word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:700px){#main .commission header span{font-size:9px}#main .companies img{max-width:28%}#main .companies button{padding:.85vh .7vw}}

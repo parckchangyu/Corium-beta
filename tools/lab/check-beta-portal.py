@@ -115,15 +115,44 @@ def login(p,name,action,start_training=False):
         p.locator('#agreeForm button[type=submit]').click()
     p.locator('.accountLink').wait_for()
     if action=='signup':
-        prompt=p.locator('#onboarding[open]')
-        assert prompt.locator('h2').inner_text()=='튜토리얼을 진행하시겠습니까?'
-        if '--onboarding' in sys.argv[3:]:
-            p.reload(wait_until='domcontentloaded')
-            assert prompt.locator('h2').inner_text()=='튜토리얼을 진행하시겠습니까?'
-        screen(p,'guide-offer')
-        prompt.locator('[data-guide-start]' if start_training else '[data-guide-skip]').tap()
-        prompt.wait_for(state='detached')
-        assert p.evaluate('profileData.rewardBook.training.guides')==start_training
+        p.locator('.trainHub').wait_for()
+        assert p.evaluate("""()=>{
+          showMenu('stages');
+          return inAcademy()&&menu==='training'&&!canLaunch()&&deck.length===0&&
+            !Object.values(profileData.owned).flat().length&&
+            document.querySelector('#menuStages').disabled&&
+            !document.querySelector('#onboarding[open]');
+        }""")
+        if not start_training:
+            # Test all four grants against independent in-memory saves first.
+            assert p.evaluate("""()=>{
+              for(const [f,ids] of Object.entries(CampaignRewards.starters)){
+                const d=academyProfile(),b=d.rewardBook.training;
+                TrainingLedger.advance(b,{completed:Training.ids.slice(0,-1)});
+                if(TrainingLedger.commission(d,b,f)||Object.values(profileShape(d).owned).flat().length)return false;
+                TrainingLedger.advance(b,{completed:['11']});
+                if(!TrainingLedger.commission(d,b,f)||TrainingLedger.commission(d,b,f))return false;
+                const restored=profileShape(profileShape(d));
+                if(restored.faction!==f||restored.deck.join()!==ids.join()||
+                  Object.values(restored.owned).flat().join()!==ids.join())return false;
+              }
+              return true;
+            }""")
+            assert p.evaluate("TrainingProfile.save({completed:Training.ids.slice(0,-1)})")
+            assert p.evaluate("inAcademy()&&!canLaunch()&&TrainingProfile.get().completed.length===18")
+            assert p.evaluate("TrainingProfile.save({completed:['11']})")
+            p.evaluate("showMenu('training')")
+            assert p.locator('[data-company]').count()==4
+            assert p.locator('[data-enlist]').is_disabled()
+            p.locator('[data-company="union"]').tap()
+            if '--academy' in sys.argv:
+                for w,h in [(568,320),(844,390)]:
+                    p.set_viewport_size(dict(width=w,height=h))
+                    p.screenshot(path=out/('reward-'+str(w)+'.png'),timeout=90000)
+            p.locator('[data-enlist]').tap()
+            p.wait_for_function("!inAcademy()&&canLaunch()&&menu==='home'")
+            assert p.evaluate("Object.values(profileData.owned).flat().length===5&&starterDeck('astra').length===0")
+            print('PASS: 0 owned, 18/19 locked, four choices, exactly 5 owned after one grant',flush=True)
     else:
         assert not p.locator('#onboarding[open]').count()
     assert p.locator('.accountLink').inner_text()==name

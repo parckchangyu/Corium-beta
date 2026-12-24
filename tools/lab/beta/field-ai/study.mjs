@@ -1,0 +1,136 @@
+// Examples: node tools/lab/beta/field-ai/study.mjs build/three-beta out.json links 120 2
+// Use stages 480 for campaign pressure, field 10000 / 100000 for independent holdouts.
+// Each pair swaps seats, including the original hands. No saved accounts are read.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {readRoster,scenarioFor,hashValue,seeded} from '../../sim.mjs';
+
+const ids=['union','black_comet','astra','monarch'];
+// Frozen first suggestions from the 1.600 release. Preserve them even if recommendations change.
+const themes=[
+  ['U20','U10','U12','U18','U19'],['B16','B13','B17','B02','B03'],
+  ['A19','A16','A02','A12','A15'],['M16','M07','M02','M20','M13']
+];
+const skills=['FU03','FB01','SA02','FM02'];
+
+function scenario(spec,index){
+  const {kind}=spec,pair=Math.floor(index/2),leg=index%2;
+  if(kind==='links'){
+    const n=Math.floor(pair/6),[i,j]=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]][pair%6];
+    const seed=2654000+n*17+i*4+j,order=leg?[j,i]:[i,j],site=(n+i+j)%4;
+    return {pair,leg,stage:1+(n*7+i*4+j)%20,seed,teams:order.map(k=>ids[k]),decks:order.map(k=>themes[k].slice()),
+      deckSeeds:leg?[seed+2,seed+1]:[seed+1,seed+2],sites:[site,(site+2)%4],firstSide:(n+i)%2,commandSeconds:spec.commandSeconds,
+      maxSeconds:spec.maxSeconds,campaignDifficulty:false,policy:'campaign-ai'};
+  }
+  const stage=1+Math.floor(pair/6)%20;
+  const s=scenarioFor({...spec,stage,deckSize:5,stageCount:20,factionIds:ids,policy:'campaign-ai'},pair,leg,'holdout');
+  s.campaignDifficulty=kind==='stages';
+  return s;
+}
+
+function run(spec){
+  const {source,start,stop}=spec;
+  // Instrument reads at AI decision boundaries only for the tiny links cohort.
+  // Scripted pressure compares the first AI deployment and first hull damage.
+  const observer=`
+    const planBefore=SeasonActives.ai;
+    let seen,first,damage;
+    SeasonActives.ai=function(){
+      if(state.elapsed>=(state.nextSkillThink||0)){
+        if(sample==='stages'){
+          if(!first&&state.captains.some(c=>c.side===1&&c.live&&!c.boss))first=state.round;
+          if(!damage&&state.carrierHP[0]<state.carrierMaxHP)damage=state.round;
+        }else if(sample==='links'&&state.phase==='action'){
+          for(const u of state.captains){
+            if(!u.live||!state.skillSides.includes(u.side))continue;
+            const id=u.activeSkills.find(v=>skills.includes(v));
+            if(!id)continue;
+            const rule=FieldAbilities.skillFor(u,id);
+            const targets=id==='FM02'?state.royalMarks.filter(t=>t.side===u.side&&t.round===state.round&&t.follow):[...state.captains,...state.troops];
+            if(targets.some(t=>FieldAbilities.valid(u.side,u,t,id)&&SeasonActives.chainHint(u,t,rule)))seen[id]++;
+          }
+        }
+      }
+      return planBefore();
+    }
+    return s=>{
+      first=damage=null;
+      seen=Object.fromEntries(skills.map(k=>[k,0]));
+      const value=driveMatch(s);
+      return {value,first,damage,seen};
+    };
+  `;
+  const play=new Function('self','Math','sample','skills',source+'\n'+(spec.kind==='field'?'return s=>({value:driveMatch(s)})':observer))({},Object.create(Math),spec.kind,skills);
+  const results=[];
+  for(let i=start;i<stop;i++){
+    const s=scenario(spec,i);
+    const {value:v,seen,first,damage}=play(s);
+    assert.ok(v.corium.every(Number.isFinite)&&v.carrierHP.every(Number.isFinite));
+    results.push({index:i,stage:s.stage,site:s.sites[0],firstSide:s.firstSide,teams:s.teams,
+      winner:v.winner===null?null:s.teams[v.winner],outcome:v.outcome,reason:v.reason,round:v.round,boss:v.scriptedGuardian,
+      chains:skills.map(k=>v.skills[k]?.chains||0),seen,first,damage});
+    if(results.length===100)parentPort.postMessage(results.splice(0));
+  }
+  if(results.length)parentPort.postMessage(results);
+}
+
+function report(rows){
+  const counts=key=>rows.reduce((m,r)=>{const k=r[key];m[k]=(m[k]||0)+1;return m},{});
+  const sum=f=>rows.reduce((n,r)=>n+f(r),0);
+  const links=Object.fromEntries(skills.map((k,i)=>[k,{windows:sum(r=>r.seen?.[k]||0),games:sum(r=>Number(!!r.seen?.[k])),casts:sum(r=>r.chains[i])}]));
+  const win={};
+  for(const team of ids){
+    const pairs=[];
+    for(let i=0;i<rows.length;i+=2){
+      if(!rows[i].teams.includes(team))continue;
+      pairs.push((Number(rows[i].winner===team)+Number(rows[i+1].winner===team))/2);
+    }
+    const rate=pairs.reduce((n,v)=>n+v,0)/pairs.length;
+    const rnd=seeded(1610),sample=[];
+    for(let i=0;i<1000;i++){
+      let s=0;
+      for(let j=0;j<pairs.length;j++)s+=pairs[Math.floor(rnd()*pairs.length)];
+      sample.push(s/pairs.length);
+    }
+    sample.sort((a,b)=>a-b);
+    win[team]={games:pairs.length*2,rate,paired95:[sample[24],sample[974]]};
+  }
+  const stages=[];
+  for(let stage=1;stage<=20;stage++){
+    const a=rows.filter(r=>r.stage===stage);
+    const median=k=>{const v=a.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);return v[Math.floor(v.length/2)]??null};
+    stages.push({stage,n:a.length,firstDeployment:median('first'),firstHullHit:median('damage'),seat0Wins:a.filter(r=>r.outcome==='win').length});
+  }
+  return {count:rows.length,win,reason:counts('reason'),outcome:counts('outcome'),seats:counts('site'),firstSide:counts('firstSide'),
+    bosses:counts('boss'),meanRound:sum(r=>r.round)/rows.length,links,stages};
+}
+
+if(!isMainThread)run(workerData);
+else{
+  const [dir,dest,kind='links',count='120',workers='2']=process.argv.slice(2);
+  const n=Number(count),w=Number(workers);
+  assert.ok(dir&&dest&&['links','field','stages'].includes(kind));
+  assert.ok(Number.isSafeInteger(n)&&n>=12&&n<=100000&&n%2===0);
+  assert.ok(Number.isSafeInteger(w)&&w>0&&w<=8);
+  const file=join(dir,'campaign-study.js'),source=readFileSync(file,'utf8'),units=readRoster(dir);
+  const seed=kind==='stages'?1610048:n>=100000?1650100:1610010;
+  const commandSeconds=Number(source.match(/const CFG=\{[^}]*command:(\d+),action:/)?.[1]);
+  assert.ok([40,50].includes(commandSeconds),'Unexpected packaged command clock');
+  const rows=[],spec={kind,seed,units,commandSeconds,maxSeconds:(commandSeconds+60)*50+50};
+  await Promise.all(Array.from({length:w},(_,i)=>new Promise((ok,fail)=>{
+    const start=Math.floor(n*i/w),stop=Math.floor(n*(i+1)/w);
+    const job=new Worker(new URL(import.meta.url),{workerData:{...spec,source,start,stop}});
+    job.on('message',chunk=>{rows.push(...chunk);console.error(rows.length+'/'+n)});
+    job.on('error',fail);job.on('exit',code=>code?fail(Error('Worker failed '+code)):ok());
+  })));
+  rows.sort((a,b)=>a.index-b.index);
+  assert.equal(rows.length,n);assert.ok(rows.every((r,i)=>r.index===i));
+  assert.equal(source,readFileSync(file,'utf8'),'engine changed during run');
+  const summary=report(rows);
+  const result={commandSeconds,engine:hashValue(source),roster:hashValue(units),kind,seed,n,workers:w,summary,rows};
+  writeFileSync(dest,JSON.stringify(result)+'\n',{flag:'wx'});
+  console.log(JSON.stringify(summary,null,2));
+  if(rows.some(r=>r.outcome==='timeout'))process.exitCode=1;
+}

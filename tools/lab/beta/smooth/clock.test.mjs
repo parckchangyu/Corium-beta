@@ -1,0 +1,61 @@
+// Compare the real player frame loop to its uninterrupted fixed-step tick.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import vm from 'node:vm';
+import {seeded} from '../../sim.mjs';
+
+const read=file=>readFileSync(join(process.env.CORIUM_PLAYER,file),'utf8');
+const factions=[...read('index.html').matchAll(/src="\.\/(territos\/factions\/[a-z0-9_]+\.js)/g)].map(m=>m[1]);
+const player=['territos/captains.js',...factions,'territos/v17/season.js','territos/v17/environment.js',
+  'territos/v17/combat-art.js','territos/battle-v15.js'].map(read).join('\n;\n');
+function run(id,win,sliced){
+  let now=0,draws=0,syncs=0;
+  const el={clientWidth:844,clientHeight:390,classList:{add(){},remove(){},contains:()=>true},
+    style:{},addEventListener(){},getContext(){return {}}};
+  const ctx=vm.createContext({window:{},self:{},setTimeout(){},document:{getElementById:()=>el},seeded,assert,
+    devicePixelRatio:1,LandscapeGate:{blocked:()=>false},requestAnimationFrame(){},performance:{now:()=>now+=6},
+    PresentationBridge:{sync(scene){assert.equal(scene.settlingCommand,false);syncs++}},
+    TerritosWorld:{render(canvas,w,h,scene){assert.equal(scene.settlingCommand,false);draws++}},id,win,sliced});
+  const code='function updateHUD(){}function renderMenu(){}function uiSound(){}\n'+player;
+  const result=vm.runInContext('(function(){\n'+code+'\nreturn ('+round.toString()+')()})()',ctx);
+  return {result,draws,syncs};
+}
+function round(){
+  stage=id;mute=true;Math.random=seeded(1610);prefFaction='union';deck=SQUAD_STARTERS.union.slice();
+  start({sites:[0,2],teams:['union','black_comet'],enemyDeck:SQUAD_STARTERS.black_comet.slice(),skillSides:[]});
+  state.ready=[true,true];
+  for(const side of [0,1]){
+    state.upgrades[side][2]=4;
+    for(let i=0;i<8;i++)spawnTrooper(side);
+    const u=makeCaptain(side?'B01':'U01',side,3,side?0:7);
+    state.captains.push(u);u.route=[{x:3,y:side?1:6}];u.commands=['move'];
+  }
+  if(win)state.corium[0]=CFG.goal-1;
+  if(!sliced)tick(BATTLE_STEP);
+  else{
+    last=0;BattleFrameClock.advance(state,0);frame(50);
+    assert.equal(state.settlingCommand,true);
+    assert.equal(canManageField(),false);
+    const at=state.elapsed;
+    document.hidden=true;frame(2000);document.hidden=false;
+    state.pause=true;frame(3000);state.pause=false;
+    assert.equal(state.elapsed,at);
+    for(let i=1;i<=CFG.command/BATTLE_STEP&&state.settlingCommand;i++)frame(3000+16*i);
+    assert.equal(state.settlingCommand,false);
+  }
+  assert.equal(state.phase,win?'ended':'action');
+  const {phase,round,time,left,elapsed,compressedSeconds,corium,carrierHP,winner,spawns,site,
+    mineWorkers,upgrades,captains,troops,environment}=state;
+  return JSON.stringify({phase,round,time,left,elapsed,compressedSeconds,corium,carrierHP,winner,spawns,site,
+    mineWorkers,upgrades,captains,troops,environment},(key,value)=>value instanceof Set?[...value]:value);
+}
+for(const stage of [1,6,11,16])for(const win of [false,true]){
+  test('stage '+stage+' · sliced command settlement preserves '+(win?'early resource victory':'all deliveries and action boundary'),()=>{
+    const direct=run(stage,win,false),split=run(stage,win,true);
+    assert.equal(split.result,direct.result);
+    assert.equal(split.syncs,1);
+    assert.equal(split.draws,1);
+  });
+}

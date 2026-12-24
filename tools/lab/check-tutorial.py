@@ -43,7 +43,7 @@ def check_tutorial(page, out, timed):
         # Fast-forward the live clock between decisions without changing game state.
         page.evaluate("""n=>{
           const root=$('training');
-          for(let i=0; i<800 && +root.dataset.step===n && !root.querySelector('[data-next]'); i++)
+          for(let i=0; i<CFG.command/BATTLE_STEP && +root.dataset.step===n && !root.querySelector('[data-next]'); i++)
             Training.step(BATTLE_STEP);
         }""",n)
         if page.evaluate("n=>+$('training').dataset.step===n && !!$('training').querySelector('[data-next]')", n):

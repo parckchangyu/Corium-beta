@@ -30,9 +30,6 @@ globalThis.DistrictTrials=function(h){
   }
   function quarry(){
     field(6,776);
-    // This is a damaged rock with one hit left. Its destruction and the
-    // actual opening of the tile are resolved by the ordinary attack path.
-    while(rock.hp>1)RegionEnvironment.hitRock(rock);
   }
   function grove(){
     order='';value='';
@@ -72,13 +69,13 @@ globalThis.DistrictTrials=function(h){
   const move=()=>planMove(hero,to);
   return {D2:[
     {title:'적철 채석장 · 낙석',enter:quarry,
-      text:'한 번만 더 맞으면 부서질 암석이에요\n뒤따르는 수송대의 길을 열려면?',
+      text:'암석은 한 번만 맞으면 부서져요\n뒤따르는 수송대의 길을 열려면?',
       tiles:()=>[mark(rock,'낙석'),mark(to,'우회')],
       choices:[choice('암석 공격',()=>planAttack(hero,rock)),choice('옆길 우회',move)]},
     play('낙석 칸에 길이 열리는지 확인하세요'),
     result(0,()=>RegionEnvironment.rockAt(rock)?'막힘':'개방',
       ()=>value==='개방'?'수송로를 열었어요':'엘리트만 이동했어요',
-      ()=>value==='개방'?'마지막 일격으로 바위를 없앴어요\n다음 수송대는 이 칸을 지날 수 있어요':
+      ()=>value==='개방'?'한 번의 공격으로 바위를 없앴어요\n다음 수송대는 이 칸을 지날 수 있어요':
         '옆길로 돌아가면 엘리트는 곧바로 움직일 수 있어요\n원래 길에는 암석이 남아요','낙석 칸 상태'),
 
     {title:'수액림 · 세 광산',enter:grove,

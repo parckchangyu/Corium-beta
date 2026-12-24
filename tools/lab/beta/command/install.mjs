@@ -31,6 +31,7 @@ function season(s,one){
       assert.equal(u.id[0],id[1]);assert.equal(u.activeSkills.length,2);u.activeSkills.push(id);
     }
   }
+  release.economy.environment.rockfall.hits=1;
   const active=new Set(units.flatMap(u=>u.activeSkills));
   assert.equal(active.size,35);
   release.balanceVersion=digest(JSON.stringify({units,economy:release.economy}));

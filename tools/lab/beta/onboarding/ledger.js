@@ -38,7 +38,20 @@ const TrainingLedger=(()=>{
     if(patch&&Object.hasOwn(patch,'cursor'))book.cursor=cursor(patch.cursor);
     syncCursor(book);
   }
+  const graduated=book=>ids.every(id=>book?.completed?.includes(id));
+  function commission(data,book,faction){
+    if(data.rewardBook?.commission!=='pending'||book.claimed||!graduated(book)||
+        !Object.hasOwn(CampaignRewards.starters,faction))return null;
+    const roster=CampaignRewards.starters[faction].slice();
+    if(roster.length!==5||new Set(roster).size!==5)return null;
+    data.owned=Object.fromEntries(Object.keys(CampaignRewards.starters).map(f=>[f,f===faction?roster.slice():[]]));
+    data.faction=faction;data.deck=roster;data.activePreset=1;
+    data.presets={[faction+'|1']:roster.slice()};data.stage=1;
+    data.rewardBook.commission=faction;book.claimed=true;book.cursor=null;
+    return roster.slice();
+  }
   function redeem(data,book,course){
+    if(data.rewardBook?.commission)return null;
     if(book.claimed||course?.length!==ids.length||!ids.every(id=>course.includes(id)&&book.completed.includes(id)))return null;
     const pool=Supply.pools(data).find(p=>p.id==='mixed');
     if(!pool?.units.length)return null;
@@ -48,5 +61,5 @@ const TrainingLedger=(()=>{
     book.claimed=true;
     return results;
   }
-  return {clean,advance,redeem};
+  return {clean,advance,redeem,graduated,commission};
 })();

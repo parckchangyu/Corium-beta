@@ -32,11 +32,15 @@ globalThis.Training=(()=>{
     const {completed,cursor,claimed,checkpoints}=profile(),next=upcoming();
     selected??=next.slice(0,2);
     const topic=topics.find(t=>t.key===selected),complete=completed.length===ids.length;
+    const enrolled=profileData.rewardBook?.commission;
+    if(enrolled==='pending'&&complete&&TrainingLedger.graduated(profileData.rewardBook.training)){
+      return AcademyReward.mount(pane);
+    }
     const crate=globalThis.SupplyReveal.preview('mixed');
     pane.innerHTML=`<section class="trainHub">
       <header><h2>훈련</h2><button type="button" data-convoy>첫 작전 체험</button><button type="button" data-challenge>한 수 도전</button><button type="button" data-district-trial>지역 도전</button><strong>${completed.length} / ${ids.length}</strong>
       <progress max="${ids.length}" value="${completed.length}" aria-label="훈련 이수"></progress>
-      <button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button></header>
+      ${enrolled?'<span class="cadetAward">'+(claimed?'수료 완료':'수료 보상 · 세력 선택 후 5기')+'</span>':`<button type="button" data-diploma ${claimed||!complete||claiming?'disabled':''}><img alt="" src="${crate}">${claimed?'수료 보상 수령 완료':complete?'통합 상자 1개 받기':'수료 보상　통합 상자 1개'}</button>`}</header>
       <div class="trainBody"><div class="trainTopics" role="group" aria-label="훈련 과목">
       ${topics.map(t=>`<button type="button" data-topic="${t.key}" aria-pressed="${t===topic}">
       <small>${t.key}</small>${icon(t.emblem)}<b>${t.name}</b>${t.items.every(i=>completed.includes(i.id))?'<i aria-label="완료">✓</i>':next.startsWith(t.key)?'<i>›</i>':''}</button>`).join('')}</div>
@@ -49,6 +53,9 @@ globalThis.Training=(()=>{
         (past&&id==='08C'?'<button type="button" data-timed>실전 연습　·　멈춤 없이 재도전　›</button>':'');
       }).join('')}</div></article></div></section>`;
     const box=pane.querySelector('.trainHub'),list=box.querySelector('.trainTopics');
+    if(enrolled==='pending'){
+      box.querySelector('article p').insertAdjacentHTML('afterend','<small class="cadetNote">훈련용 대원은 임시 배치됩니다<br>전 과목 수료 후 전장과 친구대전이 열립니다</small>');
+    }
     const current=list.querySelector('[aria-pressed=true]');
     list.scrollTop=scroll??(current.offsetTop-list.clientHeight/2+current.offsetHeight/2);
     box.onclick=e=>{
@@ -295,7 +302,7 @@ globalThis.Training=(()=>{
       const complete=profile().completed.length===ids.length;
       selected=upcoming().slice(0,2);
       item={wide:true,title:complete?'전 과목 수료':'훈련 완료',
-        text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?'\n훈련 목록에서 통합 상자를 받아 주세요':'')};
+        text:all.find(i=>i.id===s.id).title+'　✓'+(complete&&!profile().claimed?(inAcademy()?'\n훈련 목록에서 첫 세력을 선택하세요':'\n훈련 목록에서 통합 상자를 받아 주세요'):'')};
     }
     s.current=item;
     setPlayback(!!item.play);

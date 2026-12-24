@@ -212,19 +212,17 @@
     user=a;masterKey=grant||'';
     if(masterKey&&localStorage.getItem(lockFlag())===auth.session)await lockLab();
     if(!a.learningAccepted){cloudReady=false;return requireAgreement()}
-    const draft=JSON.parse(localStorage.getItem(saveKey())||'null');
-    let data=a.progress||SESSION_DEFAULT();
-    if(draft&&draft.rev===a.revision)data=draft.data;
-    else if(draft&&draft.rev!==a.revision&&JSON.stringify(draft.data)!==JSON.stringify(a.progress)){
-      return resolveConflict(draft);
-    }else if(!a.revision){
-      const legacy=readProfiles()[LOCAL_COMMAND]?.data;
-      if(legacy&&!localStorage.getItem(NS+'imported')&&(legacy.credits!==350||legacy.journal?.s1?.completed?.length||legacy.rewardBook?.xp>0||Object.values(legacy.owned||{}).some(ids=>ids.length>5))){
-        panel('이전 진행 기록 발견','<p>이 기기의 기존 베타 기록을 현재 계정에 복사할까요? 원본은 유지됩니다</p><div class="row"><button id="keepLocal" class="primaryAction">기록 이어가기</button><button id="newLocal">새로 시작</button></div>',true,true);
-        $('keepLocal').onclick=()=>{localStorage.setItem(NS+'imported',a.id);activate(legacy,true)};
-        $('newLocal').onclick=()=>activate(SESSION_DEFAULT(),true);return;
-      }
+    // An earlier campaign and its queued writes cannot cross the new enrollment.
+    let data=a.progress||academyProfile();
+    let draft=JSON.parse(localStorage.getItem(saveKey())||'null');
+    if(draft&&(!draft.data?.rewardBook?.commission||
+        (a.revision&&data.rewardBook?.epoch!==draft.data.rewardBook.epoch)||
+        (data.rewardBook?.commission&&data.rewardBook.commission!=='pending'&&
+          draft.data.rewardBook.commission!==data.rewardBook.commission))){
+      localStorage.removeItem(saveKey());draft=null;
     }
+    if(draft&&draft.rev===a.revision)data=draft.data;
+    else if(draft&&JSON.stringify(draft.data)!==JSON.stringify(a.progress))return resolveConflict(draft);
     await activate(data,!!draft||!a.revision);
   }
   const backupKey=()=>NS+'backup:'+user.id;
@@ -261,6 +259,8 @@
     }catch{notice('기록을 준비하지 못했어요 · 저장 공간을 확인해 주세요')}
   }
   async function restoreBackup(record,music){
+    if(profileData.rewardBook.commission&&(inAcademy()||record?.rewardBook?.commission!==profileData.rewardBook.commission||
+        record.rewardBook.epoch!==profileData.rewardBook.epoch))return toast('이번 원정의 백업만 복원할 수 있어요');
     if(!readyToMove()||!record||profileData.master)return toast('일반 모드에서 동기화 상태를 확인하세요');
     const name=activeProfile,owner=user;
     try{
@@ -318,6 +318,11 @@
     cloudReady=true;
     await recoverSettlements();
     if(dirty){lastSave='';sync()}
+    if(inAcademy()){
+      signupSession=null;localStorage.removeItem(PENDING_OFFER);
+      if(location.hash==='#restore-profile')await checkImport();
+      return;
+    }
     if(await checkImport())return;
     // Only an explicit signup offers training. Returning accounts, consent
     // renewals and initial zero-revision imports from ordinary login do not.
@@ -463,7 +468,7 @@
     masterKey=key;
     // Neither the grant nor the practice switch belongs in a campaign save.
     if(!profileBaseline||!profileData)return;
-    setPracticeSquad(!!key);
+    setPracticeSquad(!!key&&profileData.rewardBook?.commission!=='pending');
     if(!key&&cloudReady)stage=CampaignRewards.next(profileData,prefFaction,stage);
     header();
   }

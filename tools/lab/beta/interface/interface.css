@@ -1,0 +1,52 @@
+/* Static fine rules and solid large hit targets instead of live backdrop filters. */
+#app #main{--signal:#d9fa89;--pane:#071825;--rim:#c7e5ee30;--muted:#afc4cc;--ink:#f3f6f0}
+#main .mast{background:linear-gradient(180deg,#020d1773,transparent);font-variant-numeric:tabular-nums}
+#main .menuLeft{border-bottom-color:var(--rim)}
+#main .menuLeft button{font-weight:650;letter-spacing:-.025em;color:#c3d4da}
+#main .menuLeft button[aria-current=page],#main .operationModes [aria-pressed=true]{background:linear-gradient(0deg,#d7ff8519,transparent 75%);color:var(--signal);box-shadow:inset 0 -2px 0 var(--signal)}
+#main .menuLeft button:focus-visible,#main button:focus-visible{outline:2px solid white;outline-offset:-2px}
+#main .homeCopy h1{letter-spacing:.012em;font-weight:900;text-shadow:0 2px 8px #02101b55}
+#main .homeCopy .seasonKicker{color:var(--signal);font-weight:750}
+#main .homeCopy p{color:#d4e4e9;letter-spacing:.035em}
+#main .homeActions{background:linear-gradient(90deg,#07141be6,#071b29ad 72%,#07192800);box-shadow:0 -1px 0 #daeef020}
+#main .homeLinks button{font-weight:650;color:#ebf1ef}
+#main .homeActions .launchMain,#app #readyBtn:not(:disabled),#main .commission footer button:not(:disabled),#main .flGo:not(:disabled){
+ background:linear-gradient(107deg,#edffab 0%,#d7fb84 55%,#b4e972 100%);
+ box-shadow:inset 0 1px 0 #fff9,inset 0 -3px 0 #455d3740;color:#081b1c;text-shadow:none;
+ clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)
+}
+#main .commission h2{font-weight:850}
+#main .commission header strong{border-left:3px solid var(--signal);padding-left:.75em}
+#main .commission header span{margin-inline-start:auto;color:#d6e4e9}
+#main .companies [data-company=union]{--flag:url(./assets/three/carriers/banner-union.webp)}
+#main .companies [data-company=black_comet]{--flag:url(./assets/three/carriers/banner-black_comet.webp)}
+#main .companies [data-company=astra]{--flag:url(./assets/three/carriers/banner-astra.webp)}
+#main .companies [data-company=monarch]{--flag:url(./assets/three/carriers/banner-monarch.webp)}
+#main .companies button[data-company]{border-radius:2px;isolation:isolate;overflow:hidden;transition:border-color .16s}
+#main .companies button[data-company]::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+ background:linear-gradient(90deg,#04141fdd,#06192380),linear-gradient(transparent,#08161e 31%),var(--flag) center 0/100% auto no-repeat;opacity:.85}
+#main .companies button span{gap:.68vw}
+#main .companies button b{font-size:clamp(9px,1.36vw,20px)}
+#main .companies button small{color:#c2d8df}
+#main .companies button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--team);background:color-mix(in srgb,var(--team) 19%,#081828)}
+#main .companies button[aria-pressed=true]::before{opacity:.48}
+#main .companies button[aria-pressed=true]::after{color:#081721;display:grid;place-items:center;font-size:clamp(10px,1.2vw,16px);background:var(--team);width:1.45em;height:1.45em;border-radius:50%}
+#app #hud{font-variant-numeric:tabular-nums;isolation:isolate}
+#app #hud:before{content:'';position:absolute;pointer-events:none;inset:-14px -6% -3px;z-index:-1;
+ background:linear-gradient(180deg,#03101bfa,#071824a8 74%,#05182528);
+ clip-path:polygon(0 0,100% 0,95% 100%,5% 100%)}
+#app #hud .center{background:linear-gradient(#06141ac9,#0b213355)}
+#app #hud .oreRead small{color:#c6d4dc;letter-spacing:.015em}
+#app #hud #timerText{font-weight:850;letter-spacing:.01em}
+#app #hud #phaseLabel{font-weight:700}
+#app #left .deployedSide{--wing:#82eed7}
+#app #left .deployedSide[data-side="1"]{--wing:#ff9a83}
+#app #left .deployedSide>small{color:var(--wing);text-shadow:0 1px 3px #02101aff}
+#app #left .slotWrap>button{border-radius:5px;background-color:#0517239c}
+#app #left .slotWrap>button.filled{border-left:2px solid var(--wing)}
+#app #left .slotWrap>button.active{box-shadow:0 0 0 1px #dfff91,inset 0 0 0 1px #dfff91}
+#app #toolbar button{background-color:#051723bf;border-color:#abcfd950}
+#app #modal.eliteDock.open{border-radius:8px;border-color:#94d4cf66;box-shadow:0 4px 12px #030b1466,inset 0 1px #b0efec25;
+ background:linear-gradient(105deg,#102e39f7,#071923fa 47%,#0b2530fa)}
+#app #modal.eliteDock .commandActions>button{border-radius:4px}
+#app #modal.eliteDock .commandActions>button:not(:disabled):active,#app #readyBtn:active{filter:brightness(1.15)}
