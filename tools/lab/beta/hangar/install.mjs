@@ -21,6 +21,8 @@ export async function installHangar(patch,one){
     return one(s,'commitManualSquad(aboard?deck.filter(x=>x!==id):[...deck,id])','commitManualSquad(BoardingSeats.edit(deck,id))');
   });
   await patch('territos/v17/shell.js',s=>{
+    // Only nameless slots use these defaults. Keep saved names and slot IDs.
+    s=one(s,"const squadNames=['알파','베타','시에라']","const squadNames=['알파','베타','오메가']");
     s=one(s,'const seats=Array.from({length:DECK_SIZE},(_,i)=>deck[i]?tile(unitById(deck[i]),true):',
       `const bench=pool.filter(u=>owned.includes(u.id)&&!deck.includes(u.id));
   const seats=BoardingSeats.row(deck).map((id,i)=>id?tile(unitById(id),true):`);

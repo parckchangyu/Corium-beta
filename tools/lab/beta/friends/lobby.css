@@ -11,22 +11,16 @@
   color:#f1f6ed;font:550 clamp(11px,1.36vw,16px)/1.3 system-ui;
   letter-spacing:-.025em;word-break:keep-all
 }
-.friendLobby{display:grid;grid-template-columns:minmax(167px,28%) minmax(0,1fr);gap:var(--fl-gap);max-height:485px}
+.friendLobby{display:grid;grid-template-columns:minmax(167px,30%) minmax(0,1fr);gap:var(--fl-gap);max-height:440px}
 .friendLobby section,.flChooser{
-  background:linear-gradient(112deg,#132c39f7,#081a27f5);border:1px solid var(--fl-line);
+  background:linear-gradient(120deg,#102e3cd9,#061725e6);border:1px solid var(--fl-line);
   border-radius:8px;box-shadow:0 7px 25px #04111959
 }
 .friendLobby section{display:flex;flex-direction:column;min-width:0;gap:var(--fl-gap);padding:clamp(6px,1.7dvh,22px)}
-.friendLobby header,.flChooser header,.flFoot,.flSeats{
+.friendLobby header,.flChooser header,.flSeats{
   display:flex;align-items:center;justify-content:space-between;gap:var(--fl-gap)
 }
 .friendLobby header,.flChooser header{min-height:var(--fl-control)}
-.friendLobby header strong,.flChooser strong{font-size:1.38em;font-weight:800}
-.friendLobby .flSettings header span{color:var(--fl-active);font-weight:700}
-.friendLobby .flSettings label{display:grid;gap:3px;color:var(--fl-dim)}
-.friendLobby .flSettings label select{width:100%;min-width:0}
-.friendLobby .flSettings p,.flChooser p{margin:0;color:var(--fl-dim);font-size:.95em}
-.friendLobby .flSettings p{margin-top:auto}
 .friendLobby :is(select,input,button),.flChooser button{
   min-width:0;min-height:var(--fl-control);padding:.25em .55em;margin:0;box-sizing:border-box;
   color:#ecf3f2;border:1px solid var(--fl-line);border-radius:5px;
@@ -58,11 +52,6 @@
 .flUnit>span{font-size:.9em;color:var(--fl-dim)}
 .flSeats{color:var(--fl-dim);font-size:.95em;line-height:1.25}
 .flSeats span[data-on=true]{color:var(--fl-active)}
-.flFoot .flNotice{color:var(--fl-dim);min-width:0;font-size:.95em;overflow-wrap:anywhere}
-.flFoot .flNotice.problem{color:#ffbcaf}
-.flFoot button{flex:none}
-.flFoot button.flGo{font-weight:800;padding-inline:1.1em;color:#112734;background:var(--fl-active);border-color:#d7f2a5}
-.flFoot button[data-unready]{background:#1a3945;color:#ddf9a6}
 .friendLobby .flLink[hidden]{display:none}
 .flChooser[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--fl-gap);padding:var(--fl-gap);
   width:min(89vw,720px);max-height:87dvh;box-sizing:border-box;overflow:hidden}
@@ -70,18 +59,56 @@
 .flChooser header strong{margin-right:auto}
 .flChooser>div{overflow:auto;overscroll-behavior:contain;padding:3px;grid-auto-rows:max-content}
 .flChooser [data-lead]{border-color:var(--fl-active);color:var(--fl-active)}
-@media(max-height:420px),(max-width:730px){
-  .friendLobby,.flChooser{--fl-gap:5px;--fl-control:31px;font-size:clamp(10px,1.7vw,12px)}
+
+.friendLobby .flEntry{justify-content:center;position:relative;border-top:2px solid #85e4d3a6;gap:clamp(5px,1.7dvh,15px);padding:clamp(10px,1.65vw,24px)}
+.friendLobby .flTitle,.friendLobby .flJoin,.friendLobby .flOr,.friendLobby .flMake,.friendLobby .flPresets,.friendLobby .flCopies,.friendLobby .flActions{display:flex;align-items:center;gap:var(--fl-gap)}
+.friendLobby .flTitle{justify-content:space-between;color:#a6d0d6;line-height:1.2}
+.friendLobby .flTitle b,.friendLobby .flEntry label{font-weight:800;color:#e8fbfc}
+.friendLobby .flMake{min-height:clamp(42px,10.5dvh,72px);justify-content:center;font-size:1.3em}
+.friendLobby .flGo{color:#0b222c;font-weight:850;background:var(--fl-active);border-color:#e1ff9a}
+.friendLobby button[data-unready]{background:#183b46;color:#dff7ab}
+.friendLobby .flOr{justify-content:center;color:#92acb3;font-size:.95em}
+.friendLobby .flOr:before,.friendLobby .flOr:after{content:'';flex:1;height:1px;background:#9acdce40}
+.friendLobby .flJoin input,.friendLobby .flLink{width:0;flex:1;cursor:text;min-height:var(--fl-control);background:#061a25;color:#e1ffff;font:700 16px/1.15 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.03em;border-color:#71b2c0a8;padding:.28em .42em}
+.friendLobby .flJoin input::placeholder{font:500 .84em/1.2 system-ui;color:#95b8c3;letter-spacing:-.01em}
+.friendLobby .flJoin button{flex:none;background:#164b54;border-color:#65c6bf;color:#bcfff7;font-weight:780;padding-inline:1.2em}
+.friendLobby .flCopies button,.friendLobby .flActions .flGo,.friendLobby .flPresets button{flex:1}
+.friendLobby .flCopies button{background:#113343aa;color:#bdebe8;font-weight:680}
+.friendLobby .flCode{display:block;font:800 clamp(19px,3.3vw,38px)/1.26 ui-monospace,monospace;letter-spacing:.06em;color:#b3ffed;text-align:center;white-space:nowrap;user-select:text;-webkit-user-select:text}
+.friendLobby .flCode[data-long=true]{font-size:clamp(11px,1.95vw,23px);letter-spacing:0}
+.friendLobby .flLink{width:100%;text-transform:none;position:absolute;bottom:4px;left:0;z-index:1}
+.friendLobby .flNotice{min-height:1.3em;color:#b4d2d9;font-size:.94em;overflow-wrap:anywhere;text-align:center}
+.friendLobby .flNotice.problem{color:#ffc6b7}
+.friendLobby header #flTeam{flex:0 1 36%;min-width:0}
+.friendLobby .flPresets{flex:1}
+.friendLobby .flPresets button{background:#0f293a99;font-weight:750;color:#ceebef}
+.friendLobby .flPresets button[data-empty=true]{color:#91a8ae;border-style:dashed}
+.friendLobby .flPresets button[aria-pressed=true]{color:#e6ffac;background:#2b4d4eaa;border:1px solid #c2f696;box-shadow:inset 0 -2px #cbf387}
+.friendLobby .flSettings{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:var(--fl-gap)}
+.friendLobby .flSettings select{width:100%;max-width:100%}
+.friendLobby .flPresetTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friendLobby .flSeats span:last-child{flex:none}
+.friendLobby .flEmpty{background:transparent;border-style:dashed;font-size:1.55em;color:#82b5be}
+.friendLobby .flUnit b{font-size:clamp(11px,1.25vw,15px);line-height:1.15;overflow-wrap:anywhere;white-space:normal;word-break:keep-all}
+.friendLobby .flUnit small{font-size:.96em}
+@media(max-height:440px),(max-width:730px){
+  .friendLobby,.flChooser{--fl-gap:5px;--fl-control:31px;font-size:clamp(10px,1.6vw,12px)}
   .friendLobby .flSquad{padding:6px}
   .friendLobby .flUnit img{height:clamp(32px,13dvh,52px)}
-  .friendLobby .flSettings label{grid-template-columns:2em minmax(0,1fr);align-items:center;gap:4px}
-  .friendLobby .flSettings select{padding-inline:.3em}
-  .flFoot .flNotice{font-size:1em}
+  .friendLobby select{padding-inline:.25em}
+  .friendLobby .flNotice{font-size:1em}
+  .friendLobby .flEntry{padding:8px;gap:6px}
 }
-@media(max-height:340px),(max-width:650px){
-  .friendLobby{grid-template-columns:minmax(150px,30%) minmax(0,1fr);--fl-control:29px}
+@media(max-height:345px),(max-width:660px){
+  .friendLobby{grid-template-columns:minmax(155px,31%) minmax(0,1fr);--fl-control:28px;--fl-gap:4px}
   .friendLobby .flSeats{font-size:1em;gap:4px}
-  .friendLobby .flFoot{column-gap:4px;row-gap:2px;flex-wrap:wrap;justify-content:flex-end}
-  .friendLobby .flFoot .flNotice{margin-right:auto;flex:1 0 85px}
   .friendLobby .flUnit small{font-size:1em}
+  .friendLobby .flUnit b{font-size:10px}
+  .friendLobby .flEntry{padding:6px;gap:4px}
+  .friendLobby .flMake{min-height:36px}
+  .friendLobby .flJoin input{font-size:13px}
+  .friendLobby .flJoin button{padding-inline:.85em}
+  .friendLobby .flUnit img{height:34px}
+  .friendLobby header #flTeam{flex-basis:34%}
+  .friendLobby .flSettings{grid-template-columns:1.58fr 1fr 1fr}
 }

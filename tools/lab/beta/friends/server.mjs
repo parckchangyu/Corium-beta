@@ -7,7 +7,24 @@ import {resolve} from 'node:path';
 import {createEngine,isValidSquad} from './engine.mjs';
 import {project} from './view.mjs';
 
-const token=(bytes=24)=>randomBytes(bytes).toString('base64url');
+const token=()=>randomBytes(24).toString('base64url');
+const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// Public invitations identify a room. They never authorize resuming a seat.
+export function allocateRoomCode(rooms){
+  let code;
+  do{
+    code=Array.from({length:8},()=>alphabet[randomInt(alphabet.length)]).join('');
+  }while(rooms.has(code));
+  return code;
+}
+export function normalizeRoomCode(input){
+  if(typeof input!=='string')return null;
+  const code=input.trim();
+  // Preserve case, hyphens and underscores in existing base64url links.
+  if(/^[a-zA-Z0-9_-]{16}$/.test(code))return code;
+  const short=code.replace(/[\s-]/g,'');
+  return /^[A-HJKMNP-Z2-9]{8}$/i.test(short)?short.toUpperCase():null;
+}
 const send=(ws,m)=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
 class Fault extends Error {}
 const check=(valid,message='요청을 확인하세요')=>{if(!valid)throw new Fault(message)};
@@ -112,7 +129,7 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
     if(r.end)result(r,i);
   }
   function live(code){
-    const r=rooms.get(code);
+    const r=rooms.get(normalizeRoomCode(code));
     check(r&&r.expires>Date.now(),'만료된 초대');
     return r;
   }
@@ -145,7 +162,7 @@ export function host({source,local=false,authenticate=profile,grace=60000,expiry
       };
       if(type==='create'){
         check(rooms.size<36,'서버 혼잡');
-        const r={...settings(m),code:token(12),rev:1,status:'lobby',slots:[null,null],expires:Date.now()+expiry,
+        const r={...settings(m),code:allocateRoomCode(rooms),rev:1,status:'lobby',slots:[null,null],expires:Date.now()+expiry,
           match:0,score:[0,0],votes:null};
         leaveResults();
         rooms.set(r.code,r);return attach(ws,r,0,p,req);

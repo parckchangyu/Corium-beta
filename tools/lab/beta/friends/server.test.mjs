@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import WebSocket from 'ws';
-import {host} from './server.mjs';
+import {allocateRoomCode,host,normalizeRoomCode} from './server.mjs';
 
 const source=readFileSync(join(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
 const decode=new Function(readFileSync(new URL('codec.js',import.meta.url),'utf8')+';return FriendCodec.decode')();
 const squad=level=>({faction:'union',captain:'U01',squad:[1,2,3,4,5].map(n=>({id:'U0'+n,level}))});
-async function setup(t,options={}){
+async function setup(t,{joinGuest=true,...options}={}){
   const {server,close}=host({source,local:true,authenticate:async id=>({id,roster:new Map(squad(18).squad.map(u=>[u.id,u.level]))}),...options});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(close);
@@ -39,9 +39,58 @@ async function setup(t,options={}){
   const code=created.room.code;
   const invite=await b.call('preview',{code});
   assert.equal(invite.room.seat,null);assert.ok(!invite.token);
-  assert.equal((await b.call('join',{code,access:'beta'})).room.seat,1);
+  if(joinGuest)assert.equal((await b.call('join',{code,access:'beta'})).room.seat,1);
   return {a,b,c,code,token:created.token};
 }
+test('Public codes retry collisions, allow grouped input and preserve legacy invitation case',()=>{
+  const tried=[];
+  const code=allocateRoomCode({has(candidate){tried.push(candidate);return tried.length===1}});
+  assert.equal(tried.length,2);assert.equal(code,tried[1]);
+  for(const candidate of tried)assert.match(candidate,/^[A-HJKMNP-Z2-9]{8}$/);
+  assert.equal(normalizeRoomCode('  aBcd- ef2 3 '),'ABCDEF23');
+  const old='aA_7x9-YtL01Oizm';
+  assert.equal(normalizeRoomCode(old),old);
+  for(const invalid of [null,[],12345678,'','ABCDEF2','ABCDEFGH2','ABCDEFG_','ABCD!EF23',
+    ...[...'0O1ILoil'].map(ch=>'ABCDEF2'+ch)])assert.equal(normalizeRoomCode(invalid),null);
+});
+
+test('Manual code preview, join and reconnect keep the seat token private',async t=>{
+  const {a,b,c,code,token}=await setup(t,{joinGuest:false});
+  assert.match(code,/^[A-HJKMNP-Z2-9]{8}$/);
+  assert.match(token,/^[A-Za-z0-9_-]{32}$/);
+  const typed=' '+code.slice(0,4).toLowerCase()+'- '+code.slice(4).toLowerCase()+' ';
+  const missing=(code[0]==='A'?'B':'A')+code.slice(1);
+  for(const type of ['preview','join']){
+    const bad=await b.call(type,{code:missing,access:'beta'});
+    assert.equal(bad.type,'error');assert.ok(!bad.room&&!bad.token);
+  }
+  await a.call('ready',{player:squad(18),revision:1});
+  const preview=await b.call('preview',{code:typed});
+  assert.equal(preview.room.code,code);assert.equal(preview.room.seat,null);
+  assert.deepEqual(preview.room.ready,[true,false]);
+  assert.ok(!preview.token&&!JSON.stringify(preview).includes(token));
+  assert.doesNotMatch(JSON.stringify(preview),/alpha|U01|squad|roster/);
+  const joined=await b.call('join',{code:typed,access:'beta'});
+  assert.equal(joined.room.code,code);assert.equal(joined.room.seat,1);
+  assert.match(joined.token,/^[A-Za-z0-9_-]{32}$/);assert.notEqual(joined.token,token);
+  const notice=await a.read(m=>m.type==='room'&&m.room.occupied[1]);
+  assert.ok(!notice.token&&!JSON.stringify(notice).includes(joined.token));
+  const full=await c.call('preview',{code});
+  assert.deepEqual(full.room.occupied,[true,true]);assert.ok(!full.token);
+  assert.equal((await c.call('join',{code:typed,access:'gamma'})).message,'입장 마감');
+  assert.equal((await c.call('resume',{code:typed,token:code})).type,'error');
+  b.ws.terminate();await once(b.ws,'close');
+  const back=await c.call('resume',{code:typed,token:joined.token});
+  assert.equal(back.room.code,code);assert.equal(back.room.seat,1);
+});
+
+test('Expired public codes do not reopen an invitation',async t=>{
+  const {a,b,code}=await setup(t,{joinGuest:false,expiry:400});
+  assert.equal((await a.read(m=>m.type==='result')).reason,'expired');
+  assert.equal((await b.call('preview',{code})).type,'error');
+  assert.equal((await b.call('join',{code,access:'beta'})).type,'error');
+});
+
 for(const rule of ['owned','equal'])test('Private match » '+rule+' ready, lock, stale input, disconnect, resume, concede',async t=>{
   const {a,b,c,code,token}=await setup(t);
   const ready={player:squad(18),revision:1};
