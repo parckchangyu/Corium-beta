@@ -32,7 +32,7 @@ function tab({endpoint='wss://match.test/play',hash='',host='field.test',search=
     window:{addEventListener(){}},setTimeout:timer,clearTimeout:r=>timers.delete(r),
     setInterval(fn){ctx.visit=fn},
     document:{addEventListener(){},getElementById(){return null},querySelector(){return null}},
-    crypto,WebSocket,console,activeProfile:':beta:fixture',profileData:{},state:null,
+    clock:0,performance:{now:()=>ctx.clock},crypto,WebSocket,console,activeProfile:':beta:fixture',profileData:{},state:null,
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     inAcademy:()=>academy,
     CoriumFriendReady:()=>true,CoriumFriendAccess:async()=>'account-access-fixture',
@@ -49,7 +49,7 @@ function tab({endpoint='wss://match.test/play',hash='',host='field.test',search=
 }
 const code='ABC1234';
 const room={code,seat:0,ready:[false,false],occupied:[true,false],rule:'owned',stage:1,status:'lobby',revision:7};
-const data={matchMode:'friend',winner:null,phase:'command',round:3};
+const data={matchMode:'friend',winner:null,phase:'command',round:3,elapsed:12};
 async function create(t){
   t.run(0);
   const task=t.link.create({stage:1,rule:'owned'});await frame();
@@ -236,4 +236,30 @@ test('Lobby is refreshed on disconnect and resumed once, without resending ready
   t.sockets[1].reply({type:'room',room,req:2});
   assert.equal(waits.at(-1),false);
   assert.deepEqual(t.requests.map(r=>r.type),['create','resume']);
+});
+
+test('late frames cannot rewind orders or keep an interrupted match alive',async()=>{
+  const t=tab();await create(t);
+  const [ws]=t.sockets,ctx=t.ctx;
+  ctx.FriendField.connection=late=>ctx.late=late;
+  const send=extra=>ws.reply({type:'state',data:{...data,...extra}});
+  send({phase:'action'});
+  ctx.clock=1300;
+  send({round:2,elapsed:13});send({elapsed:12});send({phase:'action',elapsed:11});
+  ctx.visit();
+  assert.equal(ctx.late,true);assert.equal(ctx.state.phase,'action');
+  assert(!t.link.act({type:'guard'}));assert.equal(t.requests.length,1);
+  send({phase:'action',change:1});ctx.visit();
+  assert.equal(ctx.state.change,1);assert.equal(ctx.late,false);
+  assert(t.link.act({type:'skill'}));assert.equal(t.requests[1].seq,1);
+  assert.deepEqual(t.requests[1].op,{type:'skill',round:3,phase:'action'});
+  ctx.document.hidden=true;ctx.clock=9400;ctx.visit();assert.equal(ws.readyState,1);
+  ctx.document.hidden=false;ctx.visit();assert.equal(ws.readyState,1);
+  ctx.clock+=700;ctx.visit();assert.equal(ws.readyState,3);
+  t.run(500);await frame();
+  const second=t.sockets[1];second.reply({type:'room',room:{...room,status:'playing'},req:3,seq:1});
+  assert(!t.link.act({type:'skill'}));
+  second.reply({type:'state',data:{...data,round:4,elapsed:13}});
+  assert.deepEqual(t.requests.map(r=>r.type),['create','act','resume']);
+  assert(t.link.act({type:'ready'}));assert.equal(t.requests.at(-1).seq,2);
 });

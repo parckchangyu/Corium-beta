@@ -27,6 +27,28 @@ globalThis.FriendLink=(()=>{
   let sequence=0,counter=0,attempts=0,waiting=false,finished=false,leaving=false;
   let resuming=false;
   let latest=null,openedHash='',initialized=false,warming=null;
+  // Keep packet age separate from the interpolation clock. Two accepted
+  // orders can produce snapshots at the exact same simulation tick.
+  let seenAt=0,elapsed=0,watchAt=0;
+  const delayed=()=>!!latest&&!finished&&!leaving&&
+    (waiting||resuming||performance.now()-seenAt>=1250);
+  function watch(){
+    if(!latest||finished||leaving||!FriendField.active())return;
+    if(document.hidden){watchAt=0;return}
+    const late=delayed();
+    FriendField.connection?.(late);
+    // Open sockets can go silent after a mobile network change. Reuse the
+    // seat handshake, without submitting any unacknowledged operations.
+    // A throttled timer alone is not evidence of a stalled link. Require
+    // consecutive foreground polls, allowing queued snapshots to run first.
+    const now=performance.now(),previous=watchAt;
+    watchAt=late?now:0;
+    if(late&&!waiting&&resume&&ws?.readyState===WebSocket.OPEN&&
+       now-seenAt>=8000&&previous>0&&now-previous>=350&&now-previous<=2100){
+      watchAt=0;
+      ws.close();
+    }
+  }
   const pending=new Map();
   function problem(message){
     if(FriendField.active())toast(message,'error');
@@ -114,11 +136,17 @@ globalThis.FriendLink=(()=>{
       if(!room||room.seat==null||finished||leaving||msg.match!=null&&msg.match!==room.match)return;
       if(state&&state.winner===null&&state.matchMode!=='friend')return;
       const next=FriendCodec.decode(msg.data);
+      if(next?.matchMode!=='friend'||!Number.isInteger(next.round)||
+        !['command','action','ended'].includes(next.phase)||!Number.isFinite(next.elapsed))return;
+      if(latest&&(next.elapsed<elapsed||next.round<latest.round||
+        next.round===latest.round&&latest.phase==='action'&&next.phase==='command'))return;
       if(!latest)globalThis.CoriumFeed?.reset?.();
+      seenAt=performance.now();watchAt=0;elapsed=next.elapsed;
       latest={phase:next.phase,round:next.round};
       if(room.status!=='playing'){room={...room,status:'playing'};refresh()}
-      FriendField.receive(next,resuming);
+      const silent=resuming;
       resuming=false;
+      FriendField.receive(next,silent);
       globalThis.CoriumFeed?.observe?.(state);
     }else if(msg.type==='result'){
       if(leaving||finished||!room||msg.match!=null&&msg.match!==room.match)return;
@@ -248,6 +276,9 @@ globalThis.FriendLink=(()=>{
     if(!latest||finished||leaving||!allowed()||waiting||ws?.readyState!==WebSocket.OPEN){
       problem('재연결 대기 중');return false;
     }
+    if(delayed()||latest.phase==='ended'){
+      problem('전장 동기화 중');return false;
+    }
     transmit(ws,'act',{match:room.match,op:{...op,...latest},seq:++sequence}).catch(()=>{});
     return true;
   }
@@ -307,7 +338,7 @@ globalThis.FriendLink=(()=>{
   },true);
   window.addEventListener('hashchange',visit);
   window.addEventListener('online',()=>{if(resume&&!ws){clearTimeout(retry);retry=null;restore()}});
-  setInterval(visit,700);
+  setInterval(()=>{visit();watch()},700);
   setTimeout(visit,0);
   return Object.freeze({
     available:allowed,room:()=>room,code:()=>invite,

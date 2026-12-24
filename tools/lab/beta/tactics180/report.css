@@ -1,0 +1,17 @@
+
+/* The distinction travels with the selected side inside the roster scroller. */
+#menuPanel .battleReport .reportNote{word-break:keep-all}
+#menuPanel .meritBanner{
+  display:flex;align-items:center;gap:6px;padding:3px 6px;margin:0 0 3px;
+  background:linear-gradient(100deg,#514022b8,#1d3037 82%);
+  border-inline-start:2px solid #ffd57e;color:#fff0ce;
+  font-size:clamp(10px,1.28vw,14px);line-height:1.2
+}
+#menuPanel .meritBanner strong{color:#ffda85;letter-spacing:.07em}
+#menuPanel .meritBanner img{width:25px;height:25px;object-fit:cover;border-radius:50%}
+#menuPanel .meritBanner span{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#menuPanel .meritBanner b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@keyframes meritArrival{from{opacity:.35;transform:translateX(-4px)}}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduceFx) #menuPanel .meritBanner{animation:meritArrival .24s ease-out backwards}
+}

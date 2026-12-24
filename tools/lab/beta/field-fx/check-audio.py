@@ -256,7 +256,9 @@ def limits(js):
       const kinds=['auto','optic','hammer','rifle','pistol','blade','scope','cannon','bow','twin','fist','vine','field'];
       for(const k of kinds)for(const d of [-1,1])playCue('weapon/'+k,d);
       for(const kind of ['receive/graze','cin/FU03/release','read/impact','ultimate/impact'])playCue(kind);
-      const peak=budget();await idle();
+      const peak=budget();
+      if('density' in peak&&!(peak.density>0&&peak.density<=1))throw Error('no crowd attenuation');
+      await idle();
       // Force concurrent high-priority tails, as ordinary gunfire yields
       // early at 18 layers and alone will not exercise the hard cap.
       FieldSound.silence();
@@ -264,7 +266,7 @@ def limits(js):
                     'C04','C05','C07','C08','FU01','FU02','FB01','FB02'];
       for(const id of skills)playCue('cin/'+id+'/release');
       await idle();
-      return [peak.activeVoices,peak.activeLayers,peak.dropped,peak.stolen,probe.maxVoices,probe.maxLayers,probe.errors];
+      return [peak.activeVoices,peak.activeLayers,peak.dropped,peak.stolen,probe.maxVoices,probe.maxLayers,probe.errors,peak.density];
     }""")
     print('load',data,flush=True)
     assert data[2]+data[3]>0 and data[4]==16 and data[5]==24 and not data[6],data

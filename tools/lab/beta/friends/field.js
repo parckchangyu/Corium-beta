@@ -109,6 +109,10 @@ globalThis.FriendField=(()=>{
   const orders=u=>[...(u?.commands||[]),!!u?.ultimatePlan,u?.isSquadCaptain,u?.live].join('|');
   const leg=s=>s.events.find(e=>e.type==='carrier'&&!e.side)?.site;
   const series=r=>r?.bestOf===3?r.score[r.seat]+' : '+r.score[1-r.seat]:'';
+  function connection(late){
+    if(late&&active()&&!ended)$('fieldName').textContent='친선전 · 연결 지연';
+    // Each accepted snapshot restores the normal header through labels().
+  }
   function labels(){
     $('fieldName').textContent=(series(FriendLink.room())||'친선전')+' · '+(scene.phase==='command'?
       (scene.ready[1]?'상대 준비 완료':'상대 준비 중'):sectorFor(scene.stageId).name);
@@ -263,5 +267,5 @@ globalThis.FriendField=(()=>{
     if(button.id==='readyBtn'&&canToggleReady())send({type:'ready'});
     if(button.id==='lobbyBtn')surrender();
   },true);
-  return {receive,result,updateResult,reset,active,send,order,skill,target,sail,interpolate,surrender};
+  return {receive,result,updateResult,reset,connection,active,send,order,skill,target,sail,interpolate,surrender};
 })();
