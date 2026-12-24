@@ -1,0 +1,227 @@
+import {createServer} from 'node:http';
+import {WebSocketServer} from 'ws';
+import {readFileSync} from 'node:fs';
+import {randomBytes,randomInt} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {createEngine,isValidSquad} from './engine.mjs';
+import {project} from './view.mjs';
+
+const token=(bytes=24)=>randomBytes(bytes).toString('base64url');
+const send=(ws,m)=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
+class Fault extends Error {}
+const check=(valid,message='요청을 확인하세요')=>{if(!valid)throw new Fault(message)};
+const settings=m=>{
+  check(Number.isInteger(m.stage)&&m.stage>=1&&m.stage<=20&&['owned','equal'].includes(m.rule));
+  return {stage:m.stage,rule:m.rule};
+};
+async function profile(access){
+  check(typeof access==='string'&&access.length>20&&access.length<6144,'다시 로그인하세요');
+  const response=await fetch('https://xydkckvtcemvgrparqjk.supabase.co/functions/v1/corium-beta',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+access},body:'{"op":"account"}'
+  });
+  check(response.ok,'로그인을 확인하세요');
+  const {id,progress:p,learningAccepted}=await response.json();
+  check(id&&learningAccepted&&p?.rewardBook?.training?.claimed&&p.rewardBook.training.completed?.length===19&&
+    ['union','black_comet','astra','monarch'].includes(p.rewardBook.commission),'훈련 수료 후 입장 가능');
+  // The local save remains authoritative for growth only after cloud sync.
+  const roster=new Map();
+  for(const list of Object.values(p.owned||{}))for(const id of list)roster.set(id,p.growth?.[id]?.level||1);
+  return {id,roster};
+}
+export function host({source,local=false,authenticate=profile,grace=60000,expiry=900000}){
+  isValidSquad(source,null); // compile the bundled engine before serving a health check
+  const server=createServer((req,res)=>{
+    res.setHeader('cache-control','no-store');
+    if(req.url==='/healthz'&&req.method==='GET'){
+      res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true,"game":"corium","protocol":1}');
+    }else{res.writeHead(404);res.end()}
+  });
+  const sockets=new WebSocketServer({server,path:'/play',maxPayload:8192,perMessageDeflate:{threshold:512},
+    verifyClient:({origin})=>sockets.clients.size<96&&(local?/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin):
+      origin==='https://parckchangyu.github.io')});
+  const rooms=new Map();
+  function describe(r,seat){
+    return {code:r.code,stage:r.stage,rule:r.rule,revision:r.rev,seat,status:r.status,
+      occupied:r.slots.map(Boolean),ready:r.slots.map(p=>!!p?.player)};
+  }
+  function notice(r,sender,req){
+    r.slots.forEach((p,i)=>{
+      if(p?.ws)send(p.ws,{type:'room',room:describe(r,i),seq:p.seq,
+        ...(p.ws===sender?{req,token:p.token}:{})});
+    });
+  }
+  function view(r,i){
+    const ws=r.slots[i]?.ws;
+    if(ws?.readyState===1&&ws.bufferedAmount<128*1024)send(ws,{type:'state',data:project(r.game.state(),i)});
+  }
+  function result(r,i){
+    const {winner,reason}=r.end;
+    send(r.slots[i]?.ws,{type:'result',winner:winner===0||winner===1?winner^i:winner,reason});
+  }
+  function finish(r,winner,reason){
+    if(r.end)return;
+    r.status='finished';r.end={winner,reason};r.expires=Date.now()+120000;
+    r.game=null;notice(r);
+    for(let i=0;i<2;i++)result(r,i);
+  }
+  function drop(r){
+    for(const p of r.slots)if(p?.ws)p.ws.room=null;
+    rooms.delete(r.code);
+  }
+  function exit(ws){
+    const r=ws.room,i=ws.seat;
+    if(!r||r.slots[i]?.ws!==ws)return;
+    if(r.status==='playing')finish(r,1-i,'surrender');
+    if(!i&&r.status==='lobby'){finish(r,null,'expired');drop(r);return}
+    r.slots[i]=null;ws.room=null;
+    if(!r.slots.some(Boolean))return drop(r);
+    if(r.status==='lobby'){r.rev++;r.slots[0].player=null;notice(r)}
+  }
+  function attach(ws,r,i,p,req){
+    const old=p.ws;
+    if(old&&old!==ws){old.room=null;old.close(4001)}
+    r.slots[i]=p;p.ws=ws;p.lost=0;ws.room=r;ws.seat=i;
+    notice(r,ws,req);
+    if(r.game)view(r,i);
+    if(r.end)result(r,i);
+  }
+  function live(code){
+    const r=rooms.get(code);
+    check(r&&r.expires>Date.now(),'만료된 초대');
+    return r;
+  }
+  async function handle(ws,m){
+    check(m&&typeof m.type==='string'&&Number.isSafeInteger(m.req));
+    const {req,type}=m;
+    if(type==='leave'){exit(ws);return send(ws,{type:'ok',req})}
+    if(!ws.room){
+      if(type==='preview'){
+        const r=live(m.code);
+        check(r.status==='lobby','입장 마감');
+        return send(ws,{type:'room',req,room:describe(r,null),seq:0});
+      }
+      if(type==='resume'){
+        const r=live(m.code);
+        const i=r.slots.findIndex(p=>p&&p.token===m.token);
+        check(i>=0,'재접속 불가');
+        return attach(ws,r,i,r.slots[i],req);
+      }
+      check(type==='create'||type==='join','방을 확인하세요');
+      check(++ws.logins<=8,'잠시 후 재시도');
+      const account=await authenticate(m.access);
+      if(ws.readyState!==1)return;
+      for(const other of rooms.values())if(!other.end)
+        check(!other.slots.some(p=>p?.account.id===account.id),'참가 중인 방이 있어요');
+      const p={account,seq:0,token:token()};
+      if(type==='create'){
+        check(rooms.size<36,'서버 혼잡');
+        const r={...settings(m),code:token(12),rev:1,status:'lobby',slots:[null,null],expires:Date.now()+expiry};
+        rooms.set(r.code,r);return attach(ws,r,0,p,req);
+      }
+      const r=live(m.code);
+      check(r.status==='lobby'&&!r.slots[1],'입장 마감');return attach(ws,r,1,p,req);
+    }
+    const r=ws.room,i=ws.seat,p=r.slots[i];
+    check(p?.ws===ws,'재접속 필요');
+    if(r.status==='lobby'){
+      if(type==='rules'){
+        check(i===0);Object.assign(r,settings(m));r.rev++;
+        for(const s of r.slots)if(s)s.player=null;
+      }else if(type==='unready')p.player=null;
+      else{
+        check(type==='ready'&&m.revision===r.rev&&!p.player,'규칙을 다시 확인하세요');
+        check(isValidSquad(source,m.player),'편성 오류');
+        const {faction,captain,squad}=m.player;
+        p.player={faction,captain,squad:squad.map(({id,level})=>{
+          const owned=p.account.roster?.get(id)??(local?level:0);
+          check(owned>=1&&owned<=30,'미보유 대원');
+          check(r.rule==='equal'||owned===level,'레벨 동기화 후 재입장');
+          return {id,level:r.rule==='equal'?1:owned};
+        })};
+        if(r.slots.every(s=>s?.player)){
+          try{
+            r.game=createEngine({source,stage:r.stage,seed:randomInt(1,2147483647),players:r.slots.map(s=>s.player)});
+            r.status='playing';r.expires=Date.now()+100*60*1000;r.last=performance.now();r.next=r.last+80;
+          }catch{finish(r,null,'void');return}
+        }
+      }
+      notice(r,ws,req);
+      if(r.game){view(r,0);view(r,1)}
+      return;
+    }
+    check(r.game,'대전 종료');
+    if(type==='surrender'){send(ws,{type:'ok',req});return finish(r,i^1,'surrender')}
+    check(type==='act'&&m.op&&Number.isSafeInteger(m.seq)&&m.seq>p.seq,'이미 처리된 명령');
+    p.seq=m.seq;
+    const s=r.game.state();
+    check(m.op.round===s.round&&m.op.phase===s.phase,'지난 명령');
+    check(r.game.act(i,m.op),'명령 불가');
+    send(ws,{type:'ok',req});view(r,i);
+  }
+  sockets.on('connection',ws=>{
+    ws.alive=true;ws.logins=0;ws.started=Date.now();ws.until=0;ws.limit=0;
+    ws.on('pong',()=>{ws.alive=true});
+    ws.on('error',()=>ws.terminate());
+    ws.on('close',()=>{
+      const p=ws.room?.slots[ws.seat];if(p?.ws===ws){p.ws=null;p.lost=Date.now()}
+    });
+    let chain=Promise.resolve();
+    ws.on('message',(raw,binary)=>{
+      const now=Date.now();
+      if(now>=ws.until){ws.limit=0;ws.until=now+1000}
+      if(binary||++ws.limit>36)return ws.close(1008);
+      let m;try{m=JSON.parse(raw)}catch{return ws.close(1007)}
+      chain=chain.then(()=>ws.readyState===1&&handle(ws,m)).catch(e=>
+        send(ws,{type:'error',req:m?.req,message:e instanceof Fault?e.message:'일시 오류 · 다시 시도'}));
+    });
+  });
+  const pulse=setInterval(()=>{
+    const now=Date.now(),time=performance.now();
+    for(const r of rooms.values()){
+      try{
+        if(r.end){if(now>=r.expires)drop(r);continue}
+        if(now>=r.expires){finish(r,null,'expired');continue}
+        const dead=r.slots.map(p=>p?.lost&&now-p.lost>=grace);
+        if(dead.some(Boolean)){
+          const opponent=dead[0]?1:0;
+          if(r.status==='lobby'&&dead[1]&&!dead[0]){
+            r.slots[1]=null;r.slots[0].player=null;r.rev++;notice(r);continue;
+          }
+          finish(r,r.game&&r.slots[opponent]?.ws?opponent:null,r.game?'disconnect':'expired');continue;
+        }
+        if(!r.game)continue;
+        const dt=(time-r.last)/1000;r.last=time;
+        if(dt>5){finish(r,null,'void');continue}
+        const {round,phase}=r.game.state();
+        r.game.step(dt);
+        const s=r.game.state();
+        if(s.winner!==null){view(r,0);view(r,1);finish(r,s.winner,'battle');continue}
+        if(time>=r.next||round!==s.round||phase!==s.phase){r.next=time+(s.phase==='command'?150:75);view(r,0);view(r,1)}
+      }catch{finish(r,null,'void')}
+    }
+  },25);
+  const ping=setInterval(()=>{
+    for(const ws of sockets.clients){
+      if(!ws.alive||!ws.room&&Date.now()-ws.started>300000){ws.terminate();continue}
+      ws.alive=false;ws.ping();
+    }
+  },20000);
+  const close=()=>{
+    clearInterval(pulse);clearInterval(ping);
+    for(const r of rooms.values())finish(r,null,'void');
+    for(const ws of sockets.clients)ws.close(1001);
+    sockets.close();server.close();
+  };
+  return {server,close};
+}
+if(import.meta.url===pathToFileURL(process.argv[1]).href){
+  const local=process.argv.includes('--local')&&!process.env.RENDER;
+  const source=readFileSync(resolve(process.env.CORIUM_PLAYER||'.','campaign-study.js'),'utf8');
+  const app=host({source,local,...(local?{authenticate:async access=>{
+    check(/^local-[a-zA-Z0-9_-]{1,100}$/.test(access));return {id:access};
+  }}:{})});
+  app.server.listen(Number(process.env.PORT||10000),local?'127.0.0.1':'0.0.0.0',()=>console.log('CORIUM friendly ready'));
+  process.once('SIGTERM',app.close);process.once('SIGINT',app.close);
+}
